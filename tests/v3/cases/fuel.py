@@ -8217,24 +8217,28 @@ _PROP_HELD = {'XQPB': {'SID': 1, 'STAR': 1, 'APP': 2}, 'XQPC': {'SID': 1, 'STAR'
               'XQPF': {'SID': 1, 'APP': 1}}
 
 
-def _prop_open(c, target='fuel', more=(), held=None, tafs=None, planned=True, raws=None):
+def _prop_open(c, target='fuel', more=(), held=None, tafs=None, planned=True, raws=None, sheet=None, aircraft=None):
     """The seeded flight (alternate LFMT) with a C30J sheet asking 5000 ft, the aerodromes above, their coverage (`held`, _PROP_HELD by
     default), TAFs kept fresh (`tafs` {ICAO: category}; by default XQPB, XQPC, XQPF VFR and XQPE LIFR); `planned=False` (SOG-0544): the
-    flight without its date; `raws` {ICAO: text} (SOG-0660): the raw text of their TAF (« TAF <ICAO> TEST » otherwise)."""
+    flight without its date; `raws` {ICAO: text} (SOG-0660): the raw text of their TAF (« TAF <ICAO> TEST » otherwise); SOG-0858: `sheet` the
+    sheet in place of the C30J one (False: no sheet), `aircraft` the aircraft of the flight in place of the C30J sheet's."""
     held = _PROP_HELD if held is None else held
     tafs = {'XQPB': 'VFR', 'XQPC': 'VFR', 'XQPE': 'LIFR', 'XQPF': 'VFR'} if tafs is None else tafs
     import time as _t
     now = int(_t.time())
     sheet = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'lb', 'usableFuel': 40000,
-             'cruise': {'tasKt': 330, 'fuelFlowPerHour': 7300}, 'runwayType': 'HARD', 'minRunwayLengthFt': 5000}
+             'cruise': {'tasKt': 330, 'fuelFlowPerHour': 7300}, 'runwayType': 'HARD', 'minRunwayLengthFt': 5000} if sheet is None else sheet
     docs = flight_docs()
     for d in docs:
         if d[0].endswith('current_flight.json'):
-            d[1]['aircraft']['sheetId'] = 'C30J'
+            if aircraft:
+                d[1]['aircraft'] = aircraft
+            else:
+                d[1]['aircraft']['sheetId'] = sheet['id']
             d[1]['planned_at'] = _t.strftime('%Y-%m-%dT%H:00:00Z', _t.gmtime(now + 2 * 3600))
             if not planned:
                 d[1].pop('planned_at', None)
-    docs += [['aircraft/sheets/C30J.json', sheet, 'document'],
+    docs += ([[f"aircraft/sheets/{sheet['id']}.json", sheet, 'document']] if sheet else []) + [
              ['proc/manual/index.json', {'schema': 1, 'aerodromes': {k: {**v, 'cycle': '2026-10-01', 'updated_at': '2026-11-01T09:00:00Z'}
                                                                        for k, v in held.items()}}, 'reference']]
     for icao, cat in tafs.items():
@@ -8246,6 +8250,77 @@ def _prop_open(c, target='fuel', more=(), held=None, tafs=None, planned=True, ra
            aero_extra={'aerodromes': _PROP_ADS, 'cells': {str(y): [[-2, 7]] for y in range(43, 47)}})
     wait_quote(c)
     to_step(c, 0)
+
+
+
+# SOG-0858 (2)+(b): the C30J sheet of _prop_open without its minimum runway length (invented values)
+_NOLEN_SHEET = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'lb', 'usableFuel': 40000, 'cruise': {'tasKt': 330, 'fuelFlowPerHour': 7300},
+                'runwayType': 'HARD'}
+_PROP_ROWS = "[...document.querySelectorAll('[data-module=\"fuel\"] [data-altnchk] [data-altnprop] li[data-cand]')].map(li => [li.dataset.cand, li.dataset.state, li.textContent.replace(/\\s+/g, ' ').trim()])"
+
+
+@case('F414', 'SOG-0858 (2)+(b): an AEROPLANE whose sheet gives no minimum runway length — « Proposer un dégagement » proposes all the same (before: an '
+      'empty list and « Pas de proposition : … »), the runway criterion left out of the sort, each row marked « piste non vérifiée » (SOG-0494\'s word), '
+      'under the head line in warning colour « Longueur de piste minimale absente de la fiche … : dégagements proposés sans vérifier la piste. » and '
+      '« Compléter la fiche »: the editor of the sheet in Maintenance; for a type alone, the Fiches tab on the row of the type to create', 'F',
+      tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-0858 (2)+(b) (the ergonomist, 9 Dec): an absent datum does not exclude — the rule of the alternate chosen by hand (SOG-0494); one '
+      'sentence on the screen, in the screen (the state lasts), never a notification; invented sheet and aerodromes')
+def f414(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    B = f'{FUEL} [data-altnchk]'
+    # 1. a type alone (TYPE_C30J) in the fleet of the airline, no sheet of the type (first: the bench keeps the sheet seeded by part 2): « Compléter la fiche » opens the Fiches tab on its row « à créer »
+    _prop_open(c, sheet=False, aircraft={'type': 'C30J', 'registration': 'F-BBBB', 'sheetId': ''}, more=airline_docs())
+    set_airline(c, 'bbb')
+    c.until(f"!!document.querySelector('{B} [data-do=altnpropose]')", timeout=15000, what='« Proposer un dégagement »')
+    c.tap(f'{B} [data-do=altnpropose]')
+    c.until(f"!!document.querySelector('{B} [data-altnnolen] [data-fillsheet]')", timeout=20000, what='the head line of the type alone')
+    c.eq(c.js(f"(() => {{ const b = document.querySelector('{B} [data-altnnolen] [data-fillsheet]'); return [b.tagName, b.dataset.type] }})()"), ['BUTTON', 'C30J'],
+         'a type alone: a button (no sheet to edit), the type', what='type alone')
+    c.tap(f'{B} [data-altnnolen] [data-fillsheet]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sheets]')", timeout=5000, what='the Fiches tab')
+    got = c.js(f"(() => {{ const r = document.querySelector('{FUEL} [data-sheets] [data-type=\"C30J\"]'); return [location.hash.includes('view=sheets'), !!r, "
+               f"!!r && r.contains(document.activeElement)] }})()")
+    c.eq(got, [True, True, True], 'the Fiches tab, on the row « à créer » of the C-130J (its link « Créer dans Maintenance » focused)', what='row to create')
+    # 2. the real sheet C30J without minimum length
+    _prop_open(c, sheet=_NOLEN_SHEET)
+    c.until(f"!!document.querySelector('{B} [data-do=altnpropose]')", timeout=15000, what='« Proposer un dégagement »')
+    c.tap(f'{B} [data-do=altnpropose]')
+    c.until(f"document.querySelectorAll('{B} [data-altnprop] li[data-cand]').length === 3", timeout=20000,
+            what='three aerodromes proposed (red before: the list empty, « Pas de proposition : la fiche de l’aéronef ne donne pas de longueur de piste mini. »)')
+    rows = c.js(_PROP_ROWS)
+    c.eq(sorted(r[0] for r in rows), ['XQPB', 'XQPC', 'XQPE'], 'the three closest whose aids are read (the runway out of the sort: the same three as with '
+         'the length, F262)', what='list')
+    c.eq([r[0] for r in rows if 'piste non vérifiée' in r[2]], [r[0] for r in rows if r[1] != 'err'],
+         'every row not red says « piste non vérifiée » (the red one, LIFR, says its cause alone, as before)', what='mark')
+    head = c.js(f"(() => {{ const p = document.querySelector('{B} [data-altnnolen]'); if (!p) return null; const a = p.querySelector('[data-fillsheet]');"
+                f" return [p.querySelector('span').textContent, a.tagName, a.textContent, a.getAttribute('href'), getComputedStyle(p).color === getComputedStyle(document.querySelector('{B} [data-altnnolen]')).color && p.classList.contains('f-warn')] }})()")
+    c.eq(head, ['Longueur de piste minimale absente de la fiche C-130J : dégagements proposés sans vérifier la piste.', 'A', 'Compléter la fiche',
+                '?app=maintenance#aircraft?sheet=C30J', True],
+         'the head line in warning colour, then « Compléter la fiche »: the link of the editor of the sheet in Maintenance', what='head')
+    c.eq(c.count(f'{B} [data-msg]'), 0, 'never « Pas de proposition : … » (one sentence on the screen)', what='old line')
+    c.js(f"document.querySelector('{B} [data-altnnolen]').scrollIntoView({{block: 'start'}})")
+    c.wait(300)
+    c.shot('F414_standard_390_fr_sans_longueur.png')
+    c.check_errors()
+
+
+@case('F415', 'SOG-0858 (2)+(b): a HELICOPTER whose sheet gives no minimum runway length — the runway length is no criterion of a helicopter: the '
+      'alternates proposed (before: an empty list), no head line, no « piste non vérifiée »', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-0858 (2)+(b) (the ergonomist, 9 Dec, through the relay): the runway length is an aeroplane criterion; for a helicopter its absence is '
+      'neither a gap nor a warning; invented sheet and aerodromes')
+def f415(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    B = f'{FUEL} [data-altnchk]'
+    heli = {'id': 'EC35X', 'name': 'EC135 inventé', 'icao': 'EC35', 'unit': 'kg', 'usableFuel': 560, 'cruise': {'tasKt': 125, 'fuelFlowPerHour': 190}}
+    # the base of the types: the EC35 a helicopter (« H2T », invented model name)
+    _prop_open(c, sheet=heli, more=[['AircraftDB/aircraft_db.json', {'EC35': {'description': 'H2T', 'model': 'EC135 inventé'}}, 'document']])
+    c.until(f"!!document.querySelector('{B} [data-do=altnpropose]')", timeout=15000, what='« Proposer un dégagement »')
+    c.tap(f'{B} [data-do=altnpropose]')
+    c.until(f"document.querySelectorAll('{B} [data-altnprop] li[data-cand]').length === 3", timeout=20000, what='three aerodromes proposed (red before: none)')
+    rows = c.js(_PROP_ROWS)
+    c.eq([c.count(f'{B} [data-altnnolen]'), [r[0] for r in rows if 'piste' in r[2]]], [0, []], 'no head line, no word on the runway', what='no runway')
+    c.check_errors()
 
 
 @case('F262', 'Flight step, « Proposer un dégagement »: the aerodromes 30 to 300 NM from the arrival kept on the RUNWAY and the AIDS, the '

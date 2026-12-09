@@ -14,14 +14,16 @@
 //   distOf(nm) → SOG-0528 : critère DISTANCE du dégagement choisi, la règle de la proposition (candidates) — au-delà de CAND_MAX_NM de
 //     l'arrivée : ne convient pas (rouge) ; en deçà de CAND_MIN_NM : réserve (orange, même météo probable) ; entre les deux, ou distance
 //     inconnue : null (rien à dire, aucun critère de plus).
-//   judge(criteria) → { state, ok, grey } : le pire état — err, puis warn, puis grey (un critère non vérifié ne laisse jamais le vert),
+//   judge(criteria) → { state, ok, grey } (un critère null ignoré : la piste d'un hélicoptère) : le pire état — err, puis warn, puis grey (un critère non vérifié ne laisse jamais le vert),
 //     sinon ok ; ok et grey : les nombres de critères bons et non vérifiés.
 //   SOG-0398 lot 2, « Proposer un dégagement » :
-//   candidates(ads, { from, minFt, type, exclude, dist, max }) → [{ ad, icao, nm, rwy }] : les terrains de `ads` (enregistrements complets
+//   candidates(ads, { from, minFt, type, heli, exclude, dist, max }) → [{ ad, icao, nm, rwy }] : les terrains de `ads` (enregistrements complets
 //     d'aerodb) à CAND_MIN_NM au moins et CAND_MAX_NM au plus de `from` (dist(from, ad) en NM : le trait droit), d'un code OACI de
 //     quatre lettres, ouverts au public, ni hélistation ni plan d'eau, hors `exclude` (l'arrivée, le départ), dont la PISTE n'est pas
-//     écartée (runwayOf : ok, ou non vérifiée — SOG-0494 : une donnée absente n'écarte pas) ; triés par distance, `max` au plus. Sans
-//     longueur mini dans la fiche : [] (rien ne peut être retenu sur la piste).
+//     écartée (runwayOf : ok, ou non vérifiée — SOG-0494 : une donnée absente n'écarte pas) ; triés par distance, `max` au plus.
+//     SOG-0858 (2)+(b) : sans longueur mini dans la fiche, la piste est NON VÉRIFIÉE pour chaque terrain (rwyNoSheet, la réserve « piste
+//     non vérifiée »), plus jamais une liste vide ; heli (un hélicoptère) : la longueur de piste n'est pas un critère — rwy null, aucune
+//     piste écartée ni réserve (la règle de l'ergonome : un critère d'avion).
 //   aidsKept(aids) : les MOYENS retiennent le terrain — une approche (ok), « à vue seulement » (warn), ou non vérifiés (grey : la base ne
 //     tient pas ses procédures ; SOG-0494, l'utilisateur : aucun dégagement autour de LQSA, faute de procédures dans la base).
 //   unverified(rwy, aids) → le nombre de critères non vérifiés parmi la piste et les moyens (0, 1 ou 2) : les terrains vérifiés d'abord.
@@ -173,11 +175,13 @@ export function candidates(ads, {
   from,
   minFt,
   type,
+  heli = false,
   exclude = [],
   dist,
   max = 60
 } = {}) {
-  if (!(num(minFt) && +minFt > 0) || !from || typeof dist !== 'function') return [];
+  // SOG-0858 (2)+(b) : une longueur mini absente n'écarte plus tout (runwayOf la dit non vérifiée, terrain par terrain)
+  if (!from || typeof dist !== 'function') return [];
   const out = [],
     skip = new Set(exclude.map(x => String(x || '').toUpperCase()));
   for (const ad of (Array.isArray(ads) ? ads : []).slice(0, 5000)) {
@@ -189,8 +193,8 @@ export function candidates(ads, {
       lon: +ad.lon
     });
     if (!(nm >= CAND_MIN_NM && nm <= CAND_MAX_NM)) continue;
-    const rwy = runwayOf(ad, minFt, type);
-    if (rwy.state === 'err') continue; // trop courte, ou sans piste du bon revêtement ; non vérifiée : gardée (SOG-0494)
+    const rwy = heli ? null : runwayOf(ad, minFt, type); // SOG-0858 : aucun critère piste pour un hélicoptère
+    if (rwy?.state === 'err') continue; // trop courte, ou sans piste du bon revêtement ; non vérifiée : gardée (SOG-0494)
     skip.add(icao);
     out.push({
       ad,
@@ -242,7 +246,7 @@ export function proposalOf(crits) {
 
 /** Le signe de la ligne et les comptes (voir l'en-tête). */
 export function judge(criteria) {
-  const list = criteria || [];
+  const list = (criteria || []).filter(Boolean); // SOG-0858 : la piste d'un hélicoptère n'est pas un critère (null)
   return {
     state: list.reduce((w, c) => RANK[c.state] > RANK[w] ? c.state : w, 'ok'),
     ok: list.filter(c => c.state === 'ok').length,

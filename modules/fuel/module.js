@@ -18,6 +18,7 @@ import * as XL from '../../frame/lib/external_links.js';
 import * as WX from './weather.js';
 import * as FPL from './fpl.js'; // SOG-0402 : le message de plan de vol OACI pour la validation d'Eurocontrol
 import * as AC from './altn_check.js'; // SOG-0398 : la vérification du terrain de dégagement (piste, moyens, météo)
+import * as NL from './altn_nolen.js'; // SOG-0858 : sans longueur de piste mini, la ligne de tête et « Compléter la fiche »
 import * as WIND from '../../frame/lib/wind.js'; // le vent sur une piste : une règle pour Carburant et la Carte (refonte § 10.33 R-F1)
 import * as WD from './winds.js';
 import * as PG from './progress.js';
@@ -826,15 +827,14 @@ const TX = {
   altnPropose: ['Proposer un dégagement', 'Suggest an alternate', 'Ausweichflugplatz vorschlagen', 'Proponer un alternativo'],
   // SOG-0566 (l'ergonome) : la proposition d'un vol qui a changé depuis — dite, avec « Recalculer » (rRecompute), comme les routes
   altnPropOld: ['Périmé (calculé à {t})', 'Stale (computed at {t})', 'Veraltet (berechnet um {t})', 'Caducado (calculado a las {t})'],
+  // SOG-0858 (2)+(b) (l'ergonome, 09/12) : un avion sans longueur de piste mini — les dégagements proposés quand même, la cause et le geste
+  // en tête, dans l'écran (l'état dure) ; français seul, dette de traduction
+  altnNoLen: ['Longueur de piste minimale absente de la fiche {type} : dégagements proposés sans vérifier la piste.'],
+  altnFillSheet: ['Compléter la fiche'],
   altnPropBusy: ['Recherche des terrains de dégagement…', 'Looking for alternates…', 'Suche nach Ausweichflugplätzen…',
     'Buscando aeródromos alternativos…'
   ],
   altnPropMsg: {
-    noSheet: ['Pas de proposition : la fiche de l’aéronef ne donne pas de longueur de piste mini.',
-      'No suggestion: the aircraft sheet gives no minimum runway length.',
-      'Kein Vorschlag: das Luftfahrzeugblatt nennt keine Mindestpistenlänge.',
-      'Sin propuesta: la ficha de la aeronave no da longitud mínima de pista.'
-    ],
     noArr: ['Pas de proposition : la position de l’arrivée est inconnue.', 'No suggestion: the arrival’s position is unknown.',
       'Kein Vorschlag: die Position des Zielflugplatzes ist unbekannt.', 'Sin propuesta: la posición de la llegada es desconocida.'
     ],
@@ -3617,6 +3617,7 @@ function onPlanClick(e) {
   if (b?.dataset.do === 'adswap') return swapAds();
   // SOG-0398 lot 2 : « Proposer un dégagement », « Prendre »
   if (b?.dataset.do === 'altnpropose') return altnProposeRun();
+  if (b?.dataset.do === 'altnfillsheet') return fillSheetOf(String(b.dataset.type || '')); // SOG-0858
   if (b?.dataset.do === 'altntake') return altnTake(String(b.dataset.icao || ''));
   if (b?.dataset.do === 'alignlvl') return alignLevels();
   if (pick && S.C?.D) {
@@ -5585,7 +5586,8 @@ async function altnChkDraw(C) {
     dep = depMs(), // SOG-0690 : sans date, le vol part maintenant
     min = Number.isFinite(+q?.minutes) ? +q.minutes + (Number.isFinite(+q?.alternate?.min) ? +q.alternate.min : 0) : NaN,
     t = Number.isFinite(dep) && Number.isFinite(min) ? Math.round(dep / 1000 + min * 60) : null,
-    crits = [AC.runwayOf(S.altnData.ad, sheet?.minRunwayLengthFt, sheet?.runwayType), AC.aidsOf(S.altnData.cov),
+    // SOG-0858 : la piste d'un hélicoptère n'est pas un critère
+    crits = [isHeli(sheet) ? null : AC.runwayOf(S.altnData.ad, sheet?.minRunwayLengthFt, sheet?.runwayType), AC.aidsOf(S.altnData.cov),
       AC.weatherOf(S.wx?.taf?.[id] || null, t, {
         read: !!S.wx,
         noTaf: !!S.wx?.noTaf
@@ -5797,7 +5799,10 @@ async function altnProposeRun() {
       altnChkDraw(S.C);
     };
   altnChkDraw(S.C);
-  if (!(+sheet?.minRunwayLengthFt > 0)) return done('noSheet');
+  // SOG-0858 (2)+(b) : la longueur de piste est un critère d'AVION ; sans elle dans la fiche d'un avion, les terrains sont proposés sans
+  // vérifier la piste (chacun « piste non vérifiée », SOG-0494), la cause dite en tête ; pour un hélicoptère, rien n'est dit ni vérifié
+  const heli = isHeli(sheet);
+  P.noLen = !heli && !(+sheet?.minRunwayLengthFt > 0);
   const from = await Promise.race([altnArrPos(r), late(ALTN_CHK_WAIT_MS)]);
   if (gone(s) || S.altnProp !== P) return;
   if (!from) return done('noArr');
@@ -5809,8 +5814,9 @@ async function altnProposeRun() {
   if (gone(s) || S.altnProp !== P) return;
   const cands = AC.candidates(ads || [], {
     from,
-    minFt: sheet.minRunwayLengthFt,
-    type: sheet.runwayType,
+    minFt: sheet?.minRunwayLengthFt,
+    type: sheet?.runwayType,
+    heli,
     exclude: [arr, r.dep],
     dist: rhumbNm
   });
@@ -5932,7 +5938,7 @@ function altnPropHtml() {
   if (!P) return `<p class="fu-altnprop"><button type="button" class="fu-linkbtn" data-do="altnpropose">${esc(tt(TX.altnPropose))}</button></p>`;
   if (P.pending) return `<p class="fu-altnprop f-muted" data-altnprop role="status">${esc(tt(TX.altnPropBusy))}</p>`;
   // ce qui empêche de proposer, dit ; le geste reste là pour réessayer
-  if (P.msg) return `<p class="fu-altnprop f-muted" data-altnprop data-msg="${esc(P.msg)}">${esc(tt(TX.altnPropMsg[P.msg]))}</p><p class="fu-altnprop"><button type="button" class="fu-linkbtn" data-do="altnpropose">${esc(tt(TX.altnPropose))}</button></p>`;
+  if (P.msg) return `${noLenHtml(P)}<p class="fu-altnprop f-muted" data-altnprop data-msg="${esc(P.msg)}">${esc(tt(TX.altnPropMsg[P.msg]))}</p><p class="fu-altnprop"><button type="button" class="fu-linkbtn" data-do="altnpropose">${esc(tt(TX.altnPropose))}</button></p>`;
   // SOG-0559 (l'ergonome) : tous « ? » faute de date de vol — la cause une fois au-dessus de la liste, plus dans chaque ligne
   const allNoTime = P.list.length > 0 && P.list.every(x => altnPropCrits(x).why.includes('wx-notime')),
     unit = S.C?.sheet?.unit || 'kg',
@@ -5959,8 +5965,17 @@ function altnPropHtml() {
     open = S.altnFolds.get('altn-prop') !== false;
   // SOG-0566 : le vol a changé depuis la proposition — dit, avec « Recalculer » (le geste qui propose) ; jamais un calcul tout seul
   const old = P.sig && P.sig !== altnPropSig() ? `<p class="f-row fu-rage f-warn" data-altnstale><span>${esc(tt(TX.altnPropOld, { t: hhmmLocal(P.at) }))}</span><button type="button" class="fu-linkbtn" data-do="altnpropose">${esc(tt(TX.rRecompute))}</button></p>` : '';
-  return `${old}${fold({ cls: 'fu-altnfold fu-altnprop', attrs: { 'data-altnprop': true }, key: 'altn-prop', open, title: tt(TX.altnPropHead, { arr: P.arr }), sumCls: 'f-muted', body: `${allNoTime ? `<p class="f-muted" data-altnwxall>${esc(tt(TX.altnPropNoTime))}</p>` : ''}<ul>${touched ? row(touched, true) : ''}${near.map(x => row(x, false)).join('')}</ul>${more ? `<p class="f-muted" data-altnmore>${esc(tt(TX.altnPropMore, { n: more }))}</p>` : ''}` })}`;
+  return `${noLenHtml(P)}${old}${fold({ cls: 'fu-altnfold fu-altnprop', attrs: { 'data-altnprop': true }, key: 'altn-prop', open, title: tt(TX.altnPropHead, { arr: P.arr }), sumCls: 'f-muted', body: `${allNoTime ? `<p class="f-muted" data-altnwxall>${esc(tt(TX.altnPropNoTime))}</p>` : ''}<ul>${touched ? row(touched, true) : ''}${near.map(x => row(x, false)).join('')}</ul>${more ? `<p class="f-muted" data-altnmore>${esc(tt(TX.altnPropMore, { n: more }))}</p>` : ''}` })}`;
 }
+/** SOG-0858 (altn_nolen.js) : un hélicoptère ? ; la ligne de tête d'une proposition sans longueur de piste mini ; « Compléter la fiche ». */
+const isHeli = sheet => NL.isHeliOf(S.A, sheet),
+  noLenHtml = P => P?.noLen ? NL.noLenLine(S.altnIn?.sheet || S.C?.sheet || null, S.A, {
+    esc,
+    tt,
+    TX,
+    link: maintenanceLink
+  }) : '',
+  fillSheetOf = type => (show('sheets'), NL.fillSheetIn(S.body, type, acResults));
 /** « Prendre » : le terrain écrit dans le champ Dégagement (le seul geste qui l'écrit), la proposition fermée, la Carte prévenue. */
 function altnTake(icao) {
   const P = S.altnProp;

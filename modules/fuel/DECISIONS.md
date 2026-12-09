@@ -3015,3 +3015,28 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   ident longer than five signs is now left out instead of cut (a navaid ident has at most four). module.js: 11 114 → 11 119 lines (ceiling 11 142, I65).
 - « Direct vers… » of the Map opens THIS panel (no second engine): `focus=direct` joins the keys of the address (`ctx.consume`), and `directAsked({ open: true })` shows step 5,
   draws the card (`directDraw`) and focuses its empty field after the drawing of the mount (a focus given before it was lost: the card was still hidden).
+
+## 9 December 2026 — no minimum runway length no longer empties « Proposer un dégagement » (SOG-0858 (2)+(b); cases F414, F415)
+
+- **Who writes**: no V3 fuel session is open today; the relay passed the writing of `modules/fuel/module.js` and `altn_check.js` to Features
+  SOG on 9 Dec for this lot and for the sentences of SOG-0858 (A) that follow. Nobody else writes them while Features SOG holds these lots.
+- **What**: the user saw it when starting a flight plan: a sheet without `minRunwayLengthFt` gave an empty list and « Pas de proposition : la
+  fiche de l'aéronef ne donne pas de longueur de piste mini. » (the state `noSheet`). The ergonomist, 9 Dec: an absent datum does not exclude —
+  already the rule of the alternate chosen by hand (SOG-0494). The aerodromes are now proposed all the same, the sort as before less the runway
+  (`runwayOf` says the runway NOT CHECKED, `rwyNoSheet`, aerodrome by aerodrome); each row carries SOG-0494's word as written, « piste non
+  vérifiée » (`TX.altnPropWhy['rwy-unread']`); a red row (LIFR, without « Prendre ») keeps saying its cause alone, as before.
+- **One sentence on the screen**: `altnPropMsg.noSheet` removed; in its place, above the proposal, in warning colour and in the screen (the
+  state lasts, never a notification): « Longueur de piste minimale absente de la fiche {type} : dégagements proposés sans vérifier la piste. »
+  ({type}: the sheet's name, the label of the type for a type alone), then « Compléter la fiche ». French only, translation debt.
+- **« Compléter la fiche »** (the gesture proposed by Features SOG, kept by the relay): a real sheet — the existing link of its editor in
+  Maintenance (`maintenanceLink(id)`), WITHOUT a targeted field: the editor (modules/aircraft/) knows no field in its address yet, the relay
+  orders it from its writer; a type alone (`TYPE_<type>`, an empty sheet) — the Fiches tab on the row « à créer » of the type (the fleet of the
+  airline), its link focused; without that row, the aircraft search of the tab filled with the type.
+- **A helicopter**: the runway length is an aeroplane criterion (the ergonomist). For a helicopter (`aerodb.classify(code).category ===
+  'helico'`) its absence is neither a gap nor a warning: no head line, no runway criterion in `altn_check` (`candidates({ heli })` gives
+  `rwy: null`, `judge` ignores a null criterion), no mark; the chosen alternate's criteria leave the runway out too. Before, the code made
+  no difference: a helicopter without length had the empty list and the sentence.
+- **Where**: the head line, the helicopter test and the gesture live in `altn_nolen.js` (pure drawing, no state): `module.js` is at its
+  line ceiling (I65), it keeps the texts, the proposal and three one-line wrappers.
+- **Cases**: F414 (an aeroplane; the type alone first, then the real sheet: the bench keeps a seeded sheet across the opens of one case) and
+  F415 (a helicopter, the EC35 classified « H2T » by an invented base of types), both red on ca029bfc9 (the list stays empty).
