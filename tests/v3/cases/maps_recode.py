@@ -8797,7 +8797,7 @@ def d380(c):
          'the open panel: the next point, the band, « Direct vers… », « Cartes du vol », « Aides radio » (the order of the mock-up)', what='groups')
     U = _D380_URLS
     dep = ['dep', True, 'Départ LFRS · 4', [
-        ['NANTES ATLANTIQUE — carte d’approche à vue (inventée)', 'NANTES ATLANTIQUE — carte d’approche à vue (inventée)', U['LFRS|VAC'], '_blank'],
+        ['Approche à vue (VAC)', 'Approche à vue (VAC)', U['LFRS|VAC'], '_blank'],
         ['Carte d’aérodrome (ADC)', 'Carte d’aérodrome (ADC)', U['LFRS|RWY'], '_blank'],
         ['Stationnement (APDC)', 'Stationnement (APDC)', U['LFRS|APDC'], '_blank'],
         ['SID RWY 21 — LUGEN 1A, carte inventée', 'SID RWY 21 — LUGEN 1A, carte inventée', U['LFRS|SID'], '_blank']]]
@@ -8805,7 +8805,7 @@ def d380(c):
         ['Approche à vue (VAC)', 'Approche à vue (VAC)', U['LFML|RWY'], '_blank'],
         ['STAR — NEPIX 2M', 'STAR — NEPIX 2M', U['LFML|STAR'], '_blank']]]
     c.eq(c.js(_D380_ROWS), [dep, arr],
-         'before the top of climb the departure fold is open (SOG-0850: the title is the link, no « Carte » button): its VAC first (title of the index), the aerodrome chart (two titles in the index: the words), the parking chart, the chosen SID '
+         'before the top of climb the departure fold is open (SOG-0850: the title is the link, no « Carte » button): its VAC first (a known genre: the words of the suite, never the index title, the ergonomist 9 Dec), the aerodrome chart (two titles in the index: the words), the parking chart, the chosen SID '
          '(title of the index); no ground movement chart: no row. The arrival: the VFR atlas VAC given for the runway (no ADC) first, the chosen STAR; the approach has no chart: no row. '
          'The alternate has none: no fold', what='departure')
     c.shot(f'D380_standard_{c.width}_fr_depart.png')
@@ -8969,7 +8969,7 @@ _D383_SET = """([det, recs, pages, pos]) => { const S = window.__mp.S, A = S.ctx
   S.procs = recs; S.flCharts = null; S.flChartsOpen = null;
   S.route.flight.progress.actual = { ...S.route.flight.progress.actual, ...pos, at: new Date().toISOString() };
   return true }"""
-_D383_ROWS = r"""() => [...document.querySelectorAll('.mp-follow [data-follow-charts] details')].map(d => [d.dataset.fold, [...d.querySelectorAll('li')].map(li => {
+_D383_ROWS = r"""() => [...document.querySelectorAll('.mp-follow [data-follow-charts] details[data-fold]')].map(d => [d.dataset.fold, [...d.querySelectorAll('li')].map(li => {
   const o = li.querySelector('[data-chart-old]'); return [li.dataset.chartKind, o ? o.textContent.replace(/[\u00a0\u202f]/g, ' ') : null, o ? o.title : null,
     li.querySelector('a').getAttribute('href')] })])"""
 
@@ -8996,11 +8996,12 @@ def d383(c):
     c.until("() => document.querySelectorAll('.mp-follow [data-follow-charts] details').length === 2", timeout=8000, what='the charts of the flight drawn (red before: no row)')
     U, why = _D380_URLS, 'Carte d’un cycle antérieur au cycle en vigueur'
     c.eq(c.js(_D383_ROWS), [
-        ['dep', [['VAC', None, None, U['LFRS|VAC']], ['ADC', 'périmé · cycle du 29/10/2026', why, U['LFRS|RWY']], ['APDC', 'périmé', why, U['LFRS|APDC']],
+        ['dep', [['VAC', None, None, U['LFRS|VAC']], ['ADC', 'périmé', why + ' — périmé · cycle du 29/10/2026', U['LFRS|RWY']], ['APDC', 'périmé', why, U['LFRS|APDC']],
                  ['SID', None, None, U['LFRS|SID']]]],
-        ['arr', [['VAC', 'périmé · cycle du 29/10/2026', why, U['LFML|RWY']], ['STAR', None, None, U['LFML|STAR']]]]],
-        'every chart is shown with its address; the aerodrome chart and the arrival VAC of the cycle of 29 Oct are marked « périmé » with their cycle; the parking chart outdated '
-        'without a known cycle: « périmé » alone; the current ones are not marked; a cycle out of its form and a state not strictly true (the STAR) mark nothing', what='marks')
+        ['arr', [['VAC', 'périmé', why + ' — périmé · cycle du 29/10/2026', U['LFML|RWY']], ['STAR', None, None, U['LFML|STAR']]]]],
+        'every chart is shown with its address; the aerodrome chart and the arrival VAC of the cycle of 29 Oct are marked « périmé » (SOG-0850, the ergonomist, 9 Dec: the word alone '
+        'on the row, its cycle in the tooltip after the sense); the parking chart outdated without a known cycle: « périmé », the sense alone; the current ones are not marked; a cycle '
+        'out of its form and a state not strictly true (the STAR) mark nothing; not every chart of a terrain old: no line for the terrain', what='marks')
     c.eq(sorted(set(c.js("() => window.__d383"))), [True], 'every address is asked with its cycle ({ detail: true })', what='detail')
     c.js("() => { document.querySelector('.mp-follow [data-follow-charts]').scrollIntoView({ block: 'start' }); return true }")
     c.wait(400)
@@ -9119,7 +9120,7 @@ def d384(c):
     red, blue = [255, 0, 0], [0, 0, 255]
     near = lambda a, b: all(abs(x - y) <= 40 for x, y in zip(a, b))
     k_red, k_blue = m['co'].index(_D384_CORNERS[3]), m['co'].index(_D384_CORNERS[1])
-    c.eq([m['chip'], m['state'], m['n'], m['opacity']], [['LFRS · VAC NANTES ATLANTIQUE — VAC inventée', 'périmé', 'calage automatique, à vérifier', '×'], 'on', 1, 0.5],
+    c.eq([m['chip'], m['state'], m['n'], m['opacity']], [['LFRS · VAC Approche à vue (VAC)', 'périmé', 'calage automatique, à vérifier', '×'], 'on', 1, 0.5],
          'the chip: its title, « périmé » (an earlier cycle), the automatic calage to be checked, « × »; one layer at 50 %', what='laid')
     c.eq(sorted(map(tuple, m['co'])), sorted(map(tuple, _D384_CORNERS)), 'the four corners of the index, each once', what='corners')
     c.ok(near(m['at'][k_red], red) and near(m['at'][k_blue], blue), m, 'the corner (x0, y1) of the drawing is the red one and (x1, y0) the blue one: the rotation and the crop box '
@@ -9219,8 +9220,9 @@ def d385(c):
     c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='laid on the screen')
     c.wait(800)
     m = c.js(_D385_VIEW)
-    c.eq([m['head'], m['headWhole'], m['name']], ['LFRS · VAC', True, _D385_TITLE],
-         'the chip starts with what tells the chart apart, whole, then its name (red before: the name alone)', what='head')
+    c.eq([m['head'], m['headWhole'], m['name']], ['LFRS · VAC', True, 'Approche à vue (VAC)'],
+         'the chip starts with what tells the chart apart, whole, then its name (red before: the name alone); a VAC is named in the words of the suite, its long '
+         'index title is not the name (SOG-0850, the ergonomist, 9 Dec)', what='head')
     if c.width < 1000:
         c.ok(m['nameCut'], m, 'at 390 the ellipsis eats the name, never the head', what='name cut')
     else:
@@ -9327,12 +9329,14 @@ def d386(c):
          'its index title « AD-2.LFRS » (the name of the atlas file) is not a title: the words of the kind (red before the retouch: « AD-2.LFRS »)', what='VAC row')
     c.eq([c.count('[data-charts-vac-absent]'), 'page' in c.js("() => window.__d386"), 'local' in c.js("() => window.__d386")], [0, True, True],
          'the atlas is on this workstation (vac 3): no head line; the jobs asked are the read-only « page » and « local »', what='no head line')
-    # a readable title of the index (another VAC page of LFRS, invented) is still taken as is; « AD-2.LFRS » still gives the address
+    # a readable title of the index (another VAC page of LFRS, invented) is not taken either (SOG-0850, the ergonomist, 9 Dec: a known genre keeps the
+    # words of the suite); « AD-2.LFRS » still gives the address
     readable = dict(_D386_PAGES[0], sha256='f' * 64, title='NANTES ATLANTIQUE — VAC inventée', georef=None)
     c.js(_D386_SET, [3, _D386_PAGES + [readable]])
     _d38x_redraw(c, fold=False)
-    c.until("() => document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-t')?.textContent.trim() === 'NANTES ATLANTIQUE — VAC inventée'",
-            timeout=10000, what='a readable index title taken as is')
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-t')", timeout=10000, what='the VAC row drawn again')
+    c.eq(c.js("() => document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-t').textContent.trim()"), 'Approche à vue (VAC)',
+         'a readable index title of a VAC page is not the title: the words of the suite (red before the retouch: « NANTES ATLANTIQUE — VAC inventée »)', what='known genre')
     c.eq(c.js(_D386_ROWS)[0][2][0][2:], ['https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFRS.pdf', 'Superposer'],
          'the same address and « Superposer » (the one calibrated VAC page)', what='readable')
     c.check_errors()
@@ -9418,6 +9422,7 @@ _D388_CARD = r"""() => { const S = window.__mp.S, b = S.dbodyEl, sec = b.querySe
     li.querySelector('.mp-fl-open')?.getAttribute('href') || null, li.querySelector('[data-lay]')?.getAttribute('aria-label') || null];
   return { title: S.dtitle, order: [...b.children].map(e => e.matches('[data-ad-charts]') ? 'charts' : e.matches('.mp-vfr-h') ? 'vfr:' + T(e) : e.matches('.mp-ad-proc') ? 'proc' : null).filter(Boolean),
     sec: sec ? { h: T(sec.querySelector('h3')), vac0: T(sec.querySelector('[data-charts-vac-absent]')), unread: T(sec.querySelector('[data-charts-unread]')),
+      oldall: T(sec.querySelector('[data-charts-old]')), marks: sec.querySelectorAll('[data-chart-old]').length,
       direct: [...sec.querySelectorAll(':scope > .mp-fl-in > ul > li')].map(row),
       folds: [...sec.querySelectorAll(':scope > .mp-fl-in > details')].map(d => [d.dataset.sub, T(d.querySelector('summary')), d.open, [...d.querySelectorAll('li')].map(row), T(d.querySelector('[data-fold-nolay]'))]),
       nolay: [...sec.querySelectorAll('[data-nolay]')].map(T) } : null } }"""
@@ -9456,9 +9461,10 @@ def d388(c):
     c.eq([m['title'], m['order']], ['LFXA · Grand Terrain Inventé', ['charts', 'vfr:Points de report VFR']],
          'the title: the code and the name (the shared rule of the name); the section before the VFR content and its subheading', what='title')
     c.eq(m['sec']['h'], 'Cartes', 'the section', what='section')
-    c.eq(m['sec']['direct'], [['VAC', 'Approche à vue (VAC)', U + 'VAC.pdf', 'Superposer'], ['ADC', 'LFXA — CARTE D’AÉRODROME INVENTÉE', U + 'ADC.pdf', 'Superposer'],
-                              ['APDC', 'Stationnement (APDC) périmé · cycle du 26/11/2026', U + 'APDC.pdf', None]],
-         'the direct rows in the order VAC, ADC, GMC, APDC, only those that exist (no GMC); the index title « AD-2.LFXA » is not a title; « Superposer » for a calibrated page; an old cycle shown and marked', what='direct')
+    c.eq(m['sec']['direct'], [['VAC', 'Approche à vue (VAC)', U + 'VAC.pdf', 'Superposer'], ['ADC', 'Carte d’aérodrome (ADC)', U + 'ADC.pdf', 'Superposer'],
+                              ['APDC', 'Stationnement (APDC) périmé', U + 'APDC.pdf', None]],
+         'the direct rows in the order VAC, ADC, GMC, APDC, only those that exist (no GMC); a chart whose genre is known keeps the words of the suite (SOG-0850, the ergonomist, '
+         '9 Dec: never the index title « LFXA — CARTE D’AÉRODROME INVENTÉE » in capitals); « Superposer » for a calibrated page; an old cycle shown and marked « périmé »', what='direct')
     folds = [[k, h, o, len(r), x] for k, h, o, r, x in m['sec']['folds']]
     c.eq(folds, [['app', 'Approches · 7', False, 7, None], ['sid', 'Départs · 4', False, 4, 'Cartes non calées : pas de surimpression.'],
                  ['star', 'Arrivées · 4', False, 4, 'Cartes non calées : pas de surimpression.']],
@@ -9543,19 +9549,31 @@ def d389(c):
     h, w = (38, 32) if phone else (32, 28)
     # 1. the card: the VAC and the ILS 27 of an old cycle AND calibrated: « périmé » and « Superposer » both; the APDC old and not calibrated: « périmé » alone
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': ['VAC', 'ADC', 'ILS'], 'geo': _D388_GEO, 'vac': 3, 'unread': False, 'old': ['VAC', 'APP', 'APDC']})
-    c.eq(m['sec']['direct'], [['VAC', 'Approche à vue (VAC) périmé · cycle du 26/11/2026', U + 'VAC.pdf', 'Superposer'], ['ADC', 'LFXA — CARTE D’AÉRODROME INVENTÉE', U + 'ADC.pdf', 'Superposer'],
-                              ['APDC', 'Stationnement (APDC) périmé · cycle du 26/11/2026', U + 'APDC.pdf', None]],
+    c.eq(m['sec']['direct'], [['VAC', 'Approche à vue (VAC) périmé', U + 'VAC.pdf', 'Superposer'], ['ADC', 'Carte d’aérodrome (ADC)', U + 'ADC.pdf', 'Superposer'],
+                              ['APDC', 'Stationnement (APDC) périmé', U + 'APDC.pdf', None]],
          'a calibrated page of an old cycle keeps « Superposer » (the mark and the symbol are independent); an old page without calibration has the mark alone', what='card: stale and calibrated')
-    c.eq(m['sec']['folds'][0][3][0], ['APP', 'ILS RWY 27 — carte inventée périmé · cycle du 26/11/2026', U + 'LFXA.APP.ILSRWY27.27.pdf', 'Superposer'],
-         'the same in a sub-fold: the ILS 27 old and calibrated, both', what='card: sub-fold')
+    c.eq([m['sec']['folds'][0][1], m['sec']['folds'][0][3][0], m['sec']['oldall']],
+         ['Approches · 7 · périmées · cycle du 26/11/2026', ['APP', 'ILS RWY 27 — carte inventée', U + 'LFXA.APP.ILSRWY27.27.pdf', 'Superposer'], None],
+         'SOG-0850 (the ergonomist, 9 Dec): the seven approaches of one old cycle — « périmées » said once, in the heading of the sub-fold (the cycle after it when it fits), its rows '
+         'unmarked; the ILS 27 old and calibrated keeps « Superposer »; not every chart old: no line for the aerodrome', what='card: sub-fold')
+    shown = c.js("() => { const s = document.querySelector('[data-ad-charts] details[data-sub=app] > summary'), y = s.getBoundingClientRect(); "
+                 "return [...s.querySelectorAll('[data-sub-old], .mp-fl-cyc')].map(e => e.getBoundingClientRect().top < y.bottom - 1 && e.getBoundingClientRect().bottom > y.top + 1) }")
+    c.eq(shown[0], True, '« · périmées » visible on the heading line (the cycle only when it fits: hidden on its next line, never cut)', what='heading')
     form = c.js(_D389_FORM, '[data-ad-charts] li[data-chart-kind=VAC]')
-    c.eq(form, {'h': h, 'links': [['Approche à vue (VAC)', True]], 'old': 'périmé · cycle du 26/11/2026', 'lay': ['Superposer', 'false', True, '', w], 'buttons': 1},
+    c.eq(form, {'h': h, 'links': [['Approche à vue (VAC)', True]], 'old': 'périmé', 'lay': ['Superposer', 'false', True, '', w], 'buttons': 1},
          f'one line of {h} px: the title is the one link of the row (no « Carte »), « périmé » after it, the symbol of {w} px without words, named « Superposer »', what='row form')
     c.js("() => { document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]').click(); return true }")
     c.until("() => document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]')?.getAttribute('aria-pressed') === 'true'", timeout=5000, what='the symbol pressed')
     c.eq(c.js(_D389_FORM, '[data-ad-charts] li[data-chart-kind=VAC]')['lay'], ['Retirer', 'true', True, '', w],
          'the old chart is laid; its symbol says « Retirer », pressed (filled)', what='laid')
     c.js("async () => { (await import('/modules/maps/chart_overlay.js')).unlay(); return true }")
+    # every chart of the aerodrome of one old cycle: one line under « Cartes », no mark on the rows
+    m2 = _d388_card(c, {'apps': _D388_APPS7, 'cal': ['VAC', 'ADC', 'ILS'], 'geo': _D388_GEO, 'vac': 3, 'unread': False,
+                        'old': ['VAC', 'ADC', 'APDC', 'APP', 'SID', 'STAR']})
+    c.eq([m2['sec']['oldall'], m2['sec']['marks'], [f[1] for f in m2['sec']['folds']]],
+         ['Cartes périmées : cycle du 26/11/2026.', 0, ['Approches · 7', 'Départs · 4', 'Arrivées · 4']],
+         'every chart of one old cycle: « Cartes périmées : cycle du 26/11/2026. » once under « Cartes », no mark on a row nor a heading (red before: a mark on every row)', what='card: all old')
+    m = _d388_card(c, {'apps': _D388_APPS7, 'cal': ['VAC', 'ADC', 'ILS'], 'geo': _D388_GEO, 'vac': 3, 'unread': False, 'old': ['VAC', 'APP', 'APDC']})
     if phone:
         c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); d.open = true; document.querySelector('[data-ad-charts]').scrollIntoView({ block: 'start' }); return true }")
         c.wait(300)
@@ -9577,7 +9595,7 @@ def d389(c):
       return { app: [...d.querySelectorAll(':scope .mp-fl-in > ul > li')].filter(li => li.dataset.chartKind === 'APP').map(row), sub: T(d.querySelector('[data-sub=app] summary')),
         rows: [...d.querySelectorAll('[data-sub=app] li')].map(row) } }""")
     c.eq(got, {'app': [['APP', 'Approche ILS RWY 31R', None]], 'sub': 'Autres approches · 2',
-               'rows': [['APP', 'Approche RNP RWY 31R', None], ['APP', 'ILS RWY 13L — carte inventée périmé · cycle du 26/11/2026', 'Superposer']]},
+               'rows': [['APP', 'Approche RNP RWY 31R', None], ['APP', 'ILS RWY 13L — carte inventée périmé', 'Superposer']]},
          'the chosen approach a direct row and not repeated; the others in « Autres approches · 2 », the chosen runway first; the ILS 13L old AND calibrated keeps « Superposer »', what='panel')
     c.eq(c.js(_D389_FORM, '.mp-follow details[data-sub=app] li:last-child')['h'], h, f'the rows of the panel: the same line of {h} px', what='panel row')
     c.js("() => { document.querySelector('.mp-follow [data-follow-charts]').scrollIntoView({ block: 'start' }); return true }")

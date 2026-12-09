@@ -68,7 +68,7 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-fold>summary{min-height:var(--sog-touch,44px);display:flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;font-weight:700;list-style:none;background:color-mix(in srgb,var(--sog-fg) 7%,var(--sog-surface));border:1px solid var(--sog-border)}
 [data-module="maps"] .mp-fl-in{margin-left:10px;border-left:3px solid color-mix(in srgb,var(--sog-fg) 22%,var(--sog-surface))}
 [data-module="maps"] .mp-ad-charts>.mp-fl-in{margin-left:0}
-[data-module="maps"] .mp-fl-sub>summary{min-height:38px;display:flex;align-items:center;gap:6px;padding:0 10px;cursor:pointer;list-style:none;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted);font-weight:600;border-bottom:1px solid var(--sog-border)}
+[data-module="maps"] .mp-fl-sub>summary{height:38px;line-height:38px;flex-wrap:wrap;row-gap:0;overflow:hidden;display:flex;align-items:center;gap:6px;padding:0 10px;cursor:pointer;list-style:none;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted);font-weight:600;border-bottom:1px solid var(--sog-border)}
 [data-module="maps"] .mp-fl-sub>.mp-fl-charts{margin-left:12px;border-left:1px dashed color-mix(in srgb,var(--sog-fg) 30%,var(--sog-surface))}
 [data-module="maps"] .mp-fl-n{color:var(--sog-muted);font-weight:400}
 /* SOG-0851 : la ligne de tête « Cartes VAC absentes de ce poste » : l'avertissement des marques (périmé), sans cadre */
@@ -82,6 +82,8 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-charts>li.mp-fl-rwy{display:block;padding:10px 10px 2px;border-bottom:1px solid var(--sog-border);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted)}
 [data-module="maps"] .mp-ad-charts{margin-top:6px}
 [data-module="maps"] .mp-fl-say,[data-module="maps"] .mp-dbody .mp-fl-say{margin:6px 10px 8px;font-size:14px}
+/* SOG-0850 (l'ergonome, 09/12) : « Cartes périmées : cycle du … » sous le titre, « · périmées » dans un intertitre, en couleur d'avertissement */
+[data-module="maps"] .mp-fl-oldall,[data-module="maps"] .mp-dbody .mp-fl-oldall,[data-module="maps"] .mp-fl-subold,[data-module="maps"] .mp-fl-cyc{color:var(--sog-warn,#7d4e00);font-weight:600}
 [data-module="maps"] .mp-dbody .mp-ad-charts .mp-fl-vac0{margin:0 0 8px}
 [data-module="maps"] .mp-vfr-h{margin-top:14px}
 /* SOG-0850 : « Superposer » / « Retirer », un symbole de 32 px à droite (plein et teinté quand la carte est posée) ; la pastille de la carte posée en haut à gauche de la carte */
@@ -120,7 +122,8 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-follow.mp-fl-away{display:none}
 @media (min-width:1000px) and (pointer:fine){
   [data-module="maps"] .mp-fl-btn,[data-module="maps"] .mp-fl-aid,[data-module="maps"] .mp-fl-fold>summary{min-height:32px}
-  [data-module="maps"] .mp-fl-row,[data-module="maps"] .mp-fl-sub>summary{min-height:32px}
+  [data-module="maps"] .mp-fl-row{min-height:32px}
+  [data-module="maps"] .mp-fl-sub>summary{height:32px;line-height:32px}
   [data-module="maps"] .mp-fl-lay{width:28px;height:28px}
   [data-module="maps"] .mp-lay-chip [data-lay-off]{min-width:32px;min-height:32px}
   [data-module="maps"] .mp-lay-chip .mp-lay-t{min-width:0}
