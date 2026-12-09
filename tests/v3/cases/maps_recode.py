@@ -9074,11 +9074,11 @@ _D384_SET = """([urls, recs, pages, b64]) => { const S = window.__mp.S, A = S.ct
 _D384_ROWS = r"""() => [...document.querySelectorAll('.mp-follow details[data-fold=dep] li')].map(li => [li.dataset.chartKind, li.querySelector('[data-lay]')?.textContent || null,
   li.querySelector('[data-lay]')?.getAttribute('aria-pressed') || null])"""
 _D384_LAID = r"""() => { const S = window.__mp.S, m = S.map, src = m?.getSource('sog-chart-laid'), chip = document.querySelector('.mp-lay-chip');
-  const parts = e => e ? [...e.querySelectorAll('.mp-lay-t, .mp-lay-old, .mp-lay-auto, button')].map(x => x.textContent) : null;
+  const parts = e => e ? [...e.querySelectorAll('.mp-lay-t, .mp-lay-old, .mp-lay-auto, [data-lay-off]')].map(x => x.textContent.replace(/\s+/g, ' ').trim()) : null;
   if (!src) return { on: false, chip: parts(chip), state: chip?.dataset.state || null };
   const cv = src.canvas, g = cv.getContext('2d'), w = cv.width, h = cv.height, px = (x, y) => [...g.getImageData(x, y, 1, 1).data.slice(0, 3)],
     at = [[6, 6], [w - 7, 6], [w - 7, h - 7], [6, h - 7]].map(([x, y]) => px(x, y)), co = src.coordinates.map(c => c.map(v => +v.toFixed(4)));
-  const t = chip.querySelector('.mp-lay-t'), tr = t.getBoundingClientRect(), x = chip.querySelector('button').getBoundingClientRect();
+  const t = chip.querySelector('.mp-lay-t'), tr = t.getBoundingClientRect(), x = chip.querySelector('[data-lay-off]').getBoundingClientRect();
   return { on: true, chip: parts(chip), state: chip.dataset.state, titleW: Math.round(tr.width), titleIn: tr.right <= x.left + 1, w, h, at, co, n: m.getStyle().layers.filter(l => l.source === 'sog-chart-laid').length,
     opacity: m.getPaintProperty('sog-chart-laid', 'raster-opacity'), last: m.getStyle().layers.at(-1).id } }"""
 
@@ -9119,7 +9119,7 @@ def d384(c):
     red, blue = [255, 0, 0], [0, 0, 255]
     near = lambda a, b: all(abs(x - y) <= 40 for x, y in zip(a, b))
     k_red, k_blue = m['co'].index(_D384_CORNERS[3]), m['co'].index(_D384_CORNERS[1])
-    c.eq([m['chip'], m['state'], m['n'], m['opacity']], [['NANTES ATLANTIQUE — VAC inventée', 'périmé', 'calage automatique, à vérifier', '×'], 'on', 1, 0.5],
+    c.eq([m['chip'], m['state'], m['n'], m['opacity']], [['LFRS · VAC NANTES ATLANTIQUE — VAC inventée', 'périmé', 'calage automatique, à vérifier', '×'], 'on', 1, 0.5],
          'the chip: its title, « périmé » (an earlier cycle), the automatic calage to be checked, « × »; one layer at 50 %', what='laid')
     c.eq(sorted(map(tuple, m['co'])), sorted(map(tuple, _D384_CORNERS)), 'the four corners of the index, each once', what='corners')
     c.ok(near(m['at'][k_red], red) and near(m['at'][k_blue], blue), m, 'the corner (x0, y1) of the drawing is the red one and (x1, y0) the blue one: the rotation and the crop box '
@@ -9134,9 +9134,9 @@ def d384(c):
     c.shot(f'D384_standard_{c.width}_fr_posee.png')
     # another chart replaces it: one at a time
     c.tap('.mp-follow li[data-chart-kind=SID] [data-lay]')
-    c.until(f"() => {{ const m = ({_D384_LAID})(); return m.on && m.chip[0].startsWith('SID') }}", timeout=20000, what='the SID laid in its place')
+    c.until(f"() => {{ const m = ({_D384_LAID})(); return m.on && m.chip[0].startsWith('LFRS · SID') }}", timeout=20000, what='the SID laid in its place')
     m = c.js(_D384_LAID)
-    c.eq([m['chip'], m['n'], c.js(_D384_ROWS)], [['SID RWY 21 — LUGEN 1A, carte inventée', '×'], 1,
+    c.eq([m['chip'], m['n'], c.js(_D384_ROWS)], [['LFRS · SID SID RWY 21 — LUGEN 1A, carte inventée', '×'], 1,
          [['VAC', 'Superposer', 'false'], ['ADC', None, None], ['APDC', None, None], ['SID', 'Retirer', 'true']]],
          'one chart at a time: the SID replaces the VAC (a current native calage: no mark)', what='replaced')
     # « × » of the chip, then « Retirer » of the row, take it away
@@ -9172,6 +9172,99 @@ def d384(c):
         c.wait(500)
         c.eq(c.count('.mp-follow [data-lay]'), 0, f'{what}: no « Superposer »', what=what)
     c.eq(outside, [], 'no request left the workstation (pdf.js of the repository, no font fetched, no link of the PDF followed)', what='outside')
+    c.check_errors()
+
+_D385_FAR = "() => { const S = window.__mp.S; S.userMoved = true; S.map.jumpTo({ center: [6.0, 44.0], zoom: 9 }); return true }"  # an invented place far from the chart
+_D385_VIEW = r"""() => { const S = window.__mp.S, v = S.map.getBounds(), c = S.map.getCenter(), chip = document.querySelector('.mp-lay-chip'), q = s => chip?.querySelector(s);
+  const k = q('.mp-lay-k'), n = q('.mp-lay-n'), o = q('.mp-lay-old'), a = q('.mp-lay-auto'),
+    note = document.querySelector('#fNotes .f-note[data-key="maps-chart-away"]');
+  return { center: [+c.lng.toFixed(4), +c.lat.toFixed(4)], covers: v.getWest() <= -2.6 && v.getEast() >= -0.6 && v.getSouth() <= 46.5 && v.getNorth() >= 47.5,
+    moved: S.userMoved === true, head: k?.textContent || null, headWhole: !!k && k.scrollWidth <= k.clientWidth + 1, name: n?.textContent || null,
+    nameCut: !!n && n.scrollWidth > n.clientWidth + 1, oneLine: !!o && !!a && Math.abs(o.getBoundingClientRect().top - a.getBoundingClientRect().top) < 2,
+    note: note ? [note.querySelector('span').textContent, note.querySelector('[data-act]')?.textContent || null] : null,
+    told: window.__d385.filter(d => d.key === 'maps-chart-away').map(d => [d.text, d.label]) } }"""
+_D385_TITLE = 'NANTES ATLANTIQUE — CARTE D’APPROCHE ET D’ATTERRISSAGE À VUE INVENTÉE POUR LE CAS'
+
+
+@case('D385', 'The laid chart (SOG-0843 lot 4, the relay 9 Dec): the chip starts with what tells the chart apart, « LFRS · VAC », whole, the name after it is what the ellipsis eats; its two marks on one line when they fit; the view never jumps by itself: laid on the screen, nothing more; laid wholly off the screen, the floating note « Carte posée hors de l’écran. » with « Voir », which brings the view onto the chart (a move of the pilot); touching the chip’s title brings it too; « × » withdraws the note', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="SOG-0843 lot 4, the relay's three points of 9 Dec (the ergonomist's review of D384): the head of the chip (aerodrome · kind) before the name; the marks on one line when "
+           "they fit, else stacked; never a jump of the view on « Superposer », a note with « Voir » when the chart lies wholly off the screen, the chip's title brings the view")
+def d385(c):
+    import base64
+    pdf = _d384_pdf()
+    pages = _d384_pages(len(pdf))
+    pages['pages'][0]['title'] = _D385_TITLE   # a long invented name: at 390 the ellipsis eats it, never the head
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['procedures'] = {'dep': {'rwy': '21', 'sid': 'LFRS.SID.LUGEN1A.21'}, 'arr': {'rwy': '31R', 'star': 'LFML.STAR.NEPIX2M.31R', 'app': 'LFML.APP.ILS31R.31R'}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, pages, base64.b64encode(pdf).decode()])
+    c.js("() => { window.__d385 = []; window.addEventListener('frame-note', e => window.__d385.push(e.detail)); return true }")
+    if c.width >= 1000:   # the column is open: folded and opened again, it is drawn again with the base of the case
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => document.querySelectorAll('.mp-follow details[data-fold=dep] li').length === 4", timeout=8000, what='the departure charts')
+    vac = '.mp-follow li[data-chart-kind=VAC] [data-lay]'
+    # 1. laid on the screen (the map on the aircraft, inside the chart's invented frame): the head whole, nothing more, the view where it was
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-1.5, 47.0], zoom: 8 }); return true }")
+    c.wait(300)
+    before = c.js(_D385_VIEW)['center']
+    c.tap(vac)
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='laid on the screen')
+    c.wait(800)
+    m = c.js(_D385_VIEW)
+    c.eq([m['head'], m['headWhole'], m['name']], ['LFRS · VAC', True, _D385_TITLE],
+         'the chip starts with what tells the chart apart, whole, then its name (red before: the name alone)', what='head')
+    if c.width < 1000:
+        c.ok(m['nameCut'], m, 'at 390 the ellipsis eats the name, never the head', what='name cut')
+    else:
+        c.ok(m['oneLine'], m, '« périmé » and « calage automatique, à vérifier » on one line when they fit', what='marks one line')
+    c.eq([m['center'], m['told'], m['note']], [before, [], None], 'laid on the screen: the view does not move, no note', what='on screen')
+    c.tap('.mp-lay-chip [data-lay-off]')
+    c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
+    # 2. laid while the view is far from it: the view stays, the note « Carte posée hors de l'écran. » with « Voir »
+    c.js(_D385_FAR)
+    c.wait(300)
+    far = c.js(_D385_VIEW)['center']
+    c.tap(vac)
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='laid off the screen')
+    c.until("() => !!document.querySelector('#fNotes .f-note[data-key=\"maps-chart-away\"] [data-act]')", timeout=15000, what='the note')
+    m = c.js(_D385_VIEW)
+    c.eq([m['center'], m['covers'], m['told'], m['note']], [far, False, [['Carte posée hors de l’écran.', 'Voir']], ['Carte posée hors de l’écran.', 'Voir']],
+         'laid wholly off the screen: the view does not jump, the floating note says so with « Voir »', what='off screen')
+    c.shot(f'D385_standard_{c.width}_fr_hors_ecran.png')
+    # 3. « Voir » brings the view onto the chart: a move of the pilot (the Map no longer comes back on the flight by itself)
+    c.js("() => { window.__mp.S.userMoved = false; return true }")
+    c.until("() => !document.querySelector('#fNotes .f-note[data-key=\"maps-chart-away\"]').hasAttribute('data-fresh')", timeout=3000, what='the note armed')
+    c.tap('#fNotes .f-note[data-key="maps-chart-away"] [data-act]')
+    c.wait(400)
+    m = c.js(_D385_VIEW)
+    c.eq([m['covers'], m['moved'], m['note']], [True, True, None], '« Voir » brings the whole chart into the view, as a move of the pilot; the note is gone', what='Voir')
+    c.shot(f'D385_standard_{c.width}_fr_voir.png')
+    # 4. touching the chip's title brings it too
+    c.js(_D385_FAR)
+    c.js("() => { window.__mp.S.userMoved = false; return true }")
+    c.wait(300)
+    c.tap('.mp-lay-chip [data-lay-go]')
+    c.wait(400)
+    m = c.js(_D385_VIEW)
+    c.eq([m['covers'], m['moved']], [True, True], 'the chip’s title brings the view onto the chart', what='title')
+    # 5. « × » takes the chart away and withdraws the note
+    c.tap('.mp-lay-chip [data-lay-off]')
+    c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
+    c.js(_D385_FAR)
+    c.wait(300)
+    c.tap(vac)
+    c.until("() => !!document.querySelector('#fNotes .f-note[data-key=\"maps-chart-away\"] [data-act]')", timeout=20000, what='the note again')
+    c.tap('.mp-lay-chip [data-lay-off]')
+    c.until("() => !document.querySelector('.mp-lay-chip') && !document.querySelector('#fNotes .f-note[data-key=\"maps-chart-away\"]')", timeout=5000,
+            what='« × » withdraws the note with the chart')
     c.check_errors()
 
 

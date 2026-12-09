@@ -1043,6 +1043,14 @@ export const TX = {
   flLayAuto: ['calage automatique, à vérifier', 'automatic georeferencing, to be checked', 'automatische Georeferenzierung, zu prüfen',
     'georreferenciación automática, por verificar'
   ],
+  // la suite du lot 4 (le relais, 09/12) : la carte posée hors de l'écran, l'action qui y amène la vue, l'infobulle du titre de la pastille
+  flLayAway: ['Carte posée hors de l’écran.', 'Chart laid off the screen.', 'Überlagerte Karte außerhalb des Bildschirms.',
+    'Carta superpuesta fuera de la pantalla.'
+  ],
+  flLaySee: ['Voir', 'Show', 'Anzeigen', 'Ver'],
+  flLaySeeTip: ['Amener la vue sur la carte posée', 'Bring the view onto the laid chart', 'Ansicht zur überlagerten Karte bringen',
+    'Llevar la vista a la carta superpuesta'
+  ],
   flLayBad: ['Carte illisible : elle n’est pas superposée.', 'Unreadable chart: it is not overlaid.',
     'Karte nicht lesbar: Sie wird nicht überlagert.',
     'Carta ilegible: no se superpone.'
