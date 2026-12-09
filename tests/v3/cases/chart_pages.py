@@ -2254,3 +2254,77 @@ def k1552(c):
         c.eq(refused, [], 'the closed relative path refuses two spaces, a space before .pdf and « .. »', what='rel')
     finally:
         d.close()
+
+
+@case('K1553', "take_charts opens nothing of the package when its last complete copy came from this very package and every chart of it is still a file; a chart gone, a changed package, "
+      "a widened form, a stopped copy or a tampered record read the package again",
+      'K', tags=('chart-pages', 'eaip-local'), static=True,
+      rule="SOG-0843 (Sécurisation's remark on e08d512b1417, put in the lot after train 1 by the relay: « chaque Construire relit toutes les pages AD 2 du paquet » — a cost, not a risk)")
+def k1553(c):
+    import contextlib
+    import json as J
+    import os
+    from pathlib import Path
+    L = _local()
+    import eaip_fr_package as E
+    cyc = L.in_force(_today())
+    base = f'FRANCE/AIRAC-{cyc}/html/eAIP/'
+    charts = ['AD_2_LFZK_ADC.pdf', 'AD_2_LFZK_SID_RWY09_RNAV.pdf']
+    files = {base + 'FR-menu-fr-FR.html': b'<a href="FR-AD-2.LFZK-fr-FR.html">LFZK</a>',
+             base + 'FR-AD-2.LFZK-fr-FR.html': ''.join(f'<a href="Cartes/LFZK/{n}">x</a>' for n in charts).encode(),
+             'Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFZK.pdf': _blank_pdf(1, 'vac')}
+    for n in charts:
+        files[base + 'Cartes/LFZK/' + n] = _blank_pdf(1, n)
+    real, opened = E._source, []
+
+    @contextlib.contextmanager
+    def counted(pick):
+        opened.append(pick['name'])
+        with real(pick) as src:
+            yield src
+    d = Data()
+    E._source = counted
+    try:
+        dl = Path(d.root) / 'Downloads'
+        dl.mkdir()
+        zp = _package(dl, cyc, files)
+        eaip = Path(d.root) / 'local' / 'eaip' / cyc
+        first = E.take_charts(d.root, [str(dl)], cyc)
+        c.eq((first['copied'], len(opened)), (3, 1), 'the first pass opens the package and copies the two charts and the VAC', what='first')
+        opened.clear()
+        again = E.take_charts(d.root, [str(dl)], cyc)
+        c.eq((opened, again['copied'], again['unchanged'], again['stopped']), ([], 0, 3, False), 'the same package, all of it here: the package is not opened, three charts said already there', what='skip')
+        c.eq(sorted(os.listdir(eaip)), sorted(charts), 'the record lies beside the cycle folders, never in them (the listing of the cycle is the charts only)', what='place')
+        (eaip / charts[1]).unlink()
+        opened.clear()
+        r = E.take_charts(d.root, [str(dl)], cyc)
+        c.eq((len(opened), r['copied']), (1, 1), 'a chart gone: the package is read again and the chart copied back', what='gone')
+        saved = E.MAX_CHARTS
+        E.MAX_CHARTS = saved - 1
+        try:
+            opened.clear()
+            E.take_charts(d.root, [str(dl)], cyc)
+            c.eq(len(opened), 1, 'another form of the charts (here their bound): the package is read again', what='form')
+        finally:
+            E.MAX_CHARTS = saved
+        os.utime(zp, (os.path.getatime(zp), os.path.getmtime(zp) + 60))
+        opened.clear()
+        E.take_charts(d.root, [str(dl)], cyc)
+        c.eq(len(opened), 1, 'another date of the package: it is read again', what='package')
+        rec = eaip.parent / E.DONE_NAME
+        for bad in (lambda d_: dict(d_, more=1), lambda d_: dict(d_, eaip=d_['eaip'] + ['../x.pdf']), lambda d_: [d_]):
+            E.take_charts(d.root, [str(dl)], cyc)
+            rec.write_text(J.dumps(bad(J.loads(rec.read_text()))))
+            opened.clear()
+            E.take_charts(d.root, [str(dl)], cyc)
+            c.eq(len(opened), 1, 'a tampered record (a field of more, a name of another form, not an object) counts for nothing', what='tampered')
+        d2 = Data()
+        try:
+            stop = iter([False, True])
+            r = E.take_charts(d2.root, [str(dl)], cyc, cancelled=lambda: next(stop, True))
+            c.eq((r['stopped'], (Path(d2.root) / 'local' / 'eaip' / E.DONE_NAME).exists()), (True, False), 'a stopped copy writes no record: the next pass reads the package', what='stopped')
+        finally:
+            d2.close()
+    finally:
+        E._source = real
+        d.close()

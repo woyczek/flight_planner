@@ -38,6 +38,8 @@ _SEEN = {}                          # the last look: { signature of the launcher
 MAX_VAC = 2000
 CHART_NAME = re.compile(r'(?!.*\.\.)AD_2_([A-Z0-9]{4})_(ADC|APDC|GMC|SID|STAR|IAC|VAC)(?:_ ?[A-Za-z0-9.-]+(?: [A-Za-z0-9.-]+)*)*\.pdf', re.A)      # = aero_chart_local.EAIP_NAME (K1546)
 MAX_CHARTS = 200                    # charts of one aerodrome copied by take_charts
+DONE_NAME = 'package-charts.json'   # in data/local/eaip/ (beside the cycle folders, never in them): what one complete take_charts copied from which package (Sécurisation's remark: no re-read when all is there)
+DONE_MAX = 2 * 1024 * 1024
 DEPTH = 3
 
 
@@ -286,10 +288,38 @@ def take(data, dirs, calendar, icaos=None):
     return {'name': pick['name'], 'cycle': pick['cycle'], 'copied': copied, 'unchanged': unchanged, 'bytes': total, 'aerodromes': done, 'vac': len(vac)}
 
 
+def _signature(pick):
+    """What says that the package is the same one: its kind, name, cycle, date and (a zip) size, and the forms that chose the charts (a widened form reads the package again)."""
+    size = os.path.getsize(pick['path']) if pick['kind'] == 'zip' else 0
+    return {'kind': pick['kind'], 'name': pick['name'], 'cycle': pick['cycle'], 'mtime': int(pick['mtime'] * 1000), 'size': size,
+            'forms': [CHART_NAME.pattern, VAC_NAME.pattern, MAX_CHARTS, MAX_AERODROMES]}
+
+
+def _done(eaip, vac, sig):
+    """The number of charts of the last complete copy when it was from this very package and every one of them is still a file, else None (the package is then read again). The file
+    is read bounded and checked: a name of another form, a field of more, anything else, and it counts for nothing."""
+    try:
+        path = eaip.parent / DONE_NAME
+        if not path.is_file() or path.is_symlink() or path.stat().st_size > DONE_MAX:
+            return None
+        doc = json.loads(path.read_bytes()[:DONE_MAX + 1].decode('utf-8'))
+        if not isinstance(doc, dict) or set(doc) != {'package', 'eaip', 'vac'} or doc['package'] != sig:
+            return None
+        lists = ((eaip, doc['eaip'], CHART_NAME), (vac, doc['vac'], VAC_NAME))
+        if not all(isinstance(names, list) and len(names) <= MAX_AERODROMES * MAX_CHARTS and all(isinstance(x, str) and form.fullmatch(x) for x in names) for _f, names, form in lists):
+            return None
+        if not all(safe_path(folder, x).is_file() for folder, names, _form in lists for x in names):
+            return None
+        return len(doc['eaip']) + len(doc['vac'])
+    except (OSError, ValueError):
+        return None
+
+
 def take_charts(data, dirs, calendar, cancelled=None, progress=None):
     """Copies the CHARTS of the package in force (the one `take` picks) for the per-page chart file: for every aerodrome of the menu, the AD 2 charts its page cites whose name is a CHART_NAME of
     that aerodrome (at most MAX_CHARTS) into data/local/eaip/<cycle>/, and the VAC of the atlas into data/local/vac/<cycle>/. Nothing asked on the network; a file already there is not copied again.
-    Stops between two files when `cancelled()`; `progress(done, total)` after each aerodrome. Returns None without a package in force, else { name (never a path), cycle, copied, unchanged, bytes,
+    After a complete copy, DONE_NAME says from which package (`_signature`) and which charts: the next call with the same package, when every one of them is still a file, opens nothing of the
+    package. Stops between two files when `cancelled()`; `progress(done, total)` after each aerodrome. Returns None without a package in force, else { name (never a path), cycle, copied, unchanged, bytes,
     stopped }. ValueError if the package cannot be read or exceeds TOTAL_MAX."""
     pick = _pick(dirs, calendar)
     if pick is None:
@@ -299,11 +329,17 @@ def take_charts(data, dirs, calendar, cancelled=None, progress=None):
     vac = Path(data) / 'local' / 'vac' / pick['cycle']
     html = pick['base'] + 'html/eAIP/'
     n = {'copied': 0, 'unchanged': 0, 'bytes': 0}
+    sig = _signature(pick)
+    known = _done(eaip, vac, sig)
+    if known is not None:                 # the same package, all of it already here: not one page of it read again
+        return {'name': pick['name'], 'cycle': pick['cycle'], **dict(n, unchanged=known), 'stopped': False}
+    got = {'eaip': [], 'vac': []}
 
     def put(src, folder, name, member):
         target = safe_path(folder, name)
         if target.is_file():
             n['unchanged'] += 1
+            got['eaip' if folder == eaip else 'vac'].append(name)
             return
         body = src.read(member, PDF_MAX)
         if body is None:
@@ -314,6 +350,7 @@ def take_charts(data, dirs, calendar, cancelled=None, progress=None):
         folder.mkdir(parents=True, exist_ok=True)
         _write(target, body)
         n['copied'] += 1
+        got['eaip' if folder == eaip else 'vac'].append(name)
     stopped = False
     try:
         with _source(pick) as src:
@@ -346,4 +383,7 @@ def take_charts(data, dirs, calendar, cancelled=None, progress=None):
                     put(src, vac, name, prefix + name)
     except (zipfile.BadZipFile, zlib.error, NotImplementedError, KeyError, EOFError, RuntimeError) as e:      # as in take: said as unreadable
         raise ValueError(f'unreadable: {type(e).__name__}') from None
+    if not stopped:                       # a complete copy only: a stopped one is read again at the next pass
+        eaip.parent.mkdir(parents=True, exist_ok=True)
+        _write(eaip.parent / DONE_NAME, json.dumps({'package': sig, **got}, ensure_ascii=True, separators=(',', ':')).encode('ascii'))
     return {'name': pick['name'], 'cycle': pick['cycle'], **n, 'stopped': stopped}

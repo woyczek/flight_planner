@@ -5878,3 +5878,8 @@ Publisher cache persistence follows validation, is confined before directory cre
 
 - **Request** (the relay, lot after train 1): widen the closed form of the chart names to what the SIA publishes, with no separator and no « .. ». The ILS charts of LFBO (« …_CAT_ 1_2_3.pdf ») were neither copied from the package nor listed.
 - **The form**: one space inside the name, never two in a row, never before « .pdf »; « .. » is refused in the name and in the relative path of the file of local sources. `EAIP_NAME` (aero_chart_local) and `CHART_NAME` (eaip_fr_package) stay the same pattern (K1546). The old form let « .. » through inside a name; it no longer does.
+
+## 9 December 2026 — SOG-0843: the eAIP package is not read again when all its charts are here (case K1553)
+
+- **Request** (Sécurisation's remark on e08d512b1417, put in the lot after train 1 by the relay): each « Construire » read every AD 2 page of the package again, a cost and not a risk.
+- **Choice**: a record of the last complete copy (`package-charts.json`), beside the cycle folders so that the listing of a cycle stays the charts only. The package is the same one when its kind, name, cycle, date and size (a zip) are, and the forms and bounds that chose the charts too: a widened form (the space names, K1552) reads it again. Every chart of the record must still be a file. The record is checked as an input (closed keys, names of the closed forms, bounded); anything else counts for nothing and the package is read. A stopped copy writes no record.
