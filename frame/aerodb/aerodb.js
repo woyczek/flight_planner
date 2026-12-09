@@ -3202,9 +3202,9 @@
         const job = await chartsJob();
         return window.AeroDBChartPages.local(job, airacCycles(1, now())[0]);
       },
-      /** Les circuits de piste lus sur la VAC de CE poste (SOG-0855, base/charts { action: 'circuits' }, SPEC § « circuit verdict ») : { state: 'ok', cycle, outdated, pages, read, unread, rows, runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof: null }] } ou un état (not-read, obsolete, unreadable, busy…) ; `runways` : les pistes demandées, une sans ligne est `unread`, « absent » n'est JAMAIS rendu (l'absence se prouve) ; la carte de l'utilisateur (VfrCircuits) garde la priorité chez l'appelant. */
+      /** Les circuits de piste lus sur la VAC de CE poste (SOG-0855, base/charts { action: 'circuits' }, SPEC § « circuit verdict ») : { state: 'ok', cycle, outdated, pages, read, unread, rows, runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof: null, why: [motifs fermés du doute] }] } ou un état (not-read, obsolete, unreadable, busy…) ; `runways` : les pistes demandées, ou à défaut celles de la base du terrain (recoupement des seuils), une sans ligne, ou lue sur la VAC et inconnue de la base, est `unread` / `piste-non-trouvee`, « absent » n'est JAMAIS rendu (l'absence se prouve) ; la carte de l'utilisateur (VfrCircuits) garde la priorité chez l'appelant. */
       async vacCircuits(icao, o = {}) {
-        return chartsJob().then(job => window.AeroDBChartPages.circuits(job, String(icao || '').trim().toUpperCase(), o));
+        return chartsJob().then(j => window.AeroDBChartPages.circuits(j, String(icao || '').trim().toUpperCase(), o, api.runways));
       },
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :
        *  [{ name: 'ILS LOC RWY 05', runway: '05', url }], triées par piste puis par nom. L'AIP ne publie de table de codage que pour une partie des approches (les RNP, quelques ILS) : les autres n'existent qu'en carte.

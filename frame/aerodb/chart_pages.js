@@ -393,10 +393,11 @@
         state: 'refused',
         reason: 'bad-shape'
       },
-      keys = ['ok', 'icao', 'cycle', 'outdated', 'sha256', 'reading', 'pages', 'read', 'rows', 'unread'];
+      keys = ['ok', 'icao', 'cycle', 'outdated', 'sha256', 'reading', 'epoch', 'pages', 'read', 'rows', 'unread'];
     if (res.ok !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res, k)) || res.icao !== icao || typeof res
       .cycle !== 'string' || !CYCLE.test(res.cycle) || typeof res.outdated !== 'boolean' ||
-      typeof res.sha256 !== 'string' || !SHA.test(res.sha256) || res.reading !== 1 || !int(res.pages, 1, MAX_VAC_PAGES) || !int(res.read,
+      typeof res.sha256 !== 'string' || !SHA.test(res.sha256) || res.reading !== 1 || !int(res.epoch, 1, 99) || !int(res.pages, 1,
+        MAX_VAC_PAGES) || !int(res.read,
         0, res.pages) || !Array.isArray(res.rows) || res.rows.length > MAX_CIRCUIT_ROWS ||
       !Array.isArray(res.unread) || res.unread.length > CIRCUIT_UNREAD.length || new Set(res.unread).size !== res.unread.length || res
       .unread.some(x => !CIRCUIT_UNREAD.includes(x))) return bad;
@@ -414,6 +415,7 @@
       cycle: res.cycle,
       outdated: res.outdated,
       sha256: res.sha256,
+      epoch: res.epoch,
       pages: res.pages,
       read: res.read,
       rows: res.rows.map(r => ({
@@ -425,27 +427,40 @@
     };
   }
 
-  /** Le verdict de chaque piste d'une lecture revalidée : [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof }]. Une ligne MG seule : `mg` ; MD seule : `md` ; les deux : `two-hands` (les deux
-   *  tracés, jamais un choix). Une piste demandée SANS ligne est `unread` (le lecteur n'en dit rien : jamais « absent »), de même toute piste quand une page n'a pas été lue (`failed`, `page-bound`, moins de pages lues que de pages) ou que le lecteur a rendu une association ambiguë (une ligne a pu être écartée ou se trouver
-   *  sur la page non lue). `unsupported-circuit-layout` et `circuit-unread` sont normaux (une page sans circuit). `proof` : null (le lecteur ne rend pas de preuve). `runways` : les pistes du terrain, dans l'ordre demandé ; les pistes lues par le lecteur et non demandées suivent. */
+  /** Le verdict de chaque piste d'une lecture revalidée : [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof, why }]. Une ligne MG seule : `mg` ; MD seule : `md` ; les deux : `two-hands` (les deux
+   *  tracés, jamais un choix). `unread` est le DOUTE (jamais « absent » : l'absence se prouve, le lecteur n'en rend pas) et dit POURQUOI dans `why`, une liste fermée (WHY, SOG-0855 durcissement) : `piste-non-trouvee`
+   *  (une piste demandée n'a aucune ligne sur la VAC, ou une ligne lue porte une piste que la base ne connaît pas : le recoupement des seuils est fait ICI, par l'assembleur, jamais par le lecteur), `plusieurs-candidats`
+   *  (`ambiguous-turn-association`), `detecteur-en-echec` (`failed`), `page-illisible` (`page-bound`, ou moins de pages lues que de pages) ; les deux autres motifs de la liste de l'utilisateur (page-image,
+   *  texte-et-dessin-en-conflit) demandent un verdict du lecteur que cette réponse ne porte pas. `unsupported-circuit-layout` et `circuit-unread` sont normaux (une page sans circuit). Un doute de la lecture
+   *  touche toutes les pistes. `proof` : null (le lecteur ne rend pas de preuve). `runways` : les pistes de la base du terrain (les seuils : étage 2), dans l'ordre demandé ; avec cette liste, une piste lue sur la VAC
+   *  et absente de la base est `unread` / `piste-non-trouvee` (jamais servie) ; sans liste, les pistes que le lecteur a lues. */
+  const WHY = ['piste-non-trouvee', 'plusieurs-candidats', 'detecteur-en-echec', 'page-illisible'];
+
   function circuitVerdicts(read, runways) {
-    const doubt = read.read < read.pages || read.unread.some(x => ['ambiguous-turn-association', 'failed', 'page-bound'].includes(x)),
+    const why = [...(read.read < read.pages || read.unread.includes('page-bound') ? ['page-illisible'] : []), ...(read.unread.includes(
+          'failed') ? ['detecteur-en-echec'] : []),
+        ...(read.unread.includes('ambiguous-turn-association') ? ['plusieurs-candidats'] : [])
+      ],
+      doubt = why.length > 0,
       asked = Array.isArray(runways) ? runways.filter(r => typeof r === 'string' && RUNWAY.test(r)) : [],
       names = [...new Set([...asked, ...read.rows.map(r => r.runway)])];
     return names.map(runway => {
-      const hands = CIRCUIT_HANDS.filter(h => read.rows.some(r => r.runway === runway && r.hand === h));
+      const hands = asked.length && !asked.includes(runway) ? [] : CIRCUIT_HANDS.filter(h => read.rows.some(r => r.runway ===
+          runway && r.hand === h)),
+        reasons = doubt ? why : !hands.length ? ['piste-non-trouvee'] : [];
       return {
         runway,
-        verdict: !hands.length || doubt ? 'unread' : hands.length === 2 ? 'two-hands' : hands[0] === 'MG' ? 'mg' : 'md',
-        hands: doubt ? [] : hands,
-        proof: null
+        verdict: reasons.length ? 'unread' : hands.length === 2 ? 'two-hands' : hands[0] === 'MG' ? 'mg' : 'md',
+        hands: reasons.length ? [] : hands,
+        proof: null,
+        why: reasons
       };
     });
   }
 
   /** Les circuits lus sur la VAC d'un terrain (SOG-0855) par le travail du lanceur : { state: 'ok', ..., runways: [{ runway, verdict, hands, proof }] } | { state: 'not-read' | 'obsolete' | 'unreadable' | 'busy' |
    *  'unavailable' | 'no-launcher' | 'paired' | 'refused' }. Un lanceur occupé est redemandé comme pour read(). Rien n'est gardé. */
-  async function circuits(job, icao, o = {}) {
+  async function circuits(job, icao, o = {}, base = null) {
     if (typeof job === 'string') return {
       state: job
     };
@@ -474,7 +489,8 @@
       const a = acceptCircuits(res, icao);
       if (a.state === 'ok') return {
         ...a,
-        runways: circuitVerdicts(a, o.runways)
+        runways: circuitVerdicts(a, Array.isArray(o.runways) ? o.runways : typeof base === 'function' ? (await Promise.resolve().then(
+          () => base(icao)).catch(() => [])).map(r => r?.id).filter(Boolean) : [])
       };
       if (a.state !== 'busy') return a;
       if (i < tries - 1) await wait(250 * 2 ** i);
@@ -512,6 +528,7 @@
     circuitVerdicts,
     circuits,
     VERDICTS,
+    WHY,
     vacOf
   };
 })();

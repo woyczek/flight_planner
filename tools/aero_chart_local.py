@@ -51,7 +51,7 @@ TIMEOUT = 120                          # seconds for ONE VAC (the child of one P
 DEADLINE = 3600                        # seconds for all the VACs of one build: past it the VACs not yet read stay without calage, counted
 MAX_TEXT = 10_000
 CIRCUIT_UNDERSTOOD = (1, 8)            # the `circuitReading` epochs of the author's tool that this build UNDERSTANDS: 1 (bdd6cd9ba) and 8 (the readers re-delivered on 9 Dec 2026): `circuit_rows`, the stage that gives the rows of a page, is the same in both (checked at the diff, SOG-0863), what moved between them is the assessment and the verdicts, which no launcher answer carries. Another epoch keeps the calage and drops the circuits of the page. It decides what is accepted, NEVER what is written: the manifest keeps the epoch the child returned (epoch_of); tests/v3 case K1583 is red when the author's `vac_auto.CIRCUIT_READING` leaves this list
-CIRCUIT_FORM = 1                       # the `reading` of the answer to the page (`base/charts { action: 'circuits' }`, frame/aerodb/chart_pages.js): the form of the rows served, not the author's epoch (whose number moves with his product)
+CIRCUIT_FORM = 1                       # DECLARED DEBT (SOG-0855 lifts it): the `reading` of the answer to the page stays the form 1 that the page still compares to; the TRUE epoch of the child's read is the field `epoch` next to it. The `reading` of the answer to the page (`base/charts { action: 'circuits' }`, frame/aerodb/chart_pages.js): the form of the rows served, not the author's epoch (whose number moves with his product)
 CIRCUIT_HANDS = ('MG', 'MD')
 CIRCUIT_UNREAD = ('unsupported-circuit-layout', 'circuit-unread', 'ambiguous-turn-association', 'page-bound', 'failed')
 MAX_CIRCUIT_ROWS = 32
@@ -398,7 +398,7 @@ def circuits(data, icao, today):
         rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status']} for x in c['rows']]
         unread.update(c['unread'])
     cycle = rel.split('/')[1]
-    return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
+    return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'epoch': r['circuitReading'], 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
             'unread': sorted(unread)}
 
 
