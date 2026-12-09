@@ -29639,6 +29639,12 @@ def k1598(c):
             index({k: v for k, v in entry_of().items() if k != 'baseSig'})
             put(points(0.1))
             c.eq(read(), ('up-to-date', []), 'an entry with no print (built before): the existing rule, nothing is guessed', what='no print')
+            put(points(0.3))
+            for bad in ('x', 'ABCDEF0123456789', '0123456789abcdef0', '0123456789abcde', 7):
+                index({**entry_of(), 'baseSig': bad})
+                c.eq(read(), ('up-to-date', []), f'a print that is not 16 lowercase hexadecimal signs ({bad!r}) is no print: the existing rule, never compared', what='bad print')
+            index({**entry_of(), 'baseSig': '0123456789abcdef'})
+            c.eq(read(), ('stale', [('base-changed', 1, 1)]), 'and a well-formed print that differs is compared', what='good print')
             index({**entry_of(), 'baseSig': 'x'})
             (folder / 'points.json').write_text('not json', encoding='utf-8')
             c.eq(read(), ('up-to-date', []), 'the base of the cycle has no readable point now: nothing to compare, no reason', what='no base')
