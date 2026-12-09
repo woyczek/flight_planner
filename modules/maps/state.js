@@ -26,6 +26,8 @@ export const keep = {
   touchAt: -1e9,
   // cadrage de l'utilisateur { sig, center, zoom } : gardé pour ce vol-là seulement (signature flightSig, SPEC § 5)
   cam: null,
+  // SOG-0874 : la fiche de terrain ouverte au démontage { sig, icao, name, lat, lon, scroll }, rouverte au retour pour ce vol (ad_back.js)
+  adPin: null,
   // SOG-0608 : ce que le stockage a REFUSÉ d'écrire (plein, panne), gardé EN MÉMOIRE seulement (aucun repli vers un autre stockage) à travers le démontage : le pilote va libérer de
   // la place dans Réglages, la Carte réécrit au retour. refused : chemin du vol → { base, mine } (l'édition de la route : ce que la Carte avait lu, ce qu'elle en a fait) ;
   // refusedLeave : chemins des vols dont la sortie de la mission (la croix de la fenêtre) n'a pas pu être écrite

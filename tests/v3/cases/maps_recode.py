@@ -14802,3 +14802,55 @@ def d395(c):
          'once (red before: [False, 2], the tap handled by two listeners)', what='[flipped, rewrites] per return')
     c.eq(c.js("() => document.querySelectorAll('[data-module=maps]').length"), 1, 'one Map in the page', what='mounts')
     c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ D394
+_BACK_JS = """() => { const S = window.__mp.S, m = S && S.map, b = S && S.dbodyEl, c = m && m.getCenter();
+  return { cam: m ? [Math.round(c.lng * 1e3) / 1e3, Math.round(c.lat * 1e3) / 1e3, Math.round(m.getZoom() * 100) / 100] : null,
+    layers: S ? JSON.stringify(S.layers) : null, pin: S ? S.vfrPin || null : null, panel: S ? S.dpanel || '' : null,
+    head: b ? (b.querySelector('h2, h3, .mp-dhead, [data-ad]')?.textContent || '').trim().slice(0, 40) : null,
+    scroll: b ? Math.round(b.scrollTop) : null } }"""
+
+
+@case('D394', 'SOG-0874: on a phone the Map comes back from Préparer as the pilot left it — camera, layers, the open aerodrome card and its scroll',
+      'D', tags=('maps', 'fuel'), designs=('standard',), screens=False, night=False,
+      rule='SOG-0874 (the ergonomist, 9 Dec: « si la Carte ne peut pas être gardée au téléphone, son retour rend AU MOINS ce qu’il avait : position, zoom, '
+      'couches, la fiche de terrain ouverte et son défilement » — no difference for the pilot except time); invented flight and aerodrome')
+def d394(c):
+    c.open('maps', docs=fdocs(flight()), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.map && window.__mp.S.drawn)", timeout=15000, what='the map')
+    c.wait(500)
+    # the pilot's gestures: a layer unticked, the camera moved, the arrival's card pinned, its content scrolled
+    c.tap('[data-mp="layers"]')
+    c.until("window.__t.shown(document.querySelector('.mp-dbody input[data-layer=asTma]'))", what='the Layers content')
+    c.tap('input[data-layer="asTma"]')
+    c.wait(300)
+    c.tap('[data-mp="layers"]')
+    c.js("() => { const S = window.__mp.S, m = S.map; S.gesture = true; m.jumpTo({ center: [m.getCenter().lng + 0.3, m.getCenter().lat - 0.2], zoom: m.getZoom() + 1 }); return true }")
+    c.wait(600)
+    c.js("async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFML', name: 'LFML TEST', lat: 43.4356, lon: 5.2139 }) }")
+    # (at 390 the card is longer than its box and is scrolled; at 1280 the column holds it whole: nothing to scroll, 0 must come back)
+    c.until("() => window.__mp.S.dpanel === 'ad' && (innerWidth >= 1000 || window.__mp.S.dbodyEl.scrollHeight > window.__mp.S.dbodyEl.clientHeight + 30)",
+            timeout=8000, what='the card is open (at 390, longer than its box)')
+    c.wait(800)
+    c.js("() => { const b = window.__mp.S.dbodyEl; b.scrollTop = Math.min(120, b.scrollHeight - b.clientHeight - 5); return true }")
+    c.wait(600)
+    before = c.js(_BACK_JS)
+    c.ok(before['pin'] == 'LFML' and before['panel'] == 'ad' and (before['scroll'] >= 25 or c.width >= 1000), str(before), 'the pilot’s state before leaving')
+    c.js("() => { location.hash = '#fuel'; return true }")
+    c.ready('fuel')
+    c.wait(800)
+    c.js("() => { location.hash = '#maps'; return true }")
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.map && window.__mp.S.drawn)", timeout=15000, what='the map again')
+    c.until("() => window.__mp.S.dpanel === 'ad'", timeout=8000, what='the aerodrome card is open again (red before: the sheet came back on the profile)')
+    c.wait(1200)
+    after = c.js(_BACK_JS)
+    c.eq(after['cam'], before['cam'], 'the camera the pilot left', what='camera')
+    c.eq(after['layers'], before['layers'], 'the layers the pilot left', what='layers')
+    c.eq([after['pin'], after['panel'], after['head']], [before['pin'], before['panel'], before['head']], 'the same aerodrome card, open', what='card')
+    c.ok(abs(after['scroll'] - before['scroll']) <= 2, f"{before['scroll']} → {after['scroll']}", 'its content scrolled where the pilot left it')
+    c.check_errors()

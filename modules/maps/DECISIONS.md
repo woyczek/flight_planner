@@ -4098,3 +4098,20 @@ Case D366 (1280; invented):
 - **The failed job, the same evening** (the ergonomist, (a)): Données has no gesture to read again and the Map writes nothing to the Journal, so
   « Tour de piste non lu : la lecture du fichier d'extraction a échoué. Rouvrez la Carte pour la relancer. Consultez la VAC. » (`circuitFailed`,
   French only, debt SOG-0680) — true: `loadCircuits` reads once per mount. D392 (2c): a job in error and a lost job.
+## 10 December 2026 — the Map comes back from Préparer as the pilot left it (SOG-0874 point 5; case D394)
+
+- **What**: the ergonomist (9 Dec): « si la Carte ne peut pas être gardée au téléphone, son retour rend AU MOINS ce qu'il avait :
+  position, zoom, couches, la fiche de terrain ouverte et son défilement ». Measured at 390 (a probe, then D394): the layers came back
+  (`cache/maps/ui.json`); the camera, the open aerodrome card and its scroll did not.
+- **Cause of the camera**: Préparer, mounted, writes the route text normalised (« LUGEN DCT NEPIX » for « LUGEN NEPIX »); the flight's
+  signature (`flightSig`) held the text as written, so the framing the pilot gave (`keep.cam`) was « another flight » at the return.
+  **Done**: the signature reads the text without « DCT » (the same path). The cases of the framed return and of the view state (D86, D87,
+  D100, D109, D241, D242, D297) stay green.
+- **The card**: `ad_back.js` — `adKeep()` at unmount keeps the pinned aerodrome and the scroll of the sheet's content in the page's
+  memory (`keep.adPin`, never on the device); `adBack()` at the end of the next mount pins it again for the same flight, without the
+  zoom to its reporting points (already done at the first pinning: the camera stays the one given back), and scrolls the content where
+  it was once it is long enough (tried at each frame, 3 s at most). An address that chooses the view (`?mission=`, `?choose=`,
+  `?tune=`, `?flight=`, `?view=`) gives nothing back.
+- **Why not a kept page**: the frame takes the Map's overlay (`.f-overlay`, its buttons) away when the page is left
+  (`dropOverlays` → `box.remove()`) and does not give it back at the resume; keeping the Map needs that from the frame first (V3
+  Frame). On a phone the Map is not kept; its return gives back what the pilot had, as above.

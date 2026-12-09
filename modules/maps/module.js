@@ -145,6 +145,10 @@ import {
 import {
   liveStart
 } from './live_view.js';
+import {
+  adKeep,
+  adBack
+} from './ad_back.js'; // SOG-0874 : la fiche de terrain ouverte, rendue au retour
 
 export {
   meta
@@ -397,6 +401,7 @@ export async function mount(el, ctx) {
   status();
   if (S.choose) chooseStart();
   schedule();
+  adBack(); // SOG-0874 : la fiche de terrain laissée ouverte (même vol), et son défilement
   if (!S.missionId || S.missionAside) S.stops.push(...
     watchFlight()
   ); // la fenêtre d'un vol suit le vol même quand une carte fournie y est déjà montrée (le choix peut venir avant la fin du montage, SOG-0251)
@@ -470,6 +475,7 @@ function retryHeld() {
 }
 export function unmount() {
   if (!S) return;
+  adKeep(); // SOG-0874 : la fiche de terrain ouverte, gardée pour le retour (ad_back.js)
   for (const f of S.stops) try {
     f?.();
   } catch {

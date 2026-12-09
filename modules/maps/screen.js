@@ -466,14 +466,16 @@ export function helpAnchor() {
 
 // ---------------------------------------------------------------- caméra et fond MapLibre
 /** Signature du vol que la carte cadre : départ, arrivée, texte de la route, procédures choisies (sans leur date) ; un cadrage
- *  de l'utilisateur n'est gardé que pour elle (SPEC § 5, retour cadré). */
+ *  de l'utilisateur n'est gardé que pour elle (SPEC § 5, retour cadré). Le texte sans « DCT » ni blancs en trop (SOG-0874) : Préparer
+ *  écrit « LUGEN DCT NEPIX » pour « LUGEN NEPIX », le même tracé — la caméra et la fiche ouverte n'étaient plus rendues au retour. */
 export const flightSig = () => {
   if (S?.missionId) return JSON.stringify(['mission', S.missionId, S.mapDef?.file ||
     ''
   ]); // une carte de mission : le cadrage gardé est celui de CETTE carte (SOG-0184 b)
   const r = S?.route?.flight?.route || {},
-    p = r.procedures || {};
-  return JSON.stringify([r.dep || '', r.arr || '', r.text || '', p.dep || null, p.arr || null]);
+    p = r.procedures || {},
+    t = String(r.text || '').split(/\s+/).filter(w => w && w.toUpperCase() !== 'DCT').join(' ');
+  return JSON.stringify([r.dep || '', r.arr || '', t, p.dep || null, p.arr || null]);
 };
 /** Le cadrage de la carte, son seul écrivain (SPEC § 5, retour cadré) : le cadrage que l'utilisateur a donné à ce même vol pendant
  *  la page (keep.cam), sinon le vol avec ses procédures (S.fit) ; le mode choix et une emprise imposée (#maps?view=) cadrent la
