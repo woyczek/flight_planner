@@ -1050,6 +1050,8 @@
     const chartsJob = () => loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => typeof launcher?.job !== 'function' || !launcher
       .info?.() ? 'no-launcher' : launcher.info().lan ? 'paired' : body => Promise.resolve(launcher.job('regen/job', body)).then(x => x
         ?.result));
+    /** La VAC de l'atlas posée sur CE poste, d'après les pages lues (chart_pages.js vacOf) : [adresse, cycle] ou null (SOG-0851). */
+    const vacOnDisk = icao => api.chartPages(icao).then(r => window.AeroDBChartPages.vacOf(r, icao), () => null);
     /** chartUrl (voir son commentaire) : [adresse, cycle] de la carte trouvée, ou null ; le cycle est celui du fichier d'où vient l'adresse. */
     async function chartFind(proc) {
       const k = String(proc?.icao || '').trim().toUpperCase();
@@ -3160,11 +3162,12 @@
        *  fichier, sous l'hôte du SIA, + le chemin d'une carte listée par ce même fichier. Rien n'est lu ni téléchargé de la carte.
        *  Royaume-Uni (EG…, SOG-0374 lot B) : la carte en ligne de NATS, `charts.base` du fichier (hôte de NATS seulement, NATS_EAIP_BASE) + un chemin « graphics/<chiffres>.pdf » listé par ce fichier (natsChartUrl).
        *  Une carte du terrain sans fiche (SOG-0843 L2), `{ icao, kind: 'VAC' | 'GMC' | 'APDC' }` : VAC = `charts.vac` du fichier, qu'il ait une carte d'aérodrome ou non ; GMC / APDC = la SEULE carte
-       *  de cette sorte de `charts.items`, null s'il y en a zéro ou plusieurs (jamais devinée).
+       *  de cette sorte de `charts.items`, null s'il y en a zéro ou plusieurs (jamais devinée). Une VAC que le fichier ne liste pas (ou sans fichier) : celle de l'atlas posée sur CE poste, prise dans les
+       *  pages lues (SOG-0851) : l'adresse de l'atlas du cycle de son dossier, `outdated` si ce cycle est périmé ; le fichier passe avant.
        *  `{ detail: true }` (SOG-0843, pour toutes ces formes) : { url, cycle, outdated } ou null — `cycle` celui du fichier d'où vient l'adresse rendue (le fichier du terrain ; pour une VAC
        *  de l'atlas, le cycle de l'atlas lu dans son adresse), null s'il n'est pas connu ; `outdated` : ce cycle est antérieur au cycle en vigueur. */
       async chartUrl(proc, o = {}) {
-        const [url, c] = (await chartFind(proc)) || [];
+        const [url, c] = (await chartFind(proc)) || (proc?.kind === 'VAC' && (await vacOnDisk(proc.icao))) || [];
         if (!url) return null;
         if (o?.detail !== true) return url;
         const cycle = typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : null;
@@ -3196,7 +3199,7 @@
         return r.state === 'ok' ? CP.link(r, await api.procedures(k).catch(() => []), airacCycles(1, now())[0]) : r;
       },
       /** L'état des cartes de CE poste (SPEC § 5 septies, base/charts { action: 'local' }, lecture seule, sans lire de PDF) :
-       *  { state: 'ok', onDisk, read, calibrated, cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'unread' } } ou
+       *  { state: 'ok', onDisk, read, calibrated, vac (les VAC de l'atlas sur le disque : 0 = atlas absent de ce poste, null = non dit), cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'unread' } } ou
        *  { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       async chartsLocal() {
         const job = await chartsJob();

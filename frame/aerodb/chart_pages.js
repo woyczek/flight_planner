@@ -32,6 +32,7 @@
     MAX_BYTES = 32 * 1024 * 1024,
     MAX_DRAWN = 2000,
     MAX_AERODROMES = 2000,
+    MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
     // l'index des pages superposables rendues par link() (toute page courante calée qui porte le cadre de son calage et la taille
     // de son original : celles des fiches, la VAC, l'ADC…) : « sha256:page » → la taille de son original (la borne de chartOriginal)
     DRAWN = new Map(),
@@ -301,10 +302,11 @@
     };
   }
 
-  /** L'état des cartes de CE poste lu (base/charts { action: 'local' }, SOG-0843) : { state: 'ok', onDisk, read, calibrated,
+  /** L'état des cartes de CE poste lu (base/charts { action: 'local' }, SOG-0843) : { state: 'ok', onDisk, read, calibrated, vac,
    *  cycle, outdated, stopped, complete, aerodromes } ou l'état d'accept (busy, unavailable, refused). Les comptes sont des
-   *  entiers bornés (calées ≤ lues ≤ sur le disque), le cycle a sa forme ou vaut null, `outdated` : il est antérieur à
-   *  `inForce` ; les terrains (2 000 au plus) disent 'read' ou 'unread'. Un seul champ hors de sa forme refuse la réponse. */
+   *  entiers bornés (calées ≤ lues ≤ sur le disque), `vac` (SOG-0851) les VAC de l'atlas sur le disque (≤ sur le disque ; 0 : l'atlas
+   *  est absent de ce poste ; null : le lanceur ne le dit pas, jamais 0), le cycle a sa forme ou vaut null, `outdated` : il est
+   *  antérieur à `inForce` ; les terrains (2 000 au plus) disent 'read' ou 'unread'. Un seul champ hors de sa forme refuse la réponse. */
   function acceptLocal(res, inForce) {
     if (!plain(res) || res.ok !== true) return accept(res, '');
     const n = k => int(res[k], 0, 1e6) ? res[k] : -1,
@@ -312,8 +314,9 @@
       a = res.aerodromes,
       keys = plain(a) ? Object.keys(a) : null,
       now = typeof inForce === 'string' && CYCLE.test(inForce) ? inForce : '';
-    if (cal < 0 || done < cal || disk < done || !(res.cycle === null || typeof res.cycle === 'string' && CYCLE.test(res
-        .cycle)) || typeof res.stopped !== 'boolean' || typeof res.complete !== 'boolean' || !keys || keys.length >
+    if (cal < 0 || done < cal || disk < done || own(res, 'vac') && !int(res.vac, 0, disk) || !(res.cycle === null || typeof res.cycle ===
+        'string' && CYCLE.test(res
+          .cycle)) || typeof res.stopped !== 'boolean' || typeof res.complete !== 'boolean' || !keys || keys.length >
       MAX_AERODROMES || keys.some(k => !/^[A-Z0-9]{4}$/.test(k) || !['read', 'unread'].includes(a[k]))) return {
       state: 'refused',
       reason: 'bad-shape'
@@ -323,6 +326,7 @@
       onDisk: disk,
       read: done,
       calibrated: cal,
+      vac: own(res, 'vac') ? res.vac : null,
       cycle: res.cycle,
       outdated: !!(now && res.cycle && res.cycle < now),
       stopped: res.stopped,
@@ -363,6 +367,16 @@
     };
   }
 
+  /** La VAC de l'atlas de CE poste pour un terrain, d'après les pages lues (SOG-0851 ; `read` : le rendu de link()) : [adresse, cycle] ou null. La page est celle du PDF
+   *  `AD-2.<OACI>` des VAC du poste (titre pris du nom publié) ; l'adresse est celle de l'atlas du SIA du cycle de son dossier, composée ici comme tools/proc_sia.py vac_url. */
+  function vacOf(read, icao) {
+    const k = String(icao || '').trim().toUpperCase(),
+      p = read?.state === 'ok' && /^[A-Z0-9]{4}$/.test(k) ? read.pages.find(x => x.genreFrom === 'published' && x.genres.includes(
+        'VAC') && x.title === `AD-2.${k}` && x.cycle) : null,
+      [y, m, d] = p ? p.cycle.split('-') : [];
+    return p && MON[+m - 1] ? [`https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_${d}_${MON[+m - 1]}_${y}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.${k}.pdf`, p.cycle] : null;
+  }
+
   /** La taille de l'original d'une page superposable déjà rendue par link() (l'index), 0 sinon. */
   const bound = (sha256, page) => DRAWN.get(`${sha256}:${page}`) || 0;
 
@@ -376,6 +390,7 @@
     link,
     read,
     acceptLocal,
-    local
+    local,
+    vacOf
   };
 })();
