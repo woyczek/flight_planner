@@ -3735,3 +3735,11 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
   the pending retry is replaced by a keystroke and ended by closing the list, `stop()` or the screen going (a timer that reacts to the absence of an event, justified here and protected against the write: a redraw
   only when the answer changes the list). `incomplete` is not asked again: a zone that failed will not read better a second later. After the 60 tries the line stays as the last answer drew it.
 - Bench `frame/lib/test/suggest_state.html` (a made-up aerodb that returns each state), case A454; red before: the exports `SUGGEST_STATE_TEXT` and `suggestNote` did not exist.
+
+## 9 December 2026 — the icon `overlay`: « Superposer » / « Retirer » (SOG-0850)
+
+- The cards of the aerodrome sheet and of the flight panel put a chart over the Map and take it off. No icon of the set said it: `map` is the Map tab (drawn by the user for « open the map »), `layers` the Layers button.
+  The ergonomist's sketch: two offset squares, the one behind (up, right) dotted, the one in front (down, left) solid.
+- **One name, two states.** `overlay` is in the outline set (« Superposer ») and in the filled variants (« Retirer ») under the same name: `svg('overlay')` and `svg('overlay', { filled: true })`, the mechanism the tab
+  icons already use, so a screen switches by the flag, not by a second name. Filled: the front square is filled with `currentColor`, the dotted line keeps its stroke (it stays dotted: `fill="none"`, width 2).
+- Drawn on the 24 × 24 grid, stroke 2, round caps; the dots are a dash pattern `0 3.55` with round caps (dots of the stroke's diameter), the part of the square behind that the front one covers is not drawn. Case A455.
