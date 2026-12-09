@@ -641,7 +641,7 @@
      "gates": [
       {
        "family": "proc",
-       "why": "_built_current: an index of the cycle says « up to date » and nothing is asked; it never decides what a file holds"
+       "why": "_built_current: an index of the cycle whose entries carry the current reader (and the base, for the eAIP) says « up to date » and nothing is asked (SOG-0864: compared, no longer the mere existence of an index); it never decides what a file holds"
       }
      ],
      "writes": [
@@ -666,8 +666,7 @@
      "selfReads": [
       {
        "family": "proc",
-       "stamp": "none: cycle, updated_at and source.cycle only; the index is merged and the build is skipped when an index exists for the cycle",
-       "debt": "SOG-0864"
+       "stamp": "SOG-0864: `reader` (name, version defined once in proc_sia.READER / proc_cifp.READER, base cycle read or null, unplaced points) in each file and its index entry; _built_reasons compares it, so a fix of the reader or a base that came since rebuilds; the merge keeps the other States' entries with their own stamps"
       }
      ]
     }
@@ -746,8 +745,7 @@
    "selfReads": [
     {
      "family": "proc",
-     "stamp": "none: the file is kept when its source is not the CIFP",
-     "debt": "SOG-0864"
+     "stamp": "SOG-0864: `reader` (proc_cifp.READER) in each file and its index entry; the file is kept when its source is not the CIFP"
     }
    ]
   },

@@ -704,7 +704,7 @@ def states_build(job, args, ctx):
     if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
         return {'ok': False, 'cycle': cycle, 'reason': 'merge-pending', 'built': {}, 'commits': {}, 'failed': []}
     out = os.path.join(data, 'proc', cycle)
-    built, commits, failed, cycles = {}, {}, [], {}
+    built, commits, failed, cycles, noBase = {}, {}, [], {}, {}
     current = _built_current(data, args['states'], cycle)
     for s in args['states']:
         if job.cancelled():
@@ -735,9 +735,13 @@ def states_build(job, args, ctx):
                 at = proc_sia.local_cycle(os.path.join(data, 'local', 'eaip'), cycle) or cycle      # une source locale d'abord : le cycle le plus récent du disque (jamais un cycle à venir)
                 if at != cycle:
                     job.log(f'{s}: cycle {at} lu du disque (le cycle en vigueur est le {cycle})')
-                n_ok = _build_eaip(job, view, s, data, at, os.path.join(data, 'proc', at))
+                notes = {}
+                n_ok = _build_eaip(job, view, s, data, at, os.path.join(data, 'proc', at), notes)
                 built[s] = n_ok
                 cycles[s] = at
+                if notes.get('unplaced') and not notes.get('base'):      # SOG-0864 (B6) : sans la base SIA du cycle les points en route restent à placer ; le résultat le DIT (jamais un silence)
+                    noBase[s] = {'cycle': at, 'unplaced': notes['unplaced'], 'aerodromes': notes['without']}
+                    job.log(f"{s}: base SIA du cycle {at} absente, {notes['unplaced']} point(s) en route non placés dans {notes['without']} terrain(s) : construire la base, puis relire")
             c = regen_jobs.commit_outputs(ctx, job.author, [f'proc/{cycles.get(s, cycle)}/'], f'Procédures {s} du cycle {cycles.get(s, cycle)} ({job.author or "?"})')
             commits[s] = c['commit']
             if c.get('warning'):
@@ -748,7 +752,7 @@ def states_build(job, args, ctx):
             failed.append({'state': s, 'error': err})
             view.set(s, state='failed', error=err)
     reason = 'cancelled' if job.cancelled() else 'failed' if failed and not built else 'partial' if failed else None
-    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed, **({'cycles': cycles} if cycles else {}),
+    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed, **({'cycles': cycles} if cycles else {}), **({'noBase': noBase} if noBase else {}),
            **({'upToDate': sorted(s for s in current if s not in built)} if any(s not in built for s in current) else {})}
     if reason:
         res['reason'] = reason
@@ -777,8 +781,9 @@ def _charts_after(job, ctx):
     return {'ok': False, 'reason': r.get('reason') or 'cancelled'}
 
 
-def _build_eaip(job, view, s, data, cycle, out):
-    """Les terrains de la France depuis le cache seul (aucun appel) : proc/<cycle>/<OACI>.json, l'index fusionné ; rend leur nombre."""
+def _build_eaip(job, view, s, data, cycle, out, notes=None):
+    """Les terrains de la France depuis le cache seul (aucun appel) : proc/<cycle>/<OACI>.json, l'index fusionné ; rend leur nombre. `notes` (un dict) reçoit ce que la base a donné (SOG-0864) :
+    `base` (le résolveur existait), `unplaced` (points en route non placés, tous terrains), `without` (terrains qui en ont)."""
     import proc_sia
     cache = os.path.join(data, 'local', 'eaip', cycle)
     pages = sorted(n for n in os.listdir(cache) if re.fullmatch(r'FR-AD-2\.[A-Z0-9]{4}-fr-FR\.html', n)) if os.path.isdir(cache) else []
@@ -797,6 +802,8 @@ def _build_eaip(job, view, s, data, cycle, out):
         resolve = None
     os.makedirs(out, exist_ok=True)
     entries, n_ok = {}, 0
+    if notes is not None:
+        notes.update(base=resolve is not None, unplaced=0, without=0)
     view.set(s, total=len(pages))
     for n, page in enumerate(pages):
         if job.cancelled():
@@ -820,6 +827,9 @@ def _build_eaip(job, view, s, data, cycle, out):
                 f.write(text)
             entries.update(proc_sia.index_of({icao: d}, cycle)['aerodromes'])
             n_ok += 1
+            if notes is not None and (d.get('reader') or {}).get('unplaced'):
+                notes['unplaced'] += d['reader']['unplaced']
+                notes['without'] += 1
         view.set(s, done=n + 1)
     if entries:
         _merge_index(out, cycle, entries)
@@ -882,18 +892,52 @@ def states_purge(job, args, ctx):
 MAX_INDEX = 20_000_000      # octets : un index de cycle plus gros n'est pas lu (SOG-0119 : l'état ne lit que ce qu'il peut borner)
 
 
-def _index_of(folder):
-    """Les identifiants de l'index d'un dossier de cycle (proc/<cycle>/index.json) : un ensemble ; vide sans index lisible ou trop gros."""
+def _index_entries(folder):
+    """Les entrées de l'index d'un dossier de cycle (proc/<cycle>/index.json) : { identifiant: entrée (un dict, {} sinon) } ; vide sans index lisible ou trop gros."""
     path = os.path.join(folder, 'index.json')
     try:
         if os.path.getsize(path) > MAX_INDEX:
-            return set()
+            return {}
         with open(path, encoding='utf-8') as f:
             doc = json.load(f)
     except (OSError, ValueError):
-        return set()
+        return {}
     ad = doc.get('aerodromes') if isinstance(doc, dict) else None
-    return {k for k in ad if isinstance(k, str)} if isinstance(ad, dict) else set()
+    return {k: v if isinstance(v, dict) else {} for k, v in ad.items() if isinstance(k, str)} if isinstance(ad, dict) else {}
+
+
+def _index_of(folder):
+    """Les identifiants de l'index d'un dossier de cycle : un ensemble."""
+    return set(_index_entries(folder))
+
+
+def _reader_version(kind):
+    """SOG-0864 : la version COURANTE du lecteur d'un État (une seule définition, dans le lecteur : proc_sia.READER, proc_cifp.READER)."""
+    if kind == 'cifp':
+        import proc_cifp
+        return proc_cifp.READER['version']
+    import proc_sia
+    return proc_sia.READER['version']
+
+
+def _built_reasons(data, s, built, mine_ids):
+    """SOG-0864 (A3 : la garde « à jour » comparait seulement « un index existe ») : pourquoi des procédures construites pour le cycle ne sont PLUS à jour, par les estampilles de leurs entrées d'index :
+    `reader-changed` (le lecteur a changé depuis : une entrée sans estampille compte, elle vient d'avant) et, pour l'eAIP, `base-came` (construites sans la base SIA du cycle, qui est là maintenant :
+    leurs points en route sont encore à placer). Chaque raison dit combien de terrains sur combien."""
+    entries = {k: v for k, v in _index_entries(os.path.join(data, 'proc', built['cycle'])).items() if k in mine_ids}
+    if not entries:
+        return []
+    out, want = [], _reader_version(STATES[s])
+    old = sum(1 for e in entries.values() if not (isinstance(e.get('reader'), int) and e['reader'] >= want))
+    if old:
+        out.append({'code': 'reader-changed', 'count': old, 'expected': len(entries)})
+    if STATES[s] == 'eaip':
+        base = os.path.join(data, 'sia', 'base', 'fr', built['cycle'])
+        if any(os.path.isfile(os.path.join(base, n)) for n in ('points.json', 'navaids.json')):
+            blind = sum(1 for e in entries.values() if isinstance(e.get('reader'), int) and e.get('base') is None)
+            if blind:
+                out.append({'code': 'base-came', 'count': blind, 'expected': len(entries)})
+    return out
 
 
 def _cached_of(data, s, cycle):
@@ -961,7 +1005,8 @@ def state_records(data, states, cycle=None):
         mm = {i: c for i, c in manual.items() if i in mine(s, manual)}
         held = {'aerodromes': len(mm), 'cycle': max((c for c in mm.values() if c), default=None), 'older': sum(1 for c in mm.values() if c < cycle)} if mm else None
         if built and built['cycle'] == cycle:
-            state, reasons = 'up-to-date', []
+            reasons = _built_reasons(data, s, built, mine(s, _index_of(os.path.join(proc, built['cycle']))))
+            state = 'stale' if reasons else 'up-to-date'
         elif built:
             state, reasons = 'stale', [{'code': 'older-than-cycle', 'cycle': built['cycle']}]
         elif held:

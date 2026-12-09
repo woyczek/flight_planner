@@ -3700,8 +3700,9 @@ def i48(c):
             with open(os.path.join(data, 'local', 'cifp', '2026-10-29', 'CIFP_261029.zip'), 'wb') as f:
                 f.write(b'x')
             c.eq((row()['state'], row().get('why')), ('todo', 'absent'), 'the US CIFP downloaded and not built: to do — one State that has something and is not built makes the set to do', what='ds downloaded')
-            put('proc/2026-10-29/index.json', {'schema': 1, 'cycle': '2026-10-29', 'aerodromes': {'KSEA': {}, 'LFBD': {}}})
-            c.eq((row()['state'], row().get('why')), ('up-to-date', None), 'built for the cycle in force: up to date again', what='ds built')
+            # SOG-0864 (A3): « built for the cycle » is told by the stamps of the entries; the CIFP zip and the eAIP cache are on the disk here, so unstamped entries would be built again
+            put('proc/2026-10-29/index.json', {'schema': 1, 'cycle': '2026-10-29', 'aerodromes': {'KSEA': {'reader': importlib.import_module('proc_cifp').READER['version']}, 'LFBD': {'reader': importlib.import_module('proc_sia').READER['version'], 'base': None}}})
+            c.eq((row()['state'], row().get('why')), ('up-to-date', None), 'built for the cycle in force (by the current readers): up to date again', what='ds built')
             put('proc/manual/index.json', {'schema': 1, 'folder': 'manual', 'aerodromes': {'LFBD': {'cycle': '2026-10-01'}}})
             os.remove(os.path.join(data, 'proc', '2026-10-29', 'index.json'))
             put('proc/2026-10-01/index.json', {'schema': 1, 'cycle': '2026-10-01', 'aerodromes': {'KSEA': {}}})
