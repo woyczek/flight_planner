@@ -90,4 +90,19 @@ class SeparateAuditFamily(unittest.TestCase):
     V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review);expected=(output/'ZZZZ.json').read_bytes();(output/'ZZZZ.json').write_text('{broken old target',encoding='utf-8');V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=review)
    self.assertEqual(expected,(output/'ZZZZ.json').read_bytes());self.assertFalse((output/'history').exists())
 
+class ReaderDoesNotWrite(unittest.TestCase):
+ def test_reviewed_source_reader_has_no_asset_output_argument(self):
+  import inspect,vac_reviewed
+  self.assertEqual(list(inspect.signature(vac_reviewed.read).parameters),['entry','seeds'])
+  with self.assertRaisesRegex(ValueError,'assembler'):V.extract_one({}, {}, assets='forbidden-product-directory')
+ def test_pure_reviewed_reader_opens_only_sources_and_never_writes(self):
+  import vac_reviewed
+  with tempfile.TemporaryDirectory() as name:
+   root=pathlib.Path(name);p,entry,seeds=source_setup(root);opened=builtins.open;pathopened=pathlib.Path.open
+   def check(mode):self.assertFalse(any(c in mode for c in 'wax+'))
+   def guarded(file,mode='r',*args,**kwargs):check(mode);return opened(file,mode,*args,**kwargs)
+   def pathguarded(file,mode='r',*args,**kwargs):check(mode);return pathopened(file,mode,*args,**kwargs)
+   with patch('builtins.open',guarded),patch.object(pathlib.Path,'open',pathguarded):out=vac_reviewed.read(entry,seeds)
+   self.assertEqual(out['readerStamp']['reader'],{'name':'vac_parser.reviewed','version':V.VERSION})
+
 if __name__=='__main__':unittest.main()
