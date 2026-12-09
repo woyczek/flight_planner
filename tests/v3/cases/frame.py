@@ -16866,3 +16866,55 @@ def a476(c):
     c.until("!!document.querySelector('.f-pane [data-note]')", timeout=30000, what='the pane opened again')
     c.eq(c.js("() => document.querySelector('.f-pane') === window.__pane"), False, 'a pane closed by the gesture is mounted afresh', what='fresh pane')
     c.check_errors()
+
+
+@case('A477', 'Settings › About: ONE line « Version … » with the state of the version (up to date, new version ready, cannot check offline), the hour of the last check and « Check now » (off while it runs, one request); a ready version puts the existing gesture of the « New version » note in the same place; level 3 only: « Reload the application » and its line (SOG-0876)', 'A',
+      designs=('standard',), screens=True, phone=True, night=False,
+      rule="SOG-0876 (the ergonomist, 9 Dec 2026): one line in Settings › About, not two blocks: « Version {v} » + a state pastille + the hour of the last check + « Vérifier maintenant » (re-reads version.json and launches the refresh of the worker); when a version is ready the existing gesture of the note takes the same place with its words; « Reload the application » drawn at LEVEL 3 only with its line (all files re-read, data untouched; never « sans cache » on screen); a gesture launched is not launched again (SOG-0874 rule b)")
+def a477(c):
+    import json as _json
+    hits = {'n': 0, 'mode': 'ok'}
+
+    def version(route):
+        hits['n'] += 1
+        if hits['mode'] == 'offline':
+            return route.abort('internetdisconnected')
+        route.fulfill(status=200, content_type='application/json', body=_json.dumps({'version': '1.2.3', 'date': '2026-12-09', 'time': '10:00'}))
+    c.page.route(re.compile(r'/version\.json'), version)
+    c.page.add_init_script("{ const f = window.fetch; window.fetch = function (u, ...a) { const p = f.call(this, u, ...a); return window.__slowVersion && /version\.json/.test(String(u)) ? new Promise(res => setTimeout(() => res(p), 800)) : p } }")
+    c.open('settings')
+    c.until("!!document.querySelector('[data-card=about] [data-update-state]')", timeout=30000, what='the About card with its state line')
+    row = c.js("""() => { const r = document.querySelector('[data-card=about] [data-update-row]');
+      return { oneLine: r.querySelectorAll('p[data-update]').length, version: r.querySelector('[data-version]')?.textContent || '', state: r.querySelector('[data-update-state]').textContent, at: r.querySelector('[data-update-at]')?.textContent || '', button: r.querySelector('[data-act=updCheck]')?.textContent || '', app: !!r.querySelector('[data-update-app]') } }""")
+    c.eq((row['oneLine'], row['state'], row['button'], row['app']), (1, 'à jour', 'Vérifier maintenant', False), 'one line: the state « à jour », « Vérifier maintenant », no « Recharger l’application » below level 3', what='the line')
+    c.ok('1.2.3' in row['version'], row, 'the version is on the line', what='version')
+    c.ok(re.fullmatch(r'vérifié à \d{1,2} h \d\d', row['at'] or '') is not None, row, 'the hour of the last check, to the minute, no seconds', what='hour')
+    # « Vérifier maintenant »: off while it runs, one request for two touches
+    c.js("() => { window.__slowVersion = true }")
+    before = hits['n']
+    c.js("() => document.querySelector('[data-card=about] [data-act=updCheck]').click()")
+    r = c.js("""() => { const n = document.querySelector('[data-card=about] [data-act=updCheck]'); n.click();
+      return { disabled: n.disabled, state: document.querySelector('[data-card=about] [data-update-state]').textContent } }""")
+    c.eq((r['disabled'], r['state']), (True, 'vérification…'), 'the button is off and the line says it checks while it runs', what='while checking')
+    c.until("() => !document.querySelector('[data-card=about] [data-act=updCheck]').disabled", timeout=20000, what='the check is over')
+    c.js("() => { window.__slowVersion = false }")
+    c.eq(hits['n'] - before, 1, 'two touches, ONE request: a gesture launched is not launched again', what='requests')
+    c.eq(c.js("() => document.querySelector('[data-card=about] [data-update-state]').textContent"), 'à jour', 'up to date again', what='state after')
+    # offline
+    hits['mode'] = 'offline'
+    c.js("() => document.querySelector('[data-card=about] [data-act=updCheck]').click()")
+    c.until("() => document.querySelector('[data-card=about] [data-update-state]').textContent === 'vérification impossible hors ligne'", timeout=20000, what='offline said')
+    # a new version ready: the existing gesture of the note, in the same place, with its words
+    hits['mode'] = 'ok'
+    c.js("() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'sog-frame-update' } }))")
+    c.until("() => document.querySelector('[data-card=about] [data-update-state]').textContent === 'nouvelle version prête'", timeout=10000, what='ready said')
+    rdy = c.js("""() => { const r = document.querySelector('[data-card=about] [data-update-row]'); return { btn: r.querySelector('[data-act=updReload]')?.textContent || '', note: r.querySelector('[data-update-note]')?.textContent || '', check: !!r.querySelector('[data-act=updCheck]') } }""")
+    c.eq((rdy['btn'], rdy['check']), ('Recharger', False), 'the gesture of the « Nouvelle version » note takes the place of « Vérifier maintenant »', what='ready gesture')
+    c.ok(rdy['note'].startswith('Nouvelle version de l’appli prête.'), rdy, 'with the words the note already has', what='ready words')
+    c.check_errors()
+    # level 3 only: « Recharger l'application » and its line, never « sans cache »
+    c.open('settings', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=about] [data-update-app]')", timeout=30000, what='the level 3 gesture drawn')
+    app = c.js("() => document.querySelector('[data-card=about] [data-update-app]').textContent")
+    c.ok('Recharger l’application' in app and 'Relit tous les fichiers de l’application. Vos données ne sont pas touchées.' in app and 'cache' not in app.lower(), app, 'level 3: « Recharger l’application » with its line, no « cache » on screen', what='level 3 gesture')
+    c.check_errors()

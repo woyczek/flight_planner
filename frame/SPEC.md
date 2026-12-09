@@ -826,6 +826,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
   next page load or at « Reload ». An open page never gets a file of another version than its own (bench
   `frame/lib/test/sw_update.html`, A53). Known limit: with two tabs open, the one that reloads takes the new version for
   both, and the other may still mix until its own reload.
+- **« Check now »** (SOG-0876): the page sends the worker `{ type: 'check', force }` on a port; the worker reads `frame/app.js` without cache and compares it to its copy, and reads the whole next version when it changed or when `force` (the page has read a `version.json` newer than the one it started with) and the next version is not already complete; it answers `{ ok, ready }` (`ok`: the network answered). On a workstation with the launcher nothing is staged (the next load applies the new version by itself, below). Settings › About shows the result (`frame/settings/SPEC.md`).
 - **On a workstation with the launcher** (page served by the loopback: `localhost`, `127.0.0.1`, `[::1]`; 10 Nov 2026, SOG-0168): no question, and
   no second load. At each page load the service worker makes **one request**: the launcher's fingerprint of everything it serves to the frame
   (`GET /__setup/frame-stamp`: path, date and size of every file of `frame/` and `modules/` without `test/` and of the icon, hashed, kept 1 s in

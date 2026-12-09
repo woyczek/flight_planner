@@ -22,6 +22,29 @@
     about: ['À propos', 'About', 'Über', 'Acerca de'],
     aboutVersion: ['Version {v} du {d}', 'Version {v} of {d}', 'Version {v} vom {d}', 'Versión {v} del {d}'],
     aboutVersionNoDate: ['Version {v}', 'Version {v}', 'Version {v}', 'Versión {v}'],
+    // SOG-0876 : la ligne « Version » de À propos — l'état de la version, l'heure de la dernière vérification, « Vérifier maintenant »
+    updCurrent: ['à jour', 'up to date', 'aktuell', 'al día'],
+    updReady: ['nouvelle version prête', 'new version ready', 'neue Version bereit', 'nueva versión lista'],
+    updOffline: ['vérification impossible hors ligne', 'cannot check offline', 'Prüfung offline nicht möglich',
+      'no se puede comprobar sin conexión'
+    ],
+    updChecking: ['vérification…', 'checking…', 'Prüfung läuft…', 'comprobando…'],
+    updAt: ['vérifié à {h}', 'checked at {h}', 'geprüft um {h}', 'comprobado a las {h}'],
+    updCheck: ['Vérifier maintenant', 'Check now', 'Jetzt prüfen', 'Comprobar ahora'],
+    // les mots du geste de la note « Nouvelle version » (frame/app.js : U.update, U.reload), à la même place
+    updReload: ['Recharger', 'Reload', 'Neu laden', 'Recargar'],
+    updReadyNote: ['Nouvelle version de l’appli prête. Le vol en cours et les écritures en attente sont gardés au rechargement.',
+      'A new version of the app is ready. The flight in progress and the pending writes are kept when reloading.',
+      'Eine neue Version der App ist bereit. Der laufende Flug und die ausstehenden Schreibvorgänge bleiben beim Neuladen erhalten.',
+      'Nueva versión de la aplicación lista. El vuelo en curso y las escrituras pendientes se conservan al recargar.'
+    ],
+    // niveau 3 seulement : relire tous les fichiers sans que les données bougent
+    updReloadApp: ['Recharger l’application', 'Reload the application', 'Anwendung neu laden', 'Recargar la aplicación'],
+    updReloadAppLine: ['Relit tous les fichiers de l’application. Vos données ne sont pas touchées.',
+      'Reads all the application’s files again. Your data are not touched.',
+      'Liest alle Dateien der Anwendung neu. Ihre Daten bleiben unberührt.',
+      'Vuelve a leer todos los archivos de la aplicación. Sus datos no se tocan.'
+    ],
     aboutLicence: ['Licence : LICENSE.md', 'Licence: LICENSE.md', 'Lizenz: LICENSE.md', 'Licencia: LICENSE.md'],
     aboutCode: ['Le code de la suite', 'The suite’s code', 'Der Code der Suite', 'El código de la suite'],
     aboutReport: ['Signaler un problème', 'Report a problem', 'Ein Problem melden', 'Informar de un problema'],
@@ -167,6 +190,36 @@
     });
   }
 
+  /** L'heure d'une vérification, à la minute, à l'écriture de la langue : « 14 h 32 » en français, « 14:32 » ailleurs ; jamais de secondes. */
+  const hourOf = at => {
+    const d = new Date(at),
+      h = String(d.getHours()).padStart(2, '0'),
+      m = String(d.getMinutes()).padStart(2, '0'),
+      lang = document.documentElement.lang || 'fr';
+    return lang === 'fr' ? `${d.getHours()} h ${m}` : `${h}:${m}`;
+  };
+  /** La ligne « Version … » de À propos (SOG-0876) : UNE ligne — la version, la pastille d'état, l'heure de la dernière vérification, « Vérifier maintenant » (éteint pendant la
+   *  vérification : un geste lancé ne se relance pas) ; quand une version est prête, le geste de la note « Nouvelle version » prend la même place, avec ses mots ; au niveau 3 seulement,
+   *  « Recharger l'application » et sa ligne. */
+  function updateHtml(env, ver) {
+    const {
+      t,
+      c
+    } = env;
+    const s = c.updateState?.() || {
+        state: 'current',
+        checking: false,
+        at: 0
+      },
+      lvl = c.level?.() || 2,
+      word = s.checking ? T.updChecking : s.state === 'ready' ? T.updReady : s.state === 'offline' ? T.updOffline : T.updCurrent,
+      at = s.at ? `<span class="f-muted" data-update-at>${esc(t(T.updAt, { h: hourOf(s.at) }))}</span>` : '',
+      btn = s.state === 'ready' && !s.checking ? `<button type="button" class="primary" data-act="updReload">${esc(t(T.updReload))}</button>` :
+      `<button type="button" data-act="updCheck"${s.checking ? ' disabled aria-busy="true"' : ''}>${esc(t(T.updCheck))}</button>`,
+      note = s.state === 'ready' ? `<p class="f-muted" data-update-note>${esc(t(T.updReadyNote))}</p>` : '',
+      app = lvl >= 3 && s.state !== 'ready' ? `<div data-update-app><p class="f-row"><button type="button" data-act="updReloadApp">${esc(t(T.updReloadApp))}</button></p><p class="f-muted">${esc(t(T.updReloadAppLine))}</p></div>` : '';
+    return `<div data-update-row data-state="${s.checking ? 'checking' : s.state}"><p class="f-row f-upd" data-update>${ver}<span class="f-upd-state" data-update-state>${esc(t(word))}</span>${at}${btn}</p>${note}${app}</div>`;
+  }
   /** Carte À propos : liens vers l'aide et la feuille de route, puis le diagnostic replié et « Copier ». */
   function aboutHtml(env) {
     const {
@@ -178,11 +231,11 @@
     const v = c.version?.() || null,
       web = /^https:\/\/[\w.-]+\/[\w./-]+$/.test(v?.web || '') ? v.web : '',
       issues = web ? `${web}/${window.SogConfig?.providerOf?.(`${web}.git`).provider === 'github' ? 'issues/new' : '-/issues/new'}` : '',
-      ver = v?.version ? `<p data-version><b>${esc(v.date ? t(T.aboutVersion, { v: v.version, d: v.date }) : t(T.aboutVersionNoDate, { v: v.version }))}</b></p>` : '',
+      ver = v?.version ? `<b data-version>${esc(v.date ? t(T.aboutVersion, { v: v.version, d: v.date }) : t(T.aboutVersionNoDate, { v: v.version }))}</b>` : '',
       code = web ? `<p><a href="${esc(web)}" target="_blank" rel="noopener" data-code>${esc(t(T.aboutCode))}</a> · <a href="${esc(issues)}" target="_blank" rel="noopener" data-report>${esc(t(T.aboutReport))}</a></p>` : '';
     const prof = c.profiler?.(),
       profile = !prof ? '' : `<p class="f-row" data-profiler><label><input type="checkbox" data-act="profiler"${prof.state === 'unavailable' ? ' disabled' : ''}${prof.state === 'off' ? '' : prof.state === 'unavailable' ? '' : ' checked'}> ${esc(t(T.profLabel))}</label></p><p class="f-muted" data-profiler-hint>${esc(t(prof.state === 'unavailable' ? T.profUnavailable : T.profHint))}</p>`;
-    return `<div class="f-card" data-card="about"><h2>${esc(t(T.about))}</h2>${ver}<p><a href="#help?d=licence" data-licence>${esc(t(T.aboutLicence))}</a></p>${code}<p><a href="#roadmap">${esc(t(T.aboutRoadmap))}</a></p>
+    return `<div class="f-card" data-card="about"><h2>${esc(t(T.about))}</h2>${updateHtml(env, ver)}<p><a href="#help?d=licence" data-licence>${esc(t(T.aboutLicence))}</a></p>${code}<p><a href="#roadmap">${esc(t(T.aboutRoadmap))}</a></p>
       <details data-diagbox><summary>${esc(t(T.diag))}</summary><dl class="f-dl" data-diag></dl><p class="f-muted">${esc(t(T.diagHint))}</p>${profile}<div class="f-row"><button type="button" data-act="copy">${esc(t(T.copy))}</button></div></details></div>`;
   }
   /** Diagnostic du cadre : lignes lisibles et JSON complet (env.diagJson) ; est : estimation du stockage, déjà lue. */
@@ -193,6 +246,18 @@
       t,
       gh
     } = env;
+    // l'état de la version change (vérification lancée ou finie, nouvelle version prête, hors ligne) : la ligne est redessinée, seulement si elle change ; l'écouteur part avec l'écran
+    const onUpd = () => {
+      const row = view.querySelector('[data-update-row]');
+      if (!row?.isConnected) return window.removeEventListener('frame-update-state', onUpd);
+      const v = row.querySelector('[data-version]')?.outerHTML || '',
+        html = updateHtml(env, v),
+        tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      const next = tmp.firstElementChild;
+      if (next.outerHTML !== row.outerHTML) row.replaceWith(next);
+    };
+    window.addEventListener('frame-update-state', onUpd);
     const dg = c.diagnostic ? await c.diagnostic().catch(e => ({
       error: e?.message || String(e)
     })) : {};
@@ -225,6 +290,11 @@
       c,
       t
     } = env;
+    if (act === 'updCheck') return void c.checkUpdate?.();
+    if (act === 'updReload' || act === 'updReloadApp') {
+      b.disabled = true; // un rechargement lancé ne se relance pas
+      return void c.reloadNewVersion?.();
+    }
     if (act === 'copy') {
       const how = await copy(env.diagJson, {
         near: b.closest('.f-row')
@@ -245,7 +315,7 @@
   }
 
   (window.SogSettingsParts ||= {}).diagnostic = {
-    acts: ['copy', 'diagOpen', 'profiler'],
+    acts: ['copy', 'diagOpen', 'profiler', 'updCheck', 'updReload', 'updReloadApp'],
     aboutHtml,
     live,
     run
