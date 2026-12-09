@@ -49,10 +49,10 @@ def build(job, args, ctx):
     import aero_chart_native
 
     def reader(originals, cancelled):
-        return aero_chart_native.read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step(f'{done} PDF sur {total}', done, total, 'PDF'))
+        return aero_chart_native.read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step(f'{done} PDF sur {total}', done, total, 'charts'))
 
     def auto(originals, cancelled):
-        return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step(f'{done} VAC sur {total}', done, total, 'VAC'))
+        return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step(f'{done} VAC sur {total}', done, total, 'charts'))
     _take_package(job, ctx)
     if job.cancelled():
         return {'ok': False, 'cancelled': True}
@@ -75,7 +75,7 @@ def _take_package(job, ctx):
         return None
     try:
         r = eaip_fr_package.take_charts(ctx['data'], dirs, aero_chart_local.in_force(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')), cancelled=job.cancelled,
-                                        progress=lambda done, total: job.step(f'paquet eAIP : {done} terrain(s) sur {total}', done, total, 'terrains'))
+                                        progress=lambda done, total: job.step(f'paquet eAIP : {done} terrain(s) sur {total}', done, total, 'aerodromes'))
     except (OSError, ValueError) as e:
         job.log(f'paquet eAIP : cartes non reprises ({str(e)[:60] if isinstance(e, ValueError) else type(e).__name__})')
         return None

@@ -155,7 +155,8 @@ export function busyCardHtml(panel, place = 'head') {
     <p class="d-verbs"><button type="button" data-busy-act="see">${esc(tt(TX.busy.see))}</button>
       <button type="button" data-busy-act="stop"${r.cancelling ? ' disabled' : ''}>${esc(tt(TX.busy.stop))}</button>${M.canRelease(r) ? `
       <button type="button" data-busy-act="release">${esc(tt(TX.busy.release))}</button>` : ''}
-      <button type="button" data-busy-act="hide">${esc(tt(TX.busy.hide))}</button></p></div>`;
+      <button type="button" data-busy-act="hide">${esc(tt(TX.busy.hide))}</button></p>${!r.cancelling && M.chartsPhase(r) ? `
+    <p class="f-muted" data-stop-note>${esc(tt(TX.chartsStop))}</p>` : ''}</div>`;
 }
 /** SOG-0711 : un geste refusé parce que le poste est occupé n'est pas perdu : il passe par la file du CADRE (ctx.launcher.busy.later, frame/lib/busy.js : UNE demande par écran,
  *  « En attente : {geste} » avec « Annuler », reprise seule quand le poste est libre, abandonnée au démontage), jamais par une file de l'écran. `run` rejoue le geste ; s'il est refusé

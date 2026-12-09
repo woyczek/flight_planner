@@ -894,7 +894,8 @@ class Jobs:
         args = j.data.get('args') if isinstance(j.data.get('args'), dict) else {}
         keep = {k: (v[:12] if isinstance(v, list) else v) for k, v in args.items() if k in ('zones', 'icao', 'action') and isinstance(v, (list, str, bool))}
         d = j.data
-        return {'id': j.id, 'set': d['set'], 'verb': d['verb'], 'args': keep, 'started': d['started'], 'age': max(0, int(time.time() - d['started'])), 'step': d['step'], 'done': d['done'], 'total': d['total'], 'unit': d['unit'], **self.vitals(j)}
+        return {'id': j.id, 'set': d['set'], 'verb': d['verb'], 'args': keep, 'started': d['started'], 'age': max(0, int(time.time() - d['started'])), 'step': d['step'], 'done': d['done'], 'total': d['total'], 'unit': d['unit'],
+                **({'phase': d['phase']} if d.get('phase') == 'charts' else {}), **self.vitals(j)}
 
     def running(self):
         """Le travail qui tient la place (voir _summary), ou None."""

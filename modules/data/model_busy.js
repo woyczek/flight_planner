@@ -47,7 +47,8 @@ export function runningOf(b) {
     seen: nat(b.seen, 4e9),
     silent: nat(b.silent, 1e7),
     alive: ALIVE.includes(b.alive) ? b.alive : null,
-    cancelling: b.cancelling === true
+    cancelling: b.cancelling === true,
+    phase: b.phase === 'charts' ? 'charts' : ''
   };
 }
 /** Ajoute à `old` ce que `fresh` (une vue plus récente du même travail, lue par runningOf) sait : un champ vide ou absent ne remplace rien ; l'arrêt demandé reste demandé. */
@@ -57,12 +58,14 @@ export function mergeRunning(old, fresh) {
   const out = {
     ...old
   };
-  for (const k of ['set', 'verb', 'started', 'step', 'done', 'total', 'unit', 'seen', 'silent', 'alive'])
+  for (const k of ['set', 'verb', 'started', 'step', 'done', 'total', 'unit', 'seen', 'silent', 'alive', 'phase'])
     if (fresh[k] !== '' && fresh[k] !== null && fresh[k] !== undefined) out[k] = fresh[k];
   if (Object.keys(fresh.args).length) out.args = fresh.args;
   out.cancelling = old.cancelling || fresh.cancelling;
   return out;
 }
+/** SOG-0843 : « Construire » les procédures finit par l'index des cartes du poste (le lanceur met `phase: 'charts'` au travail) ; un arrêt pendant cette phase perd les cartes lues, que la page dit sous « Arrêter ». */
+export const chartsPhase = v => v?.phase === 'charts';
 /** L'avancement : { done, total, pct } (pct en pour cent entier, null quand le total est inconnu ou nul). */
 export function runningProgress(r) {
   const total = num(r?.total) > 0 ? num(r.total) : 0,

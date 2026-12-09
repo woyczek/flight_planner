@@ -140,7 +140,10 @@ Other rules:
 
 - **One operation at a time** on the workstation (`serial()` lane in the page, the launcher refuses a second with `running`): a running
   operation shows its bar, its step and « Arrêter »; the busy card (which one, since when, « Voir » · « Arrêter » · « Libérer ») is shown
-  wherever the refusal happened.
+  wherever the refusal happened. **A stop that loses work says so before the gesture** (SOG-0843, the ergonomist's condition of 9 Dec 2026): while
+  « Construire » the procedures ends with the chart index of the workstation, the job says `phase: 'charts'` and both the running bar and the
+  busy card write under « Arrêter »: « Arrêter maintenant : les cartes déjà lues seront relues au prochain passage ; les procédures restent
+  construites. » (French only for now, `chartsStop`; cases K1547, K1548). Its counts are then in charts (`unit: 'charts'`).
 - **Idempotent**: downloading what is current downloads nothing, building unchanged inputs rewrites nothing, publishing an unchanged tree makes no
   commit; the result says « rien de nouveau ».
 - **Plan before change**: « Tout mettre à jour » shows ONE plan (the AIRAC cycle, what will be touched, the size) and asks once; « Publier la base »
