@@ -427,6 +427,7 @@ RULES = [
     ('frame/aerodb/aerodb.js', ['K1550', 'K1551', 'K1558', 'K1561', 'K1565'], 'SOG-0843: the cycle of a chart and « périmé » (older than the cycle in force), in chartPages and in chartUrl(proc, { detail: true }) for every form'),
     ('frame/aerodb/chart_pages.js', ['K1550', 'K1558', 'K1560', 'K1561', 'K1565', 'K1584'], 'SOG-0843: the cycle of an entry revalidated; each page and the page to superpose say cycle and outdated'),
     ('frame/aerodb/suggest.js', ['K126', 'K1568'], 'the completion of an aerodrome input: one list per zone, a late or failed zone asked again, the answer with the zones read and its state'),
+    ('frame/aerodb/publication.js', ['K76', 'K129', 'I65'], 'SOG-0874: the computation of publication() (what is published, without loading the base), moved out of aerodb.js to lower it; no change of behaviour'),
     ('frame/aerodb/chart_state.js', ['K163', 'K1579', 'I65'], 'SOG-0855: the chart state of an aerodrome (none only on a complete published list); approachSummary moved here to lower aerodb.js'),
     ('tools/aero_chart_local.py', ['K1575', 'K1576', 'K1578'], 'SOG-0855: the circuit rows of a VAC, the published list of the eAIP read from the disk'),
     ('frame/aerodb/chart_original.js', ['K1558', 'K1559', 'K1560'], 'SOG-0843 lot 4: the bytes of the original of a page to superpose — the key of the index, the bound, the hash, never paired'),
