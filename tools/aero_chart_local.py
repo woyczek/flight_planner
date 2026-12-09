@@ -37,9 +37,10 @@ import safe_json  # noqa: E402
 ROOTS = ('eaip', 'vac')
 KINDS = ('ADC', 'APDC', 'GMC', 'SID', 'STAR', 'IAC', 'VAC')
 CYCLE = re.compile(r'\d{4}-\d{2}-\d{2}')
-EAIP_NAME = re.compile(r'AD_2_([A-Z0-9]{4})_(ADC|APDC|GMC|SID|STAR|IAC|VAC)(?:_[A-Za-z0-9.-]+)*\.pdf')
+# a space only inside a name, never two, never before « .pdf », never « .. » (the SIA publishes « …_CAT_ 1_2_3.pdf » at LFBO, « RWY_ 05-23_ENV » at LFBD)
+EAIP_NAME = re.compile(r'(?!.*\.\.)AD_2_([A-Z0-9]{4})_(ADC|APDC|GMC|SID|STAR|IAC|VAC)(?:_ ?[A-Za-z0-9.-]+(?: [A-Za-z0-9.-]+)*)*\.pdf')
 VAC_NAME = re.compile(r'AD-2\.([A-Z0-9]{4})\.pdf')
-REL = re.compile(r'(eaip|vac)/(\d{4}-\d{2}-\d{2})/([A-Za-z0-9][A-Za-z0-9._-]{0,159}\.pdf)')
+REL = re.compile(r'(?!.*(?:\.\.|  ))(eaip|vac)/(\d{4}-\d{2}-\d{2})/([A-Za-z0-9][A-Za-z0-9._ -]{0,159}(?<! )\.pdf)')
 NAME_MAX = 160
 MAX_FILES = 20000                      # names listed in one folder of a cycle
 MANIFEST = A.FOLDER + ('local-sources.json',)
