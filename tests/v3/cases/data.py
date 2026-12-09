@@ -17062,6 +17062,10 @@ def k1564(c):
     c.page.mouse.click(x, y)
     c.until("document.querySelector('[data-zone-map=proc] [data-point-info]')?.textContent.includes('LFCC')", timeout=6000, what='the line says LFCC')
     c.eq(norm(c.text('[data-zone-map=proc] [data-point-info]')), norm(_trow('ptInfo', 'fr').replace('{i}', 'LFCC').replace('{w}', tone).replace('{c}', cycle) + ' · cartes à relire'), 'its charts were read by other readers: « · cartes à relire »', what='stale')
+    if c.phone and c.lang == 'fr':   # the capture the ergonomist reads (SOG-0863): the line of the aerodrome, « · cartes à relire », at 390 px
+        c.js("document.querySelector('[data-zone-map=proc] [data-point-info]').scrollIntoView({ block: 'center' })")
+        c.wait(300)
+        c.shot('K1564_stale_390.png')
     c.eq(st.get('charts_reads', 0), reads, 'no other read of the launcher for the points: the same state as the line', what='no read')
     c.check_errors()
 
