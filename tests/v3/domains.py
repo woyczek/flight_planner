@@ -304,6 +304,7 @@ RULES = [
     ('**/*.md', ['I'], 'documents only'),
     ('frame/help/recette.js', HELP + ['A147', 'A148', 'A153', 'A154', 'A445', 'A446', 'A447', 'A448', 'A449', 'A450', 'A451', 'A452', 'A211', 'A212'], 'the Recette screen: answers and verdicts are written by the launcher or leave through the data repository, or a notification says they did not'),
     ('frame/lib/recette_verdicts.js', HELP + ['A147', 'A148', 'A153', 'A154', 'A445', 'A446', 'A447', 'A448', 'A449', 'A450', 'A451', 'A452', 'A211', 'A212'], 'the rules of the verdicts and answers of the data repository (the adapter and the Recette screen)'),
+    ('frame/help/signaler.js', HELP + ['A179', 'A181', 'A196', 'A197', 'A200', 'A419', 'A453'], 'the Signaler screen: the captures of the workstation and the photos of a pilot'),
     ('frame/help/**', HELP, 'manuals of the frame'),
     ('apps/aide/**', HELP, 'online help bundle'),
     ('modules/*/help/**', HELP, 'manuals of a module'),

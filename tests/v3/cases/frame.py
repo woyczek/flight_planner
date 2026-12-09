@@ -9449,7 +9449,7 @@ def a179(c):
         f = root / 'organisation' / 'SIGNALEMENTS.json'
         st = _sg_launcher(c, root)
         c.open('signaler', docs=LEVEL3)
-        c.until("!!document.querySelector('[data-form]') && !document.querySelector('[data-shotsbox]').hidden", timeout=20000, what="the form, with the captures box (the launcher answered: this is the ergonomist's workstation)")
+        c.until("!!document.querySelector('[data-form]') && !document.querySelector('[data-shotspick]').disabled", timeout=20000, what="the form, with the captures box (the launcher answered: this is the ergonomist's workstation)")
         c.eq(c.count('input[name=sg-kind]'), 5, 'five kinds', what='kinds')
         c.eq(c.js("document.querySelector('[data-send]').disabled"), True, 'nothing to send yet: the button is off', what='off')
         c.page.fill('[data-title]', 'Le bouton Appliquer reste gris')
@@ -9500,9 +9500,13 @@ def a179(c):
 def a181(c):
     c.open('signaler', docs=LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache']])
     c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the form, the channel known (a pilot: no launcher)')
-    c.eq([c.js("document.querySelector('[data-shotsbox]').hidden"), c.shown('[data-shotsinfo]')], [False, True], "a pilot may pick a photo (SOG-0335): the screen says where it goes (reduced here, the company's data repository, readable by its pilots)", what='shots')
+    c.eq([c.js("document.querySelector('[data-shotspick]').disabled"), c.shown('[data-shotsinfo]')], [False, True], "a pilot may pick a photo (SOG-0335): the screen says where it goes (reduced here, the company's data repository, readable by its pilots)", what='shots')
     from cases.base_sources import _png
-    c.eq([c.js("document.querySelector('[data-shotspaste]').hidden"), _paste(c, [(_png(300, 200), 'image/png', 'image.png')]), c.js("document.querySelector('[data-shotslist]').textContent")], [True, False, ''], 'a pilot: no sentence about pasting, a pasted image is not taken over (SOG-0693: only the workstation of the ergonomist)', what='paste')
+    # SOG-0856: a pilot may paste too (the photo is reduced here, like a chosen one); the full behaviour is case A453
+    c.eq([c.js("document.querySelector('[data-shotspaste]').hidden"), _paste(c, [(_png(300, 200), 'image/png', 'image.png')])], [False, True], 'a pilot: the sentence about pasting is shown (at a keyboard) and a pasted image is taken over (SOG-0856; it was reserved to the workstation, SOG-0693)', what='paste')
+    c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 1", what='the pasted photo is listed, reduced')
+    c.tap('[data-shotslist] .f-sg-shotrm')
+    c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 0", what='removed before the send: nothing goes with the report')
     c.page.fill('[data-title]', 'La liste se replie')
     c.page.fill('[data-text]', 'Quand je tourne le téléphone.')
     c.tap('[data-send]')
@@ -13479,7 +13483,7 @@ def a402(c):
         f = root / 'organisation' / 'SIGNALEMENTS.json'
         st = _sg_launcher(c, root)
         c.open('signaler', docs=LEVEL3)
-        c.until("!!document.querySelector('[data-form]') && !document.querySelector('[data-shotsbox]').hidden", timeout=20000, what='the form of the ergonomist workstation')
+        c.until("!!document.querySelector('[data-form]') && !document.querySelector('[data-shotspick]').disabled", timeout=20000, what='the form of the ergonomist workstation')
         long_text = ('Etape ' + 'z' * 93 +'\n') * 49 + 'Fin' + 'y' * 97   # 5000 signs exactly
         c.eq(len(long_text), 5000, 'the text is 5000 signs', what='fixture')
         c.page.fill('[data-title]', 'Un vrai rapport')
@@ -14240,7 +14244,7 @@ def a419(c):
         (root / 'organisation' / 'images').mkdir(parents=True)
         st = _sg_launcher(c, root)
         c.open('signaler', docs=LEVEL3)
-        c.until("!!document.querySelector('[data-form]') && !document.querySelector('[data-shotsbox]').hidden", timeout=20000, what="the form, with the captures box (the launcher answered: this is the ergonomist's workstation)")
+        c.until("!!document.querySelector('[data-form]') && !document.querySelector('[data-shotspick]').disabled", timeout=20000, what="the form, with the captures box (the launcher answered: this is the ergonomist's workstation)")
         lst = "[...document.querySelectorAll('[data-shotslist] .f-sg-shot')].map(s => s.textContent.replace(/[×\\s]+$/, '').trim())"
         c.eq(c.text('[data-shotspaste]').strip(), sentence, 'the sentence under the field says a screenshot can be pasted', what='sentence')
         c.eq([c.js("document.querySelector('[data-shots]').hidden"), c.text('[data-shotspick]').strip()], [True, pick], 'the native file field is hidden behind a button of the suite, in the language of the screen (no « No file chosen »)', what='button')
@@ -14285,7 +14289,7 @@ def a419(c):
             _paste(c, [(small(), 'image/png', 'image.png')])
         c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 3", what='three pasted captures')
         _paste(c, [(small(), 'image/png', 'image.png')])
-        c.until(f"document.querySelector('[data-note]').textContent.includes('{pasted} 4')", what='the fourth is refused, named, like a chosen file')
+        c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => /Trois captures au plus|Three screenshots at most|Höchstens drei Screenshots|Tres capturas como máximo/.test(n.textContent))", what='the fourth is not attached and the notification says it (SOG-0856: never swallowed)')
         c.eq(len(c.js(lst)), 3, 'three at most: the list stays at three', what='three pasted')
         c.tap('[data-shotslist] .f-sg-shot:nth-child(3) .f-sg-shotrm')
         # a SMALL capture (a few bytes) that announces 50 000 × 50 000 points: pasted or chosen it is refused and named, with no thumbnail and no decoding (Security: the header of EVERY capture is read first)
@@ -15959,4 +15963,71 @@ def a443(c):
     c.until("!!window.FrameData", timeout=20000, what='the data layer again')
     c.js("() => FrameData.reset({ erase: 'sogFrame' })")
     c.eq(raw(), None, 'with the name, the database is erased: what the cases that play the application rely on', what='named erase')
+    c.check_errors()
+
+
+_SG_TEXTS = {   # SOG-0856: the sentences of the block of the captures, in the four languages
+    'off': {'fr': 'Le lanceur de ce poste ne répond pas : une capture ne peut pas être jointe maintenant.', 'en': 'This workstation’s launcher does not answer: a screenshot cannot be attached right now.',
+            'de': 'Der Launcher dieses Rechners antwortet nicht: Ein Screenshot kann jetzt nicht angehängt werden.', 'es': 'El lanzador de este puesto no responde: ahora no se puede adjuntar una captura.'},
+    'old': {'fr': 'Redémarrez le lanceur pour joindre une capture.', 'en': 'Restart the launcher to attach a screenshot.', 'de': 'Starten Sie den Launcher neu, um einen Screenshot anzuhängen.',
+            'es': 'Reinicie el lanzador para adjuntar una captura.'},
+    'max': {'fr': 'Trois captures au plus : celle-ci n’a pas été jointe.', 'en': 'Three screenshots at most: this one was not attached.', 'de': 'Höchstens drei Screenshots: dieser wurde nicht angehängt.',
+            'es': 'Tres capturas como máximo: esta no se ha adjuntado.'},
+}
+
+
+@case('A453', "Help › Signaler (SOG-0856), a device without launcher (the phone, the published site): a screenshot can be PASTED as well as chosen, the list ADDS, each photo shows as a thumbnail with its « remove » before the send, a fourth is never swallowed (a notification says it), and the photos go with the report as before; the block of the captures is never hidden: off, with its cause, when the launcher of the workstation does not answer or is too old; the sentence about pasting is shown at a keyboard only", 'A',
+      tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule="SOG-0856 (the user, SIG-c7e4e1cbbd of 9 Dec 2026: « on ne peut plus « coller » un screenshot dans un rapport de bug ? on ne peut plus non plus choisir ? » then « si pas de lanceur, pas de screenshot »; the decisions of the ergonomist: the paste opened to the pilot, the list adds, a thumbnail and a « remove » each, the fourth said by a notification, the block off with its cause (not hidden), the sentence at a keyboard only): the paste had been reserved to the workstation (SOG-0693, the field of the launcher) and the block disappeared, without a word, when the launcher did not answer; red before: a pasted image was not taken over for a pilot, the chosen photos replaced the list, a fourth was not said, the block was hidden")
+def a453(c):
+    import tempfile
+    from pathlib import Path
+    from cases.base_sources import _png
+    T = lambda k: norm(_SG_TEXTS[k][c.lang])
+    names = "[...document.querySelectorAll('[data-shotslist] .f-sg-shot')].map(s => s.textContent.replace(/[×\\s]+$/, '').trim())"
+    # ---- a device without launcher: a pilot
+    c.open('signaler', docs=LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache']])
+    c.until("!!document.querySelector('[data-form]') && !document.querySelector('[data-shotspick]').disabled", timeout=20000, what='the form, the channel known (a pilot: no launcher)')
+    coarse = bool(c.js("matchMedia('(pointer: coarse)').matches"))
+    c.eq(c.shown('[data-shotspaste]'), not coarse, 'the sentence about pasting is shown at a keyboard and not on a finger (the density the frame knows: pointer coarse): « Choose » alone on a touch screen', what='sentence')
+    c.eq(_paste(c, [(_png(300, 200), 'image/png', 'image.png')]), True, 'a pilot: a pasted image is taken over', what='paste')
+    c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 1", what='the pasted photo is listed (reduced here)')
+    c.page.set_input_files('[data-shots]', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': _png(400, 300)}, {'name': 'b.png', 'mimeType': 'image/png', 'buffer': _png(120, 80)}])
+    c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 3", what='the chosen photos JOIN the list (they used to replace it)')
+    shown = c.js(names)
+    c.ok(len(shown) == 3 and 'a.png' in shown[1] and 'b.png' in shown[2], shown, 'the pasted photo stays, the chosen ones add, each keeps its own name')
+    c.eq(c.js("[...document.querySelectorAll('[data-shotslist] .f-sg-shot')].map(s => [!!s.querySelector('img') && s.querySelector('img').src.startsWith('blob:'), !!s.querySelector('.f-sg-shotrm')])"), [[True, True]] * 3, 'each photo has its thumbnail and its « remove »', what='thumbnails')
+    c.shot(f'A453_{c.width}_{c.lang}_three_delivered.png')
+    # a fourth, pasted then chosen: not joined, and said by a notification
+    _paste(c, [(_png(100, 60), 'image/png', 'image.png')])
+    c.until(f"[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.replace(/\\s+/g, ' ').includes({json.dumps(T('max')[:20])}))", what='the fourth is said by a notification')
+    c.eq(norm(c.text('#fNotes .f-note'))[:len(T('max'))], T('max'), 'the notification names it: three at most, this one is not attached', what='notification')
+    c.eq(len(c.js(names)), 3, 'the list stays at three', what='still three')
+    c.shot(f'A453_{c.width}_{c.lang}_fourth_delivered.png')
+    # removed before the send: the list shrinks, the others stay, and what is sent is what is shown
+    c.tap('[data-shotslist] .f-sg-shot:nth-child(1) .f-sg-shotrm')
+    c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 2", what='the first is removed')
+    c.eq([('a.png' in n) for n in c.js(names)], [True, False], 'the others stay', what='removed')
+    c.page.fill('[data-title]', 'Les photos suivent')
+    c.page.fill('[data-text]', 'Deux photos, une retirée.')
+    c.tap('[data-send]')
+    c.until("document.querySelectorAll('[data-mine] li[data-id]').length === 1", timeout=20000, what='the report in « Mes signalements »')
+    sid = c.js("document.querySelector('[data-mine] li').dataset.id")
+    keys = c.js("""() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => res(q.result.filter(k => String(k).includes('/signalements/')).sort()) } })""")
+    c.eq(keys, sorted([f'pilot/ABC/signalements/{sid}.json', f'pilot/ABC/signalements/{sid}/1.json', f'pilot/ABC/signalements/{sid}/2.json']), 'two photo documents next to the report, in the pilot\'s folder: what was shown, and no more', what='documents')
+    # ---- the workstation whose launcher does not answer, then one that is too old: the block is there, off, with its cause
+    for why, verb_status in (('off', 500), ('old', 400)):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            root = Path(td)
+            (root / 'organisation' / 'images').mkdir(parents=True)
+            st = _sg_launcher(c, root)
+            if why == 'off':
+                st['up'] = False
+            else:
+                c.context.route(re.compile(r'/__setup/regen/job'), lambda route: route.fulfill(status=400, content_type='application/json', body=json.dumps({'ok': False, 'status': 400, 'message': 'unknown operation signalement/lire'})))
+            c.open('signaler', docs=LEVEL3 + [['device/signaler.json', {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']])
+            c.until(f"!!document.querySelector('[data-form]') && document.querySelector('[data-shotscause]').textContent.trim() !== ''", timeout=25000, what=f'the block, off, with its cause ({why})')
+            c.eq([c.shown('[data-shotsbox]'), c.js("document.querySelector('[data-shotspick]').disabled"), norm(c.text('[data-shotscause]'))], [True, True, T(why)], f'the block of the captures stays drawn, its button off, its cause said ({why})', what=why)
+            c.eq([_paste(c, [(_png(300, 200), 'image/png', 'image.png')]), c.count('[data-shotslist] .f-sg-shot')], [False, 0], 'off: a pasted image is not taken over', what=f'{why} paste')
+            c.shot(f'A453_{c.width}_{c.lang}_{why}_delivered.png')
     c.check_errors()

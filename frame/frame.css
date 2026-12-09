@@ -2442,6 +2442,10 @@ button.f-sg-big {
     min-width: 44px;
     min-height: 44px
   }
+  /* SOG-0856 : la phrase du collage (Ctrl+V) n'est montrée qu'au clavier ; au tactile, « Choisir » seul */
+  [data-shotspaste] {
+    display: none
+  }
 }
 .f-sg-where {
   margin: 0 0 var(--sog-gap);
