@@ -16764,3 +16764,26 @@ def a473(c):
     c.eq(b['mounts'], ['maps'], 'only the page of the last click is mounted', what='pages mounted by six clicks')
     c.le(round(b['last'] - b['clicks'][-1]), 1000, 'quiet less than 1 s after the last click (processor not throttled)', what='ms from the last click to the last activity')
     c.check_errors()
+
+
+@case('A474', 'A touch on the navigation shows at once: the pressed entry (the tab bar on a phone, the left bar on a screen) looks different from the same entry at rest, the page already shown included (SOG-0874, rule a of the ergonomist)', 'A',
+      designs=('standard',), screens=True, phone=True, night=False,
+      rule="SOG-0874 (rule a: every click has a visible response in under 100 ms): the pressed tab of the phone bar had the same pastille as the chosen one (nothing to see on the page already shown) and the left bar of a screen had no pressed state at all")
+def a474(c):
+    c.open('maps', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=maps]')", timeout=30000, what='Carte shown')
+    phone = c.width <= 760
+    cur = '#fTabs a[aria-current=page]' if phone else '#fMenu a[aria-current=page]'
+    other = '#fTabs a:not([aria-current=page])' if phone else '#fMenu a:not([aria-current=page])'
+    look = "(sel, phone) => { const a = document.querySelector(sel), e = phone ? a.querySelector('.f-tab-ico') : a, s = getComputedStyle(e); return [s.backgroundColor, s.transform, s.filter] }"
+    for what, sel in (('the page already shown', cur), ('another page', other)):
+        rest = c.page.evaluate("([f, sel, phone]) => eval(f)(sel, phone)", [look, sel, phone])
+        box = c.page.locator(sel).first.bounding_box()
+        c.page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+        c.page.mouse.down()
+        c.page.wait_for_timeout(300)  # past the transition of the pastille
+        pressed = c.page.evaluate("([f, sel, phone]) => eval(f)(sel, phone)", [look, sel, phone])
+        c.page.mouse.move(2, 2)
+        c.page.mouse.up()
+        c.ok(pressed != rest, {'rest': rest, 'pressed': pressed}, f'the entry for {what} looks different while it is pressed', what=what)
+    c.check_errors()
