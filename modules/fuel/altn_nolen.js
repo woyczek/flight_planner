@@ -26,7 +26,11 @@ export function noLenLine(sheet, A, h) {
     word = h.esc(h.tt(h.TX.altnFillSheet)),
     act = real ? `<a class="fu-linkbtn" data-fillsheet href="${h.esc(h.link(id))}">${word}</a>` :
     `<button type="button" class="fu-linkbtn" data-fillsheet data-do="altnfillsheet" data-type="${h.esc(type)}">${word}</button>`;
-  return `<p class="f-row fu-rage f-warn" data-altnnolen><span>${h.esc(h.tt(h.TX.altnNoLen, { type: name }))}</span>${act}</p>`;
+  // le nom du type d'un seul tenant (« C-130J » jamais coupé à son trait d'union)
+  const [before, after = ''] = h.tt(h.TX.altnNoLen, {
+    type: '\u0000'
+  }).split('\u0000');
+  return `<p class="f-row fu-rage f-warn" data-altnnolen><span>${h.esc(before)}<span class="fu-nowrap">${h.esc(name)}</span>${h.esc(after)}</span>${act}</p>`;
 }
 
 /** « Compléter la fiche » d'un type seul, l'onglet Fiches dessiné (voir l'en-tête). */

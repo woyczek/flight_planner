@@ -8299,7 +8299,7 @@ def f414(c):
                 '?app=maintenance#aircraft?sheet=C30J', True],
          'the head line in warning colour, then « Compléter la fiche »: the link of the editor of the sheet in Maintenance', what='head')
     c.eq(c.count(f'{B} [data-msg]'), 0, 'never « Pas de proposition : … » (one sentence on the screen)', what='old line')
-    c.js(f"document.querySelector('{B} [data-altnnolen]').scrollIntoView({{block: 'start'}})")
+    c.js(f"document.querySelector('{B} [data-altnnolen]').scrollIntoView({{block: 'center'}})")
     c.wait(300)
     c.shot('F414_standard_390_fr_sans_longueur.png')
     c.check_errors()
