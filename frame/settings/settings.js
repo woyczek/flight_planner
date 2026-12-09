@@ -199,16 +199,24 @@
       'Alles auf diesem Gerät durch die Sicherung vom {d} ersetzen? Kopien, ausstehende Änderungen und Konflikte dieses Geräts werden ersetzt; der aktuelle Stand wird zuerst in einem datierten Archiv auf diesem Gerät gesichert (die letzten drei bleiben erhalten), das Sie exportieren können.',
       '¿Sustituir todo lo de este dispositivo por la copia del {d}? Las copias, escrituras pendientes y conflictos de aquí se sustituirán; el estado actual se guarda antes en un archivo con fecha en este dispositivo (se conservan los tres últimos), que podrá exportar.'
     ],
-    replaced: ['Appareil remplacé par la sauvegarde du {d} : {a} fichier(s), {p} écriture(s) en attente, {c} conflit(s).',
-      'Device replaced by the backup of {d}: {a} file(s), {p} pending write(s), {c} conflict(s).',
-      'Gerät durch die Sicherung vom {d} ersetzt: {a} Datei(en), {p} ausstehende Änderung(en), {c} Konflikt(e).',
-      'Dispositivo sustituido por la copia del {d}: {a} fichero(s), {p} escritura(s) pendiente(s), {c} conflicto(s).'
+    // la note de fin ne dit que ce qui est arrivé : les écritures en attente et les conflits seulement s'il y en a, ni secondes ni ce que la question a déjà dit (SOG-0875)
+    replaced: ['Appareil remplacé par la sauvegarde du {d} : {a} fichier(s)',
+      'Device replaced by the backup of {d}: {a} file(s)',
+      'Gerät durch die Sicherung vom {d} ersetzt: {a} Datei(en)',
+      'Dispositivo sustituido por la copia del {d}: {a} fichero(s)'
     ],
-    replacedArchive: [' L’ancien état est gardé dans l’archive du {t} (les trois dernières sont gardées).',
-      ' The previous state is kept in the archive of {t} (the last three are kept).',
-      ' Der bisherige Stand ist im Archiv vom {t} gesichert (die letzten drei bleiben erhalten).',
-      ' El estado anterior se guarda en el archivo del {t} (se conservan los tres últimos).'
+    replacedPending: [', {p} écriture(s) en attente', ', {p} pending write(s)', ', {p} ausstehende Änderung(en)',
+      ', {p} escritura(s) pendiente(s)'
     ],
+    replacedConflicts: [', {c} conflit(s)', ', {c} conflict(s)', ', {c} Konflikt(e)', ', {c} conflicto(s)'],
+    replacedArchive: ['. L’ancien état est gardé dans l’archive du {t}.',
+      '. The previous state is kept in the archive of {t}.',
+      '. Der bisherige Stand ist im Archiv vom {t} gesichert.',
+      '. El estado anterior se guarda en el archivo del {t}.'
+    ],
+    replacedEnd: ['.', '.', '.', '.'],
+    momentAt: ['{d} à {h}', '{d} at {h}', '{d} um {h}', '{d} a las {h}'],
+    momentHour: ['{hh} h {mm}', '{hh}:{mm}', '{hh}:{mm}', '{hh}:{mm}'],
     archiveExport: ['Exporter l’archive', 'Export the archive', 'Archiv exportieren', 'Exportar el archivo'],
     archiveFail: [
       'Remplacement annulé : l’état actuel de cet appareil n’a pas pu être gardé dans une archive, rien n’a été remplacé.',
