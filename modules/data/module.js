@@ -69,6 +69,7 @@ import {
   startCharts
 } from './charts.js';
 import {
+  addPackMissing,
   togglePack,
   togglePackZone,
   setPackTab
@@ -277,6 +278,10 @@ function onClick(e) {
       uc); // où le geste a été fait : un refus « une autre opération est en cours » y dessine sa carte
     return uc.dataset.act === 'upload-cancel' ? cancelUpload() : chooseFile(uc.dataset.zone, uc.dataset.source);
   }
+  const pa = e.target.closest?.(
+    '[data-act="pack-add"]'
+  ); // « Ajouter les pays non définis (n) » d'un paquet (SOG-0859) : le geste de l'interrupteur, sur la ligne du paquet
+  if (pa) return addPackMissing(pa.dataset.pack);
   const up = e.target.closest?.(
     '[data-act="update-pack"]'); // « Mettre à jour (n) » d'un paquet (SOG-0188) : ses seuls pays de la couverture
   if (up) {

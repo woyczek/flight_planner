@@ -1725,6 +1725,10 @@ export const TX = {
       'Marque un país para añadirlo a los países definidos; desmárquelo para quitarlo (no se purga nada).'
     ],
     countries: ['Pays ({n})', 'Countries ({n})', 'Länder ({n})', 'Países ({n})'],
+    addMissing: ['Ajouter les pays non définis ({n})', 'Add the undefined countries ({n})',
+      'Die nicht festgelegten Länder hinzufügen ({n})',
+      'Añadir los países no definidos ({n})'
+    ],
     themeAll: ['Tout le thème', 'The whole theme', 'Das ganze Thema', 'Todo el tema'],
     inCoverage: ['défini', 'defined', 'festgelegt', 'definido'],
     themeCount: ['{n}, {m} à ajouter', '{n}, {m} to add', '{n}, {m} hinzuzufügen', '{n}, {m} por añadir'],

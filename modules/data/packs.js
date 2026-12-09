@@ -33,6 +33,9 @@ import {
   busyCardHtml,
   greyBusyHtml
 } from './busy.js';
+import {
+  forgetReads
+} from './countries.js';
 
 /** Le nom d'un paquet dans la langue (index li). */
 const nameOf = p => p.names[li()] || p.names[0];
@@ -60,6 +63,10 @@ export function packUpdateHtml(p, st) {
     reason = off ? gate.reason || 'busy' : '',
     carded = reason === 'busy' && !!busyCardHtml('base', 'group'); // la carte de l'opération en cours, dans le paquet, le dit déjà
   return `<button type="button" class="d-link" data-act="update-pack" data-pack="${esc(p.id)}"${off ? ' disabled' : ''}>${esc(tt(TX.upd.updatePack, { n }))}</button>${off && !carded ? ` <span class="f-muted" data-grey="${esc(reason)}">${reason === 'busy' ? greyBusyHtml() : esc(tt(M.own(TX.greyReason, reason) || TX.greyReason.busy))}</span>` : ''}`;
+}
+/** Le « Ajouter les pays non définis (n) » d'un paquet ouvert dans « Paquets de pays » (SOG-0859) : le geste de l'interrupteur de la rangée du paquet (`addPack`, le SEUL écrivain de la couverture), posé à côté de « Mettre à jour » ; n : les pays du paquet que la suite connaît et qui ne sont pas encore dans la couverture (ceux « en partie » dans le paquet comptent, comme pour l'interrupteur ; ceux que la suite ne connaît pas ne comptent pas) ; à zéro, ou pendant une marche (rien ne s'écrit), le bouton n'est PAS dessiné. */
+export function packAddHtml(p, st) {
+  return st.toAdd.length && !frozen() ? `<button type="button" class="d-link" data-act="pack-add" data-pack="${esc(p.id)}">${esc(tt(TX.packs.addMissing, { n: st.toAdd.length }))}</button>` : '';
 }
 /** La rangée d'un paquet régional : UN INTERRUPTEUR « tout le paquet dans la couverture » (coché quand toutes ses zones y sont, « à moitié » quand une partie y est) : l'allumer ajoute les zones qui manquent, l'éteindre retire toutes ses
  *  zones de la couverture après une confirmation qui nomme ce qui sera décoché (jamais purgé). Le survol ou l'appui de la rangée surligne ses zones sur la carte. */
@@ -143,12 +150,17 @@ export function setPackTab(tab) {
 /** « Ajouter tout » : les zones du paquet connues de la suite et pas encore dans la couverture y entrent (cochées, écrites d'un coup) ; une phrase dit combien. Jamais de doublon, jamais une construction. */
 export function addPack(id) {
   const p = (S.d?.packs || []).find(x => x.id === id);
-  if (!p || frozen()) return;
+  if (!p || frozen()) return 0;
   const n = addZones(M.packState(p, S.d.zones, S.d.cov.ids).toAdd);
   if (n) S.ctx.notify(tt(TX.packs.added, {
     n: count('zone', n),
     p: nameOf(p)
   }), 'ok');
+  return n;
+}
+/** Le bouton « Ajouter les pays non définis » d'un paquet (SOG-0859) : `addPack`, puis l'état des pays est relu (comme après « Ajouter à ma couverture », select.js) pour que le bilan du paquet dise « n à faire » et que « Mettre à jour » les prenne. */
+export function addPackMissing(id) {
+  if (addPack(id)) forgetReads(false, true);
 }
 /** Les interrupteurs « à moitié » (aucun attribut HTML ne le dit) : posés après chaque dessin. */
 export function syncPackSwitches(root = S?.body) {
