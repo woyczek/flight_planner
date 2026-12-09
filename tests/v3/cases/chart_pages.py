@@ -3156,5 +3156,28 @@ def k1606(c):
         c.eq((M.measure(os.path.join(td, 'nothing'))[1], M.measure(os.path.join(td, 'folder', 'eAIP', 'readme.txt'))[1]), (3, 3), 'a path that is not a package (missing, a plain file): code 3, nothing read', what='not a package')
         left = [n for n in set(os.listdir(tempfile.gettempdir())) - before if n.startswith('chart-measure-')]
         c.eq(left, [], 'the temporary folder of the run is removed', what='cleaned')
-        deadline, _ = M.measure(z, clock=iter([0, 1, 2, 10**9, 10**9, 10**9]).__next__, deadline=5)
-        c.eq((deadline['done'], deadline['skipped'].get('deadline')), (False, 1), 'a deadline stops the run and says it (done false)', what='deadline')
+        import itertools
+        deadline, _ = M.measure(z, clock=itertools.chain([0, 1, 2, 3], itertools.repeat(10**9)).__next__, deadline=5)
+        c.eq((deadline['done'], deadline['skipped'].get('deadline'), sum(v['pdfs'] for v in deadline['kinds'].values()) < 6), (False, 1, True), 'a deadline stops the run and says it (done false), after some of the charts only', what='deadline')
+        # the deadline is looked at at every member and every folder, not only at a chart: a zip of texts and a folder of empty folders stop as well
+        texts = os.path.join(td, 'texts.zip')
+        with zipfile.ZipFile(texts, 'w') as f:
+            for i in range(50):
+                f.writestr('x/readme%d.txt' % i, b'x')
+        slow, code3 = M.measure(texts, clock=itertools.chain([0, 1], itertools.repeat(10**9)).__next__, deadline=5)
+        c.eq((slow['done'], slow['skipped'], slow['package']['members'], code3), (False, {'deadline': 1, 'not-a-chart': 1}, 1, 1), 'a zip with no chart at all stops at its deadline (red before: it was read to the end)', what='deadline zip')
+        empty = os.path.join(td, 'empty')
+        for i in range(30):
+            os.makedirs(os.path.join(empty, 'd%d' % i))
+        slow2, code4 = M.measure(empty, clock=itertools.chain([0, 1, 2], itertools.repeat(10**9)).__next__, deadline=5)
+        c.eq((slow2['done'], slow2['skipped'], code4), (False, {'deadline': 1}, 1), 'a folder of empty folders stops at its deadline too', what='deadline folder')
+        # the central directory is bounded BEFORE zipfile reads it: a forged size in the end record is refused (the real size is small, the declared one is not)
+        import struct
+        raw = bytearray(open(z, 'rb').read())
+        at = raw.rfind(b'PK')
+        struct.pack_into('<I', raw, at + 12, 0x7FFFFFFF)
+        forged = os.path.join(td, 'forged.zip')
+        with open(forged, 'wb') as f:
+            f.write(raw)
+        c.eq(M.measure(forged), ({'schema': 1, 'error': 'not-a-package'}, 3), 'a zip whose end record declares a central directory of 2 GB is refused before it is opened', what='directory')
+        c.eq(M._directory_ok(z), True, 'the invented zip itself is within the bound', what='directory ok')

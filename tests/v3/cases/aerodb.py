@@ -30192,5 +30192,33 @@ def k1605(c):
                 c.eq((R._set_aside(str(data), CY, 'LFAA', str(proc / 'LFAA.json')), sorted(f.name for f in aside.iterdir())), (False, names), 'a file that is itself a link is not set aside (the build then keeps it)', what='source link')
             except (OSError, NotImplementedError):
                 pass
+            # a write that fails half way (a full disk): the truncated copy is removed, so that no later set aside passes over a broken name; the answer is False (the build keeps the file)
+            (proc / 'LFZZ.json').write_bytes(b'{"a": 1}' * 50)
+            import builtins
+
+            class _Broken:
+                def __init__(self, f):
+                    self.f = f
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    self.f.close()
+
+                def write(self, raw):
+                    self.f.write(raw[:5])
+                    self.f.flush()
+                    raise OSError(28, 'No space left on device')
+            real_open = builtins.open
+            R.open = lambda path, mode='r', *a, **k: _Broken(real_open(path, mode, *a, **k)) if mode == 'xb' else real_open(path, mode, *a, **k)
+            try:
+                full = R._set_aside(str(data), CY, 'LFZZ', str(proc / 'LFZZ.json'))
+            finally:
+                del R.open
+            c.eq((full, sorted(f.name for f in aside.iterdir()) == names, (proc / 'LFZZ.json').is_file()), (False, True, True),
+                 'a write that fails half way leaves no truncated copy behind (nothing under that name in the folder), answers False, and the file of the proc folder is untouched', what='full disk')
+            R._set_aside(str(data), CY, 'LFZZ', str(proc / 'LFZZ.json'))
+            c.eq((aside / 'LFZZ.json').read_bytes() == b'{"a": 1}' * 50, True, 'and the next set aside takes the same name whole', what='retry')
         finally:
             S.read_aerodrome, R._cycle = kept_read, kept_cycle
