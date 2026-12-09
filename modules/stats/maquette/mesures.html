@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistiques › Mesures de carburant (maquette SOG-0869, lot 1)</title>
+<!-- Maquette autonome : rien n'est lu, rien n'est écrit, aucun réseau. Données INVENTÉES (aucun journal réel). #liste, #sources, #vol, #vol-montee, #vol-croisiere choisissent l'état montré. -->
+<style>
+:root {
+  --ink: #1b1f24;
+  --muted: #59636e;
+  --line: #d0d7de;
+  --soft: #f6f8fa;
+  --card: #fff;
+  --bg: #f3f4f6;
+  --ok: #1e7d32;
+  --ok-bg: #e6f6ea;
+  --warn: #7d4e00;
+  --warn-bg: #fff4d1;
+  --low: #0b5aa8;
+  --low-bg: #e4effb;
+  --accent: #1a6fd8;
+  --alt: #2a6fb0;
+  --flow: #c8620a;
+  --ph-taxi: #c3a6f5;
+  --ph-takeoff: #ffd078;
+  --ph-climb: #63dfc2;
+  --ph-cruise: #81b8ff;
+  --ph-descent: #efad7c;
+  --ph-approach: #ed95c0;
+  --ph-landing: #ff9292;
+}
+* {
+  box-sizing: border-box
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 16px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  font-weight: 700
+}
+.top small {
+  color: var(--muted);
+  font-weight: 400
+}
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12px 12px 40px
+}
+h1 {
+  font-size: 20px;
+  margin: 4px 0 2px
+}
+.sub {
+  color: var(--muted);
+  margin: 0 0 10px
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  margin: 10px 0
+}
+.chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+  margin: 0 -12px;
+  padding-left: 12px;
+  padding-right: 12px
+}
+.chip {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap
+}
+.chip[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff
+}
+.chip b {
+  font-weight: 600;
+  opacity: .8
+}
+.flights {
+  list-style: none;
+  margin: 0;
+  padding: 0
+}
+.flights li {
+  border-top: 1px solid var(--line)
+}
+.flights li:first-child {
+  border-top: 0
+}
+.fl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "a v" "b v";
+  gap: 0 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left
+}
+.fl .a {
+  grid-area: a;
+  font-weight: 600
+}
+.fl .b {
+  grid-area: b;
+  color: var(--muted);
+  font-size: 14px
+}
+.fl .v {
+  grid-area: v;
+  align-self: center;
+  text-align: right
+}
+.fl .cols {
+  display: none
+}
+.verd {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap
+}
+.verd.ok {
+  background: var(--ok-bg);
+  color: var(--ok)
+}
+.verd.hi {
+  background: var(--warn-bg);
+  color: var(--warn)
+}
+.verd.lo {
+  background: var(--low-bg);
+  color: var(--low)
+}
+.verd.no {
+  background: var(--soft);
+  color: var(--muted);
+  border: 1px solid var(--line)
+}
+details.src summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer
+}
+details.src p {
+  margin: 4px 0
+}
+.src .btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px
+}
+.btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font: inherit;
+  color: var(--ink)
+}
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff
+}
+.muted {
+  color: var(--muted)
+}
+.back {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  padding: 0
+}
+.head h1 {
+  margin-top: 0
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--muted);
+  margin: 2px 0 8px
+}
+.facts b {
+  color: var(--ink)
+}
+.prof {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff
+}
+.legend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--muted);
+  margin: 2px 0
+}
+.legend i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  vertical-align: middle;
+  margin-right: 4px
+}
+.ctl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px
+}
+.ctl .hint {
+  display: none;
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--muted)
+}
+.band {
+  display: flex;
+  gap: 2px;
+  margin: 4px 0
+}
+.band button {
+  flex: 1 1 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 2px solid transparent;
+  font: 600 13px/1.1 inherit;
+  font-family: inherit;
+  color: var(--ink);
+  overflow: hidden
+}
+.band button[aria-pressed="true"] {
+  border-color: var(--ink)
+}
+.band button small {
+  display: block;
+  font-weight: 400;
+  font-size: 11px
+}
+.note {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 4px 0
+}
+table.ph {
+  width: 100%;
+  border-collapse: collapse
+}
+table.ph th,
+table.ph td {
+  padding: 8px 4px;
+  text-align: right;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums
+}
+table.ph th:first-child,
+table.ph td:first-child {
+  text-align: left
+}
+table.ph thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px
+}
+table.ph tbody tr {
+  cursor: pointer;
+  min-height: 44px
+}
+table.ph tbody tr[aria-selected="true"] {
+  background: var(--accent-bg, #eaf2fb);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px
+}
+table.ph td:nth-child(2),
+table.ph td:nth-child(3) {
+  white-space: nowrap
+}
+table.ph td.dot {
+  font-size: 15px
+}
+table.ph td.dot span {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px
+}
+.wide {
+  display: none
+}
+.xtr {
+  color: var(--muted);
+  font-style: italic
+}
+.xtr small {
+  display: block;
+  font-style: normal;
+  font-size: 12px
+}
+.demo {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 14px 0 0
+}
+@media (min-width: 760px) {
+  main {
+    max-width: 1040px;
+    padding: 16px 20px 48px
+  }
+  .wide {
+    display: table-cell
+  }
+  .fl {
+    grid-template-columns: 90px 1.3fr 70px 90px 100px 190px;
+    grid-template-areas: none;
+    align-items: center;
+    gap: 0 12px;
+    min-height: 48px
+  }
+  .fl .a,
+  .fl .b,
+  .fl .v {
+    grid-area: auto
+  }
+  .fl .b {
+    display: contents
+  }
+  .fl .cols {
+    display: contents
+  }
+  .fl .b>span {
+    display: none
+  }
+  .fl .c {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums
+  }
+  .fl .c.r {
+    text-align: right
+  }
+  .fl .v {
+    text-align: left
+  }
+  .lh {
+    display: grid;
+    grid-template-columns: 90px 1.3fr 70px 90px 100px 190px;
+    gap: 0 12px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 0 2px 6px
+  }
+  .lh span:nth-child(3),
+  .lh span:nth-child(4),
+  .lh span:nth-child(5) {
+    text-align: right
+  }
+  .ctl .hint {
+    display: block
+  }
+}
+@media (max-width: 759px) {
+  .lh {
+    display: none
+  }
+}
+@media (hover: none) {
+  .ctl .hint {
+    display: none
+  }
+}
+.view[hidden] {
+  display: none
+}
+</style>
+</head>
+<body>
+<div class="top">Statistiques <small>› Mesures de carburant</small></div>
+<main>
+
+  <!-- ===================== (a) LA LISTE DES VOLS MESURES ===================== -->
+  <section class="view" id="v-liste" hidden>
+    <h1>Mesures de carburant</h1>
+    <p class="sub" id="l-sum"></p>
+    <div class="chips" id="l-chips" role="group" aria-label="Filtres"></div>
+    <div class="card">
+      <div class="lh" aria-hidden="true"><span>Date</span><span>Appareil</span><span>FL</span><span>Distance</span><span>Carburant</span><span>Fiche</span></div>
+      <ul class="flights" id="l-list"></ul>
+    </div>
+    <details class="card src" id="l-src">
+      <summary>Sources</summary>
+      <p>Dossier Output : 14 journaux lus.</p>
+      <p>Choisis à la main : 2 fichiers.</p>
+      <p>2 fichier(s) d’un ancien format écarté(s).</p>
+      <p class="note">Les mesures ne sont pas gardées : elles sont relues des fichiers à chaque ouverture.</p>
+      <div class="btns">
+        <button class="btn primary" type="button">Relire le dossier Output</button>
+        <button class="btn" type="button">Choisir des journaux</button>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===================== (b) LA PAGE D'UN VOL ===================== -->
+  <section class="view" id="v-vol" hidden>
+    <button class="back" type="button" id="v-back">‹ Les vols mesurés</button>
+    <div class="head">
+      <h1 id="v-title"></h1>
+      <div class="facts" id="v-facts"></div>
+    </div>
+    <div class="card">
+      <svg class="prof" id="v-prof" role="img" aria-label="Profil du vol : altitude et débit de carburant"></svg>
+      <div class="legend"><span><i style="background:var(--alt)"></i>Altitude</span><span><i style="background:var(--flow)"></i>Débit (kg/h)</span></div>
+      <div class="note" id="v-gap"></div>
+      <div class="ctl">
+        <button class="chip" type="button" id="v-all" aria-pressed="true">Tout le vol</button>
+        <span class="hint">Ctrl + molette : zoom</span>
+      </div>
+      <div class="band" id="v-band" role="group" aria-label="Phases du vol"></div>
+      <div class="note">Phases : celles du fichier de mesures.</div>
+    </div>
+    <div class="card">
+      <table class="ph" id="v-tab">
+        <thead><tr><th>Phase</th><th>Durée</th><th>Carburant</th><th class="wide">Débit moyen</th><th>Fiche</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="demo">Maquette SOG-0869 (lot 1) : données inventées, aucun journal réel, rien n’est lu ni écrit.</p>
+</main>
+<script>
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  // ------------------------------------------------------------------ données inventées
+  const FLIGHTS = [
+    { id: 'A', date: '07/12', reg: 'F-ZBMG', type: 'PC12', fl: 140, nm: 228, kg: 296, dev: 4,    route: 'LFMY → LFKC' },
+    { id: 'B', date: '06/12', reg: 'F-ZQAA', type: 'TBM9', fl: 250, nm: 412, kg: 388, dev: 9,    route: 'LFBO → LFRN' },
+    { id: 'C', date: '04/12', reg: 'F-ZBMG', type: 'PC12', fl: 120, nm: 96,  kg: 142, dev: -3,   route: 'LFMY → LFMN' },
+    { id: 'D', date: '02/12', reg: 'F-ZSOG', type: 'C208', fl: 80,  nm: 143, kg: 168, dev: -8,   route: 'LFMN → LFTH' },
+    { id: 'E', date: '30/11', reg: 'F-ZSOG', type: 'C208', fl: 90,  nm: 310, kg: 355, dev: null, route: 'LFTH → LFBD' },
+    { id: 'F', date: '28/11', reg: 'F-ZQAA', type: 'TBM9', fl: 230, nm: 505, kg: 470, dev: 2,    route: 'LFRN → LFPG' },
+    { id: 'G', date: '26/11', reg: 'F-ZBMG', type: 'PC12', fl: 140, nm: 61,  kg: 118, dev: 11,   route: 'LFKC → LFMY' }
+  ];
+  const TOL = 5;
+  const verdict = d => d === null ? ['no', 'pas de fiche'] : Math.abs(d) <= TOL ? ['ok', `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)} % · dans la fiche`] : d > 0 ? ['hi', `+${d} % · au-dessus`] : ['lo', `−${Math.abs(d)} % · en dessous`];
+
+  // le vol A, minute par minute : phases écrites par le module simulateur (jamais devinées), un trou de 3 min en croisière
+  const PH = [
+    { k: 'TAXI', n: 'Roulage', short: 'Roul.', from: 0, to: 6, kg: 7, sheet: 8, col: '--ph-taxi' },
+    { k: 'TAKEOFF', n: 'Décollage', short: 'Déc.', from: 6, to: 7, kg: 3, sheet: 3, col: '--ph-takeoff' },
+    { k: 'CLIMB', n: 'Montée', short: 'Mont.', from: 7, to: 21, kg: 48, sheet: 45, col: '--ph-climb' },
+    { k: 'CRUISE', n: 'Croisière', short: 'Croi.', from: 21, to: 79, kg: 172, sheet: 164, extrapolated: true, col: '--ph-cruise' },
+    { k: 'DESCENT', n: 'Descente', short: 'Desc.', from: 79, to: 96, kg: 38, sheet: 41, col: '--ph-descent' },
+    { k: 'APPROACH', n: 'Approche', short: 'Appr.', from: 96, to: 105, kg: 24, sheet: 22, col: '--ph-approach' },
+    { k: 'LANDING', n: 'Atterrissage', short: 'Att.', from: 105, to: 107, kg: 4, sheet: null, col: '--ph-landing' }
+  ];
+  const GAP = [48, 51]; // minutes sans mesure : laissées vides, jamais interpolées
+  const alt = t => {
+    if (t <= 6) return 150;
+    if (t <= 7) return 150 + (t - 6) * 700;
+    if (t <= 21) return 850 + (t - 7) * (13150 / 14);
+    if (t <= 79) return 14000 + 120 * Math.sin(t / 3.1);
+    if (t <= 96) return 14000 - (t - 79) * (11500 / 17);
+    if (t <= 105) return 2500 - (t - 96) * (2300 / 9);
+    return 200 - (t - 105) * 60;
+  };
+  const flow = t => {
+    const p = PH.find(x => t >= x.from && t < x.to) || PH.at(-1);
+    const base = { TAXI: 70, TAKEOFF: 180, CLIMB: 206, CRUISE: 178, DESCENT: 134, APPROACH: 160, LANDING: 120 }[p.k];
+    return base + 6 * Math.sin(t * 1.7);
+  };
+  const SAMPLES = [];
+  for (let t = 0; t <= 107; t += 0.5) if (!(t > GAP[0] && t < GAP[1])) SAMPLES.push({ t, alt: alt(t), flow: flow(t) });
+
+  // ------------------------------------------------------------------ état
+  const st = { filter: 'all', phase: null, range: [0, 107] };
+
+  // ------------------------------------------------------------------ (a) la liste
+  function drawList() {
+    const rows = FLIGHTS.filter(f => st.filter === 'all' ? true : st.filter === 'out' ? (f.dev !== null && Math.abs(f.dev) > TOL) : f.reg === st.filter);
+    const out = FLIGHTS.filter(f => f.dev !== null && Math.abs(f.dev) > TOL).length;
+    $('l-sum').textContent = `${FLIGHTS.length} vols mesurés · ${out} hors de la fiche · ${FLIGHTS.filter(f => f.dev === null).length} sans fiche`;
+    const chips = [['all', `Tous <b>${FLIGHTS.length}</b>`], ['out', `Hors fiche <b>${out}</b>`], ...[...new Set(FLIGHTS.map(f => f.reg))].map(r => [r, r])];
+    $('l-chips').innerHTML = chips.map(([k, l]) => `<button class="chip" type="button" data-f="${k}" aria-pressed="${st.filter === k}">${l}</button>`).join('');
+    $('l-list').innerHTML = rows.map(f => {
+      const [c, t] = verdict(f.dev);
+      return `<li><button class="fl" type="button" data-id="${f.id}"><span class="a">${f.date} · ${f.reg}</span><span class="b"><span>${f.type} · FL${f.fl} · ${f.nm} NM · ${f.kg} kg</span><span class="cols"><span class="c">${f.type}</span><span class="c r">FL${f.fl}</span><span class="c r">${f.nm} NM</span><span class="c r">${f.kg} kg</span></span></span><span class="v"><span class="verd ${c}">${t}</span></span></button></li>`;
+    }).join('') || '<li class="muted" style="padding:12px 2px">Aucun vol pour ce filtre.</li>';
+  }
+  $('l-chips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { st.filter = b.dataset.f; drawList(); } });
+  $('l-list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) go('#vol'); });
+
+  // ------------------------------------------------------------------ (b) la page d'un vol
+  const f0 = FLIGHTS[0];
+  const hm = m => `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}`;
+  const dur = p => `${p.to - p.from} min`;
+  function drawVol() {
+    const [c, t] = verdict(f0.dev);
+    $('v-title').textContent = `${f0.date}/2026 · ${f0.reg} · ${f0.type}`;
+    $('v-facts').innerHTML = `<span>${f0.route}</span><span>FL${f0.fl}</span><span>${f0.nm} NM</span><span>${hm(107)}</span><span><b>${f0.kg} kg</b></span><span class="verd ${c}">${t}</span>`;
+    const sel = st.phase;
+    $('v-all').setAttribute('aria-pressed', String(!sel));
+    $('v-band').innerHTML = PH.map(p => `<button type="button" data-k="${p.k}" aria-pressed="${sel === p.k}" style="background:var(${p.col});flex-grow:${p.to - p.from}" aria-label="${p.n}, ${dur(p)}">${p.short}<small>${dur(p)}</small></button>`).join('');
+    const rows = PH.map(p => {
+      const d = p.sheet === null ? null : Math.round((p.kg - p.sheet) / p.sheet * 100);
+      const cell = p.sheet === null ? '<span class="muted">—</span>' : p.extrapolated ? `<span class="xtr">≈ ${p.sheet} kg<small>extrapolé</small></span>` : `${p.sheet} kg · <span class="verd ${verdict(d)[0]}">${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)} %</span>`;
+      return `<tr data-k="${p.k}" aria-selected="${sel === p.k}"><td class="dot"><span style="background:var(${p.col})"></span>${p.n}</td><td>${dur(p)}</td><td>${p.kg} kg</td><td class="wide">${Math.round(p.kg / ((p.to - p.from) / 60))} kg/h</td><td>${cell}</td></tr>`;
+    }).join('');
+    document.querySelector('#v-tab tbody').innerHTML = rows;
+    drawProfile();
+  }
+  function drawProfile() {
+    const svg = $('v-prof'), W = Math.max(280, svg.parentNode.clientWidth - 24), H = Math.round(Math.min(230, W * 0.62)), m = { l: 40, r: 40, t: 8, b: 20 };
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('height', H);
+    const [a, b] = st.range, X = t => m.l + (t - a) / (b - a) * (W - m.l - m.r), YA = v => H - m.b - v / 15000 * (H - m.t - m.b), YF = v => H - m.b - v / 250 * (H - m.t - m.b);
+    let s = '';
+    for (const p of PH) { const x0 = Math.max(a, p.from), x1 = Math.min(b, p.to); if (x1 > x0) s += `<rect x="${X(x0).toFixed(1)}" y="${m.t}" width="${(X(x1) - X(x0)).toFixed(1)}" height="${H - m.t - m.b}" fill="var(${p.col})" opacity="${st.phase === p.k ? .45 : .2}"/>`; }
+    for (const v of [0, 5000, 10000, 15000]) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${YA(v)}" y2="${YA(v)}" stroke="#d0d7de" stroke-width="1"/><text x="${m.l - 4}" y="${YA(v) + 4}" font-size="11" text-anchor="end" fill="#59636e">FL${v / 100}</text>`;
+    for (const v of [0, 100, 200]) s += `<text x="${W - m.r + 4}" y="${YF(v) + 4}" font-size="11" fill="#c8620a">${v}</text>`;
+    const step = (b - a) > 60 ? 20 : (b - a) > 20 ? 5 : 2;
+    for (let t = Math.ceil(a / step) * step; t <= b; t += step) s += `<text x="${X(t)}" y="${H - 5}" font-size="11" text-anchor="middle" fill="#59636e">${t}′</text>`;
+    // un trou de plus de 60 s : la ligne s'interrompt, rien n'est tracé entre les deux
+    const seg = [[]];
+    SAMPLES.filter(q => q.t >= a - 1 && q.t <= b + 1).forEach((q, i, arr) => { if (i && q.t - arr[i - 1].t > 1) seg.push([]); seg.at(-1).push(q); });
+    const path = key => seg.filter(g => g.length > 1).map(g => 'M' + g.map(q => `${X(q.t).toFixed(1)},${(key === 'alt' ? YA(q.alt) : YF(q.flow)).toFixed(1)}`).join('L')).join(' ');
+    s += `<path d="${path('alt')}" fill="none" stroke="#2a6fb0" stroke-width="2.4"/><path d="${path('flow')}" fill="none" stroke="#c8620a" stroke-width="2"/>`;
+    if (GAP[0] < b && GAP[1] > a) s += `<line x1="${X(GAP[0])}" x2="${X(GAP[0])}" y1="${m.t}" y2="${H - m.b}" stroke="#59636e" stroke-dasharray="3 3"/><line x1="${X(GAP[1])}" x2="${X(GAP[1])}" y1="${m.t}" y2="${H - m.b}" stroke="#59636e" stroke-dasharray="3 3"/>`;
+    svg.innerHTML = s;
+    $('v-gap').textContent = GAP[0] < b && GAP[1] > a ? `Trou de ${GAP[1] - GAP[0]} min sans mesure (${GAP[0]}′ à ${GAP[1]}′) : laissé vide, jamais comblé.` : '';
+  }
+  function pick(k) {
+    st.phase = k;
+    const p = PH.find(x => x.k === k);
+    st.range = p ? [Math.max(0, p.from - 1), Math.min(107, p.to + 1)] : [0, 107];
+    drawVol();
+  }
+  $('v-band').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) pick(st.phase === b.dataset.k ? null : b.dataset.k); });
+  document.querySelector('#v-tab tbody').addEventListener('click', e => { const r = e.target.closest('[data-k]'); if (r) pick(st.phase === r.dataset.k ? null : r.dataset.k); });
+  $('v-all').addEventListener('click', () => pick(null));
+  $('v-back').addEventListener('click', () => go('#liste'));
+  // au bureau seulement : Ctrl + molette zoome sous le curseur ; au doigt, aucun zoom par glissement
+  $('v-prof').addEventListener('wheel', e => {
+    if (!e.ctrlKey || !matchMedia('(hover:hover)').matches) return;
+    e.preventDefault();
+    const r = e.currentTarget.getBoundingClientRect(), [a, b] = st.range, c = a + (e.clientX - r.left) / r.width * (b - a), k = e.deltaY < 0 ? .8 : 1.25;
+    st.phase = null;
+    st.range = [Math.max(0, c - (c - a) * k), Math.min(107, c + (b - c) * k)];
+    drawVol();
+  }, { passive: false });
+  addEventListener('resize', () => !$('v-vol')?.hidden && drawProfile());
+
+  // ------------------------------------------------------------------ navigation par l'adresse
+  function go(h) { location.hash = h; }
+  function route() {
+    const h = location.hash || '#liste';
+    const vol = h.startsWith('#vol');
+    $('v-liste').hidden = vol;
+    $('v-vol').hidden = !vol;
+    $('l-src').open = h === '#sources';
+    if (vol) { st.phase = h === '#vol-montee' ? 'CLIMB' : h === '#vol-croisiere' ? 'CRUISE' : null; st.range = st.phase ? [Math.max(0, PH.find(p => p.k === st.phase).from - 1), Math.min(107, PH.find(p => p.k === st.phase).to + 1)] : [0, 107]; drawVol(); }
+    else drawList();
+  }
+  addEventListener('hashchange', route);
+  route();
+</script>
+</body>
+</html>
