@@ -29,6 +29,7 @@ MAX_POINTS_TOTAL = 400_000
 MAX_LEGS = 200_000
 MAX_POINTS_FILE = 20_000_000
 MAX_OUT_BYTES = 24 * 1024 * 1024
+READER = {'name': 'dfs_proc', 'version': 1}      # SOG-0864 debt closed (SOG-0862): the reader of the DFS procedures is stamped like proc_sia, proc_cifp and proc_manual (ONE definition, in each file and its index entry)
 ICAO = re.compile(r'[A-Z]{4}\Z', re.A)
 IDENT = re.compile(r'[A-Z0-9]{1,12}\Z', re.A)
 UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z', re.A)
@@ -466,7 +467,8 @@ def write(out, docs, effective, stats):
         for k, v in list(old['aerodromes'].items())[:5000]:
             if isinstance(k, str) and ICAO.fullmatch(k) and isinstance(v, dict):
                 index['aerodromes'][k] = {kk: vv for kk, vv in v.items() if kk in ('SID', 'STAR', 'APP') and isinstance(vv, int) and not isinstance(vv, bool) and 0 <= vv < 10 ** 6} | (
-                    {'status': v['status']} if isinstance(v.get('status'), str) and re.fullmatch(r'[a-z]{1,16}', v['status']) else {})
+                    {'status': v['status']} if isinstance(v.get('status'), str) and re.fullmatch(r'[a-z]{1,16}', v['status']) else {}) | (
+                    {'reader': v['reader']} if isinstance(v.get('reader'), int) and not isinstance(v.get('reader'), bool) and 0 <= v['reader'] < 10 ** 6 else {})
     written, kept = 0, []
     now = datetime.now(timezone.utc).isoformat(timespec='seconds')
     warn = warnings_of(stats)
@@ -480,7 +482,7 @@ def write(out, docs, effective, stats):
                 continue
         for p in d['procedures']:
             p['source'].update({'cycle': effective, 'at': effective})
-        doc = {'schema': 1, 'icao': icao, 'cycle': effective, 'updated_at': now, 'procedures': d['procedures'], 'runways': d['runways'], 'warnings': warn, 'notice': NOTICE}
+        doc = {'schema': 1, 'icao': icao, 'cycle': effective, 'updated_at': now, 'procedures': d['procedures'], 'runways': d['runways'], 'warnings': warn, 'notice': NOTICE, 'reader': dict(READER)}
         text = json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\n'
         if len(text.encode('utf-8')) > MAX_OUT_BYTES:
             continue
@@ -488,7 +490,7 @@ def write(out, docs, effective, stats):
         with open(tmp, 'w', encoding='utf-8') as f:
             f.write(text)
         os.replace(tmp, path)
-        index['aerodromes'][icao] = {**d['counts'], 'status': 'official'}
+        index['aerodromes'][icao] = {**d['counts'], 'status': 'official', 'reader': READER['version']}
         written += 1
     tmp = idx_path + '.part'
     with open(tmp, 'w', encoding='utf-8') as f:
