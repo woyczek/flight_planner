@@ -4695,6 +4695,83 @@ def _ground_job():
     return RJ, G
 
 
+@case('K1567', 'Job basulm/import (SOG-0846): two exports of the same second (basulm.gpx and basulm.kml dropped together): the file read does not depend on the order the folders or the listing give them — '
+      'the same file for every order; the GPX before the KML before the CSV on a tie; a more recent file still wins', 'K', static=True,
+      rule="Relay, 9 Dec 2026 (the user's Downloads hold basulm.gpx and basulm.kml with the same modification time): « une règle déterministe, qui donne le même résultat quel que soit l'ordre du listing »")
+def k1567(c):
+    import itertools
+    import os
+    import tempfile
+    _regen()
+    from regen import basulm as B
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        a, b = os.path.join(td, 'a'), os.path.join(td, 'b')
+        os.makedirs(a)
+        os.makedirs(b)
+        stamp = 1796000000
+        paths = {}
+        for d, name in ((a, 'basulm.kml'), (b, 'basulm.gpx'), (a, 'basulm (1).csv'), (b, 'basulm-2.kml')):
+            paths[name] = os.path.join(d, name)
+            open(paths[name], 'w', encoding='utf-8').write('x')
+            at = stamp + (0.4 if name == 'basulm.kml' else 0)      # the browser writes the two files a few tenths of a second apart: the same second, the same date
+            os.utime(paths[name], (at, at))
+        got = {}
+        for order in itertools.permutations((a, b)):
+            got[order] = os.path.basename(B._latest(list(order)))
+        c.eq(sorted(set(got.values())), ['basulm.gpx'], 'the same file for both orders of the folders: the GPX (the KML and the CSV of the same second lose)', what='tie')
+        os.remove(paths['basulm.gpx'])
+        got = {os.path.basename(B._latest(list(o))) for o in itertools.permutations((a, b))}
+        c.eq(sorted(got), ['basulm.kml'], 'without the GPX, two KML of the same second: the same one for every order (the greatest name)', what='kml tie')
+        os.utime(paths['basulm (1).csv'], (stamp + 60, stamp + 60))
+        c.eq(os.path.basename(B._latest([a, b])), 'basulm (1).csv', 'a more recent file still wins, whatever its type (the CSV is then refused by name, as decided)', what='recent')
+
+
+@case('K1569', "base/upload takes a BASULM export (SOG-0846, the « Choisir le fichier… » of the water-areas row): a KML or a GPX whose root is read, sent under the hint « basulm.kml » / « basulm.gpx » (the page names it, the name is only a hint), "
+      "is kept as data/local/upload/basulm.<ext> — a folder the reader of the export already looks in; a file with another name, another root or a DOCTYPE is refused; nothing is written outside data/local/upload",
+      'K', static=True,
+      rule="Relay, 9 Dec 2026 (the ergonomist: « la ligne offre le choix du fichier par le mécanisme SOG-0199, avec le mot que ce mécanisme emploie déjà ») ; Sécurisation reads the diff")
+def k1569(c):
+    import os
+    import tempfile
+    _regen()
+    import base_upload as BU
+    from regen import basulm as B
+    kml = b'<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>Lac fictif</name></Placemark></Document></kml>'
+    gpx = b'\xef\xbb\xbf<?xml version="1.0"?><gpx version="1.1" creator="fabricated"><wpt lat="45" lon="3"><name>Lac fictif</name></wpt></gpx>'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        def take(body, hint):
+            f = os.path.join(td, 'chosen')
+            open(f, 'wb').write(body)
+            try:
+                r = BU.recognise(f, hint)
+                return (r['source'], r['zone'], r['name'])
+            except BU.Refused as e:
+                return ('refused', e.reason)
+        c.eq((take(kml, 'basulm.kml'), take(gpx, 'basulm.gpx')), ((('basulm', '', 'basulm.kml')), ('basulm', '', 'basulm.gpx')), 'a KML and a GPX (even behind a byte-order mark) sent as basulm.kml / basulm.gpx: kept under that name', what='taken')
+        c.eq((take(kml, 'basulm.gpx'), take(kml, 'export.kml'), take(kml, '')), (('refused', 'unrecognised'),) * 3, 'the root must agree with the hint, and the hint must be the one of the page: no other name takes a KML here', what='hint')
+        c.eq((take(b'<?xml version="1.0"?><html><body>x</body></html>', 'basulm.kml'), take(b'<?xml version="1.0"?><!DOCTYPE kml [<!ENTITY a "b">]><kml/>', 'basulm.kml'),
+              take(b'<kml>' + b' ' * (B.MAX_BYTES + 1) + b'</kml>', 'basulm.kml')), (('refused', 'unrecognised'),) * 3, 'another root, a DOCTYPE or an entity, and a file over the cap of the reader: refused', what='refused')
+        # the reader of the export finds what the upload keeps: data/local/upload is one of the folders of Downloads
+        up = os.path.join(td, 'up')
+        os.makedirs(up)
+        open(os.path.join(up, 'basulm.kml'), 'wb').write(kml)
+        c.eq(os.path.basename(B._latest([up])), 'basulm.kml', 'the reader of the export takes the file the upload keeps', what='reader')
+
+
+
+
+
+
+def _ground_job():
+    """Le jeu « ground » du lanceur (tools/regen/ground.py), chargé à part pour que l'essai remplace son GET (aucun appel réel à Overpass dans la noreg) ; le socle avec les verbes chargés."""
+    import importlib.util
+    RJ = _regen()
+    spec = importlib.util.spec_from_file_location('ground_test', ROOT / 'tools/regen/ground.py')
+    G = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(G)
+    return RJ, G
+
+
 @case('K84', 'Launcher job ground/fetch (SOG-0046): one Overpass request per aerodrome (a recorded answer in the test), a small bounded file in proc/ground/, a dry run that calls nothing', 'K', static=True,
       rule='V3 § 10.40 (6 Nov 2026): the ground layer is read once through the launcher, never from the page: taxiways, stands and holding points of OpenStreetMap, names of 16 signs at most, 5 000 items at most, coordinates to 1e-6, the ODbL attribution in the file; nothing is written without an item; the noreg never calls the public instance')
 def k84(c):

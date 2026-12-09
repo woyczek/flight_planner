@@ -8,7 +8,7 @@ Contrat (frame/aerodb/INTEGRATION.md « Envoi d'un fichier choisi ») :
   · POST /__setup/base/upload, ce poste seulement (X-SOG-Setup, même origine), corps = les octets (application/octet-stream), `X-SOG-Name` = le nom du fichier choisi, ENCODÉ (encodeURIComponent : accents,
     espaces), un indice seulement (décodé, réduit à son dernier composant, jamais un chemin) ;
   · la taille est bornée par Content-Length AVANT toute lecture (MAX_BYTES : 1,5 Go) ; le corps est écrit en flux dans un fichier temporaire de data/local/upload/ (jamais en mémoire), haché au passage ;
-  · reconnu par le contenu : un zip par la liste de ses membres (l'annuaire seul est lu), un JSON par son premier signe (+ son nom, pour openAIP) ; sources de base/pickup : sia, nats, lfv, openaip ;
+  · reconnu par le contenu : un zip par la liste de ses membres (l'annuaire seul est lu), un JSON par son premier signe (+ son nom, pour openAIP) ; sources de base/pickup : sia, nats, lfv, openaip ; un export BASULM (KML ou GPX) par sa racine, sous le nom « basulm.kml » ou « basulm.gpx » que la page donne (SOG-0846) ;
   · réponse { ok: true, source, zone, name (le nom rangé), size, cycle?, replaced, sha256 } — replaced: false : le même fichier était déjà là, rien n'est réécrit — ou { ok: false, reason, message, expected? } ;
     `reason` (liste FERMÉE) : too-large (413), empty (400), type (415), unrecognised (422 ; `expected` : les identifiants des sources attendues), busy (409 : un travail tourne), merge-pending (409),
     disk (507), refused (403 : appareil du réseau local, rendu par le lanceur).
@@ -42,6 +42,8 @@ SIA_MEMBER = re.compile(r'^(?:AIXM4\.5_all_FR_OM_|XML_SIA_)(\d{4}-\d{2}-\d{2})\.
 NASR_NAME = re.compile(r'^(\d{2})_([A-Z][a-z]{2})_(\d{4})_(FIX|AWY|NAV)_CSV(?: \(\d+\))?\.zip\Z', re.A)      # « 29_Oct_2026_FIX_CSV.zip » : le nom que la FAA donne à ses jeux CSV
 SUB_NAME = re.compile(r'^28DaySubscription_Effective_(\d{4}-\d{2}-\d{2})(?: \(\d+\))?\.zip\Z', re.A)      # SOG-0273 : l'abonnement NASR complet (tools/faa_nasr.py SUB_NAME, le même motif)
 INNER_MEMBER = re.compile(r'^CSV_Data/\d{2}_[A-Z][a-z]{2}_\d{4}_CSV\.zip\Z', re.A)      # son zip de jeux CSV (tools/faa_nasr.py INNER_MEMBER)
+BASULM_HINT = re.compile(r'basulm\.(kml|gpx)', re.I)      # SOG-0846 : le nom que la page donne à l'export BASULM choisi (la ligne des plans d'eau) ; un indice seulement
+BASULM_MAX = 20 * 1024 * 1024      # le plafond du lecteur (tools/regen/basulm.py MAX_BYTES) : au-delà, rien n'est gardé
 NASR_MEMBER = {'FIX': 'FIX_BASE.csv', 'AWY': 'AWY_SEG_ALT.csv', 'NAV': 'NAV_BASE.csv'}
 FRA_MEMBER = re.compile(r'^(?:.*/)?(eurocontrol-airac-(\d{4})-fra-points-[A-Za-z0-9-]+\.xlsx)\Z', re.I | re.A)      # SOG-0273 : un zip de classeurs FRA (l'historique des cycles, 41 classeurs) : seuls ceux du cycle en vigueur et du suivant sont pris, sur place
 FRA_TAKE_MAX = 2                   # classeurs pris au plus dans une archive FRA : le cycle en vigueur et le suivant (décision de l'ergonome, 12/11) ; chacun borné à TAKE_MAX octets décompressés
@@ -366,6 +368,13 @@ def recognise(path, hint='', today=None, data=None):
             body = f.read(4096)
         if b'<VfrCircuits' in body and b'<!DOCTYPE' not in body.upper() and b'<!ENTITY' not in body.upper():
             return {'source': 'vfr_circuits', 'zone': '', 'name': 'vfr_circuits.xml', 'cycle': None}
+    m = BASULM_HINT.fullmatch(hint or '')
+    if m and (first == b'<' or head.startswith(b'\xef\xbb\xbf<')) and os.path.getsize(path) <= BASULM_MAX:      # SOG-0846 : l'export BASULM (KML ou GPX) CHOISI sur la ligne des plans d'eau : le nom est l'indice que la page donne (« basulm.kml »), la RACINE doit lui répondre ; gardé tel quel (data/local/upload/basulm.<ext>, un dossier que le verbe basulm/import lit comme Téléchargements) ; ni DOCTYPE ni entité
+        with open(path, 'rb') as f:
+            body = f.read(4096).upper()
+        if (b'<KML' if m.group(1).lower() == 'kml' else b'<GPX') in body and b'<!DOCTYPE' not in body and b'<!ENTITY' not in body:
+            return {'source': 'basulm', 'zone': '', 'name': f'basulm.{m.group(1).lower()}', 'cycle': None}
+        raise Refused('unrecognised', 'ce fichier ne ressemble pas à un export BASULM (KML ou GPX attendu)', EXPECTED)
     if head[:4] == b'%PDF' and re.fullmatch(r'MIAM_OACI_ENR 5\.7(?: \(\d+\))?\.pdf', hint or '', re.I):      # SOG-0273 : l'ENR 5.7 du MIAM (CD DIRCAM du SIA, sorti du zip par la page) : gardé tel quel ; c'est la PAGE qui le lit (pdf.js → miam-enr-5-7-tracks.xml), le lanceur n'a pas de lecteur de PDF
         return {'source': 'dircam', 'zone': 'fr', 'name': 'MIAM_OACI_ENR 5.7.pdf', 'cycle': None}
     if head[:4] == b'%PDF' and re.fullmatch(r'ENR-5-2(?: \(\d+\))?\.pdf', hint or ''):         # l'ENR 5.2 de l'AIP militaire britannique (SOG-0234 : le serveur coupe la connexion TLS du lanceur)
