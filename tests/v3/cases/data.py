@@ -17300,3 +17300,50 @@ def l262(c):
     c.shot(f'L262_{c.width}_{c.lang}.png')
     c.check_errors()
 
+
+@case('L263', 'Données (SOG-0859, words): the notification of « Ajouter les pays non définis » (and of the switch of the pack) says « pays » — « 14 pays ajouté(s) aux pays définis (Méditerranée) : coché(s), rien n’est construit. » — not « zones », in the four languages', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='The ergonomist (9 Dec 2026): the button says « pays » and the notification said « zones »; the interface says « pays » for every zone (a zone of a pack is a country, the three disputed territories follow the use of the suite); the same sentence for the button and for the switch of the pack, singular or plural written as « ajouté(s) / coché(s) »')
+def l263(c):
+    lang = c.lang
+    pk = json.loads((ROOT / 'frame/aerodb/packs.json').read_text(encoding='utf-8'))
+    geo, _, cover = _l102_world()
+    med = next(r['zones'] for r in pk['regions'] if r['id'] == 'mediterranean')
+    missing = [z for z in med if z in geo and z not in cover]
+    east = next(r['zones'] for r in pk['regions'] if r['id'] == 'europe-west')
+    gone = [z for z in east if z in geo and z not in cover]
+
+    def tweak_world(w):
+        for z in missing + gone:
+            w['zs'][z] = {**_zst('stale', {**_NEWER, 'source': 'sia'}), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
+    _l102_open(c, world_tweak=tweak_world)
+    unit = lambda n: {'fr': 'pays', 'en': 'country' if n == 1 else 'countries', 'de': 'Land' if n == 1 else 'Länder', 'es': 'país' if n == 1 else 'países'}[lang]
+    tpl = {'fr': '{n} {u} ajouté(s) aux pays définis ({p}) : coché(s), rien n’est construit.', 'en': '{n} {u} added to the defined countries ({p}): ticked, nothing is built.',
+           'de': '{n} {u} zu den festgelegten Ländern hinzugefügt ({p}): angekreuzt, nichts wird gebaut.', 'es': '{n} {u} añadido(s) a los países definidos ({p}): marcado(s), no se construye nada.'}[lang]
+
+    def want(n, name):    # the « (s) » of the sentence is written by the translation function: « ajoutés / cochés » for 14, « ajouté / coché » for 1
+        return norm(tpl.format(n=n, u=unit(n), p=name).replace('(s)', 's' if n > 1 else ''))
+
+    def note():
+        return norm(c.text('#fNotes .f-note')).rstrip('✕').strip()   # the cross of the notification is its close button
+    # the button of the open pack
+    g = '[data-group-id=mediterranean]'
+    if not c.js(f"(e => !!e && e.offsetParent !== null)(document.querySelector('{g} [data-group-body]'))"):
+        c.tap(f'{g} [data-act=grp-toggle]')
+    c.until(f"!!document.querySelector('{g} [data-group-body] [data-act=pack-add]')", timeout=8000, what='the Mediterranean pack is open with its button')
+    name = norm(c.text(f'{g} .d-gtitle b'))
+    c.tap(f'{g} [data-act=pack-add]')
+    c.until("!!document.querySelector('#fNotes .f-note')", timeout=8000, what='a notification')
+    c.eq(note(), want(len(missing), name), 'the button says « pays » (and the pack): the sentence of the ergonomist', what='button notice')
+    c.shot(f'L263_{c.width}_{lang}.png')
+    # the switch of another pack: the same sentence (one country: the singular)
+    c.js("() => document.querySelectorAll('#fNotes .f-note').forEach(e => e.remove())")
+    w = '[data-group-id=europe-west]'
+    if not c.js(f"(e => !!e && e.offsetParent !== null)(document.querySelector('{w} [data-group-body]'))"):
+        c.tap(f'{w} [data-act=grp-toggle]')
+    c.until(f"!!document.querySelector('{w} [data-group-body] [data-act=pack-add]')", timeout=8000, what='Western Europe is open with its button')
+    nameW = norm(c.text(f'{w} .d-gtitle b'))
+    c.tap(f'{w} [data-act=pack-add]')
+    c.until("!!document.querySelector('#fNotes .f-note')", timeout=8000, what='a notification')
+    c.eq(note(), want(len(gone), nameW), 'the second pack says it the same way (« 1 pays » for a single country)', what='second notice')
+    c.check_errors()
+
