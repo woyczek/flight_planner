@@ -2943,8 +2943,12 @@ def k1583(c):
     # (c) the epoch this build understands equals the author's
     text = (tools / 'report-vfr' / 'vac_auto.py').read_text(encoding='utf-8')
     mine = re.search(r'^CIRCUIT_READING\s*=\s*(\d+)', text, re.M)
-    c.eq((int(mine.group(1)) if mine else None, L.CIRCUIT_UNDERSTOOD, hasattr(L, 'CIRCUIT_READING')), (L.CIRCUIT_UNDERSTOOD, L.CIRCUIT_UNDERSTOOD, False),
-         "the epoch understood by this build is the author's (vac_auto.CIRCUIT_READING): a drift is red here, and the launcher has no other copy under the old name", what='drift')
+    c.eq((int(mine.group(1)) in L.CIRCUIT_UNDERSTOOD if mine else None, hasattr(L, 'CIRCUIT_READING')), (True, False),
+         "the epoch of the author's tool (vac_auto.CIRCUIT_READING) is one of those this build understands: a drift is red here, and the launcher has no other copy under the old name", what='drift')
+    # the epochs 1 and 8 are understood because the stage that gives the rows of a page is the same in both (SOG-0863, the readers re-delivered on 9 Dec 2026): pinned, so that a change of that stage is red until it is looked at again
+    fn = next(n for n in ast.parse(text).body if isinstance(n, ast.FunctionDef) and n.name == 'circuit_rows')
+    c.eq(hashlib.sha256(ast.get_source_segment(text, fn).encode()).hexdigest(), 'b2ed56f82bbd924a19269fdf9b2c0768fa4683dc98ed7556b98c6335f9acdce6',
+         "`circuit_rows` of the author's tool (the stage of the rows of a page) is the one of epochs 1 and 8: another one is red until the launcher has been checked against it", what='rows stage')
     # (d) the cycle in force is the function of aero_cycles
     import aero_cycles
     c.eq((L.in_force('2026-10-28'), L.in_force('2026-10-29'), L.in_force(_today())), (aero_cycles.airac_start('2026-10-28'), aero_cycles.airac_start('2026-10-29'), aero_cycles.airac_start()), 'in_force is aero_cycles.airac_start', what='in force')
