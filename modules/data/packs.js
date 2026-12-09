@@ -182,8 +182,8 @@ export async function togglePack(id, on) {
   const st = M.packState(p, S.d.zones, S.d.cov.ids);
   if (on) return addPack(id);
   if (!st.inCoverage.length) return renderBuild();
-  const yes = await S.ctx.ask(tt(TX.packs.removeAsk, {
-    n: count('zone', st.inCoverage.length),
+  const yes = await S.ctx.ask(tt(st.inCoverage.length === 1 ? TX.packs.removeAskOne : TX.packs.removeAsk, {
+    n: count('country', st.inCoverage.length),
     p: nameOf(p),
     z: namesOf(st.inCoverage)
   }), {
@@ -206,8 +206,8 @@ export async function togglePackZone(id, on, packId) {
   if (on) return void addZones([id]);
   if (!S.d.cov.ids.includes(id)) return renderBuild();
   const p = (S.d.packs || []).find(x => x.id === packId);
-  const yes = await S.ctx.ask(tt(TX.packs.removeAsk, {
-    n: count('zone', 1),
+  const yes = await S.ctx.ask(tt(TX.packs.removeAskOne, {
+    n: count('country', 1),
     p: p ? nameOf(p) : '',
     z: M.zoneName(S.d.zones, id, li())
   }), {

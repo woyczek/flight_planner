@@ -1749,10 +1749,17 @@ export const TX = {
     some: ['{n} déjà définis', '{n} already defined', '{n} schon festgelegt', '{n} ya definidos'],
     remove: ['Retirer', 'Remove', 'Entfernen', 'Quitar'],
     removeAsk: [
-      'Retirer {n} des pays définis ({p}) : {z}. Elles seront décochées et disparaîtront de la liste de ce poste ; rien n’est purgé, leurs fichiers restent.',
+      'Retirer {n} des pays définis ({p}) : {z}. Ils seront décochés et disparaîtront de la liste de ce poste ; rien n’est purgé, leurs fichiers restent.',
       'Remove {n} from the defined countries ({p}): {z}. They will be unticked and leave this workstation’s list; nothing is purged, their files stay.',
       '{n} aus den festgelegten Ländern entfernen ({p}): {z}. Sie werden abgewählt und verschwinden aus der Liste dieses Rechners; nichts wird gelöscht, die Dateien bleiben.',
       'Quitar {n} de los países definidos ({p}): {z}. Se desmarcarán y saldrán de la lista de este puesto; no se purga nada, sus archivos se quedan.'
+    ],
+    // un seul pays (la case d'un pays d'un thème) : le singulier, que le cadre ne sait pas accorder dans une phrase de plusieurs verbes
+    removeAskOne: [
+      'Retirer {n} des pays définis ({p}) : {z}. Il sera décoché et disparaîtra de la liste de ce poste ; rien n’est purgé, ses fichiers restent.',
+      'Remove {n} from the defined countries ({p}): {z}. It will be unticked and leave this workstation’s list; nothing is purged, its files stay.',
+      '{n} aus den festgelegten Ländern entfernen ({p}): {z}. Es wird abgewählt und verschwindet aus der Liste dieses Rechners; nichts wird gelöscht, die Dateien bleiben.',
+      'Quitar {n} de los países definidos ({p}): {z}. Se desmarcará y saldrá de la lista de este puesto; no se purga nada, sus archivos se quedan.'
     ],
     removed: ['{n} retiré{x} des pays définis ({p}) : décoché{x}, rien n’est purgé.',
       '{n} removed from the defined countries ({p}): unticked, nothing is purged.',
