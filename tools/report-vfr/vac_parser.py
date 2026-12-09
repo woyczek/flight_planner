@@ -4,7 +4,7 @@ import argparse, copy, hashlib, json, logging, math, re
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = '0.2.1'
+VERSION = '0.2.2'
 AD_CODE_PATTERN = r'(?:[A-Z0-9]{4}|LF\d{3})'
 DEFAULT_SOURCE = r'C:\Users\mojan\synologydrive\DOCS\Flight\Charts\VAC'
 DEFAULT_OUTPUT = r'E:\DEFA\data\sia\vac'
@@ -161,7 +161,7 @@ def extract_one(entry, seeds, legacy_dir, assets=None):
     import pdfplumber
     from pypdf import PdfReader
     code=entry['icao']; out={'schema':2,'ad':code,'status':'candidate','label':'Extrait des cartes locales, à vérifier',
-        'analysis':{'status':'interprété','scope':'partial','notes':[]},'source':None,'generatedAt':stamp(),
+        'analysis':{'status':'interprété','scope':'partial','notes':[]},'source':None,'generatedAt':None,
         'points':[],'routes':[],'notes':[],'vac':{'schemaVersion':'1.0','parserVersion':VERSION,'sources':entry['sources'],
         'charts':{},'terrainElevationFt':None,'fatoElevationFt':None,'circuits':[], 'corrections':{'applied':0,'stale':[]}}}
     # legacy_dir is a compatibility argument only, never a source of facts.
