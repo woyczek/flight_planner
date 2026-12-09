@@ -290,10 +290,12 @@ def k1443(c):
         auto = {'method': 'automatic_graticule_fit', 'residualPdfPt': 1.25, 'reviewRequired': True}
         tasks = [task('m', family='VAC', title='VAC LFAA manual', baseCalibrated=True), task('a', family='SID', title='SID LFAA auto', baseCalibrated=True),
                  task('u', family='STAR', title='STAR LFAA unknown', baseCalibrated=True), task('n', family='IAC', title='IAC LFAA none'), task('o', family='VACH', title='VACH LFAA stale row', baseCalibrated=True),
-                 task('w', family='XYZ', title='Other thing'), task('b', family='VAC', title='VAC bad refs', baseCalibrated=True)]
-        kinds = {'m': 'VAC', 'a': 'SID', 'u': 'STAR', 'o': 'VACH', 'b': 'VAC2'}
+                 task('w', family='XYZ', title='Other thing'), task('b', family='VAC', title='VAC bad refs', baseCalibrated=True),
+                 task('s', family='SID', title='SID LFAA seed', baseCalibrated=True), task('e', family='STAR', title='STAR LFAA empty', baseCalibrated=True)]
+        kinds = {'m': 'VAC', 'a': 'SID', 'u': 'STAR', 'o': 'VACH', 'b': 'VAC2', 's': 'SID2', 'e': 'STAR2'}
+        seed = {'longitude': [10.0, 5.0, 500.0, 6.0], 'latitude': [20.0, 45.0, 700.0, 46.0]}      # a reviewed seed of the author: axes, NO method (Q-0324)
         base = {'vac': {'charts': {}}}
-        for s, cal in (('m', auto), ('a', auto), ('u', {'method': 'seed'}), ('o', auto), ('b', auto)):
+        for s, cal in (('m', auto), ('a', auto), ('u', {'method': 'seed'}), ('o', auto), ('b', auto), ('s', seed), ('e', {})):
             base['vac']['charts'][kinds[s]] = base_of(s, kind=kinds[s], calibration=cal)['vac']['charts'][kinds[s]]
         for t_ in tasks:
             for s, k in kinds.items():
@@ -307,14 +309,16 @@ def k1443(c):
         g = lambda t: by[t]['georef']
         c.eq(g('VAC LFAA manual'), {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84'}, 'a valid manual row over a base calibration: manual, NO conflict (his workbench applies it)', what='manual over base')
         c.eq(g('SID LFAA auto'), {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 1.25, 'unit': 'pt'}, 'the base calibration of vac_auto: automatic, its residual in points', what='automatic')
-        c.eq(g('STAR LFAA unknown'), None, 'a base calibration of another method: no calage', what='unknown origin')
+        c.eq(g('STAR LFAA unknown'), None, 'a base calibration of another, NAMED method: no calage', what='unknown origin')
+        c.eq(g('SID LFAA seed'), {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84'}, 'Q-0324 (the user: « ce sont des calages automatiques »): a reviewed seed of the author, no method but its two axis fits, is counted with the AUTOMATIC calages (no residual: the seed has none)', what='seed')
+        c.eq(g('STAR LFAA empty'), None, 'a base calibration with no method and no usable axes stays an unknown origin', what='empty')
         c.ok('STAR LFAA unknown' in by and by['STAR LFAA unknown']['genres'] == ['STAR'] and by['STAR LFAA unknown']['title'] == 'STAR LFAA unknown', '', 'page kept', 'the page is KEPT with its genre and title read; only the count says the origin is unknown', what='kept')
         c.eq(g('VACH LFAA stale row'), {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 1.25, 'unit': 'pt'}, 'a manual row with another detector signature does not apply: the base one stays', what='stale signature')
         c.eq(g('VAC bad refs'), {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 1.25, 'unit': 'pt'}, 'unusable references (not ready) do not apply: the base one stays', what='unusable')
         c.eq(g('IAC LFAA none'), None, 'no calibration at all', what='none')
         c.eq((by['Other thing']['genres'], by['Other thing']['genreFrom']), (['OTHER'], 'none'), 'a family outside the five: OTHER', what='other family')
         c.eq({t: by[t]['genres'] for t in ('VAC LFAA manual', 'SID LFAA auto', 'IAC LFAA none', 'VACH LFAA stale row')}, {'VAC LFAA manual': ['VAC'], 'SID LFAA auto': ['SID'], 'IAC LFAA none': ['IAC'], 'VACH LFAA stale row': ['VACH']}, 'the genre is his family, read by his tool', what='families')
-        c.eq([(x['code'], x['count']) for x in r['refused'] if x['source'] == 'review'], [('georef-unknown-origin', 1)], 'the unknown origin is counted', what='count')
+        c.eq([(x['code'], x['count']) for x in r['refused'] if x['source'] == 'review'], [('georef-unknown-origin', 2)], 'the unknown origin is counted (the named method and the empty calibration; the seed no more)', what='count')
         c.ok(all(by[t]['genreFrom'] == 'review' for t in by if by[t]['genres'] != ['OTHER']), '', 'review', 'the genre comes from the review', what='genreFrom')
     finally:
         d.close()
