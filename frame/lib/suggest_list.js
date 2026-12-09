@@ -13,10 +13,14 @@
 //     fields(),         les champs que la liste sert (aria-expanded)
 //     owns(el),         el est-il un de ces champs
 //     write(input, v)   écrit la valeur choisie dans le champ ; faux si rien n'est écrit
+//     t(row)            facultatif : le traducteur de l'écran (ctx.t) — sans lui, la ligne d'état ci-dessous n'est jamais dessinée
 //   }
 //   api = { ticket, live, show, close, onKey, onFocusOut, onPointerDown, onClick, input, hits, picking }
 //   show(input, hits) : hits = [{ value, label, text? }] — value, la valeur rendue au champ (data-<attr>) ; text, facultatif, ce que la ligne
 //   montre en gras à sa place (une valeur qui est une clé interne : « XRN@45.2,1.2 » montre « XRN ») ; label, la suite de la ligne
+//   show(input, hits, state) : `state`, facultatif, l'état de la réponse d'aerodb.suggest (SOG-0853) — 'loading' (des zones se lisent encore) ou
+//   'incomplete' (une zone n'a pas pu être lue) : la liste finit alors par une ligne qui ne se choisit pas et le dit ; 'ready' ou rien : aucune ligne.
+//   Une liste partielle se lisait sinon comme « ce terrain n'existe pas ». L'appelant redemande ('loading' : aerodb n'émet aucun évènement).
 
 /** Échappe un texte pour du HTML. */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
@@ -26,6 +30,18 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
   '"': '&quot;',
   "'": '&#39;'
 } [c]));
+
+/** SOG-0853 : les deux phrases de la ligne d'état d'une liste (quatre langues) ; une seule règle pour tous les écrans qui proposent des
+ *  terrains (ad_field.js, la recherche de la Carte). Le texte vient de `suggestNote`, jamais d'une copie. */
+export const SUGGEST_STATE_TEXT = {
+  loading: ['Lecture des terrains en cours…', 'Reading the aerodromes…', 'Flugplätze werden noch gelesen …', 'Leyendo los aeródromos…'],
+  incomplete: ['Certaines zones n\'ont pas pu être lues : liste incomplète.', 'Some zones could not be read: the list is incomplete.',
+    'Einige Zonen konnten nicht gelesen werden: Liste unvollständig.', 'No se pudieron leer algunas zonas: lista incompleta.'
+  ]
+};
+/** La ligne d'état pour l'état `state` d'aerodb.suggest : le texte (traduit par `tr`), ou '' pour 'ready', un état inconnu ou sans traducteur. */
+export const suggestNote = (state, tr) => typeof tr === 'function' && Object.hasOwn(SUGGEST_STATE_TEXT, state) ? String(tr(
+  SUGGEST_STATE_TEXT[state]) || '') : '';
 
 /** Crée une liste de propositions pour un ou plusieurs champs d'un écran. */
 export function createSuggestList(o) {
@@ -58,7 +74,8 @@ export function createSuggestList(o) {
   /** Surligne la proposition `i` (clavier) et la signale au lecteur d'écran. */
   function activate(i) {
     st.active = i;
-    box()?.querySelectorAll('[role="option"]').forEach((x, j) => x.setAttribute('aria-selected', j === i ? 'true' : 'false'));
+    box()?.querySelectorAll('[role="option"]:not([data-note])').forEach((x, j) => x.setAttribute('aria-selected', j === i ? 'true' :
+      'false'));
     const input = st.input;
     if (input) i >= 0 ? input.setAttribute('aria-activedescendant', `${o.idPrefix}-${i}`) : input.removeAttribute('aria-activedescendant');
   }
@@ -86,16 +103,19 @@ export function createSuggestList(o) {
   }
 
   /** Dessine la liste sous le champ input : posée par-dessus la suite de l'écran, sous le libellé du champ (au-dessus faute de place). */
-  function show(input, hits) {
+  function show(input, hits, state) {
     const el = box(),
       label = input?.closest('label');
     if (!el || !input || !label) return;
     st.input = input;
     st.hits = hits;
-    el.innerHTML = hits.map((h, i) => `<button type="button" role="option" class="f-item fu-sugitem" id="${o.idPrefix}-${i}" tabindex="-1" aria-selected="false" data-${o.attr}="${esc(h.value)}"><span><b>${esc(h.text ?? h.value)}</b> ${esc(h.label)}</span></button>`).join(''); // `text` : ce que la ligne montre quand la valeur est une clé interne
-    el.hidden = !hits.length;
-    if (hits.length) place(el, label); // SOG-0519 : mesurée visible, sous (ou sur) son champ
-    expanded(input, !!hits.length);
+    // SOG-0853 : la ligne d'état, la dernière, qui ne se choisit pas (option désactivée, sans data-<attr> : ni clic, ni clavier)
+    const note = suggestNote(state, o.t);
+    el.innerHTML = hits.map((h, i) => `<button type="button" role="option" class="f-item fu-sugitem" id="${o.idPrefix}-${i}" tabindex="-1" aria-selected="false" data-${o.attr}="${esc(h.value)}"><span><b>${esc(h.text ?? h.value)}</b> ${esc(h.label)}</span></button>`).join('') + (note ? `<div role="option" aria-disabled="true" class="f-muted fu-sugnote" data-note="${esc(state)}" style="padding:8px 12px">${esc(note)}</div>` :
+      ''); // `text` : ce que la ligne montre quand la valeur est une clé interne
+    el.hidden = !hits.length && !note;
+    if (!el.hidden) place(el, label); // SOG-0519 : mesurée visible, sous (ou sur) son champ
+    expanded(input, !el.hidden);
     activate(-1);
   }
 

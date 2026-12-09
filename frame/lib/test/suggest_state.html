@@ -1,0 +1,239 @@
+<!doctype html>
+<!-- Banc de la ligne d'état de la liste de propositions (frame/lib/suggest_list.js + ad_field.js, SOG-0853) : aerodb.suggest rend, avec ses propositions, un
+     champ `state` — 'ready', 'loading' (des zones se lisent encore) ou 'incomplete' (une zone a échoué). Une liste partielle se lisait comme « ce terrain
+     n'existe pas » : la liste finit maintenant par une ligne qui ne se choisit pas (loading : « Lecture des terrains en cours… », la demande refaite chaque seconde
+     tant que la liste est ouverte ; incomplete : « Certaines zones n'ont pas pu être lues : liste incomplète. » ; ready : rien). Page nue, un aerodb inventé qui rend
+     chaque état. window.__stateBench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>suggest state — bench</title>
+</head>
+<body>
+<pre id="out"></pre>
+<div id="stage" style="position:relative;max-width:390px"></div>
+<script type="module">
+  import {
+    createAdField
+  } from '../ad_field.js?v=0';
+  import {
+    SUGGEST_STATE_TEXT,
+    suggestNote
+  } from '../suggest_list.js?v=0';
+  const rows = [],
+    out = document.getElementById('out'),
+    stage = document.getElementById('stage');
+  window.__stateBench = {
+    done: false,
+    pass: 0,
+    fail: 0,
+    rows
+  };
+  const ck = (name, ok, detail = '') => {
+    window.__stateBench[ok ? 'pass' : 'fail']++;
+    rows.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' — ' + detail}`);
+    out.append(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + detail}\n`);
+  };
+  const J = v => JSON.stringify(v);
+  const eq = (name, got, want) => ck(name, J(got) === J(want), `got ${J(got)}, want ${J(want)}`);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const LANGS = ['fr', 'en', 'de', 'es'];
+  let LI = 0;
+  // un aerodb inventé : deux terrains de banc ; `STATE` est l'état que suggest rend (undefined : un aerodb ancien, sans le champ)
+  let STATE = 'ready',
+    HITS = true,
+    asked = 0;
+  const aerodb = {
+    coords: async () => null,
+    suggest: async q => {
+      asked++;
+      const r = HITS ? [{
+        code: 'XTST',
+        name: 'BASE TEST',
+        rank: 1
+      }, {
+        code: 'XTSU',
+        name: 'BASE TEST SUD',
+        rank: 1
+      }] : [];
+      if (STATE !== undefined) r.state = STATE;
+      return r;
+    },
+    find: async () => [],
+    on: () => () => {}
+  };
+  const ctx = {
+    aerodb,
+    lang: () => LANGS[LI],
+    t: row => Array.isArray(row) ? row[LI] : String(row)
+  };
+  const fields = [];
+  const mount = () => {
+    const host = document.createElement('div');
+    host.style.position = 'relative';
+    host.innerHTML = '<label>Départ <input data-k="dep" autocomplete="off"></label><div data-adsug role="listbox" hidden></div>';
+    stage.append(host);
+    const F = createAdField({
+      ctx,
+      body: () => host,
+      gone: () => !host.isConnected,
+      keys: ['dep']
+    });
+    fields.push(F);
+    const input = host.querySelector('[data-k=dep]'),
+      box = host.querySelector('[data-adsug]');
+    return {
+      F,
+      host,
+      input,
+      box,
+      async type(v) {
+        input.value = v;
+        F.onInput({
+          type: 'input',
+          target: input
+        });
+        await wait(60);
+      },
+      note: () => box.querySelector('[data-note]'),
+      codes: () => [...box.querySelectorAll('[data-code]')].map(x => x.dataset.code)
+    };
+  };
+  const NOTE = {
+    loading: ['Lecture des terrains en cours…', 'Reading the aerodromes…', 'Flugplätze werden noch gelesen …', 'Leyendo los aeródromos…'],
+    incomplete: ['Certaines zones n\'ont pas pu être lues : liste incomplète.', 'Some zones could not be read: the list is incomplete.',
+      'Einige Zonen konnten nicht gelesen werden: Liste unvollständig.', 'No se pudieron leer algunas zonas: lista incompleta.'
+    ]
+  };
+
+  // ---- les textes, une fois, dans les quatre langues -------------------------------------------------------
+  eq('les deux phrases, quatre langues chacune', SUGGEST_STATE_TEXT, NOTE);
+  eq('suggestNote : ready, un état inconnu, un nom hérité ou sans traducteur → rien', [suggestNote('ready', ctx.t), suggestNote('nope', ctx
+      .t),
+    suggestNote('toString', ctx.t), suggestNote('loading')
+  ], ['', '', '', '']);
+
+  // ---- ready : la liste, sans ligne ------------------------------------------------------------------------
+  const A = mount();
+  await A.type('xts');
+  eq('ready : les propositions', A.codes(), ['XTST', 'XTSU']);
+  ck('ready : aucune ligne d\'état', !A.note(), A.box.innerHTML);
+  const before = asked;
+  await wait(1300);
+  eq('ready : aucune reprise', asked, before);
+
+  // ---- un aerodb ancien : pas de champ state, pas de ligne -------------------------------------------------
+  STATE = undefined;
+  await A.type('xtst');
+  await A.type('xts');
+  ck('sans le champ state : aucune ligne', !A.note() && A.codes().length === 2, A.box.innerHTML);
+
+  // ---- loading : la ligne, non choisissable, la demande refaite --------------------------------------------
+  STATE = 'loading';
+  await A.type('xt');
+  const n = A.note();
+  eq('loading : la ligne dit la lecture en cours', n?.textContent, NOTE.loading[0]);
+  ck('loading : la ligne est la dernière de la liste', A.box.lastElementChild === n, A.box.innerHTML);
+  ck('loading : option désactivée, sans code à choisir', n?.getAttribute('aria-disabled') === 'true' && !n.hasAttribute('data-code'), n
+    ?.outerHTML);
+  eq('loading : les propositions sont là, devant la ligne', A.codes(), ['XTST', 'XTSU']);
+  ck('loading : la liste est ouverte, le champ le dit', !A.box.hidden && A.input.getAttribute('aria-expanded') === 'true');
+  // clavier : la ligne n'est jamais surlignée ni choisie
+  const key = k => A.F.onKey({
+    target: A.input,
+    key: k,
+    preventDefault() {},
+    stopPropagation() {}
+  });
+  key('ArrowDown');
+  key('ArrowDown');
+  key('ArrowDown');
+  const sel = [...A.box.querySelectorAll('[role=option]:not([data-note])')].map(x => x.getAttribute('aria-selected'));
+  eq('loading : ↓ trois fois fait le tour des deux propositions (la première surlignée)', sel, ['true', 'false']);
+  eq('loading : la ligne n’est jamais surlignée', A.note().getAttribute('aria-selected'), null);
+  // clic sur la ligne : rien n'est choisi, la liste reste
+  const handled = A.F.onClick({
+    target: n
+  });
+  ck('loading : un clic sur la ligne ne choisit rien', handled === false && A.input.value === 'xt' && !A.box.hidden, `${handled} ${A.input.value}`);
+  // la reprise : une seconde plus tard, l'état change, la ligne part
+  const c0 = asked;
+  STATE = 'ready';
+  await wait(1400);
+  ck('loading : la demande est refaite après une seconde', asked === c0 + 1, `${asked - c0} demandes`);
+  ck('loading → ready : la ligne est partie, la liste reste', !A.note() && A.codes().length === 2 && !A.box.hidden, A.box.innerHTML);
+  const c1 = asked;
+  await wait(1300);
+  eq('ready : la reprise s\'arrête', asked, c1);
+
+  // ---- loading, aucune proposition : la ligne seule ---------------------------------------------------------
+  STATE = 'loading';
+  HITS = false;
+  await A.type('zz');
+  ck('loading sans proposition : la liste montre la ligne seule', !A.box.hidden && !!A.note() && !A.codes().length, A.box.innerHTML);
+  eq('loading sans proposition : le champ est étendu', A.input.getAttribute('aria-expanded'), 'true');
+
+  // ---- la reprise cesse quand la liste se ferme, ou que le texte change --------------------------------------
+  const c2 = asked;
+  A.F.onFocusOut({
+    target: A.input,
+    relatedTarget: null
+  });
+  await wait(1300);
+  eq('la liste fermée (focus perdu) : aucune reprise', asked, c2);
+  ck('la liste fermée : plus de ligne', A.box.hidden && !A.note(), A.box.innerHTML);
+  await A.type('zy');
+  const c3 = asked;
+  await A.type('zyx'); // une frappe remplace la reprise en attente : une seule demande, pas deux
+  await wait(1400);
+  eq('une frappe remplace la reprise : une demande par seconde, pas deux', asked - c3, 2);
+  A.F.onFocusOut({
+    target: A.input,
+    relatedTarget: null
+  });
+
+  // ---- incomplete : la ligne, sans reprise ---------------------------------------------------------------------
+  HITS = true;
+  STATE = 'incomplete';
+  await A.type('xts');
+  eq('incomplete : la ligne dit la liste incomplète', A.note()?.textContent, NOTE.incomplete[0]);
+  eq('incomplete : data-note', A.note()?.dataset.note, 'incomplete');
+  eq('incomplete : les propositions sont là', A.codes(), ['XTST', 'XTSU']);
+  const c4 = asked;
+  await wait(1300);
+  eq('incomplete : aucune reprise (une zone a échoué : redemander n\'y changerait rien)', asked, c4);
+
+  // ---- les quatre langues --------------------------------------------------------------------------------------
+  const seen = [];
+  for (LI = 0; LI < 4; LI++) {
+    STATE = 'loading';
+    await A.type('xt');
+    seen.push(A.note()?.textContent);
+    STATE = 'incomplete';
+    await A.type('xts');
+    seen.push(A.note()?.textContent);
+  }
+  LI = 0;
+  eq('les quatre langues, les deux états', seen, NOTE.loading.flatMap((l, i) => [l, NOTE.incomplete[i]]));
+
+  // ---- le montage démonté : la reprise cesse ----------------------------------------------------------------
+  STATE = 'loading';
+  const B = mount();
+  await B.type('xt');
+  const c5 = asked;
+  B.F.stop();
+  await wait(1300);
+  eq('stop() : aucune reprise', asked, c5);
+  const C = mount();
+  await C.type('xt');
+  const c6 = asked;
+  C.host.remove();
+  await wait(1300);
+  eq('écran démonté : aucune reprise', asked, c6);
+
+  fields.forEach(F => F.stop());
+  window.__stateBench.done = true;
+  out.append(`\n${window.__stateBench.pass} passed, ${window.__stateBench.fail} failed\n`);
+</script>
+</body>
+</html>
