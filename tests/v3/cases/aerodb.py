@@ -29878,7 +29878,7 @@ def k1601(c):
 
 
 @case('K1602', "SOG-0882: aerodb.overrides() — the manual corrections of the aircraft-type base (references/aircraft_overrides.json): the file is cleaned at the READ (known fields, closed lists, bounds, the rejected counted, unknown keys never kept) and CHECKED at the write; "
-      "the file written is the one update_aircraft_db.py reads (__aliases, __records) plus __by, extras of a record kept; the three-way merge keeps what two pilots each added; « changed » when the revision the screen shows is no longer the current one; each entry says applied or pending",
+      "the file written is the one update_aircraft_db.py reads (__aliases, __records) plus __by, the four fields only; the three-way merge keeps what two pilots each added; « changed » when the revision the screen shows is no longer the current one; each entry says applied or pending",
       'K', tags=('aerodb',), phone=False,
       rule='SOG-0882 (the ergonomist, 9 Dec 2026): « Le fichier est lu par tous : les valeurs sont bornées à la lecture et à l\'écriture. » « by/at dans le fichier, affichés comme une indication, bornés. » Invented codes only.')
 def k1602(c):
@@ -29896,7 +29896,7 @@ def k1602(c):
         + ' "__by": {"a:TOUCAN": {"by": "abc", "at": "2026-12-03"}, "r:ZZ01": {"by": "ABCDEFGH", "at": "3 dec"}}, "extra": {"big": 1}, "__proto__x": 1}');
       const v = O.clean(hostile);
       out.aliases = v.aliases.map(a => [a.name, a.code, a.by, a.at]);
-      out.records = v.records.map(x => [x.code, JSON.stringify(x.fields), JSON.stringify(x.extra), x.by, x.at]);
+      out.records = v.records.map(x => [x.code, JSON.stringify(x.fields), x.by, x.at]);
       out.rejected = v.rejected;
       out.manyCount = O.clean({ __aliases: many }).aliases.length;
       out.empty = JSON.stringify(O.clean(null)) + JSON.stringify(O.clean([1])) + JSON.stringify(O.clean({ __aliases: [1] }));
@@ -29908,9 +29908,9 @@ def k1602(c):
         k({ record: { code: 'ZZ01', fields: { model: '', wtc: null } } }), k({ record: { code: 'Z', fields: { wtc: 'L' } } }), k({ record: { code: 'ZZ01', fields: { model: 'x'.repeat(81) } } }), k({}), k(null), k({ alias: { name: 'ab', code: 'z' } }), k({ alias: { name: 'ab', code: 'a-b' } })];
       // ---- build and read again: the same view; the file for the launcher
       const view = { aliases: [{ name: 'TOUCAN', code: 'C172', by: 'ABC', at: '2026-12-03' }, { name: 'MOUETTE', code: 'DR40', by: '', at: '' }],
-        records: [{ code: 'ZZ01', fields: { model: 'Planeur Exemple', wtc: 'L' }, extra: { engines: 0, source: 'main' }, by: 'DEF', at: '2026-12-02' }] };
+        records: [{ code: 'ZZ01', fields: { model: 'Planeur Exemple', wtc: 'L' }, by: 'DEF', at: '2026-12-02' }] };
       const doc = O.build(view);
-      out.build = [JSON.stringify(doc), JSON.stringify(O.clean(doc).aliases.map(a => a.name + a.code + a.by + a.at)), JSON.stringify(O.clean(doc).records[0].extra), JSON.stringify(Object.keys(doc.__records.ZZ01))];
+      out.build = [JSON.stringify(doc), JSON.stringify(O.clean(doc).aliases.map(a => a.name + a.code + a.by + a.at)), JSON.stringify(Object.keys(O.clean(doc).records[0])), JSON.stringify(Object.keys(doc.__records.ZZ01))];
       // ---- the three-way merge
       const base = { __aliases: { A1: 'ZZ01', A2: 'ZZ01', A3: 'ZZ01' }, __records: {}, __by: {} };
       const m1 = O.merge(base, { __aliases: { A1: 'ZZ01', A2: 'ZZ01', A3: 'ZZ01', L1: 'DR40' }, __records: {}, __by: {} }, { __aliases: { A1: 'ZZ01', A2: 'ZZ01', A3: 'ZZ01', R1: 'DR40' }, __records: {}, __by: {} });
@@ -29920,6 +29920,9 @@ def k1602(c):
       const m3 = O.merge(base, { __aliases: { A1: 'MIR2', A2: 'ZZ01', A3: 'ZZ01' }, __records: {}, __by: {} }, { __aliases: { A1: 'RFAL', A2: 'ZZ01', A3: 'ZZ01' }, __records: {}, __by: {} });
       out.mergeBoth = [m3.value.__aliases.A1, JSON.stringify(m3.lost)];
       out.mergeNoBase = JSON.stringify(O.merge(null, { __aliases: { A: 'ZZ01' } }, { __aliases: { B: 'ZZ01' } }).value.__aliases);
+      const evil = JSON.parse('{"__aliases": {"__proto__": "ZZ01", "constructor": "ZZ01", "A": "ZZ01"}, "__records": {}, "__by": {}}');
+      const m4 = O.merge(JSON.parse('{"__aliases": {}}'), evil, JSON.parse('{"__aliases": {"B": "ZZ01", "__proto__": "DR40"}}'));
+      out.mergeEvil = [Object.keys(m4.value.__aliases).join(), Object.getPrototypeOf(m4.value.__aliases) === Object.prototype, m4.value.__aliases.A, ({}).polluted === undefined];
       // ---- the module over a fake reader
       const files = {}; let rev = 0; const puts = [];
       const ctx = { read: async path => files[path] ? { value: files[path].value, text: JSON.stringify(files[path].value), rev: 'r' + files[path].rev } : null,
@@ -29968,22 +29971,24 @@ def k1602(c):
     }""")
     c.eq(r['aliases'], [['PROTO', 'ZZ01', '', ''], ['TOUCAN', 'C172', 'ABC', '2026-12-03']],
          'the read keeps a name and a code made of letters and digits (normalised like normalize_key: « __proto__ » becomes the harmless name PROTO), refuses a name of one sign or over 24, a name equal to its code, a code of nine signs, a value that is not text; the author is a trigram and the day a date, else empty', what='aliases')
-    c.eq(r['records'], [['PROTO', '{"model":"x"}', '{}', '', ''],
-                        ['ZZ01', '{"model":"Planeur Exemple","description":"G1A","wtc":"L","wing_position":"high"}', '{"engines":2,"source":"main","evil":"x","alternative_names":["A","B"]}', '', '']],
-         'a record keeps its four fields when they follow their rule (wtc L/M/H/J, wing from the closed list, class of 3 signs, a model without < >), the other fields as extras when they are within their bounds, a bad field is dropped, a record left with nothing is dropped, a code of one sign or a record that is not an object is refused', what='records')
-    c.eq(r['rejected'], 11, 'what the read set aside is counted (names, codes, values, fields)', what='rejected')
+    c.eq(r['records'], [['PROTO', '{"model":"x"}', '', ''],
+                        ['ZZ01', '{"model":"Planeur Exemple","description":"G1A","wtc":"L","wing_position":"high"}', '', '']],
+         'a record keeps its four fields when they follow their rule (wtc L/M/H/J, wing from the closed list, class of 3 signs, a model without < >); every other field (engines, source, evil, a list of names) is dropped and counted, a bad field is dropped, a record left with nothing is dropped, a code of one sign or a record that is not an object is refused', what='records')
+    c.eq(r['rejected'], 15, 'what the read set aside is counted (names, codes, values, fields)', what='rejected')
     c.eq(r['manyCount'], 200, 'at most 200 aliases are read', what='many')
     c.eq(r['empty'], '{"aliases":[],"records":[],"rejected":0}' * 3, 'null, an array or a list in place of the objects: nothing, no throw', what='empty')
     c.eq(r['check'], [['ok', '{"name":"TOUCAN","code":"C172"}'], ['name', 'name'], ['name', 'name'], ['name', 'name'], ['name', 'name'], ['ok', '{"name":"AB","code":"C172"}'], ['wtc', 'choice'],
                       ['ok', '{"code":"ZZ01","fields":{"model":"Planeur Exemple","description":"L1P","wtc":"M","wing_position":"high"}}'], ['model', 'text'], ['description', 'format'], ['wing_position', 'choice'],
                       [None, 'empty'], ['code', 'code'], ['model', 'text'], [None, 'empty'], [None, 'empty'], ['code', 'code'], ['code', 'same']],
          'the check before a write, with the field and the reason of each refusal (name, code, text, format, choice, empty); a name and a code are normalised, a choice is read in any case, a value that is not text or too long is refused, « unknown » is not a wing', what='check')
-    c.eq(r['build'], ['{"__aliases":{"TOUCAN":"C172","MOUETTE":"DR40"},"__records":{"ZZ01":{"engines":0,"source":"main","model":"Planeur Exemple","wtc":"L"}},"__by":{"a:TOUCAN":{"by":"ABC","at":"2026-12-03"},"r:ZZ01":{"by":"DEF","at":"2026-12-02"}}}',
-                      '["MOUETTEDR40","TOUCANC172ABC2026-12-03"]', '{"engines":0,"source":"main"}', '["engines","source","model","wtc"]'],
-         'the file written is { __aliases, __records, __by }: the patch of a record holds ONLY fields of the base (the author and the day are in __by, never in the patch the launcher copies into the base); the extras of a record come back through a read', what='build')
+    c.eq(r['build'], ['{"__aliases":{"TOUCAN":"C172","MOUETTE":"DR40"},"__records":{"ZZ01":{"model":"Planeur Exemple","wtc":"L"}},"__by":{"a:TOUCAN":{"by":"ABC","at":"2026-12-03"},"r:ZZ01":{"by":"DEF","at":"2026-12-02"}}}',
+                      '["MOUETTEDR40","TOUCANC172ABC2026-12-03"]', '["code","fields","by","at"]', '["model","wtc"]'],
+         'the file written is { __aliases, __records, __by }: the patch of a record holds ONLY the four fields of the screen (the author and the day are in __by, never in the patch the launcher copies into the base); a file written by the screen has nothing else', what='build')
     c.eq((r['mergeAdd'], r['mergeDel'], r['mergeBoth'], r['mergeNoBase']),
          (['A1,A2,A3,L1,R1', None], ['{"A1":"ZZ01","A3":"DR40"}', None], ['MIR2', '{"__aliases":{"A1":"RFAL"}}'], '{"A":"ZZ01","B":"ZZ01"}'),
          'the three-way merge works ENTRY by entry: what two pilots each added stays (even without a base), a deletion of one side wins over an unchanged entry, a change of the other side wins over a deletion nobody made, both changed: the local one wins and the other is kept as lost', what='merge')
+    c.eq(r['mergeEvil'], ['A,B,constructor', True, 'ZZ01', True],
+         'a key « __proto__ » of a file is left out of the merge (it would change the prototype of the merged map and lose the entry), « constructor » is a name like another and never an inherited value; nothing leaks into Object.prototype', what='merge keys')
     c.eq((r['first'], r['set'][:4], r['states'], r['recStates']),
          ([True, False, 0, 0], [True, True, 2, 'references/aircraft_overrides.json'], 'MOUETTE:pending,TOUCAN:applied pending=1', ['applied', 'pending', '{"wtc":"M"}']),
          'no file: an empty view; each write is ONE put of references/aircraft_overrides.json; each entry says « applied » (the base already carries it) or « pending » (it waits for the next update of the base), the view counts the pending ones; a record is rewritten with the fields given', what='module')
@@ -30027,3 +30032,68 @@ def k1603(c):
     c.eq(r['write'], [True, '', 'MOUETTE,TOUCAN'], 'a write with the revision the screen shows goes, and the view has both entries', what='write')
     c.eq(r['after'], ['MOUETTE>DR40,TOUCAN>C172', True], 'the next read gives the written file (the queue of the layer is the truth until the synchronisation), each entry pending while no base carries it', what='after')
     c.eq(r['queued'], 1, 'the write waits in the queue of the layer for the synchronisation (one document)', what='queued')
+
+
+@case('K1604', "SOG-0882 (Sécurisation, 9 Dec): the BUILD of the launcher reads references/aircraft_overrides.json as an UNTRUSTED file — update_aircraft_db.load_overrides: read by safe_json (256 kB), objects required, 200 aliases and 200 types at most, "
+      "the four fields of the screen only (model, description, wtc, wing_position) with the rules of aerodb.overrides(); a forged file reaches the base with nothing but those; the module and the build read the same file the same way",
+      'K', tags=('aerodb',), phone=False,
+      rule='SOG-0882 (the ergonomist, 9 Dec 2026, Sécurisation): « update_aircraft_db.py lit le fichier BRUT […] Un fichier forgé par un pilote dans le dépôt passe donc au build sans filtre. » Invented codes only.')
+def k1604(c):
+    import importlib.util, json, os, tempfile
+    spec = importlib.util.spec_from_file_location('update_aircraft_db_k1604', ROOT / 'AircraftDB' / 'update_aircraft_db.py')
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    td = tempfile.mkdtemp(prefix='k_ovr_')
+
+    def put(name, text):
+        p = os.path.join(td, name)
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(text)
+        return p
+
+    def load(name, text):
+        return gen.load_overrides(put(name, text))
+    long30 = 'X' * 30
+    hostile = {
+        '__aliases': {'__proto__': 'ZZ01', 'toucan': 'c172', 'ZZ01': 'ZZ01', 'A': 'ZZ01', long30: 'ZZ01', 'LONGCODE': 'ABCDEFGHIJ', 'Good-Name': 7, 'mouette': 'dr-40'},
+        '__records': {
+            'zz01': {'model': 'Planeur  Exemple', 'wtc': 'l', 'wing_position': 'HIGH', 'description': 'g1a', 'engines': 2, 'source': 'main', 'evil': 'x', 'alternative_names': ['A', 'B'], 'tdesig': 'OTHER'},
+            'DR40': {'wtc': 'X', 'model': '<b>', 'description': 'toolong'}, 'C': {'model': 'x'}, '__proto__': {'model': 'x'}, 'ZZ02': 'text', 'ZZ03': {'engines': 1}, 'ZZ04': {'model': 'Tab\there'},
+            'ZZ05': {'model': 'x' * 81}, 'ZZ06': {'model': 'ctl\u0001'}, 'ZZ07': {'model': 'bidi‮'}},
+        '__by': {'a:TOUCAN': {'by': 'abc', 'at': '2026-12-03'}}, 'extra': {'big': 1}}
+    got = load('hostile.json', json.dumps(hostile))
+    many = {'N%03d' % i: 'ZZ01' for i in range(260)}
+    manyr = {'T%03d' % i: {'model': 'M'} for i in range(260)}
+    forged = {
+        'top-list': load('a.json', '[1,2]'), 'top-text': load('b.json', '"x"'), 'null': load('c.json', 'null'), 'lists': load('d.json', '{"__aliases":[1],"__records":"x"}'),
+        'nan': load('e.json', '{"__records":{"ZZ01":{"model":NaN}}}'), 'trunc': load('f.json', '{"__aliases":{"A'),
+        'deep': load('g.json', '[' * 100000), 'big': load('h.json', '{"__aliases":{' + ','.join('"N%d":"ZZ01"' % i for i in range(30000)) + '}}'),
+        'missing': gen.load_overrides(os.path.join(td, 'nope.json')), 'none': gen.load_overrides(''), 'dir': gen.load_overrides(td),
+        'many': load('i.json', json.dumps({'__aliases': many, '__records': manyr}))}
+    shape = {k: (sorted(v) if isinstance(v, dict) else type(v).__name__) for k, v in forged.items() if k != 'many'}
+    nonempty = {k: [len(v.get('__aliases', {})), len(v.get('__records', {}))] for k, v in forged.items() if isinstance(v, dict)}
+    c.eq(sorted(set(json.dumps(v, sort_keys=True) for k, v in forged.items() if k != 'many')), ['{"__aliases": {}, "__records": {}}'],
+         'a file that is not an object, truncated, with NaN, nested to 100000 levels, over 256 kB, absent or a folder: NO correction, the two empty maps, no exception (red before: the build stopped or read it all)', what='refused')
+    c.eq([len(forged['many']['__aliases']), len(forged['many']['__records'])], [200, 200], 'at most 200 aliases and 200 types are read', what='many')
+    c.eq(got['__aliases'], {'PROTO': 'ZZ01', 'TOUCAN': 'C172', 'MOUETTE': 'DR40'},
+         'a name of 2 to 24 letters and digits to a code of 2 to 8 (normalised like normalize_key), never a name equal to its code, a value that is not text, a code of 9 signs; « __proto__ » is a harmless name', what='aliases')
+    c.eq(got['__records'], {'ZZ01': {'model': 'Planeur Exemple', 'wtc': 'L', 'wing_position': 'high', 'description': 'G1A'}, 'PROTO': {'model': 'x'}, 'ZZ04': {'model': 'Tab here'}},
+         'a record keeps ONLY the four fields of the screen, each by its rule (wtc L/M/H/J, a wing of the closed list, a class of 3 signs, a model of 80 signs at most without < >, control or bidi characters); '
+         'engines, source, evil, tdesig, a list of names: dropped; a record left with nothing: dropped', what='records')
+    # what reaches the base: the patch of a record is copied into it, so only those four fields can
+    db = {'ZZ01': {'tdesig': 'ZZ01', 'model': 'Old', 'engines': 1, 'source': 'ICAO Doc 8643'}}
+    aliases = {}
+    gen.apply_overrides(db, aliases, got)
+    c.eq((sorted(db['ZZ01']), db['ZZ01']['model'], db['ZZ01']['source'], db['ZZ01']['engines'], sorted(k for k in db if k != 'ZZ01'), aliases.get('TOUCAN')),
+         (['description', 'engines', 'model', 'source', 'tdesig', 'wing_position', 'wtc'], 'Planeur Exemple', 'ICAO Doc 8643', 1, ['PROTO', 'ZZ04'], 'C172'),
+         'the base keeps its own fields, receives the four corrected ones and nothing else (no engines, source or evil from the file); the aliases are applied', what='applied')
+    # the module and the build read the same file the same way
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    js = c.js("""async () => {
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/frame/aerodb/overrides.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      const v = window.AeroDBOverrides.clean(JSON.parse(__DOC__));
+      return { aliases: Object.fromEntries(v.aliases.map(a => [a.name, a.code])), records: Object.fromEntries(v.records.map(r => [r.code, r.fields])) };
+    }""".replace('__DOC__', json.dumps(json.dumps(hostile))))
+    norm = lambda d: json.dumps(d, sort_keys=True)
+    c.eq((norm(js['aliases']), norm({k: dict(v) for k, v in js['records'].items()})), (norm(got['__aliases']), norm(got['__records'])),
+         'the module of the screen (aerodb.overrides().read) and the build of the launcher keep the same entries of the same file (one rule, written twice: this case is its guard)', what='parity')

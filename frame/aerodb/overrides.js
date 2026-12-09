@@ -14,8 +14,6 @@
     CODE_MIN: 2,
     CODE_MAX: 8,
     MODEL: 80,
-    EXTRA_KEYS: 12,
-    EXTRA_TEXT: 120,
     BYTES: 262144
   });
   /** Les quatre champs qu'un écran peut corriger, avec leur règle (liste fermée) : `model` (texte), `description` (la classe OACI, 3 signes), `wtc` (turbulence), `wing_position`. */
@@ -77,28 +75,9 @@
       reason: 'format'
     };
   }
-  /** Les autres champs d'un enregistrement (ceux qu'un ancien écran ou la main ont posés) : gardés tels quels à la réécriture, jamais montrés ; bornés (clé connue
-   *  en minuscules, 12 au plus, texte 120 signes, nombre fini, booléen, liste de 8 textes au plus) ; ce qui sort des bornes est écarté et compté. */
-  function extras(patch) {
-    const out = {};
-    let rejected = 0;
-    for (const k of Object.keys(patch).slice(0, 64)) {
-      if (k in FIELDS) continue;
-      const v = patch[k];
-      const ok = /^[a-z][a-z0-9_]{0,23}$/.test(k) && Object.keys(out).length < LIMITS.EXTRA_KEYS && (typeof v === 'string' ? v === text(v,
-          LIMITS.EXTRA_TEXT) :
-        typeof v === 'number' ? Number.isFinite(v) : typeof v === 'boolean' || (Array.isArray(v) && v.length <= 8 && v.every(x =>
-          typeof x === 'string' && x ===
-          text(x, 60))));
-      if (ok) out[k] = v;
-      else rejected++;
-    }
-    return {
-      out,
-      rejected
-    };
-  }
-  /** Le fichier, nettoyé (une entrée non fiable) : { aliases: [{ name, code, by, at }], records: [{ code, fields, extra, by, at }], rejected }. Au plus 200 de chacun, noms et codes
+  /** Les champs d'un enregistrement que l'écran ne connaît pas (un ancien écran, la main) : écartés et comptés, jamais gardés ni réécrits : le lanceur recopie le patch dans la base. */
+  const foreign = patch => Object.keys(patch).slice(0, 64).filter(k => !(k in FIELDS)).length;
+  /** Le fichier, nettoyé (une entrée non fiable) : { aliases: [{ name, code, by, at }], records: [{ code, fields, by, at }], rejected }. Au plus 200 de chacun, noms et codes
    *  normalisés, champs connus validés (un champ hors règle est écarté, compté), jamais une clé que le fichier ajoute au premier niveau. */
   function clean(doc) {
     const al = ownKey(doc, '__aliases'),
@@ -138,16 +117,14 @@
         if (r.ok && r.value) fields[f] = r.value;
         else if (!r.ok) rejected++;
       }
-      const x = extras(v);
-      rejected += x.rejected;
-      if (!Object.keys(fields).length && !Object.keys(x.out).length) { // une correction sans aucun champ ne corrige rien
+      rejected += foreign(v);
+      if (!Object.keys(fields).length) { // une correction sans aucun champ ne corrige rien
         rejected++;
         continue;
       }
       records.push({
         code,
         fields,
-        extra: x.out,
         ...stamp('r:' + code)
       });
     }
@@ -175,7 +152,6 @@
     }
     for (const r of view.records.slice(0, LIMITS.RECORDS)) {
       doc.__records[r.code] = {
-        ...r.extra,
         ...r.fields
       };
       if (r.by || r.at) doc.__by['r:' + r.code] = {
@@ -259,11 +235,13 @@
         l = isObj(ownKey(local, part)) ? local[part] : {},
         r = isObj(ownKey(remote, part)) ? remote[part] : {};
       const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+      const own = (m, k) => Object.prototype.hasOwnProperty.call(m, k) ? m[k] : undefined; // jamais une valeur héritée (« constructor »)
       const o = {};
       for (const k of [...new Set([...Object.keys(l), ...Object.keys(r)])].sort()) {
-        const x = b[k],
-          y = l[k],
-          z = r[k];
+        if (k === '__proto__') continue; // une clé du fichier qui changerait le prototype de `o` et perdrait l'entrée
+        const x = own(b, k),
+          y = own(l, k),
+          z = own(r, k);
         if (y === undefined || z === undefined) {
           const other = y === undefined ? z : y;
           if (x !== undefined && same(other, x)) continue;
@@ -272,7 +250,7 @@
         else if (same(y, x)) o[k] = z;
         else {
           o[k] = y;
-          (lost[part] ||= {})[k] = z;
+          (lost[part] ||= Object.create(null))[k] = z;
         }
       }
       out[part] = o;
@@ -427,8 +405,7 @@
           }
         });
         return c.ok ? write(expect, v => {
-          const old = v.records.find(r => r.code === c.clean.code);
-          v.records = v.records.filter(r => r !== old);
+          v.records = v.records.filter(r => r.code !== c.clean.code);
           if (v.records.length >= LIMITS.RECORDS) return {
             ok: false,
             reason: 'too-many'
@@ -436,7 +413,6 @@
           v.records.push({
             code: c.clean.code,
             fields: c.clean.fields,
-            extra: old?.extra || {},
             ...stamp(by)
           });
           return {
