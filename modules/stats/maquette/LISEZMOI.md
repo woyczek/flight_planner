@@ -7,7 +7,9 @@
 - **Phone**: no pinch zoom and no Ctrl + wheel hint (the hint shows only with a hover pointer); every phase is reachable by the band or the table.
 - **Sources**: « {n} fichier(s) d'un ancien format écarté(s). » when some files are skipped.
 
-## Questions for the ergonomist
-1. The « Croisière » row shows « ≈ 164 kg · extrapolé » (greyed, never ticked) where the sheet has no line at that altitude: does that agree with the « no sheet at that altitude » rule of `compare`, which would leave the cell empty instead?
-2. The band widths are proportional to the duration but with a 44 px minimum, so a 1-minute phase is wider than its time: acceptable, or one fixed-width band with the duration only in text?
-3. List verdict tolerance: ±5 % as drawn (« dans la fiche »); keep, or a different threshold per aircraft?
+## Second pass (the ergonomist's four touches and answers) — captures `mesuresb_*` (390 and 1280); the `mesures_*` captures of the first pass are superseded
+- **List**: a flight never takes three lines — line 1 « 07/12 · F-ZBMG » in bold with the chip on the right, line 2 « PC12 · FL140 · 228 NM · 296 kg » over the whole width; the whole row is the link to the flight.
+- **« Tout le vol »**: not drawn while the whole flight is shown; a link on the line under the band, only when the profile is set on a phase.
+- **The gap**: « Pas de mesure de 48′ à 51′ (3 min). »
+- **The sheet rule of `compare` wins**: where the sheet has no line at that level the cell is « — », never « ≈ … extrapolé »; under the table « Écart calculé sur les phases que la fiche couvre : {a} kg sur {b} kg. » ; in the list, a sheet that covers less than half of the fuel of the flight gives the neutral chip « fiche partielle » instead of a percentage (flight 07/12: 120 kg of 296 kg).
+- **Tolerance**: one only, the one `compare` already uses (5 in the mock-up is a placeholder, no threshold of its own). **Band**: 44 px at least, the proportion is read on the profile.
