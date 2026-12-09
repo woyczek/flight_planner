@@ -69,7 +69,8 @@ function lineOf(st) {
     n: st.onDisk
   }), 'resume'] : [tt(TX.chartsLine.partial, {
     r: st.read,
-    n: st.onDisk
+    n: st.onDisk,
+    m: st.onDisk - st.read
   }), 'go'];
   return [tt(TX.chartsLine.read, {
     n: st.read,
@@ -92,6 +93,12 @@ export function chartsLineHtml(ask = true) {
   btn = verb && knows(`${M.CHARTS.set}/${M.CHARTS.verb}`) ? `<p class="d-verbs"><button type="button" data-verb="charts-read" data-charts-act="${verb}"${frozen() || busyNow() ? ' disabled' : ''}>${esc(tt(verb === 'resume' ? TX.chartsLine.resume : TX.chartsLine.go))}</button></p>` : '';
   return `<div class="d-charts" data-charts-line><p data-charts-text>${esc(text)}</p>${btn}</div>`;
 }
+
+/** La ligne d'un point de la carte des États (zonemap.js showInfo) : « … · cartes pas encore lues » quand les cartes de ce terrain sont sur le disque et pas
+ *  encore lues (l'état par terrain de chartsLocal, le même état du lanceur, aucune lecture de plus) ; le texte tel quel sinon. */
+export const chartsPoint = (text, icao) => C().state?.aerodromes?.[icao] === 'unread' ? tt(TX.chartsLine.point, {
+  s: text
+}) : text;
 
 /** « Lire les cartes » / « Reprendre la lecture » : la lecture des cartes du poste (base/charts-build, sans argument), suivie dans le panneau des procédures ;
  *  la fin relit la ligne (follow.js : endCharts). Rien si une opération tourne. */
