@@ -300,6 +300,7 @@ function zoneLineHtml(r, verb = 'build', set = 'base') {
       building: 'accent',
       fetching: 'accent',
       purging: 'accent',
+      stopped: 'warn',
       cancelled: 'warn'
     } [r.state],
     head = `<b>${esc(itemName(set, r.zone))}</b> : ${esc(word)}`;
@@ -381,6 +382,10 @@ const SUM_KINDS = {
     advice: 'interrupted',
     text: [TX.sumInterrupted, TX.setSum.buildInterrupted]
   },
+  stopped: {
+    level: 'err',
+    text: [TX.sumStopped] // SOG-0837 : propre à la base (les autres jeux n'ont pas ce genre de fin : l'échec)
+  },
   'no-browser': {
     level: 'err',
     text: [TX.sumNoBrowser]
@@ -428,6 +433,8 @@ export function summary(out, set = 'base') {
       failed: out.failed.length,
       zones: out.failed.map(f => nameOf(f.zone)).join(', '), // SOG-0776 (a) : le NOM du pays (« Royaume-Uni »), jamais son code (« gb »)
       items: out.failed.map(f => itemName(set, f.zone)).join(', '),
+      why: out.kind === 'stopped' ? tt(M.own(TX.zoneError, out.why) || TX.zoneError.unknown) :
+      '', // SOG-0837 : ce qui a arrêté la construction, avec les mots de la ligne d'un échec de zone
       n: base ? n : count(unit, n)
     },
     known = M.own(SUM_KINDS, out.kind),
@@ -573,7 +580,7 @@ function resultHead(sm, at, kind = '') {
 const COUNTS_DONE = {
   build: {
     done: 'built',
-    says: base => base ? ['partial', 'cancelled', 'interrupted'] : ['partial', 'cancelled']
+    says: base => base ? ['partial', 'cancelled', 'interrupted', 'stopped'] : ['partial', 'cancelled']
   },
   fetch: {
     done: 'done',

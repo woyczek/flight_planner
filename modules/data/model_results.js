@@ -156,14 +156,21 @@ export function outcome(final) {
       zone: z,
       error: zs[z].error
     }));
-  const kind = kindOf(final, r, [...EXTRA_KINDS, 'partial', 'failed'], failed.length ? built.length ? 'partial' : 'failed' : 'done');
+  const kind = kindOf(final, r, [...EXTRA_KINDS, 'partial', 'failed', 'stopped'], failed.length ? built.length ? 'partial' : 'failed' :
+    'done');
   if (EXTRA_KINDS.includes(kind) && !Array.isArray(r.failed)) failed.length =
     0; // un motif propre (pypdf manque…) : la zone « en échec » de la vue n'est pas un échec de plus
   // aerodb 294ffc1b8 : le cycle d'une zone est celui de SA source datée (null : aucune, jamais « dépassée »), `blocking` nomme les zones construites d'une source
   // d'un cycle passé, `sources` le cycle tenu par source datée ; `cycle` reste celui des fichiers du SIA, il ne se dit pour aucune zone. Absents ou mal formés : vides
   const blocking = blockingOf(r.blocking);
+  // SOG-0837 : ce qui a arrêté TOUTE la construction (le code du lanceur : page-error, browser-failed, browser-exited, timeout) et les pays qu'elle n'a pas traités : ils n'ont pas échoué, ils restent à reconstruire
+  const halt = kind === 'stopped' ? obj(r.stopped) : {},
+    pending = kind === 'stopped' ? (Array.isArray(halt.zones) ? halt.zones.filter(z => typeof z === 'string') : Object.keys(zs).filter(z =>
+      zs[z]?.state === 'stopped')).slice(0, 400) : [];
   return {
     kind,
+    why: typeof halt.why === 'string' && /^[a-z-]{1,24}$/.test(halt.why) ? halt.why : '',
+    pending,
     built,
     failed,
     current: day(r.current),
@@ -174,7 +181,7 @@ export function outcome(final) {
   };
 }
 /** Le résultat d'une opération pour le journal : 'done' | 'partial' | 'failed' | 'cancelled' | 'interrupted' | 'nothing' (rien à télécharger). */
-export const journalResult = kind => ['done', 'partial', 'cancelled', 'interrupted', 'nothing'].includes(kind) ? kind : 'failed';
+export const journalResult = kind => ['done', 'partial', 'cancelled', 'interrupted', 'stopped', 'nothing'].includes(kind) ? kind : 'failed';
 /** Le refus d'un départ (la forme d'un refus de ctx.launcher) en { key, wait } ; key : busy | tooSoon | unknown-route | bad-args |
  *  offline | refused | failed. */
 export function refusal(r) {
@@ -210,7 +217,8 @@ export function journalEntry({
       key,
       seconds,
       result: journalResult(out.kind),
-      reason: EXTRA_KINDS.includes(out.kind) ? out.kind : undefined
+      reason: EXTRA_KINDS.includes(out.kind) ? out.kind : out.kind === 'stopped' && out.why ? out.why :
+        undefined // stopped (SOG-0837) : le code de ce qui a arrêté la construction
     }),
     built: [...out.built],
     failed: out.failed.map(f => ({

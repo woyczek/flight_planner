@@ -2117,6 +2117,9 @@ export const TX = {
     buildingP: ['construction ({n} / {m})', 'building ({n} / {m})', 'wird erstellt ({n} / {m})', 'construcción ({n} / {m})'],
     built: ['construite', 'built', 'erstellt', 'construida'],
     failed: ['échec : {r}', 'failed: {r}', 'fehlgeschlagen: {r}', 'fallo: {r}'],
+    stopped: ['à reconstruire', 'to rebuild', 'neu zu bauen',
+      'por reconstruir'
+    ], // SOG-0837 : la construction s’est arrêtée avant ce pays ; il n’a pas échoué
     cancelled: ['annulée', 'cancelled', 'abgebrochen', 'cancelada']
   },
   // le motif d’un échec de zone (les codes du lanceur)
@@ -2155,6 +2158,13 @@ export const TX = {
   ],
   sumCancelled: ['Construction arrêtée ; zones déjà construites : {n}', 'Build stopped; zones already built: {n}',
     'Aufbau angehalten; bereits erstellte Zonen: {n}', 'Construcción detenida; zonas ya construidas: {n}'
+  ],
+  // SOG-0837 : une erreur qui arrête TOUTE la construction se dit une fois, en tête ; les pays que la construction n’a pas atteints n’ont pas échoué (leur ligne : « à reconstruire »)
+  sumStopped: [
+    'Construction arrêtée : {why}. Pays déjà construits : {n} ; les autres restent à reconstruire. Le détail est dans le Journal.',
+    'Build stopped: {why}. Countries already built: {n}; the others stay to rebuild. The detail is in the Journal.',
+    'Aufbau angehalten: {why}. Bereits erstellte Länder: {n}; die übrigen bleiben neu zu bauen. Einzelheiten stehen im Protokoll.',
+    'Construcción detenida: {why}. Países ya construidos: {n}; los demás quedan por reconstruir. El detalle está en el Diario.'
   ],
   sumInterrupted: ['Construction interrompue (le lanceur s’est arrêté) ; zones déjà construites : {n}',
     'Build interrupted (the launcher stopped); zones already built: {n}',
@@ -3295,6 +3305,7 @@ export const TX = {
     partial: ['partielle', 'partial', 'teilweise', 'parcial'],
     failed: ['échec', 'failed', 'fehlgeschlagen', 'fallo'],
     cancelled: ['arrêtée', 'stopped', 'angehalten', 'detenida'],
+    stopped: ['arrêtée par une erreur', 'stopped by an error', 'durch einen Fehler angehalten', 'detenida por un error'], // SOG-0837
     interrupted: ['interrompue', 'interrupted', 'unterbrochen', 'interrumpida'],
     nothing: ['rien à faire', 'nothing to do', 'nichts zu tun', 'nada que hacer']
   },

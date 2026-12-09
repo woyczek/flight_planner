@@ -25,7 +25,8 @@ export function chainVerdict(verb, out) {
 export function chunkVerdict(verb, out) {
   const k = out?.kind;
   if (k === 'done') return 'ok';
-  if (k === 'partial' || k === 'failed') return 'failed';
+  if (k === 'partial' || k === 'failed' || k === 'stopped')
+    return 'failed'; // stopped (SOG-0837) : la tranche suivante part comme avant, quand la page s'arrêtait en « échec »
   return verb === 'fetch' && (k === 'nothing' || k === 'not-published') ? 'nothing' : 'stop';
 }
 /** Les groupes dont un jeu publié a un cycle dépassé (la règle de la ligne « cycle X dépassé, à reconstruire pour Y »), d'après buildGroups() :
