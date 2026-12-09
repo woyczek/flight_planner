@@ -801,7 +801,7 @@ function opHtml(e) {
     (e.items || e.zones || []).map(z => itemName(set, z)).join(', '),
     zs = e.verb === 'publish' ? count('file', M.num(e.committed) ?? 0) : items,
     label = set === 'base' || set === 'all' ? '' : `${wordOf(TX.setLabel, set)} · `;
-  return `<li data-op data-result="${esc(e.result)}" data-op-verb="${esc(e.verb)}" data-op-set="${esc(set)}"><time datetime="${esc(e.at)}">${esc(fmtDateZ(e.at, lang()))}</time> · ${esc(label)}${esc(wordOf(TX.opVerb, e.verb))} · ${esc(e.set === 'aircraft' && e.verb === 'publish' ? count('sheet', M.num(e.copied) ?? 0) : zs)} · ${esc(wordOf(TX.opResult, e.result))}</li>`;
+  return `<li data-op data-result="${esc(e.result)}" data-op-verb="${esc(e.verb)}" data-op-set="${esc(set)}"><time datetime="${esc(e.at)}">${esc(fmtDateZ(e.at, lang()))}</time> · ${esc(label)}${esc(wordOf(TX.opVerb, e.verb))} · ${esc(e.set === 'aircraft' && e.verb === 'publish' ? count('sheet', M.num(e.copied) ?? 0) : zs)} · ${esc(wordOf(TX.opResult, e.result))}${e.result === 'stopped' && e.reason ? esc(' : ' + tt(M.own(TX.zoneError, e.reason) || TX.zoneError.unknown)) : ''}</li>`; // SOG-0837 : une construction arrêtée par une erreur dit son motif en MOTS (jamais le code du lanceur)
 }
 /** Le « Détail de la base » (SOG-0229, lot 4) : UN pli fermé, au pied de l'écran, qui range ce qui se lit sans rien faire — la couverture par pays, l'inventaire des données du poste, le journal ; chacun garde son propre pli et sa lecture à l'ouverture. */
 function baseDetailHtml() {
