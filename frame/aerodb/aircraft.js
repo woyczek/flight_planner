@@ -4,7 +4,7 @@
   // d'interface, porté de shared/aircraft_catalog.js (canonical, related, record, classify, codeOf, displayName) et de
   // shared/fuel_reference.js (estimate) ; opère sur les objets lus (base OACI, performances), jamais sur des globales.
   // API : window.AeroDBAircraft.create({ db, perf, fleet }) → { canonical, related, record, classify, codeOf,
-  //   displayName, label, perf, minRunway, estimate, search, size } ; db : base des types ({ CODE: fiche, __aliases }) ; perf :
+  //   displayName, label, perf, minRunway, gaps, estimate, search, size } ; db : base des types ({ CODE: fiche, __aliases }) ; perf :
   //   performances ({ CODE: fiche EUROCONTROL / SimBrief / Airframe DB }) ; fleet : [{ type, variant }] facultative.
   if (window.AeroDBAircraft) return;
   /** Texte réduit à ses lettres et chiffres en majuscules, accents retirés (« Phénix » → PHENIX). */
@@ -432,6 +432,109 @@
         origin: null
       };
     };
+    const GAP_FIELDS = Object.keys(GAP_RULES),
+      GAP_EFFECTS = [...new Set(GAP_FIELDS.flatMap(k => GAP_RULES[k].effects))],
+      GAP_SOURCES = ['landing', 'takeoff', 'apd', 'simbrief', 'estimate'],
+      GAP_MAX_ITEMS = 200,
+      positive = v => Number.isFinite(+v) && +v > 0,
+      has = (sheet, path) => {
+        const v = path.split('.').reduce((o, k) => o?.[k], sheet);
+        return typeof v === 'string' ? v.trim() !== '' : positive(v);
+      };
+    /** D'où le catalogue du type donne ce champ (un code de GAP_SOURCES), ou null. */
+    const catalogueSource = (code, field) => {
+      const rows = related(code).map(k => perf[k]).filter(Boolean),
+        any = pick => rows.some(r => positive(pick(r))),
+        est = () => estimate([code]);
+      switch (field) {
+        case 'minRunwayLengthFt': {
+          const r = catalogRunway(code);
+          return r.landing ? 'landing' : r.takeoff ? 'takeoff' : null;
+        }
+        case 'cruise.ceilingFt':
+          return any(r => r.cruise?.ceilingFL) ? 'apd' : any(r => r.simbrief?.ceilingFt) ? 'simbrief' : positive(est()?.ceilingFt) ?
+            'estimate' : null;
+        case 'cruise.fuelFlowPerHour':
+          return any(r => r.simbrief?.fuelflowKgh) ? 'simbrief' : positive(est()?.kgPerHour) ? 'estimate' : null;
+        case 'cruise.tasKt':
+          return any(r => r.cruise?.tasKt) ? 'apd' : any(r => r.simbrief?.mach || r.simbrief?.speedKt) ? 'simbrief' : positive(est()
+            ?.tasKt) ? 'estimate' : null;
+        case 'usableFuel':
+          return any(r => r.simbrief?.maxFuelKg) ? 'simbrief' : null;
+        case 'mtowKg':
+          return any(r => r.simbrief?.mtowKg) ? 'simbrief' : any(r => r.takeoff?.mtowKg) ? 'apd' : null;
+        case 'mlwKg':
+          return any(r => r.simbrief?.mlwKg) ? 'simbrief' : null;
+        default:
+          return null;
+      }
+    };
+    /** Les manques de `items` (au plus GAP_MAX_ITEMS : { id?, type, sheet? }, `sheet` la fiche ; sans fiche, le type seul) : `{ rows, counts, truncated }`, sans texte.
+     *  rows : seulement les appareils qui ont un manque, { id, type, missing: [champ], covered: { champ: source }, blocks: [effet], degrades: [effet] } —
+     *  `missing` : ce que la fiche n'a pas (un champ catalogue : ce que le catalogue n'a pas) ; `covered` : ce que le catalogue donne à la place ; `blocks` : les effets qui
+     *  s'arrêtent (manque non couvert, `stop`) ; `degrades` : ceux qui retombent sur un défaut (manque non couvert, pas `stop`). counts : { items, blocked, degraded, multi
+     *  (appareils à deux manques non couverts ou plus), byField, byEffect } sur les appareils examinés. `max` (1 à GAP_MAX_ITEMS, 200 par défaut) borne les lignes. */
+    const gaps = (items, {
+      max = GAP_MAX_ITEMS
+    } = {}) => {
+      const list = Array.isArray(items) ? items.slice(0, GAP_MAX_ITEMS) : [],
+        cap = Math.max(1, Math.min(GAP_MAX_ITEMS, Math.floor(+max) || GAP_MAX_ITEMS)),
+        rows = [],
+        counts = {
+          items: list.length,
+          blocked: 0,
+          degraded: 0,
+          multi: 0,
+          byField: {},
+          byEffect: {}
+        };
+      let more = false;
+      for (const it of list) {
+        const sheet = it?.sheet && typeof it.sheet === 'object' ? it.sheet : null,
+          type = String(it?.type || sheet?.icao || sheet?.type || '').toUpperCase().slice(0, 12),
+          missing = [],
+          covered = {},
+          blocks = [],
+          degrades = [];
+        for (const f of GAP_FIELDS) {
+          const rule = GAP_RULES[f],
+            src = f === 'sheet' ? null : catalogueSource(type, f);
+          if (rule.catalogue) {
+            if (src) continue;
+            missing.push(f);
+          } else if (f === 'sheet' ? !sheet : !has(sheet, f)) {
+            missing.push(f);
+            if (src) covered[f] = src;
+          } else continue;
+          if (!covered[f]) {
+            for (const e of rule.effects)(rule.stop ? blocks : degrades).includes(e) || (rule.stop ? blocks : degrades).push(e);
+            counts.byField[f] = (counts.byField[f] || 0) + 1;
+          }
+        }
+        for (const e of [...blocks, ...degrades]) counts.byEffect[e] = (counts.byEffect[e] || 0) + 1;
+        if (blocks.length) counts.blocked++;
+        if (degrades.length) counts.degraded++;
+        if (missing.filter(f => !covered[f]).length > 1) counts.multi++;
+        if (!missing.length) continue;
+        if (rows.length >= cap) {
+          more = true;
+          continue;
+        }
+        rows.push({
+          id: String(it?.id ?? '').slice(0, 64),
+          type,
+          missing,
+          covered,
+          blocks,
+          degrades
+        });
+      }
+      return {
+        rows,
+        counts,
+        truncated: more || (Array.isArray(items) && items.length > GAP_MAX_ITEMS)
+      };
+    };
     return {
       canonical,
       related,
@@ -442,11 +545,60 @@
       label,
       perf: perfOf,
       minRunway,
+      gaps,
       estimate,
       search,
       size: () => Object.keys(db).filter(k => !k.startsWith('__')).length
     };
   }
+
+  // SOG-0858 lot 2 : les manques d'un ensemble d'appareils et ce qu'ils bloquent. Codes FERMÉS (champs, effets, sources) : aucun texte ; les mots sont ceux de
+  // l'écran. La table champ → effets est une constante, gardée par un cas qui suit modules/fuel (K1573) ; `stop` : sans ce champ, l'effet s'arrête
+  // (sinon il retombe sur une valeur par défaut ou se dégrade). Un champ « catalogue » (masses) n'est pas dans la fiche : il manque quand le catalogue ne le donne pas.
+  const GAP_RULES = {
+    sheet: {
+      effects: ['level-auto'],
+      stop: true
+    },
+    minRunwayLengthFt: {
+      effects: ['altn-proposal', 'altn-runway-check'],
+      stop: true
+    },
+    runwayType: {
+      effects: ['runway-type'],
+      stop: false
+    },
+    maxCrosswindKt: {
+      effects: ['crosswind-limit'],
+      stop: false
+    },
+    'cruise.ceilingFt': {
+      effects: ['ceiling-bound'],
+      stop: false
+    },
+    'cruise.fuelFlowPerHour': {
+      effects: ['fuel-quote'],
+      stop: true
+    },
+    'cruise.tasKt': {
+      effects: ['cruise-speed'],
+      stop: false
+    },
+    usableFuel: {
+      effects: ['autonomy'],
+      stop: false
+    },
+    mtowKg: {
+      effects: ['mass-check-takeoff'],
+      stop: false,
+      catalogue: true
+    },
+    mlwKg: {
+      effects: ['mass-check-landing'],
+      stop: false,
+      catalogue: true
+    }
+  };
 
   window.AeroDBAircraft = {
     create,
@@ -455,6 +607,7 @@
     USAGE,
     TYPES,
     CLASSES,
-    RUNWAY_ORIGINS: ['pilot', 'landing', 'takeoff'] // les origines de minRunway, code fermé
+    RUNWAY_ORIGINS: ['pilot', 'landing', 'takeoff'], // les origines de minRunway, code fermé
+    GAP_RULES // la table champ → effets de gaps (SOG-0858 lot 2)
   };
 })();

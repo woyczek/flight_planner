@@ -5936,3 +5936,10 @@ Publisher cache persistence follows validation, is confined before directory cre
 - **`aircraft().minRunway(code, sheet?)` → `{ ft, origin }`** in frame/aerodb/aircraft.js; the sheet built from a SimBrief type uses it (frame/aerodb/sheets.js). My addition inside the decision: the landing distance of the EUROCONTROL APD counts as the catalogue's landing distance after SimBrief's `landingM` (APD covers types SimBrief does not); it is the same origin `landing`.
 - **The origin cannot go stale:** a stored `minRunwayOrigin` is believed only while the catalogue still gives the stored value; no hook is needed in the sheet editor when the pilot retouches the number.
 - **Not mine, said:** the one line in `currentSheet()` (modules/fuel/module.js, Features: one writer per file) and the words of the origin on screen; `apdFor` (« Proposer ») still proposes from the take-off distance, its explanation being a screen word.
+
+## 9 December 2026 — SOG-0858 lot 2: `aircraft().gaps(items, { max })` (cases K1572, K1573)
+
+- **Form** (the ergonomist's, from the survey): fields, effects and sources are closed codes, no text; blocking and degraded are told apart by `covered` (what the catalogue gives instead). Computed on the workstation from what is already read; nothing written to the data repository.
+- **Where:** `frame/aerodb/aircraft.js` (the catalogue and `minRunway` are there; no new file to load). The table field → effects is the exported constant `GAP_RULES`; case K1573 reads modules/fuel and fails when a reader moves.
+- **Two catalogue fields** (`mtowKg`, `mlwKg`) are not in the sheet: they are missing when the catalogue lacks them. They carry the effects `mass-check-takeoff` and `mass-check-landing` the ergonomist added, with crosswind and runway type as « degraded ».
+- **Said:** Fuel never passes `takeoffMass` nor `mtowKg` to the quote, so the mass checks do not exist yet; the codes are ready for the day they do. The first counts per field come from running `gaps` on the workstation (the catalogue is not versioned here).
