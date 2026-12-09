@@ -2161,10 +2161,10 @@ export const TX = {
   ],
   // SOG-0837 : une erreur qui arrête TOUTE la construction se dit une fois, en tête ; les pays que la construction n’a pas atteints n’ont pas échoué (leur ligne : « à reconstruire »)
   sumStopped: [
-    'Construction arrêtée : {why}. Pays déjà construits : {n} ; les autres restent à reconstruire. Le détail est dans le Journal.',
-    'Build stopped: {why}. Countries already built: {n}; the others stay to rebuild. The detail is in the Journal.',
-    'Aufbau angehalten: {why}. Bereits erstellte Länder: {n}; die übrigen bleiben neu zu bauen. Einzelheiten stehen im Protokoll.',
-    'Construcción detenida: {why}. Países ya construidos: {n}; los demás quedan por reconstruir. El detalle está en el Diario.'
+    'Construction arrêtée : {why}. Pays déjà construits : {n} ; les autres restent à reconstruire.',
+    'Build stopped: {why}. Countries already built: {n}; the others stay to rebuild.',
+    'Aufbau angehalten: {why}. Bereits erstellte Länder: {n}; die übrigen bleiben neu zu bauen.',
+    'Construcción detenida: {why}. Países ya construidos: {n}; los demás quedan por reconstruir.'
   ],
   sumInterrupted: ['Construction interrompue (le lanceur s’est arrêté) ; zones déjà construites : {n}',
     'Build interrupted (the launcher stopped); zones already built: {n}',

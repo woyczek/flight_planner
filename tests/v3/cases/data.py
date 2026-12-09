@@ -17131,7 +17131,10 @@ def l255(c):
            '« en échec » on a line means THAT country failed; the text of the exception is not on the screen (it is in the journal of the job); launcher: result.reason « stopped », result.stopped { why, zones }, zone state « stopped »')
 def l258(c):
     lang = c.lang
-    st = _launcher(c, [])
+    run = _view(step='Zone fr', done=0, zones={'fr': _zs('building', 1, 4), 'gb': _zs('waiting')})
+    end = _view('done', done=2, zones={'fr': _zs('stopped', error='timeout'), 'gb': _zs('stopped', error='timeout')},
+                result={'ok': False, 'built': [], 'failed': [], 'commits': [], 'reason': 'stopped', 'stopped': {'why': 'timeout', 'zones': ['fr', 'gb']}})
+    st = _launcher(c, [run, run, end])
     cfg, _ = _fixture()
     _open(c, cfg)
     names = {'fr': ['France', 'France', 'Frankreich', 'Francia'], 'gb': ['Royaume-Uni', 'United Kingdom', 'Vereinigtes Königreich', 'Reino Unido'], 'es': ['Espagne', 'Spain', 'Spanien', 'España']}
@@ -17144,6 +17147,15 @@ def l258(c):
         c.page.reload(wait_until='load')
         _head(c)
         c.until("document.querySelector('[data-build-result]')?.dataset.result === 'stopped'", timeout=8000, what='the stopped build is told')
+
+    # 0. the build runs and stops as a whole (the time limit): the Journal says it in WORDS (the reason of the zone errors), never in the launcher's code
+    c.tap('[data-verb=build]')
+    c.until("document.querySelector('[data-build-result]')?.dataset.result === 'stopped'", timeout=15000, what='the stopped end of the live build')
+    doc = c.until_doc('cache/data/journal.json', lambda d: bool(d and d.get('ops')), what='the journal is written')
+    c.eq([doc['ops'][0]['result'], doc['ops'][0].get('reason'), doc['ops'][0]['failed']], ['stopped', 'timeout', []], 'the journal keeps the end « stopped » with the code, no failed zone', what='journal doc')
+    line = norm(c.js("document.querySelector('[data-journal] [data-op]')?.textContent || ''"))
+    c.ok(line.endswith(norm(_trow('stopped', lang, 'opResult: {') + ' : ' + _trow('timeout', lang, 'zoneError: {'))), line, 'the Journal line ends with the end and its reason in words')
+    c.ok('timeout' not in line.replace(norm(_trow('timeout', lang, 'zoneError: {')), ''), line, 'no launcher code on the Journal line')
 
     # 1. a fatal error of the page on three countries: ONE sentence at the head, no country « en échec », the three « à reconstruire »
     shown(_view('done', done=3, jid='j9', zones={z: _zs('stopped', error='page-error') for z in ('fr', 'gb', 'es')},
