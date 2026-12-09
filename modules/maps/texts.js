@@ -992,7 +992,21 @@ export const TX = {
   ],
   tipMore: ['+{n} autre(s)', '+{n} more', '+{n} weitere', '+{n} más'],
   close: ['Fermer', 'Close', 'Schließen', 'Cerrar'],
-  vfrTitle: ['{ad} : points de report VFR', '{ad}: VFR reporting points', '{ad}: VFR-Meldepunkte', '{ad}: puntos de notificación VFR'],
+  // SOG-0850 (l'ergonome, 09/12) : le titre de la fiche d'un terrain, son code et son nom (le code seul sans nom) ; « Points de report VFR » en intertitre
+  adCardTitle: ['{ad} · {n}', '{ad} · {n}', '{ad} · {n}', '{ad} · {n}'],
+  vfrSub: ['Points de report VFR', 'VFR reporting points', 'VFR-Meldepunkte', 'Puntos de notificación VFR'],
+  // SOG-0850 (la maquette validée, ebdc7a472) : la section « Cartes » de la fiche ; les plis portent les mots des groupes du choix (chGrp)
+  adCharts: ['Cartes', 'Charts', 'Karten', 'Cartas'],
+  adChNoLay: ['Aucune carte de ce terrain n’est calée : rien à superposer.',
+    'No chart of this aerodrome is georeferenced: nothing to overlay.',
+    'Keine Karte dieses Flugplatzes ist georeferenziert: nichts zu überlagern.',
+    'Ninguna carta de este aeródromo está georreferenciada: nada que superponer.'
+  ],
+  adChFoldNoLay: ['Cartes non calées : pas de surimpression.', 'Charts not georeferenced: no overlay.',
+    'Karten nicht georeferenziert: keine Überlagerung.',
+    'Cartas no georreferenciadas: sin superposición.'
+  ],
+  adChUnread: ['Cartes pas encore lues.', 'Charts not read yet.', 'Karten noch nicht gelesen.', 'Cartas aún no leídas.'],
   vfrLabel: ['Extrait des cartes VAC, à vérifier : ce n\'est pas l\'itinéraire publié, la carte VAC fait foi.',
     'Extracted from the VAC charts, to be checked: this is not the published route, the VAC chart prevails.',
     'Aus den VAC-Karten entnommen, zu prüfen: dies ist nicht die veröffentlichte Route, maßgeblich ist die VAC-Karte.',

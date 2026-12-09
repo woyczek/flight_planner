@@ -70,6 +70,13 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-vac0{margin:0 0 8px;color:var(--sog-warn,#7d4e00);font-weight:600}
 [data-module="maps"] .mp-fl-charts{list-style:none;margin:0;padding:0 0 4px}
 [data-module="maps"] .mp-fl-charts>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px;border-top:1px solid var(--sog-border)}
+/* SOG-0850 : la section « Cartes » de la fiche d'un terrain (la maquette validée) : l'intitulé de piste d'un pli de plus de sept cartes, les lignes « non calées » et « pas encore lues », l'intertitre « Points de report VFR » */
+[data-module="maps"] .mp-fl-charts>li.mp-fl-rwy{display:block;padding:10px 10px 2px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted)}
+[data-module="maps"] .mp-ad-charts{margin-top:6px}
+[data-module="maps"] .mp-dbody .mp-ad-ch-line{margin:6px 10px 8px}
+[data-module="maps"] .mp-dbody .mp-ad-ch-unread{margin:4px 0 8px}
+[data-module="maps"] .mp-dbody .mp-ad-charts .mp-fl-vac0{margin:0 0 8px}
+[data-module="maps"] .mp-vfr-h{margin-top:14px}
 [data-module="maps"] .mp-fl-t{flex:1 1 12em;min-width:0}
 /* SOG-0843 lot 4 (la maquette) : « Carte » et « Superposer » / « Retirer » côte à côte à droite ; la pastille de la carte posée en haut à gauche de la carte */
 [data-module="maps"] .mp-fl-acts{display:flex;gap:8px;margin-left:auto}

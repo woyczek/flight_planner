@@ -64,11 +64,12 @@ export function detailOf(v) {
 }
 /** L'atlas VAC est-il absent de ce poste ? Seulement quand l'état des cartes du poste le dit : { state: 'ok', vac: 0 } ; false pour toute autre réponse, une
  *  erreur ou un AeroDB sans chartsLocal (jamais deviné). */
-const vacAbsent = A => typeof A?.chartsLocal === 'function' ? Promise.resolve().then(() => A.chartsLocal()).then(l => l?.state === 'ok' && l
+export const vacAbsent = A => typeof A?.chartsLocal === 'function' ? Promise.resolve().then(() => A.chartsLocal()).then(l => l?.state ===
+  'ok' && l
   .vac === 0,
   () => false) : Promise.resolve(false);
 /** Une carte demandée à AeroDB, avec son cycle : { url, cycle, outdated } ; null pour un refus, une erreur ou une adresse qui n'est pas https. */
-const ask = (A, proc) => typeof A?.chartUrl === 'function' ? Promise.resolve().then(() => A.chartUrl(proc, {
+export const ask = (A, proc) => typeof A?.chartUrl === 'function' ? Promise.resolve().then(() => A.chartUrl(proc, {
   detail: true
 })).then(detailOf, () => null) : Promise.resolve(null);
 
@@ -113,7 +114,7 @@ export function indexTitle(read, kind, rec) {
 
 /** Les mots de la maquette quand l'index ne donne pas de titre : la sorte, ou la procédure par son nom (« SID RWY 21 — LUGEN 1A », « STAR — NEPIX 2M »,
  *  « Approche ILS RWY 31R »). */
-function wordsOf(kind, rec, appChart) {
+export function wordsOf(kind, rec, appChart) {
   if (TX.flChartKind[kind]) return tt(TX.flChartKind[kind]);
   const name = String(rec?.name || appChart?.name || '').trim(),
     rwy = up(rec?.runways?.[0] || rec?.runway || appChart?.runway).replace(/^RW/, '');
@@ -131,7 +132,7 @@ function wordsOf(kind, rec, appChart) {
 
 /** L'adresse de la carte d'aérodrome : chartUrl({ kind: 'ADC' }) quand AeroDB le sait, sinon celle de la piste (chartUrl({ kind: 'RWY' }) : l'ADC du terrain,
  *  sinon la VAC de l'atlas VFR, aerodb.js) — celle-ci n'est l'ADC que hors de l'atlas VFR. { adc, vac } : l'une ou l'autre. */
-async function aerodromeChart(A, icao, rwy) {
+export async function aerodromeChart(A, icao, rwy) {
   const adc = await ask(A, {
     icao,
     kind: 'ADC'
@@ -263,6 +264,20 @@ export function foldTap(side, phase, done) {
   done();
 }
 
+/** La ligne d'une carte (la maquette ; la même sur la fiche du terrain, SOG-0850) : le titre, « périmé » avec son cycle, « Carte » (l'original, dans un nouvel
+ *  onglet), « Superposer » pour une page calée ou « Retirer » pour la carte posée (rien sans clé). */
+export function rowHtml(r) {
+  const on = !!r.lay && S.laid?.id === r.lay.id,
+    // SOG-0843 lot 4 : « Superposer » pour une page calée, « Retirer » pour la carte posée ; rien sans clé
+    lay = r.lay ? `<button type="button" class="mp-fl-lay" data-lay="${esc(r.lay.id)}" aria-pressed="${on}">${esc(tt(on ? TX.remove : TX.flLay))}</button>` : '',
+    // SOG-0843 « périmé » : le mot des procédures périmées (procStale) et le cycle de la carte ; le sens dans l'infobulle
+    old = r.outdated ? ` <span class="mp-fl-old" data-chart-old title="${esc(tt(TX.flChartOld))}">${esc(r.cycle ? tt(TX.flChartCycle, {
+      w: tt(TX.procStale),
+      c: dayText(r.cycle)
+    }) : tt(TX.procStale))}</span>` : '';
+  return `<li data-chart-kind="${esc(r.kind)}"><span class="mp-fl-t">${esc(r.title)}${old}</span><span class="mp-fl-acts"><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(tt(TX.adProcChart))}</a>${lay}</span></li>`;
+}
+
 /** Le bloc « Cartes du vol » (la maquette) ; '' tant que la base n'a pas répondu, et quand aucun pli n'a de ligne et que rien n'est à dire de l'atlas VAC. */
 export function chartsHtml(phase, done) {
   const folds = chartsOf(done);
@@ -273,14 +288,6 @@ export function chartsHtml(phase, done) {
       arr: TX.adProcArr,
       altn: TX.flFoldAltn
     },
-    word = tt(TX.adProcChart),
-    // SOG-0843 lot 4 : « Superposer » pour une page calée, « Retirer » pour la carte posée ; rien sans clé
-    layBtn = r => r.lay ? `<button type="button" class="mp-fl-lay" data-lay="${esc(r.lay.id)}" aria-pressed="${S.laid?.id === r.lay.id}">${esc(tt(S.laid?.id === r.lay.id ? TX.remove : TX.flLay))}</button>` : '',
-    // SOG-0843 « périmé » : le mot des procédures périmées (procStale) et le cycle de la carte ; le sens dans l'infobulle
-    old = r => r.outdated ? ` <span class="mp-fl-old" data-chart-old title="${esc(tt(TX.flChartOld))}">${esc(r.cycle ? tt(TX.flChartCycle, {
-      w: tt(TX.procStale),
-      c: dayText(r.cycle)
-    }) : tt(TX.procStale))}</span>` : '',
     html = ['dep', 'arr', 'altn'].filter(k => folds[k]?.rows.length).map(k => {
       const f = folds[k];
       // le pli commun de la suite (frame/lib/fold.js) ; l'ouverture est celle de ce bloc (openFold), jamais retenue ailleurs
@@ -292,7 +299,7 @@ export function chartsHtml(phase, done) {
         sumAttrs: {
           'data-fold-tap': k
         },
-        body: `<ul class="mp-fl-charts">${f.rows.map(r => `<li data-chart-kind="${r.kind}"><span class="mp-fl-t">${esc(r.title)}${old(r)}</span><span class="mp-fl-acts"><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(word)}</a>${layBtn(r)}</span></li>`).join('')}</ul>`
+        body: `<ul class="mp-fl-charts">${f.rows.map(rowHtml).join('')}</ul>`
       });
     }).join('');
   // SOG-0851 : la ligne de tête, une seule fois, avant les plis ; le bloc est dessiné pour elle seule quand aucun pli n'a de ligne (sans elle, le pilote devinerait)
