@@ -4,7 +4,7 @@ import argparse, copy, hashlib, json, logging, math, re
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = '0.2.0'
+VERSION = '0.2.1'
 AD_CODE_PATTERN = r'(?:[A-Z0-9]{4}|LF\d{3})'
 DEFAULT_SOURCE = r'C:\Users\mojan\synologydrive\DOCS\Flight\Charts\VAC'
 DEFAULT_OUTPUT = r'E:\DEFA\data\sia\vac'
@@ -164,17 +164,7 @@ def extract_one(entry, seeds, legacy_dir, assets=None):
         'analysis':{'status':'interprété','scope':'partial','notes':[]},'source':None,'generatedAt':stamp(),
         'points':[],'routes':[],'notes':[],'vac':{'schemaVersion':'1.0','parserVersion':VERSION,'sources':entry['sources'],
         'charts':{},'terrainElevationFt':None,'fatoElevationFt':None,'circuits':[], 'corrections':{'applied':0,'stale':[]}}}
-    legacy=Path(legacy_dir)/f'{code}.json'
-    if legacy.exists():
-        old=read(legacy)
-        if old.get('source',{}).get('sha256')==entry['sources'].get('VAC',{}).get('sha256'):
-            out.update({k:copy.deepcopy(old[k]) for k in ['points','routes','notes','analysis'] if k in old})
-            for p in out['points']:
-                p.setdefault('coordinates',[p.get('lon'),p.get('lat')])
-                p.setdefault('id',f'{code}:VAC:{p["code"]}');p.setdefault('chartKind','VAC')
-                p.setdefault('pdfPage',p.get('page'))
-            # An old interpretation remains labelled stale; current vector review is independent.
-            if out['analysis'].get('status')=='obsolète': out['analysis']['notes'].append('Ancienne analyse obsolète conservée ; séquences relues séparément dans vac-reviews.json.')
+    # legacy_dir is a compatibility argument only, never a source of facts.
     for kind,source in entry['sources'].items():
         seed=seeds['aerodromes'].get(code,{}).get(kind)
         if not seed: continue
