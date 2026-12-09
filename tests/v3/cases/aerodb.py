@@ -28802,3 +28802,109 @@ console.log(JSON.stringify({ land: pick(F.profileFromSimbriefType('AAAA', sb)), 
     c.eq(got['bare'], [2953, 'landing'], 'a type the catalogue does not know: the SimBrief record handed over is used (900 m, landing)', what='record only')
     c.eq(got['none'], [None, None], 'no distance: no length and no origin', what='none')
 
+
+@case('K1572', 'SOG-0858 lot 2: `aircraft().gaps(items, { max })` gives, for a set of aircraft, the fields they lack, what the catalogue gives instead, and the effects that stop or fall back — closed codes, no text, bounded',
+      'K', static=True, tags=('aerodb', 'aircraft'),
+      rule='the ergonomist (SOG-0858, 9 Dec 2026, through the relay): the list of aircraft to correct, computed on demand on the workstation, never written to the data repository; blocking and degraded told apart by `covered`; the fields and effects are closed codes (the words are the screen\'s)')
+def k1572(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = """
+global.window = {};
+require(process.argv[1]);
+const perf = { AAAA: { simbrief: { fuelflowKgh: 500, landingM: 1000, maxFuelKg: 9000, mtowKg: 70000, mlwKg: 60000, mach: 0.7, ceilingFt: 30000 } } };
+const A = window.AeroDBAircraft.create({ db: { AAAA: { tdesig: 'AAAA' }, ZZZZ: { tdesig: 'ZZZZ' } }, perf });
+const full = { cruise: { fuelFlowPerHour: 300, tasKt: 200, ceilingFt: 20000 }, usableFuel: 100, minRunwayLengthFt: 3000, runwayType: 'HARD', maxCrosswindKt: 20 };
+const many = Array.from({ length: 205 }, (_, i) => ({ id: 'a' + i, type: 'ZZZZ' }));
+console.log(JSON.stringify({
+  typeOnly: A.gaps([{ id: 't', type: 'AAAA' }]), unknown: A.gaps([{ id: 'x', type: 'ZZZZ' }]), complete: A.gaps([{ id: 's', type: 'AAAA', sheet: full }]),
+  partial: A.gaps([{ id: 'p', type: 'AAAA', sheet: { cruise: { tasKt: 200 }, minRunwayLengthFt: 3000 } }]),
+  big: (r => ({ rows: r.rows.length, items: r.counts.items, truncated: r.truncated }))(A.gaps(many)),
+  capped: (r => ({ rows: r.rows.length, truncated: r.truncated }))(A.gaps(many.slice(0, 10), { max: 3 })),
+  bad: [A.gaps(null), A.gaps('x'), A.gaps([null, 5])].map(r => [r.rows.length, r.counts.items]),
+  lists: { fields: Object.keys(window.AeroDBAircraft.GAP_RULES) }
+}));
+"""
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'aircraft.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-800:], 'node runs', 'the page code runs under node', what='run')
+    g = json.loads(r.stdout)
+    t = g['typeOnly']['rows'][0]
+    c.eq((t['missing'], t['blocks'], t['degrades']),
+         (['sheet', 'minRunwayLengthFt', 'runwayType', 'maxCrosswindKt', 'cruise.ceilingFt', 'cruise.fuelFlowPerHour', 'cruise.tasKt', 'usableFuel'], ['level-auto'], ['runway-type', 'crosswind-limit']),
+         'an aircraft chosen by its type: the sheet and every field are missing; the catalogue covers most, so only the automatic level stops and the crosswind and the runway type degrade', what='type only')
+    c.eq(t['covered'], {'minRunwayLengthFt': 'landing', 'cruise.ceilingFt': 'simbrief', 'cruise.fuelFlowPerHour': 'simbrief', 'cruise.tasKt': 'simbrief', 'usableFuel': 'simbrief'},
+         'what the catalogue gives instead is told by a closed source code (the runway: the landing distance)', what='covered')
+    u = g['unknown']['rows'][0]
+    c.eq((u['covered'], u['blocks'], u['degrades']), ({}, ['level-auto', 'altn-proposal', 'altn-runway-check', 'fuel-quote'],
+         ['runway-type', 'crosswind-limit', 'ceiling-bound', 'cruise-speed', 'autonomy', 'mass-check-takeoff', 'mass-check-landing']),
+         'a type the catalogue does not know: nothing covers, the alternate and the fuel quote stop, the rest falls back', what='unknown')
+    c.eq(g['complete']['rows'], [], 'a complete sheet of a type with masses: no row', what='complete')
+    p = g['partial']['rows'][0]
+    c.eq((p['missing'], p['covered'], p['blocks']), (['runwayType', 'maxCrosswindKt', 'cruise.ceilingFt', 'cruise.fuelFlowPerHour', 'usableFuel'],
+         {'cruise.ceilingFt': 'simbrief', 'cruise.fuelFlowPerHour': 'simbrief', 'usableFuel': 'simbrief'}, []),
+         'a sheet that has a runway length and a speed: only what it lacks is listed, and it stops nothing since the catalogue covers it', what='partial')
+    c.eq(g['typeOnly']['counts'], {'items': 1, 'blocked': 1, 'degraded': 1, 'multi': 1, 'byField': {'sheet': 1, 'runwayType': 1, 'maxCrosswindKt': 1},
+         'byEffect': {'level-auto': 1, 'runway-type': 1, 'crosswind-limit': 1}}, 'the counts are those of the examined aircraft, by field and by effect, covered fields left out', what='counts')
+    c.eq((g['big'], g['capped']), ({'rows': 200, 'items': 200, 'truncated': True}, {'rows': 3, 'truncated': True}),
+         'at most 200 aircraft are examined and `max` bounds the rows; the cut is said (`truncated`)', what='bounds')
+    c.eq(g['bad'], [[0, 0], [0, 0], [2, 2]], 'anything but a list is an empty answer; an item that is not an object is an aircraft without type: a row, never an exception', what='hostile')
+
+
+@case('K1573', 'SOG-0858 lot 2: the table field → effects of `gaps` follows modules/fuel: every field and every effect of the table is still read where the table says, and the closed lists are the ones the screen will be given',
+      'K', static=True, tags=('aerodb', 'aircraft'),
+      rule='the ergonomist (SOG-0858, 9 Dec 2026): « la table champ → effet est une constante, gardée par un cas qui suit modules/fuel » — without this case the table drifts from the code it describes; each pair below is the place where the effect happens (the reader of the field), found in the file named')
+def k1573(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = "global.window = {}; require(process.argv[1]); console.log(JSON.stringify(window.AeroDBAircraft.GAP_RULES));"
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'aircraft.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-800:], 'node runs', 'the page code runs under node', what='run')
+    c.ok(r.stdout.strip().startswith('{'), r.stdout.strip()[:80], 'the table is exported', 'AeroDBAircraft.GAP_RULES is the table of the fields and their effects', what='exported')
+    rules = json.loads(r.stdout)
+    c.eq(sorted(rules), sorted(['sheet', 'minRunwayLengthFt', 'runwayType', 'maxCrosswindKt', 'cruise.ceilingFt', 'cruise.fuelFlowPerHour', 'cruise.tasKt', 'usableFuel', 'mtowKg', 'mlwKg']),
+         'the fields of the table are the closed list given to the screen; adding one is a decision, with its case', what='fields')
+    c.eq(sorted({e for v in rules.values() for e in v['effects']}), sorted(['level-auto', 'altn-proposal', 'altn-runway-check', 'runway-type', 'crosswind-limit', 'ceiling-bound', 'fuel-quote', 'cruise-speed',
+         'autonomy', 'mass-check-takeoff', 'mass-check-landing']), 'the effects are the closed list given to the screen', what='effects')
+    # (file, text found in it) : where the field is read, and where the effect takes place
+    readers = {
+        'minRunwayLengthFt': [('modules/fuel/module.js', 'minRunwayLengthFt')],
+        'runwayType': [('modules/fuel/module.js', 'runwayType')],
+        'maxCrosswindKt': [('modules/fuel/module.js', 'maxCrosswindKt'), ('frame/lib/wind.js', 'maxCrosswindKt')],
+        'cruise.ceilingFt': [('modules/fuel/ceiling.js', 'cruise?.ceilingFt')],
+        'cruise.fuelFlowPerHour': [('modules/fuel/model.js', 'fuelFlowPerHour')],
+        'cruise.tasKt': [('modules/fuel/model.js', 'tasKt')],
+        'usableFuel': [('modules/fuel/autonomy.js', 'usableFuel')],
+        'mtowKg': [('modules/fuel/model.js', 'mtowKg')],
+        'mlwKg': [],
+    }
+    effects = {
+        'level-auto': [('modules/fuel/module.js', 'levelAutoNoSheet')],
+        'altn-proposal': [('modules/fuel/module.js', "done('noSheet')")],
+        'altn-runway-check': [('modules/fuel/altn_check.js', 'rwyNoSheet')],
+        'runway-type': [('modules/fuel/altn_check.js', "type || 'HARD'")],
+        'crosswind-limit': [('modules/fuel/module.js', 'crossLimit')],
+        'ceiling-bound': [('modules/fuel/ceiling.js', 'ceilingsOf')],
+        'fuel-quote': [('modules/fuel/model.js', 'hasFuel')],
+        'cruise-speed': [('modules/fuel/model.js', 'cruiseSource')],
+        'autonomy': [('modules/fuel/autonomy.js', 'export function autonomy')],
+        'mass-check-takeoff': [('modules/fuel/model.js', 'takeoffMass')],
+        'mass-check-landing': [('modules/fuel/model.js', 'landingMass')],
+    }
+    src = {}
+
+    def has(path, text):
+        if path not in src:
+            src[path] = (ROOT / path).read_text(encoding='utf-8')
+        return text in src[path]
+    lost = [(k, f, t) for table in (readers, effects) for k, pairs in table.items() for f, t in pairs if not has(f, t)]
+    c.eq(lost, [], 'every field is still read, and every effect still takes place, where the table says (a pair listed here is a reader that moved or went: the table must follow)', what='readers')
+    c.eq(sorted(set(readers) | {'sheet'}), sorted(rules), 'every field of the table has its readers listed in this case', what='listed')
+
