@@ -358,7 +358,10 @@ the first time stay valid. `computed_at` is the time of the computation, which f
 
 « Proposer un dégagement » (Flight step, under the line of the alternate) looks for the aerodromes 30 to 300 NM from the arrival
 (aerodb, full records) kept on the RUNWAY and the AIDS (modules/fuel/altn_check.js), lists the three closest in Fuel and offers up to
-seven to the Map. Contract agreed with BUGS SOG (the Map's layer) on 17/11:
+seven to the Map. The minimum runway length is `aerodb.aircraft().minRunway(type, sheet)` (SOG-0873, AeroDB 82bced883: the pilot's value,
+else the landing distance of the catalogue, else the take-off distance), taken at once by every computation; the sheet is the one the
+flight names, else the sheet of its type (a flight chosen before its sheet existed), else `TYPE_<type>`; the criterion says the origin of a
+length from the catalogue. Contract agreed with BUGS SOG (the Map's layer) on 17/11:
 
 - the window event **`fuel-altn-candidates`** (`CustomEvent`, `detail` = the object), for a Map mounted beside Fuel;
 - the document **`cache/fuel/altn_candidates.json`** (cache policy: this device only, never synchronised, never `data/`; written by

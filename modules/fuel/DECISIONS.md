@@ -3051,3 +3051,22 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   opening (`natAuto`) says nothing, as before. A 409 « another operation runs » (`busy` without `reason`) is unchanged (F336).
 - **Where**: `natRead` (the guard right after the answer, the outcome `cc`), `natLine` (its sentence). The answer is simulated in the case; the
   branch does not hold 429ec5a73.
+
+## 9 December 2026 — the minimum runway length known, the alternate never keeps « piste non vérifiée » (SOG-0873; case F417)
+
+- **What**: the user, on v3 ab9625cdb: the sheet of BN2T filled (1476 m), a new computation of the alternate still warned. The facts:
+  (1) Fuel read `sheet.minRunwayLengthFt` of the sheet NAMED by the flight (`aircraft.sheetId`) only — a flight chosen by its type before its
+  sheet existed keeps `sheetId: ''`, so the sheet created since was never read (`currentSheet()` built `TYPE_<type>`, without a length);
+  (2) Fuel never asked `aircraft().minRunway` (AeroDB 82bced883, delivered at noon), so the catalogue's distances were not used; (3) the
+  sheets are read at the mounting and on an aerodb `change`, not when the screen comes back to the foreground after Maintenance (another
+  tab). No cache of aerodb kept an old sheet: nothing to change on AeroDB's side.
+- **Done** (the ergonomist, 9 Dec: as soon as minRunway gives a value the warning goes at the next computation, whatever its origin, the line
+  says the origin, no refresh delay): `currentSheet()` takes the sheet of the type when the flight names none (`NL.sheetOfType`), then
+  `NL.withRunway` puts the length and its origin of `minRunway(type, sheet)` on the (cloned) sheet — the pilot's value, the catalogue landing,
+  the take-off as a fallback; `TYPE_` too. The runway criterion with a catalogue length says « d'après la distance d'atterrissage (de décollage)
+  du catalogue » (`NL.withOrigin`, French only, translation debt: `altn_nolen.js` TX `rwyOk`, `rwyShort`, `landing`, `takeoff`). Back to the
+  foreground, the sheets are read again and the screen redrawn (with the NAT reading of SOG-0413).
+- **Not saved**: the length of the catalogue lives on the computed copy of the sheet; nothing is written to the pilot's sheet.
+- **Case F417**: (1) no sheet, the catalogue's landing distance (400 m, invented) → no head line, no « piste non vérifiée », the origin said;
+  (2) a BN2T sheet created after the flight chose the type → its 4 842 ft read. Each part red alone on 6c07e0b9e. Not covered by a case: the
+  reading on the return to the foreground (the bench has no second tab).

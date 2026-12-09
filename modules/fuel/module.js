@@ -2467,16 +2467,15 @@ function normProcedures(f) {
 /** Fiche du vol (normalisée) : celle de l'appareil choisi, sinon son type seul (estimation aerodb) ; null tant
  *  qu'aucun appareil n'est choisi (plus de première fiche de la liste par défaut : le devis attend le choix). */
 function currentSheet() {
+  // SOG-0873 : la fiche du type quand le vol n'en nomme pas (choisi avant qu'elle existe) ; la longueur de piste mini et son origine d'aerodb
   const a = S.flight.aircraft || {},
-    raw = S.sheets.find(p => p.id === a.sheetId) || null;
-  if (raw) return window.FuelModel.normalizeSheet(structuredClone(raw));
-  if (a.type) return window.FuelModel.normalizeSheet({
+    raw = S.sheets.find(p => p.id === a.sheetId) || NL.sheetOfType(S.sheets, a.type, S.A);
+  return NL.withRunway(S.A, a.type, raw ? window.FuelModel.normalizeSheet(structuredClone(raw)) : a.type ? window.FuelModel.normalizeSheet({
     id: `TYPE_${a.type}`,
     icao: a.type,
     name: a.type,
     unit: 'kg'
-  });
-  return null;
+  }) : null);
 }
 /** Devis complet du vol courant : { sheet, source, perf, q, D (décision), G (montée), goal } ; champs absents quand les
  *  entrées manquent. */
@@ -5619,7 +5618,7 @@ function altnWhyText(c, sheet) {
       why: S.wxFail
     });
   const v = c.v || {}; // un critère sans valeur (météo wxNotRead, wxNoTaf…, F262) : sa phrase, sans nombre
-  return tt(TX.altnWhy[c.code], {
+  return NL.withOrigin(c, sheet, tt, TX.altnWhy[c.code], {
     ...v,
     l: v.l != null ? fmt(v.l) : '',
     m: v.m != null ? fmt(v.m) : '',
@@ -10000,7 +9999,8 @@ export async function mount(el, ctx) {
   if (!S.flightPending) flightReady();
   // SOG-0413 : les routes NAT relues quand l'écran s'ouvre ou revient au premier plan (la règle d'âge est celle d'aerodb.natEnsure :
   // plus d'une heure, périmées) ; aucune minuterie
-  const onVis = () => document.visibilityState === 'visible' && natAuto(self);
+  // SOG-0873 : au retour au premier plan, les fiches relues aussi (une fiche complétée dans Maintenance, un autre onglet), l'écran redessiné
+  const onVis = () => document.visibilityState === 'visible' && (natAuto(self), readSheets().then(() => !gone(self) && refresh()));
   document.addEventListener('visibilitychange', onVis);
   S.stops.push(() => document.removeEventListener('visibilitychange', onVis));
   mtMark('mount'); // SOG-0400 : le premier dessin fait
