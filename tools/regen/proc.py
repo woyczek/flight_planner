@@ -763,6 +763,8 @@ def _charts_after(job, ctx):
     verb = regen_jobs.REGISTRY.get(('base', 'charts-build'))
     if not verb:
         return {'ok': False, 'reason': 'unavailable'}
+    if isinstance(getattr(job, 'data', None), dict):
+        job.data['phase'] = 'charts'      # the page says under « Arrêter » what a stop now loses (the ergonomist's condition, 9 Dec 2026)
     try:
         r = verb[0](job, {}, ctx) or {}
     except Exception:  # noqa: BLE001  (the verb never raises; a failure here stays a line of the journal)

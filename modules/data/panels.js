@@ -347,7 +347,8 @@ function runningHtml() {
       <span class="f-muted" data-elapsed>${esc(tt(TX.elapsed, { t: M.clock((Date.now() - run.t0) / 1e3) }))}</span></div>
     <div class="d-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"${S.view && p.pct !== null ? '' : ' data-indeterminate'}><i style="width:${p.pct ?? 0}%"></i></div>
     ${run.verb === M.PICKUP.verb ? '' : `<ul class="d-zl">${M.zoneRows(opView(set), S.ids, run.verb, set !== 'base').map(r => zoneLineHtml(r, run.verb, set)).join('')}</ul>`}
-    <p><button type="button" data-verb="stop"${stopping ? ' disabled' : ''}>${esc(tt(TX.stop))}</button></p></div>`;
+    <p><button type="button" data-verb="stop"${stopping ? ' disabled' : ''}>${esc(tt(TX.stop))}</button></p>${!stopping && M.chartsPhase(S.view) ? `
+    <p class="f-muted" data-stop-note>${esc(tt(TX.chartsStop))}</p>` : ''}</div>`;
 }
 /** Les fins possibles d'une construction (les genres de M.outcome), une ligne par genre : le niveau, le conseil (clé de TX.advice pour la base, de TX.setAdvice pour les autres) et la phrase
  *  de la base [0] et des autres jeux [1] (absente : ce genre n'existe pas pour ce jeu). */
