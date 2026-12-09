@@ -16912,9 +16912,9 @@ def _airac_id(d):
     return f'{d.year % 100:02d}{(d - first).days // 28 + 1:02d}'
 
 
-def _charts_state(on_disk=10, read=10, cal=3, cycle=None, stopped=False):
-    return {'ok': True, 'onDisk': on_disk, 'read': read, 'calibrated': cal, 'cycle': cycle, 'stopped': stopped, 'complete': on_disk > 0 and read == on_disk,
-            'aerodromes': {'LFPG': 'read' if read == on_disk else 'unread'}}
+def _charts_state(on_disk=10, read=10, cal=3, cycle=None, stopped=False, stale=0):
+    return {'ok': True, 'onDisk': on_disk, 'read': read, 'calibrated': cal, 'cycle': cycle, 'stopped': stopped, 'complete': on_disk > 0 and read == on_disk, 'stale': stale,
+            'aerodromes': {'LFPG': 'read' if read == on_disk else 'stale' if stale else 'unread'}}
 
 
 _CHARTS_REREAD = """async () => {
@@ -16954,6 +16954,11 @@ def k1562(c):
     cases = [
         ('none', _charts_state(0, 0, 0, None), head + 'pas encore téléchargées.', None),
         ('unread', _charts_state(10, 0, 0, cur.isoformat()), head + f"pas encore lues. La première lecture est longue{N}: vous pouvez l’arrêter et la reprendre.", 'Lire les cartes'),
+        # SOG-0863: the reader of the charts changed (the fingerprint): all ten were read by OTHER readers — still served, to read again; never « pas encore lues »
+        ('stale', _charts_state(10, 0, 0, cur.isoformat(), stale=10), head + f"10 cartes à relire, le lecteur a changé. Elles restent affichées en attendant{N}; la relecture est longue{N}: vous pouvez l’arrêter et la reprendre.", 'Lire les cartes'),
+        ('stale1', _charts_state(10, 0, 0, cur.isoformat(), stale=1), head + f"1 carte à relire, le lecteur a changé. Elles restent affichées en attendant{N}; la relecture est longue{N}: vous pouvez l’arrêter et la reprendre.", 'Lire les cartes'),
+        # the mixed state (a re-read running or stopped): the existing words, `stale` is not counted there
+        ('mixed', _charts_state(10, 4, 1, cur.isoformat(), stale=3), head + '4 lues sur 10, 6 à lire.', 'Lire les cartes'),
         ('stopped', _charts_state(10, 6, 2, cur.isoformat(), stopped=True), head + '6 lues sur 10, lecture arrêtée.', 'Reprendre la lecture'),
         ('read', _charts_state(10, 10, 3, cur.isoformat()), head + f'10 cartes lues, dont 3 calées, cycle {_airac_id(cur)}.', None),
         ('read0', _charts_state(10, 10, 0, cur.isoformat()), head + f'10 cartes lues, dont aucune calée, cycle {_airac_id(cur)}.', None),
@@ -17023,11 +17028,12 @@ def k1564(c):
     c.context.route(re.compile(r'^https://tiles\.openfreemap\.org/'), lambda r: r.fulfill(status=200, content_type='application/json', body=_ZSTYLE))
     cfg, _ = _fixture()
     cfg['outlines'] = _outlines()
-    cfg['aero'] = [{'icao': 'LFAA', 'lat': 45.5, 'lon': 6.5}, {'icao': 'LFBB', 'lat': 45.5, 'lon': 5.5}]
+    cfg['aero'] = [{'icao': 'LFAA', 'lat': 45.5, 'lon': 6.5}, {'icao': 'LFBB', 'lat': 45.5, 'lon': 5.5}, {'icao': 'LFCC', 'lat': 46.0, 'lon': 6.0}]
     cfg['cov'] = {'LFAA': {'level': 'green', 'reason': 'held', 'source': 'published', 'outdated': False, 'counts': {'SID': 1, 'STAR': 1, 'APP': 1}, 'read_at': None},
-                  'LFBB': {'level': 'green', 'reason': 'held', 'source': 'published', 'outdated': False, 'counts': {'SID': 1, 'STAR': 1, 'APP': 1}, 'read_at': None}}
+                  'LFBB': {'level': 'green', 'reason': 'held', 'source': 'published', 'outdated': False, 'counts': {'SID': 1, 'STAR': 1, 'APP': 1}, 'read_at': None},
+                  'LFCC': {'level': 'green', 'reason': 'held', 'source': 'published', 'outdated': False, 'counts': {'SID': 1, 'STAR': 1, 'APP': 1}, 'read_at': None}}
     st = _launcher(c, verbs=_CHARTS_VERBS)
-    st['charts_local'] = {**_charts_state(10, 6, 2, cur.isoformat(), stopped=True), 'aerodromes': {'LFAA': 'unread', 'LFBB': 'read'}}
+    st['charts_local'] = {**_charts_state(10, 6, 2, cur.isoformat(), stopped=True), 'aerodromes': {'LFAA': 'unread', 'LFBB': 'read', 'LFCC': 'stale'}}
     c.page.add_init_script(_ZHOOK_JS)
     _open(c, cfg)
     _all_open(c)
@@ -17037,7 +17043,7 @@ def k1564(c):
     c.js('window.__pts = ' + _ZPTS_JS)
     cover = c.js("async () => (await import('/modules/maps/lib/map_base.js?v=0')).COVER_ZOOM")
     c.js("(z) => window.__zm.proc.jumpTo({ center: [6, 45.5], zoom: z + 0.25 })", cover)
-    c.until("window.__pts().length === 2", timeout=10000, what='the held aerodromes are points')
+    c.until("window.__pts().length === 3", timeout=10000, what='the held aerodromes are points')
     cycle = c.js("(d) => window.AeroAirac.cycleOf(d).id", cfg['publication']['proc']['inForce'])
     c.js("document.querySelector('[data-zone-map=proc] .d-map-host').scrollIntoView({ block: 'center' })")
     c.wait(300)
@@ -17051,6 +17057,11 @@ def k1564(c):
     c.page.mouse.click(x, y)
     c.until("document.querySelector('[data-zone-map=proc] [data-point-info]')?.textContent.includes('LFBB')", timeout=6000, what='the line says LFBB')
     c.eq(norm(c.text('[data-zone-map=proc] [data-point-info]')), norm(_trow('ptInfo', 'fr').replace('{i}', 'LFBB').replace('{w}', tone).replace('{c}', cycle)), 'its charts are read: nothing added', what='read')
+    # SOG-0863: charts read by OTHER readers (`stale`): « · cartes à relire », not « pas encore lues »
+    x, y = c.js(_ZXY_JS, ['proc', 6.0, 46.0])
+    c.page.mouse.click(x, y)
+    c.until("document.querySelector('[data-zone-map=proc] [data-point-info]')?.textContent.includes('LFCC')", timeout=6000, what='the line says LFCC')
+    c.eq(norm(c.text('[data-zone-map=proc] [data-point-info]')), norm(_trow('ptInfo', 'fr').replace('{i}', 'LFCC').replace('{w}', tone).replace('{c}', cycle) + ' · cartes à relire'), 'its charts were read by other readers: « · cartes à relire »', what='stale')
     c.eq(st.get('charts_reads', 0), reads, 'no other read of the launcher for the points: the same state as the line', what='no read')
     c.check_errors()
 

@@ -63,6 +63,10 @@ function renderCharts() {
 function lineOf(st) {
   if (!st) return null;
   if (st.onDisk === 0) return [tt(TX.chartsLine.none), ''];
+  // SOG-0863 : les cartes sont celles d'AUTRES lecteurs (`stale`, l'empreinte des lecteurs a changé) : lues, encore servies, à relire ; jamais « pas encore lues » (après un arrêt `stale` retombe à 0 : l'état mixte garde ses mots)
+  if (st.read === 0 && !st.stopped && Number.isInteger(st.stale) && st.stale > 0) return [tt(TX.chartsLine.stale, {
+    n: st.stale
+  }), 'go'];
   if (st.read === 0 && !st.stopped) return [tt(TX.chartsLine.unread), 'go'];
   if (st.read < st.onDisk) return st.stopped ? [tt(TX.chartsLine.stopped, {
     r: st.read,
@@ -96,9 +100,13 @@ export function chartsLineHtml(ask = true) {
 
 /** La ligne d'un point de la carte des États (zonemap.js showInfo) : « … · cartes pas encore lues » quand les cartes de ce terrain sont sur le disque et pas
  *  encore lues (l'état par terrain de chartsLocal, le même état du lanceur, aucune lecture de plus) ; le texte tel quel sinon. */
-export const chartsPoint = (text, icao) => C().state?.aerodromes?.[icao] === 'unread' ? tt(TX.chartsLine.point, {
-  s: text
-}) : text;
+export const chartsPoint = (text, icao) => {
+  const k = C().state?.aerodromes?.[icao];
+  return k === 'unread' || k === 'stale' ? tt(k === 'stale' ? TX.chartsLine.pointStale : TX.chartsLine
+    .point, { // 'stale' : lues par d'autres lecteurs, à relire (SOG-0863)
+      s: text
+    }) : text;
+};
 
 /** « Lire les cartes » / « Reprendre la lecture » : la lecture des cartes du poste (base/charts-build, sans argument), suivie dans le panneau des procédures ;
  *  la fin relit la ligne (follow.js : endCharts). Rien si une opération tourne. */
