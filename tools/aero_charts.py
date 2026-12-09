@@ -537,8 +537,8 @@ def _bases_out(stamps):
 
 def read_review(data, counts, cancelled=None, frames=None):
     """(rows, info): the pages of the author's chart-review batch. Where the author's tool settles a question the file follows it: a VALID manual calibration (same source hash, same
-    detector signature, usable references) replaces the base one; a base calibration is `automatic` only when its own record says `automatic_graticule_fit`; any other base calibration
-    is refused as an unknown origin. The index carries only the boolean `baseCalibrated`: the method is read from the base file of the aerodrome.
+    detector signature, usable references) replaces the base one; a base calibration is `automatic` when its own record says `automatic_graticule_fit` or, Q-0324, when it is a reviewed seed without a method but with usable axes; any other base calibration
+    is refused as an unknown origin (Q-0324: a reviewed seed of the author, which has no method but usable axes, is counted automatic). The index carries only the boolean `baseCalibrated`: the method is read from the base file of the aerodrome.
     `frames` (a dict, given by the build): filled with { (sha256, page): the author's frame of the calage } (author_frame), what the build puts in the frame of the drawn page once it knows the
     geometry of the PDF page (SOG-0843 lot 3); the entries themselves never carry it."""
     parts = REVIEW
@@ -646,7 +646,7 @@ def _review_task(t, icao, feedback, base, work, counts, frames=None):
                 frames[(sha, page)] = f
     elif t.get('baseCalibrated'):
         cal = _base_calibration(base, kind, page, sha)
-        if isinstance(cal, dict) and cal.get('method') == 'automatic_graticule_fit':
+        if _automatic_base(cal):
             georef = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84'}
             r = cal.get('residualPdfPt')
             if type(r) in (int, float) and math.isfinite(r) and 0 <= r <= MAX_RESIDUAL:
@@ -659,6 +659,16 @@ def _review_task(t, icao, feedback, base, work, counts, frames=None):
             counts.add('review', 'georef-unknown-origin')        # the page is KEPT with georef null, genre and title read; only the count says it
     return {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': genres, 'title': title, 'titleFrom': 'page',
             'genreFrom': 'review' if genres != ['OTHER'] else 'none', 'state': 'current', 'georef': georef}
+
+
+def _automatic_base(cal):
+    """Q-0324 (the user, 7 Dec 2026: « Non : ce sont des calages automatiques »): a base calibration is counted AUTOMATIC when it says `automatic_graticule_fit` (vac_auto) or when it is a reviewed
+    seed of the author (vac_parser, vac-reviews.json), which writes no method: a calibration with NO `method` and the two axis fits usable (longitude and latitude, four finite numbers each). It stays an
+    unknown origin when it has no usable axes (nothing to follow) or names a method this design does not know."""
+    if not isinstance(cal, dict):
+        return False
+    method = cal.get('method')
+    return method == 'automatic_graticule_fit' or (method is None and _finite(cal.get('longitude'), 4) and _finite(cal.get('latitude'), 4))
 
 
 def _ready(work, row):
