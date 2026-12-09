@@ -29651,3 +29651,72 @@ def k1598(c):
         finally:
             R._cycle = saved
 
+
+
+@case('K1599', "SOG-0874: publication() is computed ONCE per listing of the zones and its answer shared (the frame asks for it four times when a page opens: chartsUrl ×2, the status block ×2, and each call re-read the same files): four calls, together or one after the other, read each file once; a copy each time (a caller that changes its answer changes nothing for the others); the answer is dropped, and read again, when a change is announced under the base, the procedures, route/, sia/vfr/ or AircraftDB/, or by refresh(); never kept when a read missed its bound", 'K', tags=('aerodb',), phone=False,
+      rule="SOG-0874 (9 Dec 2026, the relay: « zéro doublon : une ligne et c'est clos ; sinon un correctif chez toi, avec un cas qui mesure »): measured on the bench of V3 Frame at the opening of Préparer: four calls of publication() read sia/vfr/index.json and route/index.json four times each and a cycle's meta.json five times; at the return to Préparer two times each")
+def k1599(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-11-10T12:00:00Z');
+      const files = {
+        'sia/base/fr/2026-10-29/meta.json': { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: 'meta', parserVersion: 25, builtAt: '2026-11-10T08:00:00Z', data: {} },
+        'sia/base/fr/2026-10-29/aeroindex.json': { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: 'aeroindex', data: { fields: ['icao', 'name', 'lat', 'lon'], rows: [] } },
+        'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: { meta: 1 } } } },
+        'proc/2026-10-29/index.json': { aerodromes: { LFRS: { status: 'official' } } },
+        'route/index.json': { rad: ['2026-10-29'], fra: [], at: '2026-11-01T00:00:00Z' },
+        'sia/vfr/index.json': { generatedAt: '2026-11-02T00:00:00Z', aerodromes: [{ ad: 'LFRS' }] },
+        'AircraftDB/aircraft_db.json': { updated_at: '2026-10-01', types: { A320: {} } }
+      };
+      const counts = {}, watchers = {};
+      const reader = { read: async p => { counts[p] = (counts[p] || 0) + 1; return p in files ? { value: structuredClone(files[p]), rev: 'r' } : null; },
+        list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: (prefix, fn) => { (watchers[prefix] ||= []).push(fn); return () => {}; } };
+      const db = AeroDB.create({ reader, lnmperf: false, now: () => day });
+      const reads = () => Object.entries(counts).filter(([p]) => /^(sia\\/vfr\\/index|route\\/index|proc\\/[^/]+\\/index|sia\\/base\\/fr\\/[^/]+\\/meta|AircraftDB\\/aircraft_db)/.test(p)).map(([p, n]) => p + ':' + n).sort();
+      const reset = () => { for (const k of Object.keys(counts)) delete counts[k]; };
+      await db.zones().catch(() => null); // the listing is not the subject
+      reset();
+      const out = {};
+      // four calls together (the page opening), then one after the other
+      const four = await Promise.all([db.publication(), db.publication(), db.publication(), db.publication()]);
+      const later = await db.publication();
+      out.together = reads();
+      out.same = JSON.stringify(four[0]) === JSON.stringify(four[3]) && JSON.stringify(four[0]) === JSON.stringify(later);
+      out.answer = JSON.parse(JSON.stringify([Object.keys(four[0].base), four[0].proc.inForce, four[0].route.rad, four[0].vfr.count, four[0].aircraft.files]));
+      // a copy each time
+      four[0].base.fr.inForce = 'changed by the caller'; four[0].route.rad.push('x');
+      const again = await db.publication();
+      out.copy = [again.base.fr.inForce, again.route.rad];
+      out.afterCopy = reads();
+      // a change is announced: each family drops the answer and the next question reads again
+      const drops = {};
+      for (const [name, prefix, path] of [['base', 'sia/base/', 'sia/base/fr/2026-10-29/meta.json'], ['proc', 'proc/', 'proc/2026-10-29/index.json'], ['route', 'route/', 'route/index.json'], ['vfr', 'sia/vfr/', 'sia/vfr/index.json'], ['aircraft', 'AircraftDB/', 'AircraftDB/aircraft_db.json']]) {
+        files[path] = path.endsWith('index.json') && prefix === 'route/' ? { rad: ['2026-10-29', '2026-11-26'], fra: [], at: '2026-11-01T00:00:00Z' } : files[path];
+        reset();
+        for (const fn of watchers[prefix] || []) await fn([path]);
+        await db.publication();
+        drops[name] = [(watchers[prefix] || []).length > 0, reads().length > 0];
+      }
+      out.drops = drops;
+      out.route = (await db.publication()).route.rad;
+      // refresh()
+      reset(); db.refresh(); await db.publication(); out.refresh = reads().length > 0;
+      // a read that misses its bound: not kept (the next call reads again)
+      let db2late = false;
+      const db2 = AeroDB.create({ reader: { ...reader, read: async p => { counts[p] = (counts[p] || 0) + 1; if (p === 'sia/vfr/index.json' && !db2late) await new Promise(r => setTimeout(r, 400)); return p in files ? { value: structuredClone(files[p]), rev: 'r' } : null; } }, lnmperf: false, now: () => day, readWait: 60 });
+      await db2.zones().catch(() => null);
+      reset();
+      const first = await db2.publication(); db2late = true;
+      const second = await db2.publication();
+      out.late = [first.vfr, second.vfr?.count];
+      return out;
+    }""")
+    c.eq(r['together'], ['AircraftDB/aircraft_db.json:1', 'proc/2026-10-29/index.json:1', 'route/index.json:1', 'sia/base/fr/2026-10-29/meta.json:1', 'sia/vfr/index.json:1'], 'five calls (four at once, one after): every file is read ONCE', what='once')
+    c.ok(r['same'], '', 'the five answers are the same')
+    c.eq(r['answer'], [['fr'], '2026-10-29', ['2026-10-29'], 1, 1], 'and the answer is whole: the zone, the cycle in force of the procedures, the RAD, one VFR aerodrome, one aircraft file', what='answer')
+    c.eq(r['copy'], ['2026-10-29', ['2026-10-29']], 'a copy each time: what a caller changes in its answer is not seen by the next one', what='copy')
+    c.eq(r['afterCopy'], r['together'], 'and that question read nothing more', what='no read')
+    c.eq(r['drops'], {k: [True, True] for k in ('base', 'proc', 'route', 'vfr', 'aircraft')}, 'a change announced under the base, the procedures, route/, sia/vfr/ and AircraftDB/ (there is a watcher on each) drops the answer: the next question reads again', what='drops')
+    c.eq(r['route'], ['2026-10-29', '2026-11-26'], 'and sees the new file', what='route')
+    c.ok(r['refresh'], '', 'refresh() drops it too')
+    c.eq(r['late'][1], 1, 'a read that missed its bound is not kept: the next call reads again and finds the file', what='late')
