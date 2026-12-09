@@ -2906,6 +2906,13 @@
       },
       /** SOG-0849 : les zones d'écopage de l'ordre d'opérations national, lues au poste (scoop.js ; INTEGRATION) : `{ ok: true, sites, counts, … }` ou `{ ok: false, reason }`. */
       scoopZones: o => loadOwn('scoop.js', 'AeroDBScoop').then(() => window.AeroDBScoop.zones(launcher, o)),
+      /** SOG-0882 : les corrections manuelles de la base des types (references/aircraft_overrides.json ; overrides.js ; INTEGRATION) : { read, setAlias, removeAlias, setRecord, removeRecord, check, lookup }. */
+      overrides: () => loadOwn('overrides.js', 'AeroDBOverrides').then(() => window.AeroDBOverrides.create({
+        read,
+        put: reader.put?.bind(reader),
+        aircraft,
+        now
+      })),
       /** Les contours des zones (shared/carto/aero_zones_geo.js, chargé une fois à la première demande) : { <zone>: { name:
        *  [fr, en, de, es], rings: [[[lon, lat], …]], box: [w, s, e, n] } }, gelés ; la carte des zones du module Données,
        *  bientôt le fond uni de la Carte (frame/aerodb/INTEGRATION.md). */
@@ -3924,6 +3931,12 @@
     }, {
       prefix: 'aircraft/sheets/',
       merge: (b, l, r) => window.AeroDBRegistry ? window.AeroDBRegistry.mergeSheets(b, l, r) : {
+        value: l,
+        lost: r
+      }
+    }, {
+      prefix: 'references/aircraft_overrides.json',
+      merge: (b, l, r) => window.AeroDBOverrides ? window.AeroDBOverrides.merge(b, l, r) : {
         value: l,
         lost: r
       }
