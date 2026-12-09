@@ -5955,3 +5955,9 @@ Publisher cache persistence follows validation, is confined before directory cre
 - `pdf_vac_child.py` returns reduced rows (no source, no PDF coordinate, no path) and closed unread reasons; `aero_chart_local.py` revalidates field by field and keeps `circuitReading` in the read record (a read without it is read once more). Accepted: epoch 1, `published_final_turn_glyph`, status `check`, the hash and the page of the read, at most 32 rows.
 - **No verdict yet:** the rows are the reader's attributes; `vacCircuits` (lot (b)) turns them into per-runway verdicts and serves `absent` only when the reader proves it (FORMAT-VAC.md, a to f). Two rows of a runway are `two-hands`.
 - Replayed here on the author's invented PDF through the real child: two rows (MG and MD) on one runway, revalidated by the parent. No real VAC was read.
+
+## 9 December 2026 — SOG-0855 route (B) lot (b): `base/charts { action: 'circuits' }` and `aerodb.vacCircuits` (tools/ then frame/aerodb; cases K1576, K1577)
+
+- **A fourth read-only action of `base/charts`** (the relay's yes: no new verb): the rows of lot (a) read back from the file of local sources, with the file's cycle, its hash, the pages read and the unread reasons; `not-read | obsolete | unreadable` as closed reasons. Nothing is read from a PDF.
+- **The verdict is computed in the page, not by the launcher**, from the rows only: MG, MD, both (`two-hands`), and `unread` for a runway without a row and for every runway when the reader says `ambiguous-turn-association`. **`absent` is never computed** (the user: « l'absence se prouve »; Sécurisation's case: a runway without a row is never served as absence).
+- `aerodb.js` is at its ceiling (4047 lines, I65): the new method (4 lines) is paid by a rewrap of the long comment of `chartUrl` (11 lines to 8, the content unchanged, the detail being in the SPEC).
