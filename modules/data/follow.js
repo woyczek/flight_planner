@@ -216,12 +216,18 @@ const opEntry = (set, verb, out, final, seconds) => M.setEntry(set, verb, {
 async function endBuild(final, live, seconds, set = 'base') {
   const out = M.setOutcome(set, 'build', final).out,
     sm = summary(out, set);
-  return finishOp(set, 'build', out, live, {
+  await finishOp(set, 'build', out, live, {
     sm,
     note: [sm.text, ...(sm.notes || [])],
     entry: opEntry(set, 'build', out, final, seconds),
     at: endedAt(final)
   });
+  // SOG-0864 : des procédures construites sans la base SIA de leur cycle (proc/build : noBase) ; une notification par cycle, rien d'autre sur la page
+  if (live && !S.zop && set === 'proc')
+    for (const cycle of [...new Set((out.noBase || []).filter(b => b.unplaced > 0).map(b => b.cycle))]) S.ctx.notify(tt(TX.procNoBase, {
+      c: S.airac ? M.cycleName(S.airac, cycle) : cycle,
+      n: out.noBase.filter(b => b.cycle === cycle).reduce((a, b) => a + b.unplaced, 0)
+    }), 'warn');
 }
 /** Fin d'un téléchargement : le résumé, les sources manuelles et les lignes dans le panneau ; la notification dit aussi les fichiers hors synchronisation (journal : verbe « download »). */
 async function endFetch(final, live, seconds, set = 'base') {

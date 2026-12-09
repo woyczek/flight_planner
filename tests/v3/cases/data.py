@@ -17201,3 +17201,25 @@ def l259(c):
     c.eq([pr[0], pr[1], norm(pr[2])], ['todo', 'reader-changed', norm(todo.replace('{w}', f'{lf} : {SS("reader-changed")} ; {us} : {SS("base-came")}'))],
          'Procédures: to do, with the two reasons in words, each under the name of its State (never the code)', what='proc line')
     c.check_errors()
+
+
+@case('L260', 'Données: the end of « Construire » for Procédures says, in ONE notification, that points in route stay unplaced when the State was built without the SIA base of its cycle (`noBase` of proc/build, SOG-0864)', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0864 (the ergonomist, 9 Dec 2026: « Base du cycle {c} absente : {n} point(s) en route non placé(s). Construisez la base, puis les procédures. », French only, debt SOG-0680): AeroDB 463a7e153 answers `noBase: { LF: { cycle, unplaced, aerodromes } }` when a State is built without the base of its cycle; nothing else on the page')
+def l260(c):
+    li = 0
+    _, cur, _, _ = _cycles()
+    cfg, _ = _fixture()
+    run1 = _sview('proc', 'build', 'states', {'LF': _zs('building', 1, 3)}, step='État LF', done=0, total=1, unit='states')
+    end1 = _sview('proc', 'build', 'states', {'LF': _zs('built', 3, 3)}, state='done', step='Terminé', done=1, total=1, unit='states',
+                  result={'ok': True, 'cycle': cur.isoformat(), 'built': {'LF': 12}, 'commits': {'LF': 'abc1234'}, 'failed': [],
+                          'noBase': {'LF': {'cycle': cur.isoformat(), 'unplaced': 14, 'aerodromes': 3}, 'ZZ<': {'cycle': cur.isoformat(), 'unplaced': 5, 'aerodromes': 1}}})
+    st = _launcher(c, [run1, run1, end1], verbs=BASE3 + PROC3)
+    _open(c, cfg)
+    _all_open(c)
+    c.tap('[data-set-panel=proc] [data-item=LF]')
+    c.tap('[data-set-panel=proc] [data-verb=build]')
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-build-result]')", timeout=15000, what='the end of the build of Procédures')
+    want = _trow('procNoBase', 'fr').replace('{c}', _name(cur)).replace('{n} point(s) en route non placé(s)', '14 points en route non placés')
+    c.eq(len(_notes_with(c, want)), 1, 'one notification: the cycle, the 14 points in route left unplaced (the entry of a State that is not a prefix is dropped), the gesture to do next', what='noBase note')
+    c.check_errors()
