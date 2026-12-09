@@ -17510,3 +17510,24 @@ def l268(c):
     c.eq(len(_notes_with(c, 'était illisible')) + len(_notes_with(c, 'gardé')), 0, 'no notification of the unreadable index nor of the kept files', what='no note')
     c.check_errors()
 
+
+@case('L271', 'Données: the warnings of a build of Procédures (`noBase`, `indexReset`, `kept`) stay written under « Dernière opération », under « Construction terminée », until the next operation — the same sentences as the notifications, which fade (SOG-0864, SOG-0866)', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False,
+      rule='The ergonomist (9 Dec 2026): a warning that says « Reconstruisez » cannot live a few seconds only: the same sentence stays written under « Dernière opération », under « Construction terminée (1 État) », until the next operation; it holds for indexReset, for « n terrains gardés d’une autre source… » and for noBase')
+def l271(c):
+    cur = _proc_build_end(c, lambda cy: {'noBase': {'LF': {'cycle': cy, 'unplaced': 14, 'aerodromes': 3}}, 'indexReset': {'LF': cy},
+                                         'kept': {'LF': {'count': 2, 'aerodromes': ['LFAA', 'LFEE'], 'sources': ['cifp', 'manual']}, 'LG': {'count': 3, 'aerodromes': ['EGAA'], 'sources': ['dfs']}}})
+    name = _name(cur)
+    want = ['Base du cycle ' + name + ' absente : 14 points en route non placés. Construisez la base, puis les procédures.',
+            'L’index des procédures du cycle ' + name + ' était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États.',
+            '5 terrains gardés d’une autre source, non remplacés par l’eAIP : voir le Journal.']
+    c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")   # the floating notifications are closed: only what the panel says is left
+    c.wait(500)
+    got = c.js("() => [...document.querySelectorAll('[data-set-panel=proc] [data-build-result] [data-proc-warn]')].map(e => e.textContent.replace(/\s+/g, ' ').trim())")
+    c.eq([norm(x) for x in got], [norm(x) for x in want], 'the three sentences are written in the result of the build, under « Dernière opération » (the notifications are closed)', what='kept written')
+    c.eq(c.js("() => document.querySelector('[data-set-panel=proc] [data-build-result] [data-proc-warn]').closest('[data-build-result]').textContent.includes('construction terminée')"), True, 'under the line « construction terminée »: the same block', what='under the line')
+    if c.width == 390:
+        c.js("document.querySelector('[data-set-panel=proc] [data-build-result] [data-proc-warn]').scrollIntoView({ block: 'center' })")
+        c.shot('L271_390.png')
+    c.check_errors()
+

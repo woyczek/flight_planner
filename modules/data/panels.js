@@ -452,6 +452,24 @@ export function summary(out, set = 'base') {
     notes: [tt(TX.vfrNoCommit)]
   } : sm;
 }
+/** Les avertissements du résultat d'une construction de Procédures, en phrases (la même source pour la notification de fin et pour les lignes sous « Dernière opération ») : `noBase` (SOG-0864, une par cycle), `indexReset` (SOG-0866,
+ *  une par cycle) et `kept` (SOG-0866, une, le total) ; [] sans ces champs. */
+export function procWarnings(out) {
+  const cyc = cycle => S.airac ? M.cycleName(S.airac, cycle) : cycle,
+    w = [];
+  for (const cycle of [...new Set((out.noBase || []).filter(b => b.unplaced > 0).map(b => b.cycle))]) w.push(tt(TX.procNoBase, {
+    c: cyc(cycle),
+    n: out.noBase.filter(b => b.cycle === cycle).reduce((a, b) => a + b.unplaced, 0)
+  }));
+  for (const cycle of [...new Set((out.indexReset || []).map(r => r.cycle))]) w.push(tt(TX.procIndexReset, {
+    c: cyc(cycle)
+  }));
+  const kept = (out.kept || []).reduce((a, k) => a + k.count, 0);
+  if (kept) w.push(tt(TX.procKept, {
+    n: kept
+  }));
+  return w;
+}
 /** Une part de phrase au singulier ou au pluriel : TX[key] = [[singulier], [pluriel]]. */
 const plural = (key, n) => tt(TX[key][n === 1 ? 0 : 1], {
   n
@@ -676,6 +694,7 @@ function resultHtml(panel = 'base', carded = false) {
   const blocked = set === 'base' && r.out.blocking?.length ? blockingHtml(r.out) : '';
   return `<div data-build-result data-result="${r.out.kind}">${resultHead(sm, r.at, r.out.kind)}${blocked}
     ${(sm.notes || []).map(n => `<p class="f-warn" data-line>${esc(n)}</p>`).join('')}
+    ${set === 'proc' ? procWarnings(r.out).map(n => `<p class="f-warn" data-line data-proc-warn>${esc(n)}</p>`).join('') : ''}
     ${sm.advice ? `<p class="f-muted" data-advice>${esc(tt(sm.advice))}</p>` : ''}
     ${failedHtml(r.out, set)}
     ${shown.length ? `<ul class="d-zl">${shown.map(z => zoneLineHtml(z, 'build', set)).join('')}</ul>` : ''}</div>`;
