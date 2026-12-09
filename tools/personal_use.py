@@ -12,7 +12,7 @@ import time
 
 FILE = ('local', 'personal_use.json')
 # SOG-0883 : les sources que la certification couvre (leurs identifiants du catalogue) : forme fermée, bornée
-SOURCE_ID = re.compile(r'^[a-z0-9_-]{1,40}$')
+SOURCE_ID = re.compile(r'[a-z0-9_-]{1,40}')
 SOURCES_MAX = 60
 
 
@@ -22,7 +22,7 @@ def sources_of(v):
         return None
     out = []
     for x in v:
-        if isinstance(x, str) and SOURCE_ID.match(x) and x not in out:
+        if isinstance(x, str) and SOURCE_ID.fullmatch(x) and x not in out:
             out.append(x)
     return out[:SOURCES_MAX]
 

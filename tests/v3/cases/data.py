@@ -17596,7 +17596,7 @@ def l276(c):
                                  {'certified': True, 'sources': [], 'x': 1}, {'certified': True, 'sources': [], 'migrated': True})], [None] * 6,
          'a list that is not a list, a list when unticked, more than sixty, another field, a migration with a list: refused', what='strict')
     c.eq(PU.check({'certified': False, 'sources': []}), {'certified': False, 'migrated': False, 'sources': []}, 'unticked with an empty list: allowed', what='untick')
-    c.eq(PU.sources_of(['nats', 'N A', 3, '../x', 'a' * 41, 'enaire']), ['nats', 'enaire'], 'only the identifiers of the permitted form are kept', what='form')
+    c.eq(PU.sources_of(['nats', 'N A', 3, '../x', 'a' * 41, 'sia\n', 'enaire']), ['nats', 'enaire'], 'only the identifiers of the permitted form are kept (sia followed by an end of line is not one: the dollar sign would have let it in)', what='form')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         c.eq(PU.read(td), {'certified': False, 'at': None}, 'no file: not certified, no list', what='none')
         PU.write(td, True)
