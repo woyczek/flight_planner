@@ -28,6 +28,12 @@ import {
   cardHtml
 } from './procs.js';
 import {
+  adChartsHtml
+} from './ad_charts.js'; // SOG-0850 : la section « Cartes » de la fiche
+import {
+  adLabel
+} from '../../frame/lib/adnames.js';
+import {
   covCard
 } from './coverage.js';
 import {
@@ -393,6 +399,7 @@ export function releaseAd() {
   if (!S.vfrPin) return;
   S.vfrPin = null;
   S.vfrCard = null;
+  S.adChartsUp = null;
   S.vfrZoomed = null;
   schedule();
 }
@@ -410,13 +417,17 @@ function showAdCard(icao) {
     base = baseVrpOf(icao),
     c = S.vfrCard;
   if (!c) return;
-  // en-tête : « LFBD : points de report VFR » (le nom du terrain va en infobulle de l'en-tête, il ferait tronquer le titre sur un téléphone)
-  const title = tt(TX.vfrTitle, {
-      ad: icao
+  // en-tête (SOG-0850, l'ergonome, 09/12) : « LFBD · Bordeaux-Mérignac », le code seul sans nom (la règle du nom partagée, adLabel) ; « Points de
+  // report VFR » devient un intertitre du contenu VFR (la fiche porte aussi les procédures et les cartes)
+  const name = adLabel({
+      icao,
+      name: c.name
     }),
-    label = tt(TX.vfrTitle, {
-      ad: [icao, c.name].filter(Boolean).join(' ')
-    }),
+    title = name ? tt(TX.adCardTitle, {
+      ad: icao,
+      n: name
+    }) : icao,
+    label = title,
     page = p => p ? ` <span class="f-muted">(${esc(tt(TX.vfrPage, { p }))})</span>` : '',
     pts = (l => c.focus ? [...l.filter(p => p.id === c.focus), ...l.filter(p => p.id !== c.focus)] : l)(reportPoints(icao)),
     heli = pts.some(p => MapsRender.vrpRotary(p.id)),
@@ -456,8 +467,15 @@ function showAdCard(icao) {
     }
   }
   // piste et procédures choisies dans Carburant pour ce terrain (départ ou arrivée du vol), avec « Changer » ; la Carte ne les écrit jamais
-  body = cardHtml(icao) + covCard(icao) + circuitLine(icao, v) + body;
+  // SOG-0850 : la section « Cartes » après les procédures choisies, avant la couverture et le contenu VFR, sous son intertitre
+  const charts = adChartsHtml(icao, refreshAdCard);
+  body = cardHtml(icao) + charts + covCard(icao) + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + circuitLine(icao, v) + body;
   openData('ad', `ad:${icao}`, title, () => body, label);
+  // sur un téléphone, la feuille monte pour montrer la section, une fois par terrain épinglé (le pilote peut la redescendre)
+  if (charts && S.adChartsUp !== icao && innerWidth < 1000 && innerHeight > innerWidth && S.sh?.pos === 'default') {
+    S.adChartsUp = icao;
+    S.sh.set('expanded', true);
+  }
 }
 /** VRP de la base que la surbrillance dessine (terrains montrés) : la couche des VRP ne les redessine pas. */
 export function vfrVrpIds() {

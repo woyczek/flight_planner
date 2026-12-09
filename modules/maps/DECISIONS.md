@@ -3962,3 +3962,25 @@ Case D366 (1280; invented):
 - **« AD-2.<OACI> » is not a title** (the ergonomist, 9 Dec, after D387): the index names the atlas VAC by its file; `indexTitle` ignores a title of
   that exact form for its aerodrome and the row keeps « Approche à vue (VAC) »; AeroDB makes up no title. A readable title of the index is still
   taken as is (D386, red on f3f66f390: « AD-2.LFRS »).
+
+## 9 December 2026 — « Cartes » on the aerodrome card, and its title (SOG-0850 lot 1; case D388)
+
+- **What**: the user's words « sur une fiche de terrain, les mêmes boutons que sur les fiches de dégagement, adep, adest. * cartes détaillées (parking,
+  adc, approches, vfr...) * cartes en surimpression. »; the mock-up version 2 (ebdc7a472) is the visual contract the ergonomist accepted; the title
+  « LFXA · {nom} » with « Points de report VFR » as a subheading is the ergonomist's addition of 9 Dec. `TX.vfrTitle` came from the recoding of the Map
+  (fb1a01f5e, 28 Oct), when the card showed only the VFR points; the card has had one rendering since (the procedures, the coverage, the VFR
+  content): the title changed everywhere, `vfrTitle` removed.
+- **One row, one markup**: `rowHtml` taken out of `chartsHtml` and shared; the reads of AeroDB (`ask`, `aerodromeChart`, `wordsOf`) exported from
+  `flight_charts.js`; « Cartes du vol » draws the same markup as before (its cases D380 to D387 unchanged).
+- **Choices left open by the mock-up, made here** (to be read by the ergonomist with the captures):
+  - the line of a fold « Cartes non calées » is not repeated in each fold when nothing at all is calibrated on the aerodrome: the line of the
+    aerodrome says it once (the mock-up shows the fold line with the VAC calibrated, the aerodrome line on a small aerodrome without folds);
+  - several records on one chart (two STARs printed together): one row, their names joined (« STAR — FOXTROT 1W, GOLF 1W »), the count of the fold
+    is the count of the rows;
+  - by runway, the runways in the order they appear in the records (the mock-up: 27, 09, 18), a chart of all runways under « Toutes » last;
+  - « Cartes pas encore lues. » stands above the rows that AeroDB still gives from the file of the aerodrome (the mock-up showed it alone); no line on
+    the calibration while the charts are not read.
+- **The phone**: the sheet goes to « expanded » once per pinned aerodrome when the section appears (the ergonomist's yes, 9 Dec), never again while
+  the same aerodrome stays pinned (the pilot can lower it).
+- **D388** plays the invented aerodrome LFXA end to end (AeroDB's answers invented: `chartUrl`, `chartPages`, `procedures`, `chartsLocal`,
+  `chartOriginal`), at 390 and 1280: red on cde6291ac (no section).

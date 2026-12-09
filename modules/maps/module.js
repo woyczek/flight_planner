@@ -120,6 +120,9 @@ import {
   chooseEvents
 } from './choose.js';
 import {
+  adChartsEvents
+} from './ad_charts.js'; // SOG-0850 : « Superposer » sur la fiche d'un terrain
+import {
   groundEvents,
   groundChanged
 } from './ground.js';
@@ -258,7 +261,7 @@ export async function mount(el, ctx) {
     toggleModes(false);
     if (m !== S.preset) setPreset(m);
   });
-  S.stops.push(missionEvents(), ...profileEvents(), ...weatherEvents(), chooseEvents(), groundEvents());
+  S.stops.push(missionEvents(), ...profileEvents(), ...weatherEvents(), chooseEvents(), groundEvents(), adChartsEvents());
   layersEvents();
   sheetEvents();
   // fond uni (sans MapLibre) : la boîte reçoit le survol et le toucher

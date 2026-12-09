@@ -9384,6 +9384,125 @@ def d387(c):
     c.check_errors()
 
 
+# SOG-0850: the charts of an invented aerodrome, as AeroDB answers them (chartUrl, chartPages, procedures, chartsLocal, chartOnly, chartOriginal), all
+# invented: LFXA, seven approaches (ILS 27 calibrated through the index of the pages), four SIDs (one chart each), five STARs (FOXTROT and GOLF on one chart)
+_D388_GEO = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'frame': 'bl', 'box': [100, 100, 500, 300],
+             'corners': [[-1.2, 46.1], [-0.2, 46.1], [-0.2, 46.7], [-1.2, 46.7]]}
+_D388_SET = r"""([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXA/';
+  const rec = (kind, name, rwy, chart) => ({ id: `LFXA.${kind}.${name.replace(/\W+/g, '')}.${rwy || 'ALL'}`, kind, name, runways: rwy ? [`RW${rwy}`] : [], chart });
+  const apps = o.apps.map(([n, r]) => rec('APP', n, r)),
+    sids = [['ALFA 1A', '27'], ['BRAVO 1A', '27'], ['ALFA 1B', '09'], ['BRAVO 1B', '09']].map(([n, r]) => rec('SID', n, r)),
+    stars = [['CHARLIE 2M', '', 'c'], ['DELTA 2M', '', 'd'], ['ECHO 2M', '', 'e'], ['FOXTROT 1W', '', 'fg'], ['GOLF 1W', '', 'fg']].map(([n, r, c]) => rec('STAR', n, r, c)),
+    recs = [...apps, ...sids, ...stars],
+    direct = { VAC: U + 'VAC.pdf', ADC: U + 'ADC.pdf', APDC: U + 'APDC.pdf' };
+  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXA' && direct[p.kind] ? direct[p.kind] : p.id && recs.some(r => r.id === p.id) ? U + (p.chart || p.id) + '.pdf' : null;
+    return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: p.kind === 'APDC' } : u };
+  const page = (sha, genres, title, geo) => ({ sha256: sha.repeat(64), page: 1, aerodrome: 'LFXA', genres, title, state: 'current', cycle: '2026-11-26', bytes: 1000, georef: geo });
+  const ils = apps.find(r => r.name === 'ILS RWY 27');
+  A.chartPages = async icao => icao !== 'LFXA' ? { state: 'paired' } : { state: 'ok', built: '2026-12-09T08:00:00Z',
+    pages: [page('a', ['VAC'], 'AD-2.LFXA', o.cal.includes('VAC') ? o.geo : null), page('b', ['ADC'], 'LFXA — CARTE D’AÉRODROME INVENTÉE', o.cal.includes('ADC') ? o.geo : null),
+      ...(ils ? [page('c', ['APP'], 'ILS RWY 27 — carte inventée', o.cal.includes('ILS') ? o.geo : null)] : [])],
+    procedures: ils ? { [ils.id]: { pages: [{ sha256: 'c'.repeat(64), page: 1, by: 'name' }], overlay: o.cal.includes('ILS') ? { sha256: 'c'.repeat(64), page: 1 } : null } } : {} };
+  A.procedures = async icao => icao === 'LFXA' ? recs.map(r => ({ ...r })) : [];
+  A.chartOnly = async () => [];
+  A.chartsLocal = async () => ({ state: 'ok', vac: o.vac, aerodromes: { LFXA: o.unread ? 'unread' : 'read' } });
+  A.chartOriginal = async () => ({ ok: false, error: 'busy' });
+  S.adCharts = null; S.laid = null; S.adChartsUp = null;
+  return true }"""
+_D388_APPS7 = [['ILS RWY 27', '27'], ['RNP RWY 27', '27'], ['LOC RWY 27', '27'], ['ILS RWY 09', '09'], ['RNP RWY 09', '09'], ['VOR RWY 09', '09'], ['NDB RWY 09', '09']]
+_D388_APPS10 = [['ILS RWY 27', '27'], ['RNP RWY 27', '27'], ['ILS RWY 09', '09'], ['LOC RWY 27', '27'], ['RNP RWY 09', '09'], ['VOR RWY 18', '18'], ['VOR RWY 27', '27'],
+                ['VOR RWY 09', '09'], ['NDB RWY 09', '09'], ['RNP RWY 18', '18']]
+# what the card shows: its title, the order of its parts, the section (head lines, direct rows, folds with their rows or runway headings, the lines)
+_D388_CARD = r"""() => { const S = window.__mp.S, b = S.dbodyEl, sec = b.querySelector('[data-ad-charts]'), T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+  const row = li => li.classList.contains('mp-fl-rwy') ? ['#', T(li)] : [li.dataset.chartKind, T(li.querySelector('.mp-fl-t')), li.querySelector('.mp-fl-open')?.getAttribute('href') || null, T(li.querySelector('[data-lay]'))];
+  return { title: S.dtitle, order: [...b.children].map(e => e.matches('[data-ad-charts]') ? 'charts' : e.matches('.mp-vfr-h') ? 'vfr:' + T(e) : e.matches('.mp-ad-proc') ? 'proc' : null).filter(Boolean),
+    sec: sec ? { h: T(sec.querySelector('h3')), vac0: T(sec.querySelector('[data-charts-vac-absent]')), unread: T(sec.querySelector('[data-charts-unread]')),
+      direct: [...sec.querySelectorAll(':scope > ul > li')].map(row),
+      folds: [...sec.querySelectorAll(':scope > details')].map(d => [d.dataset.fold, T(d.querySelector('summary')), d.open, [...d.querySelectorAll('li')].map(row), T(d.querySelector('[data-fold-nolay]'))]),
+      nolay: [...sec.querySelectorAll('[data-nolay]')].map(T) } : null } }"""
+_D388_PIN = "async () => { (await import('/modules/maps/vfr.js')).pinAd({ icao: 'LFXA', name: 'GRAND TERRAIN INVENTÉ', lat: 46.40, lon: -0.70 }); return true }"
+
+
+def _d388_card(c, o):
+    """The invented answers, then LFXA pinned; waits for its section (or for its card when none is expected)."""
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_D388_SET, [o])
+    c.js(_D388_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && (!!window.__mp.S.adCharts?.data)", timeout=15000, what='the card of LFXA and its charts read (red before: no section)')
+    c.wait(300)
+    return c.js(_D388_CARD)
+
+
+def _d388_rows(kind, names):
+    return [[kind, n] for n in names]
+
+
+@case('D388', 'SOG-0850 lot 1: the section « Cartes » of the aerodrome card — the direct rows VAC, ADC, APDC, the closed folds « Approches · 7 », « Départs · 4 », « Arrivées · 4 » (two STARs on one chart: one row), « Superposer » for a calibrated page; more than seven approaches by runway; the lines « rien à superposer », « non calées », « pas encore lues », the VAC head line; the title « LFXA · Grand Terrain Inventé », « Points de report VFR » as a subheading; on a phone the sheet pulled up', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="SOG-0850 (the user: « sur une fiche de terrain, les mêmes boutons que sur les fiches de dégagement, adep, adest. * cartes détaillées (parking, adc, approches, vfr...) * cartes "
+           "en surimpression. »; the mock-up version 2, ebdc7a472, the visual contract accepted by the ergonomist on 9 Dec; the title: the ergonomist, 9 Dec)")
+def d388(c):
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))   # the bench's flight LFRS -> LFML: LFXA is neither its departure nor its arrival
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    # 1. the large aerodrome: VAC, ADC and the ILS 27 calibrated
+    m = _d388_card(c, {'apps': _D388_APPS7, 'cal': ['VAC', 'ADC', 'ILS'], 'geo': _D388_GEO, 'vac': 3, 'unread': False})
+    U = 'https://charts.invalid/LFXA/'
+    c.eq([m['title'], m['order']], ['LFXA · Grand Terrain Inventé', ['charts', 'vfr:Points de report VFR']],
+         'the title: the code and the name (the shared rule of the name); the section before the VFR content and its subheading', what='title')
+    c.eq(m['sec']['h'], 'Cartes', 'the section', what='section')
+    c.eq(m['sec']['direct'], [['VAC', 'Approche à vue (VAC)', U + 'VAC.pdf', 'Superposer'], ['ADC', 'LFXA — CARTE D’AÉRODROME INVENTÉE', U + 'ADC.pdf', 'Superposer'],
+                              ['APDC', 'Stationnement (APDC) périmé · cycle du 26/11/2026', U + 'APDC.pdf', None]],
+         'the direct rows in the order VAC, ADC, GMC, APDC, only those that exist (no GMC); the index title « AD-2.LFXA » is not a title; « Superposer » for a calibrated page; an old cycle shown and marked', what='direct')
+    folds = [[k, h, o, len(r), x] for k, h, o, r, x in m['sec']['folds']]
+    c.eq(folds, [['app', 'Approches · 7', False, 7, None], ['sid', 'Départs · 4', False, 4, 'Cartes non calées : pas de surimpression.'],
+                 ['star', 'Arrivées · 4', False, 4, 'Cartes non calées : pas de surimpression.']],
+         'three closed folds with their count; FOXTROT and GOLF on one chart: one row; a fold none of whose pages is calibrated says so at its bottom (the aerodrome has calibrated charts)', what='folds')
+    app, sid, star = (m['sec']['folds'][i][3] for i in range(3))
+    c.eq(app[0], ['APP', 'ILS RWY 27 — carte inventée', U + 'LFXA.APP.ILSRWY27.27.pdf', 'Superposer'], 'the approach linked to its page: its index title and « Superposer »', what='ILS 27')
+    c.eq([r[1] for r in app[1:]], ['Approche RNP RWY 27', 'Approche LOC RWY 27', 'Approche ILS RWY 09', 'Approche RNP RWY 09', 'Approche VOR RWY 09', 'Approche NDB RWY 09'],
+         'seven or fewer: the plain list, in the order of the records, the words of the kind without an index title', what='approaches')
+    c.eq([r[1] for r in sid], ['SID RWY 27 — ALFA 1A', 'SID RWY 27 — BRAVO 1A', 'SID RWY 09 — ALFA 1B', 'SID RWY 09 — BRAVO 1B'], 'the SIDs', what='SID')
+    c.eq([r[1] for r in star], ['STAR — CHARLIE 2M', 'STAR — DELTA 2M', 'STAR — ECHO 2M', 'STAR — FOXTROT 1W, GOLF 1W'], 'two STARs on one chart: one row, both names', what='STAR')
+    c.eq([m['sec']['nolay'], m['sec']['vac0'], m['sec']['unread']], [[], None, None], 'calibrated charts, the atlas here, the charts read: none of the lines', what='no line')
+    if c.width < 1000:
+        c.eq(c.js("() => window.__mp.S.sh.pos"), 'expanded', 'on a phone the sheet of the card is pulled up to show the section (the ergonomist, 9 Dec)', what='sheet')
+        c.js("() => { document.querySelector('[data-ad-charts]').scrollIntoView({ block: 'start' }); return true }")
+        c.wait(300)
+        c.shot(f'D388_standard_{c.width}_fr_cartes_terrain.png')
+    # 2. « Superposer » on the card: the chart laid (the one laid chart of the Map), the row says « Retirer »
+    got = c.js("() => { const b = document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]'); b.click(); return window.__mp.S.laid?.title || null }")
+    c.eq(got, 'Approche à vue (VAC)', 'a tap on « Superposer » of the card lays its chart', what='lay')
+    c.until("() => document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]')?.textContent === 'Retirer' || !window.__mp.S.laid", timeout=5000, what='the row redrawn')
+    c.js("async () => { (await import('/modules/maps/chart_overlay.js')).unlay(); return true }")
+    # 3. more than seven approaches: by runway, in the order the runways appear
+    m = _d388_card(c, {'apps': _D388_APPS10, 'cal': ['VAC', 'ADC', 'ILS'], 'geo': _D388_GEO, 'vac': 3, 'unread': False})
+    k, h, o, rows, x = m['sec']['folds'][0]
+    c.eq([h, [r[1] for r in rows]], ['Approches · 10', ['Piste 27', 'ILS RWY 27 — carte inventée', 'Approche RNP RWY 27', 'Approche LOC RWY 27', 'Approche VOR RWY 27',
+                                                        'Piste 09', 'Approche ILS RWY 09', 'Approche RNP RWY 09', 'Approche VOR RWY 09', 'Approche NDB RWY 09',
+                                                        'Piste 18', 'Approche VOR RWY 18', 'Approche RNP RWY 18']],
+         'more than seven: sorted by runway, a heading « Piste 27 » per group, the runways in the order they appear', what='by runway')
+    if c.width < 1000:
+        c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-fold=app]'); d.open = true; d.scrollIntoView({ block: 'start' }); return true }")
+        c.wait(300)
+        c.shot(f'D388_standard_{c.width}_fr_approches_par_piste.png')
+    # 4. nothing calibrated on the aerodrome: the line once, at the bottom of the section; no line in the folds
+    m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False})
+    c.eq([m['sec']['nolay'], [f[4] for f in m['sec']['folds']], any(r[3] for r in m['sec']['direct'])],
+         [['Aucune carte de ce terrain n’est calée : rien à superposer.'], [None, None, None], False],
+         'no calibrated chart: one line for the aerodrome (not repeated in each fold), no « Superposer »', what='nothing calibrated')
+    # 5. charts on the disk not read yet: « pas encore lues », and nothing said of the calibration; the atlas absent: the VAC head line
+    m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 0, 'unread': True})
+    c.eq([m['sec']['unread'], m['sec']['vac0'], m['sec']['nolay'], [f[4] for f in m['sec']['folds']]],
+         ['Cartes pas encore lues.', 'Cartes VAC absentes de ce poste : à télécharger dans Données.', [], [None, None, None]],
+         'not read yet: AeroDB\'s « pas encore lues », never « aucune carte », and no word on the calibration; the atlas absent: the head line of « Cartes du vol »', what='unread')
+    c.check_errors()
+
+
 @case('D235', 'A tap or a click on a row of the « Proposed routes » window chooses that route (shows it, like a tap on its trace): the row becomes the shown one, its trace thick, its detail written — with a mouse, and with a finger', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False,
       rule='SOG-0348 (the user, 14 Nov, accepting SOG-0224 with a reserve: « sur la vue carte, on ne peut toujours pas choisir autrement qu’en cliquant le tracé sur la carte, pas sur la légende. Le survol fonctionne, mais pas le toucher/clic »)')
