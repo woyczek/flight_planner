@@ -3040,3 +3040,14 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   line ceiling (I65), it keeps the texts, the proposal and three one-line wrappers.
 - **Cases**: F414 (an aeroplane; the type alone first, then the real sheet: the bench keeps a seeded sheet across the opens of one case) and
   F415 (a helicopter, the EC35 classified « H2T » by an invented base of types), both red on ca029bfc9 (the list stays empty).
+
+## 9 December 2026 — « Lire les routes NAT » refused by a launcher older than its files (SOG-0833; case F416)
+
+- **What**: the launcher now refuses a build when its files changed since it started (409 `code-changed`); AeroDB 429ec5a73 passes `reason` in the
+  answer of `natEnsure` (`{ busy: true, reason: 'code-changed' }`). Read as « busy », the gesture said « Le poste est occupé… » and put the reading
+  on hold: it would have started again and again, the launcher staying older than its files. Now the pilot's gesture says the sentence of Données
+  (BUGS 182de1f0b, `TX.refused['code-changed']`, taken word for word in four languages: `route_refused.js`, `TX.codeChanged`), « Le lanceur de ce
+  poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez. », and asks nothing again; the automatic reading of the
+  opening (`natAuto`) says nothing, as before. A 409 « another operation runs » (`busy` without `reason`) is unchanged (F336).
+- **Where**: `natRead` (the guard right after the answer, the outcome `cc`), `natLine` (its sentence). The answer is simulated in the case; the
+  branch does not hold 429ec5a73.

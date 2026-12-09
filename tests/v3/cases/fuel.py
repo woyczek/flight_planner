@@ -12756,6 +12756,48 @@ def f336(c):
 
 
 
+_CODE_CHANGED = 'Le lanceur de ce poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez.'
+
+
+@case('F416', '« Lire les routes NAT du jour » refused by a launcher older than its files (409 « code-changed »): the sentence of Données, '
+      '« Le lanceur de ce poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez. », never « En attente… », '
+      'never asked again; the automatic reading at the opening says nothing', 'F', tags=('fuel', 'aerodb'), designs=('standard',),
+      screens=False, langs4=False,
+      rule='SOG-0833 (the relay, 9 Dec: the launcher refuses a build when its files changed since it started, 409 `code-changed`; AeroDB '
+      '429ec5a73 passes `reason` in the answer of natEnsure, `{ busy: true, reason: \'code-changed\' }`; a 409 « another operation runs » '
+      'stays `busy` without `reason`); the sentence of BUGS 182de1f0b (TX.refused[\'code-changed\'] of modules/data), word for word; the answer '
+      'simulated (stub), a fake launcher')
+def f416(c):
+    c.page.add_init_script(_NAT_STUB)
+    st = _route_launcher(c, ['route/compute'])
+    c.open('fuel', docs=_nat_flight())
+    to_step(c, 1)
+    L = f'{FUEL} [data-natline]'
+    c.until(f"!!document.querySelector('{L}:not([hidden]) [data-do=natread]')", timeout=15000, what='the NAT line with its gesture')
+    norm_js = "(t) => (t || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()"
+    # the automatic reading of the opening (natAuto) answered « code-changed »: nothing said
+    c.until("window.__nat.go !== null", timeout=8000, what='the automatic reading asked at the opening')
+    c.js("() => window.__nat.go({ ...window.__nat.st, refreshed: false, busy: true, reason: 'code-changed' })")
+    c.wait(800)
+    c.eq([c.count(f'{L} [data-natfail]'), _CODE_CHANGED in c.js(f"() => ({norm_js})(document.querySelector('{L}').textContent)")], [0, False],
+         'the automatic reading refused: the line says nothing of it', what='auto silent')
+    # the pilot's gesture refused « code-changed »: the sentence, no « En attente », never asked again even once the station is free
+    st['busy'] = True
+    c.tap(f'{L} [data-do="natread"]')
+    c.until("window.__nat.go !== null", timeout=8000, what='natEnsure asked by the gesture')
+    n0 = c.js('window.__nat.asks')
+    c.js("() => window.__nat.go({ ...window.__nat.st, refreshed: false, busy: true, reason: 'code-changed' })")
+    c.until(f"() => !!document.querySelector('{L} [data-natfail]')", timeout=5000, what='the refusal said')
+    c.eq(c.js(f"() => [document.querySelector('{L} [data-natfail]').dataset.natfail, ({norm_js})(document.querySelector('{L} [data-natfail]').textContent)]"),
+         ['cc', _CODE_CHANGED], 'the sentence of Données in the NAT line (red before: the busy sentence and the reading put on hold)', what='said')
+    st['busy'] = False
+    c.wait(3000)
+    c.eq([c.js('window.__nat.asks') - n0, c.js("() => (window.__notes || []).some(n => n.includes('En attente'))")], [0, False],
+         'never asked again, no « En attente » note: the pilot restarts the launcher, then starts again', what='no retry')
+    c.js(f"document.querySelector('{L}').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F416_{c.design}_390_{c.lang}_lanceur_ancien.png')
+
+
 @case('F337', 'Route: a text rebuilt from the points never loses a word the points do not know — coordinates typed and not yet read, a '
       'name the base does not place: they stay written, with their « DCT »; only a point the pilot removed goes; on the screen, a level set '
       'in the list of points right after the route is typed keeps both coordinates in the text, the points and the flight', 'F',

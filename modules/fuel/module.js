@@ -4997,7 +4997,8 @@ async function natLine() {
   // SOG-0372 (a) : une lecture qui n'a pas rendu de routes valides le dit, avec sa raison, jusqu'à la suivante
   // SOG-0413 : le résultat d'une relecture forcée reste dit (ajoutées, rien de nouveau, trop tôt), même avec des routes valides
   const out = fresh && !s.natOut?.forced ? null : s.natOut,
-    why = !out ? '' : out.why === 'busy' ? out.said || tt(TX.natBusyL) : out.why === 'retry' ? tt(TX.natRetry, {
+    why = !out ? '' : out.why === 'cc' ? tt(RF.TX.codeChanged) : out.why === 'busy' ? out.said || tt(TX.natBusyL) : out.why === 'retry' ?
+    tt(TX.natRetry, {
       t: hm(out.t)
     }) : out.why === 'soon' ? tt(TX.natSoon, {
       t: zTime(out.t)
@@ -5140,6 +5141,11 @@ async function natRead(force = false) {
   } : undefined)).catch(() => null);
   s.natBusy = false;
   if (gone(s)) return;
+  // SOG-0833 : un lanceur plus ancien que ses fichiers (« code-changed ») : sa phrase, jamais « En attente… » ni une relance
+  if (r?.busy && r.reason === 'code-changed') return (s.natOut = {
+    why: 'cc',
+    forced: true
+  }, natLine());
   // SOG-0658 : le poste occupé — la phrase du cadre, la relecture attend et part seule
   const said = r?.busy ? RF.waitFree(s.ctx.launcher, r, tt(RF.TX.waitNat), () => natRead(force)) : '';
   if (force) {

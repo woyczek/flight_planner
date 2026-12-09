@@ -9,6 +9,13 @@
 //   la demande mise en attente.
 
 export const TX = {
+  // SOG-0833 : un lanceur plus ancien que ses fichiers sur le disque (409 « code-changed ») — la phrase de Données (TX.refused['code-changed'],
+  // 182de1f0b), mot pour mot dans les quatre langues
+  codeChanged: ['Le lanceur de ce poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez.',
+    'This workstation’s launcher is older than its files on the disk: restart it, then start again.',
+    'Der Starter dieses Rechners ist älter als seine Dateien auf dem Datenträger: starten Sie ihn neu und beginnen Sie dann erneut.',
+    'El lanzador de este equipo es más antiguo que sus archivos en el disco: reinícielo y vuelva a empezar.'
+  ],
   // SOG-0658 (l'ergonome) : la demande qu'un poste occupé met en attente, son libellé dans « En attente : {libellé} » (le cadre) ; français
   // seul (SOG-0680)
   waitCompute: ['Calcul de la route'],
