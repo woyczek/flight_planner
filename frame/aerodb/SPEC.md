@@ -503,7 +503,7 @@ Inputs are bounded to 4,000,000 compact JSON characters, 300 reporting-point bin
   `reference`; the cycle is picked like the base's: the latest in force from the reader's listing, otherwise the first
   recent AIRAC cycle whose file reads), and `proc-seen/<ICAO>.json` (what the user's own OFPs contained, written by
   `rememberOfp`, synchronised with the private data repository, newest record of an id wins).
-- **Aerodrome file**: { `schema: 1`, `icao`, `cycle`, `updated_at`, `procedures` [ procedure ], `runways?` [ { `id`, `lat`,
+- **Aerodrome file**: { `schema: 1`, `icao`, `cycle`, `updated_at`, `reader?` (SOG-0864: the stamp of the reader that wrote the file — `{ name: 'proc_sia' | 'proc_cifp', version, base?: { cycle, points } | null (the SIA base read for the en-route points; null: none), unplaced? (en-route points left without a position) }`; the version is defined once in the reader, `proc_sia.READER`, `proc_cifp.READER`, and rises at each change of RESULT), `procedures` [ procedure ], `runways?` [ { `id`, `lat`,
   `lon` (threshold), `elev` (ft), `qfu` (magnetic bearing), `displaced` (ft), `length`, `width`, `source` } ] (when the source
   gives them: the FAA CIFP's runway records; the SIA eAIP's section AD 2.12 gives the same fields plus `true` (true bearing), and
   `dthr`: `null` or the displaced threshold itself, `{ lat, lon, elev }`, `displaced` being the THR → DTHR distance in ft as for the CIFP), `point_merge?` [ { `name` (the entry fix of the arc, e.g. `BIBAX`),

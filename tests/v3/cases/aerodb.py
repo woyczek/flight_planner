@@ -10191,7 +10191,7 @@ def k232(c):
         r = run('LF', 'K')
         c.eq({k: [v['state'], v['cached'], [x['code'] for x in v['reasons']]] for k, v in r['states'].items()}, {'LF': ['missing', {'state': 'present', 'files': 2}, ['not-built']], 'K': ['missing', {'state': 'present', 'files': 1}, ['not-built']]},
              'the caches are there (two aerodromes of the eAIP, the CIFP zip), nothing built: « not-built », not « not-fetched »', what='cached')
-        idx = lambda cycle, ids: ((data / 'proc' / cycle).mkdir(parents=True, exist_ok=True), (data / 'proc' / cycle / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': cycle, 'aerodromes': {i: {'status': 'official'} for i in ids}}), encoding='utf-8'))
+        idx = lambda cycle, ids: ((data / 'proc' / cycle).mkdir(parents=True, exist_ok=True), (data / 'proc' / cycle / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': cycle, 'aerodromes': {i: {'status': 'official', 'reader': 1} for i in ids}}), encoding='utf-8'))      # SOG-0864: entries carry the stamp of their reader (K1585 has the cases of the guard)
         idx('2026-10-01', ['LFBD', 'K01', '00R'])
         idx('2026-11-26', ['LFBD', 'LFPO', 'KSEA'])         # a cycle to come: never taken
         r = run('LF', 'K')
@@ -28612,7 +28612,7 @@ def k1538(c):
             data = Path(td) / 'data'
             built = data / 'proc' / '2026-11-26'
             built.mkdir(parents=True)
-            (built / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': '2026-11-26', 'aerodromes': {'LFZK': {'SID': 1, 'STAR': 0, 'APP': 1}, 'KJFK': {'SID': 2}}}), encoding='utf-8')
+            (built / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': '2026-11-26', 'aerodromes': {'LFZK': {'SID': 1, 'STAR': 0, 'APP': 1, 'reader': 1}, 'KJFK': {'SID': 2, 'reader': 1}}}), encoding='utf-8')      # SOG-0864: stamped entries (an unstamped index is stale, K1585)
             sia = data / 'local' / 'sources' / 'sia' / '2026-11-26'
             sia.mkdir(parents=True)
             (sia / 'XML_SIA_2026-11-26.xml').write_text('<SiaExport/>', encoding='utf-8')      # the base of the zone, taken from the SIA export zip
@@ -29132,3 +29132,88 @@ def k1582(c):
         if re.search(r'date\(\s*2024\s*,\s*1\s*,\s*25\s*\)', text):
             own.append(rel)
     c.eq(own, ['tools/proc_cifp.py', 'tools/proc_layouts.py'], 'the files that still build the AIRAC origin themselves: the CIFP and the layouts (a cycle by its number, not the one in force)', what='no calendar of its own')
+
+
+@case('K1585', "Procedures stamped by their reader (SOG-0864; A5, A3, B6, B7 of the constat SOG-0862): each `proc/<cycle>/<ICAO>.json` and each entry of the index carries the version of the reader (`proc_sia.READER`, `proc_cifp.READER`, one definition each) "
+      "and the base it read (`base`: its cycle, or null; `unplaced`: the en-route points left without a position); a build WITHOUT the base of the cycle says so (a warning in the file, `noBase` in the result, a line of the journal) instead of staying silent; "
+      "the « up to date » guard compares the stamps: an entry without stamp or of an older reader is `reader-changed`, a build made without a base that is on the disk now is `base-came`: a fix of the reader rebuilds",
+      'K', tags=('procedure-readers',), static=True,
+      rule="The ergonomist (9 Dec 2026, through the relay, card SOG-0864): « Les sorties sont estampillées (version du lecteur, base lue) ; la garde « à jour » compare cette estampille, si bien qu'un correctif reconstruit ; un point non placé faute de base est DIT »")
+def k1585(c):
+    import importlib
+    import json
+    import tempfile
+    from pathlib import Path
+    P, fx, rows = _eaip(c)
+    S, R, RJ = importlib.import_module('proc_sia'), importlib.import_module('regen.proc'), importlib.import_module('regen_jobs')
+    names = _eaip_names(c, 'LFPO', 'AD_2_LFPO_DATA_*')
+    files = [n + '.pdf' for n in names]
+    CY = '2026-10-29'
+
+    def build(resolve):
+        return P.build_aerodrome('LFPO', files, lambda n: rows(n.replace('.pdf', '')), 'https://example.org/AIRAC-' + CY, CY, resolve, None, None)
+    blind = build(None)
+    ids = sorted({q['id'] for p in blind['procedures'] for q in p['points'] if q['id'] and q['lat'] is None})
+    c.eq((blind['reader']['name'], blind['reader']['version'], blind['reader']['base']), ('proc_sia', S.READER['version'], None), 'a reading without the base says its reader, its version and « no base »', what='stamp blind')
+    c.ok(len(ids) > 0 and blind['reader']['unplaced'] == len(ids), (len(ids), blind['reader']), 'and how many en-route points it left without a position', what='unplaced')
+    c.ok(any(w.startswith('base SIA absente') and str(len(ids)) in w for w in blind['warnings']), blind['warnings'][-3:], 'and says it in its warnings: the same absent input is never a silent other output', what='warning')
+    entry = S.index_of({'LFPO': blind}, CY)['aerodromes']['LFPO']
+    c.eq((entry['reader'], entry['base']), (S.READER['version'], None), 'the entry of the index carries the version and the base', what='entry blind')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        folder = data / 'sia' / 'base' / 'fr' / CY
+        folder.mkdir(parents=True)
+        (folder / 'points.json').write_text(json.dumps({'data': [{'id': i, 'lat': 48.0 + k / 100, 'lon': 2.0} for k, i in enumerate(ids[:-1])]}), encoding='utf-8')
+        res = S.base_resolver(folder)
+        sighted = build(res)
+        c.eq((sighted['reader']['base'], sighted['reader']['unplaced']), ({'cycle': CY, 'points': len(ids) - 1}, 1), 'with the base: its cycle (the name of the folder read) and how many points it gave; the one the base does not know is counted', what='stamp sighted')
+        c.ok(not any(w.startswith('base SIA absente') for w in sighted['warnings']), sighted['warnings'][-3:], 'no « base absent » warning when the base was read', what='no warning')
+        c.eq(S.index_of({'LFPO': sighted}, CY)['aerodromes']['LFPO']['base'], CY, 'the entry of the index names the base read', what='entry sighted')
+        c.eq((res('NOPE'), res(ids[0])), (None, (48.0, 2.0)), 'the resolver is still called as a function: a position or None', what='resolver')
+        # the guard, by the stamps of the index
+        proc = data / 'proc' / CY
+        proc.mkdir(parents=True)
+        kept_cycle, R._cycle = R._cycle, (lambda d: CY)
+        write = lambda lf, k=None: (proc / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': CY, 'aerodromes': {**({'LFPO': lf} if lf is not None else {}), **({'KSEA': k} if k is not None else {})}}), encoding='utf-8')
+        read = lambda: {s: (v['state'], [(x['code'], x.get('count'), x.get('expected')) for x in v['reasons']]) for s, v in R.state_records(str(data), ['LF', 'K'], CY)[1].items()}
+        cur = {'SID': 1, 'STAR': 0, 'APP': 0, 'status': 'check', 'reader': S.READER['version'], 'base': CY}
+        kcur = {'SID': 1, 'STAR': 0, 'APP': 0, 'status': 'official', 'reader': importlib.import_module('proc_cifp').READER['version']}
+        write(cur, kcur)
+        c.eq(read(), {'LF': ('up-to-date', []), 'K': ('up-to-date', [])}, 'built by the current readers, with the base: up to date', what='current')
+        write({k: v for k, v in cur.items() if k not in ('reader', 'base')}, {k: v for k, v in kcur.items() if k != 'reader'})
+        c.eq(read(), {'LF': ('stale', [('reader-changed', 1, 1)]), 'K': ('stale', [('reader-changed', 1, 1)])}, 'an entry with no stamp comes from before the stamps: the reader has changed since, to build again', what='unstamped')
+        write({**cur, 'base': None})
+        c.eq(read()['LF'], ('stale', [('base-came', 1, 1)]), 'built without the base, and the base of the cycle is on the disk now: its points are still to place', what='base came')
+        (folder / 'points.json').unlink()
+        c.eq(read()['LF'], ('up-to-date', []), 'built without the base and still none on the disk: nothing new to read, up to date (the build said it)', what='no base yet')
+        (folder / 'points.json').write_text('{"data": []}', encoding='utf-8')
+        saved = dict(S.READER)
+        S.READER['version'] = saved['version'] + 1
+        try:
+            write(cur, kcur)
+            c.eq(read()['LF'], ('stale', [('reader-changed', 1, 1)]), 'the reader of the France raised its version (a fix): the same index is not up to date any more', what='bumped')
+            c.eq(read()['K'], ('up-to-date', []), 'and the CIFP reader, not changed, leaves the Kingdom of K alone', what='other reader')
+        finally:
+            S.READER.update(saved)
+        # the build says what it did not have, and the guard asks for the rebuild when the base comes
+        (folder / 'points.json').unlink()
+        cache = data / 'local' / 'eaip' / CY
+        cache.mkdir(parents=True)
+        (cache / 'FR-AD-2.LFPO-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+        kept = S.read_aerodrome
+        S.read_aerodrome = lambda eaip, icao, cache, resolve=None, say=print, **k: build(resolve)
+        try:
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict}
+            job = RJ.Job('proc', 'build', {})
+            r = R.states_build(job, {'states': ['LF']}, ctx)
+            c.eq((r.get('built'), r.get('noBase')), ({'LF': 1}, {'LF': {'cycle': CY, 'unplaced': len(ids), 'aerodromes': 1}}), 'a build without the base of the cycle: the result names the State, the cycle looked for and how many points stay to place', what='noBase')
+            c.ok(any('base SIA du cycle ' + CY + ' absente' in l for l in job.data['log']), job.data['log'][-4:], 'and the journal says it in one line', what='journal')
+            written = json.loads((proc / 'LFPO.json').read_text(encoding='utf-8'))
+            c.eq((written['reader']['version'], written['reader']['base'], json.loads((proc / 'index.json').read_text(encoding='utf-8'))['aerodromes']['LFPO']['base']), (S.READER['version'], None, None), 'the files written carry the stamp: file and index', what='written')
+            c.eq(read()['LF'], ('up-to-date', []), 'still no base: the guard has nothing to ask', what='guard none')
+            (folder / 'points.json').write_text(json.dumps({'data': [{'id': i, 'lat': 48.0 + k / 100, 'lon': 2.0} for k, i in enumerate(ids)]}), encoding='utf-8')
+            c.eq(read()['LF'], ('stale', [('base-came', 1, 1)]), 'the base is built: the guard says « stale », so « Construire » reads again', what='guard base came')
+            r = R.states_build(RJ.Job('proc', 'build', {}), {'states': ['LF']}, ctx)
+            c.eq((r.get('built'), r.get('noBase'), read()['LF']), ({'LF': 1}, None, ('up-to-date', [])), 'the rebuild places the points, says nothing missing, and the State is up to date again', what='rebuilt')
+        finally:
+            S.read_aerodrome, R._cycle = kept, kept_cycle

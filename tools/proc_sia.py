@@ -1059,7 +1059,11 @@ def build_aerodrome(icao, files, rows_of, base_url, cycle, resolve=None, vac=Non
     for fam in families:
         if fam['missing']:
             warnings.append(f'{fam["family"]}: numérotation discontinue, page(s) {", ".join(fam["missing"])} absente(s) de la liste de l\'AIP ({fam["listed"]} page(s) citée(s) : {", ".join(fam["numbers"])}) : une procédure peut manquer')
-    doc = {'schema': 1, 'icao': icao, 'cycle': cycle, 'updated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+    unplaced = sorted({q['id'] for p in procs for q in p['points'] if q.get('id') and q.get('lat') is None})
+    reader = {**READER, 'base': {'cycle': getattr(resolve, 'cycle', None), 'points': getattr(resolve, 'points', 0)} if resolve else None, 'unplaced': len(unplaced)}
+    if unplaced and not resolve:
+        warnings.append(f'base SIA absente : {len(unplaced)} point(s) en route non placés (aerodb les cherchera à la lecture, dans la base de son cycle)')      # SOG-0864 : la même entrée absente donne une autre sortie, elle le DIT
+    doc = {'schema': 1, 'icao': icao, 'cycle': cycle, 'updated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'reader': reader,
            'procedures': procs, 'charts': {'base': base_url.rstrip('/') + '/html/eAIP/', 'items': charts, 'vac': vac},
            'pages': used, 'formats': formats, 'families': families, 'warnings': warnings}
     if iac_pages_of is not None:
@@ -1333,7 +1337,7 @@ def index_of(files_by_icao, cycle):
         n = {'SID': 0, 'STAR': 0, 'APP': 0}
         for p in doc['procedures']:
             n[p['kind']] += 1
-        ad[icao] = {**n, 'status': 'check'}
+        ad[icao] = {**n, 'status': 'check', 'reader': (doc.get('reader') or {}).get('version'), 'base': ((doc.get('reader') or {}).get('base') or {}).get('cycle')}
     return {'schema': 1, 'cycle': cycle, 'aerodromes': ad}
 
 
@@ -1357,9 +1361,27 @@ def icao_list(menu_html):
     return sorted(set(re.findall(r'FR-AD-2\.([A-Z]{4})-fr-FR\.html', menu_html)))
 
 
+READER = {'name': 'proc_sia', 'version': 1}
+"""SOG-0864 : la version du lecteur des procédures de l'eAIP, définie ICI et nulle part ailleurs ; elle monte à chaque changement de RÉSULTAT (une table lue autrement, un point placé autrement, un champ
+de plus), jamais pour un changement de forme du code. Chaque fichier `proc/<cycle>/<OACI>.json` et chaque entrée de l'index la portent (`reader`) ; la garde « à jour » (regen/proc.py) la compare."""
+
+
+class Resolver:
+    """Les positions des points en route d'UN dossier de la base SIA (`sia/base/fr/<cycle>`) : `resolver(id)` rend (lat, lon) ou None ; `cycle` est le nom du dossier lu, `points` ce qu'il a donné.
+    Le fichier de procédures dit ce qu'il a lu (SOG-0864) : sans résolveur il dit « sans base », il ne se tait pas."""
+
+    def __init__(self, pos, cycle):
+        self.pos, self.cycle, self.points = pos, cycle, len(pos)
+
+    def __call__(self, ident):
+        return self.pos.get(ident)
+
+    get = __call__
+
+
 def base_resolver(base_dir):
-    """Position d'un point en route (REF ENR 4.x) d'après les fichiers de la base SIA d'un dossier (navaids.json, points.json) ;
-    None sans dossier."""
+    """Position d'un point en route (REF ENR 4.x) d'après les fichiers de la base SIA d'un dossier (navaids.json, points.json) : un `Resolver` ;
+    None sans dossier, ou sans un seul point lisible."""
     if not base_dir:
         return None
     pos = {}
@@ -1370,7 +1392,10 @@ def base_resolver(base_dir):
             for x in doc.get('data', doc) if isinstance(doc, dict) else doc:
                 if x.get('id') and x.get('lat') is not None:
                     pos.setdefault(x['id'], (x['lat'], x['lon']))
-    return pos.get
+    if not pos:
+        return None      # un dossier sans un seul point lisible n'est pas une base : « sans base » se dit, il ne se tait pas (SOG-0864)
+    name = Path(base_dir).name
+    return Resolver(pos, name if re.fullmatch(r'\d{4}-\d{2}-\d{2}', name) else None)
 
 
 MONTHS_EN = tuple(MONTHS)    # JAN … DEC, dans l'ordre : le mois d'une adresse eAIP s'écrit en anglais, jamais dans la langue du poste

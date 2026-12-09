@@ -23,6 +23,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 COORD = re.compile(r'[NS]\d{8}[EW]\d{9}')
+READER = {'name': 'proc_cifp', 'version': 1}
+# SOG-0864 : la version du lecteur du CIFP, définie ICI ; elle monte à chaque changement de RÉSULTAT. Chaque fichier et chaque entrée d'index la portent ; la garde « à jour » (regen/proc.py) la compare.
 NOTICE = ('CIFP de la FAA (ARINC 424-18), fourni « tel quel », sans garantie ; non destiné à la navigation. '
           'Under 10 U.S.C. 456, no civil action may be brought against the United States on the basis of the content of a navigational aid '
           'prepared or disseminated by the FAA. Errors: notify the FAA (CIFP Readme).')
@@ -301,13 +303,13 @@ def main(argv=None):
             continue
         for p in d['procedures']:
             p['source'].update({'cycle': eff, 'at': eff})
-        doc = {'schema': 1, 'icao': apt, 'cycle': eff, 'updated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+        doc = {'schema': 1, 'icao': apt, 'cycle': eff, 'updated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'reader': dict(READER),
                'procedures': d['procedures'], 'runways': d.get('runways', []), 'warnings': d['warnings'], 'notice': NOTICE}
         f.write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
         c = {'SID': 0, 'STAR': 0, 'APP': 0}
         for p in d['procedures']:
             c[p['kind']] += 1
-        index['aerodromes'][apt] = {**c, 'status': 'official'}
+        index['aerodromes'][apt] = {**c, 'status': 'official', 'reader': READER['version']}
         n += 1
     idx_path.write_text(json.dumps(index, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     print(f'{n} terrain(s) écrit(s) dans {out} (cycle {cycle} = {eff})', file=sys.stderr)
