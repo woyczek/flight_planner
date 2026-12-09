@@ -28,6 +28,7 @@ import time
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
+import aero_cycles  # noqa: E402  (la seule fonction du cycle AIRAC en vigueur : airac_start)
 import regen_jobs  # noqa: E402  (le socle : commit_outputs)
 
 REPORT_VFR = os.path.join(TOOLS, 'report-vfr')
@@ -39,10 +40,8 @@ MIN_GAP = {('vfr', 'fetch'): 30}
 
 
 def cycle_in_force():
-    """Cycle AIRAC en vigueur (date de début), calendrier de 28 jours (AIRAC 2401 = 2024-01-25)."""
-    from datetime import date, timedelta
-    ref, today = date(2024, 1, 25), date.today()
-    return (ref + timedelta(days=28 * ((today - ref).days // 28))).isoformat()
+    """Cycle AIRAC en vigueur (date de début) : aero_cycles.airac_start, la seule fonction du cycle (SOG-0863, D13 : ce fichier prenait la date LOCALE, les cartes la date UTC)."""
+    return aero_cycles.airac_start()
 
 
 def _cycle(a):

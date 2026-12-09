@@ -27,8 +27,14 @@ ENAIRE_MAX = 64 * 1024 * 1024  # un jeu ENAIRE fait une dizaine de Mo : au-delà
 
 
 def airac_start(d=None):
-    """Début (AAAA-MM-JJ) du cycle AIRAC qui contient le jour d (aujourd'hui sans d) : calendrier de 28 jours depuis AIRAC 2401."""
-    d = d or datetime.date.today()
+    """Début (AAAA-MM-JJ) du cycle AIRAC qui contient le jour d : calendrier de 28 jours depuis AIRAC 2401. LA fonction du cycle en vigueur (SOG-0863, D13) : d est une date, un « AAAA-MM-JJ », ou rien — AUJOURD'HUI
+    EN UTC (un cycle prend effet à 00 h UTC : la date locale d'un poste en avance sur l'UTC aurait changé de cycle avant lui). Aucun autre outil ne refait ce calcul."""
+    if d is None:
+        d = datetime.datetime.now(datetime.timezone.utc).date()
+    elif isinstance(d, str):
+        d = datetime.date.fromisoformat(d)
+    elif isinstance(d, datetime.datetime):
+        d = d.date()
     return (REF + datetime.timedelta(days=28 * ((d - REF).days // 28))).isoformat()
 
 

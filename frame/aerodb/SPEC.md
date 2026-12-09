@@ -453,23 +453,26 @@ both ways.
     the aerodrome's ICAO code or "AD"), geometries, directions, text sizes; one error and nothing is written, the first
     20 errors are returned and shown;
   - each reporting point is matched with the base's VRP `<ICAO without its first two letters>-<code>`, or
-    `…-H-<code>` for a helicopter point (the VAC writes "HE", the base "MN-H-HE") (latest cycle of
-    `sia/base/fr/`, within 0.02°); unmatched points keep their VAC coordinates, `vrp: null`;
+    `…-H-<code>` for a helicopter point (the VAC writes "HE", the base "MN-H-HE") (within 0.02°), in the base of the CYCLE
+    OF THE CHART (`sia/base/fr/<cycle of the VAC>/vrp.json`; SOG-0863): when that cycle is not on the workstation the
+    newest one serves and the file SAYS it (`source.baseCycle`, `source.baseMatch`: `exact`, `newest` or `none`; the
+    summary lists the aerodromes matched with another cycle: `baseNewest`); unmatched points keep their VAC coordinates,
+    `vrp: null`; every file and the index carry the `parserVersion` of the reader that produced the points;
   - plan first (summary: aerodromes, points, unmatched points, sequences, pages of instructions, files changed and
     removed, size), then, after agreement, writing of `sia/vfr/`, a commit in the author's name and a synchronisation.
     Files no longer produced are removed; an identical import changes nothing.
   - To redo at each new VAC cycle: run `refresh_vfr.py` again (tools/report-vfr/README.md), then the button.
 - **Files**: `sia/vfr/<ICAO>.json` = { `schema: 2`, `ad`, `status: 'candidate'`, `label` ("Extrait des VAC, à
   vérifier"), `analysis` { `status`, `scope`, `notes` } (null fields from a 1.x file), `source` { `file`, `sha256`,
-  `cycle` }, `generatedAt`, `points` [{ `code`, `vrp`, `lat`, `lon`, `role`, `origin`, `page`, `text`, `restrictions` (usage read in the VAC:
+  `cycle`, `baseCycle`, `baseMatch` }, `parserVersion`, `generatedAt`, `points` [{ `code`, `vrp`, `lat`, `lon`, `role`, `origin`, `page`, `text`, `restrictions` (usage read in the VAC:
   "ATC instruction only", "radio communication failure procedure"…), and for a manual vertex `accuracyM` (null when
   not measured) and `accuracyNote` }], `routes` [{
   `key`, `codes`, `vrps`, `pages`, `text`, `fragment`, `status` (`interpreted` or `candidate`), `direction` (from an
   analysis only, else `unknown`), `runways`, `conditions`, `geometry` ([[lat, lon], …] or null), `partial`, `omission`
   }], `notes` [{ `page`, `title`, `text` }] } (the written instructions, else the text of the pages found, one per page,
   titled by the page's first line after the aerodrome's name); `sia/vfr/index.json` = { `schema: 2`, `status`,
-  `label`, `generatedAt`, `sourceSchema`, `datasetStatus`, `aerodromes` [{ `ad`, `points` (reporting points),
-  `routes`, `notes`, `unmatched`, `analysis` }] }. A file written by the first version (`schema: 1`, `page` per route)
+  `label`, `generatedAt`, `sourceSchema`, `parserVersion`, `datasetStatus`, `aerodromes` [{ `ad`, `points` (reporting
+  points), `routes`, `notes`, `unmatched`, `analysis`, `cycle`, `baseCycle`, `baseMatch` }] }. A file written by the first version (`schema: 1`, `page` per route)
   is still read by maps. Reference policy, like `sia/base/`; the launcher's tree shows
   `sia/vfr/` to the frame (`FRAME_SKIP`).
 - **Display rules** (for maps): always dashed, labelled "extracted from the VAC, to be checked"; an interpreted

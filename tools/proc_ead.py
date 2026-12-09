@@ -758,10 +758,9 @@ def classify_name(path):
 
 
 def lib_cycle(out):
-    """Cycle AIRAC en vigueur (date de début) d'après le calendrier de 28 jours (AIRAC 2401 = 2024-01-25)."""
-    from datetime import date, timedelta
-    ref, today = date(2024, 1, 25), date.today()
-    return (ref + timedelta(days=28 * ((today - ref).days // 28))).isoformat()
+    """Cycle AIRAC en vigueur (date de début) : aero_cycles.airac_start, la seule fonction du cycle (SOG-0863, D13 ; la date du jour en UTC)."""
+    import aero_cycles
+    return aero_cycles.airac_start()
 
 
 def main(argv=None):

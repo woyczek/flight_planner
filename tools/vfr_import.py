@@ -4,8 +4,10 @@ report, séquences, consignes par page, état de l'analyse), et un index léger,
 seulement.
 
 Contrôle strict avant toute écriture : une seule erreur et rien n'est écrit (les premières erreurs sont rendues). Les
-points sont rapprochés des VRP de la base publiée (sia/base/fr/<cycle>/vrp.json : identifiant « <OACI sans LF>-<code> »,
-à moins de 0,02° près). Tout reste marqué « extrait des VAC, à vérifier » : rien n'est présenté comme publié.
+points sont rapprochés des VRP de la base publiée DU CYCLE DE LA CARTE (sia/base/fr/<cycle>/vrp.json : identifiant
+« <OACI sans LF>-<code> », à moins de 0,02° près) ; sans ce cycle dans la base du poste, le plus récent sert et le fichier
+du terrain le dit (source.baseCycle, source.baseMatch : exact, newest, none ; SOG-0863). Chaque fichier porte aussi le
+parserVersion du lecteur qui a produit les points. Tout reste marqué « extrait des VAC, à vérifier » : rien n'est présenté comme publié.
 
 Format 2.x (refresh_vfr.py) : points avec rôle et origine (point de report publié, point de référence du terrain « AD »,
 sommet de tracé manuel « MAN-… »), routes nommées (key) avec sens, pistes, conditions et géométrie interprétée
@@ -37,23 +39,44 @@ def _lonlat(c):
     return isinstance(c, list) and len(c) == 2 and _num(c[0], -180, 180) and _num(c[1], -90, 90)
 
 
-def _vrp_base(data_dir):
-    """VRP de la base publiée la plus récente de la France : { identifiant: (lat, lon) } ; vide sans base."""
-    root = os.path.join(data_dir, 'sia', 'base', 'fr')
+def _read_vrp(root, cycle):
+    """Les VRP d'un cycle de la base de la France : { identifiant: (lat, lon) } ; None si ce cycle n'a pas de vrp.json lisible."""
+    p = os.path.join(root, cycle, 'vrp.json')
+    if not os.path.isfile(p):
+        return None
     try:
-        cycles = sorted(c for c in os.listdir(root) if re.fullmatch(r'\d{4}-\d{2}-\d{2}', c))
-    except OSError:
-        return {}
-    for c in reversed(cycles):
-        p = os.path.join(root, c, 'vrp.json')
-        if os.path.isfile(p):
-            try:
-                d = json.load(open(p, encoding='utf-8'))
-            except (OSError, ValueError):
-                return {}
-            rows = d.get('data', d) if isinstance(d, dict) else d
-            return {str(v.get('id')): (v.get('lat'), v.get('lon')) for v in rows if isinstance(v, dict) and v.get('id')}
-    return {}
+        d = json.load(open(p, encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    rows = d.get('data', d) if isinstance(d, dict) else d
+    return {str(v.get('id')): (v.get('lat'), v.get('lon')) for v in rows if isinstance(v, dict) and v.get('id')} if isinstance(rows, list) else None
+
+
+class _Base:
+    """Les VRP de la base de la France par cycle (SOG-0863, D12). Un terrain est rapproché des VRP du cycle de SA carte VAC (source.cycle) ; sans ce cycle dans la base du poste, c'est le plus récent qui sert
+    et le fichier du terrain le DIT (`baseMatch` : « newest » ; « none » sans base) avec le cycle lu (`baseCycle`) : jamais un cycle pris en silence."""
+
+    def __init__(self, data_dir):
+        self.root = os.path.join(data_dir, 'sia', 'base', 'fr')
+        try:
+            self.cycles = sorted(c for c in os.listdir(self.root) if CYCLE.fullmatch(c) and os.path.isfile(os.path.join(self.root, c, 'vrp.json')))
+        except OSError:
+            self.cycles = []
+        self._rows = {}
+
+    def rows(self, cycle):
+        if cycle not in self._rows:
+            self._rows[cycle] = _read_vrp(self.root, cycle)
+        return self._rows[cycle]
+
+    def pick(self, want):
+        """(VRP, cycle lu, « exact » | « newest » | « none ») pour un terrain dont la carte est du cycle `want` (ou None)."""
+        if want in self.cycles and self.rows(want) is not None:
+            return self.rows(want), want, 'exact'
+        for c in reversed(self.cycles):
+            if self.rows(c) is not None:
+                return self.rows(c), c, 'newest'
+        return {}, None, 'none'
 
 
 def _title(text):
@@ -164,7 +187,7 @@ def _kept_entries(data_dir, compiled_ads):
                 cyc = _cycle((json.load(open(os.path.join(folder, k + '.json'), encoding='utf-8')).get('source') or {}).get('cycle'))
             except (OSError, ValueError, AttributeError):
                 cyc = None
-        kept.append({**{x: e[x] for x in ('ad', 'points', 'routes', 'notes', 'unmatched', 'analysis') if x in e}, 'cycle': cyc})
+        kept.append({**{x: e[x] for x in ('ad', 'points', 'routes', 'notes', 'unmatched', 'analysis', 'baseCycle', 'baseMatch') if x in e}, 'cycle': cyc})
     return kept
 
 
@@ -174,14 +197,22 @@ def plan(compiled, data_dir, keep_others=False):
     errors = _check(compiled)
     if errors:
         return {'ok': False, 'errors': errors, 'files': {}, 'changed': [], 'remove': [], 'summary': {}}
-    base = _vrp_base(data_dir)
-    files, index, unmatched = {}, [], []
+    bases = _Base(data_dir)
+    parser = compiled.get('parserVersion') if isinstance(compiled.get('parserVersion'), str) and len(compiled['parserVersion']) <= 24 else None      # SOG-0863 : le lecteur qui a produit les points
+    files, index, unmatched, newest = {}, [], [], []
+    n_base = 0
     n_pts = n_rts = n_notes = n_int = 0
     for a in sorted(compiled['aerodromes'], key=lambda x: x['icao']):
         k = a['icao']
         pts, rts, pgs = a.get('points') or [], a.get('routes') or [], _pages_of(a)
         if not (pts or rts or pgs):
             continue
+        src = a.get('source') if isinstance(a.get('source'), dict) else {}
+        cyc = _cycle(src.get('cycle')) or _cycle(src.get('airac')) or _cycle(src.get('sourceAirac')) or _cycle(compiled.get('sourceAirac'))  # le compilateur écrit `airac` (jamais `cycle`) : le cycle se perdait ici
+        base, base_cycle, base_match = bases.pick(cyc)      # SOG-0863 (D12) : les VRP du cycle de la carte, sinon le plus récent, DIT
+        n_base = max(n_base, len(base))
+        if base_match == 'newest':
+            newest.append(k)
         out_pts, vrp_of = [], {}
         for p in pts:
             lon, lat = p['coordinates']
@@ -233,8 +264,6 @@ def plan(compiled, data_dir, keep_others=False):
                 'omission': str(r.get('geometryOmission') or '')[:300] or None
             })
         notes = [{'page': g['pdfPage'], 'title': _title(g['text']), 'text': g['text']} for g in sorted(pgs, key=lambda g: g['pdfPage'])]
-        src = a.get('source') if isinstance(a.get('source'), dict) else {}
-        cyc = _cycle(src.get('cycle')) or _cycle(src.get('airac')) or _cycle(src.get('sourceAirac')) or _cycle(compiled.get('sourceAirac'))  # le compilateur écrit `airac` (jamais `cycle`) : le cycle se perdait ici
         it = a.get('interpretation') if isinstance(a.get('interpretation'), dict) else {}
         analysis = {
             'status': a.get('status') if isinstance(a.get('status'), str) and a.get('status') != 'unreviewed' else None,
@@ -249,7 +278,9 @@ def plan(compiled, data_dir, keep_others=False):
             'label': LABEL,
             'analysis': analysis,
             'source': {'file': os.path.basename(str(src.get('file') or '').replace('\\', '/')),
-                       'sha256': src.get('sha256') or a.get('fingerprint'), 'cycle': cyc},
+                       'sha256': src.get('sha256') or a.get('fingerprint'), 'cycle': cyc,
+                       'baseCycle': base_cycle, 'baseMatch': base_match},      # SOG-0863 : le cycle de la base dont viennent les rapprochements, et s'il est celui de la carte
+            'parserVersion': parser,
             'generatedAt': compiled.get('generatedAt'),
             'points': out_pts,
             'routes': out_rts,
@@ -257,7 +288,7 @@ def plan(compiled, data_dir, keep_others=False):
         })
         index.append({'ad': k, 'points': sum(1 for p in out_pts if p['role'] == 'reporting_point'), 'routes': len(out_rts),
                       'notes': len(notes), 'unmatched': sum(1 for p in out_pts if p['role'] == 'reporting_point' and not p['vrp']),
-                      'analysis': analysis['status'], 'cycle': cyc})
+                      'analysis': analysis['status'], 'cycle': cyc, 'baseCycle': base_cycle, 'baseMatch': base_match})
         n_pts, n_rts, n_notes = n_pts + index[-1]['points'], n_rts + len(out_rts), n_notes + len(notes)
     n_compiled = len(index)
     kept = _kept_entries(data_dir, {e['ad'] for e in index}) if keep_others else []
@@ -274,6 +305,7 @@ def plan(compiled, data_dir, keep_others=False):
         'label': LABEL,
         'generatedAt': compiled.get('generatedAt'),
         'sourceSchema': str(compiled.get('schemaVersion')),
+        'parserVersion': parser,
         'datasetStatus': compiled.get('datasetStatus'),
         # SOG-0191 : le cycle de chaque part. `cycle` est le PLUS ANCIEN (un jeu n'est à jour que si toutes ses parts le sont) ; None dès qu'une part n'a pas de cycle connu ; `cycles` : combien de terrains par cycle ; `complete` : faux = compilation partielle
         'cycle': None if unknown or not cycles else min(cycles),
@@ -296,8 +328,8 @@ def plan(compiled, data_dir, keep_others=False):
         'changed': changed,
         'remove': remove,
         'summary': {'aerodromes': len(index), 'compiled': n_compiled, 'kept': len(kept), 'cycles': dict(sorted(cycles.items())), 'unknown': unknown, 'points': n_pts, 'routes': n_rts, 'notes': n_notes, 'interpreted': n_int,
-                    'unmatched': unmatched[:40], 'unmatchedCount': len(unmatched), 'changed': len(changed), 'remove': len(remove),
-                    'bytes': sum(len(b) for b in files.values()), 'base': len(base)}
+                    'unmatched': unmatched[:40], 'unmatchedCount': len(unmatched), 'baseNewest': newest[:40], 'baseNewestCount': len(newest), 'parserVersion': parser, 'changed': len(changed), 'remove': len(remove),
+                    'bytes': sum(len(b) for b in files.values()), 'base': n_base}
     }
 
 
