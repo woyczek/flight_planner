@@ -169,7 +169,7 @@ def check(a):
 
 
 def _latest(dirs):
-    """The most recent file of Downloads that follows one of the patterns (case ignored; no link, no folder), or ''."""
+    """The most recent file of Downloads that follows one of the patterns (case ignored; no link, no folder), or ''; on the same second, the GPX before the KML before the CSV, then the name (_rank)."""
     found = []
     for d in dirs:
         try:
@@ -177,7 +177,15 @@ def _latest(dirs):
                 found += [e.path for e in it if any(fnmatch.fnmatch(e.name.lower(), p) for p in PATTERNS) and NAME.match(e.name) and e.is_file(follow_symlinks=False) and not e.is_symlink()]
         except OSError:
             continue
-    return max(found, key=os.path.getmtime) if found else ''
+    return max(found, key=_rank) if found else ''
+
+
+def _rank(path):
+    """The order of the files of Downloads, the greatest wins: the date (whole seconds: the browser writes the two exports a few tenths of a second apart), then the type (GPX, KML, CSV: the
+    order of PATTERNS, so a CSV never hides an export of the same second), then the name: the same file whatever the order of the listing (the same second, two exports: no chance)."""
+    name = os.path.basename(path).lower()
+    kind = next((i for i, p in enumerate(PATTERNS) if fnmatch.fnmatch(name, p)), len(PATTERNS))
+    return (int(os.path.getmtime(path)), -kind, name, path)
 
 
 def _digest(path):
