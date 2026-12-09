@@ -1113,3 +1113,9 @@ above the button, a notification per PDF).
 - **The two buttons of the line in four languages** (the relay, train 4 red on L62): « Lire les cartes » and « Reprendre la lecture » are button names of a translated
   screen, so they are in four languages and « Reprendre la lecture » is in the list of buttons of L62; the sentence under « Arrêter » keeps naming it (the ergonomist's
   words) and stays French (debt SOG-0680).
+
+## 9 December 2026 — SOG-0846: the BASULM row is read fresh, offers « Choisir le fichier… », says what the Map does not do yet (cases L252, L254)
+
+- **The user's report.** « basulm : exports présents, mais sans effet à la relecture. » The exports were in Downloads and found; the line stayed on its old state. Cause: the launcher writes `data/hydro/basulm.json` outside the data layer, which kept its copy (and an « absent » for 30 s); nothing revalidated it after the job (`fetchProcedures` and the others do). Now the end of a read asks `hydrosurfaces({ fresh: true })`, which revalidates the one path first (frame/aerodb K1566, the real data layer).
+- **« Choisir le fichier… ».** The ergonomist, 9 Dec: the mechanism of SOG-0199 with the word it already uses (`TX.up.choose`). The page names what it sends (`basulm.kml` / `basulm.gpx` by the extension of the chosen file), the launcher reads the root (frame/aerodb K1569); a refusal, a CSV and a file over the cap of the reader (20 MB) are said by a notification; the reader never looks in `data/lab`.
+- **The Map.** Lot 2 is not delivered: the state sentence ends with « La Carte ne les affiche pas encore. » (the ergonomist, 9 Dec; French only, debt SOG-0680), removed in the train that delivers the Map's box.

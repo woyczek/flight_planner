@@ -421,6 +421,7 @@ RULES = [
     ('frame/aerodb/aerodb.js', ['K128', 'K186', 'K1481', 'K1482', 'K1483', 'K1484', 'K1485'], 'SOG-0841 lot 2 (3): the reads without a gesture marked auto, a busy launcher is « not now », groundStatus none with procs'),
     ('frame/aerodb/aerodb.js', ['K1550', 'K1551', 'K1558', 'K1561', 'K1565'], 'SOG-0843: the cycle of a chart and « périmé » (older than the cycle in force), in chartPages and in chartUrl(proc, { detail: true }) for every form'),
     ('frame/aerodb/chart_pages.js', ['K1550', 'K1558', 'K1560', 'K1561', 'K1565'], 'SOG-0843: the cycle of an entry revalidated; each page and the page to superpose say cycle and outdated'),
+    ('frame/aerodb/suggest.js', ['K126', 'K1568'], 'the completion of an aerodrome input: one list per zone, a late or failed zone asked again, the answer with the zones read and its state'),
     ('frame/aerodb/chart_original.js', ['K1558', 'K1559', 'K1560'], 'SOG-0843 lot 4: the bytes of the original of a page to superpose — the key of the index, the bound, the hash, never paired'),
     ('tools/regen/ground.py', ['K128', 'K1470', 'K1472', 'K1473', 'K1477'], 'SOG-0841 lot 2: the request in a helper thread, the writes in a shield, a ceded reading is not recorded as « cancelled »'),
     ('tools/regen/base_sources.py', ['K1473', 'K1471'], 'SOG-0841 lot 2: the NAT source read by a resumed job (helper thread, shield)'),

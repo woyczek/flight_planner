@@ -4685,14 +4685,46 @@ def k1565(c):
     c.check_errors()
 
 
-def _ground_job():
-    """Le jeu « ground » du lanceur (tools/regen/ground.py), chargé à part pour que l'essai remplace son GET (aucun appel réel à Overpass dans la noreg) ; le socle avec les verbes chargés."""
-    import importlib.util
-    RJ = _regen()
-    spec = importlib.util.spec_from_file_location('ground_test', ROOT / 'tools/regen/ground.py')
-    G = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(G)
-    return RJ, G
+@case('K1566', "hydrosurfaces({ fresh: true }) (SOG-0846 lot 1, the user's words of 9 Dec: « exports présents, mais sans effet à la relecture »): the file data/hydro/basulm.json is written by the launcher "
+      "OUTSIDE the data layer, so the copy kept (and the « absent » memo of 30 s) is stale after the job; with `fresh` the file is revalidated (reader.revalidate) before it is read: the new file, a changed "
+      "file, and no request when nothing changed; without `fresh` the call is as before",
+      'K', tags=('aerodb',), phone=False, rule="Relay, 9 Dec 2026: the real data layer, not the stub of L252 (the line of Données must show what the launcher just wrote)")
+def k1566(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/lnmperf.html', wait_until='load')
+    r = c.js("""async () => {
+      const FD = window.FrameData, J = JSON.stringify;
+      await FD.reset();
+      const doc = (readAt, names) => J({ schema: 'basulm-hydro', version: 1, readAt, exportDate: readAt, unknown: 0,
+        sites: names.map((n, i) => ({ code: 'HY' + i + 'A', name: n, lat: 43 + i / 10, lon: 5 + i / 10, ele: 0, status: 'HROO' })) });
+      const files = {}, st = { n: 0, reads: [], heads: 0 };
+      const repo = { id: 'refs', kind: 'remote',
+        async head() { st.heads++; return 'h' + st.n; },
+        async tree() { return Object.fromEntries(Object.entries(files).map(([p, t]) => [p, 'r:' + t])); },
+        async read(p, rev) { st.reads.push(p); return rev.slice(2); } };
+      const put = (p, t) => { files[p] = t; st.n++; };
+      FD.configure({ transport: FD.transports.local(), references: repo });
+      const db = AeroDB.create({ reader: FD.adapter(AeroDB.declaration()), lnmperf: false, now: () => Date.now() });
+      const pick = x => x && x.ok ? [x.ok, x.count, x.readAt] : [x && x.ok, x && x.reason];
+      const out = {};
+      out.none = pick(await db.hydrosurfaces({ fresh: true }));
+      put('hydro/basulm.json', doc('2026-12-09', ['Lac A', 'Lac B']));
+      out.plain = pick(await db.hydrosurfaces());                                   // the memo of « absent »: as before
+      out.fresh = pick(await db.hydrosurfaces({ fresh: true }));
+      st.reads.length = 0;
+      out.again = pick(await db.hydrosurfaces({ fresh: true }));
+      out.againReads = st.reads.length;
+      put('hydro/basulm.json', doc('2026-12-10', ['Lac A', 'Lac B', 'Lac C']));
+      out.changed = pick(await db.hydrosurfaces({ fresh: true }));
+      delete files['hydro/basulm.json']; st.n++;
+      out.gone = pick(await db.hydrosurfaces({ fresh: true }));
+      return out;
+    }""")
+    c.eq(r['none'], [False, 'absent'], 'no file yet: absent', what='absent')
+    c.eq(r['plain'], [False, 'absent'], 'without `fresh`: the answer of before (the file written outside the layer is not seen before a synchronisation)', what='plain')
+    c.eq(r['fresh'], [True, 2, '2026-12-09'], 'with `fresh`: the file the launcher just wrote is read, whatever the memo of « absent » said', what='fresh')
+    c.eq((r['again'], r['againReads']), ([True, 2, '2026-12-09'], 0), 'the same file again: the same answer, no file read', what='again')
+    c.eq(r['changed'], [True, 3, '2026-12-10'], 'a changed file: the new one', what='changed')
+    c.eq(r['gone'], [False, 'absent'], 'a file taken away: absent', what='gone')
 
 
 @case('K1567', 'Job basulm/import (SOG-0846): two exports of the same second (basulm.gpx and basulm.kml dropped together): the file read does not depend on the order the folders or the listing give them — '
@@ -4724,6 +4756,56 @@ def k1567(c):
         c.eq(sorted(got), ['basulm.kml'], 'without the GPX, two KML of the same second: the same one for every order (the greatest name)', what='kml tie')
         os.utime(paths['basulm (1).csv'], (stamp + 60, stamp + 60))
         c.eq(os.path.basename(B._latest([a, b])), 'basulm (1).csv', 'a more recent file still wins, whatever its type (the CSV is then refused by name, as decided)', what='recent')
+
+
+@case('K1568', "suggest (SOG-0158, the user's words of 9 Dec: « sur téléphone, pas de complétion à la saisie d'un terrain, pourtant les données apparaissent après sélection »): an index PER ZONE — a zone whose read fails, "
+      "returns nothing or is late is not kept as « no aerodromes » for five minutes: the next question asks it again (at most every 30 s, at once when it arrives); the answer comes at once with the zones "
+      "read and says so (`state`: ready / loading / incomplete); no launcher, a phone",
+      'K', tags=('aerodb',), phone=True,
+      rule="Relay, 9 Dec 2026: « une zone en retard ou en échec n'est pas mémoïsée et se redemande au plus toutes les 30 s ou sur change ; réponse immédiate avec ce qui est prêt » — « lf » must give LFPG, LFPO without waiting five minutes")
+def k1568(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'];
+      const fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+      const zone = (z, rows) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rows.map(r => [...r, 'AD']) } } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
+      const files = {
+        ...zone('se', [['ESSA', 'STOCKHOLM / ARLANDA', 59.65, 17.92, 137, 0, 0, 3301]]),
+        ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200], ['LFPO', 'PARIS ORLY', 48.72, 2.38, 291, 0, 0, 3650]]),
+        ...zone('us', [['KJFK', 'NEW YORK JOHN F KENNEDY INTL', 40.64, -73.78, 13, 0, 0, 4423]]),
+        'sia/base/index.json': { schema: 2, kind: 'index', zones: Object.fromEntries(['se', 'fr', 'us'].map(z => [z, { cycle: '2026-10-29', prefixes: [z === 'se' ? 'ES' : z === 'fr' ? 'LF' : 'K'], kb: { aeroindex: 3 } }])) }
+      };
+      const out = {};
+      for (const mode of ['ok', 'throw', 'null', 'hang-meta', 'hang-index']) {
+        let t = Date.parse('2026-11-10T12:00:00Z'), release = null, bad = true;
+        const gate = new Promise(r => release = r);
+        const reader = { read: async p => {
+          const mine = p.includes('/fr/');
+          if (mine && mode === 'throw' && bad) throw new Error('network');
+          if (mine && mode === 'null' && bad) return null;
+          if (mine && mode === 'hang-meta' && p.endsWith('meta.json') && bad) await gate;
+          if (mine && mode === 'hang-index' && p.endsWith('aeroindex.json') && bad) await gate;
+          return p in files ? { value: files[p], rev: 'r' } : null; }, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+        const db = AeroDB.create({ reader, lnmperf: false, now: () => t, readWait: 60 });
+        const ask = async q => { const l = await db.suggest(q); return l.map(x => x.code).join(',') + '/' + l.state; };
+        const row = { first: await ask('es') + ' | ' + await ask('lf') };
+        bad = false; release();
+        await new Promise(r => setTimeout(r, 300));
+        row.arrived = await ask('lf');
+        t += 31000;
+        row.after31s = await ask('lf');
+        out[mode] = row;
+      }
+      return out;
+    }""")
+    c.eq(r['ok'], {'first': 'ESSA,KJFK/ready | LFPG,LFPO/ready', 'arrived': 'LFPG,LFPO/ready', 'after31s': 'LFPG,LFPO/ready'}, 'every zone read: the answer is complete and says « ready »', what='ok')
+    for mode in ('throw', 'null'):
+        c.eq(r[mode], {'first': 'ESSA,KJFK/incomplete | /incomplete', 'arrived': '/incomplete', 'after31s': 'LFPG,LFPO/ready'},
+             f'a zone whose read {"fails" if mode == "throw" else "returns nothing"}: the other zones answer at once and the answer says « incomplete »; not asked again within 30 s; then asked again and « lf » gives LFPG, LFPO', what=mode)
+    for mode in ('hang-meta', 'hang-index'):
+        c.eq(r[mode], {'first': 'ESSA,KJFK/loading | /loading', 'arrived': 'LFPG,LFPO/ready', 'after31s': 'LFPG,LFPO/ready'},
+             f'a zone that is late ({mode[5:]}): the answer comes at once with the zones read and says « loading »; the zone arrives: the next question has it, without waiting', what=mode)
 
 
 @case('K1569', "base/upload takes a BASULM export (SOG-0846, the « Choisir le fichier… » of the water-areas row): a KML or a GPX whose root is read, sent under the hint « basulm.kml » / « basulm.gpx » (the page names it, the name is only a hint), "
