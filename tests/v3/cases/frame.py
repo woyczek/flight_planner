@@ -16949,7 +16949,7 @@ def a478(c):
     c.js("() => { const x = document.querySelector('[data-text]'); x.value = 'Ma phrase à moi.'; x.dispatchEvent(new Event('input', { bubbles: true })) }")
     c.eq(c.page.evaluate("(s) => window.SogFrame.reportProblem(s)", {'text': 'Deuxième proposition.', 'kind': 'inconnu'}), True, 'a second call', what='second call')
     c.until("() => document.querySelector('[data-text]')?.value.includes('Deuxième proposition.')", timeout=20000, what='the second text is in the field')
-    again = c.js("() => ({ text: document.querySelector('[data-text]').value, note: document.querySelector('[data-note]').textContent, kind: document.querySelector('input[name=sg-kind]:checked')?.value })")
+    again = c.js("() => ({ text: document.querySelector('[data-text]').value, note: [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' '), kind: document.querySelector('input[name=sg-kind]:checked')?.value })")
     c.eq(again['text'], 'Ma phrase à moi.\n\nDeuxième proposition.', 'the pilot’s text is kept, the proposal is added below', what='kept draft')
     c.ok('Un brouillon était en cours' in again['note'], again, 'and the screen says it', what='note')
     # taken once: the address alone changes nothing

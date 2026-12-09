@@ -1087,10 +1087,7 @@ ${full}`, MAX_TEXT) : full
       shots: [], // les fichiers choisis (poste)
       pshots: [], // les photos RÉDUITES (un pilote, sans lanceur) : { name, bytes, type, w, h }
       reducing: false,
-      note: seedNote ? {
-        kind: 'ok',
-        text: seedNote
-      } : '', // { kind: 'ok' | 'warn', text }
+      note: '', // { kind: 'ok' | 'warn', text }
       sending: false,
       pilots: null, // { items, left, more, refs } | null
       busy: false,
@@ -2192,6 +2189,8 @@ ${full}`, MAX_TEXT) : full
     });
     fitText();
     paint();
+    // la ligne « brouillon en cours » est une notification flottante : sous le formulaire elle serait hors de l'écran d'un téléphone (capture à 390 du 9 décembre)
+    if (seedNote) c.notify?.(seedNote, 'ok');
     rmOf(c).then(rm => { // roadmap.json : les fiches liées et la table `reports` ; la liste est redessinée seulement si elle change
       ui.rm = rm;
       paintList();
