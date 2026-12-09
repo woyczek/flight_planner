@@ -3174,7 +3174,7 @@ def k1606(c):
         # the central directory is bounded BEFORE zipfile reads it: a forged size in the end record is refused (the real size is small, the declared one is not)
         import struct
         raw = bytearray(open(z, 'rb').read())
-        at = raw.rfind(b'PK')
+        at = raw.rfind(b'PK\x05\x06')
         struct.pack_into('<I', raw, at + 12, 0x7FFFFFFF)
         forged = os.path.join(td, 'forged.zip')
         with open(forged, 'wb') as f:
@@ -3183,12 +3183,12 @@ def k1606(c):
         c.eq(M._directory_ok(z), True, 'the invented zip itself is within the bound', what='directory ok')
         # a zip64 record + its locator before an end record that is NOT saturated and says « 1 entry »: zipfile takes the record every time, so the bound reads it too (red before: accepted)
         good = open(z, 'rb').read()
-        at = good.rfind(b'PK')
+        at = good.rfind(b'PK\x05\x06')
         cd_size, cd_offset = struct.unpack('<II', good[at + 12:at + 20])
 
         def with_zip64(declared):
-            rec = b'PK' + struct.pack('<QHHIIQQQQ', 44, 45, 45, 0, 0, 10, 10, declared, cd_offset)
-            loc = b'PK' + struct.pack('<IQI', 0, at, 1)
+            rec = b'PK\x06\x06' + struct.pack('<QHHIIQQQQ', 44, 45, 45, 0, 0, 10, 10, declared, cd_offset)
+            loc = b'PK\x06\x07' + struct.pack('<IQI', 0, at, 1)
             return good[:at] + rec + loc + good[at:]
         for name, declared, want in (('zip64-big.zip', 73_400_320, False), ('zip64-ok.zip', cd_size, True)):
             path = os.path.join(td, name)
