@@ -188,8 +188,8 @@ def read(data, originals, cancelled=None, versions_of=None, child=None, progress
         count('source-too-large', len(shas) - MAX_ORIGINALS)
         shas = shas[:MAX_ORIGINALS]
     for i, sha in enumerate(shas):
-        if cancelled is not None and cancelled():
-            raise A.Cancelled()
+        if cancelled is not None and cancelled():      # what was read is handed with the stop, so that the build keeps it
+            raise A.Cancelled({'native': native, 'pages': pages, 'geometry': geometry, 'counts': [('native', code, n) for code, n in sorted(counts.items())]})
         if clock() > limit:      # one PDF is bounded by its own timeout; the whole read by this one
             count('source-too-large', len(shas) - i)
             break

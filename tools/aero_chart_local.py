@@ -326,8 +326,8 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
     limit = clock() + (DEADLINE if deadline is None else deadline)
     shas = sorted(originals)
     for i, sha in enumerate(shas):
-        if cancelled is not None and cancelled():
-            raise A.Cancelled()
+        if cancelled is not None and cancelled():      # the VACs calibrated so far go with the stop: the build keeps them
+            raise A.Cancelled((out, [('local', code, n) for code, n in sorted(counts.items())]))
         if clock() > limit:
             count('source-too-large', len(shas) - i)
             break

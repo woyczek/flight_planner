@@ -2337,3 +2337,122 @@ def k1553(c):
     finally:
         E._source = real
         d.close()
+
+
+@case('K1554', "Chart pages, a stop during the reading of the charts keeps what was read: the readers hand the whole PDFs read before the stop with Cancelled, the build writes them in the file of "
+      "local sources (never a half-built chart file) and the next pass reads only the others; the same for the VACs the author's tool calibrated",
+      'K', tags=('chart-pages',), static=True,
+      rule="SOG-0843 (the ergonomist's decision (c) relayed on 9 Dec 2026, lot after train 1: « Arrêter entre deux VAC garde ce qui est lu » ; « les lectures gardées à l'arrêt »): before, a stop "
+           "returned before writing anything, so every chart read was read again")
+def k1554(c):
+    A, L, N = _mod(), _local(), _native()
+    import pdf_guard
+    d = Data()
+    try:
+        # 1. the native reader hands what it read before the stop
+        bodies = {n: b'%PDF-1.4\n' + n.encode() for n in ('one', 'two')}
+        shas = {hashlib.sha256(b).hexdigest(): n for n, b in bodies.items()}
+        for s, n in shas.items():
+            d.write_bytes(('o', s + '.pdf'), bodies[n])
+        paths = {s: os.path.join(d.root, 'o', s + '.pdf') for s in shas}
+        first = sorted(shas)[0]
+        with _Guard(pdf_guard, [{'pages': 3, 'texts': [], 'fonts': 0}]) as g:
+            try:
+                N.read(d.root, paths, cancelled=lambda: len(g.calls) >= 1)
+                part = 'no stop'
+            except A.Cancelled as e:
+                part = e.partial
+        c.eq(part if isinstance(part, str) else (part['pages'], part['native']), ({first: 3}, {}), 'the stop hands the whole PDF read before it (its page count)', what='native partial')
+        # 2. the author's tool hands the VACs calibrated before the stop
+        real = pdf_guard.require
+        pdf_guard.require = lambda purpose, versions_of=None: None
+        try:
+            with _Guard(pdf_guard, [{'pages': 1, 'texts': ['{"size": [420, 595], "cal": null}'], 'fonts': 0}]) as g:
+                try:
+                    L.auto_read(d.root, paths, cancelled=lambda: len(g.calls) >= 1)
+                    part = 'no stop'
+                except A.Cancelled as e:
+                    part = e.partial
+        finally:
+            pdf_guard.require = real
+        c.eq(part if isinstance(part, str) else sorted(part[0]), [first], 'the stop hands the VAC calibrated before it', what='auto partial')
+    finally:
+        d.close()
+    # 3. the build keeps them, writes no chart file, and the next pass reads only the others
+    d = Data()
+    try:
+        bodies = _local_tree(d)
+        h = sorted(hashlib.sha256(b).hexdigest() for b in bodies.values())
+        asked = []
+
+        def stopping(originals, cancelled):
+            asked.append(sorted(originals))
+            raise A.Cancelled({'native': {}, 'pages': {h[0]: 1}, 'geometry': {}, 'counts': []})
+
+        def full(originals, cancelled):
+            asked.append(sorted(originals))
+            return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {}, 'counts': []}
+        r = A.build(d.root, reader=stopping)
+        c.eq((r.get('cancelled'), r.get('kept'), A.status(d.root).get('present'), sorted(L.read_manifest(d.root)['read'])), (True, 1, False, [h[0]]),
+             'a stop: cancelled, the PDF read kept in the file of local sources, no chart file written', what='kept')
+        asked.clear()
+        r = A.build(d.root, reader=full)
+        c.eq((asked, r.get('ok')), ([h[1:]], True), 'the next pass asks the readers for the other PDFs only, and builds', what='resumed')
+        # the VACs: a stop of the author's tool keeps the VAC it calibrated
+        vac = next(s for s in h if A.pages(d.root, 'LFZZ') and any(e['sha256'] == s and e['genres'] == ['VAC'] for e in A.pages(d.root, 'LFZZ')['pages']))
+        L.write_manifest(d.root, dict(L.read_manifest(d.root), read={s: {k: v for k, v in r_.items() if k != 'auto'} for s, r_ in L.read_manifest(d.root)['read'].items()}))
+        autos = []
+
+        def auto_stop(originals, cancelled):
+            autos.append(sorted(originals))
+            raise A.Cancelled(({vac: [{'page': 1, 'size': [420, 595], 'cal': None}]}, []))
+        r = A.build(d.root, reader=full, auto=auto_stop)
+        c.eq((r.get('cancelled'), 'auto' in L.read_manifest(d.root)['read'][vac]), (True, True), 'a stop in the calage of the VACs keeps the VAC calibrated', what='auto kept')
+        autos.clear()
+        A.build(d.root, reader=full, auto=lambda originals, cancelled: autos.append(sorted(originals)) or ({}, []))
+        c.eq(autos, [], 'the next pass does not ask the author\'s tool again for that VAC', what='auto resumed')
+    finally:
+        d.close()
+
+
+@case('K1555', "charts-build: ONE count — its steps name the phase with no number (« copie du paquet eAIP », « lecture des cartes », « lecture des cartes VAC »), the count goes with done, total and "
+      "the unit (charts, aerodromes) to the progress line",
+      'K', tags=('chart-pages',), static=True,
+      rule="SOG-0843 (the ergonomist, relayed on 9 Dec 2026: « UN seul compte : la ligne d'étape nomme la phase sans chiffres, le compte reste sur la ligne de progression »); before, the step said "
+           "« 3 VAC sur 10 » above « 3 cartes sur 10 »")
+def k1555(c):
+    RJ = _verbs()
+    import aero_charts
+    import aero_chart_local
+    import aero_chart_native
+    import eaip_fr_package
+    saved = [(aero_charts, 'build'), (aero_chart_native, 'read'), (aero_chart_local, 'auto_read'), (eaip_fr_package, 'take_charts'), (RJ, 'merge_pending')]
+    old = [getattr(m, n) for m, n in saved]
+    job = _Job()
+    try:
+        def take(data, dirs, calendar, cancelled=None, progress=None):
+            progress(1, 3)
+            return None
+
+        def read(data, originals, cancelled=None, progress=None, **k):
+            progress(2, 10)
+            return {}
+
+        def auto(data, originals, cancelled=None, progress=None, **k):
+            progress(3, 4)
+            return {}, []
+
+        def build(data, cancelled=None, reader=None, auto=None, **k):
+            reader({}, cancelled)
+            auto({}, cancelled)
+            return {'ok': True}
+        aero_charts.build, aero_chart_native.read, aero_chart_local.auto_read, eaip_fr_package.take_charts = build, read, auto, take
+        RJ.merge_pending = lambda ctx: False
+        RJ.REGISTRY[('base', 'charts-build')][0](job, {}, {'data': '.', 'downloads': lambda: ['nowhere']})
+    finally:
+        for (m, n), v in zip(saved, old):
+            setattr(m, n, v)
+    steps = [s for s in job.steps if len(s) == 4 and s[3] in ('charts', 'aerodromes')]
+    c.eq(steps, [('copie du paquet eAIP', 1, 3, 'aerodromes'), ('lecture des cartes', 2, 10, 'charts'), ('lecture des cartes VAC', 3, 4, 'charts')],
+         'each step names its phase; the count goes as done, total and unit', what='steps')
+    c.eq([s[0] for s in steps if any(ch.isdigit() for ch in s[0])], [], 'no number in the name of a step', what='no number')
