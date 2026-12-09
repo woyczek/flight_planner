@@ -496,6 +496,19 @@ What the frame does:
 
 What a module does with it: `modules/keepdemo/` is the smallest example (dev workstation only, case A475, pane case A476). Memory: a kept page costs what it holds: measured on the bench, Préparer ≈ 5 MB of JS heap and ≈ 550 DOM nodes, the Carte ≈ 5 MB and ≈ 130 nodes **plus its WebGL context and tiles outside the JS heap** (not measurable here): the Carte should release its map in `suspend()` (or not ask to be kept) on a phone.
 
+### 6.4 Report a problem filled in by a screen (`ctx.reportProblem(seed)`, SOG-0878)
+
+A screen that sees something wrong (the fold of the warnings of Préparer saying one thing while the quote says another; the Carte in its third state) can open the Signaler screen with a draft already written:
+
+```js
+ctx.reportProblem({ kind: 'bug', title: 'Warning contradicts the quote', text: 'The fold says « enough fuel » while the quote says the opposite.', airfield: 'LFRN', screen: 'fuel' });
+```
+
+- `text` is required (a call without text does nothing and returns `false`); `kind` (`bug`, `regression`, `ergonomics`, `performance`, `request`), `title`, `airfield` (an ICAO code of four letters) and `screen` (one of the screens Signaler knows; by default the module that calls) are optional. The call returns `true` when the screen opens.
+- **The text never goes through the address.** The frame keeps the seed in memory (bounded, taken **once**, valid one minute) and opens `#signaler?draft=1`: the address only says « open the draft ». The Signaler screen takes the seed, cleans it (the same cleaning as a typed text: hidden characters, bounds of 80 and 5000 signs) and puts it into its **fields as values** (never as HTML): the pilot **reads it and changes it**, it is saved as a draft like a typing, and **nothing leaves without the pilot's « Send »**. The origin screen is the one named (or the module that called) and shows on the « Noted » line; the airfield is the first line of the text (« Airfield: LFRN »), so that the pilot sees it, keeps it or removes it, and the report format does not change.
+- A draft already begun is kept: the proposed text is added below it (and the screen says so); the kind and the title of the pilot stay.
+- Case A478.
+
 ## 7. What a module must not do
 
 - No `fetch` at all (use `ctx.net`), no `localStorage` or IndexedDB of its own (use the `cache` policy), no token

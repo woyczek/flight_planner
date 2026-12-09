@@ -63,7 +63,7 @@ DESIGNS = ('standard', 'cabinet', 'field', 'metro', 'swiss', 'cupertino', 'mater
 SIZES = ('phone', 'tablet', 'desktop')
 TONES = ('day', 'night')
 # l'écran d'où l'on vient : les modules de la suite et les écrans du cadre (tests/v3 K232 compare cette liste aux dossiers de modules/)
-SCREENS = ('aircraft', 'atmosphere', 'data', 'flightlog', 'fuel', 'hello', 'maps', 'missions', 'report', 'stats', 'website',
+SCREENS = ('aircraft', 'atmosphere', 'data', 'flightlog', 'fuel', 'hello', 'keepdemo', 'maps', 'missions', 'report', 'stats', 'website',
            'help', 'roadmap', 'recette', 'settings', 'device', 'conflicts', 'sources', 'signaler', 'other')
 STATES = ('new', 'read', 'fiche')
 VERSION = re.compile(r'[0-9A-Za-z._+-]{1,40}')      # « jalon-n-gSHA » (git describe) : le jalon et le SHA court
