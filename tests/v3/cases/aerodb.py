@@ -29142,6 +29142,7 @@ def k1582(c):
 def k1585(c):
     import importlib
     import json
+    import shutil
     import tempfile
     from pathlib import Path
     P, fx, rows = _eaip(c)
@@ -29156,7 +29157,7 @@ def k1585(c):
     ids = sorted({q['id'] for p in blind['procedures'] for q in p['points'] if q['id'] and q['lat'] is None})
     c.eq((blind['reader']['name'], blind['reader']['version'], blind['reader']['base']), ('proc_sia', S.READER['version'], None), 'a reading without the base says its reader, its version and « no base »', what='stamp blind')
     c.ok(len(ids) > 0 and blind['reader']['unplaced'] == len(ids), (len(ids), blind['reader']), 'and how many en-route points it left without a position', what='unplaced')
-    c.ok(any(w.startswith('base SIA absente') and str(len(ids)) in w for w in blind['warnings']), blind['warnings'][-3:], 'and says it in its warnings: the same absent input is never a silent other output', what='warning')
+    c.ok(any(w.startswith('Base du cycle ' + CY + ' absente') and str(len(ids)) in w for w in blind['warnings']), blind['warnings'][-3:], 'and says it in its warnings: the same absent input is never a silent other output', what='warning')
     entry = S.index_of({'LFPO': blind}, CY)['aerodromes']['LFPO']
     c.eq((entry['reader'], entry['base']), (S.READER['version'], None), 'the entry of the index carries the version and the base', what='entry blind')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -29167,7 +29168,7 @@ def k1585(c):
         res = S.base_resolver(folder)
         sighted = build(res)
         c.eq((sighted['reader']['base'], sighted['reader']['unplaced']), ({'cycle': CY, 'points': len(ids) - 1}, 1), 'with the base: its cycle (the name of the folder read) and how many points it gave; the one the base does not know is counted', what='stamp sighted')
-        c.ok(not any(w.startswith('base SIA absente') for w in sighted['warnings']), sighted['warnings'][-3:], 'no « base absent » warning when the base was read', what='no warning')
+        c.ok(not any(w.startswith('Base du cycle') for w in sighted['warnings']), sighted['warnings'][-3:], 'no « base absent » warning when the base was read', what='no warning')
         c.eq(S.index_of({'LFPO': sighted}, CY)['aerodromes']['LFPO']['base'], CY, 'the entry of the index names the base read', what='entry sighted')
         c.eq((res('NOPE'), res(ids[0])), (None, (48.0, 2.0)), 'the resolver is still called as a function: a position or None', what='resolver')
         # the guard, by the stamps of the index
@@ -29181,7 +29182,15 @@ def k1585(c):
         write(cur, kcur)
         c.eq(read(), {'LF': ('up-to-date', []), 'K': ('up-to-date', [])}, 'built by the current readers, with the base: up to date', what='current')
         write({k: v for k, v in cur.items() if k not in ('reader', 'base')}, {k: v for k, v in kcur.items() if k != 'reader'})
-        c.eq(read(), {'LF': ('stale', [('reader-changed', 1, 1)]), 'K': ('stale', [('reader-changed', 1, 1)])}, 'an entry with no stamp comes from before the stamps: the reader has changed since, to build again', what='unstamped')
+        c.eq(read(), {'LF': ('up-to-date', []), 'K': ('up-to-date', [])}, 'a workstation that holds only the built procedures (no cache to build again from): an index with no stamp stays up to date, no « stale » that no gesture lifts (the ergonomist, 9 Dec 2026)', what='unstamped, no cache')
+        (data / 'local' / 'cifp' / CY).mkdir(parents=True)
+        (data / 'local' / 'cifp' / CY / ('CIFP_' + CY[2:4] + CY[5:7] + CY[8:10] + '.zip')).write_bytes(b'x')
+        (data / 'local' / 'eaip' / CY).mkdir(parents=True)
+        (data / 'local' / 'eaip' / CY / 'FR-AD-2.LFPO-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+        c.eq(read(), {'LF': ('stale', [('reader-changed', 1, 1)]), 'K': ('stale', [('reader-changed', 1, 1)])}, 'a workstation that CAN build again (the cache of the State is on the disk): an entry with no stamp comes from before the stamps, to build again', what='unstamped, cache')
+        shutil.rmtree(data / 'local')
+        write({**cur, 'reader': 0}, {**kcur, 'reader': 0})
+        c.eq(read(), {'LF': ('stale', [('reader-changed', 1, 1)]), 'K': ('stale', [('reader-changed', 1, 1)])}, 'a stamp of an OLDER version counts with no cache too: it is what a published, stamped file says', what='older stamp, no cache')
         write({**cur, 'base': None})
         c.eq(read()['LF'], ('stale', [('base-came', 1, 1)]), 'built without the base, and the base of the cycle is on the disk now: its points are still to place', what='base came')
         (folder / 'points.json').unlink()
@@ -29213,7 +29222,7 @@ def k1585(c):
             job = RJ.Job('proc', 'build', {})
             r = R.states_build(job, {'states': ['LF']}, ctx)
             c.eq((r.get('built'), r.get('noBase')), ({'LF': 1}, {'LF': {'cycle': CY, 'unplaced': len(ids), 'aerodromes': 1}}), 'a build without the base of the cycle: the result names the State, the cycle looked for and how many points stay to place', what='noBase')
-            c.ok(any('base SIA du cycle ' + CY + ' absente' in l for l in job.data['log']), job.data['log'][-4:], 'and the journal says it in one line', what='journal')
+            c.ok(any(('base du cycle ' + CY + ' absente') in l and l.endswith('Construisez la base, puis les procédures.') for l in job.data['log']), job.data['log'][-4:], 'and the journal says it in one line', what='journal')
             written = json.loads((proc / 'LFPO.json').read_text(encoding='utf-8'))
             c.eq((written['reader']['version'], written['reader']['base'], json.loads((proc / 'index.json').read_text(encoding='utf-8'))['aerodromes']['LFPO']['base']), (S.READER['version'], None, None), 'the files written carry the stamp: file and index', what='written')
             c.eq(read()['LF'], ('up-to-date', []), 'still no base: the guard has nothing to ask', what='guard none')
