@@ -3946,3 +3946,16 @@ Case D366 (1280; invented):
   corners against `map.getBounds()`), nothing more; wholly off it, a floating note of the frame, « Carte posée hors de l'écran. » with « Voir » (key
   `maps-chart-away`, one at a time, withdrawn when the chart is taken away). « Voir », or a touch on the chip's title (a button now), fits the view on the chart's
   corners (`fitBounds`, no animation): a move of the pilot, the same as a move by hand (`S.userMoved`), nothing new for the following of the aircraft.
+
+## 9 December 2026 — « Cartes VAC absentes de ce poste » at the top of « Cartes du vol » (SOG-0851; cases D387, D386)
+
+- **Why**: the user's capture showed folds without a VAC although « Lire les cartes » had read the atlas; AeroDB found that `charts.vac` was only
+  written by « Construire » and now takes the VAC from the index of the pages (b1c348f2b). What is left to the Map: say it when the atlas is not on
+  this workstation at all, so that the pilot does not have to guess why no VAC shows.
+- **Only on the state AeroDB gives** (`chartsLocal()`: `state 'ok'` and `vac === 0`), asked once with the folds (the same key); `vac: null` (a launcher
+  that does not count them), `vac > 0` (the atlas is here, this aerodrome has no VAC in it), another state or a failure: nothing said.
+- **Once, under the title of the block, before the folds**; the block is drawn for it alone when no fold has a row. The colour is the warning of the
+  marks (« périmé »), with no frame: a fact to act on elsewhere, not a control (« Données » is named, no button: the way there is the frame's menu).
+- **D386 plays the VAC end to end** through the real AeroDB of the frame (its reader empty, its launcher invented: the jobs « page » and « local »),
+  the form of K1565: the fold « Départ » shows the atlas VAC of the cycle of its folder and « Superposer » for its calibrated page; red on
+  c7fad14fc (before AeroDB's change): no fold.

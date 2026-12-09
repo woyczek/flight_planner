@@ -66,6 +66,8 @@ export const STYLE = `
 /* le chevron du pli est celui de la suite (frame/design/primitives.css, summary::before) */
 [data-module="maps"] .mp-fl-fold>summary{min-height:var(--sog-touch,44px);display:flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;font-weight:600;list-style:none}
 [data-module="maps"] .mp-fl-n{color:var(--sog-muted);font-weight:400}
+/* SOG-0851 : la ligne de tête « Cartes VAC absentes de ce poste » : l'avertissement des marques (périmé), sans cadre */
+[data-module="maps"] .mp-fl-vac0{margin:0 0 8px;color:var(--sog-warn,#7d4e00);font-weight:600}
 [data-module="maps"] .mp-fl-charts{list-style:none;margin:0;padding:0 0 4px}
 [data-module="maps"] .mp-fl-charts>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px;border-top:1px solid var(--sog-border)}
 [data-module="maps"] .mp-fl-t{flex:1 1 12em;min-width:0}

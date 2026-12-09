@@ -11,6 +11,9 @@
 // SOG-0843 « périmé » (l'ergonome, 09/12 ; la maquette vol_en_cours_perime_390.png) : une carte d'un cycle ancien est MONTRÉE, marquée « périmé » avec son
 // cycle, jamais retirée sans un mot. Le cycle et l'état viennent d'AeroDB (chartUrl(proc, { detail: true }) → { url, cycle, outdated }, 0fd8d4a19 : le
 // cycle du fichier d'où vient l'adresse) ; une réponse en chaîne (une base d'avant) vaut « sans cycle » : rien n'est marqué.
+// SOG-0851 (le relais, 09/12) : « Cartes VAC absentes de ce poste : à télécharger dans Données. », UNE fois, en tête du bloc, quand l'état des cartes du poste
+// le dit (AeroDB.chartsLocal() : state 'ok' et vac === 0, la forme donnée par AeroDB) ; toute autre réponse (vac null, un autre état, vac > 0) : rien n'est dit.
+// La VAC d'un terrain vient d'AeroDB, de l'index des pages quand le fichier du terrain n'en liste pas (chartUrl, SOG-0851) : rien à changer ici.
 
 import {
   S,
@@ -60,6 +63,11 @@ export function detailOf(v) {
   } : null;
 }
 /** Une carte demandée à AeroDB, avec son cycle : { url, cycle, outdated } ; null pour un refus, une erreur ou une adresse qui n'est pas https. */
+/** L'atlas VAC est-il absent de ce poste ? Seulement quand l'état des cartes du poste le dit : { state: 'ok', vac: 0 } ; false pour toute autre réponse, une
+ *  erreur ou un AeroDB sans chartsLocal (jamais deviné). */
+const vacAbsent = A => typeof A?.chartsLocal === 'function' ? Promise.resolve().then(() => A.chartsLocal()).then(l => l?.state === 'ok' && l
+  .vac === 0,
+  () => false) : Promise.resolve(false);
 const ask = (A, proc) => typeof A?.chartUrl === 'function' ? Promise.resolve().then(() => A.chartUrl(proc, {
   detail: true
 })).then(detailOf, () => null) : Promise.resolve(null);
@@ -198,7 +206,7 @@ async function foldRows(A, side, icao, p) {
   return rows;
 }
 
-/** Ce que le bloc sait : { key, folds: { dep, arr, altn } | null } ; la lecture est refaite quand les terrains, les choix ou la base changent, puis `done`
+/** Ce que le bloc sait : { key, folds: { dep, arr, altn } | null, vacAbsent } ; la lecture est refaite quand les terrains, les choix ou la base changent, puis `done`
  *  redessine le panneau. */
 function chartsOf(done) {
   const A = S.ctx?.aerodb,
@@ -211,21 +219,23 @@ function chartsOf(done) {
     const me = S;
     S.flCharts = {
       key,
-      folds: null
+      folds: null,
+      vacAbsent: false
     };
     const sides = [
       ['dep', p.dep],
       ['arr', p.arr],
       ['altn', p.altn !== p.arr ? p.altn : '']
     ].filter(([, k]) => icaoOk(k));
-    Promise.all(sides.map(([side, k]) => foldRows(A, side, k, p).then(rows => [side, {
+    Promise.all([Promise.all(sides.map(([side, k]) => foldRows(A, side, k, p).then(rows => [side, {
       icao: k,
       rows
-    }]))).then(list => {
+    }]))), vacAbsent(A)]).then(([list, absent]) => {
       if (S !== me || S.flCharts?.key !== key) return;
       S.flCharts = {
         key,
-        folds: Object.fromEntries(list)
+        folds: Object.fromEntries(list),
+        vacAbsent: absent
       };
       done();
     }, () => {});
@@ -251,7 +261,7 @@ export function foldTap(side, phase, done) {
   done();
 }
 
-/** Le bloc « Cartes du vol » (la maquette) ; '' tant que la base n'a pas répondu, et quand aucun pli n'a de ligne. */
+/** Le bloc « Cartes du vol » (la maquette) ; '' tant que la base n'a pas répondu, et quand aucun pli n'a de ligne et que rien n'est à dire de l'atlas VAC. */
 export function chartsHtml(phase, done) {
   const folds = chartsOf(done);
   if (!folds) return '';
@@ -283,5 +293,7 @@ export function chartsHtml(phase, done) {
         body: `<ul class="mp-fl-charts">${f.rows.map(r => `<li data-chart-kind="${r.kind}"><span class="mp-fl-t">${esc(r.title)}${old(r)}</span><span class="mp-fl-acts"><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(word)}</a>${layBtn(r)}</span></li>`).join('')}</ul>`
       });
     }).join('');
-  return html ? `<section class="mp-fl-grp" data-follow-charts><h3 class="mp-fl-h">${esc(tt(TX.flCharts))}</h3>${html}</section>` : '';
+  // SOG-0851 : la ligne de tête, une seule fois, avant les plis ; le bloc est dessiné pour elle seule quand aucun pli n'a de ligne (sans elle, le pilote devinerait)
+  const head = S.flCharts?.vacAbsent ? `<p class="mp-fl-vac0" data-charts-vac-absent>${esc(tt(TX.flVacAbsent))}</p>` : '';
+  return html || head ? `<section class="mp-fl-grp" data-follow-charts><h3 class="mp-fl-h">${esc(tt(TX.flCharts))}</h3>${head}${html}</section>` : '';
 }

@@ -1051,6 +1051,11 @@ export const TX = {
   flLaySeeTip: ['Amener la vue sur la carte posée', 'Bring the view onto the laid chart', 'Ansicht zur überlagerten Karte bringen',
     'Llevar la vista a la carta superpuesta'
   ],
+  // SOG-0851 : la ligne de tête de « Cartes du vol » quand l'atlas VAC n'est pas sur ce poste (AeroDB.chartsLocal : vac 0) ; « Données » : le nom du module
+  flVacAbsent: ['Cartes VAC absentes de ce poste : à télécharger dans Données.',
+    'VAC charts missing from this workstation: download them in Data.',
+    'VAC-Karten fehlen auf diesem Rechner: in Daten herunterladen.', 'Cartas VAC ausentes de este equipo: descárguelas en Datos.'
+  ],
   flLayBad: ['Carte illisible : elle n’est pas superposée.', 'Unreadable chart: it is not overlaid.',
     'Karte nicht lesbar: Sie wird nicht überlagert.',
     'Carta ilegible: no se superpone.'
