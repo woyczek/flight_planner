@@ -85,7 +85,12 @@ def _traces(job, ctx):
         return {'ok': False, 'reason': 'failed'}
     if not r.get('ok') and not r.get('cancelled'):
         job.log(f"traces relus : fichier non écrit ({str(r.get('reason'))[:40]})")
-    return {k: r[k] for k in ('ok', 'present', 'aerodromes', 'traces', 'reason') if k in r}
+    hands = r.get('hands') or {}
+    for icao in sorted(hands)[:20]:      # the finding of the journal: once per aerodrome and per reading, bounded
+        job.log(f"main du fichier d'extraction ≠ tracé relu : {icao}, piste {', '.join(hands[icao])}")
+    if len(hands) > 20:
+        job.log(f"main du fichier d'extraction ≠ tracé relu : {len(hands) - 20} autre(s) terrain(s)")
+    return {**{k: r[k] for k in ('ok', 'present', 'aerodromes', 'traces', 'reason') if k in r}, **({'handFindings': len(hands)} if hands else {})}
 
 
 def _take_package(job, ctx):
