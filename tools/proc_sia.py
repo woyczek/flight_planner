@@ -1348,14 +1348,21 @@ MAX_INDEX_BYTES = 16 << 20
 
 def merge_index(folder, cycle, entries):
     """index.json du cycle : les entrées données remplacent les leurs, celles des autres États restent (la SEULE fonction de fusion : le travail du lanceur `proc/build` et la ligne de commande
-    de ce module). Un index qui existe et n'est PAS lisible (JSON invalide, trop gros, autre forme) n'est plus remis à zéro en silence (SOG-0866, A2) : il est gardé sous `index.json.refused` (un seul,
-    remplacé), l'index est refait avec ces entrées seulement, et le résultat le DIT. Rend { 'reset': True | False }."""
+    de ce module). Un index qui existe et n'est PAS lisible (JSON invalide, trop gros, autre forme) n'est plus remis à zéro en silence (SOG-0866, A2) : il est gardé À PART (un seul par cycle,
+    remplacé), l'index est refait avec ces entrées seulement, et le résultat le DIT. Rend { 'reset': True | False }. « À part » : pour un dossier `<data>/proc/<cycle>` (celui du lanceur), sous
+    `<data>/local/proc-refused/<cycle>.index.json.refused` — JAMAIS dans le dossier versionné `proc/<cycle>/`, que `commit_outputs` pousserait dans le dépôt des données (un index corrompu publié) ;
+    pour tout autre dossier (la ligne de commande), à côté de l'index."""
     path = os.path.join(folder, 'index.json')
     idx, why = safe_json.read(path, MAX_INDEX_BYTES)
     reset = why != 'missing' and (bool(why) or not isinstance(idx, dict) or not isinstance(idx.get('aerodromes'), dict))
     if reset:
+        parent = os.path.dirname(os.path.abspath(folder))
+        target = path + '.refused'
+        if os.path.basename(parent) == 'proc':
+            target = os.path.join(os.path.dirname(parent), 'local', 'proc-refused', os.path.basename(os.path.abspath(folder)) + '.index.json.refused')
         try:
-            os.replace(path, path + '.refused')
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            os.replace(path, target)
         except OSError:
             pass
     if why == 'missing' or reset:

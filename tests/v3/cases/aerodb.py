@@ -29457,7 +29457,9 @@ def k1597(c):
             c.ok("LFAA : procédures d'une autre source (manual) gardées, non remplacées par l'eAIP." in log and "LFEE : procédures d'une autre source (cifp) gardées, non remplacées par l'eAIP." in log, log[-6:], 'and each file kept, in the words of the ergonomist', what='journal kept')
             c.eq({i: (proc / f'{i}.json').read_bytes() == b for i, b in before.items()}, {'LFAA': True, 'LFEE': True}, 'the files of another source are not touched', what='bytes')
             c.eq([json.loads((proc / f'{i}.json').read_text(encoding='utf-8'))['procedures'][0]['source']['kind'] for i in ('LFBB', 'LFCC', 'LFDD')], ['eaip'] * 3, 'its own file, one without a source and an unreadable one are replaced by the eAIP', what='replaced')
-            c.eq((sorted(json.loads((proc / 'index.json').read_text(encoding='utf-8'))['aerodromes']), (proc / 'index.json.refused').read_bytes()), (['LFBB', 'LFCC', 'LFDD'], b'{"aerodromes": '), 'the index holds the three built; the unreadable one is kept aside', what='index')
+            c.eq((sorted(json.loads((proc / 'index.json').read_text(encoding='utf-8'))['aerodromes']), (data / 'local' / 'proc-refused' / (CY + '.index.json.refused')).read_bytes()), (['LFBB', 'LFCC', 'LFDD'], b'{"aerodromes": '),
+                 'the index holds the three built; the unreadable one is kept aside, in data/local/proc-refused/ (never in proc/<cycle>/, which commit_outputs publishes)', what='index')
+            c.eq(sorted(p.name for p in proc.iterdir() if 'refused' in p.name), [], 'and nothing named refused is left in the versioned folder of the cycle', what='not versioned')
             job2 = RJ.Job('proc', 'build', {})
             r2 = R.states_build(job2, {'states': ['LF']}, ctx)
             c.eq((r2.get('indexReset'), r2.get('kept', {}).get('LF', {}).get('count')), (None, 2), 'the next build: the index is readable, nothing reset; the two files are still kept', what='again')
@@ -29470,5 +29472,14 @@ def k1597(c):
             r3 = R.states_build(job3, {'states': ['LF']}, ctx)
             k = r3['kept']['LF']
             c.eq((k['count'], len(k['aerodromes']), k['sources'], sum(1 for l in job3.data['log'] if 'gardées, non remplacées' in l)), (27, 20, ['cifp', 'dfs', 'manual'], 20), 'bounded: the count of all, the first twenty aerodromes, one journal line each for the first twenty', what='bounded')
+            # the bounds: a file over 8 MB is not read for its source (replaced as an unreadable one); the kinds of source in the result are at most 8
+            big = proc / 'LFAA.json'
+            big.write_bytes(b' ' * ((8 << 20) + 1))
+            c.eq(R._other_source(str(big)), '', 'a file of an aerodrome over 8 MB is not read: no source, replaced as an unreadable one', what='size bound')
+            for n, kind in enumerate('abcdefghij'):
+                wrote(f'LH{n:02d}', [{'kind': 'SID', 'source': {'kind': 'k' + kind}}])
+                (cache / f'FR-AD-2.LH{n:02d}-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+            r4 = R.states_build(RJ.Job('proc', 'build', {}), {'states': ['LF']}, ctx)
+            c.eq((len(r4['kept']['LF']['sources']), r4['kept']['LF']['count'] > 20), (8, True), 'ten kinds of source kept: the result lists eight at most', what='sources bound')
         finally:
             S.read_aerodrome, R._cycle = kept_read, kept_cycle
