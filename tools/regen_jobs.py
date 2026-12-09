@@ -346,6 +346,7 @@ SOURCE_PART = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$')     # un nom de 
 # la raison d'un refus d'arguments (400), dans ses mots : chaque jeu exporte EXPLAIN = { (jeu, verbe): fonction(args) → { reason, message, ...paramètres } | None } ; load_verbs les réunit ici (SOG-0144)
 EXPLAIN = {}
 # les verbes qui ne font que lire : leur travail ne remplace pas le dernier travail qui a écrit (Jobs.work, tools/.regen_last.json › work)
+CODE_VERBS = frozenset({('base', 'build'), ('base', 'update'), ('base', 'charts-build'), ('base', 'ead'), ('base', 'ead-update')})      # SOG-0833 : les verbes de construction et de lecture que la garde du code (tools/code_stamp.py) refuse quand tools/ a changé depuis le démarrage ; jamais un état, un plan ni un téléchargement
 PERSONAL_VERBS = frozenset({('base', 'status'), ('base', 'fetch'), ('base', 'update'), ('base', 'build')})  # SOG-0772 : les verbes dont `args.personal` est une DEMANDE de la page, gardée par la coche du lanceur (personal_use.guard)
 READ_ONLY = {('base', 'ead-plan'), ('base', 'status'), ('base', 'coverage'), ('base', 'scope'), ('base', 'cycle'), ('base', 'last'), ('aircraft', 'registry'), ('route', 'compute'), ('route', 'levels'), ('route', 'fra-points'), ('ground', 'state'), ('stats', 'output'), ('proc', 'lnm'), ('signalement', 'lister'), ('signalement', 'detail'),
              ('vfr', 'circuits'), ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('pdf', 'status'), ('base', 'charts')}
@@ -550,6 +551,10 @@ class Jobs:
             except Exception:       # la raison est un plus : un refus reste un refus
                 why = None
             return {'ok': False, 'status': 400, **(why if isinstance(why, dict) and why.get('message') else {'message': 'invalid arguments'})}
+        if key in CODE_VERBS and (guard := self.ctx.get('code_guard')) is not None and guard.changed():
+            # SOG-0833 : le Python que ce lanceur a chargé n'est plus celui du disque (une mise à jour de la suite a remplacé tools/ sans le relancer) : une construction ou une lecture mélangerait
+            # l'ancien et le nouveau. Refusé AVANT tout : rien n'est lancé ni écrit ; la page dit la cause (relancer le lanceur).
+            return {'ok': False, 'status': 409, 'reason': 'code-changed', 'message': 'the launcher runs older code than the files on disk: restart the launcher, then start again'}
         if key in PERSONAL_VERBS:      # SOG-0772 (la garde, la forme de Sécurisation) : UN seul point, à l'ENTRÉE des quatre verbes qui reçoivent `personal` ; sans la coche du lanceur la liste de la page n'est qu'une demande, jamais lue
             a = personal_use.guard(a, self.ctx.get('data'))
         with self.lock:
