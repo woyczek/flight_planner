@@ -106,6 +106,7 @@ import {
   tickOf as beTick
 } from './belgium.js';
 import {
+  packAddHtml,
   packUpdateHtml
 } from './packs.js';
 import {
@@ -471,7 +472,7 @@ function groupsHtml() {
           const t = tone(z);
           return `<li><button type="button" class="d-gcb" data-act="open-country" data-zone="${esc(z)}" data-hz="${esc(z)}" data-tone="${esc(t)}"${t === 'ok' && redoOf(z) ? ` data-redo="${redoOf(z)}"` : ''}${S.cw.hover === z ? ' data-hover' : ''}${S.cw.sheet === z ? ' aria-current="true"' : ''}><span class="d-gcn">${esc(nameOf(z))}</span> <span class="d-gw"><b aria-hidden="true">${t === 'ok' && redoOf(z) ? '○' : M.own(SIGN_OF, t) || ''}</b> ${esc(tileWord(z, t))}${S.cw.proc?.zones?.[z] ? ` <span class="d-gproc" data-has-proc><i class="d-sw" data-hatch aria-hidden="true"></i>${esc(tt(TX.d2.procShort))}</span>` : ''}</span></button></li>`;
         }).join('')}</ul>
-        <p class="d-gup">${packUpdateHtml(pack, state)}</p>${opAreaHtml('base', 'group')}</div>` : ''}</li>`;
+        <p class="d-gup">${[packAddHtml(pack, state), packUpdateHtml(pack, state)].filter(Boolean).join(' ')}</p>${opAreaHtml('base', 'group')}</div>` : ''}</li>`;
     });
   return `<section class="d-groups" data-cw-groups><h3 class="d-sh">${esc(tt(TX.cw.groupsTitle))} (${packs.length}) <small>${esc(tt(TX.d2.groupsHelp, { n: count('country', new Set(packs.flatMap(x => x.state.known)).size) }))}</small></h3><ul class="d-gl">${items.join('')}</ul></section>`;
 }

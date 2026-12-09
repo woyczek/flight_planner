@@ -376,7 +376,7 @@ def l2(c):
     c.eq(g['weather']['states'], {'world': 'absent'}, 'the weather rows from the catalogue have no state; the only one is the world synoptic row (SOG-0138), made on the workstation: absent until published', what='weather states')
     c.eq(c.text('[data-set="ukmil"] .f-badge[data-pill]'), tx(TX, 'parser', lang, after='state: {'), 'the pill is worded in the language of the run', what='ukmil pill')
     # no action button anywhere, no horizontal scroll, 44 px on the summaries
-    c.eq([m['verbs'], m['buttons'] - c.count('[data-act=update-pack]') - c.count('[data-act=grp-toggle]')], [['download:off', 'build:off', 'purge:off', 'publish:off'], 5],
+    c.eq([m['verbs'], m['buttons'] - c.count('[data-act=update-pack]') - c.count('[data-act=pack-add]') - c.count('[data-act=grp-toggle]')], [['download:off', 'build:off', 'purge:off', 'publish:off'], 5],
          'the verbs are Télécharger · Tout recalculer · Purger (one panel) then Publier, all grey (no launcher in the suite); the 5 buttons count Mettre à jour and the world synoptic row (SOG-0262 lot C: the two country-pack tabs sit in the fold « Ma couverture », at the foot of the page) — the old count also had Mettre à jour, the two country-pack tabs and the world synoptic row « Construire » (SOG-0138) (the old « no Mettre à jour » is SOG-0071); the two selection gestures are gone (SOG-0262: no selection), the pack lines of the new list and their « Mettre à jour (n) » (SOG-0188) are counted apart', what='verbs / buttons')
     c.eq([c.attr('[data-publish] [data-reason]', 'data-reason'), norm(c.text('[data-publish] [data-reason]'))], ['no-launcher', norm(_trow('no-launcher', lang, 'greyReason: {'))],
          'Publier is grey for the same reason, written once', what='publish reason')
@@ -17035,3 +17035,58 @@ def k1564(c):
     c.eq(norm(c.text('[data-zone-map=proc] [data-point-info]')), norm(_trow('ptInfo', 'fr').replace('{i}', 'LFBB').replace('{w}', tone).replace('{c}', cycle)), 'its charts are read: nothing added', what='read')
     c.eq(st.get('charts_reads', 0), reads, 'no other read of the launcher for the points: the same state as the line', what='no read')
     c.check_errors()
+
+
+@case('L255', 'Données (SOG-0859): an open pack of « Paquets de pays » offers « Ajouter les pays non définis (n) » beside « Mettre à jour » — n = the countries of the pack the suite knows and that are not in the coverage; the gesture is the one of the switch of the pack (the same writer, the same notification), the summary of the pack then says « n à faire » and « Mettre à jour » takes the added countries; at zero the button is NOT drawn', 'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='The user (9 Dec 2026): « comment ajouter un groupe entier, ex. « moyen orient » qui a déjà quelques pays ? « individuellement » n\'est pas une réponse. » The ergonomist: the gesture goes up to the line of the pack (packs.js › packAddHtml, addPackMissing → addPack, the ONE writer of the coverage), beside « Mettre à jour »; red before: the open pack had one button (« Mettre à jour »), the only way to take the 14 missing countries of the Mediterranean was the switch of the row in the fold « Ma couverture » or one tick per country')
+def l255(c):
+    lang = c.lang
+    add = {'fr': 'Ajouter les pays non définis ({n})', 'en': 'Add the undefined countries ({n})', 'de': 'Die nicht festgelegten Länder hinzufügen ({n})', 'es': 'Añadir los países no definidos ({n})'}[lang]
+    upd = {'fr': 'Mettre à jour ce paquet ({n})', 'en': 'Update this pack ({n})', 'de': 'Dieses Paket aktualisieren ({n})', 'es': 'Actualizar este paquete ({n})'}[lang]
+    pk = json.loads((ROOT / 'frame/aerodb/packs.json').read_text(encoding='utf-8'))
+    geo, _, cover = _l102_world()
+    med = next(r['zones'] for r in pk['regions'] if r['id'] == 'mediterranean')
+    missing = [z for z in med if z in geo and z not in cover]
+    east = next(r['zones'] for r in pk['regions'] if r['id'] == 'europe-west')
+    gone = [z for z in east if z in geo and z not in cover]
+
+    def tweak_world(w):
+        for z in missing + gone:      # what the launcher says of a country never built: to do (the status of a country out of the coverage is not shown)
+            w['zs'][z] = {**_zst('stale', {**_NEWER, 'source': 'sia'}), 'builtAt': '2026-10-29T10:00:00Z', 'publish': {'state': 'unpublished', 'at': '2026-10-29T11:00:00Z'}}
+    st = _l102_open(c, world_tweak=tweak_world)
+    g = '[data-group-id=mediterranean]'
+    num = lambda sel: int(re.search(r'\d+', c.text(sel)).group())
+    if not c.js(f"(e => !!e && e.offsetParent !== null)(document.querySelector('{g} [data-group-body]'))"):
+        c.tap(f'{g} [data-act=grp-toggle]')
+    c.until(f"!!document.querySelector('{g} [data-group-body] [data-act=pack-add]')", timeout=8000, what='the Mediterranean pack is open with its button')
+    c.wait(200)
+    n = len(missing)
+    c.eq([c.count(f'{g} [data-act=pack-add]'), norm(c.text(f'{g} [data-act=pack-add]'))], [1, norm(add.replace('{n}', str(n)))], 'the open pack says how many of its countries are not defined yet (the ones the suite knows)', what='the button')
+    c.eq(c.count(f'{g} [data-act=update-pack]'), 1, '« Mettre à jour » is still beside it', what='update beside')
+    upd0 = num(f'{g} [data-act=update-pack]')
+    c.eq(c.js(f"(() => {{ const a = document.querySelector('{g} [data-act=pack-add]'), b = document.querySelector('{g} [data-act=update-pack]'); return a.parentElement === b.parentElement && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : 0 }})()"), 1, 'the two buttons are on the same line of the pack, the new one first', what='same line')
+    todo0 = c.js(f"(() => {{ const e = document.querySelector('{g} [data-sum-tone=warn]'); return e ? parseInt(e.textContent, 10) : 0 }})()")
+    if c.width in (390, 1280):
+        c.js(f"document.querySelector('{g}').scrollIntoView({{ block: 'start' }})")
+        c.shot(f'L255_{c.width}_{lang}_before.png')
+    c.tap(f'{g} [data-act=pack-add]')
+    c.until(f"document.querySelectorAll('{g} [data-act=pack-add]').length === 0", timeout=8000, what='the countries are added: the button goes')
+    note = norm(c.text('#fNotes .f-note'))
+    name = norm(c.text(f'{g} .d-gtitle b'))
+    c.ok(str(n) in note and name in note, note, 'the notification of the switch of the pack says how many were added and the pack', what='notice')
+    c.until(f"(e => !!e && parseInt(e.textContent, 10) === {todo0 + n})(document.querySelector('{g} [data-sum-tone=warn]'))", timeout=15000, what='the summary of the pack says « n à faire » with the added countries')
+    c.until(f"document.querySelector('{g} [data-act=update-pack]') && parseInt(document.querySelector('{g} [data-act=update-pack]').textContent.match(/\\d+/)[0], 10) > {upd0}", timeout=15000, what='« Mettre à jour » takes the added countries')
+    if c.width in (390, 1280):
+        c.js(f"document.querySelector('{g}').scrollIntoView({{ block: 'start' }})")
+        c.shot(f'L255_{c.width}_{lang}_after.png')
+    # a pack with a single country to add (Western Europe: Liechtenstein) says 1; its row of the fold « Ma couverture » switch is now on only through the same writer
+    w = '[data-group-id=europe-west]'
+    if not c.js(f"(e => !!e && e.offsetParent !== null)(document.querySelector('{w} [data-group-body]'))"):
+        c.tap(f'{w} [data-act=grp-toggle]')
+    c.until(f"!!document.querySelector('{w} [data-group-body]')", timeout=8000, what='Western Europe is open')
+    c.eq(norm(c.text(f'{w} [data-act=pack-add]')), norm(add.replace('{n}', str(len(gone)))), 'a pack with a single country to add says 1', what='one')
+    c.tap(f'{w} [data-act=pack-add]')
+    c.until(f"document.querySelectorAll('{w} [data-act=pack-add]').length === 0", timeout=8000, what='Western Europe is complete: no button, not even a grey one')
+    c.eq(c.count(f'{w} [data-act=pack-add][disabled]'), 0, 'no grey button', what='no grey')
+    c.check_errors()
+
