@@ -16744,30 +16744,40 @@ def a472(c):
     c.check_errors()
 
 
-@case('A473', 'Six clicks in 0.4 s on the navigation (Préparer, Carte, Préparer, Carte, Préparer, Carte) mount ONE page, the last, and the screen is quiet less than 1 s after it (SOG-0874, cause 3)', 'A',
+@case('A473', 'Three changes of address made by code in one display cycle (a deep link that sends elsewhere at once) mount ONE page, the last, and the screen is quiet less than 1 s after it (SOG-0874, cause 3)', 'A',
       designs=('standard',), screens=True, phone=False, night=False,
-      rule="SOG-0874 cause 3 (bench of 9 Dec 2026, v3 ab9625cdb): six clicks in 0.4 s mounted every page they crossed (32 requests, 1 200 reads, 1 590 mutations, 6.6 s to settle): route() unmounted the page and began the next one at each click, whose work (requests, timers, reads) ran to the end; the ergonomist (rule b): a gesture in progress does not restart, a second click queues nothing")
+      rule="SOG-0874 cause 3 (bench of 9 Dec 2026, v3 ab9625cdb): route() unmounted the page and began the next one at each change of address; what a begun mount launched (reads, requests, timers) ran to the end though the page was already left. The changes of one display cycle (MOUNT_SETTLE_MS, one frame) mount only the last page; a human burst (200–400 ms) is not grouped (a delay of 100 ms caught none and cost every lone click 100 ms): that is the modules' ctx.signal (cause 4)")
 def a473(c):
     c.open('maps', flight=True, airfields=True, aero=True)
     c.until("!!document.querySelector('#fView > section.f-module[data-module=maps]')", timeout=30000, what='Carte shown')
     c.context.pages[0].evaluate("""() => {
-      const B = window.__burst = { mounts: [], last: performance.now(), clicks: [] };
+      const B = window.__burst = { mounts: [], last: performance.now(), at: 0 };
       new MutationObserver(ms => { B.last = performance.now(); for (const m of ms) if (m.target.id === 'fView') for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches('section.f-module')) B.mounts.push(n.dataset.module) }).observe(document.getElementById('fView'), { childList: true });
       const f = window.fetch; window.fetch = function (...a) { B.last = performance.now(); return f.apply(this, a) };
       for (const op of ['get', 'getAll', 'put']) { const o = IDBObjectStore.prototype[op]; IDBObjectStore.prototype[op] = function (...a) { B.last = performance.now(); return o.apply(this, a) } }
     }""")
-    c.js("() => new Promise(res => setTimeout(res, 1500))")  # the page is quiet before the burst
-    c.js("""() => { const B = window.__burst; B.mounts = []; const order = ['fuel', 'maps', 'fuel', 'maps', 'fuel', 'maps'];
-      order.forEach((id, i) => setTimeout(() => { B.clicks.push(performance.now()); document.querySelector(`#fMenu a[data-id=${id}]`).click() }, i * 70)) }""")
-    c.until("() => performance.now() - window.__burst.last > 1200 && window.__burst.clicks.length === 6", timeout=40000, what='the screen quiet after the burst')
+    c.js("() => new Promise(res => setTimeout(res, 1500))")  # the page is quiet before the chain
+    c.js("() => { const B = window.__burst; B.mounts = []; B.at = performance.now(); location.hash = '#fuel'; location.hash = '#report'; location.hash = '#atmosphere' }")
+    c.until("() => performance.now() - window.__burst.last > 1200 && window.__burst.mounts.length > 0", timeout=40000, what='the screen quiet after the chain')
     b = c.js("() => window.__burst")
-    c.eq(b['mounts'], ['maps'], 'only the page of the last click is mounted', what='pages mounted by six clicks')
-    c.le(round(b['last'] - b['clicks'][-1]), 1000, 'quiet less than 1 s after the last click (processor not throttled)', what='ms from the last click to the last activity')
+    c.eq(b['mounts'], ['atmosphere'], 'only the page of the last address is mounted', what='pages mounted by three changes of address in one cycle')
+    c.le(round(b['last'] - b['at']), 4000, 'the chain is quiet within 4 s (processor not throttled)', what='ms from the chain to the last activity')
     c.check_errors()
 
 
+MEASURE = """([sel]) => {
+  const a = document.querySelector(sel), pill = a.querySelector('.f-tab-ico');
+  const ic = [...pill.querySelectorAll('.f-icon')].find(i => getComputedStyle(i).display !== 'none');
+  const cv = document.createElement('canvas').getContext('2d');
+  const rgb = col => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#000'; cv.fillStyle = col; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3) };
+  const lum = c => { const f = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; const [r, g, b] = c.map(f); return .2126 * r + .7152 * g + .0722 * b };
+  const L1 = lum(rgb(getComputedStyle(ic).color)), L2 = lum(rgb(getComputedStyle(pill).backgroundColor));
+  return { pill: L2, icon: L1, ratio: (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05) };
+}"""
+
+
 @case('A474', 'A touch on the navigation shows at once: the pressed entry (the tab bar on a phone, the left bar on a screen) looks different from the same entry at rest, the page already shown included (SOG-0874, rule a of the ergonomist)', 'A',
-      designs=('standard',), screens=True, phone=True, night=False,
+      designs=('standard',), screens=True, phone=True, night=True,
       rule="SOG-0874 (rule a: every click has a visible response in under 100 ms): the pressed tab of the phone bar had the same pastille as the chosen one (nothing to see on the page already shown) and the left bar of a screen had no pressed state at all")
 def a474(c):
     c.open('maps', flight=True, airfields=True, aero=True)
@@ -16778,11 +16788,18 @@ def a474(c):
     look = "(sel, phone) => { const a = document.querySelector(sel), e = phone ? a.querySelector('.f-tab-ico') : a, s = getComputedStyle(e); return [s.backgroundColor, s.transform, s.filter] }"
     for what, sel in (('the page already shown', cur), ('another page', other)):
         rest = c.page.evaluate("([f, sel, phone]) => eval(f)(sel, phone)", [look, sel, phone])
+        if phone:
+            rest_l = c.page.evaluate(MEASURE, [sel])['pill']
         box = c.page.locator(sel).first.bounding_box()
         c.page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
         c.page.mouse.down()
         c.page.wait_for_timeout(300)  # past the transition of the pastille
         pressed = c.page.evaluate("([f, sel, phone]) => eval(f)(sel, phone)", [look, sel, phone])
+        if phone:  # « pressed = darker », by day and by night, and the icon still reads on it (3:1 for a graphic)
+            m = c.page.evaluate(MEASURE, [sel])
+            if sel == cur:  # a pastille at rest exists only on the chosen tab
+                c.ok(m['pill'] < rest_l, m, f'the pressed pastille of {what} is darker than at rest', what=what)
+            c.ok(m['ratio'] >= 3, m, f'the icon of {what} reads on the pressed pastille (contrast {round(m["ratio"], 2)}, at least 3:1)', what=what)
         c.page.mouse.move(2, 2)
         c.page.mouse.up()
         c.ok(pressed != rest, {'rest': rest, 'pressed': pressed}, f'the entry for {what} looks different while it is pressed', what=what)

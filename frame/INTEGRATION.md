@@ -31,7 +31,7 @@ export function unmount() { /* stop watchers, timers */ }
 
 The frame never mounts two modules in the view; a navigation that arrives during a mount cancels it: `unmount()` is called
 on a module whose `mount()` may still be awaiting, and what that `mount()` does after its awaits is not shown (the last address wins).
-A module is mounted only after `MOUNT_SETTLE_MS` (100 ms) without another change of address (SOG-0874, case A473): the touch shows the frame's screen at once (tab, title, fixed view), the module is neither loaded nor mounted for the pages a burst of clicks crosses, so six clicks in 0.4 s mount one page, the last. The first load of the page does not wait. A module must still stand an `unmount()` during its `mount()`, as before.
+A module is mounted only after `MOUNT_SETTLE_MS` (one frame, 16 ms) without another change of address (SOG-0874, case A473): the changes of address of one display cycle are grouped, so a redirection made by code (a deep link that sends the user elsewhere at once) mounts one page, the last, not two. The touch shows the frame's screen at once (tab, title, fixed view); the first load of the page does not wait. A burst of human clicks (200–400 ms apart) is not grouped: it is won by modules that read `ctx.signal` and stop (SOG-0874 cause 4). A module must still stand an `unmount()` during its `mount()`.
 
 - The frame loads it on demand and gives it `ctx` (frame/SPEC.md § 3.2): `data`, `aerodb`, `t`, `lang`, `notify`,
   `ask`, `askText`, `net`, `weather` (§ 14), `identity`, `level`, `helpAnchor`; a fixed module (§ 9.2) also gets `overlay`
