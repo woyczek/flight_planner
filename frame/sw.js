@@ -22,7 +22,7 @@ const CACHE = 'sog-frame-v1',
     'manifest.webmanifest',
     'store/frame_data.js', 'store/transport_git.js', 'store/transport_github.js', 'store/transport_gitlab.js',
     'store/transport_launcher.js', 'aerodb/zones.js', 'aerodb/aircraft.js', 'aerodb/aerodb.js', 'aerodb/registry.js', 'aerodb/sheets.js',
-    'aerodb/pelican.js', 'aerodb/basulm.js', 'aerodb/ground.js',
+    'aerodb/pelican.js', 'aerodb/basulm.js', 'aerodb/heli.js', 'aerodb/ground.js',
     // aerodb/lnmperf.js et aerodb/aar.js : chargés par aerodb à leur première demande, gardés alors (pas à l'installation)
     'settings/admin_links.js', 'settings/config.js', 'settings/join.js', 'lib/qr.js', 'lib/clipboard.js', 'lib/token_expiry.js',
     'lib/conflicts_screen.js', 'lib/long_tasks.js', 'lib/module_files.js', 'lib/page_wait.js', 'lib/ask_body.js', 'lib/day_text.js',

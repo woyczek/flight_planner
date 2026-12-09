@@ -679,6 +679,20 @@ Cases K1531 (the job, on fabricated GPX and KML exports), K1532 (the fold and th
 
 The Map layer (beta.1) is BUGS SOG's and may keep reading the file through the data repository; the other consumers ask this function.
 
+### The hospital heliports of the SIA list: the job `helistations/import` and `hospitalHeliports()` (SOG-0844, lot 1)
+
+**Source.** The list of the codes of the heliports of mainland France published by the SIA (a PDF, edition of 12 June 2025). A text per page; a header of bilingual columns repeated on every page; one line per heliport: `<NAME> <former identifier LFH…> [<former VAC H name>] <new identifier LF + 3 digits>`; read from the end of the line. The list holds **no position**. The shape was read once (Q-0335); no content of the list is in the repository (the cases use a fabricated PDF of the same shape).
+
+**The job `helistations/import`** (`tools/regen/helistations.py`, `tools/helistations.py`). `args` (closed): `{ dry?: true (default), file?: { name, size } }`. The document is `data/local/upload/helistations-sia.pdf` (the one name the launcher gives it; never a path from the page; fetching it is another step, another decision). It is read in the bounded child of `pdf_guard` (never pypdf in the launcher). Plan (`dry`): nothing written; take: refused when the file is not the one the plan showed (`changed`), writes `data/helistations/fr.json` and commits it (ONE commit; « Publier » pushes it); the same bytes again: no commit. Result `{ ok, dry, file: { name, size, sha256 } | null, edition, listed, hospital, duplicates, rejected, written, commit, reason? }`, `reason` in `no-file`, `too-large`, `unreadable`, `not-the-list`, `too-many`, `not-shown`, `changed`, `failed`.
+
+**What is kept** (the ergonomist, 9 Dec 2026): for each heliport of the CLOSED hospital pattern (the name, accents and case folded, holds `hospitalier` or `hopital` followed by a space or the end of the name: not « CHU », not a clinic, not « hopitaux »), the new identifier, the former one as an alias, the published name, and the edition date. Nothing else. The pattern is never widened without the word of the user.
+
+**The file**: `{ schema: 'helistations-sia', version: 1, country: 'fr', edition, helistations: [{ id, alias?, name }] }`. Untrusted on the way back (bytes, bounded, known fields, identifier forms, no duplicate; `tools/helistations.check`, `AeroDBHeli.clean`).
+
+**`await aerodb.hospitalHeliports()`** (`frame/aerodb/heli.js`, `AeroDBHeli`; a `reference` read, prefix `helistations/`). Answer `{ ok: true, edition, read, placed, viaAlias, absent, rejected, items: [{ id, alias, name, found: 'id' | 'alias' | null, lat, lon, baseId }], hints: [{ id, baseId }] }` or `{ ok: false, reason: 'absent' | 'too-large' | 'invalid' }`. The link with the base: the NEW code first, then the former one; `viaAlias` counts those that only the former one finds. **The name never links**: it only gives a `hint` (an absent heliport whose folded name is that of a heliport of the base under another code), for the Journal. The position is the base's, always. An absent heliport is not placed and is counted; the sentence of Données is « {n} hélistation(s) de la liste absente(s) de la base : non placée(s). » (the screen is another lot). The common field of the heliports is a Features lot, not this one.
+
+Cases K1607 (the job, on a fabricated PDF through the real child), K1608 (the cleaning and the link, through aerodb).
+
 ### The scooping zones of the national order: the job `scoop/import`, `scoop/zones` and `scoopZones()` (SOG-0849, lot 1)
 
 **Source.** The national forest-fire operations order (ONO FDF), annex « Zones d'écopage »: a list of text lines, one per water body (zone of defence, department, name, latitude and longitude to the minute). It gives NO axis (the general rule is « de préférence face au vent »); the axes of the two prefecture orders are images (lot 2, a short entered table). The PDF is a file of the pilot (named by them), read AT THE WORKSTATION and never published; nothing of its content goes into the repository.

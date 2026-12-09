@@ -67,6 +67,10 @@
    "stage": 3,
    "what": "sia/vfr/*: the VFR points and circuits read from the VAC"
   },
+  "helistations": {
+   "stage": 3,
+   "what": "helistations/fr.json: the hospital heliports of the SIA list (SOG-0844): new identifier, former one as an alias, published name, edition; no position (the base holds it)"
+  },
   "charts": {
    "stage": 4,
    "what": "local/charts/pages.json: the per-page chart file of this workstation"
@@ -771,6 +775,15 @@
     "local_upload"
    ],
    "writes": []
+  },
+  "tools/regen/helistations.py": {
+   "when": "build",
+   "reads": [
+    "local_upload"
+   ],
+   "writes": [
+    "helistations"
+   ]
   },
   "tools/regen/ground.py": {
    "when": "build",

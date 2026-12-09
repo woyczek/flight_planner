@@ -3195,3 +3195,123 @@ def k1606(c):
             with open(path, 'wb') as f:
                 f.write(with_zip64(declared))
             c.eq(M._directory_ok(path), want, 'a zip64 record announcing %d bytes of directory under a plain end record: %s' % (declared, 'refused' if not want else 'accepted'), what=name)
+
+
+def _list_pdf(pages):
+    """A PDF made here, one text object per cell: `pages` is a list of pages, each a list of rows, each row a list of cells (placed in columns, one row a line)."""
+    import io
+    objs = [None, None]
+    kids = []
+    for rows in pages:
+        ops = ['BT', '/F1 9 Tf']
+        y = 800
+        for r in rows:
+            for x, cell in zip((30, 270, 330, 400), r):
+                if cell:
+                    ops.append('1 0 0 1 %d %d Tm (%s) Tj' % (x, y, cell))
+            y -= 13
+        ops.append('ET')
+        stream = '\n'.join(ops).encode()
+        objs.append(b'<< /Length %d >>\nstream\n' % len(stream) + stream + b'\nendstream')
+        objs.append(None)
+        kids.append(len(objs))
+    font = len(objs) + 1
+    objs.append(b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
+    for i, k in enumerate(kids):
+        objs[k - 1] = b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents %d 0 R /Resources << /Font << /F1 %d 0 R >> >> >>' % (k - 1, font)
+    objs[0] = b'<< /Type /Catalog /Pages 2 0 R >>'
+    objs[1] = b'<< /Type /Pages /Kids [%s] /Count %d >>' % (b' '.join(b'%d 0 R' % k for k in kids), len(kids))
+    out = io.BytesIO()
+    out.write(b'%PDF-1.4\n')
+    offsets = []
+    for i, o in enumerate(objs, 1):
+        offsets.append(out.tell())
+        out.write(b'%d 0 obj\n' % i + o + b'\nendobj\n')
+    x = out.tell()
+    out.write(b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1))
+    for o in offsets:
+        out.write(b'%010d 00000 n \n' % o)
+    out.write(b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, x))
+    return out.getvalue()
+
+
+@case('K1607', 'Hospital heliports of the SIA list (SOG-0844 lot 1): the verb helistations/import reads a FABRICATED PDF of the shape of the list (Q-0335: a header repeated on every page, one line per heliport, the former VAC H name sometimes missing) '
+      'through the real bounded child, keeps the hospital pattern only (hospitalier or hopital followed by a space or the end of the name: no CHU, no clinic, no « hopitaux »), the new identifier, the former one as an alias, the name and the edition of the address, '
+      'counts what it read, writes data/helistations/fr.json only on a take that shows the plan\'s file, and the same bytes again write nothing',
+      'K', tags=('chart-pages',), static=True,
+      rule='SOG-0844 lot 1 (the ergonomist, 9 Dec 2026): « le nouvel identifiant, l\'ancien comme alias, le nom publié, la date d\'édition. Rien d\'autre » ; the pattern is closed ; a fabricated PDF of the same shape, nothing of the real list in the repository.')
+def k1607(c):
+    import json
+    import os
+    RJ = _verbs()
+    import helistations as H
+    import pdf_guard
+    from regen import helistations as V
+    try:
+        import pypdf  # noqa: F401
+    except Exception:  # noqa: BLE001
+        c.skip('the PDF library is not usable here (the real child cannot start)')
+        return
+    if not pdf_guard.status().get('ready', {}).get('text'):
+        c.skip('the isolated PDF library is not usable here (PDF preview unavailable)')
+        return
+    c.eq((H.edition_of(H.LIST_NAME), H.edition_of('x_1_janvier_2026.pdf'), H.edition_of('nothing.pdf'), H.edition_of('a_31_fevrier_2026.pdf'), H.edition_of('a_32_mars_2026.pdf')),
+         ('2025-06-12', '2026-01-01', None, '2026-02-31', None), 'the edition is the date that the address says (French month, no accent); an address without one gives none', what='edition')
+    head = [['Page 1 / 2'], ['Metropole / Mainland France'], ['Nom en clair de l\'heliport', 'Ancien identifiant', 'Ancien nom VAC H', 'Nouvel identifiant']]
+    page1 = head + [['VILLEA CENTRE HOSPITALIER', 'LFH901', 'HVLA', 'LF901'], ['VILLEB HOPITAL MILITAIRE', 'LFH902', '', 'LF902'], ['VILLEC CLINIQUE DU PARC', 'LFH903', 'HVLC', 'LF903'],
+                    ['VILLED HOPITAUX REUNIS', 'LFH904', 'HVLD', 'LF904'], ['VILLEE CHU', 'LFH905', 'HVLE', 'LF905'], ['VILLEF CENTRE HOSPITALIER UNIVERSITAIRE SUD 1', 'LFH906', 'HVLF', 'LF906']]
+    page2 = [['Page 2 / 2']] + head[2:] + [['VILLEG CENTRE HOSPITALIER', '', '', 'LF907'], ['VILLEA CENTRE HOSPITALIER', 'LFH901', 'HVLA', 'LF901'], ['VILLEH HOSPITALIER', 'LFH908', '', 'LF908'],
+                                          ['HOSPITALIERES DU NORD', 'LFH909', 'HNOR', 'LF909']]
+    d = Data()
+    saved = RJ.commit_outputs
+    commits = []
+    try:
+        RJ.commit_outputs = lambda ctx, author, paths, message: commits.append((paths, message)) or {'commit': 'abc1234'}
+        V.regen_jobs.commit_outputs = RJ.commit_outputs
+
+        class Job(_Job):
+            author = 'T'
+        ctx = {'data': d.root}
+        out = os.path.join(d.root, 'helistations', 'fr.json')
+        c.eq(V.run(Job(), {'dry': True}, ctx)['reason'], 'no-file', 'no document yet: said, nothing read', what='no file')
+        d.write_bytes(('local', 'upload', 'helistations-sia.pdf'), _list_pdf([page1, page2]))
+        plan = V.run(Job(), {'dry': True}, ctx)
+        c.eq((plan['ok'], plan['edition'], plan['listed'], plan['hospital'], plan['duplicates'], plan['rejected'], plan['written'], os.path.exists(out)), (True, '2025-06-12', 10, 5, 1, 0, False, False),
+             'the plan reads the document in the real child: 10 rows, the 5 hospital ones (one of the 6 matches is a duplicate), nothing written; the header, the page lines and the blank are not rows', what='plan')
+        c.eq((V.run(Job(), {'dry': False}, ctx)['reason'], V.run(Job(), {'dry': False, 'file': {'name': 'helistations-sia.pdf', 'size': 1}}, ctx)['reason'], os.path.exists(out)), ('not-shown', 'changed', False),
+             'a take without the file the plan showed, or with another size: refused, nothing written', what='take refused')
+        res = V.run(Job(), {'dry': False, 'file': plan['file'] and {'name': plan['file']['name'], 'size': plan['file']['size']}}, ctx)
+        doc = json.load(open(out, encoding='utf-8'))
+        c.eq((res['ok'], res['written'], res['commit'], commits[0][0], H.check(doc) is doc), (True, True, 'abc1234', ['helistations/fr.json'], True), 'a take that shows the file writes it and commits it (ONE commit), and the file passes the strict check', what='take')
+        c.eq((doc['edition'], doc['country'], doc['helistations']), ('2025-06-12', 'fr', [
+            {'id': 'LF901', 'alias': 'LFH901', 'name': 'VILLEA CENTRE HOSPITALIER'}, {'id': 'LF902', 'alias': 'LFH902', 'name': 'VILLEB HOPITAL MILITAIRE'},
+            {'id': 'LF906', 'alias': 'LFH906', 'name': 'VILLEF CENTRE HOSPITALIER UNIVERSITAIRE SUD 1'}, {'id': 'LF907', 'name': 'VILLEG CENTRE HOSPITALIER'}, {'id': 'LF908', 'alias': 'LFH908', 'name': 'VILLEH HOSPITALIER'}]),
+             'the file keeps the new identifier, the former one as an alias (absent when the list gives none), the published name, the edition: no position, no VAC H name, no other row (clinic, CHU, « hopitaux », « hospitalieres » are not the pattern)', what='file')
+        again = V.run(Job(), {'dry': False, 'file': {'name': plan['file']['name'], 'size': plan['file']['size']}}, ctx)
+        c.eq((again['ok'], again['written'], len(commits)), (True, False, 1), 'the same bytes again: nothing written, no commit', what='again')
+        for bad, why in (({**doc, 'extra': 1}, 'a key more'), ({**doc, 'country': 'es'}, 'another country'), ({**doc, 'edition': '2025-6-1'}, 'an edition out of its form'),
+                         ({**doc, 'helistations': [{'id': 'LF9011', 'name': 'X'}]}, 'an identifier out of its form'), ({**doc, 'helistations': [doc['helistations'][0]] * 2}, 'a duplicate'),
+                         ({**doc, 'helistations': [{'id': 'LF901', 'alias': 'LF901', 'name': 'X'}]}, 'an alias out of its form'), ({**doc, 'helistations': [{'id': 'LF901', 'name': 'a<b'}]}, 'a name with a <'),
+                         ({**doc, 'helistations': [{'id': 'LF901', 'name': 'X', 'lat': 1}]}, 'a field more (a position)'), ({**doc, 'helistations': {}}, 'a list that is not a list')):
+            try:
+                H.check(bad)
+                c.ok(False, why, 'the strict check refuses ' + why, what='check ' + why)
+            except H.Refused:
+                c.ok(True, why, 'the strict check refuses ' + why, what='check ' + why)
+        d.write_bytes(('local', 'upload', 'helistations-sia.pdf'), _blank_pdf(1, 'x'))
+        c.eq(V.run(Job(), {'dry': True}, ctx)['reason'], 'not-the-list', 'a PDF that is not the list (no row): refused, said', what='not the list')
+        d.write_bytes(('local', 'upload', 'helistations-sia.pdf'), b'not a pdf at all')
+        c.eq(V.run(Job(), {'dry': True}, ctx)['reason'], 'unreadable', 'bytes that are not a PDF: unreadable, said', what='unreadable')
+        d.write_bytes(('local', 'upload', 'helistations-sia.pdf'), _list_pdf([page1]))
+        was, V.MAX_BYTES = V.MAX_BYTES, 100
+        try:
+            c.eq(V.run(Job(), {'dry': True}, ctx)['reason'], 'too-large', 'a document over the bound is not read', what='too large')
+        finally:
+            V.MAX_BYTES = was
+        c.eq((V.check({}), V.check({'dry': False}), V.check({'dry': 'yes'}), V.check({'x': 1}), V.check({'file': {'name': 'other.pdf', 'size': 1}})),
+             ({'dry': True}, {'dry': False}, None, None, None), 'the arguments: a boolean `dry`, a file named as the launcher names it, nothing else', what='args')
+    finally:
+        RJ.commit_outputs = saved
+        V.regen_jobs.commit_outputs = saved
+        d.close()
+

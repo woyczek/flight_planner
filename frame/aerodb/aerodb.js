@@ -21,6 +21,7 @@
   //   obstacles(q), mora(lat, lon), moraCells(q), aar(), nat(), natState(), natEnsure({ force }), aarTracks(), natTracks(), vfrRoutes(oaci), vfrIndex(), procedures(oaci, q), procedure(id), runways(oaci), procedureStats(), procedureIndex(), coverage(oaci), coverageByState(), procedureFromOfp(ofp), rememberOfp(ofp), cities(q),
   //   find(texte, n), coords(ident), pelicandromes({ country, near, limit }) (SOG-0521 : data/pelicandromes/<pays>.json, nettoyé et gelé),
   //   hydrosurfaces() (SOG-0846 : data/hydro/basulm.json, les hydrosurfaces BASULM nettoyées par basulm.js, gelées),
+  //   hospitalHeliports() (SOG-0844 : data/helistations/fr.json, la liste du SIA reliée à la base par heli.js),
   //   coordsAll(ident), aircraft() → registre des aéronefs (types : frame/aerodb/aircraft.js ; fiches, flotte, référence,
   //   recherche unique : registry.js ; logique des fiches : sheets.js, AeroDBSheets), stats(),
   //   offline : { supported(), zones(), keep(zone, { onProgress }), release(zone), common(), aircraft() } — données
@@ -3001,6 +3002,19 @@
           valueOf
         });
       },
+      /** Les hélistations hospitalières de la liste du SIA (SOG-0844, lot 1), reliées à la base : `await aerodb.hospitalHeliports()` → { ok: true, edition, read, placed, viaAlias, absent, rejected,
+       *  items: [{ id, alias, name, found: 'id' | 'alias' | null, lat, lon, baseId }], hints: [{ id, baseId }] } ou { ok: false, reason: 'absent' | 'too-large' | 'invalid' }. La liste n'a AUCUNE position : celle de la base fait
+       *  foi ; le lien se fait par le NOUVEAU code (LF + 3 chiffres) puis par l'ancien (alias LFH…), jamais par le nom (`hints` : un indice pour le Journal). Lu de data/helistations/fr.json, nettoyé par heli.js, gelé. */
+      async hospitalHeliports() {
+        await loadOwn('heli.js', 'AeroDBHeli');
+        return window.AeroDBHeli.answer({
+          read,
+          sizeOf,
+          valueOf,
+          lookup: c => api.coords(c),
+          find: n => api.find(n, 5)
+        });
+      },
       /** Toutes les zones connues de la suite (AERODB_ZONES), publiées ou non : [{ id, names: [fr, en, de, es], frames, published }],
        *  dans l'ordre de leur nom français (« Ajouter un pays » du module Données). */
       async zones() {
@@ -3917,6 +3931,9 @@
       policy: 'reference'
     }, {
       prefix: 'hydro/',
+      policy: 'reference'
+    }, {
+      prefix: 'helistations/',
       policy: 'reference'
     }, 'airline/', 'planner/', 'aircraft/', 'proc-seen/', 'cache/aerodb/'],
     writes: [{
