@@ -1,7 +1,9 @@
 // V3 maps — les tours de piste VFR de l'extracteur de l'utilisateur (SOG-0253 ; AeroDB 34c24550e, format VfrCircuits : tools/report-vfr/FORMAT-DONNEES.md) :
 // le lanceur lit le XML déposé (verbe `vfr/circuits`, lecture seule) et la Carte les dessine EN VUE VFR : trait plein noir pour la voilure fixe, pointillé vert pour la tournante, une
 // flèche dans l'ordre du vol sur chaque branche, l'altitude sur le trait quand elle est donnée. TROIS états, la règle de l'utilisateur (13 nov.) : (1) la carte VAC du terrain n'est pas
-// lue : RIEN ; (2) lue, aucun tracé extrait : « Tour de piste : main gauche (rien de publié sur la carte) » ; (3) un tracé extrait : le tracé (et sa main, déduite de l'ordre des points).
+// lue : RIEN ; (2) lue, aucun tracé extrait : « Tour de piste non lu pour ce terrain. Consultez la VAC. » (SOG-0855, table A de l'ergonome, 09/12 : l'absence d'un
+// tracé extrait ne prouve pas l'absence de tour de piste publié ; « main gauche » attend un verdict d'absence d'AeroDB) ; (3) un tracé extrait : le tracé (et sa
+// main, déduite de l'ordre des points).
 // Jamais un rectangle inventé sur une piste. Tout ce que dit le lanceur est une entrée non fiable : bornes (200 terrains, 20 tours, 64 points), nombres finis, textes nettoyés.
 
 import {
@@ -142,12 +144,12 @@ export function drawCircuits(ctx, toC, icao) {
   }
   ctx.restore();
 }
-/** La ligne du tour de piste dans le contenu du terrain, selon les trois états : la carte VAC du terrain (`vac`) n'est pas lue : rien ; lue sans tracé : main gauche, rien de publié ;
+/** La ligne du tour de piste dans le contenu du terrain, selon les trois états : la carte VAC du terrain (`vac`) n'est pas lue : rien ; lue sans tracé : « non lu », la VAC à consulter ;
  *  un tracé extrait : sa main et son altitude. */
 export function circuitLine(icao, vac) {
   if (!vac) return '';
   const list = circuitsOf(icao);
-  if (!list.length) return `<p class="mp-vfr-circ" data-circuit="default">${esc(tt(TX.circuitDefault))}</p>`;
+  if (!list.length) return `<p class="mp-vfr-circ" data-circuit="unread">${esc(tt(TX.circuitUnread))}</p>`;
   return list.map(c => `<p class="mp-vfr-circ" data-circuit="extracted">${esc(tt(TX.circuitHand, {
     h: c.hand === 'right' ? tt(TX.circuitRight) : tt(TX.circuitLeft)
   }))}${c.altitude ? ` · ${esc(tt(TX.circuitAlt, { a: `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` }))}` : ''}${c.aircraft === 'rotary' ? ` · ${esc(tt(TX.circuitRotary))}` : ''}</p>`).join('');

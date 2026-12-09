@@ -8577,7 +8577,7 @@ def d232(c):
     c.eq(r['zoom'], 11, 'the newest read wins: 14 then 30 (out of range) is 11, though the older read finished last', what=str(r))
 
 
-@case('D233', 'The VFR traffic circuits of the user’s extractor (SOG-0253), three states: the aerodrome’s VAC chart not read: nothing; read and no circuit extracted: « Traffic circuit: left-hand (nothing published on the chart) » and nothing drawn; a circuit extracted: drawn (solid for fixed wing, dotted for rotary, the altitude on the line) and its hand said', 'D',
+@case('D233', 'The VFR traffic circuits of the user’s extractor (SOG-0253), three states: the aerodrome’s VAC chart not read: nothing; read and no circuit extracted: « Tour de piste non lu pour ce terrain. Consultez la VAC. » (SOG-0855) and nothing drawn; a circuit extracted: drawn (solid for fixed wing, dotted for rotary, the altitude on the line) and its hand said', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False, langs4=True,
       rule='SOG-0253 (the user, 13 Nov evening: « si la carte n’est pas lue, on n’affiche rien, bien sûr ! c’est MG si on ne trouve rien »; format VfrCircuits, AeroDB 34c24550e, reader 3818191f6): the Map read none of it')
 def d233(c):
@@ -8609,7 +8609,12 @@ def d233(c):
     r1 = c.js(card, 'LFRS')
     c.ok(len(r1) == 2 and r1[0][0] == 'extracted' and any(w in r1[0][1] for w in ('droite', 'right', 'Rechts', 'derecha')) and '1000 AAL' in r1[0][1], str(r1), 'an extracted circuit: its hand and its altitude are said')
     r2 = c.js(card, 'LFML')
-    c.ok(len(r2) == 1 and r2[0][0] == 'default', str(r2), 'the chart read, no circuit: « left-hand (nothing published on the chart) »')
+    # SOG-0855 (table A, the ergonomist 9 Dec): no circuit extracted does not prove that none is published — « not read », never « left-hand » until AeroDB
+    # serves an absence verdict (epoch 8); the expected words written here, per language
+    unread = {'fr': 'Tour de piste non lu pour ce terrain. Consultez la VAC.', 'en': 'Traffic circuit not read for this aerodrome. Check the VAC.',
+              'de': 'Platzrunde für diesen Flugplatz nicht gelesen. Sehen Sie in der VAC nach.', 'es': 'Circuito de tránsito no leído para este aeródromo. Consulte la VAC.'}
+    c.eq(r2, [['unread', unread[c.lang]]], 'the chart read, no circuit: « Tour de piste non lu pour ce terrain. Consultez la VAC. », never « main gauche » '
+         '(red before: « Tour de piste : main gauche (rien de publié sur la carte) »)', what='read, no circuit')
     r3 = c.js(card, 'LFPO')
     c.eq(r3, [], 'the chart not read: nothing is said', what=str(r3))
 
