@@ -3115,3 +3115,20 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   drawing (red before: 1.8 s), the send line apart (it follows the frame's synchronisation, an arrival from outside).
 - **Not done here**: the Map's pane opened by itself at ≥ 1 200 px is the frame's (`frame/app.js`, `wideAuto`); the keep-alive of a page
   (point 2) waits for V3 Frame's mechanism.
+
+## 9 December 2026 — Préparer is a kept page (SOG-0874 point 2, V3 Frame's lot 4; cases F420, F421)
+
+- **What**: the ergonomist: a page left is suspended, not unmounted; suspended, it does NOTHING; the return re-reads the CURRENT flight and
+  changes it in place, quiet in 300 ms at most; a burst of six clicks 250 ms apart ends on one page, quiet in less than 1 s. V3 Frame's
+  contract: `frame/INTEGRATION.md` § 6.3 (`meta.keepAlive`, `suspend()`, `resume(ctx, { query, changed, away })`, `ctx.signal`).
+- **Done** (`modules/fuel/keep.js`): `suspend()` sets `S` aside (`KEPT`): every waiting reading, timer and frame listener sees its mount
+  « gone » and writes nothing into the hidden page; the window listeners, the waiting timers (route, width, weather), the route search
+  (« Auto ») and the opening grouping are stopped (`KP.quiet`, shared with `unmount()`); what was cut is noted. The frame delivers the held
+  notices BEFORE `resume()`, while `S` is still aside: so `resume()` replays them itself — the current flight's watcher (`S.onFlight`) when
+  its path changed, the aerodb changes missed (`aeroMissed`), the data status kept meanwhile (`self.fdStatus`) — then redoes the cut reading
+  of the route or of the weather. A return with nothing changed touches nothing. The width observer ignores a suspended page (its width is
+  0 out of the view). `ctx.signal`: the mount already stops after each `await` when it is left (`gone(self)`, `unmount()` called by the
+  frame); nothing more to add.
+- **Measured**: F420 — away, not one node changes, the level written by another module meanwhile; back, the same nodes, the level in
+  place, quiet within 300 ms (red on the frame's head alone: Préparer mounted again). F421 — six clicks 250 ms apart: one page at the end,
+  quiet within 1 s (green on the frame's head too: its lot 3 holds the burst; kept as a guard).

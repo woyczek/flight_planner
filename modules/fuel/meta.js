@@ -7,6 +7,7 @@ export const meta = {
   title: ['Carburant et niveau', 'Fuel and level', 'Kraftstoff und Flugfläche', 'Combustible y nivel'], // en-tête du téléphone (règle 16)
   apps: ['pilot'],
   level: 1,
+  keepAlive: true, // SOG-0874 : page gardée (suspend, resume : keep.js ; frame/INTEGRATION.md § 6.3)
   // titre lisible d'un document de Carburant en attente de synchronisation (la carte Synchronisation des Réglages, Simplification
   // 1er nov. 2026) : [fr, en, de, es], ou null (valeur absente ou illisible : le chemin en repli) ; pur, sans lecture
   titleOf: (path, v) => {

@@ -34,7 +34,11 @@ the types, the sheets and the fleet; fuel adds `configure({ profiles, active, la
 
 The Pilot application lists the module in `frame/app.js` (`{ id: 'fuel', label: Fuel, icon: '⛽' }`, first verb).
 `mount(el, ctx)` uses `ctx.data`, `aerodb`, `t`, `lang`, `notify`, `ask`, `askText`, `net` and `identity`; `unmount()`
-stops its watchers and observers (a pending write of the current flight or of the settings still leaves). `meta`:
+stops its watchers and observers (a pending write of the current flight or of the settings still leaves). **Kept page** (SOG-0874,
+`frame/INTEGRATION.md` § 6.3): `meta.keepAlive: true`; `suspend()` puts the state aside (nothing of the page runs: its window listeners,
+waiting timers, the route search and the opening grouping stopped, a reading in flight drops its answer) and `resume(ctx, { changed })`
+puts it back, then redoes only what was cut or changed meanwhile — the current flight written elsewhere, the aerodb changes, the cut
+reading of the route or of the weather (`modules/fuel/keep.js`); a return with nothing changed touches nothing. `meta`:
 
 ```js
 reads: ['planner/', 'pilot/', 'cache/fuel/'],
