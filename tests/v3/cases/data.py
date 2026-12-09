@@ -17224,3 +17224,21 @@ def l260(c):
     want = _trow('procNoBase', 'fr').replace('{c}', _name(cur)).replace('{n} point(s) en route non placé(s)', '14 points en route non placés')
     c.eq(len(_notes_with(c, want)), 1, 'one notification: the cycle, the 14 points in route left unplaced (the entry of a State that is not a prefix is dropped), the gesture to do next', what='noBase note')
     c.check_errors()
+
+
+@case('L261', 'Données: the help of the fold « Tours de piste VFR » says what the Map shows without the XML — « Tour de piste non lu pour ce terrain » (the exact sentence of the Map, nothing after), no more « main gauche par défaut » (SOG-0855 line 1: the Map no longer invents a hand), in the four languages',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0855 (Features d3bd02204, the ergonomist, 9 Dec 2026): without the extractor file the Map says « Tour de piste non lu pour ce terrain », it no longer says a default hand; the help of the fold (TX.trk.hint) quotes that sentence, translated word for word from `circuitUnread` of modules/maps/texts.js. Expected written in clear: green with or without d3bd02204 in the tree')
+def l261(c):
+    lang = c.lang
+    st = _l102_open(c, extra_verbs=['vfr/circuits'])
+    c.until("!!document.querySelector('[data-lc-fold=tours]')", timeout=12000, what='the fold of the circuits')
+    c.js("document.querySelector('[data-lc-fold=tours]').open = true")
+    got = norm(c.text('[data-lc-fold=tours] p.f-muted'))
+    quote = {'fr': '“Tour de piste non lu pour ce terrain”.', 'en': '“Traffic circuit not read for this aerodrome”.',
+             'de': '„Platzrunde für diesen Flugplatz nicht gelesen“.', 'es': '«Circuito de tránsito no leído para este aeródromo».'}[lang]
+    c.ok(got.endswith(norm(quote)), got, 'the help ends with the sentence of the Map between quotes, and nothing after it')
+    for old in ('main gauche', 'left-hand', 'Linkskurve', 'mano izquierda'):
+        c.ok(old not in got, got, f'no more « {old} » (the Map does not invent a hand)')
+    c.check_errors()
+
