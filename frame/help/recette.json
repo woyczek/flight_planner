@@ -7481,20 +7481,6 @@
  ],
  "decisions": [
   {
-   "id": "Q-0347",
-   "fiche": "SOG-0849",
-   "app": "compagnie",
-   "question": "Zones d'écopage : comment nous donnes-tu les deux arrêtés (Atlantique 2023/092, Méditerranée 59/2021) ?",
-   "context": "Tu as demandé le 09/12 les directions d'écopage des cartes des préfectures maritimes. Rien n'avait été extrait. Les deux arrêtés sont officiels. Le site qui sert le PDF de l'Atlantique a refusé notre lecture automatique, et ce refus n'est jamais contourné. Avec les PDF, AeroDB regarde d'abord si les axes sont écrits en texte ou seulement dessinés ; l'ergonome décide ensuite du lecteur. La case « Zones d'écopage » serait cochée d'office pour une mission Feu. L'axe d'une zone ne serait dessiné que si l'arrêté le donne.",
-   "options": [
-    "Je les dépose dans lab/ du dépôt de données, comme BASULM",
-    "Je donne mon mot pour une lecture des deux PDF sur le site des préfectures maritimes"
-   ],
-   "since": "2026-12-09",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
