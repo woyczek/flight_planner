@@ -126,7 +126,7 @@ def k692(c):
     conflict = reader.read({**members, 'points': members['points'].replace('520100.1N', '520110.1N')}, p)
     c.eq((len(conflict['segments']), conflict['stats']['conflicting_points'], sorted(x['id'] for x in conflict['points'])), (0, 1, ['AXOPA', 'AXOPC']), 'a true difference of position is never hidden as a rounding: the point is dropped, with the legs that touch it', what='conflict')
     from aip import common
-    heavy = ('<table>' + '<tr></tr>' * 60000 + '</table>') * 5      # 300 000 empty rows in five tables of one page: more than the page may hold
+    heavy = ('<table class="ENR_3_2_table">' + '<tr></tr>' * 60000 + '</table>') * 5      # 300 000 empty rows in five tables of the class of the routes, one page: more than the page may hold (a table of another class is not read, so its rows are not held)
     try:
         reader.read({**members, 'routes': heavy}, p)
         refused_rows = 'accepted'
@@ -191,3 +191,33 @@ def k694(c):
         c.eq(kept, ['lvnl_nl_enr_20261126_20261130.geojson', 'lvnl_nl_enr_20261224_20261130.geojson'], 'three editions deposited, two kept: the one in force and the one in advance; the oldest is dropped', what='kept')
         c.eq([(r['effective'], r['state']) for _, r in results], [('2026-10-29', 'current'), ('2026-11-26', 'current'), ('2026-12-24', 'future')], 'each set says what it is at the day of the deposit: a set already in force stays so until a newer one takes effect (the deposit of an old edition does not date it), the one that takes effect on 24 Dec is in advance', what='states')
         c.eq(results[1][1]['kept'], ['lvnl_nl_enr_20261029_20261130.geojson', 'lvnl_nl_enr_20261126_20261130.geojson'], 'the answer of a deposit says which sets are kept after it', what='answer')
+
+
+def wrapped(members):
+    """The same invented package in the layout of the pages of the AMDT 12/2026 as the user's tool observed it: EVERY table sits inside a table of its own (`CenteredTable w90pc …`, one row, one cell, a `div.dynamic`), the table of the points carries more classes and a second table (the terminals) follows it."""
+    def wrap(html, cls):
+        return '<table class="CenteredTable w90pc ' + cls + '"><colgroup><col class="col1"></colgroup><tbody><tr id="19179"><td rowspan="1" colspan="1"><a id="19179"></a><div class="dynamic"><a id="X"></a>' + html + '</div></td></tr></tbody></table>'
+    points = members['points'].replace('<table class="ENR_4_4_table">', '<table class="IndSubTable ENR_4_4_table ENR_4_4_IndSubTable ENR_4.4_ENR4_4_TABLE">')
+    start, end = points.index('<table'), points.rindex('</table>') + len('</table>')
+    points = points[:start] + wrap(points[start:end], 'ENR_4_4') + wrap('<table class="IndSubTable ENR_4_4_table ENR_4_4_IndSubTable ENR_4.4_ENR4_4_TERMINAL_TABLE"><tr><td>Terminals</td></tr></table>', 'ENR_4_4') + points[end:]
+    routes = members['routes'].replace('<table class="ENR_3_2_table ENR_3_2_Z901_IndSubTable">', '<table class="IndSubTable ENR_3_2_table ENR_3_2_Z901_IndSubTable ENR_3.2_ENR3_2_TABLE">')
+    routes = routes.replace('class="ENR_3_2_title"', 'class="IndSubTable ENR_3_2_title ENR_3_2_Z901_IndSubTable"')
+    start, end = routes.index('<table'), routes.rindex('</table>') + len('</table>')
+    return {**members, 'points': points, 'routes': routes[:start] + wrap(routes[start:end], 'ENR_3_2_Generic ENR_3_2_Z901') + routes[end:]}
+
+
+@case('K1580', 'Source profiles, the Netherlands (5), the layout of the AMDT 12/2026: a table of the points or of a route that sits INSIDE a table of its own (the page wraps every table in a one-cell table, `CenteredTable w90pc …`) is read as before — the reader selects the tables by their class, a wrapper is not the table, a table nested in a selected table stays a cell; the package of the same facts gives the same points and legs, and the refusals of K692 stand',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0855 line Q-0360 (the user: « pays bas : on choisit le fichier, pris manuellement … le fichier n\'est pas pris ») — an invented package in the layout that the user\'s tool observed on the real file (wrapper tables, more classes, terminals table); the numbers, names and positions are made up')
+def k1580(c):
+    _tools()
+    plain = pages()
+    p, reader, _ = _profile()
+    a = reader.read(plain, p)
+    b = reader.read(wrapped(plain), p)
+    c.eq((len(b['points']), len(b['segments']), b['stats']['routes'], b['stats']['unread']), (3, 2, 1, 0), 'the package in the layout of the AMDT 12/2026: the three points and the two legs of the same package are read, the route is named, nothing is left unread', what='wrapped')
+    c.eq(([(x['a']['id'], x['b']['id']) for x in b['segments']], sorted(x['id'] for x in b['points'])), ([(x['a']['id'], x['b']['id']) for x in a['segments']], sorted(x['id'] for x in a['points'])), 'the same facts as the package without wrappers: only the layout changed', what='same')
+    g, n_points, n_legs, _, _ = _convert(wrapped(plain))
+    c.eq((n_points, n_legs), (3, 2), 'the package goes through the ordinary conversion (the deposit by the page): accepted', what='convert')
+    nested_off = reader.read({**wrapped(plain), 'routes': wrapped(plain)['routes'].replace('ENR_3_2_table', 'ENR_3_2_other')}, p)
+    c.eq(len(nested_off['segments']), 0, 'a route table that does not carry the class of the layout is not read as a route (no leg is invented)', what='no class')

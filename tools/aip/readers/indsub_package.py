@@ -2,6 +2,8 @@
 
 Contract `v1-package` (frame/aerodb/SPEC.md § 5 octies): the reader is given the TEXT of the members that the profile names, by role (`cover`, `gen`, `points`, `routes`), and says what the package holds: `identify(members, profile)` the edition, `read(members, profile)` the points and the legs. The archive, its bounds, the names and the writing of the set are the common part (`aip.package`, `aip.common`, `aip.sets`).
 
+The tables are selected by their class (`ENR_4_4_table`, `ENR_3_2_table`): a page may wrap each table in a one-cell table of its own (the AMDT 12/2026), and a table nested in a selected one stays a cell.
+
 The layout of an ENR 3.2 page of this family: one table a route, its class says the route (`ENR_3_2_<ROUTE>_IndSubTable`); the first row names the route; then, for each point of the route, a row whose first cell holds the point (name, then position: a nested table is a cell, not another row) and, between two points, a row whose `id` ends with the suffix of the profile (`<point>_1_colored`) and whose cells are the facts of the leg: the track(s) and the distance, the vertical limits, the navigation specification, the remarks and the direction columns. What the amendments deleted is not read; a distance that does not agree with the two positions is not a leg; a row with dashes only is a published gap, never a leg inferred.
 
 Everything the layout needs is in the profile: `layout.bounds` (south, north, west, east), `legSuffix`, `columns` (the number of cells of a leg row), `trackColumn`, `bandColumn`, `navColumn`, `remarksColumn`, `pointHeaders` (the ids of the header rows of the table of the points), `directionMode`, `directionLabels` and `directionColumns` (the columns of the direction, as in the families of PDF). No State is named here.
@@ -23,6 +25,8 @@ _TABLE = re.compile(r'ENR_3_2_([A-Z]{1,2}\d{1,4}[A-Z]?)_IndSubTable\Z', re.A)
 _LEG = re.compile(r'\b(\d{1,4}(?:\.\d{1,2})?) NM\b', re.A)
 _TRACK = re.compile(r'\b(\d{3})°', re.A)
 _BAND = re.compile(r'^\s*(FL\s*\d{2,3}|\d{3,5} FT AMSL|UNL)\s+(FL\s*\d{2,3}|\d{3,5} FT AMSL|SFC|GND)')
+POINTS_TABLE = ('ENR_4_4_table',)      # the tables are SELECTED by class: the pages of the AMDT 12/2026 wrap every table in a one-cell table (`CenteredTable w90pc …`), which is not the table
+ROUTE_TABLE = ('ENR_3_2_table',)
 EXTRA = ('nm', 'magTracks', 'navSpec', 'incomplete', 'remarks')
 
 
@@ -67,7 +71,7 @@ def _read(members, profile):
     headers = set(box.get('pointHeaders') or [])
     routes = members['routes'] if isinstance(members['routes'], list) else [members['routes']]
     registry, segments, unread, names = PointRegistry(), [], [], set()
-    for table in Tables(members['points']).tables:
+    for table in Tables(members['points'], classes=POINTS_TABLE).tables:
         for row in table['rows']:
             values = cells(row)
             if row['attrs'].get('id') in headers or row['deleted'] or len(values) < 2 or not is_id(values[0]):
@@ -79,7 +83,7 @@ def _read(members, profile):
             else:
                 unread.append({'point': values[0], 'reason': 'invalid-enr44-point'})
     for page in routes:
-        for table in Tables(page).tables:
+        for table in Tables(page, classes=ROUTE_TABLE).tables:
             _route(table, box, suffix, direction, registry, segments, unread, names)
     points, kept = registry.settle(segments)
     return {'points': points, 'segments': kept, 'extra': EXTRA,
