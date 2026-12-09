@@ -4967,3 +4967,24 @@ def k1581(c):
         c.eq(drop(b'%P', 'eans')[1], drop(b'%P')[1], 'a file shorter than the five bytes is not judged by its form', what='short file')
     finally:
         BU._pdf_first, BU._profiled_pdf, BU._aim_be = saved
+
+
+@case('K1590', 'base/update hands the page the end of a build that stopped as a WHOLE: `reason` « stopped » and `stopped` { why, zones } (SOG-0837: without them the page said « cause inconnue » and « rien de nouveau » for the countries not reached)', 'K', static=True,
+      rule='SOG-0837 (the relay, 9 Dec 2026: every reader of the build result): base/update copied `reason` and `failed` of the build but not `stopped`; with `reason` « stopped » alone the page could not say why the build stopped nor which countries it did not reach')
+def k1590(c):
+    RJ, BS, AF, DS = _mods()
+    update, check_u = RJ.REGISTRY[('base', 'update')]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = _repo(DS, td, {})
+        ctx = _ctx(DS, data)
+        stopped = {'why': 'page-error', 'zones': ['de', 'us']}
+        ctx['build'] = lambda job, a, cx: {'ok': False, 'reason': 'stopped', 'built': [], 'failed': [], 'stopped': stopped}
+        g = update.__globals__
+        old = g['zone_states']
+        g['zone_states'] = lambda d, zones, personal, cx: {z: {'state': 'never-built', 'buildable': True, 'reasons': []} for z in zones}
+        try:
+            res = update(RJ.Job('base', 'update', {}), check_u({'zones': ['de', 'us'], 'personal': [], 'fetch': False}), ctx)
+        finally:
+            g['zone_states'] = old
+        c.eq((res['ok'], res['reason'], res['built'], res['failed'], res.get('stopped')), (False, 'stopped', [], [], stopped),
+             'the update carries the stop: reason, nobody built or failed, and why and which zones were not reached', what='stopped')

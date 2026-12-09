@@ -514,6 +514,8 @@ def update(job, args, ctx):
         res['ok'] = bool(b.get('ok'))
         if b.get('reason'):
             res['reason'] = b['reason']
+        if isinstance(b.get('stopped'), dict):      # SOG-0837 : ce qui a arrêté TOUTE la construction (why) et les zones non atteintes : la page ne dit « arrêtée » et ne tait « rien de nouveau » que par là
+            res['stopped'] = b['stopped']
     else:
         res['nothing'] = True
         job.log('rien à construire : ' + (f'{len(res["upToDate"])} zone(s) à jour' if res['upToDate'] else 'aucune zone à jour') + (f', {len(res["waiting"])} attendent un fichier de Téléchargements' if res['waiting'] else ''))
