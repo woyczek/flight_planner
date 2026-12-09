@@ -15700,3 +15700,29 @@ def f412(c):
     c.ok(len(no['lines']) == 1 and no['lines'][0][1].startswith(gone + 'route, durée et vitesse de croisière (pas encore de route), ')
          and not no['lines'][0][1].endswith('Le reste du plan le sera.'), no['lines'],
          'nothing of the pilot written: the line without « Le reste du plan le sera. »')
+
+
+# F419: the hook of the opening — every change of the DOM inside the module (its time from the navigation), the send line apart (it follows the
+# frame's synchronisation, an arrival from outside)
+_F419_HOOK = """(() => { const T = window.__f419 = [];
+  new MutationObserver(l => { const t = performance.now();
+    for (const m of l) { const e = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      if (e?.closest?.('[data-module=fuel]') && !e.closest('[data-send]')) T.push([Math.round(t), m.type, m.attributeName || '', (e.getAttributeNames().find(a => a.startsWith('data-') && a !== 'data-module') || e.className || e.tagName).toString().slice(0, 40)]) } })
+    .observe(document, { subtree: true, childList: true, characterData: true, attributes: true }) })()"""
+
+
+@case('F419', 'SOG-0874: Préparer stable 500 ms at most after its first drawing — no timer of the module holds back the display (before: the route read '
+      '500 ms later, the weather of its aerodromes 1 200 ms after it, a redrawing at 2 s)', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-0874 (the ergonomist, 9 Dec): a timer never holds back the display; on a first visit the structure shows at once and the values come '
+           'after without moving anything; Préparer stable in less than 0.5 s; invented flight (the bench’s), the external requests failing at once')
+def f419(c):
+    c.page.add_init_script(_F419_HOOK)
+    c.open('fuel', docs=proc_docs() + proc_flight(None), airfields=True, wait=False)
+    c.wait(3500)   # the old wave came at 2 s
+    muts = c.js("window.__f419")
+    c.ok(len(muts) > 0, 'nothing drawn', 'the module drew')
+    first, last = muts[0][0], muts[-1][0]
+    late = [m for m in muts if m[0] - first > 500]
+    c.eq(late[:6], [], f'Préparer stable {last - first} ms after its first drawing: no change of the module after 500 ms (red before: the route at '
+         '~0.6 s, the weather, the winds, the alternate’s criteria and the procedures redrawn at ~2 s)', what=f'stable after {last - first} ms')
+    c.check_errors()

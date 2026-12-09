@@ -3099,3 +3099,19 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   not exist): a type alone says « Pas de fiche pour {type} : dégagements proposés sans vérifier la piste. » (`altn_nolen.js` TX `noSheet`, French
   only like its neighbour `altnNoLen`, translation debt), then « Créer la fiche »; a saved sheet keeps « Longueur de piste minimale absente de la
   fiche … ». F414 part 1.
+
+## 9 December 2026 — no timer holds back Préparer at its opening (SOG-0874 point 1; case F419)
+
+- **What**: V3 Frame's report (SOG-0874): Préparer stable only after 2.1–2.6 s, in waves from its own timers. The ergonomist: a timer never
+  holds back the display; on a first visit the structure shows at once and the values come after without moving anything; Préparer stable in
+  less than 0.5 s, measured by a case.
+- **Measured** (the bench, 390 px): the first reading of the route waited 500 ms (`resolveRoute`, the calm of typing), then the weather of the
+  route's aerodromes 1 200 ms more (`scheduleWx`): the weather, the winds, the alternate's criteria and the procedures redrawn at ~2 s. The
+  4 s, 8 s and 15 s timers are bounds of a reading that does not answer (`bounded`, `ALTN_CHK_WAIT_MS`), never a wait; `open_batch`'s 2 500 ms
+  is a bound too (the grouping closes when its readings have arrived).
+- **Done**: at the mount the route is read at once (`resolveRoute(true, 0)`); during the opening (`S.batch.open`) `scheduleWx` reads at once, a
+  reading in progress done again at its end (`wxAgain`, never two at the same time); after the opening, the 500 ms and 1 200 ms of calm stay
+  (typing). `instDraw` and `sendDraw` write `hidden` only when it changes. F419: no change of the module more than 500 ms after its first
+  drawing (red before: 1.8 s), the send line apart (it follows the frame's synchronisation, an arrival from outside).
+- **Not done here**: the Map's pane opened by itself at ≥ 1 200 px is the frame's (`frame/app.js`, `wideAuto`); the keep-alive of a page
+  (point 2) waits for V3 Frame's mechanism.

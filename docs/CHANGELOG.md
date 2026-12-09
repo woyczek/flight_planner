@@ -105,6 +105,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fix `aero_zones`: align the existing EANS public-transport source with the launcher mirror, including provider, four labels and manual package fallback. The full mirror comparison remains unchanged.
 
 ### V3
+- **Fuel: Préparer stable 500 ms after its first drawing** (SOG-0874, case F419) — the route read at once at the mount and the weather of its aerodromes at once during the opening (before: 500 ms then 1 200 ms, a redrawing at ~2 s); no attribute written when it does not change.
 - **Fuel → Maintenance: « Compléter la fiche » / « Créer la fiche » lead to the field « longueur de piste minimale » of the sheet of the type** (SOG-0872, cases F414, M54) — Maintenance's address takes `field=` (the field in view, focused) and `new=<type>` (the creation prefilled, then its editor); never the Fiches list to search in.
 - **Fuel, « Proposer un dégagement »: the minimum runway length known is used at once** (SOG-0873, case F417) — the sheet of the type for a flight chosen before its sheet existed, the catalogue's distance (landing, else take-off) without a sheet value, said with its origin; the sheets read again when the screen comes back.
 - **Map, the traffic circuit not read says why** (SOG-0855, table A (b), case D390) — no launcher on this device, the extraction file not deposited in Data, the VAC changed since the extraction (stale), else the aerodrome absent from the file; each followed by « Consultez la VAC. » (French only for the three new sentences).
