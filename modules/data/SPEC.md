@@ -40,6 +40,7 @@ for `modules/data/module.js` and its files. Every rule below is a requirement.
 - **Who may publish is decided by the repository**: the git credentials of the workstation, or the device's GitHub token
   without a launcher (user: « droits du poste »). The screen adds no right of its own; `ctx.level` shapes what is offered,
   it is not a right.
+- **Données assumes level 3; any other mounting must guard « Publier » again** (SOG-0877, closed without object, 9 Dec 2026): the module sits in the Maintenance application, whose floor is the Full level (`level = Math.max(deviceLevel, APP.level)`, frame/app.js), so `ctx.level` is always 3 here and nothing below it can reach the step « Publier » of the aircraft set (`aircraft/publish`, which writes for every pilot; V2 reserved it to Expert). Mounted anywhere else, the step must be drawn at level 3 only, the state line of the group staying read at every level.
 - **Not operational**: every published data set is for flight simulation; the EAD row (§ 4.3) says so on its line.
 
 ## 2. Vocabulary (French first; texts `[fr, en, de, es]` through `ctx.t`)
