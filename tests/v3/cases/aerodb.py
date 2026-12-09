@@ -29187,6 +29187,12 @@ def k1585(c):
         (folder / 'points.json').unlink()
         c.eq(read()['LF'], ('up-to-date', []), 'built without the base and still none on the disk: nothing new to read, up to date (the build said it)', what='no base yet')
         (folder / 'points.json').write_text('{"data": []}', encoding='utf-8')
+        write({**cur, 'base': None})
+        c.eq(read()['LF'], ('up-to-date', []), 'a base file with no readable point is no base (the build says « no base » and the entries keep `base` null): the guard does not ask a rebuild that could never end', what='empty base')
+        (folder / 'points.json').write_text('{"data": [{"id": "X"}]}', encoding='utf-8')
+        c.eq(read()['LF'], ('up-to-date', []), 'and a file whose points have no position either', what='no position')
+        (folder / 'points.json').write_text('not json', encoding='utf-8')
+        c.eq(read()['LF'], ('up-to-date', []), 'nor an unreadable one', what='unreadable base')
         saved = dict(S.READER)
         S.READER['version'] = saved['version'] + 1
         try:
