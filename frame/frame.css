@@ -2596,6 +2596,9 @@ button.f-sg-big {
 .f-sg-sheet[data-off] .f-sg-body {
   color: var(--sog-muted)
 }
+.f-sg-cancel {
+  grid-column: 1 / -1
+}
 li[data-off]>.f-sg-row .f-sg-t {
   color: var(--sog-muted);
   font-weight: normal

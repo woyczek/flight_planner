@@ -173,7 +173,57 @@ export function checkDoc(doc, want = {}) {
   };
 }
 
-/** Les bornes d'une ÉCRITURE de l'adaptateur : le chemin dit ce que le document doit être (un signalement ou une image de ce signalement), le contenu est contrôlé. */
+// SOG-0871 : le fichier d'événements d'un signalement (annuler, rétablir, commenter), à côté du signalement :
+//   pilot/<trigramme>/signalements/<id>.evt.json = { schema: 'sog-signalement-evt/1', id, events: [{ k, at, cid?, text? }] }
+// Les MÊMES bornes que la lecture de l'écran (frame/help/signaler.js, `evtParse`) et de la collecte (Sécurisation, 9 déc. 2026) : clés exactes, jamais plus de 64 événements, 256 Kio,
+// `k` d'une liste fermée, `at` une date ISO UTC RÉELLE, `cid` unique, `text` seulement sur un commentaire, 5 000 points de code au plus, sans caractère de commande.
+export const EVT_SCHEMA = 'sog-signalement-evt/1';
+export const EVT_LIMITS = {
+  events: 64,
+  bytes: 256 * 1024,
+  text: 5000
+};
+const EVT_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
+  EVT_CID = /^[A-Za-z0-9_-]{1,24}$/,
+  EVT_CTRL = /[\u0000-\u0008\u000b-\u001f\u007f]/,
+  exact = (o, keys) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every(k => Object
+    .prototype.hasOwnProperty.call(o, k));
+
+/** Le document d'événements d'un signalement est-il aux règles ? { ok: true } ou { ok: false, why }. À l'écriture, un `cid` en double est refusé (à la lecture, le premier gagne). */
+export function checkEvents(doc, id) {
+  const bad = why => ({
+    ok: false,
+    why
+  });
+  let size = 0;
+  try {
+    size = JSON.stringify(doc).length;
+  } catch {
+    return bad('json');
+  }
+  if (size > EVT_LIMITS.bytes) return bad('size');
+  if (!exact(doc, ['schema', 'id', 'events']) || doc.schema !== EVT_SCHEMA || doc.id !== id || !ID.test(id)) return bad('shape');
+  if (!Array.isArray(doc.events) || doc.events.length > EVT_LIMITS.events) return bad('events');
+  const seen = new Set();
+  for (const e of doc.events) {
+    if (!e || typeof e !== 'object' || Array.isArray(e) || !['cancel', 'restore', 'comment'].includes(e.k)) return bad('kind');
+    if (typeof e.at !== 'string' || !EVT_AT.test(e.at) || Number.isNaN(Date.parse(e.at)) || new Date(e.at).toISOString().slice(0, 19) +
+      'Z' !== e.at) return bad('at');
+    if (e.k !== 'comment') {
+      if (!exact(e, ['k', 'at'])) return bad('keys');
+      continue;
+    }
+    if (!exact(e, ['k', 'at', 'cid', 'text'])) return bad('keys');
+    if (typeof e.cid !== 'string' || !EVT_CID.test(e.cid) || seen.has(e.cid)) return bad('cid');
+    seen.add(e.cid);
+    if (typeof e.text !== 'string' || !e.text.trim() || [...e.text].length > EVT_LIMITS.text || EVT_CTRL.test(e.text)) return bad('text');
+  }
+  return {
+    ok: true
+  };
+}
+
+/** Les bornes d'une ÉCRITURE de l'adaptateur : le chemin dit ce que le document doit être (un signalement, ses événements ou une image de ce signalement), le contenu est contrôlé. */
 export function checkWrite(path, value, tri) {
   const base = `pilot/${tri}/signalements/`;
   if (!/^[A-Za-z0-9]{2,8}$/.test(tri || '') || typeof path !== 'string' || !path.startsWith(base)) return {
@@ -181,7 +231,26 @@ export function checkWrite(path, value, tri) {
     why: 'path'
   };
   const rest = path.slice(base.length);
-  let m = /^(SIG-[0-9a-f]{10})\.json$/.exec(rest);
+  let m = /^(SIG-[0-9a-f]{10})\.evt\.json$/.exec(rest);
+  if (m) {
+    let doc = value;
+    if (typeof value === 'string') {
+      if (value.length > EVT_LIMITS.bytes) return {
+        ok: false,
+        why: 'size'
+      };
+      try {
+        doc = JSON.parse(value);
+      } catch {
+        return {
+          ok: false,
+          why: 'json'
+        };
+      }
+    }
+    return checkEvents(doc, m[1]);
+  }
+  m = /^(SIG-[0-9a-f]{10})\.json$/.exec(rest);
   if (m) {
     const text = typeof value === 'string' ? value : JSON.stringify(value);
     return text && text.length <= 8192 ? {
