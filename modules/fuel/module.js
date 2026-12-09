@@ -2686,7 +2686,7 @@ function instDraw(fix = S.ctx.live?.last) {
       flTxt
     }) : '';
   if (!box) return;
-  box.hidden = !html;
+  if (box.hidden !== !html) box.hidden = !html; // SOG-0874 : rien d'écrit quand rien ne change (la page ne bouge plus après son ouverture)
   if (S.instHtml !== html) box.innerHTML = S.instHtml = html;
 }
 
@@ -3699,6 +3699,8 @@ async function wxCorridor() {
 function scheduleWx() {
   clearTimeout(S.wxTimer);
   if (!S.wx && !S.flight.weather?.real) return;
+  // SOG-0874 : à l'ouverture tout de suite (une lecture en cours refaite à sa fin : wxAgain) ; après, 1 200 ms de calme (la frappe)
+  if (S.batch?.open) return void(S.wxBusy ? S.wxAgain = true : wxFetch(false));
   S.wxTimer = setTimeout(() => wxFetch(false), 1200);
 }
 /** SOG-0527 (2) : après un dessin ou une lecture, un temps calme puis wxAuto (ce qui MANQUE ou a VIEILLI, une fois par heure) ; un appel
@@ -3840,6 +3842,7 @@ async function wxFetch(loud = false) {
   if (S.flight.weather?.real) applyRealWind();
   else if (S.C) renderDa(S.C);
   s.batch?.done('wx'); // SOG-0750 : la météo des terrains et les vents prévus lus, ou en échec — arrivés
+  if (s.wxAgain && !gone(s)) return void(s.wxAgain = false, wxFetch(false)); // SOG-0874 : des terrains demandés pendant la lecture, relus
 }
 // ---------------------------------------------------------------- vents et températures en altitude (Open-Meteo)
 /** Clé de la prévision gardée : positions des points de la route et heure visée (à l'heure près). */
@@ -8229,8 +8232,8 @@ const RLH = {
 };
 /** Relit les points de la route (texte, départ, arrivée) dans aerodb, les points déjà connus du vol en secours ;
  *  distance et route vraie déduites. normalize : le texte est réécrit sous sa forme normalisée (routeText) — à la sortie
- *  du champ, pas pendant la frappe. Dernière demande seule retenue. */
-function resolveRoute(normalize = true) {
+ *  du champ, pas pendant la frappe. Dernière demande seule retenue. wait : le calme d'avant (la frappe) ; 0 au montage (SOG-0874). */
+function resolveRoute(normalize = true, wait = 500) {
   const seq = S.routeSeq = (S.routeSeq || 0) + 1;
   S.routeAskedAt = Date.now(); // SOG-0377 : une relecture en cours (routeReading), jusqu'à sa fin (routeDone)
   clearTimeout(S.routeTimer);
@@ -8345,7 +8348,7 @@ function resolveRoute(normalize = true) {
     if (procsPending()) S.writeAfterProcs = true;
     else saveFlight();
     S.batch?.done('route') || refresh(); // SOG-0750 (F369) : la première lecture de la route, regroupée à l'ouverture
-  }, 500);
+  }, wait);
 }
 // ---------------------------------------------------------------- la zone d'un point inconnu (SOG-0142, SOG-0143)
 /** La zone probable de chaque point inconnu (celle du point résolu qui le précède, sinon du départ) et son état, sur sa ligne. */
@@ -10041,7 +10044,8 @@ function flightReady() {
 /** Vol modifié ailleurs pendant l'absence de fuel : repris (devis refait) ; sinon la route relue. */
 function resumeFlight() {
   if (S.flight.by && S.flight.by !== 'fuel') adoptForeignFlight();
-  else if (S.flight.route?.text || S.flight.route?.dep) S.flight.route.manual || resolveRoute();
+  else if (S.flight.route?.text || S.flight.route?.dep) S.flight.route.manual || resolveRoute(true,
+    0); // SOG-0874 : au montage, sans attendre
 }
 // attente bornée du vol courant et des réglages d'un appareil neuf (première synchronisation) : au-delà, l'écran se libère sur un vol
 // vide, dit (lateFlight), et le vol enregistré est repris par le suivi du vol courant dès qu'il arrive. Un pilote enrôlé le 1er nov.
@@ -10103,7 +10107,7 @@ function sendDraw() {
     html = S.sending ? `<button type="button" data-do="sendflight" disabled>${esc(tt(TX.sending))}</button>` : held ?
     `<p class="f-muted" data-sendsays>${esc(tt(TX.sendHeld))}</p><button type="button" data-do="sendflight">${esc(tt(TX.sendBtn))}</button>` :
     S.sentAt ? `<p class="f-muted" data-sent>${esc(tt(TX.sentAt, { t: S.sentAt }))}</p>` : '';
-  box.hidden = !html;
+  if (box.hidden !== !html) box.hidden = !html; // SOG-0874 : rien d'écrit quand rien ne change
   if (box.__html !== html) box.innerHTML = box.__html = html;
 }
 /** Le geste : le vol part maintenant par l'ADAPTATEUR du module (ctx.data.sendNow, V3 Frame 03a8c1813 : borné aux écritures déclarées,
