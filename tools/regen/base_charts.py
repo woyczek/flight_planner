@@ -29,10 +29,10 @@ def check_build(a):
 
 
 def check_read(a):
-    """{ action: 'status' }, { action: 'local' }, { action: 'page', icao } or { action: 'circuits', icao } and nothing else."""
+    """{ action: 'status' }, { action: 'local' }, { action: 'published' }, { action: 'page', icao } or { action: 'circuits', icao } and nothing else."""
     if not isinstance(a, dict):
         return None
-    if a.get('action') in ('status', 'local') and set(a) == {'action'}:
+    if a.get('action') in ('status', 'local', 'published') and set(a) == {'action'}:
         return {'action': a['action']}
     icao = a.get('icao')
     if a.get('action') in ('page', 'circuits') and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
@@ -93,15 +93,17 @@ def _take_package(job, ctx):
 
 
 def read(job, args, ctx):
-    """`base/charts`: the state of the file, the state of the charts of this workstation (`local`: read or not, without reading a PDF), the pages of one aerodrome, or the circuit rows that the author's tool read on its VAC (`circuits`)."""
+    """`base/charts`: the state of the file, the state of the charts of this workstation (`local`: read or not, without reading a PDF), the pages of one aerodrome, the circuit rows that the author's tool read on its VAC (`circuits`), or the published list of the eAIP read from the cache of the cycle (`published`)."""
     import aero_charts
     try:
         if args['action'] == 'status':
             return aero_charts.status(ctx['data'], cancelled=job.cancelled)
-        if args['action'] in ('local', 'circuits'):
+        if args['action'] in ('local', 'circuits', 'published'):
             import datetime
             import aero_chart_local
             today = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+            if args['action'] == 'published':
+                return aero_chart_local.published(ctx['data'], today)
             return aero_chart_local.state(ctx['data'], today) if args['action'] == 'local' else aero_chart_local.circuits(ctx['data'], args['icao'], today)
         return aero_charts.pages(ctx['data'], args['icao'], cancelled=job.cancelled)
     except Exception:  # noqa: BLE001
