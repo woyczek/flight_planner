@@ -112,4 +112,21 @@ The two are the same frame only when the CropBox equals the MediaBox. A viewer (
 - **e.** a pair of invented cases per detector, and a reference list of real aerodromes kept by the author (at least one per family, absence included); a disagreement gives `doute` for that family. The reference list is given by the author (the user, 9 December 2026, afternoon): LFRN, LFRS, LFST, LFTW, LFPN, LFBD, LFLJ, LFLC, LFMI, LFMD, LFLE, LFMX. They are public aerodromes, so the list is written here; their PDF stay with the author, the cases of the repository stay invented, and the expected verdict of each aerodrome comes from the author. The author added, the same afternoon, LFSB to the list of the difficult circuits (thirteen aerodromes with LFRN, LFRS, LFST, LFTW, LFPN, LFBD, LFLJ, LFLC, LFMI, LFMD, LFLE and LFMX) and LFPB with the expected verdict `absence` (no circuit published on its chart), the reference of the family « absence »;
 - **f.** a verdict dated with the cycle of the VAC and the version of the reader.
 
+**Two additions to the specification (the user, 9 December 2026, afternoon).**
+
+1. **A VFR departure or arrival route is not a circuit.** The reader recognises it by its label (`DEP` / `ARR`) or by a path that does not come back to the runway; otherwise it is `doute`, never a hand.
+2. **Helicopter circuits on a FATO form a family of their own**, rendered with the kind of aircraft (the same verdict list, the aircraft kind next to the verdict).
+
+**Expected verdicts of the reference list** (given by the author, the user, 9 December 2026, afternoon; MG = left hand, MD = right hand). Their PDF stay with the author (the extract of the LFRN VAC stays out of the repository) and the cases of the repository stay invented:
+
+- LFPB: `absence` (no circuit published).
+- LFRN: runway 28 MD; runway 10 MD and MG (`deux-mains`); runway 32 MG, plus a departure route (not a circuit, point 1); runway 14 MD; 32R and 14L as 32 and 14.
+- LFRS: runway 21 MD; runway 03 MG.
+- LFST and LFTW: both hands (`deux-mains`).
+- LFMN (added): helicopters on the FATO, MD or MG on the sea side (the helicopter family, point 2); runway 22R/L MG; runway 04R/L MD.
+- LFPN: runway 07L/R MD; runway 25R/L MG.
+- LFBD: MG everywhere.
+- LFLJ: no expected verdict, `doute` is accepted.
+- To come from the author: LFSB, LFLC, LFMI, LFMD, LFLE, LFMX.
+
 **Where the suite stands today** (bdd6cd9ba, `circuitReading: 1`): the reader returns, per runway and per hand, an attribute row from the fork of the final (`hand`: `MG` or `MD`, `status: check`); it returns no verdict, no evidence and no absence. The suite reads two rows of one runway as `deux-mains`, a runway without a row as unread (never as an absence), and serves nothing as `absence` until the reader returns it with the six conditions.
