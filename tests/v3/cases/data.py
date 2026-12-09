@@ -17123,3 +17123,47 @@ def l255(c):
     c.eq(c.count(f'{w} [data-act=pack-add][disabled]'), 0, 'no grey button', what='no grey')
     c.check_errors()
 
+
+
+@case('L258', 'Données: a build stopped as a WHOLE (the page, the browser or the time limit) says it once, at the head; the countries it did not reach are « à reconstruire », never « en échec » (SOG-0837)', 'L', tags=('data',),
+      langs4=True, designs=('standard',), screens=False, night=False,
+      rule='SOG-0837 (the ergonomist, 9 Dec 2026): one sentence at the head with the reason (the words of zoneError), « Pays déjà construits : n ; les autres restent à reconstruire. Le détail est dans le Journal. » ; '
+           '« en échec » on a line means THAT country failed; the text of the exception is not on the screen (it is in the journal of the job); launcher: result.reason « stopped », result.stopped { why, zones }, zone state « stopped »')
+def l258(c):
+    lang = c.lang
+    st = _launcher(c, [])
+    cfg, _ = _fixture()
+    _open(c, cfg)
+    names = {'fr': ['France', 'France', 'Frankreich', 'Francia'], 'gb': ['Royaume-Uni', 'United Kingdom', 'Vereinigtes Königreich', 'Reino Unido'], 'es': ['Espagne', 'Spain', 'Spanien', 'España']}
+    li = ['fr', 'en', 'de', 'es'].index(lang)
+    why = _trow('page-error', lang, 'zoneError: {')
+    todo = _trow('stopped', lang, 'zoneState: {')
+
+    def shown(view):
+        st['current'] = view
+        c.page.reload(wait_until='load')
+        _head(c)
+        c.until("document.querySelector('[data-build-result]')?.dataset.result === 'stopped'", timeout=8000, what='the stopped build is told')
+
+    # 1. a fatal error of the page on three countries: ONE sentence at the head, no country « en échec », the three « à reconstruire »
+    shown(_view('done', done=3, jid='j9', zones={z: _zs('stopped', error='page-error') for z in ('fr', 'gb', 'es')},
+                result={'ok': False, 'built': [], 'failed': [], 'commits': [], 'reason': 'stopped', 'stopped': {'why': 'page-error', 'zones': ['fr', 'gb', 'es']}}))
+    want = _trow('sumStopped', lang).replace('{why}', why).replace('{n}', '0')
+    c.eq(norm(c.text('[data-build-result] [data-result-text]')), norm(want), 'one sentence at the head: the reason in the words of the zone errors, how many countries are built, the rest to rebuild, the Journal', what='head')
+    c.eq(c.count('[data-build-result] [data-zone-state][data-state=failed]'), 0, 'no country is « en échec »', what='no failed line')
+    c.eq(c.js("[...document.querySelectorAll('[data-build-result] [data-zone-state]')].map(l => [l.dataset.zoneState, l.dataset.state])"), [['fr', 'stopped'], ['gb', 'stopped'], ['es', 'stopped']], 'the three countries are listed, not treated', what='lines')
+    c.eq([norm(c.text(f'[data-build-result] [data-zone-state={z}]')) for z in ('fr', 'gb', 'es')], [norm(f'{names[z][li]} : {todo}') for z in ('fr', 'gb', 'es')], 'each line says « à reconstruire »', what='words')
+    # 2. one country really failed (the page said so for it), the others were not reached: the head says the stop, ONE line says « échec »
+    shown(_view('done', done=3, jid='j10', zones={'fr': _zs('built', 4, 4, commit='abc1234'), 'gb': _zs('failed', 5, 5, error='page-error', message='boom: secret detail of the exception'), 'es': _zs('stopped', error='timeout')},
+                result={'ok': False, 'built': ['fr'], 'failed': [{'zone': 'gb', 'error': 'page-error'}], 'commits': [{'zone': 'fr', 'commit': 'abc1234'}], 'reason': 'stopped', 'stopped': {'why': 'timeout', 'zones': ['es']}}))
+    want = _trow('sumStopped', lang).replace('{why}', _trow('timeout', lang, 'zoneError: {')).replace('{n}', '1')
+    c.eq(norm(c.text('[data-build-result] [data-result-text]')), norm(want), 'the head: the time limit, one country built', what='head 2')
+    c.eq([[l.split('|')[0], l.split('|')[1]] for l in c.js("[...document.querySelectorAll('[data-build-result] [data-zone-state]')].map(l => l.dataset.zoneState + '|' + l.dataset.state)")], [['gb', 'failed'], ['es', 'stopped']],
+         'the built country is not listed again; the failed one and the one not reached are', what='lines 2')
+    c.eq(norm(c.text('[data-build-result] [data-zone-state=gb]')), norm(f"{names['gb'][li]} : {_trow('failed', lang, 'zoneState: {').replace('{r}', why)}"), 'the country that failed says « échec » with its reason', what='gb')
+    c.eq(norm(c.text('[data-build-result] [data-zone-state=es]')), norm(f'{names["es"][li]} : {todo}'), 'the country not reached says « à reconstruire »', what='es')
+    c.ok('secret detail' not in c.text('[data-module=data]'), 'the exception text is on the screen', 'the text of the exception does not come to the screen')
+    c.js("document.querySelector('[data-build-result]').scrollIntoView({ block: 'center' })")
+    c.wait(300)
+    c.shot(f'L258_stopped_{c.width}_{lang}.png')   # the head and two lines: the country that failed and the one not reached
+    c.check_errors()

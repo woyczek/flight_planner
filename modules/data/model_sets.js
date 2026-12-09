@@ -115,7 +115,9 @@ export function chunksOf(list, n = MAX_ZONES) {
 }
 /** États d'une zone dans la vue d'un travail, par verbe. */
 const ZONE_STATES = {
-  build: ['waiting', 'building', 'built', 'failed', 'cancelled'],
+  build: ['waiting', 'building', 'built', 'failed', 'stopped',
+    'cancelled'
+  ], // stopped (SOG-0837) : la construction s'est arrêtée avant ce pays ; il n'a pas échoué
   fetch: ['waiting', 'fetching', 'done', 'failed', 'cancelled'],
   purge: ['waiting', 'purging', 'done', 'failed', 'cancelled']
 };

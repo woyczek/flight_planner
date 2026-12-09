@@ -62,6 +62,11 @@ export function stepVerdict(key, out, zone) {
       error: mine[0].error ?? null,
       kind: out.kind
     };
+    // SOG-0837 : un pays que l'arrêt de toute la construction n'a pas atteint n'a pas échoué : « arrêtée », jamais « rien de nouveau »
+    if (!(out.built || []).includes(zone) && (out.pending || []).includes(zone)) return {
+      st: 'stop',
+      kind: 'stopped'
+    };
     return (out.built || []).includes(zone) ? {
       st: 'done'
     } : {
