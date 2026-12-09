@@ -8234,12 +8234,12 @@
    "at": "2026-12-08T06:03:22Z"
   },
   {
-   "id": "Q-0351",
+   "id": "Q-0353",
    "file": "tools/report-vfr/vac_auto.py",
-   "question": "Ton mode automatique (vac_auto.automatic_seed, celui que la suite appelle) ne rend pas le tour de piste : vac.circuits reste vide et circuitCandidates n'a ni piste ni sens ; ton mode relu (vac_parser) le sait faire sur des sélections manuelles. Tes lecteurs de tracés vfr_circuit_vectors et vfr_source_traces n'ont aucun appelant, et le premier ne lit qu'une famille de dessin.",
-   "closes": "Un commit fix où le mode automatique remplit vac.circuits (piste, sens) pour la forme que ta VAC de LFST publie, avec un cas sur cette forme.",
+   "question": "Pour conclure à l'absence de signe de tour de piste (ta règle du 09/12 : rien de publié = MG réglementaire), ton lecteur doit rendre, par piste, un verdict fermé : main-gauche, main-droite, deux-mains, absence, doute. L'absence se prouve, et tout échec rend « doute » : (a) toutes les pages lues, planche vectorielle (une planche en image = doute) ; (b) piste retrouvée et recoupée avec les seuils de la base ; (c) un détecteur par famille de signe (boucle, fourche de la finale, flèches, mention écrite), joué autour de la piste, tous à « rien » ; (d) termes fermés cherchés dans le texte (tour de piste, TDP, circuit, main droite, main gauche, à l'est / ouest / nord / sud de la piste), et un texte qui en parle sans dessin lu = doute ; (e) une paire de cas fabriqués par détecteur, plus ta liste de référence de terrains réels ; (f) verdict daté du cycle de la VAC et de la version du lecteur. Motifs fermés du doute : page-image, piste-non-trouvee, texte-et-dessin-en-conflit, plusieurs-candidats, detecteur-en-echec, page-illisible.",
+   "closes": "Un commit fix où le lecteur rend, par piste, un verdict fermé (main-gauche, main-droite, deux-mains, absence, doute), avec un motif fermé pour « doute » et la preuve. « absence » n'est rendue que si les six conditions sont prouvées. Chaque détecteur a sa paire de cas fabriqués, et ta liste de référence de terrains réels compte au moins un terrain par famille, absence comprise.",
    "state": "todo",
-   "blocks": "Rien : remarque non bloquante. En attendant, la fiche du terrain dira « Tour de piste non lu » au lieu d'un sens par défaut."
+   "blocks": "L'état « main gauche (réglementaire, rien de publié) » sur un terrain qui a une VAC. En attendant, ces terrains disent « non lu » ; les terrains sans carte disent déjà MG réglementaire."
   }
  ],
  "paths": {
