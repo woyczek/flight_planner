@@ -14515,7 +14515,7 @@ def d373(c):
     c.check_errors()
 
 
-# ------------------------------------------------------------------------------------------------------ D388 (the runway above the taxiways, SOG-0857)
+# ------------------------------------------------------------------------------------------------------ D390 (the runway above the taxiways, SOG-0857)
 def _ground_0857():
     """An INVENTED aerodrome (LFZZ, 46°N 2°E): one runway 09/27, taxiways along it (A, B), across it (B2) and to the apron (C, A5), holds on the connectors, stands; and the two runway ends the Map reads from AeroDB."""
     import math
@@ -14573,10 +14573,10 @@ _RWY0857_MEASURE = """() => { const S = window.__mp.S, g = S.ground, cv = S.canv
   return { strips: g.strips.length, wpx: st.wpx, band: Math.min(...band), ink, twy, purple, nameOnBand: onb, namePurple, onBand, missing: [...new Set(named.filter(n => !n[1]).map(n => n[0]))] } }"""
 
 
-@case('D388', 'SOG-0857: on an aerodrome the RUNWAY is the strongest thing at every zoom the ground shows — a wide opaque band from threshold to threshold, above the taxiways (thin and pale), under the pilot\'s route; no taxiway name on the band, none lost for it',
+@case('D390', 'SOG-0857: on an aerodrome the RUNWAY is the strongest thing at every zoom the ground shows — a wide opaque band from threshold to threshold, above the taxiways (thin and pale), under the pilot\'s route; no taxiway name on the band, none lost for it',
       'D', tags=('maps',), designs=('standard',), night=True,
       rule='the user (SOG-0857): « défaut ergonomique. la piste disparaît sous le contraste des twy. » The ergonomist: the runway is the strongest element at any zoom, drawn ABOVE the taxiways, wider, with the strongest contrast; the taxiways thinner and less contrasted; the route of the pilot and the name of the aerodrome stay above the band; the labels never cover the runway and its number, and a label only drops for lack of room (B2 keeps its sign, off the band)')
-def d388(c):
+def d390(c):
     ground, runways, lat0, lon0 = _ground_0857()
     c.page.add_init_script("(() => { const t = setInterval(() => { if (window.SiaAero && window.SiaAero.pass) { clearInterval(t); (" + _MAP_PASS + ")() } }, 5) })()")
     c.context.route(re.compile(r'^https://tiles\.openfreemap\.org/styles/'), lambda route, request=None: route.fulfill(status=200, content_type='application/json', body=_basemap_0857(c.tone, ground, runways)))
@@ -14599,7 +14599,7 @@ def d388(c):
     c.ok(r['namePurple'] > 0, f'{r}', 'the name of the aerodrome is drawn ABOVE the band (its purple shows on it)')
     c.eq(r['onBand'], [], 'no taxiway name sits on the band', what=f'{r}')
     c.eq(r['missing'], [], 'every named taxiway of the ground file keeps its name (it drops only for lack of room: there is room here)', what=f'{r}')
-    c.shot(f'D388_runway_{c.width}_{c.tone}.png')
+    c.shot(f'D390_runway_{c.width}_{c.tone}.png')
     c.check_errors()
 
 
