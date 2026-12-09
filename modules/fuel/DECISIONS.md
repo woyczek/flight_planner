@@ -3132,3 +3132,9 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
 - **Measured**: F420 — away, not one node changes, the level written by another module meanwhile; back, the same nodes, the level in
   place, quiet within 300 ms (red on the frame's head alone: Préparer mounted again). F421 — six clicks 250 ms apart: one page at the end,
   quiet within 1 s (green on the frame's head too: its lot 3 holds the burst; kept as a guard).
+- **Address with a request** (10 Dec): `#fuel?focus=…`, `?ralt=`, `?mission=`, `?view=` (every key except `with`, the pane) on a kept
+  page: the page is unmounted and mounted again in its section, as before keeping — the mount is the one reader of those requests
+  (`ctx.consume`). Red without it: F41, F77, D202, A251 (the request was dropped by the resume).
+- **The simulator's fixes** (10 Dec): the subscription (`ctx.live.watch`, the climb point and the instrument line) is given back at
+  the suspension and taken again at the resume: a suspended page receives nothing (A395: one subscription, the watcher's, while
+  Préparer is away).

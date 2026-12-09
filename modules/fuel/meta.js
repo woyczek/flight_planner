@@ -44,7 +44,7 @@ export const meta = {
   // « usage personnel » du module Données (SOG-0210)
   files: ['meta.js', 'performance_model.js', 'model.js', 'levels.js', 'weather.js', 'winds.js', 'progress.js', 'procedures.js',
     'procedures_texts.js', 'atis.js', 'direct.js', '../data/model_sets.js', '../data/model_kit.js', 'adnames.js', 'routecomplete.js',
-    'suggest.js',
+    'suggest.js', 'keep.js',
     '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', 'route_engine.js', 'route_reasons.js', 'zone_gap.js', 'fpl.js',
     'altn_check.js', 'altn_nolen.js', 'mission_chip.js', 'proc_text.js', 'route_lines.js', 'autonomy.js', 'copy_said.js',
     'route_timing.js',
