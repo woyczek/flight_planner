@@ -28976,3 +28976,74 @@ def k1577(c):
     c.eq((r['paired'], r['noLauncher'], r['badIcao'], r['askedAfter']), ({'state': 'paired'}, {'state': 'no-launcher'}, 'refused', 0), 'paired, without a launcher, or a bad ICAO: said, no job asked', what='guards')
     c.eq(r['body'], ['regen/job', '{"set":"base","verb":"charts","args":{"action":"circuits","icao":"LFZZ"}}'], 'the read-only verb base/charts { action: circuits, icao }', what='job')
     c.check_errors()
+
+
+
+@case('K1579', "AeroDB.chartState(icao) (SOG-0855): { verdict: 'none' | 'some' | 'unknown', why } — `none` (no chart at all, « une altisurface, un LF12345 ») ONLY when the published list of the eAIP is read COMPLETE on this workstation and the aerodrome is not on it, "
+      "the VAC atlas is present, read in full and not outdated, and the aerodrome has nothing (no chart on the disk, no page read, no VAC): France only, the United Kingdom and every other zone stay unknown; an INCOMPLETE menu never gives `none`; "
+      "`some` as soon as a chart (IFR included) is known; unknown says why with a closed reason; one field of the published list out of its form refuses it; busy asked again; never without a launcher of this workstation",
+      'K', tags=('aerodb',), phone=False,
+      rule="SOG-0855 (the user, 9 Dec 2026: « si on n'a pas de carte (exemple, une altisurface, ou un LF12345) … c'est MG règlementaire » ; the relay: « un menu incomplet ne donne jamais none »)")
+def k1579(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const reader = { read: async () => null, list: async () => [], watch: () => () => {} }, asked = [];
+      const local = { ok: true, onDisk: 10, read: 10, calibrated: 3, vac: 5, cycle: '2099-01-01', stopped: false, complete: true, aerodromes: { LFPG: 'read', EGLL: 'read' } };
+      const pub = { ok: true, cycle: '2099-01-01', outdated: false, complete: true, aerodromes: ['LFPG', 'LFPO', 'LFST'] };
+      const page = { ok: true, present: true, built: '2026-12-09T08:00:00Z', pages: [{ sha256: 'a'.repeat(64), page: 1, aerodrome: 'LFPO', genres: ['IAC'], title: 'AD_2_LFPO_IAC_RWY20_FNA_RNP', titleFrom: 'file', genreFrom: 'published', state: 'current', georef: null, cycle: '2099-01-01' }] };
+      const mk = (a, info = {}) => AeroDB.create({ reader, lnmperf: false, launcher: info === null ? null : { info: () => info, request: async () => null,
+        job: async (route, body) => { asked.push(body.args.action + ':' + (body.args.icao || '')); const x = a[body.args.action]; return { state: 'done', result: Array.isArray(x) ? x.shift() : x }; } } });
+      const S = async (icao, a = {}, info = {}) => { const x = await mk({ local, published: pub, page: { ok: true, present: false }, ...a }, info).chartState(icao); return x.verdict + ':' + x.why.join('+'); };
+      const out = {};
+      out.none = await S('LF418');
+      out.noneLower = await S('lf418 ');
+      out.noneAltisurface = await S('LFAB');
+      out.menuIncomplete = await S('LF418', { published: { ...pub, complete: false } });
+      out.menuIncompleteListed = await S('LFPO', { published: { ...pub, complete: false } });
+      out.menuOutdated = await S('LF418', { published: { ...pub, outdated: true } });
+      out.menuNone = await S('LF418', { published: { ok: true, cycle: null, outdated: false, complete: false, aerodromes: [] } });
+      out.menuUnreadable = await S('LF418', { published: { ok: false, reason: 'unreadable' } });
+      out.listed = await S('LFPO');
+      out.some = await S('LFPG');
+      out.someIfr = await S('LFPO', { page });
+      out.someUk = await S('EGLL');
+      out.uk = await S('EGXX');
+      out.other = await S('LEMD');
+      out.atlas0 = await S('LF418', { local: { ...local, vac: 0 } });
+      out.atlasPartial = await S('LF418', { local: { ...local, complete: false } });
+      out.atlasOld = await S('LF418', { local: { ...local, cycle: '2020-01-02' } });
+      out.noVacKey = await S('LF418', { local: (({ vac, ...l }) => l)(local) });
+      out.localBad = await S('LF418', { local: { ...local, read: 11 } });
+      out.badCode = [await S(''), await S('x'), await S('LFPGPG'), await S(null)];
+      const bad = [{ ...pub, extra: 1 }, { ...pub, aerodromes: [] }, { ...pub, cycle: null }, { ...pub, aerodromes: ['lfpg'] }, { ...pub, outdated: 'no' }, { ...pub, complete: 'yes' },
+        { ...pub, aerodromes: Array.from({ length: 5001 }, (_, i) => 'L' + String.fromCharCode(65 + i % 26) + String.fromCharCode(65 + Math.floor(i / 26) % 26) + String.fromCharCode(65 + Math.floor(i / 676) % 26)) }, { ...pub, cycle: '2612' }, 'x', []];
+      out.bad = [];
+      for (const b of bad) out.bad.push(await S('LF418', { published: b }));
+      out.busy = await S('LF418', { published: [{ ok: false, reason: 'busy' }, pub] });
+      out.paired = await S('LF418', {}, { lan: true });
+      out.noLauncher = await S('LF418', {}, null);
+      asked.length = 0;
+      await S('EGLL'); await S('LEMD'); await S('');
+      out.askedOther = asked.filter(x => x.startsWith('published'));
+      asked.length = 0;
+      await S('LF418');
+      out.askedFr = [...new Set(asked)].sort();
+      out.listed = await S('LFPO');
+      return out;
+    }""")
+    c.eq(r['none'], 'none:', 'LF418 (the code of a heliport, five characters): the menu read complete, not on it, the atlas present and read, nothing on the disk: none (« aucune carte »)', what='none')
+    c.eq((r['noneLower'], r['noneAltisurface']), ('none:', 'none:'), 'a lower-case code with a space, an altisurface code: the same', what='forms')
+    c.eq((r['menuIncomplete'], r['menuIncompleteListed']), ('unknown:menu', 'unknown:menu'), 'AN INCOMPLETE MENU NEVER GIVES none: the aerodrome may be one whose page has not been taken yet', what='incomplete')
+    c.eq((r['menuOutdated'], r['menuNone'], r['menuUnreadable']), ('unknown:menu', 'unknown:menu', 'unknown:menu'), 'a menu of an old cycle, no menu on the disk, an unreadable one: unknown', what='menu')
+    c.eq(r['listed'], 'unknown:listed', 'an aerodrome that the menu lists and that has nothing on this workstation: the charts are not taken yet, not « no chart »', what='listed')
+    c.eq((r['some'], r['someIfr'], r['someUk']), ('some:', 'some:', 'some:'), 'a chart on the disk, a page read (an IFR chart, no VAC), a chart of the United Kingdom: some', what='some')
+    c.eq((r['uk'], r['other']), ('unknown:zone', 'unknown:zone'), 'the United Kingdom (no signal says its list is complete) and every other zone: unknown, never none', what='zone')
+    c.eq((r['atlas0'], r['atlasPartial'], r['atlasOld'], r['noVacKey']), ('unknown:atlas',) * 4, 'no atlas on this workstation, charts left to read, a cycle out of date, a launcher that does not say `vac`: unknown', what='atlas')
+    c.eq(r['localBad'], 'unknown:launcher', 'a state of the charts out of its form: unknown', what='local bad')
+    c.eq(r['badCode'], ['unknown:zone'] * 4, 'a code out of form: unknown, nothing asked', what='bad code')
+    c.eq(r['bad'], ['unknown:launcher'] * 10, 'a published list out of its form (a key of more, complete and empty, complete without a cycle, a lower-case code, a string for a boolean, 5 001 aerodromes, a cycle not a date, not an object): refused whole', what='bad shapes')
+    c.eq(r['busy'], 'none:', 'a busy launcher is asked again', what='busy')
+    c.eq((r['paired'], r['noLauncher']), ('unknown:launcher', 'unknown:launcher'), 'paired or without a launcher: unknown', what='guards')
+    c.eq(r['askedOther'], [], 'the published list is asked for French codes only', what='asked other')
+    c.eq(r['askedFr'], ['local:', 'page:LF418', 'published:'], 'three read-only questions to the launcher, no other', what='asked fr')
+    c.check_errors()
