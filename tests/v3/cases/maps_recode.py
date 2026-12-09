@@ -14636,7 +14636,7 @@ def d390(c):
     c.eq(r['strips'], 1, 'the runway pair 09/27 gives one band (from threshold to threshold)', what=f'{r}')
     c.ok(r['wpx'] >= 7, f'{r["wpx"]}', 'the band is at least 7 px wide (a taxiway line is 1.4 px)')
     c.ok(r['band'] >= 240, f'{r["band"]}', 'the band is opaque (alpha of its pixels, off the axis marks)')
-    c.ok(r['ink'] < 70 if c.tone == 'day' else r['ink'] > 190, f'{r["ink"]}', 'the ink of the band is the strongest against the basemap: near black by day, near white at night (a dark basemap, below)')
+    c.ok(r['ink'] > 190 if c.tone == 'night' else r['ink'] < 70, f'{r["ink"]}', 'the ink of the band is the strongest against the basemap: near black by day, near white at night (a dark basemap, below)')
     c.ok(r['twy'] <= 170, f'{r["twy"]}', 'a taxiway line is pale (alpha at most .65) — the runway is stronger than any taxiway')
     c.ok(r['purple'] > 0, f'{r["purple"]}', 'the route of the flight is drawn ABOVE the band (purple pixels inside it)')
     c.ok(r['nameOnBand'] > 0, f'{r}', 'the name of the aerodrome overlaps the band here (the case means something)')
