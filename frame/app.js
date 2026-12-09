@@ -4339,6 +4339,7 @@
   /** Affiche l'écran de l'adresse (#module, #module?…, #conflicts, #settings) ; démonte le module précédent. Une seule
    *  navigation à la fois : chaque appel prend un jeton, et une reprise après un await dont le jeton n'est plus le dernier
    *  abandonne sans rien écrire (la vue est déjà vidée par la navigation suivante, qui a démonté le module en cours de montage). */
+  const MOUNT_SETTLE_MS = 100; // SOG-0874 : le calme demandé avant de monter un module (voir route)
   async function route(ev, leaveOk = false) {
     if (restoring !== null) { // SOG-0458 : le cadre vient de remettre l'adresse d'avant (refus de quitter) : rien à router
       const was = restoring;
@@ -4409,6 +4410,13 @@
     const entry = APP.modules.find(m => m.id === id) || APP.modules[0];
     if (!entry) return renderSettings(view);
     paintFixed(entry.id); // vue fixe connue d'avance : pas de saut de mise en page à l'arrivée du module
+    // SOG-0874 (cause 3) : une rafale de clics ne monte que la page du dernier. Le toucher a déjà tout montré de l'écran du cadre (onglet, titre, vue fixe) ; le module, lui, n'est
+    // chargé ni monté qu'après MOUNT_SETTLE_MS sans autre changement d'adresse : sans cela chaque page traversée lançait ses lectures, ses requêtes et ses minuteurs, qui allaient
+    // au bout même la page quittée (six clics en 0,4 s : 32 requêtes, 1 200 lectures, 6,6 s). Le premier chargement de la page n'attend pas.
+    if (!first) {
+      await new Promise(res => setTimeout(res, MOUNT_SETTLE_MS));
+      if (tok !== navSeq) return;
+    }
     try {
       // un module dont le chargement a échoué : le navigateur garde l'échec pour cette adresse jusqu'au rechargement ; on le redemande donc sous une adresse neuve (SOG-0267 : le retour du lanceur le charge sans recharger la page)
       const mod = await importModule(entry.id);

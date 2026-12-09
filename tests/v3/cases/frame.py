@@ -16742,3 +16742,25 @@ def a472(c):
     newest = c.doc(left[-1])
     c.eq([json.loads(d['text'])['zones'] for d in newest['export']['docs'] if d['path'] == 'cache/data/coverage.json'], [['z2']], 'the newest holds the state just before the last replacement', what='newest archive')
     c.check_errors()
+
+
+@case('A473', 'Six clicks in 0.4 s on the navigation (Préparer, Carte, Préparer, Carte, Préparer, Carte) mount ONE page, the last, and the screen is quiet less than 1 s after it (SOG-0874, cause 3)', 'A',
+      designs=('standard',), screens=True, phone=False, night=False,
+      rule="SOG-0874 cause 3 (bench of 9 Dec 2026, v3 ab9625cdb): six clicks in 0.4 s mounted every page they crossed (32 requests, 1 200 reads, 1 590 mutations, 6.6 s to settle): route() unmounted the page and began the next one at each click, whose work (requests, timers, reads) ran to the end; the ergonomist (rule b): a gesture in progress does not restart, a second click queues nothing")
+def a473(c):
+    c.open('maps', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=maps]')", timeout=30000, what='Carte shown')
+    c.context.pages[0].evaluate("""() => {
+      const B = window.__burst = { mounts: [], last: performance.now(), clicks: [] };
+      new MutationObserver(ms => { B.last = performance.now(); for (const m of ms) if (m.target.id === 'fView') for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches('section.f-module')) B.mounts.push(n.dataset.module) }).observe(document.getElementById('fView'), { childList: true });
+      const f = window.fetch; window.fetch = function (...a) { B.last = performance.now(); return f.apply(this, a) };
+      for (const op of ['get', 'getAll', 'put']) { const o = IDBObjectStore.prototype[op]; IDBObjectStore.prototype[op] = function (...a) { B.last = performance.now(); return o.apply(this, a) } }
+    }""")
+    c.js("() => new Promise(res => setTimeout(res, 1500))")  # the page is quiet before the burst
+    c.js("""() => { const B = window.__burst; B.mounts = []; const order = ['fuel', 'maps', 'fuel', 'maps', 'fuel', 'maps'];
+      order.forEach((id, i) => setTimeout(() => { B.clicks.push(performance.now()); document.querySelector(`#fMenu a[data-id=${id}]`).click() }, i * 70)) }""")
+    c.until("() => performance.now() - window.__burst.last > 1200 && window.__burst.clicks.length === 6", timeout=40000, what='the screen quiet after the burst')
+    b = c.js("() => window.__burst")
+    c.eq(b['mounts'], ['maps'], 'only the page of the last click is mounted', what='pages mounted by six clicks')
+    c.le(round(b['last'] - b['clicks'][-1]), 1000, 'quiet less than 1 s after the last click (processor not throttled)', what='ms from the last click to the last activity')
+    c.check_errors()
