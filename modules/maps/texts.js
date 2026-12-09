@@ -1135,6 +1135,9 @@ export const TX = {
   circuitNoLauncher: ['Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC.'],
   circuitNoFile: ['Tour de piste non lu : fichier d’extraction pas encore déposé dans Données. Consultez la VAC.'],
   circuitStale: ['Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC.'],
+  circuitRefused: [
+    'Tour de piste non lu : le fichier d’extraction déposé a été refusé. Déposez-le à nouveau dans Données. Consultez la VAC.'
+  ],
   circuitHand: ['Tour de piste : main {h} (tracé extrait)', 'Traffic circuit: {h}-hand (extracted track)',
     'Platzrunde: {h} (extrahierter Verlauf)', 'Circuito de tránsito: mano {h} (trazado extraído)'
   ],

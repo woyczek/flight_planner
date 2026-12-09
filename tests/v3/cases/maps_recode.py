@@ -8620,12 +8620,12 @@ def d233(c):
 
 
 
-@case('D390', 'SOG-0855 table A (b): the aerodrome’s card says WHY the traffic circuit is not read — no launcher on this device, the extraction file '
+@case('D392', 'SOG-0855 table A (b): the aerodrome’s card says WHY the traffic circuit is not read — no launcher on this device, the extraction file '
       'not deposited in Données, the VAC changed since the extraction (obsolete), else the aerodrome absent from the file', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False,
       rule='SOG-0855 (the user, 9 Dec: « la flèche de TDP n’est pas dessinée. normal ? LFAC. »; the ergonomist: without the cause the user cannot tell whether '
       'his file is missing, stale, or lacks the aerodrome); the exact words of table A, French only (translation debt); invented launcher answers')
-def d390(c):
+def d392(c):
     c.page.set_viewport_size({'width': 1280, 'height': 760})
     c.open('maps', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False)
     c.ready('maps', sheet=True)
@@ -8646,6 +8646,11 @@ def d390(c):
     c.js(load, {'ok': False, 'reason': 'no-file', 'message': 'aucun fichier'})
     c.eq(c.js(card, 'LFXA'), [['nofile', 'Tour de piste non lu : fichier d’extraction pas encore déposé dans Données. Consultez la VAC.']],
          'no file: « Tour de piste non lu : fichier d’extraction pas encore déposé dans Données. Consultez la VAC. »', what='no file')
+    # (2b) the launcher refused the file deposited (the ergonomist's sentence, 9 Dec)
+    c.js(load, {'ok': False, 'reason': 'refused', 'message': 'refusé'})
+    c.eq(c.js(card, 'LFXA'), [['refused', 'Tour de piste non lu\u202f: le fichier d’extraction déposé a été refusé. Déposez-le à nouveau dans Données. Consultez la VAC.']],
+         'a refused file: « … le fichier d’extraction déposé a été refusé. Déposez-le à nouveau dans Données. Consultez la VAC. » (red before: « non lu pour ce terrain »)',
+         what='refused')
     # (3) a file: LFXB's VAC changed since the extraction, LFXC absent from the file
     c.js(load, {'ok': True, 'aerodromes': {'LFXB': {'state': 'obsolete', 'circuits': [{'id': 'X', 'aircraft': 'fixed', 'closed': True, 'hand': 'left', 'points': sq(47, -1, .02)}]}}})
     c.eq(c.js(card, 'LFXB'), [['stale', 'Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC.']],
