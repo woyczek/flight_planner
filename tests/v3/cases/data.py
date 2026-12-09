@@ -16748,7 +16748,7 @@ def l252(c):
 
 
 # ------------------------------------------------------------------------------------------------------ K1547, K1548 (SOG-0843: « Arrêter » during the chart index)
-_CHARTS_STOP = 'Arrêter maintenant : les cartes déjà lues sont gardées, la lecture reprendra là au prochain passage ; les procédures restent construites.'      # French only for now (texts.js chartsStop, debt noted)
+_CHARTS_STOP = "Arrêter maintenant : les cartes déjà lues sont gardées ; au prochain « Construire », la lecture reprendra où elle s'est arrêtée. Les procédures restent construites."      # the ergonomist's words of 9 Dec 2026, narrow no-break spaces (U+202F) included      # French only for now (texts.js chartsStop, debt noted)
 
 
 @case('K1547', "Données: while « Construire » the procedures ends with the chart index of the workstation (the job says `phase: 'charts'`), the running bar of the Procédures panel says under « Arrêter », before the "
@@ -16768,6 +16768,8 @@ def k1547(c):
     c.eq(c.count('[data-set-panel=proc] [data-stop-note]'), 0, 'while the procedures are built: « Arrêter » alone', what='before the charts')
     c.until("!!document.querySelector('[data-set-panel=proc] [data-stop-note]')", timeout=10000, what='the phase of the charts')
     c.eq(norm(c.text('[data-set-panel=proc] [data-stop-note]')), norm(_CHARTS_STOP), 'the sentence under « Arrêter »', what='sentence')
+    if c.lang == 'fr':
+        c.eq(c.text('[data-set-panel=proc] [data-stop-note]').strip(), _CHARTS_STOP, 'word for word, the narrow no-break spaces included', what='exact')
     step, count = norm(c.text('[data-set-panel=proc] [data-step]')), norm(c.text('[data-set-panel=proc] [data-count]'))
     c.ok('lecture des cartes VAC' in step and not any(ch.isdigit() for ch in step) and count.startswith(f"3 {_unit('chart', c.lang, 3)}"), f'{step} | {count}',
          'ONE count: the step names the phase with no number, the count « 3 cartes sur 10 » is on its own line (the ergonomist, lot after train 1)', what='one count')
@@ -16802,6 +16804,8 @@ def k1548(c):
     c.tap(f'{card} [data-busy-act=see]')      # Voir reads the job again (GET regen/job?id=o1)
     c.until(f"!!document.querySelector('{card} [data-stop-note]')", timeout=10000, what='the phase of the charts, read by the card')
     c.eq(norm(c.text(f'{card} [data-stop-note]')), norm(_CHARTS_STOP), 'the sentence under the verbs of the card', what='sentence')
+    if c.lang == 'fr':
+        c.eq(c.text(f'{card} [data-stop-note]').strip(), _CHARTS_STOP, 'word for word, the narrow no-break spaces included', what='exact')
     c.ok(f"3 {_unit('chart', c.lang, 3)}" in norm(c.text(card)), norm(c.text(card)), 'the count says charts, never States', what='unit')
     c.eq(norm(c.text(card)).count('10'), 1, 'ONE count in the card: the step names the phase, the count is on the progress line', what='one count')
     if c.phone and c.lang == 'fr':

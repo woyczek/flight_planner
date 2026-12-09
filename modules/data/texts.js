@@ -2031,7 +2031,7 @@ export const TX = {
   // SOG-0843 (condition de l'ergonome pour le train du 9 déc.) : sous « Arrêter », pendant la phase des cartes seulement (l'index des cartes à la fin de « Construire ») ; français seul,
   // en, de et es reprennent le français (dette : à traduire avec le lot d'après le train, qui rend la reprise vraie)
   chartsStop: [
-    'Arrêter maintenant : les cartes déjà lues sont gardées, la lecture reprendra là au prochain passage ; les procédures restent construites.'
+    'Arrêter maintenant : les cartes déjà lues sont gardées ; au prochain « Construire », la lecture reprendra où elle s\'est arrêtée. Les procédures restent construites.'
   ],
   // raisons du bouton gris, écrites une fois sous le panneau
   greyReason: {
