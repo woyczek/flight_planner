@@ -3634,7 +3634,8 @@ def k47(c):
         t0 = time.time()
         view = _D5Run(RJ, data, fake, {'zones': ['de']}, start_timeout=2).wait()
         z = view['zones']['de']
-        c.ok(z['state'] == 'failed' and z['error'] == 'browser-failed' and 'did not start' in z['message'], str(z), 'a page that does not start fails the zones at once (browser-failed), not after a quarter of an hour')
+        c.ok(z['state'] == 'stopped' and z['error'] == 'browser-failed' and 'message' not in z, str(z), 'a page that does not start stops the build at once (browser-failed): its zones are « stopped », not failed (SOG-0837: the text is in the log of the job, not on the zones), not after a quarter of an hour')
+        c.eq((view['result']['reason'], view['result']['failed'], view['result']['stopped']['why'], view['result']['stopped']['zones']), ('stopped', [], 'browser-failed', ['de']), 'and the result says it once: reason « stopped », why browser-failed, the zone not treated; no zone is failed', what='stopped result')
         c.le(time.time() - t0, 30, 'the start time limit is kept', what='seconds')
         pids, profiles = gone(fake)
         c.ok(not any(_d5_alive(p) for p in pids) and not any(Path(p).exists() for p in profiles), str(pids), 'processes killed, profile deleted')
@@ -3644,7 +3645,7 @@ def k47(c):
         bad = Path(td) / 'not_a_program.exe'
         bad.write_text('this is not an executable', encoding='utf-8')
         view = _D5Run(RJ, data, fake, {'zones': ['ie']}, browser=str(bad)).wait()
-        c.eq((view['zones']['ie']['state'], view['zones']['ie'].get('error')), ('failed', 'browser-failed'), 'a file that cannot be started fails the zone with its code', what='cannot start')
+        c.eq((view['zones']['ie']['state'], view['zones']['ie'].get('error')), ('stopped', 'browser-failed'), 'a file that cannot be started stops the build: the zone is « stopped » with its code (SOG-0837), not failed', what='cannot start')
 
 
 @case('K48', 'Build job: refusals, and the token and the parameters nowhere but in the claim answer', 'K', static=True,
