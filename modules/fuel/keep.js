@@ -8,9 +8,10 @@
 //   quiet(s) : arrête ce que la page lance d'elle-même hors du cadre — écouteurs de window (événements de la Carte, du cadre), minuteurs
 //     d'attente (route, largeur, météo), intervalle de la recherche de route ; partagé avec unmount().
 //   suspend(s, A) → s : ce qui était en cours est noté (s.cut), puis arrêté (quiet, le regroupement d'ouverture, la recherche « Auto ») ;
-//   resume(s, ctx, o, A) : le ctx neuf posé, les écouteurs remis, puis ce qui a été coupé ou a changé (o.changed : chemins des avis retenus
-//     par le cadre, remis AVANT resume — la page dormait encore, ils ont été ignorés) refait, chacun à sa place.
-//   A : les fonctions de module.js qu'il appelle, [resolveRoute, wxFetch, refresh, autoStop, sendDraw] ; s.onFlight et s.onAeroAc : ses
+//   resume(s, ctx, o, A) : une adresse qui porte une demande (#fuel?focus=direct, ?mission=…, ?view=sheets : tout sauf `with`, le volet)
+//     démonte et remonte la page dans sa section, comme avant ; sinon les écouteurs remis, puis ce qui a été coupé ou a changé (o.changed :
+//     chemins des avis retenus par le cadre, remis AVANT resume — la page dormait encore, ils ont été ignorés) refait, chacun à sa place.
+//   A : les fonctions de module.js qu'il appelle, [resolveRoute, wxFetch, refresh, autoStop, sendDraw, unmount, mount] ; s.onFlight et s.onAeroAc : ses
 //     écouteurs du vol courant et des aéronefs d'aerodb (rejoués).
 
 /** Les écouteurs de window posés au montage (événement, clé de la fonction dans S). */
@@ -39,6 +40,8 @@ export function suspend(s, [, , , autoStop]) {
     redraw: !!(s.batch?.open || s.autoLv || s.autoMore) // le regroupement d'ouverture pas fermé, une recherche « Auto » coupée
   };
   s.aeroMissed = [];
+  s.liveStop?.(); // l'abonnement aux relevés du simulateur : rendu (une page suspendue ne reçoit rien), repris au retour
+  s.liveStop = null;
   quiet(s);
   s.batch?.stop();
   autoStop();
@@ -46,10 +49,15 @@ export function suspend(s, [, , , autoStop]) {
 }
 
 /** Le retour sur la page (voir l'en-tête). */
-export function resume(s, ctx, o, [resolveRoute, wxFetch, refresh, , sendDraw]) {
-  s.ctx = ctx;
+export function resume(s, ctx, o, [resolveRoute, wxFetch, refresh, , sendDraw, unmount, mount]) {
+  if (Object.keys(o?.query || {}).some(k => k !== 'with')) { // une demande de l'adresse : le montage la lit, comme avant
+    const el = s.el;
+    unmount();
+    return mount(el, ctx);
+  }
   for (const [ev, k] of WIN)
     if (s[k]) window.addEventListener(ev, s[k]);
+  s.liveStop = ctx.live?.watch?.(s.onFix);
   s.srTitle?.(); // le titre suit l'en-tête du cadre (changé pendant l'absence)
   const cut = s.cut || {},
     missed = s.aeroMissed || [],

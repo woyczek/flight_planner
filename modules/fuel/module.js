@@ -9717,8 +9717,8 @@ export async function mount(el, ctx) {
   });
   // SOG-0752 : hors connexion, IVAO et VATSIM grisés ; SOG-0761 : le point de l'altitude courante, seul redessiné ; SOG-0048 : la ligne
   // d'instruments
-  const onFix = f => S === self && (climbNow(f), instDraw(f));
-  S.stops.push(S.batch.stop, IV.watchNet(() => S === self && fplDraw(S.C)), S.ctx.live?.watch?.(onFix) || (() => {}));
+  self.liveStop = S.ctx.live?.watch?.(self.onFix = f => S === self && (climbNow(f), instDraw(f))); // rendu suspendue (keep.js)
+  S.stops.push(S.batch.stop, IV.watchNet(() => S === self && fplDraw(S.C)), () => self.liveStop?.());
   const instTick = setInterval(() => S === self && instDraw(), 5e3); // SOG-0048 : l'âge du relevé, et la perte quand plus rien ne vient
   S.stops.push(() => clearInterval(instTick));
   // la complétion au curseur du champ de route (modules/fuel/routecomplete.js, § 10.31)
@@ -10627,9 +10627,9 @@ export function unmount() {
   S.body = null;
   S = null;
 }
-const KA = [resolveRoute, wxFetch, refresh, autoStop, sendDraw]; // SOG-0874 : page gardée (keep.js, frame/INTEGRATION.md § 6.3)
+const KA = [resolveRoute, wxFetch, refresh, autoStop, sendDraw, unmount, mount]; // SOG-0874 : page gardée (keep.js)
 export const suspend = () => void(S && ([KEPT, S] = [KP.suspend(S, KA), null])),
-  resume = (ctx, o) => void(KEPT && ([S, KEPT] = [KEPT, null], KP.resume(S, ctx, o, KA)));
+  resume = (ctx, o) => KEPT ? ([S, KEPT] = [KEPT, null], KP.resume(S, ctx, o, KA)) : undefined;
 
 // ---------------------------------------------------------------- thème et sous-thème du vol (SOG-0202 T2, § 10.48)
 // L'utilisateur, 10 nov. : « À quel moment je décide de faire une mission fret, passagers, essais en vol… ? » — à l'étape Vol, facultatif,
