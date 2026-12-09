@@ -4540,6 +4540,51 @@ def k1559(c):
     c.check_errors()
 
 
+@case('K1560', "AeroDB.chartOriginal (SOG-0843 lot 4): every current calibrated page that chartPages gives with the frame of its calage and the size of its original is a key — the VAC and the ADC "
+      "linked to no procedure included; a stale page, a page without its frame or its size, is refused without a request", 'K', tags=('aerodb',), phone=False,
+      rule="SOG-0843 lot 4 (Features, 9 Dec 2026, the mock-up and the user: « Superposer » « y compris vfr »)")
+def k1560(c):
+    import hashlib
+    body = b'%PDF-1.4\n' + b'v' * 200
+    keys = {t: hashlib.sha256(body + t.encode()).hexdigest() for t in ('adc', 'stale', 'frameless', 'sizeless')}
+    keys['vac'] = hashlib.sha256(body).hexdigest()
+    asked = []
+
+    def answer(route):
+        q = dict(p.split('=', 1) for p in route.request.url.split('?', 1)[1].split('&'))
+        asked.append(q['sha256'][:6])
+        b = body if q['sha256'] == keys['vac'] else body + b'adc' if q['sha256'] == keys['adc'] else b''
+        route.fulfill(status=200 if b else 404, body=b or b'{"error":"unknown"}', headers={'Content-Type': 'application/pdf' if b else 'application/json'})
+    c.page.route('**/__setup/chart-original*', answer)
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [10.0, 20.0, 410.0, 620.0], 'corners': [[1.5, 45.0], [2.5, 45.0], [2.5, 46.0], [1.5, 46.0]]}
+    flat = {k: v for k, v in geo.items() if k not in ('frame', 'box', 'corners')}
+
+    def page(t, genre, state='current', g=geo, size=True):
+        e = {'sha256': keys[t], 'page': 1, 'aerodrome': 'LFQQ', 'genres': [genre], 'title': f'LFQQ {genre} {t}', 'titleFrom': 'page', 'genreFrom': 'published', 'state': state, 'georef': g}
+        if size:
+            e['bytes'] = len(body) + (3 if t == 'adc' else 0)
+        return e
+    pages = [page('vac', 'VAC'), page('adc', 'ADC'), page('stale', 'VAC', state='stale'), page('frameless', 'ADC', g=flat), page('sizeless', 'GMC', size=False)]
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async ([pages, keys]) => {
+      await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '../chart_pages.js'; s.onload = ok; s.onerror = ko; document.head.append(s); });
+      const CP = window.AeroDBChartPages, reader = { read: async () => null, list: async () => [], watch: () => () => {} };
+      const db = AeroDB.create({ reader, lnmperf: false, launcher: { info: () => ({}), job: async () => null, request: async () => null } });
+      const got = CP.link(CP.accept({ ok: true, present: true, built: '2026-12-09T08:00:00Z', pages }, 'LFQQ'), [], '2026-11-26');
+      const out = { overlays: Object.keys(got.procedures).length, read: got.pages.length };
+      for (const t of ['vac', 'adc', 'stale', 'frameless', 'sizeless']) {
+        const x = await db.chartOriginal(keys[t], 1);
+        out[t] = x.ok ? { ok: true, size: x.bytes.byteLength } : x;
+      }
+      return out;
+    }""", [pages, keys])
+    c.eq((r['overlays'], r['read']), (0, 5), 'the five pages are read and none is linked to a procedure (no overlay)', what='no overlay')
+    c.eq((r['vac'], r['adc']), ({'ok': True, 'size': len(body)}, {'ok': True, 'size': len(body) + 3}), 'the VAC and the ADC, current and calibrated with their frame and size: their bytes', what='VAC and ADC')
+    c.eq((r['stale'], r['frameless'], r['sizeless']), ({'ok': False, 'error': 'unknown'},) * 3, 'a stale page, a page without the frame of its calage, a page without its size: not keys', what='not drawable')
+    c.eq(sorted(asked), sorted([keys['vac'][:6], keys['adc'][:6]]), 'a request for the VAC and the ADC only', what='requests')
+    c.check_errors()
+
+
 def _ground_job():
     """Le jeu « ground » du lanceur (tools/regen/ground.py), chargé à part pour que l'essai remplace son GET (aucun appel réel à Overpass dans la noreg) ; le socle avec les verbes chargés."""
     import importlib.util
