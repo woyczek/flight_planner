@@ -3156,17 +3156,13 @@
       async groundStatus(icao) {
         return (await groundLib()).groundStatus(icao);
       },
-      /** L'adresse du PDF de la carte officielle d'une procédure, ou null (V3 § 10.39, SOG-0045) : `proc` est la fiche telle que procedures() la donne (SID, STAR, approche), ou, pour la piste,
-       *  `{ icao, kind: 'RWY', id, name, runways: [piste] }` (la réponse est alors la carte d'aérodrome ADC, sinon la carte VAC de l'atlas VFR). SIA seulement (LF…) : la carte IAC / SID / STAR choisie
-       *  dans `charts.items` du fichier du terrain qui porte la fiche (procedures.js chartFor : une seule carte qui convienne, jamais devinée), sinon la page DATA de sa table de codage
-       *  (`source.url`, § 10.25) ; ENAIRE et AirNav : null tant que leurs adresses ne sont pas connues. Jamais composée ailleurs (même contrat que chartsUrl) : l'adresse est `charts.base` du
-       *  fichier, sous l'hôte du SIA, + le chemin d'une carte listée par ce même fichier. Rien n'est lu ni téléchargé de la carte.
-       *  Royaume-Uni (EG…, SOG-0374 lot B) : la carte en ligne de NATS, `charts.base` du fichier (hôte de NATS seulement, NATS_EAIP_BASE) + un chemin « graphics/<chiffres>.pdf » listé par ce fichier (natsChartUrl).
-       *  Une carte du terrain sans fiche (SOG-0843 L2), `{ icao, kind: 'VAC' | 'GMC' | 'APDC' }` : VAC = `charts.vac` du fichier, qu'il ait une carte d'aérodrome ou non ; GMC / APDC = la SEULE carte
-       *  de cette sorte de `charts.items`, null s'il y en a zéro ou plusieurs (jamais devinée). Une VAC que le fichier ne liste pas (ou sans fichier) : celle de l'atlas posée sur CE poste, prise dans les
-       *  pages lues (SOG-0851) : l'adresse de l'atlas du cycle de son dossier, `outdated` si ce cycle est périmé ; le fichier passe avant.
-       *  `{ detail: true }` (SOG-0843, pour toutes ces formes) : { url, cycle, outdated } ou null — `cycle` celui du fichier d'où vient l'adresse rendue (le fichier du terrain ; pour une VAC
-       *  de l'atlas, le cycle de l'atlas lu dans son adresse), null s'il n'est pas connu ; `outdated` : ce cycle est antérieur au cycle en vigueur. */
+      /** L'adresse du PDF de la carte officielle d'une procédure, ou null (V3 § 10.39, SOG-0045) : `proc` est la fiche telle que procedures() la donne (SID, STAR, approche), ou, pour la piste, `{ icao, kind: 'RWY', id, name,
+       *  runways: [piste] }` (la carte d'aérodrome ADC, sinon la carte VAC de l'atlas VFR). SIA seulement (LF…) : la carte IAC / SID / STAR choisie dans `charts.items` du fichier du terrain qui porte la fiche (procedures.js chartFor :
+       *  une seule carte qui convienne, jamais devinée), sinon la page DATA de sa table de codage (`source.url`, § 10.25) ; ENAIRE et AirNav : null. Jamais composée ailleurs (même contrat que chartsUrl) : `charts.base` du
+       *  fichier, sous l'hôte du SIA, + le chemin d'une carte listée par ce fichier ; rien n'est lu ni téléchargé. Royaume-Uni (EG…, SOG-0374 lot B) : la carte en ligne de NATS, `charts.base` du fichier (hôte de NATS seulement)
+       *  + un chemin « graphics/<chiffres>.pdf » listé par ce fichier. Une carte sans fiche (SOG-0843 L2), `{ icao, kind: 'VAC' | 'GMC' | 'APDC' }` : VAC = `charts.vac` du fichier ; GMC / APDC = la SEULE carte de cette sorte de
+       *  `charts.items`, null s'il y en a zéro ou plusieurs. Une VAC que le fichier ne liste pas : celle de l'atlas posée sur CE poste (SOG-0851), l'adresse de l'atlas du cycle de son dossier, `outdated` si ce cycle est périmé ;
+       *  le fichier passe avant. `{ detail: true }` (SOG-0843) : { url, cycle, outdated } ou null — `cycle` celui du fichier d'où vient l'adresse (pour l'atlas, le cycle lu dans son adresse), null s'il n'est pas connu ; `outdated` : antérieur au cycle en vigueur. */
       async chartUrl(proc, o = {}) {
         const [url, c] = (await chartFind(proc)) || (proc?.kind === 'VAC' && (await vacOnDisk(proc.icao))) || [];
         if (!url) return null;
@@ -3205,6 +3201,10 @@
       async chartsLocal() {
         const job = await chartsJob();
         return window.AeroDBChartPages.local(job, airacCycles(1, now())[0]);
+      },
+      /** Les circuits de piste lus sur la VAC de CE poste (SOG-0855, base/charts { action: 'circuits' }, SPEC § « circuit verdict ») : { state: 'ok', cycle, outdated, pages, read, unread, rows, runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof: null }] } ou un état (not-read, obsolete, unreadable, busy…) ; `runways` : les pistes demandées, une sans ligne est `unread`, « absent » n'est JAMAIS rendu (l'absence se prouve) ; la carte de l'utilisateur (VfrCircuits) garde la priorité chez l'appelant. */
+      async vacCircuits(icao, o = {}) {
+        return chartsJob().then(job => window.AeroDBChartPages.circuits(job, String(icao || '').trim().toUpperCase(), o));
       },
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :
        *  [{ name: 'ILS LOC RWY 05', runway: '05', url }], triées par piste puis par nom. L'AIP ne publie de table de codage que pour une partie des approches (les RNP, quelques ILS) : les autres n'existent qu'en carte.

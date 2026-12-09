@@ -367,6 +367,118 @@
     };
   }
 
+  // SOG-0855 voie (B) : les lignes de circuit que le lecteur de l'auteur a lues sur la VAC (base/charts { action: 'circuits' }). Listes FERMÉES de tools/aero_chart_local.py (mêmes
+  // valeurs) : une valeur hors liste, un champ de plus ou de moins refuse TOUTE la réponse. Le lecteur ne rend que des lignes (piste, main) : jamais un verdict ; le verdict par
+  // piste est calculé ICI, et « absent » n'y est jamais calculé : l'absence se prouve (FORMAT-VAC.md, conditions a à f), un lecteur qui la rendra aura sa propre forme.
+  const CIRCUIT_REASONS = ['not-read', 'obsolete', 'unreadable'],
+    CIRCUIT_UNREAD = ['unsupported-circuit-layout', 'circuit-unread', 'ambiguous-turn-association', 'page-bound', 'failed'],
+    CIRCUIT_HANDS = ['MG', 'MD'],
+    VERDICTS = ['mg', 'md', 'two-hands', 'absent', 'unread'],
+    MAX_VAC_PAGES = 12,
+    MAX_CIRCUIT_ROWS = 32 * MAX_VAC_PAGES;
+
+  /** La réponse de { action: 'circuits' } revalidée : { state: 'ok', icao, cycle, outdated, sha256, pages, read, rows, unread } | { state: 'not-read' | 'obsolete' | 'unreadable' } | l'état d'accept
+   *  (busy, unavailable, refused). Un seul champ hors de sa forme refuse la réponse ({ state: 'refused', reason: 'bad-shape' }). */
+  function acceptCircuits(res, icao) {
+    if (!plain(res)) return accept(res, '');
+    if (res.ok === false) return plain(res) && Object.keys(res).length === 2 && CIRCUIT_REASONS.includes(res.reason) ? {
+      state: res.reason
+    } : accept(res, '');
+    const bad = {
+        state: 'refused',
+        reason: 'bad-shape'
+      },
+      keys = ['ok', 'icao', 'cycle', 'outdated', 'sha256', 'reading', 'pages', 'read', 'rows', 'unread'];
+    if (res.ok !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res, k)) || res.icao !== icao || typeof res
+      .cycle !== 'string' || !CYCLE.test(res.cycle) || typeof res.outdated !== 'boolean' ||
+      typeof res.sha256 !== 'string' || !SHA.test(res.sha256) || res.reading !== 1 || !int(res.pages, 1, MAX_VAC_PAGES) || !int(res.read,
+        0, res.pages) || !Array.isArray(res.rows) || res.rows.length > MAX_CIRCUIT_ROWS ||
+      !Array.isArray(res.unread) || res.unread.length > CIRCUIT_UNREAD.length || new Set(res.unread).size !== res.unread.length || res
+      .unread.some(x => !CIRCUIT_UNREAD.includes(x))) return bad;
+    const seen = new Set();
+    for (const r of res.rows) {
+      if (!plain(r) || Object.keys(r).length !== 5 || !['runway', 'hand', 'page', 'handMethod', 'status'].every(k => own(r, k)) ||
+        typeof r.runway !== 'string' || !RUNWAY.test(r.runway) || !CIRCUIT_HANDS.includes(r.hand) ||
+        !int(r.page, 1, res.pages) || r.handMethod !== 'published_final_turn_glyph' || r.status !== 'check' || seen.has(r.runway + r.hand)
+      ) return bad;
+      seen.add(r.runway + r.hand);
+    }
+    return {
+      state: 'ok',
+      icao,
+      cycle: res.cycle,
+      outdated: res.outdated,
+      sha256: res.sha256,
+      pages: res.pages,
+      read: res.read,
+      rows: res.rows.map(r => ({
+        runway: r.runway,
+        hand: r.hand,
+        page: r.page
+      })),
+      unread: [...res.unread].sort()
+    };
+  }
+
+  /** Le verdict de chaque piste d'une lecture revalidée : [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof }]. Une ligne MG seule : `mg` ; MD seule : `md` ; les deux : `two-hands` (les deux
+   *  tracés, jamais un choix). Une piste demandée SANS ligne est `unread` (le lecteur n'en dit rien : jamais « absent »), de même toute piste quand le lecteur a rendu une association ambiguë (une ligne de la
+   *  piste a pu être écartée). `proof` : null (le lecteur ne rend pas de preuve). `runways` : les pistes du terrain, dans l'ordre demandé ; les pistes lues par le lecteur et non demandées suivent. */
+  function circuitVerdicts(read, runways) {
+    const doubt = read.unread.includes('ambiguous-turn-association'),
+      asked = Array.isArray(runways) ? runways.filter(r => typeof r === 'string' && RUNWAY.test(r)) : [],
+      names = [...new Set([...asked, ...read.rows.map(r => r.runway)])];
+    return names.map(runway => {
+      const hands = CIRCUIT_HANDS.filter(h => read.rows.some(r => r.runway === runway && r.hand === h));
+      return {
+        runway,
+        verdict: !hands.length || doubt ? 'unread' : hands.length === 2 ? 'two-hands' : hands[0] === 'MG' ? 'mg' : 'md',
+        hands: doubt ? [] : hands,
+        proof: null
+      };
+    });
+  }
+
+  /** Les circuits lus sur la VAC d'un terrain (SOG-0855) par le travail du lanceur : { state: 'ok', ..., runways: [{ runway, verdict, hands, proof }] } | { state: 'not-read' | 'obsolete' | 'unreadable' | 'busy' |
+   *  'unavailable' | 'no-launcher' | 'paired' | 'refused' }. Un lanceur occupé est redemandé comme pour read(). Rien n'est gardé. */
+  async function circuits(job, icao, o = {}) {
+    if (typeof job === 'string') return {
+      state: job
+    };
+    if (typeof icao !== 'string' || !ICAO.test(icao)) return {
+      state: 'refused',
+      reason: 'bad-icao'
+    };
+    const tries = int(o.tries, 1, 8) ? o.tries : 4,
+      wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < tries; i++) {
+      let res;
+      try {
+        res = await job({
+          set: 'base',
+          verb: 'charts',
+          args: {
+            action: 'circuits',
+            icao
+          }
+        });
+      } catch {
+        return {
+          state: 'unavailable'
+        };
+      }
+      const a = acceptCircuits(res, icao);
+      if (a.state === 'ok') return {
+        ...a,
+        runways: circuitVerdicts(a, o.runways)
+      };
+      if (a.state !== 'busy') return a;
+      if (i < tries - 1) await wait(250 * 2 ** i);
+    }
+    return {
+      state: 'busy'
+    };
+  }
+
   /** La VAC de l'atlas de CE poste pour un terrain, d'après les pages lues (SOG-0851 ; `read` : le rendu de link()) : [adresse, cycle] ou null. La page est celle du PDF
    *  `AD-2.<OACI>` des VAC du poste (titre pris du nom publié) ; l'adresse est celle de l'atlas du SIA du cycle de son dossier, composée ici comme tools/proc_sia.py vac_url. */
   function vacOf(read, icao) {
@@ -391,6 +503,10 @@
     read,
     acceptLocal,
     local,
+    acceptCircuits,
+    circuitVerdicts,
+    circuits,
+    VERDICTS,
     vacOf
   };
 })();

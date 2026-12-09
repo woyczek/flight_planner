@@ -28908,3 +28908,66 @@ def k1573(c):
     c.eq(lost, [], 'every field is still read, and every effect still takes place, where the table says (a pair listed here is a reader that moved or went: the table must follow)', what='readers')
     c.eq(sorted(set(readers) | {'sheet'}), sorted(rules), 'every field of the table has its readers listed in this case', what='listed')
 
+
+
+@case('K1577', "AeroDB.vacCircuits(icao, { runways }) (SOG-0855 route (B) (b)): the circuit rows that the author's tool read on the VAC of THIS workstation, by base/charts { action: 'circuits', icao } — a verdict per runway "
+      "(mg, md, two-hands = both hands drawn, unread), a runway WITHOUT a row is unread and NEVER absent, an ambiguous reading makes every runway unread, `absent` is never served; the states not-read, obsolete, "
+      "unreadable as the launcher says them; one field out of its form (a verdict, an extra key, another epoch, a row out of the closed forms, too many rows) refuses the whole answer; busy asked again; never when "
+      "paired or without a launcher",
+      'K', tags=('aerodb',), phone=False,
+      rule="SOG-0855 (the user, 9 Dec 2026: « l'absence se prouve » ; FORMAT-VAC.md, conditions a to f; Sécurisation: « une piste sans ligne n'est jamais servie comme absence »)")
+def k1577(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const reader = { read: async () => null, list: async () => [], watch: () => () => {} }, asked = [], H = 'published_final_turn_glyph', K = 'a'.repeat(64);
+      const row = (runway, hand, page = 2) => ({ runway, hand, page, handMethod: H, status: 'check' });
+      const good = { ok: true, icao: 'LFZZ', cycle: '2026-11-26', outdated: false, sha256: K, reading: 1, pages: 2, read: 2, rows: [row('05', 'MG'), row('05', 'MD'), row('23', 'MG'), row('27', 'MD')], unread: ['circuit-unread'] };
+      const mk = (answers, info = {}) => AeroDB.create({ reader, lnmperf: false, launcher: info === null ? null : { info: () => info, request: async () => null,
+        job: async (route, body) => { asked.push([route, JSON.stringify(body)]); return { state: 'done', result: answers.shift() }; } } });
+      const out = {}, all = [];
+      const run = async (answers, runways) => { const x = await mk(answers).vacCircuits('lfzz', { runways }); all.push(x); return x; };
+      out.good = await run([good], ['05', '09', '23', '27']);
+      out.noRow = await run([{ ...good, rows: [] }], ['05', '23']);
+      out.ambiguous = await run([{ ...good, unread: ['ambiguous-turn-association'] }], ['05', '23']);
+      out.notAsked = await run([good]);
+      out.states = [];
+      for (const reason of ['not-read', 'obsolete', 'unreadable']) out.states.push((await run([{ ok: false, reason }])).state);
+      out.weird = (await run([{ ok: false, reason: 'whatever' }])).state;
+      out.weird2 = (await run([{ ok: false, reason: 'not-read', rows: [] }])).state;
+      out.busy = (await run([{ ok: false, reason: 'busy' }, good])).state;
+      const bad = [{ ...good, verdict: 'absent' }, { ...good, rows: [{ ...row('05', 'MG'), verdict: 'absence' }] }, { ...good, rows: [{ ...row('05', 'MG'), source: { path: 'x' } }] }, { ...good, extra: 1 },
+        { ...good, reading: 2 }, { ...good, reading: '1' }, { ...good, icao: 'LFYY' }, { ...good, cycle: '2612' }, { ...good, sha256: 'zz' }, { ...good, outdated: 'no' }, { ...good, pages: 13 }, { ...good, pages: 0 },
+        { ...good, read: 3 }, { ...good, rows: [row('5', 'MG')] }, { ...good, rows: [row('37', 'MG')] }, { ...good, rows: [row('05', 'mg')] }, { ...good, rows: [row('05', 'MG', 3)] }, { ...good, rows: [row('05', 'MG', 0)] },
+        { ...good, rows: [{ ...row('05', 'MG'), handMethod: 'guess' }] }, { ...good, rows: [{ ...row('05', 'MG'), status: 'ok' }] }, { ...good, rows: [row('05', 'MG'), row('05', 'MG')] },
+        { ...good, rows: Array.from({ length: 385 }, () => row('05', 'MG')) }, { ...good, unread: ['KeyError: x'] }, { ...good, unread: ['failed', 'failed'] }, { ...good, unread: 'failed' }, { ...good, rows: 'x' },
+        { ...good, rows: [{ runway: '05', hand: 'MG', page: 2, handMethod: H }] }, 'x', [], null];
+      out.bad = [];
+      for (const [i, b] of bad.entries()) { const x = await mk([b]).vacCircuits('LFZZ'); if (x.state !== 'refused' || x.reason !== 'bad-shape') out.bad.push(i + ':' + x.state); all.push(x); }
+      out.nbad = bad.length;
+      out.verdicts = [...new Set(all.flatMap(x => (x.runways || []).map(y => y.verdict)))].sort();
+      out.listed = AeroDBChartPages.VERDICTS;
+      const before = asked.length;
+      out.paired = await mk([good], { lan: true }).vacCircuits('LFZZ');
+      out.noLauncher = await mk([good], null).vacCircuits('LFZZ');
+      out.badIcao = (await mk([good]).vacCircuits('lf')).state;
+      out.askedAfter = asked.length - before;
+      out.body = asked[0];
+      return out;
+    }""")
+    g = r['good']
+    c.eq((g['state'], g['icao'], g['cycle'], g['outdated'], g['pages'], g['read'], g['unread']), ('ok', 'LFZZ', '2026-11-26', False, 2, 2, ['circuit-unread']), 'the reading as the launcher says it, revalidated', what='good')
+    c.eq([(x['runway'], x['verdict'], x['hands'], x['proof']) for x in g['runways']],
+         [('05', 'two-hands', ['MG', 'MD'], None), ('09', 'unread', [], None), ('23', 'mg', ['MG'], None), ('27', 'md', ['MD'], None)],
+         'per runway, in the order asked: both hands = two-hands (both drawn, never a choice), one hand = that hand, a runway asked WITHOUT a row = unread', what='verdicts')
+    c.eq([(x['runway'], x['verdict']) for x in r['noRow']['runways']], [('05', 'unread'), ('23', 'unread')], 'no row at all: every runway is unread, never absent', what='no row')
+    c.eq([(x['runway'], x['verdict'], x['hands']) for x in r['ambiguous']['runways']], [('05', 'unread', []), ('23', 'unread', []), ('27', 'unread', [])], 'an ambiguous turn association anywhere: the rows may be incomplete, every runway (asked or read) is unread (doubt)', what='ambiguous')
+    c.eq([x['runway'] for x in r['notAsked']['runways']], ['05', '23', '27'], 'without a list of runways, the runways the reader gave rows for', what='not asked')
+    c.eq(r['states'], ['not-read', 'obsolete', 'unreadable'], 'the closed states of the launcher, as said', what='states')
+    c.eq((r['weird'], r['weird2']), ('refused', 'refused'), 'a reason out of the list, or an extra key: refused', what='weird')
+    c.eq(r['busy'], 'ok', 'a busy launcher is asked again, never read as « no VAC »', what='busy')
+    c.eq((r['bad'], r['nbad']), (['27:unavailable', '28:unavailable', '29:unavailable'], 30), 'the answer that is not an object (a text, a list, nothing) is unavailable, as for the other readings; a verdict (absent) in the answer or in a row, a source, a key of more or less, another epoch, another ICAO, a cycle or a hash out of form, pages or read out of bounds, a runway out of 01-36, a hand out of MG/MD, a page out of the pages, another method or status, a duplicate row, more than 384 rows, an unread text out of the list or twice, not lists: the WHOLE answer is refused')
+    c.eq(r['verdicts'], ['md', 'mg', 'two-hands', 'unread'], 'whatever the answers, `absent` is never served: the reader gives rows, and an absence is a proof it does not give (FORMAT-VAC.md, a to f)', what='never absent')
+    c.eq(r['listed'], ['mg', 'md', 'two-hands', 'absent', 'unread'], 'the closed list of verdicts of the API (absent is listed, for the reader that will prove it)', what='list')
+    c.eq((r['paired'], r['noLauncher'], r['badIcao'], r['askedAfter']), ({'state': 'paired'}, {'state': 'no-launcher'}, 'refused', 0), 'paired, without a launcher, or a bad ICAO: said, no job asked', what='guards')
+    c.eq(r['body'], ['regen/job', '{"set":"base","verb":"charts","args":{"action":"circuits","icao":"LFZZ"}}'], 'the read-only verb base/charts { action: circuits, icao }', what='job')
+    c.check_errors()
