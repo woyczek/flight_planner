@@ -2889,9 +2889,15 @@
    *  (version.json du site sans lanceur) ; { version, date } ou null (copie servie à plat). Le bloc d'état, le diagnostic
    *  copiable et la carte « À propos » des Réglages (ctx.version) la lisent ici. */
   async function readVersion() {
+    let reached =
+      true; // faux quand la lecture a échoué par le RÉSEAU (hors ligne), vrai pour une réponse, même 404 (SOG-0876 : « vérification impossible hors ligne »)
     const v = launcherHere?.version || await fetch(new URL('version.json', ROOT), {
       cache: 'no-store'
-    }).then(r => r.ok ? r.json() : null).catch(() => null);
+    }).then(r => r.ok ? r.json() : null).catch(() => {
+      reached = false;
+      return null;
+    });
+    if (reached) upd.checkedAt = Date.now();
     const next = v && typeof v.version === 'string' && v.version ? {
       version: v.version.slice(0, 80),
       date: /^\d{4}-\d{2}-\d{2}$/.test(v.date || '') ? v.date : '',
@@ -2901,10 +2907,68 @@
       // l'adresse publique du dépôt du code (https), ou null : la carte « À propos » en tire le dépôt et le signalement
       web: typeof v.web === 'string' && /^https:\/\/[^\s"<>]+$/.test(v.web) ? v.web.slice(0, 200) : null
     } : null;
-    if (JSON.stringify(next) === JSON.stringify(suiteVersion)) return;
+    if (next && !bootVersion) bootVersion = next.version + '|' + (next.date || '') + '|' + (next.time || '');
+    if (!reached !== upd.offline) {
+      upd.offline = !reached;
+      updChanged();
+    }
+    if (JSON.stringify(next) === JSON.stringify(suiteVersion)) return reached;
     suiteVersion = next;
     paintStatus();
     paintSignal();
+    updChanged();
+    return reached;
+  }
+  // SOG-0876 : l'état de la version, pour la ligne « Version … » de Réglages › À propos : à jour, nouvelle version prête, vérification impossible hors ligne ; l'heure de la dernière vérification ;
+  // « Vérifier maintenant » relit la version et lance la relecture du service worker. Un geste lancé ne se relance pas : `checking` l'éteint.
+  const upd = {
+    checking: false,
+    offline: false,
+    checkedAt: 0
+  };
+  let bootVersion = ''; // la version que CETTE page a lue en démarrant : ce que version.json dit de plus tard est « plus récent »
+  const updChanged = () => window.dispatchEvent(new CustomEvent('frame-update-state'));
+  /** { state: 'current' | 'ready' | 'offline', checking, at } : « ready » quand une version plus récente est prête (le service worker l'a relue, ou le lanceur sert autre chose que cette page). */
+  const updateState = () => ({
+    state: update.ready || pageOlder() ? 'ready' : upd.offline ? 'offline' : 'current',
+    checking: upd.checking,
+    at: upd.checkedAt
+  });
+  /** « Vérifier maintenant » : relit la version (version.json, ou le lanceur) puis demande au service worker de relire ce qui a changé ; rend l'état. */
+  async function checkUpdate() {
+    if (upd.checking) return updateState();
+    upd.checking = true;
+    updChanged();
+    try {
+      if (launcherHere) {
+        const found = await FD.launcher.detect().catch(() => null);
+        if (found) launcherHere = found;
+      }
+      await readVersion();
+      const next = suiteVersion ? suiteVersion.version + '|' + (suiteVersion.date || '') + '|' + (suiteVersion.time || '') : '',
+        newer = !!(bootVersion && next && next !== bootVersion),
+        ctl = navigator.serviceWorker?.controller;
+      if (ctl && !upd.offline) {
+        const ch = new MessageChannel(),
+          done = new Promise(r => ch.port1.onmessage = e => r(e.data));
+        ctl.postMessage({
+          type: 'check',
+          force: newer
+        }, [ch.port2]);
+        const r = await Promise.race([done, new Promise(r => setTimeout(() => r(null), 30e3))]);
+        if (r?.ready && !update.ready) {
+          update.ready = true;
+          paintStatus();
+          sayUpdate(true);
+        }
+        if (r && r.ok === false) upd.offline = true;
+      }
+    } catch (e) {
+      console.warn('check update', e);
+    }
+    upd.checking = false;
+    updChanged();
+    return updateState();
   }
 
   const statusRows = items => items.map(it => {
@@ -5428,6 +5492,9 @@
       // carte Diagnostic : état de la couche de données et de la base aéronautique, à copier pour un rapport
       // la version de la suite ({ version, date } ou null) : la carte « À propos »
       version: () => suiteVersion,
+      updateState, // SOG-0876 : la ligne « Version » de À propos (état, heure de la dernière vérification)
+      checkUpdate,
+      reloadNewVersion, // « Recharger » (nouvelle version prête) et « Recharger l'application » (niveau 3) : relit tous les fichiers, les données ne sont pas touchées
       // SOG-0430 (A2) : le profil de la page pendant un gel — son état et son interrupteur (Réglages › À propos › Diagnostic)
       profiler: () => profilerState(),
       setProfiler: on => setProfiler(on),
@@ -6434,6 +6501,7 @@
     navigator.serviceWorker.addEventListener('message', e => {
       if (e.data?.type !== 'sog-frame-update') return;
       update.ready = true;
+      updChanged();
       paintStatus(); // la ligne « Nouvelle version disponible » du bloc d'état, et la pastille du ⚙
       sayUpdate(true);
     });

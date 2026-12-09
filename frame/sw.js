@@ -94,6 +94,30 @@ self.addEventListener('message', e => {
       type: 'refreshed'
     });
   })());
+  // « Vérifier maintenant » de la page (SOG-0876) : le cadre (app.js) relu sans cache et comparé à sa copie ; changé, ou la page ayant lu une version plus récente (force), la version
+  // suivante entière est relue (refreshAll, qui prévient les pages) ; réponse { ok (le réseau a répondu), ready (une version suivante complète attend) } par le port
+  if (e.data?.type === 'check') return void e.waitUntil((async () => {
+    const c = await store();
+    let ok = true,
+      changed = !!e.data.force;
+    if (c) try {
+      const url = `${SCOPE}app.js`,
+        r = await fetch(url, {
+          cache: 'no-cache'
+        }),
+        old = await c.match(keyOf(url));
+      ok = r.ok;
+      if (r.ok && old && (await old.text()) !== await r.text()) changed = true;
+    } catch {
+      ok = false;
+    }
+    if (ok && changed && !LOCAL && !await stageReady()) await refreshAll(c);
+    e.ports[0]?.postMessage({
+      type: 'checked',
+      ok,
+      ready: await stageReady()
+    });
+  })());
   // points d'entrée des modules de l'application : gardés dès la première visite
   if (e.data?.type === 'precache') e.waitUntil((async () => {
     const c = await store();

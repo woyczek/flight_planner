@@ -1953,6 +1953,29 @@ p.f-back {
 }
 /* pastille d'état : le jeton sémantique du design (vert à jour, orange avertissement), disque plein cerclé de 1 px de la même teinte
    détaché par un liseré de fond — elle se lit comme un statut même quand le jeton rend sombre (Standard clair) */
+/* SOG-0876 : la ligne « Version … » de Réglages › À propos : la version, la pastille d'état, l'heure de la vérification, le geste — une seule ligne qui se replie à 390 px */
+.f-upd {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px
+}
+.f-upd-state {
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--sog-radius);
+  font-size: .85em;
+  white-space: nowrap;
+  color: var(--sog-ok)
+}
+[data-update-row][data-state="ready"] .f-upd-state {
+  color: var(--sog-warn)
+}
+[data-update-row][data-state="offline"] .f-upd-state {
+  color: var(--sog-err)
+}
+[data-update-row][data-state="checking"] .f-upd-state {
+  color: inherit
+}
 .f-status-dot {
   flex: none;
   width: 8px;
