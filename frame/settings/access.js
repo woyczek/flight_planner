@@ -115,16 +115,16 @@
       'Zugang gespeichert, aber das Repository wurde nicht erreicht: offline oder Adresse nicht erreichbar. Versuchen Sie „Testen“, sobald das Netz wieder da ist.',
       'Acceso guardado, pero no se pudo contactar con el repositorio: sin conexión, o dirección inaccesible. Pruebe «Probar» cuando vuelva la red.'
     ],
-    saveNoAnswer: ['Accès enregistré, mais le dépôt ne répond pas : {m} Vérifiez l’adresse, la branche et le jeton avec « Tester ».',
-      'Access saved, but the repository does not answer: {m} Check the address, the branch and the token with “Test”.',
-      'Zugang gespeichert, aber das Repository antwortet nicht: {m} Prüfen Sie Adresse, Zweig und Token mit „Testen“.',
-      'Acceso guardado, pero el repositorio no responde: {m} Compruebe la dirección, la rama y el token con «Probar».'
+    saveNoAnswer: ['Accès enregistré, mais le dépôt ne répond pas : {m}. Vérifiez l’adresse, la branche et le jeton avec « Tester ».',
+      'Access saved, but the repository does not answer: {m}. Check the address, the branch and the token with “Test”.',
+      'Zugang gespeichert, aber das Repository antwortet nicht: {m}. Prüfen Sie Adresse, Zweig und Token mit „Testen“.',
+      'Acceso guardado, pero el repositorio no responde: {m}. Compruebe la dirección, la rama y el token con «Probar».'
     ],
     saveReadOnly: [
-      'Accès enregistré : ce jeton lit, il n’écrit pas — vous lirez, sans écrire. Pour envoyer vos écritures, il faut un jeton avec écriture (« Contents » en lecture et écriture).',
-      'Access saved: this token reads, it does not write — you will read, without writing. To send your writes, a token with write access is needed (“Contents” read and write).',
-      'Zugang gespeichert: Dieses Token liest, es schreibt nicht — Sie lesen, ohne zu schreiben. Zum Senden Ihrer Änderungen braucht es ein Token mit Schreibrecht („Contents“ lesen und schreiben).',
-      'Acceso guardado: este token lee, no escribe — leerá, sin escribir. Para enviar sus escrituras hace falta un token con escritura («Contents» lectura y escritura).'
+      'Accès enregistré : ce jeton lit, il n’écrit pas. Pour envoyer vos écritures, il faut un jeton avec écriture (« Contents » en lecture et écriture).',
+      'Access saved: this token reads, it does not write. To send your writes, a token with write access is needed (“Contents” read and write).',
+      'Zugang gespeichert: Dieses Token liest, es schreibt nicht. Zum Senden Ihrer Änderungen braucht es ein Token mit Schreibrecht („Contents“ lesen und schreiben).',
+      'Acceso guardado: este token lee, no escribe. Para enviar sus escrituras hace falta un token con escritura («Contents» lectura y escritura).'
     ],
     syncNow: ['Synchroniser maintenant', 'Synchronise now', 'Jetzt synchronisieren', 'Sincronizar ahora'],
     // l'adresse du dépôt saisie, lue avant toute écriture (SogConfig.normalizeRepo)
@@ -284,7 +284,8 @@
         await tr.head();
       } catch (err) {
         return err?.offline || err?.unreachable ? t(T.saveOffline) : t(T.saveNoAnswer, {
-          m: String(err?.message || err).slice(0, 160).replace(/[.\s]*$/, '.')
+          m: String(err?.message || err).slice(0, 160).replace(/[.\s]+$/,
+            '') // le point est dans la phrase, après ce texte tiers
         });
       }
       try {

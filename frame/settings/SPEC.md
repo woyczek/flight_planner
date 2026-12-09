@@ -161,7 +161,7 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    **« Save » never stays silent** (SOG-0879, 9 Dec 2026; case A479): the access is saved all the same, then the card checks it once — the branch (`head`) and
    whether the token may write (`canWrite()` of the transport: GitHub `permissions.push` of the repository and, for a classic token, the `repo` / `public_repo`
    box of `X-OAuth-Scopes`; GitLab the role on the project, Developer or more, and a writing scope, `api` or `write_repository`). A repository that does not answer
-   (offline, unreachable, or the server's refusal in 160 signs) and a token that only reads (« vous lirez, sans écrire ») are said in the card, in warning colour,
+   (offline, unreachable, or the server's refusal in 160 signs) and a token that only reads are said in the card, in warning colour,
    and in a floating notification; when all works nothing is added. Limits, told: a fine-grained GitHub token read-only on an account that may write, and a
    protected branch that refuses Developers, are seen only at the first write, which says it.
 7. **Synchronisation, the sync summary** (an exchange ticked, or something waiting — the card follows the state; no new screen: the
