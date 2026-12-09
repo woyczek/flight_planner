@@ -34,7 +34,7 @@ import personal_use  # la coche « usage personnel » tenue par le lanceur (SOG-
 from secrets import token_urlsafe  # jeton d'un travail (le paramètre « secrets » des fonctions est un dossier)
 
 # sorties publiées (chemins de data/) et sorties locales jamais publiées ; caches des sources : data/sia/<source>/
-OUTPUTS = ('sia/base/', 'proc/', 'sia/vfr/', 'AircraftDB/', 'sia/mora.csv', 'route/', 'pelicandromes/', 'hydro/')       # hydro/ : les hydrosurfaces BASULM (SOG-0846) ; route/ : le RAD et les points FRA compilés d'EUROCONTROL (SOG-0081) ; pelicandromes/ : les positions de chargement (SOG-0083)
+OUTPUTS = ('sia/base/', 'proc/', 'sia/vfr/', 'AircraftDB/', 'sia/mora.csv', 'route/', 'pelicandromes/', 'hydro/', 'helistations/')       # helistations/ : the hospital heliports of the SIA list (SOG-0844) ; hydro/ : les hydrosurfaces BASULM (SOG-0846) ; route/ : le RAD et les points FRA compilés d'EUROCONTROL (SOG-0081) ; pelicandromes/ : les positions de chargement (SOG-0083)
 LOCAL = 'local/'
 CACHE_ROOT = 'sia/'
 NOT_CACHES = {'base', 'vfr'}  # sous sia/ : des sorties, pas des caches de sources
