@@ -532,3 +532,14 @@ The user: raise the limit of the « recette » comments, 2 000 signs. `MAX_COMME
 - **A rule round the image** (the ergonomist's one amendment, 9 December): a capture of an app screen blends into the page (white on white, two headers). The image has a 1 px solid rule of the token `--sog-border` all round and 4 px of air inside it (`box-sizing: border-box`, so the whole stays no wider than its text); no caption, no zoom. A456 states the rule, its colour (the token's) and the air.
 - **Not done, said.** The service worker keeps a copy of a file it has already served and, when the file changes, waits for the next whole version: a capture REPLACED under the same name can stay the old one on a phone until the new version is taken. A capture pushed under a NEW name is not affected; the authors of captures should not reuse a name.
 - **Case.** A456 (a question citing a capture and a page: one image, in its link, decoded by the browser, no wider than its text, nothing overflowing at 390; the page stays a link). Red before: no image.
+
+## 9 December 2026 — the priorities file is never cut in silence (SOG-0870)
+
+- **What happened.** `PRIORITES.json` held 500 entries (the ceiling) while the backlog counts more than 800 cards. `send` cut the merged map (`file` then the device's `local`) at 500: the file's own entries came first, a new card fell
+  last and was cut; the launcher answered « ok », and the screen then cleared « not sent » for every entry it had sent — the cut ones included. The user's cards put on 6.0.0-beta.1 were lost at the next reload, with no word.
+- **One ceiling, 5000, on both sides** (`MAX_ITEMS` of `frame/help/roadmap.js` and `tools/regen/roadmap.py`; the file stays under its 1 MiB bound). **Nothing is cut in silence**: past the ceiling `send` sends nothing and the existing
+  sentence « Le lanceur n'a pas pu écrire les priorités : l'ordre reste sur cet appareil. » is said once per opening (no new text); the entries stay « not sent ». A file read above the ceiling (`ui.over`) is never rewritten cut.
+  A move that would rewrite more than 5000 ranks is refused and said, never truncated.
+- **The file keeps the OPEN cards** (ergonomist, 9 Dec): a delivered card (not « En test ») is dropped from the map on each send, which frees the ceiling — except a delivered card that carries a milestone, which keeps
+  its entry (the milestone the user gave it: SOG-0309 and SOG-0278 stay on beta.1). A card the screen does not know stays.
+- Case A457 (red before: the new card is cut, the file keeps 500 entries and the reload loses the milestone); K96 follows the ceiling.

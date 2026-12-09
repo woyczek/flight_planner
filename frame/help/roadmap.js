@@ -98,9 +98,12 @@
   }).then(r => r.ok ? r.json() : null).catch(() => null).then(d => (d || (docP = null), d));
 
   const ID = /^SOG-\d{4}$/;
-  const MAX_ITEMS = 500,
+  const MAX_ITEMS =
+    5000, // le même plafond que tools/regen/roadmap.py (SOG-0870) : le backlog compte plus de 800 fiches, 500 en coupait une neuve sans un mot
     MAX_RANK = 99999;
-  /** Les priorités lues d'ailleurs (le fichier du lanceur, le magasin de l'appareil) : seules les entrées aux règles — un identifiant SOG-nnnn, un jalon connu, un rang entier 1…99999 — et 500 au plus. */
+  /** Une carte de priorités qui dépasse le plafond : `cleanPri` n'en garde que MAX_ITEMS, un envoi la réécrirait coupée. */
+  const overMax = m => !!m && typeof m === 'object' && !Array.isArray(m) && Object.keys(m).length > MAX_ITEMS;
+  /** Les priorités lues d'ailleurs (le fichier du lanceur, le magasin de l'appareil) : seules les entrées aux règles — un identifiant SOG-nnnn, un jalon connu, un rang entier 1…99999 — et 5000 au plus. */
   const cleanPri = (m, stones) => {
     const out = {};
     if (!m || typeof m !== 'object' || Array.isArray(m)) return out;
@@ -196,6 +199,7 @@
       col: saved.col, // le téléphone montre une colonne à la fois
       fold: saved.fold,
       file: {},
+      over: false, // SOG-0870 : le fichier du lanceur dépasse le plafond : aucun envoi ne le réécrit coupé
       // les priorités écrites par le lanceur (organisation/PRIORITES.json)
       local: saved.pri,
       // celles de cet appareil, pas encore envoyées
@@ -342,20 +346,34 @@
       }).catch(() => null);
       return r?.ok && r.result && typeof r.result === 'object' ? r.result : null;
     };
-    let sending = Promise.resolve(); // les envois se suivent : jamais deux à la fois
+    let sending = Promise.resolve(), // les envois se suivent : jamais deux à la fois
+      capSaid = false; // le plafond n'est dit qu'une fois par ouverture de l'écran
     /** Envoie les priorités de l'appareil avec celles du fichier ; vrai si le lanceur les a écrites (les « non envoyé » disparaissent), faux sinon (avec la raison dite). */
     const send = quiet => sending = sending.then(async () => {
       await pulling; // ce que le fichier porte déjà est lu avant d'écrire : un envoi ne l'écrase pas
       const mine = {
           ...ui.local
         },
-        all = {
+        merged = {
           ...ui.file,
           ...mine
-        };
+        },
+        // SOG-0870 : le fichier ne garde que les fiches OUVERTES : une fiche livrée (hors « En test ») en sort, sauf si elle porte un jalon (celui que l'utilisateur lui a donné). Une fiche que l'écran ne connaît pas reste.
+        all = Object.fromEntries(Object.entries(merged).filter(([k, v]) => {
+          const it = itemById(k);
+          return !it || it.state !== 'done' || it.test === true || !!v.milestone;
+        }));
+      // SOG-0870 : plus de coupe silencieuse. Au-delà du plafond rien ne part (une entrée coupée était effacée de « non envoyé » avec les autres) : l'ordre reste sur cet appareil, et on le dit
+      if (ui.over || Object.keys(all).length > MAX_ITEMS) {
+        if (!capSaid) {
+          capSaid = true;
+          c.notify?.(t(T.noWrite), 'warn');
+        }
+        return false;
+      }
       const r = await callPri({
         action: 'set',
-        items: Object.fromEntries(Object.entries(all).slice(0, MAX_ITEMS))
+        items: all
       });
       if (r?.ok) {
         // ce qui est parti n'est plus en attente ; un geste fait pendant l'envoi (une autre entrée) l'est encore
@@ -381,6 +399,7 @@
         action: 'get'
       });
       if (!r?.ok) return;
+      ui.over = overMax(r.items);
       ui.file = cleanPri(r.items, stoneIds);
       if (g) late = true;
       else draw();
@@ -402,7 +421,7 @@
     const flat = () => (d.lanes || []).flatMap(l => l.items || []).filter(i => i.id && ID.test(i.id)).map((i, n) => [i, n]).sort((a,
       b) => byRank(a[0], b[0]) || a[1] - b[1]).map(x => x[0].id);
     /** `id` placé dans l'ordre de priorité : avant ou après `target`, ou, sans cible, en fin de la colonne `col` ; passé dans une autre colonne, il prend le jalon de cette colonne (un jalon qui manque : rien ne se passe). Tous les rangs sont
-     *  réécrits 1…n (500 au plus), en un seul geste. */
+     *  réécrits 1…n (5000 au plus : au-delà le geste est refusé et dit), en un seul geste. */
     const place = (id, target, after, col) => {
       const me = itemById(id);
       if (!me) return;
@@ -414,8 +433,16 @@
       if (into && !COLS.includes(col)) return; // Livré et En test ne reçoivent rien
       const ms = into ? col === 'backlog' ? '' : col : undefined; // « Backlog » : sans jalon
       ids.splice(at, 0, id);
+      if (ids.length >
+        MAX_ITEMS) { // SOG-0870 : les rangs se réécrivent tous ; au-delà du plafond le geste est refusé et dit, jamais coupé
+        if (!capSaid) {
+          capSaid = true;
+          c.notify?.(t(T.noWrite), 'warn');
+        }
+        return;
+      }
       const next = {};
-      ids.slice(0, MAX_ITEMS).forEach((k, n) => {
+      ids.forEach((k, n) => {
         const it = itemById(k);
         next[k] = {
           ...(it ? entOf(it) : {}),
