@@ -5349,6 +5349,8 @@ def l62(c):
             allowed |= {unq(g) for g in m.groups()}
     # names that are not buttons of the screen but panels, layers or other screens' buttons, said as such (the sheets panel of the aircraft group, raw layer names, Fuel and Map's « Relire », the settings path)
     others = {'Fiches publiées', 'Published sheets', 'Veröffentlichte Datenblätter', 'Fichas publicadas', 'Relire', 'Read again', 'Erneut lesen', 'Volver a leer', 'data', 'hot', 'Registration form (New Users)', '{f}'}   # the last: the link of EUROCONTROL's own EAD Basic page, not a button of this screen (SOG-0237)
+    # the sentence of the MAP quoted by the help of the VFR circuits fold, word for word, in the four languages: the phrase of another screen, not a button of this one (007fe78d5, L261)
+    others |= {'Tour de piste non lu pour ce terrain', 'Traffic circuit not read for this aerodrome', 'Platzrunde für diesen Flugplatz nicht gelesen', 'Circuito de tránsito no leído para este aeródromo'}
     c.ok(len(allowed) >= 40, len(allowed), 'the labels of the screen were read (four languages each)')
     quote = re.compile(r"«\s*([^»]{2,60}?)\s*»|“([^”]{2,60}?)”|„([^“]{2,60}?)“")
     orphans = []

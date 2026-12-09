@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- **Case L62 (Données): the sentence of the Map quoted by the help of the VFR circuits fold is no longer taken for a button name** — the help (007fe78d5, case L261) quotes the Map's own message word for word in the four languages; L62 listed those four sentences as orphan button names and stayed red on v3. They join the set of names that are not buttons of this screen. Tests only, no text changed.
 - **Données: the SPEC says the module assumes level 3** (SOG-0877, closed without object): « Publier » of the aircraft set is reachable only at the Full level because the Maintenance application has a floor at Full; any other mounting of the module must guard it again. Documentation only.
 - **Cases: D390 reads a tone that is not « day » as the day** (SOG-0857): the check of the ink of the runway band took any tone other than « day » for the night and expected white (red with « 17 » when a runner passes another label); it now expects white at « night » only. No code change.
 - **Launcher: an identifier of a certified source is matched whole** (SOG-0883, Sécurisation): `SOURCE_ID` of `tools/personal_use.py` ended with `$`, which accepts a final line feed: `sia` followed by a line feed would have been stored without ever covering `sia`. It is now matched with `fullmatch`. Case L276 (the identifier followed by a line feed is set aside).
