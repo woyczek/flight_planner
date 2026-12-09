@@ -28930,6 +28930,9 @@ def k1577(c):
       out.noRow = await run([{ ...good, rows: [] }], ['05', '23']);
       out.ambiguous = await run([{ ...good, unread: ['ambiguous-turn-association'] }], ['05', '23']);
       out.notAsked = await run([good]);
+      out.doubt = {};
+      for (const [name, over] of [['failed', { unread: ['failed'] }], ['pageBound', { unread: ['page-bound', 'circuit-unread'] }], ['fewer', { read: 1 }], ['layout', { unread: ['unsupported-circuit-layout', 'circuit-unread'] }]])
+        out.doubt[name] = (await run([{ ...good, ...over }], ['05', '23'])).runways.map(x => x.verdict + ':' + x.hands.join('+'));
       out.states = [];
       for (const reason of ['not-read', 'obsolete', 'unreadable']) out.states.push((await run([{ ok: false, reason }])).state);
       out.weird = (await run([{ ok: false, reason: 'whatever' }])).state;
@@ -28962,6 +28965,8 @@ def k1577(c):
     c.eq([(x['runway'], x['verdict']) for x in r['noRow']['runways']], [('05', 'unread'), ('23', 'unread')], 'no row at all: every runway is unread, never absent', what='no row')
     c.eq([(x['runway'], x['verdict'], x['hands']) for x in r['ambiguous']['runways']], [('05', 'unread', []), ('23', 'unread', []), ('27', 'unread', [])], 'an ambiguous turn association anywhere: the rows may be incomplete, every runway (asked or read) is unread (doubt)', what='ambiguous')
     c.eq([x['runway'] for x in r['notAsked']['runways']], ['05', '23', '27'], 'without a list of runways, the runways the reader gave rows for', what='not asked')
+    c.eq(r['doubt'], {'failed': ['unread:'] * 3, 'pageBound': ['unread:'] * 3, 'fewer': ['unread:'] * 3, 'layout': ['two-hands:MG+MD', 'mg:MG', 'md:MD']},
+         'a page that failed, a page over its bound, or fewer pages read than the VAC has: a doubt, every runway is unread (the other hand may be on the page that was not read); a page without a circuit (unsupported layout, circuit-unread) stays normal', what='doubt')
     c.eq(r['states'], ['not-read', 'obsolete', 'unreadable'], 'the closed states of the launcher, as said', what='states')
     c.eq((r['weird'], r['weird2']), ('refused', 'refused'), 'a reason out of the list, or an extra key: refused', what='weird')
     c.eq(r['busy'], 'ok', 'a busy launcher is asked again, never read as « no VAC »', what='busy')

@@ -421,10 +421,10 @@
   }
 
   /** Le verdict de chaque piste d'une lecture revalidée : [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof }]. Une ligne MG seule : `mg` ; MD seule : `md` ; les deux : `two-hands` (les deux
-   *  tracés, jamais un choix). Une piste demandée SANS ligne est `unread` (le lecteur n'en dit rien : jamais « absent »), de même toute piste quand le lecteur a rendu une association ambiguë (une ligne de la
-   *  piste a pu être écartée). `proof` : null (le lecteur ne rend pas de preuve). `runways` : les pistes du terrain, dans l'ordre demandé ; les pistes lues par le lecteur et non demandées suivent. */
+   *  tracés, jamais un choix). Une piste demandée SANS ligne est `unread` (le lecteur n'en dit rien : jamais « absent »), de même toute piste quand une page n'a pas été lue (`failed`, `page-bound`, moins de pages lues que de pages) ou que le lecteur a rendu une association ambiguë (une ligne a pu être écartée ou se trouver
+   *  sur la page non lue). `unsupported-circuit-layout` et `circuit-unread` sont normaux (une page sans circuit). `proof` : null (le lecteur ne rend pas de preuve). `runways` : les pistes du terrain, dans l'ordre demandé ; les pistes lues par le lecteur et non demandées suivent. */
   function circuitVerdicts(read, runways) {
-    const doubt = read.unread.includes('ambiguous-turn-association'),
+    const doubt = read.read < read.pages || read.unread.some(x => ['ambiguous-turn-association', 'failed', 'page-bound'].includes(x)),
       asked = Array.isArray(runways) ? runways.filter(r => typeof r === 'string' && RUNWAY.test(r)) : [],
       names = [...new Set([...asked, ...read.rows.map(r => r.runway)])];
     return names.map(runway => {

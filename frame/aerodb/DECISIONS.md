@@ -5961,3 +5961,7 @@ Publisher cache persistence follows validation, is confined before directory cre
 - **A fourth read-only action of `base/charts`** (the relay's yes: no new verb): the rows of lot (a) read back from the file of local sources, with the file's cycle, its hash, the pages read and the unread reasons; `not-read | obsolete | unreadable` as closed reasons. Nothing is read from a PDF.
 - **The verdict is computed in the page, not by the launcher**, from the rows only: MG, MD, both (`two-hands`), and `unread` for a runway without a row and for every runway when the reader says `ambiguous-turn-association`. **`absent` is never computed** (the user: « l'absence se prouve »; Sécurisation's case: a runway without a row is never served as absence).
 - `aerodb.js` is at its ceiling (4047 lines, I65): the new method (4 lines) is paid by a rewrap of the long comment of `chartUrl` (11 lines to 8, the content unchanged, the detail being in the SPEC).
+
+## 9 December 2026 — SOG-0855 lot (b), Sécurisation's remark: a page not read is a doubt (case K1577)
+
+- `circuitVerdicts`: every runway is `unread` when a page `failed` or went over its bound (`page-bound`), when fewer pages were read than the VAC has, as for an ambiguous turn association: otherwise an MG row of a read page would be served as `mg` while the right hand may be on the page that was not read. `unsupported-circuit-layout` and `circuit-unread` stay normal. The relay settled it by the user's rule (« si on a un doute, on affiche consulter la carte »); the fewer-pages-read case is the same rule, added here.
