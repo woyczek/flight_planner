@@ -306,18 +306,22 @@
    *  cycle, outdated, stopped, complete, aerodromes } ou l'état d'accept (busy, unavailable, refused). Les comptes sont des
    *  entiers bornés (calées ≤ lues ≤ sur le disque), `vac` (SOG-0851) les VAC de l'atlas sur le disque (≤ sur le disque ; 0 : l'atlas
    *  est absent de ce poste ; null : le lanceur ne le dit pas, jamais 0), le cycle a sa forme ou vaut null, `outdated` : il est
-   *  antérieur à `inForce` ; les terrains (2 000 au plus) disent 'read' ou 'unread'. Un seul champ hors de sa forme refuse la réponse. */
+   *  antérieur à `inForce` ; les terrains (2 000 au plus) disent 'read', 'stale' ou 'unread'. `stale` (SOG-0863, E14) : les cartes dont le fichier est celui qui a été lu mais par d'AUTRES lecteurs
+   *  (ils ont changé depuis) : encore servies, à relire ; entier de 0 à (sur le disque − lues), 0 quand le lanceur ne le dit pas ; un terrain est 'stale' quand toutes ses cartes sont lues ou
+   *  à relire, 'unread' dès qu'une carte n'a jamais été lue. Un seul champ hors de sa forme refuse la réponse. */
   function acceptLocal(res, inForce) {
     if (!plain(res) || res.ok !== true) return accept(res, '');
     const n = k => int(res[k], 0, 1e6) ? res[k] : -1,
       [disk, done, cal] = ['onDisk', 'read', 'calibrated'].map(n),
+      old = own(res, 'stale') ? n('stale') : 0,
       a = res.aerodromes,
       keys = plain(a) ? Object.keys(a) : null,
       now = typeof inForce === 'string' && CYCLE.test(inForce) ? inForce : '';
-    if (cal < 0 || done < cal || disk < done || own(res, 'vac') && !int(res.vac, 0, disk) || !(res.cycle === null || typeof res.cycle ===
+    if (cal < 0 || done < cal || disk < done || old < 0 || old > disk - done || own(res, 'vac') && !int(res.vac, 0, disk) || !(res
+        .cycle === null || typeof res.cycle ===
         'string' && CYCLE.test(res
           .cycle)) || typeof res.stopped !== 'boolean' || typeof res.complete !== 'boolean' || !keys || keys.length >
-      MAX_AERODROMES || keys.some(k => !/^[A-Z0-9]{4}$/.test(k) || !['read', 'unread'].includes(a[k]))) return {
+      MAX_AERODROMES || keys.some(k => !/^[A-Z0-9]{4}$/.test(k) || !['read', 'stale', 'unread'].includes(a[k]))) return {
       state: 'refused',
       reason: 'bad-shape'
     };
@@ -326,6 +330,7 @@
       onDisk: disk,
       read: done,
       calibrated: cal,
+      stale: old,
       vac: own(res, 'vac') ? res.vac : null,
       cycle: res.cycle,
       outdated: !!(now && res.cycle && res.cycle < now),

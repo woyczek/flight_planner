@@ -2535,7 +2535,7 @@ def k1557(c):
     d = Data()
     try:
         today = _today()
-        c.eq(L.state(d.root, today), {'ok': True, 'onDisk': 0, 'read': 0, 'calibrated': 0, 'vac': 0, 'cycle': None, 'stopped': False, 'complete': False, 'aerodromes': {}},
+        c.eq(L.state(d.root, today), {'ok': True, 'onDisk': 0, 'read': 0, 'calibrated': 0, 'stale': 0, 'vac': 0, 'cycle': None, 'stopped': False, 'complete': False, 'aerodromes': {}},
              'no chart on the disk: « pas encore téléchargées »; no VAC of the atlas: 0 (the atlas is absent from this workstation)', what='none')
         bodies = _local_tree(d)
         h = sorted(hashlib.sha256(b).hexdigest() for b in bodies.values())
@@ -2948,3 +2948,54 @@ def k1583(c):
     # (d) the cycle in force is the function of aero_cycles
     import aero_cycles
     c.eq((L.in_force('2026-10-28'), L.in_force('2026-10-29'), L.in_force(_today())), (aero_cycles.airac_start('2026-10-28'), aero_cycles.airac_start('2026-10-29'), aero_cycles.airac_start()), 'in_force is aero_cycles.airac_start', what='in force')
+
+
+@case('K1584', "Local charts after a change of the readers (SOG-0863, E14 and the ergonomist's two conditions, 9 Dec 2026): `state()` says `stale` = the charts whose file is the one recorded and whose reading is of an OLDER print (not « nothing read »), marks such an aerodrome 'stale' (an unread chart still makes it 'unread'), and moves neither `read`, `calibrated` nor `complete`; a re-reading STOPPED half-way leaves the chart file as it was: the VAC not yet read again keeps its automatic calage and stays superposable",
+      'K', tags=('chart-pages',), static=True,
+      rule="The ergonomist (9 Dec 2026, through the relay): « state() gagne un compteur stale et la marque 'stale' par terrain. Ni read ni complete ne bougent » ; « une relecture arrêtée à mi-chemin : la VAC pas encore relue garde son calage automatique et reste superposable »")
+def k1584(c):
+    A, L = _mod(), _local()
+    d = Data()
+    try:
+        today = _today()
+        bodies = _local_tree(d)
+        h = sorted(hashlib.sha256(b).hexdigest() for b in bodies.values())
+        vac = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+        cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0]}
+        full = lambda o, cancelled: {'native': {}, 'pages': {x: (2 if x == vac else 1) for x in o}, 'geometry': {}, 'counts': []}
+        auto = lambda o, cancelled: ({x: [{'page': 1, 'size': [420, 595], 'cal': cal, 'circuits': {'reading': 1, 'rows': [], 'unread': []}}] for x in o}, [])
+        s = L.state(d.root, today)
+        c.eq((s['read'], s['stale'], s['aerodromes']), (0, 0, {'LFZZ': 'unread'}), 'nothing read yet: no stale chart, « unread »', what='fresh')
+        A.build(d.root, reader=full, auto=auto)
+        s = L.state(d.root, today)
+        c.eq((s['read'], s['stale'], s['complete'], s['aerodromes']), (3, 0, True, {'LFZZ': 'read'}), 'read by the current readers: nothing is stale', what='current')
+        pages_path = os.path.join(d.root, *A.FOLDER, A.NAME)
+        pages_before = open(pages_path, 'rb').read()
+        real = L.tool_print
+        L.tool_print = lambda: 'f' * 64
+        try:
+            s = L.state(d.root, today)
+            c.eq((s['onDisk'], s['read'], s['calibrated'], s['complete'], s['stopped'], s['stale'], s['aerodromes']), (3, 0, 0, False, False, 3, {'LFZZ': 'stale'}),
+                 'the readers changed: `read`, `calibrated` and `complete` say what the CURRENT readers read (nothing), `stale` says that all three charts have an older reading, and the aerodrome is marked `stale`, not « unread »', what='stale')
+            path = os.path.join(d.root, 'local', 'eaip', d.cycle, 'AD_2_LFZZ_SID_RWY09_RNAV.pdf')
+            os.utime(path, (os.path.getatime(path), os.path.getmtime(path) + 60))
+            s = L.state(d.root, today)
+            c.eq((s['read'], s['stale'], s['aerodromes']), (0, 2, {'LFZZ': 'unread'}), 'a chart changed since its reading is « unread » (it is not stale: its old reading is not its own), so the aerodrome is « unread »; the two others stay stale', what='mixed')
+            os.utime(path, (os.path.getatime(path), os.path.getmtime(path) - 60))
+            # a re-reading STOPPED before it read the VAC: the chart file is left as it was, the VAC keeps its calage
+            seen = []
+
+            def stopping(o, cancelled):
+                seen.append(sorted(o))
+                raise A.Cancelled({'native': {}, 'pages': {h[0]: 1}, 'geometry': {}, 'counts': []})
+            r = A.build(d.root, reader=stopping, auto=auto)
+            c.eq((r.get('cancelled'), open(pages_path, 'rb').read() == pages_before), (True, True), 'a re-reading stopped half-way leaves the chart file byte for byte as it was', what='stopped file')
+            entries = A.parse(open(pages_path, 'rb').read(), None)['pages']
+            vac_entry = [e for e in entries if e['sha256'] == vac]
+            c.ok(any((e.get('georef') or {}).get('origin') == 'automatic' for e in vac_entry), [e.get('georef') for e in vac_entry], 'the VAC not read again keeps its automatic calage in the chart file served: still superposable', what='calage kept')
+            s = L.state(d.root, today)
+            c.eq((s['read'], s['stale'], s['stopped'], s['complete']), (1, 0, True, False), 'after the stop the manifest holds only what the current readers read: « 1 lue sur 3, lecture arrêtée » (the existing words, true), the two others are to read; the chart file still serves them', what='after the stop')
+        finally:
+            L.tool_print = real
+    finally:
+        d.close()

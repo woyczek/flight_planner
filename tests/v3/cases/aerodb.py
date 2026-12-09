@@ -4602,10 +4602,12 @@ def k1561(c):
       out.fresh = await mk([{ ...good, cycle: '2099-01-01', stopped: false, complete: true, read: 10 }]).chartsLocal();
       out.none = await mk([{ ...good, onDisk: 0, read: 0, calibrated: 0, cycle: null, stopped: false, aerodromes: {} }]).chartsLocal();
       out.vac0 = await mk([{ ...good, vac: 0 }]).chartsLocal();
+      out.stale = await mk([{ ...good, stale: 4, aerodromes: { LFPG: 'stale', LFQQ: 'unread' } }]).chartsLocal();
+      out.staleAll = await mk([{ ...good, read: 0, calibrated: 0, stale: 10, stopped: false, aerodromes: { LFPG: 'stale' } }]).chartsLocal();
       out.vac3 = await mk([{ ...good, vac: 3 }]).chartsLocal();
       out.busy = await mk([{ ok: false, reason: 'busy' }, good]).chartsLocal();
       const bad = [{ ...good, calibrated: 7 }, { ...good, read: 11 }, { ...good, onDisk: -1 }, { ...good, read: 1.5 }, { ...good, cycle: '2612' }, { ...good, stopped: 'yes' },
-        { ...good, aerodromes: { lfpg: 'read' } }, { ...good, aerodromes: { LFPG: 'done' } }, { ...good, vac: 11 }, { ...good, vac: -1 }, { ...good, vac: '1' }, { ...good, vac: null }, { ...good, aerodromes: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => ['A' + String(i).padStart(3, '0'), 'read'])) }];
+        { ...good, aerodromes: { lfpg: 'read' } }, { ...good, aerodromes: { LFPG: 'done' } }, { ...good, vac: 11 }, { ...good, vac: -1 }, { ...good, vac: '1' }, { ...good, vac: null }, { ...good, stale: 5 }, { ...good, stale: -1 }, { ...good, stale: '1' }, { ...good, stale: 1.5 }, { ...good, stale: null }, { ...good, aerodromes: { LFPG: 'old' } }, { ...good, aerodromes: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => ['A' + String(i).padStart(3, '0'), 'read'])) }];
       out.bad = [];
       for (const b of bad) out.bad.push((await mk([b]).chartsLocal()).state + ':' + ((await mk([b]).chartsLocal()).reason || ''));
       const before = asked.length;
@@ -4615,12 +4617,14 @@ def k1561(c):
       out.body = asked[0];
       return out;
     }""", good)
-    c.eq(r['good'], {**{k: v for k, v in good.items() if k != 'ok'}, 'vac': None, 'state': 'ok', 'outdated': True}, 'the state as the launcher says it; a cycle older than the one in force: outdated; a launcher that says no `vac`: null', what='good')
+    c.eq(r['good'], {**{k: v for k, v in good.items() if k != 'ok'}, 'vac': None, 'stale': 0, 'state': 'ok', 'outdated': True}, 'the state as the launcher says it; a cycle older than the one in force: outdated; a launcher that says no `vac`: null, no `stale`: 0', what='good')
+    c.eq((r['stale']['state'], r['stale']['read'], r['stale']['stale'], r['stale']['aerodromes']), ('ok', 6, 4, {'LFPG': 'stale', 'LFQQ': 'unread'}), 'SOG-0863 (E14): `stale`, the charts read by readers that have changed since (served, to be read again), and an aerodrome marked `stale`', what='stale')
+    c.eq((r['staleAll']['state'], r['staleAll']['read'], r['staleAll']['stale'], r['staleAll']['complete']), ('ok', 0, 10, False), 'after a change of the readers: nothing read by the current ones, ten stale: not « nothing read »', what='stale all')
     c.eq((r['vac0']['vac'], r['vac3']['vac']), (0, 3), 'the VACs of the atlas on the disk, as counted: 0 is « atlas absent de ce poste », never guessed from the other counts', what='vac')
     c.eq((r['fresh']['outdated'], r['fresh']['complete'], r['fresh']['read']), (False, True, 10), 'a cycle not older than the one in force: not outdated', what='fresh')
     c.eq((r['none']['state'], r['none']['onDisk'], r['none']['cycle'], r['none']['outdated']), ('ok', 0, None, False), 'no chart on the disk: 0, no cycle', what='none on disk')
     c.eq(r['busy']['state'], 'ok', 'a busy launcher is asked again, never read as « no chart »', what='busy then ok')
-    c.eq(r['bad'], ['refused:bad-shape'] * 13, 'calibrated > read, read > on disk, a negative or fractional count, a cycle not a date, a boolean not a boolean, a bad ICAO, a bad state, 2 001 aerodromes, `vac` over the charts on the disk, negative, a string, null: refused', what='bad shapes')
+    c.eq(r['bad'], ['refused:bad-shape'] * 19, 'calibrated > read, read > on disk, a negative or fractional count, a cycle not a date, a boolean not a boolean, a bad ICAO, a bad state, 2 001 aerodromes, `vac` over the charts on the disk, negative, a string, null, `stale` over what is not read (5 for 10 on the disk and 6 read), negative, a string, fractional, null, an aerodrome state outside the three: refused', what='bad shapes')
     c.eq((r['paired'], r['noLauncher'], r['askedAfter']), ({'state': 'paired'}, {'state': 'no-launcher'}, 0), 'paired or without a launcher: said, no job asked', what='guards')
     c.eq(r['body'], ['regen/job', '{"set":"base","verb":"charts","args":{"action":"local"}}'], 'the read-only verb base/charts { action: local }', what='job')
     c.check_errors()
