@@ -4591,6 +4591,7 @@ def k1560(c):
       rule="SOG-0843 (the ergonomist, 9 Dec 2026: « comptes bornés, cycle validé par sa forme » ; « Cartes du vol » and the line « Cartes du poste » of Données read the same state)")
 def k1561(c):
     good = {'ok': True, 'onDisk': 10, 'read': 6, 'calibrated': 3, 'cycle': '2020-01-02', 'stopped': True, 'complete': False, 'aerodromes': {'LFPG': 'read', 'LFQQ': 'unread'}}
+    # SOG-0851: `vac`, the VACs of the atlas on the disk (0: « atlas absent de ce poste »); a launcher that does not say it: null (unknown, never 0)
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
     r = c.js("""async good => {
       const reader = { read: async () => null, list: async () => [], watch: () => () => {} }, asked = [];
@@ -4600,9 +4601,11 @@ def k1561(c):
       out.good = await mk([good]).chartsLocal();
       out.fresh = await mk([{ ...good, cycle: '2099-01-01', stopped: false, complete: true, read: 10 }]).chartsLocal();
       out.none = await mk([{ ...good, onDisk: 0, read: 0, calibrated: 0, cycle: null, stopped: false, aerodromes: {} }]).chartsLocal();
+      out.vac0 = await mk([{ ...good, vac: 0 }]).chartsLocal();
+      out.vac3 = await mk([{ ...good, vac: 3 }]).chartsLocal();
       out.busy = await mk([{ ok: false, reason: 'busy' }, good]).chartsLocal();
       const bad = [{ ...good, calibrated: 7 }, { ...good, read: 11 }, { ...good, onDisk: -1 }, { ...good, read: 1.5 }, { ...good, cycle: '2612' }, { ...good, stopped: 'yes' },
-        { ...good, aerodromes: { lfpg: 'read' } }, { ...good, aerodromes: { LFPG: 'done' } }, { ...good, aerodromes: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => ['A' + String(i).padStart(3, '0'), 'read'])) }];
+        { ...good, aerodromes: { lfpg: 'read' } }, { ...good, aerodromes: { LFPG: 'done' } }, { ...good, vac: 11 }, { ...good, vac: -1 }, { ...good, vac: '1' }, { ...good, vac: null }, { ...good, aerodromes: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => ['A' + String(i).padStart(3, '0'), 'read'])) }];
       out.bad = [];
       for (const b of bad) out.bad.push((await mk([b]).chartsLocal()).state + ':' + ((await mk([b]).chartsLocal()).reason || ''));
       const before = asked.length;
@@ -4612,13 +4615,73 @@ def k1561(c):
       out.body = asked[0];
       return out;
     }""", good)
-    c.eq(r['good'], {**{k: v for k, v in good.items() if k != 'ok'}, 'state': 'ok', 'outdated': True}, 'the state as the launcher says it; a cycle older than the one in force: outdated', what='good')
+    c.eq(r['good'], {**{k: v for k, v in good.items() if k != 'ok'}, 'vac': None, 'state': 'ok', 'outdated': True}, 'the state as the launcher says it; a cycle older than the one in force: outdated; a launcher that says no `vac`: null', what='good')
+    c.eq((r['vac0']['vac'], r['vac3']['vac']), (0, 3), 'the VACs of the atlas on the disk, as counted: 0 is « atlas absent de ce poste », never guessed from the other counts', what='vac')
     c.eq((r['fresh']['outdated'], r['fresh']['complete'], r['fresh']['read']), (False, True, 10), 'a cycle not older than the one in force: not outdated', what='fresh')
     c.eq((r['none']['state'], r['none']['onDisk'], r['none']['cycle'], r['none']['outdated']), ('ok', 0, None, False), 'no chart on the disk: 0, no cycle', what='none on disk')
     c.eq(r['busy']['state'], 'ok', 'a busy launcher is asked again, never read as « no chart »', what='busy then ok')
-    c.eq(r['bad'], ['refused:bad-shape'] * 9, 'calibrated > read, read > on disk, a negative or fractional count, a cycle not a date, a boolean not a boolean, a bad ICAO, a bad state, 2 001 aerodromes: refused', what='bad shapes')
+    c.eq(r['bad'], ['refused:bad-shape'] * 13, 'calibrated > read, read > on disk, a negative or fractional count, a cycle not a date, a boolean not a boolean, a bad ICAO, a bad state, 2 001 aerodromes, `vac` over the charts on the disk, negative, a string, null: refused', what='bad shapes')
     c.eq((r['paired'], r['noLauncher'], r['askedAfter']), ({'state': 'paired'}, {'state': 'no-launcher'}, 0), 'paired or without a launcher: said, no job asked', what='guards')
     c.eq(r['body'], ['regen/job', '{"set":"base","verb":"charts","args":{"action":"local"}}'], 'the read-only verb base/charts { action: local }', what='job')
+    c.check_errors()
+
+
+@case('K1565', "chartUrl({ icao, kind: 'VAC' }, { detail: true }) (SOG-0851): when the file of the aerodrome lists no VAC (or there is no file), the VAC of the atlas ON THIS WORKSTATION comes from the index "
+      "of the pages (chartPages: title « AD-2.<OACI> », published): its address is the atlas of the cycle of its folder, `outdated` against the cycle in force; the file still comes first; none "
+      "otherwise, and no request without a launcher of this workstation",
+      'K', tags=('aerodb',), phone=False,
+      rule="SOG-0851 (the ergonomist, 9 Dec 2026, on the user's capture: the folds Départ, Arrivée and Dégagement show no VAC although « Lire les cartes » read it: « le pilote n'a pas à deviner qu'il faut reconstruire »)")
+def k1565(c):
+    import json
+    import types
+    shim = types.SimpleNamespace(root=ROOT)
+    P, fx, rows = _eaip(shim)
+    names = _eaip_names(shim, 'LFPO', 'AD_2_LFPO_DATA_*')
+    files = [n + '.pdf' for n in names] + [f'AD_2_LFPO_{n}.pdf' for n in ('ADC_01',)]
+    vac = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_29_OCT_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFPO.pdf'
+    withvac = P.build_aerodrome('LFPO', files, lambda n: rows(n.replace('.pdf', '')), P.eaip_url('2026-10-29'), '2026-10-29', None, vac, None)
+    novac = json.loads(json.dumps(withvac))
+    novac['charts']['vac'] = None
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async ([withvac, novac]) => {
+      const day = Date.parse('2026-12-09T12:00:00Z'), D = { detail: true }, asked = [], K = i => String(i).repeat(64).slice(0, 64);
+      const page = (i, o = {}) => ({ sha256: K(i), page: 1, aerodrome: 'LFPO', genres: ['VAC'], title: 'AD-2.LFPO', titleFrom: 'file', genreFrom: 'published', state: 'current', georef: null, cycle: '2026-11-26', ...o });
+      const mk = (files, pages, info = {}) => AeroDB.create({ lnmperf: false, now: () => day,
+        reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} },
+        launcher: info === null ? null : { info: () => info, request: async () => null, job: async (route, body) => { asked.push(JSON.stringify(body.args)); return { state: 'done', result: { ok: true, present: true, built: '2026-12-09T08:00:00Z', pages } }; } } });
+      const proc = { 'proc/manual/LFPO.json': novac }, V = { icao: 'LFPO', kind: 'VAC' }, out = {};
+      out.fallback = await mk(proc, [page(1)]).chartUrl(V, D);
+      out.plain = await mk(proc, [page(1)]).chartUrl(V);
+      out.lower = await mk(proc, [page(1)]).chartUrl({ icao: 'lfpo', kind: 'VAC' }, D);
+      out.nofile = await mk({}, [page(1)]).chartUrl(V, D);
+      out.older = await mk(proc, [page(1, { cycle: '2026-10-29' })]).chartUrl(V, D);
+      out.two = await mk(proc, [page(1), page(1, { page: 2 })]).chartUrl(V, D);
+      out.fileFirst = await mk({ 'proc/manual/LFPO.json': withvac }, [page(1)]).chartUrl(V, D);
+      out.iac = await mk(proc, [page(2, { genres: ['IAC'], title: 'AD_2_LFPO_IAC_RWY20_FNA_RNP' })]).chartUrl(V, D);
+      out.eaipVac = await mk(proc, [page(3, { title: 'AD_2_LFPO_VAC_01' })]).chartUrl(V, D);
+      out.catalogue = await mk(proc, [page(4, { genreFrom: 'catalogue' })]).chartUrl(V, D);
+      out.noCycle = await mk(proc, [(({ cycle, ...p }) => p)(page(5))]).chartUrl(V, D);
+      out.rwy = await mk(proc, [page(1)]).chartUrl({ icao: 'LFPO', kind: 'RWY', id: 'LFPO.RWY.20', name: 'RWY 20', runways: ['20'] }, D);
+      out.gmc = await mk(proc, [page(1)]).chartUrl({ icao: 'LFPO', kind: 'GMC' }, D);
+      const before = asked.length;
+      out.paired = await mk(proc, [page(1)], { lan: true }).chartUrl(V, D);
+      out.noLauncher = await mk(proc, [page(1)], null).chartUrl(V, D);
+      out.askedAfter = asked.length - before;
+      out.body = [...new Set(asked)];
+      return out;
+    }""", [withvac, novac])
+    atlas = lambda day: f'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_{day}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFPO.pdf'
+    now = {'url': atlas('26_NOV_2026'), 'cycle': '2026-11-26', 'outdated': False}
+    c.eq(r['fallback'], now, 'no VAC in the file: the VAC of the atlas of the cycle of the folder where it lies, in force: not outdated', what='fallback')
+    c.eq((r['plain'], r['lower'], r['nofile'], r['two']), (now['url'], now, now, now), 'without the option the address; a lower-case ICAO, an aerodrome with no file at all, two pages of one PDF: the same answer', what='forms')
+    c.eq(r['older'], {'url': atlas('29_OCT_2026'), 'cycle': '2026-10-29', 'outdated': True}, 'the VAC of another cycle is shown, outdated', what='older cycle')
+    c.eq(r['fileFirst'], {'url': vac, 'cycle': '2026-10-29', 'outdated': True}, 'when the file lists a VAC, the file comes first (unchanged)', what='file first')
+    c.eq((r['iac'], r['eaipVac'], r['catalogue'], r['noCycle']), (None,) * 4,
+         'not the atlas VAC of this aerodrome: another genre, a chart of the eAIP titled otherwise, a genre said by the catalogue, a page without its cycle — none, nothing guessed', what='not an atlas VAC')
+    adc = {'url': P.eaip_url('2026-10-29') + '/html/eAIP/Cartes/LFPO/AD_2_LFPO_ADC_01.pdf', 'cycle': '2026-10-29', 'outdated': True}
+    c.eq((r['rwy'], r['gmc']), (adc, None), 'the runway (its aerodrome chart) and the GMC are unchanged: the VAC only has the new source', what='other forms')
+    c.eq((r['paired'], r['noLauncher'], r['askedAfter']), (None, None, 0), 'paired or without a launcher: none, no request', what='guards')
+    c.ok('{"action":"page","icao":"LFPO"}' in r['body'], r['body'], 'the read-only verb base/charts { action: page, icao } is the one asked', what='job')
     c.check_errors()
 
 
