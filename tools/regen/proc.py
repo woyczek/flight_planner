@@ -965,7 +965,7 @@ def _built_reasons(data, s, built, mine_ids, can_rebuild=True):
         # SOG-0862 (fragility 7, the ergonomist): `base-changed` — the base of the cycle was REBUILT since, with other positions than those the procedures were built on. Only an entry that carries the
         # print of the positions it read (`baseSig`) counts (an entry without one keeps the existing rule: nothing is guessed), only when the station can build again (`can_rebuild`: the cache of the
         # State is there), and only when the base of the cycle has a readable point NOW (the same test as the build's: a rebuild reads that very folder, so the reason goes out after « Construire »).
-        stamped = [e for e in entries.values() if isinstance(e.get('baseSig'), str)]
+        stamped = [e for e in entries.values() if isinstance(e.get('baseSig'), str) and SIG.fullmatch(e['baseSig'])]      # an index of the data repository is untrusted input: a print is 16 lowercase hexadecimal signs or it is no print
         if stamped and can_rebuild:
             now = _base_sig(base)
             changed = sum(1 for e in stamped if e['baseSig'] != now) if now else 0
@@ -974,6 +974,7 @@ def _built_reasons(data, s, built, mine_ids, can_rebuild=True):
     return out
 
 
+SIG = re.compile(r'[0-9a-f]{16}\Z')
 _BASE_SIG = {}      # (folder, size and date of the two files) -> print: the guard is asked often, the base is read again only when its files changed
 
 
