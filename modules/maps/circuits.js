@@ -3,7 +3,8 @@
 // flèche dans l'ordre du vol sur chaque branche, l'altitude sur le trait quand elle est donnée. TROIS états, la règle de l'utilisateur (13 nov.) : (1) la carte VAC du terrain n'est pas
 // lue : RIEN ; (2) lue, aucun tracé extrait : « Tour de piste non lu pour ce terrain. Consultez la VAC. » (SOG-0855, table A de l'ergonome, 09/12 : l'absence d'un
 // tracé extrait ne prouve pas l'absence de tour de piste publié ; « main gauche » attend un verdict d'absence d'AeroDB) ; (3) un tracé extrait : le tracé (et sa
-// main, déduite de l'ordre des points).
+// main, déduite de l'ordre des points). L'état (2) dit sa cause (SOG-0855, table A (b)) : pas de lanceur sur l'appareil, fichier d'extraction pas déposé,
+// terrain périmé (sa VAC a changé depuis l'extraction : `obsolete`), sinon terrain absent du fichier (« non lu pour ce terrain »).
 // Jamais un rectangle inventé sur une piste. Tout ce que dit le lanceur est une entrée non fiable : bornes (200 terrains, 20 tours, 64 points), nombres finis, textes nettoyés.
 
 import {
@@ -52,13 +53,24 @@ export function circuitsSanitize(r) {
   }
   return out;
 }
-/** Lit les tours une fois par montage (le lanceur seul : sans lui, ou sans fichier déposé, rien ; la Carte ne dessine jamais un tour par défaut). */
+/** SOG-0855 : les terrains dont la VAC a changé depuis l'extraction (`obsolete`) : Set OACI (vide sans réponse utilisable). */
+export function circuitsStale(r) {
+  const out = new Set();
+  if (!r || typeof r !== 'object' || !r.aerodromes || typeof r.aerodromes !== 'object') return out;
+  for (const [icao, a] of Object.entries(r.aerodromes).slice(0, 200))
+    if (ICAO.test(icao) && a?.state === 'obsolete') out.add(icao);
+  return out;
+}
+/** Lit les tours une fois par montage (le lanceur seul : sans lui, ou sans fichier déposé, rien ; la Carte ne dessine jamais un tour par défaut).
+ *  S.circuitsWhy (SOG-0855) : 'nolauncher' sans lanceur, 'nofile' sans fichier déposé, '' sinon ; S.circuitsStale : les terrains périmés. */
 export function loadCircuits() {
   if (S.circuitsState) return;
   S.circuitsState = 'loading';
   const me = S,
     L = S.ctx?.launcher;
-  if (!L?.job) return void(S.circuitsState = 'none');
+  S.circuitsWhy = '';
+  S.circuitsStale = new Set();
+  if (!L?.job) return void(S.circuitsState = 'none', S.circuitsWhy = 'nolauncher');
   Promise.resolve().then(() => L.job('regen/job', {
     set: 'vfr',
     verb: 'circuits',
@@ -69,6 +81,8 @@ export function loadCircuits() {
   })).then(fin => {
     if (S !== me) return;
     S.circuits = fin?.state === 'done' ? circuitsSanitize(fin.result) : null;
+    S.circuitsWhy = fin?.state === 'done' && fin.result?.ok === false && fin.result.reason === 'no-file' ? 'nofile' : '';
+    S.circuitsStale = fin?.state === 'done' ? circuitsStale(fin.result) : new Set();
     S.circuitsState = 'done';
     schedule();
     if (S.vfrPin) import('./vfr.js').then(m => S === me && m
@@ -144,12 +158,21 @@ export function drawCircuits(ctx, toC, icao) {
   }
   ctx.restore();
 }
-/** La ligne du tour de piste dans le contenu du terrain, selon les trois états : la carte VAC du terrain (`vac`) n'est pas lue : rien ; lue sans tracé : « non lu », la VAC à consulter ;
- *  un tracé extrait : sa main et son altitude. */
+/** La ligne du tour de piste dans le contenu du terrain, selon les trois états : la carte VAC du terrain (`vac`) n'est pas lue : rien ; lue sans tracé : « non lu », sa cause
+ *  (pas de lanceur, pas de fichier, VAC changée, sinon terrain absent du fichier) et la VAC à consulter ; un tracé extrait : sa main et son altitude. */
 export function circuitLine(icao, vac) {
   if (!vac) return '';
   const list = circuitsOf(icao);
-  if (!list.length) return `<p class="mp-vfr-circ" data-circuit="unread">${esc(tt(TX.circuitUnread))}</p>`;
+  if (!list.length) {
+    const why = S.circuitsWhy === 'nolauncher' ? 'nolauncher' : S.circuitsWhy === 'nofile' ? 'nofile' : S.circuitsStale?.has(icao) ?
+      'stale' : 'unread';
+    return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${esc(tt({
+      nolauncher: TX.circuitNoLauncher,
+      nofile: TX.circuitNoFile,
+      stale: TX.circuitStale,
+      unread: TX.circuitUnread
+    }[why]))}</p>`;
+  }
   return list.map(c => `<p class="mp-vfr-circ" data-circuit="extracted">${esc(tt(TX.circuitHand, {
     h: c.hand === 'right' ? tt(TX.circuitRight) : tt(TX.circuitLeft)
   }))}${c.altitude ? ` · ${esc(tt(TX.circuitAlt, { a: `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` }))}` : ''}${c.aircraft === 'rotary' ? ` · ${esc(tt(TX.circuitRotary))}` : ''}</p>`).join('');

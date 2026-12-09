@@ -1131,6 +1131,10 @@ export const TX = {
     'Platzrunde für diesen Flugplatz nicht gelesen. Sehen Sie in der VAC nach.',
     'Circuito de tránsito no leído para este aeródromo. Consulte la VAC.'
   ],
+  // SOG-0855 (table A (b), mots de l'ergonome 09/12) : la cause dite quand le tour n'est pas lu ; français seul, dette de traduction
+  circuitNoLauncher: ['Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC.'],
+  circuitNoFile: ['Tour de piste non lu : fichier d’extraction pas encore déposé dans Données. Consultez la VAC.'],
+  circuitStale: ['Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC.'],
   circuitHand: ['Tour de piste : main {h} (tracé extrait)', 'Traffic circuit: {h}-hand (extracted track)',
     'Platzrunde: {h} (extrahierter Verlauf)', 'Circuito de tránsito: mano {h} (trazado extraído)'
   ],

@@ -4040,3 +4040,16 @@ Case D366 (1280; invented):
 - **Follow-up, the same day (the ergonomist): a taxiway sign never covers a hold bar.** `put` takes the drawn bars (`holdBars`, collected where the red strokes are drawn) and drops the places closer than `HOLD_GAP_PX` (3 px) to one; the places along the stretch are tried whenever there is a bar or a band. D390 counts the bars still red on the canvas: 2 of 6 before, 6 of 6 after, none of the named taxiways loses its name.
 - **Not done:** zoom 11 to 13 (the ground layer starts at 13; the threshold vectors come from procs.js) and the number 27 under the buttons at 390 (layout of the phone) — accepted by the ergonomist.
 
+
+## 9 December 2026 — the circuit line says its cause (SOG-0855, table A (b); case D390)
+
+- **What**: the ergonomist, by the relay: without the cause the user cannot tell whether his extraction file is missing, stale, or lacks the aerodrome
+  (his question on LFAC). The four sentences of table A (`organisation/BACKLOG.md`, decision (b)), word for word, each followed by « Consultez la VAC. »:
+  no launcher on this device; the extraction file not deposited in Données (`vfr/circuits` answers `no-file`); the VAC changed since the extraction
+  (`obsolete`, whose old track is never drawn); else « non lu pour ce terrain » (absent from the file; also a refused file or a failed job, which table A
+  does not name).
+- **Where**: `circuits.js` (`S.circuitsWhy`, `circuitsStale`, `circuitLine` with `data-circuit-why`), `texts.js` (`circuitNoLauncher`, `circuitNoFile`,
+  `circuitStale`: French only, translation debt; `circuitUnread` keeps its four languages), the help of the Map in French (en, de, es: debt).
+- **Not in this lot**: decision (c) (« main gauche (rien de publié sur la carte) » only when the extraction was read for the aerodrome and gives no hand,
+  aeroplanes only, never for a helicopter). Fact for it: today an extracted circuit without a hand (`hand: ''`) is said « main gauche (tracé extrait) »,
+  rotary wing included (`circuitLine`).
