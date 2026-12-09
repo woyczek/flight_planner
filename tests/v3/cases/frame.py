@@ -16918,3 +16918,46 @@ def a477(c):
     app = c.js("() => document.querySelector('[data-card=about] [data-update-app]').textContent")
     c.ok('Recharger l’application' in app and 'Relit tous les fichiers de l’application. Vos données ne sont pas touchées.' in app and 'cache' not in app.lower(), app, 'level 3: « Recharger l’application » with its line, no « cache » on screen', what='level 3 gesture')
     c.check_errors()
+
+
+@case('A478', 'Report a problem filled in by a screen (ctx.reportProblem): the text is in the fields, read and changeable, saved as a draft; the origin screen and the airfield are filled in; the text never goes through the address; nothing is sent without « Envoyer » (SOG-0878)', 'A',
+      designs=('standard',), screens=True, phone=False, night=False,
+      rule="SOG-0878 (the ergonomist: the fold of the warnings of Préparer, state 3 of SOG-0855 of the Carte): the pilot SEES the filled text in the field and can change it; nothing leaves without « Envoyer »; the origin screen and the airfield are filled in too. The text is passed by a call of the frame, kept in memory (bounded, taken once, one minute), shown as field values; the address only says « open the draft » (#signaler?draft=1): a text in the address lands in the history and a link can forge it")
+def a478(c):
+    c.open('fuel', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=30000, what='Préparer shown')
+    posts = []
+    c.page.on('request', lambda r: posts.append(r.url) if r.method == 'POST' else None)
+    seed = {'kind': 'bug', 'title': 'Avertissement <img src=x onerror=window.__pwn=1> incohérent', 'text': 'Le pli des avertissements dit « carburant suffisant » alors que le devis dit le contraire.', 'airfield': 'lfrn', 'screen': 'fuel'}
+    c.eq(c.page.evaluate("(s) => window.SogFrame.reportProblem(s)", seed), True, 'the call is accepted', what='reportProblem')
+    c.until("!!document.querySelector('[data-title]')", timeout=30000, what='the Signaler screen with the draft')
+    got = c.js("""() => ({ hash: location.hash, title: document.querySelector('[data-title]').value, text: document.querySelector('[data-text]').value,
+      kind: document.querySelector('input[name=sg-kind]:checked')?.value, where: document.querySelector('[data-wtext]').textContent,
+      img: !!document.querySelector('[data-form] img'), pwn: window.__pwn === 1, can: !document.querySelector('[data-send]').disabled })""")
+    c.eq(got['hash'], '#signaler?draft=1', 'the address only says « open the draft »: no text in it', what='address')
+    c.eq((got['title'], got['kind'], got['img'], got['pwn']), (seed['title'], 'bug', False, False), 'the title is a value, never HTML', what='title')
+    c.eq(got['text'], 'Terrain\u202f: LFRN\n' + seed['text'], 'the airfield is the first line of the text, the text follows: all of it in the field', what='text')
+    c.ok('Écran\u202f: Carburant' in got['where'], got, 'the origin screen is filled in (the module it comes from)', what='where')
+    c.ok(got['can'], got, 'the pilot can send (the gesture is his)', what='send enabled')
+    # saved as a draft, sent by nobody
+    c.until("() => true", timeout=2000, what='wait')
+    c.js("() => new Promise(res => setTimeout(res, 1200))")
+    sg = c.doc('device/signaler.json') or {}
+    c.ok(re.match(r'Terrain.: LFRN', (sg.get('draft') or {}).get('text', '')) is not None, sg, 'the draft is kept like a typing', what='draft saved')
+    c.eq((len(sg.get('mine') or []), len(sg.get('unsent') or []), [u for u in posts if '/__setup/' in u or 'signal' in u.lower()]), (0, 0, []), 'nothing is sent, nothing queued', what='nothing sent')
+    # the pilot changes the text, a second call is added below, with the words that say so
+    c.js("() => { const x = document.querySelector('[data-text]'); x.value = 'Ma phrase à moi.'; x.dispatchEvent(new Event('input', { bubbles: true })) }")
+    c.eq(c.page.evaluate("(s) => window.SogFrame.reportProblem(s)", {'text': 'Deuxième proposition.', 'kind': 'inconnu'}), True, 'a second call', what='second call')
+    c.until("() => document.querySelector('[data-text]')?.value.includes('Deuxième proposition.')", timeout=20000, what='the second text is in the field')
+    again = c.js("() => ({ text: document.querySelector('[data-text]').value, note: document.querySelector('[data-note]').textContent, kind: document.querySelector('input[name=sg-kind]:checked')?.value })")
+    c.eq(again['text'], 'Ma phrase à moi.\n\nDeuxième proposition.', 'the pilot’s text is kept, the proposal is added below', what='kept draft')
+    c.ok('Un brouillon était en cours' in again['note'], again, 'and the screen says it', what='note')
+    # taken once: the address alone changes nothing
+    c.js("() => { location.hash = '#maps' }")
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=maps]') && !document.querySelector('[data-title]')", timeout=30000, what='left the screen')
+    c.js("() => { location.hash = '#signaler?draft=1' }")
+    c.until("!!document.querySelector('[data-title]')", timeout=20000, what='back on the screen')
+    c.eq(c.js("() => document.querySelector('[data-text]').value"), 'Ma phrase à moi.\n\nDeuxième proposition.', 'the address alone brings nothing: a proposal is taken once', what='taken once')
+    # bounded, refused when empty
+    c.eq(c.js("() => window.SogFrame.reportProblem({ text: '   ' })"), False, 'a call without text does nothing', what='empty')
+    c.check_errors()

@@ -10,7 +10,8 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const STORE = 'device/signaler.json';
   const KINDS = ['bug', 'regression', 'ergonomics', 'performance', 'request'];
-  const SCREENS = ['aircraft', 'atmosphere', 'data', 'flightlog', 'fuel', 'hello', 'maps', 'missions', 'report', 'stats', 'website',
+  const SCREENS = ['aircraft', 'atmosphere', 'data', 'flightlog', 'fuel', 'hello', 'keepdemo', 'maps', 'missions', 'report', 'stats',
+    'website',
     'help', 'roadmap', 'recette', 'settings', 'device', 'conflicts', 'sources',
     'signaler', 'other'
   ];
@@ -87,6 +88,13 @@
     ],
     count: ['{n} / {max} signes', '{n} / {max} signs', '{n} / {max} Zeichen', '{n} / {max} signos'],
     noted: ['Noté tout seul', 'Noted automatically', 'Automatisch vermerkt', 'Anotado automáticamente'],
+    // SOG-0878 : la première ligne du texte quand l'écran a donné un terrain (le pilote la lit et la change : c'est du texte)
+    seedAirfield: ['Terrain : {a}', 'Airfield: {a}', 'Flugplatz: {a}', 'Aeródromo: {a}'],
+    seedKept: ['Un brouillon était en cours : le texte proposé est ajouté dessous.',
+      'A draft was in progress: the proposed text is added below it.',
+      'Ein Entwurf war in Arbeit: der vorgeschlagene Text steht darunter.',
+      'Había un borrador en curso: el texto propuesto se añade debajo.'
+    ],
     notedLine: ['Écran : {screen} · {size} · design {design} · {lang}{version}',
       'Screen: {screen} · {size} · {design} design · {lang}{version}',
       'Bildschirm: {screen} · {size} · Design {design} · {lang}{version}',
@@ -1047,12 +1055,42 @@
     } = SW;
     const st = await readStore(c);
     if (mount.signal.aborted) return; // un montage plus récent a pris la place pendant la lecture
+    // SOG-0878 : le brouillon proposé par un écran (#signaler?draft=1 : l'adresse dit seulement « ouvrir le brouillon », le texte vient du cadre, en mémoire) : nettoyé ici, mis dans le brouillon de
+    // l'écran — visible et modifiable dans les champs, enregistré comme une frappe — et rien ne part sans « Envoyer ». Un brouillon déjà commencé est gardé : le texte proposé s'ajoute dessous.
+    let seedNote = '',
+      seedScreen = '';
+    const seed = query?.draft === '1' ? c.takeSeed?.() : null;
+    if (seed) {
+      const kind = KINDS.includes(seed.kind) ? seed.kind : '',
+        title = text(seed.title, MAX_TITLE),
+        air = /^[A-Za-z]{4}$/.test(seed.airfield) ? seed.airfield.toUpperCase() : '',
+        body = multi(seed.text, MAX_TEXT),
+        full = multi(air ? `${c.t(T.seedAirfield, { a: air })}
+${body}` : body, MAX_TEXT),
+        had = !!(st.draft.title.trim() || st.draft.text.trim());
+      seedScreen = SCREENS.includes(seed.screen) ? seed.screen : '';
+      st.draft = {
+        ...st.draft,
+        kind: had ? st.draft.kind : kind || st.draft.kind,
+        title: had ? st.draft.title || title : title,
+        text: had ? multi(`${st.draft.text}
+
+${full}`, MAX_TEXT) : full
+      };
+      if (had) seedNote = c.t(T.seedKept);
+      if (!SG_ID.test(st.draft.id)) st.draft.id = rid();
+      await saveStore(c, st);
+      if (mount.signal.aborted) return;
+    }
     const ui = {
       ch: null, // 'poste' | 'poste-off' | 'pilote' | 'old'
       shots: [], // les fichiers choisis (poste)
       pshots: [], // les photos RÉDUITES (un pilote, sans lanceur) : { name, bytes, type, w, h }
       reducing: false,
-      note: '', // { kind: 'ok' | 'warn', text }
+      note: seedNote ? {
+        kind: 'ok',
+        text: seedNote
+      } : '', // { kind: 'ok' | 'warn', text }
       sending: false,
       pilots: null, // { items, left, more, refs } | null
       busy: false,
@@ -1090,7 +1128,7 @@
       return k;
     };
     const screenNow = () => {
-      const f = c.from?.();
+      const f = seedScreen || c.from?.();
       return SCREENS.includes(f) ? f : 'other';
     };
     view.innerHTML = `<h1>${esc(t(T.title))}</h1><p class="f-muted" data-lead></p>
@@ -1212,7 +1250,7 @@
       const k = ctxNow(),
         scr = screenNow();
       $('[data-wtext]').textContent = t(T.notedLine, {
-        screen: c.fromLabel?.() || (scr === 'other' ? t(T.screenOther) : scr),
+        screen: c.fromLabel?.(seedScreen || undefined) || (scr === 'other' ? t(T.screenOther) : scr),
         size: t(T.size[k.size]),
         design: k.design,
         lang: T.langName[k.lang],

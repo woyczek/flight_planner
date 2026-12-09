@@ -3143,6 +3143,32 @@
       hide = !signalWanted();
     if (b && b.hidden !== hide) b.hidden = hide;
   }
+  // SOG-0878 : « Signaler » prérempli par un écran (ctx.reportProblem(seed), INTEGRATION § 6.4) : le TEXTE ne passe jamais par l'adresse (un texte dans l'adresse se retrouve dans l'historique, et un
+  // lien peut le fabriquer) : il est gardé EN MÉMOIRE ici, borné, pris UNE fois (et seulement s'il a moins d'une minute) par l'écran Signaler que l'adresse « #signaler?draft=1 » ouvre ; l'écran le
+  // montre dans ses champs (valeurs, jamais du HTML) : le pilote le lit, le change, et rien ne part sans son geste « Envoyer ».
+  let reportSeed = null;
+  const SEED_MS = 60e3;
+
+  function reportProblem(seed, from = current?.id || '') {
+    if (!seed || typeof seed !== 'object' || typeof seed.text !== 'string' || !seed.text.trim()) return false;
+    const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+    reportSeed = {
+      kind: str(seed.kind, 20),
+      title: str(seed.title, 400),
+      text: str(seed.text, 20000),
+      screen: str(seed.screen, 20) || from,
+      airfield: str(seed.airfield, 8),
+      at: Date.now()
+    };
+    if (location.hash === '#signaler?draft=1') route();
+    else location.hash = '#signaler?draft=1';
+    return true;
+  }
+  const takeReportSeed = () => {
+    const s = reportSeed;
+    reportSeed = null;
+    return s && Date.now() - s.at < SEED_MS ? s : null;
+  };
   /** Le bouton ouvre l'écran Signaler par-dessus le module (qui reste celui d'où l'on vient) ; un second appui le referme, comme le « ? ». */
   function openSignal() {
     if (over && over.id === 'signaler') return leaveOver();
@@ -5189,6 +5215,8 @@
       dismissNote,
       ask,
       askText,
+      reportProblem: seed => reportProblem(seed, entry
+        .id), // SOG-0878 : ouvre Signaler avec ce brouillon (kind, title, text, screen, airfield), que le pilote lit et change
       writeFailure, // SOG-0606 : la cause d'une écriture refusée ({ code: 'full' | 'unknown', raw, text }) ; raw va au diagnostic, jamais dans une phrase
       writeFailText, // SOG-0606 : « {tête} : {cause} » — le propriétaire donne sa tête (+ le nom du fichier refusé), le cadre écrit la cause et la range au diagnostic
       readFailure, // SOG-0828 : le détail d'une lecture en échec, pour le diagnostic des Réglages
@@ -5359,8 +5387,9 @@
     }) : null) || null,
     // Signaler (SOG-0316) : de quoi noter d'où l'on vient et laisser un signalement de pilote dans le dépôt de données
     from: () => current?.id || '',
-    fromLabel: () => t((APP.modules || []).find(x => x.id === current?.id)?.label ||
-      ''), // le nom du module d'où l'on vient (sa langue)
+    fromLabel: id => t((APP.modules || []).find(x => x.id === (id || current?.id))?.label ||
+      ''), // le nom du module d'où l'on vient (sa langue) ; id : celui qu'un écran a donné à ctx.reportProblem
+    takeSeed: takeReportSeed, // SOG-0878 : le brouillon proposé par un écran (une fois), pour l'écran Signaler
     needLauncher: o => (sayLauncher(launcherState(), o?.retry),
       null), // SOG-0691 : la note du cadre quand le lanceur est parti, avec « Réessayer » (comme ctx.needLauncher d'un module)
     version: () => suiteVersion,
@@ -7017,6 +7046,8 @@
     APP,
     t,
     notify,
+    reportProblem: seed => reportProblem(
+      seed), // SOG-0878 (essais, diagnostic) : comme ctx.reportProblem, l'écran d'origine étant le module courant
     dismissNote,
     writeFailure,
     writeFailText,
