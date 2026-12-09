@@ -86,6 +86,7 @@ def empty_refusal(doc, path, out):
     return '\n'.join(lines)
 
 
+READER = {'name': 'proc_manual', 'version': 1}      # SOG-0866 (A1): the stamp of the installer; the file is merged with the previous one (by rank of status), so it says WHICH installer wrote it, once defined here (raised at each change of what it writes)
 RANK = {'official': 0, 'check': 1, 'ofp': 2, 'doubt': 4}      # meilleur statut d'abord ; « doubt » (lecture douteuse, SPEC § 5 quinquies) le dernier, jamais devant une autre lecture
 
 
@@ -135,6 +136,7 @@ def install(doc, out, replace=False, replace_source=None, source_file=None):
     if not full.get('notice') and any((p.get('source') or {}).get('kind') == 'ead-basic' for p in full['procedures']):
         from proc_records import ead_notice                       # un fichier qui porte des procédures d'EAD Basic dit qu'elles sont non opérationnelles
         full['notice'] = ead_notice(full['icao'])
+    full = {**full, 'reader': dict(READER)}
     out.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(full, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
     idx_path = out / 'index.json'
@@ -149,7 +151,7 @@ def install(doc, out, replace=False, replace_source=None, source_file=None):
     # relire un fichier sans date ne change pas l'index, donc ne fait pas un commit de plus) — aerodb en tire `coverage().read_at`
     # `pages_unread` (pages du fichier dont `formats[].ok` est faux) et `doubt` (fiches de statut « doubt ») : aerodb en tire
     # `coverage().partial` (orange « partial », V3 § 10.26) sans ouvrir le fichier ; une entrée sans ces comptes (installée avant) n'est pas partielle
-    idx['aerodromes'][doc['icao']] = {**n, 'status': best, 'cycle': cycles[-1] if cycles else doc['cycle'],
+    idx['aerodromes'][doc['icao']] = {**n, 'reader': READER['version'], 'status': best, 'cycle': cycles[-1] if cycles else doc['cycle'],
                                       'pages_unread': sum(1 for f in full.get('formats') or [] if f.get('ok') is False),
                                       'doubt': sum(1 for p in full['procedures'] if p.get('status') == 'doubt'),
                                       **({'partial': k} if (k := sum(1 for p in full['procedures'] if p.get('partial'))) else {}),      # SOG-0374 : les procédures « lues en partie » (point de sortie et niveaux, tracé non lu) : l'écran le dit

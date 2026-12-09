@@ -16,6 +16,7 @@ Les autres morceaux (V3 § 10.29 (b)) : proc_pdf (lecture des PDF), proc_layouts
 import argparse
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -25,6 +26,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 
+import safe_json
 import outbound  # le User-Agent du lanceur, chaque échec dit en console
 from aip.package import feed_bounded  # la page est donnée à l'analyseur par blocs (SOG-0831)
 import proc_geometry as G
@@ -1341,6 +1343,30 @@ def index_of(files_by_icao, cycle):
     return {'schema': 1, 'cycle': cycle, 'aerodromes': ad}
 
 
+MAX_INDEX_BYTES = 16 << 20
+
+
+def merge_index(folder, cycle, entries):
+    """index.json du cycle : les entrées données remplacent les leurs, celles des autres États restent (la SEULE fonction de fusion : le travail du lanceur `proc/build` et la ligne de commande
+    de ce module). Un index qui existe et n'est PAS lisible (JSON invalide, trop gros, autre forme) n'est plus remis à zéro en silence (SOG-0866, A2) : il est gardé sous `index.json.refused` (un seul,
+    remplacé), l'index est refait avec ces entrées seulement, et le résultat le DIT. Rend { 'reset': True | False }."""
+    path = os.path.join(folder, 'index.json')
+    idx, why = safe_json.read(path, MAX_INDEX_BYTES)
+    reset = why != 'missing' and (bool(why) or not isinstance(idx, dict) or not isinstance(idx.get('aerodromes'), dict))
+    if reset:
+        try:
+            os.replace(path, path + '.refused')
+        except OSError:
+            pass
+    if why == 'missing' or reset:
+        idx = {'schema': 1, 'cycle': cycle, 'aerodromes': {}}
+    idx['aerodromes'].update(entries)
+    with open(path + '.tmp', 'w', encoding='utf-8') as f:
+        f.write(json.dumps(idx, ensure_ascii=False, indent=1) + '\n')
+    os.replace(path + '.tmp', path)
+    return {'reset': reset}
+
+
 # ---------------------------------------------------------------------------------------------------------- réseau et CLI
 def fetch(url, timeout=60):
     with outbound.urlopen(urllib.request.Request(url), timeout=timeout) as r:
@@ -1769,7 +1795,8 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     for icao, d in docs.items():
         (out / f'{icao}.json').write_text(json.dumps(d, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-    (out / 'index.json').write_text(json.dumps(index_of(docs, cycle), ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    if merge_index(str(out), cycle, index_of(docs, cycle)['aerodromes'])['reset']:      # SOG-0866 (A2): the same merge as the job of the launcher, and an unreadable index is said
+        print(f"L'index des procédures du cycle {cycle} était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États.", file=sys.stderr)
 
 
 if __name__ == '__main__':
