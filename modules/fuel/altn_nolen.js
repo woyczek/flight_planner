@@ -15,15 +15,32 @@
 //     fiche existe garde sheetId '' : la fiche créée ensuite est la sienne.
 //   withRunway(A, type, sheet) → SOG-0873 (l'ergonome, 09/12) : la fiche, sa longueur de piste mini et son origine prises d'aerodb
 //     (A.minRunway(type, sheet) : saisie > atterrissage du catalogue > décollage en repli), dès qu'il en rend une ; inchangée sinon.
-//   withOrigin(c, sheet, tt, row, v) → la phrase du critère de piste dite avec l'origine de la longueur quand elle vient du catalogue
-//     (rwyOk, rwyShort) ; les autres phrases telles quelles. Français seul, dette de traduction.
+//   withOrigin(c, sheet, tt, row, v) → la phrase du critère de piste dite avec l'origine de la longueur (rwyOk, rwyShort ; la fiche, la
+//     distance d'atterrissage du catalogue, celle de décollage en repli) ; les autres phrases telles quelles. Quatre langues (l'écran est
+//     traduit) ; l'unité est le pied, celle du champ de la fiche (« Longueur de piste mini (ft) »).
 
-/** SOG-0873 : la phrase du critère de piste quand la longueur mini vient du catalogue ({o} : la distance) ; français seul. */
+/** SOG-0873 : la phrase du critère de piste avec l'origine de la longueur mini ({o}) ; les origines mot pour mot de l'ergonome (09/12). */
 const TX = {
-  rwyOk: ['Piste : la plus longue piste {s} fait {l} ft ; il en faut {m}, d’après la distance {o} du catalogue.'],
-  rwyShort: ['Piste : la plus longue piste {s} fait {l} ft, sous les {m} ft de la distance {o} du catalogue.'],
-  landing: ['d’atterrissage'],
-  takeoff: ['de décollage']
+  rwyOk: ['Piste : la plus longue piste {s} fait {l} ft ; il en faut {m} ft, {o}.',
+    'Runway: the longest {s} runway is {l} ft; {m} ft are needed, {o}.',
+    'Piste: die längste {s} Piste misst {l} ft; nötig sind {m} ft, {o}.',
+    'Pista: la pista {s} más larga mide {l} ft; se necesitan {m} ft, {o}.'
+  ],
+  rwyShort: ['Piste : la plus longue piste {s} fait {l} ft, sous les {m} ft nécessaires, {o}.',
+    'Runway: the longest {s} runway is {l} ft, below the {m} ft needed, {o}.',
+    'Piste: die längste {s} Piste misst {l} ft, unter den nötigen {m} ft, {o}.',
+    'Pista: la pista {s} más larga mide {l} ft, por debajo de los {m} ft necesarios, {o}.'
+  ],
+  pilot: ['d’après votre fiche', 'according to your sheet', 'laut Ihrem Blatt', 'según su ficha'],
+  landing: ['d’après la distance d’atterrissage du catalogue', 'according to the catalogue’s landing distance',
+    'laut der Landestrecke des Katalogs',
+    'según la distancia de aterrizaje del catálogo'
+  ],
+  takeoff: ['d’après la distance de décollage du catalogue, faute de distance d’atterrissage',
+    'according to the catalogue’s take-off distance, for want of a landing distance',
+    'laut der Startstrecke des Katalogs, mangels Landestrecke',
+    'según la distancia de despegue del catálogo, a falta de distancia de aterrizaje'
+  ]
 };
 
 /** Le code du type d'une fiche (celui d'une fiche TYPE_<type> compris). */
@@ -82,10 +99,10 @@ export function withRunway(A, type, sheet) {
   return sheet;
 }
 
-/** SOG-0873 : la phrase du critère de piste avec l'origine catalogue de la longueur (voir l'en-tête) ; row et v : la phrase et les valeurs de l'écran. */
+/** SOG-0873 : la phrase du critère de piste avec l'origine de la longueur (voir l'en-tête) ; row et v : la phrase et les valeurs de l'écran. */
 export function withOrigin(c, sheet, tt, row, v) {
   const o = sheet?.minRunwayOrigin;
-  return (o === 'landing' || o === 'takeoff') && c?.k === 'rwy' && TX[c.code] ? tt(TX[c.code], {
+  return ['pilot', 'landing', 'takeoff'].includes(o) && c?.k === 'rwy' && TX[c.code] ? tt(TX[c.code], {
     ...v,
     o: tt(TX[o])
   }) : tt(row, v);

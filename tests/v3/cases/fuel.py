@@ -8324,8 +8324,10 @@ def f415(c):
 
 
 # SOG-0873: the base of the types for BN2T (a public type; the model name and the distances invented)
-_BN2T_DB = [['AircraftDB/aircraft_db.json', {'BN2T': {'description': 'L2T', 'model': 'Islander inventé'}}, 'document'],
-            ['AircraftDB/aircraft_perf.json', {'BN2T': {'landing': {'distanceM': 400}, 'takeoff': {'distanceM': 450}}}, 'document']]
+_BN2T_DB = [['AircraftDB/aircraft_db.json', {'BN2T': {'description': 'L2T', 'model': 'Islander inventé'},
+                                               'ZZT2': {'description': 'L2T', 'model': 'Bimoteur inventé'}}, 'document'],
+            ['AircraftDB/aircraft_perf.json', {'BN2T': {'landing': {'distanceM': 400}, 'takeoff': {'distanceM': 450}},
+                                               'ZZT2': {'takeoff': {'distanceM': 500}}}, 'document']]   # ZZT2: an invented type, take-off only
 
 
 @case('F417', 'SOG-0873: the minimum runway length known, the alternate never keeps « piste non vérifiée » — (1) a flight chosen by its type BEFORE its '
@@ -8353,10 +8355,16 @@ def f417(c):
     _prop_open(c, sheet=False, aircraft=ac, more=_BN2T_DB)
     m = propose('the catalogue')
     c.eq([m['head'], m['unchecked']], [0, 0], 'the length of the catalogue is a length: no head line, no « piste non vérifiée » (red before: both)', what='catalogue')
-    c.ok('il en faut 1 312, d’après la distance d’atterrissage du catalogue' in m['text'], m['text'][-400:],
-         'the runway criterion says the origin: « d’après la distance d’atterrissage du catalogue »', what='origin')
+    c.ok('il en faut 1 312 ft, d’après la distance d’atterrissage du catalogue.' in m['text'], m['text'][-400:],
+         'the runway criterion says the origin: « d’après la distance d’atterrissage du catalogue », in feet (the unit of the sheet\'s field)', what='origin')
     c.js(f"document.querySelector('{B}').scrollIntoView({{block: 'center'}})")
     c.shot('F417_standard_390_fr_catalogue.png')
+    # (1b) an invented type whose catalogue gives no landing distance: the take-off distance, 500 m = 1 640 ft, as a fallback, said so
+    _prop_open(c, sheet=False, aircraft={'type': 'ZZT2', 'sheetId': '', 'registration': 'F-XZZT'}, more=_BN2T_DB)
+    m = propose('the take-off fallback')
+    c.eq([m['head'], m['unchecked']], [0, 0], 'the take-off distance is a length too: no head line, no « piste non vérifiée »', what='take-off')
+    c.ok('il en faut 1 640 ft, d’après la distance de décollage du catalogue, faute de distance d’atterrissage.' in m['text'], m['text'][-400:],
+         'the origin said: « d’après la distance de décollage du catalogue, faute de distance d’atterrissage »', what='take-off origin')
     # (2) the sheet of BN2T created after the flight chose the type: 1476 m (4 842 ft) filled by the pilot
     sheet = {'id': 'BN2TX', 'name': 'Islander inventé', 'icao': 'BN2T', 'unit': 'kg', 'usableFuel': 500, 'cruise': {'tasKt': 140, 'fuelFlowPerHour': 90},
              'runwayType': 'HARD', 'minRunwayLengthFt': 4842}
@@ -8364,7 +8372,8 @@ def f417(c):
     m = propose('the sheet created since')
     c.eq([m['head'], m['unchecked']], [0, 0], 'the sheet of the type is read: no head line « Longueur de piste minimale absente », no row « piste non vérifiée » '
          '(red before: the flight named no sheet, the warning stayed)', what='sheet of the type')
-    c.ok('la fiche demande 4 842 ft' in m['text'], m['text'][-400:], 'the runway criterion of the chosen alternate says the length of the sheet', what='sheet length')
+    c.ok('il en faut 4 842 ft, d’après votre fiche.' in m['text'], m['text'][-400:], 'the runway criterion of the chosen alternate says the length of the sheet '
+         'and its origin, « d’après votre fiche »', what='sheet length')
     c.check_errors()
 
 

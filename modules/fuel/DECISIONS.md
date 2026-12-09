@@ -3063,10 +3063,13 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
 - **Done** (the ergonomist, 9 Dec: as soon as minRunway gives a value the warning goes at the next computation, whatever its origin, the line
   says the origin, no refresh delay): `currentSheet()` takes the sheet of the type when the flight names none (`NL.sheetOfType`), then
   `NL.withRunway` puts the length and its origin of `minRunway(type, sheet)` on the (cloned) sheet — the pilot's value, the catalogue landing,
-  the take-off as a fallback; `TYPE_` too. The runway criterion with a catalogue length says « d'après la distance d'atterrissage (de décollage)
-  du catalogue » (`NL.withOrigin`, French only, translation debt: `altn_nolen.js` TX `rwyOk`, `rwyShort`, `landing`, `takeoff`). Back to the
-  foreground, the sheets are read again and the screen redrawn (with the NAT reading of SOG-0413).
+  the take-off as a fallback; `TYPE_` too. The runway criterion says the origin, the ergonomist's words: « d'après votre fiche », « d'après la
+  distance d'atterrissage du catalogue », « d'après la distance de décollage du catalogue, faute de distance d'atterrissage » (`NL.withOrigin`,
+  `altn_nolen.js` TX; four languages, `rwyOk` and `rwyShort` being translated). The unit stays the foot: the sheet's editor shows « Longueur de
+  piste mini (ft) » (a value filled in metres is converted when it is written). Back to the foreground, the sheets are read again and the
+  screen redrawn (with the NAT reading of SOG-0413).
 - **Not saved**: the length of the catalogue lives on the computed copy of the sheet; nothing is written to the pilot's sheet.
 - **Case F417**: (1) no sheet, the catalogue's landing distance (400 m, invented) → no head line, no « piste non vérifiée », the origin said;
-  (2) a BN2T sheet created after the flight chose the type → its 4 842 ft read. Each part red alone on 6c07e0b9e. Not covered by a case: the
+  (1b) an invented type with a take-off distance only → the fallback, said so; (2) a BN2T sheet created after the flight chose the type → its
+  4 842 ft read, « d'après votre fiche ». Each part red alone on 6c07e0b9e. Not covered by a case: the
   reading on the return to the foreground (the bench has no second tab).
