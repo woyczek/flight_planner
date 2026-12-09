@@ -2897,8 +2897,8 @@ def k1583(c):
             def auto(o, cancelled):
                 calls.append(sorted(o))
                 page = {'page': 1, 'size': [420.0, 595.0], 'cal': cal}
-                if epoch_pages == 'understood':
-                    page['circuits'] = {'reading': 1, 'rows': [row], 'unread': []}
+                if epoch_pages in ('understood', 'understood8'):
+                    page['circuits'] = {'reading': 8 if epoch_pages == 'understood8' else 1, 'rows': [row], 'unread': []}
                 elif isinstance(epoch_pages, int):
                     page['epoch'] = epoch_pages
                 return {hv: [page]}, []
@@ -2911,6 +2911,10 @@ def k1583(c):
             d.close()
     st, ncalls, circ = run('understood')
     c.eq((st.get('circuitReading'), ncalls, circ.get('ok'), circ.get('reading'), len(circ.get('rows') or [])), (1, (1, 1), True, 1, 1), 'the epoch the child returned (1, understood) is stamped and read once; its circuit row is served', what='understood')
+    c.eq(circ.get('epoch'), 1, 'the answer to the page says the TRUE epoch of the read (1) in `epoch`, next to the `reading` of the form that the page compares to', what='epoch 1')
+    st, ncalls, circ = run('understood8')
+    c.eq((st.get('circuitReading'), ncalls, circ.get('ok'), circ.get('reading'), circ.get('epoch'), len(circ.get('rows') or [])), (8, (1, 1), True, 1, 8, 1),
+         'the epoch 8 of the re-delivered readers is understood: stamped 8 and read once; the answer keeps `reading: 1` (declared debt, SOG-0855) and says the true epoch in `epoch`: 8', what='epoch 8')
     st, ncalls, circ = run(2)
     c.eq((st.get('circuitReading'), st['auto'][0].get('epoch'), 'circuits' in st['auto'][0], st['auto'][0]['cal'] is not None, ncalls, circ),
          (2, 2, False, True, (1, 1), {'ok': False, 'reason': 'not-read'}),
