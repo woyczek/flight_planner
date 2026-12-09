@@ -379,16 +379,7 @@ export function createSheetsView(host) {
         const code = (b.dataset.do === 'newfor' ? b.closest('[data-type]')?.dataset.type || '' : await ctx.askText(tt(TX.typeCode), {
           value: ''
         }) || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-        if (!code || gone() || !body()) return;
-        const sb = F.simbriefRecordFor(code),
-          model = st.A?.record?.(code)?.model, // nom du modèle (base des types) : « EC-145 » plutôt que « EC45 »
-          np = sb ? F.profileFromSimbriefType(code, sb) : F.normalize({
-            id: code,
-            icao: code,
-            name: model && st.A.displayName ? st.A.displayName(model).split(' — ')[0] : code
-          });
-        np.id = uniqueId(np.id || code);
-        return review(null, F.normalize(np), {});
+        return newFor(code);
       }
       case 'edit':
         return editor(id);
@@ -1046,6 +1037,37 @@ export function createSheetsView(host) {
   /** Éditeur d'une fiche : champs par groupe (libellés traduits), table RPM (modifiable sur écran d'ordinateur),
    *  compléments, ChatGPT, exports ; sous chaque champ renseigné, son origine et sa date. draft : fiche en cours de saisie
    *  (ligne RPM ajoutée ou retirée), sinon celle de la base. */
+  /** « Créer la fiche » d'un type (le geste de la liste, « Nouvelle fiche », SOG-0872 l'adresse new=<type>) : la fiche préremplie du type
+   *  (SimBrief, sinon la base des types), montrée avant d'être écrite. */
+  function newFor(code) {
+    const F = SH();
+    if (!code || gone() || !body()) return;
+    const sb = F.simbriefRecordFor(code),
+      model = st.A?.record?.(code)?.model, // nom du modèle (base des types) : « EC-145 » plutôt que « EC45 »
+      np = sb ? F.profileFromSimbriefType(code, sb) : F.normalize({
+        id: code,
+        icao: code,
+        name: model && st.A.displayName ? st.A.displayName(model).split(' — ')[0] : code
+      });
+    np.id = uniqueId(np.id || code);
+    return review(null, F.normalize(np), {});
+  }
+  /** SOG-0872 : le champ demandé par l'adresse (st.focus) mis en vue dans l'éditeur dessiné : son groupe ouvert, le champ au centre et
+   *  focalisé ; une fois. */
+  function revealField(b) {
+    const f = st.focus;
+    st.focus = '';
+    const el = f ? [...b.querySelectorAll('[data-path]')].find(i => i.dataset.path === f) : null;
+    if (!el) return;
+    const d = el.closest('details');
+    if (d) d.open = true;
+    el.scrollIntoView({
+      block: 'center'
+    });
+    el.focus({
+      preventScroll: true
+    });
+  }
   async function editor(id, draft = null) {
     const F = SH(),
       raw = st.sheets.find(x => x.id === id);
@@ -1195,6 +1217,7 @@ export function createSheetsView(host) {
     ${nm ? `<p class="f-warn" data-rpmwarn>${esc(nm.h === null ? tt(TX.rpmNotMonotone, { a: nm.a, b: nm.b }) : tt(TX.rpmNotMonotoneAt, { a: nm.a, b: nm.b, h: nm.h }))}</p>` : ''}
     ${rpmTablesHtml()}
     <div class="f-row"><button type="button" class="primary" data-do="save">${esc(tt(TX.save))}</button><button type="button" data-do="lnm">${esc(tt(TX.exportLnm))}</button><button type="button" data-do="json">${esc(tt(TX.exportJson))}</button><button type="button" data-do="del">${esc(tt(TX.remove))}</button></div>`;
+    revealField(b); // SOG-0872
   }
   /** Fiche de l'éditeur avec les valeurs des champs (nombres lus, vides → null). */
   function readEditor(p, keepEmpty = false) {
@@ -1300,12 +1323,14 @@ export function createSheetsView(host) {
       st.batch.applied++;
       return proposeIncoming(st.queue || [], st.batch);
     }
+    // SOG-0872 : une fiche créée depuis l'adresse (un champ à mettre en vue) s'ouvre dans son éditeur
+    if (!before && st.focus && st.sheets.some(x => x.id === out.id)) return editor(out.id);
     return st.edit && st.sheets.some(x => x.id === st.edit.id) ? editor(st.edit.id) : drawList();
   }
 
   // ---------------------------------------------------------------- interface
   /** Dessine la liste, ou l'éditeur de la fiche id (la liste si elle n'existe pas) ; les fiches sont lues au premier appel. */
-  async function render(id) {
+  async function render(id, o = {}) {
     const my = ++st.seq;
     if (!body()) return;
     if (!st.loaded) {
@@ -1313,6 +1338,9 @@ export function createSheetsView(host) {
       await load();
       if (my !== st.seq || gone() || !body()) return;
     }
+    // SOG-0872 : le champ à mettre en vue (o.field) ; o.newType : la création de la fiche de ce type, préremplie
+    st.focus = o.field || '';
+    if (o.newType) return newFor(o.newType);
     if (id && st.sheets.some(x => x.id === id)) await editor(id);
     else drawList();
   }

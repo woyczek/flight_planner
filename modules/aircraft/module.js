@@ -250,10 +250,13 @@ export async function mount(el, ctx) {
   // une fiche demandée par l'adresse (prise une fois, retirée de l'adresse par le cadre) ouvre les Fiches sur son éditeur
   // et la vue demandée par l'entrée du cadre (SOG-0231 : ?view=fleet depuis Compagnie, ?view=sheets depuis Maintenance) : le module
   // n'en montre alors qu'une, sans la barre des deux vues ; sans elle (une ancienne adresse), comme avant
-  const q = ctx.consume?.('sheet', 'view') || {};
+  // SOG-0872 : `new=<type>` ouvre la création de la fiche du type (préremplie), `field=<chemin>` met ce champ de l'éditeur en vue
+  const q = ctx.consume?.('sheet', 'view', 'new', 'field') || {};
   s.openSheet = String(q.sheet || '').trim();
-  s.only = !s.openSheet && ['fleet', 'sheets'].includes(q.view) ? q.view : '';
-  s.view = s.openSheet ? 'sheets' : s.only || (ui?.view === 'sheets' ? 'sheets' : 'fleet');
+  s.openNew = String(q.new || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  s.openField = /^[A-Za-z][A-Za-z0-9.]{0,40}$/.test(String(q.field || '')) ? String(q.field) : '';
+  s.only = !s.openSheet && !s.openNew && ['fleet', 'sheets'].includes(q.view) ? q.view : '';
+  s.view = s.openSheet || s.openNew ? 'sheets' : s.only || (ui?.view === 'sheets' ? 'sheets' : 'fleet');
   // complétion du champ Type de l'éditeur : un choix écrit le code du type, puis rend au champ l'évènement input d'une frappe
   s.TS = createSuggestList({
     body: () => S === s ? s.el : null,
@@ -476,9 +479,13 @@ function draw(s) {
     title = s.only ? TX[s.only] : meta.title;
   s.el.innerHTML = `<style>${STYLE}${SHEETS_STYLE}</style><h1>${esc(s.tt(title))}</h1>${tabs}${s.view === 'sheets' ? '<div data-sheets></div>' : s.edit ? editorHtml(s) : s.sheet ? sheetHtml(s) : listHtml(s)}`;
   if (s.view === 'sheets') {
-    const id = s.openSheet;
-    s.openSheet = '';
-    s.sv.render(id);
+    const id = s.openSheet,
+      o = {
+        field: s.openField,
+        newType: s.openNew
+      };
+    s.openSheet = s.openNew = s.openField = '';
+    s.sv.render(id, o);
   } else if (s.edit) refreshEditor(s);
 }
 
