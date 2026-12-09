@@ -6,7 +6,7 @@
 //   · forModule(decl, { life }) → { info(), call, job, resume, current, read } : routes et préfixes de lecture déclarés seulement,
 //     tout le reste refusé sans appel ({ ok: false, status: 403, refused: true, route }) ; life (AbortSignal) : le
 //     démontage du module arrête les suivis de travaux en cours (le travail, lui, continue sur le lanceur : resume) ;
-//   · upload(route, fichier, { name, onProgress, signal }) : envoi d'un fichier (octets en corps) avec avancement et annulation (SOG-0199) ; refus d'un envoi : reason, message, expected, code, running (rien d'autre du corps) ;
+//   · upload(route, fichier, { name, source, onProgress, signal }) : envoi d'un fichier (octets en corps) avec avancement et annulation (SOG-0199) ; refus d'un envoi : reason, message, expected, code, running (rien d'autre du corps) ;
 //   · protocole des travaux longs, fixe : POST <route> corps → { job: id } ; GET <route>?id=… → { id, state ('running' |
 //     'done' | 'error' | 'cancelled'), step, done, total, unit, log, result } ; POST <route>/cancel { id } ; GET <route>
 //     sans id → le travail en cours ou le dernier ({ job: null } sans travail). Déclarer la route d'un travail (« regen/job »)
@@ -428,12 +428,14 @@ export function launcherClient({
       };
     }
     /** Envoie un fichier (Blob ou File, jusqu'à plusieurs Go : il part du disque, pas de la mémoire) à une route déclarée du lanceur, le corps étant ses octets
-     *  (POST, application/octet-stream) ; `name` : un indice du nom (en-tête X-SOG-Name, encodé, 200 caractères) ; onProgress(loaded, total) pendant l'envoi
+     *  (POST, application/octet-stream) ; `name` : un indice du nom (en-tête X-SOG-Name, encodé, 200 caractères) ; `source` : l'identifiant de la source dont la ligne a lancé le dépôt (en-tête X-SOG-Source, `[a-z0-9_-]{2,24}`, sinon aucun en-tête) —
+     *  il ne sert au lanceur qu'à choisir le refus (« forme de fichier non prise pour CE pays », SOG-0861) ; onProgress(loaded, total) pendant l'envoi
      *  (XMLHttpRequest : fetch n'a pas d'avancement d'envoi) ; signal : annule. Mêmes refus que call (route non déclarée : 403 sans appel) ; même forme de réponse
      *  — le JSON du lanceur (`{ ok: true, status, body }`), un refus `{ ok: false, status, route, message, reason? }`, `{ ok: false, offline: true }` si le réseau est
      *  coupé, `{ ok: false, aborted: true }` si le signal l'a arrêté. Jamais d'exception. */
     function upload(route, file, {
       name = '',
+      source = '',
       onProgress,
       signal
     } = {}) {
@@ -478,6 +480,8 @@ export function launcherClient({
         x.setRequestHeader('Content-Type', 'application/octet-stream');
         const hint = encodeURIComponent(String(name || '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200));
         if (hint) x.setRequestHeader('X-SOG-Name', hint);
+        if (typeof source === 'string' && /^[a-z0-9_-]{2,24}$/.test(source)) x.setRequestHeader('X-SOG-Source',
+          source); // SOG-0861 : même forme que le lanceur teste
         x.responseType = 'text';
         if (x.upload) x.upload.onprogress = e => {
           try {
