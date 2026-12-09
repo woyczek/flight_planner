@@ -1032,6 +1032,11 @@ export const TX = {
   },
   flChartSid: ['SID {r}— {n}', 'SID {r}— {n}', 'SID {r}— {n}', 'SID {r}— {n}'],
   flChartStar: ['STAR — {n}', 'STAR — {n}', 'STAR — {n}', 'STAR — {n}'],
+  // SOG-0843 « périmé » : une carte d'un cycle ancien, montrée et marquée ({w} : le mot procStale, {c} : la date du cycle) ; le sens dans l'infobulle
+  flChartCycle: ['{w} · cycle du {c}', '{w} · cycle of {c}', '{w} · Zyklus vom {c}', '{w} · ciclo del {c}'],
+  flChartOld: ['Carte d’un cycle antérieur au cycle en vigueur', 'Chart of a cycle earlier than the current one',
+    'Karte eines früheren Zyklus als des gültigen', 'Carta de un ciclo anterior al vigente'
+  ],
   flChartApp: ['Approche {n}', 'Approach {n}', 'Anflug {n}', 'Aproximación {n}'],
   followAidsPos: ['Les plus proches de votre position.', 'The nearest to your position.', 'Die nächsten zu Ihrer Position.',
     'Las más cercanas a su posición.'
