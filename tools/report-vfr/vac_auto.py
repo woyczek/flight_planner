@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy,hashlib,itertools,json,math,re,unicodedata
 from datetime import date
 from pathlib import Path
-from vac_source_contract import canonical,reader_parameters
+from vac_source_contract import canonical,reader_parameters,source_digest,source_metadata,source_cycle,reader_stamp
 from vac_parser import normalise,make_vertex,sample_path,stitch_occlusions,sync_routes
 
 def rgb(color):
@@ -251,7 +251,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=6
+CIRCUIT_READING=7
 CIRCUIT_RW=re.compile(r'(0[1-9]|[12][0-9]|3[0-6])([LRC]?)$')
 CIRCUIT_QFU=re.compile(r'([0-3][0-9]{2})[°º]$')
 
@@ -630,13 +630,7 @@ def circuit_runway_verdicts(pages,assessment):
 
 
 def circuit_source_sha(path):
-    digest=hashlib.sha256();size=0
-    with Path(path).open('rb') as stream:
-        for block in iter(lambda:stream.read(65536),b''):
-            size+=len(block)
-            if size>32*1024*1024:raise ValueError('automatic VAC source byte bound')
-            digest.update(block)
-    return digest.hexdigest()
+    return source_digest(path)
 
 
 def automatic_seed(entry):
@@ -682,10 +676,14 @@ def automatic_seed(entry):
         first='\n'.join(texts[:2]);alt=re.search(r'ALT\s+AD\s*:\s*(\d+)',first);fato=re.search(r'ALT\s+FATO\s*:\s*(\d+)',first)
         if alt:audit['sources'][kind]['terrainElevationFt']=int(alt[1])
         if fato:audit['sources'][kind]['fatoElevationFt']=int(fato[1])
-        audit['sources'][kind]['circuitAssessment']=circuit_assessment(pages,expected_pages,native_pages,digest,source.get('cycle'))
+        metadata=source_metadata(source,texts)
+        if metadata['sha256']!=digest:raise ValueError('VAC source changed during reading')
+        audit['sources'][kind]['source']=metadata
+        audit['sources'][kind]['circuitAssessment']=circuit_assessment(pages,expected_pages,native_pages,digest,metadata['cycle'])
         audit['sources'][kind]['runwayVerdicts']=circuit_runway_verdicts(pages,audit['sources'][kind]['circuitAssessment'])
         audit['candidateCount']+=sum(len(p['features'])for p in pages)
     audit['vac']={'runwayVerdicts':{kind:chart['runwayVerdicts'] for kind,chart in audit['sources'].items()},'circuitAssessments':{kind:chart['circuitAssessment'] for kind,chart in audit['sources'].items()},'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
+    audit['readerStamp']=reader_stamp('vac_auto',CIRCUIT_READING,[x['source'] for x in audit['sources'].values()])
     return canonical(audit)
 
 def extract_automatic(entry):
@@ -694,19 +692,29 @@ def extract_automatic(entry):
     audit=automatic_seed(entry);code=entry['icao'];a={'schema':2,'ad':code,'status':'candidate','label':'Extraction automatique, à relire',
         'analysis':{'status':'calculé','scope':'none','notes':['Sélections automatiques candidates ; pistes, sens et conditions non validés.']},
         'source':entry['sources'].get('VAC')or next(iter(entry['sources'].values())),'generatedAt':None,'points':[],'routes':[],'notes':[],
-        'vac':{'schemaVersion':'1.0','sources':entry['sources'],'charts':{},'circuits':[],'circuitCandidates':[],'terrainElevationFt':None,'fatoElevationFt':None,
+        'vac':{'schemaVersion':'1.0','sources':copy.deepcopy(entry['sources']),'charts':{},'circuits':[],'circuitCandidates':[],'terrainElevationFt':None,'fatoElevationFt':None,
             'extractionMode':'automatic_candidates','circuitReading':CIRCUIT_READING,'circuitAssessments':copy.deepcopy(audit['vac']['circuitAssessments']),'runwayVerdicts':copy.deepcopy(audit['vac']['runwayVerdicts']),'corrections':{'applied':0,'stale':[]},'quality':{'reviewRequired':True,'unresolvedMapPages':[]}}}
     for kind,chart in audit['sources'].items():
-        source=entry['sources'][kind];pages=[]
+        source=copy.deepcopy(chart['source']);pages=[]
+        a['vac']['sources'][kind]=source
         a['vac']['circuits'].extend(copy.deepcopy(chart['circuits']))
         # Some heliports have an AIP data chapter alongside their graphic VAC.
         # Its page numbers belong to that supplemental file, never to the map.
-        if source.get('supplements'):
+        if entry['sources'][kind].get('supplements'):
             from pypdf import PdfReader
-            for extra in source['supplements']:
-                for number,raw in enumerate(PdfReader(extra['file']).pages,1):
+            extras=[]
+            for extra in entry['sources'][kind]['supplements']:
+                metadata=source_metadata(extra);extra_texts=[]
+                extra_pdf=PdfReader(extra['file'])
+                if len(extra_pdf.pages)>MAX_CIRCUIT_ASSESSMENT_PAGES:raise ValueError('supplementary VAC page bound')
+                for number,raw in enumerate(extra_pdf.pages,1):
+                    extra_texts.append(normalise(raw.extract_text()or''))
                     a['notes'].append({'chartKind':kind,'page':number,'title':extra['name']+' · p.'+str(number),
-                        'sourceSupplement':True,'sourceFile':extra['file'],'sourceSha256':extra['sha256'],'text':normalise(raw.extract_text()or'')})
+                        'sourceSupplement':True,'sourceFile':extra['file'],'sha256':metadata['sha256'],'text':extra_texts[-1]})
+                after=source_metadata(extra,extra_texts)
+                if after['sha256']!=metadata['sha256']:raise ValueError('supplementary VAC changed during reading')
+                extras.append(after)
+            source['supplements']=extras
         texts=[p['text']for p in chart['pages']];a['points'].extend(extract_points(texts,code,kind))
         if chart['terrainElevationFt']is not None:a['vac']['terrainElevationFt']=chart['terrainElevationFt']
         if chart['fatoElevationFt']is not None:a['vac']['fatoElevationFt']=chart['fatoElevationFt']
@@ -723,5 +731,8 @@ def extract_automatic(entry):
             elif p['vectors']:a['vac']['quality']['unresolvedMapPages'].append({'chartKind':kind,'pdfPage':p['pdfPage'],'rawVectorCount':len(p['vectors']),'reason':'Graticule non résolu ; géométrie non positionnée.'})
         a['vac']['quality'].setdefault('circuitUnread',[]).extend({'chartKind':kind,'page':p['pdfPage'],'reasons':p['circuitUnread']} for p in chart['pages'] if p['circuitUnread'])
         a['vac']['charts'][kind]={'status':'automatic_candidate','source':source,'pages':pages,'notes':['Tracés détectés par couleur et épaisseur ; identité et restrictions à contrôler.'],'displayColor':'#181818'if kind=='VAC'else'#009c48'}
+    a['source']=a['vac']['sources'].get('VAC') or next(iter(a['vac']['sources'].values()))
+    all_sources=[s for source in a['vac']['sources'].values() for s in [source,*source.get('supplements',[])]]
+    a['readerStamp']=reader_stamp('vac_auto',CIRCUIT_READING,all_sources)
     sync_routes(a)
     return canonical(a)

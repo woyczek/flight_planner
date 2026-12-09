@@ -3,9 +3,9 @@ from __future__ import annotations
 import argparse, copy, hashlib, json, logging, math, re
 from datetime import datetime, timezone
 from pathlib import Path
-from vac_source_contract import canonical,reader_parameters
+from vac_source_contract import canonical,reader_parameters,source_metadata,reader_stamp
 
-VERSION = '0.2.3'
+VERSION = '0.2.4'
 AD_CODE_PATTERN = r'(?:[A-Z0-9]{4}|LF\d{3})'
 DEFAULT_SOURCE = r'C:\Users\mojan\synologydrive\DOCS\Flight\Charts\VAC'
 DEFAULT_OUTPUT = r'E:\DEFA\data\sia\vac'
@@ -164,16 +164,24 @@ def extract_one(entry, seeds, legacy_dir, assets=None):
     entry=reader_parameters(entry);seeds=canonical(seeds)
     code=entry['icao']; out={'schema':2,'ad':code,'status':'candidate','label':'Extrait des cartes locales, à vérifier',
         'analysis':{'status':'interprété','scope':'partial','notes':[]},'source':None,'generatedAt':None,
-        'points':[],'routes':[],'notes':[],'vac':{'schemaVersion':'1.0','parserVersion':VERSION,'sources':entry['sources'],
+        'points':[],'routes':[],'notes':[],'vac':{'schemaVersion':'1.0','parserVersion':VERSION,'sources':copy.deepcopy(entry['sources']),
         'charts':{},'terrainElevationFt':None,'fatoElevationFt':None,'circuits':[], 'corrections':{'applied':0,'stale':[]}}}
     # legacy_dir is a compatibility argument only, never a source of facts.
-    for kind,source in entry['sources'].items():
+    provenance=[]
+    for kind,parameter_source in entry['sources'].items():
+        source=source_metadata(parameter_source)
+        source['supplements']=[source_metadata(extra) for extra in parameter_source.get('supplements',[])]
+        provenance.extend([source,*source['supplements']])
+        out['vac']['sources'][kind]=source
         seed=seeds['aerodromes'].get(code,{}).get(kind)
         if not seed: continue
         if source['sha256']!=seed['sourceSha256']:
             out['vac']['charts'][kind]={'status':'stale_review','reason':'Empreinte différente : relecture nécessaire','source':source}
             continue
         pdf=PdfReader(source['file']); pages=[normalise(p.extract_text() or '') for p in pdf.pages]
+        after=source_metadata(parameter_source,pages)
+        if after['sha256']!=source['sha256']:raise ValueError('reviewed VAC source changed during reading')
+        source.update(cycle=after['cycle'],cycleStatus=after['cycleStatus'])
         found=extract_points(pages,code,kind)
         # VAC points retain the IDs of the existing schema, VACH IDs stay distinct.
         bycode={p['code']:p for p in out['points'] if p.get('chartKind','VAC')==kind}
@@ -182,7 +190,7 @@ def extract_one(entry, seeds, legacy_dir, assets=None):
         for p in seed.get('publishedPoints',[]):
             out['points']=[q for q in out['points'] if not(q['code']==p['code'] and q.get('chartKind','VAC')==kind)]
             out['points'].append({**p,'id':f'{code}:{kind}:{p["code"]}','chartKind':kind,'origin':'published','status':'transcribed_from_local_source'})
-        if not out['source'] or kind=='VAC': out['source']={**source,'cycle':None}
+        if not out['source'] or kind=='VAC': out['source']=source
         alt=re.search(r'ALT\s+AD\s*:\s*(\d+)',pages[0])
         if alt: out['vac']['terrainElevationFt']=int(alt[1])
         fato=re.search(r'ALT\s+FATO\s*:\s*(\d+)',pages[0])
@@ -232,6 +240,7 @@ def extract_one(entry, seeds, legacy_dir, assets=None):
                     page['features'].append(feature)
         out['vac']['circuits'].extend([{**c,'chartKind':kind,'sourceSha256':source['sha256']} for c in seed.get('circuits',[])])
         out['vac'].setdefault('procedureSequences',[]).extend(copy.deepcopy(seed.get('procedureSequences',[])))
+    out['readerStamp']=reader_stamp('vac_parser.reviewed',VERSION,provenance)
     sync_routes(out)
     return canonical(out)
 

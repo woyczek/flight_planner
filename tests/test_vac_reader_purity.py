@@ -52,4 +52,21 @@ class SourceOrdering(unittest.TestCase):
   with tempfile.TemporaryDirectory() as name:
    root=pathlib.Path(name);p,entry,seeds=source_setup(root);extra=root/'with-arp.pdf';v=fixture();v['extraLines']=['LAT: 23 10 20 N LONG: 030 20 30 E'];extra.write_bytes(invented_pdf(v));entry['sources']['VAC']={'file':str(extra)};entry['sources']['VACH']={'file':str(p)};audit=A.automatic_seed(entry);self.assertIsNotNone(audit['sources']['VAC']['arp']);self.assertIsNone(audit['sources']['VACH']['arp'])
 
+class Provenance(unittest.TestCase):
+ def test_reader_stamp_has_actual_hash_schema_version_and_printed_cycle(self):
+  with tempfile.TemporaryDirectory() as name:
+   root=pathlib.Path(name);p,entry,seeds=source_setup(root);v=fixture();v['extraLines']=['AIRAC EFFECTIVE 2030-01-03'];p.write_bytes(invented_pdf(v));entry['sources']['VAC'].update(sha256=V.sha(p),cycle='2031-02-28');seeds['aerodromes']['ZZZZ']['VAC']['sourceSha256']=V.sha(p)
+   for out in (A.automatic_seed(entry),A.extract_automatic(entry),V.extract_one(entry,seeds,root/'legacy')):
+    stamp=out['readerStamp'];self.assertEqual(stamp['schema'],1);self.assertEqual(len(stamp['sources']),1);self.assertEqual(stamp['sources'][0],{'sha256':V.sha(p),'cycle':'2030-01-03','cycleStatus':'read'});self.assertTrue(stamp['reader']['version'])
+ def test_caller_cycle_is_not_a_source_cycle(self):
+  with tempfile.TemporaryDirectory() as name:
+   root=pathlib.Path(name);p,entry,seeds=source_setup(root);entry['sources']['VAC']['cycle']='2030-01-03';out=A.extract_automatic(entry);self.assertIsNone(out['readerStamp']['sources'][0]['cycle']);self.assertIsNone(out['source']['cycle']);self.assertIsNone(out['vac']['circuitAssessments']['VAC']['cycle'])
+ def test_every_read_supplement_is_hashed_and_wrong_digest_refuses(self):
+  with tempfile.TemporaryDirectory() as name:
+   root=pathlib.Path(name);p,entry,seeds=source_setup(root);extra=root/'extra.pdf';v=fixture();v['extraLines']=['AIRAC EFFECTIVE 2030-02-28'];extra.write_bytes(invented_pdf(v));entry['sources']['VAC']['supplements']=[{'file':str(extra),'name':'extra.pdf'}];out=A.extract_automatic(entry);self.assertEqual({s['sha256'] for s in out['readerStamp']['sources']},{V.sha(p),V.sha(extra)});notes=[n for n in out['notes'] if n.get('sourceSupplement')];self.assertTrue(notes);self.assertTrue(all(n['sha256']==V.sha(extra) and n['page']==1 for n in notes));entry['sources']['VAC']['supplements'][0]['sha256']='0'*64
+   with self.assertRaisesRegex(ValueError,'digest'):A.extract_automatic(entry)
+ def test_ambiguous_or_invalid_printed_cycle_stays_unknown(self):
+  from vac_source_contract import source_cycle
+  self.assertEqual(source_cycle(['AIRAC EFFECTIVE 2030-01-03\nAIRAC EFFECTIVE 2030-02-28']),(None,'conflict'));self.assertEqual(source_cycle(['AIRAC EFFECTIVE 2030-02-31']),(None,'unread'));self.assertEqual(source_cycle(['AMDT 2030-01-03']),(None,'unread'))
+
 if __name__=='__main__':unittest.main()
