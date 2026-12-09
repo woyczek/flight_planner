@@ -17179,3 +17179,25 @@ def l258(c):
     c.wait(300)
     c.shot(f'L258_stopped_{c.width}_{lang}.png')   # the head and two lines: the country that failed and the one not reached
     c.check_errors()
+
+
+@case('L259', 'Données: the line of Procédures says WHY a State is to do when the launcher says `reader-changed` or `base-came` (SOG-0864, AeroDB 463a7e153): « à faire — France : le lecteur a changé ; États-Unis : la base du cycle est arrivée depuis », in four languages', 'L',
+      tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='SOG-0864 (the ergonomist, 9 Dec 2026: the words of the two closed codes): `proc/status` says by State `stale` with `reader-changed` (procedures built by an older reader or without a stamp) or `base-came` (the eAIP built before the SIA base of the cycle arrived); the page dropped them and said « à faire » without a reason. Needs AeroDB 463a7e153 in the tree for the launcher stub to be believed')
+def l259(c):
+    lang = c.lang
+    SS = lambda k: _trow(k, lang, after='  ss: {')
+    setstate = {
+        'proc': {'ok': True, 'cycle': '2026-10-29', 'states': {'LF': {'state': 'stale', 'reasons': [{'code': 'reader-changed', 'count': 12, 'expected': 40}]},
+                                                                 'K': {'state': 'stale', 'reasons': [{'code': 'base-came', 'count': 5, 'expected': 5}]}}},
+        'vfr': {'ok': True, 'cycle': '2026-10-29', 'state': 'up-to-date', 'reasons': [], 'cached': {'have': 454, 'expected': 454, 'remaining': 0}, 'built': {'total': 454, 'atCycle': 454, 'older': 0, 'unknown': 0}},
+        'aircraft': {'ok': True, 'state': 'up-to-date', 'reasons': [], 'files': {'db': True, 'perf': True}, 'published': 'same'}}
+    _l102_open(c, extra_verbs=['proc/status', 'vfr/status', 'aircraft/status', 'proc/fetch', 'proc/build', 'vfr/fetch', 'vfr/build', 'aircraft/fetch', 'aircraft/build'], setstate=setstate)
+    c.until("!!document.querySelector('details.d-fold [data-fold-why=reader-changed]')", timeout=15000, what='the line of Procédures says why')
+    pr = c.js("(e => e ? [e.dataset.foldState, e.dataset.foldWhy || '', e.textContent.replace(/\s+/g, ' ').trim()] : null)(document.querySelector('[data-body] > details.f-group[data-group=proc] .d-fstate'))")
+    todo = _trow('dsTodo', lang, after='    dsTodo:')
+    lf = tx('modules/data/model_sets.js', 'LF', lang, after='export const BULK_NAMES')
+    us = tx('modules/data/model_sets.js', 'K', lang, after='export const BULK_NAMES')
+    c.eq([pr[0], pr[1], norm(pr[2])], ['todo', 'reader-changed', norm(todo.replace('{w}', f'{lf} : {SS("reader-changed")} ; {us} : {SS("base-came")}'))],
+         'Procédures: to do, with the two reasons in words, each under the name of its State (never the code)', what='proc line')
+    c.check_errors()

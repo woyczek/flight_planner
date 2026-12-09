@@ -4237,6 +4237,12 @@ export const TX = {
     'ead-per-aerodrome': ['un terrain à la fois (EAD)', 'one aerodrome at a time (EAD)', 'ein Flugplatz nach dem anderen (EAD)',
       'un aeródromo a la vez (EAD)'
     ],
+    // SOG-0864 (AeroDB 463a7e153, les mots de l’ergonome) : la raison d’un État « à faire » dont les procédures sont d’un lecteur plus ancien, ou ont été construites avant l’arrivée de la base du cycle
+    'reader-changed': ['le lecteur a changé', 'the reader has changed', 'der Leser hat sich geändert', 'el lector ha cambiado'],
+    'base-came': ['la base du cycle est arrivée depuis', 'the base of the cycle has arrived since',
+      'die Basis des Zyklus ist seitdem eingetroffen',
+      'la base del ciclo ha llegado desde entonces'
+    ],
     'no-source': ['pas de source', 'no source', 'keine Quelle', 'sin fuente'],
     partial: ['incomplet : {n} sur {of}', 'incomplete: {n} of {of}', 'unvollständig: {n} von {of}', 'incompleto: {n} de {of}'],
     'unknown-cycle': ['cycle inconnu pour {n} (à refaire)', 'cycle unknown for {n} (redo)', 'Zyklus für {n} unbekannt (neu erstellen)',

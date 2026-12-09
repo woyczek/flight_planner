@@ -11,7 +11,9 @@ export const SET_STATE_VERBS = Object.freeze({
 const STATES = ['up-to-date', 'stale', 'missing', 'n/a'];
 /** Les codes de raison que la page sait dire, par jeu (liste fermée du contrat) ; un autre code est écarté. */
 const CODES = Object.freeze({
-  proc: ['older-than-cycle', 'not-fetched', 'not-built', 'ead-per-aerodrome', 'no-source', 'held-older'],
+  proc: ['older-than-cycle', 'not-fetched', 'not-built', 'ead-per-aerodrome', 'no-source', 'held-older', 'reader-changed',
+    'base-came'
+  ], // reader-changed, base-came (SOG-0864, AeroDB 463a7e153) : des procédures construites par un lecteur plus ancien ; l'eAIP construite avant l'arrivée de la base SIA du cycle
   vfr: ['partial', 'older-than-cycle', 'unknown-cycle', 'no-base', 'not-fetched', 'not-built'],
   aircraft: ['no-db', 'fleet-types-missing']
 });
