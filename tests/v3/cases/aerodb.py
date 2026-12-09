@@ -4514,6 +4514,32 @@ def k1558(c):
     c.check_errors()
 
 
+@case('K1559', "AeroDB.chartOriginal (SOG-0843 lot 4): the refusal of the route is read by pieces and the read stops at 4 KB — a long body is refused without being read whole; a short one "
+      "still gives its closed code", 'K', tags=('aerodb',), phone=False,
+      rule="SOG-0843 lot 4 (Sécurisation's nit, the relay, 9 Dec 2026: « refusal() lit res.text() en entier avant de couper à 4 Ko : lis par getReader et arrête-toi à 4 Ko »)")
+def k1559(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '../chart_original.js'; s.onload = ok; s.onerror = ko; document.head.append(s); });
+      const sha = 'a'.repeat(64);
+      const answer = (status, chunks) => {
+        let pulled = 0;
+        const body = new ReadableStream({ pull(ctl) { if (pulled >= chunks.length) return ctl.close(); ctl.enqueue(new TextEncoder().encode(chunks[pulled++])); } }, { highWaterMark: 0 });
+        return { res: new Response(body, { status, headers: { 'Content-Type': 'application/json' } }), pulled: () => pulled };
+      };
+      const env = a => ({ here: true, lan: false, bound: () => 100, get: async () => a.res });
+      const long = answer(403, ['{"error":"' + 'x'.repeat(1000)].concat(Array.from({ length: 40 }, () => 'y'.repeat(1000))));
+      const longR = await window.AeroDBChartOriginal.get(sha, 1, {}, env(long));
+      const short = answer(503, ['{"error":', '"busy"}']);
+      const shortR = await window.AeroDBChartOriginal.get(sha, 1, {}, env(short));
+      return { longR, longPulled: long.pulled(), shortR };
+    }""")
+    c.eq(r['longR'], {'ok': False, 'error': 'refused'}, 'a refusal of 41 KB: refused (403), its code not read', what='long refusal')
+    c.le(r['longPulled'], 6, 'the read of the long refusal stops near 4 KB: at most 6 pieces of 1 KB pulled, never the 41', what='pieces pulled')
+    c.eq(r['shortR'], {'ok': False, 'error': 'busy'}, 'a short refusal in two pieces still gives its closed code', what='short refusal')
+    c.check_errors()
+
+
 def _ground_job():
     """Le jeu « ground » du lanceur (tools/regen/ground.py), chargé à part pour que l'essai remplace son GET (aucun appel réel à Overpass dans la noreg) ; le socle avec les verbes chargés."""
     import importlib.util
