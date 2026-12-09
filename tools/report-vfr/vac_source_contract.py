@@ -1,4 +1,9 @@
-"""Pure normalization of explicit VAC reader source parameters."""
+"""Pure VAC source-identity and parameter helpers.
+READS: explicitly supplied original PDF bytes for hashing; parameters and page text.
+WRITES: none; returns JSON metadata only.
+PRODUCT FAMILY (assembler only): data/sia/vac/<ICAO>.json
+No product data, previous reading, network or host-clock input.
+"""
 import json,re
 from pathlib import Path
 

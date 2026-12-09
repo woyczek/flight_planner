@@ -1,4 +1,9 @@
-"""Conservative automatic candidates for local SIA PDFs; no per-AD vector IDs."""
+"""Pure automatic VAC source reader; no per-AD vector IDs.
+READS: explicitly supplied published VAC/VACH PDF files and interpretation parameters.
+WRITES: none; returns JSON facts only.
+PRODUCT FAMILY (assembler only): data/sia/vac/<ICAO>.json
+No product, previous reading, base threshold, network or host-clock input.
+"""
 from __future__ import annotations
 import copy,hashlib,itertools,json,math,re,unicodedata
 from datetime import date

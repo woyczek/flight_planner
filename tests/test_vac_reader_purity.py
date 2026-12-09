@@ -105,4 +105,30 @@ class ReaderDoesNotWrite(unittest.TestCase):
    with patch('builtins.open',guarded),patch.object(pathlib.Path,'open',pathguarded):out=vac_reviewed.read(entry,seeds)
    self.assertEqual(out['readerStamp']['reader'],{'name':'vac_parser.reviewed','version':V.VERSION})
 
+class StaticReaderDeclarations(unittest.TestCase):
+ def test_header_declares_the_literal_family_and_no_writes(self):
+  import ast
+  folder=pathlib.Path(__file__).resolve().parents[1]/'tools/report-vfr'
+  for name in ('vac_auto.py','vac_reviewed.py','vac_source_contract.py'):
+   header=ast.get_docstring(ast.parse((folder/name).read_text(encoding='utf-8')));self.assertIn('READS:',header);self.assertIn('WRITES: none;',header);self.assertIn('data/sia/vac/<ICAO>.json',header)
+ def test_each_reader_and_schema_version_has_one_definition(self):
+  import ast
+  folder=pathlib.Path(__file__).resolve().parents[1]/'tools/report-vfr'
+  for name,target in (('vac_auto.py','CIRCUIT_READING'),('vac_parser.py','VERSION'),('vac_source_contract.py','SOURCE_STAMP_SCHEMA')):
+   tree=ast.parse((folder/name).read_text(encoding='utf-8'));found=[n for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id==target for t in n.targets)];self.assertEqual(len(found),1)
+
+class SourceContractBounds(unittest.TestCase):
+ def test_parameters_and_supplements_at_exact_limit_and_next(self):
+  from vac_source_contract import reader_parameters
+  entry={'icao':'ZZZZ','sources':{'VAC':{'file':'invented.pdf','padding':''}}};size=len(json.dumps(reader_parameters(entry),ensure_ascii=False));entry['sources']['VAC']['padding']='x'*(200000-size);reader_parameters(entry);entry['sources']['VAC']['padding']+='x'
+  with self.assertRaises(ValueError):reader_parameters(entry)
+  entry={'icao':'ZZZZ','sources':{'VAC':{'file':'invented.pdf','supplements':[{'file':f'invented-{i}.pdf'} for i in range(16)]}}};reader_parameters(entry);entry['sources']['VAC']['supplements'].append({'file':'invented-17.pdf'})
+  with self.assertRaises(ValueError):reader_parameters(entry)
+ def test_printed_cycle_search_at_page_text_and_total_limits(self):
+  from vac_source_contract import source_cycle
+  line='AIRAC EFFECTIVE 2030-01-03';text='x'*(200000-len(line)-1)+'\n'+line;self.assertEqual(source_cycle([text]),('2030-01-03','read'));self.assertEqual(source_cycle([text+'x']),(None,'unread'));pages=[text]+['x'*200000]*9;self.assertEqual(source_cycle(pages),('2030-01-03','read'));self.assertEqual(source_cycle(pages+['x']),(None,'unread'));self.assertEqual(source_cycle(['']*1999+[line]),('2030-01-03','read'));self.assertEqual(source_cycle(['']*2000+[line]),(None,'unread'))
+ def test_printed_cycle_line_at_500_and_one_more(self):
+  from vac_source_contract import source_cycle
+  line='AIRAC EFFECTIVE 2030-01-03';line+=' '*(500-len(line));self.assertEqual(source_cycle([line]),('2030-01-03','read'));self.assertEqual(source_cycle([line+' ']),(None,'unread'))
+
 if __name__=='__main__':unittest.main()

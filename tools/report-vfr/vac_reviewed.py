@@ -1,4 +1,9 @@
-"""Pure reviewed VAC source reading; no product input or file output."""
+"""Pure reviewed VAC source reader.
+READS: explicitly supplied published VAC/VACH PDF files and review parameters.
+WRITES: none; returns JSON facts only.
+PRODUCT FAMILY (assembler only): data/sia/vac/<ICAO>.json
+No legacy/product input, preview output, network or host-clock input.
+"""
 import copy,math,re
 from vac_source_contract import canonical,reader_parameters,source_metadata,reader_stamp
 from vac_parser import VERSION,normalise,extract_points,sample_path,calibration_xy,make_vertex,stitch_occlusions,make_direction_arrows,sync_routes

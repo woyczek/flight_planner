@@ -1,5 +1,14 @@
 # eAIP reader roadmap and session handoff
 
+## Mandatory session and source-reader guard
+
+Before every writing iteration reread origin/v3:frame/aerodb/SPEC.md and origin/v3:tests/v3/fixtures/procedure_readers/README.md; read and maintain this roadmap and the country ledger. Rebase on origin/v3 before delivery. Use invented tests only, no noreg/browser run for this author lot. Retained originals/replay proofs stay under data/local and are reused before any explicitly requested refresh. No active installation or push; commits only after all implementation/checks, one discovered defect per commit.
+
+Readers accept supplied published sources and parameters, return deterministic JSON, and never read AeroDB/products, their own prior output or another persisted reader result. The assembler alone performs base consistency and source compilation. Complete caches bind actual source SHA256, single reader version/schema and canonical parameters; no fact merge. Source cycle is read in the original, otherwise unknown. Every source output has a common stamp and a literal input/output-family header. Keep the three invented byte-identity checks (two replays; previous product present/absent; base present/absent). Do not mark an unimplemented/failed detector as source absence.
+
+Current VAC purity scope: source-only automatic reader, separate pure reviewed reader, no legacy fact import, no reader preview writes, no host clock, canonical source ordering, printed-cycle provenance and exact whole-result cache keys. Operational assembly reports remain outside reader facts. The retained 14-AD reference list still requires wider native-family and absence qualification; it is not a nationwide coverage certificate. Other reader families must be audited by this same rule before their next delivery.
+
+
 ## Reader purity guard — no base feedback
 
 The source-only VAC reader no longer consumes procedure files or normalized thresholds. It preserves positioned published observations and leaves runway/base matching and complete absence qualification to the post-reader assembler. The earlier 11/14 procedure-table audit is external historical evidence, not reader coverage or a permitted input. No country stage advances; production absence remains unqualified. Subsequent purity corrections must remain separate per defect and retain the three invented disk-state/replay checks.
@@ -7,7 +16,7 @@ The source-only VAC reader no longer consumes procedure files or normalized thre
 
 ## Per-runway VAC verdicts and exact thresholds
 
-The automatic reader now exposes the five closed verdicts and six closed doubt reasons per runway. Existing fork-hand indications remain intact. Four native/text detector reports are retained, with invented positive/negative pairs. The exact threshold input is the selected procedure-cycle runway table, not aerodromes.json; approximate RWnn fallbacks are excluded. The real local check found exact tables for 11/14 reference ADs; LFLJ, LFLE and LFMX lack a file for 2026-11-26. No second XML threshold store or AeroDB adapter is installed.
+The automatic reader exposes closed source observations and assembler-pending doubts per observed runway direction. Existing fork-hand indications remain intact. Four native/text detector reports are retained, with invented positive/negative pairs. Threshold/base consistency is exclusively an assembler task; no procedure-cycle table or approximate fallback may enter a source reader. The real local check found exact tables for 11/14 reference ADs; LFLJ, LFLE and LFMX lack a file for 2026-11-26. No second XML threshold store or AeroDB adapter is installed.
 
 Absence remains **unqualified**, including LFPB: retained VAC source cycles, complete measured-family qualification and supported source-map threshold matching still need proof. The production compiler intentionally leaves referenceProtocol unset; never enable it from a caller boolean, a fabricated-only case or an AD whitelist. Current direction rows are doubts with their failed proofs. No country completion stage advances.
 

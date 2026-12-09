@@ -1,4 +1,11 @@
-"""Traceable local VAC/VACH extraction. No circuit closure or inferred route reversal."""
+"""Post-reader VAC assembler and compatibility/geometry helpers.
+READS: explicit original PDFs and review parameters; exact keyed whole-result cache
+at data/sia/vac/base/<ICAO>.json; assembly corrections at
+ data/sia/vac/corrections/<ICAO>.json; operational inventory at data/sia/vac/index.json.
+WRITES: data/sia/vac/ (one product family, including base cache, previews and job reports).
+Source interpretation is delegated to the pure vac_auto and vac_reviewed readers.
+No previous product is imported into a source reading or copied into same-family history.
+"""
 from __future__ import annotations
 import argparse, copy, hashlib, json, logging, math, re
 from datetime import datetime, timezone
