@@ -506,7 +506,8 @@ ctx.reportProblem({ kind: 'bug', title: 'Warning contradicts the quote', text: '
 
 - `text` is required (a call without text does nothing and returns `false`); `kind` (`bug`, `regression`, `ergonomics`, `performance`, `request`), `title`, `airfield` (an ICAO code of four letters) and `screen` (one of the screens Signaler knows; by default the module that calls) are optional. The call returns `true` when the screen opens.
 - **The text never goes through the address.** The frame keeps the seed in memory (bounded, taken **once**, valid one minute) and opens `#signaler?draft=1`: the address only says « open the draft ». The Signaler screen takes the seed, cleans it (the same cleaning as a typed text: hidden characters, bounds of 80 and 5000 signs) and puts it into its **fields as values** (never as HTML): the pilot **reads it and changes it**, it is saved as a draft like a typing, and **nothing leaves without the pilot's « Send »**. The origin screen is the one named (or the module that called) and shows on the « Noted » line; the airfield is the first line of the text (« Airfield: LFRN »), so that the pilot sees it, keeps it or removes it, and the report format does not change.
-- A draft already begun is kept: the proposed text is added below it (and the screen says so); the kind and the title of the pilot stay.
+- A draft already begun is kept: the proposed text is added below it (and a floating notification says so); the kind and the title of the pilot stay.
+- **A caller never puts a token or a local path in `text`** (nor in `title`): the pilot reads the text, but he can send it without thinking about it. Put what the pilot needs to describe the problem (the screen, the state, the figures shown), never a key, a token, a file path of the device or a link carrying one.
 - Case A478.
 
 ## 7. What a module must not do
