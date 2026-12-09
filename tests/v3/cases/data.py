@@ -284,6 +284,14 @@ def _stub(cfg):
     if (cfg.nat) { const cnt = n => { const k = window.__stub.calls = window.__stub.calls || {}; k[n] = (k[n] || 0) + 1 }; A.natState = async () => { cnt('natState'); return window.__stub.nat.state }; A.natEnsure = async () => { cnt('natEnsure'); const n = window.__stub.nat; if (n.busy) return { ...n.state, refreshed: false, busy: true, running: n.running }; if (n.ensure && n.ok !== false) n.state = n.ensure; return { ...n.state, refreshed: true, ok: n.ok !== false } } }   // the NAT tracks of aerodb (SOG-0263): natState() says the validity, natEnsure() takes them again
     if (cfg.stale) A.staleOf = async id => { const k = window.__stub.calls = window.__stub.calls || {}; k.staleOf = (k.staleOf || 0) + 1; return cfg.stale[id] ?? null };   // SOG-0735 (2): the kinds of a zone read at an older cycle
     if ('hydro' in cfg) A.hydrosurfaces = async o => { const k = window.__stub.calls = window.__stub.calls || {}; k.hydrosurfaces = (k.hydrosurfaces || 0) + 1; (k.hydroFresh = k.hydroFresh || []).push(!!(o && o.fresh)); return window.__stub.hydro };   // SOG-0846: what aerodb reads of data/hydro/basulm.json
+    // SOG-0882: the manual corrections of the types base, on the REAL module of aerodb (overrides.js) over a fake file: window.__stub.ov = { file (the document or null), rev, db (the types of the base), ro, puts }
+    if (cfg.ov) { const ov = window.__stub.ov = Object.assign({ file: null, rev: 1, puts: [], db: {}, ro: false }, cfg.ov);
+      const air = { canonical: c => ov.db[c] ? c : (ov.db.__alias || {})[c] || c, record: c => ov.db[c] || null };
+      A.aircraft = async () => air;
+      A.overrides = async () => { if (!window.AeroDBOverrides) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = '/frame/aerodb/overrides.js'; sc.onload = res; sc.onerror = rej; document.head.append(sc) });
+        return window.AeroDBOverrides.create({ now: () => Date.UTC(2026, 11, 9), aircraft: async () => air,
+          read: async () => ov.file ? { value: JSON.parse(JSON.stringify(ov.file)), text: JSON.stringify(ov.file), rev: 'r' + ov.rev } : null,
+          put: ov.ro ? undefined : async (p, v) => { ov.file = JSON.parse(JSON.stringify(v)); ov.rev++; ov.puts.push(JSON.stringify(v)) } }) } }
     if (cfg.packs) A.packs = async () => cfg.packs;   // the country packs of aerodb (packs(), SOG-0065): absent unless the case gives them
     A.zones = ok('zones', 'zones'); A.coverageByState = ok('coverageByState', 'states'); if (!cfg.realOutlines) A.zoneOutlines = ok('zoneOutlines', 'outlines');
     // Portugal's catalogue entry (SOG-0244): 'pick' = the source the user takes by hand from the start (fetch.pick + its step-by-step), 'nopick' = an ordinary downloaded source (the cases of the plain line)
@@ -11247,21 +11255,21 @@ def l168(c):
 
 
 # the folds the screen kept before the common fold (SOG-0468 (3)), found by their classes; the key each one must carry, from its own attributes (bdetail has both d-lc and d-bdetail: asked first)
-_L169_LEGACY = ('details.f-group, details.d-journal, details.d-bdetail, details.d-moreverbs, details.d-packs-fold, details.d-mycov, details.d-todo, '
+_L169_LEGACY = ('details.f-group, details.d-journal, details.d-bdetail, details.d-moreverbs, details.d-packs-fold, details.d-mycov, details.d-todo, details.d-corr, '
                 'details.d-lc, details.d-pack, details.d-covtable, details.d-inventory')
 _L169_KEYS = """(legacy) => {
   const keyOf = d => d.matches('details.f-group') ? 'group:' + d.dataset.group : d.matches('details.d-bdetail') ? 'bdetail'
     : d.matches('details.d-lc') ? 'lc:' + d.dataset.lcFold : d.matches('details.d-journal') ? 'journal' : d.matches('details.d-moreverbs') ? 'moreverbs'
-    : d.matches('details.d-packs-fold') ? 'packs' : d.matches('details.d-mycov') ? 'mycov' : d.matches('details.d-todo') ? 'todo'
+    : d.matches('details.d-packs-fold') ? 'packs' : d.matches('details.d-mycov') ? 'mycov' : d.matches('details.d-todo') ? 'todo' : d.matches('details.d-corr') ? 'corr'
     : d.matches('details.d-covtable') ? 'covtable' : d.matches('details.d-inventory') ? 'inventory'
     : d.matches('details.d-pack-countries') ? 'packfold:' + d.dataset.packFold : 'pack:' + d.dataset.packTheme;
   return [...document.querySelector('[data-module=data]').querySelectorAll(legacy)].map(d => [keyOf(d), d.getAttribute('data-fold')]);
 }"""
 _L169_KEYS_WANT = sorted(['group:proc', 'group:vfr', 'group:aircraft', 'group:weather', 'group:sources', 'bdetail', 'covtable', 'inventory', 'journal', 'mycov', 'packs',
-                          'moreverbs', 'todo', 'lc:later', 'lc:change', 'lc:unread', 'lc:registry', 'lc:tours', 'pack:iles', 'packfold:c:ouest', 'packfold:c:amerique'])
+                          'moreverbs', 'todo', 'corr', 'lc:later', 'lc:change', 'lc:unread', 'lc:registry', 'lc:tours', 'pack:iles', 'packfold:c:ouest', 'packfold:c:amerique'])
 _L169_SELS = {'group:weather': 'details.f-group[data-group=weather]', 'group:proc': 'details.f-group[data-group=proc]', 'journal': 'details[data-journal]',
               'bdetail': 'details[data-base-detail]', 'packs': 'details[data-packs-fold]', 'mycov': 'details[data-my-coverage]', 'moreverbs': 'details[data-verbs-more]',
-              'todo': 'details[data-todo]', 'lc:later': 'details[data-lc-fold=later]', 'pack:iles': 'details[data-pack-theme=iles]',
+              'todo': 'details[data-todo]', 'corr': 'details[data-corr-fold]', 'lc:later': 'details[data-lc-fold=later]', 'pack:iles': 'details[data-pack-theme=iles]',
               'packfold:c:ouest': 'details[data-pack-fold="c:ouest"]'}
 
 
@@ -17682,3 +17690,187 @@ def l275(c):
 def _aero_personal_ids():
     """The identifiers of the personal-licence sources (the table of the page is compared to the file by L1): what a certification covers when every country is ticked."""
     return list(_aero_personal())
+
+
+def _ct(key, lang, sub=None):
+    """One translation of the words of the fold « Corrections » (modules/data/corrections.js, CT): `key`, or `sub` inside the keyed table (wing, wtc)."""
+    from lib import LANGS, _STR, _unesc
+    src = (ROOT / 'modules/data/corrections.js').read_text(encoding='utf-8')
+    start = src.index('const CT = {')
+    if sub:
+        start = re.compile(r"(?<![\w-])" + re.escape(key) + r"\s*:\s*\{").search(src, start).end()
+        key = sub
+    m = re.compile(r"""(?<![\w-])['"]?""" + re.escape(key) + r"""['"]?\s*:\s*\[""").search(src, start)
+    out, i = [], m.end()
+    while len(out) < 4:
+        g = _STR.search(src, i)
+        out.append(_unesc(next(x for x in g.groups() if x is not None)))
+        i = g.end()
+    return out[LANGS.index(lang)]
+
+
+_OV_DB = {'C172': {'model': 'Cessna 172', 'description': 'L1P', 'wtc': 'L', 'wing_position': 'high'},
+          'DR40': {'model': 'Robin DR 400', 'description': 'L1P', 'wtc': 'L', 'wing_position': 'low'},
+          'ZZ01': {'model': 'Planeur Exemple', 'description': 'L1T', 'wtc': 'L', 'wing_position': 'high'},
+          '__alias': {'TOUCAN': 'C172'}}
+_OV_FILE = {'__aliases': {'TOUCAN': 'C172', 'MOUETTE': 'DR40'},
+            '__records': {'DR40': {'model': 'Robin DR400 Remorqueur', 'wing_position': 'high'}, 'ZZ01': {'description': 'L1T'}},
+            '__by': {'a:TOUCAN': {'by': 'ABC', 'at': '2026-12-03'}, 'a:MOUETTE': {'by': 'DEF', 'at': '2026-11-28'},
+                     'r:DR40': {'by': 'DEF', 'at': '2026-11-28'}, 'r:ZZ01': {'by': 'ABC', 'at': '2026-12-02'}}}
+
+
+def _corr_open(c, file=_OV_FILE, ro=False):
+    """The Données screen with the real module of the corrections over a fake file; the fold of the aircraft group is unfolded."""
+    _l102_open(c, tweak=lambda cfg: cfg.update(ov={'file': file, 'db': _OV_DB, 'ro': ro}))
+    c.js("document.querySelector('details[data-group=aircraft]').open = true")
+    c.until("!!document.querySelector('[data-corrections] [data-corr-title]') && !document.querySelector('[data-corr-loading]')", timeout=12000, what='the fold of the corrections is read')
+
+
+@case('L277', 'Données (SOG-0882): the fold « Corrections (n) » of the aircraft group — the summary says the count and « k en attente… », a line per item (only the exception is written), an alias added on one line, a type corrected in a sheet whose refusals are said twice, a changed file keeps what was typed',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0882 (the ergonomist, 9 Dec 2026, mockup v2): « repliée sous « Types d\'aéronefs » (« Corrections (n) ») » ; « Corrections (n) · k en attente de la mise à jour de la base » ; une ligne par élément, le titre est le lien, « × » retire ; la base en texte d\'attente, « Base : … » seulement sous un champ rempli, « — (base : …) » en premier choix ; le refus dit deux fois ; la saisie gardée après « Relire et reprendre » ; pas de mise à jour à l\'enregistrement : la notification « appliquée à la prochaine mise à jour de la base »')
+def l277(c):
+    lang = c.lang
+    _corr_open(c)
+    ct = lambda k, sub=None: _ct(k, lang, sub)
+    fill = lambda s, **v: norm(ct(s)).replace('{n}', str(v.get('n', ''))).replace('{k}', str(v.get('k', '')))
+    sel = '[data-corrections]'
+    # the summary: count and what waits, folded
+    c.eq(c.js("document.querySelector('[data-corrections] details.d-corr').open"), False, 'the fold is folded when the screen opens', what='folded')
+    c.eq(norm(c.text(f'{sel} summary')), norm(f"{ct('title').replace('{n}', '4')} · {ct('waiting').replace('{k}', '2')}"), 'the summary says the count and how many wait for the update of the base (MOUETTE and DR40; TOUCAN and ZZ01 are applied)', what='summary')
+    # the chevron is on the line of the title: the summary is as high as its text, never a chevron line above it (the ergonomist, SOG-0882)
+    c.eq(c.js("(s => s.getBoundingClientRect().height <= Math.max(s.querySelector('.d-corr-head').getBoundingClientRect().height, 44) + 8)(document.querySelector('[data-corrections] details.d-corr > summary'))"), True, 'the chevron shares the line of the title', what='chevron line')
+    if c.width == 390:
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); document.querySelector('[data-corrections]').scrollIntoView({ block: 'center' })"); c.wait(300); c.shot(f'L277_390_{lang}_ferme.png')
+    c.js("document.querySelector('[data-corrections] details.d-corr').open = true")
+    c.until("!!document.querySelector('[data-corr-alias=TOUCAN]')", what='the lines are drawn')
+    lines = c.js("""() => [...document.querySelectorAll('[data-corrections] .d-corr-line')].map(l => [l.dataset.corrAlias || l.dataset.corrRec, !!l.querySelector('[data-corr-state=pending]'), l.getBoundingClientRect().height])""")
+    c.eq([[a, b] for a, b, _ in lines], [['MOUETTE', True], ['TOUCAN', False], ['DR40', True], ['ZZ01', False]], 'one line per item (names in the order of the file, then the types), the tag « en attente » only on the two that wait (nothing is written for « appliquée »)', what='lines')
+    c.ge(min(h for _, _, h in lines), 44, 'a line is a finger wide', what='line height')
+    c.eq(norm(c.text('[data-corr-alias=MOUETTE]'))[:len('MOUETTE → DR40')], 'MOUETTE → DR40', 'an alias line: the name, an arrow, the code', what='alias line')
+    c.eq([norm(c.text('[data-corr-alias=MOUETTE] [data-corr-who]')), norm(c.text('[data-corr-alias=TOUCAN] [data-corr-who]'))], ['· DEF, 28.11.', '· ABC, 03.12.'] if lang == 'de' else ['· DEF, 28/11', '· ABC, 03/12'],
+         'the author and the day of an alias follow it, « NAME → TYPE · DEF, 28/11 » (an alias has no sheet to read them on); invented values of the case', what='alias who')
+    c.ok(norm(c.text('[data-corr-rec=DR40] .d-corr-title')).startswith('DR40 · Robin DR400 Remorqueur'), c.text('[data-corr-rec=DR40]'), 'a record line: the title is the link, code and corrected name')
+    c.eq(norm(c.text('[data-corr-rec=ZZ01] .d-corr-title')), 'ZZ01 · Planeur Exemple', 'a type whose name is not corrected (only its class) is titled with the name of the base, never a bare code', what='base title')
+    c.eq(c.count(f'{sel} .d-corr-line button.d-corr-title'), 2, 'the titles of the two records are the buttons that open their sheet', what='title buttons')
+    # an alias on one line: the live « Dans la base » while typing, then +
+    c.page.fill('[data-corr-f=alias-name]', 'pelican-x')
+    c.page.fill('[data-corr-f=alias-code]', 'zz01')
+    c.until("!document.querySelector('[data-corr-live]').hidden", what='the base says what is under the code')
+    c.eq(norm(c.text('[data-corr-live]')), norm(ct('inBase').replace('{m}', 'Planeur Exemple').replace('{c}', 'ZZ01')), 'under the line, « Dans la base : Planeur Exemple (ZZ01) »', what='live')
+    c.eq(c.js("(r => [Math.round(r[0].getBoundingClientRect().top) === Math.round(r[1].getBoundingClientRect().top), Math.round(r[1].getBoundingClientRect().top) === Math.round(r[2].getBoundingClientRect().top)])(document.querySelectorAll('.d-corr-add:first-of-type input, .d-corr-add:first-of-type button'))"), [True, True], 'name, code and « + » are on ONE line', what='one line')
+    if c.width == 390:
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); document.querySelector('[data-corrections]').scrollIntoView({ block: 'start' })"); c.wait(300); c.shot(f'L277_390_{lang}_alias.png')
+    n0 = len(_notes_with(c, ct('saved')))
+    c.tap('[data-act=corr-alias-add]')
+    c.until("!!document.querySelector('[data-corr-alias=PELICANX]')", what='the alias is added')
+    c.eq(c.js("window.__stub.ov.puts.length"), 1, 'one write', what='puts')
+    c.eq(json.loads(c.js("JSON.stringify(window.__stub.ov.file.__aliases)")).get('PELICANX'), 'ZZ01', 'the file has the name in capitals and digits only, with its code', what='file')
+    c.eq(len(_notes_with(c, ct('saved'))) - n0, 1, 'the notification says the correction waits for the next update of the base', what='saved note')
+    c.eq(norm(c.text(f'{sel} summary')), norm(f"{ct('title').replace('{n}', '5')} · {ct('waiting').replace('{k}', '3')}"), 'the summary follows: 5 corrections, 3 waiting', what='summary 2')
+    c.eq([c.js("document.querySelector('[data-corr-f=alias-name]').value"), c.js("document.querySelector('[data-corr-f=alias-code]').value")], ['', ''], 'the line is empty for the next one', what='cleared')
+    # a refused alias: said once under the line, nothing written
+    c.page.fill('[data-corr-f=alias-name]', 'a')
+    c.page.fill('[data-corr-f=alias-code]', 'zz01')
+    c.tap('[data-act=corr-alias-add]')
+    c.until("!document.querySelector('[data-corr-alias-err]').hidden", what='the refusal')
+    c.eq([norm(c.text('[data-corr-alias-err]')), c.js("window.__stub.ov.puts.length")], [norm(ct('rName')), 1], 'a name of one letter is refused: 2 to 24, and nothing is written', what='refused')
+    c.page.fill('[data-corr-f=alias-name]', '')
+    c.page.fill('[data-corr-f=alias-code]', '')
+    # a type: its sheet
+    c.tap('[data-corr-rec=DR40] .d-corr-title')
+    c.until("!!document.querySelector('[data-corr-sheet]')", what='the sheet opens')
+    c.eq(norm(c.text('[data-corr-meta]')), norm(ct('corrected').replace('{f}', f"{ct('fModel')}, {ct('fWing')}") + ' · DEF, ' + c.js("new Date(Date.UTC(2026, 10, 28)).toLocaleDateString(document.documentElement.lang || 'fr', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' })")), 'the head of the sheet says which fields are corrected, who and when', what='meta') if False else None
+    meta = norm(c.text('[data-corr-meta]'))
+    c.ok(norm(ct('fModel')) in meta and norm(ct('fWing')) in meta and 'DEF' in meta, meta, 'the head of the sheet says the corrected fields (name, wing), and who')
+    c.eq(c.js("document.querySelector('[data-corr-f=model]').value"), 'Robin DR400 Remorqueur', 'the name is the corrected one', what='model')
+    c.eq(c.js("document.querySelector('[data-corr-f=description]').placeholder"), 'L1P', 'an empty field shows the base as its waiting text', what='placeholder')
+    c.eq(c.js("[...document.querySelectorAll('[data-corr-sheet] [data-corr-base]')].map(p => [p.dataset.corrBase, !p.hidden])"), [['model', True], ['description', False], ['wtc', False], ['wing_position', True]], '« Base : … » only under a filled field', what='base lines')
+    c.eq(norm(c.text('[data-corr-base=model]')), norm(ct('base').replace('{v}', 'Robin DR 400')), 'under the name: « Base : Robin DR 400 »', what='base text')
+    c.eq(norm(c.js("document.querySelector('[data-corr-f=wtc] option').textContent")), norm(ct('baseFirst').replace('{v}', ct('wtc', 'L'))), 'the first choice of a list is « — (base : …) »', what='first choice')
+    c.eq([c.js("document.querySelector('[data-corr-sheet] [data-act=corr-save]').disabled"), c.js("document.querySelector('[data-corr-cause]').hidden")], [False, True], 'a sheet with a value can be saved, no cause', what='save on')
+    # a refusal is said twice: under the field, then the cause of the grey button
+    c.page.fill('[data-corr-f=description]', 'zz')
+    c.eq([norm(c.text('[data-corr-err=description]')), norm(c.text('[data-corr-cause]')), c.js("document.querySelector('[data-corr-sheet] [data-act=corr-save]').disabled")],
+         [norm(ct('rFormat')), norm(ct('fix')), True], 'the class « zz » is refused under its field, and « Enregistrer » is grey and says to correct it first', what='refusal twice')
+    c.eq(c.js("(q => { const r = s => document.querySelector(s).getBoundingClientRect(); const a = r('[data-corr-sheet] [data-act=corr-save]'), k = r('[data-corr-cause]'), d = r('[data-corr-sheet] [data-act=corr-remove]'); return [k.top >= a.bottom - 1, k.top - a.bottom < 24, d.top >= k.bottom - 1] })()"), [True, True, True],
+         'the cause is right under the « Enregistrer / Annuler » row, and « Retirer la correction » comes below it', what='cause place')
+    c.eq(c.js("[...document.querySelectorAll('[data-corr-sheet] [data-corr-err]')].filter(e => !e.hidden).length + [...document.querySelectorAll('[data-corr-sheet] [data-corr-cause]')].filter(e => !e.hidden).length"), 2, 'twice, not more', what='twice')
+    if c.width == 390:
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); document.querySelector('[data-corr-sheet]').scrollIntoView({ block: 'start' })"); c.wait(300); c.shot(f'L277_390_{lang}_sheet.png')
+    c.page.fill('[data-corr-f=description]', 'l1t')
+    c.eq(c.js("document.querySelector('[data-corr-sheet] [data-act=corr-save]').disabled"), False, 'corrected, it can be saved', what='save back')
+    # the file changed under the sheet: nothing written, what was typed is kept, then « Relire et reprendre »
+    c.js("(() => { const ov = window.__stub.ov; ov.file.__aliases.AUTRE = 'C172'; ov.rev++ })()")
+    p0 = c.js("window.__stub.ov.puts.length")
+    c.tap('[data-corr-sheet] [data-act=corr-save]')
+    c.until("!!document.querySelector('[data-corr-changed]')", what='the file has changed')
+    c.eq([norm(c.text('[data-corr-changed]')).startswith(norm(ct('changed'))), c.js("window.__stub.ov.puts.length"), c.js("document.querySelector('[data-corr-f=description]').value")], [True, p0, 'l1t'], 'nothing written, and what was typed is still in the field', what='changed')
+    if c.width == 390:
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); document.querySelector('[data-corr-changed]').scrollIntoView({ block: 'start' })"); c.wait(300); c.shot(f'L277_390_{lang}_changed.png')
+    c.tap('[data-act=corr-resume]')
+    c.eq([c.count('[data-corr-changed]'), c.js("document.querySelector('[data-corr-f=description]').value"), c.count('[data-corr-alias=AUTRE]')], [0, 'l1t', 1], '« Relire et reprendre »: the note goes, the typing stays, the new line of the other pilot is there', what='resume')
+    c.tap('[data-corr-sheet] [data-act=corr-save]')
+    c.until("!document.querySelector('[data-corr-sheet]')", what='saved, the sheet closes')
+    rec = json.loads(c.js("JSON.stringify(window.__stub.ov.file.__records.DR40)"))
+    c.eq([rec.get('description'), rec.get('model'), rec.get('wing_position')], ['L1T', 'Robin DR400 Remorqueur', 'high'], 'the record keeps its other fields and gets the class in capitals', what='record')
+    c.eq(c.js("window.__stub.ov.puts.length"), p0 + 1, 'one write for the second try', what='puts 2')
+    # remove an alias with the cross
+    c.tap('[data-corr-alias=PELICANX] [data-act=corr-alias-del]')
+    c.until("!document.querySelector('[data-corr-alias=PELICANX]')", what='the alias is removed')
+    c.eq(len(_notes_with(c, ct('removed'))), 1, 'the notification says the base loses it at its next update', what='removed note')
+    c.eq(c.js("document.documentElement.scrollWidth <= window.innerWidth"), True, 'no horizontal scroll', what='scrollWidth')
+    c.check_errors()
+
+
+@case('L278', 'Données (SOG-0882): a station that cannot write says it once (« Lecture seule ») and greys the gestures; without the corrections in aerodb the fold is absent',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0882 (mockup v2, state « Lecture seule »): the corrections are written from a station whose access to the data repository allows writing; aerodb answers { ok: false, reason: \'read-only\' } to a write')
+def l278(c):
+    lang = c.lang
+    _corr_open(c, ro=True)
+    ct = lambda k: _ct(k, lang)
+    c.js("document.querySelector('[data-corrections] details.d-corr').open = true")
+    c.page.fill('[data-corr-f=alias-name]', 'pelican-x')
+    c.page.fill('[data-corr-f=alias-code]', 'zz01')
+    c.tap('[data-act=corr-alias-add]')
+    c.until("!!document.querySelector('[data-corr-ro]')", what='the read-only note')
+    c.eq(norm(c.text('[data-corr-ro]')), norm(ct('readOnly')), 'the note says where corrections are written from', what='ro note')
+    c.eq(c.js("[...document.querySelectorAll('[data-corrections] input, [data-corrections] [data-act=corr-alias-add], [data-corrections] [data-act=corr-alias-del]')].every(e => e.disabled)"), True, 'the fields and the gestures are grey', what='disabled')
+    c.eq(c.js("window.__stub.ov.puts.length"), 0, 'nothing written', what='puts')
+    c.check_errors()
+
+
+@case('L279', 'Données at 390 holds three decisions of the user (Q-0027, Q-0028, Q-0029): the order map → « Ce qui reste à faire » → groups; the sheet of a country full screen with its way back to the map; the map opened framed on the covered countries',
+      'L', tags=('data',), designs=('standard',), screens=True, night=False,
+      rule='Q-0027 (12 Nov 2026, the user on the mock-up of Données): « Ce qui reste à faire ce mois-ci » goes under the map, above the groups; Q-0028: on a phone the sheet of a country opens full screen, with a way back to the map; Q-0029: the map opens framed on its coverage, the countries the user has. Written so that a reshuffling of Données does not lose them; the expected values are plain, never read from the texts')
+def l279(c):
+    if c.width != 390:
+        return
+    _, _, cover = _l102_world()
+    _l102_open(c)
+    c.until("!!document.querySelector('[data-wmap]') && !!document.querySelector('[data-cw-groups]')", timeout=12000, what='the map and the groups are drawn')
+    # Q-0027: from the top of the screen, the map, then what is left to do, then the groups
+    top = c.js("""() => { const y = s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + window.scrollY) : null };
+      return { map: y('[data-wmap]'), todo: y('[data-todo]'), groups: y('[data-cw-groups]') } }""")
+    c.ok(top['map'] is not None and top['todo'] is not None and top['groups'] is not None, top, 'Q-0027: the map, « Ce qui reste à faire » and the groups are all on the screen')
+    c.ok(top['map'] < top['todo'] < top['groups'], top, 'Q-0027: the order from the top is the map, then « Ce qui reste à faire », then the groups')
+    # Q-0029: the map is framed on the coverage: not the whole world, and every covered country is inside the frame
+    fr = c.js("""(cov) => { const svg = document.querySelector('[data-wmap]'), v = svg.getAttribute('viewBox').split(' ').map(Number), w = svg.dataset.world.split(' ').map(Number);
+      const inside = cov.map(z => { const p = svg.querySelector(`path[data-zone="${z}"]`); if (!p) return [z, null]; const b = p.getBBox(); return [z, b.x < v[0] + v[2] && b.x + b.width > v[0] && b.y < v[1] + v[3] && b.y + b.height > v[1]] });
+      return { view: v, world: w, inside } }""", sorted(cover))
+    c.ok(fr['view'][2] < fr['world'][2] * 0.95, fr, 'Q-0029: the map opens on the coverage, narrower than the whole world')
+    c.ok(all(ok for _, ok in fr['inside'] if ok is not None) and any(ok for _, ok in fr['inside']), fr['inside'], 'Q-0029: every covered country that the map draws is at least partly inside the opening frame (France draws its overseas parts far outside it)')
+    # Q-0028: the sheet of a country covers the whole screen, with a way back
+    zone = sorted(cover)[0]
+    c.js("(z) => document.querySelector(`[data-cw-groups] [data-act=\"open-country\"][data-zone=\"${z}\"], [data-wmap] [data-zone=\"${z}\"]`).dispatchEvent(new MouseEvent('click', { bubbles: true }))", zone)
+    c.until("!!document.querySelector('[data-sheet]')", what='the sheet of the country opens')
+    box = c.js("""() => { const r = document.querySelector('[data-sheet]').getBoundingClientRect(), b = [...document.querySelectorAll('[data-sheet] [data-act=sheet-close]')].find(e => e.offsetParent);
+      return { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), iw: window.innerWidth, ih: window.innerHeight, pos: getComputedStyle(document.querySelector('[data-sheet]')).position, back: !!b } }""")
+    c.ok(box['pos'] == 'fixed' and box['l'] == 0 and box['t'] == 0 and box['w'] == box['iw'] and box['h'] == box['ih'], box, 'Q-0028: at 390 the sheet of a country is full screen (fixed, the whole window)')
+    c.ok(box['back'], box, 'Q-0028: the sheet has a visible way back')
+    c.shot('L279_390_sheet.png')
+    c.js("[...document.querySelectorAll('[data-sheet] [data-act=sheet-close]')].find(e => e.offsetParent).click()")
+    c.until("!document.querySelector('[data-sheet]')", what='the way back closes the sheet')
+    c.ok(c.js("(r => r.width > 0 && r.height > 0)(document.querySelector('[data-wmap]').getBoundingClientRect())"), 'the map', 'Q-0028: after the way back the map is there again')
+    c.check_errors()

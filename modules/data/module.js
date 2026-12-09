@@ -18,6 +18,14 @@ import {
   wireFolds
 } from '../../frame/lib/fold.js';
 import {
+  CORR_STYLE,
+  corrChanged,
+  corrClick,
+  corrInput,
+  corrKey,
+  corrToggle
+} from './corrections.js';
+import {
   keepScroll
 } from '../../frame/lib/dom.js'; // un rendu ne bouge ni le défilement ni la frappe
 import {
@@ -209,6 +217,7 @@ export {
 /** aerodb annonce un changement avec { coverage: true } (la table de couverture a bougé) : la liste des États est redemandée, et
  *  elle seule est redessinée (un changement en rafale est regroupé en un seul rappel). */
 function onAerodbChange(e) {
+  corrChanged(); // la vue des corrections lue est périmée (SOG-0882)
   if (!e?.coverage || !S) return;
   clearTimeout(S.again);
   S.again = setTimeout(async () => {
@@ -241,6 +250,7 @@ function opOf(v) {
 }
 /** Retient le groupe touché en dernier (le « ? » du cadre ouvre l'aide au paragraphe du groupe ouvert), puis le geste d'un bouton. */
 function onClick(e) {
+  if (corrClick(e)) return; // le pli « Corrections (n) » du jeu Aéronefs (corrections.js)
   const xp = e.target.closest?.(
     '[data-act="xplane-save"], [data-act="xplane-clear"]'); // « Enregistrer » et « Effacer » du dossier d'X-Plane (xplane.js)
   if (xp) return xp.disabled ? undefined : xplaneGesture(xp.dataset.act);
@@ -429,6 +439,7 @@ function onZoneOut(e) {
 }
 /** « Échap » vide la sélection de pays de la carte, puis referme la fiche d'un pays. */
 function onKey(e) {
+  if (corrKey(e)) return;
   if (e.key === 'Enter' && !e.isComposing && e.target?.matches?.(
       '[data-xplane-path]')) { // la touche Entrée dans le champ du dossier d'X-Plane : « Enregistrer »
     e.preventDefault();
@@ -522,6 +533,7 @@ async function setCertified(want) {
 /** Une case des panneaux (zone, source sous licence personnelle, État des procédures) change : le choix est retenu, le panneau redessiné
  *  (les sources proposées suivent les zones cochées). */
 function onChange(e) {
+  if (e.target instanceof HTMLSelectElement && corrInput(e)) return;
   const t = e.target;
   if (t instanceof HTMLSelectElement && t.matches('[data-add-zone]')) return t.value && addZone(t.value);
   if (t instanceof HTMLInputElement && t.dataset.packCov) return togglePackZone(t.dataset.packCov, t.checked, t.closest('[data-pack]')
@@ -556,6 +568,7 @@ function onChange(e) {
 /** Le champ des types OACI est tapé : le texte est retenu (sans redessin : la frappe n'est pas dérangée) et l'avertissement des codes refusés
  *  disparaît ; le bouton reste actif, le refus se fait au geste. */
 function onInput(e) {
+  if (corrInput(e)) return;
   const t = e.target;
   if (!(t instanceof HTMLInputElement) || t.dataset.f !== 'codes') return;
   S.codes = t.value;
@@ -599,6 +612,7 @@ const FOLD_EFFECT = {
     if (open) openCovTable(); // le tableau se lit à l'ouverture, une fois (SOG-0174)
     else closeCovTable(); // fermé : la prochaine ouverture relit
   },
+  corr: (id, open) => corrToggle(open), // le pli « Corrections (n) » (SOG-0882) : relu à l'ouverture
   inventory: (id, open) => {
     if (open) openInventory(); // l'inventaire se lit à l'ouverture, une fois
     else S.inventory = null; // fermé : la prochaine ouverture relit (une lecture ratée peut être refaite)
@@ -714,7 +728,7 @@ export async function mount(el, ctx) {
   ) { // « #data?registry=1 » (le lien de l'écran des aéronefs : « Le déposer dans Données ») : le pli du registre français s'ouvre et vient dans la vue
     S.cw.lc.reveal = 'registry';
   }
-  el.innerHTML = `<style>${STYLE}${CW_STYLE}${TODO_STYLE}${LATER_STYLE}</style><h1>${esc(tt(TX.title))}</h1><div data-body></div>`;
+  el.innerHTML = `<style>${STYLE}${CW_STYLE}${TODO_STYLE}${LATER_STYLE}${CORR_STYLE}</style><h1>${esc(tt(TX.title))}</h1><div data-body></div>`;
   // titre : sur un téléphone l'en-tête du cadre porte celui du module (ctx.titled) ; le h1 reste alors pour les lecteurs
   // d'écran seulement (f-sr), et suit « frame-titled » (frame/INTEGRATION.md § 6)
   S.srTitle = () => el.querySelector(':scope > h1')?.classList.toggle('f-sr', !!ctx.titled);

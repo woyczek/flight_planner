@@ -2,6 +2,9 @@
 // Ne lance aucune opération et ne dessine pas les panneaux de jeux (panels.js).
 import * as M from './model.js';
 import {
+  corrAfterDraw
+} from './corrections.js';
+import {
   watchHatch
 } from './hatch.js';
 import {
@@ -417,6 +420,7 @@ function render() {
   attachMaps(); // les panneaux sont neufs : les cartes MapLibre reprennent la place de leur emplacement
   watchHatch(); // la carte des pays est neuve : ses hachures reprennent leur pas en pixels (SOG-0842)
   afterDraw(); // les procédures par pays (la hachure) et, fiche ouverte, la liste du cycle : lues une fois
+  corrAfterDraw(); // le pli « Corrections (n) » : le nombre de son résumé est lu une fois (SOG-0882)
 }
 /** En-tête, UNE ligne : le cycle AIRAC en vigueur avec ses dates et le prochain, puis le lanceur du poste (la maquette n'a qu'un titre et sa barre ; ces trois lignes doublaient l'en-tête, elles tiennent en une). */
 function headHtml() {
