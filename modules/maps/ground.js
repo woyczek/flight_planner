@@ -29,6 +29,9 @@ import {
   stripMarks
 } from '../../frame/lib/text.js';
 import {
+  oppositeRunway
+} from '../../frame/lib/wind.js';
+import {
   runwaysOf,
   runwayVector,
   runwayPoint,
@@ -323,6 +326,132 @@ const stroke = (c, pts, w, col) => {
   for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
   c.stroke();
 };
+// SOG-0857 (l'ergonome : « la piste disparaît sous le contraste des twy ») : sur un terrain la PISTE est l'élément le plus fort à tout zoom, la voie vient après, le parking en dernier. Les voies sont fines et pâles ;
+// la piste est une bande d'un seuil à l'autre, large (30 m réels, bornée à 7..16 px), de l'encre du design (clair la nuit), liserée du fond et à axe pointillé inversé
+export const TWY_PX = 1.4,
+  TWY_ALPHA = .5,
+  RWY_M = 30,
+  RWY_PX_MIN = 7,
+  RWY_PX_MAX = 16,
+  RWY_HALO_PX = 4;
+export const twyColor = dark => dark ? `rgba(225,225,225,${TWY_ALPHA})` : `rgba(60,60,60,${TWY_ALPHA})`;
+export const rwyInk = dark => dark ? '#ffffff' : '#111111';
+const rwId = r => String(r?.id ?? '').trim().toUpperCase().replace(/^RW/, '');
+/** Les bandes de piste des terrains `icaos` : une par paire de seuils connus (la piste et sa piste opposée dans S.runways), { a, b, wpx } en coordonnées de la vue (toC : (lat, lon) → { x, y }) ; une piste sans sa piste opposée n'a pas de bande
+ *  (son vecteur de seuil reste). La largeur est 30 m réels, bornée à 7..16 px : plus étroite elle disparaît de loin, plus large elle écrase la voie qui la longe. */
+export function runwayStrips(icaos, toC) {
+  const out = [];
+  for (const icao of icaos) {
+    const list = (S.runways?.get(String(icao || '').toUpperCase()) || []).filter(r => Number.isFinite(+r?.lat) && Number.isFinite(+r
+      ?.lon) && rwId(r));
+    for (const r of list) {
+      const o = list.find(x => rwId(x) === oppositeRunway(rwId(r)));
+      if (!o || rwId(r) > rwId(o)) continue;
+      const a = toC(+r.lat, +r.lon),
+        b = toC(+o.lat, +o.lon),
+        dm = Math.hypot((+o.lon - +r.lon) * 111320 * Math.cos(+r.lat * Math.PI / 180), (+o.lat - +r.lat) * 111200),
+        px = Math.hypot(b.x - a.x, b.y - a.y);
+      if (px > 1 && dm > 1) out.push({
+        a,
+        b,
+        wpx: Math.max(RWY_PX_MIN, Math.min(RWY_PX_MAX, RWY_M / (dm / px)))
+      });
+    }
+  }
+  return out;
+}
+/** Dessine les bandes (extrémités plates : le numéro de piste, derrière le seuil, reste entier). */
+export function paintStrips(c, strips, dark, halo, behind = false) {
+  if (!strips.length) return;
+  c.save();
+  c.lineCap = 'butt';
+  for (const st of strips) {
+    // du dessous vers le dessus : le liseré, l'encre, l'axe pointillé ; « destination-over » (behind) écrit derrière ce qui est déjà là : l'ordre s'inverse
+    const layers = [
+      () => stroke(c, [st.a, st.b], st.wpx + RWY_HALO_PX, halo),
+      () => stroke(c, [st.a, st.b], st.wpx, rwyInk(dark)),
+      () => {
+        c.setLineDash([10, 12]);
+        stroke(c, [st.a, st.b], 1.5, dark ? '#111111' : '#ffffff');
+        c.setLineDash([]);
+      }
+    ];
+    for (const f of behind ? layers.reverse() : layers) f();
+  }
+  c.restore();
+}
+/** La distance (px) du segment ab au rectangle r, 0 s'ils se touchent. */
+function segRectGap(a, b, r) {
+  const dist = p => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.y0 - p.y, 0, p.y - r.y1));
+  let t0 = 0,
+    t1 = 1;
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  for (const [p, q] of [
+      [-dx, a.x - r.x0],
+      [dx, r.x1 - a.x],
+      [-dy, a.y - r.y0],
+      [dy, r.y1 - a.y]
+    ]) {
+    if (!p) {
+      if (q < 0) return Math.min(dist(a), dist(b), ...[{
+        x: r.x0,
+        y: r.y0
+      }, {
+        x: r.x1,
+        y: r.y0
+      }, {
+        x: r.x1,
+        y: r.y1
+      }, {
+        x: r.x0,
+        y: r.y1
+      }].map(k => distSeg(k.x, k.y, a, b)));
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+  }
+  if (t0 <= t1) return 0;
+  return Math.min(dist(a), dist(b), ...[{
+    x: r.x0,
+    y: r.y0
+  }, {
+    x: r.x1,
+    y: r.y0
+  }, {
+    x: r.x1,
+    y: r.y1
+  }, {
+    x: r.x0,
+    y: r.y1
+  }].map(k => distSeg(k.x, k.y, a, b)));
+}
+/** Un cartouche de demi-largeur w/2 et de demi-hauteur hh centré en p touche-t-il une bande (son liseré compris) ? */
+const onStrip = (strips, p, w, hh) => strips.some(st => segRectGap(st.a, st.b, {
+  x0: p.x - w / 2,
+  y0: p.y - hh,
+  x1: p.x + w / 2,
+  y1: p.y + hh
+}) < st.wpx / 2 + RWY_HALO_PX / 2 + 1);
+/** Les points d'une ligne aux fractions f de sa longueur (les places que le nom d'une voie peut prendre en plus de ses sommets, quand une bande de piste les prend). */
+function alongAt(pts, fs) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const L = cum.at(-1);
+  if (!(L > 0)) return [];
+  return fs.map(f => {
+    const d = L * f;
+    let i = 1;
+    while (i < cum.length - 1 && cum[i] < d) i++;
+    const k = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+    return {
+      x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k,
+      y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k
+    };
+  });
+}
 const inside = (pts, W, H) => pts.some(p => p.x > -40 && p.x < W + 40 && p.y > -40 && p.y < H + 40);
 /** Le sol d'un terrain du vol que la vue montre n'a pas de fichier (ou sa lecture a échoué) : l'écran le dit en une ligne, une fois par terrain, au lieu de ne rien montrer (SOG-0319 : « plus de
  *  taxiways »). Pas pendant une lecture en cours, ni quand le lanceur peut encore la faire (autoRead) et ne s'est pas prononcé. */
@@ -419,7 +548,6 @@ export function groundLayout(toC, zReal, W, H) {
   }
   if (!items.length && !(g.hl || '').startsWith('rwy:')) return null;
   const dark = !!S.theme?.dark,
-    col = dark ? 'rgba(225,225,225,.85)' : 'rgba(60,60,60,.85)',
     halo = dark ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.7)',
     shown = [];
   for (const it of items) {
@@ -447,8 +575,16 @@ export function groundLayout(toC, zReal, W, H) {
       c.save();
       c.lineCap = 'round';
       c.lineJoin = 'round';
+      // SOG-0857 : l'ordre des couches, du bas vers le haut : les voies, la bande de piste, puis ce que la passe a déjà posé — la route du pilote, le nom du terrain, les numéros de piste. Le dessin de ce sol passe APRÈS
+      // eux dans la passe de la Carte ; « destination-over » écrit derrière ce qui est déjà là : la bande d'abord (elle est derrière la route), les voies ensuite (elles sont derrière la bande). Les noms, les attentes
+      // et les surlignages (plus bas) reviennent au mode normal, au-dessus de tout.
+      const strips = runwayStrips(new Set(shown.map(s => s.it.icao)), toC);
+      c.globalCompositeOperation = 'destination-over';
+      paintStrips(rawCtx(c), strips, dark, halo,
+        true); // sur le contexte brut : l'encre de la piste n'est pas retouchée par le thème (blanc → papier, noir → encre)
       for (const s of shown)
-        if (s.it.kind === 'twy' && grpOf(s.it) !== hl) stroke(c, s.pts, 2, col);
+        if (s.it.kind === 'twy' && grpOf(s.it) !== hl) stroke(c, s.pts, TWY_PX, twyColor(dark));
+      c.globalCompositeOperation = 'source-over';
       const twySegs = [];
       for (const s of shown)
         if (s.it.kind === 'twy')
@@ -504,6 +640,12 @@ export function groundLayout(toC, zReal, W, H) {
         signs = [],
         placedHolds = [],
         put = (key, ids, spots, w, hh = 7) => {
+          // SOG-0857 : un cartouche ne se pose jamais sur une bande de piste ; il saute seulement faute de place, comme avant
+          if (strips.length) spots = spots.filter(p => !onStrip(strips, p, w, hh));
+          if (!spots.length) {
+            for (const id of ids) drawn.set(id, false);
+            return null;
+          }
           const got = MapsRender.kit.ask(pl, {
             layer: 'points',
             rank: 'ground',
@@ -544,6 +686,8 @@ export function groundLayout(toC, zReal, W, H) {
           signs.push({
             kind: 'twy',
             id: name,
+            x,
+            y,
             fs: 11,
             w,
             h: 16,
@@ -646,7 +790,10 @@ export function groundLayout(toC, zReal, W, H) {
             continue; // un nom sur une voie courte est permis (au zoom 13 un trait de 300 m tient 30 px) : jamais une voie nommée sans son nom
           const at3 = [.5, .25, .75].map(f => best.pts[Math.min(best.pts.length - 1, Math.floor((best.pts.length - 1) * f))]);
           if (placed.some(q => q.name === name && at3.some(a => Math.hypot(q.x - a.x, q.y - a.y) < 140))) continue;
-          const got = put(`gnd:${grpOf(list[0].it)}`, list.map(s => s.it.id), at3, w, 8);
+          // les places du nom : les sommets d'abord (comme avant), puis, quand une bande de piste en prend, d'autres places le long du tronçon (B2, qui traverse la piste, garde son nom de part et d'autre de la bande)
+          const got = put(`gnd:${grpOf(list[0].it)}`, list.map(s => s.it.id), strips.length ? [...at3, ...alongAt(best.pts, [.5, .25, .75, .38, .62, .12, .88,
+            .06, .94
+          ])] : at3, w, 8);
           if (got) {
             writeBox(got, name, w);
             placed.push({
@@ -734,6 +881,7 @@ export function groundLayout(toC, zReal, W, H) {
       }
       c.restore();
       g.drawn = drawn;
+      g.strips = strips; // les bandes de piste de ce dessin ({ a, b, wpx } en px de la vue) : les cas les mesurent
       g.signs = signs;
       g.holdMarks = holdMarks; // les traits rouges dessinés (un par point d'attente montré, nommé ou non)
       g.hits = shown.map(s => s.it.kind === 'twy' ? {
@@ -759,15 +907,22 @@ export function groundLight(g2, project, zoom, dpr = 1) {
   g2.setTransform(dpr, 0, 0, dpr, 0, 0);
   g2.lineCap = 'round';
   g2.lineJoin = 'round';
+  const icaos = [];
   for (const icao of groundIcaos()) {
     const rec = recOf(icao);
     if (!rec?.items) continue;
+    icaos.push(icao);
     for (const it of rec.items)
       if (it.kind === 'twy' && g.kinds.twy) stroke(g2, it.line.map(p => project({
         lng: p[0],
         lat: p[1]
-      })), 2, dark ? 'rgba(225,225,225,.85)' : 'rgba(60,60,60,.85)');
+      })), TWY_PX, twyColor(dark));
   }
+  // SOG-0857 : la bande de piste aussi pendant un geste (par-dessus les voies, comme au dessin complet)
+  paintStrips(g2, runwayStrips(icaos, (lat, lon) => project({
+    lng: lon,
+    lat
+  })), dark, dark ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.7)');
   g2.restore();
 }
 
