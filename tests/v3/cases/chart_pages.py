@@ -3092,3 +3092,69 @@ def k1596(c):
             c.eq(A.status(d.root)['ok'] and A.status(d.root).get('present'), False, f'a bad `bases` ({what}): the file is refused', what=what)
     finally:
         d.close()
+
+
+@case('K1606', 'Chart pages: the measure of the native calage in an eAIP package (SOG-0852, tools/chart_native_measure.py) — a zip or a folder given by its path, only the charts whose published name says a kind of the closed list are read one at a time through the real reader, '
+      'the answer is COUNTS by kind (no name, no aerodrome, no hash), a name with `..`, a coding table, an encrypted or unreadable member are counted and not followed, the temporary folder is removed',
+      'K', tags=('chart-pages',), static=True,
+      rule='SOG-0852 (the ergonomist, 9-10 Dec 2026): « seuls des comptes par genre reviennent »; the tool reads a package at the path the user names and nothing else, nothing it measures goes into a repository. Invented package only.')
+def k1606(c):
+    import json
+    import tempfile
+    import zipfile
+    _mod()
+    _native()
+    try:
+        import pypdf  # noqa: F401
+        geo = _geo_pdf()
+    except Exception:  # noqa: BLE001
+        c.skip('the PDF library is not usable here (the real child cannot start)')
+        return
+    import pdf_guard
+    if not pdf_guard.status().get('ready', {}).get('text'):
+        c.skip('the isolated PDF library is not usable here (PDF preview unavailable)')
+        return
+    import importlib
+    M = importlib.import_module('chart_native_measure')
+    plain = _blank_pdf(2, 'plain')
+    members = {
+        'eAIP/Cartes/LFZZ/AD_2_LFZZ_IAC_RWY09_ILS_Z.pdf': geo,                 # an approach chart with a GeoPDF viewport
+        'eAIP/Cartes/LFZZ/AD_2_LFZZ_IAC_RWY27_RNAV.pdf': plain,                # one without
+        'eAIP/Cartes/LFZZ/AD_2_LFZZ_SID_RWY09_X.pdf': plain,
+        'eAIP/Cartes/LFZZ/AD_2_LFZZ_STAR_RWY09_Y.pdf': geo,
+        'eAIP/Cartes/LFZZ/AD_2_LFZZ_DATA_RWY09_CODE.pdf': plain,               # a coding table: not a chart
+        'eAIP/Cartes/LFZZ/AD-2.LFZZ.pdf': geo,                                 # a VAC
+        'eAIP/Cartes/LFZZ/AD_2_LFYY_IAC_RWY09_BROKEN.pdf': b'not a pdf at all',  # a chart that is not a PDF: unreadable
+        'eAIP/readme.txt': b'hello',
+        '../evil/AD_2_LFZZ_IAC_RWY99_EVIL.pdf': geo,                           # a name that climbs: never read
+    }
+    want = {'IAC': {'pdfs': 3, 'read': 2, 'georeferenced': 1, 'georefPages': 2, 'invalidPages': 0, 'unreadable': 1}, 'SID': {'pdfs': 1, 'read': 1, 'georeferenced': 0, 'georefPages': 0, 'invalidPages': 0, 'unreadable': 0},
+            'STAR': {'pdfs': 1, 'read': 1, 'georeferenced': 1, 'georefPages': 2, 'invalidPages': 0, 'unreadable': 0}, 'VAC': {'pdfs': 1, 'read': 1, 'georeferenced': 1, 'georefPages': 2, 'invalidPages': 0, 'unreadable': 0}}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        before = set(os.listdir(tempfile.gettempdir()))
+        z = os.path.join(td, 'package.zip')
+        with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as f:
+            for name, body in members.items():
+                info = zipfile.ZipInfo('placeholder')
+                info.filename = name
+                info.compress_type = zipfile.ZIP_DEFLATED
+                f.writestr(info, body)
+        res, code = M.measure(z)
+        c.eq((code, res['package'], res['kinds'], res['skipped'], res['done']), (0, {'kind': 'zip', 'members': 9, 'charts': 6}, want, {'bad-name': 1, 'not-a-chart': 2}, True),
+             'a zip: the charts of a closed kind are read one at a time, the GeoPDF ones counted (two pages of the four-page fixture are georeferenced in each); a coding table, a text, a name that climbs is not read (a backslash cannot be tested on Windows: the zip reader turns it into a slash)', what='zip')
+        c.ok('LFZZ' not in json.dumps(res) and 'LFYY' not in json.dumps(res), json.dumps(res)[:200], 'counts only: no aerodrome, no file name, no hash in the answer', what='counts only')
+        folder = os.path.join(td, 'folder')
+        for name, body in members.items():
+            if '..' in name or '\\' in name:
+                continue
+            path = os.path.join(folder, *name.split('/'))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'wb') as f:
+                f.write(body)
+        res2, code2 = M.measure(folder)
+        c.eq((code2, res2['kinds'], res2['package']['kind']), (0, want, 'folder'), 'the same package as a folder gives the same counts', what='folder')
+        c.eq((M.measure(os.path.join(td, 'nothing'))[1], M.measure(os.path.join(td, 'folder', 'eAIP', 'readme.txt'))[1]), (3, 3), 'a path that is not a package (missing, a plain file): code 3, nothing read', what='not a package')
+        left = [n for n in set(os.listdir(tempfile.gettempdir())) - before if n.startswith('chart-measure-')]
+        c.eq(left, [], 'the temporary folder of the run is removed', what='cleaned')
+        deadline, _ = M.measure(z, clock=iter([0, 1, 2, 10**9, 10**9, 10**9]).__next__, deadline=5)
+        c.eq((deadline['done'], deadline['skipped'].get('deadline')), (False, 1), 'a deadline stops the run and says it (done false)', what='deadline')
