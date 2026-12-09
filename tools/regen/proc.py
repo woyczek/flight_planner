@@ -736,7 +736,7 @@ def states_build(job, args, ctx):
                     indexReset[s] = at
                     job.log(f"L'index des procédures du cycle {at} était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États.")
                 if notes.get('kept'):      # SOG-0866 (A4): the aerodromes whose file of another source was kept (bounded: the count, the first KEPT_LIST, the kinds of source)
-                    kept[s] = {'count': len(notes['kept']), 'aerodromes': [i for i, _k in notes['kept'][:KEPT_LIST]], 'sources': sorted({k for _i, k in notes['kept']})}
+                    kept[s] = {'count': len(notes['kept']), 'aerodromes': [i for i, _k in notes['kept'][:KEPT_LIST]], 'sources': sorted({k for _i, k in notes['kept']})[:KEPT_SOURCES]}
             c = regen_jobs.commit_outputs(ctx, job.author, [f'proc/{cycles.get(s, cycle)}/'], f'Procédures {s} du cycle {cycles.get(s, cycle)} ({job.author or "?"})')
             commits[s] = c['commit']
             if c.get('warning'):
@@ -778,13 +778,15 @@ def _charts_after(job, ctx):
 
 KEPT_LOG = 20      # the aerodromes kept for another source that the journal names, one line each (the result carries the count and the first ones)
 KEPT_LIST = 20
+KEPT_SOURCES = 8      # the kinds of source that the result lists (closed by the form of the name, bounded here)
+OTHER_SOURCE_MAX = 8 << 20      # a file of procedures of one aerodrome: 8 MB is far above a real one; a hostile folder never costs gigabytes at each build
 
 
 def _other_source(path):
     """SOG-0866 (A4): the `source.kind` of the first procedure of the file of an aerodrome when it is NOT the eAIP's (`eaip`); '' for a file that is missing, unreadable or of the eAIP or without a source
     (the eAIP replaces its own files and any it cannot read, as before)."""
     import safe_json
-    doc, why = safe_json.read(path, 32 << 20)
+    doc, why = safe_json.read(path, OTHER_SOURCE_MAX)
     first = ((doc.get('procedures') or [None])[0] if isinstance(doc, dict) and isinstance(doc.get('procedures'), list) else None) if not why else None
     kind = (first.get('source') or {}).get('kind') if isinstance(first, dict) and isinstance(first.get('source'), dict) else None
     return kind if isinstance(kind, str) and re.fullmatch(r'[a-z0-9-]{1,24}', kind) and kind != 'eaip' else ''
