@@ -1,14 +1,22 @@
 # eAIP reader roadmap and session handoff
 
+## Per-runway VAC verdicts and exact thresholds
+
+The automatic reader now exposes the five closed verdicts and six closed doubt reasons per runway. Existing fork-hand indications remain intact. Four native/text detector reports are retained, with invented positive/negative pairs. The exact threshold input is the selected procedure-cycle runway table, not aerodromes.json; approximate RWnn fallbacks are excluded. The real local check found exact tables for 11/14 reference ADs; LFLJ, LFLE and LFMX lack a file for 2026-11-26. No second XML threshold store or AeroDB adapter is installed.
+
+Absence remains **unqualified**, including LFPB: retained VAC source cycles, complete measured-family qualification and supported source-map threshold matching still need proof. The production compiler intentionally leaves referenceProtocol unset; never enable it from a caller boolean, a fabricated-only case or an AD whitelist. Current direction rows are doubts with their failed proofs. No country completion stage advances.
+
+Next: bind each retained original to its actual publisher edition; qualify the native runway strip matcher on the reference corpus; split/associate the remaining loop and generic-arrow layouts around each exact runway; qualify positive/negative actual references for every family; only then enable an absence protocol with its versioned evidence. Do not copy the procedure cycle onto an unbound VAC. Preserve the existing no-VAC policy and do not add a new AeroDB consumer here.
+
 ## VAC circuit reference corpus and absence proof
 
-Absence requires all six proofs in SPEC: every map/text page read, vector diagram, runway/base-threshold crosscheck, all published sign families supported and negative, complete closed-term search, invented positive/negative pairs with real references including absence, and VAC cycle/reader version. Any missing proof means **to verify**. The current reader cannot certify absence: drawn loops, generic direction arrows, written-diagram interpretation, runway/base matching and full real-family qualification remain work. Closed-term hits are doubts, not inferred circuit geometry.
+Absence requires all six proofs in SPEC: every map/text page read, vector diagram, runway/base-threshold crosscheck, all published sign families supported and negative, complete closed-term search, invented positive/negative pairs with real references including absence, and VAC cycle/reader version. Any missing proof means **to verify**. The current reader cannot certify absence: loop/arrow attribution, wider written-diagram interpretation, actual runway/base matching qualification and full real-family qualification remain work. Closed-term hits are doubts, not inferred circuit geometry.
 
 The following reference roles come from the user's requested corpus. They are not detector fixtures, installed coverage or automatic absence verdicts; original hashes, readings and cycle gaps stay in private replay reports. Keep the table and family proof checklist current as support grows.
 
 | Reference AD | Reference role | Automatic absence qualification |
 | --- | --- | --- |
-| LFRN | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFRN | Native generic-arrow candidate reference; complex loop layout | To verify until all six proofs hold |
 | LFRS | General positive/negative qualification corpus | To verify until all six proofs hold |
 | LFST | Measured final-fork family; indicated attributes already replayed | To verify until all six proofs hold |
 | LFTW | General positive/negative qualification corpus | To verify until all six proofs hold |
@@ -16,11 +24,11 @@ The following reference roles come from the user's requested corpus. They are no
 | LFBD | General positive/negative qualification corpus | To verify until all six proofs hold |
 | LFLJ | General positive/negative qualification corpus | To verify until all six proofs hold |
 | LFLC | General positive/negative qualification corpus | To verify until all six proofs hold |
-| LFMI | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFMI | Native drawn-loop candidate reference | To verify until all six proofs hold |
 | LFMD | General positive/negative qualification corpus | To verify until all six proofs hold |
 | LFLE | General positive/negative qualification corpus | To verify until all six proofs hold |
 | LFMX | General positive/negative qualification corpus | To verify until all six proofs hold |
-| LFSB | User-reported difficult reading | To verify until all six proofs hold |
+| LFSB | Written circuit-mention reference; user-reported difficult reading | To verify until all six proofs hold |
 | LFPB | User-reported absence of published TDP; expected negative reference | To verify until all six proofs hold |
 
 Next: qualify a drawn-loop family and generic arrows with invented pairs and actual references; identify/crosscheck runway geometry against base thresholds; bind the retained VAC to a proven source cycle; qualify the negative reference without hardcoding its AD. No empty result or lexical miss is promoted in the meantime.

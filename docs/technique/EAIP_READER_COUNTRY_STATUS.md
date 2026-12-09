@@ -1,5 +1,9 @@
 # Reader completion ledger by country
 
+## France closed circuit verdicts — qualification still open
+
+Five per-runway verdicts and six closed doubt reasons are implemented, with the exact selected procedure table as threshold evidence. The 2026-11-26 local check finds tables for 11 of the 14 reference ADs; LFLJ/LFLE/LFMX lack this file. Approximate procedure fixes are not absence evidence. Four family detector reports and invented pairs are present; native candidates still require wider attribution/qualification. Production absence remains disabled until source-cycle, real-map/runway and all-family reference proofs hold. LFPB is a maintained human negative reference, not an automatic absence certificate. France VFR remains at its existing partial stage; no source registry, AeroDB adapter or active data changes.
+
 ## France VAC absence qualification
 
 The fourteen user-selected reference VACs, including difficult LFSB and the human negative reference LFPB, are listed in the roadmap. Current automatic absence remains to verify: no empty output is certified while the required vector/runway/base/family/reference/cycle proofs are incomplete. Existing positive final-turn attributes remain review-required; France VFR trace stage remains partial. Whole-source page and closed-term evidence is retained for review, separately from invented cases and active datasets.
