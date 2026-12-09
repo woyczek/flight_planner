@@ -406,7 +406,7 @@ RULES = [
     ('tools/proc_cifp.py', ['K', 'I'], 'the FAA CIFP procedures builder and its aerodb case'),
     ('tools/proc_ead.py', ['K', 'I'], 'the EAD Basic library (survey, fetch) and its aerodb case'),
     ('tools/proc_manual.py', ['K', 'I'], 'the manual interpretations installer and its aerodb case'),
-    ('tools/regen/proc.py', ['K', 'I8', 'I'], "the launcher's reading job for the procedures (one job, a source table) and its aerodb cases"),
+    ('tools/regen/proc.py', ['K', 'K1605', 'I8', 'I'], "the launcher's reading job for the procedures (one job, a source table) and its aerodb cases"),
     ('frame/aerodb/build/headless.js', ['K', 'K51', 'K1431'], 'the build page of the aeronautical base: it checks the claim, reads the files and renders every zone for the launcher'),
     ('tools/regen/base.py', ['K', 'I8', 'I'], "the launcher's build job for the aeronautical base (one headless browser per zone) and its aerodb cases"),
     ('tools/regen/base_state.py', ['K', 'I8', 'I'], "the state of the zones of the aeronautical base (base/status) and the incremental update, and their aerodb cases (SOG-0834: `awaitsTick`)"),
