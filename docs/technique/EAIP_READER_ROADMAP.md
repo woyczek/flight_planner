@@ -1,5 +1,30 @@
 # eAIP reader roadmap and session handoff
 
+## VAC circuit reference corpus and absence proof
+
+Absence requires all six proofs in SPEC: every map/text page read, vector diagram, runway/base-threshold crosscheck, all published sign families supported and negative, complete closed-term search, invented positive/negative pairs with real references including absence, and VAC cycle/reader version. Any missing proof means **to verify**. The current reader cannot certify absence: drawn loops, generic direction arrows, written-diagram interpretation, runway/base matching and full real-family qualification remain work. Closed-term hits are doubts, not inferred circuit geometry.
+
+The following reference roles come from the user's requested corpus. They are not detector fixtures, installed coverage or automatic absence verdicts; original hashes, readings and cycle gaps stay in private replay reports. Keep the table and family proof checklist current as support grows.
+
+| Reference AD | Reference role | Automatic absence qualification |
+| --- | --- | --- |
+| LFRN | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFRS | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFST | Measured final-fork family; indicated attributes already replayed | To verify until all six proofs hold |
+| LFTW | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFPN | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFBD | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFLJ | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFLC | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFMI | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFMD | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFLE | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFMX | General positive/negative qualification corpus | To verify until all six proofs hold |
+| LFSB | User-reported difficult reading | To verify until all six proofs hold |
+| LFPB | User-reported absence of published TDP; expected negative reference | To verify until all six proofs hold |
+
+Next: qualify a drawn-loop family and generic arrows with invented pairs and actual references; identify/crosscheck runway geometry against base thresholds; bind the retained VAC to a proven source cycle; qualify the negative reference without hardcoding its AD. No empty result or lexical miss is promoted in the meantime.
+
 ## France automatic VFR circuit attributes — 9 December 2026
 
 A narrow automatic-reader fix recognizes positioned runway/QFU labels and the black forked-final turn glyph, retaining both published hands with original-byte/page evidence. It feeds automatic_seed and extract_automatic without manual selections. Full geographic circuits, altitude assignments and conditions remain unread; reviewed seeds and calage are preserved. Prior automatic snapshots are invalidated once. Retained-source replay confirms the measured visual-landing form, but no national stage advances and no new AeroDB circuit consumer or source profile is registered. The overall France VFR trace family remains partial.

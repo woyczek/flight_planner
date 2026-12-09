@@ -155,3 +155,17 @@ Focused invented tests: tests/test_vac_auto_circuits.py and
 tests/fixtures/vac_final_turns/. The ordinary automatic_seed and
 extract_automatic entry points are exercised; the calage-only PDF child keeps
 its existing projection and no new AeroDB consumer is installed here.
+
+## Absence is a proved verdict
+
+Zero detected circuits means **to verify**. Declaring absence requires complete
+map/text reading of a vector diagram, runway/base threshold agreement, supported
+negative results from every sign family, a complete closed-term text search,
+invented positive/negative pairs plus real family/absence references, and a VAC
+cycle/reader version. These proofs are not all implemented: this version never
+certifies absence. Text-only mentions are recorded as doubts. Existing positive
+indications stay separate from a complete circuit or operational permission.
+
+The maintained reference set and human reference roles are in
+docs/technique/EAIP_READER_ROADMAP.md. Original PDFs and detailed replay results
+stay under data/local. A human absence reference does not bypass the proof rules.
