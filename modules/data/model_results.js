@@ -729,8 +729,13 @@ export function setOutcome(set, verb, final) {
       unchanged: countOf(r.unchanged)
     };
   }
-  if (set === 'proc' && verb === 'build') out.noBase = noBaseOf(obj(v
-    ?.result)); // SOG-0864 : les États construits sans la base SIA de leur cycle
+  if (set === 'proc' && verb === 'build') {
+    out.noBase = noBaseOf(obj(v
+      ?.result)); // SOG-0864 : les États construits sans la base SIA de leur cycle
+    out.indexReset = indexResetOf(obj(v
+      ?.result)); // SOG-0866 : l'index d'un cycle était illisible, refait avec les États de cette construction
+    out.kept = keptOf(obj(v?.result)); // SOG-0866 : des terrains gardés d'une autre source, non remplacés par l'eAIP
+  }
   if (set === 'vfr' && verb === 'build') { // sans trigramme le lanceur ne commite pas (commit null, warning) : la page le dit
     const r = obj(v?.result);
     out.commit = typeof r.commit === 'string' && r.commit ? r.commit : null;
@@ -753,6 +758,30 @@ export function noBaseOf(result) {
       cycle: e.cycle,
       unplaced: n(e.unplaced),
       aerodromes: n(e.aerodromes)
+    });
+  }
+  return out;
+}
+/** `indexReset` du résultat de proc/build (AeroDB 5701abf8b, SOG-0866) : { <État>: <cycle> } — l'index.json de ce cycle était illisible, refait avec les États de cette construction ; [{ state, cycle (AAAA-MM-JJ) }], l'État de la forme d'un préfixe et la date
+ *  d'un cycle, vingt au plus ; le reste est écarté ; [] sans (une construction sans ce champ n'affiche rien). */
+export function indexResetOf(result) {
+  const out = [];
+  for (const [state, cycle] of Object.entries(obj(obj(result).indexReset)).slice(0, 20))
+    if (/^[A-Z0-9]{1,4}$/.test(state) && day(cycle)) out.push({
+      state,
+      cycle
+    });
+  return out;
+}
+/** `kept` du résultat de proc/build (AeroDB 5701abf8b, SOG-0866) : { <État>: { count, aerodromes: [20 au plus], sources } } — les fichiers de ces terrains viennent d'une autre source et l'eAIP ne les a PAS remplacés ; [{ state, count }] (le nombre, entier borné,
+ *  strictement positif), l'État de la forme d'un préfixe, vingt au plus ; le reste est écarté ; [] sans. Les terrains et les sources sont dans le journal, pas sur la page. */
+export function keptOf(result) {
+  const out = [];
+  for (const [state, v] of Object.entries(obj(obj(result).kept)).slice(0, 20)) {
+    const n = obj(v).count;
+    if (/^[A-Z0-9]{1,4}$/.test(state) && Number.isInteger(n) && n > 0 && n <= 1e7) out.push({
+      state,
+      count: n
     });
   }
   return out;
