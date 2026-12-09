@@ -75,6 +75,10 @@
    "stage": 4,
    "what": "local/charts/pages.json: the per-page chart file of this workstation"
   },
+  "charts_traces": {
+   "stage": 4,
+   "what": "local/charts/traces.json: the reviewed traces of the author's VAC (circuit, report route, helicopter route) of this workstation, bound to the hash of their VAC (SOG-0889 (a))"
+  },
   "charts_manifest": {
    "stage": 4,
    "what": "local/charts/local-sources.json: what was read of each local PDF, with the tool print and the circuit reading"
@@ -948,6 +952,16 @@
      "family": "charts_manifest",
      "stamp": "the print of the readers and the circuitReading that the child returned"
     }
+   ]
+  },
+  "tools/aero_traces.py": {
+   "when": "build",
+   "reads": [
+    "charts",
+    "chart_review"
+   ],
+   "writes": [
+    "charts_traces"
    ]
   },
   "tools/regen/base_charts.py": {

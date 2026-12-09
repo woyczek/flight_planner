@@ -30285,3 +30285,63 @@ def k1608(c):
     c.eq((r['none'], r['live']), ('absent', {'read': 6, 'placed': 1, 'viaAlias': 0, 'absent': 5, 'first': ['LF901', 'id', 45.5, 3.5], 'second': [None, None]}),
          'through aerodb on a base that holds ONE of the heliports: the position is the base\'s (45.5, 3.5), the five others are absent and counted; no file: absent', what='live')
 
+
+@case('K1610', "The assembler of the reviewed traces (SOG-0889 (a), run under node on frame/aerodb/chart_pages.js): the answer of `base/charts { action: 'traces' }` is revalidated whole — a closed kind, an aircraft that matches its chart, a hand in MG / MD / null, "
+      "the bounds (32 segments, 2 000 vertices, 16 arrows), finite coordinates — and ONE field out of its form refuses the whole answer; only a chart whose state is `ok` gives traces, a `stale` chart gives none; `none` and `stale` are answers; a busy launcher is asked again",
+      'K', static=True, tags=('aerodb',),
+      rule='SOG-0889 (a) (the ergonomist, 9 Dec 2026): a trace of a changed VAC is never drawn; the answer of the launcher is an untrusted input.')
+def k1610(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+global.window = {}; require(process.argv[1]); const CP = window.AeroDBChartPages;
+const K = 'a'.repeat(64), seg = [[2, 48], [2.1, 48.1]];
+const tr = (over = {}) => ({ id: 'LFAA:VAC:one', kind: 'circuit', aircraft: 'fixed', runways: ['06'], hand: 'MG', altitudeFt: 1000, heightFt: null, page: 1, segments: [seg], arrows: [{ at: [2.1, 48.1], azimuth: 10 }], ...over });
+const ch = (over = {}, traces = [tr()]) => ({ kind: 'VAC', aircraft: 'fixed', sha256: K, state: 'ok', traces, ...over });
+const ok = (charts, over = {}) => ({ ok: true, state: 'ok', built: '2026-12-09T10:00:00Z', charts, ...over });
+(async () => {
+  const out = {};
+  const run = async res => CP.traces(async () => res, 'LFAA');
+  const g = await run(ok([ch(), ch({ kind: 'VACH', aircraft: 'rotary' }, [tr({ aircraft: 'rotary', id: 'h', kind: 'helicopter_route', hand: null })])]));
+  out.good = [g.state, g.built, g.traces.map(t => [t.id, t.chart, t.hand])];
+  out.stale = [await run({ ok: true, state: 'stale', built: '2026-12-09T10:00:00Z', charts: [ch({ state: 'stale' }, [])] }), await run({ ok: true, state: 'none', charts: [] })];
+  out.mixed = (await run(ok([ch(), ch({ kind: 'VACH', aircraft: 'rotary', state: 'stale' }, [])]))).traces.length;
+  const bad = [];
+  const many = n => Array.from({ length: n }, (_, i) => [2 + i * 0.00001, 48]);
+  for (const [name, res] of [
+    ['kind', ok([ch({}, [tr({ kind: 'x' })])])], ['hand', ok([ch({}, [tr({ hand: 'XX' })])])], ['aircraft', ok([ch({}, [tr({ aircraft: 'rotary' })])])],
+    ['stale with traces', { ok: true, state: 'stale', charts: [ch({ state: 'stale' }, [tr()])] }], ['ok with none', ok([ch({}, [])])], ['none with traces', { ok: true, state: 'none', charts: [ch()] }],
+    ['lat', ok([ch({}, [tr({ segments: [[[2, 91], [2, 48]]] })])])], ['nan', ok([ch({}, [tr({ segments: [[[NaN, 48], [2, 48]]] })])])], ['one vertex', ok([ch({}, [tr({ segments: [[[2, 48]]] })])])],
+    ['33 segments', ok([ch({}, [tr({ segments: Array.from({ length: 33 }, () => seg) })])])], ['2001 vertices', ok([ch({}, [tr({ segments: [many(2001)] })])])],
+    ['17 arrows', ok([ch({}, [tr({ arrows: Array.from({ length: 17 }, () => ({ at: [2, 48], azimuth: 1 })) })])])], ['azimuth', ok([ch({}, [tr({ arrows: [{ at: [2, 48], azimuth: 361 }] })])])],
+    ['extra field', ok([ch({}, [tr({ extra: 1 })])])], ['extra key', ok([ch()], { extra: 1 })], ['sha', ok([ch({ sha256: 'zz' })])], ['built', ok([ch()], { built: 'yesterday' })],
+    ['three charts', ok([ch(), ch(), ch()])], ['runway', ok([ch({}, [tr({ runways: ['99'] })])])], ['altitude', ok([ch({}, [tr({ altitudeFt: -1 })])])], ['state', { ok: true, state: 'maybe', charts: [] }],
+  ]) { const r = await run(res); bad.push([name, r.state, r.reason]); }
+  out.bad = bad.filter(x => x[1] !== 'refused' || x[2] !== 'bad-shape');
+  out.at = [(await CP.traces(async () => ok([ch({}, [tr({ segments: [many(2000)] })])]), 'LFAA')).state, (await CP.traces(async () => ok([ch({}, [tr({ segments: Array.from({ length: 32 }, () => seg) })])]), 'LFAA')).state];
+  out.refusals = [await run({ ok: false, reason: 'unreadable' }), await run({ ok: false, reason: 'busy' }), await run(null), await run('x')];
+  out.icao = [await CP.traces(async () => ok([]), 'lfaa'), await CP.traces('no-launcher', 'LFAA'), await CP.traces(async () => { throw new Error('x'); }, 'LFAA')];
+  let n = 0; const wait = async () => {};
+  out.busy = [(await CP.traces(async () => (++n < 3 ? { ok: false, reason: 'busy' } : ok([ch()])), 'LFAA', { wait })).state, n, (await CP.traces(async () => ({ ok: false, reason: 'busy' }), 'LFAA', { wait, tries: 2 })).state];
+  const asked = []; await CP.traces(async j => { asked.push(j); return { ok: true, state: 'none', charts: [] }; }, 'LFAA');
+  out.asked = asked;
+  console.log(JSON.stringify(out));
+})();
+"""
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-800:], 'node runs', 'the page code runs under node', what='run')
+    o = json.loads(r.stdout)
+    c.eq(o['good'], ['ok', '2026-12-09T10:00:00Z', [['LFAA:VAC:one', 'VAC', 'MG'], ['h', 'VACH', None]]], 'a VAC and a VACH in force: their traces, each marked with its chart', what='good')
+    c.eq(o['stale'], [{'state': 'stale'}, {'state': 'none'}], 'a stale aerodb and an aerodrome with nothing are answers, with no trace', what='stale none')
+    c.eq(o['mixed'], 1, 'one chart in force and one stale: only the one in force gives its traces', what='mixed')
+    c.eq(o['bad'], [], 'ONE field out of its form refuses the whole answer (kind, hand, aircraft, stale with traces, ok with none, latitude, NaN, one vertex, 33 segments, 2 001 vertices, 17 arrows, azimuth, extra fields, sha, built, three charts, runway, altitude, state)', what='bad')
+    c.eq(o['at'], ['ok', 'ok'], '2 000 vertices and 32 segments are the bounds and are read', what='at bound')
+    c.eq(o['refusals'], [{'state': 'refused', 'reason': 'unreadable'}, {'state': 'busy'}, {'state': 'unavailable'}, {'state': 'unavailable'}], 'a refusal, a busy launcher, nothing, text: closed states', what='refusals')
+    c.eq(o['icao'], [{'state': 'refused', 'reason': 'bad-icao'}, {'state': 'no-launcher'}, {'state': 'unavailable'}], 'an aerodrome that is not an ICAO code, no launcher, a job that throws: closed states', what='icao')
+    c.eq(o['busy'], ['ok', 3, 'busy'], 'a busy launcher is asked again (three tries here), then `busy`', what='busy')
+    c.eq(o['asked'], [{'set': 'base', 'verb': 'charts', 'args': {'action': 'traces', 'icao': 'LFAA'}}], 'it asks the read-only action of the launcher, with the ICAO code only', what='asked')
+

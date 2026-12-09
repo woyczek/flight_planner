@@ -3137,6 +3137,10 @@
       async vacCircuits(icao, o = {}) {
         return chartsJob().then(j => window.AeroDBChartPages.circuits(j, String(icao || '').trim().toUpperCase(), o, api.runways));
       },
+      /** Les tracés relus de l'auteur sur la VAC de CE poste (SOG-0889 (a), base/charts { action: 'traces' }) : { state: 'ok', built, traces: [{ id, kind, aircraft, runways, hand, altitudeFt, heightFt, page, segments, arrows, chart }] } | { state: 'none' | 'stale' | 'busy' | 'unavailable' | 'refused' } ; seule une VAC en vigueur porte des tracés. */
+      async vacTraces(icao, o = {}) {
+        return chartsJob().then(j => window.AeroDBChartPages.traces(j, String(icao || '').trim().toUpperCase(), o));
+      },
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :
        *  [{ name: 'ILS LOC RWY 05', runway: '05', url }], triées par piste puis par nom. L'AIP ne publie de table de codage que pour une partie des approches (les RNP, quelques ILS) : les autres n'existent qu'en carte.
        *  `{ kind: 'STAR' | 'SID' }` : les cartes de départs ou d'arrivées CONVENTIONNELS (mot « CONV » du nom de la carte), qui n'ont jamais de table de codage. L'adresse est composée ICI, comme chartUrl (`charts.base` du fichier sous l'hôte du SIA + le chemin d'une carte listée par ce même fichier) ; [] hors de la France, sans fichier du terrain ou sans carte IAC. Rien n'est lu de la carte.
