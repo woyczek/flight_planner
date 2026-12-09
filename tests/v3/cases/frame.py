@@ -16040,3 +16040,22 @@ def a453(c):
       rule='SOG-0853 (the ergonomist: a partial list read as a terrain that does not exist; AeroDB.suggest returns `state`, 4775754a1): the two sentences, the retry of a loading list, nothing for ready')
 def a454(c):
     _bench(c, 'frame/lib/test/suggest_state.html', '__stateBench')
+
+
+# SOG-0850 (the ergonomist: the cards of the aerodrome sheet and of the flight panel need « Superposer » / « Retirer »; no icon of the set says it: « map » is the Map tab, « layers » the Layers button).
+@case('A455', 'The icon « overlay » of the suite (SOG-0850, frame/lib/icons.js): two offset squares, the one behind dotted; in the outline set (« Superposer ») and in the filled variant (« Retirer »: svg(name, { filled: true }), the front square filled, the dots unchanged); a 24 × 24 grid, a 2 px stroke, currentColor, well-formed, no script', 'A',
+      tags=('icons',), designs=('standard',), screens=False, night=False,
+      rule='SOG-0850 (the ergonomist): frame/lib/icons.js had no icon for « put a map over the Map »; `overlay` is outline for « Superposer » and filled for « Retirer », the same drawing, the existing filled-variant mechanism')
+def a455(c):
+    c.open('fuel', wait=False)
+    c.until("!!window.SogFrame", timeout=20000, what='the frame')
+    r = c.js("""async () => { const IC = await import('/frame/lib/icons.js'); const out = {};
+      for (const filled of [false, true]) {
+        const s = IC.svg('overlay', { size: 32, filled }); const d = new DOMParser().parseFromString(s, 'text/html'); const el = d.querySelector('svg');
+        out[filled ? 'filled' : 'outline'] = [!!el && el.namespaceURI === 'http://www.w3.org/2000/svg' && d.body.children.length === 1, el.getAttribute('viewBox'), el.getAttribute('width'), el.getAttribute('stroke'), el.getAttribute('data-i'), el.hasAttribute('data-filled'),
+          el.getAttribute('fill'), el.getAttribute('stroke-width'), d.querySelectorAll('rect').length, d.querySelectorAll('path[stroke-dasharray]').length, /on[a-z]+=|<script/i.test(s)] }
+      return { out, has: IC.has('overlay'), hasFilled: IC.hasFilled('overlay'), listed: IC.names().includes('overlay'), others: [IC.has('map'), IC.has('layers'), IC.hasFilled('map')] } }""")
+    c.eq([r['has'], r['hasFilled'], r['listed'], r['others']], [True, True, True, [True, True, True]], 'overlay exists in both sets; map and layers are untouched', what='names')
+    c.eq(r['out']['outline'], [True, '0 0 24 24', '32', 'currentColor', 'overlay', False, 'none', '2', 1, 1, False], 'outline: a 24 × 24 grid, currentColor, stroke 2, no fill, one front square and one dotted path, no script', what='outline')
+    c.eq(r['out']['filled'], [True, '0 0 24 24', '32', 'currentColor', 'overlay', True, 'currentColor', '1', 1, 1, False], 'filled variant: the front square filled with currentColor (data-filled), the dotted path kept', what='filled')
+    c.check_errors()

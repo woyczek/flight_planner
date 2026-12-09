@@ -663,6 +663,7 @@ adds the class `f-ov-btn` to it and appends it to `ov.left` or `ov.right`.
 - **`hidden` is respected**: `.f-overlay button.f-ov-btn[hidden] { display: none }` (`primitives.css`) weighs more than the
   button's `display: inline-flex`, so a module shows and hides a button with `btn.hidden = …`, no rule of its own. Icons a
   module may need beyond the menu's: `cloud`, `undo`, `move4` (four directions; `move` is the vertical double arrow) in `frame/lib/icons.js`.
+  **`overlay`** (9 Dec 2026, SOG-0850): two offset squares, the one behind dotted — `svg('overlay')` for « Superposer » (outline), `svg('overlay', { filled: true })` for « Retirer » (the front square filled, the dots kept); one name, the filled-variant mechanism of `fuel`, `map`… Case A455.
 - **Full-screen button**: the frame appends it itself to the **right** column of every fixed module (not in a pane), and
   keeps it the last one visually (`order`) and in the keyboard order (`button()` inserts before it): § 9.4. A module neither
   draws nor handles it. `ov.full` is `true` while the page is in full screen.
