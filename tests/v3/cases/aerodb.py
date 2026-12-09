@@ -29047,3 +29047,84 @@ def k1579(c):
     c.eq(r['askedOther'], [], 'the published list is asked for French codes only', what='asked other')
     c.eq(r['askedFr'], ['local:', 'page:LF418', 'published:'], 'three read-only questions to the launcher, no other', what='asked fr')
     c.check_errors()
+
+
+@case('K1582', "sia/vfr (SOG-0863, D12 and D13): the reporting points of a VAC are matched with the VRP of the base of the CYCLE OF THE CHART (an exact cycle), the newest base serves only when that cycle is not on the workstation and the file of the aerodrome SAYS it (`source.baseCycle`, `source.baseMatch`: exact | newest | none); every file and the index carry the `parserVersion` of the reader; the cycle in force is ONE function (aero_cycles.airac_start, today in UTC) that regen/vfr, regen/base, regen/base_sources and proc_ead call",
+      'K', static=True, tags=('aerodb',), phone=False,
+      rule="SOG-0862 audit D12/D13 and the ergonomist's fiche SOG-0863 (9 Dec 2026): `sia/vfr` matches the vrp.json of the VAC's cycle or says which it took, writes parserVersion and the base cycle read; ONE function gives the cycle in force")
+def k1582(c):
+    import datetime
+    import importlib
+    import json
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    imp, AC = importlib.import_module('vfr_import'), importlib.import_module('aero_cycles')
+    OLD, NEW, CHART = '2026-09-03', '2026-10-01', '2026-09-03'
+    vrp = lambda lat: {'data': [{'id': 'XX-N', 'lat': lat, 'lon': -0.6}]}      # the point N moved between the two cycles
+    pt = lambda code, lat, lon: {'code': code, 'coordinates': [lon, lat], 'role': 'reporting_point', 'pdfPage': 1}
+    ad = lambda icao, cycle: {'icao': icao, 'points': [pt('N', 44.80, -0.6)], 'routes': [], 'source': {'file': f'AD-2.{icao}.pdf', 'sha256': 'x', 'airac': cycle}}
+
+    def plan(bases, ads, **kw):
+        with tempfile.TemporaryDirectory() as tmp:
+            for cyc, lat in bases.items():
+                folder = Path(tmp) / 'sia' / 'base' / 'fr' / cyc
+                folder.mkdir(parents=True)
+                (folder / 'vrp.json').write_text(json.dumps(vrp(lat)), encoding='utf-8')
+            p = imp.plan({'schemaVersion': '2.0', 'generatedAt': '2026-10-02T10:00:00+00:00', 'sourceAirac': CHART, 'parserVersion': '2.0', 'aerodromes': ads}, tmp, **kw)
+        docs = {k.split('/')[-1][:-5]: json.loads(v) for k, v in p['files'].items()} if p['ok'] else {}
+        return p, docs
+
+    # the chart is of CHART, the newest base is NEW: the points of the base of CHART are the ones read (the newest base has the point 0.2° away: it would be left unmatched)
+    p, docs = plan({OLD: 44.80, NEW: 45.00}, [ad('LFXX', CHART)])
+    f = docs.get('LFXX', {})
+    c.eq((f.get('source', {}).get('baseCycle'), f.get('source', {}).get('baseMatch'), f.get('points', [{}])[0].get('vrp'), p['summary'].get('baseNewestCount')), (OLD, 'exact', 'XX-N', 0),
+         'the chart of the cycle OLD is matched with the base of OLD, not with the newest one: exact, and the point is matched', what='exact')
+    # no base of the chart's cycle: the newest serves AND the file says it
+    p, docs = plan({NEW: 44.80}, [ad('LFXX', CHART)])
+    f = docs.get('LFXX', {})
+    c.eq((f.get('source', {}).get('baseCycle'), f.get('source', {}).get('baseMatch'), p['summary'].get('baseNewest'), docs.get('index', {}).get('aerodromes', [{}])[0].get('baseMatch')), (NEW, 'newest', ['LFXX'], 'newest'),
+         'no base of the cycle of the chart: the newest one serves and it is SAID (the file, the index and the summary)', what='newest')
+    # no base at all
+    p, docs = plan({}, [ad('LFXX', CHART)])
+    f = docs.get('LFXX', {})
+    c.eq((f.get('source', {}).get('baseCycle'), f.get('source', {}).get('baseMatch'), f['points'][0]['vrp']), (None, 'none', None), 'no base: none, said, nothing matched', what='none')
+    # a chart with no cycle at all: the newest, said
+    p, docs = plan({OLD: 44.80, NEW: 44.80}, [{**ad('LFXX', CHART), 'source': {'file': 'AD-2.LFXX.pdf', 'sha256': 'x'}}])
+    p2 = imp.plan({'schemaVersion': '2.0', 'generatedAt': 'x', 'aerodromes': [{**ad('LFXX', CHART), 'source': {'file': 'AD-2.LFXX.pdf', 'sha256': 'x'}}]}, '/nonexistent')
+    c.eq(json.loads(next(v for k, v in p2['files'].items() if k.endswith('LFXX.json')))['source']['baseMatch'], 'none', 'a chart of no known cycle on a workstation without base: none', what='no cycle')
+    # each aerodrome has its own cycle
+    p, docs = plan({OLD: 44.80, NEW: 44.80}, [ad('LFXX', OLD), ad('LFYY', NEW)])
+    c.eq((docs['LFXX']['source']['baseCycle'], docs['LFYY']['source']['baseCycle']), (OLD, NEW), 'two aerodromes of two cycles in one compilation: each matched with the base of its own cycle', what='per aerodrome')
+    # the version of the reader
+    c.eq((docs['LFXX'].get('parserVersion'), docs['index'].get('parserVersion'), p['summary'].get('parserVersion')), ('2.0', '2.0', '2.0'), 'the parserVersion of the reader that produced the points is written in the file, the index and the summary', what='parserVersion')
+    p, docs = plan({OLD: 44.80}, [{**ad('LFXX', OLD)}])
+    p3 = imp.plan({'schemaVersion': '2.0', 'generatedAt': 'x', 'parserVersion': 'x' * 40, 'aerodromes': [ad('LFXX', OLD)]}, '/nonexistent')
+    c.eq(json.loads(next(v for k, v in p3['files'].items() if k.endswith('LFXX.json')))['parserVersion'], None, 'a version that is not short text is not written', what='bad version')
+    # kept aerodromes keep their own base cycle in the index
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / 'sia' / 'vfr'
+        folder.mkdir(parents=True)
+        (folder / 'LFKK.json').write_text('{}', encoding='utf-8')
+        (folder / 'index.json').write_text(json.dumps({'aerodromes': [{'ad': 'LFKK', 'points': 1, 'routes': 0, 'notes': 0, 'unmatched': 0, 'analysis': None, 'cycle': OLD, 'baseCycle': OLD, 'baseMatch': 'exact'}]}), encoding='utf-8')
+        p4 = imp.plan({'schemaVersion': '2.0', 'generatedAt': 'x', 'aerodromes': [ad('LFXX', NEW)]}, tmp, keep_others=True)
+        kept = [e for e in json.loads(p4['files']['sia/vfr/index.json'])['aerodromes'] if e['ad'] == 'LFKK']
+        c.eq([(e.get('baseCycle'), e.get('baseMatch')) for e in kept], [(OLD, 'exact')], 'an aerodrome kept from an earlier build keeps the base cycle it was matched with', what='kept')
+
+    # ONE function for the cycle in force
+    utc = datetime.datetime.now(datetime.timezone.utc).date()
+    c.eq((AC.airac_start(), AC.airac_start(utc), AC.airac_start('2026-10-01'), AC.airac_start('2026-10-28'), AC.airac_start(datetime.date(2026, 10, 29))), (AC.airac_start(utc), AC.airac_start(utc), '2026-10-01', '2026-10-01', '2026-10-29'),
+         'airac_start() is today in UTC; it takes a date or an ISO string', what='airac_start')
+    V, B, S, E = (importlib.import_module(m) for m in ('regen.vfr', 'regen.base', 'regen.base_sources', 'proc_ead'))
+    c.eq((V.cycle_in_force(), B.airac_in_force(), S.airac_start(), E.lib_cycle('.')), (AC.airac_start(),) * 4, 'regen/vfr, regen/base, regen/base_sources and proc_ead give the cycle of aero_cycles, no calendar of their own', what='one function')
+    # no tool of the base counts the 28 days of the calendar by itself, other than aero_cycles and the three that do something else (a cycle by its number, a cycle in another folder layout)
+    own = []
+    for f in sorted((ROOT / 'tools').rglob('*.py')):
+        rel = f.relative_to(ROOT).as_posix()
+        if 'report-vfr/test' in rel or rel == 'tools/aero_cycles.py':
+            continue
+        text = f.read_text(encoding='utf-8', errors='replace')
+        if re.search(r'date\(\s*2024\s*,\s*1\s*,\s*25\s*\)', text):
+            own.append(rel)
+    c.eq(own, ['tools/aero_chart_local.py', 'tools/proc_cifp.py', 'tools/proc_layouts.py'], 'the files that still build the AIRAC origin themselves: the charts (the next commit), the CIFP and the layouts (a cycle by its number, not the one in force)', what='no calendar of its own')

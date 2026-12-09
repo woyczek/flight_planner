@@ -798,8 +798,7 @@
    "selfReads": [
     {
      "family": "vfr",
-     "stamp": "the index and the files of the previous run, source.cycle",
-     "debt": "SOG-0863"
+     "stamp": "source.cycle, source.baseCycle, source.baseMatch and parserVersion of each file; the index says the cycle of each part"
     }
    ]
   },
@@ -854,8 +853,7 @@
      "selfReads": [
       {
        "family": "vfr",
-       "stamp": "source.cycle of the files, the state file",
-       "debt": "SOG-0863"
+       "stamp": "source.cycle, baseCycle and parserVersion of the files; the state file of the cycle"
       }
      ]
     }

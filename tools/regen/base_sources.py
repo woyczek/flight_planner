@@ -440,9 +440,8 @@ ABSENT_FILE = '.openaip_absent.json'
 
 
 def airac_start(today=None):
-    """Début (AAAA-MM-JJ) du cycle AIRAC en vigueur : calendrier de 28 jours, AIRAC 2401 = 2024-01-25."""
-    ref, d = datetime.date(2024, 1, 25), today or datetime.date.today()
-    return (ref + datetime.timedelta(days=28 * ((d - ref).days // 28))).isoformat()
+    """Début (AAAA-MM-JJ) du cycle AIRAC en vigueur : aero_cycles.airac_start, la seule fonction du cycle (SOG-0863, D13)."""
+    return aero_cycles.airac_start(today)
 
 
 def _absent_path(ctx):
