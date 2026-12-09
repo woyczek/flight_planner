@@ -451,6 +451,13 @@ html .f-head button.f-stale:focus-visible {
   color: var(--sog-btn-primary-ink, var(--sog-accent-ink));
   text-shadow: var(--sog-btn-primary-text-shadow)
 }
+/* SOG-0874 : la barre de gauche (grand écran) n'avait aucun état pressé : l'entrée touchée se fonce, choisie ou non */
+.f-nav a:active {
+  background: color-mix(in srgb, currentColor 16%, transparent)
+}
+.f-nav a[aria-current="page"]:active {
+  background: color-mix(in srgb, var(--sog-btn-primary-bg, var(--sog-accent)) 82%, #000)
+}
 .f-view {
   grid-area: main;
   padding: 16px;
@@ -2140,8 +2147,11 @@ p.f-back {
 .f-tabbar a[aria-current="page"] .f-tab-ico {
   background: var(--f-tab-pill)
 }
+/* SOG-0874 (règle a, l'ergonome) : un toucher se voit TOUJOURS — l'état pressé de l'onglet choisi n'était pas celui d'un autre (la même pastille) : l'état pressé fonce la pastille vers
+   la couleur du texte et la rétrécit un peu, choisi ou non */
 .f-tabbar a:active .f-tab-ico {
-  background: var(--f-tab-pill)
+  background: color-mix(in srgb, var(--f-tab-pill) 70%, var(--sog-fg));
+  transform: scale(.94)
 }
 /* second toucher sur l'onglet choisi d'un groupe de modules : un popover au-dessus de la barre (frame/INTEGRATION.md § 9.1) ;
    posé par app.js (haut, gauche, --f-pop-caret) ; des lignes de 44 px, le module affiché marqué ; jamais sur un écran */
