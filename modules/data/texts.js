@@ -2046,8 +2046,10 @@ export const TX = {
     end: ['.'],
     old: [' (périmées).'],
     old1: [' (périmée).'],
-    go: ['Lire les cartes'],
-    resume: ['Reprendre la lecture'],
+    // les deux boutons de la ligne : des noms de boutons sur un écran traduit, en quatre langues (la phrase sous « Arrêter » qui nomme « Reprendre la lecture » reste
+    // en français, dette SOG-0680 ; L62)
+    go: ['Lire les cartes', 'Read the charts', 'Karten lesen', 'Leer las cartas'],
+    resume: ['Reprendre la lecture', 'Resume reading', 'Lesen fortsetzen', 'Reanudar la lectura'],
     // la ligne d'un point de la carte des États (la fiche d'un terrain) : ses cartes sont sur le disque, pas encore lues (rien quand elles le sont)
     point: ['{s} · cartes pas encore lues']
   },
