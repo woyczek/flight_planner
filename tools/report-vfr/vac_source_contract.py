@@ -88,3 +88,14 @@ def reader_stamp(name,version,sources):
         elif documents[sha]['cycleStatus']=='unread' and item['cycleStatus']=='read':documents[sha]=item
         elif item['cycleStatus']=='conflict' or documents[sha]['cycle'] and item['cycle'] and documents[sha]['cycle']!=item['cycle']:documents[sha]={'sha256':sha,'cycle':None,'cycleStatus':'conflict'}
     return {'schema':SOURCE_STAMP_SCHEMA,'reader':{'name':name,'version':version},'sources':[documents[k] for k in sorted(documents)]}
+
+
+
+def reader_cache_key(entry,name,version,parameters=None):
+    import hashlib
+    entry=reader_parameters(entry);originals=[]
+    for kind,source in entry['sources'].items():
+        for item in [source,*source.get('supplements',[])]:
+            metadata=source_metadata(item);originals.append({'file':item['file'],'sha256':metadata['sha256']})
+    payload={'schema':SOURCE_STAMP_SCHEMA,'reader':{'name':name,'version':version},'entry':entry,'parameters':parameters or {},'originals':originals}
+    return hashlib.sha256(json.dumps(canonical(payload),ensure_ascii=False,sort_keys=True,allow_nan=False,separators=(',',':')).encode('utf-8')).hexdigest()

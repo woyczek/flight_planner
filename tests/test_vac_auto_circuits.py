@@ -99,7 +99,7 @@ class Circuits(unittest.TestCase):
   import vac_parser as V,contextlib,io
   with tempfile.TemporaryDirectory() as root:
    root=pathlib.Path(root);p=root/'invented.pdf';body=invented_pdf(fixture());p.write_bytes(body);entry={'icao':'ZZZZ','sources':{'VAC':{'file':str(p),'name':p.name,'sha256':hashlib.sha256(body).hexdigest()}}};output=root/'output';seeds=root/'seeds.json';V.write(seeds,{'aerodromes':{'ZZZZ':{'name':'Invented field','VAC':{}}}})
-   reviewed=A.extract_automatic(entry);reviewed['vac'].pop('circuitReading');reviewed['vac'].update({'parserVersion':V.VERSION,'extractionMode':'reviewed_selection','reviewSha256':V.sha(seeds)});V.write(output/'base/ZZZZ.json',reviewed)
+   reviewed=V.extract_one(entry,V.read(seeds),root/'legacy');reviewed['vac'].pop('circuitReading',None);reviewed['vac'].update({'parserVersion':V.VERSION,'extractionMode':'reviewed_selection','reviewSha256':V.sha(seeds),'cacheKey':V.reader_cache_key(entry,'vac_parser.reviewed',V.VERSION,{'selection':V.read(seeds)['aerodromes']['ZZZZ']})});V.write(output/'base/ZZZZ.json',reviewed)
    with patch.object(V,'inventory',return_value={'ZZZZ':copy.deepcopy(entry)}),patch.object(V,'extract_one',side_effect=AssertionError('reviewed cache must be retained')),contextlib.redirect_stdout(io.StringIO()):
     result=V.build(root,output,root/'legacy',['ZZZZ'],seeds_file=seeds)
    self.assertEqual(result['errors'],[]);self.assertEqual(V.read(output/'base/ZZZZ.json'),reviewed)
