@@ -781,6 +781,7 @@ def _charts_after(job, ctx):
 KEPT_LOG = 20      # the aerodromes kept for another source that the journal names, one line each (the result carries the count and the first ones)
 KEPT_LIST = 20
 KEPT_SOURCES = 8      # the kinds of source that the result lists (closed by the form of the name, bounded here)
+ASIDE_MAX = 99      # copies of one aerodrome set aside in one cycle (the name gets -2, -3…); beyond it the file is kept
 OTHER_SOURCE_MAX = 8 << 20      # a file of procedures of one aerodrome: 8 MB is far above a real one; a hostile folder never costs gigabytes at each build
 
 
@@ -806,15 +807,31 @@ def _other_source(path, eaip_cycle=None):
 
 
 def _set_aside(data, cycle, icao, path):
-    """Q-0357: the file that the eAIP replaces is never destroyed: a copy goes to data/local/proc-replaced/<cycle>/<OACI>.json (never versioned: commit_outputs publishes proc/ only). True when the copy is made."""
-    import shutil
+    """Q-0357: the file that the eAIP replaces is never destroyed: its bytes go to data/local/proc-replaced/<cycle>/<OACI>.json (never versioned: commit_outputs publishes proc/ only), or <OACI>-2.json, -3.json… when
+    a copy is already there (a second set aside of the same aerodrome in the same cycle never overwrites the first). The source is read ONCE, bounded (OTHER_SOURCE_MAX, a link refused), and the copy is made from
+    what was read, so it cannot change between the check and the copy; the destination is created exclusively (`xb`) and an existing name, a link included, is passed over. True when the copy is made."""
+    folder = os.path.join(data, 'local', 'proc-replaced', cycle)
     try:
-        folder = os.path.join(data, 'local', 'proc-replaced', cycle)
+        if os.path.islink(path) or os.path.islink(os.path.dirname(folder)) or os.path.islink(folder):
+            return False
         os.makedirs(folder, exist_ok=True)
-        shutil.copyfile(path, os.path.join(folder, f'{icao}.json'))
-        return True
+        with open(path, 'rb') as f:
+            raw = f.read(OTHER_SOURCE_MAX + 1)
+        if len(raw) > OTHER_SOURCE_MAX:
+            return False
+        for n in range(1, ASIDE_MAX + 1):
+            dest = os.path.join(folder, f'{icao}.json' if n == 1 else f'{icao}-{n}.json')
+            if os.path.lexists(dest):
+                continue
+            try:
+                with open(dest, 'xb') as out:
+                    out.write(raw)
+            except FileExistsError:
+                continue
+            return True
     except OSError:
-        return False
+        pass
+    return False
 
 
 def _build_eaip(job, view, s, data, cycle, out, notes=None):

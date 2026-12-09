@@ -30167,5 +30167,30 @@ def k1605(c):
             job2 = RJ.Job('proc', 'build', {})
             r2 = R.states_build(job2, {'states': ['LF']}, ctx)
             c.eq((r2.get('replaced'), r2['kept']['LF']['count']), (None, 6), 'the next build: what the eAIP replaced is its own file now, nothing more is replaced', what='again')
+            # a second set aside of the same aerodrome in the same cycle never overwrites the first; a name taken by a link is passed over, the target untouched
+            (proc / 'LFAA.json').write_bytes(before['LFAA'])
+            (proc / 'LFGG.json').write_bytes(before['LFGG'] + b' ')
+            target = Path(td) / 'target.txt'
+            target.write_text('target', encoding='utf-8')
+            linked = False
+            try:
+                (aside / 'LFGG-2.json').symlink_to(target)
+                linked = True
+            except (OSError, NotImplementedError):
+                pass
+            r3 = R.states_build(RJ.Job('proc', 'build', {}), {'states': ['LF']}, ctx)
+            names = sorted(f.name for f in aside.iterdir())
+            c.eq((r3.get('replaced'), [(aside / 'LFAA.json').read_bytes() == before['LFAA'], (aside / 'LFAA-2.json').read_bytes() == before['LFAA']], (aside / 'LFGG.json').read_bytes() == before['LFGG']),
+                 ({'LF': {'count': 2, 'aerodromes': ['LFAA', 'LFGG']}}, [True, True], True), 'a second set aside of the same aerodrome in the same cycle keeps BOTH copies (-2 for the second); the first is never overwritten', what='two copies')
+            c.eq((names, target.read_text(encoding='utf-8')), (['LFAA-2.json', 'LFAA.json', 'LFGG-2.json', 'LFGG-3.json', 'LFGG.json'] if linked else ['LFAA-2.json', 'LFAA.json', 'LFGG-2.json', 'LFGG.json'], 'target'),
+                 'a name taken by a link in the folder is passed over (the copy goes to the next name) and what the link points to is not written', what='link')
+            link_src = Path(td) / 'src.json'
+            link_src.write_bytes(before['LFAA'])
+            (proc / 'LFAA.json').unlink()
+            try:
+                (proc / 'LFAA.json').symlink_to(link_src)
+                c.eq((R._set_aside(str(data), CY, 'LFAA', str(proc / 'LFAA.json')), sorted(f.name for f in aside.iterdir())), (False, names), 'a file that is itself a link is not set aside (the build then keeps it)', what='source link')
+            except (OSError, NotImplementedError):
+                pass
         finally:
             S.read_aerodrome, R._cycle = kept_read, kept_cycle
