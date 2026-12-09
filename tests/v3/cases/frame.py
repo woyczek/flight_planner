@@ -16083,7 +16083,13 @@ def a456(c):
     c.eq((g['imgs'], g['inLink'], g['src'], g['alt']), (1, True, f"{c.base}/{shot}", shot), 'one image, for the capture only, inside its link, from the suite itself', what='the image')
     c.ok(g['nat'] > 0, g, 'the browser decodes it (a real image, not an LFS pointer)')
     c.ok(0 < g['w'] <= g['ctxw'] and g['over'] <= 0, g, 'at most as wide as its text, nothing overflows the screen')
+    f = c.js("""() => { const i = document.querySelector('[data-decisions] li[data-q=Q-0002] [data-context] img'), s = getComputedStyle(i), p = document.createElement('i'); p.style.border = '1px solid var(--sog-border)'; document.body.appendChild(p);
+      const want = getComputedStyle(p).borderTopColor; p.remove();
+      return { widths: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], styles: [s.borderTopStyle, s.borderLeftStyle], color: s.borderTopColor, want, pad: [s.paddingTop, s.paddingLeft], box: s.boxSizing } }""")
+    c.eq(f['widths'], ['1px', '1px', '1px', '1px'], 'a 1 px rule all around the image', what='rule')
+    c.ok(f['styles'] == ['solid', 'solid'] and f['color'] == f['want'] and f['color'] != 'rgba(0, 0, 0, 0)', f, "the rule has the colour of the token --sog-border (the design's own)")
+    c.ok(f['pad'] == ['4px', '4px'] and f['box'] == 'border-box', f, 'a little air between the rule and the image, the whole still no wider than its text')
     c.eq(g['links'], [[f"{c.base}/{shot}", 'img'], [f"{c.base}/{page}", 'text']], 'the page of a mock-up stays a plain link', what='links')
     c.js("document.querySelector('[data-decisions] li[data-q=Q-0002] [data-context]').scrollIntoView({block: 'center'})")
-    c.shot(f'A456_{c.width}_{c.lang}_delivered.png')
+    c.shot(f'A456_{c.width}_{c.lang}_filet.png')
     c.check_errors()
