@@ -6438,7 +6438,7 @@ def l86(c):
     c.until(f"[...document.querySelectorAll('{row} [data-zone-msg] [data-line]')].some(p => p.textContent.includes('AMDT.pdf'))", timeout=8000, what='the refusal of the form is on the line')
     c.eq(lines(), [norm(ZM('chosen').replace('{name}', 'AMDT.pdf')), sentence], 'a PDF where only the eAIP package is taken: the file chosen, then the one sentence (no sources listed, not the message of the launcher)', what='package only')
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('PDF'))", timeout=4000, what='the notification says it too')
-    c.eq(norm(c.text('#fNotes .f-note')), sentence, 'the same sentence in the notification', what='notification')
+    c.eq(norm(c.text('#fNotes .f-note > span:first-child')), sentence, 'the same sentence in the notification', what='notification')
     quiet()
     # the other forms keep the generic sentence, unchanged: takes a PDF, pages, several forms, nothing — and a refusal with no code
     for takes in (['pdf'], ['pages'], ['pdf', 'package'], []):
