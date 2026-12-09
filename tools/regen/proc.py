@@ -741,7 +741,7 @@ def states_build(job, args, ctx):
                 cycles[s] = at
                 if notes.get('unplaced') and not notes.get('base'):      # SOG-0864 (B6) : sans la base SIA du cycle les points en route restent à placer ; le résultat le DIT (jamais un silence)
                     noBase[s] = {'cycle': at, 'unplaced': notes['unplaced'], 'aerodromes': notes['without']}
-                    job.log(f"{s}: base SIA du cycle {at} absente, {notes['unplaced']} point(s) en route non placés dans {notes['without']} terrain(s) : construire la base, puis relire")
+                    job.log(f"{s} : base du cycle {at} absente, {notes['unplaced']} point(s) en route non placé(s) sur {notes['without']} terrain(s). Construisez la base, puis les procédures.")
             c = regen_jobs.commit_outputs(ctx, job.author, [f'proc/{cycles.get(s, cycle)}/'], f'Procédures {s} du cycle {cycles.get(s, cycle)} ({job.author or "?"})')
             commits[s] = c['commit']
             if c.get('warning'):
@@ -920,15 +920,16 @@ def _reader_version(kind):
     return proc_sia.READER['version']
 
 
-def _built_reasons(data, s, built, mine_ids):
+def _built_reasons(data, s, built, mine_ids, can_rebuild=True):
     """SOG-0864 (A3 : la garde « à jour » comparait seulement « un index existe ») : pourquoi des procédures construites pour le cycle ne sont PLUS à jour, par les estampilles de leurs entrées d'index :
     `reader-changed` (le lecteur a changé depuis : une entrée sans estampille compte, elle vient d'avant) et, pour l'eAIP, `base-came` (construites sans la base SIA du cycle, qui est là maintenant :
-    leurs points en route sont encore à placer). Chaque raison dit combien de terrains sur combien."""
+    leurs points en route sont encore à placer). Chaque raison dit combien de terrains sur combien. Une entrée SANS estampille ne compte que si le poste PEUT reconstruire (`can_rebuild` : le cache
+    de l'État est là) : un poste qui ne tient que les procédures du dépôt des données n'a aucun geste pour lever un « périmé » (l'ergonome, 9 déc. 2026) ; une estampille d'une version plus ancienne compte toujours."""
     entries = {k: v for k, v in _index_entries(os.path.join(data, 'proc', built['cycle'])).items() if k in mine_ids}
     if not entries:
         return []
     out, want = [], _reader_version(STATES[s])
-    old = sum(1 for e in entries.values() if not (isinstance(e.get('reader'), int) and e['reader'] >= want))
+    old = sum(1 for e in entries.values() if (isinstance(e.get('reader'), int) and e['reader'] < want) or (not isinstance(e.get('reader'), int) and can_rebuild))
     if old:
         out.append({'code': 'reader-changed', 'count': old, 'expected': len(entries)})
     if STATES[s] == 'eaip':
@@ -1010,7 +1011,7 @@ def state_records(data, states, cycle=None):
         mm = {i: c for i, c in manual.items() if i in mine(s, manual)}
         held = {'aerodromes': len(mm), 'cycle': max((c for c in mm.values() if c), default=None), 'older': sum(1 for c in mm.values() if c < cycle)} if mm else None
         if built and built['cycle'] == cycle:
-            reasons = _built_reasons(data, s, built, mine(s, _index_of(os.path.join(proc, built['cycle']))))
+            reasons = _built_reasons(data, s, built, mine(s, _index_of(os.path.join(proc, built['cycle']))), cached['state'] == 'present')
             state = 'stale' if reasons else 'up-to-date'
         elif built:
             state, reasons = 'stale', [{'code': 'older-than-cycle', 'cycle': built['cycle']}]

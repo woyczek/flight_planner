@@ -1062,7 +1062,7 @@ def build_aerodrome(icao, files, rows_of, base_url, cycle, resolve=None, vac=Non
     unplaced = sorted({q['id'] for p in procs for q in p['points'] if q.get('id') and q.get('lat') is None})
     reader = {**READER, 'base': {'cycle': getattr(resolve, 'cycle', None), 'points': getattr(resolve, 'points', 0)} if resolve else None, 'unplaced': len(unplaced)}
     if unplaced and not resolve:
-        warnings.append(f'base SIA absente : {len(unplaced)} point(s) en route non placés (aerodb les cherchera à la lecture, dans la base de son cycle)')      # SOG-0864 : la même entrée absente donne une autre sortie, elle le DIT
+        warnings.append(f'Base du cycle {cycle} absente : {len(unplaced)} point(s) en route non placé(s). Construisez la base, puis les procédures.')      # SOG-0864 : la même entrée absente donne une autre sortie, elle le DIT
     doc = {'schema': 1, 'icao': icao, 'cycle': cycle, 'updated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'reader': reader,
            'procedures': procs, 'charts': {'base': base_url.rstrip('/') + '/html/eAIP/', 'items': charts, 'vac': vac},
            'pages': used, 'formats': formats, 'families': families, 'warnings': warnings}
