@@ -3344,7 +3344,7 @@
        *  l'ancien état ; un essai refusé parce que le dernier a échoué il y a moins de 5 minutes porte `retryAt` (ISO) : rien de muet. */
       async natEnsure(
         o = {}
-      ) { // { …natState, refreshed, ok?, busy? (le lanceur fait déjà une autre opération), running? (laquelle, comme la réponse 409 la dit), joined?, retryAt?, spaced? }
+      ) { // { …natState, refreshed, ok?, busy? (le lanceur fait déjà une autre opération), running? (laquelle, comme la réponse 409 la dit), reason? (liste fermée : `code-changed`, le lanceur est plus ancien que ses fichiers), joined?, retryAt?, spaced? }
         // SOG-0413 (Features SOG, accord de l'ergonome du 17/11 : l'option et la règle d'âge, rien d'autre) : le travail est demandé si les
         // routes sont périmées, OU `force` (relire même des routes valides : la source ne porte que le message EN COURS), OU leur dernière
         // lecture a plus de NAT_MAX_AGE_MS (une heure ; règle de tous les appelants) ; `force` ne saute que ce test, jamais les gardes
@@ -3359,14 +3359,18 @@
             ...s0,
             refreshed: false
           };
+        const busy = x => ({
+          ...s0,
+          refreshed: false,
+          busy: true,
+          running: x.running,
+          reason: x.reason
+        }); // le lanceur refuse : `reason` (liste fermée : code-changed) quand ses fichiers ont changé depuis son départ (SOG-0833) ; absent pour « une autre opération tourne »
         if (natRefresh.p) { // un travail déjà demandé : attendu, puis l'état relu (jamais l'ancien rendu tout de suite)
           const got = await natRefresh.p;
           return got?.busy ? {
-            ...s0,
-            refreshed: false,
-            joined: true,
-            busy: true,
-            running: got.running
+            ...busy(got),
+            joined: true
           } : {
             ...(await api.natState()),
             refreshed: false,
@@ -3404,7 +3408,8 @@
             });
             if (r?.status === 409) return {
               busy: true,
-              running: r.running || null
+              running: r.running || null,
+              reason: r.reason === 'code-changed' ? r.reason : undefined
             }; // le lanceur fait déjà une autre opération : dite avec ce qui tourne (la carte « opération en cours »), pas un échec
             natRefresh.lastAt = now(); // un travail a tourné (SOG-0470) : noté avant d'en lire l'issue
             if (r?.result?.ok === false) throw new Error('nat refresh failed');
@@ -3421,12 +3426,7 @@
           }
         })();
         const ok = await natRefresh.p;
-        if (ok?.busy) return {
-          ...s0,
-          refreshed: false,
-          busy: true,
-          running: ok.running
-        };
+        if (ok?.busy) return busy(ok);
         loaded.delete('nat');
         missing.delete('nat');
         return {
