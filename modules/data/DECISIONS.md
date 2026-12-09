@@ -1168,3 +1168,9 @@ above the button, a notification per PDF).
 - **Page:** the refusal key `code-changed` (never « une autre opération est en cours », so the busy card is not drawn): a notification and the line of the refused job say « Le lanceur de ce poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez. » (the ergonomist's; the mirror of SOG-0168's « plus ancienne que le lanceur », without « code » or « tourne »), four languages.
 - **Not in this lot:** the build page and the launcher comparing their fingerprints before building (the second half of the card) is in frame/aerodb, AeroDB's.
 
+## 9 December 2026 — SOG-0862: the reason `base-changed` of an out-of-date State of Procedures (case L272)
+
+- **Contract (AeroDB 029f78492):** `proc/status` says for the eAIP (LF) `state: 'stale'` with `{ code: 'base-changed', count, expected }` when the SIA base of the same cycle was rebuilt with other positions for the points or the beacons. Same fields as `reader-changed` and `base-came`; no cycle in the reason.
+- **Words (the ergonomist, word for word):** « {État} : la base du cycle {c} a été reconstruite depuis » ; en « the base of cycle {c} has been rebuilt since », de « die Basis des Zyklus {c} wurde seitdem neu aufgebaut », es « la base del ciclo {c} ha sido reconstruida desde entonces » (the foreign words follow the neighbour `base-came`). No semicolon in the phrase: the group line joins the reasons with « ; ».
+- **The cycle** is the one of the record of the State, `built.cycle` (as for `base-came`), carried onto the reason by `setStateOf`; named by `M.cycleName` (« 2612 »). Without a record (or without the AIRAC table) the phrase has no cycle (`base-changed-plain`) rather than a hole.
+
