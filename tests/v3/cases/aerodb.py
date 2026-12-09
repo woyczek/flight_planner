@@ -29127,4 +29127,4 @@ def k1582(c):
         text = f.read_text(encoding='utf-8', errors='replace')
         if re.search(r'date\(\s*2024\s*,\s*1\s*,\s*25\s*\)', text):
             own.append(rel)
-    c.eq(own, ['tools/aero_chart_local.py', 'tools/proc_cifp.py', 'tools/proc_layouts.py'], 'the files that still build the AIRAC origin themselves: the charts (the next commit), the CIFP and the layouts (a cycle by its number, not the one in force)', what='no calendar of its own')
+    c.eq(own, ['tools/proc_cifp.py', 'tools/proc_layouts.py'], 'the files that still build the AIRAC origin themselves: the CIFP and the layouts (a cycle by its number, not the one in force)', what='no calendar of its own')
