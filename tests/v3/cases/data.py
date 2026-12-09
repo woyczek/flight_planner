@@ -16748,17 +16748,17 @@ def l252(c):
 
 
 # ------------------------------------------------------------------------------------------------------ K1547, K1548 (SOG-0843: « Arrêter » during the chart index)
-_CHARTS_STOP = 'Arrêter maintenant : les cartes déjà lues seront relues au prochain passage ; les procédures restent construites.'      # French only for now (texts.js chartsStop, debt noted)
+_CHARTS_STOP = 'Arrêter maintenant : les cartes déjà lues sont gardées, la lecture reprendra là au prochain passage ; les procédures restent construites.'      # French only for now (texts.js chartsStop, debt noted)
 
 
 @case('K1547', "Données: while « Construire » the procedures ends with the chart index of the workstation (the job says `phase: 'charts'`), the running bar of the Procédures panel says under « Arrêter », before the "
-      "gesture, what a stop loses; never before that phase, never once the stop is asked",
+      "gesture, what a stop does with what was read (kept since the lot after train 1); never before that phase, never once the stop is asked",
       'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
       rule="SOG-0843, the ergonomist's condition for the train of 9 Dec 2026: « si un arrêt est offert à l'écran pendant la lecture des cartes, il doit dire avant le geste que ce qui a été lu sera perdu »")
 def k1547(c):
     cfg, _ = _fixture()
     run1 = _sview('proc', 'build', 'states', {'LF': _zs('building', 1, 3)}, step='État LF', done=0, total=1, unit='states')
-    run2 = {**_sview('proc', 'build', 'states', {'LF': _zs('built', 3, 3)}, step='3 VAC sur 10', done=3, total=10, unit='charts'), 'phase': 'charts'}
+    run2 = {**_sview('proc', 'build', 'states', {'LF': _zs('built', 3, 3)}, step='lecture des cartes VAC', done=3, total=10, unit='charts'), 'phase': 'charts'}
     _launcher(c, [run1, run1, run1, run2], verbs=BASE3 + PROC3)
     _open(c, cfg)
     _all_open(c)
@@ -16768,6 +16768,9 @@ def k1547(c):
     c.eq(c.count('[data-set-panel=proc] [data-stop-note]'), 0, 'while the procedures are built: « Arrêter » alone', what='before the charts')
     c.until("!!document.querySelector('[data-set-panel=proc] [data-stop-note]')", timeout=10000, what='the phase of the charts')
     c.eq(norm(c.text('[data-set-panel=proc] [data-stop-note]')), norm(_CHARTS_STOP), 'the sentence under « Arrêter »', what='sentence')
+    step, count = norm(c.text('[data-set-panel=proc] [data-step]')), norm(c.text('[data-set-panel=proc] [data-count]'))
+    c.ok('lecture des cartes VAC' in step and not any(ch.isdigit() for ch in step) and count.startswith(f"3 {_unit('chart', c.lang, 3)}"), f'{step} | {count}',
+         'ONE count: the step names the phase with no number, the count « 3 cartes sur 10 » is on its own line (the ergonomist, lot after train 1)', what='one count')
     c.eq(c.js("(() => { const n = document.querySelector('[data-set-panel=proc] [data-stop-note]'); return !!n.previousElementSibling?.querySelector('[data-verb=stop]') })()"), True,
          'right under the button, read before the gesture', what='place')
     if c.phone and c.lang == 'fr':
@@ -16781,7 +16784,7 @@ def k1547(c):
     c.check_errors()
 
 
-@case('K1548', "Données: the card of the running operation (SOG-0245) says under its verbs, before « Arrêter », what a stop loses while that operation is in the phase of the chart index (`phase: 'charts'`); "
+@case('K1548', "Données: the card of the running operation (SOG-0245) says under its verbs, before « Arrêter », what a stop does with what was read while that operation is in the phase of the chart index (`phase: 'charts'`); "
       "not before",
       'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
       rule="SOG-0843, the ergonomist's condition for the train of 9 Dec 2026: « si un arrêt est offert à l'écran pendant la lecture des cartes, il doit dire avant le geste que ce qui a été lu sera perdu »")
@@ -16795,11 +16798,12 @@ def k1548(c):
     c.tap('[data-verb=build]')
     c.until(f"!!document.querySelector('{card}')", timeout=8000, what='the card of the running operation')
     c.eq(c.count(f'{card} [data-stop-note]'), 0, 'the procedures being built: « Arrêter » alone', what='before the charts')
-    R.update(phase='charts', step='3 VAC sur 10', done=3, total=10, unit='charts')      # the units of base/charts-build: charts, aerodromes
+    R.update(phase='charts', step='lecture des cartes VAC', done=3, total=10, unit='charts')      # the units of base/charts-build: charts, aerodromes
     c.tap(f'{card} [data-busy-act=see]')      # Voir reads the job again (GET regen/job?id=o1)
     c.until(f"!!document.querySelector('{card} [data-stop-note]')", timeout=10000, what='the phase of the charts, read by the card')
     c.eq(norm(c.text(f'{card} [data-stop-note]')), norm(_CHARTS_STOP), 'the sentence under the verbs of the card', what='sentence')
     c.ok(f"3 {_unit('chart', c.lang, 3)}" in norm(c.text(card)), norm(c.text(card)), 'the count says charts, never States', what='unit')
+    c.eq(norm(c.text(card)).count('10'), 1, 'ONE count in the card: the step names the phase, the count is on the progress line', what='one count')
     if c.phone and c.lang == 'fr':
         c.js(f"document.querySelector('{card}').scrollIntoView({{ block: 'center' }})")
         c.shot('K1548_busy_card_charts_390.png')

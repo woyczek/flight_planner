@@ -102,7 +102,11 @@ class Refused(ValueError):
 
 
 class Cancelled(Exception):
-    """The page asked to stop (job.cancelled)."""
+    """The page asked to stop (job.cancelled). `partial`: what a reader had read before the stop (whole PDFs only), in the form it returns, so that the build keeps it."""
+
+    def __init__(self, partial=None):
+        super().__init__()
+        self.partial = partial
 
 
 # ------------------------------------------------------------------------------------------------ the validation (builder AND reader)
@@ -886,13 +890,17 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     lrows, lfiles = L.scan(data, _stamp(now)[:10], lman, counts)
     lpaths = {r[0]: r[4] for r in lrows}
     lread = {s: known[s] for s in lpaths if s in known}
+    stopped = False
     try:
         review, rinfo = read_review(data, counts, cancelled, frames)
         if reader is not None and native is None and pages_of is None:
             first, _info = read_catalogue(data, Counts(), None)
             want = original_paths(data, {e['sha256'] for e in first + review}, manifest)
             want.update({s: p for s, p in lpaths.items() if s not in lread and s not in want})
-            got = reader(want, cancelled) or {}
+            try:
+                got = reader(want, cancelled) or {}
+            except Cancelled as e:          # a stop between two PDFs: what was read is kept (below), the build stops after
+                got, stopped = (e.partial if isinstance(e.partial, dict) else {}), True
             native, pages, geometry = dict(got.get('native') or {}), dict(got.get('pages') or {}), dict(got.get('geometry') or {})
             for s in lpaths:
                 r = lread.get(s) or L.stored(s, got)
@@ -906,6 +914,8 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
             for source, code, n in got.get('counts', ()):
                 if source in SOURCES and code in CODES:
                     counts.add(source, code, n)
+            if stopped:
+                raise Cancelled()
         elif pages_of is not None:
             for s in lpaths:
                 n = pages_of(s)
@@ -913,16 +923,25 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
                     lread[s] = {'pages': n, 'boxes': {}, 'native': {}}
         vacs = {r[0]: r[4] for r in lrows if r[2] == 'VAC' and r[0] in lread and 'auto' not in lread[r[0]]}
         if auto is not None and vacs:
-            got, acounts = auto(vacs, cancelled)
+            try:
+                got, acounts = auto(vacs, cancelled)
+            except Cancelled as e:
+                (got, acounts), stopped = (e.partial if isinstance(e.partial, tuple) and len(e.partial) == 2 else ({}, [])), True
             for s, pg in (got or {}).items():
                 if s in vacs:
                     lread[s] = {**lread[s], 'auto': pg}
             for source, code, n in acounts:
                 if source in SOURCES and code in CODES:
                     counts.add(source, code, n)
+        if stopped:
+            raise Cancelled()
         catalogue, cinfo = read_catalogue(data, counts, pages_of)
     except Cancelled:
-        return {'ok': False, 'cancelled': True}
+        # the reads of the local charts made before the stop are kept in the file of local sources (whole PDFs only): the next pass reads only the others. The chart file itself is
+        # left as it was (no half-built file).
+        if lread:
+            L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': lfiles, 'read': {s: lread[s] for s in sorted(lread)}})
+        return {'ok': False, 'cancelled': True, 'kept': len(lread)}
     lframes = {}
     local = framed(L.entries(lrows, lread, lframes), lframes, geometry)
     lman_out = {'schema': 1, 'tool': tool, 'files': lfiles, 'read': {s: lread[s] for s in sorted(lread)}}
