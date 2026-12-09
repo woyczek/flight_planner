@@ -535,6 +535,8 @@
       asked = false, // la base a été demandée au moins une fois
       emptyAt = 0, // quand une liste vide a été reçue (0 : en cours, ou non vide) : redemandée passé EMPTY_RETRY
       listedP = null, // promesse de { zones: { zone: { cycles, split: Set, whole: Set, prefixes } }, source }
+      pubC =
+      null, // SOG-0874 : { key: la liste des zones d'où elle vient, p: promesse de publication() } ; jetée dès que ce qu'elle lit change
       majorP = null, // grandes villes du monde (format découpé)
       worldP = null, // villes du monde entier (ancien format)
       aircraftP = null;
@@ -2101,6 +2103,7 @@
     const COV_WHY = new Set(['images', 'labels', 'points', 'prose', 'vfr', 'none']);
     /** Les index dont la table est tirée ont peut-être changé : la table est jetée, rebâtie à la prochaine question. */
     const dropCoverage = () => {
+      pubC = null;
       covP = null;
       idxP = null;
       procListP = null;
@@ -2881,18 +2884,33 @@
        *  at, count } | null, aircraft: { at, types, files } | null }. at / by : builtAt / builtBy du meta.json écrit par les
        *  constructeurs ; avant eux, at = updated_at du meta.json et by = null. Rien n'est gardé en mémoire de zone. */
       async publication() {
-        await loadOwn('publication.js', 'AeroDBPublication');
-        return window.AeroDBPublication.build({
-          read,
-          listOf,
-          valueOf,
-          pickCycle,
-          airacCycles,
-          vfrParts,
-          now,
-          PUB,
-          CYCLED_ZONES
-        }, await published());
+        // SOG-0874 : le cadre la demande plusieurs fois à l'ouverture d'une page (chartsUrl ×2, le bloc d'état ×2) et chaque appel relisait les mêmes fichiers ;
+        // une réponse par liste de zones, partagée (même en cours de calcul), copiée à chaque appel ; jetée par ce qui la change (watch de la base, des procédures,
+        // de route/, de sia/vfr/ et d'AircraftDB/, refresh) ; jamais gardée si une lecture a manqué la borne (un « absent » provisoire)
+        const key = published();
+        if (pubC?.key !== key) {
+          const late0 = lateN,
+            mine = pubC = {
+              key,
+              p: loadOwn('publication.js', 'AeroDBPublication').then(async () => window.AeroDBPublication.build({
+                read,
+                listOf,
+                valueOf,
+                pickCycle,
+                airacCycles,
+                vfrParts,
+                now,
+                PUB,
+                CYCLED_ZONES
+              }, await key))
+            };
+          mine.p.then(() => {
+            if (lateN !== late0 && pubC === mine) pubC = null;
+          }, () => {
+            if (pubC === mine) pubC = null;
+          });
+        }
+        return structuredClone(await pubC.p);
       },
       /** Les contours des zones (shared/carto/aero_zones_geo.js, chargé une fois à la première demande) : { <zone>: { name:
        *  [fr, en, de, es], rings: [[[lon, lat], …]], box: [w, s, e, n] } }, gelés ; la carte des zones du module Données,
@@ -3672,6 +3690,7 @@
         if (await changedRev(p)) {
           out.push(p);
           revs.delete(p);
+          pubC = null;
           if (m) loaded.delete(m[1]);
           if (p === `${PUB}cities_major.json`) majorP = null;
           if (p === `${PUB}cities.json`) worldP = null;
@@ -3681,6 +3700,7 @@
           // téléphone en mode GitHub avant la première poussée)
           out.push(p);
           listedP = null;
+          pubC = null;
           loaded.delete(m[1]);
           missing.clear();
         }
@@ -3689,6 +3709,11 @@
         changed: out
       });
     });
+    // SOG-0874 : ce que publication() lit hors de la base et des procédures (le RAD et les points FRA, la compilation VFR) : un changement jette sa réponse gardée
+    for (const prefix of ['route/', 'sia/vfr/'])
+      reader.watch?.(prefix, () => {
+        pubC = null;
+      });
     // procédures changées (cycle publié, proc/manual/, proc/local/, proc-seen/ : synchronisation depuis un autre appareil, autre
     // onglet, lecture à la demande) : la table de couverture est jetée ; un index changé s'annonce { coverage: true }, le fichier
     // d'un terrain { procedures: OACI, coverage: true } (Carburant et la Carte relisent ce terrain). Comme pour la base, seul compte un
@@ -3875,6 +3900,7 @@
       });
     });
     reader.watch?.('AircraftDB/', async paths => {
+      pubC = null; // la liste des fichiers et la date de la base, lues par publication(), ont peut-être changé
       let hit = false;
       for (const p of paths || [])
         if (await changedRev(p)) {
