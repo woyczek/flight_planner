@@ -1139,6 +1139,10 @@ export const TX = {
   circuitNoLauncher: ['Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC.'],
   circuitNoFile: ['Tour de piste non lu : fichier d’extraction pas encore déposé dans Données. Consultez la VAC.'],
   circuitStale: ['Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC.'],
+  // la lecture du fichier par le lanceur a échoué : relancée à la prochaine ouverture de la Carte (l'ergonome, 09/12 (a)) ; français seul, dette SOG-0680
+  circuitFailed: [
+    'Tour de piste non lu : la lecture du fichier d’extraction a échoué. Rouvrez la Carte pour la relancer. Consultez la VAC.'
+  ],
   circuitRefused: [
     'Tour de piste non lu : le fichier d’extraction déposé a été refusé. Déposez-le à nouveau dans Données. Consultez la VAC.'
   ],

@@ -4070,3 +4070,6 @@ Case D366 (1280; invented):
 - **Case D393**: the three states on the invented LFXA; red before (nothing said). D388, D389, D384–D386 stay green.
 - **`paired`, the same evening** (the ergonomist: « pas de lanceur » would be false, there is one on another device): « Les cartes se superposent
   seulement sur le poste du lanceur. » (`adChPaired`, French only, debt SOG-0680); D393 part 3.
+- **The failed job, the same evening** (the ergonomist, (a)): Données has no gesture to read again and the Map writes nothing to the Journal, so
+  « Tour de piste non lu : la lecture du fichier d'extraction a échoué. Rouvrez la Carte pour la relancer. Consultez la VAC. » (`circuitFailed`,
+  French only, debt SOG-0680) — true: `loadCircuits` reads once per mount. D392 (2c): a job in error and a lost job.

@@ -63,7 +63,8 @@ export function circuitsStale(r) {
   return out;
 }
 /** Lit les tours une fois par montage (le lanceur seul : sans lui, ou sans fichier déposé, rien ; la Carte ne dessine jamais un tour par défaut).
- *  S.circuitsWhy (SOG-0855) : 'nolauncher' sans lanceur, 'nofile' sans fichier déposé, 'refused' fichier refusé, '' sinon ; S.circuitsStale :
+ *  S.circuitsWhy (SOG-0855) : 'nolauncher' sans lanceur, 'nofile' sans fichier déposé, 'refused' fichier refusé, 'failed' travail en échec
+ *  (lecture relancée à la prochaine ouverture), '' sinon ; S.circuitsStale :
  *  les terrains périmés. */
 export function loadCircuits() {
   if (S.circuitsState) return;
@@ -84,14 +85,16 @@ export function loadCircuits() {
     if (S !== me) return;
     S.circuits = fin?.state === 'done' ? circuitsSanitize(fin.result) : null;
     const no = fin?.state === 'done' && fin.result?.ok === false ? fin.result.reason : '';
-    S.circuitsWhy = no === 'no-file' ? 'nofile' : no === 'refused' ? 'refused' : '';
+    S.circuitsWhy = no === 'no-file' ? 'nofile' : no === 'refused' ? 'refused' : fin?.state === 'done' ? '' : 'failed';
     S.circuitsStale = fin?.state === 'done' ? circuitsStale(fin.result) : new Set();
     S.circuitsState = 'done';
     schedule();
     if (S.vfrPin) import('./vfr.js').then(m => S === me && m
       .refreshAdCard()); // le contenu du terrain épinglé dit le tour de piste dès qu'il est lu
   }, () => {
-    if (S === me) S.circuitsState = 'none';
+    if (S !== me) return;
+    S.circuitsState = 'none';
+    S.circuitsWhy = 'failed'; // SOG-0855 : le travail du lanceur en échec (relancé à la prochaine ouverture de la Carte)
   });
 }
 /** Les tours extraits d'un terrain ([] sans). */
@@ -167,12 +170,14 @@ export function circuitLine(icao, vac) {
   if (!vac) return '';
   const list = circuitsOf(icao);
   if (!list.length) {
-    const why = ['nolauncher', 'nofile', 'refused'].includes(S.circuitsWhy) ? S.circuitsWhy : S.circuitsStale?.has(icao) ? 'stale' :
+    const why = ['nolauncher', 'nofile', 'refused', 'failed'].includes(S.circuitsWhy) ? S.circuitsWhy : S.circuitsStale?.has(icao) ?
+      'stale' :
       'unread';
     return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${esc(tt({
       nolauncher: TX.circuitNoLauncher,
       nofile: TX.circuitNoFile,
       refused: TX.circuitRefused,
+      failed: TX.circuitFailed,
       stale: TX.circuitStale,
       unread: TX.circuitUnread
     }[why]))}</p>`;
