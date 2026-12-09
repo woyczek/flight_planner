@@ -69,6 +69,8 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-charts{list-style:none;margin:0;padding:0 0 4px}
 [data-module="maps"] .mp-fl-charts>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px;border-top:1px solid var(--sog-border)}
 [data-module="maps"] .mp-fl-t{flex:1 1 12em;min-width:0}
+/* SOG-0843 « périmé » : la marque de la maquette (vol_en_cours_perime_390.png), un contour ambré et le mot, à la suite du titre */
+[data-module="maps"] .mp-fl-old{display:inline-block;margin-left:4px;padding:0 5px;border:1px solid currentColor;color:var(--sog-warn,#7d4e00);font-size:12px;font-weight:600;white-space:nowrap;vertical-align:1px}
 [data-module="maps"] .mp-fl-open{min-height:var(--sog-touch,44px);display:inline-flex;align-items:center;margin-left:auto;padding:0 12px;border:1px solid var(--sog-border);background:var(--sog-surface);color:var(--sog-accent);text-decoration:none;white-space:nowrap}
 @media (min-width:1000px){
   [data-module="maps"] .mp-main{flex-direction:row}

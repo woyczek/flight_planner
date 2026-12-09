@@ -3900,3 +3900,15 @@ Case D366 (1280; invented):
 - **Rewritten alone**: the box is filled after each drawing of the follow-up, and rewritten (only if it changes) at each fix of the frame (`ctx.live.watch`, cut at the
   unmounting) and every 5 s (the age, the loss after the frame's 2 min). The follow-up itself is not redrawn for a fix: a fold opened, an aid hovered stay.
 - **Without a fix**: no line (the mock-up « D'après le plan » shows none). The phone's one line at rest does not carry it; it shows when the follow-up is open.
+
+## 9 December 2026 — « Cartes du vol »: a chart of an earlier cycle is shown, marked « périmé » with its cycle (SOG-0843; case D383)
+
+- **The ergonomist's decision** (by the relay, 9 Dec): the charts of an old cycle are SHOWN, marked « périmé » with their cycle, never removed without a word — in the
+  list of the flight's charts now, on the laid chart later (« Superposer » waits for AeroDB lot 3). The model is the mock-up's mark (`vol_en_cours_perime_390.png`): an
+  amber outline and the word, after the title.
+- **The word is the Map's**: « périmé » is `procStale`, the word of the outdated procedures (SOG-0602, taken from Données); the cycle is its date in the language of the
+  screen (`dayText`, the one of the airspace texts: « cycle du 29/10/2026 »); the meaning in the tooltip (« Carte d'un cycle antérieur au cycle en vigueur »).
+- **The cycle is AeroDB's**: `chartUrl(proc, { detail: true })` (0fd8d4a19, the form agreed with AeroDB on 9 Dec, for every form of the call: procedure, runway,
+  `{ icao, kind: 'VAC' | 'GMC' | 'APDC' }`) gives the cycle of the file the address comes from and `outdated` against the cycle in force, computed at the reading (a
+  chart becomes « périmé » by itself when the cycle changes). The Map reads it within its bounds and never computes a cycle. A string answer (a base before it) marks
+  nothing and breaks nothing (D380 plays that form).

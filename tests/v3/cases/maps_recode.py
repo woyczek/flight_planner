@@ -8953,6 +8953,66 @@ def d382(c):
     c.check_errors()
 
 
+# invented answers of chartUrl(proc, { detail: true }) (AeroDB 0fd8d4a19): the cycle of the file the address comes from, outdated when it is earlier
+_D383_DETAIL = {
+    'LFRS|VAC': {'url': _D380_URLS['LFRS|VAC'], 'cycle': '2026-11-26', 'outdated': False},
+    'LFRS|RWY': {'url': _D380_URLS['LFRS|RWY'], 'cycle': '2026-10-29', 'outdated': True},
+    'LFRS|APDC': {'url': _D380_URLS['LFRS|APDC'], 'cycle': None, 'outdated': True},
+    'LFRS|SID': {'url': _D380_URLS['LFRS|SID'], 'cycle': '2026-11-26', 'outdated': False},
+    'LFML|RWY': {'url': _D380_URLS['LFML|RWY'], 'cycle': '2026-10-29', 'outdated': True},
+    'LFML|STAR': {'url': _D380_URLS['LFML|STAR'], 'cycle': '<b>2026</b>', 'outdated': 'yes'},
+}
+_D383_SET = """([det, recs, pages, pos]) => { const S = window.__mp.S, A = S.ctx.aerodb; window.__d383 = [];
+  A.chartUrl = async (p, o) => { window.__d383.push(o?.detail === true); const d = det[`${p.icao}|${p.kind}`]; return !d ? null : o?.detail === true ? d : d.url };
+  A.chartPages = async icao => icao === 'LFRS' ? pages : { state: 'paired' };
+  A.chartOnly = async () => [];
+  S.procs = recs; S.flCharts = null; S.flChartsOpen = null;
+  S.route.flight.progress.actual = { ...S.route.flight.progress.actual, ...pos, at: new Date().toISOString() };
+  return true }"""
+_D383_ROWS = r"""() => [...document.querySelectorAll('.mp-follow [data-follow-charts] details')].map(d => [d.dataset.fold, [...d.querySelectorAll('li')].map(li => {
+  const o = li.querySelector('[data-chart-old]'); return [li.dataset.chartKind, o ? o.textContent.replace(/[\u00a0\u202f]/g, ' ') : null, o ? o.title : null,
+    li.querySelector('a').getAttribute('href')] })])"""
+
+
+@case('D383', 'In flight, « Cartes du vol »: a chart of an earlier cycle is SHOWN, marked « périmé » with its cycle, never removed without a word; a chart of the current cycle, or one without a cycle, is not marked (SOG-0843, « périmé »)', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="SOG-0843 « périmé » (the ergonomist, 9 Dec, by the relay: the charts of an old cycle are shown, marked « périmé » with their cycle; the mock-up vol_en_cours_perime_390.png): "
+           'the cycle and the state come from AeroDB (chartUrl(proc, { detail: true }) → { url, cycle, outdated }, 0fd8d4a19), read within their bounds: a cycle outside AAAA-MM-JJ is absent, '
+           '« périmé » only for true; an answer as a string (a base before it) marks nothing (D380)')
+def d383(c):
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['procedures'] = {'dep': {'rwy': '21', 'sid': 'LFRS.SID.LUGEN1A.21'}, 'arr': {'rwy': '31R', 'star': 'LFML.STAR.NEPIX2M.31R', 'app': 'LFML.APP.ILS31R.31R'}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden", timeout=15000, what='the follow-up of a started flight')
+    c.js(_D383_SET, [_D383_DETAIL, _D380_RECS, _D380_PAGES, {'lat': 47.0, 'lon': -1.5}])
+    if c.width >= 1000:   # the column is open: folded and opened again, it is drawn again with the base of the case
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => document.querySelectorAll('.mp-follow [data-follow-charts] details').length === 2", timeout=8000, what='the charts of the flight drawn (red before: no row)')
+    U, why = _D380_URLS, 'Carte d’un cycle antérieur au cycle en vigueur'
+    c.eq(c.js(_D383_ROWS), [
+        ['dep', [['VAC', None, None, U['LFRS|VAC']], ['ADC', 'périmé · cycle du 29/10/2026', why, U['LFRS|RWY']], ['APDC', 'périmé', why, U['LFRS|APDC']],
+                 ['SID', None, None, U['LFRS|SID']]]],
+        ['arr', [['VAC', 'périmé · cycle du 29/10/2026', why, U['LFML|RWY']], ['STAR', None, None, U['LFML|STAR']]]]],
+        'every chart is shown with its address; the aerodrome chart and the arrival VAC of the cycle of 29 Oct are marked « périmé » with their cycle; the parking chart outdated '
+        'without a known cycle: « périmé » alone; the current ones are not marked; a cycle out of its form and a state not strictly true (the STAR) mark nothing', what='marks')
+    c.eq(sorted(set(c.js("() => window.__d383"))), [True], 'every address is asked with its cycle ({ detail: true })', what='detail')
+    c.js("() => { document.querySelector('.mp-follow [data-follow-charts]').scrollIntoView({ block: 'start' }); return true }")
+    c.wait(400)
+    c.shot(f'D383_standard_{c.width}_fr_depart.png')
+    c.tap('.mp-follow [data-fold-tap="arr"]')
+    c.until("() => document.querySelector('.mp-follow details[data-fold=arr]').open", timeout=3000, what='arrival opened')
+    c.js("() => { document.querySelector('.mp-follow [data-follow-charts]').scrollIntoView({ block: 'start' }); return true }")
+    c.wait(400)
+    c.shot(f'D383_standard_{c.width}_fr_arrivee.png')
+    c.check_errors()
+
+
 @case('D235', 'A tap or a click on a row of the « Proposed routes » window chooses that route (shows it, like a tap on its trace): the row becomes the shown one, its trace thick, its detail written — with a mouse, and with a finger', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False,
       rule='SOG-0348 (the user, 14 Nov, accepting SOG-0224 with a reserve: « sur la vue carte, on ne peut toujours pas choisir autrement qu’en cliquant le tracé sur la carte, pas sur la légende. Le survol fonctionne, mais pas le toucher/clic »)')

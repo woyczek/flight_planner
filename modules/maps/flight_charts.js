@@ -8,6 +8,9 @@
 // Les adresses viennent d'AeroDB seul (chartUrl, jamais composées ici, https seulement) ; une carte sans adresse n'a pas de ligne, un pli sans ligne n'est
 // pas dessiné, le bloc sans pli non plus. Le titre est celui de l'index des pages (AeroDB.chartPages, lu sur CE poste quand il a son lanceur) quand une
 // seule page de cette carte y est courante, sinon les mots de la maquette.
+// SOG-0843 « périmé » (l'ergonome, 09/12 ; la maquette vol_en_cours_perime_390.png) : une carte d'un cycle ancien est MONTRÉE, marquée « périmé » avec son
+// cycle, jamais retirée sans un mot. Le cycle et l'état viennent d'AeroDB (chartUrl(proc, { detail: true }) → { url, cycle, outdated }, 0fd8d4a19 : le
+// cycle du fichier d'où vient l'adresse) ; une réponse en chaîne (une base d'avant) vaut « sans cycle » : rien n'est marqué.
 
 import {
   S,
@@ -23,6 +26,9 @@ import {
 import {
   fold
 } from '../../frame/lib/fold.js';
+import {
+  dayText
+} from './lv.js'; // la date d'un cycle dans la langue de l'écran (« 26/11/2026 »), celle des textes d'espaces
 
 const SAFE = /^https:\/\/[^\s"'<>]+$/;
 /** Les sortes de chaque pli, dans l'ordre décidé (la maquette, la VAC en tête de chacun). */
@@ -34,9 +40,25 @@ export const ORDER = {
 const up = v => String(v || '').trim().toUpperCase();
 const icaoOk = k => /^[A-Z0-9]{4}$/.test(k);
 const urlOf = v => typeof v === 'string' && SAFE.test(v) ? v : null;
-/** Une adresse demandée à AeroDB ; null pour un refus, une erreur ou une adresse qui n'est pas https. */
-const ask = (A, proc) => typeof A?.chartUrl === 'function' ? Promise.resolve().then(() => A.chartUrl(proc)).then(urlOf, () => null) :
-  Promise.resolve(null);
+/** La réponse d'AeroDB lue dans ses bornes : { url, cycle, outdated } ou null. Une chaîne (une base d'avant { detail }) : l'adresse, sans cycle ; un cycle
+ *  hors de la forme AAAA-MM-JJ est absent ; « périmé » seulement pour true strict. */
+export function detailOf(v) {
+  if (typeof v === 'string') return urlOf(v) ? {
+    url: v,
+    cycle: null,
+    outdated: false
+  } : null;
+  const url = urlOf(v?.url);
+  return url ? {
+    url,
+    cycle: typeof v.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.cycle) ? v.cycle : null,
+    outdated: v.outdated === true
+  } : null;
+}
+/** Une carte demandée à AeroDB, avec son cycle : { url, cycle, outdated } ; null pour un refus, une erreur ou une adresse qui n'est pas https. */
+const ask = (A, proc) => typeof A?.chartUrl === 'function' ? Promise.resolve().then(() => A.chartUrl(proc, {
+  detail: true
+})).then(detailOf, () => null) : Promise.resolve(null);
 
 /** Les terrains et les choix du vol : { dep, arr, altn } (codes), les fiches choisies (S.procs : sid, star, app) et l'approche choisie par sa carte. */
 function plan() {
@@ -111,14 +133,14 @@ async function aerodromeChart(A, icao, rwy) {
       name: r,
       runways: rwy ? [rwy] : []
     });
-  return u && /\/Atlas-VAC\//.test(u) ? {
+  return u && /\/Atlas-VAC\//.test(u.url) ? {
     vac: u
   } : {
     adc: u
   };
 }
 
-/** Les lignes d'un pli : [{ kind, title, url }] dans l'ordre décidé ; une carte sans adresse n'en a pas. */
+/** Les lignes d'un pli : [{ kind, title, url, cycle, outdated }] dans l'ordre décidé ; une carte sans adresse n'en a pas. */
 async function foldRows(A, side, icao, p) {
   const pages = typeof A?.chartPages === 'function' ? await Promise.resolve().then(() => A.chartPages(icao)).catch(() => null) : null,
     rwy = side === 'altn' ? '' : p.rwy[side],
@@ -147,20 +169,23 @@ async function foldRows(A, side, icao, p) {
       const list = await Promise.resolve().then(() => A.chartOnly(icao)).catch(() => []),
         hit = (Array.isArray(list) ? list : []).find(x => String(x?.name || '').trim() === p.appChart.name && up(x?.runway).replace(/^RW/,
           '') === p.appChart.runway);
-      found.APP = urlOf(hit?.url);
+      found.APP = detailOf(hit?.url); // la liste des cartes ne donne pas de cycle : rien n'est marqué
     }
   }
   const rows = [],
     seen = new Set();
   for (const kind of ORDER[side]) {
-    const url = found[kind];
+    const got = found[kind],
+      url = got?.url;
     if (!url || seen.has(url)) continue;
     seen.add(url);
     const rec = ['SID', 'STAR', 'APP'].includes(kind) ? p.recs[kind] : null;
     rows.push({
       kind,
       url,
-      title: indexTitle(pages, kind, rec) || wordsOf(kind, rec, kind === 'APP' ? p.appChart : null)
+      title: indexTitle(pages, kind, rec) || wordsOf(kind, rec, kind === 'APP' ? p.appChart : null),
+      cycle: got.cycle,
+      outdated: got.outdated
     });
   }
   return rows;
@@ -227,6 +252,11 @@ export function chartsHtml(phase, done) {
       altn: TX.flFoldAltn
     },
     word = tt(TX.adProcChart),
+    // SOG-0843 « périmé » : le mot des procédures périmées (procStale) et le cycle de la carte ; le sens dans l'infobulle
+    old = r => r.outdated ? ` <span class="mp-fl-old" data-chart-old title="${esc(tt(TX.flChartOld))}">${esc(r.cycle ? tt(TX.flChartCycle, {
+      w: tt(TX.procStale),
+      c: dayText(r.cycle)
+    }) : tt(TX.procStale))}</span>` : '',
     html = ['dep', 'arr', 'altn'].filter(k => folds[k]?.rows.length).map(k => {
       const f = folds[k];
       // le pli commun de la suite (frame/lib/fold.js) ; l'ouverture est celle de ce bloc (openFold), jamais retenue ailleurs
@@ -238,7 +268,7 @@ export function chartsHtml(phase, done) {
         sumAttrs: {
           'data-fold-tap': k
         },
-        body: `<ul class="mp-fl-charts">${f.rows.map(r => `<li data-chart-kind="${r.kind}"><span class="mp-fl-t">${esc(r.title)}</span><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(word)}</a></li>`).join('')}</ul>`
+        body: `<ul class="mp-fl-charts">${f.rows.map(r => `<li data-chart-kind="${r.kind}"><span class="mp-fl-t">${esc(r.title)}${old(r)}</span><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(word)}</a></li>`).join('')}</ul>`
       });
     }).join('');
   return html ? `<section class="mp-fl-grp" data-follow-charts><h3 class="mp-fl-h">${esc(tt(TX.flCharts))}</h3>${html}</section>` : '';
