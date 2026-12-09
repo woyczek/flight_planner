@@ -20,3 +20,16 @@ Files: `corrections_types.html` (standalone; the buttons at the top switch the s
 2. Fields of a corrected type: only the four above (proposal), or also the engines (`engines`, `engine_type`) and the kind (`kind`: balloon, airship) that the base uses for lighter-than-air craft?
 3. Taking effect: is « the next update of the base » enough, or should saving offer the update at once (it can take minutes) — the mockup offers it as a separate button?
 4. Who is shown as the author of a line (trigram of the pilot's profile): kept in the file as a `by`/`at` pair per entry, or only in the commit of the data repository?
+
+## Second version (the ergonomist's retouches, 9 Dec 2026): `corrections_pli.html`, captures `corrections_pli_<state>_390.png` (ferme, liste, alias, type, refus, enregistre, conflit, lecture) and `corrections_pli_<state>_1280.png` (liste, refus, conflit, lecture)
+The first version (`corrections_types*`) is kept as the record of the direction that was validated.
+- **A fold under « Types d'aéronefs »**, closed by default, titled with its count (« Corrections (4) »): not a card of its own. The neighbouring card is schematic here; the final capture is made on the real screen.
+- **One line per item**: « TOUCAN → C172 · ABC, 3 déc. » with a « × » symbol button (accessible name « Retirer »); a corrected type is ONE line whose title « DR40 · Robin DR400 Remorqueur » is the link that opens its sheet (no « Modifier » button), the amber tags of the corrected fields follow.
+- **Adding on one line**: « [Nom d'usage] → [Code OACI] [+] » (the live check « Dans la base : … » appears under the line only while typing); « [Code OACI ou nom du type] [+] » opens a type that is not yet corrected.
+- **Sheet**: the value of the base is the placeholder of an empty field; « Base : … » is written only under a FILLED field; the list « Voilure » starts with « — (base : basse) », never empty.
+- **A refusal is said twice, no more**: the rule under the field (« Refusé : L, M, H ou J seulement. ») and the cause under the button (« Corrigez d'abord la valeur refusée. »); the button stays disabled. No pink box.
+- **Each correction says its state**: « appliquée » or « en attente de la mise à jour de la base ». At 390 a pending line wraps to a second line because of these words; alternative if the ergonomist wants strictly one line: a leading mark (✓ / ●) with the words as accessible name and the fold summary naming the pending count.
+- **File changed**: what was typed STAYS in the fields after « Relire et reprendre » (the sheet is shown with the typed values and the note).
+- **Saved**: a floating notification « Correction enregistrée : appliquée à la prochaine mise à jour de la base. » with the existing update gesture where the workstation has the launcher; no update is started by the save.
+- **Author**: a `by`/`at` pair per entry in the file, displayed as an indication (bounded, by `textContent`); the commit stays the proof; no reading of the git history to draw a list.
+- Level « Complet » (was « Expert »). Fields: the four only (engines and `kind` only if a V3 screen that reads them is named: none is, today).

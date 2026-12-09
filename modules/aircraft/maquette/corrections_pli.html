@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appareils : corrections des types, pli sous « Types d’aéronefs » (maquette SOG-0882, 2e version)</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --ink: #1b1f24; --muted: #59636e; --line: #d0d7de; --soft: #f6f8fa;
+  --ok: #1a7f37; --ok-bg: #e6f6ea; --ok-line: #9bd3a8;
+  --warn: #7d4e00; --warn-bg: #fff4d1; --warn-line: #d4a72c;
+  --bad: #b42318; --bad-bg: #ffebe9;
+  --accent: #0b5cad; --accent-bg: #eaf2fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14181d; --ink: #e6e9ed; --muted: #9aa5b1; --line: #333b44; --soft: #1c2229; --ok: #5fcf80; --ok-bg: #12301c; --ok-line: #276b3a; --warn: #f2c14e; --warn-bg: #3a2e0c; --warn-line: #8a6a12; --bad: #ff8a80; --bad-bg: #3b1714; --accent: #6cb2ff; --accent-bg: #112a45; }
+}
+* { box-sizing: border-box }
+html { -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif }
+.wrap { max-width: 1000px; margin: 0 auto; padding: 0 16px 80px }
+h1 { font-size: 22px; line-height: 1.2; margin: 14px 0 4px }
+h2 { font-size: 17px; margin: 0 0 4px }
+p { margin: 4px 0 }
+.muted { color: var(--muted) }
+.crumb { font-size: 14px; color: var(--muted); padding-top: 12px }
+.states { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; padding: 8px; background: var(--soft); border: 1px dashed var(--line) }
+.states button { font: inherit; font-size: 13px; padding: 6px 10px; min-height: 36px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer }
+.states button[aria-pressed=true] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent) }
+.states .lbl { font-size: 13px; color: var(--muted); align-self: center }
+.card { border: 1px solid var(--line); background: var(--bg); margin: 12px 0; padding: 12px }
+.neigh { color: var(--muted); font-size: 14px }
+.btn { font: inherit; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff }
+.btn.sym { min-width: 44px; padding: 8px 0; font-size: 20px; line-height: 1 }
+.btn[disabled] { opacity: .5; cursor: not-allowed }
+details.fold { border: 1px solid var(--line); margin: 10px 0 0 }
+details.fold > summary { list-style: none; cursor: pointer; min-height: 44px; padding: 10px 12px; font-weight: 600; display: flex; gap: 8px; align-items: center; background: var(--soft) }
+details.fold > summary::-webkit-details-marker { display: none }
+details.fold > summary::before { content: "▸"; color: var(--muted) }
+details.fold[open] > summary::before { content: "▾" }
+details.fold .body { padding: 4px 12px 12px }
+.sub { font-size: 14px; color: var(--muted); margin: 8px 0 4px }
+.add { display: flex; gap: 6px; align-items: center; margin: 4px 0 }
+.add input { flex: 1; min-width: 0 }
+input, select { font: inherit; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100% }
+::placeholder { color: var(--muted); opacity: 1 }
+.arrow { color: var(--muted) }
+.live { font-size: 13px; color: var(--ok); margin: 0 0 4px }
+.line { display: flex; align-items: center; gap: 8px; min-height: 48px; border-top: 1px solid var(--line) }
+.line:first-of-type { border-top: 0 }
+.line .main { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.line a { color: var(--accent); font-weight: 600; text-decoration: none; cursor: pointer }
+.line a:hover { text-decoration: underline }
+.tag { display: inline-block; font-size: 12px; padding: 1px 6px; border: 1px solid var(--line); background: var(--soft); margin-left: 4px; white-space: nowrap }
+.tag.chg { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn) }
+.tag.wait { border-color: var(--warn-line); color: var(--warn) }
+.tag.done { border-color: var(--ok-line); color: var(--ok) }
+.sheet { border: 2px solid var(--accent); padding: 12px; margin: 8px 0 }
+.field { margin: 10px 0 }
+.field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 2px }
+.field .base { font-size: 13px; color: var(--muted); margin-top: 2px }
+.field.bad input { border-color: var(--bad); background: var(--bad-bg) }
+.field .err { font-size: 13px; color: var(--bad); margin-top: 2px }
+.grid2 { display: grid; grid-template-columns: 1fr; gap: 0 14px }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px }
+.cause { font-size: 13px; color: var(--muted); margin-top: 6px }
+.note { border: 1px solid; padding: 10px 12px; margin: 10px 0 }
+.note.warn { background: var(--warn-bg); border-color: var(--warn-line) }
+.note.info { background: var(--accent-bg); border-color: var(--accent) }
+.toast { position: fixed; left: 12px; right: 12px; bottom: 12px; max-width: 520px; margin: 0 auto; background: var(--ok-bg); border: 1px solid var(--ok-line); padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; box-shadow: 0 2px 8px rgba(0,0,0,.2) }
+.toast .x { margin-left: auto; font-size: 20px; line-height: 1; padding: 0 4px; cursor: pointer }
+.toast .btn { min-height: 40px; margin-top: 6px }
+@media (min-width: 700px) { .grid2 { grid-template-columns: 1fr 1fr } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb">Paramètres › Maintenance › Appareils</div>
+  <h1>Appareils</h1>
+  <div class="states" id="states">
+    <span class="lbl">État de la maquette :</span>
+    <button data-s="ferme">Pli fermé</button>
+    <button data-s="liste">Liste</button>
+    <button data-s="alias">Ajouter un alias</button>
+    <button data-s="type">Corriger un type</button>
+    <button data-s="refus">Valeur refusée</button>
+    <button data-s="enregistre">Enregistré</button>
+    <button data-s="conflit">Fichier changé</button>
+    <button data-s="lecture">Lecture seule</button>
+  </div>
+
+  <div class="card">
+    <h2>Types d’aéronefs</h2>
+    <p class="neigh">Base des types : 412 types, mise à jour le 2 déc. · (carte existante, ici schématique)</p>
+    <p class="neigh"><button class="btn" type="button">Publier la base appareils dans le dépôt des données</button> <span class="tag">niveau Complet</span></p>
+
+    <details class="fold" id="fold">
+      <summary id="sum"></summary>
+      <div class="body" id="body"></div>
+    </details>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const E = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ALIASES = [['TOUCAN', 'C172', 'ABC, 3 déc.', 'done'], ['MOUETTE', 'DR40', 'DEF, 28 nov.', 'wait']];
+const RECORDS = [{ code: 'DR40', title: 'Robin DR400 Remorqueur', chg: ['Nom', 'Voilure'], by: 'DEF, 28 nov.', st: 'wait' },
+  { code: 'ZZ01', title: 'Planeur Exemple', chg: ['Classe OACI'], by: 'ABC, 2 déc.', st: 'done' }];
+const ST = { wait: 'en attente de la mise à jour de la base', done: 'appliquée' };
+let state = 'liste';
+
+function aliasLine(a, ro) {
+  return `<div class="line"><div class="main">${E(a[0])} <span class="arrow">→</span> ${E(a[1])} · <span class="muted">${E(a[2])}</span> <span class="tag ${a[3]}">${ST[a[3]]}</span></div><button class="btn sym" type="button" aria-label="Retirer" title="Retirer" ${ro ? 'disabled' : ''}>×</button></div>`;
+}
+function recLine(r) {
+  return `<div class="line"><div class="main"><a>${E(r.code)} · ${E(r.title)}</a> ${r.chg.map(c => `<span class="tag chg">${E(c)}</span>`).join('')} <span class="muted">· ${E(r.by)}</span> <span class="tag ${r.st}">${ST[r.st]}</span></div></div>`;
+}
+function sheet() {
+  const bad = state === 'refus', typed = state === 'conflit';
+  return `<div class="sheet"><h2>DR40 · Robin DR400 Remorqueur</h2>
+    <div class="field"><label for="f1">Nom</label><input id="f1" value="Robin DR400 Remorqueur" placeholder="Robin DR 400"><div class="base">Base : Robin DR 400</div></div>
+    <div class="grid2">
+      <div class="field"><label for="f2">Classe OACI</label><input id="f2" value="${typed ? 'L1T' : ''}" placeholder="L1P">${typed ? '<div class="base">Base : L1P</div>' : ''}</div>
+      <div class="field ${bad ? 'bad' : ''}"><label for="f3">Turbulence de sillage</label><input id="f3" value="${bad ? 'X' : ''}" placeholder="L">${bad ? '<div class="err">Refusé : L, M, H ou J seulement.</div>' : ''}</div>
+    </div>
+    <div class="field"><label for="f4">Voilure</label><select id="f4"><option>— (base : basse)</option><option selected>Haute</option><option>Rotor</option></select><div class="base">Base : basse</div></div>
+    <div class="actions"><button class="btn pri" type="button" ${bad ? 'disabled' : ''}>Enregistrer</button><button class="btn" type="button">Annuler</button><button class="btn" type="button">Retirer la correction</button></div>
+    ${bad ? '<div class="cause">Corrigez d’abord la valeur refusée.</div>' : ''}
+  </div>`;
+}
+function render() {
+  const ro = state === 'lecture', open = state !== 'ferme';
+  document.querySelectorAll('#states button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === state)));
+  $('fold').open = open;
+  $('sum').textContent = 'Corrections (' + (ALIASES.length + RECORDS.length + (state === 'enregistre' ? 1 : 0)) + ')';
+  let h = '';
+  if (ro) h += '<div class="note info">Lecture seule : les corrections s’écrivent depuis un poste dont l’accès au dépôt des données permet l’écriture (Paramètres › Données).</div>';
+  if (state === 'conflit') h += '<div class="note warn">Le fichier a changé depuis votre lecture (DEF, il y a 2 min : 1 alias ajouté). Rien n’a été écrit, et ce que vous avez tapé est gardé. <button class="btn" type="button" style="margin-left:6px">Relire et reprendre</button></div>';
+  if (state === 'type' || state === 'refus' || state === 'conflit') h += sheet();
+  h += '<div class="sub">Noms d’usage</div>';
+  h += `<div class="add"><input aria-label="Nom d’usage" placeholder="Nom d’usage" value="${state === 'alias' ? 'PELICAN-X' : ''}" ${ro ? 'disabled' : ''}><span class="arrow">→</span><input aria-label="Code OACI du type" placeholder="Code OACI" value="${state === 'alias' ? 'ZZ01' : ''}" ${ro ? 'disabled' : ''}><button class="btn sym" type="button" aria-label="Ajouter" title="Ajouter" ${ro ? 'disabled' : ''}>+</button></div>`;
+  if (state === 'alias') h += '<div class="live">Dans la base : Planeur Exemple (ZZ01)</div>';
+  h += ALIASES.map(a => aliasLine(a, ro)).join('');
+  if (state === 'enregistre') h += aliasLine(['PELICAN-X', 'ZZ01', 'vous, à l’instant', 'wait'], false);
+  h += '<div class="sub">Types corrigés</div>';
+  h += `<div class="add"><input aria-label="Type à corriger" placeholder="Code OACI ou nom du type" ${ro ? 'disabled' : ''}><button class="btn sym" type="button" aria-label="Corriger ce type" title="Corriger ce type" ${ro ? 'disabled' : ''}>+</button></div>`;
+  h += RECORDS.map(recLine).join('');
+  $('body').innerHTML = h;
+  $('toast').innerHTML = state === 'enregistre' ? '<div class="toast"><div>Correction enregistrée : appliquée à la prochaine mise à jour de la base.<br><button class="btn" type="button">Mettre à jour la base appareils</button></div><span class="x" title="Fermer">×</span></div>' : '';
+  if (location.hash.slice(1) !== state) history.replaceState(null, '', '#' + state);
+}
+$('states').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { state = b.dataset.s; render(); } });
+$('toast').addEventListener('click', e => { if (e.target.classList.contains('x')) $('toast').innerHTML = ''; });
+const S = ['ferme', 'liste', 'alias', 'type', 'refus', 'enregistre', 'conflit', 'lecture'];
+state = S.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'liste';
+render();
+</script>
+</body>
+</html>
