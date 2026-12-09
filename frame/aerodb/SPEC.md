@@ -2257,3 +2257,8 @@ Four detector keys remain boucle, fourche-finale, fleches and mention-ecrite, wi
 ### Reader output is independent of the wall clock
 
 Automatic and reviewed VAC source readings retain generatedAt=null for legacy shape compatibility; no extraction timestamp is a source fact. They never call the workstation clock. Job/audit timestamps belong to the assembler's separate operational report, not to the reader JSON or its cache identity. Invented tests compare serialized bytes on two replays, with/without prior generated products and with/without a procedure/base/chart product tree; file-open guards reject any attempt to read that tree. These cases test complete source readings, not a projection that removes volatile fields.
+
+
+### Stable reader parameter and source ordering
+
+The shared pure vac_source_contract normalizes the reader's explicit ICAO/source parameters only. There are one or two source kinds (VAC/VACH), at most 16 supplements/kind and 200000 encoded parameter characters. Non-finite/non-JSON parameters refuse. Source dictionaries, nested metadata and supplementary descriptors are canonicalized; reviewed calibration pages follow physical page order. Returned JSON dictionaries are canonicalized without reordering semantic source lists. An ARP found in another PDF never silently supplies this PDF's missing datum/position reference: each source uses only its own printed ARP evidence. This prevents source-dictionary ordering from changing interpretation or geographic calage. Invented source-order and present/missing-ARP tests cover both automatic and reviewed readings.

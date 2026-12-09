@@ -18,6 +18,8 @@ def cluster(v,dx,dy,index,runway):
 
 def invented_pdf(v):
  height=v['size'][1];commands=['BT /F1 10 Tf 1 0 0 1 20 270 Tm (VISUAL LANDING) Tj ET']
+ for index,line in enumerate(v.get('extraLines',[])):
+  escaped=line.replace('\\',r'\\').replace('(',r'\(').replace(')',r'\)');commands.append(f'BT /F1 7 Tf 1 0 0 1 20 {250-index*12} Tm ({escaped}) Tj ET')
  for r in v['labels']:
   text=r['text'].replace('°',r'\260');commands.append(f"BT /F1 7 Tf 1 0 0 1 {r['x']} {height-r['y']} Tm ({text}) Tj ET")
  for o in v['objects']:

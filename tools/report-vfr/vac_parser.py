@@ -3,8 +3,9 @@ from __future__ import annotations
 import argparse, copy, hashlib, json, logging, math, re
 from datetime import datetime, timezone
 from pathlib import Path
+from vac_source_contract import canonical,reader_parameters
 
-VERSION = '0.2.2'
+VERSION = '0.2.3'
 AD_CODE_PATTERN = r'(?:[A-Z0-9]{4}|LF\d{3})'
 DEFAULT_SOURCE = r'C:\Users\mojan\synologydrive\DOCS\Flight\Charts\VAC'
 DEFAULT_OUTPUT = r'E:\DEFA\data\sia\vac'
@@ -160,6 +161,7 @@ def inventory(root):
 def extract_one(entry, seeds, legacy_dir, assets=None):
     import pdfplumber
     from pypdf import PdfReader
+    entry=reader_parameters(entry);seeds=canonical(seeds)
     code=entry['icao']; out={'schema':2,'ad':code,'status':'candidate','label':'Extrait des cartes locales, à vérifier',
         'analysis':{'status':'interprété','scope':'partial','notes':[]},'source':None,'generatedAt':None,
         'points':[],'routes':[],'notes':[],'vac':{'schemaVersion':'1.0','parserVersion':VERSION,'sources':entry['sources'],
@@ -191,7 +193,7 @@ def extract_one(entry, seeds, legacy_dir, assets=None):
         for n,text in enumerate(pages,1):
             out['notes'].append({'chartKind':kind,'page':n,'title':f'{kind} · page {n}','text':text})
         with pdfplumber.open(source['file']) as doc:
-            for page_no,cal in seed['calibrations'].items():
+            for page_no,cal in sorted(seed['calibrations'].items(),key=lambda item:int(item[0])):
                 p=doc.pages[int(page_no)-1]
                 page={'pdfPage':int(page_no),'widthPt':p.width,'heightPt':p.height,'calibration':cal,
                       'image':f'{kind}-{code}-{page_no}.png','features':[]}
@@ -231,7 +233,7 @@ def extract_one(entry, seeds, legacy_dir, assets=None):
         out['vac']['circuits'].extend([{**c,'chartKind':kind,'sourceSha256':source['sha256']} for c in seed.get('circuits',[])])
         out['vac'].setdefault('procedureSequences',[]).extend(copy.deepcopy(seed.get('procedureSequences',[])))
     sync_routes(out)
-    return out
+    return canonical(out)
 
 def all_features(ad):
     for chart in ad['vac']['charts'].values():
