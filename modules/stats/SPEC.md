@@ -11,6 +11,8 @@ Pure computations on the measurements of the simulator, for the statistics of V3
   as untrusted input (64 MB, 500 000 rows, 200 columns at most), read by the common CSV reader of the frame (`frame/lib/csv.js`, SOG-0521 (2)): separator detected, BOM, quotes, bounds; `parseWindows` only adds the schema of the journal. The phase is the one the simulator module wrote, never guessed.
   Ported from the FuelDashboard (`FuelDashboard/index.html`: `parseCSV`, `eligible`, the weighted median); the dashboard's merging
   of neighbouring rpm groups is not ported (step 2, with the screen).
+  The dashboard's CSV export of the selected windows is **not carried over**, by the user's decision (9 Dec 2026, Q-0355;
+  DECISIONS).
 - **Eligible window**: CRUISE, schema 0.4, flow covered at 99.9 %, every engine's flow known, pressure altitude known, IAS ≥ 40 kt,
   |vertical speed| ≤ 100 ft/min, no quality flag.
 - **Points** (`levelCurves`): eligible windows grouped by the nearest level of the **ladder of significant levels** (SOG-0075, `LADDER`:

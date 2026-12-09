@@ -52,6 +52,13 @@ One entry per decision, newest last. The rules are in [SPEC.md](SPEC.md).
   IndexedDB of the device, never synchronised, never published, never in git), 5000 at most per sheet, the useful fields only. An
   action `keep` of the launcher's job would put them in `data/local/`: proposed to AeroDB.
 
+## 9 December 2026 — the CSV export of the selection is not carried over to V3 (SOG-0869; the user's decision, Q-0355)
+
+- **What**: the V2 page FuelDashboard (Fuel Phase Monitor) exported the selected windows as a CSV file. The user, asked on the page
+  recette (Q-0355: carry it over or drop it), dropped it: V3 has no such export, in Statistiques or elsewhere. Not carried over by the
+  user's decision, not for a technical reason; the coverage table of SOG-0869 had ranked it among the functions of low value.
+- **How to apply**: no lot, no button, no case for it; a later request for it is a new decision of the user.
+
 ## 10 December 2026 — the journals are read by the common CSV reader of the frame (SOG-0521 (2); the ergonomist's order, the writer of `modules/stats` agreed)
 
 - **What**: `parseWindows` no longer carries its own quote / line-break / cell state machine: it asks `parseCsv` (`frame/lib/csv.js`) for the records and only checks the schema (the columns `phase`, `flight_id`, `mean_fuel_flow_kg_h` or `fuel_kg`, no duplicate name) and builds the rows. `journalText` is `readTextFile` of the same file. The name and the result of `parseWindows`, `eligible`, `levelCurves`, the weighted median and the phase column are unchanged.
