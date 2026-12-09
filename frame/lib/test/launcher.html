@@ -711,6 +711,35 @@
         await V.M.upload('base/upload', file);
         return !('X-SOG-Name' in V.xr.log[0].headers);
       })());
+      ck('upload : source : X-SOG-Source posé tel quel ; absente ou hors forme, aucun en-tête (SOG-0861)', await (async () => {
+        const hd = async o => {
+          const V = up();
+          await V.M.upload('base/upload', file, o);
+          return V.xr.log[0].headers['X-SOG-Source'];
+        };
+        return (await hd({
+            source: 'eans'
+          })) === 'eans' && (await hd({
+            source: 'a_b-9'
+          })) === 'a_b-9' && (await hd()) === undefined &&
+          (await hd({
+            source: ''
+          })) === undefined && (await hd({
+            source: 'x'
+          })) === undefined && (await hd({
+            source: 'EANS'
+          })) === undefined &&
+          (await hd({
+            source: 'a'.repeat(25)
+          })) === undefined && (await hd({
+            source: 'ea ns'
+          })) === undefined &&
+          (await hd({
+            source: 'eans\r\nX: 1'
+          })) === undefined && (await hd({
+            source: 42
+          })) === undefined;
+      })());
       ck('upload : nom : contrôles retirés, 200 caractères au plus', await (async () => {
         const V = up();
         await V.M.upload('base/upload', file, {
