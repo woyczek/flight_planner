@@ -1,5 +1,10 @@
 # eAIP reader roadmap and session handoff
 
+## Reader purity guard — no base feedback
+
+The source-only VAC reader no longer consumes procedure files or normalized thresholds. It preserves positioned published observations and leaves runway/base matching and complete absence qualification to the post-reader assembler. The earlier 11/14 procedure-table audit is external historical evidence, not reader coverage or a permitted input. No country stage advances; production absence remains unqualified. Subsequent purity corrections must remain separate per defect and retain the three invented disk-state/replay checks.
+
+
 ## Per-runway VAC verdicts and exact thresholds
 
 The automatic reader now exposes the five closed verdicts and six closed doubt reasons per runway. Existing fork-hand indications remain intact. Four native/text detector reports are retained, with invented positive/negative pairs. The exact threshold input is the selected procedure-cycle runway table, not aerodromes.json; approximate RWnn fallbacks are excluded. The real local check found exact tables for 11/14 reference ADs; LFLJ, LFLE and LFMX lack a file for 2026-11-26. No second XML threshold store or AeroDB adapter is installed.
