@@ -4419,6 +4419,43 @@ def k1541(c):
     c.eq((r['hostile']['vac'], r['novac']['vac']), (None, None), 'a VAC outside the SIA host, or no VAC in the file: null (nothing composed)', what='hostile')
     c.eq((g['spain'], g['junk']), (None, [None] * 3), 'another State, a kind outside VAC / GMC / APDC, a bad ICAO: null', what='null')
 
+@case('K1551', "chartUrl(proc, { detail: true }) (SOG-0843): { url, cycle, outdated } for every form (runway, VAC, GMC / APDC, procedure); `cycle` is the cycle of the file the address comes from (the atlas cycle read "
+      "in the address for a VAC), null when unknown; outdated = older than the cycle in force; without the option the answer is the address as before", 'K', tags=('aerodb',), phone=False,
+      rule="SOG-0843 (the ergonomist's decision relayed on 9 Dec 2026; the form agreed with Features the same day: « { detail: true } pour TOUTES les formes d'entrée », the VAC cycle being the atlas cycle)")
+def k1551(c):
+    import json
+    import types
+    shim = types.SimpleNamespace(root=ROOT)
+    P, fx, rows = _eaip(shim)
+    names = _eaip_names(shim, 'LFPO', 'AD_2_LFPO_DATA_*')
+    files = [n + '.pdf' for n in names] + [f'AD_2_LFPO_{n}.pdf' for n in ('ADC_01', 'GMC_01')]
+    vac = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFPO.pdf'
+    old = P.build_aerodrome('LFPO', files, lambda n: rows(n.replace('.pdf', '')), P.eaip_url('2026-10-29'), '2026-10-29', None, vac, None)
+    undated = json.loads(json.dumps(old))
+    undated['charts']['vac'] = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/Atlas-VAC/AD-2.LFPO.pdf'
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async (docs) => {
+      const day = Date.parse('2026-12-09T12:00:00Z');
+      const mk = files => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} }, lnmperf: false, now: () => day });
+      const out = {};
+      for (const [tag, doc] of Object.entries(docs)) {
+        const db = mk({ 'proc/manual/LFPO.json': doc }), D = { detail: true }, rwy = { icao: 'LFPO', kind: 'RWY', id: 'LFPO.RWY.20', name: 'RWY 20', runways: ['20'] };
+        out[tag] = { plain: await db.chartUrl(rwy), rwy: await db.chartUrl(rwy, D), vac: await db.chartUrl({ icao: 'LFPO', kind: 'VAC' }, D), gmc: await db.chartUrl({ icao: 'LFPO', kind: 'GMC' }, D),
+          apdc: await db.chartUrl({ icao: 'LFPO', kind: 'APDC' }, D), spain: await db.chartUrl({ icao: 'LEMD', kind: 'VAC' }, D), other: await db.chartUrl(rwy, { detail: 1 }) };
+      }
+      return out;
+    }""", {'old': old, 'undated': undated})
+    base = P.eaip_url('2026-10-29') + '/html/eAIP/Cartes/LFPO/'
+    o = r['old']
+    c.eq(o['plain'], base + 'AD_2_LFPO_ADC_01.pdf', 'without the option: the address, as before (callers unchanged)', what='plain')
+    c.eq((o['rwy'], o['gmc']), ({'url': base + 'AD_2_LFPO_ADC_01.pdf', 'cycle': '2026-10-29', 'outdated': True}, {'url': base + 'AD_2_LFPO_GMC_01.pdf', 'cycle': '2026-10-29', 'outdated': True}),
+         'runway (ADC) and GMC: the cycle of the aerodrome file, older than the cycle in force (2026-11-26): outdated', what='file cycle')
+    c.eq(o['vac'], {'url': vac, 'cycle': '2026-11-26', 'outdated': False}, 'VAC: the cycle of the atlas read in its address, not the one of the procedures; in force: not outdated', what='atlas cycle')
+    c.eq(r['undated']['vac'], {'url': r['undated']['vac']['url'] if r['undated']['vac'] else None, 'cycle': None, 'outdated': False}, 'an atlas address without a cycle: cycle null, never outdated', what='no cycle')
+    c.eq((o['apdc'], o['spain']), (None, None), 'no chart: null with the option too', what='null')
+    c.eq(o['other'], o['plain'], 'only detail === true changes the answer', what='strict')
+
+
 def _ground_job():
     """Le jeu « ground » du lanceur (tools/regen/ground.py), chargé à part pour que l'essai remplace son GET (aucun appel réel à Overpass dans la noreg) ; le socle avec les verbes chargés."""
     import importlib.util

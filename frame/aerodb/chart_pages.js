@@ -20,6 +20,7 @@
     SHA = /^[0-9a-f]{64}$/,
     ICAO = /^[A-Z0-9]{4,5}$/,
     RUNWAY = /^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/,
+    CYCLE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     BUILT = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/,
     BAD = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/,
     MAX_PAGE = 2000,
@@ -82,7 +83,8 @@
   function entry(e, icao) {
     if (!plain(e)) return null;
     const keys = Object.keys(e);
-    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && k !== 'runway' && k !== 'bytes')) return null;
+    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && !['runway', 'bytes', 'cycle'].includes(k))) return null;
+    if (own(e, 'cycle') && (typeof e.cycle !== 'string' || !CYCLE.test(e.cycle))) return null;
     if (own(e, 'bytes') && !int(e.bytes, 1, MAX_BYTES)) return null;
     if (typeof e.sha256 !== 'string' || !SHA.test(e.sha256) || !int(e.page, 1, MAX_PAGE) || typeof e.aerodrome !== 'string' ||
       !ICAO.test(e.aerodrome) || e.aerodrome !== icao) return null;
@@ -107,6 +109,7 @@
     };
     if (own(e, 'runway')) out.runway = e.runway;
     if (own(e, 'bytes')) out.bytes = e.bytes;
+    if (own(e, 'cycle')) out.cycle = e.cycle;
     return out;
   }
 
@@ -190,10 +193,15 @@
   /** Les pages lues liées aux fiches du terrain, par deux faits seulement : le PDF que la fiche nomme par son empreinte
    *  (`source.sha256` = celle de la page : toutes les pages de ce PDF) et le nom de la fiche lu entier dans le titre. Les deux
    *  liaisons sont listées (`by`), jamais choisies. Rend { state: 'ok', built, pages: [{ …entrée, procedures: [{ id, by }] }],
-   *  procedures: { id: { pages: [{ sha256, page, by }], overlay } } }. */
-  function link(read, procs) {
-    const pages = read.pages.map(p => ({
+   *  procedures: { id: { pages: [{ sha256, page, by }], overlay } } }. Chaque page dit son `cycle` (celui du dossier d'où elle vient, null
+   *  sinon) et `outdated` : son cycle est antérieur à `inForce`, le cycle en vigueur que donne aerodb.js (SOG-0843 : montrée, marquée
+   *  « périmé » par la page ; une page périmée peut être superposée). */
+  function link(read, procs, inForce) {
+    const now = typeof inForce === 'string' && CYCLE.test(inForce) ? inForce : '',
+      pages = read.pages.map(p => ({
         ...p,
+        cycle: p.cycle || null,
+        outdated: !!(now && p.cycle && p.cycle < now),
         procedures: []
       })),
       byProc = {};
@@ -224,6 +232,13 @@
         })),
         overlay: overlay(attached.map(a => a.p))
       };
+      // la page à superposer dit aussi son cycle et s'il est périmé (SOG-0843) : la page le marque, elle reste superposable
+      const ov = byProc[r.id].overlay,
+        at = ov && attached.find(a => a.p.sha256 === ov.sha256 && a.p.page === ov.page);
+      if (at) Object.assign(ov, {
+        cycle: at.p.cycle,
+        outdated: at.p.outdated
+      });
     }
     pages.forEach(p => p.procedures.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
     return {

@@ -84,6 +84,7 @@ CHECK_EVERY = 1000
 SHA = re.compile(r'[0-9a-f]{64}')
 ICAO = re.compile(r'[A-Z0-9]{4,5}')
 RUNWAY = re.compile(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?')
+CYCLE = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
 BUILT = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z')
 BAD = re.compile('[\x00-\x1f\x7f-\x9f‎‏‪-‮⁦-⁩\ud800-\udfff]')      # control, bidi and lone surrogate characters
 REPARSE = 0x400                        # FILE_ATTRIBUTE_REPARSE_POINT (junctions included)
@@ -198,7 +199,9 @@ def union_genres(a, b):
 
 
 def check_entry(e):
-    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes'))
+    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle'))
+    if 'cycle' in e:
+        _text(e['cycle'], CYCLE, 10)                # the AIRAC cycle of the folder a local chart comes from (SOG-0843: the page marks an older one « périmé »)
     if 'bytes' in e:
         _int(e['bytes'], 1, MAX_ORIGINAL)       # the size of the original on the disk at the build (lot 3: the bound of « Superposer » is known before any request)
     _text(e['sha256'], SHA, 64)
@@ -764,6 +767,8 @@ def merge(catalogue, review, native, counts, local=()):
         a['genres'] = union_genres(a['genres'], e['genres'])
         if a['genreFrom'] == 'none' and a['genres'] != ['OTHER']:
             a['genreFrom'] = 'published'
+        if 'cycle' in e and 'cycle' not in a:
+            a['cycle'] = e['cycle']
         a['georef'] = e['georef'] if a['georef'] is None else a['georef']
     for key, g in sorted((native or {}).items(), key=lambda kv: (str(kv[0][0]), kv[0][1])):
         if key not in pages:

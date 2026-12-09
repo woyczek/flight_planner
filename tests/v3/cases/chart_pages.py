@@ -1784,7 +1784,7 @@ def _local_tree(d, cycle=None):
     return {name: body for (_root, name), body in charts.items()}
 
 
-@case('K1542', "Chart pages, the local charts of the eAIP: the PDFs the readers already put in data/local/eaip/<cycle>/ and data/local/vac/<cycle>/ are originals of the file — the cycle in force only, the chart kinds of the published names only (never a coding table), their title and genre as published, without calage; the file of local sources keeps the hashes",
+@case('K1542', "Chart pages, the local charts of the eAIP: the PDFs the readers already put in data/local/eaip/<cycle>/ and data/local/vac/<cycle>/ are originals of the file — the cycle of each place by the rule of the procedures (K1549), the chart kinds of the published names only (never a coding table), their title and genre as published, without calage; the file of local sources keeps the hashes",
       'K', tags=('chart-pages',), static=True,
       rule="SOG-0843 (the relay's GO, 9 Dec 2026; the user: « J'attends toujours les cartes des procédures (y compris vfr) »): charts-build takes the PDFs already on the workstation as originals, title and genre published, no calage, zero network; before, pages.json listed only the catalogue and the author's batch")
 def k1542(c):
@@ -1833,8 +1833,10 @@ def k1542(c):
         import shutil
         shutil.rmtree(os.path.join(d.root, 'local', 'eaip', '2026-11-26'))
         A.build(d.root, now=now, reader=reader)
-        c.eq(sorted((e['title'], e['state']) for e in A.pages(d.root, 'LFZZ')['pages']), [('AD-2.LFZZ', 'current'), ('AD-2.LFZZ', 'current')],
-             'a chart no longer on the disk is retired (its original is gone): the VAC stays, and the older cycle of the eAIP cache is NOT read in its place (an outdated chart is never laid on the map)', what='retired')
+        c.eq(sorted((e['title'], e['state'], e.get('cycle')) for e in A.pages(d.root, 'LFZZ')['pages']),
+             [('AD-2.LFZZ', 'current', '2026-11-26'), ('AD-2.LFZZ', 'current', '2026-11-26'), ('AD_2_LFZZ_ADC_01', 'current', '2026-10-29')],
+             'a chart no longer on the disk is retired (its original is gone): the VAC stays, and the older cycle of the eAIP cache is read in its place, its entry saying its cycle '
+             '(the ergonomist\'s decision of 9 Dec 2026, K1549: shown, marked « périmé »)', what='retired')
     finally:
         d.close()
 
@@ -2149,3 +2151,62 @@ def k1546(c):
             setattr(m, n, v)
         G['_cycle'], G['_built_current'], G['_cached_of'], Path.write_bytes = old[-4:]
         d.close()
+
+
+@case('K1549', "Chart pages, the cycle of the local charts: each place reads its most recent cycle folder not later than the cycle in force that holds a chart (the rule of the procedures); "
+      "an older cycle is read and each entry says its `cycle` (closed form AAAA-MM-JJ, checked by check_entry), a cycle downloaded ahead never",
+      'K', tags=('chart-pages',), static=True,
+      rule="SOG-0843 (the ergonomist's decision relayed on 9 Dec 2026: one cycle rule for the charts and the procedures, 92cd8ddc6; the charts of an older cycle are shown, marked « périmé » with their "
+           "cycle): before, only the folder of the cycle in force was read, so a workstation whose last download is of the previous cycle had no chart at all")
+def k1549(c):
+    A, L = _mod(), _local()
+    d = Data()
+    try:
+        d.write_bytes(('local', 'eaip', '2026-10-01', 'AD_2_LFZZ_ADC_01.pdf'), _blank_pdf(1, 'oldest'))          # older than the most recent: not read
+        d.write_bytes(('local', 'eaip', '2026-10-29', 'AD_2_LFZZ_ADC_01.pdf'), _blank_pdf(1, 'old'))
+        d.write_bytes(('local', 'eaip', '2026-10-29', 'AD_2_LFZZ_SID_RWY09_RNAV.pdf'), _blank_pdf(1, 'oldsid'))
+        d.write_bytes(('local', 'eaip', '2026-11-26', 'AD_2_LFZZ_DATA_RWY09_FNA_ILS_Z_CODE.pdf'), _blank_pdf(1, 'data'))   # the cycle in force holds no chart: skipped
+        d.write_bytes(('local', 'eaip', '2026-12-24', 'AD_2_LFZZ_IAC_RWY27_FNA_RNP.pdf'), _blank_pdf(1, 'ahead'))     # ahead: never
+        d.write_bytes(('local', 'vac', '2026-11-26', 'AD-2.LFZZ.pdf'), _blank_pdf(1, 'vac'))
+        now = __import__('datetime').datetime(2026, 12, 9, 8, 0, tzinfo=__import__('datetime').timezone.utc)
+        r = A.build(d.root, now=now, reader=lambda originals, cancelled: {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {}, 'counts': []})
+        c.ok(r.get('ok') and r.get('present'), str(r)[:300], 'the file is built')
+        got = sorted((e['title'], e.get('cycle'), e['state']) for e in A.pages(d.root, 'LFZZ')['pages'])
+        c.eq(got, [('AD-2.LFZZ', '2026-11-26', 'current'), ('AD_2_LFZZ_ADC_01', '2026-10-29', 'current'), ('AD_2_LFZZ_SID_RWY09_RNAV', '2026-10-29', 'current')],
+             'the eAIP cache of the cycle in force holds no chart, so its most recent older cycle is read (not the oldest, never the one ahead); the VAC of the cycle in force; each entry says its cycle',
+             what='cycles')
+        e = dict(A.pages(d.root, 'LFZZ')['pages'][0])
+        bad = []
+        for v in ('2026-1-1', '2026-11-26T00', 7, None, '../2026-11-26', '2026-11-26\n'):
+            try:
+                A.check_entry(dict(e, cycle=v))
+                bad.append(v)
+            except A.Refused:
+                pass
+        A.check_entry({k: x for k, x in e.items() if k != 'cycle'})
+        c.eq(bad, [], 'check_entry: `cycle` is optional, of the closed form AAAA-MM-JJ only', what='check')
+    finally:
+        d.close()
+
+
+@case('K1550', "The reader of AeroDB, the cycle of a page: `cycle` of an entry is revalidated (closed form, else the whole answer is refused); link() gives each page `cycle` (null without) and "
+      "`outdated` (its cycle older than the cycle in force it is given), and the page to superpose carries both (an outdated page may be superposed, the page marks it)",
+      'K', static=True,
+      rule="SOG-0843 (the ergonomist's decision relayed on 9 Dec 2026, the form agreed with Features the same day): « périmé » is computed at the reading, never written in the file, so a page "
+           "becomes outdated by itself when the cycle changes")
+def k1550(c):
+    old = dict(_CP_PAGE, sha256='b' * 64, cycle='2026-10-29', bytes=1000, georef=dict(_CP_PAGE['georef'], **_FRAME))
+    cur = dict(_CP_PAGE, sha256='c' * 64, title='VAC LFPG', genres=['VAC'], cycle='2026-11-26')
+    bare = dict(_CP_PAGE, title='ADC LFPG', genres=['ADC'])
+    res = {'ok': True, 'present': True, 'built': '2026-12-09T08:00:00Z', 'pages': [old, cur, bare]}
+    out = _cp_run(c, "const res=" + json.dumps(res) + ";const a=CP.accept(res,'LFPG');"
+                  "const procs=[{id:'P1',name:'ILS Z RWY 27R'}];"
+                  "const l=CP.link(a,procs,'2026-11-26'),n=CP.link(a,procs);"
+                  "const bad=['2026-1-1',7,null,'x'].map(v=>CP.accept({...res,pages:[{...res.pages[1],cycle:v}]},'LFPG').state);"
+                  "return {pages:l.pages.map(p=>[p.title,p.cycle,p.outdated]),overlay:l.procedures.P1&&l.procedures.P1.overlay,none:n.pages.map(p=>p.outdated),bad};")
+    c.eq(out['pages'], [['ILS Z RWY 27R - LGL5A', '2026-10-29', True], ['VAC LFPG', '2026-11-26', False], ['ADC LFPG', None, False]],
+         'each page: its cycle, outdated when older than the cycle in force; a page without cycle is never outdated', what='pages')
+    c.eq(out['overlay'], {'sha256': 'b' * 64, 'page': 1, 'origin': 'manual', 'cycle': '2026-10-29', 'outdated': True},
+         'the page to superpose carries its cycle and outdated: it stays superposable, the page marks it', what='overlay')
+    c.eq(out['none'], [False, False, False], 'no cycle in force given (an old caller): nothing is outdated', what='no in force')
+    c.eq(out['bad'], ['refused'] * 4, 'a cycle not of the closed form refuses the whole answer', what='refused')
