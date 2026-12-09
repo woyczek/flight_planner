@@ -8633,7 +8633,8 @@ def d392(c):
     sq = lambda la, lo, d: [{'lat': la - d, 'lon': lo - d}, {'lat': la - d, 'lon': lo + d}, {'lat': la + d, 'lon': lo + d}, {'lat': la + d, 'lon': lo - d}]
     # the launcher's answer: none (no launcher), « no-file », or a file where LFXB is obsolete and LFXC absent (invented aerodromes, their VAC read)
     load = """async (res) => { const S = window.__mp.S, C = await import('/modules/maps/circuits.js');
-      S.ctx = { ...S.ctx, launcher: res === null ? undefined : { job: async (route, body) => (route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: res } : { ok: false }) } };
+      S.ctx = { ...S.ctx, launcher: res === null ? undefined : { job: async (route, body) => { if (res === 'throw') throw new Error('job lost');
+        return route === 'regen/job' && body.verb === 'circuits' ? (res === 'error' ? { ok: false, state: 'error' } : { ok: true, state: 'done', result: res }) : { ok: false } } } };
       S.ctx.aerodb.vfrRoutes = async icao => ['LFXA', 'LFXB', 'LFXC'].includes(icao) ? { routes: [], points: [], analysis: {} } : null;
       S.vfr = new Map(); S.circuitsState = null; S.circuits = null; C.loadCircuits();
       for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return S.circuitsState }"""
@@ -8651,6 +8652,12 @@ def d392(c):
     c.eq(c.js(card, 'LFXA'), [['refused', 'Tour de piste non lu\u202f: le fichier d’extraction déposé a été refusé. Déposez-le à nouveau dans Données. Consultez la VAC.']],
          'a refused file: « … le fichier d’extraction déposé a été refusé. Déposez-le à nouveau dans Données. Consultez la VAC. » (red before: « non lu pour ce terrain »)',
          what='refused')
+    # (2c) the launcher's job failed (an error state, or lost): read again at the next opening of the Map (the ergonomist, 9 Dec, (a))
+    failed = [['failed', 'Tour de piste non lu : la lecture du fichier d’extraction a échoué. Rouvrez la Carte pour la relancer. Consultez la VAC.']]
+    for how in ('error', 'throw'):
+        c.js(load, how)
+        c.eq(c.js(card, 'LFXA'), failed, f'the job failed ({how}): « … la lecture du fichier d’extraction a échoué. Rouvrez la Carte pour la relancer. '
+             'Consultez la VAC. » (red before: « non lu pour ce terrain »)', what=f'failed {how}')
     # (3) a file: LFXB's VAC changed since the extraction, LFXC absent from the file
     c.js(load, {'ok': True, 'aerodromes': {'LFXB': {'state': 'obsolete', 'circuits': [{'id': 'X', 'aircraft': 'fixed', 'closed': True, 'hand': 'left', 'points': sq(47, -1, .02)}]}}})
     c.eq(c.js(card, 'LFXB'), [['stale', 'Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC.']],
