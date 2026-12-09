@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy,hashlib,itertools,json,math,re,unicodedata
 from datetime import date
 from pathlib import Path
-from vac_parser import normalise,read,write,sha,stamp,make_vertex,sample_path,stitch_occlusions,sync_routes
+from vac_parser import normalise,read,write,sha,make_vertex,sample_path,stitch_occlusions,sync_routes
 
 def rgb(color):
     if color is None:return None
@@ -250,7 +250,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=4
+CIRCUIT_READING=5
 CIRCUIT_RW=re.compile(r'(0[1-9]|[12][0-9]|3[0-6])([LRC]?)$')
 CIRCUIT_QFU=re.compile(r'([0-3][0-9]{2})[°º]$')
 
@@ -691,7 +691,7 @@ def extract_automatic(entry):
     from vac_parser import extract_points
     audit=automatic_seed(entry);code=entry['icao'];a={'schema':2,'ad':code,'status':'candidate','label':'Extraction automatique, à relire',
         'analysis':{'status':'calculé','scope':'none','notes':['Sélections automatiques candidates ; pistes, sens et conditions non validés.']},
-        'source':entry['sources'].get('VAC')or next(iter(entry['sources'].values())),'generatedAt':stamp(),'points':[],'routes':[],'notes':[],
+        'source':entry['sources'].get('VAC')or next(iter(entry['sources'].values())),'generatedAt':None,'points':[],'routes':[],'notes':[],
         'vac':{'schemaVersion':'1.0','sources':entry['sources'],'charts':{},'circuits':[],'circuitCandidates':[],'terrainElevationFt':None,'fatoElevationFt':None,
             'extractionMode':'automatic_candidates','circuitReading':CIRCUIT_READING,'circuitAssessments':copy.deepcopy(audit['vac']['circuitAssessments']),'runwayVerdicts':copy.deepcopy(audit['vac']['runwayVerdicts']),'corrections':{'applied':0,'stale':[]},'quality':{'reviewRequired':True,'unresolvedMapPages':[]}}}
     for kind,chart in audit['sources'].items():

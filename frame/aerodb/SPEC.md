@@ -2252,3 +2252,8 @@ Four detector keys remain boucle, fourche-finale, fleches and mention-ecrite, wi
 ### Reviewed VAC source independence
 
 `vac_parser.extract_one` interprets the explicitly supplied PDFs and review-selection parameters only. Its legacy_dir argument remains call-compatible but is ignored: no legacy JSON, prior points/routes/notes/analysis or prior output supplies new facts. The post-reader assembler may retain historical reports separately; it must never feed them into source interpretation. Review selections stay tied to their explicit original fingerprint and are parameters, not a previously generated dataset. A fabricated malformed previous product must not change source facts or make source reading fail.
+
+
+### Reader output is independent of the wall clock
+
+Automatic and reviewed VAC source readings retain generatedAt=null for legacy shape compatibility; no extraction timestamp is a source fact. They never call the workstation clock. Job/audit timestamps belong to the assembler's separate operational report, not to the reader JSON or its cache identity. Invented tests compare serialized bytes on two replays, with/without prior generated products and with/without a procedure/base/chart product tree; file-open guards reject any attempt to read that tree. These cases test complete source readings, not a projection that removes volatile fields.
