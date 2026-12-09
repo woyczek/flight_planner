@@ -29956,6 +29956,10 @@ def k1602(c):
       out.replace = (await o.setAlias({ name: 'N5', code: 'DR40' })).ok;
       files['references/aircraft_overrides.json'] = { value: 'x'.repeat(300000), rev: 100 };
       out.big = (await o.read()).reason;
+      files['references/aircraft_overrides.json'] = { value: 'é'.repeat(140000), rev: 102 };   // 140 000 signes mais 280 000 octets
+      out.bigBytes = (await o.read()).reason;
+      files['references/aircraft_overrides.json'] = { value: 'é'.repeat(100000), rev: 103 };   // 200 000 octets : lisible (mais pas du JSON)
+      out.okBytes = (await o.read()).reason;
       files['references/aircraft_overrides.json'] = { value: [1, 2], rev: 101 };
       out.invalid = (await o.read()).reason;
       // ---- the wiring: aerodb.overrides() and the declaration of the writes
@@ -29995,6 +29999,7 @@ def k1602(c):
     c.eq(r['set'][4], '{"__aliases":{"TOUCAN":"C172","MOUETTE":"ZZ01"},"__records":{},"__by":{"a:TOUCAN":{"by":"ABC","at":"2026-12-09"},"a:MOUETTE":{"by":"ABC","at":"2026-12-09"}}}', 'the document written, the author and the day in __by', what='document')
     c.eq((r['changed'], r['removed'], r['refused'], r['noRecord']), ([False, 'changed', 'MOUETTE,PELICAN,TOUCAN', 5], [True, 'PELICAN,TOUCAN'], ['name', 'empty', 6], 0),
          'a write whose `expect` is no longer the revision of the file is refused (« changed ») with the fresh view and writes nothing; with the current one it goes; a refused input writes nothing; a record is removed', what='expect')
+    c.eq((r['bigBytes'], r['okBytes']), ('too-large', 'invalid'), 'the size is counted in BYTES, as the build of the launcher does: 140 000 accented signs (280 000 bytes) are too large, 100 000 (200 000 bytes) are not', what='bytes')
     c.eq((r['lookup'], r['readOnly'], r['tooMany'], r['replace'], r['big'], r['invalid']),
          (['{"code":"C172","model":"Cessna 172"}', '{"code":"ZZ01","model":"Planeur Exemple"}', None], 'read-only', 'too-many', True, 'too-large', 'invalid'),
          'lookup resolves a name of use to the type of the base; without a writing reader: read-only; 200 aliases are the cap (replacing one is not adding); a file over 256 kB or not an object says so', what='refusals')
@@ -30064,7 +30069,9 @@ def k1604(c):
     got = load('hostile.json', json.dumps(hostile))
     many = {'N%03d' % i: 'ZZ01' for i in range(260)}
     manyr = {'T%03d' % i: {'model': 'M'} for i in range(260)}
+    accents = json.dumps({'__aliases': {'TOUCAN': 'C172'}, 'pad': 'é' * 140000}, ensure_ascii=False)
     forged = {
+        'bytes': load('bytes.json', accents),
         'top-list': load('a.json', '[1,2]'), 'top-text': load('b.json', '"x"'), 'null': load('c.json', 'null'), 'lists': load('d.json', '{"__aliases":[1],"__records":"x"}'),
         'nan': load('e.json', '{"__records":{"ZZ01":{"model":NaN}}}'), 'trunc': load('f.json', '{"__aliases":{"A'),
         'deep': load('g.json', '[' * 100000), 'big': load('h.json', '{"__aliases":{' + ','.join('"N%d":"ZZ01"' % i for i in range(30000)) + '}}'),

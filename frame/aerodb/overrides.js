@@ -274,10 +274,11 @@
         rejected: 0
       };
       const raw = r.text ?? (typeof r.value === 'string' ? r.value : null);
-      if (raw !== null && raw.length > LIMITS.BYTES) return {
-        ok: false,
-        reason: 'too-large'
-      };
+      if (raw !== null && new TextEncoder().encode(raw).length > LIMITS.BYTES)
+        return { // des OCTETS, comme le build du lanceur (des signes accentués pèsent deux octets)
+          ok: false,
+          reason: 'too-large'
+        };
       let doc = r.value;
       if (typeof doc === 'string') {
         try {
