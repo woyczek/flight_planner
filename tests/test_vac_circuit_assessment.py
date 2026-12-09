@@ -35,7 +35,7 @@ class Assessment(unittest.TestCase):
   import hashlib,tempfile
   from test_vac_auto_circuits import fixture,invented_pdf
   with tempfile.TemporaryDirectory() as root:
-   p=pathlib.Path(root)/'invented.pdf';body=invented_pdf(fixture());p.write_bytes(body);entry={'icao':'ZZZZ','sources':{'VAC':{'file':str(p),'name':p.name,'sha256':hashlib.sha256(body).hexdigest(),'cycle':'2030-01-03'}}};seed=A.automatic_seed(entry);out=A.extract_automatic(entry);a=out['vac']['circuitAssessments']['VAC'];self.assertEqual(a,seed['vac']['circuitAssessments']['VAC']);self.assertEqual(a['status'],'check');self.assertEqual(a['cycle'],'2030-01-03');self.assertEqual(a['reader']['version'],A.CIRCUIT_READING);self.assertEqual(a['readPages'],1);self.assertEqual(a['indicationsRead'],2)
+   p=pathlib.Path(root)/'invented.pdf';v=fixture();v['extraLines']=['AIRAC EFFECTIVE 2030-01-03'];body=invented_pdf(v);p.write_bytes(body);entry={'icao':'ZZZZ','sources':{'VAC':{'file':str(p),'name':p.name,'sha256':hashlib.sha256(body).hexdigest(),'cycle':'2030-01-03'}}};seed=A.automatic_seed(entry);out=A.extract_automatic(entry);a=out['vac']['circuitAssessments']['VAC'];self.assertEqual(a,seed['vac']['circuitAssessments']['VAC']);self.assertEqual(a['status'],'check');self.assertEqual(a['cycle'],'2030-01-03');self.assertEqual(a['reader']['version'],A.CIRCUIT_READING);self.assertEqual(a['readPages'],1);self.assertEqual(a['indicationsRead'],2)
  def test_physical_page_bound_is_explicit(self):
   pages=[page(n+1) for n in range(A.MAX_CIRCUIT_ASSESSMENT_PAGES)];self.assertTrue(assess(pages)['allPagesRead']);pages.append(page(len(pages)+1));r=assess(pages);self.assertFalse(r['allPagesRead']);self.assertFalse(r['textScan']['complete']);self.assertEqual(r['status'],'check')
 
