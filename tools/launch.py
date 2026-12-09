@@ -1733,7 +1733,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if self._lan():
             return self._json({'error': 'refusé'}, 403)
         v = personal_use.read(DATA)
-        return self._json({'certified': v['certified'], 'at': v['at'], **({'migrated': True} if v.get('migrated') else {})})
+        return self._json({'certified': v['certified'], 'at': v['at'], **({'migrated': True} if v.get('migrated') else {}), **({'sources': v['sources']} if 'sources' in v else {})})
 
     @route('POST', '/__setup/personal', public='poste')
     def _post_personal(self, path, body):
@@ -1748,15 +1748,18 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if a is None:
             return self._json({'ok': False, 'message': 'corps invalide : { certified: true | false }'}, 400)
         before = personal_use.certified(DATA)
+        before_sources = personal_use.read(DATA).get('sources')
         try:
-            rec = personal_use.write(DATA, a['certified'], a['migrated'])
+            rec = personal_use.write(DATA, a['certified'], a['migrated'], sources=a.get('sources'))
         except OSError:
             return self._json({'ok': False, 'message': 'écriture impossible'}, 500)
         if rec is None:
             return self._json({'ok': False, 'reason': 'exists', 'message': 'la coche est déjà tenue par le lanceur'}, 409)
+        if rec['certified'] and before and not a['migrated'] and rec.get('sources') != before_sources and 'sources' in rec:
+            say('usage personnel certifié : %d source(s) couverte(s)' % len(rec['sources']))      # SOG-0883 : la liste a changé (une source ajoutée, certifiée à son tour)
         if rec['certified'] != before or a['migrated']:
             say('usage personnel certifié' + (' (reporté du cache de la page)' if a['migrated'] else '') if rec['certified'] else 'usage personnel retiré')
-        return self._json({'ok': True, 'certified': rec['certified'], 'at': rec['at'], **({'migrated': True} if rec.get('migrated') else {})})
+        return self._json({'ok': True, 'certified': rec['certified'], 'at': rec['at'], **({'migrated': True} if rec.get('migrated') else {}), **({'sources': rec['sources']} if 'sources' in rec else {})})
 
     @route('GET', '/__setup/xplane', public='poste')
     def _get_xplane(self, path):

@@ -61,7 +61,7 @@ export function fetchStatus(ids) {
       []
     ],
     key = JSON.stringify([ids || [], S.certified ===
-      true
+      true, S.certSources
     ]); // la même demande : la lecture en cours ; une autre (la case « usage personnel » a changé) : elle attend la fin de celle-là
   if (S.statusP) return S.statusKey === key ? S.statusP : S.statusP.then(() => S !== me ? null : fetchStatus(ids));
   S.statusKey = key;

@@ -11,6 +11,7 @@ import {
 } from './model_setstate.js';
 import {
   busyNow,
+  certifiedFor,
   esc,
   frozen,
   ROUTE,
@@ -63,7 +64,7 @@ export async function startXpBuild() {
   const me = S,
     x = S?.xp;
   if (!x || !buildKnown()) return;
-  if (S.certified !== true) {
+  if (!certifiedFor('xplane')) {
     if (x.build.state === 'waiting') x.build = xpBuildInit();
     return;
   }
@@ -118,7 +119,7 @@ export async function startXpBuild() {
 export async function xplaneAfterUpdate() {
   const me = S,
     x = S?.xp;
-  if (!x || S.certified !== true || !buildKnown()) return;
+  if (!x || !certifiedFor('xplane') || !buildKnown()) return;
   x.dirty = true;
   await wantXplane();
   for (let i = 0; x.reading && S === me && i < 100; i++) await new Promise(r => setTimeout(r,
@@ -132,7 +133,7 @@ export async function wantXplane() {
   const me = S,
     x = S?.xp;
   if (!x || !x.dirty || x.reading || x.sending) return;
-  if (S.certified !== true) {
+  if (!certifiedFor('xplane')) {
     x.dirty = false;
     x.data = null;
     x.state = 'none';
@@ -150,7 +151,7 @@ export async function wantXplane() {
   if (S !== me) return;
   x.reading = false;
   if (x.dirty) return wantXplane(); // un geste ou la coche ont changé pendant la lecture : elle est refaite
-  x.data = S.certified === true ? xplaneOf(r) : null;
+  x.data = certifiedFor('xplane') ? xplaneOf(r) : null;
   x.state = x.data ? 'ready' : 'none';
   renderBuild();
 }
@@ -159,7 +160,7 @@ export function xplaneRefresh() {
   const x = S?.xp;
   if (!x) return;
   x.dirty = true;
-  if (S.certified !== true) {
+  if (!certifiedFor('xplane')) {
     x.data = null;
     x.state = 'none';
     if (x.build.state === 'ok' || x.build.state === 'fail') x.build =
@@ -194,7 +195,7 @@ export async function xplaneGesture(act) {
   const me = S,
     x = S?.xp,
     input = S?.body?.querySelector('[data-xplane-path]');
-  if (!x || !input || x.sending || frozen() || S.certified !== true) return;
+  if (!x || !input || x.sending || frozen() || !certifiedFor('xplane')) return;
   const out = sendPath(input, act === 'xplane-clear');
   if (out === null) return;
   if (out === 'too-long') return S.ctx.notify(tt(TX.xp.reason.tooLong), 'err');
@@ -243,7 +244,7 @@ function stateText(d) {
  *  Grisée comme la coche pendant une marche (`busy`). Le chemin n'est jamais écrit : ni valeur, ni attribut, ni titre. */
 export function xplaneRowHtml(busy) {
   const x = S?.xp;
-  if (S?.certified !== true || !x?.data) return '';
+  if (!certifiedFor('xplane') || !x?.data) return '';
   const d = x.data,
     off = busy || x.sending || x.build.state === 'running' ? ' disabled' : '',
     state = stateText(d);

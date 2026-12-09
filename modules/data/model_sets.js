@@ -156,6 +156,20 @@ export function keptPersonal(doc) {
   if (typeof doc.certified === 'boolean') return doc.certified;
   return Array.isArray(doc.sources) && doc.sources.some(x => typeof x === 'string' && Object.hasOwn(PERSONAL, x));
 }
+/** Les sources que la certification mémorisée couvre (SOG-0883) : la liste du fichier (`sources`, bornée aux sources que cette version connaît) ; un fichier d'avant, qui ne dit que « certifié » (un booléen,
+ *  ou les anciennes cases par source), couvre toutes les sources présentes au jour de la migration : celles que cette version connaît. Non certifié : aucune. Une liste vide dans un fichier certifié
+ *  est lue comme un fichier d'avant (un poste plus ancien l'écrivait ainsi). */
+export function keptSources(doc) {
+  if (!keptPersonal(doc)) return [];
+  if (typeof doc.certified !== 'boolean') return Object.keys(
+    PERSONAL); // les anciennes cases par source : une seule suffisait, la coche unique couvre tout ce qui était là
+  const own = Array.isArray(doc.sources) ? [...new Set(doc.sources.filter(x => typeof x === 'string' && Object.hasOwn(PERSONAL, x)))] : [];
+  return own.length ? own : Object.keys(PERSONAL);
+}
+/** Les sources proposées que la certification ne couvre pas encore : une source ajoutée après elle (à un pays coché), ou celle d'un pays coché depuis. `pers` : personalSources(zones cochées). */
+export const uncoveredSources = (pers, covered) => (pers || []).filter(p => !(covered || []).includes(p.id));
+/** La source est-elle couverte ? Celles que la page ne connaît pas (les sources de l'EAD, d'un seul geste) suivent la certification elle-même : elles ne sont pas dans la liste. */
+export const covers = (covered, id) => !Object.hasOwn(PERSONAL, id) || (covered || []).includes(id);
 /** Le code d'échec d'une zone : ceux du verbe, sinon 'unknown' ; pour la purge (codes non fixés par le lanceur) le code court tel quel ;
  *  `loose` (les jeux autres que la base : leurs constructeurs sont en Python, codes non fixés) garde aussi le code court d'une construction ou d'un téléchargement. */
 function zoneCode(verb, error, loose = false) {

@@ -116,9 +116,16 @@ function personalName(id) {
 }
 /** Les sources sous licence personnelle cochées ET proposées (celles d'une zone décochée ne partent pas). */
 export function personalPicked(ticked) {
-  return S.certified ? M.personalSources(ticked).filter(p => !M.isLocalOnly(p)).map(p => p.id) :
-[]; // la coche unique débloque les sources à usage personnel des zones cochées, sauf celles lues sur ce poste seulement (jamais envoyées)
+  return S.certified ? M.personalSources(ticked).filter(p => !M.isLocalOnly(p) && M.covers(S.certSources, p.id)).map(p => p.id) :
+[]; // la certification débloque les sources à usage personnel des zones cochées qu'elle COUVRE (SOG-0883 : une source ajoutée après elle attend), sauf celles lues sur ce poste seulement (jamais envoyées)
 }
+/** Les sources proposées par les zones cochées : leurs identifiants, celles que la certification couvre ou non (le geste de la case les couvre toutes). */
+export const personalProposed = () => M.personalSources(buildZones().ticked).map(p => p.id);
+/** Une liste de noms dans la langue de la page : « A, B et C » (Intl.ListFormat) ; un seul nom, tel quel. */
+const nameList = names => typeof Intl?.ListFormat === 'function' ? new Intl.ListFormat(lang(), {
+  style: 'long',
+  type: 'conjunction'
+}).format(names) : names.join(', ');
 /** Une case à cocher avec son libellé (44 px de haut) ; attr : l'attribut data- qui la repère ; extra : du HTML déjà sûr après le libellé (la ligne des terrains détenus d'un État). */
 function optHtml(attr, id, label, checked, disabled, extra = '') {
   return `<label class="d-opt"><input type="checkbox" ${attr}="${esc(id)}"${checked ? ' checked' : ''}${disabled ? ' disabled' : ''}><span>${esc(label)}${extra}</span></label>`;
@@ -960,14 +967,24 @@ function setInner(panel) {
 /** La carte de la coche « Je certifie utiliser les données pour mon usage personnel » (SOG-0834) : les sources sous licence personnelle que les pays cochés proposent, UNE seule case dans toute la page, jamais repliée ; elle est au pied de la base, juste au-dessus de « Pays définis ». Sans source personnelle à proposer
  *  la carte est là, cachée (`hidden`) : elle se remplit au redessin d'un panneau quand un pays qui en porte est coché. */
 function personalInner(busy) {
-  const pers = M.personalSources(buildZones().ticked);
-  return pers.length ? `<h3>${esc(tt(TX.personalTitle))}</h3><div data-personal-box>
-      <label class="d-opt"><input type="checkbox" data-certify${S.certified ? ' checked' : ''}${busy ? ' disabled' : ''}><span><b>${esc(tt(TX.certify))}</b></span></label>
+  const all = M.personalSources(buildZones().ticked),
+    // SOG-0883 : déjà certifié, une source ajoutée depuis est redemandée SEULE, avec son nom ; les sources déjà certifiées ne sont jamais redemandées ni listées
+    more = S.certified ? M.uncoveredSources(all, S.certSources) : [],
+    pers = more.length ? more : all,
+    names = nameList(more.map(p => personalName(p.id))),
+    checked = S.certified && !more.length;
+  return pers.length ? `<h3>${esc(tt(TX.personalTitle))}</h3><div data-personal-box${more.length ? ' data-personal-more' : ''}>
+      <label class="d-opt"><input type="checkbox" data-certify${checked ? ' checked' : ''}${busy ? ' disabled' : ''}><span><b>${esc(tt(more.length ? TX.certifyMore : TX.certify, {
+    noms: names
+  }))}</b></span></label>
+      ${more.length ? `<p class="f-warn" data-personal-added>${esc(tt(more.length > 1 ? TX.personalAddedMany : TX.personalAddedOne, {
+    noms: names
+  }))}</p>` : ''}
       <p class="f-muted">${esc(tt(TX.certifyHint))} <a href="#sources" data-licences-link>${esc(tt(TX.licencesLink))}</a></p>
       ${S.tickLauncher ? '' : `<p class="f-muted" data-tick-station>${esc(tt(TX.tickOnStation))}</p>`}
       <ul class="d-pers-list" data-personal-list>${pers.map(p => `<li data-personal-row="${p.id}"><b>${esc(personalName(p.id))}</b> <span class="f-muted" data-personal-line>${esc(tt(TX.personalLine[p.kind]))}</span></li>`).join('')}</ul>
       ${xplaneRowHtml(busy)}
-      ${S.certified ? `<p class="f-ok" data-personal-kept>${esc(tt(TX.personalKept))}</p>` : ''}</div>` : '';
+      ${checked ? `<p class="f-ok" data-personal-kept>${esc(tt(TX.personalKept))}</p>` : ''}</div>` : '';
 }
 
 function personalCardHtml() {

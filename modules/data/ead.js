@@ -16,6 +16,7 @@ import {
 import {
   busyNow,
   catSource,
+  certifiedFor,
   count,
   esc,
   lang,
@@ -242,7 +243,7 @@ async function take(id, zone) {
 export const nameOf = id => String(catSource(id)?.n?.[li()] || sourcesIndex().find(x => x.id === id)?.publisher || id).replace(
   /\s*\(.*\)\s*$/, '').slice(0, 60);
 /** La source demande-t-elle la coche d'usage personnel qui n'est pas cochée ? (la coche AVANT l'EAD, SOG-0772 : le geste est éteint, la fiche dit « Cochez d'abord l'usage personnel »). */
-const needsTick = id => sourcesIndex().find(x => x.id === id)?.personal === true && S.certified !== true;
+const needsTick = id => sourcesIndex().find(x => x.id === id)?.personal === true && !certifiedFor(id);
 /** Le plan de l'EAD pour les zones d'une mise à jour : `base/ead-plan { zones }` — UNE LECTURE du lanceur (aucune requête vers l'EAD ; `configured` n'est qu'un booléen, jamais un identifiant). Rend { configured, blockedSeconds, rows, documents, zones, requests, seconds, over, overSources } ou null. */
 function planOf(r) {
   if (!r || typeof r !== 'object' || r.ok !== true || !Array.isArray(r.sources)) return null;
