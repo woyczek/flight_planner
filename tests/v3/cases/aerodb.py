@@ -29307,3 +29307,46 @@ const two = { ...good, rows: [row('05', 'MG'), row('27', 'MD')] };
     c.eq(sorted(set(o['all'])), ['mg', 'two-hands', 'unread'], 'whatever the epoch (1 or 8), the rows or the runways asked: `absent` is never served', what='never absent')
     c.eq(o['listed'], ['piste-non-trouvee', 'plusieurs-candidats', 'detecteur-en-echec', 'page-illisible'], 'the closed list of the reasons that the assembler can say', what='listed')
     c.eq(o['checks'], ['recoupee', 'non-recoupee'], 'the closed list of the stamps of the cross-check', what='stamps')
+
+
+@case('K1593', "SOG-0833 (follow-up): natEnsure() carries the closed `reason` of a refused job (today `code-changed`: the launcher runs older code than its files on the disk) in its answer, next to `busy`; a 409 « busy » (another operation runs) stays `busy` with `running` and NO reason; "
+      "a reason outside the closed list is not passed; a second call that joins the same job says it too; nothing else of the answer changes (refreshed false, expired kept, no `retryAt`, no failure)",
+      'K', tags=('aerodb',), phone=False,
+      rule="The relay (9 Dec 2026): the gesture « Lire les routes NAT » of Carburant must say the sentence of `code-changed`, not wait for ever; the automatic read keeps treating it as a silent not-now (BUGS 053f59503)")
+def k1593(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const old = [{ id: 'A', route: ['61/20'], from: '2026-11-10T11:30:00Z', to: '2026-11-10T19:00:00Z' }];
+      const reader = { read: async p => /\/nat\/[^/]+\/meta\.json$/.test(p) ? { value: { data: { natTracks: { tracks: old } } }, rev: '1' } : null, list: async () => ['sia/base/nat/2026-10-29/meta.json'], watch: () => () => {} };
+      const mk = answer => {
+        const t = { v: Date.parse('2026-11-12T12:00:00Z') }, calls = [];
+        return { t, calls, db: AeroDB.create({ reader, lnmperf: false, now: () => t.v, launcher: { info: () => ({ launcher: true }), job: async () => { calls.push(1); return answer; } } }) };
+      };
+      const pick = x => ({ refreshed: x.refreshed, busy: x.busy ?? null, reason: x.reason ?? null, running: x.running ?? null, expired: x.expired, retryAt: x.retryAt ?? null, ok: x.ok ?? null, joined: x.joined ?? null });
+      const out = {};
+      let m = mk({ ok: false, status: 409, reason: 'code-changed', message: 'older code' });
+      out.changed = pick(await m.db.natEnsure({ force: true }));
+      out.changedAuto = pick(await mk({ ok: false, status: 409, reason: 'code-changed' }).db.natEnsure());
+      m = mk({ ok: false, status: 409, reason: 'code-changed' });
+      const [a, b] = await Promise.all([m.db.natEnsure({ force: true }), m.db.natEnsure({ force: true })]);
+      out.joined = [pick(a), pick(b)];
+      out.calls = m.calls.length;
+      out.busy = pick(await mk({ status: 409, running: { set: 'base', verb: 'build' } }).db.natEnsure({ force: true }));
+      out.weird = pick(await mk({ status: 409, reason: 'who-knows', running: null }).db.natEnsure({ force: true }));
+      out.text = pick(await mk({ status: 409, reason: { x: 1 } }).db.natEnsure({ force: true }));
+      m = mk({ ok: false, status: 409, reason: 'code-changed' });
+      await m.db.natEnsure({ force: true });
+      m.t.v += 61e3;
+      await m.db.natEnsure({ force: true });
+      out.again = m.calls.length;
+      return out;
+    }""")
+    base = {'refreshed': False, 'busy': True, 'running': None, 'expired': True, 'retryAt': None, 'ok': None, 'joined': None}
+    c.eq(r['changed'], {**base, 'reason': 'code-changed'}, 'a 409 `code-changed` makes `reason: code-changed` appear, with `busy`; no failure, no `retryAt`, `expired` kept', what='code-changed')
+    c.eq(r['changedAuto'], {**base, 'reason': 'code-changed'}, 'the automatic read (without force) gets the same answer: it still reads `busy` as a silent not-now, the page decides what to say', what='auto')
+    c.eq(r['joined'], [{**base, 'reason': 'code-changed'}, {**base, 'reason': 'code-changed', 'joined': True}], 'the call that joins the same job says the reason too (one job asked)', what='joined')
+    c.eq(r['calls'], 1, 'one job for two simultaneous calls', what='one job')
+    c.eq(r['busy'], {**base, 'reason': None, 'running': {'set': 'base', 'verb': 'build'}}, 'a 409 « another operation runs » stays `busy` with `running`, and says NO reason', what='busy')
+    c.eq((r['weird']['reason'], r['weird']['busy'], r['text']['reason'], r['text']['busy']), (None, True, None, True), 'a reason outside the closed list (a name, an object) is not passed; the answer stays `busy`', what='closed list')
+    c.eq(r['again'], 2, 'not locked as a failure: a minute later the next call asks again, so the read resumes by itself once the launcher is restarted', what='no lock')
+    c.check_errors()
