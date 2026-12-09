@@ -1,4 +1,4 @@
-"""Invented native diagrams and procedure thresholds; no real source extracts."""
+"""Invented native diagrams; source-only runway observations; no real source extracts."""
 import copy,hashlib,json,pathlib,sys,tempfile,unittest
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'tools/report-vfr'))
 import vac_auto as A
@@ -14,11 +14,6 @@ def loop():
 
 def proof():
  return {'sha256':'a'*64,'cycle':'2030-01-03','allPagesRead':True,'textComplete':True,'pageImage':False,'runwayMatched':True,'vectorPlanche':True,'referenceProtocol':A.CIRCUIT_REFERENCE_PROTOCOL,'textMentions':False,'detectors':{name:{'state':'rien','hands':[],'evidence':[]} for name in A.CIRCUIT_FAMILIES}}
-
-def procedure(rows=None):
- return {'schema':1,'icao':'ZZZZ','cycle':'2030-01-03','procedures':[],'runways':rows if rows is not None else [{'id':'09','lat':49.99,'lon':30.01,'source':'eaip'},{'id':'27','lat':49.99,'lon':30.02,'source':'eaip'}]}
-
-def body(doc):return json.dumps(doc).encode()
 
 class Families(unittest.TestCase):
  def test_fork_pair_and_positioned_hands(self):
@@ -87,41 +82,16 @@ class Verdicts(unittest.TestCase):
  def test_per_runway_evidence_overflow_is_counted_and_is_not_absence(self):
   pages=[]
   for n in range(257):
-   family={x:{'state':'rien','hands':[],'evidence':[]} for x in A.CIRCUIT_FAMILIES};family['mention-ecrite']={'state':'signe','hands':[],'evidence':[{'page':n+1,'terms':['tdp'],'runways':['09'],'hands':[]}]};pages.append({'pdfPage':n+1,'text':'','circuitDetectors':family,'nativePathCount':1,'rasterImageCount':0})
-  assessment=A.circuit_assessment(pages,len(pages),len(pages),'a'*64,'2030-01-03');base=A.procedure_thresholds(body(procedure()),'ZZZZ');row=A.circuit_runway_verdicts(pages,assessment,base,'ZZZZ')[0];part=row['proof']['detectors']['mention-ecrite'];self.assertEqual(len(part['evidence']),256);self.assertEqual(part['evidenceOverflow'],1);self.assertEqual(part['state'],'echec');self.assertEqual(row['verdict'],'doute')
+   family={x:{'state':'rien','hands':[],'evidence':[]} for x in A.CIRCUIT_FAMILIES};family['mention-ecrite']={'state':'signe','hands':[],'evidence':[{'page':n+1,'terms':['tdp'],'runways':['09'],'hands':[]}]};pages.append({'pdfPage':n+1,'text':'','circuits':[{'runway':'09'}],'circuitDetectors':family,'nativePathCount':1,'rasterImageCount':0})
+  assessment=A.circuit_assessment(pages,len(pages),len(pages),'a'*64,'2030-01-03');row=A.circuit_runway_verdicts(pages,assessment)[0];part=row['proof']['detectors']['mention-ecrite'];self.assertEqual(len(part['evidence']),256);self.assertEqual(part['evidenceOverflow'],1);self.assertEqual(part['state'],'echec');self.assertEqual(row['verdict'],'doute')
 
-class Thresholds(unittest.TestCase):
- def test_exact_proc_thresholds_and_actual_byte_identity(self):
-  raw=body(procedure());r=A.procedure_thresholds(raw,'ZZZZ');self.assertEqual(r['sha256'],hashlib.sha256(raw).hexdigest());self.assertEqual([x['runway'] for x in r['thresholds']],['09','27']);self.assertEqual({x['runwayId'] for x in r['thresholds']},{'09/27'})
- def test_approx_missing_nonfinite_and_duplicates(self):
-  for change in ({'approx':True},{'lat':None},{'lat':float('nan')}):
-   d=procedure();d['runways'][0].update(change);r=A.procedure_thresholds(body(d),'ZZZZ');self.assertEqual(len(r['rejected']),1);self.assertEqual(len(r['thresholds']),1)
-  d=procedure();d['runways'].append(d['runways'][0])
-  with self.assertRaises(ValueError):A.procedure_thresholds(body(d),'ZZZZ')
- def test_displaced_is_not_silently_substituted(self):
-  d=procedure();d['runways'][0].update(displaced=500,dthr={'lat':49.9901,'lon':30.0102});r=A.procedure_thresholds(body(d),'ZZZZ')['thresholds'][0];self.assertEqual(r['coordinates'],[30.01,49.99]);self.assertEqual(r['dthr'],d['runways'][0]['dthr'])
- def test_32_runways_exact_bound_and_next(self):
-  d=procedure([{'id':f'{i:02}','lat':20+i*.001,'lon':30,'source':'eaip'} for i in range(1,33)]);self.assertEqual(len(A.procedure_thresholds(body(d),'ZZZZ')['thresholds']),32);d['runways'].append({'id':'33','lat':20,'lon':30})
-  with self.assertRaises(ValueError):A.procedure_thresholds(body(d),'ZZZZ')
- def test_identity_calendar_and_byte_bound(self):
-  for change in ({'icao':'ZZZY'},{'cycle':'2030-02-31'},{'schema':2}):
-   d=procedure();d.update(change)
-   with self.assertRaises(ValueError):A.procedure_thresholds(body(d),'ZZZZ')
-  raw=body(procedure());raw+=b' '*(4000000-len(raw));A.procedure_thresholds(raw,'ZZZZ')
-  with self.assertRaises(ValueError):A.procedure_thresholds(raw+b' ','ZZZZ')
- def test_unique_strip_match_and_wrong_cycle_datum_or_geometry(self):
-  base=A.procedure_thresholds(body(procedure()),'ZZZZ');cal={'longitude':[0,30,300,30.03],'latitude':[0,50,300,49.97]};labels=[{'text':'09','x':100,'y':90},{'text':'090°','x':100,'y':80},{'text':'27','x':200,'y':90},{'text':'270°','x':200,'y':80}];obj={'ref':'C99','fill':True,'non_stroking_color':[0,0,0],'path':[['m',[100,97]],['l',[200,97]],['l',[200,103]],['l',[100,103]],['h']]}
-  r=A.circuit_runway_matches([obj],labels,cal,base,'ZZZZ','2030-01-03','WGS84');self.assertTrue(all(x['matched'] for x in r));self.assertEqual(len(r),2)
-  self.assertEqual(A.circuit_runway_matches([obj],labels,cal,base,'ZZZZ','2030-01-03',''),[]);self.assertEqual(A.circuit_runway_matches([obj],labels,cal,base,'ZZZZ','2030-02-28','WGS84'),[])
-  r=A.circuit_runway_matches([obj,dict(obj,ref='C98')],labels,cal,base,'ZZZZ','2030-01-03','WGS84');self.assertTrue(all(not x['matched'] for x in r))
-
- def test_rejected_approximate_direction_still_has_a_doubt_verdict(self):
-  d=procedure();d['runways'][0]['approx']=True;base=A.procedure_thresholds(body(d),'ZZZZ');assessment=A.circuit_assessment([],1,0,'a'*64,'2030-01-03');r=A.circuit_runway_verdicts([],assessment,base,'ZZZZ');self.assertEqual({x['runway'] for x in r},{'09','27'});self.assertTrue(all(x['verdict']=='doute' for x in r));self.assertTrue(next(x for x in r if x['runway']=='09')['proof']['thresholdRejected'])
- def test_wrong_ad_base_is_not_borrowed_and_duplicate_json_refuses(self):
-  base=A.procedure_thresholds(body(procedure()),'ZZZZ');assessment=A.circuit_assessment([],1,0,'a'*64,'2030-01-03');self.assertEqual(A.circuit_runway_verdicts([],assessment,base,'ZZZY'),[])
-  with self.assertRaises(ValueError):A.procedure_thresholds(b'{"schema":1,"schema":1,"icao":"ZZZZ"}','ZZZZ')
- def test_actual_pdf_seed_and_extraction_carry_closed_per_runway_doubt(self):
+class SourceIndependence(unittest.TestCase):
+ def test_no_procedure_or_normalized_base_api_is_retained(self):
+  self.assertFalse(hasattr(A,'procedure_thresholds'));self.assertFalse(hasattr(A,'circuit_runway_matches'))
+  for key in ('procedureFile','runwayThresholds'):
+   with self.assertRaisesRegex(ValueError,'assembler'):A.automatic_seed({'icao':'ZZZZ','sources':{},key:'not-a-source'})
+ def test_actual_pdf_keeps_indications_and_leaves_base_crosscheck_to_assembler(self):
   with tempfile.TemporaryDirectory() as root:
-   p=pathlib.Path(root)/'invented.pdf';p.write_bytes(invented_pdf(fixture()));base=pathlib.Path(root)/'proc.json';base.write_bytes(body(procedure()));entry={'icao':'ZZZZ','procedureFile':str(base),'sources':{'VAC':{'file':str(p),'cycle':'2030-01-03'}}};seed=A.automatic_seed(entry);out=A.extract_automatic(entry);rows=out['vac']['runwayVerdicts']['VAC'];self.assertEqual(rows,seed['vac']['runwayVerdicts']['VAC']);self.assertEqual({r['runway'] for r in rows},{'09','27'});self.assertTrue(all(r['verdict']=='doute' for r in rows));self.assertTrue(all(r['reason'] in A.CIRCUIT_DOUBTS for r in rows))
+   p=pathlib.Path(root)/'invented.pdf';p.write_bytes(invented_pdf(fixture()));entry={'icao':'ZZZZ','sources':{'VAC':{'file':str(p)}}};out=A.extract_automatic(entry);rows=out['vac']['runwayVerdicts']['VAC'];self.assertEqual({r['runway'] for r in rows},{'13'});self.assertEqual({c['hand'] for c in out['vac']['circuits']},{'MG','MD'});self.assertTrue(all(r['verdict']=='doute' for r in rows));self.assertIn('runway-base-crosscheck',rows[0]['proof']['assemblyChecks']);self.assertNotIn('thresholdSource',rows[0]['proof'])
 
 if __name__=='__main__':unittest.main()

@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy,hashlib,itertools,json,math,re,unicodedata
 from datetime import date
 from pathlib import Path
-from vac_parser import normalise,read,write,sha,stamp,make_vertex,sample_path,stitch_occlusions,sync_routes,inverse_xy
+from vac_parser import normalise,read,write,sha,stamp,make_vertex,sample_path,stitch_occlusions,sync_routes
 
 def rgb(color):
     if color is None:return None
@@ -250,7 +250,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=3
+CIRCUIT_READING=4
 CIRCUIT_RW=re.compile(r'(0[1-9]|[12][0-9]|3[0-6])([LRC]?)$')
 CIRCUIT_QFU=re.compile(r'([0-3][0-9]{2})[°º]$')
 
@@ -596,102 +596,9 @@ def circuit_runway_labels(records):
     return found
 
 
-def procedure_thresholds(body,icao):
-    """Normalize exact proc-cycle runway records, binding their actual bytes."""
-    if not isinstance(icao,str) or not re.fullmatch(r'[A-Z0-9]{4}',icao) or not isinstance(body,bytes) or not 1<=len(body)<=4000000:raise ValueError('procedure runway input bound')
-    def unique(pairs):
-        result={}
-        for key,value in pairs:
-            if key in result:raise ValueError('duplicate procedure JSON key')
-            result[key]=value
-        return result
-    try:document=json.loads(body,object_pairs_hook=unique)
-    except (ValueError,UnicodeError,RecursionError):raise ValueError('procedure runway JSON') from None
-    if not isinstance(document,dict) or type(document.get('schema'))is not int or document.get('schema')!=1 or document.get('icao')!=icao:raise ValueError('procedure runway identity')
-    cycle=document.get('cycle')
-    try:
-        if not isinstance(cycle,str) or not re.fullmatch(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}',cycle) or date.fromisoformat(cycle).isoformat()!=cycle:raise ValueError()
-    except ValueError:raise ValueError('procedure runway cycle') from None
-    runways=document.get('runways',[])
-    if not isinstance(runways,list) or len(runways)>MAX_CIRCUIT_RUNWAYS:raise ValueError('procedure runway bound')
-    rows=[];rejected=[];seen=set()
-    for r in runways:
-        if not isinstance(r,dict) or not isinstance(r.get('id'),str) or not CIRCUIT_RW.fullmatch(r['id']):raise ValueError('procedure runway designator')
-        ident=r['id']
-        if ident in seen:raise ValueError('duplicate procedure runway')
-        seen.add(ident)
-        position=[r.get('lon'),r.get('lat')]
-        if r.get('approx',False) is not False or any(type(v) not in (int,float) or not math.isfinite(v) for v in position) or abs(position[0])>180 or abs(position[1])>90:
-            rejected.append({'runway':ident,'reason':'approximate-or-missing-threshold'});continue
-        opposite=f'{(int(ident[:2])+17)%36+1:02}'+({'L':'R','R':'L','C':'C'}.get(ident[2:],'') )
-        source=r.get('source')
-        if source is not None and (not isinstance(source,str) or len(source)>256):raise ValueError('procedure runway source')
-        displaced=r.get('displaced');dthr=r.get('dthr')
-        if displaced is not None and (type(displaced) not in (int,float) or not math.isfinite(displaced) or not 0<=displaced<=100000):raise ValueError('procedure runway displacement')
-        if dthr is not None:
-            if not isinstance(dthr,dict) or set(dthr)-{'lat','lon','elev'} or any(type(dthr.get(k)) not in (int,float) or not math.isfinite(dthr[k]) for k in ('lat','lon')) or abs(dthr['lat'])>90 or abs(dthr['lon'])>180:raise ValueError('procedure displaced threshold')
-            if dthr.get('elev') is not None and (type(dthr['elev']) not in (int,float) or not math.isfinite(dthr['elev'])):raise ValueError('procedure displaced elevation')
-        rows.append({'runway':ident,'runwayId':'/'.join(sorted((ident,opposite))),'coordinates':position,'datum':'WGS84','source':r.get('source'),'displaced':r.get('displaced'),'dthr':r.get('dthr')})
-    return {'schema':1,'kind':'vac-runway-thresholds','icao':icao,'sha256':hashlib.sha256(body).hexdigest(),'cycle':cycle,'effective':None,'thresholds':rows,'rejected':rejected}
-
-
-def circuit_runway_matches(objects,records,cal,base,icao,cycle,text):
-    """Recoup two exact source thresholds with a unique convex runway strip."""
-    if not isinstance(base,dict) or base.get('kind')!='vac-runway-thresholds' or base.get('schema')!=1 or base.get('icao')!=icao:return []
-    rows=base.get('thresholds',[])
-    if not isinstance(rows,list) or len(rows)>MAX_CIRCUIT_RUNWAYS:raise ValueError('runway threshold bound')
-    if not cal or base.get('cycle')!=cycle or not isinstance(cycle,str) or not re.search(r'WGS[ -]?84',text,re.I):return []
-    if not isinstance(base.get('sha256'),str) or not re.fullmatch(r'[a-f0-9]{64}',base['sha256']):return []
-    strips=[]
-    for obj in objects:
-        if not isinstance(obj,dict):raise ValueError('runway object')
-        path=obj.get('path') or []
-        if not isinstance(path,(tuple,list)) or any(not isinstance(c,(tuple,list)) or not c or c[0] not in ('m','l','c','v','y','h') or len(c)!={'m':2,'l':2,'c':4,'v':3,'y':3,'h':1}[c[0]] or any(not _point(p) for p in c[1:]) for c in path):raise ValueError('runway command')
-        if not obj.get('fill') or not _black(obj.get('non_stroking_color')) or not 4<=len(path)<=6 or any(c[0] not in ('m','l','h') for c in path):continue
-        pts=[list(c[1]) for c in path if len(c)>1]
-        if pts and pts[0]==pts[-1]:pts.pop()
-        if len(pts)!=4:continue
-        edges=[_v(pts[i],pts[(i+1)%4]) for i in range(4)];lengths=[math.hypot(*v) for v in edges];i=max(range(4),key=lengths.__getitem__);axis=_unit(edges[i])
-        if not axis or min(lengths)<.5 or max(lengths)<12 or max(lengths)<4*min(lengths):continue
-        signs=[_cross(edges[j],edges[(j+1)%4]) for j in range(4)]
-        if not(all(x>0 for x in signs) or all(x<0 for x in signs)):continue
-        strips.append((obj['ref'],pts,axis))
-    labels=circuit_runway_labels(records);result=[]
-    for row in rows:
-        runway=row.get('runway');position=row.get('coordinates');pair=[r for r in rows if r.get('runwayId')==row.get('runwayId') and r.get('runway')!=runway]
-        if not isinstance(runway,str) or not CIRCUIT_RW.fullmatch(runway):raise ValueError('runway threshold designator')
-        evidence={'runway':runway,'matched':False,'source':{'sha256':base['sha256'],'cycle':base['cycle']},'candidates':[]}
-        if len(pair)!=1 or row.get('datum')!='WGS84' or pair[0].get('datum')!='WGS84':result.append(evidence);continue
-        positions=[position,pair[0].get('coordinates')]
-        if any(not isinstance(ll,list) or len(ll)!=2 or any(type(v) not in (int,float) or not math.isfinite(v) for v in ll) or abs(ll[0])>180 or abs(ll[1])>90 for ll in positions):raise ValueError('runway threshold coordinates')
-        try:ends=[inverse_xy(cal,ll) for ll in positions]
-        except (ValueError,TypeError,KeyError,ZeroDivisionError):result.append(evidence);continue
-        if not all(_point(x) for x in ends):result.append(evidence);continue
-        named=[r for r in labels if r['runway']==runway and math.dist(r['pdfXY'],ends[0])<=25]
-        if len(named)!=1:result.append(evidence);continue
-        for ref,pts,axis in strips:
-            # Both source thresholds must lie on the same printed strip, not a
-            # nearest-runway guess. Drawing tolerance is recorded, never metres.
-            xs=[_dot(_v(pts[0],x),axis) for x in pts];ys=[_cross(axis,_v(pts[0],x)) for x in pts]
-            if all(all(_cross(_v(pts[j],pts[(j+1)%4]),_v(pts[j],x))*(1 if _cross(_v(pts[0],pts[1]),_v(pts[1],pts[2]))>0 else -1)>=-2*math.dist(pts[j],pts[(j+1)%4]) for j in range(4)) for x in ends) and all(min(xs)-2<=_dot(_v(pts[0],x),axis)<=max(xs)+2 and min(ys)-2<=_cross(axis,_v(pts[0],x))<=max(ys)+2 for x in ends) and math.dist(*ends)>=.5*(max(xs)-min(xs)):
-                evidence['candidates'].append({'vectorRef':ref,'thresholdsPdfXY':ends,'drawingTolerancePt':2,'labelPdfXY':named[0]['pdfXY']})
-        evidence['matched']=len(evidence['candidates'])==1
-        result.append(evidence)
-    return result
-
-
-def circuit_runway_verdicts(pages,assessment,thresholds=None,icao=None):
+def circuit_runway_verdicts(pages,assessment):
     """Compile complete per-direction evidence; no guessed map/base alignment."""
     labels={r['runway'] for p in pages for r in p.get('circuits',[])}
-    base=[];rejected=[]
-    if isinstance(thresholds,dict) and thresholds.get('kind')=='vac-runway-thresholds' and thresholds.get('schema')==1 and (icao is None or thresholds.get('icao')==icao):
-        rejected=thresholds.get('rejected',[])
-        if not isinstance(rejected,list) or len(rejected)>MAX_CIRCUIT_RUNWAYS:raise ValueError('runway rejection bound')
-        base=thresholds.get('thresholds',[])
-        if not isinstance(base,list) or len(base)>MAX_CIRCUIT_RUNWAYS:raise ValueError('runway base bound')
-    if base or rejected:labels=set()
-    labels.update(r['runway'] for r in rejected if isinstance(r,dict) and isinstance(r.get('runway'),str) and CIRCUIT_RW.fullmatch(r['runway']))
-    labels.update(r['runway'] for r in base if isinstance(r,dict) and isinstance(r.get('runway'),str) and CIRCUIT_RW.fullmatch(r['runway']))
     if len(labels)>MAX_CIRCUIT_RUNWAYS:raise ValueError('runway verdict bound')
     rows=[]
     for runway in sorted(labels):
@@ -714,10 +621,9 @@ def circuit_runway_verdicts(pages,assessment,thresholds=None,icao=None):
         for part in detectors.values():part['hands']=sorted(set(part['hands']))
         proof={'sha256':assessment['sha256'],'cycle':assessment['cycle'],'allPagesRead':assessment['allPagesRead'],'textComplete':assessment['textScan']['complete'],
             'pageImage':any(p.get('rasterImageCount',0)>0 for p in pages),'vectorPlanche':any(p.get('runwayLabels') and p.get('nativePathCount',0)>0 for p in pages),
-            'runwayMatched':any(m.get('matched') is True for p in pages for m in p.get('runwayMatches',[]) if m['runway']==runway),'runwayMatchEvidence':[m for p in pages for m in p.get('runwayMatches',[]) if m['runway']==runway],'thresholdSource':None if not thresholds else {k:thresholds.get(k) for k in ('sha256','cycle','effective')},
-            'thresholds':[r for r in base if r.get('runway')==runway],'thresholdRejected':[r for r in rejected if r.get('runway')==runway],
+            'runwayMatched':False,'assemblyChecks':['runway-base-crosscheck','absence-reference-qualification'],
             'referenceProtocol':None,'detectors':detectors,'textMentions':bool(assessment['textScan']['mentions']),
-            'unread':['family-reference-qualification-incomplete'],'pages':assessment['pageEvidence']}
+            'unread':['assembler-runway-crosscheck-pending','family-reference-qualification-incomplete'],'pages':assessment['pageEvidence']}
         rows.append(resolve_runway_verdict(runway,proof))
     return rows
 
@@ -737,10 +643,7 @@ def automatic_seed(entry):
     import pdfplumber
     from pypdf import PdfReader
     result={};audit={'sources':{},'candidateCount':0};reference_arp=None
-    thresholds=entry.get('runwayThresholds')
-    if entry.get('procedureFile') is not None:
-        with Path(entry['procedureFile']).open('rb') as stream:body=stream.read(4000001)
-        thresholds=procedure_thresholds(body,entry['icao'])
+    if any(key in entry for key in ('procedureFile','runwayThresholds')):raise ValueError('VAC reader accepts published sources only; base crosscheck belongs to the assembler')
     for kind,source in entry['sources'].items():
         digest=circuit_source_sha(source['file'])
         if source.get('sha256') not in (None,digest):raise ValueError('automatic VAC source digest changed')
@@ -768,22 +671,18 @@ def automatic_seed(entry):
                     circuit_read['unread']=[str(error)]
 
                 if circuit_read['circuits'] and families['fourche-finale']['state']=='echec':families['fourche-finale']={'state':'signe','hands':sorted({c['hand'] for c in circuit_read['circuits']}),'evidence':[{'page':n,'runway':c['runway'],'hand':c['hand'],'vectorRef':c['source']['turnRef']} for c in circuit_read['circuits']]}
-                runway_labels=[];runway_matches=[]
-                try:
-                    runway_labels=circuit_runway_labels(records)
-                    if len(p.curves)+len(p.lines)+len(p.rects)>MAX_CIRCUIT_OBJECTS:raise ValueError('runway page object bound')
-                    rectangles=[dict(o,ref='R'+str(i),path=[['m',[o['x0'],o['top']]],['l',[o['x1'],o['top']]],['l',[o['x1'],o['bottom']]],['l',[o['x0'],o['bottom']]],['h']]) for i,o in enumerate(p.rects)]
-                    runway_matches=circuit_runway_matches(native+rectangles,records,cal,thresholds,entry['icao'],source.get('cycle'),text)
+                runway_labels=[]
+                try:runway_labels=circuit_runway_labels(records)
                 except ValueError as error:circuit_read['unread'].append(str(error))
                 pages.append({'pdfPage':n,'widthPt':p.width,'heightPt':p.height,'text':text,'calibration':cal,'vectors':[(r,ink)for r,ink,obj in candidates],
                     'features':automatic_features(p,cal,entry['icao'],kind,n)if cal else [],
-                    'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats'],'circuitDetectors':families,'runwayLabels':runway_labels,'runwayMatches':runway_matches,'nativePathCount':len(p.curves)+len(p.lines)+len(p.rects),'rasterImageCount':len(p.images)})
+                    'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats'],'circuitDetectors':families,'runwayLabels':runway_labels,'nativePathCount':len(p.curves)+len(p.lines)+len(p.rects),'rasterImageCount':len(p.images)})
         audit['sources'][kind]={'pages':pages,'arp':arp,'terrainElevationFt':None,'fatoElevationFt':None,'sha256':digest,'circuits':[row for page in pages for row in page['circuits']]}
         first='\n'.join(texts[:2]);alt=re.search(r'ALT\s+AD\s*:\s*(\d+)',first);fato=re.search(r'ALT\s+FATO\s*:\s*(\d+)',first)
         if alt:audit['sources'][kind]['terrainElevationFt']=int(alt[1])
         if fato:audit['sources'][kind]['fatoElevationFt']=int(fato[1])
         audit['sources'][kind]['circuitAssessment']=circuit_assessment(pages,expected_pages,native_pages,digest,source.get('cycle'))
-        audit['sources'][kind]['runwayVerdicts']=circuit_runway_verdicts(pages,audit['sources'][kind]['circuitAssessment'],thresholds,entry['icao'])
+        audit['sources'][kind]['runwayVerdicts']=circuit_runway_verdicts(pages,audit['sources'][kind]['circuitAssessment'])
         audit['candidateCount']+=sum(len(p['features'])for p in pages)
     audit['vac']={'runwayVerdicts':{kind:chart['runwayVerdicts'] for kind,chart in audit['sources'].items()},'circuitAssessments':{kind:chart['circuitAssessment'] for kind,chart in audit['sources'].items()},'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
     return audit
