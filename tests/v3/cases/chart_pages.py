@@ -2318,6 +2318,15 @@ def k1553(c):
             opened.clear()
             E.take_charts(d.root, [str(dl)], cyc)
             c.eq(len(opened), 1, 'a tampered record (a field of more, a name of another form, not an object) counts for nothing', what='tampered')
+        E.take_charts(d.root, [str(dl)], cyc)
+        rec.write_text('[' * 200000 + ']' * 200000)
+        opened.clear()
+        try:
+            E.take_charts(d.root, [str(dl)], cyc)
+            deep = len(opened)
+        except RecursionError:
+            deep = 'RecursionError'
+        c.eq(deep, 1, 'a record of brackets nested too deep is unreadable (safe_json), never an exception: the copy is taken up (the nit of Sécurisation on 46f7561bd239)', what='deep')
         d2 = Data()
         try:
             stop = iter([False, True])
