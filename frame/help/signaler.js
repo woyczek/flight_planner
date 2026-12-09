@@ -38,7 +38,7 @@
   // « Mes signalements » (SOG-0410, frame/help/maquette/signalements.md) : la liste par priorité, la recherche, la fiche d'un signalement
   const GRAV = ['blocking', 'annoying', 'minor'],
     FREQ = ['always', 'often', 'rare'],
-    GROUPS = ['now', 'next', 'later', 'unrated'];
+    GROUPS = ['now', 'next', 'later', 'unrated', 'off'];
   const PAGE = 7, // sept lignes au plus par groupe, puis « Voir les n suivants »
     MAX_CM = 5000, // le commentaire : la même borne que MAX_TEXT (SOG-0647), celle de MAX_COMMENT du lanceur
     MAX_ANSWER = 300,
@@ -362,6 +362,7 @@
       next: ['Ensuite', 'Next', 'Danach', 'Después'],
       later: ['Plus tard', 'Later', 'Später', 'Más tarde'],
       unrated: ['À classer', 'To sort', 'Einzuordnen', 'Por clasificar'],
+      off: ['Annulés', 'Cancelled', 'Storniert', 'Anulados'],
       found: ['Signalements', 'Reports', 'Meldungen', 'Informes'],
       cards: ['Fiches', 'Cards', 'Karten', 'Fichas']
     },
@@ -371,6 +372,13 @@
     stCard: ['Fiche {f}', 'Card {f}', 'Karte {f}', 'Ficha {f}'],
     stDone: ['Fait · {f}', 'Done · {f}', 'Erledigt · {f}', 'Hecho · {f}'],
     stRefused: ['Refusé', 'Refused', 'Abgelehnt', 'Rechazado'],
+    // SOG-0871 : un signalement ANNULÉ par son auteur (un état dérivé et réversible : la fiche faite ou refusée garde le sien)
+    stCancelled: ['Annulé', 'Cancelled', 'Storniert', 'Anulado'],
+    cancelNote: ['La fiche {f} sera close ou gardée à la prochaine collecte.',
+      'Card {f} will be closed or kept at the next collection.',
+      'Die Karte {f} wird bei der nächsten Erfassung geschlossen oder behalten.',
+      'La ficha {f} se cerrará o se mantendrá en la próxima recogida.'
+    ],
     cst: {
       done: ['Fait', 'Done', 'Erledigt', 'Hecho'],
       doing: ['En cours', 'In progress', 'In Arbeit', 'En curso'],
@@ -428,8 +436,9 @@
     cmNone: ['Aucun commentaire.', 'No comment.', 'Kein Kommentar.', 'Ningún comentario.'],
     you: ['Vous', 'You', 'Sie', 'Usted'],
     cmAdd: ['Ajouter un commentaire', 'Add a comment', 'Einen Kommentar hinzufügen', 'Añadir un comentario'],
-    cmHint: ['Votre commentaire ({max} signes)', 'Your comment ({max} signs)', 'Ihr Kommentar ({max} Zeichen)',
-      'Su comentario ({max} signos)'
+    cmHint: ['Votre commentaire ({max} signes au plus)', 'Your comment ({max} signs at most)',
+      'Ihr Kommentar (höchstens {max} Zeichen)',
+      'Su comentario ({max} signos como máximo)'
     ],
     add: ['Ajouter', 'Add', 'Hinzufügen', 'Añadir'],
     cmWait: ['Ajout du commentaire'], // français seul (dette SOG-0680)
@@ -572,6 +581,9 @@
         } : {}),
         ...(typeof m.fiche === 'string' && FICHE.test(m.fiche) ? {
           fiche: m.fiche
+        } : {}),
+        ...(m.cancelled === true ? {
+          cancelled: true
         } : {})
       }));
     const unsent = (Array.isArray(s?.unsent) ? s.unsent : []).map(u => ({
@@ -659,6 +671,8 @@
     if ((g === 'annoying' && f === 'often') || (g === 'minor' && f === 'always')) return 'next';
     return 'later';
   };
+  /** Le groupe d'une LIGNE de la liste : « Annulés » pour un signalement annulé (ce que sa pastille dit : une fiche faite ou refusée la garde), sinon celui de sa priorité. */
+  const listGroup = it => it.pill?.off ? 'off' : groupOf(it);
   /** Une ligne [fr, en, de, es] d'un texte de roadmap.json ({ fr, en, de, es }) : une langue absente reprend l'anglais, puis le français (la règle de roadmap.js). */
   const rowOf = o => {
     const en = text(o?.en, 200) || text(o?.fr, 200);
@@ -715,6 +729,7 @@
       fiche: FICHE.test(v.fiche) ? v.fiche : '',
       answer: text(v.answer, MAX_ANSWER),
       refused: v.refused === true,
+      cancelled: v.cancelled === true, // SOG-0871 : annulé par son auteur (le verbe le donne seulement quand c'est vrai)
       gravity: GRAV.includes(v.gravity) ? v.gravity : '',
       frequency: FREQ.includes(v.frequency) ? v.frequency : '',
       comments: Number.isInteger(v.comments) && v.comments > 0 ? Math.min(v.comments, 200) : 0
@@ -809,6 +824,12 @@
         k: 'err',
         w: t(T.stRefused)
       };
+      // SOG-0871 : « Annulé » est dérivé et réversible : une fiche FAITE (ou refusée, plus haut) garde son état ; neutre et éteint (`off`), jamais une teinte
+      if (rep.cancelled && cd?.state !== 'done') return {
+        k: '',
+        w: t(T.stCancelled),
+        off: true
+      };
       if (!rep.fiche) return {
         k: '',
         w: t(T.stNone)
@@ -841,7 +862,7 @@
     const screenName = s => T.scr[s] ? t(T.scr[s]) : '';
     const prioText = it => [it.gravity && t(T.grav[it.gravity]), it.frequency && t(it.gravity ? T.freqLow[it.frequency] : T.freq[it
       .frequency])].filter(Boolean).join(' · ');
-    const badge = p => `<span class="f-badge f-sg-state${p.unsent ? ' f-warn' : ''}"${p.k ? ` data-kind="${p.k}"` : ''} data-st>${esc(p.w)}</span>`;
+    const badge = p => `<span class="f-badge f-sg-state${p.unsent ? ' f-warn' : ''}"${p.k ? ` data-kind="${p.k}"` : ''}${p.off ? ' data-off' : ''} data-st>${esc(p.w)}</span>`;
     return {
       launcher,
       call,
@@ -1134,7 +1155,10 @@
         at: m.at,
         fiche: rep?.fiche || '',
         answer: rep?.answer || '',
-        pill: rep ? K.pillOf(rep, ui.rm) : m.unsent ? K.unsentPill(m.via) : {
+        pill: m.cancelled ? K.pillOf({
+          ...rep,
+          cancelled: true
+        }, ui.rm) : rep ? K.pillOf(rep, ui.rm) : m.unsent ? K.unsentPill(m.via) : {
           k: '',
           w: stateLine(m)
         }
@@ -1149,7 +1173,7 @@
       const ex = words.length ? it.excerpt || (it.text ? excerptOf(it.text, words) : '') : '',
         meta = [K.when(it.at), K.screenName(it.screen)].filter(Boolean).map(esc).join(' · '),
         pri = K.prioText(it);
-      return `<li data-id="${esc(it.id)}"><a class="f-sg-row" href="#signaler?sig=${esc(it.id)}" data-sig="${esc(it.id)}"><span class="f-sg-l1">${it.kind ? `<span class="f-sg-tag">${esc(kindLabel(it.kind))}</span> ` : ''}<b class="f-sg-t"><bdi>${marks(it.title, words)}</bdi></b></span>${ex ? `<span class="f-sg-ex"><bdi>${marks(ex, words)}</bdi></span>` : ''}<span class="f-sg-meta">${K.badge(it.pill)}${meta ? ` · ${meta}` : ''}${pri ? ` · <span class="f-sg-pri" data-pri>${esc(pri)}</span>` : ''}</span></a></li>`;
+      return `<li data-id="${esc(it.id)}"${it.pill.off ? ' data-off' : ''}><a class="f-sg-row" href="#signaler?sig=${esc(it.id)}" data-sig="${esc(it.id)}"><span class="f-sg-l1">${it.kind ? `<span class="f-sg-tag">${esc(kindLabel(it.kind))}</span> ` : ''}<b class="f-sg-t"><bdi>${marks(it.title, words)}</bdi></b></span>${ex ? `<span class="f-sg-ex"><bdi>${marks(ex, words)}</bdi></span>` : ''}<span class="f-sg-meta">${K.badge(it.pill)}${meta ? ` · ${meta}` : ''}${pri ? ` · <span class="f-sg-pri" data-pri>${esc(pri)}</span>` : ''}</span></a></li>`;
     };
     /** Une fiche de roadmap.json trouvée par la recherche : son identifiant, son titre (mots marqués), son état et le nombre de signalements qui y sont liés ; elle s'ouvre dans la Roadmap. */
     const cardHtml = (cd, words) => {
@@ -1177,9 +1201,10 @@
       let html = '';
       if (!ui.q) {
         const items = poste ? ui.all.map(withPill) : localItems();
+        // SOG-0871 : un signalement annulé quitte les groupes de priorité pour le dernier (« Annulés ») ; chez un pilote, une seule liste, les annulés à la fin
         html = !items.length ? `<p class="f-muted" data-none>${esc(t(T.mineNone))}</p>` : poste ? GROUPS.map(g => [g, items.filter(i =>
-          groupOf(i) === g)]).filter(([, l]) => l.length).map(([g, l]) => grpHtml(g, l, words, rowHtml)).join('') : grpHtml('mine',
-          items, words, rowHtml);
+          listGroup(i) === g)]).filter(([, l]) => l.length).map(([g, l]) => grpHtml(g, l, words, rowHtml)).join('') : grpHtml('mine',
+          [...items.filter(i => !i.pill.off), ...items.filter(i => i.pill.off)], words, rowHtml);
       } else {
         const local = poste ? null : localItems(),
           found = poste ? (ui.found?.items || []).map(withPill) : local.filter(i => hits(hayOf(i), words)),
@@ -2011,7 +2036,7 @@
     if (mount.signal.aborted) return;
     let it = r.ok ? detailOf(r.item) : null;
     const poste = !!it && it.id === sig;
-    if (poste) it.pill = K.pillOf(it, rm);
+    if (poste) it.pill = K.pillOf(it, rm); // `it.cancelled` (itemOf) : « Annulé » sauf si la fiche est faite ou refusée
     else {
       it = null;
       const st = await readStore(c);
@@ -2036,7 +2061,10 @@
         fiche: rep?.fiche || '',
         answer: rep?.answer || '',
         refused: rep?.refused === true,
-        pill: rep ? K.pillOf(rep, rm) : m.unsent ? K.unsentPill(m.via) : {
+        pill: m.cancelled ? K.pillOf({
+          ...rep,
+          cancelled: true
+        }, rm) : rep ? K.pillOf(rep, rm) : m.unsent ? K.unsentPill(m.via) : {
           k: '',
           w: K.stateLine(m)
         }
@@ -2065,10 +2093,13 @@
       <p class="f-muted f-sg-axis">${esc(t(T.gravL))}</p><div class="f-sg-seg" role="group" aria-label="${esc(t(T.gravA))}">${GRAV.map(g => `<button type="button" class="f-pill" data-grav="${g}" aria-pressed="${it.gravity === g}">${esc(t(T.grav[g]))}</button>`).join('')}</div>
       <p class="f-muted f-sg-axis">${esc(t(T.freqL))}</p><div class="f-sg-seg" role="group" aria-label="${esc(t(T.freqA))}">${FREQ.map(f => `<button type="button" class="f-pill" data-freq="${f}" aria-pressed="${it.frequency === f}">${esc(t(T.freq[f]))}</button>`).join('')}</div>
       <p class="f-sg-gname" data-gname role="status"><b>${esc(t(T.grp[groupOf(it)]))}</b></p></section>
-      <section class="f-card f-sg-cms" data-cms><h2>${esc(t(T.comments))} <small class="f-muted" data-cmn>${it.comments.length}</small></h2>${it.comments.length ? '' : `<p class="f-muted" data-cmnone>${esc(t(T.cmNone))}</p>`}<ol class="f-sg-cmlist" data-cmlist>${it.comments.map(cmLi).join('')}</ol>
+    </div>`;
+    // SOG-0871 : « Commentaires » dans la colonne principale, après le texte et la fiche liée, AVANT « Priorité » (le geste rare, « Annuler », viendra en bas)
+    const cms = !poste ? '' : `<section class="f-card f-sg-cms" data-cms><h2>${esc(t(T.comments))} <small class="f-muted" data-cmn>${it.comments.length}</small></h2>${it.comments.length ? '' : `<p class="f-muted" data-cmnone>${esc(t(T.cmNone))}</p>`}<ol class="f-sg-cmlist" data-cmlist>${it.comments.map(cmLi).join('')}</ol>
       <label class="f-field">${esc(t(T.cmAdd))}<textarea data-cm-text rows="3" maxlength="${MAX_CM}" placeholder="${esc(t(T.cmHint, { max: MAX_CM }))}"></textarea><small class="f-muted f-rc-count" data-cmcount hidden></small></label>
-      <div class="f-row"><button type="button" class="primary" data-cmadd disabled>${esc(t(T.add))}</button></div></section></div>`;
-    box.innerHTML = `<div class="f-sg-sheet"${poste ? ' data-poste' : ''}><div class="f-sg-main"><p class="f-sg-l1">${it.kind ? `<span class="f-sg-tag">${esc(K.kindLabel(it.kind))}</span> ` : ''}${K.badge(it.pill)}</p><h1 tabindex="-1" data-sheet-title><bdi>${esc(it.title)}</bdi></h1>${line ? `<p class="f-muted f-sg-ctx" data-ctx>${esc(line)}</p>` : ''}${it.folder ? `<p class="f-muted" data-folder>${esc(t(T.pilotsFrom, { tri: it.folder }))}</p>` : ''}${it.text ? `<p class="f-sg-body" data-body><bdi>${esc(it.text)}</bdi></p>` : ''}${it.images.length ? `<p class="f-muted" data-imgs>${esc(t(T.images, { names: it.images.join(', ') }))}</p>` : ''}${fiche}</div>${side}</div>`;
+      <div class="f-row"><button type="button" class="primary" data-cmadd disabled>${esc(t(T.add))}</button></div></section>`;
+    const off = it.pill.off === true;
+    box.innerHTML = `<div class="f-sg-sheet"${poste ? ' data-poste' : ''}${off ? ' data-off' : ''}><div class="f-sg-main"><p class="f-sg-l1">${it.kind ? `<span class="f-sg-tag">${esc(K.kindLabel(it.kind))}</span> ` : ''}${K.badge(it.pill)}</p>${off && it.fiche ? `<p class="f-muted" data-cancelnote>${esc(t(T.cancelNote, { f: it.fiche }))}</p>` : ''}<h1 tabindex="-1" data-sheet-title><bdi>${esc(it.title)}</bdi></h1>${line ? `<p class="f-muted f-sg-ctx" data-ctx>${esc(line)}</p>` : ''}${it.folder ? `<p class="f-muted" data-folder>${esc(t(T.pilotsFrom, { tri: it.folder }))}</p>` : ''}${it.text ? `<p class="f-sg-body" data-body><bdi>${esc(it.text)}</bdi></p>` : ''}${it.images.length ? `<p class="f-muted" data-imgs>${esc(t(T.images, { names: it.images.join(', ') }))}</p>` : ''}${fiche}${cms}</div>${side}</div>`;
     $('[data-sheet-title]').focus();
     if (!poste) return;
     // ---- la priorité : la mise à jour se voit tout de suite, le verbe l'écrit ; un refus la remet comme avant et le dit

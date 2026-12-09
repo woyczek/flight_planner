@@ -2591,6 +2591,15 @@ button.f-sg-big {
 .f-sg-sheet .f-sg-body {
   color: inherit
 }
+/* SOG-0871 : un signalement ANNULÉ est éteint (le titre et le texte en gris, sa pastille neutre) ; rien n'est caché, il se lit et se commente encore */
+.f-sg-sheet[data-off] [data-sheet-title],
+.f-sg-sheet[data-off] .f-sg-body {
+  color: var(--sog-muted)
+}
+li[data-off]>.f-sg-row .f-sg-t {
+  color: var(--sog-muted);
+  font-weight: normal
+}
 .f-sg-side {
   display: grid;
   gap: var(--sog-gap);
