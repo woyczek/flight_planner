@@ -16030,3 +16030,12 @@ def a453(c):
             c.eq([_paste(c, [(_png(300, 200), 'image/png', 'image.png')]), c.count('[data-shotslist] .f-sg-shot')], [False, 0], 'off: a pasted image is not taken over', what=f'{why} paste')
             c.shot(f'A453_{c.width}_{c.lang}_{why}_delivered.png')
     c.check_errors()
+
+
+# SOG-0853 (the ergonomist, 9 Dec): aerodb.suggest says, with its proposals, `state` (ready, loading: zones are still being read, incomplete: a zone failed) and no
+# screen said it: a partial list read as a terrain that does not exist. The list of the aerodrome field ends with a line that cannot be chosen.
+@case('A454', 'The list of proposals under an aerodrome field says the state of aerodb.suggest (SOG-0853, frame/lib/suggest_list.js, ad_field.js): loading gives a last line « Lecture des terrains en cours… » (no key, no click chooses it; the question is asked again each second while the list stays open on that text; alone when there is no proposal); incomplete gives « Certaines zones n’ont pas pu être lues : liste incomplète. » (not asked again); ready or no field gives nothing; four languages; the retry stops when the list closes, the text changes, the block stops or the screen goes', 'A',
+      tags=('suggest',), designs=('standard',), screens=False, night=False,
+      rule='SOG-0853 (the ergonomist: a partial list read as a terrain that does not exist; AeroDB.suggest returns `state`, 4775754a1): the two sentences, the retry of a loading list, nothing for ready')
+def a454(c):
+    _bench(c, 'frame/lib/test/suggest_state.html', '__stateBench')

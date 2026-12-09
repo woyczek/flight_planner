@@ -3722,3 +3722,16 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
   nor text, memory), `bad-encoding`, `bad-json`, `duplicate-key`, `non-finite`, `too-deep` (levels under the root, the root at 0; also the nesting that would raise `RecursionError`), `bad-char` (the caller's
   predicate, true for a key or a string it refuses: control or bidi characters…). It reads, it does not validate a shape: each caller checks its own fields after.
 - **Not done here.** The call in `tools/aero_charts.py` is AeroDB's (its commit on top of this one changes only the call); `read`, `load` and `loads` are unchanged.
+
+## 9 December 2026 — the list of proposals says when it is partial (SOG-0853)
+
+- `AeroDB.suggest` returns a `state` with its proposals (`ready`, `loading`, `incomplete`: 4775754a1) and no screen said it, so a partial list read as « this aerodrome does not exist ». The list of the aerodrome field
+  (`frame/lib/suggest_list.js`, `ad_field.js`) now ends with a line that cannot be chosen: « Lecture des terrains en cours… » while zones are read, « Certaines zones n'ont pas pu être lues : liste incomplète. » when one
+  failed, nothing when ready. The field had no words for these states and AeroDB has none: the two sentences are new, in the four languages, in `suggest_list.js` (`SUGGEST_STATE_TEXT`, `suggestNote`) so that the
+  Map's search takes the same words.
+- The line is an option made disabled (`aria-disabled`), not a button: the list stays a listbox for a screen reader, the arrows skip it, a click or a tap does nothing. Its two paddings are set by the code that creates it
+  (the block cannot count on the style sheet of the screen that hosts it: Fuel, Aircraft, Missions and the Map each style their own list).
+- **Asked again, bounded.** `aerodb` emits no event when its zones are read, so `createAdField` asks again each second, while the same list stays open on the same field and the same text (`list.live`), 60 times at most;
+  the pending retry is replaced by a keystroke and ended by closing the list, `stop()` or the screen going (a timer that reacts to the absence of an event, justified here and protected against the write: a redraw
+  only when the answer changes the list). `incomplete` is not asked again: a zone that failed will not read better a second later. After the 60 tries the line stays as the last answer drew it.
+- Bench `frame/lib/test/suggest_state.html` (a made-up aerodb that returns each state), case A454; red before: the exports `SUGGEST_STATE_TEXT` and `suggestNote` did not exist.

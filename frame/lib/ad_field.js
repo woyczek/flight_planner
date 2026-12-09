@@ -39,7 +39,7 @@ import {
 } from './adnames.js'; // la règle de texte du nom, partagée avec la Carte (§ 10.27) ; la forme d'un code (SOG-0468 (2))
 import {
   createSuggestList
-} from './suggest_list.js'; // la liste de propositions, commune à tous les champs qui proposent
+} from './suggest_list.js'; // la liste de propositions, commune à tous les champs qui proposent (et sa ligne d'état, SOG-0853)
 import {
   foldLower
 } from './text.js'; // SOG-0468 (2) : le pliage des textes, une fois dans le cadre
@@ -76,6 +76,10 @@ const MAX_SUGGESTIONS = 7;
 const CITY_NM = 40;
 /** Un texte replié pour comparer des noms : minuscules, sans accents (« Suède » → « suede ») — foldLower du cadre (text.js). */
 const fold = foldLower;
+/** SOG-0853 : aerodb.suggest dit 'loading' quand des zones se lisent encore et n'émet aucun évènement : tant que la liste est ouverte sur ce champ, la
+ *  demande est refaite toutes les secondes (au plus 60 fois), jamais en parallèle d'une frappe ; fermée, ou le texte changé, elle cesse. */
+const RETRY_MS = 1000,
+  RETRY_MAX = 60;
 /** Longueur minimale du texte pour proposer. */
 const MIN_CHARS = 2;
 /** La forme d'un code de terrain (isCode, isIcao, isIcaoAlpha) : définie dans adnames.js (calcul pur, lu aussi sans écran), réexportée
@@ -110,6 +114,7 @@ export function createAdField(host) {
     TXT = mountTexts(host.texts), // les textes de CE montage : ceux du bloc, ou ceux que l'écran donne (host.texts)
     names = new Map(), // code → nom ('' si connu sans nom) ou null (aucune réponse d'aerodb) ; vidé à chaque changement de la base
     asked = new Map(); // code → promesse en cours (une seule demande par code)
+  let retry = 0; // la reprise en attente d'une liste 'loading' (SOG-0853)
   /** Corps de l'écran, ou null s'il est démonté. */
   const body = () => host.gone() ? null : host.body(),
     // la liste sous les champs (suggest_list.js) : le choix écrit le code dans le champ
@@ -120,6 +125,7 @@ export function createAdField(host) {
       idPrefix: host.idPrefix || 'ad-sug',
       fields: () => KEYS.map(k => body()?.querySelector(`[data-k="${k}"]`)),
       owns: el => KEYS.includes(el?.dataset?.k),
+      t: row => tt(row), // SOG-0853 : la ligne d'état « Lecture des terrains en cours… » / « liste incomplète » (suggest_list.js)
       write: (input, v) => {
         // SOG-0480 : un point rend son identifiant AVEC sa position ; un terrain, son code seul (comme avant)
         const m = POINT_VALUE.exec(String(v));
@@ -224,7 +230,8 @@ export function createAdField(host) {
    *  2. les terrains à CITY_NM d'une ville que le texte nomme sans qu'elle soit dans leur nom (deux villes au plus, find), les principaux
    *     d'abord (civils, militaires, hélistations ; piste), la ville dans la ligne ;
    *  3. ce qui contient seulement le texte au milieu d'un nom (suggest rang 5, puis find dans les zones ouvertes). */
-  async function suggest(k, text) {
+  async function suggest(k, text, again = 0) {
+    clearTimeout(retry); // une demande plus récente remplace la reprise en attente
     const q = String(text || '').trim(),
       Q = q.toUpperCase(),
       seq = list.ticket();
@@ -334,7 +341,15 @@ export function createAdField(host) {
     for (const p of (found || []).filter(p => p.kind === 'aerodrome')) push(p);
     // le code complet déjà tapé et seul de sa liste : rien à proposer, le champ est juste
     if (hits.length === 1 && hits[0].value === Q) return list.close();
-    list.show(body()?.querySelector(`[data-k="${k}"]`), hits);
+    const field = body()?.querySelector(`[data-k="${k}"]`),
+      state = Array.isArray(sg) ? sg.state : null; // SOG-0853 : 'ready' | 'loading' | 'incomplete' (aerodb ancien : rien, aucune ligne)
+    list.show(field, hits, state);
+    // 'loading' : aerodb n'émet aucun évènement quand ses zones sont lues ; seul moyen de le savoir, redemander — tant que CETTE liste est
+    // ouverte sur CE champ avec CE texte (fermer la liste, taper, quitter le champ ou démonter l'écran la rend caduque : list.live)
+    if (state === 'loading' && again < RETRY_MAX && field)
+      retry = setTimeout(() => {
+        if (!host.gone() && list.live(seq) && list.input() === field && field.value === text) suggest(k, field.value, again + 1);
+      }, RETRY_MS);
   }
 
   /** Frappe dans un des champs : la ligne de nom se redessine (l'écran a déjà pris la valeur) et la liste suit. */
@@ -388,6 +403,7 @@ export function createAdField(host) {
     nameKnown: code => names.get(code),
     /** Arrête l'abonnement à la base. */
     stop: () => {
+      clearTimeout(retry);
       if (typeof off === 'function') off();
     }
   };
