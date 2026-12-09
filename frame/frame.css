@@ -2157,6 +2157,10 @@ p.f-back {
 html:not([data-tone="night"]) .f-tabbar a:active .f-tab-ico {
   color: color-mix(in srgb, currentColor 68%, #000)
 }
+/* de nuit la pastille pressée d'un onglet non choisi, plus foncée que la barre déjà sombre, ne s'en détachait pas (1,05:1) : un filet d'1 px autour d'elle (SOG-0874, A474) */
+html[data-tone="night"] .f-tabbar a:active .f-tab-ico {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sog-fg) 40%, transparent)
+}
 /* second toucher sur l'onglet choisi d'un groupe de modules : un popover au-dessus de la barre (frame/INTEGRATION.md § 9.1) ;
    posé par app.js (haut, gauche, --f-pop-caret) ; des lignes de 44 px, le module affiché marqué ; jamais sur un écran */
 .f-tabpop {
