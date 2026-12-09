@@ -4343,10 +4343,10 @@ export const TX = {
     title: ['Tours de piste VFR (extracteur)', 'VFR circuits (extractor)', 'VFR-Platzrunden (Extraktor)', 'Circuitos VFR (extractor)'],
     pill: ['{c} tours · {a} terrains', '{c} circuits · {a} aerodromes', '{c} Runden · {a} Flugplätze', '{c} circuitos · {a} aeródromos'],
     hint: [
-      'Le fichier XML VfrCircuits de votre extracteur de tracés : les tours de piste dessinés sur la Carte. Il reste sur ce poste, tel quel ; rien n’est publié. Sans lui, la Carte dit main gauche — par défaut, rien de publié.',
-      'The VfrCircuits XML file of your drawing extractor: the circuits drawn on the Map. It stays on this workstation, as it is; nothing is published. Without it the Map says left-hand: default, nothing published.',
-      'Die XML-Datei VfrCircuits Ihres Zeichnungsextraktors: die auf der Karte gezeichneten Platzrunden. Sie bleibt unverändert auf diesem Rechner; nichts wird veröffentlicht. Ohne sie sagt die Karte Linkskurve: Standard, nichts veröffentlicht.',
-      'El archivo XML VfrCircuits de su extractor de trazados: los circuitos dibujados en el mapa. Se queda en este equipo, tal cual; no se publica nada. Sin él, el mapa dice mano izquierda: por defecto, nada publicado.'
+      'Le fichier XML VfrCircuits de votre extracteur de tracés : les tours de piste dessinés sur la Carte. Il reste sur ce poste, tel quel ; rien n’est publié. Sans lui, la Carte dit “Tour de piste non lu pour ce terrain”.',
+      'The VfrCircuits XML file of your drawing extractor: the circuits drawn on the Map. It stays on this workstation, as it is; nothing is published. Without it the Map says “Traffic circuit not read for this aerodrome”.',
+      'Die XML-Datei VfrCircuits Ihres Zeichnungsextraktors: die auf der Karte gezeichneten Platzrunden. Sie bleibt unverändert auf diesem Rechner; nichts wird veröffentlicht. Ohne sie sagt die Karte „Platzrunde für diesen Flugplatz nicht gelesen“.',
+      'El archivo XML VfrCircuits de su extractor de trazados: los circuitos dibujados en el mapa. Se queda en este equipo, tal cual; no se publica nada. Sin él, el mapa dice «Circuito de tránsito no leído para este aeródromo».'
     ],
     done: ['Tracés lus : {c} tours de piste sur {a} terrains.', 'Read: {c} circuits on {a} aerodromes.',
       'Gelesen: {c} Platzrunden auf {a} Flugplätzen.', 'Leídos: {c} circuitos en {a} aeródromos.'
