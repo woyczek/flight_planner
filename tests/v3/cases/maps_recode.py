@@ -8699,7 +8699,7 @@ def d376(c):
     c.until("() => document.querySelectorAll('.mp-follow [data-follow-aids] .mp-fl-aid').length >= 6", timeout=8000, what='the aids of the case drawn')
     g = c.js("""() => { const F = document.querySelector('.mp-follow .mp-fl-full'), kids = [...F.children].map(e => e.matches('[data-follow-aids]') ? 'aids' : e.querySelector('[data-follow-direct]') ? 'direct' : e.className);
       return { order: kids, direct: (F.querySelector('[data-follow-direct]') || {}).textContent, title: (F.querySelector('[data-follow-aids] h3') || {}).textContent, say: (F.querySelector('[data-follow-aids] .mp-fl-say') || {}).textContent } }""")
-    c.eq(g['order'], ['mp-fl-sec', 'mp-fl-band', 'direct', 'aids'], 'in the open panel: the next point, the band, then « Direct vers… », then « Aides radio » (the order of the mock-up)', what='groups')
+    c.eq(g['order'], ['mp-fl-sec', 'mp-fl-band', 'mp-fl-inst', 'direct', 'aids'], 'in the open panel: the next point, the band, the instruments line (SOG-0843, hidden without a fix), then « Direct vers… », then « Aides radio » (the order of the mock-up)', what='groups')
     c.eq([g['direct'], g['title'], g['say']], ['Direct vers…', 'Aides radio', 'Les plus proches de votre position. Touchez une ligne pour la voir sur la carte.'],
          'the words of the validated mock-up (a real position: « de votre position »)', what='words')
     rows = c.js(_D376_ROWS)
@@ -8793,7 +8793,7 @@ def d380(c):
     c.until("() => document.querySelectorAll('.mp-follow [data-follow-charts] details').length === 2", timeout=8000, what='the charts of the flight drawn')
     g = c.js("""() => { const F = document.querySelector('.mp-follow .mp-fl-full'); return { order: [...F.children].map(e => e.matches('[data-follow-aids]') ? 'aids' : e.matches('[data-follow-charts]') ? 'charts' : e.querySelector('[data-follow-direct]') ? 'direct' : e.className),
       title: F.querySelector('[data-follow-charts] h3').textContent } }""")
-    c.eq([g['order'], g['title']], [['mp-fl-sec', 'mp-fl-band', 'direct', 'charts', 'aids'], 'Cartes du vol'],
+    c.eq([g['order'], g['title']], [['mp-fl-sec', 'mp-fl-band', 'mp-fl-inst', 'direct', 'charts', 'aids'], 'Cartes du vol'],
          'the open panel: the next point, the band, « Direct vers… », « Cartes du vol », « Aides radio » (the order of the mock-up)', what='groups')
     U = _D380_URLS
     dep = ['dep', True, 'Départ LFRS · 4', [
@@ -8879,6 +8879,77 @@ def d381(c):
     c.until("() => !document.documentElement.classList.contains('f-land') && document.querySelector('.mp-follow').parentNode === document.querySelector('.mp-main')", timeout=5000,
             what='portrait: the follow-up back beside the map')
     c.eq(c.js(_D381_STATE)[1:], ['mp-main', True, True, False, False], 'in portrait nothing changes: the follow-up under the map, the profile in the sheet', what='portrait')
+    c.check_errors()
+
+
+_D382_LINE = """() => { const b = document.querySelector('.mp-follow [data-follow-inst]'); if (!b || b.hidden || !b.offsetParent) return null;
+  const cells = [...b.querySelectorAll('.fu-cells > div')], r = e => e.getBoundingClientRect(), sp = /[\\u00a0\\u202f]/g,
+    nm = d => d.querySelector('span[aria-hidden]'), vl = d => d.querySelector('b'), src = b.querySelector('[data-instsrc]'),
+    band = document.querySelector('.mp-follow .mp-fl-band'), direct = document.querySelector('.mp-follow [data-follow-direct]');
+  return { names: cells.map(d => nm(d)?.textContent || ''), vals: cells.map(d => (vl(d)?.textContent || '').replace(sp, ' ')),
+    src: (src?.textContent || '').replace(sp, ' '), lost: !!src?.classList.contains('fu-lost'),
+    order: [Math.round(r(b).top) >= Math.round(r(band).bottom), Math.round(r(direct).top) >= Math.round(r(b).bottom)],
+    clipped: cells.filter(d => nm(d).scrollWidth > nm(d).clientWidth + 1 || vl(d).scrollWidth > vl(d).clientWidth + 1).map(d => nm(d).textContent),
+    inside: Math.round(r(b).right) <= Math.round(r(document.querySelector('.mp-follow')).right) + 1, live: !!b.closest('[aria-live]') } }"""
+
+
+@case('D382', 'In flight, the follow-up of the Map shows the instruments line under the three tiles and before « Direct vers… »: ground speed, IAS, track flown, altitude, then the source and the age of the fix; nothing without a fix; the loss of the position puts the four values at « — »; at every size, and in the sheet\u2019s column of a phone turned (SOG-0843, instruments)', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="SOG-0843 (the mock-up vol_en_cours.html, the relay of 9 Dec): the instruments line and the age of the position in the Map's follow-up at every size, Fuel's component "
+           '(modules/fuel/instruments.js, SOG-0048), one only; its box is rewritten alone at each fix and every 5 s, the rest of the follow-up is not; a FAKE launcher answered by '
+           'routes (never a launcher nor a simulator: SOG-0757), an invented flight and fixes')
+def d382(c):
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+            'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    fix = {'now': None}
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    c.context.route(re.compile(r'/__setup/sim/position'), lambda r: r.fulfill(status=204, body='') if fix['now'] is None else
+                    r.fulfill(status=200, content_type='application/json', body=json.dumps({**fix['now'], 'at': iso(now())})))
+    start = now() - datetime.timedelta(minutes=30)
+    f = _legs_flight(start=start)
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 1980, 'actual': {'lat': 45.6, 'lon': 0.6, 'at': iso(now()), 'gsKt': 246, 'altFt': 27000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden", timeout=15000, what='the follow-up of a started flight')
+    if c.width < 1000:  # a phone: the follow-up opened (the one line at rest)
+        c.tap('.mp-follow [data-follow-toggle]')
+    c.until("() => !!document.querySelector('.mp-follow .mp-fl-band')", timeout=5000, what='the follow-up open')
+    c.wait(6000)  # several rounds of the simulator: no fix
+    c.eq(c.js(_D382_LINE), None, 'no fix from the source: no instruments line', what='no fix')
+    fix['now'] = {'lat': 45.6, 'lon': 0.6, 'altFt': 27000, 'aglFt': 26000, 'onGround': False, 'headingDeg': 128, 'trackDeg': 131.2, 'gsKt': 246, 'iasKt': 201,
+                  'source': 'xplane'}
+    c.until(f"() => !!({_D382_LINE})()", timeout=20000, what='the instruments line at the first fix (red before: no line)')
+    m = c.js(_D382_LINE)
+    c.eq([m['names'], m['vals'], m['src']], [['Vitesse sol', 'Badin', 'Route suivie', 'Altitude'], ['246 kt', '201 kt', '131°', 'FL270'], 'Position : X-Plane'],
+         'the four values in their order (FL above the transition), the source under them', what='values')
+    c.eq([m['order'], m['clipped'], m['inside'], m['live']], [[True, True], [], True, False],
+         'under the three tiles, before « Direct vers… »; every name and value whole; inside the follow-up; never announced', what='place')
+    # the box is rewritten alone: the rest of the follow-up stays (a marker put on it survives the next fixes)
+    c.js("() => { document.querySelector('.mp-follow .mp-fl-full').dataset.d382 = '1'; return true }")
+    fix['now'] = {**fix['now'], 'gsKt': 250}
+    c.until("() => (({0})() || {}).vals?.[0] === '250 kt'".replace('{0}', _D382_LINE), timeout=20000, what='the next fix')
+    c.eq(c.js("() => document.querySelector('.mp-follow .mp-fl-full')?.dataset.d382 || ''"), '1', 'a new fix rewrites the line alone, not the follow-up', what='alone')
+    c.shot(f'D382_{c.design}_{c.width}_fr.png')
+    # no more fix: the age in seconds, then the loss (the clock of the page moved on past the frame's 2 min)
+    fix['now'] = None
+    c.until(r"() => /^Position : X-Plane · il y a \d+ s$/.test((({0})() || {}).src || '')".replace('{0}', _D382_LINE), timeout=30000, what='from 10 s, the age in seconds')
+    c.js("() => { window.__d382now = Date.now; Date.now = () => window.__d382now.call(Date) + 130e3; return true }")
+    try:
+        c.until("() => (({0})() || {}).lost === true".replace('{0}', _D382_LINE), timeout=20000, what='the loss after 2 min')
+        m = c.js(_D382_LINE)
+        c.eq([m['vals'], m['src']], [['—', '—', '—', '—'], 'Position perdue depuis 2 min.'], 'lost: the four values at « — », the loss said', what='lost')
+    finally:
+        c.js("() => { if (window.__d382now) Date.now = window.__d382now; return true }")
+    if c.width < 1000:  # a phone turned: the line in the sheet's column
+        fix['now'] = {'lat': 45.6, 'lon': 0.6, 'altFt': 27000, 'aglFt': 26000, 'onGround': False, 'headingDeg': 128, 'trackDeg': 131.2, 'gsKt': 246, 'iasKt': 201,
+                      'source': 'xplane'}
+        c.page.set_viewport_size({'width': 844, 'height': 390})
+        c.until("() => document.querySelector('.mp-follow').parentNode === document.querySelector('.mp-data') && (({0})() || {}).vals?.[0] === '246 kt'".replace('{0}', _D382_LINE),
+                timeout=20000, what='turned: the line in the column')
+        m = c.js(_D382_LINE)
+        c.eq([m['vals'], m['order'], m['clipped'], m['inside']], [['246 kt', '201 kt', '131°', 'FL270'], [True, True], [], True],
+             'turned (844 x 390): the line in the sheet\u2019s column, under the tiles, whole', what='turned')
+        c.shot(f'D382_{c.design}_844_fr.png')
     c.check_errors()
 
 

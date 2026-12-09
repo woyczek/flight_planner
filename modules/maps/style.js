@@ -34,6 +34,15 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-band>div{border:1px solid var(--sog-border);border-radius:8px;padding:6px 8px;min-width:0}
 [data-module="maps"] .mp-fl-band .mp-fl-k{font-size:11px}
 [data-module="maps"] .mp-fl-band .mp-fl-v{font-size:14px;line-height:1.25}
+/* SOG-0843 : la ligne d'instruments sous le bandeau (la maquette vol_en_cours.html) — le nom et sa valeur à la suite, la source et l'âge dessous ;
+   le balisage est celui de Carburant (instruments.js : .fu-cells, .fu-off, .fu-src, .fu-lost), la mise en page celle de la Carte */
+[data-module="maps"] .mp-fl-inst:not([hidden]){display:block;margin-top:8px;padding:6px 8px;background:color-mix(in srgb,var(--sog-fg) 4%,var(--sog-surface));border:1px solid var(--sog-border);font-variant-numeric:tabular-nums}
+[data-module="maps"] .mp-fl-inst .fu-cells{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:15px}
+[data-module="maps"] .mp-fl-inst .fu-cells>div{display:flex;align-items:baseline;gap:5px;white-space:nowrap;min-width:0}
+[data-module="maps"] .mp-fl-inst .fu-cells b{font-weight:600}
+[data-module="maps"] .mp-fl-inst .fu-off b{color:var(--sog-muted);font-weight:400}
+[data-module="maps"] .mp-fl-inst .fu-src{margin:3px 0 0;font-size:13px;color:var(--sog-muted)}
+[data-module="maps"] .mp-fl-inst .fu-src.fu-lost{color:var(--sog-warn,#7d4e00);font-weight:600}
 /* SOG-0843 L1 (la maquette modules/maps/maquette/vol_en_cours.html) : « Direct vers… » et « Aides radio » sous le bandeau ; une ligne d'aide : indicatif, fréquence et genre,
    relèvement et distance ; la ligne touchée : un contour et un fond ambrés (le point de la carte a le même anneau) */
 [data-module="maps"] .mp-fl-grp{margin-top:18px;padding-top:12px;border-top:1px solid var(--sog-border)}

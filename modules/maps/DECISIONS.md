@@ -3887,4 +3887,16 @@ Case D366 (1280; invented):
   resize). In landscape the follow-up is open (`phone()` is false there) and does not take a phone's height from the sheet (`followRoom`).
 - **Not in this lot**: the instruments line (ground speed, track, altitude) and the age of the position of the mock-up `vol_en_cours_croisiere_844x390.png` are absent from the
   Map's follow-up at every size (Fuel only, `modules/fuel/instruments.js`, SOG-0048): the next lot, at every size, with Fuel's component (the relay, 9 Dec).
+  Done the same day: see « the instruments line » below.
 - D381 is played with a finger (the run at 390, a touch context) turned to 844 × 390: at the mouse, 844 × 390 is a computer (`html.f-desk`, SOG-0793), not a phone turned.
+
+## 9 December 2026 — the instruments line and the age of the position in the follow-up (SOG-0843; case D382)
+
+- **One component**: Fuel's line (`modules/fuel/instruments.js`, SOG-0048, the ergonomist's YES of 5 Dec) gives the values, their bounds, the track flown deduced
+  for Little Navmap, IVAO and VATSIM (`remember`, `derivedTrack`), the age and the loss; the Map gives only its place (under the three tiles, before « Direct vers… »,
+  the mock-up `vol_en_cours.html`) and its layout: the name and its value side by side, wrapping, the source under them in a light box (the mock-up), with Fuel's
+  markup (`.fu-cells`, `.fu-off`, `.fu-src`, `.fu-lost`) styled under `[data-module="maps"] .mp-fl-inst`. `instruments.js` itself is not changed.
+- **Speeds in kt**: the Map writes its speeds in knots (winds, distances in NM); Fuel's unit setting (kt or km/h) is Fuel's and is not read here.
+- **Rewritten alone**: the box is filled after each drawing of the follow-up, and rewritten (only if it changes) at each fix of the frame (`ctx.live.watch`, cut at the
+  unmounting) and every 5 s (the age, the loss after the frame's 2 min). The follow-up itself is not redrawn for a fix: a fold opened, an aid hovered stay.
+- **Without a fix**: no line (the mock-up « D'après le plan » shows none). The phone's one line at rest does not carry it; it shows when the follow-up is open.

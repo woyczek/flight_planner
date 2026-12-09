@@ -8,6 +8,9 @@
 // cinq aides les plus proches de la position réelle, sinon du prochain point) ; survoler une ligne à la souris ou la toucher met son point en évidence sur la carte
 // (la mise en évidence d'un point de la route, S.hlPoint, reprise) ; toucher l'amène au centre, toucher de nouveau la retire.
 // SOG-0843 L2 : « Cartes du vol » entre les deux (flight_charts.js) : trois plis, celui de la phase ouvert (followState().phase).
+// SOG-0843 (instruments) : sous le bandeau, la ligne d'instruments et l'âge de la position — le composant de Carburant (modules/fuel/instruments.js,
+// SOG-0048), un seul : vitesse sol, Badin, route suivie, altitude, puis la source et l'âge du relevé ; rien sans relevé. Elle a sa boîte, réécrite
+// seule à chaque relevé et toutes les 5 s (l'âge) : le reste du suivi n'est pas redessiné pour elle (une aide survolée, un pli ouvert restent).
 
 import {
   S,
@@ -27,6 +30,7 @@ import {
   proceduresOf
 } from '../../frame/lib/current_flight.js';
 import * as AIDS from '../fuel/aids.js'; // SOG-0843 L1 : le bloc « Aides radio », un seul composant avec Carburant
+import * as INS from '../fuel/instruments.js'; // SOG-0843 : la ligne d'instruments, un seul composant avec Carburant (SOG-0048)
 import {
   chartsHtml,
   foldTap
@@ -140,6 +144,7 @@ function fullHtml(s) {
     id: s.next.then
   }))}</div>` : ''}</div>
   <div class="mp-fl-band">${cell(TX.followDescent, !d ? '—' : d.now ? tt(TX.followDescending) : mins(d.min), !d ? '' : d.now ? (d.ft != null ? level(d.ft) : '') : `${nmTxt(d.nm)} NM`)}${cell(TX.followPlanned, s.next.at || '—', s.fuelKg != null ? `${s.fuelKg} kg` : '')}${cell(TX.followSafety, '—', '')}</div>
+  <div class="mp-fl-inst" data-follow-inst hidden></div>
   <section class="mp-fl-grp"><button type="button" class="mp-fl-btn" data-follow-direct>${esc(tt(TX.followDirect))}</button></section>${chartsHtml(s.phase, followRender)}${aidsHtml(s)}`;
 }
 /** SOG-0843 L1 : les aides du suivi { ils, near }, ou null tant que la base n'a pas répondu. La base est lue (aids.js) quand le lieu change d'un dixième de degré, que
@@ -187,6 +192,30 @@ function aidsHtml(s) {
       `${String(x.brg).padStart(3, '0')}° · ${Math.round(x.nm)} NM`))] : [],
     say = a && !rows.length ? tt(TX.followAidsNone) : `${tt(s.gps ? TX.followAidsPos : TX.followAidsNext)} ${tt(TX.followAidsTap)}`;
   return `<section class="mp-fl-grp" data-follow-aids><h3 class="mp-fl-h">${esc(tt(TX.followAids))}</h3><p class="mp-fl-say">${esc(say)}</p>${rows.length ? `<ul class="mp-fl-aids">${rows.join('')}</ul>` : ''}</section>`;
+}
+/** Une vitesse en nœuds : l'unité de la Carte (les distances en NM, les vents en kt). */
+const ktTxt = v => `${Math.round(v).toLocaleString(S.ctx.lang())} kt`;
+/** SOG-0843 : la ligne d'instruments du suivi (instruments.js de Carburant) dans sa boîte, réécrite seulement si elle change ; cachée sans relevé.
+ *  fix : le relevé (ctx.live.last du cadre, une entrée non fiable : lineHtml lit chaque valeur dans ses bornes). Le couple des deux dernières
+ *  positions (la route suivie déduite pour Little Navmap, IVAO et VATSIM) est tenu à chaque relevé, la boîte dessinée ou non. */
+function instDraw(fix = S?.ctx?.live?.last) {
+  if (!S) return;
+  S.followPair = INS.remember(S.followPair, fix);
+  const box = S.followEl?.querySelector('[data-follow-inst]');
+  if (!box) return;
+  const html = INS.lineHtml(fix, {
+    tt,
+    started: true, // la boîte n'est dessinée que pour un vol démarré (followState)
+    pair: S.followPair,
+    sourceName: S.ctx.live?.sourceName,
+    speedTxt: ktTxt,
+    flTxt: level
+  });
+  if (box.hidden === !!html) box.hidden = !html;
+  if (box.dataset.html !== html) {
+    box.dataset.html = html;
+    box.innerHTML = html;
+  }
 }
 /** SOG-0843 L1 : le point d'une aide mis en évidence sur la carte (null : plus rien) — la mise en évidence d'un point de la route (S.hlPoint, draw.js), avec sa
  *  position quand l'aide n'est pas sur la route (S.hlAt). */
@@ -283,6 +312,7 @@ export function followRender() {
     el.dataset.html = html;
     el.innerHTML = html;
   }
+  instDraw(); // SOG-0843 : la ligne d'instruments dans sa boîte (neuve après une réécriture)
   landSync(); // SOG-0843 (paysage) : sa place (la feuille ou la carte) et ce que la feuille montre
 }
 /** Écoute du geste unique du suivi : replier / déplier ; rend l'arrêt. */
@@ -335,6 +365,10 @@ export function followStart() {
       if (b && !b.contains(e.relatedTarget)) aidLight(null);
     };
   const turned = () => requestAnimationFrame(() => S && followRender()); // l'écran tourné : le cadre a posé ou retiré html.f-land
+  // SOG-0843 : la ligne d'instruments à chaque relevé (l'abonnement du cadre, coupé au démontage) et toutes les 5 s (l'âge, puis la perte)
+  const me = S,
+    offFix = S.ctx?.live?.watch?.(f => S === me && instDraw(f)),
+    instTick = setInterval(() => S === me && instDraw(), 5e3);
   addEventListener('resize', turned);
   S.followEl?.addEventListener('click', click);
   S.followEl?.addEventListener('pointerover', over);
@@ -343,6 +377,8 @@ export function followStart() {
   followCheck();
   return () => {
     clearInterval(tick);
+    clearInterval(instTick);
+    if (typeof offFix === 'function') offFix();
     removeEventListener('resize', turned);
     S?.followEl?.removeEventListener('click', click);
     S?.followEl?.removeEventListener('pointerover', over);
