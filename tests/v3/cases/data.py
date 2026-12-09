@@ -10613,8 +10613,9 @@ def _xp_note(c, want):
 
 
 def _xp_clear_notes(c):
-    """Forgets the notifications asked so far (the log of the run), to read the next gesture's alone."""
-    c.js("window.__notes.length = 0")
+    """Forgets the notifications asked so far (the log of the run), to read the next gesture's alone; and closes the floating notes still on the screen: at 1280 the stack of
+    the refusals of L159 (eleven of them) covers the button « Effacer » (a case that taps under a toast is red for a reason that is not the page's)."""
+    c.js("window.__notes.length = 0; document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
 
 
 @case('L158', 'Données: the line « X-Plane (personnel, local) » is in the personal-use block ONLY with the tick AND when the launcher answers GET /__setup/xplane (Q-0108); it says the state, never the path',
