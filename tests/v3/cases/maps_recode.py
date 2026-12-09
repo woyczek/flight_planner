@@ -13923,7 +13923,9 @@ def d351(c):
 
 
 # ------------------------------------------------------------------------------------------------------ D352
-_CHART_JS = """() => { window.__chartAsk = []; window.__mp.S.ctx.aerodb.chartUrl = async p => { window.__chartAsk.push(p.id); return window.__chartAnswer(p) } }"""
+# the asks of the procedure line (chartUrl(rec), no option) counted apart from those of the section « Cartes » of the card (SOG-0850: { detail: true })
+_CHART_JS = """() => { window.__chartAsk = []; window.__chartAskCharts = [];
+  window.__mp.S.ctx.aerodb.chartUrl = async (p, o) => { (o?.detail ? window.__chartAskCharts : window.__chartAsk).push(p.id); return window.__chartAnswer(p) } }"""
 
 
 @case('D352', 'SOG-0760 (b): the departure line of the aerodrome card has a « Carte » link to the chart of the SID, by aerodb.chartUrl (https only, no address composed in the page)', 'D', tags=('maps',),
@@ -13942,7 +13944,7 @@ def d352(c):
     c.until("() => !!document.querySelector('.mp-ad-proc[data-proc=dep] a.mp-ad-chart')", timeout=10000, what='the link of the chart of the SID')
     links = c.js("() => [...document.querySelectorAll('.mp-ad-proc[data-proc=dep] a.mp-ad-chart')].map(a => [a.textContent, a.getAttribute('href'), a.target, a.rel, a.dataset.chart])")
     c.eq(links, [[tx(M, 'adProcChart', c.lang) + ' SID', url, '_blank', 'noopener noreferrer', 'SID']], 'one « Carte SID » link on the departure line (never « Carte » alone: two meanings next to « Choisir sur la carte »): the address of aerodb, in a new tab', what='chart link')
-    c.eq(c.js("() => window.__chartAsk"), ['LFRS.SID.XX1A.RW03.NONE'], 'aerodb is asked once, with the record of the SID (the page composes nothing)', what='asked')
+    c.eq(c.js("() => window.__chartAsk"), ['LFRS.SID.XX1A.RW03.NONE'], 'aerodb is asked once by the line, with the record of the SID (the page composes nothing; the section « Cartes » of the card, SOG-0850, asks with { detail: true }, counted apart)', what='asked')
     c.eq(c.count('.mp-ad-proc[data-proc=arr]'), 0, 'the arrival line is not on this card', what='arrival')
     # the arrival aerodrome: the chart of the STAR and of the approach, by the same chartUrl, named « Carte STAR » and « Carte APP »
     c.js(_COV_PIN, ['LFML', 43.4367, 5.215])
