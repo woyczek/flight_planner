@@ -29,11 +29,11 @@ def check_build(a):
 
 
 def check_read(a):
-    """{ action: 'status' } or { action: 'page', icao } and nothing else."""
+    """{ action: 'status' }, { action: 'local' } or { action: 'page', icao } and nothing else."""
     if not isinstance(a, dict):
         return None
-    if a.get('action') == 'status' and set(a) == {'action'}:
-        return {'action': 'status'}
+    if a.get('action') in ('status', 'local') and set(a) == {'action'}:
+        return {'action': a['action']}
     icao = a.get('icao')
     if a.get('action') == 'page' and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
         return {'action': 'page', 'icao': icao}
@@ -93,11 +93,15 @@ def _take_package(job, ctx):
 
 
 def read(job, args, ctx):
-    """`base/charts`: the state of the file, or the pages of one aerodrome."""
+    """`base/charts`: the state of the file, the state of the charts of this workstation (`local`: read or not, without reading a PDF), or the pages of one aerodrome."""
     import aero_charts
     try:
         if args['action'] == 'status':
             return aero_charts.status(ctx['data'], cancelled=job.cancelled)
+        if args['action'] == 'local':
+            import datetime
+            import aero_chart_local
+            return aero_chart_local.state(ctx['data'], datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d'))
         return aero_charts.pages(ctx['data'], args['icao'], cancelled=job.cancelled)
     except Exception:  # noqa: BLE001
         return {'ok': False, 'reason': 'unreadable'}

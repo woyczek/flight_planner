@@ -2516,3 +2516,61 @@ def k1556(c):
         for (m, n), v in zip(saved, old):
             setattr(m, n, v)
         d.close()
+
+
+@case('K1557', "base/charts { action: 'local' }: the state of the charts of this workstation WITHOUT reading a PDF — on the disk, read, calibrated, the oldest cycle, stopped (the last build was "
+      "stopped with charts left), complete, and aerodrome by aerodrome; a changed file or other readers are « not read »; nothing written",
+      'K', tags=('chart-pages',), static=True,
+      rule="SOG-0843 (the ergonomist, 9 Dec 2026, lot after train 2: the line « Cartes du poste » of Données — « pas encore téléchargées », « pas encore lues », « n lues sur m, lecture arrêtée », "
+           "« n cartes lues, dont k calées, cycle c » —, « ton API dit si la lecture du poste est complète (et terrain par terrain) » ; « comptes bornés, cycle validé par sa forme »)")
+def k1557(c):
+    A, L = _mod(), _local()
+    RJ = _verbs()
+    check = RJ.REGISTRY[('base', 'charts')][1]
+    d = Data()
+    try:
+        today = _today()
+        c.eq(L.state(d.root, today), {'ok': True, 'onDisk': 0, 'read': 0, 'calibrated': 0, 'cycle': None, 'stopped': False, 'complete': False, 'aerodromes': {}},
+             'no chart on the disk: « pas encore téléchargées »', what='none')
+        bodies = _local_tree(d)
+        h = sorted(hashlib.sha256(b).hexdigest() for b in bodies.values())
+        vac = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+        before = tree(d.root)
+        s = L.state(d.root, today)
+        c.eq((s['onDisk'], s['read'], s['cycle'], s['stopped'], s['complete'], s['aerodromes'], tree(d.root) == before), (3, 0, d.cycle, False, False, {'LFZZ': 'unread'}, True),
+             'charts on the disk, none read: « pas encore lues »; nothing written, no PDF read', what='unread')
+
+        def stopping(originals, cancelled):
+            raise A.Cancelled({'native': {}, 'pages': {h[0]: 1}, 'geometry': {}, 'counts': []})
+
+        def full(originals, cancelled):
+            return {'native': {}, 'pages': {x: (2 if x == vac else 1) for x in originals}, 'geometry': {}, 'counts': []}
+        cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0]}
+        A.build(d.root, reader=stopping)
+        s = L.state(d.root, today)
+        c.eq((s['read'], s['stopped'], s['complete']), (1, True, False), 'a stopped build: « 1 lue sur 3, lecture arrêtée »', what='stopped')
+        A.build(d.root, reader=full, auto=lambda originals, cancelled: ({x: [{'page': 1, 'size': [420, 595], 'cal': cal}] for x in originals}, []))
+        s = L.state(d.root, today)
+        c.eq((s['read'], s['calibrated'], s['stopped'], s['complete'], s['aerodromes']), (3, 1, False, True, {'LFZZ': 'read'}),
+             'a whole build: all read, the VAC calibrated, no longer stopped, complete', what='complete')
+        path = os.path.join(d.root, 'local', 'eaip', d.cycle, 'AD_2_LFZZ_SID_RWY09_RNAV.pdf')
+        os.utime(path, (os.path.getatime(path), os.path.getmtime(path) + 60))
+        s = L.state(d.root, today)
+        c.eq((s['read'], s['complete'], s['stopped']), (2, False, False), 'a file changed since its reading is « not read » (and not « stopped »: new charts are not a stop)', what='changed')
+        real = L.tool_print
+        L.tool_print = lambda: 'f' * 64
+        try:
+            c.eq(L.state(d.root, today)['read'], 0, 'other readers: nothing counts as read', what='tool')
+        finally:
+            L.tool_print = real
+        man = os.path.join(d.root, *L.MANIFEST)
+        doc = json.loads(open(man, encoding='utf-8').read())
+        open(man, 'w', encoding='utf-8').write(json.dumps(dict(doc, stopped='yes')))
+        c.eq(L.state(d.root, today)['read'], 0, 'a file of local sources with a bad « stopped » is refused whole', what='tampered')
+        # the verb
+        c.eq([check(a) for a in ({'action': 'local'}, {'action': 'local', 'icao': 'LFZZ'}, {'action': 'locals'})], [{'action': 'local'}, None, None],
+             'the argument is exactly { action: local }', what='args')
+        got = RJ.REGISTRY[('base', 'charts')][0](_Job(), {'action': 'local'}, {'data': d.root})
+        c.eq((got.get('ok'), got.get('onDisk')), (True, 3), 'base/charts answers it', what='verb')
+    finally:
+        d.close()
