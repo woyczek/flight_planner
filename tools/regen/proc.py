@@ -682,19 +682,9 @@ def states_fetch(job, args, ctx):
 
 
 def _merge_index(folder, cycle, entries):
-    """index.json du cycle : les entrées données remplacent les leurs, celles des autres États restent."""
-    path = os.path.join(folder, 'index.json')
-    try:
-        with open(path, encoding='utf-8') as f:
-            idx = json.load(f)
-    except (OSError, ValueError):
-        idx = {}
-    if not isinstance(idx, dict) or not isinstance(idx.get('aerodromes'), dict):
-        idx = {'schema': 1, 'cycle': cycle, 'aerodromes': {}}
-    idx['aerodromes'].update(entries)
-    with open(path + '.tmp', 'w', encoding='utf-8') as f:
-        f.write(json.dumps(idx, ensure_ascii=False, indent=1) + '\n')
-    os.replace(path + '.tmp', path)
+    """index.json du cycle : la fusion est UNE fonction, proc_sia.merge_index (la ligne de commande de proc_sia passe par la même) ; rend { 'reset': bool } (un index illisible est gardé en `.refused`, SOG-0866)."""
+    import proc_sia
+    return proc_sia.merge_index(folder, cycle, entries)
 
 
 def states_build(job, args, ctx):
@@ -704,7 +694,7 @@ def states_build(job, args, ctx):
     if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
         return {'ok': False, 'cycle': cycle, 'reason': 'merge-pending', 'built': {}, 'commits': {}, 'failed': []}
     out = os.path.join(data, 'proc', cycle)
-    built, commits, failed, cycles, noBase = {}, {}, [], {}, {}
+    built, commits, failed, cycles, noBase, indexReset, kept = {}, {}, [], {}, {}, {}, {}
     current = _built_current(data, args['states'], cycle)
     for s in args['states']:
         if job.cancelled():
@@ -742,6 +732,11 @@ def states_build(job, args, ctx):
                 if notes.get('unplaced') and not notes.get('base'):      # SOG-0864 (B6) : sans la base SIA du cycle les points en route restent à placer ; le résultat le DIT (jamais un silence)
                     noBase[s] = {'cycle': at, 'unplaced': notes['unplaced'], 'aerodromes': notes['without']}
                     job.log(f"{s} : base du cycle {at} absente, {notes['unplaced']} point(s) en route non placé(s) sur {notes['without']} terrain(s). Construisez la base, puis les procédures.")
+                if notes.get('indexReset'):      # SOG-0866 (A2): an unreadable index is no more reset in silence (kept as index.json.refused, said here and in the result)
+                    indexReset[s] = at
+                    job.log(f"L'index des procédures du cycle {at} était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États.")
+                if notes.get('kept'):      # SOG-0866 (A4): the aerodromes whose file of another source was kept (bounded: the count, the first KEPT_LIST, the kinds of source)
+                    kept[s] = {'count': len(notes['kept']), 'aerodromes': [i for i, _k in notes['kept'][:KEPT_LIST]], 'sources': sorted({k for _i, k in notes['kept']})}
             c = regen_jobs.commit_outputs(ctx, job.author, [f'proc/{cycles.get(s, cycle)}/'], f'Procédures {s} du cycle {cycles.get(s, cycle)} ({job.author or "?"})')
             commits[s] = c['commit']
             if c.get('warning'):
@@ -752,7 +747,7 @@ def states_build(job, args, ctx):
             failed.append({'state': s, 'error': err})
             view.set(s, state='failed', error=err)
     reason = 'cancelled' if job.cancelled() else 'failed' if failed and not built else 'partial' if failed else None
-    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed, **({'cycles': cycles} if cycles else {}), **({'noBase': noBase} if noBase else {}),
+    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed, **({'cycles': cycles} if cycles else {}), **({'noBase': noBase} if noBase else {}), **({'indexReset': indexReset} if indexReset else {}), **({'kept': kept} if kept else {}),
            **({'upToDate': sorted(s for s in current if s not in built)} if any(s not in built for s in current) else {})}
     if reason:
         res['reason'] = reason
@@ -781,6 +776,20 @@ def _charts_after(job, ctx):
     return {'ok': False, 'reason': r.get('reason') or 'cancelled'}
 
 
+KEPT_LOG = 20      # the aerodromes kept for another source that the journal names, one line each (the result carries the count and the first ones)
+KEPT_LIST = 20
+
+
+def _other_source(path):
+    """SOG-0866 (A4): the `source.kind` of the first procedure of the file of an aerodrome when it is NOT the eAIP's (`eaip`); '' for a file that is missing, unreadable or of the eAIP or without a source
+    (the eAIP replaces its own files and any it cannot read, as before)."""
+    import safe_json
+    doc, why = safe_json.read(path, 32 << 20)
+    first = ((doc.get('procedures') or [None])[0] if isinstance(doc, dict) and isinstance(doc.get('procedures'), list) else None) if not why else None
+    kind = (first.get('source') or {}).get('kind') if isinstance(first, dict) and isinstance(first.get('source'), dict) else None
+    return kind if isinstance(kind, str) and re.fullmatch(r'[a-z0-9-]{1,24}', kind) and kind != 'eaip' else ''
+
+
 def _build_eaip(job, view, s, data, cycle, out, notes=None):
     """Les terrains de la France depuis le cache seul (aucun appel) : proc/<cycle>/<OACI>.json, l'index fusionné ; rend leur nombre. `notes` (un dict) reçoit ce que la base a donné (SOG-0864) :
     `base` (le résolveur existait), `unplaced` (points en route non placés, tous terrains), `without` (terrains qui en ont)."""
@@ -801,9 +810,9 @@ def _build_eaip(job, view, s, data, cycle, out, notes=None):
     except (OSError, ValueError, AttributeError, TypeError):
         resolve = None
     os.makedirs(out, exist_ok=True)
-    entries, n_ok = {}, 0
+    entries, n_ok, kept = {}, 0, []
     if notes is not None:
-        notes.update(base=resolve is not None, unplaced=0, without=0)
+        notes.update(base=resolve is not None, unplaced=0, without=0, indexReset=False, kept=kept)
     view.set(s, total=len(pages))
     for n, page in enumerate(pages):
         if job.cancelled():
@@ -817,6 +826,12 @@ def _build_eaip(job, view, s, data, cycle, out, notes=None):
             job.log(f'{icao}: {e.__class__.__name__}')
             d = None
         text = None
+        other = _other_source(os.path.join(out, f'{icao}.json'))
+        if d and other:      # SOG-0866 (A4): a file of another source (a manual installation, the CIFP, the DFS) is KEPT, as proc_cifp and dfs_proc keep one: said, never replaced in silence
+            kept.append((icao, other))
+            if len(kept) <= KEPT_LOG:
+                job.log(f"{icao} : procédures d'une autre source ({other}) gardées, non remplacées par l'eAIP.")
+            d = None
         if d:
             try:
                 text = json.dumps(d, ensure_ascii=False, indent=1, allow_nan=False) + '\n'      # jamais « Infinity » / « NaN » (JSON invalide pour la page) : un fichier qui en porterait n'est pas écrit, et le terrain est dit
@@ -832,7 +847,9 @@ def _build_eaip(job, view, s, data, cycle, out, notes=None):
                 notes['without'] += 1
         view.set(s, done=n + 1)
     if entries:
-        _merge_index(out, cycle, entries)
+        r = _merge_index(out, cycle, entries)
+        if notes is not None:
+            notes['indexReset'] = bool(r.get('reset'))
     return n_ok
 
 

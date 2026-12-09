@@ -222,6 +222,9 @@ def check_entry(e):
         raise Refused('entry-too-large')
 
 
+MAX_BASE_STAMPS = 16      # the versions of the author's tool named in `inputs.review.bases`, per kind
+
+
 def _check_inputs(inp):
     _exact(inp, ('catalogue', 'review', 'native', 'previous'), ('local',))
     if 'local' in inp:
@@ -235,12 +238,24 @@ def _check_inputs(inp):
             _int(v['listed'], 0, 10 ** 9)
     for k in ('catalogue', 'review'):
         v = inp[k]
-        _exact(v, ('present', 'entries', 'size', 'mtime'))
+        _exact(v, ('present', 'entries', 'size', 'mtime'), ('bases',) if k == 'review' else ())
         if type(v['present']) is not bool:
             raise Refused('bad-value')
         _int(v['entries'], 0, 10 ** 9)
         _int(v['size'], 0, 1 << 40)
         _int(v['mtime'], 0, 1 << 70)
+        if 'bases' in v:      # SOG-0866 (E17): the versions of the author's tool that made the base files this file read (a stamp, never a refusal)
+            b = v['bases']
+            _exact(b, ('parserVersion', 'circuitReading'))
+            for key, low, high in (('parserVersion', None, None), ('circuitReading', 0, 99)):
+                if not isinstance(b[key], list) or len(b[key]) > MAX_BASE_STAMPS:
+                    raise Refused('bad-shape')
+                for x in b[key]:
+                    if key == 'parserVersion':
+                        if not isinstance(x, str) or not 0 < len(x) <= 32:
+                            raise Refused('bad-value')
+                    else:
+                        _int(x, low, high)
     v = inp['native']
     _exact(v, ('present', 'pdfs', 'pages'))
     if type(v['present']) is not bool:
@@ -504,6 +519,22 @@ def _review_file(base, sub, icao, limit, budget):
     return _strict(_read_file(path, limit), limit, depth=16, chars=False)
 
 
+def _stamp_base(baf, stamps):
+    """E17 (SOG-0866): the versions of the author's tool named by a base file of his (`vac.parserVersion`, `vac.circuitReading`): noted, never judged; what is not of the form is ignored."""
+    vac = baf.get('vac') if isinstance(baf, dict) else None
+    if not isinstance(vac, dict):
+        return
+    pv, cr = vac.get('parserVersion'), vac.get('circuitReading')
+    if isinstance(pv, str) and 0 < len(pv) <= 32:
+        stamps['parserVersion'].add(pv)
+    if type(cr) is int and 0 <= cr <= 99:
+        stamps['circuitReading'].add(cr)
+
+
+def _bases_out(stamps):
+    return {k: sorted(v)[:MAX_BASE_STAMPS] for k, v in stamps.items()}
+
+
 def read_review(data, counts, cancelled=None, frames=None):
     """(rows, info): the pages of the author's chart-review batch. Where the author's tool settles a question the file follows it: a VALID manual calibration (same source hash, same
     detector signature, usable references) replaces the base one; a base calibration is `automatic` only when its own record says `automatic_graticule_fit`; any other base calibration
@@ -514,6 +545,7 @@ def read_review(data, counts, cancelled=None, frames=None):
     base = os.path.join(os.path.realpath(data), *parts)
     index_path = os.path.join(base, 'index.json')
     info = {'present': False, 'entries': 0, 'size': 0, 'mtime': 0}
+    stamps = {'parserVersion': set(), 'circuitReading': set()}      # E17: the `parserVersion` and the `circuitReading` of the author's base files that were read
     st = _lstat_file(index_path, 1 << 40)
     if st is None or not _chain_ok(data, parts):
         return [], info
@@ -549,6 +581,7 @@ def read_review(data, counts, cancelled=None, frames=None):
             baf = None
             if listing is None or any(isinstance(t, dict) and t.get('baseCalibrated') for t in listing) or (frames is not None and isinstance(fb, dict) and fb.get('pages')):
                 baf = _review_file(base, 'base', icao, MAX_BASE, budget)
+                _stamp_base(baf, stamps)
             if listing is None:
                 if baf is None:
                     continue
@@ -571,7 +604,7 @@ def read_review(data, counts, cancelled=None, frames=None):
             tasks += 1
             if tasks > MAX_ENTRIES:
                 counts.add('review', 'source-too-large')
-                return out, {**info, 'entries': len(out)}
+                return out, {**info, 'entries': len(out), 'bases': _bases_out(stamps)}
             e = _review_task(t, icao, rows, baf, work, counts, frames)
             if e is None:
                 continue
@@ -581,6 +614,7 @@ def read_review(data, counts, cancelled=None, frames=None):
             seen.add((e['sha256'], e['page']))
             out.append(e)
     info['entries'] = len(out)
+    info['bases'] = _bases_out(stamps)
     return out, info
 
 
@@ -984,7 +1018,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
         return {'ok': True, 'present': False, 'entries': 0, 'previous': 'refused' if pinfo['refused'] else ('read' if previous else 'none'), 'refused': counts.listing()}
     doc = {'schema': SCHEMA, 'built': _stamp(now), 'builder': BUILDER, 'nativeReadPages': NATIVE_READ_PAGES,
            'inputs': {'catalogue': {k: cinfo.get(k, 0) if k != 'present' else bool(cinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')},
-                      'review': {k: rinfo.get(k, 0) if k != 'present' else bool(rinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')},
+                      'review': {**{k: rinfo.get(k, 0) if k != 'present' else bool(rinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')}, **({'bases': rinfo['bases']} if rinfo.get('bases') else {})},
                       'native': {'present': bool(native), 'pdfs': len({k[0] for k in (native or {})}), 'pages': len(native or {})},
                       'local': {'present': bool(lfiles), 'files': len(lfiles), 'entries': len(local), 'listed': len(L.listing(data, _stamp(now)[:10], Counts()))},
                       'previous': pinfo},

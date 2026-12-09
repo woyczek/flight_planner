@@ -1078,7 +1078,7 @@ def k11(c):
         M.install(man, td, replace=True)
         got = {p['id']: p['status'] for p in json.loads(f.read_text())['procedures']}
         idx2 = json.loads((Path(td) / 'manual' / 'index.json').read_text())['aerodromes']['EGYY']
-        c.eq((got, {k: v for k, v in idx2.items() if k != 'updated_at'}), ({'EGYY.SID.A': 'official', 'EGYY.STAR.TEST1A.RWALL': 'official', 'EGYY.STAR.TEST2A.RWALL': 'check'}, {'SID': 1, 'STAR': 2, 'APP': 0, 'status': 'official', 'cycle': '2026-10-01', 'pages_unread': 0, 'doubt': 0}),
+        c.eq((got, {k: v for k, v in idx2.items() if k != 'updated_at'}), ({'EGYY.SID.A': 'official', 'EGYY.STAR.TEST1A.RWALL': 'official', 'EGYY.STAR.TEST2A.RWALL': 'check'}, {'SID': 1, 'STAR': 2, 'APP': 0, 'reader': 1, 'status': 'official', 'cycle': '2026-10-01', 'pages_unread': 0, 'doubt': 0}),
              'with --replace: merged by id, the official procedure kept over the manual one, the new one added, the index counted on the whole', what='merge')
         # the date of the reading (§ 10.29, j): the index entry carries the file's updated_at, else now in UTC to the second; aerodb serves it as coverage().read_at
         import re
@@ -29350,3 +29350,125 @@ def k1593(c):
     c.eq((r['weird']['reason'], r['weird']['busy'], r['text']['reason'], r['text']['busy']), (None, True, None, True), 'a reason outside the closed list (a name, an object) is not passed; the answer stays `busy`', what='closed list')
     c.eq(r['again'], 2, 'not locked as a failure: a minute later the next call asks again, so the read resumes by itself once the launcher is restarted', what='no lock')
     c.check_errors()
+
+
+@case('K1595', "Manual procedures stamped (SOG-0866, A1): `proc_manual.install` writes `reader` ({name, version}, defined ONCE in proc_manual.READER) in the file of the aerodrome and its version in the index entry; "
+      "the merge with the previous file is unchanged (best status kept, the other source's procedures kept, each procedure keeps its source); a file written before the stamp gets it at the next installation; installing the same document twice writes the same bytes",
+      'K', static=True, tags=('aerodb',),
+      rule="The audit of the circularity (SOG-0862, 9 Dec 2026, A1) and the relay's OK of the same day: the debt is paid by a stamp, without changing the merge")
+def k1595(c):
+    import importlib
+    import json
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    M = importlib.import_module('proc_manual')
+    P = _proc()
+    pos = [('TESTA', 51.00, -1.00), ('TESTB', 51.10, -0.50), ('TESTC', 51.20, -0.10)]
+    pts = []
+    for i, (n, la, lo) in enumerate(pos):
+        p = {'seq': i + 1, 'id': n, 'lat': la, 'lon': lo, 'alt': None, 'leg': 'IF' if i == 0 else 'TF'}
+        if i:
+            brg, nm = P.bearing_nm((pos[i - 1][1], pos[i - 1][2]), (la, lo))
+            p['trk'], p['nm'] = round(brg, 1), round(nm, 1)
+        pts.append(p)
+    doc = {'schema': 1, 'icao': 'EGXX', 'cycle': '2026-10-01', 'procedures': [{'id': 'EGXX.STAR.TEST1A.RWALL', 'icao': 'EGXX', 'kind': 'STAR', 'name': 'TEST 1A', 'runways': [], 'transition': None,
+                                                                          'points': pts, 'source': {'kind': 'ead-basic'}, 'status': 'check'}]}
+    c.eq(M.READER, {'name': 'proc_manual', 'version': 1}, 'the reader is named and versioned in ONE place', what='READER')
+    with tempfile.TemporaryDirectory() as td:
+        f, ix = Path(td) / 'manual' / 'EGXX.json', Path(td) / 'manual' / 'index.json'
+        M.install(doc, td)
+        first = (f.read_bytes(), ix.read_bytes())
+        got, idx = json.loads(first[0]), json.loads(first[1])
+        c.eq((got['reader'], idx['aerodromes']['EGXX']['reader']), ({'name': 'proc_manual', 'version': 1}, 1), 'the file says which installer wrote it, and its index entry the version', what='stamp')
+        c.eq([(p['id'], p['source']['kind'], p['source']['cycle']) for p in got['procedures']], [('EGXX.STAR.TEST1A.RWALL', 'ead-basic', '2026-10-01')], 'each procedure keeps its own source (kind, cycle)', what='source')
+        M.install(doc, td)
+        second = (f.read_bytes(), ix.read_bytes())      # the merge adds `warnings: []` the first time it meets a file (as before the stamp): the bytes are stable from the second installation
+        M.install(doc, td)
+        c.eq((f.read_bytes(), ix.read_bytes()), second, 'the same document installed again: the same bytes (a stamp is not a clock)', what='again')
+        c.eq(json.loads(second[0])['reader'], {'name': 'proc_manual', 'version': 1}, 'and the stamp is still there after a merge', what='merge')
+        # a file of before the stamp: no `reader`; it gets it at the next installation, the merge keeps what was there
+        old = {k: v for k, v in got.items() if k != 'reader'}
+        old['procedures'] = old['procedures'] + [{'id': 'EGXX.SID.OLD1A', 'icao': 'EGXX', 'kind': 'SID', 'name': 'OLD 1A', 'runways': [], 'transition': None, 'points': [], 'source': {'kind': 'ead-basic', 'cycle': '2026-10-01'}, 'status': 'check'}]
+        f.write_text(json.dumps(old))
+        M.install(doc, td)
+        again = json.loads(f.read_bytes())
+        c.eq((again['reader'], sorted(p['id'] for p in again['procedures'])), ({'name': 'proc_manual', 'version': 1}, ['EGXX.SID.OLD1A', 'EGXX.STAR.TEST1A.RWALL']), 'an older file is stamped at the next installation and keeps its other procedures (the merge is unchanged)', what='older file')
+
+
+@case('K1597', "Procedures of the eAIP, SOG-0866 (A2 and A4): the merge of `index.json` is ONE function (proc_sia.merge_index, the job and the command line); an index that exists and is unreadable (invalid, another shape) is no more reset in silence: kept as `index.json.refused`, "
+      "rebuilt with the States of this build, `indexReset` in the result of `proc/build` and one line of the journal; a valid index keeps the entries of the other States; and the build of the eAIP KEEPS a file whose first procedure comes from another source "
+      "(a manual installation, the CIFP, the DFS), says it (`kept`: count, the first aerodromes, the kinds of source; one line each for the first twenty), and still replaces its own files, those without a source and those it cannot read",
+      'K', static=True, tags=('aerodb',),
+      rule="The ergonomist (9 Dec 2026, through the relay: the three gestures of A2, the phrases, « on GARDE, comme les deux autres lecteurs » for A4; the rule is asked to the user, Q-0357: the choice is made in ONE place, `_other_source`)")
+def k1597(c):
+    import importlib
+    import json
+    import tempfile
+    from pathlib import Path
+    _eaip(c)
+    S, R, RJ = importlib.import_module('proc_sia'), importlib.import_module('regen.proc'), importlib.import_module('regen_jobs')
+    CY = '2026-10-29'
+    # (a) the merge function
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        f = Path(td) / 'index.json'
+        c.eq((S.merge_index(td, CY, {'A': {'SID': 1}}), json.loads(f.read_text(encoding='utf-8'))), ({'reset': False}, {'schema': 1, 'cycle': CY, 'aerodromes': {'A': {'SID': 1}}}), 'no index yet: made, no reset', what='missing')
+        S.merge_index(td, CY, {'B': {'SID': 2}})
+        c.eq(sorted(json.loads(f.read_text(encoding='utf-8'))['aerodromes']), ['A', 'B'], 'a valid index keeps the entries of the other aerodromes', what='merged')
+        for what, body in (('invalid', b'not json'), ('a list', b'[]'), ('no aerodromes', b'{"schema": 1}'), ('NaN', b'{"aerodromes": {"A": NaN}}'), ('bad shape', b'{"aerodromes": []}')):
+            f.write_bytes(body)
+            r = S.merge_index(td, CY, {'C': {'SID': 3}})
+            c.eq((r, sorted(json.loads(f.read_text(encoding='utf-8'))['aerodromes']), (Path(td) / 'index.json.refused').read_bytes()), ({'reset': True}, ['C'], body), f'an unreadable index ({what}): kept as .refused, rebuilt with this build only, said', what=what)
+        (Path(td) / 'index.json').write_bytes(b'x' * (S.MAX_INDEX_BYTES + 1))
+        c.eq(S.merge_index(td, CY, {'C': {'SID': 3}}), {'reset': True}, 'an index over its bound is unreadable too', what='size')
+    # (b) the build of the eAIP: the index said, the files of another source kept
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        proc = data / 'proc' / CY
+        cache = data / 'local' / 'eaip' / CY
+        proc.mkdir(parents=True)
+        cache.mkdir(parents=True)
+        icaos = ['LFAA', 'LFBB', 'LFCC', 'LFDD', 'LFEE']
+        for i in icaos:
+            (cache / f'FR-AD-2.{i}-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+        doc_of = lambda icao: {'schema': 1, 'icao': icao, 'cycle': CY, 'procedures': [{'id': icao + '.SID.X', 'kind': 'SID', 'source': {'kind': 'eaip'}, 'points': []}], 'warnings': [], 'formats': [], 'reader': {'name': 'proc_sia', 'version': S.READER['version'], 'base': None, 'unplaced': 0}}
+        wrote = lambda icao, first: (proc / f'{icao}.json').write_text(json.dumps({'procedures': first}), encoding='utf-8')
+        wrote('LFAA', [{'kind': 'SID', 'source': {'kind': 'manual'}}])          # kept
+        wrote('LFBB', [{'kind': 'SID', 'source': {'kind': 'eaip'}}])            # its own: replaced
+        wrote('LFCC', [{'kind': 'SID'}])                                         # no source: replaced
+        (proc / 'LFDD.json').write_text('not json', encoding='utf-8')            # unreadable: replaced
+        wrote('LFEE', [{'kind': 'SID', 'source': {'kind': 'cifp'}}])            # kept
+        before = {i: (proc / f'{i}.json').read_bytes() for i in ('LFAA', 'LFEE')}
+        (proc / 'index.json').write_text('{"aerodromes": ', encoding='utf-8')    # unreadable index
+        kept_read, kept_cycle = S.read_aerodrome, R._cycle
+        S.read_aerodrome = lambda eaip, icao, cache, resolve=None, say=print, **k: doc_of(icao)
+        R._cycle = lambda d: CY
+        try:
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict}
+            job = RJ.Job('proc', 'build', {})
+            r = R.states_build(job, {'states': ['LF']}, ctx)
+            c.eq((r.get('built'), r.get('indexReset'), r.get('kept')), ({'LF': 3}, {'LF': CY}, {'LF': {'count': 2, 'aerodromes': ['LFAA', 'LFEE'], 'sources': ['cifp', 'manual']}}),
+                 'the result says the three aerodromes built, the index that was reset, and the two files of another source kept (count, aerodromes, kinds)', what='result')
+            log = job.data['log']
+            c.ok(f"L'index des procédures du cycle {CY} était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États." in log, log[-6:], 'the journal says the index in the words of the ergonomist', what='journal index')
+            c.ok("LFAA : procédures d'une autre source (manual) gardées, non remplacées par l'eAIP." in log and "LFEE : procédures d'une autre source (cifp) gardées, non remplacées par l'eAIP." in log, log[-6:], 'and each file kept, in the words of the ergonomist', what='journal kept')
+            c.eq({i: (proc / f'{i}.json').read_bytes() == b for i, b in before.items()}, {'LFAA': True, 'LFEE': True}, 'the files of another source are not touched', what='bytes')
+            c.eq([json.loads((proc / f'{i}.json').read_text(encoding='utf-8'))['procedures'][0]['source']['kind'] for i in ('LFBB', 'LFCC', 'LFDD')], ['eaip'] * 3, 'its own file, one without a source and an unreadable one are replaced by the eAIP', what='replaced')
+            c.eq((sorted(json.loads((proc / 'index.json').read_text(encoding='utf-8'))['aerodromes']), (proc / 'index.json.refused').read_bytes()), (['LFBB', 'LFCC', 'LFDD'], b'{"aerodromes": '), 'the index holds the three built; the unreadable one is kept aside', what='index')
+            job2 = RJ.Job('proc', 'build', {})
+            r2 = R.states_build(job2, {'states': ['LF']}, ctx)
+            c.eq((r2.get('indexReset'), r2.get('kept', {}).get('LF', {}).get('count')), (None, 2), 'the next build: the index is readable, nothing reset; the two files are still kept', what='again')
+            # more than twenty: the result keeps the count and the first twenty, the journal the first twenty
+            many = [f'LG{n:02d}' for n in range(25)]
+            for i in many:
+                (cache / f'FR-AD-2.{i}-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+                wrote(i, [{'kind': 'SID', 'source': {'kind': 'dfs'}}])
+            job3 = RJ.Job('proc', 'build', {})
+            r3 = R.states_build(job3, {'states': ['LF']}, ctx)
+            k = r3['kept']['LF']
+            c.eq((k['count'], len(k['aerodromes']), k['sources'], sum(1 for l in job3.data['log'] if 'gardées, non remplacées' in l)), (27, 20, ['cifp', 'dfs', 'manual'], 20), 'bounded: the count of all, the first twenty aerodromes, one journal line each for the first twenty', what='bounded')
+        finally:
+            S.read_aerodrome, R._cycle = kept_read, kept_cycle

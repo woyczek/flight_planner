@@ -3043,3 +3043,48 @@ def k1594(c):
             c.eq(A.status(d.root), {'ok': True, 'present': False, 'refused': 'bad-value'}, f'a bad field ({bad!r}) refuses the file', what=f'bad {bad!r}')
     finally:
         d.close()
+
+
+@case('K1596', "Chart pages, the versions of the author's tool noted (SOG-0866, E17, the ergonomist's choice (a)): the file records in `inputs.review.bases` the `parserVersion` and the `circuitReading` named by the base files of the author that were read (a stamp: sorted, distinct, bounded, "
+      "what is not of the form ignored) and REFUSES nothing — the pages built are the same whatever the versions; the field is validated (a bad one refuses the file)",
+      'K', tags=('chart-pages',), static=True,
+      rule="The audit of the circularity (SOG-0862, E17) and the ergonomist's answer of 9 Dec 2026: « E17 : (a), le cachet seulement, sans refus »")
+def k1596(c):
+    A = _mod()
+
+    def build(vacs):
+        d = Data()
+        try:
+            tasks = [task('m', family='VAC', title='VAC LFAA manual', baseCalibrated=True)]
+            base = base_of('m', kind='VAC', calibration={'method': 'automatic_graticule_fit', 'residualPdfPt': 1.25, 'reviewRequired': True})
+            base['vac'].update(vacs)
+            review_tree(A, d, tasks, base)
+            r = A.build(d.root)
+            path = os.path.join(d.root, *A.FOLDER, A.NAME)
+            doc = json.loads(open(path, 'rb').read()) if os.path.exists(path) else None
+            return r, doc, A.status(d.root), {e['title']: e['georef'] for e in A.pages(d.root, 'LFAA')['pages']}
+        finally:
+            d.close()
+    r, doc, st, georef = build({'parserVersion': '0.2.0', 'circuitReading': 8})
+    c.eq(doc['inputs']['review']['bases'], {'parserVersion': ['0.2.0'], 'circuitReading': [8]}, 'the versions named by the base file are recorded', what='stamp')
+    r2, doc2, st2, georef2 = build({'parserVersion': '0.1.9', 'circuitReading': 1})
+    c.eq((doc2['inputs']['review']['bases'], georef2), ({'parserVersion': ['0.1.9'], 'circuitReading': [1]}, georef), 'another version of the tool: noted, and the page is the same (nothing is refused)', what='no refusal')
+    r3, doc3, st3, georef3 = build({'parserVersion': 5, 'circuitReading': True})
+    c.eq((doc3['inputs']['review']['bases'], georef3), ({'parserVersion': [], 'circuitReading': []}, georef), 'values that are not of the form (a number as a version, a boolean as an epoch) are ignored', what='ignored')
+    r4, doc4, st4, georef4 = build({})
+    c.eq((doc4['inputs']['review']['bases'], st4['ok'], georef4), ({'parserVersion': [], 'circuitReading': []}, True, georef), 'a base file that names no version: empty lists, the file stays valid', what='none')
+    # the field is validated: a bad one refuses the file as every other field of the inputs
+    d = Data()
+    try:
+        review_tree(A, d, [task('m', family='VAC', title='VAC LFAA manual', baseCalibrated=True)], base_of('m', kind='VAC', calibration={'method': 'automatic_graticule_fit', 'residualPdfPt': 1.25}))
+        A.build(d.root)
+        path = os.path.join(d.root, *A.FOLDER, A.NAME)
+        good = json.loads(open(path, 'rb').read())
+        for what, bases in (('a key more', {'parserVersion': [], 'circuitReading': [], 'x': 1}), ('not a list', {'parserVersion': '0.2', 'circuitReading': []}), ('too many', {'parserVersion': [str(i) for i in range(A.MAX_BASE_STAMPS + 1)], 'circuitReading': []}),
+                            ('an epoch of 100', {'parserVersion': [], 'circuitReading': [100]}), ('a long version', {'parserVersion': ['x' * 33], 'circuitReading': []}), ('a boolean epoch', {'parserVersion': [], 'circuitReading': [True]})):
+            doc = json.loads(json.dumps(good))
+            doc['inputs']['review']['bases'] = bases
+            open(path, 'wb').write(A.serialise(doc))
+            c.eq(A.status(d.root)['ok'] and A.status(d.root).get('present'), False, f'a bad `bases` ({what}): the file is refused', what=what)
+    finally:
+        d.close()

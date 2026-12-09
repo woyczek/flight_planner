@@ -728,8 +728,7 @@
    "selfReads": [
     {
      "family": "proc",
-     "stamp": "none: merged with the previous file by rank of status",
-     "debt": "SOG-0866"
+     "stamp": "SOG-0866: `reader` (proc_manual.READER, defined once) in each file and its index entry; the file is merged with the previous one by rank of status, every procedure keeps its own source (kind, cycle, file)"
     }
    ]
   },
