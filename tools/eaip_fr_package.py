@@ -36,7 +36,7 @@ REPARSE = 0x400                     # FILE_ATTRIBUTE_REPARSE_POINT: a link or a 
 LISTDIR = os.listdir                # every listing of this module goes through it (the cases count them)
 _SEEN = {}                          # the last look: { signature of the launcher's folders: candidates } — one look while nothing changes at their top
 MAX_VAC = 2000
-CHART_NAME = re.compile(r'AD_2_([A-Z0-9]{4})_(ADC|APDC|GMC|SID|STAR|IAC|VAC)(?:_[A-Za-z0-9.-]+)*\.pdf', re.A)      # = aero_chart_local.EAIP_NAME (K1546)
+CHART_NAME = re.compile(r'(?!.*\.\.)AD_2_([A-Z0-9]{4})_(ADC|APDC|GMC|SID|STAR|IAC|VAC)(?:_ ?[A-Za-z0-9.-]+(?: [A-Za-z0-9.-]+)*)*\.pdf', re.A)      # = aero_chart_local.EAIP_NAME (K1546)
 MAX_CHARTS = 200                    # charts of one aerodrome copied by take_charts
 DEPTH = 3
 

@@ -2210,3 +2210,47 @@ def k1550(c):
          'the page to superpose carries its cycle and outdated: it stays superposable, the page marks it', what='overlay')
     c.eq(out['none'], [False, False, False], 'no cycle in force given (an old caller): nothing is outdated', what='no in force')
     c.eq(out['bad'], ['refused'] * 4, 'a cycle not of the closed form refuses the whole answer', what='refused')
+
+
+@case('K1552', "The published chart names with a space (LFBO « …_CAT_ 1_2_3.pdf », LFBD « RWY_ 05-23_ENV ») are copied from the package, listed in the chart file with their title as published and kept "
+      "in the file of local sources; a name with two spaces, a space before « .pdf » or « .. » stays out",
+      'K', tags=('chart-pages', 'eaip-local'), static=True,
+      rule="SOG-0843 (the relay, lot after train 1 of 9 Dec 2026: « élargir la forme fermée à ce que publie le SIA, sans séparateur ni « .. » »); before, EAIP_NAME and CHART_NAME refused any space, "
+           "so the ILS charts of LFBO were neither copied nor listed")
+def k1552(c):
+    import os
+    from pathlib import Path
+    A, L = _mod(), _local()
+    import eaip_fr_package as E
+    cyc = L.in_force(_today())
+    base = f'FRANCE/AIRAC-{cyc}/html/eAIP/'
+    good = ['AD_2_LFZK_IAC_RWY14L_ILS_Z_CAT_ 1_2_3.pdf', 'AD_2_LFZK_IAC_RWY_ 05-23_ENV.pdf', 'AD_2_LFZK_ADC.pdf']
+    bad = ['AD_2_LFZK_IAC_RWY14L  ILS.pdf', 'AD_2_LFZK_IAC_RWY32 .pdf', 'AD_2_LFZK_IAC_RWY32..ILS.pdf']
+    page = ''.join(f'<a href="Cartes/LFZK/{n}">x</a>' for n in good + bad)
+    files = {base + 'FR-menu-fr-FR.html': b'<a href="FR-AD-2.LFZK-fr-FR.html">LFZK</a>', base + 'FR-AD-2.LFZK-fr-FR.html': page.encode()}
+    for n in good + bad:
+        files[base + 'Cartes/LFZK/' + n] = _blank_pdf(1, n)
+    d = Data()
+    try:
+        dl = Path(d.root) / 'Downloads'
+        dl.mkdir()
+        _package(dl, cyc, files)
+        r = E.take_charts(d.root, [str(dl)], cyc)
+        eaip = Path(d.root) / 'local' / 'eaip' / cyc
+        c.eq(sorted(os.listdir(eaip)) if eaip.is_dir() else [], sorted(good), 'the names with ONE space inside are copied; two spaces, a space before .pdf, « .. »: not', what='copied')
+        c.eq((r or {}).get('copied'), 3, 'three charts copied', what='count')
+        asked = []
+
+        def reader(originals, cancelled):
+            asked.append(len(originals))
+            return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {}, 'counts': []}
+        A.build(d.root, reader=reader)
+        c.eq(sorted(e['title'] for e in A.pages(d.root, 'LFZK')['pages']), sorted(n[:-4] for n in good), 'listed, the title as published (with its space)', what='titles')
+        man = L.read_manifest(d.root)
+        c.eq(sorted(man['files']), sorted(f'eaip/{cyc}/{n}' for n in good), 'the file of local sources keeps the relative paths with a space', what='manifest')
+        A.build(d.root, reader=reader)
+        c.eq(asked, [3, 0], 'the second build reads nothing again: the file of local sources with those paths is read back, not refused', what='kept')
+        refused = [rel for rel in (f'eaip/{cyc}/AD_2_LFZK_IAC_A  B.pdf', f'eaip/{cyc}/AD_2_LFZK_IAC_A .pdf', f'eaip/{cyc}/a..b.pdf', f'eaip/{cyc}/../x.pdf') if L.REL.fullmatch(rel)]
+        c.eq(refused, [], 'the closed relative path refuses two spaces, a space before .pdf and « .. »', what='rel')
+    finally:
+        d.close()
