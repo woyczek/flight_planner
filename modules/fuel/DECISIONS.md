@@ -3095,3 +3095,7 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   SOG-0876, and will serve state 3 of SOG-0855 too).
 - **Done**: `procedures.js` `metaHtml`: the warnings drawn only when `ctx.level >= 3`; the fold keeps `fold()` closed. F141 opens at the level
   Complet; **F418**: level 2 sees no fold (red before), level 3 the fold closed with its two invented warnings; capture at 390.
+- **Retouch, the same evening** (the ergonomist on the capture of a type without a sheet: « absente de la fiche C30J » named a sheet that does
+  not exist): a type alone says « Pas de fiche pour {type} : dégagements proposés sans vérifier la piste. » (`altn_nolen.js` TX `noSheet`, French
+  only like its neighbour `altnNoLen`, translation debt), then « Créer la fiche »; a saved sheet keeps « Longueur de piste minimale absente de la
+  fiche … ». F414 part 1.
