@@ -16761,7 +16761,7 @@ _CHARTS_STOP = "Arrêter maintenant : les cartes déjà lues sont gardées ;
 
 @case('L254', 'Données: the BASULM row offers « Choisir le fichier… » (SOG-0846, the mechanism of SOG-0199, the word it already uses): a KML or a GPX is sent as basulm.kml / basulm.gpx, then read like « Lire l’export » (the plan, the take, the line read FRESH); '
       'a refusal of the launcher, a file that is not a KML or a GPX, and a file over the cap are said by a notification, nothing taken', 'L', tags=('data',), langs4=True,
-      designs=('standard',), screens=False, night=False, phone=False,
+      designs=('standard',), screens=False, night=False,
       rule='SOG-0846 (the ergonomist, 9 Dec 2026: « la ligne offre le choix du fichier par le mécanisme SOG-0199, avec le MOT que ce mécanisme emploie déjà » ; un refus en notification flottante). Fabricated bytes only.')
 def l254(c):
     lang = c.lang
