@@ -2148,10 +2148,14 @@ p.f-back {
   background: var(--f-tab-pill)
 }
 /* SOG-0874 (règle a, l'ergonome) : un toucher se voit TOUJOURS — l'état pressé de l'onglet choisi n'était pas celui d'un autre (la même pastille) : l'état pressé fonce la pastille vers
-   la couleur du texte et la rétrécit un peu, choisi ou non */
+   le noir (de jour comme de nuit : « pressé = plus foncé », le contraste de l'icône reste ≥ 3:1, cas A474) et la rétrécit un peu, choisi ou non */
 .f-tabbar a:active .f-tab-ico {
-  background: color-mix(in srgb, var(--f-tab-pill) 70%, var(--sog-fg));
+  background: color-mix(in srgb, var(--f-tab-pill) 72%, #000);
   transform: scale(.94)
+}
+/* de jour l'icône fonce avec la pastille (sinon le contraste de l'icône sur la pastille pressée tombe sous 3:1) ; de nuit l'icône claire gagne à une pastille plus noire */
+html:not([data-tone="night"]) .f-tabbar a:active .f-tab-ico {
+  color: color-mix(in srgb, currentColor 68%, #000)
 }
 /* second toucher sur l'onglet choisi d'un groupe de modules : un popover au-dessus de la barre (frame/INTEGRATION.md § 9.1) ;
    posé par app.js (haut, gauche, --f-pop-caret) ; des lignes de 44 px, le module affiché marqué ; jamais sur un écran */
