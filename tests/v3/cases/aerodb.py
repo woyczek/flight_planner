@@ -29464,7 +29464,7 @@ def k1597(c):
                  'the result says the three aerodromes built, the index that was reset, and the two files of another source kept (count, aerodromes, kinds)', what='result')
             log = job.data['log']
             c.ok(f"L'index des procédures du cycle {CY} était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États." in log, log[-6:], 'the journal says the index in the words of the ergonomist', what='journal index')
-            c.ok("LFAA : procédures d'une autre source (manual) gardées, non remplacées par l'eAIP." in log and "LFEE : procédures d'une autre source (cifp) gardées, non remplacées par l'eAIP." in log, log[-6:], 'and each file kept, in the words of the ergonomist', what='journal kept')
+            c.ok("LFAA : cycle inconnu pour manual : ses procédures sont gardées, non remplacées par l'eAIP." in log and "LFEE : cycle inconnu pour cifp : ses procédures sont gardées, non remplacées par l'eAIP." in log, log[-6:], 'and each file kept (here without a date), in the words of the ergonomist', what='journal kept')
             c.eq({i: (proc / f'{i}.json').read_bytes() == b for i, b in before.items()}, {'LFAA': True, 'LFEE': True}, 'the files of another source are not touched', what='bytes')
             c.eq([json.loads((proc / f'{i}.json').read_text(encoding='utf-8'))['procedures'][0]['source']['kind'] for i in ('LFBB', 'LFCC', 'LFDD')], ['eaip'] * 3, 'its own file, one without a source and an unreadable one are replaced by the eAIP', what='replaced')
             c.eq((sorted(json.loads((proc / 'index.json').read_text(encoding='utf-8'))['aerodromes']), (data / 'local' / 'proc-refused' / (CY + '.index.json.refused')).read_bytes()), (['LFBB', 'LFCC', 'LFDD'], b'{"aerodromes": '),
@@ -29485,7 +29485,7 @@ def k1597(c):
             # the bounds: a file over 8 MB is not read for its source (replaced as an unreadable one); the kinds of source in the result are at most 8
             big = proc / 'LFAA.json'
             big.write_bytes(b' ' * ((8 << 20) + 1))
-            c.eq(R._other_source(str(big)), '', 'a file of an aerodrome over 8 MB is not read: no source, replaced as an unreadable one', what='size bound')
+            c.eq(R._other_source(str(big)), ('', '', ''), 'a file of an aerodrome over 8 MB is not read: no source, replaced as an unreadable one', what='size bound')
             for n, kind in enumerate('abcdefghij'):
                 wrote(f'LH{n:02d}', [{'kind': 'SID', 'source': {'kind': 'k' + kind}}])
                 (cache / f'FR-AD-2.LH{n:02d}-fr-FR.html').write_text('<html></html>', encoding='utf-8')
@@ -30104,3 +30104,68 @@ def k1604(c):
     norm = lambda d: json.dumps(d, sort_keys=True)
     c.eq((norm(js['aliases']), norm({k: dict(v) for k, v in js['records'].items()})), (norm(got['__aliases']), norm(got['__records'])),
          'the module of the screen (aerodb.overrides().read) and the build of the launcher keep the same entries of the same file (one rule, written twice: this case is its guard)', what='parity')
+
+
+@case('K1605', "Procedures of the eAIP, Q-0357 (SOG-0866 A4): when a file of another source (installed by hand, the CIFP, the DFS, NATS) and the eAIP both exist for an aerodrome, the build keeps the one with the LATER AIRAC cycle: "
+      "the eAIP replaces the file only when its cycle is strictly later than the latest `source.cycle` of the file's procedures (said: `replaced` in the result, one journal line each); the same cycle, a cycle that is not a date, none, or `cycle_unknown` "
+      "(a NATS package without a date) keep the file; `updated_at` (the date of a reading) never counts",
+      'K', static=True, tags=('aerodb',),
+      rule="The user (Q-0357, 9 Dec 2026): the build keeps « le plus récent des deux » — « au sens airac ! » ; a tie or a missing cycle: the file installed by hand wins, as before (the ergonomist, through the relay). The wording of the journal line is provisional (the ergonomist writes it).")
+def k1605(c):
+    import importlib
+    import json
+    import tempfile
+    from pathlib import Path
+    _eaip(c)
+    S, R, RJ = importlib.import_module('proc_sia'), importlib.import_module('regen.proc'), importlib.import_module('regen_jobs')
+    CY = '2026-10-29'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        proc = data / 'proc' / CY
+        cache = data / 'local' / 'eaip' / CY
+        proc.mkdir(parents=True)
+        cache.mkdir(parents=True)
+        files = {
+            'LFAA': ('manual', ['2026-09-17'], {'updated_at': '2026-12-09T08:00:00+00:00'}),      # an earlier cycle, read yesterday: replaced (updated_at never counts)
+            'LFBB': ('manual', ['2026-10-29'], {}),                                              # the same cycle: kept
+            'LFCC': ('manual', ['2026-11-26'], {}),                                              # a later cycle: kept
+            'LFDD': ('manual', [None], {}),                                                      # no cycle: kept
+            'LFEE': ('manual', ['soon'], {}),                                                    # not a date: kept
+            'LFFF': ('ukpkg', ['1970-01-01'], {'unknown': True}),                                # a NATS package without a date: kept
+            'LFGG': ('cifp', ['2026-08-20', '2026-10-01'], {}),                                  # the latest of its procedures counts: earlier, replaced
+            'LFHH': ('dfs', ['2026-09-17', '2026-11-26'], {}),                                   # one procedure of a later cycle: kept
+            'LFII': ('eaip', ['2026-11-26'], {}),                                                # its own file: replaced, never said
+        }
+        for icao, (kind, cycles, extra) in files.items():
+            (cache / f'FR-AD-2.{icao}-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+            procs = [{'kind': 'SID', 'id': f'{icao}.{n}', 'source': {'kind': kind, **({'cycle': cy} if cy else {}), **({'cycle_unknown': True} if extra.get('unknown') else {})}} for n, cy in enumerate(cycles)]
+            (proc / f'{icao}.json').write_text(json.dumps({'cycle': CY, 'procedures': procs, **{k: v for k, v in extra.items() if k == 'updated_at'}}), encoding='utf-8')
+        before = {i: (proc / f'{i}.json').read_bytes() for i in files}
+        doc_of = lambda icao: {'schema': 1, 'icao': icao, 'cycle': CY, 'procedures': [{'id': icao + '.SID.X', 'kind': 'SID', 'source': {'kind': 'eaip'}, 'points': []}], 'warnings': [], 'formats': [], 'reader': {'name': 'proc_sia', 'version': S.READER['version']}}
+        kept_read, kept_cycle = S.read_aerodrome, R._cycle
+        S.read_aerodrome = lambda eaip, icao, cache, resolve=None, say=print, **k: doc_of(icao)
+        R._cycle = lambda d: CY
+        try:
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict}
+            job = RJ.Job('proc', 'build', {})
+            r = R.states_build(job, {'states': ['LF']}, ctx)
+            now = {i: json.loads((proc / f'{i}.json').read_text(encoding='utf-8'))['procedures'][0]['source']['kind'] for i in files}
+            c.eq(now, {'LFAA': 'eaip', 'LFBB': 'manual', 'LFCC': 'manual', 'LFDD': 'manual', 'LFEE': 'manual', 'LFFF': 'ukpkg', 'LFGG': 'eaip', 'LFHH': 'dfs', 'LFII': 'eaip'},
+                 'the eAIP replaces the files of an EARLIER cycle (and its own); the same cycle, a later one, none, a word, an unknown date and a mixed file with one later procedure are kept', what='files')
+            c.eq({i: (proc / f'{i}.json').read_bytes() == before[i] for i in ('LFBB', 'LFCC', 'LFDD', 'LFEE', 'LFFF', 'LFHH')}, {i: True for i in ('LFBB', 'LFCC', 'LFDD', 'LFEE', 'LFFF', 'LFHH')}, 'the files kept are not touched', what='bytes')
+            c.eq((r.get('replaced'), r.get('kept', {}).get('LF', {}).get('count'), r.get('built')), ({'LF': {'count': 2, 'aerodromes': ['LFAA', 'LFGG']}}, 6, {'LF': 3}),
+                 'the result says the two files replaced (never its own), the six kept, the three built', what='result')
+            log = job.data['log']
+            c.ok("LFAA : procédures de l'eAIP (cycle 2026-10-29) prises, plus récentes que celles de manual (cycle 2026-09-17) ; l'ancien fichier est mis de côté." in log and "LFGG : procédures de l'eAIP (cycle 2026-10-29) prises, plus récentes que celles de cifp (cycle 2026-10-01) ; l'ancien fichier est mis de côté." in log
+                 and "LFCC : procédures de manual (cycle 2026-11-26) gardées, plus récentes que l'eAIP (cycle 2026-10-29)." in log and "LFHH : procédures de dfs (cycle 2026-11-26) gardées, plus récentes que l'eAIP (cycle 2026-10-29)." in log
+                 and "LFBB : procédures de manual gardées, même cycle 2026-10-29 que l'eAIP." in log
+                 and all(f"{i} : cycle inconnu pour {k} : ses procédures sont gardées, non remplacées par l'eAIP." in log for i, k in (('LFDD', 'manual'), ('LFEE', 'manual'), ('LFFF', 'ukpkg'))) and not any(l.startswith('LFII') for l in log),
+                 log[-12:], 'one journal line for each file replaced or kept, in the four phrases of the ergonomist (replaced, kept later, same cycle, unknown cycle), none for its own file', what='journal')
+            aside = data / 'local' / 'proc-replaced' / CY
+            c.eq((sorted(f.name for f in aside.iterdir()), [(aside / f'{i}.json').read_bytes() == before[i] for i in ('LFAA', 'LFGG')]), (['LFAA.json', 'LFGG.json'], [True, True]),
+                 'a file that the eAIP replaces is never destroyed: it is set aside, byte for byte, in data/local/proc-replaced/<cycle>/ (never versioned)', what='set aside')
+            job2 = RJ.Job('proc', 'build', {})
+            r2 = R.states_build(job2, {'states': ['LF']}, ctx)
+            c.eq((r2.get('replaced'), r2['kept']['LF']['count']), (None, 6), 'the next build: what the eAIP replaced is its own file now, nothing more is replaced', what='again')
+        finally:
+            S.read_aerodrome, R._cycle = kept_read, kept_cycle

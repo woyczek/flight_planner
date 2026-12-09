@@ -694,7 +694,7 @@ def states_build(job, args, ctx):
     if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
         return {'ok': False, 'cycle': cycle, 'reason': 'merge-pending', 'built': {}, 'commits': {}, 'failed': []}
     out = os.path.join(data, 'proc', cycle)
-    built, commits, failed, cycles, noBase, indexReset, kept = {}, {}, [], {}, {}, {}, {}
+    built, commits, failed, cycles, noBase, indexReset, kept, repl = {}, {}, [], {}, {}, {}, {}, {}
     current = _built_current(data, args['states'], cycle)
     for s in args['states']:
         if job.cancelled():
@@ -737,6 +737,8 @@ def states_build(job, args, ctx):
                     job.log(f"L'index des procédures du cycle {at} était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États.")
                 if notes.get('kept'):      # SOG-0866 (A4): the aerodromes whose file of another source was kept (bounded: the count, the first KEPT_LIST, the kinds of source)
                     kept[s] = {'count': len(notes['kept']), 'aerodromes': [i for i, _k in notes['kept'][:KEPT_LIST]], 'sources': sorted({k for _i, k in notes['kept']})[:KEPT_SOURCES]}
+                if notes.get('replaced'):      # Q-0357: a file of another source of an earlier cycle replaced by this eAIP (bounded like `kept`)
+                    repl[s] = {'count': len(notes['replaced']), 'aerodromes': [i for i, _c in notes['replaced'][:KEPT_LIST]]}
             c = regen_jobs.commit_outputs(ctx, job.author, [f'proc/{cycles.get(s, cycle)}/'], f'Procédures {s} du cycle {cycles.get(s, cycle)} ({job.author or "?"})')
             commits[s] = c['commit']
             if c.get('warning'):
@@ -747,7 +749,7 @@ def states_build(job, args, ctx):
             failed.append({'state': s, 'error': err})
             view.set(s, state='failed', error=err)
     reason = 'cancelled' if job.cancelled() else 'failed' if failed and not built else 'partial' if failed else None
-    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed, **({'cycles': cycles} if cycles else {}), **({'noBase': noBase} if noBase else {}), **({'indexReset': indexReset} if indexReset else {}), **({'kept': kept} if kept else {}),
+    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed, **({'cycles': cycles} if cycles else {}), **({'noBase': noBase} if noBase else {}), **({'indexReset': indexReset} if indexReset else {}), **({'kept': kept} if kept else {}), **({'replaced': repl} if repl else {}),
            **({'upToDate': sorted(s for s in current if s not in built)} if any(s not in built for s in current) else {})}
     if reason:
         res['reason'] = reason
@@ -782,14 +784,37 @@ KEPT_SOURCES = 8      # the kinds of source that the result lists (closed by the
 OTHER_SOURCE_MAX = 8 << 20      # a file of procedures of one aerodrome: 8 MB is far above a real one; a hostile folder never costs gigabytes at each build
 
 
-def _other_source(path):
-    """SOG-0866 (A4): the `source.kind` of the first procedure of the file of an aerodrome when it is NOT the eAIP's (`eaip`); '' for a file that is missing, unreadable or of the eAIP or without a source
-    (the eAIP replaces its own files and any it cannot read, as before)."""
+def _other_source(path, eaip_cycle=None):
+    """SOG-0866 (A4) and Q-0357: (kind, cycle, verdict) of a file of procedures of an aerodrome. `kind` is the `source.kind` of the first procedure when it is NOT the eAIP's (`eaip`); a file that is missing,
+    unreadable, of the eAIP or without a source gives ('', '', '') and is replaced, as before. The rule of the user (Q-0357, « au sens AIRAC ») is made HERE, in one place: of the two files, the one with the
+    later AIRAC cycle stays. `cycle` is the latest `source.cycle` of the procedures of the file (a date AAAA-MM-JJ; never `updated_at`, the date of a reading) and the comparison is made on the strings.
+    `verdict`: 'replace' (the eAIP of `eaip_cycle` is STRICTLY later), 'keep-later' (the file is later), 'keep-same' (the same cycle: the file installed by hand wins, as before), 'keep-unknown' (a cycle
+    that is empty, not a date, or `cycle_unknown` — a NATS package without a date — on either side: nothing is guessed, the file in place stays). Without `eaip_cycle`, any other source is kept."""
     import safe_json
     doc, why = safe_json.read(path, OTHER_SOURCE_MAX)
-    first = ((doc.get('procedures') or [None])[0] if isinstance(doc, dict) and isinstance(doc.get('procedures'), list) else None) if not why else None
+    procs = doc.get('procedures') if not why and isinstance(doc, dict) and isinstance(doc.get('procedures'), list) else []
+    first = procs[0] if procs else None
     kind = (first.get('source') or {}).get('kind') if isinstance(first, dict) and isinstance(first.get('source'), dict) else None
-    return kind if isinstance(kind, str) and re.fullmatch(r'[a-z0-9-]{1,24}', kind) and kind != 'eaip' else ''
+    if not (isinstance(kind, str) and re.fullmatch(r'[a-z0-9-]{1,24}', kind) and kind != 'eaip'):
+        return '', '', ''
+    days = [src['cycle'] for p in procs if isinstance(p, dict) and isinstance(src := p.get('source'), dict) and not src.get('cycle_unknown')
+            and isinstance(src.get('cycle'), str) and DAY.match(src['cycle'])]
+    cycle = max(days, default='')
+    if not (eaip_cycle and isinstance(eaip_cycle, str) and DAY.match(eaip_cycle) and cycle):
+        return kind, cycle, 'keep-unknown'
+    return kind, cycle, 'replace' if eaip_cycle > cycle else 'keep-later' if eaip_cycle < cycle else 'keep-same'
+
+
+def _set_aside(data, cycle, icao, path):
+    """Q-0357: the file that the eAIP replaces is never destroyed: a copy goes to data/local/proc-replaced/<cycle>/<OACI>.json (never versioned: commit_outputs publishes proc/ only). True when the copy is made."""
+    import shutil
+    try:
+        folder = os.path.join(data, 'local', 'proc-replaced', cycle)
+        os.makedirs(folder, exist_ok=True)
+        shutil.copyfile(path, os.path.join(folder, f'{icao}.json'))
+        return True
+    except OSError:
+        return False
 
 
 def _build_eaip(job, view, s, data, cycle, out, notes=None):
@@ -812,9 +837,9 @@ def _build_eaip(job, view, s, data, cycle, out, notes=None):
     except (OSError, ValueError, AttributeError, TypeError):
         resolve = None
     os.makedirs(out, exist_ok=True)
-    entries, n_ok, kept = {}, 0, []
+    entries, n_ok, kept, replaced = {}, 0, [], []
     if notes is not None:
-        notes.update(base=resolve is not None, unplaced=0, without=0, indexReset=False, kept=kept)
+        notes.update(base=resolve is not None, unplaced=0, without=0, indexReset=False, kept=kept, replaced=replaced)
     view.set(s, total=len(pages))
     for n, page in enumerate(pages):
         if job.cancelled():
@@ -828,11 +853,20 @@ def _build_eaip(job, view, s, data, cycle, out, notes=None):
             job.log(f'{icao}: {e.__class__.__name__}')
             d = None
         text = None
-        other = _other_source(os.path.join(out, f'{icao}.json'))
-        if d and other:      # SOG-0866 (A4): a file of another source (a manual installation, the CIFP, the DFS) is KEPT, as proc_cifp and dfs_proc keep one: said, never replaced in silence
+        path = os.path.join(out, f'{icao}.json')
+        other, held, verdict = _other_source(path, cycle)
+        if d and other and verdict == 'replace' and not _set_aside(data, cycle, icao, path):
+            verdict = 'keep-unknown'      # the file to replace could not be set aside: it is kept, never lost
+        if d and other and verdict == 'replace':      # Q-0357: a file of another source of an EARLIER cycle: the eAIP of this cycle takes the place, said (the old file is set aside)
+            replaced.append((icao, held))
+            if len(replaced) <= KEPT_LOG:
+                job.log(f"{icao} : procédures de l'eAIP (cycle {cycle}) prises, plus récentes que celles de {other} (cycle {held}) ; l'ancien fichier est mis de côté.")
+        elif d and other:      # SOG-0866 (A4) and Q-0357: a file of another source (a manual installation, the CIFP, the DFS, NATS) that is later, of the same cycle or of an unknown date is KEPT: said, never replaced in silence
             kept.append((icao, other))
             if len(kept) <= KEPT_LOG:
-                job.log(f"{icao} : procédures d'une autre source ({other}) gardées, non remplacées par l'eAIP.")
+                job.log(f"{icao} : procédures de {other} (cycle {held}) gardées, plus récentes que l'eAIP (cycle {cycle})." if verdict == 'keep-later' else
+                        f"{icao} : cycle inconnu pour {other} : ses procédures sont gardées, non remplacées par l'eAIP." if verdict == 'keep-unknown' else
+                        f"{icao} : procédures de {other} gardées, même cycle {cycle} que l'eAIP.")
             d = None
         if d:
             try:
