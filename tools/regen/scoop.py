@@ -2,18 +2,18 @@
 (SOG-0849, lot 1) — loaded by regen_jobs.load_verbs().
 
 Two verbs:
-  · `scoop/import` { dry?: true (the default), file?: { name, size } }: the file is the most recent PDF of data/local/upload/ whose name is `ONO*.pdf` (the folder of the files the pilot CHOSE; never a path
+  · `scoop/import` { dry?: true (the default), file?: { name, size, sha256 } }: the file is the most recent PDF of data/local/upload/ whose name is `ONO*.pdf` (the folder of the files the pilot CHOSE; never a path
     from the page). Only the TEXT of the pages is read, by pypdf in the isolated and bounded child of tools/pdf_guard.py (never imported here, never installed by the launcher). The annex is found by the
     header of its table (`Zone Département Nom Latitude Longitude`, the typo « Lattitude » of the first one included), never by a page number: it starts at the first page that has the header and runs
     over the pages that follow while they hold a header or a row. The plan (dry) shows the file and its counts without writing; the take refuses a file that is no longer the one the plan showed
-    (name and size) and writes data/local/scoop/ono.json — AT THE WORKSTATION, never committed, never published (decision of the ergonomist, 9 Dec 2026).
+    (name, size and sha256) and writes data/local/scoop/ono.json — AT THE WORKSTATION, never committed, never published (decision of the ergonomist, 9 Dec 2026).
   · `scoop/zones` (read only): { ok, present, doc } — the file as it is on disk, bounded; the page cleans it again (frame/aerodb/scoop.js: an input that is not trusted).
 A row: `ZONE NN - Département NAME N dd°mm' E ddd°mm'` (dash or en dash, the apostrophe straight or curly, sometimes missing). The WHITE LIST of the fields: zone (a closed list), département (its number; its
 name comes from OUR table, never from the file), the name of the site, a position to the minute, the mark. Marks: « INDISPONIBLE »: not drawn, counted (`unavailable`); « (à tester) »: drawn, `toTest`;
 any other mark: not drawn, counted (`other`). A row-looking line that does not read: counted (`unreadable`); a position out of its bounds: counted (`invalid`).
 Result { ok, dry, file: { name, size, sha256 } | null, read, sites, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, edition, written, reason?, message? }; reason: 'no-file', 'too-large' (size, cap),
 'pdf' (the reader of PDF is missing, too old or stopped: the message is the FIXED phrase of pdf_guard), 'no-annex', 'too-many' (n, cap), 'not-shown', 'changed', 'failed'.
-The file: { schema: 'scoop-ono', version: 1, source: { name, short }, edition, readAt, file, read, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, sites: [{ zone, dept, deptName, name, lat, lon, toTest }] }.
+The file: { schema: 'scoop-ono', version: 1, source: { name, short }, edition, readAt, file, read, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, sites: [{ zone, dept, listedDept, deptName, name, lat, lon, toTest }] }.
 Standard library only (the PDF is read by the child of pdf_guard)."""
 import datetime
 import hashlib
@@ -31,13 +31,14 @@ import pdf_guard  # noqa: E402  (the isolated child that reads the text: read_te
 import regen_jobs  # noqa: E402  (merge_pending, inside)
 
 FOLDER = ('local', 'upload')
+SHA = re.compile(r'[0-9a-f]{64}')
 PATTERN = re.compile(r'^ONO[A-Za-z0-9._ -]{0,100}\.pdf\Z', re.I | re.A)
 MAX_BYTES = 30 * 1024 * 1024        # the order is about 5 MB; beyond this the file is not read
-MAX_ROWS = 400                      # the list holds about 140 lines
+MAX_ROWS = 400                      # a few hundred lines at most
 MAX_RUN = 12                        # the pages of the annex that are read at most
 OUT_REL = ('local', 'scoop')
 OUT_NAME = 'ono.json'
-READ_MAX = 262144                   # scoop/zones: the file is bounded (140 sites make about 20 KB)
+READ_MAX = 262144                   # scoop/zones: the file is bounded (a few tens of kB in practice)
 NAME = re.compile(r'^[\w .()+-]{1,150}\Z', re.A)
 SOURCE = {'name': "Ordre d'opérations national feux de forêt et d'espaces naturels", 'short': 'ONO FDF'}
 ZONES = ('NORD', 'OUEST', 'PARIS', 'EST', 'SUD-EST', 'SUD-OUEST', 'SUD')      # the zones of defence the list uses (closed: any other zone makes the row unreadable)
@@ -119,7 +120,7 @@ def parse(texts):
     pages = [[ln.strip() for ln in str(t).split('\n')] for t in texts]
     start = next((i for i, p in enumerate(pages) if any(HEADER.match(fold(ln)) for ln in p)), None)
     if start is None:
-        raise Refused('no-annex')
+        raise Refused('no-annex', message='scooping-water annex not found in this file')      # said, never a fallback on a page number
     run, i = [], start
     while i < len(pages) and len(run) < MAX_RUN and any(HEADER.match(fold(ln)) or ROWISH.search(ln) for ln in pages[i]):
         run.append(pages[i])
@@ -154,6 +155,7 @@ def parse(texts):
                 out['unsplit'] += 1
                 code = m.group('dept')
             out['conflict'] += conflict
+            listed = m.group('dept') if conflict else ''      # a finding, not a correction: the code the list wrote stays in the row
             name, mark = _mark(name)
             name = clean(name)
             if not name:
@@ -167,22 +169,22 @@ def parse(texts):
                 out['duplicate'] += 1
                 continue
             seen.add(key)
-            out['sites'].append({'zone': m.group('zone'), 'dept': code, 'deptName': deptName, 'name': name, 'lat': lat, 'lon': lon, 'toTest': mark == 'to-test'})
+            out['sites'].append({'zone': m.group('zone'), 'dept': code, 'listedDept': listed, 'deptName': deptName, 'name': name, 'lat': lat, 'lon': lon, 'toTest': mark == 'to-test'})
     out['sites'].sort(key=lambda s: (ZONES.index(s['zone']), s['dept'], s['name']))
     return out
 
 
 def check(a):
-    """Argument check (→ 400 if None): { dry?: boolean (true by default), file?: { name, size } } and nothing else."""
+    """Argument check (→ 400 if None): { dry?: boolean (true by default), file?: { name, size, sha256 } (the file of the plan) } and nothing else."""
     if not isinstance(a, dict) or not set(a) <= {'dry', 'file'}:
         return None
     dry, f = a.get('dry', True), a.get('file')
     if not isinstance(dry, bool):
         return None
-    if f is not None and (not isinstance(f, dict) or set(f) != {'name', 'size'} or not isinstance(f['name'], str) or not NAME.match(f['name']) or not isinstance(f['size'], int)
+    if f is not None and (not isinstance(f, dict) or set(f) != {'name', 'size', 'sha256'} or not isinstance(f['sha256'], str) or not SHA.fullmatch(f['sha256']) or not isinstance(f['name'], str) or not NAME.match(f['name']) or not isinstance(f['size'], int)
                           or isinstance(f['size'], bool) or f['size'] < 0 or f['size'] > MAX_BYTES):
         return None
-    return {'dry': dry, **({'file': {'name': f['name'], 'size': f['size']}} if f is not None else {})}
+    return {'dry': dry, **({'file': {'name': f['name'], 'size': f['size'], 'sha256': f['sha256']}} if f is not None else {})}
 
 
 def _latest(folder):
@@ -237,18 +239,29 @@ def run(job, args, ctx):
     want = args.get('file')
     if want is None:
         return {**res, 'ok': False, 'reason': 'not-shown', 'message': 'no file chosen: ask for the plan (dry) first, then pass the file to take'}
-    if (want['name'], want['size']) != (meta['name'], meta['size']):
+    if (want['name'], want['size'], want['sha256']) != (meta['name'], meta['size'], meta['sha256']):
         return {**res, 'ok': False, 'reason': 'changed', 'message': 'the file is not the one the plan showed: ask for the plan again'}
     out = os.path.join(data, *OUT_REL, OUT_NAME)
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    if not regen_jobs.inside(os.path.dirname(out), os.path.realpath(data)):
+    root, folder = os.path.realpath(data), os.path.dirname(out)
+    for n in range(1, len(OUT_REL) + 1):      # every folder that already exists on the way is checked BEFORE one is created (a link at data/local would be followed)
+        step = os.path.join(data, *OUT_REL[:n])
+        if os.path.lexists(step) and not regen_jobs.inside(step, root):
+            return {**res, 'ok': False, 'reason': 'failed', 'message': 'unsafe path'}
+    os.makedirs(folder, exist_ok=True)
+    if not regen_jobs.inside(folder, root):
         return {**res, 'ok': False, 'reason': 'failed', 'message': 'unsafe path'}
     today = (ctx.get('today') or datetime.date.today()).isoformat()      # ctx['today']: a date, fixed by the test benches
     doc = {'schema': 'scoop-ono', 'version': 1, 'source': SOURCE, 'edition': got['edition'], 'readAt': today, 'file': meta,
            **{k: got[k] for k in ('read', 'unavailable', 'other', 'unreadable', 'invalid', 'unsplit', 'duplicate', 'conflict')}, 'sites': got['sites']}
-    with open(out + '.tmp', 'wb') as f:
-        f.write((json.dumps(doc, ensure_ascii=False, indent=1) + '\n').encode('utf-8'))
-    os.replace(out + '.tmp', out)
+    tmp = out + '.tmp'
+    try:
+        if os.path.lexists(tmp):
+            os.remove(tmp)      # a left-over, or a link put at this name: removed (never followed)
+        with open(tmp, 'xb') as f:      # exclusive: never opens what exists
+            f.write((json.dumps(doc, ensure_ascii=False, indent=1) + '\n').encode('utf-8'))
+        os.replace(tmp, out)
+    except OSError:
+        return {**res, 'ok': False, 'reason': 'failed', 'message': 'the file could not be written'}
     return {**res, 'written': True}
 
 
