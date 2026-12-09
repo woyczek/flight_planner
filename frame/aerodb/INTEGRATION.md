@@ -267,6 +267,8 @@ The original of that page: `GET /__setup/chart-original?sha256=<sha256>&page=<pa
 `by` says why a page is linked (`pdf`: the record names the PDF by its sha256; `name`: its printed name is read whole in the title); both are listed,
 never chosen. Cases K1500 to K1503.
 
+**The state of the charts of the workstation: `chartsLocal()`** (SOG-0843, case K1561) — `await AeroDB.chartsLocal()` gives `{ state: 'ok', onDisk, read, calibrated, cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'unread' } }` (no PDF read: the launcher compares the names, sizes and dates of the charts on the disk with what it read) or `{ state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }`. `complete` false with `aerodromes[icao] === 'unread'`: the charts of that aerodrome are on the disk but not read yet (their pages are missing from `chartPages`, not absent); `outdated`: the oldest cycle on the disk is older than the cycle in force. `busy` is « not now », never « no chart ».
+
 ### Coverage of the procedures (§ 10.22 of the specification) — what aerodb gives the Map and the Données module
 
 The Map's « Procédures » layer colours aerodrome pins by what this device can give; the Données module shows the same three colours per State.

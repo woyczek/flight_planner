@@ -1280,8 +1280,13 @@ def k1503(c):
     adb = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
     i = adb.find('async chartPages(icao)')
     block = adb[i:adb.find('\n      },', i)] if i >= 0 else ''
-    c.ok(i >= 0 and "loadOwn('chart_pages.js', 'AeroDBChartPages')" in block and "launcher.job('regen/job', body)" in block and 'launcher.info().lan' in block
-         and "state: 'paired'" in block and "state: 'no-launcher'" in block and 'CP.link(r, await api.procedures(k)' in block, block[:300],
+    # since K1561 (chartsLocal) the guards of the launcher live in ONE helper, chartsJob, that chartPages and chartsLocal both call (aerodb.js is at its ceiling, SOG-0678):
+    # the same guards are required there, and read() of chart_pages.js turns the reason into its state before asking anything
+    j = adb.find('const chartsJob = ')
+    helper = adb[j:adb.find(';\n', j)] if j >= 0 else ''
+    c.ok(i >= 0 and j >= 0 and "loadOwn('chart_pages.js', 'AeroDBChartPages')" in helper and "launcher.job('regen/job', body)" in helper and 'launcher.info().lan' in helper
+         and "'paired'" in helper and "'no-launcher'" in helper and 'await chartsJob()' in block and 'CP.read(job, k)' in block and 'CP.link(r, await api.procedures(k)' in block
+         and re.search(r"async function read\(job, icao, o = \{\}\) \{\s*if \(typeof job === 'string'\) return \{\s*state: job\s*\};", src), block[:300] + ' | ' + helper[:300],
          'AeroDB.chartPages reads through the launcher of THIS workstation (refused when paired), links with its own procedures', what='wiring')
 
 

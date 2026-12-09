@@ -1046,6 +1046,10 @@
       const m = /\/eAIP_(\d{2})_(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)_(\d{4})\//.exec(url);
       return m ? `${m[3]}-${String('JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.indexOf(m[2]) / 3 + 1).padStart(2, '0')}-${m[1]}` : null;
     }
+    /** Le travail base/charts du lanceur de CE poste pour chart_pages.js (chargé ici), ou ce qui l'empêche : 'no-launcher', 'paired'. */
+    const chartsJob = () => loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => typeof launcher?.job !== 'function' || !launcher
+      .info?.() ? 'no-launcher' : launcher.info().lan ? 'paired' : body => Promise.resolve(launcher.job('regen/job', body)).then(x => x
+        ?.result));
     /** chartUrl (voir son commentaire) : [adresse, cycle] de la carte trouvée, ou null ; le cycle est celui du fichier d'où vient l'adresse. */
     async function chartFind(proc) {
       const k = String(proc?.icao || '').trim().toUpperCase();
@@ -3185,17 +3189,18 @@
        *  superposer d'une fiche = sa SEULE page courante calée). { state: 'ok', built, pages, procedures } | { state: 'absent' |
        *  'busy' | 'unavailable' | 'no-launcher' | 'paired' } | { state: 'refused', reason }. `busy` n'est jamais « aucune carte ». */
       async chartPages(icao) {
-        const k = String(icao || '').trim().toUpperCase();
-        if (typeof launcher?.job !== 'function' || !launcher.info?.()) return {
-          state: 'no-launcher'
-        };
-        if (launcher.info().lan) return {
-          state: 'paired'
-        };
-        await loadOwn('chart_pages.js', 'AeroDBChartPages');
-        const CP = window.AeroDBChartPages,
-          r = await CP.read(body => Promise.resolve(launcher.job('regen/job', body)).then(x => x?.result), k);
+        const k = String(icao || '').trim().toUpperCase(),
+          job = await chartsJob(),
+          CP = window.AeroDBChartPages, // après le chargement : chartsJob le charge
+          r = await CP.read(job, k);
         return r.state === 'ok' ? CP.link(r, await api.procedures(k).catch(() => []), airacCycles(1, now())[0]) : r;
+      },
+      /** L'état des cartes de CE poste (SPEC § 5 septies, base/charts { action: 'local' }, lecture seule, sans lire de PDF) :
+       *  { state: 'ok', onDisk, read, calibrated, cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'unread' } } ou
+       *  { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
+      async chartsLocal() {
+        const job = await chartsJob();
+        return window.AeroDBChartPages.local(job, airacCycles(1, now())[0]);
       },
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :
        *  [{ name: 'ILS LOC RWY 05', runway: '05', url }], triées par piste puis par nom. L'AIP ne publie de table de codage que pour une partie des approches (les RNP, quelques ILS) : les autres n'existent qu'en carte.

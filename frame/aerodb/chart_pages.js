@@ -31,6 +31,7 @@
     MAX_COORD = 1e6,
     MAX_BYTES = 32 * 1024 * 1024,
     MAX_DRAWN = 2000,
+    MAX_AERODROMES = 2000,
     // l'index des pages superposables rendues par link() (toute page courante calée qui porte le cadre de son calage et la taille
     // de son original : celles des fiches, la VAC, l'ADC…) : « sha256:page » → la taille de son original (la borne de chartOriginal)
     DRAWN = new Map(),
@@ -266,6 +267,9 @@
   /** Lit les pages d'un terrain par le travail du lanceur `job(corps)` → résultat du verbe. Un lanceur occupé (`busy`) est
    *  redemandé (250, 500, 1000 ms) puis dit `busy`, jamais lu comme « aucune carte ». Rien n'est gardé entre deux appels. */
   async function read(job, icao, o = {}) {
+    if (typeof job === 'string') return {
+      state: job
+    };
     if (typeof icao !== 'string' || !ICAO.test(icao)) return {
       state: 'refused',
       reason: 'bad-icao'
@@ -297,6 +301,68 @@
     };
   }
 
+  /** L'état des cartes de CE poste lu (base/charts { action: 'local' }, SOG-0843) : { state: 'ok', onDisk, read, calibrated,
+   *  cycle, outdated, stopped, complete, aerodromes } ou l'état d'accept (busy, unavailable, refused). Les comptes sont des
+   *  entiers bornés (calées ≤ lues ≤ sur le disque), le cycle a sa forme ou vaut null, `outdated` : il est antérieur à
+   *  `inForce` ; les terrains (2 000 au plus) disent 'read' ou 'unread'. Un seul champ hors de sa forme refuse la réponse. */
+  function acceptLocal(res, inForce) {
+    if (!plain(res) || res.ok !== true) return accept(res, '');
+    const n = k => int(res[k], 0, 1e6) ? res[k] : -1,
+      [disk, done, cal] = ['onDisk', 'read', 'calibrated'].map(n),
+      a = res.aerodromes,
+      keys = plain(a) ? Object.keys(a) : null,
+      now = typeof inForce === 'string' && CYCLE.test(inForce) ? inForce : '';
+    if (cal < 0 || done < cal || disk < done || !(res.cycle === null || typeof res.cycle === 'string' && CYCLE.test(res
+        .cycle)) || typeof res.stopped !== 'boolean' || typeof res.complete !== 'boolean' || !keys || keys.length >
+      MAX_AERODROMES || keys.some(k => !/^[A-Z0-9]{4}$/.test(k) || !['read', 'unread'].includes(a[k]))) return {
+      state: 'refused',
+      reason: 'bad-shape'
+    };
+    return {
+      state: 'ok',
+      onDisk: disk,
+      read: done,
+      calibrated: cal,
+      cycle: res.cycle,
+      outdated: !!(now && res.cycle && res.cycle < now),
+      stopped: res.stopped,
+      complete: res.complete,
+      aerodromes: Object.fromEntries(keys.map(k => [k, a[k]]))
+    };
+  }
+
+  /** Lit l'état des cartes de CE poste par le travail du lanceur (`job`, ou ce qui l'empêche : 'no-launcher', 'paired') ; un
+   *  lanceur occupé est redemandé comme pour read(). */
+  async function local(job, inForce, o = {}) {
+    if (typeof job === 'string') return {
+      state: job
+    };
+    const tries = int(o.tries, 1, 8) ? o.tries : 4,
+      wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < tries; i++) {
+      let res;
+      try {
+        res = await job({
+          set: 'base',
+          verb: 'charts',
+          args: {
+            action: 'local'
+          }
+        });
+      } catch {
+        return {
+          state: 'unavailable'
+        };
+      }
+      const a = acceptLocal(res, inForce);
+      if (a.state !== 'busy') return a;
+      if (i < tries - 1) await wait(250 * 2 ** i);
+    }
+    return {
+      state: 'busy'
+    };
+  }
+
   /** La taille de l'original d'une page superposable déjà rendue par link() (l'index), 0 sinon. */
   const bound = (sha256, page) => DRAWN.get(`${sha256}:${page}`) || 0;
 
@@ -308,6 +374,8 @@
     nameIn,
     overlay,
     link,
-    read
+    read,
+    acceptLocal,
+    local
   };
 })();

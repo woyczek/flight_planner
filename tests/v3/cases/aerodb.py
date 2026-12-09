@@ -4585,6 +4585,43 @@ def k1560(c):
     c.check_errors()
 
 
+@case('K1561', "AeroDB.chartsLocal() (SOG-0843): the state of the charts of THIS workstation by base/charts { action: 'local' } — bounded counts (calibrated ≤ read ≤ on the disk), the cycle by its form "
+      "and `outdated` against the cycle in force, the aerodromes 'read' | 'unread'; one field out of its form refuses the answer; busy asked again; never when paired or without a launcher",
+      'K', tags=('aerodb',), phone=False,
+      rule="SOG-0843 (the ergonomist, 9 Dec 2026: « comptes bornés, cycle validé par sa forme » ; « Cartes du vol » and the line « Cartes du poste » of Données read the same state)")
+def k1561(c):
+    good = {'ok': True, 'onDisk': 10, 'read': 6, 'calibrated': 3, 'cycle': '2020-01-02', 'stopped': True, 'complete': False, 'aerodromes': {'LFPG': 'read', 'LFQQ': 'unread'}}
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async good => {
+      const reader = { read: async () => null, list: async () => [], watch: () => () => {} }, asked = [];
+      const mk = (answers, info = {}) => AeroDB.create({ reader, lnmperf: false, launcher: info === null ? null : { info: () => info, request: async () => null,
+        job: async (route, body) => { asked.push([route, JSON.stringify(body)]); return { state: 'done', result: answers.shift() }; } } });
+      const out = {};
+      out.good = await mk([good]).chartsLocal();
+      out.fresh = await mk([{ ...good, cycle: '2099-01-01', stopped: false, complete: true, read: 10 }]).chartsLocal();
+      out.none = await mk([{ ...good, onDisk: 0, read: 0, calibrated: 0, cycle: null, stopped: false, aerodromes: {} }]).chartsLocal();
+      out.busy = await mk([{ ok: false, reason: 'busy' }, good]).chartsLocal();
+      const bad = [{ ...good, calibrated: 7 }, { ...good, read: 11 }, { ...good, onDisk: -1 }, { ...good, read: 1.5 }, { ...good, cycle: '2612' }, { ...good, stopped: 'yes' },
+        { ...good, aerodromes: { lfpg: 'read' } }, { ...good, aerodromes: { LFPG: 'done' } }, { ...good, aerodromes: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => ['A' + String(i).padStart(3, '0'), 'read'])) }];
+      out.bad = [];
+      for (const b of bad) out.bad.push((await mk([b]).chartsLocal()).state + ':' + ((await mk([b]).chartsLocal()).reason || ''));
+      const before = asked.length;
+      out.paired = await mk([good], { lan: true }).chartsLocal();
+      out.noLauncher = await mk([good], null).chartsLocal();
+      out.askedAfter = asked.length - before;
+      out.body = asked[0];
+      return out;
+    }""", good)
+    c.eq(r['good'], {**{k: v for k, v in good.items() if k != 'ok'}, 'state': 'ok', 'outdated': True}, 'the state as the launcher says it; a cycle older than the one in force: outdated', what='good')
+    c.eq((r['fresh']['outdated'], r['fresh']['complete'], r['fresh']['read']), (False, True, 10), 'a cycle not older than the one in force: not outdated', what='fresh')
+    c.eq((r['none']['state'], r['none']['onDisk'], r['none']['cycle'], r['none']['outdated']), ('ok', 0, None, False), 'no chart on the disk: 0, no cycle', what='none on disk')
+    c.eq(r['busy']['state'], 'ok', 'a busy launcher is asked again, never read as « no chart »', what='busy then ok')
+    c.eq(r['bad'], ['refused:bad-shape'] * 9, 'calibrated > read, read > on disk, a negative or fractional count, a cycle not a date, a boolean not a boolean, a bad ICAO, a bad state, 2 001 aerodromes: refused', what='bad shapes')
+    c.eq((r['paired'], r['noLauncher'], r['askedAfter']), ({'state': 'paired'}, {'state': 'no-launcher'}, 0), 'paired or without a launcher: said, no job asked', what='guards')
+    c.eq(r['body'], ['regen/job', '{"set":"base","verb":"charts","args":{"action":"local"}}'], 'the read-only verb base/charts { action: local }', what='job')
+    c.check_errors()
+
+
 def _ground_job():
     """Le jeu « ground » du lanceur (tools/regen/ground.py), chargé à part pour que l'essai remplace son GET (aucun appel réel à Overpass dans la noreg) ; le socle avec les verbes chargés."""
     import importlib.util
