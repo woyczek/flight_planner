@@ -14513,3 +14513,114 @@ def d373(c):
     c.ok('Base balise' in k['rows'][0] and 'gras' in k['rows'][1] and k['rows'][2] == _PEL_WARN, str(k['rows']), 'the texts of the file are written as text')
     c.shot(f'D373_{c.width}.png')
     c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ D388 (the runway above the taxiways, SOG-0857)
+def _ground_0857():
+    """An INVENTED aerodrome (LFZZ, 46°N 2°E): one runway 09/27, taxiways along it (A, B), across it (B2) and to the apron (C, A5), holds on the connectors, stands; and the two runway ends the Map reads from AeroDB."""
+    import math
+    lat0, lon0, sx = 45.9625, 2.13, 0.62
+    ll = lambda x, y: [round(lon0 + x * sx / (111320 * math.cos(math.radians(lat0))), 6), round(lat0 + y / 111200, 6)]
+    items = []
+
+    def add(kind, name, **kw):
+        items.append({'id': f'{kind[0]}{len(items) + 1}', 'kind': kind, 'name': name, **kw})
+    twy = lambda name, pts: add('twy', name, line=[ll(*p) for p in pts])
+    twy('A', [(-520, 90), (-350, 90), (0, 90), (350, 90), (520, 90)])
+    twy('B', [(-520, -90), (0, -90), (520, -90)])
+    for i, x in enumerate((-380, -150, 150, 380), 1):
+        twy(f'A{i}', [(x, 90), (x, 40), (x, 16)])
+    for i, x in enumerate((-380, 380), 1):
+        twy(f'B{i}', [(x, -90), (x, -40), (x, -16)])
+    twy('B2', [(0, 90), (0, 16), (0, -16), (0, -90)])            # crosses the runway
+    twy('C', [(-450, 90), (-450, 170), (-150, 170), (150, 170), (450, 170)])
+    twy('A5', [(-150, 90), (-150, 170)])
+    for x, y in ((-380, 34), (-150, 34), (150, 34), (380, 34), (-380, -34), (380, -34)):
+        add('hold', '', point=ll(x, y))
+    for i, x in enumerate((-300, -225, -150, -75, 0, 75), 1):
+        add('park', f'P{i}', point=ll(x, 205))
+    ground = {'icao': 'LFZZ', 'cycle': '2026-11-06', 'source': 'osm', 'attribution': '© OpenStreetMap contributors, ODbL', 'items': items}
+    runways = [{'id': '09', 'lat': ll(-450, 0)[1], 'lon': ll(-450, 0)[0], 'true': 90}, {'id': '27', 'lat': ll(450, 0)[1], 'lon': ll(450, 0)[0], 'true': 270}]
+    return ground, runways, lat0, lon0
+
+
+_RWY0857_JS = """async ([g, rw]) => { const S = window.__mp.S; S.ctx.aerodb.ground = async icao => icao === 'LFZZ' ? g : null;
+  S.runways = S.runways || new Map(); S.runways.set('LFZZ', rw); return true }"""
+# what the canvas shows, measured on its pixels (the overlay canvas is transparent where nothing is drawn: alpha 255 = drawn, opaque)
+_RWY0857_MEASURE = """() => { const S = window.__mp.S, g = S.ground, cv = S.canvas, cx = cv.getContext('2d'), k = cv.width / cv.clientWidth;
+  const px = (x, y) => { const d = cx.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data; return { r: d[0], g: d[1], b: d[2], a: d[3] } };
+  const st = (g.strips || [])[0]; if (!st) return { strips: 0 };
+  const at = (t, o) => { const dx = st.b.x - st.a.x, dy = st.b.y - st.a.y, l = Math.hypot(dx, dy); return { x: st.a.x + dx * t - dy / l * o, y: st.a.y + dy * t + dx / l * o } };
+  const bp = [.15, .3, .7, .85].flatMap(t => [-1, 1].map(s => px(...Object.values(at(t, s * st.wpx / 4))))), band = bp.map(p => p.a), ink = Math.round(bp.reduce((m, p) => m + (p.r + p.g + p.b) / 3, 0) / bp.length);
+  // the strongest pixel of a taxiway line (the parallel A, drawn from the ground file): the max alpha over a small box around its middle
+  const A = (g.hits || []).find(h => h.pts && h.id === window.__twyA); let twy = 0;
+  if (A) { const m = A.pts[Math.floor(A.pts.length / 2)]; for (let dy = -3; dy <= 3; dy++) for (let dx = -40; dx <= -20; dx++) twy = Math.max(twy, px(m.x + dx, m.y + dy).a) }
+  // the route leg that ends at the aerodrome: purple pixels (blue and red above green) inside the band
+  const pts = S.route.points.map(p => S.toC(+p.lat, +p.lon)), a = pts[0], b = pts[1]; let purple = 0;
+  const ll = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  for (let u = 0; u <= 40; u += .25) { const t = u / ll, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, d = Math.abs((x - st.a.x) * (st.b.y - st.a.y) - (y - st.a.y) * (st.b.x - st.a.x)) / Math.hypot(st.b.x - st.a.x, st.b.y - st.a.y);
+    if (d < st.wpx / 2 - 1) { const p = px(x, y); if (p.a > 200 && p.b > p.g + 40 && p.r > p.g + 40) purple++ } }
+  // the name of the aerodrome, a label of the route (the pass placed it: window.__mapPass, layer routeLabels): the part of its box that lies on the band must still show the name's purple above it
+  const nm = (window.__mapPass || []).find(x => x.layer === 'routeLabels' && x.key === 'LFZZ' && x.r); let onb = 0, namePurple = 0;
+  if (nm) for (let y = Math.floor(nm.r.y0); y <= nm.r.y1; y++) for (let x = Math.floor(nm.r.x0); x <= nm.r.x1; x++) {
+    const d = Math.abs((x - st.a.x) * (st.b.y - st.a.y) - (y - st.a.y) * (st.b.x - st.a.x)) / Math.hypot(st.b.x - st.a.x, st.b.y - st.a.y);
+    if (d < st.wpx / 2 - 1) { onb++; const p = px(x, y); if (p.a > 200 && p.b > p.g + 40 && p.r > p.g + 40) namePurple++ } }
+  // the labels of the taxiways keep their place off the band: rectangle against the band's axis
+  const dx = st.b.x - st.a.x, dy = st.b.y - st.a.y, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
+  const onBand = (g.signs || []).filter(s => s.kind === 'twy').filter(s => { const d = Math.abs((s.x - st.a.x) * nx + (s.y - st.a.y) * ny), ext = Math.abs(nx) * s.w / 2 + Math.abs(ny) * s.h / 2;
+    const t = ((s.x - st.a.x) * dx + (s.y - st.a.y) * dy) / (l * l); return t > -.05 && t < 1.05 && d < st.wpx / 2 + ext }).map(s => s.id);
+  const r = [...g.cache.values()].find(x => x.items), named = r.items.filter(i => i.kind === 'twy' && i.name).map(i => [i.name, g.drawn.get(i.id) === true]);
+  return { strips: g.strips.length, wpx: st.wpx, band: Math.min(...band), ink, twy, purple, nameOnBand: onb, namePurple, onBand, missing: [...new Set(named.filter(n => !n[1]).map(n => n[0]))] } }"""
+
+
+@case('D388', 'SOG-0857: on an aerodrome the RUNWAY is the strongest thing at every zoom the ground shows — a wide opaque band from threshold to threshold, above the taxiways (thin and pale), under the pilot\'s route; no taxiway name on the band, none lost for it',
+      'D', tags=('maps',), designs=('standard',), night=True,
+      rule='the user (SOG-0857): « défaut ergonomique. la piste disparaît sous le contraste des twy. » The ergonomist: the runway is the strongest element at any zoom, drawn ABOVE the taxiways, wider, with the strongest contrast; the taxiways thinner and less contrasted; the route of the pilot and the name of the aerodrome stay above the band; the labels never cover the runway and its number, and a label only drops for lack of room (B2 keeps its sign, off the band)')
+def d388(c):
+    ground, runways, lat0, lon0 = _ground_0857()
+    c.page.add_init_script("(() => { const t = setInterval(() => { if (window.SiaAero && window.SiaAero.pass) { clearInterval(t); (" + _MAP_PASS + ")() } }, 5) })()")
+    c.context.route(re.compile(r'^https://tiles\.openfreemap\.org/styles/'), lambda route, request=None: route.fulfill(status=200, content_type='application/json', body=_basemap_0857(c.tone, ground, runways)))
+    c.open('maps', docs=fdocs(_ground_flight_0857(lat0, lon0)) + [['cache/maps/state.json', {}, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.js(_RWY0857_JS, [ground, runways])
+    c.js("(id) => { window.__twyA = id; return true }", next(i['id'] for i in ground['items'] if i['name'] == 'A'))
+    _ground_at(c, 15, 1800, (lon0, lat0))
+    c.wait(600)
+    r = c.js(_RWY0857_MEASURE)
+    c.eq(r['strips'], 1, 'the runway pair 09/27 gives one band (from threshold to threshold)', what=f'{r}')
+    c.ok(r['wpx'] >= 7, f'{r["wpx"]}', 'the band is at least 7 px wide (a taxiway line is 1.4 px)')
+    c.ok(r['band'] >= 240, f'{r["band"]}', 'the band is opaque (alpha of its pixels, off the axis marks)')
+    c.ok(r['ink'] < 70 if c.tone == 'day' else r['ink'] > 190, f'{r["ink"]}', 'the ink of the band is the strongest against the basemap: near black by day, near white at night (a dark basemap, below)')
+    c.ok(r['twy'] <= 170, f'{r["twy"]}', 'a taxiway line is pale (alpha at most .65) — the runway is stronger than any taxiway')
+    c.ok(r['purple'] > 0, f'{r["purple"]}', 'the route of the flight is drawn ABOVE the band (purple pixels inside it)')
+    c.ok(r['nameOnBand'] > 0, f'{r}', 'the name of the aerodrome overlaps the band here (the case means something)')
+    c.ok(r['namePurple'] > 0, f'{r}', 'the name of the aerodrome is drawn ABOVE the band (its purple shows on it)')
+    c.eq(r['onBand'], [], 'no taxiway name sits on the band', what=f'{r}')
+    c.eq(r['missing'], [], 'every named taxiway of the ground file keeps its name (it drops only for lack of room: there is room here)', what=f'{r}')
+    c.shot(f'D388_runway_{c.width}_{c.tone}.png')
+    c.check_errors()
+
+
+def _basemap_0857(tone, ground, runways):
+    """A basemap like the aeroway layer of a vector basemap: the background (DARK at night: the band must dominate there as by day), an apron and the runway surface in the colours it gives them."""
+    import json as _j
+    bg, apron, rwy = ('#10151b', '#2a3139', '#4a525b') if tone == 'night' else ('#e8eef3', '#d5dbe0', '#bcc3c9')
+    ends = [[r['lon'], r['lat']] for r in runways]
+    box = lambda xs, ys: {'type': 'Feature', 'properties': {}, 'geometry': {'type': 'Polygon', 'coordinates': [[[xs[0], ys[0]], [xs[1], ys[0]], [xs[1], ys[1]], [xs[0], ys[1]], [xs[0], ys[0]]]]}}
+    w = [i['line'] for i in ground['items'] if i['name'] == 'C'][0]
+    rw = box((ends[0][0], ends[1][0]), (ends[0][1] - 0.00014, ends[0][1] + 0.00014))
+    ap = box((w[0][0], w[-1][0]), (w[1][1], w[1][1] + 0.0006))
+    return _j.dumps({'version': 8, 'name': 'test', 'sources': {'ap': {'type': 'geojson', 'data': {'type': 'FeatureCollection', 'features': [ap]}}, 'rw': {'type': 'geojson', 'data': {'type': 'FeatureCollection', 'features': [rw]}}},
+                     'layers': [{'id': 'background', 'type': 'background', 'paint': {'background-color': bg}}, {'id': 'apron', 'type': 'fill', 'source': 'ap', 'paint': {'fill-color': apron}},
+                                {'id': 'runway', 'type': 'fill', 'source': 'rw', 'paint': {'fill-color': rwy}}]})
+
+
+def _ground_flight_0857(lat0, lon0):
+    f = flight()
+    f['route']['dep'] = 'LFZZ'
+    f['route']['text'] = 'LFZZ LUGEN NEPIX LFML'
+    f['route']['points'][0] = {'id': 'LFZZ', 'lat': lat0, 'lon': lon0}
+    return f
+
