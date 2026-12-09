@@ -342,6 +342,9 @@ def build(source, output, legacy, codes, seeds_file=None, all_mode=False, force=
             reviewed=code in seeds['aerodromes'];mode='reviewed_selection'if reviewed else'automatic_candidates'
             cache_ok=ad is not None and ad.get('vac',{}).get('parserVersion')==VERSION and fingerprints({'sources':ad['vac']['sources']})==fingerprints(entries[code]) and ad['vac'].get('extractionMode')==mode
             if reviewed:cache_ok=cache_ok and ad['vac'].get('reviewSha256')==review_digest
+            elif cache_ok:
+                from vac_auto import CIRCUIT_READING
+                cache_ok=ad['vac'].get('circuitReading')==CIRCUIT_READING
             if not cache_ok or force:
                 if reviewed:ad=extract_one(entries[code],seeds,legacy,output/'previews')
                 else:
@@ -354,7 +357,7 @@ def build(source, output, legacy, codes, seeds_file=None, all_mode=False, force=
             save_snapshot(output/f'{code}.json',ad,code,'target')
             stale=any(c.get('status')=='stale_review' for c in ad['vac']['charts'].values())
             feature_count=sum(1 for _ in all_features(ad));unresolved=ad['vac'].get('quality',{}).get('unresolvedMapPages',[])
-            status='stale_review'if stale else'extracted'if reviewed else'automatic'if feature_count else'needs_georeferencing'if unresolved else'text_only'
+            status='stale_review'if stale else'extracted'if reviewed else'automatic'if feature_count or ad['vac'].get('circuits') else'needs_georeferencing'if unresolved else'text_only'
             entries[code].update({'status':status,'name':seeds['aerodromes'].get(code,{}).get('name',code),'file':f'{code}.json',
                 'features':sum(1 for _ in all_features(ad)),'circuits':len(ad['vac']['circuits']),
                 'reviewRequired':True,'issues':ad['vac']['corrections']['stale'],'extractionMode':mode,'parserVersion':VERSION,
