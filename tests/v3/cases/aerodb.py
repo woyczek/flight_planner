@@ -15313,7 +15313,8 @@ def k314(c):
             NR._last.clear()
             NR._last.update(saved[2])
             results_cache.ENABLED = True
-    c.ok("{'data': DATA, 'nat_refresh': True," in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), 'tools/launch.py', 'the launcher gives its jobs the right to read the source again (`nat_refresh` in the context of the jobs); nobody else has it')
+    import re as _re   # the key, not its place in the dict (SOG-0833 put `code_guard` first in the context of the jobs): in the context given to `regen_jobs.Jobs(...)`
+    c.ok(_re.search(r"regen_jobs\.Jobs\(regen_jobs\.REGISTRY, \{[^}]*'nat_refresh': True", (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')) is not None, 'tools/launch.py', 'the launcher gives its jobs the right to read the source again (`nat_refresh` in the context of the jobs); nobody else has it')
 
 
 @case('K325', 'Route engine, SOG-0414: « NATx » is written only for a route followed from its FIRST to its LAST published point; a route whose end (its exit, a Canadian fix) the base cannot place is written point by point, never under its name, and a review says why, with the points that are missing and the North American routes of the message that are not followed (`sections.taken.partial` = { from, to, missing, exit_missing, nar }, `written` = points | name)',
