@@ -117,16 +117,39 @@
       k: r.kept,
       c: r.conflicts
     }), 'ok');
-    // SOG-0875 : le remplacement dit où est l'ancien état (archive datée) et en donne l'export, dans la forme de l'export (reprenable par « Importer »)
-    const when = r.archiveAt ? new Date(r.archiveAt).toLocaleString(document.documentElement.lang || undefined) : '';
+    // SOG-0875 : le remplacement dit où est l'ancien état (archive datée) et en donne l'export, dans la forme de l'export (reprenable par « Importer ») ; la note ne dit que
+    // ce qui est arrivé : les écritures en attente et les conflits seulement s'il y en a, la date dans l'écriture de la langue, l'heure à la minute
+    const lang = (document.documentElement.lang || 'fr').slice(0, 2),
+      loc = {
+        fr: 'fr-FR',
+        en: 'en-GB',
+        de: 'de-DE',
+        es: 'es-ES'
+      } [lang] || 'fr-FR',
+      dayOf = iso => new Date(iso).toLocaleDateString(loc, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }),
+      two = n => String(n).padStart(2, '0'),
+      at = r.archiveAt ? new Date(r.archiveAt) : null,
+      when = at ? c.t(T.momentAt, {
+        d: dayOf(at),
+        h: c.t(T.momentHour, {
+          hh: two(at.getHours()),
+          mm: two(at.getMinutes())
+        })
+      }) : '';
     c.notify(say(T.replaced, {
-      d: day,
-      a: r.added,
-      p: r.pending,
+      d: dayOf(d.at || Date.now()),
+      a: r.added
+    }) + (r.pending ? say(T.replacedPending, {
+      p: r.pending
+    }) : '') + (r.conflicts ? say(T.replacedConflicts, {
       c: r.conflicts
-    }) + (r.archive ? say(T.replacedArchive, {
+    }) : '') + (r.archive ? say(T.replacedArchive, {
       t: when
-    }) : ''), 'ok', r.archive ? {
+    }) : c.t(T.replacedEnd)), 'ok', r.archive ? {
       action: {
         label: c.t(T.archiveExport),
         run: () => exportArchive(c, r.archive)
