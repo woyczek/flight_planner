@@ -209,6 +209,8 @@ The transports:
     parent, otherwise `err.conflict`; a commit that landed on a moved branch (`parent_ids[0]` ≠ parent) says
     `err.conflict` too (the layer pulls, its merge finds its own changes there).
   - `publish` (§ 15.2 of INTEGRATION): one commit per group, base64 for binaries.
+  - `canWrite()` (9 Dec 2026, SOG-0879, for Settings' « Save »; both transports) → `true` / `false` (`null` when the server does not say): may this token write to this repository? One read of
+    the repository (GitHub, `permissions.push` and the `repo` box of a classic token) or of the project (GitLab, role of 30 or more and a writing scope); same token, same host, same errors.
   - `whoami` (31 Oct 2026, for Settings' « Tester », § 10.36: a personal token, or an expiry missing or beyond a year, is warned there) → `{ bot, username,
     scopes, expiresAt }`: `bot` and `username` from `GET …/user` (true for a project or group access token, carried by a bot user); `scopes` and
     `expiresAt` from `GET …/personal_access_tokens/self` (which carries no `bot`, only `user_id`), `null` when that route answers nothing readable (a refusal of it

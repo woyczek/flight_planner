@@ -158,6 +158,12 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    user's projects; the user alone with their own repository needs one), an expiry missing or beyond 365 days, rights beyond the transport's;
    after « Save » the warning is said once the card is drawn again. A failed reading changes nothing of the test or the save (the branch read
    already says its failures). Case A72.
+   **« Save » never stays silent** (SOG-0879, 9 Dec 2026; case A479): the access is saved all the same, then the card checks it once — the branch (`head`) and
+   whether the token may write (`canWrite()` of the transport: GitHub `permissions.push` of the repository and, for a classic token, the `repo` / `public_repo`
+   box of `X-OAuth-Scopes`; GitLab the role on the project, Developer or more, and a writing scope, `api` or `write_repository`). A repository that does not answer
+   (offline, unreachable, or the server's refusal in 160 signs) and a token that only reads (« vous lirez, sans écrire ») are said in the card, in warning colour,
+   and in a floating notification; when all works nothing is added. Limits, told: a fine-grained GitHub token read-only on an account that may write, and a
+   protected branch that refuses Developers, are seen only at the first write, which says it.
 7. **Synchronisation, the sync summary** (an exchange ticked, or something waiting — the card follows the state; no new screen: the
    card both apps' status block leads to is the summary; `settings/sync_summary.js`, `window.SogSyncSummary`; the user, 1 Nov 2026: « je ne
    sais pas quelles fiches appareil sont synchro et lesquelles ne le sont pas, pas plus que les missions »), kept live through `onStatus`:

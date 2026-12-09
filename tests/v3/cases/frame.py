@@ -17032,3 +17032,69 @@ def a482(c):
     c.js("() => new Promise(res => setTimeout(res, 600))")
     c.eq(c.js("() => document.querySelectorAll('[data-help=keepdemo]').length"), 1, 'at the second return still ONE card', what='no duplicate')
     c.check_errors()
+
+
+@case('A479', 'Settings › Access: « Enregistrer » never stays silent when the access it saved does not answer or only reads (SOG-0879): the access is saved all the same, and the card and a notification say it — a repository that does not answer, offline, a token whose role or scopes only read (« vous lirez, sans écrire »); nothing is said when it all works',
+      'A', designs=('standard',), screens=False, night=False, tags=('settings',),
+      rule='SOG-0879 (the ergonomist; Sécurisation reads: tokens): saving still saves, but a non-answering access or a read-only token is SAID (words of the Test button and of the token texts), never a silent success; the check is one read of the branch and one read of the project, same token, same host')
+def a479(c):
+    access_file = 'frame/settings/access.js'
+    mode = {'m': 'ok'}
+    seen = []
+
+    def handler(route):
+        req = route.request
+        hdr = {'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Link, Retry-After', 'Content-Type': 'application/json'}
+        if req.method == 'OPTIONS':
+            return route.fulfill(status=204, headers={**hdr, 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*'})
+        path = req.url.split('?')[0].replace('https://framagit.org', '')
+        seen.append(path)
+        if mode['m'] == 'offline':
+            return route.abort('internetdisconnected')
+        if path.endswith('/repository/branches/main'):
+            if mode['m'] == 'down':
+                return route.fulfill(status=500, headers=hdr, body=json.dumps({'message': 'boom'}))
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'name': 'main', 'commit': {'id': 'c1'}}))
+        if path.endswith('/api/v4/projects/grp%2Fdata'):
+            level = 20 if mode['m'] == 'role' else 40
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'permissions': {'project_access': {'access_level': level}, 'group_access': None}}))
+        if path.endswith('/api/v4/user'):
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'bot': True, 'username': 'project_bot'}))
+        if path.endswith('/personal_access_tokens/self'):
+            scopes = ['read_api'] if mode['m'] == 'scopes' else ['api']
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'scopes': scopes, 'expires_at': '2027-01-01'}))
+        return route.fulfill(status=404, headers=hdr, body='{}')
+    c.context.route(re.compile(r'https://framagit\.org/'), handler)
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())  # a phone: no launcher
+    c.open('settings', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=access] [data-f=repo]')", timeout=20000, what='the Access card')
+    c.js("document.querySelector('[data-card=access]').closest('details')?.setAttribute('open', '')")
+
+    def save(m):
+        mode['m'] = m
+        c.js("() => { const n = document.querySelector('#fNotes'); if (n) n.innerHTML = '' }")
+        c.page.fill('[data-card="access"] [data-f="repo"]', 'https://framagit.org/grp/data')
+        c.page.fill('[data-card="access"] [data-f="token"]', 'glpat-test')
+        c.tap('[data-card="access"] [data-act="access"]')
+        c.until("!!FrameData.github.config()", timeout=15000, what='the access is saved')
+        c.until("!!document.querySelector('.f-note')", timeout=15000, what='the notification after saving')
+        c.wait(2500)
+        return {'msg': norm(c.text('[data-card="access"] [data-msg]')), 'notes': norm(c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')")),
+                'saved': c.js("!!FrameData.github.config()"), 'saved_to': c.js("FrameData.github.config()?.repo")}
+    ok = save('ok')
+    c.eq((ok['saved'], ok['saved_to']), (True, 'grp/data'), 'it works: saved', what='ok saved')
+    c.ok(norm(tx(access_file, 'saveReadOnly', c.lang)) not in ok['msg'] and 'boom' not in ok['msg'], ok, 'it all works: neither « lit sans écrire » nor a refusal in the card', what='ok card')
+    down = save('down')
+    c.ok(down['saved'], down, 'the repository does not answer: the access is saved all the same', what='down saved')
+    want = norm(tx(access_file, 'saveNoAnswer', c.lang).replace('{m}', '').strip())[:24]
+    c.ok(want in down['msg'] and 'boom' in down['msg'], down, 'the card says it does not answer and gives the server\u2019s word', what='down said')
+    c.ok(want in down['notes'], down, 'and so does a notification', what='down note')
+    off = save('offline')
+    c.ok(off['saved'], off, 'offline: saved all the same', what='offline saved')
+    c.ok(norm(tx(access_file, 'saveOffline', c.lang)) in off['msg'], off, 'the card says it was offline', what='offline said')
+    for m, what in (('role', 'the role of the token on the project is below Developer'), ('scopes', 'the token has only a reading scope')):
+        got = save(m)
+        c.ok(got['saved'], got, what + ': saved all the same', what=m + ' saved')
+        c.ok(norm(tx(access_file, 'saveReadOnly', c.lang)) in got['msg'] and norm(tx(access_file, 'saveReadOnly', c.lang)) in got['notes'], got,
+             what + ': « vous lirez, sans écrire » in the card and in a notification', what=m + ' said')
+    c.check_errors()
