@@ -17124,8 +17124,8 @@ def k351(c):
     rows = {row[0]: row for row in r['idx']['rows']}
     c.eq(sorted(rows), ['FMEH', 'LF418', 'LF419', 'LF420', 'LFPG'], 'the light index: the OACI aerodromes AND the heliports of the list (LF418…), under their LIST code; a heliport with no code (openAIP name) has none', what='index')
     c.eq((rows['LF418'][1], rows['LF418'][8], rows['FMEH'][8]), ('LYON CENTRE HOSPITALIER SUD', 'HP', 'HP'), 'the row carries the name and the kind HP', what='row')
-    ag = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
-    c.ok("a.type === 'HP'" in ag and r'[A-Z]{2}\d{3}' in ag, 'aerodb.js', 'the completion (`suggest`) accepts the five-sign list code of a heliport')
+    ag = (ROOT / 'frame' / 'aerodb' / 'suggest.js').read_text(encoding='utf-8')      # the completion lives in suggest.js since 1a9125f37 (it was in aerodb.js when this case was written)
+    c.ok("a.type === 'HP'" in ag and r'[A-Z]{2}\d{3}' in ag, 'suggest.js', 'the completion (`suggest`) accepts the five-sign list code of a heliport')
 
 
 @case('K352', 'AIP of France ENR 5.1 (SOG-0462, lot B): `sia_enr51.parse` reads the page of the SIA eAIP (two table rows per zone: the identification and the usual name, then limits, hours, TYPE OF RESTRICTION = the nature of the danger, authority and penetration conditions) as the AIP writes it, keyed like the AIXM (territory + type + name without spaces); the page is untrusted (size, rows and zones bounded, texts cut, no markup kept); `aero_fetch.enr51` asks ONE page per cycle at a fixed address, writes `zones/fr/enr51_fr_<cycle>.json`, asks nothing when the file of the cycle is there and removes the older one',
