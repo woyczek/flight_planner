@@ -17242,3 +17242,32 @@ def l261(c):
         c.ok(old not in got, got, f'no more « {old} » (the Map does not invent a hand)')
     c.check_errors()
 
+
+@case('L272', 'Données: the line of Procédures says « la base du cycle 2612 a été reconstruite depuis » for the reason `base-changed` (SOG-0862, AeroDB 029f78492), the cycle being the one of the record of the State (`built.cycle`), in four languages', 'L',
+      tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='SOG-0862 (the ergonomist, 9 Dec 2026, word for word: « {État} : la base du cycle {c} a été reconstruite depuis »): `proc/status` says `stale` with `{ code: base-changed, count, expected }` for the eAIP whose SIA base of the same cycle was rebuilt with other positions; the cycle is not in the reason, it is `built.cycle` of the State; without it, the phrase without cycle')
+def l272(c):
+    lang = c.lang
+    _, cur, _, _ = _cycles()
+    setstate = {
+        'proc': {'ok': True, 'cycle': cur.isoformat(), 'states': {
+            'LF': {'state': 'stale', 'reasons': [{'code': 'base-changed', 'count': 3, 'expected': 12}], 'built': {'aerodromes': 12, 'cycle': cur.isoformat()}},
+            'K': {'state': 'stale', 'reasons': [{'code': 'base-changed', 'count': 1, 'expected': 5}]}}},
+        'vfr': {'ok': True, 'cycle': cur.isoformat(), 'state': 'up-to-date', 'reasons': [], 'cached': {'have': 454, 'expected': 454, 'remaining': 0}, 'built': {'total': 454, 'atCycle': 454, 'older': 0, 'unknown': 0}},
+        'aircraft': {'ok': True, 'state': 'up-to-date', 'reasons': [], 'files': {'db': True, 'perf': True}, 'published': 'same'}}
+    _l102_open(c, extra_verbs=['proc/status', 'vfr/status', 'aircraft/status', 'proc/fetch', 'proc/build', 'vfr/fetch', 'vfr/build', 'aircraft/fetch', 'aircraft/build'], setstate=setstate)
+    c.until("!!document.querySelector('details.d-fold [data-fold-why=base-changed]')", timeout=15000, what='the line of Procédures says why')
+    pr = c.js("(e => e ? [e.dataset.foldState, e.dataset.foldWhy || '', e.textContent.replace(/\s+/g, ' ').trim()] : null)(document.querySelector('[data-body] > details.f-group[data-group=proc] .d-fstate'))")
+    todo = _trow('dsTodo', lang, after='    dsTodo:')
+    lf = tx('modules/data/model_sets.js', 'LF', lang, after='export const BULK_NAMES')
+    us = tx('modules/data/model_sets.js', 'K', lang, after='export const BULK_NAMES')
+    name = _name(cur)
+    # literal, per language: the phrase of the ergonomist (French, word for word) and its three translations
+    with_c = {'fr': f'la base du cycle {name} a été reconstruite depuis', 'en': f'the base of cycle {name} has been rebuilt since',
+              'de': f'die Basis des Zyklus {name} wurde seitdem neu aufgebaut', 'es': f'la base del ciclo {name} ha sido reconstruida desde entonces'}[lang]
+    plain = {'fr': 'la base du cycle a été reconstruite depuis', 'en': 'the base of the cycle has been rebuilt since',
+             'de': 'die Basis des Zyklus wurde seitdem neu aufgebaut', 'es': 'la base del ciclo ha sido reconstruida desde entonces'}[lang]
+    c.eq([pr[0], pr[1], norm(pr[2])], ['todo', 'base-changed', norm(todo.replace('{w}', f'{lf} : {with_c} ; {us} : {plain}'))],
+         'Procédures: to do; the State with a record says the cycle of its base (written in clear), the State without one says the phrase without cycle; each under the name of its State, never the code', what='proc line')
+    c.check_errors()
+

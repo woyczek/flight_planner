@@ -12,8 +12,8 @@ const STATES = ['up-to-date', 'stale', 'missing', 'n/a'];
 /** Les codes de raison que la page sait dire, par jeu (liste fermée du contrat) ; un autre code est écarté. */
 const CODES = Object.freeze({
   proc: ['older-than-cycle', 'not-fetched', 'not-built', 'ead-per-aerodrome', 'no-source', 'held-older', 'reader-changed',
-    'base-came'
-  ], // reader-changed, base-came (SOG-0864, AeroDB 463a7e153) : des procédures construites par un lecteur plus ancien ; l'eAIP construite avant l'arrivée de la base SIA du cycle
+    'base-came', 'base-changed'
+  ], // reader-changed, base-came (SOG-0864, AeroDB 463a7e153) : des procédures construites par un lecteur plus ancien ; l'eAIP construite avant l'arrivée de la base SIA du cycle ; base-changed (SOG-0862, AeroDB 029f78492) : l'eAIP dont la base du même cycle a été reconstruite depuis avec d'autres positions
   vfr: ['partial', 'older-than-cycle', 'unknown-cycle', 'no-base', 'not-fetched', 'not-built'],
   aircraft: ['no-db', 'fleet-types-missing']
 });
@@ -68,6 +68,8 @@ export function setStateOf(set, final) {
       n: todo.length,
       reasons: todo.flatMap(x => x.reasons.slice(0, 1).map(q => ({
         ...q,
+        // base-changed ne porte pas son cycle : c'est celui de l'enregistrement de l'État (built.cycle), comme pour base-came (SOG-0862)
+        cycle: q.cycle || (q.code === 'base-changed' ? x.built?.cycle || '' : ''),
         prefix: x.prefix
       }))).slice(0, 6),
       cycle: day(r.cycle),

@@ -620,13 +620,16 @@ const DS_WHY_KEY = Object.freeze({
 });
 /** Une raison d'un verbe d'état du lanceur (`proc/status`, `vfr/status`, `aircraft/status`) en mots : « LF : téléchargé, pas construit », « 28 sur 454 construits » ; '' pour un code que la page ne dit pas. */
 function reasonWord(r) {
-  const row = M.own(TX.ss, r.code === 'older-than-cycle' && !r.cycle ? 'older-count' : r
-    .code); // les points VFR disent combien, les procédures disent quel cycle
+  // les points VFR disent combien, les procédures disent quel cycle ; base-changed dit le cycle de l'État (SOG-0862), la phrase sans cycle quand on ne l'a pas
+  const key = r.code === 'older-than-cycle' && !r.cycle ? 'older-count' : r.code === 'base-changed' && !(r.cycle && S.airac) ?
+    'base-changed-plain' : r.code,
+    row = M.own(TX.ss, key);
   // SOG-0428 : le NOM de l'État (celui de la liste), jamais son code (« LF : … » devient « France : … ») ; le code seul quand aucun nom n'est connu
   return row ? `${r.prefix ? `${M.bulkName(S.d?.byState, r.prefix, li())} : ` : ''}${tt(row, {
     n: r.n,
     of: r.of,
-    cycle: r.cycle ? shortDate(r.cycle) : ''
+    cycle: r.cycle ? shortDate(r.cycle) : '',
+    c: r.code === 'base-changed' && r.cycle && S.airac ? M.cycleName(S.airac, r.cycle) : ''
   })}` : '';
 }
 /** « 14 terrains » : le nombre de terrains lus à la main d'un État et son unité, dans la langue. */
