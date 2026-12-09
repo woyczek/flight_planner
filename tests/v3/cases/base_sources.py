@@ -1501,14 +1501,14 @@ def k95(c):
 
 
 @case('K96', 'roadmap/priorities: organisation/PRIORITES.json read and replaced by the launcher (no organisation folder said, bad entries refused in a block, a hostile file filtered, atomic write)', 'K',
-      static=True, rule='SOG-0066: the user priorities are written by the launcher, 500 entries at most, ids SOG-nnnn, milestones of frame/help/roadmap.json, integer ranks; a file read is untrusted (10.36)')
+      static=True, rule='SOG-0066: the user priorities are written by the launcher, 5000 entries at most (SOG-0870, it was 500), ids SOG-nnnn, milestones of frame/help/roadmap.json, integer ranks; a file read is untrusted (10.36)')
 def k96(c):
     RJ, BS, AF, DS = _mods()
     fn, check = RJ.REGISTRY[('roadmap', 'priorities')]
     mod = types.SimpleNamespace(**fn.__globals__)
     ok_set = {'action': 'set', 'items': {'SOG-0001': {'rank': 1}}}
     for bad in (None, 'x', {}, {'action': 'x'}, {'action': 'get', 'items': {}}, {'action': 'set'}, {'action': 'set', 'items': []}, {'action': 'set', 'items': {'SOG-0001': 5}},
-                {'action': 'set', 'items': {'x' * 30: {'rank': 1}}}, {'action': 'set', 'items': {f'SOG-{n:04d}': {'rank': 1} for n in range(501)}}, {'action': 'get', 'path': 'C:/x'}):
+                {'action': 'set', 'items': {'x' * 30: {'rank': 1}}}, {'action': 'set', 'items': {f'SOG-{n:04d}': {'rank': 1} for n in range(5001)}}, {'action': 'get', 'path': 'C:/x'}):
         c.ok(check(bad) is None, repr(bad)[:60], f'roadmap/priorities refuses {repr(bad)[:50]}')
     c.eq((check({'action': 'get'}), check(ok_set)), ({'action': 'get'}, ok_set), 'the two good shapes pass', what='check')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -1560,8 +1560,8 @@ def k96(c):
         r = run(action='get')
         c.eq((r['items'], r['dropped'], r['updated']), ({'SOG-0001': {'rank': 1}, 'SOG-0002': {'rank': 2}, 'SOG-0006': {'rank': 3}}, 5, ''),
              'a hostile file is filtered: bad ids, ranks and shapes dropped, an unknown milestone removed (the rank stays), extra keys ignored, a long date ignored', what='hostile')
-        f.write_text(json.dumps({'schema': 'sog-priorities/1', 'items': {f'SOG-{n:04d}': {'rank': n + 1} for n in range(900)}}), encoding='utf-8')
-        c.eq(len(run(action='get')['items']), 500, 'at most 500 entries are read', what='cap')
+        f.write_text(json.dumps({'schema': 'sog-priorities/1', 'items': {f'SOG-{n:04d}': {'rank': n + 1} for n in range(9000)}}), encoding='utf-8')
+        c.eq(len(run(action='get')['items']), 5000, 'at most 5000 entries are read (SOG-0870: it was 500)', what='cap')
 
 
 @case('K470', 'roadmap_build reports: a key with a trailing newline and a fiche in non-ASCII digits are dropped, a valid entry stays', 'K',
