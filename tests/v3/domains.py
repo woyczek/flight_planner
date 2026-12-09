@@ -429,6 +429,7 @@ RULES = [
     ('frame/aerodb/suggest.js', ['K126', 'K1568'], 'the completion of an aerodrome input: one list per zone, a late or failed zone asked again, the answer with the zones read and its state'),
     ('tools/regen/scoop.py', ['K1600', 'I80'], 'SOG-0849 lot 1: the reader of the national order (ONO FDF) in the isolated PDF child, the annex found by its header, the white list, the result at the workstation'),
     ('frame/aerodb/scoop.js', ['K1601', 'I65'], 'SOG-0849 lot 1: scoopZones() cleans the file of the workstation again (known fields, closed zones, bounds)'),
+    ('frame/aerodb/overrides.js', ['K1602', 'K1603', 'I65'], 'SOG-0882: the manual corrections of the aircraft-type base (references/aircraft_overrides.json): bounds at the read and at the write, entry-wise merge, applied or pending'),
     ('frame/aerodb/publication.js', ['K76', 'K129', 'K1599', 'I65'], 'SOG-0874: the computation of publication() (what is published, without loading the base), moved out of aerodb.js to lower it; no change of behaviour'),
     ('frame/aerodb/chart_state.js', ['K163', 'K1579', 'I65'], 'SOG-0855: the chart state of an aerodrome (none only on a complete published list); approachSummary moved here to lower aerodb.js'),
     ('tools/aero_chart_local.py', ['K1575', 'K1576', 'K1578'], 'SOG-0855: the circuit rows of a VAC, the published list of the eAIP read from the disk'),

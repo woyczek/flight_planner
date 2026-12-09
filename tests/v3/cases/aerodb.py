@@ -29875,3 +29875,155 @@ def k1601(c):
     c.eq((r['absent'], r['big'], r['damaged'], r['alien'], r['lan'], r['none'], r['failed']),
          ({'ok': False, 'reason': 'absent'}, {'ok': False, 'reason': 'too-large'}, {'ok': False, 'reason': 'invalid'}, {'ok': False, 'reason': 'invalid'}, {'ok': False, 'reason': 'no-launcher'}, {'ok': False, 'reason': 'no-launcher'}, {'ok': False, 'reason': 'no-launcher'}),
          'no file, a file too big, a damaged file, another schema, a paired device (lan), no launcher, a failed job: each says why, none throws', what='refusals')
+
+
+@case('K1602', "SOG-0882: aerodb.overrides() — the manual corrections of the aircraft-type base (references/aircraft_overrides.json): the file is cleaned at the READ (known fields, closed lists, bounds, the rejected counted, unknown keys never kept) and CHECKED at the write; "
+      "the file written is the one update_aircraft_db.py reads (__aliases, __records) plus __by, extras of a record kept; the three-way merge keeps what two pilots each added; « changed » when the revision the screen shows is no longer the current one; each entry says applied or pending",
+      'K', tags=('aerodb',), phone=False,
+      rule='SOG-0882 (the ergonomist, 9 Dec 2026): « Le fichier est lu par tous : les valeurs sont bornées à la lecture et à l\'écriture. » « by/at dans le fichier, affichés comme une indication, bornés. » Invented codes only.')
+def k1602(c):
+    import json
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/frame/aerodb/overrides.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      const O = window.AeroDBOverrides, out = {};
+      // ---- the read: a hostile file
+      const many = {}; for (let i = 0; i < 260; i++) many['N' + i] = 'ZZ01';
+      const long30 = 'X'.repeat(30);
+      const hostile = JSON.parse('{"__aliases": {"__proto__": "ZZ01", "toucan": "c172", "ZZ01": "ZZ01", "A": "ZZ01", "' + long30 + '": "ZZ01", "LONGCODE": "ABCDEFGHIJ", "Good-Name": 7},'
+        + ' "__records": {"zz01": {"model": "Planeur  Exemple", "wtc": "l", "wing_position": "HIGH", "description": "g1a", "engines": 2, "source": "main", "evil": "x", "alternative_names": ["A", "B"]},'
+        + ' "DR40": {"wtc": "X", "model": "<b>", "description": "toolong"}, "C": {"model": "x"}, "__proto__": {"model": "x"}, "ZZ02": "text"},'
+        + ' "__by": {"a:TOUCAN": {"by": "abc", "at": "2026-12-03"}, "r:ZZ01": {"by": "ABCDEFGH", "at": "3 dec"}}, "extra": {"big": 1}, "__proto__x": 1}');
+      const v = O.clean(hostile);
+      out.aliases = v.aliases.map(a => [a.name, a.code, a.by, a.at]);
+      out.records = v.records.map(x => [x.code, JSON.stringify(x.fields), JSON.stringify(x.extra), x.by, x.at]);
+      out.rejected = v.rejected;
+      out.manyCount = O.clean({ __aliases: many }).aliases.length;
+      out.empty = JSON.stringify(O.clean(null)) + JSON.stringify(O.clean([1])) + JSON.stringify(O.clean({ __aliases: [1] }));
+      // ---- the write check
+      const k = x => { const r = O.check(x); return r.ok ? ['ok', JSON.stringify(r.clean)] : [r.field, r.reason]; };
+      out.check = [k({ alias: { name: 'toucan', code: 'c172' } }), k({ alias: { name: '', code: 'C172' } }), k({ alias: { name: 'x'.repeat(25), code: 'C172' } }), k({ alias: { name: 'A', code: 'A' } }),
+        k({ alias: { name: 'A', code: 'Z' } }), k({ alias: { name: 'a-b', code: 'c-172' } }), k({ record: { code: 'ZZ01', fields: { wtc: 'x' } } }), k({ record: { code: 'ZZ01', fields: { wtc: 'm', model: ' Planeur  Exemple ', wing_position: 'High', description: 'l1p' } } }),
+        k({ record: { code: 'ZZ01', fields: { model: '<script>' } } }), k({ record: { code: 'ZZ01', fields: { description: 'L1' } } }), k({ record: { code: 'ZZ01', fields: { wing_position: 'unknown' } } }),
+        k({ record: { code: 'ZZ01', fields: { model: '', wtc: null } } }), k({ record: { code: 'Z', fields: { wtc: 'L' } } }), k({ record: { code: 'ZZ01', fields: { model: 'x'.repeat(81) } } }), k({}), k(null), k({ alias: { name: 'ab', code: 'z' } }), k({ alias: { name: 'ab', code: 'a-b' } })];
+      // ---- build and read again: the same view; the file for the launcher
+      const view = { aliases: [{ name: 'TOUCAN', code: 'C172', by: 'ABC', at: '2026-12-03' }, { name: 'MOUETTE', code: 'DR40', by: '', at: '' }],
+        records: [{ code: 'ZZ01', fields: { model: 'Planeur Exemple', wtc: 'L' }, extra: { engines: 0, source: 'main' }, by: 'DEF', at: '2026-12-02' }] };
+      const doc = O.build(view);
+      out.build = [JSON.stringify(doc), JSON.stringify(O.clean(doc).aliases.map(a => a.name + a.code + a.by + a.at)), JSON.stringify(O.clean(doc).records[0].extra), JSON.stringify(Object.keys(doc.__records.ZZ01))];
+      // ---- the three-way merge
+      const base = { __aliases: { A1: 'ZZ01', A2: 'ZZ01', A3: 'ZZ01' }, __records: {}, __by: {} };
+      const m1 = O.merge(base, { __aliases: { A1: 'ZZ01', A2: 'ZZ01', A3: 'ZZ01', L1: 'DR40' }, __records: {}, __by: {} }, { __aliases: { A1: 'ZZ01', A2: 'ZZ01', A3: 'ZZ01', R1: 'DR40' }, __records: {}, __by: {} });
+      out.mergeAdd = [Object.keys(m1.value.__aliases).join(), m1.lost];
+      const m2 = O.merge(base, { __aliases: { A1: 'ZZ01', A3: 'ZZ01' }, __records: {}, __by: {} }, { __aliases: { A1: 'ZZ01', A2: 'ZZ01', A3: 'DR40' }, __records: {}, __by: {} });
+      out.mergeDel = [JSON.stringify(m2.value.__aliases), m2.lost];
+      const m3 = O.merge(base, { __aliases: { A1: 'MIR2', A2: 'ZZ01', A3: 'ZZ01' }, __records: {}, __by: {} }, { __aliases: { A1: 'RFAL', A2: 'ZZ01', A3: 'ZZ01' }, __records: {}, __by: {} });
+      out.mergeBoth = [m3.value.__aliases.A1, JSON.stringify(m3.lost)];
+      out.mergeNoBase = JSON.stringify(O.merge(null, { __aliases: { A: 'ZZ01' } }, { __aliases: { B: 'ZZ01' } }).value.__aliases);
+      // ---- the module over a fake reader
+      const files = {}; let rev = 0; const puts = [];
+      const ctx = { read: async path => files[path] ? { value: files[path].value, text: JSON.stringify(files[path].value), rev: 'r' + files[path].rev } : null,
+        put: async (path, value) => { puts.push(path); files[path] = { value: JSON.parse(JSON.stringify(value)), rev: ++rev }; },
+        aircraft: async () => ({ canonical: x => ({ TOUCAN: 'C172' }[x] || x), record: c => ({ ZZ01: { model: 'Planeur Exemple', wtc: 'L' }, C172: { model: 'Cessna 172' } }[c] || null) }),
+        now: () => Date.UTC(2026, 11, 9, 12) };
+      const o = O.create(ctx);
+      const first = await o.read();
+      out.first = [first.ok, first.exists, first.aliases.length, first.pending];
+      const a1 = await o.setAlias({ name: 'toucan', code: 'c172', by: 'abc' });
+      const a2 = await o.setAlias({ name: 'MOUETTE', code: 'ZZ01', by: 'abc' });
+      out.set = [a1.ok, a2.ok, puts.length, puts[0], JSON.stringify(files['references/aircraft_overrides.json'].value)];
+      out.states = a2.view.aliases.map(a => a.name + ':' + a.state).join() + ' pending=' + a2.view.pending;
+      const rec = await o.setRecord({ code: 'zz01', fields: { wtc: 'L', model: 'Planeur Exemple' }, by: 'def' });
+      const rec2 = await o.setRecord({ code: 'zz01', fields: { wtc: 'M' }, by: 'def' });
+      out.recStates = [rec.view.records[0].state, rec2.view.records[0].state, JSON.stringify(rec2.view.records[0].fields)];
+      const stale = rec2.view.rev;
+      await o.setAlias({ name: 'PELICAN', code: 'ZZ01' });
+      const changed = await o.removeAlias('MOUETTE', { expect: stale });
+      out.changed = [changed.ok, changed.reason, changed.view.aliases.map(a => a.name).join(), puts.length];
+      const ok = await o.removeAlias('MOUETTE', { expect: changed.view.rev });
+      out.removed = [ok.ok, ok.view.aliases.map(a => a.name).join()];
+      out.refused = [(await o.setAlias({ name: 'A', code: 'A' })).reason, (await o.setRecord({ code: 'ZZ01', fields: {} })).reason, puts.length];
+      const rm = await o.removeRecord('ZZ01');
+      out.noRecord = rm.view.records.length;
+      out.lookup = [JSON.stringify(await o.lookup('toucan')), JSON.stringify(await o.lookup('zz01')), await o.lookup('NOPE')];
+      out.readOnly = (await O.create({ ...ctx, put: undefined }).setAlias({ name: 'AA', code: 'BB' })).reason;
+      const full = {}; for (let i = 0; i < 200; i++) full['N' + i] = 'ZZ01';
+      files['references/aircraft_overrides.json'] = { value: { __aliases: full }, rev: 99 };
+      out.tooMany = (await o.setAlias({ name: 'ONEMORE', code: 'ZZ01' })).reason;
+      out.replace = (await o.setAlias({ name: 'N5', code: 'DR40' })).ok;
+      files['references/aircraft_overrides.json'] = { value: 'x'.repeat(300000), rev: 100 };
+      out.big = (await o.read()).reason;
+      files['references/aircraft_overrides.json'] = { value: [1, 2], rev: 101 };
+      out.invalid = (await o.read()).reason;
+      // ---- the wiring: aerodb.overrides() and the declaration of the writes
+      const written = [], reader = { read: async () => null, list: async () => [], watch: () => () => {}, put: async (p, v) => { written.push([p, JSON.stringify(v)]); } };
+      const db = AeroDB.create({ reader, lnmperf: false });
+      const api = await db.overrides();
+      const w = await api.setAlias({ name: 'toucan', code: 'c172', by: 'xyz' });
+      out.wired = [Object.keys(api).sort().join(), w.ok, written.length, written[0] && written[0][0], written[0] && written[0][1]];
+      const decl = AeroDB.declaration(), wr = decl.writes.find(x => x.prefix === 'references/aircraft_overrides.json');
+      out.decl = [!!wr, typeof wr?.merge, decl.reads.some(x => x.prefix === 'references/'),
+        wr && JSON.stringify(wr.merge({ __aliases: {} }, { __aliases: { A: 'ZZ01' } }, { __aliases: { B: 'ZZ01' } }).value.__aliases)];
+      return out;
+    }""")
+    c.eq(r['aliases'], [['PROTO', 'ZZ01', '', ''], ['TOUCAN', 'C172', 'ABC', '2026-12-03']],
+         'the read keeps a name and a code made of letters and digits (normalised like normalize_key: « __proto__ » becomes the harmless name PROTO), refuses a name of one sign or over 24, a name equal to its code, a code of nine signs, a value that is not text; the author is a trigram and the day a date, else empty', what='aliases')
+    c.eq(r['records'], [['PROTO', '{"model":"x"}', '{}', '', ''],
+                        ['ZZ01', '{"model":"Planeur Exemple","description":"G1A","wtc":"L","wing_position":"high"}', '{"engines":2,"source":"main","evil":"x","alternative_names":["A","B"]}', '', '']],
+         'a record keeps its four fields when they follow their rule (wtc L/M/H/J, wing from the closed list, class of 3 signs, a model without < >), the other fields as extras when they are within their bounds, a bad field is dropped, a record left with nothing is dropped, a code of one sign or a record that is not an object is refused', what='records')
+    c.eq(r['rejected'], 11, 'what the read set aside is counted (names, codes, values, fields)', what='rejected')
+    c.eq(r['manyCount'], 200, 'at most 200 aliases are read', what='many')
+    c.eq(r['empty'], '{"aliases":[],"records":[],"rejected":0}' * 3, 'null, an array or a list in place of the objects: nothing, no throw', what='empty')
+    c.eq(r['check'], [['ok', '{"name":"TOUCAN","code":"C172"}'], ['name', 'name'], ['name', 'name'], ['name', 'name'], ['name', 'name'], ['ok', '{"name":"AB","code":"C172"}'], ['wtc', 'choice'],
+                      ['ok', '{"code":"ZZ01","fields":{"model":"Planeur Exemple","description":"L1P","wtc":"M","wing_position":"high"}}'], ['model', 'text'], ['description', 'format'], ['wing_position', 'choice'],
+                      [None, 'empty'], ['code', 'code'], ['model', 'text'], [None, 'empty'], [None, 'empty'], ['code', 'code'], ['code', 'same']],
+         'the check before a write, with the field and the reason of each refusal (name, code, text, format, choice, empty); a name and a code are normalised, a choice is read in any case, a value that is not text or too long is refused, « unknown » is not a wing', what='check')
+    c.eq(r['build'], ['{"__aliases":{"TOUCAN":"C172","MOUETTE":"DR40"},"__records":{"ZZ01":{"engines":0,"source":"main","model":"Planeur Exemple","wtc":"L"}},"__by":{"a:TOUCAN":{"by":"ABC","at":"2026-12-03"},"r:ZZ01":{"by":"DEF","at":"2026-12-02"}}}',
+                      '["MOUETTEDR40","TOUCANC172ABC2026-12-03"]', '{"engines":0,"source":"main"}', '["engines","source","model","wtc"]'],
+         'the file written is { __aliases, __records, __by }: the patch of a record holds ONLY fields of the base (the author and the day are in __by, never in the patch the launcher copies into the base); the extras of a record come back through a read', what='build')
+    c.eq((r['mergeAdd'], r['mergeDel'], r['mergeBoth'], r['mergeNoBase']),
+         (['A1,A2,A3,L1,R1', None], ['{"A1":"ZZ01","A3":"DR40"}', None], ['MIR2', '{"__aliases":{"A1":"RFAL"}}'], '{"A":"ZZ01","B":"ZZ01"}'),
+         'the three-way merge works ENTRY by entry: what two pilots each added stays (even without a base), a deletion of one side wins over an unchanged entry, a change of the other side wins over a deletion nobody made, both changed: the local one wins and the other is kept as lost', what='merge')
+    c.eq((r['first'], r['set'][:4], r['states'], r['recStates']),
+         ([True, False, 0, 0], [True, True, 2, 'references/aircraft_overrides.json'], 'MOUETTE:pending,TOUCAN:applied pending=1', ['applied', 'pending', '{"wtc":"M"}']),
+         'no file: an empty view; each write is ONE put of references/aircraft_overrides.json; each entry says « applied » (the base already carries it) or « pending » (it waits for the next update of the base), the view counts the pending ones; a record is rewritten with the fields given', what='module')
+    c.eq(r['set'][4], '{"__aliases":{"TOUCAN":"C172","MOUETTE":"ZZ01"},"__records":{},"__by":{"a:TOUCAN":{"by":"ABC","at":"2026-12-09"},"a:MOUETTE":{"by":"ABC","at":"2026-12-09"}}}', 'the document written, the author and the day in __by', what='document')
+    c.eq((r['changed'], r['removed'], r['refused'], r['noRecord']), ([False, 'changed', 'MOUETTE,PELICAN,TOUCAN', 5], [True, 'PELICAN,TOUCAN'], ['name', 'empty', 6], 0),
+         'a write whose `expect` is no longer the revision of the file is refused (« changed ») with the fresh view and writes nothing; with the current one it goes; a refused input writes nothing; a record is removed', what='expect')
+    c.eq((r['lookup'], r['readOnly'], r['tooMany'], r['replace'], r['big'], r['invalid']),
+         (['{"code":"C172","model":"Cessna 172"}', '{"code":"ZZ01","model":"Planeur Exemple"}', None], 'read-only', 'too-many', True, 'too-large', 'invalid'),
+         'lookup resolves a name of use to the type of the base; without a writing reader: read-only; 200 aliases are the cap (replacing one is not adding); a file over 256 kB or not an object says so', what='refusals')
+    c.eq((r['wired'][:4], json.loads(r['wired'][4])), (['check,lookup,read,removeAlias,removeRecord,setAlias,setRecord', True, 1, 'references/aircraft_overrides.json'],
+                                                       {'__aliases': {'TOUCAN': 'C172'}, '__records': {}, '__by': {'a:TOUCAN': {'by': 'XYZ', 'at': r['wired'][5] if len(r['wired']) > 5 else json.loads(r['wired'][4])['__by']['a:TOUCAN']['at']}}}),
+         'aerodb.overrides() writes through the reader of aerodb', what='wired')
+    c.eq(r['decl'], [True, 'function', True, '{"A":"ZZ01","B":"ZZ01"}'], 'the declaration of aerodb lists the file among its writes with the entry-wise merge, and still reads references/', what='declaration')
+
+
+@case('K1603', "SOG-0882: aerodb.overrides() through the REAL data layer (FrameData with a reference source): the file of the data repository is read, a write goes to the queue of the layer (the declaration lets aerodb write that one file), and the next read shows the entry as written, "
+      "beside the ones already there", 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0882 (the ergonomist, 9 Dec 2026): « Puis l\'écran écrit les deux clés dans le dépôt des données (data/references/, écriture avec sha, comme les fiches). » Invented codes only.')
+def k1603(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/lnmperf.html', wait_until='load')
+    r = c.js("""async () => {
+      const FD = window.FrameData, J = JSON.stringify;
+      await FD.reset();
+      const files = { 'references/aircraft_overrides.json': J({ __aliases: { MOUETTE: 'DR40' }, __records: {}, __by: { 'a:MOUETTE': { by: 'DEF', at: '2026-11-28' } } }) };
+      const repo = { id: 'refs', kind: 'remote', async head() { return 'h'; }, async tree() { return Object.fromEntries(Object.entries(files).map(([p, t]) => [p, 'r:' + t])); }, async read(p, rev) { return rev.slice(2); } };
+      FD.configure({ transport: FD.transports.local(), references: repo });
+      const db = AeroDB.create({ reader: FD.adapter(AeroDB.declaration()), lnmperf: false, now: () => Date.UTC(2026, 11, 9) });
+      const o = await db.overrides();
+      const out = {};
+      const before = await o.read();
+      out.before = [before.ok, before.exists, before.aliases.map(a => a.name + '>' + a.code + ' ' + a.by + ' ' + a.at).join()];
+      const w = await o.setAlias({ name: 'toucan', code: 'c172', by: 'abc', expect: before.rev });
+      out.write = [w.ok, w.reason || '', w.view && w.view.aliases.map(a => a.name).join()];
+      const after = await o.read();
+      out.after = [after.aliases.map(a => a.name + '>' + a.code).join(), after.aliases.every(a => a.state === 'pending')];
+      const queued = (await FD.status()).pending;
+      out.queued = typeof queued === 'number' ? queued : J(queued);
+      return out;
+    }""")
+    c.eq(r['before'], [True, True, 'MOUETTE>DR40 DEF 2026-11-28'], 'the file of the data repository is read through the layer', what='before')
+    c.eq(r['write'], [True, '', 'MOUETTE,TOUCAN'], 'a write with the revision the screen shows goes, and the view has both entries', what='write')
+    c.eq(r['after'], ['MOUETTE>DR40,TOUCAN>C172', True], 'the next read gives the written file (the queue of the layer is the truth until the synchronisation), each entry pending while no base carries it', what='after')
+    c.eq(r['queued'], 1, 'the write waits in the queue of the layer for the synchronisation (one document)', what='queued')
