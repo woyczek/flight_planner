@@ -3181,3 +3181,17 @@ def k1606(c):
             f.write(raw)
         c.eq(M.measure(forged), ({'schema': 1, 'error': 'not-a-package'}, 3), 'a zip whose end record declares a central directory of 2 GB is refused before it is opened', what='directory')
         c.eq(M._directory_ok(z), True, 'the invented zip itself is within the bound', what='directory ok')
+        # a zip64 record + its locator before an end record that is NOT saturated and says « 1 entry »: zipfile takes the record every time, so the bound reads it too (red before: accepted)
+        good = open(z, 'rb').read()
+        at = good.rfind(b'PK')
+        cd_size, cd_offset = struct.unpack('<II', good[at + 12:at + 20])
+
+        def with_zip64(declared):
+            rec = b'PK' + struct.pack('<QHHIIQQQQ', 44, 45, 45, 0, 0, 10, 10, declared, cd_offset)
+            loc = b'PK' + struct.pack('<IQI', 0, at, 1)
+            return good[:at] + rec + loc + good[at:]
+        for name, declared, want in (('zip64-big.zip', 73_400_320, False), ('zip64-ok.zip', cd_size, True)):
+            path = os.path.join(td, name)
+            with open(path, 'wb') as f:
+                f.write(with_zip64(declared))
+            c.eq(M._directory_ok(path), want, 'a zip64 record announcing %d bytes of directory under a plain end record: %s' % (declared, 'refused' if not want else 'accepted'), what=name)
