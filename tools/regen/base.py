@@ -19,7 +19,7 @@ ni jeton, ni paramètre, ni fichier de départ). La page fait UN seul POST /__se
 par POST /__setup/regen/job/put { job, token, zone, files } (regen_jobs.Jobs.put : 409 / 403 / 400 / 413, la route n'écrit rien) ; le verbe la reçoit par
 job.take(zone, timeout). L'adresse du lanceur : launcher_origin().
 
-État lisible par la page (GET regen/job?id=) : job.data['zones'] = { zone: { state ('waiting' | 'building' | 'built' | 'failed' | 'cancelled'), done?, total?
+État lisible par la page (GET regen/job?id=) : job.data['zones'] = { zone: { state ('waiting' | 'building' | 'built' | 'failed' | 'stopped' | 'cancelled'), done?, total?
 (sources lues / à lire de CETTE zone, seulement quand le constructeur en donne un compte propre), error (code), message?, commit?, warning?, files?, seconds? } },
 job.data['inputs'] = { done, total } (les sources de toute la construction, une fois), step « N zones sur M », done / total en zones.
 Résultat : { ok, builtWith: { sia | nats | enaire | airnav: cycle | null }, previous: [{ source, cycle, current }], siaFrom: { new: [noms], legacy: [noms] }, cycle, cycles: { <zone construite>: cycle | null }, folders: { <zone>: cycle écrit }, current, stale, blocking: [{ zone, source, cycle }],
@@ -27,8 +27,9 @@ sources: { sia | nats | enaire: { cycle, current, stale } }, builtOn, built: [zo
 seconds, reason? } ; cycles : le cycle de la source datée de la zone (fr : SIA, gb : NATS, es : ENAIRE ; tools/aero_cycles.py), null pour une zone sans source
 datée (jamais « dépassée », construite le builtOn) ; folders : le cycle sous lequel elle est écrite (le sien, sinon le cycle en vigueur) ; cycle : celui des
 fichiers du SIA, que la page vérifie ; current : le cycle AIRAC en vigueur ; blocking : les zones construites d'une source d'un cycle passé (construites quand
-même, dit) ; stale : il y en a ; reason : 'partial', 'failed',
-'cancelled' ; refus du travail (ok: False) : 'no-browser', 'no-input' ; `excluded: [{ source, why: 'local-only', message }]` (SOG-0162 refusé : « ça empêche de reconstruire ») : xplane et eurocontrol dans personal sont ÉCARTÉS et dits (ils ne sont jamais construits dans la base commitée), la construction des autres sources a lieu ; avant, refus 'xplane-in-page' (le dossier d'X-Plane est une poignée gardée
+même, dit) ; stale : il y en a ; reason : 'partial', 'failed', 'stopped',
+'cancelled' ; stopped? : { why, zones } (SOG-0837 : ce qui a arrêté TOUTE la construction — 'page-error', 'browser-failed', 'browser-exited', 'timeout' — et les zones qu'elle n'a pas traitées : état 'stopped', ni
+« failed » ni gardées « en échec » au poste, elles restent à reconstruire ; `failed` ne porte que les zones dont CETTE zone a échoué ; le texte de l'erreur de la page n'est que dans le journal du travail) ; refus du travail (ok: False) : 'no-browser', 'no-input' ; `excluded: [{ source, why: 'local-only', message }]` (SOG-0162 refusé : « ça empêche de reconstruire ») : xplane et eurocontrol dans personal sont ÉCARTÉS et dits (ils ne sont jamais construits dans la base commitée), la construction des autres sources a lieu ; avant, refus 'xplane-in-page' (le dossier d'X-Plane est une poignée gardée
 par la page, ce travail reste dans la page), 'failed' (adresse du lanceur inconnue, ou lanceur sans job.offer). Codes d'une zone : 'browser-failed', 'browser-exited',
 'timeout', 'page-error', 'invalid-output', 'write-failed', 'cancelled'.
 Crochets des essais (ctx, jamais posés par le lanceur) : 'browser' (chemin absolu, ou liste de chemins absolus : un faux navigateur et son script), 'origin',
@@ -731,7 +732,7 @@ def build(job, args, ctx):
         job.log('plafond de lecture du cadre illisible (frame/store/transport_git.js) : alerte de taille des fichiers publiés non faite')
 
     def publish_progress():
-        done = sum(1 for s in st.values() if s['state'] in ('built', 'failed', 'cancelled'))
+        done = sum(1 for s in st.values() if s['state'] in ('built', 'failed', 'stopped', 'cancelled'))
         job.data['zones'] = {z: dict(st[z]) for z in zones}     # une copie
         job.step(f'{done} zones sur {len(zones)}', done, len(zones), 'zones')
 
@@ -771,6 +772,7 @@ def build(job, args, ctx):
     z0 = time.time()
     profile = tempfile.mkdtemp(prefix='sog-base-')
     proc, errs, fatal, up = None, {}, [], threading.Event()
+    halt = ''      # SOG-0837 : ce qui a arrêté TOUTE la construction ('' : rien) ; les zones non traitées sont « stopped », jamais « failed »
     with lock:
         publish_progress()    # la liste, toutes les zones « en attente »
     try:
@@ -781,7 +783,9 @@ def build(job, args, ctx):
                 job.track(proc)      # déclaré : un travail libéré (SOG-0245) arrête le navigateur
         except (OSError, ValueError) as e:
             for z in zones:
-                update(z, state='failed', error='browser-failed', message=str(e)[:200])
+                update(z, state='stopped', error='browser-failed')
+            halt = 'browser-failed'
+            job.log(f'construction arrêtée (browser-failed) : {str(e)[:200]}')
             proc = None
         if proc:
             def read():
@@ -835,8 +839,13 @@ def build(job, args, ctx):
                             why = 'browser-exited'
                     if got is None:
                         if why:
+                            # SOG-0837 : un arrêt qui touche toute la construction (la page, le navigateur, le délai) ne fait pas échouer les pays que la construction n'a pas atteints : « stopped »,
+                            # sans le texte de l'erreur (il est dans le journal du travail) ; seul le pays dont CETTE zone a échoué (errs, plus haut) est « failed »
                             for r in remaining:
-                                update(r, state='cancelled' if why == 'cancelled' else 'failed', error=why, message=fatal[0] if fatal else '', seconds=round(time.time() - z0, 1))
+                                update(r, state='cancelled' if why == 'cancelled' else 'stopped', error=why, seconds=round(time.time() - z0, 1))
+                            if why != 'cancelled':
+                                halt = why
+                                job.log(f'construction arrêtée ({why}) : {len(remaining)} zone(s) non traitée(s), à reconstruire' + (f' ; {fatal[0]}' if fatal and why != 'page-error' else ''))
                             remaining = []
                         continue
                 remaining.pop(0)
@@ -878,8 +887,12 @@ def build(job, args, ctx):
            'big': [b for z in built for b in st[z].get('big', [])], 'readCap': cap,
            'commits': [{'zone': z, 'commit': st[z].get('commit')} for z in built], 'zones': {z: dict(st[z]) for z in zones},
            'instances': 1, 'seconds': round(time.time() - t0, 1)}
+    if halt:
+        res['stopped'] = {'why': halt, 'zones': [z for z in zones if st[z]['state'] == 'stopped']}
     if job.cancelled():
         res['reason'] = 'cancelled'
+    elif halt:
+        res['reason'] = 'stopped'
     elif not res['ok']:
         res['reason'] = 'failed' if not built else 'partial'
     return res

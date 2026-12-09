@@ -3560,15 +3560,21 @@ def k46(c):
         _d5_modes(fake, {'gb': 'exit'})
         view = _D5Run(RJ, data, fake, {'zones': zones}).wait()
         c.eq({z: (v['state'], v.get('error')) for z, v in view['zones'].items()},
-             {'be': ('built', None), 'ch': ('built', None), 'gb': ('failed', 'browser-exited'), 'ie': ('failed', 'browser-exited'), 'nl': ('failed', 'browser-exited')},
-             'the browser leaves after two zones: they are built, the three others fail (browser-exited)', what='exit')
+             {'be': ('built', None), 'ch': ('built', None), 'gb': ('stopped', 'browser-exited'), 'ie': ('stopped', 'browser-exited'), 'nl': ('stopped', 'browser-exited')},
+             'the browser leaves after two zones: they are built, the three others are « stopped » (browser-exited), not failed (SOG-0837)', what='exit')
+        c.eq((view['result']['reason'], view['result']['failed'], view['result']['stopped']), ('stopped', [], {'why': 'browser-exited', 'zones': ['gb', 'ie', 'nl']}),
+             'SOG-0837: the result says the build stopped and why, once; no zone is failed', what='exit result')
     # an error of the whole page: every zone fails with its message
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data, fake = _d5_scene(td)
         _d5_modes(fake, {'be': 'fatal'})
         view = _D5Run(RJ, data, fake, {'zones': zones}).wait()
-        c.eq((view['result']['reason'], sorted({v.get('error') for v in view['zones'].values()}), view['zones']['ie'].get('message')), ('failed', ['page-error'], 'boom everywhere'),
-             'an error of the whole page: all zones fail (page-error), reason « failed »', what='fatal')
+        c.eq((view['result']['reason'], sorted({v.get('state') for v in view['zones'].values()}), sorted({v.get('error') for v in view['zones'].values()}), view['zones']['ie'].get('message')),
+             ('stopped', ['stopped'], ['page-error'], None),
+             'SOG-0837: an error of the whole page stops the build: no zone is failed (all « stopped », page-error), reason « stopped », the text of the error is not on the zones', what='fatal')
+        c.eq((view['result']['failed'], view['result']['stopped']['why'], sorted(view['result']['stopped']['zones'])), ([], 'page-error', sorted(zones)),
+             'the result says it once: why, and the zones not treated; `failed` is empty', what='fatal result')
+        c.ok(not any((data / 'local' / 'build' / f'{z}.json').exists() for z in zones), 'a record exists', 'no zone is kept « en échec » on the workstation: they stay to rebuild')
         c.ok(not (data / 'sia' / 'base').exists(), 'sia/base exists', 'nothing was written')
     # no trigram: the files are written, nothing is committed, the reason is said
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
