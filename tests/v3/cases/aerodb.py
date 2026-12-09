@@ -29489,3 +29489,54 @@ def k1597(c):
             c.eq((len(r4['kept']['LF']['sources']), r4['kept']['LF']['count'] > 20), (8, True), 'ten kinds of source kept: the result lists eight at most', what='sources bound')
         finally:
             S.read_aerodrome, R._cycle = kept_read, kept_cycle
+
+
+@case('K1591', 'Launcher: a build or a read of the charts is REFUSED (409 `code-changed`) when a .py of tools/ changed on disk since the launcher started; unchanged, it starts; a state read is never refused (SOG-0833)', 'K', static=True,
+      rule='SOG-0833 (the user, 6 Dec 2026: « pas de mise à jour « récente » avec un lecteur « ancien » »): a suite update replaced tools/ while the launcher still ran the Python it read at start-up, and a build mixed old and new (11 zones failed). tools/code_stamp.py keeps the fingerprint of the .py content at start; Jobs.start refuses the verbs of CODE_VERBS before anything starts or is written')
+def k1591(c):
+    import importlib
+    import sys
+    import tempfile
+    import time
+    from pathlib import Path
+    RJ = _d5_modules()[0]
+    CS = importlib.import_module('code_stamp')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td) / 'tools'
+        (root / 'regen').mkdir(parents=True)
+        (root / 'launch.py').write_text('X = 1\n', encoding='utf-8')
+        (root / 'regen' / 'base.py').write_text('Y = 2\n', encoding='utf-8')
+        guard = CS.Guard(str(root))
+        calls = []
+        reg = {('base', 'build'): (lambda job, a, ctx: calls.append('build') or {'ok': True}, lambda a: a),
+               ('base', 'status'): (lambda job, a, ctx: calls.append('status') or {'ok': True}, lambda a: a),
+               ('base', 'charts-build'): (lambda job, a, ctx: calls.append('charts-build') or {'ok': True}, lambda a: a)}
+        jobs = RJ.Jobs(reg, {'code_guard': guard}, min_gap={}, store=None)
+
+        def go(verb):
+            r = jobs.start('base', verb, {}, 'TST')
+            end = time.time() + 10
+            while jobs.cur and jobs.cur.data['state'] == 'running' and time.time() < end:
+                time.sleep(0.02)
+            return r
+        r = go('build')
+        c.eq((r.get('ok'), calls), (True, ['build']), 'nothing changed since the start: the build starts', what='unchanged')
+        # the same content written again (a pull that changes nothing): still the same code
+        (root / 'launch.py').write_text('X = 1\n', encoding='utf-8')
+        (root / 'regen' / '__pycache__').mkdir()
+        (root / 'regen' / '__pycache__' / 'base.cpython-314.py').write_text('junk\n', encoding='utf-8')
+        c.eq(guard.changed(), False, 'the same content rewritten, and a __pycache__ file, change nothing (the fingerprint is the CONTENT of the .py files)', what='same content')
+        (root / 'regen' / 'base.py').write_text('Y = 3\n', encoding='utf-8')
+        c.eq(guard.changed(), True, 'a .py of tools/ changed on disk after the start: the code is not the one that runs', what='changed')
+        r = go('build')
+        c.eq((r.get('ok'), r.get('status'), r.get('reason'), calls), (False, 409, 'code-changed', ['build']), 'the build is refused before anything starts (reason code-changed), nothing was run', what='refused build')
+        r = go('charts-build')
+        c.eq((r.get('ok'), r.get('reason'), calls), (False, 'code-changed', ['build']), 'the read of the charts is refused too', what='refused charts')
+        r = go('status')
+        c.eq((r.get('ok'), calls), (True, ['build', 'status']), 'a read of the state is never refused (the page needs it to say what to do)', what='state read')
+        (root / 'regen' / 'base.py').write_text('Y = 2\n', encoding='utf-8')
+        c.eq(guard.changed(), False, 'back to the content of the start: the fingerprint is the same', what='restored')
+        (root / 'regen' / 'new.py').write_text('Z = 1\n', encoding='utf-8')
+        c.eq(guard.changed(), True, 'a new .py counts', what='added file')
+        c.eq(CS.Guard(str(Path(td) / 'nothing-here')).changed(), False, 'an unreadable folder at the start never refuses (the guard knows nothing and does not block the launcher)', what='no folder')
+        c.eq(CS.GUARD.changed(), False, 'the real tools/ of this tree is the one the guard took at the import', what='real guard')

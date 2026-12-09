@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import python_floor  # Python 3.11 à 3.14, contrôlé AVANT les modules de la suite et les options : la phrase n'est jamais cachée (I79)
 if __name__ == '__main__':
     python_floor.check()   # trop ancien : la phrase et la sortie 1 ; plus récent que 3.14 : l'avertissement (pas d'OCR), la suite démarre
+import code_stamp  # SOG-0833 : l'empreinte du code chargé, prise AVANT le reste ; regen_jobs refuse un travail de construction ou de lecture si le disque a changé depuis
 import data_sync  # synchronisation git du pool de données (bouton « Synchroniser ») ; git durci (data_sync.git_cmd)
 import data_guard  # .js de data/ : servis seulement s'ils suivent le format des fichiers de données
 import data_inventory  # inventaire en lecture seule de ce que « data » recouvre sur ce poste (SOG-0010, lot E2)
@@ -4520,7 +4521,7 @@ def regen():
                     say(f'  Données : {name} laissé de côté ({why}).')
                 # aircraft_publish : la publication de la base des types (verbe aircraft/publish, tools/regen/aircraft.py) reste ici, avec
                 # la synchronisation qu'elle déclenche ; le jeu la reçoit par son contexte
-                REGEN = regen_jobs.Jobs(regen_jobs.REGISTRY, {'data': DATA, 'nat_refresh': True, 'secrets': SECRETS, 'git_cmd': g, 'git_env': env,
+                REGEN = regen_jobs.Jobs(regen_jobs.REGISTRY, {'code_guard': code_stamp.GUARD, 'data': DATA, 'nat_refresh': True, 'secrets': SECRETS, 'git_cmd': g, 'git_env': env,
                                                               'aircraft_publish': aircraft_publish, 'base_publish': base_publish_sync, 'downloads': downloads_dirs, 'sync_lock': SYNC_LOCK, 'lnm_folder': lnm_db_folder},
                                         store=os.path.join(ROOT, 'tools', '.regen_last.json'))
     return REGEN
