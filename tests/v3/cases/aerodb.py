@@ -29540,3 +29540,26 @@ def k1591(c):
         c.eq(guard.changed(), True, 'a new .py counts', what='added file')
         c.eq(CS.Guard(str(Path(td) / 'nothing-here')).changed(), False, 'an unreadable folder at the start never refuses (the guard knows nothing and does not block the launcher)', what='no folder')
         c.eq(CS.GUARD.changed(), False, 'the real tools/ of this tree is the one the guard took at the import', what='real guard')
+
+
+@case('K1592', 'SOG-0833: the NAT read the page starts WITHOUT a gesture (natEnsure → base/update, `auto: true`) that the launcher refuses with 409 `code-changed` is a not-now answer — `busy`, no failure, no `retryAt`, no lock of 5 minutes, nothing thrown — so the screens that start it (Carburant, Carte) stay silent; only a gesture of the pilot (Construire, Mettre à jour) says the sentence', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0833 (relay, 9 Dec 2026): after a pull without restart the page receives 409 code-changed on its automatic nat update; it is a silent not-now (same rule as SOG-0841), never a failure and never a notification; the sentence is shown for a gesture only')
+def k1592(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const old = [{ id: 'A', route: ['61/20'], from: '2026-11-10T11:30:00Z', to: '2026-11-10T19:00:00Z' }];
+      const calls = [];
+      const t = { v: Date.parse('2026-11-12T12:00:00Z') };
+      const reader = { read: async p => /\\/nat\\/[^/]+\\/meta\\.json$/.test(p) ? { value: { data: { natTracks: { tracks: old } } }, rev: '1' } : null, list: async () => ['sia/base/nat/2026-10-29/meta.json'], watch: () => () => {} };
+      const launcher = { info: () => ({ launcher: true }), job: async (route, body) => { calls.push(JSON.stringify(body)); return { ok: false, status: 409, reason: 'code-changed', message: 'the launcher runs older code than the files on disk' }; } };
+      const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => t.v });
+      const a = await db.natEnsure();
+      t.v += 61e3;
+      const b = await db.natEnsure();
+      const pick = x => ({ refreshed: x.refreshed, busy: x.busy, ok: x.ok ?? null, retryAt: x.retryAt ?? null, running: x.running ?? null, expired: x.expired });
+      return { a: pick(a), b: pick(b), calls: calls.length };
+    }""")
+    want = {'refreshed': False, 'busy': True, 'ok': None, 'retryAt': None, 'running': None, 'expired': True}
+    c.eq((r['a'], r['b']), (want, want), 'a 409 code-changed on the automatic nat update: not-now (busy, no failure, no retry lock), twice in a row', what='silent')
+    c.eq(r['calls'], 2, 'not locked for 5 minutes as a failure would be: the next call (a minute later) asks again, so the read resumes by itself once the launcher is restarted', what='no lock')
+
