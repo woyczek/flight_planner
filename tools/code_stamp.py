@@ -31,7 +31,7 @@ def fingerprint(root=None):
                 data = fh.read()
         except OSError:
             data = b'\0unreadable'       # un fichier qui ne se lit pas change l'empreinte (il n'est plus ce qu'il était)
-        h.update(os.path.relpath(p, root).replace(os.sep, '/').encode('utf-8') + b'\0' + hashlib.sha256(data).digest())
+        h.update(os.path.relpath(p, root).replace(os.sep, '/').encode('utf-8', 'surrogatepass') + b'\0' + hashlib.sha256(data).digest())
     return h.hexdigest()[:16]
 
 
@@ -41,10 +41,18 @@ class Guard:
 
     def __init__(self, root=None):
         self.root = root or HERE
-        self.at_start = fingerprint(self.root)
+        try:
+            self.at_start = fingerprint(self.root)
+        except Exception:      # la garde ne fait jamais échouer le démarrage du lanceur
+            self.at_start = ''
 
     def changed(self):
-        return bool(self.at_start) and fingerprint(self.root) != self.at_start
+        """Vrai seulement si l'empreinte du disque se lit ET diffère de celle du départ ; toute exception (nom de fichier illisible, disque qui lâche) = faux :
+        une garde qui plante ne doit pas faire d'un départ de travail un 500, ni refuser à tort."""
+        try:
+            return bool(self.at_start) and fingerprint(self.root) != self.at_start
+        except Exception:
+            return False
 
 
 GUARD = Guard()      # pris à l'import, c'est-à-dire au démarrage du lanceur (tools/launch.py l'importe avant les autres modules de la suite)

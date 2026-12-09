@@ -29540,6 +29540,21 @@ def k1591(c):
         c.eq(guard.changed(), True, 'a new .py counts', what='added file')
         c.eq(CS.Guard(str(Path(td) / 'nothing-here')).changed(), False, 'an unreadable folder at the start never refuses (the guard knows nothing and does not block the launcher)', what='no folder')
         c.eq(CS.GUARD.changed(), False, 'the real tools/ of this tree is the one the guard took at the import', what='real guard')
+        # a file name with a lone surrogate (Windows can hold one): the fingerprint is made, never an exception (it was a 500 at the start of a job)
+        real_walk = CS.os.walk
+        try:
+            CS.os.walk = lambda top: iter([(str(top), [], ['a\udcffb.py'])])
+            c.eq(len(CS.fingerprint(str(root))), 16, 'a file name with a lone surrogate: the fingerprint is computed (the file is unreadable: a marker), no UnicodeEncodeError', what='surrogate')
+            g2 = CS.Guard(str(root))
+            c.eq(g2.changed(), False, 'and the guard on such a folder does not refuse', what='surrogate guard')
+            g2.at_start = 'abcd'
+
+            def boom(top):
+                raise RuntimeError('disk')
+            CS.os.walk = boom
+            c.eq((g2.changed(), CS.Guard(str(root)).at_start), (False, ''), 'any exception while reading: not changed (never a 500 at the start of a job, never a refusal by mistake), and the start of the launcher is never stopped by the guard', what='broad catch')
+        finally:
+            CS.os.walk = real_walk
 
 
 @case('K1592', 'SOG-0833: the NAT read the page starts WITHOUT a gesture (natEnsure → base/update, `auto: true`) that the launcher refuses with 409 `code-changed` is a not-now answer — `busy`, no failure, no `retryAt`, no lock of 5 minutes, nothing thrown — so the screens that start it (Carburant, Carte) stay silent; only a gesture of the pilot (Construire, Mettre à jour) says the sentence', 'K', tags=('aerodb',), phone=False,
