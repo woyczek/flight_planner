@@ -2279,3 +2279,8 @@ The assembler may reuse a complete reader result only when vac.cacheKey equals t
 ### No same-family refresh audit copy
 
 The VAC assembler writes its newly read fact product directly. It does not open a previous target just to compare/copy it under the same product family's history directory. A malformed old target cannot affect source reading or replacement with the newly assembled facts. Any independent audit consuming products must write to a different audit family. Exact keyed whole-result caching remains the separately specified exception; neither audit history nor legacy products are source-reader inputs.
+
+
+### Reviewed source reader does not render products
+
+The reviewed source implementation is the pure `vac_reviewed.read(entry,seeds)` component: explicitly supplied original PDFs and review parameters in, JSON source facts out. It has no legacy path, output directory or preview argument and performs no file writes. The compatibility `vac_parser.extract_one` delegates to this reader, ignores its old legacy argument and refuses a preview-output request. The existing assembler separately renders previews from the returned page evidence and original PDFs; this is never a call back into source interpretation. The reviewed reader version remains defined once as vac_parser.VERSION. Fabricated cases forbid all write modes while exercising the pure entry point.
