@@ -142,9 +142,19 @@ Other rules:
   operation shows its bar, its step and « Arrêter »; the busy card (which one, since when, « Voir » · « Arrêter » · « Libérer ») is shown
   wherever the refusal happened. **A stop says before the gesture what it does with the work** (SOG-0843, the ergonomist's condition of 9 Dec 2026): while
   « Construire » the procedures ends with the chart index of the workstation, the job says `phase: 'charts'` and both the running bar and the
-  busy card write under « Arrêter »: « Arrêter maintenant : les cartes déjà lues sont gardées ; au prochain « Construire », la lecture reprendra où
-  elle s'est arrêtée. Les procédures restent construites. » (the ergonomist's words, narrow no-break spaces included) (since the lot after train 1 the reads are kept, case K1554; French only for now, `chartsStop`; cases K1547,
-  K1548). Its counts are then in charts (`unit: 'charts'`), on the progress line only: the step names the phase with no number (case K1555).
+  busy card write under « Arrêter »: « Arrêter maintenant : les cartes déjà lues sont gardées ; « Reprendre la lecture » continuera où elle s'est
+  arrêtée. Les procédures restent construites. » (the ergonomist's words of 9 Dec 2026, the day « Reprendre la lecture » exists, narrow no-break spaces included) (since the lot after train 1 the reads are kept, case K1554; French only, `chartsStop`, debt SOG-0680; cases K1547,
+  K1548, K1563). Its counts are then in charts (`unit: 'charts'`), on the progress line only: the step names the phase with no number (case K1555).
+- **The line « Cartes du poste »** (SOG-0843, the ergonomist's « bon » of 9 Dec 2026 with five tweaks; `charts.js`; cases K1562, K1563). Under the States of the Procédures
+  panel, before its three buttons, ONE line says the state of the charts of this workstation, read by `AeroDB.chartsLocal()` (the launcher compares the charts on the disk
+  with what it read, no PDF read) at the opening of the panel and after a read of the charts or a build of the procedures; only when the launcher says `base/charts`:
+  « Cartes du poste : pas encore téléchargées. » (nothing on the disk, no button); « … pas encore lues. La première lecture est longue : vous pouvez l'arrêter et la
+  reprendre. » + « Lire les cartes »; « … 6 lues sur 10, lecture arrêtée. » + « Reprendre la lecture »; all read: « … 10 cartes lues, dont 3 calées, cycle 2612. »
+  (« dont aucune calée » for none, « 1 carte lue » for one), « cycle 2611 (périmées). » when the oldest cycle on the disk is older than the cycle in force, no button.
+  Read in part with no stop (charts come since): « … 6 lues sur 10. » + « Lire les cartes » — a proposal waiting for the ergonomist's word. The button sits under the
+  line, aligned left like the line and the three buttons, grey while any operation runs; it starts `base/charts-build` with no argument, followed like the other
+  operations (its running bar in the Procédures panel, counted in charts, « Arrêter » and the sentence under it); its end rewrites the line, a failure seen live is a
+  notification. French only (`chartsLine`, debt SOG-0680).
 - **Idempotent**: downloading what is current downloads nothing, building unchanged inputs rewrites nothing, publishing an unchanged tree makes no
   commit; the result says « rien de nouveau ».
 - **Plan before change**: « Tout mettre à jour » shows ONE plan (the AIRAC cycle, what will be touched, the size) and asks once; « Publier la base »

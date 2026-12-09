@@ -34,6 +34,9 @@ import {
   threadRecord
 } from './zoneop.js';
 import {
+  readCharts
+} from './charts.js';
+import {
   buildZones,
   fetchSummary,
   gateOf,
@@ -126,6 +129,9 @@ async function endRun(me, final, live) {
   forgetReads(false, verb === M.PICKUP.verb ||
     dry
   ); // les fichiers ont peut-être bougé (une prise, un téléchargement, une construction) : la liste du cycle et la fiche ouverte se relisent dès que l'écran est libre
+  // SOG-0843 : la ligne « Cartes du poste » se relit après une lecture des cartes et après une construction des procédures (qui finit par elle)
+  if (verb === M.CHARTS.verb || set === 'proc' && verb === 'build') readCharts(true);
+  if (verb === M.CHARTS.verb) return endCharts(final, live);
   if (dry && !live) return renderBuild(); // le plan terminé avant l'ouverture : il n'est plus à poser
   if (dry && verb === 'purge' && set === 'base' && S
     .planSink) { // la purge de plus de 60 zones : le plan de cette tranche est gardé, la question vient une fois tous les plans lus
@@ -140,6 +146,16 @@ async function endRun(me, final, live) {
   if (verb === 'fetch') return endFetch(final, live, seconds, set);
   if (verb === 'purge') return dry ? endPlan(me, final, run) : endPurge(final, live, seconds, set);
   return endBuild(final, live, seconds, set);
+}
+/** La fin d'une lecture des cartes du poste (base/charts-build, SOG-0843) : la ligne « Cartes du poste » dit le nouvel état (relu par endRun) ; un arrêt
+ *  y est dit (« lecture arrêtée ») ; seul un échec sous nos yeux est dit en notification. */
+function endCharts(final, live) {
+  const r = final?.result,
+    fine = final?.state === 'cancelled' || r?.ok === true || r?.cancelled === true;
+  if (live && !fine) S.ctx.notify(refusedText({
+    key: typeof r?.reason === 'string' ? r.reason : 'failed'
+  }), 'err');
+  return renderBuild();
 }
 /** L'heure de fin d'un travail (ms) d'après la vue du lanceur (`ended`, secondes, posée à la fin y compris pour un travail interrompu) : null si le lanceur ne la dit pas ou dit n'importe quoi (la vue vient du lanceur, sans confiance). */
 const endedAt = final => Number.isFinite(final?.ended) && final.ended > 0 && final.ended < 4e9 ? Math.round(final.ended * 1000) : null;

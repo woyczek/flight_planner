@@ -65,7 +65,8 @@ export function mergeRunning(old, fresh) {
   return out;
 }
 /** SOG-0843 : « Construire » les procédures finit par l'index des cartes du poste (le lanceur met `phase: 'charts'` au travail) ; un arrêt pendant cette phase perd les cartes lues, que la page dit sous « Arrêter ». */
-export const chartsPhase = v => v?.phase === 'charts';
+export const chartsPhase = v => v?.phase === 'charts' || v?.set === 'base' && v?.verb ===
+  'charts-build'; // la lecture lancée seule (la ligne « Cartes du poste »)
 /** L'avancement : { done, total, pct } (pct en pour cent entier, null quand le total est inconnu ou nul). */
 export function runningProgress(r) {
   const total = num(r?.total) > 0 ? num(r.total) : 0,

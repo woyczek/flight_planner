@@ -64,6 +64,9 @@ import {
   startHydro
 } from './hydro.js';
 import {
+  startCharts
+} from './charts.js';
+import {
   togglePack,
   togglePackZone,
   setPackTab
@@ -368,7 +371,7 @@ function onClick(e) {
   if (!v || v.disabled) return;
   if (v.dataset.verb === 'stop') return S.run?.ctrl.abort();
   if (['all', 'update', 'retry-fetch', 'retry-zone', 'pickup', 'pickup-replan', 'chain-retry', 'publish', 'download', 'build', 'purge',
-      'publish-sheets'
+      'publish-sheets', 'charts-read'
     ]
     .includes(v.dataset.verb)) startGesture(v); // où le geste a été fait : un refus « une autre opération est en cours » y dessine sa carte
   if (v.dataset.verb === 'all') return updateAll();
@@ -387,6 +390,8 @@ function onClick(e) {
 
   if (v.dataset.verb === 'world-build') return startWorld();
   if (v.dataset.verb === 'hydro-read') return startHydro();
+  if (v.dataset.verb === 'charts-read')
+    return startCharts(); // SOG-0843 : « Lire les cartes » / « Reprendre la lecture » de la ligne « Cartes du poste »
   if (v.dataset.verb === 'route-import') return startRoute();
   if (v.dataset.verb === 'route-yes' || v.dataset.verb === 'route-no') return answerRoute(v.dataset.verb === 'route-yes');
   const op = opOf(v);

@@ -748,8 +748,14 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                     code, body = st['refuse'](st['posts'][-1]) or (code, body)
                 if st['posts'][-1].get('set') == 'xplane' and code == 200:   # the reading of the X-Plane network is a job of its own (`jxp`): no other read can take its answer
                     body = {'job': 'jxp'}
+                if st['posts'][-1].get('set') == 'base' and st['posts'][-1].get('verb') == 'charts' and code == 200 and st.get('charts_local') is not None:   # SOG-0843: the state of the charts of the workstation (base/charts local) is a read of its own (`jch`)
+                    body = {'job': 'jch'}
                 if code == 409 and busy_view:
                     st['current'] = busy_view
+            elif 'id=jch' in u.query:
+                st['charts_reads'] = st.get('charts_reads', 0) + 1   # SOG-0843: `charts_local` is the RESULT of base/charts { action: 'local' } (a dict, or a function), LIVE
+                res = st['charts_local']() if callable(st['charts_local']) else st['charts_local']
+                body = {'id': 'jch', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'charts', 'log': [], 'result': res, 'zones': {}}
             elif 'id=jxp' in u.query:
                 res = st['xplane_build']   # xplane/build (Q-0108): the reading of the X-Plane network; the failure is a job in error with its reason
                 if callable(res):
@@ -16748,7 +16754,7 @@ def l252(c):
 
 
 # ------------------------------------------------------------------------------------------------------ K1547, K1548 (SOG-0843: « Arrêter » during the chart index)
-_CHARTS_STOP = "Arrêter maintenant : les cartes déjà lues sont gardées ; au prochain « Construire », la lecture reprendra où elle s'est arrêtée. Les procédures restent construites."      # the ergonomist's words of 9 Dec 2026, narrow no-break spaces (U+202F) included      # French only for now (texts.js chartsStop, debt noted)
+_CHARTS_STOP = "Arrêter maintenant : les cartes déjà lues sont gardées ; « Reprendre la lecture » continuera où elle s'est arrêtée. Les procédures restent construites."      # the ergonomist's words of 9 Dec 2026 (the day « Reprendre la lecture » exists), narrow no-break spaces (U+202F) included      # French only (texts.js chartsStop, debt SOG-0680)
 
 
 @case('K1547', "Données: while « Construire » the procedures ends with the chart index of the workstation (the job says `phase: 'charts'`), the running bar of the Procédures panel says under « Arrêter », before the "
@@ -16811,4 +16817,113 @@ def k1548(c):
     if c.phone and c.lang == 'fr':
         c.js(f"document.querySelector('{card}').scrollIntoView({{ block: 'center' }})")
         c.shot('K1548_busy_card_charts_390.png')
+    c.check_errors()
+
+
+_CHARTS_VERBS = BASE3 + PROC3 + ['base/charts', 'base/charts-build']
+
+
+def _airac_id(d):
+    """The AIRAC number of a cycle (« 2612 »): the two last digits of its year and its rank in that year."""
+    first, jan = REF, datetime.date(d.year, 1, 1)
+    while first > jan:
+        first -= datetime.timedelta(days=28)
+    while first < jan:
+        first += datetime.timedelta(days=28)
+    return f'{d.year % 100:02d}{(d - first).days // 28 + 1:02d}'
+
+
+def _charts_state(on_disk=10, read=10, cal=3, cycle=None, stopped=False):
+    return {'ok': True, 'onDisk': on_disk, 'read': read, 'calibrated': cal, 'cycle': cycle, 'stopped': stopped, 'complete': on_disk > 0 and read == on_disk,
+            'aerodromes': {'LFPG': 'read' if read == on_disk else 'unread'}}
+
+
+_CHARTS_REREAD = """async () => {
+  const url = performance.getEntriesByType('resource').map(e => e.name).find(n => /\\/modules\\/data\\/charts\\.js(\\?|$)/.test(n));
+  const m = await import(url);
+  await m.readCharts(true);
+}"""
+
+
+def _charts_open(c, state):
+    cfg, _ = _fixture()
+    st = _launcher(c, verbs=_CHARTS_VERBS)
+    st['charts_local'] = state
+    _open(c, cfg)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-charts-text]')", timeout=10000, what='the line « Cartes du poste »')
+    return st
+
+
+def _charts_shot(c, name):
+    if c.phone and c.lang == 'fr':
+        top = c.js("(() => Math.max(0, document.querySelector('[data-set-panel=proc] [data-charts-line]').getBoundingClientRect().top + window.scrollY - 260))()")
+        shots = ROOT / 'tests' / 'v3' / 'shots'
+        shots.mkdir(exist_ok=True)
+        c.page.screenshot(path=str(shots / f'K1562_charts_{name}_390.png'), full_page=True, clip={'x': 0, 'y': top, 'width': 390, 'height': 520}, style='#fTabs { visibility: hidden }')
+
+
+@case('K1562', "Données: the line « Cartes du poste » of the Procédures panel, under the States and before the three buttons, says the state of the charts of THIS workstation in the "
+      "ergonomist's words — not downloaded, not read (with « Lire les cartes »), read in part and stopped (with « Reprendre la lecture »), all read with the calibrated ones and the "
+      "AIRAC cycle, « (périmées) » for an old cycle — its button aligned left like the line and the three buttons",
+      'K', tags=('data',), designs=('standard',), screens=False, night=False,
+      rule="SOG-0843, the ergonomist's « bon » of 9 Dec 2026 with its five tweaks (the five states and their words; the button aligned left); the sixth state (read in part, not stopped) is a proposal")
+def k1562(c):
+    N = '\u202f'
+    _, cur, prev, _ = _cycles()
+    head = f'Cartes du poste{N}: '
+    cases = [
+        ('none', _charts_state(0, 0, 0, None), head + 'pas encore téléchargées.', None),
+        ('unread', _charts_state(10, 0, 0, cur.isoformat()), head + f"pas encore lues. La première lecture est longue{N}: vous pouvez l'arrêter et la reprendre.", 'Lire les cartes'),
+        ('stopped', _charts_state(10, 6, 2, cur.isoformat(), stopped=True), head + '6 lues sur 10, lecture arrêtée.', 'Reprendre la lecture'),
+        ('read', _charts_state(10, 10, 3, cur.isoformat()), head + f'10 cartes lues, dont 3 calées, cycle {_airac_id(cur)}.', None),
+        ('read0', _charts_state(10, 10, 0, cur.isoformat()), head + f'10 cartes lues, dont aucune calée, cycle {_airac_id(cur)}.', None),
+        ('one', _charts_state(1, 1, 1, cur.isoformat()), head + f'1 carte lue, dont 1 calée, cycle {_airac_id(cur)}.', None),
+        ('old', _charts_state(10, 10, 3, prev.isoformat()), head + f'10 cartes lues, dont 3 calées, cycle {_airac_id(prev)} (périmées).', None),
+        ('partial', _charts_state(10, 6, 2, cur.isoformat()), head + '6 lues sur 10.', 'Lire les cartes'),
+    ]
+    st = _charts_open(c, cases[0][1])
+    for name, state, text, button in cases:
+        st['charts_local'] = state
+        c.js(_CHARTS_REREAD)
+        c.until(f"document.querySelector('[data-set-panel=proc] [data-charts-text]')?.textContent === {json.dumps(text)}", timeout=6000, what=f'the words of the state {name}')
+        c.eq(c.text('[data-set-panel=proc] [data-charts-text]'), text, f'the state « {name} » in the ergonomist\'s words, the narrow no-break spaces included', what=f'{name}: words')
+        got = c.js("(() => [...document.querySelectorAll('[data-set-panel=proc] [data-charts-line] button')].map(b => b.textContent))()")
+        c.eq(got, [button] if button else [], f'the state « {name} »: {button or "no button"}', what=f'{name}: button')
+        if button:
+            lefts = c.js("""(() => { const p = document.querySelector('[data-set-panel=proc]'), l = p.querySelector('[data-charts-text]').getBoundingClientRect().left,
+              b = p.querySelector('[data-charts-line] button').getBoundingClientRect().left, v = p.querySelector('[data-verb=build]').parentElement.querySelector('button').getBoundingClientRect().left;
+              return [Math.round(b - l), Math.round(v - l)] })()""")
+            c.eq(lefts, [0, 0], 'the button aligned left like the line and the three buttons of the panel', tol=1, what=f'{name}: aligned left')
+        _charts_shot(c, name)
+    order = c.js("""(() => { const p = document.querySelector('[data-set-panel=proc]'), items = p.querySelector('[data-items], [data-no-items]'), line = p.querySelector('[data-charts-line]'),
+      build = p.querySelector('[data-verb=build]'); return [!!(items.compareDocumentPosition(line) & 4), !!(line.compareDocumentPosition(build) & 4)] })()""")
+    c.eq(order, [True, True], 'under the States, before the three buttons', what='place')
+    c.check_errors()
+
+
+@case('K1563', "Données: « Reprendre la lecture » of the line « Cartes du poste » starts the read of the charts (base/charts-build, no argument): its running bar is in the Procédures panel and says "
+      "charts, the sentence under « Arrêter » names « Reprendre la lecture »; at the end the line says the new state",
+      'K', tags=('data',), designs=('standard',), screens=False, night=False,
+      rule="SOG-0843, the ergonomist (9 Dec 2026): « Lire les cartes » / « Reprendre la lecture » start the read; the sentence under « Arrêter » the day the button exists")
+def k1563(c):
+    _, cur, _, _ = _cycles()
+    run = _sview('base', 'charts-build', None, None, step='lecture des cartes', done=3, total=10, unit='charts')
+    end = _sview('base', 'charts-build', None, None, state='done', step='', done=10, total=10, unit='charts', result={'ok': True, 'entries': 12, 'georef': {'native': 1, 'manual': 0, 'automatic': 2}})
+    cfg, _ = _fixture()
+    st = _launcher(c, [run, run, run, run, end], verbs=_CHARTS_VERBS)
+    st['charts_local'] = _charts_state(10, 6, 2, cur.isoformat(), stopped=True)
+    _open(c, cfg)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-verb=charts-read]')", timeout=10000, what='« Reprendre la lecture »')
+    c.tap('[data-set-panel=proc] [data-verb=charts-read]')
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-running]')", timeout=8000, what='the running bar in the Procédures panel')
+    st['charts_local'] = _charts_state(10, 10, 3, cur.isoformat())
+    c.eq([(p.get('set'), p.get('verb'), p.get('args')) for p in st['posts'] if p.get('verb') == 'charts-build'], [('base', 'charts-build', {})], 'the read of the charts, no argument', what='job')
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-stop-note]')", timeout=8000, what='the sentence under « Arrêter »')
+    c.eq(c.text('[data-set-panel=proc] [data-stop-note]').strip(), _CHARTS_STOP, 'the sentence under « Arrêter » names « Reprendre la lecture »', what='stop sentence')
+    c.ok(norm(c.text('[data-set-panel=proc] [data-count]')).startswith('3 cartes sur 10'), norm(c.text('[data-set-panel=proc] [data-count]')), 'the count says charts', what='count')
+    c.eq(c.js("(() => document.querySelector('[data-set-panel=proc] [data-verb=charts-read]')?.disabled ?? null)()"), True, 'while the read runs, « Reprendre la lecture » is grey (one operation at a time)', what='no second gesture')
+    c.until(f"document.querySelector('[data-set-panel=proc] [data-charts-text]')?.textContent?.includes('10 cartes lues')", timeout=15000, what='the line says the new state')
+    c.eq(c.count('[data-set-panel=proc] [data-charts-line] button'), 0, 'all read: no button', what='after')
     c.check_errors()

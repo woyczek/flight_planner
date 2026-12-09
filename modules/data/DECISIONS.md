@@ -1094,3 +1094,14 @@ above the button, a notification per PDF).
   brought back after each change of the screen's size (a ResizeObserver on the screen, at the next frame, after keepScroll's own frames) until the first gesture (wheel, touch,
   mouse, key) or the unmount; it carries `data-target`, the outline of the roadmap's link target (`.f-rm-item[data-target]`), no new mark. L35 grows the screen by 1500 px
   through keepScroll (a bare insertion would be held by the browser's scroll anchoring, which a real redraw defeats), then checks that a gesture gives the scroll back.
+
+## 9 December 2026 — SOG-0843: the line « Cartes du poste » (cases K1562, K1563)
+
+- **Request**: the ergonomist's « bon » with five tweaks on the proposal of AeroDB (five states, their words, the button aligned left like the line and the three buttons;
+  the sentence under « Arrêter » names « Reprendre la lecture » the day the button exists). The words are his, U+202F included; French only, debt SOG-0680.
+- **Where**: a file of its own, `charts.js` (the line, its read, its gesture), called by the proc panel (`panels.js`) and the click (`module.js`); the read of the charts is
+  a job of the set `base` whose running bar is in the Procédures panel (`M.CHARTS`, `panelOf`, `groupOf`, `viewOp`), counted in charts (`runUnit`), with the sentence
+  under « Arrêter » (`chartsPhase` also takes the verb `charts-build` run alone); its end (`endCharts`) rewrites the line, a failure seen live is a notification.
+- **No line** on a launcher that does not say `base/charts` (regen/verbs): the panel is as before. A busy launcher is « not now », the line is asked again.
+- **The sixth state** (read in part with no stop: charts came since the last read) has no approved words: « Cartes du poste : 6 lues sur 10. » + « Lire les cartes » is
+  shown as a proposal, sent to the ergonomist with the captures.
