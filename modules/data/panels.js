@@ -972,17 +972,19 @@ function personalInner(busy) {
     more = S.certified ? M.uncoveredSources(all, S.certSources) : [],
     pers = more.length ? more : all,
     names = nameList(more.map(p => personalName(p.id))),
+    done = more.length ? all.filter(p => !more.includes(p)) : [], // déjà certifiées : discrètes, sous la liste
     checked = S.certified && !more.length;
   return pers.length ? `<h3>${esc(tt(TX.personalTitle))}</h3><div data-personal-box${more.length ? ' data-personal-more' : ''}>
       <label class="d-opt"><input type="checkbox" data-certify${checked ? ' checked' : ''}${busy ? ' disabled' : ''}><span><b>${esc(tt(more.length ? TX.certifyMore : TX.certify, {
     noms: names
   }))}</b></span></label>
-      ${more.length ? `<p class="f-warn" data-personal-added>${esc(tt(more.length > 1 ? TX.personalAddedMany : TX.personalAddedOne, {
-    noms: names
-  }))}</p>` : ''}
+      ${more.length ? `<p class="f-warn" data-personal-added>${esc(tt(more.length > 1 ? TX.personalAddedMany : TX.personalAddedOne))}</p>` : ''}
       <p class="f-muted">${esc(tt(TX.certifyHint))} <a href="#sources" data-licences-link>${esc(tt(TX.licencesLink))}</a></p>
       ${S.tickLauncher ? '' : `<p class="f-muted" data-tick-station>${esc(tt(TX.tickOnStation))}</p>`}
       <ul class="d-pers-list" data-personal-list>${pers.map(p => `<li data-personal-row="${p.id}"><b>${esc(personalName(p.id))}</b> <span class="f-muted" data-personal-line>${esc(tt(TX.personalLine[p.kind]))}</span></li>`).join('')}</ul>
+      ${done.length ? `<p class="f-muted" data-personal-done>${esc(tt(TX.personalDone, {
+    noms: nameList(done.map(p => personalName(p.id)))
+  }))}</p>` : ''}
       ${xplaneRowHtml(busy)}
       ${checked ? `<p class="f-ok" data-personal-kept>${esc(tt(TX.personalKept))}</p>` : ''}</div>` : '';
 }

@@ -17635,7 +17635,10 @@ def l275(c):
     c.eq([box(), rows()], [False, ['enaire']], 'certified for NATS and X-Plane: the box is UNTICKED and lists the added source alone (NATS, certified, is not listed again)', what='added source')
     name = named()[0]
     c.eq(label(), norm(T('certifyMore').replace('{noms}', name)), 'the box says « Je certifie aussi utiliser {noms} pour mon usage personnel » with the name of the added source', what='label')
-    c.eq(norm(c.text('[data-personal-added]')), norm(T('personalAddedOne').replace('{noms}', name)), 'one line says the source was added since the certification and that it is not read until the box is ticked (singular)', what='line')
+    done = norm(c.text('[data-personal-done]'))
+    c.ok(done.startswith(norm(T('personalDone').split('{noms}')[0])) and 'NATS' in done and 'X-Plane' in done and name not in done, done, 'a discreet line under the list says what is ALREADY certified (NATS, X-Plane), never the added one; it is a muted line, not a warning')
+    c.eq(c.js("document.querySelector('[data-personal-done]').className"), 'f-muted', 'in the secondary tone', what='done tone')
+    c.eq(norm(c.text('[data-personal-added]')), norm(T('personalAddedOne')), 'one line says the source was added since the certification and that it is not read until the box is ticked (singular; it does not repeat the name, the box and the list say it)', what='line')
     if c.width == 390:
         c.js("document.querySelector('[data-personal-box]').scrollIntoView({ block: 'center' })")
         c.shot(f'L275_390_{lang}_added.png')
@@ -17652,14 +17655,19 @@ def l275(c):
     c.until("document.querySelector('[data-certify]').checked", timeout=8000, what='the box ticked')
     post = st['personal_posts'][-1]
     c.eq([post['certified'], sorted(post['sources'])], [True, sorted(['nats', 'enaire', 'xplane'])], 'the click gives the launcher the list: what was certified, the added source, and what the ticked countries propose', what='post list')
-    c.eq([label(), c.count('[data-personal-added]'), sorted(rows())], [norm(T('certify')), 0, ['enaire', 'nats', 'xplane']], 'everything covered: the first wording, no line, the whole list', what='covered')
+    c.eq([label(), c.count('[data-personal-added]'), c.count('[data-personal-done]'), sorted(rows())], [norm(T('certify')), 0, 0, ['enaire', 'nats', 'xplane']], 'everything covered: the first wording, no line, the whole list', what='covered')
     # ---- unticked: the whole certification goes, and the gesture SAYS what stops
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")   # the notes of the build above are not the delivered state of the capture
     n0 = len(_notes_with(c, T('certifyOff')))
     _tap_certify(c)
     c.until("!document.querySelector('[data-certify]').checked", timeout=8000, what='the box unticked')
     c.eq(st['personal_posts'][-1], {'certified': False, 'sources': []}, 'unticking posts { certified: false, sources: [] }', what='untick body')
     c.wait(500)
     c.eq(len(_notes_with(c, T('certifyOff'))) - n0, 1, 'unticking says what stops (« Décochée, les sources ci-dessous ne sont plus lues par la construction »), in a floating notification', what='untick says')
+    if c.width == 390:
+        c.js("document.querySelector('[data-personal-box]').scrollIntoView({ block: 'center' })")
+        c.wait(300)
+        c.shot(f'L275_390_{lang}_off.png')
     # ---- a launcher of before: its strict body refuses the list, the page gives the box alone, as before
     st['personal_old'] = True
     st['personal_posts'].clear()
