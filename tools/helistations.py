@@ -25,12 +25,12 @@ UPLOAD_NAME = 'helistations-sia.pdf'                            # the PDF where 
 MAX_ITEMS = 1500                                                # the list of mainland France holds a few hundred heliports: a file over this is not this list
 MAX_PAGES = 200
 MAX_NAME = 120
-NEW = re.compile(r'LF\d{3}')
-OLD = re.compile(r'LFH\d{1,3}')
-OLD_VAC = re.compile(r'H[A-Z]{3}')
+NEW = re.compile(r'LF\d{3}', re.A)
+OLD = re.compile(r'LFH\d{1,3}', re.A)
+OLD_VAC = re.compile(r'H[A-Z]{3}', re.A)
 HOSPITAL = re.compile(r'(?:hospitalier|hopital)(?: |$)')
 MONTHS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
-EDITION = re.compile(r'\d{4}-\d{2}-\d{2}')
+EDITION = re.compile(r'\d{4}-\d{2}-\d{2}', re.A)
 KEYS = ('schema', 'version', 'country', 'edition', 'helistations')
 
 
@@ -54,7 +54,7 @@ def clean_text(text, limit=MAX_NAME):
 
 def edition_of(name):
     """The date of the edition from the last component of the address (« …_12_juin_2025.pdf » → '2025-06-12'), or None."""
-    m = re.search(r'(?:^|_)(\d{1,2})_([a-z]+)_(\d{4})(?:\.|$)', fold(os.path.basename(str(name))).replace(' ', '_'))
+    m = re.search(r'(?:^|_)(\d{1,2})_([a-z]+)_(\d{4})(?:\.|$)', fold(os.path.basename(str(name))).replace(' ', '_'), re.A)
     if not m or m.group(2) not in MONTHS or not 1 <= int(m.group(1)) <= 31:
         return None
     return '%s-%02d-%02d' % (m.group(3), MONTHS[m.group(2)], int(m.group(1)))
