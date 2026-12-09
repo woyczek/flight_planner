@@ -8262,26 +8262,25 @@ _PROP_ROWS = "[...document.querySelectorAll('[data-module=\"fuel\"] [data-altnch
 @case('F414', 'SOG-0858 (2)+(b): an AEROPLANE whose sheet gives no minimum runway length — « Proposer un dégagement » proposes all the same (before: an '
       'empty list and « Pas de proposition : … »), the runway criterion left out of the sort, each row marked « piste non vérifiée » (SOG-0494\'s word), '
       'under the head line in warning colour « Longueur de piste minimale absente de la fiche … : dégagements proposés sans vérifier la piste. » and '
-      '« Compléter la fiche »: the editor of the sheet in Maintenance; for a type alone, the Fiches tab on the row of the type to create', 'F',
+      '« Compléter la fiche »: the editor of the sheet in Maintenance on the field; for a type alone, « Créer la fiche »: the creation of the type '
+      'in Maintenance on the field (SOG-0872)', 'F',
       tags=('fuel',), designs=('standard',), screens=False,
       rule='SOG-0858 (2)+(b) (the ergonomist, 9 Dec): an absent datum does not exclude — the rule of the alternate chosen by hand (SOG-0494); one '
       'sentence on the screen, in the screen (the state lasts), never a notification; invented sheet and aerodromes')
 def f414(c):
     c.page.set_viewport_size({'width': 390, 'height': 844})
     B = f'{FUEL} [data-altnchk]'
-    # 1. a type alone (TYPE_C30J) in the fleet of the airline, no sheet of the type (first: the bench keeps the sheet seeded by part 2): « Compléter la fiche » opens the Fiches tab on its row « à créer »
+    # 1. a type alone (TYPE_C30J) in the fleet of the airline, no sheet of the type (first: the bench keeps the sheet seeded by part 2): « Créer la
+    #    fiche », the creation of the type in Maintenance with the field in view (SOG-0872, the ergonomist 9 Dec: never a list to search in)
     _prop_open(c, sheet=False, aircraft={'type': 'C30J', 'registration': 'F-BBBB', 'sheetId': ''}, more=airline_docs())
     set_airline(c, 'bbb')
     c.until(f"!!document.querySelector('{B} [data-do=altnpropose]')", timeout=15000, what='« Proposer un dégagement »')
     c.tap(f'{B} [data-do=altnpropose]')
     c.until(f"!!document.querySelector('{B} [data-altnnolen] [data-fillsheet]')", timeout=20000, what='the head line of the type alone')
-    c.eq(c.js(f"(() => {{ const b = document.querySelector('{B} [data-altnnolen] [data-fillsheet]'); return [b.tagName, b.dataset.type] }})()"), ['BUTTON', 'C30J'],
-         'a type alone: a button (no sheet to edit), the type', what='type alone')
-    c.tap(f'{B} [data-altnnolen] [data-fillsheet]')
-    c.until(f"!!document.querySelector('{FUEL} [data-sheets]')", timeout=5000, what='the Fiches tab')
-    got = c.js(f"(() => {{ const r = document.querySelector('{FUEL} [data-sheets] [data-type=\"C30J\"]'); return [location.hash.includes('view=sheets'), !!r, "
-               f"!!r && r.contains(document.activeElement)] }})()")
-    c.eq(got, [True, True, True], 'the Fiches tab, on the row « à créer » of the C-130J (its link « Créer dans Maintenance » focused)', what='row to create')
+    c.eq(c.js(f"(() => {{ const b = document.querySelector('{B} [data-altnnolen] [data-fillsheet]'); return [b.tagName, b.textContent, b.getAttribute('href')] }})()"),
+         ['A', 'Créer la fiche', '?app=maintenance#aircraft?new=C30J&field=minRunwayLengthFt'],
+         'a type alone: « Créer la fiche », the creation of the C30J in Maintenance with the field « longueur de piste minimale » in view (red before: '
+         'a button to the Fiches tab)', what='type alone')
     # 2. the real sheet C30J without minimum length
     _prop_open(c, sheet=_NOLEN_SHEET)
     c.until(f"!!document.querySelector('{B} [data-do=altnpropose]')", timeout=15000, what='« Proposer un dégagement »')
@@ -8296,8 +8295,8 @@ def f414(c):
     head = c.js(f"(() => {{ const p = document.querySelector('{B} [data-altnnolen]'); if (!p) return null; const a = p.querySelector('[data-fillsheet]');"
                 f" return [p.querySelector('span').textContent, a.tagName, a.textContent, a.getAttribute('href'), getComputedStyle(p).color === getComputedStyle(document.querySelector('{B} [data-altnnolen]')).color && p.classList.contains('f-warn')] }})()")
     c.eq(head, ['Longueur de piste minimale absente de la fiche C-130J : dégagements proposés sans vérifier la piste.', 'A', 'Compléter la fiche',
-                '?app=maintenance#aircraft?sheet=C30J', True],
-         'the head line in warning colour, then « Compléter la fiche »: the link of the editor of the sheet in Maintenance', what='head')
+                '?app=maintenance#aircraft?sheet=C30J&field=minRunwayLengthFt', True],
+         'the head line in warning colour, then « Compléter la fiche »: the link of the editor of the sheet in Maintenance, on the field', what='head')
     c.eq(c.count(f'{B} [data-msg]'), 0, 'never « Pas de proposition : … » (one sentence on the screen)', what='old line')
     c.js(f"document.querySelector('{B} [data-altnnolen]').scrollIntoView({{block: 'center'}})")
     c.wait(300)

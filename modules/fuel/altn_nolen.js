@@ -5,12 +5,10 @@
 //
 // API :
 //   isHeliOf(A, sheet) → vrai quand la fiche est celle d'un hélicoptère (A : le catalogue d'aerodb, A.classify(code).category === 'helico').
-//   noLenLine(sheet, A, h) → la ligne de tête (HTML) : la cause, puis EN LIGNE à sa suite « Compléter la fiche » (l'ergonome, 09/12 ; l'écart
-//     des blocs voisins de la proposition, .fu-altnprop) — le lien de l'éditeur de la fiche dans
-//     Maintenance (h.link(id) ; sans champ visé : l'éditeur n'en sait pas viser), ou, pour un type seul (fiche TYPE_…), un bouton
-//     data-do="altnfillsheet" data-type. h : { esc, tt, TX, link }.
-//   fillSheetIn(body, type, search) → sur l'onglet Fiches dessiné dans body : la ligne « à créer » du type (la flotte de la compagnie)
-//     montrée et son lien focalisé ; sans cette ligne, la recherche d'appareil remplie du type (search(texte) : la recherche de l'onglet).
+//   noLenLine(sheet, A, h) → la ligne de tête (HTML) : la cause, puis EN LIGNE à sa suite un lien qui mène TOUJOURS à la fiche du type, sur
+//     le champ « longueur de piste minimale » (SOG-0872, l'ergonome 09/12 ; jamais une liste où chercher) : « Compléter la fiche » →
+//     l'éditeur de la fiche dans Maintenance (h.link(id) + field=) ; pour un type seul (fiche TYPE_…), « Créer la fiche » → la création
+//     préremplie du type (#aircraft?new=<type>&field=), le même champ en vue. h : { esc, tt, TX, link }.
 //   sheetOfType(sheets, type, A) → SOG-0873 : la fiche enregistrée du type (la plus récente d'abord), ou null — un vol choisi avant que sa
 //     fiche existe garde sheetId '' : la fiche créée ensuite est la sienne.
 //   withRunway(A, type, sheet) → SOG-0873 (l'ergonome, 09/12) : la fiche, sa longueur de piste mini et son origine prises d'aerodb
@@ -21,6 +19,8 @@
 
 /** SOG-0873 : la phrase du critère de piste avec l'origine de la longueur mini ({o}) ; les origines mot pour mot de l'ergonome (09/12). */
 const TX = {
+  // SOG-0872 : le lien d'un type sans fiche (les mots de Maintenance, « Créer la fiche » de sa liste des fiches)
+  createSheet: ['Créer la fiche', 'Create the sheet', 'Datenblatt anlegen', 'Crear la ficha'],
   rwyOk: ['Piste : la plus longue piste {s} fait {l} ft ; il en faut {m} ft, {o}.',
     'Runway: the longest {s} runway is {l} ft; {m} ft are needed, {o}.',
     'Piste: die längste {s} Piste misst {l} ft; nötig sind {m} ft, {o}.',
@@ -55,31 +55,16 @@ export function noLenLine(sheet, A, h) {
     real = !!id && !id.startsWith('TYPE_'),
     type = codeOf(sheet),
     name = real && sheet?.name ? String(sheet.name) : A?.label?.(type) || type,
-    word = h.esc(h.tt(h.TX.altnFillSheet)),
-    act = real ? `<a class="fu-linkbtn" data-fillsheet href="${h.esc(h.link(id))}">${word}</a>` :
-    `<button type="button" class="fu-linkbtn" data-fillsheet data-do="altnfillsheet" data-type="${h.esc(type)}">${word}</button>`;
+    // SOG-0872 : le champ visé par l'éditeur de Maintenance (data-path de son champ « Longueur de piste mini (ft) »)
+    field = 'field=minRunwayLengthFt',
+    act = real ? `<a class="fu-linkbtn" data-fillsheet href="${h.esc(`${h.link(id)}&${field}`)}">${h.esc(h.tt(h.TX.altnFillSheet))}</a>` : type ?
+    `<a class="fu-linkbtn" data-fillsheet data-newsheet="${h.esc(type)}" href="${h.esc(`${h.link('')}?new=${encodeURIComponent(type)}&${field}`)}">${h.esc(h.tt(TX.createSheet))}</a>` :
+    '';
   // le nom du type d'un seul tenant (« C-130J » jamais coupé à son trait d'union)
   const [before, after = ''] = h.tt(h.TX.altnNoLen, {
     type: '\u0000'
   }).split('\u0000');
   return `<p class="fu-altnprop f-warn" data-altnnolen><span>${h.esc(before)}<span class="fu-nowrap">${h.esc(name)}</span>${h.esc(after)}</span> ${act}</p>`;
-}
-
-/** « Compléter la fiche » d'un type seul, l'onglet Fiches dessiné (voir l'en-tête). */
-export function fillSheetIn(body, type, search) {
-  const row = type && body ? [...body.querySelectorAll('[data-sheets] [data-type]')].find(x => x.dataset.type === type) : null;
-  if (row) {
-    row.closest('details')?.setAttribute('open', '');
-    row.scrollIntoView({
-      block: 'center'
-    });
-    return row.querySelector('a')?.focus();
-  }
-  const q = body?.querySelector('input[data-k="acsearch"]');
-  if (!q || !type) return;
-  q.value = type;
-  q.focus();
-  search(type);
 }
 
 /** SOG-0873 : la fiche enregistrée du type (voir l'en-tête). */

@@ -3616,7 +3616,6 @@ function onPlanClick(e) {
   if (b?.dataset.do === 'adswap') return swapAds();
   // SOG-0398 lot 2 : « Proposer un dégagement », « Prendre »
   if (b?.dataset.do === 'altnpropose') return altnProposeRun();
-  if (b?.dataset.do === 'altnfillsheet') return fillSheetOf(String(b.dataset.type || '')); // SOG-0858
   if (b?.dataset.do === 'altntake') return altnTake(String(b.dataset.icao || ''));
   if (b?.dataset.do === 'alignlvl') return alignLevels();
   if (pick && S.C?.D) {
@@ -5979,8 +5978,7 @@ const isHeli = sheet => NL.isHeliOf(S.A, sheet),
     tt,
     TX,
     link: maintenanceLink
-  }) : '',
-  fillSheetOf = type => (show('sheets'), NL.fillSheetIn(S.body, type, acResults));
+  }) : '';
 /** « Prendre » : le terrain écrit dans le champ Dégagement (le seul geste qui l'écrit), la proposition fermée, la Carte prévenue. */
 function altnTake(icao) {
   const P = S.altnProp;

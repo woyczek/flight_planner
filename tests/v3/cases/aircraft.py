@@ -361,6 +361,42 @@ def m10(c):
     c.until(f"document.querySelectorAll('{M} {SHEETS} [data-id]').length === 3", what='« ← Fiches » goes back to the list')
 
 
+
+@case('M54', 'SOG-0872: the address of Fuel’s « Compléter la fiche » / « Créer la fiche » — #aircraft?sheet=<id>&field=<path> opens the editor '
+      'with that field in view and focused; #aircraft?new=<type>&field=<path> opens the creation prefilled from the type, then « Appliquer » '
+      'opens its editor with the same field in view', 'M', tags=('aircraft',), designs=('standard',), screens=False,
+      rule='SOG-0872 (the user, 9 Dec: « « compléter la fiche » pointe… sur tout, sauf la fiche, si la fiche n’est pas crée. »; the ergonomist: the '
+      'link ALWAYS leads to the sheet of the type, on the field « longueur de piste minimale »; never a list to search in); invented sheets')
+def m54(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    seen = "() => { const i = document.querySelector('[data-module=\"aircraft\"] input[data-path=\"minRunwayLengthFt\"]'); if (!i) return null; " \
+           "const r = i.getBoundingClientRect(); return [document.activeElement === i, r.top >= 0 && r.bottom <= innerHeight, !!i.closest('details')?.open] }"
+    # (1) a sheet that does not exist yet: the creation prefilled from the type (ZZ77, unknown to the base: a sheet of that id), then its editor
+    # (open_sheets waits for a list or an editor: here the review of the creation comes first)
+    c.open('aircraft?new=zz77&field=minRunwayLengthFt', docs=LEVEL3 + [['airline/fleet.json', fleet_doc(3), 'document']] + SHEET_DOCS + [TYPES], wait=False, app='maintenance')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", timeout=15000,
+            what='the creation of ZZ77 is shown for review (red before: the list or the fleet)')
+    c.eq(c.count('.f-modal'), 0, 'no question: the address gives the type', what='question')
+    c.eq(c.doc('aircraft/sheets/ZZ77.json'), None, 'nothing is written before « Appliquer »', what='file before apply')
+    c.until("!/new=|field=/.test(location.hash)", what='the request is taken once: removed from the address')
+    clear_notes(c)
+    c.tap(f'{M} {SHEETS} [data-do="apply"]')
+    d = c.until_doc('aircraft/sheets/ZZ77.json', lambda d: d is not None, 'the new sheet is written')
+    c.eq((d.get('id'), d.get('icao')), ('ZZ77', 'ZZ77'), 'the sheet of the type asked', what='new sheet')
+    c.until(f"!!document.querySelector('{M} {SHEETS} input[data-path=\"minRunwayLengthFt\"]')", timeout=10000, what='its editor opens after « Appliquer »')
+    c.wait(400)
+    c.eq(c.js(seen), [True, True, True], 'the field « Longueur de piste mini (ft) » in view, its group open, focused', what='new: field')
+    c.shot('M54_standard_390_fr_creee_champ.png')
+    # (2) an existing sheet: its editor, the field in view
+    open_sheets(c, view=None, target='aircraft?sheet=EC25&field=minRunwayLengthFt')
+    c.until(f"!!document.querySelector('{M} {SHEETS} input[data-path=\"minRunwayLengthFt\"]')", timeout=15000, what='the editor of EC25')
+    c.wait(400)
+    c.eq(c.js(f"document.querySelector('{M} {SHEETS} input[data-path=\"usableFuel\"]').value"), '2000', 'it is the sheet EC25', what='usableFuel')
+    c.eq(c.js(seen), [True, True, True], 'the field « Longueur de piste mini (ft) » in view, its group open, focused (red before: the top of the editor)',
+         what='existing: field')
+    c.check_errors()
+
+
 @case('M11', 'Sheets: remove a sheet after the question', 'M', tags=('aircraft',), designs=('standard',), screens=False, langs4=True,
       rule='modules/aircraft SPEC 4 and frame INTEGRATION: ctx.ask for every removal (never a native dialog); sheets.remove writes nothing else')
 def m11(c):

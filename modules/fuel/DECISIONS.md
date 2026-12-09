@@ -3073,3 +3073,16 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   (1b) an invented type with a take-off distance only → the fallback, said so; (2) a BN2T sheet created after the flight chose the type → its
   4 842 ft read, « d'après votre fiche ». Each part red alone on 6c07e0b9e. Not covered by a case: the
   reading on the return to the foreground (the bench has no second tab).
+
+## 9 December 2026 — « Compléter la fiche » / « Créer la fiche » lead to the field of the sheet of the type (SOG-0872; cases F414, M54)
+
+- **What**: the user, on v3: « en cas de lda non renseignée. « compléter la fiche » pointe… sur tout, sauf la fiche, si la fiche n'est pas crée. »
+  (a type alone led to the Fiches tab, on the row to create or the search). The ergonomist: the link ALWAYS leads to the sheet of the type, on
+  the field « longueur de piste minimale »; « Compléter la fiche » when it exists, else « Créer la fiche » (four languages) which opens the
+  creation prefilled from the type, the same field in view. Never a list to search in.
+- **Done**: `altn_nolen.noLenLine` gives a link in both cases: `?app=maintenance#aircraft?sheet=<id>&field=minRunwayLengthFt`, or
+  `?app=maintenance#aircraft?new=<type>&field=minRunwayLengthFt` with « Créer la fiche » (`altn_nolen.js` TX `createSheet`, the words of
+  Maintenance's list); the button `altnfillsheet`, `fillSheetOf` and `fillSheetIn` (the Fiches-tab path) are removed. Maintenance's side:
+  modules/aircraft/DECISIONS.md. With SOG-0873 the sheet of the type is found even when the flight names none, so « Compléter » is said for it.
+- **Case F414** amended (part 1: « Créer la fiche » and its address, red before: a button to the Fiches tab; part 2: `&field=`); **M54**: the
+  two addresses in Maintenance, the field in view and focused.
