@@ -873,13 +873,15 @@ def _replace(temp, target, cancelled):
     return False
 
 
-def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=None, auto=None):
+def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=None, auto=None, already=None):
     """Derive, retain, validate the bytes, replace. Returns { ok, built, entries, stale, genres, georef, refused, previous } or { ok: False, reason, ... }; { ok: False, cancelled: True } when the
     page stops it. Writes nothing but `data/local/charts/` (the file, its temp, `.refused`).
     `native` and `pages_of` come in through arguments (tests, or a caller that read the PDFs); `reader(originals, cancelled)` is the launcher's way to get both: it receives { sha256: path } of the originals of
     the pages the sources list and returns { native: { (sha256, page): record | None }, pages: { sha256: count }, counts: [(source, code, n)] } (`tools/aero_chart_native.py`, through `pdf_guard`).
     The local charts of the eAIP (`tools/aero_chart_local.py`) are listed and hashed here; a PDF already read with the same readers is taken from the file of local sources, the others go to `reader`;
-    `auto(originals, cancelled)` gives the author's automatic calage of the VACs not yet calibrated ({ sha256: [page] }, counts)."""
+    `auto(originals, cancelled)` gives the author's automatic calage of the VACs not yet calibrated ({ sha256: [page] }, counts).
+    `already(phase, n)` is told, before `reader` ('charts') and before `auto` ('vacs'), how many local charts are already read by an earlier pass (a resume after a stop), so that the
+    page counts the whole (« 6 cartes sur 10 », never « 3 sur 7 »)."""
     import aero_chart_local as L
     data = os.path.realpath(data)
     counts = Counts()
@@ -897,6 +899,8 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
             first, _info = read_catalogue(data, Counts(), None)
             want = original_paths(data, {e['sha256'] for e in first + review}, manifest)
             want.update({s: p for s, p in lpaths.items() if s not in lread and s not in want})
+            if already is not None:
+                already('charts', sum(1 for s in lpaths if s in lread))
             try:
                 got = reader(want, cancelled) or {}
             except Cancelled as e:          # a stop between two PDFs: what was read is kept (below), the build stops after
@@ -923,6 +927,8 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
                     lread[s] = {'pages': n, 'boxes': {}, 'native': {}}
         vacs = {r[0]: r[4] for r in lrows if r[2] == 'VAC' and r[0] in lread and 'auto' not in lread[r[0]]}
         if auto is not None and vacs:
+            if already is not None:
+                already('vacs', sum(1 for r in lrows if r[2] == 'VAC' and r[0] in lread and 'auto' in lread[r[0]]))
             try:
                 got, acounts = auto(vacs, cancelled)
             except Cancelled as e:
