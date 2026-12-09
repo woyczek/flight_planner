@@ -5606,7 +5606,7 @@ def a258(c):
     c.until("!!window.SogFrame && typeof window.SogFrame.longTasks === 'function'", timeout=20000, what='the frame with a store that is not JSON')
     c.eq(c.js("() => window.SogFrame.longTasks().list"), [], 'a store that is not JSON is read as empty', what='empty list')
     src = (ROOT / 'frame/app.js').read_text(encoding='utf-8')
-    c.ok(re.search(r"longTasks:\s*longState\(\)", src) is not None, 'longTasks missing', 'the page diagnostic (page.longTasks) carries the same state: the button « Copy the diagnostic » copies it')
+    c.ok(re.search(r"longTasks:\s*LT\?\.longState\(\)", src) is not None, 'longTasks missing', 'the page diagnostic (page.longTasks) carries the same state: the button « Copy the diagnostic » copies it')
     c.check_errors()
 
 
@@ -6308,7 +6308,7 @@ def a259(c):
     c.eq(c.js("() => window.SogFrame.profiler().state"), 'unavailable', 'a profiler that cannot be created (no Document-Policy header): « unavailable », the page works', what='unavailable')
     c.js("() => localStorage.removeItem('x-prof-throw')")
     src = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
-    c.ok(re.search(r"profiler:\s*profilerState\(\)", src) is not None, 'profiler missing', 'the page diagnostic (page.profiler) carries the profiles: « Copy the diagnostic » copies them')
+    c.ok(re.search(r"profiler:\s*LT\?\.profilerState\(\)", src) is not None, 'profiler missing', 'the page diagnostic (page.profiler) carries the profiles: « Copy the diagnostic » copies them')
 @case('A257', 'Data, Procedures: ONE truth per State, in words (SOG-0428) — the folded line, the list and the map say the same thing, with the NAME of the State, never its code; a State read by hand and current is up to date (and says what is not built); a State to do is ticked; four languages', 'A',
       tags=('data',), designs=('standard',), screens=False, night=False, langs4=True,
       rule='SOG-0428 (the user, 17 Nov 2026, with a capture): the folded line said « à faire — LF : téléchargé, pas construit », the list « France — 14 terrains, cycle 2611 », the map showed France green, and « Construire » was highlighted with nothing ticked: three sources, a code instead of a name, no gesture; proc/status now says the record of each State (built or `held`), the page reads it for the line, the list and the map, names the State, and ticks the State that is to do')
@@ -14504,7 +14504,9 @@ def a412(c):
     # the frame imports a module.js to OPEN its module only
     raw = (root / 'frame' / 'app.js').read_text(encoding='utf-8').splitlines()
     uses = [i + 1 for i, l in enumerate(raw) if 'module.js`' in l and not l.lstrip().startswith(('//', '*', '/*'))]
-    c.eq(len(uses), 3, 'frame/app.js names a module.js in three places only: importModule (the opening), the diagnostic of a module that did not load, and the list of the files kept offline (moduleFiles: the address, no import)', what='module.js in app.js: ' + str(uses))
+    c.eq(len(uses), 2, 'frame/app.js names a module.js in two places only: importModule (the opening) and the diagnostic of a module that did not load (the list of the files kept offline, moduleFiles, is in frame/lib/module_files.js since 10 Dec 2026: the address, no import)', what='module.js in app.js: ' + str(uses))
+    kept = [l for l in (root / 'frame' / 'lib' / 'module_files.js').read_text(encoding='utf-8').splitlines() if 'module.js`' in l and not l.lstrip().startswith(('//', '*', '/*'))]
+    c.eq(len(kept), 1, 'frame/lib/module_files.js names a module.js once: the address of the file to keep, never an import', what='module.js in module_files.js')
     c.eq([i + 1 for i, l in enumerate(raw) if re.search(r'import\([^)]*module\.js', l) and not l.lstrip().startswith(('//', '*', '/*'))], [], 'no import( of a module.js outside importModule (it goes through the variable `href`)', what='import(module.js)')
     sync = [l for l in (root / 'frame' / 'settings' / 'sync_summary.js').read_text(encoding='utf-8').splitlines() if 'module.js`' in l and not l.lstrip().startswith(('//', '*', '/*'))]
     c.eq(sync, [], 'the Synchronisation card never imports a module.js (it reads the meta.js of the modules that title a path)', what='sync_summary')

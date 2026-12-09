@@ -3637,8 +3637,8 @@ def i50(c):
     c.eq({k: v[0] for k, v in got.items() if k not in ('/frame/index.html', '/')}, {'/frame/app.js': None, '/frame/frame.css': None, '/frame/manifest.webmanifest': None, '/__setup/status': None, '/data/data_tree.js': 'ERR 403'}, 'no script, stylesheet, manifest, JSON answer or file of data/ carries it', what='nowhere else')
     c.ok('<meta name="sog-js-profiling" content="1">' in got['/frame/index.html'][1], got['/frame/index.html'][1][:200], 'the page of the frame says it (meta), in the same answer as the header')
     c.ok('sog-js-profiling' not in got['/frame/app.js'][1], '', 'only the page carries the meta')
-    src = (c.root / 'frame' / 'app.js').read_text(encoding='utf-8')
-    c.ok('meta[name="sog-js-profiling"]' in src and 'profilerAble()' in src, 'frame/app.js', 'the page creates the profiler only when the meta is there')
+    src = (c.root / 'frame' / 'lib' / 'long_tasks.js').read_text(encoding='utf-8')  # the profiler moved out of frame/app.js (I65, 10 Dec 2026)
+    c.ok('meta[name="sog-js-profiling"]' in src and 'profilerAble()' in src, 'frame/lib/long_tasks.js', 'the page creates the profiler only when the meta is there')
 
 
 @case('I48', 'Launcher, procedures (SOG-0428): ONE record per State — built, or read by hand (up to date when every aerodrome is of the cycle in force: nothing is expected of the user), stale or missing otherwise — and the « procedures » row of base/cycle derived from the same records', 'I', static=True,
