@@ -8296,7 +8296,7 @@ _PROP_ROWS = "[...document.querySelectorAll('[data-module=\"fuel\"] [data-altnch
       'empty list and « Pas de proposition : … »), the runway criterion left out of the sort, each row marked « piste non vérifiée » (SOG-0494\'s word), '
       'under the head line in warning colour « Longueur de piste minimale absente de la fiche … : dégagements proposés sans vérifier la piste. » and '
       '« Compléter la fiche »: the editor of the sheet in Maintenance on the field; for a type alone, « Créer la fiche »: the creation of the type '
-      'in Maintenance on the field (SOG-0872)', 'F',
+      'in Maintenance on the field (SOG-0872), under « Pas de fiche pour … : dégagements proposés sans vérifier la piste. »', 'F',
       tags=('fuel',), designs=('standard',), screens=False,
       rule='SOG-0858 (2)+(b) (the ergonomist, 9 Dec): an absent datum does not exclude — the rule of the alternate chosen by hand (SOG-0494); one '
       'sentence on the screen, in the screen (the state lasts), never a notification; invented sheet and aerodromes')
@@ -8314,6 +8314,10 @@ def f414(c):
          ['A', 'Créer la fiche', '?app=maintenance#aircraft?new=C30J&field=minRunwayLengthFt'],
          'a type alone: « Créer la fiche », the creation of the C30J in Maintenance with the field « longueur de piste minimale » in view (red before: '
          'a button to the Fiches tab)', what='type alone')
+    c.eq(c.js(f"document.querySelector('{B} [data-altnnolen] span').textContent"),
+         'Pas de fiche pour C30J : dégagements proposés sans vérifier la piste.',
+         'a type alone: « Pas de fiche pour C30J : … » (the ergonomist, 9 Dec; red before: « Longueur de piste minimale absente de la fiche C30J », a sheet '
+         'that does not exist)', what='type alone, sentence')
     # 2. the real sheet C30J without minimum length
     _prop_open(c, sheet=_NOLEN_SHEET)
     c.until(f"!!document.querySelector('{B} [data-do=altnpropose]')", timeout=15000, what='« Proposer un dégagement »')

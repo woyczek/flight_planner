@@ -19,6 +19,9 @@
 
 /** SOG-0873 : la phrase du critère de piste avec l'origine de la longueur mini ({o}) ; les origines mot pour mot de l'ergonome (09/12). */
 const TX = {
+  // un type sans fiche enregistrée (l'ergonome, 09/12 : « absente de la fiche » disait une fiche qui n'existe pas) ; français seul comme la phrase
+  // voisine (altnNoLen), dette de traduction
+  noSheet: ['Pas de fiche pour {type} : dégagements proposés sans vérifier la piste.'],
   // SOG-0872 : le lien d'un type sans fiche (les mots de Maintenance, « Créer la fiche » de sa liste des fiches)
   createSheet: ['Créer la fiche', 'Create the sheet', 'Datenblatt anlegen', 'Crear la ficha'],
   rwyOk: ['Piste : la plus longue piste {s} fait {l} ft ; il en faut {m} ft, {o}.',
@@ -61,7 +64,7 @@ export function noLenLine(sheet, A, h) {
     `<a class="fu-linkbtn" data-fillsheet data-newsheet="${h.esc(type)}" href="${h.esc(`${h.link('')}?new=${encodeURIComponent(type)}&${field}`)}">${h.esc(h.tt(TX.createSheet))}</a>` :
     '';
   // le nom du type d'un seul tenant (« C-130J » jamais coupé à son trait d'union)
-  const [before, after = ''] = h.tt(h.TX.altnNoLen, {
+  const [before, after = ''] = h.tt(real ? h.TX.altnNoLen : TX.noSheet, {
     type: '\u0000'
   }).split('\u0000');
   return `<p class="fu-altnprop f-warn" data-altnnolen><span>${h.esc(before)}<span class="fu-nowrap">${h.esc(name)}</span>${h.esc(after)}</span> ${act}</p>`;
