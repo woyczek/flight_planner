@@ -3971,9 +3971,10 @@ Case D366 (1280; invented):
 - **One block**: `flight_charts.js` reads (`foldData`: the direct rows of the place, then the other procedures of the aerodrome by kind) and draws
   (`termBody`, `listHtml`, `rowHtml`) for both places; `ad_charts.js` keeps the card's state and gestures. The panel gains the sub-folds of the
   mock-up (« Autres approches · n » when an approach is chosen); its folds count all their charts.
-- **The symbol**: `map` of `frame/lib/icons.js` (the suite's set, filled variant available): outline « Superposer », filled and tinted « Retirer ».
-  `layers` had the meaning but is the « Couches » button of the sheet: rejected to keep one meaning per icon. The ergonomist decides on the
-  captures; no new icon.
+- **The symbol**: `overlay` of `frame/lib/icons.js` (V3 Frame, 170f71298; the ergonomist's « bon », day and night, 32 and 96 px): two offset
+  squares, the one behind dotted — the symbol of the ergonomist's sketch and of the user's drawing. Outline « Superposer », filled and tinted
+  « Retirer ». `map` was refused by the ergonomist (the icon of the tab « Carte », drawn by the user for « ouvrir la carte »); `layers` is the
+  « Couches » button of the sheet: one meaning per icon.
 - **Sizes**: 38 px a line on a phone (the ergonomist's number), 32 px with a mouse like the other lists of the column; the symbol 32 px, 28 px with a
   mouse so that the line keeps its height.
 - **« périmé » and the symbol**: independent (the ergonomist, 9 Dec). The old code already kept « Superposer » on an old calibrated page
