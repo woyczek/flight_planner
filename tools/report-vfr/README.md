@@ -138,3 +138,20 @@ French georeferenced VAC workflow remains supported. The discovered catalogue
 (previously 855 review references) is inventory evidence, not completed reading.
 Independent expectations and refusal cases are added to existing K616/K624;
 the agreed final bank execution remains deferred.
+
+## Automatic final-turn indications
+
+The visual-landing reader can identify runway and MG/MD turn attributes from
+a black forked final: a filled dart, its drawn shaft, supported quarter-turn
+branches and a unique nearby runway/QFU label. Both indicated hands are kept
+separately. Source evidence uses actual sha256 and physical page. These rows
+remain check-required: they do not supply a complete circuit track, altitude
+assignment, restriction interpretation or operational permission. Existing
+unassigned altitude/height candidates remain separate. Unknown/missing/ambiguous
+symbols never yield a default hand. Previous automatic circuit snapshots are
+rebuilt once; reviewed selections keep their own cache and correction rules.
+
+Focused invented tests: tests/test_vac_auto_circuits.py and
+tests/fixtures/vac_final_turns/. The ordinary automatic_seed and
+extract_automatic entry points are exercised; the calage-only PDF child keeps
+its existing projection and no new AeroDB consumer is installed here.

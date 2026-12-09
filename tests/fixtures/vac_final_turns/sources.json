@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "fixtures": [
+    {
+      "file": "forked-final.json",
+      "invented": true,
+      "description": "Invented black final shaft, filled dart and two opposite quarter-turn branches, with positioned runway and QFU labels. No original text, coordinates or object ids copied."
+    }
+  ]
+}

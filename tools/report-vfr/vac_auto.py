@@ -1,6 +1,6 @@
 """Conservative automatic candidates for local SIA PDFs; no per-AD vector IDs."""
 from __future__ import annotations
-import copy,itertools,math,re
+import copy,hashlib,itertools,math,re
 from pathlib import Path
 from vac_parser import normalise,read,write,sha,stamp,make_vertex,sample_path,stitch_occlusions,sync_routes
 
@@ -242,12 +242,169 @@ def automatic_features(page,cal,code,kind,page_no):
             features.append(f)
     return features
 
+
+MAX_CIRCUIT_OBJECTS=6000
+MAX_CIRCUIT_LABELS=4096
+MAX_CIRCUIT_COMMANDS=32768
+MAX_CIRCUIT_SAMPLES=4096
+MAX_CIRCUIT_CHECKS=20000
+MAX_CIRCUIT_ROWS=32
+CIRCUIT_READING=1
+CIRCUIT_RW=re.compile(r'(0[1-9]|[12][0-9]|3[0-6])([LRC]?)$')
+CIRCUIT_QFU=re.compile(r'([0-3][0-9]{2})[°º]$')
+
+def _black(color):
+ if isinstance(color,(int,float)):color=[color]
+ if not isinstance(color,(list,tuple)) or len(color) not in (1,3,4) or any(type(v) not in (int,float) or not math.isfinite(v) or not 0<=v<=1 for v in color):return False
+ if len(color)==4:
+  c,m,y,k=color;color=[(1-c)*(1-k),(1-m)*(1-k),(1-y)*(1-k)]
+ return max(color)<.08
+
+def _point(p):return isinstance(p,(tuple,list)) and len(p)==2 and all(type(v) in (int,float) and math.isfinite(v) and abs(v)<=10000 for v in p)
+def _v(a,b):return [b[0]-a[0],b[1]-a[1]]
+def _dot(a,b):return a[0]*b[0]+a[1]*b[1]
+def _cross(a,b):return a[0]*b[1]-a[1]*b[0]
+def _unit(v):
+ length=math.hypot(*v)
+ return [x/length for x in v] if length>.01 else None
+
+def circuit_rows(objects,labels,text,code,kind,page,sha256=None):
+ """Return source circuit attributes only; never close or georeference a circuit."""
+ if not isinstance(objects,list) or len(objects)>MAX_CIRCUIT_OBJECTS or not isinstance(labels,list) or len(labels)>MAX_CIRCUIT_LABELS:raise ValueError('circuit page object bound')
+ if not isinstance(text,str) or len(text)>200000:raise ValueError('circuit page text bound')
+ if not isinstance(code,str) or not re.fullmatch(r'[A-Z0-9]{4,5}',code) or kind not in ('VAC','VACH') or type(page)is not int or not 1<=page<=2000:raise ValueError('invalid circuit source')
+ if sha256 is not None and (not isinstance(sha256,str) or not re.fullmatch(r'[a-f0-9]{64}',sha256)):raise ValueError('invalid circuit source digest')
+ stats={'objects':len(objects),'commands':0,'samples':0,'checks':0,'arrows':0,'circuits':0}
+ def check():
+  stats['checks']+=1
+  if stats['checks']>MAX_CIRCUIT_CHECKS:raise ValueError('circuit page matching bound')
+ clean=[]
+ for r in labels:
+  if not isinstance(r,dict) or not isinstance(r.get('text'),str) or len(r['text'])>500:raise ValueError('invalid circuit label')
+  if not _point([r.get('x'),r.get('y')]):raise ValueError('invalid circuit label position')
+  clean.append(r)
+ if not re.search(r'VISUAL\s+LANDING|ATTERRISSAGE\s+[AÀ]\s+VUE',text.upper()):return {'circuits':[],'unread':['unsupported-circuit-layout'],'stats':stats}
+ lines=[];turns=[];arrows=[]
+ for o in objects:
+  if not isinstance(o,dict):raise ValueError('invalid circuit object')
+  path=o.get('path') or []
+  if not isinstance(path,(tuple,list)):raise ValueError('invalid circuit commands')
+  stats['commands']+=len(path)
+  if stats['commands']>MAX_CIRCUIT_COMMANDS:raise ValueError('circuit page command bound')
+  if not 2<=len(path)<=8:continue
+  ref=o.get('ref')
+  if not isinstance(ref,str) or not re.fullmatch(r'[CL][0-9]{1,6}',ref):raise ValueError('invalid circuit vector reference')
+  valid=True
+  for cmd in path:
+   if not isinstance(cmd,(tuple,list)) or not cmd or cmd[0] not in ('m','l','c','v','y','h') or len(cmd)!={'m':2,'l':2,'c':4,'v':3,'y':3,'h':1}[cmd[0]] or any(not _point(p) for p in cmd[1:]):valid=False;break
+  if not valid:continue
+  if o.get('fill') and _black(o.get('non_stroking_color')):
+   points=[list(c[1]) for c in path if c[0] in ('m','l')]
+   if any(c[0] not in ('m','l','h') for c in path):continue
+   if len(points)>1 and math.dist(points[0],points[-1])<.01:points.pop()
+   if len(points)!=4:continue
+   crosses=[_cross(_v(points[i-1],points[i]),_v(points[i],points[(i+1)%4])) for i in range(4)]
+   signs=[1 if x>1e-6 else -1 if x< -1e-6 else 0 for x in crosses]
+   if signs.count(1)==1 and signs.count(-1)==3:notch=signs.index(1)
+   elif signs.count(-1)==1 and signs.count(1)==3:notch=signs.index(-1)
+   else:continue
+   tip=points[(notch+2)%4];base=[(points[(notch-1)%4][k]+points[(notch+1)%4][k])/2 for k in (0,1)];vector=_v(base,tip);length=math.hypot(*vector);unit=_unit(vector)
+   width=math.dist(points[(notch-1)%4],points[(notch+1)%4])
+   if unit and 4<=length<=16 and .2<=width/length<=1 and 0<_dot(_v(base,points[notch]),unit)<length*.5:arrows.append((ref,tip,unit,length))
+  dash=o.get('dash');width=o.get('linewidth')
+  if not o.get('stroke') or o.get('fill') or not _black(o.get('stroking_color')) or type(width) not in (int,float) or not 1.3<=width<=1.52:continue
+  if dash and (not isinstance(dash,(list,tuple)) or dash[0]):continue
+  if path[0][0]!='m' or any(c[0] in ('m','h') for c in path[1:]):continue
+  previous=list(path[0][1]);points=[previous];curved=False
+  for c in path[1:]:
+   if c[0]=='l':lines.append((previous,list(c[1]),ref));points.append(list(c[1]));previous=list(c[1]);continue
+   if c[0] not in ('c','v','y'):break
+   curved=True
+   controls=list(c[1:]) if c[0]=='c' else [previous,c[1],c[2]] if c[0]=='v' else [c[1],c[2],c[2]]
+   a,b,d,e=previous,*controls
+   for i in range(1,9):
+    t=i/8;points.append([(1-t)**3*a[k]+3*(1-t)**2*t*b[k]+3*(1-t)*t*t*d[k]+t**3*e[k] for k in (0,1)])
+   previous=list(c[-1])
+  stats['samples']+=len(points)
+  if stats['samples']>MAX_CIRCUIT_SAMPLES:raise ValueError('circuit page sample bound')
+  if curved:turns.append((ref,points,path))
+ if len(arrows)>64 or len(turns)>128 or len(lines)>2048:raise ValueError('circuit page candidate bound')
+ stats['arrows']=len(arrows);rows=[];unread=[]
+ runway_labels=[(r,m) for r in clean if (m:=CIRCUIT_RW.fullmatch(r['text'].strip()))]
+ heading_labels=[(r,m) for r in clean if (m:=CIRCUIT_QFU.fullmatch(r['text'].strip()))]
+ for arrow,tip,unit,length in arrows:
+  associations=[]
+  for r,rw in runway_labels:
+   check();xy=[r['x'],r['y']];toward=_unit(_v(tip,xy))
+   if not toward or not 2<=math.dist(tip,xy)<=30 or _dot(unit,toward)<math.cos(math.radians(50)):continue
+   headings=[]
+   for h,match in heading_labels:
+    check();q=int(match[1]);delta=abs((q-int(rw[1])*10+180)%360-180)
+    if q<=360 and delta<=5 and math.dist(xy,[h['x'],h['y']])<=25:headings.append(h)
+   if len(headings)==1:associations.append((r,headings[0]))
+  if len(associations)!=1:continue
+  r,h=associations[0];intervals=[];primary=[]
+  # The painted dart may be slightly asymmetric: its attached shaft supplies
+  # the precise page direction, still oriented by the published arrowhead.
+  for a,b,ref in lines:
+   check();v=_unit(_v(a,b))
+   if v and abs(_dot(v,unit))>=math.cos(math.radians(8)) and min(math.dist(tip,a),math.dist(tip,b))<=length*1.15 and abs(_cross(_v(a,tip),v))<=1.5:
+    primary.append(v if _dot(v,unit)>0 else [-x for x in v])
+  if len(primary)!=1:continue
+  unit=primary[0]
+  def projection(p):return _dot(_v(tip,p),unit)
+  def offaxis(p):return abs(_cross(_v(tip,p),unit))
+  for a,b,ref in lines:
+   check();v=_unit(_v(a,b))
+   if v and offaxis(a)<=1.5 and offaxis(b)<=1.5 and abs(_dot(v,unit))>=math.cos(math.radians(8)):
+    lo,hi=sorted([projection(a),projection(b)]);intervals.append((lo,hi,{ref}))
+  merged=[]
+  for lo,hi,refs in sorted(intervals,key=lambda x:x[:2]):
+   if merged and lo<=merged[-1][1]+1.5:old=merged[-1];merged[-1]=(old[0],max(hi,old[1]),old[2]|refs)
+   else:merged.append((lo,hi,refs))
+  shafts=[v for v in merged if -length*1.15<=v[1]<=.5 and v[1]-v[0]>=15]
+  if len(shafts)!=1:continue
+  lo,hi,refs=shafts[0]
+  for ref,points,path in turns:
+   check();oriented=[]
+   for pts in (points,list(reversed(points))):
+    tangent=_unit(_v(pts[-2],pts[-1]))
+    if tangent and _dot(tangent,unit)>=math.cos(math.radians(15)) and offaxis(pts[-1])<=1.5 and lo-1.5<=projection(pts[-1])<=hi+1.5:oriented.append(pts)
+   if len(oriented)!=1:continue
+   pts=oriented[0]
+   if not 4<=offaxis(pts[0])<=40:continue
+   vectors=[_v(a,b) for a,b in zip(pts,pts[1:]) if math.dist(a,b)>.05]
+   angles=[math.degrees(math.atan2(_cross(a,b),_dot(a,b))) for a,b in zip(vectors,vectors[1:])];signs={1 if a>0 else -1 for a in angles if abs(a)>.5};total=sum(angles)
+   if len(signs)!=1 or not 55<=abs(total)<=125:continue
+   runway=r['text'].strip();hand='MD' if total>0 else 'MG'
+   rows.append({'id':f'{code}:{runway}:{hand}:auto-p{page}','runway':runway,'hand':hand,'altitudeFt':None,'heightFt':None,'altitudeReference':None,'heightReference':None,'chartKind':kind,'page':page,'sha256':sha256,'handMethod':'published_final_turn_glyph','status':'check','requiresReview':True,'unread':['altitude-unassigned','conditions-unread','circuit-geometry-unread'],'source':{'sha256':sha256,'page':page,'arrowRef':arrow,'shaftRefs':sorted(refs),'turnRef':ref,'arrowTipPdfXY':tip,'runwayPdfXY':[r['x'],r['y']],'runwayText':runway,'headingText':h['text'],'turnPath':[[c[0],*[list(p) for p in c[1:]]] for c in path]}})
+   if len(rows)>MAX_CIRCUIT_ROWS:raise ValueError('circuit page output bound')
+ keys={}
+ for row in rows:keys[row['id']]=keys.get(row['id'],0)+1
+ if any(n>1 for n in keys.values()):unread.append('ambiguous-turn-association')
+ rows=[r for r in rows if keys[r['id']]==1];stats['circuits']=len(rows)
+ if not rows:unread.append('circuit-unread')
+ return {'circuits':rows,'unread':unread,'stats':stats}
+
+
+def circuit_source_sha(path):
+    digest=hashlib.sha256();size=0
+    with Path(path).open('rb') as stream:
+        for block in iter(lambda:stream.read(65536),b''):
+            size+=len(block)
+            if size>32*1024*1024:raise ValueError('automatic VAC source byte bound')
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def automatic_seed(entry):
     """Return transient selections, based on graphics and graticules only. Never mark these as reviewed."""
     import pdfplumber
     from pypdf import PdfReader
     result={};audit={'sources':{},'candidateCount':0};reference_arp=None
     for kind,source in entry['sources'].items():
+        digest=circuit_source_sha(source['file'])
+        if source.get('sha256') not in (None,digest):raise ValueError('automatic VAC source digest changed')
         reader=PdfReader(source['file']);pages=[];texts=[];arp=None
         with pdfplumber.open(source['file'])as pdf:
             for n,(raw,p)in enumerate(zip(reader.pages,pdf.pages),1):
@@ -259,14 +416,23 @@ def automatic_seed(entry):
                 if len(vertical)>=2 and len(horizontal)>=2:records.extend(coordinate_records(p,raw))
                 cal=automatic_calibration(p,records,arp)if len(vertical)>=2 and len(horizontal)>=2 else None
                 candidates=candidate_vectors(p,cal['mapBoundsPdf']if cal else None)
+                circuit_read={'circuits':[],'unread':['circuit-unread'],'stats':{}}
+                try:
+                    if len(p.curves)+len(p.lines)>MAX_CIRCUIT_OBJECTS:raise ValueError('circuit page object bound')
+                    native=[dict(o,ref=prefix+str(i)) for prefix,items in [('C',p.curves),('L',p.lines)] for i,o in enumerate(items)]
+                    circuit_read=circuit_rows(native,records,text,entry['icao'],kind,n,digest)
+                except ValueError as error:
+                    circuit_read['unread']=[str(error)]
+
                 pages.append({'pdfPage':n,'widthPt':p.width,'heightPt':p.height,'text':text,'calibration':cal,'vectors':[(r,ink)for r,ink,obj in candidates],
                     'features':automatic_features(p,cal,entry['icao'],kind,n)if cal else [],
-                    'calibrationStatus':'candidate'if cal else'not_resolved'})
-        audit['sources'][kind]={'pages':pages,'arp':arp,'terrainElevationFt':None,'fatoElevationFt':None}
+                    'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats']})
+        audit['sources'][kind]={'pages':pages,'arp':arp,'terrainElevationFt':None,'fatoElevationFt':None,'sha256':digest,'circuits':[row for page in pages for row in page['circuits']]}
         first='\n'.join(texts[:2]);alt=re.search(r'ALT\s+AD\s*:\s*(\d+)',first);fato=re.search(r'ALT\s+FATO\s*:\s*(\d+)',first)
         if alt:audit['sources'][kind]['terrainElevationFt']=int(alt[1])
         if fato:audit['sources'][kind]['fatoElevationFt']=int(fato[1])
         audit['candidateCount']+=sum(len(p['features'])for p in pages)
+    audit['vac']={'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
     return audit
 
 def extract_automatic(entry):
@@ -275,9 +441,10 @@ def extract_automatic(entry):
         'analysis':{'status':'calculé','scope':'none','notes':['Sélections automatiques candidates ; pistes, sens et conditions non validés.']},
         'source':entry['sources'].get('VAC')or next(iter(entry['sources'].values())),'generatedAt':stamp(),'points':[],'routes':[],'notes':[],
         'vac':{'schemaVersion':'1.0','sources':entry['sources'],'charts':{},'circuits':[],'circuitCandidates':[],'terrainElevationFt':None,'fatoElevationFt':None,
-            'extractionMode':'automatic_candidates','corrections':{'applied':0,'stale':[]},'quality':{'reviewRequired':True,'unresolvedMapPages':[]}}}
+            'extractionMode':'automatic_candidates','circuitReading':CIRCUIT_READING,'corrections':{'applied':0,'stale':[]},'quality':{'reviewRequired':True,'unresolvedMapPages':[]}}}
     for kind,chart in audit['sources'].items():
         source=entry['sources'][kind];pages=[]
+        a['vac']['circuits'].extend(copy.deepcopy(chart['circuits']))
         # Some heliports have an AIP data chapter alongside their graphic VAC.
         # Its page numbers belong to that supplemental file, never to the map.
         if source.get('supplements'):
@@ -300,6 +467,7 @@ def extract_automatic(entry):
                 pages.append({'pdfPage':p['pdfPage'],'widthPt':p['widthPt'],'heightPt':p['heightPt'],'calibration':p['calibration'],
                     'image':f'{kind}-{code}-{p["pdfPage"]}.png','features':p['features']})
             elif p['vectors']:a['vac']['quality']['unresolvedMapPages'].append({'chartKind':kind,'pdfPage':p['pdfPage'],'rawVectorCount':len(p['vectors']),'reason':'Graticule non résolu ; géométrie non positionnée.'})
+        a['vac']['quality'].setdefault('circuitUnread',[]).extend({'chartKind':kind,'page':p['pdfPage'],'reasons':p['circuitUnread']} for p in chart['pages'] if p['circuitUnread'])
         a['vac']['charts'][kind]={'status':'automatic_candidate','source':source,'pages':pages,'notes':['Tracés détectés par couleur et épaisseur ; identité et restrictions à contrôler.'],'displayColor':'#181818'if kind=='VAC'else'#009c48'}
     sync_routes(a)
     return a

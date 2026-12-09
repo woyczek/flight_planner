@@ -1,5 +1,9 @@
 # Reader completion ledger by country
 
+## France automatic VFR circuit attributes — 9 December 2026
+
+A narrow automatic-reader fix recognizes positioned runway/QFU labels and the black forked-final turn glyph, retaining both published hands with original-byte/page evidence. It feeds automatic_seed and extract_automatic without manual selections. Full geographic circuits, altitude assignments and conditions remain unread; reviewed seeds and calage are preserved. Prior automatic snapshots are invalidated once. Retained-source replay confirms the measured visual-landing form, but no national stage advances and no new AeroDB circuit consumer or source profile is registered. The overall France VFR trace family remains partial.
+
 ## Atlas export confinement follow-up — 8 December 2026
 
 The export directory linked-json is checked before any mkdir, including Windows junctions, at both standalone preflight and direct export. The README describes the private names/location references and hash-memo paths carried into the selected --out, including synchronized folders. No reader coverage stage or numeric base changes. The previous author branch remains preserved; these narrow corrections start from the delivered origin/v3 rather than replaying previously integrated author commits. Publisher-advertised chart links remain the next atlas scope.
