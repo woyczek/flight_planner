@@ -14,6 +14,7 @@ import {
   lang,
   li,
   S,
+  sOf,
   tt
 } from './state.js';
 import {
@@ -153,7 +154,9 @@ export function addPack(id) {
   if (!p || frozen()) return 0;
   const n = addZones(M.packState(p, S.d.zones, S.d.cov.ids).toAdd);
   if (n) S.ctx.notify(tt(TX.packs.added, {
-    n: count('zone', n),
+    n: count('country',
+      n), // « pays » : le mot du bouton et de l'interface entière — une zone de paquet y est un pays (décision de l'ergonome, 9 déc.)
+    x: sOf(n), // l'accord de « ajouté{x} » et « coché{x} » avec ce nombre
     p: nameOf(p)
   }), 'ok');
   return n;

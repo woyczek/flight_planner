@@ -1759,10 +1759,10 @@ export const TX = {
       '{n} aus den festgelegten Ländern entfernt ({p}): abgewählt, nichts wird gelöscht.',
       '{n} quitada(s) de los países definidos ({p}): desmarcadas, no se purga nada.'
     ],
-    added: ['{n} ajoutée(s) aux pays définis ({p}) : cochées, rien n’est construit.',
+    added: ['{n} ajouté{x} aux pays définis ({p}) : coché{x}, rien n’est construit.',
       '{n} added to the defined countries ({p}): ticked, nothing is built.',
       '{n} zu den festgelegten Ländern hinzugefügt ({p}): angekreuzt, nichts wird gebaut.',
-      '{n} añadida(s) a los países definidos ({p}): marcadas, no se construye nada.'
+      '{n} añadido{x} a los países definidos ({p}): marcado{x}, no se construye nada.'
     ],
     emptyWhy: {
       'no-zone': ['aucune zone aujourd’hui', 'no zone today', 'heute keine Zone', 'ninguna zona hoy'],

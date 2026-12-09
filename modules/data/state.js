@@ -42,6 +42,8 @@ export const tt = (row, v) => v && typeof v === 'object' ? S.ctx.t([agree(S.ctx.
 export const lang = () => S.ctx.lang?.() || 'fr';
 /** Rang de la langue de l'appli dans une ligne [fr, en, de, es]. */
 export const li = () => Math.max(0, LANGS.indexOf(lang()));
+/** Le « s » du pluriel d'un participe accordé avec n (« 1 pays ajouté », « 14 pays ajoutés ») : '' ou 's' ; le cadre accorde les marques « (s) » d'après un nombre `{n}`, pas d'après « 14 pays » (count). */
+export const sOf = n => plural(lang(), n, ['', 's']);
 /** « 3 zones » : le nombre et le nom de l'unité, au singulier ou au pluriel (TX.unit). */
 export const count = (unit, n) => `${n} ${tt(TX.unit[unit][plural(lang(), n, [0, 1])])}`;
 /** Attribut data-kind d'un badge ou d'un point, absent quand il n'y a pas de couleur. */
