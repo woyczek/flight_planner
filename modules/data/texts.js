@@ -2050,6 +2050,10 @@ export const TX = {
   chartsLine: {
     none: ['Cartes du poste : pas encore téléchargées.'],
     unread: ['Cartes du poste : pas encore lues. La première lecture est longue : vous pouvez l’arrêter et la reprendre.'],
+    // SOG-0863 (les mots de l'ergonome, 9 déc. 2026 ; français seul, dette SOG-0680) : le lecteur des cartes a changé depuis la dernière lecture : les cartes lues restent servies (titres, calage, superposition) et sont à relire
+    stale: [
+      'Cartes du poste : {n} carte(s) à relire, le lecteur a changé. Elles restent affichées en attendant ; la relecture est longue : vous pouvez l’arrêter et la reprendre.'
+    ],
     stopped: ['Cartes du poste : {r} lue(s) sur {n}, lecture arrêtée.'],
     partial: ['Cartes du poste : {r} lue(s) sur {n}, {m} à lire.'],
     read: ['Cartes du poste : {n} carte(s) lue(s), {k}, cycle {c}{e}'],
@@ -2063,7 +2067,8 @@ export const TX = {
     go: ['Lire les cartes', 'Read the charts', 'Karten lesen', 'Leer las cartas'],
     resume: ['Reprendre la lecture', 'Resume reading', 'Lesen fortsetzen', 'Reanudar la lectura'],
     // la ligne d'un point de la carte des États (la fiche d'un terrain) : ses cartes sont sur le disque, pas encore lues (rien quand elles le sont)
-    point: ['{s} · cartes pas encore lues']
+    point: ['{s} · cartes pas encore lues'],
+    pointStale: ['{s} · cartes à relire']
   },
   // raisons du bouton gris, écrites une fois sous le panneau
   greyReason: {
