@@ -5205,3 +5205,86 @@ def i82(c):
         c.eq(D.last_push(str(lonely)), None, '(e) no push ever seen here: lastPush is None (unknown), never invented', what='unknown')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('I83', 'data/local/ files forged by a merge are read bounded and written without following a link (last_push.json, sync.json)', 'I', static=True,
+      rule='SOG-0911, Sécurisation review: data/local/ is not safe, a merge can bring a tracked, forged local/last_push.json or sync.json. tools/data_sync.py reads them through safe_json (4096 bytes for last_push.json, 1 MiB for sync.json: a file of 200 000 "[" raised RecursionError and brought GET /__setup/sync-status down), takes at only as an exact UTC date and ok only as a boolean, and writes through a temporary next to it opened exclusively then os.replace, never through a link; the finally of run() catches any Exception so that a side file never loses the result of a pass.')
+def i83(c):
+    import importlib
+    import json
+    sys.path.insert(0, str(c.root / 'tools'))
+    D = importlib.import_module('data_sync')
+    if not D.git_exe():
+        raise Skip('no git here')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-forged-'))
+    run = lambda *a: subprocess.run(D.git_cmd(*a), check=True, capture_output=True, env=D.git_env())
+    try:
+        data = tmp / 'data'
+        run('init', '-q', '-b', 'main', str(data))
+        for k, v in (('user.name', 'T'), ('user.email', 't@example.invalid')):
+            run('-C', str(data), 'config', k, v)
+        (data / 'cr').mkdir()
+        (data / 'local').mkdir()
+        mark, sync = data / 'local' / 'last_push.json', data / 'local' / 'sync.json'
+        good = '2026-11-02T13:20:00Z'
+
+        def seen(text):
+            mark.write_text(text, encoding='utf-8')
+            try:
+                return D.last_push(str(data))
+            except Exception as e:
+                return 'raised ' + type(e).__name__
+
+        c.eq(seen('[' * 200000), None, '(a) 200 000 "[" in last_push.json: unknown, no RecursionError', what='depth')
+        c.eq(seen(json.dumps({'at': good, 'ok': True, 'pad': 'x' * 10000})), None, '(a) a last_push.json over 4096 bytes is not read', what='size')
+        c.eq(seen(json.dumps({'at': '<script>alert(1)</script>', 'ok': True})), {'at': None, 'ok': True}, '(a) an "at" that is not a UTC date is unknown, never passed on', what='at')
+        c.eq(seen(json.dumps({'at': good + ' ' + 'x' * 3000, 'ok': 'yes'})), None, '(a) a long "at" and an "ok" that is not a boolean: nothing taken', what='at and ok')
+        c.eq(seen(json.dumps({'at': good, 'ok': False})), {'at': good, 'ok': False}, '(a) a well-formed file is read as it is', what='good')
+        c.eq(seen('{"at": NaN, "ok": true}'), None, '(a) NaN makes the whole file unreadable', what='NaN')
+        # (b) sync.json forged the same way: the status and the author of update() survive
+        sync.write_text('[' * 200000, encoding='utf-8')
+        try:
+            got = D.status(str(data))['last']
+        except Exception as e:
+            got = 'raised ' + type(e).__name__
+        c.eq(got, None, '(b) 200 000 "[" in sync.json: no last pass, no RecursionError', what='sync.json depth')
+        sync.write_text('[1, 2]', encoding='utf-8')
+        c.eq(D.last_sync(str(data)), None, '(b) a sync.json that is not an object is not a pass report', what='sync.json list')
+        sync.write_text(json.dumps({'at': good, 'pad': 'x' * (D.LOCAL_JSON_MAX + 10)}), encoding='utf-8')
+        c.eq(D.last_sync(str(data)), None, '(b) a sync.json over the bound is not read', what='sync.json size')
+        # (c) the forged file does not stop a pass from writing, and a failing side file never loses the result
+        mark.write_text('[' * 200000, encoding='utf-8')
+        try:
+            D.remember_push(str(data), {'at': good, 'ok': True, 'pushed': True})
+            done = D.last_push(str(data))
+        except Exception as e:
+            done = 'raised ' + type(e).__name__
+        c.eq(done, {'at': good, 'ok': True}, '(c) a pass writes over a forged last_push.json', what='over forged')
+        kept = D.remember_push
+
+        def broken(*a, **k):
+            raise RuntimeError('boom')
+        D.remember_push = broken
+        try:
+            res = D.run(str(data), 'TST')
+        except Exception as e:
+            res = {'raised': type(e).__name__}
+        finally:
+            D.remember_push = kept
+        c.ok('raised' not in res and 'ok' in res, res, '(c) run() returns its result when the side file fails (any Exception, not only OSError)', what='finally')
+        # (d) a link where the file or its temporary goes: never followed (not under Windows)
+        if os.name != 'nt':
+            target = tmp / 'victim.txt'
+            target.write_text('victim', encoding='utf-8')
+            for name, write in (('last_push.json.tmp', lambda: D.remember_push(str(data), {'at': '2026-11-03T08:00:00Z', 'ok': True, 'pushed': True})),
+                                ('sync.json.tmp', lambda: D.remember(str(data), {'at': good, 'ok': True})),
+                                ('last_push.json', lambda: D.remember_push(str(data), {'at': '2026-11-04T08:00:00Z', 'ok': True, 'pushed': True})),
+                                ('sync.json', lambda: D.remember(str(data), {'at': good, 'ok': True}))):
+                link = data / 'local' / name
+                if link.is_symlink() or link.exists():
+                    link.unlink()
+                os.symlink(str(target), str(link))
+                write()
+                c.eq(target.read_text(encoding='utf-8'), 'victim', '(d) a link at local/' + name + ' is not followed: its target stays as it is', what='link ' + name)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
