@@ -23,10 +23,10 @@ export const STYLE = `
 [data-module="atmosphere"] .at-box.at-flat canvas.at-over{pointer-events:auto}
 /* volet des couches posé sur la carte, sous son bouton (jamais sur la feuille : la coupe reste visible pendant qu'on coche) */
 /* sa largeur laisse libre la colonne des boutons de droite (64 px) : sa croix n'est jamais sous eux */
-[data-module="atmosphere"] .at-layerpop{position:absolute;z-index:5;width:min(440px,calc(100% - 64px));max-height:var(--at-pop-max,calc(100% - 16px));overflow:auto;box-sizing:border-box;padding:6px 10px 8px;background:var(--sog-surface);color:var(--sog-fg);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s,6px);box-shadow:var(--sog-shadow);overscroll-behavior:contain}
+[data-module="atmosphere"] .at-layerpop{position:absolute;z-index:5;width:min(440px,calc(100% - 64px));max-height:var(--at-pop-max,calc(100% - 16px));overflow:auto;box-sizing:border-box;padding:6px 10px 8px;background:var(--sog-surface);color:var(--sog-fg);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);box-shadow:var(--sog-shadow);overscroll-behavior:contain}
 [data-module="atmosphere"] .at-layerpop[hidden]{display:none}
 [data-module="atmosphere"] .at-layerpop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:-6px;margin:-6px -10px 2px;padding:4px 4px 4px 10px;background:var(--sog-surface);border-bottom:1px solid var(--sog-border)}
-[data-module="atmosphere"] .at-layerpop-x{flex:none;width:36px;height:36px;border:0;border-radius:var(--sog-radius-s,6px);background:none;color:var(--sog-muted);font-size:16px;cursor:pointer}
+[data-module="atmosphere"] .at-layerpop-x{flex:none;width:36px;height:36px;border:0;border-radius:var(--sog-radius-s);background:none;color:var(--sog-muted);font-size:16px;cursor:pointer}
 [data-module="atmosphere"] .at-layerpop-x:hover{color:var(--sog-fg);background:var(--sog-chart-grid)}
 [data-module="atmosphere"] .at-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 16px;font-size:.92em}
 [data-module="atmosphere"] .at-layers>div{display:flex;flex-direction:column;min-width:0}
@@ -38,7 +38,7 @@ export const STYLE = `
 [data-module="atmosphere"] .at-layers>p.at-mapnote{margin:0 0 4px;color:var(--sog-fg)}
 [data-module="atmosphere"] .at-layers p.at-zone{display:flex;gap:8px;align-items:center;margin:4px 0 0;font-size:var(--sog-size-s);color:var(--sog-muted)}
 [data-module="atmosphere"] .at-layers p.at-zone .at-key{box-sizing:border-box}
-[data-module="atmosphere"] .at-maptip{position:absolute;z-index:6;pointer-events:none;background:var(--sog-chart-bg);color:var(--sog-fg);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s,6px);padding:5px 7px;font-size:12px;line-height:1.35;box-shadow:var(--sog-shadow);white-space:nowrap;display:none;font-variant-numeric:tabular-nums}
+[data-module="atmosphere"] .at-maptip{position:absolute;z-index:6;pointer-events:none;background:var(--sog-chart-bg);color:var(--sog-fg);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);padding:5px 7px;font-size:12px;line-height:1.35;box-shadow:var(--sog-shadow);white-space:nowrap;display:none;font-variant-numeric:tabular-nums}
 [data-module="atmosphere"] .f-sheet-panel{container-type:inline-size}
 [data-module="atmosphere"] .f-sheet-head>button:not(.f-sheet-grip):not(.f-sheet-close){flex:none;min-height:0;height:100%;min-width:var(--sog-touch);padding:0 8px;border:0;border-radius:0;background:none}
 [data-module="atmosphere"] .f-sheet-body.at-dbody{position:relative}
@@ -64,7 +64,7 @@ export const STYLE = `
 [data-module="atmosphere"] .at-chip-i{font:italic 600 16px/1 Georgia,serif}
 [data-module="atmosphere"] .at-chips>button[aria-pressed=true]{color:var(--sog-accent)}
 /* légende du dessin (règle 14) : panneau translucide sur le dessin, en haut à gauche */
-[data-module="atmosphere"] .at-legend{position:absolute;z-index:3;left:4px;top:4px;max-width:calc(100% - 8px);max-height:calc(100% - 8px);overflow:auto;box-sizing:border-box;display:grid;gap:3px;padding:6px 8px;font-size:12px;line-height:1.3;background:color-mix(in srgb,var(--sog-surface) 90%,transparent);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s,6px);box-shadow:var(--sog-shadow);cursor:pointer}
+[data-module="atmosphere"] .at-legend{position:absolute;z-index:3;left:4px;top:4px;max-width:calc(100% - 8px);max-height:calc(100% - 8px);overflow:auto;box-sizing:border-box;display:grid;gap:3px;padding:6px 8px;font-size:12px;line-height:1.3;background:color-mix(in srgb,var(--sog-surface) 90%,transparent);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);box-shadow:var(--sog-shadow);cursor:pointer}
 [data-module="atmosphere"] .at-legend>div{display:flex;gap:8px;align-items:center}
 [data-module="atmosphere"] .at-legend svg{flex:none}
 [data-module="atmosphere"] .at-when{flex:none;display:flex;align-items:center;gap:10px;height:30px;padding:0 12px;font-size:12px}
@@ -79,7 +79,7 @@ export const STYLE = `
 [data-module="atmosphere"] .at-cover[hidden]{display:none}
 [data-module="atmosphere"] .at-when output.at-out{color:var(--sog-warn)}
 [data-module="atmosphere"] .f-sheet-body.at-dbody.at-plot{overflow-x:hidden;overflow-y:auto}
-[data-module="atmosphere"] .at-tip{position:absolute;pointer-events:none;background:var(--sog-chart-bg);color:var(--sog-fg);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s,6px);padding:6px 8px;font-size:12px;line-height:1.4;box-shadow:var(--sog-shadow);white-space:nowrap;z-index:5;display:none;font-variant-numeric:tabular-nums}
+[data-module="atmosphere"] .at-tip{position:absolute;pointer-events:none;background:var(--sog-chart-bg);color:var(--sog-fg);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);padding:6px 8px;font-size:12px;line-height:1.4;box-shadow:var(--sog-shadow);white-space:nowrap;z-index:5;display:none;font-variant-numeric:tabular-nums}
 [data-module="atmosphere"] .at-tip .m,[data-module="atmosphere"] .at-maptip .m{color:var(--sog-muted)}
 [data-module="atmosphere"] .at-sd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:8px;height:100%}
 [data-module="atmosphere"] .at-sd .at-plotbox{position:relative;min-width:0;min-height:0}
@@ -106,7 +106,7 @@ export const STYLE = `
 [data-module="atmosphere"] .at-samples td{white-space:nowrap}
 [data-module="atmosphere"] .at-samples .at-flag.inv{white-space:normal}
 [data-module="atmosphere"] .at-wx{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}
-[data-module="atmosphere"] .at-st{border:1px solid var(--sog-border);border-radius:var(--sog-radius-s,6px);padding:8px 10px}
+[data-module="atmosphere"] .at-st{border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);padding:8px 10px}
 [data-module="atmosphere"] .at-st .id{font-weight:600}
 [data-module="atmosphere"] .at-cat{font-size:11px;font-weight:600;padding:1px 6px;border-radius:var(--sog-radius-s);color:#fff}
 [data-module="atmosphere"] .at-cat.VFR{background:#0ca30c}
