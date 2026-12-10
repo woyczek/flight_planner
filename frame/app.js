@@ -3812,10 +3812,10 @@
         m: id
       }) : noAnswer && navigator.onLine === false ? t(T.loadOffline, {
         m: id
-      }) : `${t(T.loadErr, {
+      }) : t(T.loadErr, {
         m: id,
         e: e?.message || e
-      })}${bl?.line ? ` ${bl.line}` : ''}`,
+      }),
       diag = Object.entries({
         screen: id,
         requested: href,
@@ -3830,7 +3830,7 @@
         at: new Date().toISOString()
       }).map(([k, v]) => `${k}: ${v}`).join('\n');
     if (!box.isConnected || location.hash !== at) return;
-    box.innerHTML = `<div class="f-card" role="alert" data-loadfail="${metaDown ? 'reload' : down ? 'launcher' : noAnswer ? 'offline' : 'error'}"><p>${esc(msg)}</p><details><summary>${esc(t(T.loadDetails))}</summary><pre>${esc(diag)}</pre></details>
+    box.innerHTML = `<div class="f-card" role="alert" data-loadfail="${metaDown ? 'reload' : down ? 'launcher' : noAnswer ? 'offline' : 'error'}"><p>${esc(msg)}</p>${bl?.line ? `<p class="f-muted" data-dep>${esc(bl.line)}</p>` : ''}<details><summary>${esc(t(T.loadDetails))}</summary><pre>${esc(diag)}</pre></details>
       <p class="f-row">${metaDown ? `<button type="button" data-reload>${esc(t(T.loadReload))}</button>` : `<button type="button" data-retry>${esc(t(T.need.retry))}</button>`} <button type="button" data-copy>${esc(t(T.loadCopy))}</button></p></div>`;
     if (metaDown) box.querySelector('[data-reload]').onclick = () => reloadApp('reload: meta.js');
     const retry = () => {
