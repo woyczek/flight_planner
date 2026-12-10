@@ -1,0 +1,202 @@
+// aerodb — the PERIMETER of an aerodrome (SOG-0381, lot 1): the controlled airspace that belongs to the aerodrome, found by GEOMETRY and by FAMILY, never by a link of the data (the published
+// records hold no aerodrome code: `name` and `key` only). aerodb.js reads the records and loads this script at the first call of `perimeterOf` / `firOfCentre`; the functions here are pure
+// (no read, no clock), so that a case runs them on an invented base.
+//   · a TOWER takes the CTR that holds the point of the aerodrome; an APPROACH takes the TMA that holds it — each by FAMILY: the parts that contain the point are looked at; if they all carry the same
+//     name, the part designator left out (« TMA RENNES 1 », « TMA RENNES 2 », « TMA RENNES PARTIE 3 »), the airspace is ALL the parts of that family — the outer floors that do not cover the
+//     aerodrome included —; several different families = ambiguous = null (the screen says « Périmètre non connu de la base. »). A name that the cut cannot split (« BALE DELEG.ZURICH-AZ4 », no
+//     whitespace before a designator) forms its own family: it is never merged with another name. The family is kept per TYPE (a CTR and a TMA of one name are two airspaces).
+//   · a CENTRE (« LFFF_CTR ») takes the FIR whose published `code` is the 4 letters of the call sign; only a FIR that the base holds with that code (the AIXM 4.5 codeId, joined by sia_base.joinCodes).
+// Never a default, never a guess: a point in no airspace, an ambiguous point, a name without a code: null, with the reason.
+(function() {
+  'use strict';
+  if (window.AeroDBPerimeter) return;
+  /** The trailing designator of a part: whitespace, then « 1 », « 2B », « 1.2 », « 3-4 », a lone letter, optionally after PARTIE / PART / PTIE / SECTEUR / SECTOR. */
+  const PART = /\s+(?:(?:PARTIE|PART|PTIE|SECTEUR|SECTOR)\s*)?(?:\d+(?:[.\-/]\d+)?[A-Z]?|[A-Z])$/;
+  const clean = n => String(n ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
+  /** The family of a name: the name with its trailing part designator cut; a name that the cut would empty, or that has no designator, is its own family. */
+  function family(name) {
+    const t = clean(name),
+      f = t.replace(PART, '').trim();
+    return f || t;
+  }
+  const finite = v => typeof v === 'number' && Number.isFinite(v);
+  /** True if the point (lat, lon) is inside the ring [[lat, lon], …] (even-odd rule, degrees). */
+  function inRing(ring, lat, lon) {
+    if (!Array.isArray(ring)) return false;
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i],
+        b = ring[j];
+      if (!Array.isArray(a) || !Array.isArray(b) || !finite(a[0]) || !finite(a[1]) || !finite(b[0]) || !finite(b[1])) return false;
+      if ((a[0] > lat) !== (b[0] > lat) && lon < (b[1] - a[1]) * (lat - a[0]) / (b[0] - a[0]) + a[1]) inside = !inside;
+    }
+    return inside;
+  }
+  const holds = (space, lat, lon) => Array.isArray(space?.rings) && space.rings.some(r => inRing(r, lat, lon));
+  /** The perimeter of ONE type at a point, among `spaces` (records as published: { type, name, rings, … }).
+   *  → { family, parts: [record…] } | { family: null, parts: null, reason: 'none' | 'ambiguous' }. `parts` = every record of the type whose family is the one of the parts that contain the point. */
+  function pick(spaces, type, lat, lon) {
+    const own = (Array.isArray(spaces) ? spaces : []).filter(s => s && typeof s === 'object' && s.type === type);
+    const fams = new Set();
+    for (const s of own)
+      if (holds(s, lat, lon)) fams.add(family(s.name));
+    if (!fams.size) return Object.freeze({
+      family: null,
+      parts: null,
+      reason: 'none'
+    });
+    if (fams.size > 1) return Object.freeze({
+      family: null,
+      parts: null,
+      reason: 'ambiguous'
+    });
+    const [fam] = fams;
+    // sorted by name, the numbers read as numbers (« 2 » before « 10 »): the reader of aerodb gets the records in the order of its spatial index, which says nothing
+    const byName = (a, b) => clean(a.name).localeCompare(clean(b.name), 'en', {
+      numeric: true
+    });
+    return Object.freeze({
+      family: fam,
+      parts: Object.freeze(own.filter(s => family(s.name) === fam).sort(byName))
+    });
+  }
+  /** The families of one type that contain the point, with the box [w, s, e, n] of their parts known so far: what the reader of aerodb widens until no new part appears. */
+  function reach(spaces, type, lat, lon) {
+    const p = pick(spaces, type, lat, lon);
+    if (!p.parts) return null;
+    let w = 180,
+      s = 90,
+      e = -180,
+      n = -90;
+    for (const sp of p.parts)
+      for (const r of sp.rings || [])
+        for (const q of r || []) {
+          if (!Array.isArray(q) || !finite(q[0]) || !finite(q[1])) continue;
+          if (q[0] < s) s = q[0];
+          if (q[0] > n) n = q[0];
+          if (q[1] < w) w = q[1];
+          if (q[1] > e) e = q[1];
+        }
+    return w <= e ? {
+      count: p.parts.length,
+      box: [w, s, e, n]
+    } : null;
+  }
+  const CENTRE = /^([A-Z]{4})(?:_[A-Z0-9]+)*_(?:CTR|FSS)$/;
+  /** The 4 letters of a centre call sign (« LFFF_CTR », « LFFF_N_CTR »), or null. */
+  const centreCode = cs => CENTRE.exec(String(cs ?? '').trim().toUpperCase())?.[1] || null;
+  /** The FIR of a centre among `spaces`: the one record of type FIR whose `code` is the 4 letters of the call sign. { code, fir } | { code, fir: null, reason: 'not-a-centre' | 'none' | 'several' }. */
+  function firOf(spaces, callsign) {
+    const code = centreCode(callsign);
+    if (!code) return Object.freeze({
+      code: null,
+      fir: null,
+      reason: 'not-a-centre'
+    });
+    const hit = (Array.isArray(spaces) ? spaces : []).filter(s => s && typeof s === 'object' && s.type === 'FIR' && s.code === code);
+    if (!hit.length) return Object.freeze({
+      code,
+      fir: null,
+      reason: 'none'
+    });
+    if (hit.length > 1) return Object.freeze({
+      code,
+      fir: null,
+      reason: 'several'
+    });
+    return Object.freeze({
+      code,
+      fir: hit[0]
+    });
+  }
+  /** The two functions bound to a service of aerodb (`aerodb.perimeter()` gives them; `api` is the service: aerodromes(q), airspaces(q)).
+   *  perimeterOf(icao) → { ok: true, icao, ctr, tma, why } | { ok: false, reason: 'icao' | 'unknown' }: `ctr` / `tma` = { family, parts: [record…] } (the records as published, sorted by name, numbers read as numbers; to be read, never modified) or null,
+   *  `why.ctr` / `why.tma` = 'none' | 'ambiguous' when null. The parts of a family are looked for by widening the box of those found (0.5° a round, 4 rounds at most) until none is added. Frozen.
+   *  firOfCentre('LFFF_CTR') → { ok: true, code, fir } | { ok: false, code, reason: 'not-a-centre' | 'none' | 'several' }; France only (LF…): the other countries are lot 2. */
+  function bind(api) {
+    async function perimeterOf(icao) {
+      const k = String(icao ?? '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{4}$/.test(k)) return Object.freeze({
+        ok: false,
+        reason: 'icao'
+      });
+      const ad = (await api.aerodromes({
+          icao: k
+        }).catch(() => []))[0],
+        lat = +ad?.lat,
+        lon = +ad?.lon;
+      if (!ad || !finite(lat) || !finite(lon)) return Object.freeze({
+        ok: false,
+        reason: 'unknown'
+      });
+      const out = {},
+        why = {};
+      for (const [key, type] of [
+          ['ctr', 'CTR'],
+          ['tma', 'TMA']
+        ]) {
+        let box = [lon - .05, lat - .05, lon + .05, lat + .05],
+          seen = -1,
+          spaces = [];
+        for (let round = 0; round < 4; round++) {
+          spaces = await api.airspaces({
+            bbox: box,
+            types: [type]
+          });
+          const r = reach(spaces, type, lat, lon);
+          if (!r || r.count === seen) break;
+          seen = r.count;
+          box = [r.box[0] - .5, r.box[1] - .5, r.box[2] + .5, r.box[3] + .5];
+        }
+        const p = pick(spaces, type, lat, lon);
+        out[key] = p.parts ? Object.freeze({
+          family: p.family,
+          parts: p.parts
+        }) : null;
+        if (!p.parts) why[key] = p.reason;
+      }
+      return Object.freeze({
+        ok: true,
+        icao: k,
+        ctr: out.ctr,
+        tma: out.tma,
+        why: Object.freeze(why)
+      });
+    }
+    async function firOfCentre(callsign) {
+      const code = centreCode(callsign);
+      if (!code || !code.startsWith('LF')) return Object.freeze({
+        ok: false,
+        code,
+        reason: code ? 'none' : 'not-a-centre'
+      });
+      // mainland France: the airspaces of the box of the FIR of type FIR (the zones around it are opened by the service, once)
+      const r = firOf(await api.airspaces({
+        bbox: [-6, 41, 10, 52],
+        types: ['FIR']
+      }), callsign);
+      return Object.freeze(r.fir ? {
+        ok: true,
+        code: r.code,
+        fir: r.fir
+      } : {
+        ok: false,
+        code: r.code,
+        reason: r.reason
+      });
+    }
+    return Object.freeze({
+      perimeterOf,
+      firOfCentre
+    });
+  }
+  window.AeroDBPerimeter = Object.freeze({
+    family,
+    inRing,
+    pick,
+    reach,
+    centreCode,
+    firOf,
+    bind
+  });
+})();

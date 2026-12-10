@@ -1045,17 +1045,11 @@
       const m = /\/eAIP_(\d{2})_(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)_(\d{4})\//.exec(url);
       return m ? `${m[3]}-${String('JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.indexOf(m[2]) / 3 + 1).padStart(2, '0')}-${m[1]}` : null;
     }
-    /** La VAC du cycle EN VIGUEUR d'un terrain du SIA, composée (SOG-0909 (i)) : l'atlas du disque eAIP de ce cycle, même forme que tools/proc_sia.py vac_url ; null hors du SIA ou pour un code qui n'est pas un terrain. */
-    async function vacInForce(k) {
-      await api.sources().catch(() => null);
-      if (!/^[A-Z0-9]{4}$/.test(k) || !window.AeroCatalogue?.siaRegionOf?.(k)) return null;
-      const cycle = airacCycles(1, now())[0],
-        [y, m, d] = cycle.split('-');
-      return [
-        `https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_${d}_${'JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.slice((+m - 1) * 3, +m * 3)}_${y}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.${k}.pdf`,
-        cycle
-      ];
-    }
+    /** SOG-0909 (i) : un seul lien de VAC, celui du cycle en vigueur, pour une VAC connue d'un cycle plus ancien (chart_pages.js inForce) ; [url, c] tel quel sinon. */
+    const vacInForce = async (url, c, icao) => {
+      await Promise.all([loadOwn('chart_pages.js', 'AeroDBChartPages'), api.sources().catch(() => null)]);
+      return window.AeroDBChartPages.inForce(url, c, icao, airacCycles(1, now())[0], window.AeroCatalogue) || [url, c];
+    };
     /** Le travail base/charts du lanceur de CE poste pour chart_pages.js (chargé ici), ou ce qui l'empêche : 'no-launcher', 'paired'. */
     const chartsJob = () => loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => typeof launcher?.job !== 'function' || !launcher
       .info?.() ? 'no-launcher' : launcher.info().lan ? 'paired' : body => Promise.resolve(launcher.job('regen/job', body)).then(x => x
@@ -2527,14 +2521,10 @@
         const out = (await indexParts())?.out; // l'index fusionné est gardé (indexParts) : l'appelant en reçoit une copie
         return out ? structuredClone(out) : null;
       },
-      /** Lecture À LA DEMANDE des procédures d'un terrain (§ 10.20, contrat du 28 octobre 2026) : le travail du poste est lancé par
-       *  le cadre sur le lanceur (route regen/job, jeu proc, tools/regen_jobs.py), choisi par l'ÉTAT du terrain : la France (LF) par
-       *  l'eAIP du SIA (verbe eaip-fetch, sans compte), un État dont EAD Basic se lit (EAD_STATES, outcome 'read') par EAD Basic
-       *  (verbe ead-fetch, un terrain par geste, EAD_BASIC.md § 1), tout autre État : rien à lire, 'no-tables'. Le poste installe le
-       *  résultat dans proc/manual/ et le valide dans le dépôt des données (ces deux fichiers seulement, sans envoi), puis
-       *  procedures() le sert. Rend { ok: true, icao, procedures, warnings, commit, source: 'eaip' | 'ead' | 'ukpkg' } ou
-       *  { ok: false, reason, message? } — raisons : bad-icao, unknown-aerodrome, no-launcher, paired, no-tables, no-credentials, no-package, too-soon,
-       *  busy, cancelled, failed (leur sens : INTEGRATION.md). `onProgress({ step, done, total, source })`, `signal`. Jamais silencieux, jamais deux fois à la fois. */
+      /** Lecture À LA DEMANDE des procédures d'un terrain (§ 10.20, contrat du 28 octobre 2026) : le travail du poste est lancé par le cadre sur le lanceur (route regen/job, jeu proc, tools/regen_jobs.py), choisi par l'ÉTAT du terrain : la France (LF) par l'eAIP du SIA (verbe eaip-fetch, sans compte), un État dont EAD Basic se lit
+       *  (EAD_STATES, outcome 'read') par EAD Basic (verbe ead-fetch, un terrain par geste, EAD_BASIC.md § 1), tout autre État : rien à lire, 'no-tables'. Le poste installe le résultat dans proc/manual/ et le valide dans le dépôt des données (ces deux fichiers seulement, sans envoi), puis procedures() le sert. Rend { ok: true, icao,
+       *  procedures, warnings, commit, source: 'eaip' | 'ead' | 'ukpkg' } ou { ok: false, reason, message? } — raisons : bad-icao, unknown-aerodrome, no-launcher, paired, no-tables, no-credentials, no-package, too-soon, busy, cancelled, failed (leur sens : INTEGRATION.md). `onProgress({ step, done, total, source })`, `signal`. Jamais
+       *  silencieux, jamais deux fois à la fois. */
       async fetchProcedures(icao, {
         onProgress,
         signal,
@@ -3026,6 +3016,8 @@
           find: n => api.find(n, 5)
         });
       },
+      /** Le périmètre d'un aérodrome et la FIR d'un centre (SOG-0381 lot 1, perimeter.js) : `const P = await aerodb.perimeter(); await P.perimeterOf('LFRN'); await P.firOfCentre('LFFF_CTR')`. */
+      perimeter: () => loadOwn('perimeter.js', 'AeroDBPerimeter').then(() => window.AeroDBPerimeter.bind(api)),
       /** Toutes les zones connues de la suite (AERODB_ZONES), publiées ou non : [{ id, names: [fr, en, de, es], frames, published }],
        *  dans l'ordre de leur nom français (« Ajouter un pays » du module Données). */
       async zones() {
@@ -3098,22 +3090,14 @@
       async groundStatus(icao) {
         return (await groundLib()).groundStatus(icao);
       },
-      /** L'adresse du PDF de la carte officielle d'une procédure, ou null (V3 § 10.39, SOG-0045) : `proc` est la fiche telle que procedures() la donne (SID, STAR, approche), ou, pour la piste, `{ icao, kind: 'RWY', id, name,
-       *  runways: [piste] }` (la carte d'aérodrome ADC, sinon la carte VAC de l'atlas VFR). SIA seulement (LF…) : la carte IAC / SID / STAR choisie dans `charts.items` du fichier du terrain qui porte la fiche (procedures.js chartFor :
-       *  une seule carte qui convienne, jamais devinée), sinon la page DATA de sa table de codage (`source.url`, § 10.25) ; ENAIRE et AirNav : null. Jamais composée ailleurs (même contrat que chartsUrl) : `charts.base` du
-       *  fichier, sous l'hôte du SIA, + le chemin d'une carte listée par ce fichier ; rien n'est lu ni téléchargé. Royaume-Uni (EG…, SOG-0374 lot B) : la carte en ligne de NATS, `charts.base` du fichier (hôte de NATS seulement)
-       *  + un chemin « graphics/<chiffres>.pdf » listé par ce fichier. Une carte sans fiche (SOG-0843 L2), `{ icao, kind: 'VAC' | 'GMC' | 'APDC' }` : VAC = `charts.vac` du fichier ; GMC / APDC = la SEULE carte de cette sorte de
-       *  `charts.items`, null s'il y en a zéro ou plusieurs. Une VAC que le fichier ne liste pas : celle de l'atlas posée sur CE poste (SOG-0851), l'adresse de l'atlas du cycle de son dossier, `outdated` si ce cycle est périmé ;
-       *  le fichier passe avant. `{ detail: true }` (SOG-0843) : { url, cycle, outdated } ou null — `cycle` celui du fichier d'où vient l'adresse (pour l'atlas, le cycle lu dans son adresse), null s'il n'est pas connu ; `outdated` : antérieur au cycle en vigueur. */
+      /** L'adresse du PDF de la carte officielle d'une procédure, ou null (V3 § 10.39, SOG-0045) : `proc` est la fiche telle que procedures() la donne (SID, STAR, approche), ou, pour la piste, `{ icao, kind: 'RWY', id, name, runways: [piste] }` (la carte d'aérodrome ADC, sinon la carte VAC de l'atlas VFR). SIA seulement (LF…) : la carte
+       *  IAC / SID / STAR choisie dans `charts.items` du fichier du terrain qui porte la fiche (procedures.js chartFor : une seule carte qui convienne, jamais devinée), sinon la page DATA de sa table de codage (`source.url`, § 10.25) ; ENAIRE et AirNav : null. Jamais composée ailleurs (même contrat que chartsUrl) : `charts.base` du
+       *  fichier, sous l'hôte du SIA, + le chemin d'une carte listée par ce fichier ; rien n'est lu ni téléchargé. Royaume-Uni (EG…, SOG-0374 lot B) : la carte en ligne de NATS, `charts.base` du fichier (hôte de NATS seulement) + un chemin « graphics/<chiffres>.pdf » listé par ce fichier. Une carte sans fiche (SOG-0843 L2), `{ icao,
+       *  kind: 'VAC' | 'GMC' | 'APDC' }` : VAC = `charts.vac` du fichier ; GMC / APDC = la SEULE carte de cette sorte de `charts.items`, null s'il y en a zéro ou plusieurs. Une VAC que le fichier ne liste pas : celle de l'atlas posée sur CE poste (SOG-0851), l'adresse de l'atlas du cycle de son dossier, `outdated` si ce cycle est périmé
+       *  ; le fichier passe avant. `{ detail: true }` (SOG-0843) : { url, cycle, outdated } ou null — `cycle` celui du fichier d'où vient l'adresse (pour l'atlas, le cycle lu dans son adresse), null s'il n'est pas connu ; `outdated` : antérieur au cycle en vigueur. */
       async chartUrl(proc, o = {}) {
         let [url, c] = (await chartFind(proc)) || (proc?.kind === 'VAC' && (await vacOnDisk(proc.icao))) || [];
-        // SOG-0909 (i) : UN seul lien de VAC, celui du cycle en vigueur ; ni le précédent ni une mention « composé ». Composé SEULEMENT pour une VAC CONNUE d'un cycle plus ancien (fichier, atlas du poste) : une ligne de VAC promet une carte, un terrain dont la VAC n'est pas connue n'en a pas.
-        if (url && /\/Atlas-VAC\//.test(url)) {
-          const known = typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : null;
-          if (known && known < airacCycles(1, now())[0]) {
-            [url, c] = (await vacInForce(String(proc?.icao || '').trim().toUpperCase())) || [url, c];
-          }
-        }
+        if (url)[url, c] = await vacInForce(url, c, proc?.icao);
         if (!url) return null;
         if (o?.detail !== true) return url;
         const cycle = typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : null;
@@ -3289,14 +3273,10 @@
           current: ts.filter(x => (ms(x.to) ?? Infinity) >= t && (ms(x.from) ?? -Infinity) <= t).length
         };
       },
-      /** Les routes NAT valides, reprises à la demande (SOG-0263) : si celles que l'on détient sont périmées (ou absentes) et que le lanceur est là (poste du pilote, pas de paire), il les reprend — téléchargement puis construction de la zone « nat »,
-       *  UN seul travail à la fois, pas deux essais à moins de 5 minutes — puis l'état est relu. Aucun minuteur : on l'appelle quand la couche NAT est affichée ou quand la ligne est ouverte. Rend l'état de natState() avec `refreshed` (une reprise a eu lieu)
-       *  et `ok` (elle a abouti ; absent si rien n'a été demandé).
-       *  SOG-0372 (le poste de l'utilisateur, 16/11 : « semble réussir, mais échoue silencieusement », la page rechargée disait les routes du
-       *  jour) : le lanceur écrit la zone HORS de la couche de données ; la copie gardée de ses fichiers et la liste des cycles publiés
-       *  étaient relues telles quelles. Comme fetchProcedures : ses chemins sont revalidés (reader.revalidate), la liste refaite, AVANT de
-       *  rendre. Un appel pendant un travail en cours (la couche NAT de la Carte, un autre appui) l'ATTEND (`joined`) au lieu de rendre
-       *  l'ancien état ; un essai refusé parce que le dernier a échoué il y a moins de 5 minutes porte `retryAt` (ISO) : rien de muet. */
+      /** Les routes NAT valides, reprises à la demande (SOG-0263) : si celles que l'on détient sont périmées (ou absentes) et que le lanceur est là (poste du pilote, pas de paire), il les reprend — téléchargement puis construction de la zone « nat », UN seul travail à la fois, pas deux essais à moins de 5 minutes — puis l'état est relu.
+       *  Aucun minuteur : on l'appelle quand la couche NAT est affichée ou quand la ligne est ouverte. Rend l'état de natState() avec `refreshed` (une reprise a eu lieu) et `ok` (elle a abouti ; absent si rien n'a été demandé). SOG-0372 (le poste de l'utilisateur, 16/11 : « semble réussir, mais échoue silencieusement », la page rechargée
+       *  disait les routes du jour) : le lanceur écrit la zone HORS de la couche de données ; la copie gardée de ses fichiers et la liste des cycles publiés étaient relues telles quelles. Comme fetchProcedures : ses chemins sont revalidés (reader.revalidate), la liste refaite, AVANT de rendre. Un appel pendant un travail en cours (la
+       *  couche NAT de la Carte, un autre appui) l'ATTEND (`joined`) au lieu de rendre l'ancien état ; un essai refusé parce que le dernier a échoué il y a moins de 5 minutes porte `retryAt` (ISO) : rien de muet. */
       async natEnsure(
         o = {}
       ) { // { …natState, refreshed, ok?, busy? (le lanceur fait déjà une autre opération), running? (laquelle, comme la réponse 409 la dit), reason? (liste fermée : `code-changed`, le lanceur est plus ancien que ses fichiers), joined?, retryAt?, spaced? }

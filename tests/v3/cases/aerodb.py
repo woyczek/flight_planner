@@ -21418,7 +21418,7 @@ def k517(c):
 
 @case('K518', 'Route engine, SOG-0547 (commit 3): an aerodrome of DEPARTURE with a connector limit of N > 0 NM (RAD) is joined by a DCT only to the points at N NM at most (and the last points of its SIDs read), never to a farther point even when the route is shorter through it; when the search finds no route with these connectors it is redone once with the connectors of before',
       'K', static=True,
-      rule='The ergonomist through the relay, 23 Nov 2026 (SOG-0547, decision (a) commit 3, written because the reference measure of the 80 return flights shows it: EBBR (limit 30 NM) left by LESDO at 79.4 NM with 17 points of the graph within 30 NM, EKCH (26) by SIMEG at 36.3 NM, ESSA (26) by LAPSI at 119.2 NM, LPPT (25) by FTM at 60.9 NM, LZIB (30) by SOPRO at 38.7 NM): the connector goes only to the points within the limit and to the last points of the SIDs; no such point in the graph: the connectors of before; no route with them: the search is redone once with the connectors of before, the check says the limit as before. Invented bench: ZZBB with a limit of 10 NM (« ZZ** DEP DCT 10NM EXC (ZZAA, ZZCC) DEP DCT 0NM », the line of K331), a point NEAR 7 NM away that leads to the destination by a longer lane and a point FAR 30 NM away on the straight line')
+      rule='The ergonomist through the relay, 23 Nov 2026 (SOG-0547, decision (a) commit 3, written because the reference measure of the 80 return flights shows it: EBBR (limit 30 NM) left by LESDO at 79.4 NM with 17 points of the graph within 30 NM, EKCH (26) by SIMEG at 36.3 NM, ESSA (26) by LAPSI at 119.2 NM, LPPT (25) by FTM at 60.9 NM, LZIB (30) by SOPRO at 38.7 NM): the connector goes only to the points within the limit and to the last points of the SIDs; no such point in the graph: the connectors of before; no route with them: the search is redone once with the connectors of before, the check says the limit as before. Invented bench: ZZBB with a limit of 10 NM (« ZZ** DEP DCT 10NM EXC (ZZAA, ZZCC) DEP DCT 0NM », the line of K331), a point NEAR 7 NM away that leads to the destination by a longer lane and a point FAR about 18 NM away on the straight line')
 def k518(c):
     import json
     import os
@@ -30597,6 +30597,76 @@ def k1608(c):
     c.eq(r['reasons'], ['absent', 'too-large', 'invalid'], 'no file: absent; a file over 256 kB: too-large; a file that is not the list: invalid', what='reasons')
     c.eq((r['none'], r['live']), ('absent', {'read': 6, 'placed': 1, 'viaAlias': 0, 'absent': 5, 'first': ['LF901', 'id', 45.5, 3.5], 'second': [None, None]}),
          'through aerodb on a base that holds ONE of the heliports: the position is the base\'s (45.5, 3.5), the five others are absent and counted; no file: absent', what='live')
+
+
+@case('K1619', "aerodb.perimeter() → perimeterOf(icao) and firOfCentre(callsign) (SOG-0381 lot 1): the perimeter of an aerodrome by GEOMETRY and FAMILY on an invented base — a tower takes the CTR that holds its point, an approach the TMA, by FAMILY (the parts that contain the point; "
+      "all of them carry one name, the part designator left out: ALL the parts of the family, the outer floor that does not cover the aerodrome included, found by widening the box); two families that overlap, or a point in none: null with the reason (ambiguous / none); a name that the cut cannot split is its own family, never merged; "
+      "a centre call sign takes the FIR whose published code is its 4 letters, only a code the base holds (none / several: null with the reason)",
+      'K', tags=('aerodb',), phone=False,
+      rule='SOG-0381 lot 1 (the ergonomist, 10 Dec 2026): « une tour prend la CTR qui contient le point du terrain […] une approche prend la TMA par FAMILLE […] plusieurs familles différentes = ambigu […] un nom que le découpage ne sait pas couper forme sa propre famille […] pour un indicatif de centre en France : la FIR dont le code fait 4 lettres ».')
+def k1619(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/frame/aerodb/perimeter.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      const P = window.AeroDBPerimeter, out = {};
+      out.family = ['TMA RENNES 1', 'TMA PARIS PARTIE 3', 'TMA LYON 2B', 'TMA TESTVILLE 1.2', 'TMA NICE A', 'CTR BALE DELEG.ZURICH-AZ4', 'tma  rennes  2', 'TMA SAINT YAN', 'TMA'].map(P.family);
+      out.centre = ['LFFF_CTR', 'lfbb_n_ctr', 'LFMM_FSS', 'LFPG_TWR', 'LFFF', '', null].map(P.centreCode);
+      const sq = (la, lo, h) => [[la - h, lo - h], [la - h, lo + h], [la + h, lo + h], [la + h, lo - h]];
+      const sp = (type, name, rings, more = {}) => ({ src: 'sia', type, name, key: '', lower: 'SFC', upper: '2000 ft ASFC', rings, ...more });
+      const spaces = [
+        sp('CTR', 'CTR TESTVILLE 1', [sq(47, 2, .08)]), sp('CTR', 'CTR TESTVILLE 2', [sq(47, 2, .12)]), sp('CTR', 'CTR TESTVILLE 3', [sq(46.7, 2, .05)]),
+        sp('TMA', 'TMA TESTVILLE 1', [sq(47, 2, .2)]), sp('TMA', 'TMA TESTVILLE 2', [sq(47, 2, .4)]), sp('TMA', 'TMA TESTVILLE 3', [sq(46.3, 2, .12)]), sp('TMA', 'TMA TESTVILLE 4', [sq(45.75, 2, .1)]),
+        sp('TMA', 'TMA ALPHA 1', [sq(48, 3, .3)]), sp('TMA', 'TMA BETA', [sq(48, 3, .2)]),
+        sp('CTR', 'CTR GAMMA-AZ4', [sq(45, 4, .1)]), sp('CTR', 'CTR GAMMA-AZ5', [sq(45, 4, .2)]),
+        sp('CTR', 'CTR DELTA-AZ4', [sq(44, 4, .1)]), sp('CTR', 'CTR DELTA-AZ5', [sq(44.5, 4, .05)])
+      ];
+      const pick = (t, la, lo) => { const p = P.pick(spaces, t, la, lo); return [p.family, p.parts ? p.parts.map(s => s.name) : null, p.reason || null]; };
+      out.pure = { ctrTestville: pick('CTR', 47, 2), tmaTestville: pick('TMA', 47, 2), alphaBeta: pick('TMA', 48, 3), gamma: pick('CTR', 45, 4), delta: pick('CTR', 44, 4), nothing: pick('CTR', 10, 10), wrongType: pick('TMA', 44, 4) };
+      out.reach = P.reach(spaces, 'TMA', 47, 2).count;
+      const fir = (name, code, rings = [sq(46, 2, 5)]) => ({ src: 'sia', type: 'FIR', name, ...(code ? { code } : {}), rings });
+      const firs = [fir('TESTFIR', 'LFZZ'), fir('OTHERFIR'), fir('DOUBLE', 'LFYY'), fir('DOUBLE TWO', 'LFYY'), { type: 'TMA', name: 'NOT A FIR', code: 'LFXX' }];
+      out.fir = ['LFZZ_CTR', 'LFZZ_N_CTR', 'LFZZ_FSS', 'LFOO_CTR', 'LFYY_CTR', 'LFXX_CTR', 'LFZZ_TWR'].map(cs => { const f = P.firOf(firs, cs); return [f.code, f.fir ? f.fir.name : null, f.reason || null]; });
+      out.hostile = [P.pick(null, 'TMA', 1, 1).reason, P.pick([null, 3, { type: 'TMA', name: 'X', rings: 'x' }, { type: 'TMA', name: 'Y', rings: [[[NaN, 1], [1, 1], [1, 2]]] }], 'TMA', 1, 1).reason, P.firOf(null, 'LFZZ_CTR').reason];
+      // the real thing: through aerodb, on a base that holds the invented airspaces
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'obstacles', 'airspaces'];
+      const fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+      const rows = [['LFAA', 'TESTVILLE', 47, 2, 300, 0, 0, 2000, 'AD'], ['LFBB', 'BETAVILLE', 48, 3, 300, 0, 0, 2000, 'AD'], ['LFCC', 'GAMMAVILLE', 45, 4, 300, 0, 0, 2000, 'AD'],
+        ['LFDD', 'DELTAVILLE', 44, 4, 300, 0, 0, 2000, 'AD'], ['LFEE', 'FREEVILLE', 46, 0.5, 300, 0, 0, 2000, 'AD']];
+      const inFrance = spaces.filter(s => s.src === 'sia').concat([fir('TESTFIR', 'LFZZ', [sq(46, 2, 5)])]);
+      const files = Object.fromEntries(kinds.map(k => [`sia/base/fr/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: 'meta', parserVersion: 36, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: { fields, rows } }
+        : k === 'aerodromes' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: rows.map(x => ({ icao: x[0], name: x[1], lat: x[2], lon: x[3] })) }
+        : k === 'airspaces' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, parserVersion: 36, data: inFrance }
+        : { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: [] }]));
+      files['sia/base/index.json'] = { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: { aeroindex: 3 } } } };
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r1' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const db = AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z') });
+      const P2 = await db.perimeter(); const per = async i => { const x = await P2.perimeterOf(i); return x.ok ? [x.ctr && x.ctr.family, x.ctr && x.ctr.parts.map(s => s.name), x.tma && x.tma.family, x.tma && x.tma.parts.map(s => s.name), x.why.ctr || null, x.why.tma || null, Object.isFrozen(x)] : [x.ok, x.reason]; };
+      out.live = { LFAA: await per('LFAA'), LFBB: await per('LFBB'), LFCC: await per('LFCC'), LFDD: await per('LFDD'), LFEE: await per('LFEE'), nope: await per('LFXY'), bad: await per('x'), lower: await per('lfaa') };
+      const fo = async cs => { const x = await P2.firOfCentre(cs); return [x.ok, x.code, x.fir ? x.fir.name : null, x.reason || null]; };
+      out.liveFir = [await fo('LFZZ_CTR'), await fo('LFQQ_CTR'), await fo('EDGG_CTR'), await fo('LFFF_TWR')];
+      return out;
+    }""")
+    c.eq(r['family'], ['TMA RENNES', 'TMA PARIS', 'TMA LYON', 'TMA TESTVILLE', 'TMA NICE', 'CTR BALE DELEG.ZURICH-AZ4', 'TMA RENNES', 'TMA SAINT YAN', 'TMA'],
+         'the family: the trailing designator cut (1, PARTIE 3, 2B, 1.2, a lone letter), blanks and case folded; a name that has no whitespace before a designator (« …ZURICH-AZ4 ») stays whole: its own family', what='family')
+    c.eq(r['centre'], ['LFFF', 'LFBB', 'LFMM', None, None, None, None], 'a centre call sign (4 letters, _CTR or _FSS, optional sector in between); a tower or a bare code is not a centre', what='centre')
+    c.eq(r['pure'], {'ctrTestville': ['CTR TESTVILLE', ['CTR TESTVILLE 1', 'CTR TESTVILLE 2', 'CTR TESTVILLE 3'], None],
+                     'tmaTestville': ['TMA TESTVILLE', ['TMA TESTVILLE 1', 'TMA TESTVILLE 2', 'TMA TESTVILLE 3', 'TMA TESTVILLE 4'], None],
+                     'alphaBeta': [None, None, 'ambiguous'], 'gamma': [None, None, 'ambiguous'], 'delta': ['CTR DELTA-AZ4', ['CTR DELTA-AZ4'], None], 'nothing': [None, None, 'none'], 'wrongType': [None, None, 'none']},
+         'a family of three parts: ALL its parts (the one that does not cover the point included); two families that overlap, or two unsplittable names that overlap: ambiguous; an unsplittable name is its own family (DELTA-AZ4 alone, never with AZ5); a point in nothing / a type that holds nothing: none', what='pure')
+    c.eq(r['reach'], 4, 'reach counts the parts of the family found among the records given', what='reach')
+    c.eq(r['fir'], [['LFZZ', 'TESTFIR', None], ['LFZZ', 'TESTFIR', None], ['LFZZ', 'TESTFIR', None], ['LFOO', None, 'none'], ['LFYY', None, 'several'], ['LFXX', None, 'none'], [None, None, 'not-a-centre']],
+         'the FIR of a centre: the record of type FIR whose code is the 4 letters (a sector in between, _FSS too); no such code: none; two records with that code: several (never a pick); a record that is not a FIR never; a tower is not a centre', what='fir')
+    c.eq(r['hostile'], ['none', 'none', 'none'], 'hostile input (null, a record without rings, a NaN vertex, a list that is not a list): none, never a throw', what='hostile')
+    c.eq(r['live']['LFAA'], ['CTR TESTVILLE', ['CTR TESTVILLE 1', 'CTR TESTVILLE 2', 'CTR TESTVILLE 3'], 'TMA TESTVILLE', ['TMA TESTVILLE 1', 'TMA TESTVILLE 2', 'TMA TESTVILLE 3', 'TMA TESTVILLE 4'], None, None, True],
+         'through aerodb: the CTR family of three parts (one of them about 18 NM away from the aerodrome: found by widening the box) and the TMA family of FOUR parts (the fourth only reachable after the third: two rounds), the answer frozen', what='live LFAA')
+    c.eq((r['live']['LFBB'], r['live']['LFCC']), ([None, None, None, None, 'none', 'ambiguous', True], [None, None, None, None, 'ambiguous', 'none', True]),
+         'two TMA families that overlap at the aerodrome: tma null, why « ambiguous »; no CTR: « none »; two unsplittable CTR that overlap: ambiguous', what='live ambiguous')
+    c.eq(r['live']['LFDD'], ['CTR DELTA-AZ4', ['CTR DELTA-AZ4'], None, None, None, 'none', True], 'an unsplittable name: its own family, never merged with « …AZ5 »', what='live delta')
+    c.eq((r['live']['LFEE'], r['live']['nope'], r['live']['bad'], r['live']['lower'] == r['live']['LFAA']), ([None, None, None, None, 'none', 'none', True], [False, 'unknown'], [False, 'icao'], True),
+         'an aerodrome in no airspace: both null, « none »; an aerodrome the base does not know: { ok: false, reason: unknown }; a malformed code: icao; the code is read upper-cased', what='live others')
+    c.eq(r['liveFir'], [[True, 'LFZZ', 'TESTFIR', None], [False, 'LFQQ', None, 'none'], [False, 'EDGG', None, 'none'], [False, None, None, 'not-a-centre']],
+         'through aerodb: the FIR of the French centre (the zone fr only); a French code the base does not hold: none; a centre that is not French: none (lot 2); a tower: not-a-centre', what='live fir')
 
 
 @case('K1610', "The assembler of the reviewed traces (SOG-0889 (a), run under node on frame/aerodb/chart_pages.js): the answer of `base/charts { action: 'traces' }` is revalidated whole — a closed kind, an aircraft that matches its chart, a hand in MG / MD / null, "
