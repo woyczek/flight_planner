@@ -2,7 +2,7 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-12-09",
+  "at": "2026-12-10",
   "tests": 525,
   "verdicts": 316
  },
@@ -7482,57 +7482,73 @@
  ],
  "decisions": [
   {
-   "id": "Q-0355",
+   "id": "Q-0360",
    "fiche": "",
    "app": "",
-   "question": "Fuel Phase Monitor passé en V3 (Statistiques › « Mesures de carburant ») : l'export CSV de la sélection de la page V2, on le reprend ou on l'abandonne ?",
-   "context": "Beta 1, migration des fonctions de la page V2 FuelDashboard (SOG-0869). Le tableau de couverture la range dans les fonctions de faible valeur. Les autres fonctions non reprises le sont pour des raisons techniques (règles de la V3).",
+   "question": "L'éditeur et le registre de missions sont rangés dans le CPCO en V2. Font-ils partie de la beta 1 ?",
+   "context": "Tu as dit « on laisse toujours de côté le cpco ». Les deux pages sont dans apps/cpco/ en V2. La beta 1 sert le pilote, et « Mes missions » lit le registre.",
    "options": [
-    "Le reprendre",
-    "L'abandonner (recommandé)"
+    "Le registre seulement (lire, affecter, suivre) ; l'éditeur après la beta 1 (recommandé)",
+    "Les deux",
+    "Aucun des deux"
    ],
    "since": "2026-12-09",
    "state": "todo"
   },
   {
-   "id": "Q-0357",
-   "fiche": "SOG-0866",
+   "id": "Q-0361",
+   "fiche": "SOG-0852",
    "app": "pilote",
-   "question": "Procédures d'un terrain : un fichier que tu as installé à la main et celui de l'eAIP du SIA existent tous les deux. Lequel garder à la construction ?",
-   "context": "Aujourd'hui, la construction depuis l'eAIP écrase sans un mot un fichier de procédures posé à la main ; les lecteurs CIFP et DFS, eux, le gardent. L'ergonome recommande de garder le tien : ton geste est délibéré.",
+   "question": "Cartes d'approche (ta réponse à Q-0350) : quel est le chemin complet du paquet eAIP à lire dans tes Téléchargements ?",
+   "context": "Tu as choisi « le paquet eAIP déjà dans mes Téléchargements, lu sur le poste, sans réseau ». Aucune session ne cherche dans tes dossiers : il faut le fichier exact. AeroDB lit CE fichier seul, sans réseau ; ce qui est lu du SIA va ensuite au dépôt des données (ta réponse), par le geste de publication du lanceur.",
    "options": [
-    "Celui installé à la main (c'est dit au Journal) (recommandé)",
-    "Celui de l'eAIP (l'ancien gardé à côté)"
+    "Je colle le chemin complet en commentaire (le zip ou le dossier du paquet « eAIP France »)",
+    "Le paquet complet que le lanceur reprend déjà dans Téléchargements : lisez-le là",
+    "Je le dépose d'abord à un endroit que je nomme en commentaire"
    ],
    "since": "2026-12-09",
    "state": "todo"
   },
   {
-   "id": "Q-0358",
-   "fiche": "SOG-0855",
-   "app": "pilote",
-   "question": "Tracé complet du tour de piste : il ne vient aujourd'hui que de ton fichier d'extraction déposé dans Données. La lecture automatique des VAC doit-elle le produire aussi ?",
-   "context": "Ta question sur LFRN (« le tracé VFR complexe n'est pas affiché »). Le lecteur des VAC ne garde que le virage final près de la piste, en coordonnées de la page, et il dit lui-même qu'il ne ferme ni ne place un circuit. L'ergonome ne veut pas deux tracés de qualité différente sur la carte.",
+   "id": "Q-0362",
+   "fiche": "SOG-0889",
+   "app": "maintenance",
+   "question": "Les tracés de tour de piste que tu as déjà relus sont dans un fichier qui n'est pas dans le dépôt. Qu'en fait-on ?",
+   "context": "Ton outil de vérification des VAC tire ses tracés d'un fichier de graines à toi, absent du dépôt. En beta 1, la Carte dessinera les tracés relus de chaque page, sans fichier posé à la main. Aucune session ne copie ton fichier : c'est ton geste qui le verse, dans le dépôt des données (« tout va dans le dépôt, il est privé »).",
    "options": [
-    "Non, le fichier d'extraction reste la seule source du tracé (recommandé)",
-    "Oui, à terme : le lecteur lira le circuit entier",
-    "Au moins le virage final, sur les VAC calées"
+    "Je les verse dans le dépôt des données, par mon geste (recommandé)",
+    "Je les refais dans l'atelier",
+    "Les deux : verser, puis corriger dans l'atelier"
    ],
    "since": "2026-12-09",
    "state": "todo"
   },
   {
-   "id": "Q-0359",
-   "fiche": "",
-   "app": "",
-   "question": "Designs de la V2 (console, tactique, aero, ops, registre) en V3 ?",
-   "context": "Le tableau de couverture V2 → V3 (réglages et apparence) : ces designs n'existent pas en V3.",
+   "id": "Q-0363",
+   "fiche": "SOG-0889",
+   "app": "maintenance",
+   "question": "Le fichier des tours de piste que tu déposes à la main (vfr_circuits.xml) sort-il de l'atelier de vérification des cartes, ou d'un autre programme à toi ?",
+   "context": "Aucun code du dépôt n'écrit ce XML ; sa racine nomme « l'extracteur » qui l'a produit. Sa forme diffère des tracés relus de l'atelier (une ligne par tour, déjà dans l'ordre du vol). En attendant ta réponse, la Carte prend le tracé relu quand il existe et qu'il est valide, sinon le XML, sans jamais doubler un tour.",
    "options": [
-    "Aqua seulement, les autres abandonnés (recommandé)",
-    "Les reprendre après la beta 1",
-    "En reprendre un : lequel"
+    "D'un autre programme à moi, que je garde",
+    "D'un autre programme, que je n'utilise plus",
+    "De l'atelier de vérification des cartes"
    ],
    "since": "2026-12-09",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0364",
+   "fiche": "SOG-0113",
+   "app": "maintenance",
+   "question": "IVAO au téléphone : pour savoir si ta propre connexion IVAO suffit à lire tes vols passés et leur plan (pour écrire le CR depuis le téléphone, loin du poste), je peux lire en ligne la documentation officielle de l'API d'IVAO (api.ivao.aero : lecture seule, rien téléchargé ni envoyé) ?",
+   "context": "Aujourd'hui, tes vols IVAO passés ne se lisent qu'avec la clé de la suite, par le lanceur du poste. La documentation interne dit en une phrase que le suivi d'IVAO accepte aussi ta connexion personnelle, sans préciser si elle couvre tes vols passés et leur plan. Si oui, le téléphone pourra les lire seul ; si non, la connexion reste telle qu'elle est et la question est close.",
+   "options": [
+    "Oui, lis-la (recommandé)",
+    "Non : la connexion et « Délier » suffisent, on ferme",
+    "Je regarde moi-même et je te dis"
+   ],
+   "since": "2026-12-10",
    "state": "todo"
   },
   {
@@ -8067,24 +8083,6 @@
    "at": "2026-12-07T11:12:10Z"
   },
   {
-   "id": "Q-0335",
-   "fiche": "",
-   "app": "",
-   "question": "Personne n'a lu la liste du SIA des hélistations : comment le lecteur en apprend-il les colonnes ?",
-   "context": "Ta liste (codes des hélistations de métropole, 12 juin 2025) est acceptée par l'ergonome, pour ce document seul. Le lecteur d'AeroDB se teste sur un PDF fabriqué de même forme : il faut donc connaître cette forme. Aucune session ne lit le PDF sans ta réponse. La première lecture réelle reste ton geste dans Données.",
-   "options": [
-    "Une session la lit une fois, avec l'accord de l'ergonome",
-    "Je la dépose dans un dossier d'essai",
-    "Je décris les colonnes",
-    "Autre"
-   ],
-   "since": "2026-12-07",
-   "state": "answered",
-   "choice": 0,
-   "text": "",
-   "at": "2026-12-07T11:12:39Z"
-  },
-  {
    "id": "Q-0350",
    "fiche": "SOG-0852",
    "app": "pilote",
@@ -8101,6 +8099,72 @@
    "choice": 0,
    "text": "tout va dans le dépot. c’est un dépot privé. si c’est lu depuis le sia, on ajoute !",
    "at": "2026-12-09T09:09:07Z"
+  },
+  {
+   "id": "Q-0355",
+   "fiche": "",
+   "app": "",
+   "question": "Fuel Phase Monitor passé en V3 (Statistiques › « Mesures de carburant ») : l'export CSV de la sélection de la page V2, on le reprend ou on l'abandonne ?",
+   "context": "Beta 1, migration des fonctions de la page V2 FuelDashboard (SOG-0869). Le tableau de couverture la range dans les fonctions de faible valeur. Les autres fonctions non reprises le sont pour des raisons techniques (règles de la V3).",
+   "options": [
+    "Le reprendre",
+    "L'abandonner (recommandé)"
+   ],
+   "since": "2026-12-09",
+   "state": "answered",
+   "choice": 1,
+   "text": "j’ai oublié, il faut aussi migrer landing report.",
+   "at": "2026-12-09T21:52:03Z"
+  },
+  {
+   "id": "Q-0357",
+   "fiche": "SOG-0866",
+   "app": "pilote",
+   "question": "Procédures d'un terrain : un fichier que tu as installé à la main et celui de l'eAIP du SIA existent tous les deux. Lequel garder à la construction ?",
+   "context": "Aujourd'hui, la construction depuis l'eAIP écrase sans un mot un fichier de procédures posé à la main ; les lecteurs CIFP et DFS, eux, le gardent. L'ergonome recommande de garder le tien : ton geste est délibéré.",
+   "options": [
+    "Celui installé à la main (c'est dit au Journal) (recommandé)",
+    "Celui de l'eAIP (l'ancien gardé à côté)"
+   ],
+   "since": "2026-12-09",
+   "state": "answered",
+   "choice": null,
+   "text": "le plus récent des deux",
+   "at": "2026-12-09T21:52:27Z"
+  },
+  {
+   "id": "Q-0358",
+   "fiche": "SOG-0855",
+   "app": "pilote",
+   "question": "Tracé complet du tour de piste : il ne vient aujourd'hui que de ton fichier d'extraction déposé dans Données. La lecture automatique des VAC doit-elle le produire aussi ?",
+   "context": "Ta question sur LFRN (« le tracé VFR complexe n'est pas affiché »). Le lecteur des VAC ne garde que le virage final près de la piste, en coordonnées de la page, et il dit lui-même qu'il ne ferme ni ne place un circuit. L'ergonome ne veut pas deux tracés de qualité différente sur la carte.",
+   "options": [
+    "Non, le fichier d'extraction reste la seule source du tracé (recommandé)",
+    "Oui, à terme : le lecteur lira le circuit entier",
+    "Au moins le virage final, sur les VAC calées"
+   ],
+   "since": "2026-12-09",
+   "state": "answered",
+   "choice": 1,
+   "text": "le lecteur de vac est censé déjà savoir le faire. je ne comprend pas. cf. outil de vérification (à migrer également)",
+   "at": "2026-12-09T21:53:08Z"
+  },
+  {
+   "id": "Q-0359",
+   "fiche": "",
+   "app": "",
+   "question": "Designs de la V2 (console, tactique, aero, ops, registre) en V3 ?",
+   "context": "Le tableau de couverture V2 → V3 (réglages et apparence) : ces designs n'existent pas en V3.",
+   "options": [
+    "Aqua seulement, les autres abandonnés (recommandé)",
+    "Les reprendre après la beta 1",
+    "En reprendre un : lequel"
+   ],
+   "since": "2026-12-09",
+   "state": "answered",
+   "choice": null,
+   "text": "plus tard. problématique du téléphone. j’aimerai avoir un design moins sobre. approfondir aqua ou flightlog me plairait beaucoup (j’ai beaucoup travaillé les registres, et les enveloppes de mission)",
+   "at": "2026-12-09T21:54:21Z"
   }
  ],
  "readers": [
