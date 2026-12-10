@@ -5054,8 +5054,10 @@ def i79(c):
             return p.returncode, p.stdout + p.stderr
     code, out = run(True, '3.10.12', ('python3.11',))
     c.ok(code == 0 and 'RAN python3.11 tools/launch.py --no-browser' in out, (code, out[-300:]), 'a python3 3.10 and a python3.11: the launcher runs with python3.11', what='3.10 + 3.11')
-    code, out = run(True, '3.15.2', ('python3.14', 'python3.12'))
-    c.ok(code == 0 and 'RAN python3.14 tools/launch.py' in out, (code, out[-300:]), 'a python3 3.15 (Homebrew\'s python3), a python3.14 and a python3.12: python3.14, tried before python3', what='3.15 + 3.14')
+    code, out = run(True, '3.15.2', ('python3.14', 'python3.13'))
+    c.ok(code == 0 and 'RAN python3.14 tools/launch.py' in out, (code, out[-300:]), 'a python3 3.15 (Homebrew\'s python3), a python3.14 and a python3.13: python3.14, tried before python3', what='3.15 + 3.14')
+    code, out = run(True, '3.13.2', ('python3.14', 'python3.12'))
+    c.ok(code == 0 and 'RAN python3.12 tools/launch.py' in out, (code, out[-300:]), 'SOG-0899: a python3 3.13, a python3.14 and a python3.12: python3.12 is preferred (the OCR installs under 3.11 and 3.12 only; the installer looks in the same order)', what='3.12 preferred')
     code, out = run(True, '3.15.2')
     c.ok(code == 0 and 'RAN python3 tools/launch.py' in out, (code, out[-300:]), 'only a python3 3.15: the suite starts with it (tools/launch.py warns: no OCR)', what='3.15 alone')
     code, out = run(True, '3.10.12')
@@ -5065,7 +5067,7 @@ def i79(c):
     code, out = run(False, '3.10.12')
     c.ok(code == 1 and 'Python 3.10.12 est trop ancien' in out and 'python.org' in out and 'RAN' not in out and 'sudo' not in out, (code, out[-400:]), 'Linux with a python3 3.10: the version is named, a package or python.org is suggested, nothing is installed without a word', what='Linux, too old')
     inst = (c.root / 'installer_bibliotheques.sh').read_text(encoding='utf-8')
-    c.ok("sys.version_info >= (3, 11)" in inst and 'for c in python3.14 python3.13 python3.12 python3.11 python3 python; do' in inst, 'installer_bibliotheques.sh', 'installer_bibliotheques.sh looks for the same versions, in the same order', what='installer')
+    c.ok("sys.version_info >= (3, 11)" in inst and 'for c in python3.12 python3.11 python3.14 python3.13 python3 python; do' in inst, 'installer_bibliotheques.sh', 'installer_bibliotheques.sh looks for the same versions, in the same order', what='installer')
 
     # tools/install_libs.py: a 3.10 is refused; the OCR group is offered under 3.11 and 3.12 only (rapidocr-onnxruntime), the PDF group from 3.11 on
     IL = importlib.import_module('install_libs')

@@ -4632,7 +4632,7 @@ INSTANCE_TOKEN = ''
 # Contrôlé à chaque lancement, pour la suite et pour data/ : récupérés par « git lfs pull » si Git LFS est là, sinon
 # consigne dans la fenêtre du lanceur et sur la page de premier lancement (/__setup/status › lfs), jamais en silence.
 LFS = {}  # 'suite' | 'data' → {'missing': n, 'example': chemin, 'tool': bool}
-LFS_SKIP = {'.git', '.claude', 'node_modules', '__pycache__', 'dist'}
+LFS_SKIP = {'.git', '.claude', 'node_modules', '__pycache__', 'dist', '.launcher'}
 
 
 def lfs_patterns(root):

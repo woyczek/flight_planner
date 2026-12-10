@@ -5850,6 +5850,13 @@ Publisher cache persistence follows validation, is confined before directory cre
 - **Not ours:** raising the bound is Sécurisation's choice; it stays 400.
 - **The guard:** neither the real number of entries of a folder of the user nor the names of their files enter the repository: the cases build their own folders with more entries than a small bound (3), the page says the bound.
 
+## 10 December 2026 — SOG-0899: where the optional Python libraries go when the Python is managed by another tool
+
+- **Fact** (SIG-555f0055aa, macOS, shape only): the Python 3.13 of Homebrew is « externally managed » (PEP 668); pip refuses every install, `--user` included, so the group « lecture des PDF » failed.
+- **Decision** (the user, 10 Dec 2026: « Je préconise un dossier ignoré par la suite. Il pourra également contenir des données propres au lanceur »): no virtual environment and **nothing under `data/`** (the repository of the data, not trusted: no code the launcher imports there, not even in `local/`). A folder of the suite, `<suite>/.launcher/`, ignored by git, never published, never served (a « . » folder), skipped by the LFS look. The libraries go in `<suite>/.launcher/pylibs/py<major><minor>` by `pip --upgrade --target` (pip does not apply the PEP 668 check to `--target`), one folder per Python version; `tools/pdf_guard.py` reads it after the user's site. Never `--break-system-packages`.
+- **Vocation of `.launcher/`:** the launcher's own data on this workstation. The libraries are only its sub-folder `pylibs/`; other data of the launcher may come later. Nothing else is moved there in this lot (neither `secrets/` nor the caches).
+- **Search order of Python** (`lancer.sh` and `installer_bibliotheques.sh` alike): 3.12, 3.11, 3.14, 3.13, `python3`, `python`. The OCR installs under 3.11 and 3.12 only, and a library must go into the Python the launcher runs.
+
 ## 9 December 2026 — a local source comes before the network: the French procedures (eAIP of the SIA) (cases K1534–K1540)
 
 - **Request** (the relay, 8 Dec 2026, on the user's words of the same day: « Les procédures (onglet rad) FR, rechargées pour les 144 AD, alors que tout l'e-aip est téléchargé. Pourquoi ?? Règle : si on a une source locale, on l'utilise sans download (surtout via ead) »).

@@ -2,7 +2,8 @@
 
 Lu par tools/launch.py en tête de fichier, AVANT les modules de la suite : un module qui ne se chargerait pas sous un Python trop ancien
 ne cache pas la phrase. Ce fichier ne doit donc rien importer de la suite et rester lisible par un vieux Python (ni f-string, ni annotation).
-lancer.sh et installer_bibliotheques.sh cherchent les mêmes versions (python3.14 à python3.11, puis python3 et python).
+lancer.sh et installer_bibliotheques.sh cherchent les mêmes versions, dans le même ordre : python3.12 et python3.11 d'abord (SOG-0899 : seules versions où l'OCR s'installe, et une bibliothèque doit être posée dans le Python
+que le lanceur emploie), puis python3.14 et python3.13, puis python3 et python.
 
 Faits relevés par le relais sur PyPI et formulae.brew.sh le 8 déc. 2026 (l'utilisateur : « brew install Python3.11 si 3.10 », « macOS livre 3.15
 qui ne fonctionne pas non plus », « 3.12 max pour rapidocr-onnxruntime ») :

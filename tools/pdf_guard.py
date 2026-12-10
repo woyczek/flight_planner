@@ -65,6 +65,7 @@ def _dirs():
         out = ([site.getusersitepackages()] if site.ENABLE_USER_SITE else []) + list(site.getsitepackages())
     except Exception:
         pass
+    out.append(optional_libs.suite_libs_dir())      # SOG-0899 : le dossier de la suite (Python géré par un autre outil, PEP 668), en dernier : le site de l'utilisateur prime
     return [d for d in out if isinstance(d, str) and os.path.isdir(d)]
 
 
