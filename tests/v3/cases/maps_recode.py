@@ -15094,3 +15094,135 @@ def d401(c):
          'the « i » inside the map and under no other target, at each height of the sheet (red before: under « Plein écran » with the '
          'sheet in the middle and under « Chercher un lieu » with it open, on 667 px; open, its text ran under « Plein écran »)', what='[screen, sheet, in the map, targets under the « i »]')
     c.check_errors()
+
+
+# ---------------------------------------------------------------- SOG-0381 lot 1: the perimeter of an online controller (invented data only)
+# The aerodrome ZZEX (« EXEMPLE »), its TMA family of three parts (1 and 2 side by side, 3 above them to the north), an IVAO approach
+# ZZEX_APP 120.500 through a fake feed (no request leaves the browser).  The forms are written out here, never read from the texts.
+_ZZEX = {'icao': 'ZZEX', 'name': 'EXEMPLE', 'lat': 46.62, 'lon': -1.12, 'elev': 120}
+_box381 = lambda la0, la1, lo0, lo1: [[[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0], [la0, lo0]]]
+_TMA381 = [
+    {'type': 'TMA', 'cls': 'D', 'name': 'TMA EXEMPLE 1', 'lower': '1500 FT', 'upper': 'FL065', 'rings': _box381(46.48, 46.74, -1.32, -0.98)},
+    {'type': 'TMA', 'cls': 'D', 'name': 'TMA EXEMPLE 2', 'lower': '2500 FT', 'upper': 'FL065', 'rings': _box381(46.48, 46.74, -0.98, -0.80)},
+    {'type': 'TMA', 'cls': 'D', 'name': 'TMA EXEMPLE 3', 'lower': '3500 FT', 'upper': 'FL065', 'rings': _box381(46.74, 46.88, -1.40, -0.80)},
+]
+_APP381 = {'callsign': 'ZZEX_APP', 'atcSession': {'frequency': 120.5}}
+_NB = '\u00a0'
+
+
+def _atc381(c, pos, alt=4500, atcs=(_APP381,), spaces=_TMA381, read=True):
+    """The Map at 390, a started flight whose real position is `pos` (track 140°, 150 kt, `alt` ft), the invented TMA family, the fake
+    feed; the controllers' layer on and read once (read=False: the feed only).  window.__notes: the notes said since."""
+    start = now() - datetime.timedelta(minutes=12)
+    f = _legs_flight(start=start)
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 2340,
+                     'actual': {'at': iso(now()), 'lat': pos[0], 'lon': pos[1], 'altFt': alt, 'gsKt': 150, 'trackDeg': 140, 'source': 'gps'}}
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('maps?view=-1.75,46.40,-0.70,47.05', docs=fdocs(f), flight=False, airfields=True, airspaces=list(spaces), aero_extra={'aerodromes': [_ZZEX], 'cells': {'46': [[-2, 4]]}},
+           wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.until("() => !!(window.__mp.S && window.__mp.S.map && window.__mp.S.drawn && document.querySelector('.mp-follow [data-follow-toggle]'))",
+            timeout=20000, what='the map and the follow-up line')
+    c.js("""(atcs) => { const S = window.__mp.S, ok = j => ({ ok: true, headers: { get: () => null }, json: async () => j });
+      window.__feed = atcs; window.__notes = []; /* lib.py logs every note into window.__notes */
+      S.ctx = { ...S.ctx, net: { ...S.ctx.net, fetch: async url => /ivao/.test(url) ? ok({ clients: { atcs: window.__feed } }) : ok({ controllers: [], atis: [] }) } };
+      return true }""", list(atcs))
+    if read:
+        _atc381_read(c)
+
+
+def _atc381_read(c):
+    """The layer on, the feeds read now, the perimeters answered, the follow-up written again."""
+    c.js("""async () => { const S = window.__mp.S, L = await import('/modules/maps/layers.js'), A = await import('/modules/maps/atc.js');
+      S.layers = { ...(S.layers || {}), [L.modeKey()]: { ...((S.layers || {})[L.modeKey()] || {}), atc: true } };
+      await A.atcRead(); return true }""")
+    c.until("() => { const P = window.__mp.S.atcPer; return !!P && [...P.values()].every(Boolean) }", timeout=10000, what='the perimeters are read')
+    c.wait(400)
+
+
+_ATC381_LINES = """() => { const F = document.querySelector('.mp-follow'), q = s => F && F.querySelector(s);
+  return { in: q('[data-atc=in]') ? q('[data-atc=in]').textContent : null, soon: q('[data-atc=soon]') ? q('[data-atc=soon]').textContent : null,
+           short: q('[data-atc=short]') ? q('[data-atc=short]').textContent : null, notes: window.__notes } }"""
+
+
+def _atc381_open(c):
+    c.js("() => { const b = document.querySelector('.mp-follow [data-follow-toggle]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true }")
+    c.wait(400)
+
+
+@case('D405', 'Online controller, « Bientôt »: 2 min before the perimeter of an IVAO approach, the follow-up says « Bientôt : ZZEX_APP 120.500 (IVAO) · 2 min » (folded: « ZZEX_APP 2 min »), one note « … : entrée dans 2 min. » once, the band on the outer contour of the TMA family only', 'D',
+      tags=('maps',), screens=False, designs=('standard',),
+      rule='SOG-0381 lot 1 (the user, third reminder: « je n\'ai toujours pas les zones (ivao / vatsim). que le fait qu\'un contrôle est actif, mais pas son périmètre. ni l\'avertissement que j\'y suis dans 2mn, ou 5nm »); the mock-up 0d333bc5e validated by the ergonomist on 10 Dec with five retouches: non-breaking « 2 min », the band on the OUTER contour of the family, the note closed by itself after 8 s, the folded short form, the limits by the single writer')
+def d_atc_soon(c):
+    _atc381(c, (46.93, -1.43))
+    st = c.js(_ATC381_LINES)
+    c.eq(st['short'], f'ZZEX_APP 2{_NB}min', 'folded: the short form before the chevron, the « 2 min » unbreakable', what='short')
+    _atc381_open(c)
+    st = c.js(_ATC381_LINES)
+    c.eq(st['soon'], f'Bientôt\u202f: ZZEX_APP 120.500 (IVAO) · 2{_NB}min', 'unfolded: the line under the next point', what='soon')
+    c.eq(st['in'], None, 'not « Dans » before the entry', what='in')
+    tint = c.js("() => { const e = document.querySelector('.mp-follow [data-atc=soon]'), w = document.createElement('i'); w.style.color = 'var(--sog-warn,#7d4e00)'; e.appendChild(w); const r = [getComputedStyle(e).color, getComputedStyle(w).color]; w.remove(); return r }")
+    c.eq(tint[0], tint[1], 'the « Bientôt » line is in the warning tint', what='tint')
+    c.js("() => { window.__mp.S.onAtc && window.__mp.S.onAtc(); return true }")  # a second evaluation: the note is not said again
+    c.eq(c.js("() => window.__notes"), [f'ZZEX_APP 120.500 (IVAO)\u202f: entrée dans 2{_NB}min.'], 'one note, once per controller', what='notes')
+    # the band: drawn, on the outer contour only (the limits between parts are not in it)
+    e = c.js("""async (parts) => { const A = await import('/modules/maps/atc.js'), runs = A.outerEdges(parts),
+        near = (la, lo) => runs.some(r => r.some(([a, b]) => Math.abs(a - la) < .004 && Math.abs(b - lo) < .004));
+      return { runs: runs.length, shared12: near(46.61, -0.98), shared13: near(46.74, -1.15), outerW: near(46.61, -1.32), outerN: near(46.88, -1.10),
+               ms: window.__mp.S.atcBandMs } }""", _TMA381)
+    c.ok(e['outerW'] and e['outerN'] and not e['shared12'] and not e['shared13'], e, 'the band follows the outer contour; the limits between parts are not in it')
+    c.ok(isinstance(e['ms'], (int, float)), e, 'the band is drawn (its cost measured)')
+    c.check_errors()
+
+
+@case('D406', 'Online controller, « Dans »: inside a part of the family at its altitude, the follow-up says « Dans : ZZEX_APP 120.500 (IVAO) », no « Bientôt » and no note', 'D',
+      tags=('maps',), screens=False, designs=('standard',), rule='SOG-0381 lot 1 (the ergonomist, 10 Dec: one case per form of the line)')
+def d_atc_in(c):
+    _atc381(c, (46.80, -1.20))
+    _atc381_open(c)
+    st = c.js(_ATC381_LINES)
+    c.eq(st['in'], 'Dans\u202f: ZZEX_APP 120.500 (IVAO)', 'inside TMA EXEMPLE 3 at 4500 ft', what='in')
+    c.eq(st['soon'], None, 'no « Bientôt » inside', what='soon')
+    c.eq(st['notes'], [], 'no note: the controller was already open at the first reading', what='notes')
+    c.check_errors()
+
+
+@case('D407', 'Online controller that OPENS: the flight is inside the family when ZZEX_APP comes online, one note « ZZEX_APP 120.500 (IVAO) vient d’ouvrir : vous êtes dans son espace. »; the first reading opens nobody', 'D',
+      tags=('maps',), screens=False, designs=('standard',), rule='SOG-0381 lot 1 (the ergonomist, 10 Dec: the form « contrôleur qui ouvre »)')
+def d_atc_open(c):
+    _atc381(c, (46.80, -1.20), atcs=[{'callsign': 'ZZZZ_TWR', 'atcSession': {'frequency': 118.1}}])
+    c.eq(c.js("() => window.__notes"), [], 'the first reading opens nobody', what='notes before')
+    c.js("(atcs) => { window.__feed = atcs; return true }", [{'callsign': 'ZZZZ_TWR', 'atcSession': {'frequency': 118.1}}, _APP381])
+    _atc381_read(c)
+    c.until("() => window.__notes.length >= 1", timeout=6000, what='the note of the controller that opens')
+    c.eq(c.js("() => window.__notes"), ['ZZEX_APP 120.500 (IVAO) vient d\u2019ouvrir\u202f: vous êtes dans son espace.'], 'one note', what='notes')
+    c.check_errors()
+
+
+@case('D408', 'Online controller with no perimeter: two TMA families lie above ZZEX, the base does not say which — no band, no line, the chip\'s bubble says « Périmètre non connu de la base. »', 'D',
+      tags=('maps',), screens=False, designs=('standard',), rule='SOG-0381 lot 1 (the ergonomist: several families above the aerodrome = the chip only, « Périmètre non connu de la base. »)')
+def d_atc_unknown(c):
+    other = [{'type': 'TMA', 'cls': 'D', 'name': 'TMA AUTRE 1', 'lower': '2000 FT', 'upper': 'FL095', 'rings': _box381(46.55, 46.70, -1.25, -1.00)}]
+    _atc381(c, (46.93, -1.43), spaces=_TMA381 + other)
+    _atc381_open(c)
+    st = c.js(_ATC381_LINES)
+    c.eq([st['in'], st['soon'], st['short']], [None, None, None], 'no line', what='lines')
+    c.eq(c.js("() => [...window.__mp.S.atcPer.values()].map(v => !!(v && v.unknown))"), [True], 'the perimeter is unknown', what='perimeter')
+    bubble = c.js("""async () => { const S = window.__mp.S, A = await import('/modules/maps/atc.js'); S.atcHits = [{ x: 0, y: 0, w: 13, h: 13, icao: 'ZZEX', items: S.atc.list }];
+      return A.atcAt(6, 6) }""")
+    c.ok(bubble and bubble[-1] == 'Périmètre non connu de la base.', bubble, 'the chip\'s bubble says it')
+    c.eq(c.js("() => window.__notes"), [], 'no note', what='notes')
+    c.check_errors()
+
+
+@case('D409', 'Online controller, altitude outside the space: at 9000 ft (above FL065) on the same path, nothing — no line, no note', 'D',
+      tags=('maps',), screens=False, designs=('standard',), rule='SOG-0381 lot 1 (the ergonomist: an altitude outside the space gives nothing)')
+def d_atc_above(c):
+    _atc381(c, (46.93, -1.43), alt=9000)
+    _atc381_open(c)
+    st = c.js(_ATC381_LINES)
+    c.eq([st['in'], st['soon'], st['short'], st['notes']], [None, None, None, []], 'nothing above the family', what='lines and notes')
+    c.check_errors()
+

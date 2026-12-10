@@ -91,4 +91,7 @@ the module changed).
   of 4 letters.
 - **Captures**: `atc_perimetre_390_<jour|nuit>_carte.png` (the Map, the panel folded) and `atc_perimetre_390_<jour|nuit>_suivi.png`
   (the next-point block unfolded).
+- **Captures of the code** (10 Dec, the five retouches applied; the same invented data, drawn by the Map itself):
+  `atc_code_390_<jour|nuit>_<carte|suivi>.png` (2 min before TMA EXEMPLE 3: the band on the outer contour, the label, the folded
+  short form, the « Bientôt » line, the note) and `atc_code_390_dans_<carte|suivi>.png` (inside TMA EXEMPLE 3: « Dans »).
 

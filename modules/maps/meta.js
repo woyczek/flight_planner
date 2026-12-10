@@ -32,7 +32,8 @@ export const meta = {
     merge: 'record'
   }],
   // gardés à l'installation (hors ligne dès la première visite)
-  files: ['meta.js?v=0', 'atc.js?v=0', 'pelican.js?v=0', 'state.js?v=0', 'ad_back.js?v=0', 'texts.js?v=0', 'style.js?v=0',
+  files: ['meta.js?v=0', 'atc.js?v=0', 'atc_zone.js?v=0', 'pelican.js?v=0', 'state.js?v=0', 'ad_back.js?v=0', 'texts.js?v=0',
+    'style.js?v=0',
     'screen.js?v=0', 'draw.js?v=0',
     'alts.js?v=0',
     'altn.js?v=0',
