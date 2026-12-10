@@ -7482,74 +7482,49 @@
  ],
  "decisions": [
   {
-   "id": "Q-0360",
-   "fiche": "",
-   "app": "",
-   "question": "L'éditeur et le registre de missions sont rangés dans le CPCO en V2. Font-ils partie de la beta 1 ?",
-   "context": "Tu as dit « on laisse toujours de côté le cpco ». Les deux pages sont dans apps/cpco/ en V2. La beta 1 sert le pilote, et « Mes missions » lit le registre.",
-   "options": [
-    "Le registre seulement (lire, affecter, suivre) ; l'éditeur après la beta 1 (recommandé)",
-    "Les deux",
-    "Aucun des deux"
-   ],
-   "since": "2026-12-09",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0361",
-   "fiche": "SOG-0852",
+   "id": "Q-0366",
+   "fiche": "SOG-0891",
    "app": "pilote",
-   "question": "Cartes d'approche (ta réponse à Q-0350) : quel est le chemin complet du paquet eAIP à lire dans tes Téléchargements ?",
-   "context": "Tu as choisi « le paquet eAIP déjà dans mes Téléchargements, lu sur le poste, sans réseau ». Aucune session ne cherche dans tes dossiers : il faut le fichier exact. AeroDB lit CE fichier seul, sans réseau ; ce qui est lu du SIA va ensuite au dépôt des données (ta réponse), par le geste de publication du lanceur.",
+   "question": "Voies aériennes en mer du Nord : pour lire les routes des Pays-Bas (ENR 3.1 et 3.3), as-tu déjà sur le poste un paquet eAIP néerlandais, ou puis-je lire ces deux pages en ligne chez LVNL (eaip.lvnl.nl : lecture seule, rien envoyé) ?",
+   "context": "Aujourd'hui la suite ne lit que la page ENR 3.2 des Pays-Bas. Pour écrire un lecteur juste, il faut voir une vraie page : personne ne l'écrit de mémoire. Le chemin doit être hors du dossier data, que les sessions ne lisent pas. Un PDF « EH-ENR 3.3 » est déjà dans tes Téléchargements ; personne ne l'a ouvert. Il ne contient que l'ENR 3.3, pas l'ENR 3.1.",
    "options": [
-    "Je colle le chemin complet en commentaire (le zip ou le dossier du paquet « eAIP France »)",
-    "Le paquet complet que le lanceur reprend déjà dans Téléchargements : lisez-le là",
-    "Je le dépose d'abord à un endroit que je nomme en commentaire"
-   ],
-   "since": "2026-12-09",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0362",
-   "fiche": "SOG-0889",
-   "app": "maintenance",
-   "question": "Les tracés de tour de piste que tu as déjà relus sont dans un fichier qui n'est pas dans le dépôt. Qu'en fait-on ?",
-   "context": "Ton outil de vérification des VAC tire ses tracés d'un fichier de graines à toi, absent du dépôt. En beta 1, la Carte dessinera les tracés relus de chaque page, sans fichier posé à la main. Aucune session ne copie ton fichier : c'est ton geste qui le verse, dans le dépôt des données (« tout va dans le dépôt, il est privé »).",
-   "options": [
-    "Je les verse dans le dépôt des données, par mon geste (recommandé)",
-    "Je les refais dans l'atelier",
-    "Les deux : verser, puis corriger dans l'atelier"
-   ],
-   "since": "2026-12-09",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0363",
-   "fiche": "SOG-0889",
-   "app": "maintenance",
-   "question": "Le fichier des tours de piste que tu déposes à la main (vfr_circuits.xml) sort-il de l'atelier de vérification des cartes, ou d'un autre programme à toi ?",
-   "context": "Aucun code du dépôt n'écrit ce XML ; sa racine nomme « l'extracteur » qui l'a produit. Sa forme diffère des tracés relus de l'atelier (une ligne par tour, déjà dans l'ordre du vol). En attendant ta réponse, la Carte prend le tracé relu quand il existe et qu'il est valide, sinon le XML, sans jamais doubler un tour.",
-   "options": [
-    "D'un autre programme à moi, que je garde",
-    "D'un autre programme, que je n'utilise plus",
-    "De l'atelier de vérification des cartes"
-   ],
-   "since": "2026-12-09",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0364",
-   "fiche": "SOG-0113",
-   "app": "maintenance",
-   "question": "IVAO au téléphone : pour savoir si ta propre connexion IVAO suffit à lire tes vols passés et leur plan (pour écrire le CR depuis le téléphone, loin du poste), je peux lire en ligne la documentation officielle de l'API d'IVAO (api.ivao.aero : lecture seule, rien téléchargé ni envoyé) ?",
-   "context": "Aujourd'hui, tes vols IVAO passés ne se lisent qu'avec la clé de la suite, par le lanceur du poste. La documentation interne dit en une phrase que le suivi d'IVAO accepte aussi ta connexion personnelle, sans préciser si elle couvre tes vols passés et leur plan. Si oui, le téléphone pourra les lire seul ; si non, la connexion reste telle qu'elle est et la question est close.",
-   "options": [
-    "Oui, lis-la (recommandé)",
-    "Non : la connexion et « Délier » suffisent, on ferme",
-    "Je regarde moi-même et je te dis"
+    "Le PDF « EH-ENR 3.3 » de mes Téléchargements suffit : lis-le sur le poste",
+    "J'ai le paquet : je colle son chemin complet en commentaire",
+    "Oui, lis les deux pages chez LVNL",
+    "Non : on garde les Pays-Bas tels qu'aujourd'hui"
    ],
    "since": "2026-12-10",
    "state": "todo"
+  },
+  {
+   "id": "Q-0367",
+   "fiche": "SOG-0894",
+   "app": "pilote",
+   "question": "Les analyses pour un chef d'équipe (activité des pilotes, usage de la flotte) : quand ?",
+   "context": "Les Analyses se rangent par question : un vol (le débriefing), moi dans le temps, mon appareil, mon équipe et la flotte. Le chef d'équipe verrait l'activité publiée (vols, heures, CR), jamais les notes d'atterrissage d'un pilote sans son accord.",
+   "options": [
+    "Après la beta 1, avec le CPCO (recommandé)",
+    "Dès la beta 1 : une première page d'activité",
+    "Autre : je précise"
+   ],
+   "since": "2026-12-10",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0368",
+   "fiche": "SOG-0894",
+   "app": "pilote",
+   "question": "Pour lire le débriefing d'un vol au téléphone, un résumé par vol (durées, carburant, touchers ; sans trace ni coordonnées) serait écrit dans ton dossier de pilote, lisible par ceux qui partagent le dépôt : d'accord ?",
+   "context": "Les mesures (atterrissages, carburant) viennent des fichiers d'X-Plane, sur le poste seulement. Sans résumé publié, le débriefing ne se lit que sur le poste.",
+   "options": [
+    "Oui, pour chaque vol (recommandé)",
+    "Oui, mais vol par vol, sur mon geste",
+    "Non : le débriefing reste sur le poste"
+   ],
+   "since": "2026-12-10",
+   "state": "todo",
+   "recommended": 0
   },
   {
    "id": "Q-0142",
@@ -8165,6 +8140,91 @@
    "choice": null,
    "text": "plus tard. problématique du téléphone. j’aimerai avoir un design moins sobre. approfondir aqua ou flightlog me plairait beaucoup (j’ai beaucoup travaillé les registres, et les enveloppes de mission)",
    "at": "2026-12-09T21:54:21Z"
+  },
+  {
+   "id": "Q-0360",
+   "fiche": "",
+   "app": "",
+   "question": "L'éditeur et le registre de missions sont rangés dans le CPCO en V2. Font-ils partie de la beta 1 ?",
+   "context": "Tu as dit « on laisse toujours de côté le cpco ». Les deux pages sont dans apps/cpco/ en V2. La beta 1 sert le pilote, et « Mes missions » lit le registre.",
+   "options": [
+    "Le registre seulement (lire, affecter, suivre) ; l'éditeur après la beta 1 (recommandé)",
+    "Les deux",
+    "Aucun des deux"
+   ],
+   "since": "2026-12-09",
+   "state": "answered",
+   "choice": 2,
+   "text": "",
+   "at": "2026-12-10T06:23:47Z"
+  },
+  {
+   "id": "Q-0361",
+   "fiche": "SOG-0852",
+   "app": "pilote",
+   "question": "Cartes d'approche (ta réponse à Q-0350) : quel est le chemin complet du paquet eAIP à lire dans tes Téléchargements ?",
+   "context": "Tu as choisi « le paquet eAIP déjà dans mes Téléchargements, lu sur le poste, sans réseau ». Aucune session ne cherche dans tes dossiers : il faut le fichier exact. AeroDB lit CE fichier seul, sans réseau ; ce qui est lu du SIA va ensuite au dépôt des données (ta réponse), par le geste de publication du lanceur.",
+   "options": [
+    "Je colle le chemin complet en commentaire (le zip ou le dossier du paquet « eAIP France »)",
+    "Le paquet complet que le lanceur reprend déjà dans Téléchargements : lisez-le là",
+    "Je le dépose d'abord à un endroit que je nomme en commentaire"
+   ],
+   "since": "2026-12-09",
+   "state": "answered",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-10T06:24:07Z"
+  },
+  {
+   "id": "Q-0362",
+   "fiche": "SOG-0889",
+   "app": "maintenance",
+   "question": "Les tracés de tour de piste que tu as déjà relus sont dans un fichier qui n'est pas dans le dépôt. Qu'en fait-on ?",
+   "context": "Ton outil de vérification des VAC tire ses tracés d'un fichier de graines à toi, absent du dépôt. En beta 1, la Carte dessinera les tracés relus de chaque page, sans fichier posé à la main. Aucune session ne copie ton fichier : c'est ton geste qui le verse, dans le dépôt des données (« tout va dans le dépôt, il est privé »).",
+   "options": [
+    "Je les verse dans le dépôt des données, par mon geste (recommandé)",
+    "Je les refais dans l'atelier",
+    "Les deux : verser, puis corriger dans l'atelier"
+   ],
+   "since": "2026-12-09",
+   "state": "answered",
+   "choice": 0,
+   "text": "je refais l’outil pour qu’il génère les tracés. le « fichier de graines » est censé servir à caler la génération de l’outil. cet outil de vérification est important, à l’ergonome de le placer « quelque part » dans maintenance sans doute",
+   "at": "2026-12-10T06:25:21Z"
+  },
+  {
+   "id": "Q-0363",
+   "fiche": "SOG-0889",
+   "app": "maintenance",
+   "question": "Le fichier des tours de piste que tu déposes à la main (vfr_circuits.xml) sort-il de l'atelier de vérification des cartes, ou d'un autre programme à toi ?",
+   "context": "Aucun code du dépôt n'écrit ce XML ; sa racine nomme « l'extracteur » qui l'a produit. Sa forme diffère des tracés relus de l'atelier (une ligne par tour, déjà dans l'ordre du vol). En attendant ta réponse, la Carte prend le tracé relu quand il existe et qu'il est valide, sinon le XML, sans jamais doubler un tour.",
+   "options": [
+    "D'un autre programme à moi, que je garde",
+    "D'un autre programme, que je n'utilise plus",
+    "De l'atelier de vérification des cartes"
+   ],
+   "since": "2026-12-09",
+   "state": "answered",
+   "choice": 1,
+   "text": "du lecteur de vfr / vac (dans l’avenir)",
+   "at": "2026-12-10T06:25:49Z"
+  },
+  {
+   "id": "Q-0364",
+   "fiche": "SOG-0113",
+   "app": "maintenance",
+   "question": "IVAO au téléphone : pour savoir si ta propre connexion IVAO suffit à lire tes vols passés et leur plan (pour écrire le CR depuis le téléphone, loin du poste), je peux lire en ligne la documentation officielle de l'API d'IVAO (api.ivao.aero : lecture seule, rien téléchargé ni envoyé) ?",
+   "context": "Aujourd'hui, tes vols IVAO passés ne se lisent qu'avec la clé de la suite, par le lanceur du poste. La documentation interne dit en une phrase que le suivi d'IVAO accepte aussi ta connexion personnelle, sans préciser si elle couvre tes vols passés et leur plan. Si oui, le téléphone pourra les lire seul ; si non, la connexion reste telle qu'elle est et la question est close.",
+   "options": [
+    "Oui, lis-la (recommandé)",
+    "Non : la connexion et « Délier » suffisent, on ferme",
+    "Je regarde moi-même et je te dis"
+   ],
+   "since": "2026-12-10",
+   "state": "answered",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-10T06:23:17Z"
   }
  ],
  "readers": [
