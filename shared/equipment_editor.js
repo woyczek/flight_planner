@@ -624,7 +624,7 @@ dialog.eq-dialog h3{margin:0 0 6px}dialog.eq-dialog footer{display:flex;justify-
   });
   /** Texte d'aide commun sous le champ d'ajout. */
   const addHint = () => t([
-    'Tapez un nom (« CL-415 », « Canadair 415 », « Caravelle ») : la suite propose les types de la flotte, de la base des types de ce poste et ses noms d’usage, de la liste OACI publiée. Le désignateur est trouvé pour vous ; sans correspondance, l’appareil est gardé sous son nom, « type OACI à confirmer ». La base de ce poste n’est complétée par le lanceur qu’au clic sur « Ajouter ».',
+    'Tapez un nom (« CL-415 », « Canadair 415 », « Caravelle ») : la suite propose les types de la flotte, de la base des types de ce poste et ses noms d’usage, de la liste OACI publiée. Le désignateur est trouvé pour vous ; sans correspondance, l’aéronef est gardé sous son nom, « type OACI à confirmer ». La base de ce poste n’est complétée par le lanceur qu’au clic sur « Ajouter ».',
     'Type a name (“CL-415”, “Canadair 415”, “Caravelle”): the suite suggests the types of the fleet, of this computer’s type base and their common names, of the published ICAO list. The designator is found for you; with no match, the aircraft is kept under its name, “ICAO type to confirm”. This computer’s base is completed by the launcher only when you click “Add”.',
     'Einen Namen eingeben („CL-415“, „Canadair 415“, „Caravelle“): Die Suite schlägt die Typen der Flotte, der Typbasis dieses Rechners mit ihren gebräuchlichen Namen und der veröffentlichten ICAO-Liste vor. Die Kennung wird für Sie gefunden; ohne Treffer wird das Luftfahrzeug unter seinem Namen geführt, „ICAO-Typ zu bestätigen“. Die Basis dieses Rechners wird vom Starter nur beim Klick auf „Hinzufügen“ ergänzt.',
     'Escriba un nombre («CL-415», «Canadair 415», «Caravelle»): la suite propone los tipos de la flota, de la base de tipos de este equipo y sus nombres de uso, de la lista OACI publicada. El designador se encuentra por usted; sin coincidencia, la aeronave se guarda con su nombre, «tipo OACI por confirmar». La base de este equipo solo la completa el lanzador al hacer clic en «Añadir».'
@@ -651,9 +651,9 @@ dialog.eq-dialog h3{margin:0 0 6px}dialog.eq-dialog footer{display:flex;justify-
       fleet = new Set((M.fleetTypes?.() || []).map(x => x.type)),
       d = document.createElement('dialog');
     d.className = 'eq-dialog';
-    d.innerHTML = `<h3>${esc(t(['Ajouter un appareil', 'Add an aircraft', 'Luftfahrzeug hinzufügen', 'Añadir una aeronave']))}</h3>
+    d.innerHTML = `<h3>${esc(t(['Ajouter un aéronef', 'Add an aircraft', 'Luftfahrzeug hinzufügen', 'Añadir una aeronave']))}</h3>
       <p class="small">${esc(t(['L’appareil part dans « Mes appareils » (Paramètres › Mon profil › Appareils et simulateurs) ; ses performances sont dans ce bloc.', 'The aircraft goes into “My aircraft” (Settings › My profile › Aircraft and simulators); its performance is in this block.', 'Das Luftfahrzeug kommt in „Meine Luftfahrzeuge“ (Einstellungen › Mein Profil › Luftfahrzeuge und Simulatoren); seine Leistungen stehen in diesem Block.', 'La aeronave pasa a «Mis aeronaves» (Ajustes › Mi perfil › Aeronaves y simuladores); su rendimiento está en este bloque.']))}</p>
-      <div class="eq-add"><div class="eq-field"><input type="text" autocomplete="off" data-eq-add-input placeholder="${esc(t(['Nom ou type (ex. CL-415, Canadair 415, PC-12)', 'Name or type (e.g. CL-415, Canadair 415, PC-12)', 'Name oder Typ (z. B. CL-415, Canadair 415, PC-12)', 'Nombre o tipo (p. ej. CL-415, Canadair 415, PC-12)']))}" aria-label="${esc(t(['Appareil à ajouter', 'Aircraft to add', 'Hinzuzufügendes Luftfahrzeug', 'Aeronave que añadir']))}"></div>
+      <div class="eq-add"><div class="eq-field"><input type="text" autocomplete="off" data-eq-add-input placeholder="${esc(t(['Nom ou type (ex. CL-415, Canadair 415, PC-12)', 'Name or type (e.g. CL-415, Canadair 415, PC-12)', 'Name oder Typ (z. B. CL-415, Canadair 415, PC-12)', 'Nombre o tipo (p. ej. CL-415, Canadair 415, PC-12)']))}" aria-label="${esc(t(['Aéronef à ajouter', 'Aircraft to add', 'Hinzuzufügendes Luftfahrzeug', 'Aeronave que añadir']))}"></div>
       <button type="button" class="primary" data-eq-add>${esc(t(['Ajouter', 'Add', 'Hinzufügen', 'Añadir']))}</button></div>
       <p class="sp-hint small">${esc(addHint())}</p>
       <footer><button type="button" class="secondary" data-eq-close>${esc(t(['Fermer', 'Close', 'Schließen', 'Cerrar']))}</button></footer>`;
@@ -731,8 +731,8 @@ dialog.eq-dialog h3{margin:0 0 6px}dialog.eq-dialog footer{display:flex;justify-
     let variants = Object.fromEntries([...owned].map(c => [c, variantsIn(ac.variants, c)]).filter(([, v]) => v.length));
     let others = new Map(); // types hors flotte des autres pilotes (lus après le premier dessin)
     let offi = new Set(); // liste OACI publiée (lue après le premier dessin)
-    let editing = ''; // appareil en cours de correction (clic sur sa ligne) : « Ajouter » devient « Remplacer »
-    const shown = new Set([...owned].filter(ty => !fleet.has(ty))); // lignes de la carte « Autres appareils »
+    let editing = ''; // aéronef en cours de correction (clic sur sa ligne) : « Ajouter » devient « Remplacer »
+    const shown = new Set([...owned].filter(ty => !fleet.has(ty))); // lignes de la carte « Autres aéronefs »
     const mine = new Set(decl?.sims || []),
       sims = [...new Set([...M.simulators(), ...mine])];
     const groups = CATEGORIES.map(c => types.filter(x => categoryOf(x.type) === c)).filter(g => g.length);
@@ -805,11 +805,11 @@ dialog.eq-dialog h3{margin:0 0 6px}dialog.eq-dialog footer{display:flex;justify-
         categoryOf(b.type)) || String(typeName(a.type) || a.type).localeCompare(String(typeName(b.type) || b.type), 'fr', {
         numeric: true
       }));
-      if (!list.length) return `<p class="small">${esc(t(['Aucun appareil hors flotte déclaré.', 'No aircraft outside the fleet declared.', 'Kein Luftfahrzeug außerhalb der Flotte angegeben.', 'Ninguna aeronave fuera de la flota declarada.']))}</p>`;
-      return `<table class="eq-table m-fit"><thead><tr><th>${esc(t(['Appareil', 'Aircraft', 'Luftfahrzeug', 'Aeronave']))}</th><th class="eq-d">${esc(t(['Aussi déclaré par', 'Also declared by', 'Auch angegeben von', 'También declarado por']))}</th>${PERF_TH}${STATE_TH}</tr></thead><tbody>${list.map(x => {
+      if (!list.length) return `<p class="small">${esc(t(['Aucun aéronef hors flotte déclaré.', 'No aircraft outside the fleet declared.', 'Kein Luftfahrzeug außerhalb der Flotte angegeben.', 'Ninguna aeronave fuera de la flota declarada.']))}</p>`;
+      return `<table class="eq-table m-fit"><thead><tr><th>${esc(t(['Aéronef', 'Aircraft', 'Luftfahrzeug', 'Aeronave']))}</th><th class="eq-d">${esc(t(['Aussi déclaré par', 'Also declared by', 'Auch angegeben von', 'También declarado por']))}</th>${PERF_TH}${STATE_TH}</tr></thead><tbody>${list.map(x => {
         const vs = owned.has(x.type) ? variants[x.type] || [] : [],
           name = vs[0] || fullName(x.type) || x.type,
-          named = !designator(x.type) && !x.info.model; // appareil gardé sous son nom
+          named = !designator(x.type) && !x.info.model; // aéronef gardé sous son nom
         const note = running.has(x.type) ? t(['complétion de la base en cours…', 'completing the type base…', 'Typbasis wird ergänzt…', 'completando la base de tipos…']) :
           named ? '' : (x.info.icao === false ? `${x.info.kind ? `${t(x.info.kind === 'airship' ? ['dirigeable', 'airship', 'Luftschiff', 'dirigible'] : ['ballon', 'balloon', 'Ballon', 'globo'])} · ` : ''}${tf(['hors OACI : {f} dans un plan de vol', 'non-ICAO: {f} in a flight plan', 'nicht ICAO: {f} im Flugplan', 'no OACI: {f} en un plan de vuelo'], { f: x.info.fpl || 'ZZZZ' })}` : '') ||
           (x.info.model ? '' : tried.has(x.type) ? t(['introuvable (OACI, EUROCONTROL, Aviation Fanatic)', 'not found (ICAO, EUROCONTROL, Aviation Fanatic)', 'nicht gefunden (ICAO, EUROCONTROL, Aviation Fanatic)', 'no encontrado (OACI, EUROCONTROL, Aviation Fanatic)']) : offi.has(x.type) ? t(['absent de la base de ce poste', 'missing from this computer’s type base', 'fehlt in der Typbasis dieses Rechners', 'ausente de la base de este equipo']) :
@@ -838,9 +838,9 @@ dialog.eq-dialog h3{margin:0 0 6px}dialog.eq-dialog footer{display:flex;justify-
         p: others.get(code).join(', ')
       }) : ''
     ].filter(Boolean).join(' · ');
-    const otherHtml = `<div class="sp-card" id="eqOther" data-no-i18n><h3>${esc(t(['Autres appareils (hors flotte)', 'Other aircraft (outside the fleet)', 'Andere Luftfahrzeuge (außerhalb der Flotte)', 'Otras aeronaves (fuera de la flota)']))}</h3><p class="sp-hint">${esc(t(['Appareils que vous possédez dans votre simulateur sans qu’ils soient dans la flotte : ajoutés ici, ils font partie de vos appareils et partent avec vos disponibilités déclarées — le Centre les voit pour les affectations et les autres pilotes les retrouvent dans cette carte.', 'Aircraft you own in your simulator that are not in the fleet: added here, they are part of your aircraft and go with your declared availability — the Centre sees them for assignments and other pilots find them in this card.', 'Luftfahrzeuge, die Sie in Ihrem Simulator besitzen, die aber nicht zur Flotte gehören: Hier hinzugefügt, gehören sie zu Ihren Luftfahrzeugen und gehen mit Ihren angegebenen Verfügbarkeiten mit — das Zentrum sieht sie für Zuweisungen, andere Piloten finden sie in dieser Karte.', 'Aeronaves que posee en su simulador sin que estén en la flota: añadidas aquí, forman parte de sus aeronaves y van con sus disponibilidades declaradas — el Centro las ve para las asignaciones y los demás pilotos las encuentran en esta tarjeta.']))}</p>
+    const otherHtml = `<div class="sp-card" id="eqOther" data-no-i18n><h3>${esc(t(['Autres aéronefs (hors flotte)', 'Other aircraft (outside the fleet)', 'Andere Luftfahrzeuge (außerhalb der Flotte)', 'Otras aeronaves (fuera de la flota)']))}</h3><p class="sp-hint">${esc(t(['Aéronefs que vous possédez dans votre simulateur sans qu’ils soient dans la flotte : ajoutés ici, ils font partie de vos aéronefs et partent avec vos disponibilités déclarées — le Centre les voit pour les affectations et les autres pilotes les retrouvent dans cette carte.', 'Aircraft you own in your simulator that are not in the fleet: added here, they are part of your aircraft and go with your declared availability — the Centre sees them for assignments and other pilots find them in this card.', 'Luftfahrzeuge, die Sie in Ihrem Simulator besitzen, die aber nicht zur Flotte gehören: Hier hinzugefügt, gehören sie zu Ihren Luftfahrzeugen und gehen mit Ihren angegebenen Verfügbarkeiten mit — das Zentrum sieht sie für Zuweisungen, andere Piloten finden sie in dieser Karte.', 'Aeronaves que posee en su simulador sin que estén en la flota: añadidas aquí, forman parte de sus aeronaves y van con sus disponibilidades declaradas — el Centro las ve para las asignaciones y los demás pilotos las encuentran en esta tarjeta.']))}</p>
       <div data-eq-other>${otherRows()}</div>
-      <div class="eq-add"><div class="eq-field"><input type="text" autocomplete="off" data-eq-add-input placeholder="${esc(t(['Nom ou type (ex. CL-415, Canadair 415, PC-12)', 'Name or type (e.g. CL-415, Canadair 415, PC-12)', 'Name oder Typ (z. B. CL-415, Canadair 415, PC-12)', 'Nombre o tipo (p. ej. CL-415, Canadair 415, PC-12)']))}" aria-label="${esc(t(['Appareil à ajouter', 'Aircraft to add', 'Hinzuzufügendes Luftfahrzeug', 'Aeronave que añadir']))}"></div>
+      <div class="eq-add"><div class="eq-field"><input type="text" autocomplete="off" data-eq-add-input placeholder="${esc(t(['Nom ou type (ex. CL-415, Canadair 415, PC-12)', 'Name or type (e.g. CL-415, Canadair 415, PC-12)', 'Name oder Typ (z. B. CL-415, Canadair 415, PC-12)', 'Nombre o tipo (p. ej. CL-415, Canadair 415, PC-12)']))}" aria-label="${esc(t(['Aéronef à ajouter', 'Aircraft to add', 'Hinzuzufügendes Luftfahrzeug', 'Aeronave que añadir']))}"></div>
         <button type="button" class="secondary" data-eq-add>${esc(t(['Ajouter', 'Add', 'Hinzufügen', 'Añadir']))}</button><button type="button" class="secondary" data-eq-delete hidden>${esc(t(['Supprimer', 'Delete', 'Löschen', 'Eliminar']))}</button><button type="button" class="secondary" data-eq-cancel hidden>${esc(t(['Annuler', 'Cancel', 'Abbrechen', 'Cancelar']))}</button></div>
       <p class="small" data-eq-fixing hidden></p>
       <p class="sp-hint">${esc(addHint())}</p>
@@ -850,12 +850,12 @@ dialog.eq-dialog h3{margin:0 0 6px}dialog.eq-dialog footer{display:flex;justify-
     /** Légende des pastilles d'état, au-dessus des cartes. */
     const legendHtml = () => `<p class="eq-legend">${LEVELS.slice(1).map((l, i) => `<span><span class="eq-st" data-s="${i + 1}"></span>${esc(t(l))}</span>`).join('')}<span>${esc(t(['un appui fait tourner l’état', 'a tap cycles the state', 'Tippen wechselt den Status', 'un toque hace girar el estado']))}</span></p>`;
     const typesHtml = () => types.length ? `<p class="eq-sum" data-eq-sum>${esc(summary())}</p>${legendHtml()}<div class="eq-cards">${groups.map(g => `<div class="repo-card" data-icon="${ICON[categoryOf(g[0].type)] || 'plane'}" data-subtitle="${esc(tf(['{n} type(s)', '{n} type(s)', '{n} Typ(en)', '{n} tipo(s)'], { n: g.length }))}"><h3>${esc(categoryLabel(categoryOf(g[0].type)))}</h3>
-      <table class="eq-table m-fit"><thead><tr><th>${esc(t(['Appareil', 'Aircraft', 'Luftfahrzeug', 'Aeronave']))}</th><th class="eq-d">${esc(t(['Variantes de la flotte', 'Fleet variants', 'Flottenvarianten', 'Variantes de la flota']))}</th><th class="eq-d">${esc(t(['Appareils', 'Aircraft', 'Luftfahrzeuge', 'Aeronaves']))}</th>${PERF_TH}${STATE_TH}</tr></thead><tbody>${g.sort((a, b) => String(a.model).localeCompare(String(b.model), 'fr', { numeric: true })).map(x => `<tr>
+      <table class="eq-table m-fit"><thead><tr><th>${esc(t(['Aéronef', 'Aircraft', 'Luftfahrzeug', 'Aeronave']))}</th><th class="eq-d">${esc(t(['Variantes de la flotte', 'Fleet variants', 'Flottenvarianten', 'Variantes de la flota']))}</th><th class="eq-d">${esc(t(['Aéronefs', 'Aircraft', 'Luftfahrzeuge', 'Aeronaves']))}</th>${PERF_TH}${STATE_TH}</tr></thead><tbody>${g.sort((a, b) => String(a.model).localeCompare(String(b.model), 'fr', { numeric: true })).map(x => `<tr>
         <td>${nameCell({ code: x.type, name: (owned.has(x.type) && variants[x.type]?.[0]) || fullName(x.type) || x.model, common: !!(owned.has(x.type) && variants[x.type]?.length) })}</td>
         <td class="eq-d">${esc(x.variants.join(', ') || '—')}</td>
         <td class="eq-d">${fleetCount(x)}</td>
         ${perfTd(x.type)}
-        ${stTd(x.type, x.model)}${moreTd([[['Variantes de la flotte', 'Fleet variants', 'Flottenvarianten', 'Variantes de la flota'], esc(x.variants.join(', '))], [['Appareils', 'Aircraft', 'Luftfahrzeuge', 'Aeronaves'], fleetCount(x)], [PERF_K, perfHtml(x.type)]], [perfActsBox(x.type), owned.has(x.type) && variants[x.type]?.length ? unvarBtn(x.type, variants[x.type][0]) : ''])}</tr>${varRows(x.type, 2)}`).join('')}</tbody></table></div>`).join('')}</div>` : `<p class="small">${esc(t(['Flotte non chargée.', 'Fleet not loaded.', 'Flotte nicht geladen.', 'Flota no cargada.']))}</p>`;
+        ${stTd(x.type, x.model)}${moreTd([[['Variantes de la flotte', 'Fleet variants', 'Flottenvarianten', 'Variantes de la flota'], esc(x.variants.join(', '))], [['Aéronefs', 'Aircraft', 'Luftfahrzeuge', 'Aeronaves'], fleetCount(x)], [PERF_K, perfHtml(x.type)]], [perfActsBox(x.type), owned.has(x.type) && variants[x.type]?.length ? unvarBtn(x.type, variants[x.type][0]) : ''])}</tr>${varRows(x.type, 2)}`).join('')}</tbody></table></div>`).join('')}</div>` : `<p class="small">${esc(t(['Flotte non chargée.', 'Fleet not loaded.', 'Flotte nicht geladen.', 'Flota no cargada.']))}</p>`;
     host.innerHTML = `<div class="sp-card" id="eqTypes" data-no-i18n><h3>${esc(t(['Mes appareils', 'My aircraft', 'Meine Luftfahrzeuge', 'Mis aeronaves']))}</h3><p class="sp-hint">${esc(t(['Vos appareils, flotte comprise : ceux que vous possédez dans votre simulateur et ceux que vous maîtrisez — le Centre s’en sert pour vous affecter un appareil. Leurs fiches de performances sont dans Outils › Fiches de performances (mêmes appareils) : colonne « Performances », un lien vers la fiche.', 'Your aircraft, fleet included: those you own in your simulator and those you have mastered — the Centre uses them to assign you an aircraft. Their performance sheets are in Tools › Performance sheets (same aircraft): “Performance” column, a link to the sheet.', 'Ihre Luftfahrzeuge, Flotte inbegriffen: die, die Sie in Ihrem Simulator besitzen, und die, die Sie beherrschen — das Zentrum nutzt sie, um Ihnen ein Luftfahrzeug zuzuweisen. Ihre Leistungsblätter stehen unter Werkzeuge › Leistungsblätter (dieselben Luftfahrzeuge): Spalte „Leistungen“, ein Link zum Blatt.', 'Sus aeronaves, flota incluida: las que posee en su simulador y las que domina — el Centro las usa para asignarle una aeronave. Sus fichas de rendimiento están en Herramientas › Fichas de rendimiento (mismas aeronaves): columna «Rendimiento», un enlace a la ficha.']))}</p><div class="eq-find"><input type="search" data-eq-find placeholder="${esc(t(['Chercher un appareil (nom, variante, désignateur, classe, source)', 'Search an aircraft (name, variant, designator, class, source)', 'Luftfahrzeug suchen (Name, Variante, Kennung, Klasse, Quelle)', 'Buscar una aeronave (nombre, variante, designador, clase, origen)']))}" aria-label="${esc(t(['Chercher un appareil', 'Search an aircraft', 'Luftfahrzeug suchen', 'Buscar una aeronave']))}"><small data-eq-found></small></div><div data-eq-types>${typesHtml()}</div></div>
       ${otherHtml}
       <div class="sp-card" id="eqSims" data-no-i18n><h3>${esc(t(['Simulateurs', 'Simulators', 'Simulatoren', 'Simuladores']))}</h3><p class="sp-hint">${esc(t(['Simulateurs et outils installés (colonnes de la feuille FLOTTE du classeur ODV) : le Centre s’en sert pour réunir des pilotes sur un simulateur commun.', 'Installed simulators and tools (columns of the FLOTTE sheet of the ODV workbook): the Centre uses them to gather pilots on a common simulator.', 'Installierte Simulatoren und Werkzeuge (Spalten des Blatts FLOTTE der ODV-Arbeitsmappe): Das Zentrum nutzt sie, um Piloten auf einem gemeinsamen Simulator zusammenzubringen.', 'Simuladores y herramientas instalados (columnas de la hoja FLOTTE del libro ODV): el Centro los usa para reunir a pilotos en un simulador común.']))}</p>
@@ -958,7 +958,7 @@ dialog.eq-dialog h3{margin:0 0 6px}dialog.eq-dialog footer{display:flex;justify-
         });
         tb.hidden = !!Q && !any;
       });
-      if (out) out.textContent = Q ? tf(['{n} appareil(s)', '{n} aircraft', '{n} Luftfahrzeug(e)', '{n} aeronave(s)'], {
+      if (out) out.textContent = Q ? tf(['{n} aéronef(s)', '{n} aircraft', '{n} Luftfahrzeug(e)', '{n} aeronave(s)'], {
         n
       }) : '';
     };
@@ -1017,7 +1017,7 @@ dialog.eq-dialog h3{margin:0 0 6px}dialog.eq-dialog footer{display:flex;justify-
       input.value = '';
       // correction : l'ancien appareil retiré, « Maîtrisé » reporté sur le nouveau
       const old = editing,
-        was = old ? level(old) : 0; // état de l'ancien appareil, reporté sur le nouveau
+        was = old ? level(old) : 0; // état de l'ancien aéronef, reporté sur le nouveau
       if (old) {
         endFix();
         if (old !== ty) dropType(old, false);
@@ -1044,7 +1044,7 @@ dialog.eq-dialog h3{margin:0 0 6px}dialog.eq-dialog footer{display:flex;justify-
         // EUROCONTROL, puis Aviation Fanatic pour un type retiré) ; appareil gardé sous son nom : rien à chercher
         if (!dbInfo(ty).model && designator(ty) && !tried.has(ty)) completeType(ty, redrawOther);
         if (r.name) window.AppFramework?.notify?.(tf([
-          '« {n} » : aucun type ne correspond. Appareil gardé sous ce nom, « type OACI à confirmer » — « Chercher le type » sur sa ligne pour le rattacher plus tard.',
+          '« {n} » : aucun type ne correspond. Aéronef gardé sous ce nom, « type OACI à confirmer » — « Chercher le type » sur sa ligne pour le rattacher plus tard.',
           '“{n}”: no type matches. Aircraft kept under this name, “ICAO type to confirm” — “Find the type” on its row to link it later.',
           '„{n}“: kein Typ passt. Luftfahrzeug unter diesem Namen geführt, „ICAO-Typ zu bestätigen“ — „Typ suchen“ in seiner Zeile, um es später zuzuordnen.',
           '«{n}»: ningún tipo coincide. Aeronave guardada con este nombre, «tipo OACI por confirmar»; «Buscar el tipo» en su fila para vincularla más tarde.'
@@ -1105,7 +1105,7 @@ dialog.eq-dialog h3{margin:0 0 6px}dialog.eq-dialog footer{display:flex;justify-
       sg.close();
       endFix();
       dropType(code);
-      window.AppFramework?.notify?.(tf(['{c} retiré de vos appareils.', '{c} removed from your aircraft.',
+      window.AppFramework?.notify?.(tf(['{c} retiré de vos aéronefs.', '{c} removed from your aircraft.',
         '{c} aus Ihren Luftfahrzeugen entfernt.',
         '{c} quitado de sus aeronaves.'
       ], {

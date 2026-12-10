@@ -26,7 +26,7 @@
     title: L('Compte rendu de mission', 'Mission report', 'Einsatzbericht', 'Informe de misión'),
     s1: L('1. Identification de la mission', '1. Mission identification', '1. Einsatzidentifikation', '1. Identificación de la misión'),
     s2: L('2. Résumé', '2. Mission summary', '2. Zusammenfassung', '2. Resumen'),
-    s3: L('3. Appareil(s)', '3. Aircraft', '3. Luftfahrzeug(e)', '3. Aeronave(s)'),
+    s3: L('3. Aéronef(s)', '3. Aircraft', '3. Luftfahrzeug(e)', '3. Aeronave(s)'),
     s4: L('4. Équipage', '4. Crew', '4. Besatzung', '4. Tripulación'),
     s5: L('5. Tâche', '5. Tasking', '5. Auftrag', '5. Tarea'),
     s6: L('6. Environnement / météo', '6. Environment / weather', '6. Umgebung / Wetter', '6. Entorno / meteorología'),

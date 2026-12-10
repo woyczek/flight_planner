@@ -112,7 +112,7 @@
     ["Consommation selon le régime moteur.", "Fuel flow by engine setting.", "Verbrauch je Triebwerkseinstellung.",
       "Consumo según el régimen del motor."
     ],
-    ["Montée, croisière et descente de l’appareil choisi.", "Climb, cruise and descent of the chosen aircraft.",
+    ["Montée, croisière et descente de l’aéronef choisi.", "Climb, cruise and descent of the chosen aircraft.",
       "Steigflug, Reiseflug und Sinkflug des gewählten Luftfahrzeugs.", "Ascenso, crucero y descenso de la aeronave elegida."
     ],
     ["Courbe de consommation à éditer point par point.", "Fuel-flow curve to edit point by point.",
@@ -131,7 +131,7 @@
     ["Valeurs lues dans l’OFP et valeurs recalculées.", "Values read from the OFP and recomputed values.",
       "Aus dem OFP gelesene und neu berechnete Werte.", "Valores leídos del OFP y valores recalculados."
     ],
-    ["Tous les champs du profil de l’appareil.", "Every field of the aircraft profile.", "Alle Felder des Luftfahrzeugprofils.",
+    ["Tous les champs du profil de l’aéronef.", "Every field of the aircraft profile.", "Alle Felder des Luftfahrzeugprofils.",
       "Todos los campos del perfil de la aeronave."
     ],
     ["Écart ISA (°C)", "ISA deviation (°C)", "ISA-Abweichung (°C)", "Desviación ISA (°C)"],
@@ -301,7 +301,7 @@
     ["Nominal", "Nominal", "Nennwert", "Nominal"],
     ["Max.", "Max.", "Max.", "Máx."],
     ["état restauré", "state restored", "Zustand wiederhergestellt", "estado restaurado"],
-    ["fiche appareil (type)", "aircraft sheet (type)", "Flugzeugblatt (Muster)", "ficha de aeronave (tipo)"],
+    ["fiche aéronef (type)", "aircraft sheet (type)", "Flugzeugblatt (Muster)", "ficha de aeronave (tipo)"],
     ["base locale", "local database", "lokale Datenbank", "base local"],
     ["VFR détaillé", "VFR detailed", "VFR detailliert", "VFR detallado"],
     ["VFR simplifié", "VFR simplified", "VFR vereinfacht", "VFR simplificado"],
@@ -325,7 +325,7 @@
       "Flugkarten mit diesem Flugplan öffnen (Route, Vertikalprofil, Karten)",
       "Abrir los Mapas de vuelo con este plan de vuelo (ruta, perfil vertical, mapas)"
     ],
-    ["Masse prévue au décollage (même unité que le carburant) : comparée à la MTOW de l’appareil ; masse à l’atterrissage estimée = décollage − carburant de l’étape.",
+    ["Masse prévue au décollage (même unité que le carburant) : comparée à la MTOW de l’aéronef ; masse à l’atterrissage estimée = décollage − carburant de l’étape.",
       "Planned take-off mass (same unit as the fuel): compared with the aircraft MTOW; estimated landing mass = take-off − trip fuel.",
       "Geplante Startmasse (gleiche Einheit wie der Kraftstoff): mit der MTOW verglichen; geschätzte Landemasse = Start − Streckenkraftstoff.",
       "Masa prevista al despegue (misma unidad que el combustible): comparada con la MTOW; masa estimada al aterrizaje = despegue − combustible del tramo."

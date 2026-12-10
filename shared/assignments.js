@@ -1062,7 +1062,7 @@ html[data-design="field"] .repo-assign-envelope .pa-paper{fill:#c9c2a0;stroke:#3
   }
 
   // ---- géographie et appareils (communs au Centre, à l'ODV et à la page pilote)
-  const TURN_MIN = 30, // remise en œuvre d'un appareil entre deux vols
+  const TURN_MIN = 30, // remise en œuvre d'un aéronef entre deux vols
     FERRY_SETUP_MIN = 20; // mise en œuvre d'un convoyage (en plus du vol)
   /** Degrés → radians. */
   const rad = x => x * Math.PI / 180;
@@ -1326,7 +1326,7 @@ html[data-design="field"] .repo-assign-envelope .pa-paper{fill:#c9c2a0;stroke:#3
         };
         return {
           level: ac ? 'none' : 'unknown',
-          text: ac ? t([`aucun ${lbl} déclaré`, `no ${lbl} declared`]) : t([`appareils non déclarés`, `aircraft not declared`])
+          text: ac ? t([`aucun ${lbl} déclaré`, `no ${lbl} declared`]) : t([`aéronefs non déclarés`, `aircraft not declared`])
         };
       }
     }
@@ -1613,7 +1613,7 @@ html[data-design="field"] .repo-assign-envelope .pa-paper{fill:#c9c2a0;stroke:#3
     at,
     family = '',
     exclude = [],
-    plane = null // appareil choisi : à rang égal, variante déclarée qui correspond d'abord
+    plane = null // aéronef choisi : à rang égal, variante déclarée qui correspond d'abord
   }) {
     /** Rang de tri d'un candidat : disponible et possesseur d'abord, puis maîtrise, puis disponibilité. */
     const rank = c => (c.ok ? 0 : 10) + (c.qual.level === 'mastered' ? 0 : c.qual.level === 'owned' ? 1 : c.qual.level === 'flown' ? 2 :
@@ -1808,7 +1808,7 @@ html[data-design="field"] .repo-assign-envelope .pa-paper{fill:#c9c2a0;stroke:#3
           variant: plane.variant || '',
           base: plane.base || '',
           ...(gap ? {
-            declared_variant: gap.declared // variante déclarée par le pilote, autre que celle de l'appareil
+            declared_variant: gap.declared // variante déclarée par le pilote, autre que celle de l'aéronef
           } : {})
         } : null,
         departure,

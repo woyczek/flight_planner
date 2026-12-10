@@ -124,10 +124,10 @@
     find: ['Rechercher : nom, type, immatriculation, indicatif…', 'Search: name, type, registration, call sign…',
       'Suchen: Name, Typ, Kennzeichen, Rufzeichen…', 'Buscar: nombre, tipo, matrícula, indicativo…'
     ],
-    none: ['Aucun appareil ne correspond.', 'No aircraft matches.', 'Kein Luftfahrzeug passt.', 'Ninguna aeronave coincide.'],
-    empty: ['Aucun appareil.', 'No aircraft.', 'Kein Luftfahrzeug.', 'Ninguna aeronave.'],
+    none: ['Aucun aéronef ne correspond.', 'No aircraft matches.', 'Kein Luftfahrzeug passt.', 'Ninguna aeronave coincide.'],
+    empty: ['Aucun aéronef.', 'No aircraft.', 'Kein Luftfahrzeug.', 'Ninguna aeronave.'],
     free: ['Saisie libre : « {t} »', 'Free entry: “{t}”', 'Freie Eingabe: „{t}“', 'Entrada libre: «{t}»'],
-    choose: ['Choisir l’appareil', 'Choose the aircraft', 'Luftfahrzeug wählen', 'Elegir la aeronave']
+    choose: ['Choisir l’aéronef', 'Choose the aircraft', 'Luftfahrzeug wählen', 'Elegir la aeronave']
   };
   let seq = 0;
   // Sélecteurs ouverts : clic ailleurs, défilement et redimensionnement servis par des écouteurs communs.

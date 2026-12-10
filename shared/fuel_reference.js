@@ -1,11 +1,11 @@
 /* =====================================================================================================
-   Consommations de croisière de référence — estimation quand le profil de l'appareil n'en donne aucune
+   Consommations de croisière de référence — estimation quand le profil de l'aéronef n'en donne aucune
    -----------------------------------------------------------------------------------------------------
    Utilisé par le planificateur carburant (apps/planner/flight_performance_planner.html) en troisième source de
    consommation, après le profil enregistré et la saisie du vol : une valeur ESTIMÉE, toujours affichée comme
    telle (« ≈ … kg/h, estimation »), jamais écrite dans un profil sans un clic de l'utilisateur.
 
-   Deux tables, en kg/h (carburant total de l'appareil, croisière ordinaire) et kt (TAS de croisière) :
+   Deux tables, en kg/h (carburant total de l'aéronef, croisière ordinaire) et kt (TAS de croisière) :
      - TYPES : types employés par la compagnie (flotte, référence), valeur typique nommée ; chaque ligne porte sa
        source — ordre de grandeur public (fiche constructeur, manuels d'emploi, retours d'exploitation), ou calcul
        puissance × consommation spécifique quand seul le moteur est documenté. Ce sont des ordres de grandeur pour

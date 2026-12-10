@@ -655,7 +655,7 @@
     const away = doc.dataset.mobile === "on" && y > 80 && y > headY && getComputedStyle(header).position === "sticky" && !header
       .querySelector('[aria-expanded="true"], details[open]');
     headY = y;
-    if (away) { // seules les lignes sous la première se rangent : titre (nom de l'appareil…) et outils restent
+    if (away) { // seules les lignes sous la première se rangent : titre (nom de l'aéronef…) et outils restent
       const off = `${Math.round(header.getBoundingClientRect().height - (line.getBoundingClientRect().height || 0))}px`;
       if (header.style.getPropertyValue("--repo-head-away") !== off) header.style.setProperty("--repo-head-away", off)
     }

@@ -475,11 +475,11 @@
 
   // ---------------------------------------------------------------------- page
   const T = {
-    unique: L('Seul appareil connu correspondant : champs complétés', 'Only matching known aircraft: fields completed',
+    unique: L('Seul aéronef connu correspondant : champs complétés', 'Only matching known aircraft: fields completed',
       'Einziges passendes bekanntes Luftfahrzeug: Felder ergänzt', 'Única aeronave conocida coincidente: campos completados'),
-    matches: L('appareils connus correspondants', 'matching known aircraft', 'passende bekannte Luftfahrzeuge',
+    matches: L('aéronefs connus correspondants', 'matching known aircraft', 'passende bekannte Luftfahrzeuge',
       'aeronaves conocidas coincidentes'),
-    noMatch: L('Aucun appareil connu ne correspond (nouvel appareil : il sera mémorisé à l’enregistrement)',
+    noMatch: L('Aucun aéronef connu ne correspond (nouvel aéronef : il sera mémorisé à l’enregistrement)',
       'No known aircraft matches (new aircraft: it will be remembered when saved)',
       'Kein bekanntes Luftfahrzeug passt (neues Luftfahrzeug: wird beim Speichern gemerkt)',
       'Ninguna aeronave conocida coincide (nueva aeronave: se memorizará al guardar)'),

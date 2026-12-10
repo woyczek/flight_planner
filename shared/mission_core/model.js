@@ -17,7 +17,7 @@
     callsignNumber: '',
     callsignFpl: '',
     operatorCode: '',
-    landingAd: '', // terrain d'atterrissage réel (OACI), jamais prérempli : déplace l'appareil si le CR vient d'un ordre de mission
+    landingAd: '', // terrain d'atterrissage réel (OACI), jamais prérempli : déplace l'aéronef si le CR vient d'un ordre de mission
     baseDeparture: '',
     baseReturn: '',
     massTakeoff: null,

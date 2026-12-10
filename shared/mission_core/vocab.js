@@ -410,7 +410,7 @@
   // Causes d'une mission non effectuée ou partiellement effectuée (CR : results.causes, plusieurs cases ; ordres de
   // vols : MNE de la plaquette, shared/odv_reports.js).
   const mneCauses = [
-    opt('WEATHER', L('Météo', 'Weather', 'Wetter', 'Meteorología')), opt('TECHNICAL', L('Technique (appareil)', 'Technical (aircraft)',
+    opt('WEATHER', L('Météo', 'Weather', 'Wetter', 'Meteorología')), opt('TECHNICAL', L('Technique (aéronef)', 'Technical (aircraft)',
       'Technisch (Luftfahrzeug)', 'Técnico (aeronave)')),
     opt('SIMULATOR', L('Simulateur', 'Simulator', 'Simulator', 'Simulador')), opt('CREW', L('Pilote ou équipage absent',
       'Pilot or crew missing', 'Pilot oder Besatzung fehlt', 'Piloto o tripulación ausente')),

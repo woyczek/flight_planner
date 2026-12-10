@@ -45,7 +45,7 @@
         'VIP — transport VVIP', 'VIP — VVIP transport', 'VIP — VVIP-Transport', 'VIP — transporte VVIP'),
       s('VIP-STATE', 'VIP — vol d’État', 'VIP — state flight', 'VIP — Staatsflug', 'VIP — vuelo de Estado'), s('VIP-GOVERNMENT',
         'VIP — mission gouvernementale', 'VIP — government mission', 'VIP — Regierungsflug', 'VIP — misión gubernamental'),
-      s('FERRY-TRANSFER', 'Convoyage — transfert d’appareil', 'Ferry — aircraft transfer', 'Überführung — Luftfahrzeugtransfer',
+      s('FERRY-TRANSFER', 'Convoyage — transfert d’aéronef', 'Ferry — aircraft transfer', 'Überführung — Luftfahrzeugtransfer',
         'Traslado — transferencia de aeronave'), s('FERRY-MAINTENANCE', 'Convoyage — mise en place maintenance',
         'Ferry — maintenance positioning', 'Überführung — Wartungspositionierung', 'Traslado — posicionamiento para mantenimiento'),
       s('FERRY-DELIVERY', 'Convoyage — livraison', 'Ferry — delivery', 'Überführung — Auslieferung', 'Traslado — entrega'), s(
