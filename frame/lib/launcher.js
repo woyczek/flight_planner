@@ -113,7 +113,7 @@ const LAUNCHER_READ_ONLY = ['base/status', 'base/coverage', 'base/scope', 'base/
   'route/levels', 'route/fra-points', 'ground/state', 'stats/output', 'base/ead-plan',
   'proc/lnm', 'signalement/lister', 'signalement/detail',
   // SOG-0841 : les cinq lectures qui partent à côté d'un travail long (tools/regen_jobs.py PARALLEL) ne passent plus par l'envoi de ce qui attend dans data/
-  'vfr/circuits', 'vfr/status', 'aircraft/status', 'proc/status', 'pdf/status', 'base/charts',
+  'vfr/circuits', 'vfr/status', 'aircraft/status', 'proc/status', 'pdf/status', 'base/charts', 'base/space',
   // SOG-0849 : scoop/zones lit le fichier du poste (data/local/scoop/ono.json, écrit par le lanceur seul, jamais par une page) : il est en lecture seule et parallèle dans tools/regen_jobs.py, il ne retient pas l'envoi de data/
   'scoop/zones'
 ];

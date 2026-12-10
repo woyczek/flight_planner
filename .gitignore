@@ -81,3 +81,6 @@ data_avant_*/
 rad/backups
 tools/report-vfr/vac-backups
 rad/sources
+
+# the launcher's cache of charts (SOG-0903): never in the repository
+.launcher/

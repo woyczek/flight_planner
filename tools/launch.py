@@ -921,6 +921,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # leurs signatures doivent dire vrai — une page sert sa copie d'un fichier tant que sa signature n'a pas changé
         idx = self.path.split('?')[0]
         if idx.startswith('/__setup/chart-review/'): return self._chart_review()
+        if idx.startswith('/__cache/'): import chart_cache; return chart_cache.serve(self)      # SOG-0903 : la copie d'une carte gardée par le lanceur (jamais un téléchargement)
         if idx.endswith('/data/disponibilites/_index.json'):
             with INDEX_LOCK:  # serveur à fils : une seule réécriture à la fois
                 index_availability()
@@ -965,6 +966,10 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         return self._json({'error': 'inconnu'}, 404)
 
     # ---------------------------------------------------------------- routes /__setup/ (table ROUTES)
+    @route('POST', '/__setup/chart-cache/prepare', public='poste')
+    def _post_chart_cache(self, path, body):      # SOG-0903 : garder la carte d'une adresse de la table fermée, rendre le lien local (tools/chart_cache.py)
+        import chart_cache; return chart_cache.post(self, body)
+
     @route('GET', '/__setup/chart-original', public='poste')
     def _get_chart_original(self, path):
         # SOG-0843 lot 3 : l'original d'une page calée de l'index des cartes, pour « Superposer » — ce poste seulement (gardes, clé, lecture : tools/chart_original.py)
