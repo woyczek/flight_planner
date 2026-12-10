@@ -4112,9 +4112,19 @@ Case D366 (1280; invented):
   zoom to its reporting points (already done at the first pinning: the camera stays the one given back), and scrolls the content where
   it was once it is long enough (tried at each frame, 3 s at most). An address that chooses the view (`?mission=`, `?choose=`,
   `?tune=`, `?flight=`, `?view=`) gives nothing back.
-- **Why not a kept page yet**: the frame took the Map's overlay (`.f-overlay`, its buttons) away when the page was left and did not give
-  it back (`dropOverlays`); V3 Frame fixed it (35d857336, cases A480, A481). The Map's own `suspend()` / `resume()` is a lot of its own:
-  some twenty timers and intervals (follow-up, ATC, live marker, weather clock, view state, edit save), the document and window listeners
-  of the mount (Échap in capture, `hashchange`, `visibilitychange`, `pageshow`, `resume`, `route-point-hover`, `online`), `ctx.live.want`,
-  and MapLibre itself (its resize listener, its WebGL context: on a phone kept only if `suspend()` releases it — to measure). Until then
-  the Map is not kept; its return gives back what the pilot had, as above.
+- **Not a kept page — decided (the ergonomist, 10 Dec, (a): neither on a phone nor on a workstation)**. Measured on the bench at 390 (DPR 2)
+  and 1280 with a measurement prototype never committed (the Map declared `keepAlive`, an empty `suspend()`, a `resume()` that only sizes
+  and redraws), on a started invented flight, Map → Fuel → Map three times, heap after three GC:
+  - **the return**, from the address to the Map shown with its follow line: mounted again 81–112 ms at 390 and 89–99 ms at 1280; kept
+    9–10 ms and 11–26 ms. Mounted again, the Map is **quiet in ~210 ms** (198–218 ms) at both widths, already under the 300 ms of Préparer;
+  - **what a kept Map holds** while Fuel is shown: +0.5 MB of JS heap at most; the pixels of its 4 canvases, 8.1 MB at 390 and 4.1 MB at
+    1280 (given back at once by the unmount, SOG-0067); the WebGL context of MapLibre, not measurable on the bench (empty style, no tiles);
+  - **what its own `suspend()` would cost**: some thirty stops to sort between what belongs to the kept nodes and what runs by itself,
+    then to start again at the resume (the follow-up's timers, ATC, weather; `hashchange`, Échap in capture, `visibilitychange`,
+    `pageshow`, `resume`, `route-point-hover`; the ResizeObserver, `ctx.live`, followStart, liveStart, altsStart, altnStart, pilotStart,
+    atcStart; the sheet) — a rework of the end of the mount in several lots.
+  - **Decision**: 70–100 ms gained on a return already quiet are not worth 8 MB and a WebGL context, nor the place of Préparer on a phone
+    (`KEEP_MAX` 2), nor that rework. The return gives back what the pilot had (above: camera, layers, the open aerodrome card and its
+    scroll; D394). The bench does not pay the decoding of real tiles: the reservation is lifted by the acceptance test of the fiche
+    (« Sur la Carte, cadrez, ouvrez une fiche de terrain, allez sur Préparer, revenez : la Carte revient avec votre cadrage et la fiche,
+    sans attente gênante. »); refused, the question is opened again with the user's figure — not without a new fact.
