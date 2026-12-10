@@ -389,7 +389,7 @@ RULES = [
     ('tools/chart_cache.py', ['K1620', 'K1621'], "SOG-0903 lot 1: the launcher's cache of charts (closed table of hosts and path forms, one fetch at a time, ceiling, eviction, purge, GET that only serves, POST { url })"),
     ('tools/regen/chartcache.py', ['K1620', 'K1621', 'K1461'], 'SOG-0903 lot 1: the verbs base/chartcache (status, limit, purge) and base/space (the size of data/local and of the kept charts; read only, parallel)'),
     ('tools/regen/helistations.py', ['K1607'], 'SOG-0844 lot 1: the launcher verb helistations/import (plan, take, one commit, the same bytes again: nothing)'),
-    ('frame/aerodb/perimeter.js', ['K1619'], 'SOG-0381 lot 1: the perimeter of an aerodrome (CTR / TMA by geometry and family) and the FIR of a French centre'),
+    ('frame/aerodb/perimeter.js', ['K1619', 'K1622'], 'SOG-0381 lot 1: the perimeter of an aerodrome (CTR / TMA by geometry and family) and the FIR of a French centre'),
     ('frame/aerodb/heli.js', ['K1608'], 'SOG-0844 lot 1: the cleaning of data/helistations/fr.json and its link with the base (new code, then alias, never the name)'),
     ('tools/chart_native_measure.py', ['K1606'], 'SOG-0852: the measure of the native calage in a real eAIP package (counts by kind, a path given by the user, nothing kept)'),
     ('tools/aero_charts.py', ['K1440', 'K1441', 'K1442', 'K1443', 'K1444', 'K1445', 'K1446', 'K1447', 'K1448', 'K1542', 'K1543', 'K1544', 'K1549', 'K1554', 'K1556', 'K1574', 'K1575', 'K1576', 'K1577', 'K1583'], 'The per-page chart file of the Map (data/local/charts/pages.json): the validation, the builder, the reader (the verbs call it; the native calage comes in through a reader argument; the procedures are not linked)'),

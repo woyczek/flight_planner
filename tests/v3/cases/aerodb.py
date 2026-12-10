@@ -30927,6 +30927,30 @@ def k1619(c):
          'through aerodb: the FIR of the French centre (the zone fr only); a French code the base does not hold: none; a centre that is not French: none (lot 2); a tower: not-a-centre', what='live fir')
 
 
+@case('K1622', "aerodb.perimeter() → limitRead(text, top) and limitsOf(record) (SOG-0381, for the watcher of the frame): the vertical limits of the SIA in feet, the SAME rule as `SiaAero.limitRead` of the Map — compared on a table of texts "
+      "(« 800 ASFC » is not the ground, FL, metres, SFC / GND, UNL and 66 000 ft, lower case, commas, empty and unreadable: floor 0, ceiling Infinity, ok false)",
+      'K', tags=('aerodb',), phone=False,
+      rule='SOG-0381 lot 2 (Features SOG, 10 Dec 2026): the frame does not load the reader of the Map; AeroDB gives it, and a case keeps the two readers equal so that there is one rule, not two that drift.')
+def k1622(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      await load('/frame/aerodb/perimeter.js'); await load('/shared/carto/aero_symbols.js');
+      const P = window.AeroDBPerimeter, S = window.SiaAero;
+      const texts = ['800 ASFC', '1500 ft AMSL', 'FL 065', 'FL095', '2500 M', '2500 m amsl', 'SFC', 'GND', 'GROUND', 'UNL', 'unlimited', '66000', '66 000 FT', 'FL 999', '1000 FT ABOVE GND', '3000 FT STD', '2000,5 ft', '1 000 FT AMSL', '', null, undefined, '?', 'ABC', '300 AAL', '0', 'FL000'];
+      const w = r => ({ ft: r.ft === Infinity ? 'inf' : Math.round(r.ft * 1000) / 1000, rel: r.rel, unl: r.unl, ok: r.ok });
+      const rows = [];
+      for (const t of texts) for (const top of [false, true]) rows.push([t, top, w(P.limitRead(t, top)), w(S.limitRead(t, top))]);
+      const same = rows.filter(r => JSON.stringify(r[2]) !== JSON.stringify(r[3]));
+      const lim = P.limitsOf({ lower: 'SFC', upper: 'FL 065' }), none = P.limitsOf(null);
+      return { same, n: rows.length, asfc: w(P.limitRead('800 ASFC', true)), fl: w(P.limitRead('FL 065', true)), lim: [w(lim.lo), w(lim.up)], none: [w(none.lo), w(none.up)], frozen: Object.isFrozen(lim) };
+    }""")
+    c.eq(r['same'], [], 'the reader of AeroDB and the reader of the Map give the same answer on every text, floor and ceiling', what='same rule')
+    c.eq((r['asfc'], r['fl']), ({'ft': 800, 'rel': True, 'unl': False, 'ok': True}, {'ft': 6500, 'rel': False, 'unl': False, 'ok': True}), '« 800 ASFC »: 800 ft from the ground (not the ground itself); « FL 065 »: 6 500 ft', what='values')
+    c.eq((r['lim'], r['none'], r['frozen']), ([{'ft': 0, 'rel': True, 'unl': False, 'ok': True}, {'ft': 6500, 'rel': False, 'unl': False, 'ok': True}], [{'ft': 0, 'rel': False, 'unl': False, 'ok': False}, {'ft': 'inf', 'rel': False, 'unl': False, 'ok': False}], True),
+         'limitsOf({lower, upper}) → { lo, up }, frozen; no record: an unread floor (0) and an unread ceiling (Infinity)', what='limitsOf')
+
+
 @case('K1610', "The assembler of the reviewed traces (SOG-0889 (a), run under node on frame/aerodb/chart_pages.js): the answer of `base/charts { action: 'traces' }` is revalidated whole — a closed kind, an aircraft that matches its chart, a hand in MG / MD / null, "
       "the bounds (32 segments, 2 000 vertices, 16 arrows), finite coordinates — and ONE field out of its form refuses the whole answer; only a chart whose state is `ok` gives traces, a `stale` chart gives none; `none` and `stale` are answers; a busy launcher is asked again",
       'K', static=True, tags=('aerodb',),
