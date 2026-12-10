@@ -462,7 +462,7 @@
       await tick(80);
       const state = view.querySelector('[data-admintoken] summary [data-admin-state]')?.textContent || '';
       ck('jeton posé : le titre du bloc le dit (posé le, hôte, projet, testé à), le champ reste vide',
-        /^posé le 01\/11\/2026 · gitlab\.com · acme\/data · testé à \d\d/
+        /^posé le 01\/11\/2026 · gitlab\.com · acme\/data · testé à \d\d h \d\d/
         .test(state) && view.querySelector('[data-f=atok]').value === '' && /Compte chef/.test(view.querySelector('[data-admin-msg]')
           ?.textContent || ''), state);
       admin = {

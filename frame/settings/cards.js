@@ -135,14 +135,9 @@
     day: '2-digit'
   });
   const momentOf = (iso, t) => {
-    const at = new Date(iso),
-      two = n => String(n).padStart(2, '0');
     return t(T.momentAt, {
       d: dayOf(iso),
-      h: t(T.momentHour, {
-        hh: two(at.getHours()),
-        mm: two(at.getMinutes())
-      })
+      h: FrameDayText.time(iso, t)
     });
   };
   /** SOG-0884 : les états gardés avant un remplacement (les trois derniers), une ligne chacun — la date, le nombre de fichiers, « Exporter » ; rien s'il n'y en a pas. */

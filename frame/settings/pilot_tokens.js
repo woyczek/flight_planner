@@ -307,10 +307,7 @@
       const w = v?.where;
       if (!w) return '';
       if (!w.set) return t(T.aNone);
-      const h = new Date().toLocaleTimeString(ctx.lang?.() || 'fr', {
-        hour: '2-digit',
-        minute: '2-digit'
-      });
+      const h = FrameDayText.time(new Date(), t);
       return [w.at ? t(T.aSetOn, {
         d: day(w.at)
       }) : t(T.aSet), w.instance, w.project, t(T.aTested, {

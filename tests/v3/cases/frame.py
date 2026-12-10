@@ -16732,7 +16732,7 @@ def a472(c):
     c.until("!![...document.querySelectorAll('#fNotes .f-note')].find(n => /remplac/i.test(n.textContent))", what='the final note')
     note = c.js("() => { const n = [...document.querySelectorAll('#fNotes .f-note')].find(x => /remplac/i.test(x.textContent)); const k = n.cloneNode(true); k.querySelectorAll('button').forEach(x => x.remove()); return { text: k.textContent.replace(/\s+/g, ' ').trim(), buttons: [...n.querySelectorAll('button')].map(b => b.textContent.trim()) } }")
     c.ok('archive' in note['text'].lower(), note, 'the final note says where the old state is')
-    c.ok(re.fullmatch(r'Appareil remplacé par la sauvegarde du 02/12/2026 : 1 fichier\. L’ancien état est gardé dans l’archive du \d\d/\d\d/\d{4} à \d{1,2} h \d\d\.', note['text']), note['text'], 'the final note says only what happened: the date of the backup and its files, where the old state is (date and hour to the minute); no zero, no second, nothing the question said')
+    c.ok(re.fullmatch(r'Appareil remplacé par la sauvegarde du 02/12/2026 : 1 fichier\. L’ancien état est gardé dans l’archive du \d\d/\d\d/\d{4} à \d\d h \d\d\.', note['text']), note['text'], 'the final note says only what happened: the date of the backup and its files, where the old state is (date and hour to the minute); no zero, no second, nothing the question said')
     c.ok(any('archive' in b.lower() for b in note['buttons']), note, 'and gives a button to export the archive')
     keys = c.js(_ARCH_KEYS)
     c.eq(len(keys), 1, 'one archive after the replacement', what='archives')
@@ -16901,7 +16901,7 @@ def a477(c):
       return { oneLine: r.querySelectorAll('p[data-update]').length, version: r.querySelector('[data-version]')?.textContent || '', state: r.querySelector('[data-update-state]').textContent, at: r.querySelector('[data-update-at]')?.textContent || '', button: r.querySelector('[data-act=updCheck]')?.textContent || '', app: !!r.querySelector('[data-update-app]') } }""")
     c.eq((row['oneLine'], row['state'], row['button'], row['app']), (1, 'à jour', 'Vérifier maintenant', False), 'one line: the state « à jour », « Vérifier maintenant », no « Recharger l’application » below level 3', what='the line')
     c.ok('1.2.3' in row['version'], row, 'the version is on the line', what='version')
-    c.ok(re.fullmatch(r'vérifié à \d{1,2} h \d\d', row['at'] or '') is not None, row, 'the hour of the last check, to the minute, no seconds', what='hour')
+    c.ok(re.fullmatch(r'vérifié à \d\d h \d\d', row['at'] or '') is not None, row, 'the hour of the last check, to the minute, no seconds', what='hour')
     # « Vérifier maintenant »: off while it runs, one request for two touches
     c.js("() => { window.__slowVersion = true }")
     before = hits['n']
@@ -17639,3 +17639,19 @@ def a495(c):
       rule='SOG-0521 (2) (the ergonomist: ONE CSV reader, the writer of modules/stats agreed on four conditions): bounds kept (64 MB, 500 000 rows, 200 columns, the .gz decompressed in the page), the phase never guessed, the edge cases of the OLD readers replayed before anything is removed, an entry in the stats DECISIONS')
 def a496(c):
     _bench(c, 'frame/lib/test/csv.html', '__csvBench')
+
+
+@case('A497', 'One writing of the HOUR on the Settings screens (SOG-0875): « 05 h 57 » in French (two digits, as the archives and the Recette write it), « 05:57 » elsewhere, in the language of the screen; the check of the version in About, the test of the administrator token', 'A',
+      langs4=True, designs=('standard',), screens=True, phone=True, night=False, tags=('settings',),
+      rule='SOG-0875 (the ergonomist, 10 Dec 2026, on the German capture of About: « geprüft um 5 h 57 » kept the French form): the hour of a check was written by a local function that read the language of the document (the frame does not set it) and left the hour on one digit in French; `FrameDayText.time(v, t)` is the one function (frame/lib/day_text.js), the language of the caller; the device clock is fixed at 05:57 so that a one-digit hour shows.')
+def a497(c):
+    c.page.clock.set_fixed_time('2026-12-10T05:57:00')
+    c.page.route(re.compile(r'/version\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'version': '1.2.3', 'date': '2026-12-09', 'time': '10:00'})))
+    c.open('settings')
+    c.until("!!document.querySelector('[data-card=about] [data-update-at]')", timeout=30000, what='the About card with the hour of the check')
+    want = {'fr': 'vérifié à 05 h 57', 'en': 'checked at 05:57', 'de': 'geprüft um 05:57', 'es': 'comprobado a las 05:57'}[c.lang]
+    got = norm(c.text('[data-card=about] [data-update-at]'))
+    c.eq(got, want, got, 'the hour of the last check: two digits, the form of the language of the screen', what='about hour')
+    c.shot(f'A497_{c.width}_{c.lang}_a_propos_heure_dans_la_langue.png')
+    c.check_errors()
+

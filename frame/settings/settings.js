@@ -243,7 +243,6 @@
     ],
     replacedEnd: ['.', '.', '.', '.'],
     momentAt: ['{d} à {h}', '{d} at {h}', '{d} um {h}', '{d} a las {h}'],
-    momentHour: ['{hh} h {mm}', '{hh}:{mm}', '{hh}:{mm}', '{hh}:{mm}'],
     archivesTitle: ['Archives d’avant remplacement (les 3 dernières)', 'Archives from before a replacement (the last 3)',
       'Archive vor einem Ersetzen (die letzten 3)', 'Archivos de antes de un reemplazo (los 3 últimos)'
     ],

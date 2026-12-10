@@ -190,14 +190,8 @@
     });
   }
 
-  /** L'heure d'une vérification, à la minute, à l'écriture de la langue : « 14 h 32 » en français, « 14:32 » ailleurs ; jamais de secondes. */
-  const hourOf = at => {
-    const d = new Date(at),
-      h = String(d.getHours()).padStart(2, '0'),
-      m = String(d.getMinutes()).padStart(2, '0'),
-      lang = document.documentElement.lang || 'fr';
-    return lang === 'fr' ? `${d.getHours()} h ${m}` : `${h}:${m}`;
-  };
+  /** L'heure d'une vérification, à la minute, à l'écriture de la langue : « 14 h 32 » (« 05 h 57 », deux chiffres) en français, « 14:32 » ailleurs ; jamais de secondes. */
+  const hourOf = (at, t) => FrameDayText.time(at, t);
   /** La ligne « Version … » de À propos (SOG-0876) : UNE ligne — la version, la pastille d'état, l'heure de la dernière vérification, « Vérifier maintenant » (éteint pendant la
    *  vérification : un geste lancé ne se relance pas) ; quand une version est prête, le geste de la note « Nouvelle version » prend la même place, avec ses mots ; au niveau 3 seulement,
    *  « Recharger l'application » et sa ligne. */
@@ -213,7 +207,7 @@
       },
       lvl = c.level?.() || 2,
       word = s.checking ? T.updChecking : s.state === 'ready' ? T.updReady : s.state === 'offline' ? T.updOffline : T.updCurrent,
-      at = s.at ? `<span class="f-muted" data-update-at>${esc(t(T.updAt, { h: hourOf(s.at) }))}</span>` : '',
+      at = s.at ? `<span class="f-muted" data-update-at>${esc(t(T.updAt, { h: hourOf(s.at, t) }))}</span>` : '',
       btn = s.state === 'ready' && !s.checking ? `<button type="button" class="primary" data-act="updReload">${esc(t(T.updReload))}</button>` :
       `<button type="button" data-act="updCheck"${s.checking ? ' disabled aria-busy="true"' : ''}>${esc(t(T.updCheck))}</button>`,
       note = s.state === 'ready' ? `<p class="f-muted" data-update-note>${esc(t(T.updReadyNote))}</p>` : '',
