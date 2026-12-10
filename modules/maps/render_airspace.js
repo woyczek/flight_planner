@@ -454,8 +454,7 @@
   /** Le sens des tronçons à sens unique (SOG-0078 ; dir F : de a vers b ; B : de b vers a).
    *  SOG-0461 (l'utilisateur, 18 nov. 2026 : « le sens doit apparaître en même temps que le cartouche … c'est le prolongement du cartouche, mais avec un liseré blanc,
    *  comme si on avait donné un coup de couteau ») : un tronçon qui a son cartouche le garde avec une POINTE dans le sens permis, à tout zoom : un triangle aussi haut que
-   *  le cartouche, de sa couleur, à son bout aval, séparé du corps par un trait du fond (`edge`) — la pointe est cernée du fond, qui coupe aussi le trait de la voie autour
-   *  d'elle. Sur une branche de la route (`along`) le cartouche est peint après la route : sa pointe aussi (`over`). Un tronçon sans cartouche (court, noms éteints, place
+   *  le cartouche, de sa couleur, à son bout aval, séparé du corps par un trait du fond (`edge`) en travers de sa base seulement — jamais cernée (SOG-0907). Sur une branche de la route (`along`) le cartouche est peint après la route : sa pointe aussi (`over`). Un tronçon sans cartouche (court, noms éteints, place
    *  prise) garde la petite flèche d'avant, au milieu, à partir du zoom 9 (`late`), sans liseré (SOG-0492) : tous les triangles d'une teinte dans un seul tracé (le coût du dessin, D68). */
   function drawOneWay(ctx, list, hits, scale, late, edge, over) {
     const s = 4.5 * scale,
@@ -485,11 +484,16 @@
             p.lineTo(bx - dy * h.h, by + dx * h.h);
             p.lineTo(bx + dy * h.h, by - dx * h.h);
             p.closePath();
+            // SOG-0907 (l'utilisateur, 10/12 : « toujours ce cerclage blanc ») : le fond n'est tracé qu'en travers de la BASE (le coup de couteau entre le corps et la
+            // pointe), jamais le long des deux côtés ni autour de la pointe
+            const cut = new Path2D();
+            cut.moveTo(bx - dy * h.h, by + dx * h.h);
+            cut.lineTo(bx + dy * h.h, by - dx * h.h);
             ctx.save();
-            ctx.lineJoin = 'round';
+            ctx.lineCap = 'butt';
             ctx.lineWidth = 2 * g;
             ctx.strokeStyle = edge;
-            ctx.stroke(p);
+            ctx.stroke(cut);
             ctx.fillStyle = col;
             ctx.fill(p);
             ctx.restore();

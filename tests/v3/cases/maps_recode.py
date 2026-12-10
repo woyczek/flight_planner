@@ -11059,7 +11059,7 @@ _AWYTAG_JS = r"""() => {
   const ctx = new Proxy(raw, { get(o, p) {
       if (p === 'fill') return a => { if (a instanceof Path2D) fills.push({ pts: (tri.get(a) || []).slice(), color: o.fillStyle, path: a }); return a ? o.fill(a) : o.fill() };
       if (p === 'fillRect') return (...a) => { rects.push(o.fillStyle); return o.fillRect(...a) };
-      if (p === 'stroke') return a => { if (a instanceof Path2D) strokes.push({ path: a, color: o.strokeStyle, width: o.lineWidth }); return a ? o.stroke(a) : o.stroke() };
+      if (p === 'stroke') return a => { if (a instanceof Path2D) strokes.push({ path: a, color: o.strokeStyle, width: o.lineWidth, pts: (tri.get(a) || []).slice() }); return a ? o.stroke(a) : o.stroke() };
       const v = o[p]; return typeof v === 'function' ? v.bind(o) : v }, set(o, p, v) { o[p] = v; return true } });
   const seg = (route, lat, dir, lon0, lon1) => ({ route, a: { id: route + 'A', lat, lon: lon0 }, b: { id: route + 'B', lat, lon: lon1 }, lower: 6500, upper: 19500, nm: 150, ...(dir ? { dir } : {}) });
   const BOX = [{ lat: 44.0, lon: -4 }, { lat: 46.0, lon: 4 }];
@@ -11067,11 +11067,40 @@ _AWYTAG_JS = r"""() => {
     const prof = R.routeProfile(9000); if (!labels) prof.elements = { ...(prof.elements || {}), awLabels: false };
     const out = R.draw(ctx, { toC, W, H, scale: 1, bbox: shown, profile: prof, data: { airways: segs }, route: [], marks: [] }), P = segs.map(s => toC(s.a.lat, s.a.lon)), Q = segs.map(s => toC(s.b.lat, s.b.lon));
     const arrows = fills.filter(f => f.pts.length === 3).map(f => { const [t, p, q] = f.pts, bx = (p[0] + q[0]) / 2, by = (p[1] + q[1]) / 2; return { tip: t, p, base: [bx, by], c: [(t[0] + bx) / 2, (t[1] + by) / 2], dx: t[0] - bx, dy: t[1] - by, color: f.color, path: f.path } });
-    return { hits: (out && out.airways || []).map(h => ({ x: h.x, y: h.y, r: h.r, w: h.w, h: h.h, route: h.g.route })), rects: [...new Set(rects)], arrows: arrows.map(a => ({ c: a.c, tip: a.tip, base: a.base, p: a.p, dx: a.dx, dy: a.dy, color: a.color, edge: strokes.filter(k => k.path === a.path).map(k => ({ color: k.color, width: k.width })) })), P, Q } };
+    return { hits: (out && out.airways || []).map(h => ({ x: h.x, y: h.y, r: h.r, w: h.w, h: h.h, route: h.g.route })), rects: [...new Set(rects)], arrows: arrows.map(a => ({ c: a.c, tip: a.tip, base: a.base, p: a.p, dx: a.dx, dy: a.dy, color: a.color, edge: strokes.filter(k => k.path === a.path).map(k => ({ color: k.color, width: k.width })) })), strokes: strokes.filter(k => k.pts.length).map(k => ({ color: k.color, width: k.width, pts: k.pts })), P, Q } };
   return { F: one([seg('QF', 45.0, 'F', -2.5, 0)]), B: one([seg('QB', 45.0, 'B', -2.5, 0)]), FB: one([seg('QX', 45.0, 'FB', -2.5, 0)]), nolab: one([seg('QF', 45.0, 'F', -2.5, 0)], false),
     tiny: one([seg('QT', 45.0, 'F', -0.1, 0)]),
     bare: one([seg('QS', 45.0, 'F', -0.28, -0.27)], true, [{ lat: 44.985, lon: -0.3 }, { lat: 45.105, lon: -0.15 }]) }
 }"""
+
+
+def _d403_cuts(v, a):
+    """The strokes of a colour other than the point's whose points all lie near the point (within its half base + 4 px of its centre)."""
+    cx, cy = a['c']
+    rad = ((a['p'][0] - a['base'][0]) ** 2 + (a['p'][1] - a['base'][1]) ** 2) ** .5 + 4
+    return [k for k in v['strokes'] if k['color'] != a['color'] and all(((x - cx) ** 2 + (y - cy) ** 2) ** .5 <= rad for x, y in k['pts'])]
+
+
+@case('D403', 'Airways, SOG-0907: the point of the cartouche of a one-way segment has no white ring — the background colour is stroked across its base only (the « coup de couteau » between the body and the point), never along its two sides nor round its tip', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='SOG-0907 (the user, 10 Dec: « toujours ce cerclage blanc sur les AWY one way », capture of V20: the point ringed in white under the cartouche): SOG-0461 asked a white line between the cartouche and its point (« comme si on avait donné un coup de couteau »), SOG-0492 took the edge off the small arrow; the point itself was still stroked all round in the background colour')
+def d403(c):
+    c.page.goto(f'{c.base}/modules/maps/test/render.html', wait_until='load')
+    c.until("() => window.MapsRender && document.getElementById('out') && document.getElementById('out').textContent.length > 20", what='the render bench is drawn')
+    r = c.js(_AWYTAG_JS)
+    for k in ('F', 'B'):
+        v = r[k]
+        c.eq(len(v['arrows']), 1, f'dir {k}: one point', what=str(v)[:200])
+        if not v['arrows']:
+            continue
+        a = v['arrows'][0]
+        cuts = _d403_cuts(v, a)
+        c.ok(cuts, str(v['strokes'])[:300], f'dir {k}: the background colour is stroked by the point (the cut between the body and the point)')
+        bx, by = a['base']
+        ln = (a['dx'] ** 2 + a['dy'] ** 2) ** .5 or 1
+        ux, uy = a['dx'] / ln, a['dy'] / ln
+        off = [round((x - bx) * ux + (y - by) * uy, 1) for k2 in cuts for x, y in k2['pts']]
+        c.ok(off and all(abs(o) <= 1 for o in off), f'distances of the stroked points from the base, towards the tip: {off}', f'dir {k}: the stroke runs across the base only — nothing stroked towards the tip (no ring)')
 
 
 @case('D264', 'Airways, SOG-0461: the cartouche of a one-way segment keeps a point in the allowed direction, cut from its body by a thin white line (the user’s « coup de couteau »), at every zoom; none without the cartouche at zoom under 9', 'D',
@@ -11098,8 +11127,8 @@ def d264(c):
         half = ((a['p'][0] - a['base'][0]) ** 2 + (a['p'][1] - a['base'][1]) ** 2) ** .5
         c.ok(.85 * h['h'] <= half <= 1.15 * h['h'], f'half base {half:.1f}, half height of the cartouche {h["h"]:.1f}', f'dir {k}: the point is as high as the cartouche')
         c.ok(a['color'] in r[k]['rects'], f'{a["color"]} in {r[k]["rects"]}', f'dir {k}: the point has the cartouche’s own colour')
-        e = [x for x in a['edge'] if x['width'] >= 2]
-        c.ok(e and all(x['color'] != a['color'] for x in e), str(a['edge']), f'dir {k}: the white line is the background colour stroked around the point (a wide edge)')
+        e = [x for x in _d403_cuts(v, a) if x['width'] >= 2]
+        c.ok(e and all(x['color'] != a['color'] for x in e), str(v['strokes'])[:300], f'dir {k}: the white line is the background colour stroked across the base of the point (SOG-0907: never around it)')
     c.eq([len(r['FB']['hits']), len(r['FB']['arrows'])], [1, 0], 'both ways: the cartouche, no point', what=str(r['FB'])[:200])
     c.eq(len(r['nolab']['arrows']), 0, 'names off, zoom under 9: no cartouche and no arrow (the earlier rule: arrows from zoom 9)', what=str(r['nolab'])[:200])
     c.eq(len(r['tiny']['arrows']), 0, 'a segment too short for its cartouche (and under 18 px): no arrow', what=str(r['tiny'])[:200])
