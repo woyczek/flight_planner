@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import site
+import stat
 import subprocess
 import sys
 import tempfile
@@ -56,6 +57,21 @@ class PdfError(Exception):
 
 
 # ----------------------------------------------------------------------------------------------------------------------- versions (sans importer)
+def _plain_dir(path, levels=3):
+    """Vrai si `path` est un dossier ET que ni lui ni ses `levels - 1` parents ne sont un lien ou une jonction (défense en profondeur, Sécurisation, 10 déc. 2026 : <suite>/.launcher/pylibs/py<version> n'envoie jamais le lanceur lire ailleurs ;
+    `os.path.isdir` suit les liens). Un point d'analyse (lien symbolique, jonction) : FILE_ATTRIBUTE_REPARSE_POINT."""
+    p = path
+    for _ in range(levels):
+        try:
+            st = os.lstat(p)
+        except OSError:
+            return False
+        if stat.S_ISLNK(st.st_mode) or getattr(st, 'st_file_attributes', 0) & 0x400 or not stat.S_ISDIR(st.st_mode):
+            return False
+        p = os.path.dirname(p)
+    return True
+
+
 def _dirs():
     """Les dossiers des paquets du lanceur (le sous-processus est `-I` : il ne voit pas les paquets « --user » sans qu'on les lui dise)."""
     out = []
@@ -65,8 +81,8 @@ def _dirs():
         out = ([site.getusersitepackages()] if site.ENABLE_USER_SITE else []) + list(site.getsitepackages())
     except Exception:
         pass
-    out.append(optional_libs.suite_libs_dir())      # SOG-0899 : le dossier de la suite (Python géré par un autre outil, PEP 668), en dernier : le site de l'utilisateur prime
-    return [d for d in out if isinstance(d, str) and os.path.isdir(d)]
+    mine = optional_libs.suite_libs_dir()      # SOG-0899 : le dossier de la suite (Python géré par un autre outil, PEP 668), en dernier : le site de l'utilisateur prime ; jamais un lien ni une jonction
+    return [d for d in out if isinstance(d, str) and os.path.isdir(d)] + ([mine] if _plain_dir(mine) else [])
 
 
 def _env():
