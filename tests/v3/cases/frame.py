@@ -17943,10 +17943,15 @@ def a504(c):
     c.shot(f'A504_{c.width}_{c.lang}_pile_de_notes_plus_8.png')
     if not phone and lang == 'fr':
         c.shot('A504_1280_fr_pile_en_haut_a_droite_carburant_vue_double.png')
-        c.open('maps')
-        c.js("() => { for (let i = 1; i <= 11; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }) }")
-        c.until("document.querySelectorAll('#fNotes .f-note').length === 3", timeout=10000, what='the notes on the Map alone')
-        c.shot('A504_1280_fr_pile_en_haut_a_droite_carte_seule.png')
+        # the Map with a flight (the round buttons are drawn), alone then in the double view: the pile sits at the left of the column of the round buttons, at the same height, and covers none
+        for target, name in (('maps', 'carte_seule'), ('fuel', 'carburant_vue_double_avec_vol')):
+            c.open(target, flight=True)
+            c.until("!!document.querySelector('.f-overlay .f-ov-btn:not([hidden])') && [...document.querySelectorAll('.f-ov-btn')].some(b => b.getClientRects().length)", timeout=15000, what='the round buttons of the map')
+            c.js("() => { for (let i = 1; i <= 11; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }) }")
+            c.until("document.querySelectorAll('#fNotes .f-note').length === 3", timeout=10000, what='the notes on the Map')
+            g = c.js("(() => { const p = document.getElementById('fNotes').getBoundingClientRect(), bs = [...document.querySelectorAll('.f-ov-btn')].filter(b => b.getClientRects().length); return { pileRight: p.right, pileTop: p.top, covered: bs.filter(b => { const r = b.getBoundingClientRect(); return r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top }).length, left: Math.min(...bs.map(b => b.getBoundingClientRect().left)) } })()")
+            c.ok(g['covered'] == 0 and g['pileRight'] < g['left'] and 60 <= g['pileTop'] <= 80, g, f'{target}: the pile covers none of the round buttons of the map (it is at their left, at the same height)')
+            c.shot(f'A504_1280_fr_pile_a_gauche_des_boutons_{name}.png')
         c.open('fuel')
         c.js("() => { for (let i = 1; i <= 11; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }) }")
         c.until("document.querySelectorAll('#fNotes .f-note').length === 3", timeout=10000, what='the notes again')
@@ -17959,6 +17964,14 @@ def a504(c):
     c.js("() => document.querySelector('#fNotes .f-note:not([data-kind=err]) [data-x]')?.click() || document.querySelector('#fNotes .f-note [data-x]').click()")
     c.until("document.querySelectorAll('#fNotes .f-note').length === %d" % (1 if phone else 3), timeout=5000, what='the next note comes in')
     c.ok(phone or (chip() and int(chip()[0][1:]) <= int(before[0][1:])), [before, chip()], 'the chip never counts up when a note is closed')
+    if phone and lang == 'fr':
+        # a phone in landscape (html.f-land): ONE note at the bottom, the chip « +n » stays next to it, the error always in front
+        _land_open(c, 'fuel')
+        c.js("() => { for (let i = 1; i <= 11; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }); window.SogFrame.notify('Invented error', 'err', { key: 'inv-err' }) }")
+        c.until("!!document.querySelector('#fNotes .f-note[data-kind=err]')", timeout=5000, what='the error is shown')
+        land = c.js("(() => { const p = document.getElementById('fNotes').getBoundingClientRect(), ch = document.querySelector('#fNotes [data-more]'); return { n: document.querySelectorAll('#fNotes .f-note').length, kind: document.querySelector('#fNotes .f-note')?.dataset.kind, chip: ch ? ch.textContent : null, low: p.bottom > innerHeight / 2 } })()")
+        c.shot('A504_844_fr_pile_paysage_telephone.png')
+        c.eq(land, {'n': 1, 'kind': 'err', 'chip': '+9', 'low': True}, 'a phone in landscape: one note in the lower half, the error in front, the chip « +9 » next to it (the queue of eight and the information the error took the place of)', what='landscape')
     c.check_errors()
 
 

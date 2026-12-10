@@ -1823,6 +1823,10 @@ p.f-back {
     flex-direction: column-reverse;
     width: min(360px, calc(100vw - 24px))
   }
+  /* la Carte (seule ou en vue double) : la pile se range à gauche de la colonne des boutons ronds de la carte (.f-ov-btn : au plus 44 px + marges), à la même hauteur : elle ne les couvre jamais */
+  html:not(.f-land):has(.f-overlay .f-ov-btn:not([hidden])) .f-notes {
+    right: 76px
+  }
   html:not(.f-land) .f-note span,
   html:not(.f-land) .f-note button[data-tap] {
     min-width: 0;
