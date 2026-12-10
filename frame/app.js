@@ -1354,12 +1354,12 @@
     const lines = (Array.isArray(g.lines) ? g.lines : []).slice(0, 500);
     return `<section data-ask-section="${esc(g.id || '')}"><h4>${esc(cut(g.title, 120))}</h4><ul class="f-ask-lines"${lines.length > 7 ? ` tabindex="0" aria-label="${esc(cut(g.title, 120))}"` : ''}>${lines.map(l => `<li>${esc(cut(l, 300))}</li>`).join('')}</ul></section>`;
   }).join('') + (o.note ? `<p class="f-muted">${esc(cut(o.note, 500))}</p>` : '');
-  /** Question oui / non : promesse de vrai (OK) ou faux ; `o.ok`, `o.cancel` : les libellés des boutons ; `o.sections`, `o.note` : askSections. */
+  /** Question oui / non : promesse de vrai (OK) ou faux ; `o.ok`, `o.cancel` : les libellés des boutons ; `o.focus: 'no'` : le départ sur « Annuler » (un geste qui écrase) ; `o.sections`, `o.note` : askSections. */
   const ask = (text, o = {}) => modal(`<p>${esc(text)}</p>${askSections(o)}<div class="f-row"><button type="button" class="primary" data-ok>${esc(o.ok || t(T.ok))}</button><button type="button" data-no>${esc(o.cancel || t(T.cancel))}</button></div>`,
     (m, close) => {
       m.querySelector('[data-ok]').onclick = () => close(true);
       m.querySelector('[data-no]').onclick = () => close(false);
-      m.querySelector('[data-ok]').focus();
+      m.querySelector(o.focus === 'no' ? '[data-no]' : '[data-ok]').focus();
     }).then(v => !!v);
   /** Saisie d'un texte : promesse du texte, null si annulé. */
   const askText = (text, o = {}) => modal(`<label class="f-field">${esc(text)}<input data-in value="${esc(o.value || '')}" placeholder="${esc(o.placeholder || '')}"></label><div class="f-row"><button type="button" class="primary" data-ok>${esc(o.ok || t(T.ok))}</button><button type="button" data-no>${esc(o.cancel || t(T.cancel))}</button></div>`,

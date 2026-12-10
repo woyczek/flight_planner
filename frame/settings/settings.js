@@ -220,6 +220,15 @@
       ' Die Identität der Sicherung ({a}) ersetzt die dieses Geräts ({b}).',
       ' La identidad de la copia ({a}) sustituirá a la de este dispositivo ({b}).'
     ],
+    // … avec un accès au dépôt enregistré sur l'appareil : la phrase dit qu'il reste (la sauvegarde ne le porte jamais : device/keys.json n'y est pas)
+    replaceAskIdKeep: [
+      ' L’identité de la sauvegarde ({a}) remplacera celle de cet appareil ({b}) ; l’accès au dépôt de cet appareil est gardé.',
+      ' The identity of the backup ({a}) will replace that of this device ({b}); this device’s repository access is kept.',
+      ' Die Identität der Sicherung ({a}) ersetzt die dieses Geräts ({b}); der Zugang zum Repository dieses Geräts bleibt erhalten.',
+      ' La identidad de la copia ({a}) sustituirá a la de este dispositivo ({b}); el acceso al repositorio de este dispositivo se conserva.'
+    ],
+    // le bouton principal de la question du remplacement dit le geste
+    replaceGo: ['Remplacer', 'Replace', 'Ersetzen', 'Sustituir'],
     replacedArchive: ['. L’ancien état est gardé dans l’archive du {t}.',
       '. The previous state is kept in the archive of {t}.',
       '. Der bisherige Stand ist im Archiv vom {t} gesichert.',

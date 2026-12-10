@@ -97,7 +97,7 @@
       /* illisible */
     }
     if (!d || !Array.isArray(d.docs)) return c.notify(c.t(T.badFile), 'err');
-    const day = String(d.at || '?').slice(0, 10);
+    const day = d.at ? P.cards.dayOf(d.at) : '?'; // « 02/12/2026 », l'écriture de la langue (comme la note de fin), plus la date ISO
     // SOG-0885 : un trigramme AUTRE dans la sauvegarde que sur cet appareil : la question le dit (la sauvegarde sans trigramme laisse celui d'ici)
     let theirs = '';
     try {
@@ -107,12 +107,17 @@
     }
     const mineId = String(c.identity?.()?.trigram || ''),
       say0 = window.SogSettingsKit.agreeT(c.t);
+    const another = mode === 'replace' && theirs && mineId && theirs !== mineId;
+    // le geste qui écrase : son bouton le dit (« Remplacer ») et le départ est sur « Annuler » ; l'accès au dépôt de l'appareil est dit gardé quand il y en a un
     if (!await c.ask(say0(mode === 'replace' ? T.replaceAsk : T.importAsk, {
         d: day
-      }) + (mode === 'replace' && theirs && mineId && theirs !== mineId ? say0(T.replaceAskId, {
+      }) + (another ? say0(c.FD.github.config() ? T.replaceAskIdKeep : T.replaceAskId, {
         a: theirs,
         b: mineId
-      }) : ''))) return;
+      }) : ''), mode === 'replace' ? {
+        ok: c.t(T.replaceGo),
+        focus: 'no'
+      } : {})) return;
     let r;
     try {
       r = await c.FD.load(d, {
@@ -131,18 +136,7 @@
     }), 'ok');
     // SOG-0875 : le remplacement dit où est l'ancien état (archive datée) et en donne l'export, dans la forme de l'export (reprenable par « Importer ») ; la note ne dit que
     // ce qui est arrivé : les écritures en attente et les conflits seulement s'il y en a, la date dans l'écriture de la langue, l'heure à la minute
-    const lang = (document.documentElement.lang || 'fr').slice(0, 2),
-      loc = {
-        fr: 'fr-FR',
-        en: 'en-GB',
-        de: 'de-DE',
-        es: 'es-ES'
-      } [lang] || 'fr-FR',
-      dayOf = iso => new Date(iso).toLocaleDateString(loc, {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      }),
+    const dayOf = P.cards.dayOf,
       when = r.archiveAt ? P.cards.momentOf(r.archiveAt, c.t) : ''; // la même écriture que la liste des états gardés (carte Sauvegarde)
     c.notify(say(T.replaced, {
       d: dayOf(d.at || Date.now()),

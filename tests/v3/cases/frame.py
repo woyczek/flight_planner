@@ -17321,28 +17321,53 @@ def a487(c):
         return json.dumps({'format': 'sog-frame-export/1', 'at': '2026-12-02T10:00:00Z', 'trigram': '', 'pending': [], 'conflicts': [], 'docs': [
             {'path': p, 'policy': 'cache', 'at': 9, 'text': json.dumps(v)} for p, v in docs]}).encode()
 
-    def replace(docs, expect_id):
+    def replace(docs, ident=None):
+        """The gesture of the screen; ident: None (no sentence about identity) or (backup trigram, device trigram, access kept?)."""
         c.js("document.querySelector('[data-file]').dataset.mode = 'replace'")
         c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': backup(docs)})
         c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question before replacing')
         ask = c.text('.f-modal')
-        c.eq(bool(re.search(r'\(XYZ\)', ask) and re.search(r'\(ABC\)', ask)), expect_id, ask, what='the question names both identities')
+        # the date of the backup in the writing of the language (not ISO), the main button says the gesture, the start is on « Cancel »
+        c.ok(re.search(r'02[./]12[./]2026', ask) and '2026-12-02' not in ask, ask, 'the date of the question is written « 02/12/2026 », not in ISO')
+        ok = c.js("() => document.querySelector('.f-modal [data-ok]').textContent.trim()")
+        c.ok(re.fullmatch(r'Remplacer|Replace|Ersetzen|Sustituir', ok), ok, 'the main button says the gesture (« Replace »), not « OK »')
+        c.ok(c.js("() => document.activeElement?.matches('.f-modal [data-no]')"), '', 'the start is on « Cancel », never on the gesture that overwrites')
+        named = bool(ident and f'({ident[0]})' in ask and f'({ident[1]})' in ask)
+        c.eq(named, bool(ident), ask, what='the question names both identities')
+        if ident:
+            kept = bool(re.search(r'dépôt|repository|Repository|repositorio', ask))
+            c.eq(kept, ident[2], ask, what='the sentence says the access of the device is kept (only when there is one)')
         c.tap('.f-modal [data-ok]')
         c.until("!![...document.querySelectorAll('#fNotes .f-note')].find(n => /remplac|replaced|ersetzt|sustituido/i.test(n.textContent))", timeout=20000, what='the final note')
         c.js("document.querySelectorAll('#fNotes .f-note [data-x]').forEach(b => b.click())")
 
-    c.open('settings', docs=LEVEL3 + [['device/usages.json', {'devices': True}, 'cache'], ['device/live.json', {'gps': True}, 'cache']])
+    # the access of the device: repository A, branch main, token T (device/keys.json); the backups below are FABRICATED to carry a keys file of their own (repository B, another branch, token U)
+    mine = {'provider': 'github', 'repo': 'grp/repo-a', 'branch': 'main', 'token': 'ghp_tokenT'}
+    theirs = ['device/keys.json', {'schema': 1, 'github': {'provider': 'github', 'repo': 'grp/repo-b', 'branch': 'other', 'token': 'ghp_tokenU'}, 'avwx': 'avwx_theirs', 'ivao': None}]
+    asked = []
+    c.page.on('request', lambda r: asked.append(r.url))
+    c.open('settings', docs=LEVEL3 + [['device/usages.json', {'devices': True}, 'cache'], ['device/live.json', {'gps': True}, 'cache'],
+                                      ['device/keys.json', {'schema': 1, 'github': mine, 'avwx': '', 'ivao': None, 'updated_at': '2026-10-30T10:00:00Z'}, 'cache']])
     c.until("!!window.FrameData && !!document.querySelector('[data-file]')", what='the frame data and the backup card')
     cover = ['cache/data/coverage.json', {'zones': ['lf'], 'updated_at': '2026-12-02T09:00:00Z'}]
     # 1. a backup WITHOUT identity (nor usages, nor live): the device keeps its trigram, its usage and its setting; the question does not talk of identity
-    replace([cover], False)
+    replace([cover, theirs])
     c.eq([(c.doc('device/identity.json') or {}).get('trigram'), (c.doc('device/usages.json') or {}).get('devices'), (c.doc('device/live.json') or {}).get('gps')], ['ABC', True, True],
          'a backup without identity keeps the trigram and the access of the device', what='kept values')
     c.eq(c.doc('cache/data/coverage.json')['zones'], ['lf'], 'and the replacement still took the backup\'s files', what='replaced file')
     # 2. a backup with an identity WITHOUT trigram: the trigram of the device stays, what the backup says (the network ids) comes
-    replace([cover, ['device/identity.json', {'ivao': '123456'}]], False)
+    replace([cover, theirs, ['device/identity.json', {'ivao': '123456'}]])
     c.eq([c.doc('device/identity.json').get('trigram'), c.doc('device/identity.json').get('ivao')], ['ABC', '123456'], 'an identity without trigram: the trigram of the device stays, the backup\'s values come', what='merged identity')
     # 3. ANOTHER trigram: it replaces, and the question says so (and usages the backup gives replace the device's)
-    replace([cover, ['device/identity.json', {'trigram': 'XYZ'}], ['device/usages.json', {'devices': False}]], True)
+    replace([cover, theirs, ['device/identity.json', {'trigram': 'XYZ'}], ['device/usages.json', {'devices': False}]], ('XYZ', 'ABC', True))   # with an access: it says it is kept
     c.eq([c.doc('device/identity.json').get('trigram'), c.doc('device/usages.json').get('devices')], ['XYZ', False], 'another trigram replaces the device\'s (the backup says it)', what='replaced identity')
+    # the access cannot be changed by a backup: device/keys.json is in none (saved()), and the replacement keeps the device's (own): A, main and T are still there, nothing went to B
+    keys = c.doc('device/keys.json')
+    c.eq([keys['github']['repo'], keys['github']['branch'], keys['github']['token'], keys['avwx']], ['grp/repo-a', 'main', 'ghp_tokenT', ''], 'the repository, the branch and the token of the device are unchanged by a backup that carries a keys file of its own', what='keys after')
+    live = c.js("() => { const g = FrameData.github.config(); return g ? [g.repo, g.branch] : null }")
+    c.eq(live, ['grp/repo-a', 'main'], 'and the running transport still reads repository A', what='transport config')
+    c.eq([u for u in asked if 'repo-b' in u or 'tokenU' in u], [], 'no request went to repository B', what='requests to B')
+    # the other form of the sentence: a device with no access recorded (the plain sentence alone)
+    c.js("() => FrameData.github.hold(null)")
+    replace([cover, ['device/identity.json', {'trigram': 'QRS'}]], ('QRS', 'XYZ', False))
     c.check_errors()
