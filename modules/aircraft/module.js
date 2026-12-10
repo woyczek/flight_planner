@@ -192,7 +192,7 @@ const STYLE = `[data-module="aircraft"] .ac-head{align-items:center;gap:8px}
 [data-module="aircraft"] .fu-sugitem[aria-selected="true"]{background:var(--sog-row-on-bg);box-shadow:var(--sog-row-on-mark)}
 [data-module="aircraft"] .ac-group>legend{font-weight:600;padding:0;margin-bottom:4px}
 /* SOG-0635 : la fiche en lecture — le titre (le nom, l'immatriculation, le code plus petit), puis ce que le formulaire sait, libellé au-dessus de sa valeur */
-[data-module="aircraft"] .ac-title{margin:0 0 8px;font-size:var(--sog-h2)}
+[data-module="aircraft"] .ac-title{margin:0 0 8px}
 [data-module="aircraft"] .ac-title small{font-size:var(--sog-size-s);font-weight:400}
 [data-module="aircraft"] .ac-dl{display:grid;gap:8px;margin:0 0 12px}
 [data-module="aircraft"] .ac-dl>div{display:grid;gap:2px}
