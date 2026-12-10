@@ -3308,7 +3308,7 @@
     "de": "VAC-Werkbank: der Parser zieht in den Launcher, der Werkbank-Server entfällt, die Karte liest das JSON",
     "es": "Taller VAC: el analizador entra en el lanzador, el servidor del taller desaparece, el Mapa lee el JSON"
    },
-   "test": "Ouvre Anciennes pages (V2) › Route › « Vérification des cartes (procédures, VFR) » sur le poste : la carte d'un terrain s'affiche, une correction s'enregistre et se retrouve au rechargement. Au téléphone, la ligne est grisée « avec le lanceur du poste ».",
+   "test": "Ouvre Données › Procédures › « Vérification des cartes » sur le poste : la carte d'un terrain s'affiche, une correction s'enregistre et se retrouve au rechargement. Elle n'est plus dans Anciennes pages (V2).",
    "since": "2026-12-01",
    "state": "known"
   },
@@ -7550,6 +7550,21 @@
     "L'atelier de missions de la V3",
     "L'éditeur V2 du Centre de planification",
     "Les deux : chacun garde son usage"
+   ],
+   "since": "2026-12-10",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0373",
+   "fiche": "SOG-0910",
+   "app": "pilote",
+   "question": "Météo, coupe verticale, au téléphone : tu as écrit qu'elle « réagit très mal au zoom/scroll ». Sur un PC qui imite le toucher, le pincement suit les doigts. Qu'est-ce qui va mal chez toi ?",
+   "context": "Aujourd'hui, deux doigts pincent et déplacent la coupe ; un doigt seul ne fait qu'ouvrir une tranche au toucher, il ne fait ni défiler la page ni déplacer la coupe ; pendant le pincement, la coupe est entièrement redessinée à chaque image.",
+   "options": [
+    "Le pincement saccade ou clignote",
+    "Un doigt qui glisse ne fait rien (ni défiler, ni déplacer la coupe)",
+    "Le pincement zoome de travers ou se bloque",
+    "Autre chose : je le dis en commentaire"
    ],
    "since": "2026-12-10",
    "state": "todo"
