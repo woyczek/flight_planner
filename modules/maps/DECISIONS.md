@@ -4178,3 +4178,13 @@ Case D366 (1280; invented):
 - **Not in this fix**: the radio aids of Fuel and of the Map do not say the same thing on that flight (Fuel: the route's VOR / DME only,
   « none in the base »; the Map: the five nearest) — a question to the ergonomist; the departure's folded sentence of Fuel hidden by the
   flight's card — for the ergonomist at 17 h.
+
+## 10 December 2026 — the point of a one-way cartouche has no white ring (SOG-0907, the user; case D403)
+
+- The user, 10 Dec: « toujours ce cerclage blanc sur les AWY one way » (capture: V20, the point ringed in white beside the cartouche).
+  SOG-0492 (18 Nov) took the white edge off the small arrow (a segment without cartouche); the point of the cartouche (SOG-0461) was
+  still stroked ALL ROUND in the background colour, 3.6 px wide: a white ring on the map's light grey, a dark one at night.
+- **Rule**: the « coup de couteau » the user asked on 18 Nov is the line between the body of the cartouche and its point, and only
+  that: the background colour is stroked across the base of the point (a straight line, square ends, the height of the point); the two
+  sides and the tip are the airway's colour alone, as the cartouche. Case D403 (red before: the stroke reached 6.3 px towards the tip);
+  D264 now reads the cut from the strokes' points (unchanged otherwise); D265 (captures) and D273 (the small arrow) green.
