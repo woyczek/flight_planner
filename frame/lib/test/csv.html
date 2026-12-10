@@ -1,0 +1,544 @@
+<!doctype html>
+<!-- Banc du lecteur CSV commun (frame/lib/csv.js, SOG-0521 (2)) : le lecteur seul ; la REPRISE des cas limites des deux anciens lecteurs
+     (parseWindows de modules/stats/phases.js, enregistré avant son remplacement ; parseCSV du tableau d'atterrissage V2, lu EN DIRECT dans
+     sa page, qui n'est pas touchée) ; les bornes ; readTextFile (texte, .gz, gonflement coupé). Des textes inventés, jamais un fichier
+     de l'utilisateur. Page nue ; window.__csvBench dit où elle en est. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>csv — bench</title>
+</head>
+<body>
+<pre id="out"></pre>
+<script type="module">
+  import {
+    parseCsv,
+    readTextFile,
+    LIMITS
+  } from '../csv.js?v=0';
+  import {
+    parseWindows
+  } from '../../../modules/stats/phases.js?v=0';
+  const rows = [],
+    out = document.getElementById('out');
+  window.__csvBench = {
+    done: false,
+    pass: 0,
+    fail: 0,
+    rows
+  };
+  const ck = (name, ok, detail = '') => {
+    window.__csvBench[ok ? 'pass' : 'fail']++;
+    rows.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' — ' + detail}`);
+    out.append(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + detail}\n`);
+  };
+  const J = x => JSON.stringify(x);
+  const eq = (name, got, want) => ck(name, J(got) === J(want), `got ${J(got)} want ${J(want)}`);
+  const code = f => {
+    try {
+      f();
+      return 'no error';
+    } catch (e) {
+      return e.code || e.message;
+    }
+  };
+
+  // ---- 1. the reader: separator, BOM, line ends, quotes, blank rows
+  eq('comma', parseCsv('a,b\n1,2').records, [
+    ['a', 'b'],
+    ['1', '2']
+  ]);
+  eq('tab detected', parseCsv('a\tb\n1\t2').records, [
+    ['a', 'b'],
+    ['1', '2']
+  ]);
+  eq('semicolon detected', parseCsv('a;b\n1;2').records, [
+    ['a', 'b'],
+    ['1', '2']
+  ]);
+  eq('the most frequent separator of the first line wins', parseCsv('a;b;c,d\n1;2;3,4').delimiter, ';');
+  eq('a separator inside quotes does not count', parseCsv('"a,b,c";d\n1;2').delimiter, ';');
+  eq('no separator at all: the comma', parseCsv('a\n1').delimiter, ',');
+  eq('a forced separator', parseCsv('a|b\n1|2', {
+    delimiter: '|'
+  }).records, [
+    ['a', 'b'],
+    ['1', '2']
+  ]);
+  eq('BOM removed', parseCsv('\uFEFFa,b\n1,2').records[0], ['a', 'b']);
+  eq('CR LF', parseCsv('a,b\r\n1,2\r\n').records, [
+    ['a', 'b'],
+    ['1', '2']
+  ]);
+  eq('CR alone ends a row', parseCsv('a,b\r1,2\r3,4').records, [
+    ['a', 'b'],
+    ['1', '2'],
+    ['3', '4']
+  ]);
+  eq('quoted separator and doubled quote', parseCsv('a,b\n"x,y","z""w"').records[1], ['x,y', 'z"w']);
+  eq('a line break inside quotes stays in the cell', parseCsv('a,b\n"x\ny",2').records[1], ['x\ny', '2']);
+  eq('blank and blank-looking rows are dropped', parseCsv('a,b\n\n1,2\n  ,  \n3,4\n\n').records, [
+    ['a', 'b'],
+    ['1', '2'],
+    ['3', '4']
+  ]);
+  eq('no final line break', parseCsv('a,b\n1,2').records.length, 2);
+  eq('a short and a long row are given as they are (the caller decides)', parseCsv('a,b\n1\n1,2,3').records, [
+    ['a', 'b'],
+    ['1'],
+    ['1', '2', '3']
+  ]);
+  eq('empty', code(() => parseCsv('')), 'empty');
+  eq('blank only', code(() => parseCsv(' \n \n')), 'empty');
+  eq('unclosed quote', code(() => parseCsv('a,b\n"x,2')), 'unclosed-quote');
+
+  // ---- 2. the bounds (small ones given; the defaults are the ones of the old reader)
+  eq('the default bounds', LIMITS, {
+    maxText: 64 * 1024 * 1024,
+    maxRows: 500000,
+    maxCols: 200
+  });
+  eq('too many rows', code(() => parseCsv('a\n1\n2\n3', {
+    maxRows: 3
+  })), 'too-long');
+  eq('exactly the rows allowed', parseCsv('a\n1\n2', {
+    maxRows: 3
+  }).records.length, 3);
+  eq('too many columns on the first line', code(() => parseCsv('a,b,c\n1,2,3', {
+    maxCols: 2
+  })), 'too-many-columns');
+  eq('exactly the columns allowed', parseCsv('a,b\n1,2', {
+    maxCols: 2
+  }).records.length, 2);
+  eq('text too large', code(() => parseCsv('abcdef', {
+    maxText: 5
+  })), 'too-large');
+  eq('the default text bound (64 MB)', code(() => parseCsv('a'.repeat(LIMITS.maxText + 1))), 'too-large');
+  eq('a header of 201 columns is refused by default', code(() => parseCsv(Array.from({
+    length: 201
+  }, (_, i) => 'c' + i).join(',') + '\n1')), 'too-many-columns');
+
+  // ---- 3. the replay of the old reader of the journals: the same results, recorded before it was replaced
+  const FIXTURES = [{
+    "name": "lf",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\nCRUISE,F1,300,15,0.4\nCLIMB,F1,400,15,0.4",
+    "ok": {
+      "rows": [{
+        "phase": "CRUISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }, {
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "crlf",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\r\nCRUISE,F1,300,15,0.4\r\nCLIMB,F1,400,15,0.4\r\n",
+    "ok": {
+      "rows": [{
+        "phase": "CRUISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }, {
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "cronly",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\rCRUISE,F1,300,15,0.4\rCLIMB,F1,400,15,0.4",
+    "ok": {
+      "rows": [{
+        "phase": "CRUISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }, {
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "bom",
+    "input": "﻿phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\nCRUISE,F1,300,15,0.4\nCLIMB,F1,400,15,0.4",
+    "ok": {
+      "rows": [{
+        "phase": "CRUISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }, {
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "tab",
+    "input": "phase\tflight_id\tmean_fuel_flow_kg_h\tduration_sec\tschema_version\nCRUISE\tF1\t300\t15\t0.4\nCLIMB\tF1\t400\t15\t0.4",
+    "ok": {
+      "rows": [{
+        "phase": "CRUISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }, {
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "semi",
+    "input": "phase;flight_id;mean_fuel_flow_kg_h;duration_sec;schema_version\nCRUISE;F1;300;15;0.4\nCLIMB;F1;400;15;0.4",
+    "ok": {
+      "rows": [{
+        "phase": "CRUISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }, {
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "quotes",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\n\"CRU,ISE\",F1,300,15,0.4\nCLIMB,\"F\"\"1\",400,15,0.4",
+    "ok": {
+      "rows": [{
+        "phase": "CRU,ISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }, {
+        "phase": "CLIMB",
+        "flight_id": "F\"1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "nlq",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\n\"CRU\nISE\",F1,300,15,0.4\nCLIMB,F1,400,15,0.4",
+    "ok": {
+      "rows": [{
+        "phase": "CRU\nISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }, {
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "unclosed",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\n\"CRUISE,F1,300,15,0.4",
+    "err": "unclosed quote: the file is incomplete"
+  }, {
+    "name": "empty",
+    "input": "",
+    "err": "empty file"
+  }, {
+    "name": "blank",
+    "input": "  \n \n",
+    "err": "empty file"
+  }, {
+    "name": "blankrows",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\n\nCRUISE,F1,300,15,0.4\n  ,  ,,,\nCLIMB,F1,400,15,0.4\n\n",
+    "ok": {
+      "rows": [{
+        "phase": "CRUISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }, {
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "short",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\nCRUISE,F1,300\nCLIMB,F1,400,15,0.4",
+    "ok": {
+      "rows": [{
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 1,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "long",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\nCRUISE,F1,300,15,0.4,x\nCLIMB,F1,400,15,0.4",
+    "ok": {
+      "rows": [{
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 1,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "dup",
+    "input": "phase,flight_id,phase,fuel_kg\nA,B,C,D",
+    "err": "duplicate column names"
+  }, {
+    "name": "notjournal",
+    "input": "a,b\n1,2",
+    "err": "not a Fuel Phase Monitor journal"
+  }, {
+    "name": "wide",
+    "input": "c0,c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11,c12,c13,c14,c15,c16,c17,c18,c19,c20,c21,c22,c23,c24,c25,c26,c27,c28,c29,c30,c31,c32,c33,c34,c35,c36,c37,c38,c39,c40,c41,c42,c43,c44,c45,c46,c47,c48,c49,c50,c51,c52,c53,c54,c55,c56,c57,c58,c59,c60,c61,c62,c63,c64,c65,c66,c67,c68,c69,c70,c71,c72,c73,c74,c75,c76,c77,c78,c79,c80,c81,c82,c83,c84,c85,c86,c87,c88,c89,c90,c91,c92,c93,c94,c95,c96,c97,c98,c99,c100,c101,c102,c103,c104,c105,c106,c107,c108,c109,c110,c111,c112,c113,c114,c115,c116,c117,c118,c119,c120,c121,c122,c123,c124,c125,c126,c127,c128,c129,c130,c131,c132,c133,c134,c135,c136,c137,c138,c139,c140,c141,c142,c143,c144,c145,c146,c147,c148,c149,c150,c151,c152,c153,c154,c155,c156,c157,c158,c159,c160,c161,c162,c163,c164,c165,c166,c167,c168,c169,c170,c171,c172,c173,c174,c175,c176,c177,c178,c179,c180,c181,c182,c183,c184,c185,c186,c187,c188,c189,c190,c191,c192,c193,c194,c195,c196,c197,c198,c199,c200\n1",
+    "err": "too many columns"
+  }, {
+    "name": "wide200",
+    "input": "phase,flight_id,fuel_kg,c0,c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11,c12,c13,c14,c15,c16,c17,c18,c19,c20,c21,c22,c23,c24,c25,c26,c27,c28,c29,c30,c31,c32,c33,c34,c35,c36,c37,c38,c39,c40,c41,c42,c43,c44,c45,c46,c47,c48,c49,c50,c51,c52,c53,c54,c55,c56,c57,c58,c59,c60,c61,c62,c63,c64,c65,c66,c67,c68,c69,c70,c71,c72,c73,c74,c75,c76,c77,c78,c79,c80,c81,c82,c83,c84,c85,c86,c87,c88,c89,c90,c91,c92,c93,c94,c95,c96,c97,c98,c99,c100,c101,c102,c103,c104,c105,c106,c107,c108,c109,c110,c111,c112,c113,c114,c115,c116,c117,c118,c119,c120,c121,c122,c123,c124,c125,c126,c127,c128,c129,c130,c131,c132,c133,c134,c135,c136,c137,c138,c139,c140,c141,c142,c143,c144,c145,c146,c147,c148,c149,c150,c151,c152,c153,c154,c155,c156,c157,c158,c159,c160,c161,c162,c163,c164,c165,c166,c167,c168,c169,c170,c171,c172,c173,c174,c175,c176,c177,c178,c179,c180,c181,c182,c183,c184,c185,c186,c187,c188,c189,c190,c191,c192,c193,c194,c195,c196\n",
+    "ok": {
+      "rows": [],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "fuel_kg", "c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12",
+        "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21", "c22", "c23", "c24", "c25", "c26", "c27", "c28", "c29", "c30",
+        "c31", "c32", "c33", "c34", "c35", "c36", "c37", "c38", "c39", "c40", "c41", "c42", "c43", "c44", "c45", "c46", "c47", "c48",
+        "c49", "c50", "c51", "c52", "c53", "c54", "c55", "c56", "c57", "c58", "c59", "c60", "c61", "c62", "c63", "c64", "c65", "c66",
+        "c67", "c68", "c69", "c70", "c71", "c72", "c73", "c74", "c75", "c76", "c77", "c78", "c79", "c80", "c81", "c82", "c83", "c84",
+        "c85", "c86", "c87", "c88", "c89", "c90", "c91", "c92", "c93", "c94", "c95", "c96", "c97", "c98", "c99", "c100", "c101",
+        "c102", "c103", "c104", "c105", "c106", "c107", "c108", "c109", "c110", "c111", "c112", "c113", "c114", "c115", "c116",
+        "c117", "c118", "c119", "c120", "c121", "c122", "c123", "c124", "c125", "c126", "c127", "c128", "c129", "c130", "c131",
+        "c132", "c133", "c134", "c135", "c136", "c137", "c138", "c139", "c140", "c141", "c142", "c143", "c144", "c145", "c146",
+        "c147", "c148", "c149", "c150", "c151", "c152", "c153", "c154", "c155", "c156", "c157", "c158", "c159", "c160", "c161",
+        "c162", "c163", "c164", "c165", "c166", "c167", "c168", "c169", "c170", "c171", "c172", "c173", "c174", "c175", "c176",
+        "c177", "c178", "c179", "c180", "c181", "c182", "c183", "c184", "c185", "c186", "c187", "c188", "c189", "c190", "c191",
+        "c192", "c193", "c194", "c195", "c196"
+      ]
+    }
+  }, {
+    "name": "nolast",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\nCRUISE,F1,300,15,0.4\nCLIMB,F1,400,15,0.4",
+    "ok": {
+      "rows": [{
+        "phase": "CRUISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }, {
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "headerOnly",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version",
+    "ok": {
+      "rows": [],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "repeatedHeader",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\nCRUISE,F1,300,15,0.4\nphase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\nCLIMB,F1,400,15,0.4",
+    "ok": {
+      "rows": [{
+        "phase": "CRUISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }, {
+        "phase": "CLIMB",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "400",
+        "duration_sec": "15",
+        "schema_version": "0.4"
+      }],
+      "skipped": 1,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "noFlight",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\nCRUISE,,300,15,0.4",
+    "ok": {
+      "rows": [],
+      "skipped": 1,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "negdur",
+    "input": "phase,flight_id,mean_fuel_flow_kg_h,duration_sec,schema_version\nCRUISE,F1,300,-5,0.4",
+    "ok": {
+      "rows": [],
+      "skipped": 1,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec", "schema_version"]
+    }
+  }, {
+    "name": "quotedHeader",
+    "input": "\"phase\",\"flight_id\",\"mean_fuel_flow_kg_h\",\"duration_sec\"\nCRUISE,F1,300,15",
+    "ok": {
+      "rows": [{
+        "phase": "CRUISE",
+        "flight_id": "F1",
+        "mean_fuel_flow_kg_h": "300",
+        "duration_sec": "15"
+      }],
+      "skipped": 0,
+      "header": ["phase", "flight_id", "mean_fuel_flow_kg_h", "duration_sec"]
+    }
+  }, {
+    "name": "commaOnlyInQuotes",
+    "input": "\"phase;x\";flight_id;fuel_kg\nA;B;1",
+    "err": "not a Fuel Phase Monitor journal"
+  }];
+  for (const f of FIXTURES) {
+    let got;
+    try {
+      got = {
+        ok: parseWindows(f.input)
+      };
+    } catch (e) {
+      got = {
+        err: e.message
+      };
+    }
+    ck('journal reader, the old edge case « ' + f.name + ' »', J(got.ok ?? got.err) === J(f.ok ?? f.err), `got ${J(got.ok ?? got.err).slice(0, 200)} want ${J(f.ok ?? f.err).slice(0, 200)}`);
+  }
+  ck('journal reader: more than 64 MB is refused', code(() => parseWindows('a'.repeat(LIMITS.maxText + 1))) === 'too-large', '');
+
+  // ---- 4. the replay of the old reader of the landing dashboard (V2, its page is not touched): read live from its page
+  try {
+    const page = (await (await fetch('../../../apps/landing/LandingPerformance_Dashboard_MultiCSV_i18n.html')).text()).split('\r\n').join(
+      '\n');
+    const i = page.indexOf('function parseCSV(text) {'),
+      j = page.indexOf('\n}\n', i) + 2;
+    const old = new Function('t', page.slice(i, j) + '; return parseCSV;')(k => k);
+    const run = (f, s) => {
+      try {
+        return J(f(s));
+      } catch (e) {
+        return 'ERR';
+      }
+    };
+    const same = {
+      plain: 'a,b,c\n1,2,3\n4,5,6',
+      crlf: 'a,b\r\n1,2\r\n',
+      quotes: 'a,b\n"x,y","z""w"\n',
+      newline_in_quotes: 'a,b\n"x\ny",2\n',
+      blank_rows: 'a,b\n\n1,2\n  ,  \n3,4\n\n',
+      quote_in_the_middle: 'a,b\nx"y,z"w,3',
+      trailing_comma: 'a,b\n1,2,',
+      no_final_break: 'a,b\n1,2',
+      quote_then_text: 'a,b\n"x"y,2'
+    };
+    for (const [k, s] of Object.entries(same)) ck('landing reader, the same result: ' + k, run(old, s) === run(x => parseCsv(x).records, s),
+      run(old, s) + ' / ' + run(x => parseCsv(x).records, s));
+    // what the common reader does better, said (the landing reader glues a CR-only file into one row, keeps the BOM in the first name, does not see a tab, accepts an open quote)
+    eq('landing difference: a CR-only file', [run(old, 'a,b\r1,2'), run(x => parseCsv(x).records, 'a,b\r1,2')], ['[["a","b1","2"]]',
+      '[["a","b"],["1","2"]]'
+    ]);
+    ck('landing difference: the BOM stays in its first name', run(old, '\uFEFFa,b').includes('\uFEFF') && !run(x => parseCsv(x).records,
+      '\uFEFFa,b').includes('\uFEFF'), '');
+    ck('landing difference: a tab file is one column there', run(old, 'a\tb\n1\t2') === '[["a\\tb"],["1\\t2"]]' && J(parseCsv('a\tb\n1\t2')
+      .records[0]) === '["a","b"]', '');
+    ck('landing difference: an open quote is accepted there, refused here', run(old, 'a,b\n"x,2') !== 'ERR' && code(() => parseCsv(
+      'a,b\n"x,2')) === 'unclosed-quote', '');
+  } catch (e) {
+    ck('the landing page was read', false, String(e));
+  }
+
+  // ---- 5. readTextFile
+  const gz = async (text, name) => new File([await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip')))
+    .blob()
+  ], name);
+  const rej = async p => {
+    try {
+      await p;
+      return 'no error';
+    } catch (e) {
+      return e.code || e.message;
+    }
+  };
+  eq('a plain file', await readTextFile(new File(['a,b\n1,2'], 'x.csv')), 'a,b\n1,2');
+  eq('a .gz file is decompressed', await readTextFile(await gz('a,b\n1,2', 'x.csv.gz')), 'a,b\n1,2');
+  eq('the extension is read without case', await readTextFile(await gz('a,b', 'X.CSV.GZ')), 'a,b');
+  eq('a file over the bound is refused', await rej(readTextFile(new File(['abcdef'], 'x.csv'), {
+    max: 5
+  })), 'too-large');
+  eq('a small .gz that swells is cut at the bound, never read whole', await rej(readTextFile(await gz('0'.repeat(200000), 'x.csv.gz'), {
+    max: 50000
+  })), 'too-large');
+  eq('a .gz under the bound once decompressed', (await readTextFile(await gz('0'.repeat(1000), 'x.csv.gz'), {
+    max: 50000
+  })).length, 1000);
+  eq('not a file', await rej(readTextFile(null)), 'not-a-file');
+  eq('a text is not a file', await rej(readTextFile('a,b')), 'not-a-file');
+
+  document.title = window.__csvBench.fail ? 'ÉCARTS ' + window.__csvBench.fail : 'OK ' + window.__csvBench.pass;
+  window.__csvBench.done = true;
+</script>
+</body>
+</html>

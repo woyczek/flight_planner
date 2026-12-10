@@ -17628,3 +17628,10 @@ def a494(c):
       langs4=True, designs=('standard',), screens=True, phone=True, night=False, tags=('nav',), rule=_SW_RULE)
 def a495(c):
     _frame_screen_wait(c, r'/frame/help/recette\.js', '#recette', ['Recette', 'Acceptance', 'Abnahme', 'Recepción'], direct=True)
+
+
+@case('A496', 'The CSV reader of the frame (SOG-0521 (2), frame/lib/csv.js): separator detected outside quotes, BOM, LF / CR LF / CR, quotes, the bounds, a .gz cut while it decompresses; the 25 edge cases of the old journal reader replayed with the same results, the parseCSV of the landing dashboard read live and its differences said',
+      'A', tags=('stats', 'fuel'), designs=('standard',), screens=False, night=False,
+      rule='SOG-0521 (2) (the ergonomist: ONE CSV reader, the writer of modules/stats agreed on four conditions): bounds kept (64 MB, 500 000 rows, 200 columns, the .gz decompressed in the page), the phase never guessed, the edge cases of the OLD readers replayed before anything is removed, an entry in the stats DECISIONS')
+def a496(c):
+    _bench(c, 'frame/lib/test/csv.html', '__csvBench')
