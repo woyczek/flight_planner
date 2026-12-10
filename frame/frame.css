@@ -850,6 +850,10 @@ html .f-head button.f-stale:focus-visible {
 .f-wait {
   padding: 12px 0
 }
+/* la règle 22 : à l'arrivée d'un autre nœud dans la vue (le module qui monte), l'attente ne tient plus aucune place TOUT DE SUITE — pas à la microtâche où l'observateur de page_wait.js la retire —, si bien que rien de ce que le module dessine ne bouge (A110 : le module mesure ses blocs pendant son montage, l'attente encore dans la vue, 59 px de titre et de marge) */
+.f-wait:not(:only-child) {
+  display: none
+}
 [data-archives] .f-row {
   justify-content: space-between;
   flex-wrap: nowrap;
