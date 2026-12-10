@@ -296,7 +296,8 @@ export async function followCheck() {
 /** Dessine le suivi (écrit seulement s'il change) ; appelé à chaque progression lue et toutes les 15 s (le temps avant le point). */
 export function followRender() {
   const el = S?.followEl;
-  if (!el || !S.followOn) return; // SOG-0874 (D349) : la ligne n'est dessinée qu'avec son écouteur (followStart) : un toucher donné dès sa première image n'est jamais perdu
+  if (!el || !S.followOn)
+    return; // SOG-0874 (D349) : la ligne n'est dessinée qu'avec son écouteur (followStart) : un toucher donné dès sa première image n'est jamais perdu
   const s = followState(),
     open = (S.followOpen ??= !phone()) !== false,
     folded = !!S.followFolded,
