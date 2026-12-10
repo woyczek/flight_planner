@@ -1,6 +1,8 @@
 # v3 : l'application seule est versionnée ici. Les données (registres, missions, références DEFA, MORA, AIRAC…)
 # vivent dans data/, clone du dépôt de données (privé) — voir docs/INSTALL.md.
 data/
+# données propres au lanceur sur ce poste (SOG-0899) : pour l'instant les bibliothèques Python en option posées par installer_bibliotheques (pylibs/, Python géré par un autre outil, PEP 668) ; hors de data/, jamais versionnées
+.launcher/
 # … sauf le module Données de l'appli (modules/data/), qui est du code
 !modules/data/
 

@@ -12175,7 +12175,7 @@ def k284(c):
     c.eq((order(inst_cmd), order(inst_cmd) == order(lancer_cmd)[:3], 'NoDefaultCurrentDirectoryInExePath=1' in inst_cmd, 'tools\\install_libs.py' in inst_cmd), (['py -3', 'python', 'python3'], True, True, True),
          'installer_bibliotheques.cmd looks for Python in the order of lancer.cmd (py -3, python, python3, the PATH only, never this folder) and calls tools\\install_libs.py', what='cmd order')
     shfind = lambda t: (re.search(r'for c in ([a-z0-9. ]+); do', t).group(1), re.search(r"-c '(import sys[^']+)'", t).group(1))
-    c.eq((shfind(inst_sh) == shfind(lancer_sh), shfind(inst_sh)[0], 'tools/install_libs.py' in inst_sh), (True, 'python3.14 python3.13 python3.12 python3.11 python3 python', True), 'installer_bibliotheques.sh looks for Python as lancer.sh does (python3.14 to python3.11, then python3 and python; 3.11 at least, I79) and calls tools/install_libs.py', what='sh order')
+    c.eq((shfind(inst_sh) == shfind(lancer_sh), shfind(inst_sh)[0], 'tools/install_libs.py' in inst_sh), (True, 'python3.12 python3.11 python3.14 python3.13 python3 python', True), 'installer_bibliotheques.sh looks for Python as lancer.sh does (python3.14 to python3.11, then python3 and python; 3.11 at least, I79) and calls tools/install_libs.py', what='sh order')
     c.ok(not re.search(r'\bpip\b', re.sub(r'(?im)^(rem|#).*$', '', inst_cmd + inst_sh)), 'pip', 'the two scripts at the root do not call pip themselves: tools/install_libs.py does, with its checks')
     r = subprocess.run(['git', 'ls-files', '-s', 'installer_bibliotheques.sh', 'installer_bibliotheques.cmd', 'tools/requirements-optional.txt'], cwd=str(ROOT), capture_output=True, text=True)
     if r.returncode == 0 and r.stdout.strip():
@@ -12196,6 +12196,71 @@ def k284(c):
     docs = {p: (ROOT / p).read_text(encoding='utf-8') for p in ('docs/INSTALL.md', 'docs/MANUEL_ADMINISTRATEUR.md', 'docs/en/MANUEL_ADMINISTRATEUR.md', 'docs/de/MANUEL_ADMINISTRATEUR.md', 'docs/es/MANUEL_ADMINISTRATEUR.md')}
     c.eq([p for p, t in docs.items() if 'installer_bibliotheques' not in t], [], 'INSTALL.md and the administrator\'s manual in four languages name the script', what='docs')
 
+
+
+@case('K1616', 'Optional Python libraries (SOG-0899): a Python managed by another tool (Homebrew, PEP 668 « externally-managed-environment ») gets the libraries in a folder OF THE SUITE (--target <suite>/.launcher/pylibs/py<version>, OUTSIDE data/, never --user, never --break-system-packages), said in four languages; an ordinary Python keeps --user, a virtual environment neither; the launcher reads that folder after the user site',
+      'K', static=True,
+      rule='SOG-0899 (SIG-555f0055aa: « macos / python »; the Python 3.13 of Homebrew: pip refuses « externally-managed-environment » even with --user, the group « lecture des PDF » failed): the suite does not force the refusal (never --break-system-packages without Sécurisation); pip does not apply the check to --target; the folder is read by pdf_guard like the site of the user. The wording is the SHAPE of the report, invented names only')
+def k1616(c):
+    import importlib
+    import os
+    import subprocess
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import install_libs as IL
+    import optional_libs as OL
+    import pdf_guard as G
+    tgt = OL.suite_libs_dir((3, 13, 2))
+    c.eq((Path(tgt).parts[-3:], Path(OL.suite_libs_dir((3, 12, 8))).name, Path(tgt).parent.parent.parent == ROOT, 'data' in Path(tgt).relative_to(ROOT).parts), (('.launcher', 'pylibs', 'py313'), 'py312', True, False),
+         'the folder is <suite>/.launcher/pylibs/py<major><minor> (.launcher/: the own data of the launcher on this workstation): in the suite, NEVER under data/ (the repository of the data, not trusted: no code the launcher imports there); one per Python version', what='folder')
+    # ignored by git, never served, never walked by the LFS look
+    L = importlib.import_module('launch')
+    ign = subprocess.run(['git', 'check-ignore', '-q', '.launcher/pylibs/py313/pypdf/__init__.py'], cwd=str(ROOT), capture_output=True)
+    c.eq((ign.returncode, L.hidden(['.launcher', 'pylibs', 'py313', 'pypdf', '__init__.py']), '.launcher' in L.LFS_SKIP), (0, True, True), 'the folder is ignored by git (never published), never served by the launcher (a « . » folder) and skipped by the LFS look', what='ignored')
+    specs = ['pypdf>=6.21.4,<7']
+    plain = IL.pip_command(specs, venv=False, version=(3, 13, 2))
+    managed = IL.pip_command(specs, venv=False, version=(3, 13, 2), target=tgt)
+    venv = IL.pip_command(specs, venv=True, version=(3, 13, 2))
+    c.eq(('--user' in plain, '--target' in plain, '--user' in managed, managed[managed.index('--target') + 1], '--upgrade' in managed, '--user' in venv or '--target' in venv),
+         (True, False, False, tgt, True, False), 'an ordinary Python: --user; a managed one: --upgrade --target <the folder of the suite>, no --user; a virtual environment: neither', what='command')
+    c.ok(not any('break-system' in x for x in managed + plain + venv), str(managed), 'never --break-system-packages')
+    # the detection: the marker of PEP 668 beside the standard library, never inside a virtual environment
+    with tempfile.TemporaryDirectory() as td:
+        real = IL.sysconfig.get_path
+        IL.sysconfig.get_path = lambda name, *a, **k: td if name == 'stdlib' else real(name, *a, **k)
+        try:
+            before = IL.externally_managed(venv=False)
+            Path(td, 'EXTERNALLY-MANAGED').write_text('[externally-managed]\n')
+            after, in_venv = IL.externally_managed(venv=False), IL.externally_managed(venv=True)
+        finally:
+            IL.sysconfig.get_path = real
+    c.eq((before, after, in_venv), (False, True, False), 'managed = the file EXTERNALLY-MANAGED beside the standard library; a virtual environment is never managed', what='detection')
+    # the script, end to end with invented values: managed Python 3.13 → the sentence and the command with the folder of the suite
+    for lang in ('fr', 'en', 'de', 'es'):
+        out = []
+        code = IL.main(['--lang', lang, '--dry-run'], out=out.append, have_of=lambda names: {}, admin=False, version=(3, 13, 2), managed=True)
+        said = [l for l in out if tgt in l and 'PEP 668' in l]
+        cmds = [l for l in out if ' pip install ' in l]
+        c.eq((code, len(said), len(cmds) >= 1 and all('--target' in l and tgt in l and '--user' not in l for l in cmds), any('Dossier des commandes' in l or 'Command directory' in l for l in out)), (0, 1, True, False),
+             f'{lang}: a managed Python says why and where (PEP 668, the folder), the commands carry --target and not --user, the folder of the commands (PATH) is not mentioned', what=f'script {lang}')
+    out = []
+    IL.main(['--lang', 'en', '--dry-run'], out=out.append, have_of=lambda names: {}, admin=False, version=(3, 13, 2), managed=False)
+    c.eq((any('PEP 668' in l for l in out), any(' --user ' in l + ' ' for l in out if ' pip install ' in l)), (False, True), 'an ordinary Python: nothing about PEP 668, --user as before', what='plain')
+    # the launcher reads that folder (after the user site) when it exists
+    G_dirs = G._dirs
+    with tempfile.TemporaryDirectory() as td:
+        keep = OL.SUITE_LIBS
+        OL.SUITE_LIBS = td
+        try:
+            none = [d for d in G._dirs() if d.startswith(td)]
+            os.makedirs(OL.suite_libs_dir())
+            there = [os.path.relpath(d, td) for d in G._dirs() if d.startswith(td)]
+            last = G._dirs()[-1]
+        finally:
+            OL.SUITE_LIBS = keep
+    c.eq((none, there, os.path.basename(last)), ([], ['py%d%d' % sys.version_info[:2]], 'py%d%d' % sys.version_info[:2]), 'pdf_guard reads the folder of the suite when it exists, after the user site; absent, nothing', what='read')
 
 @case('K285', 'French aircraft registry in the private data repository (SOG-0341, Q-0060: yes): the launcher writes registry/fr_immat.json when the export is taken up — five columns, REBUILT row by row from the derived file (nothing of an owner, nothing but the five columns, the maker shared by fewer than 10 aircraft recounted and left empty), only when data/ is a git repository and no merge waits; it goes out only at « Synchroniser » (a gesture), and two workstations\' versions resolve by the date of the export',
       'K', static=True,

@@ -47,6 +47,10 @@ M = {      # [fr, en, de, es]
               'Este script se usa sin derechos de administrador (instala solo para su cuenta): cierre esta ventana y vuelva a lanzarlo como usuario normal.'),
     'refused': ('Le fichier des bornes (tools/requirements-optional.txt) est refusé : {why}. Rien n’est installé.', 'The bounds file (tools/requirements-optional.txt) is refused: {why}. Nothing is installed.',
                 'Die Datei der Grenzen (tools/requirements-optional.txt) wird abgelehnt: {why}. Es wird nichts installiert.', 'El archivo de límites (tools/requirements-optional.txt) se rechaza: {why}. No se instala nada.'),
+    'managed': ('Ce Python est géré par un autre outil (Homebrew, par exemple) : pip refuse d’y installer (« externally-managed-environment », PEP 668), et ce script ne force jamais cette interdiction. Les bibliothèques seront posées dans un dossier de la suite, propre à cette version de Python : {target}',
+                'This Python is managed by another tool (Homebrew, for example): pip refuses to install into it ("externally-managed-environment", PEP 668), and this script never forces that refusal. The libraries will be put in a folder of the suite, specific to this Python version: {target}',
+                'Dieses Python wird von einem anderen Werkzeug verwaltet (zum Beispiel Homebrew): pip weigert sich, dort zu installieren („externally-managed-environment“, PEP 668), und dieses Skript umgeht die Sperre nie. Die Bibliotheken werden in einem Ordner der Suite abgelegt, passend zu dieser Python-Version: {target}',
+                'Este Python lo gestiona otra herramienta (Homebrew, por ejemplo): pip se niega a instalar en él («externally-managed-environment», PEP 668), y este script nunca fuerza esa prohibición. Las bibliotecas se pondrán en una carpeta de la suite, propia de esta versión de Python: {target}'),
     'group': ('Groupe « {title} »', 'Group “{title}”', 'Gruppe „{title}“', 'Grupo «{title}»'),
     'row': ('  {name:<22} installée : {have:<10} demandée : {want}   → {todo}', '  {name:<22} installed: {have:<10} wanted: {want}   → {todo}', '  {name:<22} installiert: {have:<10} verlangt: {want}   → {todo}', '  {name:<22} instalada: {have:<10} pedida: {want}   → {todo}'),
     'none': ('absente', 'absent', 'fehlt', 'ausente'),
@@ -119,13 +123,26 @@ def plan(group, have):
     return out
 
 
-def pip_command(specs, py=None, venv=None, isolated=True, version=None):
-    """La commande pip, sous forme de LISTE (jamais passée à un shell) : « python [-P] -m pip install … » ; --user hors d'un environnement virtuel ; --isolated sauf demande."""
+def externally_managed(venv=None):
+    """Vrai quand ce Python est « géré » par un autre outil (PEP 668 : le fichier EXTERNALLY-MANAGED à côté de la bibliothèque standard, Homebrew, Debian, Fedora…) : pip refuse d'y installer, même « --user ». Jamais dans un environnement virtuel (pip n'y regarde pas le fichier)."""
+    if in_venv() if venv is None else venv:
+        return False
+    try:
+        return os.path.exists(os.path.join(sysconfig.get_path('stdlib'), 'EXTERNALLY-MANAGED'))
+    except Exception:
+        return False
+
+
+def pip_command(specs, py=None, venv=None, isolated=True, version=None, target=None):
+    """La commande pip, sous forme de LISTE (jamais passée à un shell) : « python [-P] -m pip install … » ; --user hors d'un environnement virtuel ; --isolated sauf demande. `target` (SOG-0899 : Python géré par un autre
+    outil) : « --upgrade --target <dossier de la suite> » à la place de --user, que pip n'oppose pas à l'interdiction de PEP 668 ; jamais --break-system-packages."""
     version = version or sys.version_info
     cmd = [py or sys.executable] + (['-P'] if tuple(version[:2]) >= (3, 11) else []) + ['-m', 'pip', 'install'] + list(PIP_FLAGS)
     if isolated:
         cmd.append('--isolated')
-    if not (in_venv() if venv is None else venv):
+    if target:
+        cmd += ['--upgrade', '--target', target]
+    elif not (in_venv() if venv is None else venv):
         cmd.append('--user')
     return cmd + list(specs)
 
@@ -148,7 +165,7 @@ def scripts_directory():
     return sysconfig.get_path('scripts', scheme=scheme)
 
 
-def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, admin=None, version=None):
+def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, admin=None, version=None, managed=None):
     ap = argparse.ArgumentParser(description='Installe les bibliothèques Python en option de la suite (tools/requirements-optional.txt).')
     ap.add_argument('--dry-run', action='store_true', help='affiche ce qui serait lancé, ne lance rien')
     ap.add_argument('--allow-pip-config', action='store_true', help='lève --isolated : pip lit alors sa configuration et ses variables PIP_*')
@@ -168,12 +185,16 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
     if (is_admin() if admin is None else admin):
         say('admin')
         return 2
-    scripts = scripts_directory()
-    say('paths', scripts=scripts)
-    normalize = lambda p: os.path.normcase(os.path.abspath(p))
-    path_dirs = [normalize(p) for p in os.environ.get('PATH', '').split(os.pathsep) if p]
-    if normalize(scripts) not in path_dirs:
-        say('path_warning')
+    target = optional_libs.suite_libs_dir(version) if (externally_managed() if managed is None else managed) else None      # SOG-0899 : un Python géré par un autre outil : le dossier de la suite
+    if target:
+        say('managed', target=target)
+    else:
+        scripts = scripts_directory()
+        say('paths', scripts=scripts)
+        normalize = lambda p: os.path.normcase(os.path.abspath(p))
+        path_dirs = [normalize(p) for p in os.environ.get('PATH', '').split(os.pathsep) if p]
+        if normalize(scripts) not in path_dirs:
+            say('path_warning')
     try:
         groups = optional_libs.load()
     except ValueError as e:
@@ -199,7 +220,7 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
             say('nothing', title=title)
             continue
         say('source', index=INDEX)
-        cmd = pip_command(specs, isolated=isolated, version=version)
+        cmd = pip_command(specs, isolated=isolated, version=version, target=target)
         if args.dry_run:
             say('dry')
             out('  ' + ' '.join(f'"{x}"' if any(ch in x for ch in ' <>') else x for x in cmd))      # pour l'AFFICHAGE seulement (copiable) : la commande lancée est la liste, jamais passée à un shell

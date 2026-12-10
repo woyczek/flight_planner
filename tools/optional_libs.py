@@ -9,10 +9,19 @@ conditions sont tenues ici :
 Bibliothèque standard seulement ; n'importe aucune des bibliothèques qu'il décrit."""
 import os
 import re
+import sys
 
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'requirements-optional.txt')
 ALLOWED = ('pypdf', 'pdfplumber', 'Pillow', 'pdfminer.six', 'pypdfium2', 'rapidocr-onnxruntime')      # la liste FERMÉE des noms : un nom qui n'y est pas refuse le fichier
 GROUPS = ('pdf', 'ocr')
+SUITE_LIBS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.launcher', 'pylibs')      # SOG-0899 : le dossier du lanceur sur ce poste, <suite>/.launcher/ (sa vocation : les données PROPRES au lanceur sur ce poste ; les bibliothèques n'en sont que le sous-dossier pylibs/), HORS de data/, le dépôt des données, non fiable : jamais de code que le lanceur importe), quand le Python est « géré » par un autre outil (PEP 668)
+
+
+def suite_libs_dir(version=None):
+    """Le dossier où le script d'installation pose les bibliothèques quand pip refuse d'écrire dans ce Python (Homebrew : « externally-managed-environment », PEP 668) : <suite>/.launcher/pylibs/py<majeur><mineur>
+    (ignoré par git, jamais publié ni servi : un dossier « . » ; un dossier par version de Python, les roues n'étant pas les mêmes). Lu par tools/pdf_guard.py (versions et lecture) comme le site de l'utilisateur ; jamais créé ici."""
+    v = tuple(version or sys.version_info)
+    return os.path.join(SUITE_LIBS, 'py%d%d' % (v[0], v[1]))
 MAX_BYTES = 8192
 MAX_LINES = 80
 _VERSION = r'\d{1,8}(?:\.\d{1,4}){0,3}'
