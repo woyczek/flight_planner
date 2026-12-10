@@ -14531,7 +14531,7 @@ def a412(c):
     # the frame imports a module.js to OPEN its module only
     raw = (root / 'frame' / 'app.js').read_text(encoding='utf-8').splitlines()
     uses = [i + 1 for i, l in enumerate(raw) if 'module.js`' in l and not l.lstrip().startswith(('//', '*', '/*'))]
-    c.eq(len(uses), 2, 'frame/app.js names a module.js in two places only: importModule (the opening) and the diagnostic of a module that did not load (the list of the files kept offline, moduleFiles, is in frame/lib/module_files.js since 10 Dec 2026: the address, no import)', what='module.js in app.js: ' + str(uses))
+    c.eq(len(uses), 3, 'frame/app.js names a module.js in three places only: importModule (the opening), the bound of a wait (giveUp, SOG-0892: the address of the card) and the diagnostic of a module that did not load (the list of the files kept offline, moduleFiles, is in frame/lib/module_files.js since 10 Dec 2026: the address, no import)', what='module.js in app.js: ' + str(uses))
     kept = [l for l in (root / 'frame' / 'lib' / 'module_files.js').read_text(encoding='utf-8').splitlines() if 'module.js`' in l and not l.lstrip().startswith(('//', '*', '/*'))]
     c.eq(len(kept), 1, 'frame/lib/module_files.js names a module.js once: the address of the file to keep, never an import', what='module.js in module_files.js')
     c.eq([i + 1 for i, l in enumerate(raw) if re.search(r'import\([^)]*module\.js', l) and not l.lstrip().startswith(('//', '*', '/*'))], [], 'no import( of a module.js outside importModule (it goes through the variable `href`)', what='import(module.js)')
