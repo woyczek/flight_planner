@@ -16,7 +16,7 @@ Un passage de synchronisation (run) :
 Essai sans toucher au vrai dépôt : python tools/data_sync.py --essai (dépôt distant et deux copies dans un dossier
 temporaire, modifications croisées, conflits, vérifications).
 """
-import hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+import datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import data_guard  # .js du pool : format des fichiers de données seulement (jamais de code commité)
@@ -440,9 +440,10 @@ def status(data, fetch=False):
         st['divergence'] = divergence(data, st)
         return st
     br, up, remote = branch_info(data)
-    fetched = False
+    fetchOk = None  # SOG-0911 : None = aucun fetch demandé ; faux = le dépôt distant n'a pas répondu, `behind` est celui du dernier fetch réussi
     if fetch and remote:
-        fetched = git(data, 'fetch', '--quiet', remote)[0] == 0
+        fetchOk = git(data, 'fetch', '--quiet', remote)[0] == 0
+    fetched = fetchOk is True
     ahead = behind = 0
     if up:
         code, out = git(data, 'rev-list', '--left-right', '--count', f'HEAD...{up}')
@@ -461,7 +462,8 @@ def status(data, fetch=False):
     st = {'repo': True, 'branch': br, 'upstream': up, 'remote': remote, 'changes': len(changes),
           'changed': names[:PATHS_MAX], 'changedTotal': len(names), 'toPush': pushing[:PATHS_MAX], 'toPushTotal': len(pushing),
           'oldest_h': oldest_age_h(data, changes), 'outside': outside_changes(data)[:200],
-          'ahead': ahead, 'behind': behind, 'merging': merging, 'fetched': fetched, 'last': last_sync(data),
+          'ahead': ahead, 'behind': behind, 'merging': merging, 'fetched': fetched, 'fetchOk': fetchOk, 'last': last_sync(data),
+          'lastPush': last_push(data, up),
           'rewritten': bool(up) and rewritten(data, up), 'ask': ask_of(entries, data=data)}  # SOG-0347 : ce qu'un passage de fond demanderait
     st['divergence'] = divergence(data, st)
     return st
@@ -473,6 +475,72 @@ def last_sync(data):
         return json.load(open(os.path.join(data, 'local', 'sync.json'), encoding='utf-8'))
     except (OSError, ValueError):
         return None
+
+
+LAST_PUSH = ('local', 'last_push.json')
+
+
+def _read_last_push(data):
+    try:
+        got = json.load(open(os.path.join(data, *LAST_PUSH), encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    return got if isinstance(got, dict) else None
+
+
+def _write_last_push(data, at, ok):
+    path = os.path.join(data, *LAST_PUSH)
+    os.makedirs(os.path.dirname(path), exist_ok=True)  # local/ : propre au poste, ignoré par git
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump({'at': at, 'ok': ok}, f)
+
+
+def _push_from_reflog(data, up):
+    """Date (UTC, comme sync.json) du dernier envoi vu par la copie locale de la branche distante (son reflog : « update by
+    push »), ou '' : un poste dont data/ ne garde pas encore le fichier last_push.json (SOG-0911)."""
+    if not up:
+        return ''
+    code, out = git(data, 'reflog', 'show', '--date=iso-strict', '--format=%gd%x09%gs', f'refs/remotes/{up}')
+    if code:
+        return ''
+    for line in out.splitlines():
+        sel, _, subject = line.partition('\t')
+        m = re.search(r'@\{(.+)\}$', sel)
+        if m and subject.startswith('update by push'):
+            try:
+                when = datetime.datetime.fromisoformat(m.group(1))
+            except ValueError:
+                return ''
+            return when.astimezone(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ') if when.tzinfo else ''
+    return ''
+
+
+def last_push(data, up=''):
+    """Le dernier envoi RÉUSSI vers le dépôt distant, gardé à part de sync.json (celui-ci est réécrit à chaque passage, un
+    échec y efface la dernière réussite) : { at (date UTC du dernier envoi réussi, None si inconnue), ok (le dernier passage
+    s'est terminé sans erreur, None si aucun n'a eu lieu depuis) } ; None si ni l'un ni l'autre n'est connu. Sans fichier, la
+    date est reprise une fois du reflog de la branche amont (SOG-0911)."""
+    got = _read_last_push(data)
+    if got is None:
+        at = _push_from_reflog(data, up)
+        got = {'at': at or None, 'ok': None}
+        try:
+            _write_last_push(data, got['at'], None)
+        except OSError:
+            pass
+    at = got.get('at') if isinstance(got.get('at'), str) else None
+    ok = got.get('ok') if isinstance(got.get('ok'), bool) else None
+    return None if at is None and ok is None else {'at': at, 'ok': ok}
+
+
+def remember_push(data, result):
+    """Un passage terminé : lastPush gardé à part — la date ne change que quand un envoi a réussi (result['pushed']), ok dit
+    comment le passage s'est terminé ; rien n'est écrit si rien ne change (SOG-0911)."""
+    prev = _read_last_push(data) or {}
+    at = result.get('at') if result.get('pushed') else prev.get('at')
+    ok = bool(result.get('ok'))
+    if prev.get('at') != at or prev.get('ok') is not ok or not prev:
+        _write_last_push(data, at, ok)
 
 
 def remember(data, result):
@@ -1224,6 +1292,10 @@ def run(data, author, name='', gesture=False, decision=None, build=False):
     finally:
         res['timings'] = {'steps': marks, 'totalMs': round((time.monotonic() - begun) * 1000), 'gitCalls': _STATS['n'], 'gitMs': round(_STATS['s'] * 1000), 'sentBytes': res.pop('timings_bytes', None)}
         remember(data, res)
+        try:
+            remember_push(data, res)
+        except OSError:
+            pass  # le compte rendu du passage est déjà gardé ; lastPush se refera au passage suivant
     return res
 
 
