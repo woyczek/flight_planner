@@ -3815,7 +3815,7 @@
         m: id
       }) : t(T.loadErr, {
         m: id,
-        e: e?.message || e
+        e: String(e?.message || e).replaceAll(location.origin, '').replace(/\?retry=\d+/, '') // le chemin seul
       }),
       diag = Object.entries({
         screen: id,
