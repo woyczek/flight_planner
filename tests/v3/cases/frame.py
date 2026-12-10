@@ -17501,3 +17501,36 @@ def a489(c):
         c.eq([got[first].get('verdict'), [h['verdict'] for h in got[first].get('history', [])]], [None, ['abandon']], '« Rétablir » puts the test back to do; the abandon stays in its history', what='restored')
         c.until(f"!!document.querySelector('[data-section=today] [data-id=\"{first}\"]') && !document.querySelector('[data-section=dropped]')", what='back among the tests to do, the section gone')
     c.check_errors()
+
+
+@case('A490', "A wait for a module has a bound (SOG-0892): a module file that answers neither yes nor no leaves « Loading… » for a few seconds, then the EXISTING card of a load that fails (« Réessayer »); the file answering late shows no second screen, and « Réessayer » then loads the page",
+      'A', langs4=True, designs=('standard',), screens=True, phone=True, night=False, tags=('nav',),
+      rule="SOG-0892 (the ergonomist, 10 Dec 2026: « jamais une attente sans fin »): frame/lib/page_wait.js starts a bound (BOUND, 12 s; the case shortens it) when a page that is not kept begins its wait; past it, route() hands the view to the card of SOG-0267 (loadFailed: the cause in clear, « Réessayer », details), the late answer finds navSeq changed and writes nothing; the probe of the card is bounded too (a silent network cannot hold the card back). No word changes.")
+def a490(c):
+    held = []
+    # the file of a page never visited is held: it answers neither yes nor no (the probe of the card is held too, and gives up by itself)
+    c.page.route(re.compile(r'/modules/atmosphere/module\.js'), lambda r: held.append(r))
+    # the bound is shortened by the case, at the moment the page's script gives its object (nothing of the product knows it)
+    c.page.add_init_script("(() => { let v; Object.defineProperty(window, 'FramePageWait', { configurable: true, get: () => v, set: x => { v = x; x.BOUND = 1500 } }) })()")
+    c.open('atmosphere', wait=False)
+    c.until("() => !!document.querySelector('#fView [data-wait-line]')", timeout=10000, what='the wait, with its line')
+    c.until("() => !!document.querySelector('#fView [data-loadfail]')", timeout=20000, what='the card of the load that fails, after the bound')
+    c.eq(c.js("() => [document.querySelectorAll('#fView [data-loadfail]').length, document.querySelectorAll('#fView .f-wait, #fView [data-wait-line]').length, !!document.querySelector('#fView [data-module]')]"),
+         [1, 0, False], 'one card, nothing of the wait under it, no module', what='screen')
+    retry = c.js("() => document.querySelector('#fView [data-retry]')?.textContent.trim()")
+    c.ok(retry in ('Réessayer', 'Retry', 'Erneut versuchen', 'Reintentar'), retry, 'the existing words, with « Réessayer » (the gesture of the card)')
+    # the file answers late: no second screen
+    c.page.unroute(re.compile(r'/modules/atmosphere/module\.js'))
+    for r in held:
+        try:
+            r.continue_()
+        except Exception:
+            pass
+    c.wait(2500)
+    c.eq(c.js("() => [document.querySelectorAll('#fView [data-loadfail]').length, !!document.querySelector('#fView [data-module=atmosphere]')]"), [1, False], 'the late answer shows no second screen: still the card alone', what='late')
+    c.shot(f'A490_{c.width}_{c.lang}_attente_bornee_carte.png')
+    c.tap('#fView [data-retry]')
+    c.until("() => !!document.querySelector('#fView [data-module=atmosphere]') && !document.querySelector('#fView [data-loadfail]')", timeout=30000, what='« Réessayer » loads the page, the card gone')
+    c.eq(c.js("() => document.querySelectorAll('#fView [data-module]').length"), 1, 'one screen: the module', what='modules')
+    c.errors[:] = [e for e in c.errors if 'atmosphere' not in e]   # the file held and let go: the browser may log its abort
+    c.check_errors()

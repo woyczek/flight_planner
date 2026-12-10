@@ -3797,13 +3797,13 @@
       return import(fresh());
     }
   }
+  /** SOG-0892 : l'attente d'un module a une borne ; passée, la carte de SOG-0267 prend la vue et la réponse tardive n'écrit plus rien (navSeq a changé). */
+  const giveUp = (id, view) => void navSeq++ || loadFailed(view, id, new Error('timeout'), new URL(`modules/${id}/module.js`, ROOT).href);
   async function loadFailed(box, id, e, href) {
     const at = location.hash;
     let answer = '';
     try {
-      const r = await fetch(href, {
-        cache: 'no-store'
-      });
+      const r = await FramePageWait.probe(href);
       // le service worker répond 503 + x-sog-offline quand il n'a pas de copie et que le réseau ne répond pas : c'est « pas de réponse »
       answer = r.headers.get('x-sog-offline') ? 'no answer (the network does not answer and no copy is kept)' : `HTTP ${r.status}`;
     } catch (x) {
@@ -3848,9 +3848,7 @@
         return;
       }
       try {
-        const r = await fetch(href, {
-          cache: 'no-store'
-        });
+        const r = await FramePageWait.probe(href);
         if (r.ok) retry();
       } catch {
         /* toujours rien : on reste sur la carte */
@@ -4614,7 +4612,7 @@
     paintBack();
     const view = $('fView');
     dropOverlays(undefined, keepIt ? leaving0.el : null); // la couche d'une page gardée reste avec elle (ses boutons, ses observateurs)
-    FramePageWait.reset(view, APP.modules.find(m => m.id === id)?.label, t); // SOG-0887 : jamais de vue vide
+    FramePageWait.reset(view, APP.modules.find(m => m.id === id)?.label, t, () => giveUp(id, view)); // SOG-0887 : jamais de vue vide
     if (keepIt) suspendKept(leaving0, keepNodes);
     menuView = String(h.query?.view || '');
     renderMenu(id, id);
