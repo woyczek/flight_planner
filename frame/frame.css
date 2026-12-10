@@ -845,9 +845,24 @@ html .f-head button.f-stale:focus-visible {
 .f-admin li>.f-row {
   margin-top: 4px
 }
-/* SOG-0884 : les états gardés avant un remplacement (carte Sauvegarde) : la date et le nombre de fichiers à gauche, « Exporter » alignés à droite */
+/* SOG-0884 : les archives d'avant remplacement (carte Sauvegarde) : une ligne chacune, un séparateur fin ; la date et le nombre de fichiers à gauche, le symbole d'export (sans bordure) à droite */
 [data-archives] .f-row {
-  justify-content: space-between
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px
+}
+[data-archives] .f-row+.f-row {
+  border-top: 1px solid var(--sog-border)
+}
+[data-archives] button {
+  min-width: var(--sog-touch);
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center
 }
 .f-adminpanel {
   margin-top: 8px

@@ -5474,6 +5474,7 @@
       reload: loadDevice,
       reloadApp, // SOG-0484 : recharger la page par le cadre (la langue de Réglages) : noté, jamais pris pour une boucle
       identity: () => identity,
+      icon: (n, o) => Icons?.svg(n, o) || '', // SOG-0884 : un symbole du jeu du design (une chaîne SVG) pour un écran
       usages: () => usages,
       launcher: () => launcherHere,
       launcherRequest, // routes du lanceur (kit.js, setup) : par le client du cadre (INTEGRATION § 15)
