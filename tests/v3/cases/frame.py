@@ -17332,6 +17332,7 @@ def a487(c):
         ok = c.js("() => document.querySelector('.f-modal [data-ok]').textContent.trim()")
         c.ok(re.fullmatch(r'Remplacer|Replace|Ersetzen|Sustituir', ok), ok, 'the main button says the gesture (« Replace »), not « OK »')
         c.ok(c.js("() => document.activeElement?.matches('.f-modal [data-no]')"), '', 'the start is on « Cancel », never on the gesture that overwrites')
+        c.ok(c.js("() => document.activeElement?.matches('.f-modal [data-no]:focus-visible')"), '', 'and its ring is SEEN (focus-visible), even after a touch earlier in the page')
         named = bool(ident and f'({ident[0]})' in ask and f'({ident[1]})' in ask)
         c.eq(named, bool(ident), ask, what='the question names both identities')
         # SOG-0875: three paragraphs, not one block — the question; what is replaced and the archive; the identity and the access (only when the trigram changes)
@@ -17339,9 +17340,12 @@ def a487(c):
         c.eq(len(paras), 3 if ident else 2, paras, what='paragraphs of the question')
         c.ok(paras[0].rstrip().endswith('?'), paras[0], 'the first paragraph is the question itself')
         c.ok(not any('?' in x for x in paras[1:]), paras, 'the others say what happens, they ask nothing')
+        gaps = c.js("() => { const ps = [...document.querySelectorAll('.f-modal p')]; return ps.slice(1).map((p, k) => Math.round(p.getBoundingClientRect().top - ps[k].getBoundingClientRect().bottom)) }")
+        c.ok(all(6 <= g <= 16 for g in gaps), gaps, 'the gap between paragraphs is half a line (the --sog-gap token), not a blank line and two margins')
         if ident:
             c.ok(f'({ident[0]})' in paras[2] and f'({ident[1]})' in paras[2], paras[2], 'the identities are the third paragraph, alone')
-            c.shot(f'A487_{c.width}_{c.lang}_question_en_trois_paragraphes.png')
+            c.ok(bool(re.search(r'dépôt|repository|Repository|repositorio', paras[2])) == ident[2], paras[2], 'the end of the third paragraph says the access is kept, when there is one')
+            c.shot(f'A487_{c.width}_{c.lang}_question_{"avec" if ident[2] else "sans"}_acces_paragraphes.png')
         if ident:
             kept = bool(re.search(r'dépôt|repository|Repository|repositorio', ask))
             c.eq(kept, ident[2], ask, what='the sentence says the access of the device is kept (only when there is one)')

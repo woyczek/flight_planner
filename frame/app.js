@@ -1349,7 +1349,9 @@
     (m, close) => {
       m.querySelector('[data-ok]').onclick = () => close(true);
       m.querySelector('[data-no]').onclick = () => close(false);
-      m.querySelector(o.focus === 'no' ? '[data-no]' : '[data-ok]').focus();
+      m.querySelector(o.focus === 'no' ? '[data-no]' : '[data-ok]').focus({
+        focusVisible: o.focus === 'no'
+      }); // le départ sur « Annuler » d'un geste qui écrase se voit (l'anneau), même après un toucher
     }).then(v => !!v);
   /** Saisie d'un texte : promesse du texte, null si annulé. */
   const askText = (text, o = {}) => modal(`<label class="f-field">${esc(text)}<input data-in value="${esc(o.value || '')}" placeholder="${esc(o.placeholder || '')}"></label><div class="f-row"><button type="button" class="primary" data-ok>${esc(o.ok || t(T.ok))}</button><button type="button" data-no>${esc(o.cancel || t(T.cancel))}</button></div>`,
