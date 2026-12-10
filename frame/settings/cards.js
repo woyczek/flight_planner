@@ -122,7 +122,7 @@
     return `<div class="f-card" data-card="reset"><h2>${esc(t(T.resetTitle))}</h2><p class="f-muted">${esc(t(T.resetHint))}</p><p class="f-msg" data-msg></p>
       <div class="f-row"><button type="button" data-act="resetDevice">${esc(t(T.resetBtn))}</button></div></div>`;
   };
-  /** Carte Sauvegarde (export / import des données de l'appareil) — SOG-0880 : sans échange coché, à TOUS les niveaux (le navigateur tient la seule copie) ; avec un échange, au niveau Complet seulement (les données sont aussi dans le dépôt). */
+  /** Carte Sauvegarde (export / import des données de l'appareil) — SOG-0880 : sans échange coché, à TOUS les niveaux (le navigateur tient la seule copie) ; avec un échange, au niveau Complet seulement (les données sont aussi dans le dépôt). À Découverte : « Exporter » et « Importer (fusion) » seulement, « Remplacer par un fichier » (le seul qui écrase) à partir de Courant. */
   const backup = env => {
     const {
       t,
@@ -131,7 +131,7 @@
       focus
     } = env;
     if (!exchange || lvl > 2 || focus === 'backup') return `<div class="f-card" data-card="backup"><h2>${esc(t(T.backup))}</h2><p class="f-muted">${esc(t(exchange ? T.backupHintShared : T.backupHint))}</p>
-      <div class="f-row"><button type="button" class="primary" data-act="export">${esc(t(T.export))}</button><button type="button" data-act="import">${esc(t(T.import))}</button><button type="button" data-act="replace">${esc(t(T.replace))}</button><input type="file" accept="application/json,.json" data-file hidden></div></div>`;
+      <div class="f-row"><button type="button" class="primary" data-act="export">${esc(t(T.export))}</button><button type="button" data-act="import">${esc(t(T.import))}</button>${lvl > 1 ? `<button type="button" data-act="replace">${esc(t(T.replace))}</button>` : ''}<input type="file" accept="application/json,.json" data-file hidden></div></div>`;
     return '';
   };
   /** L'unique entrée « Rejoindre la compagnie… » de la carte Accès (en tête ; vide si le module des configurations n'est pas chargé) : le lien, le code QR ou le fichier reçu s'y traitent, sur l'écran de l'assistant. */

@@ -34,7 +34,7 @@ diagnostic, admin); the split is a matter of size, not of behaviour, and a regen
     Offline data, Weather key, Little Navmap sheets and Computer access are not drawn at this level (they start at Everyday).
   - **The Backup card** (SOG-0880, 10 Dec 2026): with no exchange ticked the browser holds the ONLY copy of the data, so the card
     is offered at **every level, Discovery included**, and its sentence says so (`backupHint`); with an exchange ticked the data
-    are also in the repository, the card is offered at the **Full level only** (`backupHintShared`). It was the reverse. Case A483.
+    are also in the repository, the card is offered at the **Full level only** (`backupHintShared`). It was the reverse. Case A483. At Discovery it has two buttons, **Export** and **Import (merge)** (a backup that cannot be taken up again is useless, and on a new device the merge is the take-over); **Replace from a file** — the only one that overwrites (the dated archive protects it) — from Everyday on.
   - **« Start again from scratch »** names what stays: the waiting sends, the **profile (trigram, access)**, the settings, the
     drafts and the documents (`resetAsk0`, `resetAsk1`, `resetHint`, four languages; case A484).
   - **Everyday and Full** (SOG-0320, 13 Nov 2026; the mockup `maquette/reglages_usage.html`, validated by the user): ranged **by frequency of
