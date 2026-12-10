@@ -2137,7 +2137,7 @@
     trailWatch ||= own.watch(TRAIL_DOC, async () => {
       liveTrail = trailFrom(await own.get(TRAIL_DOC));
     });
-    liveWatch();
+    liveWatch(), FrameAtcWatch.start(window.SogFrame); // le veilleur des contrôleurs en ligne (atc_watch.js, SOG-0381)
     layout = (await own.get('device/layout.json'))?.panes || {};
     renderMenu();
     configured = await chooseTransport();
@@ -5294,6 +5294,7 @@
         return level;
       },
       query,
+      atc: FrameAtcWatch.of(life), // ctx.atc : la couche des contrôleurs en ligne (atc_watch.js)
       // SOG-0458 : ctx.unsaved(() => booléen) — la fonction que le cadre interroge au moment de quitter (changement d'écran, « Retour », fermeture de l'onglet) ;
       // vrai : le cadre pose sa question avant de démonter le module et le navigateur avertit à la fermeture de l'onglet ; ctx.unsaved(null) retire la déclaration
       askLeave: leaveQuestion, // la question de sortie du cadre (vraie : on quitte), pour le « Annuler » d'un module : les mêmes mots que le menu
@@ -5476,7 +5477,7 @@
       usages: () => usages,
       launcher: () => launcherHere,
       launcherRequest, // routes du lanceur (kit.js, setup) : par le client du cadre (INTEGRATION § 15)
-      jobs: launcherJobs,
+      jobs: launcherJobs, // ses travaux (regen/job)
       transport: () => configured,
       aerodb: () => aerodb,
       syncNow,
