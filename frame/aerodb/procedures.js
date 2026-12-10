@@ -297,9 +297,21 @@
       return tr ? one(cand.filter(i => chartWords(i.path).words.includes(tr))) : null;
     }
     if (kind === 'SID' || kind === 'STAR') {
-      const name = str(proc.name).toUpperCase().split(/\s+/)[0];
+      const parts = str(proc.name).toUpperCase().split(/\s+/).filter(Boolean),
+        name = parts[0] || '',
+        compact = parts.join('');
       if (name.length < 3 || CHART_WORDS.has(name)) return null;
-      return one(own.filter(i => i.kind === kind && onRunway(i) && chartWords(i.path).words.includes(name)));
+      const named = own.filter(i => i.kind === kind && onRunway(i) && (w => w.includes(name) || w.includes(compact))(chartWords(i.path)
+        .words));
+      if (named.length) return one(named);
+      // SOG-0905 : aucune carte ne porte le nom du départ (LABUL 5V de LFRN : « …SID_RWY28_RNAV » ne le dit pas) ; la page lue dit le TYPE (RNAV, CONV…) : la carte dessinée est la SEULE carte du même type sur ses pistes dont le nom ne
+      // dit rien de plus que le type (ni « INSTR », ni un autre départ « GODAN5R », ni un sens « EAST ») ; zéro ou plusieurs, ou un type inconnu : rien (jamais devinée : l'appelant retombe sur la page DATA)
+      const typeOf = p => chartWords(p).words.filter(t => /^(?:RNAV|RNP|CONV|OMNI)$/.test(t)).join('_'),
+        src = str(proc.source?.file || proc.source?.ref),
+        type = /\.pdf$/i.test(src) ? typeOf(src) : '';
+      if (!type) return null;
+      return one(own.filter(i => i.kind === kind && onRunway(i) && typeOf(i.path) === type && chartWords(i.path).words.every(t =>
+        /^(?:SID|STAR|RNAV|RNP|CONV|OMNI)$/.test(t))));
     }
     return null;
   }
