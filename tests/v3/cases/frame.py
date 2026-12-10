@@ -17873,6 +17873,10 @@ def a503(c):
     docs = LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['device/usages.json', {'devices': True}, 'cache']]
     c.open('fuel', docs=docs, wait=False)
     c.until("!!document.querySelector('#fSync[data-state=pending]') && !!document.querySelector('.f-note')", timeout=40000, what='the signal and the notification')
+    mounted = lambda: c.until("!!document.querySelector('.f-card, [data-loadfail]')", timeout=30000, what='the screen behind the notification')
+    behind = lambda: c.eq(c.count('[data-loadfail]'), 0, 'the screen behind the notification is the page itself, not a card of load failure (a capture of a failed module proves nothing)', what='screen loaded')
+    mounted()
+    behind()
     date = norm(c.js("(a) => window.FrameDayText.date('2026-11-02T13:20:00Z', t => t[a])", idx))
     sentence = norm(L('sendMany').replace('{n}', '7').replace('{d}', date))
     c.eq(norm(c.js("document.querySelector('#fSync').getAttribute('aria-label')")), sentence, 'the button says what has not left, with the date, in the language of the screen', what='button label')
@@ -17881,7 +17885,7 @@ def a503(c):
     c.ok(c.count('.f-note button') >= 1, c.count('.f-note button'), 'with a way to the Synchronisation card (an action stays until the click)')
     lines = lambda: c.js("() => { const s = document.querySelector('.f-note > span'); return Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight)) }")
     c.ok(lines() <= 3 and '7 ' in c.js("document.querySelector('.f-note > span').textContent"), lines(), 'the notification holds in three lines at most (the button says « Synchronisation » already) and « 7 modifications » is one block')
-    c.shot(f'A503_{c.width}_{c.lang}_notification_envoi_en_retard.png')
+    c.shot(f'A503_{c.width}_{c.lang}_carburant_et_notification_en_retard.png')
     # the same page, nothing waiting any more: the signal goes out by itself with the next reading
     st['sync'] = _late_status(lastPush={'at': '2026-11-05T09:30:00Z', 'ok': True}, last={'at': '2026-11-05T09:30:00Z', 'ok': True, 'pushed': True})
     c.js("() => window.FrameData.askState()")   # the reading the frame makes at load, every minute and after a pass
@@ -17890,8 +17894,10 @@ def a503(c):
     st['sync'] = _late_status(ahead=7, last={'at': '2026-11-05T09:50:00Z', 'ok': True, 'pushed': False})
     c.open('fuel', docs=LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['device/usages.json', {}, 'cache']], wait=False)
     c.until("!!document.querySelector('#fSync[data-state=pending]') && !!document.querySelector('.f-note')", timeout=40000, what='the signal and the notification, exchange off')
+    mounted()
+    behind()
     never = norm(L('neverMany').replace('{n}', '7'))
     c.eq([norm(c.js("document.querySelector('#fSync').getAttribute('aria-label')")), norm(c.js("document.querySelector('.f-note > span').textContent")), c.count('.f-note')], [never, never, 1], 'sending is not on: the button and the one notification say the changes were never sent', what='never sent')
     c.ok(lines() <= 3, lines(), 'this notification holds in three lines at most too')
-    c.shot(f'A503_{c.width}_{c.lang}_notification_envoi_non_active.png')
+    c.shot(f'A503_{c.width}_{c.lang}_carburant_et_notification_non_activee.png')
     c.check_errors()
