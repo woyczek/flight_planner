@@ -30345,3 +30345,29 @@ const ok = (charts, over = {}) => ({ ok: true, state: 'ok', built: '2026-12-09T1
     c.eq(o['busy'], ['ok', 3, 'busy'], 'a busy launcher is asked again (three tries here), then `busy`', what='busy')
     c.eq(o['asked'], [{'set': 'base', 'verb': 'charts', 'args': {'action': 'traces', 'icao': 'LFAA'}}], 'it asks the read-only action of the launcher, with the ICAO code only', what='asked')
 
+
+
+@case('K1617', "chartFor (SOG-0905): a SID read on a data page whose NAME no chart carries (LABUL 5V of LFRN) gets the ONE drawn chart of its runway and type — the pages « _INSTR_nn », the charts that name another departure and the charts of another type left out — else none; a chart that carries the compact name (GODAN5R) is found by it; two such charts, another type, another runway: none; never the data table", 'K', tags=('aerodb',), phone=False,
+      rule="User remark (10 Dec 2026, Maps screen): « on pointe vers le tableau de la SID, on doit pointer vers la carte « humaine » ». Index of LFRN (public names): AD_2_LFRN_SID_RWY28_RNAV, …_RWY28_RNAV_INSTR_01, …_RWY10_RNAV, …_RWY10_RNAV_GODAN5R, …_RWY10_RNAV_INSTR_01, …_RWY_ALL_OMNI_CONV_INSTR_01: no name of LABUL in them, so chartFor gave null and the screen fell back on the data page (the coding table). SOG-0330 had done the approaches only")
+def k1617(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    items = lambda icao, *names: [{'path': f'Cartes/{icao}/AD_2_{icao}_{n}.pdf', 'kind': k} for n, k in names]
+    lfrn = items('LFRN', ('DATA_SID_RWY10_RNAV_CODE_01', 'DATA'), ('DATA_SID_RWY28_RNAV_CODE_01', 'DATA'), ('SID_RWY10_RNAV', 'SID'), ('SID_RWY10_RNAV_GODAN5R', 'SID'), ('SID_RWY10_RNAV_INSTR_01', 'SID'),
+                 ('SID_RWY28_RNAV', 'SID'), ('SID_RWY28_RNAV_INSTR_01', 'SID'), ('SID_RWY_ALL_OMNI_CONV_INSTR_01', 'SID'))
+    twin = items('LFXX', ('SID_RWY28_RNAV', 'SID'), ('SID_RWY28_RNAV_02', 'SID'))
+    only_instr = items('LFXY', ('SID_RWY28_RNAV_INSTR_01', 'SID'))
+    conv = items('LFXZ', ('SID_RWY28_RNAV', 'SID'))
+    sid = lambda icao, name, rwy, page: {'icao': icao, 'kind': 'SID', 'name': name, 'runways': [rwy], 'source': {'kind': 'eaip', 'file': page} if page else {'kind': 'ofp'}}
+    page = lambda icao, rwy, typ='RNAV': f'AD_2_{icao}_DATA_SID_RWY{rwy}_{typ}_CODE_01.pdf'
+    cases = [[sid('LFRN', 'LABUL 5V', '28', page('LFRN', '28')), lfrn], [sid('LFRN', 'LABUL 5T', '10', page('LFRN', '10')), lfrn], [sid('LFRN', 'GODAN 5R', '10', page('LFRN', '10')), lfrn],
+             [sid('LFXX', 'LABUL 5V', '28', page('LFXX', '28')), twin], [sid('LFXY', 'LABUL 5V', '28', page('LFXY', '28')), only_instr], [sid('LFXZ', 'LABUL 5V', '28', page('LFXZ', '28', 'CONV')), conv],
+             [sid('LFRN', 'LABUL 5V', '28', None), lfrn], [sid('LFRN', 'LABUL 5V', '22', page('LFRN', '22')), lfrn]]
+    r = c.js("(all) => all.map(([p, items]) => AeroDBProcedures.chartFor(p, items))", cases)
+    c.eq(r[0], 'Cartes/LFRN/AD_2_LFRN_SID_RWY28_RNAV.pdf', 'LABUL 5V (runway 28, read on the RNAV data page): the drawn RNAV chart of the runway, not the data table', what='LABUL 5V')
+    c.eq(r[1], 'Cartes/LFRN/AD_2_LFRN_SID_RWY10_RNAV.pdf', 'LABUL 5T (runway 10): the generic chart; the chart that names GODAN5R and the INSTR page are left out', what='LABUL 5T')
+    c.eq(r[2], 'Cartes/LFRN/AD_2_LFRN_SID_RWY10_RNAV_GODAN5R.pdf', 'GODAN 5R: found by its compact name in the name of the chart', what='GODAN 5R')
+    c.eq(r[3], None, 'two generic charts of the same runway and type: none, never guessed', what='twin')
+    c.eq(r[4], None, 'only the INSTR page on the runway: none (it is a text, not the departure chart)', what='instr only')
+    c.eq(r[5], None, 'a CONV departure and an RNAV chart: another type, none', what='type')
+    c.eq(r[6], None, 'no data page for the departure (the type is unknown): none', what='no page')
+    c.eq(r[7], None, 'a runway with no chart: none', what='other runway')
