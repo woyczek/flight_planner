@@ -17841,10 +17841,21 @@ def a502(c):
     c.eq([c.js("document.querySelector('[data-card=\"sync\"] [data-act=sync]').disabled"), norm(c.text('[data-card="sync"] [data-sync-need]'))], [True, S('syncNeedTrigram')], 'without a trigram: the button is off and says why', what='K')
     c.eq(c.attr('[data-card="sync"] [data-sync-need] a', 'href'), '#settings?card=identity', 'the cause leads to the identity card', what='link K')
     shot('bouton_eteint_sans_trigramme')
-    # ---- L: an exchange that fails is told at once, in the existing « last error » line (the launcher\u2019s own message), not after the date has aged 24 h
-    _sync_open(c, [], clean=True, extra=ID, sync={'ok': False, 'pushed': False, 'cause': 'auth', 'message': 'Invented refusal of the remote'}, status=_late_status(ahead=1, lastPush={'at': '2026-11-05T08:00:00Z', 'ok': True}))
-    ready('line L')
-    c.until("[...document.querySelectorAll('[data-card=\"sync\"] dl[data-sync] dd')].some(d => d.textContent.includes('Invented refusal of the remote'))", timeout=20000, what='the failed exchange in the last error line')
+    # ---- L: an exchange that fails is told at once in the existing « last error » line, by its CAUSE in the words of the pilot (and the step where it stopped); the raw message of the launcher is neither kept nor shown (it can carry an identifier or a path of the workstation)
+    CAUSES = norm(tx('frame/settings/sync_summary.js', 'exchFailed', lang))
+    for cause, step in (('auth', 'push'), ('network', ''), ('whatever', 'commit')):
+        raw = 'Invented raw message of the launcher: /home/someone/data/secret.json user=invented'
+        _sync_open(c, [], clean=True, extra=ID, sync={'ok': False, 'pushed': False, 'cause': cause, 'step': step, 'message': raw}, status=_late_status(ahead=1, lastPush={'at': '2026-11-05T08:00:00Z', 'ok': True}))
+        ready('line L ' + cause)
+        phrase = norm(tx('frame/settings/sync_summary.js', {'auth': 'auth', 'network': 'network', 'whatever': 'other'}[cause], lang, after='exchCause: {'))
+        at = (' (' + norm(tx('frame/settings/sync_summary.js', 'exchStepAt', lang)).replace('{s}', norm(tx('frame/settings/sync_summary.js', step, lang, after='tmStep: {'))) + ')') if step else ''
+        want = CAUSES.replace('{c}', phrase).replace('{s}', at)
+        c.until("[...document.querySelectorAll('[data-card=\"sync\"] dl[data-sync] dd')].some(d => d.textContent.includes(%s))" % json.dumps(want.split(':')[0].strip()), timeout=20000, what='the failed exchange, by its cause (' + cause + ')')
+        dd = norm(c.js("[...document.querySelectorAll('[data-card=\"sync\"] dl[data-sync] dd')].map(d => d.textContent).join(' | ')"))
+        c.ok(want in dd and 'Invented raw' not in dd and '/home' not in dd and 'invented' not in dd.replace(want, ''), dd, 'the cause is said in the words of the pilot, the raw message is nowhere (' + cause + ')')
+        c.ok('Invented raw' not in c.js('document.body.innerText') and 'secret.json' not in c.js('JSON.stringify([localStorage, Object.keys(sessionStorage)])'), None, 'the raw message of the launcher is not on the screen and not kept in the page storage')
+        if cause == 'auth':
+            shot('derniere_erreur_par_cause')
     c.check_errors()
 
 
