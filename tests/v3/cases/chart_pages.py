@@ -3442,6 +3442,34 @@ def k1609(c):
         res = BC._traces(Job(), {'data': d.root})
         c.eq((res['ok'], res['handFindings'], [x for x in logs if 'main' in x]), (True, 1, ["main du fichier d'extraction ≠ tracé relu : LFAA, piste 06"]), 'the verb writes ONE line to the journal of the operation', what='journal')
         os.remove(os.path.join(d.root, 'local', 'upload', 'vfr_circuits.xml'))
+        # one damaged aerodrome never empties the others (Sécurisation, 9 Dec): an id or a reference that is not a string, and a derivation that fails
+        def pair(bad_base):
+            d.write_json(A.REVIEW + ('index.json',), {'aerodromes': [{'icao': 'LFAA', 'work': [task('vac', family='VAC', title='VAC LFAA')]}, {'icao': 'LFBB', 'work': []}]})
+            d.write_json(A.REVIEW + ('base', 'LFAA.json'), bad_base)
+            d.write_json(A.REVIEW + ('base', 'LFBB.json'), {'vac': {'charts': {'VAC': {'status': 'reviewed_selection', 'source': {'sha256': v}, 'pages': [{'pdfPage': 1, 'features': [_vfeat(v, 'ok')]}]}}, 'circuits': []}})
+            if os.path.exists(os.path.join(d.root, *A.REVIEW, 'corrections', 'LFAA.json')):
+                os.remove(os.path.join(d.root, *A.REVIEW, 'corrections', 'LFAA.json'))
+        weird = _vfeat(v, 'weird', arrows=[{'anchorVertexRef': ['x'], 'fromVertexRef': {'a': 1}, 'anchorOffsetLonLat': [0, 0], 'fromOffsetLonLat': [0, 0]}])
+        for sg in weird['segments']:
+            for vx in sg['vertices']:
+                vx['id'] = ['not', 'a', 'string']
+        pair({'vac': {'charts': {'VAC': {'status': 'reviewed_selection', 'source': {'sha256': v}, 'pages': [{'pdfPage': 1, 'features': [weird]}]}}, 'circuits': []}})
+        d.write_json(A.REVIEW + ('corrections', 'LFAA.json'), {'points': [{'id': ['x'], 'sourceSha256': v, 'coordinates': [2.0, 48.0]}]})
+        rr = T.build(d.root)
+        c.eq((rr['ok'], rr['aerodromes'], sorted(T.json_load(d.root)['aerodromes'])), (True, 2, ['LFAA', 'LFBB']), 'a vertex id or an arrow reference that is not a string (a list, an object) or a correction with such an id does not break the derivation: both aerodromes are written', what='non-string ids')
+        real = T.derive
+
+        def boom(baf, corr, tally):
+            if baf is not None and 'weird' in json.dumps(baf):
+                raise TypeError('damaged')
+            return real(baf, corr, tally)
+        T.derive = boom
+        try:
+            rr = T.build(d.root)
+        finally:
+            T.derive = real
+        c.eq((rr['ok'], rr['aerodromes'], [(x['code'], x['count']) for x in rr['refused']], sorted(T.json_load(d.root)['aerodromes'])), (True, 1, [('source-unreadable', 1)], ['LFBB']),
+             'an aerodrome whose derivation fails is counted `source-unreadable` and the others are still written', what='per aerodrome')
         # the bounds at their value and one beyond
         def run(features):
             b = {'vac': {'charts': {'VAC': {'status': 'reviewed_selection', 'source': {'sha256': v}, 'pages': [{'pdfPage': 1, 'features': features}]}}, 'circuits': []}}
