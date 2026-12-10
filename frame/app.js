@@ -1342,20 +1342,10 @@
       onReady(m, close);
     });
   }
-  /** Les groupes titrés d'une question (`o.sections` : [{ id, title, lines: [texte] }], six au plus, 500 lignes de 300 caractères au plus,
-   *  un titre de 120) et sa note grise (`o.note`, 500 caractères) : que des textes, échappés, jamais du HTML. Sept lignes visibles par
-   *  groupe, le reste défile dans le groupe ; un groupe qui défile se prend au clavier (tabindex, nommé par son titre) : sans cela, un
-   *  clavier ne pourrait pas lire la suite. */
-  const cut = (v, n) => {
-    const s = String(v ?? '');
-    return s.length > n ? `${s.slice(0, n - 1)}…` : s;
-  };
-  const askSections = o => (Array.isArray(o.sections) ? o.sections : []).filter(g => g && typeof g === 'object').slice(0, 6).map(g => {
-    const lines = (Array.isArray(g.lines) ? g.lines : []).slice(0, 500);
-    return `<section data-ask-section="${esc(g.id || '')}"><h4>${esc(cut(g.title, 120))}</h4><ul class="f-ask-lines"${lines.length > 7 ? ` tabindex="0" aria-label="${esc(cut(g.title, 120))}"` : ''}>${lines.map(l => `<li>${esc(cut(l, 300))}</li>`).join('')}</ul></section>`;
-  }).join('') + (o.note ? `<p class="f-muted">${esc(cut(o.note, 500))}</p>` : '');
-  /** Question oui / non : promesse de vrai (OK) ou faux ; `o.ok`, `o.cancel` : les libellés des boutons ; `o.focus: 'no'` : le départ sur « Annuler » (un geste qui écrase) ; `o.sections`, `o.note` : askSections. */
-  const ask = (text, o = {}) => modal(`<p>${esc(text)}</p>${askSections(o)}<div class="f-row"><button type="button" class="primary" data-ok>${esc(o.ok || t(T.ok))}</button><button type="button" data-no>${esc(o.cancel || t(T.cancel))}</button></div>`,
+  /** Le corps d'une question (frame/lib/ask_body.js) : ses paragraphes, ses groupes titrés (`o.sections`) et sa note grise (`o.note`) ; que des textes, échappés, jamais du HTML. */
+  const askSections = o => FrameAskBody.sections(o, esc);
+  /** Question oui / non (`text` : un texte, ou une liste de paragraphes) : promesse de vrai (OK) ou faux ; `o.ok`, `o.cancel` : les libellés des boutons ; `o.focus: 'no'` : le départ sur « Annuler » (un geste qui écrase) ; `o.sections`, `o.note` : askSections. */
+  const ask = (text, o = {}) => modal(`${FrameAskBody.paragraphs(text, esc)}${askSections(o)}<div class="f-row"><button type="button" class="primary" data-ok>${esc(o.ok || t(T.ok))}</button><button type="button" data-no>${esc(o.cancel || t(T.cancel))}</button></div>`,
     (m, close) => {
       m.querySelector('[data-ok]').onclick = () => close(true);
       m.querySelector('[data-no]').onclick = () => close(false);
