@@ -117,7 +117,8 @@ export function needsNetwork(style) {
  *  construite est alors retirée, et l'appelant passe au fond uni.
  *  opts : style (URL du style, voir styleFor), bounds ([[ouest, sud], [est, nord]]), padding (px, marge du cadrage), center
  *  ([lon, lat]) et zoom : la caméra de départ à la place de bounds (une carte qui rend un cadrage gardé : une seule caméra),
- *  attributionControl (false par défaut ; { compact: true, customAttribution } pour la mention, repliée au chargement), wait (ms, TILE_WAIT), alive () → faux si
+ *  attributionControl (false par défaut ; { compact: true, customAttribution } pour la mention, repliée au chargement),
+ *  attributionPosition (le coin de la mention : 'bottom-right' par défaut, celui de MapLibre ; D401), wait (ms, TILE_WAIT), alive () → faux si
  *  l'hôte est démonté (la carte est abandonnée), onCreate (map) dès la création (pour pouvoir la retirer, ou la mettre à la
  *  taille avant qu'elle soit chargée), onStyleLoad (map) à chaque chargement de style (le premier et chaque setStyle), onLoad
  *  (map) une fois chargée, avant que la promesse soit tenue : l'hôte y branche ses événements. Mercator est imposé à chaque
@@ -132,6 +133,7 @@ export async function startTiles(container, {
   center = null,
   zoom = null,
   attributionControl = false,
+  attributionPosition = 'bottom-right',
   wait = TILE_WAIT,
   worldCopies = false,
   alive = () => true,
@@ -171,7 +173,8 @@ export async function startTiles(container, {
             }
           })
         }),
-        attributionControl,
+        // la mention dans un autre coin que le sien : posée à part, à cet endroit (MapLibre ne prend pas de coin dans ses options)
+        attributionControl: attributionPosition === 'bottom-right' ? attributionControl : false,
         // MapLibre ne suit pas seul la taille de son cadre (fenêtre, ResizeObserver) : il se redimensionnerait à chaque image d'un
         // mouvement de la feuille, effaçant son canvas avant de le redessiner (le clignotement, la zone grise). La taille est reprise
         // à l'endroit que choisit l'hôte, une fois qu'elle est arrêtée : mapSize() (plus bas)
@@ -185,6 +188,8 @@ export async function startTiles(container, {
       return finish(null); // pas de WebGL
     }
     map.touchZoomRotate.disableRotation();
+    if (attributionControl && attributionPosition !== 'bottom-right') map.addControl(new ml.AttributionControl(attributionControl ===
+      true ? {} : attributionControl), attributionPosition);
     if (attributionControl?.compact) collapseAttribution(
       map); // le contrôle est déjà là (vide) : replié et marqué compact tout de suite
     onCreate?.(map);

@@ -577,6 +577,9 @@ export async function startTiles() {
       compact: true,
       customAttribution: tt(TX.credit)
     },
+    // D401 : en bas à GAUCHE — la colonne des boutons flottants (couche du cadre) descend le bord droit ; sur un écran court elle
+    // atteignait le coin du bas à droite, et le « i » passait sous « Plein écran »
+    attributionPosition: 'bottom-left',
     alive: () => !!S,
     onCreate: m => {
       S.mapNew = m;

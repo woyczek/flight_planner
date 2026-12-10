@@ -404,7 +404,8 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   `style.load`.
 - **The attribution** is MapLibre's compact control, folded on its "i" button as soon as it exists (`map_base`), with
   the SIA note ("SIA: published database, not certified") before the sources: one credit text. MapLibre's controls sit
-  above the sheet (`setBottomInset`, § 7.5).
+  above the sheet (`setBottomInset`, § 7.5). It is in the **bottom left** corner of the map (`attributionPosition` of `map_base`),
+  where no floating button goes; open, its text stops 128 px before the right edge, the column of the floating buttons (D401).
 - **Map size**: MapLibre is created with `trackResize: false`; `mapSize()` (`resize()` only when the canvas differs from
   its box) runs in the sheet's `onSettle`, at `load` and `style.load`, on the page's return (`visibilitychange`,
   `pageshow`, `resume`) and at each draw; never while the sheet moves.
