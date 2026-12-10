@@ -335,7 +335,8 @@ export const LATER_STYLE = `
 [data-module="data"] .d-chg .d-verbs{margin:4px 0 0}
 [data-module="data"] .d-chg [data-act="change-act"]{min-height:var(--sog-touch);min-width:44px}
 [data-module="data"] details.d-mycov{margin:12px 0}
-[data-module="data"] [data-personal-card][hidden]{display:none}
+[data-module="data"] [data-personal-card][hidden],[data-module="data"] [data-xplane-card][hidden]{display:none}
+[data-module="data"] [data-xplane-line] .d-link{min-height:0;margin-inline:-4px;line-height:inherit;padding:10px 4px;margin-block:-10px}   /* le lien EN LIGNE d'une ligne du dossier d'X-Plane (« Certifier », « Utiliser celui du dossier d'X-Plane ») : la zone de toucher déborde de la ligne sans l'agrandir */
 [data-module="data"] .d-pi button{white-space:normal;text-align:left;max-width:100%}
 [data-module="data"] label[data-focus-shown]{outline:2px solid var(--sog-accent,Highlight);outline-offset:3px;border-radius:var(--sog-radius-s,0)}
 [data-module="data"] details.d-mycov>summary{min-height:var(--sog-touch);display:flex;align-items:center;cursor:pointer}

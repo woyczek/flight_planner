@@ -37,28 +37,69 @@ def _link(path):
     return bool(junction and junction(path))
 
 
-def check_folder(path):
-    """(ok, raison) : le chemin tapé par l'utilisateur est-il un dossier d'X-Plane lisible ? Raisons : 'not-text', 'long', 'control', 'unc', 'relative', 'dotdot', 'drive', 'missing', 'link', 'no-files'.
-    Jamais le chemin dans la raison."""
+def path_problem(path):
+    """La raison pour laquelle le chemin tapé n'est pas un dossier acceptable ('' s'il l'est) : 'not-text', 'long', 'control', 'unc', 'relative', 'dotdot', 'drive', 'missing', 'link'. Aucun fichier n'est lu : la forme du chemin et un test
+    d'existence du dossier. Jamais le chemin dans la raison."""
     if not isinstance(path, str) or not path:
-        return False, 'not-text'
+        return 'not-text'
     if len(path) > MAX_PATH:
-        return False, 'long'
+        return 'long'
     if any(ord(c) < 32 or ord(c) == 127 for c in path):
-        return False, 'control'
+        return 'control'
     if path.startswith(('\\\\', '//')):
-        return False, 'unc'      # un chemin UNC ferait envoyer le hachage d'identification de l'utilisateur à une autre machine
+        return 'unc'      # un chemin UNC ferait envoyer le hachage d'identification de l'utilisateur à une autre machine
     if not DRIVE.match(path) and not (os.name != 'nt' and path.startswith('/')):
-        return False, 'relative'
+        return 'relative'
     if any(part == '..' for part in re.split(r'[\\/]+', path)):
-        return False, 'dotdot'
+        return 'dotdot'
     if os.name == 'nt' and not re.match(r'[A-Za-z]:[\\/]', path):
-        return False, 'drive'
+        return 'drive'
     if not os.path.isdir(path):
-        return False, 'missing'
+        return 'missing'
     if _link(path):
-        return False, 'link'
+        return 'link'
+    return ''
+
+
+def check_folder(path):
+    """(ok, raison) : le chemin tapé par l'utilisateur est-il un dossier d'X-Plane dont on peut LIRE les données de navigation ? Raisons : celles de path_problem, et 'no-files' (aucun des trois fichiers). Jamais le chemin dans la raison.
+    Cette lecture est celle des données de navigation (Custom Data, Resources/default data) : l'appelant la garde par la coche d'usage personnel."""
+    why = path_problem(path)
+    if why:
+        return False, why
     return (True, '') if folder_files(path) else (False, 'no-files')
+
+
+def _subdir(path, *names):
+    """Le sous-dossier de `path` s'il existe (un lien est refusé), '' sinon : un test d'existence, rien n'est lu dedans."""
+    d = os.path.join(path, *names)
+    return d if os.path.isdir(d) and not _link(d) else ''
+
+
+def looks_like_xplane(path):
+    """Le dossier a-t-il l'un de `Output`, `Custom Data`, `Resources` (leurs NOMS seulement, rien n'est lu dedans) ? Sans aucun des trois, ce n'est pas un dossier d'X-Plane."""
+    return any(_subdir(path, n) for n in ('Output', 'Custom Data', 'Resources'))
+
+
+def _outside_suite(folder, data):
+    """Vrai si `folder` n'est ni dans le dossier des données ni dans celui de la suite, ni leur parent (les journaux du pilote ne se lisent pas dans les dossiers de la suite)."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    a = os.path.normcase(os.path.realpath(folder))
+    for guard in (data, root):
+        b = os.path.normcase(os.path.realpath(guard))
+        if a == b or a.startswith(b.rstrip(os.sep) + os.sep) or b.startswith(a.rstrip(os.sep) + os.sep):
+            return False
+    return True
+
+
+def root_output(data):
+    """Le dossier `Output` du dossier d'X-Plane réglé ('' sans dossier réglé, sans `Output`, si le dossier n'est pas acceptable ou si `Output` est dans les dossiers de la suite) : ce sont les journaux du PILOTE, lus sans la coche d'usage
+    personnel (jamais Custom Data ni Resources)."""
+    path = config_read(data)
+    if not path or path_problem(path):
+        return ''
+    out = _subdir(path, 'Output')
+    return out if out and _outside_suite(out, data) else ''
 
 
 def folder_files(path):
@@ -220,6 +261,7 @@ def save(data, net):
 # ---- la configuration (le dossier indiqué par l'utilisateur) et son état : data/local/xplane.json, jamais servi, jamais synchronisé
 
 CONFIG = ('local', 'xplane.json')
+OUTPUT_SETTING = ('local', 'xp_output.json')      # le réglage propre du dossier Output (tools/regen/stats.py)
 NET = re.compile(r'net_(?:\d{4}|xxxx)\.json\Z', re.A)
 
 
@@ -271,31 +313,67 @@ def net_of(data):
     return doc if not why and isinstance(doc, dict) and isinstance(doc.get('zones'), dict) else None
 
 
-def status(data):
-    """{ configured, state ('ok' | 'missing' | 'not-xplane' | 'unreadable' | None), cycle ('2610' | None : celui du DOSSIER), zones (nombre | None), built ('2610' | None : le cycle du réseau CONSTRUIT, data/local/xplane/net_*.json) } : l'état est RECALCULÉ (le dossier est revalidé), jamais le chemin."""
+def _has_nav(path, *sub):
+    """Le dossier `sub` de `path` porte-t-il l'un des trois fichiers de navigation (existence des NOMS seulement, rien n'est lu) ?"""
+    d = _subdir(path, *sub)
+    return bool(d) and any(os.path.isfile(os.path.join(d, n)) and not _link(os.path.join(d, n)) for n in NAMES)
+
+
+def own_output(data):
+    """Le réglage PROPRE du dossier Output (data/local/xp_output.json, l'ancien réglage d'Aéronefs, SOG-0052) : le dossier gardé s'il existe encore, '' sinon."""
+    import safe_json
+    v, why = safe_json.read(os.path.join(data, *OUTPUT_SETTING), 4096, encoding='utf-8')
+    p = v.get('folder') if not why and isinstance(v, dict) else ''
+    return p if isinstance(p, str) and p and os.path.isdir(p) else ''
+
+
+def _same(a, b):
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
+def status(data, certified=False):
+    """{ configured, state ('ok' | 'missing' | 'not-xplane' | 'unreadable' | None), cycle ('2610' | None : celui du DOSSIER, lu SEULEMENT avec la coche d'usage personnel), zones (nombre | None), built ('2610' | None : le cycle du réseau CONSTRUIT,
+    data/local/xplane/net_*.json) } et, pour un dossier d'X-Plane ('ok') : output ('found' : le dossier du pilote a un `Output` | 'absent' | 'own' : un réglage propre d'Output, ailleurs, est gardé), outputRoot (le dossier a un `Output` utilisable : de quoi
+    revenir au réglage unique), custom ('found' | 'absent' : `Custom Data` porte des fichiers de navigation | 'unread' : sans la coche, ni `Custom Data` ni `Resources` ne sont ouverts), resources (bool | None : `Resources/default data` porte des
+    fichiers de navigation, avec la coche seulement). L'état est RECALCULÉ (le dossier est revalidé), jamais le chemin. SANS la coche, rien n'est lu dans `Custom Data` ni `Resources` : les NOMS des dossiers seulement (`Output`, `Custom Data`, `Resources`)."""
     path = config_read(data)
     net = net_of(data)
     zones = len(net['zones']) if net else None
     built = net.get('cycle') if net and isinstance(net.get('cycle'), str) and re.fullmatch(r'\d{4}', net['cycle']) else None      # SOG-0474 : la page compare le cycle du dossier à celui du réseau en place pour décider de relancer ; une valeur qui n'a pas la forme d'un cycle (« 2610 ») n'est pas rendue
+    out = {'configured': bool(path), 'state': None, 'cycle': None, 'zones': zones, 'built': built}
     if not path:
-        return {'configured': False, 'state': None, 'cycle': None, 'zones': zones, 'built': built}
-    ok, why = check_folder(path)
-    state = 'ok' if ok else 'not-xplane' if why == 'no-files' else 'missing' if why == 'missing' else 'unreadable'
-    return {'configured': True, 'state': state, 'cycle': (read_cycle(path) or None) if ok else None, 'zones': zones, 'built': built}
+        return out
+    why = path_problem(path)
+    if why:
+        out['state'] = 'missing' if why == 'missing' else 'unreadable'
+        return out
+    if not looks_like_xplane(path):
+        out['state'] = 'not-xplane'
+        return out
+    out['state'] = 'ok'
+    ro, own = root_output(data), own_output(data)
+    out['outputRoot'] = bool(ro)
+    out['output'] = 'own' if own and not (ro and _same(own, ro)) else 'found' if ro else 'absent'
+    if certified:
+        out['cycle'] = read_cycle(path) or None
+        out['custom'] = 'found' if _has_nav(path, 'Custom Data') else 'absent'
+        out['resources'] = _has_nav(path, 'Resources', 'default data')
+    else:
+        out['custom'] = 'unread'
+        out['resources'] = None
+    return out
 
 
-def set_path(data, path, certified):
-    """(HTTP, corps) du POST /__setup/xplane : { path } ; '' efface. Un code court, jamais le chemin. Raisons : bad-body, too-long, refused, not-a-folder, not-xplane, not-personal."""
+def set_path(data, path):
+    """(HTTP, corps) du POST /__setup/xplane : { path } ; '' efface. Un code court, jamais le chemin. Raisons : bad-body, too-long, refused (la forme du chemin), not-a-folder. SANS la coche d'usage personnel le chemin s'enregistre aussi (c'est un réglage local du
+    poste, qui donne le dossier `Output` du pilote) : c'est la LECTURE des données de navigation que la coche garde (xplane/build, status). Un dossier sans `Output`, `Custom Data` ni `Resources` est gardé tel qu'il a été tapé (état 'not-xplane') et rien n'y est lu."""
     if not isinstance(path, str):
         return 400, {'ok': False, 'reason': 'bad-body'}
     if path == '':
         config_write(data, '')
         return 200, {'ok': True, 'configured': False, 'state': None}
-    if not certified:
-        return 403, {'ok': False, 'reason': 'not-personal'}
-    ok, why = check_folder(path)
-    if not ok:
-        reason = {'not-text': 'bad-body', 'long': 'too-long', 'missing': 'not-a-folder', 'no-files': 'not-xplane'}.get(why, 'refused')
-        return 400, {'ok': False, 'reason': reason}
-    config_write(data, path)
-    return 200, {'ok': True, 'configured': True, 'state': 'ok', 'cycle': read_cycle(path) or None}
+    why = path_problem(path)
+    if why:
+        return 400, {'ok': False, 'reason': {'not-text': 'bad-body', 'long': 'too-long', 'missing': 'not-a-folder'}.get(why, 'refused')}
+    config_write(data, path)      # le dossier d'X-Plane peut être n'importe quel dossier existant : ce qui est LU sous lui est gardé (root_output refuse un Output dans la suite ; la navigation, par la coche)
+    return 200, {'ok': True, 'configured': True, 'state': 'ok' if looks_like_xplane(path) else 'not-xplane'}

@@ -164,7 +164,8 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   when the launcher has AeroDB's job `stats/output` and the workstation's folder is set and exists, a button lists its journals (name,
   size, date; the folder said by its two last names, never its whole path) to tick; « Lire les journaux cochés » has the launcher read
   them (`read`, the text in `_text`, never kept) and they go through the same computation as a chosen file; with the job but no folder,
-  « Régler le dossier Output » opens a text field whose path goes to the launcher (`set`, kept in `data/local/`, never versioned); no
+  « Régler le dossier d'X-Plane » (SOG-0521 (1): ONE setting, no field of its own) is a link to the field of the X-Plane folder in Données
+  (`?app=maintenance#data?xplane=1`, the field focused, with or without the personal-use tick), from which the launcher deduces `Output`; no
   launcher or no job: nothing shown (M29, a fake launcher). The measured **climb and descent** (`phaseSummary`) are one line each
   under the points: rpm, flow, rate, IAS, the throttle when the journal has it, and the sheet's current rpm and flow; ticked, they
   fill `climb` / `descent` (`rpmNominal`, `fuelFlowPerHour` in the sheet's unit, `rateFpm`, `iasKt`, `tasKt`) of the draft; the

@@ -1,9 +1,12 @@
 """Le jeu « stats » du lanceur : la lecture des journaux du Fuel Phase Monitor dans le dossier Output de X-Plane (V3 § 10.37 C, SOG-0052 étape 2) — chargé par regen_jobs.load_verbs().
 
-Un verbe, `stats/output` { action, folder?, name? } (ce poste seulement, comme tous les travaux), quatre actions :
-  · `status` : { ok, set, exists, label, files: [{ name, size, mtime }] } — le réglage du poste « dossier Output » et les journaux qu'il contient (`FuelPhaseMonitor*.csv`, `.csv.gz`) ;
-  · `set` { folder } : règle le dossier (un chemin absolu, qui existe, hors du dossier des données et de la suite) ; écrit data/local/xp_output.json (local/ : jamais versionné, jamais publié) ;
-  · `clear` : efface le réglage ;
+Un verbe, `stats/output` { action, folder?, name? } (ce poste seulement, comme tous les travaux), cinq actions :
+  · `status` : { ok, set, exists, label, files: [{ name, size, mtime }], from ('xplane' : le `Output` du dossier d'X-Plane réglé dans Données | 'own' : un réglage propre, ailleurs | ''), rootOutput (le dossier d'X-Plane a un `Output` utilisable) } — le dossier
+    Output du poste et les journaux qu'il contient (`FuelPhaseMonitor*.csv`, `.csv.gz`) ; SOG-0521 (1) : UN réglage, le dossier d'X-Plane (xplane_net.config_read) dont `Output` se déduit, SANS la coche d'usage personnel (ce sont les journaux du pilote ;
+    jamais Custom Data ni Resources ici) ; un réglage propre existant, qui pointe ailleurs, est gardé comme exception DITE (`from: 'own'`) ;
+  · `set` { folder } : règle le dossier propre (un chemin absolu, qui existe, hors du dossier des données et de la suite) ; écrit data/local/xp_output.json (local/ : jamais versionné, jamais publié) ; plus offert par les pages (le réglage est celui du dossier d'X-Plane) ;
+  · `use-root` : efface le réglage propre pour revenir au `Output` du dossier d'X-Plane ; refusé (`no-output`) si ce dossier n'en a pas : l'ancien réglage ne se perd jamais pour rien ;
+  · `clear` : efface le réglage propre ;
   · `read` { name } : { ok, name, size, _text } — le texte du journal, lu par le lanceur (64 Mo au plus ; un .gz décompressé, sous le même plafond), que la page donne à modules/stats/phases.js.
 Règles : X-Plane reste LOCAL (§ 10.37 A) : le dossier n'est jamais publié, jamais écrit dans data/ hors local/, et **son chemin n'est jamais rendu entier** (`label` : les deux derniers noms, « X-Plane 12/Output ») ; les
 échantillons ne sont jamais écrits : le texte est dans la clé `_text` du résultat, que le socle ne garde pas dans le fichier du dernier travail (regen_jobs.Jobs._save : une clé qui commence par « _ » n'est pas
@@ -15,6 +18,8 @@ import re
 import sys
 import time
 
+import xplane_net      # le dossier d'X-Plane réglé une fois (SOG-0521 (1)) : `Output` s'en déduit
+
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BYTES = 64 * 1024 * 1024      # comme modules/stats/phases.js (le texte, après décompression)
 MAX_FILES = 500
@@ -24,7 +29,7 @@ SETTING = ('local', 'xp_output.json')
 
 def check(a):
     """Contrôle d'arguments (→ 400 si None) : { action: status | set | clear | read, folder? (set), name? (read) } et rien d'autre."""
-    if not isinstance(a, dict) or a.get('action') not in ('status', 'set', 'clear', 'read'):
+    if not isinstance(a, dict) or a.get('action') not in ('status', 'set', 'clear', 'read', 'use-root'):
         return None
     act = a['action']
     allowed = {'action'} | ({'folder'} if act == 'set' else {'name'} if act == 'read' else set())
@@ -42,14 +47,8 @@ def _setting_path(data):
 
 
 def _folder(data):
-    """Le dossier réglé, '' s'il ne l'est pas ou s'il n'existe plus."""
-    try:
-        with open(_setting_path(data), encoding='utf-8') as f:
-            v = json.load(f)
-    except (OSError, ValueError):
-        return ''
-    p = v.get('folder') if isinstance(v, dict) else ''
-    return p if isinstance(p, str) and p and os.path.isdir(p) else ''
+    """Le dossier Output à lire : le réglage propre s'il existe encore (l'exception gardée), sinon le `Output` du dossier d'X-Plane réglé ; '' sans l'un ni l'autre."""
+    return xplane_net.own_output(data) or xplane_net.root_output(data)
 
 
 def label(path):
@@ -83,8 +82,10 @@ def _files(folder):
 
 
 def _status(data):
-    folder = _folder(data)
-    return {'ok': True, 'set': bool(folder), 'exists': bool(folder), 'label': label(folder) if folder else '', 'files': _files(folder) if folder else []}
+    own, ro = xplane_net.own_output(data), xplane_net.root_output(data)
+    folder = own or ro
+    kind = '' if not folder else 'own' if own and not (ro and xplane_net._same(own, ro)) else 'xplane'
+    return {'ok': True, 'set': bool(folder), 'exists': bool(folder), 'label': label(folder) if folder else '', 'files': _files(folder) if folder else [], 'from': kind, 'rootOutput': bool(ro)}
 
 
 def _read(data, name):
@@ -123,6 +124,14 @@ def output(job, args, ctx):
         return _status(data)
     if act == 'read':
         return _read(data, args['name'])
+    if act == 'use-root':      # SOG-0521 (1) : « Utiliser celui du dossier d'X-Plane » : le réglage propre s'efface seulement si le dossier d'X-Plane a un `Output` à la place
+        if not xplane_net.root_output(data):
+            return {'ok': False, 'reason': 'no-output', 'message': 'the X-Plane folder has no Output folder to use'}
+        try:
+            os.remove(_setting_path(data))
+        except OSError:
+            pass
+        return _status(data)
     folder = os.path.abspath(os.path.expanduser(args['folder']))      # set
     if not os.path.isdir(folder):
         return {'ok': False, 'reason': 'no-folder', 'message': 'that folder does not exist'}

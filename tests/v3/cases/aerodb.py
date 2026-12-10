@@ -17300,11 +17300,11 @@ def k354(c):
         name = X.save(data, net)
         saved = json.loads(open(os.path.join(data, 'local', 'xplane', name), encoding='utf-8').read())
         cfg = (X.config_read(data), X.config_write(data, xp), X.config_read(data) == xp)
-        st = X.status(data)
-        sp = {k: X.set_path(data, v, cert)[0:2] for k, (v, cert) in {'ok': (xp, True), 'personal': (xp, False), 'unc': ('//host/share', True), 'dotdot': (xp + '/../x', True), 'missing': (os.path.join(td, 'no'), True),
+        st = X.status(data, True)      # SOG-0521 (1): with the tick (the cycle is read in Custom Data)
+        sp = {k: X.set_path(data, v)[0:2] for k, (v, cert) in {'ok': (xp, True), 'personal': (xp, False), 'unc': ('//host/share', True), 'dotdot': (xp + '/../x', True), 'missing': (os.path.join(td, 'no'), True),
                                                                          'nothing': (os.path.join(td, 'data'), True), 'long': ('C:/' + 'a' * 300, True), 'body': (None, True), 'long2': (7, True)}.items()}
-        cleared = X.set_path(data, '', True)
-        after = X.status(data)
+        cleared = X.set_path(data, '')
+        after = X.status(data, True)
         # a file that grows during the read: the budget is counted while reading
         big = os.path.join(cd, 'earth_awy.dat')
         with open(big, 'ab') as f:
@@ -17334,9 +17334,9 @@ def k354(c):
     c.eq((cfg, st['configured'], st['state'], st['cycle'], st['zones']), (('', True, True), True, 'ok', '2610', 2), 'the typed path is kept in data/local/xplane.json and REVALIDATED at each status: ok, its cycle, the number of zones already built', what='status')
     c.eq(sp['ok'][0], 200, 'the POST of a valid folder is accepted', what='post ok')
     c.eq({k: sp[k] for k in ('personal', 'unc', 'dotdot', 'missing', 'nothing', 'long', 'body', 'long2')},
-         {'personal': (403, {'ok': False, 'reason': 'not-personal'}), 'unc': (400, {'ok': False, 'reason': 'refused'}), 'dotdot': (400, {'ok': False, 'reason': 'refused'}), 'missing': (400, {'ok': False, 'reason': 'not-a-folder'}),
-          'nothing': (400, {'ok': False, 'reason': 'not-xplane'}), 'long': (400, {'ok': False, 'reason': 'too-long'}), 'body': (400, {'ok': False, 'reason': 'bad-body'}), 'long2': (400, {'ok': False, 'reason': 'bad-body'})},
-         'ONE short code per refusal, never the path nor a free text; the check of the box « personal » is the launcher\'s', what='codes')
+         {'personal': (200, {'ok': True, 'configured': True, 'state': 'ok'}), 'unc': (400, {'ok': False, 'reason': 'refused'}), 'dotdot': (400, {'ok': False, 'reason': 'refused'}), 'missing': (400, {'ok': False, 'reason': 'not-a-folder'}),
+          'nothing': (200, {'ok': True, 'configured': True, 'state': 'not-xplane'}), 'long': (400, {'ok': False, 'reason': 'too-long'}), 'body': (400, {'ok': False, 'reason': 'bad-body'}), 'long2': (400, {'ok': False, 'reason': 'bad-body'})},
+         'ONE short code per refusal, never the path nor a free text; SOG-0521 (1): the path is saved WITHOUT the tick (a local setting that gives the Output folder), the tick keeps the READING of the navigation data (status, xplane/build); a folder with neither Output, Custom Data nor Resources is kept as typed (state not-xplane); the check of the box « personal » is the launcher\'s', what='codes')
     c.eq((cleared, after['configured'], after['state']), ((200, {'ok': True, 'configured': False, 'state': None}), False, None), 'an empty path clears the configuration', what='clear')
     c.eq(longLine, (None, 'too-big'), 'a line longer than 64 KB (a file with no line break) ends in « too-big »: a line is read by pieces, never whole', what='long line')
     c.eq(tooBig, (None, 'too-big'), 'the budget of bytes is counted DURING the read: a file that is bigger than allowed ends in « too-big », never in a full read', what='budget')
@@ -17408,6 +17408,83 @@ def k355(c):
     c.eq((len(with_net[2]), 'cycle 2610' in with_net[2][0] and 'UN700' in with_net[2][0] and 'non officiel' in with_net[2][0], with_net[3].count('xplane')), (1, True, 2), 'ONE review says the source (X-Plane, Navigraph, personnel), the cycle, the airway and « non officiel, à vérifier »; two legs are marked', what='review')
 
 
+@case('K1611', 'X-Plane folder, ONE setting (SOG-0521 (1)): WITHOUT the personal-use tick the launcher opens `Output` only — never Custom Data nor Resources (the status says « unread », no cycle, nothing counted), the Output journals are listed, xplane/build refuses (not-personal) with the path saved; WITH the tick the folders are read; « use-root » drops an own Output setting only if the folder has an Output',
+      'K', static=True,
+      rule='The ergonomist (10 Dec 2026): the tick keeps the READING of the navigation data of X-Plane, not the knowledge of a path; the journals of Output are the pilot\'s data. The case is RED if the guard goes: a status without the tick that reads Custom Data, a build without the tick, an Output read through the tick, a use-root that drops the setting for nothing')
+def k1611(c):
+    import importlib
+    import json
+    import os
+    import sys
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    PU = importlib.import_module('personal_use')
+    RJ = _regen()
+    import xplane_net as X
+    fix = ['I', '1200 Version - data cycle 2699, invented for the case.', '', '  10.000000   10.000000 AAAAA ENRT K1']
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(os.path.join(data, 'local'))
+        xp = os.path.join(td, 'Sim Invented 12')
+        for d in ('Output', 'Custom Data', os.path.join('Resources', 'default data')):
+            os.makedirs(os.path.join(xp, d))
+        with open(os.path.join(xp, 'Custom Data', 'earth_fix.dat'), 'w', encoding='utf-8') as f:
+            f.write('\n'.join(fix) + '\n')
+        with open(os.path.join(xp, 'Output', 'FuelPhaseMonitor_1.csv'), 'w', encoding='utf-8') as f:
+            f.write('a,b\n1,2\n')
+        job = RJ.Job('stats', 'output', {})
+        out_fn, _ = RJ.REGISTRY[('stats', 'output')]
+        build_fn, _ = RJ.REGISTRY[('xplane', 'build')]
+        # the reads of Custom Data and Resources are counted: none without the tick
+        calls = []
+        kept = (X.read_cycle, X._has_nav, X.folder_files)
+        X.read_cycle = lambda p: (calls.append('cycle'), kept[0](p))[1]
+        X._has_nav = lambda p, *s: (calls.append('nav'), kept[1](p, *s))[1]
+        X.folder_files = lambda p: (calls.append('files'), kept[2](p))[1]
+        try:
+            PU.write(td, False, False)
+            saved = X.set_path(data, xp)
+            no_tick = X.status(data, False)
+            reads_no_tick = list(calls)
+            del calls[:]
+            ticked = X.status(data, True)
+            reads_tick = list(calls)
+            del calls[:]
+            PU.write(td, False, False)
+            listed = out_fn(job, {'action': 'status'}, {'data': data})
+            reads_output = list(calls)
+        finally:
+            X.read_cycle, X._has_nav, X.folder_files = kept
+        refused = build_fn(job, {}, {'data': data})
+        PU.write(td, True, False)
+        # an own Output setting that points elsewhere is kept and said; use-root drops it only if the folder has an Output
+        elsewhere = os.path.join(td, 'Elsewhere')
+        os.makedirs(elsewhere)
+        out_fn(job, {'action': 'set', 'folder': elsewhere}, {'data': data})
+        own = X.status(data, False)
+        own_listed = out_fn(job, {'action': 'status'}, {'data': data})
+        dropped = out_fn(job, {'action': 'use-root'}, {'data': data})
+        after = X.status(data, False)
+        os.rmdir(os.path.join(xp, 'Output', '..', 'Output')) if False else None
+        # a folder with an Output of its own only if it HAS one: remove it, set the own setting again, use-root is refused and the setting stays
+        os.remove(os.path.join(xp, 'Output', 'FuelPhaseMonitor_1.csv'))
+        os.rmdir(os.path.join(xp, 'Output'))
+        out_fn(job, {'action': 'set', 'folder': elsewhere}, {'data': data})
+        refused_root = out_fn(job, {'action': 'use-root'}, {'data': data})
+        kept_own = out_fn(job, {'action': 'status'}, {'data': data})
+    c.eq([saved[0], no_tick['custom'], no_tick['cycle'], no_tick['resources'], no_tick['output'], reads_no_tick], [200, 'unread', None, None, 'found', []],
+         'WITHOUT the tick the path is saved, the status says Custom Data « unread », reads NO cycle, counts nothing in Resources, and not one read of Custom Data or Resources was made (only the names of the folders are looked at)', what='no tick')
+    c.eq([ticked['custom'], ticked['cycle'], ticked['resources'], sorted(set(reads_tick))], ['found', '2699', False, ['cycle', 'files', 'nav']], 'WITH the tick the folders are read: Custom Data found, the cycle of its header, Resources/default data without the files', what='tick')
+    c.eq([listed['ok'], listed['from'], [f['name'] for f in listed['files']], listed['rootOutput'], reads_output], [True, 'xplane', ['FuelPhaseMonitor_1.csv'], True, []],
+         'the Output of the X-Plane folder lists its journals WITHOUT the tick and without any read of Custom Data or Resources', what='output without the tick')
+    c.eq(refused, {'ok': False, 'reason': 'not-personal'}, 'the build of the navigation network refuses without the tick, the path saved', what='build refused')
+    c.eq([own['output'], own['outputRoot'], own_listed['from']], ['own', True, 'own'], 'an own Output setting that points elsewhere is kept and said (output « own »), and the folder has an Output to go back to', what='own')
+    c.eq([dropped['ok'], dropped['from'], after['output']], [True, 'xplane', 'found'], 'use-root drops the own setting: the Output of the X-Plane folder is read again', what='use-root')
+    c.eq([refused_root, kept_own['from'], kept_own['set']], [{'ok': False, 'reason': 'no-output', 'message': 'the X-Plane folder has no Output folder to use'}, 'own', True],
+         'the folder has no Output: use-root is refused (no-output) and the own setting is kept — never lost for nothing', what='use-root refused')
+    c.ok('Sim Invented' not in json.dumps([no_tick, ticked, own, after]) and td not in json.dumps([no_tick, ticked, listed, own, own_listed, after, kept_own]), 'no path', 'the path of the folder is in no answer (the label of the Output folder gives its last two names only, as before)')
+
+
 @case('K356', 'X-Plane fallback network, the launcher side (SOG-0474 continued, Q-0108): GET and POST of `/__setup/xplane` (this workstation only; the state is RECALCULATED; one short code per refusal; the folder name is in no answer nor message of the console; `{ path: \'\' }` clears), and the verb `xplane/build` (refuses without the personal tick of the LAUNCHER, builds only for the zones WITHOUT an official network of the region of the route, writes only data/local/xplane/)',
       'K', static=True,
       rule='SOG-0474 continued (Q-0108, Security choice A: the launcher reads a typed path; conditions 1 to 6). The contract with the screen of Settings: GET → { ok, configured, state, cycle, zones }, POST { path } → { ok, configured, state, cycle } or 400 { ok: false, reason }. The verb is read by the same job follow-up as the others (`regen/job`), result { ok, zones, cycle, counts } or { ok: false, reason }. The invented network lies in the box of Bosnia-Herzegovina, which has no official network in the invented base. No coordinate read in X-Plane.')
@@ -17449,18 +17526,26 @@ def k356(c):
                 (cd / n).write_text('\n'.join(lines) + '\n', encoding='utf-8')
             post = lambda body, lan=False: (lambda f: (L.Setup._post_xplane(f, '/__setup/xplane', json.dumps(body).encode() if not isinstance(body, bytes) else body), f.out[-1])[1])(Fake(lan))
             get = lambda lan=False: (lambda f: (L.Setup._get_xplane(f, '/__setup/xplane'), f.out[-1])[1])(Fake(lan))
-            c.eq(get(), (200, {'ok': True, 'configured': False, 'state': None, 'cycle': None, 'zones': None, 'built': None}), 'without a configuration: not configured, no state, no network built', what='get none')
+            c.eq(get(), (200, {'ok': True, 'configured': False, 'state': None, 'cycle': None, 'zones': None, 'built': None, 'path': ''}), 'without a configuration: not configured, no state, no network built, no path', what='get none')
             c.eq((post({'path': str(xp)}, lan=True)[0], get(lan=True)[0]), (403, 403), 'a device of the local network (or the relay): 403 for the read and the write', what='lan')
-            c.eq(post({'path': str(xp)}), (403, {'ok': False, 'reason': 'not-personal'}), 'without the personal tick of the LAUNCHER: not-personal', what='not personal')
+            c.eq(post({'path': str(xp)}), (200, {'ok': True, 'configured': True, 'state': 'ok'}), 'SOG-0521 (1): without the personal tick of the LAUNCHER the path is saved too (a local setting), and no cycle is read in the answer', what='saved without the tick')
+            lan_get, lan_post = get(lan=True), post({'path': str(xp)}, lan=True)
+            c.eq([lan_get[0], lan_post[0], str(xp) in json.dumps([lan_get, lan_post]), 'My XPlane' in json.dumps([lan_get, lan_post])], [403, 403, False, False],
+                 'SOG-0521 (1), 10 Dec 2026: a paired device (a device of the local network, or the relay) is refused on the read AND the write, and its answer holds NO path (it contains the account name of the workstation): the path is said to THIS workstation only', what='paired device')
+            c.eq(get(), (200, {'ok': True, 'configured': True, 'state': 'ok', 'cycle': None, 'zones': None, 'built': None, 'path': str(xp), 'outputRoot': False, 'output': 'absent', 'custom': 'unread', 'resources': None}),
+                 'without the tick the GET reads NOTHING in Custom Data or Resources: no cycle, `custom` is « unread »; only the names of the folders are looked at', what='get without the tick')
+            said.clear()
+            X.config_write(str(data), '')
             PU.write(td, True, False)
             c.eq([post(b)[0] for b in (b'not json', b'{"path": 5}', b'{"path": "x", "y": 1}', b'[]', b'')], [400] * 5, 'a malformed or loose body: 400', what='400')
-            c.eq([post({'path': p}) for p in ('//host/share/x', 'relative/dir', str(xp) + '/../game', 'C:/' + 'a' * 300, str(Path(td) / 'nothing'), str(Path(td)))],
-                 [(400, {'ok': False, 'reason': r}) for r in ('refused', 'refused', 'refused', 'too-long', 'not-a-folder', 'not-xplane')], 'ONE short code per refusal (UNC, relative, « .. », too long, not a folder, a folder without the files)', what='codes')
+            c.eq([post({'path': p}) for p in ('//host/share/x', 'relative/dir', str(xp) + '/../game', 'C:/' + 'a' * 300, str(Path(td) / 'nothing'))],
+                 [(400, {'ok': False, 'reason': r}) for r in ('refused', 'refused', 'refused', 'too-long', 'not-a-folder')], 'ONE short code per refusal (UNC, relative, « .. », too long, not a folder)', what='codes')
             c.eq(said, [], 'a refusal says nothing on the console', what='silent')
             code, out = post({'path': str(xp)})
-            c.eq((code, out, said), (200, {'ok': True, 'configured': True, 'state': 'ok', 'cycle': '2610'}, ['X-Plane : dossier enregistré']), 'the folder is accepted: the state, the cycle of the header, one line on the console WITHOUT the folder', what='ok')
-            c.eq(get(), (200, {'ok': True, 'configured': True, 'state': 'ok', 'cycle': '2610', 'zones': None, 'built': None}), 'GET gives the state and the cycle of the FOLDER, never the path; no network built yet (`built` null)', what='get ok')
-            texts = json.dumps([get(), said, out])
+            c.eq((code, out, said), (200, {'ok': True, 'configured': True, 'state': 'ok'}, ['X-Plane : dossier enregistré']), 'the folder is accepted: the state, the cycle of the header, one line on the console WITHOUT the folder', what='ok')
+            c.eq(get(), (200, {'ok': True, 'configured': True, 'state': 'ok', 'cycle': '2610', 'zones': None, 'built': None, 'path': str(xp), 'outputRoot': False, 'output': 'absent', 'custom': 'found', 'resources': False}),
+                 'GET (with the tick) gives the state, the cycle of the FOLDER, what it holds (Output, Custom Data, Resources/default data) and the saved path, to this workstation only; no network built yet (`built` null)', what='get ok')
+            texts = json.dumps([said, out])      # the path is in the GET of this workstation and NOWHERE else: not in the answer of a save, not on the console
             c.ok('My XPlane' not in texts and str(td) not in texts, 'no name', 'the name of the folder of the user is in no answer and no line of the console')
             # the verb
             ctx = {'data': str(data)}

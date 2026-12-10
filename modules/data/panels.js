@@ -86,7 +86,9 @@ import {
   cycleBarHtml
 } from './todo.js';
 import {
-  xplaneRowHtml
+  xplaneReveal,
+  xplaneRowHtml,
+  xplaneFill
 } from './xplane.js';
 
 /** L'assistant de première installation (page V2 servie par le lanceur : SPEC § 6.5), adresse fixe du dépôt, jamais prise d'une réponse. */
@@ -1000,13 +1002,23 @@ function personalInner(busy) {
       ${done.length ? `<p class="f-muted" data-personal-done>${esc(tt(TX.personalDone, {
     noms: nameList(done.map(p => personalName(p.id)))
   }))}</p>` : ''}
-      ${xplaneRowHtml(busy)}
       ${checked ? `<p class="f-ok" data-personal-kept>${esc(tt(TX.personalKept))}</p>` : ''}</div>` : '';
 }
 
 function personalCardHtml() {
   const inner = personalInner(frozen());
   return `<section class="f-card" data-personal-card${inner ? '' : ' hidden'}>${inner}</section>`;
+}
+/** La coche d'usage personnel est-elle offerte (la carte de la coche a de quoi demander) ? */
+const tickOffered = () => M.personalSources(buildZones().ticked).length > 0;
+/** La carte « X-Plane (personnel, local) » (SOG-0521 (1)) : à part de la carte de la coche, car le dossier d'X-Plane se règle AVEC ou SANS elle (il donne `Output`, les journaux du pilote) ; cachée tant que le lanceur n'a pas répondu. */
+function xplaneCardInner() {
+  return xplaneRowHtml(frozen(), tickOffered());
+}
+
+function xplaneCardHtml() {
+  const inner = xplaneCardInner();
+  return `<section class="f-card" data-xplane-card${inner ? '' : ' hidden'}>${inner}</section>`;
 }
 /** « Ma couverture », au pied de la base : un pli (les paquets de pays) dans une carte à part, redessinée comme un panneau (data-mycov-box). */
 function myCovInner() {
@@ -1033,7 +1045,7 @@ function setPanelHtml(panel) {
  *  les fiches publiées) ; aucun pour la météo, publiée avec le site. */
 export function panelsHtml(group) {
   if (group === 'base')
-    return `<div class="d-page" data-page>${setPanelHtml('base') + publishHtml() + laterHtml() + personalCardHtml() + myCovHtml()}</div>`; // la barre d'état, la carte, ce qui reste à faire et les groupes de pays (le panneau de la base), puis « Publier », les trois blocs repliés et « Ma couverture » : en large, la colonne de gauche d'une page à deux colonnes (la fiche d'un pays est à droite, collante)
+    return `<div class="d-page" data-page>${setPanelHtml('base') + publishHtml() + laterHtml() + personalCardHtml() + xplaneCardHtml() + myCovHtml()}</div>`; // la barre d'état, la carte, ce qui reste à faire et les groupes de pays (le panneau de la base), puis « Publier », les trois blocs repliés et « Ma couverture » : en large, la colonne de gauche d'une page à deux colonnes (la fiche d'un pays est à droite, collante)
   if (group === 'proc') return setPanelHtml('proc');
   if (group === 'vfr') return setPanelHtml('vfr');
   if (group === 'aircraft') return setPanelHtml('aircraft') + correctionsHtml() + setPanelHtml('sheets');
@@ -1052,9 +1064,7 @@ function redrawPanel(box) {
     .item ? q('data-item', a.dataset.item) : a.dataset.f ? q('data-f', a.dataset.f) : a.dataset.verb ? q('data-verb', a.dataset.verb) : '' :
     '',
     from = a?.selectionStart ?? null,
-    to = a?.selectionEnd ?? null,
-    xpText = box.querySelector('[data-xplane-path]')?.value ||
-    ''; // ce qui est tapé dans le champ du dossier d'X-Plane survit au redessin (le temps de ce dessin seulement : jamais gardé, jamais écrit en attribut)
+    to = a?.selectionEnd ?? null;
   const inner = [...box.querySelectorAll('[data-sheet]')].map(e => [e
     .scrollTop
   ]); // la fiche d'un pays défile en elle-même : elle garde sa place à chaque redessin
@@ -1066,6 +1076,11 @@ function redrawPanel(box) {
       const inner = personalInner(frozen());
       box.hidden = !inner;
       box.innerHTML = inner;
+    } else if (box.matches(
+        '[data-xplane-card]')) { // SOG-0521 (1) : la carte du dossier d'X-Plane : cachée tant que le lanceur n'a pas répondu
+      const inner = xplaneCardInner();
+      box.hidden = !inner;
+      box.innerHTML = inner;
     } else box.innerHTML = box.matches('[data-mycov-box]') ? myCovInner() : setInner(
       panelId(box));
     box.querySelectorAll('[data-sheet]').forEach((e, i) => {
@@ -1073,10 +1088,7 @@ function redrawPanel(box) {
     });
     syncPackSwitches(box);
     attachMaps(box); // la carte MapLibre survit au redessin : son hôte reprend la place de l'emplacement
-    if (xpText) {
-      const f = box.querySelector('[data-xplane-path]');
-      if (f) f.value = xpText;
-    }
+    xplaneFill(box); // le champ du dossier d'X-Plane : ce qui est tapé, sinon le chemin enregistré (valeur du champ seulement)
     const el = sel && box.querySelector(sel);
     if (el && !el.disabled) {
       el.focus({
@@ -1090,8 +1102,11 @@ function redrawPanel(box) {
 export function renderBuild() {
   renderPublish(); // le bouton « Publier » suit la construction (et l'inverse) : un seul point de redessin pour tous les panneaux
   if (!S?.body || !S.d) return;
-  for (const box of S.body.querySelectorAll('[data-build], [data-set-panel], [data-mycov-box], [data-personal-card]')) redrawPanel(box);
+  for (const box of S.body.querySelectorAll('[data-build], [data-set-panel], [data-mycov-box], [data-personal-card], [data-xplane-card]'))
+    redrawPanel(box);
   watchHatch(); // la carte des pays peut être neuve : ses hachures reprennent leur pas en pixels (SOG-0842)
+  if (S.xpReveal && (Date.now() > S.xpReveal || xplaneReveal())) S.xpReveal =
+    0; // l'adresse #data?xplane=1 : le champ du dossier d'X-Plane, amené dans la vue une fois dessiné (SOG-0521 (1))
   renderLater(); // cycle suivant, quand ça change, vu pas encore lu : lus dans la liste du cycle, qui vient peut-être d'arriver
   readsIdle(); // l'écran est libre : ce qui était « à relire » (la liste du cycle, la fiche ouverte) se relit
 }

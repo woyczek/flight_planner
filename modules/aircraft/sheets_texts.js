@@ -118,10 +118,8 @@ export const TX = {
   // le dossier Output de X-Plane sur le poste (SOG-0052 étape 2, travail stats/output du lanceur)
   measOutput: ['Depuis le dossier Output', 'From the Output folder', 'Aus dem Output-Ordner', 'Desde la carpeta Output'],
   measOutputRead: ['Lire les journaux cochés', 'Read the ticked journals', 'Angekreuzte Protokolle lesen', 'Leer los registros marcados'],
-  measOutputSet: ['Régler le dossier Output', 'Set the Output folder', 'Output-Ordner festlegen', 'Ajustar la carpeta Output'],
-  measOutputPath: ['Chemin du dossier Output de X-Plane sur ce poste', 'Path of the X-Plane Output folder on this workstation',
-    'Pfad des X-Plane-Output-Ordners auf diesem Arbeitsplatz', 'Ruta de la carpeta Output de X-Plane en este puesto'
-  ],
+  // SOG-0521 (1) : UN seul réglage, le dossier d'X-Plane (Données) ; le bouton y mène, sur le champ
+  measOutputSet: ['Régler le dossier d’X-Plane', 'Set the X-Plane folder', 'X-Plane-Ordner festlegen', 'Ajustar la carpeta de X-Plane'],
   measOutputEmpty: ['Aucun journal FuelPhaseMonitor dans {l}.', 'No FuelPhaseMonitor journal in {l}.',
     'Kein FuelPhaseMonitor-Protokoll in {l}.',
     'Ningún registro FuelPhaseMonitor en {l}.'

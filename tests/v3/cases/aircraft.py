@@ -775,7 +775,7 @@ def _output_launcher(c, status, text):
     return st
 
 
-@case('M29', 'Sheets: « Depuis le dossier Output » lists the journals of the workstation\'s X-Plane Output folder through the launcher, reads the ticked ones into the same proposals; without a folder, « Régler le dossier Output »',
+@case('M29', 'Sheets: « Depuis le dossier Output » lists the journals of the workstation\'s X-Plane Output folder through the launcher, reads the ticked ones into the same proposals; without a folder, « Régler le dossier d’X-Plane » leads to the field of Données',
       'M', tags=('aircraft',), designs=('standard',), screens=True, phone=False, langs4=True,
       rule='SOG-0052 step 2 (AeroDB 5f03149b8: the launcher job stats/output, status / set / read; the path never given whole, label = two last names): '
       'the button only when the job answers and the folder exists; a fake launcher, never a real one')
@@ -806,22 +806,16 @@ def m29(c):
     reads = [x['args'] for x in st['posts'] if (x.get('args') or {}).get('action') == 'read']
     c.eq([st['posts'][0].get('set'), st['posts'][0].get('verb'), reads], ['stats', 'output', [{'action': 'read', 'name': 'FuelPhaseMonitor_1.csv'}]],
          'the job stats/output asked, the ticked journal read', what='posts')
-    # no folder set on the workstation: « Régler le dossier Output », a text field, the setting sent to the launcher
+    # no Output on the workstation: ONE setting, the X-Plane folder of Données (SOG-0521 (1)): « Régler le dossier d'X-Plane » is a link to the field, there is no second field here and nothing is sent
     status.update({'set': False, 'exists': False, 'label': '', 'files': []})
     open_at()
     c.until(f"!!document.querySelector('{M} {SHEETS} [data-id]')", timeout=15000, what='the Fiches list again')
     edit_sheet(c, 'XMES')
-    c.until(f"!!document.querySelector('{M} {SHEETS} [data-do=outsetopen]')", what='« Régler le dossier Output »')
-    c.eq(c.count(f'{M} {SHEETS} [data-do=outopen]'), 0, 'no folder: no list button', what='outopen')
-    c.tap(f'{M} {SHEETS} [data-do="outsetopen"]')
-    c.page.fill(f'{M} {SHEETS} input[data-k=outfolder]', 'D:/X-Plane 12/Output')
-    c.tap(f'{M} {SHEETS} [data-do="outsave"]')
-    for _ in range(60):   # the POST leaves on the tap: wait for the fake launcher to receive it
-        if any((x.get('args') or {}).get('action') == 'set' for x in st['posts']):
-            break
-        c.wait(100)
-    sets = [x['args'] for x in st['posts'] if (x.get('args') or {}).get('action') == 'set']
-    c.eq(sets, [{'action': 'set', 'folder': 'D:/X-Plane 12/Output'}], 'the folder sent to the launcher, set on the workstation', what='set')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-outset]')", what='the button « Régler le dossier d’X-Plane »')
+    c.eq([c.count(f'{M} {SHEETS} [data-do=outopen]'), c.count(f'{M} {SHEETS} input[data-k=outfolder]'), c.attr(f'{M} {SHEETS} [data-outset]', 'href')],
+         [0, 0, '?app=maintenance#data?xplane=1'], 'no folder: no list button, no field of its own, the button leads to the X-Plane folder field of Données', what='outset link')
+    c.eq([x['args'] for x in st['posts'] if (x.get('args') or {}).get('action') == 'set'], [], 'and nothing is sent to the launcher from here', what='no set')
+    c.check_errors()
 
 
 @case('M30', 'Sheets: « Courbes » draws the flow against the rpm, one colour per altitude, a legend, and the measured points of « Proposer depuis les mesures » over it',

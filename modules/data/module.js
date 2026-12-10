@@ -40,8 +40,11 @@ import {
 } from './state.js';
 import {
   xpInit,
+  xplaneCertify,
   xplaneGesture,
-  xplaneRefresh
+  xplaneRefresh,
+  xplaneReveal,
+  xplaneUseRoot
 } from './xplane.js';
 import {
   addZone,
@@ -254,6 +257,9 @@ function onClick(e) {
   const xp = e.target.closest?.(
     '[data-act="xplane-save"], [data-act="xplane-clear"]'); // « Enregistrer » et « Effacer » du dossier d'X-Plane (xplane.js)
   if (xp) return xp.disabled ? undefined : xplaneGesture(xp.dataset.act);
+  const xl = e.target.closest?.(
+    '[data-act="xplane-use-root"], [data-act="xplane-certify"]'); // les liens des lignes du dossier d'X-Plane (SOG-0521 (1))
+  if (xl) return xl.dataset.act === 'xplane-certify' ? xplaneCertify() : xplaneUseRoot();
   const mv = e.target.closest?.('button[data-move]');
   if (mv) return mv.disabled ? undefined : moveClick(mv); // « Ranger les sources brutes » (carte Inventaire)
   const pt = e.target.closest?.('button[data-pack-tab]');
@@ -570,6 +576,8 @@ function onChange(e) {
 function onInput(e) {
   if (corrInput(e)) return;
   const t = e.target;
+  if (t instanceof HTMLInputElement && t.matches('[data-xplane-path]') && S.xp) S.xp.typed = t
+    .value; // la frappe survit au redessin (le champ montre sinon le chemin enregistré)
   if (!(t instanceof HTMLInputElement) || t.dataset.f !== 'codes') return;
   S.codes = t.value;
   if (S.codesBad.length) {
@@ -728,6 +736,10 @@ export async function mount(el, ctx) {
   ) { // « #data?registry=1 » (le lien de l'écran des aéronefs : « Le déposer dans Données ») : le pli du registre français s'ouvre et vient dans la vue
     S.cw.lc.reveal = 'registry';
   }
+  if (ctx.consume?.('xplane')
+    .xplane
+  ) S.xpReveal = Date.now() +
+    15000; // « #data?xplane=1 » (le bouton « Régler le dossier d'X-Plane » d'Aéronefs, SOG-0521 (1)) : le champ du dossier vient dans la vue, avec le focus, dès qu'il est dessiné (quinze secondes au plus)
   el.innerHTML = `<style>${STYLE}${CW_STYLE}${TODO_STYLE}${LATER_STYLE}${CORR_STYLE}</style><h1>${esc(tt(TX.title))}</h1><div data-body></div>`;
   // titre : sur un téléphone l'en-tête du cadre porte celui du module (ctx.titled) ; le h1 reste alors pour les lecteurs
   // d'écran seulement (f-sr), et suit « frame-titled » (frame/INTEGRATION.md § 6)
