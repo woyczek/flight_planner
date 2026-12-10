@@ -3806,19 +3806,24 @@
       local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname),
       down = noAnswer && (local || launcherState() === 'down'),
       metaDown = metaFailed.has(id),
+      bl = noAnswer ? null : await FramePageWait.blame(href, t).catch(() =>
+        null), // SOG-0900 : le fichier qui échoue vraiment (le navigateur ne nomme que le module de tête)
       msg = metaDown ? t(T.loadMetaDown).replace('{m}', id) : down ? t(T.loadDown, {
         m: id
       }) : noAnswer && navigator.onLine === false ? t(T.loadOffline, {
         m: id
-      }) : t(T.loadErr, {
+      }) : `${t(T.loadErr, {
         m: id,
         e: e?.message || e
-      }),
+      })}${bl?.line ? ` ${bl.line}` : ''}`,
       diag = Object.entries({
         screen: id,
         requested: href,
         answer,
         error: e?.message || e,
+        ...(bl ? {
+          files: bl.diag
+        } : {}),
         launcher: launcherState(),
         page: `${location.origin}${location.pathname}${at}`,
         online: navigator.onLine,
@@ -3840,6 +3845,8 @@
         window.removeEventListener('frame-launcher', onLauncher);
         return;
       }
+      if (!launcherHere)
+        void recheckLauncher(); // SOG-0900 : la détection du démarrage a échoué (lanceur occupé) et « sans lanceur » restait pour la vie de la page : sa réponse relance l'écran (frame-launcher)
       try {
         const r = await FramePageWait.probe(href);
         if (r.ok) retry();

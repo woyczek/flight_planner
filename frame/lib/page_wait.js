@@ -21,7 +21,10 @@
       ]
     },
     DELAY = 300,
-    PROBE = 4000; // la sonde d'une adresse (carte d'erreur de chargement) : une réponse qui ne vient pas n'attend pas plus
+    PROBE = 4000, // la sonde d'une adresse (carte d'erreur de chargement) : une réponse qui ne vient pas n'attend pas plus
+    BLAME = 3000, // SOG-0900 : la lecture des dépendances d'un module en échec, en tout
+    // SOG-0900 : la phrase qui nomme le fichier en cause (le navigateur ne nomme que le module de tête)
+    DEP = ['Fichier en cause : {f} ({a}).', 'File at fault: {f} ({a}).', 'Betroffene Datei: {f} ({a}).', 'Archivo en causa: {f} ({a}).'];
   let node = null,
     timer = 0,
     cap = 0,
@@ -69,8 +72,57 @@
       childList: true
     });
   }
+  /** SOG-0900 : « Failed to fetch dynamically imported module » ne nomme que le module de TÊTE, même quand c'est une de ses dépendances qui n'a pas répondu (le module répond 200, l'import échoue). Relit, À L'ÉCHEC
+   *  SEULEMENT, le graphe des imports statiques à partir de `href` (adresses relatives du même site ; une vague par niveau ; BLAME ms en tout) et rend { n, late, line, diag } : n fichiers lus, late non lus à temps,
+   *  line la phrase de l'écran (t : la traduction du cadre) et diag la ligne du diagnostic — le premier fichier qui ne répond pas, répond une erreur ou répond autre chose que du script ; sans fautif, « aucun ne fait défaut maintenant ». */
+  async function blame(href, t) {
+    const end = Date.now() + BLAME,
+      seen = new Set([href]),
+      bad = [],
+      name = u => new URL(u).pathname;
+    let wave = [href],
+      n = 0,
+      late = 0;
+    const one = async u => {
+      let r;
+      try {
+        r = await fetch(u, {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(Math.max(200, end - Date.now()))
+        });
+      } catch (e) {
+        if (e?.name === 'TimeoutError') late++;
+        else bad.push([u, `no answer (${e?.message || e})`]);
+        return [];
+      }
+      n++;
+      const type = r.headers.get('content-type') || '';
+      if (!r.ok || r.headers.get('x-sog-offline')) return bad.push([u, r.headers.get('x-sog-offline') ?
+        'no answer (offline, no copy kept)' : `HTTP ${r.status}`
+      ]), [];
+      if (type && !/javascript|ecmascript/i.test(type)) return bad.push([u, `served as ${type.split(';')[0]}`]), [];
+      const src = await r.text().catch(() => '');
+      // les imports statiques à la tête d'une ligne (`import … from '…'`, `import '…'`, `export … from '…'`), jamais `export const x = '…'` ni `import(…)`
+      return [...src.matchAll(/^(?:import|export)\s[^'"`;=(]*?\bfrom\s*['"]([^'"]+)['"]|^import\s*['"]([^'"]+)['"]/gm)].map(m => m[
+          1] || m[2])
+        .filter(s => /^[./]/.test(s)).map(s => new URL(s, u).href);
+    };
+    while (wave.length && Date.now() < end && !bad.length) {
+      const next = (await Promise.all(wave.map(one))).flat().filter(u => new URL(u).origin === location.origin && !seen.has(u) && seen
+        .add(u));
+      wave = next;
+    }
+    const [u, a] = bad[0] || [];
+    return {
+      n,
+      late,
+      line: u ? t(DEP).replace('{f}', name(u)).replace('{a}', a) : '',
+      diag: u ? `${name(u)} → ${a}` : `${n} files read, none fails now${late ? `, ${late} not read in time` : ''}`
+    };
+  }
   const api = {
     reset,
+    blame,
     LINE,
     TITLES,
     DELAY,
