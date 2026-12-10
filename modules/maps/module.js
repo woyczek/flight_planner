@@ -206,6 +206,7 @@ export async function mount(el, ctx) {
     // « Suivre » demandé par l'adresse (#maps?follow=1, le geste « Vol en cours › Carte », SOG-0207) : lu et retiré de l'adresse tout de suite
     followAsk: followAsked(ctx)
   });
+  const me = S; // D349 : un montage abandonné pendant une attente (le volet quitté) ne continue jamais sur l'état du montage suivant
   el.innerHTML = skeleton(ctx);
   const q = s => el.querySelector(s),
     lay = document.createElement('div');
@@ -311,22 +312,22 @@ export async function mount(el, ctx) {
     await loadLibs();
   } catch (
     e) { // une bibliothèque qui ne vient pas (fichier absent ou d'une autre version) : la Carte le dit, elle n'est pas à demi montée
-    if (S) ctx.notify?.(ctx.t(TX.libsFailed, {
+    if (S === me) ctx.notify?.(ctx.t(TX.libsFailed, {
       m: e?.message || String(e)
     }), 'err');
     return;
   }
-  if (!S) return;
+  if (S !== me) return;
   S.theme = MapsRender.tokens();
   S.stops.push(watchTheme());
   const ui = (await ctx.data.get('cache/maps/ui.json').catch(() => null)) || {};
-  if (!S) return; // la Carte a été quittée pendant la lecture (chaque reprise après une attente vérifie S d'abord)
+  if (S !== me) return; // la Carte a été quittée pendant la lecture (chaque reprise après une attente vérifie que S est encore le sien)
   await readSettings();
-  if (!S) return;
+  if (S !== me) return;
   S.stops.push(ctx.data.watch('airline/map_profiles.json', async () => {
-    if (!S) return;
+    if (S !== me) return;
     await readSettings();
-    if (!S) return;
+    if (S !== me) return;
     if (!S.missionId) S.profile = effectiveProfile();
     invalidate();
     if (S.dpanel === 'layers') fillLayers();
@@ -339,7 +340,7 @@ export async function mount(el, ctx) {
     .length < 200 && ['vfr', 'ifr', 'base', 'yaml'].includes(v)).slice(-60));
   fillModes();
   await deriveMission();
-  if (!S) return;
+  if (S !== me) return;
   // le vol nomme une mission que la liste du dépôt ne donne pas encore (premier chargement : l'arbre arrive après le montage) : la Carte la reprend dès que la liste
   // change, le bandeau apparaît sans rechargement (SOG-0196)
   if (!S.missionId && S.missionWanted) {
@@ -348,16 +349,16 @@ export async function mount(el, ctx) {
   }
   // la vue d'un montage précédent (cache/maps/state.json, SOG-0353) : la carte fournie qu'il montrait (si la mission la déclare encore ; l'adresse, ?flight=, passe avant), puis son cadrage
   const vst = await viewRead();
-  if (!S) return;
+  if (S !== me) return;
   S.stops.push(viewStop());
   if (vst?.file && !S.missionId && !ctx.query?.flight) await restoreProvided(vst.file);
-  if (!S) return;
+  if (S !== me) return;
   if (S.missionId) await applyMission(S.mission?.id === S.missionId);
   else {
     await applyFlight();
     if (S?.missionAside) loadAside(); // la surimpression arrive quand elle arrive : la carte du vol n'attend pas la mission
   }
-  if (!S) return;
+  if (S !== me) return;
   viewAdopt(vst);
   paintUnsaved(); // SOG-0707 : un travail tenu en mémoire seulement avant le démontage de la Carte : son signe est là dès le montage
   // SOG-0608 : ce que le stockage avait refusé avant que la Carte soit quittée (l'édition de la route, la sortie d'une mission) est réécrit au retour : au montage, et — Réglages étant un écran du
@@ -371,7 +372,7 @@ export async function mount(el, ctx) {
   // mode « choisir sur la carte » : les procédures du terrain sont lues avant le fond, qui part de la vue qu'elles donnent (S.fit)
   if (S.choose) {
     await chooseLoad();
-    if (!S) return;
+    if (S !== me) return;
   }
   // fond à tuiles si possible, sinon fond uni ; la feuille posée d'abord à sa hauteur (la carte a sa taille finale avant sa caméra),
   // rien dessiné pendant le chargement du fond : la première image est la bonne (SPEC § 5, une ouverture, une image)
@@ -380,7 +381,7 @@ export async function mount(el, ctx) {
   S.tilesWait = true;
   const wantTiles = !!(S.route.points.length || S.missionId && S.mission),
     tiles = wantTiles ? await startTiles() : false;
-  if (!S) return;
+  if (S !== me) return;
   S.tilesWait = false;
   if (!tiles) {
     S.plain = true;
@@ -390,7 +391,7 @@ export async function mount(el, ctx) {
   }
   if (ctx.query?.tune) {
     const T = await need('tune').catch(() => null);
-    if (!S) return;
+    if (S !== me) return;
     T?.tuneSetup(el.querySelector('.mp-tune'));
   }
   status();

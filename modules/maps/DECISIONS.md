@@ -4041,6 +4041,20 @@ Case D366 (1280; invented):
 - **Not done:** zoom 11 to 13 (the ground layer starts at 13; the threshold vectors come from procs.js) and the number 27 under the buttons at 390 (layout of the phone) — accepted by the ergonomist.
 
 
+## 10 December 2026 — an abandoned mount never goes on with the next Map's state (D349, D395)
+
+- **What**: D349 (eight round trips Map ↔ Fuel at 1280) turned red now and then, more often after b5b834d18 (timing only). A probe
+  counted the events and the rewrites of the follow line: the tap reached the button ONCE, the line was rewritten TWICE and
+  `S.followOpen` came back to its value — two click listeners on the follow line of the same Map. The mount of the Map of the PANE
+  (beside Fuel), abandoned while it awaited (its libraries, its reads, its base style), woke up after the full Map had mounted: the
+  checks after each wait were `if (!S) return`, and S was already the new Map's state, so the old mount went on with it and called
+  `followStart()` (and `liveStart()`, the watchers, the rest of the end of the mount) a second time.
+- **Rule**: `mount()` keeps its own state (`const me = S`) and every resumption after a wait checks `S !== me`: a mount whose Map was
+  left, or replaced by another, stops there.
+- **Cases**: D395 makes the window instead of racing it — the base style of the pane's Map held until the Map is back, then
+  answered; red before on 47e0ed862 3 times in 3 (`[[False, 2], [False, 2]]`), green after 3 in 3. D349 at 1280: 1 red in 5 before,
+  5 green in 5 after.
+
 ## 10 December 2026 — the wide grid is for the Map alone in the view (F128)
 
 - **What**: Essais bisected F128 (« after « New flight » the Map beside Fuel is still pannable and the pane still resizable », red at

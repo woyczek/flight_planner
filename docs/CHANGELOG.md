@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- **Map: a tap on the follow line after a return from Fuel is no longer undone by itself** (D349, D395) — the mount of the Map of the pane, abandoned while it waited, went on with the next Map's state and set a second listener; each resumption of the mount now checks that the state is still its own.
 - **Map beside Fuel: the sheet's handle answers a drag again at 1280** (F128, bisected to 597e20249) — the wide grid of the Map (the flight column beside the map and the sheet) is for the Map alone in the view, never in the pane nor in a split view.
 - **Launcher client: `scoop/zones` joins the table of the read-only jobs that do not wait for the send of `data/`** (SOG-0849 follow-up; cases A250, K1461 red since 018e9a1e1): the verb was READ_ONLY and PARALLEL in `tools/regen_jobs.py` but missing from `LAUNCHER_READ_ONLY` of `frame/lib/launcher.js`. It reads the workstation's own file, never one that a page writes.
 - **Case L62 (Données): the sentence of the Map quoted by the help of the VFR circuits fold is no longer taken for a button name** — the help (007fe78d5, case L261) quotes the Map's own message word for word in the four languages; L62 listed those four sentences as orphan button names and stayed red on v3. They join the set of names that are not buttons of this screen. Tests only, no text changed.
