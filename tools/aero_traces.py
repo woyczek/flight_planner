@@ -131,7 +131,7 @@ def _trace(f, kind, sha, rows, fixes, tally):
             return None
         pts = []
         for v in vs:
-            c = fixes.get(v.get('id')) if isinstance(v, dict) else None
+            c = fixes.get(v.get('id')) if isinstance(v, dict) and isinstance(v.get('id'), str) else None
             c = c or (v.get('coordinates') if isinstance(v, dict) else None)
             if not _lonlat(c):
                 tally.add('bad-feature')
@@ -151,7 +151,7 @@ def _trace(f, kind, sha, rows, fixes, tally):
         return None
     arrows = []
     for m in (f.get('directionArrows') or [])[:MAX_ARROWS + 1]:
-        a, b = (byid.get(m.get('anchorVertexRef')), byid.get(m.get('fromVertexRef'))) if isinstance(m, dict) else (None, None)
+        a, b = (byid.get(m.get('anchorVertexRef')), byid.get(m.get('fromVertexRef'))) if isinstance(m, dict) and isinstance(m.get('anchorVertexRef'), str) and isinstance(m.get('fromVertexRef'), str) else (None, None)
         off, fro = (m.get('anchorOffsetLonLat'), m.get('fromOffsetLonLat')) if isinstance(m, dict) else (None, None)
         if a is None or b is None or not _lonlat(off) or not _lonlat(fro):
             tally.add('arrow-unplaced')
@@ -309,7 +309,11 @@ def build(data, now=None, cancelled=None):
         except (OSError, KeyError, TypeError, ValueError):
             tally.add('source-unreadable')
             continue
-        charts = derive(baf, corr, tally) if baf is not None else {}
+        try:
+            charts = derive(baf, corr, tally) if baf is not None else {}
+        except (TypeError, KeyError, ValueError, AttributeError, IndexError):      # one damaged file of the author never empties the other aerodromes
+            tally.add('source-unreadable')
+            continue
         if charts:
             out[icao] = {'charts': charts}
     traces = sum(len(c['traces']) for a in out.values() for c in a['charts'].values())
@@ -346,6 +350,14 @@ def build(data, now=None, cancelled=None):
         except OSError:
             pass
     return {'ok': True, 'present': True, 'aerodromes': len(out), 'traces': traces, 'refused': tally.listing(), 'hands': hand_findings(out, xml_circuits(data))}
+
+
+def json_load(data):
+    """The file as written (for the cases and the tools): the validated document, or None."""
+    try:
+        return check_doc(A._strict(A._read_file(os.path.join(os.path.realpath(data), *FOLDER, NAME), MAX_FILE), MAX_FILE, depth=12))
+    except (OSError, A.Refused):
+        return None
 
 
 def _remove(target):
