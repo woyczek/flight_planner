@@ -75,7 +75,7 @@
       body.innerHTML = `<p class="f-msg" data-kind="warn" data-devices-nolauncher>${esc(t(T.noLauncher))}</p>`;
       return;
     }
-    const day = iso => iso ? String(iso).slice(0, 10) : '';
+    const day = iso => iso ? FrameDayText(String(iso).slice(0, 10), t) : '';
     const refused = v => t(T.failed, {
       m: v?.message || v?.status || ''
     });

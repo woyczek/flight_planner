@@ -3725,7 +3725,7 @@
       // SOG-0277 : un 401 de GitLab dit « expiré » seulement quand la date connue de SON jeton est passée (GitLab répond 401 de la même façon à un
       // jeton expiré, révoqué ou inconnu : sans date connue, la phrase reste « refusé ou expiré »)
       const gone = who === 'GitLab' && code === '401' && TOKEN_EXP ? TOKEN_EXP.stateOf(TOKEN_EXP.readCache().own?.expiresAt) : null;
-      if (gone?.level === 'expired') return `${t(TOKEN_EXP.TX.ownExpired, { d: gone.date })} (${who} ${code})`;
+      if (gone?.level === 'expired') return `${t(TOKEN_EXP.TX.ownExpired, { d: FrameDayText(gone.date, t) })} (${who} ${code})`;
       if (phrase) return `${t(phrase)} (${who} ${code})`;
     }
     return k ? t(T.sync.errs[k]) : t(T.sync.errs.other, {

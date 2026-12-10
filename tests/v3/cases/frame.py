@@ -3210,6 +3210,12 @@ def a83(c):
     c.check_errors()
 
 
+def _dt(d, lang):
+    """SOG-0893-style: a date AAAA-MM-JJ as the screens say it (frame/lib/day_text.js): 02/12/2026, 02.12.2026 in German — never ISO on screen."""
+    y, m, dd = d.split('-')
+    return f'{dd}.{m}.{y}' if lang == 'de' else f'{dd}/{m}/{y}'
+
+
 @case('A84', 'The « À propos » card: the version and its date first, the licence, the roadmap; no second door to the help', 'A', designs=('standard',), screens=False, night=False,
       rule='frame/settings SPEC 3 (one door « Aide » per screen, 9377637d6; the version by ctx.version(), e0715d83b): the group « Aide » is « À propos »; its card says the version and its date at the top, the licence and the roadmap, and links to the help no more')
 def a84(c):
@@ -3220,8 +3226,9 @@ def a84(c):
                                                                    body=json.dumps(status if urllib.parse.urlparse(r.request.url).path.endswith('/__setup/status') else {})))
     c.open('settings?card=about', docs=LEVEL3)
     c.until("!!document.querySelector('[data-card=\"about\"] [data-version]')", timeout=15000, what='the About card with its version')
-    c.eq(norm(c.text('[data-card="about"] [data-version]')), norm(tx(diag, 'aboutVersion', c.lang).replace('{v}', '6.0.0-alpha.2-25-g1a2b3c4').replace('{d}', '2026-11-01')),
-         'the version and its date, first', what='version')
+    c.eq(norm(c.text('[data-card="about"] [data-version]')), norm(tx(diag, 'aboutVersion', c.lang).replace('{v}', '6.0.0-alpha.2-25-g1a2b3c4').replace('{d}', _dt('2026-11-01', c.lang))),
+         'the version and its date, first (the date as the language writes it, never ISO)', what='version')
+    c.shot(f'A84_{c.width}_{c.lang}_a_propos_date_en_clair.png')
     c.eq([c.count('[data-card="about"] [data-licence]'), c.count('[data-card="about"] a[href="#roadmap"]'), c.count('[data-card="about"] a[href^="#help"]:not([data-licence])')], [1, 1, 0],
          'the licence and the roadmap; no link to the help manual (its one door is the « ? » of the header; the licence opens in the help viewer, SOG-0275)', what='links')
     c.open('settings', docs=LEVEL3)
@@ -7153,12 +7160,12 @@ def a171(c):
     row = next((r for r in rows if r['k'] == 'token-own'), None)
     date = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=4)).date().isoformat()
     when = tx('frame/lib/token_expiry.js', 'inDays', c.lang).replace('{n}', str(_days_left(date)))
-    want = tx('frame/lib/token_expiry.js', 'ownSoon', c.lang).replace('{d}', date).replace('{w}', when)
+    want = tx('frame/lib/token_expiry.js', 'ownSoon', c.lang).replace('{d}', _dt(date, c.lang)).replace('{w}', when)
     c.ok(row is not None and norm(want) in norm(row['text']), [r['k'] for r in rows] if row is None else row['text'], 'the own token expires in 4 days: the line says the date and the days left, in the language of the run')
     c.ok(c.js("document.querySelector('[data-card=\"status\"] li[data-k=\"token-own\"] .f-status-dot').hasAttribute('data-attn')"), 'no amber dot', 'an amber dot (attention)')
     c.eq(row['go'], 'card:access', 'the line leads to the Access card', what='go')
     # the floating note: once, then not again the same day (the page remembers the day, not the token)
-    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('%s'))" % date, timeout=10000, what='the floating note of the day')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('%s'))" % _dt(date, c.lang), timeout=10000, what='the floating note of the day')
     kept = c.js("localStorage.getItem('sogFrame:tokenExpiry')")
     c.eq(json.loads(kept)['own']['toldOn'], datetime.datetime.now(datetime.timezone.utc).date().isoformat(), 'the day is remembered', what='toldOn')
     c.ok(date in kept and not re.search(r'glpat|token"', kept), kept, 'only a date and instants are kept, never a token')
@@ -7230,7 +7237,7 @@ def a174(c):
     err, text = said()
     c.ok(err.startswith('GitLab 401'), err, 'a GitLab 401 is the last error')
     date = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=3)).date().isoformat()
-    want = norm(tx('frame/lib/token_expiry.js', 'ownExpired', c.lang).replace('{d}', date))
+    want = norm(tx('frame/lib/token_expiry.js', 'ownExpired', c.lang).replace('{d}', _dt(date, c.lang)))
     c.ok(want in text and '(GitLab 401)' in text, text, 'the known date of the own token is past: « expired on … », the provider and the status after it')
     # a future date: the answer stays « refused or expired »
     c.page.evaluate("() => { const k = JSON.parse(localStorage.getItem('sogFrame:tokenExpiry')); k.own.expiresAt = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10); localStorage.setItem('sogFrame:tokenExpiry', JSON.stringify(k)) }")
@@ -10774,7 +10781,7 @@ def a230(c):
     rows = open_status(c)
     row = next((r for r in rows if r['k'] == 'token-own'), None)
     when = tx('frame/lib/token_expiry.js', 'inDays', c.lang).replace('{n}', str(_days_left(date)))
-    soon = tx('frame/lib/token_expiry.js', 'ownSoon', c.lang).replace('{d}', date).replace('{w}', when)
+    soon = tx('frame/lib/token_expiry.js', 'ownSoon', c.lang).replace('{d}', _dt(date, c.lang)).replace('{w}', when)
     c.ok(row is not None and norm(soon) in norm(row['text']) and norm(tx('frame/lib/token_expiry.js', 'declared', c.lang)) in norm(row['text']), [r['k'] for r in rows] if row is None else row['text'],
          'three days ahead: the same alert as GitLab, with « date déclarée »')
     c.ok(all(r['k'] != 'token-own-unknown' for r in rows), [r['k'] for r in rows], 'the line that asks for the date is gone')

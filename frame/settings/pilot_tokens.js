@@ -252,7 +252,7 @@
       });
     // ce que le refus demande à l'administrateur : le jeton de l'administrateur (ouvert sous la liste) ou rien
     const ADMIN_FIX = new Set(['secret', 'refused', 'scope', 'level', 'project', 'form', 'token-required']);
-    const day = iso => iso ? String(iso).slice(0, 10) : '';
+    const day = iso => iso ? FrameDayText(String(iso).slice(0, 10), t) : '';
     const ROLE = {
       10: 'Guest',
       20: 'Reporter',
