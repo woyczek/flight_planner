@@ -1,6 +1,6 @@
 """The traces that the author's tool read and reviewed on the VAC, kept in a side file of the per-page chart file for the Map to draw (SOG-0889 (a); the ergonomist's order of 9 Dec 2026).
 
-`data/local/charts/traces.json` is derived from the author's batch (`data/local/chart-review/`: `index.json`, `base/<ICAO>.json`, `corrections/<ICAO>.json`; the shape is the one of
+the side file `traces.json` (in the charts folder of the workstation, under data/local) is derived from the author's batch (`data/local/chart-review/`: `index.json`, `base/<ICAO>.json`, `corrections/<ICAO>.json`; the shape is the one of
 `tools/report-vfr/FORMAT-VAC.md`: `vac.charts.<VAC|VACH>.pages[].features[].segments[].vertices[]`, `vac.circuits[]`). It is written by `base/charts-build` after the chart file, read by
 `base/charts { action: 'traces', icao }` (read only), and NEVER carries a path, a URL or a picture.
 
@@ -270,7 +270,7 @@ def _check_trace(t, kind):
 
 
 def build(data, now=None, cancelled=None):
-    """Derive from the author's batch and replace data/local/charts/traces.json. { ok, present, aerodromes, traces, refused } or { ok: False, reason }; no batch: no file (an old one is removed)."""
+    """Derive from the author's batch and replace the side file traces.json (the charts folder of the workstation). { ok, present, aerodromes, traces, refused } or { ok: False, reason }; no batch: no file (an old one is removed)."""
     data = os.path.realpath(data)
     tally = Tally()
     base = os.path.join(data, *A.REVIEW)
