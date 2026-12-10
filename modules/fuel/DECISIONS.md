@@ -3152,3 +3152,15 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
 - **Next** (the user's decision, 10 Dec: « j'ai besoin d'un niveau sur l'écran 1. Même s'il est assorti de warnings »): a level always
   given at step 1 (the direct departure → arrival, the type estimate, warnings, the launcher's engine confirming behind) — after the
   ergonomist's decision on its form.
+
+## 10 December 2026 — « Aides radio »: the nearest first, as the Map (SOG-0906, choice A; case F423)
+
+- **Defect** (the user, 10 Dec, LFRN → LFRD in flight, Fuel and the Map side by side: « c'est surtout « pas de balise radio » vs « REN
+  DIN…. » »): the same component, two rules. Fuel listed only the VOR / DME that ARE points of the route (SOG-0200) — none on that
+  flight — and said « Aucune aide radio en base pour ce vol », which was false: the Map listed the five nearest.
+- **Rule** (the ergonomist, 10 Dec, 17 h, choice A): the ILS of the chosen approach stays first; then the nearest under the sentence of
+  their rule (« Les plus proches du prochain point. », before the flight « Les plus proches du départ. »); then, folded, « Sur la route »;
+  « Aucune aide radio en base » only when the base has none there. The same function as the Map, not a second one: `aids.js` `aidsAt`
+  reads the aids around a place (and the ILS) for both screens; the Map's follow-up calls it in place of its own `Promise.all`.
+- The reading of the route's aids moved from module.js to `aids.js` (`routeReader`) with the block's HTML (`fuelHtml`): module.js stays
+  under its ceiling (I65). F140 unchanged (its route VOR keeps `data-aid`; the nearest rows carry `data-aidnear`).

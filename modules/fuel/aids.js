@@ -20,6 +20,19 @@ const FREQ = /^\d{3}\.\d{1,3}$/,
 export const NEAR_MAX = 5,
   NEAR_NM = 100;
 
+/** SOG-0906 : the words of the blocks of Fuel's « Aides radio » (the ergonomist, 10 Dec: each block says its rule; the Map's own phrase,
+ *  « Les plus proches du prochain point. », is the same words). */
+export const TX = {
+  nearDep: ['Les plus proches du départ.', 'The nearest to the departure.', 'Die nächsten zum Abflugort.',
+    'Las más cercanas a la salida.'
+  ],
+  nearNext: ['Les plus proches du prochain point.', 'The nearest to the next point.', 'Die nächsten zum nächsten Punkt.',
+    'Las más cercanas al próximo punto.'
+  ],
+  onRoute: ['Sur la route ({n})', 'On the route ({n})', 'Auf der Route ({n})', 'En la ruta ({n})'],
+  leg: ['{a} → {b}', '{a} → {b}', '{a} → {b}', '{a} → {b}']
+};
+
 /** The kind of an aid as a line shows it: VORDME of the base written « VOR-DME » (the validated mock-up of SOG-0843), the others as they are. */
 export const kindText = k => String(k || '').toUpperCase() === 'VORDME' ? 'VOR-DME' : String(k || '');
 
@@ -92,6 +105,94 @@ export function nearestOf(from, aids) {
       ...a,
       brg: Math.round(rhumbCourse(o, a)) % 360
     }));
+}
+
+/** SOG-0906 (the ergonomist, 10 Dec: « même fonction que la Carte, pas une seconde ») : the aids around a position and the ILS of the
+ *  chosen approach, read together — the one reading of the Map's follow-up and of Fuel's step Departure. A : aerodb (navaids, navaidsOf);
+ *  arr, kind : approachIls (none: ils null). The radius read passes the one of the sort: a position moving in the same tenth of a degree
+ *  keeps the aids of the edge. → { list, ils }. */
+export async function aidsAt(from, A, arr = '', kind = null) {
+  const [list, ils] = await Promise.all([aidsAround(from, A?.navaids?.bind(A), NEAR_NM + 15), approachIls(arr, kind, A?.navaidsOf?.bind(
+    A))]);
+  return {
+    list,
+    ils
+  };
+}
+
+/** SOG-0906 : a reader of the nearest aids that reads the base again only when the place changes by a tenth of a degree: read(from) →
+ *  nearestOf(from) once the base has answered, null while it reads (then ready() is called), [] without a position. */
+export function nearReader(A, ready) {
+  let key = '',
+    list = null;
+  return from => {
+    const o = posOf(from);
+    if (!o) return [];
+    const k = `${o.lat.toFixed(1)},${o.lon.toFixed(1)}`;
+    if (k !== key) {
+      key = k;
+      list = null;
+      aidsAt(o, A).then(r => {
+        if (key !== k) return;
+        list = r.list;
+        ready();
+      }, () => {});
+    }
+    return list ? nearestOf(o, list) : null;
+  };
+}
+
+/** SOG-0906 : the VOR / DME of the route (routeAids), read once per route — a key of the ids and positions of its points — then ready()
+ *  is called: read(points) → the list, null while it reads. */
+export function routeReader(A, ready) {
+  let key = null,
+    list = null;
+  return points => {
+    const pts = (points || []).filter(p => posOf(p)),
+      k = pts.map(p => `${p.id}@${(+p.lat).toFixed(3)},${(+p.lon).toFixed(3)}`).join(' ');
+    if (k !== key) {
+      key = k;
+      list = null;
+      routeAids(pts, A?.navaids?.bind(A)).then(l => {
+        if (key !== k) return;
+        list = l;
+        ready();
+      }, () => {});
+    }
+    return list;
+  };
+}
+
+/** SOG-0906 (A, the ergonomist, 10 Dec) : the block « Aides radio » of Fuel's step Departure — the ILS of the chosen approach first
+ *  (ils : its HTML, made by the procedures), then the nearest under the sentence of their rule (`next` : from the next point of a started
+ *  flight, else from the departure), then the VOR / DME of the route folded under « Sur la route ». « Aucune aide radio en base » only when
+ *  the base has none at all there (none : its row of words); '' while a reading is pending (near or route null). The rows of the nearest
+ *  carry data-aidnear, those of the route data-aid. h : { tt, esc, fold }. */
+export function fuelHtml({
+  ils,
+  near,
+  next,
+  route,
+  none
+}, h) {
+  const {
+    tt,
+    esc,
+    fold
+  } = h,
+  nearH = near?.length ? `<p class="f-muted" data-aidsrule>${esc(tt(next ? TX.nearNext : TX.nearDep))}</p><ul class="fu-aidlist" data-aidsnear>${near.map(x => `<li data-aidnear="${esc(x.id)}"><b>${esc(x.id)}</b> ${esc(kindText(x.kind))} ${esc(x.freq)} <span class="f-muted">${String(x.brg).padStart(3, '0')}° · ${Math.round(x.nm)} NM</span></li>`).join('')}</ul>` : '',
+    routeH = route?.length ? fold({
+      cls: 'fu-aidsroute',
+      attrs: {
+        'data-aidsroute': true
+      },
+      title: tt(TX.onRoute, {
+        n: route.length
+      }),
+      body: `<ul class="fu-aidlist">${route.map(v => `<li data-aid="${esc(v.id)}"><b>${esc(v.id)}</b> ${esc(v.kind)} ${esc(v.freq)} <span class="f-muted">${esc(tt(TX.leg, v))}</span></li>`).join('')}</ul>`
+    }) : '';
+  if (ils || nearH || routeH) return `${ils ? `<p class="fu-aidils" data-aidils><b>${ils}</b></p>` : ''}${nearH}${routeH}`;
+  return near === null || route === null ? '' : `<p class="f-muted" data-aidsnone>${esc(tt(none))}</p>`;
 }
 
 /** The type and the runway of the chosen approach when it is an ILS or a LOC: its ARINC name (I31R, L13) or, chosen by its chart, the

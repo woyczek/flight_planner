@@ -168,11 +168,12 @@ function aidsOf(s) {
       list: null,
       ils: null
     };
-    // le rayon lu passe celui du tri : la position avance dans le même dixième de degré sans perdre une aide du bord
-    Promise.all([AIDS.aidsAround(s.from, A?.navaids?.bind(A), AIDS.NEAR_NM + 15), AIDS.approachIls(arr, kind, A?.navaidsOf?.bind(A))]).then(
-      ([list,
+    // SOG-0906 : la lecture de Carburant (aids.js aidsAt), une seule fonction pour les deux écrans
+    AIDS.aidsAt(s.from, A, arr, kind).then(
+      ({
+        list,
         ils
-      ]) => {
+      }) => {
         if (S !== me || S.followAids?.key !== key) return;
         S.followAids = {
           key,
