@@ -18234,7 +18234,7 @@ def _veil_pair(c, kind, zone, clip, before):
     after = c.page.screenshot(clip=clip)
     out = ROOT / 'tests' / 'v3' / 'shots'
     out.mkdir(exist_ok=True)
-    name = f'L289_{c.tone}_{kind}_{zone}'
+    name = f'L289v2_{c.tone}_{kind}_{zone}'
     try:
         import io
         from PIL import Image, ImageDraw
@@ -18283,21 +18283,21 @@ def l289(c):
     c.until("!!document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the veil is laid on the hovered country (red before: none)')
     v = c.js(f"({veil})('{zone}')")
     c.eq([v['n'], v['same'], v['above'], v['fill'] != 'none', v['stroke'], v['events']], [1, True, True, True, 'none', 'none'], 'HOVER: ONE light veil, the outline of the country, above it, filled (light, tinted by the accent so that it shows on every ground), no stroke, never under the pointer', what='veil full')
-    c.ok(0.2 <= v['op'] <= 0.6, v['op'], 'the veil is a veil: translucent', what='veil opacity')
+    c.ok(0.15 <= v['op'] <= 0.35, v['op'], 'the veil of a country that has a state tint is light (35 % at most) so that the tint is still recognised (the ergonomist, 10 Dec: the night veil repainted Norway grey-blue)', what='veil opacity')
     c.eq(c.js(f"({fo})('{zone}')"), before, 'the fill of the country is not touched (a veil over it, not a fill that goes solid)', what='fill untouched')
     _veil_pair(c, 'plein', zone, clip, shot_before)
     c.page.mouse.move(2, 2)
     c.until("!document.querySelector('[data-wmap] [data-hover]') && !document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the hover ends and the veil goes')
     c.eq(c.js(f"({fo})('{zone}')"), before, 'leaving the country gives back its tint', what='hover ends')
     # an EMPTY country (no strength: nothing built, muted): the same veil
-    empty = c.js("(() => { for (const p of [...document.querySelectorAll('[data-wmap] path[data-zone]:not([data-dn])')].sort((a, b) => b.getBoundingClientRect().width * b.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height)) { const r = p.getBoundingClientRect(); for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const x = r.x + r.width * i / 8, y = r.y + r.height * j / 8; if (x > 0 && y > 130 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === p) return [p.dataset.zone, x, y] } } return null })()")
+    empty = c.js("(() => { for (const p of [...document.querySelectorAll('[data-wmap] path[data-tone=muted], [data-wmap] path[data-tone=unread]')].sort((a, b) => b.getBoundingClientRect().width * b.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height)) { const r = p.getBoundingClientRect(); for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const x = r.x + r.width * i / 8, y = r.y + r.height * j / 8; if (x > 0 && y > 130 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === p) return [p.dataset.zone, x, y] } } return null })()")
     c.ok(empty, empty, 'a country of the map with no strength, with a point of it under the pointer')
     clip = _veil_clip(c, empty[0])
     shot_before = c.page.screenshot(clip=clip)
     c.page.mouse.move(*empty[1:])
     c.until(f"!!document.querySelector('[data-wmap] path[data-zone={empty[0]}][data-hover]') && !!document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the veil on the empty country')
     e = c.js(f"({veil})('{empty[0]}')")
-    c.eq([e['n'], e['same'], e['fill'] == v['fill'], e['stroke'], e['strokeOf'] == c.js(f"getComputedStyle(document.querySelector('[data-wmap] path[data-zone={empty[0]}]')).strokeWidth")], [1, True, True, 'none', True], 'an EMPTY country has the same veil, its outline unchanged', what='veil empty')
+    c.eq([e['n'], e['same'], e['op'] == 0.55, e['stroke'], e['strokeOf'] == c.js(f"getComputedStyle(document.querySelector('[data-wmap] path[data-zone={empty[0]}]')).strokeWidth")], [1, True, True, 'none', True], 'an EMPTY country (no state tint) has the frank veil (55 %), its outline unchanged', what='veil empty')
     _veil_pair(c, 'vide', empty[0], clip, shot_before)
     c.page.mouse.move(2, 2)
     c.until("!document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the veil goes')
