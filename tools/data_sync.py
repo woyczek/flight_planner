@@ -195,8 +195,8 @@ def git(data, *args, env=None, check=False):
                            env=env or git_env(), timeout=TIMEOUT)
     except (OSError, subprocess.SubprocessError) as e:
         if check:
-            raise RuntimeError(str(e))
-        return 1, str(e)
+            raise RuntimeError(clean_text(str(e), data))
+        return 1, clean_text(str(e), data)
     finally:
         _STATS['n'] += 1
         _STATS['s'] += time.monotonic() - t0
@@ -1454,7 +1454,7 @@ def _fresh(data, url, env, auth, backup, res):
                            env=env, timeout=1800)
         ok, log = r.returncode == 0 and os.path.isdir(os.path.join(data, '.git')), (r.stdout + r.stderr).strip()
     except (OSError, subprocess.SubprocessError) as e:
-        ok, log = False, str(e)
+        ok, log = False, clean_text(str(e), data)
     if not ok:
         shutil.rmtree(data, ignore_errors=True)
         os.rename(backup, data)
@@ -1502,7 +1502,7 @@ def adopt(data, url, author, env=None, name='', auth=()):
                            errors='replace', env=env, timeout=1800)
     except (OSError, subprocess.SubprocessError) as e:
         shutil.rmtree(tmp, ignore_errors=True)
-        return {**res, 'message': f'Clone impossible : {e}'}
+        return {**res, 'message': f'Clone impossible : {clean_text(e, data)}'}
     log = (r.stdout + r.stderr).strip()
     if r.returncode or not os.path.isdir(os.path.join(tmp, '.git')):
         shutil.rmtree(tmp, ignore_errors=True)
@@ -1571,7 +1571,7 @@ def adopt(data, url, author, env=None, name='', auth=()):
         shutil.rmtree(tmp, ignore_errors=True)
         if not saved:
             shutil.rmtree(backup, ignore_errors=True)
-        return {**res, 'message': f'Reprise interrompue, data/ remis comme avant : {str(e)[-400:]}'}
+        return {**res, 'message': f'Reprise interrompue, data/ remis comme avant : {clean_text(str(e), data)[-400:]}'}
     res['backup'] = os.path.basename(backup) if saved else ''
     res['ok'] = True
     res['message'] = (f'data/ est un clone du dépôt (branche {res["branch"]}) : {res["committed"]} fichier(s) du poste repris '

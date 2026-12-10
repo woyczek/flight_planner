@@ -5372,3 +5372,91 @@ def i84(c):
             else:
                 os.environ[k] = v
     c.eq(bad, [], 'the messages carry no password tail, no user folder and no doubled path of this workstation', what='forms that leak')
+
+
+@case('I85', 'The four messages of tools/data_sync.py that rendered an error raw go through clean_text: git() that does not start, the clone, the resumption', 'I', static=True,
+      rule='SOG-0911c (Sécurisation, second part): git() gave str(e) of an OSError raw when git does not start (git can be installed under the home folder: its path is in the message), adopt() gave « Clone impossible : {e} » and « Reprise interrompue … {str(e)} » raw, and the clone failure of _fresh went through _clone_message without the data folder. Each is now clean_text(str(e), data): no home folder, no path of data/.')
+def i85(c):
+    import importlib
+    import types
+    sys.path.insert(0, str(c.root / 'tools'))
+    D = importlib.import_module('data_sync')
+    if not D.git_exe():
+        raise Skip('no git here')
+    BS = chr(92)
+    fake_home = BS.join(['C:', 'Users', 'inventeduser'])
+    kept = {k: os.environ.get(k) for k in ('HOME', 'USERPROFILE')}
+    os.environ['HOME'] = os.environ['USERPROFILE'] = fake_home
+    real_run, real_rename = D.subprocess.run, D.os.rename
+    bad = []
+
+    def check(name, ok, got=''):
+        if not ok:
+            bad.append(f'{name}: {str(got)[:200]}')
+    try:
+        with tempfile.TemporaryDirectory(prefix='sog-clean2-') as tmp:
+            data = os.path.join(tmp, 'data')
+            os.makedirs(os.path.join(data, 'cr'))
+            Path(data, 'cr', 'a.json').write_text('{}', encoding='utf-8')
+            git_path = fake_home + BS + 'bin' + BS + 'git.exe'
+
+            def no_start(*a, **k):
+                raise OSError(2, 'No such file or directory', git_path)
+            # (1) git() when git does not start: the text, and the error raised with check=True
+            D.subprocess.run = no_start
+            try:
+                code, out = D.git(data, 'status')
+                try:
+                    D.git(data, 'status', check=True)
+                    raised = ''
+                except RuntimeError as e:
+                    raised = str(e)
+            finally:
+                D.subprocess.run = real_run
+            check('git() text', code == 1 and 'inventeduser' not in out.lower(), out)
+            check('git() raised (check=True)', raised != '' and 'inventeduser' not in raised.lower(), raised)
+            # (2) adopt(): the clone cannot start
+            D.subprocess.run = no_start
+            try:
+                out = D.adopt(data, 'https://example.test/r.git', 'TST')['message']
+            finally:
+                D.subprocess.run = real_run
+            check('Clone impossible', 'inventeduser' not in out.lower() and 'Clone impossible' in out, out)
+
+            # (3) adopt(): the resumption stops after the clone (the repository received cannot take the place of .git)
+            def fake_clone(cmd, *a, **k):
+                if 'clone' in cmd:
+                    os.makedirs(os.path.join(cmd[-1], '.git'))
+                    return types.SimpleNamespace(returncode=0, stdout='', stderr='')
+                return real_run(cmd, *a, **k)
+
+            def refuse(src, dst, *a, **k):
+                if str(src).endswith('.git'):
+                    raise PermissionError(13, 'Accès refusé', fake_home + BS + 'data' + BS + '.git')
+                return real_rename(src, dst, *a, **k)
+            D.subprocess.run, D.os.rename = fake_clone, refuse
+            try:
+                out = D.adopt(data, 'https://example.test/r.git', 'TST')['message']
+            finally:
+                D.subprocess.run, D.os.rename = real_run, real_rename
+            check('Reprise interrompue', 'inventeduser' not in out.lower() and 'Reprise interrompue' in out, out)
+            # (4) _fresh: the clone cannot start; the message carries no path of data/ (the home folder alone does not hide it)
+            fresh = os.path.join(tmp, 'fresh')
+            os.makedirs(fresh)
+
+            def clone_fails(*a, **k):
+                raise OSError(2, 'No such file or directory', os.path.join(fresh, '.git'))
+            D.subprocess.run = clone_fails
+            try:
+                out = D._fresh(fresh, 'https://example.test/r.git', {}, [], os.path.join(tmp, 'bak'), {})['message']
+            finally:
+                D.subprocess.run = real_run
+            check('_fresh clone', os.path.basename(tmp) not in out, out)
+    finally:
+        D.subprocess.run, D.os.rename = real_run, real_rename
+        for k, v in kept.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    c.eq(bad, [], 'the four messages carry no home folder and no path of data/', what='messages that leak')
