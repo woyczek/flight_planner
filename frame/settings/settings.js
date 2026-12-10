@@ -382,10 +382,10 @@
       'ninguna base publicada leída por ahora'
     ],
     zoneHint: [
-      'Garder une zone la télécharge entière (France : environ 6,5 Mo), de préférence en Wi-Fi ; une zone servie normalement n’est gardée qu’en partie.',
-      'Keeping a zone downloads it whole (France: about 6.5 MB), preferably on Wi-Fi; a zone used normally is kept only in part.',
-      'Eine Zone behalten lädt sie ganz herunter (Frankreich: etwa 6,5 MB), am besten im WLAN; eine normal genutzte Zone ist nur teilweise gespeichert.',
-      'Guardar una zona la descarga entera (Francia: unos 6,5 MB), mejor por wifi; una zona usada normalmente solo se guarda en parte.'
+      'Garder une zone la télécharge entière (France : environ 6,2\u00a0Mio), de préférence en Wi-Fi ; une zone servie normalement n’est gardée qu’en partie.',
+      'Keeping a zone downloads it whole (France: about 6.2\u00a0MiB), preferably on Wi-Fi; a zone used normally is kept only in part.',
+      'Eine Zone behalten lädt sie ganz herunter (Frankreich: etwa 6,2\u00a0MiB), am besten im WLAN; eine normal genutzte Zone ist nur teilweise gespeichert.',
+      'Guardar una zona la descarga entera (Francia: unos 6,2\u00a0MiB), mejor por wifi; una zona usada normalmente solo se guarda en parte.'
     ],
     zoneState: {
       absent: ['pas sur cet appareil', 'not on this device', 'nicht auf diesem Gerät', 'no está en este dispositivo'],
@@ -393,14 +393,14 @@
       complete: ['gardée hors ligne', 'kept offline', 'offline gespeichert', 'guardada sin conexión'],
       unknown: ['état inconnu', 'state unknown', 'Status unbekannt', 'estado desconocido']
     },
-    zoneLine: ['{s} · cycle {c} · {k} Ko sur {p} Ko', '{s} · cycle {c} · {k} KB of {p} KB', '{s} · Zyklus {c} · {k} KB von {p} KB',
-      '{s} · ciclo {c} · {k} KB de {p} KB'
+    zoneLine: ['{s} · cycle {c} · {k} sur {p}', '{s} · cycle {c} · {k} of {p}', '{s} · Zyklus {c} · {k} von {p}',
+      '{s} · ciclo {c} · {k} de {p}'
     ],
     keep: ['Garder hors ligne', 'Keep offline', 'Offline behalten', 'Guardar sin conexión'],
     release: ['Libérer', 'Free', 'Freigeben', 'Liberar'],
-    kept: ['Zone {z} gardée hors ligne ({k} Ko lus).', 'Zone {z} kept offline ({k} KB read).',
-      'Zone {z} offline gespeichert ({k} KB gelesen).',
-      'Zona {z} guardada sin conexión ({k} KB leídos).'
+    kept: ['Zone {z} gardée hors ligne ({k} lus).', 'Zone {z} kept offline ({k} read).',
+      'Zone {z} offline gespeichert ({k} gelesen).',
+      'Zona {z} guardada sin conexión ({k} leídos).'
     ],
     keptFailed: ['Zone {z} : {n} fichier(s) non lu(s) (hors ligne ?).', 'Zone {z}: {n} file(s) not read (offline?).',
       'Zone {z}: {n} Datei(en) nicht gelesen (offline?).', 'Zona {z}: {n} fichero(s) no leído(s) (¿sin conexión?).'
@@ -793,7 +793,9 @@
       ac = await off.aircraft?.().catch(() => null);
     /** Libellé de l'état d'une zone hors ligne. */
     const st = z => t(T.zoneState[z.state] || T.zoneState.unknown);
-    box.innerHTML = zs.map(z => `<div class="f-zone" data-zone="${esc(z.id)}"><div><b>${esc(t(z.names))}</b><br><span class="f-muted" data-zline>${esc(t(T.zoneLine, { s: st(z), c: z.cycle || '?', k: z.cachedKb ?? '?', p: z.publishedKb ?? '?' }))}</span></div>
+    /** Des Kio lus par aerodb (octets / 1 024) dits par la fonction de taille du cadre ; '?' sans nombre. */
+    const kib = k => bytes(k * 1024, t, c.lang);
+    box.innerHTML = zs.map(z => `<div class="f-zone" data-zone="${esc(z.id)}"><div><b>${esc(t(z.names))}</b><br><span class="f-muted" data-zline>${esc(t(T.zoneLine, { s: st(z), c: z.cycle || '?', k: kib(z.cachedKb), p: kib(z.publishedKb) }))}</span></div>
         <div class="f-row">${z.state !== 'complete' ? `<button type="button" data-keep="${esc(z.id)}">${esc(t(T.keep))}</button>` : ''}${can.evict && z.cachedKb ? `<button type="button" data-release="${esc(z.id)}">${esc(t(T.release))}</button>` : ''}</div></div>`).join('') +
       (ac ? `<div class="f-zone"><div><b>${esc(t(T.aircraftDb))}</b><br><span class="f-muted">${esc(ac.types == null ? st(ac) : t(T.aircraftLine, { s: st(ac), n: ac.types }))}</span></div></div>` : '');
     box.onclick = async e => {
@@ -815,7 +817,7 @@
             n: z.failed.length
           }) : t(T.kept, {
             z: name,
-            k: z?.readKb ?? '?'
+            k: kib(z?.readKb)
           }), z?.failed?.length ? 'warn' : 'ok');
         } else {
           await off.release(r);
