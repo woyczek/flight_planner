@@ -8781,7 +8781,7 @@ def d376(c):
     c.until("() => document.querySelectorAll('.mp-follow [data-follow-aids] .mp-fl-aid').length >= 6", timeout=8000, what='the aids of the case drawn')
     g = c.js("""() => { const F = document.querySelector('.mp-follow .mp-fl-full'), kids = [...F.children].map(e => e.matches('[data-follow-aids]') ? 'aids' : e.querySelector('[data-follow-direct]') ? 'direct' : e.className);
       return { order: kids, direct: (F.querySelector('[data-follow-direct]') || {}).textContent, title: (F.querySelector('[data-follow-aids] h3') || {}).textContent, say: (F.querySelector('[data-follow-aids] .mp-fl-say') || {}).textContent } }""")
-    c.eq(g['order'], ['mp-fl-sec', 'mp-fl-band', 'mp-fl-inst', 'direct', 'aids'], 'in the open panel: the next point, the band, the instruments line (SOG-0843, hidden without a fix), then « Direct vers… », then « Aides radio » (the order of the mock-up)', what='groups')
+    c.eq(g['order'], ['mp-fl-sec', 'mp-fl-band', 'mp-fl-inst', 'direct', 'mp-fl-grp', 'aids'], 'in the open panel: the next point, the band, the instruments line (SOG-0843, hidden without a fix), then « Direct vers… », then « Cartes du vol » (SOG-0909 (i): the VAC of the cycle in force of the SIA aerodromes of the flight, composed), then « Aides radio » (the order of the mock-up)', what='groups')
     c.eq([g['direct'], g['title'], g['say']], ['Direct vers…', 'Aides radio', 'Les plus proches de votre position. Touchez une ligne pour la voir sur la carte.'],
          'the words of the validated mock-up (a real position: « de votre position »)', what='words')
     rows = c.js(_D376_ROWS)
@@ -9406,9 +9406,12 @@ def d386(c):
     c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li')", timeout=10000, what='the fold Départ and its row (red before: no fold)')
     c.eq(c.js(_D386_ROWS), [['dep', 'Départ LFRS · 1', [['VAC', 'Approche à vue (VAC)',
                                                           'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFRS.pdf',
-                                                          'Superposer']]]],
+                                                          'Superposer']]],
+                          ['arr', 'Arrivée LFML · 1', [['VAC', 'Approche à vue (VAC)', 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFML.pdf', None]]],
+                          ['altn', 'Dégagement LFMT · 1', [['VAC', 'Approche à vue (VAC)', 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFMT.pdf', None]]]],
          'no VAC in the file of LFRS: its VAC comes from the index of the pages, the atlas of the cycle of its folder (in force: no « périmé »), calibrated: « Superposer »; '
-         'its index title « AD-2.LFRS » (the name of the atlas file) is not a title: the words of the kind (red before the retouch: « AD-2.LFRS »)', what='VAC row')
+         'its index title « AD-2.LFRS » (the name of the atlas file) is not a title: the words of the kind (red before the retouch: « AD-2.LFRS »); SOG-0909 (i): the other SIA aerodromes of the flight '
+         'have the VAC of the cycle in force too (composed, no overlay), the only link of their row', what='VAC row')
     c.eq([c.count('[data-charts-vac-absent]'), 'page' in c.js("() => window.__d386"), 'local' in c.js("() => window.__d386")], [0, True, True],
          'the atlas is on this workstation (vac 3): no head line; the jobs asked are the read-only « page » and « local »', what='no head line')
     # a readable title of the index (another VAC page of LFRS, invented) is not taken either (SOG-0850, the ergonomist, 9 Dec: a known genre keeps the

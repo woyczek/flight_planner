@@ -1045,6 +1045,17 @@
       const m = /\/eAIP_(\d{2})_(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)_(\d{4})\//.exec(url);
       return m ? `${m[3]}-${String('JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.indexOf(m[2]) / 3 + 1).padStart(2, '0')}-${m[1]}` : null;
     }
+    /** La VAC du cycle EN VIGUEUR d'un terrain du SIA, composée (SOG-0909 (i)) : l'atlas du disque eAIP de ce cycle, même forme que tools/proc_sia.py vac_url ; null hors du SIA ou pour un code qui n'est pas un terrain. */
+    async function vacInForce(k) {
+      await api.sources().catch(() => null);
+      if (!/^[A-Z0-9]{4}$/.test(k) || !window.AeroCatalogue?.siaRegionOf?.(k)) return null;
+      const cycle = airacCycles(1, now())[0],
+        [y, m, d] = cycle.split('-');
+      return [
+        `https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_${d}_${'JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.slice((+m - 1) * 3, +m * 3)}_${y}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.${k}.pdf`,
+        cycle
+      ];
+    }
     /** Le travail base/charts du lanceur de CE poste pour chart_pages.js (chargé ici), ou ce qui l'empêche : 'no-launcher', 'paired'. */
     const chartsJob = () => loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => typeof launcher?.job !== 'function' || !launcher
       .info?.() ? 'no-launcher' : launcher.info().lan ? 'paired' : body => Promise.resolve(launcher.job('regen/job', body)).then(x => x
@@ -3095,7 +3106,13 @@
        *  `charts.items`, null s'il y en a zéro ou plusieurs. Une VAC que le fichier ne liste pas : celle de l'atlas posée sur CE poste (SOG-0851), l'adresse de l'atlas du cycle de son dossier, `outdated` si ce cycle est périmé ;
        *  le fichier passe avant. `{ detail: true }` (SOG-0843) : { url, cycle, outdated } ou null — `cycle` celui du fichier d'où vient l'adresse (pour l'atlas, le cycle lu dans son adresse), null s'il n'est pas connu ; `outdated` : antérieur au cycle en vigueur. */
       async chartUrl(proc, o = {}) {
-        const [url, c] = (await chartFind(proc)) || (proc?.kind === 'VAC' && (await vacOnDisk(proc.icao))) || [];
+        let [url, c] = (await chartFind(proc)) || (proc?.kind === 'VAC' && (await vacOnDisk(proc.icao))) || [];
+        // SOG-0909 (i) : UN seul lien de VAC, celui du cycle en vigueur ; ni le précédent ni une mention « composé ». Une VAC connue d'un cycle plus ancien (fichier, atlas du poste), ou aucune : celle du cycle en vigueur.
+        if (proc?.kind === 'VAC' || /\/Atlas-VAC\//.test(url || '')) {
+          const k = String(proc?.icao || '').trim().toUpperCase(),
+            known = typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : null;
+          if (!url ? proc?.kind === 'VAC' : known && known < airacCycles(1, now())[0])[url, c] = (await vacInForce(k)) || [url, c];
+        }
         if (!url) return null;
         if (o?.detail !== true) return url;
         const cycle = typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : null;

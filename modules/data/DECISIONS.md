@@ -1252,3 +1252,13 @@ above the button, a notification per PDF).
 - **The link « Vérification des cartes » is ALWAYS drawn with the launcher**: it is the door of a tool, not an action button, so the rule « nothing to do, not drawn » no longer applies. It opens on the first aerodrome to review again (else the first not yet reviewed) when there is one, else on the workbench as it is. The state « aucun sur ce poste » gets its link back and loses the end of the sentence that named the page: « Tracés relus : aucun sur ce poste. Ils viennent de votre relecture. »
 - **Not mine**: taking the entry out of « Anciennes pages » (frame/legacy.js) belongs to the frame (V3 Frame, through the ergonomist).
 - **The no-batch case**: the workbench then shows its static page that says no batch was built; the user knows his tool, the page is accurate. The gesture « Préparer le lot » (Q-0365) is withdrawn with the question.
+
+## 10 December 2026 — SOG-0909 (ii): « Aucune VAC posée » under « Dernière opération » (cases L290, L291)
+
+- **Contract (frame/aerodb/DECISIONS.md, case K1618):** the result of `proc/build` carries `noVac?: { <State>: { cycle, aerodromes } }` when the build wrote aerodromes and none has a VAC.
+- **Page:** `model_results.noVacOf` reads it within its bounds (a State of the form of a prefix, a cycle date, a whole number of aerodromes, twenty at most); `panels.procWarnings` adds ONE sentence whatever the number of States, « Aucune VAC posée : atlas du cycle absent de ce poste. » (the ergonomist's words, in four languages: `TX.procNoVac`), floating (`follow.endBuild`) and written under « Dernière opération » like the three others. A result without the field says nothing (L291).
+
+## 10 December 2026 — SOG-0901 (follow-up, the ergonomist): the hover is a light VEIL over the fill, not a contour (case L289)
+
+- **Decision (17 h, 10 Dec):** at hover, a light veil over the fill — never an outline: the outline is the sign of the selection. Captures by day and by night, on a full country and on an empty one (L289 saves them).
+- **How:** a single fill per path, so the veil is one more path (`.d-wveil`, same outline as the country, white at 38 %, no stroke, `pointer-events: none`) laid above all (`countries.hoverZone`; the map redrawn during the hover carries it too, `mapHtml`); the fill of the country is no more changed (the `fill-opacity: 1` rule of b83927c91 is removed). It closes the case noted above: the countries whose fill is already solid (`data-redo`, `data-mix`, readers layer) now show the hover too. The row of the pack keeps its `data-hover` background.

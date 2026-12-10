@@ -738,6 +738,7 @@ export function setOutcome(set, verb, final) {
       ?.result)); // SOG-0866 : l'index d'un cycle était illisible, refait avec les États de cette construction
     out.kept = keptOf(obj(v?.result)); // SOG-0866 : des terrains gardés d'une autre source, non remplacés par l'eAIP
     out.replaced = replacedOf(obj(v?.result)); // Q-0357 : des terrains d'une autre source remplacés par l'eAIP, plus récent
+    out.noVac = noVacOf(obj(v?.result)); // SOG-0909 : des États construits sans une seule VAC (atlas du cycle absent de ce poste)
   }
   if (set === 'vfr' && verb === 'build') { // sans trigramme le lanceur ne commite pas (commit null, warning) : la page le dit
     const r = obj(v?.result);
@@ -814,6 +815,21 @@ export function replacedOf(result) {
       state,
       count: n
     });
+  }
+  return out;
+}
+/** `noVac` du résultat de proc/build (SOG-0909) : { <État>: { cycle, aerodromes } } — les États construits sans une seule VAC (l'atlas du cycle n'est pas sur ce poste) ; [{ state, cycle (AAAA-MM-JJ), aerodromes }], l'État de la forme d'un préfixe,
+ *  une date de cycle, un nombre entier borné, vingt au plus ; le reste est écarté ; [] sans. */
+export function noVacOf(result) {
+  const out = [];
+  for (const [state, v] of Object.entries(obj(obj(result).noVac)).slice(0, 20)) {
+    const e = obj(v);
+    if (/^[A-Z0-9]{1,4}$/.test(state) && day(e.cycle) && Number.isInteger(e.aerodromes) && e.aerodromes > 0 && e.aerodromes <= 1e7) out
+      .push({
+        state,
+        cycle: e.cycle,
+        aerodromes: e.aerodromes
+      });
   }
   return out;
 }

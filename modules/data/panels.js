@@ -466,7 +466,7 @@ export function summary(out, set = 'base') {
   } : sm;
 }
 /** Les avertissements du résultat d'une construction de Procédures, en phrases (la même source pour la notification de fin et pour les lignes sous « Dernière opération ») : `noBase` (SOG-0864, une par cycle), `indexReset` (SOG-0866,
- *  une par cycle), `kept` (SOG-0866, une, le total) et `replaced` (Q-0357, une, le total) ; [] sans ces champs. Chacune est `{ text, tone }` : 'warn' (orange) quand quelque chose reste à faire ou n'a pas été appliqué, 'info' (neutre) quand
+ *  une par cycle), `kept` (SOG-0866, une, le total), `replaced` (Q-0357, une, le total) et `noVac` (SOG-0909, une) ; [] sans ces champs. Chacune est `{ text, tone }` : 'warn' (orange) quand quelque chose reste à faire ou n'a pas été appliqué, 'info' (neutre) quand
  *  la règle a joué comme le pilote l'a voulu — `replaced` seulement (l'ergonome, 10 déc. : un avertissement qui s'allume quand tout va bien use tous les autres) ; la même teinte pour la ligne et pour la notification. */
 export function procWarnings(out) {
   const cyc = cycle => S.airac ? M.cycleName(S.airac, cycle) : cycle,
@@ -493,6 +493,8 @@ export function procWarnings(out) {
     }),
     tone: 'info'
   });
+  if ((out.noVac || []).length) warn(tt(TX
+    .procNoVac)); // SOG-0909 : une phrase, quel que soit le nombre d'États (orange : il reste à poser l'atlas)
   return w;
 }
 /** Une part de phrase au singulier ou au pluriel : TX[key] = [[singulier], [pluriel]]. */

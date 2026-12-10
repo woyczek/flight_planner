@@ -711,7 +711,7 @@ def states_build(job, args, ctx):
     if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
         return {'ok': False, 'cycle': cycle, 'reason': 'merge-pending', 'built': {}, 'commits': {}, 'failed': []}
     out = os.path.join(data, 'proc', cycle)
-    built, commits, failed, cycles, noBase, indexReset, kept, repl = {}, {}, [], {}, {}, {}, {}, {}
+    built, commits, failed, cycles, noBase, indexReset, kept, repl, noVac = {}, {}, [], {}, {}, {}, {}, {}, {}
     current = _built_current(data, args['states'], cycle)
     for s in args['states']:
         if job.cancelled():
@@ -754,6 +754,9 @@ def states_build(job, args, ctx):
                     job.log(f"L'index des procédures du cycle {at} était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États.")
                 if notes.get('kept'):      # SOG-0866 (A4): the aerodromes whose file of another source was kept (bounded: the count, the first KEPT_LIST, the kinds of source)
                     kept[s] = {'count': len(notes['kept']), 'aerodromes': [i for i, _k in notes['kept'][:KEPT_LIST]], 'sources': sorted({k for _i, k in notes['kept']})[:KEPT_SOURCES]}
+                if n_ok and not notes.get('vac'):      # SOG-0909 (ii): not one VAC put (the build is without the network: the VAC cache of the cycle or the index of the eAIP package, `vac_local`): said, never a silent file without VAC
+                    noVac[s] = {'cycle': at, 'aerodromes': n_ok}
+                    job.log(f'{s} : aucune VAC posée : atlas du cycle {at} absent de ce poste.')
                 if notes.get('replaced'):      # Q-0357: a file of another source of an earlier cycle replaced by this eAIP (bounded like `kept`)
                     repl[s] = {'count': len(notes['replaced']), 'aerodromes': [i for i, _c in notes['replaced'][:KEPT_LIST]]}
             c = regen_jobs.commit_outputs(ctx, job.author, [f'proc/{cycles.get(s, cycle)}/'], f'Procédures {s} du cycle {cycles.get(s, cycle)} ({job.author or "?"})')
@@ -766,7 +769,7 @@ def states_build(job, args, ctx):
             failed.append({'state': s, 'error': err})
             view.set(s, state='failed', error=err)
     reason = 'cancelled' if job.cancelled() else 'failed' if failed and not built else 'partial' if failed else None
-    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed, **({'cycles': cycles} if cycles else {}), **({'noBase': noBase} if noBase else {}), **({'indexReset': indexReset} if indexReset else {}), **({'kept': kept} if kept else {}), **({'replaced': repl} if repl else {}),
+    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed, **({'cycles': cycles} if cycles else {}), **({'noBase': noBase} if noBase else {}), **({'indexReset': indexReset} if indexReset else {}), **({'kept': kept} if kept else {}), **({'replaced': repl} if repl else {}), **({'noVac': noVac} if noVac else {}),
            **({'upToDate': sorted(s for s in current if s not in built)} if any(s not in built for s in current) else {})}
     if reason:
         res['reason'] = reason
@@ -881,7 +884,7 @@ def _build_eaip(job, view, s, data, cycle, out, notes=None):
     os.makedirs(out, exist_ok=True)
     entries, n_ok, kept, replaced = {}, 0, [], []
     if notes is not None:
-        notes.update(base=resolve is not None, unplaced=0, without=0, indexReset=False, kept=kept, replaced=replaced)
+        notes.update(base=resolve is not None, unplaced=0, without=0, indexReset=False, kept=kept, replaced=replaced, vac=0)
     view.set(s, total=len(pages))
     for n, page in enumerate(pages):
         if job.cancelled():
@@ -920,6 +923,8 @@ def _build_eaip(job, view, s, data, cycle, out, notes=None):
                 f.write(text)
             entries.update(proc_sia.index_of({icao: d}, cycle)['aerodromes'])
             n_ok += 1
+            if notes is not None and (d.get('charts') or {}).get('vac'):
+                notes['vac'] += 1
             if notes is not None and (d.get('reader') or {}).get('unplaced'):
                 notes['unplaced'] += d['reader']['unplaced']
                 notes['without'] += 1
