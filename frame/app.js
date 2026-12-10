@@ -4614,7 +4614,7 @@
     paintBack();
     const view = $('fView');
     dropOverlays(undefined, keepIt ? leaving0.el : null); // la couche d'une page gardée reste avec elle (ses boutons, ses observateurs)
-    view.replaceChildren();
+    FramePageWait.reset(view, APP.modules.find(m => m.id === id)?.label, t); // SOG-0887 : jamais de vue vide
     if (keepIt) suspendKept(leaving0, keepNodes);
     menuView = String(h.query?.view || '');
     renderMenu(id, id);

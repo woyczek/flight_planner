@@ -17371,3 +17371,47 @@ def a487(c):
     c.js("() => FrameData.github.hold(null)")
     replace([cover, ['device/identity.json', {'trigram': 'QRS'}]], ('QRS', 'XYZ', False))
     c.check_errors()
+
+
+@case('A488', 'A page that is not kept never shows an empty view while its module loads: its title is there at once, the « Loading… » line only comes if the view is still without module after 300 ms, and all of it goes when the module arrives (SOG-0887)',
+      'A', langs4=True, designs=('standard',), screens=True, phone=True, night=False, tags=('nav',),
+      rule="SOG-0887 (the ergonomist, 10 Dec 2026): between the tap on a tab and the first paint of the module the view was empty; the title is posed at once (frame/lib/page_wait.js), the « Loading… » line only after 300 ms, in the word the frame says; a fast mount never shows the line")
+def a488(c):
+    held = []
+    # the module's file is held until the case lets it go: the load lasts as long as the case wants
+    c.page.route(re.compile(r'/modules/atmosphere/module\.js'), lambda r: held.append(r))
+    c.page.add_init_script("""(() => {
+      window.__wait = { at: 0, line: 0, gone: 0 };
+      const seen = n => n.nodeType === 1 && (n.matches('[data-wait-line]') || !!n.querySelector('[data-wait-line]'));
+      new MutationObserver(ms => {
+        for (const m of ms) {
+          for (const n of m.addedNodes) {
+            if (n.nodeType !== 1) continue;
+            if (n.matches('.f-wait')) window.__wait.at = performance.now();
+            if (seen(n)) window.__wait.line = performance.now();
+          }
+          for (const n of m.removedNodes) if (n.nodeType === 1 && n.matches('.f-wait')) window.__wait.gone = performance.now();
+        }
+      }).observe(document, { childList: true, subtree: true });
+    })()""")
+    c.open('atmosphere', wait=False)
+    c.until("() => !!document.querySelector('#fView .f-wait h1')", timeout=15000, what='the title of the page while the module loads')
+    title = c.js("() => document.querySelector('#fView .f-wait h1').textContent.trim()")
+    tab = c.js("() => (document.querySelector('#fTabs a[data-tab=weather]')?.getAttribute('aria-label') || '').trim()")
+    c.ok(title and (title == tab or not tab), [title, tab], 'the view holds the title of the page (the name of its tab), not an empty view')
+    c.until("() => !!document.querySelector('#fView [data-wait-line]')", timeout=5000, what='the line after 300 ms')
+    line = c.js("() => document.querySelector('#fView [data-wait-line]').textContent.trim()")
+    c.ok(re.fullmatch(r'Chargement…|Loading…|Wird geladen…|Cargando…', line), line, 'the line says « Loading… » in the language')
+    w = c.js("() => window.__wait")
+    c.ok(w['line'] - w['at'] >= 290, w, 'the line comes 300 ms after the title, not before')
+    # the module arrives: the title and the line go, the page is there
+    for r in held:
+        r.continue_()
+    c.until("() => !!document.querySelector('[data-module=atmosphere]') && !document.querySelector('#fView .f-wait')", timeout=20000, what='the module arrived, the wait gone')
+    c.eq(c.js("() => document.querySelectorAll('#fView .f-wait, [data-wait-line]').length"), 0, 'nothing of the wait is left', what='wait nodes left')
+    # a fast load never shows the line
+    c.js("() => { window.__wait.line = 0 }")
+    c.js("() => { location.hash = '#fuel' }")
+    c.until("() => !!document.querySelector('[data-module=fuel]')", timeout=20000, what='Fuel')
+    c.ok(c.js("() => !window.__wait.line"), c.js("() => window.__wait"), 'a module that comes at once never shows the line')
+    c.check_errors()

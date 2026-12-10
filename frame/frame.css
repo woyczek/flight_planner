@@ -846,6 +846,10 @@ html .f-head button.f-stale:focus-visible {
   margin-top: 4px
 }
 /* SOG-0884 : les archives d'avant remplacement (carte Sauvegarde) : une ligne chacune, un séparateur fin ; la date et le nombre de fichiers à gauche, le symbole d'export (sans bordure) à droite */
+/* SOG-0887 : l'attente d'une page non gardée (frame/lib/page_wait.js) : le titre de la page, puis la ligne « Chargement… » */
+.f-wait {
+  padding: 12px 0
+}
 [data-archives] .f-row {
   justify-content: space-between;
   flex-wrap: nowrap;
