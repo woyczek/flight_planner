@@ -735,6 +735,7 @@ export function setOutcome(set, verb, final) {
     out.indexReset = indexResetOf(obj(v
       ?.result)); // SOG-0866 : l'index d'un cycle était illisible, refait avec les États de cette construction
     out.kept = keptOf(obj(v?.result)); // SOG-0866 : des terrains gardés d'une autre source, non remplacés par l'eAIP
+    out.replaced = replacedOf(obj(v?.result)); // Q-0357 : des terrains d'une autre source remplacés par l'eAIP, plus récent
   }
   if (set === 'vfr' && verb === 'build') { // sans trigramme le lanceur ne commite pas (commit null, warning) : la page le dit
     const r = obj(v?.result);
@@ -778,6 +779,19 @@ export function indexResetOf(result) {
 export function keptOf(result) {
   const out = [];
   for (const [state, v] of Object.entries(obj(obj(result).kept)).slice(0, 20)) {
+    const n = obj(v).count;
+    if (/^[A-Z0-9]{1,4}$/.test(state) && Number.isInteger(n) && n > 0 && n <= 1e7) out.push({
+      state,
+      count: n
+    });
+  }
+  return out;
+}
+/** `replaced` du résultat de proc/build (AeroDB, Q-0357) : { <État>: { count, aerodromes: [20 au plus] } } — des fichiers d'une autre source, d'un cycle plus ancien, remplacés par l'eAIP (le fichier remplacé est mis de côté
+ *  par le lanceur, jamais détruit) ; [{ state, count }], le compte entier strictement positif, l'État de la forme d'un préfixe, vingt au plus ; le reste est écarté ; [] sans. Les terrains sont dans le journal, pas sur la page. */
+export function replacedOf(result) {
+  const out = [];
+  for (const [state, v] of Object.entries(obj(obj(result).replaced)).slice(0, 20)) {
     const n = obj(v).count;
     if (/^[A-Z0-9]{1,4}$/.test(state) && Number.isInteger(n) && n > 0 && n <= 1e7) out.push({
       state,

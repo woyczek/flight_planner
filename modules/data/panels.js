@@ -463,7 +463,7 @@ export function summary(out, set = 'base') {
   } : sm;
 }
 /** Les avertissements du résultat d'une construction de Procédures, en phrases (la même source pour la notification de fin et pour les lignes sous « Dernière opération ») : `noBase` (SOG-0864, une par cycle), `indexReset` (SOG-0866,
- *  une par cycle) et `kept` (SOG-0866, une, le total) ; [] sans ces champs. */
+ *  une par cycle), `kept` (SOG-0866, une, le total) et `replaced` (Q-0357, une, le total) ; [] sans ces champs. */
 export function procWarnings(out) {
   const cyc = cycle => S.airac ? M.cycleName(S.airac, cycle) : cycle,
     w = [];
@@ -477,6 +477,10 @@ export function procWarnings(out) {
   const kept = (out.kept || []).reduce((a, k) => a + k.count, 0);
   if (kept) w.push(tt(TX.procKept, {
     n: kept
+  }));
+  const replaced = (out.replaced || []).reduce((a, k) => a + k.count, 0);
+  if (replaced) w.push(tt(TX.procReplaced, {
+    n: replaced
   }));
   return w;
 }

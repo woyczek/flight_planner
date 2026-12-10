@@ -17524,6 +17524,49 @@ def l268(c):
     c.check_errors()
 
 
+@case('L280', 'Données (Q-0357): the end of « Construire » for Procédures says, in ONE notification, how many aerodromes had a file of another source REPLACED by the eAIP, more recent — the total of `replaced` of proc/build, « voir le Journal » — and the `kept` sentence next to it, in the four languages; a result without the field says nothing of it', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False, langs4=True,
+      rule='Q-0357 (the user: the file of the greater AIRAC cycle is kept) and SOG-0866: AeroDB `replaced: { <State>: { count, aerodromes: [20 at most] } }` and `kept`; one notification each, only when non-zero; the sentences stay written under « Dernière opération »; four languages, the French ones from the ergonomist')
+def l280(c):
+    lang = c.lang
+    cur = _proc_build_end(c, lambda cy: {'kept': {'LF': {'count': 2, 'aerodromes': ['LFAA', 'LFEE'], 'sources': ['cifp']}},
+                                         'replaced': {'LF': {'count': 2, 'aerodromes': ['LFAA', 'LFEE']}, 'LG': {'count': 1, 'aerodromes': ['EGAA']}, 'ZZ<': {'count': 9, 'aerodromes': []}, 'LH': {'count': 0, 'aerodromes': []}}})
+    want_replaced = {'fr': '3 terrains d’une autre source remplacés par l’eAIP, plus récent : voir le Journal.',
+                     'en': '3 aerodromes from another source replaced by the more recent eAIP: see the Journal.',
+                     'de': 'Durch das neuere eAIP ersetzte Flugplätze einer anderen Quelle: 3. Siehe Protokoll.',
+                     'es': '3 aeródromos de otra fuente sustituidos por el eAIP, más reciente: véase el Diario.'}[lang]
+    want_kept = {'fr': '2 terrains gardés d’une autre source, non remplacés par l’eAIP : voir le Journal.',
+                 'en': '2 aerodromes kept from another source, not replaced by the eAIP: see the Journal.',
+                 'de': 'Von einer anderen Quelle beibehaltene, nicht durch das eAIP ersetzte Flugplätze: 2. Siehe Protokoll.',
+                 'es': '2 aeródromos de otra fuente conservados, no sustituidos por el eAIP: véase el Diario.'}[lang]
+    c.eq([len(_notes_with(c, want_replaced)), len(_notes_with(c, want_kept))], [1, 1], 'one notification for the replaced files (3 = 2 + 1: a State that is not a prefix and a count of 0 are dropped) and one for the kept files, in the language of the page', what='replaced note')
+    if c.width == 390:   # the notifications come one at a time (a queue): each is closed until the one that says the replaced files is on screen, and that one is shot
+        for _ in range(8):
+            shown = c.js("() => (document.querySelector('#fNotes .f-note')?.textContent || '').replace(/\s+/g, ' ').trim()")
+            if norm(want_replaced) in norm(shown):
+                break
+            c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
+            c.wait(500)
+        c.shot('L280_390_%s_replaced.png' % lang)   # the notification « replaced », as the user sees it at the end of the build
+    c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
+    c.wait(500)
+    got = c.js("() => [...document.querySelectorAll('[data-set-panel=proc] [data-build-result] [data-proc-warn]')].map(e => e.textContent.replace(/\s+/g, ' ').trim())")
+    if c.width == 390:
+        c.js("document.querySelector('[data-set-panel=proc] [data-build-result] [data-proc-warn]').scrollIntoView({ block: 'center' })")
+        c.shot('L280_390_%s_derniere.png' % lang)   # « Dernière opération »: the kept line, then the replaced line
+    c.eq([norm(x) for x in got], [norm(want_kept), norm(want_replaced)], 'both sentences stay written under « Dernière opération » (kept, then replaced)', what='written')
+    c.check_errors()
+
+
+@case('L281', 'Données (Q-0357): a build of Procédures whose result has no `replaced` (or an empty one) says nothing of replaced files', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False,
+      rule='Q-0357: the notification is conditioned by the field of the result, never by the build alone (as `kept`, SOG-0866)')
+def l281(c):
+    _proc_build_end(c, lambda cy: {'replaced': {'LF': {'count': 0, 'aerodromes': []}}})
+    c.eq(len(_notes_with(c, 'remplacé')) + len(_notes_with(c, 'eAIP, plus récent')), 0, 'no notification of replaced files for an empty `replaced`', what='no replaced note')
+    c.check_errors()
+
+
 @case('L271', 'Données: the warnings of a build of Procédures (`noBase`, `indexReset`, `kept`) stay written under « Dernière opération », under « Construction terminée », until the next operation — the same sentences as the notifications, which fade (SOG-0864, SOG-0866)', 'L', tags=('data',),
       designs=('standard',), screens=False, night=False,
       rule='The ergonomist (9 Dec 2026): a warning that says « Reconstruisez » cannot live a few seconds only: the same sentence stays written under « Dernière opération », under « Construction terminée (1 État) », until the next operation; it holds for indexReset, for « n terrains gardés d’une autre source… » and for noBase')
