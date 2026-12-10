@@ -104,15 +104,16 @@ function lineOf(st) {
 }
 
 /** La ligne « Tracés relus » (SOG-0889 (b)) d'après les comptes lus (`rv`, la réponse de chartsReview) ; `chartsVerb` : le bouton que la ligne des cartes porte déjà (jamais deux « Lire les cartes »). Rien sans comptes lus.
- *  Trois comptes qui s'excluent, chacun écrit seulement s'il n'est pas nul ; seul « à relire » est en teinte d'avertissement ; le lien est collé sous la ligne (même paragraphe), dessiné tant qu'il reste un terrain à relire ou pas
- *  encore relu, et ouvre l'atelier sur le premier ; « n relus depuis la dernière lecture des cartes » (ou, sans compte, « relecture plus récente que… » : jamais « récente » tout court) puis « Lire les cartes » quand la
- *  relecture est plus récente que la dernière lecture. Aucun lot de l'auteur sur ce poste : la phrase seule, sans lien. */
+ *  Trois comptes qui s'excluent, chacun écrit seulement s'il n'est pas nul ; seul « à relire » est en teinte d'avertissement ; « n relus depuis la dernière lecture des cartes » (ou, sans compte, « relecture plus récente que… » :
+ *  jamais « récente » tout court) puis « Lire les cartes » quand la relecture est plus récente que la dernière lecture. Le lien « Vérification des cartes » (la porte de l'outil de l'auteur, pas un bouton d'action : l'ergonome, 10 déc.)
+ *  est TOUJOURS collé sous la ligne (même paragraphe, sans marge) quand le lanceur est là, y compris sans lot ; il ouvre l'atelier sur le premier terrain à relire, sinon pas encore relu, s'il y en a un. */
 function reviewHtml(rv, chartsVerb) {
   if (!rv) return '';
-  const T = TX.chartsReview;
-  if (!rv.present || rv.reviewed + rv.stale + rv.notYet === 0) return `<p data-review-text>${esc(tt(T.none))}</p>`;
-  const again = rv.stale + rv.notYet > 0,
-    newer = rv.outdated && (rv.since === null || rv.since > 0),
+  const T = TX.chartsReview,
+    href = new URL(`../__setup/chart-review/?${rv.first ? `icao=${encodeURIComponent(rv.first)}&` : ''}lang=${lang()}`, location.href).href,
+    link = `<br><a href="${esc(href)}" target="_blank" rel="noopener noreferrer" data-review-link>${esc(tt(T.link))}</a>`; // la porte de l'outil de l'auteur : toujours là avec le lanceur
+  if (!rv.present || rv.reviewed + rv.stale + rv.notYet === 0) return `<p data-review-text>${esc(tt(T.none))}${link}</p>`;
+  const newer = rv.outdated && (rv.since === null || rv.since > 0),
     parts = [esc(tt(T.head, {
       k: rv.reviewed ? count('aerodrome', rv.reviewed) : tt(T.zero)
     }))];
@@ -123,9 +124,7 @@ function reviewHtml(rv, chartsVerb) {
   if (newer) parts.push(esc(rv.since === null ? tt(T.sinceUnknown) : tt(T.since, {
     n: rv.since
   })));
-  const href = again ? new URL(`../__setup/chart-review/?icao=${encodeURIComponent(rv.first)}&lang=${lang()}`, location.href).href : '',
-    link = again ? `<br><a href="${esc(href)}" target="_blank" rel="noopener noreferrer" data-review-link>${esc(tt(T.link))}</a>` : '',
-    btn = newer && !chartsVerb && knows(`${M.CHARTS.set}/${M.CHARTS.verb}`) ? `<p class="d-verbs"><button type="button" data-verb="charts-read" data-charts-act="go"${frozen() || busyNow() ? ' disabled' : ''}>${esc(tt(TX.chartsLine.go))}</button></p>` : '';
+  const btn = newer && !chartsVerb && knows(`${M.CHARTS.set}/${M.CHARTS.verb}`) ? `<p class="d-verbs"><button type="button" data-verb="charts-read" data-charts-act="go"${frozen() || busyNow() ? ' disabled' : ''}>${esc(tt(TX.chartsLine.go))}</button></p>` : '';
   return `<p data-review-text>${parts.join(' · ')}.${link}</p>${btn}`;
 }
 

@@ -2106,10 +2106,10 @@ export const TX = {
   // relus avec son nom (ou `zero`) ; `stale1` / `stale` : « à relire » au singulier et au pluriel (seul compte en teinte d'avertissement) ; `since` : les terrains relus depuis la dernière lecture des cartes, `sinceUnknown` sans
   // compte (jamais « récente » tout court) ; `link` : le nom court du menu de l'atelier de vérification des cartes (frame/legacy.js), sans chemin de menu dans la phrase
   chartsReview: {
-    none: ['Tracés relus : aucun sur ce poste. Ils viennent de votre relecture, dans « Vérification des cartes ».',
-      'Reviewed tracks: none on this workstation. They come from your review, in “Chart review”.',
-      'Geprüfte Verläufe: keine auf diesem Rechner. Sie stammen aus Ihrer Prüfung, in der „Kartenprüfung“.',
-      'Trazados revisados: ninguno en este equipo. Vienen de su revisión, en «Verificación de cartas».'
+    none: ['Tracés relus : aucun sur ce poste. Ils viennent de votre relecture.',
+      'Reviewed tracks: none on this workstation. They come from your review.',
+      'Geprüfte Verläufe: keine auf diesem Rechner. Sie stammen aus Ihrer Prüfung.',
+      'Trazados revisados: ninguno en este equipo. Vienen de su revisión.'
     ],
     head: ['Tracés relus : {k}', 'Reviewed tracks: {k}', 'Geprüfte Verläufe: {k}', 'Trazados revisados: {k}'],
     zero: ['aucun', 'none', 'keine', 'ninguno'],
