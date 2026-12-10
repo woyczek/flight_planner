@@ -451,8 +451,6 @@
     linkedOne: ['{n} signalement', '{n} report', '{n} Meldung', '{n} informe'],
     linkedMany: ['{n} signalements', '{n} reports', '{n} Meldungen', '{n} informes'],
     back: ['← Mes signalements', '← My reports', '← Meine Meldungen', '← Mis informes'],
-    atDay: ['{D}/{M}', '{D}/{M}', '{D}.{M}.', '{D}/{M}'],
-    atFull: ['{D}/{M} à {hh} h {mm}', '{D}/{M} at {hh}:{mm}', '{D}.{M}. um {hh}:{mm}', '{D}/{M} a las {hh}:{mm}'],
     ctxScreen: ['écran {s}', '{s} screen', 'Bildschirm {s}', 'pantalla {s}'],
     ctxDesign: ['design {d}', '{d} design', 'Design {d}', 'diseño {d}'],
     ctxVersion: ['version {v}', 'version {v}', 'Version {v}', 'versión {v}'],
@@ -999,16 +997,14 @@
         })
       };
     };
-    const p2 = n => String(n).padStart(2, '0');
     /** Une date du signalement (l'heure locale) : « 14/11 », ou « 14/11 à 11 h 38 » ; '' si elle n'est pas aux règles. */
     const when = (at, full) => {
       const d = AT.test(at || '') ? new Date(at) : null;
       if (!d || Number.isNaN(d.getTime())) return '';
-      return t(full ? T.atFull : T.atDay, {
-        D: p2(d.getDate()),
-        M: p2(d.getMonth() + 1),
-        hh: p2(d.getHours()),
-        mm: p2(d.getMinutes())
+      return full ? FrameDayText.moment(d, t, {
+        short: true
+      }) : FrameDayText.date(d, t, {
+        short: true
       });
     };
     const screenName = s => T.scr[s] ? t(T.scr[s]) : '';

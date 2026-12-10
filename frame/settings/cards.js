@@ -124,21 +124,9 @@
   };
   /** Carte Sauvegarde (export / import des données de l'appareil) — SOG-0880 : sans échange coché, à TOUS les niveaux (le navigateur tient la seule copie) ; avec un échange, au niveau Complet seulement (les données sont aussi dans le dépôt). À Découverte : « Exporter » et « Importer (fusion) » seulement, « Remplacer par un fichier » (le seul qui écrase) à partir de Courant. */
   /** SOG-0884 : « {date} à {heure} » d'un instant, dans l'écriture de la langue (la note d'un remplacement et la liste des états gardés disent la même chose). */
-  const dayOf = iso => new Date(iso).toLocaleDateString({
-    fr: 'fr-FR',
-    en: 'en-GB',
-    de: 'de-DE',
-    es: 'es-ES'
-  } [(document.documentElement.lang || 'fr').slice(0, 2)] || 'fr-FR', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  });
+  const dayOf = (iso, t) => FrameDayText.date(iso, t);
   const momentOf = (iso, t) => {
-    return t(T.momentAt, {
-      d: dayOf(iso),
-      h: FrameDayText.time(iso, t)
-    });
+    return FrameDayText.moment(iso, t);
   };
   /** SOG-0884 : les états gardés avant un remplacement (les trois derniers), une ligne chacun — la date, le nombre de fichiers, « Exporter » ; rien s'il n'y en a pas. */
   const archivesList = env => {

@@ -1,6 +1,7 @@
 // V3 frame/lib (propriétaire : frame) — la date et l'heure dites dans l'écriture de la langue, jamais en ISO ni en forme de machine à l'écran.
 //   FrameDayText(v, t)       : une date AAAA-MM-JJ → 02/12/2026 (fr, en, es), 02.12.2026 (de) ; sans fuseau ni Intl (la date est celle du texte, pas celle de l'appareil) ;
 //                              une valeur qui n'a pas cette forme est rendue telle quelle.
+//   FrameDayText.date(v, t, { short }) : le jour d'un instant à l'heure de l'appareil, écrit comme day ; FrameDayText.moment(v, t, { short }) : une date suivie d'une heure, avec le mot de la langue (voir plus bas).
 //   FrameDayText.time(v, t)  : un instant (Date, millisecondes ou texte ISO) à l'heure de l'APPAREIL, ou une heure du mur « 10:00 » (l'heure du commit de la version) telle quelle, à la minute : « 05 h 57 » en français (deux chiffres, comme les archives
 //                              et la Recette), « 05:57 » ailleurs ; jamais de secondes ; '' si l'instant est illisible.
 // Script classique (window.FrameDayText), chargé avant app.js ; la langue vient du `t` de l'appelant (t(['fr','en','de','es']) rend celle de l'écran), la langue du document à défaut.
@@ -21,6 +22,28 @@
     const h = w ? w[1] : two(d.getHours()),
       m = w ? w[2] : two(d.getMinutes());
     return langOf(t) === 'fr' ? `${h} h ${m}` : `${h}:${m}`;
+  };
+  // le jour d'un instant, à l'heure de l'APPAREIL ; short : sans l'année (« 14/11 », « 14.11. »)
+  day.date = (v, t, o) => {
+    const d = v instanceof Date ? v : new Date(v);
+    if (Number.isNaN(d.getTime())) return '';
+    const de = langOf(t) === 'de',
+      s = de ? `${two(d.getDate())}.${two(d.getMonth() + 1)}.` : `${two(d.getDate())}/${two(d.getMonth() + 1)}`;
+    return o?.short ? s : de ? `${s}${d.getFullYear()}` : `${s}/${d.getFullYear()}`;
+  };
+  // une date SUIVIE d'une heure, avec son mot : « 10/11/2026 à 09 h 40 » (fr), « 10/11/2026 at 09:40 », « 10.11.2026 um 09:40 », « 10/11/2026 a las 09:40 » ; v : un instant (Date, millisecondes,
+  // texte ISO : jour et heure de l'appareil) ou { date: 'AAAA-MM-JJ', time: 'HH:MM' } (l'heure du mur du commit de la version) ; sans heure, le jour seul ; o.short : sans l'année
+  const AND = {
+    fr: 'à',
+    en: 'at',
+    de: 'um',
+    es: 'a las'
+  };
+  day.moment = (v, t, o) => {
+    const w = v && typeof v === 'object' && !(v instanceof Date),
+      d = w ? day(w ? v.date : '', t) : day.date(v, t, o),
+      h = w ? (v.time ? day.time(v.time, t) : '') : day.time(v, t);
+    return d && h ? `${d} ${AND[langOf(t)] || AND.fr} ${h}` : d;
   };
   window.FrameDayText = day;
 })();
