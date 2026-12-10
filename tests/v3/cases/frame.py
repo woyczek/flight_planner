@@ -5313,7 +5313,10 @@ def a117(c):
     c.ok(norm(stale) in norm(c.js("document.querySelector('[data-card=\"status\"] li[data-k=\"stale\"]').textContent")), '', 'the line says the page is older than the launcher')
     c.eq(c.js("document.querySelector('[data-card=\"status\"] li[data-k=\"stale\"] [data-go]')?.dataset.go"), 'reload', 'a tap reloads', what='go')
     text = norm(c.js("document.querySelector('[data-card=\"status\"] li[data-k=\"version\"]').textContent"))
-    c.ok(text.startswith('SOG 6.0.0-alpha.5-3-g0a1b2c3 · ') and text.endswith(' 09:40'), text, 'the version gives the SHA and the time of the commit')
+    c.ok(text.startswith('SOG 6.0.0-alpha.5-3-g0a1b2c3 · ') and text.endswith(' 09 h 40' if c.lang == 'fr' else ' 09:40'), text, 'the version gives the SHA and the time of the commit, written as the language writes an hour (« 09 h 40 » in French)')
+    c.js("document.querySelector('[data-card=\"status\"] li[data-k=\"version\"]').scrollIntoView({block: 'center'})")
+    c.wait(200)
+    c.shot(f'A117_{c.width}_{c.lang}_etat_version_et_heure_du_commit.png')
     # no stamp from the launcher (an older launcher): nothing is said
     state['app'] = ''
     c.page.reload(wait_until='load')
@@ -17652,6 +17655,8 @@ def a497(c):
     want = {'fr': 'vérifié à 05 h 57', 'en': 'checked at 05:57', 'de': 'geprüft um 05:57', 'es': 'comprobado a las 05:57'}[c.lang]
     got = norm(c.text('[data-card=about] [data-update-at]'))
     c.eq(got, want, got, 'the hour of the last check: two digits, the form of the language of the screen', what='about hour')
-    c.shot(f'A497_{c.width}_{c.lang}_a_propos_heure_dans_la_langue.png')
+    c.js("document.querySelector('[data-card=about] [data-update-row]').scrollIntoView({block: 'center'})")
+    c.wait(200)
+    c.shot(f'A497_{c.width}_{c.lang}_a_propos_ligne_version_et_heure.png')
     c.check_errors()
 
