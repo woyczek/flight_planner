@@ -5272,6 +5272,18 @@ def i83(c):
         finally:
             D.remember_push = kept
         c.ok('raised' not in res and 'ok' in res, res, '(c) run() returns its result when the side file fails (any Exception, not only OSError)', what='finally')
+        # (c2) a tracked directory where sync.json or its temporary goes (a merge can bring one): the pass still returns its result
+        for name in ('sync.json.tmp', 'sync.json'):
+            link = data / 'local' / name
+            if link.is_symlink() or link.is_file():
+                link.unlink()
+            (link / 'x').mkdir(parents=True)
+            try:
+                res = D.run(str(data), 'TST')
+            except Exception as e:
+                res = {'raised': type(e).__name__}
+            c.ok('raised' not in res and 'ok' in res, res, '(c2) a directory at local/' + name + ': run() still returns its result (remember() is guarded like remember_push)', what='directory ' + name)
+            shutil.rmtree(link)
         # (d) a link where the file or its temporary goes: never followed (not under Windows)
         if os.name != 'nt':
             target = tmp / 'victim.txt'
