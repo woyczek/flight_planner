@@ -3393,6 +3393,7 @@
     if (s.transport === 'local') return ['local', t(T.sync.local)];
     if (!s.online || s.lastError === 'offline') return ['offline', s.pending ? `${t(T.sync.offline)} · ${t(T.sync.pending, { n: s.pending })}` : t(T.sync.offline)];
     if (s.lastError) return ['error', t(T.sync.error)];
+    if (s.late && FrameSyncLate.line(s.late, t)) return ['pending', FrameSyncLate.line(s.late, t)];
     if (s.pending) {
       // l'envoi groupé arme une minuterie au premier changement : « n modifications à envoyer · dans k min » (jamais « le pilote se demande si c'est parti »)
       const left = s.nextSendAt ? Math.ceil((s.nextSendAt - Date.now()) / 6e4) : 0;

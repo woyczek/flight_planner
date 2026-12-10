@@ -98,9 +98,7 @@
       'Automatisch beim Start, alle 10 Minuten online und bei Rückkehr des Netzes; Ihre Änderungen gehen zusammen, in einem Versand.',
       'Automática al inicio, cada 10 minutos en línea y al volver la red; sus escrituras salen juntas, en un envío.'
     ],
-    last: ['Dernière réussie', 'Last success', 'Zuletzt erfolgreich', 'Última correcta'],
     never: ['jamais', 'never', 'nie', 'nunca'],
-    pending: ['En attente', 'Pending', 'Ausstehend', 'Pendiente'],
     // écritures en attente (sync_summary.js) : ✕ pour une suppression, « … et n de plus »
     queueDel: ['suppression', 'deletion', 'Löschung', 'eliminación'],
     queueMore: ['… et {n} de plus', '… and {n} more', '… und {n} weitere', '… y {n} más'],
@@ -189,8 +187,9 @@
       exchange,
       st
     } = env;
-    return `<div class="f-card" data-card="sync"${exchange || st.pending ? '' : ' hidden'}><h2>${esc(t(T.sync))}</h2><p data-sync-head></p><dl class="f-dl" data-sync></dl><div data-sync-timings-box></div><div data-queue></div><div data-pushed-box></div><p class="f-muted">${esc(t(T.syncHint))}</p>
-        <div class="f-row"><button type="button" class="primary" data-act="sync">${esc(t(T.sendAll))}</button>${st.conflicts ? `<a href="#conflicts">${esc(t(T.conflicts, { n: st.conflicts }))}</a>` : ''}</div></div>`;
+    const lb = window.SogSyncSummary?.labels(env, st.late);
+    return `<div class="f-card" data-card="sync"${exchange || st.pending || st.late?.remote ? '' : ' hidden'}><h2>${esc(t(T.sync))}</h2><p data-sync-head></p><p class="f-muted" data-sync-last></p><dl class="f-dl" data-sync></dl><div data-sync-timings-box></div><div data-queue></div><div data-pushed-box></div><p class="f-muted" data-sync-hint>${esc(t(lb ? lb.hint : T.syncHint))}</p>
+        <div class="f-row"><button type="button" class="primary" data-act="sync"${lb?.noTrigram ? ' disabled' : ''}>${esc(t(lb ? lb.btn : T.sendAll))}</button>${st.conflicts ? `<a href="#conflicts">${esc(t(T.conflicts, { n: st.conflicts }))}</a>` : ''}</div><p class="f-warn" data-sync-need${lb?.noTrigram ? '' : ' hidden'}>${lb?.noTrigram ? `<a href="#settings?card=identity">${esc(t(T.syncNeedTrigram))}</a>` : ''}</p></div>`;
   }
   /** Synchronisation vivante : chiffres et écritures en attente, redessinés à chaque changement d'état. */
   function live(env) {
@@ -229,11 +228,13 @@
     const paintSync = s => {
       const dl = view.querySelector('[data-sync]');
       if (!dl) return;
+      const lb = window.SogSyncSummary?.labels(env, s.late),
+        err = s.lastError || s.exchangeError; // un échange avec le dépôt qui a échoué se dit tout de suite ici (SOG-0911)
       const html = [
-        [T.last, s.lastSync ? c.time.fmtDateZ(s.lastSync) : t(T.never)],
+        [lb ? lb.last : T.lastWrite, s.lastSync ? c.time.fmtDateZ(s.lastSync) : t(T.never)],
         [T.network, t(s.online === false ? T.offline : T.online)],
-        ...(s.lastError ? [
-          [T.lastError, c.errText ? c.errText(s.lastError) : s.lastError]
+        ...(err ? [
+          [T.lastError, c.errText ? c.errText(err) : err]
         ] : [])
       ].map(([k, v]) => `<dt>${esc(t(k))}</dt><dd>${esc(v)}</dd>`).join('');
       if (dl.__html !== html) { // une écriture dans le DOM n'a lieu que si la valeur change (SOG-0359)
