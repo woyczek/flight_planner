@@ -4166,3 +4166,15 @@ Case D366 (1280; invented):
 
 - **Answer**: `vfr_circuits.xml` comes « d'un autre programme, que je n'utilise plus » — « du lecteur de vfr / vac (dans l'avenir) ». So the workshop's own tool is not its author: the rule of the source order (the author's reviewed traces first, else the `VfrCircuits` file, never both) stands without the word « provisional ».
 - **The XML is a legacy**: always read, never purged, no more investment in it. It will be withdrawn on the user's word, when his VFR / VAC reader produces the traces. Until then the Map keeps it as the fallback; nothing in the Map's code changes.
+
+## 10 December 2026 — « From the plan » under the next point, never beside it (SOG-0906, the follow line; case D402)
+
+- **Defect** (the user's capture, 10 Dec, LFRN → LFRD in flight, the Map in the second pane): « RW28 < 1 min → 281° » written one word
+  per line, over « From the plan — GPS or network not enabled ». From 1 000 px the closed line did not wrap (`flex-wrap: nowrap`) and the
+  mention kept its whole width (`flex: none`): in the 340 px column the next point got what was left, about 28 px.
+- **Rule**: the mention goes on its own line under the next point (`flex: 1 0 100%`, `order: 3`), on a phone as in the column; the
+  next point and its chevron stay on the first line. Case D402 (red before: the next point 109 px high in one line of 24): the Map alone at
+  1280 and 390, and in the second pane of Fuel at 1280.
+- **Not in this fix**: the radio aids of Fuel and of the Map do not say the same thing on that flight (Fuel: the route's VOR / DME only,
+  « none in the base »; the Map: the five nearest) — a question to the ergonomist; the departure's folded sentence of Fuel hidden by the
+  flight's card — for the ergonomist at 17 h.

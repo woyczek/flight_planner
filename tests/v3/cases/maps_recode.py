@@ -8716,6 +8716,35 @@ def _d234(c):
     c.eq(c.js("() => { const F = document.querySelector('.mp-follow'); return !F || F.hidden }"), True, 'no follow-up for a flight not started', what='hidden')
 
 
+@case('D402', 'The closed line of the flight follow-up without a real position (« From the plan — GPS or network not enabled »): the next point stays on one line, beside its chevron, and the mention goes on its own line under it — never one word per line, never over the point; in the 340 px column (1280, the Map alone and in the second pane) and on a phone', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='SOG-0906 (the user, 10 Dec, capture LFRN → LFRD in flight, the Map in the second pane: « RW28 < 1 min → 281° » written one word per line, over « From the plan — GPS or network not enabled »): from 1 000 px the line did not wrap and the mention kept its whole width, the next point got what was left')
+def d402(c):
+    for w, h, q in ((1280, 760, 'maps'), (1280, 760, 'fuel?pane=maps'), (390, 844, 'maps')):
+        c.page.set_viewport_size({'width': w, 'height': h})
+        _d402(c, w, q)
+
+
+def _d402(c, w, q):
+    start = now() - datetime.timedelta(minutes=12)
+    f = _legs_flight(start=start)
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 2340}   # no real position: the follow-up works from the plan
+    c.open(q, docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.until("() => { const F = document.querySelector('.mp-follow'); return !!F && !F.hidden && !!F.querySelector('.mp-fl-gps') }", timeout=20000, what=f'{q} {w}: the follow-up shows its line, from the plan')
+    c.wait(600)
+    g = c.js("""() => { const r = e => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom] }, L = document.querySelector('.mp-follow .mp-fl-line'),
+      a = L.querySelector('.mp-fl-a'), gps = L.querySelector('.mp-fl-gps'), ch = L.querySelector('.mp-fl-ch');
+      return { line: r(L), a: r(a), gps: r(gps), ch: r(ch), lh: parseFloat(getComputedStyle(a).fontSize) * 1.6, text: a.textContent.replace(/[ \\t\\n\\r]+/g, ' ').trim(), follow: r(document.querySelector('.mp-follow')) } }""")
+    where = f'{q} at {w}'
+    c.ok(g['text'].startswith('LUGEN') and '→' in g['text'], g['text'], f'{where}: the line says the next point, its time and the heading after it')
+    c.ok(g['a'][3] - g['a'][1] <= g['lh'], f"point {g['a']} (height {g['a'][3] - g['a'][1]:.0f} px, one line {g['lh']:.0f})", f'{where}: the next point holds on ONE line (not one word per line)')
+    over = min(g['a'][2], g['gps'][2]) > max(g['a'][0], g['gps'][0]) and min(g['a'][3], g['gps'][3]) > max(g['a'][1], g['gps'][1])
+    c.ok(not over and g['gps'][1] >= g['a'][3] - 1, f"point {g['a']} mention {g['gps']}", f'{where}: the mention is under the next point, never over it')
+    c.ok(g['gps'][0] >= g['line'][0] - 1 and g['gps'][2] <= g['line'][2] + 1, f"mention {g['gps']} line {g['line']}", f'{where}: the mention stays inside its line')
+    c.ok(abs((g['ch'][1] + g['ch'][3]) / 2 - (g['a'][1] + g['a'][3]) / 2) <= 6, f"chevron {g['ch']} point {g['a']}", f'{where}: the chevron stays beside the next point')
+    c.shot(f"D402_follow_plan_{'pane' if 'pane' in q else 'alone'}_{w}.png")
+
+
 # SOG-0843 L1: invented aids around the invented position 46.87 N 1.404 W (distance great circle, bearing true, from aidcalc of the session):
 # TSA 7.7 NM 309°, TSF 16.7 NM 084°, TSB 23.2 NM 134°, TSC 28.5 NM 335°, TSG 54.7 NM 223°, TSH 81.4 NM (the sixth), TSJ 109 NM (beyond 100);
 # an NDB (kHz) and a VOR without a readable frequency are not aids of the block.
