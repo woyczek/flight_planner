@@ -17714,6 +17714,8 @@ def a498(c):
         sentence = DEP.replace('{f}', '/modules/fuel/aids.js').replace('{a}', answer)
         c.eq(norm(c.text('[data-loadfail] [data-dep]')), norm(sentence), f'the file at fault is named on its own line, secondary ({answer})', what='dep line')
         c.eq(c.js("() => { const p = document.querySelector('[data-loadfail] > p'); return [p.hasAttribute('data-dep'), p.textContent.includes('aids.js'), p.nextElementSibling?.hasAttribute('data-dep'), p.nextElementSibling?.classList.contains('f-muted')] }"), [False, False, True, True], 'the main sentence stays the card’s own (no file in it); the line comes right under it, muted', what='main sentence apart')
+        main = c.text('[data-loadfail] > p:first-child')
+        c.ok('modules/fuel/module.js' in main and 'http' not in main and '127.0.0.1' not in main and 'retry=' not in main, main, 'the sentence keeps the path of the module and loses the host, the port and the « ?retry= » (SOG-0900, the ergonomist: never an address with a host)')
         c.ok(f'files: /modules/fuel/aids.js → {answer}' in c.js("document.querySelector('[data-loadfail] pre').textContent"), None, 'the details carry the same file and its answer')
         c.ok('modules/fuel/module.js' in c.js("document.querySelector('[data-loadfail] pre').textContent"), None, 'the head module stays in the details (requested)')
     c.shot(f'A498_{c.width}_{c.lang}_carte_de_chargement_nomme_le_fichier.png')
