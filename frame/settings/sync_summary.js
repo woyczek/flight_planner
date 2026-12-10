@@ -33,10 +33,10 @@
     // SOG-0911 : la carte dit ce que chaque étape fait. Avec un lanceur sans échange (ou sans dépôt), le bouton écrit sur le poste, il n'envoie rien ; sans lanceur (jeton) l'envoi au dépôt est le geste
     writeAll: ['Écrire sur le poste', 'Write to the workstation', 'Auf den Rechner schreiben', 'Escribir en el equipo'],
     hintLocal: [
-      'Automatique au démarrage et toutes les 10 minutes ; vos écritures sont écrites ensemble sur le poste, en un seul passage.',
-      'Automatic at start and every 10 minutes; your writes are written together to the workstation, in one pass.',
-      'Automatisch beim Start und alle 10 Minuten; Ihre Änderungen werden zusammen auf den Rechner geschrieben, in einem Durchgang.',
-      'Automática al inicio y cada 10 minutos; sus escrituras se escriben juntas en el equipo, en un solo paso.'
+      'Automatique au démarrage et toutes les 10 minutes ; vos modifications sont écrites ensemble sur le poste, en une fois.',
+      'Automatic at start and every 10 minutes; your changes are written together to the workstation, all at once.',
+      'Automatisch beim Start und alle 10 Minuten; Ihre Änderungen werden zusammen auf den Rechner geschrieben, in einem Zug.',
+      'Automática al inicio y cada 10 minutos; sus cambios se escriben juntos en el equipo, de una vez.'
     ],
     deviceWriteNone: ['Cet appareil : rien à écrire sur le poste.', 'This device: nothing to write to the workstation.',
       'Dieses Gerät: nichts auf den Rechner zu schreiben.', 'Este dispositivo: nada que escribir en el equipo.'

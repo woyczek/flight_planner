@@ -13,31 +13,31 @@
   const LATE_MS = 864e5,
     MAX = 1e6,
     T = {
-      // {n} modifications · {d} : le jour (« 02/11/2026 »)
-      sendOne: ['1 modification n’est pas partie depuis le {d} : voir Synchronisation.',
-        '1 change has not left since {d}: see Synchronisation.',
-        '1 Änderung ist seit dem {d} nicht abgegangen: siehe Synchronisation.',
-        '1 modificación no ha salido desde el {d}: ver Sincronización.'
+      // {n} modifications · {d} : le jour (« 02/11/2026 »)
+      sendOne: ['1 modification n’est pas partie depuis le {d}.',
+        '1 change has not left since {d}.',
+        '1 Änderung ist seit dem {d} nicht abgegangen.',
+        '1 modificación no ha salido desde el {d}.'
       ],
-      sendMany: ['{n} modifications ne sont pas parties depuis le {d} : voir Synchronisation.',
-        '{n} changes have not left since {d}: see Synchronisation.',
-        '{n} Änderungen sind seit dem {d} nicht abgegangen: siehe Synchronisation.',
-        '{n} modificaciones no han salido desde el {d}: ver Sincronización.'
+      sendMany: ['{n} modifications ne sont pas parties depuis le {d}.',
+        '{n} changes have not left since {d}.',
+        '{n} Änderungen sind seit dem {d} nicht abgegangen.',
+        '{n} modificaciones no han salido desde el {d}.'
       ],
-      sendUnknown: ['{n} modifications ne sont pas parties depuis plus de 24 h : voir Synchronisation.',
-        '{n} changes have not left for over 24 h: see Synchronisation.',
-        '{n} Änderungen sind seit über 24 Std. nicht abgegangen: siehe Synchronisation.',
-        '{n} modificaciones no han salido en más de 24 h: ver Sincronización.'
+      sendUnknown: ['{n} modifications ne sont pas parties depuis plus de 24 h.',
+        '{n} changes have not left for over 24 h.',
+        '{n} Änderungen sind seit über 24 Std. nicht abgegangen.',
+        '{n} modificaciones no han salido en más de 24 h.'
       ],
-      recvOne: ['1 modification reçue d’un autre appareil, pas encore reprise : voir Synchronisation.',
-        '1 change received from another device, not taken in yet: see Synchronisation.',
-        '1 Änderung von einem anderen Gerät empfangen, noch nicht übernommen: siehe Synchronisation.',
-        '1 modificación recibida de otro dispositivo, aún no incorporada: ver Sincronización.'
+      recvOne: ['1 modification reçue d’un autre appareil, pas encore reprise.',
+        '1 change received from another device, not taken in yet.',
+        '1 Änderung von einem anderen Gerät empfangen, noch nicht übernommen.',
+        '1 modificación recibida de otro dispositivo, aún no incorporada.'
       ],
-      recvMany: ['{n} modifications reçues d’un autre appareil, pas encore reprises : voir Synchronisation.',
-        '{n} changes received from another device, not taken in yet: see Synchronisation.',
-        '{n} Änderungen von einem anderen Gerät empfangen, noch nicht übernommen: siehe Synchronisation.',
-        '{n} modificaciones recibidas de otro dispositivo, aún no incorporadas: ver Sincronización.'
+      recvMany: ['{n} modifications reçues d’un autre appareil, pas encore reprises.',
+        '{n} changes received from another device, not taken in yet.',
+        '{n} Änderungen von einem anderen Gerät empfangen, noch nicht übernommen.',
+        '{n} modificaciones recibidas de otro dispositivo, aún no incorporadas.'
       ],
       go: ['Synchronisation', 'Synchronisation', 'Synchronisation', 'Sincronización'],
       // la ligne « Dépôt » : le dernier envoi réussi, ou « à jour » quand rien n'attend
@@ -57,31 +57,31 @@
       off: ['Dépôt : l’envoi n’est pas activé sur ce poste', 'Repository: sending is not enabled on this workstation',
         'Repository: Das Senden ist auf diesem Rechner nicht aktiviert', 'Repositorio: el envío no está activado en este equipo'
       ],
-      never: ['{n} modification(s) jamais envoyée(s)', '{n} change(s) never sent', '{n} Änderung(en) nie gesendet',
-        '{n} modificación(es) nunca enviada(s)'
+      never: ['{n} modification(s) jamais envoyée(s)', '{n} change(s) never sent', '{n} Änderung(en) nie gesendet',
+        '{n} modificación(es) nunca enviada(s)'
       ],
-      neverOne: ['1 modification n’a jamais été envoyée au dépôt : l’envoi n’est pas activé sur ce poste. Voir Synchronisation.',
-        '1 change was never sent to the repository: sending is not enabled on this workstation. See Synchronisation.',
-        '1 Änderung wurde nie an das Repository gesendet: Das Senden ist auf diesem Rechner nicht aktiviert. Siehe Synchronisation.',
-        '1 modificación nunca se envió al repositorio: el envío no está activado en este equipo. Ver Sincronización.'
+      neverOne: ['1 modification jamais envoyée : l’envoi n’est pas activé.',
+        '1 change never sent: sending is not enabled.',
+        '1 Änderung nie gesendet: Senden ist nicht aktiviert.',
+        '1 modificación nunca enviada: el envío no está activado.'
       ],
-      neverMany: ['{n} modifications n’ont jamais été envoyées au dépôt : l’envoi n’est pas activé sur ce poste. Voir Synchronisation.',
-        '{n} changes were never sent to the repository: sending is not enabled on this workstation. See Synchronisation.',
-        '{n} Änderungen wurden nie an das Repository gesendet: Das Senden ist auf diesem Rechner nicht aktiviert. Siehe Synchronisation.',
-        '{n} modificaciones nunca se enviaron al repositorio: el envío no está activado en este equipo. Ver Sincronización.'
+      neverMany: ['{n} modifications jamais envoyées : l’envoi n’est pas activé.',
+        '{n} changes never sent: sending is not enabled.',
+        '{n} Änderungen nie gesendet: Senden ist nicht aktiviert.',
+        '{n} modificaciones nunca enviadas: el envío no está activado.'
       ],
       enable: ['Activer', 'Enable', 'Aktivieren', 'Activar'],
       lastPass: ['{r} (dernier passage : {m})', '{r} (last pass: {m})', '{r} (letzter Durchlauf: {m})', '{r} (último paso: {m})'],
-      wait: ['{n} modification(s) en attente', '{n} change(s) waiting', '{n} Änderung(en) warten', '{n} modificación(es) en espera'],
-      recvRow: ['{n} modification(s) reçue(s) d’un autre appareil, pas encore reprise(s)',
-        '{n} change(s) received from another device, not taken in yet',
-        '{n} Änderung(en) von einem anderen Gerät empfangen, noch nicht übernommen',
-        '{n} modificación(es) recibida(s) de otro dispositivo, aún no incorporada(s)'
+      wait: ['{n} modification(s) en attente', '{n} change(s) waiting', '{n} Änderung(en) warten', '{n} modificación(es) en espera'],
+      recvRow: ['{n} modification(s) reçue(s) d’un autre appareil, pas encore reprise(s)',
+        '{n} change(s) received from another device, not taken in yet',
+        '{n} Änderung(en) von einem anderen Gerät empfangen, noch nicht übernommen',
+        '{n} modificación(es) recibida(s) de otro dispositivo, aún no incorporada(s)'
       ]
     },
     num = v => Number.isFinite(v) ? Math.min(MAX, Math.max(0, Math.trunc(v))) : 0,
     iso = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) && Number.isFinite(Date.parse(v)) ? v.slice(0, 32) : '',
-    fill = (row, t, o) => t(row, o); // le cadre remplace {n} et accorde les marques « (s) » d'après le nombre
+    fill = (row, t, o) => t(row, o); // le cadre remplace {n} et accorde les marques « (s) » d'après le nombre
 
   /** Ce que la réponse du lanceur dit de l'envoi et de la réception ; null sans dépôt (rien à dire). L'âge se compte depuis le dernier envoi réussi (lastPush, ou le dernier
    *  passage s'il a poussé), à défaut depuis le dernier passage : un envoi dont la date est inconnue n'allume que si plus aucun passage n'a eu lieu depuis plus de 24 h. */
@@ -111,7 +111,9 @@
     };
   }
   /** Le jour et l'heure dits dans la langue de `t` (FrameDayText.moment), le jour seul pour « depuis le … ». */
-  const moment = (iso, t) => window.FrameDayText.moment(iso, t),
+  const moment = (iso, t) => window.FrameDayText.moment(iso, t, {
+      glue: true
+    }),
     day = (iso, t) => window.FrameDayText.date(iso, t);
   /** La phrase du signal global : l'envoi en retard d'abord, puis la réception ; '' quand rien n'est en retard. */
   function line(late, t) {
@@ -126,7 +128,7 @@
     });
     return late?.behindStale ? behindLine(late, t) : '';
   }
-  /** « 4 modifications reçues d'un autre appareil, pas encore reprises : voir Synchronisation. » */
+  /** « 4 modifications reçues d'un autre appareil, pas encore reprises. » */
   const behindLine = (late, t) => fill(late.behind === 1 ? T.recvOne : T.recvMany, t, {
     n: late.behind
   });
