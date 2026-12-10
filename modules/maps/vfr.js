@@ -38,7 +38,9 @@ import {
 } from './coverage.js';
 import {
   drawCircuits,
-  circuitLine
+  circuitLine,
+  tracesOf,
+  circuitsOf
 } from './circuits.js';
 import {
   hideTips,
@@ -242,6 +244,18 @@ const seqsOf = v => [...new Map((v?.routes || []).map(r => [`${r.key || ''}|${r.
 const pagesOf = r => Array.isArray(r.pages) ? r.pages : r.page ? [r.page] : [];
 /** Points de report de la compilation (sans le point de référence du terrain ni les sommets de tracé de l'analyse). */
 const reportOf = v => (v?.points || []).filter(p => !p.role || p.role === 'reporting_point');
+/** SOG-0889 (a), l'ergonome (10/12) : l'avertissement et l'étiquette parlent de CE QUI EST DESSINÉ. 'extracted' : un élément extrait est montré (séquence, point ou sommet de la compilation VAC, son état, ses notes,
+ *  ou le tour du fichier d'extraction) : la phrase entière et « VAC, à vérifier », même à côté d'un tracé relu (le plus prudent l'emporte) ; 'read' : seuls des tracés relus sont montrés : « La carte VAC fait foi. »
+ *  et « VAC, relu » ; '' : rien d'extrait ni de relu (ou la compilation pas encore lue) : ni l'une ni l'autre. */
+function vacTone(icao, v) {
+  if (v === undefined) return ''; // la compilation n'est pas encore lue : on ne dit rien plutôt qu'« relu » un instant, puis « à vérifier »
+  const A = v?.analysis || {},
+    read = tracesOf(icao).length > 0;
+  if (v && (seqsOf(v).length || reportOf(v).length || (v.points || []).some(p => p.role === 'intermediate_waypoint') || TX.vfrStatus[A
+      .status] || A.notes?.length || v.notes?.length) || !read &&
+    circuitsOf(icao).length) return 'extracted';
+  return read ? 'read' : '';
+}
 /** Points de report d'un terrain à montrer, une ligne par code (sans casse ni espaces) : ceux de la base, puis ceux des
  *  VAC qui n'y sont pas ; chacun avec ses restrictions lues dans les VAC. [{ id, code, name, lat, lon, restrictions,
  *  vacNm }]. « Bug LFQN. Points de report VFR doublonnés » (25 octobre 2026) : la base SIA publiait chaque point deux fois
@@ -436,7 +450,7 @@ function showAdCard(icao) {
   if (base === undefined || v === undefined) body = '<p class="f-muted">…</p>';
   else {
     body = pts.length ? `<div><b>${esc(tt(TX.vfrPoints, { n: pts.length }))}</b>${heli ? ` <span class="f-muted">${esc(tt(TX.vfrLegend))}</span>` : ''}</div><ul class="mp-vfr-pts">${pts.map(p => `<li${p.id === c.focus ? ' class="mp-vfr-focus"' : ''}>${dot(p)}<b style="color:${MapsRender.vrpColor(p.id)}">${esc(p.code)}</b> ${esc(p.name)}${p.vacNm ? ` <span class="f-muted">(${esc(tt(TX.vfrVacOff, { n: nmTxt(p.vacNm) }))})</span>` : ''}${p.restrictions.length ? ` <span class="mp-vfr-warn">(${esc(p.restrictions.join(' ; '))})</span>` : ''}</li>`).join('')}</ul>` : `<p class="f-muted">${esc(tt(TX.vfrNone))}</p>`;
-    if (!v) body += `<p class="f-muted">${esc(tt(TX.vfrNoVac))}</p>`;
+    if (!v) body += `<p class="f-muted">${esc(tt(TX.vfrNoVac))}</p>${vacTone(icao, v) === 'read' ? `<p class="mp-vfr-warn">${esc(tt(TX.vfrLabelRead))}</p>` : ''}`;
     else {
       const pages = ps => ps.length > 1 ? ` <span class="f-muted">(${esc(tt(TX.vfrPages, { p: ps.join(', ') }))})</span>` : page(ps[0]),
         seqs = seqsOf(v),
@@ -463,7 +477,8 @@ function showAdCard(icao) {
         manual = (v.points || []).filter(p => p.role === 'intermediate_waypoint'),
         accs = manual.map(p => p.accuracyM).filter(Number.isFinite),
         man = manual.length ? `<p class="f-muted">${esc(accs.length === manual.length ? tt(TX.vfrAccuracy, { n: manual.length, m: Math.max(...accs) }) : tt(TX.vfrManual, { n: manual.length }))}</p>` : '';
-      body += `<p class="mp-vfr-warn">${esc(tt(TX.vfrLabel))}</p>${st ? `<p><b>${esc(tt(st, { s: tt(TX.vfrScope[A.scope] || TX.vfrScope.partial) }))}</b></p>` : ''}${A.notes?.length ? `<ul class="mp-vfr-seq">${A.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}${seqs.length ? `<div><b>${esc(tt(TX.vfrSeqCount, { r: seqs.length }))}</b>${part ? ` <span class="f-muted">${esc(tt(TX.vfrPart))}</span>` : ''}</div><ul class="mp-vfr-seq">${seqs.map(item).join('')}</ul>` : ''}${man}${v.notes?.length ? `<div><b>${esc(tt(TX.vfrNotes))}</b></div>${v.notes.map(n => `<details class="mp-vfr-note"><summary>${esc(n.title || tt(TX.vfrPage, { p: n.page }))}${page(n.page)}</summary><div>${esc(n.text)}</div></details>`).join('')}` : ''}`;
+      const tone = vacTone(icao, v);
+      body += `${tone ? `<p class="mp-vfr-warn">${esc(tt(tone === 'read' ? TX.vfrLabelRead : TX.vfrLabel))}</p>` : ''}${st ? `<p><b>${esc(tt(st, { s: tt(TX.vfrScope[A.scope] || TX.vfrScope.partial) }))}</b></p>` : ''}${A.notes?.length ? `<ul class="mp-vfr-seq">${A.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}${seqs.length ? `<div><b>${esc(tt(TX.vfrSeqCount, { r: seqs.length }))}</b>${part ? ` <span class="f-muted">${esc(tt(TX.vfrPart))}</span>` : ''}</div><ul class="mp-vfr-seq">${seqs.map(item).join('')}</ul>` : ''}${man}${v.notes?.length ? `<div><b>${esc(tt(TX.vfrNotes))}</b></div>${v.notes.map(n => `<details class="mp-vfr-note"><summary>${esc(n.title || tt(TX.vfrPage, { p: n.page }))}${page(n.page)}</summary><div>${esc(n.text)}</div></details>`).join('')}` : ''}`;
     }
   }
   // piste et procédures choisies dans Carburant pour ce terrain (départ ou arrivée du vol), avec « Changer » ; la Carte ne les écrit jamais
@@ -496,7 +511,7 @@ function vfrShown() {
 }
 /** Surbrillance des terrains montrés : séquences et tracés VAC en tirets (sarcelle), sommets manuels en petits points,
  *  points de report cerclés et nommés (avions en noir, hélicoptères en vert ; usage restreint : cercle tireté),
- *  « VAC, à vérifier » près du terrain quand la compilation est là. */
+ *  « VAC, à vérifier » près du terrain quand un élément extrait est montré, « VAC, relu » quand seuls des tracés relus le sont (vacTone). */
 export function drawVfr(ctx, toC) {
   const ads = vfrShown();
   S.vfrHits = [];
@@ -581,10 +596,11 @@ export function drawVfr(ctx, toC) {
         icao
       });
     }
-    const ad = v && adPos(icao);
+    const tone = vacTone(icao, v),
+      ad = tone && adPos(icao);
     if (ad) {
       const q = toC(ad.lat, ad.lon),
-        t = tt(TX.vfrMap);
+        t = tt(tone === 'read' ? TX.vfrMapRead : TX.vfrMap);
       ctx.font = 'italic 600 10px Arial,sans-serif';
       ctx.strokeStyle = S.theme.bg;
       ctx.lineWidth = 3;

@@ -101,6 +101,8 @@ export function loadCircuits() {
     S.circuitsWhy = 'failed'; // SOG-0855 : le travail du lanceur en échec (relancé à la prochaine ouverture de la Carte)
   });
 }
+const numT = (v, lo, hi) => typeof v === 'number' && num(v, lo,
+  hi); // une vraie valeur numérique : null, '', [] et true passeraient pour 0 par Number.isFinite(+v)
 /** SOG-0889 (a) : la réponse d'aerodb.vacTraces(), nettoyée (AeroDB l'a déjà revalidée : ici une seconde garde, la Carte ne dessine jamais ce qu'elle n'a pas borné) :
  *  { state, items: [{ id, kind, aircraft, runways, hand: 'left' | 'right' | '', altitude: { ft, ref: 'AMSL' } | null, height: { ft, ref: 'AAL' } | null, segments: [[{ lat, lon }]],
  *  arrows: [{ lat, lon, az }] }] } ; hors de `ok` ou sans tracé utilisable : aucun item. */
@@ -114,7 +116,7 @@ export function tracesSanitize(r) {
       const segments = [];
       for (const sg of t.segments.slice(0, 32)) {
         if (!Array.isArray(sg) || sg.length < 2 || (n += sg.length) > 2000) break;
-        const pts = sg.filter(q => Array.isArray(q) && num(q[1], -90, 90) && num(q[0], -180, 180)).map(q => ({
+        const pts = sg.filter(q => Array.isArray(q) && numT(q[1], -90, 90) && numT(q[0], -180, 180)).map(q => ({
           lat: +q[1],
           lon: +q[0]
         }));
@@ -127,18 +129,19 @@ export function tracesSanitize(r) {
         aircraft: t.aircraft === 'rotary' ? 'rotary' : 'fixed',
         runways: (Array.isArray(t.runways) ? t.runways : []).slice(0, 8).map(x => clean(x, 4)).filter(x => /^[0-9]{2}[LRC]?$/.test(x)),
         hand: t.hand === 'MG' ? 'left' : t.hand === 'MD' ? 'right' : '',
-        altitude: Number.isInteger(t.altitudeFt) && num(t.altitudeFt, 0, 60000) ? {
+        altitude: Number.isInteger(t.altitudeFt) && numT(t.altitudeFt, 0, 60000) ? {
           ft: t.altitudeFt,
           ref: 'AMSL'
         } : null,
-        height: Number.isInteger(t.heightFt) && num(t.heightFt, 0, 60000) ? {
+        height: Number.isInteger(t.heightFt) && numT(t.heightFt, 0, 60000) ? {
           ft: t.heightFt,
           ref: 'AAL'
         } : null,
         segments,
-        arrows: (Array.isArray(t.arrows) ? t.arrows : []).slice(0, 64).filter(a => Array.isArray(a?.at) && num(a.at[1], -90, 90) && num(
-          a.at[0], -180,
-          180) && num(a.azimuth, 0, 360)).map(a => ({
+        arrows: (Array.isArray(t.arrows) ? t.arrows : []).slice(0, 64).filter(a => Array.isArray(a?.at) && numT(a.at[1], -90, 90) &&
+          numT(
+            a.at[0], -180,
+            180) && numT(a.azimuth, 0, 360)).map(a => ({
           lat: +a.at[1],
           lon: +a.at[0],
           az: +a.azimuth

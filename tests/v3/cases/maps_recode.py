@@ -14911,3 +14911,85 @@ def d396(c):
     got = c.js(card, 'LFXA')
     c.eq([g[0] for g in got], ['extracted'], 'a lost answer: the extraction file speaks, no error in the page', what=str(got))
     c.check_errors()
+
+
+_D397_RULE = ('SOG-0889 (a) (the ergonomist, 10 Dec: « l’avertissement parle de CE QUI EST DESSINÉ ») : only reviewed traces shown: « La carte VAC fait foi. » and the tag « VAC, relu » '
+              '(« relu » beside « à vérifier » contradict each other); something extracted shown too: the whole sentence and « VAC, à vérifier » (the more cautious wins); nothing extracted nor '
+              'reviewed: neither. Invented AeroDB answers; the compiled VAC of LFRS is invented too')
+_D397_VAC_POINT = {'code': 'ZZ', 'vrp': None, 'lat': 47.2, 'lon': -1.55, 'role': 'reporting_point', 'origin': 'published', 'page': 1, 'text': '', 'restrictions': []}
+
+
+def _d397(c, reviewed, compiled):
+    """The Map at 390 with the card of LFRS pinned; returns the warning sentences of the card and the tags drawn on the map."""
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('maps', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    la, lo = 47.1569, -1.6078
+    rv = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id': 'LFRS:circuit:p1:C1', 'kind': 'circuit', 'aircraft': 'fixed', 'runways': ['03'], 'hand': 'MD', 'altitudeFt': 1000,
+          'heightFt': None, 'page': 1, 'segments': [[[lo - .03, la - .02], [lo + .03, la - .02], [lo + .03, la + .02]]], 'arrows': []}]} if reviewed else {'state': 'none'}
+    c.js("""async ([rv, v]) => { const S = window.__mp.S;
+      S.ctx.aerodb.vfrRoutes = async icao => icao === 'LFRS' ? v : null; S.ctx.aerodb.vacTraces = async icao => icao === 'LFRS' ? rv : { state: 'none' };
+      S.vfr = new Map(); S.traces = null; S.circuitsState = 'done'; S.circuits = null; return true }""", [rv, compiled])
+    c.js(_DCT_HOOK)
+    c.js("""async ([la, lo]) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFRS', name: 'Nantes Atlantique', lat: la, lon: lo }); window.__mpMap.jumpTo({ center: [lo, la], zoom: 11.3 }); return true }""", [la, lo])
+    c.wait(2500)
+    return c.js("""() => ({ warn: [...document.querySelectorAll('.mp-vfr-warn')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()),
+      tags: [...new Set(window.__tx.filter(t => t.startsWith('VAC, ')))], lines: [...document.querySelectorAll('.mp-vfr-circ')].map(e => e.dataset.circuit) })""")
+
+
+@case('D397', 'SOG-0889 (a), the warning of the card and the tag of the Map speak of what is drawn — form 1: only reviewed traces shown for the aerodrome: « La carte VAC fait foi. » and « VAC, relu » '
+      '(never « Extrait des cartes VAC, à vérifier » beside « relu »)', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False, rule=_D397_RULE)
+def d397(c):
+    r = _d397(c, True, {'routes': [], 'points': [], 'analysis': {}})
+    c.eq(r['lines'], ['read'], 'the reviewed trace is on the card', what=str(r))
+    c.eq(r['warn'], ['La carte VAC fait foi.'], 'only reviewed traces: the warning is « La carte VAC fait foi. » (red before: the whole « Extrait des cartes VAC, à vérifier … »)', what=str(r))
+    c.eq(r['tags'], ['VAC, relu'], 'the tag on the Map is « VAC, relu » (red before: « VAC, à vérifier »)', what=str(r))
+    c.check_errors()
+
+
+@case('D398', 'SOG-0889 (a), the warning of the card and the tag of the Map speak of what is drawn — form 2: something extracted is shown too (a point of the compiled VAC) beside the reviewed trace: '
+      'the whole sentence and « VAC, à vérifier » stay (the more cautious wins)', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False, rule=_D397_RULE)
+def d398(c):
+    r = _d397(c, True, {'routes': [], 'points': [_D397_VAC_POINT], 'analysis': {}})
+    c.eq(r['lines'], ['read'], 'the reviewed trace is on the card', what=str(r))
+    c.eq(len(r['warn']), 1, 'one warning', what=str(r))
+    c.ok(r['warn'][0].startswith('Extrait des cartes VAC, à vérifier') and r['warn'][0].endswith('la carte VAC fait foi.'), r['warn'], 'the whole existing sentence stays')
+    c.eq(r['tags'], ['VAC, à vérifier'], 'the tag stays « VAC, à vérifier » (never « relu » beside an extracted element)', what=str(r))
+    c.check_errors()
+
+
+@case('D399', 'SOG-0889 (a), the warning of the card and the tag of the Map speak of what is drawn — form 3: nothing extracted and nothing reviewed (the compiled VAC is empty, no reviewed trace): '
+      'neither the sentence nor the tag', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False, rule=_D397_RULE)
+def d399(c):
+    r = _d397(c, False, {'routes': [], 'points': [], 'analysis': {}})
+    c.eq(r['warn'], [], 'nothing drawn: no warning sentence (red before: « Extrait des cartes VAC, à vérifier … » about nothing)', what=str(r))
+    c.eq(r['tags'], [], 'nothing drawn: no tag on the Map (red before: « VAC, à vérifier »)', what=str(r))
+    c.check_errors()
+
+
+@case('D400', 'SOG-0889 (a), the second guard of the Map: a reviewed trace whose number is not a number (null, « », [], true) is not drawn at 0 — a point, an azimuth, an altitude or a height '
+      'that is not a finite number leaves its sub-path, its arrow or its value aside', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='SOG-0889 (a), Sécurisation 10 Dec: `num()` tests `Number.isFinite(+v)`, for which null, «  », [] and true are 0 — a null point would be drawn at 0,0 and a null azimuth would give an arrow at '
+      '0°; AeroDB refuses them in acceptTraces, the Map’s guard must hold on its own')
+def d400(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('maps', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    r = c.js("""async () => { const C = await import('/modules/maps/circuits.js'), bad = [null, '', [], true, '1', {}];
+      const t = (segs, arrows, alt = null, hgt = null) => ({ id: 'T', kind: 'circuit', aircraft: 'fixed', runways: [], hand: null, altitudeFt: alt, heightFt: hgt, page: 1, segments: segs, arrows });
+      const one = x => C.tracesSanitize({ state: 'ok', traces: [x] }).items[0];
+      const good = [[2, 48], [2.1, 48]];
+      return { pts: bad.map(b => !!one(t([[[b, 48], [2.1, 48]]], []))), lats: bad.map(b => !!one(t([[[2, b], [2.1, 48]]], []))), arrows: bad.map(b => one(t([good], [{ at: [2, 48], azimuth: b }, { at: [b, 48], azimuth: 10 }])).arrows.length),
+        ok: one(t([good], [{ at: [2, 48], azimuth: 0 }], 1600, 1000)) } }""")
+    c.eq(r['pts'], [False] * 6, 'a longitude that is not a number: the sub-path is left aside (the trace has no other: no trace), never drawn at 0', what=str(r))
+    c.eq(r['lats'], [False] * 6, 'a latitude that is not a number: the same', what=str(r))
+    c.eq(r['arrows'], [0] * 6, 'an azimuth or a position of arrow that is not a number: no arrow, never one at 0°', what=str(r))
+    c.eq([len(r['ok']['segments']), len(r['ok']['arrows']), r['ok']['altitude'], r['ok']['height']], [1, 1, {'ft': 1600, 'ref': 'AMSL'}, {'ft': 1000, 'ref': 'AAL'}], 'a true number (0 included for the azimuth) is kept', what=str(r))
+    c.check_errors()
