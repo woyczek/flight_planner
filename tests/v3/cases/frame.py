@@ -17701,7 +17701,8 @@ def a498(c):
         c.until("!!document.querySelector('[data-loadfail]')", timeout=60000, what='the card of the failure')
         c.until("document.querySelector('[data-loadfail] pre').textContent.includes('files:')", timeout=10000, what='the details name the file')
         sentence = DEP.replace('{f}', '/modules/fuel/aids.js').replace('{a}', answer)
-        c.ok(sentence in norm(c.text('[data-loadfail] > p')), c.text('[data-loadfail] > p'), f'the sentence names the dependency that fails, not only the head module ({answer})')
+        c.eq(norm(c.text('[data-loadfail] [data-dep]')), norm(sentence), f'the file at fault is named on its own line, secondary ({answer})', what='dep line')
+        c.eq(c.js("() => { const p = document.querySelector('[data-loadfail] > p'); return [p.hasAttribute('data-dep'), p.textContent.includes('aids.js'), p.nextElementSibling?.hasAttribute('data-dep'), p.nextElementSibling?.classList.contains('f-muted')] }"), [False, False, True, True], 'the main sentence stays the card’s own (no file in it); the line comes right under it, muted', what='main sentence apart')
         c.ok(f'files: /modules/fuel/aids.js → {answer}' in c.js("document.querySelector('[data-loadfail] pre').textContent"), None, 'the details carry the same file and its answer')
         c.ok('modules/fuel/module.js' in c.js("document.querySelector('[data-loadfail] pre').textContent"), None, 'the head module stays in the details (requested)')
     c.shot(f'A498_{c.width}_{c.lang}_carte_de_chargement_nomme_le_fichier.png')  # the errors of the page are the failure under test: no check_errors, as A399
