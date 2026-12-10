@@ -1810,6 +1810,25 @@ p.f-back {
   color: var(--sog-bg);
   box-shadow: var(--sog-shadow)
 }
+/* SOG-0886 (l'ergonome) : à l'ordinateur, menu à gauche, la pile se range en haut à droite sous l'en-tête (12 px de marge, 360 px au plus) : la note la plus récente en haut, « +n » dessous, un long texte
+   passe à la ligne ; jamais au milieu de la page ni sur les boutons du bas. Un téléphone (même en paysage, html.f-land) ne change pas : bas de l'écran */
+@media (min-width: 761px) {
+  html:not(.f-land) .f-notes {
+    top: calc(var(--f-head-h) + 12px);
+    right: 12px;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    display: flex;
+    flex-direction: column-reverse;
+    width: min(360px, calc(100vw - 24px))
+  }
+  html:not(.f-land) .f-note span,
+  html:not(.f-land) .f-note button[data-tap] {
+    min-width: 0;
+    overflow-wrap: anywhere
+  }
+}
 /* SOG-0605 : une note qui vient d'apparaître laisse passer les touchers (data-fresh, retiré par app.js après NOTE_ARM_MS) ; ses boutons répondent ensuite.
    Le conteneur ne prend jamais un toucher à la place de ce qu'il porte : seules les notes (armées) le prennent */
 .f-notes {
@@ -1824,6 +1843,8 @@ p.f-back {
 /* SOG-0886 : la pastille « +n » au bout d'une pile pleine (trois notes), sur un écran ; jamais sur un téléphone (une note à la fois) */
 .f-notes-more {
   justify-self: end;
+  align-self: flex-end;
+  order: -1;
   padding: 2px 12px;
   border-radius: var(--sog-radius);
   background: var(--sog-fg);
