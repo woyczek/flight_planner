@@ -81,6 +81,14 @@
     ],
     zones: ['Bases aéronautiques', 'Aeronautical bases', 'Luftfahrtdaten', 'Bases aeronáuticas'],
     storage: ['Stockage du navigateur', 'Browser storage', 'Browser-Speicher', 'Almacenamiento del navegador'],
+    // les unités de taille : UNE seule, binaire (Kio, Mio, Gio ; KiB, MiB, GiB), pour tout le cadre (l'ergonome, 10 déc. 2026)
+    sizeUnits: [
+      ['o', 'B', 'B', 'B'],
+      ['Kio', 'KiB', 'KiB', 'KiB'],
+      ['Mio', 'MiB', 'MiB', 'MiB'],
+      ['Gio', 'GiB', 'GiB', 'GiB'],
+      ['Tio', 'TiB', 'TiB', 'TiB']
+    ],
     erase: ['Effacer', 'Erase', 'Löschen', 'Borrar'],
     // de launcher.js
     lanConsole: ['code de console', 'console code', 'Konsolencode', 'código de consola'],
@@ -295,6 +303,13 @@
     }
   };
 
+  /** LA fonction qui écrit une taille (Réglages) : en unités binaires, une espace insécable entre le nombre et l'unité (« 1,3 Gio », jamais « 10,7 » à la fin d'une ligne et « Go » à la suivante),
+   *  une décimale au-dessus de l'octet et du Kio ; `t` : la traduction du cadre, `lang` : sa langue. */
+  function size(n, t, lang) {
+    const k = n < 2 ** 10 ? 0 : n < 2 ** 20 ? 1 : n < 2 ** 30 ? 2 : n < 2 ** 40 ? 3 : 4,
+      v = n / 2 ** (10 * k);
+    return `${v.toLocaleString(lang, { maximumFractionDigits: k > 1 ? 1 : 0 })}\u00a0${t(T.sizeUnits[k])}`;
+  }
   window.SogSettingsKit = {
     teReady,
     recordOwn,
@@ -319,6 +334,7 @@
     holdTouched,
     restoreTouched,
     savedLang,
-    saveLang
+    saveLang,
+    size
   };
 })();

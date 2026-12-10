@@ -551,21 +551,8 @@
     ],
   });
 
-  /** Taille lisible (Ko, Mo, Go). */
-  // unités de taille, par langue (octet, kilo, méga, giga)
-  const UNITS = [
-    ['o', 'B', 'B', 'B'],
-    ['Ko', 'KB', 'KB', 'KB'],
-    ['Mo', 'MB', 'MB', 'MB'],
-    ['Go', 'GB', 'GB', 'GB']
-  ];
-  /** Taille lisible dans la langue de l'appli (t : textes du cadre). */
-  const bytes = (n, t) => {
-    if (!Number.isFinite(n)) return '?';
-    const k = n < 1e3 ? 0 : n < 1e6 ? 1 : n < 1e9 ? 2 : 3,
-      v = n / 10 ** (3 * k);
-    return `${v.toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: k > 1 ? 1 : 0 })} ${t(UNITS[k])}`;
-  };
+  /** Taille lisible dans la langue de l'appli (t : textes du cadre, lang : sa langue) : la fonction du cadre (kit.js size) ; '?' sans nombre. */
+  const bytes = (n, t, lang) => Number.isFinite(n) ? window.SogSettingsKit.size(n, t, lang) : '?';
 
   /** Lecture JSON d'une clé de localStorage ; null si absente ou illisible. */
   const lsJson = k => {
@@ -785,8 +772,9 @@
       }) : ''
     }) : t(T.zonesNone);
     const est = await navigator.storage?.estimate?.().catch(() => null);
-    if (dl) dl.innerHTML = `<dt>${esc(t(T.zones))}</dt><dd>${esc(zones)}</dd><dt>${esc(t(T.storage))}</dt><dd>${esc(est ? t(T.storageState, { u: bytes(est.usage, t), q: bytes(est.quota, t) }) : t(T.unknown))}</dd>`;
+    if (dl) dl.innerHTML = `<dt>${esc(t(T.zones))}</dt><dd>${esc(zones)}</dd><dt>${esc(t(T.storage))}</dt><dd>${esc(est ? t(T.storageState, { u: bytes(est.usage, t, c.lang), q: bytes(est.quota, t, c.lang) }) : t(T.unknown))}</dd>`;
     paintZones(env);
+    P.space?.paint(env).catch(() => {}); // la ligne « Sur le poste (lanceur) » (SOG-0903) : avec un lanceur, sans attendre sa lecture
     await P.diagnostic.live(env, est); // diagnostic du cadre, lisible et à copier
   }
 

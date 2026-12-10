@@ -125,6 +125,13 @@ export const BEFORE_MAX_MS = 4000;
 export const readOnlyJob = (route, body) => route === 'regen/job' && !!body && typeof body === 'object' && READ_ONLY_JOBS.has(`${body.set}/${body.verb}`);
 
 /** Client du lanceur servi à root ({ host, data, dataGit, lan } pour info), par fetch (celui de la page par défaut). */
+/** Les travaux du lanceur de CE poste (la route regen/job, sous l'identité `who` du pilote) : null sans client ni lanceur, et depuis un appareil appairé (`info.lan`). */
+export const jobsFor = (client, info, who) => client && info && !info.lan ? client.forModule({
+  routes: ['regen/job']
+}, {
+  author: () => who || ''
+}) : null;
+
 export function launcherClient({
   root,
   info = null,

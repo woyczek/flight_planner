@@ -18010,3 +18010,88 @@ def a505(c):
     c.until("window.__taps.length === 2", timeout=5000, what='Enter ran the function')
     c.eq([c.js('window.__taps'), c.count('#fNotes .f-note[data-key=inv-b]')], [['a', 'b'], 0], 'Enter on the text: the function ran and the note is gone (the action did not run)', what='keyboard')
     c.check_errors()
+
+
+@case('A506', 'Settings › Offline data: with a launcher on the workstation a read-only line says « On this workstation (launcher): 1.3 GiB, of which 212 MiB of charts kept » (SOG-0903, line B): the total is data/local/ plus the kept charts, in binary units (the same function writes the browser storage line of the card, with a no-break space between the number and the unit), four languages; no button; a measure cut by the launcher says « at least »; no line without a launcher, with a refusal or with an answer out of shape; a folder name in the answer is never shown',
+      'A', langs4=True, designs=('standard',), screens=True, phone=True, night=True, tags=('settings',),
+      rule='SOG-0903 (line B, the ergonomist 10 Dec 2026): the verb base/space (read only, parallel) already tells the size of data/local/ by folder and of the kept charts; the screen says it in one line, only with a launcher on this workstation; the answer of the launcher is an untrusted input (three numbers read, bounded; the folder names are never read)')
+def a506(c):
+    lang = c.lang
+    idx = ['fr', 'en', 'de', 'es'].index(lang)
+    TT = lambda k: norm(tx('frame/settings/space.js', k, lang, after='Object.assign(T, {'))
+    st = {'res': None, 'posts': [], 'detect': True, 'job': 0, 'views': {}}
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+
+    def handler(route):
+        req = route.request
+        u = urllib.parse.urlparse(req.url)
+        code, body = 200, {}
+        if u.path.endswith('/__setup/status'):
+            code, body = (200, status) if st['detect'] else (404, {})
+        elif u.path.endswith('/__setup/regen/job'):
+            if req.method == 'POST':
+                post = json.loads(req.post_data or '{}')
+                st['posts'].append(post)
+                st['job'] += 1
+                jid = f"j{st['job']}"
+                st['views'][jid] = {'id': jid, 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': st['res'], 'zones': {}, 'set': 'base', 'verb': 'space', 'args': post.get('args')}
+                body = {'job': jid}
+            elif 'id=' in u.query:
+                body = st['views'].get(urllib.parse.parse_qs(u.query)['id'][0], {})
+        route.fulfill(status=code, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    MIB = 2 ** 20
+    GIB = 2 ** 30
+    charts = 212 * MIB
+    hostile = '<img src=x onerror="window.__space_owned=1">'
+    good = {'ok': True, 'local': {'bytes': int(1.3 * GIB) - charts, 'files': 4200, 'partial': False},
+            'folders': {'Invented-a': 700 * MIB, hostile: 400 * MIB}, 'charts': {'bytes': charts, 'count': 31, 'mio': 500}}
+    dec = ',' if lang != 'en' else '.'
+    unit = ['Gio', 'GiB', 'GiB', 'GiB'][idx]
+    mio = ['Mio', 'MiB', 'MiB', 'MiB'][idx]
+    nb = ' '            # norm() reads the no-break space of the line as a space
+
+    def opened(res, detect=True):
+        st['res'], st['detect'], st['posts'] = res, detect, []
+        c.open('settings?offline=1', docs=[['device/level.json', {'level': 1}, 'cache']])
+        c.until("!!document.querySelector('[data-card=\"offline\"] [data-offline]')", timeout=10000, what='the offline data card')
+        c.wait(1500)
+
+    # 1. the line, with a launcher: the numbers of the answer, the way to the page that keeps the charts, no button
+    opened(good)
+    c.until("!!document.querySelector('[data-offline] dd[data-space]')", timeout=10000, what='the line « on this workstation »')
+    want = TT('spaceLine').replace('{a}', f'1{dec}3{nb}{unit}').replace('{c}', f'212{nb}{mio}')
+    c.eq([norm(c.text('[data-offline] dt[data-space]')), norm(c.text('[data-offline] dd[data-space]'))], [TT('spaceTitle'), want],
+         'the line says the total (data/local/ + the kept charts, binary units) and the kept charts, with the title in the language of the run', what='the line')
+    c.eq([st['posts'][-1].get('set'), st['posts'][-1].get('verb'), st['posts'][-1].get('args')], ['base', 'space', {}], 'the page asked the verb base/space, with no argument', what='the verb')
+    c.eq([c.count('[data-offline] dd[data-space] button, [data-offline] dd[data-space] a, [data-offline] dd[data-space] input'), c.js('window.__space_owned || 0')], [0, 0],
+         'the line has no button, no link; a folder name of the answer is neither shown nor run', what='no control')
+    c.eq(c.text('[data-offline]').count('img src'), 0, 'the name of a folder in the answer is never shown', what='no folder name')
+    # one system of units and a no-break space between the number and the unit, in the line of the browser storage as in the new one (one function of the frame writes a size)
+    raw = c.js("[...document.querySelectorAll('[data-offline] dd')].map(d => d.textContent)")
+    storage, space = raw[1], raw[-1]
+    sizes = lambda text: re.findall('([0-9])(.)(Gio|Mio|Kio|Tio|GiB|MiB|KiB|TiB|o|B|Go|Mo|Ko|GB|MB|KB)(?![A-Za-z])', text)
+    ok_size = lambda text, n: len(sizes(text)) == n and all(sep == chr(0xa0) and u not in ('Go', 'Mo', 'Ko', 'GB', 'MB', 'KB') for _, sep, u in sizes(text))
+    c.ok(ok_size(storage, 2), storage, 'the browser storage line: two sizes, in the binary units, a no-break space between each number and its unit')
+    c.ok(ok_size(space, 2), space, 'the new line: two sizes, in the binary units, a no-break space between each number and its unit')
+    c.shot(f'A506_{c.width}_{lang}_ligne_sur_le_poste.png')
+    # 2. a measure cut by the launcher is a minimum; no kept chart says so
+    cut = {**good, 'local': {**good['local'], 'partial': True}}
+    opened(cut)
+    c.until("!!document.querySelector('[data-offline] dd[data-space]')", timeout=10000, what='the line, cut measure')
+    c.eq(norm(c.text('[data-offline] dd[data-space]')), TT('spaceLine').replace('{a}', TT('spaceAtLeast').replace('{a}', f'1{dec}3{nb}{unit}')).replace('{c}', f'212{nb}{mio}'),
+         'a measure cut by the launcher says « at least »', what='cut measure')
+    none = {**good, 'charts': {'bytes': 0, 'count': 0, 'mio': 500}}
+    opened(none)
+    c.until("!!document.querySelector('[data-offline] dd[data-space]')", timeout=10000, what='the line, no chart')
+    c.eq(norm(c.text('[data-offline] dd[data-space]')), TT('spaceNone').replace('{a}', f'{(int(1.3 * GIB) - charts) / GIB:.1f}'.replace('.', dec) + f'{nb}{unit}'),
+         'no kept chart: the line says so (no « 0 MiB »)', what='no chart')
+    # 3. no line: no launcher, a refusal, an answer out of shape or hostile numbers
+    for what, res, det in (('no launcher', good, False), ('refused', {'ok': False, 'reason': 'busy'}, True), ('no local', {'ok': True, 'charts': {'bytes': 1}}, True),
+                           ('negative', {**good, 'charts': {'bytes': -5, 'count': 1, 'mio': 500}}, True), ('text', {**good, 'local': {'bytes': '9', 'files': 1, 'partial': False}}, True),
+                           ('not an object', 'ok', True)):
+        opened(res, det)
+        c.eq(c.count('[data-offline] [data-space]'), 0, f'{what}: no line', what=what)
+        if not det:
+            c.eq(len(st['posts']), 0, 'no launcher: the page asks nothing', what='no ask')
+    c.check_errors()
