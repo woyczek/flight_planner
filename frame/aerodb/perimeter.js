@@ -82,6 +82,46 @@
       box: [w, s, e, n]
     } : null;
   }
+  /** One vertical limit of the SIA read in feet — the SAME rule as `SiaAero.limitRead` of the Map (shared/carto/aero_symbols.js; a case compares the two on a table of texts): « 800 ASFC »,
+   *  « 1500 ft AMSL », « FL 065 », « 2500 M », « SFC », « UNL », in any case. → { ft, rel, unl, ok }: `ft` as written (the number alone, the relief of an ASFC limit is not added), `rel` counted
+   *  from the ground (ASFC, AGL, AAL, SFC, GND, never with AMSL / MSL), `unl` without limit (UNL, or 66 000 ft and more), `ok` false for an empty or unreadable text (`ft` is then 0 for a floor and Infinity
+   *  for a ceiling: `top` true). The number is read before the word (« ASFC » contains « SFC »: it is not the ground). */
+  function limitRead(text, top) {
+    const t = String(text == null ? '' : text).toUpperCase().trim(),
+      bad = {
+        ft: top ? Infinity : 0,
+        rel: false,
+        unl: false,
+        ok: false
+      };
+    if (!t) return bad;
+    if (/UNL/.test(t)) return {
+      ft: Infinity,
+      rel: false,
+      unl: true,
+      ok: true
+    };
+    const m = /(FL)?\s*(\d+(?:[.,]\d+)?)/.exec(t);
+    if (!m) return /\b(SFC|GND|GROUND|SOL)\b/.test(t) ? {
+      ft: 0,
+      rel: true,
+      unl: false,
+      ok: true
+    } : bad;
+    const n = +m[2].replace(',', '.'),
+      ft = m[1] ? n * 100 : /\d\s*M\b/.test(t) ? n * 3.28084 : n;
+    return {
+      ft,
+      rel: !m[1] && /ASFC|AGL|AAL|GND|\bSFC\b/.test(t) && !/AMSL|\bMSL\b/.test(t),
+      unl: ft >= 66000,
+      ok: true
+    };
+  }
+  /** The two limits of a record of airspace: { lo: limitRead(lower, false), up: limitRead(upper, true) }. */
+  const limitsOf = space => Object.freeze({
+    lo: limitRead(space?.lower, false),
+    up: limitRead(space?.upper, true)
+  });
   const CENTRE = /^([A-Z]{4})(?:_[A-Z0-9]+)*_(?:CTR|FSS)$/;
   /** The 4 letters of a centre call sign (« LFFF_CTR », « LFFF_N_CTR »), or null. */
   const centreCode = cs => CENTRE.exec(String(cs ?? '').trim().toUpperCase())?.[1] || null;
@@ -112,7 +152,8 @@
   /** The two functions bound to a service of aerodb (`aerodb.perimeter()` gives them; `api` is the service: aerodromes(q), airspaces(q)).
    *  perimeterOf(icao) → { ok: true, icao, ctr, tma, why } | { ok: false, reason: 'icao' | 'unknown' }: `ctr` / `tma` = { family, parts: [record…] } (the records as published, sorted by name, numbers read as numbers; to be read, never modified) or null,
    *  `why.ctr` / `why.tma` = 'none' | 'ambiguous' when null. The parts of a family are looked for by widening the box of those found (0.5° a round, 4 rounds at most) until none is added. Frozen.
-   *  firOfCentre('LFFF_CTR') → { ok: true, code, fir } | { ok: false, code, reason: 'not-a-centre' | 'none' | 'several' }; France only (LF…): the other countries are lot 2. */
+   *  firOfCentre('LFFF_CTR') → { ok: true, code, fir } | { ok: false, code, reason: 'not-a-centre' | 'none' | 'several' }; France only (LF…): the other countries are lot 2.
+   *  limitRead(text, top) → { ft, rel, unl, ok } and limitsOf(record) → { lo, up }: the vertical limits in feet (see above), for the frame, which does not load the Map's reader. */
   function bind(api) {
     async function perimeterOf(icao) {
       const k = String(icao ?? '').trim().toUpperCase();
@@ -187,7 +228,9 @@
     }
     return Object.freeze({
       perimeterOf,
-      firOfCentre
+      firOfCentre,
+      limitRead,
+      limitsOf
     });
   }
   window.AeroDBPerimeter = Object.freeze({
@@ -197,6 +240,8 @@
     reach,
     centreCode,
     firOf,
+    limitRead,
+    limitsOf,
     bind
   });
 })();
