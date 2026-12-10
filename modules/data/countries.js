@@ -1906,8 +1906,8 @@ export const CW_STYLE = `
 [data-module="data"] .d-now[data-now=fresh]{border-left-color:var(--sog-ok)}
 [data-module="data"] .d-wz[data-approx]{stroke-dasharray:4 3}
 [data-module="data"] .d-wz[data-grp],[data-module="data"] .d-wz[data-hl],[data-module="data"] .d-wz[data-sel]{stroke:var(--sog-accent);stroke-width:2.6px;stroke-dasharray:none}
-[data-module="data"] .d-wz[data-sel]{fill-opacity:.7}
-[data-module="data"] .d-wz[data-hover]{fill-opacity:1}
+/* le survol allume le pays quelle que soit sa teinte : [data-zone] le met au poids des règles de force [data-tone=ok][data-dn] (SOG-0901) ; la sélection allume son seul contour, sans toucher au remplissage */
+[data-module="data"] .d-wz[data-hover][data-zone]{fill-opacity:1}
 [data-module="data"] .d-wz:focus-visible{stroke:var(--sog-text,currentColor);stroke-width:3px}
 [data-module="data"] .d-sw[data-grp]{background:transparent;border:2px solid var(--sog-accent)}
 [data-module="data"] .d-lgd{display:flex;align-items:center;gap:8px;margin:4px 0 0}

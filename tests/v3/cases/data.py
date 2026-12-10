@@ -17957,3 +17957,42 @@ def l279(c):
     c.until("!document.querySelector('[data-sheet]')", what='the way back closes the sheet')
     c.ok(c.js("(r => r.width > 0 && r.height > 0)(document.querySelector('[data-wmap]').getBoundingClientRect())"), 'the map', 'Q-0028: after the way back the map is there again')
     c.check_errors()
+
+
+@case('L289', "Données (SOG-0901): on the map of the countries, the HOVER lights the country (its fill goes solid) whatever its tint — also when the table of the workstation gives the countries a strength (data-dn, fill-opacity .2 to .8: the rule of the strength was more specific than the rule of the hover and won) — and the SELECTION lights its OUTLINE only (thick accent border, the fill untouched)",
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="SOG-0901 (the user, report SIG-ad3bb9a8f2, desktop, night): « plus d'allumage hover sur les pays sur la page maintenance ; ne s'allume qu'à la sélection, ce qui n'était pas prévu. À la sélection, c'est l'entourage qui s'allumait. » Expected: hover = the country lights; selection = its outline lights. Broken by 18eb204f65 (SOG-0754 lot 2: `.d-wz[data-tone=ok][data-dn=n]` outweighs `.d-wz[data-hover]`)")
+def l289(c):
+    if c.width < 700:   # the hover is the gesture of a mouse (wide screens)
+        return
+    st = _l102_open(c, scope=True, today=_WORLD_DAY)   # the launcher offers base/scope: the table is read, the countries get their strength
+    c.until("document.querySelector('[data-dn-title]')?.dataset.scopeState === 'ready'", timeout=20000, what='the table of the state of the workstation is read')
+    c.until("document.querySelectorAll('[data-wmap] path[data-dn]').length > 0", timeout=6000, what='countries carry a strength (data-dn)')
+    fo = "z => parseFloat(getComputedStyle(document.querySelector(`[data-wmap] path[data-zone=${z}]`)).fillOpacity)"
+    c.js("document.querySelector('[data-wmap]').scrollIntoView({ block: 'center', behavior: 'instant' })")
+    c.wait(300)
+    # a country with a strength and a point of it that is really under the pointer (not hidden by a neighbour, not under the header): its zone and the point
+    spot = c.js("(() => { for (const p of document.querySelectorAll('[data-wmap] path[data-dn]')) { const r = p.getBoundingClientRect(); for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const x = r.x + r.width * i / 8, y = r.y + r.height * j / 8; if (x > 0 && y > 130 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === p) return [p.dataset.zone, x, y] } } return null })()")
+    c.ok(spot, spot, 'a country of the map with a strength, with a point of it under the pointer')
+    zone, pt = spot[0], spot[1:]
+    before = c.js(f"({fo})('{zone}')")
+    c.ok(before < 1, before, f'the country {zone} is NOT solid at rest (its strength tints it)')
+    c.page.mouse.move(*pt)
+    c.until(f"!!document.querySelector('[data-wmap] path[data-zone={zone}][data-hover]')", timeout=3000, what='the hovered country is marked')
+    c.eq(c.js(f"({fo})('{zone}')"), 1.0, 'HOVER: the country lights (its fill goes solid) although its strength tints it at rest', what='hover lights')
+    c.page.mouse.move(2, 2)
+    c.until("!document.querySelector('[data-wmap] [data-hover]')", timeout=3000, what='the hover ends')
+    c.eq(c.js(f"({fo})('{zone}')"), before, 'leaving the country gives back its tint', what='hover ends')
+    # the selection (Shift + click): the OUTLINE lights, the fill is not touched
+    box = pt
+    c.page.keyboard.down('Shift')
+    c.page.mouse.click(*box)
+    c.page.keyboard.up('Shift')
+    c.page.mouse.move(2, 2)
+    c.until(f"!!document.querySelector('[data-wmap] path[data-zone={zone}][data-sel]')", timeout=4000, what='the country is picked')
+    c.until("!document.querySelector('[data-wmap] [data-hover]')", timeout=3000, what='no hover left')
+    sel = c.js(f"(p => {{ const s = getComputedStyle(p); return [parseFloat(s.fillOpacity), parseFloat(s.strokeWidth), s.stroke] }})(document.querySelector('[data-wmap] path[data-zone={zone}]'))")
+    accent = c.js("(() => { const i = document.createElement('i'); i.style.color = 'var(--sog-accent)'; document.body.append(i); const v = getComputedStyle(i).color; i.remove(); return v })()")
+    c.eq([sel[1] >= 2.5, sel[2]], [True, accent], 'SELECTION: the outline lights (thick, the accent)', what='outline')
+    c.eq(sel[0], before, 'SELECTION: the fill is not lit (only the outline)', what='fill untouched')
+    c.check_errors()
