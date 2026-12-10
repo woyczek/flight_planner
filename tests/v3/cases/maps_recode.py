@@ -14010,12 +14010,44 @@ def d349(c):
         c.js("() => { location.hash = '#maps' }")
         c.until("() => !!document.querySelector('[data-module=\"maps\"] .mp-follow [data-follow-toggle]')", timeout=20000, what=f'round trip {i + 1}: the follow-up is back')
         was = c.js("() => !!document.querySelector('.mp-follow .mp-fl-full')")
+        # the reading that makes a red a FACT (SOG-0874, Features: « late », never « absent »): the instant of the touch, whether the node touched is the one in the document, and whether it RECEIVED the click
+        c.js("""() => { const b = document.querySelector('.mp-follow [data-follow-toggle]'); window.__tap = { at: Math.round(performance.now()), inDoc: b.isConnected, got: 0, atGot: null };
+          b.addEventListener('click', () => { window.__tap.got++; window.__tap.atGot = Math.round(performance.now()) }, { once: true, capture: true }) }""")
         c.tap('.mp-follow [data-follow-toggle]')
-        c.until(f"() => !!document.querySelector('.mp-follow .mp-fl-full') === {str(not was).lower()}", timeout=4000, what=f'round trip {i + 1}: the line opens or closes')
+        try:
+            c.until(f"() => !!document.querySelector('.mp-follow .mp-fl-full') === {str(not was).lower()}", timeout=4000, what=f'round trip {i + 1}: the line opens or closes')
+        except Fail as e:
+            tap = c.js("() => ({ ...window.__tap, now: Math.round(performance.now()), toggleNow: !!document.querySelector('.mp-follow [data-follow-toggle]'), maps: document.querySelectorAll('[data-module=\"maps\"]').length })")
+            raise Fail(f'{e} — the touch: {tap} (got = clicks received by the node touched; inDoc = it was in the document)', 'it becomes true') from None
         c.tap('.mp-follow [data-follow-toggle]')
         c.until(f"() => !!document.querySelector('.mp-follow .mp-fl-full') === {str(was).lower()}", timeout=4000, what=f'round trip {i + 1}: and back')
         c.eq(c.js(_FOLLOW_JS)['why'], None, f'round trip {i + 1}: no reason on a flight that follows', what='why')
     c.eq(c.js("() => document.querySelectorAll('[data-module=\"maps\"]').length"), 1, 'one Map in the page after eight round trips', what='mounts')
+    c.check_errors()
+
+
+@case('D349B', 'SOG-0756 / SOG-0874: the closed line of the follow-up answers a touch from the very instant it is drawn (a touch in the window between its drawing and the Map being fully mounted opens it)', 'maps',
+      tags=('maps',), screens=True, designs=('standard',), langs4=False,
+      rule='D349 (Features: red 2 times out of 4 at 1280, always « late », never « absent »): the click listener of the follow-up is laid by followStart, at the END of the mount, after awaits (the flight, the tiles, tune); the line can be drawn by the flight reading before. A touch given at once, on the first frame of the line, must open it.')
+def d349b(c):
+    open_ = lambda f: (c.open('maps', docs=fdocs(f), flight=False), c.ready('maps'), c.js(_STATE_JS))
+    open_(_started())
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-toggle]')", timeout=15000, what='the follow-up')
+    for i in range(4):
+        c.js("() => { location.hash = '#fuel' }")
+        c.until("() => !!document.querySelector('[data-module=\"fuel\"]')", timeout=20000, what=f'round trip {i + 1}: Fuel')
+        # a touch on the FIRST frame of the line: an observer clicks the toggle in the microtask that follows its drawing
+        c.js("""() => { window.__first = null; const o = new MutationObserver(() => {
+            const b = document.querySelector('[data-module="maps"] .mp-follow [data-follow-toggle]');
+            if (!b || window.__first) return; o.disconnect();
+            window.__first = { t: Math.round(performance.now()), open: !!document.querySelector('.mp-follow .mp-fl-full'), attached: b.isConnected };
+            b.click(); window.__afterClick = !!document.querySelector('.mp-follow .mp-fl-full'); window.__fo = window.__mp.S.followOpen }); o.observe(document.body, { childList: true, subtree: true }); location.hash = '#maps' }""")
+        c.until("() => !!window.__first", timeout=20000, what=f'round trip {i + 1}: the line is drawn')
+        c.wait(2500)   # the mount is done long before
+        now = c.js("() => !!document.querySelector('.mp-follow .mp-fl-full')")
+        first = c.js("() => ({ ...window.__first, afterClick: window.__afterClick, fo: window.__fo, secs: document.querySelectorAll('[data-module=maps]').length })")
+        c.ok(now != first['open'], f'{first} -> open now: {now}', f'round trip {i + 1}: a touch on the first frame of the line opens or closes it (it was lost)')
+        c.js("() => { const b = document.querySelector('.mp-follow [data-follow-toggle]'); if (!!document.querySelector('.mp-follow .mp-fl-full') !== window.__first.open) b.click() }")
     c.check_errors()
 
 
