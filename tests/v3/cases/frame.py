@@ -17438,6 +17438,7 @@ def a489(c):
     SEC = ['Abandonnés', 'Dropped', 'Aufgegeben', 'Abandonados'][i]
     ONE = ['1 abandonné', '1 dropped', '1 aufgegeben', '1 abandonado'][i]
     MORE1 = ['Voir l’autre', 'Show the other one', 'Den anderen zeigen', 'Ver la otra'][i]
+    SENT = ['Le « × » d’une fiche abandonne son test ; il se rétablit dans « Abandonnés », en bas de page.', 'The “×” of a card drops its test; it is restored in “Dropped”, at the bottom of the page.', 'Das „×“ einer Karte gibt ihren Test auf; er wird unter „Aufgegeben“ am Seitenende wiederhergestellt.', 'La «×» de una ficha abandona su prueba; se restablece en «Abandonados», al final de la página.'][i]
     DAY = ['10/11/2026', '10/11/2026', '10.11.2026', '10/11/2026'][i]
     fx = _rc_fixture()
     c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
@@ -17452,6 +17453,8 @@ def a489(c):
         c.open('recette', docs=LEVEL3)
         c.until("!!document.querySelector('[data-section=today] li[data-id]')", timeout=15000, what='the tests')
         first = c.js("document.querySelector('[data-section=today] li[data-id]').dataset.id")
+        intro = norm(c.js("document.querySelector('.f-docbar ~ p.f-muted').textContent"))
+        c.ok(intro.endswith(norm(SENT)) and norm(SEC) in norm(SENT), intro[-160:], 'the lead paragraph ends with the sentence that names the « × » and where a dropped test is restored (a symbol without a word, and no tooltip on a phone)')
         card = f'[data-id="{first}"]'
         c.eq(c.js(f"[...document.querySelectorAll('{card} .f-row button')].map(b => Object.keys(b.dataset)[0])"), ['ok', 'reserve', 'ko'], 'the three verdicts stay alone on their row', what='row')
         b = c.js(f"""(() => {{ const b = document.querySelector('{card} [data-abandon]'), li = document.querySelector('{card}'), r = b.getBoundingClientRect(), l = li.getBoundingClientRect(), p = li.querySelector('p').getBoundingClientRect();
