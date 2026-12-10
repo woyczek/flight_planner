@@ -4631,7 +4631,7 @@ def a112(c):
     # ---- A: the first pass of the day is the last and the longest: whole seconds per step, git commands, bytes sent; a step under 50 ms is not said
     _sync_open(c, [], _tm_status(8000, long_pass))
     c.until("!!document.querySelector('[data-card=\"sync\"] [data-sync-timings] [data-tm=longest]')", timeout=15000, what='the timings')
-    first = norm(line(8, [f"{step('commit')} 1 s", f"{step('receive')} 2 s", f"{step('push')} 4 s", git(12, '1 s'), sent('38 Ko')]))
+    first = norm(line(8, [f"{step('commit')} 1 s", f"{step('receive')} 2 s", f"{step('push')} 4 s", git(12, '1 s'), sent('38' + chr(0xa0) + ('Kio' if c.lang == 'fr' else 'KiB'))]))
     c.ok(dd('last').startswith(first), dd('last'), 'the last pass: total, then the steps in order, the git commands, the bytes sent (a 20 ms step is not said)')
     c.ok(dd('longest').startswith(first), dd('longest'), 'the first pass of the day is also the longest')
     c.eq(dt(), [L('tmLast'), L('tmLongest')], 'the two lines are named', what='labels')
@@ -18019,6 +18019,7 @@ def a506(c):
     lang = c.lang
     idx = ['fr', 'en', 'de', 'es'].index(lang)
     TT = lambda k: norm(tx('frame/settings/space.js', k, lang, after='Object.assign(T, {'))
+    TT_zone = norm(tx('frame/settings/settings.js', 'zoneLine', lang))
     st = {'res': None, 'posts': [], 'detect': True, 'job': 0, 'views': {}}
     status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
 
@@ -18090,6 +18091,14 @@ def a506(c):
     c.until("!!document.querySelector('[data-offline] dd[data-space]')", timeout=10000, what='the line, no chart')
     c.eq(norm(c.text('[data-offline] dd[data-space]')), TT('spaceNone').replace('{a}', f'{(int(1.3 * GIB) - charts) / GIB:.1f}'.replace('.', dec) + f'{nb}{unit}'),
          'no kept chart: the line says so (no « 0 MiB »)', what='no chart')
+    # a zone line is played (a published base is seeded): « cycle X · 1 KiB of 0 B », the kilobytes of aerodb (bytes / 1 024) said by the same function, a no-break space before each unit
+    st['res'], st['detect'] = good, True
+    c.open('settings?offline=1', docs=[['device/level.json', {'level': 1}, 'cache']], aero=True)
+    c.until("!!document.querySelector('[data-zones] [data-zline]')", timeout=15000, what='the zone line')
+    c.wait(500)
+    zline = c.js("document.querySelector('[data-zones] [data-zline]').textContent")
+    tail = TT_zone.split('{c}')[1].replace('{k}', f'1{nb}{["Kio", "KiB", "KiB", "KiB"][idx]}').replace('{p}', f'0{nb}{["o", "B", "B", "B"][idx]}')
+    c.ok(norm(zline).endswith(tail) and ok_size(zline, 2), zline, 'the zone line says the size of the kept files and of the published ones in the binary units, with the no-break space (1 KiB of aerodb is 1 024 bytes, not 1 byte)')
     # 3. no line: no launcher, a refusal, an answer out of shape or hostile numbers
     for what, res, det in (('no launcher', good, False), ('refused', {'ok': False, 'reason': 'busy'}, True), ('no local', {'ok': True, 'charts': {'bytes': 1}}, True),
                            ('negative', {**good, 'charts': {'bytes': -5, 'count': 1, 'mio': 500}}, True), ('text', {**good, 'local': {'bytes': '9', 'files': 1, 'partial': False}}, True),
