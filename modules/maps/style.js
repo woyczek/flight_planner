@@ -20,7 +20,7 @@ export const STYLE = `
 [data-module="maps"] .mp-follow .mp-fl-why{font-weight:400;font-size:14px;line-height:1.25;padding-top:4px;padding-bottom:4px;margin:0;align-items:center}
 [data-module="maps"] .mp-fl-line{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-height:48px;padding:6px 14px;font:inherit;font-weight:600;color:var(--sog-fg);background:none;border:0;text-align:left;cursor:pointer;width:100%;box-sizing:border-box}
 [data-module="maps"] .mp-fl-a{flex:1 1 auto;min-width:0}
-[data-module="maps"] .mp-fl-gps{flex:none;font-weight:400;font-size:13px;color:var(--sog-warn,#7d4e00)}
+[data-module="maps"] .mp-fl-gps{flex:1 0 100%;order:3;font-weight:400;font-size:13px;color:var(--sog-warn,#7d4e00)} /* SOG-0906 : « D'après le plan … » sur sa propre ligne, sous le prochain point (dans la colonne de 340 px elle lui prenait toute la place : un mot par ligne) */
 [data-module="maps"] .mp-fl-ch{flex:none;color:var(--sog-muted);font-size:14px}
 /* SOG-0363 : déplié au téléphone, le suivi laisse à la carte la moitié de la hauteur utile du module (D239) : la moitié de la zone de la carte, moins la demi-poignée du volet replié
    qui est hors de cette zone (SOG-0843 L1 : « Direct vers… » et « Aides radio » l'allongent assez pour atteindre ce plafond ; il défile dedans) */
@@ -105,7 +105,7 @@ export const STYLE = `
   [data-module="maps"] .mp-main{flex-direction:row}
   [data-module="maps"] .mp-main>.mp-box{flex:1 1 0;min-width:0}
   [data-module="maps"] .mp-follow{max-height:none;width:340px;border-top:0;border-left:1px solid var(--sog-border);overflow:auto}
-  [data-module="maps"] .mp-fl-line{font-size:15px;flex-wrap:nowrap}
+  [data-module="maps"] .mp-fl-line{font-size:15px}
   [data-module="maps"] .mp-fl-full{max-height:none;flex:1}
   /* SOG-0843 L2 : la colonne du vol prend toute la hauteur du module, à côté de la carte ET de la feuille (le profil ouvert ne la coupe plus) :
      la racine devient une grille de deux colonnes, .mp-main s'efface (display: contents) et la feuille reste sous la carte seule ; jamais en
