@@ -5300,3 +5300,75 @@ def i83(c):
                 c.eq(target.read_text(encoding='utf-8'), 'victim', '(d) a link at local/' + name + ' is not followed: its target stays as it is', what='link ' + name)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('I84', 'The messages the launcher renders to the page never carry a password, a home folder or a doubled Python path', 'I', static=True,
+      rule='SOG-0911c (Sécurisation, measured with invented messages): « Dernière erreur » now shows the launcher’s failure message at once and the copied diagnostic can take it, so tools/data_sync.py clean_text cleans at the source. (1) A password that contains « @ » (https://acct:p@TAIL@host) lost only its start: the identifier goes up to the LAST « @ » before the first « / ». (2) The home folder and any user folder (C:\\Users\\x, /Users/x, /c/Users/x, /home/x, with « / » or « \\ ») become « ~ » (OpenSSH: « Failed to add the host to the list of known hosts (C:\\Users\\x/.ssh/known_hosts) »), but not in the middle of an address. (3) _why gives the path of a Python error (OSError text, the representation of the path: doubled backslashes): the doubled forms of data/ and of the suite are recognised. (4) check_remote (git that does not start) and _fresh (data/ put aside) go through clean_text.')
+def i84(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    D = importlib.import_module('data_sync')
+    BS = chr(92)
+    fake_home = BS.join(['C:', 'Users', 'inventeduser'])
+    kept = {k: os.environ.get(k) for k in ('HOME', 'USERPROFILE')}
+    os.environ['HOME'] = os.environ['USERPROFILE'] = fake_home
+    bad = []
+
+    def check(name, ok, got=''):
+        if not ok:
+            bad.append(f'{name}: {str(got)[:160]}')
+    try:
+        # (1) a password that contains « @ »
+        out = D.clean_text('fatal: unable to access https://inventedacct:pw@INVENTEDTAIL@example.test/r.git/')
+        check('password with @', 'INVENTEDTAIL' not in out and 'inventedacct' not in out and 'example.test/r.git' in out, out)
+        out = D.clean_text('ssh://git@example.test:22/r.git and https://example.test/home/page')
+        check('no identifier: the address is kept', out == 'ssh://example.test:22/r.git and https://example.test/home/page', out)
+        # (2) the home folder and the folders of users
+        samples = {
+            'known_hosts (OpenSSH)': 'Failed to add the host to the list of known hosts (' + fake_home + '/.ssh/known_hosts).',
+            'home, both slashes': fake_home.replace(BS, '/') + '/x and ' + fake_home + BS + 'y',
+            '/Users': 'no such file /Users/inventeduser/x',
+            '/c/Users': 'no such file /c/Users/InventedUser/x',
+            '/home': 'no such file /home/inventeduser/x',
+            'another account': 'no such file D:' + BS + 'Users' + BS + 'inventedother' + BS + 'y and E:/Users/inventedother/z',
+        }
+        for name, text in samples.items():
+            out = D.clean_text(text)
+            check('folder: ' + name, 'inventeduser' not in out.lower() and 'inventedother' not in out.lower() and '~' in out, out)
+        # (3) the path of a Python error: doubled backslashes (the representation of the path)
+        with tempfile.TemporaryDirectory(prefix='sog-clean-') as tmp:
+            data = os.path.join(tmp, 'data')
+            os.makedirs(data)
+            for name, folder, word in (('data', data, 'data'), ('suite', D.ROOT, 'suite')):
+                text = D._why(OSError(2, 'No such file or directory', os.path.join(folder, 'x.json')), data)
+                forms = {os.path.abspath(folder), os.path.abspath(folder).replace(BS, BS + BS), os.path.abspath(folder).replace(BS, '/')}
+                check('python path of the ' + name, not any(f.lower() in text.lower() for f in forms) and word in text, text)
+            # (4) the two messages that did not go through clean_text
+            if D.git_exe():
+                real = D.subprocess.run
+
+                def boom(*a, **k):
+                    raise OSError(2, 'No such file or directory', fake_home + BS + 'bin' + BS + 'git.exe')
+                D.subprocess.run = boom
+                try:
+                    out = D.check_remote('https://example.test/r.git')['message']
+                finally:
+                    D.subprocess.run = real
+                check('check_remote, git does not start', 'inventeduser' not in out.lower(), out)
+            rename = D.os.rename
+
+            def refuse(*a, **k):
+                raise PermissionError(13, 'Accès refusé', fake_home + BS + 'data', None, fake_home + BS + 'data.bak')
+            D.os.rename = refuse
+            try:
+                out = D._fresh(data, 'https://example.test/r.git', {}, [], os.path.join(tmp, 'bak'), {})['message']
+            finally:
+                D.os.rename = rename
+            check('_fresh, data/ put aside', 'inventeduser' not in out.lower() and 'data/ ne peut pas' in out, out)
+    finally:
+        for k, v in kept.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    c.eq(bad, [], 'the messages carry no password tail, no user folder and no doubled path of this workstation', what='forms that leak')

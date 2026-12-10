@@ -121,7 +121,7 @@ def check_remote(url):
     except subprocess.TimeoutExpired:
         return {'ok': False, 'message': 'Pas de réponse en 30 s (réseau, adresse, pare-feu).', 'branches': []}
     except OSError as e:
-        return {'ok': False, 'message': str(e), 'branches': []}
+        return {'ok': False, 'message': clean_text(str(e)), 'branches': []}
     out = (r.stdout + r.stderr).strip()
     if r.returncode:
         if re.search(r'Permission denied|publickey|Authentication failed|could not read Username|403|401|terminal prompts disabled', out, re.I):
@@ -158,14 +158,21 @@ def set_remote(data, url, allowed=()):
 
 def clean_text(text, data=''):
     """Texte de git rendu à la page ou journalisé : jamais d'identifiant dans une adresse (« https://compte:jeton@hôte » →
-    « https://hôte »), jamais le chemin de ce poste (dossier des données → « data », dossier de la suite → « suite »)."""
-    s = re.sub(r'://[^/@\s]+@', '://', str(text or ''))
-    for base, name in ((data, 'data'), (ROOT, 'suite')):  # data/ d'abord : il est souvent sous la suite
-        if base:
-            # chemin donné et chemin réel (data/ atteint par une jonction dans les espaces de travail), « \\ » et « / »
+    « https://hôte » ; un mot de passe qui contient « @ » aussi : l'identifiant va jusqu'au DERNIER « @ » avant le premier
+    « / »), jamais le chemin de ce poste (dossier des données → « data », dossier de la suite → « suite », dossier personnel
+    et dossiers d'utilisateurs → « ~ ») (SOG-0911c)."""
+    s = re.sub(r'://[^\s/]*@', '://', str(text or ''))
+    for base, name in ((data, 'data'), (ROOT, 'suite'), (os.path.expanduser('~'), '~')):  # data/ d'abord : il est souvent sous la suite, la suite sous le dossier personnel
+        if base and base != '~' and len(base) > 3:  # jamais « / » ni « C:\ » pris pour un dossier personnel
+            # chemin donné et chemin réel (data/ atteint par une jonction dans les espaces de travail), « \\ », « / » et « \\\\ »
+            # (le chemin dans le texte d'une erreur Python est celui de sa représentation : barres doublées)
             full = {os.path.abspath(base), os.path.realpath(base)}
-            for b in sorted(full | {f.replace('\\', '/') for f in full}, key=len, reverse=True):
+            slashed = full | {f.replace('\\', '/') for f in full}
+            for b in sorted(slashed | {f.replace('\\', '\\\\') for f in full}, key=len, reverse=True):
                 s = re.sub(re.escape(b), name, s, flags=re.I)
+    # tout autre dossier d'utilisateur (un chemin d'un autre poste ou d'un autre compte, dans un message d'ssh ou de git)
+    for pattern in (r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s'\"]+", r"(?<![\w.~-])/[A-Za-z]/Users/[^/\s'\"]+", r"(?<![\w.~-])/Users/[^/\s'\"]+", r"(?<![\w.~-])/home/[^/\s'\"]+"):  # pas au milieu d'une adresse (« https://hôte/home/page »)
+        s = re.sub(pattern, '~', s, flags=re.I)
     return s
 
 
@@ -1441,7 +1448,7 @@ def _fresh(data, url, env, auth, backup, res):
     try:
         os.rename(data, backup)
     except OSError as e:
-        return {**res, 'message': f'data/ ne peut pas être mis de côté (fichier ouvert ailleurs ?) : {e}. data/ est inchangé.'}
+        return {**res, 'message': f'data/ ne peut pas être mis de côté (fichier ouvert ailleurs ?) : {clean_text(e, data)}. data/ est inchangé.'}
     try:
         r = subprocess.run(git_cmd(*auth, 'clone', '--', url, data), capture_output=True, text=True, encoding='utf-8', errors='replace',
                            env=env, timeout=1800)
