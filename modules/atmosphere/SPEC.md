@@ -113,6 +113,9 @@ shown, the sheet's title included.
   opens a sounding; the sheet's drag). The height scale refits to what is visible, the distance marks take a round step,
   what lies outside is not drawn. On a zoomed cross-section a tap waits 320 ms before opening the sounding (a double tap
   resets instead). The window is kept for the page's life, reset when the route changes, never stored.
+  During a pinch the drawn cross-section is stretched and slid to the fingers' window (a CSS transform on the drawing, `onPreview`
+  of the window), never rewritten; it is drawn again ONCE when the fingers are lifted (SOG-0910 (b), the ergonomist, 10 Dec 2026;
+  E101). The Map's profile keeps its redraw at each move (no `onPreview`).
 - **Sounding** of a point (from the cross-section, the map or the Details table): temperature, dew point, standard
   atmosphere, inversions, cloud column, wind, terrain, the flight's three levels there; on a wide body, its reading
   beside it (ground, cloud, inversions, 0 °C, cumulus base, conditions on the path). ◀ ▶ walk along the route; ✕ goes
