@@ -27,7 +27,7 @@ import data_guard  # .js du pool : format des fichiers de données seulement (ja
 # l'appli V3 (airline/map_profiles.json écrit par le studio des cartes ; settings.json, fleet.json écrits par l'appli)
 # registry : le registre français réduit à cinq colonnes (registry/fr_immat.json, SOG-0341, Q-0060), écrit par le lanceur à la reprise de l'export, jamais l'exploitant
 POOL = ['disponibilites', 'utilisateurs', 'config', 'missions', 'cr', 'atc', 'odv', 'sia/base', 'airline', 'registry']
-EXCLUDE = [':(exclude,glob)**/_index.json', ':(exclude,glob)**/_conflits/**', ':(exclude).defa_instance']
+EXCLUDE = [':(exclude,glob)**/_index.json', ':(exclude,glob)**/_conflits/**', ':(exclude,glob)**/.defa_instance']
 # index des dossiers : régénérés par le lanceur (et par l'appli en mode GitHub, depuis l'arbre), jamais suivis par git ;
 # une copie suivie dans le dépôt (écrite par une version précédente de l'appli) est retirée du suivi, jamais fusionnée
 INDEXES = [':(glob)**/_index.json']
@@ -1309,7 +1309,7 @@ def _files(data, *args):
 def in_pool(path):
     """Vrai pour un fichier synchronisé (POOL), hors index régénérés, copies de conflits et repère du lanceur."""
     return (any(path == d or path.startswith(d + '/') for d in POOL) and not is_index(path) and '/_conflits/' not in
-            f'/{path}' and path != '.defa_instance')
+            f'/{path}' and path.rsplit('/', 1)[-1] != '.defa_instance')
 
 
 def _walk(data):

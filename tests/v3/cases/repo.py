@@ -2573,6 +2573,39 @@ def i38(c):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+@case('I81', 'Launcher: the marker of the installation (.defa_instance) is never a document — not in the tree of data/ at any depth, not in the files of the pool, not in the paths git is asked for (SOG-0898)', 'I', static=True,
+      rule='SOG-0898 (SIG-4f386039f5, 10 Dec 2026): the launcher writes .defa_instance at the root of data/ AND in missions/, cr/, planner/; only the root one was left out, so the others entered the tree of the frame, were taken for documents, and their write was refused (« chemin refusé ») and shown to the pilot as a conflict. An internal marker never appears as a conflict')
+def i81(c):
+    import importlib
+    import subprocess
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    DS = importlib.import_module('data_sync')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-mark-'))
+    kept = L.DATA, dict(L._frame_memo)
+    try:
+        data = tmp / 'data'
+        for rel in ('.defa_instance', 'missions/.defa_instance', 'cr/.defa_instance', 'planner/.defa_instance', 'pilot/P00/deep/.defa_instance', 'missions/m1.json', 'planner/p1.json'):
+            f = data / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b'tok\n/path\n' if rel.endswith('instance') else b'{}')
+        L.DATA = str(data)
+        L._frame_memo.clear()
+        _, tree = L.frame_tree()
+        c.eq(sorted(tree), ['missions/m1.json', 'planner/p1.json'], 'the tree of the frame holds the documents only: the marker is left out at the root AND in every sub-folder', what='tree')
+        c.eq([DS.in_pool(x) for x in ('missions/.defa_instance', 'cr/.defa_instance', 'missions/m1.json')], [False, False, True], 'the files of the pool are the documents: the marker of missions/ and cr/ is not one', what='pool')
+        # what git is asked for: a data/ repository, the pool and the exclusions of the synchronisation
+        git = lambda *a: subprocess.run(['git', '-C', str(data), *a], capture_output=True, text=True)
+        if git('init', '-q').returncode == 0:
+            seen = [x.split(' ', 1)[-1].strip() for x in git('status', '--porcelain', '-uall', '--', 'missions', 'cr', *DS.EXCLUDE).stdout.splitlines()]
+            c.eq(seen, ['missions/m1.json'], 'with the exclusions of the synchronisation git is not asked for any marker', what='git')
+    finally:
+        L.DATA = kept[0]
+        L._frame_memo.clear()
+        L._frame_memo.update(kept[1])
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 @case('I39', 'Launcher: the tree of data/ (GET /__setup/changes) is read with no system call per file when nothing has changed (SOG-0164, counted, not timed): the same heads and trees as before, no link or junction followed', 'I', static=True,
       rule='SOG-0164 (10 Nov 2026): the page Maintenance took 2.5 s to open; /__setup/changes answered in 593 ms, then 703 ms, with nothing changed: frame_tree walked data/ with os.walk and two system calls per file (islink, stat); os.scandir gives the size, the date and the reparse attribute with the listing (about 20 ms for 10 000 files against 350 ms)')
 def i39(c):
