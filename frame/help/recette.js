@@ -172,6 +172,7 @@
       'Un rechazo pide un comentario: diga qué falla.'
     ],
     more: ['Voir les {n} autres', 'Show the other {n}', 'Die anderen {n} zeigen', 'Ver las otras {n}'],
+    moreOne: ['Voir l’autre', 'Show the other one', 'Den anderen zeigen', 'Ver la otra'],
     less: ['Réduire', 'Show fewer', 'Weniger zeigen', 'Reducir'],
     unsent: ['pas encore envoyé', 'not sent yet', 'noch nicht gesendet', 'aún no enviado'],
     sent: ['envoyé', 'sent', 'gesendet', 'enviado'],
@@ -420,6 +421,7 @@
   let R = null,
     TM = null,
     PA = null,
+    IC = null, // frame/lib/icons.js : le symbole « × » de « Abandonner ce test »
     SW = null; // frame/lib/search_words.js : les mots d'une recherche et son champ (SOG-0829)
   const histItem = v => R.histItem(v);
   const histOf = h => R.histOf(h);
@@ -645,9 +647,22 @@
     const {
       t
     } = c;
+    // une date « AAAA-MM-JJ » dans l'écriture de la langue (10/11/2026 ; 10.11.2026 en allemand), jamais en ISO ; une autre forme reste telle quelle
+    const dayOf = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? new Date(`${d}T00:00:00Z`).toLocaleDateString({
+      fr: 'fr-FR',
+      en: 'en-GB',
+      de: 'de-DE',
+      es: 'es-ES'
+    } [c.lang?.() || 'fr'] || 'fr-FR', {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }) : String(d ?? '');
     const rich = s => richText(s, c.root); // les chemins de maquette résolus contre la racine de cette suite
     R ||= await import(new URL('frame/lib/recette_verdicts.js', c.root).href);
     SW ||= await import(new URL('frame/lib/search_words.js', c.root).href);
+    IC ||= await import(new URL('frame/lib/icons.js', c.root).href).catch(() => null);
     TM ||= await import(new URL('frame/lib/time.js', c.root).href).catch(() => null);
     PA ||= await import(new URL('frame/lib/recette_paths.js', c.root).href).catch(() =>
       null); // sans elle : pas de chemins, la liste d'avant
@@ -798,11 +813,12 @@
     };
     const item = (x, flat = false) => {
       const v = verdictOf(x);
-      const head = `<p><span class="f-rm-id">${esc(x.id)}</span> <b>${esc(t(row(x.title)))}</b>${x.since ? ` <small class="f-muted">${esc(t(T.since, { d: x.since }))}</small>` : ''}${ui.unsent.has(x.id) ? ` <small class="f-rm-unsent" data-unsent>${esc(t(T.unsent))}</small>` : ''}</p>
+      const redoBtn = `<button type="button" data-redo="${esc(x.id)}">${esc(t(v?.verdict === 'abandon' ? T.restore : T.redo))}</button>`; // « Rétablir » pour un test abandonné, sinon « Remettre à tester »
+      const head = `<p><span class="f-rm-id">${esc(x.id)}</span> <b>${esc(t(row(x.title)))}</b>${x.since ? ` <small class="f-muted">${esc(t(T.since, { d: dayOf(x.since) }))}</small>` : ''}${ui.unsent.has(x.id) ? ` <small class="f-rm-unsent" data-unsent>${esc(t(T.unsent))}</small>` : ''}</p>
         <p class="f-rc-test" lang="fr" data-test>${esc(x.test)}</p>`;
       if (known(x)) return `<li class="f-rc-item" data-id="${esc(x.id)}" data-state="known">${head}<p class="f-muted" data-known>${esc(t(T.knownLine))}</p></li>`;
-      if (v) return `<li class="f-rc-item" data-id="${esc(x.id)}" data-state="${v.verdict}">${head}<p data-verdict="${v.verdict}">${flat ? `<span class="f-rc-apptag" data-app-tag>${esc(appName(x.app))}</span> ` : ''}<b>${esc(t(T[v.verdict]))}</b>${v.at ? ` <small class="f-muted" data-verdict-at title="${esc(v.at)}">${esc(TM?.fmtMoment ? TM.fmtMoment(v.at, c.lang?.() || 'fr') : `${v.at.slice(0, 10)} ${v.at.slice(11, 16)}Z`)}</small>` : ''}${fromRepoOf(x) ? ` <small class="f-rm-origin" data-origin>${esc(t(T.fromRepo))}</small>` : ''}${ui.unsent.has(x.id) ? '' : ` <small class="f-rm-sent" data-sent>${esc(t(T.sent))}</small>`}${v.comment ? ` — ${esc(v.comment)}` : ''}</p>
-        <div class="f-row"><button type="button" data-redo="${esc(x.id)}">${esc(t(v.verdict === 'abandon' ? T.restore : T.redo))}</button></div></li>`;
+      if (v) return `<li class="f-rc-item" data-id="${esc(x.id)}" data-state="${v.verdict}">${head}${v.verdict === 'abandon' ? '<div class="f-rc-line">' : ''}<p data-verdict="${v.verdict}">${flat ? `<span class="f-rc-apptag" data-app-tag>${esc(appName(x.app))}</span> ` : ''}<b>${esc(t(T[v.verdict]))}</b>${v.at ? ` <small class="f-muted" data-verdict-at title="${esc(v.at)}">${esc(TM?.fmtMoment ? TM.fmtMoment(v.at, c.lang?.() || 'fr') : `${v.at.slice(0, 10)} ${v.at.slice(11, 16)}Z`)}</small>` : ''}${fromRepoOf(x) ? ` <small class="f-rm-origin" data-origin>${esc(t(T.fromRepo))}</small>` : ''}${ui.unsent.has(x.id) ? '' : ` <small class="f-rm-sent" data-sent>${esc(t(T.sent))}</small>`}${v.comment ? ` — ${esc(v.comment)}` : ''}</p>
+        ${v.verdict === 'abandon' ? `${redoBtn}</div>` : `<div class="f-row">${redoBtn}</div>`}</li>`;
       const p = previousOf(x),
         why = p ? `<p class="f-muted" data-redelivered="${p.verdict}">${esc(t(T.redelivered[p.verdict === 'ko' && !p.comment ? 'koBare' : p.verdict === 'reserve' && !p.comment ? 'ok' : p.verdict], { d: (p.at || x.delivered || '').slice(0, 10), c: p.comment || '' }))}</p>` : '';
       const hist = historyOf(x),
@@ -813,10 +829,10 @@
           id: x.id,
           title: t(row(x.title))
         });
-      return `<li class="f-rc-item" data-id="${esc(x.id)}" data-state="todo">${head}${why}${lastLine}
+      return `<li class="f-rc-item" data-id="${esc(x.id)}" data-state="todo"><button type="button" class="f-rc-drop" data-abandon="${esc(x.id)}" aria-label="${esc(t(T.abandonBtn))}" title="${esc(t(T.abandonBtn))}">${IC?.svg('x', { size: 18 }) || '×'}</button>${head}${why}${lastLine}
         <label class="f-field"><span data-comment-for>${esc(who)}</span><textarea data-comment="${esc(x.id)}" aria-label="${esc(who)}" placeholder="${esc(x.id)}" rows="${ROWS_MIN}" maxlength="${MAX_COMMENT}">${esc(ui.draft[x.id] || '')}</textarea>${counter(ui.draft[x.id])}</label>
         ${ui.need === x.id ? `<p class="f-warn" data-need>${esc(t(ui.needKind === 'reserve' ? T.needReserve : T.need))}</p>` : ''}
-        <div class="f-row"><button type="button" class="primary" data-ok="${esc(x.id)}">${esc(t(T.ok))}</button><button type="button" data-reserve="${esc(x.id)}">${esc(t(T.reserveBtn))}</button><button type="button" data-ko="${esc(x.id)}">${esc(t(T.ko))}</button><button type="button" data-abandon="${esc(x.id)}">${esc(t(T.abandonBtn))}</button></div></li>`;
+        <div class="f-row"><button type="button" class="primary" data-ok="${esc(x.id)}">${esc(t(T.ok))}</button><button type="button" data-reserve="${esc(x.id)}">${esc(t(T.reserveBtn))}</button><button type="button" data-ko="${esc(x.id)}">${esc(t(T.ko))}</button></div></li>`;
     };
     // ---- les chemins de test (frame/lib/recette_paths.js) : les pas, leurs trois états (bon, mauvais, non jouée) et le verdict de leurs fiches (la règle : derive)
     const cites = P ? PA.citesOf(P.paths) : new Map();
@@ -1027,7 +1043,7 @@
           all = ui.more[k],
           vis = all ? flat : flat.slice(0, SEVEN),
           rest = flat.length - vis.length;
-        const more = rest > 0 ? `<p><button type="button" data-more="${k}">${esc(t(T.more, { n: rest }))}</button></p>` : all && flat.length > SEVEN ? `<p><button type="button" data-more="${k}">${esc(t(T.less))}</button></p>` : '';
+        const more = rest > 0 ? `<p><button type="button" data-more="${k}">${esc(t(rest === 1 ? T.moreOne : T.more, { n: rest }))}</button></p>` : all && flat.length > SEVEN ? `<p><button type="button" data-more="${k}">${esc(t(T.less))}</button></p>` : '';
         return `<details class="f-rc-sec" data-section="${k}"${ui.open[k] ? ' open' : ''}><summary><b>${esc(t(T.section[k]))} <span class="f-muted" data-count>(${flat.length})</span></b></summary><ul class="f-rc-list" data-seen-list>${vis.map(x => item(x, true)).join('')}</ul>${more}</details>`;
       }
       // d'une application, les tests relivrés d'abord (ils reviennent après un verdict), puis les plus récents
@@ -1043,7 +1059,7 @@
         last = x.app;
         return h + item(x);
       }).join('') + (last === null ? '' : '</ul>');
-      const more = rest > 0 ? `<p><button type="button" data-more="${k}">${esc(t(T.more, { n: rest }))}</button></p>` : all && sorted.length > SEVEN ? `<p><button type="button" data-more="${k}">${esc(t(T.less))}</button></p>` : '';
+      const more = rest > 0 ? `<p><button type="button" data-more="${k}">${esc(t(rest === 1 ? T.moreOne : T.more, { n: rest }))}</button></p>` : all && sorted.length > SEVEN ? `<p><button type="button" data-more="${k}">${esc(t(T.less))}</button></p>` : '';
       const title = `${esc(t(T.section[k]))} <span class="f-muted" data-count>(${sorted.length})</span>`;
       return k === 'today' ? `<section class="f-rc-sec" data-section="${k}"><h2>${title}</h2>${body}${more}</section>` :
         `<details class="f-rc-sec" data-section="${k}"${ui.open[k] ? ' open' : ''}><summary><b>${title}</b></summary>${body}${more}</details>`;

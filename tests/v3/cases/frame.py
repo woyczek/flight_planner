@@ -9668,7 +9668,7 @@ def a190(c):
         c.open('recette', docs=LEVEL3)
         c.until("!!document.querySelector('[data-section=today] li[data-id]')", timeout=15000, what='the tests')
         first = c.js("document.querySelector('[data-section=today] li[data-id]').dataset.id")
-        c.eq(c.js(f"[...document.querySelectorAll('[data-id=\"{first}\"] .f-row button')].map(b => Object.keys(b.dataset)[0])"), ['ok', 'reserve', 'ko', 'abandon'], 'four gestures: passed, accepted with reservations, failed, and (SOG-0699, Q-0219) « Abandonner ce test »', what='buttons')
+        c.eq(c.js(f"[...document.querySelectorAll('[data-id=\"{first}\"] .f-row button')].map(b => Object.keys(b.dataset)[0])"), ['ok', 'reserve', 'ko'], 'three gestures: passed, accepted with reservations, failed (« Abandonner ce test » is a symbol of the title line, A489)', what='buttons')
         c.eq(norm(c.text(f'[data-reserve="{first}"]')), norm(T('reserveBtn')), 'the third button says « Accepter avec réserves »', what='label')
         # without a comment: asked, nothing written
         c.tap(f'[data-reserve="{first}"]')
@@ -17437,6 +17437,8 @@ def a489(c):
     i = ['fr', 'en', 'de', 'es'].index(lang)
     SEC = ['Abandonnés', 'Dropped', 'Aufgegeben', 'Abandonados'][i]
     ONE = ['1 abandonné', '1 dropped', '1 aufgegeben', '1 abandonado'][i]
+    MORE1 = ['Voir l’autre', 'Show the other one', 'Den anderen zeigen', 'Ver la otra'][i]
+    DAY = ['10/11/2026', '10/11/2026', '10.11.2026', '10/11/2026'][i]
     fx = _rc_fixture()
     c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -17450,9 +17452,17 @@ def a489(c):
         c.open('recette', docs=LEVEL3)
         c.until("!!document.querySelector('[data-section=today] li[data-id]')", timeout=15000, what='the tests')
         first = c.js("document.querySelector('[data-section=today] li[data-id]').dataset.id")
-        c.eq(norm(c.text(f'[data-abandon="{first}"]')), norm(T('abandonBtn')), 'the fourth button says « Abandonner ce test »', what='label')
+        card = f'[data-id="{first}"]'
+        c.eq(c.js(f"[...document.querySelectorAll('{card} .f-row button')].map(b => Object.keys(b.dataset)[0])"), ['ok', 'reserve', 'ko'], 'the three verdicts stay alone on their row', what='row')
+        b = c.js(f"""(() => {{ const b = document.querySelector('{card} [data-abandon]'), li = document.querySelector('{card}'), r = b.getBoundingClientRect(), l = li.getBoundingClientRect(), p = li.querySelector('p').getBoundingClientRect();
+          return {{ text: b.textContent.trim(), name: b.getAttribute('aria-label'), tip: b.title, w: r.width, h: r.height, top: r.top - l.top, right: l.right - r.right, onTitle: r.top < p.bottom && r.bottom > p.top, svg: !!b.querySelector('svg') }} }})()""")
+        c.eq([b['text'], b['name'], b['tip'], b['svg']], ['', T('abandonBtn'), T('abandonBtn'), True], 'a symbol: no visible text, the accessible name and the tooltip say « Abandonner ce test »', what='symbol')
+        c.ok(b['onTitle'] and b['top'] <= 8 and b['right'] <= 12, b, 'at the top right of the card, on the line of the title')
+        want = 44 if c.width <= 760 else 24
+        c.ok(b['w'] >= want and b['h'] >= want and b['w'] <= want + 4, b, f'{want} px ({"finger" if want == 44 else "mouse"})')
+        c.ok(DAY in norm(c.text(f'{card} small.f-muted')) and '2026-11-10' not in c.text(card), c.text(f'{card} small.f-muted'), 'the delivery date is written in the language (10/11/2026; 10.11.2026 in German), not in ISO')
         c.js(f"document.querySelector('[data-id=\"{first}\"] [data-abandon]').scrollIntoView({{block: 'center'}})")
-        c.shot(f'A489_{c.width}_{lang}_four_gestures.png')
+        c.shot(f'A489_{c.width}_{lang}_croix_au_titre.png')
         c.tap(f'[data-abandon="{first}"]')
         got = None
         for _ in range(40):
@@ -17466,10 +17476,18 @@ def a489(c):
         c.ok(norm(SEC) in norm(c.text('[data-section=dropped] summary')), c.text('[data-section=dropped] summary'), 'the section is named « Abandonnés »')
         c.ok(norm(ONE) in norm(c.text('[data-summary]')), c.text('[data-summary]'), 'the summary says how many are dropped')
         c.js("document.querySelector('[data-section=dropped]').open = true")
+        c.wait(400)
+        c.eq(c.js("getComputedStyle(document.querySelector('[data-section=dropped] > summary'), '::before').transform"), 'matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)', 'the chevron of an open fold points down (turned 45°, the transition over)', what='chevron')
+        c.eq(norm(c.text('[data-more=today]')), norm(MORE1), 'one test left behind the button: « Voir l’autre », not « Voir les 1 autres »', what='more')
+        ln = c.js(f"""(() => {{ const li = document.querySelector('[data-section=dropped] [data-id="{first}"]'), p = li.querySelector('[data-verdict]').getBoundingClientRect(), b = li.querySelector('[data-redo]').getBoundingClientRect();
+          return {{ same: b.top < p.bottom && b.bottom > p.top, gap: b.left - p.right, right: li.getBoundingClientRect().right - b.right }} }})()""")
+        c.js("document.querySelector('[data-section=dropped]').scrollIntoView({block: 'center'})")
+        c.shot(f'A489_{c.width}_{lang}_abandonnes_ouvert.png')
+        c.ok(ln['same'] and 0 <= ln['gap'] <= 12 and ln['right'] <= 14, ln, '« Rétablir » ends the line « Abandonné … », not a line of its own')
         c.eq([c.js(f"document.querySelector('[data-section=dropped] [data-id=\"{first}\"] [data-verdict]').dataset.verdict"), norm(T('abandon')) in norm(c.text(f'[data-section=dropped] [data-id="{first}"] [data-verdict]')), norm(c.text(f'[data-section=dropped] [data-id="{first}"] [data-redo]'))],
              ['abandon', True, norm(T('restore'))], 'the line says « Abandonné » and its button « Rétablir »', what='line')
         c.js("document.querySelector('[data-section=dropped]').scrollIntoView({block: 'center'})")
-        c.shot(f'A489_{c.width}_{lang}_delivered.png')
+        c.shot(f'A489_{c.width}_{lang}_abandonnes_ouvert.png')
         c.tap(f'[data-section=dropped] [data-redo="{first}"]')
         got = None
         for _ in range(40):
