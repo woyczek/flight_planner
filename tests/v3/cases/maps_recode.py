@@ -14993,3 +14993,45 @@ def d400(c):
     c.eq(r['arrows'], [0] * 6, 'an azimuth or a position of arrow that is not a number: no arrow, never one at 0°', what=str(r))
     c.eq([len(r['ok']['segments']), len(r['ok']['arrows']), r['ok']['altitude'], r['ok']['height']], [1, 1, {'ft': 1600, 'ref': 'AMSL'}, {'ft': 1000, 'ref': 'AAL'}], 'a true number (0 included for the azimuth) is kept', what=str(r))
     c.check_errors()
+
+
+_ATTRIB_JS = """() => { const R = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round) },
+  root = document.querySelector('#fView > [data-module=maps]'), a = root.querySelector('.maplibregl-ctrl-attrib'),
+  over = (p, q) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3], shown = e => !e.hidden && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+  if (!a) return null;
+  const ar = R(a), box = R(window.__mp.S.box),
+    others = [...document.querySelectorAll('.f-overlay button, #fView > [data-module=maps] .mp-box button, #fView > [data-module=maps] .mp-box a, #fView > [data-module=maps] .mp-box summary')]
+      .filter(e => !a.contains(e) && shown(e));
+  return { inBox: ar[0] >= box[0] && ar[2] <= box[2] && ar[1] >= box[1] && ar[3] <= box[3],
+    under: others.filter(e => over(R(e), ar)).map(e => e.getAttribute('aria-label') || e.title || e.textContent.trim().slice(0, 20) || e.className) } }"""
+
+
+@case('D401', 'The map: the « i » of the sources is never under a floating button nor under another target of the map — at 390, the sheet '
+      'folded, in the middle and open, on a screen of 844 and of 667 px', 'D', tags=('maps',), designs=('standard',), screens=False, night=False,
+      rule='The ergonomist (10 Dec, a capture at 390 with the sheet in the middle): the « i » of the attributions passed under the last '
+           'floating button (« Plein écran ») — two targets on top of each other; on a short screen the column of the buttons reaches the '
+           'bottom right corner of the map. The « i » is in the bottom LEFT corner, where no floating button goes; invented flight')
+def d401(c):
+    got = []
+    for h in (844, 667):
+        c.page.set_viewport_size({'width': c.width, 'height': h})
+        c.open('maps', docs=fdocs(flight()), flight=False, airfields=True, wait=False)
+        c.ready('maps', sheet=True)
+        c.js(_STATE_JS)
+        c.until("() => !!document.querySelector('#fView > [data-module=maps] .maplibregl-ctrl-attrib')", timeout=15000, what=f'{h} px: the « i »')
+        for pos in ('collapsed', 'default', 'expanded'):
+            c.js(f"() => window.__mp.S.sh.set('{pos}', true)")
+            c.wait(700)
+            r = c.js(_ATTRIB_JS)
+            got.append([h, pos, r['inBox'], r['under']])
+            # open: the text of the sources, under no button either; then folded again
+            c.tap('#fView > [data-module=maps] .maplibregl-ctrl-attrib-button')
+            c.wait(500)
+            r = c.js(_ATTRIB_JS)
+            got.append([h, pos + ' open', r['inBox'], r['under']])
+            c.tap('#fView > [data-module=maps] .maplibregl-ctrl-attrib-button')
+            c.wait(300)
+    c.eq(got, [[h, p, True, []] for h in (844, 667) for pos in ('collapsed', 'default', 'expanded') for p in (pos, pos + ' open')],
+         'the « i » inside the map and under no other target, at each height of the sheet (red before: under « Plein écran » with the '
+         'sheet in the middle and under « Chercher un lieu » with it open, on 667 px; open, its text ran under « Plein écran »)', what='[screen, sheet, in the map, targets under the « i »]')
+    c.check_errors()

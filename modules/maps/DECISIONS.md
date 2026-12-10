@@ -4031,6 +4031,22 @@ Case D366 (1280; invented):
 - **Next lot** (not in this one): a doubt on a runway takes state 3, per runway, « Tour de piste {piste} : lecture incertaine. Consultez la carte et
   signalez le défaut. » with « Signaler », the closed reason in the prefilled report only; then the rest of table A.
 
+## 10 December 2026 — the « i » of the sources in the bottom left corner (D401)
+
+- **What**: the ergonomist, on a capture at 390 with the sheet in the middle: the « i » of the attributions (MapLibre, bottom right)
+  passed under the last floating button, « Plein écran » — two targets on top of each other. Measured: on a screen of 667 px the
+  column of the floating buttons (the frame's overlay, top right) reaches the bottom right corner of the map once the sheet is in the
+  middle (« Plein écran ») or open (« Chercher un lieu », in the second column); open, the text of the sources ran under the buttons on
+  844 px as well.
+- **Rule**: the « i » is in the bottom left corner (`startTiles({ attributionPosition: 'bottom-left' })`: MapLibre takes no corner in
+  its options, the control is added apart there); open, its text stops 128 px before the right edge (two columns of 44 px and their
+  margins). The left corner has no target of the map.
+  On a mission map the left corner stays free too: the mission window (its view choice, « Transit basse altitude » = RTBA and
+  refuelling, which never moves) is at the top left, the mission button in the right column; measured at 390 on 667 px, the
+  sheet open and the « i » open, 27 px between them.
+- **Case**: D401 at 390, on 844 and 667 px, the sheet folded, in the middle and open, the « i » folded and open: inside the map and
+  under no other target. Red before (folded: under « Plein écran » and « Chercher un lieu » on 667 px; open: under « Plein écran »).
+
 ## 10 December 2026 — SOG-0857: the runway above the taxiways (D390)
 
 - **The need (the user):** « défaut ergonomique. la piste disparaît sous le contraste des twy. » **The rule (the ergonomist):** on an aerodrome the RUNWAY is the strongest element at any zoom, the taxiway next, the parking last; the runway is above the taxiways, wider, with the strongest contrast; its number stays readable; the taxiways are thinner and less contrasted; their labels never cover the runway or its number; day and night.

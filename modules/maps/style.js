@@ -500,5 +500,8 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-unsaved[hidden]{display:none}
 @media (max-width:760px){[data-module="maps"] .mp-unsaved>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 [data-module="maps"] .mp-mslot .fu-mchip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* D401 : la mention des sources en bas à gauche ; ouverte, son texte s'arrête avant la colonne des boutons flottants du bord droit
+   (deux colonnes de 44 px sur une carte courte) : jamais une cible sous une autre */
+[data-module="maps"] .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib{max-width:calc(100cqw - 128px);box-sizing:border-box}
 ${MCH.CSS}
 `;
