@@ -273,20 +273,20 @@ export function atcPerimeters() {
     (async () => {
       const P = S.atcP = await A.perimeter(),
         x = await perimeterFor(P, c); // le périmètre d'AeroDB, par l'écrivain commun
-      return x?.parts?.length ? {
+      if (!x || x.retry) return x ? null : {
+        unknown: true
+      }; // la base pas encore prête : rien de gardé, redemandé à la lecture suivante (Sécurisation, 10/12)
+      return x.parts?.length ? {
         family: x.family,
         parts: x.parts,
         edges: outerEdges(x.parts)
       } : {
         unknown: true
       };
-    })().catch(() => ({
-      unknown: true
-    })).then(r => {
+    })().catch(() => null).then(r => {
       if (S !== me) return;
-      per.set(k, r || {
-        unknown: true
-      });
+      if (!r) return void per.delete(k); // pas une réponse de la base : redemandée à la lecture suivante
+      per.set(k, r);
       schedule();
       S.onAtc?.();
     });

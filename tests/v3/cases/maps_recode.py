@@ -15269,3 +15269,47 @@ def d_atc_entry_lib(c):
     c.eq([r['broken'], r['empty']], [0, 0], 'a base that fails, or no input: nothing, without an error', what='broken')
     c.check_errors()
 
+
+_ENTRY411 = """async ([tma]) => { const E = await import('/frame/lib/airspace_entry.js'), out = {};
+  const read = (t, top) => { const s = String(t || ''); let m = /^FL(\\d+)$/.exec(s); if (m) return { ft: +m[1] * 100, ok: true };
+    m = /^(\\d+) FT$/.exec(s); return m ? { ft: +m[1], ok: true } : { ok: false } };
+  let ready = false, calls = 0;
+  const P = { limitRead: read, perimeterOf: async icao => (calls++, ready ? { ok: true, ctr: null, tma: { family: 'EXEMPLE', parts: tma } } : { ok: false }),
+              firOfCentre: async () => ({ ok: false }) };
+  const t = (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? '');
+  const items = E.atcParse({ clients: { atcs: [{ callsign: 'ZZEX_APP', atcSession: { frequency: 120.5 } }] } }, null),
+    soon = { lat: 46.93, lon: -1.43, altFt: 4500, gsKt: 150, trackDeg: 140 },
+    ask = () => E.announceOf({ fix: soon, items, opened: new Set(), perimeter: P, t }).then(a => a.map(x => x.state));
+  out.before = await ask();
+  ready = true;
+  out.after = await ask();
+  out.calls = calls;
+  out.again = (await ask(), calls);
+  const safe = f => { try { const r = f(); return r && typeof r.then === 'function' ? r.then(v => ['ok', v], e => ['threw', String(e)]) : ['ok', r] } catch (e) { return ['threw', String(e)] } };
+  out.nulls = await Promise.all([safe(() => E.announceOf(null)), safe(() => E.entryOf(soon, tma, null)), safe(() => E.perimeterFor(null, null)),
+    safe(() => E.callOf(null)), safe(() => E.viewOf(null)), safe(() => E.atcParse(null, null))]).then(r => r.map(x => x[0]));
+  return out }"""
+
+
+@case('D411', 'Online controller, a base not ready yet: the perimeter asked while AeroDB answers « not ready » is asked again later (never kept as « none »), on the Map and in the frame\'s calculation; a null argument never throws', 'D',
+      tags=('maps',), screens=False, designs=('standard',),
+      rule='SOG-0381 lot 2 (Securisation on c0dbc697f8, 10 Dec: a transient null kept for life silences the layer; « aucune fonction ne lève » also for null)')
+def d_atc_entry_transient(c):
+    _atc381(c, (46.93, -1.43), read=False)
+    r = c.js(_ENTRY411, [_TMA381])
+    c.eq(r['before'], [], 'the base not ready: nothing yet', what='before')
+    c.eq(r['after'], ['soon'], 'the base ready: « Bientôt » is announced (the « not ready » answer was not kept)', what='after')
+    c.eq([r['calls'], r['again']], [2, 2], 'a real answer is kept: the base is not asked again', what='calls')
+    c.eq(r['nulls'], ['ok'] * 6, 'null arguments never throw', what='nulls')
+    # the Map: AeroDB answers « not ready » at the first reading, then the real perimeter
+    c.js("""() => { const S = window.__mp.S, real = S.ctx.aerodb; let n = 0;
+      const notReady = P => ({ limitRead: P.limitRead, perimeterOf: async () => ({ ok: false }), firOfCentre: async () => ({ ok: false }) });
+      const per = () => real.perimeter().then(P => n++ ? P : notReady(P));
+      S.ctx = { ...S.ctx, aerodb: new Proxy(real, { get: (t, k) => k === 'perimeter' ? per : (typeof t[k] === 'function' ? t[k].bind(t) : t[k]) }) };
+      return true }""")
+    _atc381_read(c)
+    c.eq(c.js("() => [...window.__mp.S.atcPer.values()].filter(v => v && v.unknown).length"), 0, 'the Map does not keep « unknown » for a base not ready', what='map unknown')
+    _atc381_read(c)
+    c.until("() => !!document.querySelector('.mp-follow [data-atc=short]')", timeout=6000, what='the next reading finds the perimeter: the short form « ZZEX_APP 2 min »')
+    c.check_errors()
+

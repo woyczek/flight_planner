@@ -813,7 +813,8 @@ base. ».
   watcher (V3 Frame, `frame/lib/atc_watch.js`), which announces with `announceOf({ fix, items, opened, perimeter, read, t })` when the
   Map is not mounted. A note writes closed fields only (a call sign of the known form, a frequency of the aviation band 118–137 MHz or
   nothing, the network, the computed time or distance), never a free field of a feed (Securisation). The limits are read by AeroDB's
-  reader (`P.limitRead`); case D410.
+  reader (`P.limitRead`); case D410. Only an ANSWER of the base is kept (a perimeter, or none / ambiguous): a base not ready yet
+  is asked again at the next reading (D411).
 - **The band**: drawn on the OUTER contour of the family only (a piece of a side is outer when one of its flanks is in no part;
   the limits between parts stay the thin line of the airspaces), clipped to the family, 10 px visible inward at 390, in the network's
   tint, translucent, UNDER the map's objects (lighter than the route). Its drawing time is measured (`S.atcBandMs`).

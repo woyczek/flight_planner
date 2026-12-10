@@ -9,7 +9,8 @@
 //
 //   TX                       les lignes [fr, en, de, es] des notes et de l'indicatif
 //   atcParse(ivao, vatsim)   [{ net, callsign, icao, kind, freq }] : les contrôleurs de terrain et les centres des deux flux
-//   perimeterFor(P, c)       Promise<{ family, parts } | null> : le périmètre d'un contrôleur dans AeroDB
+//   perimeterFor(P, c)       Promise<{ family, parts } | null | { retry: true }> : le périmètre d'un contrôleur dans AeroDB (retry : la base
+//                            n'a pas répondu, à redemander plus tard ; jamais gardé)
 //   entryOf(fix, parts, o)   { state: 'in', part } | { state: 'soon', part, nm, min } | null : ce que la position dit d'un périmètre
 //   callOf(c, t), whenOf(e)  « ZZEX_APP 120.500 (IVAO) » ; « 2 min », « < 1 min » ou « 5 NM » (insécables)
 //   viewOf(parts)            [ouest, sud, est, nord] de la famille, en degrés, ou null
@@ -85,33 +86,46 @@ export function atcParse(ivao, vatsim) {
 /** La clé du périmètre d'un contrôleur : le terrain (ou la FIR) et la position (DEP tenu comme APP). */
 export const perKey = c => `${c?.icao}:${c?.kind === 'DEP' ? 'APP' : c?.kind}`;
 
-/** Les périmètres déjà demandés, par objet `perimeter` d'AeroDB (une base neuve repart de zéro) : un cache, pas un état de vérité. */
+/** Les périmètres déjà demandés, par objet `perimeter` d'AeroDB (une base neuve repart de zéro) : un cache, pas un état de vérité ; seule
+ *  une RÉPONSE de la base y reste (un périmètre, ou « aucun » / « ambigu ») — une base pas encore prête (ok faux) ou qui lève n'y reste
+ *  pas (Sécurisation, 10/12 : un nul gardé à vie taisait la couche). */
 const MEMO = new WeakMap();
 
-/** Le périmètre d'un contrôleur dans AeroDB : { family, parts } (parties gelées, lues seulement), ou null (aucun, ambigu, position qui
- *  n'en tient pas, base absente). */
+/** Le périmètre d'un contrôleur dans AeroDB : { family, parts } (parties gelées, lues seulement), null (aucun, ambigu, position qui
+ *  n'en tient pas, base absente), ou { retry: true } (la base n'a pas répondu : pas encore prête, ou une erreur ; à redemander). */
 export function perimeterFor(P, c) {
   if (!P || typeof P !== 'object' || !HELD.has(c?.kind)) return Promise.resolve(null);
   let m = MEMO.get(P);
   if (!m) MEMO.set(P, m = new Map());
-  const k = perKey(c);
-  if (!m.has(k)) m.set(k, (async () => {
-    let x = null;
-    if (c.kind === 'CTR') {
-      const f = await P.firOfCentre?.(c.callsign);
-      x = f?.ok && f.fir ? {
-        family: f.code,
-        parts: [f.fir]
+  const k = perKey(c),
+    RETRY = {
+      retry: true
+    };
+  if (!m.has(k)) {
+    const job = (async () => {
+      let x = null;
+      if (c.kind === 'CTR') {
+        const f = await P.firOfCentre?.(c.callsign);
+        if (!f?.ok) return RETRY;
+        x = f.fir ? {
+          family: f.code,
+          parts: [f.fir]
+        } : null;
+      } else {
+        const r = await P.perimeterOf?.(c.icao);
+        if (!r?.ok) return RETRY;
+        x = c.kind === 'TWR' ? r.ctr : r.tma;
+      }
+      return Array.isArray(x?.parts) && x.parts.length ? {
+        family: x.family,
+        parts: x.parts.slice(0, MAX_PARTS)
       } : null;
-    } else {
-      const r = await P.perimeterOf?.(c.icao);
-      x = r?.ok ? (c.kind === 'TWR' ? r.ctr : r.tma) : null;
-    }
-    return Array.isArray(x?.parts) && x.parts.length ? {
-      family: x.family,
-      parts: x.parts.slice(0, MAX_PARTS)
-    } : null;
-  })().catch(() => null));
+    })().catch(() => RETRY).then(v => {
+      if (v === RETRY && m.get(k) === job) m.delete(k); // pas une réponse : redemandée au prochain appel
+      return v;
+    });
+    m.set(k, job);
+  }
   return m.get(k);
 }
 
@@ -195,11 +209,12 @@ function firstCut(p, q, rings, toP) {
  *  (l'entrée vient dans `aheadMin` minutes OU `aheadNm` NM, la plus longue portée, sur la route suivie, à l'altitude du moment ; sous
  *  30 kt, la distance seule : min null), ou null (rien à dire : loin, ou l'altitude hors de toutes les parties). fix : { lat, lon, altFt,
  *  aglFt?, trackDeg, gsKt }. */
-export function entryOf(fix, parts, {
-  aheadMin = 2,
-  aheadNm = 5,
-  read
-} = {}) {
+export function entryOf(fix, parts, o) {
+  const {
+    aheadMin = 2,
+      aheadNm = 5,
+      read
+  } = o || {}; // null compris : aucune fonction ne lève
   const la = +fix?.lat,
     lo = +fix?.lon,
     alt = +fix?.altFt;
@@ -272,15 +287,16 @@ export function viewOf(parts) {
  *  périmètre ('open' : sa clé est dans `opened`, l'ensemble des clés neuves depuis la lecture réussie précédente de son réseau, calculé par
  *  l'appelant), puis une entrée qui VIENT ('soon'), triées par distance puis tour, approche, centre. key : `atc:<réseau>:<indicatif>`, une
  *  par contrôleur ; text : déjà écrit par `t` ; view : l'emprise de la famille. Ne lève jamais : [] au moindre doute. */
-export async function announceOf({
-  fix,
-  items,
-  opened,
-  perimeter,
-  read,
-  t
-} = {}) {
+export async function announceOf(o) {
   try {
+    const {
+      fix,
+      items,
+      opened,
+      perimeter,
+      read,
+      t
+    } = o || {}; // null compris : aucune fonction ne lève
     if (!fix || !Array.isArray(items) || !items.length || !perimeter) return [];
     const T = tr(t),
       rd = read ?? perimeter.limitRead,
@@ -289,7 +305,7 @@ export async function announceOf({
     for (const c of items.slice(0, MAX_ITEMS)) {
       if (!HELD.has(c?.kind)) continue;
       const x = await perimeterFor(perimeter, c);
-      if (!x) continue;
+      if (!x?.parts) continue; // aucun, ambigu, ou la base pas encore prête (redemandée au prochain appel)
       const e = entryOf(fix, x.parts, {
           read: rd
         }),
