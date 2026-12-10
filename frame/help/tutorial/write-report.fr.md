@@ -13,7 +13,7 @@ identifiant IVAO (ou VATSIM) au même endroit, et l'appareil en ligne.
 **Reprenez votre vol.** Ouvrez Compte rendu depuis le menu (☰). Une carte en haut propose votre vol : « Vol démarré à
 … » pour celui démarré dans Carburant, ou « Dernier vol IVAO » depuis le réseau. Touchez « Utiliser ».
 
-**Complétez le reste.** La carte dit en une ligne ce qu'elle reprend : appareil, terrains, heure de mise en route et
+**Complétez le reste.** La carte dit en une ligne ce qu'elle reprend : aéronef, terrains, heure de mise en route et
 carburant au départ depuis Carburant, ou toutes les heures depuis le réseau. Une ligne sous le titre de chaque carte
 dit d'où viennent ses champs. Ajoutez ce qui manque : immatriculation, indicatif, les autres heures. Puis « Suivant → ».
 

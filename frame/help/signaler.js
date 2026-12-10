@@ -494,7 +494,7 @@
       'Este informe no se encuentra, ni en este puesto ni en este dispositivo.'
     ],
     scr: {
-      aircraft: ['Appareils', 'Aircraft', 'Flugzeuge', 'Aeronaves'],
+      aircraft: ['Aéronefs', 'Aircraft', 'Flugzeuge', 'Aeronaves'],
       atmosphere: ['Météo', 'Weather', 'Wetter', 'Meteo'],
       data: ['Données', 'Data', 'Daten', 'Datos'],
       flightlog: ['Mes vols', 'My flights', 'Meine Flüge', 'Mis vuelos'],

@@ -8,12 +8,12 @@ vous reconnaître ensuite ; avec un identifiant SimBrief, Carburant peut aussi r
 
 ## 1. Vol
 
-![Le pas Vol : terrains, appareil et niveau](img/prepare-flight-1.fr.png)
+![Le pas Vol : terrains, aéronef et niveau](img/prepare-flight-1.fr.png)
 
 **Où.** Ouvrez Carburant depuis le menu (☰). Tapez le départ, l'arrivée et le terrain de dégagement, quatre lettres
 chacun : LFBO, LFRN, LFRS.
 
-**Avec quoi.** Touchez la loupe et tapez votre appareil : une immatriculation, un indicatif ou un type, par exemple
+**Avec quoi.** Touchez la loupe et tapez votre aéronef : une immatriculation, un indicatif ou un type, par exemple
 TBM9. Choisissez-le dans la liste. Le résultat s'affiche aussitôt en bas de l'écran et suit chaque changement.
 
 **À quelle hauteur.** Tapez un niveau dans « Niveau (FL) », par exemple 280 ; vous choisirez le meilleur au pas 4.
@@ -60,7 +60,7 @@ Puis « Suivant · Départ ».
 
 ![Le pas Départ : le résumé et « Démarrer le vol »](img/prepare-flight-5.fr.png)
 
-**Vérifiez le résumé.** Appareil, route, niveau, vent et carburant bloc, sur une carte.
+**Vérifiez le résumé.** Aéronef, route, niveau, vent et carburant bloc, sur une carte.
 
 **Démarrez le vol.** « Démarrer le vol » ouvre la carte sur votre vol et le garde pour le compte rendu. Après
 l'atterrissage, suivez [Écrire un compte rendu](#help?t=write-report).

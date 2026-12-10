@@ -133,7 +133,7 @@ function defaFlightFill() {
       location.href = own.href;
       return;
     }
-    alert('Appareil ' + data.reg + ' introuvable sur cette page. / Aircraft ' + data.reg + ' not found on this page.');
+    alert('Aéronef ' + data.reg + ' introuvable sur cette page. / Aircraft ' + data.reg + ' not found on this page.');
     return;
   }
   var missing = [],

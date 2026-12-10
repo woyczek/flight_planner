@@ -16,7 +16,7 @@ Ce que la compagnie publie pour l'appli — la base aéronautique, les procédur
 
 <a id="data-group-proc"></a>**Procédures.** Les procédures de la France (eAIP du SIA) et des États-Unis (CIFP de la FAA), avec le nombre de terrains publiés. Chaque ligne d'État dit aussi les terrains dont les procédures sont déjà là (« France — 3 069 terrains, cycle 2611 » ; « n terrains relus » pour les autres États).
 
-<a id="data-group-aircraft"></a>**Appareils.** Les types d'appareils et leurs performances : la date de l'édition, le nombre de types et de fichiers. Plus de 28 jours, la pastille passe à l'orange.
+<a id="data-group-aircraft"></a>**Aéronefs.** Les types d'aéronefs et leurs performances : la date de l'édition, le nombre de types et de fichiers. Plus de 28 jours, la pastille passe à l'orange.
 
 <a id="data-group-weather"></a>**Météo.** La météo mondiale est publiée avec le site : cette ligne n'a ni cycle ni pastille. Les routes NAT sont une donnée du jour : elles se lisent à l'étape Route d'un vol transatlantique, et ici la ligne « Quand ça change » n'en dit que la validité, sans rien reprendre.
 

@@ -68,7 +68,7 @@ const TX = {
     '{a} neue Zeile(n), {c} geändert, {s} unverändert; {o} Zeile(n) anderer Piloten ignoriert.',
     '{a} fila(s) nueva(s), {c} modificada(s), {s} sin cambios; {o} fila(s) de otros pilotos ignorada(s).'
   ],
-  fleetPreview: ['{a} appareil(s) nouveau(x), {u} sur la page dont {c} modifié(s), {k} gardé(s) hors de la page.',
+  fleetPreview: ['{a} aéronef(s) nouveau(x), {u} sur la page dont {c} modifié(s), {k} gardé(s) hors de la page.',
     '{a} new aircraft, {u} on the page of which {c} changed, {k} kept outside the page.',
     '{a} neue(s) Luftfahrzeug(e), {u} auf der Seite, davon {c} geändert, {k} außerhalb der Seite behalten.',
     '{a} aeronave(s) nueva(s), {u} en la página de las que {c} cambian, {k} conservada(s) fuera de la página.'
@@ -162,14 +162,14 @@ const TX = {
   savedLog: ['Journal enregistré : {n} vol(s).', 'Log saved: {n} flight(s).', 'Flugbuch gespeichert: {n} Flug/Flüge.',
     'Diario guardado: {n} vuelo(s).'
   ],
-  savedFleet: ['Flotte enregistrée : {n} appareil(s).', 'Fleet saved: {n} aircraft.', 'Flotte gespeichert: {n} Luftfahrzeug(e).',
+  savedFleet: ['Flotte enregistrée : {n} aéronef(s).', 'Fleet saved: {n} aircraft.', 'Flotte gespeichert: {n} Luftfahrzeug(e).',
     'Flota guardada: {n} aeronave(s).'
   ],
   kept: ['Gardé : {n} vol(s) au journal, mis à jour {d}.', 'Kept: {n} flight(s) in the log, updated {d}.',
     'Gespeichert: {n} Flug/Flüge, aktualisiert {d}.',
     'Guardado: {n} vuelo(s), actualizado {d}.'
   ],
-  keptFleet: ['Gardée : {n} appareil(s), mise à jour {d}.', 'Kept: {n} aircraft, updated {d}.',
+  keptFleet: ['Gardée : {n} aéronef(s), mise à jour {d}.', 'Kept: {n} aircraft, updated {d}.',
     'Gespeichert: {n} Luftfahrzeug(e), aktualisiert {d}.',
     'Guardada: {n} aeronave(s), actualizada {d}.'
   ],
@@ -180,7 +180,7 @@ const TX = {
     recordFlight: ['Page « Enregistrer mon vol »', '“Record my flight” page', 'Seite „Flug eintragen“', 'Página «Registrar mi vuelo»'],
     log: ['Page du journal des vols', 'Flight log page', 'Flugbuch-Seite', 'Página del diario de vuelos'],
     fleet: ['Page de la flotte', 'Fleet page', 'Flotten-Seite', 'Página de la flota'],
-    aircraft: ['Page d’un appareil ({id})', 'Aircraft page ({id})', 'Luftfahrzeug-Seite ({id})', 'Página de una aeronave ({id})']
+    aircraft: ['Page d’un aéronef ({id})', 'Aircraft page ({id})', 'Luftfahrzeug-Seite ({id})', 'Página de una aeronave ({id})']
   },
   pathHint: ['Chemin sous le site (/log_vols.php) ou adresse complète.', 'Path under the website (/log_vols.php) or full address.',
     'Pfad unter der Website (/log_vols.php) oder vollständige Adresse.', 'Ruta bajo el sitio (/log_vols.php) o dirección completa.'

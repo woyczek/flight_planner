@@ -498,7 +498,7 @@
         }
       }, name)
     }).filter(Boolean);
-    if (!out.length) throw Error("CSV sans lignes appareil valides : vérifie les guillemets et les séparateurs.");
+    if (!out.length) throw Error("CSV sans lignes d’aéronef valides : vérifie les guillemets et les séparateurs.");
     return out
   }
   /** Plage de débit lue dans un texte (« 1 000–1 300 kg/h », « 950 lb/h ») convertie dans targetUnit. Sortie : { min, nominal, max, sourceUnit } ou null. */
@@ -1657,7 +1657,7 @@
         ", variante «{v}»"
       ], {
         v: p.name
-      }) : "") + (fleet ? ktf([" ; flotte : {m}, {n} appareil(s)", "; fleet: {m}, {n} aircraft", "; Flotte: {m}, {n} Luftfahrzeug(e)",
+      }) : "") + (fleet ? ktf([" ; flotte : {m}, {n} aéronef(s)", "; fleet: {m}, {n} aircraft", "; Flotte: {m}, {n} Luftfahrzeug(e)",
         "; flota: {m}, {n} aeronave(s)"
       ], {
         m: fleet.model || code,

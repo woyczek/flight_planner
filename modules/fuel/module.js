@@ -1249,7 +1249,7 @@ const TX = {
   ],
   // SOG-0618 (c), voie (ii) de l'ergonome : la vitesse de croisière de la mission n'est pas appliquée (Carburant n'a pas de vitesse
   // sur le vol : celle de la fiche de l'appareil, et son débit, font le devis) ; dit une fois, dans la note de la reprise
-  speedKept: ['Vitesse de la mission ({n} kt) non appliquée : le devis garde celle de l’appareil.',
+  speedKept: ['Vitesse de la mission ({n} kt) non appliquée : le devis garde celle de l’aéronef.',
     'Mission speed ({n} kt) not applied: the quote keeps the aircraft’s.',
     'Geschwindigkeit der Mission ({n} kt) nicht übernommen: das Angebot behält die des Luftfahrzeugs.',
     'Velocidad de la misión ({n} kt) no aplicada: el presupuesto mantiene la de la aeronave.'
