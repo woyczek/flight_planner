@@ -427,6 +427,13 @@ dual view), else `#maps?from=fuel`; hidden while the Map is beside Fuel (`ctx.la
 Two sides, Departure and Arrival, in `modules/fuel/procedures.js` (the rules in `frame/lib/procedures.js`, bench F32); in step 2
 before the start, in step 5 after (F11).
 
+- **The head of a folded side holds on ONE line** (SOG-0906, the ergonomist, 10 Dec 2026; F209): the fold, « Départ LFRS », the
+  aerodrome's name, the state mark and the sentence of the choices, then « Choisir sur la carte » — under 480 px its map symbol, its
+  name kept as `aria-label`, a 44 px target. When the line is short, the aerodrome's NAME gives way first (cut with « … », down to
+  nothing); the side's word, the ICAO code and the state mark stay whole; the sentence is cut at its end only when it still does not hold
+  once the name is reduced to nothing. This replaces the phone layout of SOG-0308 (the button under the name, the sentence on a line of
+  its own: the fixed card covered it).
+
 - **Folded at opening**: each side's title is its summary line — a ▸ / ▾ button (`data-do="procfold"`, `aria-expanded`), the side, the
   code, the name from `aerodb.coords(icao).name` (the code alone for an aerodrome aerodb does not know), « Sur la carte », then the
   summary of the choice (`summaryOf`, the Map pane's text: « 13R · ↑ 12 kt » in its wind colour, « MEN1A via NEPIX », « I13R »; « SID

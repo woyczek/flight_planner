@@ -5658,6 +5658,10 @@ def f209(c):
     c.ok(hd['sum'] and hd['sum']['w'] > 0 and abs(hd['sum']['y'] - hd['name']['y']) < 6 and abs(hd['btn']['y'] - hd['name']['y']) < 6 and hd['h'] < 56, hd,
          'folded: the name, the mark and the sentence and the button on one line')
     c.ok(hd['svg'] and (not hd['txt'] if c.width < 480 else hd['txt']), hd, 'the button: its symbol, and its words from 480 px only')
+    # the rule written in the SPEC (the ergonomist, 10 Dec): the NAME gives way first; the code and the mark whole; the sentence whole while the name can give way
+    cut = c.js(f"""(() => {{ const t = document.querySelector('{D} .fu-proctitle'), q = s => t.querySelector(s), whole = e => !!e && e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().width > 0;
+      return {{ icao: whole(q('.fu-procicao')), mark: whole(q('.fu-mark')), sum: whole(q('.fu-sumtext')), name: q('.fu-procname') ? q('.fu-procname').getBoundingClientRect().width : 0 }} }})()""")
+    c.ok(cut['icao'] and cut['mark'] and (cut['sum'] or cut['name'] < 1), cut, 'the ICAO code and the mark whole; the sentence cut only once the name is reduced to nothing')
     # the complete arrival (the mock-up's first state), every list closed
     pick_proc(c, 'p-arr-star', _STAR)
     pick_proc(c, 'p-arr-app', 'LFML.APP.I13R.RW13R.NONE')
