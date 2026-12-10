@@ -3,7 +3,7 @@
 Voir son vol sur une carte aéronautique et son profil vertical, ou les cartes d'une mission : espaces aériens,
 terrains, balises, voies aériennes, altitudes minimales. La route du vol se modifie aussi sur la carte.
 
-## Comment s'en servir
+## Comment s’en servir
 
 **Le vol prévu.** La carte montre le vol préparé dans Carburant : départ, points de la route, arrivée, et le terrain
 de dégagement en tirets gris. La piste, la SID, la STAR et l'approche choisies dans Carburant sont tracées par-dessus la route (SID en vert, STAR en orange, approche en bleu), nommées comme dans Carburant (« ROYAN6P », « ILS 06 »). Son résumé (niveau, distance, vol prévu ou en cours) n'est pas écrit au-dessus du dessin (le dessin le montre) : l'infobulle de la poignée du bloc de données sous la carte le donne, avec départ et arrivée, dégagement et type d'aéronef. Quand le vol change dans Carburant, la carte suit d'elle-même.

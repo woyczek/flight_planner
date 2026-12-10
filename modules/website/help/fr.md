@@ -4,7 +4,7 @@ Le lien entre l'appli et le site de la compagnie, qui n'a pas d'interface pour l
 vols et sa flotte arrivent par copier-coller (ou par le lanceur d'un poste), et l'adresse du site se règle ici, une
 fois pour toute la compagnie.
 
-## Comment s'en servir
+## Comment s’en servir
 
 **Mon journal des vols.** Sur le site, ouvrez la page « Log des vols » (le lien « Ouvrir la page » y mène), tout
 sélectionner, copier, puis collez dans la zone de la carte et « Lire ». Seules vos lignes, celles de votre trigramme,

@@ -3,7 +3,7 @@
 L'atmosphère le long du vol préparé dans Carburant : une carte météo au niveau choisi, la coupe verticale de la route,
 la tranche d'un point, à l'heure du départ ou plus tard.
 
-## Comment s'en servir
+## Comment s’en servir
 
 <a id="atmosphere-flight"></a>**Le vol.** Météo montre toujours le vol préparé dans Carburant (route, niveau, date du vol). Sans vol prévu, la page le
 dit et mène à Carburant ; « Voir l'exemple » montre un vol de démonstration, marqué comme tel dans la poignée.

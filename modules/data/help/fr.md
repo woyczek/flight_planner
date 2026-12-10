@@ -2,7 +2,7 @@
 
 Ce que la compagnie publie pour l'appli — la base aéronautique, les procédures, les aéronefs, la météo — et l'état de chaque jeu de données. Cet écran se lit, et des actions y sont offertes sur chaque groupe : Télécharger les sources, Construire, Purger, puis Publier.
 
-## Comment s'en servir
+## Comment s’en servir
 
 <a id="data-cycle"></a>**Le cycle en vigueur.** En haut, le cycle AIRAC du moment (par exemple 2610), ses dates et le nombre de jours avant le suivant. Dessous, « Lanceur de ce poste » ou « Sans lanceur : lecture seulement » dit si cet ordinateur a un lanceur. Une ligne « Lecture des PDF » suit quand le lanceur sait dire l'état de ses bibliothèques : le paquet en cause (« pypdf 6.21.3, il faut 6.21.4 au moins », « pypdf manque ») ; avec plusieurs bibliothèques en cause la ligne le dit court (« 3 bibliothèques à installer ou à mettre à jour (pypdf, pdfplumber, Pillow) »), le nom du script restant lisible ; la ligne passe à la ligne, jamais coupée puis « lancez installer_bibliotheques.cmd (ou .sh), dans le dossier de la suite, puis relancez le lanceur » ; quand tout est prêt, la ligne ne s'écrit pas (un état bon se tait) et la reconnaissance de texte des scans, facultative, n'y est jamais ; si le fichier tools/requirements-optional.txt a été modifié et n'est plus lisible, la ligne le dit : remettez celui de la suite (une mise à jour le remet).
 

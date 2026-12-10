@@ -17,7 +17,7 @@ mes vols, passage au site de la compagnie. Elle marche sur un téléphone comme 
   outils s'en servent pour préremplir.
 - **Le niveau.** Toujours dans les Réglages, « Niveau » choisit ce que le menu montre : Découverte, Courant ou Complet.
   Un outil caché reste joignable par son adresse.
-- **L'aide.** Chaque outil a, sous son contenu, un volet replié « Comment s'en servir » ; le bouton ? de l'en-tête (sur un téléphone
+- **L'aide.** Chaque outil a, sous son contenu, un volet replié « Comment s’en servir » ; le bouton ? de l'en-tête (sur un téléphone
   comme sur un écran) ouvre ce manuel au chapitre de l'écran où vous êtes.
 - **L'état, sur le bouton ⚙.** Dans l'en-tête, le bouton ⚙ affiche une pastille : verte quand quelque chose vous attend (un
   vol démarré, un compte rendu à écrire), orange (sur un téléphone) quand il faut y prêter attention : pas de trigramme,
@@ -62,7 +62,7 @@ Dans l'Aide, « Signaler un problème ou une demande » : choisissez une sorte (
 Préparer le carburant d'un vol et choisir son niveau : un aéronef, une route, un niveau, et le devis tombe — roulage,
 délestage, réserve, carburant bloc, temps de vol et début de descente.
 
-## Comment s'en servir
+## Comment s’en servir
 
 <a id="fuel-quote"></a>La préparation suit cinq pas, dans l'ordre où on prépare un vol : **1 Vol, 2 Route, 3 Météo, 4 Résultat, 5 Départ**. Sur
 un téléphone, la barre du haut montre un pas à la fois (touchez un numéro pour y aller, « Suivant » en bas de chaque
@@ -288,7 +288,7 @@ altitudes et les distances à l'écran ; les niveaux restent des niveaux de vol,
 Voir son vol sur une carte aéronautique et son profil vertical, ou les cartes d'une mission : espaces aériens,
 terrains, balises, voies aériennes, altitudes minimales. La route du vol se modifie aussi sur la carte.
 
-## Comment s'en servir
+## Comment s’en servir
 
 **Le vol prévu.** La carte montre le vol préparé dans Carburant : départ, points de la route, arrivée, et le terrain
 de dégagement en tirets gris. La piste, la SID, la STAR et l'approche choisies dans Carburant sont tracées par-dessus la route (SID en vert, STAR en orange, approche en bleu), nommées comme dans Carburant (« ROYAN6P », « ILS 06 »). Son résumé (niveau, distance, vol prévu ou en cours) n'est pas écrit au-dessus du dessin (le dessin le montre) : l'infobulle de la poignée du bloc de données sous la carte le donne, avec départ et arrivée, dégagement et type d'aéronef. Quand le vol change dans Carburant, la carte suit d'elle-même.
@@ -501,7 +501,7 @@ Ouvrir la mission dans le studio et l'enregistrer suffit pour qu'elle garde ensu
 L'atmosphère le long du vol préparé dans Carburant : une carte météo au niveau choisi, la coupe verticale de la route,
 la tranche d'un point, à l'heure du départ ou plus tard.
 
-## Comment s'en servir
+## Comment s’en servir
 
 <a id="atmosphere-flight"></a>**Le vol.** Météo montre toujours le vol préparé dans Carburant (route, niveau, date du vol). Sans vol prévu, la page le
 dit et mène à Carburant ; « Voir l'exemple » montre un vol de démonstration, marqué comme tel dans la poignée.
@@ -571,7 +571,7 @@ dessiné ; un toucher sur la légende, la pastille ou Échap la ferme.
 de votre vol, vous complétez, vous enregistrez — et, si vous le voulez, le vol s'inscrit sur le site de la compagnie
 dans le même geste.
 
-## Comment s'en servir
+## Comment s’en servir
 
 <a id="report-steps"></a>**Trois pas.** Sous le titre, « Compte rendu pour … » dit la compagnie et son genre ; tant que le compte rendu n'est pas enregistré, « Changer » à côté propose les compagnies et « Personnel » : le choix se fait sur place, le brouillon reste tel quel ; une fois enregistré il garde la sienne, et l'en-tête dit « AAA ≠ BBB » quand la compagnie courante n'est pas la sienne. Le compte rendu se remplit en trois pas : Vol, Mission, Résultat. Sur un téléphone, un pas à la fois
 (« Suivant » en bas) ; sur un ordinateur, les trois côte à côte. Rien n'est obligatoire : ce qui manque est dit au
@@ -661,7 +661,7 @@ sont malcommodes, « Copier les champs » met la ligne du vol dans le presse-pap
 Tous vos vols passés au même endroit, une ligne par vol, du plus récent au plus ancien : vos comptes rendus, le
 journal du site de la compagnie et vos connexions IVAO ou VATSIM, sans doublon.
 
-## Comment s'en servir
+## Comment s’en servir
 
 <a id="flightlog-totals"></a>**Les totaux.** En haut, trois cases : le nombre de vols, les heures de bloc et les vols qui n'ont pas encore de
 compte rendu, pour la période choisie. Juste dessous, les trois types d'aéronefs que vous avez le plus volés.
@@ -712,7 +712,7 @@ Le lien entre l'appli et le site de la compagnie, qui n'a pas d'interface pour l
 vols et sa flotte arrivent par copier-coller (ou par le lanceur d'un poste), et l'adresse du site se règle ici, une
 fois pour toute la compagnie.
 
-## Comment s'en servir
+## Comment s’en servir
 
 **Mon journal des vols.** Sur le site, ouvrez la page « Log des vols » (le lien « Ouvrir la page » y mène), tout
 sélectionner, copier, puis collez dans la zone de la carte et « Lire ». Seules vos lignes, celles de votre trigramme,
@@ -756,7 +756,7 @@ dans le compte rendu.
 Les réglages de cet appareil (⚙ en haut de l'écran) : votre identité, ce que l'appli vous montre, comment les données
 sont échangées, et ce que l'appareil garde hors ligne. Ils restent sur l'appareil, jamais synchronisés.
 
-## Comment s'en servir
+## Comment s’en servir
 
 **L'état.** L'écran s'ouvre sur le bloc « État », avec la même pastille que le bouton ⚙ de l'en-tête (verte : une nouvelle ;
 orange : de l'attention). Une ligne par chose, touchez-la pour agir : le vol en cours (vers la Carte), les comptes rendus à
