@@ -23,7 +23,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const LANGS = ['fr', 'en', 'de', 'es'];
   const T = {
-    title: ['Aide', 'Help', 'Hilfe', 'Ayuda'],
+    title: FramePageWait.TITLES.help, // la table du cadre (SOG-0893)
     roadmap: ['Feuille de route : ce qui est livré, en cours, prévu', 'Roadmap: what is delivered, in progress, planned',
       'Fahrplan: was geliefert, in Arbeit, geplant ist', 'Hoja de ruta: lo entregado, en curso, previsto'
     ],

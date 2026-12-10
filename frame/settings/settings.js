@@ -48,7 +48,7 @@
 
   // textes de l'écran et de ses cartes de l'appareil (les autres fichiers ajoutent les leurs)
   Object.assign(T, {
-    title: ['Réglages', 'Settings', 'Einstellungen', 'Ajustes'],
+    title: FramePageWait.TITLES.settings, // la table du cadre : le titre est le même pendant l'attente (SOG-0893)
     intro: ['Réglages de cet appareil, gardés ici seulement : ils décident comment les données sont échangées.',
       'Settings of this device, kept here only: they decide how data are exchanged.',
       'Einstellungen dieses Geräts, nur hier gespeichert: Sie bestimmen, wie Daten ausgetauscht werden.',

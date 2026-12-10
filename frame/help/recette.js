@@ -37,7 +37,7 @@
       'Informar de un problema o hacer una petición'
     ],
     reportShort: ['Signaler', 'Feedback', 'Melden', 'Informar'],
-    title: ['Recette', 'Acceptance', 'Abnahme', 'Recepción'],
+    title: FramePageWait.TITLES.recette, // la table du cadre (SOG-0893)
     intro: [
       'Un test fonctionnel par fiche livrée : où aller, quoi faire, quoi voir. « Validé », « Accepter avec réserves » ou « Refusé » (des réserves ou un refus demandent un commentaire ; des réserves ne demandent pas de nouveau test, un refus oui) : l’ergonome lit vos verdicts à chaque tour. Le « × » d’une fiche abandonne son test ; il se rétablit dans « Abandonnés », en bas de page.',
       'One functional test per delivered card: where to go, what to do, what to see. “Passed”, “Accept with reservations” or “Failed” (reservations or a failure need a comment; reservations need no retest, a failure does): the ergonomist reads your verdicts every round. The “×” of a card drops its test; it is restored in “Dropped”, at the bottom of the page.',
