@@ -157,7 +157,7 @@ export const CORR_STYLE = `
 [data-module="data"] [data-corrections]{padding:0}
 [data-module="data"] details.d-corr>summary{min-height:var(--sog-touch);display:flex;align-items:center;gap:0 6px;cursor:pointer;font-weight:600;padding:0 var(--sog-gap-s,8px)}
 [data-module="data"] details.d-corr>summary>.d-corr-head{flex:1 1 0;min-width:0}
-[data-module="data"] details.d-corr>.d-corr-body{padding:0 var(--sog-gap-s,8px) var(--sog-gap-s,8px);display:grid;gap:4px}
+[data-module="data"] details.d-corr>.d-corr-body{grid-template-columns:minmax(0,1fr);padding:0 var(--sog-gap-s,8px) var(--sog-gap-s,8px);display:grid;gap:4px}
 [data-module="data"] .d-corr h4{margin:8px 0 2px;font-size:.9rem;font-weight:600;color:var(--sog-muted)}
 [data-module="data"] .d-corr-add{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:6px;align-items:center}
 [data-module="data"] .d-corr-add.d-corr-one{grid-template-columns:minmax(0,1fr) auto}
@@ -167,9 +167,13 @@ export const CORR_STYLE = `
 [data-module="data"] .d-corr button{min-height:var(--sog-touch)}
 [data-module="data"] .d-corr .d-corr-sym{min-width:var(--sog-touch);padding:0;font-size:1.25rem;line-height:1}
 [data-module="data"] .d-corr-list{list-style:none;margin:0;padding:0}
-[data-module="data"] .d-corr-line{display:flex;align-items:center;gap:8px;min-height:48px;border-top:1px solid var(--sog-line,currentColor)}
+[data-module="data"] .d-corr-line{display:flex;align-items:center;gap:8px;min-height:48px;border-top:1px solid var(--sog-border)}
 [data-module="data"] .d-corr-line:first-child{border-top:0}
 [data-module="data"] .d-corr-main{flex:1;min-width:0;overflow-wrap:anywhere}
+[data-module="data"] .d-corr-alias-main{display:flex;flex-wrap:nowrap;align-items:center;gap:0 6px}
+[data-module="data"] .d-corr-alias-pair{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-module="data"] .d-corr-alias-main>.f-badge{flex:none}
+[data-module="data"] .d-corr-alias-main>[data-corr-who]{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-module="data"] .d-corr-title{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--sog-accent,currentColor);text-align:left;text-decoration:none;cursor:pointer}
 [data-module="data"] .d-corr-title:hover{text-decoration:underline}
 [data-module="data"] .d-corr-sheet{border:2px solid var(--sog-accent,currentColor);padding:8px 10px;margin:6px 0;display:grid;gap:4px}
@@ -295,7 +299,7 @@ export function corrToggle(open) {
   if (open) corrLoad(true);
 }
 const stateTag = x => x.state === 'pending' ? ` <span class="f-badge" data-kind="warn" data-corr-state="pending" title="${esc(word(CT.pendingTip))}">${esc(word(CT.pending))}</span>` : '';
-const aliasLine = a => `<li class="d-corr-line" data-corr-alias="${esc(a.name)}"><span class="d-corr-main" title="${esc(who(a))}"><b>${esc(a.name)}</b> → <b>${esc(a.code)}</b>${shortWho(a) ? ` <span class="f-muted" data-corr-who>· ${esc(shortWho(a))}</span>` : ''}${stateTag(a)}</span><button type="button" class="d-corr-sym" data-act="corr-alias-del" data-name="${esc(a.name)}" aria-label="${esc(word(CT.remove))}" title="${esc(word(CT.remove))}"${st().ro ? ' disabled' : ''}>×</button></li>`;
+const aliasLine = a => `<li class="d-corr-line" data-corr-alias="${esc(a.name)}"><span class="d-corr-main d-corr-alias-main" title="${esc(who(a))}"><span class="d-corr-alias-pair"><b>${esc(a.name)}</b> → <b>${esc(a.code)}</b></span>${stateTag(a)}${shortWho(a) ? `<span class="f-muted" data-corr-who>· ${esc(shortWho(a))}</span>` : ''}</span><button type="button" class="d-corr-sym" data-act="corr-alias-del" data-name="${esc(a.name)}" aria-label="${esc(word(CT.remove))}" title="${esc(word(CT.remove))}"${st().ro ? ' disabled' : ''}>×</button></li>`;
 const recLine = r => `<li class="d-corr-line" data-corr-rec="${esc(r.code)}"><span class="d-corr-main" title="${esc(who(r))}"><button type="button" class="d-corr-title" data-act="corr-open" data-code="${esc(r.code)}">${esc(r.code)}${r.fields.model || st().names[r.code] ? ` · ${esc(r.fields.model || st().names[r.code])}` : ''}</button>${stateTag(r)}</span></li>`;
 
 function fieldHtml(f, sheet) {
