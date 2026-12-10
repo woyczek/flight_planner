@@ -17311,3 +17311,38 @@ def a486(c):
     got = c.js("() => [window.__dl[0], JSON.parse(window.__dlText).format, JSON.parse(window.__dlText).docs.length]")
     c.eq([got[1], got[2]], ['sog-frame-export/1', 214], 'the file is the export of the archive (taken up again by « Import »)', what='file')
     c.check_errors()
+
+
+@case('A487', 'Replacing the device by a backup: a value ABSENT from the backup does not erase the device\'s (a backup without identity keeps the trigram and the access of the device); a backup with ANOTHER trigram replaces it and the question says so (SOG-0885)',
+      'A', langs4=True, designs=('standard',), screens=True, phone=False, night=False, tags=('backup',),
+      rule="SOG-0885 (the ergonomist, 9 Dec 2026): the replacement wiped device/identity.json and device/usages.json with the rest, so a backup without identity left the device without trigram and without its exchange usage; a value absent from the backup does not erase the device's; another trigram replaces it, and the question says « The identity of the backup (XYZ) will replace that of this device (ABC) »")
+def a487(c):
+    def backup(docs):
+        return json.dumps({'format': 'sog-frame-export/1', 'at': '2026-12-02T10:00:00Z', 'trigram': '', 'pending': [], 'conflicts': [], 'docs': [
+            {'path': p, 'policy': 'cache', 'at': 9, 'text': json.dumps(v)} for p, v in docs]}).encode()
+
+    def replace(docs, expect_id):
+        c.js("document.querySelector('[data-file]').dataset.mode = 'replace'")
+        c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': backup(docs)})
+        c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question before replacing')
+        ask = c.text('.f-modal')
+        c.eq(bool(re.search(r'\(XYZ\)', ask) and re.search(r'\(ABC\)', ask)), expect_id, ask, what='the question names both identities')
+        c.tap('.f-modal [data-ok]')
+        c.until("!![...document.querySelectorAll('#fNotes .f-note')].find(n => /remplac|replaced|ersetzt|sustituido/i.test(n.textContent))", timeout=20000, what='the final note')
+        c.js("document.querySelectorAll('#fNotes .f-note [data-x]').forEach(b => b.click())")
+
+    c.open('settings', docs=LEVEL3 + [['device/usages.json', {'devices': True}, 'cache'], ['device/live.json', {'gps': True}, 'cache']])
+    c.until("!!window.FrameData && !!document.querySelector('[data-file]')", what='the frame data and the backup card')
+    cover = ['cache/data/coverage.json', {'zones': ['lf'], 'updated_at': '2026-12-02T09:00:00Z'}]
+    # 1. a backup WITHOUT identity (nor usages, nor live): the device keeps its trigram, its usage and its setting; the question does not talk of identity
+    replace([cover], False)
+    c.eq([(c.doc('device/identity.json') or {}).get('trigram'), (c.doc('device/usages.json') or {}).get('devices'), (c.doc('device/live.json') or {}).get('gps')], ['ABC', True, True],
+         'a backup without identity keeps the trigram and the access of the device', what='kept values')
+    c.eq(c.doc('cache/data/coverage.json')['zones'], ['lf'], 'and the replacement still took the backup\'s files', what='replaced file')
+    # 2. a backup with an identity WITHOUT trigram: the trigram of the device stays, what the backup says (the network ids) comes
+    replace([cover, ['device/identity.json', {'ivao': '123456'}]], False)
+    c.eq([c.doc('device/identity.json').get('trigram'), c.doc('device/identity.json').get('ivao')], ['ABC', '123456'], 'an identity without trigram: the trigram of the device stays, the backup\'s values come', what='merged identity')
+    # 3. ANOTHER trigram: it replaces, and the question says so (and usages the backup gives replace the device's)
+    replace([cover, ['device/identity.json', {'trigram': 'XYZ'}], ['device/usages.json', {'devices': False}]], True)
+    c.eq([c.doc('device/identity.json').get('trigram'), c.doc('device/usages.json').get('devices')], ['XYZ', False], 'another trigram replaces the device\'s (the backup says it)', what='replaced identity')
+    c.check_errors()

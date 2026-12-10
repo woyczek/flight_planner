@@ -2334,6 +2334,8 @@
   // par un remplacement
   const ARCHIVE = 'device/archive/',
     ARCHIVE_KEEP = 3;
+  // SOG-0885 : les documents de l'appareil complétés champ par champ par un remplacement (le trigramme, l'accès : usages d'échange)
+  const FIELDWISE = ['device/identity.json', 'device/usages.json'];
   const saved = path => path !== KEYS && path !== TRAIL && path !== SCOPE && !path.startsWith(WEATHER) && !path.startsWith(ARCHIVE);
   /** Sauvegarde des données de l'appareil en un fichier JSON : { name, text, counts }. Copies (docs), écritures en attente,
    *  conflits ; les bases de référence (relisibles à leur source) seulement avec { references: true } ; ni jeton ni
@@ -2451,10 +2453,36 @@
       r.archive = kept.path;
       r.archiveAt = kept.at;
       // les clés et la réserve météo de cet appareil ne sont pas dans une sauvegarde : gardées
-      const own = (await idb('docs', 'getAll')).filter(d => !saved(d.path));
+      const all = await idb('docs', 'getAll'),
+        own = all.filter(d => !saved(d.path));
+      // SOG-0885 : une valeur ABSENTE de la sauvegarde n'efface pas celle de l'appareil : un document de device/ que la sauvegarde n'a pas reste ; l'identité et les usages
+      // (le trigramme, l'accès) sont complétés champ par champ, la sauvegarde l'emportant quand elle donne une valeur
+      const mine = all.filter(d => saved(d.path) && under(d.path, 'device/') && !docs.some(b => b.path === d.path)),
+        merged = [];
+      for (const b of docs.filter(x => FIELDWISE.includes(x.path))) {
+        const cur = all.find(d => d.path === b.path);
+        try {
+          const o = JSON.parse(cur?.text || 'null'),
+            n = JSON.parse(b.text);
+          if (o && typeof o === 'object' && n && typeof n === 'object') {
+            const fill = Object.fromEntries(Object.entries(o).filter(([k]) => n[k] === undefined || n[k] === null || n[k] === ''));
+            if (Object.keys(fill).length) merged.push({
+              ...b,
+              text: JSON.stringify({
+                ...n,
+                ...fill
+              })
+            });
+          }
+        } catch {
+          /* illisible : la sauvegarde l'emporte */
+        }
+      }
+      docs = docs.filter(b => !merged.some(m => m.path === b.path)).concat(merged);
+      r.device = mine.length + merged.length; // de cet appareil, gardés (en tout ou en partie)
       metaMem.clear();
       for (const s of ['docs', 'pending', 'conflicts']) await idb(s, 'clear');
-      for (const d of own) await idb('docs', 'put', d);
+      for (const d of own.concat(mine)) await idb('docs', 'put', d);
       for (const d of docs) await idb('docs', 'put', {
         ...d,
         restored: true

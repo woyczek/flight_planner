@@ -214,6 +214,12 @@
       ', {p} escritura(s) pendiente(s)'
     ],
     replacedConflicts: [', {c} conflit(s)', ', {c} conflict(s)', ', {c} Konflikt(e)', ', {c} conflicto(s)'],
+    // SOG-0885 : la sauvegarde porte un AUTRE trigramme que cet appareil : elle le remplace, et la question le dit ({a} : celui de la sauvegarde, {b} : celui d'ici)
+    replaceAskId: [' L’identité de la sauvegarde ({a}) remplacera celle de cet appareil ({b}).',
+      ' The identity of the backup ({a}) will replace that of this device ({b}).',
+      ' Die Identität der Sicherung ({a}) ersetzt die dieses Geräts ({b}).',
+      ' La identidad de la copia ({a}) sustituirá a la de este dispositivo ({b}).'
+    ],
     replacedArchive: ['. L’ancien état est gardé dans l’archive du {t}.',
       '. The previous state is kept in the archive of {t}.',
       '. Der bisherige Stand ist im Archiv vom {t} gesichert.',
