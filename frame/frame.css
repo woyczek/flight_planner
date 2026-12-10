@@ -1812,6 +1812,19 @@ p.f-back {
 }
 /* SOG-0886 (l'ergonome) : à l'ordinateur, menu à gauche, la pile se range en haut à droite sous l'en-tête (12 px de marge, 360 px au plus) : la note la plus récente en haut, « +n » dessous, un long texte
    passe à la ligne ; jamais au milieu de la page ni sur les boutons du bas. Un téléphone (même en paysage, html.f-land) ne change pas : bas de l'écran */
+/* SOG-0886 (l'ergonome) : un téléphone en paysage : une note, en bas de l'écran (au-dessus de la barre collante d'une vue, quand il y en a une), la pastille « +n » sur la même ligne, à sa droite */
+html.f-land .f-notes {
+  display: flex;
+  align-items: flex-end
+}
+html.f-land .f-notes .f-note {
+  flex: 1;
+  min-width: 0
+}
+html.f-land .f-notes-more {
+  order: 1;
+  flex: none
+}
 @media (min-width: 761px) {
   html:not(.f-land) .f-notes {
     top: calc(var(--f-head-h) + 12px);

@@ -17965,13 +17965,17 @@ def a504(c):
     c.until("document.querySelectorAll('#fNotes .f-note').length === %d" % (1 if phone else 3), timeout=5000, what='the next note comes in')
     c.ok(phone or (chip() and int(chip()[0][1:]) <= int(before[0][1:])), [before, chip()], 'the chip never counts up when a note is closed')
     if phone and lang == 'fr':
-        # a phone in landscape (html.f-land): ONE note at the bottom, the chip « +n » stays next to it, the error always in front
-        _land_open(c, 'fuel')
-        c.js("() => { for (let i = 1; i <= 11; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }); window.SogFrame.notify('Invented error', 'err', { key: 'inv-err' }) }")
-        c.until("!!document.querySelector('#fNotes .f-note[data-kind=err]')", timeout=5000, what='the error is shown')
-        land = c.js("(() => { const p = document.getElementById('fNotes').getBoundingClientRect(), ch = document.querySelector('#fNotes [data-more]'); return { n: document.querySelectorAll('#fNotes .f-note').length, kind: document.querySelector('#fNotes .f-note')?.dataset.kind, chip: ch ? ch.textContent : null, low: p.bottom > innerHeight / 2 } })()")
-        c.shot('A504_844_fr_pile_paysage_telephone.png')
-        c.eq(land, {'n': 1, 'kind': 'err', 'chip': '+9', 'low': True}, 'a phone in landscape: one note in the lower half, the error in front, the chip « +9 » next to it (the queue of eight and the information the error took the place of)', what='landscape')
+        # a phone in landscape (html.f-land): ONE note at the bottom of the screen (above the sticky bar of a view when it has one), the chip « +n » on the same line, at its right, the error always in front
+        probe = "(() => { const p = document.getElementById('fNotes').getBoundingClientRect(), nt = document.querySelector('#fNotes .f-note').getBoundingClientRect(), ch = document.querySelector('#fNotes [data-more]'), cr = ch && ch.getBoundingClientRect(), foot = [...document.querySelectorAll('.f-bar, [data-f-foot]')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect().top); return { n: document.querySelectorAll('#fNotes .f-note').length, kind: document.querySelector('#fNotes .f-note').dataset.kind, chip: ch ? ch.textContent : null, gap: Math.round(innerHeight - nt.bottom), sameLine: !!cr && cr.top >= nt.top - 1 && cr.bottom <= nt.bottom + 1 && cr.left >= nt.right, aboveBar: foot.every(t => nt.bottom <= t + 1) } })()"
+        for target, name in (('flightlog', 'sans_barre'), ('fuel', 'avec_barre')):
+            _land_open(c, target)
+            c.js("() => { for (let i = 1; i <= 11; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }); window.SogFrame.notify('Invented error', 'err', { key: 'inv-err' }) }")
+            c.until("!!document.querySelector('#fNotes .f-note[data-kind=err]') && !!document.querySelector('#fNotes [data-more]')", timeout=5000, what='the error is shown and the chip is drawn')
+            c.wait(300)
+            land = c.js(probe)
+            c.shot(f'A504_844_fr_paysage_note_en_bas_pastille_a_droite_{name}.png')
+            c.ok(land['n'] == 1 and land['kind'] == 'err' and land['chip'] == '+9' and land['sameLine'] and land['aboveBar'] and (name != 'sans_barre' or land['gap'] <= 24), land,
+                 f'a phone in landscape ({name}): one note, the error in front, the chip « +9 » on the same line at its right, the note above the sticky bar if any, and with no bar at the bottom of the screen (24 px at most from the edge)')
     c.check_errors()
 
 
