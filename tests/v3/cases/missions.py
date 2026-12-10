@@ -5726,6 +5726,7 @@ def n89(c):
     assign()
     c.until_doc(P, lambda d: any(x.get('pilot') == 'XYZ' for x in d['assignments']), what='the line of XYZ')
     c.eq(c.count(f'{_AS_BOX} [data-as-line]'), 2, 'XYZ assigned: two lines', what='the list')
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")  # SOG-0886: the notes (top right on a screen) cover the line's button: a case that taps under a toast is red for a reason that is not the page's
     c.tap(f'{_AS_BOX} [data-as-line="0"] [data-as-remove]')
     doc = c.until_doc(P, lambda d: any(x.get('pilot') == 'ABC' and x.get('mission') == 'X-905A' and x.get('status') == 'annulée' for x in d['assignments']),
                       what='the line of ABC « annulée »')

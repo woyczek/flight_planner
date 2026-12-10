@@ -13,12 +13,14 @@
       ]
     };
 
-  const cap = () => matchMedia('(max-width: 760px)').matches || document.documentElement.classList.contains('f-land') ? 1 :
-    VISIBLE; // un téléphone, même en paysage : une note
+  const land = () => document.documentElement.classList.contains('f-land'),
+    portrait = () => matchMedia('(max-width: 760px)').matches && !land(), // un téléphone debout : une note, jamais de pastille (SOG-0131)
+    cap = () => portrait() || land() ? 1 :
+    VISIBLE; // un téléphone en paysage : une note aussi, mais la pastille « +n » reste à côté d'elle
 
   function paint(box, n, t) {
     let chip = box.querySelector('[data-more]');
-    if (cap() < 2 || n < 1) return void chip?.remove();
+    if (portrait() || n < 1) return void chip?.remove();
     if (!chip) {
       chip = document.createElement('div');
       chip.className = 'f-notes-more';
