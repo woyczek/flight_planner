@@ -21,9 +21,12 @@
 //     la montée (CLIMB, vario ≥ 400 ft/min) ou la descente (DESCENT, vario ≤ −400 ft/min) des fenêtres exploitables ; régime et débit
 //     en médiane pondérée, vitesses et vario en moyenne pondérée, manette (mean_throttle_pct) quand la colonne existe ; null sous
 //     300 s ou 20 fenêtres (le seuil du FuelDashboard : « mesures insuffisantes »).
-//   flights(rows) → [{ flightId, registration, icao, startUtc, endUtc, minutes, fuelKg, phases: { PHASE: { minutes, fuelKg } },
+//   flights(rows) → [{ flightId, registration, icao, startUtc, endUtc, minutes, fuelKg, fuelUnknownMin,
+//     phases: { PHASE: { minutes, fuelKg, unknownMin } },
 //     cruise: { rpm, altFt, flowKgH } | null, start: { lat, lon } | null, end: { lat, lon } | null }] : un agrégat par vol
-//     (flight_id ; § 10.37 A étape 3, le CR), les plus récents d'abord ; carburant = somme des fuel_kg des fenêtres, temps = somme
+//     (flight_id ; § 10.37 A étape 3, le CR), les plus récents d'abord ; carburant = somme des fuel_kg CONNUS des fenêtres (null si
+//     aucun ne l'est, au vol comme à la phase ; SOG-0896), fuelUnknownMin / unknownMin = la durée des fenêtres sans fuel_kg connu, en
+//     minutes arrondies au-dessus (0 : tout est connu) — le total est alors un minimum (modules/stats/fuel_text.js le dit) ; temps = somme
 //     des durées ; la croisière en médianes pondérées de ses fenêtres exploitables ; textes et nombres bornés, 200 vols au plus.
 //   compare(curves, sheet, { toKg }) → [{ ...point, sheetKgH, deltaPct }] : chaque point face à la fiche, la courbe de même
 //     altitude seulement (les lignes de rpmFuelCurve de même altFt), interpolée sur le régime quand deux lignes l'encadrent ;
@@ -342,7 +345,8 @@ export function flights(rows) {
       phases = {};
     let fuel = 0,
       fuelSeen = false,
-      seconds = 0;
+      seconds = 0,
+      unknown = 0; // SOG-0896 : la durée des fenêtres dont le carburant n'est pas connu (le total est alors un minimum)
     for (const {
         r
       }
@@ -350,17 +354,23 @@ export function flights(rows) {
       const d = Math.max(0, duration(r)),
         f = num(r.fuel_kg),
         ph = text(r.phase, 16).toUpperCase() || '?';
+      const known = f !== null && f >= 0;
       seconds += d;
-      if (f !== null && f >= 0) {
+      if (known) {
         fuel += f;
         fuelSeen = true;
-      }
+      } else unknown += d;
       const p = phases[ph] ||= {
         seconds: 0,
-        fuelKg: 0
+        fuelKg: 0,
+        seen: false,
+        unknown: 0
       };
       p.seconds += d;
-      if (f !== null && f >= 0) p.fuelKg += f;
+      if (known) {
+        p.fuelKg += f;
+        p.seen = true;
+      } else p.unknown += d;
     }
     const cruise = list.filter(eligible),
       first = timed[0]?.r,
@@ -373,9 +383,11 @@ export function flights(rows) {
       endUtc: ends.length ? new Date(Math.max(...ends)).toISOString() : null,
       minutes: Math.round(seconds / 60),
       fuelKg: fuelSeen ? r1(fuel) : null,
+      fuelUnknownMin: Math.ceil(unknown / 60),
       phases: Object.fromEntries(Object.entries(phases).map(([k, v]) => [k, {
         minutes: Math.round(v.seconds / 60),
-        fuelKg: r1(v.fuelKg)
+        fuelKg: v.seen ? r1(v.fuelKg) : null, // rien de connu : null, jamais 0 (SOG-0896)
+        unknownMin: Math.ceil(v.unknown / 60)
       }])),
       cruise: cruise.length ? {
         rpm: (v => v === null ? null : Math.round(v / 10) * 10)(weightedMedian(cruise, 'mean_engine_rpm')),

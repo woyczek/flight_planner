@@ -141,6 +141,73 @@ def g6(c):
          ['FPM-1', 2.0, 1, 2300, False], 'the aggregate in the record (2 kg, 1 min, 2300 rpm), no raw window', what='measured')
 
 
+
+_G25_HEAD = ['schema_version', 'flight_id', 'phase', 'aircraft_icao', 'registration', 'start_utc', 'end_utc', 'duration_sec', 'fuel_kg',
+             'fuel_coverage_pct', 'mean_fuel_flow_kg_h', 'engine_count', 'engine_fuel_flow_kg_h', 'mean_pressure_altitude_ft', 'mean_ias_kt',
+             'mean_tas_kt', 'mean_vertical_speed_fpm', 'mean_engine_rpm', 'quality_flags', 'start_lat', 'start_lon', 'end_lat', 'end_lon']
+
+
+def _g25_row(i, phase, fuel):
+    """One invented 15 s window of FPM-7 at 08:00 + 15 s × i; fuel '' = a window whose fuel is not known."""
+    return ['0.4.1', 'FPM-7', phase, 'XTST', 'F-TEST', f'2026-11-09T08:{i // 4:02d}:{i % 4 * 15:02d}Z',
+            f'2026-11-09T08:{(i + 1) // 4:02d}:{(i + 1) % 4 * 15:02d}Z', 15, fuel, 100 if fuel != '' else 0, 120 if fuel != '' else '', 1,
+            120 if fuel != '' else '', 8000, 150, 170, 0, 2300, '', 45, 1, 45.2, 1.2]
+
+
+@case('G25', 'Report, SOG-0896: a flight measured IN PART says its fuel as a minimum — « au moins 2 kg » and « mesures de carburant '
+      'incomplètes : 1 min sans débit connu » — in the list of the flights read, in the kept aggregate and in the saved record; a phase '
+      'with no known fuel keeps « — » (null), never 0', 'G', tags=('report',), screens=False, designs=('standard',), langs4=True,
+      rule='SOG-0896 (the ergonomist, 10 Dec): a window without fuel_kg was counted as zero without a sign — a flight covered in half showed '
+           'a total too low; the measured total is a MINIMUM and says so; one function writes the form (modules/stats/fuel_text.js); '
+           'an invented journal, never a file of the user')
+def g25(c):
+    import tempfile
+    from pathlib import Path
+    # FPM-7: 4 CRUISE windows of 0.5 kg (2 kg known), then 4 CRUISE windows without fuel (1 min) and 2 DESCENT windows without fuel (30 s)
+    rows = [_g25_row(i, 'CRUISE', 0.5) for i in range(4)] + [_g25_row(i, 'CRUISE', '') for i in range(4, 8)] + \
+        [_g25_row(i, 'DESCENT', '') for i in range(8, 10)]
+    want = {'fr': ('au moins 2\u00a0kg', 'mesures de carburant incomplètes\u202f: 2 min sans débit connu'),
+            'en': ('at least 2\u00a0kg', 'incomplete fuel measurements: 2 min without a known flow'),
+            'de': ('mindestens 2\u00a0kg', 'unvollständige Kraftstoffmessungen: 2 min ohne bekannten Durchfluss'),
+            'es': ('al menos 2\u00a0kg', 'mediciones de combustible incompletas: 2 min sin caudal conocido')}[c.lang]
+    c.open('report')
+    c.until("document.querySelectorAll('[data-module=report] .f-steps button').length === 3", what='the report is drawn')
+    for path, v in (('aircraft.0.registration', 'F-TEST'), ('metadata.date', '2026-11-09'), ('timeline.takeoff', '08:00'), ('timeline.landing', '08:20')):
+        c.page.fill(f'[data-module="report"] [data-path="{path}"]', v)
+        c.page.locator(f'[data-module="report"] [data-path="{path}"]').blur()
+    c.tap('[data-module="report"] .f-steps button[data-step="2"]')
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / 'FuelPhaseMonitor_test.csv'
+        f.write_text('\n'.join(','.join(str(x) for x in r) for r in [_G25_HEAD] + rows), encoding='utf-8')
+        c.page.set_input_files('[data-module="report"] input[data-measfile]', str(f))
+        c.until("!!document.querySelector('[data-module=report] [data-measflight]')", what='the flight proposed')
+    row = c.js("document.querySelector('[data-module=report] [data-measflight=\"FPM-7\"]').textContent.replace(/[ \\t\\n\\r]+/g, ' ')")
+    c.ok(want[0] in row and want[1] in row, row, f'the list of the flights read: « {want[0]} » and « {want[1]} »')
+    c.tap('[data-module="report"] [data-do="measkeep"][data-id="FPM-7"]')
+    c.until("!!document.querySelector('[data-module=report] [data-measured]')", what='the kept aggregate said')
+    kept = c.js("document.querySelector('[data-module=report] [data-measured]').textContent.replace(/[ \\t\\n\\r]+/g, ' ')")
+    c.ok(want[0] in kept and want[1] in kept, kept, f'the kept aggregate: « {want[0]} » and « {want[1]} »')
+    if c.lang == 'fr' and c.width == 390:
+        c.shot('G25_report_mesures_390.png')
+    before = set(c.doc_paths('cr/reports/'))
+    c.tap('[data-module="report"] [data-do="save"]')
+    path = None
+    for _ in range(40):
+        got = [p for p in c.doc_paths('cr/reports/') if p not in before]
+        if got:
+            path = got[0]
+            break
+        c.wait(200)
+    c.ok(path, 'no record', 'the report is saved')
+    m = c.doc(path).get('measured') or {}
+    ph = m.get('phases') or {}
+    c.eq([m.get('fuelKg'), m.get('fuelUnknownMin'), (ph.get('CRUISE') or {}).get('fuelKg'), (ph.get('CRUISE') or {}).get('unknownMin'),
+          (ph.get('DESCENT') or {}).get('fuelKg'), (ph.get('DESCENT') or {}).get('unknownMin')],
+         [2.0, 2, 2.0, 1, None, 1],
+         'the record: 2 kg known, 2 min without a known fuel (rounded up per flight); CRUISE 2 kg and 1 min unknown; DESCENT nothing known (null, '
+         'not 0) and 1 min unknown (30 s rounded up)', what='[fuelKg, fuelUnknownMin, CRUISE kg, CRUISE unknown, DESCENT kg, DESCENT unknown]')
+
+
 # G4: what the screen of a prefilled report measures (one round trip).  Fields are the inputs and selects of the grids of the
 # visible step; a "card" is the `.f-card` that holds them; the grid's font sizes are those of its labels and its controls.
 _G4_JS = r"""() => {

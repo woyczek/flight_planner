@@ -34,6 +34,7 @@
 <pre id="out">running…</pre>
 <script type="module">
   import * as PH from '../phases.js';
+  import * as FT from '../fuel_text.js';
   const lines = [];
   let pass = 0,
     fail = 0;
@@ -209,10 +210,12 @@
       0].start, FL[0].end],
     [{
       minutes: 1,
-      fuelKg: 1
+      fuelKg: 1,
+      unknownMin: 0
     }, {
       minutes: 1,
-      fuelKg: 0.8
+      fuelKg: 0.8,
+      unknownMin: 0
     }, {
       rpm: 2300,
       altFt: 8000,
@@ -224,6 +227,44 @@
       lat: 46,
       lon: 2
     }]);
+  // SOG-0896 : un vol mesuré en partie — deux fenêtres de 15 s sans fuel_kg (une en croisière, une en descente) : le total reste la
+  // part connue, la durée inconnue est gardée (minutes arrondies au-dessus), une phase sans rien de connu est null, jamais 0
+  const part = PH.flights([w('P1', 'CRUISE', 8000, 2300, 40, {
+    fuel_kg: 0.5,
+    start_utc: '2026-11-10T09:00:00Z',
+    end_utc: '2026-11-10T09:00:15Z'
+  }), w('P1', 'CRUISE', 8000, 2300, 40, {
+    fuel_kg: '',
+    start_utc: '2026-11-10T09:00:15Z',
+    end_utc: '2026-11-10T09:00:30Z'
+  }), w('P1', 'DESCENT', 6000, 2100, 30, {
+    fuel_kg: '',
+    start_utc: '2026-11-10T09:00:30Z',
+    end_utc: '2026-11-10T09:00:45Z'
+  })])[0];
+  check('flights: a flight measured in part keeps the known total, the unknown minutes, null for a phase with nothing known (SOG-0896)',
+    [part.fuelKg, part.fuelUnknownMin, part.phases.CRUISE.fuelKg, part.phases.CRUISE.unknownMin, part.phases.DESCENT.fuelKg, part.phases
+      .DESCENT.unknownMin
+    ], [0.5, 1, 0.5, 1, null, 1]);
+  check('fuelText: a minimum said in words, « — » when nothing is known, the number in the language (SOG-0896)', [FT.fuelText(34.5, 3,
+      'fr'),
+    FT.fuelText(34.5, 0, 'en'), FT.fuelText(null, 2, 'de'), FT.fuelText(1234.5, 1, 'es'), FT.fuelText('9', 'x', 'fr')
+  ], [{
+    kg: 'au moins 34,5\u00a0kg',
+    gap: 'mesures de carburant incomplètes\u202f: 3 min sans débit connu'
+  }, {
+    kg: '34.5\u00a0kg',
+    gap: ''
+  }, {
+    kg: '—',
+    gap: 'unvollständige Kraftstoffmessungen: 2 min ohne bekannten Durchfluss'
+  }, {
+    kg: 'al menos 1234,5\u00a0kg',
+    gap: 'mediciones de combustible incompletas: 1 min sin caudal conocido'
+  }, {
+    kg: '—',
+    gap: ''
+  }]);
   let refused = '';
   try {
     PH.parseWindows('a,b\n1,2');
