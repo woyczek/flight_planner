@@ -109,12 +109,14 @@
       say0 = window.SogSettingsKit.agreeT(c.t);
     const another = mode === 'replace' && theirs && mineId && theirs !== mineId;
     // le geste qui écrase : son bouton le dit (« Remplacer ») et le départ est sur « Annuler » ; l'accès au dépôt de l'appareil est dit gardé quand il y en a un
-    if (!await c.ask(say0(mode === 'replace' ? T.replaceAsk : T.importAsk, {
+    // SOG-0875 : le remplacement se lit en trois paragraphes — la question, ce qui est remplacé et l'archive, puis l'identité et l'accès (quand ils changent)
+    if (!await c.ask([say0(mode === 'replace' ? T.replaceAsk : T.importAsk, {
         d: day
-      }) + (another ? say0(c.FD.github.config() ? T.replaceAskIdKeep : T.replaceAskId, {
-        a: theirs,
-        b: mineId
-      }) : ''), mode === 'replace' ? {
+      }), ...(mode === 'replace' ? [say0(T.replaceAskWhat)] : []), ...(another ? [say0(c.FD.github.config() ? T.replaceAskIdKeep : T
+        .replaceAskId, {
+          a: theirs,
+          b: mineId
+        })] : [])], mode === 'replace' ? {
         ok: c.t(T.replaceGo),
         focus: 'no'
       } : {})) return;

@@ -199,10 +199,17 @@
       '¿Fusionar la copia del {d}? Nada de este dispositivo se pierde: solo se retoma lo que falta aquí o es más antiguo aquí.'
     ],
     replaceAsk: [
-      'Remplacer tout ce qui est sur cet appareil par la sauvegarde du {d} ? Copies, écritures en attente et conflits d’ici seront remplacés ; l’état actuel est d’abord gardé dans une archive datée de cet appareil (les trois dernières sont gardées), que vous pourrez exporter.',
-      'Replace everything on this device with the backup of {d}? This device’s copies, pending writes and conflicts will be replaced; the current state is first kept in a dated archive on this device (the last three are kept), which you can export.',
-      'Alles auf diesem Gerät durch die Sicherung vom {d} ersetzen? Kopien, ausstehende Änderungen und Konflikte dieses Geräts werden ersetzt; der aktuelle Stand wird zuerst in einem datierten Archiv auf diesem Gerät gesichert (die letzten drei bleiben erhalten), das Sie exportieren können.',
-      '¿Sustituir todo lo de este dispositivo por la copia del {d}? Las copias, escrituras pendientes y conflictos de aquí se sustituirán; el estado actual se guarda antes en un archivo con fecha en este dispositivo (se conservan los tres últimos), que podrá exportar.'
+      'Remplacer tout ce qui est sur cet appareil par la sauvegarde du {d} ?',
+      'Replace everything on this device with the backup of {d}?',
+      'Alles auf diesem Gerät durch die Sicherung vom {d} ersetzen?',
+      '¿Sustituir todo lo de este dispositivo por la copia del {d}?'
+    ],
+    // … le deuxième paragraphe de la même question (SOG-0875 : trois paragraphes, pas un bloc ; les mots sont ceux d'avant)
+    replaceAskWhat: [
+      'Copies, écritures en attente et conflits d’ici seront remplacés ; l’état actuel est d’abord gardé dans une archive datée de cet appareil (les trois dernières sont gardées), que vous pourrez exporter.',
+      'This device’s copies, pending writes and conflicts will be replaced; the current state is first kept in a dated archive on this device (the last three are kept), which you can export.',
+      'Kopien, ausstehende Änderungen und Konflikte dieses Geräts werden ersetzt; der aktuelle Stand wird zuerst in einem datierten Archiv auf diesem Gerät gesichert (die letzten drei bleiben erhalten), das Sie exportieren können.',
+      'Las copias, escrituras pendientes y conflictos de aquí se sustituirán; el estado actual se guarda antes en un archivo con fecha en este dispositivo (se conservan los tres últimos), que podrá exportar.'
     ],
     // la note de fin ne dit que ce qui est arrivé : les écritures en attente et les conflits seulement s'il y en a, ni secondes ni ce que la question a déjà dit (SOG-0875)
     replaced: ['Appareil remplacé par la sauvegarde du {d} : {a} fichier(s)',
@@ -215,17 +222,17 @@
     ],
     replacedConflicts: [', {c} conflit(s)', ', {c} conflict(s)', ', {c} Konflikt(e)', ', {c} conflicto(s)'],
     // SOG-0885 : la sauvegarde porte un AUTRE trigramme que cet appareil : elle le remplace, et la question le dit ({a} : celui de la sauvegarde, {b} : celui d'ici)
-    replaceAskId: [' L’identité de la sauvegarde ({a}) remplacera celle de cet appareil ({b}).',
-      ' The identity of the backup ({a}) will replace that of this device ({b}).',
-      ' Die Identität der Sicherung ({a}) ersetzt die dieses Geräts ({b}).',
-      ' La identidad de la copia ({a}) sustituirá a la de este dispositivo ({b}).'
+    replaceAskId: ['L’identité de la sauvegarde ({a}) remplacera celle de cet appareil ({b}).',
+      'The identity of the backup ({a}) will replace that of this device ({b}).',
+      'Die Identität der Sicherung ({a}) ersetzt die dieses Geräts ({b}).',
+      'La identidad de la copia ({a}) sustituirá a la de este dispositivo ({b}).'
     ],
     // … avec un accès au dépôt enregistré sur l'appareil : la phrase dit qu'il reste (la sauvegarde ne le porte jamais : device/keys.json n'y est pas)
     replaceAskIdKeep: [
-      ' L’identité de la sauvegarde ({a}) remplacera celle de cet appareil ({b}) ; l’accès au dépôt de cet appareil est gardé.',
-      ' The identity of the backup ({a}) will replace that of this device ({b}); this device’s repository access is kept.',
-      ' Die Identität der Sicherung ({a}) ersetzt die dieses Geräts ({b}); der Zugang zum Repository dieses Geräts bleibt erhalten.',
-      ' La identidad de la copia ({a}) sustituirá a la de este dispositivo ({b}); el acceso al repositorio de este dispositivo se conserva.'
+      'L’identité de la sauvegarde ({a}) remplacera celle de cet appareil ({b}) ; l’accès au dépôt de cet appareil est gardé.',
+      'The identity of the backup ({a}) will replace that of this device ({b}); this device’s repository access is kept.',
+      'Die Identität der Sicherung ({a}) ersetzt die dieses Geräts ({b}); der Zugang zum Repository dieses Geräts bleibt erhalten.',
+      'La identidad de la copia ({a}) sustituirá a la de este dispositivo ({b}); el acceso al repositorio de este dispositivo se conserva.'
     ],
     // le bouton principal de la question du remplacement dit le geste
     replaceGo: ['Remplacer', 'Replace', 'Ersetzen', 'Sustituir'],

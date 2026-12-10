@@ -17334,6 +17334,14 @@ def a487(c):
         c.ok(c.js("() => document.activeElement?.matches('.f-modal [data-no]')"), '', 'the start is on « Cancel », never on the gesture that overwrites')
         named = bool(ident and f'({ident[0]})' in ask and f'({ident[1]})' in ask)
         c.eq(named, bool(ident), ask, what='the question names both identities')
+        # SOG-0875: three paragraphs, not one block — the question; what is replaced and the archive; the identity and the access (only when the trigram changes)
+        paras = c.js("() => [...document.querySelectorAll('.f-modal p')].map(p => p.textContent.trim())")
+        c.eq(len(paras), 3 if ident else 2, paras, what='paragraphs of the question')
+        c.ok(paras[0].rstrip().endswith('?'), paras[0], 'the first paragraph is the question itself')
+        c.ok(not any('?' in x for x in paras[1:]), paras, 'the others say what happens, they ask nothing')
+        if ident:
+            c.ok(f'({ident[0]})' in paras[2] and f'({ident[1]})' in paras[2], paras[2], 'the identities are the third paragraph, alone')
+            c.shot(f'A487_{c.width}_{c.lang}_question_en_trois_paragraphes.png')
         if ident:
             kept = bool(re.search(r'dépôt|repository|Repository|repositorio', ask))
             c.eq(kept, ident[2], ask, what='the sentence says the access of the device is kept (only when there is one)')
