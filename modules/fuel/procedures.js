@@ -122,7 +122,11 @@ export const PROC_STYLE = `
 [data-module="fuel"] .fu-proc:first-child{border-top:0}
 /* l'en-tête d'un côté : repli, « Départ LFRS Nantes Atlantique », « Choisir sur la carte » (un seul geste) */
 [data-module="fuel"] .fu-proctitle{display:flex;align-items:center;column-gap:.4em;min-height:44px;font-size:1.05em;cursor:pointer}
-[data-module="fuel"] .fu-procad{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* SOG-0906 (l'ergonome, 10/12) : le NOM du terrain cède le premier (rétrécit mille fois plus vite que la phrase), « Départ » et le
+   code restent entiers (la taille mini de l'en-tête du côté) */
+[data-module="fuel"] .fu-procad{flex:0 1000 auto;display:flex;align-items:baseline;column-gap:.3em;white-space:nowrap}
+[data-module="fuel"] .fu-procad>.fu-prochead,[data-module="fuel"] .fu-procicao{flex:none}
+[data-module="fuel"] .fu-procname{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 [data-module="fuel"] .fu-procicao{font-weight:600}
 [data-module="fuel"] .fu-procname{color:var(--sog-muted)}
 [data-module="fuel"] .fu-procfold{flex:none;min-width:44px;min-height:44px;padding:0;margin:0 -8px 0 -12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
@@ -136,7 +140,8 @@ export const PROC_STYLE = `
 }
 /* replié : la marque et la phrase DANS l'en-tête, avant le bouton, la phrase coupée à la fin (SOG-0906 : sur sa propre ligne, le
    cartouche fixe la couvrait) ; déplié : les lignes, la source au pied */
-[data-module="fuel"] .fu-procsum{flex:1 1 0;min-width:min(40%,10em);display:flex;align-items:center;gap:6px;margin:0;font-size:.95em}
+[data-module="fuel"] .fu-procsum{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:6px;margin:0;font-size:.95em}
+[data-module="fuel"] .fu-procsum>.fu-mark{flex:none}
 [data-module="fuel"] .fu-procsum .fu-sumtext{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-module="fuel"] .fu-procsum:empty,[data-module="fuel"] .fu-proc:not(.fu-folded) .fu-procsum{display:none}
 [data-module="fuel"] .fu-proc.fu-folded>.fu-prows,[data-module="fuel"] .fu-proc.fu-folded>.fu-procfoot,[data-module="fuel"] .fu-proc.fu-folded>.fu-lnmline{display:none}
