@@ -164,6 +164,9 @@ received, writes (§ 5) call `push` after the file. The transport is chosen in S
   `fetch` then **merge** (merge, not rebase: history never rewritten), `push`. Report in notifications. The status also
   names the paths to send (1 Nov 2026): `changed` (changed on this workstation, not yet committed) and `toPush` (in the
   commits waiting to be sent), names only, never the content, at most 200 each, with `changedTotal` and `toPushTotal`.
+  It also says when something last left and whether the remote answered (SOG-0911): `lastPush { at, ok }` (kept in
+  `data/local/last_push.json`, apart from `sync.json` which every pass overwrites: `at` moves only on a successful push, `ok` says how
+  the last pass ended, `null` = unknown) and `fetchOk` (`null` no fetch asked, `false` the remote did not answer: `behind` is then stale).
 - **Conflicts, card by card**: one card per file (a pilot's week, user, mission…) → the most recent
   (`updated_at`) wins, the other is kept in `<dossier>/_conflits/<nom>.<locale|distante>.<date>` (not
   synchronised) and flagged; `missions/affectations.json` merged per assignment (mission, pilot, role) with three

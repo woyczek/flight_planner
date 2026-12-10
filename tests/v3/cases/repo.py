@@ -5140,3 +5140,68 @@ def i80(c):
         d['tools']['tools/proc_probe.py'] = {'when': 'build', 'reads': ['local_upload'], 'writes': ['proc']}
         said = scan.check(d, probe, lambda p: True)
         c.ok(any('proc_probe.py' in p and 'never reads the charts' in p for p in said) and any('proc_probe.py' in p and '`charts`' in p for p in said), said[:3], '(c) the procedures that open local/charts in the code are refused even if the declaration does not say so', what='probe')
+
+
+@case('I82', 'The sync status says when something last left, and whether the remote answered (lastPush, fetchOk)', 'I', static=True,
+      rule='SOG-0911 (commits left unsent for days, with nothing anywhere to say so): tools/data_sync.py status() also gives lastPush { at, ok } kept apart from data/local/sync.json (which every pass overwrites, so a failed pass erased the last success) and fetchOk (None: no fetch asked; False: the remote did not answer, behind is the one of the last good fetch). at changes only when a push succeeded; ok says how the last pass ended; without a file, at is taken once from the reflog of the upstream branch ("update by push").')
+def i82(c):
+    import importlib
+    import re
+    sys.path.insert(0, str(c.root / 'tools'))
+    D = importlib.import_module('data_sync')
+    if not D.git_exe():
+        raise Skip('no git here')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-lastpush-'))
+    run = lambda *a: subprocess.run(D.git_cmd(*a), check=True, capture_output=True, env=D.git_env())
+    try:
+        bare, data = tmp / 'bare.git', tmp / 'data'
+        run('init', '-q', '--bare', str(bare))
+        run('init', '-q', '-b', 'main', str(data))
+        for k, v in (('user.name', 'T'), ('user.email', 't@example.invalid')):
+            run('-C', str(data), 'config', k, v)
+        (data / 'cr').mkdir()
+        (data / 'cr' / 'a.json').write_text('{"a": 1}\n', encoding='utf-8')
+        run('-C', str(data), 'add', '-A')
+        run('-C', str(data), 'commit', '-q', '-m', 'one')
+        run('-C', str(data), 'remote', 'add', 'origin', str(bare))
+        run('-C', str(data), 'push', '-q', '-u', 'origin', 'main')
+        mark = data / 'local' / 'last_push.json'
+        stamp = re.compile(r'^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$')
+        # (a) no file yet: the date of the last push is taken once from the reflog of origin/main, no pass has run since
+        st = D.status(str(data))
+        lp = st.get('lastPush') or {}
+        c.ok(bool(stamp.match(str(lp.get('at')))) and lp.get('ok') is None, lp, '(a) without a file, lastPush.at comes from the reflog of the upstream branch ("update by push"), ok is unknown', what='seed')
+        c.ok(mark.is_file(), '', '(a) the seed is written once (local/last_push.json), no second read of the reflog')
+        c.eq(st.get('fetchOk'), None, '(a) no fetch asked: fetchOk is None, not False', what='fetchOk without a fetch')
+        # (b) a pass that sent: at is the date of that pass, ok true
+        (data / 'cr' / 'b.json').write_text('{"b": 1}\n', encoding='utf-8')
+        r1 = D.run(str(data), 'TST')
+        c.ok(r1.get('ok') is True and r1.get('pushed') is True, r1.get('message'), '(b) the pass sends the new file', what='pass 1')
+        lp1 = D.status(str(data))['lastPush']
+        c.eq(lp1, {'at': r1['at'], 'ok': True}, '(b) lastPush is the date of the pass that pushed, ok true', what='after a push')
+        # (c) the remote becomes unreachable: the pass fails, at stays, ok goes false, and sync.json forgets the success
+        run('-C', str(data), 'remote', 'set-url', 'origin', str(tmp / 'gone.git'))
+        (data / 'cr' / 'c.json').write_text('{"c": 1}\n', encoding='utf-8')
+        r2 = D.run(str(data), 'TST')
+        c.ok(r2.get('ok') is False and not r2.get('pushed'), r2.get('message'), '(c) the pass fails: the remote is gone', what='pass 2')
+        st2 = D.status(str(data), fetch=True)
+        c.eq(st2['lastPush'], {'at': r1['at'], 'ok': False}, '(c) the date of the last successful push stays, ok says the last pass failed', what='after a failure')
+        c.ok(st2['last'].get('ok') is False and 'lastPush' not in st2['last'], '', '(c) sync.json, overwritten by the failed pass, no longer says when something last left')
+        c.eq([st2['fetchOk'], st2['fetched']], [False, False], '(c) a fetch that failed is said (fetchOk false), where behind alone would look fine', what='fetch failure')
+        c.eq(st2['toPushTotal'] + st2['changedTotal'] > 0, True, '(c) what waits is still counted', what='pending')
+        # (d) the remote is back: fetchOk true; a pass with nothing to send keeps the date and says ok
+        run('-C', str(data), 'remote', 'set-url', 'origin', str(bare))
+        st3 = D.status(str(data), fetch=True)
+        c.eq(st3['fetchOk'], True, '(d) the remote answers again: fetchOk true', what='fetch back')
+        before = mark.read_text(encoding='utf-8')
+        D.remember_push(str(data), {'at': 'x', 'ok': False, 'pushed': False})
+        c.eq(mark.read_text(encoding='utf-8'), before, '(d) a pass that changes nothing about lastPush writes nothing', what='no rewrite')
+        D.remember_push(str(data), {'at': '2026-11-05T08:00:00Z', 'ok': True, 'pushed': True})
+        c.eq(D.last_push(str(data)), {'at': '2026-11-05T08:00:00Z', 'ok': True}, '(d) a successful push moves the date', what='moved')
+        # (e) nothing known: no file and no push in the reflog -> None, the page says nothing
+        mark.unlink()
+        lonely = tmp / 'lonely'
+        run('init', '-q', '-b', 'main', str(lonely))
+        c.eq(D.last_push(str(lonely)), None, '(e) no push ever seen here: lastPush is None (unknown), never invented', what='unknown')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
