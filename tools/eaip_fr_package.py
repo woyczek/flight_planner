@@ -31,7 +31,11 @@ PAGE_MAX = 8 * 1024 * 1024          # a menu or an AD 2 page
 PDF_MAX = 64 * 1024 * 1024          # a coding table, a DATA page or an IAC
 TOTAL_MAX = 4 * 1024 ** 3           # all that one taking copies
 MAX_AERODROMES = 1000
-MAX_ENTRIES = 400                   # entries looked at in one folder
+MAX_ENTRIES = 400                   # entries looked at in one folder (raising it is Sécurisation's choice, never the look's)
+SORT = lambda n: (n.casefold(), n)  # the order of every listing: without regard to case (a package named in lower case is not sent past the bound by the capitals), then the name itself
+_CUT = []                           # the SHORT names of the launcher's folders the last look cut at MAX_ENTRIES (SOG-0895): said on screen by the caller (`crowded`), never in silence
+CUT_MAX = 10                        # folders named at most
+LABEL_MAX = 60
 VISIT_MAX = 2000                    # folders listed in one look at the launcher's folders, all levels and all folders together (Sécurisation, 8 Dec 2026)
 REPARSE = 0x400                     # FILE_ATTRIBUTE_REPARSE_POINT: a link or a junction (Windows)
 LISTDIR = os.listdir                # every listing of this module goes through it (the cases count them)
@@ -119,18 +123,43 @@ def _linked(p):
         return True
 
 
-def _list(p, budget):
-    """The names of a folder (at most MAX_ENTRIES), counted against the budget of the look ([folders left]); [] once it is spent."""
+def _label(folder):
+    """The short name of a folder of the launcher (« Downloads », « upload »), as `/__setup/downloads` already says it: the last name only, never a path; no control character, 60 signs at most."""
+    n = os.path.basename(os.path.normpath(str(folder))) or str(folder)
+    return re.sub(r'[\x00-\x1f\x7f]', '', n).strip(' \\/')[:LABEL_MAX] or '?'
+
+
+def _cut_note(label):
+    if label not in _CUT and len(_CUT) < CUT_MAX:
+        _CUT.append(label)
+
+
+def _list(p, budget, owner):
+    """The names of a folder (at most MAX_ENTRIES, sorted without regard to case), counted against the budget of the look ([folders left]); [] once it is spent. A folder with more entries is noted under the short name of the launcher's folder it is in (`owner`)."""
     if budget[0] <= 0:
         return []
     budget[0] -= 1
     try:
-        return sorted(LISTDIR(p))[:MAX_ENTRIES]
+        names = sorted(LISTDIR(p), key=SORT)
     except OSError:
         return []
+    if len(names) > MAX_ENTRIES:
+        _cut_note(_label(owner))
+    return names[:MAX_ENTRIES]
 
 
-def _menus_in_folder(path, budget):
+def crowded():
+    """[{ folder, n }], one per folder of the launcher that the last look (`candidates`) cut because it holds more than MAX_ENTRIES entries ([] without a cut), SOG-0895: `folder` is its SHORT name (never a path), `n` the bound the screen says — never the real count of a folder of the user,
+    never the name of a file."""
+    return [{'folder': f, 'n': MAX_ENTRIES} for f in _CUT]
+
+
+def forget_cut():
+    """A caller that may not look at all (no folder to look at) clears the notes first, so that it never reads an earlier look's."""
+    del _CUT[:]
+
+
+def _menus_in_folder(path, budget, owner):
     """[(cycle, base)] : the AIRAC folders holding html/eAIP/FR-menu-fr-FR.html, the folder itself and at most DEPTH levels below it; base is relative to `path`, ending with « / »."""
     found, level = [], [(path, '')]
     for _ in range(DEPTH + 1):
@@ -140,7 +169,7 @@ def _menus_in_folder(path, budget):
             if m and os.path.isfile(os.path.join(p, 'html', 'eAIP', proc_sia.MENU_NAME)):
                 found.append((m.group(1), rel))
                 continue
-            for n in _list(p, budget):
+            for n in _list(p, budget, owner):
                 q = os.path.join(p, n)
                 if not _linked(q) and os.path.isdir(q):
                     below.append((q, rel + n + '/'))
@@ -152,12 +181,15 @@ def candidates(dirs):
     """The SIA eAIP packages present in the launcher's folders: [{ kind: 'folder' | 'zip', path, name, cycle, base, mtime }] (base: the path of the AIRAC folder inside the package, ending with « / »).
     One look lists at most VISIT_MAX folders in all; a link or a junction is never followed. The look is kept while the top of the launcher's folders does not change (the names, dates and sizes
     of their entries): the read of each aerodrome does not look again."""
-    tops, sign = [], []
+    tops, sign, cut = [], [], []
     for folder in dirs:
         try:
-            names = sorted(LISTDIR(folder))[:MAX_ENTRIES]
+            names = sorted(LISTDIR(folder), key=SORT)
         except OSError:
             continue
+        if len(names) > MAX_ENTRIES:
+            cut.append(_label(folder))
+            names = names[:MAX_ENTRIES]
         tops.append((folder, names))
         for n in names:
             try:
@@ -167,7 +199,14 @@ def candidates(dirs):
                 sign.append((folder, n, 0, 0))
     key = tuple(sign)
     if key in _SEEN:
-        return list(_SEEN[key])
+        found, below = _SEEN[key]
+        del _CUT[:]
+        for f in [*cut, *below]:      # the look kept says the cuts of the levels below too
+            _cut_note(f)
+        return list(found)
+    del _CUT[:]
+    for f in cut:
+        _cut_note(f)
     out, budget = [], [VISIT_MAX - len(tops)]
     for folder, names in tops:
         for n in names:
@@ -176,7 +215,7 @@ def candidates(dirs):
                 if _linked(p):
                     continue
                 if os.path.isdir(p):
-                    for cycle, rel in _menus_in_folder(p, budget):
+                    for cycle, rel in _menus_in_folder(p, budget, folder):
                         out.append({'kind': 'folder', 'path': p, 'name': n, 'cycle': cycle, 'base': rel, 'mtime': os.path.getmtime(p)})
                 elif n.lower().endswith('.zip') and os.path.isfile(p):
                     with zip_guard.open_zip(p) as zf:
@@ -188,7 +227,7 @@ def candidates(dirs):
                 continue
     out = [c for c in out if proc_sia.CYCLE_DIR.fullmatch(c['cycle'])]
     _SEEN.clear()
-    _SEEN[key] = tuple(out)
+    _SEEN[key] = (tuple(out), tuple(_CUT))
     return list(out)
 
 

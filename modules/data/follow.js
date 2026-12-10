@@ -34,6 +34,8 @@ import {
   threadRecord
 } from './zoneop.js';
 import {
+  chartsCrowded,
+  crowdedSentences,
   readCharts
 } from './charts.js';
 import {
@@ -156,6 +158,12 @@ function endCharts(final, live) {
   if (live && !fine) S.ctx.notify(refusedText({
     key: typeof r?.reason === 'string' ? r.reason : 'failed'
   }), 'err');
+  const crowded = M.crowdedOf(
+    r
+  ); // SOG-0895 : un dossier de téléchargement plus plein que la borne : dit (une note par dossier, et écrit sous la ligne « Cartes du poste »), jamais coupé en silence
+  chartsCrowded(crowded);
+  if (live)
+    for (const s of crowdedSentences(crowded)) S.ctx.notify(s, 'warn');
   return renderBuild();
 }
 /** L'heure de fin d'un travail (ms) d'après la vue du lanceur (`ended`, secondes, posée à la fin y compris pour un travail interrompu) : null si le lanceur ne la dit pas ou dit n'importe quoi (la vue vient du lanceur, sans confiance). */
@@ -232,12 +240,16 @@ async function endFetch(final, live, seconds, set = 'base') {
   const out = M.setOutcome(set, 'fetch', final).out,
     sm = fetchSummary(out, set);
   if (set === 'base') setHandMsgs(out.hand); // l'édition lue d'un fichier pris à la main, écrite sur la ligne de sa zone (SOG-0244)
-  return finishOp(set, 'fetch', out, live, {
+  await finishOp(set, 'fetch', out, live, {
     sm,
     note: [sm.text, sm.outside],
     entry: opEntry(set, 'fetch', out, final, seconds),
     at: endedAt(final)
   });
+  if (live)
+    for (const s of crowdedSentences(out.crowded)) S.ctx.notify(s,
+      'warn'
+    ); // SOG-0895 : un dossier de téléchargement plus plein que la borne de la recherche des paquets : dit (une note par dossier, même dans la chaîne ; la phrase reste sous « Dernière opération »), jamais coupé en silence
 }
 /** Fin d'une purge réelle : le résumé et les phrases des avertissements dans le panneau. */
 async function endPurge(final, live, seconds, set = 'base') {

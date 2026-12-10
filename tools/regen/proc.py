@@ -66,7 +66,8 @@ def _read_eaip(env):
     calendar = proc_ead.lib_cycle(env.data)              # cycle en vigueur (la date du dossier AIRAC de l'eAIP)
     root = os.path.join(env.data, 'local', 'eaip')
     cycle = proc_sia.local_cycle(root, calendar, env.icao)       # une source locale d'abord (9 déc. 2026) : le cycle le plus récent du disque qui porte la page de ce terrain
-    if not cycle and proc_sia.region_of(env.icao) in (None, 'FRANCE') and _take_package(env.job, env.data, env.ctx, calendar, [env.icao]):
+    look = {}
+    if not cycle and proc_sia.region_of(env.icao) in (None, 'FRANCE') and _take_package(env.job, env.data, env.ctx, calendar, [env.icao], notes=look):
         cycle = proc_sia.local_cycle(root, calendar, env.icao)  # le paquet eAIP du SIA laissé dans un dossier du lanceur, repris pour ce terrain
     cycle = cycle or calendar
     if cycle != calendar:
@@ -88,13 +89,20 @@ def _read_eaip(env):
     if doc is None:
         return {'ok': False, 'reason': 'no-tables'}
     dropped = [d.get('reason') or 'name' for d in doc.pop('dropped', [])]      # vraiment retirées (build_aerodrome) : un bloc sans titre qui répète une procédure nommée
-    return {'docs': [doc], 'formats': doc.get('formats', []), 'warnings': list(doc.get('warnings', [])), 'dropped': dropped, 'extra': {'cycle': cycle}}
+    return {'docs': [doc], 'formats': doc.get('formats', []), 'warnings': list(doc.get('warnings', [])) + [crowded_sentence(f) for f in look.get('crowded', [])], 'dropped': dropped, 'extra': {'cycle': cycle}}
 
 
-def _take_package(job, data, ctx, calendar, icaos=None):
+def crowded_sentence(f):
+    """SOG-0895 : la phrase de la lecture d'UN terrain quand un dossier du lanceur est plus plein que la borne de la recherche des paquets (la même que celle que la page écrit, en français comme les autres avertissements de cette lecture) :
+    { folder (le nom court, jamais un chemin), n (la borne, jamais le vrai nombre d'entrées) }."""
+    return f"Le dossier « {f['folder']} » est trop plein : seules les {f['n']} premières entrées sont regardées, un paquet rangé plus loin n'est pas vu."
+
+
+def _take_package(job, data, ctx, calendar, icaos=None, notes=None):
     """Le paquet eAIP du SIA laissé dans un dossier que le lanceur connaît (ctx['downloads'] : Téléchargements…, jamais un chemin venu de la page), reconnu par sa forme et recopié dans le cache du cycle
     (eaip_fr_package.take) ; None sans paquet en vigueur, ou s'il ne se lit pas (dit au journal : le réseau reste la source)."""
     import eaip_fr_package
+    eaip_fr_package.forget_cut()
     dirs = list((ctx.get('downloads') or (lambda: []))())
     if not dirs:
         return None
@@ -103,6 +111,9 @@ def _take_package(job, data, ctx, calendar, icaos=None):
     except (OSError, ValueError) as e:
         job.log(f'paquet eAIP non repris : {str(e)[:60] if isinstance(e, ValueError) else type(e).__name__}')
         return None
+    finally:
+        if notes is not None:      # SOG-0895: a folder cut at the bound is SAID in the result (the screen writes the sentence), never in silence
+            notes['crowded'] = eaip_fr_package.crowded()      # [{ folder, n }]
 
 
 def _explain_eaip(env, e):
@@ -604,6 +615,7 @@ def states_fetch(job, args, ctx):
     data, cycle = ctx['data'], _cycle(ctx['data'])
     view, ead = _States(job, args['states']), set(_ead_states())
     fetched = unchanged = 0
+    crowded = []
     failed, current = [], _built_current(data, args['states'], cycle)
     for s in args['states']:
         if job.cancelled():
@@ -644,7 +656,12 @@ def states_fetch(job, args, ctx):
                 eaip = proc_sia.eaip_url(cycle)
                 cache = os.path.join(data, 'local', 'eaip', cycle)
                 os.makedirs(cache, exist_ok=True)
-                took = _take_package(job, data, ctx, cycle)      # une source locale d'abord : le paquet eAIP du SIA laissé dans un dossier du lanceur, recopié dans le cache
+                look = {}
+                took = _take_package(job, data, ctx, cycle, notes=look)      # une source locale d'abord : le paquet eAIP du SIA laissé dans un dossier du lanceur, recopié dans le cache
+                for f in look.get('crowded', []):      # SOG-0895: one line per folder cut (the short name, never a path)
+                    if f['folder'] not in [x['folder'] for x in crowded]:
+                        crowded.append(f)
+                        job.log(f"{s}: dossier {f['folder']} trop plein, seules les {f['n']} premières entrées sont regardées")
                 if took:
                     job.log(f"{s}: paquet eAIP {took['name']} (cycle {took['cycle']}) : {took['copied']} fichier(s) repris, {took['unchanged']} déjà là")
                 menu, local = proc_sia.cache_page(cache, proc_sia.MENU_NAME, f'{eaip}/html/eAIP/{proc_sia.MENU_NAME}', GET)      # le menu gardé dans le cache : un cache complet ne fait aucune demande
@@ -675,7 +692,7 @@ def states_fetch(job, args, ctx):
     job.log(f'{cycle} : {fetched} fichier(s) téléchargé(s), {unchanged} déjà là, {len(failed)} État(s) en échec')
     ok_states = [s for s in args['states'] if job.data['states'][s]['state'] == 'done']
     reason = 'cancelled' if job.cancelled() else 'failed' if failed and not ok_states else 'partial' if failed else None
-    res = {'ok': reason is None, 'cycle': cycle, 'fetched': fetched, 'unchanged': unchanged, 'failed': failed, **({'upToDate': sorted(current)} if current else {})}
+    res = {'ok': reason is None, 'cycle': cycle, 'fetched': fetched, 'unchanged': unchanged, 'failed': failed, **({'upToDate': sorted(current)} if current else {}), **({'crowded': crowded} if crowded else {})}
     if reason:
         res['reason'] = reason
     return res

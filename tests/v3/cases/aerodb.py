@@ -28735,6 +28735,93 @@ def k1538(c):
         restore()
 
 
+@case('K1615', 'A local source first (7, SOG-0895): the folders of the launcher are sorted WITHOUT regard to case, and a folder with more entries than the bound is SAID — `crowded` ([{ folder (the short name), n (the bound) }], one per folder) in the result of proc/fetch, of the look of the charts and, as a sentence, of the read of ONE aerodrome (proc/eaip-fetch), never a silent cut', 'K', static=True,
+      tags=('procedure-readers', 'eaip-local'), rule='SOG-0895 (decided by the ergonomist, 10 Dec 2026): eaip_fr_package.candidates looked at the first MAX_ENTRIES entries of each folder in a case-sensitive order, so a package named in lower case fell past the bound in a crowded folder and was never seen, with no message; raising the bound is Sécurisation\'s choice. The folders are made by the case, with more entries than the bound (patched small): no real count, no real name')
+def k1615(c):
+    import importlib
+    import tempfile
+    from pathlib import Path
+    S, P, RJ, calls, restore = _eaipl_modules()
+    F = importlib.import_module('eaip_fr_package')
+    B = importlib.import_module('regen.base_charts')
+    bound = F.MAX_ENTRIES
+    try:
+        F.MAX_ENTRIES = 3
+        with tempfile.TemporaryDirectory() as td:
+            dl = Path(td) / 'Downloads'
+            dl.mkdir()
+            package = _eaipl_package(dl, 'folder')                  # « eAIP-2026-11-26 », in lower case at the start
+            for n in ('Zulu1', 'Zulu2', 'Zulu3'):                    # more entries than the bound (4 > 3), all in capitals: a case-sensitive order puts them BEFORE the package
+                (dl / n).write_text('x')
+            F._SEEN.clear()
+            F.forget_cut()
+            got = F.candidates([str(dl)])
+            c.eq([[g['name'] for g in got], F.crowded()], [[package.name], [{'folder': 'Downloads', 'n': 3}]], 'sorted without regard to case: the package in lower case is SEEN in a folder with more entries than the bound, and the cut is said (the SHORT name of the folder and the bound, never a path)', what='case')
+            again = F.candidates([str(dl)])
+            c.eq([len(again), F.crowded()], [1, [{'folder': 'Downloads', 'n': 3}]], 'the look kept while the top does not change says the cut too', what='kept look')
+            F.forget_cut()
+            c.eq(F.crowded(), [], 'a caller that may not look at all clears the notes first (it never reads an earlier look\'s)', what='forget')
+            (dl / 'Zulu3').unlink()
+            F._SEEN.clear()
+            F.candidates([str(dl)])
+            c.eq(F.crowded(), [], 'a folder that holds exactly the bound is not cut: nothing is said', what='at the bound')
+            # the package PAST the bound is unseen but the cut is said (the user is told, never left without a word)
+            dl2 = Path(td) / 'Downloads2'
+            dl2.mkdir()
+            _eaipl_package(dl2, 'folder')
+            for n in ('Alpha1', 'Alpha2', 'Alpha3'):
+                (dl2 / n).write_text('x')
+            F._SEEN.clear()
+            F.forget_cut()
+            got2 = F.candidates([str(dl2)])
+            c.eq([got2, F.crowded()], [[], [{'folder': 'Downloads2', 'n': 3}]], 'a package past the bound is not seen, and the cut is SAID', what='past')
+            # two folders cut: one entry each; a cut INSIDE a folder of the launcher is said under the name of that folder (the user cannot act on a deeper one)
+            dl3 = Path(td) / 'Downloads3'
+            dl3.mkdir()
+            for n in ('Beta1', 'Beta2', 'Beta3', 'Beta4'):
+                (dl3 / n).write_text('x')
+            dl4 = Path(td) / 'Downloads4'
+            (dl4 / 'Pack').mkdir(parents=True)
+            for n in ('f1', 'f2', 'f3', 'f4'):
+                (dl4 / 'Pack' / n).write_text('x')
+            F._SEEN.clear()
+            F.forget_cut()
+            F.candidates([str(dl2), str(dl3), str(dl4)])
+            c.eq(F.crowded(), [{'folder': 'Downloads2', 'n': 3}, {'folder': 'Downloads3', 'n': 3}, {'folder': 'Downloads4', 'n': 3}], 'one entry per folder cut, in the order of the launcher\'s folders; the cut inside « Pack » is said under « Downloads4 »', what='per folder')
+            c.ok(td not in str(F.crowded()), 'no path', 'the short name only: no path in what is said')
+            F.forget_cut()
+            # the callers write it in their result: proc/fetch (`crowded`), and the look of the charts
+            data = Path(td) / 'data'
+            data.mkdir()
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict, 'downloads': lambda: [str(dl2)]}
+            F._SEEN.clear()
+            r = P.states_fetch(RJ.Job('proc', 'fetch', {}), {'states': ['LF']}, ctx)
+            c.eq(r.get('crowded'), [{'folder': 'Downloads2', 'n': 3}], 'proc/fetch says it in its result: one entry per folder (the short name, the bound)', what='proc fetch')
+            ctx['downloads'] = lambda: [str(dl)]
+            (dl / 'Zulu2').unlink()
+            F._SEEN.clear()
+            r2 = P.states_fetch(RJ.Job('proc', 'fetch', {}), {'states': ['LF']}, ctx)
+            c.eq('crowded' in r2, False, 'a folder at or under the bound: no `crowded` in the result', what='proc fetch quiet')
+            F._SEEN.clear()
+            B._take_package(RJ.Job('base', 'charts-build', {}), {'data': str(data), 'downloads': lambda: [str(dl2)]})
+            c.eq(F.crowded(), [{'folder': 'Downloads2', 'n': 3}], 'the look of the charts (base/charts-build) reads the same notes after its look', what='charts look')
+            B._take_package(RJ.Job('base', 'charts-build', {}), {'data': str(data)})
+            c.eq(F.crowded(), [], 'with no folder to look at the notes are cleared: no old cut is said', what='no folder')
+            # the read of ONE aerodrome (proc/eaip-fetch, _read_eaip) says it too, as a sentence in its `warnings` (the form that result already has)
+            want = "Le dossier « Downloads2 » est trop plein : seules les 3 premières entrées sont regardées, un paquet rangé plus loin n'est pas vu."
+            F._SEEN.clear()
+            one = _eaipl_read(P, RJ, Path(td) / 'data1', downloads=lambda: [str(dl2)])
+            c.eq([want in one.get('warnings', []), td in ' '.join(one.get('warnings', []))], [True, False], 'the read of one aerodrome puts the sentence in its warnings (the short name, the bound, no path)', what='one aerodrome')
+            F._SEEN.clear()
+            quiet = _eaipl_read(P, RJ, Path(td) / 'data2', downloads=lambda: [str(dl)])
+            c.eq(any('trop plein' in w for w in quiet.get('warnings', [])), False, 'a folder under the bound: no such sentence', what='one aerodrome quiet')
+    finally:
+        F.MAX_ENTRIES = bound
+        F._SEEN.clear()
+        F.forget_cut()
+        restore()
+
+
 @case('K1539', 'A local source first (6): the look at the launcher folders for an eAIP package is bounded in all (VISIT_MAX folders listed), never follows a junction, and is done once while their top does not change', 'K', static=True,
       tags=('procedure-readers', 'eaip-local'), rule="Sécurisation, 8 Dec 2026, on 8f1d62c37a51 (a): MAX_ENTRIES bounded each folder, not the look; a junction is not a link for os.path.islink; _read_eaip looked again for each aerodrome without a page on the disk")
 def k1539(c):

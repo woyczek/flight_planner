@@ -8,7 +8,8 @@ import {
   eadPlanHtml
 } from './ead.js';
 import {
-  chartsLineHtml
+  chartsLineHtml,
+  crowdedHtml
 } from './charts.js';
 import {
   correctionsHtml
@@ -643,6 +644,7 @@ function fetchResultHtml(out, set = 'base', at = null, r = null) {
     shown = undoneRows(r, rows, 'fetch', set === 'base');
   return `<div data-build-result data-op="fetch" data-result="${out.kind}">${resultHead(sm, at, out.kind)}
     ${sm.outside ? `<p class="f-warn" data-outside>${esc(sm.outside)}</p>` : ''}
+    ${crowdedHtml(out.crowded)}
     ${manualHtml(out.manual, set)}
     ${failedHtml(out, set)}
     ${shown.length ? `<ul class="d-zl">${shown.map(z => zoneLineHtml(z, 'fetch', set)).join('')}</ul>` : ''}</div>`;

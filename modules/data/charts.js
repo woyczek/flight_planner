@@ -36,6 +36,20 @@ const C = () => S.charts ||= {
   review: null,
   asked: false
 };
+/** SOG-0895 : les phrases d'une recherche des paquets qui a coupé un dossier du lanceur (`crowded` d'un résultat : [{ folder, n }]), UNE par dossier, le dossier standard dit comme le poste l'affiche ; [] sans. */
+export function crowdedSentences(list) {
+  return (Array.isArray(list) ? list : []).map(f => tt(TX.crowded, {
+    f: f.folder === 'Downloads' ? tt(TX.crowdedDownloads) : f.folder,
+    n: f.n
+  }));
+}
+/** Les mêmes phrases en lignes d'avertissement (sous « Dernière opération » et sous la ligne « Cartes du poste ») : la teinte des avertissements, comme les lignes de Procédures (Q-0357) ; '' sans. */
+export const crowdedHtml = list => crowdedSentences(list).map(s => `<p class="f-warn" data-line data-crowded data-tone="warn">${esc(s)}</p>`).join('');
+/** La fin d'une lecture des cartes : ce que la recherche des paquets a coupé reste écrit sous la ligne « Cartes du poste » jusqu'à la lecture suivante. */
+export function chartsCrowded(list) {
+  C().crowded = list;
+  renderCharts();
+}
 /** Le lanceur connaît-il ce verbe ? (regen/verbs, lu au montage) */
 const knows = v => Array.isArray(S.known) && S.known.includes(v);
 
@@ -137,7 +151,7 @@ export function chartsLineHtml(ask = true) {
   if (!l) return '<div data-charts-line hidden></div>'; // la place de la ligne, remplie quand l'état est lu
   const [text, verb] = l,
   btn = verb && knows(`${M.CHARTS.set}/${M.CHARTS.verb}`) ? `<p class="d-verbs"><button type="button" data-verb="charts-read" data-charts-act="${verb}"${frozen() || busyNow() ? ' disabled' : ''}>${esc(tt(verb === 'resume' ? TX.chartsLine.resume : TX.chartsLine.go))}</button></p>` : '';
-  return `<div class="d-charts" data-charts-line><p data-charts-text>${esc(text)}</p>${btn}${reviewHtml(C().review, verb)}</div>`;
+  return `<div class="d-charts" data-charts-line><p data-charts-text>${esc(text)}</p>${crowdedHtml(C().crowded)}${btn}${reviewHtml(C().review, verb)}</div>`;
 }
 
 /** La ligne d'un point de la carte des États (zonemap.js showInfo) : « … · cartes pas encore lues » quand les cartes de ce terrain sont sur le disque et pas
@@ -155,5 +169,6 @@ export const chartsPoint = (text, icao) => {
 export async function startCharts() {
   const me = S;
   if (frozen() || busyNow() || !knows(`${M.CHARTS.set}/${M.CHARTS.verb}`)) return;
+  C().crowded = []; // une lecture neuve : ce qu'une lecture ancienne avait dit d'un dossier coupé s'efface
   await settle(me, await launch(M.CHARTS.set, M.CHARTS.verb, {}, []), true);
 }

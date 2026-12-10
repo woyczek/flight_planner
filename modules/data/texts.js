@@ -2233,6 +2233,15 @@ export const TX = {
     'Von einer anderen Quelle beibehaltene, nicht durch das eAIP ersetzte Flugplätze: {n}. Siehe Protokoll.',
     '{n} aeródromo(s) de otra fuente conservado(s), no sustituido(s) por el eAIP: véase el Diario.'
   ],
+  // SOG-0895 (l’ergonome, 10 déc.) : la recherche des paquets eAIP dans les dossiers de téléchargement ne regarde que les premières entrées de chaque dossier ; au-delà, elle le dit ({n} : la borne, jamais le vrai nombre d’entrées)
+  crowded: [
+    'Le dossier « {f} » est trop plein : seules les {n} premières entrées sont regardées, un paquet rangé plus loin n’est pas vu.',
+    'The “{f}” folder is too full: only the first {n} entries are looked at, a package filed further down is not seen.',
+    'Der Ordner „{f}“ ist zu voll: Es werden nur die ersten {n} Einträge angesehen, ein weiter hinten abgelegtes Paket wird nicht gesehen.',
+    'La carpeta «{f}» está demasiado llena: solo se miran las primeras {n} entradas, un paquete guardado más allá no se ve.'
+  ],
+  // le dossier standard de téléchargement, dit comme le poste l’affiche (le lanceur le connaît sous le nom « Downloads »)
+  crowdedDownloads: ['Téléchargements', 'Downloads', 'Downloads', 'Descargas'],
   procReplaced: ['{n} terrain(s) d’une autre source remplacé(s) par l’eAIP, plus récent : voir le Journal.',
     '{n} aerodrome(s) from another source replaced by the more recent eAIP: see the Journal.',
     'Durch das neuere eAIP ersetzte Flugplätze einer anderen Quelle: {n}. Siehe Protokoll.',
