@@ -66,7 +66,7 @@ def _walk(top, budget):
                     budget['cut'] = True
                     return total, files
                 try:
-                    if e.is_symlink():
+                    if e.is_symlink() or getattr(e, 'is_junction', lambda: False)():
                         continue
                     if e.is_dir(follow_symlinks=False):
                         stack.append(e.path)
@@ -88,7 +88,7 @@ def run_space(job, args, ctx):
         tops = []
     for e in tops:
         try:
-            if e.is_symlink() or not e.is_dir(follow_symlinks=False):
+            if e.is_symlink() or getattr(e, 'is_junction', lambda: False)() or not e.is_dir(follow_symlinks=False):
                 if e.is_file(follow_symlinks=False) and not e.is_symlink():
                     size = e.stat(follow_symlinks=False).st_size
                     total, files = total + size, files + 1

@@ -29750,6 +29750,76 @@ def k1620(c):
             CC._RECENT[:] = []
 
 
+@case('K1621', "The chart cache of the launcher, after the re-reading of Sécurisation (SOG-0903, 10 Dec 2026): an address with a Unicode digit is refused (no exception in `prepare` or `serve`), « %25 » in a path is refused (a second decoding would hide a « .. »), "
+      "the copy is served with a CSP that lets the page frame it (`frame-ancestors 'self'`, never 'none'), a fetch is refused (`disk`) when the free space of the disk would fall under 1 GiB, and `base/space` does not follow a junction",
+      'K', tags=('aerodb',), static=True,
+      rule="Sécurisation (10 Dec 2026): « \d accepte les chiffres Unicode : key() lève UnicodeEncodeError, le fil de requête meurt » ; « %252e%252e passe » ; « frame-ancestors 'none' : le navigateur refusera l'iframe de la page elle-même » ; « garde d'espace disque annoncée, absente ».")
+def k1621(c):
+    import importlib
+    import sys
+    import tempfile
+    from pathlib import Path
+    for sub in ('tools', 'tools/regen'):
+        if str(c.root / sub) not in sys.path:
+            sys.path.insert(0, str(c.root / sub))
+    CC, VB = importlib.import_module('chart_cache'), importlib.import_module('chartcache')
+    SIA = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFAA.pdf'
+    bad = [SIA.replace('eAIP_26_NOV', 'eAIP_\u0661\u0660_NOV'), SIA.replace('AD-2.LFAA', 'AD-2.LF\u00c0A'), SIA.replace('Atlas-VAC/', '%252e%252e/'), SIA.replace('Atlas-VAC/', 'a%25b/'),
+           'https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-11-26-AIRAC/graphics/\u0661\u0662.pdf']
+    c.eq([CC.split(u) for u in bad], [None] * len(bad), 'a Unicode digit or letter and « %25 »: refused by `split`', what='split unicode')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        folder = str(Path(td) / '.launcher' / 'chartcache')
+        out = []
+        for u in bad:
+            try:
+                out.append(CC.prepare(u, '', folder, None, now=1.0)['reason'])
+            except Exception as e:      # noqa: BLE001 — the point of the case: no exception reaches the thread of the request
+                out.append(type(e).__name__)
+        c.eq(out, ['url'] * len(bad), 'those addresses reach `prepare` and answer « url », no exception', what='prepare unicode')
+
+        class Resp:
+            headers = {}
+            def __init__(s): s.b = b'%PDF-1.4\n' + b'x' * 100
+            def __enter__(s): return s
+            def __exit__(s, *a): return False
+            def geturl(s): return SIA
+            def read(s, n=-1):
+                b, s.b = s.b, b''
+                return b
+
+        class Op:
+            def open(s, req, timeout=None): return Resp()
+        kept = CC.shutil.disk_usage if hasattr(CC, 'shutil') else None
+        import shutil
+        real = shutil.disk_usage
+        try:
+            shutil.disk_usage = lambda p: type('U', (), {'free': (1 << 30) + CC.FILE_MAX - 1})()
+            low = CC.prepare(SIA, '', folder, Op(), now=2.0)
+            shutil.disk_usage = lambda p: type('U', (), {'free': (1 << 30) + CC.FILE_MAX})()
+            enough = CC.prepare(SIA, '', folder, Op(), now=3.0)
+        finally:
+            shutil.disk_usage = real
+        c.eq((low, enough['ok']), ({'ok': False, 'reason': 'disk'}, True), 'a fetch is refused (« disk ») when the free space, less the largest file, would fall under 1 GiB; one byte more and it is kept', what='disk guard')
+        sent = {}
+        h = type('H', (), {'path': '/__cache/www.sia.aviation-civile.gouv.fr' + CC.split(SIA)[1], 'client_address': ('127.0.0.1', 1), 'headers': {'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Dest': 'iframe'},
+                           '_lan': lambda s: False, '_relay': lambda s: False, '_local_host': lambda s: True, '_allowed': lambda s: True, '_json': lambda s, o, code=200: sent.update(json=(code, o)),
+                           'send_response': lambda s, code: sent.update(code=code), 'send_header': lambda s, k, v: None, 'end_headers': lambda s: None,
+                           'wfile': type('W', (), {'write': lambda w, b: None})()})()
+        CC.serve(h, folder)
+        c.eq((sent.get('code'), getattr(h, '_strict_csp', None)), (200, "default-src 'none'; frame-ancestors 'self'"), 'the copy is served to the iframe of the page itself: the CSP lets the same origin frame it', what='csp')
+        data = Path(td) / 'data' / 'local'
+        (data / 'real').mkdir(parents=True)
+        (data / 'real' / 'a.bin').write_bytes(b'x' * 10)
+        import os
+        import subprocess
+        if os.name == 'nt':
+            outside = Path(td) / 'outside'
+            outside.mkdir()
+            (outside / 'big.bin').write_bytes(b'x' * 5000)
+            r = subprocess.run(['cmd', '/c', 'mklink', '/J', str(data / 'link'), str(outside)], capture_output=True)
+            if r.returncode == 0:
+                sp = VB.run_space(None, {}, {'data': str(Path(td) / 'data')})
+                c.eq(sp['local']['bytes'], 10, 'base/space does not follow a junction (5 000 bytes outside the folder are not counted)', what='junction')
 @case('K1586', "SOG-0855, hardening of the assembler (run under node on frame/aerodb/chart_pages.js): the answer of `base/charts { action: 'circuits' }` carries the TRUE epoch of the read (`epoch`, a whole number 1 to 99; missing, zero, text, 100: the whole answer refused), "
       "the runways read on the VAC are cross-checked with those of the base, ASYMMETRICALLY (a runway of the base with no row: `unread` / `piste-non-trouvee`; a runway read and unknown to the base: doubt only when the base holds the OFFICIAL list, else served with its hand and the stamp `check: non-recoupee`), every doubt of the reading says a closed reason "
       "(plusieurs-candidats, detecteur-en-echec, page-illisible), and `absent` is NEVER served, whatever the epoch (a reading of epoch 1 or 8 with no row is « not read », never « nothing published »)",

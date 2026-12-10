@@ -14,6 +14,7 @@ Standard library only."""
 import hashlib
 import os
 import re
+import shutil
 import threading
 import time
 import urllib.error
@@ -27,12 +28,13 @@ FOLDER = os.path.join(ROOT, '.launcher', 'chartcache')
 MIB = 1 << 20
 LIMIT_DEFAULT, LIMIT_MIN, LIMIT_MAX = 500, 64, 4096      # MiB
 FILE_MAX = 32 * MIB
+FREE_MIN = 1 << 30      # a fetch is refused when the free space of the disk, less the largest file, would fall under 1 GiB (Sécurisation, 10 Dec 2026)
 TIMEOUT = 30
 PER_MINUTE = 12
 QUERY_KEYS = ('read', 'native', 'auto')
 HOSTS = {      # the CLOSED table: host -> the form of the path of a chart it publishes; a host is ADDED here by a decision (frame/aerodb/DECISIONS.md), never read from a page
-    'www.sia.aviation-civile.gouv.fr': re.compile(r'/(?:media/)?dvd/eAIP_\d{2}_[A-Z]{3}_\d{4}/[A-Za-z0-9._~%/-]{1,240}\.pdf'),
-    'www.aurora.nats.co.uk': re.compile(r'/htmlAIP/Publications/\d{4}-\d{2}-\d{2}-AIRAC/graphics/\d{1,12}\.pdf'),
+    'www.sia.aviation-civile.gouv.fr': re.compile(r'/(?:media/)?dvd/eAIP_\d{2}_[A-Z]{3}_\d{4}/[A-Za-z0-9._~%/-]{1,240}\.pdf', re.ASCII),
+    'www.aurora.nats.co.uk': re.compile(r'/htmlAIP/Publications/\d{4}-\d{2}-\d{2}-AIRAC/graphics/\d{1,12}\.pdf', re.ASCII),
 }
 NAME = re.compile(r'[0-9a-f]{64}\.pdf')
 _FETCH = threading.Lock()      # one fetch at a time
@@ -51,7 +53,8 @@ def split(url):
     if u.scheme != 'https' or port is not None or u.username or u.password or u.query or u.fragment or not host or host not in HOSTS:
         return None
     plain = urllib.parse.unquote(path) if isinstance(path, str) else ''
-    if not plain or '..' in plain or '//' in plain or '\\' in plain or not HOSTS[host].fullmatch(path):
+    # ASCII only (a Unicode digit would pass \d and break the key) and no « %25 » (a second decoding would hide a « .. »)
+    if not plain or not path.isascii() or '%25' in path or '..' in plain or '//' in plain or '\\' in plain or not HOSTS[host].fullmatch(path):
         return None
     return host, path
 
@@ -210,6 +213,8 @@ def prepare(url, ua='', folder=None, opener=None, now=None):
         if not _tick(time.time() if now is None else now):
             return {'ok': False, 'reason': 'rate'}
         os.makedirs(folder, exist_ok=True)
+        if _free(folder) < FREE_MIN + FILE_MAX:
+            return {'ok': False, 'reason': 'disk'}
         dest = os.path.join(folder, key(host, path) + '.pdf')
         tmp = dest + '.tmp'
         op = opener or outbound.opener(what='cartes')
@@ -252,6 +257,14 @@ def prepare(url, ua='', folder=None, opener=None, now=None):
         return {'ok': True, 'link': link(host, path), 'fetched': True}
     finally:
         _FETCH.release()
+
+
+def _free(folder):
+    """The free space of the disk of the folder, in bytes (0 when it cannot be read: nothing is written then)."""
+    try:
+        return shutil.disk_usage(folder).free
+    except OSError:
+        return 0
 
 
 def _drop(path):
@@ -302,7 +315,7 @@ def serve(h, folder=None):
         return h._json({'error': 'absent'}, 404)
     if len(body) > FILE_MAX or body[:5] != b'%PDF-':
         return h._json({'error': 'absent'}, 404)
-    h._strict_csp = "default-src 'none'; frame-ancestors 'none'"      # Setup.end_headers: this CSP (not `sandbox`: the viewer of the browser would be blocked), no-store, nosniff
+    h._strict_csp = "default-src 'none'; frame-ancestors 'self'"      # Setup.end_headers: this CSP (not `sandbox`: the viewer of the browser would be blocked), no-store, nosniff
     h.send_response(200)
     h.send_header('Content-Type', 'application/pdf')
     h.send_header('Content-Length', str(len(body)))
