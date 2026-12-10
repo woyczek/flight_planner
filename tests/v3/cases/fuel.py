@@ -4265,28 +4265,45 @@ def f136(c):
 
 
 
-@case('F137', 'Route: the fold « Points (n) » is closed when Fuel opens, even after it was opened — it is not remembered; the other folds keep their state',
-      'F', tags=('fuel',), designs=('standard',), screens=False, langs4=True,
+@case('F137', 'Route: the fold « Points (n) » is closed at a real opening and for a new flight; opened by hand it stays open while the pilot '
+      'works the same flight (a kept page); the other folds keep their state', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=True,
       rule='SOG-0222 (user: « « points » fermé par défaut. c\'était le cas « avant » »): since f917841cd (23 Oct) every fold of Fuel was remembered on the '
-      'device (cache/fuel/ui.json), so a « Points » opened once opened every time; captures 390 and 1 280')
+      'device (cache/fuel/ui.json), so a « Points » opened once opened every time; SOG-0874 F137 (a) (the ergonomist, 10 Dec): « fermé par défaut » is '
+      'the state of departure — at a real opening (a reload) and when the flight is replaced by another; while the pilot works the same flight the '
+      'fold stays as left; captures 390 and 1 280')
 def f137(c):
+    pts = f"document.querySelector('{FUEL} details[data-fold=pts]')?.open"
     for w in (390, 1280):
         c.page.set_viewport_size({'width': w, 'height': c.height})
-        # the state of a device where « Points » and « Réglages » were left open
+        # 1. a real opening, on a device where « Points » and « Réglages » were left open: « Points » closed, « Réglages » open
         c.open('fuel', docs=flight_docs() + [['cache/fuel/ui.json', {'open': {'pts': True, 'settings': True}}, 'cache']])
         wait_quote(c)
         to_step(c, 1)
-        c.eq(c.js(f"document.querySelector('{FUEL} details[data-fold=pts]').open"), False, f'{w} px: « Points » closed at the opening', what='pts')
+        c.eq(c.js(pts), False, f'{w} px: « Points » closed at the opening', what='1. opening')
         c.eq(c.js(f"document.querySelector('{FUEL} details[data-fold=settings]').open"), True, 'another fold keeps its state', what='settings')
         c.js(f"document.querySelector('{FUEL} details[data-fold=pts]').scrollIntoView({{block: 'center'}})")
         c.shot(f'F137_{c.design}_{w}_{c.lang}.png')
+        # 2. opened by hand, away and back: the same flight, the fold as the pilot left it
         c.tap(f'{FUEL} details[data-fold=pts] > summary')
-        c.until(f"document.querySelector('{FUEL} details[data-fold=pts]').open", what='opened by hand')
+        c.until(pts, what='opened by hand')
         c.go('flightlog')
         c.go('fuel')
         wait_quote(c)
         to_step(c, 1)
-        c.eq(c.js(f"document.querySelector('{FUEL} details[data-fold=pts]').open"), False, f'{w} px: opened by hand, closed again at the next opening', what='pts again')
+        c.eq(c.js(pts), True, f'{w} px: opened by hand, still open at the return (the same flight)', what='2. return')
+        # 3. another flight, written while Préparer is away: back, the fold is closed again
+        c.go('flightlog')
+        c.js("""async () => { const a = FrameData.adapter({ id: 'maps', writes: ['pilot/'] }), p = 'pilot/ABC/current_flight.json', f = await a.get(p);
+          const r = f.route || {}, pts = (r.points || []).slice().reverse();
+          await a.put(p, { ...f, route: { ...r, dep: r.arr, arr: r.dep, points: pts, text: pts.map(x => x.id).join(' '), procedures: {} },
+            by: 'maps', updated_at: new Date().toISOString() }) }""")
+        c.wait(800)
+        c.go('fuel')
+        wait_quote(c)
+        to_step(c, 1)
+        c.until(f"!!document.querySelector('{FUEL} details[data-fold=pts]')", what='the fold of the new flight')
+        c.wait(600)
+        c.eq(c.js(pts), False, f'{w} px: another flight, « Points » closed again (red before: the kept page kept it open)', what='3. another flight')
 
 
 
