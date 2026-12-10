@@ -12261,6 +12261,27 @@ def k1616(c):
         finally:
             OL.SUITE_LIBS = keep
     c.eq((none, there, os.path.basename(last)), ([], ['py%d%d' % sys.version_info[:2]], 'py%d%d' % sys.version_info[:2]), 'pdf_guard reads the folder of the suite when it exists, after the user site; absent, nothing', what='read')
+    # defence in depth (Sécurisation, 10 Dec 2026): a link or a junction in place of py<version> is not followed
+    with tempfile.TemporaryDirectory() as td2, tempfile.TemporaryDirectory() as elsewhere:
+        keep = OL.SUITE_LIBS
+        OL.SUITE_LIBS = td2
+        link, made = OL.suite_libs_dir(), False
+        try:
+            try:
+                os.symlink(elsewhere, link, target_is_directory=True)
+                made = True
+            except OSError:
+                if os.name == 'nt':
+                    made = subprocess.run(['cmd', '/c', 'mklink', '/J', link, elsewhere], capture_output=True).returncode == 0
+            followed = [d for d in G._dirs() if d.startswith(td2)]
+        finally:
+            OL.SUITE_LIBS = keep
+            if made:
+                try:
+                    os.unlink(link)
+                except OSError:
+                    os.rmdir(link)
+    c.eq((made, followed), (True, []), 'a link or a junction in place of the folder of the suite is not followed (the launcher is never sent to read elsewhere)', what='link')
 
 @case('K285', 'French aircraft registry in the private data repository (SOG-0341, Q-0060: yes): the launcher writes registry/fr_immat.json when the export is taken up — five columns, REBUILT row by row from the derived file (nothing of an owner, nothing but the five columns, the maker shared by fewer than 10 aircraft recounted and left empty), only when data/ is a git repository and no merge waits; it goes out only at « Synchroniser » (a gesture), and two workstations\' versions resolve by the date of the export',
       'K', static=True,
