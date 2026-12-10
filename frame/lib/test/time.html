@@ -22,8 +22,10 @@
 <body>
 <h1 style="font-size:16px">time.js — bench</h1>
 <pre id="out"></pre>
+<script src="../day_text.js?v=0"></script>
 <script type="module">
   import {
+    fmtMoment,
     fmtZ,
     fmtDateZ,
     fmtDayZ,
@@ -80,6 +82,59 @@
     h: 'Std',
     min: 'Min'
   }) === '1 Std 15');
+  // SOG-0875 : fmtMoment est un appelant mince de FrameDayText.moment ; la Recette (« vu ») et Missions le lisent : RIEN n'a changé d'un caractère. La référence est l'ancienne
+  // fonction, copiée telle quelle (avec sa table de mots) : toutes les sorties sont comparées, sur une grille d'instants (même jour, minuit, veille, lendemain, autre année, objets Date,
+  // millisecondes, ISO) et de langues (fr, en, de, es, une langue inconnue, aucune).
+  const LEGACY = {
+    fr: {
+      on: (d, h) => `${d} à ${h}`,
+      today: h => `aujourd’hui à ${h}`,
+      hour: (hh, mm) => `${hh} h ${mm}`
+    },
+    en: {
+      on: (d, h) => `${d} at ${h}`,
+      today: h => `today at ${h}`,
+      hour: (hh, mm) => `${hh}:${mm}`
+    },
+    de: {
+      on: (d, h) => `${d} um ${h}`,
+      today: h => `heute um ${h}`,
+      hour: (hh, mm) => `${hh}:${mm}`
+    },
+    es: {
+      on: (d, h) => `${d} a las ${h}`,
+      today: h => `hoy a las ${h}`,
+      hour: (hh, mm) => `${hh}:${mm}`
+    }
+  };
+  const legacy = (iso, lang = 'fr', now = Date.now()) => {
+    if (iso === null || iso === undefined || iso === '') return '';
+    const d = iso instanceof Date ? iso : new Date(iso);
+    if (!Number.isFinite(d.getTime())) return '';
+    const m = Object.hasOwn(LEGACY, lang) ? LEGACY[lang] : LEGACY.fr,
+      n = new Date(now),
+      h = m.hour(two(d.getHours()), two(d.getMinutes()));
+    if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return m.today(h);
+    const day = lang === 'de' ? `${two(d.getDate())}.${two(d.getMonth() + 1)}.` : `${two(d.getDate())}/${two(d.getMonth() + 1)}`;
+    return m.on(day, h);
+  };
+  const NOW = new Date(2026, 10, 14, 18, 0).getTime(),
+    INSTANTS = [new Date(2026, 10, 14, 0, 0), new Date(2026, 10, 14, 9, 5), new Date(2026, 10, 14, 23, 59), new Date(2026, 10, 13, 23, 59),
+      new Date(2026, 10, 15, 0, 0), new Date(2025, 10, 14, 12, 10), new Date(2026, 11, 31, 23, 59), new Date(2027, 0, 1, 0, 0), new Date(
+        2026, 0, 5, 7, 4),
+      new Date(2026, 10, 14, 12, 10).toISOString(), new Date(2026, 10, 9, 7, 5).toISOString(), new Date(2026, 10, 14, 12, 10).getTime(),
+      '2026-11-14T12:10:00',
+      'nope', '', null, undefined, NaN
+    ],
+    bad = [];
+  for (const lang of ['fr', 'en', 'de', 'es', 'xx', undefined])
+    for (const i of INSTANTS) {
+      const a = fmtMoment(i, lang, NOW),
+        b = legacy(i, lang, NOW);
+      if (a !== b) bad.push(`${lang} ${String(i)} : « ${a} » au lieu de « ${b} »`);
+    }
+  ck(`fmtMoment : ${6 * INSTANTS.length} sorties (6 langues × ${INSTANTS.length} instants) identiques à l'ancienne fonction, caractère pour caractère`, bad.length === 0, bad.slice(0, 3).join(' | '));
+  ck('fmtMoment : « maintenant » par défaut', fmtMoment(new Date(), 'fr').startsWith('aujourd’hui à '), fmtMoment(new Date(), 'fr'));
   window.__bench = {
     done: true,
     pass: rows.filter(r => r.ok).length,
