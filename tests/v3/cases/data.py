@@ -17750,6 +17750,9 @@ def l277(c):
     # the pending alias keeps ONE line: name → code, the tag, THEN the author and the day (what is cut at the end when the room is short)
     c.eq(c.js("(l => { const m = l.querySelector('.d-corr-main'), a = l.querySelector('.d-corr-alias-pair').getBoundingClientRect(), t = l.querySelector('[data-corr-state]').getBoundingClientRect(), w = l.querySelector('[data-corr-who]').getBoundingClientRect(); return [a.height < 32 && Math.abs(a.top - t.top) < 12 && Math.abs(t.top - w.top) < 12, t.left >= a.right - 1 && w.left >= t.right - 1] })(document.querySelector('[data-corr-alias=MOUETTE]'))"), [True, True],
          'a pending alias line stays on one line: name → code, the tag « en attente », then the author and the day', what='one line')
+    # the « × » of a name in use: the symbol alone, no box, a 44 px target kept (the export symbol of the archives of Sauvegarde, SOG-0884)
+    c.eq(c.js("[...document.querySelectorAll('[data-corrections] .d-corr-x')].map(b => { const r = b.getBoundingClientRect(), k = getComputedStyle(b); return [k.borderTopWidth, k.backgroundColor, r.width >= 44 && r.height >= 44] })"), [['0px', 'rgba(0, 0, 0, 0)', True]] * 2,
+         'the « × » of the two names in use is the symbol alone (no border, no fill) on a target of 44 px at least', what='bare cross')
     c.eq(c.js("(d => [d.querySelector('.d-corr-body').scrollWidth <= d.querySelector('.d-corr-body').clientWidth + 1, [...d.querySelectorAll('button')].every(b => b.getBoundingClientRect().right <= d.getBoundingClientRect().right + 1)])(document.querySelector('[data-corrections] details.d-corr'))"), [True, True],
          'nothing of the fold goes past its card (a long line never widens the body): the buttons stay inside', what='no overflow')
     c.eq(c.js("(l => { const k = getComputedStyle(l), p = document.createElement('i'); p.style.cssText = 'border-top:1px solid var(--sog-border)'; document.body.appendChild(p); const want = getComputedStyle(p).borderTopColor; p.remove(); return [k.borderTopWidth, k.borderTopColor === want, k.borderTopColor !== k.color] })(document.querySelector('[data-corrections] .d-corr-line:nth-child(2)'))"), ['1px', True, True],
@@ -17768,6 +17771,7 @@ def l277(c):
     c.eq(c.js("(r => [Math.round(r[0].getBoundingClientRect().top) === Math.round(r[1].getBoundingClientRect().top), Math.round(r[1].getBoundingClientRect().top) === Math.round(r[2].getBoundingClientRect().top)])(document.querySelectorAll('.d-corr-add:first-of-type input, .d-corr-add:first-of-type button'))"), [True, True], 'name, code and « + » are on ONE line', what='one line')
     if c.width == 390:
         c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); document.querySelector('[data-corrections]').scrollIntoView({ block: 'start' })"); c.wait(300); c.shot(f'L277_390_{lang}_alias.png')
+        c.js("document.querySelector('[data-corr-aliases]').scrollIntoView({ block: 'center' })"); c.wait(300); c.shot(f'L277_390_{lang}_croix.png')
     n0 = len(_notes_with(c, ct('saved')))
     c.tap('[data-act=corr-alias-add]')
     c.until("!!document.querySelector('[data-corr-alias=PELICANX]')", what='the alias is added')
