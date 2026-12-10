@@ -15,6 +15,9 @@ What is kept, and what never is:
     the correction is counted `correction-stale` and not applied (the same rule as his tool).
   · A trace is bound to the hash of ITS VAC. The reader says `ok` for a chart only when pages.json lists a CURRENT page of that hash for the aerodrome; a VAC that changed has another hash: `stale`,
     and no trace of it is ever returned.
+  · The census (SOG-0889 (b), the line « Tracés relus » of Données): for each aerodrome of the batch whose base file names a VAC or a VACH with a hash, whether the author reviewed that chart
+    (`reviewed_selection`), the hash he saw and the date of his base file. `review_state` reads it (never a base file unless the index changed, bounded) and says, per aerodrome, relu / à relire (a reviewed chart whose hash is no
+    longer the one of a current page of the same genre) / pas encore relu (a chart not reviewed): three counts that exclude each other, the worst state of an aerodrome winning.
   · Bounds (an untrusted batch): 64 traces per page, 32 segments per trace, 2 000 vertices per trace, 16 arrows per trace, finite numbers, longitude +-180, latitude +-90. A trace over a bound is
     dropped whole (`trace-too-large`), never cut.
 Standard library only."""
@@ -30,8 +33,9 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import aero_charts as A  # noqa: E402
 
-SCHEMA = 1
-BUILDER = 'charts-traces/1'
+SCHEMA = 2
+BUILDER = 'charts-traces/2'
+MAX_SINCE = 300                             # the base files of the author read to count what was reviewed since the last build: more, and the count is not given
 NAME = 'traces.json'
 FOLDER = A.FOLDER
 KINDS = ('circuit', 'report_route', 'helicopter_route')      # the closed list of the traces that the author reviews
@@ -172,6 +176,22 @@ def _trace(f, kind, sha, rows, fixes, tally):
             'page': page if type(page) is int and 1 <= page <= A.MAX_PAGE else None, 'segments': out, 'arrows': arrows}
 
 
+def _census(baf):
+    """{ 'VAC': { sha256, reviewed }, 'VACH': ... } of ONE base file of the author: the charts that name a hash, reviewed or not; {} when it names none."""
+    vac = baf.get('vac') if isinstance(baf, dict) else None
+    charts = vac.get('charts') if isinstance(vac, dict) else None
+    out = {}
+    if not isinstance(charts, dict):
+        return out
+    for kind in CHARTS:
+        ch = charts.get(kind)
+        src = ch.get('source') if isinstance(ch, dict) else None
+        sha = src.get('sha256') if isinstance(src, dict) else None
+        if isinstance(sha, str) and SHA.fullmatch(sha):
+            out[kind] = {'sha256': sha, 'reviewed': ch.get('status') == 'reviewed_selection'}
+    return out
+
+
 def derive(baf, corr, tally):
     """{ 'VAC': { sha256, aircraft, traces: [...] }, 'VACH': ... } of ONE aerodrome's base file of the author; {} when nothing is drawable."""
     vac = baf.get('vac') if isinstance(baf, dict) else None
@@ -218,11 +238,24 @@ def derive(baf, corr, tally):
 # ------------------------------------------------------------------------------------------------ the file (builder AND reader validate the same way)
 def check_doc(doc):
     """The document, or Refused: the exact shape that `build` writes. A file of the data folder is untrusted."""
-    A._exact(doc, ('schema', 'built', 'builder', 'inputs', 'refused', 'aerodromes'))
+    A._exact(doc, ('schema', 'built', 'builder', 'inputs', 'refused', 'aerodromes', 'census'))
     if doc['schema'] != SCHEMA or doc['builder'] != BUILDER or not isinstance(doc['built'], str) or not A.BUILT.fullmatch(doc['built']):
         raise A.Refused('bad-value')
     if not isinstance(doc['aerodromes'], dict) or len(doc['aerodromes']) > A.MAX_AERODROMES:
         raise A.Refused('bad-shape')
+    if not isinstance(doc['census'], dict) or len(doc['census']) > A.MAX_AERODROMES:
+        raise A.Refused('bad-shape')
+    for icao, rec in doc['census'].items():
+        A._text(icao, ICAO, 5)
+        A._exact(rec, ('saved', 'charts'))
+        A._int(rec['saved'], 0, 1 << 62)
+        if not isinstance(rec['charts'], dict) or not rec['charts'] or not set(rec['charts']) <= set(CHARTS):
+            raise A.Refused('bad-shape')
+        for ch in rec['charts'].values():
+            A._exact(ch, ('sha256', 'reviewed'))
+            A._text(ch['sha256'], SHA, 64)
+            if type(ch['reviewed']) is not bool:
+                raise A.Refused('bad-value')
     for icao, ad in doc['aerodromes'].items():
         A._text(icao, ICAO, 5)
         A._exact(ad, ('charts',))
@@ -293,7 +326,7 @@ def build(data, now=None, cancelled=None):
     except (OSError, A.Refused, KeyError, TypeError):
         tally.add('source-unreadable')
         return {'ok': False, 'reason': 'source-unreadable', 'refused': tally.listing()}
-    out = {}
+    out, census = {}, {}
     for ad in sorted((a for a in ads if isinstance(a, dict) and isinstance(a.get('icao'), str) and ICAO.fullmatch(a['icao'])), key=lambda a: a['icao']):
         if cancelled is not None and cancelled():
             return {'ok': False, 'cancelled': True}
@@ -311,16 +344,20 @@ def build(data, now=None, cancelled=None):
             continue
         try:
             charts = derive(baf, corr, tally) if baf is not None else {}
+            cen = _census(baf) if baf is not None else {}
         except (TypeError, KeyError, ValueError, AttributeError, IndexError):      # one damaged file of the author never empties the other aerodromes
             tally.add('source-unreadable')
             continue
         if charts:
             out[icao] = {'charts': charts}
+        if cen:
+            bst = A._lstat_file(os.path.join(base, 'base', icao + '.json'), A.MAX_BASE)
+            census[icao] = {'saved': bst.st_mtime_ns if bst is not None else 0, 'charts': cen}
     traces = sum(len(c['traces']) for a in out.values() for c in a['charts'].values())
-    if not out:
+    if not out and not census:
         _remove(target)
         return {'ok': True, 'present': False, 'aerodromes': 0, 'traces': 0, 'refused': tally.listing()}
-    doc = {'schema': SCHEMA, 'built': A._stamp(now), 'builder': BUILDER, 'inputs': {'review': {'size': st.st_size, 'mtime': st.st_mtime_ns}}, 'refused': tally.listing(), 'aerodromes': out}
+    doc = {'schema': SCHEMA, 'built': A._stamp(now), 'builder': BUILDER, 'inputs': {'review': {'size': st.st_size, 'mtime': st.st_mtime_ns}}, 'refused': tally.listing(), 'aerodromes': out, 'census': census}
     try:
         raw = A.serialise(doc)
         if len(raw) > MAX_FILE:
@@ -438,6 +475,112 @@ def read(data, icao, cancelled=None):
     charts = [{'kind': k, 'aircraft': c['aircraft'], 'sha256': c['sha256'], 'state': 'ok' if c['sha256'] in current else 'stale', 'traces': c['traces'] if c['sha256'] in current else []}
               for k, c in sorted(ad['charts'].items())]
     return {'ok': True, 'state': 'ok' if any(c['state'] == 'ok' for c in charts) else 'stale', 'built': doc['built'], 'charts': charts}
+
+
+def _current_by_genre(data, cancelled):
+    """({ ICAO: { genre: { sha256 } } } of the CURRENT pages of the chart file, True) | (None, True) when there is no chart file | (None, False) when it is busy."""
+    try:
+        doc, _st = A._load(data, cancelled)
+    except A.Cancelled:
+        return None, False
+    except (A.Refused, OSError) as r:
+        return None, getattr(r, 'code', None) != 'busy'
+    if doc is None:
+        return None, True
+    out = {}
+    for e in doc['pages']:
+        if e['state'] == 'current':
+            for g in e['genres']:
+                out.setdefault(e['aerodrome'], {}).setdefault(g, set()).add(e['sha256'])
+    return out, True
+
+
+def _ad_state(charts, current):
+    """'reviewed' | 'stale' | 'notyet' for ONE aerodrome of the census. `stale`: a reviewed chart whose hash is not any hash of a current page of the same genre, while there IS a current page of that genre (a workstation
+    with no page of that genre says nothing, never `stale`). Else `reviewed` only when every chart of the aerodrome is reviewed; else `notyet`."""
+    stale = False
+    for kind, ch in charts.items():
+        seen = (current or {}).get(kind)
+        if ch['reviewed'] and seen and ch['sha256'] not in seen:
+            stale = True
+    if stale:
+        return 'stale'
+    return 'reviewed' if all(ch['reviewed'] for ch in charts.values()) else 'notyet'
+
+
+def review_state(data, cancelled=None):
+    """What the line « Tracés relus » of Données says (SOG-0889 (b)), READ ONLY: { ok: True, present, built, reviewed, stale, notYet, since, outdated, first } or { ok: False, reason }.
+    `present` false: no traces.json (nothing was built from a batch): the line says none. `reviewed`, `stale` (« à relire »: the VAC changed since the author reviewed it) and `notYet` are counts of aerodromes that exclude
+    each other (see `_ad_state`); `first` is the ICAO the page opens the workbench on (the first stale one, else the first not yet reviewed), or null. `outdated`: the index of the author is not the one the last build saw
+    (a review was saved since « Lire les cartes »); `since` then counts the aerodromes reviewed in a base file saved since (at most MAX_SINCE files read, bounded; more: null, never a guess), else 0. No path in the answer."""
+    root = os.path.realpath(data)
+    path = os.path.join(root, *FOLDER, NAME)
+    if not A._chain_ok(data, FOLDER):
+        return {'ok': False, 'reason': 'unreadable'}
+    st = A._lstat_file(path, MAX_FILE)
+    if st is None:
+        try:
+            os.lstat(path)
+        except OSError:
+            return {'ok': True, 'present': False, 'built': None, 'reviewed': 0, 'stale': 0, 'notYet': 0, 'since': 0, 'outdated': False, 'first': None}
+        return {'ok': False, 'reason': 'unreadable'}
+    try:
+        doc = check_doc(A._strict(A._read_file(path, MAX_FILE), MAX_FILE, depth=12))
+    except (OSError, A.Refused):
+        return {'ok': False, 'reason': 'unreadable'}
+    current, free = _current_by_genre(root, cancelled)
+    if not free:
+        return {'ok': False, 'reason': 'busy'}
+    counts = {'reviewed': 0, 'stale': 0, 'notyet': 0}
+    firsts = {'stale': None, 'notyet': None}
+    for icao in sorted(doc['census']):
+        s = _ad_state(doc['census'][icao]['charts'], (current or {}).get(icao))
+        counts[s] += 1
+        if s in firsts and firsts[s] is None:
+            firsts[s] = icao
+    index = A._lstat_file(os.path.join(root, *A.REVIEW, 'index.json'), 1 << 40)
+    seen = doc['inputs'].get('review') if isinstance(doc['inputs'], dict) else None
+    outdated = index is not None and isinstance(seen, dict) and (seen.get('size'), seen.get('mtime')) != (index.st_size, index.st_mtime_ns)
+    since = 0
+    if outdated:
+        since = _reviewed_since(root, doc, cancelled)
+    return {'ok': True, 'present': True, 'built': doc['built'], 'reviewed': counts['reviewed'], 'stale': counts['stale'], 'notYet': counts['notyet'], 'since': since, 'outdated': outdated,
+            'first': firsts['stale'] or firsts['notyet']}
+
+
+def _reviewed_since(root, doc, cancelled):
+    """How many aerodromes of the index of the author have a reviewed chart in a base file saved since the build (not the one the census recorded): None when the index cannot be read or more than MAX_SINCE files
+    changed (the bound is said by the absence of a number)."""
+    base = os.path.join(root, *A.REVIEW)
+    try:
+        budget = A.Budget()
+        index = A._strict(A._read_file(os.path.join(base, 'index.json'), A.MAX_INDEX), A.MAX_INDEX, depth=16, chars=False)
+        ads = index['aerodromes']
+        if not isinstance(ads, list) or len(ads) > A.MAX_AERODROMES:
+            return None
+        changed = []
+        for ad in ads:
+            icao = ad.get('icao') if isinstance(ad, dict) else None
+            if not isinstance(icao, str) or not ICAO.fullmatch(icao):
+                continue
+            bst = A._lstat_file(os.path.join(base, 'base', icao + '.json'), A.MAX_BASE)
+            rec = doc['census'].get(icao)
+            if bst is not None and (rec is None or rec['saved'] != bst.st_mtime_ns):
+                changed.append(icao)
+        if len(changed) > MAX_SINCE:
+            return None
+        n = 0
+        for icao in changed:
+            if cancelled is not None and cancelled():
+                return None
+            try:
+                baf = A._review_file(base, 'base', icao, A.MAX_BASE, budget)
+            except (A.Refused, OSError, KeyError, TypeError, ValueError):
+                continue
+            n += any(c['reviewed'] for c in _census(baf).values())
+        return n
+    except (OSError, A.Refused, KeyError, TypeError):
+        return None
 
 
 if __name__ == '__main__':

@@ -2102,6 +2102,35 @@ export const TX = {
     point: ['{s} · cartes pas encore lues'],
     pointStale: ['{s} · cartes à relire']
   },
+  // SOG-0889 (b) (les mots de l'ergonome, 10 déc. 2026 ; quatre langues) : la ligne « Tracés relus », sous « Cartes du poste » : trois comptes qui s'excluent, chacun écrit seulement s'il n'est pas nul ; `{k}` : le nombre de terrains
+  // relus avec son nom (ou `zero`) ; `stale1` / `stale` : « à relire » au singulier et au pluriel (seul compte en teinte d'avertissement) ; `since` : les terrains relus depuis la dernière lecture des cartes, `sinceUnknown` sans
+  // compte (jamais « récente » tout court) ; `link` : le nom court du menu de l'atelier de vérification des cartes (frame/legacy.js), sans chemin de menu dans la phrase
+  chartsReview: {
+    none: ['Tracés relus : aucun sur ce poste. Ils viennent de votre relecture, dans « Vérification des cartes ».',
+      'Reviewed tracks: none on this workstation. They come from your review, in “Chart review”.',
+      'Geprüfte Verläufe: keine auf diesem Rechner. Sie stammen aus Ihrer Prüfung, in der „Kartenprüfung“.',
+      'Trazados revisados: ninguno en este equipo. Vienen de su revisión, en «Verificación de cartas».'
+    ],
+    head: ['Tracés relus : {k}', 'Reviewed tracks: {k}', 'Geprüfte Verläufe: {k}', 'Trazados revisados: {k}'],
+    zero: ['aucun', 'none', 'keine', 'ninguno'],
+    stale1: ['{n} à relire, sa VAC a changé', '{n} to review again, its VAC has changed',
+      '{n} erneut zu prüfen, seine VAC hat sich geändert',
+      '{n} por revisar de nuevo, su VAC ha cambiado'
+    ],
+    stale: ['{n} à relire, leur VAC a changé', '{n} to review again, their VAC has changed',
+      '{n} erneut zu prüfen, ihre VAC hat sich geändert',
+      '{n} por revisar de nuevo, su VAC ha cambiado'
+    ],
+    notYet: ['{n} pas encore relu(s)', '{n} not reviewed yet', '{n} noch nicht geprüft', '{n} aún sin revisar'],
+    since: ['{n} relu(s) depuis la dernière lecture des cartes', '{n} reviewed since the charts were last read',
+      '{n} seit dem letzten Lesen der Karten geprüft',
+      '{n} revisado(s) desde la última lectura de las cartas'
+    ],
+    sinceUnknown: ['relecture plus récente que la dernière lecture des cartes', 'review more recent than the last chart read',
+      'Prüfung neuer als das letzte Lesen der Karten', 'revisión más reciente que la última lectura de las cartas'
+    ],
+    link: ['Vérification des cartes', 'Chart review', 'Kartenprüfung', 'Verificación de cartas']
+  },
   // raisons du bouton gris, écrites une fois sous le panneau
   greyReason: {
     'no-launcher': ['Il faut le lanceur du poste', 'The workstation launcher is needed', 'Der Starter des Rechners wird benötigt',

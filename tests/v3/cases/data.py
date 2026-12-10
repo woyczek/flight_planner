@@ -763,8 +763,13 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 if code == 409 and busy_view:
                     st['current'] = busy_view
             elif 'id=jch' in u.query:
-                st['charts_reads'] = st.get('charts_reads', 0) + 1   # SOG-0843: `charts_local` is the RESULT of base/charts { action: 'local' } (a dict, or a function), LIVE
-                res = st['charts_local']() if callable(st['charts_local']) else st['charts_local']
+                asked = [p for p in st['posts'] if p.get('set') == 'base' and p.get('verb') == 'charts'][-1:]
+                if asked and (asked[0].get('args') or {}).get('action') == 'review':   # SOG-0889 (b): `charts_review` is the RESULT of base/charts { action: 'review' } (a dict, or a function); none given: the launcher cannot say
+                    res = st.get('charts_review', {'ok': False, 'reason': 'unreadable'})
+                    res = res() if callable(res) else res
+                else:
+                    st['charts_reads'] = st.get('charts_reads', 0) + 1   # SOG-0843: `charts_local` is the RESULT of base/charts { action: 'local' } (a dict, or a function), LIVE
+                    res = st['charts_local']() if callable(st['charts_local']) else st['charts_local']
                 body = {'id': 'jch', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'charts', 'log': [], 'result': res, 'zones': {}}
             elif 'id=jxp' in u.query:
                 res = st['xplane_build']   # xplane/build (Q-0108): the reading of the X-Plane network; the failure is a job in error with its reason
@@ -17995,4 +18000,92 @@ def l289(c):
     accent = c.js("(() => { const i = document.createElement('i'); i.style.color = 'var(--sog-accent)'; document.body.append(i); const v = getComputedStyle(i).color; i.remove(); return v })()")
     c.eq([sel[1] >= 2.5, sel[2]], [True, accent], 'SELECTION: the outline lights (thick, the accent)', what='outline')
     c.eq(sel[0], before, 'SELECTION: the fill is not lit (only the outline)', what='fill untouched')
+    c.check_errors()
+
+
+@case('L286', "Données: the line « Tracés relus » under « Cartes du poste » (SOG-0889 (b), the ergonomist's words of 10 Dec 2026, four languages): three counts that exclude each other — reviewed, to review again (its VAC changed: the only count "
+      "in the warning tint), not yet reviewed —, each written only when it is not zero; « 12 terrains. » when all is up to date; the link « Vérification des cartes » stuck under the line (same paragraph, no margin) as soon as one aerodrome is "
+      "left to review again or not yet reviewed, opening the workbench on the first; the why and « Lire les cartes » when the review is newer than the last read of the charts (the count, or « relecture plus récente que… » without it, never "
+      "« récente » alone; never a second « Lire les cartes »); nothing when the launcher cannot say; no path of a menu in the sentence",
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="SOG-0889 (b), the ergonomist's « bon » of 10 Dec 2026 on the mock-up v2: « Tracés relus : 9 terrains · 2 à relire, leur VAC a changé · 1 pas encore relu. » ; sans lanceur, aucune ligne ; le lien se colle sous la ligne, sans marge de paragraphe")
+def l277(c):
+    lang = c.lang
+    _, cur, _, _ = _cycles()
+    W = {'fr': dict(head='Tracés relus : ', many='terrains', one='terrain', none='Tracés relus : aucun sur ce poste. Ils viennent de votre relecture, dans « Vérification des cartes ».', zero='aucun',
+                    stale1='{n} à relire, sa VAC a changé', stale='{n} à relire, leur VAC a changé', not_yet=('{n} pas encore relu', '{n} pas encore relus'), since=('{n} relu depuis la dernière lecture des cartes', '{n} relus depuis la dernière lecture des cartes'),
+                    unknown='relecture plus récente que la dernière lecture des cartes', link='Vérification des cartes', go='Lire les cartes'),
+         'en': dict(head='Reviewed tracks: ', many='aerodromes', one='aerodrome', none='Reviewed tracks: none on this workstation. They come from your review, in “Chart review”.', zero='none',
+                    stale1='{n} to review again, its VAC has changed', stale='{n} to review again, their VAC has changed', not_yet=('{n} not reviewed yet', '{n} not reviewed yet'),
+                    since=('{n} reviewed since the charts were last read', '{n} reviewed since the charts were last read'), unknown='review more recent than the last chart read', link='Chart review', go='Read the charts'),
+         'de': dict(head='Geprüfte Verläufe: ', many='Flugplätze', one='Flugplatz', none='Geprüfte Verläufe: keine auf diesem Rechner. Sie stammen aus Ihrer Prüfung, in der „Kartenprüfung“.', zero='keine',
+                    stale1='{n} erneut zu prüfen, seine VAC hat sich geändert', stale='{n} erneut zu prüfen, ihre VAC hat sich geändert', not_yet=('{n} noch nicht geprüft', '{n} noch nicht geprüft'),
+                    since=('{n} seit dem letzten Lesen der Karten geprüft', '{n} seit dem letzten Lesen der Karten geprüft'), unknown='Prüfung neuer als das letzte Lesen der Karten', link='Kartenprüfung', go='Karten lesen'),
+         'es': dict(head='Trazados revisados: ', many='aeródromos', one='aeródromo', none='Trazados revisados: ninguno en este equipo. Vienen de su revisión, en «Verificación de cartas».', zero='ninguno',
+                    stale1='{n} por revisar de nuevo, su VAC ha cambiado', stale='{n} por revisar de nuevo, su VAC ha cambiado', not_yet=('{n} aún sin revisar', '{n} aún sin revisar'),
+                    since=('{n} revisado desde la última lectura de las cartas', '{n} revisados desde la última lectura de las cartas'), unknown='revisión más reciente que la última lectura de las cartas',
+                    link='Verificación de cartas', go='Leer las cartas')}[lang]
+    one = lambda n: n == 1 if lang != 'fr' else n < 2
+
+    def review(**k):
+        return {'ok': True, 'present': True, 'built': '2026-12-10T06:00:00Z', 'reviewed': 0, 'stale': 0, 'notYet': 0, 'since': 0, 'outdated': False, 'first': None, **k}
+
+    def said(r):
+        """The words the ergonomist fixed, built from the counts (an independent writing of the rule, not the code's)."""
+        if not r['present'] or r['reviewed'] + r['stale'] + r['notYet'] == 0:
+            return W['none']
+        parts = [W['head'] + (f"{r['reviewed']} {W['one'] if one(r['reviewed']) else W['many']}" if r['reviewed'] else W['zero'])]
+        if r['stale']:
+            parts.append((W['stale1'] if one(r['stale']) else W['stale']).format(n=r['stale']))
+        if r['notYet']:
+            parts.append(W['not_yet'][0 if one(r['notYet']) else 1].format(n=r['notYet']))
+        if r['outdated'] and (r['since'] is None or r['since'] > 0):
+            parts.append(W['unknown'] if r['since'] is None else W['since'][0 if one(r['since']) else 1].format(n=r['since']))
+        return ' · '.join(parts) + '.'
+    states = [
+        ('a_none', review(present=False), False, False),
+        ('b_uptodate', review(reviewed=12), False, False),
+        ('c_three', review(reviewed=9, stale=2, notYet=1, first='LFBB'), True, False),
+        ('c_single', review(reviewed=1, stale=1, first='LFBB'), True, False),
+        ('c_notyet', review(reviewed=11, notYet=1, first='LFCC'), True, False),
+        ('c_zero', review(notYet=11, first='LFCC'), True, False),
+        ('d_count', review(reviewed=9, stale=2, notYet=1, since=2, outdated=True, first='LFBB'), True, True),
+        ('d_one', review(reviewed=12, since=1, outdated=True), False, True),
+        ('d_nocount', review(reviewed=12, since=None, outdated=True), False, True),
+        ('d_nothing_new', review(reviewed=12, since=0, outdated=True), False, False),
+    ]
+    line = "(() => { const p = document.querySelector('[data-set-panel=proc] [data-review-text]'); if (!p) return null; const q = p.cloneNode(true); q.querySelectorAll('a, br').forEach(e => e.remove()); return q.textContent.replace(/[\s  ]+/g, ' ').trim() })()"      # the words of the line, the link under it left out
+    st = _charts_open(c, _charts_state(10, 10, 3, cur.isoformat()))
+    c.eq(c.count('[data-set-panel=proc] [data-review-text]'), 0, 'the launcher cannot say (no answer): no line « Tracés relus », the line of the charts is unchanged', what='nothing without counts')
+    for name, rv, link, button in states:
+        st['charts_review'] = rv
+        c.js(_CHARTS_REREAD)
+        text = said(rv)
+        c.until(f"{line} === {json.dumps(norm(text))}", timeout=6000, what=f'the words of the state {name}')
+        c.eq(c.js(line), norm(text), f"the state « {name} » in the ergonomist's words", what=f'{name}: words')
+        c.eq(c.count('[data-set-panel=proc] [data-review-link]'), 1 if link else 0, f'the state « {name} »: the link is {"there" if link else "absent"}', what=f'{name}: link')
+        if link:
+            got = c.js("""(() => { const a = document.querySelector('[data-set-panel=proc] [data-review-link]'), p = document.querySelector('[data-set-panel=proc] [data-review-text]');
+              return [a.textContent, a.parentElement === p, a.target, a.rel, new URL(a.href).pathname.endsWith('/__setup/chart-review/'), new URL(a.href).searchParams.get('icao'), new URL(a.href).searchParams.get('lang'), getComputedStyle(p).marginBottom,
+                p.lastElementChild === a, a.previousElementSibling?.tagName] })()""")
+            c.eq(got, [W['link'], True, '_blank', 'noopener noreferrer', True, rv['first'], lang, '0px', True, 'BR'],
+                 f'the link « {W["link"]} » is in the same paragraph, on the next line, opens the workbench on {rv["first"]} (its address is the page\'s, never a path of the menu), no paragraph margin under the line', what=f'{name}: link shape')
+        warn = c.js("[...document.querySelectorAll('[data-set-panel=proc] [data-review-text] .f-warn')].map(e => e.textContent.replace(/[\\s\u202f\u00a0]+/g, ' '))")
+        c.eq(warn, [norm((W['stale1'] if one(rv['stale']) else W['stale']).format(n=rv['stale']))] if rv['stale'] else [], f'the state « {name} »: only « to review again » is in the warning tint', what=f'{name}: warning')
+        got = c.js("(() => [...document.querySelectorAll('[data-set-panel=proc] [data-charts-line] button')].map(b => b.textContent))()")
+        c.eq(got, [W['go']] if button else [], f'the state « {name} »: {"« " + W["go"] + " » under the line" if button else "no button"}', what=f'{name}: button')
+        if button:
+            c.eq(c.js("(() => document.querySelector('[data-set-panel=proc] [data-review-text]').nextElementSibling?.querySelector('button') ? true : false)()"), True, 'the button comes right under the line « Tracés relus »', what=f'{name}: button place')
+        if c.phone and lang == 'fr' and name in ('a_none', 'c_three', 'd_count', 'd_nocount'):
+            top = c.js("(() => Math.max(0, document.querySelector('[data-set-panel=proc] [data-charts-line]').getBoundingClientRect().top + window.scrollY - 200))()")
+            shots = ROOT / 'tests' / 'v3' / 'shots'
+            shots.mkdir(exist_ok=True)
+            c.page.screenshot(path=str(shots / f'L286_tracesrelus_{name}_390.png'), full_page=True, clip={'x': 0, 'y': top, 'width': 390, 'height': 560}, style='#fTabs { visibility: hidden }')
+    # the line of the charts carries its own button (the charts are not all read): never a second « Lire les cartes »
+    st['charts_local'] = _charts_state(10, 4, 1, cur.isoformat())
+    st['charts_review'] = review(reviewed=9, stale=2, notYet=1, since=2, outdated=True, first='LFBB')
+    c.js(_CHARTS_REREAD)
+    c.until(f"document.querySelector('[data-set-panel=proc] [data-charts-text]')?.textContent.includes('4')", timeout=6000, what='the state of the charts that are not all read')
+    c.eq(c.js("(() => [...document.querySelectorAll('[data-set-panel=proc] [data-charts-line] button')].map(b => b.textContent))()"), [W['go']], 'the button of the line of the charts only: no second « Lire les cartes » under « Tracés relus »', what='one button')
+    c.eq(c.js(line), norm(said(st['charts_review'])), 'the line « Tracés relus » says the why all the same', what='why kept')
     c.check_errors()

@@ -30371,3 +30371,57 @@ def k1617(c):
     c.eq(r[5], None, 'a CONV departure and an RNAV chart: another type, none', what='type')
     c.eq(r[6], None, 'no data page for the departure (the type is unknown): none', what='no page')
     c.eq(r[7], None, 'a runway with no chart: none', what='other runway')
+
+@case('K1614', "The assembler of the counts of the line « Tracés relus » (SOG-0889 (b), run under node on frame/aerodb/chart_pages.js): the answer of `base/charts { action: 'review' }` is revalidated whole — five counts and one date in the "
+      "closed form, an ICAO code to open the workbench on that is there exactly when something is left to review — and ONE field out of its form refuses the whole answer; a busy launcher is asked again, then `busy`; no launcher, a refusal, "
+      "a job that throws: closed states; the job asked is `base/charts` with the one argument `{ action: 'review' }`",
+      'K', static=True, tags=('aerodb',),
+      rule='SOG-0889 (b) (the ergonomist, 10 Dec 2026): « Tracés relus » ne se dessine que sur des comptes qui se tiennent ; the answer of the launcher is an untrusted input.')
+def k1612(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+global.window = {}; require(process.argv[1]); const CP = window.AeroDBChartPages;
+const good = (over = {}) => ({ ok: true, present: true, built: '2026-12-10T06:00:00Z', reviewed: 9, stale: 2, notYet: 1, since: 2, outdated: true, first: 'LFBB', ...over });
+(async () => {
+  const out = {}, run = async res => CP.review(async () => res);
+  out.good = await run(good());
+  out.clean = await run(good({ stale: 0, notYet: 0, since: 0, outdated: false, first: null, reviewed: 12 }));
+  out.none = await run({ ok: true, present: false, built: null, reviewed: 0, stale: 0, notYet: 0, since: 0, outdated: false, first: null });
+  out.unknownSince = (await run(good({ since: null }))).since;
+  const bad = [];
+  for (const [name, res] of [
+    ['extra key', good({ extra: 1 })], ['missing key', (({ first, ...r }) => r)(good())], ['negative', good({ stale: -1 })], ['float', good({ notYet: 1.5 })], ['string count', good({ reviewed: '9' })],
+    ['too many', good({ reviewed: 5001 })], ['present not boolean', good({ present: 1 })], ['outdated not boolean', good({ outdated: 'yes' })], ['built', good({ built: 'yesterday' })],
+    ['since', good({ since: -3 })], ['first lower case', good({ first: 'lfbb' })], ['first not a code', good({ first: 'LF<b>' })],
+    ['first missing with work left', good({ first: null })], ['first given with nothing left', good({ stale: 0, notYet: 0, first: 'LFBB' })],
+    ['counts without a file', { ok: true, present: false, built: null, reviewed: 3, stale: 0, notYet: 0, since: 0, outdated: false, first: null }],
+    ['outdated without a file', { ok: true, present: false, built: null, reviewed: 0, stale: 0, notYet: 0, since: 0, outdated: true, first: null }],
+    ['ok string', { ...good(), ok: 'true' }],
+  ]) { const r = await run(res); bad.push([name, r.state, r.reason]); }
+  out.bad = bad.filter(x => x[1] !== 'refused' || x[2] !== 'bad-shape');
+  out.refusals = [await run({ ok: false, reason: 'unreadable' }), await run({ ok: false, reason: 'busy' }), await run(null), await run('x')];
+  out.states = [await CP.review('no-launcher'), await CP.review(async () => { throw new Error('x'); })];
+  let n = 0; const wait = async () => {};
+  out.busy = [(await CP.review(async () => (++n < 3 ? { ok: false, reason: 'busy' } : good()), { wait })).state, n, (await CP.review(async () => ({ ok: false, reason: 'busy' }), { wait, tries: 2 })).state];
+  const asked = []; await CP.review(async j => { asked.push(j); return good(); });
+  out.asked = asked;
+  console.log(JSON.stringify(out));
+})();
+"""
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-800:], 'node runs', 'the page code runs under node', what='run')
+    o = json.loads(r.stdout)
+    c.eq(o['good'], {'state': 'ok', 'present': True, 'built': '2026-12-10T06:00:00Z', 'reviewed': 9, 'stale': 2, 'notYet': 1, 'since': 2, 'outdated': True, 'first': 'LFBB'}, 'the three counts, the count since, the aerodrome to open: as the launcher says them', what='good')
+    c.eq((o['clean']['state'], o['clean']['first'], o['clean']['outdated']), ('ok', None, False), 'everything reviewed: nothing to open', what='clean')
+    c.eq((o['none']['state'], o['none']['present']), ('ok', False), 'no batch: an answer, not a refusal', what='none')
+    c.eq(o['unknownSince'], None, 'a count the launcher did not give (too many files) stays unknown, never zero', what='since null')
+    c.eq(o['bad'], [], 'ONE field out of its form refuses the whole answer (extra or missing key, negative, float, string, over the bound, flags, date, the code to open, counts that contradict `first`, counts without a file)', what='bad')
+    c.eq(o['refusals'], [{'state': 'refused', 'reason': 'unreadable'}, {'state': 'busy'}, {'state': 'unavailable'}, {'state': 'unavailable'}], 'a refusal, a busy launcher, nothing, text: closed states', what='refusals')
+    c.eq(o['states'], [{'state': 'no-launcher'}, {'state': 'unavailable'}], 'no launcher, a job that throws: closed states', what='states')
+    c.eq(o['busy'], ['ok', 3, 'busy'], 'a busy launcher is asked again (three tries here), then `busy`', what='busy')
+    c.eq(o['asked'], [{'set': 'base', 'verb': 'charts', 'args': {'action': 'review'}}], 'the job asked: base/charts with the one argument { action: review }', what='asked')
