@@ -22,6 +22,9 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-a{flex:1 1 auto;min-width:0}
 [data-module="maps"] .mp-fl-gps{flex:1 0 100%;order:3;font-weight:400;font-size:13px;color:var(--sog-warn,#7d4e00)} /* SOG-0906 : « D'après le plan … » sur sa propre ligne, sous le prochain point (dans la colonne de 340 px elle lui prenait toute la place : un mot par ligne) */
 [data-module="maps"] .mp-fl-ch{flex:none;color:var(--sog-muted);font-size:14px}
+/* SOG-0381 : l'entrée qui vient, en teinte d'avertissement ; repliée, sa forme courte à droite avant le chevron (« ZZEX_APP 2 min ») */
+[data-module="maps"] .mp-fl-s.mp-fl-warn{color:var(--sog-warn,#7d4e00);font-weight:600}
+[data-module="maps"] .mp-fl-atcs{flex:none;color:var(--sog-warn,#7d4e00);font-weight:600;font-size:14px;white-space:nowrap}
 /* SOG-0363 : déplié au téléphone, le suivi laisse à la carte la moitié de la hauteur utile du module (D239) : la moitié de la zone de la carte, moins la demi-poignée du volet replié
    qui est hors de cette zone (SOG-0843 L1 : « Direct vers… » et « Aides radio » l'allongent assez pour atteindre ce plafond ; il défile dedans) */
 [data-module="maps"] .mp-follow{max-height:calc(50% - 28px);min-height:0}

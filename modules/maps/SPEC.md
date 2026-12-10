@@ -799,6 +799,32 @@ back in the northern hemisphere, right in the southern): pennant 50 kt, barb 10 
 a 5 px background edge under it. Tooltip: "Wind 290° / 65 kt", then temperature, level and forecast hour.
 Two barbs are at least 48 px apart on the screen, measured between their points ON the line (SOG-0383; 30 px before; the 40 to 80 of the view is a ceiling of 80, SOG-0243). **No barb sits on the line** (SOG-0383): the foot of each is shifted by half a body (`WIND_SIDE_PX` = 15 px, half the 30 px shaft) perpendicular to the line, to the left of the direction of flight for one and to the right for the next, in the order of the line (the read winds and the interpolated ones follow each other along the route); the shaft stays in the direction of the wind. **No part of a barb (foot, shaft, feathers) touches the line, nor a label of the route** (TOC, TOD, names: `S.routeLabelRects`): on the wanted side the foot moves further away perpendicularly (15 to 45 px) until the whole barb is at least 6 px from the line, else the other side, else the barb is skipped. A foot that would fall on a distance mark or a route point (8 px) goes to the other side of the line, else the barb is skipped (never slid). `windHits` carry `x, y` (the foot: what is drawn and touched) and `ax, ay` (the point on the line: what the wind is read for). The marks' points and labels are drawn again over the barbs with their halo.
 
+### 6.4 bis Online controllers and their perimeter (`atc.js`, `atc_zone.js`; SOG-0094, SOG-0381 lot 1)
+
+Layer "Online controllers (IVAO / VATSIM)", off by default, not on mission maps: the public feeds read by `ctx.net` every 90 s
+while the layer is on (never a timer while it is off). A controller whose call sign starts with an aerodrome code is a 13 px chip at
+that aerodrome, in the tint of its network (IVAO `#1f6fe0`, VATSIM `#e07b00`); a centre (`LFFF_CTR`) has no chip.
+**The perimeter** (SOG-0381 lot 1, the mock-up 0d333bc5e validated by the ergonomist on 10 Dec 2026) is AeroDB's
+(`(await aerodb.perimeter()).perimeterOf(icao)`: the CTR for a tower, the whole TMA family for an approach; `firOfCentre(callsign)` for
+a French centre); the Map has no family rule of its own. None or ambiguous: no band, the chip's bubble says « Périmètre non connu de la
+base. ».
+- **The band**: drawn on the OUTER contour of the family only (a piece of a side is outer when one of its flanks is in no part;
+  the limits between parts stay the thin line of the airspaces), clipped to the family, 10 px visible inward at 390, in the network's
+  tint, translucent, UNDER the map's objects (lighter than the route). Its drawing time is measured (`S.atcBandMs`).
+- **The label**: under the name the map wrote for the part, the controller's line « ZZEX_APP 120.500 · IVAO »; when the map wrote no
+  name, for the part the flight is in or enters, a cartouche: its name, its limits by the single writer (`MapsRender.siaPair`), the line.
+- **The follow-up** (during a started flight, from the real position): « Dans : ZZEX_APP 120.500 (IVAO) » inside a part at its altitude;
+  « Bientôt : … · 2 min » (warning tint) when the path at the current track enters a part within 2 min or 5 NM, the longer; folded,
+  the short form « ZZEX_APP 2 min » before the chevron. « 2 min » and « 5 NM » are unbreakable. An altitude outside every part says
+  nothing. A ground speed under 30 kt: the distance only.
+- **The note** (`ctx.notify`, warning, `key` per controller, `ms: 8000`, `tap`: the map frames the family): « ZZEX_APP 120.500 (IVAO) :
+  entrée dans 2 min. » once per controller; « … vient d'ouvrir : vous êtes dans son espace. » when a controller opens (absent from the
+  previous successful reading of its network; the first reading opens nobody) while the flight is in its perimeter.
+- **The limit** (the ergonomist's choice (a), 10 Dec): all of this lives with the Map (its pane included); the Map closed, nothing is
+  computed or said — the help says « L'avertissement d'entrée est donné quand la Carte est ouverte. ». A watcher of the frame is lot 2.
+  Cases D405 (« Bientôt », the band's outer contour), D406 (« Dans »), D407 (a controller that opens), D408 (no perimeter), D409 (altitude
+  outside).
+
 ### 6.5 Towns
 
 The towns of aerodb by size (`citiesBig` 200,000 and more, `citiesMid` 30,000, `citiesSmall`), each within its zoom

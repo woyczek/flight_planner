@@ -38,7 +38,9 @@ import {
   COVER_ZOOM
 } from './lib/map_base.js';
 import {
-  drawAtc
+  drawAtc,
+  drawAtcBand,
+  drawAtcLabels
 } from './atc.js';
 import {
   drawPelican,
@@ -812,6 +814,8 @@ function draw() {
   // les pélicandromes (la case du groupe « Selon le vol ») : sur la carte d'un vol comme sur celle d'une mission, AVANT la passe du noyau :
   // une couche d'appoint passe sous les objets de la mission (l'ergonome, 08/12 ; D379)
   S.pelHits = !pick && L.pelican && pelAvail() ? drawPelican(ctx, toC, W, H, zoomOn) : [];
+  if (!mission && !pick && L.atc) drawAtcBand(ctx,
+    toC); // SOG-0381 : la bande des périmètres tenus, sous les objets de la carte (plus légère que la route)
   onCanvas();
   const got0 = MapsRender.draw(ctx, {
     toC: toCs,
@@ -914,6 +918,7 @@ function draw() {
     }));
   S.windHits = !mission && !pick && !world && L.wind && zoomOn('wind') ? drawWinds(ctx, toC) : [];
   S.atcHits = !mission && !pick && L.atc ? drawAtc(ctx, toC) : []; // les contrôleurs en ligne, une teinte par réseau (SOG-0094)
+  S.atcLabels = !mission && !pick && L.atc ? drawAtcLabels(ctx, toC) : []; // SOG-0381 : la ligne du contrôleur sous le nom de son espace
   if (S.windHits
     .length) { // les points de repère et les libellés de la route se lisent : redessinés par-dessus les barbules, avec leur halo (SOG-0243)
     const col = MapsRender.palette(!!S.theme?.dark).route;

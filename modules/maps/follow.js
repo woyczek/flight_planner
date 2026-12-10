@@ -58,6 +58,11 @@ import {
 import {
   fmtZ
 } from '../../frame/lib/time.js';
+import {
+  atcEval,
+  atcCall,
+  atcWhen
+} from './atc.js'; // SOG-0381 lot 1 : « Dans » / « Bientôt », le périmètre d'un contrôleur en ligne
 
 const FT_NM = 6076.12,
   DEFAULT_GS = 250;
@@ -148,10 +153,21 @@ function fullHtml(s) {
   }))}</div>${s.next.hdg != null && s.next.then ? `<div class="mp-fl-s">${esc(tt(TX.followThen, {
     h: s.next.hdg,
     id: s.next.then
-  }))}</div>` : ''}</div>
+  }))}</div>` : ''}${atcLines()}</div>
   <div class="mp-fl-band">${cell(TX.followDescent, !d ? '—' : d.now ? tt(TX.followDescending) : mins(d.min), !d ? '' : d.now ? (d.ft != null ? level(d.ft) : '') : `${nmTxt(d.nm)} NM`)}${cell(TX.followPlanned, s.next.at || '—', s.fuelKg != null ? `${s.fuelKg} kg` : '')}${cell(TX.followSafety, '—', '')}</div>
   <div class="mp-fl-inst" data-follow-inst hidden></div>
   <section class="mp-fl-grp"><button type="button" class="mp-fl-btn" data-follow-direct>${esc(tt(TX.followDirect))}</button></section>${chartsHtml(s.phase, followRender)}${aidsHtml(s)}`;
+}
+/** SOG-0381 lot 1 : sous le prochain point, « Dans : ZZEX_APP 120.500 (IVAO) » puis « Bientôt : … · 2 min » (teinte d'avertissement) ; rien sans
+ *  contrôleur tenu autour du vol ni à son altitude. */
+function atcLines() {
+  const n = S.atcNow;
+  return `${n?.inn ? `<div class="mp-fl-s mp-fl-atc" data-atc="in">${esc(tt(TX.atcIn, {
+    c: atcCall(n.inn.c)
+  }))}</div>` : ''}${n?.soon ? `<div class="mp-fl-s mp-fl-atc mp-fl-warn" data-atc="soon">${esc(tt(TX.atcSoon, {
+    c: atcCall(n.soon.c),
+    t: atcWhen(n.soon)
+  }))}</div>` : ''}`;
 }
 /** SOG-0843 L1 : les aides du suivi { ils, near }, ou null tant que la base n'a pas répondu. La base est lue (aids.js) quand le lieu change d'un dixième de degré, que
  *  l'approche ou la base changent ; le tri des plus proches est refait à chaque dessin, depuis la position du moment. */
@@ -304,6 +320,8 @@ export function followRender() {
     folded = !!S.followFolded,
     other = S.followOther,
     why = other || s ? '' : followWhy();
+  // SOG-0381 : la position réelle du vol dit ce qu'elle sait des périmètres tenus (une note par contrôleur)
+  atcEval(s?.gps && S.atc?.list?.length ? progressState().actual : null);
   let html = '';
   // SOG-0756 : la ligne dit pourquoi le suivi n'est pas là (à la place exacte de la ligne fermée, même hauteur, sans geste) ; un vol en cours que la Carte ne montre pas passe avant
   if (other) html = `<p class="mp-fl-line mp-fl-why f-muted" data-why="other" role="status">${esc(tt(TX.followOther, {
@@ -313,7 +331,7 @@ export function followRender() {
   else if (why) html = `<p class="mp-fl-line mp-fl-why f-muted" data-why="${why}" role="status">${esc(tt(TX.followWhy, {
     r: tt(TX.followWhyOf[why])
   }))}</p>`;
-  else if (s) html = `<button type="button" class="mp-fl-line" data-follow-toggle aria-expanded="${open && !folded}">${lineHtml(s)}${s.gps ? '' : `<span class="mp-fl-gps">${esc(tt(TX.followPlan))}</span>`}<span class="mp-fl-ch" aria-hidden="true">${open && !folded ? '▾' : '▴'}</span></button>${open && !folded ? `<div class="mp-fl-full">${fullHtml(s)}</div>` : ''}`;
+  else if (s) html = `<button type="button" class="mp-fl-line" data-follow-toggle aria-expanded="${open && !folded}">${lineHtml(s)}${s.gps ? '' : `<span class="mp-fl-gps">${esc(tt(TX.followPlan))}</span>`}${S.atcNow?.soon && !(open && !folded) ? `<span class="mp-fl-atcs" data-atc="short">${esc(`${S.atcNow.soon.c.callsign} ${atcWhen(S.atcNow.soon)}`)}</span>` : ''}<span class="mp-fl-ch" aria-hidden="true">${open && !folded ? '▾' : '▴'}</span></button>${open && !folded ? `<div class="mp-fl-full">${fullHtml(s)}</div>` : ''}`;
   if (el.hidden === !!html) el.hidden = !html;
   if (S.el.classList.contains('mp-has-follow') !== !!html) S.el.classList.toggle('mp-has-follow', !!html);
   if (el.dataset.html !== html) {
@@ -392,6 +410,7 @@ export function followStart() {
   S.followEl?.addEventListener('pointerover', over);
   S.followEl?.addEventListener('pointerout', out);
   S.followOn = true;
+  S.onAtc = () => S === me && followRender(); // SOG-0381 : une lecture des contrôleurs ou d'un périmètre récrit les lignes
   followRender();
   followCheck();
   return () => {
@@ -399,7 +418,7 @@ export function followStart() {
     clearInterval(instTick);
     if (typeof offFix === 'function') offFix();
     removeEventListener('resize', turned);
-    if (S) S.followOn = false;
+    if (S) S.followOn = false, S.onAtc = null;
     S?.followEl?.removeEventListener('click', click);
     S?.followEl?.removeEventListener('pointerover', over);
     S?.followEl?.removeEventListener('pointerout', out);

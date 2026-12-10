@@ -4188,3 +4188,19 @@ Case D366 (1280; invented):
   that: the background colour is stroked across the base of the point (a straight line, square ends, the height of the point); the two
   sides and the tip are the airway's colour alone, as the cartouche. Case D403 (red before: the stroke reached 6.3 px towards the tip);
   D264 now reads the cut from the strokes' points (unchanged otherwise); D265 (captures) and D273 (the small arrow) green.
+
+## 10 December 2026 — the perimeter of an online controller (SOG-0381 lot 1; cases D405 to D409)
+
+- The user, third reminder: « je n'ai toujours pas les zones (ivao / vatsim). que le fait qu'un contrôle est actif, mais pas son
+  périmètre. ni l'avertissement que j'y suis dans 2mn, ou 5nm. » The mock-up 0d333bc5e (the real Map at 390, invented data) was
+  validated by the ergonomist on 10 Dec with five retouches, all applied: (1) « 2 min » and « 5 NM » unbreakable; (2) the band on the
+  OUTER contour of the family only, about 10 px, lighter than the route; (3) the note over the foot of the panel, closed by itself after
+  8 s, a touch on its text shows the airspace (`o.tap`, V3 Frame 037521376e), never on the tab bar (SOG-0886); (4) the folded short form
+  « ZZEX_APP 2 min »; (5) the limits by the single writer (`siaPair`).
+- **The perimeter is AeroDB's** (`aerodb.perimeter()`, 0288d8e1c7): the Map keeps no family rule (a first draft had one; removed).
+- **The outer contour**: each side of each part is cut in pieces of half a NM at most; a piece is outer when a point 20 m off either
+  flank is in no part of the family. Computed once per family (geographic), then only projected and stroked at each drawing, clipped to
+  the family: the stroke of 20 px gives 10 px inward. The drawing time is kept in `S.atcBandMs` (to be said to the ergonomist before
+  any fallback).
+- **The choice (a)** (the ergonomist, 10 Dec): the warning lives with the Map; the Map closed, nothing is said — written in the help.
+  Lot 2: a watcher of the frame, only during a started flight AND with the ATC layer on (V3 Frame, read by Security).
