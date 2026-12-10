@@ -1859,13 +1859,20 @@ p.f-back {
   width: min(480px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sog-gap, 12px);
   /* une question ne dépasse jamais l'écran (SOG-0151) : le texte défile dans la fenêtre, les boutons restent à la vue */
   max-height: min(70vh, calc(100dvh - 32px));
   overflow: auto
 }
 .f-modal>div>* {
   flex: none
+}
+/* une question de plusieurs paragraphes (SOG-0875) : l'écart entre deux paragraphes est celui du jeton --sog-gap (une demi-ligne), sans la marge du style de base qui s'y ajoutait */
+.f-modal>div>p:has(+p) {
+  margin-bottom: 0
+}
+.f-modal>div>p+p {
+  margin-top: 0
 }
 .f-modal>div>p,
 .f-modal>div>label {
