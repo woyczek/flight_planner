@@ -18074,6 +18074,10 @@ def a506(c):
     ok_size = lambda text, n: len(sizes(text)) == n and all(sep == chr(0xa0) and u not in ('Go', 'Mo', 'Ko', 'GB', 'MB', 'KB') for _, sep, u in sizes(text))
     c.ok(ok_size(storage, 2), storage, 'the browser storage line: two sizes, in the binary units, a no-break space between each number and its unit')
     c.ok(ok_size(space, 2), space, 'the new line: two sizes, in the binary units, a no-break space between each number and its unit')
+    # the whole card speaks one system: no decimal unit left (the note under the zones said « 6,5 Mo »), and the note's own size has the no-break space too
+    card = c.js("document.querySelector('[data-card=\"offline\"]').textContent")
+    c.eq(re.findall('[0-9].(?:Ko|Mo|Go|KB|MB|GB)(?![A-Za-z])', card), [], 'the Offline data card has no decimal unit left (Ko, Mo, Go, KB, MB, GB)', what='decimal units')
+    c.ok(re.search('6[.,]2' + chr(0xa0) + '(?:Mio|MiB)', card) is not None, card[-300:], 'the size in the note under the zones (France, about 6.2 MiB) is in binary units with a no-break space')
     c.shot(f'A506_{c.width}_{lang}_ligne_sur_le_poste.png')
     # 2. a measure cut by the launcher is a minimum; no kept chart says so
     cut = {**good, 'local': {**good['local'], 'partial': True}}
