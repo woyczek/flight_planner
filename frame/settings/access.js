@@ -47,10 +47,10 @@
     ],
     branch: ['Branche', 'Branch', 'Zweig', 'Rama'],
     token: ['Jeton personnel', 'Personal token', 'Persönliches Token', 'Token personal'],
-    tokenSet: ['Jeton enregistré sur cet appareil (jamais réaffiché) : le remplacer, le coller de nouveau ci-dessus.',
-      'Token saved on this device (never shown again): to replace it, paste it again above.',
-      'Token auf diesem Gerät gespeichert (nie wieder angezeigt): zum Ersetzen oben erneut einfügen.',
-      'Token guardado en este dispositivo (nunca se vuelve a mostrar): para sustituirlo, péguelo de nuevo arriba.'
+    tokenSet: ['Jeton enregistré sur cet appareil (jamais réaffiché). Pour le remplacer, collez le nouveau ci-dessus.',
+      'Token saved on this device (never shown again). To replace it, paste the new one above.',
+      'Token auf diesem Gerät gespeichert (nie wieder angezeigt). Zum Ersetzen fügen Sie oben das neue ein.',
+      'Token guardado en este dispositivo (nunca se vuelve a mostrar). Para sustituirlo, pegue el nuevo arriba.'
     ],
     // le texte COURT du champ quand un jeton est déjà enregistré (placeholder) : la phrase longue (tokenSet) est la ligne dessous (dette de R-S9 : le champ portait la phrase longue)
     tokenKept: ['jeton enregistré — vide : inchangé', 'token saved — empty: unchanged', 'Token gespeichert — leer: unverändert',
