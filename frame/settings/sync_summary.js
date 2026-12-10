@@ -18,7 +18,8 @@
     ROOT,
     esc,
     T,
-    setup
+    setup,
+    size
   } = window.SogSettingsKit;
   Object.assign(T, {
     // les sortes d'élément (le préfixe du chemin) : fiches d'appareils, missions, vols, flotte, le reste
@@ -390,9 +391,7 @@
       maximumFractionDigits: v < 10000 ? 1 : 0
     })
   });
-  /** Des octets dits courts : « 38 Ko » (Ko, Mo : les unités de la suite). */
-  const bytesText = n => n < 1024 ? `${n} o` : n < 1048576 ? `${Math.round(n / 1024)} Ko` : `${(n / 1048576).toFixed(1)} Mo`;
-  /** La ligne d'un passage : « 4,2 s — commit 0,3 s · réception 1,1 s · envoi 2,6 s · 12 commandes git (0,9 s) · 38 Ko envoyés ». */
+  /** La ligne d'un passage : « 4,2 s — commit 0,3 s · réception 1,1 s · envoi 2,6 s · 12 commandes git (0,9 s) · 38 Kio envoyés (la taille : la fonction du cadre, kit.js size) ». */
   function timingText(env, tm) {
     const {
       t,
@@ -404,7 +403,7 @@
       s: secText(t, tm.gitMs ?? 0)
     }));
     if (tm.sentBytes) parts.push(t(T.tmSent, {
-      b: bytesText(tm.sentBytes)
+      b: size(tm.sentBytes, t, c.lang)
     }));
     return `${secText(t, tm.totalMs)}${parts.length ? ` — ${parts.join(' · ')}` : ''}`;
   }
