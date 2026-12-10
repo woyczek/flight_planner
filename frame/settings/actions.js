@@ -97,7 +97,8 @@
       /* illisible */
     }
     if (!d || !Array.isArray(d.docs)) return c.notify(c.t(T.badFile), 'err');
-    const day = d.at ? P.cards.dayOf(d.at) : '?'; // « 02/12/2026 », l'écriture de la langue (comme la note de fin), plus la date ISO
+    const day = d.at ? P.cards.dayOf(d.at, c.t) :
+      '?'; // « 02/12/2026 », l'écriture de la langue (comme la note de fin), plus la date ISO
     // SOG-0885 : un trigramme AUTRE dans la sauvegarde que sur cet appareil : la question le dit (la sauvegarde sans trigramme laisse celui d'ici)
     let theirs = '';
     try {
@@ -141,7 +142,7 @@
     const dayOf = P.cards.dayOf,
       when = r.archiveAt ? P.cards.momentOf(r.archiveAt, c.t) : ''; // la même écriture que la liste des états gardés (carte Sauvegarde)
     c.notify(say(T.replaced, {
-      d: dayOf(d.at || Date.now()),
+      d: dayOf(d.at || Date.now(), c.t),
       a: r.added
     }) + (r.pending ? say(T.replacedPending, {
       p: r.pending

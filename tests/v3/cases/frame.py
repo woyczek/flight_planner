@@ -5313,7 +5313,7 @@ def a117(c):
     c.ok(norm(stale) in norm(c.js("document.querySelector('[data-card=\"status\"] li[data-k=\"stale\"]').textContent")), '', 'the line says the page is older than the launcher')
     c.eq(c.js("document.querySelector('[data-card=\"status\"] li[data-k=\"stale\"] [data-go]')?.dataset.go"), 'reload', 'a tap reloads', what='go')
     text = norm(c.js("document.querySelector('[data-card=\"status\"] li[data-k=\"version\"]').textContent"))
-    c.ok(text.startswith('SOG 6.0.0-alpha.5-3-g0a1b2c3 · ') and text.endswith(' 09 h 40' if c.lang == 'fr' else ' 09:40'), text, 'the version gives the SHA and the time of the commit, written as the language writes an hour (« 09 h 40 » in French)')
+    c.ok(text.startswith('SOG 6.0.0-alpha.5-3-g0a1b2c3 · ') and text.endswith({'fr': ' à 09 h 40', 'en': ' at 09:40', 'de': ' um 09:40', 'es': ' a las 09:40'}[c.lang]), text, 'the version gives the SHA and the date and time of the commit, as the one function writes a date followed by an hour (« 10/11/2026 à 09 h 40 » in French)')
     c.js("document.querySelector('[data-card=\"status\"] li[data-k=\"version\"]').scrollIntoView({block: 'center'})")
     c.wait(200)
     c.shot(f'A117_{c.width}_{c.lang}_etat_version_et_heure_du_commit.png')
@@ -17655,6 +17655,14 @@ def a497(c):
     want = {'fr': 'vérifié à 05 h 57', 'en': 'checked at 05:57', 'de': 'geprüft um 05:57', 'es': 'comprobado a las 05:57'}[c.lang]
     got = norm(c.text('[data-card=about] [data-update-at]'))
     c.eq(got, want, got, 'the hour of the last check: two digits, the form of the language of the screen', what='about hour')
+    # the one function for a date followed by an hour (SOG-0875): the word of the language between the two, the date as the language writes it, the year left out on demand
+    L = {'fr': 0, 'en': 1, 'de': 2, 'es': 3}[c.lang]
+    m = c.page.evaluate("(i) => { const t = a => Array.isArray(a) ? a[i] : a, at = new Date(2026, 11, 9, 20, 5), F = window.FrameDayText; return [F.moment(at, t), F.moment(at, t, { short: true }), F.moment({ date: '2026-11-10', time: '09:40' }, t), F.moment({ date: '2026-11-10' }, t), F.moment('nope', t), F.date(at, t)] }", L)
+    want_m = {'fr': ['09/12/2026 à 20 h 05', '09/12 à 20 h 05', '10/11/2026 à 09 h 40', '10/11/2026', '', '09/12/2026'],
+              'en': ['09/12/2026 at 20:05', '09/12 at 20:05', '10/11/2026 at 09:40', '10/11/2026', '', '09/12/2026'],
+              'de': ['09.12.2026 um 20:05', '09.12. um 20:05', '10.11.2026 um 09:40', '10.11.2026', '', '09.12.2026'],
+              'es': ['09/12/2026 a las 20:05', '09/12 a las 20:05', '10/11/2026 a las 09:40', '10/11/2026', '', '09/12/2026']}[c.lang]
+    c.eq(m, want_m, m, 'a date followed by an hour: the connector and the forms come from the function (instant, short, wall hour, day alone, unreadable)', what='moment')
     c.js("document.querySelector('[data-card=about] [data-update-row]').scrollIntoView({block: 'center'})")
     c.wait(200)
     c.shot(f'A497_{c.width}_{c.lang}_a_propos_ligne_version_et_heure.png')

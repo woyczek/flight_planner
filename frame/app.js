@@ -2883,7 +2883,7 @@
       k: 'version',
       text: t(T.info.version, {
         v: suiteVersion.version,
-        d: suiteVersion.date ? infoDate(suiteVersion.date) + (suiteVersion.time ? ` ${FrameDayText.time(suiteVersion.time, t)}` : '') : ''
+        d: suiteVersion.date ? FrameDayText.moment(suiteVersion, t) : ''
       }).replace(/ · $/, ''),
       go: 'card:about'
     });

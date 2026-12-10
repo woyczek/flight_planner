@@ -242,7 +242,6 @@
       '. El estado anterior se guarda en el archivo del {t}.'
     ],
     replacedEnd: ['.', '.', '.', '.'],
-    momentAt: ['{d} à {h}', '{d} at {h}', '{d} um {h}', '{d} a las {h}'],
     archivesTitle: ['Archives d’avant remplacement (les 3 dernières)', 'Archives from before a replacement (the last 3)',
       'Archive vor einem Ersetzen (die letzten 3)', 'Archivos de antes de un reemplazo (los 3 últimos)'
     ],
