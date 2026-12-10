@@ -7497,21 +7497,6 @@
    "state": "todo"
   },
   {
-   "id": "Q-0367",
-   "fiche": "SOG-0894",
-   "app": "pilote",
-   "question": "Les analyses pour un chef d'équipe (activité des pilotes, usage de la flotte) : quand ?",
-   "context": "Les Analyses se rangent par question : un vol (le débriefing), moi dans le temps, mon appareil, mon équipe et la flotte. Le chef d'équipe verrait l'activité publiée (vols, heures, CR), jamais les notes d'atterrissage d'un pilote sans son accord.",
-   "options": [
-    "Après la beta 1, avec le CPCO (recommandé)",
-    "Dès la beta 1 : une première page d'activité",
-    "Autre : je précise"
-   ],
-   "since": "2026-12-10",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
    "id": "Q-0368",
    "fiche": "SOG-0894",
    "app": "pilote",
@@ -7525,6 +7510,49 @@
    "since": "2026-12-10",
    "state": "todo",
    "recommended": 0
+  },
+  {
+   "id": "Q-0369",
+   "fiche": "SOG-0113",
+   "app": "maintenance",
+   "question": "La documentation de l'API d'IVAO refuse les lectures automatiques. Pour savoir si ton jeton IVAO peut lire tes vols passés au téléphone, sans le lanceur : peux-tu nous donner l'extrait de leur documentation sur les sessions (tracker) ?",
+   "context": "Ta réponse à la question précédente (« Oui, lis-la ») a été suivie : les pages officielles d'IVAO (api.ivao.aero, wiki.ivao.aero) répondent « accès interdit » à toute lecture automatique. On s'est arrêté là, sans rien contourner.",
+   "options": [
+    "Oui, je colle l'extrait en commentaire",
+    "Plus tard, après la beta 1",
+    "Non : au téléphone seul, pas de vols passés ; la connexion et « Délier » suffisent"
+   ],
+   "since": "2026-12-10",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0370",
+   "fiche": "SOG-0852",
+   "app": "pilote",
+   "question": "Cartes d'approche : le lanceur ne trouve aucun paquet eAIP français dans tes Téléchargements (il y voit ceux d'Estonie, de Belgique-Luxembourg et du Royaume-Uni). Où est celui de la France ?",
+   "context": "Suite de ta réponse à Q-0361 (« Le paquet complet que le lanceur reprend déjà dans Téléchargements : lisez-le là ») : la recherche du lanceur, en lecture seule et sans réseau, n'a trouvé aucun paquet eAIP de la France. Personne ne cherche plus loin sans ta réponse.",
+   "options": [
+    "Je le dépose dans Téléchargements, tel que le SIA le donne (recommandé)",
+    "Il est ailleurs : je dis où en commentaire",
+    "Plus tard, après la beta 1"
+   ],
+   "since": "2026-12-10",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0371",
+   "fiche": "",
+   "app": "",
+   "question": "Tu as écrit « l'éditeur existe déjà, il reste en l'état pour le moment (il sert aux missions solo) ». Lequel : l'atelier de missions de la V3 (Compagnie › Missions : créer, modifier, dupliquer) ou l'éditeur V2 du Centre de planification ?",
+   "context": "Les deux existent. Le registre des missions, lui, est bien repris en V3 (Compagnie › Missions › Registre) : c'est corrigé, merci. Rien n'est retiré ni recodé en attendant ta réponse.",
+   "options": [
+    "L'atelier de missions de la V3",
+    "L'éditeur V2 du Centre de planification",
+    "Les deux : chacun garde son usage"
+   ],
+   "since": "2026-12-10",
+   "state": "todo"
   },
   {
    "id": "Q-0142",
