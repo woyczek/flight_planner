@@ -179,6 +179,11 @@
       'Allein auf diesem Gerät ist diese Datei die einzige Kopie Ihrer Daten: exportieren Sie sie ab und zu.',
       'Solo en este dispositivo, este fichero es la única copia de sus datos: expórtelo de vez en cuando.'
     ],
+    backupHintShared: ['Vos données sont aussi dans le dépôt : cette sauvegarde sert à reprendre ou à remplacer un appareil.',
+      'Your data is also in the repository: this backup is for taking over or replacing a device.',
+      'Ihre Daten liegen auch im Repository: Diese Sicherung dient dazu, ein Gerät zu übernehmen oder zu ersetzen.',
+      'Sus datos también están en el repositorio: esta copia sirve para retomar o sustituir un dispositivo.'
+    ],
     export: ['Exporter (un fichier)', 'Export (one file)', 'Exportieren (eine Datei)', 'Exportar (un fichero)'],
     import: ['Importer (fusion)…', 'Import (merge)…', 'Importieren (zusammenführen)…', 'Importar (fusión)…'],
     replace: ['Remplacer par un fichier…', 'Replace from a file…', 'Durch eine Datei ersetzen…', 'Sustituir por un fichero…'],
@@ -476,23 +481,23 @@
       'Empezar de cero en este dispositivo'
     ],
     resetHint: [
-      'En cas de doute : vide les copies des fichiers du dépôt que cet appareil sait relire (bases, références), puis les relit. Jamais vos envois en attente, vos réglages, vos brouillons ni vos documents.',
-      'When in doubt: empties the copies of repository files that this device can read again (bases, references), then reads them again. Never your waiting sends, your settings, your drafts or your documents.',
-      'Im Zweifel: leert die Kopien von Repository-Dateien, die dieses Gerät wieder lesen kann (Basen, Referenzen), und liest sie neu. Nie Ihre wartenden Sendungen, Einstellungen, Entwürfe oder Dokumente.',
-      'En caso de duda: vacía las copias de archivos del repositorio que este dispositivo puede volver a leer (bases, referencias) y las relee. Nunca sus envíos en espera, sus ajustes, sus borradores ni sus documentos.'
+      'En cas de doute : vide les copies des fichiers du dépôt que cet appareil sait relire (bases, références), puis les relit. Jamais vos envois en attente, votre profil (trigramme, accès), vos réglages, vos brouillons ni vos documents.',
+      'When in doubt: empties the copies of repository files that this device can read again (bases, references), then reads them again. Never your waiting sends, your profile (trigram, access), your settings, your drafts or your documents.',
+      'Im Zweifel: leert die Kopien von Repository-Dateien, die dieses Gerät wieder lesen kann (Basen, Referenzen), und liest sie neu. Nie Ihre wartenden Sendungen, Ihr Profil (Trigramm, Zugang), Ihre Einstellungen, Entwürfe oder Dokumente.',
+      'En caso de duda: vacía las copias de archivos del repositorio que este dispositivo puede volver a leer (bases, referencias) y las relee. Nunca sus envíos en espera, su perfil (trigrama, acceso), sus ajustes, sus borradores ni sus documentos.'
     ],
     resetBtn: ['Repartir de zéro', 'Start again from scratch', 'Von vorn beginnen', 'Empezar de cero'],
     resetAsk0: [
-      '{n} copies relues du dépôt ({mb} Mo) seront vidées puis relues. Vos envois en attente, vos réglages, vos brouillons et vos documents restent. Continuer ?',
-      '{n} copies read from the repository ({mb} MB) will be emptied, then read again. Your waiting sends, settings, drafts and documents stay. Continue?',
-      '{n} aus dem Repository gelesene Kopien ({mb} MB) werden geleert und neu gelesen. Ihre wartenden Sendungen, Einstellungen, Entwürfe und Dokumente bleiben. Fortfahren?',
-      'Se vaciarán y releerán {n} copias leídas del repositorio ({mb} MB). Sus envíos en espera, ajustes, borradores y documentos se quedan. ¿Continuar?'
+      '{n} copies relues du dépôt ({mb} Mo) seront vidées puis relues. Vos envois en attente, votre profil (trigramme, accès), vos réglages, vos brouillons et vos documents restent. Continuer ?',
+      '{n} copies read from the repository ({mb} MB) will be emptied, then read again. Your waiting sends, profile (trigram, access), settings, drafts and documents stay. Continue?',
+      '{n} aus dem Repository gelesene Kopien ({mb} MB) werden geleert und neu gelesen. Ihre wartenden Sendungen, Ihr Profil (Trigramm, Zugang), Ihre Einstellungen, Entwürfe und Dokumente bleiben. Fortfahren?',
+      'Se vaciarán y releerán {n} copias leídas del repositorio ({mb} MB). Sus envíos en espera, perfil (trigrama, acceso), ajustes, borradores y documentos se quedan. ¿Continuar?'
     ],
     resetAsk1: [
-      '{n} copies relues du dépôt ({mb} Mo) seront vidées puis relues ; vos {p} envoi(s) en attente partent d’abord. Vos réglages, vos brouillons et vos documents restent. Continuer ?',
-      '{n} copies read from the repository ({mb} MB) will be emptied, then read again; your {p} waiting send(s) go first. Your settings, drafts and documents stay. Continue?',
-      '{n} aus dem Repository gelesene Kopien ({mb} MB) werden geleert und neu gelesen; Ihre {p} wartende(n) Sendung(en) gehen zuerst raus. Einstellungen, Entwürfe und Dokumente bleiben. Fortfahren?',
-      'Se vaciarán y releerán {n} copias leídas del repositorio ({mb} MB); sus {p} envío(s) en espera salen primero. Sus ajustes, borradores y documentos se quedan. ¿Continuar?'
+      '{n} copies relues du dépôt ({mb} Mo) seront vidées puis relues ; vos {p} envoi(s) en attente partent d’abord. Votre profil (trigramme, accès), vos réglages, vos brouillons et vos documents restent. Continuer ?',
+      '{n} copies read from the repository ({mb} MB) will be emptied, then read again; your {p} waiting send(s) go first. Your profile (trigram, access), settings, drafts and documents stay. Continue?',
+      '{n} aus dem Repository gelesene Kopien ({mb} MB) werden geleert und neu gelesen; Ihre {p} wartende(n) Sendung(en) gehen zuerst raus. Ihr Profil (Trigramm, Zugang), Ihre Einstellungen, Entwürfe und Dokumente bleiben. Fortfahren?',
+      'Se vaciarán y releerán {n} copias leídas del repositorio ({mb} MB); sus {p} envío(s) en espera salen primero. Su perfil (trigrama, acceso), sus ajustes, borradores y documentos se quedan. ¿Continuar?'
     ],
     resetNone: ['Rien à vider : cet appareil ne garde aucune copie à relire.',
       'Nothing to empty: this device keeps no copy to read again.', 'Nichts zu leeren: dieses Gerät hält keine Kopie zum Neulesen.',
