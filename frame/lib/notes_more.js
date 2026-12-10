@@ -2,7 +2,8 @@
 // en une pastille « +n » au bout de la pile ; un téléphone en montre une seule, sans pastille (SOG-0131). Code sans stockage ; script classique (window.FrameNotesMore), chargé avant app.js.
 //
 // API : cap() → combien de notes sont visibles à la fois (une sur un téléphone, VISIBLE sur un écran) ; paint(box, n, t) → pose, met à jour ou ôte la pastille « +n » dans `box` (la pile #fNotes) : n notes en attente,
-//   jamais sur un téléphone ; n'écrit que si le texte change.
+//   jamais sur un téléphone ; n'écrit que si le texte change ; tap(n, o, drop) → rend `n` : avec o.tap (SOG-0381, une fonction sans argument) le TEXTE de la note devient un vrai bouton (son nom est le texte, le clavier l'atteint),
+//   dont le toucher ferme la note (`drop`) puis appelle o.tap ; sans o.tap, la note reste telle quelle.
 (function() {
   'use strict';
   const VISIBLE = 3,
@@ -34,8 +35,24 @@
       chip.setAttribute('aria-label', label);
     }
   }
+
+  function tap(n, o, drop) {
+    const s = typeof o?.tap === 'function' && n.querySelector('span');
+    if (!s) return n;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.tap = '';
+    b.textContent = s.textContent;
+    b.onclick = () => {
+      drop();
+      o.tap();
+    };
+    s.replaceWith(b);
+    return n;
+  }
   window.FrameNotesMore = Object.freeze({
     paint,
+    tap,
     cap
   });
 })();

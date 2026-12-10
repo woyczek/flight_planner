@@ -17945,3 +17945,36 @@ def a504(c):
     c.until("document.querySelectorAll('#fNotes .f-note').length === %d" % (1 if phone else 3), timeout=5000, what='the next note comes in')
     c.ok(phone or (chip() and int(chip()[0][1:]) <= int(before[0][1:])), [before, chip()], 'the chip never counts up when a note is closed')
     c.check_errors()
+
+
+@case('A505', 'A floating note can carry a touch on its TEXT (o.tap, SOG-0381): the text is a real button named by the text, it works by touch and by keyboard (Enter, Space), the note closes first then the function runs once; without o.tap the text is not a button; with an action the two buttons live together',
+      'A', langs4=False, designs=('standard',), screens=True, phone=True, night=False, tags=('frame',),
+      rule='SOG-0381 (the ergonomist): a touch on the text of a notification opens the Map on the space; notify only offered an action button; o.tap is a function without argument called at the touch of the text, the note closes first; the text becomes a <button> (accessible name = the text) so the keyboard reaches it; the values are invented by the case')
+def a505(c):
+    c.open('fuel')
+    c.js("() => { window.__taps = []; const n = window.SogFrame.notify; n('Invented space A', 'warn', { key: 'inv-a', tap: () => window.__taps.push('a') }); n('Invented plain', 'info', { key: 'inv-p' }); n('Invented space B', 'warn', { key: 'inv-b', tap: () => window.__taps.push('b'), action: { label: 'Invented go', run: () => window.__taps.push('go') } }) }")
+    c.until("document.querySelectorAll('#fNotes .f-note').length >= 1", timeout=10000, what='the notes')
+    c.wait(600)  # the notes are armed after 400 ms (SOG-0605)
+    q = "(() => [...document.querySelectorAll('#fNotes .f-note')].map(n => [n.dataset.key, !!n.querySelector('button[data-tap]'), n.querySelector('button[data-tap]')?.textContent || '', n.querySelectorAll('button').length]))()"
+    phone = c.width <= 760
+    rows = c.js(q)
+    c.eq([r[:3] for r in rows if r[0] == 'inv-a'], [['inv-a', True, 'Invented space A']], 'the text of a note with o.tap is a button named by the text', what='button')
+    c.eq([r[1] for r in rows if r[0] == 'inv-p'], [] if phone else [False], 'without o.tap the text is not a button (a phone shows one note at a time)', what='plain')
+    c.shot(f'A505_{c.width}_{c.lang}_note_a_toucher_sur_le_texte.png')
+    # by touch: the note closes first, the function runs once
+    c.tap("#fNotes .f-note[data-key=inv-a] button[data-tap]")
+    c.until("window.__taps.length === 1", timeout=5000, what='the function ran')
+    c.eq([c.js('window.__taps'), c.count('#fNotes .f-note[data-key=inv-a]')], [['a'], 0], 'a touch on the text: the function ran once and the note is gone', what='touch')
+    # by keyboard: focus, Enter
+    for _ in range(4):  # a phone shows one note at a time: the others are closed until the second one is shown
+        if c.count('#fNotes .f-note[data-key=inv-b]'):
+            break
+        c.js("() => document.querySelector('#fNotes .f-note [data-x]')?.click()")
+        c.wait(300)
+    c.until("!!document.querySelector('#fNotes .f-note[data-key=inv-b]')", timeout=5000, what='the second note')
+    c.wait(600)
+    c.js("() => document.querySelector('#fNotes .f-note[data-key=inv-b] button[data-tap]').focus()")
+    c.page.keyboard.press('Enter')
+    c.until("window.__taps.length === 2", timeout=5000, what='Enter ran the function')
+    c.eq([c.js('window.__taps'), c.count('#fNotes .f-note[data-key=inv-b]')], [['a', 'b'], 0], 'Enter on the text: the function ran and the note is gone (the action did not run)', what='keyboard')
+    c.check_errors()

@@ -3803,3 +3803,8 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 - **Fact**: on a screen the notes stacked without limit; the eleven refusals of the X-Plane folder (case L159) covered the button « Effacer » of Data. A phone already had one note at a time with a queue (SOG-0131).
 - **Decision** (the ergonomist): three shown at most on a screen, the others in the same queue and said in one chip « +n » at the end of the pile; the phone does not change (one note, no chip); the pile stays above the tab bar. `FrameNotesMore.cap()` is the only place that knows the number; `notify`, `nextNote` and the measure of `notesClear` ask it. The queue stays bounded at eight (an information, then a success, then a warning are dropped first, never an error nor a note with an action).
 - **Not done, on purpose**: a click on the chip (it only says); a different order of the notes on a screen.
+
+## 10 December 2026 — `notify` option `o.tap`: a touch on the text of a note (SOG-0381)
+
+- **Fact**: `notify` offered one action button (`o.action`), no touch on the text; Features wants a touch on the text of a note to open the Map on the space.
+- **Decision**: `o.tap`, a function without argument. The text becomes a real `<button data-tap>` (accessible name = the text, Tab / Enter / Space), the note closes first, then `o.tap()` runs once, as for the action. The logic is in `frame/lib/notes_more.js` (`app.js` is at its line budget); without `o.tap` the note is built as before.

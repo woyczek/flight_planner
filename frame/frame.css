@@ -1843,6 +1843,15 @@ p.f-back {
 .f-note span {
   flex: 1
 }
+/* SOG-0381 : le texte d'une note qui porte o.tap est un bouton qui garde l'allure du texte (tout le champ est touchable) */
+.f-note button[data-tap] {
+  flex: 1;
+  min-height: var(--sog-touch);
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  cursor: pointer
+}
 .f-note {
   align-items: center
 }

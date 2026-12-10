@@ -1313,7 +1313,7 @@
       drop();
       o.action.run();
     };
-    $('fNotes').append(n);
+    $('fNotes').append(FrameNotesMore.tap(n, o, drop)); // o.tap : le texte devient un bouton (SOG-0381)
     // sa place au-dessus des barres fixes est calculée ici, avant la première image : plus de « posée puis remontée » (SOG-0605)
     notesClear.now();
     setTimeout(() => n.removeAttribute('data-fresh'), NOTE_ARM_MS);
