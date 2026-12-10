@@ -17065,16 +17065,29 @@ def a479(c):
             return route.fulfill(status=200, headers=hdr, body=json.dumps({'scopes': scopes, 'expires_at': '2027-01-01'}))
         return route.fulfill(status=404, headers=hdr, body='{}')
     c.context.route(re.compile(r'https://framagit\.org/'), handler)
+
+    def gh(route):
+        req = route.request
+        hdr = {'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Link, Retry-After, ETag', 'Content-Type': 'application/json'}
+        if req.method == 'OPTIONS':
+            return route.fulfill(status=204, headers={**hdr, 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*'})
+        path = req.url.split('?')[0].replace('https://api.github.com', '')
+        if path.endswith('/git/ref/heads/main'):
+            return route.fulfill(status=200, headers={**hdr, 'ETag': '"e1"'}, body=json.dumps({'object': {'sha': 'c1'}}))
+        if path == '/repos/acme/data':
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'full_name': 'acme/data', 'permissions': {'push': mode['m'] != 'ghro'}}))
+        return route.fulfill(status=404, headers=hdr, body='{}')
+    c.context.route(re.compile(r'https://api\.github\.com/'), gh)
     c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())  # a phone: no launcher
     c.open('settings', docs=LEVEL3)
     c.until("!!document.querySelector('[data-card=access] [data-f=repo]')", timeout=20000, what='the Access card')
     c.js("document.querySelector('[data-card=access]').closest('details')?.setAttribute('open', '')")
 
-    def save(m):
+    def save(m, repo='https://framagit.org/grp/data', token='glpat-test'):
         mode['m'] = m
         c.js("() => { const n = document.querySelector('#fNotes'); if (n) n.innerHTML = '' }")
-        c.page.fill('[data-card="access"] [data-f="repo"]', 'https://framagit.org/grp/data')
-        c.page.fill('[data-card="access"] [data-f="token"]', 'glpat-test')
+        c.page.fill('[data-card="access"] [data-f="repo"]', repo)
+        c.page.fill('[data-card="access"] [data-f="token"]', token)
         c.tap('[data-card="access"] [data-act="access"]')
         c.until("!!FrameData.github.config()", timeout=15000, what='the access is saved')
         c.until("!!document.querySelector('.f-note')", timeout=15000, what='the notification after saving')
@@ -17092,9 +17105,19 @@ def a479(c):
     off = save('offline')
     c.ok(off['saved'], off, 'offline: saved all the same', what='offline saved')
     c.ok(norm(tx(access_file, 'saveOffline', c.lang)) in off['msg'], off, 'the card says it was offline', what='offline said')
+    def ro(w):
+        return norm(tx(access_file, 'saveReadOnly', c.lang).replace('{w}', tx(access_file, w, c.lang)))
+    # the end of the sentence follows the transport, with the words of the help already on the screen (the ergonomist, 10 Dec 2026)
     for m, what in (('role', 'the role of the token on the project is below Developer'), ('scopes', 'the token has only a reading scope')):
         got = save(m)
         c.ok(got['saved'], got, what + ': saved all the same', what=m + ' saved')
-        c.ok(norm(tx(access_file, 'saveReadOnly', c.lang)) in got['msg'] and norm(tx(access_file, 'saveReadOnly', c.lang)) in got['notes'], got,
-             what + ': the sentence « this token reads, it does not write » in the card and in a notification', what=m + ' said')
+        c.ok(ro('writeGitlab') in got['msg'] and ro('writeGitlab') in got['notes'], got,
+             what + ': GitLab says « (role Developer, api scope) », in the card and in a notification', what=m + ' said')
+        c.ok('Contents' not in got['msg'], got, 'and never the word of GitHub', what=m + ' no github word')
+    got = save('ghro', 'acme/data', 'ghp_test')
+    c.ok(got['saved'] and got['saved_to'] == 'acme/data', got, 'GitHub: the access is saved', what='github saved')
+    c.ok(ro('writeGithub') in got['msg'] and ro('writeGithub') in got['notes'], got, 'GitHub, a token that only reads: the sentence ends with « Contents » read and write, in the card and in a notification', what='github said')
+    c.ok('Developer' not in got['msg'], got, 'and never the word of GitLab', what='github no gitlab word')
+    got = save('ok', 'acme/data', 'ghp_test')
+    c.ok(got['saved'] and norm(tx(access_file, 'saveReadOnly', c.lang).split('{w}')[0][:30]) not in got['msg'], got, 'GitHub, a token that writes: nothing is added', what='github quiet')
     c.check_errors()
