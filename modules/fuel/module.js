@@ -6996,11 +6996,11 @@ function levelAuto(C) {
     noSheet = !sheet || String(sheet.id || '').startsWith('TYPE_') || !C.perf,
     noRoute = !(C.nm > 0) || (f.route?.points || []).length < 2,
     why = noSheet ? TX.levelAutoNoSheet : noRoute ? TX.levelAutoNoRoute : null;
-  if (b) {
-    b.disabled = !!why;
-    b.title = tt(why || TX.levelAutoHint);
-    b.setAttribute('aria-pressed', String(!!f.level?.auto));
-  }
+  if (b) b.disabled = !!why, b.title = tt(why || TX.levelAutoHint), b.setAttribute('aria-pressed', String(!!f.level?.auto));
+  // SOG-0908 : éteint, sa cause est écrite SOUS la rangée du niveau (au doigt, le titre ne se voit pas ; règle du bouton éteint, SOG-0568)
+  if (why) return lvlLines(line, '', {
+    main: tt(why)
+  }), false;
   const lim = AL.autoLimits(f.route?.constraints, ceilOf(C), TFL.floorFt()), // SOG-0653 : jamais sous le relief (auto_limits.js)
     cands = !why && f.level?.auto && C.D ? (window.FuelLevels.autoCandidates || (() => []))(C.D, +f.route?.trackDeg || 0, {
       ...lim,

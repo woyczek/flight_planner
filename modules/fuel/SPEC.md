@@ -256,7 +256,8 @@ dual view), else `#maps?from=fuel`; hidden while the Map is beside Fuel (`ctx.la
   acceptance, F122, captures 390 and 1 280). The level
   follows the route, the aircraft and the wind source as long as `level.auto`; a typed level, or « Prendre FL… » of the level
   decision, turns it off; « Auto » turns it on again. Without a sheet (a type estimate) or a route, the button is disabled and its
-  title says why. No new model: a filter over the series (F107).
+  cause is written under the level row (`data-lvlwhy`), on screen, as well as in its title (SOG-0908, F422: a phone has no tooltip;
+  the rule of the greyed button, SOG-0568). No new model: a filter over the series (F107).
 - **Aerodromes**: departure, arrival, alternate. Each field is a search (F48): from two characters, seven aerodromes with a
   four-character code at most, in this order (SOG-0158, after the refusal at acceptance of 10 Nov, F121). What `aerodb.suggest` finds
   across every published zone without opening it (its light index): the codes that start with the text (« LFP »); a **country** by its

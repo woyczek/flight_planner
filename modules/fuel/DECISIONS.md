@@ -3138,3 +3138,17 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
 - **The simulator's fixes** (10 Dec): the subscription (`ctx.live.watch`, the climb point and the instrument line) is given back at
   the suspension and taken again at the resume: a suspended page receives nothing (A395: one subscription, the watcher's, while
   Préparer is away).
+
+## 10 December 2026 — a greyed « Auto » says its cause on screen (SOG-0908, first commit; case F422)
+
+- The user, 10 Dec, from the phone: « bouton auto grisé depuis le tel pour bn2t ». « Auto » is greyed for two causes only (`levelAuto`):
+  no sheet of the aircraft on this device (a type estimate, `TYPE_…`, or a sheet without performances) or no route (fewer than two
+  points). The launcher is not one of them: without it « Auto » already picks blind (« route non vérifiée »). The cause was in the
+  button's title only — never seen with a finger.
+- **Rule** (SOG-0568: a prerequisite that can be lifted gives a greyed button WITH its cause): the cause is written under the level
+  row, in the line of the explanation of « Auto » (`lvlLines`, `data-lvlwhy`), with the existing words (`levelAutoNoSheet`,
+  `levelAutoNoRoute`), and nothing else of « Auto » is computed. Case F422 (red before: nothing on screen), at 390, an invented type
+  without a sheet.
+- **Next** (the user's decision, 10 Dec: « j'ai besoin d'un niveau sur l'écran 1. Même s'il est assorti de warnings »): a level always
+  given at step 1 (the direct departure → arrival, the type estimate, warnings, the launcher's engine confirming behind) — after the
+  ergonomist's decision on its form.

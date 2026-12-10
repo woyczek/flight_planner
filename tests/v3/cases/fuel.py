@@ -3689,6 +3689,27 @@ _FLIGHT_ROW_JS = f"""(() => {{ const r = e => e ? e.getBoundingClientRect() : nu
     acRightAlone: acb ? getComputedStyle(acb).marginLeft === 'auto' : null, sw: document.documentElement.scrollWidth, iw: innerWidth }} }})()"""
 
 
+@case('F422', 'Step Flight, « Auto » greyed: its cause is written under the level row, on screen (a phone has no tooltip) — an aircraft chosen by its type with no sheet on this device: « Auto : il faut une fiche de l’aéronef (pas une estimation du type) »', 'F',
+      tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-0908 (the user, 10 Dec, from the phone: « bouton auto grisé depuis le tel pour bn2t »): « Auto » is greyed without a sheet of the aircraft (a type estimate) or without a route, and its cause was only in its title — never seen on a phone; the rule of the greyed button (SOG-0568): a prerequisite that can be lifted gives a greyed button WITH its cause. Invented type ZZT2, no sheet')
+def f422(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft'] = {'type': 'ZZT2', 'sheetId': '', 'registration': 'F-XZZT'}
+    c.open('fuel', docs=docs)
+    to_step(c, 0)
+    c.until(f"!!document.querySelector('{FUEL} [data-do=levelauto]')?.disabled", timeout=15000, what='« Auto » greyed for a type estimate')
+    c.wait(400)
+    g = c.js(f"""() => {{ const w = document.querySelector('{FUEL} [data-lvlwhy]'), m = w && w.querySelector('[data-lvlmain]'), r = m ? m.getBoundingClientRect() : null;
+      return {{ shown: !!w && !w.hidden && !!r && r.height > 0, text: m ? m.textContent.replace(/[ \\t\\n\\r\\u00a0\\u202f]+/g, ' ').trim() : '' }} }}""")
+    c.ok(g['shown'], str(g), 'the cause of the greyed « Auto » is on screen, under the level row (red before: only in the title)')
+    c.eq(g['text'], 'Auto : il faut une fiche de l’aéronef (pas une estimation du type)', 'the cause says what is missing', what='cause')
+    c.shot('F422_standard_390_fr.png')
+    c.check_errors()
+
+
 @case('F122', 'Step Flight: Level and Flight date side by side on one top line, « Auto » in the row of the level field, one help line under it; the aircraft line carries « Changer » right after its text',
       'F', tags=('fuel', 'layout'), designs=('standard',), screens=False, langs4=True,
       rule='SOG-0056 and SOG-0060 refused at acceptance (user, 10 Nov: « mauvais placement du label, écran devenu brouillon »; « le bouton de '
