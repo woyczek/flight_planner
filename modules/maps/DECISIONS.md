@@ -4041,6 +4041,17 @@ Case D366 (1280; invented):
 - **Not done:** zoom 11 to 13 (the ground layer starts at 13; the threshold vectors come from procs.js) and the number 27 under the buttons at 390 (layout of the phone) — accepted by the ergonomist.
 
 
+## 10 December 2026 — the wide grid is for the Map alone in the view (F128)
+
+- **What**: Essais bisected F128 (« after « New flight » the Map beside Fuel is still pannable and the pane still resizable », red at
+  1280 since 597e20249, SOG-0843 L2). The grid that lets the flight column run beside the map AND the sheet (`@media (min-width:1000px)`)
+  read the width of the SCREEN, so it applied in the pane beside Fuel too: a pane of 513 px left 173 px to the map beside the column of
+  340 px, and a drag on the sheet's handle no longer moved the sheet.
+- **Rule**: the grid is for the Map alone in the view — never in the pane (`.f-pane>*`) nor in a split view (`.f-split>*`), where the
+  frame makes a module behave as on a narrow tablet. There the sheet stays under the map, as before 597e20249.
+- **Cases**: F128 at 1280 (red before on f0cf2457a: `[['default', True], ['default', True]]`), D380 at 390 and 1280 (the column beside
+  the open profile, full page) unchanged.
+
 ## 9 December 2026 — the circuit line says its cause (SOG-0855, table A (b); case D392)
 
 - **What**: the ergonomist, by the relay: without the cause the user cannot tell whether his extraction file is missing, stale, or lacks the aerodrome

@@ -109,12 +109,13 @@ export const STYLE = `
   [data-module="maps"] .mp-fl-full{max-height:none;flex:1}
   /* SOG-0843 L2 : la colonne du vol prend toute la hauteur du module, à côté de la carte ET de la feuille (le profil ouvert ne la coupe plus) :
      la racine devient une grille de deux colonnes, .mp-main s'efface (display: contents) et la feuille reste sous la carte seule ; jamais en
-     paysage (html.f-land : la feuille y est déjà une colonne à droite, primitives.css) */
-  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto}
-  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning)>.mp-main{display:contents}
-  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning) .mp-main>.mp-box{grid-column:1;grid-row:1}
-  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning) .mp-main>.mp-follow{grid-column:2;grid-row:1/span 2;min-height:0}
-  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning)>.mp-data{grid-column:1;grid-row:2;min-width:0}
+     paysage (html.f-land : la feuille y est déjà une colonne à droite, primitives.css), ni dans le volet ni dans une vue double (F128 : à 1280 le
+     volet de 513 px laissait 173 px à la carte et la poignée de la feuille ne la déplaçait plus ; la Carte seule dans la vue, rien d'autre) */
+  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning):not(.f-pane>*,.f-split>*){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto}
+  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning):not(.f-pane>*,.f-split>*)>.mp-main{display:contents}
+  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning):not(.f-pane>*,.f-split>*) .mp-main>.mp-box{grid-column:1;grid-row:1}
+  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning):not(.f-pane>*,.f-split>*) .mp-main>.mp-follow{grid-column:2;grid-row:1/span 2;min-height:0}
+  html:not(.f-land) [data-module="maps"].mp-has-follow:not(.mp-tuning):not(.f-pane>*,.f-split>*)>.mp-data{grid-column:1;grid-row:2;min-width:0}
 }
 /* à la souris, sur la colonne : des cibles de 32 px, comme les autres listes de la colonne (la maquette) ; au doigt elles gardent 44 px */
 /* SOG-0843 (paysage) : le suivi est le contenu au repos de la colonne de la feuille ; il défile dedans ; écarté quand autre chose la prend */
