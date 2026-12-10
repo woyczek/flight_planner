@@ -4128,3 +4128,12 @@ Case D366 (1280; invented):
     scroll; D394). The bench does not pay the decoding of real tiles: the reservation is lifted by the acceptance test of the fiche
     (« Sur la Carte, cadrez, ouvrez une fiche de terrain, allez sur Préparer, revenez : la Carte revient avec votre cadrage et la fiche,
     sans attente gênante. »); refused, the question is opened again with the user's figure — not without a new fact.
+
+
+## 10 December 2026 — the reviewed traces of the VAC are drawn as published and win over the extraction file (SOG-0889 (a); case D396)
+
+- **Source order.** For an aerodrome the Map draws and lists ONE source: the author's reviewed traces (`aerodb.vacTraces`) when there is at least one, else the `VfrCircuits` file as before (the three states and their causes unchanged). Never both: two sources on one circuit would be two lines that disagree (the ergonomist, 10 Dec; provisional until Q-0363 tells whether `vfr_circuits.xml` is the workshop's own export).
+- **As published.** The sub-paths are drawn open, one line each; the Map never closes a circuit, joins two sub-paths or adds an arrow. The altitude is on the circuit only, the height only when the VAC publishes one value. The card names the source on each line, so the user can tell a reviewed trace from an extracted one.
+- **The hand is read, not deduced.** `hand` comes from the author's circuit rows when ONE value is published for the runways of the feature; otherwise the line says « main non lue ». The finding « the reviewed hand and the file's hand have nothing in common for a runway » is written to the build journal by the tool, never by the Map (the user does not read the journal on the Map; the Map has nothing to correct).
+- **Load.** One `vacTraces` job per aerodrome shown and per mount (at most four), asked lazily by the drawing and by the card; an answer that is not `ok` costs nothing and is not asked again before the next mount; a lost answer is `unavailable`, the extraction file speaks. The Map redraws and refreshes the pinned card only when a trace arrives.
+- **Texts** in four languages (`circuitReadHand`, `circuitReadNoHand`, `circuitReadRoute`, `circuitReadHeli`, `circuitHeight`, `circuitRunways`); the manual of the module says it in its four languages.

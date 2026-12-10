@@ -14854,3 +14854,60 @@ def d394(c):
     c.eq([after['pin'], after['panel'], after['head']], [before['pin'], before['panel'], before['head']], 'the same aerodrome card, open', what='card')
     c.ok(abs(after['scroll'] - before['scroll']) <= 2, f"{before['scroll']} → {after['scroll']}", 'its content scrolled where the pilot left it')
     c.check_errors()
+
+
+@case('D396', 'SOG-0889 (a), the Map: the author’s REVIEWED traces of the VAC (aerodb.vacTraces) are drawn as published (open sub-paths, his arrows) and said on the card '
+      '(« relu sur la VAC », hand, runway, altitude, height); a reviewed trace wins over the extraction file (never both); an aerodrome with none keeps the extraction file; '
+      'a damaged sub-path is left aside, never drawn « repaired »', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='SOG-0889 (a) (the ergonomist, 10 Dec: reviewed > XML > never two; two published hands both drawn; the hand finding between the reviewed trace and the file is in the '
+      'build journal, never written by the Map); the answer of vacTraces is invented here, the real one is replayed by K1609 / K1610')
+def d396(c):
+    c.page.set_viewport_size({'width': 1280, 'height': 760})
+    c.open('maps', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    # LFXA: two reviewed traces (a left-hand circuit with its runway, altitude, height and one arrow of the author, a VFR route) and a damaged sub-path that is left aside;
+    # LFXB: none; the extraction file knows both (a right-hand tour each)
+    trace = lambda i, kind, hand, alt, hgt, segs, arrows: {'id': i, 'kind': kind, 'aircraft': 'fixed', 'runways': ['05'] if kind == 'circuit' else [], 'hand': hand, 'altitudeFt': alt,
+                                                          'heightFt': hgt, 'page': 1, 'segments': segs, 'arrows': arrows}
+    reviewed = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [
+        trace('LFXA:circuit:p1:C1', 'circuit', 'MG', 1600, 1000, [[[-1.02, 46.98], [-0.98, 46.98], [-0.98, 47.02]], [[-1.02, 47.02], [-1.02, 46.98]]], [{'at': [-1.0, 46.98], 'azimuth': 90}]),
+        trace('LFXA:route:p1:L2', 'report_route', None, None, None, [[[-1.02, 46.98], [-0.9, 47.1]], [[-1.0, 46.9], [200, 47.0]]], []),
+        trace('LFXA:circuit:p1:C3', 'circuit', 'MD', None, None, [[[-1.1, 46.9], [-181, 46.9]]], [])]}
+    sq = lambda la, lo, d: [{'lat': la - d, 'lon': lo - d}, {'lat': la - d, 'lon': lo + d}, {'lat': la + d, 'lon': lo + d}, {'lat': la + d, 'lon': lo - d}]
+    xml = {'ok': True, 'aerodromes': {k: {'state': 'current', 'circuits': [{'id': 'X', 'aircraft': 'fixed', 'closed': True, 'hand': 'right', 'points': sq(47, -1, .02)}]} for k in ('LFXA', 'LFXB')}}
+    c.js("""async ([rv, xml]) => { const S = window.__mp.S, C = await import('/modules/maps/circuits.js');
+      S.ctx = { ...S.ctx, launcher: { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: xml } : { ok: false } } };
+      S.ctx.aerodb.vfrRoutes = async icao => ['LFXA', 'LFXB'].includes(icao) ? { routes: [], points: [], analysis: {} } : null;
+      S.ctx.aerodb.vacTraces = async icao => icao === 'LFXA' ? rv : { state: 'none' };
+      S.vfr = new Map(); S.circuitsState = null; S.circuits = null; S.traces = null; C.loadCircuits();
+      for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return S.circuitsState }""", [reviewed, xml])
+    card = """async (icao) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao, name: '', lat: 47, lon: -1 }); await new Promise(r => setTimeout(r, 900));
+      return [...document.querySelectorAll('.mp-vfr-circ')].map(e => [e.dataset.circuit, e.dataset.circuitKind || '', e.textContent.replace(/\\s+/g, ' ').trim()]) }"""
+    got = c.js(card, 'LFXA')
+    c.eq([g[:2] for g in got], [['read', 'circuit'], ['read', 'report_route']],
+         'LFXA: the reviewed traces only (the circuit, the route; the damaged one is left aside), never the extraction file’s tour as well', what=str(got))
+    c.ok('main gauche' in got[0][2] and 'relu sur la VAC' in got[0][2] and '05' in got[0][2] and '1600 AMSL' in got[0][2] and '1000 AAL' in got[0][2], got[0][2],
+         'the circuit line: hand (left, MG read), the source (« relu sur la VAC »), the runway, the altitude and the height as published')
+    c.ok('Itinéraire VFR' in got[1][2] and 'main' not in got[1][2], got[1][2], 'the route line says its source and no hand')
+    # the drawing: the sub-paths as published (open), the author’s one arrow, the altitude on the circuit; the damaged sub-path is not drawn
+    d = c.js("""async () => { const C = await import('/modules/maps/circuits.js'), calls = [], S = window.__mp.S;
+      const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => calls.push([String(k), a]), set: (o, k, v) => (o[k] = v, true) });
+      C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 1.1) * 1000, y: (47.2 - la) * 1000 }), 'LFXA');
+      const n = k => calls.filter(c => c[0] === k).length;
+      return { strokes: n('stroke'), fills: n('fill'), texts: calls.filter(c => c[0] === 'fillText').map(c => c[1][0]), tracesOf: C.tracesOf('LFXA').length } }""")
+    c.eq([d['strokes'], d['fills'], d['texts']], [6, 1, ['1600 AMSL']],
+         'the drawing: 3 sub-paths (2 of the circuit, 1 of the route), each stroked twice (edge, ink); the author’s ONE arrow; the altitude on the circuit', what=str(d))
+    c.eq(d['tracesOf'], 2, 'the damaged trace is not kept', what=str(d))
+    # an aerodrome with no reviewed trace keeps the extraction file
+    got = c.js(card, 'LFXB')
+    c.eq([g[0] for g in got], ['extracted'], 'LFXB: no reviewed trace: the extraction file’s tour, as before', what=str(got))
+    # a launcher that answers « stale » / « busy » / garbage: nothing reviewed, the extraction file speaks, no error
+    c.js("""async () => { const S = window.__mp.S; S.ctx.aerodb.vacTraces = async () => ({ state: 'stale' }); S.traces = null; return true }""")
+    got = c.js(card, 'LFXA')
+    c.eq([g[0] for g in got], ['extracted'], 'a stale chart: no reviewed trace, the extraction file speaks', what=str(got))
+    c.js("""async () => { const S = window.__mp.S; S.ctx.aerodb.vacTraces = async () => { throw new Error('lost') }; S.traces = null; return true }""")
+    got = c.js(card, 'LFXA')
+    c.eq([g[0] for g in got], ['extracted'], 'a lost answer: the extraction file speaks, no error in the page', what=str(got))
+    c.check_errors()

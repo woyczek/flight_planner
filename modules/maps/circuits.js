@@ -7,6 +7,10 @@
 // fichier refusé par le lanceur, terrain périmé (l'empreinte de sa VAC a changé depuis l'extraction : `obsolete`), sinon terrain absent du
 // fichier (« non lu pour ce terrain »).
 // Jamais un rectangle inventé sur une piste. Tout ce que dit le lanceur est une entrée non fiable : bornes (200 terrains, 20 tours, 64 points), nombres finis, textes nettoyés.
+// SOG-0889 (a) : les TRACÉS RELUS de l'auteur sur la VAC de CE poste (aerodb.vacTraces(icao), une lecture par terrain montré, au plus quatre) passent avant le fichier d'extraction :
+// relu valide > XML > jamais les deux pour un terrain. Un tracé relu est dessiné tel que publié (sous-chemins ouverts, jamais joints ni fermés ni lissés), avec ses flèches (celles que
+// l'auteur a posées, aucune inventée) ; sa main, son altitude et sa hauteur sont celles que l'AeroDB donne (une valeur publiée, sinon rien : jamais déduites de l'ordre des points) ;
+// la ligne de la fiche dit sa source (« relu sur la VAC »). L'écart de main entre le relu et le XML n'est pas écrit par la Carte : le journal de la construction le porte.
 
 import {
   S,
@@ -97,11 +101,91 @@ export function loadCircuits() {
     S.circuitsWhy = 'failed'; // SOG-0855 : le travail du lanceur en échec (relancé à la prochaine ouverture de la Carte)
   });
 }
+/** SOG-0889 (a) : la réponse d'aerodb.vacTraces(), nettoyée (AeroDB l'a déjà revalidée : ici une seconde garde, la Carte ne dessine jamais ce qu'elle n'a pas borné) :
+ *  { state, items: [{ id, kind, aircraft, runways, hand: 'left' | 'right' | '', altitude: { ft, ref: 'AMSL' } | null, height: { ft, ref: 'AAL' } | null, segments: [[{ lat, lon }]],
+ *  arrows: [{ lat, lon, az }] }] } ; hors de `ok` ou sans tracé utilisable : aucun item. */
+export function tracesSanitize(r) {
+  const state = typeof r?.state === 'string' ? clean(r.state, 16) : 'unavailable',
+    items = [];
+  if (r && typeof r === 'object' && r.state === 'ok' && Array.isArray(r.traces)) {
+    for (const t of r.traces.slice(0, 64)) {
+      if (!['circuit', 'report_route', 'helicopter_route'].includes(t?.kind) || !Array.isArray(t.segments)) continue;
+      let n = 0;
+      const segments = [];
+      for (const sg of t.segments.slice(0, 32)) {
+        if (!Array.isArray(sg) || sg.length < 2 || (n += sg.length) > 2000) break;
+        const pts = sg.filter(q => Array.isArray(q) && num(q[1], -90, 90) && num(q[0], -180, 180)).map(q => ({
+          lat: +q[1],
+          lon: +q[0]
+        }));
+        if (pts.length === sg.length) segments.push(pts); // un sous-chemin abîmé n'est pas redessiné « réparé » : il est laissé de côté
+      }
+      if (!segments.length) continue;
+      items.push({
+        id: clean(t.id, 96),
+        kind: t.kind,
+        aircraft: t.aircraft === 'rotary' ? 'rotary' : 'fixed',
+        runways: (Array.isArray(t.runways) ? t.runways : []).slice(0, 8).map(x => clean(x, 4)).filter(x => /^[0-9]{2}[LRC]?$/.test(x)),
+        hand: t.hand === 'MG' ? 'left' : t.hand === 'MD' ? 'right' : '',
+        altitude: Number.isInteger(t.altitudeFt) && num(t.altitudeFt, 0, 60000) ? {
+          ft: t.altitudeFt,
+          ref: 'AMSL'
+        } : null,
+        height: Number.isInteger(t.heightFt) && num(t.heightFt, 0, 60000) ? {
+          ft: t.heightFt,
+          ref: 'AAL'
+        } : null,
+        segments,
+        arrows: (Array.isArray(t.arrows) ? t.arrows : []).slice(0, 64).filter(a => Array.isArray(a?.at) && num(a.at[1], -90, 90) && num(
+          a.at[0], -180,
+          180) && num(a.azimuth, 0, 360)).map(a => ({
+          lat: +a.at[1],
+          lon: +a.at[0],
+          az: +a.azimuth
+        }))
+      });
+    }
+  }
+  return {
+    state,
+    items: state === 'ok' ? items : []
+  };
+}
+/** Lit les tracés relus d'UN terrain une fois par montage (AeroDB : le lanceur de CE poste ; sans lui, ou sans tracé, rien n'est dit). La Carte redessine, et rafraîchit la fiche du
+ *  terrain épinglé, seulement quand un tracé arrive. */
+export function loadTraces(icao) {
+  if (!/^[A-Z0-9]{4}$/.test(icao || '')) return;
+  S.traces ||= new Map();
+  if (S.traces.has(icao)) return;
+  S.traces.set(icao, 'loading');
+  const me = S,
+    A = S.ctx?.aerodb;
+  Promise.resolve().then(() => typeof A?.vacTraces === 'function' ? A.vacTraces(icao) : {
+    state: 'unavailable'
+  }).catch(() => ({
+    state: 'unavailable'
+  })).then(r => {
+    if (S !== me) return;
+    const t = tracesSanitize(r);
+    S.traces.set(icao, t);
+    if (!t.items.length) return;
+    schedule();
+    if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+  });
+}
+/** Les tracés relus d'un terrain ([] sans, ou pas encore lus). */
+export const tracesOf = icao => {
+  const t = S.traces?.get(icao);
+  return t && t !== 'loading' ? t.items : [];
+};
 /** Les tours extraits d'un terrain ([] sans). */
 export const circuitsOf = icao => S.circuits?.get(icao) || [];
 /** Les tours d'un terrain, dessinés (vue VFR : le terrain est de ceux que la couche VFR montre). */
 export function drawCircuits(ctx, toC, icao) {
   loadCircuits();
+  loadTraces(icao);
+  const read = tracesOf(icao);
+  if (read.length) return void drawTraces(ctx, toC, read); // relu valide > XML : jamais les deux
   const list = circuitsOf(icao);
   if (!list.length) return;
   const dark = !!S.theme?.dark;
@@ -164,9 +248,88 @@ export function drawCircuits(ctx, toC, icao) {
   }
   ctx.restore();
 }
+/** Les tracés relus, tels que publiés : chaque sous-chemin en trait ouvert (aucune fermeture, aucune jonction), noir plein pour la voilure fixe, pointillé vert pour la tournante ; les flèches
+ *  sont celles de l'auteur (leur direction suit la projection de la Carte) ; l'altitude (sinon la hauteur) sur la branche la plus longue d'un tour de piste. */
+function drawTraces(ctx, toC, items) {
+  const dark = !!S.theme?.dark;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const t of items) {
+    const rotary = t.aircraft === 'rotary',
+      col = rotary ? dark ? '#81c784' : '#2e7d32' : dark ? '#f2f2f2' : '#111111',
+      w = t.kind === 'circuit' ? 2.4 : 1.8;
+    let longest = null;
+    for (const sg of t.segments) {
+      const q = sg.map(p => toC(p.lat, p.lon));
+      for (const [lw, ink, dash] of [
+          [w + 2.6, S.theme.bg, []],
+          [w, col, rotary ? [7, 5] : []]
+        ]) {
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = lw;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        q.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      for (let i = 1; i < q.length; i++) {
+        const len = Math.hypot(q[i].x - q[i - 1].x, q[i].y - q[i - 1].y);
+        if (len > 24 && (!longest || len > longest.len)) longest = {
+          len,
+          mx: (q[i].x + q[i - 1].x) / 2,
+          my: (q[i].y + q[i - 1].y) / 2
+        };
+      }
+    }
+    ctx.fillStyle = col;
+    for (const a of t.arrows) {
+      const p = toC(a.lat, a.lon),
+        r = a.az * Math.PI / 180,
+        k = toC(a.lat + .0005 * Math.cos(r), a.lon + .0005 * Math.sin(r) / Math.max(.2, Math.cos(a.lat * Math.PI / 180))),
+        ang = Math.atan2(k.y - p.y, k.x - p.x);
+      if (!Number.isFinite(ang)) continue;
+      ctx.beginPath();
+      ctx.moveTo(p.x + 6 * Math.cos(ang), p.y + 6 * Math.sin(ang));
+      ctx.lineTo(p.x - 5 * Math.cos(ang) + 5 * Math.sin(ang), p.y - 5 * Math.sin(ang) - 5 * Math.cos(ang));
+      ctx.lineTo(p.x - 5 * Math.cos(ang) - 5 * Math.sin(ang), p.y - 5 * Math.sin(ang) + 5 * Math.cos(ang));
+      ctx.closePath();
+      ctx.fill();
+    }
+    const v = t.altitude || t.height;
+    if (t.kind === 'circuit' && v && longest) {
+      ctx.font = '700 11px Arial,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = S.theme.bg;
+      ctx.strokeText(`${v.ft} ${v.ref}`, longest.mx, longest.my - 11);
+      ctx.fillText(`${v.ft} ${v.ref}`, longest.mx, longest.my - 11);
+      ctx.textAlign = 'left';
+    }
+  }
+  ctx.restore();
+}
+/** Les lignes de la fiche pour les tracés relus : la source (« relu sur la VAC »), la main, la piste, l'altitude et la hauteur publiées ; une ligne par tracé, les lignes identiques une seule fois. */
+function readLines(items) {
+  const lines = new Set();
+  for (const t of items.slice(0, 16)) {
+    const head = t.kind === 'report_route' ? tt(TX.circuitReadRoute) : t.kind === 'helicopter_route' ? tt(TX.circuitReadHeli) : t.hand ? tt(
+      TX
+      .circuitReadHand, {
+        h: t.hand === 'right' ? tt(TX.circuitRight) : tt(TX.circuitLeft)
+      }) : tt(TX.circuitReadNoHand);
+    lines.add(`<p class="mp-vfr-circ" data-circuit="read" data-circuit-kind="${t.kind}">${esc(head)}${t.runways.length ? ` · ${esc(tt(TX.circuitRunways, { r: t.runways.join(', ') }))}` : ''}${t.kind === 'circuit' && t.altitude ? ` · ${esc(tt(TX.circuitAlt, { a: `${t.altitude.ft} ${t.altitude.ref}` }))}` : ''}${t.kind === 'circuit' && t.height ? ` · ${esc(tt(TX.circuitHeight, { a: `${t.height.ft} ${t.height.ref}` }))}` : ''}${t.aircraft === 'rotary' && t.kind === 'circuit' ? ` · ${esc(tt(TX.circuitRotary))}` : ''}</p>`);
+  }
+  return [...lines].join('');
+}
 /** La ligne du tour de piste dans le contenu du terrain, selon les trois états : la carte VAC du terrain (`vac`) n'est pas lue : rien ; lue sans tracé : « non lu », sa cause
  *  (pas de lanceur, pas de fichier, VAC changée, sinon terrain absent du fichier) et la VAC à consulter ; un tracé extrait : sa main et son altitude. */
 export function circuitLine(icao, vac) {
+  loadTraces(icao);
+  const read = tracesOf(icao);
+  if (read.length) return readLines(read); // relu valide > XML : jamais les deux
   if (!vac) return '';
   const list = circuitsOf(icao);
   if (!list.length) {

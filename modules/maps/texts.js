@@ -1153,6 +1153,23 @@ export const TX = {
   circuitRight: ['droite', 'right', 'Rechtsrunde', 'derecha'],
   circuitAlt: ['altitude {a}', 'altitude {a}', 'Höhe {a}', 'altitud {a}'],
   circuitRotary: ['voilure tournante', 'rotary wing', 'Drehflügler', 'ala rotatoria'],
+  // SOG-0889 (a) : les tracés relus de l'auteur sur la VAC de ce poste (AeroDB, vacTraces) : la source est dite sur la ligne
+  circuitReadHand: ['Tour de piste : main {h} (tracé relu sur la VAC)', 'Traffic circuit: {h}-hand (track reviewed on the VAC)',
+    'Platzrunde: {h} (auf der VAC geprüfter Verlauf)', 'Circuito de tránsito: mano {h} (trazado revisado en la VAC)'
+  ],
+  circuitReadNoHand: ['Tour de piste tracé (relu sur la VAC) : main non lue, consultez la VAC',
+    'Traffic circuit drawn (reviewed on the VAC): hand not read, check the VAC',
+    'Platzrunde eingezeichnet (auf der VAC geprüft): Richtung nicht gelesen, sehen Sie in der VAC nach',
+    'Circuito de tránsito trazado (revisado en la VAC): mano no leída, consulte la VAC'
+  ],
+  circuitReadRoute: ['Itinéraire VFR tracé (relu sur la VAC)', 'VFR route drawn (reviewed on the VAC)',
+    'VFR-Strecke eingezeichnet (auf der VAC geprüft)', 'Ruta VFR trazada (revisada en la VAC)'
+  ],
+  circuitReadHeli: ['Itinéraire hélicoptère tracé (relu sur la VAC)', 'Helicopter route drawn (reviewed on the VAC)',
+    'Hubschrauberstrecke eingezeichnet (auf der VAC geprüft)', 'Ruta de helicópteros trazada (revisada en la VAC)'
+  ],
+  circuitHeight: ['hauteur {a}', 'height {a}', 'Höhe über Grund {a}', 'altura {a}'],
+  circuitRunways: ['piste {r}', 'runway {r}', 'Piste {r}', 'pista {r}'],
   vfrNoVac: ['séquences VAC : non importées', 'VAC sequences: not imported', 'VAC-Sequenzen: nicht importiert',
     'secuencias VAC: no importadas'
   ],
