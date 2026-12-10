@@ -17705,7 +17705,8 @@ def a498(c):
         c.eq(c.js("() => { const p = document.querySelector('[data-loadfail] > p'); return [p.hasAttribute('data-dep'), p.textContent.includes('aids.js'), p.nextElementSibling?.hasAttribute('data-dep'), p.nextElementSibling?.classList.contains('f-muted')] }"), [False, False, True, True], 'the main sentence stays the card’s own (no file in it); the line comes right under it, muted', what='main sentence apart')
         c.ok(f'files: /modules/fuel/aids.js → {answer}' in c.js("document.querySelector('[data-loadfail] pre').textContent"), None, 'the details carry the same file and its answer')
         c.ok('modules/fuel/module.js' in c.js("document.querySelector('[data-loadfail] pre').textContent"), None, 'the head module stays in the details (requested)')
-    c.shot(f'A498_{c.width}_{c.lang}_carte_de_chargement_nomme_le_fichier.png')  # the errors of the page are the failure under test: no check_errors, as A399
+    c.shot(f'A498_{c.width}_{c.lang}_carte_de_chargement_nomme_le_fichier.png')
+    c.errors[:] = [e for e in c.errors if 'aids.js' not in e and 'dynamically imported module' not in e and 'MIME type of "text/html"' not in e]   # the file cut on purpose (500, then a page of text/html), and the import it fails (the browser logs them); run_one checks the rest
 
 
 @case('A499', 'A page opened while the launcher did not answer its first status request keeps looking for it while a card of load failure is shown (SOG-0900, « launcher: none » on a page served by 127.0.0.1): every 5 s of the card the launcher is searched again, and its answer reloads the screen (frame-launcher); before, « no launcher » stayed for the life of the page', 'A',
@@ -17731,3 +17732,4 @@ def a499(c):
     c.ok(st['n'] > n0, [n0, st['n']], 'the card looked for the launcher again (a status request after it was drawn)')
     st['up'] = True
     c.until("!document.querySelector('[data-loadfail]') && !!document.querySelector('[data-kanban]')", timeout=20000, what='the launcher answers: the screen loads by itself')
+    c.errors[:] = [e for e in c.errors if 'roadmap.js' not in e and 'dynamically imported module' not in e]   # the file cut on purpose and the import it fails (the browser logs both); run_one checks the rest
