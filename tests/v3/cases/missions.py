@@ -18276,3 +18276,67 @@ def n305(c):
     c.until(f"document.querySelector('{E} [data-grp=skel]')?.hidden === true", what='a title written: the skeleton leaves')
     ed_leave(c)
     c.js(_REG_CLEAR)
+
+
+# the files a page of the V2 asks for that a worktree does not hold, and only those: data/data_tree.js, the marker of the data repository
+# (shared/data_files.js: « erreur 404 attendue, une seule fois », the page then reads examples/), and the base of the types, generated on
+# the workstation at the root of the suite (AircraftDB/aircraft_db.js, aircraft_perf.js: never in the repository)
+_V2_ED_ABSENT = ['missing file 404: /data/data_tree.js', 'missing file 404: /AircraftDB/aircraft_db.js', 'missing file 404: /AircraftDB/aircraft_perf.js']
+
+
+@case('N306', 'Missions › the V2 mission EDITOR, kept as it is (Q-0360): its door still opens — « Anciennes pages (V2) » of the application '
+      '« company », group « Missions », « Éditeur de missions » opens apps/cpco/mission_editor.html in a new tab; the Centre locked in the browser, '
+      'the page says so with its way in (« Activer le Centre… »); the Centre activated, the page is drawn and not covered (its title, '
+      '« Nouvelle mission », the six steps) without a JavaScript error', 'N', tags=('missions',), designs=('standard',),
+      screens=True, phone=True, langs4=False,
+      rule='Q-0360 « Aucun des deux » made precise by the user (10/12/2026): « l\'éditeur existe déjà, il reste en l\'état pour le moment (il sert '
+           'aux missions solo) » — not taken into the beta 1, reachable and working as it is: neither removed, nor hidden, nor broken by a lot '
+           'next to it. Coverage of block 4 (organisation/COUVERTURE_V2_V3.json): « non repris, gardé en l\'état (missions solo) ».')
+def n306(c):
+    ED_PATH = 'apps/cpco/mission_editor.html'
+    label = 'Éditeur de missions'                     # frame/legacy.js, written here: the case fails while the label changes
+    c.open('missions', app='company', wait=False)
+    c.until("!!document.querySelector('#fView > *')", timeout=20000, what='the application « company » is drawn')
+    if c.phone:
+        c.tap('#fApp')
+        c.until("!!document.querySelector('.f-tabpop .f-legacy')", what='the application menu')
+        c.tap('.f-tabpop .f-legacy')
+    else:
+        c.tap('#fMenu li.f-legacy a')
+    c.until("!!document.querySelector('[data-screen=legacy] [data-group=missions]')", timeout=10000, what='« Anciennes pages (V2) »')
+    got = c.js(f"""[...document.querySelectorAll('[data-screen=legacy] [data-group=missions] a[data-legacy]')]
+      .filter(a => new URL(a.href).pathname.endsWith('/{ED_PATH}')).map(a => [a.textContent.trim(), a.target, a.rel.includes('noopener')])""")
+    c.eq(got, [[label, '_blank', True]], 'one line « Éditeur de missions » in the group « Missions », a new tab, noopener', what='the door')
+    sel = f'[data-screen=legacy] [data-group=missions] a[data-legacy][href$="{ED_PATH}"]'
+    with c.context.expect_page(timeout=15000) as pop:
+        c.page.click(sel)
+    tab = pop.value
+    tab.wait_for_load_state('load', timeout=30000)
+    c.eq(tab.url.split('?')[0].split('#')[0].endswith('/' + ED_PATH), True, 'the tab opened is the editor of the V2', what=f'the tab ({tab.url[-60:]})')
+    tab.close()
+    # the page itself, in the page the case watches (its errors are captured from the first byte). (a) the Centre locked in this browser
+    # (a new browser): the page is covered by the notice of shared/repository_nav.js, with its way in
+    c.errors.clear()
+    c.js("localStorage.removeItem('cpcoAccess:v1')")
+    c.page.goto(f'{c.base}/{ED_PATH}', wait_until='load')
+    c.until("!!document.querySelector('.cpco-lock')", timeout=30000, what='the Centre locked: the notice')
+    c.ok('Activer le Centre' in c.text('.cpco-lock'), c.text('.cpco-lock')[:120], 'the notice gives the way in, « Activer le Centre… »', what='locked')
+    # (b) the Centre activated in this browser, as the user's (Paramètres › Centre, « Activer le Centre » writes cpcoAccess:v1 = on)
+    c.js("localStorage.setItem('cpcoAccess:v1', 'on')")
+    c.page.goto(f'{c.base}/{ED_PATH}', wait_until='load')
+    c.until("!!document.documentElement.dataset.design && !!document.querySelector('#newMission')?.offsetParent", timeout=30000,
+            what='the editor drawn (its design applied, « Nouvelle mission » shown)')
+    c.wait(1500)                                       # the late reads of the page (registry, positions) have answered
+    h1, steps, lock, top = c.js("""[document.querySelector('header h1')?.textContent.replace(/\\s+/g, ' ').trim(),
+      [...document.querySelectorAll('main button')].filter(b => b.offsetParent && /^[1-6]\\D/.test(b.textContent.trim())).length,
+      document.querySelectorAll('.cpco-lock').length,
+      (() => { const b = document.querySelector('#newMission'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect();
+               return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('#newMission') === b })()]""")
+    c.eq([h1.endswith('Générateur de mission'), steps, lock, top], [True, 6, 0, True],
+         'its title, its six steps (Cadre … Cartes et documents), no notice, « Nouvelle mission » not covered', what=f'the editor ({h1})')
+    c.eq(sorted({e for e in c.errors if e.startswith('missing file')}), sorted(_V2_ED_ABSENT),
+         'both loads: the only files missing are the ones a worktree never holds (the marker of data/, the base of the types)', what='missing files')
+    c.errors[:] = [e for e in c.errors if e not in _V2_ED_ABSENT]
+    c.shot(f'N306_editeur_v2_{c.width}.png')
+    c.js("localStorage.removeItem('cpcoAccess:v1')")
+    c.check_errors()

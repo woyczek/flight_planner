@@ -369,3 +369,10 @@
   drawing of the sketch of the preview to `editor_thumb.js` (`thumbSvg`, a pure function of the placed points; `thumbHtml` keeps the
   reading of the places and of the aerodromes). Both in `meta.files` (I26). Nothing changes on screen: N305, N226 and the cases of
   the preview replayed.
+- **10 Dec 2026 — the mission editor of the V2 is kept as it is** (Q-0360; the user: « l'éditeur existe déjà, il reste en l'état pour
+  le moment (il sert aux missions solo) »). `apps/cpco/mission_editor.html` is not taken into the beta 1; it stays reachable and
+  working as it is — « Anciennes pages (V2) » › Missions › « Éditeur de missions » (`frame/legacy.js`), a new tab — neither removed,
+  nor hidden, nor broken by a lot next to it. Case N306 opens that door: the Centre locked in the browser, the page says so with its way
+  in, « Activer le Centre… »; the Centre activated (`cpcoAccess:v1`, as in the user's browser), the editor is drawn and not covered,
+  without a JavaScript error. It is red when the line leaves the screen, when a script of the page throws and when the Centre no longer
+  opens. Coverage of block 4: « non repris, gardé en l'état (missions solo) ».
