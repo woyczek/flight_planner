@@ -28759,6 +28759,21 @@ def k1615(c):
             c.eq([[g['name'] for g in got], F.crowded()], [[package.name], [{'folder': 'Downloads', 'n': 3}]], 'sorted without regard to case: the package in lower case is SEEN in a folder with more entries than the bound, and the cut is said (the SHORT name of the folder and the bound, never a path)', what='case')
             again = F.candidates([str(dl)])
             c.eq([len(again), F.crowded()], [1, [{'folder': 'Downloads', 'n': 3}]], 'the look kept while the top does not change says the cut too', what='kept look')
+            # two reads at once do not take each other's folder: the notes are per THREAD (Sécurisation, 10 Dec 2026)
+            import threading
+            quiet = Path(td) / 'Quiet'
+            quiet.mkdir()
+            (quiet / 'one').write_text('x')
+            seen = {}
+
+            def other_read():
+                F.forget_cut()
+                F.candidates([str(quiet)])
+                seen['other'] = F.crowded()
+            th = threading.Thread(target=other_read)
+            th.start()
+            th.join()
+            c.eq([seen.get('other'), F.crowded()], [[], [{'folder': 'Downloads', 'n': 3}]], 'a read in another thread sees no cut and does not clear the notes of this one', what='threads')
             F.forget_cut()
             c.eq(F.crowded(), [], 'a caller that may not look at all clears the notes first (it never reads an earlier look\'s)', what='forget')
             (dl / 'Zulu3').unlink()
