@@ -3107,11 +3107,12 @@
        *  le fichier passe avant. `{ detail: true }` (SOG-0843) : { url, cycle, outdated } ou null — `cycle` celui du fichier d'où vient l'adresse (pour l'atlas, le cycle lu dans son adresse), null s'il n'est pas connu ; `outdated` : antérieur au cycle en vigueur. */
       async chartUrl(proc, o = {}) {
         let [url, c] = (await chartFind(proc)) || (proc?.kind === 'VAC' && (await vacOnDisk(proc.icao))) || [];
-        // SOG-0909 (i) : UN seul lien de VAC, celui du cycle en vigueur ; ni le précédent ni une mention « composé ». Une VAC connue d'un cycle plus ancien (fichier, atlas du poste), ou aucune : celle du cycle en vigueur.
-        if (proc?.kind === 'VAC' || /\/Atlas-VAC\//.test(url || '')) {
-          const k = String(proc?.icao || '').trim().toUpperCase(),
-            known = typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : null;
-          if (!url ? proc?.kind === 'VAC' : known && known < airacCycles(1, now())[0])[url, c] = (await vacInForce(k)) || [url, c];
+        // SOG-0909 (i) : UN seul lien de VAC, celui du cycle en vigueur ; ni le précédent ni une mention « composé ». Composé SEULEMENT pour une VAC CONNUE d'un cycle plus ancien (fichier, atlas du poste) : une ligne de VAC promet une carte, un terrain dont la VAC n'est pas connue n'en a pas.
+        if (url && /\/Atlas-VAC\//.test(url)) {
+          const known = typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : null;
+          if (known && known < airacCycles(1, now())[0]) {
+            [url, c] = (await vacInForce(String(proc?.icao || '').trim().toUpperCase())) || [url, c];
+          }
         }
         if (!url) return null;
         if (o?.detail !== true) return url;
