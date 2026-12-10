@@ -675,7 +675,7 @@
   }
   // SOG-0911 : ce que le lanceur dit de l'envoi et de la réception en retard (frame/lib/sync_late.js), d'après chaque lecture de sync-status ; null tant qu'il n'a rien dit (ou sans lanceur)
   let late = null,
-    exchangeError = '';
+    exchangeError = null;
   /** Une lecture de GET /__setup/sync-status (le transport du lanceur, la carte Synchronisation) : l'état en tire `late` ; l'observateur n'est prévenu que si cela change. */
   function noteSyncStatus(j) {
     const next = window.FrameSyncLate?.of(j, Date.now(), {
@@ -696,7 +696,7 @@
       lastSync: s?.lastSync || '',
       lastError: lastError || s?.lastError || '',
       late, // SOG-0911 : { waiting, behind, sendAt, pass, remote, exchange, off, stale, behindStale } ou null
-      exchangeError, // un échange avec le dépôt qui a échoué au dernier passage qui en a fait un (la carte Synchronisation, « Dernière erreur ») ; '' sinon
+      exchangeError, // un échange avec le dépôt qui a échoué au dernier passage qui en a fait un : { cause, step } (la carte Synchronisation, « Dernière erreur ») ; null sinon
       // SOG-0337 : le dépôt limite les requêtes et la couche attend : { who, until, secs } (la phrase « reprise dans n s »), null sinon
       rateLimit: (w => w ? {
         who: cfg.transport.id === 'github' ? 'GitHub' : 'GitLab',
@@ -1789,18 +1789,22 @@
         step: SYNC_STEPS.includes(r.step) ? r.step : '',
         message: String(r.message || '').slice(0, 300)
       };
-      result.exchangeError = result.exchange?.ok === false && !result.exchange.ask ? result.exchange.message || result.exchange.cause ||
-        'exchange refused' : '';
+      // la cause et l'étape seules : le message du lanceur (qui peut porter un identifiant ou un chemin du poste) n'est ni gardé ni montré
+      result.exchangeError = result.exchange?.ok === false && !result.exchange.ask ? {
+        cause: result.exchange.cause || 'other',
+        step: result.exchange.step
+      } : null;
     } catch (e) {
       result.warning = e?.offline ? 'exchange offline' : e?.message || String(e);
-      result.exchangeError = e?.offline ? '' : String(e?.message || e).slice(0, 300);
+      result.exchangeError = e?.offline ? null : {
+        cause: 'launcher-error'
+      };
     }
   }
   /** Fin d'un passage : état gardé (dernière synchro réussie, erreur, ce qui a été envoyé), observateurs prévenus. */
   async function done(r, sent = []) {
     lastError = r.error;
-    if (typeof r.exchangeError === 'string') exchangeError = r
-      .exchangeError; // un passage sans échange (« write ») laisse le dernier compte rendu
+    if ('exchangeError' in r) exchangeError = r.exchangeError; // un passage sans échange (« write ») laisse le dernier compte rendu
     // plus rien d'ordinaire en attente : la minuterie du groupe s'éteint (un passage qui a tout envoyé n'est pas suivi d'un autre)
     if (r.ok && !(await idb('pending', 'getAll')).some(p => !isHeld(p.path))) disarmGroup();
     // ce qui vient de partir (lastPushed) : la liste du passage qui a tenté un envoi ; un passage qui n'en tente pas la laisse

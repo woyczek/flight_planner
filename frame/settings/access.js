@@ -229,14 +229,15 @@
       const dl = view.querySelector('[data-sync]');
       if (!dl) return;
       const lb = window.SogSyncSummary?.labels(env, s.late),
-        err = s.lastError || s.exchangeError; // un échange avec le dépôt qui a échoué se dit tout de suite ici (SOG-0911)
+        err = s.lastError ? c.errText ? c.errText(s.lastError) : s.lastError : s.exchangeError ? window.SogSyncSummary.exchangeText(s
+          .exchangeError, t) : ''; // un échange avec le dépôt qui a échoué se dit tout de suite ici, par sa cause (SOG-0911)
       const html = [
         [lb ? lb.last : T.lastWrite, s.lastSync ? window.FrameDayText.moment(s.lastSync, t, {
           glue: true
         }) : t(T.never)],
         [T.network, t(s.online === false ? T.offline : T.online)],
         ...(err ? [
-          [T.lastError, c.errText ? c.errText(err) : err]
+          [T.lastError, err]
         ] : [])
       ].map(([k, v]) => `<dt>${esc(t(k))}</dt><dd>${esc(v)}</dd>`).join('');
       if (dl.__html !== html) { // une écriture dans le DOM n'a lieu que si la valeur change (SOG-0359)

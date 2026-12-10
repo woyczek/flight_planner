@@ -52,6 +52,49 @@
       'Dieses Gerät, ans Repository zu senden',
       'Este dispositivo, por enviar al repositorio'
     ],
+    // SOG-0911 : un échange avec le dépôt qui échoue, dit par sa CAUSE (le code que le lanceur donne, tools/data_sync.py) et l'étape où il s'est arrêté ; le message brut du lanceur n'est ni gardé ni montré
+    exchFailed: ['L’envoi au dépôt a échoué : {c}{s}.', 'Sending to the repository failed: {c}{s}.',
+      'Das Senden an das Repository ist fehlgeschlagen: {c}{s}.',
+      'El envío al repositorio falló: {c}{s}.'
+    ],
+    exchStepAt: ['étape {s}', 'step {s}', 'Schritt {s}', 'paso {s}'],
+    exchCause: {
+      'remote-refused': ['le serveur a refusé l’envoi : une règle du dépôt, ou un fichier trop gros',
+        'the server refused the upload: a repository rule, or a file too big',
+        'der Server hat das Senden abgelehnt: eine Regel des Repositorys oder eine zu große Datei',
+        'el servidor rechazó el envío: una regla del repositorio o un archivo demasiado grande'
+      ],
+      'push-rejected': ['le dépôt distant a changé entre-temps : relancez, la synchro reprend',
+        'the remote repository changed meanwhile: start again, the sync picks up',
+        'das entfernte Repository hat sich inzwischen geändert: erneut starten, die Synchronisation setzt fort',
+        'el repositorio remoto cambió entretanto: vuelva a empezar, la sincronización continúa'
+      ],
+      'lfs-hook': ['Git LFS bloque l’envoi', 'Git LFS blocks the upload', 'Git LFS blockiert das Senden', 'Git LFS bloquea el envío'],
+      auth: ['l’identifiant ou le jeton est refusé par le serveur', 'the server refused the login or the token',
+        'der Server hat die Anmeldung oder das Token abgelehnt',
+        'el servidor rechazó el identificador o el token'
+      ],
+      network: ['le serveur n’est pas joignable : réseau ou adresse', 'the server cannot be reached: network or address',
+        'der Server ist nicht erreichbar: Netz oder Adresse',
+        'no se puede contactar con el servidor: red o dirección'
+      ],
+      conflict: ['des fichiers sont en conflit avec ceux du dépôt', 'some files conflict with those of the repository',
+        'einige Dateien stehen im Konflikt mit denen des Repositorys',
+        'algunos archivos están en conflicto con los del repositorio'
+      ],
+      busy: ['le dépôt du poste est occupé : une fusion ou un verrou en cours',
+        'this workstation’s repository is busy: a merge or a lock in progress',
+        'das Repository dieses Rechners ist belegt: eine Zusammenführung oder eine Sperre läuft',
+        'el repositorio de este equipo está ocupado: una fusión o un bloqueo en curso'
+      ],
+      timeout: ['le dépôt n’a pas répondu à temps', 'the repository did not answer in time',
+        'das Repository hat nicht rechtzeitig geantwortet', 'el repositorio no respondió a tiempo'
+      ],
+      'launcher-error': ['le lanceur a rencontré une erreur', 'the launcher met an error',
+        'der Starter ist auf einen Fehler gestoßen', 'el lanzador encontró un error'
+      ],
+      other: ['cause inconnue', 'unknown cause', 'Ursache unbekannt', 'causa desconocida']
+    },
     lastWrite: ['Dernière écriture sur le poste', 'Last write to the workstation', 'Letztes Schreiben auf den Rechner',
       'Última escritura en el equipo'
     ],
@@ -448,6 +491,12 @@
     el.__html = html;
   }
 
+  /** La phrase d'un échange en échec : { cause, step } → « L'envoi au dépôt a échoué : l'identifiant ou le jeton est refusé par le serveur (étape envoi). » ; une cause inconnue se dit « cause inconnue ». */
+  function exchangeText(err, t) {
+    const cause = T.exchCause[err?.cause] ? err.cause : 'other',
+      step = T.tmStep[err?.step] ? ` (${t(T.exchStepAt).replace('{s}', t(T.tmStep[err.step]))})` : '';
+    return t(T.exchFailed).replace('{c}', t(T.exchCause[cause])).replace('{s}', step);
+  }
   /** Les mots de la carte selon sa forme (SOG-0911) : le bouton, la phrase du bas, le libellé de « Dernière … » du tableau, la tête « Cet appareil … », et si le bouton est éteint (sans trigramme, rien ne part). */
   function labels(env, late) {
     const form = window.FrameSyncLate.form(!!env.L?.data, !!env.exchange, late),
@@ -565,6 +614,7 @@
     read,
     marks,
     labels,
+    exchangeText,
     paint
   });
   (window.SogSettingsParts ||= {}).syncSummary = {
