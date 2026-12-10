@@ -935,3 +935,4 @@ Read-only survey of the workstation's `data/` (E:\DEFA\data, shared by E:\DEFA a
 ## 10 December 2026 — The Backup card follows who holds the only copy (SOG-0880, the ergonomist; cases A483, A484)
 
 - No exchange ticked → the browser has the ONLY copy → the card is offered at every level, Discovery included; an exchange ticked → at the Full level only, with a sentence that no longer says « the only copy ». It was offered the other way round (alone, from Everyday). « Start again from scratch » now names the profile (trigram, access) among what stays (the ergonomist's words, four languages).
+- At the Discovery level the card has **two buttons** (Export, Import merge); « Replace from a file », the only one that overwrites, from Everyday on (the ergonomist, same day, after seeing the card). Case A483 counts them: two at Discovery, three from Everyday.

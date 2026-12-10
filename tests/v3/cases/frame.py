@@ -17136,6 +17136,9 @@ def a483(c):
     alone = {lv: card(lv, False) for lv in (1, 2, 3)}
     c.eq([alone[lv][0] for lv in (1, 2, 3)], [True, True, True], 'alone: the card is there at Discovery, Everyday and Full', what='alone, levels 1-3')
     c.eq(alone[1][1], norm(tx('frame/settings/settings.js', 'backupHint', c.lang)), 'alone: it says the file is the only copy', what='alone sentence')
+    # the one button that overwrites comes from Everyday: Export and Import (merge) are enough to take a new device up again (the ergonomist, 10 Dec 2026)
+    btns = lambda lv: (card(lv, False), c.js("() => [...document.querySelectorAll('[data-card=backup] button[data-act]')].map(b => b.dataset.act)"))[1]
+    c.eq([btns(1), btns(2), btns(3)], [['export', 'import'], ['export', 'import', 'replace'], ['export', 'import', 'replace']], 'two buttons at Discovery (nothing overwrites), three from Everyday', what='backup buttons')
     shared = {lv: card(lv, True) for lv in (1, 2, 3)}
     c.eq([shared[lv][0] for lv in (1, 2, 3)], [False, False, True], 'with an exchange: only at the Full level', what='exchange, levels 1-3')
     c.eq(shared[3][1], norm(tx('frame/settings/settings.js', 'backupHintShared', c.lang)), 'with an exchange it does not say « the only copy »: the data are in the repository too', what='exchange sentence')
