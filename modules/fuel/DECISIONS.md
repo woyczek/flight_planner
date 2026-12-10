@@ -3164,3 +3164,14 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   reads the aids around a place (and the ILS) for both screens; the Map's follow-up calls it in place of its own `Promise.all`.
 - The reading of the route's aids moved from module.js to `aids.js` (`routeReader`) with the block's HTML (`fuelHtml`): module.js stays
   under its ceiling (I65). F140 unchanged (its route VOR keeps `data-aid`; the nearest rows carry `data-aidnear`).
+
+## 10 December 2026 — the head of a procedures side on ONE line (SOG-0906, the ergonomist; case F209)
+
+- **Defect** (the user's capture, 10 Dec, Fuel beside the Map): « Choisir sur la carte » went under the aerodrome's name at this width,
+  the folded sentence (the green mark, « …SID LABUL 5V ») came on its own line under it, and the fixed card « Vol démarré… » covered
+  it: one read « Départ LFRN » and the button only.
+- **Rule** (the ergonomist, 10 Dec, 17 h; a retouch of SOG-0308): folded, the mark and the sentence come in the head, BEFORE the button,
+  the sentence cut at its end (the aerodrome's name cut first, « Départ LFRS L… »), on one line; under 480 px the button is its symbol
+  (the suite's « map » icon, frame/lib/icons.js), its name kept as `aria-label`, a 44 px target. The margin under the fixed card is
+  set once by the design, for every page it covers (`.f-bar`, not in Fuel).
+- F209 rewritten to this rule (red before: the button's name and the one line); the procedure cases reading the head green.

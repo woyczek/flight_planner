@@ -42,6 +42,9 @@ import {
 } from '../../frame/lib/ad_field.js'; // SOG-0468 (2) : les règles nommées du code de terrain
 import * as CF from '../../frame/lib/current_flight.js';
 import {
+  svg
+} from '../../frame/lib/icons.js'; // SOG-0906 : « Choisir sur la carte » en symbole au téléphone
+import {
   fold as foldHtml
 } from '../../frame/lib/fold.js'; // SOG-0718 : le pli commun de la suite (renommé : createProcedures a SA fonction fold(side), le pli de la carte, qui masquerait l'import)
 import * as PR from '../../frame/lib/procedures.js';
@@ -119,19 +122,23 @@ export const PROC_STYLE = `
 [data-module="fuel"] .fu-proc:first-child{border-top:0}
 /* l'en-tête d'un côté : repli, « Départ LFRS Nantes Atlantique », « Choisir sur la carte » (un seul geste) */
 [data-module="fuel"] .fu-proctitle{display:flex;align-items:center;column-gap:.4em;min-height:44px;font-size:1.05em;cursor:pointer}
-[data-module="fuel"] .fu-procad{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-module="fuel"] .fu-procad{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-module="fuel"] .fu-procicao{font-weight:600}
 [data-module="fuel"] .fu-procname{color:var(--sog-muted)}
 [data-module="fuel"] .fu-procfold{flex:none;min-width:44px;min-height:44px;padding:0;margin:0 -8px 0 -12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
-[data-module="fuel"] .fu-onmap{flex:none;min-height:44px}
-/* au téléphone, « Choisir sur la carte » passe sous le nom du terrain (il le coupait : retouche de l'ergonome) */
+[data-module="fuel"] .fu-onmap{flex:none;min-height:44px;margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+[data-module="fuel"] .fu-onmap svg{flex:none}
+/* SOG-0906 (l'ergonome, 10/12) : au téléphone, l'en-tête reste sur UNE ligne ; « Choisir sur la carte » devient son symbole, son nom
+   gardé pour l'accessibilité (aria-label) — une cible de 44 px */
 @container (max-width: 479px){
-  [data-module="fuel"] .fu-proctitle{display:grid;grid-template-columns:auto minmax(0,1fr)}
-  [data-module="fuel"] .fu-onmap{grid-column:2;justify-self:start;margin-top:2px}
+  [data-module="fuel"] .fu-onmaptxt{display:none}
+  [data-module="fuel"] .fu-onmap{min-width:44px;justify-content:center;padding:0 10px}
 }
-/* replié : une phrase et une marque ; déplié : les lignes, la source au pied */
-[data-module="fuel"] .fu-procsum{display:flex;align-items:flex-start;gap:8px;margin:6px 0 4px 32px}
-[data-module="fuel"] .fu-procsum:empty,[data-module="fuel"] .fu-proc:not(.fu-folded)>.fu-procsum{display:none}
+/* replié : la marque et la phrase DANS l'en-tête, avant le bouton, la phrase coupée à la fin (SOG-0906 : sur sa propre ligne, le
+   cartouche fixe la couvrait) ; déplié : les lignes, la source au pied */
+[data-module="fuel"] .fu-procsum{flex:1 1 0;min-width:min(40%,10em);display:flex;align-items:center;gap:6px;margin:0;font-size:.95em}
+[data-module="fuel"] .fu-procsum .fu-sumtext{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-module="fuel"] .fu-procsum:empty,[data-module="fuel"] .fu-proc:not(.fu-folded) .fu-procsum{display:none}
 [data-module="fuel"] .fu-proc.fu-folded>.fu-prows,[data-module="fuel"] .fu-proc.fu-folded>.fu-procfoot,[data-module="fuel"] .fu-proc.fu-folded>.fu-lnmline{display:none}
 [data-module="fuel"] .fu-mark{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:13px;font-weight:700}
 [data-module="fuel"] .fu-mark[data-mark="ok"]{background:color-mix(in srgb,var(--sog-ok) 16%,transparent);color:var(--sog-ok)}
@@ -183,7 +190,7 @@ export const PROC_STYLE = `
 /* au téléphone, les lignes, la phrase repliée et le pied partent du bord de la carte, comme sur la maquette (retouches a et b ; après
    les règles de base, qu'elles remplacent) */
 @container (max-width: 479px){
-  [data-module="fuel"] .fu-prows,[data-module="fuel"] .fu-procfoot,[data-module="fuel"] .fu-lnmline,[data-module="fuel"] .fu-proc>.fu-procmeta,[data-module="fuel"] .fu-procsum{margin-left:0}
+  [data-module="fuel"] .fu-prows,[data-module="fuel"] .fu-procfoot,[data-module="fuel"] .fu-lnmline,[data-module="fuel"] .fu-proc>.fu-procmeta{margin-left:0}
 }
 `;
 
@@ -785,7 +792,7 @@ export function createProcedures(host) {
   }
   /** L'en-tête d'un côté (SOG-0308) : le repli ▸ / ▾ (toute la ligne le fait aussi), « Départ LFPO Paris-Orly » (le code seul pour un
    *  terrain inconnu d'aerodb), « Choisir sur la carte » — un seul geste. */
-  const titleHtml = (side, m) => `${m.nodata ? '' : `<button type="button" class="fu-procfold" data-do="procfold" data-side="${side}" aria-expanded="${cardState.open === side}" aria-label="${esc(tt(TX[side]))}">${cardState.open === side ? '▾' : '▸'}</button>`}<span class="fu-procad"><b class="fu-prochead">${esc(tt(TX[side]))}</b> <span class="fu-procicao">${esc(m.icao)}</span>${m.name ? ` <span class="fu-procname">${esc(m.name)}</span>` : ''}</span>${m.nodata ? '' : `<button type="button" class="fu-onmap" data-do="onmap" data-side="${side}" data-icao="${esc(m.icao)}">${esc(tt(TX.procOnMap))}</button>`}`;
+  const titleHtml = (side, m) => `${m.nodata ? '' : `<button type="button" class="fu-procfold" data-do="procfold" data-side="${side}" aria-expanded="${cardState.open === side}" aria-label="${esc(tt(TX[side]))}">${cardState.open === side ? '▾' : '▸'}</button>`}<span class="fu-procad"><b class="fu-prochead">${esc(tt(TX[side]))}</b> <span class="fu-procicao">${esc(m.icao)}</span>${m.name ? ` <span class="fu-procname">${esc(m.name)}</span>` : ''}</span><span class="fu-procsum" data-r="sum" data-procsum></span>${m.nodata ? '' : `<button type="button" class="fu-onmap" data-do="onmap" data-side="${side}" data-icao="${esc(m.icao)}" aria-label="${esc(tt(TX.procOnMap))}">${svg('map', { size: 20 })}<span class="fu-onmaptxt">${esc(tt(TX.procOnMap))}</span></button>`}`;
   /** Un bouton de lecture (même geste « Lire » et « Relire » : data-do procfetch, un seul chemin dans read) ; occupé tant que la lecture
    *  de ce terrain est en cours. */
   const readButton = (icao, text, again) => {
@@ -1143,7 +1150,7 @@ export function createProcedures(host) {
   const skeleton = (side, m, fields) => {
     const of = row => fields.filter(f => ROW_OF[f.k.split('-')[2]] === row),
       rows = m.nodata ? '' : `<div class="fu-prows">${rowHtml(side, 'rwy', TX.procRwy, of('rwy'))}${rowHtml(side, 'main', side === 'dep' ? TX.procSidRow : TX.procStarRow, of('main'))}${side === 'arr' ? rowHtml(side, 'app', TX.procApp, of('app')) + `<div class="fu-prow fu-pterrain" data-terrainrow><span class="fu-plab">${esc(tt(TX.procTerrain))}</span><span class="fu-pval" data-r="v-terrain" data-terrain></span></div>` : ''}</div>`;
-    return `<div class="fu-proc${cardState.open === side || m.nodata ? '' : ' fu-folded'}"${m.nodata ? ' data-nodata="1"' : ''} data-proc="${side}" data-icao="${esc(m.icao)}"><div class="fu-proctitle" data-r="title" data-do="procfold" data-side="${side}"></div><p class="fu-procsum" data-r="sum" data-procsum></p>${m.nodata ? '<div class="fu-procmeta f-muted" data-r="meta"></div>' : `${rows}<p class="fu-lnmline f-warn" data-r="lnm" data-lnmline hidden></p>${foldHtml({ cls: 'fu-procfoot', attrs: { 'data-procfoot': true }, title: tt(TX.procFoot), body: '<div class="fu-procmeta f-muted" data-r="meta"></div>' })}`}</div>`;
+    return `<div class="fu-proc${cardState.open === side || m.nodata ? '' : ' fu-folded'}"${m.nodata ? ' data-nodata="1"' : ''} data-proc="${side}" data-icao="${esc(m.icao)}"><div class="fu-proctitle" data-r="title" data-do="procfold" data-side="${side}"></div>${m.nodata ? '<div class="fu-procmeta f-muted" data-r="meta"></div>' : `${rows}<p class="fu-lnmline f-warn" data-r="lnm" data-lnmline hidden></p>${foldHtml({ cls: 'fu-procfoot', attrs: { 'data-procfoot': true }, title: tt(TX.procFoot), body: '<div class="fu-procmeta f-muted" data-r="meta"></div>' })}`}</div>`;
   };
   // l'ILS de la base pour une piste d'un terrain (SOG-0176) : clé « OACI|piste » → la fiche nettoyée, null (aucun), absente tant que la
   // réponse n'est pas venue (demandée une fois)
