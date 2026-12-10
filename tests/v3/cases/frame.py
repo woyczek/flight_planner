@@ -17914,3 +17914,34 @@ def a503(c):
     c.ok(lines() <= 3, lines(), 'this notification holds in three lines at most too')
     c.shot(f'A503_{c.width}_{c.lang}_carburant_et_notification_non_activee.png')
     c.check_errors()
+
+
+@case('A504', 'The pile of floating notes holds three at most on a screen, the others wait and are said in one chip « +n » at the end of the pile; a phone keeps ONE note at a time and no chip (SOG-0886): eleven notes at once, an error that takes the place of an information, a note closed that lets the next one in; the pile never covers the tab bar',
+      'A', langs4=True, designs=('standard',), screens=True, phone=True, night=False, tags=('frame',),
+      rule='SOG-0886 (the ergonomist, 10 Dec 2026): on a screen the notes stacked without limit (eleven refusals of L159 covered the button « Effacer » of Données); three are shown, the others wait (the queue of the phone, SOG-0131, bounded at eight) and a chip « +n » says how many; the phone does not change; the numbers are invented by the case')
+def a504(c):
+    lang = c.lang
+    phone = c.width <= 760
+    more = norm(tx('frame/lib/notes_more.js', 'more', lang))
+    c.open('fuel')
+    c.js("() => { for (let i = 1; i <= 11; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }) }")
+    n = lambda: c.count('#fNotes .f-note')
+    chip = lambda: c.js("(() => { const e = document.querySelector('#fNotes [data-more]'); return e ? [e.textContent, e.getAttribute('aria-label')] : null })()")
+    c.until("document.querySelectorAll('#fNotes .f-note').length >= 1", timeout=10000, what='the notes')
+    if phone:
+        c.eq([n(), chip()], [1, None], 'a phone shows ONE note at a time and no chip (unchanged)', what='phone')
+    else:
+        c.eq([n(), chip()], [3, ['+8', more.replace('{n}', '8')]], 'eleven notes at once: three shown, the eight others said in « +8 », with its words in the language of the screen', what='screen')
+    r = c.js("(() => { const b = document.getElementById('fNotes').getBoundingClientRect(), t = document.querySelector('.f-tabbar'), tb = t && t.getClientRects().length ? t.getBoundingClientRect() : null; return { top: b.top, bottom: b.bottom, h: innerHeight, tab: tb ? tb.top : null } })()")
+    c.ok(r['bottom'] <= (r['tab'] if r['tab'] else r['h']) + 1 and r['bottom'] - r['top'] < r['h'] * 0.45, r, 'the pile never covers the tab bar and stays under 45 % of the height of the window')
+    c.shot(f'A504_{c.width}_{c.lang}_pile_de_notes_plus_8.png')
+    # an error takes the place of an information: still the same number shown, one of them is the error
+    c.js("() => window.SogFrame.notify('Invented error', 'err', { key: 'inv-err' })")
+    c.until("!!document.querySelector('#fNotes .f-note[data-kind=err]')", timeout=5000, what='the error is shown')
+    c.eq(n(), 1 if phone else 3, 'an error takes the place of an information: the number shown does not grow', what='error')
+    # a note closed lets the next one in; the chip counts down
+    before = chip()
+    c.js("() => document.querySelector('#fNotes .f-note:not([data-kind=err]) [data-x]')?.click() || document.querySelector('#fNotes .f-note [data-x]').click()")
+    c.until("document.querySelectorAll('#fNotes .f-note').length === %d" % (1 if phone else 3), timeout=5000, what='the next note comes in')
+    c.ok(phone or (chip() and int(chip()[0][1:]) <= int(before[0][1:])), [before, chip()], 'the chip never counts up when a note is closed')
+    c.check_errors()
