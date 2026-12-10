@@ -270,7 +270,7 @@
     if (iv && L && (lvl > 1 || focus === 'ivao')) {
       const st = iv.status();
       return `<div class="f-card" data-card="ivao"><h2>${esc(t(T.ivao))}</h2><p class="f-muted">${esc(t(T.ivaoHint))}</p>
-        <p><b data-ivao-state="${st.connected ? 'on' : 'off'}">${esc(st.connected ? t(T.ivaoOn, { d: new Date(st.expires_at * 1000).toISOString().slice(0, 16).replace('T', ' ') + 'Z' }) : t(T.ivaoOff))}</b></p>
+        <p><b data-ivao-state="${st.connected ? 'on' : 'off'}">${esc(st.connected ? t(T.ivaoOn, { d: ((iso => `${FrameDayText(iso, t)} ${iso.slice(11, 16)}Z`)(new Date(st.expires_at * 1000).toISOString())) }) : t(T.ivaoOff))}</b></p>
         <p class="f-msg" data-msg></p><p data-ivao-app hidden><a href="#settings?card=ivaoapp">${esc(t(T.ivaoAppLink))}</a></p><div class="f-row"><button type="button" class="primary" data-act="ivaoConnect">${esc(t(st.connected ? T.ivaoAgain : T.ivaoConnect))}</button>${st.connected ? `<button type="button" data-act="ivaoOut">${esc(t(T.ivaoOut))}</button>` : ''}</div></div>`;
     }
     return '';

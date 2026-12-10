@@ -13,7 +13,7 @@ export const DAILY_MS = 864e5;
 export const KEY = 'sogFrame:tokenExpiry';
 const DATE = /^(\d{4})-(\d{2})-(\d{2})/;
 
-/** Les phrases (fr, en, de, es). {d} : la date AAAA-MM-JJ, {n} : un nombre de jours ou de jetons. */
+/** Les phrases (fr, en, de, es). {d} : la date dans l'écriture de la langue (02/12/2026), {n} : un nombre de jours ou de jetons. */
 export const TX = {
   inDays: ['dans {n} jours', 'in {n} days', 'in {n} Tagen', 'en {n} días'],
   inDay: ['dans 1 jour', 'in 1 day', 'in 1 Tag', 'en 1 día'],
@@ -223,9 +223,9 @@ export function lines(cache, now = Date.now(), pilots = true, github = false) {
       n: own.days
     }),
     text: t => own.level === 'expired' ? t(TX.ownExpired, {
-      d: own.date
+      d: FrameDayText(own.date, t)
     }) + (cache.own.declared === 'date' ? t(TX.declared) : '') : t(TX.ownSoon, {
-      d: own.date,
+      d: FrameDayText(own.date, t),
       w: t(...whenRow(own))
     }) + (cache.own.declared === 'date' ? t(TX.declared) : '')
   });

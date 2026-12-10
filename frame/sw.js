@@ -25,7 +25,7 @@ const CACHE = 'sog-frame-v1',
     'aerodb/pelican.js', 'aerodb/basulm.js', 'aerodb/ground.js',
     // aerodb/lnmperf.js et aerodb/aar.js : chargés par aerodb à leur première demande, gardés alors (pas à l'installation)
     'settings/admin_links.js', 'settings/config.js', 'settings/join.js', 'lib/qr.js', 'lib/clipboard.js', 'lib/token_expiry.js',
-    'lib/conflicts_screen.js', 'lib/long_tasks.js', 'lib/module_files.js', 'lib/page_wait.js', 'lib/ask_body.js',
+    'lib/conflicts_screen.js', 'lib/long_tasks.js', 'lib/module_files.js', 'lib/page_wait.js', 'lib/ask_body.js', 'lib/day_text.js',
     'settings/kit.js',
     'settings/launcher.js',
     'settings/access.js', 'settings/diagnostic.js', 'settings/admin.js', 'settings/groups.js', 'settings/cards.js', 'settings/actions.js',

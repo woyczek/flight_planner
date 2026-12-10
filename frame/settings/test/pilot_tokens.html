@@ -27,6 +27,7 @@
 <h1 style="font-size:16px">pilot_tokens.js — bench</h1>
 <pre id="out"></pre>
 <div id="view"></div>
+<script src="../../lib/day_text.js?v=0"></script>
 <script src="../kit.js?v=0"></script>
 <script src="../pilot_tokens.js?v=0"></script>
 <script>
@@ -41,7 +42,8 @@
     // des dates RELATIVES à aujourd'hui : un cas n'a pas de date de péremption (SOG-0451) ; FAR (200 jours) et FAR2 (365 jours) : loin de toute alerte (J-5)
     const plus = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10),
       FAR = plus(200),
-      FAR2 = plus(365);
+      FAR2 = plus(365),
+      fr = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`; // la date telle que l'écran la dit (frame/lib/day_text.js)
     const t = (row, v = {}) => String(row[0]).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
     try {
       const S = window.SogScreens['pilot-tokens'],
@@ -198,7 +200,7 @@
       const r1 = view.querySelector('[data-admin-result]');
       ck('Tester : compte, rôle, portées, expiration, et qu’il peut créer les jetons', r1?.dataset.adminResult === 'ok' && /chef/.test(
           r1
-          .textContent) && /Maintainer/.test(r1.textContent) && /api/.test(r1.textContent) && r1.textContent.includes(FAR), r1
+          .textContent) && /Maintainer/.test(r1.textContent) && /api/.test(r1.textContent) && r1.textContent.includes(fr(FAR)), r1
         ?.textContent);
       admin = {
         ...admin,
@@ -288,7 +290,7 @@
         .querySelector(
           'input[data-token-value][readonly]') && card.querySelector('[data-act=copy]') &&
         /Copiez-le maintenant : il ne sera plus affiché/
-        .test(card.textContent) && card.textContent.includes(FAR2) && /Réglages › Accès aux données, avec l’adresse du projet/
+        .test(card.textContent) && card.textContent.includes(fr(FAR2)) && /Réglages › Accès aux données, avec l’adresse du projet/
         .test(card
           .textContent) && card.querySelector('a[data-tokens-message]')?.getAttribute('href') ===
         '#settings?card=admin&panel=addPilot',
@@ -302,7 +304,8 @@
       const fresh = view.querySelector('[data-token-fresh]');
       ck('la ligne du nouveau : le trigramme d’abord, créé le, l’expiration, « créé à l’instant » — jamais « jamais utilisé »', !!
         fresh &&
-        new RegExp('^ABC\\s+créé le 2026-11-01 · expire le ' + FAR2 + ' · dans \\d+ jours? · créé à l’instant').test(fresh.textContent
+        new RegExp('^ABC\\s+créé le 01/11/2026 · expire le ' + fr(FAR2) + ' · dans \\d+ jours? · créé à l’instant').test(fresh
+          .textContent
           .trim().replace(
             /\s+/g, ' ')) && !
         /jamais utilisé/.test(fresh.textContent), fresh?.textContent.trim().replace(/\s+/g, ' '));
@@ -459,7 +462,7 @@
       await tick(80);
       const state = view.querySelector('[data-admintoken] summary [data-admin-state]')?.textContent || '';
       ck('jeton posé : le titre du bloc le dit (posé le, hôte, projet, testé à), le champ reste vide',
-        /^posé le 2026-11-01 · gitlab\.com · acme\/data · testé à \d\d/
+        /^posé le 01\/11\/2026 · gitlab\.com · acme\/data · testé à \d\d/
         .test(state) && view.querySelector('[data-f=atok]').value === '' && /Compte chef/.test(view.querySelector('[data-admin-msg]')
           ?.textContent || ''), state);
       admin = {
@@ -543,16 +546,17 @@
         ex = id => li(id)?.querySelector('.f-exp'),
         lvl = id => li(id)?.dataset.expiry || '';
       ck('l’expiration lointaine : la date et « dans 400 jours », aucune couleur',
-        /expire le \d{4}-\d\d-\d\d · dans 40\d jours/.test(ex(31)?.textContent || '') && !ex(31).dataset.level && lvl(31) === '', ex(
+        /expire le \d\d\/\d\d\/\d{4} · dans 40\d jours/.test(ex(31)?.textContent || '') && !ex(31).dataset.level && lvl(31) === '',
+        ex(
           31)?.textContent);
       // SOG-0362 (15 nov.) : rien avant J-5 (le jeton à 400 jours : la date et « dans 400 jours », aucune couleur) ; jaune de J-5 à J-2 ; rouge la veille
-      ck('de J-5 à J-2 : « expire le … · dans 4 jours » en jaune (niveau soon)', /expire le \d{4}-\d\d-\d\d · dans 4 jours/.test(
+      ck('de J-5 à J-2 : « expire le … · dans 4 jours » en jaune (niveau soon)', /expire le \d\d\/\d\d\/\d{4} · dans 4 jours/.test(
           ex(32)?.textContent || '') &&
         ex(32).dataset.level === 'soon' && lvl(32) === 'soon', ex(32)?.textContent);
       ck('la veille (J-1) : « dans 1 jour » en rouge (niveau urgent)', ex(33)?.dataset.level === 'urgent' && lvl(33) === 'urgent' &&
         /dans 1 jour$/
         .test(ex(33).textContent), ex(33)?.textContent);
-      ck('un jeton expiré, non révoqué : « a expiré le … » en rouge (niveau expired)', /^a expiré le \d{4}-\d\d-\d\d$/.test(ex(34)
+      ck('un jeton expiré, non révoqué : « a expiré le … » en rouge (niveau expired)', /^a expiré le \d\d\/\d\d\/\d{4}$/.test(ex(34)
         ?.textContent || '') && lvl(34) === 'expired', ex(34)?.textContent);
       ck('un jeton révoqué garde sa date sans couleur ; un jeton sans expiration n’en dit pas',
         !!ex(35) && !ex(35).dataset.level && lvl(35) === '' && !li(36).querySelector('.f-exp'), ex(35)?.outerHTML);

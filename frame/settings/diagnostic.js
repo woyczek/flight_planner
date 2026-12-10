@@ -231,7 +231,7 @@
     const v = c.version?.() || null,
       web = /^https:\/\/[\w.-]+\/[\w./-]+$/.test(v?.web || '') ? v.web : '',
       issues = web ? `${web}/${window.SogConfig?.providerOf?.(`${web}.git`).provider === 'github' ? 'issues/new' : '-/issues/new'}` : '',
-      ver = v?.version ? `<b data-version>${esc(v.date ? t(T.aboutVersion, { v: v.version, d: v.date }) : t(T.aboutVersionNoDate, { v: v.version }))}</b>` : '',
+      ver = v?.version ? `<b data-version>${esc(v.date ? t(T.aboutVersion, { v: v.version, d: FrameDayText(v.date, t) }) : t(T.aboutVersionNoDate, { v: v.version }))}</b>` : '',
       code = web ? `<p><a href="${esc(web)}" target="_blank" rel="noopener" data-code>${esc(t(T.aboutCode))}</a> · <a href="${esc(issues)}" target="_blank" rel="noopener" data-report>${esc(t(T.aboutReport))}</a></p>` : '';
     const prof = c.profiler?.(),
       profile = !prof ? '' : `<p class="f-row" data-profiler><label><input type="checkbox" data-act="profiler"${prof.state === 'unavailable' ? ' disabled' : ''}${prof.state === 'off' ? '' : prof.state === 'unavailable' ? '' : ' checked'}> ${esc(t(T.profLabel))}</label></p><p class="f-muted" data-profiler-hint>${esc(t(prof.state === 'unavailable' ? T.profUnavailable : T.profHint))}</p>`;

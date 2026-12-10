@@ -696,7 +696,7 @@
     const TE = window.SogSettingsKit.expiry?.(),
       own = TE ? TE.readCache().own : null,
       gone = own && TE.stateOf(own.expiresAt)?.level === 'expired' ? TE.stateOf(own.expiresAt) : null,
-      banner = gone ? `<p class="f-warn" data-token-expired role="alert"><b>${esc(t(TE.TX.shortExpired))}</b> ${esc(t(TE.TX.ownExpired, { d: gone.date }))}</p>` : '';
+      banner = gone ? `<p class="f-warn" data-token-expired role="alert"><b>${esc(t(TE.TX.shortExpired))}</b> ${esc(t(TE.TX.ownExpired, { d: FrameDayText(gone.date, t) }))}</p>` : '';
     reconcile(view, one ? `<h1>${esc(t(T.title))}</h1><p><a class="f-btn" href="#settings" data-settings-back>${esc(t(T.backToList))}</a></p>${one}` :
       `<h1>${esc(t(T.title))}</h1>${banner}<p class="f-muted">${esc(t(T.intro))}</p>${P.groups.arrange(all, t, lvl)}`);
     P.groups.wireGroups(view);
