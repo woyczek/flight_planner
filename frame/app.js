@@ -1707,6 +1707,8 @@
       .slice(0, -7)));
   /** Appel du cadre à une route du lanceur : { status, body } ou null (ni lanceur ni réponse) ; jamais d'exception. */
   const launcherRequest = (route, opts) => launcherClient()?.request(route, opts) ?? Promise.resolve(null);
+  /** Les travaux du lanceur de ce poste (la route regen/job, sous l'identité du pilote) : null sans lanceur ou depuis un appareil appairé (la feuille de route, la ligne « Sur le poste » des Réglages). */
+  const launcherJobs = () => LC?.jobsFor(launcherClient(), launcherHere, identity.trigram) ?? null;
   let airlineP = Promise.resolve(); // première lecture de la compagnie, en cours au démarrage
   /** ctx.placeholder(el, height) : réserve la place d'un bloc dont le contenu arrive après le premier rendu (V3_SPECIFICATION § 7.1
    *  règle 22, SOG-0132) : el garde au moins height (nombre de pixels, ou « 8rem », « 120px », « 30vh ») dès maintenant et montre un « … »
@@ -3747,7 +3749,7 @@
     conflicts: ['lib/conflicts_screen.js?v=0'],
     settings: ['settings/admin_links.js?v=0', 'settings/config.js?v=0', 'settings/join.js?v=0', 'lib/qr.js?v=0',
       'settings/kit.js?v=0', 'settings/launcher.js?v=0', 'settings/sync_summary.js?v=0', 'settings/access.js?v=0',
-      'settings/diagnostic.js?v=0',
+      'settings/diagnostic.js?v=0', 'settings/space.js?v=0',
       'settings/admin.js?v=0', 'settings/groups.js?v=0', 'settings/cards.js?v=0', 'settings/actions.js?v=0',
       'settings/settings.js?v=0'
     ]
@@ -5402,11 +5404,7 @@
     modal, // SOG-0689 : la fenêtre du cadre, pour l'image d'un signalement en grand
     unsentRow: r => void(unsentRow = r) || paintStatus(), // SOG-0717 : Signaler dit ce qui attend, le bloc d'état le montre
     // le lanceur du poste pour la feuille de route (roadmap/priorities, regen/job) ; null sans lanceur ou sur un appareil appairé
-    launcher: () => (launcherHere && !launcherHere.lan ? launcherClient()?.forModule({
-      routes: ['regen/job']
-    }, {
-      author: () => identity.trigram || ''
-    }) : null) || null,
+    launcher: launcherJobs,
     // Signaler (SOG-0316) : de quoi noter d'où l'on vient et laisser un signalement de pilote dans le dépôt de données
     from: () => current?.id || '',
     fromLabel: id => t((APP.modules || []).find(x => x.id === (id || current?.id))?.label ||
@@ -5478,6 +5476,7 @@
       usages: () => usages,
       launcher: () => launcherHere,
       launcherRequest, // routes du lanceur (kit.js, setup) : par le client du cadre (INTEGRATION § 15)
+      jobs: launcherJobs,
       transport: () => configured,
       aerodb: () => aerodb,
       syncNow,

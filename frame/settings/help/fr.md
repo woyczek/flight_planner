@@ -65,7 +65,7 @@ seule copie. Elle est offerte à tous les niveaux quand aucun échange n’est c
 **Repartir de zéro.** Quand quelque chose semble bizarre, « Repartir de zéro sur cet appareil » (groupe « Appareil », et une ligne du bloc « État » y mène) vide les copies des fichiers du dépôt que l'appareil sait relire, puis les relit. Il dit les chiffres avant, ne pose qu'une question, envoie d'abord ce qui attend. Jamais vos envois en attente, votre profil (trigramme, accès), vos réglages, vos brouillons ni vos documents. Sans réseau, ou si le dépôt ne répond pas, rien n'est vidé : l'appareil garderait ses bases jusqu'au retour du réseau.
 
 **Les données hors ligne.** Chaque zone publiée a sa ligne : son état sur cet appareil, son cycle et sa taille.
-« Garder hors ligne » la télécharge entière (de préférence en Wi-Fi) ; « Libérer » rend la place.
+« Garder hors ligne » la télécharge entière (de préférence en Wi-Fi) ; « Libérer » rend la place. Avec le lanceur, une ligne « Sur le poste (lanceur) » dit ce que pèsent les données locales du poste, dont les cartes que le lanceur garde ; elle se lit seulement, et n'existe pas sans lanceur. Les tailles s'écrivent partout dans les mêmes unités (Kio, Mio, Gio).
 
 ## La clé météo
 

@@ -84,7 +84,7 @@
     c.notify(window.SogSettingsKit.agreeT(c.t)(T.exported, {
       d: d.counts.docs,
       p: d.counts.pending,
-      k: bytes(d.counts.bytes, c.t)
+      k: bytes(d.counts.bytes, c.t, c.lang)
     }), 'ok');
   }
   /** Reprend une sauvegarde (FrameData.load) : fusion par défaut (rien d'ici n'est perdu), remplacement sur demande,

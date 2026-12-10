@@ -13,7 +13,7 @@ in [SPEC.md](SPEC.md).
   `settings/launcher.js` (the launcher's cards: workstation access, keys, local network, data/ remote),
   `settings/sync_summary.js` (`SogSyncSummary`: the Synchronisation card as the sync summary, and the read the modules' « not synchronised » mark can reuse),
   `settings/access.js` (access and transport without a launcher, synchronisation), `settings/diagnostic.js` (about and
-  diagnostics), `settings/admin.js` (Administration card, publication edge, pilot configuration), `settings/groups.js`
+  diagnostics), `settings/space.js` (the line « On this workstation (launcher) » of Offline data; `size` of the kit writes every size), `settings/admin.js` (Administration card, publication edge, pilot configuration), `settings/groups.js`
   (the arrangement of the screen: flat at Discovery, groups above, SPEC § 1), `settings/cards.js` (the device's cards,
   one builder each, drawing only) and `settings/actions.js` (the gestures: clicks, field listeners, backup, configuration
   file) — each fills `SogSettingsParts.<name>` — and last `settings/settings.js` (`SogSettings`, the screen: it reads the
