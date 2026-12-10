@@ -4215,3 +4215,7 @@ Case D366 (1280; invented):
   a note (D406). `opened` (the keys new since the previous successful reading of their network) is computed by the watcher.
 - Securisation: closed fields only in a note's text; `atcParse` never throws and checks types and bounds (5000 entries per list, a
   call sign of 16 signs at most and of the known form, the frequency inside 118–137 MHz or nothing).
+- Securisation's yes on c0dbc697f8 came with two remarks, fixed on top (case D411, red on c0dbc697f8): a perimeter asked while AeroDB
+  answers « not ready » (`ok` false) or fails is never kept — neither in the frame's cache nor in the Map's `S.atcPer` — and is asked
+  again at the next reading (kept for life, it silenced the layer for that controller); `announceOf(null)` and `entryOf(fix, parts, null)`
+  no longer throw (a default for undefined only did not cover null).
