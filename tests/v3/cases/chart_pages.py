@@ -3585,6 +3585,11 @@ def k1613(c):
             c.eq(T.review_state(d.root)['since'], None, 'more base files saved than the bound: no number (never a guess)', what='since bound')
         finally:
             T.MAX_SINCE = was
+        spent, A.Budget = A.Budget, lambda: spent(1)      # Sécurisation, 10 Dec: the budget of bytes used up while the files are read: no number either, never a count that is too low
+        try:
+            c.eq(T.review_state(d.root)['since'], None, 'the budget of bytes is used up before the base files are read: no number (never a count that is too low)', what='since budget')
+        finally:
+            A.Budget = spent
         c.eq(T.build(d.root)['ok'], True, 'the next build (« Lire les cartes »)', what='rebuilt')
         got = T.review_state(d.root)
         c.eq((got['outdated'], got['since'], got['reviewed'], got['stale'], got['notYet']), (False, 0, 4, 2, 1), 'after it: nothing newer, the counts follow the batch (LFCC and LFHH reviewed now)', what='after build')

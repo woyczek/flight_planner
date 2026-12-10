@@ -576,6 +576,8 @@ def _reviewed_since(root, doc, cancelled):
             try:
                 baf = A._review_file(base, 'base', icao, A.MAX_BASE, budget)
             except (A.Refused, OSError, KeyError, TypeError, ValueError):
+                if budget.left < 0:      # the budget of bytes is used up: the files not read are not « not reviewed », the count would be too low: no number (Sécurisation, 10 Dec)
+                    return None
                 continue
             n += any(c['reviewed'] for c in _census(baf).values())
         return n
