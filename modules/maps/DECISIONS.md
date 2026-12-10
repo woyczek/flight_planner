@@ -4204,3 +4204,14 @@ Case D366 (1280; invented):
   any fallback).
 - **The choice (a)** (the ergonomist, 10 Dec): the warning lives with the Map; the Map closed, nothing is said — written in the help.
   Lot 2: a watcher of the frame, only during a started flight AND with the ATC layer on (V3 Frame, read by Security).
+
+## 10 December 2026 — one entry calculation for the Map and the frame's watcher (SOG-0381 lot 2, step 1; case D410)
+
+- Lot 2 (the ergonomist's choice (a), then V3 Frame): a watcher of the frame warns when the Map is not mounted. So that there is ONE
+  calculation, the Map's `atc_zone.js` and its feed parser move to `frame/lib/airspace_entry.js` (a frame module cannot import a module
+  of the Map); the Map imports it. The split agreed with V3 Frame: this file (Features SOG), then `frame/lib/atc_watch.js` (V3 Frame:
+  the one reader of the feeds, `ctx.atc`, the shared « already said » memory), then the Map adopts `ctx.atc` (Features SOG).
+- `announceOf` returns ANNOUNCEMENTS only (`'open'`, then `'soon'` by distance): being inside is said by the follow-up line, never by
+  a note (D406). `opened` (the keys new since the previous successful reading of their network) is computed by the watcher.
+- Securisation: closed fields only in a note's text; `atcParse` never throws and checks types and bounds (5000 entries per list, a
+  call sign of 16 signs at most and of the known form, the frequency inside 118–137 MHz or nothing).

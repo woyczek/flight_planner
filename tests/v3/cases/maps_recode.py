@@ -15226,3 +15226,46 @@ def d_atc_above(c):
     c.eq([st['in'], st['soon'], st['short'], st['notes']], [None, None, None, []], 'nothing above the family', what='lines and notes')
     c.check_errors()
 
+
+_ENTRY410 = """async ([tma]) => { const E = await import('/frame/lib/airspace_entry.js'), out = {};
+  const read = (t, top) => { const s = String(t || ''); let m = /^FL(\\d+)$/.exec(s); if (m) return { ft: +m[1] * 100, ok: true };
+    m = /^(\\d+) FT$/.exec(s); return m ? { ft: +m[1], ok: true } : { ok: false } };
+  let calls = 0;
+  const P = { limitRead: read, perimeterOf: async icao => (calls++, icao === 'ZZEX' ? { ok: true, ctr: null, tma: { family: 'EXEMPLE', parts: tma } } : { ok: true, ctr: null, tma: null }),
+              firOfCentre: async () => ({ ok: false }) };
+  const t = (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? '');
+  const items = E.atcParse({ clients: { atcs: [{ callsign: 'ZZEX_APP', atcSession: { frequency: 120.5 } }, { callsign: 'zzzz_twr', atcSession: { frequency: 999 } },
+      { callsign: '<b>X</b>_APP', atcSession: { frequency: 120 } }, { callsign: 42 }, null] } }, { controllers: 'pas une liste', atis: [{ callsign: 'ZZEX_ATIS', frequency: '127.255', text_atis: ['<i>libre</i>'] }] });
+  out.parse = items.map(c => [c.net, c.callsign, c.kind, c.freq]);
+  out.odd = E.atcParse(null, undefined).length + E.atcParse({ clients: { atcs: { length: 5 } } }, 7).length;
+  const soon = { lat: 46.93, lon: -1.43, altFt: 4500, gsKt: 150, trackDeg: 140 }, inn = { ...soon, lat: 46.80, lon: -1.20 },
+    pick = a => a.map(x => [x.key, x.state, x.text, x.view]);
+  out.soon = pick(await E.announceOf({ fix: soon, items, opened: new Set(), perimeter: P, t }));
+  out.inn = pick(await E.announceOf({ fix: inn, items, opened: new Set(), perimeter: P, t }));
+  out.open = pick(await E.announceOf({ fix: inn, items, opened: new Set(['atc:ivao:ZZEX_APP']), perimeter: P, t }));
+  out.above = pick(await E.announceOf({ fix: { ...soon, altFt: 9000 }, items, opened: new Set(), perimeter: P, t }));
+  out.calls = calls;
+  out.broken = (await E.announceOf({ fix: soon, items, perimeter: { perimeterOf: () => { throw new Error('base') } }, t })).length;
+  out.empty = (await E.announceOf({})).length + (await E.announceOf()).length;
+  return out }"""
+
+
+@case('D410', 'Online controller, the ONE entry calculation of the frame (frame/lib/airspace_entry.js, read by the Map and by the frame\'s watcher): the feeds are read into closed fields only, « Bientôt » and « vient d’ouvrir » are announced, « Dans » and an altitude outside are not, a broken base gives nothing', 'D',
+      tags=('maps',), screens=False, designs=('standard',),
+      rule='SOG-0381 lot 2 (V3 Frame and Features, 10 Dec: one calculation for the Map and the watcher; Securisation: the note text writes closed fields only, atcParse never throws)')
+def d_atc_entry_lib(c):
+    _atc381(c, (46.93, -1.43), read=False)
+    r = c.js(_ENTRY410, [_TMA381])
+    c.eq(r['parse'], [['ivao', 'ZZEX_APP', 'APP', '120.500'], ['ivao', 'ZZZZ_TWR', 'TWR', ''], ['vatsim', 'ZZEX_ATIS', 'ATIS', '127.255']],
+         'the feeds: a known call sign only, the frequency inside the aviation band or nothing, no free field', what='parse')
+    c.eq(r['odd'], 0, 'feeds of an unexpected shape give nothing, without an error', what='odd feeds')
+    view = [-1.4, 46.48, -0.8, 46.88]
+    c.eq(r['soon'], [['atc:ivao:ZZEX_APP', 'soon', f'ZZEX_APP 120.500 (IVAO)\u202f: entrée dans 2{_NB}min.', view]], '2 min before TMA EXEMPLE 3', what='soon')
+    c.eq(r['inn'], [], 'inside: nothing to announce (the follow-up line says it)', what='inside')
+    c.eq(r['open'], [['atc:ivao:ZZEX_APP', 'open', 'ZZEX_APP 120.500 (IVAO) vient d\u2019ouvrir\u202f: vous êtes dans son espace.', view]], 'the controller opens while the flight is inside',
+         what='open')
+    c.eq(r['above'], [], 'at 9000 ft, above the family: nothing', what='above')
+    c.eq(r['calls'], 2, 'the base is asked once per aerodrome and position', what='calls')
+    c.eq([r['broken'], r['empty']], [0, 0], 'a base that fails, or no input: nothing, without an error', what='broken')
+    c.check_errors()
+

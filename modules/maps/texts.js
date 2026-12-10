@@ -373,20 +373,11 @@ export const TX = {
   atcMore: ['+ {n} autre(s)', '+ {n} more', '+ {n} weitere', '+ {n} más'],
   atcTitle: ['{a} : contrôleurs en ligne', '{a}: online controllers', '{a}: Lotsen online', '{a}: controladores en línea'],
   // SOG-0381 lot 1 (la maquette 0d333bc5e validée par l'ergonome le 10/12/2026) : le périmètre tenu, l'entrée qui vient ; {t} est insécable (« 2 min », « 5 NM »)
-  atcCall: ['{cs} {f} ({n})', '{cs} {f} ({n})', '{cs} {f} ({n})', '{cs} {f} ({n})'],
   atcSoon: ['Bientôt : {c} · {t}', 'Soon: {c} · {t}', 'Bald: {c} · {t}', 'Pronto: {c} · {t}'],
   atcIn: ['Dans : {c}', 'Inside: {c}', 'Im Bereich: {c}', 'Dentro: {c}'],
-  atcNoteSoon: ['{c} : entrée dans {t}.', '{c}: entering in {t}.', '{c}: Einflug in {t}.', '{c}: entrada en {t}.'],
-  atcNoteOpen: ['{c} vient d’ouvrir : vous êtes dans son espace.', '{c} has just opened: you are in its airspace.',
-    '{c} hat gerade geöffnet: Sie sind in seinem Luftraum.', '{c} acaba de abrir: está en su espacio.'
-  ],
   atcNoPerimeter: ['Périmètre non connu de la base.', 'Perimeter not known to the database.', 'Bereich der Datenbank nicht bekannt.',
     'Perímetro no conocido en la base.'
   ],
-  atcNet: {
-    ivao: ['IVAO', 'IVAO', 'IVAO', 'IVAO'],
-    vatsim: ['VATSIM', 'VATSIM', 'VATSIM', 'VATSIM']
-  },
   natValid: ['Routes NAT : valides jusqu’au {d}.', 'NAT tracks: valid until {d}.', 'NAT-Tracks: gültig bis {d}.',
     'Rutas NAT: válidas hasta el {d}.'
   ],

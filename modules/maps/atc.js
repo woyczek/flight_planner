@@ -17,10 +17,19 @@ import {
   layersNow
 } from './layers.js';
 import {
+  TX as ATX,
+  atcParse,
+  perimeterFor,
   entryOf,
   ringsOf,
-  inside
-} from './atc_zone.js'; // SOG-0381 lot 1 : l'entrée qui vient (le périmètre est celui d'AeroDB)
+  inside,
+  callOf,
+  whenOf,
+  viewOf
+} from '../../frame/lib/airspace_entry.js'; // SOG-0381 : UN calcul d'entrée, lu aussi par le veilleur du cadre (lot 2)
+export {
+  atcParse
+};
 
 const IVAO = 'https://api.ivao.aero/v2/tracker/whazzup',
   VATSIM = 'https://data.vatsim.net/v3/vatsim-data.json',
@@ -37,27 +46,7 @@ const IVAO = 'https://api.ivao.aero/v2/tracker/whazzup',
     APP: 'A',
     DEP: 'A',
     ATIS: 'i'
-  },
-  CALL =
-  /^([A-Z]{4})(?:_[A-Z0-9]{1,3})?_(DEL|GND|TWR|APP|DEP|ATIS|CTR)$/; // SOG-0381 : CTR, un centre (sa FIR) : sans pastille, sans terrain
-/** Les contrôleurs des deux flux, à plat : [{ net, callsign, icao, kind, freq }] ; ce qui n'a pas la forme d'un indicatif de terrain est écarté. */
-export function atcParse(ivao, vatsim) {
-  const out = [],
-    add = (net, callsign, freq) => {
-      const m = CALL.exec(String(callsign || '').toUpperCase());
-      if (m) out.push({
-        net,
-        callsign: String(callsign).toUpperCase(),
-        icao: m[1],
-        kind: m[2],
-        freq: Number.isFinite(+freq) && +freq > 0 ? (+freq).toFixed(3) : ''
-      });
-    };
-  for (const a of ivao?.clients?.atcs || []) add('ivao', a?.callsign, a?.atcSession?.frequency ?? a?.frequency);
-  for (const a of vatsim?.controllers || []) add('vatsim', a?.callsign, a?.frequency);
-  for (const a of vatsim?.atis || []) add('vatsim', a?.callsign, a?.frequency);
-  return out;
-}
+  };
 /** Un flux par ctx.net ; null s'il ne vient pas (hors ligne, relais absent, erreur). */
 async function get(url) {
   try {
@@ -187,7 +176,7 @@ const RANK = {
 export function atcRows(items) {
   const rows = [...items].sort((a, b) => (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9) || (a.kind === 'DEP') - (b.kind === 'DEP') || a.callsign
     .localeCompare(b.callsign) || a.net.localeCompare(b.net)).map(c =>
-    `${c.callsign.replace(/^[A-Z]{4}_/, '')}${c.freq ? ` ${c.freq}` : ''} · ${tt(TX.atcNet[c.net])}`);
+    `${c.callsign.replace(/^[A-Z]{4}_/, '')}${c.freq ? ` ${c.freq}` : ''} · ${tt(ATX.net[c.net])}`);
   return rows.length > MAX_ROWS ? [...rows.slice(0, MAX_ROWS), tt(TX.atcMore, {
     n: rows.length - MAX_ROWS
   })] : rows;
@@ -206,7 +195,7 @@ export function atcAt(x, y) {
 
 // ---------------------------------------------------------------- SOG-0381 lot 1 : le périmètre tenu, l'entrée qui vient
 // (la maquette 0d333bc5e, validée par l'ergonome le 10/12/2026, et ses cinq retouches). Le périmètre d'un contrôleur est lu dans AeroDB
-// (atc_zone.js, la règle du lot 1) une fois par terrain et par position ; la bande est tracée sur le CONTOUR EXTÉRIEUR de la famille
+// (frame/lib/airspace_entry.js) une fois par terrain et par position ; la bande est tracée sur le CONTOUR EXTÉRIEUR de la famille
 // seulement (les limites entre parties restent le trait fin des espaces), ~10 px vers l'intérieur, sous les objets de la carte ; la
 // position du vol démarré dit « Dans » ou « Bientôt » (2 min ou 5 NM, à l'altitude du moment) ; une note par contrôleur. Tout vit avec
 // la Carte (le choix (a) de l'ergonome) : la Carte fermée, rien n'est calculé ni dit.
@@ -224,15 +213,10 @@ const LINE_H = 15,
   };
 /** La clé du périmètre d'un contrôleur : le terrain (ou la FIR) et la position (DEP tenu comme APP). */
 const perKey = c => `${c.icao}:${c.kind === 'DEP' ? 'APP' : c.kind}`;
-/** L'indicatif, sa fréquence et son réseau : « ZZEX_APP 120.500 (IVAO) » (indicatif et fréquence d'un réseau tiers : du texte). */
-export const atcCall = c => tt(TX.atcCall, {
-  cs: c.callsign,
-  f: c.freq || '',
-  n: tt(TX.atcNet[c.net])
-}).replace(/\s+\(/, ' (').replace(/ {2,}/g, ' ');
+/** L'indicatif, sa fréquence et son réseau : « ZZEX_APP 120.500 (IVAO) » (l'écrivain du cadre, des champs fermés seulement). */
+export const atcCall = c => callOf(c, tt);
 /** Le temps ou la distance d'une entrée, insécables (l'ergonome, retouche 1) : « 2 min », « < 1 min », sinon « 5 NM ». */
-export const atcWhen = e => Number.isFinite(e?.min) ? (e.min < 1 ? '<\u00a01\u00a0min' : `${Math.round(e.min)}\u00a0min`) :
-  `${Math.max(1, Math.round(+e?.nm || 0))}\u00a0NM`;
+export const atcWhen = whenOf;
 
 /** Les côtés EXTÉRIEURS d'une famille (géographiques, une fois par famille) : un morceau de côté est extérieur quand l'un de ses deux
  *  flancs n'est dans aucune partie ; une limite entre deux parties (ses deux flancs dans la famille) n'en est pas. [[[lat, lon]…]…] */
@@ -287,18 +271,8 @@ export function atcPerimeters() {
     per.set(k, null); // en lecture
     const me = S;
     (async () => {
-      const P = await A.perimeter();
-      let x = null;
-      if (c.kind === 'CTR') {
-        const f = await P.firOfCentre(c.callsign);
-        x = f?.ok && f.fir ? {
-          family: f.code,
-          parts: [f.fir]
-        } : null;
-      } else {
-        const r = await P.perimeterOf(c.icao);
-        x = r?.ok ? (c.kind === 'TWR' ? r.ctr : r.tma) : null;
-      }
+      const P = S.atcP = await A.perimeter(),
+        x = await perimeterFor(P, c); // le périmètre d'AeroDB, par l'écrivain commun
       return x?.parts?.length ? {
         family: x.family,
         parts: x.parts,
@@ -337,7 +311,9 @@ export function atcEval(fix) {
   for (const c of S.atc.list) {
     const r = perOf(c);
     if (!r) continue;
-    const e = entryOf(fix, r.parts);
+    const e = entryOf(fix, r.parts, {
+      read: S.atcP?.limitRead // le lecteur de limites d'AeroDB ; sans lui, celui de la Carte
+    });
     if (e?.state === 'in') ins.push({
       c,
       part: e.part,
@@ -364,7 +340,7 @@ export function atcEval(fix) {
   for (const x of soons)
     if (!told.has(key(x.c, 'soon'))) {
       told.add(key(x.c, 'soon'));
-      note(tt(TX.atcNoteSoon, {
+      note(tt(ATX.noteSoon, {
         c: atcCall(x.c),
         t: atcWhen(x)
       }), x);
@@ -372,7 +348,7 @@ export function atcEval(fix) {
   for (const x of ins)
     if (S.atcOpened?.has(`${x.c.net}:${x.c.callsign}`) && !told.has(key(x.c, 'open'))) {
       told.add(key(x.c, 'open'));
-      note(tt(TX.atcNoteOpen, {
+      note(tt(ATX.noteOpen, {
         c: atcCall(x.c)
       }), x);
     }
@@ -383,17 +359,10 @@ export function atcEval(fix) {
 }
 /** Montre l'espace d'un périmètre : la carte cadre sa famille. */
 function atcShow(r) {
-  if (!S?.map || !r?.parts) return;
-  let w = 180,
-    s = 90,
-    e = -180,
-    n = -90;
-  for (const a of r.parts)
-    for (const ring of ringsOf(a))
-      for (const [la, lo] of ring) w = Math.min(w, lo), e = Math.max(e, lo), s = Math.min(s, la), n = Math.max(n, la);
-  if (w < e && s < n) S.map.fitBounds([
-    [w, s],
-    [e, n]
+  const v = S?.map && viewOf(r?.parts);
+  if (v) S.map.fitBounds([
+    [v[0], v[1]],
+    [v[2], v[3]]
   ], {
     padding: 40,
     duration: 0
@@ -447,7 +416,7 @@ export function drawAtcLabels(ctx, toC) {
   for (const c of S.atc?.list || []) {
     const r = perOf(c);
     if (!r) continue;
-    const who = `${c.callsign}${c.freq ? ` ${c.freq}` : ''} · ${tt(TX.atcNet[c.net])}`;
+    const who = `${c.callsign}${c.freq ? ` ${c.freq}` : ''} · ${tt(ATX.net[c.net])}`;
     for (const a of r.parts) {
       const h = hits.find(z => same(z.a, a)),
         f = focus.find(x => x.c === c && x.part === a);
