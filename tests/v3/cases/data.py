@@ -17836,6 +17836,30 @@ def l281(c):
     c.check_errors()
 
 
+@case('L290', 'Données: the end of « Construire » for Procédures says, in ONE warning, that no VAC was put (`noVac` of proc/build, SOG-0909 (ii)): « Aucune VAC posée : atlas du cycle absent de ce poste. », floating and written under « Dernière opération » in the four languages; absent: nothing', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0909 (the ergonomist, 10 Dec 2026): « la construction ÉCRIT dans son résultat « Aucune VAC posée : atlas du cycle absent de ce poste. » En avertissement, sous « Dernière opération » »; `noVac: { <State>: { cycle, aerodromes } }`, one sentence whatever the number of States')
+def l290(c):
+    _proc_build_end(c, lambda cy: {'noVac': {'LF': {'cycle': cy, 'aerodromes': 12}, 'LG': {'cycle': cy, 'aerodromes': 3}, 'ZZ<': {'cycle': cy, 'aerodromes': 1}, 'LH': {'cycle': 'not a date', 'aerodromes': 2}}})
+    want = {'fr': 'Aucune VAC posée : atlas du cycle absent de ce poste.', 'en': 'No VAC put: the atlas of the cycle is absent from this workstation.',
+            'de': 'Keine VAC gesetzt: Atlas des Zyklus auf diesem Arbeitsplatz nicht vorhanden.', 'es': 'Ninguna VAC puesta: atlas del ciclo ausente de este puesto.'}[c.lang]
+    c.eq(len(_notes_with(c, want)), 1, 'one notification whatever the number of States (a State that is not a prefix, a cycle that is not a date: dropped)', what='noVac note')
+    c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")   # the floating notifications are closed: only what the panel says is left
+    c.wait(500)
+    got = c.js("() => [...document.querySelectorAll('[data-set-panel=proc] [data-build-result] [data-proc-warn]')].map(e => e.textContent.replace(/\s+/g, ' ').trim())")
+    c.eq([norm(x) for x in got], [norm(want)], 'and the same sentence stays written under « Dernière opération » until the next operation', what='noVac written')
+    c.check_errors()
+
+
+@case('L291', 'Données: a build of Procédures whose result has no `noVac` says nothing of the VAC (SOG-0909 (ii))', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0909 (the ergonomist, 10 Dec 2026): the warning is conditioned by the field of the result, never by the build alone')
+def l291(c):
+    _proc_build_end(c, lambda cy: {})
+    c.eq(len(_notes_with(c, 'VAC')) + c.count('[data-set-panel=proc] [data-build-result] [data-proc-warn]'), 0, 'no notification and no line about the VAC', what='no note')
+    c.check_errors()
+
+
 @case('L271', 'Données: the warnings of a build of Procédures (`noBase`, `indexReset`, `kept`) stay written under « Dernière opération », under « Construction terminée », until the next operation — the same sentences as the notifications, which fade (SOG-0864, SOG-0866)', 'L', tags=('data',),
       designs=('standard',), screens=False, night=False,
       rule='The ergonomist (9 Dec 2026): a warning that says « Reconstruisez » cannot live a few seconds only: the same sentence stays written under « Dernière opération », under « Construction terminée (1 État) », until the next operation; it holds for indexReset, for « n terrains gardés d’une autre source… » and for noBase')
@@ -18199,9 +18223,17 @@ def l279(c):
     c.check_errors()
 
 
-@case('L289', "Données (SOG-0901): on the map of the countries, the HOVER lights the country (its fill goes solid) whatever its tint — also when the table of the workstation gives the countries a strength (data-dn, fill-opacity .2 to .8: the rule of the strength was more specific than the rule of the hover and won) — and the SELECTION lights its OUTLINE only (thick accent border, the fill untouched)",
-      'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
-      rule="SOG-0901 (the user, report SIG-ad3bb9a8f2, desktop, night): « plus d'allumage hover sur les pays sur la page maintenance ; ne s'allume qu'à la sélection, ce qui n'était pas prévu. À la sélection, c'est l'entourage qui s'allumait. » Expected: hover = the country lights; selection = its outline lights. Broken by 18eb204f65 (SOG-0754 lot 2: `.d-wz[data-tone=ok][data-dn=n]` outweighs `.d-wz[data-hover]`)")
+def _veil_shot(c, name, pt):
+    """The hovered country and its surroundings (its veil box, 90 px around, within the map): what the ergonomist reads."""
+    r = c.js("(() => { const b = document.querySelector('[data-wmap] path[data-wveil]').getBoundingClientRect(), m = document.querySelector('[data-wmap]').getBoundingClientRect(); const x = Math.max(m.x, b.x - 90), y = Math.max(m.y, b.y - 90); return [x, y, Math.min(m.right, b.right + 90) - x, Math.min(m.bottom, b.bottom + 90) - y] })()")
+    c.page.screenshot(path=str(ROOT / 'tests' / 'v3' / 'shots' / name), clip={'x': r[0], 'y': r[1], 'width': max(40, r[2]), 'height': max(40, r[3])})
+
+
+@case('L289', "Données (SOG-0901): on the map of the countries, the HOVER puts a light VEIL over the fill of the country — a full one (a strength, data-dn) and an empty one alike, the fill itself untouched — never an outline; "
+      "the SELECTION lights its OUTLINE only (thick accent border, the fill untouched); leaving the country removes the veil",
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=True,
+      rule="SOG-0901 (the user, report SIG-ad3bb9a8f2, desktop, night: « plus d'allumage hover sur les pays ; ne s'allume qu'à la sélection, ce qui n'était pas prévu. À la sélection, c'est l'entourage qui s'allumait. ») and the ergonomist of 10 Dec 2026: "
+           "« au survol, un VOILE clair par-dessus le remplissage, pas un contour (le contour est le signe de la sélection) »; day and night, on a full country and an empty one")
 def l289(c):
     if c.width < 700:   # the hover is the gesture of a mouse (wide screens)
         return
@@ -18217,12 +18249,30 @@ def l289(c):
     zone, pt = spot[0], spot[1:]
     before = c.js(f"({fo})('{zone}')")
     c.ok(before < 1, before, f'the country {zone} is NOT solid at rest (its strength tints it)')
+    veil = ("z => { const p = document.querySelector(`[data-wmap] path[data-zone=${z}]`), v = document.querySelector('[data-wmap] path[data-wveil]'); if (!p || !v) return null; const s = getComputedStyle(v);"
+            " return { n: document.querySelectorAll('[data-wmap] path[data-wveil]').length, same: v.getAttribute('d') === p.getAttribute('d'), above: p.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING ? true : false,"
+            " fill: s.fill, op: parseFloat(s.fillOpacity), stroke: s.stroke, events: s.pointerEvents, fillOf: parseFloat(getComputedStyle(p).fillOpacity), strokeOf: getComputedStyle(p).strokeWidth } }")
     c.page.mouse.move(*pt)
     c.until(f"!!document.querySelector('[data-wmap] path[data-zone={zone}][data-hover]')", timeout=3000, what='the hovered country is marked')
-    c.eq(c.js(f"({fo})('{zone}')"), 1.0, 'HOVER: the country lights (its fill goes solid) although its strength tints it at rest', what='hover lights')
+    c.until("!!document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the veil is laid on the hovered country (red before: none)')
+    v = c.js(f"({veil})('{zone}')")
+    c.eq([v['n'], v['same'], v['above'], v['fill'], v['stroke'], v['events']], [1, True, True, 'rgb(255, 255, 255)', 'none', 'none'], 'HOVER: ONE light veil, the outline of the country, above it, white, no stroke, never under the pointer', what='veil full')
+    c.ok(0.2 <= v['op'] <= 0.5, v['op'], 'the veil is a veil: translucent', what='veil opacity')
+    c.eq(c.js(f"({fo})('{zone}')"), before, 'the fill of the country is not touched (a veil over it, not a fill that goes solid)', what='fill untouched')
+    _veil_shot(c, f'L289_{c.tone}_full.png', pt)
     c.page.mouse.move(2, 2)
-    c.until("!document.querySelector('[data-wmap] [data-hover]')", timeout=3000, what='the hover ends')
+    c.until("!document.querySelector('[data-wmap] [data-hover]') && !document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the hover ends and the veil goes')
     c.eq(c.js(f"({fo})('{zone}')"), before, 'leaving the country gives back its tint', what='hover ends')
+    # an EMPTY country (no strength: nothing built, muted): the same veil
+    empty = c.js("(() => { for (const p of document.querySelectorAll('[data-wmap] path[data-zone]:not([data-dn])')) { const r = p.getBoundingClientRect(); for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const x = r.x + r.width * i / 8, y = r.y + r.height * j / 8; if (x > 0 && y > 130 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === p) return [p.dataset.zone, x, y] } } return null })()")
+    c.ok(empty, empty, 'a country of the map with no strength, with a point of it under the pointer')
+    c.page.mouse.move(*empty[1:])
+    c.until(f"!!document.querySelector('[data-wmap] path[data-zone={empty[0]}][data-hover]') && !!document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the veil on the empty country')
+    e = c.js(f"({veil})('{empty[0]}')")
+    c.eq([e['n'], e['same'], e['fill'], e['stroke'], e['strokeOf'] == c.js(f"getComputedStyle(document.querySelector('[data-wmap] path[data-zone={empty[0]}]')).strokeWidth")], [1, True, 'rgb(255, 255, 255)', 'none', True], 'an EMPTY country has the same veil, its outline unchanged', what='veil empty')
+    _veil_shot(c, f'L289_{c.tone}_empty.png', empty[1:])
+    c.page.mouse.move(2, 2)
+    c.until("!document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the veil goes')
     # the selection (Shift + click): the OUTLINE lights, the fill is not touched
     box = pt
     c.page.keyboard.down('Shift')

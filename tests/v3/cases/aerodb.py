@@ -4423,7 +4423,8 @@ def k1541(c):
     b = r['bare']
     c.eq((b['gmc'], b['apdc'], b['vac']), (None, base + 'AD_2_LFPO_APDC_01.pdf', vac), 'no GMC listed: null; one APDC: its address', what='bare')
     c.eq(r['other']['gmc'], None, 'a GMC path under another aerodrome folder is not this aerodrome chart: null', what='other')
-    c.eq((r['hostile']['vac'], r['novac']['vac']), (None, None), 'a VAC outside the SIA host, or no VAC in the file: null (nothing composed)', what='hostile')
+    atlas_in_force = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_29_OCT_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFPO.pdf'      # 6 Nov 2026: the cycle in force is the one of 29 Oct
+    c.eq((r['hostile']['vac'], r['novac']['vac']), (atlas_in_force, atlas_in_force), 'SOG-0909 (i): a VAC outside the SIA host, or no VAC in the file: never the value of the file; the SIA aerodrome has the link of the cycle in force (composed from the cycle, nothing taken from the file)', what='hostile')
     c.eq((g['spain'], g['junk']), (None, [None] * 3), 'another State, a kind outside VAC / GMC / APDC, a bad ICAO: null', what='null')
 
 @case('K1551', "chartUrl(proc, { detail: true }) (SOG-0843): { url, cycle, outdated } for every form (runway, VAC, GMC / APDC, procedure); `cycle` is the cycle of the file the address comes from (the atlas cycle read "
@@ -4639,7 +4640,8 @@ def k1561(c):
 
 @case('K1565', "chartUrl({ icao, kind: 'VAC' }, { detail: true }) (SOG-0851): when the file of the aerodrome lists no VAC (or there is no file), the VAC of the atlas ON THIS WORKSTATION comes from the index "
       "of the pages (chartPages: title « AD-2.<OACI> », published): its address is the atlas of the cycle of its folder, `outdated` against the cycle in force; the file still comes first; none "
-      "otherwise, and no request without a launcher of this workstation",
+      "otherwise, and no request without a launcher of this workstation. SOG-0909 (i) (the ergonomist, 10 Dec 2026): ONE link, the one of the cycle IN FORCE: when no known VAC is of that cycle (the file lists none, "
+      "or one of an older cycle, or the atlas of the workstation is older), the address is composed for the SIA aerodrome (atlas of the cycle in force), not outdated, and nothing says it is composed",
       'K', tags=('aerodb',), phone=False,
       rule="SOG-0851 (the ergonomist, 9 Dec 2026, on the user's capture: the folds Départ, Arrivée and Dégagement show no VAC although « Lire les cartes » read it: « le pilote n'a pas à deviner qu'il faut reconstruire »)")
 def k1565(c):
@@ -4674,6 +4676,9 @@ def k1565(c):
       out.noCycle = await mk(proc, [(({ cycle, ...p }) => p)(page(5))]).chartUrl(V, D);
       out.rwy = await mk(proc, [page(1)]).chartUrl({ icao: 'LFPO', kind: 'RWY', id: 'LFPO.RWY.20', name: 'RWY 20', runways: ['20'] }, D);
       out.gmc = await mk(proc, [page(1)]).chartUrl({ icao: 'LFPO', kind: 'GMC' }, D);
+      out.other = await mk({}, []).chartUrl({ icao: 'LFLC', kind: 'VAC' }, D);
+      out.spain = await mk({}, []).chartUrl({ icao: 'LEMD', kind: 'VAC' }, D);
+      out.junk = [await mk({}, []).chartUrl({ icao: 'LF', kind: 'VAC' }, D), await mk({}, []).chartUrl({ icao: 'LF/../', kind: 'VAC' }, D)];
       const before = asked.length;
       out.paired = await mk(proc, [page(1)], { lan: true }).chartUrl(V, D);
       out.noLauncher = await mk(proc, [page(1)], null).chartUrl(V, D);
@@ -4685,13 +4690,14 @@ def k1565(c):
     now = {'url': atlas('26_NOV_2026'), 'cycle': '2026-11-26', 'outdated': False}
     c.eq(r['fallback'], now, 'no VAC in the file: the VAC of the atlas of the cycle of the folder where it lies, in force: not outdated', what='fallback')
     c.eq((r['plain'], r['lower'], r['nofile'], r['two']), (now['url'], now, now, now), 'without the option the address; a lower-case ICAO, an aerodrome with no file at all, two pages of one PDF: the same answer', what='forms')
-    c.eq(r['older'], {'url': atlas('29_OCT_2026'), 'cycle': '2026-10-29', 'outdated': True}, 'the VAC of another cycle is shown, outdated', what='older cycle')
-    c.eq(r['fileFirst'], {'url': vac, 'cycle': '2026-10-29', 'outdated': True}, 'when the file lists a VAC, the file comes first (unchanged)', what='file first')
-    c.eq((r['iac'], r['eaipVac'], r['catalogue'], r['noCycle']), (None,) * 4,
-         'not the atlas VAC of this aerodrome: another genre, a chart of the eAIP titled otherwise, a genre said by the catalogue, a page without its cycle — none, nothing guessed', what='not an atlas VAC')
+    c.eq(r['older'], now, 'SOG-0909 (i): the VAC of the workstation is of an older cycle: the one of the cycle in force is the only link, not outdated', what='older cycle')
+    c.eq(r['fileFirst'], now, 'SOG-0909 (i): the file lists a VAC of the previous cycle: the one of the cycle in force replaces it (never both, never outdated)', what='file older')
+    c.eq((r['iac'], r['eaipVac'], r['catalogue'], r['noCycle']), (now,) * 4,
+         'SOG-0909 (i): not an atlas VAC that the workstation knows (another genre, a chart of the eAIP titled otherwise, a genre said by the catalogue, a page without its cycle): the SIA aerodrome has the link of the cycle in force', what='composed')
+    c.eq((r['other'], r['spain'], r['junk']), ({**now, 'url': atlas('26_NOV_2026').replace('LFPO', 'LFLC')}, None, [None, None]), 'composed for another SIA aerodrome (no file, no pages); never outside the SIA, nor for a code that is not an aerodrome of the SIA', what='bounds')
     adc = {'url': P.eaip_url('2026-10-29') + '/html/eAIP/Cartes/LFPO/AD_2_LFPO_ADC_01.pdf', 'cycle': '2026-10-29', 'outdated': True}
     c.eq((r['rwy'], r['gmc']), (adc, None), 'the runway (its aerodrome chart) and the GMC are unchanged: the VAC only has the new source', what='other forms')
-    c.eq((r['paired'], r['noLauncher'], r['askedAfter']), (None, None, 0), 'paired or without a launcher: none, no request', what='guards')
+    c.eq((r['paired'], r['noLauncher'], r['askedAfter']), (now, now, 0), 'paired or without a launcher: the composed link needs nothing from the workstation, and no request is made', what='guards')
     c.ok('{"action":"page","icao":"LFPO"}' in r['body'], r['body'], 'the read-only verb base/charts { action: page, icao } is the one asked', what='job')
     c.check_errors()
 
@@ -29518,6 +29524,41 @@ def k1585(c):
             c.eq(read()['LF'], ('stale', [('base-came', 1, 1)]), 'the base is built: the guard says « stale », so « Construire » reads again', what='guard base came')
             r = R.states_build(RJ.Job('proc', 'build', {}), {'states': ['LF']}, ctx)
             c.eq((r.get('built'), r.get('noBase'), read()['LF']), ({'LF': 1}, None, ('up-to-date', [])), 'the rebuild places the points, says nothing missing, and the State is up to date again', what='rebuilt')
+        finally:
+            S.read_aerodrome, R._cycle = kept, kept_cycle
+
+
+@case('K1618', "SOG-0909 (ii), the sentence: a build of Procédures that wrote aerodromes and put NO `charts.vac` in any of them says it (`noVac: { <State>: { cycle, aerodromes } }` in the result of `proc/build`, one line of the journal): « the atlas of the cycle is absent from this workstation » "
+      "— the build stays without the network (`vac_local`: the VAC cache of the cycle or the index of the eAIP package), so the absence is said, never a silent file without VAC; a build that puts at least one VAC says nothing",
+      'K', tags=('procedure-readers',), static=True,
+      rule="The ergonomist (10 Dec 2026, SOG-0909): « la construction ÉCRIT dans son résultat « Aucune VAC posée : atlas du cycle absent de ce poste. » En avertissement, sous « Dernière opération » » ; « la construction reste sans réseau » (no HEAD per aerodrome)")
+def k1618(c):
+    import importlib
+    import tempfile
+    from pathlib import Path
+    P, fx, rows = _eaip(c)
+    S, R, RJ = importlib.import_module('proc_sia'), importlib.import_module('regen.proc'), importlib.import_module('regen_jobs')
+    files = [n + '.pdf' for n in _eaip_names(c, 'LFPO', 'AD_2_LFPO_DATA_*')]
+    CY = '2026-10-29'
+    vac = f'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_29_OCT_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFPO.pdf'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        cache = data / 'local' / 'eaip' / CY
+        cache.mkdir(parents=True)
+        (cache / 'FR-AD-2.LFPO-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+        kept, kept_cycle = S.read_aerodrome, R._cycle
+        want = {'vac': None}
+        S.read_aerodrome = lambda eaip, icao, cache, resolve=None, say=print, **k: P.build_aerodrome('LFPO', files, lambda n: rows(n.replace('.pdf', '')), 'https://example.org/AIRAC-' + CY, CY, resolve, want['vac'], None)
+        R._cycle = lambda d: CY
+        try:
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict}
+            job = RJ.Job('proc', 'build', {})
+            r = R.states_build(job, {'states': ['LF']}, ctx)
+            c.eq((r.get('built'), r.get('noVac')), ({'LF': 1}, {'LF': {'cycle': CY, 'aerodromes': 1}}), 'a build that wrote one aerodrome and put no VAC: the result names the State, the cycle and how many aerodromes have none', what='noVac')
+            c.ok(any(l.endswith('aucune VAC posée : atlas du cycle ' + CY + ' absent de ce poste.') for l in job.data['log']), job.data['log'][-4:], 'and the journal says it in one line', what='journal')
+            want['vac'] = vac
+            r = R.states_build(RJ.Job('proc', 'build', {}), {'states': ['LF']}, ctx)
+            c.eq((r.get('built'), r.get('noVac')), ({'LF': 1}, None), 'a build that puts the VAC of the aerodrome says nothing', what='with vac')
         finally:
             S.read_aerodrome, R._cycle = kept, kept_cycle
 

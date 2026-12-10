@@ -2247,6 +2247,12 @@ export const TX = {
     'Durch das neuere eAIP ersetzte Flugplätze einer anderen Quelle: {n}. Siehe Protokoll.',
     '{n} aeródromo(s) de otra fuente sustituido(s) por el eAIP, más reciente: véase el Diario.'
   ],
+  // SOG-0909 (l'ergonome, 10 déc.) : la construction reste sans réseau ; quand elle ne pose aucune VAC, le résultat le dit (quatre langues)
+  procNoVac: ['Aucune VAC posée : atlas du cycle absent de ce poste.',
+    'No VAC put: the atlas of the cycle is absent from this workstation.',
+    'Keine VAC gesetzt: Atlas des Zyklus auf diesem Arbeitsplatz nicht vorhanden.',
+    'Ninguna VAC puesta: atlas del ciclo ausente de este puesto.'
+  ],
   // SOG-0837 : une erreur qui arrête TOUTE la construction se dit une fois, en tête ; les pays que la construction n’a pas atteints n’ont pas échoué (leur ligne : « à reconstruire »)
   sumStopped: [
     'Construction arrêtée : {why}. Pays déjà construits : {n} ; les autres restent à reconstruire.',

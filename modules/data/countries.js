@@ -379,7 +379,7 @@ function mapHtml() {
   return `<section class="d-wmapbox d-mapsec" data-world-map${readersBusy() ? ' aria-busy="true"' : ''}><div class="d-maphead"><h3 class="d-sh">${esc(tt(TX.d2.mapTitle))} <small>${esc(tt(TX.d2.mapHelp))}</small></h3>${layerRadioHtml()}</div>${subtitleHtml()}${rdMode ? readersTitleHtml() : scopeTitleHtml()}
     <div class="d-mapbar"><span class="d-maptitle" data-map-title>${gname ? esc(tt(TX.d2.mapOpen, { g: '\u0001' })).replace('\u0001', () => `<b>${esc(gname)}</b>`) : rdMode ? '' : esc(tt(TX.d2.mapNone))}</span>
       <span class="d-maplinks" data-map-links><button type="button" class="d-link" data-act="world-toggle" aria-pressed="${S.cw.world}">${esc(tt(TX.zx.mvWorld))}</button> <button type="button" class="d-link" data-act="map-home" aria-pressed="${!S.cw.world}">${esc(tt(TX.zx.mvHome))}</button></span></div>
-    <div class="d-mapframe"><svg class="d-wmap" data-wmap viewBox="${fr.view.join(' ')}" data-base="${frame.join(' ')}" data-world="${fr.world.join(' ')}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${(frame[2] / frame[3]).toFixed(3)}" role="group" aria-label="${esc(tt(TX.cw.mapLabel))}"><defs>${hatchDefsHtml(unitsPerPx(fr.view[2], S.cw.hatch))}</defs><g data-wz>${paths}</g></svg>
+    <div class="d-mapframe"><svg class="d-wmap" data-wmap viewBox="${fr.view.join(' ')}" data-base="${frame.join(' ')}" data-world="${fr.world.join(' ')}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${(frame[2] / frame[3]).toFixed(3)}" role="group" aria-label="${esc(tt(TX.cw.mapLabel))}"><defs>${hatchDefsHtml(unitsPerPx(fr.view[2], S.cw.hatch))}</defs><g data-wz>${paths}${S.cw.hover ? veilHtml(all.find(p => p.id === S.cw.hover)?.d) : ''}</g></svg>
 </div>
     <p class="d-lgd" data-cw-legend><span class="d-lgl">${rdMode ? legendItemsHtml(list.map(p => p.id)) : `${['ok', 'warn', 'err'].map(t => `<span class="d-lgi"${t === 'ok' && lg.dnSw ? ' data-dn-legend' : ''}>${t === 'ok' && lg.dnSw ? lg.dnSw : t === 'ok' && lg.reserve ? '<span class="d-sw d-swwide" data-tone="ok"></span>' : sw(t)}${esc(tt(TX.mapLegendBase[t]))}</span>`).join('')}<span class="d-lgi">${sw('muted')}${esc(tt(TX.cw.outside))}</span>`}</span><span class="d-zoom" data-map-controls><button type="button" data-act="map-zoom" data-dir="in" aria-label="${esc(tt(TX.zx.mvIn))}" title="${esc(tt(TX.zx.mvIn))}">+</button><button type="button" data-act="map-zoom" data-dir="out" aria-label="${esc(tt(TX.zx.mvOut))}" title="${esc(tt(TX.zx.mvOut))}">\u2212</button></span><button type="button" class="d-lg" data-act="legend-more" aria-expanded="${S.cw.legend}" aria-label="${esc(tt(TX.cwb.legendMore))}" title="${esc(tt(TX.cwb.legendMore))}">?</button></p>
     ${rdMode ? '' : scopeCountHtml()}
@@ -1485,17 +1485,23 @@ export async function removeCountry(zone) {
 export function toggleDone() {
   S.cw.doneOpen = !S.cw.doneOpen;
 }
-/** Le pays survolé (souris) : il se remplit seul sur la carte et dans son paquet, les autres gardent leur bordure ; `id` vide : plus rien. Seuls les attributs bougent, rien n'est redessiné. */
+/** Le pays survolé (souris) : un VOILE clair par-dessus son remplissage sur la carte (jamais un contour : le contour est le signe de la sélection, SOG-0901) et sa ligne marquée dans son paquet ; `id` vide : plus rien. Le voile est un
+ *  tracé de plus, de même contour que le pays, posé juste au-dessus de lui (un tracé n'a qu'un remplissage : le sien, plein ou vide, reste ce qu'il est) ; seuls les attributs bougent et le voile est posé ou retiré, rien n'est redessiné. */
 export function hoverZone(id) {
   if (!S?.cw || S.cw.hover === (id || null)) return;
   S.cw.hover = id || null;
   for (const el of S.body?.querySelectorAll('[data-hover]') || []) el.removeAttribute('data-hover');
+  for (const el of S.body?.querySelectorAll('[data-wveil]') || []) el.remove();
   if (!id) return;
   const sel = `[data-hz="${CSS.escape(id)}"]`,
     path = S.body?.querySelector(`[data-wmap] ${sel}`);
   for (const el of S.body?.querySelectorAll(sel) || []) el.setAttribute('data-hover', '');
-  path?.parentNode?.append(path); // le pays survolé passe au-dessus de ses voisins
+  if (!path?.parentNode) return;
+  path.parentNode.append(path); // le pays survolé passe au-dessus de ses voisins
+  path.parentNode.insertAdjacentHTML('beforeend', veilHtml(path.getAttribute('d')));
 }
+/** Le voile du pays survolé : un tracé de plus, de même contour, au-dessus de tout (la carte redessinée pendant le survol le reçoit de même). */
+const veilHtml = d => `<path class="d-wveil" data-wveil d="${esc(d || '')}" aria-hidden="true"></path>`;
 /** Surligne sur la carte les pays d'un paquet de la liste « Ajouter ou retirer » (survol, appui) ; `ids` vide : plus rien. Seuls les attributs bougent. */
 export function highlightZones(ids) {
   const set = new Set(ids || []);
@@ -1906,8 +1912,8 @@ export const CW_STYLE = `
 [data-module="data"] .d-now[data-now=fresh]{border-left-color:var(--sog-ok)}
 [data-module="data"] .d-wz[data-approx]{stroke-dasharray:4 3}
 [data-module="data"] .d-wz[data-grp],[data-module="data"] .d-wz[data-hl],[data-module="data"] .d-wz[data-sel]{stroke:var(--sog-accent);stroke-width:2.6px;stroke-dasharray:none}
-/* le survol allume le pays quelle que soit sa teinte : [data-zone] le met au poids des règles de force [data-tone=ok][data-dn] (SOG-0901) ; la sélection allume son seul contour, sans toucher au remplissage */
-[data-module="data"] .d-wz[data-hover][data-zone]{fill-opacity:1}
+/* le survol pose un voile clair par-dessus le remplissage, quelle que soit la teinte du pays (plein ou vide), jamais un contour (SOG-0901, l'ergonome, 10 déc.) ; la sélection allume son seul contour, sans toucher au remplissage */
+[data-module="data"] .d-wveil{fill:#fff;fill-opacity:.38;stroke:none;pointer-events:none}
 [data-module="data"] .d-wz:focus-visible{stroke:var(--sog-text,currentColor);stroke-width:3px}
 [data-module="data"] .d-sw[data-grp]{background:transparent;border:2px solid var(--sog-accent)}
 [data-module="data"] .d-lgd{display:flex;align-items:center;gap:8px;margin:4px 0 0}
