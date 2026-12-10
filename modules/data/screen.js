@@ -211,6 +211,7 @@ export const STYLE = `
 [data-module="data"] .d-verbs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
 [data-module="data"] .d-charts{margin:1em 0}
 [data-module="data"] .d-charts>p:first-child{margin:0}
+[data-module="data"] .d-charts>p[data-review-text]{margin-bottom:0}
 [data-module="data"] details.d-moreverbs{flex:1 1 auto}
 [data-module="data"] details.d-moreverbs>summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;padding:0 12px}
 [data-module="data"] details.d-moreverbs>.d-verbs{margin-top:4px}

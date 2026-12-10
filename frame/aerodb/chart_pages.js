@@ -614,6 +614,69 @@
     };
   }
 
+  /** SOG-0889 (b), la ligne « Tracés relus » de Données : les trois comptes du lanceur (base/charts { action: 'review' }, lecture seule, ni chemin ni tracé). Forme FERMÉE de tools/aero_traces.py review_state :
+   *  { state: 'ok', present, built, reviewed (terrains relus), stale (« à relire » : leur VAC a changé), notYet (pas encore relus), since (relus depuis la dernière lecture des cartes ; null = trop pour les compter),
+   *  outdated (la relecture de l'auteur est plus récente que la dernière lecture des cartes), first (le terrain où ouvrir l'atelier : le premier à relire, sinon le premier pas encore relu ; null si rien à faire) }. */
+  function acceptReview(res) {
+    const bad = {
+      state: 'refused',
+      reason: 'bad-shape'
+    };
+    if (!plain(res)) return accept(res, '');
+    if (res.ok === false) return accept(res, '');
+    const KEYS_R = ['ok', 'present', 'built', 'reviewed', 'stale', 'notYet', 'since', 'outdated', 'first'],
+      MAX_AD = 5000;
+    if (res.ok !== true || Object.keys(res).length !== KEYS_R.length || !KEYS_R.every(k => own(res, k))) return bad;
+    if (typeof res.present !== 'boolean' || typeof res.outdated !== 'boolean' || (res.built !== null && (typeof res.built !== 'string' ||
+        !BUILT.test(res.built))) || !['reviewed', 'stale', 'notYet'].every(
+        k => int(res[k], 0, MAX_AD)) || (res.since !== null && !int(res.since, 0, MAX_AD)) || (res.first !== null && (typeof res.first !==
+        'string' || !ICAO.test(res.first)))) return bad;
+    if ((res.stale + res.notYet === 0) !== (res.first === null) || (!res.present && (res.reviewed + res.stale + res.notYet > 0 || res
+        .outdated))) return bad;
+    return {
+      state: 'ok',
+      present: res.present,
+      built: res.built,
+      reviewed: res.reviewed,
+      stale: res.stale,
+      notYet: res.notYet,
+      since: res.since,
+      outdated: res.outdated,
+      first: res.first
+    };
+  }
+
+  /** Les comptes de la relecture, pour Données : acceptReview(la réponse du lanceur). Un lanceur occupé est redemandé comme pour traces(). Rien n'est gardé. */
+  async function review(job, o = {}) {
+    if (typeof job === 'string') return {
+      state: job
+    };
+    const tries = int(o.tries, 1, 8) ? o.tries : 4,
+      wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < tries; i++) {
+      let res;
+      try {
+        res = await job({
+          set: 'base',
+          verb: 'charts',
+          args: {
+            action: 'review'
+          }
+        });
+      } catch {
+        return {
+          state: 'unavailable'
+        };
+      }
+      const a = acceptReview(res);
+      if (a.state !== 'busy') return a;
+      if (i < tries - 1) await wait(250 * 2 ** i);
+    }
+    return {
+      state: 'busy'
+    };
+  }
+
   /** La VAC de l'atlas de CE poste pour un terrain, d'après les pages lues (SOG-0851 ; `read` : le rendu de link()) : [adresse, cycle] ou null. La page est celle du PDF
    *  `AD-2.<OACI>` des VAC du poste (titre pris du nom publié) ; l'adresse est celle de l'atlas du SIA du cycle de son dossier, composée ici comme tools/proc_sia.py vac_url. */
   function vacOf(read, icao) {
@@ -643,6 +706,8 @@
     circuits,
     acceptTraces,
     traces,
+    acceptReview,
+    review,
     VERDICTS,
     WHY,
     CHECK,

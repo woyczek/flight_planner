@@ -4,15 +4,24 @@
 // de l'écran (la marche du panneau, « Arrêter » et la phrase sous lui). Rien n'est gardé : l'état est relu à l'ouverture du panneau et à la fin d'une lecture ou
 // d'une construction des procédures (qui finit par la lecture des cartes).
 //
+// SOG-0889 (b) : sous elle, la ligne « Tracés relus » (les mots de l'ergonome, 10 déc. 2026) : les trois comptes de la relecture de l'auteur lus par AeroDB.chartsReview() (base/charts
+// { action: 'review' }) — relus, à relire (leur VAC a changé), pas encore relus, chacun écrit seulement s'il n'est pas nul —, le lien « Vérification des cartes » collé dessous dès
+// qu'un terrain reste à relire ou pas encore relu (il ouvre l'atelier sur le premier), et, si la relecture est plus récente que la dernière lecture des cartes, le pourquoi puis « Lire les cartes ».
+//
 // API : chartsLineHtml() (la ligne, ou rien), readCharts(force) (relit l'état puis redessine la ligne), startCharts() (le geste).
 import * as M from './model.js';
+import {
+  plural
+} from '../../frame/lib/plural.js';
 import {
   TX
 } from './texts.js';
 import {
   busyNow,
+  count,
   esc,
   frozen,
+  lang,
   S,
   tt
 } from './state.js';
@@ -21,9 +30,10 @@ import {
   settle
 } from './follow.js';
 
-/** L'état lu de l'écran monté : `state` (la réponse de chartsLocal, ou null), `asked` (la lecture est demandée ou faite). */
+/** L'état lu de l'écran monté : `state` (la réponse de chartsLocal, ou null), `review` (la réponse de chartsReview, ou null), `asked` (la lecture est demandée ou faite). */
 const C = () => S.charts ||= {
   state: null,
+  review: null,
   asked: false
 };
 /** Le lanceur connaît-il ce verbe ? (regen/verbs, lu au montage) */
@@ -41,8 +51,15 @@ export async function readCharts(force = false) {
   } catch {
     r = null;
   }
+  let rv = null;
+  if (r?.state === 'ok' && typeof S.ctx.aerodb?.chartsReview === 'function') try {
+    rv = await S.ctx.aerodb.chartsReview(); // les comptes de la relecture : lus avec l'état, redessinés ensemble
+  } catch {
+    rv = null;
+  }
   if (S !== me) return;
   c.state = r?.state === 'ok' ? r : null;
+  c.review = rv?.state === 'ok' ? rv : null;
   if (r?.state === 'busy') c.asked = false; // « pas maintenant » : redemandé au prochain dessin, jamais dit « aucune carte »
   renderCharts();
 }
@@ -86,6 +103,32 @@ function lineOf(st) {
   }), ''];
 }
 
+/** La ligne « Tracés relus » (SOG-0889 (b)) d'après les comptes lus (`rv`, la réponse de chartsReview) ; `chartsVerb` : le bouton que la ligne des cartes porte déjà (jamais deux « Lire les cartes »). Rien sans comptes lus.
+ *  Trois comptes qui s'excluent, chacun écrit seulement s'il n'est pas nul ; seul « à relire » est en teinte d'avertissement ; le lien est collé sous la ligne (même paragraphe), dessiné tant qu'il reste un terrain à relire ou pas
+ *  encore relu, et ouvre l'atelier sur le premier ; « n relus depuis la dernière lecture des cartes » (ou, sans compte, « relecture plus récente que… » : jamais « récente » tout court) puis « Lire les cartes » quand la
+ *  relecture est plus récente que la dernière lecture. Aucun lot de l'auteur sur ce poste : la phrase seule, sans lien. */
+function reviewHtml(rv, chartsVerb) {
+  if (!rv) return '';
+  const T = TX.chartsReview;
+  if (!rv.present || rv.reviewed + rv.stale + rv.notYet === 0) return `<p data-review-text>${esc(tt(T.none))}</p>`;
+  const again = rv.stale + rv.notYet > 0,
+    newer = rv.outdated && (rv.since === null || rv.since > 0),
+    parts = [esc(tt(T.head, {
+      k: rv.reviewed ? count('aerodrome', rv.reviewed) : tt(T.zero)
+    }))];
+  if (rv.stale) parts.push(`<span class="f-warn">${esc(tt(plural(lang(), rv.stale, [T.stale1, T.stale]), { n: rv.stale }))}</span>`);
+  if (rv.notYet) parts.push(esc(tt(T.notYet, {
+    n: rv.notYet
+  })));
+  if (newer) parts.push(esc(rv.since === null ? tt(T.sinceUnknown) : tt(T.since, {
+    n: rv.since
+  })));
+  const href = again ? new URL(`../__setup/chart-review/?icao=${encodeURIComponent(rv.first)}&lang=${lang()}`, location.href).href : '',
+    link = again ? `<br><a href="${esc(href)}" target="_blank" rel="noopener noreferrer" data-review-link>${esc(tt(T.link))}</a>` : '',
+    btn = newer && !chartsVerb && knows(`${M.CHARTS.set}/${M.CHARTS.verb}`) ? `<p class="d-verbs"><button type="button" data-verb="charts-read" data-charts-act="go"${frozen() || busyNow() ? ' disabled' : ''}>${esc(tt(TX.chartsLine.go))}</button></p>` : '';
+  return `<p data-review-text>${parts.join(' · ')}.${link}</p>${btn}`;
+}
+
 /** La ligne « Cartes du poste », sous les États du panneau Procédures : le texte, puis le bouton aligné à gauche comme les trois boutons du panneau ; gris pendant
  *  une opération. `ask` : la première fois, la lecture de l'état est demandée (la ligne vient quand l'état est lu). */
 export function chartsLineHtml(ask = true) {
@@ -95,7 +138,7 @@ export function chartsLineHtml(ask = true) {
   if (!l) return '<div data-charts-line hidden></div>'; // la place de la ligne, remplie quand l'état est lu
   const [text, verb] = l,
   btn = verb && knows(`${M.CHARTS.set}/${M.CHARTS.verb}`) ? `<p class="d-verbs"><button type="button" data-verb="charts-read" data-charts-act="${verb}"${frozen() || busyNow() ? ' disabled' : ''}>${esc(tt(verb === 'resume' ? TX.chartsLine.resume : TX.chartsLine.go))}</button></p>` : '';
-  return `<div class="d-charts" data-charts-line><p data-charts-text>${esc(text)}</p>${btn}</div>`;
+  return `<div class="d-charts" data-charts-line><p data-charts-text>${esc(text)}</p>${btn}${reviewHtml(C().review, verb)}</div>`;
 }
 
 /** La ligne d'un point de la carte des États (zonemap.js showInfo) : « … · cartes pas encore lues » quand les cartes de ce terrain sont sur le disque et pas

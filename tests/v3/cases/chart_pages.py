@@ -3503,7 +3503,7 @@ def k1609(c):
         path = os.path.join(d.root, *T.FOLDER, T.NAME)
         good = open(path, encoding='utf-8').read()
         for old, new, why in (('"hand":"MG"', '"hand":"XX"', 'a hand out of its list'), ('"kind":"circuit"', '"kind":"x"', 'a kind out of its list'), ('"azimuth":0.0', '"azimuth":999', 'an azimuth out of its bound'),
-                              ('"schema":1', '"schema":2', 'another schema'), ('[2.0,48.0]', '[2.0,148.0]', 'a latitude out of its bound')):
+                              ('"schema":2', '"schema":3', 'another schema'), ('"schema":2', '"schema":1', 'the schema of before the census'), ('[2.0,48.0]', '[2.0,148.0]', 'a latitude out of its bound')):
             open(path, 'w', encoding='utf-8').write(good.replace(old, new, 1))
             c.eq(T.read(d.root, 'LFAA'), {'ok': False, 'reason': 'unreadable'}, why + ': refused, said', what=why)
         open(path, 'w', encoding='utf-8').write(good.replace('{"aerodromes"', '{"extra":1,"aerodromes"', 1))
@@ -3520,3 +3520,102 @@ def k1609(c):
     finally:
         d.close()
 
+
+@case('K1613', "The counts of the line « Tracés relus » (SOG-0889 (b), `base/charts { action: 'review' }`, tools/aero_traces.py review_state): three counts that exclude each other — reviewed, stale (« à relire »: a reviewed chart whose hash is "
+      "not the one of a current page of the same genre), not yet reviewed (a chart that is not reviewed; the worst state of an aerodrome wins) —, the first aerodrome to open the workbench on, `outdated` and `since` (the aerodromes reviewed in a base "
+      "file saved since the last build, bounded), no file read when the index did not change; a workstation with no page of a genre never says `stale`; no batch, a damaged file, a busy reader: closed answers; the argument is checked",
+      'K', tags=('chart-pages',), static=True,
+      rule="SOG-0889 (b) (the ergonomist, 10 Dec 2026): « Tracés relus : 9 terrains · 2 à relire, leur VAC a changé · 1 pas encore relu » ; « pas encore relu » se compte vraiment (l'index de l'auteur liste des terrains jamais relus) ; jamais « récente » tout court")
+def k1611(c):
+    A, T = _mod(), _traces_mod()
+    d = Data()
+    try:
+        nothing = T.review_state(d.root)
+        c.eq(nothing, {'ok': True, 'present': False, 'built': None, 'reviewed': 0, 'stale': 0, 'notYet': 0, 'since': 0, 'outdated': False, 'first': None}, 'no traces file: the line says none, never an error', what='no file')
+
+        def vac(name, status):
+            return {'status': status, 'source': {'sha256': sha(name)}, 'pages': []}
+        rev, auto = 'reviewed_selection', 'automatic_candidates'
+        bases = {'LFAA': {'VAC': vac('a1', rev)},                                   # reviewed, its VAC in force: reviewed
+                 'LFBB': {'VAC': vac('b-old', rev)},                                # reviewed, its VAC changed: stale
+                 'LFCC': {'VAC': vac('c1', auto)},                                  # not reviewed: not yet
+                 'LFDD': {'VAC': vac('d1', rev), 'VACH': vac('d2', auto)},          # the VAC reviewed, the VACH not: not yet
+                 'LFEE': {'VAC': vac('e1', rev)},                                   # reviewed, no page of a VAC on this workstation: never stale
+                 'LFGG': {'VAC': vac('g-old', rev), 'VACH': vac('g2', auto)}}       # stale AND not yet: stale (the worst)
+        work = {'LFAA': [task('a1', title='VAC LFAA')], 'LFBB': [task('b-new', title='VAC LFBB')], 'LFCC': [task('c1', title='VAC LFCC')],
+                'LFDD': [task('d1', title='VAC LFDD'), task('d2', family='VACH', title='VACH LFDD')], 'LFEE': [], 'LFGG': [task('g-new', title='VAC LFGG'), task('g2', family='VACH', title='VACH LFGG')]}
+        d.write_json(A.REVIEW + ('index.json',), {'aerodromes': [{'icao': k, 'work': work[k]} for k in sorted(bases)] + [{'icao': 'LFFF', 'work': []}]})
+        for k, charts in bases.items():
+            d.write_json(A.REVIEW + ('base', k + '.json'), {'vac': {'charts': charts, 'circuits': []}})
+        d.write_json(A.REVIEW + ('base', 'LFFF.json'), {'vac': {}})       # an aerodrome of the index with no chart at all: not counted
+        c.eq(A.build(d.root)['ok'], True, 'the chart file is built from the batch', what='pages built')
+        r = T.build(d.root)
+        c.eq((r['ok'], r['present'], r['aerodromes'], r['traces']), (True, True, 0, 0), 'traces.json is written even when no chart has a trace (the census is in it): no trace, six aerodromes in the census', what='census only')
+        c.eq(sorted(T.json_load(d.root)['census']), ['LFAA', 'LFBB', 'LFCC', 'LFDD', 'LFEE', 'LFGG'], 'the census holds the aerodromes with a chart (not LFFF)', what='census')
+        c.eq(T.read(d.root, 'LFCC'), {'ok': True, 'state': 'none', 'built': T.json_load(d.root)['built'], 'charts': []}, 'the Map is told `none` for an aerodrome with no reviewed trace (the census changes nothing there)', what='map none')
+        got = T.review_state(d.root)
+        c.eq({k: got[k] for k in ('ok', 'present', 'reviewed', 'stale', 'notYet', 'since', 'outdated', 'first')},
+             {'ok': True, 'present': True, 'reviewed': 2, 'stale': 2, 'notYet': 2, 'since': 0, 'outdated': False, 'first': 'LFBB'},
+             'reviewed LFAA and LFEE; stale LFBB and LFGG (the stale one wins over « not yet »); not yet LFCC and LFDD (a VACH not reviewed); the workbench opens on the first stale one', what='three counts')
+        c.ok(sum(got[k] for k in ('reviewed', 'stale', 'notYet')) == 6, got, 'the three counts exclude each other: six aerodromes, six counts', what='exclude')
+        c.eq(sorted(got), sorted(['ok', 'present', 'built', 'reviewed', 'stale', 'notYet', 'since', 'outdated', 'first']), 'no path, no hash, no trace in the answer', what='keys')
+        # the first to open: no stale one left, the first not yet reviewed
+        base = os.path.join(d.root, *A.REVIEW, 'base')
+        # a review saved after the build (the author's tool rewrites the base file and the index): outdated, and the aerodrome reviewed since is counted
+        later = time.time() + 30
+
+        def saved(k, charts):
+            d.write_json(A.REVIEW + ('base', k + '.json'), {'vac': {'charts': charts, 'circuits': []}})
+            os.utime(os.path.join(base, k + '.json'), (later, later))
+
+        def index_saved():
+            os.utime(os.path.join(d.root, *A.REVIEW, 'index.json'), (later, later))
+        saved('LFCC', {'VAC': vac('c1', auto)})
+        index_saved()
+        got = T.review_state(d.root)
+        c.eq((got['outdated'], got['since']), (True, 0), 'the index is not the one the build saw but no aerodrome was reviewed since: outdated, no count (the line says nothing newer)', what='outdated 0')
+        saved('LFCC', {'VAC': vac('c1', rev)})
+        saved('LFHH', {'VAC': vac('h1', rev)})        # an aerodrome the build did not know
+        d.write_json(A.REVIEW + ('index.json',), {'aerodromes': [{'icao': k, 'work': work.get(k, [])} for k in sorted(bases)] + [{'icao': 'LFFF', 'work': []}, {'icao': 'LFHH', 'work': []}]})
+        index_saved()
+        got = T.review_state(d.root)
+        c.eq((got['outdated'], got['since'], got['reviewed']), (True, 2, 2), 'two aerodromes reviewed since the build (one the census had as not yet, one it did not know): counted; the census itself is the one of the build', what='since')
+        was, T.MAX_SINCE = T.MAX_SINCE, 1
+        try:
+            c.eq(T.review_state(d.root)['since'], None, 'more base files saved than the bound: no number (never a guess)', what='since bound')
+        finally:
+            T.MAX_SINCE = was
+        c.eq(T.build(d.root)['ok'], True, 'the next build (« Lire les cartes »)', what='rebuilt')
+        got = T.review_state(d.root)
+        c.eq((got['outdated'], got['since'], got['reviewed'], got['stale'], got['notYet']), (False, 0, 4, 2, 1), 'after it: nothing newer, the counts follow the batch (LFCC and LFHH reviewed now)', what='after build')
+        # only not-yet ones left: the workbench opens on the first of them
+        saved('LFBB', {'VAC': vac('b-new', rev)})
+        saved('LFGG', {'VAC': vac('g-new', rev), 'VACH': vac('g2', auto)})
+        T.build(d.root)
+        got = T.review_state(d.root)
+        c.eq((got['stale'], got['notYet'], got['first']), (0, 2, 'LFDD'), 'their VAC was reviewed again (LFBB) or is in force (LFGG): no stale aerodrome left, the workbench opens on the first one not yet reviewed', what='first not yet')
+        # a damaged file, a busy reader, an argument
+        path = os.path.join(d.root, *A.FOLDER, T.NAME)
+        good = open(path, 'rb').read()
+        doc = json.loads(good)
+        for why, bad in (('a key more', {**doc, 'extra': 1}), ('no census', {k: v for k, v in doc.items() if k != 'census'}), ('an old schema', {**doc, 'schema': 1}),
+                         ('a flag that is not a boolean', {**doc, 'census': {'LFAA': {'saved': 1, 'charts': {'VAC': {'sha256': sha('a'), 'reviewed': 1}}}}}),
+                         ('a hash out of its form', {**doc, 'census': {'LFAA': {'saved': 1, 'charts': {'VAC': {'sha256': 'zz', 'reviewed': True}}}}}),
+                         ('a chart kind out of the list', {**doc, 'census': {'LFAA': {'saved': 1, 'charts': {'IAC': {'sha256': sha('a'), 'reviewed': True}}}}}),
+                         ('a date that is not a number', {**doc, 'census': {'LFAA': {'saved': 'x', 'charts': {'VAC': {'sha256': sha('a'), 'reviewed': True}}}}})):
+            open(path, 'w', encoding='utf-8').write(json.dumps(bad))
+            c.eq(T.review_state(d.root), {'ok': False, 'reason': 'unreadable'}, 'the strict check refuses ' + why, what='check ' + why)
+        open(path, 'wb').write(good)
+        c.eq(T.review_state(d.root)['ok'], True, 'the file as written is read again', what='restored')
+        A._ANALYSIS.acquire()
+        try:
+            c.eq(T.review_state(d.root), {'ok': False, 'reason': 'busy'}, 'one analysis at a time: a reader that is told busy says busy, never zero', what='busy')
+        finally:
+            A._ANALYSIS.release()
+        from regen import base_charts as BC
+        c.eq([BC.check_read({'action': 'review'}), BC.check_read({'action': 'review', 'icao': 'LFAA'}), BC.check_read({'action': 'review', 'x': 1})], [{'action': 'review'}, None, None],
+             'the argument of the action: nothing else', what='args')
+        os.remove(path)
+        c.eq(T.review_state(d.root)['present'], False, 'the file taken away: the line says none again', what='removed')
+    finally:
+        d.close()

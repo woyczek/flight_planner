@@ -29,10 +29,10 @@ def check_build(a):
 
 
 def check_read(a):
-    """{ action: 'status' }, { action: 'local' }, { action: 'published' }, { action: 'page', icao }, { action: 'circuits', icao } or { action: 'traces', icao } and nothing else."""
+    """{ action: 'status' }, { action: 'local' }, { action: 'published' }, { action: 'review' }, { action: 'page', icao }, { action: 'circuits', icao } or { action: 'traces', icao } and nothing else."""
     if not isinstance(a, dict):
         return None
-    if a.get('action') in ('status', 'local', 'published') and set(a) == {'action'}:
+    if a.get('action') in ('status', 'local', 'published', 'review') and set(a) == {'action'}:
         return {'action': a['action']}
     icao = a.get('icao')
     if a.get('action') in ('page', 'circuits', 'traces') and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
@@ -113,7 +113,7 @@ def _take_package(job, ctx):
 
 
 def read(job, args, ctx):
-    """`base/charts`: the state of the file, the state of the charts of this workstation (`local`: read or not, without reading a PDF), the pages of one aerodrome, the circuit rows that the author's tool read on its VAC (`circuits`), the reviewed traces of an aerodrome with their state (`traces`: ok | none | stale, SOG-0889 (a), tools/aero_traces.py), or the published list of the eAIP read from the cache of the cycle (`published`)."""
+    """`base/charts`: the state of the file, the state of the charts of this workstation (`local`: read or not, without reading a PDF), the pages of one aerodrome, the circuit rows that the author's tool read on its VAC (`circuits`), the reviewed traces of an aerodrome with their state (`traces`: ok | none | stale, SOG-0889 (a), tools/aero_traces.py), the three counts of the line « Tracés relus » of Données (`review`: reviewed, stale, notYet, SOG-0889 (b)), or the published list of the eAIP read from the cache of the cycle (`published`)."""
     import aero_charts
     try:
         if args['action'] == 'status':
@@ -128,6 +128,9 @@ def read(job, args, ctx):
         if args['action'] == 'traces':
             import aero_traces
             return aero_traces.read(ctx['data'], args['icao'], cancelled=job.cancelled)
+        if args['action'] == 'review':      # SOG-0889 (b): the counts of the line « Tracés relus » of Données (read only, no path, no trace)
+            import aero_traces
+            return aero_traces.review_state(ctx['data'], cancelled=job.cancelled)
         return aero_charts.pages(ctx['data'], args['icao'], cancelled=job.cancelled)
     except Exception:  # noqa: BLE001
         return {'ok': False, 'reason': 'unreadable'}

@@ -77,7 +77,7 @@
   },
   "charts_traces": {
    "stage": 4,
-   "what": "local/charts/traces.json: the reviewed traces of the author's VAC (circuit, report route, helicopter route) of this workstation, bound to the hash of their VAC (SOG-0889 (a))"
+   "what": "local/charts/traces.json: the reviewed traces of the author's VAC (circuit, report route, helicopter route) of this workstation, bound to the hash of their VAC (SOG-0889 (a)), and the census of the aerodromes of his batch (reviewed or not, the hash he saw, the date of his file) behind the counts of the line « Tracés relus » (SOG-0889 (b))"
   },
   "charts_manifest": {
    "stage": 4,
@@ -959,10 +959,17 @@
    "reads": [
     "charts",
     "chart_review",
-    "local_upload"
+    "local_upload",
+    "charts_traces"
    ],
    "writes": [
     "charts_traces"
+   ],
+   "selfReads": [
+    {
+     "family": "charts_traces",
+     "stamp": "the builder and the schema of the file (a file of another schema is refused, never read as current); the build compares its bytes to leave an identical file alone, and `review_state` (SOG-0889 (b), read only) counts the census it holds against the current pages of the chart file"
+    }
    ]
   },
   "tools/regen/base_charts.py": {
