@@ -496,6 +496,11 @@ What the frame does:
 
 What a module does with it: `modules/keepdemo/` is the smallest example (dev workstation only, case A475, pane case A476). Memory: a kept page costs what it holds: measured on the bench, Préparer ≈ 5 MB of JS heap and ≈ 550 DOM nodes, the Carte ≈ 5 MB and ≈ 130 nodes **plus its WebGL context and tiles outside the JS heap** (not measurable here): the Carte should release its map in `suspend()` (or not ask to be kept) on a phone.
 
+**Three things the frame does for a kept page (SOG-0874, 10 Dec 2026; cases A480, A481, A482; found by Features plugging Préparer and the Carte on kept pages).**
+- A kept **fixed view keeps its overlay layer** (`ctx.overlay`, § 9.3): the `.f-overlay` with its buttons stays with the suspended page (same nodes, same observers) and is given back at the resume, whose `ctx.overlay` is the same layer — never a second one. It is dropped only when the page is dropped for good.
+- **The pane beside a page is never one of the kept nodes**: it is suspended or unmounted by `closePane`, and mounted again by the address (`?with=`) at the return.
+- The **« How to use » card** (the help chapter's way back, `data-help`) is drawn again at a resume when the pilot put it back meanwhile, once.
+
 ### 6.4 Report a problem filled in by a screen (`ctx.reportProblem(seed)`, SOG-0878)
 
 A screen that sees something wrong (the fold of the warnings of Préparer saying one thing while the quote says another; the Carte in its third state) can open the Signaler screen with a draft already written:

@@ -16963,3 +16963,72 @@ def a478(c):
     # bounded, refused when empty
     c.eq(c.js("() => window.SogFrame.reportProblem({ text: '   ' })"), False, 'a call without text does nothing', what='empty')
     c.check_errors()
+
+
+@case('A480', 'A kept FIXED view keeps its overlay layer: the layer and its button come back with the page (same nodes, the button still works), never a second layer, never a layer left behind (SOG-0874; Features: « la Carte ne peut pas être gardée : dropOverlays() retire sa couche et rien ne la rend »)',
+      'A', designs=('standard',), screens=True, phone=True, night=False,
+      rule="SOG-0874 (Features, D349 and the overlay): leaving a kept page removed its .f-overlay (its buttons) and nothing gave it back; the resume made a SECOND layer with no button. The layer is kept with its page (dropOverlays spares it, the resume reuses ctx.overlay) and given back")
+def a480(c):
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")
+    c.open('keepmap', flight=True, airfields=True, aero=True)
+    BTN = '#fView > .f-overlay .f-ov-btn[aria-label="Couche"]'
+    c.until(f"!!document.querySelector('{BTN}')", timeout=30000, what='the layer and its button')
+    c.js("() => { window.__sec = document.querySelector('section[data-module=keepmap]'); window.__btn = document.querySelector('#fView > .f-overlay .f-ov-btn[aria-label=\"Couche\"]') }")
+    c.js(f"() => document.querySelector('{BTN}').click()")
+    c.eq(c.js("() => window.__sec.dataset.clicks"), '1', 'the button of the layer works', what='first click')
+    for n in (1, 2, 3):
+        c.js("() => document.querySelector('#fMenu a[data-id=fuel]')?.click() || (location.hash = '#fuel')")
+        c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]') && !window.__sec.isConnected", timeout=30000, what=f'left (round trip {n})')
+        c.js("() => { location.hash = '#keepmap' }")
+        c.until("() => window.__sec.isConnected && window.__sec.dataset.kept === 'resumed'", timeout=30000, what=f'back (round trip {n})')
+        c.eq(c.js("() => [document.querySelectorAll('#fView > .f-overlay').length, document.querySelector('#fView > .f-overlay .f-ov-btn[aria-label=\"Couche\"]') === window.__btn]"), [1, True],
+             f'round trip {n}: ONE layer, with the same button', what=f'layer after trip {n}')
+    c.js(f"() => document.querySelector('{BTN}').click()")
+    c.eq(c.js("() => window.__sec.dataset.clicks"), '2', 'after the round trips the button still reaches its page', what='click after trips')
+    c.check_errors()
+
+
+@case('A481', 'A kept page with a pane beside it (dual view): coming back to the page leaves ONE pane, never a dead one added at each return (SOG-0874; Features D349: « chaque retour sur Préparer ajoute une Carte morte »)',
+      'A', designs=('standard',), screens=True, phone=False, night=False,
+      rule="SOG-0874 (Features, D349 at 1280): route() took the children of #fView as the nodes to keep BEFORE closePane(true) closed the pane; the pane, a child of #fView, was unmounted, then put back by resumeKept as a dead node: 1, 2, 3 and 4 panes in 3 round trips. The pane is never one of the kept nodes")
+def a481(c):
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")
+    c.open('keepdemo', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=keepdemo] [data-note]')", timeout=30000, what='the kept page shown')
+    c.js("() => { location.hash = '#keepdemo?with=hello' }")
+    c.until("!!document.querySelector('#fView > .f-pane')", timeout=30000, what='the pane beside it')
+    c.eq(c.js("() => document.querySelectorAll('#fView .f-pane').length"), 1, 'one pane at the start', what='panes at the start')
+    c.js("() => { window.__sec = document.querySelector('section[data-module=keepdemo]') }")
+    for n in (1, 2, 3):
+        c.js("() => { location.hash = '#fuel' }")
+        c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]') && !window.__sec.isConnected", timeout=30000, what=f'left (round trip {n})')
+        c.js("() => { location.hash = '#keepdemo?with=hello' }")
+        c.until("() => window.__sec.isConnected && !!document.querySelector('#fView > .f-pane')", timeout=30000, what=f'back with its pane (round trip {n})')
+        c.js("() => new Promise(res => setTimeout(res, 400))")
+        c.eq(c.js("() => document.querySelectorAll('#fView .f-pane').length"), 1, f'round trip {n}: ONE pane (none left behind, none dead)', what=f'panes after trip {n}')
+    c.check_errors()
+
+
+@case('A482', 'A kept page shows the « How to use » card again when the pilot put it back meanwhile (the link of the help chapter): the resume draws it, once, never twice (SOG-0874; Features A18)',
+      'A', designs=('standard',), screens=True, phone=False, night=False,
+      rule="SOG-0874 (Features, A18): the card « Comment s'en servir » is drawn after the module mounts; a kept page was never mounted again, so the card the pilot had put back from the help chapter was not there at his return. moduleHelp runs again at a resume and adds only what is missing")
+def a482(c):
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")
+    c.open('keepdemo', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=keepdemo] [data-note]')", timeout=30000, what='the kept page shown')
+    c.js("() => new Promise(res => setTimeout(res, 1500))")        # the card is added after the module
+    c.eq(c.js("() => document.querySelectorAll('[data-help=keepdemo]').length"), 0, 'no card at the start (the example has no chapter)', what='no card')
+    # the help chapter's way back: from now on the panel exists (the real one needs a chapter: here a stand-in of the same shape)
+    c.js("() => { window.__sec = document.querySelector('section[data-module=keepdemo]'); SogHelp.panel = async id => { const d = document.createElement('details'); d.dataset.help = id; d.textContent = 'Comment s’en servir'; return d } }")
+    c.js("() => { location.hash = '#fuel' }")
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]') && !window.__sec.isConnected", timeout=30000, what='left')
+    c.js("() => { location.hash = '#keepdemo' }")
+    c.until("() => window.__sec.isConnected && window.__sec.dataset.kept === 'resumed'", timeout=30000, what='back')
+    c.until("() => document.querySelectorAll('[data-help=keepdemo]').length === 1", timeout=10000, what='the card is drawn at the return')
+    c.js("() => { location.hash = '#fuel' }")
+    c.until("!window.__sec.isConnected", timeout=30000, what='left again')
+    c.js("() => { location.hash = '#keepdemo' }")
+    c.until("() => window.__sec.isConnected && window.__sec.dataset.kept === 'resumed'", timeout=30000, what='back again')
+    c.js("() => new Promise(res => setTimeout(res, 600))")
+    c.eq(c.js("() => document.querySelectorAll('[data-help=keepdemo]').length"), 1, 'at the second return still ONE card', what='no duplicate')
+    c.check_errors()
