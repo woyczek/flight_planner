@@ -3449,6 +3449,13 @@ After the SOG-0360 survey (the transport never mistakes a quota for a refused to
 - **Labels** follow the file's vocabulary (short nouns, the detail in a parenthesis, « cartes » / « Karten » / « cartas »; « atelier » and « workbench » are not words of this file; « Studio » is the one of the neighbour page).
 - **Cases**: A116 (the greyed line in the three applications, the link `_blank noopener` with a fake status of a launcher, the greyed line again when the status says `lan`; the frame draws with the last launcher it saw, so the case forgets it before each pass); K208 knows a listed launcher route (not a file; it must be one `tools/launch.py` serves).
 
+## 10 December 2026 — the chart review workbench leaves « Old pages (V2) » (the ergonomist, via the relay)
+
+- **Decision**: the chart review workbench is not an old page, so its entry is removed from `frame/legacy.js` (Route group); it now lives in Données › Procédures, on the line « Tracés relus » of AeroDB (AeroDB's lot, which leaves with this one). The decision of 1 December (above) put it in « Old pages (V2) » as the best home then; this replaces it.
+- **Unchanged**: the launcher route `/__setup/chart-review/` (case K754), the flag `launcher: true` of the screen (the other entry that needs the launcher keeps it), K208 (its list of launcher routes is now empty).
+- **Case**: A116 says the workbench is in none of the three states any more — no link, no greyed line, with or without a launcher (it carried the greyed line and the link before); red before. Capture at 390: `A116_390_fr_anciennes_pages_route_sans_verification_des_cartes`.
+- **Manuals**: the four administrator manuals still say « Anciennes pages (V2) › Route › … »: AeroDB's lot rewrites that sentence with the new place.
+
 ## 1 December 2026 — the fine taxi track after a reload (SOG-0753, the limit it stated)
 
 - **Fact**: the Map draws the aeroplane on the ground, and its trail between two writings of the flight, in a small SVG in memory (`modules/maps/live_view.js`); after a reload only the track the frame WROTE is left (`device/trail.json`, `ctx.live.trail()`), and `frame/lib/trail.js` took a point per NM, per minute, or a turn of 15° over 0.2 NM: a taxi of five minutes was six points, its corners none.

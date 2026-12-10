@@ -5214,9 +5214,6 @@ def a116(c):
     sj = ROOT / 'frame' / 'legacy.js'
     groups = ['fuel', 'missions', 'families', 'maintenance', 'route', 'stats', 'canadair']   # SOG-0278: the mission families' pages are a group of their own
     title = {'fr': 'Anciennes pages (V2)', 'en': 'Old pages (V2)', 'de': 'Alte Seiten (V2)', 'es': 'Páginas antiguas (V2)'}[c.lang]   # written here: the case fails while a text key is wrong
-    CHART_REVIEW = '__setup/chart-review/'
-    chart_label = {'fr': 'Vérification des cartes (procédures, VFR)', 'en': 'Chart review (procedures, VFR)', 'de': 'Kartenprüfung (Verfahren, VFR)', 'es': 'Verificación de cartas (procedimientos, VFR)'}[c.lang]
-    chart_off = {'fr': 'avec le lanceur du poste', 'en': 'with the workstation’s launcher', 'de': 'mit dem Starter des Arbeitsplatzes', 'es': 'con el lanzador del puesto'}[c.lang]
     for app in (None, 'company', 'maintenance'):
         c.open('fuel' if app is None else ('missions' if app == 'company' else 'data'), app=app, docs=LEVEL3, wait=False)
         c.until("!!document.querySelector('#fView > *')", timeout=20000, what=f'the application {app or "pilot"} is drawn')
@@ -5234,10 +5231,13 @@ def a116(c):
             c.tap('#fMenu li.f-legacy a')
         c.until("!!document.querySelector('[data-screen=legacy]')", timeout=10000, what='the V2 pages screen')
         c.eq(c.js("[...document.querySelectorAll('[data-screen=legacy] [data-group]')].map(g => g.dataset.group)"), groups, 'the six groups', what=f'groups ({app})')
-        # the chart review workbench of AeroDB (a route of the launcher) is in the Route group; without a launcher it is a greyed line that says so, never a link
-        c.eq([[k, norm(t)] for k, t in c.js("[...document.querySelectorAll('[data-screen=legacy] [data-group=route] [data-legacy-off]')].map(l => [l.dataset.legacyOff, l.textContent])")],
-             [[CHART_REVIEW, norm(f'{chart_label} ({chart_off})')]], 'without a launcher: the workbench is a greyed line « … (with the workstation’s launcher) » in the Route group', what=f'chart review off ({app})')
-        c.eq(c.count(f'[data-screen=legacy] a[data-legacy="{CHART_REVIEW}"]'), 0, 'and not a link', what=f'chart review no link ({app})')
+        # the chart review workbench is not an old page: it lives in Données › Procédures (AeroDB, the line « Tracés relus »); « Old pages (V2) » holds neither a link nor a greyed line for it
+        gone = c.js("() => [...document.querySelectorAll('[data-screen=legacy] li, [data-screen=legacy] a')].filter(e => /chart-review|Vérification des cartes|Chart review|Kartenprüfung|Verificación de cartas/.test((e.dataset.legacy || '') + (e.dataset.legacyOff || '') + e.textContent)).length")
+        c.eq(gone, 0, 'no entry for the chart review among the old pages, as a link or as a greyed line', what=f'no chart review ({app})')
+        if app is None:
+            c.js("document.querySelector('[data-screen=legacy] [data-group=route]').scrollIntoView({block: 'start'})")
+            c.wait(200)
+            c.shot(f'A116_{c.width}_{c.lang}_anciennes_pages_route_sans_verification_des_cartes.png')
         links = c.js("[...document.querySelectorAll('[data-screen=legacy] a[data-legacy]')].map(a => [a.target, a.rel, new URL(a.href).pathname])")
         c.ok(len(links) >= 20 and all(t == '_blank' and 'noopener' in r and ('/apps/' in h or '/FuelDashboard/' in h) for t, r, h in links), str(links[:3]), 'every V2 page opens in a new tab, noopener')
         c.eq(c.text('[data-screen=legacy] h1'), title, 'the title says what it is', what=f'title ({app})')
@@ -5260,12 +5260,8 @@ def a116(c):
         c.open('legacy', docs=LEVEL3, wait=False)
         c.until("!!document.querySelector('[data-screen=legacy] [data-group=route]')", timeout=20000, what=f'the V2 pages screen (launcher, lan={lan})')
         c.ok(st['hits'] > 0, str(st['hits']), 'the page asked the launcher its status')
-        got = c.js(f"[...document.querySelectorAll('[data-screen=legacy] [data-group=route] [data-legacy=\"{CHART_REVIEW}\"], [data-screen=legacy] [data-group=route] [data-legacy-off=\"{CHART_REVIEW}\"]')].map(e => [e.tagName, e.target || '', e.rel || '', e.getAttribute('href') ? new URL(e.href).pathname : ''])")
-        if lan:
-            c.eq(got, [['LI', '', '', '']], 'a launcher of the network is none for the frame: the greyed line again', what='chart review, lan')
-        else:
-            c.eq(got, [['A', '_blank', 'noopener noreferrer', '/__setup/chart-review/']], 'with the launcher of this workstation: a link to its route, in a new tab, noopener', what='chart review, launcher')
-            c.eq(c.count(f'[data-screen=legacy] [data-legacy-off="{CHART_REVIEW}"]'), 0, 'and no greyed line', what='no greyed line')
+        got = c.js("() => [...document.querySelectorAll('[data-screen=legacy] li, [data-screen=legacy] a')].filter(e => /chart-review|Vérification des cartes|Chart review|Kartenprüfung|Verificación de cartas/.test((e.dataset.legacy || '') + (e.dataset.legacyOff || '') + e.textContent)).length")
+        c.eq(got, 0, 'a launcher of this workstation or of the network changes nothing: no chart review among the old pages', what=f'no chart review, launcher lan={lan}')
     # the tool: the user's file kept as it came (original.html, not linked), index.html the adapted copy (MapLibre and js-yaml from the repository, the launcher's content
     # policy blocking the CDN scripts), calling only the vector tiles and the satellite tiles (SOG-0083; DECISIONS)
     d = ROOT / 'apps' / 'outils' / 'pelicandromes'
