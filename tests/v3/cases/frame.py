@@ -3260,7 +3260,7 @@ def _sync_item(path, at='2026-10-30T08:30:00.000Z', deletion=False, error=''):
     return {'path': path, 'module': '', 'at': at, 'deletion': deletion, 'error': error}
 
 
-def _sync_open(c, pend, status=None, pushed=None, extra=()):
+def _sync_open(c, pend, status=None, pushed=None, extra=(), clean=False, sync=None):
     """Opens the Synchronisation card at 390 with the device's cache seeded (the titles read it), pendingList answering `pend`, and a launcher stub answering sync-status with `status` (None: no launcher)."""
     c.page.add_init_script(_SYNC_STUB)
     c.page.goto(f'{c.base}/frame/manifest.webmanifest')
@@ -3271,12 +3271,23 @@ def _sync_open(c, pend, status=None, pushed=None, extra=()):
     c.page.evaluate(_RAW_SEED_JS, list(_SYNC_MISSION))
     if status is not None:
         full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        # clean: the launcher stub also answers the reads of a pass (tree, batch), so that the page shows no error of the stub itself
+        extra_paths = {'/__setup/changes': {'head': 'h1', 'tree': {}}, '/__setup/batch': {'ok': True, 'head': 'h1'}, '/__setup/sync': sync or {'ok': True, 'pushed': True}} if clean else {}
         c.context.route(re.compile(r'/__setup/'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(
             full if urllib.parse.urlparse(r.request.url).path.endswith('/__setup/status') else
-            status if urllib.parse.urlparse(r.request.url).path.endswith('/__setup/sync-status') else {})))
+            status if urllib.parse.urlparse(r.request.url).path.endswith('/__setup/sync-status') else
+            next((v for k, v in extra_paths.items() if urllib.parse.urlparse(r.request.url).path.endswith(k)), {}))))
     c.page.goto(f'{c.base}/frame/index.html#settings?card=sync', wait_until='load')
     c.until("!!document.querySelector('[data-card=\"sync\"] [data-sync-head]')", timeout=20000, what='the Synchronisation card')
     c.until("document.querySelector('[data-card=\"sync\"] [data-sync-head]').textContent.includes(':') && !document.querySelector('[data-card=\"sync\"]').hidden", timeout=15000, what='the card is drawn')
+
+
+def _sync_head(lang, n, launcher=False):
+    """The head of the Synchronisation card (SOG-0911): « Cet appareil, à écrire sur le poste : Vols : 1 » (« à envoyer au dépôt » without a launcher), the counts that are not zero only; nothing waiting: « Cet appareil : rien à écrire sur le poste. »."""
+    sj = 'frame/settings/sync_summary.js'
+    some = [(k, v) for k, v in n if v]
+    w = 'deviceWrite' if launcher else 'deviceSend'
+    return norm(f"{tx(sj, w + 'Some', lang)} : " + ' · '.join(f"{tx(sj, k, lang, after='kind: {')} : {v}" for k, v in some)) if some else norm(tx(sj, w + 'None', lang))
 
 
 @case('A85', 'The Synchronisation card as the sync summary: one count per kind, a folded list per kind with readable titles, the reason of an error, seven items at most; with a launcher, changed here and to send', 'A',
@@ -3286,7 +3297,7 @@ def a85(c):
     lang = c.lang
     sj = 'frame/settings/sync_summary.js'
     kind = lambda k: tx(sj, k, lang, after='kind: {')
-    head = lambda n: norm(f"{tx('frame/settings/access.js', 'pending', lang)} : " + ' · '.join(f'{kind(k)} : {v}' for k, v in n if v or k != 'other'))
+    head = lambda n, launcher=False: _sync_head(lang, n, launcher)
     sheet, mission, flight = _sheet_path, _mission_path, _flight_path = 'aircraft/sheets/DB_A320.json', _SYNC_MISSION[0], 'pilot/ABC/current_flight.json'
     # ---- A: three kinds waiting (a sheet, a mission, a flight held by an error), one of them a hostile title and a hostile path
     pend = [_sync_item(flight, error='HTTP 503'), _sync_item(mission, at='2026-10-29T08:00:00.000Z'), _sync_item(sheet), _sync_item('aircraft/sheets/DB_EVIL.json'),
@@ -3302,7 +3313,7 @@ def a85(c):
     c.eq(titles, [[_SHEET_TITLE[lang], ''], [evil, ''], ['A-001A Vol de nuit', ''], [_FLIGHT_TITLE[lang], 'HTTP 503'], ['x"><script>window.__pwn=1</script>.json', '']],
          'readable titles from the modules (sheet, mission, flight), the path when there is none, the reason of the error on the held item', what='titles')
     c.ok('onerror' in titles[1][0] and c.count('[data-card="sync"] img') == 0 and c.js("window.__pwn === undefined"), titles[1], 'a hostile title is text: no element, nothing runs')
-    c.eq([c.count('[data-card="sync"] script'), c.count('[data-card="sync"] a:not([href="#conflicts"])'), c.count('[data-card="sync"] li[data-item] [aria-label]')], [0, 0, 1],
+    c.eq([c.count('[data-card="sync"] script'), c.count('[data-card="sync"] li[data-item] a'), c.count('[data-card="sync"] li[data-item] [aria-label]')], [0, 0, 1],
          'a path is text (no link, no element), a deletion is marked once', what='paths as text')
     c.eq(c.js("(() => { const b = document.querySelector('[data-card=\"sync\"] [data-act=sync]'); return [b.classList.contains('primary'), b.textContent.trim(), b.getBoundingClientRect().height >= 44] })()"),
          [True, tx(sj, 'sendAll', lang), True], '« Tout envoyer » is the primary button, at touch height', what='send all')
@@ -3321,7 +3332,7 @@ def a85(c):
     _sync_open(c, [], status)
     c.until("document.querySelectorAll('[data-card=\"sync\"] li[data-item]').length > 0 || document.querySelector('[data-card=\"sync\"] [data-sync-head]').textContent.includes('1')", timeout=15000, what='the launcher\u2019s lists')
     c.js("document.querySelectorAll('[data-card=\"sync\"] details[data-kind-list]').forEach(d => d.open = true)")
-    c.eq(norm(c.text('[data-card="sync"] [data-sync-head]')), head([('sheets', 1), ('missions', 1), ('flights', 1), ('fleet', 0), ('other', 0)]), 'a path in both lists counts once', what='head launcher')
+    c.eq(norm(c.text('[data-card="sync"] [data-sync-head]')), head([('sheets', 1), ('missions', 1), ('flights', 1), ('fleet', 0), ('other', 0)], True), 'a path in both lists counts once', what='head launcher')
     items = c.js("[...document.querySelectorAll('[data-card=\"sync\"] li[data-item]')].map(li => [li.querySelector('[data-title]')?.textContent, [...li.querySelectorAll('[data-flag]')].map(f => f.textContent)])")
     ch, push = tx(sj, 'flagChanged', lang), tx(sj, 'flagPush', lang)
     c.eq(items, [[_SHEET_TITLE[lang], [ch, push]], ['A-001A Vol de nuit', [ch]], [_FLIGHT_TITLE[lang], [push]]],
@@ -3336,7 +3347,7 @@ def a86(c):
     lang = c.lang
     sj = 'frame/settings/sync_summary.js'
     kind = lambda k: tx(sj, k, lang, after='kind: {')
-    head = lambda n: norm(f"{tx('frame/settings/access.js', 'pending', lang)} : " + ' · '.join(f'{kind(k)} : {v}' for k, v in n if v or k != 'other'))
+    head = lambda n, launcher=False: _sync_head(lang, n, launcher)
     mirror = 'planner/flight_performance_database_merged.fpdb.json'
     _sync_open(c, [_sync_item('aircraft/sheets/DB_A320.json'), _sync_item(mirror)])
     c.eq(norm(c.text('[data-card="sync"] [data-sync-head]')), head([('sheets', 2), ('missions', 0), ('flights', 0), ('fleet', 0), ('other', 0)]),
@@ -17733,3 +17744,149 @@ def a499(c):
     st['up'] = True
     c.until("!document.querySelector('[data-loadfail]') && !!document.querySelector('[data-kanban]')", timeout=20000, what='the launcher answers: the screen loads by itself')
     c.errors[:] = [e for e in c.errors if 'roadmap.js' not in e and 'dynamically imported module' not in e]   # the file cut on purpose and the import it fails (the browser logs both); run_one checks the rest
+
+
+
+def _late_status(**kw):
+    """A sync-status answer with the numbers of SOG-0911 (the launcher's: ahead = commits not sent, changedTotal = changed and not committed, behind = commits of the remote not taken in, last = the last pass, lastPush = the last successful send)."""
+    return {'repo': True, 'branch': 'main', 'changes': 0, 'changed': [], 'toPush': [], 'toPushTotal': 0, 'merging': False, 'ahead': 0, 'changedTotal': 0, 'behind': 0, 'fetchOk': True, 'remote': 'origin', 'upstream': 'origin/main', 'last': None, **kw}
+
+
+@case('A502', 'Settings › Synchronisation says the repository first and the device second, in the words of its form (SOG-0911): « Dépôt : dernier envoi réussi le … · 7 modifications en attente » (the date unknown replaced by the last pass, what was received and not taken in), or « l’envoi n’est pas activé sur ce poste » with a link to turn it on, or no line without a remote, or one step with a token; the button writes to the workstation or sends; off without a trigram, with its cause beside it; a failed exchange told in « last error »; the numbers are the launcher’s, bounded', 'A',
+      langs4=True, designs=('standard',), screens=False, phone=True, night=False, tags=('settings',),
+      rule='SOG-0911 (the ergonomist, 10 Dec 2026, risk of data loss): « à jour il y a n min » was the device\u2019s pass into the launcher\u2019s data/, it hid commits that had not left the workstation for days (SOG-0902); the card says the date of the last successful send (sync-status lastPush) and the number waiting (ahead + changedTotal), and what the remote holds that is not taken in (behind); the numbers are invented by the case')
+def a502(c):
+    lang = c.lang
+    idx = ['fr', 'en', 'de', 'es'].index(lang)
+    SL, SJ = 'frame/lib/sync_late.js', 'frame/settings/sync_summary.js'
+    L = lambda k: norm(tx(SL, k, lang))
+    S = lambda k: norm(tx(SJ, k, lang))
+    many = lambda x: re.sub(r'\(([a-zA-Z]+)\)', r'\1', x)
+    one = lambda x: re.sub(r'\(([a-zA-Z]+)\)', '', x)
+    c.page.clock.set_fixed_time('2026-11-05T10:00:00Z')
+    row = lambda: norm(c.text('[data-card="sync"] [data-sync-last]'))
+    moment = lambda iso: norm(c.js("(a) => window.FrameDayText.moment(a[0], t => t[a[1]])", [iso, idx]))
+    wait = lambda n: many(L('wait')).replace('{n}', str(n)) if n != 1 else one(L('wait')).replace('{n}', '1')
+    flag = lambda: c.js("document.querySelector('[data-card=\"sync\"] [data-sync-last]').dataset.late")
+    ID = [['device/identity.json', {'trigram': 'ABC'}, 'cache']]
+    NOEX = [['device/usages.json', {}, 'cache']]
+    btn = lambda: norm(c.text('[data-card="sync"] [data-act="sync"]'))
+    labels = lambda: norm(c.text('[data-card="sync"] dl[data-sync] dt'))
+    ready = lambda what: c.until("!!document.querySelector('[data-card=\"sync\"] [data-sync-last]')?.textContent.trim()", timeout=15000, what=what)
+    shot = lambda name: c.shot(f'A502_{c.width}_{c.lang}_{name}.png')
+    # ---- A: the launcher sends (the exchange is on): 7 commits have not left for more than a day: « Dépôt : dernier envoi réussi le … · 7 modifications en attente », the signal is on, the button sends
+    _sync_open(c, [], clean=True, extra=ID, status=_late_status(ahead=7, lastPush={'at': '2026-11-02T13:20:00Z', 'ok': True}, last={'at': '2026-11-02T13:20:00Z', 'ok': False}))
+    ready('the line of the repository')
+    c.eq(row(), norm(L('last').replace('{m}', moment('2026-11-02T13:20:00Z')) + ' · ' + wait(7)), 'the date of the last successful send, then the number waiting', what='row A')
+    c.eq(flag(), 'yes', 'more than 24 h with something waiting: marked late', what='late A')
+    c.eq(c.js("document.querySelector('[data-card=\"sync\"] [data-sync-last]').className"), 'f-warn', 'in the warning colour while the signal is on', what='tint')
+    c.eq([btn(), c.js("document.querySelector('[data-card=\"sync\"] [data-act=sync]').disabled"), c.count('[data-card="sync"] [data-sync-enable]')], [S('sendAll'), False, 0], 'with the exchange: « Tout envoyer », on, and no link to enable', what='button A')
+    c.eq(norm(c.text('[data-card="sync"] [data-sync-head]')), S('deviceWriteNone'), 'the device has nothing to write to the workstation: one sentence, not four zeros', what='head A')
+    c.eq(labels(), S('lastWrite'), 'the table says the last WRITE to the workstation', what='label A')
+    shot('depot_avec_echange_en_retard')
+    # ---- B: nothing waits and the last send is recent: « à jour », without alarm
+    _sync_open(c, [], clean=True, extra=ID, status=_late_status(lastPush={'at': '2026-11-05T08:00:00Z', 'ok': True}, last={'at': '2026-11-05T08:00:00Z', 'ok': True, 'pushed': True}))
+    ready('line B')
+    c.eq(row(), norm(L('upToDate').replace('{m}', moment('2026-11-05T08:00:00Z'))), 'a recent send and nothing waiting: up to date, with the date of the last send', what='row B')
+    c.eq([flag(), c.js("document.querySelector('[data-card=\"sync\"] [data-sync-last]').className")], ['no', 'f-muted'], 'not late: neutral colour', what='late B')
+    # ---- C: no date of last send (an older launcher): the last pass replaces it; 4 changes of another device are not taken in since two days
+    _sync_open(c, [], clean=True, extra=ID, status=_late_status(behind=4, last={'at': '2026-11-03T08:00:00Z', 'ok': True, 'pushed': False}))
+    ready('line C')
+    unknown = norm(L('lastPass').replace('{r}', L('lastUnknown')).replace('{m}', moment('2026-11-03T08:00:00Z')))
+    c.eq(row(), norm(unknown + ' · ' + many(L('recvRow')).replace('{n}', '4')), 'the date unknown is said, with the last pass; what the remote holds and is not taken in follows', what='row C')
+    c.eq(flag(), 'yes', 'received and not taken in for more than 24 h: late', what='late C')
+    # ---- D: a fetch that failed: `behind` is not known, it is not said as late
+    _sync_open(c, [], clean=True, extra=ID, status=_late_status(behind=4, fetchOk=False, last={'at': '2026-11-03T08:00:00Z', 'ok': True, 'pushed': False}))
+    ready('line D')
+    c.eq(flag(), 'no', 'a failed fetch: the number received is not reliable, no alarm', what='late D')
+    # ---- E: a hostile answer: numbers written as text, a huge number, a date that is a tag: bounded, never an element
+    _sync_open(c, [], clean=True, extra=ID, status=_late_status(ahead='7', changedTotal=1e12, behind=-3, lastPush={'at': '<img src=x onerror=window.__pwn=1>', 'ok': True}, last={'at': '2026-11-03T08:00:00Z', 'ok': False}))
+    ready('line E')
+    c.ok(wait(1000000) in row(), row(), 'a number out of bounds is cut at one million, a number written as text counts as none')
+    c.eq(c.count('[data-card="sync"] [data-sync-last] *') + c.js("window.__pwn ? 1 : 0"), 0, 'nothing becomes an element and nothing runs', what='no element')
+    # ---- F: the launcher's `ok` is the last PASS (false after a failure) and `at` stays the last successful send: the date is still said; no date at all (null): unknown
+    _sync_open(c, [], clean=True, extra=ID, status=_late_status(lastPush={'at': '2026-11-02T13:20:31Z', 'ok': False}, last={'at': '2026-11-04T08:00:00Z', 'ok': False}))
+    ready('line F')
+    c.ok(moment('2026-11-02T13:20:31Z') in row(), row(), 'a failed last pass does not hide the date of the last successful send')
+    _sync_open(c, [], clean=True, extra=ID, status=_late_status(lastPush={'at': None, 'ok': None}, last={'at': '2026-11-04T08:00:00Z', 'ok': False}))
+    ready('line G')
+    c.ok(L('lastUnknown') in row(), row(), 'no date of a successful send: unknown, never invented')
+    # ---- H: data/ is a repository with a remote but the EXCHANGE IS NOT ON: nothing will ever leave; the line says so, in the warning colour as soon as something waits, with a way to turn it on; the button only writes to the workstation; the signal is on
+    _sync_open(c, [], clean=True, extra=ID + NOEX, status=_late_status(ahead=7, last={'at': '2026-11-05T09:50:00Z', 'ok': True, 'pushed': False}))
+    ready('line H')
+    c.eq(row(), norm(L('off') + ' · ' + many(L('never')).replace('{n}', '7') + ' ' + L('enable')), 'sending is not on: said, with the number never sent, and the way to turn it on', what='row H')
+    c.eq([flag(), c.js("document.querySelector('[data-card=\"sync\"] [data-sync-last]').className")], ['yes', 'f-warn'], 'warning colour at once: a pass 10 minutes ago does not make it fine', what='late H')
+    c.eq(c.attr('[data-card="sync"] [data-sync-enable]', 'href'), '#settings?card=usages', 'the link goes to the card of the usages', what='link H')
+    c.eq(btn(), S('writeAll'), 'the button says what it does: it writes to the workstation, it sends nothing', what='button H')
+    c.eq(norm(c.text('[data-card="sync"] [data-sync-hint]')), S('hintLocal'), 'and so does the sentence under it', what='hint H')
+    shot('depot_envoi_non_active')
+    # ---- I: no remote at all: no repository line, the button writes to the workstation, the head counts what waits to be written (non-zero counts only)
+    _sync_open(c, [_sync_item('pilot/ABC/current_flight.json')], clean=True, extra=ID + NOEX, status=_late_status(remote='', upstream=''))
+    c.until("document.querySelector('[data-card=\"sync\"] [data-sync-head]').textContent.includes('1')", timeout=15000, what='head I')
+    c.eq([row(), btn()], ['', S('writeAll')], 'no repository: no line, the button writes to the workstation', what='I')
+    c.eq(norm(c.text('[data-card="sync"] [data-sync-head]')), _sync_head(lang, [('flights', 1)], True), 'the head lists the non-zero counts only: « à écrire sur le poste »', what='head I')
+    shot('sans_depot')
+    # ---- J: no launcher (a token): one step; the head says « à envoyer au dépôt », the button sends, the table says « Dernier envoi au dépôt », no repository line
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort('failed'))   # the stubs of the cases above are still in this context: the launcher goes away
+    _sync_open(c, [_sync_item('pilot/ABC/current_flight.json'), _sync_item('aircraft/sheets/DB_A320.json')], extra=ID)
+    c.until("document.querySelector('[data-card=\"sync\"] [data-sync-head]').textContent.includes('1')", timeout=15000, what='head J')
+    c.eq([row(), btn(), labels(), norm(c.text('[data-card="sync"] [data-sync-head]'))], ['', S('sendAll'), S('lastSend'), _sync_head(lang, [('sheets', 1), ('flights', 1)])], 'without a launcher: the words follow the transport', what='J')
+    # ---- K: no trigram: the button is OFF and its cause is said beside it (a floating note alone is not enough)
+    _sync_open(c, [], clean=True, extra=[['device/identity.json', {'trigram': ''}, 'cache']], status=_late_status(ahead=1, lastPush={'at': '2026-11-05T08:00:00Z', 'ok': True}))
+    ready('line K')
+    c.eq([c.js("document.querySelector('[data-card=\"sync\"] [data-act=sync]').disabled"), norm(c.text('[data-card="sync"] [data-sync-need]'))], [True, S('syncNeedTrigram')], 'without a trigram: the button is off and says why', what='K')
+    c.eq(c.attr('[data-card="sync"] [data-sync-need] a', 'href'), '#settings?card=identity', 'the cause leads to the identity card', what='link K')
+    shot('bouton_eteint_sans_trigramme')
+    # ---- L: an exchange that fails is told at once, in the existing « last error » line (the launcher\u2019s own message), not after the date has aged 24 h
+    _sync_open(c, [], clean=True, extra=ID, sync={'ok': False, 'pushed': False, 'cause': 'auth', 'message': 'Invented refusal of the remote'}, status=_late_status(ahead=1, lastPush={'at': '2026-11-05T08:00:00Z', 'ok': True}))
+    ready('line L')
+    c.until("[...document.querySelectorAll('[data-card=\"sync\"] dl[data-sync] dd')].some(d => d.textContent.includes('Invented refusal of the remote'))", timeout=20000, what='the failed exchange in the last error line')
+    c.check_errors()
+
+
+@case('A503', 'A synchronisation that no longer leaves shows (SOG-0911): when the launcher reports changes that have not left for more than 24 h, the global signal lights (the synchronisation button, the data line of the status block) and ONE notification says it on opening, in the four languages, with the way to the card; the other direction (received, not taken in) the same; nothing waiting, nothing said', 'A',
+      langs4=True, designs=('standard',), screens=False, phone=True, night=False, tags=('settings',),
+      rule='SOG-0911 (SOG-0902: commits had not left the workstation for days and the button said « à jour il y a n min »): the same reading of sync-status that carries the launcher\u2019s question (FrameData.askState) gives status().late; syncState lights the signal; a notification once per load; the numbers are invented by the case')
+def a503(c):
+    lang = c.lang
+    idx = ['fr', 'en', 'de', 'es'].index(lang)
+    SL = 'frame/lib/sync_late.js'
+    L = lambda k: norm(tx(SL, k, lang))
+    c.page.clock.set_fixed_time('2026-11-05T10:00:00Z')
+    st = {'sync': _late_status(ahead=7, lastPush={'at': '2026-11-02T13:20:00Z', 'ok': True}, last={'at': '2026-11-02T13:20:00Z', 'ok': False}), 'n': 0}
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+
+    def handler(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        body = {}
+        if path.endswith('/__setup/status'):
+            body = full
+        elif path.endswith('/__setup/sync-status'):
+            st['n'] += 1
+            body = st['sync']
+        elif path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    docs = LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['device/usages.json', {'devices': True}, 'cache']]
+    c.open('fuel', docs=docs, wait=False)
+    c.until("!!document.querySelector('#fSync[data-state=pending]') && !!document.querySelector('.f-note')", timeout=40000, what='the signal and the notification')
+    date = norm(c.js("(a) => window.FrameDayText.date('2026-11-02T13:20:00Z', t => t[a])", idx))
+    sentence = norm(L('sendMany').replace('{n}', '7').replace('{d}', date))
+    c.eq(norm(c.js("document.querySelector('#fSync').getAttribute('aria-label')")), sentence, 'the button says what has not left, with the date, in the language of the screen', what='button label')
+    c.eq(c.count('.f-note'), 1, 'one notification', what='one note')
+    c.eq(norm(c.js("document.querySelector('.f-note > span').textContent")), sentence, 'the notification says the same sentence', what='note text')
+    c.ok(c.count('.f-note button') >= 1, c.count('.f-note button'), 'with a way to the Synchronisation card (an action stays until the click)')
+    c.shot(f'A503_{c.width}_{c.lang}_signal_envoi_en_retard.png')
+    # the same page, nothing waiting any more: the signal goes out by itself with the next reading
+    st['sync'] = _late_status(lastPush={'at': '2026-11-05T09:30:00Z', 'ok': True}, last={'at': '2026-11-05T09:30:00Z', 'ok': True, 'pushed': True})
+    c.js("() => window.FrameData.askState()")   # the reading the frame makes at load, every minute and after a pass
+    c.until("() => document.querySelector('#fSync')?.dataset.state !== 'pending'", timeout=20000, what='the signal goes out when nothing waits')
+    # the exchange is NOT on (a repository with a remote, nothing will ever leave): the signal lights at once, whatever the age of the last pass, and the notification says it was never sent
+    st['sync'] = _late_status(ahead=7, last={'at': '2026-11-05T09:50:00Z', 'ok': True, 'pushed': False})
+    c.open('fuel', docs=LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['device/usages.json', {}, 'cache']], wait=False)
+    c.until("!!document.querySelector('#fSync[data-state=pending]') && !!document.querySelector('.f-note')", timeout=40000, what='the signal and the notification, exchange off')
+    never = norm(L('neverMany').replace('{n}', '7'))
+    c.eq([norm(c.js("document.querySelector('#fSync').getAttribute('aria-label')")), norm(c.js("document.querySelector('.f-note > span').textContent")), c.count('.f-note')], [never, never, 1], 'sending is not on: the button and the one notification say the changes were never sent', what='never sent')
+    c.shot(f'A503_{c.width}_{c.lang}_signal_envoi_non_active.png')
+    c.check_errors()

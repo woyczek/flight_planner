@@ -30,6 +30,38 @@
       other: ['Autres', 'Other', 'Weitere', 'Otros']
     },
     sendAll: ['Tout envoyer', 'Send everything', 'Alles senden', 'Enviar todo'],
+    // SOG-0911 : la carte dit ce que chaque étape fait. Avec un lanceur sans échange (ou sans dépôt), le bouton écrit sur le poste, il n'envoie rien ; sans lanceur (jeton) l'envoi au dépôt est le geste
+    writeAll: ['Écrire sur le poste', 'Write to the workstation', 'Auf den Rechner schreiben', 'Escribir en el equipo'],
+    hintLocal: [
+      'Automatique au démarrage et toutes les 10 minutes ; vos écritures sont écrites ensemble sur le poste, en un seul passage.',
+      'Automatic at start and every 10 minutes; your writes are written together to the workstation, in one pass.',
+      'Automatisch beim Start und alle 10 Minuten; Ihre Änderungen werden zusammen auf den Rechner geschrieben, in einem Durchgang.',
+      'Automática al inicio y cada 10 minutos; sus escrituras se escriben juntas en el equipo, en un solo paso.'
+    ],
+    deviceWriteNone: ['Cet appareil : rien à écrire sur le poste.', 'This device: nothing to write to the workstation.',
+      'Dieses Gerät: nichts auf den Rechner zu schreiben.', 'Este dispositivo: nada que escribir en el equipo.'
+    ],
+    deviceWriteSome: ['Cet appareil, à écrire sur le poste', 'This device, to write to the workstation',
+      'Dieses Gerät, auf den Rechner zu schreiben',
+      'Este dispositivo, por escribir en el equipo'
+    ],
+    deviceSendNone: ['Cet appareil : rien à envoyer au dépôt.', 'This device: nothing to send to the repository.',
+      'Dieses Gerät: nichts an das Repository zu senden.', 'Este dispositivo: nada que enviar al repositorio.'
+    ],
+    deviceSendSome: ['Cet appareil, à envoyer au dépôt', 'This device, to send to the repository',
+      'Dieses Gerät, ans Repository zu senden',
+      'Este dispositivo, por enviar al repositorio'
+    ],
+    lastWrite: ['Dernière écriture sur le poste', 'Last write to the workstation', 'Letztes Schreiben auf den Rechner',
+      'Última escritura en el equipo'
+    ],
+    lastSend: ['Dernier envoi au dépôt', 'Last send to the repository', 'Letzter Versand an das Repository',
+      'Último envío al repositorio'
+    ],
+    syncNeedTrigram: ['Indiquez votre trigramme : Réglages › Identité', 'Enter your trigram: Settings › Identity',
+      'Geben Sie Ihr Kürzel an: Einstellungen › Identität',
+      'Indique su trigrama: Ajustes › Identidad'
+    ],
     // avec un lanceur : ce que le dépôt de data/ attend
     // ce qui vient de partir (FrameData.lastPushed, SOG-0029) : une ligne, la liste repliée dessous
     // le temps d'une synchronisation (SOG-0149 : data_sync.run, timings de data/local/sync.json)
@@ -416,6 +448,22 @@
     el.__html = html;
   }
 
+  /** Les mots de la carte selon sa forme (SOG-0911) : le bouton, la phrase du bas, le libellé de « Dernière … » du tableau, la tête « Cet appareil … », et si le bouton est éteint (sans trigramme, rien ne part). */
+  function labels(env, late) {
+    const form = window.FrameSyncLate.form(!!env.L?.data, !!env.exchange, late),
+      send = form === 'direct' || form === 'exchange',
+      id = env.c?.identity?.() || env.id;
+    return {
+      form,
+      btn: send ? T.sendAll : T.writeAll,
+      hint: send ? T.syncHint : T.hintLocal,
+      last: form === 'direct' ? T.lastSend : T.lastWrite,
+      none: form === 'direct' ? T.deviceSendNone : T.deviceWriteNone,
+      some: form === 'direct' ? T.deviceSendSome : T.deviceWriteSome,
+      noTrigram: !id?.trigram
+    };
+  }
+
   /** Dessine la tête (un compte par sorte) et les listes repliées de la carte Synchronisation d'après l'état du transport `s` (FD.status) ; la carte se montre si un échange est coché ou si quelque chose attend. */
   async function paint(env, s) {
     const {
@@ -453,19 +501,56 @@
     if (tokens.get(view) !== token || !view.isConnected) return;
     const open = new Set([...box.querySelectorAll('details[open][data-kind-list]')].map(d => d.dataset.kindList));
     const card = box.closest('[data-card]');
-    if (card) card.hidden = !exchange && !items.length && !unlisted && !pushed.items.length;
+    // la carte se montre aussi quand data/ est un dépôt avec un distant (la ligne « Dépôt » dit alors ce qui attend ou que l'envoi n'est pas activé)
+    if (card) card.hidden = !exchange && !items.length && !unlisted && !pushed.items.length && !window.FrameSyncLate?.of(status, Date
+      .now(), {
+        exchange
+      })?.remote;
     const tmBox = view.querySelector('[data-sync-timings-box]');
     if (tmBox) {
       const html = await timingsHtml(env, status);
       if (tokens.get(view) !== token || !view.isConnected) return;
       put(tmBox, html);
     }
+    // SOG-0911 : « Dernier envoi réussi : … · n modifications en attente » : ce que le lanceur dit (sync-status) ; la même lecture donne le signal global (FrameData.noteSyncStatus)
+    const lastEl = view.querySelector('[data-sync-last]'),
+      late = window.FrameSyncLate?.of(status, Date.now(), {
+        exchange
+      });
+    FD.noteSyncStatus?.(status);
+    if (lastEl) {
+      const flag = late?.stale || late?.behindStale ? 'yes' : 'no',
+        link = window.FrameSyncLate.link(late, t);
+      put(lastEl, late ? esc(window.FrameSyncLate.row(late, t)) + (link ? ` <a href="#settings?card=usages" data-sync-enable>${esc(link)}</a>` : '') : '');
+      if (lastEl.dataset.late !==
+        flag) { // une écriture seulement si la valeur change : la teinte d'avertissement quand le signal est allumé, neutre sinon
+        lastEl.dataset.late = flag;
+        lastEl.className = flag === 'yes' ? 'f-warn' : 'f-muted';
+      }
+    }
+    // les mots de la carte suivent sa forme (le bouton, la phrase du bas, le libellé du tableau) ; sans trigramme le bouton est éteint et sa cause est dite à côté de lui
+    const lb = labels(env, late),
+      btn = view.querySelector('[data-card="sync"] [data-act="sync"]'),
+      hint = view.querySelector('[data-sync-hint]'),
+      need = view.querySelector('[data-sync-need]');
+    if (btn) {
+      const label = t(lb.btn);
+      if (btn.textContent !== label) btn.textContent = label;
+      if (btn.disabled !== lb.noTrigram) btn.disabled = lb.noTrigram;
+    }
+    if (hint && hint.textContent !== t(lb.hint)) hint.textContent = t(lb.hint);
+    if (need) {
+      put(need, lb.noTrigram ? `<a href="#settings?card=identity">${esc(t(T.syncNeedTrigram))}</a>` : '');
+      if (need.hidden !== !lb.noTrigram) need.hidden = !lb.noTrigram;
+    }
     const out = view.querySelector('[data-pushed-box]');
     if (out) {
       const wasOpen = !!out.querySelector('details[data-pushed][open]');
       put(out, pushedHtml(env, pushed, pushedTitles, wasOpen));
     }
-    put(head, `<b>${esc(t(T.pending))}</b> : ${KINDS.filter(k => k !== 'other' || n.other).map(k => `<span data-kind="${k}" data-count="${n[k]}">${esc(t(T.kind[k]))} : ${n[k]}</span>`).join(' · ')}`);
+    // « Cet appareil : rien à écrire sur le poste. » ou « Cet appareil, à écrire sur le poste : Vols : 1 » (les comptes non nuls seulement) ; « à envoyer au dépôt » sans lanceur
+    const some = KINDS.filter(k => n[k]);
+    put(head, some.length ? `<b>${esc(t(lb.some))}</b> : ${some.map(k => `<span data-kind="${k}" data-count="${n[k]}">${esc(t(T.kind[k]))} : ${n[k]}</span>`).join(' · ')}` : esc(t(lb.none)));
     put(box, groups.map(g => `<details data-kind-list="${g.kind}"${open.has(g.kind) ? ' open' : ''}><summary>${esc(t(T.kind[g.kind]))} (${g.total})</summary><ul class="f-queue">${g.shown.map(it => itemHtml(it, titled.get(it), env)).join('')}${g.more ? `<li class="f-muted" data-more>${esc(t(T.queueMore, { n: g.more }))}</li>` : ''}</ul></details>`).join(''));
   }
 
@@ -479,6 +564,7 @@
     plan,
     read,
     marks,
+    labels,
     paint
   });
   (window.SogSettingsParts ||= {}).syncSummary = {
