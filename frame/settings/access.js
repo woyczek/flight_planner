@@ -297,7 +297,9 @@
       }
       try {
         if (await tr.canWrite?.() === false) return t(T.saveReadOnly, {
-          w: cfg.provider === 'gitlab' ? t(T.writeGitlab) : cfg.provider === 'github' ? t(T.writeGithub) : ''
+          w: cfg.provider === 'gitlab' ? t(T.writeGitlab) : t(T
+            .writeGithub
+          ) // GitHub : le fournisseur n'est pas écrit dans la configuration (comme plus haut : tout ce qui n'est pas gitlab)
         });
       } catch {
         return ''; // la lecture du droit échoue seule : rien à dire de plus que ce que « Tester » dira
@@ -335,6 +337,8 @@
           return say('access', err?.offline ? t(T.testOffline) : err?.message || String(err), err?.offline ? 'warn' : 'err');
         }
       }
+      say('access',
+        ''); // la phrase d'un enregistrement d'avant ne reste pas pendant celui-ci (un jeton qui lit, puis un jeton qui écrit)
       const warn = await warnings(
         cfg, true); // dit après l'enregistrement : jamais bloquant (seul avec son dépôt, un jeton personnel est le bon)
       FD.github.save(cfg);
