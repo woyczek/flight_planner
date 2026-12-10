@@ -693,6 +693,10 @@ The Map layer (beta.1) is BUGS SOG's and may keep reading the file through the d
 
 Cases K1607 (the job, on a fabricated PDF through the real child), K1608 (the cleaning and the link, through aerodb).
 
+### The perimeter of an aerodrome and the FIR of a centre: `perimeterOf` and `firOfCentre` (SOG-0381, lot 1)
+
+For the Map (Features): **`const P = await aerodb.perimeter()`**, then **`await P.perimeterOf(icao)`** → `{ ok: true, icao, ctr, tma, why }` | `{ ok: false, reason: 'icao' | 'unknown' }`. `ctr` / `tma` = `{ family, parts: [airspace…] }` or `null`; `why.ctr` / `why.tma` = `'none'` | `'ambiguous'` when `null` (the screen says « Périmètre non connu de la base. » for both). Draw ALL `parts` (the family, outer floors included). **`await P.firOfCentre('LFFF_CTR')`** → `{ ok: true, code, fir }` | `{ ok: false, code, reason }`; France only. The rule and its limits: SPEC « The perimeter of an aerodrome and the FIR of a centre ». Case K1619.
+
 ### The scooping zones of the national order: the job `scoop/import`, `scoop/zones` and `scoopZones()` (SOG-0849, lot 1)
 
 **Source.** The national forest-fire operations order (ONO FDF), annex « Zones d'écopage »: a list of text lines, one per water body (zone of defence, department, name, latitude and longitude to the minute). It gives NO axis (the general rule is « de préférence face au vent »); the axes of the two prefecture orders are images (lot 2, a short entered table). The PDF is a file of the pilot (named by them), read AT THE WORKSTATION and never published; nothing of its content goes into the repository.

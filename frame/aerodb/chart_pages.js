@@ -687,6 +687,15 @@
     return p && MON[+m - 1] ? [`https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_${d}_${MON[+m - 1]}_${y}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.${k}.pdf`, p.cycle] : null;
   }
 
+  /** SOG-0909 (i) : UN seul lien de VAC, celui du cycle EN VIGUEUR, composé comme vacOf (même forme que tools/proc_sia.py vac_url) SEULEMENT pour une VAC CONNUE d'un cycle plus ancien (`url` de l'atlas, `c` son cycle) :
+   *  [adresse, cycle] ou null (pas l'atlas, cycle inconnu ou déjà en vigueur, pas un terrain du SIA d'après `cat.siaRegionOf`) — une ligne de VAC promet une carte, un terrain sans VAC connue n'en a pas. */
+  function inForce(url, c, icao, cycle, cat) {
+    const k = String(icao || '').trim().toUpperCase(),
+      [y, m, d] = String(cycle).split('-');
+    return /\/Atlas-VAC\//.test(url) && /^\d{4}-\d{2}-\d{2}$/.test(c) && c < cycle && /^[A-Z0-9]{4}$/.test(k) && cat?.siaRegionOf?.(k) &&
+      MON[+m - 1] ? [`https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_${d}_${MON[+m - 1]}_${y}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.${k}.pdf`, cycle] : null;
+  }
+
   /** La taille de l'original d'une page superposable déjà rendue par link() (l'index), 0 sinon. */
   const bound = (sha256, page) => DRAWN.get(`${sha256}:${page}`) || 0;
 
@@ -711,6 +720,7 @@
     VERDICTS,
     WHY,
     CHECK,
-    vacOf
+    vacOf,
+    inForce
   };
 })();
