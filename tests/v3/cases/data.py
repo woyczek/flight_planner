@@ -17524,11 +17524,10 @@ def l268(c):
     c.check_errors()
 
 
-@case('L280', 'Données (Q-0357): the end of « Construire » for Procédures says, in ONE notification, how many aerodromes had a file of another source REPLACED by the eAIP, more recent — the total of `replaced` of proc/build, « voir le Journal » — and the `kept` sentence next to it, in the four languages; a result without the field says nothing of it', 'L', tags=('data',),
-      designs=('standard',), screens=False, night=False, langs4=True,
-      rule='Q-0357 (the user: the file of the greater AIRAC cycle is kept) and SOG-0866: AeroDB `replaced: { <State>: { count, aerodromes: [20 at most] } }` and `kept`; one notification each, only when non-zero; the sentences stay written under « Dernière opération »; four languages, the French ones from the ergonomist')
-def l280(c):
+def _l280_body(c):
+    """The end of a build of Procédures with `kept` and `replaced`: the sentences, the tint of each line and of each notification, the captures at 390."""
     lang = c.lang
+    tint = '_night' if c.tone == 'night' else ''
     cur = _proc_build_end(c, lambda cy: {'kept': {'LF': {'count': 2, 'aerodromes': ['LFAA', 'LFEE'], 'sources': ['cifp']}},
                                          'replaced': {'LF': {'count': 2, 'aerodromes': ['LFAA', 'LFEE']}, 'LG': {'count': 1, 'aerodromes': ['EGAA']}, 'ZZ<': {'count': 9, 'aerodromes': []}, 'LH': {'count': 0, 'aerodromes': []}}})
     want_replaced = {'fr': '3 terrains d’une autre source remplacés par l’eAIP, plus récent : voir le Journal.',
@@ -17540,22 +17539,52 @@ def l280(c):
                  'de': 'Von einer anderen Quelle beibehaltene, nicht durch das eAIP ersetzte Flugplätze: 2. Siehe Protokoll.',
                  'es': '2 aeródromos de otra fuente conservados, no sustituidos por el eAIP: véase el Diario.'}[lang]
     c.eq([len(_notes_with(c, want_replaced)), len(_notes_with(c, want_kept))], [1, 1], 'one notification for the replaced files (3 = 2 + 1: a State that is not a prefix and a count of 0 are dropped) and one for the kept files, in the language of the page', what='replaced note')
-    if c.width == 390:   # the notifications come one at a time (a queue): each is closed until the one that says the replaced files is on screen, and that one is shot
-        for _ in range(8):
-            shown = c.js("() => (document.querySelector('#fNotes .f-note')?.textContent || '').replace(/\s+/g, ' ').trim()")
-            if norm(want_replaced) in norm(shown):
-                break
-            c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
-            c.wait(500)
-        c.shot('L280_390_%s_replaced.png' % lang)   # the notification « replaced », as the user sees it at the end of the build
+    # the notifications come one at a time (a queue): each is read (its kind) and closed until the one that says the replaced files is on screen
+    kinds = {}
+    for _ in range(8):
+        shown = c.js("() => { const n = document.querySelector('#fNotes .f-note'); return n ? [n.dataset.kind || 'info', n.textContent.replace(/\\s+/g, ' ').trim()] : null }")
+        if shown:
+            kinds[norm(shown[1])] = shown[0]
+        if shown and norm(want_replaced) in norm(shown[1]):
+            break
+        c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
+        c.wait(500)
+    if c.width == 390:
+        c.shot('L280_390_%s%s_replaced.png' % (lang, tint))   # the notification « replaced », as the user sees it at the end of the build
+    c.eq([k for t, k in kinds.items() if norm(want_kept) in t] + [k for t, k in kinds.items() if norm(want_replaced) in t], ['warn', 'info'],
+         'the notification of the kept files is orange (warn: the eAIP was NOT applied there), the one of the replaced files is neutral (info: the rule played as the pilot wanted)', what='notification tints')
     c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
     c.wait(500)
-    got = c.js("() => [...document.querySelectorAll('[data-set-panel=proc] [data-build-result] [data-proc-warn]')].map(e => e.textContent.replace(/\s+/g, ' ').trim())")
+    got = c.js("() => [...document.querySelectorAll('[data-set-panel=proc] [data-build-result] [data-proc-warn]')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())")
     if c.width == 390:
         c.js("document.querySelector('[data-set-panel=proc] [data-build-result] [data-proc-warn]').scrollIntoView({ block: 'center' })")
-        c.shot('L280_390_%s_derniere.png' % lang)   # « Dernière opération »: the kept line, then the replaced line
+        c.shot('L280_390_%s%s_derniere.png' % (lang, tint))   # « Dernière opération »: the kept line, then the replaced line
     c.eq([norm(x) for x in got], [norm(want_kept), norm(want_replaced)], 'both sentences stay written under « Dernière opération » (kept, then replaced)', what='written')
+    # the tint of each line: the kept line is orange (the colour of the warnings of the frame), the replaced line is neutral (the colour of the text around it, none of the tones)
+    t = c.js("""() => {
+      const tok = v => { const s = document.createElement('span'); s.style.color = 'var(' + v + ')'; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c },
+        rows = [...document.querySelectorAll('[data-set-panel=proc] [data-build-result] [data-proc-warn]')];
+      return { rows: rows.map(e => [e.dataset.tone, getComputedStyle(e).color, e.classList.contains('f-warn')]), warn: tok('--sog-warn'), err: tok('--sog-err'), ok: tok('--sog-ok'),
+               ink: getComputedStyle(document.querySelector('[data-set-panel=proc] [data-build-result]')).color }
+    }""")
+    c.eq([r[0] for r in t['rows']], ['warn', 'info'], 'the kept line is tagged warn and the replaced line info (one tint class per line)', what='line tones')
+    c.eq([t['rows'][0][1] == t['warn'], t['rows'][0][2]], [True, True], 'the kept line is in the warning colour', what='kept colour')
+    c.eq([t['rows'][1][1] in (t['warn'], t['err'], t['ok']), t['rows'][1][2]], [False, False], 'the replaced line is in none of the warning, error and ok colours, and does not carry the warning class', what='replaced colour')
     c.check_errors()
+
+
+@case('L282', 'Données (Q-0357): in the night tone the replaced line and its notification are neutral and the kept line orange, as by day (captures at 390)', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False, tone='night',
+      rule='The ergonomist (10 Dec 2026): « remplacés par l’eAIP, plus récent » is an information (the rule played as the pilot wanted): the line AND the notification are neutral; orange only for « gardés… non remplacés » (the eAIP was not applied)')
+def l282(c):
+    _l280_body(c)
+
+
+@case('L280', 'Données (Q-0357): the end of « Construire » for Procédures says, in ONE notification, how many aerodromes had a file of another source REPLACED by the eAIP, more recent — the total of `replaced` of proc/build, « voir le Journal » — and the `kept` sentence next to it, in the four languages; a result without the field says nothing of it', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False, langs4=True,
+      rule='Q-0357 (the user: the file of the greater AIRAC cycle is kept) and SOG-0866: AeroDB `replaced: { <State>: { count, aerodromes: [20 at most] } }` and `kept`; one notification each, only when non-zero; the sentences stay written under « Dernière opération »; four languages, the French ones from the ergonomist')
+def l280(c):
+    _l280_body(c)
 
 
 @case('L281', 'Données (Q-0357): a build of Procédures whose result has no `replaced` (or an empty one) says nothing of replaced files', 'L', tags=('data',),
