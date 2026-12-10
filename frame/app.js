@@ -421,6 +421,10 @@
       id: 'keepdemo',
       label: ['Page gardée', 'Kept page', 'Gehaltene Seite', 'Página guardada'],
       icon: 'target'
+    }, { // une vue fixe gardée, avec sa couche de superposition (INTEGRATION § 6.3, § 9.3)
+      id: 'keepmap',
+      label: ['Vue fixe gardée', 'Kept fixed view', 'Gehaltene feste Ansicht', 'Vista fija guardada'],
+      icon: 'map'
     });
   } catch {
     /* stockage indisponible : pas de poste de développement */
@@ -2522,6 +2526,7 @@
     later();
     const o = {
       host,
+      root, // SOG-0874 : la racine du module : la couche d'une page gardée reste avec elle (dropOverlays(host, spare))
       /** Bouton plein écran : icône, nom et état d'après le plein écran en cours (écrit seulement si cela change). */
       paintFull(on) {
         if (!fbtn || fullShown === on) return;
@@ -2563,9 +2568,9 @@
     return o;
   }
   /** Retire les couches de superposition posées dans host (tout si host est omis) : démontage d'un module ou du volet. */
-  function dropOverlays(host) {
+  function dropOverlays(host, spare = null) {
     for (const o of [...overlays])
-      if (!host || o.host === host || host.contains(o.host)) o.dispose();
+      if ((!host || o.host === host || host.contains(o.host)) && !(spare && o.root === spare)) o.dispose();
   }
   // ---------------------------------------------------------------- état de l'appli : bloc de tête des Réglages, pastille du ⚙
   // (V3_SPECIFICATION.md § 7.1 règle 14, qui remplace le bouton « i » et son pop-up de la règle 3). iVAC : une pastille quand quelque chose s'applique, une ligne par
@@ -3926,15 +3931,17 @@
    *  d'accueil des tutoriels à la première ouverture ; chargés après le module, jamais avant, et posés SOUS lui (la carte
    *  d'accueil d'abord, le panneau ensuite) : rien ne glisse après le premier dessin du module, une tape juste après
    *  l'ouverture tombe où le pilote la voit (Simplification, 30 oct. 2026) ; le « ? » de l'en-tête reste l'accès direct. */
-  function moduleHelp(entry, meta, el, view) {
+  function moduleHelp(entry, meta, el, view, again = false) {
     if (meta.fixed === true) return; // vue fixe sans défilement : ni panneau replié ni carte d'accueil (le ? ouvre le chapitre)
     need('help').then(() => {
       if (!el.isConnected) return;
-      if (meta.help !== false) SogHelp.panel(entry.id, helpCtx()).then(p => p && el.isConnected && (view.querySelector(
-        ':scope > [data-welcome]') || el).after(p)).catch(e => console.warn('help', e));
+      if (meta.help !== false && !(again && view.querySelector(`[data-help="${entry.id}"]`))) SogHelp.panel(entry.id, helpCtx()).then(p => p && el
+        .isConnected && !(again && view.querySelector(`[data-help="${entry.id}"]`)) && (view.querySelector(
+          ':scope > [data-welcome]') || el).after(p)).catch(e => console.warn('help', e));
       // carte d'accueil des tutoriels : celle de Pilote, pas d'une autre application (APP.welcome: false)
-      if (APP.welcome !== false) SogHelp.welcome?.(helpCtx()).then(w => w && el.isConnected && (el.after(w), SogHelp.seen?.(
-        helpCtx()))).catch(e => console.warn(
+      if (APP.welcome !== false && !(again && view.querySelector(':scope > [data-welcome]'))) SogHelp.welcome?.(helpCtx()).then(w =>
+        w && el.isConnected && (el.after(w), SogHelp.seen?.(
+          helpCtx()))).catch(e => console.warn(
         'help', e));
     }).catch(e => console.warn('help', e));
   }
@@ -4461,6 +4468,7 @@
       console.error(e);
     }
     dropOverlays(k.c.el);
+    overlays.forEach(o => o.root === k.c.el && o.dispose()); // la couche d'un module fixe gardé (sa racine, pas son hôte)
   }
   /** Suspend la page courante c (gardée) : rien de plus ne tourne de son fait dans le cadre ; sa vue est retirée par l'appelant. */
   function suspendKept(c, nodes, key = c.id) {
@@ -4498,6 +4506,8 @@
     kept.delete(entry.id);
     const c = k.c;
     view.append(...k.nodes);
+    for (const o of overlays)
+      if (o.root === c.el) o.api.refresh(); // sa couche est revenue avec elle : sa zone est relue
     current = c;
     paintCo();
     lastScreen = {
@@ -4506,7 +4516,7 @@
     };
     const changed = releaseKept(c);
     try {
-      await c.mod.resume?.(ctxFor(entry, c.meta, h.query, c.el, false, c.life.signal), {
+      await c.mod.resume?.(ctxFor(entry, c.meta, h.query, c.el, false, c.life.signal, c.ctx.overlay), {
         query: h.query,
         changed,
         away: Date.now() - k.at
@@ -4524,6 +4534,8 @@
       return false;
     }
     if (tok !== navSeq) return true;
+    // le panneau « Comment s'en servir » rendu à nouveau si le pilote l'a remis depuis (le lien du chapitre d'aide) : rien de plus s'il est là
+    moduleHelp(entry, c.meta, c.el, view, true);
     scrollTo(0, k.scroll);
     paintPaneButton(entry);
     const want = paneWanted(entry, h.query);
@@ -4584,7 +4596,8 @@
     }
     const leaving0 = current,
       keepIt = !!(leaving0?.keep && leaving0.ready && !leaving0.life.signal.aborted && isModule(id) && id !== leaving0.id);
-    const keepNodes = keepIt ? [...$('fView').childNodes] : null; // la page et ce que le cadre lui a ajouté (aide, carte d'accueil)
+    // la page et ce que le cadre lui a ajouté (aide, carte d'accueil, couche d'un module fixe) ; jamais le volet : il est suspendu ou démonté par closePane
+    const keepNodes = keepIt ? [...$('fView').childNodes].filter(n => n !== pane?.el) : null;
     if (!keepIt) {
       current?.life?.abort();
       if (current?.mod?.unmount) try {
@@ -4600,7 +4613,7 @@
     origin = originOf(id, h.query);
     paintBack();
     const view = $('fView');
-    dropOverlays();
+    dropOverlays(undefined, keepIt ? leaving0.el : null); // la couche d'une page gardée reste avec elle (ses boutons, ses observateurs)
     view.replaceChildren();
     if (keepIt) suspendKept(leaving0, keepNodes);
     menuView = String(h.query?.view || '');
@@ -4740,7 +4753,7 @@
         try {
           await q.mod.resume?.(ctxFor(p, q.meta, Object.freeze({
             pane: '1'
-          }), q.sec, true, q.life.signal), {
+          }), q.sec, true, q.life.signal, q.ctx?.overlay), {
             query: Object.freeze({
               pane: '1'
             }),
@@ -5193,7 +5206,7 @@
     });
   }
 
-  function ctxFor(entry, meta, query = Object.freeze({}), root = null, inPane = false, life = null) {
+  function ctxFor(entry, meta, query = Object.freeze({}), root = null, inPane = false, life = null, keptOverlay = undefined) {
     let lcOf = null,
       lcMod = null;
     const moduleLauncher = () => {
@@ -5299,7 +5312,8 @@
       tab: tabOf(entry.id)?.id || null,
       // module fixe seulement : la couche de superposition de sa carte (colonnes gauche et droite, boutons ronds ; le bouton
       // plein écran est ajouté par le cadre à la colonne de droite, sauf dans un volet) ; null sinon (INTEGRATION § 9.3)
-      overlay: meta.fixed === true && root ? makeOverlay(root, !inPane).api : null,
+      overlay: keptOverlay !== undefined ? keptOverlay : meta.fixed === true && root ? makeOverlay(root, !inPane).api :
+      null, // une reprise rend la couche gardée : jamais une seconde
       // vue double : { with } le module montré à côté (ou null) ; l'événement « frame-layout » (window) suit chaque changement
       // titre : vrai quand l'en-tête du téléphone porte le titre de ce module (meta.title) ; le module donne alors à sa grande
       // ligne de titre la classe f-sr (lecteurs d'écran seulement) ; « frame-titled » sur window suit chaque changement

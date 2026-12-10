@@ -10,7 +10,8 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const STORE = 'device/signaler.json';
   const KINDS = ['bug', 'regression', 'ergonomics', 'performance', 'request'];
-  const SCREENS = ['aircraft', 'atmosphere', 'data', 'flightlog', 'fuel', 'hello', 'keepdemo', 'maps', 'missions', 'report', 'stats',
+  const SCREENS = ['aircraft', 'atmosphere', 'data', 'flightlog', 'fuel', 'hello', 'keepdemo', 'keepmap', 'maps', 'missions', 'report',
+    'stats',
     'website',
     'help', 'roadmap', 'recette', 'settings', 'device', 'conflicts', 'sources',
     'signaler', 'other'
