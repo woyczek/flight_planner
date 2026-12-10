@@ -452,7 +452,7 @@
     linkedMany: ['{n} signalements', '{n} reports', '{n} Meldungen', '{n} informes'],
     back: ['← Mes signalements', '← My reports', '← Meine Meldungen', '← Mis informes'],
     atDay: ['{D}/{M}', '{D}/{M}', '{D}.{M}.', '{D}/{M}'],
-    atFull: ['{D}/{M} à {h} h {mm}', '{D}/{M} at {hh}:{mm}', '{D}.{M}. um {hh}:{mm}', '{D}/{M} a las {hh}:{mm}'],
+    atFull: ['{D}/{M} à {hh} h {mm}', '{D}/{M} at {hh}:{mm}', '{D}.{M}. um {hh}:{mm}', '{D}/{M} a las {hh}:{mm}'],
     ctxScreen: ['écran {s}', '{s} screen', 'Bildschirm {s}', 'pantalla {s}'],
     ctxDesign: ['design {d}', '{d} design', 'Design {d}', 'diseño {d}'],
     ctxVersion: ['version {v}', 'version {v}', 'Version {v}', 'versión {v}'],
@@ -1007,7 +1007,6 @@
       return t(full ? T.atFull : T.atDay, {
         D: p2(d.getDate()),
         M: p2(d.getMonth() + 1),
-        h: d.getHours(),
         hh: p2(d.getHours()),
         mm: p2(d.getMinutes())
       });
