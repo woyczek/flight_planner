@@ -174,6 +174,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fix `aero_zones`: align the existing EANS public-transport source with the launcher mirror, including provider, four labels and manual package fallback. The full mirror comparison remains unchanged.
 
 ### V3
+- **Atmosphere: no dead fallback on its small radius** (SOG-0117; `modules/atmosphere/style.js`): the six `var(--sog-radius-s, 6px)` read `var(--sog-radius-s)`, set in every design. Nothing changes on screen.
 - **Aircraft: the title of an aircraft takes its size from the view's titles** (SOG-0117; `modules/aircraft/module.js`): `.ac-title` no longer repeats `font-size: var(--sog-h2)`, which `.f-view h2` already gives. Nothing changes on screen (captures of the read aircraft, standard, field and cupertino, 390 / 1280, day / night, identical).
 - **Flight log and report: their styles read the design's tokens** (SOG-0117; `modules/flightlog/module.js`, `modules/report/module.js`): the 44 px targets read `--sog-touch`, the airline of a report line `--sog-size-s`. Nothing changes on screen (captures of the report header and « Mes vols », standard, field and cupertino, 390 / 1280, day / night, identical).
 - **A page that is not kept never shows an empty view while its module loads** (SOG-0887, case A488): its title is there at once, the line « Chargement… » only if the view still has no module after 300 ms (a fast mount never shows it). New `frame/lib/page_wait.js`.
