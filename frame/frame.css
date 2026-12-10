@@ -2662,6 +2662,10 @@ button.f-sg-big {
 .f-sg-sheet .f-sg-body {
   color: inherit
 }
+/* SOG-0875 : le titre de la feuille reçoit le focus par le code (lecteur d'écran, retour au clavier) mais n'est pas un contrôle : après une touche il montait un liseré d'accent ; le focus reste (tabindex -1), sans cadre */
+.f-sg-sheet [data-sheet-title]:focus-visible {
+  outline: none
+}
 /* SOG-0871 : un signalement ANNULÉ est éteint (le titre et le texte en gris, sa pastille neutre) ; rien n'est caché, il se lit et se commente encore */
 .f-sg-sheet[data-off] [data-sheet-title],
 .f-sg-sheet[data-off] .f-sg-body {
