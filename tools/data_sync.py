@@ -1322,7 +1322,10 @@ def run(data, author, name='', gesture=False, decision=None, build=False):
         res['step'] = next((s for s in ('settle', 'commit', 'prepare', 'receive', 'untrack', 'push') if s not in marks), '')      # l'étape où ça s'est arrêté
     finally:
         res['timings'] = {'steps': marks, 'totalMs': round((time.monotonic() - begun) * 1000), 'gitCalls': _STATS['n'], 'gitMs': round(_STATS['s'] * 1000), 'sentBytes': res.pop('timings_bytes', None)}
-        remember(data, res)
+        try:
+            remember(data, res)
+        except Exception:
+            pass  # fichier d'appoint (un répertoire apporté par une fusion à sa place) : jamais la perte du résultat d'un passage
         try:
             remember_push(data, res)
         except Exception:
