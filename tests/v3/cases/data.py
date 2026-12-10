@@ -17985,7 +17985,7 @@ def l275(c):
     c.until("!document.querySelector('[data-certify]').checked", timeout=8000, what='the box unticked')
     c.eq(st['personal_posts'][-1], {'certified': False, 'sources': []}, 'unticking posts { certified: false, sources: [] }', what='untick body')
     c.wait(500)
-    c.eq(len(_notes_with(c, T('certifyOff'))) - n0, 1, 'unticking says what stops (« Décochée, les sources ci-dessous ne sont plus lues par la construction »), in a floating notification', what='untick says')
+    c.eq(len(_notes_with(c, T('certifyOff'))) - n0, 1, 'unticking says what stops (« Décochée : les sources de la liste ne sont plus lues par la construction ; toutes sont à certifier de nouveau »), in a floating notification', what='untick says')
     if c.width == 390:
         c.js("document.querySelector('[data-personal-box]').scrollIntoView({ block: 'center' })")
         c.wait(300)

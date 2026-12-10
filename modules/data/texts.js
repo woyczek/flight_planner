@@ -945,10 +945,10 @@ export const TX = {
   personalDone: ['Déjà certifiées : {noms}.', 'Already certified: {noms}.', 'Bereits bestätigt: {noms}.', 'Ya certificadas: {noms}.'],
   // décocher retire TOUTE la certification : le geste dit ce qui s'arrête, avec les mots de la case (certifyHint)
   certifyOff: [
-    'Décochée, les sources ci-dessous ne sont plus lues par la construction : toutes sont à certifier de nouveau.',
-    'Unticked, the sources below are no longer read by the build: all of them have to be certified again.',
-    'Ohne Häkchen werden die Quellen unten nicht mehr vom Aufbau gelesen: alle müssen erneut bestätigt werden.',
-    'Sin marca, la construcción ya no lee las fuentes de abajo: hay que certificarlas todas de nuevo.'
+    'Décochée : les sources de la liste ne sont plus lues par la construction ; toutes sont à certifier de nouveau.',
+    'Unticked: the sources of the list are no longer read by the build; all of them have to be certified again.',
+    'Ohne Häkchen: die Quellen der Liste werden nicht mehr vom Aufbau gelesen; alle müssen erneut bestätigt werden.',
+    'Sin marca: las fuentes de la lista ya no se leen en la construcción; hay que certificarlas todas de nuevo.'
   ],
   certifyHint: [
     'Cochée, les sources ci-dessous sont lues par la construction, et une zone construite avec l’une d’elles est publiée dans VOTRE dépôt de données ; ce qui est propriétaire (X-Plane, EUROCONTROL) reste lu sur ce poste seulement : jamais publié, jamais exporté, coche ou non.',

@@ -5460,3 +5460,14 @@ def i85(c):
             else:
                 os.environ[k] = v
     c.eq(bad, [], 'the four messages carry no home folder and no path of data/', what='messages that leak')
+
+
+@case('I87', 'Données › the personal-use box: the note of the unticked box speaks of « the sources of the list », never « below » (the note is shown at the bottom, the list is above)', 'I', static=True,
+      rule='SOG-0883: the floating note of the unticked box appears at the bottom of the screen while the list of the sources is above it: « les sources ci-dessous » pointed the wrong way. It says « les sources de la liste » (fr), « the sources of the list » (en), « die Quellen der Liste » (de), « las fuentes de la lista » (es).')
+def i87(c):
+    from lib import tx_row
+    row = tx_row('modules/data/texts.js', 'certifyOff')
+    must = ('de la liste', 'of the list', 'der Liste', 'de la lista')
+    never = ('ci-dessous', 'below', 'unten', 'de abajo')
+    c.eq([lang for lang, text, m, n in zip(('fr', 'en', 'de', 'es'), row, must, never) if m not in text or n in text], [],
+         'the four languages say « the sources of the list » and none says « below »', what='languages')
