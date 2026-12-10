@@ -5471,3 +5471,30 @@ def i87(c):
     never = ('ci-dessous', 'below', 'unten', 'de abajo')
     c.eq([lang for lang, text, m, n in zip(('fr', 'en', 'de', 'es'), row, must, never) if m not in text or n in text], [],
          'the four languages say « the sources of the list » and none says « below »', what='languages')
+
+
+@case('I86', 'Vocabulary (SOG-0242): the French texts of shared/ say « aéronef » for an aircraft; « appareil » stays the phone, the tablet, the computer and the names that code reads', 'I', static=True,
+      rule='SOG-0242 (user: « aéronef » everywhere, never « appareil » for an aeroplane or a helicopter), the V2 shared files read one line at a time. « appareil » stays only where it is a device (« cet appareil », « appairé », « autre appareil » in the approval of a browser), a name that code or a manual reads (« Mes appareils », « Appareils et simulateurs », appareil.html, nom_appareil, the data keys .appareil(s), the header « appareil » of the site’s fleet table, the comment written at the head of the generated fleet file, the pattern « appareil inconnu » shared by the router and the estimate). Comments are not read.')
+def i86(c):
+    import re
+    allowed = [r'cet appareil', r'appairé', r'connectés?', r'appareil photo', r'appareil[.]html', r'nom_appareil', r'[.]appareils?\b',
+               r'\bappareils?\s*:\s*[{]', r'appareil inconnu', r'appareil[|]chronologie', r'a[.]appareil', r'last[?][.]appareils', r'Mes appareils',
+               r'cet ordinateur', r'appareil de page', r'Appareils et simulateurs', r'[(]appareil[|]', r'aircraft[|]appareil[|]avion',
+               r'base commune des appareils connus', r'Navigateur effacé ou autre appareil', r'langue, appareils et simulateurs', r'doc[.]appareils',
+               r'appareil: a[?]']
+    keep = [re.compile(a) for a in allowed]
+    word = re.compile(r'\b[Aa]ppareils?\b')
+    bad = []
+    for path in sorted((c.root / 'shared').rglob('*.js')):
+        for n, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+            if line.lstrip().startswith(('//', '*', '/*')) or not word.search(line):
+                continue
+            if not any(k.search(line) for k in keep):
+                bad.append(f'{path.relative_to(c.root).as_posix()}:{n}: {line.strip()[:110]}')
+    c.eq(bad, [], 'no « appareil » for an aircraft in the French texts of shared/', what='lines that still say « appareil »')
+    # the dictionary of the data pages is keyed by the French source: a text renamed in data_admin.js is renamed in its keys
+    src = (c.root / 'shared' / 'data_admin.js').read_text(encoding='utf-8')
+    keys = re.findall(r'^  "((?:[^"\\]|\\.)*)": [[]', (c.root / 'shared' / 'data_admin_i18n.js').read_text(encoding='utf-8'), re.M)
+    # (the entry « … proposés dans les CR » has had no text using it since before this case: left as it was, renamed with the others)
+    lost = [k for k in keys if 'éronef' in k and not k.startswith('Aéronefs proposés dans les CR') and k.replace('\\"', '"') not in src.replace('\\\'', "'")]
+    c.eq(lost, [], 'every key of data_admin_i18n.js that says « aéronef » is a text of data_admin.js (the translation still finds it)', what='keys without their text')

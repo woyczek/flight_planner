@@ -36,7 +36,7 @@
     fuelOnStation: L('Carburant sur zone', 'Fuel on station', 'Kraftstoff im Einsatzraum', 'Combustible en zona'),
     context: L('Contexte d’affichage', 'Display context', 'Anzeigekontext', 'Contexto de visualización'),
     capabilities: L('Capacités', 'Capabilities', 'Fähigkeiten', 'Capacidades'),
-    categories: L('Types d’appareil', 'Aircraft types', 'Luftfahrzeugarten', 'Tipos de aeronave'),
+    categories: L('Types d’aéronef', 'Aircraft types', 'Luftfahrzeugarten', 'Tipos de aeronave'),
     none: L('aucune', 'none', 'keine', 'ninguna'),
     ledgerTitle: L('Registre des missions', 'Mission ledger', 'Einsatzregister', 'Registro de misiones'),
     newMission: L('Nouvelle mission', 'New mission', 'Neuer Einsatz', 'Nueva misión'),
@@ -111,7 +111,7 @@
     folderError: L('Dossier du registre des CR non choisi', 'Report ledger folder not chosen',
       'Ordner des Berichtsregisters nicht gewählt',
       'Carpeta del registro de informes no elegida'),
-    knownAircraft: L('Appareil connu : type, catégorie, indicatif et équipements repris (dernier enregistrement)',
+    knownAircraft: L('Aéronef connu : type, catégorie, indicatif et équipements repris (dernier enregistrement)',
       'Known aircraft: type, category, callsign and equipment filled in (latest record)',
       'Bekanntes Luftfahrzeug: Muster, Kategorie, Rufzeichen und Ausrüstung übernommen (letzter Eintrag)',
       'Aeronave conocida: tipo, categoría, indicativo y equipamiento completados (último registro)'),
@@ -129,7 +129,7 @@
     allSeries: L('Tous les sous-types', 'All sub-types', 'Alle Untertypen', 'Todos los subtipos'),
     fplTitle: L('Plan de vol déposé', 'Filed flight plan', 'Aufgegebener Flugplan', 'Plan de vuelo presentado'),
     fplIntro: L(
-      'Remplit les champs vides : appareil, équipements OACI, route, points tournants, niveaux, terrains, METAR / TAF (SimBrief), masses et carburant prévus (SimBrief). Identifiants : Paramètres › Mon profil.',
+      'Remplit les champs vides : aéronef, équipements OACI, route, points tournants, niveaux, terrains, METAR / TAF (SimBrief), masses et carburant prévus (SimBrief). Identifiants : Paramètres › Mon profil.',
       'Fills empty fields: aircraft, ICAO equipment, route, waypoints, levels, aerodromes, METAR / TAF (SimBrief), planned masses and fuel (SimBrief). IDs: Settings › My profile.',
       'Füllt leere Felder: Luftfahrzeug, ICAO-Ausrüstung, Route, Wegpunkte, Flughöhen, Flugplätze, METAR / TAF (SimBrief), geplante Massen und Kraftstoff (SimBrief). Kennungen: Einstellungen › Mein Profil.',
       'Rellena los campos vacíos: aeronave, equipos OACI, ruta, puntos, niveles, aeródromos, METAR / TAF (SimBrief), masas y combustible previstos (SimBrief). Identificadores: Ajustes › Mi perfil.'
@@ -281,7 +281,7 @@
     defaMarkHint: L('← à glisser une fois dans la barre des favoris', '← drag once to the bookmarks bar',
       '← einmal in die Lesezeichenleiste ziehen', '← arrastrar una vez a la barra de marcadores'),
     defaHelp: L(
-      'Le bouton ouvre la liste des appareils du site avec les champs de ce CR. Connectez-vous si le site le demande, puis cliquez le favori « → Vol » : il ouvre votre appareil, puis, d’un second clic, remplit « Ajouter un vol ». Rien n’est validé : relisez, puis « Valider ». Sans le favori : « Copier les champs ».',
+      'Le bouton ouvre la liste des aéronefs du site avec les champs de ce CR. Connectez-vous si le site le demande, puis cliquez le favori « → Vol » : il ouvre votre aéronef, puis, d’un second clic, remplit « Ajouter un vol ». Rien n’est validé : relisez, puis « Valider ». Sans le favori : « Copier les champs ».',
       'The button opens the website’s aircraft list with this report’s fields. Log in if the website asks, then click the “→ Vol” bookmark: it opens your aircraft, then, with a second click, fills “Ajouter un vol”. Nothing is submitted: check, then “Valider”. Without the bookmark: “Copy the fields”.',
       'Die Schaltfläche öffnet die Luftfahrzeugliste der Website mit den Feldern dieses Berichts. Melden Sie sich an, falls die Website es verlangt, dann das Lesezeichen „→ Vol“ anklicken: es öffnet Ihr Luftfahrzeug und füllt mit einem zweiten Klick „Ajouter un vol“. Nichts wird abgeschickt: prüfen, dann „Valider“. Ohne Lesezeichen: „Felder kopieren“.',
       'El botón abre la lista de aeronaves del sitio con los campos de este informe. Inicie sesión si el sitio lo pide y luego pulse el marcador «→ Vol»: abre su aeronave y, con un segundo clic, rellena «Ajouter un vol». No se valida nada: revise y luego «Valider». Sin el marcador: «Copiar los campos».'
@@ -453,7 +453,7 @@
         location.href = own.href;
         return;
       }
-      alert('Appareil ' + data.reg + ' introuvable sur cette page. / Aircraft ' + data.reg + ' not found on this page.');
+      alert('Aéronef ' + data.reg + ' introuvable sur cette page. / Aircraft ' + data.reg + ' not found on this page.');
       return;
     }
     var missing = [],
@@ -897,8 +897,8 @@
 
     // ---- appareils connus / types OACI
     const A = window.MissionAircraft;
-    const autoFilled = new WeakMap(); // appareil → valeurs déduites automatiquement du type
-    let autoOperator = ''; // organisme repris de la flotte (remplacé si l'appareil change)
+    const autoFilled = new WeakMap(); // aéronef → valeurs déduites automatiquement du type
+    let autoOperator = ''; // organisme repris de la flotte (remplacé si l'aéronef change)
     /** Complète l'appareil index avec un appareil connu (flotte, registre) : type, variante, indicatif, bases… seulement dans les champs vides ou remplis automatiquement. */
     function applyKnown(index, known) {
       const item = mission.aircraft[index];
@@ -1224,7 +1224,7 @@
       try {
         identityAssist(index, m[2], value, item);
       } finally {
-        if (/^callsign/.test(m[2])) seriesAssist(index); // après l'effacement des valeurs de l'appareil précédent
+        if (/^callsign/.test(m[2])) seriesAssist(index); // après l'effacement des valeurs de l'aéronef précédent
         autoSeries(index);
         view.sync();
         changed();
@@ -2403,7 +2403,7 @@
       // CR issu d'un ordre de mission : appareils au terrain d'atterrissage réel saisi (shared/aircraft_positions.js)
       Promise.resolve(window.AircraftPositions?.recordFromCr?.(mission)).then(n => {
         if (n) window.AppFramework?.notify?.(window.RepositoryKit.t(L(
-          'Terrain actuel de l’appareil mis à jour (terrain d’atterrissage réel, ordre de mission).',
+          'Terrain actuel de l’aéronef mis à jour (terrain d’atterrissage réel, ordre de mission).',
           'Aircraft current aerodrome updated (actual landing aerodrome, mission order).',
           'Aktueller Flugplatz des Luftfahrzeugs aktualisiert (tatsächlicher Landeflugplatz, Missionsbefehl).',
           'Aeródromo actual de la aeronave actualizado (aeródromo de aterrizaje real, orden de misión).')), 'ok');

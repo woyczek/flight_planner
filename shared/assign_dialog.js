@@ -176,7 +176,7 @@ dialog.ad-dialog{overflow:hidden;max-height:92vh}dialog.ad-dialog[open]{display:
     /** Libellé du type ou de la catégorie d'un poste (MissionAssignments.specLabel), « ? » si inconnu. */
     const typeLabel = post => M.specLabel(post) || '?';
     const alert0 = existing[0]?.alert || null;
-    const decl = {}; // déclarations des pilotes (disponibilités, appareils)
+    const decl = {}; // déclarations des pilotes (disponibilités, aéronefs)
     /** Déclaration d'un pilote (disponibilités, appareils), lue une fois puis gardée dans decl. */
     const declOf = async tri => tri ? (decl[tri] ??= await M.availability(tri)) : null;
     /** Appareils proposés pour un poste. */
@@ -190,7 +190,7 @@ dialog.ad-dialog{overflow:hidden;max-height:92vh}dialog.ad-dialog[open]{display:
       none = '',
       spec = '',
       open = false, // convoyage : « à affecter »
-      plane = null // appareil choisi : variante déclarée qui correspond d'abord
+      plane = null // aéronef choisi : variante déclarée qui correspond d'abord
     } = {}) => {
       const list = M.pool(pilotList, decls, {
         type: spec,
@@ -202,7 +202,7 @@ dialog.ad-dialog{overflow:hidden;max-height:92vh}dialog.ad-dialog[open]{display:
       const opt = c => `<option value="${esc(c.tri)}" ${c.tri === sel ? 'selected' : ''}>${esc(M.poolLabel(c))}</option>`;
       const ok = list.filter(c => c.ok),
         other = list.filter(c => !c.ok);
-      return `<option value="">${esc(none || L(['— pilote —', '— pilot —', '— Pilot —', '— piloto —']))}</option>${open ? `<option value="__open" ${sel === '__open' ? 'selected' : ''}>${esc(L(['— à affecter (convoyage à part) —', '— to be assigned (separate ferry) —', '— zuzuweisen (eigene Überführung) —', '— por asignar (traslado aparte) —']))}</option>` : ''}${ok.length ? `<optgroup label="${L(['Disponibles, possèdent : {t} ({n})', 'Available, owning: {t} ({n})', 'Verfügbar, besitzen: {t} ({n})', 'Disponibles, poseen: {t} ({n})'], { t: esc(typeLabel(spec)), n: ok.length })}">${ok.map(opt).join('')}</optgroup>` : ''}<optgroup label="${L(['Autres (non déclarés, indisponibles ou sans l’appareil)', 'Others (not declared, unavailable or without the aircraft)', 'Andere (nicht angegeben, nicht verfügbar oder ohne das Luftfahrzeug)', 'Otros (no declarados, no disponibles o sin la aeronave)'])}">${other.map(opt).join('')}</optgroup>`;
+      return `<option value="">${esc(none || L(['— pilote —', '— pilot —', '— Pilot —', '— piloto —']))}</option>${open ? `<option value="__open" ${sel === '__open' ? 'selected' : ''}>${esc(L(['— à affecter (convoyage à part) —', '— to be assigned (separate ferry) —', '— zuzuweisen (eigene Überführung) —', '— por asignar (traslado aparte) —']))}</option>` : ''}${ok.length ? `<optgroup label="${L(['Disponibles, possèdent : {t} ({n})', 'Available, owning: {t} ({n})', 'Verfügbar, besitzen: {t} ({n})', 'Disponibles, poseen: {t} ({n})'], { t: esc(typeLabel(spec)), n: ok.length })}">${ok.map(opt).join('')}</optgroup>` : ''}<optgroup label="${L(['Autres (non déclarés, indisponibles ou sans l’aéronef)', 'Others (not declared, unavailable or without the aircraft)', 'Andere (nicht angegeben, nicht verfügbar oder ohne das Luftfahrzeug)', 'Otros (no declarados, no disponibles o sin la aeronave)'])}">${other.map(opt).join('')}</optgroup>`;
     };
 
     if (!dlg) {
@@ -244,12 +244,12 @@ dialog.ad-dialog{overflow:hidden;max-height:92vh}dialog.ad-dialog[open]{display:
      *  Options du choix d'appareil d'un poste : immatriculation, variante, terrain (« convoyage » s'il diffère
      *  du départ), exploitant si le poste vise un service, indisponibilité ; « autre (saisie)… » : saisie libre.
      */
-    const planeOpts = (sel, post, tri = '') => `<option value="">${L(['— appareil —', '— aircraft —', '— Luftfahrzeug —', '— aeronave —'])}</option>${planesOf(post, tri).map(p => `<option value="${esc(p.registration)}" data-type="${esc(p.type || '')}" ${p.registration === sel ? 'selected' : ''}>${esc(p.registration)} · ${esc(p.variant || p.type)} · ${esc(adOf(p) || '?')}${post?.service && p.operator ? ` · ${esc(p.operator)}` : ''}${adOf(p) && adOf(p) !== departure ? L([' (convoyage)', ' (ferry)', ' (Überführung)', ' (traslado)']) : ''}${p.operational === false ? L([' — indisponible', ' — unavailable', ' — nicht verfügbar', ' — no disponible']) : ''}</option>`).join('')}<option value="__other">${L(['autre (saisie)…', 'other (type in)…', 'andere (Eingabe)…', 'otra (introducir)…'])}</option>`;
+    const planeOpts = (sel, post, tri = '') => `<option value="">${L(['— aéronef —', '— aircraft —', '— Luftfahrzeug —', '— aeronave —'])}</option>${planesOf(post, tri).map(p => `<option value="${esc(p.registration)}" data-type="${esc(p.type || '')}" ${p.registration === sel ? 'selected' : ''}>${esc(p.registration)} · ${esc(p.variant || p.type)} · ${esc(adOf(p) || '?')}${post?.service && p.operator ? ` · ${esc(p.operator)}` : ''}${adOf(p) && adOf(p) !== departure ? L([' (convoyage)', ' (ferry)', ' (Überführung)', ' (traslado)']) : ''}${p.operational === false ? L([' — indisponible', ' — unavailable', ' — nicht verfügbar', ' — no disponible']) : ''}</option>`).join('')}<option value="__other">${L(['autre (saisie)…', 'other (type in)…', 'andere (Eingabe)…', 'otra (introducir)…'])}</option>`;
     /** Redessine les cartes des participants (le vivier dépend de l'heure et des autres pilotes), puis lance check. */
     const draw = () => {
       box.innerHTML = rows.map((r, i) => `<section class="ad-card" data-i="${i}"><h4 class="ad-post">${esc(r.callsign || L(['Équipage {n}', 'Crew {n}', 'Besatzung {n}', 'Tripulación {n}'], { n: i + 1 }))} — ${esc(r.post?.type || r.post?.label || L(['type libre', 'any type', 'beliebiger Typ', 'tipo libre']))}${r.post?.service ? ` · ${esc(r.post.service)}` : ''}</h4>
         <div class="ad-line"><label class="ad-pilot">${L(['Pilote', 'Pilot', 'Pilot', 'Piloto'])}<select data-r="pilot">${poolOpts(r.pilot, takeoffOf() + i * 6e4, { exclude: rows.filter((x, j) => j !== i).map(x => x.pilot), spec: r.post, plane: fleet.find(f => f.registration === r.registration) || null })}</select></label>
-        <label class="ad-grow">${L(['Appareil', 'Aircraft', 'Luftfahrzeug', 'Aeronave'])}<select data-r="registration">${planeOpts(r.registration, r.post, r.pilot)}</select></label>
+        <label class="ad-grow">${L(['Aéronef', 'Aircraft', 'Luftfahrzeug', 'Aeronave'])}<select data-r="registration">${planeOpts(r.registration, r.post, r.pilot)}</select></label>
         <label>${L(['Indicatif', 'Callsign', 'Rufzeichen', 'Indicativo'])}<input data-r="callsign" value="${esc(r.callsign)}"></label>
         ${i ? `<button type="button" class="repo-plain ad-del" data-del="${i}" title="${L(['Retirer cet équipier', 'Remove this wingman', 'Diesen Flügelmann entfernen', 'Quitar este punto'])}">✕</button>` : ''}</div>
         <div class="ad-ferry" hidden></div><div class="ad-checks"></div></section>`).join('');
@@ -292,7 +292,7 @@ dialog.ad-dialog{overflow:hidden;max-height:92vh}dialog.ad-dialog[open]{display:
           fz.hidden = !ferry;
           if (ferry) fz.innerHTML = `${ferry.placed ? `<small class="ad-ferry-src">${L(['plaquette de convoyage', 'ferry strip', 'Überführungsstreifen', 'tira de traslado'])}</small> ` : ''}${ferry.minutes ? L(['Convoyage {r} ≈ {m} min, décollage {t}', 'Ferry {r} ≈ {m} min, take-off {t}', 'Überführung {r} ≈ {m} min, Start {t}', 'Traslado {r} ≈ {m} min, despegue {t}'], { r: `<b>${esc(ferry.from)} → ${esc(departure)}</b>`, m: ferry.minutes, t: `<b>${hhmm(Date.parse(ferry.takeoff))}</b>` }) : L(['Convoyage depuis {f} : distance inconnue', 'Ferry from {f}: distance unknown', 'Überführung ab {f}: Entfernung unbekannt', 'Traslado desde {f}: distancia desconocida'], { f: `<b>${esc(ferry.from)}</b>` })} — ${L(['par', 'by', 'durch', 'por'])} <select data-r="ferryPilot">${poolOpts(r.ferryPilot, ferry.takeoff ? Date.parse(ferry.takeoff) : tk, { spec: type, none: L(['{p} (le pilote de la mission)', '{p} (the mission pilot)', '{p} (der Missionspilot)', '{p} (el piloto de la misión)'], { p: r.pilot || L(['le pilote', 'the pilot', 'der Pilot', 'el piloto']) }), exclude: [r.pilot], open: true })}</select>`;
         }
-        if (plane?.operational === false) notes.push(chip(L(['appareil non opérationnel', 'aircraft not operational',
+        if (plane?.operational === false) notes.push(chip(L(['aéronef non opérationnel', 'aircraft not operational',
           'Luftfahrzeug nicht einsatzbereit', 'aeronave no operativa'
         ]), 'err'));
         if (r.pilot) {
@@ -344,7 +344,7 @@ dialog.ad-dialog{overflow:hidden;max-height:92vh}dialog.ad-dialog[open]{display:
           'Pilot doppelt', 'piloto duplicado'
         ]), 'err'));
         if (rows.some((x, j) => j !== i && x.registration && x.registration === r.registration)) notes.push(chip(L([
-          'appareil en double', 'aircraft twice', 'Luftfahrzeug doppelt', 'aeronave duplicada'
+          'aéronef en double', 'aircraft twice', 'Luftfahrzeug doppelt', 'aeronave duplicada'
         ]), 'err'));
         if (card) card.querySelector('.ad-checks').innerHTML = notes.join('') || chip('—');
         last.push({
@@ -381,7 +381,7 @@ dialog.ad-dialog{overflow:hidden;max-height:92vh}dialog.ad-dialog[open]{display:
       const i = +card.dataset.i;
       let v = e.target.value.trim();
       if ((k === 'pilot' || k === 'ferryPilot') && v !== '__open') v = v.toUpperCase();
-      if (k === 'registration' && v === '__other') v = (await window.AppFramework.askText(L(['Immatriculation de l’appareil',
+      if (k === 'registration' && v === '__other') v = (await window.AppFramework.askText(L(['Immatriculation de l’aéronef',
         'Aircraft registration',
         'Kennzeichen des Luftfahrzeugs', 'Matrícula de la aeronave'
       ])) || '').trim().toUpperCase();
@@ -432,7 +432,7 @@ dialog.ad-dialog{overflow:hidden;max-height:92vh}dialog.ad-dialog[open]{display:
       }
       await check();
       if (!rows.every(r => r.pilot && r.registration)) {
-        msg.innerHTML = `<span class="err">${L(['Chaque participant a besoin d’un pilote et d’un appareil.', 'Each participant needs a pilot and an aircraft.', 'Jeder Teilnehmer braucht einen Piloten und ein Luftfahrzeug.', 'Cada participante necesita un piloto y una aeronave.'])}</span>`;
+        msg.innerHTML = `<span class="err">${L(['Chaque participant a besoin d’un pilote et d’un aéronef.', 'Each participant needs a pilot and an aircraft.', 'Jeder Teilnehmer braucht einen Piloten und ein Luftfahrzeug.', 'Cada participante necesita un piloto y una aeronave.'])}</span>`;
         return;
       }
       const t = takeoffOf(),

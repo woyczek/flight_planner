@@ -76,16 +76,16 @@
       'Karte nicht verfügbar (MapLibre): die Flottentabelle bleibt nutzbar.',
       'Mapa no disponible (MapLibre): la tabla de la flota sigue disponible.'
     ],
-    summary: ['{n} appareils sur {m} terrains', '{n} aircraft at {m} aerodromes', '{n} Luftfahrzeuge auf {m} Flugplätzen',
+    summary: ['{n} aéronefs sur {m} terrains', '{n} aircraft at {m} aerodromes', '{n} Luftfahrzeuge auf {m} Flugplätzen',
       '{n} aeronaves en {m} aeródromos'
     ],
-    summaryOneAd: ['{n} appareils sur 1 terrain', '{n} aircraft at 1 aerodrome', '{n} Luftfahrzeuge auf 1 Flugplatz',
+    summaryOneAd: ['{n} aéronefs sur 1 terrain', '{n} aircraft at 1 aerodrome', '{n} Luftfahrzeuge auf 1 Flugplatz',
       '{n} aeronaves en 1 aeródromo'
     ],
-    summaryOne: ['1 appareil sur 1 terrain', '1 aircraft at 1 aerodrome', '1 Luftfahrzeug auf 1 Flugplatz',
+    summaryOne: ['1 aéronef sur 1 terrain', '1 aircraft at 1 aerodrome', '1 Luftfahrzeug auf 1 Flugplatz',
       '1 aeronave en 1 aeródromo'
     ],
-    summaryNone: ['Aucun appareil sur la carte', 'No aircraft on the map', 'Kein Luftfahrzeug auf der Karte',
+    summaryNone: ['Aucun aéronef sur la carte', 'No aircraft on the map', 'Kein Luftfahrzeug auf der Karte',
       'Ninguna aeronave en el mapa'
     ],
     unplaced: ['{n} sans terrain connu', '{n} without a known aerodrome', '{n} ohne bekannten Flugplatz',
@@ -110,20 +110,20 @@
       'Pasar el ratón: detalles · clic: selección (Ctrl / Mayús: añadir) · Mayús + arrastrar: zona · Ctrl + rueda: zoom'
     ],
     fit: ['Toute la flotte', 'Whole fleet', 'Ganze Flotte', 'Toda la flota'],
-    fitTip: ['Cadrer la carte sur tous les appareils placés', 'Fit the map to all placed aircraft',
+    fitTip: ['Cadrer la carte sur tous les aéronefs placés', 'Fit the map to all placed aircraft',
       'Karte auf alle platzierten Luftfahrzeuge ausrichten', 'Encuadrar el mapa en todas las aeronaves situadas'
     ],
     clear: ['Effacer la sélection', 'Clear the selection', 'Auswahl aufheben', 'Borrar la selección'],
-    selected: ['{n} appareils sélectionnés', '{n} aircraft selected', '{n} Luftfahrzeuge ausgewählt',
+    selected: ['{n} aéronefs sélectionnés', '{n} aircraft selected', '{n} Luftfahrzeuge ausgewählt',
       '{n} aeronaves seleccionadas'
     ],
-    selectedOne: ['1 appareil sélectionné', '1 aircraft selected', '1 Luftfahrzeug ausgewählt', '1 aeronave seleccionada'],
-    none: ['Aucune sélection : cliquez un terrain ou un appareil, ou Maj + glisser sur la carte.',
+    selectedOne: ['1 aéronef sélectionné', '1 aircraft selected', '1 Luftfahrzeug ausgewählt', '1 aeronave seleccionada'],
+    none: ['Aucune sélection : cliquez un terrain ou un aéronef, ou Maj + glisser sur la carte.',
       'No selection: click an aerodrome or an aircraft, or Shift + drag on the map.',
       'Keine Auswahl: einen Flugplatz oder ein Luftfahrzeug anklicken, oder Umschalt + Ziehen auf der Karte.',
       'Sin selección: haga clic en un aeródromo o una aeronave, o Mayús + arrastrar en el mapa.'
     ],
-    aircraftAt: ['{n} appareils', '{n} aircraft', '{n} Luftfahrzeuge', '{n} aeronaves'],
+    aircraftAt: ['{n} aéronefs', '{n} aircraft', '{n} Luftfahrzeuge', '{n} aeronaves'],
     byCallsign: ['Par indicatif et type', 'By callsign and type', 'Nach Rufzeichen und Typ', 'Por indicativo y tipo'],
     noCallsign: ['sans indicatif', 'no callsign', 'ohne Rufzeichen', 'sin indicativo'],
     filters: ['Filtres', 'Filters', 'Filter', 'Filtros'],
@@ -143,19 +143,19 @@
     fDays: ['moins de {n} jours', 'less than {n} days', 'weniger als {n} Tage', 'menos de {n} días'],
     fOlder: ['plus de 90 jours', 'more than 90 days', 'mehr als 90 Tage', 'más de 90 días'],
     fNever: ['aucun vol connu', 'no known flight', 'kein Flug bekannt', 'ningún vuelo conocido'],
-    filtered: ['{n} sur {t} appareils retenus par les filtres', '{n} of {t} aircraft kept by the filters',
+    filtered: ['{n} sur {t} aéronefs retenus par les filtres', '{n} of {t} aircraft kept by the filters',
       '{n} von {t} Luftfahrzeugen durch die Filter behalten', '{n} de {t} aeronaves retenidas por los filtros'
     ],
-    groupTitle: ['{m} terrains — {n} appareils', '{m} aerodromes — {n} aircraft', '{m} Flugplätze — {n} Luftfahrzeuge',
+    groupTitle: ['{m} terrains — {n} aéronefs', '{m} aerodromes — {n} aircraft', '{m} Flugplätze — {n} Luftfahrzeuge',
       '{m} aeródromos — {n} aeronaves'
     ],
     byAd: ['Par terrain', 'By aerodrome', 'Nach Flugplatz', 'Por aeródromo'],
-    groupHint: ['Clic : sélectionner ces appareils et cadrer la carte sur ces terrains',
+    groupHint: ['Clic : sélectionner ces aéronefs et cadrer la carte sur ces terrains',
       'Click: select these aircraft and fit the map to these aerodromes',
       'Klick: diese Luftfahrzeuge auswählen und die Karte auf diese Flugplätze ausrichten',
       'Clic: seleccionar estas aeronaves y encuadrar el mapa en estos aeródromos'
     ],
-    zoomHint: ['Clic : sélectionner ces appareils et zoomer sur le terrain',
+    zoomHint: ['Clic : sélectionner ces aéronefs et zoomer sur le terrain',
       'Click: select these aircraft and zoom to the aerodrome',
       'Klick: diese Luftfahrzeuge auswählen und auf den Flugplatz zoomen',
       'Clic: seleccionar estas aeronaves y acercar al aeródromo'
@@ -176,7 +176,7 @@
     fromCr: ['CR {id}', 'report {id}', 'Bericht {id}', 'informe {id}'],
     operational: ['opérationnel', 'operational', 'einsatzbereit', 'operativo'],
     notOperational: ['non opérationnel', 'not operational', 'nicht einsatzbereit', 'no operativo'],
-    sheet: ['Fiche appareil', 'Aircraft sheet', 'Luftfahrzeugblatt', 'Ficha de la aeronave'],
+    sheet: ['Fiche aéronef', 'Aircraft sheet', 'Luftfahrzeugblatt', 'Ficha de la aeronave'],
     clickOne: ['Clic : sélectionner · Ctrl / Maj + clic : ajouter ou retirer',
       'Click: select · Ctrl / Shift + click: add or remove', 'Klick: auswählen · Strg / Umschalt + Klick: hinzufügen oder entfernen',
       'Clic: seleccionar · Ctrl / Mayús + clic: añadir o quitar'
@@ -375,10 +375,10 @@ html[data-mobile="on"] .fm-tools .fm-sum{flex:1 1 100%}
       mapEl = host.querySelector('.fm-map');
     const sel = new Set(); // clés d'immatriculation sélectionnées
     let map = null,
-      places = [], // terrains : { ad, lat, lon, planes: [appareil], marker, el, grouped }
+      places = [], // terrains : { ad, lat, lon, planes: [aéronef], marker, el, grouped }
       groups = [], // terrains qui se chevauchent à l'écran : { places, planes, lat, lon, marker, el }
       groupSig = '', // composition des regroupements affichés (rien n'est refait s'ils n'ont pas changé)
-      unplaced = [], // appareils sans terrain placé
+      unplaced = [], // aéronefs sans terrain placé
       all = {
         places: [],
         unplaced: []

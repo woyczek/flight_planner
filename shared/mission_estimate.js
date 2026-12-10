@@ -459,7 +459,7 @@
       notes: ['départ sans coordonnées : pas d’estimation'],
       aircraft: P
     };
-    notes.push(`Appareil : ${P.code || P.text || 'inconnu'} (${P.label}), ${Math.round(P.tas)} kt — ${P.source}.`);
+    notes.push(`Aéronef : ${P.code || P.text || 'inconnu'} (${P.label}), ${Math.round(P.tas)} kt — ${P.source}.`);
     notes.push(`Route : ${r.how} ; retour ${y.destination && ok(y.destination) && distNm(y.destination, y.origin) > 1 ? `à ${y.destination.name || 'la destination'}` : 'à la base de départ'}.`);
     const way = routed([r.origin, ...r.order, r.dest], P, y),
       pv = provenTimes(r),

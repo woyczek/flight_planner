@@ -448,7 +448,7 @@
         openOnClick: true,
         limit: 150,
         // rien à proposer : les champs déjà remplis (type, indicatif, catégorie) écartent les appareils connus
-        empty: () => window.RepositoryKit?.t?.(reg ? ['Aucun appareil connu ne correspond à ce qui est déjà saisi.',
+        empty: () => window.RepositoryKit?.t?.(reg ? ['Aucun aéronef connu ne correspond à ce qui est déjà saisi.',
           'No known aircraft matches what is already entered.', 'Kein bekanntes Luftfahrzeug passt zum bereits Eingetragenen.',
           'Ninguna aeronave conocida coincide con lo ya introducido.'
         ] : ['Aucun type proposé pour ce qui est déjà saisi.', 'No type offered for what is already entered.',

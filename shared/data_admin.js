@@ -423,7 +423,7 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
     const run = text => {
       const list = parseFleetPage(text || '');
       if (!list.length) {
-        result.textContent = T('Aucun appareil reconnu : copier toute la page « Flotte virtuelle » (tableaux compris).',
+        result.textContent = T('Aucun aéronef reconnu : copier toute la page « Flotte virtuelle » (tableaux compris).',
           'No aircraft recognised: copy the whole “Virtual fleet” page (tables included).');
         return;
       }
@@ -628,11 +628,11 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
   const DATASETS = [{
       id: 'fleet',
       group: T('Fichiers du dépôt', 'Repository files'),
-      title: T('Flotte (appareils connus)', 'Fleet (known aircraft)'),
+      title: T('Flotte (aéronefs connus)', 'Fleet (known aircraft)'),
       file: 'data/references/aircraft_fleet.js',
       overrideKey: 'dataOverride:fleet:v1',
       intro: T(
-        'Flotte du {SOG} : appareils affectables et proposés dans les CR (immatriculation, type, indicatifs, base, opérateur ; plusieurs indicatifs séparés par des virgules). Dessous : les appareils qui volent dans le reporting, avec la case « personnel » (hors flotte).',
+        'Flotte du {SOG} : aéronefs affectables et proposés dans les CR (immatriculation, type, indicatifs, base, opérateur ; plusieurs indicatifs séparés par des virgules). Dessous : les aéronefs qui volent dans le reporting, avec la case « personnel » (hors flotte).',
         '{SOG} fleet: assignable aircraft offered in reports (registration, type, callsigns, base, operator; several callsigns comma-separated). Below: the aircraft flying in the reporting, with the “personal” box (outside the fleet).'
       ),
       /** Tableaux éditables de la base (colonnes et lignes de travail). */
@@ -690,10 +690,10 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
       ],
       /** Données appliquées dans ce navigateur (dataOverride:fleet:v1). */
       overlay: () => fleetData(),
-      howto: `<p>${T('Mise à jour depuis le site : automatique une fois par jour (lanceur, réglage sous la liste des appareils du reporting) ; à la main, « Coller la page Flotte du site… » (copier-coller de la page « Flotte virtuelle »), vérifier, puis « Enregistrer dans le dépôt ». Ou, avec le script :', 'Update from the website: automatic once a day (launcher, setting under the list of reporting aircraft); by hand, “Paste the website Fleet page…” (copy-paste of the “Virtual fleet” page), check, then “Save to repository”. Or, with the script:')}</p>
+      howto: `<p>${T('Mise à jour depuis le site : automatique une fois par jour (lanceur, réglage sous la liste des aéronefs du reporting) ; à la main, « Coller la page Flotte du site… » (copier-coller de la page « Flotte virtuelle »), vérifier, puis « Enregistrer dans le dépôt ». Ou, avec le script :', 'Update from the website: automatic once a day (launcher, setting under the list of reporting aircraft); by hand, “Paste the website Fleet page…” (copy-paste of the “Virtual fleet” page), check, then “Save to repository”. Or, with the script:')}</p>
         <ol><li>${T('Ouvrir', 'Open')} ${window.RepositoryNav?.siteLink?.('fleet', {}, T('Flotte virtuelle', 'Virtual fleet')) || ''}, <span>${T('puis Fichier › Enregistrer sous… (« Flotte.html »).', 'then File › Save as… (“Flotte.html”).')}</span></li>
         <li>${T('À la racine du dépôt :', 'At the repository root:')} <code>python AircraftDB/update_fleet.py Flotte.html</code></li>
-        <li>${T('Les appareils de la page remplacent ceux du fichier ; les indicatifs supplémentaires et les appareils ajoutés ici sont conservés.', 'Aircraft from the page replace those of the file; extra callsigns and aircraft added here are kept.')}</li>
+        <li>${T('Les aéronefs de la page remplacent ceux du fichier ; les indicatifs supplémentaires et les aéronefs ajoutés ici sont conservés.', 'Aircraft from the page replace those of the file; extra callsigns and aircraft added here are kept.')}</li>
         <li>${T('Recharger cette page ; supprimer les modifications locales si elles ont été intégrées.', 'Reload this page; delete local changes once integrated.')}</li></ol>`
     }, {
       id: 'aircraftDb',
@@ -848,7 +848,7 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
     {
       id: 'registry',
       group: T('Données du navigateur', 'Browser data'),
-      title: T('Appareils des missions enregistrées', 'Aircraft from recorded missions'),
+      title: T('Aéronefs des missions enregistrées', 'Aircraft from recorded missions'),
       key: 'missionAircraftRegistry:v1',
       /** Clé d'enregistrement d'une ligne : immatriculation sans séparateurs. */
       byKey: r => String(r.registration || '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
@@ -1012,12 +1012,12 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
       file: 'data/references/defa_reference.js',
       overrideKey: 'dataOverride:defaReference:v1',
       intro: T(
-        'Liste des appareils et des trigrammes des pilotes de la compagnie, sans vols ni missions, livrée dans le dépôt : elle préremplit les CR, le planificateur et le tableau de bord (aide à la saisie, non exhaustive). Elle vient du journal des vols du site, par « Mettre à jour depuis le journal des vols ». En général, rien à faire ; après un changement de flotte : charger le journal (Base › Journal des vols), mettre à jour, puis « Enregistrer dans le dépôt ».',
+        'Liste des aéronefs et des trigrammes des pilotes de la compagnie, sans vols ni missions, livrée dans le dépôt : elle préremplit les CR, le planificateur et le tableau de bord (aide à la saisie, non exhaustive). Elle vient du journal des vols du site, par « Mettre à jour depuis le journal des vols ». En général, rien à faire ; après un changement de flotte : charger le journal (Base › Journal des vols), mettre à jour, puis « Enregistrer dans le dépôt ».',
         'List of the company aircraft and pilot trigrams, without flights or missions, shipped in the repository: it pre-fills reports, the planner and the dashboard (input aid, not exhaustive). It comes from the website flight log, through “Update from the flight log”. Usually nothing to do; after a fleet change: load the log (Base › Flight log), update, then “Save to repository”.'
       ),
       /** Tableaux éditables de la référence : appareils puis pilotes. */
       tables: () => [{
-        title: T('Appareils', 'Aircraft'),
+        title: T('Aéronefs', 'Aircraft'),
         columns: [{
           key: 'registration',
           label: T('Immatriculation', 'Registration'),
@@ -1102,7 +1102,7 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
       /** Fichier à écrire : data/references/defa_reference.js (lignes sans trigramme ni immatriculation écartées). */
       files: stamp => [
         ['data/references/defa_reference.js', render([
-            'Référence anonymisée : pilotes (trigrammes), appareils (immatriculation, type, indicatifs',
+            'Référence anonymisée : pilotes (trigrammes), aéronefs (immatriculation, type, indicatifs',
             'utilisés, dernier terrain connu, terrain de rattachement), sans les vols ni les missions.',
             'Générée par tools/defa_reference.py ou Paramétrage › Base ; complétée à la main.',
             'Base « lâche » : aide à la saisie, non exhaustive.'
@@ -1117,20 +1117,20 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
         pilots: work.defaReference.data.pilots.filter(p => p.trigram),
         aircraft: work.defaReference.data.aircraft.filter(a => a.registration)
       }),
-      howto: `<ol><li>${T('Charger le journal des vols (Base › Journal des vols).', 'Load the flight log (Base › Flight log).')}</li><li>${T('« Mettre à jour la référence » : pilotes et appareils ajoutés ou complétés (rien n’est supprimé ; terrain de rattachement, statut, mise en service et notes saisis ici sont conservés).', '“Update the reference”: pilots and aircraft added or completed (nothing removed; home AD, status, commissioning and notes kept).')}</li><li>${T('« Enregistrer dans le dépôt », puis committer data/references/defa_reference.js.', '“Save to repository”, then commit data/references/defa_reference.js.')}</li></ol><p>${T('Ou, à la racine du dépôt :', 'Or, at the repository root:')} <code>python tools/defa_reference.py "Log des vols.html"</code></p>`
+      howto: `<ol><li>${T('Charger le journal des vols (Base › Journal des vols).', 'Load the flight log (Base › Flight log).')}</li><li>${T('« Mettre à jour la référence » : pilotes et aéronefs ajoutés ou complétés (rien n’est supprimé ; terrain de rattachement, statut, mise en service et notes saisis ici sont conservés).', '“Update the reference”: pilots and aircraft added or completed (nothing removed; home AD, status, commissioning and notes kept).')}</li><li>${T('« Enregistrer dans le dépôt », puis committer data/references/defa_reference.js.', '“Save to repository”, then commit data/references/defa_reference.js.')}</li></ol><p>${T('Ou, à la racine du dépôt :', 'Or, at the repository root:')} <code>python tools/defa_reference.py "Log des vols.html"</code></p>`
     }, {
       id: 'defaLog',
       group: T('Référence et journal', 'Reference and log'),
       title: T('Journal des vols (vols réalisés)', 'Flight log (flights flown)'),
       custom: true,
       intro: T(
-        'Base distincte du registre des missions : page « Log des vols » du site de la compagnie enregistrée (Ctrl+S, page web complète ou HTML seul), ou export CSV / JSON de cette base. Chargée à la demande, gardée dans ce navigateur seulement (hors dépôt et hors sauvegarde locale : trigrammes des pilotes). Les CR s’en servent pour les appareils connus (immatriculation → type, indicatifs utilisés), les trigrammes d’équipage et les terrains ; l’analyse des indicatifs alimente la table de correspondance.',
+        'Base distincte du registre des missions : page « Log des vols » du site de la compagnie enregistrée (Ctrl+S, page web complète ou HTML seul), ou export CSV / JSON de cette base. Chargée à la demande, gardée dans ce navigateur seulement (hors dépôt et hors sauvegarde locale : trigrammes des pilotes). Les CR s’en servent pour les aéronefs connus (immatriculation → type, indicatifs utilisés), les trigrammes d’équipage et les terrains ; l’analyse des indicatifs alimente la table de correspondance.',
         'Separate from the mission ledger: “Log des vols” page saved (Ctrl+S), or CSV / JSON export of this base. Loaded on demand, kept in this browser only (not in the repository nor the local backup: pilot trigrams). Reports use it for known aircraft, crew trigrams and aerodromes; the callsign analysis feeds the correspondence table.'
       )
     }, {
       id: 'merges',
       group: T('Référence et journal', 'Reference and log'),
-      title: T('Fusions et renommages (pilotes, appareils)', 'Merges and renames (pilots, aircraft)'),
+      title: T('Fusions et renommages (pilotes, aéronefs)', 'Merges and renames (pilots, aircraft)'),
       custom: true,
       intro: T(
         'Équivalences mémorisées par « Fusionner avec… / renommer » des fiches : appliquées au journal rechargé, à la référence et au catalogue. Une boucle (A → B et B → A) échange les deux noms : supprime l’entrée fautive, puis refais la fusion depuis la fiche.',
@@ -1398,7 +1398,7 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
         status(w.local ? `${T('Modifications locales du', 'Local changes from')} ${new Date(w.local).toLocaleString()} (${T('prioritaires dans ce navigateur, pas encore dans le dépôt', 'active in this browser, not yet in the repository')})` : T('État : fichier du dépôt, sans modification dans ce navigateur',
           'State: repository file, no change in this browser'));
         // flotte : la carte des appareils est une page à part, pour tous (Compte rendu › Flotte, apps/cr/flotte.html)
-        if (set.id === 'fleet') body.insertAdjacentHTML('beforeend', `<p class="row da-map-link"><a class="secondary mc-button" data-icon="map" href="${esc(new URL('apps/cr/flotte.html', window.RepositoryNav?.root || new URL('../../', location.href)).href)}">${esc(window.RepositoryKit.t(['Carte de la flotte', 'Fleet map', 'Flottenkarte', 'Mapa de la flota']))}</a><span class="small">${esc(window.RepositoryKit.t(['Compte rendu › Flotte : où sont les appareils (carte, filtres, dernier vol)', 'Report › Fleet: where the aircraft are (map, filters, last flight)', 'Bericht › Flotte: wo die Luftfahrzeuge stehen (Karte, Filter, letzter Flug)', 'Informe › Flota: dónde están las aeronaves (mapa, filtros, último vuelo)']))}</span></p>`);
+        if (set.id === 'fleet') body.insertAdjacentHTML('beforeend', `<p class="row da-map-link"><a class="secondary mc-button" data-icon="map" href="${esc(new URL('apps/cr/flotte.html', window.RepositoryNav?.root || new URL('../../', location.href)).href)}">${esc(window.RepositoryKit.t(['Carte de la flotte', 'Fleet map', 'Flottenkarte', 'Mapa de la flota']))}</a><span class="small">${esc(window.RepositoryKit.t(['Compte rendu › Flotte : où sont les aéronefs (carte, filtres, dernier vol)', 'Report › Fleet: where the aircraft are (map, filters, last flight)', 'Bericht › Flotte: wo die Luftfahrzeuge stehen (Karte, Filter, letzter Flug)', 'Informe › Flota: dónde están las aeronaves (mapa, filtros, último vuelo)']))}</span></p>`);
         set.tables().forEach((table, i) => {
           if (table.title) body.insertAdjacentHTML('beforeend', `<h3>${esc(table.title)}</h3>`);
           const host = document.createElement('div');
@@ -1435,7 +1435,7 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
               w.data.rows.splice(0, w.data.rows.length, ...r.rows);
               changed();
               show();
-              status(T('Page Flotte lue', 'Fleet page read') + ` : ${r.updated} ${T('appareils mis à jour', 'aircraft updated')}, ${r.added} ${T('ajoutés', 'added')}, ${r.kept} ${T('conservés (absents de la page)', 'kept (not on the page)')} — ${T('vérifier, puis « Enregistrer dans le dépôt »', 'check, then “Save to repository”')}`);
+              status(T('Page Flotte lue', 'Fleet page read') + ` : ${r.updated} ${T('aéronefs mis à jour', 'aircraft updated')}, ${r.added} ${T('ajoutés', 'added')}, ${r.kept} ${T('conservés (absents de la page)', 'kept (not on the page)')} — ${T('vérifier, puis « Enregistrer dans le dépôt »', 'check, then “Save to repository”')}`);
             }), 'primary']
           ] : []),
           [T('Enregistrer dans le dépôt', 'Save to repository'), async () => {
@@ -1561,7 +1561,7 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
         minutes = list.reduce((a, r) => a + (r.durationMin || 0), 0);
       /** Nombre de valeurs distinctes d'un champ dans le journal chargé. */
       const count = key => new Set(list.map(r => r[key]).filter(Boolean)).size;
-      body.querySelector('.da-defa-stats').textContent = `${data.source || '—'} · ${T('chargé le', 'loaded on')} ${new Date(data.importedAt).toLocaleString()} · ${list.length} ${T('vols', 'flights')} · ${dates[0]} → ${dates[dates.length - 1]} · ${hours(minutes)} · ${count('trigram')} ${T('pilotes', 'pilots')} · ${count('registration')} ${T('appareils', 'aircraft')} · ${count('type')} types`;
+      body.querySelector('.da-defa-stats').textContent = `${data.source || '—'} · ${T('chargé le', 'loaded on')} ${new Date(data.importedAt).toLocaleString()} · ${list.length} ${T('vols', 'flights')} · ${dates[0]} → ${dates[dates.length - 1]} · ${hours(minutes)} · ${count('trigram')} ${T('pilotes', 'pilots')} · ${count('registration')} ${T('aéronefs', 'aircraft')} · ${count('type')} types`;
       // Séries : état dans la table de correspondance (indicatif, forme plan de vol ou autre forme).
       const table = () => work.callsigns.data.table;
       /** Entrée de la table de correspondance qui couvre une série (indicatif, forme plan de vol ou autre forme). */
@@ -1986,7 +1986,7 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
               loop: bad.has(from)
             }));
           });
-        body.innerHTML = rows.length ? `<table class="da-table"><thead><tr><th>${esc(T('Type', 'Type'))}</th><th>${esc(T('Ancien', 'Old'))}</th><th>${esc(T('Devient', 'Becomes'))}</th><th>${esc(T('Résultat', 'Result'))}</th><th></th></tr></thead><tbody>${rows.map((r, i) => `<tr${r.loop ? ' style="background:#fee2e2"' : ''}><td>${esc(r.kind === 'crew' ? T('Pilote', 'Pilot') : T('Appareil', 'Aircraft'))}</td><td><b>${esc(r.from)}</b></td><td>${esc(r.to)}</td><td>${r.loop ? `⚠ ${esc(T('boucle', 'loop'))}` : esc(r.end)}</td><td><button type="button" class="secondary" data-unmerge="${i}">${esc(T('Supprimer', 'Delete'))}</button></td></tr>`).join('')}</tbody></table>` : `<p class="small">${esc(T('Aucune fusion mémorisée.', 'No stored merge.'))}</p>`;
+        body.innerHTML = rows.length ? `<table class="da-table"><thead><tr><th>${esc(T('Type', 'Type'))}</th><th>${esc(T('Ancien', 'Old'))}</th><th>${esc(T('Devient', 'Becomes'))}</th><th>${esc(T('Résultat', 'Result'))}</th><th></th></tr></thead><tbody>${rows.map((r, i) => `<tr${r.loop ? ' style="background:#fee2e2"' : ''}><td>${esc(r.kind === 'crew' ? T('Pilote', 'Pilot') : T('Aéronef', 'Aircraft'))}</td><td><b>${esc(r.from)}</b></td><td>${esc(r.to)}</td><td>${r.loop ? `⚠ ${esc(T('boucle', 'loop'))}` : esc(r.end)}</td><td><button type="button" class="secondary" data-unmerge="${i}">${esc(T('Supprimer', 'Delete'))}</button></td></tr>`).join('')}</tbody></table>` : `<p class="small">${esc(T('Aucune fusion mémorisée.', 'No stored merge.'))}</p>`;
         body.querySelectorAll('[data-unmerge]').forEach(b => b.onclick = async () => {
           const r = rows[+b.dataset.unmerge];
           if (!await window.AppFramework.ask(`${T('Supprimer l’équivalence', 'Delete the equivalence')} ${r.from} → ${r.to} ?`)) return;

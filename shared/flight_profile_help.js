@@ -1,5 +1,5 @@
 /* =====================================================================================================
-   Flight Performance Planner — aide des champs du profil d'appareil
+   Flight Performance Planner — aide des champs du profil d'aéronef
    -----------------------------------------------------------------------------------------------------
    Texte affiché au survol de chaque champ de l'éditeur de profil (libellé et saisie) : ce que le champ
    contient, et comment le devis carburant ou le modèle de performances (flight_performance_model.js)

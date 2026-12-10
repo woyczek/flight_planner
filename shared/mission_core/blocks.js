@@ -106,24 +106,24 @@
 
   const aircraft = {
     id: 'aircraft',
-    title: L('Appareil(s)', 'Aircraft', 'Luftfahrzeug(e)', 'Aeronave(s)'),
+    title: L('Aéronef(s)', 'Aircraft', 'Luftfahrzeug(e)', 'Aeronave(s)'),
     icon: 'plane',
-    subtitle: L('Appareils engagés : type, immatriculation, indicatif.', 'Aircraft involved: type, registration, callsign.',
+    subtitle: L('Aéronefs engagés : type, immatriculation, indicatif.', 'Aircraft involved: type, registration, callsign.',
       'Eingesetzte Luftfahrzeuge: Muster, Kennzeichen, Rufzeichen.', 'Aeronaves empleadas: tipo, matrícula, indicativo.'),
     collection: {
       path: 'aircraft',
       min: 1,
-      layout: 'cards', // nombreux champs : une carte par appareil
+      layout: 'cards', // nombreux champs : une carte par aéronef
       // Fiche de l'appareil (statut, activité, performances) depuis le CR.
       link: item => item.registration ? {
         href: new URL(`appareil.html?reg=${encodeURIComponent(item.registration)}`, window.MissionLedger?.APP || location.href).href,
-        label: L('Fiche appareil ↗', 'Aircraft sheet ↗', 'Luftfahrzeugblatt ↗', 'Ficha de aeronave ↗')
+        label: L('Fiche aéronef ↗', 'Aircraft sheet ↗', 'Luftfahrzeugblatt ↗', 'Ficha de aeronave ↗')
       } : null,
-      item: L('Appareil', 'Aircraft', 'Luftfahrzeug', 'Aeronave'),
+      item: L('Aéronef', 'Aircraft', 'Luftfahrzeug', 'Aeronave'),
       // CR court : immatriculation, type, indicatif et terrains (l'appareil connu remplit le reste) ; terrain
       // d'atterrissage réel gardé (CR issu d'un ordre de mission : position de l'appareil).
       short: ['registration', 'type', 'callsign', 'baseDeparture', 'baseReturn', 'landingAd'],
-      add: L('+ Ajouter un appareil', '+ Add aircraft', '+ Luftfahrzeug hinzufügen', '+ Añadir aeronave'),
+      add: L('+ Ajouter un aéronef', '+ Add aircraft', '+ Luftfahrzeug hinzufügen', '+ Añadir aeronave'),
       empty: () => window.MissionModel.emptyAircraft(),
       // Appareil mal identifié (mauvais type, mauvaise immatriculation…) : tout effacer pour
       // relancer la recherche parmi les appareils connus.
@@ -142,7 +142,7 @@
         f('registration', L('Immatriculation', 'Registration', 'Kennzeichen', 'Matrícula'), 'text', {
           upper: true,
           alias: 'registration',
-          placeholder: L('F-ZBQU… (appareils connus proposés)', 'F-ZBQU… (known aircraft suggested)',
+          placeholder: L('F-ZBQU… (aéronefs connus proposés)', 'F-ZBQU… (known aircraft suggested)',
             'F-ZBQU… (bekannte Luftfahrzeuge)', 'F-ZBQU… (aeronaves conocidas)')
         }),
         f('type', L('Type (OACI)', 'Type (ICAO)', 'Muster (ICAO)', 'Tipo (OACI)'), 'text', {
@@ -212,7 +212,7 @@
         f('enduranceMinutes', L('Endurance disponible (min)', 'Available endurance (min)', 'Verfügbare Flugdauer (min)',
           'Autonomía disponible (min)'), 'number'),
         f('configuration', L('Configuration mission', 'Mission configuration', 'Missionskonfiguration', 'Configuración de misión')),
-        f('equipment', L('Équipements / capacités techniques de l’appareil (repris de l’appareil connu ou du plan de vol)',
+        f('equipment', L('Équipements / capacités techniques de l’aéronef (repris de l’aéronef connu ou du plan de vol)',
           'Aircraft equipment / technical capabilities (from the known aircraft or the flight plan)',
           'Ausrüstung / technische Fähigkeiten (vom bekannten Luftfahrzeug oder Flugplan)',
           'Equipamiento / capacidades técnicas (de la aeronave conocida o del plan de vuelo)'), 'checkgroup', {
@@ -250,7 +250,7 @@
         f('name', L('Nom / indicatif', 'Name / callsign', 'Name / Rufzeichen', 'Nombre / indicativo'), 'text', {
           pool: 'person'
         }),
-        f('aircraft', L('Appareil n°', 'Aircraft no.', 'Luftfahrzeug Nr.', 'Aeronave n.º'), 'number'),
+        f('aircraft', L('Aéronef n°', 'Aircraft no.', 'Luftfahrzeug Nr.', 'Aeronave n.º'), 'number'),
         f('notes', L('Remarque', 'Note', 'Bemerkung', 'Observación'))
       ]
     }
@@ -434,7 +434,7 @@
 
   const fuel = {
     id: 'fuel',
-    title: L('Carburant (appareil principal)', 'Fuel (lead aircraft)', 'Kraftstoff (Führungsluftfahrzeug)',
+    title: L('Carburant (aéronef principal)', 'Fuel (lead aircraft)', 'Kraftstoff (Führungsluftfahrzeug)',
       'Combustible (aeronave principal)'),
     icon: 'fuel',
     subtitle: L('Carburant embarqué, consommé et restant.', 'Fuel on board, used and remaining.',

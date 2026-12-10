@@ -33,11 +33,11 @@ window.DataAdminI18n = {
     "Dateien des Repositorys",
     "Archivos del repositorio"
   ],
-  "Flotte (appareils connus)": [
+  "Flotte (aéronefs connus)": [
     "Flotte (bekannte Flugzeuge)",
     "Flota (aeronaves conocidas)"
   ],
-  "Appareils proposés dans les CR : immatriculation, type, indicatifs, base, opérateur. Plusieurs indicatifs : séparés par des virgules.": [
+  "Aéronefs proposés dans les CR : immatriculation, type, indicatifs, base, opérateur. Plusieurs indicatifs : séparés par des virgules.": [
     "In Berichten angebotene Flugzeuge: Kennzeichen, Muster, Rufzeichen, Basis, Betreiber. Mehrere Rufzeichen: durch Kommas getrennt.",
     "Aeronaves propuestas en los informes: matrícula, tipo, indicativos, base, operador. Varios indicativos: separados por comas."
   ],
@@ -97,7 +97,7 @@ window.DataAdminI18n = {
     "Im Stammverzeichnis des Repositorys:",
     "En la raíz del repositorio:"
   ],
-  "Les appareils de la page remplacent ceux du fichier ; les indicatifs supplémentaires et les appareils ajoutés ici sont conservés.": [
+  "Les aéronefs de la page remplacent ceux du fichier ; les indicatifs supplémentaires et les aéronefs ajoutés ici sont conservés.": [
     "Die Flugzeuge der Seite ersetzen die der Datei; hier ergänzte Rufzeichen und Flugzeuge bleiben erhalten.",
     "Las aeronaves de la página sustituyen a las del archivo; se conservan los indicativos y aeronaves añadidos aquí."
   ],
@@ -225,7 +225,7 @@ window.DataAdminI18n = {
     "Browserdaten",
     "Datos del navegador"
   ],
-  "Appareils des missions enregistrées": [
+  "Aéronefs des missions enregistrées": [
     "Flugzeuge aus erfassten Missionen",
     "Aeronaves de misiones registradas"
   ],
@@ -297,11 +297,11 @@ window.DataAdminI18n = {
     "Flotte und Piloten der Gesellschaft (anonymisierte Referenz)",
     "Flota y pilotos de la compañía (referencia anonimizada)"
   ],
-  "Liste des appareils et des trigrammes des pilotes de la compagnie, sans vols ni missions, livrée dans le dépôt : elle préremplit les CR, le planificateur et le tableau de bord (aide à la saisie, non exhaustive). Elle vient du journal des vols du site, par « Mettre à jour depuis le journal des vols ». En général, rien à faire ; après un changement de flotte : charger le journal (Base › Journal des vols), mettre à jour, puis « Enregistrer dans le dépôt ».": [
+  "Liste des aéronefs et des trigrammes des pilotes de la compagnie, sans vols ni missions, livrée dans le dépôt : elle préremplit les CR, le planificateur et le tableau de bord (aide à la saisie, non exhaustive). Elle vient du journal des vols du site, par « Mettre à jour depuis le journal des vols ». En général, rien à faire ; après un changement de flotte : charger le journal (Base › Journal des vols), mettre à jour, puis « Enregistrer dans le dépôt ».": [
     "Liste der Luftfahrzeuge und Pilotenkürzel der Gesellschaft, ohne Flüge und Missionen, im Repository mitgeliefert: Sie füllt Berichte, Planer und Übersichtstafel vor (Eingabehilfe, nicht vollständig). Sie stammt aus dem Flugbuch der Website, über „Aus dem Flugbuch aktualisieren“. Meist ist nichts zu tun; nach einer Flottenänderung: Flugbuch laden (Datenbank › Flugbuch), aktualisieren, dann „Im Repository speichern“.",
     "Lista de las aeronaves y trigramas de los pilotos de la compañía, sin vuelos ni misiones, entregada en el repositorio: rellena de antemano los informes, el planificador y el cuadro de mando (ayuda a la entrada, no exhaustiva). Viene del registro de vuelos del sitio, mediante «Actualizar desde el registro de vuelos». En general, nada que hacer; tras un cambio de flota: cargar el registro (Base › Registro de vuelos), actualizar y luego «Guardar en el repositorio»."
   ],
-  "Appareils": [
+  "Aéronefs": [
     "Flugzeuge",
     "Aeronaves"
   ],
@@ -353,7 +353,7 @@ window.DataAdminI18n = {
     "Flugbuch laden (Datenbank › Flugbuch).",
     "Cargar el registro de vuelos (base › registro de vuelos)."
   ],
-  "« Mettre à jour la référence » : pilotes et appareils ajoutés ou complétés (rien n’est supprimé ; terrain de rattachement, statut, mise en service et notes saisis ici sont conservés).": [
+  "« Mettre à jour la référence » : pilotes et aéronefs ajoutés ou complétés (rien n’est supprimé ; terrain de rattachement, statut, mise en service et notes saisis ici sont conservés).": [
     "„Referenz aktualisieren“: Piloten und Flugzeuge hinzugefügt oder ergänzt (nichts entfernt; Heimat-AD, Status, Indienststellung und Notizen bleiben).",
     "«Actualizar la referencia»: pilotos y aeronaves añadidos o completados (nada se elimina; se conservan AD base, estado, puesta en servicio y notas)."
   ],
@@ -369,11 +369,11 @@ window.DataAdminI18n = {
     "Flugbuch (geflogene Flüge)",
     "Registro de vuelos (vuelos realizados)"
   ],
-  "Base distincte du registre des missions : page « Log des vols » du site de la compagnie enregistrée (Ctrl+S, page web complète ou HTML seul), ou export CSV / JSON de cette base. Chargée à la demande, gardée dans ce navigateur seulement (hors dépôt et hors sauvegarde locale : trigrammes des pilotes). Les CR s’en servent pour les appareils connus (immatriculation → type, indicatifs utilisés), les trigrammes d’équipage et les terrains ; l’analyse des indicatifs alimente la table de correspondance.": [
+  "Base distincte du registre des missions : page « Log des vols » du site de la compagnie enregistrée (Ctrl+S, page web complète ou HTML seul), ou export CSV / JSON de cette base. Chargée à la demande, gardée dans ce navigateur seulement (hors dépôt et hors sauvegarde locale : trigrammes des pilotes). Les CR s’en servent pour les aéronefs connus (immatriculation → type, indicatifs utilisés), les trigrammes d’équipage et les terrains ; l’analyse des indicatifs alimente la table de correspondance.": [
     "Getrennt vom Missionsregister: gespeicherte Seite „Log des vols“ (Strg+S) oder CSV- / JSON-Export dieser Datenbank. Bei Bedarf geladen, nur in diesem Browser gehalten (nicht im Repository noch in der lokalen Sicherung: Piloten-Trigramme). Berichte nutzen es für bekannte Flugzeuge, Besatzungs-Trigramme und Flugplätze; die Rufzeichenanalyse speist die Zuordnungstabelle.",
     "Separado del registro de misiones: página «Log des vols» guardada (Ctrl+S), o exportación CSV / JSON de esta base. Se carga a demanda y solo se guarda en este navegador (ni en el repositorio ni en la copia local: trigramas de pilotos). Los informes lo usan para aeronaves conocidas, trigramas de tripulación y aeródromos; el análisis de indicativos alimenta la tabla de correspondencia."
   ],
-  "Fusions et renommages (pilotes, appareils)": [
+  "Fusions et renommages (pilotes, aéronefs)": [
     "Zusammenführungen und Umbenennungen (Piloten, Flugzeuge)",
     "Fusiones y renombrados (pilotos, aeronaves)"
   ],
@@ -529,7 +529,7 @@ window.DataAdminI18n = {
     "Piloten",
     "pilotos"
   ],
-  "appareils": [
+  "aéronefs": [
     "Flugzeuge",
     "aeronaves"
   ],
@@ -685,7 +685,7 @@ window.DataAdminI18n = {
     "Ergebnis",
     "Resultado"
   ],
-  "Appareil": [
+  "Aéronef": [
     "Flugzeug",
     "Aeronave"
   ],
@@ -857,7 +857,7 @@ window.DataAdminI18n = {
     "Lesen",
     "Leer"
   ],
-  "Aucun appareil reconnu : copier toute la page « Flotte virtuelle » (tableaux compris).": [
+  "Aucun aéronef reconnu : copier toute la page « Flotte virtuelle » (tableaux compris).": [
     "Kein Flugzeug erkannt: die ganze Seite „Virtuelle Flotte“ kopieren (mit Tabellen).",
     "Ningún avión reconocido: copiar toda la página «Flota virtual» (con las tablas)."
   ],
@@ -873,7 +873,7 @@ window.DataAdminI18n = {
     "Flottenseite gelesen",
     "Página Flota leída"
   ],
-  "appareils mis à jour": [
+  "aéronefs mis à jour": [
     "Flugzeuge aktualisiert",
     "aviones actualizados"
   ],
@@ -893,7 +893,7 @@ window.DataAdminI18n = {
     "Aktualisierung von der Website: „Flottenseite der Website einfügen…“ (Kopieren und Einfügen der Seite „Virtuelle Flotte“), prüfen, dann „Im Repository speichern“. Oder mit dem Skript:",
     "Actualización desde el sitio: «Pegar la página Flota del sitio…» (copiar y pegar la página «Flota virtual»), comprobar y luego «Guardar en el repositorio». O, con el script:"
   ],
-  "Flotte du {SOG} : appareils affectables et proposés dans les CR (immatriculation, type, indicatifs, base, opérateur ; plusieurs indicatifs séparés par des virgules). Dessous : les appareils qui volent dans le reporting, avec la case « personnel » (hors flotte).": [
+  "Flotte du {SOG} : aéronefs affectables et proposés dans les CR (immatriculation, type, indicatifs, base, opérateur ; plusieurs indicatifs séparés par des virgules). Dessous : les aéronefs qui volent dans le reporting, avec la case « personnel » (hors flotte).": [
     "Flotte des {SOG}: zuweisbare Luftfahrzeuge, in den Berichten angeboten (Kennzeichen, Typ, Rufzeichen, Basis, Betreiber; mehrere Rufzeichen durch Kommas getrennt). Darunter: die Luftfahrzeuge, die im Reporting fliegen, mit dem Feld „persönlich“ (außerhalb der Flotte).",
     "Flota de {SOG}: aeronaves asignables propuestas en los informes (matrícula, tipo, indicativos, base, operador; varios indicativos separados por comas). Debajo: las aeronaves que vuelan en el reporting, con la casilla «personal» (fuera de la flota)."
   ],
@@ -901,7 +901,7 @@ window.DataAdminI18n = {
     "Standort (Website)",
     "Ubicación (sitio web)"
   ],
-  "Mise à jour depuis le site : automatique une fois par jour (lanceur, réglage sous la liste des appareils du reporting) ; à la main, « Coller la page Flotte du site… » (copier-coller de la page « Flotte virtuelle »), vérifier, puis « Enregistrer dans le dépôt ». Ou, avec le script :": [
+  "Mise à jour depuis le site : automatique une fois par jour (lanceur, réglage sous la liste des aéronefs du reporting) ; à la main, « Coller la page Flotte du site… » (copier-coller de la page « Flotte virtuelle »), vérifier, puis « Enregistrer dans le dépôt ». Ou, avec le script :": [
     "Aktualisierung von der Website: automatisch einmal am Tag (Starter, Einstellung unter der Liste der Luftfahrzeuge des Reportings); von Hand „Flottenseite der Website einfügen…“ (Kopieren und Einfügen der Seite „Virtuelle Flotte“), prüfen, dann „Im Repository speichern“. Oder mit dem Skript:",
     "Actualización desde el sitio web: automática una vez al día (lanzador, ajuste bajo la lista de aeronaves del reporting); a mano, «Pegar la página Flota del sitio…» (copiar y pegar la página «Flota virtual»), comprobar y luego «Guardar en el repositorio». O, con el script:"
   ],

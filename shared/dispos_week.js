@@ -193,7 +193,7 @@ repeating-linear-gradient(to bottom,color-mix(in srgb,currentColor 9%,transparen
     let tri = '',
       week = '',
       ui = null, // composant DisposTimeline monté
-      extra = {}, // appareils, simulateurs (déclaration du pilote)
+      extra = {}, // aéronefs, simulateurs (déclaration du pilote)
       ready = null,
       loadSeq = 0,
       shownKey = '', // pilote et semaine des données tenues par le composant
