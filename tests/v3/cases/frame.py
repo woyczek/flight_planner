@@ -17272,3 +17272,36 @@ def a485(c):
     c.eq(c.doc('device/level.json'), {'level': 3}, 'the level stays', what='level')
     c.ok('pilot/ABC/current_flight.json' in after['paths'] or c.doc('pilot/ABC/current_flight.json') is not None, after['paths'], 'the documents stay (the current flight)')
     c.check_errors()
+
+
+@case('A486', 'Settings › Backup lists the states kept before a replacement: one row per archive (date, number of files, « Exporter »), newest first, none when there is none; the button gives the file of the export (SOG-0884)',
+      'A', langs4=True, designs=('standard',), screens=True, phone=True, night=False, tags=('backup',),
+      rule="SOG-0884 (the ergonomist, 10 Dec 2026): the three archives kept by a replacement (SOG-0875) were reachable only from the note that followed it; they are listed in the Backup card, next to « Replace from a file »: one row per archive with its date, its number of files and « Export » (the same file as « Export », taken up again by « Import »)")
+def a486(c):
+    def arch(day, n):
+        at = f'2026-12-{day:02d}T1{day % 10}:05:00.000Z'
+        return [f'device/archive/{at.replace(":", "-").replace(".", "-")}.json',
+                {'schema': 'sog-device-archive/1', 'at': at, 'reason': 'replace', 'counts': {'docs': n, 'pending': 0, 'conflicts': 0, 'bytes': 100 * n},
+                 'export': {'format': 'sog-frame-export/1', 'at': at, 'trigram': 'ABC', 'docs': [{'path': f'pilot/ABC/x{i}.json', 'policy': 'document', 'text': '{}'} for i in range(n)], 'pending': [], 'conflicts': []}}, 'cache']
+    # none: no archive, no list
+    c.open('settings', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=backup]')", timeout=20000, what='the Backup card')
+    c.eq(c.count('[data-card=backup] [data-archive]'), 0, 'no archive: no row', what='rows without archive')
+    # three archives: three rows, newest first, with the number of files
+    c.open('settings', docs=LEVEL3 + [arch(3, 12), arch(7, 30), arch(9, 214)])
+    c.until("!!document.querySelector('[data-card=backup] [data-archive]')", timeout=20000, what='the rows')
+    c.js("document.querySelector('[data-group=device]').open = true")   # the Device group is folded at the Full level
+    c.wait(400)
+    rows = c.js("() => [...document.querySelectorAll('[data-card=backup] [data-archive]')].map(r => ({ text: r.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim(), btn: !!r.querySelector('button[data-act=archiveExport]'), h: Math.round(r.querySelector('button')?.getBoundingClientRect().height || 0) }))")
+    c.eq(len(rows), 3, 'three archives, three rows', what='row count')
+    c.ok(all(r['btn'] and r['h'] >= 43 for r in rows), rows, 'each row has its Export button, at least 44 px high')
+    c.ok(['214' in rows[0]['text'], '30' in rows[1]['text'], '12' in rows[2]['text']] == [True] * 3, rows, 'newest first, each with its number of files')
+    c.ok(all(norm(tx('frame/settings/settings.js', 'archivesTitle', c.lang)) in norm(c.text('[data-card=backup]')) for _ in (0,)), '', 'the list has its title')
+    # the button gives the file of the export (the download is intercepted: nothing is saved)
+    c.js("""() => { window.__dl = []; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {
+      if (this.download) { window.__dl.push(this.download); fetch(this.href).then(r => r.text()).then(t => window.__dlText = t) } else click.call(this) } }""")
+    c.tap('[data-card=backup] [data-archives] > div:nth-of-type(1) [data-act=archiveExport]')   # the newest: 214 files
+    c.until("() => window.__dl.length === 1 && !!window.__dlText", timeout=10000, what='the file is given')
+    got = c.js("() => [window.__dl[0], JSON.parse(window.__dlText).format, JSON.parse(window.__dlText).docs.length]")
+    c.eq([got[1], got[2]], ['sog-frame-export/1', 214], 'the file is the export of the archive (taken up again by « Import »)', what='file')
+    c.check_errors()

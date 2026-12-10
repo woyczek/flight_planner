@@ -222,6 +222,12 @@
     replacedEnd: ['.', '.', '.', '.'],
     momentAt: ['{d} à {h}', '{d} at {h}', '{d} um {h}', '{d} a las {h}'],
     momentHour: ['{hh} h {mm}', '{hh}:{mm}', '{hh}:{mm}', '{hh}:{mm}'],
+    archivesTitle: ['États gardés avant un remplacement', 'States kept before a replacement',
+      'Vor einem Ersetzen gesicherte Zustände',
+      'Estados guardados antes de un reemplazo'
+    ],
+    archiveRow: ['{d} · {n} fichier(s)', '{d} · {n} file(s)', '{d} · {n} Datei(en)', '{d} · {n} archivo(s)'],
+    archiveExportRow: ['Exporter', 'Export', 'Exportieren', 'Exportar'],
     archiveExport: ['Exporter l’archive', 'Export the archive', 'Archiv exportieren', 'Exportar el archivo'],
     archiveFail: [
       'Remplacement annulé : l’état actuel de cet appareil n’a pas pu être gardé dans une archive, rien n’a été remplacé.',
@@ -934,7 +940,8 @@
     } = route;
     // niveau d'usage et modules que le menu montre (la carte Niveau, cards.js)
     const lvl = c.level?.() || 2,
-      mods = (await c.modules?.()) || [];
+      mods = (await c.modules?.()) || [],
+      archives = typeof FD.archives === 'function' ? await FD.archives().catch(() => []) : [];
     // carte Accès toujours : sur un lanceur, le dépôt distant de data/ ; sinon dépôt GitHub et jeton (sans échange coché :
     // lecture des bases seulement)
     // contexte des fichiers de l'écran (cartes du lanceur, accès et transport, diagnostic, administration) : les mêmes noms
@@ -954,6 +961,7 @@
       gitState,
       st,
       mods,
+      archives, // SOG-0884 : les états gardés avant un remplacement (carte Sauvegarde)
       fld,
       lvl,
       jd, // dépôt de la configuration reçue (fournisseur de la carte Accès)

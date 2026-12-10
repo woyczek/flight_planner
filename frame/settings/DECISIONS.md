@@ -936,3 +936,7 @@ Read-only survey of the workstation's `data/` (E:\DEFA\data, shared by E:\DEFA a
 
 - No exchange ticked → the browser has the ONLY copy → the card is offered at every level, Discovery included; an exchange ticked → at the Full level only, with a sentence that no longer says « the only copy ». It was offered the other way round (alone, from Everyday). « Start again from scratch » now names the profile (trigram, access) among what stays (the ergonomist's words, four languages).
 - At the Discovery level the card has **two buttons** (Export, Import merge); « Replace from a file », the only one that overwrites, from Everyday on (the ergonomist, same day, after seeing the card). Case A483 counts them: two at Discovery, three from Everyday.
+
+## 10 December 2026 — The archives are listed in the Backup card (SOG-0884, the ergonomist; case A486)
+
+- The three states kept by a replacement (SOG-0875) were reachable only from the note that followed it, once. They are listed in the Backup card, under its buttons: date and hour, number of files, « Export ». `FrameData.archives()` reads them (a new function: the list is a read of the local copies, newest first). The date and hour are written by one function for the note and the list (`cards.momentOf`).

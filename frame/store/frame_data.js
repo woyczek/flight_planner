@@ -2398,6 +2398,21 @@
       at
     };
   }
+  /** SOG-0884 : les archives d'avant un remplacement qui sont gardées (les ARCHIVE_KEEP dernières), la plus récente d'abord : [{ path, at, counts }] ; une archive illisible est laissée de côté. */
+  async function archives() {
+    const out = [];
+    for (const path of (await idbKeys('docs', rangeOf(ARCHIVE))).sort().reverse()) try {
+      const a = JSON.parse((await idb('docs', 'get', path))?.text || 'null');
+      if (a?.schema === 'sog-device-archive/1' && a.at) out.push({
+        path,
+        at: String(a.at),
+        counts: a.counts || {}
+      });
+    } catch {
+      /* illisible : pas listée */
+    }
+    return out;
+  }
   /** Reprend une sauvegarde (texte, File ou objet de dump). mode 'merge' (défaut) : rien de cet appareil n'est
    *  perdu — un fichier absent ici ou plus récent dans la sauvegarde (updated_at) devient une écriture en attente (copie
    *  de l'appareil, base de référence : copie directe), une écriture en attente d'ici l'emporte toujours ; les réglages
@@ -2776,6 +2791,7 @@
     evict,
     revalidate,
     dump,
+    archives,
     load,
     gitSha,
     merge,
