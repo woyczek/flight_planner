@@ -223,7 +223,7 @@ async function endBuild(final, live, seconds, set = 'base') {
     entry: opEntry(set, 'build', out, final, seconds),
     at: endedAt(final)
   });
-  // SOG-0864, SOG-0866 : les avertissements d'une construction de Procédures (noBase, indexReset, kept) : une notification chacun, et les mêmes phrases restent sous « Dernière opération » (panels.resultHtml) jusqu'à l'opération suivante
+  // SOG-0864, SOG-0866 : les avertissements d'une construction de Procédures (noBase, indexReset, kept, replaced) : une notification chacun, et les mêmes phrases restent sous « Dernière opération » (panels.resultHtml) jusqu'à l'opération suivante
   if (live && !S.zop && set === 'proc')
     for (const w of procWarnings(out)) S.ctx.notify(w, 'warn');
 }

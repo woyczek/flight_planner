@@ -2198,7 +2198,17 @@ export const TX = {
   procIndexReset: [
     'L’index des procédures du cycle {c} était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États.'
   ],
-  procKept: ['{n} terrain(s) gardé(s) d’une autre source, non remplacé(s) par l’eAIP : voir le Journal.'],
+  // Q-0357 / SOG-0866 (l’ergonome, 10 déc.) : `kept` et `replaced` du résultat de proc/build, dits en quatre langues ; l’allemand écrit le compte après un libellé (aucun pluriel de nom à accorder) ; « le Journal » est celui de l’écran (journal : Journal, Journal, Protokoll, Diario)
+  procKept: ['{n} terrain(s) gardé(s) d’une autre source, non remplacé(s) par l’eAIP : voir le Journal.',
+    '{n} aerodrome(s) kept from another source, not replaced by the eAIP: see the Journal.',
+    'Von einer anderen Quelle beibehaltene, nicht durch das eAIP ersetzte Flugplätze: {n}. Siehe Protokoll.',
+    '{n} aeródromo(s) de otra fuente conservado(s), no sustituido(s) por el eAIP: véase el Diario.'
+  ],
+  procReplaced: ['{n} terrain(s) d’une autre source remplacé(s) par l’eAIP, plus récent : voir le Journal.',
+    '{n} aerodrome(s) from another source replaced by the more recent eAIP: see the Journal.',
+    'Durch das neuere eAIP ersetzte Flugplätze einer anderen Quelle: {n}. Siehe Protokoll.',
+    '{n} aeródromo(s) de otra fuente sustituido(s) por el eAIP, más reciente: véase el Diario.'
+  ],
   // SOG-0837 : une erreur qui arrête TOUTE la construction se dit une fois, en tête ; les pays que la construction n’a pas atteints n’ont pas échoué (leur ligne : « à reconstruire »)
   sumStopped: [
     'Construction arrêtée : {why}. Pays déjà construits : {n} ; les autres restent à reconstruire.',
