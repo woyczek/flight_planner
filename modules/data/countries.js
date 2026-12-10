@@ -1913,7 +1913,7 @@ export const CW_STYLE = `
 [data-module="data"] .d-wz[data-approx]{stroke-dasharray:4 3}
 [data-module="data"] .d-wz[data-grp],[data-module="data"] .d-wz[data-hl],[data-module="data"] .d-wz[data-sel]{stroke:var(--sog-accent);stroke-width:2.6px;stroke-dasharray:none}
 /* le survol pose un voile clair par-dessus le remplissage, quelle que soit la teinte du pays (plein ou vide), jamais un contour (SOG-0901, l'ergonome, 10 déc.) ; la sélection allume son seul contour, sans toucher au remplissage */
-[data-module="data"] .d-wveil{fill:#fff;fill-opacity:.38;stroke:none;pointer-events:none}
+[data-module="data"] .d-wveil{fill:color-mix(in srgb,var(--sog-accent) 30%,#fff);fill-opacity:.55;stroke:none;pointer-events:none}
 [data-module="data"] .d-wz:focus-visible{stroke:var(--sog-text,currentColor);stroke-width:3px}
 [data-module="data"] .d-sw[data-grp]{background:transparent;border:2px solid var(--sog-accent)}
 [data-module="data"] .d-lgd{display:flex;align-items:center;gap:8px;margin:4px 0 0}

@@ -18223,10 +18223,34 @@ def l279(c):
     c.check_errors()
 
 
-def _veil_shot(c, name, pt):
-    """The hovered country and its surroundings (its veil box, 90 px around, within the map): what the ergonomist reads."""
-    r = c.js("(() => { const b = document.querySelector('[data-wmap] path[data-wveil]').getBoundingClientRect(), m = document.querySelector('[data-wmap]').getBoundingClientRect(); const x = Math.max(m.x, b.x - 90), y = Math.max(m.y, b.y - 90); return [x, y, Math.min(m.right, b.right + 90) - x, Math.min(m.bottom, b.bottom + 90) - y] })()")
-    c.page.screenshot(path=str(ROOT / 'tests' / 'v3' / 'shots' / name), clip={'x': r[0], 'y': r[1], 'width': max(40, r[2]), 'height': max(40, r[3])})
+def _veil_clip(c, zone):
+    """The frame of the capture: the hovered country and 60 px around it, within the map (the same frame before and after the hover)."""
+    r = c.js(f"(() => {{ const b = document.querySelector('[data-wmap] path[data-zone={zone}]').getBoundingClientRect(), m = document.querySelector('[data-wmap]').getBoundingClientRect(); const x = Math.max(m.x, b.x - 60), y = Math.max(m.y, b.y - 60); return [x, y, Math.min(m.right, b.right + 60) - x, Math.min(m.bottom, b.bottom + 60) - y] }})()")
+    return {'x': r[0], 'y': r[1], 'width': max(60, r[2]), 'height': max(60, r[3])}
+
+
+def _veil_pair(c, kind, zone, clip, before):
+    """Before and after the hover, in the same frame, side by side and magnified (600 px wide at least), named after the country: L289_<tone>_<kind>_<ZONE>.png (without Pillow: two files, avant / apres)."""
+    after = c.page.screenshot(clip=clip)
+    out = ROOT / 'tests' / 'v3' / 'shots'
+    out.mkdir(exist_ok=True)
+    name = f'L289_{c.tone}_{kind}_{zone}'
+    try:
+        import io
+        from PIL import Image, ImageDraw
+        k = max(1, -(-300 // int(clip['width'])))      # each half is 300 px wide at least
+        a, b = (Image.open(io.BytesIO(x)).convert('RGB') for x in (before, after))
+        a, b = (im.resize((im.width * k, im.height * k), Image.LANCZOS) for im in (a, b))
+        sheet = Image.new('RGB', (a.width + b.width + 8, a.height + 18), (128, 128, 128))
+        sheet.paste(a, (0, 18))
+        sheet.paste(b, (a.width + 8, 18))
+        d = ImageDraw.Draw(sheet)
+        d.text((4, 3), f'avant le survol - {zone} ({kind}, {c.tone})', fill=(255, 255, 255))
+        d.text((a.width + 12, 3), f'au survol - {zone}', fill=(255, 255, 255))
+        sheet.save(out / (name + '.png'))
+    except ImportError:
+        (out / (name + '_avant.png')).write_bytes(before)
+        (out / (name + '_apres.png')).write_bytes(after)
 
 
 @case('L289', "Données (SOG-0901): on the map of the countries, the HOVER puts a light VEIL over the fill of the country — a full one (a strength, data-dn) and an empty one alike, the fill itself untouched — never an outline; "
@@ -18244,7 +18268,7 @@ def l289(c):
     c.js("document.querySelector('[data-wmap]').scrollIntoView({ block: 'center', behavior: 'instant' })")
     c.wait(300)
     # a country with a strength and a point of it that is really under the pointer (not hidden by a neighbour, not under the header): its zone and the point
-    spot = c.js("(() => { for (const p of document.querySelectorAll('[data-wmap] path[data-dn]')) { const r = p.getBoundingClientRect(); for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const x = r.x + r.width * i / 8, y = r.y + r.height * j / 8; if (x > 0 && y > 130 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === p) return [p.dataset.zone, x, y] } } return null })()")
+    spot = c.js("(() => { for (const p of [...document.querySelectorAll('[data-wmap] path[data-dn]')].sort((a, b) => b.getBoundingClientRect().width * b.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height)) { const r = p.getBoundingClientRect(); for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const x = r.x + r.width * i / 8, y = r.y + r.height * j / 8; if (x > 0 && y > 130 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === p) return [p.dataset.zone, x, y] } } return null })()")
     c.ok(spot, spot, 'a country of the map with a strength, with a point of it under the pointer')
     zone, pt = spot[0], spot[1:]
     before = c.js(f"({fo})('{zone}')")
@@ -18252,25 +18276,29 @@ def l289(c):
     veil = ("z => { const p = document.querySelector(`[data-wmap] path[data-zone=${z}]`), v = document.querySelector('[data-wmap] path[data-wveil]'); if (!p || !v) return null; const s = getComputedStyle(v);"
             " return { n: document.querySelectorAll('[data-wmap] path[data-wveil]').length, same: v.getAttribute('d') === p.getAttribute('d'), above: p.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING ? true : false,"
             " fill: s.fill, op: parseFloat(s.fillOpacity), stroke: s.stroke, events: s.pointerEvents, fillOf: parseFloat(getComputedStyle(p).fillOpacity), strokeOf: getComputedStyle(p).strokeWidth } }")
+    clip = _veil_clip(c, zone)
+    shot_before = c.page.screenshot(clip=clip)
     c.page.mouse.move(*pt)
     c.until(f"!!document.querySelector('[data-wmap] path[data-zone={zone}][data-hover]')", timeout=3000, what='the hovered country is marked')
     c.until("!!document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the veil is laid on the hovered country (red before: none)')
     v = c.js(f"({veil})('{zone}')")
-    c.eq([v['n'], v['same'], v['above'], v['fill'], v['stroke'], v['events']], [1, True, True, 'rgb(255, 255, 255)', 'none', 'none'], 'HOVER: ONE light veil, the outline of the country, above it, white, no stroke, never under the pointer', what='veil full')
-    c.ok(0.2 <= v['op'] <= 0.5, v['op'], 'the veil is a veil: translucent', what='veil opacity')
+    c.eq([v['n'], v['same'], v['above'], v['fill'] != 'none', v['stroke'], v['events']], [1, True, True, True, 'none', 'none'], 'HOVER: ONE light veil, the outline of the country, above it, filled (light, tinted by the accent so that it shows on every ground), no stroke, never under the pointer', what='veil full')
+    c.ok(0.2 <= v['op'] <= 0.6, v['op'], 'the veil is a veil: translucent', what='veil opacity')
     c.eq(c.js(f"({fo})('{zone}')"), before, 'the fill of the country is not touched (a veil over it, not a fill that goes solid)', what='fill untouched')
-    _veil_shot(c, f'L289_{c.tone}_full.png', pt)
+    _veil_pair(c, 'plein', zone, clip, shot_before)
     c.page.mouse.move(2, 2)
     c.until("!document.querySelector('[data-wmap] [data-hover]') && !document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the hover ends and the veil goes')
     c.eq(c.js(f"({fo})('{zone}')"), before, 'leaving the country gives back its tint', what='hover ends')
     # an EMPTY country (no strength: nothing built, muted): the same veil
-    empty = c.js("(() => { for (const p of document.querySelectorAll('[data-wmap] path[data-zone]:not([data-dn])')) { const r = p.getBoundingClientRect(); for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const x = r.x + r.width * i / 8, y = r.y + r.height * j / 8; if (x > 0 && y > 130 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === p) return [p.dataset.zone, x, y] } } return null })()")
+    empty = c.js("(() => { for (const p of [...document.querySelectorAll('[data-wmap] path[data-zone]:not([data-dn])')].sort((a, b) => b.getBoundingClientRect().width * b.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height)) { const r = p.getBoundingClientRect(); for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const x = r.x + r.width * i / 8, y = r.y + r.height * j / 8; if (x > 0 && y > 130 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === p) return [p.dataset.zone, x, y] } } return null })()")
     c.ok(empty, empty, 'a country of the map with no strength, with a point of it under the pointer')
+    clip = _veil_clip(c, empty[0])
+    shot_before = c.page.screenshot(clip=clip)
     c.page.mouse.move(*empty[1:])
     c.until(f"!!document.querySelector('[data-wmap] path[data-zone={empty[0]}][data-hover]') && !!document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the veil on the empty country')
     e = c.js(f"({veil})('{empty[0]}')")
-    c.eq([e['n'], e['same'], e['fill'], e['stroke'], e['strokeOf'] == c.js(f"getComputedStyle(document.querySelector('[data-wmap] path[data-zone={empty[0]}]')).strokeWidth")], [1, True, 'rgb(255, 255, 255)', 'none', True], 'an EMPTY country has the same veil, its outline unchanged', what='veil empty')
-    _veil_shot(c, f'L289_{c.tone}_empty.png', empty[1:])
+    c.eq([e['n'], e['same'], e['fill'] == v['fill'], e['stroke'], e['strokeOf'] == c.js(f"getComputedStyle(document.querySelector('[data-wmap] path[data-zone={empty[0]}]')).strokeWidth")], [1, True, True, 'none', True], 'an EMPTY country has the same veil, its outline unchanged', what='veil empty')
+    _veil_pair(c, 'vide', empty[0], clip, shot_before)
     c.page.mouse.move(2, 2)
     c.until("!document.querySelector('[data-wmap] path[data-wveil]')", timeout=3000, what='the veil goes')
     # the selection (Shift + click): the OUTLINE lights, the fill is not touched
