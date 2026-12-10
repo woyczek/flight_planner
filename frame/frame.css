@@ -1821,6 +1821,17 @@ p.f-back {
 .f-note[data-fresh] {
   pointer-events: none
 }
+/* SOG-0886 : la pastille « +n » au bout d'une pile pleine (trois notes), sur un écran ; jamais sur un téléphone (une note à la fois) */
+.f-notes-more {
+  justify-self: end;
+  padding: 2px 12px;
+  border-radius: var(--sog-radius);
+  background: var(--sog-fg);
+  color: var(--sog-bg);
+  box-shadow: var(--sog-shadow);
+  font-size: .85em;
+  pointer-events: none
+}
 .f-note[data-kind="err"] {
   background: var(--sog-err);
   color: var(--sog-on-status)

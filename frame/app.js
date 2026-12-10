@@ -1039,6 +1039,7 @@
       raf = 0;
       const box = $('fNotes'),
         h = innerHeight;
+      FrameNotesMore.paint(box, noteQueue.length, t); // SOG-0886 : « +n » au bout d'une pile pleine
       let best = null,
         top = h;
       // la barre visible la plus haute parmi celles collées dans la moitié basse de la fenêtre (une vue cachée n'a pas de boîte) :
@@ -1083,7 +1084,7 @@
   // SOG-0605 : ce qui apparaît seul ne vole pas un toucher — pendant ses premières 400 ms (valeur de l'ergonome), une note laisse passer les touchers vers ce qu'il y a dessous
   const NOTE_ARM_MS = 400;
   const NOTE_QUEUE_MAX = 8,
-    noteQueue = []; // les notes qui attendent leur tour sur un téléphone (SOG-0131)
+    noteQueue = []; // les notes qui attendent leur tour (SOG-0131, SOG-0886)
   // Les quatre genres que le cadre connaît (faute de classe de l'atelier, qui passait 'error' : la note s'affichait sans bruit, dans le style par défaut, et partait en 6 s) : tout autre genre est
   // montré comme une information ET dit dans la console (une fois par genre), jamais au pilote.
   const NOTE_KINDS = ['err', 'warn', 'ok', 'info'],
@@ -1119,23 +1120,21 @@
         label: o.action?.label || ''
       }
     }));
-    // SOG-0131 : sur un téléphone, UNE seule note flottante à la fois (deux notes empilées couvraient un tiers de l'écran à 390 px) : la suivante attend que la précédente parte
-    // ou soit fermée ; une erreur passe devant une information (celle-ci reprend sa place en tête de la file) ; une note à action (elle reste jusqu'au clic) ne bloque jamais
-    // la file : la note qui arrive prend sa place, elle revient quand plus aucune autre n'attend ; sur un écran, elles s'empilent comme avant
-    const shown = $('fNotes').querySelector('.f-note');
-    if (matchMedia('(max-width: 760px)').matches && shown) {
-      if ((kind === 'err' && shown.dataset.kind !== 'err') || (shown._note.o.action && !o.action)) {
-        noteQueue.unshift(shown._note);
-        shown.remove();
-      } else {
+    // SOG-0131, SOG-0886 : une note à la fois sur un téléphone, trois au plus sur un écran, les autres attendent (« +n ») ; une erreur passe devant une information, une note à action ne bloque jamais la file
+    const shown = [...$('fNotes').querySelectorAll('.f-note')];
+    if (shown.length >= FrameNotesMore.cap()) {
+      const bump = shown.find(s => (kind === 'err' && s.dataset.kind !== 'err') || (s._note.o.action && !o.action));
+      if (!bump) {
         noteQueue.push(note);
         // le plafond ne jette qu'une information, puis une réussite, puis une alerte : jamais une erreur ni une note à action (la file dépasse alors le plafond plutôt que de perdre l'utilisateur)
         if (noteQueue.length > NOTE_QUEUE_MAX) {
           const gone = ['info', 'ok', 'warn'].map(k => noteQueue.findIndex(x => x.kind === k && !x.o.action)).find(i => i >= 0);
           if (gone !== undefined) noteQueue.splice(gone, 1);
         }
-        return;
+        return notesClear();
       }
+      noteQueue.unshift(bump._note);
+      bump.remove();
     }
     showNote(note);
   }
@@ -1283,9 +1282,10 @@
   }
   /** La note suivante de la file, quand plus aucune n'est affichée : une note sans action d'abord (une note à action attend, elle ne bloque pas les autres). */
   function nextNote() {
-    if ($('fNotes').querySelector('.f-note') || !noteQueue.length) return;
-    const i = noteQueue.findIndex(x => !x.o.action);
-    showNote(noteQueue.splice(i < 0 ? 0 : i, 1)[0]);
+    while (noteQueue.length && $('fNotes').querySelectorAll('.f-note').length < FrameNotesMore.cap()) {
+      const i = noteQueue.findIndex(x => !x.o.action);
+      showNote(noteQueue.splice(i < 0 ? 0 : i, 1)[0]);
+    }
   }
   /** Pose une note : effacée seule (6 s, erreur 12 s) ou par sa croix ; action : un bouton, la note reste jusqu'au clic. */
   function showNote(note) {
