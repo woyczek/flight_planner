@@ -4471,6 +4471,11 @@ def _aids_extra():
       rule='SOG-0200 (user: « sur l\'écran 5 : la liste des VORs qui servent à guider, c\'est une option, mais surtout l\'ILS choisie. un seul coup d\'œil, les infos utiles »): '
       'aerodb.navaids near each route point that carries the name; an invented ILS and VOR; captures 390 and 1 280')
 def f140(c):
+    # no aid in the base for this flight: said, nothing invented — checked FIRST (SOG-0906: an opening reads the cell files a previous
+    # seed of this browser left, and the nearest aids, read 115 NM around, would find the invented VOR of the openings below)
+    open_proc(c, procs={'dep': {'rwy': '03'}, 'arr': {'rwy': '13R'}, 'by': 'fuel', 'at': '2026-10-28T09:00:00Z'})
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{FUEL} [data-aids] [data-aidsnone]')", timeout=12000, what='« Aucune aide radio en base pour ce vol »')
     for w in (390, 1280):
         c.page.set_viewport_size({'width': w, 'height': c.height})
         open_proc(c, procs=_ILS_PROCS, aero_extra=_aids_extra())
@@ -4492,10 +4497,46 @@ def f140(c):
         c.eq(c.js(f"document.querySelector('{FUEL} [data-aidsroute]')?.open"), True, f'{w} px: still open after the step is drawn again', what='fold open')
         c.js(f"document.querySelector('{FUEL} [data-block=aids]').scrollIntoView({{block: 'center'}})")
         c.shot(f'F140_{c.design}_{w}_{c.lang}_delivered.png')
-    # no aid in the base for this flight: said, nothing invented
-    open_proc(c, procs={'dep': {'rwy': '03'}, 'arr': {'rwy': '13R'}, 'by': 'fuel', 'at': '2026-10-28T09:00:00Z'})
+
+
+
+def _near_extra():
+    """SOG-0906: two invented VOR off the route (made-up idents and frequencies): ZZV 12 NM north of the departure LFRS, ZZW 12 NM south of
+    the first point LUGEN; no ILS, no aid on a point of the route."""
+    import lib
+    P = {x['id']: x for x in lib.FLIGHT['route']['points']}
+    return {'navaids': [{'kind': 'VOR', 'id': 'ZZV', 'name': 'ZZV TEST', 'freq': '113.70', 'lat': P['LFRS']['lat'] + 0.2, 'lon': P['LFRS']['lon']},
+                        {'kind': 'VORDME', 'id': 'ZZW', 'name': 'ZZW TEST', 'freq': '115.15', 'lat': P['LUGEN']['lat'] - 0.2, 'lon': P['LUGEN']['lon']}],
+            'cells': {'46': [[-2, 4]], '47': [[-2, 4]]}}
+
+
+@case('F423', 'Step Departure, « Aides radio »: the nearest aids of the base, under the sentence of their rule — « Les plus proches du départ. » before the flight, « Les plus proches du prochain point. » once started —, even when no aid is a point of the route; « Aucune aide radio en base » never said then',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
+      rule='SOG-0906 (the user, 10 Dec, LFRN → LFRD in flight: « c\'est surtout « pas de balise radio » vs « REN DIN…. » »: Fuel said « Aucune aide radio en base pour ce vol » while the Map listed five); the ergonomist (10 Dec, 17 h, choice A): the ILS of the chosen approach first, then the nearest (« Les plus proches du prochain point », before the flight « du départ »), then « Sur la route » folded; « aucune » only when the base has none there; the same function as the Map. Invented VOR ZZV and ZZW')
+def f423(c):
+    for w in (390, 1280):
+        c.page.set_viewport_size({'width': w, 'height': c.height})
+        open_proc(c, procs={'dep': {'rwy': '03'}, 'arr': {'rwy': '13R'}, 'by': 'fuel', 'at': '2026-10-28T09:00:00Z'}, aero_extra=_near_extra())
+        to_step(c, 4)
+        c.until(f"!!document.querySelector('{FUEL} [data-aids] [data-aidsrule]')", timeout=12000, what=f'{w} px: the nearest aids and their rule (red before: « Aucune aide radio en base pour ce vol »)')
+        c.eq(norm(c.text(f'{FUEL} [data-aids] [data-aidsrule]')), 'Les plus proches du départ.', 'before the flight: measured from the departure', what='rule')
+        rows = c.js(f"[...document.querySelectorAll('{FUEL} [data-aids] [data-aidnear]')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
+        c.ok(len(rows) == 2 and rows[0].startswith('ZZV VOR 113.70 ') and rows[0].endswith(' 12 NM') and rows[1].startswith('ZZW VOR-DME 115.15 '), rows,
+             'ZZV first (12 NM from LFRS), then ZZW; ident, kind, frequency, bearing and distance')
+        c.eq(c.js(f"!!document.querySelector('{FUEL} [data-aids] [data-aidsnone]')"), False, '« Aucune aide radio en base » not said: the base has aids there', what='none')
+        c.js(f"document.querySelector('{FUEL} [data-block=aids]').scrollIntoView({{block: 'center'}})")
+        c.shot(f'F423_{c.design}_{w}_{c.lang}_depart.png')
+    # once started (now: the next point is LUGEN): the nearest to the next point
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    open_proc(c, procs={'dep': {'rwy': '03'}, 'arr': {'rwy': '13R'}, 'by': 'fuel', 'at': '2026-10-28T09:00:00Z'}, started=True, aero_extra=_near_extra())
     to_step(c, 4)
-    c.until(f"!!document.querySelector('{FUEL} [data-aids] [data-aidsnone]')", timeout=12000, what='« Aucune aide radio en base pour ce vol »')
+    c.until(f"/prochain/.test(document.querySelector('{FUEL} [data-aids] [data-aidsrule]')?.textContent || '')", timeout=12000, what='the rule of a started flight')
+    c.eq(norm(c.text(f'{FUEL} [data-aids] [data-aidsrule]')), 'Les plus proches du prochain point.', 'started: measured from the next point', what='rule')
+    first = c.js(f"document.querySelector('{FUEL} [data-aids] [data-aidnear]')?.dataset.aidnear")
+    c.eq(first, 'ZZW', 'ZZW first: 12 NM from LUGEN, the next point', what='first')
+    c.js(f"document.querySelector('{FUEL} [data-block=aids]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F423_{c.design}_390_{c.lang}_vol.png')
+    c.check_errors()
 
 
 

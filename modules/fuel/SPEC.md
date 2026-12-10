@@ -632,11 +632,17 @@ before the start, in step 5 after (F11).
 
 - **« Aides radio »** (SOG-0200, 11 Nov 2026; the user: « sur l'écran 5 : la liste des VORs qui servent à guider, c'est une option,
   mais surtout l'ILS choisie. un seul coup d'œil, les infos utiles »): a card under the summary — first the ILS of the chosen approach
-  (the line of the procedures' card: « ILS 13R · TST 110.30 · axe 134° · DME », `P.approachAid`), then, folded by default, « VOR / DME
-  de la route (n) »: each route point (between departure and arrival) that carries the name of a VOR / DME / TACAN of the base within
-  1.5 NM (`aerodb.navaids`), in the order of the flight, with its kind, frequency and leg (« LFRS → NEPIX »); nothing invented: without
-  any, « Aucune aide radio en base pour ce vol. ». F140.
-  The route aids are read by the component shared with the Map, `aids.js` (SOG-0843 L1: `aidOf`, `routeAids`; the Map adds `nearestOf` and `approachIls`): the same kinds, frequency and 1.5 NM, one place for both screens.
+  (the line of the procedures' card: « ILS 13R · TST 110.30 · axe 134° · DME », `P.approachAid`), then **the nearest aids** (SOG-0906,
+  the ergonomist's choice A, 10 Dec 2026; F423) under the sentence of their rule — « Les plus proches du départ. » before the flight,
+  « Les plus proches du prochain point. » once started (the next point of the planned progress) —: five at most within 100 NM, nearest
+  first, each with its kind, frequency, bearing and distance (« ZZV VOR 113.70 000° · 12 NM »), the same reading as the Map's follow-up
+  (`aids.js` `aidsAt`, `nearestOf`); then, folded by default, « Sur la route (n) »: each route point (between departure and arrival)
+  that carries the name of a VOR / DME / TACAN of the base within 1.5 NM (`aerodb.navaids`), in the order of the flight, with its kind,
+  frequency and leg (« LFRS → NEPIX »). Nothing invented: « Aucune aide radio en base pour ce vol. » only when the base has no aid at
+  all there (no ILS, none within 100 NM, none on the route). F140, F423.
+  The block is drawn by the component shared with the Map, `aids.js` (SOG-0843 L1: `aidOf`, `routeAids`, `nearestOf`, `approachIls`;
+  SOG-0906: `aidsAt`, the one reading of both screens; `nearReader`, `routeReader`, `fuelHtml`): the same kinds, frequency, 1.5 NM and
+  100 NM, one place for both screens.
 - **`#fuel?focus=direct`** (SOG-0843 L1, « Direct vers… » of the Map's flight panel; case D376): on a started flight, step 5 Departure, the card of the direct (SOG-0088) shown, scrolled to and its field focused, empty — the pilot names the point; on a flight not started, nothing (the Map shows the link only in flight). `#fuel?direct=<ID>` is unchanged.
 
 - **Summary**: one page — aircraft, departure and arrival named in full (`LFRS` and its name, before and after the start), normalised

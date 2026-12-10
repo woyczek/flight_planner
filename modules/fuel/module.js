@@ -427,12 +427,10 @@ const TX = {
     '{a} → {b}: {r} NM nach Kompass, {g} über den Großkreis (+{p} %): fügen Sie Zwischenpunkte hinzu.',
     '{a} → {b}: {r} NM a rumbo, {g} por el círculo máximo (+{p} %): añada puntos intermedios.'
   ],
-  aidsRoute: ['VOR / DME de la route ({n})', 'VOR / DME of the route ({n})', 'VOR / DME der Route ({n})', 'VOR / DME de la ruta ({n})'],
   aidsNone: ['Aucune aide radio en base pour ce vol.', 'No radio aid in the base for this flight.',
     'Keine Funknavigationshilfe in der Basis für diesen Flug.',
     'Ninguna radioayuda en la base para este vuelo.'
   ],
-  aidsLeg: ['{a} → {b}', '{a} → {b}', '{a} → {b}', '{a} → {b}'],
   // le carburant de dégagement (SOG-0225)
   // SOG-0399 : le total du dégagement, puis ses trois parts au-dessus de lui (remise des gaz, trajet, approche)
   altnLine: ['Dégagement {id}', 'Alternate {id}', 'Ausweich {id}', 'Alternativo {id}'],
@@ -10925,36 +10923,27 @@ function altnRow(q, unit) {
 // d'œil, les infos utiles ». En premier l'ILS de l'approche choisie (la ligne de la carte des procédures), dessous, replié, les VOR / DME
 // de la route dans l'ordre du vol (indicatif, sorte, fréquence, tronçon où ils servent), lus dans aerodb près de chaque point de la route
 // qui porte leur nom (1,5 NM) ; rien d'inventé quand la base ne porte pas l'aide.
-/** Les VOR / DME de la route, lus une fois par route (une clé : les identifiants et positions des points) par le composant partagé
- *  (aids.js, SOG-0843 L1), puis le bloc redessiné. */
-function routeAids() {
-  const pts = (S.flight.route?.points || []).filter(p => p && Number.isFinite(+p.lat) && Number.isFinite(+p.lon)),
-    key = pts.map(p => `${p.id}@${(+p.lat).toFixed(3)},${(+p.lon).toFixed(3)}`).join(' ');
-  if (S.aidsKey === key) return S.aidsList;
-  const s = S;
-  S.aidsKey = key;
-  S.aidsList = null;
-  AIDS.routeAids(pts, S.ctx.aerodb?.navaids?.bind(S.ctx.aerodb)).then(list => {
-    if (gone(s) || S.aidsKey !== key) return;
-    S.aidsList = list.map(v => ({
-      ...v,
-      leg: tt(TX.aidsLeg, {
-        a: v.a,
-        b: v.b
-      })
-    }));
-    aidsDraw();
-  });
-  return null;
-}
-/** Le bloc « Aides radio » : l'ILS de l'approche choisie d'abord, puis les VOR / DME de la route repliés ; dit quand il n'y a rien. */
+/** Le bloc « Aides radio » (aids.js fuelHtml, SOG-0906 (A)) : l'ILS de l'approche choisie, les plus proches du prochain point d'un vol
+ *  démarré (sinon du départ), puis les VOR / DME de la route repliés ; « aucune » seulement quand la base n'a rien là. */
 function aidsDraw() {
-  const box = S?.body?.querySelector('[data-aids]');
+  const box = S?.body?.querySelector('[data-aids]'),
+    s = S;
   if (!box) return;
-  const ils = S.P?.approachAid?.() || '',
-    vors = routeAids(),
-    list = vors?.length ? `${fold({ cls: 'fu-aidsroute', attrs: { 'data-aidsroute': true }, title: tt(TX.aidsRoute, { n: vors.length }), body: `<ul class="fu-aidlist">${vors.map(v => `<li data-aid="${esc(v.id)}"><b>${esc(v.id)}</b> ${esc(v.kind)} ${esc(v.freq)} <span class="f-muted">${esc(v.leg)}</span></li>`).join('')}</ul>` })}` : '',
-    html = ils || list ? `${ils ? `<p class="fu-aidils" data-aidils><b>${ils}</b></p>` : ''}${list}` : vors === null ? '' : `<p class="f-muted" data-aidsnone>${esc(tt(TX.aidsNone))}</p>`;
+  const pts = progPath().pts.filter(p => Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon)),
+    nx = (c => c?.pos ? pts[c.pos.legIndex + 1] : null)(progressCalc());
+  S.aidsNear ||= AIDS.nearReader(S.ctx.aerodb, () => !gone(s) && aidsDraw());
+  S.aidsRoute ||= AIDS.routeReader(S.ctx.aerodb, () => !gone(s) && aidsDraw());
+  const html = AIDS.fuelHtml({
+    ils: S.P?.approachAid?.() || '',
+    near: S.aidsNear(nx || pts[0]),
+    next: !!nx,
+    route: S.aidsRoute(S.flight.route?.points),
+    none: TX.aidsNone
+  }, {
+    tt,
+    esc,
+    fold
+  });
   // SOG-0247 (l'utilisateur : « se referme tout seul dès qu'on l'ouvre ») : comparé au dernier HTML écrit ICI, pas à innerHTML (un pli
   // ouvert y ajoute open : chaque redessin le réécrivait, donc le refermait) ; réécrit, il garde son état ouvert
   if (box.__html === html) return;
