@@ -7,7 +7,7 @@
 export const ID = /^SOG-\d{4}$/;
 export const AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 export const SCHEMA = 'sog-recette/1';
-export const VERDICTS = ['ok', 'ko', 'reserve'];
+export const VERDICTS = ['ok', 'ko', 'reserve', 'abandon']; // 'abandon' (SOG-0699, Q-0219) : un test qu'on ne fera pas, sans commentaire
 export const NEEDS_COMMENT = ['ko', 'reserve'];
 export const LIMITS = {
   items: 1000,

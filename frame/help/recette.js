@@ -17,8 +17,8 @@
   const ahead = v => !!v && typeof v.at === 'string' && Date.parse(v.at) > Date.now() + AHEAD_MS;
   const DELIVERED = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/; // la date de livraison d'une fiche : UTC, à la seconde
   const VERDICTS = ['ok', 'ko',
-      'reserve'
-    ], // SOG-0329 : « accepter avec réserves (pas de retest) » compte comme validé et ne revient pas en recette
+      'reserve', 'abandon'
+    ], // SOG-0699 (Q-0219) : « abandonné » (un test qu'on ne fera pas : sans commentaire, rangé en fin de liste, « Rétablir ») ; SOG-0329 : « accepter avec réserves (pas de retest) » compte comme validé et ne revient pas en recette
     NEEDS_COMMENT = ['ko', 'reserve']; // un refus et des réserves se disent
   const MAX_ITEMS = 1000,
     MAX_COMMENT = 5000, // 5000 depuis le 26 nov. 2026 (SOG-0303 : 600, puis 2000) ; même limite côté lanceur
@@ -27,7 +27,7 @@
     ROWS_MAX = 12,
     SEVEN = 7,
     HIST_MAX = 20, // SOG-0351 : l'historique d'une fiche (tools/regen/recette.py dit la même limite)
-    SECTIONS = ['today', 'older', 'known', 'seen'];
+    SECTIONS = ['today', 'older', 'known', 'seen', 'dropped'];
   /** Le bouton « Signaler » de la barre d'en-tête (SOG-0316 : « pas trouvé le bug report »). */
   /** Un morceau du résumé : le nombre dit avec la forme du singulier ou du pluriel de la langue. */
   const sumPart = (t, k, n) => t(T.sum[k].map(f => f[n === 1 ? 0 : 1])).replace('{n}', n);
@@ -64,6 +64,12 @@
         ['{n} abgelehnt', '{n} abgelehnt'],
         ['{n} rechazado', '{n} rechazados']
       ],
+      drop: [
+        ['{n} abandonné', '{n} abandonnés'],
+        ['{n} dropped', '{n} dropped'],
+        ['{n} aufgegeben', '{n} aufgegeben'],
+        ['{n} abandonado', '{n} abandonados']
+      ],
       known: [
         ['{n} en cours', '{n} en cours'],
         ['{n} in progress', '{n} in progress'],
@@ -84,7 +90,8 @@
       known: ['En cours : ne pas retester', 'In progress: do not retest', 'In Arbeit: nicht erneut testen',
         'En curso: no volver a probar'
       ],
-      seen: ['Déjà vus', 'Already seen', 'Bereits gesehen', 'Ya vistas']
+      seen: ['Déjà vus', 'Already seen', 'Bereits gesehen', 'Ya vistas'],
+      dropped: ['Abandonnés', 'Dropped', 'Aufgegeben', 'Abandonados']
     },
     knownLine: ['En cours, ne pas retester : ce défaut est connu.', 'In progress, do not retest: this defect is known.',
       'In Arbeit, nicht erneut testen: Dieser Fehler ist bekannt.',
@@ -100,6 +107,9 @@
       'de ellos {r} con reservas'
     ],
     redo: ['Remettre à tester', 'Test again', 'Erneut testen', 'Volver a probar'],
+    abandon: ['Abandonné', 'Dropped', 'Aufgegeben', 'Abandonado'],
+    abandonBtn: ['Abandonner ce test', 'Drop this test', 'Diesen Test aufgeben', 'Abandonar esta prueba'],
+    restore: ['Rétablir', 'Restore', 'Wiederherstellen', 'Restablecer'],
     // SOG-0351 : la note qui NOMME la fiche après un verdict (et offre « Annuler »), le dernier commentaire gardé sous le test, le champ qui dit sa fiche
     noted: {
       ok: ['{id} validée — {title}', '{id} passed — {title}', '{id} bestanden — {title}', '{id} válida — {title}'],
@@ -110,7 +120,9 @@
       ko: ['{id} refusée — {title}', '{id} failed — {title}', '{id} abgelehnt — {title}', '{id} rechazada — {title}'],
       redo: ['{id} remise à tester — {title}', '{id} put back to test — {title}', '{id} erneut zu testen — {title}',
         '{id} puesta de nuevo a prueba — {title}'
-      ]
+      ],
+      abandon: ['{id} abandonnée — {title}', '{id} dropped — {title}', '{id} aufgegeben — {title}', '{id} abandonada — {title}'],
+      restore: ['{id} rétablie — {title}', '{id} restored — {title}', '{id} wiederhergestellt — {title}', '{id} restablecida — {title}']
     },
     undo: ['Annuler', 'Undo', 'Rückgängig', 'Deshacer'],
     lastNote: {
@@ -122,6 +134,9 @@
       ],
       ko: ['Dernier verdict ({d}) : refusée — {c}', 'Last verdict ({d}): failed — {c}', 'Letztes Urteil ({d}): abgelehnt — {c}',
         'Último veredicto ({d}): rechazada — {c}'
+      ],
+      abandon: ['Dernier verdict ({d}) : abandonnée', 'Last verdict ({d}): dropped', 'Letztes Urteil ({d}): aufgegeben',
+        'Último veredicto ({d}): abandonada'
       ]
     },
     commentFor: ['{id} — {title} : votre commentaire', '{id} — {title}: your comment', '{id} — {title}: Ihr Kommentar',
@@ -139,6 +154,10 @@
       ok: ['Relivré depuis votre validation du {d}', 'Delivered again since your pass of {d}',
         'Erneut geliefert seit Ihrer Bestätigung vom {d}',
         'Entregada de nuevo desde su validación del {d}'
+      ],
+      abandon: ['Relivré depuis votre abandon du {d}', 'Delivered again since you dropped it on {d}',
+        'Erneut geliefert seit Ihrer Aufgabe vom {d}',
+        'Entregada de nuevo desde su abandono del {d}'
       ],
       reserve: ['Relivré depuis vos réserves du {d} : « {c} »', 'Delivered again since your reservations of {d}: “{c}”',
         'Erneut geliefert seit Ihren Vorbehalten vom {d}: „{c}“', 'Entregada de nuevo desde sus reservas del {d}: «{c}»'
@@ -742,7 +761,8 @@
       lastDay = days[days.length - 1] || '';
     };
     setLastDay();
-    const sectionOf = x => known(x) ? 'known' : verdictOf(x) ? 'seen' : previousOf(x) || !lastDay || x.since > lastDay ? 'today' :
+    const sectionOf = x => known(x) ? 'known' : verdictOf(x) ? verdictOf(x).verdict === 'abandon' ? 'dropped' : 'seen' : previousOf(
+        x) || !lastDay || x.since > lastDay ? 'today' :
       'older';
     const shownTests = () => tests.filter(x => !ui.app || x.app === ui.app);
     const appName = a => T.app[a] ? t(T.app[a]) : a;
@@ -782,7 +802,7 @@
         <p class="f-rc-test" lang="fr" data-test>${esc(x.test)}</p>`;
       if (known(x)) return `<li class="f-rc-item" data-id="${esc(x.id)}" data-state="known">${head}<p class="f-muted" data-known>${esc(t(T.knownLine))}</p></li>`;
       if (v) return `<li class="f-rc-item" data-id="${esc(x.id)}" data-state="${v.verdict}">${head}<p data-verdict="${v.verdict}">${flat ? `<span class="f-rc-apptag" data-app-tag>${esc(appName(x.app))}</span> ` : ''}<b>${esc(t(T[v.verdict]))}</b>${v.at ? ` <small class="f-muted" data-verdict-at title="${esc(v.at)}">${esc(TM?.fmtMoment ? TM.fmtMoment(v.at, c.lang?.() || 'fr') : `${v.at.slice(0, 10)} ${v.at.slice(11, 16)}Z`)}</small>` : ''}${fromRepoOf(x) ? ` <small class="f-rm-origin" data-origin>${esc(t(T.fromRepo))}</small>` : ''}${ui.unsent.has(x.id) ? '' : ` <small class="f-rm-sent" data-sent>${esc(t(T.sent))}</small>`}${v.comment ? ` — ${esc(v.comment)}` : ''}</p>
-        <div class="f-row"><button type="button" data-redo="${esc(x.id)}">${esc(t(T.redo))}</button></div></li>`;
+        <div class="f-row"><button type="button" data-redo="${esc(x.id)}">${esc(t(v.verdict === 'abandon' ? T.restore : T.redo))}</button></div></li>`;
       const p = previousOf(x),
         why = p ? `<p class="f-muted" data-redelivered="${p.verdict}">${esc(t(T.redelivered[p.verdict === 'ko' && !p.comment ? 'koBare' : p.verdict === 'reserve' && !p.comment ? 'ok' : p.verdict], { d: (p.at || x.delivered || '').slice(0, 10), c: p.comment || '' }))}</p>` : '';
       const hist = historyOf(x),
@@ -796,7 +816,7 @@
       return `<li class="f-rc-item" data-id="${esc(x.id)}" data-state="todo">${head}${why}${lastLine}
         <label class="f-field"><span data-comment-for>${esc(who)}</span><textarea data-comment="${esc(x.id)}" aria-label="${esc(who)}" placeholder="${esc(x.id)}" rows="${ROWS_MIN}" maxlength="${MAX_COMMENT}">${esc(ui.draft[x.id] || '')}</textarea>${counter(ui.draft[x.id])}</label>
         ${ui.need === x.id ? `<p class="f-warn" data-need>${esc(t(ui.needKind === 'reserve' ? T.needReserve : T.need))}</p>` : ''}
-        <div class="f-row"><button type="button" class="primary" data-ok="${esc(x.id)}">${esc(t(T.ok))}</button><button type="button" data-reserve="${esc(x.id)}">${esc(t(T.reserveBtn))}</button><button type="button" data-ko="${esc(x.id)}">${esc(t(T.ko))}</button></div></li>`;
+        <div class="f-row"><button type="button" class="primary" data-ok="${esc(x.id)}">${esc(t(T.ok))}</button><button type="button" data-reserve="${esc(x.id)}">${esc(t(T.reserveBtn))}</button><button type="button" data-ko="${esc(x.id)}">${esc(t(T.ko))}</button><button type="button" data-abandon="${esc(x.id)}">${esc(t(T.abandonBtn))}</button></div></li>`;
     };
     // ---- les chemins de test (frame/lib/recette_paths.js) : les pas, leurs trois états (bon, mauvais, non jouée) et le verdict de leurs fiches (la règle : derive)
     const cites = P ? PA.citesOf(P.paths) : new Map();
@@ -999,8 +1019,8 @@
     /** Une section : ses tests par application, sept visibles puis « Voir les n autres » ; hors « Tests du jour » elle est repliée jusqu'à un toucher sur son titre. */
     const sectionHtml = (k, list) => {
       if (!list.length) return '';
-      if (k ===
-        'seen'
+      if (k === 'seen' || k ===
+        'dropped'
       ) { // SOG-0355 : UNE suite, sans groupe par application, le dernier verdict en tête, l'application en étiquette et l'heure du verdict sur chaque ligne
         const flat = [...list].sort((a, b) => String(verdictOf(b)?.at || '').localeCompare(String(verdictOf(a)?.at || '')) || a.id
             .localeCompare(b.id)),
@@ -1156,7 +1176,7 @@
         });
       const tabs = answered() ? `<div class="f-rm-bar" role="tablist" data-tabs>${TABS.filter(k => k === 'tests' || (k === 'decisions' ? questions : readers).length).map(k => `<button type="button" class="f-rm-btn" data-tab="${k}" aria-pressed="${shownTab === k}">${esc(tabLabel(k))}</button>`).join('')}</div>` : '';
       view.innerHTML = `<div class="f-docbar"><h1>${esc(t(T.title))}</h1>${reportBtn(t)}</div>${tabs}${ui.noOrg ? `<p class="f-muted" data-noorg role="status">${esc(t(T.noOrg))}</p>` : ''}${shownTab === 'tests' && ui.ignored ? `<p class="f-muted" data-ignored>${esc(t(T.ignored, { n: ui.ignored }))}</p>` : ''}${shownTab === 'decisions' ? decisionsPanel() : shownTab === 'readers' ? readersPanel() : `        ${ask(T.askTests)}<p class="f-muted">${esc(t(T.intro))}</p>
-        <p data-summary>${esc([sumPart(t, 'todo', n('today') + n('older')), sumPart(t, 'ok', verdictN('ok') + verdictN('reserve')) + (verdictN('reserve') ? ` (${t(T.withReserves, { r: verdictN('reserve') })})` : ''), sumPart(t, 'ko', verdictN('ko')), sumPart(t, 'known', n('known'))].join(' · '))}</p>
+        <p data-summary>${esc([sumPart(t, 'todo', n('today') + n('older')), sumPart(t, 'ok', verdictN('ok') + verdictN('reserve')) + (verdictN('reserve') ? ` (${t(T.withReserves, { r: verdictN('reserve') })})` : ''), sumPart(t, 'ko', verdictN('ko')), ...(verdictN('abandon') ? [sumPart(t, 'drop', verdictN('abandon'))] : []), sumPart(t, 'known', n('known'))].join(' · '))}</p>
         <div class="f-rm-bar" data-apps>${[''].concat(apps).map(a => `<button type="button" class="f-rm-btn" data-app="${esc(a)}" aria-pressed="${ui.app === a}">${esc(a ? appName(a) : t(T.all))}</button>`).join('')}</div>
         ${pathsPart}${mine.length ? SECTIONS.map(k => sectionHtml(k, shown[k])).join('') : !pathsPart ? `<p class="f-muted" data-nothing>${esc(t(T.nothing))}</p>` : ''}${noTestPart}`}`;
       fitAll(view);
@@ -1778,7 +1798,8 @@
       // SOG-0497 (« Je valide SOG-0474. les deux sont validées d'un seul coup ») : un geste redessine la liste, la fiche quitte sa place et la suivante (SOG-0475) remonte SOUS le
       // pointeur ; le second clic d'un double clic tombait sur son « Validé ». Un geste = un verdict : le clic suivant d'une même rafale (detail > 1) qui tombe sur une AUTRE fiche que
       // celle du geste n'en fait pas un second (un second toucher sur le même bouton, après un refus sans commentaire par exemple, reste un geste)
-      const target = b.dataset.ok || b.dataset.ko || b.dataset.reserve || b.dataset.redo || b.dataset.dok || b.dataset.rtake || b
+      const target = b.dataset.ok || b.dataset.ko || b.dataset.reserve || b.dataset.redo || b.dataset.abandon || b.dataset.dok || b
+        .dataset.rtake || b
         .dataset.rdone;
       if (target && e.detail > 1 && ui.lastGesture && ui.lastGesture !== target) return;
       if (target) ui.lastGesture = '';
@@ -1841,7 +1862,13 @@
         ui.more[b.dataset.more] = !ui.more[b.dataset.more];
         return draw(`[data-more="${CSS.escape(b.dataset.more)}"]`);
       }
-      if (b.dataset.redo) return (ui.lastGesture = b.dataset.redo), gesture(b.dataset.redo, 'redo', null, '');
+      if (b.dataset.redo) return (ui.lastGesture = b.dataset.redo), gesture(b.dataset.redo, verdictOf(tests.find(y => y.id === b
+        .dataset.redo) || {})?.verdict === 'abandon' ? 'restore' : 'redo', null, '');
+      if (b.dataset.abandon && ID.test(b.dataset.abandon)) return (ui.lastGesture = b.dataset.abandon), gesture(b.dataset.abandon,
+        'abandon', {
+          verdict: 'abandon',
+          at: now()
+        }, '');
       const id = b.dataset.ok || b.dataset.ko || b.dataset.reserve;
       if (!id || !ID.test(id)) return;
       const comment = text(ui.draft[id] ?? view.querySelector(`[data-comment="${CSS.escape(id)}"]`)?.value, MAX_COMMENT);

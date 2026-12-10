@@ -9668,7 +9668,7 @@ def a190(c):
         c.open('recette', docs=LEVEL3)
         c.until("!!document.querySelector('[data-section=today] li[data-id]')", timeout=15000, what='the tests')
         first = c.js("document.querySelector('[data-section=today] li[data-id]').dataset.id")
-        c.eq(c.js(f"[...document.querySelectorAll('[data-id=\"{first}\"] .f-row button')].map(b => Object.keys(b.dataset)[0])"), ['ok', 'reserve', 'ko'], 'three gestures: passed, accepted with reservations, failed', what='buttons')
+        c.eq(c.js(f"[...document.querySelectorAll('[data-id=\"{first}\"] .f-row button')].map(b => Object.keys(b.dataset)[0])"), ['ok', 'reserve', 'ko', 'abandon'], 'four gestures: passed, accepted with reservations, failed, and (SOG-0699, Q-0219) « Abandonner ce test »', what='buttons')
         c.eq(norm(c.text(f'[data-reserve="{first}"]')), norm(T('reserveBtn')), 'the third button says « Accepter avec réserves »', what='label')
         # without a comment: asked, nothing written
         c.tap(f'[data-reserve="{first}"]')
@@ -17423,4 +17423,60 @@ def a488(c):
     c.eq(c.js("() => document.querySelectorAll('#fView .f-wait, #fView [data-wait-line]').length"), 0, 'and none comes back after the delay of the line', what='wait nodes later')
     c.eq(c.js("() => document.querySelectorAll('#fView [data-loadfail]').length"), 1, 'one card, not two screens', what='cards')
     c.errors[:] = [e for e in c.errors if 'flightlog/module.js' not in e]   # the file cut on purpose (the browser logs its 503)
+    c.check_errors()
+
+
+@case('A489', "Recette: « Abandonner ce test » (SOG-0699, Q-0219 — the user, 9 Dec: « « drop » = « annuler » »): a fourth gesture on a test to do puts it in the state « Abandonné », shown in its own section « Abandonnés » at the END of the list, with « Rétablir »; no comment is asked, the launcher writes the verdict `abandon`, the summary says how many, « Rétablir » puts the test back to do (the abandon kept in its history)",
+      'A', designs=('standard',), screens=True, night=False, langs4=True,
+      rule="SOG-0699 / Q-0219: the missing gesture of « Mes signalements » was « annuler » (the report side is SOG-0871); on the Recette screen a test that will not be done is dropped: verdict `abandon` (frame/lib/recette_verdicts.js, tools/regen/recette.py, tools/recette_build.py), no comment, section « Abandonnés » last, « Rétablir » = the words of SOG-0871 (signaler.js restoreAct).")
+def a489(c):
+    import tempfile
+    from pathlib import Path
+    lang = c.lang
+    T = lambda k: tx('frame/help/recette.js', k, lang, after='const T = {')
+    i = ['fr', 'en', 'de', 'es'].index(lang)
+    SEC = ['Abandonnés', 'Dropped', 'Aufgegeben', 'Abandonados'][i]
+    ONE = ['1 abandonné', '1 dropped', '1 aufgegeben', '1 abandonado'][i]
+    fx = _rc_fixture()
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation').mkdir()
+        f = root / 'organisation' / 'RECETTE.json'
+        old = {'SOG-0312': {'verdict': 'ok', 'at': '2026-11-09T18:00:00Z'}, 'SOG-0313': {'verdict': 'ko', 'comment': 'le bouton reste gris', 'at': '2026-11-09T18:05:00Z'}}
+        f.write_text(json.dumps({'schema': 'sog-recette/1', 'updated': '2026-11-09T18:05:00Z', 'items': old}), encoding='utf-8')
+        written = lambda: json.loads(f.read_text(encoding='utf-8'))['items']
+        _prio_launcher(c, root, verb=('recette', 'verdict'))
+        c.open('recette', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-section=today] li[data-id]')", timeout=15000, what='the tests')
+        first = c.js("document.querySelector('[data-section=today] li[data-id]').dataset.id")
+        c.eq(norm(c.text(f'[data-abandon="{first}"]')), norm(T('abandonBtn')), 'the fourth button says « Abandonner ce test »', what='label')
+        c.js(f"document.querySelector('[data-id=\"{first}\"] [data-abandon]').scrollIntoView({{block: 'center'}})")
+        c.shot(f'A489_{c.width}_{lang}_four_gestures.png')
+        c.tap(f'[data-abandon="{first}"]')
+        got = None
+        for _ in range(40):
+            got = written()
+            if first in got:
+                break
+            c.wait(250)
+        c.eq([got[first].get('verdict'), 'comment' in got[first], {k: got[k] for k in old}], ['abandon', False, old], 'the launcher wrote `abandon`, with no comment asked; the verdicts already there are not rewritten', what='written')
+        c.until(f"!document.querySelector('[data-section=today] [data-id=\"{first}\"]') && !!document.querySelector('[data-section=dropped] [data-id=\"{first}\"]')", what='the test left the day list for « Abandonnés »')
+        c.eq(c.js("[...document.querySelectorAll('[data-section]')].map(s => s.dataset.section).pop()"), 'dropped', 'the section is the LAST of the list', what='last')
+        c.ok(norm(SEC) in norm(c.text('[data-section=dropped] summary')), c.text('[data-section=dropped] summary'), 'the section is named « Abandonnés »')
+        c.ok(norm(ONE) in norm(c.text('[data-summary]')), c.text('[data-summary]'), 'the summary says how many are dropped')
+        c.js("document.querySelector('[data-section=dropped]').open = true")
+        c.eq([c.js(f"document.querySelector('[data-section=dropped] [data-id=\"{first}\"] [data-verdict]').dataset.verdict"), norm(T('abandon')) in norm(c.text(f'[data-section=dropped] [data-id="{first}"] [data-verdict]')), norm(c.text(f'[data-section=dropped] [data-id="{first}"] [data-redo]'))],
+             ['abandon', True, norm(T('restore'))], 'the line says « Abandonné » and its button « Rétablir »', what='line')
+        c.js("document.querySelector('[data-section=dropped]').scrollIntoView({block: 'center'})")
+        c.shot(f'A489_{c.width}_{lang}_delivered.png')
+        c.tap(f'[data-section=dropped] [data-redo="{first}"]')
+        got = None
+        for _ in range(40):
+            got = written()
+            if 'verdict' not in got.get(first, {'verdict': 1}):
+                break
+            c.wait(250)
+        c.eq([got[first].get('verdict'), [h['verdict'] for h in got[first].get('history', [])]], [None, ['abandon']], '« Rétablir » puts the test back to do; the abandon stays in its history', what='restored')
+        c.until(f"!!document.querySelector('[data-section=today] [data-id=\"{first}\"]') && !document.querySelector('[data-section=dropped]')", what='back among the tests to do, the section gone')
     c.check_errors()
