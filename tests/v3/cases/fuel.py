@@ -5618,7 +5618,8 @@ def f209(c):
     A = f'{FUEL} [data-proc="arr"]'
     D = f'{FUEL} [data-proc="dep"]'
     # the head: one gesture, renamed
-    c.eq(norm(c.text(f'{A} .fu-proctitle [data-do="onmap"]')), norm(tx(PT, 'procOnMap', c.lang)), 'the head has « Choisir sur la carte »', what='onmap')
+    c.eq(norm(c.js(f"document.querySelector('{A} .fu-proctitle [data-do=onmap]').getAttribute('aria-label')") or ''), norm(tx(PT, 'procOnMap', c.lang)),
+         'the head has « Choisir sur la carte » (its name, also when only its symbol is drawn)', what='onmap')
     # open: three lines, each with its name and ONE « Changer »; no list shown until it is asked
     rows = c.js(f"[...document.querySelectorAll('{A} [data-prow]')].map(r => [r.dataset.prow, r.querySelectorAll('[data-do=procchange]').length])")
     c.eq(rows, [['rwy', 1], ['main', 1], ['app', 1]], 'three lines: runway, arrival (STAR), approach — one « Changer » each', what='rows')
@@ -5648,10 +5649,15 @@ def f209(c):
               f"text: e.textContent }} }})()")
     c.ok(sm['shown'] and sm['mark'] in ('ok', 'todo', 'old'), sm, 'folded: a sentence and its mark')
     c.ok('LFRS' not in sm['text'] and norm(tx(PT, 'dep', c.lang)) not in norm(sm['text']), sm, 'the sentence does not repeat « Départ LFRS »')
-    # on a phone, « Choisir sur la carte » is under the aerodrome's name
-    name, btn = c.box(f'{A} .fu-procad'), c.box(f'{A} [data-do="onmap"]')
-    if c.width < 480:
-        c.ok(btn['y'] >= name['y'] + name['h'] - 2, [name, btn], 'on a phone, « Choisir sur la carte » under the name')
+    # SOG-0906 (the ergonomist, 10 Dec): the folded side on ONE line — « Départ LFRS », the mark and the sentence, then the button
+    # (red before: on a phone the button went under the name, the sentence on a line of its own, where the fixed card covered it)
+    hd = c.js(f"""(() => {{ const t = document.querySelector('{D} .fu-proctitle'), b = (s) => {{ const r = t.querySelector(s)?.getBoundingClientRect(); return r ? {{ y: r.top + r.height / 2, h: r.height, w: r.width }} : null }};
+      const btn = t.querySelector('[data-do=onmap]'), txt = btn?.querySelector('.fu-onmaptxt');
+      return {{ h: t.getBoundingClientRect().height, name: b('.fu-procad'), sum: b('[data-procsum]'), btn: b('[data-do=onmap]'), svg: !!btn?.querySelector('svg'),
+                txt: !!txt && txt.getBoundingClientRect().width > 0 }} }})()""")
+    c.ok(hd['sum'] and hd['sum']['w'] > 0 and abs(hd['sum']['y'] - hd['name']['y']) < 6 and abs(hd['btn']['y'] - hd['name']['y']) < 6 and hd['h'] < 56, hd,
+         'folded: the name, the mark and the sentence and the button on one line')
+    c.ok(hd['svg'] and (not hd['txt'] if c.width < 480 else hd['txt']), hd, 'the button: its symbol, and its words from 480 px only')
     # the complete arrival (the mock-up's first state), every list closed
     pick_proc(c, 'p-arr-star', _STAR)
     pick_proc(c, 'p-arr-app', 'LFML.APP.I13R.RW13R.NONE')
@@ -5674,7 +5680,7 @@ def f209(c):
     if c.width < 480:
         edge = c.box(f'{A} .fu-proctitle')['l']
         c.ok(abs(c.box(f'{A} .fu-prows')['l'] - edge) <= 1, [c.box(f'{A} .fu-prows')['l'], edge], 'on a phone the lines start at the card\'s edge')
-        c.ok(abs(c.box(f'{D} [data-procsum]')['l'] - edge) <= 1, [c.box(f'{D} [data-procsum]')['l'], edge], 'and the folded sentence')
+        c.ok(c.js(f"!!document.querySelector('{D} .fu-proctitle [data-procsum]')"), 'title', 'and the folded sentence is in the head (SOG-0906)')
 
 
 
