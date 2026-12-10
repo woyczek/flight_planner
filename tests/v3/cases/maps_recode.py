@@ -14751,7 +14751,7 @@ def _ground_flight_0857(lat0, lon0):
 
 @case('D395', 'D349 (Essais, 10 Dec): a mount of the Map abandoned while it waits (the Map of the pane beside Fuel, left for the Map) '
       'never goes on with the state of the next Map — after it wakes up, ONE tap on the follow line changes it ONCE', 'D',
-      tags=('maps',), designs=('standard',), phone=False, screens=False, langs4=False,
+      tags=('maps',), designs=('standard',), phone=False, screens=True, langs4=False,
       rule='D349 red at 1280 after b5b834d18 (Essais: 4 in 4 on 0e1ac6aba, 1 in 5 on 47e0ed862): « if (!S) return » let the abandoned '
            'mount resume on the NEXT mount\'s state, so followStart ran twice on the new Map (two click listeners: one tap opened and closed '
            'the line); each resumption now checks that S is still its own. The window is made, not raced: the base style of the pane\'s Map '
