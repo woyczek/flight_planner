@@ -316,7 +316,10 @@ used alone:
     always wins; a pending deletion of the backup is never taken. The device's own settings (`device/`: usages,
     identity, level) are never taken: a backup restores data, not this device's transport or identity.
   - `replace`: copies, queue and conflicts of this device are replaced by the backup's, `device/` included (never the
-    GitHub access: the token is not in a backup).
+    GitHub access: the token is not in a backup). **A value ABSENT from the backup does not erase the device's** (SOG-0885): a
+    `device/` document the backup does not have stays, and `device/identity.json` and `device/usages.json` (the trigram, the
+    exchange usage) are completed field by field, the backup winning where it gives a value. The result's `device` counts what
+    was kept in whole or in part.
   - Returns `{ added, updated, kept, pending, conflicts }`. A file that is not an export is refused.
 
 ### 2.8 Invariants

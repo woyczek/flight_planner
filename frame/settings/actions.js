@@ -98,9 +98,21 @@
     }
     if (!d || !Array.isArray(d.docs)) return c.notify(c.t(T.badFile), 'err');
     const day = String(d.at || '?').slice(0, 10);
-    if (!await c.ask(window.SogSettingsKit.agreeT(c.t)(mode === 'replace' ? T.replaceAsk : T.importAsk, {
+    // SOG-0885 : un trigramme AUTRE dans la sauvegarde que sur cet appareil : la question le dit (la sauvegarde sans trigramme laisse celui d'ici)
+    let theirs = '';
+    try {
+      theirs = String(JSON.parse(d.docs.find(x => x?.path === 'device/identity.json')?.text || '{}').trigram || '');
+    } catch {
+      /* identité illisible : rien à dire */
+    }
+    const mineId = String(c.identity?.()?.trigram || ''),
+      say0 = window.SogSettingsKit.agreeT(c.t);
+    if (!await c.ask(say0(mode === 'replace' ? T.replaceAsk : T.importAsk, {
         d: day
-      }))) return;
+      }) + (mode === 'replace' && theirs && mineId && theirs !== mineId ? say0(T.replaceAskId, {
+        a: theirs,
+        b: mineId
+      }) : ''))) return;
     let r;
     try {
       r = await c.FD.load(d, {
