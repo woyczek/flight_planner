@@ -18204,3 +18204,95 @@ def a507(c):
     c.eq(W('calls5[0]'), [], 'after a read the parser could not read, the controllers already there are not « opened »', what='no false opened')
     c.js("() => { window.__w.api5.want(false); }")
     c.check_errors()
+
+
+@case('A508', 'The watcher of the controllers online with the REAL calculation (frame/lib/airspace_entry.js, Features): the feeds read into closed fields, the entry of a flight into a family of AeroDB said once with its touch, a hostile call sign and a hostile frequency dropped',
+      'A', langs4=False, designs=('standard',), screens=False, phone=True, night=False, tags=('frame',),
+      rule='SOG-0381 lot 2: one calculation for the Map and the frame (airspace_entry.js, Features); the watcher imports it from its neighbour; here the real file and invented data (a rectangle off the coast, two controllers, one hostile)')
+def a508(c):
+    c.open('fuel')
+    c.js("""() => {
+      const W = window.__w = { notes: [], fetches: 0, status: 'tracking', fixfn: null, doc: null };
+      const part = { rings: [[[46.5, -1.4], [46.5, -0.8], [46.9, -0.8], [46.9, -1.4]]], lower: 'SFC', upper: '3000' };
+      const P = { limitRead: t => ({ ok: true, ft: t === 'SFC' ? 0 : 3000 }), perimeterOf: async icao => ({ ok: true, ctr: null, tma: icao === 'ZZEX' ? { family: 'EXEMPLE', parts: [part] } : null }), firOfCentre: async () => ({ ok: false }) };
+      const feed = { clients: { atcs: [
+        { callsign: 'ZZEX_APP', atcSession: { frequency: 120.5 } },
+        { callsign: '<img src=x onerror=1>_APP', atcSession: { frequency: 121.5 } },
+        { callsign: 'ZZEY_TWR', atcSession: { frequency: '<b>9</b>' } }] } };
+      W.F = {
+        t: (row, v = {}) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v[k] ?? ''),
+        notify: (text, kind, o) => W.notes.push({ text, kind, key: o && o.key, tap: o && o.tap }),
+        net: { fetch: async url => { W.fetches++; const ivao = url.includes('ivao'); return { ok: true, headers: { get: () => null }, json: async () => ivao ? feed : { controllers: [], atis: [] } }; } },
+        aerodb: { perimeter: async () => P },
+        get live() { return { status: W.status, trail: () => ({ from: '2026-12-10T10:00:00Z' }), watch: fn => { W.fixfn = fn; return () => { W.fixfn = null; }; } }; }
+      };
+      W.own = { get: async () => W.doc, put: async (p, v) => { W.doc = v; } };
+      W.w = FrameAtcWatch.create({ own: W.own, every: 150, floor: 0 });
+      W.api = W.w.of();
+      return W.w.start(W.F).then(() => W.api.want(true));
+    }""")
+    c.until("window.__w.api.last()", timeout=8000, what='the read of the feeds with the real parser')
+    c.eq(c.js("window.__w.api.last().items.map(i => [i.net, i.callsign, i.kind, i.freq])"), [['ivao', 'ZZEX_APP', 'APP', '120.500'], ['ivao', 'ZZEY_TWR', 'TWR', '']],
+         'the real parser keeps closed fields: a hostile call sign is dropped, a frequency that is not a number in the aviation band is empty', what='real parse')
+    c.js("() => window.__w.fixfn({ lat: 46.95, lon: -1.1, altFt: 2000, trackDeg: 180, gsKt: 120 })")
+    c.until("window.__w.notes.length >= 1", timeout=8000, what='the entry is announced')
+    c.eq(c.js("window.__w.notes.map(n => [n.key, n.kind, typeof n.tap])"), [['atc:ivao:ZZEX_APP', 'info', 'function']], 'the entry into the family is said once, with a touch', what='note')
+    text = norm(c.js("window.__w.notes[0].text"))
+    c.ok(text.startswith('ZZEX_APP 120.500 (IVAO)') and 'entrée dans' in text and '<' not in text.replace('< 1 min', ''), text, 'the note writes closed fields only (call sign, frequency, network, time)')
+    c.js("() => window.__w.notes[0].tap()")
+    c.eq(c.js("location.hash"), '#maps?view=-1.4,46.5,-0.8,46.9', 'the touch opens the Map on the whole family', what='tap')
+    c.wait(700)
+    c.eq(c.js("window.__w.notes.length"), 1, 'said once, not again at the next read or fix', what='once')
+    c.js("() => window.__w.api.want(false)")
+    c.check_errors()
+
+
+@case('A509', 'The watcher of the controllers online with the REAL perimeter (aerodb.perimeter(), AeroDB) and the REAL calculation (airspace_entry.js): an invented base of airspaces read by the real AeroDB, the family of an approach found by geometry, the entry said once with its touch on the whole family',
+      'A', langs4=False, designs=('standard',), screens=False, phone=True, night=False, tags=('frame', 'aerodb'),
+      rule='SOG-0381 lot 2: the watcher gets its perimeter from aerodb.perimeter() (lot 1); A508 plays the real calculation on a stub, here the real reader too, on invented airspaces (TMA of one family, four parts, the point of the aerodrome in two of them)')
+def a509(c):
+    c.open('fuel')
+    c.js("""async () => {
+      const sq = (la, lo, h) => [[la - h, lo - h], [la - h, lo + h], [la + h, lo + h], [la + h, lo - h]];
+      const sp = (type, name, rings) => ({ src: 'sia', type, name, key: '', lower: 'SFC', upper: '3000 ft AMSL', rings });
+      const spaces = [sp('TMA', 'TMA TESTVILLE 1', [sq(47, 2, .2)]), sp('TMA', 'TMA TESTVILLE 2', [sq(47, 2, .4)]), sp('TMA', 'TMA TESTVILLE 3', [sq(46.3, 2, .12)]), sp('TMA', 'TMA TESTVILLE 4', [sq(45.75, 2, .1)])];
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'obstacles', 'airspaces'];
+      const fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+      const rows = [['LFAA', 'TESTVILLE', 47, 2, 300, 0, 0, 2000, 'AD']];
+      const files = Object.fromEntries(kinds.map(k => [`sia/base/fr/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: 'meta', parserVersion: 36, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: { fields, rows } }
+        : k === 'aerodromes' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: rows.map(x => ({ icao: x[0], name: x[1], lat: x[2], lon: x[3] })) }
+        : k === 'airspaces' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, parserVersion: 36, data: spaces }
+        : { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: [] }]));
+      files['sia/base/index.json'] = { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: { aeroindex: 3 } } } };
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r1' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const db = AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z') });
+      const W = window.__w = { notes: [], fixfn: null, doc: null };
+      const feed = { clients: { atcs: [{ callsign: 'LFAA_APP', atcSession: { frequency: 120.5 } }] } };
+      W.F = {
+        t: (row, v = {}) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v[k] ?? ''),
+        notify: (text, kind, o) => W.notes.push({ text, kind, key: o && o.key, tap: o && o.tap }),
+        net: { fetch: async url => ({ ok: true, headers: { get: () => null }, json: async () => url.includes('ivao') ? feed : { controllers: [], atis: [] } }) },
+        aerodb: { perimeter: () => db.perimeter() },
+        get live() { return { status: 'tracking', trail: () => ({ from: '2026-12-10T10:00:00Z' }), watch: fn => { W.fixfn = fn; return () => { W.fixfn = null; }; } }; }
+      };
+      W.own = { get: async () => W.doc, put: async (p, v) => { W.doc = v; } };
+      W.w = FrameAtcWatch.create({ own: W.own, every: 150, floor: 0 });
+      W.api = W.w.of();
+      await W.w.start(W.F);
+      await W.api.want(true);
+    }""")
+    c.until("window.__w.api.last()", timeout=8000, what='the read of the feed')
+    # the flight is north of the family, heading south at 120 kt, 3 NM from the part 2 (5 NM ahead at least), under the ceiling of 3000 ft: it is about to enter (« soon »)
+    c.js("() => window.__w.fixfn({ lat: 47.45, lon: 2.0, altFt: 2000, trackDeg: 180, gsKt: 120 })")
+    c.until("window.__w.notes.length >= 1", timeout=10000, what='the entry is announced, the perimeter read by the real AeroDB')
+    c.eq(c.js("window.__w.notes.map(n => [n.key, n.kind, typeof n.tap])"), [['atc:ivao:LFAA_APP', 'info', 'function']], 'the entry into the family of the approach is said once, with a touch', what='note')
+    c.ok(norm(c.js("window.__w.notes[0].text")).startswith('LFAA_APP 120.500 (IVAO)'), c.js("window.__w.notes[0].text"), 'the note writes closed fields')
+    c.js("() => window.__w.notes[0].tap()")
+    # the touch opens the Map on the box of ALL the parts of the family (west, south, east, north), the part of the south included
+    view = c.js("location.hash")
+    c.eq(view, '#maps?view=1.6,45.65,2.4,47.4', 'the whole family: the four parts, the outer one that does not cover the aerodrome included', what='tap')
+    c.wait(700)
+    c.eq(c.js("window.__w.notes.length"), 1, 'said once', what='once')
+    c.js("() => window.__w.api.want(false)")
+    c.check_errors()
