@@ -124,6 +124,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fix `aero_zones`: align the existing EANS public-transport source with the launcher mirror, including provider, four labels and manual package fallback. The full mirror comparison remains unchanged.
 
 ### V3
+- **Settings › Access: the line under a saved token reads in two sentences** (the ergonomist's words): « Jeton enregistré sur cet appareil (jamais réaffiché). Pour le remplacer, collez le nouveau ci-dessus. » (four languages).
 - **Frame: `frame/app.js` under its ceiling again** (I65; no change of behaviour): the long-task surveillance and the page profile moved to `frame/lib/long_tasks.js`, the list of the module files to keep at installation to `frame/lib/module_files.js` (both kept by the service worker); `modules/keepdemo` has its SPEC, INTEGRATION and DECISIONS (I6).
 - **Fuel: Préparer stable 500 ms after its first drawing** (SOG-0874, case F419) — the route read at once at the mount and the weather of its aerodromes at once during the opening (before: 500 ms then 1 200 ms, a redrawing at ~2 s); no attribute written when it does not change.
 - **Fuel → Maintenance: « Compléter la fiche » / « Créer la fiche » lead to the field « longueur de piste minimale » of the sheet of the type** (SOG-0872, cases F414, M54) — Maintenance's address takes `field=` (the field in view, focused) and `new=<type>` (the creation prefilled, then its editor); never the Fiches list to search in.
