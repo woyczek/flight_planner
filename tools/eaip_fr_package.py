@@ -14,6 +14,7 @@ PDF_MAX, and TOTAL_MAX for all that one taking copies, pages included); in a fol
 import json
 import os
 import re
+import threading
 import zipfile
 import zlib
 from pathlib import Path
@@ -33,7 +34,11 @@ TOTAL_MAX = 4 * 1024 ** 3           # all that one taking copies
 MAX_AERODROMES = 1000
 MAX_ENTRIES = 400                   # entries looked at in one folder (raising it is Sécurisation's choice, never the look's)
 SORT = lambda n: (n.casefold(), n)  # the order of every listing: without regard to case (a package named in lower case is not sent past the bound by the capitals), then the name itself
-_CUT = []                           # the SHORT names of the launcher's folders the last look cut at MAX_ENTRIES (SOG-0895): said on screen by the caller (`crowded`), never in silence
+_LOCAL = threading.local()          # per THREAD (Sécurisation, 10 Dec 2026: two reads at once must not take each other's folder): the SHORT names of the launcher's folders the last look of the thread cut at MAX_ENTRIES (SOG-0895), said on screen by the caller (`crowded`), never in silence
+
+
+def _cut():
+    return _LOCAL.__dict__.setdefault('cut', [])
 CUT_MAX = 10                        # folders named at most
 LABEL_MAX = 60
 VISIT_MAX = 2000                    # folders listed in one look at the launcher's folders, all levels and all folders together (Sécurisation, 8 Dec 2026)
@@ -130,8 +135,9 @@ def _label(folder):
 
 
 def _cut_note(label):
-    if label not in _CUT and len(_CUT) < CUT_MAX:
-        _CUT.append(label)
+    cut = _cut()
+    if label not in cut and len(cut) < CUT_MAX:
+        cut.append(label)
 
 
 def _list(p, budget, owner):
@@ -151,12 +157,12 @@ def _list(p, budget, owner):
 def crowded():
     """[{ folder, n }], one per folder of the launcher that the last look (`candidates`) cut because it holds more than MAX_ENTRIES entries ([] without a cut), SOG-0895: `folder` is its SHORT name (never a path), `n` the bound the screen says — never the real count of a folder of the user,
     never the name of a file."""
-    return [{'folder': f, 'n': MAX_ENTRIES} for f in _CUT]
+    return [{'folder': f, 'n': MAX_ENTRIES} for f in _cut()]
 
 
 def forget_cut():
     """A caller that may not look at all (no folder to look at) clears the notes first, so that it never reads an earlier look's."""
-    del _CUT[:]
+    del _cut()[:]
 
 
 def _menus_in_folder(path, budget, owner):
@@ -200,11 +206,11 @@ def candidates(dirs):
     key = tuple(sign)
     if key in _SEEN:
         found, below = _SEEN[key]
-        del _CUT[:]
+        del _cut()[:]
         for f in [*cut, *below]:      # the look kept says the cuts of the levels below too
             _cut_note(f)
         return list(found)
-    del _CUT[:]
+    del _cut()[:]
     for f in cut:
         _cut_note(f)
     out, budget = [], [VISIT_MAX - len(tops)]
@@ -227,7 +233,7 @@ def candidates(dirs):
                 continue
     out = [c for c in out if proc_sia.CYCLE_DIR.fullmatch(c['cycle'])]
     _SEEN.clear()
-    _SEEN[key] = (tuple(out), tuple(_CUT))
+    _SEEN[key] = (tuple(out), tuple(_cut()))
     return list(out)
 
 
