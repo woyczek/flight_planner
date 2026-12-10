@@ -114,7 +114,7 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    replacement (error `{ archive: true }`, said in the notification), a device with nothing in it archives nothing, a file that
    is not a backup is refused before anything is archived. The archives are in no export and no file can plant one (`saved()`
    leaves `device/archive/` out); they survive a replacement like the keys. The final note says what was replaced, where the old
-   state is (« archive of <date> ») and offers « Export the archive » (the download of its `export`). A file that is not a device
+   state is (« archive of <date> ») and offers « Export the archive » (the download of its `export`). **The list** (SOG-0884, case A486): the Backup card shows the archives kept (`FrameData.archives()`, the last three) under its buttons, one row each — the date and hour, the number of files, « Export » (the same file as « Export », taken back by « Import ») — nothing when there is none; the button's path is checked (`device/archive/<name>.json`) before it is used. A file that is not a device
    backup is refused with a notification; a merge says added, updated, kept and conflicts.
 6. **Data access** (always): on a launcher, one sentence (no token here) and a second that says where the repository and its
    provider are, « Dépôt et fournisseur (GitHub ou GitLab) : Administration › Dépôt distant de data/ », a link to

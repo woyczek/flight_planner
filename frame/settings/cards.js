@@ -123,6 +123,41 @@
       <div class="f-row"><button type="button" data-act="resetDevice">${esc(t(T.resetBtn))}</button></div></div>`;
   };
   /** Carte Sauvegarde (export / import des données de l'appareil) — SOG-0880 : sans échange coché, à TOUS les niveaux (le navigateur tient la seule copie) ; avec un échange, au niveau Complet seulement (les données sont aussi dans le dépôt). À Découverte : « Exporter » et « Importer (fusion) » seulement, « Remplacer par un fichier » (le seul qui écrase) à partir de Courant. */
+  /** SOG-0884 : « {date} à {heure} » d'un instant, dans l'écriture de la langue (la note d'un remplacement et la liste des états gardés disent la même chose). */
+  const momentOf = (iso, t) => {
+    const at = new Date(iso),
+      loc = {
+        fr: 'fr-FR',
+        en: 'en-GB',
+        de: 'de-DE',
+        es: 'es-ES'
+      } [(document.documentElement.lang || 'fr').slice(0, 2)] || 'fr-FR',
+      two = n => String(n).padStart(2, '0');
+    return t(T.momentAt, {
+      d: at.toLocaleDateString(loc, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }),
+      h: t(T.momentHour, {
+        hh: two(at.getHours()),
+        mm: two(at.getMinutes())
+      })
+    });
+  };
+  /** SOG-0884 : les états gardés avant un remplacement (les trois derniers), une ligne chacun — la date, le nombre de fichiers, « Exporter » ; rien s'il n'y en a pas. */
+  const archivesList = env => {
+    const {
+      t,
+      archives
+    } = env;
+    if (!archives?.length) return '';
+    const say = window.SogSettingsKit.agreeT(t);
+    return `<div data-archives><h3>${esc(t(T.archivesTitle))}</h3>${archives.map(a => `<div class="f-row" data-archive="${esc(a.path)}"><span>${esc(say(T.archiveRow, {
+      d: momentOf(a.at, t),
+      n: a.counts?.docs ?? 0
+    }))}</span><button type="button" data-act="archiveExport" data-path="${esc(a.path)}">${esc(t(T.archiveExportRow))}</button></div>`).join('')}</div>`;
+  };
   const backup = env => {
     const {
       t,
@@ -131,7 +166,7 @@
       focus
     } = env;
     if (!exchange || lvl > 2 || focus === 'backup') return `<div class="f-card" data-card="backup"><h2>${esc(t(T.backup))}</h2><p class="f-muted">${esc(t(exchange ? T.backupHintShared : T.backupHint))}</p>
-      <div class="f-row"><button type="button" class="primary" data-act="export">${esc(t(T.export))}</button><button type="button" data-act="import">${esc(t(T.import))}</button>${lvl > 1 ? `<button type="button" data-act="replace">${esc(t(T.replace))}</button>` : ''}<input type="file" accept="application/json,.json" data-file hidden></div></div>`;
+      <div class="f-row"><button type="button" class="primary" data-act="export">${esc(t(T.export))}</button><button type="button" data-act="import">${esc(t(T.import))}</button>${lvl > 1 ? `<button type="button" data-act="replace">${esc(t(T.replace))}</button>` : ''}<input type="file" accept="application/json,.json" data-file hidden></div>${archivesList(env)}</div>`;
     return '';
   };
   /** L'unique entrée « Rejoindre la compagnie… » de la carte Accès (en tête ; vide si le module des configurations n'est pas chargé) : le lien, le code QR ou le fichier reçu s'y traitent, sur l'écran de l'assistant. */
@@ -272,6 +307,7 @@
     usages,
     reset,
     backup,
+    momentOf,
     joinEntry,
     assistant,
     offline,

@@ -124,6 +124,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fix `aero_zones`: align the existing EANS public-transport source with the launcher mirror, including provider, four labels and manual package fallback. The full mirror comparison remains unchanged.
 
 ### V3
+- **Settings › Backup lists the states kept before a replacement** (SOG-0884, case A486): one row per archive (the last three) with its date and hour, its number of files and « Exporter » (the file of the export, taken back by « Importer »); nothing when there is none. New `FrameData.archives()`.
 - **Settings › Backup at the Discovery level: two buttons** (SOG-0880, case A483): « Exporter » and « Importer (fusion) » — enough to take a new device up again; « Remplacer par un fichier », the only one that overwrites, from the Everyday level.
 - **Settings › Access: the line under a saved token reads in two sentences** (the ergonomist's words): « Jeton enregistré sur cet appareil (jamais réaffiché). Pour le remplacer, collez le nouveau ci-dessus. » (four languages).
 - **Frame: `frame/app.js` under its ceiling again** (I65; no change of behaviour): the long-task surveillance and the page profile moved to `frame/lib/long_tasks.js`, the list of the module files to keep at installation to `frame/lib/module_files.js` (both kept by the service worker); `modules/keepdemo` has its SPEC, INTEGRATION and DECISIONS (I6).

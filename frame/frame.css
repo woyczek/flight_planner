@@ -845,6 +845,10 @@ html .f-head button.f-stale:focus-visible {
 .f-admin li>.f-row {
   margin-top: 4px
 }
+/* SOG-0884 : les états gardés avant un remplacement (carte Sauvegarde) : la date et le nombre de fichiers à gauche, « Exporter » alignés à droite */
+[data-archives] .f-row {
+  justify-content: space-between
+}
 .f-adminpanel {
   margin-top: 8px
 }

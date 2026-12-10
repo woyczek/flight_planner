@@ -131,15 +131,7 @@
         month: '2-digit',
         day: '2-digit'
       }),
-      two = n => String(n).padStart(2, '0'),
-      at = r.archiveAt ? new Date(r.archiveAt) : null,
-      when = at ? c.t(T.momentAt, {
-        d: dayOf(at),
-        h: c.t(T.momentHour, {
-          hh: two(at.getHours()),
-          mm: two(at.getMinutes())
-        })
-      }) : '';
+      when = r.archiveAt ? P.cards.momentOf(r.archiveAt, c.t) : ''; // la même écriture que la liste des états gardés (carte Sauvegarde)
     c.notify(say(T.replaced, {
       d: dayOf(d.at || Date.now()),
       a: r.added
@@ -245,6 +237,9 @@
       return again();
     }
     if (act === 'export') return exportDevice(env);
+    // SOG-0884 : l'export d'un état gardé avant un remplacement (la liste de la carte Sauvegarde) ; le chemin vient du bouton, jamais d'ailleurs que du dossier des archives
+    if (act === 'archiveExport') return /^device\/archive\/[\w-]+\.json$/.test(b.dataset.path || '') ? exportArchive(c, b.dataset
+      .path) : undefined;
     if (act === 'import' || act === 'replace') {
       const f = view.querySelector('[data-file]');
       f.dataset.mode = act === 'replace' ? 'replace' : 'merge';
