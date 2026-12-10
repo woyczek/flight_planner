@@ -3,7 +3,7 @@
 Tous vos vols passés au même endroit, une ligne par vol, du plus récent au plus ancien : vos comptes rendus, le
 journal du site de la compagnie et vos connexions IVAO ou VATSIM, sans doublon.
 
-## Comment s'en servir
+## Comment s’en servir
 
 <a id="flightlog-totals"></a>**Les totaux.** En haut, trois cases : le nombre de vols, les heures de bloc et les vols qui n'ont pas encore de
 compte rendu, pour la période choisie. Juste dessous, les trois types d'aéronefs que vous avez le plus volés.

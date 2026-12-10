@@ -2,7 +2,7 @@
 
 Les missions de la compagnie, dans l'application Compagnie : celles du dépôt commun (écrites avec le CPCO) : en choisir une, ou en tirer une au sort, puis la préparer dans Carburant.
 
-## Comment s'en servir
+## Comment s’en servir
 
 <a id="missions-assigned"></a>**Mes missions affectées.** Quand le centre de la compagnie vous affecte une mission, elle apparaît en tête de Missions, sous « Mes missions affectées » : le décollage (terrain, heure Z), l'aéronef, l'indicatif, et le rendez-vous et les canaux de l'équipage quand l'affectation les indique (« Ouvrir » pour un lien, « Copier » pour un serveur ou une fréquence) ; « Préparer ce vol » l'ouvre dans Carburant. Le groupe n'existe que si une affectation cite votre trigramme ; une affectation annulée, ou dont le décollage est passé depuis plus de 12 h, n'y est plus. Les affectations sont lisibles par tous les pilotes de la compagnie : gardez les mots de passe de session pour le salon lui-même.
 

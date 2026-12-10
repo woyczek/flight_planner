@@ -3,7 +3,7 @@
 Préparer le carburant d'un vol et choisir son niveau : un aéronef, une route, un niveau, et le devis tombe — roulage,
 délestage, réserve, carburant bloc, temps de vol et début de descente.
 
-## Comment s'en servir
+## Comment s’en servir
 
 <a id="fuel-quote"></a>La préparation suit cinq pas, dans l'ordre où on prépare un vol : **1 Vol, 2 Route, 3 Météo, 4 Résultat, 5 Départ**. Sur
 un téléphone, la barre du haut montre un pas à la fois (touchez un numéro pour y aller, « Suivant » en bas de chaque

@@ -25,7 +25,7 @@ appairé, elle se lit seulement.
 
 Ce que la compagnie publie pour l'appli — la base aéronautique, les procédures, les aéronefs, la météo — et l'état de chaque jeu de données. Cet écran se lit, et des actions y sont offertes sur chaque groupe : Télécharger les sources, Construire, Purger, puis Publier.
 
-## Comment s'en servir
+## Comment s’en servir
 
 <a id="data-cycle"></a>**Le cycle en vigueur.** En haut, le cycle AIRAC du moment (par exemple 2610), ses dates et le nombre de jours avant le suivant. Dessous, « Lanceur de ce poste » ou « Sans lanceur : lecture seulement » dit si cet ordinateur a un lanceur. Une ligne « Lecture des PDF » suit quand le lanceur sait dire l'état de ses bibliothèques : le paquet en cause (« pypdf 6.21.3, il faut 6.21.4 au moins », « pypdf manque ») ; avec plusieurs bibliothèques en cause la ligne le dit court (« 3 bibliothèques à installer ou à mettre à jour (pypdf, pdfplumber, Pillow) »), le nom du script restant lisible ; la ligne passe à la ligne, jamais coupée puis « lancez installer_bibliotheques.cmd (ou .sh), dans le dossier de la suite, puis relancez le lanceur » ; quand tout est prêt, la ligne ne s'écrit pas (un état bon se tait) et la reconnaissance de texte des scans, facultative, n'y est jamais ; si le fichier tools/requirements-optional.txt a été modifié et n'est plus lisible, la ligne le dit : remettez celui de la suite (une mise à jour le remet).
 
@@ -122,7 +122,7 @@ Ce que la compagnie publie pour l'appli — la base aéronautique, les procédur
 
 La flotte de la compagnie, telle que les autres écrans la lisent : le compte rendu (immatriculation → type, indicatifs), la carte, le CPCO. Les fiches de performances sont dans le même écran (onglet « Fiches ») ; le registre des types viendra.
 
-## Comment s'en servir
+## Comment s’en servir
 
 <a id="aircraft-fleet"></a>**La flotte.** Une ligne par aéronef : immatriculation, type, indicatifs, base, « hors service » s'il l'est. La recherche est celle des fiches plus la flotte : l'immatriculation, un indicatif, la base, et le type par son code, son nom ou son constructeur (« caravelle » trouve les aéronefs de type S210) ; sous les aéronefs, les types qui répondent sont proposés (« Caravelle — S210 : ajouter un aéronef de ce type » ouvre un aéronef neuf, le type rempli) ; sept lignes sont montrées, « N autres » déplie la suite. « Ajouter » ouvre un aéronef vide. La flotte est celle de la compagnie choisie dans Réglages › Compagnie ; changer de compagnie change la liste, et un aéronef ajouté va dans la flotte de cette compagnie. Quand ni aéronef ni type ne répond, « Créer F-BHHH » ouvre un aéronef neuf avec l'immatriculation tapée, et « Rechercher sur rzjets.net » ouvre ce site dans un nouvel onglet à cette immatriculation (la suite ne le lit jamais : revenez saisir le type). **Le registre français.** Quand le registre français des immatriculations est déposé sur ce poste (écran Données), une immatriculation qu'il connaît se lit sous « Aucun aéronef ne correspond » : « F-BHHH : CESSNA 172 S (registre français, données du …) », l'aérodrome d'attache quand le registre le donne, et le type proposé — une suggestion tirée du libellé du registre, à vérifier ; un type que la base des types ne reconnaît pas est dit tel quel, jamais deviné. « Créer à l'identique » ouvre la fiche remplie. Dans un nouvel aéronef, « Chercher dans le registre français » liste les immatriculations d'un type (sept, puis « n autres ») ; en choisir une remplit la fiche. Le registre ne contient aucun nom de personne ; rien n'est enregistré avant « Enregistrer ». Sans le lanceur du poste (au téléphone, sur le site publié), c'est le registre publié dans le dépôt des données du groupe qui répond, avec la date de son export, dès qu'un poste l'a déposé et synchronisé ; un constructeur porté par moins de dix aéronefs y reste « non précisé ». Sans registre, une ligne le dit, avec le lien vers Données.
 
@@ -149,7 +149,7 @@ La flotte de la compagnie, telle que les autres écrans la lisent : le compte re
 Les réglages de cet appareil (⚙ en haut de l'écran) : votre identité, ce que l'appli vous montre, comment les données
 sont échangées, et ce que l'appareil garde hors ligne. Ils restent sur l'appareil, jamais synchronisés.
 
-## Comment s'en servir
+## Comment s’en servir
 
 **L'état.** L'écran s'ouvre sur le bloc « État », avec la même pastille que le bouton ⚙ de l'en-tête (verte : une nouvelle ;
 orange : de l'attention). Une ligne par chose, touchez-la pour agir : le vol en cours (vers la Carte), les comptes rendus à
