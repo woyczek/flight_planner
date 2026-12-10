@@ -516,6 +516,8 @@
   // pilot/<TRI>/ dès que le trigramme est posé (frame/SPEC.md § 2). proc/local/ : procédures converties des CIFP de X-Plane,
   // propres au poste, jamais envoyées (licence, frame/aerodb/SPEC.md § 5 quinquies)
   const LOCAL_ONLY = ['pilot/ANON/', 'proc/local/'];
+  // SOG-0898 : le repère interne du lanceur (.defa_instance, à la racine de data/ et de ses sous-dossiers) n'est un document de personne : jamais écrit, jamais en file, jamais un conflit du pilote
+  const launcherMark = path => /(^|\/)\.defa_instance$/.test(String(path));
   const localOnly = path => LOCAL_ONLY.some(p => under(path, p));
   /** Vrai si un chemin s'écrit en politique « cache » (préfixe déclaré ainsi, ou documents sans trigramme). */
   const isCache = path => localOnly(path) || caches.some(c => under(path, c));
@@ -980,6 +982,7 @@
   /** Écrit un fichier : cache et file d'attente seulement (envoyé à la prochaine synchronisation) ; politique « cache »
    *  (préfixe déclaré ainsi, ou opts.policy) : document local de l'appareil, jamais en file ni envoyé. */
   async function put(path, value, opts = {}) {
+    if (launcherMark(path)) return;
     const text = textOf(path, value);
     // un document dont le contenu est celui déjà gardé n'est pas écrit : ni file, ni événement, ni synchronisation (SOG-0209) ; opts.force l'écrit quand même
     if (!opts.force && await sameAsKept(path, text, value, opts)) return;
@@ -1134,6 +1137,7 @@
   };
   /** Supprime un fichier (suppression envoyée à la prochaine synchronisation ; document en cache : effacé ici). */
   async function remove(path, opts = {}) {
+    if (launcherMark(path)) return;
     if (isCache(path) || (await idb('docs', 'get', path))?.policy === 'cache') {
       await idb('docs', 'delete', path);
       // un document sans trigramme déjà présent dans le dépôt (data/ d'avant cette règle) : sa suppression part, elle
@@ -1529,8 +1533,14 @@
     try {
       let n = 0;
       for (const c of await idb('conflicts', 'getAll'))
-        if (c.seen && Date.parse(c.at) < Date.now() - CONFLICT_KEEP_MS) {
+        if (launcherMark(c.path) || c.seen && Date.parse(c.at) < Date.now() -
+          CONFLICT_KEEP_MS) { // SOG-0898 : un repère du lanceur gardé en conflit par une version d'avant est retiré, vu ou non
           await idb('conflicts', 'delete', c.id);
+          n++;
+        }
+      for (const p of await idb('pending', 'getAll'))
+        if (launcherMark(p.path)) {
+          await idb('pending', 'delete', p.path);
           n++;
         }
       if (n) emitStatus();

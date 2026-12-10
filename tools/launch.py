@@ -3250,7 +3250,7 @@ def sites_view():
 # distant reste le passage de synchronisation, /__setup/sync). Hors de l'arbre : .git, local/, weather/ (le synoptique monde construit sur le poste, ignoré par git, SOG-0138), copies de conflits et
 # d'avant restauration, index régénérés, repère du lanceur, sources du SIA (seules sia/base/, la base publiée, et
 # sia/vfr/, les points VFR tirés des VAC, sont vues).
-FRAME_SKIP = re.compile(r'(^|/)(\.git|_conflits|_avant_restauration)(/|$)|^(local|weather)(/|$)|(^|/)_index\.json$|^\.defa_instance$|^sia/(?=.)(?!(base|vfr)(/|$))')
+FRAME_SKIP = re.compile(r'(^|/)(\.git|_conflits|_avant_restauration)(/|$)|^(local|weather)(/|$)|(^|/)_index\.json$|(^|/)\.defa_instance$|^sia/(?=.)(?!(base|vfr)(/|$))')
 FRAME_LOCK = threading.Lock()
 _frame_memo = {}  # chemin → ((taille, date), empreinte)
 

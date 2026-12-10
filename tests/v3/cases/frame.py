@@ -4578,6 +4578,23 @@ def a111(c):
     c.check_errors()
 
 
+@case('A500', 'Conflicts screen: the marker of the launcher (.defa_instance, in data/ or in a sub-folder) is never a document of the pilot — a write of it is not queued, and a refused write of it kept by an earlier version is no longer listed (SOG-0898)', 'A', tags=('data',),
+      designs=('standard',), screens=False, night=False, langs4=False,
+      rule='SOG-0898 (SIG-4f386039f5, the user: « conflits à tire larigo »): « Write refused: planner/.defa_instance » and « Write refused: missions/.defa_instance » stood in the conflicts of the pilot; the marker is internal, so it is neither written, nor queued, nor kept as a conflict')
+def a498(c):
+    c.open('settings')
+    c.js("async () => { await FrameData.noteConflict({ path: 'planner/.defa_instance', kept: null, lost: 'tok', side: 'refused', why: 'chemin refusé' }); await FrameData.noteConflict({ path: 'missions/.defa_instance', kept: null, lost: 'tok', side: 'refused', why: 'chemin refusé' }); await FrameData.noteConflict({ path: 'pilot/ABC/current_flight.json', kept: '{}', lost: '{ }', side: 'remote' }); return 1 }")
+    c.js("async () => { const a = FrameData.adapter({ id: 'case-mark', reads: ['planner/'], writes: ['planner/', 'missions/', 'cr/'] }); await a.put('planner/.defa_instance', 'tok'); await a.put('missions/.defa_instance', 'tok'); await a.remove('cr/.defa_instance'); return 1 }")
+    queued = c.js("async () => (await FrameData.pendingList()).map(p => p.path)")
+    c.eq(queued, [], 'a write or a deletion of the marker is not queued, so nothing is sent and nothing is refused', what='queue')
+    c.js("FrameData.sync({ reason: 'manual' }).then(() => 1)")
+    c.page.evaluate("() => { location.hash = '#conflicts' }")
+    c.until("document.querySelectorAll('#fView .f-card[data-id]').length >= 1", timeout=10000, what='the conflicts')
+    c.until("document.querySelectorAll('#fView .f-card[data-id]').length === 1", timeout=10000, what='only the document stays listed')
+    c.eq(c.js("[...document.querySelectorAll('#fView .f-card[data-id] b')].map(b => b.textContent)"), ['pilot/ABC/current_flight.json'], 'the refused writes of the marker kept by an earlier version are no longer listed; a real conflict stays', what='listed')
+    c.check_errors()
+
+
 def _tm_status(total, steps, at=None, git=(12, 1000), sent=38912):
     """A sync-status answer whose `last` pass carries timings (SOG-0149); a path waits so that the card is shown."""
     import datetime
