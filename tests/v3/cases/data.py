@@ -713,7 +713,7 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                     ans = ans(b)
                 if ans is None:   # the launcher accepts: it checks, keeps the folder, and says the cycle it read
                     has = bool(b.get('path'))
-                    st['xplane'] = {'configured': has, 'state': 'ok' if has else None, 'cycle': '2610' if has else None, 'zones': 12 if has else None}
+                    st['xplane'] = {'configured': has, 'state': 'ok' if has else None, 'cycle': '2610' if has else None, 'zones': 12 if has else None, 'path': b.get('path', '') if has else ''}      # the launcher keeps the path and says it to THIS workstation (the GET below)
                     body = {'ok': True, 'configured': has, 'state': st['xplane']['state'], **({'cycle': '2610'} if has else {})}
                 elif isinstance(ans, tuple):
                     code, body = ans
@@ -721,7 +721,7 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                     body = ans
             else:
                 st['xplane_gets'] += 1
-                body = {'ok': True, 'configured': False, 'state': None, 'cycle': None, 'zones': None, **st['xplane']}
+                body = {'ok': True, 'configured': False, 'state': None, 'cycle': None, 'zones': None, 'path': '', **st['xplane']}
         elif u.path.endswith('/__setup/data/inventory'):
             st['inventory_calls'] += 1
             if st['inventory'] is None:
@@ -758,6 +758,8 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                     code, body = st['refuse'](st['posts'][-1]) or (code, body)
                 if st['posts'][-1].get('set') == 'xplane' and code == 200:   # the reading of the X-Plane network is a job of its own (`jxp`): no other read can take its answer
                     body = {'job': 'jxp'}
+                if st['posts'][-1].get('set') == 'stats' and code == 200:   # SOG-0521 (1): the job stats/output (`jso`), here « use-root »
+                    body = {'job': 'jso'}
                 if st['posts'][-1].get('set') == 'base' and st['posts'][-1].get('verb') == 'charts' and code == 200 and st.get('charts_local') is not None:   # SOG-0843: the state of the charts of the workstation (base/charts local) is a read of its own (`jch`)
                     body = {'job': 'jch'}
                 if code == 409 and busy_view:
@@ -771,6 +773,10 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                     st['charts_reads'] = st.get('charts_reads', 0) + 1   # SOG-0843: `charts_local` is the RESULT of base/charts { action: 'local' } (a dict, or a function), LIVE
                     res = st['charts_local']() if callable(st['charts_local']) else st['charts_local']
                 body = {'id': 'jch', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'charts', 'log': [], 'result': res, 'zones': {}}
+            elif 'id=jso' in u.query:
+                args = [p for p in st['posts'] if p.get('set') == 'stats'][-1].get('args') or {}
+                res = st['stats_output'](args) if callable(st.get('stats_output')) else {'ok': False, 'reason': 'no-output'}
+                body = {'id': 'jso', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'étapes', 'log': [], 'result': res, 'zones': {}}
             elif 'id=jxp' in u.query:
                 res = st['xplane_build']   # xplane/build (Q-0108): the reading of the X-Plane network; the failure is a job in error with its reason
                 if callable(res):
@@ -10635,7 +10641,7 @@ def _xp_clear_notes(c):
     c.js("window.__notes.length = 0; document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
 
 
-@case('L158', 'Données: the line « X-Plane (personnel, local) » is in the personal-use block ONLY with the tick AND when the launcher answers GET /__setup/xplane (Q-0108); it says the state, never the path',
+@case('L158', 'Données: the line « X-Plane (personnel, local) » is in the personal-use block ONLY with the tick AND when the launcher answers GET /__setup/xplane (Q-0108); it says the state; the path only as the value of the field (workstation only)',
       'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
       rule='Q-0108 (choice A of Sécurisation): absent without the tick, absent when the launcher answers 404 (older launcher / paired device), present with the tick and a GET { ok: true }; says « Enregistré — X-Plane, cycle 2610 » for configured / ok / 2610, « Dossier introuvable », « Ce n\'est pas un dossier X-Plane », « Dossier illisible » for the other states, « Non configuré » when nothing is configured; the state line is NEUTRAL (f-muted), the page holds no message element')
 def l158(c):
@@ -10643,7 +10649,7 @@ def l158(c):
     Q = lambda k: norm(_trow(k, lang, after='  xp: {'))
     st = _xp_open(c, personal=False)
     c.wait(500)
-    c.eq([c.count('[data-xplane]'), st['xplane_gets']], [0, 0], 'without the tick: no line, and nothing is read from the launcher', what='no tick')
+    c.eq([c.count('[data-xplane]'), st['xplane_gets']], [1, 1], 'without the tick: the line IS there (SOG-0521 (1): the X-Plane folder is set without the tick, it gives the Output folder), read once from the launcher', what='no tick')
     # ---- the tick, an older launcher (404): no line
     st['xplane'] = None
     _tap_certify(c)
@@ -10654,7 +10660,7 @@ def l158(c):
     st['xplane'] = dict(_XP_OK)
     _tap_certify(c)
     c.until("!document.querySelector('[data-certify]').checked", timeout=6000, what='unticked')
-    c.eq(c.count('[data-xplane]'), 0, 'unticked: the line goes away at once', what='unticked')
+    c.until("!!document.querySelector('[data-xplane]')", timeout=8000, what='the line stays when unticked')
     gets = st['xplane_gets']
     _tap_certify(c)
     c.until("!!document.querySelector('[data-xplane]')", timeout=8000, what='the line of the X-Plane folder')
@@ -10704,10 +10710,11 @@ def l159(c):
     _xp_wait(c, lambda: len(st['xplane_posts']) == 1, 'the launcher received the path')
     c.eq(st['xplane_posts'], [{'path': _XP_SENT}], 'the body is exactly { path } and nothing else', what='body')
     _xp_wait(c, lambda: st['xplane_gets'] > gets, 'the state is read again after the save')
-    c.eq(c.js("document.querySelector('[data-xplane-path]').value"), '', 'the field is empty at once', what='field')
+    c.until("document.querySelector('[data-xplane-path]').value === " + json.dumps(_XP_SENT), timeout=6000, what='the field shows the saved path')
+    c.eq(c.js("document.querySelector('[data-xplane-path]').value"), _XP_SENT, 'the field shows the saved path (what the launcher keeps, said to this workstation): « Enregistré » can be checked (10 Dec 2026)', what='field')
     c.until("!!document.querySelector('[data-xplane-state]')", timeout=6000, what='the state is read again')
     c.eq(norm(c.text('[data-xplane-state]')), Q('okCycle').replace('{c}', '2610'), 'the state read again says the cycle', what='state')
-    c.eq(c.js("document.querySelector('[data-xplane-path]').value"), '', 'and the field is still empty', what='field2')
+    c.eq(c.js("document.querySelector('[data-xplane-path]').value"), _XP_SENT, 'and the field still shows it', what='field2')
     c.eq([c.count('#fNotes .f-note'), c.note_log(), c.count('[data-xplane-msg]')], [0, [], 0], 'a success says nothing more: no notification, no message (the state line is what changes)', what='notify')
     gone('after a save')
     # ---- every refusal of the contract, by its closed sentence; an unknown code (and hostile) is said as `refused`
@@ -10720,7 +10727,7 @@ def l159(c):
         c.tap('[data-act=xplane-save]')
         _xp_wait(c, lambda: len(st['xplane_posts']) == n + 1, f'the launcher received the path ({code})')
         _xp_note(c, R(key))
-        c.eq([c.js("document.querySelector('[data-xplane-path]').value"), c.js('window.__pwn === undefined'), c.count('[data-xplane] img')], ['', True, 0], f'{code}: field empty, nothing in the notification is markup', what=code)
+        c.eq([c.js("document.querySelector('[data-xplane-path]').value"), c.js('window.__pwn === undefined'), c.count('[data-xplane] img')], [_XP_SENT, True, 0], f'{code}: the field keeps what was typed (to correct it), nothing in the notification is markup', what=code)
         gone(f'refusal {code}')
     # ---- an answer with no reason, or not readable: « Demande refusée », never the text of the error
     base = len(st['xplane_posts'])
@@ -10740,7 +10747,7 @@ def l159(c):
     c.tap('[data-act=xplane-save]')
     _xp_note(c, R('tooLong'))
     c.wait(400)
-    c.eq([len(st['xplane_posts']), c.js("document.querySelector('[data-xplane-path]').value")], [n, ''], '261 signs: the launcher is not called, the field is empty', what='too long')
+    c.eq([len(st['xplane_posts']), c.js("document.querySelector('[data-xplane-path]').value.length")], [n, 261], '261 signs: the launcher is not called, the field keeps what was typed', what='too long')
     gone('after 261 signs')
     # ---- an empty field: nothing
     c.tap('[data-act=xplane-save]')
@@ -10760,7 +10767,7 @@ def l159(c):
     _xp_wait(c, lambda: len(st['xplane_posts']) == n + 2, 'the launcher received « Effacer »')
     c.eq(st['xplane_posts'][-1], {'path': ''}, '« Effacer » posts { path: "" } and nothing else', what='clear body')
     c.until("!document.querySelector('[data-act=xplane-clear]')", timeout=6000, what='nothing configured any more: « Effacer » goes away')
-    c.eq([norm(c.text('[data-xplane-state]')), c.attr('[data-xplane-state]', 'class')], [Q('notConfigured'), 'f-muted'], 'and the line says « Non configuré », neutral', what='cleared state')
+    c.eq([norm(c.text('[data-xplane-state]')), c.attr('[data-xplane-state]', 'class'), c.js("document.querySelector('[data-xplane-path]').value")], [Q('notConfigured'), 'f-muted', ''], 'and the line says « Non configuré », neutral, and the field is empty', what='cleared state')
     gone('at the end')
     c.check_errors()
 
@@ -10779,9 +10786,147 @@ def l160(c):
       return [m.xplaneOf({ ok: true, configured: true, state: '<b>', cycle: '<b>9</b>', zones: 'x' }), m.xplaneOf({ ok: false, configured: true }), m.xplaneOf(null), m.xplaneOf([]), m.xplaneOf({ ok: 'true' }),
         m.xplaneOf({ ok: true, configured: 'true', state: 'ok', cycle: '26100', zones: 1e9 }), m.xplaneOf({ ok: true, configured: true, state: 'ok', cycle: '2610', zones: 12 }), m.xplaneOf({ ok: true, state: 'constructor', cycle: '2610\\n', zones: -1 }),
         m.xplaneReason('x'), m.xplaneReason(null), m.xplaneReason('constructor'), m.xplaneReason('not-xplane'), m.xplaneReason('too-long')] }""")
-    nul = {'configured': False, 'state': None, 'cycle': '', 'zones': None}
-    c.eq(m, [{'configured': True, 'state': None, 'cycle': '', 'zones': None}, None, None, None, None, {**nul, 'state': 'ok'}, {'configured': True, 'state': 'ok', 'cycle': '2610', 'zones': 12}, {**nul},
+    nul = {'configured': False, 'state': None, 'cycle': '', 'zones': None, 'path': '', 'output': None, 'outputRoot': False, 'custom': None, 'resources': None}
+    c.eq(m, [{**nul, 'configured': True}, None, None, None, None, {**nul, 'state': 'ok'}, {**nul, 'configured': True, 'state': 'ok', 'cycle': '2610', 'zones': 12}, {**nul},
              'refused', 'refused', 'refused', 'not-xplane', 'too-long'], 'the model bounds every field and a code outside the contract is `refused`', what='model')
+    c.check_errors()
+
+
+_XP_PATH = 'D:/Simulateur Invente/X-Plane 12'      # an invented path (never a real account name)
+
+
+# ---- SOG-0521 (1): ONE setting, the X-Plane folder; the lines say what the folder holds (Output, Custom Data), the tick keeps the reading of the navigation data
+def _xp_state(**kw):
+    """An answer of GET /__setup/xplane for a folder of X-Plane (state ok) with the given fields (invented values only)."""
+    return {'configured': True, 'state': 'ok', 'cycle': None, 'zones': None, 'output': 'found', 'outputRoot': True, 'custom': 'found', 'resources': True, 'path': _XP_PATH, **kw}
+
+
+def _xp_lines(c):
+    """The lines of what the folder holds, by kind, spaces of every kind collapsed."""
+    return c.js("() => Object.fromEntries([...document.querySelectorAll('[data-xplane] [data-xplane-line]')].map(e => [e.dataset.xplaneLine, e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()]))")
+
+
+def _xp_swap(c, st, answer, tick=True):
+    """The launcher now answers `answer` and the box is in the state `tick`; the page reads again (every tap on the box redoes the reading) and the test waits for it. A real launcher says « unread » for Custom Data without the tick: the answer does the same,
+    so the screen is never in a state the launcher cannot produce."""
+    st['xplane'] = dict(answer) if tick or 'custom' not in answer else {**answer, 'custom': 'unread', 'resources': None}
+    c.js("document.querySelectorAll('details[data-my-coverage]').forEach(d => { d.open = true })")
+    taps = 1 if c.js("document.querySelector('[data-certify]').checked") != bool(tick) else 2
+    gets = st['xplane_gets']
+    for _ in range(taps):
+        n = len(st['personal_posts'])
+        _tap_certify(c)
+        _xp_wait(c, lambda: len(st['personal_posts']) == n + 1, 'the tick is posted')
+        c.wait(200)
+    c.until("document.querySelector('[data-certify]').checked === %s" % ('true' if tick else 'false'), timeout=6000, what='the box follows the launcher')
+    _xp_wait(c, lambda: st['xplane_gets'] > gets, 'the page read the launcher again')
+    c.wait(300)
+
+
+@case('L283', 'Données (SOG-0521 (1)): the line of the X-Plane folder is drawn WITH OR WITHOUT the tick and says what the folder holds, one line per folder and no dash — « Output : trouvé. », « Output : absent. Les mesures ne seront pas lues. », « Output : réglé à part, gardé. » (and the link back to the folder\'s own Output only if it has one), « Custom Data : trouvé. » / « absent. … » and, without the tick, « Custom Data : non lu tant que vous n\'avez pas certifié … » with « Certifier » — four languages',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='The ergonomist (10 Dec 2026): the tick keeps the READING of Custom Data and Resources, not the knowledge of a path: the field is always there; without the tick the launcher reads Output only and the line says why Custom Data is not read, with a link to the box; no dash; a folder with neither Output, Custom Data nor Resources: one sentence, nothing read; no field value: no line')
+def l283(c):
+    lang = c.lang
+    Q = lambda k: norm(_trow(k, lang, after='  xp: {'))
+    st = _xp_open(c, personal=False, xplane=_xp_state(custom='unread', resources=None), verbs=['stats/output'])
+    c.until("!!document.querySelector('[data-xplane] [data-xplane-line=custom]')", timeout=8000, what='the lines of the folder, without the tick')
+    # ---- without the tick: Output is read, Custom Data is said not read, with the link to the box (offered: a country is ticked)
+    # ---- the field shows the saved path (the launcher says it to this workstation), as the VALUE of the field and on no other surface
+    c.eq(c.js("document.querySelector('[data-xplane-path]').value"), _XP_PATH, 'the field shows the saved path, so that « Enregistré » can be checked', what='field value')
+    c.ok('Simulateur Invente' not in c.js(_XP_WHERE_JS), 'path only in the value', 'the path is in the VALUE of the field and in no attribute, text, storage or database')
+    c.eq([c.count('[data-xplane-path]'), _xp_lines(c).get('output'), _xp_lines(c).get('custom')][:3],
+         [1, Q('outFound'), Q('cdUnread') + ' ' + Q('cdCertify')], 'without the tick: the field is there, « Output : trouvé. », and Custom Data is said not read (no « trouvé », no « absent ») with « Certifier »', what='no tick')
+    if c.width == 390:
+        c.js("document.querySelector('[data-xplane]').scrollIntoView({ block: 'center' })")
+        _xp_clear_notes(c)      # a note of the box asked a moment before must not cover the lines of the capture
+        c.shot(f'L283_390_{lang}_unread.png')
+    c.tap('[data-act=xplane-certify]')
+    c.eq(c.js("document.activeElement && document.activeElement.matches('[data-certify]')"), True, '« Certifier » brings the tick into view and gives it the focus', what='certify focus')
+    # ---- what is typed survives a new reading (the box ticked or unticked): the field shows the saved path only while nothing was typed
+    c.js("(() => { const e = document.querySelector('[data-xplane-path]'); e.value = 'D:/Autre Invente'; e.dispatchEvent(new Event('input', { bubbles: true })) })()")
+    # ---- with the tick: found / absent, and what the pilot loses
+    _xp_swap(c, st, _xp_state())
+    c.eq([_xp_lines(c).get('output'), _xp_lines(c).get('custom')], [Q('outFound'), Q('cdFound')], 'Output found, Custom Data found', what='found')
+    if c.width == 390:
+        c.js("document.querySelector('[data-xplane]').scrollIntoView({ block: 'center' })")
+        _xp_clear_notes(c)      # a note of the box asked a moment before must not cover the lines of the capture
+        c.shot(f'L283_390_{lang}_found.png')
+    _xp_swap(c, st, _xp_state(output='absent', custom='absent'))
+    c.eq([_xp_lines(c).get('output'), _xp_lines(c).get('custom')], [Q('outAbsent'), Q('cdAbsent')], 'Output absent (what is not read is said), Custom Data absent (where the navigation data is read)', what='absent')
+    if c.width == 390:
+        c.js("document.querySelector('[data-xplane]').scrollIntoView({ block: 'center' })")
+        _xp_clear_notes(c)      # a note of the box asked a moment before must not cover the lines of the capture
+        c.shot(f'L283_390_{lang}_absent.png')
+    _xp_swap(c, st, _xp_state(custom='absent', resources=False))
+    c.eq(_xp_lines(c).get('custom'), Q('cdAbsentNone'), 'Custom Data absent and no Resources/default data either: nothing to read, said', what='none')
+    # ---- an Output set apart is kept and said; the link back only when the folder has an Output
+    _xp_swap(c, st, _xp_state(output='own'))
+    c.eq([_xp_lines(c).get('output'), c.count('[data-act=xplane-use-root]'), c.js("document.querySelector('[data-xplane-path]').value")], [Q('outOwn') + ' ' + Q('outUseRoot'), 1, 'D:/Autre Invente'], 'an Output set apart is kept and said, with the way back to the one of the X-Plane folder; and what was typed in the field survived the readings', what='own')
+    c.js("(() => { const e = document.querySelector('[data-xplane-path]'); e.value = " + json.dumps(_XP_PATH) + "; e.dispatchEvent(new Event('input', { bubbles: true })) })()")
+    c.js("document.querySelector('[data-xplane]').scrollIntoView({ block: 'center' })")
+    if c.width == 390:
+        c.js("document.querySelector('[data-xplane]').scrollIntoView({ block: 'center' })")
+        _xp_clear_notes(c)      # a note of the box asked a moment before must not cover the lines of the capture
+        c.shot(f'L283_390_{lang}_own.png')
+    _xp_swap(c, st, _xp_state(output='own', outputRoot=False))
+    c.eq([_xp_lines(c).get('output'), c.count('[data-act=xplane-use-root]')], [Q('outOwn'), 0], 'the folder has no Output of its own: no link (the old setting would be lost for nothing)', what='own no root')
+    # ---- a folder with neither Output, Custom Data nor Resources: one sentence, no line of what it holds
+    _xp_swap(c, st, {'configured': True, 'state': 'not-xplane', 'cycle': None, 'zones': None})
+    c.eq([norm(c.text('[data-xplane-state]')), c.count('[data-xplane-line]')], [Q('notXplane'), 0], 'a folder that does not look like X-Plane: one sentence, nothing else', what='not xplane')
+    # ---- nothing set: no line of what it holds
+    _xp_swap(c, st, {'configured': False, 'state': None, 'cycle': None, 'zones': None})
+    c.eq(c.count('[data-xplane-line]'), 0, 'no folder set: no line', what='unset')
+    # ---- no dash in any wording of the lines (the ergonomist: a sentence, not a dash)
+    for k in ('outFound', 'outAbsent', 'outOwn', 'cdFound', 'cdAbsent', 'cdAbsentNone', 'cdUnread'):
+        c.ok(' — ' not in _trow(k, lang, after='  xp: {') and ' - ' not in _trow(k, lang, after='  xp: {'), k, f'{k}: no dash')
+    c.eq(c.js('document.documentElement.scrollWidth <= window.innerWidth'), True, 'no horizontal scroll', what='overflow')
+    c.check_errors()
+
+
+@case('L284', 'Données (SOG-0521 (1)): « Utiliser celui du dossier d\'X-Plane » asks the launcher (stats/output, { action: "use-root" }) and the line becomes « Output : trouvé. »; a refusal says so in a notification and keeps the old setting; no link without the verb',
+      'L', tags=('data',), langs4=False, designs=('standard',), screens=False, night=False,
+      rule='The ergonomist (10 Dec 2026): the exception kept must have a way out, drawn only if the X-Plane folder has an Output; the launcher refuses (no-output) if it has none, so an old setting is never lost for nothing')
+def l284(c):
+    Q = lambda k: norm(_trow(k, 'fr', after='  xp: {'))
+    st = _xp_open(c, personal=True, xplane=_xp_state(output='own'), verbs=['stats/output'])
+    c.until("!!document.querySelector('[data-act=xplane-use-root]')", timeout=8000, what='the link back to the Output of the X-Plane folder')
+    st['stats_output'] = lambda a: {'ok': False, 'reason': 'no-output'}
+    c.tap('[data-act=xplane-use-root]')
+    _xp_wait(c, lambda: [p for p in st['posts'] if p.get('set') == 'stats'], 'the launcher received the job')
+    job = [p for p in st['posts'] if p.get('set') == 'stats'][-1]
+    c.eq([job['set'], job['verb'], job['args']], ['stats', 'output', {'action': 'use-root'}], 'the job is stats/output { action: "use-root" } and nothing else', what='job')
+    c.until('(window.__notes || []).length > 0', timeout=6000, what='the refusal is said')
+    c.eq([_xp_lines(c).get('output'), len(c.note_log())], [Q('outOwn') + ' ' + Q('outUseRoot'), 1], 'refused: the old setting stays, and one notification says it', what='refused')
+
+    def done(a):
+        st['xplane'] = _xp_state()
+        return {'ok': True, 'set': True, 'from': 'xplane'}
+    st['stats_output'] = done
+    c.tap('[data-act=xplane-use-root]')
+    c.until("document.querySelector('[data-xplane-line=output]')?.textContent.includes('trouv')", timeout=8000, what='Output found')
+    c.eq([c.count('[data-act=xplane-use-root]'), _xp_lines(c).get('output')], [0, Q('outFound')], 'done: the line says « Output : trouvé. » and the link is gone', what='done')
+    # no verb stats/output: no link (nothing could answer it)
+    st2 = _xp_open(c, personal=True, xplane=_xp_state(output='own'), verbs=[])
+    c.until("!!document.querySelector('[data-xplane-line=output]')", timeout=8000, what='the lines')
+    c.eq(c.count('[data-act=xplane-use-root]'), 0, 'a launcher without the job stats/output: no link', what='no verb')
+    c.check_errors()
+
+
+@case('L285', 'Données (SOG-0521 (1)): the address #data?xplane=1 (the button « Régler le dossier d\'X-Plane » of Aéronefs) brings the field of the folder into view with the focus, WITHOUT the tick — the button never leads to a closed door',
+      'L', tags=('data',), langs4=False, designs=('standard',), screens=True, night=False,
+      rule='The ergonomist (10 Dec 2026): « le bouton d\'Aéronefs arrive SUR le champ, avec le focus posé » and the field is reachable at every level where the button is drawn; both modules are level 3; the tick does not gate the field')
+def l285(c):
+    cfg, _ = _fixture()
+    st = _launcher(c, [], personal={'certified': False, 'at': '2026-11-10T09:00:00Z'}, verbs=['stats/output'])
+    st['xplane'] = {'configured': False, 'state': None, 'cycle': None, 'zones': None}
+    _open(c, cfg, target='data?xplane=1')
+    c.until("document.activeElement && document.activeElement.matches('[data-xplane-path]')", timeout=12000, what='the field has the focus')
+    r = c.js("() => { const f = document.querySelector('[data-xplane-path]').getBoundingClientRect(); return [f.top >= 0, f.bottom <= window.innerHeight] }")
+    c.eq(r, [True, True], 'the field is in the window', what='in view')
+    c.eq(c.js("document.querySelector('[data-certify]') && document.querySelector('[data-certify]').checked"), False, 'and the tick is not ticked: the field does not need it', what='no tick')
+    if c.width == 390:
+        c.shot('L285_390.png')
     c.check_errors()
 
 
@@ -10830,7 +10975,7 @@ def l161(c):
     c.eq([{k: p[k] for k in ('set', 'verb', 'args')} for p in _XP_JOBS(st)], [{'set': 'xplane', 'verb': 'build', 'args': {}}], 'EXACTLY one job xplane/build, args {} and nothing else (the segments are those of the launcher)', what='job body')
     c.eq(st['xplane_posts'], [{'path': _XP_SENT}], 'the body of the save is still { path } and nothing else', what='save body')
     c.eq([c.attr('[data-xplane-state]', 'class'), c.count('[data-xplane-msg]'), c.count('#fNotes .f-note'), c.note_log()], ['f-muted', 0, 0, []], 'a success says nothing in a notification: the line (neutral) is what changes', what='no notification')
-    c.eq([c.js("document.querySelector('[data-xplane-path]').value"), c.js("document.querySelector('[data-act=xplane-save]').disabled")], ['', False], 'the field is empty and the buttons are open again', what='field')
+    c.eq([c.js("document.querySelector('[data-xplane-path]').value"), c.js("document.querySelector('[data-act=xplane-save]').disabled")], [_XP_SENT, False], 'the field shows the saved path and the buttons are open again', what='field')
     gone('after the network was read')
     if c.width in (390, 1280):
         c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")

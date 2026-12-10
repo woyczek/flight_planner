@@ -4465,9 +4465,41 @@ export const TX = {
       'Guardado — X-Plane, ciclo {c}'
     ],
     missing: ['Dossier introuvable', 'Folder not found', 'Ordner nicht gefunden', 'Carpeta no encontrada'],
-    notXplane: ['Ce n’est pas un dossier X-Plane', 'This is not an X-Plane folder', 'Das ist kein X-Plane-Ordner',
-      'No es una carpeta de X-Plane'
+    // SOG-0521 (1, l’ergonome, 10 déc.) : le dossier n’a ni Output, ni Custom Data, ni Resources ; le chemin est gardé tel que tapé, rien n’est lu
+    notXplane: ['Ce dossier ne ressemble pas à un dossier d’X-Plane.', 'This folder does not look like an X-Plane folder.',
+      'Dieser Ordner sieht nicht wie ein X-Plane-Ordner aus.',
+      'Esta carpeta no parece una carpeta de X-Plane.'
     ],
+    // SOG-0521 (1) : une ligne par dossier lu, SANS tiret, avec ce que le pilote perd (les mots de ses écrans : « mesures », Aéronefs et Compte rendu) ; Custom Data : sans la coche, ce n’est ni « trouvé » ni « absent »
+    outFound: ['Output : trouvé.', 'Output: found.', 'Output: gefunden.', 'Output: encontrado.'],
+    outAbsent: ['Output : absent. Les mesures d’X-Plane ne seront pas lues (Aéronefs, Compte rendu, Statistiques).',
+      'Output: absent. The X-Plane measurements will not be read (Aircraft, Mission report, Statistics).',
+      'Output: nicht vorhanden. Die X-Plane-Messungen werden nicht gelesen (Luftfahrzeuge, Einsatzbericht, Statistik).',
+      'Output: ausente. No se leerán las mediciones de X-Plane (Aeronaves, Informe de misión, Estadísticas).'
+    ],
+    outOwn: ['Output : réglé à part, gardé.', 'Output: set separately, kept.', 'Output: gesondert festgelegt, beibehalten.',
+      'Output: ajustada aparte, conservada.'
+    ],
+    outUseRoot: ['Utiliser celui du dossier d’X-Plane', 'Use the one in the X-Plane folder', 'Den aus dem X-Plane-Ordner verwenden',
+      'Usar la de la carpeta de X-Plane'
+    ],
+    cdFound: ['Custom Data : trouvé.', 'Custom Data: found.', 'Custom Data: gefunden.', 'Custom Data: encontrado.'],
+    cdAbsent: ['Custom Data : absent. Les données de navigation sont lues dans Resources/default data.',
+      'Custom Data: absent. The navigation data is read from Resources/default data.',
+      'Custom Data: nicht vorhanden. Die Navigationsdaten werden aus Resources/default data gelesen.',
+      'Custom Data: ausente. Los datos de navegación se leen en Resources/default data.'
+    ],
+    cdAbsentNone: ['Aucune donnée de navigation dans ce dossier : ni Custom Data ni Resources/default data.',
+      'No navigation data in this folder: neither Custom Data nor Resources/default data.',
+      'Keine Navigationsdaten in diesem Ordner: weder Custom Data noch Resources/default data.',
+      'Ningún dato de navegación en esta carpeta: ni Custom Data ni Resources/default data.'
+    ],
+    cdUnread: ['Custom Data : non lu tant que vous n’avez pas certifié votre usage personnel d’X-Plane.',
+      'Custom Data: not read until you certify your personal use of X-Plane.',
+      'Custom Data: wird erst gelesen, wenn Sie Ihre persönliche Nutzung von X-Plane bestätigen.',
+      'Custom Data: no se lee mientras no certifique su uso personal de X-Plane.'
+    ],
+    cdCertify: ['Certifier', 'Certify', 'Bestätigen', 'Certificar'],
     unreadable: ['Dossier illisible', 'Folder unreadable', 'Ordner nicht lesbar', 'Carpeta ilegible'],
     notConfigured: ['Non configuré', 'Not configured', 'Nicht eingerichtet', 'No configurado'],
     // la lecture du réseau de repli (verbe xplane/build, lancée par « Enregistrer » et par « Mettre à jour ») : en cours, en attente d'une autre opération, lue (cycle et tronçons), ou non lue — UNE phrase par code du contrat, jamais un texte du lanceur

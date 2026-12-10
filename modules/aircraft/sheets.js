@@ -31,6 +31,8 @@ import {
   SRC_TX
 } from './sheets_texts.js';
 
+/** SOG-0521 (1) : l'adresse du champ « Dossier d'X-Plane » de Données (il vient dans la vue, avec le focus) : le dossier Output du poste s'en déduit, il n'y a plus de second réglage ici. */
+const XP_DATA_HREF = '?app=maintenance#data?xplane=1';
 /** Style de la vue (jetons et classes du cadre, quelques règles en plus ; repris des règles « fu- » de Fuel). */
 // la grille des champs : deux colonnes au téléphone (150 px au moins par case : 96 px en faisait trois, libellés sur trois lignes,
 // listes tronquées), chaque champ à sa hauteur (étirés à la rangée, les champs vides grandissaient : retour de l'utilisateur, 30/10) ;
@@ -405,24 +407,6 @@ export function createSheetsView(host) {
       case 'outopen': // le dossier Output du poste (SOG-0052 étape 2) : la liste de ses journaux
         st.output.open = !st.output.open;
         return editor(p.id, readEditor(p, true));
-      case 'outsetopen':
-        st.output.setting = true;
-        await editor(p.id, readEditor(p, true));
-        return body()?.querySelector('[data-k="outfolder"]')?.focus();
-      case 'outsave': { // le réglage du poste : le chemin part au lanceur, qui le garde dans data/local/ (jamais versionné)
-        const folder = body().querySelector('[data-k="outfolder"]')?.value.trim() || '';
-        if (!folder) return;
-        const r = await outputJob({
-          action: 'set',
-          folder
-        });
-        if (!r?.ok) ctx.notify(tt(TX.measBad, {
-          f: tt(TX.measOutput),
-          e: String(r?.message || r?.reason || '?').slice(0, 200)
-        }), 'warn');
-        else st.output.setting = false;
-        return outputStatus(p.id);
-      }
       case 'outread': { // les journaux cochés, lus par le lanceur ; le même calcul que les fichiers choisis
         const names = [...body().querySelectorAll('[data-outfile]:checked')].map(i => st.output?.files?.[+i.dataset.outfile]?.name)
           .filter(Boolean)
@@ -710,8 +694,7 @@ export function createSheetsView(host) {
       exists: r.exists === true,
       label: String(r.label || '').slice(0, 120),
       files: J.outputFiles(r),
-      open: st.output?.id === id ? st.output.open : false,
-      setting: st.output?.id === id ? st.output.setting : false
+      open: st.output?.id === id ? st.output.open : false
     } : {
       id,
       none: true
@@ -723,8 +706,8 @@ export function createSheetsView(host) {
   function outputHtml(p) {
     const o = st.output?.id === p.id ? st.output : null;
     if (!o || o.none) return '';
-    if (!o.exists) return o.setting ? `<div class="f-row" data-outset><label class="f-field">${esc(tt(TX.measOutputPath))}<input data-k="outfolder" autocomplete="off" spellcheck="false"></label><button type="button" data-do="outsave">${esc(tt(TX.save))}</button></div>` :
-      ` <button type="button" data-do="outsetopen">${esc(tt(TX.measOutputSet))}</button>`;
+    if (!o.exists)
+      return ` <a class="f-btn" href="${XP_DATA_HREF}" data-outset>${esc(tt(TX.measOutputSet))}</a>`; // SOG-0521 (1) : UN seul réglage, le dossier d'X-Plane, dans Données (le champ y vient dans la vue, avec le focus)
     const kb = n => n === null ? '' : n >= 1048576 ? `${Math.round(n / 104857.6) / 10} Mo` : `${Math.max(1, Math.round(n / 1024))} ko`,
       day = t => t === null ? '' : new Date(t * (t < 1e12 ? 1000 : 1)).toLocaleString(ctx.lang?.() || undefined, {
         day: '2-digit',

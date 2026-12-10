@@ -1766,16 +1766,18 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # SOG-0474 suite (Q-0108) : le dossier d'X-Plane de l'utilisateur (repli local, personnel) ; l'état est RECALCULÉ (le dossier est revalidé), JAMAIS le chemin ; ce poste seulement
         if self._lan():
             return self._json({'error': 'refusé'}, 403)
-        return self._json({'ok': True, **xplane_net.status(DATA)})
+        out = xplane_net.status(DATA, personal_use.certified(DATA))
+        # SOG-0521 (1), 10 déc. : le champ de Données montre le chemin ENREGISTRÉ (sans quoi « Enregistré » ne se vérifie pas) ; il n'est dit qu'à CE poste (la porte `_lan()` ci-dessus refuse tout appareil appairé, le relais compris : il contient le nom du compte du poste)
+        return self._json({'ok': True, **out, 'path': xplane_net.config_read(DATA) if out['configured'] else ''})
 
     @route('POST', '/__setup/xplane', public='poste')
     def _post_xplane(self, path, body):
-        # corps STRICT { path: texte } ; '' efface ; refus par UN code court (bad-body, too-long, refused, not-a-folder, not-xplane, not-personal), jamais le chemin (ni réponse, ni console) ; la coche « personnel » est celle du lanceur
+        # corps STRICT { path: texte } ; '' efface ; refus par UN code court (bad-body, too-long, refused, not-a-folder), jamais le chemin (ni réponse, ni console) ; la coche « personnel » est celle du lanceur
         if self._lan():
             return self._json({'error': 'refusé'}, 403)
         a, why = safe_json.loads((body or b'null').decode('utf-8', 'replace')) if len(body or b'') <= 4096 else (None, 'size')      # un corps de 100 Ko de « [[[[… » (RecursionError) ou plus de 4 Ko est un corps invalide
         ok = isinstance(a, dict) and set(a) == {'path'}
-        status, out = xplane_net.set_path(DATA, a['path'] if ok else None, personal_use.certified(DATA))
+        status, out = xplane_net.set_path(DATA, a['path'] if ok else None)      # sans la coche le chemin s'enregistre aussi (le dossier `Output` du pilote) ; la LECTURE des données de navigation, elle, est gardée (xplane/build, status)
         if out.get('ok'):
             say('X-Plane : dossier ' + ('enregistré' if out['configured'] else 'effacé'))
         return self._json(out, status)

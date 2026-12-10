@@ -165,9 +165,17 @@ export function xplaneOf(r) {
     state: typeof r.state === 'string' && XP_STATES.includes(r.state) ? r.state : null,
     cycle: typeof r.cycle === 'string' && /^\d{4}$/.test(r.cycle) ? r.cycle : '',
     zones: Number.isInteger(r.zones) && r.zones >= 0 && r.zones <= 1e5 ? r.zones : null,
+    // le chemin ENREGISTRÉ, que le lanceur ne dit qu'à ce poste (jamais à un appareil appairé : 403) ; la page ne l'écrit que dans la VALEUR du champ du dossier, nulle part ailleurs
+    path: typeof r.path === 'string' && r.path.length <= 260 && !/[\u0000-\u001f]/.test(r.path) ? r.path : '',
     ...(built ? {
       built: r.built
-    } : {})
+    } : {}),
+    // SOG-0521 (1) : ce que le dossier d'X-Plane porte, dit par le lanceur pour un dossier d'X-Plane (état 'ok') : Output (found | absent | own : un réglage propre ailleurs est gardé), outputRoot (le dossier a un Output : de quoi y revenir),
+    // custom (found | absent | unread : sans la coche, ni Custom Data ni Resources ne sont ouverts), resources (Resources/default data porte les fichiers : avec la coche seulement)
+    output: ['found', 'absent', 'own'].includes(r.output) ? r.output : null,
+    outputRoot: r.outputRoot === true,
+    custom: ['found', 'absent', 'unread'].includes(r.custom) ? r.custom : null,
+    resources: typeof r.resources === 'boolean' ? r.resources : null
   };
 }
 /** Le réseau X-Plane est-il à relire pour le cycle du dossier ? Vrai quand le dossier est configuré, en état 'ok', de cycle connu, et que le réseau construit n'est pas de ce cycle : `built` s'il est dit (différent du cycle), sinon aucune zone construite (`zones` null). */

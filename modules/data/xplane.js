@@ -1,5 +1,5 @@
 // V3 data — la ligne « X-Plane (personnel, local) » du bloc des sources personnelles (Q-0108, repli local d'AeroDB) : le dossier d'X-Plane se donne UNE fois, le lanceur (`__setup/xplane`) le vérifie et le garde sur ce poste. La page ne contrôle
-// rien d'autre que la longueur (260 signes) : le chemin n'est écrit NULLE PART côté page (ni message, ni DOM après l'envoi, ni attribut, ni stockage, ni console) ; le champ est vidé AVANT la réponse, la ligne ne dit que l'état (« Enregistré — X-Plane, cycle 2610 », neutre) ; un ÉCHEC de geste n'est jamais écrit dans la page : une notification flottante (S.ctx.notify, 'err') avec une phrase FIXE.
+// rien d'autre que la longueur (260 signes) : le chemin ENREGISTRÉ n'est écrit que dans la VALEUR du champ (SOG-0521 (1), 10 déc. : sans quoi « Enregistré » ne se vérifie pas ; le lanceur ne le dit qu'à CE poste, jamais à un appareil appairé) et NULLE PART ailleurs (ni message, ni texte, ni attribut, ni stockage, ni console) ; la ligne ne dit que l'état (« Enregistré — X-Plane, cycle 2610 », neutre) ; un ÉCHEC de geste n'est jamais écrit dans la page : une notification flottante (S.ctx.notify, 'err') avec une phrase FIXE.
 // L'état est gardé dans S.xp : { state: 'loading' | 'ready' | 'none', data (xplaneOf), dirty, reading, sending, build }.
 // « Enregistrer » réussi lance aussitôt le verbe `xplane/build` du lanceur (la lecture du réseau de repli) ; « Mettre à jour » le relance à sa fin quand le cycle du dossier a changé (xplaneAfterUpdate). Le résultat est dit par la ligne d'état
 // (S.xp.build : { state: 'idle' | 'waiting' | 'running' | 'ok' | 'fail', cycle, segs, reason }), un échec aussi par une notification à phrase fixe ; jamais le chemin, jamais un texte du lanceur.
@@ -47,8 +47,17 @@ export const xpInit = () => ({
   dirty: true,
   reading: false,
   sending: false,
+  typed: null, // ce que l'utilisateur a tapé dans le champ du dossier (null : le champ montre le chemin enregistré)
   build: xpBuildInit()
 });
+/** Remplit le champ du dossier d'X-Plane après chaque dessin : ce qui est tapé s'il y a eu une frappe, sinon le chemin ENREGISTRÉ (dit par le lanceur à ce poste seulement) ; la VALEUR du champ, jamais un attribut, un texte ni un titre. */
+export function xplaneFill(box) {
+  const f = box.querySelector('[data-xplane-path]'),
+    x = S?.xp;
+  if (!f || !x) return;
+  const v = x.typed ?? x.data?.path ?? '';
+  if (f.value !== v) f.value = v;
+}
 /** L'état de la lecture du réseau au repos : rien lancé, rien à dire. */
 export const xpBuildInit = () => ({
   state: 'idle',
@@ -127,18 +136,12 @@ export async function xplaneAfterUpdate() {
   if (S !== me || x.dirty || !x.data || !xplaneStale(x.data)) return;
   await startXpBuild();
 }
-/** Lit le dossier d'X-Plane que le lanceur tient (GET xplane) si la lecture est à refaire ; ne lit rien sans la coche « personnel », jamais pendant une opération du lanceur (elle reste « à relire »), ne lève jamais.
+/** Lit le dossier d'X-Plane que le lanceur tient (GET xplane) si la lecture est à refaire, avec ou sans la coche « personnel » (SOG-0521 (1) : sans elle, le lanceur ne lit que `Output`), jamais pendant une opération du lanceur (elle reste « à relire »), ne lève jamais.
  *  Un 404, un 403, un lanceur plus ancien : pas de données, la ligne n'est pas dessinée. */
 export async function wantXplane() {
   const me = S,
     x = S?.xp;
   if (!x || !x.dirty || x.reading || x.sending) return;
-  if (!certifiedFor('xplane')) {
-    x.dirty = false;
-    x.data = null;
-    x.state = 'none';
-    return;
-  }
   if (busyNow()) return; // une opération tourne : la lecture reste « à relire », setStatesIdle la reprend
   x.reading = true;
   x.dirty = false;
@@ -151,37 +154,28 @@ export async function wantXplane() {
   if (S !== me) return;
   x.reading = false;
   if (x.dirty) return wantXplane(); // un geste ou la coche ont changé pendant la lecture : elle est refaite
-  x.data = certifiedFor('xplane') ? xplaneOf(r) : null;
+  x.data = xplaneOf(r); // SOG-0521 (1) : lu AVEC ou SANS la coche (sans elle, le lanceur ne dit rien de Custom Data ni de Resources)
   x.state = x.data ? 'ready' : 'none';
   renderBuild();
 }
-/** La coche « personnel » a changé (ou un geste a fini) : la lecture est à refaire ; décochée, la ligne disparaît aussitôt. */
+/** La coche « personnel » a changé (ou un geste a fini) : la lecture est à refaire (le lanceur dit alors ce qu'il lit de plus ou de moins). */
 export function xplaneRefresh() {
   const x = S?.xp;
   if (!x) return;
   x.dirty = true;
-  if (!certifiedFor('xplane')) {
-    x.data = null;
-    x.state = 'none';
-    if (x.build.state === 'ok' || x.build.state === 'fail') x.build =
-      xpBuildInit(); // décochée : ce que la lecture du réseau avait dit s'efface avec la ligne
-  }
+  if (!certifiedFor('xplane') && (x.build.state === 'ok' || x.build.state === 'fail')) x.build =
+    xpBuildInit(); // décochée : ce que la lecture du réseau avait dit s'efface (la ligne reste : le dossier d'X-Plane se règle sans la coche)
   wantXplane();
 }
-/** Lit le champ, le vide AUSSITÔT et envoie : le chemin ne vit que dans cette fonction, le temps de l'appel (jamais gardé après). Rend la promesse de l'appel, 'too-long' (rien n'est envoyé), ou null (champ vide : rien à faire).
+/** Lit le champ et envoie (le champ garde ce qui est tapé : il montre le chemin enregistré, ou ce que l'utilisateur corrige après un refus). Rend la promesse de l'appel, 'too-long' (rien n'est envoyé), ou null (champ vide : rien à faire).
  *  `clear` : « Effacer » envoie un chemin vide. */
 function sendPath(input, clear) {
   const p = clear ? '' : input.value.trim();
   if (!clear && !p) return null;
-  if (p.length > MAX) {
-    input.value = '';
-    return 'too-long';
-  }
-  const sent = S.ctx.launcher?.call?.(XPLANE_ROUTE, {
+  if (p.length > MAX) return 'too-long';
+  return S.ctx.launcher?.call?.(XPLANE_ROUTE, {
     path: p
   });
-  input.value = ''; // vidé avant même la réponse
-  return sent;
 }
 /** La phrase fermée d'un ÉCHEC de geste d'après la réponse du lanceur : celle de son code de refus (hors liste : « refused »), ou « Demande refusée » sans réponse lisible ; null quand le lanceur a accepté (`ok: true`). Jamais un texte du lanceur. */
 function failure(r) {
@@ -195,7 +189,8 @@ export async function xplaneGesture(act) {
   const me = S,
     x = S?.xp,
     input = S?.body?.querySelector('[data-xplane-path]');
-  if (!x || !input || x.sending || frozen() || !certifiedFor('xplane')) return;
+  if (!x || !input || x.sending || frozen())
+    return; // SOG-0521 (1) : le chemin s'enregistre sans la coche (c'est un réglage local du poste) ; la lecture du réseau de navigation, elle, reste gardée (startXpBuild)
   const out = sendPath(input, act === 'xplane-clear');
   if (out === null) return;
   if (out === 'too-long') return S.ctx.notify(tt(TX.xp.reason.tooLong), 'err');
@@ -210,8 +205,11 @@ export async function xplaneGesture(act) {
   x.sending = false;
   const row = failure(r);
   if (row) S.ctx.notify(tt(row), 'err'); // l'échec : une notification, phrase fixe
-  else if (x.build.state !== 'running' && x.build.state !== 'waiting') x.build =
-    xpBuildInit(); // un dossier enregistré ou effacé : ce que la lecture du réseau disait de l'ancien n'est plus vrai
+  else {
+    x.typed = null; // enregistré ou effacé : le champ montre ce que le lanceur dit (le GET relu)
+    if (x.build.state !== 'running' && x.build.state !== 'waiting') x.build =
+      xpBuildInit(); // un dossier enregistré ou effacé : ce que la lecture du réseau disait de l'ancien n'est plus vrai
+  }
   x.dirty = true;
   renderBuild(); // les boutons se rouvrent
   await wantXplane(); // le GET relu dit l'état d'après (cycle, dossier introuvable, non configuré…)
@@ -240,16 +238,80 @@ function stateText(d) {
   if (d.state === 'unreadable') return tt(TX.xp.unreadable);
   return '';
 }
-/** La ligne « X-Plane (personnel, local) » : vide sans la coche « personnel » ou sans réponse du lanceur ; sinon le champ du dossier, « Enregistrer » (et « Effacer » quand un dossier est configuré), l'état dit (ton neutre).
- *  Grisée comme la coche pendant une marche (`busy`). Le chemin n'est jamais écrit : ni valeur, ni attribut, ni titre. */
-export function xplaneRowHtml(busy) {
+/** Les lignes de ce que le dossier d'X-Plane porte (SOG-0521 (1)), UNE par dossier lu, sans tiret, ton neutre : `Output` (« trouvé » ; « absent » et ce que le pilote perd ; « réglé à part, gardé » et, seulement si le dossier d'X-Plane a un Output,
+ *  le lien « Utiliser celui du dossier d'X-Plane ») et `Custom Data` (« trouvé » ; « absent » et où les données de navigation sont lues ; SANS la coche ni « trouvé » ni « absent » : pourquoi ce n'est pas lu, et le lien « Certifier » vers la coche —
+ *  seulement quand la coche est offerte, sinon la ligne n'est pas dite : il n'y aurait rien à certifier). Rien pour un dossier qui ne ressemble pas à X-Plane (l'état le dit seul) ni sans dossier. `tickOffered` : la carte de la coche est visible. */
+function folderLines(d, tickOffered) {
+  if (!d.configured || d.state !== 'ok' || !d.output) return '';
+  const known = Array.isArray(S.known) && S.known.includes('stats/output'),
+    out = d.output === 'found' ? tt(TX.xp.outFound) : d.output === 'own' ? tt(TX.xp.outOwn) : tt(TX.xp.outAbsent),
+    link = d.output === 'own' && d.outputRoot && known ? ` <button type="button" class="d-link" data-act="xplane-use-root">${esc(tt(TX.xp.outUseRoot))}</button>` : '',
+    cd = d.custom === 'unread' ? (tickOffered ? `${esc(tt(TX.xp.cdUnread))} <button type="button" class="d-link" data-act="xplane-certify">${esc(tt(TX.xp.cdCertify))}</button>` : '') :
+    d.custom === 'found' ? esc(tt(TX.xp.cdFound)) : d.custom === 'absent' ? esc(tt(d.resources === false ? TX.xp.cdAbsentNone : TX.xp
+      .cdAbsent)) : '';
+  return `<p class="f-muted" data-xplane-line="output">${esc(out)}${link}</p>${cd ? `<p class="f-muted" data-xplane-line="custom">${cd}</p>` : ''}`;
+}
+/** La ligne « X-Plane (personnel, local) » : vide sans réponse du lanceur ; sinon le champ du dossier, « Enregistrer » (et « Effacer » quand un dossier est configuré), l'état dit (ton neutre) et les lignes de ce que le dossier porte. SOG-0521 (1) : elle
+ *  est dessinée AVEC ou SANS la coche d'usage personnel (le dossier d'X-Plane se règle sans elle, il donne `Output`) ; la coche garde la LECTURE de `Custom Data` et de `Resources`. Grisée pendant une marche (`busy`). Le chemin enregistré n'est écrit que dans la VALEUR du champ (xplaneFill) :
+ *  ni attribut, ni texte, ni titre. */
+export function xplaneRowHtml(busy, tickOffered = false) {
   const x = S?.xp;
-  if (!certifiedFor('xplane') || !x?.data) return '';
+  if (!x?.data) return '';
   const d = x.data,
     off = busy || x.sending || x.build.state === 'running' ? ' disabled' : '',
     state = stateText(d);
   return `<div class="d-xplane" data-xplane><p class="d-xp-title"><b>${esc(tt(TX.xp.title))}</b></p>
     <label>${esc(tt(TX.xp.field))}<input type="text" data-xplane-path maxlength="${MAX}" autocomplete="off" autocapitalize="off" spellcheck="false"${off}></label>
     <p class="d-verbs"><button type="button" class="primary" data-act="xplane-save"${off}>${esc(tt(TX.xp.save))}</button>${d.configured ? `<button type="button" data-act="xplane-clear"${off}>${esc(tt(TX.xp.clear))}</button>` : ''}</p>
-    ${state ? `<p class="f-muted" data-xplane-state role="status">${esc(state)}</p>` : ''}</div>`;
+    ${state ? `<p class="f-muted" data-xplane-state role="status">${esc(state)}</p>` : ''}${folderLines(d, tickOffered)}</div>`;
+}
+/** « Utiliser celui du dossier d'X-Plane » : le réglage propre d'Output s'efface (le lanceur le refuse si le dossier d'X-Plane n'a pas d'Output) ; le dossier est relu. Un échec : une notification à phrase fixe. */
+export async function xplaneUseRoot() {
+  const me = S,
+    x = S?.xp;
+  if (!x || x.sending || frozen() || busyNow()) return;
+  x.sending = true;
+  renderBuild();
+  let final = null;
+  try {
+    final = await serial(() => me.ctx.launcher.job(ROUTE, {
+      set: 'stats',
+      verb: 'output',
+      args: {
+        action: 'use-root'
+      }
+    }, {
+      onProgress: () => {},
+      signal: new AbortController().signal
+    }));
+  } catch {
+    final = null; // jamais le texte de l'erreur
+  }
+  if (S !== me) return;
+  x.sending = false;
+  if (!(final?.state === 'done' && final?.result?.ok === true)) S.ctx.notify(tt(TX.xp.reason.refused), 'err');
+  x.dirty = true;
+  renderBuild();
+  await wantXplane();
+}
+/** « Certifier » (sous la ligne Custom Data) : amène la coche d'usage personnel dans la vue et lui donne le focus ; rien d'autre n'est fait à sa place. */
+export function xplaneCertify() {
+  const box = S?.body?.querySelector('[data-certify]');
+  if (!box) return;
+  box.scrollIntoView({
+    block: 'center'
+  });
+  box.focus();
+}
+/** L'adresse `#data?xplane=1` (le bouton « Régler le dossier d'X-Plane » d'Aéronefs) : le champ du dossier est amené dans la vue, avec le focus. Rend vrai quand c'est fait (le champ est dessiné) ; l'appelant réessaie tant que l'écran se dessine. */
+export function xplaneReveal() {
+  const f = S?.body?.querySelector('[data-xplane-path]');
+  if (!f) return false;
+  f.scrollIntoView({
+    block: 'center'
+  });
+  f.focus({
+    preventScroll: true
+  });
+  return true;
 }
