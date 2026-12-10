@@ -153,10 +153,17 @@
     } = env;
     if (!archives?.length) return '';
     const say = window.SogSettingsKit.agreeT(t);
-    return `<div data-archives><h3>${esc(t(T.archivesTitle))}</h3>${archives.map(a => `<div class="f-row" data-archive="${esc(a.path)}"><span>${esc(say(T.archiveRow, {
-      d: momentOf(a.at, t),
-      n: a.counts?.docs ?? 0
-    }))}</span><button type="button" data-act="archiveExport" data-path="${esc(a.path)}">${esc(t(T.archiveExportRow))}</button></div>`).join('')}</div>`;
+    // une ligne par archive ; à droite, le symbole d'export (sans mot : on ne le confond pas avec « Exporter (un fichier) »), dont le nom dit de quelle archive il s'agit
+    return `<div data-archives><h3>${esc(t(T.archivesTitle))}</h3>${archives.map(a => {
+      const when = momentOf(a.at, t),
+        name = esc(t(T.archiveExportRow, {
+          m: when
+        }));
+      return `<div class="f-row" data-archive="${esc(a.path)}"><span>${esc(say(T.archiveRow, {
+        d: when,
+        n: a.counts?.docs ?? 0
+      }))}</span><button type="button" data-act="archiveExport" data-path="${esc(a.path)}" aria-label="${name}" title="${name}">${env.c.icon?.('download') || ''}</button></div>`;
+    }).join('')}</div>`;
   };
   const backup = env => {
     const {
