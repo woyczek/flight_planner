@@ -246,13 +246,18 @@ def f7(c):
     c.ok(c.js("() => window.__sec === document.querySelector('#fView > [data-module=fuel]')"), 'the module was mounted again', 'the same section: replaceState does not navigate')
     # a quote typed once the slow reads are over names its level: what is typed while the current flight is still being read
     # is not kept (the screen is inert, completeMount replaces the waiting flight by the one read: the last state read wins)
-    c.page.add_init_script('window.__slowMs = 900')
-    c.page.add_init_script('(' + SLOW_READS + ')()')
+    # SOG-0874 (cause 1): a document is read ONCE from the local store, so the wait of a device that never read its flight lasts a few
+    # milliseconds, no longer the slow disk twice: the typing cannot be timed from outside. An observer types it THE MOMENT the screen
+    # becomes inert (a typed value reaches the field, not the flight) and notes that it was inert
+    c.page.add_init_script("""window.__sawInert = false; new MutationObserver(() => {
+      const b = document.querySelector('[data-module=fuel] [data-body]'), i = document.querySelector('[data-module=fuel] input[data-k="fl"]');
+      if (!b || !b.inert || !i || window.__sawInert) return;
+      window.__sawInert = true; i.value = '350'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true }))
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['inert'] })""")
     c.open('fuel', airfields=True, wait=False)
     c.until("window.__t.shown(document.querySelector('[data-module=fuel] .fu-step'))", timeout=15000, what='fuel draws its first screen')
-    c.eq(c.js("() => document.querySelector('[data-module=fuel] [data-body]').inert"), True, 'the screen is inert while the flight is read', what='inert body')
-    c.page.fill(f'{FUEL} input[data-k="fl"]', '350')         # a typed value reaches the field, not the flight
     c.until("() => !document.querySelector('[data-module=fuel] [data-body]').inert", timeout=15000, what='the current flight is read')
+    c.eq(c.js("() => window.__sawInert"), True, 'the screen was inert while the flight was read', what='inert body')
     c.settle()
     c.eq(c.js("() => document.querySelector('[data-module=fuel] input[data-k=fl]').value"), '', 'the field is redrawn from the flight read', what='level typed while loading')
     for k, v in (('dep', 'LFRS'), ('arr', 'LFML'), ('altn', 'LFMT'), ('fl', '270')):
