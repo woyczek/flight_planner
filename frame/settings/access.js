@@ -121,10 +121,17 @@
       'Acceso guardado, pero el repositorio no responde: {m}. Compruebe la dirección, la rama y el token con «Probar».'
     ],
     saveReadOnly: [
-      'Accès enregistré : ce jeton lit, il n’écrit pas. Pour envoyer vos écritures, il faut un jeton avec écriture (« Contents » en lecture et écriture).',
-      'Access saved: this token reads, it does not write. To send your writes, a token with write access is needed (“Contents” read and write).',
-      'Zugang gespeichert: Dieses Token liest, es schreibt nicht. Zum Senden Ihrer Änderungen braucht es ein Token mit Schreibrecht („Contents“ lesen und schreiben).',
-      'Acceso guardado: este token lee, no escribe. Para enviar sus escrituras hace falta un token con escritura («Contents» lectura y escritura).'
+      'Accès enregistré : ce jeton lit, il n’écrit pas. Pour envoyer vos écritures, il faut un jeton avec écriture{w}.',
+      'Access saved: this token reads, it does not write. To send your writes, a token with write access is needed{w}.',
+      'Zugang gespeichert: Dieses Token liest, es schreibt nicht. Zum Senden Ihrer Änderungen braucht es ein Token mit Schreibrecht{w}.',
+      'Acceso guardado: este token lee, no escribe. Para enviar sus escrituras hace falta un token con escritura{w}.'
+    ],
+    // la fin de la phrase suit le transport, avec les mots de l'aide déjà à l'écran (SOG-0879, ergonome) ; un transport sans précision connue : rien
+    writeGithub: [' (« Contents » en lecture et écriture)', ' (“Contents” read and write)', ' („Contents“ lesen und schreiben)',
+      ' («Contents» lectura y escritura)'
+    ],
+    writeGitlab: [' (rôle Developer, portée api)', ' (Developer role, api scope)', ' (Rolle Developer, Umfang api)',
+      ' (rol Developer, alcance api)'
     ],
     syncNow: ['Synchroniser maintenant', 'Synchronise now', 'Jetzt synchronisieren', 'Sincronizar ahora'],
     // l'adresse du dépôt saisie, lue avant toute écriture (SogConfig.normalizeRepo)
@@ -289,7 +296,9 @@
         });
       }
       try {
-        if (await tr.canWrite?.() === false) return t(T.saveReadOnly);
+        if (await tr.canWrite?.() === false) return t(T.saveReadOnly, {
+          w: cfg.provider === 'gitlab' ? t(T.writeGitlab) : cfg.provider === 'github' ? t(T.writeGithub) : ''
+        });
       } catch {
         return ''; // la lecture du droit échoue seule : rien à dire de plus que ce que « Tester » dira
       }
