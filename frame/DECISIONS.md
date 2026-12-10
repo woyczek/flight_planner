@@ -3802,6 +3802,7 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 
 - **Fact**: on a screen the notes stacked without limit; the eleven refusals of the X-Plane folder (case L159) covered the button « Effacer » of Data. A phone already had one note at a time with a queue (SOG-0131).
 - **Decision** (the ergonomist): three shown at most on a screen, the others in the same queue and said in one chip « +n » at the end of the pile; the phone does not change (one note, no chip); the pile stays above the tab bar. `FrameNotesMore.cap()` is the only place that knows the number; `notify`, `nextNote` and the measure of `notesClear` ask it. The queue stays bounded at eight (an information, then a success, then a warning are dropped first, never an error nor a note with an action).
+- **Placement** (the ergonomist, after the capture at 1280: the pile at mid-height covered the fields): on a computer (`min-width: 761px`, not `html.f-land`) the pile is at the top right under the header, 12 px from the edges, 360 px wide at most, the newest note on top (`column-reverse`) and the chip below (`order: -1`); it may cover the « × » of the double view or a round button of the Map for the time of a note, which closes by itself. A phone, even in landscape (`f-land`), keeps the bottom and one note.
 - **Not done, on purpose**: a click on the chip (it only says); a different order of the notes on a screen.
 
 ## 10 December 2026 — `notify` option `o.tap`: a touch on the text of a note (SOG-0381)

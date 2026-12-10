@@ -13,7 +13,8 @@
       ]
     };
 
-  const cap = () => matchMedia('(max-width: 760px)').matches ? 1 : VISIBLE;
+  const cap = () => matchMedia('(max-width: 760px)').matches || document.documentElement.classList.contains('f-land') ? 1 :
+    VISIBLE; // un téléphone, même en paysage : une note
 
   function paint(box, n, t) {
     let chip = box.querySelector('[data-more]');

@@ -17932,9 +17932,24 @@ def a504(c):
         c.eq([n(), chip()], [1, None], 'a phone shows ONE note at a time and no chip (unchanged)', what='phone')
     else:
         c.eq([n(), chip()], [3, ['+8', more.replace('{n}', '8')]], 'eleven notes at once: three shown, the eight others said in « +8 », with its words in the language of the screen', what='screen')
-    r = c.js("(() => { const b = document.getElementById('fNotes').getBoundingClientRect(), t = document.querySelector('.f-tabbar'), tb = t && t.getClientRects().length ? t.getBoundingClientRect() : null; return { top: b.top, bottom: b.bottom, h: innerHeight, tab: tb ? tb.top : null } })()")
+    r = c.js("(() => { const b = document.getElementById('fNotes').getBoundingClientRect(), t = document.querySelector('.f-tabbar'), tb = t && t.getClientRects().length ? t.getBoundingClientRect() : null, hd = document.querySelector('.f-head').getBoundingClientRect(), ns = [...document.querySelectorAll('#fNotes .f-note')].map(n => [n.querySelector('span').textContent, Math.round(n.getBoundingClientRect().top)]), ch = document.querySelector('#fNotes [data-more]'); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, w: innerWidth, h: innerHeight, tab: tb ? tb.top : null, head: hd.bottom, ns, chip: ch ? Math.round(ch.getBoundingClientRect().top) : null } })()")
     c.ok(r['bottom'] <= (r['tab'] if r['tab'] else r['h']) + 1 and r['bottom'] - r['top'] < r['h'] * 0.45, r, 'the pile never covers the tab bar and stays under 45 % of the height of the window')
+    if not phone:
+        # SOG-0886 (the ergonomist): top right under the header, 12 px of margin, 360 px at most; the newest note on top, « +n » below
+        ok = abs(r['right'] - (r['w'] - 12)) <= 1 and r['right'] - r['left'] <= 361 and 11 <= r['top'] - r['head'] <= 13
+        c.ok(ok, r, 'on a screen the pile sits at the top right, 12 px under the header and from the right edge, 360 px wide at most')
+        tops = [y for _, y in r['ns']]
+        c.ok(tops == sorted(tops, reverse=True) and r['chip'] > max(tops), r['ns'], 'the newest note is on top (the order of the stack is reversed) and « +n » is below the notes')
     c.shot(f'A504_{c.width}_{c.lang}_pile_de_notes_plus_8.png')
+    if not phone and lang == 'fr':
+        c.shot('A504_1280_fr_pile_en_haut_a_droite_carburant_vue_double.png')
+        c.open('maps')
+        c.js("() => { for (let i = 1; i <= 11; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }) }")
+        c.until("document.querySelectorAll('#fNotes .f-note').length === 3", timeout=10000, what='the notes on the Map alone')
+        c.shot('A504_1280_fr_pile_en_haut_a_droite_carte_seule.png')
+        c.open('fuel')
+        c.js("() => { for (let i = 1; i <= 11; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }) }")
+        c.until("document.querySelectorAll('#fNotes .f-note').length === 3", timeout=10000, what='the notes again')
     # an error takes the place of an information: still the same number shown, one of them is the error
     c.js("() => window.SogFrame.notify('Invented error', 'err', { key: 'inv-err' })")
     c.until("!!document.querySelector('#fNotes .f-note[data-kind=err]')", timeout=5000, what='the error is shown')
