@@ -39,11 +39,29 @@
     de: 'um',
     es: 'a las'
   };
+  // o.relative : un instant qui tombe le jour d'`o.now` (maintenant par défaut, jour de l'appareil) se dit « aujourd'hui à 12 h 10 » (today at, heute um, hoy a las), sans l'année sinon (« 09/11 à 07 h 05 ») :
+  // pour ce qui se lit dans la journée (la Recette, un état « vu ») ; une archive ou une version garde sa date entière
+  const TODAY = {
+    fr: 'aujourd’hui',
+    en: 'today',
+    de: 'heute',
+    es: 'hoy'
+  };
   day.moment = (v, t, o) => {
     const w = v && typeof v === 'object' && !(v instanceof Date),
-      d = w ? day(w ? v.date : '', t) : day.date(v, t, o),
-      h = w ? (v.time ? day.time(v.time, t) : '') : day.time(v, t);
-    return d && h ? `${d} ${AND[langOf(t)] || AND.fr} ${h}` : d;
+      lang = langOf(t),
+      word = AND[lang] || AND.fr;
+    if (o?.relative && !w) {
+      const at = v instanceof Date ? v : new Date(v),
+        n = new Date(o.now ?? Date.now()),
+        h = day.time(at, t);
+      if (!h) return '';
+      if (at.getFullYear() === n.getFullYear() && at.getMonth() === n.getMonth() && at.getDate() === n.getDate()) return `${TODAY[lang] || TODAY.fr} ${word} ${h}`;
+      return `${day.date(at, t, { short: true })} ${word} ${h}`;
+    }
+    const d = w ? day(v.date, t) : day.date(v, t, o),
+      h = w ? v.time ? day.time(v.time, t) : '' : day.time(v, t);
+    return d && h ? `${d} ${word} ${h}` : d;
   };
   window.FrameDayText = day;
 })();
