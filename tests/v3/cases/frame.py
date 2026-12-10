@@ -389,7 +389,7 @@ def a12(c):
     flat = c.js("[...document.querySelector('[data-card=\"identity\"]').parentElement.children].filter(k => k.dataset.card && k.dataset.card !== 'status').map(k => k.dataset.card)")
     c.eq(c.count('details.f-group'), 0, 'no groups at the Discovery level', what='groups at Discovery')
     c.ok(len([k for k in flat if not c.js("(k) => document.querySelector('[data-card=\"' + k + '\"]').hidden", k)]) <= 7, f'cards {flat}', 'seven visible cards at most at Discovery')
-    c.eq([k for k in flat if k in ('backup', 'offline', 'wx', 'lan', 'lnmperf', 'admin')], [], 'backup, offline data, weather key, computer access, Little Navmap start at Everyday', what='cards above Discovery')
+    c.eq([k for k in flat if k in ('offline', 'wx', 'lan', 'lnmperf', 'admin')], [], 'offline data, weather key, computer access, Little Navmap start at Everyday (the backup is offered to everyone who holds the only copy: SOG-0880, A483)', what='cards above Discovery')
     c.eq([k for k in flat if k in ('identity', 'access', 'usages', 'display', 'about')], ['identity', 'access', 'usages', 'display', 'about'], 'the Discovery cards in the order of the path', what='Discovery order')
     # rule 18 at the Full level: one card, one button per administrator page; the airline's thresholds file already holds a mode
     profiles = {'schema': 1, 'updated_at': '2026-10-23T18:00:00Z', 'by': 'maps', 'profiles': {'vfr': {'elements': {'zoom': {'vrp': [9.25, 24]}}}}}
@@ -17120,4 +17120,40 @@ def a479(c):
     c.ok('Developer' not in got['msg'], got, 'and never the word of GitLab', what='github no gitlab word')
     got = save('ok', 'acme/data', 'ghp_test')
     c.ok(got['saved'] and norm(tx(access_file, 'saveReadOnly', c.lang).split('{w}')[0][:30]) not in got['msg'], got, 'GitHub, a token that writes: nothing is added', what='github quiet')
+    c.check_errors()
+
+
+@case('A483', 'Settings › the Backup card: alone on the device (no exchange ticked) it is offered at EVERY level, Discovery included (the browser holds the ONLY copy); with an exchange ticked, at the Full level only; its sentence follows (SOG-0880)',
+      'A', langs4=True, designs=('standard',), screens=False, night=False, tags=('backup',),
+      rule="SOG-0880 (the ergonomist, 10 Dec 2026): without an exchange the browser keeps the only copy of the data, so the backup is offered at all levels; with an exchange the data are also in the repository, the backup is for the Full level. It was the reverse (alone, and from the Everyday level)")
+def a483(c):
+    def card(level, exchange):
+        docs = [['device/level.json', {'level': level}, 'cache']] + ([['device/usages.json', {'devices': True}, 'cache']] if exchange else [])
+        c.open('settings', docs=docs)
+        c.until("!!document.querySelector('[data-card=\"identity\"]') || !!document.querySelector('[data-card=\"status\"]')", timeout=20000, what=f'settings drawn (level {level})')
+        c.wait(400)
+        return c.js("() => { const k = document.querySelector('[data-card=\"backup\"]'); return k ? [true, (k.querySelector('p.f-muted')?.textContent || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim()] : [false, ''] }")
+    alone = {lv: card(lv, False) for lv in (1, 2, 3)}
+    c.eq([alone[lv][0] for lv in (1, 2, 3)], [True, True, True], 'alone: the card is there at Discovery, Everyday and Full', what='alone, levels 1-3')
+    c.eq(alone[1][1], norm(tx('frame/settings/settings.js', 'backupHint', c.lang)), 'alone: it says the file is the only copy', what='alone sentence')
+    shared = {lv: card(lv, True) for lv in (1, 2, 3)}
+    c.eq([shared[lv][0] for lv in (1, 2, 3)], [False, False, True], 'with an exchange: only at the Full level', what='exchange, levels 1-3')
+    c.eq(shared[3][1], norm(tx('frame/settings/settings.js', 'backupHintShared', c.lang)), 'with an exchange it does not say « the only copy »: the data are in the repository too', what='exchange sentence')
+    c.check_errors()
+
+
+@case('A484', '« Start again from scratch »: the question and the help name what stays — the pending sends, the PROFILE (trigram, access), the settings, the drafts and the documents — in the four languages (SOG-0880)',
+      'A', langs4=True, designs=('standard',), screens=False, night=False,
+      rule="SOG-0880 (the ergonomist's words, 10 Dec 2026): « … seront vidées puis relues. Vos envois en attente, votre profil (trigramme, accès), vos réglages, vos brouillons et vos documents restent. Continuer ? »; the help text follows. The profile is kept by the gesture (A186: the documents of the device stay)")
+def a484(c):
+    key = {'fr': 'profil (trigramme, accès)', 'en': 'profile (trigram, access)', 'de': 'Profil (Trigramm, Zugang)', 'es': 'perfil (trigrama, acceso)'}[c.lang]
+    docs = LEVEL3 + [['sia/base/index.json', {'zones': {}}, 'reference'], ['sia/base/fr.json', {'x': 1}, 'reference']]
+    c.open('settings', docs=docs)
+    c.until("!!document.querySelector('[data-card=\"reset\"]')", timeout=15000, what='the card')
+    c.js("document.querySelector('[data-group=device]').open = true")
+    c.ok(key in norm(c.text('[data-card="reset"] p.f-muted')), c.text('[data-card="reset"] p.f-muted'), f'the help names « {key} »')
+    c.tap('[data-card="reset"] [data-act=resetDevice]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=10000, what='the question')
+    ask = norm(c.text('.f-modal'))
+    c.ok(key in ask, ask, f'the question names « {key} »')
     c.check_errors()

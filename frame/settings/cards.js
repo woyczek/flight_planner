@@ -122,7 +122,7 @@
     return `<div class="f-card" data-card="reset"><h2>${esc(t(T.resetTitle))}</h2><p class="f-muted">${esc(t(T.resetHint))}</p><p class="f-msg" data-msg></p>
       <div class="f-row"><button type="button" data-act="resetDevice">${esc(t(T.resetBtn))}</button></div></div>`;
   };
-  /** Carte Sauvegarde (export / import des données de l'appareil) : sans échange coché, à partir du niveau Courant ; vide sinon. */
+  /** Carte Sauvegarde (export / import des données de l'appareil) — SOG-0880 : sans échange coché, à TOUS les niveaux (le navigateur tient la seule copie) ; avec un échange, au niveau Complet seulement (les données sont aussi dans le dépôt). */
   const backup = env => {
     const {
       t,
@@ -130,7 +130,7 @@
       lvl,
       focus
     } = env;
-    if (!exchange && (lvl > 1 || focus === 'backup')) return `<div class="f-card" data-card="backup"><h2>${esc(t(T.backup))}</h2><p class="f-muted">${esc(t(T.backupHint))}</p>
+    if (!exchange || lvl > 2 || focus === 'backup') return `<div class="f-card" data-card="backup"><h2>${esc(t(T.backup))}</h2><p class="f-muted">${esc(t(exchange ? T.backupHintShared : T.backupHint))}</p>
       <div class="f-row"><button type="button" class="primary" data-act="export">${esc(t(T.export))}</button><button type="button" data-act="import">${esc(t(T.import))}</button><button type="button" data-act="replace">${esc(t(T.replace))}</button><input type="file" accept="application/json,.json" data-file hidden></div></div>`;
     return '';
   };

@@ -30,8 +30,13 @@ diagnostic, admin); the split is a matter of size, not of behaviour, and a regen
   frame's.
 - **Seven cards at most, then groups** (ergonomics session, 28 Oct 2026; `frame/settings/groups.js`):
   - **Discovery** (level 1): no groups; seven cards at most, flat, in the order of the path: Identity, Access,
-    Synchronisation (when shown), Usages, Level, Design, About. Backup, Offline data, Weather key, Little Navmap sheets
-    and Computer access are not drawn at this level (they start at Everyday).
+    Synchronisation (when shown), Usages, Backup (only when no exchange is ticked, see below), Level, Design, About.
+    Offline data, Weather key, Little Navmap sheets and Computer access are not drawn at this level (they start at Everyday).
+  - **The Backup card** (SOG-0880, 10 Dec 2026): with no exchange ticked the browser holds the ONLY copy of the data, so the card
+    is offered at **every level, Discovery included**, and its sentence says so (`backupHint`); with an exchange ticked the data
+    are also in the repository, the card is offered at the **Full level only** (`backupHintShared`). It was the reverse. Case A483.
+  - **« Start again from scratch »** names what stays: the waiting sends, the **profile (trigram, access)**, the settings, the
+    drafts and the documents (`resetAsk0`, `resetAsk1`, `resetHint`, four languages; case A484).
   - **Everyday and Full** (SOG-0320, 13 Nov 2026; the mockup `maquette/reglages_usage.html`, validated by the user): ranged **by frequency of
     use**. ALWAYS VISIBLE, flat, after the status block: **Display** (ONE card of pills: usage level, appearance, tone; the previews behind a fold) and the device **airline** (Company; its sheet is one closed line). SOMETIMES, folded, each
     title with its frequency on the right: **Data** (Usages, Offline data, Little Navmap sheets; « une fois par mois »), **Synchronisation**
