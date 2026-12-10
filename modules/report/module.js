@@ -654,8 +654,8 @@ const STYLE = `
 [data-module="report"] .rp-code{text-transform:uppercase}
 [data-module="report"] .rp-airline{margin:-.2em 0 .6em;font-size:var(--sog-size-s)} /* la compagnie du compte rendu, sous le titre (SOG-0181) ; le jeton du cadre (G4) */
 [data-module="report"] .rp-copick select{margin-left:.4em;max-width:100%} /* le choix de la compagnie sur place (SOG-0181) */
-[data-module="report"] .rp-airline [data-crairline-change]{min-height:44px;padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-shadow:none;color:var(--sog-link);text-decoration:underline;font:inherit;cursor:pointer} /* « Changer » : un lien, pas un bouton plein, à côté d'une phrase */
-[data-module="report"] .rp-airline a{display:inline-flex;align-items:center;min-height:44px}
+[data-module="report"] .rp-airline [data-crairline-change]{min-height:var(--sog-touch);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-shadow:none;color:var(--sog-link);text-decoration:underline;font:inherit;cursor:pointer} /* « Changer » : un lien, pas un bouton plein, à côté d'une phrase */
+[data-module="report"] .rp-airline a{display:inline-flex;align-items:center;min-height:var(--sog-touch)}
 [data-module="report"] .rp-step[hidden]{display:none}
 [data-module="report"] .rp-headbtns{display:flex;flex-wrap:nowrap;gap:8px} /* « Nouveau CR » et « PDF / Imprimer » : deux gestes de même rang ne se séparent pas (SOG-0827) */
 @media (max-width: 760px){ /* au téléphone, le libellé sur sa ligne, les deux gestes dessous ; sur grand écran, une rangée comme avant */
