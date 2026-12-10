@@ -2013,7 +2013,9 @@ def f70(c):
     open_proc(c, aero_extra={'points': [{'id': 'NT102', 'lat': 46.8, 'lon': -1.35, 'type': 'RNAV'}, {'id': 'MEN01', 'lat': 44.2, 'lon': 3.6, 'type': 'RNAV'},
                                         {'id': 'MEN11', 'lat': 44.0, 'lon': 3.9, 'type': 'RNAV'}]})
     wait_rows(c, 'dep')
-    rt = f"document.querySelector('{FUEL} [data-k=rtext]').value"
+    # SOG-0874: after a click on the navigation the module is mounted one frame later (MOUNT_SETTLE_MS): the field is absent for a few polls, and a predicate that THROWS ends
+    # wait_for_function at once (reported as « never true ») — read it null-safe
+    rt = f"document.querySelector('{FUEL} [data-k=rtext]')?.value"
     pick_proc(c, 'p-dep-sid', 'LFRS.SID.NTS1A.RW03.NONE')
     # SOG-0089: NTS1A serves runway 03 only, which it sets; the chosen runway is written after its aerodrome
     c.until(f"{rt} === 'LFRS/03 NTS1A NT102 DCT LUGEN DCT NEPIX LFML'", timeout=8000,
@@ -2274,7 +2276,9 @@ def f77(c):
     c.open('fuel', docs=docs + proc_flight({'dep': {'rwy': '21'}, 'by': 'fuel', 'at': '2026-10-28T09:00:00Z'}), airfields=True)
     to_step(c, 1)
     wait_rows(c, 'dep')
-    rt = f"document.querySelector('{FUEL} [data-k=rtext]').value"
+    # SOG-0874: after a click on the navigation the module is mounted one frame later (MOUNT_SETTLE_MS): the field is absent for a few polls, and a predicate that THROWS ends
+    # wait_for_function at once (reported as « never true ») — read it null-safe
+    rt = f"document.querySelector('{FUEL} [data-k=rtext]')?.value"
     want = 'LFRS/21 LUGEN2B LUGEN DCT NEPIX LFML'   # SOG-0089: the chosen runway after its aerodrome
     for n in (1, 2):
         c.js("() => { location.hash = '#maps' }")
