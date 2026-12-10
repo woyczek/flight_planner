@@ -302,11 +302,11 @@ async function airlinesOf(v3) {
 // recherche qui prend la place, colonnes d'une ligne de vol (téléphone, puis écran large), détail sous sa ligne
 const STYLE = `
 [data-module="flightlog"] .f-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
-[data-module="flightlog"] .fl-chip{min-height:44px;border:1px solid var(--sog-accent);color:var(--sog-accent);background:transparent} /* filtres repris */
+[data-module="flightlog"] .fl-chip{min-height:var(--sog-touch);border:1px solid var(--sog-accent);color:var(--sog-accent);background:transparent} /* filtres repris */
 [data-module="flightlog"] .f-tools input[type=search]{flex:1;min-width:8em}
 [data-module="flightlog"] .f-list .f-item{grid-template-columns:5.5em minmax(0,1fr) auto}
 [data-module="flightlog"] .fl-mid{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-[data-module="flightlog"] .fl-co{display:block;color:var(--sog-muted);font-size:.9em;overflow:hidden;text-overflow:ellipsis} /* la compagnie du CR (SOG-0181) */
+[data-module="flightlog"] .fl-co{display:block;color:var(--sog-muted);font-size:var(--sog-size-s);overflow:hidden;text-overflow:ellipsis} /* la compagnie du CR (SOG-0181) */
 [data-module="flightlog"] .fl-detail{margin:0}
 [data-module="flightlog"] .f-dot{margin-right:6px}
 [data-module="flightlog"] .fl-now{display:flex;gap:10px;align-items:center;justify-content:space-between}
