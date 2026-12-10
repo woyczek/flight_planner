@@ -23,7 +23,7 @@
       'Informar de un problema o hacer una petición'
     ],
     reportShort: ['Signaler', 'Feedback', 'Melden', 'Informar'],
-    title: ['Feuille de route', 'Roadmap', 'Fahrplan', 'Hoja de ruta'],
+    title: FramePageWait.TITLES.roadmap, // la table du cadre (SOG-0893)
     updated: ['Mise à jour : {d}', 'Updated: {d}', 'Aktualisiert: {d}', 'Actualizado: {d}'],
     apps: ['Applications', 'Applications', 'Anwendungen', 'Aplicaciones'],
     lane: ['Voie', 'Lane', 'Bereich', 'Ámbito'],

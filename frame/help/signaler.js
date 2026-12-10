@@ -54,9 +54,7 @@
   let LAST_SIG = '', // la fiche ouverte en dernier : la liste y revient (focus sur sa ligne) au retour
     FROM_LIST = false; // la fiche a été ouverte depuis la liste : « ← Mes signalements » revient en arrière dans l'historique
   const T = {
-    title: ['Signaler un problème ou une demande', 'Report a problem or make a request', 'Ein Problem melden oder einen Wunsch äußern',
-      'Informar de un problema o hacer una petición'
-    ],
+    title: FramePageWait.TITLES.signaler, // la table du cadre (SOG-0893)
     leadPost: [
       'Sur votre poste, le signalement est écrit dans le fichier des signalements de la suite (organisation/SIGNALEMENTS.json) : l’ergonome le lit à son prochain tour et en fait une fiche.',
       'On your workstation the report is written to the suite’s reports file (organisation/SIGNALEMENTS.json): the ergonomist reads it next round and makes a card of it.',

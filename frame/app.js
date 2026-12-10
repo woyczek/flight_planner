@@ -3798,7 +3798,8 @@
     }
   }
   /** SOG-0892 : l'attente d'un module a une borne ; passée, la carte de SOG-0267 prend la vue et la réponse tardive n'écrit plus rien (navSeq a changé). */
-  const giveUp = (id, view) => void navSeq++ || loadFailed(view, id, new Error('timeout'), new URL(`modules/${id}/module.js`, ROOT).href);
+  const giveUp = (id, view, k = id === 'device' ? 'settings' : id) => void navSeq++ || loadFailed(view, k, new Error('timeout'), new URL(
+    LAZY[k] ? `frame/${LAZY[k][0]}` : `modules/${k}/module.js`, ROOT).href);
   async function loadFailed(box, id, e, href) {
     const at = location.hash;
     let answer = '';
@@ -3915,6 +3916,8 @@
   async function showDoc(id, box, query) {
     const tok = navSeq,
       at = location.hash;
+    FramePageWait.reset(box, id, t, () => giveUp(id,
+      box)); // SOG-0893 : jamais de vue vide — le titre, « Chargement… », la borne (route ou superposition)
     try {
       await need(id);
     } catch (e) {
@@ -5453,13 +5456,12 @@
   async function renderSettings(view) {
     const tok = navSeq,
       at = location.hash;
+    FramePageWait.reset(view, 'settings', t, () => giveUp('settings', view)); // SOG-0893
     try {
       await need('settings');
     } catch (e) {
-      return notify(t(T.loadErr, {
-        m: 'settings',
-        e: e.message || e
-      }), 'err');
+      return loadFailed(view, 'settings', e, new URL(`frame/${LAZY.settings[0]}`, ROOT)
+        .href); // la carte de SOG-0267, comme l'aide et la feuille de route (SOG-0893)
     }
     if (tok !== navSeq || location.hash !== at || !view.isConnected) return; // écran quitté pendant le chargement
     if (!window.SogSettings) return view.replaceChildren();

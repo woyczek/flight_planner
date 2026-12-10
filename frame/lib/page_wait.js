@@ -8,6 +8,18 @@
 (function() {
   'use strict';
   const LINE = ['Chargement…', 'Loading…', 'Wird geladen…', 'Cargando…'],
+    // SOG-0893 : les titres des écrans du cadre qui se chargent à la demande (Réglages, Aide, Feuille de route, Recette, Signaler) — LA table : leurs scripts la lisent pour leur propre titre,
+    // si bien que le titre posé pendant l'attente est celui que l'écran affiche une fois monté ; réglages et appareil sont le même écran
+    TITLES = {
+      settings: ['Réglages', 'Settings', 'Einstellungen', 'Ajustes'],
+      help: ['Aide', 'Help', 'Hilfe', 'Ayuda'],
+      roadmap: ['Feuille de route', 'Roadmap', 'Fahrplan', 'Hoja de ruta'],
+      recette: ['Recette', 'Acceptance', 'Abnahme', 'Recepción'],
+      signaler: ['Signaler un problème ou une demande', 'Report a problem or make a request',
+        'Ein Problem melden oder einen Wunsch äußern',
+        'Informar de un problema o hacer una petición'
+      ]
+    },
     DELAY = 300,
     PROBE = 4000; // la sonde d'une adresse (carte d'erreur de chargement) : une réponse qui ne vient pas n'attend pas plus
   let node = null,
@@ -27,6 +39,7 @@
   function reset(view, label, t, giveUp) {
     drop();
     view.replaceChildren();
+    if (typeof label === 'string') label = TITLES[label === 'device' ? 'settings' : label]; // un écran du cadre, par son identifiant
     if (!label) return;
     const mine = node = document.createElement('div');
     mine.className = 'f-wait';
@@ -59,6 +72,7 @@
   const api = {
     reset,
     LINE,
+    TITLES,
     DELAY,
     BOUND: 12000,
     /** Une lecture de l'adresse pour la carte d'erreur (sans cache), bornée : un réseau muet ne la fait pas attendre. */

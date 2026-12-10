@@ -17534,3 +17534,78 @@ def a490(c):
     c.eq(c.js("() => document.querySelectorAll('#fView [data-module]').length"), 1, 'one screen: the module', what='modules')
     c.errors[:] = [e for e in c.errors if 'atmosphere' not in e]   # the file held and let go: the browser may log its abort
     c.check_errors()
+
+
+# the screen of the frame is mounted: its box (the overlay over the module that is open) holds something besides the wait and the card
+_MOUNTED = "[...(document.querySelector('#fView .f-screen') || document.getElementById('fView')).children].some(x => !x.matches('.f-wait, [data-loadfail], [data-module], style'))"
+
+
+def _frame_screen_wait(c, script, hash_, titles, ready=None, direct=False):
+    """SOG-0893: a screen of the frame that loads on demand (its script held: answers neither yes nor no) never shows an empty view — its title at once (the one it shows once mounted,
+    read from the table of frame/lib/page_wait.js), the line « Chargement… » after 300 ms, then the bound and the card of SOG-0267 (one card, nothing of the wait under it), the late answer
+    shows no second screen, « Réessayer » loads the screen."""
+    held = []
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    c.context.route(re.compile(script), lambda r: held.append(r))   # the context: the service worker's own fetches are seen too (A158)
+    c.page.add_init_script("(() => { let v; Object.defineProperty(window, 'FramePageWait', { configurable: true, get: () => v, set: x => { v = x; x.BOUND = 1500 } }) })()")
+    if direct:   # the page opened ON the screen (no module mounted: the wait is in the view itself)
+        c.open(hash_[1:], wait=False)
+    else:
+        c.open('fuel', docs=LEVEL3, wait=False)
+        c.until('!!window.SogFrame', timeout=20000, what='the frame')
+        c.wait(1500)
+        c.js(f"() => {{ location.hash = '{hash_}' }}")
+    c.until("() => !!document.querySelector('#fView .f-wait h1')", timeout=15000, what='the title while the script loads (never an empty view)')
+    got = c.js("() => document.querySelector('#fView .f-wait h1').textContent.trim()")
+    c.eq(got, titles[i], 'the title is the one the screen shows once mounted', what='title')
+    c.until("() => !!document.querySelector('#fView [data-wait-line]')", timeout=5000, what='the line after 300 ms')
+    c.shot(f'SOG0893_{c.width}_{c.lang}_{hash_[1:]}_attente_titre_et_ligne{"_directe" if direct else ""}.png')
+    c.until("() => !!document.querySelector('#fView [data-loadfail]')", timeout=20000, what='the card of SOG-0267 after the bound')
+    c.eq(c.js("() => [document.querySelectorAll('#fView [data-loadfail]').length, document.querySelectorAll('#fView .f-wait, #fView [data-wait-line]').length]"), [1, 0], 'one card, nothing of the wait under it', what='screen')
+    c.context.unroute(re.compile(script))
+    for r in held:
+        try:
+            r.continue_()
+        except Exception:
+            pass
+    c.wait(2500)
+    c.eq(c.js("() => [document.querySelectorAll('#fView [data-loadfail]').length, " + _MOUNTED + "]"), [1, False], 'the late answer shows no second screen', what='late')
+    c.tap('#fView [data-retry]')
+    c.until("() => " + _MOUNTED + " && !document.querySelector('#fView [data-loadfail]')", timeout=30000, what='« Réessayer » loads the screen')
+    if ready != 'manual':   # the Help shows the manual's own heading (« Pilote — manuel »): its wait carries the name the frame gives the screen (« Aide »)
+        c.eq(c.js("() => [...document.querySelectorAll('#fView h1')].filter(h => !h.closest('[data-module], .f-wait')).pop()?.textContent.trim()"), titles[i], 'and the screen shows the same title', what='title mounted')
+    c.errors[:] = [e for e in c.errors if script.replace('\.', '.').strip('/').split('/')[-1] not in e]
+    c.check_errors()
+
+
+_SW_RULE = "SOG-0893 (the ergonomist, 10 Dec 2026: « jamais de vue vide » for every page; the Recette is the page the user opens most on a phone): the screens of the frame load their script on demand (need()) and the view stayed empty until it answered; route() now poses the wait with the title of FramePageWait.TITLES (the table the screens read for their own title), then the bound and the card of SOG-0267. No new word."
+
+
+@case('A491', 'Recette: while its script loads the view is never empty — « Recette » at once, « Chargement… » after 300 ms, then the bound and the card with « Réessayer » (SOG-0893)', 'A',
+      langs4=True, designs=('standard',), screens=True, phone=True, night=False, tags=('nav',), rule=_SW_RULE)
+def a491(c):
+    _frame_screen_wait(c, r'/frame/help/recette\.js', '#recette', ['Recette', 'Acceptance', 'Abnahme', 'Recepción'], '[data-summary]')
+
+
+@case('A492', 'Réglages: while its script loads the view is never empty — the title at once, « Chargement… » after 300 ms, then the bound and the card with « Réessayer » (SOG-0893)', 'A',
+      langs4=True, designs=('standard',), screens=True, phone=True, night=False, tags=('nav',), rule=_SW_RULE)
+def a492(c):
+    _frame_screen_wait(c, r'/frame/settings/settings\.js', '#settings', ['Réglages', 'Settings', 'Einstellungen', 'Ajustes'], '[data-card]')
+
+
+@case('A493', 'Aide: while its script loads the view is never empty — the title at once, « Chargement… » after 300 ms, then the bound and the card with « Réessayer » (SOG-0893)', 'A',
+      langs4=True, designs=('standard',), screens=True, phone=True, night=False, tags=('nav',), rule=_SW_RULE)
+def a493(c):
+    _frame_screen_wait(c, r'/frame/help/help\.js', '#help', ['Aide', 'Help', 'Hilfe', 'Ayuda'], 'manual')
+
+
+@case('A494', 'Feuille de route: while its script loads the view is never empty — the title at once, « Chargement… » after 300 ms, then the bound and the card with « Réessayer » (SOG-0893)', 'A',
+      langs4=True, designs=('standard',), screens=True, phone=True, night=False, tags=('nav',), rule=_SW_RULE)
+def a494(c):
+    _frame_screen_wait(c, r'/frame/help/roadmap\.js', '#roadmap', ['Feuille de route', 'Roadmap', 'Fahrplan', 'Hoja de ruta'], '[data-priorities], [data-col], .f-docbar')
+
+
+@case('A495', 'Recette opened ON its address (no module mounted, a phone that opens the page there): « Recette » at once, « Chargement… » after 300 ms, then the bound and the card with « Réessayer » (SOG-0893)', 'A',
+      langs4=True, designs=('standard',), screens=True, phone=True, night=False, tags=('nav',), rule=_SW_RULE)
+def a495(c):
+    _frame_screen_wait(c, r'/frame/help/recette\.js', '#recette', ['Recette', 'Acceptance', 'Abnahme', 'Recepción'], direct=True)
