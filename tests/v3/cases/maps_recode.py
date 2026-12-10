@@ -14748,3 +14748,57 @@ def _ground_flight_0857(lat0, lon0):
     f['route']['points'][0] = {'id': 'LFZZ', 'lat': lat0, 'lon': lon0}
     return f
 
+
+@case('D395', 'D349 (Essais, 10 Dec): a mount of the Map abandoned while it waits (the Map of the pane beside Fuel, left for the Map) '
+      'never goes on with the state of the next Map — after it wakes up, ONE tap on the follow line changes it ONCE', 'D',
+      tags=('maps',), designs=('standard',), phone=False, screens=False, langs4=False,
+      rule='D349 red at 1280 after b5b834d18 (Essais: 4 in 4 on 0e1ac6aba, 1 in 5 on 47e0ed862): « if (!S) return » let the abandoned '
+           'mount resume on the NEXT mount\'s state, so followStart ran twice on the new Map (two click listeners: one tap opened and closed '
+           'the line); each resumption now checks that S is still its own. The window is made, not raced: the base style of the pane\'s Map '
+           'is held until the Map is back; invented started flight')
+def d395(c):
+    hold, held = {'on': False}, []
+
+    def style(route):
+        if hold['on']:
+            held.append(route)
+        else:
+            route.fulfill(status=200, content_type='application/json', body=STUB_STYLE)
+    c.context.route(re.compile(r'^https://tiles\.openfreemap\.org/styles/'), style)
+    c.open('maps', docs=fdocs(_started()), flight=False)
+    c.ready('maps')
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-toggle]')", timeout=15000, what='the follow-up')
+    got = []
+    for i in range(2):
+        # 1. Fuel, the Map of the pane mounting: its base style held, so its mount waits
+        hold['on'] = True
+        c.js("() => { location.hash = '#fuel' }")
+        c.until("() => !!document.querySelector('.f-pane [data-module=maps]')", timeout=20000, what=f'{i + 1}: the Map of the pane')
+        for _ in range(100):
+            if held:
+                break
+            c.page.wait_for_timeout(100)
+        c.ok(bool(held), 'no request of the base style', f'{i + 1}: the mount of the pane\'s Map waits on its base style')
+        # 2. back on the Map, whose mount ends; 3. then the held request answered: the old mount wakes up
+        hold['on'] = False
+        c.js("() => { location.hash = '#maps' }")
+        c.until("() => !!document.querySelector('#fView > [data-module=maps] .mp-follow [data-follow-toggle]')", timeout=20000,
+                what=f'{i + 1}: the Map back, its follow-up')
+        c.wait(800)
+        while held:
+            held.pop().fulfill(status=200, content_type='application/json', body=STUB_STYLE)
+        c.wait(1200)
+        # 4. one tap: the state flips once, the line is rewritten once
+        c.js("""() => { const el = window.__mp.S.followEl; window.__n = 0; window.__o = new MutationObserver(ms => { for (const m of ms)
+          if (m.type === 'childList' && m.target === el) window.__n++ }); window.__o.observe(el, { childList: true }) }""")
+        was = c.js("() => window.__mp.S.followOpen")
+        c.tap('#fView > [data-module="maps"] .mp-follow [data-follow-toggle]')
+        c.wait(1000)
+        got.append([c.js("() => window.__mp.S.followOpen") == (not was), c.js("() => (window.__o.disconnect(), window.__n)")])
+        c.tap('#fView > [data-module="maps"] .mp-follow [data-follow-toggle]')
+        c.wait(600)
+    c.eq(got, [[True, 1]] * 2, 'after the abandoned mount wakes up, one tap changes the line once: the state flips and the line is rewritten '
+         'once (red before: [False, 2], the tap handled by two listeners)', what='[flipped, rewrites] per return')
+    c.eq(c.js("() => document.querySelectorAll('[data-module=maps]').length"), 1, 'one Map in the page', what='mounts')
+    c.check_errors()
