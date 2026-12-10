@@ -17783,6 +17783,8 @@ def a502(c):
     c.eq([btn(), c.js("document.querySelector('[data-card=\"sync\"] [data-act=sync]').disabled"), c.count('[data-card="sync"] [data-sync-enable]')], [S('sendAll'), False, 0], 'with the exchange: « Tout envoyer », on, and no link to enable', what='button A')
     c.eq(norm(c.text('[data-card="sync"] [data-sync-head]')), S('deviceWriteNone'), 'the device has nothing to write to the workstation: one sentence, not four zeros', what='head A')
     c.eq(labels(), S('lastWrite'), 'the table says the last WRITE to the workstation', what='label A')
+    c.eq(norm(c.text('[data-card="sync"] dl[data-sync] dd')), moment('2026-11-05T10:00:00Z'), 'the date of the table is written by the same function as the line of the repository: one form, the hour of the workstation, no « Z »', what='one date form')
+    c.ok('7 ' in c.text('[data-card="sync"] [data-sync-last]'), c.text('[data-card="sync"] [data-sync-last]'), 'a number and its name are one block: a non-breaking space, so that « 7 modifications » is never cut at the end of a line')
     shot('depot_avec_echange_en_retard')
     # ---- B: nothing waits and the last send is recent: « à jour », without alarm
     _sync_open(c, [], clean=True, extra=ID, status=_late_status(lastPush={'at': '2026-11-05T08:00:00Z', 'ok': True}, last={'at': '2026-11-05T08:00:00Z', 'ok': True, 'pushed': True}))
@@ -17819,7 +17821,7 @@ def a502(c):
     c.eq(c.attr('[data-card="sync"] [data-sync-enable]', 'href'), '#settings?card=usages', 'the link goes to the card of the usages', what='link H')
     c.eq(btn(), S('writeAll'), 'the button says what it does: it writes to the workstation, it sends nothing', what='button H')
     c.eq(norm(c.text('[data-card="sync"] [data-sync-hint]')), S('hintLocal'), 'and so does the sentence under it', what='hint H')
-    shot('depot_envoi_non_active')
+    shot('carte_envoi_non_active')
     # ---- I: no remote at all: no repository line, the button writes to the workstation, the head counts what waits to be written (non-zero counts only)
     _sync_open(c, [_sync_item('pilot/ABC/current_flight.json')], clean=True, extra=ID + NOEX, status=_late_status(remote='', upstream=''))
     c.until("document.querySelector('[data-card=\"sync\"] [data-sync-head]').textContent.includes('1')", timeout=15000, what='head I')
@@ -17877,7 +17879,9 @@ def a503(c):
     c.eq(c.count('.f-note'), 1, 'one notification', what='one note')
     c.eq(norm(c.js("document.querySelector('.f-note > span').textContent")), sentence, 'the notification says the same sentence', what='note text')
     c.ok(c.count('.f-note button') >= 1, c.count('.f-note button'), 'with a way to the Synchronisation card (an action stays until the click)')
-    c.shot(f'A503_{c.width}_{c.lang}_signal_envoi_en_retard.png')
+    lines = lambda: c.js("() => { const s = document.querySelector('.f-note > span'); return Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight)) }")
+    c.ok(lines() <= 3 and '7 ' in c.js("document.querySelector('.f-note > span').textContent"), lines(), 'the notification holds in three lines at most (the button says « Synchronisation » already) and « 7 modifications » is one block')
+    c.shot(f'A503_{c.width}_{c.lang}_notification_envoi_en_retard.png')
     # the same page, nothing waiting any more: the signal goes out by itself with the next reading
     st['sync'] = _late_status(lastPush={'at': '2026-11-05T09:30:00Z', 'ok': True}, last={'at': '2026-11-05T09:30:00Z', 'ok': True, 'pushed': True})
     c.js("() => window.FrameData.askState()")   # the reading the frame makes at load, every minute and after a pass
@@ -17888,5 +17892,6 @@ def a503(c):
     c.until("!!document.querySelector('#fSync[data-state=pending]') && !!document.querySelector('.f-note')", timeout=40000, what='the signal and the notification, exchange off')
     never = norm(L('neverMany').replace('{n}', '7'))
     c.eq([norm(c.js("document.querySelector('#fSync').getAttribute('aria-label')")), norm(c.js("document.querySelector('.f-note > span').textContent")), c.count('.f-note')], [never, never, 1], 'sending is not on: the button and the one notification say the changes were never sent', what='never sent')
-    c.shot(f'A503_{c.width}_{c.lang}_signal_envoi_non_active.png')
+    c.ok(lines() <= 3, lines(), 'this notification holds in three lines at most too')
+    c.shot(f'A503_{c.width}_{c.lang}_notification_envoi_non_active.png')
     c.check_errors()

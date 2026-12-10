@@ -231,7 +231,9 @@
       const lb = window.SogSyncSummary?.labels(env, s.late),
         err = s.lastError || s.exchangeError; // un échange avec le dépôt qui a échoué se dit tout de suite ici (SOG-0911)
       const html = [
-        [lb ? lb.last : T.lastWrite, s.lastSync ? c.time.fmtDateZ(s.lastSync) : t(T.never)],
+        [lb ? lb.last : T.lastWrite, s.lastSync ? window.FrameDayText.moment(s.lastSync, t, {
+          glue: true
+        }) : t(T.never)],
         [T.network, t(s.online === false ? T.offline : T.online)],
         ...(err ? [
           [T.lastError, c.errText ? c.errText(err) : err]

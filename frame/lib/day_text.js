@@ -1,7 +1,7 @@
 // V3 frame/lib (propriétaire : frame) — la date et l'heure dites dans l'écriture de la langue, jamais en ISO ni en forme de machine à l'écran.
 //   FrameDayText(v, t)       : une date AAAA-MM-JJ → 02/12/2026 (fr, en, es), 02.12.2026 (de) ; sans fuseau ni Intl (la date est celle du texte, pas celle de l'appareil) ;
 //                              une valeur qui n'a pas cette forme est rendue telle quelle.
-//   FrameDayText.date(v, t, { short }) : le jour d'un instant à l'heure de l'appareil, écrit comme day ; FrameDayText.moment(v, t, { short }) : une date suivie d'une heure, avec le mot de la langue (voir plus bas).
+//   FrameDayText.date(v, t, { short }) : le jour d'un instant à l'heure de l'appareil, écrit comme day ; FrameDayText.moment(v, t, { short, glue }) : une date suivie d'une heure, avec le mot de la langue (voir plus bas) ; glue : l'heure française dite avec des espaces insécables (« 11 h 00 » ne se coupe pas en fin de ligne).
 //   FrameDayText.time(v, t)  : un instant (Date, millisecondes ou texte ISO) à l'heure de l'APPAREIL, ou une heure du mur « 10:00 » (l'heure du commit de la version) telle quelle, à la minute : « 05 h 57 » en français (deux chiffres, comme les archives
 //                              et la Recette), « 05:57 » ailleurs ; jamais de secondes ; '' si l'instant est illisible.
 // Script classique (window.FrameDayText), chargé avant app.js ; la langue vient du `t` de l'appelant (t(['fr','en','de','es']) rend celle de l'écran), la langue du document à défaut.
@@ -14,14 +14,14 @@
     if (!m) return String(v ?? '');
     return langOf(t) === 'de' ? `${m[3]}.${m[2]}.${m[1]}` : `${m[3]}/${m[2]}/${m[1]}`;
   };
-  day.time = (v, t) => {
+  day.time = (v, t, o) => {
     const w = /^(\d{2}):(\d{2})$/.exec(typeof v === 'string' ? v :
         ''), // « 10:00 » : une heure du mur (l'heure du commit de la version), pas un instant : dite telle quelle
       d = w ? null : v instanceof Date ? v : new Date(v);
     if (d && Number.isNaN(d.getTime())) return '';
     const h = w ? w[1] : two(d.getHours()),
       m = w ? w[2] : two(d.getMinutes());
-    return langOf(t) === 'fr' ? `${h} h ${m}` : `${h}:${m}`;
+    return langOf(t) === 'fr' ? (o?.glue ? `${h} h ${m}` : `${h} h ${m}`) : `${h}:${m}`;
   };
   // le jour d'un instant, à l'heure de l'APPAREIL ; short : sans l'année (« 14/11 », « 14.11. »)
   day.date = (v, t, o) => {
@@ -60,7 +60,7 @@
       return `${day.date(at, t, { short: true })} ${word} ${h}`;
     }
     const d = w ? day(v.date, t) : day.date(v, t, o),
-      h = w ? v.time ? day.time(v.time, t) : '' : day.time(v, t);
+      h = w ? v.time ? day.time(v.time, t, o) : '' : day.time(v, t, o);
     return d && h ? `${d} ${word} ${h}` : d;
   };
   window.FrameDayText = day;
