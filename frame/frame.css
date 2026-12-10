@@ -2851,3 +2851,50 @@ html.f-limited .f-view {
 .f-entry+.f-entry {
   margin-top: 6px
 }
+/* Recette (SOG-0699, Q-0219) : « Abandonner ce test » est un symbole « × » en haut à droite de la fiche, sur la ligne du titre (44 px au doigt, 24 px à la souris) ;
+   « Rétablir » finit la ligne « Abandonné … » d'un test abandonné */
+.f-rc-item {
+  position: relative
+}
+.f-rc-drop {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--sog-muted)
+}
+.f-rc-drop+p {
+  padding-right: 28px
+}
+@media (pointer: coarse) {
+  .f-rc-drop {
+    width: 44px;
+    height: 44px
+  }
+  .f-rc-drop+p {
+    padding-right: 44px
+  }
+}
+.f-rc-line {
+  display: flex;
+  align-items: center;
+  gap: 8px
+}
+.f-rc-line>p {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0
+}
+.f-rc-line>button {
+  flex: none;
+  padding-inline: 10px
+}
