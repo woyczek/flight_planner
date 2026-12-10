@@ -1198,6 +1198,18 @@ About thirty `<details><summary>` were written by hand (Data, Settings, Fuel, Re
 
 Migrating a builder changes nothing of what it draws: the bench proves `fold()` equal to the original text of four builders (Data cycle, packs, recette, tokens); a migrating file keeps its class and its own `data-` attribute (`attrs`), and gains `data-fold` only when it passes a key. What stays with the caller: what an opening does (read a file, start a map), in its `set`. Owners migrate one at a time: Data and Settings first, Fuel last; the missions registry is NOT migrated (it becomes a table, SOG-0498).
 
+## 12f2. The CSV reader (`frame/lib/csv.js`, SOG-0521 (2))
+
+ONE reader of text files with columns for the modules (the journals of the Fuel Phase Monitor today; the fuel measures to come). Pure JavaScript, the text is untrusted input: bounded, a clean error at the first overrun. A module that reads a CSV calls it and only checks its own schema; it does not write its own quote / line-break / cell machine.
+
+| Function | Gives |
+|---|---|
+| `parseCsv(text, { maxText, maxRows, maxCols, delimiters, delimiter })` | `{ records, delimiter }`: the records (arrays of strings, the header is the first one, blank rows dropped). The separator is detected on the first line, outside quotes, among `delimiters` (comma, tab, semicolon; the most frequent wins, the comma on a tie); `delimiter` forces it. BOM removed; LF, CR LF or CR alone; `""` in a quoted cell; a line break in quotes stays in the cell. Bounds: `maxText` 64 MB, `maxRows` 500 000, `maxCols` 200 (the first line). Throws an `Error` whose `.code` is `too-large`, `too-long`, `too-many-columns`, `unclosed-quote` or `empty`. |
+| `readTextFile(file, { max })` | the text of a chosen `File`; `max` bytes (64 MB) for the file AND for the decompressed text of a `.gz` (`DecompressionStream`), measured while it decompresses; throws `too-large`, `gzip-unsupported` or `not-a-file`. |
+| `LIMITS` | `{ maxText, maxRows, maxCols }`, the default bounds. |
+
+Used by `modules/stats/phases.js` (`parseWindows`) and `journals.js` (`journalText`). The V2 landing dashboard keeps its own `parseCSV` (archived page, not touched); the bench reads it live to show where the two differ (a CR-only file, a BOM, a tab file, an open quote).
+
 ## 12g. Precision landings (`frame/lib/precision.js`, SOG-0516)
 
 SOG-0507 put the tiers of a precision landing (excellent ≤ 0.05 NM, parfait ≤ 0.1, réussi ≤ 0.2, partiel ≤ 0.5) in `modules/missions/drawers.js`. The mission report must pre-fill `results.precisionLandings` with the landings OF THE PILOT, and a module never imports another module: the pure judgement lives here, owned by Assignment. Pure at import (no page, no storage, no network); it imports only `crossing.js` and `untrusted.js`; no `window.SogFrame.*` (a module imports it itself).

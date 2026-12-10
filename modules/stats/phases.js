@@ -4,7 +4,8 @@
 // module du simulateur a écrite, jamais redevinée ici.
 //
 // API :
-//   parseWindows(text) → { rows, skipped, header } : les fenêtres d'un CSV (virgule, tabulation ou point-virgule ; guillemets) ;
+//   parseWindows(text) → { rows, skipped, header } : les fenêtres d'un CSV, lu par le lecteur commun frame/lib/csv.js (SOG-0521 (2) :
+//     séparateur détecté, BOM, guillemets, bornes) ; ici seulement le schéma du journal ;
 //     lève une erreur pour un fichier qui n'est pas un journal reconnu (colonnes phase, flight_id, et mean_fuel_flow_kg_h ou
 //     fuel_kg). Le texte est une entrée non fiable : 64 Mo et 500 000 lignes au plus, 200 colonnes au plus.
 //   eligible(r) → vrai pour une fenêtre de croisière exploitable : schéma 0.4, durée > 0, débit total > 0 couvert à 99,9 %,
@@ -28,9 +29,16 @@
 //     altitude seulement (les lignes de rpmFuelCurve de même altFt), interpolée sur le régime quand deux lignes l'encadrent ;
 //     sheetKgH null sinon (rien à comparer : la ligne est une proposition neuve). toKg(valeur, fiche) ramène l'unité de la fiche.
 
-const MAX_TEXT = 64 * 1024 * 1024,
-  MAX_ROWS = 500000,
-  MAX_COLS = 200;
+import {
+  LIMITS,
+  parseCsv
+} from '../../frame/lib/csv.js';
+
+const {
+  maxText: MAX_TEXT,
+  maxRows: MAX_ROWS,
+  maxCols: MAX_COLS
+} = LIMITS;
 const num = v => v === undefined || v === null || String(v).trim() === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null;
 const duration = r => num(r.duration_sec) ?? (num(r.duration_min) ?? 0) * 60;
 const flightKey = r => [r.aircraft_icao, r.aircraft_file, r.registration, r.flight_id].join('|');
@@ -48,41 +56,14 @@ function engineValues(r, metric) {
 
 /** Les fenêtres d'un journal CSV (voir l'en-tête). */
 export function parseWindows(text) {
-  text = String(text ?? '');
-  if (text.length > MAX_TEXT) throw Error('journal too large');
-  text = text.replace(/^﻿/, '');
-  const first = text.split(/\r?\n/, 1)[0] || '',
-    delimiter = first.includes(',') ? ',' : first.includes('\t') ? '\t' : ';',
-    records = [];
-  let record = [],
-    cell = '',
-    quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"' && quoted && text[i + 1] === '"') {
-      cell += '"';
-      i++;
-    } else if (c === '"') quoted = !quoted;
-    else if (c === delimiter && !quoted) {
-      record.push(cell);
-      cell = '';
-    } else if ((c === '\n' || c === '\r') && !quoted) {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      record.push(cell);
-      if (record.some(x => x.trim() !== '')) records.push(record);
-      if (records.length > MAX_ROWS) throw Error('journal too long');
-      record = [];
-      cell = '';
-    } else cell += c;
-  }
-  if (quoted) throw Error('unclosed quote: the file is incomplete');
-  if (cell !== '' || record.length) {
-    record.push(cell);
-    if (record.some(x => x.trim() !== '')) records.push(record);
-  }
-  if (!records.length) throw Error('empty file');
+  const {
+    records
+  } = parseCsv(text, {
+    maxText: MAX_TEXT,
+    maxRows: MAX_ROWS,
+    maxCols: MAX_COLS
+  });
   const header = records.shift().map(x => x.trim());
-  if (header.length > MAX_COLS) throw Error('too many columns');
   if (!header.includes('phase') || !header.includes('flight_id') || (!header.includes('mean_fuel_flow_kg_h') && !header.includes(
       'fuel_kg'))) throw Error('not a Fuel Phase Monitor journal');
   if (new Set(header).size !== header.length) throw Error('duplicate column names');

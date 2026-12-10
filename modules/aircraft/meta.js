@@ -13,7 +13,7 @@ export const meta = {
     '../../frame/lib/suggest_list.js', '../../frame/lib/ad_field.js', '../../frame/lib/adnames.js',
     '../../frame/lib/text.js', // SOG-0490 : la base d'un appareil
     '../../frame/lib/clipboard.js',
-    '../../frame/lib/dom.js', '../../frame/lib/fuel_units.js', '../stats/phases.js', '../stats/journals.js',
+    '../../frame/lib/dom.js', '../../frame/lib/fuel_units.js', '../stats/phases.js', '../stats/journals.js', '../../frame/lib/csv.js',
     '../../frame/lib/mission_categories.js', '../../frame/lib/airline.js'
   ],
   // titre lisible d'un document en attente de synchronisation (la carte Synchronisation des Réglages, Simplification 1er nov. 2026) :

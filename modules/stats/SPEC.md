@@ -8,7 +8,7 @@ Pure computations on the measurements of the simulator, for the statistics of V3
 
 - **Input**: the CSV journals of the Fuel Phase Monitor (`FuelPhaseMonitor*.csv`, one 15 s window per row, schema 0.4: phase,
   duration, total and per-engine fuel flow, coverage, pressure altitude, IAS, TAS, vertical speed, engine rpm, quality flags), read
-  as untrusted input (64 MB, 500 000 rows, 200 columns at most). The phase is the one the simulator module wrote, never guessed.
+  as untrusted input (64 MB, 500 000 rows, 200 columns at most), read by the common CSV reader of the frame (`frame/lib/csv.js`, SOG-0521 (2)): separator detected, BOM, quotes, bounds; `parseWindows` only adds the schema of the journal. The phase is the one the simulator module wrote, never guessed.
   Ported from the FuelDashboard (`FuelDashboard/index.html`: `parseCSV`, `eligible`, the weighted median); the dashboard's merging
   of neighbouring rpm groups is not ported (step 2, with the screen).
 - **Eligible window**: CRUISE, schema 0.4, flow covered at 99.9 %, every engine's flow known, pressure altitude known, IAS ≥ 40 kt,
@@ -33,7 +33,7 @@ Pure computations on the measurements of the simulator, for the statistics of V3
   windows, total fuel (sum of `fuel_kg`), time (sum of the durations), per phase the time and the fuel, the cruise's rpm, pressure
   altitude and flow (weighted medians of its eligible windows), the first and last positions; bounded (200 flights, texts cut,
   positions checked); newest first (F98).
-- **Reading the journals** (`journals.js`): a chosen file (`.csv`, `.csv.gz` decompressed in the page, 64 MB at most) and the
+- **Reading the journals** (`journals.js`): a chosen file (`.csv`, `.csv.gz` decompressed in the page, 64 MB at most, once decompressed too: the common `readTextFile`) and the
   launcher's job `stats/output` (`status`, `read`), shared by Maintenance › Appareils and the report; nothing kept.
 
 ## 2. To come

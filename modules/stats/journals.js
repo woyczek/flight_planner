@@ -4,20 +4,19 @@
 // (« Mesures »). Rien n'est gardé ni envoyé : le texte passe à phases.js et s'oublie.
 //
 // API :
-//   journalText(file) → Promise<string> : le texte d'un fichier choisi ; 64 Mo au plus ; .gz par DecompressionStream.
+//   journalText(file) → Promise<string> : le texte d'un fichier choisi ; 64 Mo au plus (aussi une fois décompressé) ; .gz par
+//     DecompressionStream ; c'est `readTextFile` de frame/lib/csv.js, le lecteur commun.
 //   outputJob(launcher, args) → Promise<object | null> : le résultat du travail stats/output ({ ok, … }), null sans lanceur ou sans
 //     réponse ; args : { action: 'status' } | { action: 'read', name } | { action: 'set', folder } | { action: 'clear' }.
 //   outputFiles(result) → [{ name, size, mtime }] : la liste d'un `status`, bornée (200, noms sûrs).
 
-const MAX = 64 * 1024 * 1024;
+import {
+  readTextFile
+} from '../../frame/lib/csv.js';
 
-/** Le texte d'un journal choisi (voir l'en-tête). */
-export async function journalText(f) {
-  if (!f || f.size > MAX) throw Error('too large');
-  if (!/\.gz$/i.test(f.name || '')) return f.text();
-  if (typeof DecompressionStream !== 'function') throw Error('gzip unsupported');
-  return new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text();
-}
+/** Le texte d'un journal choisi (voir l'en-tête) : le lecteur de fichier commun (frame/lib/csv.js, SOG-0521 (2)), 64 Mo au plus,
+ *  y compris une fois décompressé. */
+export const journalText = f => readTextFile(f);
 
 /** Un appel du travail stats/output du lanceur (voir l'en-tête). */
 export async function outputJob(launcher, args) {

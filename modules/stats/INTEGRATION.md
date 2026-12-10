@@ -15,7 +15,7 @@ No `module.js`, no screen, no mount by the frame: the module is a library for th
 
 ## 2. Contract
 
-- **Input is untrusted**: `parseWindows` reads a text (a CSV of the Fuel Phase Monitor, schema 0.4) bounded to 64 MB,
+- **Input is untrusted**: `parseWindows` reads a text (a CSV of the Fuel Phase Monitor, schema 0.4, through `frame/lib/csv.js`) bounded to 64 MB,
   500 000 rows and 200 columns; a text that is not such a journal is refused with an error (an English message); the
   caller names the file and that message in a notification (« FuelPhaseMonitor_x.csv : not a Fuel Phase Monitor journal »)
   and goes on with the other files.
