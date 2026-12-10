@@ -17157,3 +17157,115 @@ def a484(c):
     ask = norm(c.text('.f-modal'))
     c.ok(key in ask, ask, f'the question names « {key} »')
     c.check_errors()
+
+
+def fake_github_rw(context, files):
+    """A GitHub API for `sog/data` that READS and WRITES (blobs, trees, commits, the ref): `files` is { path: json text } of the first commit; the
+    pushes are HELD while state['hold'] is true (then served by `release()`); state['files'] is the last tree, state['pushed'] the paths received."""
+    import re
+    st = {'hold': False, 'held': [], 'files': dict(files), 'pushed': [], 'head': 'c' * 40, 'n': 0, 'trees': {}, 'commits': {}}
+    sha = lambda p, t: format(abs(hash((p, t))) % (16 ** 40), '040x')
+    st['trees']['t' * 40] = dict(st['files'])
+    st['commits'][st['head']] = 't' * 40
+
+    def serve(route):
+        req = route.request
+        u = req.url.split('?')[0]
+        ok = lambda body, ct='application/json': route.fulfill(status=200, content_type=ct, body=body)
+        if req.method == 'GET':
+            if u.endswith('/git/ref/heads/main'):
+                return ok(json.dumps({'object': {'sha': st['head']}}))
+            m = re.search(r'/git/commits/(\w+)$', u)
+            if m and m.group(1) in st['commits']:
+                return ok(json.dumps({'tree': {'sha': st['commits'][m.group(1)]}}))
+            m = re.search(r'/git/trees/(\w+)$', u)
+            if m and m.group(1) in st['trees']:
+                return ok(json.dumps({'truncated': False, 'tree': [{'path': p, 'type': 'blob', 'sha': sha(p, t)} for p, t in st['trees'][m.group(1)].items()]}))
+            m = re.search(r'/git/blobs/(\w+)$', u)
+            if m:
+                for t in st['trees'].values():
+                    for p, x in t.items():
+                        if sha(p, x) == m.group(1):
+                            return ok(x, 'text/plain')
+        if req.method == 'POST' and u.endswith('/git/trees'):
+            body = json.loads(req.post_data)
+            tree = dict(st['trees'][body['base_tree']])
+            for e in body['tree']:
+                st['pushed'].append(e['path'])
+                if e.get('sha', 1) is None:
+                    tree.pop(e['path'], None)
+                else:
+                    tree[e['path']] = e['content']
+            st['n'] += 1
+            k = f'{st["n"]:040x}'
+            st['trees'][k] = tree
+            return ok(json.dumps({'sha': k}))
+        if req.method == 'POST' and u.endswith('/git/commits'):
+            body = json.loads(req.post_data)
+            st['n'] += 1
+            k = f'{st["n"] + 1000:040x}'
+            st['commits'][k] = body['tree']
+            return ok(json.dumps({'sha': k}))
+        if req.method == 'PATCH' and '/git/refs/heads/' in u:
+            st['head'] = json.loads(req.post_data)['sha']
+            st['files'] = st['trees'][st['commits'][st['head']]]
+            return ok('{}')
+        return route.fulfill(status=404, content_type='application/json', body='{"message":"Not Found"}')
+
+    def handler(route):
+        if st['hold'] and route.request.method != 'GET':
+            st['held'].append(route)
+        else:
+            serve(route)
+
+    def release():
+        st['hold'] = False
+        held, st['held'] = st['held'], []
+        for r in held:
+            serve(r)
+
+    context.route(re.compile(r'^https://api\.github\.com/repos/%s/' % REPO), handler)
+    return st, release
+
+
+@case('A485', '« Start again from scratch » keeps what its sentence promises, PROVED on what stays: the profile (trigram, access), the waiting send (it goes first), the settings, one draft and the documents — and the repository copies are gone (SOG-0880)',
+      'A', designs=('standard',), screens=False, night=False,
+      rule="SOG-0880 (the ergonomist, 10 Dec 2026): « restent » is proved on what remains, not on the words (A484): a trigram, an access (repository, branch, token), ONE waiting send and ONE draft are laid down; after the gesture the four are still there, the settings and the documents too, and the copies of the repository are gone. A fake GitHub that reads and writes serves the first launch and takes the waiting send")
+def a485(c):
+    from lib import aero_docs
+    aero = aero_docs()
+    refs = [[p, v, 'reference'] for p, v, _ in aero[:3]]
+    draft = {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': 'Brouillon à garder', 'text': 'Une phrase tapée avant le geste.'}}
+    docs = LEVEL3 + [['device/usages.json', {'devices': True}, 'cache'], ['device/signaler.json', draft, 'cache']] + refs
+    c.context.add_init_script(GITHUB_SET)
+    st, release = fake_github_rw(c.context, {p: json.dumps(v) for p, v, _ in refs})
+    c.open('settings', docs=docs, flight=True)
+    c.until("!!document.querySelector('[data-card=\"reset\"]')", timeout=20000, what='the card')
+    c.js("document.querySelector('[data-group=device]').open = true")
+    c.wait(1500)
+    # the four laid down: a trigram (identity), an access (GITHUB_SET), ONE waiting send (held at the server), ONE draft (device/signaler.json)
+    st['hold'] = True
+    c.js("() => FrameData.adapter({ id: 'a485', writes: ['pilot/'] }).put('pilot/ABC/a485_waiting.json', { note: 'envoi en attente', updated_at: new Date().toISOString() })")
+    c.until("FrameData.status().then(s => (s.pending || 0) + (s.held || 0) > 0)", timeout=10000, what='one send is waiting')
+    before = c.js("""async () => { const c = FrameData.github.config(); return { trigram: (await FrameData.adapter({ id: 'a485r', reads: ['device/'] }).get('device/identity.json'))?.trigram || null, repo: c?.repo, branch: c?.branch, token: !!c?.token } }""")
+    c.eq((before['trigram'], before['repo'], before['branch'], before['token']), ('ABC', REPO, 'main', True), 'before: a trigram and an access are laid down', what='profile before')
+    c.tap('[data-card="reset"] [data-act=resetDevice]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=10000, what='the question')
+    c.ok(c.js("FrameData.status().then(s => (s.pending || 0) + (s.held || 0) > 0)"), norm(c.text('.f-modal')), 'at the question the waiting send is still waiting')
+    release()
+    c.tap('.f-modal [data-ok]')
+    c.until("document.querySelector('[data-card=\"reset\"] [data-msg]')?.textContent.trim() !== ''", timeout=20000, what='the end is said')
+    msg = c.js("() => document.querySelector('[data-card=\"reset\"] [data-msg]')?.dataset.kind || ''")
+    c.eq(msg, 'ok', 'the gesture ends well', what='reset kind')
+    after = c.js("""async () => { const c = FrameData.github.config(), list = await FrameData.cached('');
+      return { trigram: (await FrameData.adapter({ id: 'a485r', reads: ['device/'] }).get('device/identity.json'))?.trigram || null, repo: c?.repo, branch: c?.branch, token: !!c?.token,
+        refs: list.filter(d => d.policy === 'reference').length, paths: list.map(d => d.path) } }""")
+    c.eq((after['trigram'], after['repo'], after['branch'], after['token']), ('ABC', REPO, 'main', True), 'after: the profile stays (trigram, repository, branch, token present)', what='profile after')
+    c.eq(after['refs'], 0, 'the copies of the repository are gone', what='reference copies')
+    c.ok('pilot/ABC/a485_waiting.json' in st['pushed'] and 'pilot/ABC/a485_waiting.json' in st['files'], f"{st['pushed']}", 'the waiting send went FIRST: the repository has it')
+    c.ok(c.js("FrameData.status().then(s => (s.pending || 0) + (s.held || 0) === 0)"), '', 'nothing is left waiting')
+    c.eq(c.doc('device/signaler.json')['draft']['title'], 'Brouillon à garder', 'the draft stays', what='draft')
+    c.eq(c.doc('device/usages.json'), {'devices': True}, 'the settings stay', what='settings')
+    c.eq(c.doc('device/level.json'), {'level': 3}, 'the level stays', what='level')
+    c.ok('pilot/ABC/current_flight.json' in after['paths'] or c.doc('pilot/ABC/current_flight.json') is not None, after['paths'], 'the documents stay (the current flight)')
+    c.check_errors()
