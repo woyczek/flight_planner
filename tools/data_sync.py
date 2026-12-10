@@ -471,28 +471,61 @@ def status(data, fetch=False):
 
 def last_sync(data):
     """Résultat du dernier passage de synchronisation de ce poste (data/local/sync.json) ; None s'il n'y en a pas."""
+    return _read_local(data, 'sync.json', LOCAL_JSON_MAX)
+
+
+LAST_PUSH = 'last_push.json'
+LOCAL_JSON_MAX = 1 << 20  # sync.json : listes de fiches en conflit ou refusées comprises
+LAST_PUSH_MAX = 4096
+AT_RE = re.compile('[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z')
+
+
+def _read_local(data, name, limit):
+    """Un fichier de data/local/ lu comme NON FIABLE (une fusion peut en apporter un suivi et forgé : taille bornée, profondeur,
+    lien, NaN : tools/safe_json.py) ; un objet, ou None quoi qu'il arrive (SOG-0911)."""
     try:
-        return json.load(open(os.path.join(data, 'local', 'sync.json'), encoding='utf-8'))
-    except (OSError, ValueError):
+        import safe_json
+        doc, why = safe_json.read(os.path.join(data, 'local', name), limit, encoding='utf-8')
+    except Exception:
         return None
+    return doc if not why and isinstance(doc, dict) else None
 
 
-LAST_PUSH = ('local', 'last_push.json')
+def _write_local(data, name, doc, **dump):
+    """Un fichier de data/local/ écrit sans jamais suivre un lien : le temporaire voisin est retiré d'abord (un lien déposé à sa
+    place), ouvert en création exclusive ('x'), puis posé par os.replace (qui remplace le lien lui-même, jamais sa cible)."""
+    folder = os.path.join(data, 'local')
+    os.makedirs(folder, exist_ok=True)  # local/ : propre au poste, ignoré par git
+    path = os.path.join(folder, name)
+    tmp = path + '.tmp'
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
+    try:
+        with open(tmp, 'xb') as f:
+            f.write(json.dumps(doc, ensure_ascii=False, **dump).encode('utf-8'))
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def _read_last_push(data):
-    try:
-        got = json.load(open(os.path.join(data, *LAST_PUSH), encoding='utf-8'))
-    except (OSError, ValueError):
+    """last_push.json : { at (date UTC exacte ou None), ok (booléen ou None) } ; None sans fichier lisible. Un champ qui n'a pas
+    la forme attendue est inconnu, jamais repris tel quel (SOG-0911)."""
+    got = _read_local(data, LAST_PUSH, LAST_PUSH_MAX)
+    if got is None:
         return None
-    return got if isinstance(got, dict) else None
+    at, ok = got.get('at'), got.get('ok')
+    return {'at': at if isinstance(at, str) and AT_RE.fullmatch(at) else None, 'ok': ok if isinstance(ok, bool) else None}
 
 
 def _write_last_push(data, at, ok):
-    path = os.path.join(data, *LAST_PUSH)
-    os.makedirs(os.path.dirname(path), exist_ok=True)  # local/ : propre au poste, ignoré par git
-    with open(path, 'w', encoding='utf-8', newline='\n') as f:
-        json.dump({'at': at, 'ok': ok}, f)
+    _write_local(data, LAST_PUSH, {'at': at, 'ok': ok})
 
 
 def _push_from_reflog(data, up):
@@ -528,8 +561,7 @@ def last_push(data, up=''):
             _write_last_push(data, got['at'], None)
         except OSError:
             pass
-    at = got.get('at') if isinstance(got.get('at'), str) else None
-    ok = got.get('ok') if isinstance(got.get('ok'), bool) else None
+    at, ok = got['at'], got['ok']
     return None if at is None and ok is None else {'at': at, 'ok': ok}
 
 
@@ -538,6 +570,7 @@ def remember_push(data, result):
     comment le passage s'est terminé ; rien n'est écrit si rien ne change (SOG-0911)."""
     prev = _read_last_push(data) or {}
     at = result.get('at') if result.get('pushed') else prev.get('at')
+    at = at if isinstance(at, str) and AT_RE.fullmatch(at) else None
     ok = bool(result.get('ok'))
     if prev.get('at') != at or prev.get('ok') is not ok or not prev:
         _write_last_push(data, at, ok)
@@ -545,10 +578,8 @@ def remember_push(data, result):
 
 def remember(data, result):
     """Garde le résultat d'un passage de synchronisation dans data/local/sync.json (propre au poste, ignoré par git)."""
-    os.makedirs(os.path.join(data, 'local'), exist_ok=True)  # local/ : propre au poste, ignoré par git
-    with open(os.path.join(data, 'local', 'sync.json'), 'w', encoding='utf-8', newline='\n') as f:
-        json.dump({**{k: result.get(k) for k in ('at', 'author', 'committed', 'received', 'pushed', 'conflicts', 'refused', 'ok')}, **({'timings': result['timings']} if 'timings' in result else {}), **({k: result[k] for k in ('message', 'cause', 'step') if result.get(k)} if not result.get('ok') else {})}, f,
-                  ensure_ascii=False, indent=1)
+    _write_local(data, 'sync.json', {**{k: result.get(k) for k in ('at', 'author', 'committed', 'received', 'pushed', 'conflicts', 'refused', 'ok')}, **({'timings': result['timings']} if 'timings' in result else {}), **({k: result[k] for k in ('message', 'cause', 'step') if result.get(k)} if not result.get('ok') else {})},
+                 indent=1)
 
 
 # ---- fusion fiche par fiche
@@ -1294,8 +1325,8 @@ def run(data, author, name='', gesture=False, decision=None, build=False):
         remember(data, res)
         try:
             remember_push(data, res)
-        except OSError:
-            pass  # le compte rendu du passage est déjà gardé ; lastPush se refera au passage suivant
+        except Exception:
+            pass  # fichier d'appoint : jamais la perte du résultat d'un passage ; lastPush se refera au passage suivant
     return res
 
 
