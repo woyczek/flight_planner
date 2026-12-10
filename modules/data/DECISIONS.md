@@ -1237,3 +1237,10 @@ above the button, a notification per PDF).
   (at most 300 files read; more: no number, the form without count); the state d applies only when the author's index changed and the count is not zero (an index saved with no review never says « plus récente »).
 - **No second button**: the line of the charts keeps its own « Lire les cartes » / « Reprendre la lecture »; « Tracés relus » adds one only when the line of the charts has none.
 - **Open**: the gesture that is missing when no batch is built (« Préparer le lot ») waits for Q-0365 (does the user deliver `chart_review.py`?); the empty workbench is a static page that cites a folder, so state a has no link.
+
+## 10 December 2026 — SOG-0889 (b), the home of the verification tool: the link is always there (cases L286, K1613, K1614)
+
+- **Decision** (the ergonomist, after the user's answer on Q-0362: « je refais l'outil pour qu'il génère les tracés … cet outil de vérification est important, à l'ergonome de le placer quelque part dans maintenance »): the home of the tool is Données › Procédures, on the line « Tracés relus ». The volet (c), the recoded screen, is CLOSED: the workbench is the author's tool, it is not recoded.
+- **The link « Vérification des cartes » is ALWAYS drawn with the launcher**: it is the door of a tool, not an action button, so the rule « nothing to do, not drawn » no longer applies. It opens on the first aerodrome to review again (else the first not yet reviewed) when there is one, else on the workbench as it is. The state « aucun sur ce poste » gets its link back and loses the end of the sentence that named the page: « Tracés relus : aucun sur ce poste. Ils viennent de votre relecture. »
+- **Not mine**: taking the entry out of « Anciennes pages » (frame/legacy.js) belongs to the frame (V3 Frame, through the ergonomist).
+- **The no-batch case**: the workbench then shows its static page that says no batch was built; the user knows his tool, the page is accurate. The gesture « Préparer le lot » (Q-0365) is withdrawn with the question.

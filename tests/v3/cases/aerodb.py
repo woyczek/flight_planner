@@ -30377,7 +30377,7 @@ def k1617(c):
       "a job that throws: closed states; the job asked is `base/charts` with the one argument `{ action: 'review' }`",
       'K', static=True, tags=('aerodb',),
       rule='SOG-0889 (b) (the ergonomist, 10 Dec 2026): « Tracés relus » ne se dessine que sur des comptes qui se tiennent ; the answer of the launcher is an untrusted input.')
-def k1612(c):
+def k1614(c):
     import json
     import shutil
     import subprocess

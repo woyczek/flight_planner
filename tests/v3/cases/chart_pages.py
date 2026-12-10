@@ -3526,7 +3526,7 @@ def k1609(c):
       "file saved since the last build, bounded), no file read when the index did not change; a workstation with no page of a genre never says `stale`; no batch, a damaged file, a busy reader: closed answers; the argument is checked",
       'K', tags=('chart-pages',), static=True,
       rule="SOG-0889 (b) (the ergonomist, 10 Dec 2026): « Tracés relus : 9 terrains · 2 à relire, leur VAC a changé · 1 pas encore relu » ; « pas encore relu » se compte vraiment (l'index de l'auteur liste des terrains jamais relus) ; jamais « récente » tout court")
-def k1611(c):
+def k1613(c):
     A, T = _mod(), _traces_mod()
     d = Data()
     try:
