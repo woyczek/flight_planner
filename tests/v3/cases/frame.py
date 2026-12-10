@@ -17664,3 +17664,52 @@ def a497(c):
     c.shot(f'A497_{c.width}_{c.lang}_a_propos_ligne_version_et_heure.png')
     c.check_errors()
 
+
+
+@case('A498', 'A module whose DEPENDENCY fails names that file (SOG-0900): the head module answers 200, the import fails (« Failed to fetch dynamically imported module » names only the head one); the card of the failure reads the graph of imports again and says which file answers 500 or answers something that is not a script, in the sentence and in the details (« files: … »)', 'A',
+      langs4=True, designs=('standard',), screens=False, phone=True, night=False,
+      rule='SOG-0900 (a pilot, SIG-831df983d9, « Souci de chargement du module »: modules/fuel/module.js answered HTTP 200 and the import failed, « launcher: none », « after several restarts of the launcher it passes »): the browser names the head module only; frame/lib/page_wait.js blame() reads the static imports again, at the failure only, and names the first file that does not answer, answers an error or answers other than a script')
+def a498(c):
+    DEP = {'fr': 'Fichier en cause : {f} ({a}).', 'en': 'File at fault: {f} ({a}).', 'de': 'Betroffene Datei: {f} ({a}).', 'es': 'Archivo en causa: {f} ({a}).'}[c.lang]
+    mode = {'m': 'error'}
+
+    def dep(route):
+        if mode['m'] == 'error':
+            return route.fulfill(status=500, content_type='text/plain', body='boom')
+        return route.fulfill(status=200, content_type='text/html', body='<html><body>not a script</body></html>')
+    c.context.route(re.compile(r'/modules/fuel/aids\.js'), dep)
+    for m, answer in (('error', 'HTTP 500'), ('html', 'served as text/html')):
+        mode['m'] = m
+        c.open('fuel', wait=False)
+        c.until("!!document.querySelector('[data-loadfail]')", timeout=60000, what='the card of the failure')
+        c.until("document.querySelector('[data-loadfail] pre').textContent.includes('files:')", timeout=10000, what='the details name the file')
+        sentence = DEP.replace('{f}', '/modules/fuel/aids.js').replace('{a}', answer)
+        c.ok(sentence in norm(c.text('[data-loadfail] > p')), c.text('[data-loadfail] > p'), f'the sentence names the dependency that fails, not only the head module ({answer})')
+        c.ok(f'files: /modules/fuel/aids.js → {answer}' in c.js("document.querySelector('[data-loadfail] pre').textContent"), None, 'the details carry the same file and its answer')
+        c.ok('modules/fuel/module.js' in c.js("document.querySelector('[data-loadfail] pre').textContent"), None, 'the head module stays in the details (requested)')
+    c.shot(f'A498_{c.width}_{c.lang}_carte_de_chargement_nomme_le_fichier.png')  # the errors of the page are the failure under test: no check_errors, as A399
+
+
+@case('A499', 'A page opened while the launcher did not answer its first status request keeps looking for it while a card of load failure is shown (SOG-0900, « launcher: none » on a page served by 127.0.0.1): every 5 s of the card the launcher is searched again, and its answer reloads the screen (frame-launcher); before, « no launcher » stayed for the life of the page', 'A',
+      langs4=False, designs=('standard',), screens=False, phone=True, night=False,
+      rule='SOG-0900: the detection of the start (GET /__setup/status, 600 ms bound) that fails leaves launcherHere null; nothing searched again on a page served over http except the `online` event, so the card of a failed load said « launcher: none » until the page was reloaded')
+def a499(c):
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    st = {'up': False, 'n': 0}
+
+    def status(route):
+        st['n'] += 1
+        return route.fulfill(status=200, content_type='application/json', body=json.dumps(full)) if st['up'] else route.abort('failed')
+    c.context.route(re.compile(r'/__setup/status'), status)
+    c.context.route(re.compile(r'/frame/help/roadmap\.js'), lambda r: r.abort() if not st['up'] else r.continue_())
+    c.open('fuel', docs=LEVEL3, wait=False)
+    c.until('!!window.SogFrame', timeout=20000, what='the frame')
+    c.wait(1500)
+    c.js("() => { location.hash = '#roadmap' }")
+    c.until("!!document.querySelector('[data-loadfail]')", timeout=15000, what='the card of the failure')
+    c.ok('launcher: none' in c.js("document.querySelector('[data-loadfail] pre').textContent"), None, 'the details say « launcher: none »: the start did not find the launcher')
+    n0 = st['n']
+    c.wait(6500)
+    c.ok(st['n'] > n0, [n0, st['n']], 'the card looked for the launcher again (a status request after it was drawn)')
+    st['up'] = True
+    c.until("!document.querySelector('[data-loadfail]') && !!document.querySelector('[data-kanban]')", timeout=20000, what='the launcher answers: the screen loads by itself')
