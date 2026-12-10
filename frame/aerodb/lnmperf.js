@@ -36,7 +36,7 @@
       'Fichas de Little Navmap (.lnmperf)'
     ],
     hint: [
-      'La fiche JSON est la seule source. « Exporter les fiches » écrit vos fiches dans ce dossier, à votre demande ; rien ne se fait en arrière-plan. Un fichier changé dans Little Navmap n\'est jamais repris ni écrasé : il est listé ici, et s\'importe par Appareils › « Importer un fichier » (aperçu avant écriture).',
+      'La fiche JSON est la seule source. « Exporter les fiches » écrit vos fiches dans ce dossier, à votre demande ; rien ne se fait en arrière-plan. Un fichier changé dans Little Navmap n\'est jamais repris ni écrasé : il est listé ici, et s\'importe par Aéronefs › « Importer un fichier » (aperçu avant écriture).',
       'The JSON sheet is the only source. “Export the sheets” writes your sheets to this folder, when you ask; nothing happens in the background. A file changed in Little Navmap is never taken nor overwritten: it is listed here, and is imported through Aircraft › “Import a file” (preview before writing).',
       'Das JSON-Profil ist die einzige Quelle. „Profile exportieren“ schreibt Ihre Profile auf Ihren Wunsch in diesen Ordner; im Hintergrund geschieht nichts. Eine in Little Navmap geänderte Datei wird nie übernommen oder überschrieben: sie wird hier aufgelistet und über Luftfahrzeuge › „Datei importieren“ importiert (Vorschau vor dem Schreiben).',
       'La ficha JSON es la única fuente. «Exportar las fichas» escribe sus fichas en esta carpeta, cuando usted lo pide; no se hace nada en segundo plano. Un archivo cambiado en Little Navmap nunca se recoge ni se sobrescribe: se lista aquí, y se importa por Aeronaves › «Importar un archivo» (vista previa antes de escribir).'
@@ -51,7 +51,7 @@
     off: ['Arrêter', 'Stop', 'Beenden', 'Detener'],
     now: ['Exporter les fiches', 'Export the sheets', 'Profile exportieren', 'Exportar las fichas'],
     changed: ['Changés dans Little Navmap', 'Changed in Little Navmap', 'In Little Navmap geändert', 'Cambiados en Little Navmap'],
-    changedTxt: ['{l} — non repris : à importer par Appareils › « Importer un fichier » (aperçu avant écriture)',
+    changedTxt: ['{l} — non repris : à importer par Aéronefs › « Importer un fichier » (aperçu avant écriture)',
       '{l} — not taken: import them through Aircraft › “Import a file” (preview before writing)',
       '{l} — nicht übernommen: über Luftfahrzeuge › „Datei importieren“ importieren (Vorschau vor dem Schreiben)',
       '{l} — no recogidos: importarlos por Aeronaves › «Importar un archivo» (vista previa antes de escribir)'

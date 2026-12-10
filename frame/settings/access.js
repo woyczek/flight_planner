@@ -492,7 +492,7 @@
     },
     wzFleetTitle: ['Flotte · {x}', 'Fleet · {x}', 'Flotte · {x}', 'Flota · {x}'],
     wzFleetHint: [
-      'Choisissez un type dans la base des fiches, puis tapez l’immatriculation. Vous pouvez aussi ajouter les aéronefs plus tard, depuis Appareils.',
+      'Choisissez un type dans la base des fiches, puis tapez l’immatriculation. Vous pouvez aussi ajouter les aéronefs plus tard, depuis Aéronefs.',
       'Choose a type in the sheets base, then type the registration. You can also add the aircraft later, from Aircraft.',
       'Wählen Sie einen Typ in der Datenblatt-Basis, dann tippen Sie das Kennzeichen. Sie können die Luftfahrzeuge auch später unter Luftfahrzeuge hinzufügen.',
       'Elija un tipo en la base de fichas y escriba la matrícula. También puede añadir las aeronaves más tarde, desde Aeronaves.'

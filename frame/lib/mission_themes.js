@@ -577,7 +577,7 @@ export const THEMES = deep([{
     labels: ["VIP — mission gouvernementale", "VIP — government mission", "VIP — Regierungsflug", "VIP — misión gubernamental"]
   }, {
     value: "FERRY-TRANSFER",
-    labels: ["Convoyage — transfert d’appareil", "Ferry — aircraft transfer", "Überführung — Luftfahrzeugtransfer",
+    labels: ["Convoyage — transfert d’aéronef", "Ferry — aircraft transfer", "Überführung — Luftfahrzeugtransfer",
       "Traslado — transferencia de aeronave"
     ]
   }, {

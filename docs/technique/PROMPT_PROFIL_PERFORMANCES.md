@@ -61,7 +61,7 @@ Writing rule (the user's choice): **selection rules**, not lists; closed lists o
 ```text fr
 PROFIL DE PERFORMANCES — {{TYPE}} ({{MODELE}})
 
-Tu compiles le profil de performances d'un aéronef pour un logiciel de préparation des vols en simulation. Appareil : {{MODELE}}, code OACI {{TYPE}}{{VARIANTE}}. Motorisation connue : {{MOTORISATION}}.
+Tu compiles le profil de performances d'un aéronef pour un logiciel de préparation des vols en simulation. Aéronef : {{MODELE}}, code OACI {{TYPE}}{{VARIANTE}}. Motorisation connue : {{MOTORISATION}}.
 
 Ce que le logiciel sait déjà. Ne le répète pas sans raison : complète ce qui manque, et ne corrige une valeur que si une source meilleure la contredit (dis-le alors dans "notes").
 {{CONNU}}
@@ -73,7 +73,7 @@ Règles.
 4. Cartographie moteur (rpmFuelCurve) : une ligne par régime ou réglage de puissance documenté (tr/min pour un moteur à pistons ou un rotor, % N1 ou % couple pour une turbine ; dis lequel dans rpmPowerReference), avec la consommation basse, moyenne et haute à ce régime, l'altitude si la source la précise, et la phase de vol prise dans la liste du schéma. Ne fabrique pas de lignes : trois lignes sourcées valent mieux que dix inventées.
 5. Incertitude : une valeur estimée, déduite ou peu sûre garde sa place, et son chemin (par exemple "cruise.fuelFlowPerHour" ou "rpmFuelCurve[2].fuelFlowMax") va dans le tableau "estimated". Une valeur introuvable reste null : n'invente rien.
 6. Sources citées : chaque document utilisé va dans "sources" (titre, éditeur ou site, adresse si tu l'as).
-7. Réponse : le JSON seul, dans un bloc de code, sans texte avant ni après, avec exactement les clés du schéma (aucune clé ajoutée ; une clé sans valeur reste null). Pour airframe, propulsion, runwayType et phaseLabel, choisis une des valeurs proposées : airframe dit ce qui porte l'appareil, propulsion ce qui le fait avancer — turboprop pour une turbine qui entraîne une hélice, turboshaft pour une turbine qui entraîne un rotor, none sans moteur, other quand aucune autre ne convient. Quand la motorisation connue les donne, recopie-les. engineCriticalAltFt ne concerne que les moteurs à pistons (suralimentés) : laisse-le null pour toute autre propulsion.
+7. Réponse : le JSON seul, dans un bloc de code, sans texte avant ni après, avec exactement les clés du schéma (aucune clé ajoutée ; une clé sans valeur reste null). Pour airframe, propulsion, runwayType et phaseLabel, choisis une des valeurs proposées : airframe dit ce qui porte l'aéronef, propulsion ce qui le fait avancer — turboprop pour une turbine qui entraîne une hélice, turboshaft pour une turbine qui entraîne un rotor, none sans moteur, other quand aucune autre ne convient. Quand la motorisation connue les donne, recopie-les. engineCriticalAltFt ne concerne que les moteurs à pistons (suralimentés) : laisse-le null pour toute autre propulsion.
 
 Schéma :
 {{SCHEMA}}
@@ -171,7 +171,7 @@ Règles.
 {{REGLES}}
 5. Une valeur introuvable reste null : n'invente rien. Une valeur estimée, déduite ou peu sûre garde sa place, et son chemin (par exemple "cruise.fuelFlowPerHour") va dans le tableau "estimated" de sa fiche.
 6. Chaque document utilisé va dans "sources" de la fiche concernée (titre, éditeur ou site, adresse si tu l'as).
-7. Réponse : le JSON seul, dans un bloc de code, sans texte avant ni après, de la forme du modèle ci-dessous : une entrée par fiche dans "sheets", avec son "id" inchangé et exactement les clés de son modèle (aucune clé ajoutée). Pour airframe, propulsion, runwayType et phaseLabel, choisis une des valeurs proposées : airframe dit ce qui porte l'appareil, propulsion ce qui le fait avancer — turboprop pour une turbine qui entraîne une hélice, turboshaft pour une turbine qui entraîne un rotor, none sans moteur, other quand aucune autre ne convient. Quand la motorisation connue les donne, recopie-les. engineCriticalAltFt ne concerne que les moteurs à pistons (suralimentés) : laisse-le null pour toute autre propulsion.
+7. Réponse : le JSON seul, dans un bloc de code, sans texte avant ni après, de la forme du modèle ci-dessous : une entrée par fiche dans "sheets", avec son "id" inchangé et exactement les clés de son modèle (aucune clé ajoutée). Pour airframe, propulsion, runwayType et phaseLabel, choisis une des valeurs proposées : airframe dit ce qui porte l'aéronef, propulsion ce qui le fait avancer — turboprop pour une turbine qui entraîne une hélice, turboshaft pour une turbine qui entraîne un rotor, none sans moteur, other quand aucune autre ne convient. Quand la motorisation connue les donne, recopie-les. engineCriticalAltFt ne concerne que les moteurs à pistons (suralimentés) : laisse-le null pour toute autre propulsion.
 
 Modèle de réponse :
 {{MODELE_REPONSE}}

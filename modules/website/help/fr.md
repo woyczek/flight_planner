@@ -10,10 +10,10 @@ fois pour toute la compagnie.
 sélectionner, copier, puis collez dans la zone de la carte et « Lire ». Seules vos lignes, celles de votre trigramme,
 sont gardées ; elles nourrissent Mes vols.
 
-**La flotte de la compagnie.** Même geste avec la page « Flotte » du site : les appareils, leurs indicatifs, leur base
+**La flotte de la compagnie.** Même geste avec la page « Flotte » du site : les aéronefs, leurs indicatifs, leur base
 et leur emplacement. Le compte rendu et la carte s'en servent.
 
-**Rien n'est écrit sans vous.** Après « Lire », un aperçu dit ce qui change : lignes ou appareils nouveaux, modifiés,
+**Rien n'est écrit sans vous.** Après « Lire », un aperçu dit ce qui change : lignes ou aéronefs nouveaux, modifiés,
 inchangés (et, pour le journal, les lignes des autres pilotes, ignorées). « Enregistrer » écrit, « Annuler » laisse
 tout comme avant.
 
@@ -22,7 +22,7 @@ page du site pour vous, sans collage, puis montre le même aperçu. Là où le s
 lanceur), le bouton s'efface et le collage reste le seul moyen.
 
 **La compagnie.** La carte Compagnie donne le nom, l'adresse du site et le chemin de ses pages (« Enregistrer mon vol »,
-journal, flotte, page d'un appareil). Elle se modifie sur un écran d'ordinateur et s'affiche en lecture sur un
+journal, flotte, page d'un aéronef). Elle se modifie sur un écran d'ordinateur et s'affiche en lecture sur un
 téléphone. Ce réglage est commun à toute la compagnie ; c'est lui qui active « Enregistrer et inscrire sur le site »
 dans le compte rendu.
 
@@ -30,10 +30,10 @@ dans le compte rendu.
 
 - **L'appli n'écrit jamais sur le site** et ne connaît jamais votre mot de passe : vous vous connectez sur le site
   vous-même, et le favori « → Vol » du compte rendu remplit le formulaire sans le valider.
-- **Coller le HTML** : copier la page depuis le navigateur garde les liens des appareils ; « Coller depuis le
+- **Coller le HTML** : copier la page depuis le navigateur garde les liens des aéronefs ; « Coller depuis le
   presse-papiers » les lit directement quand le navigateur le permet.
 - **Le journal se complète** : les lignes que la page du site ne montre plus (pages précédentes) restent gardées.
-- **La flotte se fusionne** : un appareil de la page remplace celui déjà connu (ses indicatifs en plus sont gardés) ;
+- **La flotte se fusionne** : un aéronef de la page remplace celui déjà connu (ses indicatifs en plus sont gardés) ;
   ceux qui ne sont pas sur la page restent.
 
 ## Cas particuliers

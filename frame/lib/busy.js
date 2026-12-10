@@ -14,7 +14,7 @@
 
 // Les mots de chaque opération : { jeu: [mot], verbe: [mot] } ; une table fermée, un jeu ou un verbe inconnu se dit tel que le lanceur le nomme.
 export const SETS = {
-  aircraft: 'Appareils',
+  aircraft: 'Aéronefs',
   airline: 'Compagnie',
   base: 'Base',
   dfsproc: 'Procédures DFS',

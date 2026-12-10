@@ -4356,7 +4356,7 @@ export const TX = {
       'ciclo desconocido para {n} (rehacer)'
     ],
     'no-base': ['pas de base pour vérifier', 'no base to check against', 'keine Basis zum Prüfen', 'sin base para comprobar'],
-    'no-db': ['base des appareils absente', 'aircraft database missing', 'Luftfahrzeugdatenbank fehlt', 'base de aeronaves ausente'],
+    'no-db': ['base des aéronefs absente', 'aircraft database missing', 'Luftfahrzeugdatenbank fehlt', 'base de aeronaves ausente'],
     'fleet-types-missing': ['{n} types de la flotte absents de la base', '{n} fleet types missing from the database',
       '{n} Flottentypen fehlen in der Datenbank', '{n} tipos de la flota ausentes de la base'
     ]

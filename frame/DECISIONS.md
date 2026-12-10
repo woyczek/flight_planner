@@ -3809,3 +3809,10 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 
 - **Fact**: `notify` offered one action button (`o.action`), no touch on the text; Features wants a touch on the text of a note to open the Map on the space.
 - **Decision**: `o.tap`, a function without argument. The text becomes a real `<button data-tap>` (accessible name = the text, Tab / Enter / Space), the note closes first, then `o.tap()` runs once, as for the action. The logic is in `frame/lib/notes_more.js` (`app.js` is at its line budget); without `o.tap` the note is built as before.
+
+## 10 December 2026 — « aéronef » for an aircraft in the French texts of V3 (SOG-0912)
+
+- **Decision** (the ergonomist): in French, an aeroplane or a helicopter is an « aéronef », an « appareil » is the phone, the tablet, the computer, the paired device (the user's rule of SOG-0242, which did the V2 shared files, case I86). One pass over `frame/` and `modules/` (code and manuals), French only, `apps/` (V2) not touched.
+- **Case I88** (static): every line of the French texts that says « appareil » must match a device phrase of its list (« cet appareil », « autre appareil », « appairé », « Appareils connectés », « mes appareils » of the send of a flight, « l'appareil » as the place the page runs…) and none of the aircraft phrases (« base des appareils », « fiches d'appareils », « Appareils › », « Appareil : »…); comments and the other languages are not read. A new device phrase is added to the list with its reason, never an aircraft phrase.
+- **Kept on purpose**: the headings read from the site of the company (`modules/website/model.js`, the table header « appareil » of its page), the name of the form field `nom_appareil`, the prompt of the mission generator (`apps/`).
+- **Fact**: the card « Mes appareils » of the Settings is a V2 card (Mon profil); V3 has no card of that name.

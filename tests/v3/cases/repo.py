@@ -5498,3 +5498,42 @@ def i86(c):
     # (the entry « … proposés dans les CR » has had no text using it since before this case: left as it was, renamed with the others)
     lost = [k for k in keys if 'éronef' in k and not k.startswith('Aéronefs proposés dans les CR') and k.replace('\\"', '"') not in src.replace('\\\'', "'")]
     c.eq(lost, [], 'every key of data_admin_i18n.js that says « aéronef » is a text of data_admin.js (the translation still finds it)', what='keys without their text')
+
+
+@case('I88', 'Vocabulary (SOG-0912): the French texts of frame/ and modules/ (code and manuals) say « aéronef » for an aircraft; « appareil » stays the phone, the tablet, the computer, the paired device (the same rule as I86 for shared/)', 'I', static=True,
+      rule='SOG-0912 (the ergonomist, 10 Dec 2026): « aéronef » everywhere in V3, never « appareil » for an aeroplane or a helicopter (SOG-0242 did the V2 shared files, case I86). « appareil » stays only where it is a device (« cet appareil », « autre appareil », « appairé », « Appareils connectés », « mes appareils » of the send of a flight); a line that says « appareil » for an aircraft is listed with its file and its number. Comments are not read; the languages other than French are not touched; apps/ (V2) is not read')
+def i88(c):
+    import re
+    keep = [re.compile(a) for a in (
+        r'[Cc]et(te)? appareil', r'[Cc]es appareils',r'autres? appareils?', r'appairé', r'appairage', r'appairer', r'appareil photo', r'[Aa]ppareils? connectés?', r'par appareil', r'aux appareils',
+        r'(vos|mes|ses|leurs|tous les|les) appareils (du|de|oubliés)', r'[Oo]ublier les appareils', r'Appareils? oubliés?', r'(vos|mes|ses) (autres )?appareils', r'tous (ses|leurs|les) appareils',
+        r'Seul, sur plusieurs appareils', r'Plusieurs appareils', r'Voir les appareils', r'appareils? du pilote', r'appareils des pilotes', r'[Aa]ppareils? « [{]d[}] »', r'appareil[(]s[)] révoqué', r'^\s*device: \[', r'^\s*/\^\(appareil\|', r'(un|chaque|cet|l.)\s*appareil (s.appaire|perdu|sans|seulement)',
+        r'ou depuis un appareil', r'(jeton|jetons) .{0,60}appareils?', r'(Révoquer|révoqué|Revoquer).{0,30}appareils?', r'Aucun appareil pour', r'nom_appareil', r'appareil[.]html', r'[.]appareils?\b',
+        r'(?<!fiche de )(?<!celle de )(?<!transfert d.)\bl.appareil\b(?! (retir|enregistr))', r'[Uu]n appareil (perdu|sans)', r'^\s*appareils? (seulement|»)', r'chaque appareil une fois', r'appaire chaque appareil', r'(?<!fiche )(?<!celle )(?<!transfert )(?<!base )(?<!types )(?<!fiches )\b(de|sur|à|dans) l.appareil\b(?! retenu)',
+        r'(\b[Ll]a compagnie|stockage|position|GPS|heure locale|heure|jeton|session|sauvegarde|écritures?).{0,40}appareil', r'[Aa]ppareil remplacé', r'sauvegarde d.appareil', r'sog-appareil', r'^\s*(device|devices|iphone)\b', r'device: [[]',
+        r'(un|l.|de l.|d.un) appareil (de|du|à|ne|a|n.a|est|que|appair|connect)', r'[Ll]\W?appareil (est|a|ne|n.a|du|de la|passe|ne sait|que)', r'appareil de la page',
+    )]
+    bad_always = re.compile(r'base des appareils|types? d.appareils?|fiches? d.appareils?|(fiche|celle) de l.appareil|lignes? appareil|transfert d.appareil|Appareils?\s*›|depuis Appareils|'
+                            r'(aircraft|type): \[?[\x27"]Appareils?[\x27"]|Appareil : |appareil[(]s[)] nouveau|enregistrée : [{]n[}] appareil|Gardée : [{]n[}] appareil|, [{]n[}] appareil[(]s[)]|les appareils, leurs|d.un appareil[)]|'
+                            r'un appareil de la page|Appareil \S+ introuvable|<span>Appareil</span>|[*][*]Appareils?[.][*][*]|Appareil, route|terrains, appareil|^\W*appareil,|: appareil,|liens des appareils|Ajouter l.appareil|[0-9] appareils|lignes ou appareils|ou appareils')
+    word = re.compile(r'\b[Aa]ppareils?\b')
+    comment = re.compile(r'\s//\s')
+    bad = []
+    for d in ('frame', 'modules'):
+        for path in sorted((c.root / d).rglob('*.js')):
+            rel = path.relative_to(c.root).as_posix()
+            if '/test/' in rel or '/maquette' in rel or rel.endswith('docs_bundle.js'):
+                continue
+            for n, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+                if line.lstrip().startswith(('//', '*', '/*')):
+                    continue
+                text = comment.split(line)[0]
+                if word.search(text) and (bad_always.search(text) or not any(k.search(text) for k in keep)):
+                    bad.append(f'{rel}:{n}: {text.strip()[:110]}')
+    docs = sorted(list((c.root / 'frame' / 'help').glob('*.fr.md')) + list((c.root / 'frame' / 'help' / 'tutorial').glob('*.fr.md')) + list((c.root / 'modules').glob('*/help/fr.md')))
+    for path in docs:
+        rel = path.relative_to(c.root).as_posix()
+        for n, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+            if word.search(line) and (bad_always.search(line) or not any(k.search(line) for k in keep)):
+                bad.append(f'{rel}:{n}: {line.strip()[:110]}')
+    c.eq(bad, [], 'no « appareil » for an aircraft in the French texts of frame/ and modules/ (code and manuals)', what='lines that still say « appareil »')
