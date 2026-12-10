@@ -17665,6 +17665,96 @@ def l267(c):
     c.check_errors()
 
 
+def _crowded_want(lang, folder, n=400):
+    """The sentence of a folder cut by the look for eAIP packages (the standard download folder said as the workstation shows it)."""
+    name = {'Downloads': {'fr': 'Téléchargements', 'en': 'Downloads', 'de': 'Downloads', 'es': 'Descargas'}[lang]}.get(folder, folder)
+    return {'fr': f'Le dossier « {name} » est trop plein : seules les {n} premières entrées sont regardées, un paquet rangé plus loin n’est pas vu.',
+            'en': f'The “{name}” folder is too full: only the first {n} entries are looked at, a package filed further down is not seen.',
+            'de': f'Der Ordner „{name}“ ist zu voll: Es werden nur die ersten {n} Einträge angesehen, ein weiter hinten abgelegtes Paket wird nicht gesehen.',
+            'es': f'La carpeta «{name}» está demasiado llena: solo se miran las primeras {n} entradas, un paquete guardado más allá no se ve.'}[lang]
+
+
+_CROWDED_WORDS = ('too full', 'zu voll', 'demasiado llena', 'trop plein')
+
+
+@case('L287', 'Données (SOG-0895): a folder of the launcher fuller than the bound of the look for eAIP packages is SAID at the end of « Télécharger » of Procédures — one notification per folder AND one warning line per folder under « Dernière opération » — « Le dossier « {dossier} » est trop plein : seules les {n} premières entrées sont regardées, un paquet rangé plus loin n’est pas vu. » in four languages; nothing without the field or with a value that is not a short name and a bound',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='SOG-0895 (the ergonomist, 10 Dec 2026): the launcher cut a crowded folder in silence; it now says `crowded: [{ folder (the short name, never a path), n (the bound, never the real count) }]` in the result of proc/fetch; the page writes the sentence (four languages) in a notification per folder and under « Dernière opération » in the tint of the warnings, as the lines of Q-0357: a green panel next to a cut is the defect. Invented values only')
+def l287(c):
+    lang = c.lang
+    _, cur, _, _ = _cycles()
+    cfg, _ = _fixture()
+
+    def fetch_end(extra):
+        run = _sview('proc', 'fetch', 'states', {'LF': _zs('fetching', 1, 3)}, step='État LF', jid='f1', unit='states')
+        end = _sview('proc', 'fetch', 'states', {'LF': _zs('done', 3, 3)}, state='done', done=1, jid='f1', unit='states',
+                     result={'ok': True, 'cycle': cur.isoformat(), 'fetched': 12, 'unchanged': 3, 'failed': [], **extra})
+        _launcher(c, [run, run, end], verbs=BASE3 + PROC3)
+        _open(c, cfg)
+        _all_open(c)
+        c.tap('[data-set-panel=proc] [data-item=LF]')
+        c.tap('[data-set-panel=proc] [data-verb=download]')
+        c.until("!!document.querySelector('[data-set-panel=proc] [data-build-result][data-op=fetch]')", timeout=15000, what='the end of the download of Procédures')
+        c.wait(1500)      # the notifications are asked after the read of what is published (finishOp awaits it)
+    # ---- two folders cut: one notification and one line each, the line in the warning tint
+    w_dl, w_up = _crowded_want(lang, 'Downloads'), _crowded_want(lang, 'upload')
+    fetch_end({'crowded': [{'folder': 'Downloads', 'n': 400}, {'folder': 'upload', 'n': 400}]})
+    c.eq([len(_notes_with(c, w_dl)), len(_notes_with(c, w_up))], [1, 1], 'proc/fetch with `crowded`: ONE notification per folder cut (the standard download folder said as the workstation shows it)', what='fetch notes')
+    got = c.js("() => [...document.querySelectorAll('[data-set-panel=proc] [data-build-result] [data-crowded]')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
+    c.eq([norm(x) for x in got], [norm(w_dl), norm(w_up)], 'and the same sentences stay written under « Dernière opération » (a panel all green next to a cut is the defect)', what='lines')
+    t = c.js("""() => {
+      const tok = v => { const s = document.createElement('span'); s.style.color = 'var(' + v + ')'; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c },
+        rows = [...document.querySelectorAll('[data-set-panel=proc] [data-build-result] [data-crowded]')];
+      return { rows: rows.map(e => [e.dataset.tone, getComputedStyle(e).color, e.classList.contains('f-warn')]), warn: tok('--sog-warn') } }""")
+    c.eq([[r[0], r[1] == t['warn'], r[2]] for r in t['rows']], [['warn', True, True]] * 2, 'each line is in the warning tint (the colour of the warnings of the frame), as the lines of Q-0357', what='tint')
+    kinds = {}
+    for _ in range(8):
+        shown = c.js("() => { const n = document.querySelector('#fNotes .f-note'); return n ? [n.dataset.kind || 'info', n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()] : null }")
+        if shown:
+            kinds[norm(shown[1])] = shown[0]
+        if shown and norm(w_dl) in norm(shown[1]):
+            break
+        c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
+        c.wait(400)
+    c.eq([k for t, k in kinds.items() if norm(w_dl) in t], ['warn'], 'the notification is a warning', what='note tint')
+    if c.width == 390:
+        c.js("document.querySelector('[data-set-panel=proc] [data-build-result] [data-crowded]').scrollIntoView({ block: 'start' })")
+        c.js("window.scrollBy(0, -120)")
+        c.shot(f'L287_390_{lang}_ligne.png')      # the notification AND the line under « Dernière opération »
+    c.check_errors()
+    # ---- a value that is not a short name and a bound is dropped; ten folders at most, one per name
+    hostile = [{'folder': '/etc/x', 'n': 400}, {'folder': 'C:\\Users\\x', 'n': 400}, {'folder': '', 'n': 400}, {'folder': 'a' * 61, 'n': 400}, {'folder': 'ok1', 'n': 0}, {'folder': 'ok2', 'n': '400'},
+               {'folder': 'ok3', 'n': 400.5}, {'folder': 'ok4', 'n': 10 ** 9}, {'folder': 7, 'n': 400}, {'folder': 'ok5\u0007', 'n': 400}, 'x', None, {'folder': 'Fine', 'n': 400}, {'folder': 'Fine', 'n': 400}]
+    fetch_end({'crowded': hostile})
+    c.eq([norm(n) for n in c.note_log() if any(w in n for w in _CROWDED_WORDS)], [norm(_crowded_want(lang, 'Fine'))], 'only the entry that is a short name and a bound is said, once (a path, an empty name, 61 signs, a bad bound, a control character, a duplicate: dropped)', what='hostile')
+    for bad in ({}, {'crowded': 400}, {'crowded': []}, {'crowded': 'x'}, {'crowded': {'folder': 'Downloads', 'n': 400}}):
+        fetch_end(bad)
+        c.eq([len([n for n in c.note_log() if any(w in n for w in _CROWDED_WORDS)]), c.count('[data-set-panel=proc] [data-build-result] [data-crowded]')], [0, 0], f'{bad}: nothing is said, no line', what=f'quiet {bad}')
+
+
+@case('L288', 'Données (SOG-0895): the read of the charts (base/charts-build) says a folder cut by the look for eAIP packages too — one notification per folder AND a warning line under « Cartes du poste » until the next read — and says nothing when the result has no `crowded`',
+      'L', tags=('data',), langs4=False, designs=('standard',), screens=False, night=False,
+      rule='SOG-0895: the same list in the result of the look of the charts; the sentence is the page\'s; invented values only')
+def l288(c):
+    _, cur, _, _ = _cycles()
+    cfg, _ = _fixture()
+    want = _crowded_want('fr', 'Downloads')
+    for extra, n_want in (({'crowded': [{'folder': 'Downloads', 'n': 400}]}, 1), ({}, 0)):
+        run = _sview('base', 'charts-build', None, None, step='lecture des cartes', done=3, total=10, unit='charts')
+        end = _sview('base', 'charts-build', None, None, state='done', step='', done=10, total=10, unit='charts', result={'ok': True, 'entries': 12, **extra})
+        st = _launcher(c, [run, run, end], verbs=_CHARTS_VERBS)
+        st['charts_local'] = _charts_state(10, 6, 2, cur.isoformat(), stopped=True)
+        _open(c, cfg)
+        _all_open(c)
+        c.until("!!document.querySelector('[data-set-panel=proc] [data-verb=charts-read]')", timeout=10000, what='« Reprendre la lecture »')
+        c.tap('[data-set-panel=proc] [data-verb=charts-read]')
+        c.until("!document.querySelector('[data-set-panel=proc] [data-running]')", timeout=15000, what='the read ends')
+        c.wait(800)
+        lines = c.js("() => [...document.querySelectorAll('[data-charts-line] [data-crowded]')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
+        c.eq([len(_notes_with(c, want)), [norm(x) for x in lines]], [n_want, [norm(want)] * n_want], f'{extra or "no field"}: {n_want} notification and {n_want} line under « Cartes du poste »', what='charts note')
+    c.check_errors()
+
+
 @case('L268', 'Données: a build of Procédures whose result has neither `indexReset` nor `kept` says nothing of the two (SOG-0866)', 'L', tags=('data',),
       designs=('standard',), screens=False, night=False,
       rule='SOG-0866 (the ergonomist, 9 Dec 2026): « Une construction sans ces champs n’affiche rien. » The two notifications are conditioned by the fields of the result, never by the build alone')

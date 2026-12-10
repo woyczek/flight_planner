@@ -724,6 +724,8 @@ export function setOutcome(set, verb, final) {
   if (SETS[set]?.single && out.kind === 'done' && verb === 'build' && !out.built.length) out.built = Object.keys(obj(v?.zones));
   if (set === 'proc' && verb === 'fetch') { // proc/fetch : fetched et unchanged sont des nombres de terrains (ou des listes d'États)
     const r = obj(v?.result);
+    out.crowded = crowdedOf(
+      r); // SOG-0895 : un dossier du lanceur plus plein que la borne de la recherche des paquets : le nombre d'entrées regardées, 0 sans
     if (typeof r.fetched === 'number' || typeof r.unchanged === 'number') out.counts = {
       fetched: countOf(r.fetched),
       unchanged: countOf(r.unchanged)
@@ -772,6 +774,21 @@ export function indexResetOf(result) {
       state,
       cycle
     });
+  return out;
+}
+/** `crowded` du résultat de proc/fetch ou de base/charts-build (SOG-0895) : [{ folder, n }], un par dossier du lanceur que la recherche des paquets a coupé (il en contenait plus que la borne) ; `folder` : son nom COURT (jamais un chemin : ni séparateur, 60 signes au plus, sans caractère de contrôle), `n` : la borne,
+ *  un entier de 1 à 100000 (jamais le vrai nombre d'entrées). Dix au plus, un par nom ; le reste est écarté ; [] sans. */
+export function crowdedOf(result) {
+  const out = [];
+  for (const f of (Array.isArray(obj(result).crowded) ? result.crowded : []).slice(0, 50)) {
+    if (out.length >= 10) break;
+    const e = obj(f);
+    if (typeof e.folder === 'string' && e.folder.length >= 1 && e.folder.length <= 60 && !/[\u0000-\u001f\u007f\\\/]/.test(e.folder) &&
+      Number.isInteger(e.n) && e.n >= 1 && e.n <= 1e5 && !out.some(o => o.folder === e.folder)) out.push({
+      folder: e.folder,
+      n: e.n
+    });
+  }
   return out;
 }
 /** `kept` du résultat de proc/build (AeroDB 5701abf8b, SOG-0866) : { <État>: { count, aerodromes: [20 au plus], sources } } — les fichiers de ces terrains viennent d'une autre source et l'eAIP ne les a PAS remplacés ; [{ state, count }] (le nombre, entier borné,

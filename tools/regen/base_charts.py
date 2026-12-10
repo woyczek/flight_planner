@@ -62,6 +62,8 @@ def build(job, args, ctx):
         k = done_before['vacs']
         return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step('lecture des cartes VAC', done + k, total + k, 'charts'))
     _take_package(job, ctx)
+    import eaip_fr_package
+    crowded = eaip_fr_package.crowded()      # SOG-0895: a folder of the launcher cut at the bound is said in the result (the screen writes the sentence)
     if job.cancelled():
         return {'ok': False, 'cancelled': True}
     job.step('chart pages', 0, 1, 'steps')
@@ -72,7 +74,7 @@ def build(job, args, ctx):
     job.step('chart pages', 1, 1, 'steps')
     if isinstance(result, dict) and result.get('ok'):
         result['traces'] = _traces(job, ctx)
-    return result
+    return {**result, 'crowded': crowded} if crowded and isinstance(result, dict) else result
 
 
 def _traces(job, ctx):
@@ -98,6 +100,7 @@ def _take_package(job, ctx):
     import datetime
     import aero_chart_local
     import eaip_fr_package
+    eaip_fr_package.forget_cut()
     dirs = list((ctx.get('downloads') or (lambda: []))())
     if not dirs:
         return None
