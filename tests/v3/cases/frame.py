@@ -18108,3 +18108,99 @@ def a506(c):
         if not det:
             c.eq(len(st['posts']), 0, 'no launcher: the page asks nothing', what='no ask')
     c.check_errors()
+
+
+@case('A507', 'The watcher of the controllers online (SOG-0381, lot 2): ONE reader of the IVAO and VATSIM streams for the whole frame, only with the layer wanted, the page visible and a flight started (or the Map mounted); it says what the entry calculation returns, once, only when the Map is not mounted; « opened » is what appeared since the previous successful read of the same network; the memory « already said » is the frame\u2019s and is emptied when the flight changes; a hostile result is only text and numbers',
+      'A', langs4=False, designs=('standard',), screens=False, phone=True, night=False, tags=('frame',),
+      rule='SOG-0381 lot 2 (the ergonomist): the watcher runs during a started flight AND with the layer lit by the pilot; layer off, no timer; Security reads it (requests in the background); the calculation is Features\u2019 (frame/lib/airspace_entry.js announceOf), the watcher reads, waits, dedupes and notifies; here a fake frame and a fake calculation play every case')
+def a507(c):
+    c.open('fuel')
+    c.js("""() => {
+      window.__w = { notes: [], calls: [], fetches: [], flows: { ivao: [], vatsim: [] }, ann: [], from: '2026-12-10T10:00:00Z', status: 'tracking', fixfn: null, doc: null, puts: 0 };
+      const W = window.__w;
+      W.F = {
+        t: r => r[0],
+        notify: (text, kind, o) => W.notes.push({ text, kind, key: o && o.key, tap: o && o.tap }),
+        net: { fetch: async url => { W.fetches.push(url.includes('ivao') ? 'ivao' : 'vatsim'); const flow = W.flows[url.includes('ivao') ? 'ivao' : 'vatsim']; return { ok: !!flow, headers: { get: () => null }, json: async () => flow }; } },
+        aerodb: { perimeter: async () => ({ limitRead: () => ({ ft: 0, ok: true }) }) },
+        get live() { return { status: W.status, trail: () => ({ from: W.from }), watch: fn => { W.fixfn = fn; return () => { W.fixfn = null; }; } }; }
+      };
+      const stub = { atcParse: (a, b) => [...(a || []), ...(b || [])], announceOf: async o => { W.calls.push({ opened: [...o.opened].sort(), n: o.items.length, hasRead: typeof o.read === 'function', fix: o.fix && o.fix.lat }); return W.ann; } };
+      W.own = { get: async () => W.doc, put: async (p, v) => { W.doc = v; W.puts++; } };
+      W.stub = stub; W.mk = o => FrameAtcWatch.create({ entry: async () => stub, own: W.own, every: 120, floor: 0, ...(o || {}) });
+      W.item = (net, callsign) => ({ net, callsign, icao: callsign.slice(0, 4), kind: 'APP', freq: '120.500' });
+    }""")
+    W = lambda e: c.js("(() => new Function('W', " + __import__('json').dumps('with (W) { return (' + e + '); }') + ")(window.__w))()")
+    # -- 1. no layer wanted: nothing is read, nothing waits
+    c.js("() => { const W = window.__w; W.w = W.mk(); W.api = W.w.of(); return W.w.start(W.F); }")
+    c.wait(400)
+    c.eq([W('fetches.length'), W('w.state().timer'), W('fixfn === null'), W('api.wanted()')], [0, False, True, False], 'layer not wanted: no request, no timer, no position subscription', what='off')
+    # -- 2. the layer is wanted during a flight: one read of each network, the timer waits, the choice is kept
+    c.js("() => { const W = window.__w; W.flows.ivao = [W.item('ivao', 'ZZEX_APP')]; W.flows.vatsim = []; W.api.want(true); }")
+    c.until("window.__w.fetches.length >= 2", timeout=5000, what='one read of each network')
+    c.eq([sorted(W('fetches.slice(0, 2)')), W('doc && doc.on'), W('puts'), W('w.state().timer'), W('api.last().items.length')], [['ivao', 'vatsim'], True, 1, True, 1], 'the layer wanted during a flight: each network read once, the choice kept (written once), the next turn waiting', what='on')
+    c.js("() => window.__w.api.want(true)")
+    c.eq(W('puts'), 1, 'wanting what is already wanted writes nothing', what='no rewrite')
+    # -- 3. the first read opens nobody; a fix then asks the calculation, which gets the items, the limits reader and the fix
+    c.js("() => window.__w.fixfn({ lat: 48.5, lon: 2.1, altFt: 3000, trackDeg: 90, gsKt: 120 })")
+    c.until("window.__w.calls.length >= 1", timeout=5000, what='the calculation is asked')
+    c.eq([W('calls[0].opened'), W('calls[0].hasRead'), W('calls[0].fix')], [[], True, 48.5], 'the first read opens nobody; the calculation gets the limits reader and the fix', what='first call')
+    # -- 4. a controller appears: « opened » = the new key; the announcement is said once, with a touch that opens the Map on the view
+    c.js("""() => { const W = window.__w; W.ann = [
+        { key: 'atc:ivao:ZZEY_TWR', state: 'open', text: 'Invented opened', view: [1.5, 2, 3, 4.25] },
+        { key: 5, state: 'soon', text: 'bad key' }, { key: 'k-text', state: 'soon', text: { a: 1 } }, { key: 'k-view', state: 'soon', text: 'Invented no view', view: [1, 2, 'x', 4] }];
+      W.flows.ivao = [W.item('ivao', 'ZZEX_APP'), W.item('ivao', 'ZZEY_TWR')]; }""")
+    c.until("window.__w.notes.length >= 2", timeout=5000, what='the announcements')
+    c.eq(W("calls.filter(x => x.opened.length).map(x => x.opened)"), [['atc:ivao:ZZEY_TWR']], 'the calculation is told what opened since the previous successful read of the network, once', what='opened')
+    notes = c.js("window.__w.notes.map(n => [n.text, n.kind, n.key, typeof n.tap])")
+    c.eq(notes, [['Invented opened', 'info', 'atc:ivao:ZZEY_TWR', 'function'], ['Invented no view', 'info', 'k-view', 'undefined']], 'only the well-formed announcements are said (a key that is not text, a text that is not text: ignored); a bad view has no touch', what='notes')
+    c.js("() => { window.__w.notes[0].tap(); }")
+    c.eq(c.js("location.hash"), '#maps?view=1.5,2,3,4.25', 'the touch opens the Map on the view of the family', what='tap')
+    c.wait(500)
+    c.eq(W('notes.length'), 2, 'what was said is not said again (the memory « already said » is the frame\u2019s)', what='told once')
+    c.eq([W('api.told.has("atc:ivao:ZZEY_TWR")'), W('api.told.has("atc:ivao:nobody")')], [True, False], 'ctx.atc.told tells the Map what the watcher said', what='told')
+    # -- 5. the Map mounted (an announcer): the watcher keeps reading for it but says nothing
+    c.js("() => { const W = window.__w; W.n0 = W.notes.length; W.c0 = W.calls.length; W.f0 = W.fetches.length; W.off = W.api.announcer(); W.ann = [{ key: 'atc:ivao:ZZEZ_APP', state: 'soon', text: 'Invented soon' }]; W.flows.ivao = [W.item('ivao', 'ZZEX_APP'), W.item('ivao', 'ZZEY_TWR'), W.item('ivao', 'ZZEZ_APP')]; }")
+    c.until("window.__w.fetches.length >= window.__w.f0 + 4", timeout=5000, what='the reads go on for the Map')
+    c.eq([W('notes.length') - W('n0'), W('calls.length') - W('c0')], [0, 0], 'the Map mounted: the watcher reads for it and neither calculates nor says anything', what='announcer')
+    c.eq(W('api.last().items.length'), 3, 'the Map reads the same list (last)', what='last')
+    # -- 6. the Map leaves, the flight changes: the memory is emptied and the same announcement is said again
+    c.js("() => { const W = window.__w; W.off(); W.from = '2026-12-10T12:00:00Z'; W.ann = [{ key: 'atc:ivao:ZZEY_TWR', state: 'open', text: 'Invented again', view: [1, 2, 3, 4] }]; W.n0 = W.notes.length; W.fixfn({ lat: 48.6, lon: 2.2, altFt: 3100, trackDeg: 90, gsKt: 120 }); }")
+    c.until("window.__w.notes.length > window.__w.n0", timeout=8000, what='the same key said again after another flight')
+    c.eq(W('notes[notes.length - 1].text'), 'Invented again', 'a new flight: the memory « already said » is emptied', what='new flight')
+    # -- 7. the flight ends: the next turn does not arm; the layer is switched off: no timer, no subscription, nothing kept
+    c.js("() => { window.__w.status = 'off'; }")
+    c.until("!window.__w.w.state().timer", timeout=5000, what='no timer once the flight ended')
+    c.js("() => { window.__w.status = 'tracking'; window.__w.api.want(false); }")
+    c.eq([W('w.state().timer'), W('fixfn === null'), W('api.last()'), W('doc.on')], [False, True, None, False], 'layer switched off: no timer, no subscription, nothing kept, the choice kept off', what='off again')
+    n = W('fetches.length')
+    c.wait(500)
+    c.eq(W('fetches.length'), n, 'no request once the layer is off', what='no request')
+    # -- 8. the floor (Security): flipping the layer off and on again, or waking the watcher otherwise, never reads twice within the floor
+    c.js("""() => { const W = window.__w; W.doc = null; W.w2 = W.mk({ floor: 60000 }); W.api2 = W.w2.of(); W.flows.ivao = [W.item('ivao', 'ZZEX_APP')]; W.f1 = W.fetches.length; return W.w2.start(W.F).then(() => { W.api2.want(true); }); }""")
+    c.until("window.__w.fetches.length >= window.__w.f1 + 2", timeout=5000, what='the first read of the second watcher')
+    c.js("() => { const W = window.__w; for (let i = 0; i < 10; i++) { W.api2.want(false); W.api2.want(true); } }")
+    c.wait(600)
+    c.eq(W('fetches.length - f1'), 2, 'ten flips of the switch within the floor: no read more (2 requests, one per network)', what='floor')
+    c.eq(W('w2.state().timer'), True, 'the next read waits on the one timer', what='floor timer')
+    c.js("() => { window.__w.api2.want(false); }")
+    # -- 9. a parser that throws: the read is kept (nothing said, nothing read in a loop), the watcher stays alive
+    c.js("""() => { const W = window.__w; W.n3 = W.fetches.length; W.w3 = FrameAtcWatch.create({ entry: async () => ({ atcParse: () => { throw new Error('boom'); }, announceOf: async () => [] }), own: W.own, every: 120, floor: 60000 }); W.api3 = W.w3.of(); W.doc = null; return W.w3.start(W.F).then(() => W.api3.want(true)); }""")
+    c.until("window.__w.api3.last()", timeout=5000, what='the read is kept although the parser throws')
+    c.eq([W('api3.last().items.length'), W('api3.last().ok.ivao'), W('Object.isFrozen(api3.last())'), W('Object.isFrozen(api3.last().items)')], [0, False, True, True], 'a parser that throws: no controller, the network not ok, the read kept (and frozen)', what='parser throws')
+    c.js("() => { for (let i = 0; i < 10; i++) document.dispatchEvent(new Event('visibilitychange')); }")
+    c.wait(400)
+    c.eq(W('fetches.length - n3'), 2, 'ten wake-ups after a failing parser: still the one read (no hammering)', what='no hammering')
+    c.js("() => { window.__w.api3.want(false); }")
+    # -- 10. the parser comes back: what a read the parser could not read hid is NOT « opened » (else every controller already there would be announced at once)
+    c.js("""() => { const W = window.__w; W.boom = true; W.calls5 = []; W.flows.ivao = [W.item('ivao', 'ZZEX_APP')];
+      W.w5 = FrameAtcWatch.create({ entry: async () => ({ atcParse: (a, b) => { if (W.boom) throw new Error('boom'); return [...(a || []), ...(b || [])]; }, announceOf: async o => { W.calls5.push([...o.opened]); return []; } }), own: W.own, every: 150, floor: 0 });
+      W.api5 = W.w5.of(); W.doc = null; return W.w5.start(W.F).then(() => W.api5.want(true)); }""")
+    c.until("window.__w.api5.last()", timeout=5000, what='the first read (the parser throws)')
+    c.js("() => { const W = window.__w; W.boom = false; }")
+    c.until("window.__w.api5.last().ok.ivao", timeout=5000, what='the next read (the parser is healthy)')
+    c.js("() => window.__w.fixfn({ lat: 48.5, lon: 2.1, altFt: 3000, trackDeg: 90, gsKt: 120 })")
+    c.until("window.__w.calls5.length >= 1", timeout=5000, what='the calculation is asked')
+    c.eq(W('calls5[0]'), [], 'after a read the parser could not read, the controllers already there are not « opened »', what='no false opened')
+    c.js("() => { window.__w.api5.want(false); }")
+    c.check_errors()
