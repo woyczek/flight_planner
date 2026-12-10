@@ -8,20 +8,23 @@
 (function() {
   'use strict';
   const LINE = ['Chargement…', 'Loading…', 'Wird geladen…', 'Cargando…'],
-    DELAY = 300;
+    DELAY = 300,
+    PROBE = 4000; // la sonde d'une adresse (carte d'erreur de chargement) : une réponse qui ne vient pas n'attend pas plus
   let node = null,
     timer = 0,
+    cap = 0,
     watch = null;
 
   function drop() {
     clearTimeout(timer);
+    clearTimeout(cap);
     watch?.disconnect();
     watch = null;
     node?.remove();
     node = null;
   }
 
-  function reset(view, label, t) {
+  function reset(view, label, t, giveUp) {
     drop();
     view.replaceChildren();
     if (!label) return;
@@ -43,6 +46,9 @@
       p.textContent = t(LINE);
       mine.append(p);
     }, DELAY);
+    // SOG-0892 : jamais une attente sans fin — passé BOUND ms sans qu'un autre nœud soit arrivé, la vue passe à giveUp() (la carte d'erreur existante et « Réessayer ») ; l'observateur ci-dessous
+    // ôte la minuterie dès qu'un nœud arrive, donc une réponse qui vient à temps n'est jamais devancée
+    if (giveUp) cap = setTimeout(() => node === mine && giveUp(), api.BOUND);
     watch = new MutationObserver(() => {
       if ([...view.children].some(c => c !== mine)) drop();
     });
@@ -50,9 +56,16 @@
       childList: true
     });
   }
-  window.FramePageWait = {
+  const api = {
     reset,
     LINE,
-    DELAY
+    DELAY,
+    BOUND: 12000,
+    /** Une lecture de l'adresse pour la carte d'erreur (sans cache), bornée : un réseau muet ne la fait pas attendre. */
+    probe: href => fetch(href, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(PROBE)
+    })
   };
+  window.FramePageWait = api;
 })();
