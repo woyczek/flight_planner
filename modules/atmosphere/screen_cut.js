@@ -61,6 +61,16 @@ export function createCut(app) {
         winRaf = 0;
         if (app.alive() && S.view === 'profile' && S.traj) drawProfile();
       });
+    },
+    // SOG-0910 (b) (l'utilisateur : « souci de refresh permanent ? » — chaque mouvement réécrivait toute la coupe, ~89 Ko) : pendant le
+    // pincement, le dessin posé est étiré et glissé (transformation) jusqu'à la fenêtre des doigts ; il est redessiné à la levée
+    onPreview: (from, to) => {
+      const svg = dbody.querySelector('svg'),
+        g = S.xsGeo,
+        d = S.xsDrawn;
+      if (!svg || !g || !d || !(to > from)) return;
+      svg.style.transformOrigin = `${g.x0}px 0`;
+      svg.style.transform = `translateX(${(d.from - from) / (to - from) * g.pw}px) scaleX(${(d.to - d.from) / (to - from)})`;
     }
   });
   /** « Vol entier » dans la ligne de la poignée : devant la coupe seulement, tant que la fenêtre est resserrée. */
@@ -105,6 +115,10 @@ export function createCut(app) {
       }
     });
     S.xsGeo = r.geo;
+    S.xsDrawn = {
+      from: axw.from,
+      to: axw.to
+    }; // SOG-0910 (b) : la fenêtre de CE dessin, d'où part l'aperçu d'un pincement
     setAttr(dbody, 'data-window', r.geo.window ? `${r.geo.window.from.toFixed(2)},${r.geo.window.to.toFixed(2)}` : `0,${S.traj.total.toFixed(2)}`);
     winSync();
     S.drawn = `${dbody.clientWidth}x${dbody.clientHeight}`;

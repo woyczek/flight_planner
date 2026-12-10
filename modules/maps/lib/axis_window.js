@@ -8,6 +8,8 @@
 //   win.set(from, to)       pose la fenêtre (bornée) ; win.reset() : le vol entier ; onChange n'est appelée que si la fenêtre change
 //   win.active              vrai tant qu'un geste de la fenêtre est en cours : l'appelant ne traite alors pas ses propres pointeurs
 //   win.stop()              retire les écouteurs
+//   onPreview(from, to)     (facultatif, SOG-0910 (b)) : pendant un pincement, la fenêtre change SANS onChange ; l'appelant transforme son
+//                           dessin (aucune réécriture à chaque mouvement) ; à la levée des doigts, onChange UNE fois (le vrai dessin)
 // Les gestes (écouteurs de `el`, en capture) :
 //   · deux pointeurs (deux doigts) : pincement = zoom autour du centre des doigts, qui suivent aussi la fenêtre (deux doigts qui glissent
 //     la déplacent) ; au moins `min` NM visibles, jamais hors [0, total] ;
@@ -37,7 +39,8 @@ export function createAxisWindow(el, {
   min = 5,
   plot,
   onSelect = () => {},
-  enabled = () => true
+  enabled = () => true,
+  onPreview = null
 } = {}) {
   const tot = () => Math.max(0, +(typeof total === 'function' ? total() : total) || 0);
   let w = null; // null : le vol entier ; sinon { from, to } en NM
@@ -158,7 +161,8 @@ export function createAxisWindow(el, {
         f: from,
         span,
         nm: from + (mx - p.x0) / pw * span, // la distance sous le centre des doigts : elle y reste
-        d: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y))
+        d: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)),
+        shown: false // SOG-0910 (b) : un aperçu a été donné pendant ce pincement (onChange à la levée)
       };
       latched = true;
       drag = null;
@@ -202,7 +206,14 @@ export function createAxisWindow(el, {
         T = tot(),
         span = Math.min(T, Math.max(Math.min(min, T), pinch.span * pinch.d / d)),
         frac = (mx - p.x0) / pw;
-      api.set(pinch.nm - frac * span, pinch.nm - frac * span + span);
+      // SOG-0910 (b) : avec onPreview, la fenêtre suit les doigts sans redessin ; le dessin vient à la levée
+      if (!onPreview) api.set(pinch.nm - frac * span, pinch.nm - frac * span + span);
+      else if (api.set(pinch.nm - frac * span, pinch.nm - frac * span + span, {
+          quiet: true
+        })) {
+        pinch.shown = true;
+        onPreview(api.from, api.to);
+      }
       e.stopImmediatePropagation();
     } else if (drag && e.pointerId === [...pointers.keys()][0]) {
       if (!drag.on && Math.abs(e.clientX - drag.x) > DRAG_PX) drag.on = true;
@@ -230,6 +241,7 @@ export function createAxisWindow(el, {
       return e.stopImmediatePropagation();
     }
     const was = !!pinch || latched || drag?.on;
+    if (pinch?.shown && pointers.size < 2) onChange(api.from, api.to); // SOG-0910 (b) : le vrai dessin, une fois, à la levée
     if (pointers.size < 2) pinch = null;
     if (!pointers.size) latched = false;
     if (drag && e.pointerId) drag = null;

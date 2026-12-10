@@ -795,3 +795,15 @@ The memory of the V3 atmosphere module: every choice, dated, with its reason. Ne
 - **Done** (`sectionSvg`, `section.js`): the place of the unit (`textW('NM')` from the right edge of the plot) is known before the graduations, and a graduation whose text (measured, 2 px of air) meets it is skipped; the places of TOC and TOD (their text, 10 px of font, 3 px of halo, and their point) are computed first (`front`) and an isotherm label or a wind symbol (`barbBox`: the shaft and the tips of the feathers) that meets one is not drawn. The drawing order is unchanged (TOC and TOD last, in front). Nothing else moves: the lines, the fields, the route names.
 - **Not done**: the vertical profile of the Map (`lib/vertical_profile.js`) has its own placer (the single pass, SPEC § 3) and was not part of the card.
 - **Tests**: D254 at 390 × 520, 390 × 844 and 1280 × 760 (the seeded forecast of D4): no two texts of the cut overlap (their boxes, measured), no wind symbol under TOC or TOD, the unit is there; the capture `D254_<w>x<h>_weather_cut.png`.
+
+## 10 December 2026 — a pinch on the cut transforms, the lift redraws (SOG-0910 (b); case E101)
+
+- The user, 10 Dec: « Le vertical de l'onglet météo réagit très mal au zoom/scroll. On dirait qu'il détecte mal plusieurs doigts.
+  Souci de refresh permanent et intempestif ? ». Measured (emulated touch, 4× CPU): the pinch itself is right (369 → 74 NM for fingers
+  five times further apart), but each move rebuilt the whole SVG of the cut (about 89 KB through innerHTML): 8 rewrites for 8 moves.
+- **Rule** (the ergonomist, 10 Dec, (b)): during the gesture the drawing is transformed (stretched and slid to the window of the fingers),
+  at the lift it is drawn once. `createAxisWindow` takes an optional `onPreview(from, to)`: with it, a pinch moves the window quietly and
+  calls onPreview; onChange comes once, when fewer than two fingers stay. The cut gives onPreview (a `translateX … scaleX …` from the
+  window of its last drawing, `S.xsDrawn`); the Map's profile does not and is unchanged. Case E101 (red before: 8 rewrites), E8 green.
+- (a) — one horizontal finger moves the window, one vertical finger scrolls, a short tap opens the sounding — comes next, after the
+  user's answer to Q-0373.

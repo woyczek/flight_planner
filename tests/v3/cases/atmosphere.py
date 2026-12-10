@@ -565,6 +565,43 @@ _WB_JS = """async () => {
 }"""
 
 
+@case('E101', 'Cut window, a pinch at 390: the drawing follows the fingers by a transform during the gesture (never rewritten), then is drawn again ONCE when the fingers are lifted, at the window of the gesture', 'E',
+      tags=('sheet', 'atmosphere'), screens=False, designs=('standard',),
+      rule='SOG-0910 (the user, 10 Dec: « Le vertical de l\'onglet météo réagit très mal au zoom/scroll. On dirait qu\'il détecte mal plusieurs doigts. Souci de refresh permanent et intempestif ? »); measured: each move of a pinch rebuilt the whole SVG of the cut (about 89 KB through innerHTML); the ergonomist (10 Dec, (b)): the transformation during the gesture, the redraw at the lift. CDP touch events, the demonstration data')
+def e101(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('atmosphere?donnees=demo', flight=True)
+    c.until(f"!!document.querySelector('{ATM} .at-dbody svg')", timeout=10000, what='the cross-section is drawn')
+    c.settle()
+    c.wait(600)
+    whole = _cut_state(c)
+    c.js(f"""() => {{ const b = document.querySelector('{ATM} .at-dbody'); window.__rw = 0; new MutationObserver(() => window.__rw++).observe(b, {{ childList: true }}) }}""")
+    x, y = c.js(f"""() => {{ const s = document.querySelector('{ATM} .at-dbody svg'), r = s.getBoundingClientRect(), x = r.left + r.width * .5;
+      let y1 = r.top + 20; while (y1 < r.bottom && s.contains(document.elementFromPoint(x, y1 + 4))) y1 += 4;
+      return [x, (r.top + y1) / 2] }}""")
+    pair = lambda d: [(x - d / 2, y), (x + d / 2, y)]
+    _touch(c, 'touchStart', pair(40))
+    c.wait(40)
+    moves = []
+    for k in range(1, 9):
+        _touch(c, 'touchMove', pair(40 + 160 * k / 8))
+        c.wait(60)
+        moves.append(c.js(f"""() => {{ const s = document.querySelector('{ATM} .at-dbody svg'); return [window.__rw, s ? s.style.transform : null] }}"""))
+    c.eq(moves[-1][0], 0, f'during the pinch the cut is never rewritten (red before: one rewrite per move) — {moves}', what='rewrites during the gesture')
+    c.ok(bool(moves[-1][1]) and 'scale' in moves[-1][1], moves, 'during the pinch the drawing follows the fingers (a transform on the drawing)')
+    _touch(c, 'touchEnd', [])
+    c.until(f"() => window.__rw >= 1", timeout=4000, what='the cut is drawn again at the lift')
+    c.wait(500)
+    st = _cut_state(c)
+    after = c.js(f"""() => [window.__rw, document.querySelector('{ATM} .at-dbody svg').style.transform]""")
+    c.eq(after[0], 1, 'drawn again ONCE at the lift', what='rewrites after the lift')
+    c.ok(not after[1], after, 'the new drawing carries no transform')
+    span = st['to'] - st['from']
+    c.ok(5 <= span < whole['to'] / 3, f'window {st["from"]}..{st["to"]} ({span:.1f} NM), whole {whole["to"]:.1f}', 'the window of the gesture (about a fifth of the flight for fingers five times further apart)')
+    c.shot('E101_standard_390_fr.png')
+    c.check_errors()
+
+
 @case('E100', 'The world line of the Météo says the truth on a refusal too soon: a read just took place, NOT « built just now » (SOG-0525)', 'E', static=True,
       rule='SOG-0525 (the user: GFS never refreshes): the refusal too-soon of the launcher (a read just took place) was said « Synoptique monde construit à l instant » even when that read had failed after reading some forecast times; nothing was built. The sentence says a read has just taken place, in the four languages, without the words built / construit / erstellt / construido')
 def e100(c):
