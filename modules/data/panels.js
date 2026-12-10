@@ -463,25 +463,33 @@ export function summary(out, set = 'base') {
   } : sm;
 }
 /** Les avertissements du résultat d'une construction de Procédures, en phrases (la même source pour la notification de fin et pour les lignes sous « Dernière opération ») : `noBase` (SOG-0864, une par cycle), `indexReset` (SOG-0866,
- *  une par cycle), `kept` (SOG-0866, une, le total) et `replaced` (Q-0357, une, le total) ; [] sans ces champs. */
+ *  une par cycle), `kept` (SOG-0866, une, le total) et `replaced` (Q-0357, une, le total) ; [] sans ces champs. Chacune est `{ text, tone }` : 'warn' (orange) quand quelque chose reste à faire ou n'a pas été appliqué, 'info' (neutre) quand
+ *  la règle a joué comme le pilote l'a voulu — `replaced` seulement (l'ergonome, 10 déc. : un avertissement qui s'allume quand tout va bien use tous les autres) ; la même teinte pour la ligne et pour la notification. */
 export function procWarnings(out) {
   const cyc = cycle => S.airac ? M.cycleName(S.airac, cycle) : cycle,
     w = [];
-  for (const cycle of [...new Set((out.noBase || []).filter(b => b.unplaced > 0).map(b => b.cycle))]) w.push(tt(TX.procNoBase, {
+  const warn = text => w.push({
+    text,
+    tone: 'warn'
+  });
+  for (const cycle of [...new Set((out.noBase || []).filter(b => b.unplaced > 0).map(b => b.cycle))]) warn(tt(TX.procNoBase, {
     c: cyc(cycle),
     n: out.noBase.filter(b => b.cycle === cycle).reduce((a, b) => a + b.unplaced, 0)
   }));
-  for (const cycle of [...new Set((out.indexReset || []).map(r => r.cycle))]) w.push(tt(TX.procIndexReset, {
+  for (const cycle of [...new Set((out.indexReset || []).map(r => r.cycle))]) warn(tt(TX.procIndexReset, {
     c: cyc(cycle)
   }));
   const kept = (out.kept || []).reduce((a, k) => a + k.count, 0);
-  if (kept) w.push(tt(TX.procKept, {
+  if (kept) warn(tt(TX.procKept, {
     n: kept
   }));
   const replaced = (out.replaced || []).reduce((a, k) => a + k.count, 0);
-  if (replaced) w.push(tt(TX.procReplaced, {
-    n: replaced
-  }));
+  if (replaced) w.push({
+    text: tt(TX.procReplaced, {
+      n: replaced
+    }),
+    tone: 'info'
+  });
   return w;
 }
 /** Une part de phrase au singulier ou au pluriel : TX[key] = [[singulier], [pluriel]]. */
@@ -708,7 +716,7 @@ function resultHtml(panel = 'base', carded = false) {
   const blocked = set === 'base' && r.out.blocking?.length ? blockingHtml(r.out) : '';
   return `<div data-build-result data-result="${r.out.kind}">${resultHead(sm, r.at, r.out.kind)}${blocked}
     ${(sm.notes || []).map(n => `<p class="f-warn" data-line>${esc(n)}</p>`).join('')}
-    ${set === 'proc' ? procWarnings(r.out).map(n => `<p class="f-warn" data-line data-proc-warn>${esc(n)}</p>`).join('') : ''}
+    ${set === 'proc' ? procWarnings(r.out).map(n => `<p${n.tone === 'warn' ? ' class="f-warn"' : ''} data-line data-proc-warn data-tone="${n.tone}">${esc(n.text)}</p>`).join('') : ''}
     ${sm.advice ? `<p class="f-muted" data-advice>${esc(tt(sm.advice))}</p>` : ''}
     ${failedHtml(r.out, set)}
     ${shown.length ? `<ul class="d-zl">${shown.map(z => zoneLineHtml(z, 'build', set)).join('')}</ul>` : ''}</div>`;
