@@ -4112,6 +4112,9 @@ Case D366 (1280; invented):
   zoom to its reporting points (already done at the first pinning: the camera stays the one given back), and scrolls the content where
   it was once it is long enough (tried at each frame, 3 s at most). An address that chooses the view (`?mission=`, `?choose=`,
   `?tune=`, `?flight=`, `?view=`) gives nothing back.
-- **Why not a kept page**: the frame takes the Map's overlay (`.f-overlay`, its buttons) away when the page is left
-  (`dropOverlays` → `box.remove()`) and does not give it back at the resume; keeping the Map needs that from the frame first (V3
-  Frame). On a phone the Map is not kept; its return gives back what the pilot had, as above.
+- **Why not a kept page yet**: the frame took the Map's overlay (`.f-overlay`, its buttons) away when the page was left and did not give
+  it back (`dropOverlays`); V3 Frame fixed it (35d857336, cases A480, A481). The Map's own `suspend()` / `resume()` is a lot of its own:
+  some twenty timers and intervals (follow-up, ATC, live marker, weather clock, view state, edit save), the document and window listeners
+  of the mount (Échap in capture, `hashchange`, `visibilitychange`, `pageshow`, `resume`, `route-point-hover`, `online`), `ctx.live.want`,
+  and MapLibre itself (its resize listener, its WebGL context: on a phone kept only if `suspend()` releases it — to measure). Until then
+  the Map is not kept; its return gives back what the pilot had, as above.
