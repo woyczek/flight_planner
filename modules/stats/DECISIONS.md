@@ -64,3 +64,17 @@ One entry per decision, newest last. The rules are in [SPEC.md](SPEC.md).
 - **What**: `parseWindows` no longer carries its own quote / line-break / cell state machine: it asks `parseCsv` (`frame/lib/csv.js`) for the records and only checks the schema (the columns `phase`, `flight_id`, `mean_fuel_flow_kg_h` or `fuel_kg`, no duplicate name) and builds the rows. `journalText` is `readTextFile` of the same file. The name and the result of `parseWindows`, `eligible`, `levelCurves`, the weighted median and the phase column are unchanged.
 - **The four conditions of the writer, kept**: (1) the bounds stay, 64 MB, 500 000 rows, 200 columns, the `.gz` decompressed in the page (now also cut at 64 MB WHILE it decompresses: a small file that swells was read whole before the check), a file that is not a journal is refused; (2) the phase is the one of the file, never guessed; `eligible` and the weighted median are untouched; (3) replayed before the old reader went: the 25 edge cases of the old reader (LF, CR LF, CR alone, BOM, tab, semicolon, quotes, a line break in quotes, an open quote, blank rows, short and long rows, duplicate and missing columns, 201 columns, header only, repeated header, no flight, negative duration) were recorded with the old reader and replayed on the new one in `frame/lib/test/csv.html` (same result, same message), plus `modules/stats/test/phases.html` (F98) and the cases that read journals; (4) this entry and the SPEC line.
 - **Only difference**: the separator is counted OUTSIDE the quotes on the first line (the old reader took a comma anywhere in it, inside a quoted name too). Messages are those of the old reader, but `'journal too large'` and `'journal too long'` are now `'file too large'` and `'too many rows'` (the reader is not only for journals); `.code` says the cause. Nothing matched them.
+
+## 10 December 2026 — a fuel measured in part is a minimum and says so (SOG-0896; the ergonomist's decision)
+
+- **Defect**: `flights` skipped a window without `fuel_kg` without a sign — the total and the fuel of each phase counted it as zero,
+  so a flight covered in half showed a total too low, in a report already delivered; a phase with no known fuel showed 0.
+- **Rule**: `flights` keeps the duration of the windows of unknown fuel (`fuelUnknownMin`, per phase `unknownMin`, minutes rounded
+  up) and null when nothing is known (per flight and per phase). The total is then a MINIMUM, said in words, never « + ? »:
+  « au moins 34,5 kg », then, in the secondary tint, « mesures de carburant incomplètes : 3 min sans débit connu »; per phase « — »
+  when nothing is known, « au moins » when it is partial.
+- **One function** writes that form, `fuel_text.js` `fuelText`: the report's « Mesures » (the list of the flights read and the kept
+  aggregate « Mesuré : au moins … »), the report's sheet, later the debriefing of a flight (SOG-0894). The foreign words are the
+  writer's (not chosen by the ergonomist). A record saved before keeps no `fuelUnknownMin`: its total is said as before.
+- **Case**: G25, an invented journal (2 kg known, 1 min 30 s unknown): red before (« 2 kg », no sign), green after in the four
+  languages.

@@ -25,6 +25,9 @@ import * as Site from '../../frame/lib/website.js';
 import * as PH from '../stats/phases.js'; // l'agrégat par vol des journaux Fuel Phase Monitor (§ 10.37 A étape 3)
 import * as J from '../stats/journals.js'; // la lecture des journaux : fichier choisi, ou dossier Output par le lanceur
 import {
+  fuelText
+} from '../stats/fuel_text.js'; // la forme écrite d'un carburant mesuré, « au moins … » quand une part manque (SOG-0896)
+import {
   copyText
 } from '../../frame/lib/clipboard.js'; // marche aussi en http (tablette servie par le poste)
 import {
@@ -227,8 +230,9 @@ const TX = {
     'Ningún vuelo de los registros coincide (salida, llegada, horas UTC con una hora de margen): {n} vuelo(s) leído(s).'),
   measKeep: L('Garder ce vol', 'Keep this flight', 'Diesen Flug behalten', 'Guardar este vuelo'),
   measDrop: L('Retirer', 'Remove', 'Entfernen', 'Quitar'),
-  measKept: L('Mesuré : {f} kg · {t} (vol {id})', 'Measured: {f} kg · {t} (flight {id})', 'Gemessen: {f} kg · {t} (Flug {id})',
-    'Medido: {f} kg · {t} (vuelo {id})'),
+  // {f} : la forme de fuel_text.js, unité comprise (« au moins 2 kg » quand une part manque ; SOG-0896)
+  measKept: L('Mesuré\u202f: {f} · {t} (vol {id})', 'Measured: {f} · {t} (flight {id})', 'Gemessen: {f} · {t} (Flug {id})',
+    'Medido: {f} · {t} (vuelo {id})'),
   measBad: L('{f} : {e}', '{f}: {e}', '{f}: {e}', '{f}: {e}'),
   onSite: L('Sur le site de la compagnie', 'On the airline website', 'Auf der Website der Fluggesellschaft',
     'En el sitio de la aerolínea'),
@@ -646,6 +650,7 @@ const crewCol = () => ({
 // la fois sur téléphone et les trois côte à côte sur écran (barre des pas et « Suivant » alors masqués), ligne d'une
 // collection, boutons de la barre, carte de préremplissage
 const STYLE = `
+[data-module="report"] [data-measgap]{display:block;font-size:var(--sog-size-s)} /* « mesures de carburant incomplètes … » sous le total (SOG-0896) */
 [data-module="report"] .rp-code{text-transform:uppercase}
 [data-module="report"] .rp-airline{margin:-.2em 0 .6em;font-size:var(--sog-size-s)} /* la compagnie du compte rendu, sous le titre (SOG-0181) ; le jeton du cadre (G4) */
 [data-module="report"] .rp-copick select{margin-left:.4em;max-width:100%} /* le choix de la compagnie sur place (SOG-0181) */
@@ -994,11 +999,14 @@ function measuresHtml() {
       return `${a ? a.toISOString().slice(8, 10) + '/' + a.toISOString().slice(5, 7) : ''} ${z(a)}–${z(b)}Z`;
     },
     got = S.meas ? matching(S.meas) : null,
+    // SOG-0896 : le carburant d'un vol des journaux, dit par fuel_text.js (un minimum quand une part manque), et la ligne de l'écart
+    fk = f => fuelText(f.fuelKg, f.fuelUnknownMin, S.ctx.lang()),
+    gapHtml = t => t.gap ? `<small class="f-muted" data-measgap>${esc(t.gap)}</small>` : '',
     out = S.output?.exists ? ` <button type="button" data-do="measoutput">${esc(tt(TX.measOutput))}</button>` : '';
   return `<details class="f-card" data-measures${m || S.meas ? ' open' : ''}><summary>${esc(tt(TX.measures))}</summary>
-    ${m ? `<p data-measured>${esc(tt(TX.measKept, { f: m.fuelKg ?? '—', t: hm(+m.minutes || 0), id: m.flightId }))} <button type="button" data-do="measdrop">${esc(tt(TX.measDrop))}</button></p>` : `<p class="f-muted">${esc(tt(TX.measIntro))}</p>
+    ${m ? `<p data-measured>${esc(tt(TX.measKept, { f: fk(m).kg, t: hm(+m.minutes || 0), id: m.flightId }))}${gapHtml(fk(m))} <button type="button" data-do="measdrop">${esc(tt(TX.measDrop))}</button></p>` : `<p class="f-muted">${esc(tt(TX.measIntro))}</p>
     <div class="f-row"><button type="button" data-do="measfile">${esc(tt(TX.measFiles))}</button>${out}<input type="file" data-measfile accept=".csv,.gz,.txt" multiple hidden></div>
-    ${got ? got.length ? `<div class="f-list" data-measflights>${got.map(f => `<div class="f-item" data-measflight="${esc(f.flightId)}"><span>${esc([f.registration, when(f), f.fuelKg !== null ? `${f.fuelKg} kg` : '', hm(f.minutes)].filter(Boolean).join(' · '))}</span><button type="button" data-do="measkeep" data-id="${esc(f.flightId)}">${esc(tt(TX.measKeep))}</button></div>`).join('')}</div>` : `<p class="f-muted" data-measnone>${esc(tt(TX.measNone, { n: S.meas.length }))}</p>` : ''}`}
+    ${got ? got.length ? `<div class="f-list" data-measflights>${got.map(f => `<div class="f-item" data-measflight="${esc(f.flightId)}"><span>${esc([f.registration, when(f), f.fuelKg !== null ? fk(f).kg : '', hm(f.minutes)].filter(Boolean).join(' · '))}${gapHtml(fk(f))}</span><button type="button" data-do="measkeep" data-id="${esc(f.flightId)}">${esc(tt(TX.measKeep))}</button></div>`).join('')}</div>` : `<p class="f-muted" data-measnone>${esc(tt(TX.measNone, { n: S.meas.length }))}</p>` : ''}`}
   </details>`;
 }
 /** Lit des journaux (chacun { name, text() }), en fait les vols (PH.flights) et redessine le pli ; un fichier illisible est dit. */
@@ -1051,6 +1059,7 @@ function keepMeasured(id) {
     startUtc: f.startUtc,
     endUtc: f.endUtc,
     fuelKg: f.fuelKg,
+    fuelUnknownMin: f.fuelUnknownMin,
     minutes: f.minutes,
     phases: f.phases,
     cruise: f.cruise
@@ -1194,6 +1203,7 @@ function sheetHtml() {
     lk = load?.load === 'freight' ? 'freightKg' : 'passengers',
     lv = m.load?.[lk],
     meas = m.measured && typeof m.measured === 'object' ? m.measured : null,
+    measFuel = meas ? fuelText(meas.fuelKg, meas.fuelUnknownMin, S.ctx.lang()) : null, // SOG-0896 : un minimum quand une part manque
     flight = sheetFields([FIELDS.date, FIELDS.registration, FIELDS.type, FIELDS.callsign, FIELDS.dep, FIELDS.arr, FIELDS.callsignPrefix,
       FIELDS.callsignNumber, FIELDS.callsignFpl, FIELDS.baseDeparture, FIELDS.baseReturn, FIELDS.landingAd, FIELDS.altn
     ]) + sub(lab(L('Heures', 'Times', 'Zeiten', 'Horas')), sheetFields([FIELDS.engineStart, FIELDS.takeoff, FIELDS.landing,
@@ -1215,7 +1225,7 @@ function sheetHtml() {
     (load && Number.isFinite(lv) ? sub(tt(TX.load), sheetPairs([lk === 'freightKg' ? [tt(TX.loadFreight).replace(/\s*\(kg\)$/, ''),
       sheetQty(lv, 'kg')
     ] : [tt(TX.loadPax), String(lv)]])) : '') +
-    (meas ? `<p>${esc(tt(TX.measKept, { f: Number.isFinite(meas.fuelKg) ? meas.fuelKg : '—', t: `${Math.floor((+meas.minutes || 0) / 60)}:${String(Math.round(+meas.minutes || 0) % 60).padStart(2, '0')}`, id: String(meas.flightId ?? '').slice(0, 40) }))}</p>` : '');
+    (meas ? `<p>${esc(tt(TX.measKept, { f: measFuel.kg, t: `${Math.floor((+meas.minutes || 0) / 60)}:${String(Math.round(+meas.minutes || 0) % 60).padStart(2, '0')}`, id: String(meas.flightId ?? '').slice(0, 40) }))}${measFuel.gap ? `<br><small class="f-muted">${esc(measFuel.gap)}</small>` : ''}</p>` : '');
   return `<header><h1>${esc(S.coWords ? tt(TX.airlineFor, { a: S.coWords }) : tt(TX.title))}</h1><p>${esc(m.metadata?.missionId || tt(TX.draftWord))}</p></header>
     ${part(tt(TX.steps[0]), flight)}${part(tt(TX.steps[1]), mission)}${part(tt(TX.steps[2]), result)}`;
 }

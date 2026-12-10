@@ -32,9 +32,14 @@ Pure computations on the measurements of the simulator, for the statistics of V3
 - Bench `modules/stats/test/phases.html` on an invented journal (F98); never a file of the user in the repository.
 
 - **Per flight** (`flights`, § 10.37 A step 3): one aggregate per `flight_id`: registration, type, first and last UTC times of its
-  windows, total fuel (sum of `fuel_kg`), time (sum of the durations), per phase the time and the fuel, the cruise's rpm, pressure
-  altitude and flow (weighted medians of its eligible windows), the first and last positions; bounded (200 flights, texts cut,
-  positions checked); newest first (F98).
+  windows, total fuel (sum of the KNOWN `fuel_kg`; null when none is known), time (sum of the durations), per phase the time and the
+  fuel (null when none is known, never 0), the cruise's rpm, pressure altitude and flow (weighted medians of its eligible windows), the
+  first and last positions; bounded (200 flights, texts cut, positions checked); newest first (F98).
+- **Fuel measured in part** (SOG-0896, the ergonomist, 10 Dec 2026): `fuelUnknownMin` per flight and `unknownMin` per phase = the
+  duration of the windows whose `fuel_kg` is not known, in minutes rounded up (0: all known). A total with a part unknown is a
+  MINIMUM, and every screen says it through ONE function, `fuel_text.js` `fuelText(kg, unknownMin, lang)` → `{ kg, gap }`:
+  « au moins 34,5 kg », then « mesures de carburant incomplètes : 3 min sans débit connu »; nothing known: « — » (four languages;
+  the number in the language's form; bounded inputs, the record of a report is untrusted). G25.
 - **Reading the journals** (`journals.js`): a chosen file (`.csv`, `.csv.gz` decompressed in the page, 64 MB at most, once decompressed too: the common `readTextFile`) and the
   launcher's job `stats/output` (`status`, `read`), shared by Maintenance › Appareils and the report; nothing kept.
 

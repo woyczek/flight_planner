@@ -9,6 +9,7 @@ How the other modules use the stats computations and what they must never do wit
 |---|---|
 | `modules/stats/phases.js` | ES module, pure: `parseWindows(text)`, `eligible(row)`, `levelCurves(rows, options)`, `compare(curves, sheet, options)` — no DOM, no storage, no network |
 | `modules/stats/journals.js` | ES module: `journalText(file)`, `outputJob(launcher, args)`, `outputFiles(status)` — the reading of the journals, shared by the screens |
+| `modules/stats/fuel_text.js` | ES module, pure: `fuelText(kg, unknownMin, lang)` → `{ kg, gap }` — the ONE written form of a measured fuel (« au moins … » when a part is unknown, SOG-0896); every screen that says a measured fuel calls it |
 | `modules/stats/test/phases.html` | the bench of case F98 (an invented journal, never a user's file) |
 
 No `module.js`, no screen, no mount by the frame: the module is a library for the screens that show measured data.
@@ -37,7 +38,8 @@ No `module.js`, no screen, no mount by the frame: the module is a library for th
 
 - `modules/report/module.js`, « Mesures » (§ 10.37 A step 3, G6): the journals chosen or the three newest of the Output folder,
   `parseWindows` → `flights`; the flights whose registration (without dash) and UTC times overlap the report (its date and times
-  are UTC, `timeline.tz = "Z"`) are proposed; « Garder ce vol » puts the aggregate in the record (`measured`), saved with it.
+  are UTC, `timeline.tz = "Z"`) are proposed; « Garder ce vol » puts the aggregate in the record (`measured`), saved with it. The
+  list of the flights read, the kept aggregate and the record's sheet say the fuel through `fuelText` (SOG-0896, G25).
 
 ## 4. To come
 
