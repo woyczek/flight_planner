@@ -72,3 +72,23 @@ by `#depart` (no live position), `#croisiere`, `#arrivee`, `#pose` (a chart laid
 - **Captures**: `vol_en_cours_<scene>_390.png` (whole page) for `depart`, `croisiere`, `arrivee`, `pose`, `perime`;
   `vol_en_cours_croisiere_844x390.png` and `…_844x390_bas.png` (the column scrolled to its end); `vol_en_cours_<scene>_1280.png` for
   `arrivee`, `pose`, `perime`.
+
+## SOG-0381, lot 1 — the perimeter of an online controller (10 Dec 2026)
+
+Mock-up on the REAL Map at 390, day and night; invented data only: the aerodrome ZZEX (« EXEMPLE »), its TMA family of three parts
+(« TMA EXEMPLE 1/2/3 », 1500 FT / 2500 FT / 3500 FT – FL065), the IVAO approach ZZEX_APP 120.500, a position 2 min before the
+first part. The band, the label, the « Bientôt » line and the notification are laid over the real screen by the probe (no code of
+the module changed).
+
+- **The perimeter held**: every part of the family gets a wide translucent band INWARD, in the network's tint (IVAO blue #1f6fe0,
+  VATSIM orange #e07b00), clipped to the part (never over the outside).
+- **The label of the space**: its name and its levels as the map writes them, then the callsign and frequency in the chip's form,
+  the network in full: « ZZEX_APP 120.500 · IVAO ».
+- **The next-point block**: « Bientôt : ZZEX_APP 120.500 (IVAO) · 2 min » under « ensuite cap … ».
+- **The notification**, once per controller: « ZZEX_APP 120.500 (IVAO) : entrée dans 2 min. »
+- **Lot 1 perimeter rule** (the ergonomist): tower = the CTR containing the aerodrome; approach = the whole TMA family covering the
+  aerodrome; several families above the aerodrome = the chip only, « Périmètre non connu de la base. »; centre = the French FIR
+  of 4 letters.
+- **Captures**: `atc_perimetre_390_<jour|nuit>_carte.png` (the Map, the panel folded) and `atc_perimetre_390_<jour|nuit>_suivi.png`
+  (the next-point block unfolded).
+
