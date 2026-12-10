@@ -386,6 +386,8 @@ RULES = [
     ('tools/aip_ground_names.py', ['K', 'I'], 'the named ground facts of the AD 2.8 pages and their aerodb cases'),
     ('tools/chart_catalogue.py', ['K', 'I'], 'the catalogue of the visual and surface charts and its aerodb cases'),
     ('tools/helistations.py', ['K1607'], 'SOG-0844 lot 1: the reader of the SIA list of heliports (a PDF read in the bounded child) and the derived file of the hospital heliports'),
+    ('tools/chart_cache.py', ['K1620'], "SOG-0903 lot 1: the launcher's cache of charts (closed table of hosts and path forms, one fetch at a time, ceiling, eviction, purge, GET that only serves, POST { url })"),
+    ('tools/regen/chartcache.py', ['K1620', 'K1461'], 'SOG-0903 lot 1: the verbs base/chartcache (status, limit, purge) and base/space (the size of data/local and of the kept charts; read only, parallel)'),
     ('tools/regen/helistations.py', ['K1607'], 'SOG-0844 lot 1: the launcher verb helistations/import (plan, take, one commit, the same bytes again: nothing)'),
     ('frame/aerodb/perimeter.js', ['K1619'], 'SOG-0381 lot 1: the perimeter of an aerodrome (CTR / TMA by geometry and family) and the FIR of a French centre'),
     ('frame/aerodb/heli.js', ['K1608'], 'SOG-0844 lot 1: the cleaning of data/helistations/fr.json and its link with the base (new code, then alias, never the name)'),

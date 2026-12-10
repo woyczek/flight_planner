@@ -29562,6 +29562,194 @@ def k1618(c):
             S.read_aerodrome, R._cycle = kept, kept_cycle
 
 
+@case('K1620', "The launcher's chart cache (SOG-0903, lot 1; tools/chart_cache.py, tools/regen/chartcache.py, the two routes of tools/launch.py): the CLOSED table of hosts and the form of their paths (https, no port, no credentials, no query, no «..», not even encoded), one fetch at a time, 12 a minute, "
+      "32 MiB, the type by signature, the redirection to another host refused, the User-Agent of the browser kept and NO X-Forwarded-For, the ceiling (64 to 4 096 MiB, 500 by default, a damaged file is the default) with eviction of the least recently used copy, the purge of that folder only, "
+      "GET that only SERVES (never a fetch; Sec-Fetch-Site and Dest present, loopback, neither the network nor the relay) and POST { url } exactly, the verbs base/chartcache and base/space (read only, parallel, cut at its budget)",
+      'K', tags=('aerodb',), static=True,
+      rule="SOG-0903 (the user, the ergonomist, Sécurisation, 10 Dec 2026): a closed list of hosts AND of path forms, never an address from the page; a GET that fetches could be triggered by any site (img, iframe); the proxy is transparent (the User-Agent of the browser, no X-Forwarded-For); a ceiling and a purge; the cache is in <suite>/.launcher/chartcache/, not in data/.")
+def k1620(c):
+    import importlib
+    import json
+    import os
+    import tempfile
+    import threading
+    import urllib.error
+    from pathlib import Path
+    import sys
+    for sub in ('tools', 'tools/regen'):
+        if str(c.root / sub) not in sys.path:
+            sys.path.insert(0, str(c.root / sub))
+    CC, VB, RJ = importlib.import_module('chart_cache'), importlib.import_module('chartcache'), importlib.import_module('regen_jobs')
+    SIA = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFAA.pdf'
+    NATS = 'https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-11-26-AIRAC/graphics/123.pdf'
+    good = [CC.split(SIA), CC.split(NATS)]
+    c.eq(good, [('www.sia.aviation-civile.gouv.fr', '/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFAA.pdf'), ('www.aurora.nats.co.uk', '/htmlAIP/Publications/2026-11-26-AIRAC/graphics/123.pdf')],
+         'an address of the closed table: its host and its path', what='split good')
+    sia = 'www.sia.aviation-civile.gouv.fr'
+    bad = [SIA.replace('https', 'http'), SIA.replace(sia, sia + ':444'), SIA.replace('https://', 'https://user:pw@'), SIA + '?a=1', SIA + '#x', SIA.replace('eAIP_26_NOV_2026/', 'eAIP_26_NOV_2026/%2e%2e/'), SIA.replace('eAIP_26_NOV_2026/', 'eAIP_26_NOV_2026//'),
+           SIA.replace('/Atlas-VAC/', '/..\\Atlas-VAC/'), SIA.replace(sia, 'evil.example'), SIA.replace(sia, 'www.sia.aviation-civile.gouv.fr.evil.example'), SIA.replace('.pdf', '.html'), SIA.replace('/media/dvd/', '/other/'), NATS.replace('graphics/123', 'graphics/abc'),
+           NATS.replace('2026-11-26-AIRAC', '2026-11-26'), '', None, 5, 'https://', SIA + 'x' * 400]
+    c.eq([CC.split(u) for u in bad], [None] * len(bad), 'http, a port, credentials, a query, a fragment, « .. » (encoded too), a doubled slash, a backslash, another host (or a longer one), not a PDF, another path, a path of the wrong form, nothing: refused', what='split bad')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        folder = str(Path(td) / '.launcher' / 'chartcache')
+        kept = {k: getattr(CC, k) for k in ('FOLDER', 'MIB', 'FILE_MAX')}
+        CC.FOLDER = folder
+        seen = []
+
+        class Resp:
+            def __init__(s, body, url=SIA, length=None):
+                s.b, s.u, s.i = body, url, 0
+                s.headers = {} if length is None else {'Content-Length': str(length)}
+            def __enter__(s): return s
+            def __exit__(s, *a): return False
+            def geturl(s): return s.u
+            def read(s, n=-1):
+                chunk = s.b[s.i:s.i + (n if n > 0 else len(s.b))]
+                s.i += len(chunk)
+                return chunk
+
+        class Op:
+            def __init__(s, resp=None, boom=None): s.resp, s.boom = resp, boom
+            def open(s, req, timeout=None):
+                seen.append({k.lower(): v for k, v in req.header_items()} | {'url': req.full_url})
+                if s.boom: raise s.boom
+                return s.resp
+        pdf = b'%PDF-1.4\n' + b'x' * 3000
+        try:
+            r = CC.prepare(SIA, 'Mozilla/5.0 (Test; Invented) Browser/1', folder, Op(Resp(pdf)), now=1000.0)
+            name = CC.key(*good[0]) + '.pdf'
+            c.eq((r, sorted(os.listdir(folder)), seen[-1]['user-agent'], 'x-forwarded-for' in seen[-1], seen[-1]['url']), ({'ok': True, 'link': '/__cache' + '/' + sia + good[0][1], 'fetched': True}, [name], 'Mozilla/5.0 (Test; Invented) Browser/1', False, SIA),
+                 'a chart of the closed table is fetched ONCE and kept under the sha256 of host + path; the link is /__cache/<host><path>; the User-Agent of the browser goes to the origin, NO X-Forwarded-For', what='fetch')
+            n = len(seen)
+            r2 = CC.prepare(SIA, '', folder, Op(boom=AssertionError('no second fetch')), now=1001.0)
+            c.eq((r2['ok'], r2['fetched'], len(seen)), (True, False, n), 'the same chart again: the kept copy, no fetch', what='again')
+            CC.prepare(NATS, 'h' * 400, folder, Op(Resp(pdf, NATS)), now=1002.0)
+            c.ok(seen[-1]['user-agent'].startswith('SOG-launcher/'), seen[-1]['user-agent'], 'a User-Agent that is not printable ASCII of 300 signs at most is not relayed: the launcher\'s own')
+            res = {}
+            for label, resp, op in [('notpdf', Resp(b'<html>no</html>', SIA.replace('AD-2.LFAA', 'AD-2.LFBB')), None), ('big', Resp(pdf, SIA.replace('AD-2.LFAA', 'AD-2.LFCC'), length=CC.FILE_MAX + 1), None),
+                                    ('host', Resp(pdf, 'https://evil.example/x.pdf'), None), ('http', Resp(pdf, SIA.replace('https', 'http')), None)]:
+                u = {'notpdf': 'LFBB', 'big': 'LFCC', 'host': 'LFDD', 'http': 'LFEE'}[label]
+                res[label] = CC.prepare(SIA.replace('LFAA', u), '', folder, Op(resp), now=1003.0)
+            res['boom'] = CC.prepare(SIA.replace('LFAA', 'LFFF'), '', folder, Op(boom=urllib.error.URLError('down')), now=1004.0)
+            CC.FILE_MAX = 100
+            res['stream'] = CC.prepare(SIA.replace('LFAA', 'LFGG'), '', folder, Op(Resp(pdf, SIA.replace('LFAA', 'LFGG'))), now=1005.0)
+            CC.FILE_MAX = kept['FILE_MAX']
+            c.eq({k: v['reason'] for k, v in res.items()}, {'notpdf': 'not-pdf', 'big': 'too-large', 'host': 'unreachable', 'http': 'unreachable', 'boom': 'unreachable', 'stream': 'too-large'},
+                 'not a PDF (by signature), too large by the header and by the stream, a redirection to another host or to http, a network failure: refused with its reason', what='refusals')
+            c.eq(sorted(os.listdir(folder)), sorted([name, CC.key(*good[1]) + '.pdf']), 'a refusal leaves nothing in the folder (no temporary file, no partial copy)', what='clean')
+            c.eq(CC.prepare('https://evil.example/a.pdf', '', folder, Op(boom=AssertionError('never')), now=1006.0), {'ok': False, 'reason': 'url'}, 'an address out of the table: refused without a request', what='url')
+            CC._FETCH.acquire()
+            try:
+                busy = CC.prepare(SIA.replace('LFAA', 'LFHH'), '', folder, Op(Resp(pdf)), now=1007.0)
+            finally:
+                CC._FETCH.release()
+            c.eq(busy, {'ok': False, 'reason': 'busy'}, 'a fetch under way: the second is refused (one at a time)', what='busy')
+            CC._RECENT[:] = []
+            out = [CC.prepare(SIA.replace('LFAA', 'LF%02d' % i), '', folder, Op(Resp(pdf)), now=2000.0) for i in range(14)]
+            c.eq([x.get('reason') for x in out].count('rate'), 2 + 0, '12 fetches a minute: the 13th and the 14th are refused', what='rate')
+            # the ceiling and the eviction: a MiB of 100 bytes for the test, so that three copies of 3 009 bytes do not fit under 64 « MiB » (6 400 bytes)
+            CC.purge(folder)
+            CC._RECENT[:] = []
+            CC.MIB = 100
+            CC.set_limit(64, folder)
+            urls = [SIA.replace('LFAA', f'LF0{i}') for i in range(3)]
+            for i, u in enumerate(urls):
+                CC.prepare(u, '', folder, Op(Resp(pdf, u)), now=3000.0 + i * 100)
+                p = CC.find(*CC.split(u), folder, touch=False)
+                if p: os.utime(p, (5000 + i, 5000 + i))
+            left = [CC.find(*CC.split(u), folder, touch=False) is not None for u in urls]
+            c.eq(left, [False, True, True], 'over the ceiling, the LEAST RECENTLY USED copy goes first, never the one just put', what='evict')
+            CC.find(*CC.split(urls[1]), folder)      # a use renews the copy
+            CC.prepare(urls[0], '', folder, Op(Resp(pdf, urls[0])), now=3500.0)
+            c.eq([CC.find(*CC.split(u), folder, touch=False) is not None for u in urls], [True, True, False], 'a copy that was used is kept: the one that was not goes', what='renew')
+            CC.MIB = kept['MIB']
+            # the limit
+            c.eq((CC.limit(folder), CC.set_limit(10, folder), CC.set_limit(5000, folder), CC.set_limit(True, folder), CC.set_limit('99', folder), CC.set_limit(64, folder), CC.limit(folder)), (64, None, None, None, None, 64, 64),
+                 'the ceiling (set to 64 above): 64 to 4 096, an integer (never a bool, never a text), else refused', what='limit')
+            for hostile in (b'{"mio": 99999}', b'{"mio": -5}', b'{"mio": "500"}', b'not json', b'{"mio": 70, "x": 1}', b'\xff\xfe', b''):
+                Path(folder, 'limit.json').write_bytes(hostile)
+                if CC.limit(folder) != 500:
+                    c.ok(False, (hostile, CC.limit(folder)), 'a damaged or hostile limit.json is the default')
+            Path(folder, 'limit.json').write_text('{"mio": 4096}', encoding='ascii')
+            c.eq(CC.limit(folder), 4096, 'a good limit.json is read', what='limit read')
+            # purge: the copies and the temporary files, not the other names
+            Path(folder, 'notes.txt').write_text('x', encoding='ascii')
+            Path(folder, 'aa.pdf').write_bytes(b'%PDF-')
+            Path(folder, ('b' * 64) + '.pdf.tmp').write_bytes(b'x')
+            m0 = CC.measure(folder)
+            pu = CC.purge(folder)
+            c.eq((m0['count'], pu['removed'], sorted(os.listdir(folder))), (2, 2, ['aa.pdf', 'limit.json', 'notes.txt']), 'the purge removes the copies (<64 hex>.pdf) and the temporary files of a cut fetch; it leaves the other names of the folder and the limit', what='purge')
+            # the verbs
+            c.eq([VB.check_cache(a) for a in [{'action': 'status'}, {'action': 'purge'}, {'action': 'limit', 'mio': 128}, {'action': 'limit'}, {'action': 'limit', 'mio': 5}, {'action': 'limit', 'mio': True}, {'action': 'status', 'mio': 128}, {'action': 'x'}, {'action': 'purge', 'extra': 1}, [], None]],
+                 [{'action': 'status'}, {'action': 'purge'}, {'action': 'limit', 'mio': 128}, None, None, None, None, None, None, None, None], 'base/chartcache: the closed arguments { action, mio? }, mio only with « limit », 64 to 4 096', what='check cache')
+            r = VB.run_cache(None, {'action': 'limit', 'mio': 256}, {})
+            c.eq((r['ok'], r['mio'], CC.limit(folder)), (True, 256, 256), 'base/chartcache limit: the ceiling is set', what='run limit')
+            c.eq((VB.check_space({}), VB.check_space({'a': 1}), VB.check_space([]), ('base', 'space') in RJ.READ_ONLY, ('base', 'space') in RJ.PARALLEL), ({}, None, None, True, True), 'base/space: no argument, READ ONLY and PARALLEL (the Settings page asks it while a build runs)', what='space lanes')
+            data = Path(td) / 'data'
+            for rel, size in [('local/eaip/2026-11-26/a.html', 100), ('local/eaip/2026-11-26/b.html', 50), ('local/vac/x/AD-2.LFAA.pdf', 1000), ('local/loose.txt', 7)]:
+                f = data / rel
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(b'x' * size)
+            before = sorted(str(q.relative_to(data)) + str(q.stat().st_mtime) for q in data.rglob('*'))
+            sp = VB.run_space(None, {}, {'data': str(data)})
+            c.eq((sp['local'], sp['folders'], sp['charts']['mio']), ({'bytes': 1157, 'files': 4, 'partial': False}, {'eaip': 150, 'vac': 1000}, 256), 'base/space: the size of data/local by sub-folder of the first level (the loose files in the total), with the charts kept', what='space')
+            c.eq(before, sorted(str(q.relative_to(data)) + str(q.stat().st_mtime) for q in data.rglob('*')), 'base/space writes nothing', what='space read only')
+            VB.MAX_ENTRIES = 2
+            try:
+                c.eq(VB.run_space(None, {}, {'data': str(data)})['local']['partial'], True, 'base/space cut at its budget says « partial »', what='space partial')
+            finally:
+                VB.MAX_ENTRIES = 200_000
+            c.eq(VB.run_space(None, {}, {'data': str(Path(td) / 'absent')})['local'], {'bytes': 0, 'files': 0, 'partial': False}, 'no data/local: zero, not an error', what='space absent')
+            # the two routes: the guards, on a handler of the page
+            class H:
+                def __init__(s, path='/__cache/' + sia + good[0][1], hdr=None, ip='127.0.0.1', lan=False, relay=False, local=True, allowed=True):
+                    s.path, s.client_address, s._l, s._r, s._lo, s._a = path, (ip, 1), lan, relay, local, allowed
+                    s.headers = {'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Dest': 'document', 'User-Agent': 'Browser/9', **(hdr or {})}
+                    s.sent, s.out, s.wfile = None, [], type('W', (), {'write': lambda w, b: s.out.append(b)})()
+                    s.heads = {}
+                def _lan(s): return s._l
+                def _relay(s): return s._r
+                def _local_host(s): return s._lo
+                def _allowed(s): return s._a
+                def _json(s, o, code=200): s.sent = (code, o)
+                def send_response(s, code): s.sent = (code, None)
+                def send_header(s, k, v): s.heads[k] = v
+                def end_headers(s): pass
+            body = b'%PDF-1.7 invented'
+            CC.prepare(SIA, '', folder, Op(Resp(body)), now=9000.0)
+            ok = H(); CC.serve(ok, folder)
+            c.eq((ok.sent, b''.join(ok.out), ok.heads.get('Content-Type'), 'sandbox' in getattr(ok, '_strict_csp', 'sandbox'), ok.heads.get('Content-Disposition', '')[:6]), ((200, None), body, 'application/pdf', False, 'inline'), 'GET serves the kept copy as a PDF, inline, with a CSP that is not « sandbox » (the viewer of the browser would be blocked)', what='serve ok')
+            refused = []
+            for h in [H(hdr={'Sec-Fetch-Site': 'cross-site'}), H(hdr={'Sec-Fetch-Site': 'same-site'}), H(hdr={'Sec-Fetch-Dest': 'image'}), H(hdr={'Sec-Fetch-Dest': 'script'}), H(ip='192.168.1.5'), H(lan=True), H(relay=True), H(local=False),
+                      H(path='/__cache/' + sia + good[0][1] + '?x=1'), H(path='/__cache/' + sia + good[0][1] + '?read=2'), H(path='/__cache/evil.example/a.pdf'), H(path='/__cache/' + sia + '/media/dvd/eAIP_26_NOV_2026/%2e%2e/x.pdf')]:
+                CC.serve(h, folder)
+                refused.append(h.sent[0])
+            h = H(hdr={'Sec-Fetch-Site': None})
+            h.headers.pop('Sec-Fetch-Site'); CC.serve(h, folder)
+            refused.append(h.sent[0])
+            c.eq(refused, [403] * 13, 'GET refused (403): another site, the same site, an image or a script, not loopback, the network, the relay, another host name, an unknown or a badly valued key of the query, a host out of the table, « .. », and NO Sec-Fetch-Site (a program)', what='serve refused')
+            n = len(os.listdir(folder))
+            h = H(path='/__cache/' + sia + good[0][1].replace('LFAA', 'LFZZ')); CC.serve(h, folder)
+            c.eq((h.sent, len(os.listdir(folder)), len(seen) == len(seen)), ((404, {'error': 'absent'}), n, True), 'a chart that is not kept: 404, and NEVER a fetch (a GET only serves)', what='serve absent')
+            h = H(path='/__cache/' + sia + good[0][1] + '?read=1&native=0&auto=1'); CC.serve(h, folder)
+            c.eq(h.sent, (200, None), 'the closed keys of the query (read, native, auto: 0 or 1) are accepted and ignored in lot 1', what='serve query')
+            kp = CC.prepare
+            CC.prepare = lambda url, ua, folder=None, **k: {'ok': True, 'link': '/__cache/x', 'fetched': True, 'ua': ua, 'url': url}
+            try:
+                posts = []
+                for h, b in [(H(), b'{"url": "u"}'), (H(allowed=False), b'{"url": "u"}'), (H(lan=True), b'{"url": "u"}'), (H(hdr={'Sec-Fetch-Site': 'cross-site'}), b'{"url": "u"}'), (H(), b'{"url": "u", "x": 1}'), (H(), b'{}'), (H(), b'[]'), (H(), b'not json'), (H(), b'{"url": 5}'), (H(), json.dumps({'url': 'u' * 601}).encode())]:
+                    CC.post(h, b, folder)
+                    posts.append(h.sent[0])
+                h = H(); CC.post(h, b'{"url": "u"}', folder)
+            finally:
+                CC.prepare = kp
+            c.eq((posts, h.sent[1]['ua']), ([200, 403, 403, 403, 400, 400, 400, 400, 400, 400], 'Browser/9'), 'POST: the guards of the setup pages plus Sec-Fetch-Site; the body is exactly { url } (a string of 600 signs at most); the User-Agent of the browser is handed on', what='post')
+        finally:
+            for k, v in kept.items():
+                setattr(CC, k, v)
+            CC._RECENT[:] = []
+
+
 @case('K1586', "SOG-0855, hardening of the assembler (run under node on frame/aerodb/chart_pages.js): the answer of `base/charts { action: 'circuits' }` carries the TRUE epoch of the read (`epoch`, a whole number 1 to 99; missing, zero, text, 100: the whole answer refused), "
       "the runways read on the VAC are cross-checked with those of the base, ASYMMETRICALLY (a runway of the base with no row: `unread` / `piste-non-trouvee`; a runway read and unknown to the base: doubt only when the base holds the OFFICIAL list, else served with its hand and the stamp `check: non-recoupee`), every doubt of the reading says a closed reason "
       "(plusieurs-candidats, detecteur-en-echec, page-illisible), and `absent` is NEVER served, whatever the epoch (a reading of epoch 1 or 8 with no row is « not read », never « nothing published »)",
