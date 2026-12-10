@@ -32,7 +32,7 @@ export const meta = {
     merge: 'record'
   }],
   // gardés à l'installation (hors ligne dès la première visite)
-  files: ['meta.js?v=0', 'atc.js?v=0', 'atc_zone.js?v=0', 'pelican.js?v=0', 'state.js?v=0', 'ad_back.js?v=0', 'texts.js?v=0',
+  files: ['meta.js?v=0', 'atc.js?v=0', 'pelican.js?v=0', 'state.js?v=0', 'ad_back.js?v=0', 'texts.js?v=0',
     'style.js?v=0',
     'screen.js?v=0', 'draw.js?v=0',
     'alts.js?v=0',
@@ -68,7 +68,9 @@ export const meta = {
     '../../frame/lib/route_legend.js?v=0', '../../frame/lib/route_alts.js?v=0', '../../frame/lib/fms.js?v=0',
     '../../frame/lib/flight_time.js?v=0', '../../frame/lib/flight_path.js?v=0',
     '../../frame/lib/procedures.js?v=0',
-    '../../frame/lib/chart_notes.js?v=0', // SOG-0821 : ce que la carte publiée d'une approche imprime (avec Carburant)
+    '../../frame/lib/chart_notes.js?v=0',
+    '../../frame/lib/airspace_entry.js?v=0', // SOG-0381 : le calcul d'entrée (avec le veilleur du cadre)
+    // SOG-0821 : ce que la carte publiée d'une approche imprime (avec Carburant)
     '../../frame/lib/trail.js?v=0',
     '../../frame/lib/adnames.js?v=0',
     '../../frame/lib/time.js?v=0',

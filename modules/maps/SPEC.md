@@ -799,7 +799,7 @@ back in the northern hemisphere, right in the southern): pennant 50 kt, barb 10 
 a 5 px background edge under it. Tooltip: "Wind 290° / 65 kt", then temperature, level and forecast hour.
 Two barbs are at least 48 px apart on the screen, measured between their points ON the line (SOG-0383; 30 px before; the 40 to 80 of the view is a ceiling of 80, SOG-0243). **No barb sits on the line** (SOG-0383): the foot of each is shifted by half a body (`WIND_SIDE_PX` = 15 px, half the 30 px shaft) perpendicular to the line, to the left of the direction of flight for one and to the right for the next, in the order of the line (the read winds and the interpolated ones follow each other along the route); the shaft stays in the direction of the wind. **No part of a barb (foot, shaft, feathers) touches the line, nor a label of the route** (TOC, TOD, names: `S.routeLabelRects`): on the wanted side the foot moves further away perpendicularly (15 to 45 px) until the whole barb is at least 6 px from the line, else the other side, else the barb is skipped. A foot that would fall on a distance mark or a route point (8 px) goes to the other side of the line, else the barb is skipped (never slid). `windHits` carry `x, y` (the foot: what is drawn and touched) and `ax, ay` (the point on the line: what the wind is read for). The marks' points and labels are drawn again over the barbs with their halo.
 
-### 6.4 bis Online controllers and their perimeter (`atc.js`, `atc_zone.js`; SOG-0094, SOG-0381 lot 1)
+### 6.4 bis Online controllers and their perimeter (`atc.js`, `frame/lib/airspace_entry.js`; SOG-0094, SOG-0381 lots 1 and 2)
 
 Layer "Online controllers (IVAO / VATSIM)", off by default, not on mission maps: the public feeds read by `ctx.net` every 90 s
 while the layer is on (never a timer while it is off). A controller whose call sign starts with an aerodrome code is a 13 px chip at
@@ -808,6 +808,12 @@ that aerodrome, in the tint of its network (IVAO `#1f6fe0`, VATSIM `#e07b00`); a
 (`(await aerodb.perimeter()).perimeterOf(icao)`: the CTR for a tower, the whole TMA family for an approach; `firOfCentre(callsign)` for
 a French centre); the Map has no family rule of its own. None or ambiguous: no band, the chip's bubble says « Périmètre non connu de la
 base. ».
+- **One calculation** (lot 2, 10 Dec): the feeds' reading (`atcParse`), the perimeter (`perimeterFor`), the entry (`entryOf`), the call
+  sign's form and the notes' words (`callOf`, `whenOf`, `TX`) live in `frame/lib/airspace_entry.js`, read by the Map and by the frame's
+  watcher (V3 Frame, `frame/lib/atc_watch.js`), which announces with `announceOf({ fix, items, opened, perimeter, read, t })` when the
+  Map is not mounted. A note writes closed fields only (a call sign of the known form, a frequency of the aviation band 118–137 MHz or
+  nothing, the network, the computed time or distance), never a free field of a feed (Securisation). The limits are read by AeroDB's
+  reader (`P.limitRead`); case D410.
 - **The band**: drawn on the OUTER contour of the family only (a piece of a side is outer when one of its flanks is in no part;
   the limits between parts stay the thin line of the airspaces), clipped to the family, 10 px visible inward at 390, in the network's
   tint, translucent, UNDER the map's objects (lighter than the route). Its drawing time is measured (`S.atcBandMs`).
