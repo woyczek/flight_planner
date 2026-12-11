@@ -428,7 +428,17 @@
   }
   /** La phrase d'un refus 409 `forbidden` (la cause) ; '' si la cause n'est pas dans la liste. */
   const refusal = (cause, o) => has(CAUSE, cause) ? causeLine(cause, o) : '';
+  /** L'entrée du rail de Maintenance (APPS.maintenance.links) : la carte « Travaux du lanceur » des Réglages, avec le lanceur du poste seulement. */
+  const navLink = Object.freeze({
+    id: 'jobs',
+    href: '#settings?card=jobs',
+    label: T.title,
+    icon: 'list',
+    level: 3,
+    launcher: true
+  });
   window.FrameJobsView = Object.freeze({
+    navLink,
     accept,
     view,
     cutSay,

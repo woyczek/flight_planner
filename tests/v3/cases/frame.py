@@ -18702,3 +18702,29 @@ def a515(c):
     c.eq(got['none'], ['', '', ''], 'no row at all: an empty text, no crash', what='no row')
     c.eq(got['str'], 'déjà un texte', 'a plain string goes through', what='string')
     c.check_errors()
+
+
+@case('A516', 'Maintenance: the rail has an entry « Travaux du lanceur » (SOG-0916 b (d)) — with a launcher on this workstation only, one touch opens the card of the jobs in Settings; never from a paired device, never without a launcher',
+      'A', langs4=True, designs=('standard',), screens=False, night=False, tags=('frame', 'settings'),
+      rule='SOG-0916 b (d) (the ergonomist, 11 Dec 2026): the permanent entries of the jobs are the line of the State card and the entry of Maintenance\'s rail (frame/lib/jobs_view.js navLink, pushed into APPS.maintenance.links)')
+def a516(c):
+    st = {'lan': False, 'server': True}
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url).path
+        body = {'server': st['server'], 'data': True, 'dataGit': False, 'host': 'TEST', 'lan': st['lan'], 'lnm': []} if u.endswith('/__setup/status') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    label = {'fr': 'Travaux du lanceur', 'en': 'Launcher jobs', 'de': 'Starter-Aufgaben', 'es': 'Trabajos del lanzador'}[c.lang]
+    c.open('data', app='maintenance', docs=LEVEL3, wait=False)
+    c.until("document.querySelectorAll('#fMenu li').length > 1", timeout=20000, what='the rail of Maintenance')
+    c.wait(1200)
+    link = c.js("() => { const a = [...document.querySelectorAll('#fMenu li a')].find(x => x.getAttribute('href') === '#settings?card=jobs'); return a ? a.textContent.replace(/\s+/g, ' ').trim() : null }")
+    c.eq(norm(link or ''), norm(label), 'Maintenance\'s rail: an entry that leads to the card of the jobs, in the language of the run', what='entry')
+    st['lan'] = True
+    c.open('data', app='maintenance', docs=LEVEL3, wait=False)
+    c.until("document.querySelectorAll('#fMenu li').length > 1", timeout=20000, what='the rail, from a paired device')
+    c.wait(1200)
+    c.eq(c.count('#fMenu li a[href="#settings?card=jobs"]'), 0, 'from a paired device: no entry', what='paired')
+    c.check_errors()
