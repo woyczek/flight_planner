@@ -30,6 +30,8 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import safe_json  # noqa: E402  (the ONE bounded reader of the JSON of tools/: K469)
 HELD, BROKEN, HUMAN = 'held', 'broken', 'human'
 POINTS = ('G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G9', 'G10', 'E1', 'E2', 'E3', 'E4', 'E5')
 HUMAN_POINTS = {'G2': 'own-output', 'G6': 'closed-verdicts', 'G7': 'proofs', 'E3': 'nothing-printed-lost', 'E5': 'durable-rule'}
@@ -81,7 +83,7 @@ def static(source):
     """{ findings: [(code, line)], versions: n, declared: bool } of the text of a module (never run here). A module that does not parse is one finding, `unreadable`."""
     try:
         tree = ast.parse(source)
-    except (SyntaxError, ValueError, RecursionError, MemoryError):
+    except (SyntaxError, ValueError, RuntimeError, MemoryError):      # RuntimeError: a source nested past the parser's depth raises RecursionError, its subclass
         return {'findings': [('unreadable', 1)], 'versions': 0, 'declared': False}
     found, doc = [], _docstrings(tree)
     top_names = {t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
@@ -192,7 +194,11 @@ def make(tmp):
 def _run():
     import json, os, sys, importlib.util
     sys.dont_write_bytecode = True
-    spec = json.loads(sys.stdin.read())
+    sys.path.insert(0, sys.argv[1])      # the folder of tools/, given by the parent: the ONE bounded reader of JSON (K469) reads the spec too
+    import safe_json
+    spec, _why = safe_json.loads(sys.stdin.read())
+    if _why:
+        sys.exit(2)
     tmp = os.path.realpath(os.getcwd())
     h, V = make(tmp)
     sys.addaudithook(h)
@@ -215,7 +221,10 @@ def _run():
         except BaseException as e:
             return {'err': type(e).__name__, 'reason': getattr(e, 'reason', None) if isinstance(e, common.Refusal) else None, 'refusal': isinstance(e, common.Refusal)}
     def dump(x):
-        return json.loads(json.dumps(x, sort_keys=True, ensure_ascii=True, allow_nan=False))
+        v, why = safe_json.loads(json.dumps(x, sort_keys=True, ensure_ascii=True, allow_nan=False))
+        if why:
+            raise ValueError('unreadable')
+        return v
     try:
         u.loader.exec_module(mod)
     except BaseException as e:
@@ -237,7 +246,7 @@ def _run():
             if 'ok' in r:
                 try:
                     r = {'ok': dump(r['ok'])}
-                except (TypeError, ValueError, OverflowError, RecursionError):
+                except (TypeError, ValueError, OverflowError, RuntimeError):      # RuntimeError: an output nested too deep to dump raises RecursionError, its subclass
                     r = {'err': 'non-serialisable', 'refusal': False}
             res[name] = r
         return res
@@ -286,7 +295,7 @@ def child(module, fixture, package, mode, seed):
         spec = json.dumps({'tools': HERE, 'module': module, 'fixture': fixture, 'package': package, 'mode': mode})
         out_path = os.path.join(tmp, '.stdout')
         with open(out_path, 'wb') as out:
-            p = subprocess.Popen([sys.executable, '-s', '-c', RUNNER], stdin=subprocess.PIPE, stdout=out, stderr=subprocess.DEVNULL, cwd=tmp, env=_env(seed))
+            p = subprocess.Popen([sys.executable, '-s', '-c', RUNNER, HERE], stdin=subprocess.PIPE, stdout=out, stderr=subprocess.DEVNULL, cwd=tmp, env=_env(seed))
             try:
                 p.stdin.write(spec.encode('utf-8'))
                 p.stdin.close()
@@ -304,18 +313,13 @@ def child(module, fixture, package, mode, seed):
             return {'code': 'too-much-output'}
         raw = open(out_path, 'rb').read()
     if p.returncode == 3 and raw.strip():      # the audit of the child ended it on a violation and said which
-        try:
-            said = json.loads(raw.decode('utf-8'))
-            if isinstance(said, dict) and list(said) == ['violations'] and said['violations'] and said['violations'][0] in ('network', 'process', 'dynamic-code', 'file'):
-                return {'ok': said, 'raw': raw}
-        except ValueError:
-            pass
+        said, why = safe_json.loads_strict(raw, MAX_OUT)
+        if not why and isinstance(said, dict) and list(said) == ['violations'] and said['violations'] and said['violations'][0] in ('network', 'process', 'dynamic-code', 'file'):
+            return {'ok': said, 'raw': raw}
     if p.returncode != 0 or not raw.strip():
         return {'code': 'crash'}
-    try:
-        return {'ok': json.loads(raw.decode('utf-8')), 'raw': raw}
-    except ValueError:
-        return {'code': 'unreadable-output'}
+    said, why = safe_json.loads_strict(raw, MAX_OUT)
+    return {'code': 'unreadable-output'} if why else {'ok': said, 'raw': raw}
 
 
 def _iso(day):
@@ -422,15 +426,13 @@ def check(family, root, base=None):
             say(p, BROKEN, 'not-run')
         return [res[p] for p in POINTS]
     try:
-        if os.path.getsize(fixture_path) > MAX_SOURCE:
-            raise OSError('too large')
-        fixture = json.loads(open(fixture_path, encoding='utf-8').read())
+        fixture = safe_json.load(fixture_path, MAX_SOURCE)      # bounded twice, never raises: a missing, too large or unreadable fixture is not a dict
         if not isinstance(fixture, dict):
             raise ValueError('shape')
         package = 'members' in fixture
         if not isinstance(fixture.get('members' if package else 'texts'), (list, dict)) or not fixture.get('profile'):
             raise ValueError('shape')
-    except (OSError, ValueError, UnicodeDecodeError, RecursionError):
+    except (OSError, ValueError, UnicodeDecodeError):
         for p in runs:
             say(p, BROKEN, 'no-fixture')
         return [res[p] for p in POINTS]
