@@ -62,7 +62,7 @@ RULES = [
     ('tests/fixtures/vfr_source_traces/**', ['K1315'], 'Invented geometry of the source vector traces'),
     ('tests/test_hungarocontrol_profile.py', ['K1327'], 'Author tests of the Hungarian profile'),
     ('tests/fixtures/aip_hungarocontrol/**', ['K1327'], 'Invented pages of the Hungarian profile'),
-    ('tools/aip/readers/indsub_package.py', ['K691', 'K692', 'K693', 'K694', 'K1580'], 'The Netherlands package: one table per route, the tables selected by their class (the pages wrap each in a table of its own)'),
+    ('tools/aip/readers/indsub_package.py', ['K691', 'K692', 'K693', 'K694', 'K1580', 'K1624'], 'The Netherlands package: one table per route, the tables selected by their class (the pages wrap each in a table of its own)'),
     ('tools/aip/readers/marked_sections.py', ['K739', 'K1328', 'K1367', 'K1388', 'K1390'], 'RNAV pages with explicit NIL sections (in the table, no profile names it)'),
     ('tests/test_marked_sections.py', ['K1328'], 'Author tests of the RNAV pages with NIL sections'),
     ('tests/fixtures/aip_marked_sections/**', ['K1328'], 'Invented pages of the RNAV pages with NIL sections'),

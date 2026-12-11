@@ -221,3 +221,15 @@ def k1580(c):
     c.eq((n_points, n_legs), (3, 2), 'the package goes through the ordinary conversion (the deposit by the page): accepted', what='convert')
     nested_off = reader.read({**wrapped(plain), 'routes': wrapped(plain)['routes'].replace('ENR_3_2_table', 'ENR_3_2_other')}, p)
     c.eq(len(nested_off['segments']), 0, 'a route table that does not carry the class of the layout is not read as a route (no leg is invented)', what='no class')
+
+
+@case('K1624', 'Source profiles, the Netherlands (6): the profile reads ENR 3.2 (the routes) and ENR 4.4 (the points) and NOTHING else of ENR 3 — ENR 3.1 is NIL and ENR 3.3 holds no route (three air-refuelling tracks and one military low-flying route, not read); the 77 routes of the AMDT 12/2026 are the tables of ENR 3.2',
+      'K', static=True, tags=('airways-readers',),
+      rule='SOG-0891 (the ergonomist, 11 Dec 2026, Q-0366): the card said « ENR 3.1 and 3.3 of the Netherlands »; LVNL publishes ENR 3.1 as NIL and ENR 3.3 as free-route text, one military route and refuelling tracks, the airways being in ENR 3.2. The real package of 26 Nov 2026 was read through the real profile on 11 Dec: 77 routes, 627 features. The case pins the profile, with no real data')
+def k1624(c):
+    _tools()
+    p, _reader, _rule = _profile()
+    c.eq(p['layout']['parts'], ['3.2'], 'the parts the profile reads: ENR 3.2 only (the points come from ENR 4.4, a member of their own)', what='parts')
+    c.eq(sorted(p['members']), ['cover', 'gen', 'points', 'routes'], 'the members of the package: the cover, the GEN statement, the points and the merged ENR 3.2', what='roles')
+    named = ' '.join(p['members'].values())
+    c.eq([x for x in ('ENR 3.1', 'ENR 3.3') if x in named], [], 'no member names ENR 3.1 (NIL) or ENR 3.3 (no route): they are not read', what='3.1 3.3')
