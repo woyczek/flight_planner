@@ -342,7 +342,8 @@
       const r = await L.job('regen/job', {
         set: 'roadmap',
         verb: 'priorities',
-        args
+        args,
+        why: 'other' // SOG-0916 b (c) : pourquoi ce travail part (la liste des travaux du lanceur le dit)
       }).catch(() => null);
       return r?.ok && r.result && typeof r.result === 'object' ? r.result : null;
     };

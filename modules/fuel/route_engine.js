@@ -201,7 +201,8 @@ export async function run(launcher, args, {
     const r = await launcher.job('regen/job', {
       set: 'route',
       verb: 'compute',
-      args
+      args,
+      why: 'flight-plan' // SOG-0916 b (c) : pourquoi ce travail part (la liste des travaux du lanceur le dit) : le plan de vol de l'écran
     }, signal ? {
       signal
     } : undefined);
@@ -331,7 +332,8 @@ export async function levels(launcher, args, {
       r = await launcher.job('regen/job', {
         set: 'route',
         verb: 'levels',
-        args
+        args,
+        why: 'auto-level' // SOG-0916 b (c) : la lecture des niveaux du choix « Auto »
       }, signal || prog ? {
         ...(signal ? {
           signal

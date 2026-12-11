@@ -81,7 +81,8 @@ export function loadCircuits() {
   Promise.resolve().then(() => L.job('regen/job', {
     set: 'vfr',
     verb: 'circuits',
-    args: {}
+    args: {},
+    why: 'screen-open' // SOG-0916 b (c) : la Carte s'ouvre : les circuits d'aérodrome se lisent (la liste des travaux du lanceur le dit)
   }, {
     onProgress: () => {},
     signal: new AbortController().signal
