@@ -16,7 +16,7 @@ import time
 import json
 import threading
 
-from . import base_stamp, dct_limits, engine, fra, fra_floor, layered, nat_layer, official, planning, recovery, view
+from . import base_stamp, dct_limits, engine, fra, fra_floor, layered, level_rule, nat_layer, official, planning, recovery, view
 
 FIELDS = {
     'proposals': bool, 'sections': bool, 'fl_basis': str, 'dep': str, 'arr': str, 'route': str, 'via': (list, str), 'fl': int, 'date': str, 'mode': str, 'radius': (int, float), 'dep_runway': str, 'arr_runway': str,
@@ -704,6 +704,39 @@ def compute(request, data, rad_file, fra_file):
     finally:
         engine.DATA_DIR = engine.RAD_FILE = fra.FRA_FILE = engine.DEADLINE = engine.STATE_CEIL = None
         engine.SEARCH_CAP_S = 120.0
+
+
+PARITY_KEYS = {'action', 'adep', 'adest', 'fl', 'date'}
+ICAO = re.compile(r'[A-Z]{4}\Z', re.A)
+
+
+def check_parity(args):
+    """SOG-0908 b : la demande d'une parité, FERMÉE : { action: 'parity', adep, adest, fl (requis : entier de 10 à 660), date? } ; ValueError sinon. Elle ne devient pas une demande du moteur : rien ne se cherche."""
+    if not isinstance(args, dict) or set(args) - PARITY_KEYS or args.get('action') != 'parity':
+        raise ValueError('parity : action, adep, adest, fl, date')
+    for k in ('adep', 'adest'):
+        if not isinstance(args.get(k), str) or not ICAO.match(args[k].strip().upper()):
+            raise ValueError(f'{k} : un code OACI de 4 lettres')
+    if isinstance(args.get('fl'), bool) or not isinstance(args.get('fl'), int) or not 10 <= args['fl'] <= 660:
+        raise ValueError('fl : un entier de 10 à 660 (FL010 à FL660)')
+    if 'date' in args:
+        try:
+            dt.datetime.fromisoformat(args['date'].replace('Z', '+00:00'))
+        except (ValueError, AttributeError):
+            raise ValueError('date : ISO 8601') from None
+    return dict(args, adep=args['adep'].strip().upper(), adest=args['adest'].strip().upper())
+
+
+def parity(args, data, rad_file, fra_file):
+    """SOG-0908 b : la série de niveaux du tracé direct (level_rule.parity) : AUCUNE recherche, AUCUN graphe, seulement le contexte de la date (déjà gardé d'un appel à l'autre) et le tableau des niveaux de la France."""
+    args = check_parity(args)
+    engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
+    try:
+        nav, _rad = context(args, data)
+        table = level_rule.load(nav.data_dir / 'route' / 'levels_fr.json')
+        return dict(ok=True, **level_rule.parity(args['adep'], args['adest'], args['fl'], nav.ads, table))
+    finally:
+        engine.DATA_DIR = engine.RAD_FILE = fra.FRA_FILE = engine.DEADLINE = engine.STATE_CEIL = None
 
 
 BROKEN_RAD_CODES = ('rad_block', 'rad_rule', 'connector_limit', 'space_dct_limit')      # SOG-0537 : les règles du RAD CONNUES et enfreintes (l'annexe 2B, la limite de raccord, la limite d'un direct dans un espace)

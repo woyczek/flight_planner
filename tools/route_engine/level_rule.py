@@ -190,6 +190,57 @@ def fitter(legs, ads, table):
     return fit
 
 
+PARITY_WHY = ('near-cut', 'hemisphere-change', 'no-table', 'unknown-airport', 'no-variation')
+
+
+def parity(dep, arr, fl, ads, table):
+    """SOG-0908 b : la série de niveaux (« parité ») du TRACÉ DIRECT `dep` → `arr`, sans route ni graphe : { parity: 'odd' | 'even' | 'undecided', track_mag, margin, cut, zone, why }. 'odd' : la série des routes magnétiques
+    000°–179° sous le FL195 (10, 30 … 190) ou 090°–269° au-dessus (la première série du tableau) ; 'even' : l'autre. `undecided` et sa raison `why` : 'near-cut' (le cap, au départ ou à l'arrivée, à moins de la marge d'une coupure),
+    'hemisphere-change' (le cap initial et le cap final ne sont pas de la même série), 'no-table' (pas de tableau, ni de terrain en France, ou le FL195 : la règle ne dit rien), 'unknown-airport' (un terrain absent de l'index
+    ou sans position), 'no-variation' (aucune variation magnétique connue près du milieu). Le cap magnétique est le cap vrai moins la variation estimée au milieu (la même estimation que `check`). `dep`, `arr` : codes OACI ;
+    `ads` : l'index de la base (non fiable : des nombres finis, bornés) ; `fl` : entier de 10 à 660."""
+    out = dict(parity='undecided', track_mag=None, margin=None, cut=None, zone=None, why=None)
+    ends = []
+    for code in (dep, arr):
+        ad = ads.get(code) if isinstance(ads, dict) else None
+        if not isinstance(ad, dict) or not _number(ad.get('lat'), 90) or not _number(ad.get('lon'), 180):
+            out['why'] = 'unknown-airport'
+            return out
+        ends.append(dict(lat=float(ad['lat']), lon=float(ad['lon'])))
+    france = any(isinstance(c, str) and c.upper().startswith('LF') for c in (dep, arr))
+    if table is None or not france or fl == 195 or isinstance(fl, bool) or not isinstance(fl, int) or not 10 <= fl <= 660:
+        out['why'] = 'no-table'
+        return out
+    out['zone'] = 'LF'
+    upper = fl > 195
+    out['cut'] = '090/270' if upper else '000/180'
+    if upper and fl > max(max(x) for x in table['upper']):
+        out['why'] = 'no-table'
+        return out
+    if geo.nm(ends[0], ends[1]) < 1:
+        out['why'] = 'near-cut'
+        return out
+    mid = dict(lat=(ends[0]['lat'] + ends[1]['lat']) / 2, lon=(ends[0]['lon'] + ends[1]['lon']) / 2)
+    found = variation(mid, ads)
+    if found is None:
+        out['why'] = 'no-variation'
+        return out
+    var, margin = found
+    first = (geo.bearing(ends[0], ends[1]) - var) % 360
+    last = (geo.bearing(ends[1], ends[0]) + 180 - var) % 360
+    out['track_mag'], out['margin'] = round(first, 1), round(margin, 1)
+    limits = (90, 270) if upper else (0, 180)
+    if any(min(abs((t - x + 180) % 360 - 180) for x in limits) < margin for t in (first, last)):
+        out['why'] = 'near-cut'
+        return out
+    half = lambda t: (0 if 90 <= t < 270 else 1) if upper else (0 if t < 180 else 1)
+    if half(first) != half(last):
+        out['why'] = 'hemisphere-change'
+        return out
+    out['parity'] = 'odd' if half(first) == 0 else 'even'
+    return out
+
+
 def check(legs, ads, table):
     """Les avertissements, les non-vérifiables et les notes du contrôle du niveau de croisière de la route `legs` : trois listes de { code, values, text } et les chiffres { cycle, checked } ; voir l'en-tête du module pour les codes et leurs valeurs."""
     zones = _zones(legs)

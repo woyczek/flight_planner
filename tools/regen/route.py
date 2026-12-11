@@ -38,6 +38,8 @@ def check_compute(a):
     """Contrôle d'arguments (→ 400 si None) : la demande fermée de route_engine.plan.check_request."""
     try:
         from route_engine import plan, view
+        if isinstance(a, dict) and a.get('action') == 'parity':      # SOG-0908 b : la série de niveaux du tracé direct, une demande FERMÉE qui ne devient jamais une demande du moteur (aucune recherche)
+            return plan.check_parity(a)
         if isinstance(a, dict) and 'action' in a:                      # la forme de l'écran de Carburant (route_engine/view.py) : validée par la demande du moteur qu'elle devient
             plan.check_request(view.to_request(a))
             return dict(a)
@@ -51,6 +53,8 @@ def compute(job, args, ctx):
     from route_engine import results_cache as RC
     data = ctx['data']
     rad_file, fra_file = _paths(data)
+    if args.get('action') == 'parity':      # SOG-0908 b : aucune recherche, aucun graphe, ni cache ni relecture NAT : le contexte (gardé) et le tableau des niveaux de la France
+        return _parity(job, args, ctx)
     info, req = _nat_before(args, data, ctx)      # SOG-0394 lot C : la source des routes NAT est relue AVANT la réponse (et avant la clé du cache : l'empreinte change à l'écriture) quand rien ne couvre le passage du vol
     k = sig = None
     if os.path.isfile(rad_file) and not regen_jobs.merge_pending(ctx):
@@ -69,6 +73,23 @@ def compute(job, args, ctx):
         if meta:
             res = {**res, 'cache': {'hit': False, **meta}}
     return _nat_attach(res, info, req, data)
+
+
+def _parity(job, args, ctx):
+    """route/compute { action: 'parity', adep, adest, fl, date? } : { ok: True, parity: 'odd' | 'even' | 'undecided', track_mag, margin, cut, zone, why } (route_engine/level_rule.py parity) ou { ok: False, reason: 'no-rad' | 'invalid' | 'failed', message }."""
+    from route_engine import plan
+    data = ctx['data']
+    rad_file, fra_file = _paths(data)
+    if regen_jobs.merge_pending(ctx):
+        return {'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): the data may be incomplete; "Synchronise" settles it'}
+    if not os.path.isfile(rad_file):
+        return {'ok': False, 'reason': 'no-rad', 'message': 'no RAD imported on this workstation: import the EUROCONTROL RAD workbooks first (job route/import-rad)'}
+    try:
+        return plan.parity(args, data, rad_file, fra_file if os.path.isfile(fra_file) else None)
+    except ValueError as e:
+        return {'ok': False, 'reason': 'invalid', 'message': regen_jobs.clean_error(str(e), ctx)[:300]}
+    except (OSError, KeyError, TypeError, IndexError, ZeroDivisionError, AttributeError, RecursionError) as e:
+        return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:300]}
 
 
 def _nat_before(args, data, ctx):
