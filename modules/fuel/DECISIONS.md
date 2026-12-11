@@ -3227,3 +3227,26 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   panel. Case F427.
 - **To come** (AeroDB, after Sécurisation): `rad.review_ids` / `review_n` (SOG-0915: « Route vérifiée, sauf {n} règle(s) que le
   moteur ne sait pas contrôler … »), `also`, and the cancel during a level (a typed level frees the engine in about a second).
+
+## 11 December 2026 — « Auto »: the parity asked of the engine first (SOG-0908 b; case F428)
+
+- **The ergonomist** (11 Dec): one parity function, the engine's; the page asks it before searching. AeroDB adds
+  `route/compute { action: 'parity', adep, adest, date, fl }` → `{ ok, parity: odd | even | undecided, track_mag, margin, cut, zone,
+  why }`, no route search (a few ms with the context loaded, 1–2 s cold, once). The parity is that of the direct track adep → adest;
+  `fl` says which cut counts (000°/180° below FL195, 090°/270° above: the engine's table, AIP France, `levels_fr.json`). The page
+  reads `ok`, `parity` and `why` (closed list: near-cut, hemisphere-change, no-table, unknown-airport, no-variation), nothing else.
+- **The flow** (`autoRun`): `blind` written at once (unchanged); one parity call per band of the possible levels (below FL195; above,
+  only when some are); then ONE search (route/levels, 7 levels at most, stopped at the first valid) on the family of the parity —
+  `blind` first if it belongs to it, then the order of the estimated fuel. **A route that contradicts it** (the engine's
+  `semicircular: 'warning'` on the first valid level): ONE more search on the other family; its first valid level without a warning
+  is kept, the correction said « parité lue sur la route magnétique »; the other family without a route: the first level stays, with
+  « — hors règle semi-circulaire ». **`undecided`**: the family of the cheapest level of the band first; the second search only when
+  the first has no valid level without a warning. Two searches at most in every case. `blind` outside the engine's family: the
+  correction's cause is the parity (it was never searched).
+- **The series** (AeroDB's table): odd 010…190 below FL195, 210…390 then 410, 450, 490; even the other series
+  (`RE.oddSeries`).
+- **A launcher without the action** (an older one: its job ends without a parity, a refusal, a 409, a failure): the search of the
+  noon lot (true-track parity, both families near 000°/180° or above FL195, one search), nothing said about it.
+- **Case F428** (a fake launcher that counts the calls, invented values): decided → one search, the correction; contradicted → exactly
+  one more; undecided → the second not sent when the first family has a valid level; no action → one search. Red before: no parity
+  call.
