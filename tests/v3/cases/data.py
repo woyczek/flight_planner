@@ -17712,10 +17712,11 @@ def l287(c):
     c.eq([[r[0], r[1] == t['warn'], r[2]] for r in t['rows']], [['warn', True, True]] * 2, 'each line is in the warning tint (the colour of the warnings of the frame), as the lines of Q-0357', what='tint')
     kinds = {}
     for _ in range(8):
-        shown = c.js("() => { const n = document.querySelector('#fNotes .f-note'); return n ? [n.dataset.kind || 'info', n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()] : null }")
-        if shown:
-            kinds[norm(shown[1])] = shown[0]
-        if shown and norm(w_dl) in norm(shown[1]):
+        # every note of the pile is read, not the first one of the DOM: from 761 px the pile is stacked at the top right, the newest on top (SOG-0886, `column-reverse`), so the first note of the DOM is the OLDEST there (Downloads is cut before upload): the note is found by its text, never by its place
+        shown = c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => [n.dataset.kind || 'info', n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()])")
+        for kind, text in shown:
+            kinds[norm(text)] = kind
+        if any(norm(w_dl) in norm(text) for kind, text in shown):
             break
         c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
         c.wait(400)
