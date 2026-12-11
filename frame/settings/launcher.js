@@ -434,10 +434,10 @@
     ],
     // volet « Hôtes que la page peut contacter » (SOG-0121) : lecture seule des tables du lanceur (GET /__setup/sites), aucune table de plus
     hostsHint: [
-      'Lecture seule : les sites que les pages de la suite ont le droit d’appeler, rangés selon leur origine (le code, la configuration, chaque module, vous). Tous en https. Les sites ajoutés sur ce poste se retirent dans Maintenance.',
-      'Read only: the websites the suite’s pages are allowed to call, sorted by where they come from (the code, the configuration, each module, you). All over https. The websites added on this computer are removed in Maintenance.',
-      'Nur lesbar: die Websites, die die Seiten der Suite aufrufen dürfen, nach Herkunft geordnet (der Code, die Konfiguration, jedes Modul, Sie). Alle über https. Auf diesem Rechner hinzugefügte Websites werden in der Wartung entfernt.',
-      'Solo lectura: los sitios que las páginas de la suite pueden llamar, ordenados por su origen (el código, la configuración, cada módulo, usted). Todos por https. Los sitios añadidos en este equipo se quitan en Mantenimiento.'
+      'Tous en https. Les sites ajoutés sur ce poste se retirent dans Maintenance.',
+      'All over https. The websites added on this computer are removed in Maintenance.',
+      'Alle über https. Auf diesem Rechner hinzugefügte Websites werden in der Wartung entfernt.',
+      'Todos por https. Los sitios añadidos en este equipo se quitan en Mantenimiento.'
     ],
     // le compte d'un pli (« Code de la suite · 23 hôtes ») : accordé par le nombre (frame/lib/plural.js)
     hostsCount: ['{n} hôte(s)', '{n} host(s)', '{n} Host(s)', '{n} host(s)'],
