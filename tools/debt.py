@@ -10,7 +10,7 @@ Le registre est docs/debt.txt : UNE ligne par changement, champs séparés par �
 
   genre        translation (un texte d'écran écrit en français seul) · documentation (un manuel, une page d'aide) · tutorial
   fichier      le fichier changé (chemin depuis la racine du dépôt)
-  changement   new (neuf) · changed (changé) · removed (retiré)
+  changement   new (neuf) · changed (changé) · removed (retiré) · unchecked (non confronté : personne n'a relu ; JAMAIS lu comme « zéro »)
   quoi         translation : le début du texte français (60 signes, tel que `--add` le range) ; sinon la rubrique ou la fiche
   par          qui l'a demandé (SOG-nnnn), facultatif
 
@@ -19,6 +19,9 @@ Le registre est docs/debt.txt : UNE ligne par changement, champs séparés par �
     python tools/debt.py --release        exit 1 tant que la dette n'est pas nulle (publish_dist.py et framagit_release.py l'appellent)
     python tools/debt.py --add translation modules/data/texts.js new "Le poste est occupé : {n}" [SOG-0920]
     python tools/debt.py --settle <fichier> [quoi]    retire les lignes soldées (par la session dédiée) ; SANS « quoi », TOUTES les lignes du fichier (voulu)
+    python tools/debt.py --settle <fichier> [quoi]    retire les lignes soldées (par la session dédiée)
+    python tools/debt.py --help-lag [REF]     les fichiers d'aide dont le français a changé depuis REF (défaut : la version publiée) sans que en, de, es suivent
+    python tools/debt.py --seed-help [REF] [SOG-nnnn]    une ligne « documentation / changed » par fichier d'aide en retard
     python tools/debt.py --seed [SOG-0680]    une ligne « new » pour chaque texte en français seul qui n'en a pas (reprise de l'existant)
 
 Un texte « en français seul » est une rangée de traduction à UNE entrée (`['Le poste est occupé : {n}']`) : le cadre la lit
@@ -32,7 +35,7 @@ import sys
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 LEDGER = 'docs/debt.txt'
 GENRES = ('translation', 'documentation', 'tutorial')
-CHANGES = ('new', 'changed', 'removed')
+CHANGES = ('new', 'changed', 'removed', 'unchecked')
 SEP = ' | '
 STRING = r"""(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)"""
 # la virgule est facultative et suit SES blancs : « STRING\s*(?:,\s*)? » ne se découpe que d'une façon (l'ancien « \s*,?\s* » bloquait : 26 chaînes sans virgule derrière un « [ » non fermé prenaient 11 s)
@@ -175,6 +178,41 @@ def bumped(root=ROOT):
     return bool(now and before and now != before)
 
 
+HELP_GLOBS = ('modules/*/help/', 'frame/*/help/', 'frame/help/')
+LANGS = ('en', 'de', 'es')
+
+
+def help_lag(root=ROOT, ref=None):
+    """[(fichier français, [langues en retard])] : les fichiers d'aide (modules/*/help/{fr,en,de,es}.md, frame/*/help/ idem, frame/help/<nom>.{fr,en,de,es}.md) dont le français a changé depuis `ref` (défaut : le tag de la version publiée) et dont au moins une des autres langues n'a pas changé depuis ; une langue absente est en retard. [] si `ref` est introuvable."""
+    ref = ref or (f'v{release_version(root)}' if release_version(root) else None)
+    p = subprocess.run(['git', 'diff', '--name-only', ref or 'HEAD', 'HEAD'], cwd=root, capture_output=True, encoding='utf-8', errors='replace')
+    if not ref or p.returncode:
+        return []
+    changed = {x.strip() for x in p.stdout.splitlines()}
+    out = []
+    for f in sorted(changed):
+        m = re.fullmatch(r'((?:modules/[^/]+/help|frame/[^/]+/help)/)fr\.md|(frame/help/(?:[^/]+/)?[^/]+)\.fr\.md', f)
+        if not m:
+            continue
+        mk = (lambda l: f'{m.group(1)}{l}.md') if m.group(1) else (lambda l: f'{m.group(2)}.{l}.md')
+        lag = [l for l in LANGS if mk(l) not in changed]
+        if lag:
+            out.append((f, lag))
+    return out
+
+
+def seed_help(root=ROOT, ref=None, by=''):
+    """Une ligne « changed » par fichier d'aide en retard (documentation ; tutorial pour frame/help/tutorial/) qui n'en a pas encore : le nombre de lignes ajoutées."""
+    have = {(r['genre'], r['file']) for r in read(root)}
+    n = 0
+    for f, lag in help_lag(root, ref):
+        genre = 'tutorial' if '/tutorial/' in f else 'documentation'      # les tutoriels de l'aide (frame/help/tutorial/) sont des tutoriels
+        if (genre, f) not in have:
+            append(root, genre, f, 'changed', f'{", ".join(lag)}: not followed since {ref or "v" + str(release_version(root))}', by)
+            n += 1
+    return n
+
+
 def append(root, genre, file, change, what, by=''):
     """Ajoute une ligne au registre (la crée avec son en-tête s'il n'existe pas) ; la valide d'abord."""
     if genre not in GENRES or change not in CHANGES:
@@ -224,10 +262,12 @@ def listing(root=ROOT):
     out = []
     for g in GENRES:
         mine = [r for r in rows if r['genre'] == g]
-        out.append(f'{g} : {len(mine)} ligne(s)')
+        unchecked = [r for r in mine if r['change'] == 'unchecked']
+        # un « non confronté » n'est pas un zéro : le genre le dit, il n'affiche jamais « 0 ligne(s) » à sa place
+        out.append(f'{g} : {len(mine)} ligne(s)' + (f', dont {len(unchecked)} non confrontée(s) : personne ne les a relues' if unchecked else ''))
         out += [f'  {r["file"]} · {r["change"]} · {r["what"]}' + (f' · {r["by"]}' if r['by'] else '') + (f'   ! {r["error"]}' if r['error'] else '') for r in mine]
     out += [f'sans ligne : {f}:{n} « {t[:40]} »' for f, n, t in miss]
-    out.append(f'Dette : {state(root)}')
+    out.append(f'Dette : {state(root)}' + (f' (dont {sum(r["change"] == "unchecked" for r in rows)} non confrontée(s))' if any(r['change'] == 'unchecked' for r in rows) else ''))
     return out
 
 
@@ -253,6 +293,16 @@ def main(argv):
             print('--settle fichier [quoi]')
             return 2
         print(f'{settle(ROOT, a[0], a[1] if len(a) > 1 else None)} ligne(s) retirée(s)')
+        return 0
+    if '--help-lag' in argv:
+        a = argv[argv.index('--help-lag') + 1:]
+        lag = help_lag(ROOT, a[0] if a else None)
+        print('\n'.join(f'{f} : {", ".join(l)} en retard' for f, l in lag) if lag else "aucun fichier d'aide en retard (ou version de référence introuvable)")
+        return 0
+    if '--seed-help' in argv:
+        a = argv[argv.index('--seed-help') + 1:]
+        ref = a[0] if a and not a[0].startswith('SOG-') else None
+        print(f'{seed_help(ROOT, ref, next((x for x in a if x.startswith("SOG-")), ""))} ligne(s) ajoutée(s)')
         return 0
     if '--seed' in argv:
         a = argv[argv.index('--seed') + 1:]

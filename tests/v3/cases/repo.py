@@ -5744,10 +5744,57 @@ def i90(c):
         t0 = time.time()
         debt.ROW.findall(text)
         c.ok(time.time() - t0 < 2, f'{time.time() - t0:.1f} s', f'the pattern of the rows ends at once on {what}')
+    # « non confronté » is not a zero: a tutorial that nobody compared is marked, and the tool never says « nulle » while the mark stays
+    with tempfile.TemporaryDirectory() as td:
+        root = _debt_tree(td, "export const TX = { four: ['Un texte', 'A text', 'Ein Text', 'Un texto'] };" + chr(10), '# empty' + chr(10))
+        c.eq(debt.state(str(root)), 'nulle', 'nothing at all: nil', what='nil before the mark')
+        debt.append(str(root), 'tutorial', 'docs/tutorial/first_report.en.md', 'unchecked', 'not compared by anyone', 'SOG-9999')
+        c.eq(debt.read(str(root))[0]['error'], '', 'the change « unchecked » is a known change', what='unchecked valid')
+        c.ok(debt.state(str(root)) != 'nulle', debt.state(str(root)), 'with the mark, the state is never « nulle »')
+        shown = debt.listing(str(root))
+        c.ok(any(l.startswith('tutorial : 1 ligne(s), dont 1 non confrontée(s)') for l in shown) and not any(l.startswith('tutorial : 0') for l in shown), str(shown)[:200], 'the listing says « non confrontée(s) » for the tutorials, never a bare zero')
+        c.ok(shown[-1].startswith('Dette : 1 ligne(s) (dont 1 non confrontée(s))'), shown[-1], 'and the last line keeps the mark')
+    # the help files whose French changed since a reference without en, de, es following (documentation; tutorial for the tutorials of the help)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+
+        def git(*a):
+            return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', *a], cwd=str(root), capture_output=True, text=True, encoding='utf-8')
+
+        def put(rel, text):
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding='utf-8')
+        git('init', '-q')
+        (root / 'docs').mkdir()
+        for lang in ('fr', 'en', 'de', 'es'):
+            put(f'modules/demo/help/{lang}.md', 'v1')
+            put(f'frame/help/intro.{lang}.md', 'v1')
+            put(f'frame/settings/help/{lang}.md', 'v1')
+        put('frame/help/tutorial/step.fr.md', 'v1')
+        git('add', '.')
+        git('commit', '-q', '-m', 'one')
+        git('tag', 'vREF')
+        put('modules/demo/help/fr.md', 'v2')                     # French changed, nobody followed: late in en, de, es
+        put('frame/help/intro.fr.md', 'v2')
+        put('frame/help/intro.en.md', 'v2')                      # English followed: de and es are late
+        put('frame/settings/help/fr.md', 'v2')
+        for lang in ('en', 'de', 'es'):
+            put(f'frame/settings/help/{lang}.md', 'v2')         # all followed: nothing
+        put('frame/help/tutorial/step.fr.md', 'v2')              # a tutorial of the help with no translation at all
+        git('add', '.')
+        git('commit', '-q', '-m', 'two')
+        c.eq(debt.help_lag(str(root), 'vREF'), [('frame/help/intro.fr.md', ['de', 'es']), ('frame/help/tutorial/step.fr.md', ['en', 'de', 'es']), ('modules/demo/help/fr.md', ['en', 'de', 'es'])],
+             'the help files whose French changed since the reference without all of en, de, es following (a language that followed is not listed, a file that all followed is not listed)', what='help lag')
+        c.eq(debt.help_lag(str(root), 'vUNKNOWN'), [], 'a reference that is not found: nothing (never a guess)', what='unknown ref')
+        c.eq(debt.seed_help(str(root), 'vREF', 'SOG-9999'), 3, 'the seed writes one line per file in late', what='seed help')
+        rows = {(r['genre'], r['file'], r['change']) for r in debt.read(str(root))}
+        c.eq(rows, {('documentation', 'frame/help/intro.fr.md', 'changed'), ('documentation', 'modules/demo/help/fr.md', 'changed'), ('tutorial', 'frame/help/tutorial/step.fr.md', 'changed')},
+             'documentation for the help of the modules and of the frame, tutorial for the tutorials of the help', what='seed genres')
+        c.eq(debt.seed_help(str(root), 'vREF', 'SOG-9999'), 0, 'and a second seed adds nothing (a file that has its line is not written twice)', what='seed twice')
     # the register of the repository: well formed, every text in French only has its line
     c.eq(debt.problems(str(c.root)), [], 'the register of the repository is in order: no malformed line, every text in French only has its line', what='repository register')
     p = subprocess.run([sys.executable, str(c.root / 'tools/debt.py')], capture_output=True, text=True, encoding='utf-8', cwd=str(c.root))
-    c.ok(p.returncode == 0 and re.search(r'Dette : (nulle|\d+ ligne\(s\))\s*$', p.stdout) is not None, f'{p.stdout[-120:]!r}', 'the tool lists the debt and ends on « Dette : nulle » or « Dette : n ligne(s) »')
+    c.ok(p.returncode == 0 and re.search(r'Dette : (nulle|\d+ ligne\(s\))( \(dont \d+ non confront\S+\))?\s*$', p.stdout) is not None, f'{p.stdout[-120:]!r}', 'the tool lists the debt and ends on « Dette : nulle » or « Dette : n ligne(s) »')
 
 
 @case('I91', 'Debt and release (SOG-0920): a debt that is not nil blocks the published version — `debt.py --release` exits 1 with one line and 0 when nil, publish_dist.py and framagit_release.py stop on it, the commit that changes the version of config/repository_tree is refused while the debt is not nil, and two sessions adding lines at once both keep them (merge=union)',
