@@ -17348,7 +17348,7 @@ def a486(c):
     # the symbol, no word: nothing visible in the button; its name says which archive it is (the date as the note of the replacement writes it)
     btn = c.js("() => [...document.querySelectorAll('[data-card=backup] [data-archive]')].map(r => { const b = r.querySelector('button'); return { text: b.textContent.trim(), icon: !!b.querySelector('svg[data-i=download]'), name: b.getAttribute('aria-label'), border: getComputedStyle(b).borderTopWidth + ' ' + getComputedStyle(b).borderTopColor, w: Math.round(b.getBoundingClientRect().width) } })")
     c.ok(all(b['text'] == '' and b['icon'] for b in btn), btn, 'the button is the export symbol, with no visible text')
-    c.ok(len({b['name'] for b in btn}) == 3 and all(re.search(r'\d\d/\d\d/2026', b['name']) and re.search(r'\d\d[ h:]+05', b['name']) for b in btn), btn, 'each button is named after its archive (the date and the hour of the note)')
+    c.ok(len({b['name'] for b in btn}) == 3 and all(re.search(r'\d\d[/.]\d\d[/.]2026', b['name']) and re.search(r'\d\d[ h:]+05', b['name']) for b in btn), btn, 'each button is named after its archive (the date and the hour of the note)')
     c.ok(all(b['w'] >= 44 for b in btn), btn, 'at least 44 px wide as well')
     title = c.js("() => document.querySelector('[data-card=backup] [data-archives] h3').textContent")
     c.ok(re.search(r'3', title) and not re.search(r'tats gard', title), title, 'the title says the limit (the last 3) in the word of the note: archive')
