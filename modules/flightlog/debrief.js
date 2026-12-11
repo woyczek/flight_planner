@@ -68,8 +68,15 @@ export const DX = {
     'Gemessener Kraftstoff nicht gefunden: der Bericht dieses Flugs hat keinen behalten.',
     'Combustible medido no encontrado: el informe de este vuelo no guardó ninguno.'
   ],
+  // le pied ne nomme que ce qui a été retrouvé (l'ergonome, 11/12) : les deux, les touchers seuls, le carburant seul
   how: ['Touchers et carburant retrouvés par l’heure et l’aéronef.', 'Touches and fuel found by the time and the aircraft.',
     'Aufsetzer und Kraftstoff nach Uhrzeit und Luftfahrzeug gefunden.', 'Tomas y combustible encontrados por la hora y la aeronave.'
+  ],
+  howTouch: ['Touchers retrouvés par l’heure et l’aéronef.', 'Touches found by the time and the aircraft.',
+    'Aufsetzer nach Uhrzeit und Luftfahrzeug gefunden.', 'Tomas encontradas por la hora y la aeronave.'
+  ],
+  howFuel: ['Carburant retrouvé par l’heure et l’aéronef.', 'Fuel found by the time and the aircraft.',
+    'Kraftstoff nach Uhrzeit und Luftfahrzeug gefunden.', 'Combustible encontrado por la hora y la aeronave.'
   ],
   report: ['Compte rendu {id} du {d}', 'Report {id} of {d}', 'Bericht {id} vom {d}', 'Informe {id} del {d}'],
   reportNoId: ['Compte rendu du {d}', 'Report of {d}', 'Bericht vom {d}', 'Informe del {d}'],
@@ -239,6 +246,8 @@ export function debriefHtml(f, d, {
     cruise = c && [Number.isFinite(c.rpm) ? `${num(c.rpm, 0, lang)} ${tt(DX.rpm)}` : '', Number.isFinite(c.altFt) ? `${num(c.altFt, 0, lang)} ft` : '',
       Number.isFinite(c.flowKgH) ? `${num(c.flowKgH, 1, lang)} kg/h` : ''
     ].filter(Boolean).join(' · ');
+  // le pied : ce qui a été retrouvé, rien d'autre
+  const how = ex && m ? DX.how : ex ? DX.howTouch : m ? DX.howFuel : null;
   const fuel = m ? `<section class="f-card" data-dbfuel><h2>${esc(tt(DX.fuel))}</h2><dl class="f-dl">
     <dt>${esc(tt(DX.burnt))}</dt><dd data-dbkg>${esc(fk.gap ? `${fk.kg} — ${fk.gap}` : fk.kg)}</dd>
     ${cruise ? `<dt>${esc(tt(DX.cruise))}</dt><dd>${esc(cruise)}</dd>` : ''}</dl></section>` :
@@ -248,5 +257,5 @@ export function debriefHtml(f, d, {
     <p><button type="button" class="fl-dbback" data-do="dbback">← ${esc(tt(DX.back))}</button></p>
     <div class="f-card fl-dbhead"><b>${esc(head)}</b><p>${esc(when)}</p><p class="f-muted">${esc([f.type, f.reg].filter(Boolean).join(' '))}</p></div>
     ${concl ? `<p class="fl-dbconcl" data-dbconcl>${esc(concl)}</p>` : ''}
-    ${land}${fuel}<p class="f-muted fl-dbhow">${esc(tt(DX.how))}</p>${cr}</div>`;
+    ${land}${fuel}${how ? `<p class="f-muted fl-dbhow" data-dbhow>${esc(tt(how))}</p>` : ''}${cr}</div>`;
 }
