@@ -56,6 +56,7 @@ SLOWEST = 20  # report.md: the slowest cases, to replace their fixed waits by wa
 # an orphan (its process dead, by number AND start time) is said and freed, and a wait has a said end (--lock-timeout: it gives up, it never runs anyway).
 HEAVY = 30  # kept for the reports: a pass of more cases than this is « large »
 import heavy_lock as HL  # noqa: E402
+import train_gate as TG  # noqa: E402   # SOG-0922: a WIDE pass needs a departure in course (tests/v3/train_gate.py)
 FULL_LOCK = HL.LOCK
 pid_alive, lock_holder, drop_lock = HL.pid_alive, HL.holder, HL.drop
 
@@ -71,6 +72,20 @@ def heavy_slot(browser, jobs, wait=True, timeout=None):
     if not browser:
         return True, jobs
     return HL.take('a noreg pass', wait, None, timeout=timeout), jobs
+
+
+def is_wide(args, cases, registry):
+    """SOG-0922: a pass that plays a family (`--grep I`), more than 20 cases, or what no id names (`--all`, `--changed`, `--touched`, `--for`, `--tag`,
+    `--journey`, `--failed-scope`, no selector at all) is WIDE and needs a departure in course.  Free: a replay of 20 cases at most, `--failed`, `--list`."""
+    if args.list or args.failed is not None:
+        return False
+    if args.failed_scope is not None or args.all or args.changed is not None or args.touched is not None or args.paths or args.tag or args.journey:
+        return True
+    if args.grep:
+        areas = {c.area.lower() for c in registry.values()}
+        toks = [t.lower() for t in csv(args.grep)]
+        return any(t in areas for t in toks) or len(toks) > 20 or len(cases) > 20
+    return True
 
 
 def full_pass(args):
@@ -525,6 +540,12 @@ def main():
     for l in journey_lines(touched):                # PLAN.md section O: before the first case
         print(l)
 
+    # SOG-0922: a WIDE pass needs a departure in course (the first one of a window registers it); exit 3 with the sentence otherwise
+    if is_wide(args, cases, registry):
+        allowed, why = TG.admit()
+        if not allowed:
+            print(why)
+            return 3
     # any pass that starts a browser takes the ONE heavy lock of this computer and waits for it (--no-wait: refused, exit 3)
     ok, args.jobs = heavy_slot(any(not registry[j[0]].static for j in jobs), args.jobs, not args.no_wait, args.lock_timeout or None)
     if not ok:

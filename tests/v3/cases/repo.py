@@ -20,6 +20,7 @@ Cases: I1 I2 I3 I4 I5 I6 I7 I8 I9 I76.
 """
 import datetime
 import glob
+import json
 import os
 import re
 import shutil
@@ -5805,3 +5806,169 @@ def i91(c):
         c.eq(debt.state(str(c.root)), 'nulle', 'the head changes the published version: the debt must be nil (the dedicated session settles it first)', what='release commit')
     attrs = (c.root / '.gitattributes').read_text(encoding='utf-8')
     c.ok(re.search(r'^docs/debt\.txt\s+merge=union\s*$', attrs, re.M) is not None, '', 'docs/debt.txt is merged by union: two sessions adding a line at the end both keep it, no conflict')
+
+
+# ----------------------------------------------------------------------------------------------------------------------- SOG-0922: the gate of the trains
+def _gate():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import importlib
+    return importlib.import_module('train_gate')
+
+
+@case('I92', 'Gate of the trains (SOG-0922): a wide pass needs a departure in course — refused before the hour, started by the first wide pass of a window (12-14, 17-19, 0-2), the same departure for a second pass of the slot, in course until the next slot, a missed midnight refused at 8:50, an urgent train only with the words of the user and valid 6 hours, the register outside the repository and the temporary folder',
+      'I', static=True, rule='the user, 11 Dec 2026: « Trouves un moyen de figer les choses » ; « s\'il n\'y a pas eu de train ce matin, c\'est parce que j\'ai repris le relais au moins 6 fois ». Red before: nothing refused a wide pass')
+def i92(c):
+    import datetime
+    import tempfile
+    TG = _gate()
+    D = lambda h, m=0, s=0, day=12: datetime.datetime(2026, 12, day, h, m, s)
+    sentence = lambda h: f"Pas de départ en cours : prochain créneau à {h} h. Train en urgence : sur les mots de l'utilisateur."
+    with tempfile.TemporaryDirectory() as td:
+        led = Path(td) / 'trains.jsonl'
+        n = lambda: len(TG.read(led))
+        c.eq(TG.admit(D(8, 50), led, head='abc1234'), (False, sentence(12)), 'at 8:50, no departure: refused, with the sentence of the ergonomist and the next slot (12 h)', what='8:50')
+        c.eq(n(), 0, 'a refusal writes nothing', what='refusal writes nothing')
+        c.eq(TG.admit(D(15, 30), led, head='abc1234'), (False, sentence(17)), 'at 15:30 (between two windows): refused, next slot 17 h', what='15:30')
+        c.eq(TG.admit(D(12, 10), led, head='abc1234', cwd=td), (True, ''), 'in the window 12-14: the first wide pass starts the departure', what='12:10 departs')
+        d = TG.read(led)[0]
+        c.eq((n(), d['slot'], d['head'], d['urgent'], d['words'], d['until']), (1, '2026-12-12 12h', 'abc1234', False, '', '2026-12-12T17:00:00'), 'one line: the slot, the head, not urgent, no words, in course until 17 h', what='the line')
+        c.eq(TG.admit(D(13, 50), led, head='abc1234'), (True, ''), 'a second wide pass of the same slot', what='13:50')
+        c.eq(n(), 1, 'is the SAME departure: no second line', what='same departure')
+        c.eq(TG.admit(D(15, 30), led, head='abc1234'), (True, ''), 'at 15:30 the departure of 12 h is still in course (a pass between two windows passes)', what='15:30 in course')
+        c.eq(TG.admit(D(16, 59, 59), led, head='abc1234'), (True, ''), 'until the very last second before 17 h', what='16:59:59')
+        c.eq(n(), 1, 'without a new line', what='no new line at 16:59')
+        c.eq(TG.admit(D(17, 0, 1), led, head='def5678'), (True, ''), 'at 17:00 the departure of 12 h is over: the first pass of the window 17-19 starts the next one', what='17:00')
+        c.eq([x['slot'] for x in TG.read(led)], ['2026-12-12 12h', '2026-12-12 17h'], 'two lines, one per departure', what='two departures')
+        c.eq(TG.admit(D(23, 59), led, head='x'), (True, ''), 'the departure of 17 h lasts until midnight', what='23:59')
+        c.eq(TG.admit(D(0, 5, day=13), led, head='x'), (True, ''), 'a pass at 0:05 starts the departure of the window 0-2', what='0:05')
+        c.eq(TG.read(led)[-1]['until'], '2026-12-13T12:00:00', 'it lasts until 12 h', what='midnight departure end')
+        c.eq(TG.admit(D(8, 50, day=13), led, head='x'), (True, ''), 'a morning replay on the pile of midnight passes at 8:50', what='8:50 after a midnight departure')
+        c.eq(TG.admit(D(12, 0, day=13), led, head='x')[0], True, 'at 12 h the departure of midnight is over and the window opens: the next one starts', what='12:00')
+        c.eq(n(), 4, 'four departures in all', what='four lines')
+    with tempfile.TemporaryDirectory() as td:
+        led = Path(td) / 'trains.jsonl'
+        TG.admit(D(17, 30), led, head='x')
+        c.eq(TG.admit(D(8, 50, day=13), led, head='x'), (False, sentence(12)), 'midnight missed (the last departure is the one of 17 h of the day before): refused at 8:50, the train of midnight that never left cannot leave in the morning', what='midnight missed')
+        c.eq(TG.admit(D(2, 0, day=13), led, head='x'), (False, sentence(12)), 'and at 2:00 sharp the window 0-2 is closed', what='2:00')
+    with tempfile.TemporaryDirectory() as td:
+        led = Path(td) / 'trains.jsonl'
+        for words in ('', '   ', 'ok', None):
+            c.eq(TG.urgent(words, D(9), led)[0], False, f'an urgent train without his words ({words!r}) is refused', what=f'urgent {words!r}')
+        c.eq(len(TG.read(led)), 0, 'and writes nothing', what='nothing written')
+        ok, text = TG.urgent('  pousse le train maintenant  ', D(9), led, head='abc1234')
+        c.ok(ok and 'pousse le train maintenant' in text, text, 'with his words, quoted: the urgent train opens')
+        u = TG.read(led)[0]
+        c.eq((u['urgent'], u['words'], u['until'], u['head']), (True, 'pousse le train maintenant', '2026-12-12T15:00:00', 'abc1234'), 'the line says it is urgent, keeps his words, lasts 6 hours', what='urgent line')
+        c.eq(TG.admit(D(14, 59), led, head='x'), (True, ''), 'a wide pass outside a window passes during the 6 hours', what='urgent in course')
+        c.eq(TG.admit(D(15, 0, 1), led, head='x'), (False, sentence(17)), 'and is refused after them', what='urgent over')
+    # the register: outside the repository and outside the temporary folder
+    old = os.environ.pop('SOG_TRAIN_LEDGER', None)
+    try:
+        p = TG.ledger_path().resolve()
+    finally:
+        if old is not None:
+            os.environ['SOG_TRAIN_LEDGER'] = old
+    tmp = Path(tempfile.gettempdir()).resolve()
+    c.ok(c.root.resolve() not in p.parents and tmp not in p.parents, str(p), 'the register is outside the repository and outside the temporary folder (it survives a restart)')
+
+
+@case('I93', 'Gate of the trains (SOG-0922): run.py names a wide pass (a family, more than 20 cases, --all, --changed, --touched, --for, --tag, --journey, no selector) and asks the gate before the heavy lock; the replay of 20 cases at most, --failed and --list stay free; the pre-push passes a push to v3 that only touches frame/help/recette.json, refuses any other without a departure, reads the REAL diff of the push, and counts an unknown diff as touching everything; the hook is installed once in the common repository and never overwrites another hook',
+      'I', static=True, rule='the user, 11 Dec 2026: « figer les choses ». Red before: nothing in run.py, no hook')
+def i93(c):
+    import argparse
+    import datetime
+    import tempfile
+    from types import SimpleNamespace as NS
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    import importlib
+    R = importlib.import_module('run')
+    TG = _gate()
+    reg = {f'{a}{i}': NS(area=a) for a in 'IKL' for i in range(3)}
+
+    def args(**kw):
+        base = dict(list=False, failed=None, failed_scope=None, all=False, changed=None, touched=None, paths=None, tag=None, journey=None, grep=None)
+        base.update(kw)
+        return argparse.Namespace(**base)
+    some = lambda n: [object()] * n
+    table = [
+        ('--grep I (a family)', args(grep='I'), some(40), True), ('--grep K', args(grep='K'), some(900), True), ('--grep i,k1660 (a family among ids)', args(grep='i,K1660'), some(41), True),
+        ('--grep one id', args(grep='K1660'), some(1), False), ('--grep three ids', args(grep='K1660,K1661,I3'), some(3), False), ('--grep 21 ids', args(grep=','.join(f'K{i}' for i in range(21))), some(21), True),
+        ('--grep a text that matches 25 cases', args(grep='launcher'), some(25), True), ('--grep a text that matches 20 cases', args(grep='launcher'), some(20), False),
+        ('--all', args(all=True), some(3), True), ('--changed', args(changed=''), some(3), True), ('--changed BASE', args(changed='origin/v3'), some(3), True), ('--touched', args(touched=''), some(3), True),
+        ('--for', args(paths=['frame/x.js']), some(3), True), ('--tag', args(tag='launcher'), some(3), True), ('--journey', args(journey='P1'), some(3), True),
+        ('--failed-scope', args(failed_scope=''), some(3), True), ('no selector', args(), some(3), True),
+        ('--failed (free)', args(failed=''), some(300), False), ('--failed ids (free)', args(failed='K1,K2'), some(300), False), ('--list (free, even --all)', args(list=True, all=True), some(300), False)]
+    c.eq([(name, R.is_wide(a, cs, reg)) for name, a, cs, want in table], [(name, want) for name, a, cs, want in table], 'run.py names a wide pass: a family, more than 20 cases, --all, --changed, --touched, --for, --tag, --journey, --failed-scope, no selector; free: 20 cases at most, --failed, --list', what='wide table')
+    src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8')
+    i, j, k = src.find('is_wide(args, cases, registry)'), src.find('TG.admit()'), src.find('heavy_slot(any(')
+    c.ok(0 < i < j < k, f'is_wide at {i}, TG.admit at {j}, heavy_slot at {k}', 'main asks the gate for a wide pass BEFORE the heavy lock')
+    c.ok(re.search(r'allowed, why = TG\.admit\(\)\n\s+if not allowed:\n\s+print\(why\)\n\s+return 3', src.replace('\r\n', '\n')) is not None, '', 'a refused wide pass prints the sentence and exits 3')
+    # the pre-push
+    D = lambda h, m=0: datetime.datetime(2026, 12, 12, h, m)
+    line = lambda ref, remote, local='b' * 40: f'refs/heads/x {local} {ref} {remote}'
+    free = lambda *names: (lambda remote, local, cwd=None: list(names))
+    with tempfile.TemporaryDirectory() as td:
+        led = Path(td) / 'trains.jsonl'
+        only = free('frame/help/recette.json')
+        c.eq(TG.check_push([line('refs/heads/v3', 'a' * 40)], D(9), led, changes=only), (True, ''), 'a push to v3 that only touches frame/help/recette.json passes without a departure', what='recette only')
+        bad = TG.check_push([line('refs/heads/v3', 'a' * 40)], D(9), led, changes=free('frame/help/recette.json', 'tools/launch.py'))
+        c.ok(not bad[0] and bad[1].startswith('Un push vers v3 exige un départ en cours.') and 'prochain créneau à 12 h' in bad[1], bad[1], 'any other push to v3 is refused without a departure, with the sentence')
+        c.eq(TG.check_push([line('refs/heads/feature/x', 'a' * 40)], D(9), led, changes=free('tools/launch.py'))[0], True, 'a push to another branch is not the business of the gate', what='other branch')
+        c.eq(TG.check_push([line('refs/heads/v3', '0' * 40)], D(9), led, changes=TG.push_changes)[0], False, 'a branch the remote does not have yet: the diff is unknown, it counts as touching everything: refused without a departure', what='new branch')
+        c.eq(TG.check_push([line('refs/heads/v3', 'a' * 40, local='0' * 40)], D(9), led, changes=TG.push_changes)[0], False, 'a deletion of v3 too', what='deletion')
+        TG.admit(D(12, 30), led, head='x')
+        c.eq(TG.check_push([line('refs/heads/v3', 'a' * 40)], D(15), led, changes=free('tools/launch.py'))[0], True, 'with a departure in course, a push to v3 passes', what='departure in course')
+    # the REAL diff: from the head of the remote to the pushed SHA, not the last commit
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+
+        def git(*a):
+            return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', *a], cwd=str(root), capture_output=True, text=True, encoding='utf-8')
+        git('init', '-q')
+        (root / 'frame' / 'help').mkdir(parents=True)
+        (root / 'frame' / 'help' / 'recette.json').write_text('{}', encoding='utf-8')
+        git('add', '.')
+        git('commit', '-q', '-m', 'base')
+        remote = git('rev-parse', 'HEAD').stdout.strip()
+        (root / 'tools.py').write_text('x', encoding='utf-8')
+        git('add', '.')
+        git('commit', '-q', '-m', 'a file of the code')
+        (root / 'frame' / 'help' / 'recette.json').write_text('{"a": 1}', encoding='utf-8')
+        git('add', '.')
+        git('commit', '-q', '-m', 'recette')
+        local = git('rev-parse', 'HEAD').stdout.strip()
+        last = git('rev-parse', 'HEAD~1').stdout.strip()
+        c.eq(sorted(TG.push_changes(remote, local, root)), ['frame/help/recette.json', 'tools.py'], 'the diff of a push of two commits is the one from the head of the remote: the last commit (recette.json only) hides the other', what='real diff')
+        c.eq(TG.push_changes(last, local, root), ['frame/help/recette.json'], 'and from the commit before it, recette.json alone', what='one commit diff')
+        c.eq(TG.push_changes('c' * 40, local, root), None, 'a head of the remote that is not here: unknown (None), never « nothing touched »', what='unknown remote head')
+        led = Path(td) / 'trains.jsonl'
+        c.eq(TG.check_push([f'refs/heads/x {local} refs/heads/v3 {remote}'], D(9), led, cwd=root)[0], False, 'so the push of the two commits is refused without a departure although its last commit only touches recette.json', what='two commits refused')
+        c.eq(TG.check_push([f'refs/heads/x {local} refs/heads/v3 {last}'], D(9), led, cwd=root)[0], True, 'and the push of the last commit alone passes', what='last commit alone')
+        # the hook: placed once, in the common repository, never over another hook
+        ok, text = TG.install(root)
+        hook = root / '.git' / 'hooks' / 'pre-push'
+        c.ok(ok and hook.is_file() and TG.MARK in hook.read_text(encoding='utf-8') and ' refs/heads/v3 ' in hook.read_text(encoding='utf-8'), text, 'install puts the pre-push hook in the hooks of the common repository')
+        c.eq(TG.install(root)[0], True, 'a second install is the same hook (idempotent)', what='install twice')
+        hook.write_text('#!/bin/sh\necho mine\n', encoding='utf-8')
+        c.eq(TG.install(root)[0], False, 'a hook that is not the gate is never overwritten', what='foreign hook')
+        c.ok('echo mine' in hook.read_text(encoding='utf-8'), '', 'and it is still there')
+        TG.install(Path(td))      # (a no-op: the foreign hook stays)
+        hook.unlink()
+        TG.install(root)
+        sh = shutil.which('sh')
+        if sh and shutil.which('python') and os.name != 'nt' or (sh and shutil.which('python')):
+            def run_hook(stdin, env_extra=None):
+                env = dict(os.environ, **(env_extra or {}))
+                return subprocess.run([sh, str(hook), 'origin', 'url'], cwd=str(root), input=stdin, capture_output=True, text=True, encoding='utf-8', env=env)
+            c.eq(run_hook(f'refs/heads/x {local} refs/heads/other {remote}\n').returncode, 0, 'the hook: a push to another branch passes', what='hook other')
+            r = run_hook(f'refs/heads/x {local} refs/heads/v3 {remote}\n')
+            c.ok(r.returncode == 1 and 'rebasez' in r.stderr, r.stderr[:160], 'the hook in a worktree without tests/v3/train_gate.py refuses a push to v3 and says to rebase (it never lets one through unseen)')
+            (root / 'tests' / 'v3').mkdir(parents=True)
+            shutil.copy(c.root / 'tests' / 'v3' / 'train_gate.py', root / 'tests' / 'v3' / 'train_gate.py')
+            led2 = Path(td) / 'real.jsonl'
+            r = run_hook(f'refs/heads/x {local} refs/heads/v3 {remote}\n', {'SOG_TRAIN_LEDGER': str(led2)})
+            c.ok(r.returncode == 1 and 'Un push vers v3 exige un départ en cours.' in r.stderr, r.stderr[:160], 'with the gate there and no departure, the hook refuses with the sentence')
+            now = datetime.datetime.now()
+            led2.write_text(json.dumps({'kind': 'slot', 'slot': 'test', 'at': (now - datetime.timedelta(hours=1)).isoformat(timespec='seconds'), 'until': (now + datetime.timedelta(hours=1)).isoformat(timespec='seconds'),
+                                        'head': 'x', 'urgent': False, 'words': '', 'cwd': '.'}) + '\n', encoding='utf-8')
+            c.eq(run_hook(f'refs/heads/x {local} refs/heads/v3 {remote}\n', {'SOG_TRAIN_LEDGER': str(led2)}).returncode, 0, 'and with a departure in course, it lets the push through', what='hook with a departure')
