@@ -61,8 +61,8 @@ def load(path):
 
 
 def _number(x, bound):
-    """Un nombre fini, pas un booléen, de valeur absolue au plus `bound`."""
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and abs(x) <= bound
+    """Un nombre fini, pas un booléen, de valeur absolue au plus `bound` : la BORNE d'abord (NaN et inf y échouent ; un entier de 400 chiffres n'est jamais converti : math.isfinite levait OverflowError, revue de Sécurisation, SOG-0908 b)."""
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and -bound <= x <= bound
 
 
 def _zone(z):
@@ -74,6 +74,8 @@ def variation(mid, ads):
     """(variation magnétique en degrés, positive à l'est ; marge en degrés) estimée au point `mid` { lat, lon } par les trois aérodromes de l'index les plus proches qui portent une variation ; None quand il n'y en a aucun à moins de 600 NM."""
     near = []
     for ad in ads.values():
+        if not isinstance(ad, dict):      # une entrée forgée de l'index n'empêche pas les autres (SOG-0908 b)
+            continue
         v = ad.get('magVar')
         if _number(v, 40) and _number(ad.get('lat'), 90) and _number(ad.get('lon'), 180):      # l'index vient de la base (non fiable) : des nombres FINIS (un inf ferait lever math.sin), jamais un booléen, dans leurs bornes (revue de Sécurisation)
             near.append((geo.nm(mid, ad), float(v)))

@@ -31814,6 +31814,11 @@ def k1642(c):
     c.eq(far['why'], 'no-variation', 'no magnetic variation known: undecided, no-variation', what='no variation')
     hostile = P('LFAA', 'LFBB', 220, {'LFAA': {'lat': float('nan'), 'lon': 0}, 'LFBB': ad(46.0, 3.0)}, table)
     c.eq(hostile['why'], 'unknown-airport', 'a position that is not a finite number: unknown airport, no exception', what='hostile')
+    big = P('LFAA', 'LFBB', 220, {'LFAA': {'lat': 10 ** 400, 'lon': 0, 'magVar': 0}, 'LFBB': ad(46.0, 3.0)}, table)
+    c.eq(big['why'], 'unknown-airport', 'a latitude that is an integer of 400 digits: unknown airport, no OverflowError', what='huge latitude')
+    forged = P('LFAA', 'LFBB', 220, {**ads, 'XX': 'x', 'YY': None, 'ZZ': ['a']}, table)
+    c.eq(pick(forged), pick(P('LFAA', 'LFBB', 220, ads, table)), 'an entry of the index that is not a record does not stop the others', what='forged entry')
+    c.eq(LR._number(10 ** 400, 90), False, 'the bound first: _number refuses an integer of 400 digits without converting it', what='number bound')
     # the closed request
     ok = PL.check_parity({'action': 'parity', 'adep': 'lfaa', 'adest': 'LFBB', 'fl': 220, 'date': '2026-12-11T10:00:00Z'})
     c.eq((ok['adep'], ok['adest']), ('LFAA', 'LFBB'), 'a valid request: the codes are upper-cased', what='valid')
@@ -31836,13 +31841,13 @@ def k1642(c):
         saved = (PL.plan, PL.context, engine.assess, engine.Nav)
         calls = []
         PL.plan, engine.assess, engine.Nav = boom, boom, boom
-        PL.context = lambda args, root: (calls.append('context') or (types.SimpleNamespace(data_dir=pathlib.Path(t), ads=ads), None))
+        PL.context = lambda args, root: (calls.append('context' if 'date' not in args else 'context WITH a date') or (types.SimpleNamespace(data_dir=pathlib.Path(t), ads=ads), None))
         try:
-            out = PL.parity({'action': 'parity', 'adep': 'LFAA', 'adest': 'LFBB', 'fl': 220}, t, os.path.join(t, 'route', 'rad.json.gz'), None)
+            out = PL.parity({'action': 'parity', 'adep': 'LFAA', 'adest': 'LFBB', 'fl': 220, 'date': '2026-12-11T10:00:00Z'}, t, os.path.join(t, 'route', 'rad.json.gz'), None)
             err = None
         except AssertionError as e:
             out, err = None, str(e)
         finally:
             PL.plan, PL.context, engine.assess, engine.Nav = saved
-    c.eq((err, calls, out and (out['ok'], out['parity'], out['why'])), (None, ['context'], (True, 'even', None)), 'the answer comes from the context and the table alone: the fake engine was never asked for a search or a graph', what='no search')
+    c.eq((err, calls, out and (out['ok'], out['parity'], out['why'])), (None, ['context'], (True, 'even', None)), 'the answer comes from the context (asked WITHOUT the date) and the table alone: the fake engine was never asked for a search or a graph', what='no search')
     c.ok(engine.DATA_DIR is None and engine.RAD_FILE is None, str((engine.DATA_DIR, engine.RAD_FILE)), 'the engine globals are put back after the call')

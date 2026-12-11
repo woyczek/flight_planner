@@ -88,7 +88,7 @@ def _parity(job, args, ctx):
         return plan.parity(args, data, rad_file, fra_file if os.path.isfile(fra_file) else None)
     except ValueError as e:
         return {'ok': False, 'reason': 'invalid', 'message': regen_jobs.clean_error(str(e), ctx)[:300]}
-    except (OSError, KeyError, TypeError, IndexError, ZeroDivisionError, AttributeError, RecursionError) as e:
+    except (OSError, KeyError, TypeError, IndexError, ArithmeticError, AttributeError, RecursionError) as e:      # ArithmeticError : un entier géant de l'index ne sort jamais par l'exception générale du lanceur
         return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:300]}
 
 
