@@ -18685,3 +18685,20 @@ def a514(c):
          'the link says the count once the list is read (running 2 + waiting 2), and leads to the card of the jobs', what='link')
     c.eq(r['old'][1], None, 'a launcher that gives no list: no link at all (never a link to a panel that cannot open)', what='no list')
     c.check_errors()
+
+
+@case('A515', 'Translation, the truth condition of « French only » (SOG-0920): a text line that has the French and no other language is shown in FRENCH in the other three languages — never a bare key, never empty, never a crash (a missing, empty or undefined entry; a line of one entry; a variable still replaced)',
+      'A', langs4=True, designs=('standard',), screens=False, night=False, tags=('frame',),
+      rule='SOG-0920 (the user: only the French of a screen text is written, the other languages are a debt noted per change): the frame\'s t() reads row[language] || row[0] (frame/app.js, const t): the French line is the fallback of every language')
+def a515(c):
+    c.open('hello')
+    c.until('!!window.SogFrame', timeout=20000, what='the frame')
+    got = c.js("""() => { const t = window.SogFrame.t;
+      return { one: t(['Seulement le français']), hole: t(['Bonjour', undefined, undefined, undefined]), empty: t(['Bonjour', '', '', '']), vars: t(['Bonjour {nom}, {n} vol(s)']
+        , { nom: 'Ana', n: 2 }), none: [t(null), t(undefined), t([])], str: t('déjà un texte') } }""")
+    c.eq(norm(got['one']), norm('Seulement le français'), 'a line of one entry: its French, in every language', what='one entry')
+    c.eq([norm(got['hole']), norm(got['empty'])], ['Bonjour', 'Bonjour'], 'a missing or empty entry of the language falls back on the French line', what='missing entry')
+    c.ok('Ana' in got['vars'] and '{' not in got['vars'], got['vars'], 'a variable of a French-only line is still replaced (no « {nom} » left on screen)')
+    c.eq(got['none'], ['', '', ''], 'no row at all: an empty text, no crash', what='no row')
+    c.eq(got['str'], 'déjà un texte', 'a plain string goes through', what='string')
+    c.check_errors()
