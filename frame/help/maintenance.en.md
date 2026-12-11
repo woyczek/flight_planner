@@ -428,7 +428,7 @@ they are named without a link); paths relative to the root of the suite: `frame/
   Navmap's databases and sheets are on this computer, the path read only and where it comes from; “Open” shows the folder
   in the file explorer. A path is changed where it says, never here; X-Plane is unknown to the launcher.
 - **Hosts the page may contact** (Administration, with the launcher): the websites the suite's pages are allowed to call,
-  read only, sorted by origin (the code, the configuration, each module, the tool pages, the ones you added); a website
+  read only, sorted by origin (the code, the configuration, each module, the tool pages, the ones you added), each in a closed fold that says how many websites it holds (only « Added by you » is open), all over https; a website
   the launcher calls in place of the page is marked "goes through the launcher". A website is removed in Maintenance,
   never here.
 - **Pilots' tokens (GitLab)**: in the Maintenance application, on the launcher's computer, « Pilots' tokens » creates

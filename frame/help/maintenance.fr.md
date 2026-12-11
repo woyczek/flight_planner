@@ -436,7 +436,7 @@ nommés sans lien) ; chemins relatifs à la racine de la suite : `frame/aerodb/b
   dossier dans l'explorateur. Un chemin se change là où il est dit, jamais ici ; X-Plane est inconnu du lanceur.
 - **Hôtes que la page peut contacter** (Administration, avec le lanceur) : les sites que les pages de la suite ont le droit
   d’appeler, en lecture seule, rangés selon leur origine (le code, la configuration, chaque module, les pages d’outil, ceux
-  que vous avez ajoutés) ; un site que le lanceur appelle à la place de la page porte la mention « passe par le lanceur ».
+  que vous avez ajoutés), chacune dans un pli fermé qui dit son nombre de sites (seul « Ajoutés par vous » est ouvert), tous en https ; un site que le lanceur appelle à la place de la page porte la mention « passe par le lanceur ».
   Un site se retire dans Maintenance, jamais ici.
 - **Jetons des pilotes (GitLab)** : dans l'application Maintenance, sur le poste du lanceur, « Jetons des pilotes »
   crée un jeton d'accès de projet par pilote (à son trigramme, rôle Developer, un an au plus) et le révoque. Après

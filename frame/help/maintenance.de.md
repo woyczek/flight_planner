@@ -448,7 +448,7 @@ werden sie ohne Link genannt); Pfade relativ zur Wurzel der Suite: `frame/aerodb
   Dateiexplorer. Ein Pfad wird dort geändert, wo es angegeben ist, nie hier; X-Plane ist dem Starter unbekannt.
 - **Hosts, die die Seite kontaktieren darf** (Verwaltung, mit dem Starter): die Websites, die die Seiten der Suite aufrufen
   dürfen, nur lesbar, nach Herkunft geordnet (der Code, die Konfiguration, jedes Modul, die Werkzeugseiten, die von Ihnen
-  hinzugefügten); eine Website, die der Starter anstelle der Seite aufruft, trägt den Vermerk „läuft über den Starter“. Eine
+  hinzugefügten), jede in einem geschlossenen Block mit der Anzahl ihrer Websites (nur „Von Ihnen hinzugefügt“ ist offen), alle über https; eine Website, die der Starter anstelle der Seite aufruft, trägt den Vermerk „läuft über den Starter“. Eine
   Website wird in der Wartung entfernt, nie hier.
 - **Token der Piloten (GitLab)**: In der Anwendung Maintenance erstellt „Token der Piloten“ auf dem Rechner des Starters
   ein Projektzugangstoken je Pilot (nach seinem Kürzel benannt, Rolle Developer, höchstens ein Jahr) und widerruft es.
