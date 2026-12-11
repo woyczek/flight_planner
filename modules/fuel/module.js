@@ -7130,6 +7130,8 @@ async function autoRun(s, key, launcher, ctrl, pool, old) {
       fls = [...fls, ...B.map(flOf)];
     }
   }
+  if (res?.reason === 'busy') await launcher?.busy?.ready?.
+    (); // SOG-0916 b : le compte des travaux est lu avant le dessin de la ligne durable : son lien dit « (n) » dès le premier dessin
   const l = live();
   if (!l) return;
   res ||= {
