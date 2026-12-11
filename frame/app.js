@@ -1968,84 +1968,18 @@
       detail: airline
     }));
   }
-  // ---------------------------------------------------------------- le logo de la compagnie (1er nov. 2026)
-  // Un fichier du dépôt des données nommé une fois dans airline/settings.json (logo : « airline/logo.png »), lu par la couche de données comme tout fichier
-  // (FrameData.readBytes, gardé par révision, jamais une adresse externe) : png ou webp reconnus à leurs premiers octets, 512 Ko au plus, décodable ; montré par une
-  // adresse blob: dans l'en-tête et l'onglet du navigateur de l'application Compagnie et dans le sélecteur d'applications. Sans logo, ou illisible : l'avion teinté.
-  // Jamais de svg : une adresse blob: d'un svg, ouverte comme document, exécuterait ses scripts dans l'origine de la suite (Sécurisation, ligne 156 ; Simplification, 2
-  // nov. 2026 : png et webp seulement, un svg refusé et dit).
-  const LOGO_MAX = 512 * 1024;
-  /** Le chemin du logo, dans le dossier de la compagnie courante seulement (root : « airline/ », « airline/<code>/ » ou celui de « personnel ») :
-   *  le nom du réglage, seul (« logo.png ») ou en chemin complet ; '' pour tout autre dossier ou nom. Une entrée non fiable : jamais un
-   *  fichier d'une autre compagnie ni d'ailleurs. */
-  const logoPathOf = (path, root) => {
-    const p = String(path || ''),
-      r = root || 'airline/',
-      full = p.startsWith(r) ? p : /^[\w.-]+$/.test(p) ? r + p : '';
-    return full.length > r.length && /^[\w.-]+\.(png|webp)$/i.test(full.slice(r.length)) ? full : '';
-  };
-  // le refus d'un logo, dit une fois à l'administrateur (niveau Complet) ; le pilote a l'avion, sans note
-  const LOGO_T = {
-    refused: ['Logo de la compagnie : png ou webp, 512 Ko au plus (celui du dépôt est refusé, l’avion le remplace).',
-      'Airline logo: png or webp, 512 KB at most (the repository’s one is refused, the plane replaces it).',
-      'Logo der Fluggesellschaft: png oder webp, höchstens 512 KB (das des Repositorys wird abgelehnt, das Flugzeug ersetzt es).',
-      'Logotipo de la aerolínea: png o webp, 512 KB como máximo (el del repositorio se rechaza, el avión lo sustituye).'
-    ]
-  };
-  let appLogo = null, // adresse blob: du logo, ou null
-    logoKey = '',
-    logoSaid = ''; // le chemin du logo refusé déjà dit
-  /** Type d'une image d'après ses premiers octets : png ou webp ; '' sinon (un svg compris, quel que soit son nom). */
-  function imageType(buf) {
-    const b = new Uint8Array(buf.slice(0, 16)),
-      ascii = (i, n) => String.fromCharCode(...b.slice(i, i + n));
-    if (b[0] === 0x89 && ascii(1, 3) === 'PNG') return 'image/png';
-    if (ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') return 'image/webp';
-    return '';
-  }
-  /** Relit le logo (path : celui du réglage de la compagnie) ; repeint seulement s'il a changé. */
-  async function readLogo(path, root) {
-    const p = logoPathOf(path, root);
-    let big = false;
-    const buf = p ? await FD.readBytes(p, {
-      max: LOGO_MAX
-    }).catch(e => (big = !!e?.tooBig, null)) : null;
-    const type = buf ? imageType(buf) : '';
-    const key = type ? `${p}:${buf.byteLength}:${type}` : '';
-    // refusé : un autre format que png ou webp (un svg), un contenu qui n'en est pas un, trop gros ; absent ou hors ligne sans copie : rien à dire (l'avion, sans note)
-    if (path && (!p || big || buf && !type)) sayLogoRefused(path);
-    if (key === logoKey) return;
-    let url = null;
-    if (type) {
-      url = URL.createObjectURL(new Blob([buf], {
-        type
-      }));
-      // un fichier que le navigateur ne sait pas dessiner retombe sur l'avion, sans erreur
-      const ok = await new Promise(res => {
-        const i = new Image();
-        i.onload = () => res(i.naturalWidth > 0);
-        i.onerror = () => res(false);
-        i.src = url;
-      });
-      if (!ok) {
-        URL.revokeObjectURL(url);
-        url = null;
-        sayLogoRefused(path);
-      }
-    }
-    if (appLogo) URL.revokeObjectURL(appLogo);
-    appLogo = url;
-    logoKey = url ? key : '';
-    paintAppIcon();
-  }
-  /** Le refus du logo, dit à l'administrateur (niveau Complet), une fois par chemin ; le pilote a l'avion, sans note. */
-  function sayLogoRefused(path) {
-    if (level < 3 || logoSaid === path) return;
-    logoSaid = path;
-    notify(t(LOGO_T.refused), 'warn', {
-      key: 'logo'
-    });
-  }
+  // ---------------------------------------------------------------- le logo de la compagnie (1er nov. 2026 ; SOG-0123 : png, webp ou svg)
+  // Lu, gardé et, pour un svg (entrée non fiable : jamais montré tel quel), converti en png par frame/lib/company_logo.js ; ici, l'appel et l'adresse blob: qu'il garde (null : l'avion teinté).
+  let LG = null;
+  const logoP = import(new URL('lib/company_logo.js?v=0', document.currentScript.src).href).then(m => LG = m.logoOf({
+    FD,
+    notify,
+    t,
+    level: () => level,
+    changed: () => paintAppIcon()
+  })).catch(e => console.warn('frame/lib/company_logo.js', e));
+  const readLogo = (path, root) => logoP.then(() => LG?.read(path, root));
+  const appLogoUrl = () => LG?.url() || null;
   // ---- la compagnie courante dans l'en-tête (SOG-0213) : son code à côté du nom de l'application (« Pilote · ITF »), le nom entier en infobulle et en nom accessible ; « ITF ≠ SOG » quand le
   // travail que le module montre (un compte rendu, un vol préparé : ctx.workAirline) garde une autre compagnie que la courante (il la garde : rien n'est réécrit en silence, SOG-0181)
   let workAirline = null; // { module, code } : la compagnie du travail montré, dite par le module
@@ -2102,14 +2036,14 @@
     }));
   }
   /** L'icône d'une application : le logo pour Compagnie quand il est là, sinon son icône teintée. */
-  const appIconHtml = p => p.id === 'company' && appLogo ? `<img class="f-logo" alt="" src="${esc(appLogo)}">` : icon(p.icon);
+  const appIconHtml = p => p.id === 'company' && appLogoUrl() ? `<img class="f-logo" alt="" src="${esc(appLogoUrl())}">` : icon(p.icon);
   /** L'icône de l'en-tête et l'onglet du navigateur de l'application affichée (écrits seulement s'ils changent). */
   function paintAppIcon() {
     const ico = $('fAppIco');
     if (!ico) return;
     const html = appIconHtml(APP),
-      logo = APP.id === 'company' && !!appLogo;
-    if (ico.dataset.logo !== String(logo) || logo && ico.querySelector('img')?.getAttribute('src') !== appLogo) {
+      logo = APP.id === 'company' && !!appLogoUrl();
+    if (ico.dataset.logo !== String(logo) || logo && ico.querySelector('img')?.getAttribute('src') !== appLogoUrl()) {
       ico.innerHTML = html;
       ico.dataset.logo = String(logo);
       ico.classList.toggle('f-has-logo', logo);
@@ -2331,8 +2265,8 @@
       link = document.querySelector('link[rel="icon"]');
     if (!ico || !link) return;
     // Compagnie avec son logo : le logo lui-même
-    if (APP.id === 'company' && appLogo) {
-      if (link.getAttribute('href') !== appLogo) link.setAttribute('href', appLogo);
+    if (APP.id === 'company' && appLogoUrl()) {
+      if (link.getAttribute('href') !== appLogoUrl()) link.setAttribute('href', appLogoUrl());
       return;
     }
     if (!APP.tintIcon) return;
@@ -2343,7 +2277,8 @@
       return;
     }
     // le logo arrivé pendant la lecture du fichier : il garde l'onglet (l'avion teinté ne repasse jamais par-dessus)
-    if (APP.id === 'company' && appLogo) return void(link.getAttribute('href') !== appLogo && link.setAttribute('href', appLogo));
+    if (APP.id === 'company' && appLogoUrl()) return void(link.getAttribute('href') !== appLogoUrl() && link.setAttribute('href',
+      appLogoUrl()));
     // la teinte de l'application, résolue en couleur (pas celle que le design donne à l'icône de l'en-tête)
     const probe = ico.appendChild(document.createElement('i'));
     probe.style.color = 'var(--f-app-tint)';
@@ -4304,7 +4239,7 @@
         const cur = p === APP,
           off = !cur && (p.level || 1) > deviceLevel,
           need = off ? `<small>${esc(t(T.appNeeds, { l: t(T.levelNames[(p.level || 1) - 1]) }))}</small>` : '';
-        return `<button type="button" class="f-tabpop-row" data-app="${esc(p.id)}"${cur ? ' aria-current="page"' : ''}${off ? ' disabled' : ''}><span class="f-app-ico${p.id === 'company' && appLogo ? ' f-has-logo' : ''}" style="color:${esc(p.tint || 'currentColor')}">${appIconHtml(p)}</span><span>${esc(t(p.name))}${p.id === 'company' && airline.name ? `<small>${esc(airline.name)}</small>` : ''}${need}</span></button>`;
+        return `<button type="button" class="f-tabpop-row" data-app="${esc(p.id)}"${cur ? ' aria-current="page"' : ''}${off ? ' disabled' : ''}><span class="f-app-ico${p.id === 'company' && appLogoUrl() ? ' f-has-logo' : ''}" style="color:${esc(p.tint || 'currentColor')}">${appIconHtml(p)}</span><span>${esc(t(p.name))}${p.id === 'company' && airline.name ? `<small>${esc(airline.name)}</small>` : ''}${need}</span></button>`;
       }).join('') +
       // au téléphone, où la colonne n'est pas affichée, les pages de la V2 sont la dernière ligne de ce menu (SOG-0166)
       `<button type="button" class="f-tabpop-row f-legacy" data-legacy>${icon('file')}<span>${esc(t(LEGACY.label))}</span></button>`;

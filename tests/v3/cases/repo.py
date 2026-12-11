@@ -6255,3 +6255,29 @@ def i98(c):
         c.eq(sorted((f, t) for f, n, t in found), [('modules/demo/f7.js', 'Une phrase neuve'), ('modules/demo/g1.js', 'Un fichier neuf non suivi')],
              'the two new French-only texts are still found (a changed file, an untracked new file)', what='found')
         c.ok(len(calls) <= 8, len(calls), 'at most a handful of git processes for 62 files of the field (before: two per file)')
+
+
+@case('I99', 'The guard of the logo SVG (SOG-0123) is LINEAR: the pattern of `frame/lib/company_logo.js` that refuses an SVG with active content judges a file of 512 KB that repeats « <!DOCTYPE » without ever closing one in under a second (a pattern that scanned to the end from every one took 22 s, at every load, a refused file not being kept), and still refuses what it must and lets a plain DOCTYPE through',
+      'I', static=True,
+      rule='Sécurisation, 11 Dec 2026 (review of SOG-0123): `<!DOCTYPE[^>]*[` (a literal bracket) rescanned to the end of the file from every `<!DOCTYPE`: 22 s of the main thread for 524 282 signs, 1.4 s for 131 Ko, measured under node (the engine of the browser). Red before: 22 s')
+def i99(c):
+    node = shutil.which('node')
+    if not node:
+        raise Skip('node is not on this computer')
+    src = (c.root / 'frame' / 'lib' / 'company_logo.js').read_text(encoding='utf-8')
+    m = re.search(r'SVG_ACTIVE = /(.*)/([a-z]*);', src)
+    c.ok(bool(m), 'SVG_ACTIVE', 'frame/lib/company_logo.js names its pattern SVG_ACTIVE (the guard of the logo SVG; it left frame/app.js for the ceiling of I65)')
+    head = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">'
+    must_refuse = {'script': head + '<script>x</script></svg>', 'handler': '<svg onload="x" xmlns="http://www.w3.org/2000/svg"></svg>', 'foreignObject': head + '<foreignObject/></svg>',
+                   'entity': '<!DOCTYPE svg [<!ENTITY a "x">]>' + head, 'doctype subset': '<!DOCTYPE svg [ ]>' + head, 'javascript:': head + '<a href="javascript:x"/></svg>', 'iframe': head + '<iframe/></svg>'}
+    must_pass = {'plain doctype': '<?xml version="1.0"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">' + head + '<circle r="3"/></svg>',
+                 'plain': head + '<rect width="5" height="5"/></svg>'}
+    endless = head + '<!DOCTYPE' * 58000
+    jobs = [['endless', endless]] + [[k, v] for k, v in must_refuse.items()] + [[k, v] for k, v in must_pass.items()]
+    prog = ("const [src, fl, jobs] = JSON.parse(require('fs').readFileSync(0, 'utf8')); const re = new RegExp(src, fl);"
+            "console.log(JSON.stringify(jobs.map(([k, t]) => { const t0 = process.hrtime.bigint(); const r = re.test(t); return [k, r, Number(process.hrtime.bigint() - t0) / 1e6] })))")
+    r = subprocess.run([node, '-e', prog], input=json.dumps([m.group(1), m.group(2), jobs]), capture_output=True, text=True, encoding='utf-8', timeout=120)
+    got = {k: (v, ms) for k, v, ms in json.loads(r.stdout)}
+    c.ok(got['endless'][1] < 1000, f'{got["endless"][1]:.0f} ms for {len(endless)} signs', 'a file of 512 KB that repeats « <!DOCTYPE » without closing one is judged in under a second (red before: 22 s)')
+    c.eq([k for k, (v, _) in got.items() if k in must_refuse and not v], [], 'every active content is still refused (script, handler, foreignObject, entity, doctype with a subset, javascript:, iframe)', what='refused')
+    c.eq([k for k, (v, _) in got.items() if k in must_pass and v], [], 'a plain DOCTYPE (no internal subset) and a plain SVG are let through', what='passed')
