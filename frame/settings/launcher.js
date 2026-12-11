@@ -432,6 +432,26 @@
       'Nur lesbar: Ein Pfad wird dort geändert, wo es angegeben ist (beim Start, in Little Navmap oder unter Einstellungen › Little-Navmap-Blätter), nie in dieser Karte. „Öffnen“ zeigt den Ordner im Dateiexplorer dieses Rechners.',
       'Solo lectura: una ruta se cambia donde se indica (al iniciar, en Little Navmap o en Ajustes › Fichas de Little Navmap), nunca en esta tarjeta. «Abrir» muestra la carpeta en el explorador de archivos de este equipo.'
     ],
+    // volet « Hôtes que la page peut contacter » (SOG-0121) : lecture seule des tables du lanceur (GET /__setup/sites), aucune table de plus
+    hostsHint: [
+      'Lecture seule : les sites que les pages de la suite ont le droit d’appeler, rangés selon leur origine (le code, la configuration, chaque module, vous). Les sites ajoutés sur ce poste se retirent dans Maintenance.',
+      'Read only: the websites the suite’s pages are allowed to call, sorted by where they come from (the code, the configuration, each module, you). The websites added on this computer are removed in Maintenance.',
+      'Nur lesbar: die Websites, die die Seiten der Suite aufrufen dürfen, nach Herkunft geordnet (der Code, die Konfiguration, jedes Modul, Sie). Auf diesem Rechner hinzugefügte Websites werden in der Wartung entfernt.',
+      'Solo lectura: los sitios que las páginas de la suite pueden llamar, ordenados por su origen (el código, la configuración, cada módulo, usted). Los sitios añadidos en este equipo se quitan en Mantenimiento.'
+    ],
+    hostsGroups: {
+      fixed: ['Code de la suite', 'Suite code', 'Code der Suite', 'Código de la suite'],
+      config: ['Configuration de la suite', 'Suite configuration', 'Konfiguration der Suite', 'Configuración de la suite'],
+      modules: ['Modules', 'Modules', 'Module', 'Módulos'],
+      pages: ['Pages d’outil', 'Tool pages', 'Werkzeugseiten', 'Páginas de herramienta'],
+      user: ['Ajoutés par vous', 'Added by you', 'Von Ihnen hinzugefügt', 'Añadidos por usted'],
+      relay: ['Seulement par le lanceur', 'Through the launcher only', 'Nur über den Starter', 'Solo por el lanzador']
+    },
+    hostsRelay: ['passe par le lanceur', 'goes through the launcher', 'läuft über den Starter', 'pasa por el lanzador'],
+    hostsNone: ['aucun', 'none', 'keine', 'ninguno'],
+    hostsFail: ['Liste non lue : lanceur trop ancien ou injoignable.', 'List not read: launcher too old or unreachable.',
+      'Liste nicht gelesen: Starter zu alt oder nicht erreichbar.', 'Lista no leída: lanzador demasiado antiguo o inaccesible.'
+    ],
     folderFail: ['Ouverture refusée : {m}', 'Opening refused: {m}', 'Öffnen abgelehnt: {m}', 'Apertura rechazada: {m}'],
     // volet « Mise à jour de la suite » (A3) : canal, plan, mise à jour ; le lanceur à relancer à la main ensuite
     upNow: ['Version installée : {v}', 'Installed version: {v}', 'Installierte Version: {v}', 'Versión instalada: {v}'],
@@ -611,6 +631,76 @@
         `<span class="f-muted">${esc(t(T.folderNone))}</span>`;
       return `<li data-folder="${esc(f.id)}"><b>${esc(name)}</b> ${path}<br><span class="f-muted">${esc(from)}</span>${f.exists ? ` <button type="button" data-act="folderOpen" data-id="${esc(f.id)}">${esc(t(T.folderOpen))}</button>` : ''}</li>`;
     }).join('') || `<li class="f-msg" data-kind="err">${esc(t(T.folderFail, { m: '' }))}</li>`;
+  }
+  /** Volet « Hôtes que la page peut contacter » de la carte Administration (SOG-0121) : rempli par paintHosts (GET /__setup/sites). */
+  function hostsHtml(env) {
+    return `<div data-card="hosts"><p class="f-muted">${esc(env.t(T.hostsHint))}</p><div data-hosts><p class="f-muted">…</p></div></div>`;
+  }
+  /** Les groupes de l'écran des hôtes, lus tels quels de la réponse du lanceur (sites_view) : [{ id, title?, hosts }] ; un module par groupe,
+   *  l'ordre du lanceur ; `relay` = les hôtes que le relais du lanceur appelle (noms d'hôte nus) qu'aucune autre liste ne porte. */
+  function hostGroups(v) {
+    const list = a => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && x),
+      host = o => {
+        try {
+          return new URL(o).hostname;
+        } catch {
+          return o;
+        }
+      },
+      out = [{
+        id: 'fixed',
+        hosts: list(v.fixed)
+      }, {
+        id: 'config',
+        hosts: list(v.config)
+      }];
+    for (const [m, h] of Object.entries(v.modules && typeof v.modules === 'object' ? v.modules : {})) out.push({
+      id: 'modules',
+      module: m,
+      hosts: list(h)
+    });
+    for (const [p, h] of Object.entries(v.pages && typeof v.pages === 'object' ? v.pages : {})) out.push({
+      id: 'pages',
+      page: p,
+      hosts: list(h)
+    });
+    out.push({
+      id: 'user',
+      hosts: list(v.user)
+    });
+    const seen = new Set(out.flatMap(g => g.hosts.map(host)));
+    out.push({
+      id: 'relay',
+      hosts: list(v.relay).filter(h => !seen.has(h))
+    });
+    return out;
+  }
+  /** Les hôtes que les pages peuvent contacter : un groupe par origine (le code, la configuration, chaque module, les pages d'outil, vous, le lanceur seul),
+   *  chaque hôte écrit tel que le lanceur le donne, marqué « passe par le lanceur » s'il est de ceux que son relais appelle. Rien à saisir. */
+  async function paintHosts(env) {
+    const {
+      view,
+      t
+    } = env;
+    const v = await setup('sites'),
+      box = view.querySelector('[data-hosts]');
+    if (!box) return;
+    if (!v || !Array.isArray(v.fixed)) { // sans réponse, ou une réponse d'erreur du lanceur : dit, jamais une carte vide
+      box.innerHTML = `<p class="f-msg" data-kind="err">${esc(t(T.hostsFail))}</p>`;
+      return;
+    }
+    const relayed = new Set((Array.isArray(v.relay) ? v.relay : []).filter(h => typeof h === 'string'));
+    box.innerHTML = hostGroups(v).map(g => {
+      const title = g.module ? `${t(T.hostsGroups.modules)} › ${g.module}` : g.page ? `${t(T.hostsGroups.pages)} › ${g.page}` : t(T.hostsGroups[g.id]),
+        rows = g.hosts.map(o => {
+          let h = o;
+          try {
+            h = new URL(o).hostname;
+          } catch {}
+          return `<li data-host="${esc(o)}"><code>${esc(o)}</code>${g.id === 'relay' || relayed.has(h) ? ` <span class="f-muted" data-relayed>(${esc(t(T.hostsRelay))})</span>` : ''}</li>`;
+        }).join('');
+      return `<section data-hosts-group="${esc(g.id)}"${g.module ? ` data-module="${esc(g.module)}"` : ''}><h4>${esc(title)}</h4>${rows ? `<ul class="f-list">${rows}</ul>` : `<p class="f-muted">${esc(t(T.hostsNone))}</p>`}</section>`;
+    }).join('');
   }
   /** Volet « Mise à jour de la suite » de la carte Administration (A3) : le canal, « Vérifier » (le plan), « Mettre à jour ». */
   function updateHtml(env) {
@@ -883,6 +973,7 @@
     if (L && (view.querySelector('[data-key]') || view.querySelector('[data-ead]') || view.querySelector('[data-ivaoapp]'))) paintKeys(
       env); // volet des clés : niveau Complet seulement
     if (L && view.querySelector('[data-folders]')) paintFolders(env); // volet des dossiers du poste
+    if (L && view.querySelector('[data-hosts]')) paintHosts(env); // volet des hôtes que la page peut contacter
     if (L && view.querySelector('[data-card="update"]')) { // volet de la mise à jour : un autre canal efface le plan affiché
       view.querySelector('[data-up-channel]')?.addEventListener('change', () => {
         view.querySelector('[data-act="upGo"]').disabled = true;
@@ -1188,6 +1279,7 @@
     remoteHtml,
     keysHtml,
     foldersHtml,
+    hostsHtml,
     updateHtml,
     ivaoAppHtml,
     lanHtml,

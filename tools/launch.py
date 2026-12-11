@@ -3250,7 +3250,14 @@ def user_sites():
 
 
 def sites_view():
-    return {'fixed': CSP_CONNECT, 'config': config_sites(), 'user': user_sites()}
+    """Les sites que les pages peuvent contacter, LUS des tables qui existent (SOG-0121 : aucune table de plus) : `fixed` (la liste du code, csp_policy.CONNECT), `config` (les adresses de la
+    configuration), `user` (ajoutés sur ce poste), `modules` ({ module : les hôtes de sa meta.net }, {} si une meta n'est pas lisible : la politique garde alors la précédente), `pages`
+    ({ page : les hôtes de plus de SA politique }) et `relay` (les hôtes que le relais du lanceur, NET_HOSTS, appelle pour la page : ils passent par le lanceur)."""
+    try:
+        mods = cspmod.module_hosts_by(ROOT)
+    except OSError:
+        mods = {}
+    return {'fixed': CSP_CONNECT, 'config': config_sites(), 'user': user_sites(), 'modules': mods, 'pages': {k: list(v) for k, v in cspmod.PAGES.items()}, 'relay': sorted(NET_HOSTS)}
 
 
 # ---- V3 frame : transport « lanceur » de la couche de données (frame/store/transport_launcher.js). Le dossier data/ du
