@@ -18384,17 +18384,24 @@ def sv_open(c, mid):
     c.settle()
 
 
+def sv_shown(c, sel):
+    """True when a button of the sheet is on screen (the wide sheet shows the detail beside the first page: no « Détail »)."""
+    return bool(c.js(f"(() => {{ const b = document.querySelector('{M} {sel}'); return !!b && b.getClientRects().length > 0 }})()"))
+
+
 def sv_detail(c):
-    """From the first page, the detail; waits for the « Suivi » section."""
-    c.tap(f'{M} [data-do="detail"]')
+    """From the first page, the detail (on a wide screen it is already beside it); waits for the « Suivi » section."""
+    if sv_shown(c, '[data-do="detail"]'):
+        c.tap(f'{M} [data-do="detail"]')
     c.until(f"!!document.querySelector('{SV}')", what='the Suivi section is drawn')
     c.settle()
 
 
 def sv_back(c):
-    """From the detail, back to the list."""
-    c.tap(f'{M} [data-do="first"]')
-    c.until(f"!!document.querySelector('{M} [data-do=\"detail\"]')", what='the first page')
+    """From the detail, back to the list (on a wide screen the first page is already beside the detail)."""
+    if sv_shown(c, '[data-do="first"]'):
+        c.tap(f'{M} [data-do="first"]')
+        c.until(f"!!document.querySelector('{M} [data-do=\"detail\"]')", what='the first page')
     c.tap(f'{M} [data-do="back"]')
     c.until(f"!!document.querySelector('{M} [data-pane=list]')", what='back to the list')
     c.settle()
