@@ -5669,8 +5669,8 @@ def _debt_tree(td, texts_js, ledger=None):
     return root
 
 
-@case('I90', 'Register of debt (SOG-0920): a text written in French only passes WITH its line in docs/debt.txt and fails WITHOUT it; a row of four entries needs no line; a line of an unknown genre or change, or one that no longer names the text (the text was changed), fails; the register of the repository is in order',
-      'I', static=True, rule='the user, 12 Dec 2026: « on ne traduit plus en permanence pour défaire le commit d\'après ; on enregistre la dette de trad, de doc et de tutoriels, soldée par une session dédiée, obligatoirement avant chaque release ». Red before: no register, a French-only text was unseen')
+@case('I90', 'Register of debt (SOG-0920): a text already owed in French only (no diff to judge it new) passes WITH its line in docs/debt.txt and fails WITHOUT it; a row of four entries needs no line; a line of an unknown genre or change, or one that no longer names the text (the text was changed), fails; the register of the repository is in order',
+      'I', static=True, rule='the user, 12 Dec 2026: « on ne traduit plus en permanence pour défaire le commit d\'après ; on enregistre la dette de trad, de doc et de tutoriels, soldée par une session dédiée, obligatoirement avant chaque release » — since 11 Dec 2026 (I97) this is the way an EXISTING debt of translation stays valid and is settled; a NEW screen text is four languages at write. Red before: no register, a French-only text was unseen')
 def i90(c):
     import tempfile
     sys.path.insert(0, str(c.root / 'tools'))
@@ -6096,40 +6096,6 @@ def i94(c):
     c.ok(re.search(r'write_reports\(results.*\n\s+HL\.note\(cases=len\(results\)\)', src) is not None, '', 'run.py says how many cases a pass played (HL.note) when its reports are written')
 
 
-@case('I95', 'Four languages or French + debt (SOG-0920): `c.four_or_debt(file, fr_text, entries)` of the cases passes with the four filled entries, passes with French only AND the line of debt of that text in docs/debt.txt, and fails with French only without the line, with a line for another text, and with no French',
-      'I', static=True, rule='the ergonomist, 11 Dec 2026: the cases that want four languages for a precise text accept « French + a line of debt » through ONE call. Red before: the function did not exist')
-def i95(c):
-    import tempfile
-    sys.path.insert(0, str(c.root / 'tools'))
-    import debt
-    fr = 'Le lanceur est pris : {n}'
-    four = [fr, 'The launcher is busy: {n}', 'Der Starter ist belegt: {n}', 'El lanzador está ocupado: {n}']
-    with tempfile.TemporaryDirectory() as td:
-        root = Path(td)
-        (root / 'docs').mkdir()
-        (root / 'docs' / 'debt.txt').write_text('# empty' + chr(10), encoding='utf-8')
-
-        def refused(entries, file='modules/demo/texts.js', text=fr):
-            try:
-                c.four_or_debt(file, text, entries, root=root)
-            except Fail:
-                return True
-            return False
-        c.ok(not refused(four), '', 'the four languages pass, as ever, with no line of debt')
-        c.ok(refused([fr]), '', 'French only WITHOUT a line of debt: red')
-        c.ok(refused([fr, '', '', '']), '', 'French and three empty entries WITHOUT a line: red')
-        c.ok(refused([fr, 'The launcher is busy: {n}', '', '']), '', 'two languages out of four WITHOUT a line: red')
-        debt.append(str(root), 'translation', 'modules/demo/texts.js', 'new', fr, 'SOG-9999')
-        c.ok(not refused([fr]), '', 'French only WITH its line of debt: green')
-        c.ok(not refused([fr, '', '', '']), '', 'French and three empty entries WITH its line: green')
-        c.ok(not refused([fr, 'The launcher is busy: {n}', '', '']), '', 'a partly translated text WITH its line: green (the line says what is late)')
-        c.ok(refused([fr], file='modules/other/texts.js'), '', 'the line is for ONE file: another file is red')
-        c.ok(refused(['Un autre texte'], text='Un autre texte'), '', 'the line is for ONE text: another text is red')
-        c.ok(refused([]), '', 'no French at all: red, line or not')
-        c.ok(refused(['', 'The launcher is busy: {n}', '', '']), '', 'no French (only English): red, line or not')
-    c.ok(hasattr(c, 'four_or_debt'), '', 'the static context of the cases has the function (and the browser one too: they share the assertions)')
-
-
 @case('I96', 'Données starts its jobs with a `why` (SOG-0916 b): every `launcher.job(ROUTE, {…})` of a gesture in modules/data carries a `why` that is in the closed list of the launcher (tools/jobs_view.WHY), « construction de la base » for a build, « import de fichiers » for a package or a route file, « à votre demande » for the rest; the readings (state, coverage, circuits) say none',
       'I', static=True, rule='the ergonomist, 11 Dec 2026: the jobs of the launcher say why they start (update-data, build-base, import-files for Données). Red before: no `why` in modules/data')
 def i96(c):
@@ -6153,3 +6119,80 @@ def i96(c):
     c.eq(sorted(got), ['build-base', 'import-files', 'update-data'], 'jobWhy says one of the three words of Données, all in the closed list', what='jobWhy')
     c.ok(got <= set(jobs_view.WHY), sorted(got), 'and every word is in the closed list')
     c.ok('data-busy-jobs' in (d / 'busy.js').read_text(encoding='utf-8') and 'B?.link?.()' in (d / 'busy.js').read_text(encoding='utf-8'), '', 'the card gives the link of the frame (ctx.launcher.busy.link())')
+
+
+@case('I97', 'A NEW screen text is written in four languages (SOG-0920, decision of 11 Dec 2026): `debt.py --check` REFUSES a row of a TX block added in the diff in French only — with or without a « translation » line — and a « translation » line added to the register; it ACCEPTS a new row in four languages, the texts already owed (retouched or not), the lines of documentation and of tutorials, the translations of the help (frame/help/*.md), and a tree with no change',
+      'I', static=True, rule='the user, 11 Dec 2026: « oui pour tout (plan, refonte, langues) » — the screen texts come back to four languages at write; the 180 lines already owed stay valid. Counter-proof: a diff with a new French-only TX row and a translation line is RED, the same for the help stays GREEN. Red before: --check accepted any French-only row with its line')
+def i97(c):
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    import debt
+    four = "export const TX = { a: ['Un texte', 'A text', 'Ein Text', 'Un texto'] };" + chr(10)
+    owed = "export const TX = { a: ['Un texte', 'A text', 'Ein Text', 'Un texto'], b: ['Le poste est occupé : {n}'] };" + chr(10)
+    line = 'translation | modules/demo/texts.js | new | Le poste est occupé : {n} | SOG-0680' + chr(10)
+
+    def git(root, *a, date=None):
+        r = subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.autocrlf=false', *a], cwd=str(root), capture_output=True, text=True, encoding='utf-8',
+                           env={**os.environ, **({'GIT_AUTHOR_DATE': date, 'GIT_COMMITTER_DATE': date} if date else {})})
+        c.ok(r.returncode == 0, r.stderr[:200], 'git ' + a[0])
+
+    def tree(td, texts, ledger, help_fr='# Aide' + chr(10)):
+        root = _debt_tree(td, texts, ledger)
+        (root / 'frame' / 'help').mkdir(parents=True)
+        (root / 'frame' / 'help' / 'pilot.fr.md').write_text(help_fr, encoding='utf-8')
+        git(root, 'init', '-q')
+        git(root, 'add', '-A')
+        git(root, 'commit', '-q', '-m', 'base')
+        return root
+
+    def refused(root):
+        return [x for x in debt.problems(str(root)) if debt.NEW_TEXT in x]
+    # a tree with no change, and a base that already owes a French-only text
+    with tempfile.TemporaryDirectory() as td:
+        root = tree(td, owed, '# register' + chr(10) + line)
+        c.eq(debt.problems(str(root)), [], 'a tree with no change, a text already owed with its line: in order', what='no change')
+        (root / 'modules' / 'demo' / 'texts.js').write_text(owed.replace("a: [", "z: ['Autre', 'Other', 'Anderer', 'Otro'], a: ["), encoding='utf-8')
+        c.eq(debt.problems(str(root)), [], 'a new row in FOUR languages is accepted, the text already owed too', what='four languages')
+        (root / 'modules' / 'demo' / 'texts.js').write_text(owed.replace("b: [", "c: ['Une phrase neuve'], b: ["), encoding='utf-8')
+        out = refused(root)
+        c.ok(len(out) == 1 and 'Une phrase neuve' in out[0] and "quatre langues, dans le même commit" in out[0], out, 'a NEW French-only row is refused, with the sentence of the rule (no line of debt needed to be refused)')
+        (root / 'docs' / 'debt.txt').write_text('# register' + chr(10) + line + 'translation | modules/demo/texts.js | new | Une phrase neuve | SOG-9999' + chr(10), encoding='utf-8')
+        out = refused(root)
+        c.ok(len(out) == 2 and any('docs/debt.txt' in x for x in out) and any('modules/demo/texts.js' in x for x in out), out, 'with a « translation » line added too: still RED, the row and the line are both named')
+        # a text already owed that is retouched in French only is a NEW text: four languages at write
+        (root / 'docs' / 'debt.txt').write_text('# register' + chr(10) + line, encoding='utf-8')
+        (root / 'modules' / 'demo' / 'texts.js').write_text(owed.replace('Le poste est occupé', 'Le lanceur est pris'), encoding='utf-8')
+        c.eq(len(refused(root)), 1, 'a text already owed, retouched in French only, is refused: the retouch is a new text', what='retouch')
+        (root / 'modules' / 'demo' / 'texts.js').write_text(owed.replace("b: ['Le poste est occupé : {n}']", "b: ['Le lanceur est pris : {n}', 'The launcher is busy: {n}', 'Der Starter ist belegt: {n}', 'El lanzador está ocupado: {n}']"), encoding='utf-8')
+        c.eq(refused(root), [], 'the same retouch in four languages is accepted (the old line of the register no longer names a text: it is settled, never a new debt)', what='retouch in four')
+    # the freeze (`--check` against the base of the train): the lines of the register written BEFORE the rule (author date before 11 Dec 2026, 15 h) stay valid although they are new in the diff;
+    # a line written after, or not yet committed, is refused.  The author date survives a rebase (the committer date does not).
+    with tempfile.TemporaryDirectory() as td:
+        root = tree(td, owed, '# register' + chr(10))
+        base = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=str(root), capture_output=True, text=True).stdout.strip()
+        (root / 'docs' / 'debt.txt').write_text('# register' + chr(10) + line, encoding='utf-8')
+        git(root, 'add', '-A')
+        git(root, 'commit', '-q', '-m', 'the line before the rule', date='2026-12-11T10:00:00+01:00')
+        c.eq([x for x in debt.problems(str(root), base) if debt.NEW_TEXT in x], [], 'a line of the register written before the rule (author date 11 Dec, 10 h) stays valid in the diff of a freeze', what='before the rule')
+        (root / 'docs' / 'debt.txt').write_text('# register' + chr(10) + line + 'translation | modules/demo/texts.js | new | Le poste est occupé : {n} deux | SOG-9999' + chr(10), encoding='utf-8')
+        out = [x for x in debt.problems(str(root), base) if debt.NEW_TEXT in x]
+        c.ok(len(out) == 1 and 'deux' not in line and 'docs/debt.txt:3' in out[0], out, 'a line not yet committed is of now: refused, the one before the rule is still excused')
+        git(root, 'add', '-A')
+        git(root, 'commit', '-q', '-m', 'a line after the rule', date='2026-12-11T16:00:00+01:00')
+        out = [x for x in debt.problems(str(root), base) if debt.NEW_TEXT in x]
+        c.ok(len(out) == 1 and 'docs/debt.txt:3' in out[0], out, 'a line committed after the rule (11 Dec, 16 h) is refused')
+        c.ok(debt.CUTOFF == 1796997600, debt.CUTOFF, 'the cut-off is 11 Dec 2026, 15 h in Paris (14:00 UTC)')
+    # the help, the documentation, the tutorials: accepted
+    with tempfile.TemporaryDirectory() as td:
+        root = tree(td, four, '# register' + chr(10))
+        (root / 'frame' / 'help' / 'pilot.fr.md').write_text('# Aide' + chr(10) + 'Un paragraphe neuf en français seul.' + chr(10), encoding='utf-8')
+        (root / 'docs' / 'debt.txt').write_text('# register' + chr(10) + 'documentation | frame/help/pilot.fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-9999' + chr(10)
+                                                + 'tutorial | frame/help/tutorial/join-airline.fr.md | changed | en, de, es: not followed | SOG-9999' + chr(10)
+                                                + 'translation | frame/help/pilot.fr.md | changed | Un paragraphe neuf | SOG-9999' + chr(10), encoding='utf-8')
+        c.eq(refused(root), [], 'a documentation line, a tutorial line and a translation line of the help (.md) are accepted', what='help')
+    # no git, no base: nothing is judged new (a tree of the cases, a copy of the sources)
+    with tempfile.TemporaryDirectory() as td:
+        root = _debt_tree(td, owed + "export const U = { c: ['Une phrase neuve'] };" + chr(10), '# register' + chr(10) + line)
+        c.eq(refused(root), [], 'without a git base nothing is judged new (the guard of I3 reads the whole tree, this one reads a diff)', what='no base')
+        c.ok(any('Une phrase neuve' in x for x in debt.problems(str(root))), '', 'and the French-only text without its line is still refused as before')
+    c.ok('def four_or_debt' not in (c.root / 'tests' / 'v3' / 'lib.py').read_text(encoding='utf-8'), '', 'the helper « four languages or French + debt » is gone (SOG-0920, decision of 11 Dec 2026)')

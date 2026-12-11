@@ -1,8 +1,13 @@
 """Le registre de dette (SOG-0920) : traduction, documentation, tutoriel.
 
-On ne traduit plus en permanence pour défaire le commit d'après : un texte, une page de manuel ou un tutoriel peut être écrit
+On ne traduit plus en permanence pour défaire le commit d'après : une page de manuel, d'aide ou un tutoriel peut être écrit
 en français seul, À CONDITION d'inscrire la dette dans le MÊME commit. Une session dédiée la solde, obligatoirement avant
 chaque version publiée.
+
+EXCEPTION (décision de l'utilisateur, 11 déc. 2026) : un texte d'écran NEUF (une rangée de bloc TX ajoutée dans le diff) s'écrit dans
+les quatre langues, dans le même commit ; `--check` le REFUSE, avec ou sans ligne « translation ». Les lignes « translation » déjà dues
+restent valides (elles se soldent), `--add translation` n'est plus qu'un outil de reprise. La documentation, les tutoriels et les
+traductions de l'aide (frame/help/*.md) restent acceptés.
 
 Le registre est docs/debt.txt : UNE ligne par changement, champs séparés par « | » :
 
@@ -15,7 +20,8 @@ Le registre est docs/debt.txt : UNE ligne par changement, champs séparés par �
   par          qui l'a demandé (SOG-nnnn), facultatif
 
     python tools/debt.py                  la dette, par genre : « Dette : nulle » ou « Dette : n ligne(s) »
-    python tools/debt.py --check          exit 1 si une ligne est mal formée ou si un texte en français seul n'a pas sa ligne (la garde de I3)
+    python tools/debt.py --check [BASE]   exit 1 si une ligne est mal formée, si un texte en français seul n'a pas sa ligne (la garde de I3), ou si le diff
+                                          (arbre de travail contre BASE, HEAD par défaut) ajoute un texte d'écran en français seul ou une ligne « translation »
     python tools/debt.py --release        exit 1 tant que la dette n'est pas nulle (publish_dist.py et framagit_release.py l'appellent)
     python tools/debt.py --add translation modules/data/texts.js new "Le poste est occupé : {n}" [SOG-0920]
     python tools/debt.py --settle <fichier> [quoi]    retire les lignes soldées (par la session dédiée) ; SANS « quoi », TOUTES les lignes du fichier (voulu)
@@ -71,15 +77,85 @@ def french_only(root=ROOT):
     out = []
     for rel in scope(root):
         with open(os.path.join(root, *rel.split('/')), encoding='utf-8') as fh:
-            src = fh.read()
-        for m in ROW.finditer(src):
-            els = re.findall(STRING, m.group(1))
-            if len(els) != 1:
-                continue
-            e = els[0]
-            if (re.search(r'\s', e[1:-1]) or re.search(r'[À-ÿ]', e)) and '/' not in e and '.js' not in e:
-                out.append((rel, src.count('\n', 0, m.start()) + 1, norm(e[1:-1])))
+            out += [(rel, n, t) for n, t in _french_only_src(fh.read())]
     return out
+
+
+# La règle « un texte d'écran neuf s'écrit dans les quatre langues » vaut à partir du 11 déc. 2026, 15 h (heure de Paris) : une ligne « translation » dont le commit (date d'AUTEUR, qui survit aux
+# rebases et aux cherry-picks) est plus ancien reste une dette déjà due, même si elle est neuve dans le diff d'un gel contre origin/v3 ; une ligne pas encore commitée est de maintenant.
+CUTOFF = 1796997600      # 2026-12-11T15:00:00+01:00 (14:00 UTC)
+NEW_TEXT = "Un texte d'écran neuf s'écrit dans les quatre langues, dans le même commit."
+
+
+def _git_show(root, base, rel):
+    """Le contenu de `rel` à la révision `base`, '' s'il n'y existe pas ; None sans dépôt git ou révision refusée (pas de diff : rien n'est jugé neuf)."""
+    if not base or base.startswith('-') or not REF_OK.fullmatch(base):
+        return None
+    p = subprocess.run(['git', 'show', f'{base}:{rel}'], cwd=root, capture_output=True, encoding='utf-8', errors='replace')
+    if p.returncode == 0:
+        return p.stdout
+    ok = subprocess.run(['git', 'rev-parse', '--verify', '--quiet', '--end-of-options', f'{base}^{{commit}}'], cwd=root, capture_output=True, encoding='utf-8', errors='replace')
+    return '' if ok.returncode == 0 else None
+
+
+def _french_only_src(src):
+    return [(src.count('\n', 0, m.start()) + 1, norm(re.findall(STRING, m.group(1))[0][1:-1])) for m in ROW.finditer(src) if _one_phrase(m)]
+
+
+def _one_phrase(m):
+    els = re.findall(STRING, m.group(1))
+    if len(els) != 1:
+        return False
+    e = els[0]
+    return bool((re.search(r'\s', e[1:-1]) or re.search(r'[À-ÿ]', e)) and '/' not in e and '.js' not in e)
+
+
+def new_french_only(root=ROOT, base='HEAD'):
+    """[(fichier, ligne, texte)] des textes d'écran en français seul AJOUTÉS dans le diff (l'arbre de travail contre `base`) : une rangée de bloc TX qui n'existait pas à `base`.
+    Un texte déjà dû (déjà à `base`) n'est pas neuf ; sans dépôt git ou sans `base`, rien n'est jugé neuf."""
+    out = []
+    for rel in scope(root):
+        before = _git_show(root, base, rel)
+        if before is None:
+            return []
+        with open(os.path.join(root, *rel.split('/')), encoding='utf-8') as fh:
+            now = fh.read()
+        if now == before:
+            continue
+        old = {t for _n, t in _french_only_src(before)}
+        out += [(rel, n, t) for n, t in _french_only_src(now) if t not in old]
+    return out
+
+
+def _author_times(root):
+    """{ligne du registre: (commit, date d'auteur)} d'après `git blame` ; {} si git ne répond pas (la garde échoue alors du côté du refus : rien n'est excusé)."""
+    p = subprocess.run(['git', 'blame', '--line-porcelain', '--', LEDGER], cwd=root, capture_output=True, encoding='utf-8', errors='replace')
+    if p.returncode:
+        return {}
+    out, cur = {}, None
+    for line in p.stdout.split(chr(10)):
+        m = re.match(r'([0-9a-f]{40}) \d+ (\d+)', line)      # « sha ligne-d'origine ligne-finale [n] » : la ligne FINALE est celle du fichier
+        if m:
+            cur = [m.group(1), int(m.group(2)), 0]
+        elif cur and line.startswith('author-time '):
+            cur[2] = int(line.split()[1])
+        elif cur and line.startswith(chr(9)):      # la ligne de contenu ferme l'entrée
+            out[cur[1]] = (cur[0], cur[2])
+            cur = None
+    return out
+
+
+def new_translation_lines(root=ROOT, base='HEAD'):
+    """[(ligne, fichier, quoi)] des lignes « translation » (new ou changed, hors aide .md) AJOUTÉES au registre dans le diff : jamais une dette de traduction neuve."""
+    before = _git_show(root, base, LEDGER)
+    if before is None:
+        return []
+    keep = {(r['genre'], r['file'], r['change'], r['what']) for r in _rows_of(before)}
+    added = [r for r in read(root)
+             if r['genre'] == 'translation' and r['change'] in ('new', 'changed') and not r['file'].endswith('.md') and not r['error'] and (r['genre'], r['file'], r['change'], r['what']) not in keep]
+    when = _author_times(root) if added else {}
+    zero = '0' * 40
+    return [(r['n'], r['file'], r['what']) for r in added if not (r['n'] in when and when[r['n']][0] != zero and when[r['n']][1] < CUTOFF)]
 
 
 def ledger_path(root=ROOT):
@@ -91,26 +167,30 @@ def read(root=ROOT):
     p = ledger_path(root)
     if not os.path.isfile(p):
         return []
-    rows = []
     with open(p, encoding='utf-8') as fh:
-        for n, raw in enumerate(fh.read().replace('\r\n', '\n').split('\n'), 1):
-            line = raw.strip()
-            if not line or line.startswith('#'):
-                continue
-            f = [x.strip() for x in line.split(SEP.strip(), 4)]
-            f += [''] * (5 - len(f))
-            row = {'n': n, 'genre': f[0], 'file': f[1], 'change': f[2], 'what': f[3], 'by': f[4], 'error': ''}
-            if f[0] not in GENRES:
-                row['error'] = f'genre « {f[0]} » : {", ".join(GENRES)}'
-            elif f[2] not in CHANGES:
-                row['error'] = f'changement « {f[2]} » : {", ".join(CHANGES)}'
-            elif not f[1] or not f[3]:
-                row['error'] = 'fichier et quoi sont obligatoires'
-            elif not FILE_OK.fullmatch(f[1]):
-                row['error'] = 'fichier : [A-Za-z0-9._/-]+ seulement'
-            elif f[4] and not BY_OK.fullmatch(f[4]):
-                row['error'] = 'par : SOG-nnnn ou vide'
-            rows.append(row)
+        return _rows_of(fh.read())
+
+
+def _rows_of(text):
+    rows = []
+    for n, raw in enumerate(text.replace('\r\n', '\n').split('\n'), 1):
+        line = raw.strip()
+        if not line or line.startswith('#'):
+            continue
+        f = [x.strip() for x in line.split(SEP.strip(), 4)]
+        f += [''] * (5 - len(f))
+        row = {'n': n, 'genre': f[0], 'file': f[1], 'change': f[2], 'what': f[3], 'by': f[4], 'error': ''}
+        if f[0] not in GENRES:
+            row['error'] = f'genre « {f[0]} » : {", ".join(GENRES)}'
+        elif f[2] not in CHANGES:
+            row['error'] = f'changement « {f[2]} » : {", ".join(CHANGES)}'
+        elif not f[1] or not f[3]:
+            row['error'] = 'fichier et quoi sont obligatoires'
+        elif not FILE_OK.fullmatch(f[1]):
+            row['error'] = 'fichier : [A-Za-z0-9._/-]+ seulement'
+        elif f[4] and not BY_OK.fullmatch(f[4]):
+            row['error'] = 'par : SOG-nnnn ou vide'
+        rows.append(row)
     return rows
 
 
@@ -125,10 +205,13 @@ def registry_ok(root=ROOT):
     return os.path.isfile(ledger_path(root))
 
 
-def problems(root=ROOT):
-    """Ce que la garde refuse : le registre absent, les lignes mal formées et les textes en français seul sans ligne."""
+def problems(root=ROOT, base='HEAD'):
+    """Ce que la garde refuse : le registre absent, les lignes mal formées, les textes en français seul sans ligne, et (le diff contre `base`) un texte d'écran NEUF
+    en français seul ou une ligne « translation » ajoutée : « Un texte d'écran neuf s'écrit dans les quatre langues, dans le même commit. »"""
     out = [] if registry_ok(root) else [f'{LEDGER} : registre de dette absent (un fichier ordinaire, vide permis)']
     out += [f'{LEDGER}:{r["n"]} : {r["error"]}' for r in read(root) if r['error']]
+    out += [f'{f}:{n} : « {t[:40]} » : {NEW_TEXT}' for f, n, t in new_french_only(root, base)]
+    out += [f'{LEDGER}:{n} : ligne « translation » ajoutée pour « {t[:40]} » ({f}) : {NEW_TEXT}' for n, f, t in new_translation_lines(root, base)]
     out += [f'{f}:{n} : texte en français seul sans ligne de dette « {t[:40]} » (python tools/debt.py --add translation {f} new "…")' for f, n, t in missing(root)]
     return out
 
@@ -149,7 +232,7 @@ def gate(root=ROOT):
 
 
 def has(root, file, what, genre='translation'):
-    """Le registre a-t-il la ligne de ce fichier et de ce quoi ? Pour les gardes qui exigent quatre langues d'un texte précis et acceptent « français + ligne de dette » : `debt.has(root, 'modules/data/texts.js', 'Le poste est occupé : {n}')`."""
+    """Le registre a-t-il la ligne de ce fichier et de ce quoi ? `debt.has(root, 'modules/data/texts.js', 'Le poste est occupé : {n}')` (la dette déjà due d'un texte ; un texte d'écran NEUF n'a plus de ligne : `--check` le refuse)."""
     w = norm(what) if genre == 'translation' else what
     return any(r['genre'] == genre and r['file'] == file and r['what'] == w and not r['error'] for r in read(root))
 
@@ -276,7 +359,8 @@ def listing(root=ROOT):
 def main(argv):
     sys.stdout.reconfigure(encoding='utf-8')
     if '--check' in argv:
-        bad = problems()
+        a = argv[argv.index('--check') + 1:]
+        bad = problems(ROOT, a[0] if a and not a[0].startswith('-') else 'HEAD')
         print('\n'.join(bad) if bad else 'Registre de dette : en règle.')
         return 1 if bad else 0
     if '--release' in argv:

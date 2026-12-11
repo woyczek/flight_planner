@@ -431,23 +431,6 @@ class Asserts:
     def skip(self, reason):
         raise Skip(reason)
 
-    def four_or_debt(self, file, fr_text, entries, what='', root=None):
-        """SOG-0920: a text that a case wants in four languages (fr, en, de, es) is also accepted « French + a line of debt in docs/debt.txt ».
-        `file`: the file of the text (from the root of the repository, with « / »); `fr_text`: its French; `entries`: what the case read (the four, or only the French).
-        Four filled entries: passes, as ever.  Fewer: the French must be there AND the register must hold the line of that text (tools/debt.py --add translation FILE new "FRENCH"):
-        without the line, red."""
-        sys.path.insert(0, str(ROOT / 'tools'))
-        import debt
-        es = [str(e).strip() for e in (entries or [])]
-        pre = f'{what}: ' if what else ''
-        if len(es) == 4 and all(es):
-            return
-        if not fr_text or not (es and es[0]):
-            raise Fail(f'{pre}no French text', 'the French text at least', 'SOG-0920: French first')
-        if not debt.has(str(root or ROOT), file, fr_text):
-            raise Fail(f'{pre}{len([e for e in es if e])} of 4 languages and no line of debt for « {str(fr_text)[:40]} » in {file}',
-                       'the four languages, or French + a line of debt (python tools/debt.py --add translation FILE new "FRENCH")', 'SOG-0920: French only is written with its line of debt, in the same commit')
-
 
 class Ctx(Asserts):
     """What a case receives.  `page`, `design`, `width`, `lang`, `tone`, plus helpers.  Nothing is hidden: a case may
