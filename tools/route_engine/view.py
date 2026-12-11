@@ -135,6 +135,7 @@ MAX_UNKNOWN_RULES = 50
 MAX_TERRAIN_RULES = 100      # SOG-0539 : les références rangées par terrain (l'écran en montre 40 au plus : `total` dit le reste)
 MAX_CHANGES = 60
 MAX_VIOLATED_IDS = 64      # SOG-0915 : les identifiants de règles violées rendus (distincts, triés) ; le compte exact `violated_n` dit le reste
+MAX_ID_CHARS = 80      # SOG-0915 (revue de Sécurisation) : un identifiant vient du fichier RAD du pilote : coupé à 80 signes AVANT le tri et la déduplication (64 ids de 1 Mo ne font plus un bloc de 64 Mo, répété dans chaque ligne de `levels`)
 
 
 def points_of(r):
@@ -191,10 +192,10 @@ def terrain_rules_of(summary):
 
 
 def violated_block(res):
-    """SOG-0915 (l'état « fautive » de l'écran) : { violated_ids, violated_n, budget_out } de la route de tête d'un résultat du moteur. `violated_ids` : les identifiants DISTINCTS des règles violées (`violations[].values.id`, textes non vides), triés, 64 au plus ; `violated_n` : le nombre exact d'identifiants distincts (même au-delà de 64) ;
+    """SOG-0915 (l'état « fautive » de l'écran) : { violated_ids, violated_n, budget_out } de la route de tête d'un résultat du moteur. `violated_ids` : les identifiants DISTINCTS des règles violées (`violations[].values.id`, textes non vides), triés, 64 au plus ; `violated_n` : le nombre exact d'identifiants distincts, COUPÉS à 80 signes (même au-delà de 64) ;
     `budget_out` : vrai quand la route est fautive (violated_n > 0) ET qu'une reprise RAD ou du contrôle, ou le calcul, s'est arrêté sur un budget d'états ou de temps (une reprise notée `budget`, le calcul `interrupted`, la recherche « Budget de recherche atteint ») ; faux quand la recherche a fini sans trouver de route conforme."""
     p = res.get('primary') or {}
-    ids = sorted({str(i) for i in ((x.get('values') or {}).get('id') for x in p.get('violations') or [] if isinstance(x, dict)) if isinstance(i, (str, int)) and not isinstance(i, bool) and str(i)})
+    ids = sorted({i[:MAX_ID_CHARS] for i in ((x.get('values') or {}).get('id') for x in p.get('violations') or [] if isinstance(x, dict)) if isinstance(i, str) and i})      # l'identifiant d'une règle est un TEXTE (jamais un entier : str() d'un entier de 5 000 chiffres lève ValueError)
     tried = [*(res.get('rad_search_attempts') or []), *((p.get('judge') or {}).get('attempts') or [])]
     out = bool(ids) and bool(res.get('interrupted') or any(isinstance(a, dict) and a.get('budget') for a in tried) or 'Budget de recherche atteint' in str(p.get('error') or ''))
     return {'violated_ids': ids[:MAX_VIOLATED_IDS], 'violated_n': len(ids), 'budget_out': out}

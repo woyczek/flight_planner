@@ -31945,7 +31945,9 @@ def k1644(c):
     B = V.violated_block
     c.eq(B(res({'violations': viol('LF0023', 'EDLO1003', 'LF0023', 'AA1')})), {'violated_ids': ['AA1', 'EDLO1003', 'LF0023'], 'violated_n': 3, 'budget_out': False}, 'distinct, sorted; a rule that repeats counts once; no budget stop: false', what='distinct')
     c.eq(B(res({'violations': []})), {'violated_ids': [], 'violated_n': 0, 'budget_out': False}, 'a compliant route: nothing, false', what='conform')
-    c.eq(B(res({'violations': [{'values': {}}, {}, {'values': {'id': ''}}, {'values': {'id': None}}, {'values': {'id': True}}, 'x', None, {'values': {'id': 'OK1'}}]})), {'violated_ids': ['OK1'], 'violated_n': 1, 'budget_out': False}, 'an entry with no usable id is skipped, never an exception', what='hostile')
+    c.eq(B(res({'violations': [{'values': {}}, {}, {'values': {'id': ''}}, {'values': {'id': None}}, {'values': {'id': True}}, {'values': {'id': 9}}, {'values': {'id': 10 ** 5000}}, 'x', None, {'values': {'id': 'OK1'}}]})), {'violated_ids': ['OK1'], 'violated_n': 1, 'budget_out': False}, 'an entry with no usable id is skipped, never an exception', what='hostile')
+    big = B(res({'violations': viol(*['X' * 1_000_000 + str(i) for i in range(64)])}))
+    c.eq((len(big['violated_ids']), {len(x) for x in big['violated_ids']}, big['violated_n']), (1, {80}, 1), 'an id from the RAD file is cut at 80 signs BEFORE the sort and the count: 64 ids of 1 MB are one id of 80 signs, not a block of 64 MB', what='long id')
     many = viol(*[f'R{i:03d}' for i in range(100)])
     r = B(res({'violations': many}))
     c.eq((len(r['violated_ids']), r['violated_n'], r['violated_ids'][0], r['violated_ids'][-1]), (64, 100, 'R000', 'R063'), '64 ids at most, the exact number past 64', what='bound')
