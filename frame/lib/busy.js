@@ -60,17 +60,33 @@ export const VERBS = {
   update: 'Mettre à jour',
   world: 'Prévision mondiale'
 };
+// SOG-0916 b (l'ergonome, 11 déc. 2026) : « Le lanceur est pris : Base · Construire (fr, gb), depuis 2 min. » — le nom du travail est celui du panneau des travaux (un travail porte un seul nom
+// partout), « depuis » dit une DURÉE mise en forme par le cadre (jamais une heure), et « Votre demande partira dès qu'il aura fini. » ne se dit que si l'appelant relance vraiment sa demande
+// (`waits`) : il n'y a pas de vraie file, un refus « busy » reste un refus. Quatre langues, à la source (les lignes passent par `t`).
 const TX = {
-  busy: ['Le poste est occupé : {op}{since}. Votre demande partira dès qu’il aura fini.'],
-  busyAny: ['Le poste est occupé par une autre opération{since}. Votre demande partira dès qu’il aura fini.'],
-  since: [', depuis {t}'],
-  since2: [' depuis {t}'],
-  waiting: ['En attente : {label}'],
-  cancel: ['Annuler']
+  busy: ['Le lanceur est pris : {op}{since}.', 'The launcher is busy: {op}{since}.', 'Der Starter ist belegt: {op}{since}.',
+    'El lanzador está ocupado: {op}{since}.'
+  ],
+  busyAny: ['Le lanceur est pris par une autre opération{since}.', 'The launcher is busy with another operation{since}.',
+    'Der Starter ist mit einem anderen Vorgang beschäftigt{since}.',
+    'El lanzador está ocupado con otra operación{since}.'
+  ],
+  since: [', depuis {d}', ', for {d}', ', seit {d}', ', desde hace {d}'],
+  since2: [' depuis {d}', ' for {d}', ' seit {d}', ' desde hace {d}'],
+  later: ['Votre demande partira dès qu’il aura fini.', 'Your request will start as soon as it has finished.',
+    'Ihre Anfrage startet, sobald er fertig ist.',
+    'Su solicitud saldrá en cuanto termine.'
+  ],
+  waiting: ['En attente : {label}', 'Waiting: {label}', 'Wartet: {label}', 'En espera: {label}'],
+  cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
+  jobs: ['Travaux du lanceur ({n})', 'Launcher jobs ({n})', 'Starter-Aufgaben ({n})', 'Trabajos del lanzador ({n})'],
+  jobsNone: ['Travaux du lanceur', 'Launcher jobs', 'Starter-Aufgaben', 'Trabajos del lanzador']
 };
 export const WORDS = Object.freeze({
   waiting: TX.waiting,
-  cancel: TX.cancel
+  cancel: TX.cancel,
+  jobs: TX.jobs,
+  jobsNone: TX.jobsNone
 });
 
 const word = (table, k) => typeof k === 'string' && Object.hasOwn(table, k) ? table[k] : '';
@@ -82,20 +98,35 @@ export function opName(running) {
     verb = word(VERBS, r.verb) || r.verb;
   return `${[set, verb].filter(Boolean).join(' · ')}${zones}`;
 }
-export function busyText(running, t, fmtZ) {
+/** La phrase d'un refus « busy » : « Le lanceur est pris : Base · Construire (fr, gb), depuis 2 min. » ; `o.view` : FrameJobsView (le nom et la durée du panneau, une seule mise en forme ; sans lui,
+ *  le nom de la table d'ici et pas de durée), `o.now` : l'heure en ms, `o.waits` : l'appelant relance sa demande (la phrase le dit, sinon elle se tait). */
+export function busyText(running, t, o = {}) {
   const r = running && typeof running === 'object' ? running : null,
-    op = opName(r),
-    iso = r && Number.isFinite(r.started) && r.started > 0 ? new Date(r.started * 1000).toISOString() : '',
-    at = iso && typeof fmtZ === 'function' ? fmtZ(iso) : '',
-    since = at ? t(op ? TX.since : TX.since2, {
-      t: at
-    }) : '';
-  return op ? t(TX.busy, {
-    op,
-    since
-  }) : t(TX.busyAny, {
-    since
-  });
+    started = r && Number.isFinite(r.started) && r.started > 0 ? r.started : 0,
+    age = started ? Math.max(0, Math.floor((Number.isFinite(o.now) ? o.now : Date.now()) / 1000 - started)) : null,
+    V = o.view,
+    line = r && r.id && V?.accept && V?.view ? V.view(V.accept({
+      ok: true,
+      place: {
+        ...r,
+        ...(age === null ? {} : {
+          age
+        })
+      }
+    }), {
+      t
+    }).lines[0] : null,
+    op = line?.name || opName(r),
+    since = line && age !== null && line.dur ? t(op ? TX.since : TX.since2, {
+      d: line.dur
+    }) : '',
+    said = op ? t(TX.busy, {
+      op,
+      since
+    }) : t(TX.busyAny, {
+      since
+    });
+  return o.waits === true ? `${said} ${t(TX.later)}` : said;
 }
 
 const refusedBusy = r => !!r && typeof r === 'object' && (r.status === 409 || r.reason === 'busy');

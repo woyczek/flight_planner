@@ -60,16 +60,23 @@ export function waitFree(launcher, refusal, label, again) {
   const b = launcher?.busy;
   if (typeof b?.text !== 'function' || typeof b?.later !== 'function') return '';
   b.later(label, again);
-  return b.text(refusal);
+  return b.text(refusal, {
+    waits: true // la demande repart seule : la phrase du cadre le promet (SOG-0916 b)
+  });
 }
+/** SOG-0916 b : le lien « Travaux du lanceur (n) » du cadre (ctx.launcher.busy.link) ; null sans liste (appareil appairé, lanceur plus ancien) : rien à dessiner. */
+export const linkOf = launcher => {
+  const l = typeof launcher?.busy?.link === 'function' ? launcher.busy.link() : null;
+  return l && l.href && l.label ? l : null;
+};
 
 /** La ligne d'un calcul refusé : sans RAD, la phrase et le lien vers sa ligne de Données (l'import se fait là, jamais depuis Carburant) ;
  *  le poste occupé (SOG-0658) : `said`, la phrase du cadre, sans « Réessayer » (la demande partira seule) ; sinon la phrase de la raison
  *  (ou le message du lanceur sans phrase connue, ou « n'a pas répondu »), et « Réessayer » pour une raison passagère. */
-export function refusedHtml(n, act, h, said = '') {
+export function refusedHtml(n, act, h, said = '', link = null) {
   const tt = h.tt,
     esc = h.esc;
-  if (n.reason === 'busy' && said) return `<p class="f-warn" data-rrefused="busy" data-rwait>${esc(said)}</p>`;
+  if (n.reason === 'busy' && said) return `<p class="f-warn" data-rrefused="busy" data-rwait>${esc(said)}${link ? ` <a href="${esc(link.href)}" data-jobslink>${esc(link.label)}</a>` : ''}</p>`;
   return n.reason === 'no-rad' ? `<p class="f-warn" data-rrefused="no-rad">${esc(tt(TX.rNoRad))} · <a href="${RAD_DATA_HREF}" data-radlink>${esc(tt(TX.rNoRadGo))}</a></p>` :
     `<p class="f-warn" data-rrefused="${esc(n.reason)}">${esc(!n.message && TX.rWhy[n.reason] ? tt(TX.rWhy[n.reason]) : n.message || tt(h.TX.rFail))}${!n.message && ['busy', 'offline', 'stopped', 'failed'].includes(n.reason) ? ` <button type="button" data-do="${act === 'compute' ? 'rcompute' : 'rcheck'}" data-rretry>${esc(tt(h.TX.rRetry))}</button>` : ''}</p>`;
 }

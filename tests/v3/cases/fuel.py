@@ -4111,7 +4111,7 @@ def f200(c):
     c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rrefused=busy]')", what='the refusal says its reason')
     c.eq(c.count(f'{FUEL} [data-routealts] [data-rrefused=busy] [data-rretry]'), 0, 'no « Réessayer »: the check waits (SOG-0658)', what='retry')
     txt = norm(c.js(f"document.querySelector('{FUEL} [data-routealts] [data-rrefused=busy]').textContent"))
-    c.eq(txt, 'Le poste est occupé par une autre opération. Votre demande partira dès qu’il aura fini.', 'the frame\'s sentence (no operation '
+    c.eq(txt, 'Le lanceur est pris par une autre opération. Votre demande partira dès qu’il aura fini. Travaux du lanceur', 'the frame\'s sentence (no operation '
          'in this refusal), never « n’a pas répondu »', what='sentence')
     st['busy'] = False
     c.until(f"document.querySelectorAll('{FUEL} [data-segerr]').length === 2", timeout=20000, what='free: the check starts alone and answers')
@@ -12706,7 +12706,7 @@ def f335(c):
 
 # SOG-0658: the operation a busy station runs, as the launcher's 409 says it (invented: the base of two zones fetched since 26 Nov 16:30Z)
 _BUSY_RUNNING = {'id': 'g1', 'set': 'base', 'verb': 'fetch', 'args': {'zones': ['fr', 'gb']}, 'started': 1795710600, 'alive': 'alive'}
-_BUSY_SAID = 'Le poste est occupé : Base · Télécharger (fr, gb), depuis 16:30Z. Votre demande partira dès qu’il aura fini.'
+_BUSY_SAID = 'Le lanceur est pris : Base · Télécharger (fr, gb), depuis plus de 24 h. Votre demande partira dès qu’il aura fini.'
 
 
 @case('F336', 'A route computation, and a reading of the NAT tracks, refused because the station is busy: the ONE sentence of the frame '
@@ -12727,7 +12727,7 @@ def f336(c):
     c.tap(f'{FUEL} [data-do="rcompute"]')
     B = f'{FUEL} [data-routealts] [data-rrefused=busy]'
     said = "(w) => { const e = document.querySelector('" + B + "'); return !!e && (e.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === w }"
-    c.until(said, _BUSY_SAID, timeout=10000, what='the sentence of the frame, with the operation and its time (red before: « Le poste termine une '
+    c.until(said, _BUSY_SAID + ' Travaux du lanceur', timeout=10000, what='the sentence of the frame, with the operation, its duration and the link to the jobs (red before: « Le poste termine une '
             'autre opération … réessayez dans un instant. » and « Réessayer »)')
     c.eq(c.count(f'{B} [data-rretry]'), 0, 'no « Réessayer »: the request leaves by itself', what='retry')
     c.until("(w) => (window.__notes || []).some(n => { const t = n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(); return t.startsWith(w) && t.slice(w.length).includes('Annuler') })", 'En attente : Calcul de la route',
@@ -15376,7 +15376,7 @@ def f413(c):
     c.eq(norm(c.text(f'{arr} [data-ground="reading"]')), 'Lecture du sol en cours…', 'the reading said', what='reading')
     c.until(f"!!document.querySelector('{arr} [data-ground=\"busy\"]')", timeout=8000, what='the launcher busy with another job: said')
     c.eq(norm(c.text(f'{arr} [data-ground="busy"]')),
-         'Le poste est occupé : Base · Mettre à jour. Votre demande partira dès qu’il aura fini.',
+         'Le lanceur est pris : Base · Mettre à jour.',
          'the frame\'s waiting sentence (ctx.launcher.busy.text), never « Sol non lu »', what='busy')
     c.eq([c.count(f'{arr} [data-do="groundretry"]'), c.js('[window.__gargs, window.__ptries]')], [0, [[1], 0]],
          'no button while busy; « Lire le sol » read the ground once, as a gesture (one argument), not the procedures', what='[button, [calls, procedures]]')

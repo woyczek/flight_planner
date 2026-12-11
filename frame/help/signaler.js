@@ -2514,7 +2514,9 @@ ${full}`, MAX_TEXT) : full
           paintCm();
           return res.busy; // encore occupé : la demande reste en attente
         }
-        c.notify?.(wait ? wait.text(res.busy) : t(T.cmFail), 'warn');
+        c.notify?.(wait ? wait.text(res.busy, {
+          waits: true // le commentaire repart seul (la ligne qui suit)
+        }) : t(T.cmFail), 'warn');
         wait?.later(t(T.cmWait), () => addCm(body, true));
       } else if (res.offline && c.needLauncher) c.needLauncher({
         retry: () => void addCm(body)

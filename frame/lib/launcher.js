@@ -20,10 +20,6 @@ import {
   waiter,
   WORDS
 } from './busy.js';
-import {
-  fmtZ
-} from './time.js';
-
 const ROUTE_RX = /^[a-z0-9][a-z0-9/_-]*$/i;
 // SOG-0841 (lot 2) : un travail que le lanceur a CÉDÉ à un geste du pilote (état `cancelled` + `yielded`, jamais un échec) est repris seul ; le suivi attend sa reprise au plus ce temps (ms), puis rend « occupé »
 export const YIELD_FOLLOW_MAX_MS = 10 * 60 * 1000;
@@ -596,8 +592,32 @@ export function launcherClient({
         }),
         hide: () => uiDismiss?.(noteKey)
       });
+    // SOG-0916 b : le compte des travaux pour le lien « Travaux du lanceur (n) », lu sur regen/list (au plus toutes les 3 s, sans bruit : un échec ne dit rien) ; null = pas lu, -1 = pas de liste
+    let jobsN = null,
+      jobsAt = 0;
+    async function readJobs() {
+      if (info?.lan || Date.now() - jobsAt < 3000) return;
+      jobsAt = Date.now();
+      const res = await request('regen/list').catch(() => null),
+        b = res?.body;
+      if (!res) return;
+      if (res.status >= 400 || b?.ok !== true) return void(jobsN = -1);
+      const n = x => Array.isArray(x) ? x.length : 0;
+      jobsN = Math.min(9999, [b.place, b.side].filter(Boolean).length + n(b.reads) + n(b.queue) + n(b.locks));
+    }
+    const jobsLink = () => info?.lan || jobsN === -1 ? null : {
+      label: jobsN === null ? tr(WORDS.jobsNone) : tr(WORDS.jobs, {
+        n: jobsN
+      }),
+      href: '#settings?card=jobs'
+    };
     const busy = Object.freeze({
-      text: res => busyText(res?.running, tr, fmtZ),
+      text: (res, o) => (readJobs(), busyText(res?.running, tr, {
+        view: globalThis.FrameJobsView,
+        waits: o?.waits === true
+      })), // SOG-0916 b : « Le lanceur est pris : … » (la phrase ne promet « Votre demande partira… » qu'à qui relance : { waits: true })
+      link: () =>
+        jobsLink(), // « Travaux du lanceur (n) » : { label, href } ; null sans liste (appareil appairé, lanceur plus ancien que la liste)
       later: wait.later,
       cancel: wait.cancel,
       pending: wait.pending

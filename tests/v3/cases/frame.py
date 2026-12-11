@@ -14104,7 +14104,7 @@ def a404(c):
     r = c.js("""async () => {
       const L = await import('/frame/lib/launcher.js');
       const st = { free: false, again: 0, posts: 0, gets: 0 };
-      const started = Date.UTC(2026, 10, 26, 16, 30) / 1000;
+      const started = Math.floor(Date.now() / 1000) - 120; // started two minutes ago: « depuis 2 min » (SOG-0916 b)
       const running = { id: 'j1', set: 'base', verb: 'fetch', args: { zones: ['fr', 'gb'] }, started, alive: 'alive' };
       const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
       const fake = async (url, init) => {
@@ -14123,6 +14123,8 @@ def a404(c):
       const refused = await lc.call('regen/job', { set: 'base', verb: 'fetch' });
       out.refused = [refused.status, refused.reason, refused.running && refused.running.verb];
       out.sentence = lc.busy.text(refused).replace(/[\\u202f\\u00a0]/g, ' ');
+      out.waits = lc.busy.text(refused, { waits: true }).replace(/[\\u202f\\u00a0]/g, ' ');
+      out.long = lc.busy.text({ running: { ...running, started: 1 } }).replace(/[\\u202f\\u00a0]/g, ' ');
       out.noTime = lc.busy.text({ running: { id: 'j9', set: 'weather', verb: 'world' } }).replace(/[\\u202f\\u00a0]/g, ' ');
       out.unknown = lc.busy.text({}).replace(/[\\u202f\\u00a0]/g, ' ');
       out.odd = lc.busy.text({ running: { id: 'j8', set: 'zz', verb: 'qq' } }).replace(/[\\u202f\\u00a0]/g, ' ');
@@ -14156,10 +14158,12 @@ def a404(c):
       out.unmounted = [ran, l2.busy.pending(), gone.length];
       return out; }""")
     c.eq(r['refused'], [409, 'busy', 'fetch'], 'the refusal of a busy station carries the operation that runs', what='refusal')
-    c.eq(r['sentence'], 'Le poste est occupé : Base · Télécharger (fr, gb), depuis 16:30Z. Votre demande partira dès qu’il aura fini.', 'the sentence, with the operation in words, its zones and the UTC time it started', what='sentence')
-    c.eq(r['noTime'], 'Le poste est occupé : Météo · Prévision mondiale. Votre demande partira dès qu’il aura fini.', 'no time said by the launcher: no « depuis »', what='no time')
-    c.eq(r['unknown'], 'Le poste est occupé par une autre opération. Votre demande partira dès qu’il aura fini.', 'no readable operation: said so, never an empty or broken sentence', what='unknown')
-    c.eq(r['odd'], 'Le poste est occupé : zz · qq. Votre demande partira dès qu’il aura fini.', 'a set and a verb the table does not know are said as the launcher names them', what='unknown words')
+    c.eq(r['sentence'], 'Le lanceur est pris : Base · Télécharger (fr, gb), depuis 2 min.', 'the sentence, with the name of the job as the panel writes it (one name everywhere) and a DURATION, never a time', what='sentence')
+    c.eq(r['waits'], 'Le lanceur est pris : Base · Télécharger (fr, gb), depuis 2 min. Votre demande partira dès qu’il aura fini.', 'the promise only for a caller that starts its request again by itself (waits)', what='waits')
+    c.eq(r['long'], 'Le lanceur est pris : Base · Télécharger (fr, gb), depuis plus de 24 h.', 'a duration over a day reads « plus de 24 h »', what='long')
+    c.eq(r['noTime'], 'Le lanceur est pris : Météo · Prévision mondiale.', 'no start said by the launcher: no « depuis »', what='no time')
+    c.eq(r['unknown'], 'Le lanceur est pris par une autre opération.', 'no readable operation: said so, never an empty or broken sentence', what='unknown')
+    c.eq(r['odd'], 'Le lanceur est pris : zz · qq.', 'a set and a verb the table does not know are said as the launcher names them', what='unknown words')
     c.eq((r['pending'][0], r['pending'][1][-1], r['pending'][2]), ('Calcul de la route (2)', ['En attente : Calcul de la route (2)', 'info', r['pending'][1][-1][2], 'Annuler'], True), 'ONE pending request per screen (the second replaces the first), said « En attente : … » with « Annuler », under one key', what='pending')
     c.eq(r['stillWaiting'], [0, 1, 'Calcul de la route (2)', True], 'while the station is busy: nothing is sent again (the one refused post is the first), the launcher is only asked', what='still waiting')
     c.eq(r['started'], [1, 2, None, True], 'free: the request starts ALONE, once (one more post), and the note goes', what='started')
@@ -14168,18 +14172,22 @@ def a404(c):
     # the two scenes the ergonomist reads (real notifications of the frame): the sentence a module says, and the pending note with its « Annuler »
     c.js("""async () => {
       const L = await import('/frame/lib/launcher.js'), F = window.SogFrame;
-      const started = Date.UTC(2026, 10, 26, 16, 30) / 1000;
+      const started = Math.floor(Date.now() / 1000) - 120; // started two minutes ago: « depuis 2 min » (SOG-0916 b)
       const running = { id: 'j1', set: 'base', verb: 'fetch', args: { zones: ['fr', 'gb'] }, started, alive: 'alive' };
-      const fake = async (url, init) => (init?.method || 'GET') === 'POST' ? new Response(JSON.stringify({ ok: false, reason: 'busy', running }), { status: 409 })
+      const fake = async (url, init) => String(url).endsWith('/regen/list') ? new Response(JSON.stringify({ ok: true, place: { id: 'j1', set: 'base', verb: 'fetch' }, reads: [], queue: [{ id: 'q1', set: 'ground', verb: 'fetch' }], locks: [] }), { status: 200 })
+        : (init?.method || 'GET') === 'POST' ? new Response(JSON.stringify({ ok: false, reason: 'busy', running }), { status: 409 })
         : new Response(JSON.stringify({ job: { id: 'j1', state: 'running', set: 'base', verb: 'fetch' } }), { status: 200 });
       const lc = L.launcherClient({ root: location.origin + '/', fetch: fake, busyEvery: 600000, ui: [F.notify, F.dismissNote, F.t] }).forModule({ routes: ['regen/job'] });
       window.__a404 = lc;
       const refused = await lc.call('regen/job', { set: 'base', verb: 'fetch' });
-      F.notify(lc.busy.text(refused), 'warn', { key: 'a404-busy' });
+      const said = lc.busy.text(refused);
+      await new Promise(res => setTimeout(res, 80));   // the count of the jobs is read in the background
+      const link = lc.busy.link();
+      F.notify(said, 'warn', { key: 'a404-busy', action: link && { label: link.label, run() { location.hash = link.href } } });
     }""")
     c.until("!!document.querySelector('#fNotes .f-note')", timeout=8000, what='the sentence is shown')
     c.wait(500)
-    c.eq(norm(c.text('#fNotes .f-note')).replace('✕', '').strip(), 'Le poste est occupé : Base · Télécharger (fr, gb), depuis 16:30Z. Votre demande partira dès qu’il aura fini.', 'the note says the sentence', what='scene sentence')
+    c.eq(norm(c.text('#fNotes .f-note')).replace('✕', '').strip(), 'Le lanceur est pris : Base · Télécharger (fr, gb), depuis 2 min.Travaux du lanceur (2)', 'the note says the sentence and carries the link « Launcher jobs (2) » (running + waiting), under the text', what='scene sentence')
     c.shot(f'A404_busy_{c.width}_{c.lang}_delivered.png')
     c.js("() => { window.SogFrame.dismissNote('a404-busy'); window.__a404.busy.later('Calcul de la route', async () => ({})); }")
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('En attente'))", timeout=8000, what='the pending note is shown')
@@ -14292,10 +14300,10 @@ def a406(c):
         mode['busy'] = True
         c.page.fill('[data-cm-text]', 'Mon commentaire')
         c.tap('[data-cmadd]')
-        c.until("window.__nl.some(n => n[0].includes('est occupé'))", timeout=15000, what='the busy sentence')
+        c.until("window.__nl.some(n => n[0].includes('est pris'))", timeout=15000, what='the busy sentence')
         nl = c.js('window.__nl')
-        busy = next(n for n in nl if 'est occupé' in n[0])
-        c.ok(re.fullmatch(r'Le poste est occupé : Base · Télécharger \(fr\), depuis \d\d:\d\dZ\. Votre demande partira dès qu’il aura fini\.', re.sub('[  ]', ' ', busy[0])) is not None, busy, 'the sentence says what runs, since when, and that the request will go by itself')
+        busy = next(n for n in nl if 'est pris' in n[0])
+        c.ok(re.fullmatch(r'Le lanceur est pris : Base · Télécharger \(fr\), depuis 1 min\. Votre demande partira dès qu’il aura fini\.', re.sub('[  ]', ' ', busy[0])) is not None, busy, 'the sentence says what runs, for how long, and that the request will go by itself')
         c.until("window.__nl.some(n => n[0].startsWith('En attente') && n[1] === 'Annuler')", timeout=8000, what='the pending note with « Annuler »')
         c.eq(c.js("document.querySelector('[data-cm-text]').value"), 'Mon commentaire', 'the text stays in the field while it waits', what='text kept')
         c.eq(c.count('[data-cmlist] li'), 0, 'nothing listed yet', what='nothing yet')
@@ -18643,4 +18651,37 @@ def a513(c):
     c.open('settings?card=jobs', docs=[['device/level.json', {'level': 2}, 'cache']])
     c.wait(1500)
     c.eq([c.count('[data-card="jobs"]'), c.count('[data-card="status"] li[data-k="jobs"]')], [0, 0], 'a paired device: no card, no line', what='paired')
+    c.check_errors()
+
+
+@case('A514', 'The launcher is busy (SOG-0916 b): « Le lanceur est pris : {name of the job as the panel writes it}, depuis {duration}. » in the four languages — the duration is the frame\'s, the promise « Votre demande partira… » only for a caller that starts its request again by itself; `busy.link()` gives « Travaux du lanceur (n) » (running + waiting) and NOTHING when the launcher gives no list',
+      'A', langs4=True, designs=('standard',), screens=False, night=False, tags=('frame',),
+      rule='SOG-0916 b (the ergonomist, 11 Dec 2026): one name per job everywhere (the panel\'s), a duration and never a time, no sentence that lies (there is no real queue: a refusal stays a refusal), and a link to the jobs that never leads to a panel that cannot open')
+def a514(c):
+    lang = c.lang
+    c.open('hello')
+    c.until('!!window.SogFrame && !!window.FrameJobsView', timeout=20000, what='the frame')
+    r = c.js("""async () => {
+      const L = await import('/frame/lib/launcher.js'), F = window.SogFrame, wait = ms => new Promise(res => setTimeout(res, ms));
+      const running = { id: 'j1', set: 'route', verb: 'compute', args: { zones: ['rad'], level: 90 }, started: Math.floor(Date.now() / 1000) - 120, alive: 'alive' };
+      const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
+      const mk = list => L.launcherClient({ root: location.origin + '/', fetch: async url => String(url).endsWith('/regen/list') ? (list ? json(list) : json({}, 404)) : json({ ok: false, reason: 'busy', running }, 409), busyEvery: 600000,
+        ui: [() => {}, () => {}, F.t] }).forModule({ routes: ['regen/job'] });
+      const a = mk({ ok: true, place: { id: 'j1', set: 'route', verb: 'compute' }, side: null, reads: [{ id: 'j2', set: 'route', verb: 'levels' }], queue: [{ id: 'q1', set: 'ground', verb: 'fetch' }], locks: [{ kind: 'sync', state: 'waiting' }] });
+      const refusal = { running };
+      const before = a.busy.link(), said = a.busy.text(refusal), waits = a.busy.text(refusal, { waits: true });
+      await wait(100);
+      const after = a.busy.link();
+      const b = mk(null), b0 = b.busy.link();
+      b.busy.text(refusal); await wait(100);
+      return { said, waits, before, after, old: [b0, b.busy.link()] } }""")
+    sent = {'fr': 'Le lanceur est pris : Route · Calculer la route à FL090, depuis 2 min.', 'en': 'The launcher is busy: Route · Compute the route at FL090, for 2 min.',
+            'de': 'Der Starter ist belegt: Route · Route berechnen bei FL090, seit 2 min.', 'es': 'El lanzador está ocupado: Ruta · Calcular la ruta a FL090, desde hace 2 min.'}[lang]
+    promise = {'fr': 'Votre demande partira dès qu’il aura fini.', 'en': 'Your request will start as soon as it has finished.', 'de': 'Ihre Anfrage startet, sobald er fertig ist.',
+               'es': 'Su solicitud saldrá en cuanto termine.'}[lang]
+    label = {'fr': 'Travaux du lanceur', 'en': 'Launcher jobs', 'de': 'Starter-Aufgaben', 'es': 'Trabajos del lanzador'}[lang]
+    c.eq([norm(r['said']), norm(r['waits'])], [norm(sent), norm(f'{sent} {promise}')], 'the sentence with the name and the duration; the promise only for a caller that waits', what='sentence')
+    c.eq([r['before'] and r['before']['label'], r['after'] and r['after']['label'], r['after'] and r['after']['href']], [label, f'{label} (4)', '#settings?card=jobs'],
+         'the link says the count once the list is read (running 2 + waiting 2), and leads to the card of the jobs', what='link')
+    c.eq(r['old'][1], None, 'a launcher that gives no list: no link at all (never a link to a panel that cannot open)', what='no list')
     c.check_errors()

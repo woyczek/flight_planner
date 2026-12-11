@@ -14483,7 +14483,7 @@ def d374(c):
     c.tap('[data-gread]')
     c.until("() => !!document.querySelector('[data-gbusy]')", timeout=8000, what='the launcher busy with another job: said')
     c.eq(norm(c.js("() => document.querySelector('[data-gbusy]').textContent")),
-         'Le poste est occupé : Base · Mettre à jour. Votre demande partira dès qu’il aura fini.',
+         'Le lanceur est pris : Base · Mettre à jour.',
          'the frame\'s waiting sentence, never « Sol non lu »', what='busy')
     c.eq([c.js("() => document.querySelectorAll('.mp-gd-retry, .mp-gd-fail').length"), c.js("() => window.__gargs")], [0, [1]],
          'no button while busy; « Lire le sol » read the ground once, as a gesture (one argument)', what='[buttons, calls]')
