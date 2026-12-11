@@ -18130,3 +18130,48 @@ def a521(c):
     c.eq(norm(c.text('[data-plan]')), norm(want), 'the plan in one line, the same count as the roadmap', what='line')
     c.eq(c.js("document.querySelector('[data-plan] a').getAttribute('href')"), '#roadmap', 'it leads to the roadmap', what='link')
     c.check_errors()
+
+
+@case('A552', 'The airline’s logo dropped as an SVG is converted to PNG by the app (SOG-0123): a clean SVG shows as a PNG blob (never an SVG address), a SVG that carries a script, a handler, a foreignObject or an entity, or one that is too big, is refused and said, no script ever runs', 'A', designs=('standard',), screens=False, night=False,
+      rule='SOG-0123 (the user, 2 Nov 2026; Sécurisation line 156, to rasterise rather than show): an SVG is an UNTRUSTWORTHY input; opened as a document from a blob: address it would run its scripts in the suite’s origin. The app rasterises it on a canvas (a PNG blob), the SVG address lives for the loading only, and an SVG with active content is refused before it is drawn')
+def a552(c):
+    def one(logo, path, name):
+        docs = _logo_launcher(c, logo, path=path)
+        c.open('missions', app='company', docs=LEVEL3 + docs, wait=False)
+        c.until("!!document.querySelector('[data-module=missions]')", timeout=20000, what=f'{name}: Company is drawn')
+    clean = b'<?xml version="1.0" encoding="UTF-8"?>\n<!-- a logo -->\n<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40"><rect width="120" height="40" fill="#c33"/><circle cx="20" cy="20" r="14" fill="#fff"/></svg>'
+    one(clean, 'airline/logo.svg', 'clean')
+    c.until("!!document.querySelector('#fAppIco img.f-logo') && document.querySelector('#fAppIco img.f-logo').naturalWidth > 0", timeout=20000, what='a clean SVG: its logo in the header')
+    got = c.js("""(async () => { const i = document.querySelector('#fAppIco img.f-logo'), r = await fetch(i.src), b = await r.blob(), h = new Uint8Array(await b.slice(0, 8).arrayBuffer());
+      return { type: b.type, png: h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47, src: i.getAttribute('src').slice(0, 5), w: i.naturalWidth, h: i.naturalHeight, fav: (document.querySelector('link[rel=icon]').getAttribute('href') || '').slice(0, 5) } })()""")
+    c.eq([got['type'], got['png'], got['src'], got['fav'], got['w'] > got['h']], ['image/png', True, 'blob:', 'blob:', True], 'a clean SVG: the logo shown is a PNG (blob:), wide kept wide, the browser tab too; never an SVG address', what='clean svg')
+    c.eq(c.js("[...document.querySelectorAll('img, link[rel=icon]')].map(e => e.getAttribute('src') || e.getAttribute('href') || '').filter(u => u.startsWith('blob:')).length > 0"), True, 'the icons are blob: addresses of the PNG', what='blob')
+    c.eq(c.count('.f-note'), 0, 'a clean SVG: nothing said to the administrator', what='no note')
+    # refused: active content, an entity, a handler, too big, an SVG under a .png name: the tinted plane, the refusal said, nothing ran
+    bad = {
+        'a script': b'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><script>window.__svgRan = 1</script><circle cx="32" cy="32" r="30"/></svg>',
+        'a handler': b'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" onload="window.__svgRan = 1"><circle cx="32" cy="32" r="30"/></svg>',
+        'a foreignObject': b'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><foreignObject width="64" height="64"><body xmlns="http://www.w3.org/1999/xhtml"><img src="x" onerror="window.__svgRan = 1"/></body></foreignObject></svg>',
+        'an entity': b'<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "x">]><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><text>&a;</text></svg>',
+        'a javascript: link': b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64"><a xlink:href="javascript:window.__svgRan=1"><circle cx="32" cy="32" r="30"/></a></svg>',
+    }
+    for what, logo in bad.items():
+        one(logo, 'airline/logo.svg', what)
+        c.wait(1200)
+        c.eq([c.count('#fAppIco img'), c.count('#fAppIco svg'), c.js('window.__svgRan || 0')], [0, 1, 0], f'{what}: refused, the tinted plane, nothing ran', what=f'{what} icon')
+        c.until("[...document.querySelectorAll('.f-note')].some(n => /png/.test(n.textContent) && /svg/i.test(n.textContent) && /512/.test(n.textContent))", timeout=15000, what=f'{what}: the refusal said to the administrator (png, webp or svg, 512 KB at most)')
+    one(b'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">' + b' ' * (513 * 1024) + b'</svg>', 'airline/logo.svg', 'too big')
+    c.wait(1200)
+    c.eq([c.count('#fAppIco img'), c.count('#fAppIco svg')], [0, 1], 'an SVG over 512 KB: the tinted plane', what='too big')
+    one(clean, 'airline/logo.png', 'svg under a png name')
+    c.wait(1200)
+    c.eq([c.count('#fAppIco img'), c.count('#fAppIco svg')], [0, 1], 'an SVG under a .png name is still not a PNG: refused (the type is read from the bytes)', what='svg named png')
+    # Sécurisation, 11 Dec: a file of just under 512 KB that starts like an SVG and repeats « <!DOCTYPE » without ever closing one froze the main thread for 22 s (a pattern that scanned to the end of the
+    # file from every « <!DOCTYPE »), at every load of the application (a refused file is not kept): the refusal is quick, the page measures its own longest task (the longest task stays under 3 s)
+    c.page.add_init_script("window.__long = 0; try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__long = Math.max(window.__long, e.duration) }).observe({ entryTypes: ['longtask'] }) } catch (e) {}")
+    endless = b'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">' + b'<!DOCTYPE' * 58000
+    one(endless, 'airline/logo.svg', 'endless DOCTYPE')
+    c.until("[...document.querySelectorAll('.f-note')].some(n => /png/.test(n.textContent) && /svg/i.test(n.textContent) && /512/.test(n.textContent))", timeout=8000, what='an endless « <!DOCTYPE »: the refusal is said within 8 s')
+    c.eq([c.count('#fAppIco img'), c.count('#fAppIco svg')], [0, 1], 'an endless « <!DOCTYPE »: refused, the tinted plane', what='endless doctype')
+    c.ok(c.js('window.__long') < 3000, c.js('window.__long'), 'the longest task of the page stays under 3 s while it refuses the file (milliseconds measured by the page, a quadratic pattern made 22 s)')
+    c.check_errors()

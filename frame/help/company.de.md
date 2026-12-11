@@ -15,9 +15,9 @@ in beiden Apps derselbe.
   „Gesellschaft“): Ein Tippen wechselt zu Pilot.
 - **Die Hilfe.** Sie öffnet sich beim Kapitel des angezeigten Bildschirms; „Gesamte Hilfe“ oben führt zu den anderen
   Handbüchern und den Tutorials.
-- **Das Logo.** Das Symbol der App ist das Logo Ihrer Fluggesellschaft, wenn das Datenrepository eines hat (eine png- oder
-  webp-Datei von höchstens 512 KB, in airline/settings.json benannt: „logo“: „airline/logo.png“); sonst das eingefärbte
-  Flugzeug.
+- **Das Logo.** Das Symbol der App ist das Logo Ihrer Fluggesellschaft, wenn das Datenrepository eines hat (eine png-, webp-
+  oder svg-Datei von höchstens 512 KB, in airline/settings.json benannt: „logo“: „airline/logo.png“); sonst das eingefärbte
+  Flugzeug. Die App wandelt ein svg in png um und zeigt es nie unverändert; ein svg mit Skript wird abgelehnt, dem Administrator gemeldet, und das Flugzeug ersetzt es.
 
 <!-- chapter: missions -->
 # Missionen
