@@ -173,6 +173,12 @@ The conflicts seen more than 30 days ago are dropped at the first pass of a load
   queue first, then the document): equal but for the top-level `updated_at` / `updatedAt` (and the order of keys, the layout), it does
   **nothing**: no queue entry, no `watch` event, no synchronisation. A text file: only an identical text. So a refresh of the stamp alone is not
   an edit: change a field with it, or pass `{ force: true }` when the stamp itself must go (rare). Do not rely on an echo of your own write.
+- **A recalculation is not an edit of the pilot** (SOG-0282, 11 Dec 2026). A write that a module makes by itself — a profile, winds, a route read again at
+  opening, a level back to « Auto » — passes `put(path, value, { recalc: true })`. The document is written and read like any other (the Map and the
+  Atmosphere see it, `watch` announces it), but it is **not « to send »**: no `pending` count, no line in the queue, no chip, no timer armed. Only a
+  gesture of the pilot sends it (`sendNow`, « Synchronise »). If a write **without** `recalc` is already waiting on the same path, it keeps the hand: it
+  stays « to send » (with the new content). A recalculation never sent gives way to a version coming from another device (no merge, no conflict: it is
+  made again at opening). Do not pass `recalc` for what the pilot did.
 - **Series of writes** (same SOG-0209): a path that is written without a recent gesture (`navigator.userActivation`) and goes back to a content
   already written in the last 30 s (twice: two modules answering each other, A B A B), or is written more than 15 times in 30 s, is *in series*.
   The last value stays in the queue, but the `watch` event and the synchronisation come **once per 30 s** while the series lasts (a window without

@@ -705,11 +705,11 @@
         lasting: w.streak >= LASTING_WAITS // la limite DURE : trois attentes de suite sans lecture réussie entre elles (SOG-0360)
       } : null)(cfg.transport?.limit?.waiting?.()),
       // SOG-0279 : `pending` ne compte que ce qui part avec l'envoi groupé ; `held`, le vol en cours retenu jusqu'à son geste ; `nextSendAt` : l'instant de l'envoi groupé (0 : rien d'armé)
-      pending: pend.filter(p => !isHeld(p.path)).length,
-      held: pend.filter(p => isHeld(p.path)).length,
+      pending: pend.filter(p => !isHeld(p.path) && p.recalc !== true).length,
+      held: pend.filter(p => isHeld(p.path) && p.recalc !== true).length,
       nextSendAt: groupAt,
       // écritures en attente : chemin, module qui l'a faite, date, suppression ou non, retenue ou non (les plus récentes d'abord)
-      queue: pend.map(p => ({
+      queue: pend.filter(p => p.recalc !== true).map(p => ({
         path: p.path,
         module: p.module || '',
         at: p.at,
@@ -999,6 +999,9 @@
    *  (préfixe déclaré ainsi, ou opts.policy) : document local de l'appareil, jamais en file ni envoyé. */
   async function put(path, value, opts = {}) {
     if (launcherMark(path)) return;
+    // SOG-0282 (voie A) : une écriture de RECALCUL (opts.recalc : profil, vents, route relue à l'ouverture, niveau « Auto ») est écrite et lue comme les autres, mais ne compte ni dans « à envoyer » ni sur la puce,
+    // et n'arme aucun envoi ; seuls les gestes du pilote le font. Une écriture SANS recalc déjà en attente sur ce chemin garde la main : elle reste une modification à envoyer.
+    const recalc = opts.recalc === true && !(await idb('pending', 'get', path).then(p => p && p.recalc !== true, () => false));
     const text = textOf(path, value);
     // un document dont le contenu est celui déjà gardé n'est pas écrit : ni file, ni événement, ni synchronisation (SOG-0209) ; opts.force l'écrit quand même
     if (!opts.force && await sameAsKept(path, text, value, opts)) return;
@@ -1019,13 +1022,16 @@
       text,
       at: new Date().toISOString(),
       author: cfg.identity.trigram || '',
-      module: opts.module || ''
+      module: opts.module || '',
+      ...(recalc ? {
+        recalc: true
+      } : {})
     });
     // écritures en série du même chemin (deux modules qui se répondent) : la dernière est gardée, l'événement et la synchronisation viennent une fois par fenêtre
     if (!opts.quiet && holdSerial(path, value, opts.module || '')) return;
     changed([path]);
     emitStatus();
-    if (!opts.quiet) soon(path);
+    if (!opts.quiet && !recalc) soon(path);
   }
   // ---- garde des écritures (SOG-0209 : pilot/…/current_flight.json réécrit toutes les 4 à 6 s, deux modules qui se répondent, une synchronisation à chaque fois)
   //   1. sameAsKept : un `put` dont le contenu — hors updated_at / updatedAt de premier niveau — est celui qui est gardé ne fait rien ;
@@ -1604,7 +1610,9 @@
         result.pulled.push(...pulled.paths);
         result.conflicts += pulled.conflicts;
         // le vol en cours (classe RETENU) ne part que sur « Synchroniser » ou son geste (SOG-0279) ; tout le reste part, en un seul commit
-        const pend = (await idb('pending', 'getAll')).filter(p => !isHeld(p.path) || reason === 'manual' || include?.has(p.path));
+        // un recalcul (SOG-0282) ne part pas seul non plus : avec « Synchroniser » ou le geste du pilote sur ce chemin, ou quand une écriture du pilote l'a remplacé
+        const pend = (await idb('pending', 'getAll')).filter(p => (!isHeld(p.path) || reason === 'manual' || include?.has(p.path)) && (p
+          .recalc !== true || reason === 'manual' || include?.has(p.path)));
         if (!pend.length || !who) {
           result.ok = true;
           result.held = who ? 0 : pend.length;
@@ -1806,7 +1814,7 @@
     lastError = r.error;
     if ('exchangeError' in r) exchangeError = r.exchangeError; // un passage sans échange (« write ») laisse le dernier compte rendu
     // plus rien d'ordinaire en attente : la minuterie du groupe s'éteint (un passage qui a tout envoyé n'est pas suivi d'un autre)
-    if (r.ok && !(await idb('pending', 'getAll')).some(p => !isHeld(p.path))) disarmGroup();
+    if (r.ok && !(await idb('pending', 'getAll')).some(p => !isHeld(p.path) && p.recalc !== true)) disarmGroup();
     // ce qui vient de partir (lastPushed) : la liste du passage qui a tenté un envoi ; un passage qui n'en tente pas la laisse
     if (sent.length) await setMeta('lastPushed', {
       at: new Date().toISOString(),
@@ -1888,7 +1896,12 @@
         }
         throw e;
       }
-      const pend = await idb('pending', 'get', path);
+      let pend = await idb('pending', 'get', path);
+      // SOG-0282 : un recalcul jamais envoyé cède devant la version d'un autre appareil (il se refait à l'ouverture) : ni fusion, ni conflit
+      if (pend?.recalc === true && !((await getMeta('pushed'))?.revs?.[path] || []).includes(rev)) {
+        await idb('pending', 'delete', path);
+        pend = null;
+      }
       // SOG-0136 : une révision que CE navigateur a poussée lui-même (les dix dernières, par chemin) n'est pas un autre appareil : sa propre version précédente qui revient — la locale gagne, sans entrée de conflit
       const own = ((await getMeta('pushed'))?.revs?.[path] || []).includes(rev);
       if (own && pend && pend.text !== null) await noteOwnSeen(path); // dit dans le diagnostic : combien de fois, et la dernière

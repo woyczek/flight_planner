@@ -1556,6 +1556,88 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       check('a path outside the module\'s declared writes is refused, like a put', /may not write missions\/x.json/.test(refused),
         refused);
     },
+    // ---- SOG-0282 (voie A) : une écriture de recalcul — écrite et lue comme les autres, ni « à envoyer » ni puce, rien d'armé ; une écriture du pilote sur le même chemin garde la main
+    async 'recalc write (SOG-0282): written and read like any other, never counted as to send (no chip, nothing armed), sent only by the gesture of the pilot; a pilot write on the same path keeps the hand'
+      () {
+        const fl = 'pilot/TST/current_flight.json',
+          pr = 'pilot/TST/profile.json';
+        await fresh({
+          [fl]: JSON.stringify({
+            updated_at: '2026-11-12T10:00:00Z',
+            route: {
+              text: 'LFPO LFRS'
+            }
+          }),
+          [pr]: JSON.stringify({
+            a: 0
+          })
+        });
+        FD.configure({
+          transport: FD.github({
+            repo: 'test/data',
+            branch: 'main',
+            token: 'test-token',
+            api: `${location.origin}/api`
+          }),
+          identity: {
+            trigram: 'TST'
+          }
+        });
+        const m = FD.adapter({
+          id: 'fuel',
+          reads: ['pilot/'],
+          writes: [{
+            prefix: 'pilot/',
+            merge: 'record'
+          }]
+        });
+        await m.sync({
+          gesture: true
+        });
+        const events = [];
+        m.watch('pilot/', e => events.push(e));
+        const commits = async () => (await stats()).commits.length,
+          n0 = await commits();
+        await m.put(pr, {
+          a: 1
+        }, {
+          recalc: true
+        });
+        const st = await m.status();
+        check('a recalc write is read back like any other and announced', (await m.get(pr))?.a === 1 && events.length === 1, [await m.get(
+          pr), events.length]);
+        check('but it is not « to send »: no pending, no queue line, no timer armed', st.pending === 0 && st.held === 0 && st.queue
+          .length === 0 && !st.nextSendAt, st);
+        await m.sync(); // a pass of the module: nothing leaves
+        check('and no pass sends it', await commits() === n0 && JSON.parse((await stats()).files[pr]).a === 0, [n0, await commits()]);
+        await m.put(pr, {
+          a: 2
+        });
+        check('a pilot write on the same path is « to send » as before', (await m.status()).pending === 1, await m.status());
+        await m.put(pr, {
+          a: 3
+        }, {
+          recalc: true
+        });
+        check('a recalc over a pilot write keeps it « to send » (the pilot write keeps the hand), with the new content', (await m
+          .status()).pending === 1 && (await m.get(pr))?.a === 3, await m.status());
+        await m.sync();
+        check('and it leaves with the next pass', JSON.parse((await stats()).files[pr]).a === 3 && (await m.status()).pending === 0, [(
+          await stats()).files[pr], await m.status()]);
+        await m.put(fl, {
+          updated_at: '2026-11-12T10:30:00Z',
+          route: {
+            text: 'LFPO LFLL'
+          }
+        }, {
+          recalc: true
+        });
+        check('the held flight written by a recalc is not even counted as held (no « modified on this device »)', (await m.status())
+          .held === 0, await m.status());
+        await m.sendNow(fl);
+        check('the gesture of the pilot (sendNow) sends it', JSON.parse((await stats()).files[fl]).route.text === 'LFPO LFLL', (
+          await stats()).files[fl]);
+      },
     // ---- SOG-0136 : les révisions que CE navigateur a poussées — sa propre version qui revient n'est pas un autre appareil ; un vrai autre appareil fait toujours un conflit ; un commit du lanceur entre le tirage et l'envoi n'en fait pas
     async 'own revisions: this browser\'s own earlier version coming back is no conflict; a foreign version always is; an unrelated commit between pull and send makes none'
       () {
