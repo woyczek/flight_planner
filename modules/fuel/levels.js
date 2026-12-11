@@ -346,25 +346,22 @@
     return cl ? cl.nm + m.desc.tas * h / m.desc.rate / 60 : null;
   }
 
-  /** SOG-0908 : la règle semi-circulaire de la France (AIP ENR 1.7) lue sur le cap VRAI — l'écran n'a pas la route magnétique (le
-   *  moteur l'estime, lui) : sous le FL195, 000°–179° milliers impairs, 180°–359° pairs ; au-dessus, 090°–269° impairs, 270°–089° pairs.
-   *  { ok : le niveau `h` (pieds) suit la règle pour ce cap, near : le cap est à moins de `band` degrés de la coupure de ce niveau (la
-   *  parité du moteur peut y être l'autre) }. Les milliers ronds seulement (ceux d'« Auto »). */
+  /** SOG-0908 : la parité qu'« Auto » a toujours prise sans moteur — cap VRAI 000°–179° milliers impairs, 180°–359° pairs — et quand
+   *  l'écran ne peut pas s'y fier. La règle qui fait foi est celle du moteur (route magnétique, tableau de l'État lu par le lanceur) ;
+   *  l'écran n'en porte pas d'autre (l'ergonome, 11/12 : une seule fonction). { ok : le niveau `h` (pieds) suit cette parité, near :
+   *  l'écran ne sait pas — le cap est à moins de `band` degrés de 000°/180°, ou le niveau est au-dessus du FL195, où les tableaux changent
+   *  de coupure : le moteur juge alors les deux parités }. Les milliers ronds seulement (ceux d'« Auto »). */
   function semiTrue(h, trackDeg, band = 15) {
     const t = ((+trackDeg || 0) % 360 + 360) % 360,
-      low = h < 19500,
-      cut = low ? 0 : 90,
-      d = Math.abs(((t - cut) % 180 + 180) % 180),
-      east = low ? t < 180 : t >= 90 && t < 270;
+      d = t % 180;
     return {
-      ok: (h / 1000 % 2 === 1) === east,
-      near: Math.min(d, 180 - d) <= band
+      ok: (h / 1000 % 2 === 1) === t < 180,
+      near: h >= 19500 || Math.min(d, 180 - d) <= band
     };
   }
 
   /** Le niveau « Auto » (SOG-0056, V3 spec § 10.37 D) : parmi les niveaux tenables de la série déjà chiffrée comme le devis
-   *  (decisionSeries puis requoteSeries : D.real), ceux de la règle semi-circulaire pour la route moyenne (semiTrue, SOG-0908 : la
-   *  coupure 090°/270° au-dessus du FL195), entre minFt (FL030, ou la contrainte d'une procédure choisie) et maxFt (plafond de la fiche, sinon
+   *  (decisionSeries puis requoteSeries : D.real), ceux de la parité du cap vrai (semiTrue), entre minFt (FL030, ou la contrainte d'une procédure choisie) et maxFt (plafond de la fiche, sinon
    *  20 000 ft ; jamais au-dessus de la série), celui qui brûle le moins ; à 2 % près, le plus bas (moins de temps de montée).
    *  Rend { h, fuel, minutes } ou null (aucun niveau). Une boucle sur la série, jamais un nouveau calcul de modèle. */
   function autoLevel(D, trackDeg, {
