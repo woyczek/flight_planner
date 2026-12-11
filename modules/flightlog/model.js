@@ -32,6 +32,27 @@ function between(a, b) {
   return x == null || y == null ? null : y >= x ? y - x : y - x + 1440;
 }
 
+/** SOG-0894 L2 : le carburant mesuré qu'un CR a gardé (« Garder ce vol », measured, écrit par report) — une entrée non fiable : un
+ *  objet, des nombres finis bornés, des heures lisibles ; null sinon. Rien d'autre du CR n'en sort. */
+function measuredOf(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const n = (x, max) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= max ? x : null,
+    t = x => typeof x === 'string' && x.length <= 40 && Number.isFinite(Date.parse(x)) ? x : '',
+    c = v.cruise && typeof v.cruise === 'object' && !Array.isArray(v.cruise) ? v.cruise : null,
+    fuelKg = n(v.fuelKg, 1e5);
+  if (fuelKg === null) return null;
+  return {
+    fuelKg,
+    fuelUnknownMin: n(v.fuelUnknownMin, 1e4) ?? 0,
+    startUtc: t(v.startUtc),
+    endUtc: t(v.endUtc),
+    cruise: c ? {
+      rpm: n(c.rpm, 1e5),
+      altFt: n(c.altFt, 7e4),
+      flowKgH: n(c.flowKgH, 1e5)
+    } : null
+  };
+}
 /** « AAAA-MM-JJ HH:MMZ » d'un instant (date UTC, heure UTC) ; vide s'il est illisible. */
 const isoZ = d => d && Number.isFinite(d.getTime()) ? `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)}Z` : '';
 /** Jour et heure d'un CR à montrer, en UTC : CR marqué timeline.tz = 'Z' tel quel ; CR plus ancien (heures de
@@ -72,6 +93,7 @@ export function fromReport(m, path = '') {
     airline: typeof m.airline === 'string' && /^[a-z0-9]{2,8}$/.test(m.airline) ? m.airline : '',
     airlineName: typeof m.airlineName === 'string' ? m.airlineName.slice(0, 60) : '',
     airlineKind: ['va', 'sog', 'perso'].includes(m.airlineKind) ? m.airlineKind : '',
+    measured: measuredOf(m.measured), // SOG-0894 L2 : le débriefing le dit, jamais à la place du déclaré
     path,
     by: up(m.by || m.metadata?.reportedBy),
     notes: [m.results?.detail, m.results?.incidents].filter(Boolean).join(' · ')

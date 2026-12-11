@@ -18,6 +18,16 @@ import {
 import {
   airlineText
 } from '../../frame/lib/mission_categories.js'; // la compagnie d'un compte rendu, dite comme Réglages la dit (SOG-0181)
+import * as DB from './debrief.js'; // SOG-0894 L2 : le débriefing d'un vol
+import {
+  parseLandings
+} from '../stats/landings.js';
+import {
+  fuelText
+} from '../stats/fuel_text.js';
+import {
+  readTextFile
+} from '../../frame/lib/csv.js';
 
 export {
   meta
@@ -84,6 +94,11 @@ const TX = {
   offline: ['Hors ligne : le réseau n’a pas été relu.', 'Offline: the network was not read again.',
     'Offline: das Netz wurde nicht neu gelesen.',
     'Sin conexión: la red no se releyó.'
+  ],
+  // SOG-0894 L2 (Q-0376 : le dossier du poste par défaut, le choix à la main reste possible)
+  landFile: ['Fichier d’atterrissages…', 'Landing file…', 'Landedatei…', 'Archivo de aterrizajes…'],
+  landBad: ['Fichier d’atterrissages illisible : {e}', 'Unreadable landing file: {e}', 'Landedatei unlesbar: {e}',
+    'Archivo de aterrizajes ilegible: {e}'
   ],
   relay: ['{n} n’est joignable que par le lanceur.', '{n} can only be reached through the launcher.',
     '{n} ist nur über den Starter erreichbar.',
@@ -310,6 +325,27 @@ const STYLE = `
 [data-module="flightlog"] .fl-detail{margin:0}
 [data-module="flightlog"] .f-dot{margin-right:6px}
 [data-module="flightlog"] .fl-now{display:flex;gap:10px;align-items:center;justify-content:space-between}
+/* SOG-0894 L2 : le débriefing d'un vol (maquette v6) */
+[data-module="flightlog"] .fl-db{display:grid;gap:12px;padding:4px 0 24px}
+[data-module="flightlog"] .fl-db>p{margin:0}
+[data-module="flightlog"] .fl-db h2{margin:0 0 6px}
+[data-module="flightlog"] .fl-dbhead b{font-size:var(--sog-size-l,17px)}
+[data-module="flightlog"] .fl-dbhead p{margin:2px 0}
+[data-module="flightlog"] .fl-dbback,[data-module="flightlog"] .fl-dblink{min-height:var(--sog-touch)}
+[data-module="flightlog"] .fl-dblink{border:0;background:none;padding:0;color:var(--sog-accent);text-decoration:underline;text-align:left}
+[data-module="flightlog"] .fl-dbcurve{display:block;width:100%;height:64px;margin:0 0 4px;color:var(--sog-accent)}
+[data-module="flightlog"] .fl-dbcurve text{font-size:11px;fill:var(--sog-muted)}
+[data-module="flightlog"] .fl-dbtable{width:100%;font-variant-numeric:tabular-nums}
+[data-module="flightlog"] .fl-dbtable td,[data-module="flightlog"] .fl-dbtable th{text-align:right;padding-left:3px;padding-right:3px;vertical-align:middle}
+[data-module="flightlog"] .fl-dbtable td:first-child,[data-module="flightlog"] .fl-dbtable th:first-child{text-align:left;white-space:nowrap}
+[data-module="flightlog"] .fl-dbrow{border:0;background:none;padding:0;min-height:var(--sog-touch);font:inherit;color:inherit;text-align:left;white-space:nowrap}
+[data-module="flightlog"] .fl-dbland td{font-weight:600}
+[data-module="flightlog"] .fl-dbprop{color:var(--sog-accent)}
+[data-module="flightlog"] .fl-dbopen td{border-top:0;padding-top:0}
+[data-module="flightlog"] .fl-dbopen .f-dl{margin:0 0 4px 1em}
+[data-module="flightlog"] .fl-dbhow{margin:6px 0 0;font-size:var(--sog-size-s)}
+[data-module="flightlog"] .fl-dbnone{margin:0}
+[data-module="flightlog"] .fl-file input{position:absolute;opacity:0;width:1px;height:1px}
 @container (min-width: 850px){ /* SOG-0331 : 850 comme .f-cols du cadre, gardé quand la barre de gauche s'élargit à 1 100 px ; largeur du module (volet de la vue double compris), pas de la fenêtre */
   [data-module="flightlog"] .f-list .f-item{grid-template-columns:7em 9em 10em minmax(0,1fr) 5em minmax(0,1fr)}
 }`;
@@ -321,6 +357,17 @@ function render() {
 }
 /** Dessine les tuiles, les filtres, la liste et « Plus ». */
 function renderBody() {
+  const db = S.debrief && (S.flights || []).find(x => F.keyOf(x) === S.debrief);
+  if (db) {
+    S.body.innerHTML = DB.debriefHtml(db, DB.debriefOf(db, S.land.rows), {
+      tt,
+      esc,
+      lang: S.ctx.lang?.() || 'fr',
+      fuelText,
+      open: S.dbOpen
+    });
+    return;
+  }
   const v = S.view,
     list = F.filter(S.flights || [], {
       days: +v.days,
@@ -348,6 +395,7 @@ function renderBody() {
         ${f.notes ? `<dt>${esc(tt(TX.notes))}</dt><dd>${esc(f.notes)}</dd>` : ''}
         ${f.crId ? `<dt>${esc(tt(TX.cols[6]))}</dt><dd>${esc(f.crId)}</dd>` : ''}</dl>
         ${f.source === 'cr' ? f.path ? `<button type="button" class="primary" data-do="open">${esc(tt(TX.open))}</button>` : `<p class="f-muted">${esc(tt(TX.v2report))}</p>` : `<button type="button" class="primary" data-do="write">${esc(tt(TX.write))}</button>`}
+        ${DB.hasMeasures(f, S.land.rows) ? `<button type="button" data-do="debrief">${esc(tt(DB.DX.entry))}</button>` : ''}
       </div>` : ''}</div>`;
   };
   S.body.innerHTML = `
@@ -362,7 +410,8 @@ function renderBody() {
       <button type="button" class="primary" data-do="writeNow">${esc(tt(TX.write))}</button></div>` : ''}
     <div class="f-list">${list.map(row).join('') || `<p class="f-card f-muted">${esc(tt(TX.empty))}</p>`}</div>
     <details class="f-card"><summary>${esc(tt(TX.more))}</summary><div class="f-row">
-      <button type="button" data-do="csv">${esc(tt(TX.csv))}</button><button type="button" data-do="refresh">${esc(tt(TX.refresh))}</button></div></details>`;
+      <button type="button" data-do="csv">${esc(tt(TX.csv))}</button><button type="button" data-do="refresh">${esc(tt(TX.refresh))}</button>
+      <label class="f-btn fl-file">${esc(tt(TX.landFile))}<input type="file" accept=".csv,text/csv" data-landfile></label></div></details>`;
 }
 /** Case du bloc : sa durée, ou « — » (un CR sans heures le dit en infobulle). */
 function blockCell(f) {
@@ -385,6 +434,7 @@ function keptFilters() {
 }
 /** Filtres : gardés sur l'appareil, liste redessinée. */
 function onInput(e) {
+  if (e.target.matches?.('[data-landfile]') && e.type === 'change') return landFile(e.target);
   const k = e.target.dataset?.k;
   if (!k) return;
   S.kept = false; // filtres touchés dans cette visite : la puce des filtres repris s'en va
@@ -399,7 +449,8 @@ async function onClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const rowEl = b.closest('[data-key]'),
-    f = rowEl && (S.flights || []).find(x => F.keyOf(x) === rowEl.dataset.key);
+    key = rowEl?.dataset.key || (b.closest('[data-debrief]') ? S.debrief : null),
+    f = key && (S.flights || []).find(x => F.keyOf(x) === key);
   if (rowEl && b.parentElement === rowEl) {
     S.open = S.open === rowEl.dataset.key ? null : rowEl.dataset.key;
     return render();
@@ -453,7 +504,79 @@ async function onClick(e) {
     }
     case 'refresh':
       return load(true);
+    case 'debrief': // SOG-0894 L2 : le débriefing du vol, à la place de la liste
+      S.debrief = key;
+      S.dbOpen = -1;
+      S.body.scrollTop = 0;
+      window.scrollTo?.(0, 0);
+      return render();
+    case 'dbback':
+      S.debrief = null;
+      return render();
+    case 'dbtouch': // un toucher déplie son détail (un seul à la fois)
+      S.dbOpen = S.dbOpen === +b.dataset.i ? -1 : +b.dataset.i;
+      return render();
   }
+}
+/** SOG-0894 L2 : un fichier d'atterrissages choisi sur l'appareil (Q-0376 : le choix à la main reste possible) — lu par le lecteur
+ *  commun (64 Mo au plus), ses touchers ajoutés à ceux du dossier du poste pour cette visite ; rien n'est gardé ni envoyé. */
+async function landFile(input) {
+  const s = S,
+    file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    const rows = parseLandings(await readTextFile(file)).rows;
+    if (S !== s) return;
+    S.land.rows = [...S.land.rows, ...rows];
+  } catch (e) {
+    if (S !== s) return;
+    S.ctx.notify(tt(TX.landBad, {
+      e: String(e?.message || e).slice(0, 120)
+    }), 'warn');
+  }
+  render();
+}
+/** SOG-0894 L2 : les fichiers d'atterrissages du dossier du poste, lus par le lanceur (travail stats/landings d'AeroDB) — les cinq
+ *  plus récents, chacun lu par parseLandings (une entrée non fiable, bornée) ; sans lanceur, sans dossier ou sur un échec : rien. */
+async function landingsLoad() {
+  const s = S,
+    job = async args => {
+      try {
+        const r = await s.ctx.launcher?.job?.('regen/job', {
+          set: 'stats',
+          verb: 'landings',
+          args
+        });
+        return r?.result && typeof r.result === 'object' ? r.result : null;
+      } catch {
+        return null;
+      }
+    };
+  if (typeof s.ctx.launcher?.job !== 'function') return;
+  const st = await job({
+    action: 'status'
+  });
+  if (S !== s || !st?.ok || !Array.isArray(st.files)) return;
+  const names = st.files.filter(x => x && typeof x.name === 'string' && /^[A-Za-z0-9_. -]{1,120}\.csv$/.test(x.name)).sort((a, b) => (+b
+    .mtime || 0) - (+a.mtime || 0)).slice(0, 5).map(x => x.name);
+  const rows = [];
+  for (const name of names) {
+    const r = await job({
+      action: 'read',
+      name
+    });
+    if (S !== s) return;
+    if (!r?.ok || typeof r._text !== 'string') continue;
+    try {
+      rows.push(...parseLandings(r._text).rows);
+    } catch {
+      // un fichier illisible ne retire pas les autres
+    }
+  }
+  if (!rows.length) return;
+  S.land.rows = [...rows, ...S.land.rows];
+  render();
 }
 
 export async function mount(el, ctx) {
@@ -464,6 +587,12 @@ export async function mount(el, ctx) {
     el,
     ctx,
     flights: [],
+    land: {
+      rows: []
+    }, // SOG-0894 L2 : les touchers lus pour cette visite (jamais gardés)
+    // SOG-0894 L2 : #flightlog?debrief=<clé> ouvre le débriefing de ce vol (le lien du compte rendu, SOG-0921)
+    debrief: String(ctx.consume?.('debrief')?.debrief || '').slice(0, 120) || null,
+    dbOpen: -1,
     view: {
       ...VIEW_DEFAULT,
       ...(view || {})
@@ -485,6 +614,7 @@ export async function mount(el, ctx) {
   // CR enregistrés ici ou reçus, journal du site réécrit par website : liste relue
   S.stops = [ctx.data.watch('cr/', () => load()), ctx.data.watch(`pilot/${tri() || 'ANON'}/site_log.json`, () => load())];
   render();
+  landingsLoad();
   await load();
 }
 
