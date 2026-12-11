@@ -7507,6 +7507,20 @@
  ],
  "decisions": [
   {
+   "id": "Q-0378",
+   "fiche": "SOG-0915",
+   "app": "pilote",
+   "question": "Carburant › route : avec les volumes de route libre, le moteur dit qu’une route Paris → Nice au FL220 enfreint deux règles. AeroDB peut-il lire le CODE de ces deux règles sur ton poste, pour savoir si c’est vrai ou si une règle est mal lue ?",
+   "context": "Mesuré sur ta base, en lecture seule, avec seulement des comptes : avec ce changement, 1 863 règles de plus sont décidées. Une seule demande sur 24, Paris → Nice au FL220, devient « fautive » : la meilleure route enfreint 2 règles. Sans leurs codes, on ne sait pas si c’est une vraie infraction ou une erreur de lecture (par exemple une cellule ouverte sous son plancher). Rien n’est écrit dans ta base ; aucun point de ta route n’entre dans le dépôt.",
+   "options": [
+    "Oui, les deux codes seulement (recommandé)",
+    "Non, cherchez autrement"
+   ],
+   "since": "2026-12-11",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
