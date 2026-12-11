@@ -2150,8 +2150,8 @@ export const TX = {
     none: ['Cartes gardées par le lanceur : aucune · plafond {m}', 'Charts kept by the launcher: none · ceiling {m}',
       'Vom Starter gehaltene Karten: keine · Obergrenze {m}', 'Cartas guardadas por el lanzador: ninguna · límite {m}'
     ],
-    card1: ['{n} carte', '{n} chart', '{n} Karte', '{n} carta'],
-    cards: ['{n} cartes', '{n} charts', '{n} Karten', '{n} cartas'],
+    card1: ['{n} carte', '{n} chart', '{n} Karte', '{n} carta'],
+    cards: ['{n} cartes', '{n} charts', '{n} Karten', '{n} cartas'],
     clear: ['Vider…', 'Clear…', 'Leeren…', 'Vaciar…'],
     clearName: ['Vider les cartes gardées…', 'Clear the kept charts…', 'Die gehaltenen Karten leeren…', 'Vaciar las cartas guardadas…'],
     ask: ['Vider les {n} gardées ({s}) ? Chacune sera téléchargée de nouveau à sa prochaine ouverture.',

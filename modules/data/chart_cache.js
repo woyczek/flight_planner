@@ -76,18 +76,20 @@ export function renderCache() {
   if (fresh.outerHTML !== el.outerHTML) el.replaceWith(fresh);
 }
 
-/** Une taille : en Mio entiers dès 1 Mio (le plafond se règle en Mio : « 212 Mio sur 500 Mio »), sinon l'écriture ordinaire des tailles du module. */
+/** Une taille : en Mio entiers dès 1 Mio (le plafond se règle en Mio : « 212 sur 500 Mio »), sinon l'écriture ordinaire des tailles du module. */
 /** Un nombre entier à la façon de la langue (« 4 096 » : espace fine en français ; « 4,096 » ; « 4.096 »). */
 const num = n => n.toLocaleString(lang());
-const size = n => n >= MIB ? `${Math.round(n / MIB)} ${tt(TX.chartCache.unit)}` : M.fmtBytes(n, lang());
+// un nombre ne se sépare jamais de son nom (l'ergonome, 11 déc. 2026) : espace insécable entre le nombre et l'unité
+const size = n => n >= MIB ? `${Math.round(n / MIB)} ${tt(TX.chartCache.unit)}` : M.fmtBytes(n, lang());
 
-/** La phrase de la ligne : « Cartes gardées par le lanceur : 212 Mo sur 500 Mo · 340 cartes » (ou « … : aucune. »). */
+/** La phrase de la ligne : « Cartes gardées par le lanceur : 212 sur 500 Mio · 340 cartes » (ou « … : aucune. »). */
 function lineText(sp) {
   const l = lang();
   return sp.count === 0 ? tt(TX.chartCache.none, {
     m: size(sp.mio * MIB)
   }) : tt(TX.chartCache.line, {
-    u: size(sp.bytes),
+    u: sp.bytes >= MIB ? String(Math.round(sp.bytes / MIB)) : size(sp
+      .bytes), // l'unité n'apparaît qu'une fois : « 212 sur 500 Mio » (en Mio de part et d'autre)
     m: size(sp.mio * MIB),
     n: tt(plural(l, sp.count, [TX.chartCache.card1, TX.chartCache.cards]), {
       n: sp.count
