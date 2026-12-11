@@ -376,3 +376,9 @@
   in, « Activer le Centre… »; the Centre activated (`cpcoAccess:v1`, as in the user's browser), the editor is drawn and not covered,
   without a JavaScript error. It is red when the line leaves the screen, when a script of the page throws and when the Centre no longer
   opens. Coverage of block 4: « non repris, gardé en l'état (missions solo) ».
+  - **Corrected on 11 Dec 2026** (Q-0371): the user's sentence above spoke of **the mission workshop of the V3** (Compagnie › Missions:
+    « Créer une mission », « Atelier », « Dupliquer »; SOG-0287), not of this V2 page. Asked « which one », they answered « L'atelier
+    de missions de la V3 » (10 Dec, 17:44 Z). So: the V3 workshop is the one kept as it is for now (it serves the solo missions); the V2
+    editor of the Centre is not taken into the beta 1 by Q-0360 (« Aucun des deux ») and stays as it is, nothing removed. Case N306
+    is kept: it protects the door of the V2 page as long as the page exists. Coverage of block 4: `blocs.sia.atelier_v3` « gardé en
+    l'état pour le moment (il sert aux missions solo) », `blocs.sia.editeur_v2` « non repris pour la beta 1 ».
