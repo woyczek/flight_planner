@@ -74,6 +74,11 @@ export function crLine(m, path = '') {
   };
 }
 
+/** SOG-0921 : le chemin d'un compte rendu publié qu'une ligne peut ouvrir (cr/reports/…/<nom>.json, sans « .. »), '' sinon. */
+export function crPath(p) {
+  return typeof p === 'string' && p.length <= 200 && /^cr\/reports\/(?:[\w-]+\/)*[\w.-]+\.json$/.test(p) && !p.includes('..') ? p : '';
+}
+
 /** Les lignes par mission, la plus récente d'abord (date, puis numéro de vol), une ligne par chemin. */
 export function linesByMission(lines) {
   const out = new Map(),
@@ -231,7 +236,11 @@ export function suiviHtml(s, r, h) {
   const { TX, esc, day } = h;
   const fo = followOf(s, r),
     canWrite = !!minePath(s.ctx.identity?.trigram, r.id),
-    line = l => `<li data-cr>${esc([l.crId ? `CR ${l.crId.slice(2)}` : s.tt(TX.svNoNumber), l.date ? day(l.date) : '', l.by].filter(Boolean).join(' · '))}</li>`,
+    // SOG-0921 : une ligne ouvre CE compte rendu (module.js « svcr » : la passation de Mes vols) ; un chemin hors forme reste du texte
+    line = l => {
+      const t = esc([l.crId ? `CR ${l.crId.slice(2)}` : s.tt(TX.svNoNumber), l.date ? day(l.date) : '', l.by].filter(Boolean).join(' · '));
+      return `<li data-cr>${crPath(l.path) ? `<button type="button" class="f-linkbtn" data-do="svcr" data-path="${esc(l.path)}">${t}</button>` : t}</li>`;
+    },
     state = fo.flown ? '' : fo.v2FlownAt ? `<p data-svstate="v2">${esc(s.tt(TX.flownOn, { d: day(fo.v2FlownAt) }))} <span class="f-muted">· ${esc(s.tt(TX.svByV2NoCr))}</span></p>` :
     `<p data-svstate="none">${esc(s.tt(fo.lines.length ? TX.svNotFlownMe : TX.svNotFlown))}</p>`,
     lines = fo.lines.length ? `<ul class="ms-lines" data-crlines>${fo.lines.slice(0, 60).map(line).join('')}</ul>` : '',

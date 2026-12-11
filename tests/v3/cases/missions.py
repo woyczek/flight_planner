@@ -18456,7 +18456,9 @@ def n308(c):
     c.shot(f'N308_fiche_vols_{c.width}.png')
     sv_detail(c)
     c.eq(sv_lines(c), ['CR X-003B-3 · 23/10/2026 · ABC', 'CR X-003B-1 · 21/10/2026 · ABC'], 'my two reports, newest first', what='lines')
-    c.eq(c.count(f'{SV} a'), 0, 'the lines are plain text, no link (SOG-0921 will add it)', what='no link')
+    c.eq(c.js(f"[...document.querySelectorAll('{SV} [data-crlines] li')].map(l => l.querySelector('[data-do=svcr]')?.dataset.path || '')"),
+         ['cr/reports/2026/CRX-003B-3.json', 'cr/reports/2026/CRX-003B-1.json'], 'each line opens its own report (SOG-0921)',
+         what='links')
     c.shot(f'N308_suivi_vols_{c.width}.png')
     sv_back(c)
     sv_open(c, 'X-003C')
@@ -18612,4 +18614,22 @@ def n311(c):
     c.ok('cancelled' in (c.js(_TEXT_OF, 'missions/mission_registry.yaml') or ''), '', 'the registry of the V2 keeps its status')
     sv_back(c)
     c.eq(c.count(f'{M} [data-list] [data-id="X-002A"] [data-abandoned]'), 0, 'no longer dropped for me', what='list after')
+    c.check_errors()
+
+
+@case('N312', 'Missions › Suivi: a report line opens THAT report in Compte rendu (the hand-over of Mes vols, from « missions »)',
+      'N', tags=('missions', 'report'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0921 (the ergonomist, 11 Dec 2026): the lines of the Suivi are links; the gesture writes pilot/handoff.json '
+           '{ to: report, from: missions, open: <path of cr/reports/> } on this device only, as « Ouvrir le CR » of Mes vols does, and '
+           'opens Compte rendu (application Pilote), which reopens that report — the older one when the older line is tapped')
+def n312(c):
+    sv_mount(c, [report(1, 'X-003B', 'ABC'), report(3, 'X-003B', 'ABC')])
+    sv_open(c, 'X-003B')
+    sv_detail(c)
+    c.tap(f'{SV} [data-do="svcr"][data-path="cr/reports/2026/CRX-003B-1.json"]')
+    c.until("location.search.includes('app=pilot') && location.hash.startsWith('#report')", timeout=15000, what='Compte rendu opens')
+    head = '[data-module="report"] .rp-head'
+    c.until(f"(document.querySelector('{head}')?.textContent || '').includes('CRX-003B-1')", timeout=15000, what='the report reopened')
+    c.ok('CRX-003B-3' not in (c.text(head) or ''), c.text(head), 'the line tapped, not the newest report')
+    c.eq(c.doc('pilot/handoff.json'), None, 'the hand-over is taken by Compte rendu, then removed', what='hand-over')
     c.check_errors()

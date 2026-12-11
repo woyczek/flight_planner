@@ -1947,6 +1947,14 @@ function onClick(s, e) {
       return s.open?.row && svSave(s, s.open.row.id, {
         abandonedAt: ''
       }, true);
+    case 'svcr': {
+      // SOG-0921 : ce compte rendu, ouvert dans Compte rendu (application Pilote) par la passation de Mes vols (flightlog « open » ;
+      // report takeHandoff) : sur cet appareil seul, reprise puis effacée par report
+      const p = FL.crPath(b.dataset.path);
+      if (!p) return;
+      return Promise.resolve(s.ctx.data.put('pilot/handoff.json', { to: 'report', from: 'missions', at: new Date().toISOString(), open: p },
+        { policy: 'cache' })).then(() => { location.href = '?app=pilot#report'; }, e => S === s && s.ctx.notify(String(e?.message || e).slice(0, 120), 'err'));
+    }
     case 'sv2take': {
       // les notes de la V2 ajoutées à mes notes (jamais fondues en silence : le geste du pilote)
       const id = s.open?.row?.id,

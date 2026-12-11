@@ -127,8 +127,9 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
 - **Pure part**: `follow.js` (no page, no storage). Three untrusted sources: the published reports (`cr/reports/`), MY follow-up
   (`pilot/<TRI>/suivi/<ID>.json`), the V2's follow-up (`missions/<folder>/suivi.yaml`, and its copy in the registry row).
 - **The reports**: the mission of a report is the mission part of its number (`metadata.missionId`, « CRX-003B-1 »), else
-  `metadata.missionNumber`. Every pilot's report is listed in the Suivi, newest first, one plain-text line « CR X-003B-2 · 23/10/2026 ·
-  ABC » (no link before SOG-0921; a report without a trigram keeps its line without a name). « Volée le » counts MY reports only (a
+  `metadata.missionNumber`. Every pilot's report is listed in the Suivi, newest first, one line « CR X-003B-2 · 23/10/2026 ·
+  ABC » that opens THAT report in Compte rendu (SOG-0921: `pilot/handoff.json` `{ to: 'report', from: 'missions', open:
+  <path> }` on this device only, the hand-over of Mes vols « Ouvrir le CR », then `?app=pilot#report`; case N312; a report without a trigram keeps its line without a name). « Volée le » counts MY reports only (a
   report without a valid trigram counts for nobody): the last date and how many (« · 2 vols ») on the sheet and the Registry row; a mission only another pilot
   flew stays « pas volée » for me and the draw keeps it (the ergonomist, 11 Dec). Cases N307, N308.
 - **Mine**: « Mes notes » (one line, 500 signs) and the drop (« Abandonner cette mission », a day; « Reprendre » takes it back) live
