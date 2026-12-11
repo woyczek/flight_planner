@@ -31,6 +31,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import net_relay  # noqa: E402
 import outbound  # noqa: E402
+import safe_json  # noqa: E402
 
 REPO = 'vatsimnetwork/vatspy-data-project'
 REPO_URL = f'https://github.com/{REPO}'
@@ -162,18 +163,17 @@ def _ring(points, count):
     return out
 
 
-def _no_constant(name):
-    raise ValueError(name)
-
-
 def parse_boundaries(raw):
     """Boundaries.geojson (bytes) -> [{ id, oceanic, polygons: [[outer, hole, …], …] }] in the order of the file, or Refused. The shape is judged, never the Content-Type."""
     if not isinstance(raw, (bytes, bytearray)) or len(raw) > CAP:
         raise Refused('too-large')
     try:
-        doc = json.loads(bytes(raw).decode('utf-8-sig'), parse_constant=_no_constant)
-    except (ValueError, RecursionError):
-        raise Refused('shape', 'not JSON')
+        text = bytes(raw).decode('utf-8-sig')
+    except UnicodeDecodeError:
+        raise Refused('encoding', 'not UTF-8')
+    doc, why = safe_json.loads_strict(text, CAP, depth=16)      # the one strict reader: a repeated key, NaN, 1e999, a nesting that would drop `json`
+    if why:
+        raise Refused('too-large' if why == 'too-large' else 'shape', why)
     if not isinstance(doc, dict) or doc.get('type') != 'FeatureCollection' or not isinstance(doc.get('features'), list):
         raise Refused('shape', 'not a FeatureCollection')
     if len(doc['features']) > MAX_FEATURES:
@@ -352,11 +352,7 @@ def read_bounded(path, cap=CAP):
 
 def load_state(data):
     """read.json of the workstation (hostile too): { sha, readAt, triedAt } or {}."""
-    raw = read_bounded(os.path.join(data, *LOCAL, STATE_NAME), MAX_STATE)
-    try:
-        doc = json.loads(raw.decode('utf-8')) if raw else None
-    except (ValueError, UnicodeDecodeError):
-        doc = None
+    doc, _why = safe_json.read(os.path.join(data, *LOCAL, STATE_NAME), MAX_STATE)
     if not isinstance(doc, dict):
         return {}
     ok = {}
@@ -415,11 +411,7 @@ def read(data, now=None, opener=None, fresh=None):
 
 def published_sha(data):
     """The commit of the derivative now published (None if none or unreadable)."""
-    raw = read_bounded(os.path.join(data, *PUBLISHED, 'NOTICE.json'), MAX_STATE)
-    try:
-        doc = json.loads(raw.decode('utf-8')) if raw else None
-    except (ValueError, UnicodeDecodeError):
-        return None
+    doc, _why = safe_json.read(os.path.join(data, *PUBLISHED, 'NOTICE.json'), MAX_STATE)
     sha = doc.get('commit') if isinstance(doc, dict) else None
     return sha if isinstance(sha, str) and SHA.fullmatch(sha) else None
 
