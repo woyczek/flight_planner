@@ -732,7 +732,7 @@ def parity(args, data, rad_file, fra_file):
     args = check_parity(args)
     engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
     try:
-        nav, _rad = context(args, data)
+        nav, _rad = context({}, data)      # SANS la date : elle n'est que la clé du contexte gardé, une parité à une autre date que celle du vol ne doit pas évincer le contexte chaud du pilote (MAX_CONTEXTS = 2)
         table = level_rule.load(nav.data_dir / 'route' / 'levels_fr.json')
         return dict(ok=True, **level_rule.parity(args['adep'], args['adest'], args['fl'], nav.ads, table))
     finally:
