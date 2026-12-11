@@ -117,8 +117,8 @@ def _folder(data, create=False):
         path = base
         for part in FOLDER:
             path = os.path.join(path, part)
-            if os.path.islink(path):
-                raise OSError('a link in the way of the folder')
+            if os.path.islink(path) or (os.path.lexists(path) and os.path.commonpath([os.path.realpath(path), base]) != base):
+                raise OSError('a link or a junction in the way of the folder')      # islink does not see a Windows junction: the realpath of EACH level is checked before the next mkdir
             if not os.path.isdir(path):
                 if not create:
                     raise OSError('no folder')
