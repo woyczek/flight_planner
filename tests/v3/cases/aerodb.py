@@ -29881,6 +29881,67 @@ def k1621(c):
             if r.returncode == 0:
                 sp = VB.run_space(None, {}, {'data': str(Path(td) / 'data')})
                 c.eq(sp['local']['bytes'], 10, 'base/space does not follow a junction (5 000 bytes outside the folder are not counted)', what='junction')
+@case('K1625', "SOG-0909 (ii), the index: a build of Procédures that finds NO index of the VAC atlas in the cache of its cycle takes it from the eAIP package left in the launcher's folders (the member names of the atlas only, zero network, nothing else copied) before it reads the aerodromes, so « Construire » without « Télécharger » before puts the VAC of the aerodromes the atlas covers — and says « atlas absent » only when no package of THAT cycle holds one",
+      'K', tags=('procedure-readers',), static=True,
+      rule="The ergonomist (10 Dec 2026, SOG-0909 (ii); the relay, 11 Dec: « l'index de l'atlas est lu quand l'atlas ou le paquet est sur le poste de construction. Pas de HEAD par terrain : la construction reste sans réseau »). The package of the case is invented (an atlas of one aerodrome)")
+def k1625(c):
+    import importlib
+    import json
+    import tempfile
+    from pathlib import Path
+    P, fx, rows = _eaip(c)
+    S, R, RJ = importlib.import_module('proc_sia'), importlib.import_module('regen.proc'), importlib.import_module('regen_jobs')
+    files = [n + '.pdf' for n in _eaip_names(c, 'LFPO', 'AD_2_LFPO_DATA_*')]
+    CY = '2026-11-26'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        dl = Path(td) / 'Downloads'
+        dl.mkdir()
+        _eaipl_package(dl, 'zip', cycle=CY)                      # the atlas of the disc holds AD-2.LFZK.pdf only
+        data = Path(td) / 'data'
+        cache = data / 'local' / 'eaip' / CY
+        cache.mkdir(parents=True)
+        (cache / 'FR-AD-2.LFZK-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+        kept, kept_cycle = S.read_aerodrome, R._cycle
+        seen = []
+
+        def build_one(eaip, icao, cache, resolve=None, say=print, **k):
+            seen.append(S.vac_local(cache, icao))
+            return P.build_aerodrome('LFPO', files, lambda n: rows(n.replace('.pdf', '')), 'https://example.org/AIRAC-' + CY, CY, resolve, 'https://example.org/vac.pdf' if seen[-1] else None, None)
+        S.read_aerodrome = build_one
+        R._cycle = lambda d: CY
+        try:
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict, 'downloads': lambda: [str(dl)]}
+            c.eq((cache / S.VAC_INDEX).is_file(), False, 'before the build: no index of the atlas in the cache of the cycle (nobody took the package)', what='before')
+            job = RJ.Job('proc', 'build', {})
+            r = R.states_build(job, {'states': ['LF']}, ctx)
+            doc = json.loads((cache / S.VAC_INDEX).read_text(encoding='utf-8')) if (cache / S.VAC_INDEX).is_file() else None
+            c.eq(doc, {'schema': 1, 'cycle': CY, 'icaos': ['LFZK']}, 'the build took the index of the atlas of the package (the names of the atlas, the cycle of the package) into the cache of ITS cycle', what='index')
+            c.ok(any('atlas VAC' in l and 'index' in l for l in job.data['log']), job.data['log'][-5:], 'and said it in the journal, in one line', what='journal')
+            c.ok(not [f for f in cache.iterdir() if f.name not in (S.VAC_INDEX, 'FR-AD-2.LFZK-fr-FR.html')], sorted(f.name for f in cache.iterdir()), 'nothing else was copied: the build reads the cache, the index is the only file it adds', what='nothing else')
+            # an atlas of ANOTHER cycle is not taken: the index belongs to the cycle of the package
+            (cache / S.VAC_INDEX).unlink()
+            R._cycle = lambda d: '2026-12-24'
+            other = data / 'local' / 'eaip' / '2026-12-24'
+            other.mkdir()
+            (other / 'FR-AD-2.LFZK-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+            job2 = RJ.Job('proc', 'build', {})
+            r2 = R.states_build(job2, {'states': ['LF']}, ctx)
+            c.eq([(other / S.VAC_INDEX).is_file(), (cache / S.VAC_INDEX).is_file(), r2.get('noVac')], [False, False, {'LF': {'cycle': '2026-12-24', 'aerodromes': 1}}], 'a build of the cycle 2026-12-24 with only the package of 2026-11-26: no index is put under it, and the absence is still said', what='other cycle')
+            # no package in the folders: as before
+            R._cycle = lambda d: CY
+            empty = Path(td) / 'Empty'
+            empty.mkdir()
+            ctx2 = dict(ctx, downloads=lambda: [str(empty)])
+            r3 = R.states_build(RJ.Job('proc', 'build', {}), {'states': ['LF']}, ctx2)
+            c.eq([(cache / S.VAC_INDEX).is_file(), r3.get('noVac')], [False, {'LF': {'cycle': CY, 'aerodromes': 1}}], 'no package in the folders of the launcher: no index, the absence said, as before', what='no package')
+            # a damaged zip is not an error of the build: the absence is said
+            (empty / 'bad.zip').write_bytes(b'PK' + bytes([3, 4]) + b' not a zip')
+            r4 = R.states_build(RJ.Job('proc', 'build', {}), {'states': ['LF']}, ctx2)
+            c.eq(r4.get('built'), {'LF': 1}, 'a damaged zip beside: the build goes on', what='damaged')
+        finally:
+            S.read_aerodrome, R._cycle = kept, kept_cycle
+
+
 @case('K1586', "SOG-0855, hardening of the assembler (run under node on frame/aerodb/chart_pages.js): the answer of `base/charts { action: 'circuits' }` carries the TRUE epoch of the read (`epoch`, a whole number 1 to 99; missing, zero, text, 100: the whole answer refused), "
       "the runways read on the VAC are cross-checked with those of the base, ASYMMETRICALLY (a runway of the base with no row: `unread` / `piste-non-trouvee`; a runway read and unknown to the base: doubt only when the base holds the OFFICIAL list, else served with its hand and the stamp `check: non-recoupee`), every doubt of the reading says a closed reason "
       "(plusieurs-candidats, detecteur-en-echec, page-illisible), and `absent` is NEVER served, whatever the epoch (a reading of epoch 1 or 8 with no row is « not read », never « nothing published »)",

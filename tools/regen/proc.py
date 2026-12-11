@@ -116,6 +116,26 @@ def _take_package(job, data, ctx, calendar, icaos=None, notes=None):
             notes['crowded'] = eaip_fr_package.crowded()      # [{ folder, n }]
 
 
+def _take_vac_index(job, data, ctx, calendar, cycle, state):
+    """SOG-0909 (ii): a build without the index of the VAC atlas in the cache of its cycle takes it from the eAIP package left in a folder of the launcher (`eaip_fr_package.take_vac_index`: the member names of the atlas,
+    zero network, nothing else copied); never an error of the build (a package that does not read is left to the absence, which the build says)."""
+    import eaip_fr_package
+    import proc_sia
+    if os.path.isfile(os.path.join(data, 'local', 'eaip', cycle, proc_sia.VAC_INDEX)):
+        return None
+    dirs = list((ctx.get('downloads') or (lambda: []))())
+    if not dirs:
+        return None
+    try:
+        took = eaip_fr_package.take_vac_index(data, dirs, calendar, cycle)
+    except (OSError, ValueError) as e:
+        job.log(f'{state}: atlas VAC du paquet eAIP non lu : {str(e)[:60] if isinstance(e, ValueError) else type(e).__name__}')
+        return None
+    if took:
+        job.log(f"{state}: index de l'atlas VAC pris du paquet eAIP {took['name']} (cycle {took['cycle']}) : {took['vac']} terrain(s)")
+    return took
+
+
 def _explain_eaip(env, e):
     """Les erreurs de l'eAIP du SIA dites à l'utilisateur (404 : le dossier du cycle n'est pas encore publié)."""
     if isinstance(e, urllib.error.HTTPError):
@@ -743,6 +763,7 @@ def states_build(job, args, ctx):
                 if at != cycle:
                     job.log(f'{s}: cycle {at} lu du disque (le cycle en vigueur est le {cycle})')
                 notes = {}
+                _take_vac_index(job, data, ctx, cycle, at, s)      # SOG-0909 (ii): the atlas of the package on this workstation, before the aerodromes are read
                 n_ok = _build_eaip(job, view, s, data, at, os.path.join(data, 'proc', at), notes)
                 built[s] = n_ok
                 cycles[s] = at
