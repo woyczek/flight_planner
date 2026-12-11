@@ -3123,11 +3123,14 @@ def i89(c):
         c.eq(shape(play(plain(100), {'Content-Encoding': e})), enc, f'the encoding « {e} » is refused: 502 encoding', what=f'encoding {e}')
     c.eq(shape(play(plain(100), {'Content-Encoding': 'identity'}))[:2], (200, None), 'identity is accepted', what='identity')
     c.eq(shape(play(gz(b'{"a":1}'), {'Content-Encoding': 'GZIP '}))[:4], (200, None, None, 7), 'gzip is read whatever its case or its spaces', what='case')
-    # 3. the error path: the same cap, the same decompression
-    c.eq(shape(play(gz(b'\0' * (60 * MIB)), {'Content-Encoding': 'gzip'}, error=500)), (413, 'toobig', None, 0, False), 'the body of an ERROR answer follows the same cap: a bomb in a 500 is a 413 toobig', what='error bomb')
+    # 3. the error path: the same cap, the same decompression, but the REAL status stays (a 429 is not a broken stream): 413 and 502 are for the answers that had to succeed
+    keep = lambda r: (r[0], r[1].get('X-SOG-Reason'), r[1].get('X-SOG-Big'), len(r[2]), 'X-SOG-Cap' in r[1], 'X-SOG-Offline' in r[1])
+    c.eq(keep(play(gz(b'\0' * (60 * MIB)), {'Content-Encoding': 'gzip'}, error=500)), (500, 'http-500', None, 0, False, False), 'a bomb in a 500 stays a 500 http-500 with an empty body (not a 413)', what='error bomb')
+    c.eq(keep(play(plain(13 * MIB), {}, error=404)), (404, 'http-404', None, 0, False, False), 'a 404 of 13 MiB stays a 404 http-404 with an empty body (not a 413)', what='error 13 MiB')
+    c.eq(keep(play(gz(plain(100000), cut=30), {'Content-Encoding': 'gzip'}, error=429)), (429, 'http-429', None, 0, False, False), 'a 429 in a cut gzip stays a 429 http-429 (the page waits, it does not say « broken »)', what='error 429 cut')
+    c.eq(keep(play(plain(100), {'Content-Encoding': 'br'}, error=404)), (404, 'http-404', None, 0, False, False), 'a 404 in br stays a 404 http-404 (not a 502 encoding)', what='error br')
     e = play(gz(b'{"error":"x"}'), {'Content-Encoding': 'gzip', 'Content-Type': 'application/json'}, error=500)
     c.eq((e[0], e[1].get('X-SOG-Reason'), e[2]), (500, 'http-500', b'{"error":"x"}'), 'a small gzip error body is decompressed, its status and its reason kept', what='error gzip')
-    c.eq(shape(play(plain(100), {'Content-Encoding': 'br'}, error=500)), enc, 'an unknown encoding on the error path: 502 encoding', what='error encoding')
     # 4. the journal: host, status, bytes received, bytes decompressed, duration; never the address, the query, a header or a key
     lines = g9[3]
     ok(len(lines) == 1 and 'api.vatsim.net' in lines[0] and '200' in lines[0] and str(9 * MIB) in lines[0], 'one console line per answer: host, status, bytes decompressed (and received)', what='journal')

@@ -1046,7 +1046,7 @@ launcher can serve that device over the local network, so the device works as th
   The cap is counted twice, on the bytes read and on the bytes after decompression: the launcher asks for gzip (alone: no field
   of the page sets it), decompresses by pieces under the same cap, and refuses with 502 `X-SOG-Reason: encoding` any other
   encoding, an unfinished stream, bytes after its end or a second member. The size of each answer (host, status, bytes read,
-  bytes decompressed, duration; never the address) goes to the launcher's console. The error path follows the same rules.
+  bytes decompressed, duration; never the address) goes to the launcher's console. The error path follows the same cap and decompression, but an error answer keeps its real status (`X-SOG-Reason: http-<code>`, empty body when its body is too big or badly encoded): 413 and 502 are for the answers that had to succeed.
 - **`GET /__setup/status`** is the detection only, the same shape everywhere (29 Oct 2026): `{ server, data, dataGit, host
   (the computer's name), lan (the request came from the local network), lnm (Little Navmap database kinds; [] for a paired
   device) }`. `FrameData.launcher.detect()` returns it. The workstation's own settings (installation path, git, the data
