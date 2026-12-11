@@ -253,14 +253,22 @@ def _vac_prefix(base):
     return (disc + '/' if disc else '') + VAC_DIR
 
 
+def _put(tmp, body):
+    """The temporary file, FRESH ('xb': a file that exists is an error, never followed); the case of the interrupted copy replaces it."""
+    with open(tmp, 'xb') as f:
+        f.write(body)
+
+
 def _write(path, body):
     """Written under a temporary name, renamed when complete: an interrupted copy never leaves a half file under a final name."""
     tmp = path.with_name(path.name + '.part')
     try:
-        tmp.write_bytes(body)
+        if os.path.lexists(tmp):
+            tmp.unlink()      # a file or a link planted under that name (the cache may hold hostile files, K1626): removed, never followed
+        _put(tmp, body)
         tmp.replace(path)
     finally:
-        if tmp.exists():
+        if os.path.lexists(tmp):
             tmp.unlink()
 
 
