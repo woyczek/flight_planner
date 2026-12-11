@@ -1471,3 +1471,61 @@ def g28(c):
         c.ok(got != '2031-01-02', got, f'the forged « open » {bad} is not reopened (red before: its date shown)')
         c.eq(c.doc('pilot/handoff.json'), None, 'the hand-over erased all the same', what='handoff erased')
     c.check_errors()
+
+
+# the verdict (SOG-0894 landing.1): invented flights and touches, one per form
+def _vd_csv():
+    from datetime import datetime
+    H = 'Timestamp,Aircraft,Class,Score,Rating,TouchdownFPM,PeakG,FloatSeconds,NoseRateDegSec,Flare,PitchDeg,BankDeg,GroundspeedKts,Source,EstimatedFields'
+
+    def row(iso, fpm, flare):
+        loc = datetime.fromisoformat(iso.replace('Z', '+00:00')).astimezone().strftime('%Y-%m-%d %H:%M:%S')
+        return ','.join(str(x) for x in (loc, 'C172', 'GA', 80, 'GOOD', -fpm, 1.3, 2.5, 3.1, flare, 3, 1, 64, 'CSV+LOG', ''))
+    return chr(10).join([H, row('2026-11-14T10:31:00Z', 320, 'Good flare'), row('2026-11-14T10:38:00Z', 260, 'Good flare'),
+                         row('2026-11-14T10:59:00Z', 150, 'Good flare but late'),
+                         row('2026-11-15T10:40:00Z', 480, 'Poor flare late aggressive'),
+                         row('2026-11-16T10:40:00Z', 90, '')])
+
+
+@case('G29', 'Mes vols, SOG-0894 landing.1: the verdict first, the figures after — one line in bold above the sentence of figures, the '
+      'class of the touch judged (the five rate classes of the V2, the same construction from the softest to the hardest) then the flare '
+      'when the source measured it; « Complet : … » in an exercise; no verdict without a touch found', 'G', tags=('flightlog',),
+      designs=('standard',), screens=True,
+      rule='SOG-0894 landing.1 (the ergonomist, 11 Dec: « franc mais sobre », « Très doux » not « Butter », no « Verdict : », nothing about '
+      'the runway); thresholds of the V2 (Landing Rate for Lua, sourceLandingRating); invented reports, landing file and values')
+def g29(c):
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    fuel = dict(_DB_MEASURED, startUtc='2026-11-17T09:12:00Z', endUtc='2026-11-17T11:05:00Z')
+    c.open('flightlog', docs=[['cr/reports/2026/2026-11-14_XQZ131.json', _db_report('2026-11-14', 'XQZ131', cs='XQZ131'), 'document'],
+                              ['cr/reports/2026/2026-11-15_XQZ132.json', _db_report('2026-11-15', 'XQZ132', cs='XQZ132'), 'document'],
+                              ['cr/reports/2026/2026-11-16_XQZ133.json', _db_report('2026-11-16', 'XQZ133', cs='XQZ133'), 'document'],
+                              ['cr/reports/2026/2026-11-17_XQZ134.json', _db_report('2026-11-17', 'XQZ134', fuel, cs='XQZ134'), 'document']])
+    c.js(f"() => {{ const s = document.querySelector('{_FL} select[data-k=days]'); s.value = '0'; s.dispatchEvent(new Event('change', {{bubbles: true}})) }}")
+    c.until(f"!!document.querySelector('{_FL} input[data-landfile]')", timeout=5000, what='the landing file chosen by hand')
+    c.page.set_input_files(f'{_FL} input[data-landfile]', files=[{'name': 'landings.csv', 'mimeType': 'text/csv',
+                                                                   'buffer': _vd_csv().encode('utf-8')}])
+    want = {'XQZ131': 'Complet : atterrissage doux. Bon arrondi, mais tardif.',
+            'XQZ132': 'Atterrissage dur. Arrondi médiocre et tardif, agressif.',
+            'XQZ133': 'Atterrissage très doux.'}
+    for cs, text in want.items():
+        _db_open_row(c, cs)
+        c.until(f"!!document.querySelector('{_FL} [data-do=debrief]')", timeout=5000, what=f'« Débriefing du vol » of {cs}')
+        c.tap(f'{_FL} [data-do=debrief]')
+        c.until(f"!!document.querySelector('{_FL} [data-dbconcl]')", timeout=5000, what=f'the debriefing of {cs}')
+        c.until(f"!!document.querySelector('{_FL} [data-dbverdict]')", timeout=3000, what=f'the verdict of {cs} (red before: none)')
+        c.eq(norm(c.text(f'{_FL} [data-dbverdict]')), norm(text), f'the verdict of {cs}', what=f'verdict {cs}')
+        c.eq(c.js(f"() => !!(document.querySelector('{_FL} [data-dbverdict]').compareDocumentPosition(document.querySelector('{_FL} [data-dbconcl]')) & 4)"),
+             True, 'the verdict first, the figures after', what=f'order {cs}')
+        c.eq(c.count(f'{_FL} [data-dbverdict] b'), 1, 'one line in bold', what=f'bold {cs}')
+        if cs == 'XQZ131':
+            c.js(f"() => document.querySelector('{_FL} [data-debrief]').scrollIntoView()")
+            c.shot(f'G29_{c.design}_390_{c.lang}_verdict.png')
+        c.tap(f'{_FL} [data-do=dbback]')
+        c.until(f"!document.querySelector('{_FL} [data-debrief]')", timeout=3000, what='the list again')
+    # no touch found: no verdict, the card « Atterrissage non retrouvé » alone
+    _db_open_row(c, 'XQZ134')
+    c.tap(f'{_FL} [data-do=debrief]')
+    c.until(f"!!document.querySelector('{_FL} [data-dbland] .fl-dbnone')", timeout=5000, what='the debriefing without a touch')
+    c.eq(c.count(f'{_FL} [data-dbverdict]'), 0, 'no touch found: no verdict', what='no verdict')
+    c.eq(c.js("() => document.documentElement.scrollWidth > innerWidth"), False, 'no horizontal scroll at 390', what='width')
+    c.check_errors()

@@ -334,6 +334,7 @@ const STYLE = `
 [data-module="flightlog"] .fl-db h2{margin:0 0 6px}
 [data-module="flightlog"] .fl-dbhead b{font-size:var(--sog-size-l,17px)}
 [data-module="flightlog"] .fl-dbhead p{margin:2px 0}
+[data-module="flightlog"] .fl-dbverdict{font-size:var(--sog-size-l,17px)}
 [data-module="flightlog"] .fl-dbback,[data-module="flightlog"] .fl-dblink{min-height:var(--sog-touch)}
 [data-module="flightlog"] .fl-dblink{border:0;background:none;padding:0;color:var(--sog-accent);text-decoration:underline;text-align:left}
 [data-module="flightlog"] .fl-dbcurve{display:block;width:100%;height:64px;margin:0 0 4px;color:var(--sog-accent)}
