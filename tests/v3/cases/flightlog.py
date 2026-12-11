@@ -1304,7 +1304,7 @@ _DB_W = {'entry': 'Débriefing du vol', 'title': 'Exercice : 4 touchers et un co
          'concl': '4 touchers puis un complet : de 320 à 150 ft/min. Votre médiane sur C172 : 240 ft/min (5 touchers).',
          'kg': '34,5 kg', 'cruise': '2 300 tr/min · 6 000 ft · 19,7 kg/h', 'flare': 'Bon arrondi, mais tardif',
          'partial': 'au moins 34,5 kg — mesures de carburant incomplètes : 3 min sans débit connu',
-         'how': 'Touchers et carburant retrouvés par l’heure et l’aéronef.', 'cr': 'Compte rendu XQZ123 du 14/11/2026',
+         'how': 'Touchers et carburant retrouvés par l’heure et l’aéronef.', 'howFuel': 'Carburant retrouvé par l’heure et l’aéronef.', 'cr': 'Compte rendu XQZ123 du 14/11/2026',
          'noTouch': 'Atterrissage non retrouvé pour ce vol'}
 _FL = '[data-module=flightlog]'
 
@@ -1358,6 +1358,7 @@ def g26(c):
     c.eq(norm(c.text(f'{_FL} [data-dbkg]')), norm(_DB_W['kg']), 'the fuel the report kept, the one form', what='kg')
     c.ok(norm(_DB_W['cruise']) in norm(c.text(f'{_FL} [data-dbfuel]')), c.text(f'{_FL} [data-dbfuel]'), 'the cruise line')
     c.eq(norm(c.text(f'{_FL} [data-debrief] .fl-dblink')), norm(_DB_W['cr']), 'the link to the report', what='report')
+    c.eq(norm(c.text(f'{_FL} [data-dbhow]')), norm(_DB_W['how']), 'the footer: touches and fuel found', what='footer, both')
     c.eq(c.js(f"() => document.documentElement.scrollWidth > innerWidth"), False, 'no horizontal scroll at 390', what='width')
     c.js(f"() => document.querySelector('{_FL} [data-debrief]').scrollIntoView()")
     c.shot(f'G26_{c.design}_390_{c.lang}_debrief.png')
@@ -1370,6 +1371,8 @@ def g26(c):
     c.until(f"!!document.querySelector('{_FL} [data-dbkg]')", timeout=5000, what='the second debriefing')
     c.eq(norm(c.text(f'{_FL} [data-dbkg]')), norm(_DB_W['partial']), 'a partial fuel: « au moins », the gap in the same cell', what='partial')
     c.ok(_DB_W['noTouch'] in c.text(f'{_FL} [data-dbland]'), c.text(f'{_FL} [data-dbland]'), 'no touch at that time: said')
+    c.eq(norm(c.text(f'{_FL} [data-dbhow]')), norm(_DB_W['howFuel']),
+         'the footer names only what was found: the fuel (the ergonomist; red before: « Touchers et carburant … »)', what='footer, fuel only')
     c.shot(f'G26_{c.design}_390_{c.lang}_partial.png')
     # nothing written in the reports
     c.wait(500)
