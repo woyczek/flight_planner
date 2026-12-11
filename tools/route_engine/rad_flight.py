@@ -68,6 +68,30 @@ def run_test(kind,level,group,ctx):
         else:return None
     return out[0] if all(o==out[0] for o in out) else None
 
+IN_ATOM=re.compile(r'(?:(RFL)\s+)?(?:(ABV|BLW)\s+FL\s*(\d{2,3})|BTN\s+FL\s*(\d{2,3})\s*-\s*FL\s*(\d{2,3}))\s+IN\s+(?:([A-Z]{2})|\(\s*([A-Z]{2}(?:\s*,\s*[A-Z0-9]{2,12})*)\s*\))')      # SOG-0915 : « ABV FL155 IN EG », « RFL ABV FL105 IN (EG, EBBUWLS) », « RFL BTN FL255-FL285 IN EG » : un niveau (du profil, ou le niveau demandé) DANS un État
+
+IN_GLUE=re.compile(r'(\bIN\s+(?:[A-Z]{2}|\(\s*[A-Z]{2}(?:\s*,\s*[A-Z0-9]{2,12})*\s*\)))\s+(?=(?:VIA|ARR|DEP)\b)')      # SOG-0915 : le RAD écrit « ABV FL155 IN EG VIA AMPIT » sans « & » : la fin d'un « IN État » suivie d'un mot-clé est une conjonction
+
+STATE_ZONES={'EG':'gb'}      # SOG-0915 : l'État (préfixe de deux lettres du RAD) → la zone de la base dont les voies sont dans cet État ; une seule, par décision de l'ergonome du 12/12 (« zone gb » = EG) ; un autre État n'est PAS lu (reste à interpréter)
+
+def in_state_test(m,ctx):
+    """SOG-0915 : un niveau dans un État. Décidé VRAI seulement quand un tronçon DE VOIE (jamais un direct, une procédure, une NAT) dont la voie vient de la zone de l'État, et dont aucun bout n'est un point de limite de FIR, est dans l'État ET que le niveau est tenu (le niveau demandé pour « RFL », sinon les deux altitudes du tronçon). Tout autre cas : None. Jamais FAUX : on ne conclut pas « hors de l'État » (frontière, autre zone, zone absente ou limite inconnue)."""
+    border,legs=ctx.get('border'),ctx.get('legs')
+    if border is None or not legs:return None
+    states=[m[6]] if m[6] else [x.strip() for x in m[7].split(',')]
+    zones={STATE_ZONES[s] for s in states if s in STATE_ZONES}
+    if not zones:return None
+    inside=[l for l in legs if l.get('kind')=='AIRWAY' and l.get('source_zone') in zones and l['start']['id'] not in border and l['end']['id'] not in border]
+    if not inside:return None
+    spec=(f"{m[2]} FL{m[3]}" if m[2] else f"BTN FL{m[4]}-FL{m[5]}")
+    if m[1]:return True if rfl_test(spec,ctx.get('fl')) is True else None
+    lo,hi=(int(m[3])*100,None) if m[2]=='ABV' else (None,int(m[3])*100) if m[2]=='BLW' else (int(m[4])*100,int(m[5])*100)
+    def held(l):
+        a=[l.get('altitude_start_ft'),l.get('altitude_end_ft')]
+        if any(not isinstance(x,(int,float)) or isinstance(x,bool) or not math.isfinite(x) for x in a):return False
+        return all((lo is None or x>lo) and (hi is None or x<hi) for x in a)
+    return True if any(held(l) for l in inside) else None
+
 def rfl_test(spec,fl):
     """Vrai / faux si le niveau demandé `fl` (un entier, FL) satisfait `spec` (le texte d'un atome RFL, sans « RFL ») ; None s'il n'est pas décidable : niveau inconnu, texte non lu, ou niveau EXACTEMENT sur une limite (la source ne dit pas si « ABV FL105 » inclut FL105 : jamais deviné)."""
     m=RFL_ATOM.fullmatch('RFL '+spec.strip())
@@ -368,6 +392,7 @@ def condition(text,ctx,rad):
     if len(text)>MAX_CONDITION:return None      # SOG-0401 (Sécurisation) : un texte de cellule plus long est illisible, il n'est pas décidé (le coût de la lecture reste borné)
     text=' '.join(text.upper().split())
     if not text:return True
+    text=IN_GLUE.sub(r'\1 & ',text)      # SOG-0915
     numbered=alternatives(text)      # SOG-0401 (forme A) : « 1. ARR (LSGC, LSZH) 2. DEP (LSZA, LSZL) » : des alternatives (OU) numérotées      # SOG-0561 lot 2 : AVANT le garde-fou de niveau (chaque alternative repasse par `condition`, donc par son propre garde-fou) : un OU dont une alternative est VRAIE est vrai, même si une autre porte un niveau non lu (LF2272 : « 1. ARR (EI**, …) 2. ARR EG** EXC DEP LFBL & BLW FL265 IN LF », une erreur de la première validation réelle, était refusée en bloc)
     if numbered:
         results=[condition(a,ctx,rad) for a in numbered]
@@ -502,6 +527,8 @@ def conjunction(value,ctx,rad):
 
 def conjunction_term(atom,ctx,rad):
     """Un terme d'une conjonction (un mot-clé et ses noms) : vrai, faux, ou None (illisible ou non décidé)."""
+    mi=IN_ATOM.fullmatch(atom.strip())      # SOG-0915 : un niveau dans un État, lu avant le garde-fou des niveaux non lus
+    if mi:return in_state_test(mi,ctx)
     # Unknown syntax belongs to this atom: FALSE & UNKNOWN is FALSE, including inside EXC.
     if re.search(r'\b(?:BELOW|ABOVE|BLW|ABV|RFL|ACFT|PBN|EXCEPT|FL\d+)\b',BTN_ATOM.sub(' ',AT_RUN_SEARCH.sub(' ',AT_LIST.sub(' ',AT_ATOM.sub(' ',RFL_ATOM.sub(' ',atom)))))):return None
     m=TERM.fullmatch(atom)
@@ -604,8 +631,9 @@ def target(rule,ctx,legs,rad):
         return False,[]
     return None,[]
 
-def evaluate(rad,legs,dep,arr,when,candidates,known_ids=None,fl=None,airway=None,natural=False,locate=None,volume_lookup=None):
+def evaluate(rad,legs,dep,arr,when,candidates,known_ids=None,fl=None,airway=None,natural=False,locate=None,volume_lookup=None,border=None):
     ctx=context(legs,dep,arr,natural);findings=[];avoids=[];decided=0
+    ctx['border']=frozenset(border) if border is not None else None      # SOG-0915 : les points de limite de FIR du réseau (sans eux, « dans un État » n'est jamais décidé)
     ctx['volume_lookup']=volume_lookup;ctx['volume_targets']={}
     ctx['locate']=locate      # SOG-0561 lot 1 (voir not_verified)
     ctx['airway']=airway      # SOG-0401 : airway(alias,p,q) -> (tronçons de p à q dans le sens de la voie, tronçons en sens inverse) ou None si la voie ne relie pas p et q

@@ -1366,7 +1366,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
     elapsed=0.
     for leg in legs:
         leg['time_start_min']=elapsed;elapsed+=leg['nm']/(leg.get('planned_speed_kt') or options['speed_kt'])*60;leg['time_end_min']=elapsed
-    rad_summary=rad_flight.evaluate(rad,legs,dep,arr,when,candidates,set(nav.ids)|used_routes,fl,nav.airway_portion,natural=not marks and not written,locate=nav.positions,volume_lookup=volume_lookup)      # SOG-0513 (A) : sans changement de niveau dans la route, les règles de niveau jugent le profil du niveau déposé
+    rad_summary=rad_flight.evaluate(rad,legs,dep,arr,when,candidates,set(nav.ids)|used_routes,fl,nav.airway_portion,natural=not marks and not written,locate=nav.positions,volume_lookup=volume_lookup,border=frozenset(nav.nodes[k]['id'] for k in nav.fir_keys if k in nav.nodes))      # SOG-0915 : les points de limite de FIR : un tronçon qui en touche un n'est jamais dit « dans un État » ; SOG-0513 (A) : sans changement de niveau dans la route, les règles de niveau jugent le profil du niveau déposé
     atomic_ids={(b['sheet'],b['row']) for b in violations}
     not_verified=rad_flight.not_verified(rad,legs,dep,arr,candidates,set(nav.ids)|used_routes,nav.airway_portion,locate=nav.positions)      # SOG-0532 lot 2 : par État, le COMPTE des règles du RAD dont la cible est volée et non décidées (avec leur raison en code), et celui des règles qui ne visent qu'un espace inconnu ; la phrase « Règles RAD NON appliquées » (SOG-0501 (c)) n'est plus dite : une ligne par État
     for nv in not_verified:

@@ -287,3 +287,63 @@ def k1685(c):
     c.eq(got, {'ARR (ZZBB, ZZCC': (['source-unbalanced-parenthesis'], 0, True), 'ARR ZZBB) & VIA ABCDE': (['source-unbalanced-parenthesis'], 0, True),
                'ARR ZZBB & PBN UNKNOWN': (['condition-undecided'], 0, False), 'ARR (ZZBB, ZZCC)': ([], 1, False)},
          'an open or a surplus parenthesis: its own code and the line « faute de la source », nothing decided; an unread atom: the usual code; a closed list: decided', what='unbalanced')
+
+
+def zleg(**change):
+    """A leg of an airway of the zone gb, level 350 (invented), for the « IN EG » cases."""
+    leg = copy.deepcopy(HLEG)
+    leg.update(source_zone='gb', altitude_start_ft=35000, altitude_end_ft=35000)
+    leg.update(change)
+    return leg
+
+
+@case('K1687', 'RAD forms (4), SOG-0915: « ABV FL155 IN EG » and « RFL ABV FL105 IN (EG, EBBUWLS) » are decided TRUE — and only TRUE — when a leg of an airway of the zone gb with no end on a FIR limit is held at the level; a border, another zone, no zone, a direct, no limit list, a level not held: left to interpret, never « outside EG »',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0915 lot of 12 December (relay decision (1)): « IN EG » by the zone of the legs, in one direction only; the validator refused EG2608C and EG2299A on the fourth plan of the user; invented data')
+def k1687(c):
+    R, rd, ctx = scene()
+    known = {'ABCDE', 'FGHIJ'}
+
+    def run(text, leg=None, border=frozenset(), fl=350):
+        rule = candidate()
+        rule['values'][8] = 'NOT AVBL FOR TFC' + chr(10) + text
+        summary = R.evaluate(rd, [leg or zleg()], 'ZZAA', 'ZZBB', datetime(2026, 12, 1, 10), [rule], known, fl, border=border)
+        return (summary['evaluated_conditions'], len(summary['findings']))
+    got = {'held': run('ABV FL155 IN EG'), 'border': run('ABV FL155 IN EG', border={'FGHIJ'}), 'no border list': run('ABV FL155 IN EG', border=None), 'other zone': run('ABV FL155 IN EG', zleg(source_zone='fr')),
+           'no zone': run('ABV FL155 IN EG', zleg(source_zone=None)), 'direct': run('ABV FL155 IN EG', zleg(kind='DCT')), 'below': run('ABV FL155 IN EG', zleg(altitude_start_ft=12000, altitude_end_ft=12000)),
+           'rfl list': run('RFL ABV FL105 IN (EG, EBBUWLS)'), 'rfl too low': run('RFL ABV FL105 IN (EG, EBBUWLS)', fl=100), 'other state': run('ABV FL155 IN LF'), 'glued': run('ABV FL155 IN EG VIA FGHIJ')}
+    c.eq(got, {'held': (1, 1), 'border': (0, 0), 'no border list': (0, 0), 'other zone': (0, 0), 'no zone': (0, 0), 'direct': (0, 0), 'below': (0, 0), 'rfl list': (1, 1), 'rfl too low': (0, 0), 'other state': (0, 0), 'glued': (1, 1)},
+         'only a held level on a leg of the zone gb away from every FIR limit decides (one finding); every other case stays to interpret; « IN EG VIA X » is read as a conjunction', what='in a State')
+
+
+@case('K1688', 'RAD forms (5), SOG-0915: on the fourth plan of the user (KJFK-LFPO FL370, F260 at KONAN) EG2608 item 3 and EG2299 item 1 — « ABV FL155 IN EG VIA AMPIT AND-THEN VIA (KONAN, MOTOX, VABIK) » and « ARR (…PARIS_GROUP…) & RFL ABV FL105 IN (EG, EBBUWLS) » with its exceptions — are infractions, as the validator said',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0915 lot of 12 December (relay decision (1)): the user lifted the confidentiality of his routes (11 Dec, 23:00); the rule texts are those of RAD 2612 (rows 2936 and 2787), the groups and the zones are invented')
+def k1688(c):
+    R, rd, ctx = scene()
+    rd.groups = {'PARIS_GROUP': '(LFPO, LFPG)', 'BRUSSELS_GROUP': '(EBBR)', 'FARNBOROUGH_GROUP': '(EGLF)'}
+
+    def leg(a, b, via, kind, zone, alt0, alt1):
+        return {'start': {'id': a}, 'end': {'id': b}, 'via': via, 'kind': kind, 'source_zone': zone, 'altitude_start_ft': alt0, 'altitude_end_ft': alt1, 'alerts': []}
+    legs = [leg('KJFK', 'CANDR', 'DEEZZ6', 'SID', None, 0, 15000), leg('CANDR', 'NICSO', 'Q480', 'AIRWAY', 'us', 37000, 37000), leg('NICSO', 'GISTI', 'NATX', 'NAT', None, 37000, 37000),
+            leg('GISTI', 'DEXEN', 'DCT', 'DCT', None, 37000, 37000), leg('DEXEN', 'AMPIT', 'UY124', 'AIRWAY', 'gb', 37000, 37000), leg('AMPIT', 'HON', 'L15', 'AIRWAY', 'gb', 37000, 37000),
+            leg('HON', 'DVR', 'L10', 'AIRWAY', 'gb', 37000, 37000), leg('DVR', 'KONAN', 'UL9', 'AIRWAY', 'gb', 37000, 26000), leg('KONAN', 'ADUTO', 'DCT', 'DCT', None, 26000, 26000),
+            leg('ADUTO', 'MOPIL', 'DCT', 'DCT', None, 26000, 26000), leg('MOPIL', 'LFPO', 'MOPIL9E', 'STAR', None, 26000, 3000)]
+    known = {x for l in legs for x in (l['start']['id'], l['end']['id'])} | {'MOTOX', 'VABIK', 'SUMUM', 'MORAG', 'LIPGO', 'EMJEE', 'ENJEX', 'CESQA', 'GAPLI', 'GIBSO', 'ROKKE', 'BAKUR', 'SLANY', 'OKSAW', 'ABTUM'}
+    border = frozenset({'KONAN', 'DEXEN'})
+    airway = lambda name, p, q: ({('HON', 'DVR'), ('DVR', 'DTY')}, set()) if name == 'L10' else None
+    pad = lambda row: row + [''] * (17 - len(row))
+    eg2608 = chr(10).join(['NOT AVBL FOR TFC', '1. ARR (EGGW, EGSC, EGSS)', '2. DEP EGBB', '3. ABV FL155 IN EG', '   VIA AMPIT AND-THEN VIA (KONAN, MOTOX, VABIK)', '----------', 'COMPULSORY FOR TFC', 'DEP EGPK & VIA SUMUM & ABV FL065'])
+    eg2299 = chr(10).join(['NOT AVBL FOR TFC', '1. ARR (BRUSSELS_GROUP, EBLG, PARIS_GROUP, EH**) & RFL ABV FL105 IN (EG, EBBUWLS) EXC',
+                           '    a. DEP (FARNBOROUGH_GROUP, EGDR, EGDY, EGHF, EGHH, EGHI, EGHQ, EGHR, EGKA, EGKR, EGMD, EGSC, EGSH, EGSS, EGTE, EGVP)', '    b. VIA ((MORAG, LIPGO) DCT EMJEE DCT KONAN)',
+                           '    c. DEP (EGGW, EGWU) & VIA ABTUM', '    d. VIA (ENJEX DCT CESQA DCT KONAN)', '    e. VIA (GAPLI DCT GIBSO DCT ROKKE DCT KONAN)', '    f. VIA ((BAKUR, SLANY) DCT OKSAW DCT KONAN)',
+                           '2. ARR (EGKB, EGLC) & RFL ABV FL125 IN EG', '3. ARR EGKK EXC', '    a. BLW FL125 AT KONAN', '    b. VIA EDYYBUTA'])
+    r1 = {'id': 'EG2608', 'row': 2936, 'sheet': 'Annex 2B', 'values': pad(['NEW', '', '', 'EG2608', 'L10', 'HON', 'DTY', '', eg2608, 'H24' + chr(10) + '----------' + chr(10) + 'H24']), 'assessment': 'À interpréter'}
+    r2 = {'id': 'EG2299', 'row': 2787, 'sheet': 'Annex 2B', 'values': pad(['NEW', '', '', 'EG2299', '', '', '', 'KONAN', eg2299, 'H24']), 'assessment': 'À interpréter'}
+    got = {}
+    for rule, other in ((r1, 'EG2299'), (r2, 'EG2608')):
+        for with_border in (True, False):
+            summary = R.evaluate(rd, copy.deepcopy(legs), 'KJFK', 'LFPO', datetime(2026, 12, 11, 21, 55), [copy.deepcopy(rule)], known, 370, airway=airway, border=border if with_border else None)
+            got[(rule['id'], with_border)] = (summary['evaluated_conditions'], [f['id'] for f in summary['findings']])
+    c.eq(got, {('EG2608', True): (1, ['EG2608']), ('EG2608', False): (0, []), ('EG2299', True): (1, ['EG2299']), ('EG2299', False): (0, [])},
+         'with the FIR limits of the network the two rules are decided and found (as the validator); without them, still to interpret', what='the fourth plan')
