@@ -81,6 +81,11 @@ import {
   startCharts
 } from './charts.js';
 import {
+  askClear,
+  setCacheLimit,
+  toggleCache
+} from './chart_cache.js';
+import {
   addPackMissing,
   togglePack,
   togglePackZone,
@@ -253,6 +258,7 @@ function opOf(v) {
 }
 /** Retient le groupe touché en dernier (le « ? » du cadre ouvre l'aide au paragraphe du groupe ouvert), puis le geste d'un bouton. */
 function onClick(e) {
+  if (e.target.closest?.('[data-cache-fold]')) return toggleCache(); // SOG-0903 : la ligne des cartes gardées déplie le plafond
   if (corrClick(e)) return; // le pli « Corrections (n) » du jeu Aéronefs (corrections.js)
   const xp = e.target.closest?.(
     '[data-act="xplane-save"], [data-act="xplane-clear"]'); // « Enregistrer » et « Effacer » du dossier d'X-Plane (xplane.js)
@@ -416,6 +422,7 @@ function onClick(e) {
   if (v.dataset.verb === 'hydro-read') return startHydro();
   if (v.dataset.verb === 'hydro-choose')
     return chooseHydro(); // « Choisir le fichier… » de la ligne des plans d'eau (SOG-0846, le mécanisme de SOG-0199)
+  if (v.dataset.verb === 'cache-clear') return askClear(); // SOG-0903 : « Vider… » de la ligne « Cartes gardées par le lanceur »
   if (v.dataset.verb === 'charts-read')
     return startCharts(); // SOG-0843 : « Lire les cartes » / « Reprendre la lecture » de la ligne « Cartes du poste »
   if (v.dataset.verb === 'route-import') return startRoute();
@@ -539,6 +546,8 @@ async function setCertified(want) {
 /** Une case des panneaux (zone, source sous licence personnelle, État des procédures) change : le choix est retenu, le panneau redessiné
  *  (les sources proposées suivent les zones cochées). */
 function onChange(e) {
+  if (e.target instanceof HTMLInputElement && e.target.matches('[data-cache-limit]')) return setCacheLimit(e
+    .target); // SOG-0903 : le plafond des cartes gardées
   if (e.target instanceof HTMLSelectElement && corrInput(e)) return;
   const t = e.target;
   if (t instanceof HTMLSelectElement && t.matches('[data-add-zone]')) return t.value && addZone(t.value);

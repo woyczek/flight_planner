@@ -8,6 +8,9 @@ import {
   eadPlanHtml
 } from './ead.js';
 import {
+  cacheLineHtml
+} from './chart_cache.js';
+import {
   chartsLineHtml,
   crowdedHtml
 } from './charts.js';
@@ -982,7 +985,7 @@ function setInner(panel) {
   return `<h2${panel === 'base' ? ' class="f-sr"' : ''}>${esc(tt(ui.title))}</h2>
     ${panel === 'base' ? stateHeadHtml() : `<h3>${esc(tt(ui.items))}</h3>`}
     ${panel === 'base' ? missingHtml() + countriesHtml() : spec.map ? `<div class="d-mapgrid">${zoneMapHtml(panel)}${choiceHtml(panel, frozen())}</div>` : choiceHtml(panel, frozen())}
-    ${panel === 'proc' ? chartsLineHtml() : ''}
+    ${panel === 'proc' ? chartsLineHtml() + cacheLineHtml() : ''}
     ${panel === 'base' ? vatsimLineHtml() : ''}
     ${verbsHtml(gate, panel, pk)}
     ${why ? `<p class="f-muted" data-reason="${gate.reason}">${why}</p>` : ''}
