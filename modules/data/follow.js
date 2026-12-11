@@ -563,7 +563,8 @@ export async function launch(set, verb, args, ids, dry = false, plain = null) {
     ROUTE, { // à la file de l'écran : les lectures du lanceur (état, liste du cycle) ne partent pas en même temps (il ne tient qu'un travail à la fois)
       set,
       verb,
-      args
+      args,
+      why: M.jobWhy(verb) // SOG-0916 b (c) : la liste des travaux du lanceur dit pourquoi
     }, {
       onProgress: v => onView(me, v, ctrl),
       signal: ctrl.signal

@@ -1276,3 +1276,8 @@ above the button, a notification per PDF).
 ## SOG-0903 — screen A: the charts the launcher keeps (11 Dec 2026)
 
 - **Done.** `chart_cache.js`: one folded line under « Cartes du poste » (space, ceiling, count; chevron, thin bar), « Vider… » (one question, purge), the ceiling (64 to 4 096 Mio, limit). Read-only `base/space`; no launcher or no verb: no line, no message. Words in four languages; case K1627.
+
+## SOG-0916 b — the busy card says the frame's sentence; the jobs say why (11 Dec 2026)
+
+- **Done.** `busy.js`: the card opens on `ctx.launcher.busy.text({ running }, { waits })` (« Le lanceur est pris : Base · Construire (fr, gb), depuis 5 min. », four languages, the name of the panel of the jobs, the duration formatted by the frame; the promise « Votre demande partira dès qu’il aura fini. » only when `busy.pending()`), then `busy.link()` (« Travaux du lanceur (n) », `#settings?card=jobs`; nothing when the launcher gives no list). `TX.busy.title` and `TX.busy.later` are removed from `texts.js`. `model_busy.js` `jobWhy(verb)`: `build-base` for a build, `import-files` for a package, a pickup or a route file, `update-data` for the rest; each job of a gesture (panels, a country, collections, EAD, package, publication, route, world, X-Plane) sends it in its body; the readings (state, coverage, circuits, the Hydro and VATSIM reads) say none. Cases L188, L85, L87, L98, L193 (the sentence, in the four languages, through `_said`), L1300, I96.
+- **Not done:** the line « Démarrée : {t} » stays under the sentence (it says the UTC time, the sentence says the duration).

@@ -6,6 +6,10 @@ import {
   own
 } from './model_sets.js';
 
+/** SOG-0916 b (c) : le motif (`why`, liste fermée du lanceur) d'un travail que Données lance : « construction de la base » pour une construction, « import de fichiers » quand un fichier ou un paquet
+ *  est pris ou lu, « à votre demande » pour tout autre geste (télécharger, mettre à jour, publier…). Les relevés (état, couverture, circuits) n'en disent pas : le lanceur laisse le champ vide. */
+export const jobWhy = verb => verb === 'build' ? 'build-base' : verb === 'package' || verb === 'pickup' || verb === 'import' || verb ===
+  'import-rad' ? 'import-files' : 'update-data';
 /** Les quatre états de vie d'un travail (le lanceur : signe il y a moins de 120 s, sans signe depuis 120 s, sans signe depuis 300 s, son fil a disparu). */
 export const ALIVE = Object.freeze(['alive', 'quiet', 'stuck', 'gone']);
 const WORD = /^[a-z0-9_-]{1,40}$/;

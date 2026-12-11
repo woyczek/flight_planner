@@ -46,6 +46,7 @@ function runJob(action, ctrl) {
   return S.ctx.launcher.job(ROUTE, {
     set: M.WORLD_JOB.set,
     verb: M.WORLD_JOB.verb,
+    why: 'update-data', // SOG-0916 b (c)
     args: {
       action
     }

@@ -204,6 +204,7 @@ async function run(id, action, onProgress) {
     final = await serial(() => me.ctx.launcher.job(ROUTE, {
       set: 'base',
       verb: 'package',
+      why: 'import-files', // SOG-0916 b (c)
       args: {
         source: id,
         action

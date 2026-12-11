@@ -6128,3 +6128,28 @@ def i95(c):
         c.ok(refused([]), '', 'no French at all: red, line or not')
         c.ok(refused(['', 'The launcher is busy: {n}', '', '']), '', 'no French (only English): red, line or not')
     c.ok(hasattr(c, 'four_or_debt'), '', 'the static context of the cases has the function (and the browser one too: they share the assertions)')
+
+
+@case('I96', 'Données starts its jobs with a `why` (SOG-0916 b): every `launcher.job(ROUTE, {…})` of a gesture in modules/data carries a `why` that is in the closed list of the launcher (tools/jobs_view.WHY), « construction de la base » for a build, « import de fichiers » for a package or a route file, « à votre demande » for the rest; the readings (state, coverage, circuits) say none',
+      'I', static=True, rule='the ergonomist, 11 Dec 2026: the jobs of the launcher say why they start (update-data, build-base, import-files for Données). Red before: no `why` in modules/data')
+def i96(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    import jobs_view
+    d = c.root / 'modules' / 'data'
+    found = {}
+    for f in sorted(d.glob('*.js')):
+        src = f.read_text(encoding='utf-8')
+        for m in re.finditer(r"why: ('[a-z-]+'|M\.jobWhy\([a-z]+\)),? // SOG-0916 b \(c\)", src):      # the other `why` of Données (sync, failed, refused) are results of an inventory, not the reason of a job
+            found.setdefault(f.name, []).append(m.group(1))
+    lits = sorted({x.strip("'") for v in found.values() for x in v if x.startswith("'")})
+    c.ok(lits and all(x in jobs_view.WHY for x in lits), lits, 'every literal `why` of Données is in the closed list of the launcher (a value out of the list would be ignored)')
+    c.eq(sorted(found), ['collect.js', 'countries.js', 'ead.js', 'follow.js', 'package.js', 'publish.js', 'route.js', 'world.js', 'xplane.js'], 'the files that start a job of a gesture say why (the readings say none)', what='files')
+    c.eq([len(found.get(n, [])) for n in ('collect.js', 'ead.js', 'follow.js', 'countries.js')], [2, 4, 1, 1], 'one `why` per job started (collect 2, ead 4, the launch of the panels, the update of a country)', what='sites')
+    c.eq([f.name for f in sorted(d.glob('model*.js')) if re.search(r'export (const|function) jobWhy\b', f.read_text(encoding='utf-8'))], ['model_busy.js'], 'the name is exported ONCE by the façade model.js (`export *` hides a name that two files export: the first run said « M.whyOf is not a function »)', what='unique name')
+    src = (d / 'model_busy.js').read_text(encoding='utf-8')
+    m = re.search(r"export const jobWhy = verb => ([^;]+);", src)
+    c.ok(m is not None, '', 'the pure function jobWhy(verb) is exported by model_busy.js')
+    got = set(re.findall(r"'([a-z-]+)'", m.group(1))) - {'build', 'package', 'pickup', 'import', 'import-rad'} if m else set()
+    c.eq(sorted(got), ['build-base', 'import-files', 'update-data'], 'jobWhy says one of the three words of Données, all in the closed list', what='jobWhy')
+    c.ok(got <= set(jobs_view.WHY), sorted(got), 'and every word is in the closed list')
+    c.ok('data-busy-jobs' in (d / 'busy.js').read_text(encoding='utf-8') and 'B?.link?.()' in (d / 'busy.js').read_text(encoding='utf-8'), '', 'the card gives the link of the frame (ctx.launcher.busy.link())')

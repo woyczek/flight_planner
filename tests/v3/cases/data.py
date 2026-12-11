@@ -732,6 +732,11 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 code, body = st['inventory']
             else:
                 body = st['inventory']
+        elif u.path.endswith('/__setup/regen/list'):      # SOG-0916 b: the list of the jobs (frame/lib/launcher.js, the link « Travaux du lanceur (n) »): none = a launcher that does not give it
+            if st.get('jobs_list') is None:
+                code = 404
+            else:
+                body = st['jobs_list']
         elif u.path.endswith('/__setup/regen/verbs'):
             st['verbs_calls'] += 1
             if isinstance(st['verbs'], int):
@@ -6260,6 +6265,25 @@ def _running(**kw):
     return r
 
 
+# SOG-0916 b: the sentence of the card is the FRAME's (frame/lib/busy.js, `ctx.launcher.busy.text`): « Le lanceur est pris : Base · Construire (fr, gb), depuis 5 min. », and « Votre demande partira dès qu’il aura fini. »
+# only when the request really waits.  Written in clear (nothing is read back from the file to compare it with itself): [the opening, the word of the duration, the sentence of the wait]
+_BUSY_SAY = {'fr': ('Le lanceur est pris :', 'depuis', 'Votre demande partira dès qu’il aura fini.'), 'en': ('The launcher is busy:', 'for', 'Your request will start as soon as it has finished.'),
+             'de': ('Der Starter ist belegt:', 'seit', 'Ihre Anfrage startet, sobald er fertig ist.'), 'es': ('El lanzador está ocupado:', 'desde hace', 'Su solicitud saldrá en cuanto termine.')}
+
+
+def _busy_said(c, text, lang, name='', waits=None, what=''):
+    """The card says the frame's sentence for the operation (fixture `_running`: started five minutes ago): its opening in the language, the name of the operation (the one of the panel of the jobs: in French it is the one
+    given; in the other languages the frame's own words, not empty), the duration, and the sentence of the wait when `waits` is True (a refused start is held by the queue of the frame: the card promises it), none when False, either when None."""
+    pre, since, later = _BUSY_SAY[lang]
+    tail = '' if waits is False else ' ' + re.escape(later) if waits else '(?: ' + re.escape(later) + ')?'
+    m = re.fullmatch(re.escape(pre) + r' (.+?), ' + re.escape(since) + r' (\d+) min\.' + tail, norm(text))
+    if m is None:
+        raise Fail(f'{what + ": " if what else ""}{norm(text)!r}', f'« {pre} {name or "…"}, {since} N min.{" " + later if waits else ""} »', 'SOG-0916 b: the sentence of the frame (ctx.launcher.busy.text)')
+    if name and lang == 'fr':
+        c.eq(m.group(1), norm(name), 'the card names the operation in the words of the panel of the jobs', what=what or 'name')
+    c.ok(int(m.group(2)) in (5, 6), m.group(2), 'five minutes (the operation started five minutes ago, the frame writes the duration)', what=what or 'duration')
+
+
 def _clock(s):
     """« 5:10 »: seconds as the screen writes them."""
     return f'{s // 60}:{s % 60:02d}'
@@ -6292,7 +6316,7 @@ def l85(c):
     # ---- (a) a start refused while an operation runs: the card names it, says since when, where it is, that it is alive; Voir and Arrêter, no Libérer
     c.tap('[data-verb=build]')
     c.until(f"!!document.querySelector('{card}')", timeout=8000, what='the card of the running operation')
-    c.eq(norm(c.text(f'{card} [data-busy-name]')), norm(B('title').replace('{n}', name)), 'the card names the operation in plain words (the set and the verb), not an identifier', what='name')
+    _busy_said(c, c.text(f'{card} [data-busy-name]'), lang, name, what='name')       # the frame's sentence: the set and the verb in plain words (not an identifier), and since when
     got = lines()
     c.ok(norm(B('started').replace('{t}', hhmm(R))) in got, got, 'since when, in UTC (« 16:30Z »)')
     c.ok(norm(B('step').replace('{s}', R['step'])) in got, got, 'the step it is at')
@@ -6371,7 +6395,8 @@ def l85(c):
     fc.value.set_files({'name': 'AIP_PT.zip', 'mimeType': 'application/zip', 'buffer': b'PK' + b'x' * 998})
     c.until(f"!!document.querySelector('{card}')", timeout=8000, what='the card of the running operation after a refused file')
     quiet_notes()
-    c.eq([norm(c.text(f'{card} [data-busy-name]')), acts()], [norm(B('title').replace('{n}', name)), ['see', 'stop', 'hide']], 'a file refused because an operation runs: the same card, named, with Voir and Arrêter', what='upload card')
+    _busy_said(c, c.text(f'{card} [data-busy-name]'), lang, name, what='upload card name')
+    c.eq(acts(), ['see', 'stop', 'hide'], 'a file refused because an operation runs: the same card, named, with Voir and Arrêter', what='upload card')
     if c.width in (390, 1280):
         c.js(f"document.querySelector('{card}').scrollIntoView({{ block: 'center' }})")
         c.shot(f'L85_{c.width}_{lang}_upload.png')
@@ -6743,13 +6768,13 @@ def l87(c):
     _l87_ready(c, st, 'busy')
     st['start'] = (409, {'reason': 'busy', 'job': 'o1', 'running': R})      # the status is read; now every start is refused: an operation runs
     busy = norm(_trow('busy', lang, after='  greyReason: {'))
-    title = norm(_trow('title', lang, after='  busy: {')).split('{n}')[0].strip()      # SOG-0658: the card opens on its own sentence (« Le poste est occupé : »); en, de, es keep the words of the grey reason
+    title = _BUSY_SAY[lang][0]      # SOG-0916 b: the card opens on the sentence of the frame (« Le lanceur est pris : … »), in the four languages
     _untick(c, *[z for z in ALL if z != 'ca'])      # the coverage is Canada alone: « Tout recalculer » is one run (more than 60 are cut into several)
     c.tap('[data-verb=build]')
     c.until("!!document.querySelector('[data-build] [data-busy-card]')", timeout=8000, what='the card of the running operation')
     c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
-    c.eq([c.count('[data-build] [data-busy-card]'), norm(c.text('[data-build]')).count(title), norm(c.text('[data-build]')).count(busy)], [1, 1, 0 if lang == 'fr' else 1],
-         'the busy sentence is said once on the base panel: the card’s title (in French the old grey reason is nowhere: never repeated under the button)', what='said once')
+    c.eq([c.count('[data-build] [data-busy-card]'), norm(c.text('[data-build]')).count(title), norm(c.text('[data-build]')).count(busy)], [1, 1, 0],
+         'the busy sentence is said once on the base panel: the card’s sentence (the old grey reason is nowhere, in any language: never repeated under the button)', what='said once')
     c.eq([c.count('[data-build] [data-update-reason]'), c.count('[data-build] [data-pickup-reason]'), c.count('[data-build] [data-reason]'), c.count('[data-build] [data-zone-grey]')], [0, 0, 0, 0],
          'no grey-reason line under the update button, in the fold, under the buttons or on a zone line', what='no grey line')
     if c.width in (390, 1280):
@@ -8084,7 +8109,7 @@ def l98(c):
         c.until(f"!!document.querySelector('{sel} [data-busy-card]')", timeout=12000, what=f'the card {why}')
         c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
         c.eq(where(sel), [1, 1, 0, 0], f'{why}: ONE card, at the place of the gesture, no bare sentence', what=why)
-        c.eq(norm(c.text(f'{sel} [data-busy-name]')), norm(B('title').replace('{n}', name)), f'{why}: it names the operation, since when and where it is (the card of SOG-0245)', what=f'{why} name')
+        _busy_said(c, c.text(f'{sel} [data-busy-name]'), lang, name, what=f'{why} name')      # it names the operation and since when (the card of SOG-0245, the sentence of the frame)
         c.eq(c.js(f"[...document.querySelectorAll('{sel} [data-busy-act]')].map(b => b.dataset.busyAct)"), ['see', 'stop', 'hide'], f'{why}: Voir and Arrêter', what=f'{why} buttons')
     # (a) the sheet of a country
     _l89_sheet(c, 'gb')
@@ -12657,7 +12682,7 @@ def l187(c):
     c.check_errors()
 
 
-@case('L188', 'Données: the card of an operation that the launcher refuses to double opens on « Le poste est occupé : {opération} » (the one sentence of the suite, SOG-0658), and an operation Données did not name (PDF · scan) is said in the words of the frame, never as an identifier', 'L', tags=('data',),
+@case('L188', 'Données: the card of an operation that the launcher refuses to double opens on « Le lanceur est pris : {opération}, depuis {durée}. » (the one sentence of the suite, SOG-0658, said by the frame since SOG-0916 b), and an operation Données did not name (PDF · scan) is said in the words of the frame, never as an identifier', 'L', tags=('data',),
       designs=('standard',), screens=True, night=False,
       rule='SOG-0658 (the ergonomist: ONE « Le poste est occupé : … » sentence for the whole suite; Données takes the words of the frame, frame/lib/busy.js, for the sets and the verbs it does not name itself): the title of the card was « Une autre opération est en cours : {n} » and a set or a verb of the launcher that Données did not know was shown as its identifier (« pdf · scan »). French only (the translation of the frame is the debt SOG-0680: en, de and es keep their title); no waiting request here (a refused gesture is not queued in Données, the card stays), the three buttons are those of SOG-0245')
 def l188(c):
@@ -12665,14 +12690,15 @@ def l188(c):
     R = _running(set='pdf', verb='scan', args={})
     cfg, _ = _fixture()
     st = _launcher(c, [_view('running')], start=(409, {'reason': 'busy', 'job': 'o1', 'running': R}), busy_running=R, verbs=_VERBS)
-    # the other languages keep their title (written in clear: nothing is read back from the file to compare it with itself)
-    c.eq([_trow('title', 'en', after='  busy: {'), _trow('title', 'de', after='  busy: {'), _trow('title', 'es', after='  busy: {')],
-         ['Another operation is running: {n}', 'Ein anderer Vorgang läuft: {n}', 'Hay otra operación en curso: {n}'], 'en, de and es keep their title', what='other languages')
+    # SOG-0916 b: Données has no title of its own any more: the sentence (and « Votre demande partira… ») is the frame's, in the four languages
+    src = (ROOT / 'modules' / 'data' / 'texts.js').read_text(encoding='utf-8')
+    c.ok('Le poste est occupé' not in src and 'Votre demande partira dès qu’elle' not in src, '', 'texts.js has no title and no « later » of its own in the busy card (nor the old sentence)')
     _open(c, _sized(cfg))
     _all_open(c)
     c.tap('[data-verb=build]')
     c.until(f"!!document.querySelector('{card}')", timeout=8000, what='the card of the running operation')
-    c.eq(norm(c.text(f'{card} [data-busy-name]')), norm('Le poste est occupé : PDF · Parcourir'), 'the one sentence of the suite, and the set and the verb of the frame in plain words (not « pdf · scan »)', what='title, unknown set')
+    _busy_said(c, c.text(f'{card} [data-busy-name]'), c.lang, 'PDF · Parcourir', what='title, unknown set')       # the one sentence of the suite, and the set and the verb of the frame in plain words (not « pdf · scan »)
+    _busy_said(c, c.text(f'{card} [data-busy-name]'), c.lang, 'PDF · Parcourir', waits=True, what='the request waits')      # the refused build is held by the queue of the frame (SOG-0711): the sentence says that it leaves by itself
     c.eq(c.count(f'{card} [data-busy-act]'), 3, 'the buttons are those of the card: Voir, Arrêter, Masquer', what='buttons')
     if c.width in (390, 1280):
         c.js(f"document.querySelector('{card}').scrollIntoView({{ block: 'center' }})")
@@ -12684,7 +12710,7 @@ def l188(c):
     _all_open(c)
     c.tap('[data-verb=build]')
     c.until(f"!!document.querySelector('{card}')", timeout=8000, what='the card, a set of Données')
-    c.eq(norm(c.text(f'{card} [data-busy-name]')), norm('Le poste est occupé : Procédures · Télécharger'), 'a set that Données names: the same sentence, its own word', what='title, known set')
+    _busy_said(c, c.text(f'{card} [data-busy-name]'), c.lang, 'Procédures · Télécharger', what='title, known set')       # a set that Données names: the same sentence
     c.check_errors()
 
 
@@ -12887,7 +12913,8 @@ def l193(c):
     c.until(f"{_WAITING}.length === 1", timeout=8000, what="the note of the frame's queue: « En attente : … »")
     c.ok(norm(c.text('#fNotes .f-note')).startswith('En attente : '), c.text('#fNotes .f-note'), 'the note says what waits')
     c.eq(c.count(f'{card} [data-busy-later]'), 1, 'the card says that the request leaves by itself', what='line of the card')
-    c.shot(f'L193_{c.width}_fr_attente.png')   # the card: « Votre demande partira dès qu'elle aura fini. »
+    _busy_said(c, c.text(f'{card} [data-busy-name]'), c.lang, 'PDF · Parcourir', waits=True, what='the sentence with the wait')      # SOG-0916 b: the frame's sentence, with « Votre demande partira dès qu’il aura fini. » because the request really waits
+    c.shot(f'L193_{c.width}_fr_attente.png')   # the card: « Le lanceur est pris : …, depuis 5 min. Votre demande partira dès qu’il aura fini. »
     builds = lambda: [p for p in st['posts'] if p.get('verb') == 'build']   # the reads of the state are other posts
     c.eq(len(builds()), 1, 'the refused start was a build, sent once', what='builds sent')
     first = dict(builds()[0])
@@ -12899,6 +12926,27 @@ def l193(c):
         c.wait(250)
     c.ok(len(builds()) >= 2 and all(p == first for p in builds()), builds(), 'the same start, with the same arguments, was sent again')
     c.eq(c.js(f"{_WAITING}.length"), 0, 'the note of the queue is gone', what='notes')
+    c.check_errors()
+
+
+@case('L1300', 'Données: the card of the operation that the launcher refuses to double ends with the frame\'s link « Travaux du lanceur » (when the launcher gives its list), and the start that was refused said why it leaves (`why: build-base`) (SOG-0916 b)',
+      'L', tags=('data',), langs4=False, designs=('standard',), screens=False, night=False,
+      rule='SOG-0916 b (the ergonomist, 11 Dec 2026): the card says the frame\'s sentence then gives `ctx.launcher.busy.link()` « Travaux du lanceur (n) » (href #settings?card=jobs; null when the list is not available); every job Données starts carries its `why` from the closed list of the launcher (« construction de la base » for a build). Red before: no link, no `why` in the body')
+def l1300(c):
+    card = '[data-build] [data-busy-card]'
+    R = _running(set='pdf', verb='scan', args={})
+    cfg, _ = _fixture()
+    st = _launcher(c, [_view('running')], start=(409, {'reason': 'busy', 'job': 'o1', 'running': R}), busy_running=R, verbs=_VERBS)
+    st['jobs_list'] = {'ok': True, 'place': {**R}, 'queue': [], 'reads': [], 'locks': []}
+    _open(c, _sized(cfg))
+    _all_open(c)
+    c.tap('[data-verb=build]')
+    c.until(f"!!document.querySelector('{card}')", timeout=8000, what='the card of the running operation')
+    sent = [p for p in st['posts'] if p.get('verb') == 'build']
+    c.eq([len(sent), sent[0].get('why') if sent else None], [1, 'build-base'], 'the start that was refused says why it leaves: « construction de la base »', what='why of the build')
+    c.until(f"!!document.querySelector('{card} [data-busy-jobs]')", timeout=8000, what='the link of the frame under the card')
+    c.eq(c.js(f"document.querySelector('{card} [data-busy-jobs]').getAttribute('href')"), '#settings?card=jobs', 'the link goes to the jobs of the launcher', what='href')
+    c.ok(norm(c.text(f'{card} [data-busy-jobs]')).startswith('Travaux du lanceur'), c.text(f'{card} [data-busy-jobs]'), 'the label is the frame\'s: « Travaux du lanceur (n) »')
     c.check_errors()
 
 

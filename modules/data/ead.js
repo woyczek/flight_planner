@@ -132,6 +132,7 @@ async function readPlan(id) {
     final = await serial(() => me.ctx.launcher.job(ROUTE, {
       set: 'base',
       verb: 'ead',
+      why: 'update-data', // SOG-0916 b (c)
       args: {
         source: id,
         action: 'status'
@@ -202,6 +203,7 @@ async function take(id, zone) {
     final = await serial(() => me.ctx.launcher.job(ROUTE, {
       set: 'base',
       verb: 'ead',
+      why: 'update-data', // SOG-0916 b (c)
       args: {
         source: id,
         action: 'take'
@@ -280,6 +282,7 @@ async function readPlanOf(me, zones) {
     final = await serial(() => me.ctx.launcher.job(ROUTE, {
       set: 'base',
       verb: 'ead-plan',
+      why: 'update-data', // SOG-0916 b (c)
       args: {
         zones
       }
@@ -593,6 +596,7 @@ async function runEad(me, zones) {
     final = await serial(() => me.ctx.launcher.job(ROUTE, {
       set: 'base',
       verb: 'ead-update',
+      why: 'update-data', // SOG-0916 b (c)
       args: {
         zones
       }
