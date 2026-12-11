@@ -15314,3 +15314,62 @@ def d_atc_entry_transient(c):
     c.until("() => !!document.querySelector('.mp-follow [data-atc=short]')", timeout=6000, what='the next reading finds the perimeter: the short form « ZZEX_APP 2 min »')
     c.check_errors()
 
+
+# ------------------------------------------------------------------------------------------------------ D412 (no ground line over a runway number, SOG-0388)
+# the sign of the runway number « 09 » placed by the pass (layer points, rank runway), and its pixels on the Map's canvas
+_D412_BOX = """(slot) => { const S = window.__mp.S, cv = S.canvas, cx = cv.getContext('2d'), k = cv.width / cv.clientWidth;
+  const e = (window.__mapPass || []).find(x => x.layer === 'points' && x.key.startsWith('rwy:09@') && x.r); if (!e) return { box: null };
+  // the sign itself: the box of the pass is the sign (bw × 16) and 1 px around it (procs.js numPlaces); inset by 2 px, the antialiased edge left out
+  const r = e.r, x0 = Math.ceil((r.x0 + 2) * k), y0 = Math.ceil((r.y0 + 2) * k), w = Math.floor((r.x1 - r.x0 - 4) * k), h = Math.floor((r.y1 - r.y0 - 4) * k);
+  window[slot] = { box: [x0, y0, w, h], px: Array.from(cx.getImageData(x0, y0, w, h).data) };
+  const g = S.ground, Z = (g.hits || []).find(x => x.pts && x.id === 'tZ'), hit = (a, b) => { for (let t = 0; t <= 1; t += .02) { const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+    if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true } return false };
+  const zm = Z ? { x: (Z.pts[0].x + Z.pts[1].x) / 2, y: (Z.pts[0].y + Z.pts[1].y) / 2 } : null, za = zm ? cx.getImageData(Math.round(zm.x * k), Math.round(zm.y * k), 1, 1).data[3] : 0;
+  return { box: [x0, y0, w, h], crossed: !!Z && Z.pts.some((p, i) => i && hit(Z.pts[i - 1], p)), holds: (g.holdBars || []).length, hl: g.hl, zPainted: za } }"""
+_D412_DIFF = """() => { const a = window.__d412a, b = window.__d412b; if (!a || !b || a.box.join() !== b.box.join()) return { same: false };
+  let n = 0; for (let i = 0; i < a.px.length; i += 4) if (Math.max(Math.abs(a.px[i] - b.px[i]), Math.abs(a.px[i + 1] - b.px[i + 1]), Math.abs(a.px[i + 2] - b.px[i + 2])) > 30) n++;
+  return { same: true, differ: n, of: a.px.length / 4 } }"""
+
+
+@case('D412', 'SOG-0388: on the ground of an aerodrome no line passes over a runway number — the surfaces, then the taxiway lines, then ALL '
+      'the labels (the runway numbers, the names of the taxiways): a taxiway that runs under the number of the threshold, highlighted, with '
+      'its hold bar beside it, leaves the number\'s box the same pixel for pixel as without the ground', 'D', tags=('maps',),
+      designs=('standard',), night=False,
+      rule='SOG-0388 (the user, 16 Nov: « twy - z-order des cartouches rwy sous les twy »; the ergonomist: surfaces, then the taxiway lines, '
+           'then ALL the labels, runways and taxiways — no line over a label); the invented aerodrome LFZZ of D390, a taxiway Z on the axis '
+           'behind the threshold 09, a hold on it')
+def d412(c):
+    import math
+    ground, runways, lat0, lon0 = _ground_0857()
+    ll = lambda x, y: [round(lon0 + x * 0.62 / (111320 * math.cos(math.radians(lat0))), 6), round(lat0 + y / 111200, 6)]
+    ground['items'] += [{'id': 'tZ', 'kind': 'twy', 'name': 'Z', 'line': [ll(-760, 0), ll(-600, 0), ll(-462, 0)]},
+                        {'id': 'tY', 'kind': 'twy', 'name': 'Y', 'line': [ll(-485, -140), ll(-485, 0), ll(-485, 140)]},
+                        {'id': 'hZ', 'kind': 'hold', 'name': 'Z1', 'point': ll(-500, 0)}]
+    c.page.add_init_script("(() => { const t = setInterval(() => { if (window.SiaAero && window.SiaAero.pass) { clearInterval(t); (" + _MAP_PASS + ")() } }, 5) })()")
+    c.context.route(re.compile(r'^https://tiles\.openfreemap\.org/styles/'), lambda route, request=None: route.fulfill(status=200, content_type='application/json', body=_basemap_0857(c.tone, ground, runways)))
+    c.open('maps', docs=fdocs(_ground_flight_0857(lat0, lon0)) + [['cache/maps/state.json', {}, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.js(_RWY0857_JS, [ground, runways])
+    _ground_at(c, 15, 1800, (lon0, lat0))       # the ground read first, the aerodrome in view (as D390)
+    c.wait(600)
+    c.js("async () => { (await import('/modules/maps/ground.js')).setGroundHl('g:twy:Z'); return true }")
+    where = (ll(-470, 0)[0], lat0)
+    _ground_at(c, 16, 1800, where)
+    c.wait(600)
+    a = c.js(_D412_BOX, '__d412a')
+    c.ok(a.get('box'), a, 'the number of the threshold 09 is written (its box placed by the pass)')
+    c.ok(a.get('crossed') and a.get('hl') == 'g:twy:Z' and a.get('holds', 0) >= 1, a, 'the taxiway Z runs under the number, highlighted, its hold drawn (the case means something)')
+    c.ok(a.get('zPainted', 0) >= 200, a, 'the highlighted Z is painted on the canvas (opaque on its line): the ground was read')
+    c.shot(f'D412_ground_{c.width}_{c.tone}.png')
+    # the same view without the ground: nothing highlighted, no kind shown
+    c.js("async () => { const G = await import('/modules/maps/ground.js'); G.setGroundHl(null); const g = window.__mp.S.ground; for (const k in g.kinds) g.kinds[k] = false; return true }")
+    _ground_at(c, 16, 1800, where)
+    c.wait(600)
+    b = c.js(_D412_BOX, '__d412b')
+    d = c.js(_D412_DIFF)
+    c.eq(d.get('same'), True, 'the number at the same place with and without the ground', what=f'{a} / {b}')
+    c.eq(d.get('differ'), 0, 'no pixel of the number\'s sign changed by the ground: no taxiway line, highlight or hold bar over it (red before: the highlight drawn over the number)', what=f'{d}')
+    c.check_errors()
+
