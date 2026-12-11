@@ -16076,3 +16076,36 @@ def f427(c):
         c.shot(f'F427_{c.design}_390_{c.lang}_{tag}.png')
     c.check_errors()
 
+
+@case('F429', 'The promise « Votre demande partira dès qu\'il aura fini. » never turns false (SOG-0916 b, the ergonomist): a route computation refused because the launcher is busy says the promise and waits; if the screen is left, the request is dropped and BACK on the screen no line still says « partira » without a request behind it, no pending note stays, and nothing starts by itself once the launcher is free',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0916 b (the ergonomist, 11 Dec 2026): « si la relance n\'a plus lieu, parce que l\'écran a été quitté ou la demande abandonnée, la phrase ne doit pas s\'avérer fausse » — the frame drops the waiting request with the screen (busy.later, life), so the line of the screen must go with it; French only')
+def f429(c):
+    c.page.add_init_script(_NAT_STUB)
+    st = _route_launcher(c, ['route/compute'])
+    st['running'] = dict(_BUSY_RUNNING)
+    open_proc(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the two buttons (the launcher has the job)')
+    computes = lambda: [x for x in st['posts'] if (x.get('args') or {}).get('action') == 'compute']
+    n0 = len(computes())
+    st['busy'] = True
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    B = f'{FUEL} [data-routealts] [data-rrefused=busy]'
+    c.until(f"!!document.querySelector('{B}')", timeout=10000, what='the busy sentence of the computation')
+    c.ok('partira' in norm(c.text(B)), c.text(B), 'the line says the promise while the request waits')
+    # the screen is left. The promise must stay TRUE, by one of the two acceptable outcomes: (1) the request still waits (its note stays) and starts alone when the launcher is free,
+    # or (2) it is dropped (its note goes) and, back on the screen, no line says « partira » without a request behind it and nothing started
+    c.js("() => { location.hash = '#maps' }")
+    c.wait(2000)
+    waits = c.js("() => [...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('En attente'))")
+    st['busy'] = False
+    c.wait(3000)
+    started = len(computes()) - n0
+    c.eq([waits, started], [waits, 1 if waits else 0], 'the request still waits and starts alone when the launcher is free, OR it was dropped and nothing starts by itself — never a promise that is not kept', what='outcome')
+    c.js("() => { location.hash = '#fuel' }")
+    c.until(f"!!document.querySelector('{FUEL}')", timeout=15000, what='back on the screen')
+    c.wait(1500)
+    left = c.js("() => [...document.querySelectorAll('[data-rrefused=busy], [data-rwait]')].map(e => (e.textContent || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim()).filter(t => t.includes('partira'))")
+    pending = c.js("() => [...document.querySelectorAll('#fNotes .f-note')].filter(n => n.textContent.includes('En attente')).length")
+    c.eq([left, pending], [[], 0], 'back on the screen: no line still says « partira », and no pending note stays once the request has left or was dropped', what='back')
+    c.check_errors()
