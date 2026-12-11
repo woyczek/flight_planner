@@ -13,6 +13,7 @@ Rules covered
     the states of Procédures, Points VFR and Aéronefs beside it (not left « busy »); the Map reads the traffic circuits through the real client of the launcher and keeps them.
 """
 import ast
+import contextlib
 import datetime
 import importlib.util
 import json
@@ -810,3 +811,375 @@ def k1477(c):
     J._HELPERS.update({'ground/fetch': stale, 'base/update': fresh})
     c.eq((J.helper_purge(), sorted(J._HELPERS)), (1, ['base/update']), 'the purge frees an answer kept longer than HELPER_KEEP_S and keeps a fresh one', what='purge')
     J._HELPERS.clear()
+
+
+# ----------------------------------------------------------------------------------------------------------------------- SOG-0916 : « Travaux du lanceur »
+@contextlib.contextmanager
+def _locks_empty():
+    """The registry of the watched locks of the launcher, emptied for a case and given back (a case that ran after the launcher was imported has its own SYNC_LOCK and AERO_LOCK there)."""
+    _imports()
+    import lock_watch
+    saved = (dict(lock_watch._ALL), dict(lock_watch._SOURCES))
+    lock_watch._ALL.clear()
+    lock_watch._SOURCES.clear()
+    try:
+        yield lock_watch
+    finally:
+        lock_watch._ALL.clear()
+        lock_watch._ALL.update(saved[0])
+        lock_watch._SOURCES.clear()
+        lock_watch._SOURCES.update(saved[1])
+
+
+def _lanes(td, **kw):
+    """Jobs of the launcher on an invented tree, with six invented verbs under the keys of the real ones whose class of stop is under test: vfr/fetch (clean), base/status and pdf/status (reads),
+    route/compute (late: it never reads the stop), signalement/ajouter (forbidden: report), gesture/run (not classified)."""
+    J, _ = _imports()
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import jobs_view
+    gate = threading.Event()
+
+    def hold(job, a, ctx):      # it ends when it is asked to stop, or when the case lets it go
+        while not job.cancelled() and not gate.is_set():
+            time.sleep(0.005)
+        return {'ok': not job.cancelled()}
+
+    def deaf(job, a, ctx):      # it never reads the stop: it ends when the case lets it go
+        gate.wait(10)
+        return {'ok': True}
+    ok = lambda a: a if isinstance(a, dict) else None
+    registry = {('vfr', 'fetch'): (hold, ok), ('base', 'status'): (hold, ok), ('pdf', 'status'): (hold, ok), ('route', 'compute'): (deaf, ok), ('signalement', 'ajouter'): (deaf, ok), ('gesture', 'run'): (deaf, ok)}
+    data = str(Path(td) / 'data')
+    Path(data).mkdir(parents=True, exist_ok=True)
+    jobs = J.Jobs(registry, ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False, **kw)
+    return J, jobs_view, jobs, gate
+
+
+def _ended(*jobs):
+    for j in jobs:
+        if j is not None and j.thread is not None:
+            j.thread.join(5)
+
+
+@case('K1660', 'The list of the jobs of the launcher (SOG-0916): empty when nothing runs; a job shows who asked (trigram + screen), why (a closed code), its arguments of the « busy » summary only (zones, terrain, action: no path, no token) and how it stops; a code out of the closed list is ignored, never refused',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0916 (the ergonomist, 11 Dec 2026): « un bouton, pour voir la file d\'attente du lanceur, et annuler une action (ou toutes) […] si on annule un calcul rad, on doit savoir qui l\'a demandé, et pourquoi ». Red before: the launcher had no list route, kept no motive and no screen, and its refusal « busy » was the only place that named the running job. The list is read from this workstation only; nothing of it carries a path, a token or an address')
+def k1660(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td)
+        try:
+            L0 = V.listing(jobs)
+            c.eq({k: L0[k] for k in ('ok', 'held', 'place', 'side', 'reads', 'max_reads', 'queue', 'locks')}, {'ok': True, 'held': '', 'place': None, 'side': None, 'reads': [], 'max_reads': 6, 'queue': [], 'locks': []}, 'nothing runs: no place, no side, no read, no queue, no lock', what='empty')
+            c.eq(sorted(V.listing(jobs)), ['at', 'held', 'locks', 'max_reads', 'ok', 'place', 'queue', 'reads', 'side'], 'the list has these keys and no other', what='keys')
+            r = jobs.start('vfr', 'fetch', {'zones': ['fr', 'be'], 'icao': 'LFPO', 'action': 'x', 'path': 'Z:/invented/place', 'token': 'tk-invented-1', 'deep': {'a': 1}}, author='TST', why='update-data', screen='data')
+            c.eq(r.get('ok'), True, f'a clean job starts ({r})', what='started')
+            L = V.listing(jobs)
+            p = L['place']
+            c.eq({k: p[k] for k in ('id', 'set', 'verb', 'args', 'author', 'screen', 'why', 'auto', 'stop', 'effect', 'also', 'cause', 'cancelling')},
+                 {'id': r['job'], 'set': 'vfr', 'verb': 'fetch', 'args': {'zones': ['fr', 'be'], 'icao': 'LFPO', 'action': 'x'}, 'author': 'TST', 'screen': 'data', 'why': 'update-data', 'auto': False, 'stop': 'clean', 'effect': 'taken-stays', 'also': '', 'cause': '', 'cancelling': False},
+                 'the place shows who (trigram, screen), why, the arguments of the « busy » summary only, and how it stops', what='place')
+            c.ok(all(k in p for k in ('age', 'step', 'done', 'total', 'unit', 'alive', 'silent', 'started')), sorted(p), 'and its age, step, progress and signs of life')
+            dumped = json.dumps(L)
+            c.ok('invented' not in dumped and 'tk-' not in dumped and '"deep"' not in dumped, dumped[:200], 'no path, no token, no other argument anywhere in the list')
+            r2 = jobs.start('base', 'status', {}, author='TST', why='Flight-Plan', screen=['fuel'])
+            r3 = jobs.start('pdf', 'status', {}, author='TST', why='check-state', screen='frame')
+            c.eq((r2.get('ok'), r3.get('ok')), (True, True), 'two reads start beside the place', what='reads')
+            reads = {e['id']: e for e in V.listing(jobs)['reads']}
+            c.eq((reads[r2['job']]['why'], reads[r2['job']]['screen'], reads[r3['job']]['why'], reads[r3['job']]['screen']), ('', '', 'check-state', 'frame'),
+                 'a code out of the closed list (« Flight-Plan », a list) is ignored: the field stays empty, the job is not refused; a code of the list is kept', what='closed list')
+            c.eq([(e['stop'], e['effect']) for e in reads.values()], [('clean', 'nothing-undone')] * 2, 'a read writes nothing: clean, nothing undone', what='reads class')
+            c.eq(jobs.view(r['job'])['why'], 'update-data', 'the page that follows its job reads the same two fields in its own view', what='view')
+        finally:
+            gate.set()
+            jobs.cancel(jobs.cur.id) if jobs.cur else None
+            _ended(jobs.cur, *jobs.reads.values())
+
+
+@case('K1661', 'Stop class « clean » (SOG-0916): cancelling from the list stops the job, says « pilot » (cut_by), gives the consequence; a ceded request leaves the queue; « cancel all » cuts the clean jobs, the reads and the queue and says so',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0916 (the ergonomist: « avec les conséquences affichées »; a verb whose clean stop is not PROVEN is classed forbidden). Red before: no cut_by, no consequence, no « cancel all ». The clean verbs have been read line by line: the stop is read between two units of work and what is written is replaced atomically, or the verb stops before writing')
+def k1661(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td)
+        try:
+            j = jobs.start('vfr', 'fetch', {}, author='TST', why='update-data', screen='data')['job']
+            v = V.cancel(jobs, {'id': j, 'via': 'list'})
+            c.eq(v, {'ok': True, 'job': j, 'stop': 'clean', 'effect': 'taken-stays', 'also': ''}, 'cancelling a clean job from the list answers its class and its consequence', what='clean cancel')
+            _ended(jobs.cur)
+            c.eq((jobs.view(j)['state'], jobs.view(j)['cut_by']), ('cancelled', 'pilot'), 'the job ends « cancelled », cut by « pilot » (the page that follows it writes « Annulé depuis les travaux du lanceur. »)', what='cut_by pilot')
+            # « cancel all »: a place, two reads
+            jobs.start('vfr', 'fetch', {}, author='TST')
+            place = jobs.cur
+            a, b = jobs.start('base', 'status', {}, author='TST')['job'], jobs.start('pdf', 'status', {}, author='TST')['job']
+            r = V.cancel(jobs, {'all': True})
+            c.eq((r['ok'], sorted(r['cut']), r['asked'], r['kept']), (True, sorted([place.id, a, b]), [], []), '« cancel all » cuts the clean place and the reads: nothing asked, nothing kept', what='all clean')
+            _ended(place, *jobs.reads.values())
+            c.eq(V.listing(jobs)['place'], None, 'and the list is empty after', what='empty after')
+        finally:
+            gate.set()
+            _ended(jobs.cur, *jobs.reads.values())
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, G, net, jobs, clk, data = _world(td)
+        import jobs_view as V
+        try:
+            r = jobs.start('ground', 'fetch', {'icao': 'LFPO'}, author='TST', page_auto=True, why='keep-fresh', screen='maps')
+            gj = jobs.cur
+            c.ok(net.entered.wait(8), '', 'the automatic reading is on its way')
+            jobs.start('gesture', 'run', {}, author='TST')
+            gj.thread.join(5)
+            jobs.cur.thread.join(5)
+            q = V.listing(jobs)['queue']
+            c.eq([{k: e[k] for k in ('id', 'set', 'verb', 'args', 'author', 'screen', 'why', 'tries', 'stop', 'effect')} for e in q],
+                 [{'id': gj.id, 'set': 'ground', 'verb': 'fetch', 'args': {'icao': 'LFPO'}, 'author': 'TST', 'screen': 'maps', 'why': 'keep-fresh', 'tries': 1, 'stop': 'clean', 'effect': 'nothing-undone'}],
+                 'a request ceded to a gesture is in the list with who asked it, why, and its tries; leaving the queue undoes nothing', what='queue')
+            r = V.cancel(jobs, {'all': True})
+            c.eq((r['cut'], r['asked'], r['kept'], V.listing(jobs)['queue'], jobs.view(gj.id).get('gaveUp')), ([gj.id], [], [], [], True), '« cancel all » takes the ceded request out of the queue (the page that followed it reads « gaveUp »)', what='queue cut')
+        finally:
+            net.hold.set()
+
+
+@case('K1662', 'Stop class « late » (SOG-0916): route/compute is asked to stop and goes on to its end (the engine has no stop point): the list says « runs to its end » BEFORE, « stop asked » AFTER, and « cancel all » names it as asked, not cut',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0916 (the ergonomist: « tardive : route/compute, route/levels »). Red before: a cancelled route computation looked cancelled while its result was already computed and its cache written. The list never promises more than the code does')
+def k1662(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td)
+        try:
+            j = jobs.start('route', 'compute', {'action': 'compute', 'fl': 90, 'adep': 'LFPG', 'adest': 'LFMN', 'route': 'DCT'}, author='TST', why='auto-level', screen='fuel')['job']
+            p = V.listing(jobs)['place']
+            c.eq(p['args'], {'action': 'compute', 'level': 90}, 'the line says the LEVEL and nothing of the flight: an integer, no departure, no arrival, no route', what='level')
+            c.ok('LFPG' not in json.dumps(V.listing(jobs)) and 'DCT' not in json.dumps(V.listing(jobs)), '', 'the list carries no aerodrome of the flight nor its route')
+            c.eq([V._args({'fl': x}, ('route', 'compute')) for x in (5, 700, True, '90', None)], [{}] * 5, 'a level out of 10..660, a boolean, a text or nothing: no level', what='level bounds')
+            c.eq([V._args(a, ('route', 'levels')) for a in ({'levels': [90]}, {'levels': [90, 100, 5]}, {'levels': []}, {'levels': 'x'})], [{'level': 90}, {'levels': [90, 100]}, {}, {}], 'route/levels: one level is `level`, several are `levels` (at most twelve, each 10..660)', what='levels args')
+            c.eq((p['stop'], p['effect'], p['cause'], p['why'], p['screen'], p['author'], p['cancelling']), ('late', 'runs-to-end', '', 'auto-level', 'fuel', 'TST', False), 'a route computation: late, runs to its end; who asked and why (« for the Auto level ») are in the list', what='before')
+            v = V.cancel(jobs, {'id': j, 'via': 'list'})
+            c.eq(v, {'ok': True, 'job': j, 'stop': 'late', 'effect': 'runs-to-end', 'also': ''}, 'cancelling from the list is accepted and says what will happen', what='late cancel')
+            p = V.listing(jobs)['place']
+            c.eq((p['id'], p['cancelling'], jobs.view(j)['state'], jobs.view(j)['cut_by']), (j, True, 'running', 'pilot'), 'after the stop is asked the job still runs (nobody reads the stop): « cancelling », cut by the pilot', what='after')
+            r = V.cancel(jobs, {'all': True})
+            c.eq((r['cut'], r['asked'], r['kept']), ([], [j], []), '« cancel all » names it as ASKED, not cut', what='all asked')
+            gate.set()
+            _ended(jobs.cur)
+            c.eq(jobs.view(j)['state'], 'cancelled', 'it ends « cancelled » once its end is reached', what='ended')
+            lv = V.stop_of(('route', 'levels'))
+            c.eq((lv['stop'], lv['effect']), ('late', 'stops-between-levels'), 'route/levels is late too: it stops between two levels, never during one', what='levels')
+        finally:
+            gate.set()
+            _ended(jobs.cur)
+
+
+@case('K1663', 'Stop class « forbidden » (SOG-0916): the list refuses to cut a job whose stop is not clean (409 forbidden, with its cause), « cancel all » leaves it running and names it, and a verb not classified is forbidden « unproven »; the plain cancel of a page is unchanged',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0916 (the ergonomist: « un verbe dont l\'arrêt propre n\'est pas PROUVÉ est classé interdit pour l\'écran »). Red before: any job could be cancelled by its id, the writes of a report or an import included. The plain { id } of a page stays as it was (the page of a job keeps its own « Arrêter »)')
+def k1663(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td)
+        try:
+            j = jobs.start('signalement', 'ajouter', {}, author='TST', why='report-issue', screen='help')['job']
+            p = V.listing(jobs)['place']
+            c.eq((p['stop'], p['effect'], p['cause']), ('forbidden', '', 'report'), 'a report is forbidden, cause « report »', what='report')
+            v = V.cancel(jobs, {'id': j, 'via': 'list'})
+            c.eq(v, {'ok': False, 'status': 409, 'reason': 'forbidden', 'cause': 'report', 'job': j}, 'the list cannot cut it: 409, forbidden, its cause', what='refused')
+            r = V.cancel(jobs, {'all': True})
+            c.eq((r['cut'], r['asked'], r['kept']), ([], [], [{'id': j, 'set': 'signalement', 'verb': 'ajouter', 'cause': 'report'}]), '« cancel all » leaves it and names it with its cause', what='all kept')
+            p = V.listing(jobs)['place']
+            c.eq((p['cancelling'], jobs.view(j)['cut_by']), (False, ''), 'it was not even asked to stop', what='untouched')
+            c.eq(V.cancel(jobs, {'id': j}).get('ok'), True, 'the plain { id } of a page is accepted as before (the launcher does not take away the stop of a page from its own job)', what='plain')
+            gate.set()
+            _ended(jobs.cur)
+            gate.clear()
+            jobs.start('gesture', 'run', {}, author='TST')
+            p = V.listing(jobs)['place']
+            c.eq((p['stop'], p['cause']), ('forbidden', 'unproven'), 'a verb that is not classified is forbidden, cause « unproven »', what='unproven')
+            c.eq(V.cancel(jobs, {'id': p['id'], 'via': 'list'}).get('cause'), 'unproven', 'and the list does not cut it', what='unproven refused')
+        finally:
+            gate.set()
+            _ended(jobs.cur)
+
+
+@case('K1664', 'Who cut the job (SOG-0916): « pilot » for a cancel, « yield » for a cession to a gesture, « release » for a place given back by a page (with its trigram), « guard » for the launcher itself (with the reason and the seconds of silence); the first one stays',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0916 (the ergonomist: « celui dont le travail est coupé en est prévenu »; « Place rendue par {trigramme} » / « Arrêté par le lanceur : sans réponse depuis 5 min »). Red before: a cancelled job, a ceded one, a freed one and one stopped by the guard all ended « cancelled » with nothing to tell the page who did it')
+def k1664(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, G, net, jobs, clk, data = _world(td)
+        try:
+            jobs.start('ground', 'fetch', {'icao': 'LFPO'}, author='TST', page_auto=True)
+            gj = jobs.cur
+            c.ok(net.entered.wait(8), '', 'the automatic reading is on its way')
+            c.eq(gj.data['cut_by'], '', 'before anything: nobody cut it', what='before')
+            jobs.start('gesture', 'run', {}, author='TST')
+            gj.thread.join(5)
+            c.eq(jobs.view(gj.id)['cut_by'], 'yield', 'ceded to a gesture: « yield » (also in the view kept for the page that followed it)', what='yield')
+            jobs.cur.thread.join(5)
+        finally:
+            net.hold.set()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td, stale_s=0)
+        try:
+            j = jobs.start('vfr', 'fetch', {}, author='TST')['job']
+            c.eq(jobs.release_job(j, 'ABC').get('released'), True, 'a job that does not answer is given back by a page (here: no sign of life is tolerated)', what='freed')
+            d = jobs.view(j)
+            c.eq((d['cut_by'], d['cut_why'], d['cut_author']), ('release', '', 'ABC'), 'given back by a gesture: « release », with the trigram of the page (« Place rendue par ABC »), no guard reason', what='release')
+            gate.set()
+            _ended(jobs.cur)
+            gate.clear()
+            k = jobs.start('vfr', 'fetch', {}, author='TST')['job']
+            jobs.cancel(k, author='XYZ')
+            jobs.release_job(k)
+            d = jobs.view(k)
+            c.eq((d['cut_by'], d['cut_author']), ('pilot', 'XYZ'), 'cancelled by the pilot (with the trigram of the page), then freed: the first stays', what='first stays')
+            gate.set()
+            _ended(jobs.cur)
+            gate.clear()
+            first = jobs.start('base', 'status', {}, author='TST')
+            read = jobs.cur
+            jobs.start('pdf', 'status', {}, author='TST')      # a start runs the guard of the reads: the first has given no sign of life (stale_s = 0)
+            c.eq((read.data['cut_by'], read.data['cut_why'], isinstance(read.data['cut_silent'], int), read.data['cut_author']), ('guard', 'silent', True, ''), 'stopped by the launcher itself: « guard », the reason « silent », the seconds of silence, nobody\'s trigram', what='guard')
+            c.eq(read.data['result'].get('reason'), 'released', 'and its result keeps saying released (the pages that read it are not changed)', what='result')
+        finally:
+            gate.set()
+            _ended(jobs.cur, *jobs.reads.values())
+
+
+@case('K1665', 'The locks that block in silence (SOG-0916): the synchronisation and the aeronautical download say who holds and who WAITS (a second synchronisation is « waiting »), by age only; the lock behaves as before (with, non-blocking acquire); the pass of the aircraft types counts its queue; none can be cut',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0916 (the ergonomist: « une seconde synchronisation en attente doit y apparaître en attente »). Red before: SYNC_LOCK and AERO_LOCK were plain locks: a second synchronisation waited in its thread and nothing showed it. Ages only: not who, not a path, not an address')
+def k1665(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty() as LW:
+        J, V, jobs, gate = _lanes(td)
+        sync, aero = LW.Watched('sync'), LW.Watched('aero-fetch')
+        free, got = threading.Event(), threading.Event()
+
+        def holder():
+            with sync.by(V.who({'author': 'XYZ', 'screen': 'no-such-screen'}, False)):
+                got.set()
+                free.wait(10)
+        t1 = threading.Thread(target=holder, daemon=True)
+
+        def waiter():
+            with sync.by(V.who({'author': 'abc', 'screen': 'data'}, True)):
+                pass
+        t2 = threading.Thread(target=waiter, daemon=True)
+        try:
+            c.eq(V.listing(jobs)['locks'], [], 'no lock held: nothing in the list', what='none')
+            t1.start()
+            c.ok(got.wait(5), '', 'the first synchronisation holds the lock')
+            c.eq(sync.acquire(blocking=False), False, 'the lock refuses a non-blocking acquire while held (base/move-sources relies on it)', what='non-blocking')
+            t2.start()
+            end = time.time() + 5
+            while time.time() < end and len(V.listing(jobs)['locks']) < 2:
+                time.sleep(0.01)
+            rows = V.listing(jobs)['locks']
+            c.eq([(r['kind'], r['state'], r['stop'], r['cause']) for r in rows], [('sync', 'running', 'forbidden', 'sync'), ('sync', 'waiting', 'forbidden', 'sync')], 'the second synchronisation is « waiting », the first « running »; none can be cut (cause « sync »)', what='rows')
+            c.eq(sorted(rows[0]), ['age', 'also', 'author', 'cause', 'effect', 'kind', 'paired', 'screen', 'state', 'stop'], 'a synchronisation row carries an age, codes, the trigram, the screen and « from a paired device »: no name of a device, no path, no address', what='keys')
+            c.eq([(r['author'], r['screen'], r['paired']) for r in rows], [('XYZ', '', False), ('', 'data', True)], 'the holder (a screen out of the list is ignored) and the waiter (a trigram that is not upper case is ignored; from a paired device)', what='who')
+            c.eq(V.cancel(jobs, {'all': True})['kept'], [{'kind': 'sync', 'state': 'running', 'cause': 'sync'}, {'kind': 'sync', 'state': 'waiting', 'cause': 'sync'}], '« cancel all » names both and cuts neither', what='all')
+            free.set()
+            t1.join(5)
+            t2.join(5)
+            c.eq(V.listing(jobs)['locks'], [], 'when they are done the list is empty again (the count of waits is back to zero)', what='after')
+            aero.acquire()
+            rows = V.listing(jobs)['locks']
+            c.eq(([(r['kind'], r['state'], r['cause']) for r in rows], sorted(rows[0])), ([('aero-fetch', 'running', 'no-stop')], ['age', 'also', 'cause', 'effect', 'kind', 'state', 'stop']), 'the aeronautical download holds a lock with no stop point: « no-stop » (no author: only a synchronisation can come from another device)', what='aero')
+            aero.release()
+            LW.source('aircraft-pass', lambda: {'running': 12, 'queued': 3})
+            rows = V.listing(jobs)['locks']
+            c.eq([(r['kind'], r['state'], r['age'], r['queued'], r['cause']) for r in rows], [('aircraft-pass', 'running', 12, 3, 'no-stop')], 'the pass of the aircraft types: running, its age, the NUMBER of codes waiting (not the codes)', what='aircraft')
+        finally:
+            free.set()
+
+
+@case('K1666', 'The class of each verb (SOG-0916): every verb the table names exists, the codes are of the closed lists, the verbs whose clean stop is not proven are forbidden « unproven », the reads are clean, the proc verbs are clean, the lists are the ones announced to the screen',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0916 (the ergonomist: « un verbe dont l\'arrêt propre n\'est pas PROUVÉ est classé interdit »). The table of tools/jobs_view.py is checked against the real registry: a verb renamed would fall silently to « unproven ». base/collect, base/charts-build, aircraft/fetch and aircraft/build stay unproven until their stop is read line by line')
+def k1666(c):
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import jobs_view as V
+    import regen_jobs as J
+    found, failed = {}, []
+    for f in sorted((ROOT / 'tools' / 'regen').glob('*.py')):
+        if f.name.startswith('_'):
+            continue
+        try:
+            found.update(_verbs(f.stem).VERBS)
+        except Exception as e:      # a game that does not load here is not this case's business
+            failed.append((f.name, str(e)[:80]))
+    c.ok(len(found) > 50, f'{len(found)} verbs, failed: {failed}', 'the real registry is read (more than 50 verbs)')
+    named = sorted(set(V.BY_VERB) | set(V.FORBIDDEN))
+    c.eq([k for k in named if k not in found and not any(n.startswith(k[0]) for n, _ in failed)], [], 'every verb named in the table exists in the registry (a verb renamed would fall to « unproven » without a word)', what='named exist')
+    every = {k: V.stop_of(k) for k in found}
+    c.eq(sorted({v['stop'] for v in every.values()}), ['clean', 'forbidden', 'late'], 'the three classes are all used', what='classes')
+    c.eq([k for k, v in every.items() if v['effect'] not in V.EFFECTS + ('',) or v['also'] not in V.EFFECTS + ('',) or v['cause'] not in V.CAUSES + ('',)], [], 'every effect and every cause is of the closed lists', what='closed')
+    c.eq([k for k, v in every.items() if (v['stop'] in ('clean', 'late') and (not v['effect'] or v['cause'])) or (v['stop'] == 'forbidden' and (v['effect'] or not v['cause']))], [], 'a clean or late verb says its consequence and no cause; a forbidden one says its cause and no consequence', what='shape')
+    c.eq([V.stop_of(k)['cause'] for k in (('base', 'collect'), ('base', 'charts-build'), ('aircraft', 'fetch'), ('aircraft', 'build'), ('gesture', 'run'))], ['unproven'] * 5, 'base/collect, base/charts-build, aircraft/fetch, aircraft/build and an unknown verb: forbidden « unproven »', what='unproven')
+    c.eq((V.stop_of(('route', 'import-rad'))['cause'], V.stop_of(('signalement', 'ajouter'))['cause'], V.stop_of(('base', 'build'))['effect'], V.stop_of(('route', 'compute'))['effect']),
+         ('rad-write', 'report', 'zone-not-installed', 'runs-to-end'), 'the import of the RAD (in writing) and a report are forbidden with their cause; a zone build leaves the zone not installed; a computation runs to its end', what='named')
+    c.eq([k for k in J.PARALLEL if k in found and (V.stop_of(k)['stop'], V.stop_of(k)['effect']) != ('clean', 'nothing-undone')], [], 'every verb of the lane PARALLEL (a read that writes nothing, not even a cache: K1461) is clean, nothing undone', what='reads')
+    c.eq([k for k in found if k[0] == 'proc' and k not in J.PARALLEL and V.stop_of(k)['stop'] != 'clean'], [], 'every proc verb that writes is clean (the stop is read before the file and before the commit of an aerodrome)', what='proc')
+    c.eq((V.WHY, V.SCREEN, V.CUT_BY), (('flight-plan', 'auto-level', 'keep-fresh', 'screen-open', 'update-data', 'build-base', 'import-files', 'check-state', 'report-issue', 'other'),
+                                       ('fuel', 'maps', 'report', 'data', 'flightlog', 'website', 'settings', 'help', 'missions', 'frame'), ('pilot', 'yield', 'release', 'guard')), 'the closed lists are the ones announced to the screen', what='lists')
+    c.eq(V.CUT_WHY, ('silent', 'cancel-ignored', 'orphan'), 'and the reasons of the guard', what='guard reasons')
+
+
+@case('K1667', 'The list and the cancel are for this workstation only (SOG-0916): the route is « poste » (a paired device and the relay: refused), the handler repeats the refusal (403), « cancel all » from a paired device cuts nothing; the POST of a job carries why and screen to the job; SYNC_LOCK and AERO_LOCK are the watched ones',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0916 (the ergonomist: « sur le poste du lanceur seulement : la route de liste refuse un appareil appairé, comme regen/job »; Sécurisation reads the diff). Red before: no such route; the locks were plain')
+def k1667(c):
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import importlib
+    import lock_watch
+    L = importlib.import_module('launch')
+    c.eq(L.ROUTES.get(('GET', '/__setup/regen/list')), ('_get_regen_state', 'poste', False), 'the list route is declared « poste » and not open to the relay', what='table')
+    c.ok(isinstance(L.SYNC_LOCK, lock_watch.Watched) and isinstance(L.AERO_LOCK, lock_watch.Watched), '', 'SYNC_LOCK and AERO_LOCK are the watched locks')
+    src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    post = src.split('def _post_sync(self')[1].split('@route')[0]
+    c.ok('with SYNC_LOCK.by(jobs_view.who(a, self._lan() or self._relay())):' in post and post.index("a['author'] = self.relay_device['trigram']") < post.index('SYNC_LOCK.by('), '', 'the synchronisation route tells who holds the lock, the relay author being fixed BEFORE the tag is taken')
+
+    class Fake:
+        def __init__(self, lan):
+            self.lan, self.out, self.path = lan, [], '/__setup/regen/list'
+
+        def _allowed(self):
+            return True
+
+        def _lan(self):
+            return self.lan
+
+        def _json(self, obj, status=200):
+            self.out.append((status, obj))
+    kept = L.REGEN
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td)
+        L.REGEN = jobs
+        try:
+            f = Fake(True)
+            L.Setup._get_regen_state(f, '/__setup/regen/list')
+            c.eq(f.out, [(403, {'error': 'refusé'})], 'a paired device reads no list: 403', what='lan list')
+            f = Fake(False)
+            L.Setup._get_regen_state(f, '/__setup/regen/list')
+            c.eq((f.out[0][0], f.out[0][1]['ok'], f.out[0][1]['place']), (200, True, None), 'the workstation reads it', what='poste list')
+            body = json.dumps({'set': 'vfr', 'verb': 'fetch', 'args': {}, 'author': 'TST', 'why': 'update-data', 'screen': 'data'}).encode()
+            f = Fake(False)
+            L.Setup._post_regen_job(f, '/__setup/regen/job', body)
+            j = f.out[0][1]['job']
+            c.eq((f.out[0][0], jobs.view(j)['why'], jobs.view(j)['screen'], jobs.view(j)['author']), (200, 'update-data', 'data', 'TST'), 'the POST of a job carries why and screen (and the trigram) to the job', what='post fields')
+            f = Fake(True)
+            L.Setup._post_regen_job(f, '/__setup/regen/job/cancel', json.dumps({'all': True}).encode())
+            c.eq((f.out, jobs.view(j)['state']), ([(403, {'error': 'refusé'})], 'running'), '« cancel all » from a paired device is refused and cuts nothing', what='lan all')
+            f = Fake(True)
+            L.Setup._post_regen_job(f, '/__setup/regen/job/cancel', json.dumps({'id': j, 'via': 'list'}).encode())
+            c.eq((f.out, jobs.view(j)['state']), ([(403, {'error': 'refusé'})], 'running'), 'nor does a paired device cut one job', what='lan one')
+            f = Fake(False)
+            L.Setup._post_regen_job(f, '/__setup/regen/job/cancel', json.dumps({'all': True}).encode())
+            c.eq((f.out[0][0], f.out[0][1]['cut']), (200, [j]), 'the workstation does', what='poste all')
+        finally:
+            gate.set()
+            L.REGEN = kept
+            _ended(jobs.cur)

@@ -29,6 +29,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
+import jobs_view  # SOG-0916 : les listes fermées des champs `why` et `screen` d'un travail, la classe d'arrêt de chaque verbe, la liste des travaux
 import outbound  # le User-Agent du lanceur, chaque échec dit en console
 import personal_use  # la coche « usage personnel » tenue par le lanceur (SOG-0238) : la garde de SOG-0772
 from secrets import token_urlsafe  # jeton d'un travail (le paramètre « secrets » des fonctions est un dossier)
@@ -206,12 +207,13 @@ class Job:
     """Un travail : son état lisible par la page, ses aides (étape, journal), l'annulation demandée, et la sortie des zones
     rendue par une page sans fenêtre (token, put, take)."""
 
-    def __init__(self, set_, verb, args, clean=str, author=''):
+    def __init__(self, set_, verb, args, clean=str, author='', why='', screen=''):
         self.clean = clean  # nettoyage des secrets (clean_error) : toute ligne et toute étape passent par lui
         self.author = author  # trigramme de la page qui a lancé le travail ('' sans lui) : l'auteur de commit_outputs
         self.id = uuid.uuid4().hex[:12]
         self.data = {'id': self.id, 'set': set_, 'verb': verb, 'args': args, 'author': author, 'state': 'running', 'step': '',
-                     'done': 0, 'total': 0, 'unit': '', 'log': [], 'result': None, 'started': int(time.time()), 'ended': None}
+                     'done': 0, 'total': 0, 'unit': '', 'log': [], 'result': None, 'started': int(time.time()), 'ended': None,
+                     'why': why, 'screen': screen, 'cut_by': '', 'cut_why': '', 'cut_silent': 0, 'cut_author': ''}      # SOG-0916 : le motif et l'écran (listes fermées, jobs_view), et qui a coupé le travail : cut_by (pilot | yield | release | guard), cut_why (guard : silent | cancel-ignored | orphan), cut_silent (secondes de silence), cut_author (le trigramme de la page qui a coupé)
         self._cancel = threading.Event()
         # jeton du travail : sa page sans fenêtre le réclame une seule fois (claim, après offer du verbe) ; jamais dans
         # view(), le fichier du dernier travail, un journal, une ligne de commande ni une adresse
@@ -494,9 +496,9 @@ class Jobs:
     READS_KEPT = 32
     MAX_READS = 6      # SOG-0384 (Sécurisation) : au plus six lectures parallèles EN COURS à la fois (l'écran en lance trois à l'ouverture), comptées sous le verrou : une page ne peut pas en lancer cent (READS_KEPT ne borne que ce qui est GARDÉ) ; la septième : le refus « occupé » (409)
 
-    def _start_read(self, key, fn, a, author):
+    def _start_read(self, key, fn, a, author, why='', screen=''):
         """SOG-0384 : une lecture pure part à côté du travail en cours (et des autres lectures), sans tenir la place : un fil à elle, son identifiant, ni le fichier du dernier travail, ni le journal persistant, ni le délai minimal."""
-        job = Job(*key, a, clean=lambda t: clean_error(t, self.ctx), author=author)
+        job = Job(*key, a, clean=lambda t: clean_error(t, self.ctx), author=author, why=why, screen=screen)
         with self.lock:
             running = sum(1 for r in self.reads.values() if r.data['state'] == 'running')
             if running >= self.MAX_READS:
@@ -534,12 +536,14 @@ class Jobs:
                 job.data['state'] = 'error'
                 job.data['ended'] = job.data['ended'] or int(time.time())
 
-    def start(self, set_, verb, args, author='', auto=False, page_auto=False, _resume=None):
+    def start(self, set_, verb, args, author='', auto=False, page_auto=False, _resume=None, why='', screen=''):
         """auto : le travail est lancé par le lanceur LUI-MÊME (le gardien du synoptique, tools/weather_keep.py) : il cède la place à tout geste qui n'est pas une lecture à côté (SOG-0525 (3)).
         page_auto : la page a posé `auto: true` (le booléen, POST de regen/job) : pris en compte SEULEMENT pour AUTO_OK sur ses arguments normalisés (auto_allowed), sinon ignoré en silence ; le travail cède alors la place ET est repris seul
         (SOG-0841, lot 2). _resume : une entrée de la file (jamais un champ du POST) : la même demande relancée par resume_tick, par CE chemin (contrôle, garde, voies) ; seul le plancher MIN_GAP n'est pas opposé."""
         key = (str(set_ or ''), str(verb or ''))
         author = author if isinstance(author, str) and TRIGRAM.fullmatch(author) else ''
+        screen = jobs_view.code(screen, jobs_view.SCREEN)      # SOG-0916 : une liste fermée ; hors liste : ignoré, jamais refusé
+        why = jobs_view.code(why, jobs_view.WHY) or ('keep-fresh' if auto is True and not page_auto else '')      # un travail lancé par le lanceur lui-même garde à jour
         if key not in self.registry:
             return {'ok': False, 'status': 400, 'message': f'unknown operation {key[0]}/{key[1]}'}
         fn, check = self.registry[key]
@@ -566,7 +570,7 @@ class Jobs:
             if held:
                 return {'ok': False, 'status': 409, 'reason': held, 'message': f'no job starts now ({held})'}
             if running:      # une lecture pure à côté du travail qui tient la place (ou d'une autre lecture qui la tient) : jamais refusée. Seule, elle se comporte comme avant (le dernier travail, le fichier du dernier travail)
-                return self._start_read(key, fn, a, author)
+                return self._start_read(key, fn, a, author, why, screen)
         resumable = bool(page_auto is True or _resume) and auto_allowed(key, a)      # jugé sur les arguments normalisés, après la garde
         if key != ('weather', 'world') and not (auto or resumable):      # un travail lancé sans geste ne fait jamais céder un autre : il reçoit « occupé » (la page le prend pour « pas maintenant »)
             self._yield_auto(key)
@@ -587,7 +591,7 @@ class Jobs:
             prev = self.last.get(key)
             if not free:
                 self.last[key] = now
-            job = Job(*key, a, clean=lambda t: clean_error(t, self.ctx), author=author)
+            job = Job(*key, a, clean=lambda t: clean_error(t, self.ctx), author=author, why=why, screen=screen)
             job.auto = bool(auto) or resumable
             job.resumable = resumable
             if _resume and resumable:
@@ -619,6 +623,7 @@ class Jobs:
             return      # SOG-0841 : un calcul de route court à côté d'une lecture du sol (SOG-0206) : il ne la fait pas céder
         with cur._sl:      # la demande de cession et l'entrée du bouclier se croisent ici : l'une ou l'autre gagne
             cur.yielded = True
+            cur.data['cut_by'] = cur.data.get('cut_by') or 'yield'
             cur._cancel.set()
         cur.cancel_at = cur.cancel_at or time.time()
         t0 = time.time()
@@ -699,7 +704,7 @@ class Jobs:
             if tries > RESUME_TRIES or now - born >= RESUME_TTL_S:
                 self._settle(job.id, queued=False, gaveUp=True)
                 return
-            self.queue.append({'key': key, 'args': a, 'author': job.author, 'tries': tries, 'born': born, 'origin': job.id})
+            self.queue.append({'key': key, 'args': a, 'author': job.author, 'tries': tries, 'born': born, 'origin': job.id, 'why': job.data.get('why', ''), 'screen': job.data.get('screen', '')})
             self._settle(job.id, queued=True)
             while len(self.queue) > RESUME_MAX:
                 self._settle(self.queue.pop(0)['origin'], queued=False, gaveUp=True)
@@ -719,7 +724,7 @@ class Jobs:
             if e is None:
                 return None
             self.queue.remove(e)
-        r = self.start(e['key'][0], e['key'][1], e['args'], author=e['author'], auto=True, page_auto=True, _resume=e)
+        r = self.start(e['key'][0], e['key'][1], e['args'], author=e['author'], auto=True, page_auto=True, _resume=e, why=e.get('why', ''), screen=e.get('screen', ''))
         with self.lock:
             if r.get('ok'):
                 return r['job']
@@ -863,11 +868,11 @@ class Jobs:
             with self.lock:
                 c = self.ceded.get(id_)
             if c is not None:      # SOG-0841 (lot 2) : un travail cédé à un geste : la page qui le suivait lit où en est sa demande (en file, reprise comme tel travail, abandonnée), même quand d'autres travaux ont pris la place
-                return {**(v if v and v.get('id') == id_ else {'id': id_, 'state': 'cancelled', 'yielded': True, 'result': {'ok': False, 'reason': 'yielded'}}), **c}
+                return {**(v if v and v.get('id') == id_ else {'id': id_, 'state': 'cancelled', 'yielded': True, 'cut_by': 'yield', 'result': {'ok': False, 'reason': 'yielded'}}), **c}
             return v if v and v.get('id') == id_ else {'ok': False, 'status': 410, 'message': 'no such job'}
         return {'job': v}
 
-    def cancel(self, id_):
+    def cancel(self, id_, by='pilot', author=''):
         with self.lock:
             queued = next((e for e in self.queue if e['origin'] == id_), None)
             if queued is not None:      # SOG-0841 : le pilote (ou la page qui part) retire sa demande cédée de la file ; seulement l'entrée dont CET identifiant est l'origine, jamais un autre travail
@@ -881,6 +886,8 @@ class Jobs:
                 j = self.reads[id_]
         if not j or j.id != id_:
             return {'ok': False, 'status': 410, 'message': 'no such job'}
+        if j.data['state'] == 'running' and not j.data.get('cut_by'):
+            j.data.update(cut_by=by, cut_author=author)      # SOG-0916 : qui a coupé (la page qui suit son travail le lit)
         j._cancel.set()
         j.cancel_at = j.cancel_at or time.time()
         return {'ok': True, 'job': j.id}
@@ -908,7 +915,7 @@ class Jobs:
             j = self.cur
             return self._summary(j) if j and j.data['state'] == 'running' else None
 
-    def release_job(self, id_):
+    def release_job(self, id_, author=''):
         """Libère la place d'un travail qui ne répond plus (SOG-0245) : seulement s'il est « stuck » ou si son fil n'est plus là ; le lanceur arrête les processus que le travail a déclarés (Job.track), le travail se termine
         « cancelled » avec la raison `released`, et ce que son fil abandonné écrira plus tard est perdu. Un travail qui a donné signe de vie : 409 `alive` (l'annuler d'abord : cancel)."""
         with self.lock:
@@ -924,14 +931,16 @@ class Jobs:
             v = self.vitals(j)
             if v['alive'] not in ('stuck', 'gone'):
                 return {'ok': False, 'status': 409, 'reason': 'alive', 'message': 'the job gave a sign of life: cancel it first', 'silent': v['silent']}
-            procs = self._mark_released(j, v['silent'])
+            procs = self._mark_released(j, v['silent'], author=author)
             self._save()
         self._kill(procs)
         return {'ok': True, 'job': j.id, 'released': True}
 
-    def _mark_released(self, j, silent, why=None):
+    def _mark_released(self, j, silent, why=None, author=''):
         """Sous le verrou : le travail est libéré (état « cancelled », raison `released`) ; ce que son fil abandonné écrira plus tard est perdu. Rend les processus qu'il a déclarés, à arrêter HORS du verrou (_kill)."""
         j.released = True
+        if not j.data.get('cut_by'):      # SOG-0916 : `why` dit que c'est le garde du lanceur (silence, arrêt non obéi) ; sans lui c'est le geste « Libérer » d'une page
+            j.data.update(cut_by='guard' if why else 'release', cut_why=why or '', cut_silent=int(silent), cut_author='' if why else author)
         j._cancel.set()
         procs = list(j.procs)
         j.data['state'] = 'cancelled'
@@ -964,6 +973,7 @@ class Jobs:
                 procs += self._mark_released(j, v['silent'], 'cancel-ignored')
             elif j.cancel_at is None and now - j.polled >= self.read_orphan_s:
                 j.log('cancelled: the page no longer asks')
+                j.data.update(cut_by='guard', cut_why='orphan', cut_silent=int(v['silent'])) if not j.data.get('cut_by') else None
                 j._cancel.set()
                 j.cancel_at = now
         return procs
