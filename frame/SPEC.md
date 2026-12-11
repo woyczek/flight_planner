@@ -1040,6 +1040,13 @@ launcher can serve that device over the local network, so the device works as th
   address really reached must be public, checked before TLS and at every hop (a name that points to 192.168.x or
   127.0.0.1 is refused, 403). A redirect is followed only to such a host over https, and the IVAO key never follows
   to another host; otherwise the redirect is given back to the page as it is.
+  **Size** (SOG-0381): a relayed answer is never given back cut. Up to 8 MiB it passes as it is; from 8 MiB to the hard cap of
+  12 MiB it is given back whole with `X-SOG-Big: 1`; past the cap the relay answers **413**, `X-SOG-Reason: toobig`,
+  `X-SOG-Cap: 12582912` (the cap in bytes: the page says the figure of the launcher) and **no body**, never `X-SOG-Offline`.
+  The cap is counted twice, on the bytes read and on the bytes after decompression: the launcher asks for gzip (alone: no field
+  of the page sets it), decompresses by pieces under the same cap, and refuses with 502 `X-SOG-Reason: encoding` any other
+  encoding, an unfinished stream, bytes after its end or a second member. The size of each answer (host, status, bytes read,
+  bytes decompressed, duration; never the address) goes to the launcher's console. The error path follows the same rules.
 - **`GET /__setup/status`** is the detection only, the same shape everywhere (29 Oct 2026): `{ server, data, dataGit, host
   (the computer's name), lan (the request came from the local network), lnm (Little Navmap database kinds; [] for a paired
   device) }`. `FrameData.launcher.detect()` returns it. The workstation's own settings (installation path, git, the data

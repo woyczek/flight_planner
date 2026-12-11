@@ -131,6 +131,7 @@ RULES = [
     ('tools/proc_transition_grid.py', ['K1381', 'K1386'], 'The RNAV transition grids (not registered)'),
     ('tools/aip_html_note_inventory.py', ['K1382', 'K1383'], 'The development inventory of the ENR notes'),
     ('tools/vfr_coordinate_blocks.py', ['K1384', 'K1385'], 'The OCR coordinate-label blocks (not wired)'),
+    ('tools/net_relay.py', ['I89', 'K169'], 'The body of a relayed answer (/__setup/net): the 12 MiB cap counted on the bytes read and decompressed, 413 toobig without body, gzip by pieces, the console line'),
     ('tools/safe_json.py', ['K469', 'K1490', 'I', 'K1583'], 'The one bounded reader of the untrusted JSON files (read, load, loads) and its strict reader loads_strict (one reason per refusal)'),
     ('tools/eaip_grid_replay.py', ['K1352', 'K1386', 'K1407', 'K469'], 'The offline replay of the grid readers (a development tool, never a base)'),
     ('tests/test_pdf_grid_limits.py', ['K1380'], 'Author tests taken as they are'),

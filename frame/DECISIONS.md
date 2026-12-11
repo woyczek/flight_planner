@@ -91,7 +91,7 @@ The frame agent's memory: every choice, dated, with its reason. Newest last. Pro
   browser cache, so the new version is served directly then.
 - **23 Oct 2026 — `ctx.net` relay**:
   - `POST /__setup/net` on the launcher, for an allow-list of sites (SimBrief, IVAO with the launcher's API key,
-    VATSIM); https, GET or POST, 8 MB at most; the response is passed through, and an unreachable site gives a 502
+    VATSIM); https, GET or POST, 12 MiB at most (SOG-0381: the cap is 12 MiB, 413 `toobig` past it, never a cut body; see the SPEC); the response is passed through, and an unreachable site gives a 502
     marked offline;
   - without a launcher: a direct call to the sites that allow CORS (SimBrief, IVAO), a 503 otherwise;
   - never an exception, so modules have one code path.
