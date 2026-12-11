@@ -16259,23 +16259,50 @@ def f433(c):
     c.check_errors()
 
 
-@case('F433', 'Result bar, SOG-0913: on a phone in landscape (844×390) the sticky bar « Résultat » takes a quarter of the height at most '
-      '(it took 140 px, more than a third: the note that never covers it fell in the middle of the screen); the block, trip, time and '
-      'TOD still read, nothing cut', 'F', tags=('fuel',), designs=('standard',), screens=True,
-      rule='SOG-0913 (the ergonomist, 10 Dec: the real defect is the height of the bar; SOG-0886, V3 Frame ebd9757800: 140 px of 390); '
-      'the flight of lib.FLIGHT')
-def f433(c):
+# the sticky bar « Résultat » measured: its height, the rows of the block and the tiles, what is cut (a figure, a label), and whether the
+# rule of the low bar applies; `long` writes long invented values in the bar first (the layout measured, not the computation)
+_F434_BAR = """(long) => { const b = document.querySelector('[data-module=fuel] .fu-result'), big = b.querySelector('.fu-big'),
+    ts = [...b.querySelectorAll('.f-tiles > *')], bs = ts.map(t => t.querySelector('b'));
+  if (long) { big.textContent = '12 147 kg – 14 477 kg'; bs[0].textContent = '10 912–11 422 kg'; bs[0].classList.add('fu-span');
+    bs[1].textContent = '12:28'; bs[2].textContent = '135 NM' }
+  const cut = e => e.scrollWidth > e.clientWidth + 1, box = e => e.getBoundingClientRect(), r = box(b);
+  const tops = ts.map(t => Math.round(box(t).top)), mid = e => (box(e).top + box(e).bottom) / 2;
+  return { w: innerWidth, h: Math.round(r.height), vh: innerHeight,
+    low: matchMedia('(orientation: landscape) and (max-height: 500px)').matches,
+    res: getComputedStyle(b.querySelector('[data-res]')).display, tile: getComputedStyle(ts[0]).display,
+    oneRow: Math.max(...tops) - Math.min(...tops) <= 2 && ts.every(t => Math.abs(mid(t) - mid(big)) <= 8),
+    cutFig: [big, ...bs].filter(cut).map(e => e.textContent), cutLabel: ts.filter(cut).map(t => t.textContent),
+    ellipsis: ts.some(t => t.textContent.includes('…')), short: getComputedStyle(bs[2], '::before').content, big: big.textContent.trim(), tiles: ts.map(t => t.textContent.trim()) } }"""
+
+
+@case('F434', 'Result bar, SOG-0913: on a phone in landscape the sticky bar « Résultat » takes a quarter of the height at most (it took '
+      '140 px of 390, more than a third: the note that never covers it fell in the middle of the screen) — the context line, then the '
+      'block and the three tiles on ONE row; at 844×390 with the flight, at 667×375 with long values (« 12 147 kg – 14 477 kg », '
+      '« 12:28 », « 135 NM »): every figure and label whole, no ellipsis; at 1024×768 (a tablet) the bar unchanged', 'F', tags=('fuel',),
+      designs=('standard',), screens=True,
+      rule='SOG-0913 (the ergonomist, 10 Dec: the real defect is the height of the bar; SOG-0886, V3 Frame ebd9757800: 140 px of 390; '
+           'the relay, 11 Dec: 667×375 with long invented values, never an ellipsis nor a second row, the threshold never touches a '
+           'tablet); the flight of lib.FLIGHT, invented values written in the bar')
+def f434(c):
     c.page.set_viewport_size({'width': 844, 'height': 390})
     c.open('fuel', docs=flight_docs())
     wait_quote(c)
     c.settle()
-    bar = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} .fu-result'), r = b.getBoundingClientRect();
-      const cut = [...b.querySelectorAll('.fu-big, .f-tiles b')].some(e => e.scrollWidth > e.clientWidth + 1);
-      return {{ h: Math.round(r.height), bottom: Math.round(r.bottom), vh: innerHeight, cut,
-               tiles: [...b.querySelectorAll('.f-tiles b')].map(e => e.textContent.trim()), big: b.querySelector('.fu-big')?.textContent.trim() || '' }} }})()""")
-    c.shot(f'F433_{c.design}_844x390_{c.lang}_bar.png')
-    c.ok(bar['h'] <= bar['vh'] // 4, bar, 'the bar takes a quarter of the height at most (red before: 140 px)')
-    c.ok(bar['big'] and len(bar['tiles']) == 3 and all(bar['tiles']), bar, 'the block and the three tiles still said')
-    c.eq(bar['cut'], False, 'no figure cut', what='cut')
+    for (w, h), long in (((844, 390), False), ((667, 375), True)):
+        c.page.set_viewport_size({'width': w, 'height': h})
+        c.wait(300)
+        bar = c.js(_F434_BAR, long)
+        c.shot(f'F434_{c.design}_{w}x{h}_{c.lang}_bar.png')
+        c.ok(bar['low'] and bar['h'] <= bar['vh'] // 4, bar, f'{w}×{h}: the bar takes a quarter of the height at most (red before: 140 px of 390)')
+        c.ok(bar['oneRow'], bar, f'{w}×{h}: the block and the three tiles on one row (never a second row)')
+        c.ok(bar['big'] and len(bar['tiles']) == 3 and all(bar['tiles']), bar, f'{w}×{h}: the block and the three tiles still said')
+        c.eq([bar['cutFig'], bar['cutLabel'], bar['ellipsis']], [[], [], False], f'{w}×{h}: no figure nor label cut, no ellipsis', what='cut')
+        c.eq(bar['short'], '"TOD"', f'{w}×{h}: the TOD tile says « TOD » in the low bar (« TOD avant l’arrivée » was cut at 667×375)', what=f'{bar}')
+    # a tablet: the rule of the low bar does not apply, the bar as before (the block alone on its line, label above value in each tile)
+    c.page.set_viewport_size({'width': 1024, 'height': 768})
+    c.wait(300)
+    tab = c.js(_F434_BAR, False)
+    c.shot(f'F434_{c.design}_1024x768_{c.lang}_bar.png')
+    c.eq([tab['low'], tab['res'], tab['tile'], tab['short']], [False, 'block', 'block', 'none'], '1024×768: the bar unchanged (the rule of the low bar does not apply)', what=f'{tab}')
     c.check_errors()
 
