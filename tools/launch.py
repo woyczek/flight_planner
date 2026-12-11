@@ -35,6 +35,7 @@ import device_access  # appareils appairés, réseau local et relais : un code, 
 import vfr_import  # compilation VFR des cartes VAC (tools/report-vfr) importée dans sia/vfr/ du dépôt des données
 import console_log
 import zip_guard
+import net_relay  # le corps d'une réponse relayée : plafond, gzip, journal (SOG-0381)
 import outbound  # requêtes sortantes : un User-Agent nommé, chaque échec dit en console (hôte, chemin, code)
 import tree_memo  # mémoire des empreintes de data/ gardée dans data/local/frame_tree.json : un démarrage ne recalcule que les fichiers changés (SOG-0400)
 import suite_update  # mise à jour de la suite par canal (stable, early, suivi) : plan d'abord, avance rapide seulement
@@ -3474,7 +3475,7 @@ def registry_bridge():
 # marqué X-SOG-Offline.
 NET_HOSTS = {'www.simbrief.com': '', 'api.ivao.aero': 'ivao', 'api.vatsim.net': '', 'data.vatsim.net': '', 'my.vatsim.net': '',
              'aviationweather.gov': '', 'metar.vatsim.net': '', 'api.open-meteo.com': ''}
-NET_MAX = 8 * 1048576
+# SOG-0381 : le plafond de la réponse (12 Mio, 413 « toobig » au-delà), le gros (8 Mio), le gzip et le journal : tools/net_relay.py
 # SOG-0178 : un service extérieur lent ou en erreur ne doit jamais figer le lanceur, donc la page. Le serveur a un fil par connexion et aucun verrou dans le relais : ce qui bloquait, c'est le NAVIGATEUR : le lanceur parle en HTTP/1.0 (une connexion par requête), Chrome ouvre six
 # connexions au plus par origine, et six relais en attente de 20 s occupent toutes les connexions de 127.0.0.1:<port> : les pages, les fichiers et /__setup/ attendent derrière. Remède : des relais COURTS (connexion 5 s, réponse entière 15 s) et BORNÉS (deux à la fois par hôte,
 # quatre en tout : il reste toujours deux connexions du navigateur pour les pages ; le suivant est refusé tout de suite, « occupé »).
@@ -3501,22 +3502,6 @@ def net_release(host, own=True):
         _net_slots['all'] = max(0, _net_slots['all'] - 1)
         _net_slots['guest'] = max(0, _net_slots['guest'] - (0 if own else 1))
         _net_slots['host'][host] = max(0, _net_slots['host'].get(host, 0) - 1)
-
-
-def _read_capped(r, cap, deadline):
-    """Le corps d'une réponse, au plus `cap` octets et avant `deadline` (time.monotonic) : un serveur qui goutte-à-goutte ne tient pas le relais au-delà."""
-    parts, n = [], 0
-    pull = getattr(r, 'read1', None) or r.read       # read1 : UNE lecture de la socket (read(n) en attend n, ou la fin : un goutte-à-goutte passerait sous l'échéance)
-    while True:
-        if time.monotonic() > deadline:
-            raise TimeoutError('timeout')
-        chunk = pull(min(65536, cap - n + 1))
-        if not chunk:
-            return b''.join(parts)
-        n += len(chunk)
-        if n > cap:
-            return b''.join(parts)[:cap]
-        parts.append(chunk)
 
 
 def airline_host():
@@ -3596,7 +3581,7 @@ def frame_net(a, site_ok=True, own=True):
     method = str(a.get('method') or 'GET').upper()
     if method not in (('GET',) if site else ('GET', 'POST')):
         return 405, {'Content-Type': 'application/json'}, json.dumps({'error': 'méthode refusée'}).encode()
-    headers = {'Accept': str(a.get('accept') or '*/*')}  # User-Agent : celui du lanceur (outbound)
+    headers = {'Accept': str(a.get('accept') or '*/*'), 'Accept-Encoding': 'gzip'}  # User-Agent : celui du lanceur (outbound) ; Accept-Encoding : posé ici seulement, jamais par la page (SOG-0381)
     if NET_HOSTS.get(u.hostname) == 'ivao':
         key = ivao_key()
         if key:
@@ -3612,13 +3597,12 @@ def frame_net(a, site_ok=True, own=True):
     why = lambda e: 'timeout' if isinstance(e, (TimeoutError, socket.timeout)) or 'timed out' in str(e).lower() else 'reset' if isinstance(e, (ConnectionResetError, ConnectionAbortedError)) else 'refused' if isinstance(e, ConnectionRefusedError) else 'unreachable'
     try:
         with NET_OPENER.open(req, timeout=NET_CONNECT_S) as r:
-            return r.status, {'Content-Type': r.headers.get('Content-Type') or 'application/octet-stream'}, _read_capped(r, NET_MAX, deadline)
+            return net_relay.answer(r, r.status, r.headers.get('Content-Type') or 'application/octet-stream', deadline, u.hostname)
     except urllib.error.HTTPError as e:
-        try:
-            body = _read_capped(e, NET_MAX, deadline)       # le corps d'une réponse en erreur est lu sous la même échéance : un hôte qui goutte-à-goutte ne tient pas la place (N4)
-        except (OSError, ValueError):
-            body = b''                                      # coupé à l'échéance : le statut et sa raison suffisent
-        return e.code, {'Content-Type': e.headers.get('Content-Type') or 'text/plain', 'X-SOG-Reason': f'http-{e.code}'}, body
+        try:      # le corps d'une réponse en erreur : même échéance (un hôte qui goutte-à-goutte ne tient pas la place, N4), même plafond, même décompression
+            return net_relay.answer(e, e.code, e.headers.get('Content-Type') or 'text/plain', deadline, u.hostname, reason=f'http-{e.code}')
+        finally:
+            e.close()
     except urllib.error.URLError as e:
         if isinstance(e.reason, NotPublic):
             return 403, {'Content-Type': 'application/json'}, json.dumps({'error': str(e.reason)}).encode()

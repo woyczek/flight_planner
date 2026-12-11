@@ -3022,6 +3022,120 @@ def k169(c):
     c.eq(seen, [True, False, False], 'the route marks the request: the own page of the workstation is `own`, a paired device of the local network and the company relay are guests', what='route')
 
 
+@case('I89', 'The relay of /__setup/net never gives back a CUT body as a whole one (SOG-0381): 8 MiB to 12 MiB whole with X-SOG-Big, past 12 MiB a 413 toobig WITHOUT body, gzip asked and decompressed under the same cap, a bomb, a cut stream and an unknown encoding refused, the size read in the console only', 'I', static=True,
+      rule='SOG-0381 (the user, Q-0375: « si on ne peut pas découper, on warn, mais on continue à lire jusqu’à 16M ; à 16M (ou moins, trouver un plafond), on bloque » ; the cap measured by Sécurisation: 12 MiB; the security rules of the same day). Before: `_read_capped` gave back the first 8 MiB with status 200 and nothing said, so a large IVAO or VATSIM feed reached the page as cut JSON whose parser failed in silence. Now: NET_HARD = 12 MiB counted twice (bytes read from the socket, bytes after decompression), more: 413, X-SOG-Reason: toobig, no body, never 200, never X-SOG-Offline; from 8 MiB (NET_BIG) to the cap: the whole body, X-SOG-Big: 1; Accept-Encoding: gzip set by the launcher alone (never a field of the page); only no encoding, identity or exactly gzip; gzip read by pieces (zlib.decompressobj, output bounded at cap + 1), an unfinished stream, bytes after its end, a second member or a stream that is not gzip: 502, X-SOG-Reason: encoding; the page gets neither Content-Encoding nor Content-Length of the remote server; the same cap and decompression on the error path; one console line per answer (host, status, bytes received, bytes decompressed, duration), never the address, a query, a header or a key. A fake opener answers: no request to IVAO nor VATSIM.')
+def i89(c):
+    import importlib
+    import io
+    import sys
+    import urllib.error
+    import zlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    MIB = 1048576
+    ok = lambda cond, rule, what='': c.eq(bool(cond), True, rule, what=what)
+    URL = 'https://api.vatsim.net/v3/feed?pilot=SECRETID'
+
+    def gz(data, tail=b'', members=1, cut=0):
+        out = b''
+        for _ in range(members):
+            z = zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS)
+            out += z.compress(data) + z.flush()
+        out += tail
+        return out[:len(out) - cut] if cut else out
+
+    class Resp:
+        def __init__(self, body, headers=None, status=200):
+            self.b, self.status, self.headers, self.closed = io.BytesIO(body), status, dict(headers or {}), False
+
+        def read1(self, n=-1):
+            return self.b.read1(n)
+
+        def read(self, n=-1):
+            return self.b.read(n)
+
+        def close(self):
+            self.closed = True
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            self.close()
+
+    class Fake:
+        def __init__(self, resp, error=None):
+            self.resp, self.error, self.req = resp, error, None
+
+        def open(self, req, timeout=None):
+            self.req = req
+            if self.error:
+                raise urllib.error.HTTPError(req.full_url, self.error, 'x', self.resp.headers, io.BufferedReader(io.BytesIO(self.resp.b.getvalue())))
+            return self.resp
+
+    def play(body, headers=None, error=None, a=None):
+        resp = Resp(body, headers)
+        fake = Fake(resp, error)
+        lines, kept, kept_emit = [], L.NET_OPENER, L.console_log.emit
+        L.NET_OPENER = fake
+        L.console_log.emit = lambda msg='', *x, **y: lines.append(str(msg))
+        try:
+            try:
+                code, hdrs, out = L.frame_net(a or {'url': URL, 'method': 'GET'})
+            except Exception as e:  # noqa: BLE001
+                return ('raised ' + type(e).__name__, {}, 0, lines, resp, fake)
+        finally:
+            L.NET_OPENER, L.console_log.emit = kept, kept_emit
+        return (code, hdrs, out, lines, resp, fake)
+
+    def shape(r):
+        code, hdrs, out = r[0], r[1], r[2]
+        return (code, hdrs.get('X-SOG-Reason'), hdrs.get('X-SOG-Big'), len(out) if isinstance(out, (bytes, bytearray)) else out, 'X-SOG-Offline' in hdrs)
+    plain = lambda n: (b'{"a":1}' * (n // 7 + 1))[:n]
+    # 1. 9 MiB, then 12 MiB, then 12 MiB + 1 (no encoding)
+    r9 = play(plain(9 * MIB))
+    c.eq(shape(r9), (200, None, '1', 9 * MIB, False), 'a 9 MiB answer comes back WHOLE (it was cut at 8 MiB in a 200) with the mark « big »', what='9 MiB')
+    r16 = play(plain(12 * MIB))
+    c.eq(shape(r16), (200, None, '1', 12 * MIB, False), 'exactly 12 MiB: whole, big', what='12 MiB')
+    r17 = play(plain(12 * MIB + 1))
+    c.eq(shape(r17), (413, 'toobig', None, 0, False), '12 MiB + 1: 413, X-SOG-Reason: toobig, no body, not offline', what='12 MiB + 1')
+    c.eq(r17[1].get('X-SOG-Cap'), str(12 * MIB), 'the 413 gives the cap in bytes (X-SOG-Cap, a whole decimal): the page says « 12 MiB » with the launcher’s figure', what='cap header')
+    ok(r17[4].b.tell() <= 12 * MIB + 65536 and r17[4].closed, 'the read stops as soon as n > cap and the answer is closed (not the 12 MiB + 1 read to the end, not left open)', what='stop')
+    c.eq(shape(play(plain(1000), {'Content-Length': str(13 * MIB)})), (413, 'toobig', None, 0, False), 'an announced size over the cap is refused (even if the body is short)', what='announced')
+    c.eq(shape(play(plain(13 * MIB), {'Content-Length': '10'})), (413, 'toobig', None, 0, False), 'an announced SMALLER size authorises nothing: the count of what is read decides', what='announced small')
+    # 2. gzip: asked by the launcher alone, whole after decompression, bomb, cut, trailing bytes, second member, not gzip, unknown encodings
+    r = play(plain(3000), a={'url': URL, 'method': 'GET', 'headers': {'Accept-Encoding': 'br'}, 'acceptEncoding': 'br'})
+    c.eq(r[5].req.get_header('Accept-encoding'), 'gzip', 'the launcher asks for gzip (and a field of the page cannot change it)', what='asked')
+    g9 = play(gz(plain(9 * MIB)), {'Content-Encoding': 'gzip', 'Content-Length': '99'})
+    c.eq(shape(g9) + (sorted(k for k in g9[1] if k in ('Content-Encoding', 'Content-Length')),), (200, None, '1', 9 * MIB, False, []),
+         'a gzip of 9 MiB comes back decompressed, whole, big, and the page gets neither Content-Encoding nor Content-Length of the remote server', what='gzip 9 MiB')
+    c.eq(play(gz(plain(9 * MIB)), {'Content-Encoding': 'gzip'})[2] == plain(9 * MIB), True, 'the bytes are the same after decompression', what='same bytes')
+    bomb = play(gz(b'\0' * (60 * MIB)), {'Content-Encoding': 'gzip'})
+    c.eq(shape(bomb), (413, 'toobig', None, 0, False), 'a gzip bomb (60 MiB of zeros in a few tens of KB) is stopped at the cap after decompression: 413 toobig', what='bomb')
+    c.eq(shape(play(gz(plain(12 * MIB)), {'Content-Encoding': 'gzip'}))[:4], (200, None, '1', 12 * MIB), 'a gzip of exactly 12 MiB decompressed is whole', what='gzip 12 MiB')
+    c.eq(shape(play(gz(plain(12 * MIB + 1)), {'Content-Encoding': 'gzip'}))[:4], (413, 'toobig', None, 0), 'a gzip of 12 MiB + 1 decompressed is a 413 toobig', what='gzip 12 MiB + 1')
+    enc = (502, 'encoding', None, 0, False)
+    c.eq(shape(play(gz(plain(100000), cut=30), {'Content-Encoding': 'gzip'})), enc, 'a cut gzip stream (not finished): 502 encoding, no partial body', what='cut')
+    c.eq(shape(play(gz(plain(1000), tail=b'junk'), {'Content-Encoding': 'gzip'})), enc, 'bytes after the end of the gzip: 502 encoding', what='tail')
+    c.eq(shape(play(gz(plain(1000), members=2), {'Content-Encoding': 'gzip'})), enc, 'a second gzip member: 502 encoding', what='members')
+    c.eq(shape(play(b'{"not":"gzip"}', {'Content-Encoding': 'gzip'})), enc, 'a body announced gzip that is not: 502 encoding', what='not gzip')
+    for e in ('br', 'deflate', 'gzip, gzip', 'x-gzip', 'compress'):
+        c.eq(shape(play(plain(100), {'Content-Encoding': e})), enc, f'the encoding « {e} » is refused: 502 encoding', what=f'encoding {e}')
+    c.eq(shape(play(plain(100), {'Content-Encoding': 'identity'}))[:2], (200, None), 'identity is accepted', what='identity')
+    c.eq(shape(play(gz(b'{"a":1}'), {'Content-Encoding': 'GZIP '}))[:4], (200, None, None, 7), 'gzip is read whatever its case or its spaces', what='case')
+    # 3. the error path: the same cap, the same decompression
+    c.eq(shape(play(gz(b'\0' * (60 * MIB)), {'Content-Encoding': 'gzip'}, error=500)), (413, 'toobig', None, 0, False), 'the body of an ERROR answer follows the same cap: a bomb in a 500 is a 413 toobig', what='error bomb')
+    e = play(gz(b'{"error":"x"}'), {'Content-Encoding': 'gzip', 'Content-Type': 'application/json'}, error=500)
+    c.eq((e[0], e[1].get('X-SOG-Reason'), e[2]), (500, 'http-500', b'{"error":"x"}'), 'a small gzip error body is decompressed, its status and its reason kept', what='error gzip')
+    c.eq(shape(play(plain(100), {'Content-Encoding': 'br'}, error=500)), enc, 'an unknown encoding on the error path: 502 encoding', what='error encoding')
+    # 4. the journal: host, status, bytes received, bytes decompressed, duration; never the address, the query, a header or a key
+    lines = g9[3]
+    ok(len(lines) == 1 and 'api.vatsim.net' in lines[0] and '200' in lines[0] and str(9 * MIB) in lines[0], 'one console line per answer: host, status, bytes decompressed (and received)', what='journal')
+    ok(not any(w in ' '.join(sum((x[3] for x in (r9, r17, g9, bomb, e)), [])) for w in ('SECRETID', '/v3/feed', '?', 'pilot', 'apiKey', 'Content-Encoding')), 'the journal never carries the address, the query, a header or a key', what='journal clean')
+    ok(len(bomb[3]) == 1 and '413' in bomb[3][0], 'a refused answer is in the console too, with its status', what='journal refused')
+    c.eq((L._net_slots['all'], sum(L._net_slots['host'].values())), (0, 0), 'every slot is given back', what='released')
+
+
 @case('I41', 'Vocabulary (SOG-0242): the frame’s own French texts say « aéronef » for an aircraft; « appareil » stays the phone, the tablet or the computer', 'I', static=True,
       rule='SOG-0242 (the user: « 11 aéronefs »; one word per thing): in French an aeroplane or a helicopter is an « aéronef », « appareil » is the device (« Appareils connectés », « sur cet appareil »); the frame’s texts about an aircraft — the V2 page of the aircraft, the missing aircraft type, the introduction of Maintenance — never say « appareil » for it; en, de, es unchanged')
 def i41(c):
