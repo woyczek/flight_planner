@@ -7,7 +7,7 @@ Forme du fichier : { "schema": "sog-priorities/1", "updated": "<ISO UTC>", "item
 un identifiant ^SOG-\\d{4}$, un jalon de la liste de frame/help/roadmap.json, un rang entier de 1 à 99999 ; une entrée porte l'un ou l'autre, ou les deux. C'est l'entrée de priorité de
 l'utilisateur : tools/roadmap_build.py la lit à chaque régénération (jalon forcé, rang).
 La feuille de route refondue (Plan | Priorités) y ajoute deux actions et une table : `caps` { "<id de capacité>": { "heat": "chaud"|"tiede"|"froid", "comment"?, "at" } } (la température
-d'une capacité, au plus 7 « chaud », jamais dans un bloc retardé) et, sur une entrée de `items`, un `comment` (l'amendement d'une fiche) :
+d'une capacité, au plus 7 « chaud » ; un bloc retardé se chauffe comme les autres : la température est SON geste) et, sur une entrée de `items`, un `comment` (l'amendement d'une fiche) :
   · `heat` { id, heat, comment? } : pose la température de UNE capacité (l'id est de la liste fermée de organisation/CAPACITES.json — lu comme une entrée non fiable : taille bornée,
     500 capacités au plus, un id qui n'est pas de la forme `fonction.n` ne compte pas, une capacité retirée non plus ; un fichier illisible refuse tout) ;
   · `amend` { id (SOG-nnnn), comment } : pose (ou, vide, ôte) l'amendement d'une fiche.
@@ -148,8 +148,7 @@ def comment_of(v):
 
 
 def capacities(root):
-    """(ids, retardees) de organisation/CAPACITES.json — l'ensemble fermé des identifiants de capacité (forme `fonction.n`, 500 au plus, une capacité retirée ne compte pas)
-    et ceux des blocs retardés (aucune ne peut être « chaud »). None si le fichier manque, est trop gros ou illisible : tout est alors refusé. Un fichier qu'un seul auteur écrit, lu quand même comme non fiable."""
+    """ids de organisation/CAPACITES.json — l'ensemble fermé des identifiants de capacité (forme `fonction.n`, 500 au plus, une capacité retirée ne compte pas). None si le fichier manque, est trop gros ou illisible : tout est alors refusé. Un fichier qu'un seul auteur écrit, lu quand même comme non fiable."""
     try:
         p = os.path.join(root, 'organisation', 'CAPACITES.json')
         if os.path.getsize(p) > CAP_FILE_MAX:
@@ -160,8 +159,7 @@ def capacities(root):
         return None
     if not isinstance(d, dict):
         return None
-    late = {k for k, b in (d.get('blocs') if isinstance(d.get('blocs'), dict) else {}).items() if isinstance(b, dict) and b.get('retarde') is True}
-    ids, delayed = set(), set()
+    ids = set()
     for fn in d.get('fonctions') if isinstance(d.get('fonctions'), list) else []:
         if not isinstance(fn, dict):
             continue
@@ -170,9 +168,7 @@ def capacities(root):
             if len(ids) >= CAP_MAX or not isinstance(cid, str) or not CAP_ID.fullmatch(cid) or c.get('plan') == 'retiré':
                 continue
             ids.add(cid)
-            if fn.get('bloc') in late:
-                delayed.add(cid)
-    return ids, delayed
+    return ids
 
 
 def clean_caps(m, ids):
@@ -257,7 +253,7 @@ def priorities(job, args, ctx):
     path = os.path.join(org, FILE)
     stones = milestones(root)
     cap = capacities(root)
-    items, dropped, exists, updated, caps, readable = read_file(path, stones, cap[0] if cap else None)
+    items, dropped, exists, updated, caps, readable = read_file(path, stones, cap)
     if act == 'get':
         return {'ok': True, 'action': 'get', 'schema': SCHEMA, 'updated': updated, 'items': items, 'dropped': dropped, 'exists': exists, 'caps': caps}
     if not readable:   # le fichier existe et n'a pas pu être lu (trop gros, abîmé, d'un autre schéma) : aucune écriture ne le remplace en silence
@@ -292,14 +288,12 @@ def priorities(job, args, ctx):
     # heat : la liste fermée des capacités est celle du fichier de l'organisation ; sans elle, rien ne s'écrit
     if cap is None:
         return {'ok': False, 'action': 'heat', 'reason': 'no-capacities'}
-    ids, delayed = cap
+    ids = cap
     if args['id'] not in ids:
         return {'ok': False, 'action': 'heat', 'reason': 'bad-id'}
     if args['heat'] not in HEATS:
         return {'ok': False, 'action': 'heat', 'reason': 'bad-heat'}
     if args['heat'] == 'chaud':
-        if args['id'] in delayed:
-            return {'ok': False, 'action': 'heat', 'reason': 'delayed'}
         if sum(1 for k, v in caps.items() if v['heat'] == 'chaud' and k != args['id']) >= MAX_HOT:
             return {'ok': False, 'action': 'heat', 'reason': 'too-hot'}
     e = {'heat': args['heat'], 'at': now}

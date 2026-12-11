@@ -4992,10 +4992,10 @@ def k1590(c):
 
 
 @case('K1668', 'roadmap/priorities, the temperature of a capacity and the amendment of a fiche (the refounded roadmap): `heat` takes an id of the CLOSED list of organisation/CAPACITES.json '
-      '(not retired, form function.n), a word of the closed list (chaud, tiede, froid), at most 7 « chaud », none in a delayed bloc; `amend` a SOG-nnnn; a comment is bounded (1 000) and cleaned; '
+      '(not retired, form function.n), a word of the closed list (chaud, tiede, froid), at most 7 « chaud » (a delayed bloc is heated like any other: the temperature is its gesture); `amend` a SOG-nnnn; a comment is bounded (1 000) and cleaned; '
       '`set` keeps the temperatures and the amendments; a CAPACITES.json missing, unreadable or too big refuses everything; a hostile PRIORITES.json is filtered', 'K', static=True,
       rule='the ergonomist (11 Dec 2026): « la clé doit être un id de la liste fermée du fichier ; heat vaut chaud, tiède ou froid ; la limite de 7 chaudes est aussi tenue par le lanceur ; le commentaire '
-      'est borné et traité comme une entrée non fiable » ; blocs.equipe.retarde: no capacity of a delayed bloc can be « chaud »; CAPACITES.json read as untrusted (size, 500 ids, form, unreadable = refuse)')
+      'est borné et traité comme une entrée non fiable » ; blocs.equipe.retarde: a capacity of a delayed bloc may be « chaud » (the ergonomist, 12 Dec: the temperature is the gesture of that bloc); CAPACITES.json read as untrusted (size, 500 ids, form, unreadable = refuse)')
 def k1668(c):
     RJ, BS, AF, DS = _mods()
     fn, check = RJ.REGISTRY[('roadmap', 'priorities')]
@@ -5026,8 +5026,10 @@ def k1668(c):
             run(action='heat', id=f'fuel.{i}', heat='chaud')
         c.eq([run(action='heat', id='fuel.8', heat='chaud').get('reason'), run(action='heat', id='fuel.8', heat='tiede').get('ok'), run(action='heat', id='fuel.1', heat='chaud').get('ok')],
              ['too-hot', True, True], 'the eighth « chaud » is refused by the launcher; a lower one passes; the same capacity may be set « chaud » again', what='seven hot')
-        c.eq([run(action='heat', id='odv.1', heat='chaud').get('reason'), run(action='heat', id='odv.1', heat='froid').get('ok')], ['delayed', True],
-             'no capacity of a delayed bloc is « chaud » (« froid » is allowed)', what='delayed')
+        run(action='heat', id='fuel.7', heat='tiede')
+        c.eq([run(action='heat', id='odv.1', heat='chaud').get('ok'), run(action='get')['caps']['odv.1']['heat'], run(action='heat', id='odv.1', heat='froid').get('ok')], [True, 'chaud', True],
+             'a capacity of a delayed bloc may be « chaud » like any other (the temperature is the gesture of that bloc), and « froid »', what='delayed bloc')
+        run(action='heat', id='fuel.7', heat='chaud')
         c.eq([run(action='heat', id=i, heat='froid').get('reason') for i in ('fuel.12', 'FUEL.13', 'fuel.1234', 'fuel.99', '../x', 'odv.2')], ['bad-id'] * 6,
              'a retired capacity, a bad form, an unknown id: refused', what='closed list')
         c.eq([run(action='heat', id='fuel.1', heat=h).get('reason') for h in ('brulant', 'Chaud', '')], ['bad-heat'] * 3, 'the word is of the closed list, nothing else', what='closed heat')
