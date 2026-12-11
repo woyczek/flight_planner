@@ -346,9 +346,25 @@
     return cl ? cl.nm + m.desc.tas * h / m.desc.rate / 60 : null;
   }
 
+  /** SOG-0908 : la règle semi-circulaire de la France (AIP ENR 1.7) lue sur le cap VRAI — l'écran n'a pas la route magnétique (le
+   *  moteur l'estime, lui) : sous le FL195, 000°–179° milliers impairs, 180°–359° pairs ; au-dessus, 090°–269° impairs, 270°–089° pairs.
+   *  { ok : le niveau `h` (pieds) suit la règle pour ce cap, near : le cap est à moins de `band` degrés de la coupure de ce niveau (la
+   *  parité du moteur peut y être l'autre) }. Les milliers ronds seulement (ceux d'« Auto »). */
+  function semiTrue(h, trackDeg, band = 15) {
+    const t = ((+trackDeg || 0) % 360 + 360) % 360,
+      low = h < 19500,
+      cut = low ? 0 : 90,
+      d = Math.abs(((t - cut) % 180 + 180) % 180),
+      east = low ? t < 180 : t >= 90 && t < 270;
+    return {
+      ok: (h / 1000 % 2 === 1) === east,
+      near: Math.min(d, 180 - d) <= band
+    };
+  }
+
   /** Le niveau « Auto » (SOG-0056, V3 spec § 10.37 D) : parmi les niveaux tenables de la série déjà chiffrée comme le devis
-   *  (decisionSeries puis requoteSeries : D.real), ceux de la règle semi-circulaire pour la route moyenne (cap 0–179 : milliers
-   *  impairs, 180–359 : pairs), entre minFt (FL030, ou la contrainte d'une procédure choisie) et maxFt (plafond de la fiche, sinon
+   *  (decisionSeries puis requoteSeries : D.real), ceux de la règle semi-circulaire pour la route moyenne (semiTrue, SOG-0908 : la
+   *  coupure 090°/270° au-dessus du FL195), entre minFt (FL030, ou la contrainte d'une procédure choisie) et maxFt (plafond de la fiche, sinon
    *  20 000 ft ; jamais au-dessus de la série), celui qui brûle le moins ; à 2 % près, le plus bas (moins de temps de montée).
    *  Rend { h, fuel, minutes } ou null (aucun niveau). Une boucle sur la série, jamais un nouveau calcul de modèle. */
   function autoLevel(D, trackDeg, {
@@ -357,11 +373,9 @@
     tie = 0.02
   } = {}) {
     if (!D?.real?.length) return null;
-    const east = ((+trackDeg || 0) % 360 + 360) % 360 < 180,
-      top = Math.min(Number.isFinite(+maxFt) && +maxFt > 0 ? +maxFt : 20000, D.hi ?? Infinity),
-      cand = D.real.filter(r => r && Number.isFinite(r.fuel) && r.h >= minFt && r.h <= top && r.h % 1000 === 0 && (r.h / 1000 % 2 ===
-          1) ===
-        east);
+    const top = Math.min(Number.isFinite(+maxFt) && +maxFt > 0 ? +maxFt : 20000, D.hi ?? Infinity),
+      cand = D.real.filter(r => r && Number.isFinite(r.fuel) && r.h >= minFt && r.h <= top && r.h % 1000 === 0 && semiTrue(r.h, trackDeg)
+        .ok);
     if (!cand.length) return null;
     const min = Math.min(...cand.map(r => r.fuel)),
       pick = cand.filter(r => r.fuel <= min * (1 + tie)).sort((a, b) => a.h - b.h)[0];
@@ -400,6 +414,7 @@
   window.FuelLevels = {
     autoLevel,
     autoCandidates,
+    semiTrue,
     GOALS,
     TRIP_KEYS,
     extendSeries,

@@ -241,7 +241,9 @@ const CONNECTORS = ['procedure', 'direct', 'none'],
   LEVEL_FAILS = ['no-rad', 'invalid', 'failed', 'busy', 'offline', 'stopped'];
 /** Les arguments de route/levels : ceux de route/compute (forme de l'écran, `request`) sans `action`, `fl` ni `route`, plus `levels` (les
  *  FL dans l'ordre des préférences, LEVELS_MAX au plus) et `first_valid: false` (tous les niveaux jugés : le choix reste à Carburant). */
-export function levelsArgs(computeArgs, levels) {
+export function levelsArgs(computeArgs, levels, {
+  firstValid = false
+} = {}) {
   const {
     action,
     fl,
@@ -251,7 +253,8 @@ export function levelsArgs(computeArgs, levels) {
   return {
     ...rest,
     levels: (Array.isArray(levels) ? levels : []).filter(v => Number.isInteger(v) && v >= 10 && v <= 660).slice(0, LEVELS_MAX),
-    first_valid: false
+    // SOG-0908 (l'ergonome) : « Auto » s'arrête au premier niveau valide (le moteur ne cherche pas les suivants)
+    first_valid: firstValid === true
   };
 }
 /** Un appel de route/levels : le résultat BRUT ({ ok, … }), ou, sans résultat, { ok: false, reason } comme run ; null sans lanceur. */
@@ -285,7 +288,11 @@ export async function levels(launcher, args, {
       reason: r?.status === 409 ? 'busy' : r?.status === 400 ? 'invalid' : r?.offline ? 'offline' : r?.cancelled || ['cancelled',
           'interrupted'
         ].includes(r?.state) ?
-        'stopped' : 'failed'
+        'stopped' : 'failed',
+      // SOG-0916 : l'opération que le poste occupé fait (le 409 du lanceur, bornée par frame/lib/launcher.js runningOf), pour la ligne du niveau
+      ...(r?.status === 409 && r?.running && typeof r.running === 'object' ? {
+        running: r.running
+      } : {})
     };
   } catch {
     return {
@@ -301,7 +308,11 @@ export function levelsRead(res) {
   if (!res || typeof res !== 'object') return null;
   if (res.ok !== true) return {
     ok: false,
-    reason: LEVEL_FAILS.includes(res.reason) ? res.reason : 'failed'
+    reason: LEVEL_FAILS.includes(res.reason) ? res.reason : 'failed',
+    // SOG-0916 : un poste occupé dit son opération (lue par frame/lib/busy.js opName, jamais écrite telle quelle)
+    ...(res.reason === 'busy' && res.running && typeof res.running === 'object' && !Array.isArray(res.running) ? {
+      running: res.running
+    } : {})
   };
   const list = (Array.isArray(res.levels) ? res.levels : []).slice(0, LEVELS_MAX).map(x => ({
     fl: Number.isInteger(x?.fl) && x.fl >= 10 && x.fl <= 660 ? x.fl : null,
