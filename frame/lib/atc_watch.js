@@ -31,7 +31,31 @@
     IVAO = 'https://api.ivao.aero/v2/tracker/whazzup',
     VATSIM = 'https://data.vatsim.net/v3/vatsim-data.json',
     MAX_NOTES = 4, // des notes d'un calcul : au plus quatre à dire d'un coup
-    keyOf = c => `atc:${c.net}:${c.callsign}`;
+    MIN_CAP = 2 ** 20, // le plafond que le lanceur annonce (X-SOG-Cap) : un entier lu entre 1 et 64 Mio, sinon ignoré
+    MAX_CAP = 64 * 2 ** 20,
+    NETS = Object.freeze({
+      ivao: 'IVAO',
+      vatsim: 'VATSIM'
+    }), // la liste fermée des réseaux : {r} des notes n'est jamais un texte reçu
+    keyOf = c => `atc:${c.net}:${c.callsign}`,
+    // les notes d'une liste de contrôleurs trop lourde (l'ergonome, 11 déc. 2026 : « liste des contrôleurs », jamais « flux ») ; {r} : le réseau, {n} : la taille (en Mio)
+    T = {
+      big: ['{r}\u202f: liste des contrôleurs très grosse ({n}), lue en entier.', '{r}: controller list very large ({n}), read in full.',
+        '{r}: Liste der Fluglotsen sehr groß ({n}), vollständig gelesen.',
+        '{r}: lista de controladores muy grande ({n}), leída por completo.'
+      ],
+      tooBig: ['{r}\u202f: contrôleurs ni affichés ni annoncés, leur liste dépasse {n}.',
+        '{r}: controllers neither shown nor announced, their list exceeds {n}.',
+        '{r}: Fluglotsen weder angezeigt noch angekündigt, ihre Liste überschreitet {n}.',
+        '{r}: controladores ni mostrados ni anunciados, su lista supera {n}.'
+      ],
+      // le lanceur n'a pas donné son plafond (ou une valeur hors de 1 à 64 Mio) : la même note, sans chiffre
+      tooBigNoCap: ['{r}\u202f: contrôleurs ni affichés ni annoncés, leur liste est trop grosse.',
+        '{r}: controllers neither shown nor announced, their list is too large.',
+        '{r}: Fluglotsen weder angezeigt noch angekündigt, ihre Liste ist zu groß.',
+        '{r}: controladores ni mostrados ni anunciados, su lista es demasiado grande.'
+      ]
+    };
 
   function create(deps = {}) {
     const entryModule = deps.entry || (() => import(new URL('airspace_entry.js', HERE).href)),
@@ -57,6 +81,8 @@
       unwatch = null,
       E = null;
     const told = new Set(),
+      said =
+      new Set(), // les notes d'état dites (état, réseau, vol) : une par vol, ou, hors vol, une par chargement de la page (l'ouverture de la suite)
       announcers = new Set(),
       subs = new Set();
 
@@ -71,7 +97,9 @@
       told.add(k);
       if (told.size > MAX_TOLD) told.delete(told.values().next().value);
     }
-    /** Un flux : le JSON, ou null (hors ligne, relais absent, erreur). */
+    /** Un flux : { state: 'ok' | 'big' | 'tooBig' | 'broken', json, bytes, cap }. Le lanceur dit « trop gros » par un 413 et `X-SOG-Reason: toobig` (sans corps ; `X-SOG-Cap` : son plafond en octets, un entier
+     *  lu entre 1 et 64 Mio, sinon null), « gros » par un 200 au corps entier et `X-SOG-Big: 1` ; ces en-têtes ne valent qu'avec ces valeurs exactes. Hors ligne, relais absent, autre erreur,
+     *  corps qui n'est pas du JSON : 'broken' (jamais d'exception, jamais un silence pris pour « aucun contrôleur » : l'état est gardé et dit). */
     async function get(url) {
       try {
         const r = await F.net.fetch(url, {
@@ -79,11 +107,52 @@
             accept: 'application/json'
           }
         });
-        if (!r.ok || r.headers?.get?.('x-sog-offline') || r.headers?.get?.('x-sog-unreachable')) return null;
-        return await r.json();
+        const h = n => r.headers?.get?.(n) ?? null;
+        if (h('x-sog-offline') || h('x-sog-unreachable')) return {
+          state: 'broken'
+        };
+        if (r.status === 413 && h('x-sog-reason') === 'toobig') {
+          const c = String(h('x-sog-cap') ?? '');
+          return {
+            state: 'tooBig',
+            cap: /^\d{1,10}$/.test(c) && +c >= MIN_CAP && +c <= MAX_CAP ? +c : null
+          };
+        }
+        if (!r.ok) return {
+          state: 'broken'
+        };
+        const text = await r.text(),
+          json = JSON.parse(text);
+        if (!json || typeof json !== 'object') return {
+          state: 'broken'
+        }; // « null », un nombre, un texte : rien n'a été lu
+        return {
+          state: h('x-sog-big') === '1' ? 'big' : 'ok',
+          json,
+          bytes: new TextEncoder().encode(text).length
+        };
       } catch {
-        return null;
+        return {
+          state: 'broken'
+        };
       }
+    }
+    /** La note d'un réseau dont la liste est « grosse » (lue en entier) ou « trop grosse » (ni affichée ni annoncée) : une fois par état, par réseau et par vol (hors vol : une fois par ouverture de la suite, c'est-à-dire par chargement de la page : `said` n'est vidé qu'à lui),
+     *  jamais à chaque lecture. Le réseau est de la liste fermée NETS, la taille celle du corps reçu (« gros ») ou le plafond du lanceur (« trop gros », une note sans chiffre s'il ne l'a pas donné). */
+    function tell(net, r) {
+      if (!F?.notify || r.state !== 'big' && r.state !== 'tooBig') return;
+      const k = `${r.state}:${net}:${flight}`;
+      if (said.has(k)) return;
+      said.add(k);
+      if (said.size > 40) said.delete(said.values().next().value);
+      const n = r.state === 'big' ? r.bytes : r.cap,
+        row = r.state === 'big' ? T.big : n === null ? T.tooBigNoCap : T.tooBig;
+      F.notify(F.t(row, {
+        r: NETS[net],
+        n: n === null ? '' : window.FrameSizeText.size(n, F.t)
+      }), r.state === 'big' ? 'info' : 'warn', {
+        key: `atc-${r.state}:${net}`
+      });
     }
     /** Le départ du vol qui se dit : change, ou plus de vol, et la mémoire « déjà dit » est vidée. */
     function sync() {
@@ -99,10 +168,13 @@
       if (reading || !F?.net?.fetch) return;
       reading = true;
       readAt = now();
+      sync(); // le vol d'abord : une note d'état et la mémoire « ouvert » sont celles du vol en cours
       try {
         E ||= await entryModule().catch(() => null);
         if (!E?.atcParse) return;
-        const [a, b] = await Promise.all([get(IVAO), get(VATSIM)]);
+        const [ra, rb] = await Promise.all([get(IVAO), get(VATSIM)]),
+          a = ra.json ?? null,
+          b = rb.json ?? null;
         if (!wanted) return; // la couche a été éteinte pendant la lecture : rien n'est gardé
         // un parseur qui lève (flux inattendu) : pas de contrôleur, la lecture est tout de même gardée (ok faux) : rien ne se relit en boucle
         let items = [],
@@ -128,14 +200,25 @@
           if (seen[net]) keys.forEach(k => seen[net].has(k) || opened.add(k));
           seen[net] = keys;
         }
+        // l'état de chaque réseau (ctx.atc.last().net) : un flux lu que le parseur n'a pas pu lire est 'broken' ; un réseau 'tooBig' n'a aucun contrôleur (ni affiché ni annoncé), l'autre reste lu
+        const net = Object.freeze(Object.fromEntries([
+          ['ivao', ra],
+          ['vatsim', rb]
+        ].map(([n, r]) => [n, Object.freeze({
+          state: r.json != null && !parsed ? 'broken' : r.state,
+          bytes: r.bytes ?? null,
+          cap: r.cap ?? null
+        })])));
         last = Object.freeze({
           at: now(),
           items: Object.freeze(items),
           ok: Object.freeze({
             ivao: !!a && parsed,
             vatsim: !!b && parsed
-          })
+          }),
+          net
         });
+        for (const [n, r] of Object.entries(net)) tell(n, r);
         for (const cb of [...subs]) try {
           cb(last);
         } catch {
