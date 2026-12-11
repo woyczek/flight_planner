@@ -416,3 +416,11 @@
     `{ to: 'report', from: 'flightlog', open: <path> }` and Compte rendu reopens it (`takeHandoff`). The lines of the Suivi use the
     same hand-over, `from: 'missions'` (the ergonomist's yes); an address `#report?…` of one report stays a follow-up. Only a path
     of `cr/reports/` (no « .. ») becomes a link (`crPath`). N312 clicks the OLDER line and reads that report; red before.
+- **11 Dec 2026 — « Théâtre », the map of the mission in the Brief** (SOG-0457; mock-up `maquette/brief_carte_tirage_*.png`, seen
+  by the ergonomist): 300 px on a phone (at 200 px the route of a long mission is a stroke); « Recentrer » leaves the row for a
+  round button on the map, bottom left, both widths (the row « Fond · Rapide · Relief · Espaces » holds alone); on a phone the
+  risks come BEFORE the map (else a declared risk falls under 300 px of map); at 1280 the Detail stays under the map, no
+  « Détail ». The sheet carries two hidden slots (`[data-theatre=phone|wide]`); `brief_map.js pose()` picks the one of the width
+  of the moment after each drawing (the grid of the 850 px container query, the module's one rule) and moves the same map when
+  the width changes. The opened drawers are read as drawers_run's `known` (mine, the letters read). `flownOf` moved to
+  follow.js to keep module.js under 3000 lines (I65). N313 red before, green after at 390 and 1280.

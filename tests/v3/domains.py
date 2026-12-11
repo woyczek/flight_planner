@@ -353,6 +353,8 @@ RULES = [
     ('frame/lib/sortlist.js', ['A311', 'A312', 'I'], 'the common sortable list block (SOG-0498): its bench and its demonstration; no module imports it yet'),
     ('frame/lib/test/sortlist*.html', ['A311', 'A312'], 'sortable list bench and demonstration (SOG-0498)'),
     ('frame/lib/test/**', ['C', 'I'], 'sheet bench'),
+    ('modules/missions/brief_map.js', ['N313', 'N111', 'N9', 'N308', 'I65'], 'SOG-0457: « Théâtre », the map of the mission in the Brief (the draw, the Registry, an address)'),
+    ('modules/missions/mission_map.js', ['N111', 'N110', 'N313'], 'SOG-0456 / SOG-0457: the block of the map in read only, its round « Recentrer » on the map'),
     ('modules/missions/**', ['N', 'I'] + TITLED, 'the Missions module: list, choose, draw, prepare the flight in Fuel'),
     ('modules/aircraft/**', ['M', 'I'] + TITLED, 'the aircraft module of Maintenance: fleet, sheets, registry (V3 § 10.34 A2)'),
     ('modules/hello/**', ['A34', 'I'], 'the example module (ctx.consume)'),

@@ -22,6 +22,9 @@
 //   séance, sur cet écran seulement. Une seule carte de mission vit à la fois dans le module (l'atelier ouvert la remplace).
 //   « Ouvrir dans la Carte » n'est PAS dans le bloc : c'est le geste de l'écran appelant.
 import * as MS from '../../frame/lib/mission.js';
+import {
+  svg
+} from '../../frame/lib/icons.js';
 import * as ED from './editor.js';
 import * as EM from './editor_map.js';
 import * as TR from './editor_trial.js';
@@ -34,7 +37,7 @@ const READ_CSS = `[data-module="missions"] .ms-mm .ms-atmapframe{position:relati
 [data-module="missions"] .ms-mm .ms-atmapslot{position:absolute;inset:0}
 [data-module="missions"] .ms-mm .ms-mmnone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:12px;text-align:center;background:var(--sog-bg,#fff)}
 [data-module="missions"] .ms-mm .ms-mmnone[hidden]{display:none}
-[data-module="missions"] .ms-mm .ms-atlook .ms-mmfit{margin-left:auto}
+[data-module="missions"] .ms-mm .ms-mmfit{position:absolute;left:8px;bottom:8px;z-index:2;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--sog-bg,#fff);border:1px solid var(--sog-line,#ddd);box-shadow:0 1px 3px rgba(0,0,0,.25)}
 ${EM.MAP_CSS}`;
 
 let READ = null; // le bloc en lecture posé : { owner, root, o, doc, opened, feats, want, said, tok, ad }
@@ -76,17 +79,26 @@ function build(R) {
     hidden: ''
   }, tt(EDTX.mmNone)));
   label.append(box, el('span', {}, tt(EDTX.atSpaces)));
+  // SOG-0457 (l'ergonome, 11 déc.) : « Recentrer » est un bouton rond SUR la carte, en bas à gauche, le signe de la Carte du pilote
+  // (icons.js « target ») ; son nom reste dit (aria-label, title) ; la rangée « Fond · Rapide · Relief · Espaces » tient seule
+  const fit = el('button', {
+    type: 'button',
+    class: 'ms-mmfit',
+    'data-mm': 'fit',
+    'aria-label': tt(EDTX.atMapFit),
+    title: tt(EDTX.atMapFit)
+  });
+  fit.innerHTML = svg('target', {
+    size: 22
+  }); // un dessin de la suite, constant : aucun texte lu
+  frame.append(fit);
   look.append(el('span', {
     class: 'f-muted'
   }, tt(EDTX.atBase)), ...EM.BASES.map(b => el('button', {
     type: 'button',
     'data-mm': 'base',
     'data-base': b
-  }, tt(EDTX[`atBase_${b}`]))), label, el('button', {
-    type: 'button',
-    class: 'ms-mmfit',
-    'data-mm': 'fit'
-  }, tt(EDTX.atMapFit)), el('small', {
+  }, tt(EDTX[`atBase_${b}`]))), label, el('small', {
     class: 'f-muted ms-atlooksaid',
     'data-maplooksaid': ''
   }));

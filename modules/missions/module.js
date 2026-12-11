@@ -30,6 +30,7 @@ import {
   edInput
 } from './editor_view.js'; // l'éditeur de missions (SOG-0287) : son écran, sorti de ce fichier le 17 nov. 2026 (le calcul pur : editor.js)
 import * as FL from './follow.js'; // SOG-0897 : le suivi d'une mission (mes CR, mes notes, mon abandon, la V2 lue) — le calcul pur
+import * as BM from './brief_map.js'; // SOG-0457 : « Théâtre », la carte de la mission dans le Brief
 import * as AS from './assigned.js'; // « Mes missions affectées » (SOG-0114 (A)) : le calcul pur
 import * as DR from './drawers.js'; // SOG-0442 : mon carnet d'une mission (le « lu » de l'enveloppe), pour la marque de la liste
 import *
@@ -1059,7 +1060,7 @@ export async function mount(el, ctx) {
   openAsked(s);
   flightRead(s);
   s.unflight = s.ctx.data.watch?.('pilot/', paths => S === s && [].concat(paths || []).includes(flightPath(s)) && flightRead(s));
-  s.flown = await flownOf(s);
+  s.flown = await FL.flownOf(s); // les CR lus : follow.js (SOG-0897)
   s.mine = await FL.mineOf(s); // SOG-0897 : mes notes et mes abandons
   // une fiche rouverte avant ces lectures (SOG-0503 : le retour du navigateur, un rechargement) se redessine avec son suivi, sauf pendant
   // une saisie de « Mes notes »
@@ -1244,6 +1245,7 @@ export function unmount() {
   S?.reg?.unwire?.(); // SOG-0487 : les gestes du tri du registre et le suivi de sa largeur
   for (const u of S?.urls || []) URL.revokeObjectURL(u);
   DW.stop(); // SOG-0441 : les minuteurs et l'écoute de la section « Tiroirs »
+  BM.stop(S); // SOG-0457 : la carte du Brief
   edAfter(null); // SOG-0444, lot P2 : la carte de l'atelier est retirée avec son contexte WebGL
   S = null;
 }
@@ -1304,24 +1306,6 @@ function scopeHtml(s) {
   return `<label class="f-field"><span class="f-sr">${esc(s.tt(TX.scope))}</span><select data-k="scope" aria-label="${esc(s.tt(TX.scope))}">${opts.map(([v, l]) => `<option value="${v}"${(s.scope || 'mine') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
 }
 
-/** Les missions que ce pilote a volées : les comptes rendus (cr/reports/) qui nomment une mission, les miens ou sans auteur ; la date
- *  gardée est celle du DERNIER de ces CR (SOG-0897 : jamais celle du premier fichier lu, l'ordre de la liste ne dit rien du vol). */
-async function flownOf(s) {
-  const lines = [];
-  // SOG-0897 : chaque CR publié donne une ligne du suivi (tous les pilotes) ; la mission d'un CR : follow.js crMission (son numéro
-  // « CRX-003B-1 », sinon missionNumber) ; « Volée le » ne compte que les miens (ou sans auteur) : FL.flownMine
-  for (const p of ((await Promise.resolve(s.ctx.data.list('cr/reports/')).catch(() => null)) || []).filter(x => x.endsWith('.json'))
-      .slice(0, CR_MAX)) {
-    const l = FL.crLine(await Promise.resolve(s.ctx.data.get(p)).catch(() => null), p);
-    if (l) lines.push(l);
-  }
-  s.crBy = FL.linesByMission(lines);
-  s.flownMine = FL.flownMine(lines, s.ctx.identity?.trigram);
-  return new Map([...s.flownMine].map(([id, f]) => [id, f.date]));
-}
-
-const CR_MAX = 5000; // comptes rendus lus au plus pour le suivi
-
 /** SOG-0365 : une mission jouable sur cet appareil — son fichier est dans l'arbre qu'il garde du dépôt (s.tree, lu par unlisted ;
  *  inconnu : toutes le sont, rien n'est lu de plus). */
 const playable = (s, r) => !s.tree || s.tree.has(`missions/${r.folder}/${r.file}`);
@@ -1355,6 +1339,8 @@ function draw(s) {
     notJudged: k => !!MS.notJudgedYet?.(k) // la règle du lecteur (frame/lib/mission.js) : une clé que le vol ne sait pas encore juger
   });
   else DW.stop();
+  const o = s.open; // SOG-0457 : la carte de la mission, dans l'emplacement de la largeur du moment ; rendue hors de la fiche
+  BM.pose(s, () => S === s && s.open === o && !s.ed);
   // SOG-0455 : revenu du Brief au registre — la ligne d'où l'on venait, ramenée sous les yeux
   if (!s.open && !s.ed && s.reg?.scrollBack) {
     s.reg.scrollBack = false;
@@ -1575,7 +1561,7 @@ function missionHtml(s) {
     why = s.open.why ? `<p class="f-muted" data-why="${esc(s.open.why)}">${esc(s.open.why === 'late' ? s.tt(TX.late) : s.open.why === 'missing' ? s.tt(TX.missing, { id: r.id, t: r.title || '', p: `missions/${r.folder}/${r.file}` }) : s.tt(TX.unreadable, { e: s.open.err || s.tt(TX.noIdType) }))}</p>` : '';
   return `<div class="f-card ms-sheet" data-pane="mission" data-id="${esc(r.id)}"${s.open.detail ? ' data-detail' : ''}>
     <section class="ms-first" data-first>${firstHtml(s, r, m, drawn, why)}</section>
-    <section class="ms-detail" data-detailpane>${m ? detailHtml(s, r, m) : ''}</section></div>`;
+    <section class="ms-detail" data-detailpane>${m ? BM.slotHtml('wide', esc(s.tt(TX.regSheetTheatre))) + detailHtml(s, r, m) : ''}</section></div>`;
 }
 /** Sept lignes au plus, puis « N autres » replié (la règle 13 dans une section). */
 function seven(s, items) {
@@ -1684,7 +1670,7 @@ function firstHtml(s, r, m, drawn, why) {
     ${m?.summary ? `<div class="ms-summary" data-summary><h3>${esc(s.tt(TX.sumTitle))}</h3><p data-sumtext>${esc(sumCut(m.summary))}</p>${m.summary.length > SUM_MAX ? `<button type="button" class="f-linkbtn" data-do="detail" data-readmore>${esc(s.tt(TX.readMore))}</button>` : ''}</div>` : ''}
     ${m ? risks.length ? `<div data-risks><h3>${esc(s.tt(TX.risks))}</h3><ul class="ms-lines">${risks.slice(0, 3).map(x => `<li data-risk>${esc(x.hazard)}${x.mitigation ? ` → ${esc(x.mitigation)}` : ''}</li>`).join('')}</ul>${risks.length > 3 ? `<details class="ms-more" data-riskmore><summary class="f-muted">${esc(s.tt(TX.more, { n: risks.length - 3 }))}</summary><ul class="ms-lines">${risks.slice(3).map(x => `<li data-risk>${esc(x.hazard)}${x.mitigation ? ` → ${esc(x.mitigation)}` : ''}</li>`).join('')}</ul></details>` : ''}</div>` :
     `<div data-risks><p class="f-muted" data-norisk>${esc(s.tt(TX.noRisk))}</p></div>` : ''}
-    ${teams.length ? `<div data-teams><h3>${esc(s.tt(TX.teams))}</h3><ul class="ms-lines">${seven(s, teams.map(t => `<li data-team>${esc(t.name)}${t.role ? ` <span class="f-muted">${esc(t.role)}</span>` : ''}</li>`))}</ul></div>` : ''}
+    ${m ? BM.slotHtml('phone', esc(s.tt(TX.regSheetTheatre))) : '' /* SOG-0457 : au téléphone, Résumé, risques, Théâtre, Équipes */}${teams.length ? `<div data-teams><h3>${esc(s.tt(TX.teams))}</h3><ul class="ms-lines">${seven(s, teams.map(t => `<li data-team>${esc(t.name)}${t.role ? ` <span class="f-muted">${esc(t.role)}</span>` : ''}</li>`))}</ul></div>` : ''}
     ${zones.length ? `<p data-zones>${esc(s.tt(TX.zonesCount, { n: zones.length }))} : ${esc(zones.slice(0, 7).map(z => [z.id, z.name].filter(Boolean).join(' ')).join(', '))}${zones.length > 7 ? '…' : ''}</p>` : ''}
     ${m && !fly ? dws : '' /* SOG-0441 : la section des tiroirs, peinte par drawers_view.js ; SOG-0459 : posée pour TOUTE mission lue — sa présence ne dit rien, elle reste cachée tant que rien n'est ouvert */}
     ${why}
@@ -1766,6 +1752,7 @@ async function openMission(s, row, drawn = false, fromReg = null, restore = fals
     s.open = {
       row,
       mission,
+      doc: g.doc, // SOG-0457 : le document tel que lu, pour la carte (brief_map.js)
       drawn,
       pushed,
       fromReg, // SOG-0455 : la place de la ligne du registre d'où le Brief est ouvert (« Retour » y ramène, « Atelier » y est offert)
