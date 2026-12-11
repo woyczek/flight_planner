@@ -101,7 +101,8 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   phone, after the summary and the risks, before the teams (300 px high); side by side, at the head of the Detail on the right,
   the Detail under it. The same from the draw, the Registry « Brief » and an address (`#missions?open=<ID>`, an assigned mission).
   Only what `pilotView` allows (the drawers read by this pilot, for MY mission); a mission without a located place has no
-  « Théâtre ». « Recentrer » is a round button ON the map, bottom left (the sign `target` of the pilot's map); « Relief » loads
+  « Théâtre ». On a phone the zones line goes under the map, in « Théâtre » (rule 13: seven elements on the first page, N9).
+  « Recentrer » is a round button ON the map, bottom left (the sign `target` of the pilot's map); « Relief » loads
   nothing before it is touched (unless the author chose it). Out of the sheet the map is given back (`stopMap`). Case N313.
 - Below Complet, the list is read-only in the same way; the module needs no level to choose.
 

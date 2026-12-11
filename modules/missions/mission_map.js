@@ -32,8 +32,9 @@ import {
   EDTX
 } from './editor_texts.js';
 
-/** Le style du bloc posé hors de l'atelier : son cadre (le filet, la hauteur), puis les règles communes du bloc. */
-const READ_CSS = `[data-module="missions"] .ms-mm .ms-atmapframe{position:relative;height:var(--ms-mm-h,300px);overflow:hidden;box-sizing:border-box;border:1px solid var(--sog-line,#ddd)}
+/** Le style du bloc posé hors de l'atelier : son cadre (le filet, la hauteur ; isolé : ses boutons sur la carte passent SOUS la rangée collée
+ *  des actions de la fiche, SOG-0457), puis les règles communes du bloc. */
+const READ_CSS = `[data-module="missions"] .ms-mm .ms-atmapframe{position:relative;isolation:isolate;height:var(--ms-mm-h,300px);overflow:hidden;box-sizing:border-box;border:1px solid var(--sog-line,#ddd)}
 [data-module="missions"] .ms-mm .ms-atmapslot{position:absolute;inset:0}
 [data-module="missions"] .ms-mm .ms-mmnone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:12px;text-align:center;background:var(--sog-bg,#fff)}
 [data-module="missions"] .ms-mm .ms-mmnone[hidden]{display:none}

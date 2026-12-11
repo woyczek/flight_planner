@@ -424,3 +424,8 @@
   of the moment after each drawing (the grid of the 850 px container query, the module's one rule) and moves the same map when
   the width changes. The opened drawers are read as drawers_run's `known` (mine, the letters read). `flownOf` moved to
   follow.js to keep module.js under 3000 lines (I65). N313 red before, green after at 390 and 1280.
+  - **Rule 13 (N9)**: on a phone « Théâtre » made eight elements on the first page; the zones line (« 2 zones : … ») goes under
+    the map, inside « Théâtre », when the map is shown — seven again. N9 names « theatre » in its order; N10 reads « suivi », the
+    last section of the Detail since SOG-0897 (red on v3 before this lot). To be seen by the ergonomist (not in the mock-up).
+  - **The pinned row of the actions stays on top**: the round button and ⓘ drew over « Retour » when the map slid under the row;
+    the frame of the block isolates its stacking (`isolation: isolate`). N313 checks it at 390, red before.
