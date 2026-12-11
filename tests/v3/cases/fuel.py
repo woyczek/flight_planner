@@ -15886,3 +15886,69 @@ def f421(c):
     c.eq(k[:2], [1, 'fuel'], 'one page in the view at the end, the last asked (Préparer)', what='pages in the view')
     c.le(k[2], 1000, 'quiet in less than 1 s after the last click', what='ms from the last click to the last activity')
     c.check_errors()
+
+
+# an invented landing file (the V2 rich format): six earlier C172 touches, a flight of five touches (the last one the « complet »), a DR40
+# touch, an implausible touch, a touch 25 min after the flight, a row with a free text as type, a row without a time
+_LAND424 = r"""async () => { const L = await import('/modules/stats/landings.js'), out = {};
+  const H = 'Timestamp,Aircraft,Class,Score,Rating,TouchdownFPM,PeakG,FloatSeconds,NoseRateDegSec,Flare,PitchDeg,BankDeg,GroundspeedKts,Source,EstimatedFields';
+  const row = (t, ac, fpm, extra = {}) => [t, ac, 'GA', extra.score ?? 80, 'GOOD', fpm, extra.g ?? 1.3, extra.fl ?? 2.5, -3.1, extra.flare ?? 'Good flare', 3, 1, extra.gs ?? 64, 'CSV+LOG', extra.est ?? ''].join(',');
+  const lines = [H,
+    row('2026-11-01 10:00:00', 'C172', -200), row('2026-11-03 10:00:00', 'C172', -240), row('2026-11-05 10:00:00', 'C172', -260),
+    row('2026-11-07 10:00:00', 'C172', -300), row('2026-11-09 10:00:00', 'C172', -220), row('2026-11-10 10:00:00', 'C172', -280),
+    row('2026-11-14 10:31:00', 'C172', -320, { gs: 65 }), row('2026-11-14 10:38:00', 'C172', -260), row('2026-11-14 10:40:00', 'DR40', -180),
+    row('2026-11-14 10:45:00', 'C172', -230, { est: 'GroundspeedKts' }), row('2026-11-14 10:50:00', 'C172', -9000), row('2026-11-14 10:52:00', 'C172', -190),
+    row('2026-11-14 10:59:00', 'C172', -150, { score: 86, g: 1.24, fl: 3.6, flare: 'Good flare but late', gs: 62, est: 'Score' }),
+    row('2026-11-14 11:30:00', 'C172', -210), row('2026-11-14 11:40:00', '<b>x</b>', -200), row('pas une heure', 'C172', -200)];
+  const P = L.parseLandings(lines.join('\n'));
+  out.format = P.format; out.skipped = P.skipped; out.count = P.rows.length;
+  const start = new Date(2026, 10, 14, 9, 12).getTime(), end = new Date(2026, 10, 14, 11, 5).getTime();
+  const T = L.touchesOf(P.rows, { start, end, icao: 'c172' });
+  out.touches = T.map(x => x.stamp.slice(11, 16));
+  const X = L.exerciseOf(T);
+  out.kind = X.kind; out.rates = X.rates;
+  const c = X.complete;
+  out.complete = [c.stamp, c.icao, c.fpm, c.g, c.floatS, c.gsKt, c.score, c.flare, c.aggressive, c.estimated];
+  out.gsEstimated = T.find(x => x.stamp.endsWith('10:45:00')).gsKt;
+  out.slope = Math.round(L.slopeDeg(c.fpm, c.gsKt) * 100) / 100;
+  out.noSlope = L.slopeDeg(150, null);
+  const M = L.typeMedian(P.rows, 'C172', { before: start });
+  out.median = [M.fpm, M.n];
+  out.fewer = L.typeMedian(P.rows, 'DR40');
+  out.compare = [L.compareRate(150, 250), L.compareRate(260, 250), L.compareRate(300, 250)];
+  out.most = L.mostFlown(P.rows);
+  const R = L.trendOf(P.rows, 'C172', { from: new Date(2026, 10, 1).getTime(), to: new Date(2026, 10, 11).getTime() });
+  out.trend = [R.first, R.second, R.n];
+  out.one = L.exerciseOf(L.touchesOf(P.rows, { start: new Date(2026, 10, 14, 10, 35).getTime(), end: new Date(2026, 10, 14, 10, 41).getTime(), icao: 'DR40' }, { beforeMin: 0, afterMin: 0 })).kind;
+  const G = L.parseLandings(['2026-11-14 10:59:00,C172,-150.5,1.24,-3.2,3.6,Very good flare, aggressive'].join('\n'));
+  out.legacy = [G.format, G.rows.length, G.rows[0].fpm, G.rows[0].g, G.rows[0].score, G.rows[0].flare];
+  out.flares = ['Very good flare', 'Good, but early flare', 'Poor and late flare', 'Average flare', 'Aggressive, poor', '<img src=x>'].map(f => { const k = L.flareCode(f); return k.flare + (k.aggressive ? '+aggr' : '') });
+  try { L.parseLandings(''); out.empty = 'no error' } catch (e) { out.empty = e.code || String(e) }
+  out.nulls = [L.touchesOf(null).length, L.touchesOf(P.rows, null).length, L.exerciseOf(null), L.typeMedian(null, 'C172'), L.mostFlown(null), L.trendOf(null, 'C172'), L.compareRate(null, 250)];
+  return out }"""
+
+
+@case('F424', 'Landings (modules/stats/landings.js, pure): a landing file read into closed fields, the touches of a flight found by its time and its aircraft type, the exercise (the last touch is the « complet »), the slope at the touch, the median of a type, the trend of a period',
+      'F', tags=('fuel', 'flightlog'), designs=('standard',), screens=False,
+      rule='SOG-0894 L1 (« Analyses », the user, 10 Dec: « le dernier est un complet. l\'ensemble constitue un exercice. tous les touchers sont reliés au complet »; the ergonomist\'s debrief v4): the V2 landing dashboard\'s readers (ingestRich, ingestLegacy, its plausibility rules) ported, an untrusted file, no free field returned; invented data only')
+def f424(c):
+    c.page.goto(f'{c.base}/modules/stats/test/phases.html', wait_until='load')  # a page of the module's own folder (as F98)
+    r = c.js(_LAND424)
+    c.eq([r['format'], r['count'], r['skipped']], ['rich', 14, 2], 'the rich format; the row with a free text as type and the row without a time are left out', what='read')
+    c.eq(r['touches'], ['10:31', '10:38', '10:45', '10:52', '10:59'], 'the touches of the flight: same type, inside the flight (and 15 min after), the implausible touch, the DR40 and the touch 25 min later left out', what='touches of the flight')
+    c.eq([r['kind'], r['rates']], ['exercise', [320, 260, 230, 190, 150]], 'an exercise, the rates positive in their order', what='exercise')
+    c.eq(r['complete'], ['2026-11-14 10:59:00', 'C172', 150, 1.24, 3.6, 62, 86, 'goodLate', False, ['score']], 'the complet: its measures, the flare as a closed code, the score said estimated by the source', what='complet')
+    c.eq(r['gsEstimated'], None, 'a ground speed the source estimated is never given as measured', what='estimated ground speed')
+    c.eq([r['slope'], r['noSlope']], [1.37, None], 'the slope at the touch: atan(150 ft/min ÷ 62 kt) = 1.37°; nothing without a measured ground speed', what='slope')
+    c.eq(r['median'], [250, 6], 'the median of the C172 touches before the flight: 250 ft/min over 6 touches', what='median')
+    c.eq(r['fewer'], None, 'under 4 touches of a type: no median', what='median of a rare type')
+    c.eq(r['compare'], ['softer', 'close', 'firmer'], 'softer, close (±10 %), firmer than the median', what='comparison')
+    c.eq(r['most'], 'C172', 'the type touched most', what='most flown')
+    c.eq(r['trend'], [240, 280, 6], 'the trend of the period: the medians of the first and of the second half of the touches', what='trend')
+    c.eq(r['one'], 'landing', 'one touch alone is a landing', what='one touch')
+    c.eq(r['legacy'], ['legacy', 1, 150.5, 1.24, None, 'veryGood'], 'the legacy journal (Landing Rate for Lua v1.83) is read too, without a score', what='legacy')
+    c.eq(r['flares'], ['veryGood', 'goodEarly', 'poorLate', 'average', 'poor+aggr', 'null'], 'the flare is a closed code; a text that is no known flare gives nothing', what='flare codes')
+    c.eq(r['empty'], 'empty', 'an empty file: the common reader\'s error', what='empty file')
+    c.eq(r['nulls'], [0, 0, None, None, None, None, None], 'no input: nothing, without an error', what='null arguments')
+    c.check_errors()
+
