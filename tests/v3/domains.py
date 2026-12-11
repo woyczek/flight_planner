@@ -298,6 +298,8 @@ RULES = [
     ('tools/aip_capture.py', ['K718', 'K687', 'K724', 'I'], 'One owned bounded staging of a deposited PDF for the positioned readers'),
     ('tools/route_engine/airway_permissions.py', ['K1026', 'K1028', 'K1213', 'K1214', 'K1218'], 'The published bounds of a leg and the code of the reason for a level outside them (SOG-0770, SOG-0779)'),
     ('tools/route_engine/procedures.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324'], 'The SID and STAR read by the route engine; a constraint that cannot be read makes the procedure incomplete'),
+    ('tools/bhansa_ad.py', ['K1670', 'K1671', 'K1672', 'K1673'], 'AD 4 Bosnia and Herzegovina: the reader of the traffic circuit in prose.'),
+    ('tests/v3/cases/aip_bhansa.py', ['K1670', 'K1671', 'K1672', 'K1673'], 'AD 4 Bosnia and Herzegovina: the reader of the traffic circuit in prose.'),
     ('tools/route_engine/level_rule.py', ['I', 'K1642'], 'SOG-0908 b: the series of levels of the direct track (parity), no search'),
     ('tools/route_engine/plan.py', ['I', 'K1642'], 'SOG-0908 b: route/compute action parity, the closed request'),
     ('tools/regen/stats.py', ['I', 'K87', 'K1643'], 'SOG-0894: the verbs stats/output and stats/landings'),
