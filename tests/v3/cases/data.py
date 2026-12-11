@@ -7895,8 +7895,11 @@ def l96(c):
     c.eq(vb(), vz, 'a redraw of the panel keeps the zoom and the position', what='redraw keeps')
     c.until("document.querySelectorAll('[data-wmap] path[data-grp]').length >= 2", timeout=4000, what='the first pack is still outlined')
     c.eq(c.js("getComputedStyle(document.querySelector('[data-wmap] path[data-grp]')).strokeWidth"), sw0, 'the blue border keeps its width when zoomed (it is not scaled)', what='border width')
+    fill0 = c.js("getComputedStyle(document.querySelector('[data-wmap] path[data-zone=fr]')).fillOpacity")
     c.js("document.querySelector('[data-wmap] path[data-zone=fr]').dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', bubbles: true }))")
-    c.eq([c.count('[data-wmap] path[data-hover]'), c.js("getComputedStyle(document.querySelector('[data-wmap] path[data-hover]')).fillOpacity")], [1, '1'], 'the hovered country is filled, zoomed', what='hover')
+    # SOG-0901 (the ergonomist, 10 Dec 2026): the hover is a light VEIL (one more path, 35 % at most on a tinted country, never an outline), the fill of the country itself is not touched
+    c.eq([c.count('[data-wmap] path[data-hover]'), c.count('[data-wmap] path[data-wveil]'), c.js("getComputedStyle(document.querySelector('[data-wmap] path[data-hover]')).fillOpacity")], [1, 1, fill0], 'the hovered country is marked, zoomed, with one veil over it and its own fill unchanged', what='hover')
+    c.ok(0 < float(c.js("getComputedStyle(document.querySelector('[data-wmap] path[data-wveil]')).fillOpacity")) <= .55, '', 'the veil is light (35 % on a tinted country, 55 % on an empty one at most)', what='veil strength')
     # ---- 7. on a touch screen ONE finger scrolls the PAGE (touch-action: pan-y on the map) and TWO fingers pan and pinch the map (lot D2: « un doigt fait défiler, deux doigts déplacent »)
     c.eq(c.js("getComputedStyle(document.querySelector('[data-wmap]')).touchAction"), 'pan-y', 'the map leaves the vertical pan to the page (touch-action: pan-y), never `none`', what='touch-action')
     c.tap('[data-act=map-home]')

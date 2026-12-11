@@ -1914,13 +1914,13 @@ export const CW_STYLE = `
 [data-module="data"] .d-wz[data-approx]{stroke-dasharray:4 3}
 [data-module="data"] .d-wz[data-grp],[data-module="data"] .d-wz[data-hl],[data-module="data"] .d-wz[data-sel]{stroke:var(--sog-accent);stroke-width:2.6px;stroke-dasharray:none}
 /* le survol pose un voile clair par-dessus le remplissage, quelle que soit la teinte du pays (plein ou vide), jamais un contour (SOG-0901, l'ergonome, 10 déc.) ; la sélection allume son seul contour, sans toucher au remplissage */
-[data-module="data"] .d-wveil{fill:#fff;fill-opacity:.35;stroke:none;pointer-events:none}
-[data-module="data"] .d-wveil[data-vt=ok]{fill:color-mix(in srgb,var(--sog-ok) 55%,#fff)}
-[data-module="data"] .d-wveil[data-vt=warn]{fill:color-mix(in srgb,var(--sog-warn) 55%,#fff)}
-[data-module="data"] .d-wveil[data-vt=err]{fill:color-mix(in srgb,var(--sog-err) 55%,#fff)}
-[data-module="data"] .d-wveil[data-vt=busy]{fill:color-mix(in srgb,var(--sog-accent) 55%,#fff)}
-[data-module="data"] .d-wveil[data-vt=rd]{fill:color-mix(in srgb,var(--sog-reader) 55%,#fff)}
-[data-module="data"] .d-wveil[data-wveil=empty]{fill:color-mix(in srgb,var(--sog-accent) 30%,#fff);fill-opacity:.55}
+[data-module="data"] .d-wveil{fill:var(--sog-on-status);fill-opacity:.35;stroke:none;pointer-events:none}
+[data-module="data"] .d-wveil[data-vt=ok]{fill:color-mix(in srgb,var(--sog-ok) 55%,var(--sog-on-status))}
+[data-module="data"] .d-wveil[data-vt=warn]{fill:color-mix(in srgb,var(--sog-warn) 55%,var(--sog-on-status))}
+[data-module="data"] .d-wveil[data-vt=err]{fill:color-mix(in srgb,var(--sog-err) 55%,var(--sog-on-status))}
+[data-module="data"] .d-wveil[data-vt=busy]{fill:color-mix(in srgb,var(--sog-accent) 55%,var(--sog-on-status))}
+[data-module="data"] .d-wveil[data-vt=rd]{fill:color-mix(in srgb,var(--sog-reader) 55%,var(--sog-on-status))}
+[data-module="data"] .d-wveil[data-wveil=empty]{fill:color-mix(in srgb,var(--sog-accent) 30%,var(--sog-on-status));fill-opacity:.55}
 [data-module="data"] .d-wz:focus-visible{stroke:var(--sog-text,currentColor);stroke-width:3px}
 [data-module="data"] .d-sw[data-grp]{background:transparent;border:2px solid var(--sog-accent)}
 [data-module="data"] .d-lgd{display:flex;align-items:center;gap:8px;margin:4px 0 0}
