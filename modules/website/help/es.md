@@ -18,7 +18,7 @@ sin cambios (y, para el diario, las filas de los otros pilotos, ignoradas). «Gu
 como antes.
 
 **Leer a través del lanzador.** En un ordenador donde el lanzador sirve la aplicación, «Leer a través del lanzador» va a
-buscar la página del sitio por usted, sin pegar, y luego muestra la misma vista previa. Donde el sitio no es accesible
+buscar la página del sitio por usted, sin pegar, y luego muestra la misma vista previa, con **el host del que vienen los datos** («Leído del sitio: …»). Si ese host ya no es el de la última importación guardada, la vista previa lo señala: la dirección del sitio está en el ajuste de la aerolínea, que cualquier piloto puede cambiar. Donde el sitio no es accesible
 (teléfono sin lanzador), el botón desaparece y pegar sigue siendo la vía.
 
 **La aerolínea.** La tarjeta Aerolínea da el nombre, la dirección del sitio y la ruta de sus páginas («Registrar mi vuelo», diario, flota, página de una aeronave). Se modifica en una pantalla de ordenador y se muestra en solo lectura en

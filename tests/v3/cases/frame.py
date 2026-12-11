@@ -18744,3 +18744,75 @@ def a517(c):
       return posts.map(p => [p.set, p.verb, p.why]) }""")
     c.eq(got, [['route', 'compute', 'flight-plan'], ['route', 'levels', 'auto-level']], 'the computation says « flight-plan », the reading of the levels « auto-level »', what='why')
     c.check_errors()
+
+
+_A550 = {
+    'from': {'fr': 'Lu sur le site : {h}', 'en': 'Read from the website: {h}', 'de': 'Von der Website gelesen: {h}', 'es': 'Leído del sitio: {h}'},
+    'changed': {'fr': 'Attention : le dernier import enregistré venait de {p}, celui-ci vient de {h}.', 'en': 'Warning: the last saved import came from {p}, this one comes from {h}.',
+                'de': 'Achtung: Der zuletzt gespeicherte Import stammte von {p}, dieser stammt von {h}.', 'es': 'Atención: la última importación guardada venía de {p}; esta viene de {h}.'},
+}
+
+
+@case('A550', "The website's pages (SOG-0050, website.3): the preview of an import read from the website says the HOST it was read from, in the four languages; a pasted text says none; when that host is not the one of the last saved import, a warning names both; the host of the saved import is kept in the file and is only ever DISPLAYED (bounded, never an address)", 'A',
+      tags=('website',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='Sécurisation review of 6 Nov 2026 (website.3): airline/settings.json writes `site` by any pilot, the frame accepts that host for GET and the imports read from it; the preview shows the host so that a change of site is seen by the pilot who imports; text in four languages; the host kept in a file any pilot writes is only compared and displayed')
+def a550(c):
+    lang = c.lang
+    sentence = lambda k, **kw: norm(_A550[k][lang].format(**kw))
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())
+    src = (ROOT / 'modules' / 'website' / 'module.js').read_text(encoding='utf-8')
+    head = 'export async function mount(el, ctx) {'
+    assert src.count(head) == 1
+    patched = src.replace(head, head + " window.__ctx = ctx;")    # the module's ctx, to invent the answer of the site (ctx.net.fetch)
+    c.context.route(re.compile(r'/modules/website/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
+    settings = {'schema': 1, 'name': 'DEFA', 'site': 'https://flotte.defa-virtual.fr', 'pages': {'log': '/journal', 'fleet': '/flotte'}}
+    old_log = {'schema': 1, 'updated_at': '2026-12-01T10:00:00Z', 'by': 'website', 'source_host': 'flotte.defa-virtual.fr', 'entries': []}
+    c.open('website', docs=LEVEL3 + [['airline/settings.json', settings, 'document'], ['pilot/ABC/site_log.json', old_log, 'document']])
+    c.until("!!document.querySelector('[data-kind=\"log\"] [data-do=\"fetch\"]')", timeout=20000, what='the cards, the « read the site » button of the journal')
+    # the site is read through ctx.net: invented page, the address it was asked for is kept
+    c.js("""() => { window.__asked = []; window.__page = %s; window.__ctx.net.fetch = async u => { window.__asked.push(String(u)); return new Response(window.__page, { status: 200 }) } }""" % json.dumps(_A435_LOG))
+    c.js("() => document.querySelector('[data-kind=\"log\"] [data-do=\"fetch\"]').click()")
+    c.until("!!document.querySelector('[data-kind=\"log\"] [data-do=\"apply\"]')", timeout=10000, what='the preview of the journal read from the site')
+    c.eq(c.js('window.__asked'), ['https://flotte.defa-virtual.fr/journal'], 'the page asked for is the one of the setting', what='asked')
+    c.eq(norm(c.text('[data-kind="log"] [data-source]')), sentence('from', h='flotte.defa-virtual.fr'), 'the preview says the host the data was read from, in this language', what='source line')
+    c.eq(c.count('[data-kind="log"] [data-source-changed]'), 0, 'same host as the last saved import: no warning', what='no warning')
+    c.shot(f'A550_meme_{c.width}_{c.lang}.png')
+    c.js("() => document.querySelector('[data-kind=\"log\"] [data-do=\"cancel\"]').click()")
+    # the site of the setting changed under the pilot (any pilot writes it): the same import now comes from another host
+    c.js("""async () => { const d = await window.__ctx.data.get('airline/settings.json'); await window.__ctx.data.put('airline/settings.json', { ...d, site: 'https://evil.example:8443' }) }""")
+    c.page.reload()
+    c.until("!!document.querySelector('[data-kind=\"log\"] [data-do=\"fetch\"]')", timeout=20000, what='the cards again')
+    c.js("""() => { window.__asked = []; window.__ctx.net.fetch = async u => { window.__asked.push(String(u)); return new Response(%s, { status: 200 }) } }""" % json.dumps(_A435_LOG))
+    c.js("() => document.querySelector('[data-kind=\"log\"] [data-do=\"fetch\"]').click()")
+    c.until("!!document.querySelector('[data-kind=\"log\"] [data-do=\"apply\"]')", timeout=10000, what='the preview, other host')
+    c.eq(c.js('window.__asked'), ['https://evil.example:8443/journal'], 'the read goes to the new site', what='asked other')
+    c.eq(norm(c.text('[data-kind="log"] [data-source]')), sentence('from', h='evil.example:8443'), 'the preview says the NEW host (port included)', what='new host')
+    c.eq(norm(c.text('[data-kind="log"] [data-source-changed]')), sentence('changed', p='flotte.defa-virtual.fr', h='evil.example:8443'), 'and the warning names the last saved host and this one', what='warning')
+    c.shot(f'A550_change_{c.width}_{c.lang}.png')
+    c.js("() => document.querySelector('[data-kind=\"log\"] [data-do=\"apply\"]').click()")
+    c.until("!document.querySelector('[data-kind=\"log\"] [data-do=\"apply\"]')", timeout=10000, what='saved')
+    c.eq(c.doc('pilot/ABC/site_log.json').get('source_host'), 'evil.example:8443', 'the saved file keeps the host of this import', what='kept host')
+    # a pasted text has no host: no line, and the kept host stays
+    c.page.fill('[data-kind="log"] textarea', _A435_LOG)
+    c.js("() => document.querySelector('[data-kind=\"log\"] [data-do=\"read\"]').click()")
+    c.until("!!document.querySelector('[data-kind=\"log\"] [data-do=\"apply\"]')", timeout=10000, what='the preview of a pasted text')
+    c.eq(c.count('[data-kind="log"] [data-source], [data-kind="log"] [data-source-changed]'), 0, 'a pasted text says no host and warns of nothing', what='pasted')
+    c.js("() => document.querySelector('[data-kind=\"log\"] [data-do=\"apply\"]').click()")
+    c.until("!document.querySelector('[data-kind=\"log\"] [data-do=\"apply\"]')", timeout=10000, what='saved (pasted)')
+    c.eq(c.doc('pilot/ABC/site_log.json').get('source_host'), 'evil.example:8443', 'a pasted import does not erase the host of the last import from the site', what='kept after paste')
+    c.check_errors()
+
+
+@case('A551', "The website's pages (SOG-0050, website.3): the host of a page is the host of its address (http, https; port kept), nothing for anything else; the host kept in a file is bounded and only taken when it reads as a host, so that a hostile file adds no markup and no address to the screen", 'A',
+      tags=('website',), static=False, designs=('standard',), screens=False, night=False,
+      rule='website.3: a file that any pilot writes carries source_host; the page only compares and displays it as text — never an address, never markup, bounded to 253')
+def a551(c):
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())
+    c.open('website', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-kind=\"log\"] textarea')", timeout=20000, what='the cards')
+    r = c.js("""async () => { const W = await import('/modules/website/model.js');
+      return [W.hostOf('https://flotte.defa-virtual.fr/journal?x=1'), W.hostOf('http://localhost:8080/a'), W.hostOf('https://a.b:8443'), W.hostOf('javascript:alert(1)'), W.hostOf('data:text/html,x'), W.hostOf('ftp://h/x'), W.hostOf(''), W.hostOf(null), W.hostOf('pas une adresse'),
+        W.keptHost('flotte.defa-virtual.fr'), W.keptHost('evil.example:8443'), W.keptHost('[::1]:80'), W.keptHost('<img src=x onerror=1>'), W.keptHost('a.b/c'), W.keptHost('user@host'), W.keptHost('h'.repeat(254)), W.keptHost({ toString: () => 'a.b' }), W.keptHost(5), W.keptHost('')] }""")
+    c.eq(r, ['flotte.defa-virtual.fr', 'localhost:8080', 'a.b:8443', '', '', '', '', '', '', 'flotte.defa-virtual.fr', 'evil.example:8443', '[::1]:80', '', '', '', '', '', '', ''],
+         'the host of an http(s) address, port kept; nothing for javascript:, data:, ftp:, an empty value or a non-address; a kept host only when it reads as a host (no markup, no path, no credentials, at most 253)', what='hostOf / keptHost')
+    c.check_errors()

@@ -61,6 +61,13 @@ const TX = {
     'Pegar desde el portapapeles'
   ],
   read: ['Lire', 'Read', 'Lesen', 'Leer'],
+  // SOG-0050 : d'où viennent les données lues sur le site (l'hôte de l'adresse lue) ; et l'avertissement quand ce n'est plus l'hôte du dernier import enregistré
+  from: ['Lu sur le site : {h}', 'Read from the website: {h}', 'Von der Website gelesen: {h}', 'Leído del sitio: {h}'],
+  fromChanged: ['Attention : le dernier import enregistré venait de {p}, celui-ci vient de {h}.',
+    'Warning: the last saved import came from {p}, this one comes from {h}.',
+    'Achtung: Der zuletzt gespeicherte Import stammte von {p}, dieser stammt von {h}.',
+    'Atención: la última importación guardada venía de {p}; esta viene de {h}.'
+  ],
   apply: ['Enregistrer', 'Save', 'Speichern', 'Guardar'],
   cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
   logPreview: ['{a} nouvelle(s) ligne(s), {c} modifiée(s), {s} inchangée(s) ; {o} ligne(s) d’autres pilotes ignorée(s).',
@@ -246,7 +253,8 @@ function pasteCard(kind) {
       n: Array.isArray(list) ? list.length : 0,
       d: when(typeof doc?.updated_at === 'string' ? doc.updated_at : '')
     }),
-    pv = S.preview?.kind === kind ? S.preview : null;
+    pv = S.preview?.kind === kind ? S.preview : null,
+    prev = W.keptHost(doc?.source_host);
   return `<div class="f-card" data-kind="${kind}"><h2>${esc(tt(isLog ? TX.log : TX.fleet))}</h2>
     <p class="f-muted">${esc(tt(isLog ? TX.logHelp : TX.fleetHelp))}${url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">${esc(tt(TX.openPage))}</a>` : ''}</p>
     ${isLog && !tri() ? `<p class="f-warn">${esc(tt(TX.noTrigram))}</p>` : ''}
@@ -254,7 +262,7 @@ function pasteCard(kind) {
     <label class="f-field"><textarea rows="4" data-paste="${kind}" aria-label="${esc(tt(isLog ? TX.log : TX.fleet))}"></textarea></label>
     <div class="f-row">${url && S.canFetch ? `<button type="button" data-do="fetch">${esc(tt(TX.fetchSite))}</button>` : ''}${canPaste() ? `<button type="button" data-do="clip">${esc(tt(TX.clipboard))}</button>` : ''}<button type="button" class="primary" data-do="read">${esc(tt(TX.read))}</button></div>
     ${url && !S.canFetch ? `<p class="f-muted">${esc(tt(TX.pasteOnly))}</p>` : ''}
-    ${pv ? `<div class="f-callout"><p>${esc(pv.summary)}</p>${pv.rows.length ? `<div class="f-scroll"><table class="f-table"><tbody>${pv.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+    ${pv ? `<div class="f-callout">${pv.host ? `<p data-source>${esc(tt(TX.from, { h: pv.host }))}</p>${prev && prev !== pv.host ? `<p class="f-warn" data-source-changed>${esc(tt(TX.fromChanged, { p: prev, h: pv.host }))}</p>` : ''}` : ''}<p>${esc(pv.summary)}</p>${pv.rows.length ? `<div class="f-scroll"><table class="f-table"><tbody>${pv.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
       <div class="f-row" style="margin-top:8px"><button type="button" class="primary" data-do="apply">${esc(tt(TX.apply))}</button><button type="button" data-do="cancel">${esc(tt(TX.cancel))}</button></div></div>` : ''}
   </div>`;
 }
@@ -334,6 +342,10 @@ async function fromSite(kind) {
   const html = await r.text();
   S.html[kind] = html;
   S.text[kind] = '';
+  S.from[kind] = {
+    html,
+    host: W.hostOf(url)
+  }; // d'où vient CE texte : tout autre texte (collage, presse-papiers) n'a pas d'hôte
   read(kind);
 }
 /** L'aperçu d'une page collée (p : kind, pasted, trigram, file, at) sur le document gardé tel qu'il vient d'être lu. */
@@ -422,7 +434,9 @@ async function read(kind) {
     trigram: tri(),
     at: stamp(s),
     file: log ? logPath() : FLEET,
-    when: new Date().toISOString().replace(/\.\d+Z$/, 'Z')
+    when: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+    host: s.html[kind] && s.from[kind]?.html === s.html[kind] ? s.from[kind].host :
+      '' // SOG-0050 : l'hôte lu, seulement pour un texte venu du site
   };
   try {
     p.pasted = log ? W.parseLog(src) : W.parseFleet(src);
@@ -488,6 +502,13 @@ async function once(s, work) {
     s.busy = false;
   }
 }
+/** SOG-0050 : l'hôte du dernier import enregistré, gardé dans le fichier : celui de cet import s'il vient du site, sinon celui qui y était (un collage ne l'efface pas). */
+const sourceOf = (p, doc) => {
+  const h = p.host || W.keptHost(doc?.source_host);
+  return h ? {
+    source_host: h
+  } : {};
+};
 /** Écrit ce que l'aperçu montre : mon journal (pilot/<trigramme>/site_log.json) ou la flotte (airline/fleet.json). */
 async function apply(s) {
   const p = s.preview;
@@ -502,11 +523,13 @@ async function apply(s) {
       schema: 1,
       updated_at: at,
       by: 'website',
+      ...sourceOf(p, s.logDoc),
       entries: p.result.entries
     } : {
       schema: 1,
       updated_at: at,
       by: p.trigram || 'website',
+      ...sourceOf(p, s.fleetDoc),
       aircraft: p.result.aircraft
     };
   try {
@@ -613,6 +636,7 @@ export async function mount(el, ctx) {
     ctx,
     text: {},
     html: {},
+    from: {},
     preview: null,
     canFetch: !!ctx.net // le premier refus du site le coupe pour la session
   };

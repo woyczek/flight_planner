@@ -723,7 +723,7 @@ location. The report and the map use it.
 aircraft (and, for the log, the other pilots' rows, ignored). “Save” writes, “Cancel” leaves everything as it was.
 
 **Read through the launcher.** On a computer where the app is served by the launcher, “Read through the launcher”
-fetches the website's page for you, with no pasting, then shows the same preview. Where the website cannot be reached
+fetches the website's page for you, with no pasting, then shows the same preview, with **the host the data was read from** (“Read from the website: …”). If that host is no longer the one of the last saved import, the preview says so: the website address is written in the airline setting, which any pilot can change. Where the website cannot be reached
 (phone without a launcher), the button goes away and pasting remains the way in.
 
 **The airline.** The Airline card gives the name, the website address and the path of its pages (“Record my flight”, log, fleet, aircraft page). It is edited on a computer screen and shown read only on a phone. This setting is

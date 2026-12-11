@@ -18,8 +18,10 @@ inchangés (et, pour le journal, les lignes des autres pilotes, ignorées). « E
 tout comme avant.
 
 **Lire depuis le lanceur.** Sur un poste où l'appli est servie par le lanceur, « Lire depuis le lanceur » va chercher la
-page du site pour vous, sans collage, puis montre le même aperçu. Là où le site n'est pas joignable (téléphone sans
-lanceur), le bouton s'efface et le collage reste le seul moyen.
+page du site pour vous, sans collage, puis montre le même aperçu, avec **l'hôte d'où viennent les données** (« Lu sur le
+site : … »). Si cet hôte n'est plus celui du dernier import enregistré, l'aperçu le signale : l'adresse du site s'écrit dans
+le réglage de la compagnie, que chaque pilote peut modifier. Là où le site n'est pas joignable (téléphone sans lanceur),
+le bouton s'efface et le collage reste le seul moyen.
 
 **La compagnie.** La carte Compagnie donne le nom, l'adresse du site et le chemin de ses pages (« Enregistrer mon vol »,
 journal, flotte, page d'un aéronef). Elle se modifie sur un écran d'ordinateur et s'affiche en lecture sur un
