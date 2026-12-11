@@ -3243,6 +3243,10 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   « — hors règle semi-circulaire ». **`undecided`**: the family of the cheapest level of the band first; the second search only when
   the first has no valid level without a warning. Two searches at most in every case. `blind` outside the engine's family: the
   correction's cause is the parity (it was never searched).
+- **The words** (the ergonomist, 11 Dec, 17:00): `blind` outside the family the engine DECIDED before the search is not a
+  correction — « FL090 → FL140 : niveau pair, route magnétique au 243°. » (« impair » for odd; the engine's `track_mag`, an integer
+  0–359, no direction named); a real correction (the route FOUND contradicts the sorting) keeps « Corrigé par le moteur de route :
+  … (parité lue sur la route magnétique) ». F428 reads both.
 - **The series** (AeroDB's table): odd 010…190 below FL195, 210…390 then 410, 450, 490; even the other series
   (`RE.oddSeries`).
 - **A launcher without the action** (an older one: its job ends without a parity, a refusal, a 409, a failure): the search of the
