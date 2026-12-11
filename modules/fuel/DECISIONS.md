@@ -3223,8 +3223,8 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   line — « Route non vérifiée : le lanceur est pris — Base · Construire (fr, gb). » (the ergonomist: a job has ONE name on a screen,
   the panel's, and no nested parentheses), the name given by `frame/lib/busy.js` `opName` (the verb, then the zones; French only: debt
   SOG-0680) until V3 Frame delivers the panel's table; without a readable operation, no name; the level written at once stays.
-  The frame's refusal notice closes by itself; this line is the durable state. The link « Travaux du lanceur » comes with V3 Frame's
-  panel. Case F427.
+  The frame's refusal notice closes by itself; this line is the durable state. The link « Travaux du lanceur » (`ctx.launcher.busy.link()`, V3 Frame's panel) now follows the sentence on the same line;
+  F427 also checks that the refusal note closes by itself and the line stays. Case F427.
 - **To come** (AeroDB, after Sécurisation): `rad.review_ids` / `review_n` (SOG-0915: « Route vérifiée, sauf {n} règle(s) que le
   moteur ne sait pas contrôler … »), `also`, and the cancel during a level (a typed level frees the engine in about a second).
 

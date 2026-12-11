@@ -7020,7 +7020,18 @@ function lvlLines(line, short, why) {
     warn = w.querySelector('[data-lvlwarn]'),
     fold = w.querySelector('[data-lvlfold]'),
     r = w.querySelector('[data-lvlreason]');
-  if (m) m.textContent = main;
+  if (m) {
+    m.textContent = main;
+    if (main && why
+      ?.link
+    ) { // SOG-0916 b : la ligne durable du poste pris donne aussi le lien du cadre (busy.link : « Travaux du lanceur (n) »), posé par le code qui dessine la ligne
+      const a = m.ownerDocument.createElement('a');
+      a.href = why.link.href;
+      a.dataset.jobslink = '';
+      a.textContent = why.link.label;
+      m.append(' ', a);
+    }
+  }
   if (warn) {
     warn.textContent = why?.warn || '';
     warn.hidden = !why?.warn;
@@ -7206,7 +7217,8 @@ function autoJudge(cands, blind, trackDeg) {
       say: () => ({
         main: job ? tt(AW.TX.levelAutoTaken, {
           job
-        }) : tt(AW.TX.levelAutoTaken0)
+        }) : tt(AW.TX.levelAutoTaken0),
+        link: RF.linkOf(S?.ctx?.launcher)
       })
     };
   }
