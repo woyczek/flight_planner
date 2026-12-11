@@ -4,7 +4,7 @@
   "tool": "tools/recette_build.py",
   "at": "2026-12-11",
   "tests": 526,
-  "verdicts": 316
+  "verdicts": 318
  },
  "apps": [
   "pilote",
@@ -6446,8 +6446,9 @@
    },
    "test": "MAQUETTE, avant tout code (missions inventées). Dans E:\\DEFA-v3-missions-creation-0620\\modules\\missions\\maquette\\ : ATELIER — sog0620_cle_3 (une clé de trois éléments, nommés), sog0620_cle_3_unou (case « L'un ou l'autre suffit »), sog0620_deroule_phrases (« S'ouvre quand tout est réuni : zone « Secteur nord », objet « Naufragé », … »), sog0620_aide_maximale (« Aide maximale permise »). PILOTE — sog0620_pilote_avant et sog0620_pilote_aide (« Aide en vol », avant le décollage et en vol), sog0620_suite_brief (« Brief et messages » : le message et son heure, rien d'autre), sog0620_suite_reperes puis sog0620_suite_reperes_prise (« Repères » : « Prendre la suite de route », puis « Suite de route p",
    "since": "2026-11-29",
-   "state": "todo",
-   "delivered": "2026-11-27T14:31:52Z"
+   "state": "ok",
+   "delivered": "2026-11-27T14:31:52Z",
+   "at": "2026-12-11T08:09:28Z"
   },
   {
    "id": "SOG-0621",
@@ -6843,8 +6844,9 @@
    },
    "test": "Signaler : colle une capture (Ctrl+V ou Maj+Inser) ; elle rejoint la liste des captures, avec vignette, nom et « × » ; choisis aussi un fichier : il s'ajoute à la liste sans remplacer la capture collée ; une grande capture est envoyée réduite. Signaler : joins une photo démesurée (plus de 30 000 points d'un côté) : elle est refusée et nommée comme trop grande, sans figer la page ; une photo de téléphone ordinaire (48 mégapixels, ou HEIC) passe comme avant.",
    "since": "2026-12-01",
-   "state": "todo",
-   "delivered": "2026-12-01T13:34:58Z"
+   "state": "ok",
+   "delivered": "2026-12-01T13:34:58Z",
+   "at": "2026-12-11T08:09:52Z"
   },
   {
    "id": "SOG-0694",
@@ -7495,29 +7497,15 @@
  ],
  "decisions": [
   {
-   "id": "Q-0374",
-   "fiche": "SOG-0381",
+   "id": "Q-0376",
+   "fiche": "SOG-0894",
    "app": "pilote",
-   "question": "Les contours des zones de contrôle d’IVAO existent dans leur API, celle que le lanceur lit déjà pour tes vols ; IVAO ne publie pas de conditions d’usage. On les lit ?",
-   "context": "Carte › Contrôleurs en ligne. Quelle que soit la réponse, ces contours restent dans le cache du lanceur, jamais dans la base publiée ni dans le dépôt ; un appareil sans lanceur garde la règle du lot 1 (CTR, TMA et FIR de la base officielle).",
+   "question": "Vols › Mes vols › un vol (le débriefing, avec ses touchers) : tes fichiers d’atterrissage (l’export CSV du plugin de score, que le tableau des atterrissages V2 te faisait choisir à la main) : comment la V3 doit-elle les trouver ?",
+   "context": "Aujourd’hui la V2 (tableau des atterrissages) ne connaît aucun dossier : tu choisis le ou les CSV à chaque fois. Avec un dossier fixe, le lanceur les lit sur ce poste seulement ; rien n’entre dans le dépôt.",
    "options": [
-    "Oui, pour mon usage, gardés sur mon poste (recommandé)",
-    "Je demande d’abord à IVAO",
-    "Non : la base officielle suffit"
-   ],
-   "since": "2026-12-10",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0375",
-   "fiche": "SOG-0381",
-   "app": "pilote",
-   "question": "Le lanceur refuse toute réponse de plus de 8 Mo : si le flux des contrôleurs d’IVAO ou de VATSIM est plus gros, la couche « Contrôleurs en ligne » reste muette sans rien dire. On mesure leur taille réelle par une lecture de chaque flux public ?",
-   "context": "Carte › Contrôleurs en ligne. Une requête vers chaque réseau, rien n’est gardé ni écrit dans le dépôt ; seule la taille est notée.",
-   "options": [
-    "Oui, une lecture de chaque flux, la taille seulement (recommandé)",
-    "Non : relever le plafond sans mesurer",
-    "Plus tard"
+    "Je choisis le fichier à la main quand j’en ai besoin, comme en V2",
+    "Un dossier fixe sur ce poste, que le lanceur lit tout seul",
+    "Les deux : le dossier fixe par défaut, le choix à la main reste possible (recommandé)"
    ],
    "since": "2026-12-11",
    "state": "todo"
@@ -8327,6 +8315,40 @@
    "choice": 3,
    "text": "on peut zoomer, mais si on veut scroller à deux doigts, le zoom change. comme si un doigt restait en place.",
    "at": "2026-12-10T17:45:07Z"
+  },
+  {
+   "id": "Q-0374",
+   "fiche": "SOG-0381",
+   "app": "pilote",
+   "question": "Les contours des zones de contrôle d’IVAO existent dans leur API, celle que le lanceur lit déjà pour tes vols ; IVAO ne publie pas de conditions d’usage. On les lit ?",
+   "context": "Carte › Contrôleurs en ligne. Quelle que soit la réponse, ces contours restent dans le cache du lanceur, jamais dans la base publiée ni dans le dépôt ; un appareil sans lanceur garde la règle du lot 1 (CTR, TMA et FIR de la base officielle).",
+   "options": [
+    "Oui, pour mon usage, gardés sur mon poste (recommandé)",
+    "Je demande d’abord à IVAO",
+    "Non : la base officielle suffit"
+   ],
+   "since": "2026-12-10",
+   "state": "answered",
+   "choice": 0,
+   "text": "Si on a accès à IVAO, on peut relire les zones. si on n’a pas accès, on n’a pas le droit de les avoir. question tranchée.",
+   "at": "2026-12-11T08:04:20Z"
+  },
+  {
+   "id": "Q-0375",
+   "fiche": "SOG-0381",
+   "app": "pilote",
+   "question": "Le lanceur refuse toute réponse de plus de 8 Mo : si le flux des contrôleurs d’IVAO ou de VATSIM est plus gros, la couche « Contrôleurs en ligne » reste muette sans rien dire. On mesure leur taille réelle par une lecture de chaque flux public ?",
+   "context": "Carte › Contrôleurs en ligne. Une requête vers chaque réseau, rien n’est gardé ni écrit dans le dépôt ; seule la taille est notée.",
+   "options": [
+    "Oui, une lecture de chaque flux, la taille seulement (recommandé)",
+    "Non : relever le plafond sans mesurer",
+    "Plus tard"
+   ],
+   "since": "2026-12-11",
+   "state": "answered",
+   "choice": null,
+   "text": "1/ pourquoi ? 2/ comment compte-tu lire la taille réelle ? 3/ si la taille n’est pas annoncée, on peut sans doute découper ? 4/ si on ne peut pas découper, on warn, mais on continue à lire « jusqu’à 16M » 5/ à 16M (ou moins, trouver un plafond), on bloque",
+   "at": "2026-12-11T07:53:40Z"
   }
  ],
  "readers": [
