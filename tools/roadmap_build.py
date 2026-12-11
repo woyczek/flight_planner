@@ -197,7 +197,9 @@ def read_priorities(org):
         return {}
     try:
         d = json.loads(read(p))
-    except ValueError:
+    except (OSError, ValueError, RecursionError, MemoryError):
+        return {}
+    if not isinstance(d, dict):
         return {}
     out = {}
     for fid, v in list((d.get('items') or {}).items())[:500]:
