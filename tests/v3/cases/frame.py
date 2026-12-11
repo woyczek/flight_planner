@@ -18404,21 +18404,26 @@ def a510(c):
 def a511(c):
     c.open('hello')
     c.until('!!window.SogFrame', what='the frame')
-    TXT = 'Le lanceur est pris : Base · Construire (fr, gb), depuis 2 min. Votre demande partira dès qu’il aura fini, et le calcul reprendra seul.'
+    LONG = 'Le lanceur est pris : Base · Construire (fr, gb), depuis 2 min. Votre demande partira dès qu’il aura fini, et le calcul reprendra seul.'
+    SHORT = 'En attente : Base · Construire (fr, gb)'
     for w, h in ((390, 800), (1280, 800)):
         c.page.set_viewport_size({'width': w, 'height': h})
-        c.js("() => document.querySelectorAll('#fNotes .f-note [data-x]').forEach(x => x.click())")
-        c.wait(200)
-        c.js("(x) => window.SogFrame.notify(x, 'warn', { key: 'a511', ms: 600000, action: { label: 'Travaux du lanceur', run() {} } })", TXT)
-        c.until("!document.querySelector('#fNotes .f-note[data-fresh]')", timeout=3000, what=f'{w}: the note is armed')
-        g = c.js("""() => { const n = document.querySelector('#fNotes .f-note'), r = e => e.getBoundingClientRect(), s = n.querySelector('span'), a = n.querySelector('[data-act]'), x = n.querySelector('[data-x]');
-          return { text: r(s), link: r(a), cross: r(x), note: r(n), deco: getComputedStyle(a).textDecorationLine } }""")
-        # the text takes the row with the cross (the cross is to its right, at its top); the link is on its own row under both
-        c.ok(g['link']['top'] >= g['text']['bottom'] - 1 and g['link']['top'] >= g['cross']['bottom'] - 1, g, f'{w}: the link lies under the text and the cross')
-        c.ok(g['cross']['left'] >= g['text']['right'] - 1 and abs(g['cross']['top'] - g['text']['top']) <= 14, g, f'{w}: the cross is at the right of the text, at the top')
-        c.ok(g['link']['left'] <= g['text']['left'] + 1 and 'underline' in g['deco'], g, f'{w}: the link starts at the left of the text and is underlined')
-        c.ok(g['text']['width'] >= g['note']['width'] - 120, g, f'{w}: the text has the whole width but the cross (it is not squeezed by the link)')
-        c.ok(g['link']['height'] >= 40, g, f'{w}: the link stays a touch target')
+        for what, txt in (('long text', LONG), ('one line', SHORT)):
+            c.js("() => document.querySelectorAll('#fNotes .f-note [data-x]').forEach(x => x.click())")
+            c.wait(200)
+            c.js("(x) => window.SogFrame.notify(x, 'warn', { key: 'a511', ms: 600000, action: { label: 'Travaux du lanceur', run() {} } })", txt)
+            c.until("!document.querySelector('#fNotes .f-note[data-fresh]')", timeout=3000, what=f'{w}: the note is armed')
+            g = c.js("""() => { const n = document.querySelector('#fNotes .f-note'), r = e => e.getBoundingClientRect(), s = n.querySelector('span'), a = n.querySelector('[data-act]'), x = n.querySelector('[data-x]'),
+              k = r(x), l = r(a), at = (px, py) => { const e = document.elementFromPoint(px, py); return e === a ? 'link' : e === x ? 'cross' : 'other' };
+              return { text: r(s), link: l, cross: k, note: r(n), deco: getComputedStyle(a).textDecorationLine,
+                low: at(l.left + 10, l.top + 40), high: at(l.left + 10, l.top + 2), crossAt: at(k.left + k.width / 2, k.bottom - 3), under: k.bottom > l.top + 4 ? at(k.left + k.width / 2, l.top + 4) : 'cross' } }""")
+            # the text takes the row with the cross (the cross is to its right, at its top); the link is on its own row under the text
+            c.ok(0 <= g['link']['top'] - g['text']['bottom'] <= 12, g, f'{w} {what}: the link lies under the text, about 8 px from it (tight)')
+            c.ok(g['cross']['left'] >= g['text']['right'] - 1 and abs(g['cross']['top'] - g['text']['top']) <= 14, g, f'{w} {what}: the cross is at the right of the text, at the top')
+            c.ok(g['link']['left'] <= g['text']['left'] + 1 and 'underline' in g['deco'], g, f'{w} {what}: the link starts at the left of the text and is underlined')
+            c.ok(g['text']['width'] >= g['note']['width'] - 120, g, f'{w} {what}: the text has the whole width but the cross (it is not squeezed by the link)')
+            # the target of the link is 44 px high and hangs BELOW the link (into the margin of the note); the target of the cross keeps its own: no point is shared
+            c.ok(g['low'] == 'link' and g['high'] == 'link' and g['crossAt'] == 'cross' and g['under'] == 'cross', g, f'{w} {what}: the link keeps a 44 px target below it, the cross its own, no point is shared')
         c.js("() => document.querySelectorAll('#fNotes .f-note [data-x]').forEach(x => x.click())")
         c.wait(200)
         c.js("() => window.SogFrame.notify('Brouillon retiré', 'info', { key: 'a511b', ms: 600000 })")

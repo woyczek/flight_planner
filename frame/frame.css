@@ -1904,26 +1904,41 @@ html.f-land .f-notes-more {
   border-color: transparent;
   color: inherit
 }
-/* SOG-0916 (l'ergonome, 11 déc. 2026) : une note qui porte un lien (o.action) : le texte sur TOUTE la largeur, la croix en haut à droite, le lien dessous, souligné ; sans lien rien ne change */
+/* SOG-0916 (l'ergonome, 11 déc. 2026) : une note qui porte un lien (o.action) : le texte sur TOUTE la largeur, la croix en haut à droite, le lien dessous, souligné ; sans lien rien ne change.
+   Serré : l'écart visible entre le texte et le lien est de 8 px (la croix de 44 px ne grandit plus la ligne du texte : sa marge basse la rentre) ; la cible du lien reste de 44 px, mais elle
+   déborde vers le bas, dans la marge de la note (le pseudo-élément), et s'arrête avant la croix : les deux cibles ne se chevauchent pas */
 .f-note:has(button[data-act]) {
   flex-wrap: wrap;
-  align-items: flex-start
+  align-items: flex-start;
+  row-gap: 8px
 }
 .f-note:has(button[data-act]) span {
   flex: 1 1 0;
   min-width: 0
 }
 .f-note:has(button[data-act]) button[data-x] {
-  order: 2
+  order: 2;
+  position: relative;
+  z-index: 1;
+  margin-bottom: calc(1lh - var(--sog-touch, 44px))
 }
 .f-note:has(button[data-act]) button[data-act] {
   order: 3;
+  position: relative;
   flex: 1 1 100%;
-  min-height: var(--sog-touch);
+  min-height: 0;
   padding: 0;
   text-align: left;
   text-decoration: underline;
   font: inherit
+}
+.f-note:has(button[data-act]) button[data-act]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: calc(var(--sog-touch, 44px) + 8px);
+  height: var(--sog-touch, 44px)
 }
 .f-modal {
   position: fixed;
