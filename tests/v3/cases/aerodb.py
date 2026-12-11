@@ -29942,6 +29942,44 @@ def k1625(c):
             S.read_aerodrome, R._cycle = kept, kept_cycle
 
 
+@case('K1626', "The copy of the eAIP package into the cycle cache (`eaip_fr_package._write`, which `take`, `take_vac_index` and the charts use) writes its temporary file `<name>.part` with a fresh file: a hard link or a symbolic link planted under that name — data/local/eaip/<cycle>/ may hold hostile files, a merge materialises the tracked ones — is REMOVED, never followed, so the file it points to is not overwritten (counter-proof: red without the guard, the target is overwritten)",
+      'K', tags=('procedure-readers',), static=True,
+      rule="Sécurisation (11 Dec 2026, on a6f7447e14): `_write` wrote the `.part` with `write_bytes`, which follows a link planted under that name; « Construire » now reaches it without « Télécharger ». The fix of the house: unlink the `.part` if it exists (link included), open it 'xb', then `os.replace`")
+def k1626(c):
+    import importlib
+    import os
+    import tempfile
+    from pathlib import Path
+    _eaipl_modules()      # the tools on the path
+    F = importlib.import_module('eaip_fr_package')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        folder = Path(td) / 'eaip' / '2026-11-26'
+        folder.mkdir(parents=True)
+        mine = Path(td) / 'precious.txt'
+        mine.write_bytes(b'a file of the workstation')
+        made = []
+        try:
+            os.link(mine, folder / 'a.json.part')
+            made.append('hard')
+        except OSError:
+            pass
+        try:
+            os.symlink(mine, folder / 'b.json.part')
+            made.append('symbolic')
+        except (OSError, NotImplementedError):
+            pass
+        c.ok(bool(made), made, 'at least one kind of link can be planted on this machine (a hard link always can)', what='planted')
+        for name in ('a.json', 'b.json'):
+            if (folder / (name + '.part')).is_symlink() or os.path.lexists(folder / (name + '.part')):
+                F._write(folder / name, b'{"schema": 1}'+b'\n')
+        c.eq(mine.read_bytes(), b'a file of the workstation', 'the file a planted link pointed to is not overwritten', what='target')
+        written = [n for n in ('a.json', 'b.json') if (folder / n).is_file()]
+        c.eq([(folder / n).read_bytes() for n in written], [b'{"schema": 1}'+b'\n'] * len(written), 'and the file is written, under its own name', what='written')
+        c.eq(sorted(n for n in os.listdir(folder) if n.endswith('.part')), [], 'no temporary file is left', what='no part')
+        F._write(folder / 'c.json', b'x')
+        c.eq([(folder / 'c.json').read_bytes(), os.path.lexists(folder / 'c.json.part')], [b'x', False], 'an ordinary write is as before', what='plain')
+
+
 @case('K1586', "SOG-0855, hardening of the assembler (run under node on frame/aerodb/chart_pages.js): the answer of `base/charts { action: 'circuits' }` carries the TRUE epoch of the read (`epoch`, a whole number 1 to 99; missing, zero, text, 100: the whole answer refused), "
       "the runways read on the VAC are cross-checked with those of the base, ASYMMETRICALLY (a runway of the base with no row: `unread` / `piste-non-trouvee`; a runway read and unknown to the base: doubt only when the base holds the OFFICIAL list, else served with its hand and the stamp `check: non-recoupee`), every doubt of the reading says a closed reason "
       "(plusieurs-candidats, detecteur-en-echec, page-illisible), and `absent` is NEVER served, whatever the epoch (a reading of epoch 1 or 8 with no row is « not read », never « nothing published »)",

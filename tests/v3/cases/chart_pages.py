@@ -2125,22 +2125,22 @@ def k1546(c):
         # an interrupted copy: the second file fails half written
         data2 = Path(d.root) / 'data2'
         data2.mkdir()
-        real, seen = old[-1], []
+        real, seen = E._put, []
 
-        def half(self, body):
-            seen.append(self.name)
+        def half(tmp, body):
+            seen.append(tmp.name)
             if len(seen) == 2:
-                real(self, body[:len(body) // 2])
+                real(tmp, body[:len(body) // 2])
                 raise OSError('disk full in this case')
-            return real(self, body)
-        Path.write_bytes = half
+            return real(tmp, body)
+        E._put = half
         try:
             E.take_charts(str(data2), [str(dl)], cyc)
             c.ok(False, 'went through', 'the failing write raises', what='raised')
         except OSError:
             pass
         finally:
-            Path.write_bytes = real
+            E._put = real
         left = sorted(p.name for p in (data2 / 'local' / 'eaip' / cyc).iterdir())
         c.eq((len(seen), [n.endswith('.part') for n in seen], left), (2, [True, True], [seen[0][:-5]]),
              'written under a temporary name: the complete file kept, the half file neither under its final name nor left behind', what='interrupted')
