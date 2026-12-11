@@ -345,7 +345,8 @@
    *  [{ nm, ft }], le niveau pris à nm NM du départ et tenu jusqu'au palier suivant ; le vol part au niveau retenu).
    *  Carburants dans l'unité de la fiche. Sortie : { hasFuel, approx, windKnown, wc, low, high, levelFt, endFt, ceiling,
    *  climb, cruise, descent ({ min, nm, ff, fuel, map }), cruise.fuelLow / fuelHigh, steps ({ min, nm, fuel, levels }
-   *  ou null), taxi, trip, contingency, reserve, block, blockLow, blockHigh, minutes, todNm, lawUsed, lawFailed,
+   *  ou null), taxi, trip, tripLow, tripHigh (SOG-0553 : l'étape aux bornes de la fourchette de vent), contingency, reserve, block,
+   *  blockLow, blockHigh, minutes, todNm, lawUsed, lawFailed,
    *  landingMass, overMtow }. Sans palier, le devis est celui d'un niveau unique. */
   function quote(input) {
     const {
@@ -583,6 +584,9 @@
       contingency,
       reserve,
       block,
+      // SOG-0553 : l'étape aux deux bornes de la même fourchette que le bloc (vent inconnu) ; égales à trip quand le vent est connu
+      tripLow: Math.min(climbFuel + cLo, climbFuel + cHi) + stepFuel + descentFuel + holdFuel,
+      tripHigh: Math.max(climbFuel + cLo, climbFuel + cHi) + stepFuel + descentFuel + holdFuel,
       blockLow: Math.min(bLo, bHi),
       blockHigh: Math.max(bLo, bHi),
       minutes: climbMin + cruiseMin + stepMin + descentMin + holdMin,

@@ -11197,6 +11197,7 @@ def f307(c):
         folds: e.querySelectorAll('details').length, framed: e.getAttribute('aria-current') === 'true',
         eco: !!e.querySelector('[data-cheapest]'), fast: !!e.querySelector('[data-fastest]'),
         trip0: +(e.querySelector('[data-figtrip]')?.dataset.v0 ?? NaN), min0: +(e.querySelector('[data-figmin]')?.dataset.v0 ?? NaN),
+        trip: e.querySelector('[data-figtrip]')?.textContent || '',
         lvl: e.querySelector('[data-altfl]')?.getBoundingClientRect().top ?? 0,
         bad: e.querySelector('.fu-rh2')?.getBoundingClientRect().top ?? null,
         why: e.querySelector('[data-motifs]')?.getBoundingClientRect().top ?? null,
@@ -11249,10 +11250,11 @@ def f307(c):
          what='route')
     d = cf_doc(c, lambda d: any(p.get('id') == f'XQX{kept}' for p in (d.get('route') or {}).get('points') or []), 'the route written',
                timeout=12000)
-    # Q2. the bar says the value without wind of the line chosen (the same route, the same level, the same hypothesis)
+    # Q2, then SOG-0553 (the ergonomist): by unknown wind the bar says the trip fuel of the line chosen in the same range (the same
+    # route, the same level, the same band)
     c.until(f"!!document.querySelector('{FUEL} .f-tiles > span b')", timeout=8000, what='the bar')
     bar = c.js(f"document.querySelector('{FUEL} .f-tiles > span b').textContent")
-    c.eq(int(re.sub(r'\D', '', bar or '') or 0), int(rows[0]['trip0']), 'the trip fuel of the bar = the value without wind of the line chosen',
+    c.eq(norm(bar or ''), norm(rows[0]['trip']), 'the trip fuel of the bar = the range of the line chosen (red before SOG-0553: one value)',
          what='bar')
     z = {p.get('id'): p for p in (d.get('route') or {}).get('points') or []}.get(f'XQX{kept}') or {}
     c.ok('lat' not in z and 'lon' not in z and '3.12345' not in json.dumps(d), z, 'the point from X-Plane written by name only')
@@ -16222,5 +16224,37 @@ def f431(c):
     c.ok(re.fullmatch(r'https://www[.]aurora[.]nats[.]co[.]uk/htmlAIP/Publications/\d{4}-\d{2}-\d{2}-AIRAC/html/eAIP/EG-AD-2[.]EGGW-en-GB[.]html',
                       a[0] or ''), a, 'the AD 2 page of EGGW in NATS\'s online AIP, a dated AIRAC folder')
     c.eq(a[1:], ['_blank', 'noopener noreferrer'], 'a new tab, noopener', what='target')
+    c.check_errors()
+
+
+@case('F433', 'Result bar, SOG-0553: by unknown wind « Étape » is a range like the route line (« 1 234–1 456 kg »), the « Bloc » a range as '
+      'before; with a wind known, « Étape » is one value', 'F', tags=('fuel',), designs=('standard',), screens=True,
+      rule='SOG-0553 (the ergonomist, 23 Nov, Q2 of SOG-0545: the bar and the line comparable); the band of the « Bloc » range (the '
+      'sheet\'s typical wind, 25 kt by default); the flight of lib.FLIGHT, an invented wind')
+def f433(c):
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    trip = f"(document.querySelector('{FUEL} .fu-result .f-tiles > :first-child b')?.textContent || '')"
+    c.open('fuel', docs=flight_docs())
+    wait_quote(c)
+    got = c.js(trip)
+    m = re.fullmatch(r'([\d\s\u00a0\u202f]+)\u2013([\d\s\u00a0\u202f]+) (kg|lb)', got.strip())
+    c.ok(m, got, 'unknown wind: « Étape » is a range « bas–haut unité » (red before: one value)')
+    lo, hi = (int(re.sub(r'\D', '', g)) for g in m.groups()[:2])
+    c.ok(0 < lo < hi, [lo, hi], 'the low end below the high end')
+    c.ok('\u2013' in (c.text(f'{FUEL} .fu-result .fu-big') or ''), c.text(f'{FUEL} .fu-result .fu-big'), 'the « Bloc » a range as before')
+    cut = c.js(f"[...document.querySelectorAll('{FUEL} .fu-result .f-tiles b')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent)")
+    c.eq(cut, [], 'no figure of the tiles cut at 390 (the range included)', what='cut')
+    lab = c.js(f"[...document.querySelectorAll('{FUEL} .fu-result .f-tiles > *')].filter(t => t.scrollWidth > t.clientWidth + 1).map(t => t.textContent)")
+    c.eq(lab, [], 'no label of the tiles cut at 390 (« Étape » and « Temps » at the width of their content, « TOD » the rest)', what='label cut')
+    c.js(f"() => document.querySelector('{FUEL} .fu-result').scrollIntoView()")
+    c.shot(f'F433_{c.design}_390_{c.lang}_range.png')
+    # a wind known: one value
+    docs = flight_docs()
+    docs[1][1]['wind'] = {'dirDeg': 300, 'speedKt': 20}
+    c.page.goto('about:blank')
+    c.open('fuel', docs=docs)
+    wait_quote(c)
+    one = c.js(trip).strip()
+    c.ok(re.fullmatch(r'[\d\s\u00a0\u202f]+ (kg|lb)', one), one, 'a wind known: « Étape » is one value')
     c.check_errors()
 

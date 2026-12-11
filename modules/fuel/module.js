@@ -2921,6 +2921,9 @@ ${INS.CSS} /* SOG-0048 : la ligne d'instruments en tête de la barre (instrument
 [data-module="fuel"] .fu-result .f-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 0}
 [data-module="fuel"] .fu-result .f-tiles>*{padding:3px 8px;font-size:var(--sog-size-xs);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-module="fuel"] .fu-result .f-tiles b{font-size:var(--sog-h3);overflow:hidden;text-overflow:ellipsis}
+/* SOG-0553 : une fourchette d'étape (vent inconnu) — les tuiles « Étape » et « Temps » à la largeur de leur contenu, « TOD » le reste ;
+   chaque chiffre à sa taille, aucun libellé coupé (mesuré à 390 et 360) */
+[data-module="fuel"] .fu-result .f-tiles:has(.fu-span){grid-template-columns:max-content max-content minmax(0,1fr)}
 [data-module="fuel"] .fu-links .f-item{display:block}
 [data-module="fuel"] .fu-links small{display:block}
 [data-module="fuel"] .fu-links .fu-off{opacity:.55}
@@ -7879,6 +7882,14 @@ const durTxt = m => {
   const t = Math.max(0, Math.round(+m || 0));
   return `${Math.floor(t / 60)} h ${String(t % 60).padStart(2, '0')}`;
 };
+/** SOG-0553 (l'ergonome) : « Étape » de la barre, une fourchette par vent inconnu, écrite comme la ligne de route (« bas–haut kg ») ;
+ *  une valeur seule avec un vent connu ou des bornes égales à l'arrondi. */
+function tripTile(q, unit) {
+  const lo = q.tripLow,
+    hi = q.tripHigh;
+  return !q.windKnown && Number.isFinite(lo) && Number.isFinite(hi) && fuelTxt(lo, unit) !== fuelTxt(hi, unit) ?
+    `${spanTxt([lo, hi], v => fuelTxt(v, unit).replace(/ (kg|lb)$/, ''))} ${fuelUnitOf(unit)}` : fuelTxt(q.trip, unit);
+}
 /** Un nombre, ou une fourchette [bas, haut] écrite « bas–haut » ; f écrit chaque nombre. */
 const spanTxt = (v, f) => Array.isArray(v) ? `${f(v[0])}–${f(v[1])}` : f(v);
 /** Comparer deux nombres ou fourchettes : par le haut, puis par le bas ; un absent passe après. */
@@ -9286,7 +9297,7 @@ function refresh(now = false) {
       au = autonomy(q, sheet); // SOG-0737 : le bloc nominal et le carburant utilisable, tous deux dans l'unité de la fiche
     res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>
       <div class="fu-big">${range ? `${esc(fuelTxt(q.blockLow, unit))} – ${esc(fuelTxt(q.blockHigh, unit))}` : esc(fuelTxt(q.block, unit))}</div>
-      <div class="f-tiles"><span class="f-muted" title="${esc(tt(TX.trip))}">${esc(tt(TX.tripS))}<b>${esc(fuelTxt(q.trip, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.todNm) })}`)}">${esc(tt(TX.todS))}<b>${esc(distTxt(q.todNm))}</b></span></div>
+      <div class="f-tiles"><span class="f-muted" title="${esc(tt(TX.trip))}">${esc(tt(TX.tripS))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.todNm) })}`)}">${esc(tt(TX.todS))}<b>${esc(distTxt(q.todNm))}</b></span></div>
       ${au?.over ? `<div class="f-warn" data-overusable>${esc(tt(TX.overUsable, { b: fuelTxt(au.block, unit), u: fuelTxt(au.usable, unit) }))}</div>` : ''}${q.overMtow ? `<div class="f-warn">${esc(tt(TX.overMtow))}</div>` : ''}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
   }
   instDraw();

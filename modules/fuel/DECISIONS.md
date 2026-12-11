@@ -3267,3 +3267,9 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   NATS_EAIP_BASE). The chart of a procedure (`chartUrl`) stays empty without the package: never guessed. Other States: what `chartsUrl`
   knows (FR, ES, IE, GB); no address is composed from memory (AeroDB: a new State on the user's word, each new host through
   Sécurisation).
+- **11 Dec 2026 — « Étape » of the result bar, a range by unknown wind** (SOG-0553, fuel.4; cases F433, F307): the ergonomist's Q2 of
+  SOG-0545 (23 Nov), « la barre et la ligne comparables ». The quote gives `tripLow` / `tripHigh` (model.js: the trip at the two ends
+  of the band of the block, the sheet's typical wind or 25 kt; equal to `trip` with a wind known or the wind counted leg by leg), and
+  the tile writes them like the route line (`spanTxt`, « 2 204–2 410 kg »); one value when the two ends round alike. F307's Q2 (the bar
+  = the value without wind of the line chosen) follows: the bar = the range of the line chosen. The mentions « le moins gourmand »
+  still compare the values without wind.
