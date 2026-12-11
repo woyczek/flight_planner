@@ -4118,8 +4118,11 @@ def f200(c):
     c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rrefused=busy]')", what='the refusal says its reason')
     c.eq(c.count(f'{FUEL} [data-routealts] [data-rrefused=busy] [data-rretry]'), 0, 'no « Réessayer »: the check waits (SOG-0658)', what='retry')
     txt = norm(c.js(f"document.querySelector('{FUEL} [data-routealts] [data-rrefused=busy]').textContent"))
-    c.eq(txt, 'Le lanceur est pris par une autre opération. Votre demande partira dès qu’il aura fini. Travaux du lanceur', 'the frame\'s sentence (no operation '
-         'in this refusal), never « n’a pas répondu »', what='sentence')
+    want = {'fr': 'Le lanceur est pris par une autre opération. Votre demande partira dès qu’il aura fini. Travaux du lanceur',
+            'en': 'The launcher is busy with another operation. Your request will start as soon as it has finished. Launcher jobs',
+            'de': 'Der Starter ist mit einem anderen Vorgang beschäftigt. Ihre Anfrage startet, sobald er fertig ist. Starter-Aufgaben',
+            'es': 'El lanzador está ocupado con otra operación. Su solicitud saldrá en cuanto termine. Trabajos del lanzador'}[c.lang]
+    c.eq(txt, norm(want), 'the frame\'s sentence in the language of the screen (no operation in this refusal), never « n’a pas répondu »', what='sentence')
     st['busy'] = False
     c.until(f"document.querySelectorAll('{FUEL} [data-segerr]').length === 2", timeout=20000, what='free: the check starts alone and answers')
 
