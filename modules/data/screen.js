@@ -212,6 +212,14 @@ export const STYLE = `
 [data-module="data"] .d-charts{margin:1em 0}
 [data-module="data"] .d-charts>p:first-child{margin:0}
 [data-module="data"] .d-charts>p[data-review-text]{margin-bottom:0}
+[data-module="data"] .d-cache-row{display:flex;gap:.8em;align-items:center;justify-content:space-between}
+[data-module="data"] .d-cache-sum{flex:1;min-width:0;display:flex;align-items:center;text-align:left;font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+[data-module="data"] .d-cache-sum .d-chev{flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 8px 0 2px}
+[data-module="data"] .d-cache-sum[aria-expanded=true] .d-chev{transform:rotate(45deg)}
+[data-module="data"] .d-cache-fold{margin:.4em 0 0 1.5em}
+[data-module="data"] .d-cache-fold label{display:flex;gap:.5em;align-items:center}
+[data-module="data"] .d-cache-fold input[type=number]{width:6em;flex:none}
+[data-module="data"] .d-cache-fold .d-warn{color:var(--sog-warn);font-weight:600}
 [data-module="data"] details.d-moreverbs{flex:1 1 auto}
 [data-module="data"] details.d-moreverbs>summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;padding:0 12px}
 [data-module="data"] details.d-moreverbs>.d-verbs{margin-top:4px}

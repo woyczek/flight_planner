@@ -762,10 +762,16 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                     body = {'job': 'jxp'}
                 if st['posts'][-1].get('set') == 'stats' and code == 200:   # SOG-0521 (1): the job stats/output (`jso`), here « use-root »
                     body = {'job': 'jso'}
+                if st['posts'][-1].get('set') == 'base' and st['posts'][-1].get('verb') in ('space', 'chartcache') and code == 200 and st.get('space') is not None:   # SOG-0903: `space` is the RESULT of the read-only base/space (a dict, or a function), LIVE; `chartcache` answers purge / limit through `st['chartcache'](args)`
+                    body = {'job': 'jsp' if st['posts'][-1]['verb'] == 'space' else 'jcc'}
                 if st['posts'][-1].get('set') == 'base' and st['posts'][-1].get('verb') == 'charts' and code == 200 and st.get('charts_local') is not None:   # SOG-0843: the state of the charts of the workstation (base/charts local) is a read of its own (`jch`)
                     body = {'job': 'jch'}
                 if code == 409 and busy_view:
                     st['current'] = busy_view
+            elif 'id=jsp' in u.query or 'id=jcc' in u.query:
+                last = [p for p in st['posts'] if p.get('set') == 'base' and p.get('verb') == ('space' if 'id=jsp' in u.query else 'chartcache')][-1]
+                res = st['space']() if 'id=jsp' in u.query and callable(st['space']) else st['space'] if 'id=jsp' in u.query else st['chartcache'](last.get('args') or {})
+                body = {'id': 'jsp' if 'id=jsp' in u.query else 'jcc', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'cartes', 'log': [], 'result': res, 'zones': {}}
             elif 'id=jch' in u.query:
                 asked = [p for p in st['posts'] if p.get('set') == 'base' and p.get('verb') == 'charts'][-1:]
                 if asked and (asked[0].get('args') or {}).get('action') == 'review':   # SOG-0889 (b): `charts_review` is the RESULT of base/charts { action: 'review' } (a dict, or a function); none given: the launcher cannot say
@@ -17159,6 +17165,117 @@ def k1562(c):
     order = c.js("""(() => { const p = document.querySelector('[data-set-panel=proc]'), items = p.querySelector('[data-items], [data-no-items]'), line = p.querySelector('[data-charts-line]'),
       build = p.querySelector('[data-verb=build]'); return [!!(items.compareDocumentPosition(line) & 4), !!(line.compareDocumentPosition(build) & 4)] })()""")
     c.eq(order, [True, True], 'under the States, before the three buttons', what='place')
+    c.check_errors()
+
+
+def _cache_shot(c, name):
+    if c.lang == 'fr' and name == 'closed':      # ONE capture for the ergonomist: the folded line at 390, framed around the line (the same frame as K1562)
+        top = c.js("(() => Math.max(0, document.querySelector('[data-set-panel=proc] [data-cache-line]').getBoundingClientRect().top + window.scrollY - 260))()")
+        shots = ROOT / 'tests' / 'v3' / 'shots'
+        shots.mkdir(exist_ok=True)
+        c.page.screenshot(path=str(shots / f'K1627_cache_{name}_390.png'), full_page=True, clip={'x': 0, 'y': top, 'width': 390, 'height': 520}, style='#fTabs { visibility: hidden }')
+
+
+def _space(count=340, used=212 * 1048576, mio=500):
+    return {'ok': True, 'local': {'bytes': 0, 'files': 0, 'partial': False}, 'folders': {}, 'charts': {'bytes': used, 'count': count, 'mio': mio}}
+
+
+@case('K1627', "Données: the line « Cartes gardées par le lanceur » under « Cartes du poste » says the space the launcher keeps for the charts the Map opens (« 212 Mio sur 500 Mio · 340 cartes ») with a "
+      "thin bar and the button « Vider… » (accessible name « Vider les cartes gardées… »); « Vider… » asks ONE question with the count, then purges (base/chartcache purge) and the line is read again; "
+      "unfolding the line shows the ceiling (64 to 4 096 Mio), set by base/chartcache limit; no line without the verb base/space",
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="SOG-0903 screen A (the ergonomist's words of 10 Dec 2026): the line, the symbol button, the ceiling in the fold, a question with the count; the line of Réglages « Sur le poste (lanceur) » is V3 Frame's")
+def k1627(c):
+    N = '\u202f' if c.lang == 'fr' else ''
+    cfg, _ = _fixture()
+    verbs = _CHARTS_VERBS + ['base/space', 'base/chartcache']
+    # a launcher that does not say base/space: no line, no message
+    st = _launcher(c, verbs=_CHARTS_VERBS)
+    st['space'] = _space()
+    st['charts_local'] = _charts_state(10, 10, 3, _cycles()[1].isoformat())
+    _open(c, cfg)
+    _all_open(c)
+    c.wait(1500)
+    c.eq(c.js("document.querySelectorAll('[data-cache-line]').length"), 0, 'a launcher without base/space: no line', what='old launcher')
+    st = _launcher(c, verbs=verbs)
+    state = {'space': _space(), 'purged': 0}
+    st['space'] = lambda: state['space']
+    st['charts_local'] = _charts_state(10, 10, 3, _cycles()[1].isoformat())
+
+    def answer(args):
+        if args.get('action') == 'purge':
+            state['purged'] += 1
+            state['space'] = _space(0, 0, state['space']['charts']['mio'])
+        elif args.get('action') == 'limit':
+            state['space'] = _space(state['space']['charts']['count'], min(state['space']['charts']['bytes'], args['mio'] * 1048576), args['mio'])
+        return {'ok': True, 'action': args.get('action')}
+    st['chartcache'] = answer
+    _open(c, cfg)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-cache-text]')", timeout=10000, what='the line of the kept charts')
+    text = c.text('[data-set-panel=proc] [data-cache-text]').replace('\u202f', '')
+    want = {'fr': 'Cartes gardées par le lanceur: 212 Mio sur 500 Mio · 340 cartes', 'en': 'Charts kept by the launcher: 212 MiB of 500 MiB · 340 charts',
+            'de': 'Vom Starter gehaltene Karten: 212 MiB von 500 MiB · 340 Karten', 'es': 'Cartas guardadas por el lanzador: 212 MiB de 500 MiB · 340 cartas'}[c.lang]
+    c.eq(text.replace(' :', ':'), want, 'the line in the four languages', what='words')
+    c.eq(c.js("(() => { const b = document.querySelector('[data-set-panel=proc] [data-cache-line] [data-verb=cache-clear]'); return [b.getAttribute('aria-label'), b.textContent.trim()] })()"),
+         {'fr': ['Vider les cartes gardées…', 'Vider…'], 'en': ['Clear the kept charts…', 'Clear…'], 'de': ['Die gehaltenen Karten leeren…', 'Leeren…'], 'es': ['Vaciar las cartas guardadas…', 'Vaciar…']}[c.lang],
+         'the symbol button and its accessible name', what='button')
+    c.eq(c.js("[document.querySelectorAll('[data-cache-line] .d-cache-bar, [data-cache-line] progress, [data-cache-line] meter').length, !!document.querySelector('[data-cache-line] [data-cache-fold] > .d-chev:first-child'), document.querySelector('[data-cache-fold]').getAttribute('aria-expanded')]"), [0, True, 'false'], 'no bar (a cache that turns is full: a full bar reads « act »); the chevron of the page leads the line and says it unfolds', what='chevron')
+    order = c.js("""(() => { const p = document.querySelector('[data-set-panel=proc]'), a = p.querySelector('[data-charts-line]'), l = p.querySelector('[data-cache-line]'), b = p.querySelector('[data-verb=build]');
+      return [!!(a.compareDocumentPosition(l) & 4), !!(l.compareDocumentPosition(b) & 4)] })()""")
+    c.eq(order, [True, True], 'under « Cartes du poste », before the three buttons', what='place')
+    _cache_shot(c, 'closed')
+    # the ceiling, in the fold: an indent, not a dashed frame
+    c.eq(c.js("document.querySelectorAll('[data-cache-limit]').length"), 0, 'the ceiling is folded', what='folded')
+    c.tap('[data-set-panel=proc] [data-cache-fold]')
+    c.until("!!document.querySelector('[data-cache-limit]')", what='the fold opens')
+    c.eq(c.js("(() => { const i = document.querySelector('[data-cache-limit]'), f = document.querySelector('[data-cache-fold-body]'); return [i.min, i.max, i.value, getComputedStyle(f).borderTopStyle] })()"), ['64', '4096', '500', 'none'], 'the ceiling: 64 to 4 096 Mio, 500 now, no dashed frame', what='limit input')
+    hint = {'fr': 'De 64 à 4\u202f096 Mio. Plafond atteint : la carte ouverte il y a le plus longtemps est retirée la première.', 'en': 'From 64 to 4,096 MiB. Ceiling reached: the chart opened longest ago is removed first.',
+            'de': 'Von 64 bis 4.096 MiB. Obergrenze erreicht: Die am längsten nicht geöffnete Karte wird zuerst entfernt.', 'es': 'De 64 a 4096 MiB. Al alcanzar el límite se retira primero la carta abierta hace más tiempo.'}[c.lang]
+    norm = lambda t: t.replace('\u202f', ' ').replace('\u00a0', ' ').replace(' :', ':').replace('  ', ' ')
+    c.eq(norm(c.text('[data-cache-hint]')), norm(hint), 'the note of the ergonomist, the thousands with a thin space', what='hint')
+    setv = lambda v: c.js("(v => { const i = document.querySelector('[data-cache-limit]'); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })) })(%s)" % json.dumps(v))
+    posts = lambda: [p.get('args') for p in st['posts'] if p.get('verb') == 'chartcache']
+    # 1. above what is kept (212 Mio): no question, the launcher sets it
+    setv('256')
+    c.until("document.querySelector('[data-cache-limit]')?.value === '256' && !document.querySelector('.f-modal')", what='the ceiling is read again')
+    c.eq(posts(), [{'action': 'limit', 'mio': 256}], 'a ceiling above what is kept: set at once, no question', what='limit post')
+    # 3. out of bounds: refused, the value stays, the note turns to the warning tint; nothing is sent
+    setv('10')
+    c.until("document.querySelector('[data-cache-hint][data-bad]')", what='the note turns to the warning tint')
+    c.eq([c.js("document.querySelector('[data-cache-limit]').value"), len(posts()), c.js("document.querySelector('[data-cache-limit]').getAttribute('aria-invalid')")], ['10', 1, 'true'], 'out of bounds: refused, the typed value stays (never brought back to the bound without saying), nothing sent', what='bounds')
+    _cache_shot(c, 'refused')
+    # 2. under what is kept: a deletion, never silent: ONE question with what goes; « Annuler » does nothing
+    setv('128')
+    ask = _ask_text(c)
+    want = {'fr': 'Abaisser le plafond à 128 Mio retire environ 84 Mio de cartes gardées.', 'en': 'Lowering the ceiling to 128 MiB removes about 84 MiB of kept charts.',
+            'de': 'Das Senken der Obergrenze auf 128 MiB entfernt etwa 84 MiB gehaltener Karten.', 'es': 'Bajar el límite a 128 MiB retira unos 84 MiB de cartas guardadas.'}[c.lang]
+    c.eq([norm(ask['text']), ask['ok']], [norm(want), {'fr': 'Abaisser', 'en': 'Lower', 'de': 'Senken', 'es': 'Bajar'}[c.lang]], 'a ceiling under what is kept: the same single question, with what goes', what='lower question')
+    _cache_shot(c, 'lower')
+    c.js("document.querySelector('.f-modal [data-no]')?.click()")
+    c.until("!document.querySelector('.f-modal') && document.querySelector('[data-cache-limit]')?.value === '256'", what='no: the value is put back')
+    c.eq(len(posts()), 1, 'no: nothing sent', what='lower no')
+    setv('128')
+    _ask_text(c)
+    c.tap('.f-modal [data-ok]')
+    c.until("document.querySelector('[data-cache-limit]')?.value === '128' && !document.querySelector('.f-modal')", what='yes: the ceiling is lowered')
+    c.eq(posts()[1:], [{'action': 'limit', 'mio': 128}], 'yes: base/chartcache limit', what='lower yes')
+    # « Vider… »: ONE question with the count, "no" does nothing, "yes" purges
+    c.tap('[data-cache-line] [data-verb=cache-clear]')
+    ask = _ask_text(c)
+    each = {'fr': 'Chacune sera téléchargée de nouveau à sa prochaine ouverture.', 'en': 'Each one will be downloaded again the next time it is opened.', 'de': 'Jede wird beim nächsten Öffnen erneut heruntergeladen.', 'es': 'Cada una se descargará de nuevo la próxima vez que se abra.'}[c.lang]
+    c.ok('340' in ask['text'] and ('128 Mio' in ask['text'] or '128 MiB' in ask['text']) and each in ask['text'], ask['text'], 'the question says the count, the size and that each chart is downloaded again', what='question')
+    _cache_shot(c, 'question')
+    c.js("document.querySelector('.f-modal [data-no]')?.click()")
+    c.wait(500)
+    c.eq(state['purged'], 0, 'no: nothing purged', what='no')
+    c.tap('[data-cache-line] [data-verb=cache-clear]')
+    _ask_text(c)
+    c.tap('.f-modal [data-ok]')
+    c.until("/(aucune|none|keine|ninguna)/i.test(document.querySelector('[data-cache-text]')?.textContent || '')", timeout=8000, what='the line says none after the purge')
+    c.eq(state['purged'], 1, 'yes: one purge', what='purged')
+    none = {'fr': 'Cartes gardées par le lanceur: aucune · plafond 128 Mio', 'en': 'Charts kept by the launcher: none · ceiling 128 MiB', 'de': 'Vom Starter gehaltene Karten: keine · Obergrenze 128 MiB', 'es': 'Cartas guardadas por el lanzador: ninguna · límite 128 MiB'}[c.lang]
+    c.eq([norm(c.text('[data-cache-text]')).replace(' :', ':'), c.count('[data-cache-line] [data-verb=cache-clear]')], [norm(none).replace(' :', ':'), 0], 'nothing kept: the line says « aucune · plafond », and no « Vider… » (nothing to do, nothing drawn)', what='none')
     c.check_errors()
 
 

@@ -2141,6 +2141,39 @@ export const TX = {
     point: ['{s} · cartes pas encore lues'],
     pointStale: ['{s} · cartes à relire']
   },
+  // SOG-0903 (écran A, les mots de l'ergonome, 10 déc. 2026 ; quatre langues) : la ligne « Cartes gardées par le lanceur » sous « Cartes du poste » : l'espace pris, le plafond, le nombre de cartes que la Carte a ouvertes ;
+  // « Vider… » (nom accessible « Vider les cartes gardées… ») pose UNE question avec le compte et la taille ; en dépliant la ligne, le plafond (64 à 4 096 Mio)
+  chartCache: {
+    line: ['Cartes gardées par le lanceur : {u} sur {m} · {n}', 'Charts kept by the launcher: {u} of {m} · {n}',
+      'Vom Starter gehaltene Karten: {u} von {m} · {n}', 'Cartas guardadas por el lanzador: {u} de {m} · {n}'
+    ],
+    none: ['Cartes gardées par le lanceur : aucune · plafond {m}', 'Charts kept by the launcher: none · ceiling {m}',
+      'Vom Starter gehaltene Karten: keine · Obergrenze {m}', 'Cartas guardadas por el lanzador: ninguna · límite {m}'
+    ],
+    card1: ['{n} carte', '{n} chart', '{n} Karte', '{n} carta'],
+    cards: ['{n} cartes', '{n} charts', '{n} Karten', '{n} cartas'],
+    clear: ['Vider…', 'Clear…', 'Leeren…', 'Vaciar…'],
+    clearName: ['Vider les cartes gardées…', 'Clear the kept charts…', 'Die gehaltenen Karten leeren…', 'Vaciar las cartas guardadas…'],
+    ask: ['Vider les {n} gardées ({s}) ? Chacune sera téléchargée de nouveau à sa prochaine ouverture.',
+      'Clear the {n} kept ({s})? Each one will be downloaded again the next time it is opened.',
+      'Die {n} gehaltenen ({s}) leeren? Jede wird beim nächsten Öffnen erneut heruntergeladen.',
+      '¿Vaciar las {n} guardadas ({s})? Cada una se descargará de nuevo la próxima vez que se abra.'
+    ],
+    ok: ['Vider', 'Clear', 'Leeren', 'Vaciar'],
+    lowerAsk: ['Abaisser le plafond à {m} retire environ {r} de cartes gardées.',
+      'Lowering the ceiling to {m} removes about {r} of kept charts.',
+      'Das Senken der Obergrenze auf {m} entfernt etwa {r} gehaltener Karten.',
+      'Bajar el límite a {m} retira unos {r} de cartas guardadas.'
+    ],
+    lowerOk: ['Abaisser', 'Lower', 'Senken', 'Bajar'],
+    limit: ['Plafond', 'Ceiling', 'Obergrenze', 'Límite'],
+    unit: ['Mio', 'MiB', 'MiB', 'MiB'],
+    hint: ['De {a} à {b} Mio. Plafond atteint : la carte ouverte il y a le plus longtemps est retirée la première.',
+      'From {a} to {b} MiB. Ceiling reached: the chart opened longest ago is removed first.',
+      'Von {a} bis {b} MiB. Obergrenze erreicht: Die am längsten nicht geöffnete Karte wird zuerst entfernt.',
+      'De {a} a {b} MiB. Al alcanzar el límite se retira primero la carta abierta hace más tiempo.'
+    ]
+  },
   // SOG-0889 (b) (les mots de l'ergonome, 10 déc. 2026 ; quatre langues) : la ligne « Tracés relus », sous « Cartes du poste » : trois comptes qui s'excluent, chacun écrit seulement s'il n'est pas nul ; `{k}` : le nombre de terrains
   // relus avec son nom (ou `zero`) ; `stale1` / `stale` : « à relire » au singulier et au pluriel (seul compte en teinte d'avertissement) ; `since` : les terrains relus depuis la dernière lecture des cartes, `sinceUnknown` sans
   // compte (jamais « récente » tout court) ; `link` : le nom court du menu de l'atelier de vérification des cartes (frame/legacy.js), sans chemin de menu dans la phrase
