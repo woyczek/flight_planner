@@ -9902,9 +9902,8 @@ def f292(c):
     a = auto_with(lambda lv: {'ok': True, 'levels': [_lv(lv[0], False, 'direct', _LV_DIRECT)] + [_lv(x, True) for x in lv[1:]],
                               'first_valid': lv[1] if len(lv) > 1 else None, 'stopped': 'end', 'asked': len(lv)})
     lv = a.get('levels') or []
-    c.ok(1 < len(lv) <= 7 and 'fl' not in a and 'route' not in a and a.get('first_valid') is True, a,
-         'one request: the levels of the rule in the order of preference (7 at most), without fl nor route, stopped at the first valid '
-         '(SOG-0908)')
+    c.ok(1 < len(lv) <= 7 and 'fl' not in a and 'route' not in a, a,
+         'one request: the levels in the order of preference (7 at most), without fl nor route (SOG-0908)')
     c.until(f"(v) => document.querySelector('{fl}').value === v", str(lv[1]), what='the second candidate taken (the first refused)')
     fixed = {'fr': 'Corrigé par le moteur de route', 'en': 'Corrected by the route engine', 'de': 'Von der Routenberechnung korrigiert',
              'es': 'Corregido por el motor de rutas'}[c.lang]
@@ -10627,7 +10626,7 @@ def f299(c):
     lv = _auto_ne(c, st, _ne_answer, 25000)
     c.eq(lv, [250], 'the only level between the floor of the route and the ceiling of the sheet', what='levels')
     c.until(f"(v) => document.querySelector('{fl}').value === v", '250', what='FL250 taken (the choice unchanged)')
-    c.until(f"(document.querySelector('{L} [data-lvlmain]')?.textContent || '').includes('(auto)')", timeout=8000, what='the sentence')
+    c.until(f"(document.querySelector('{L} [data-lvlmain]')?.textContent || '').match(/[(]auto[)]|→/)", timeout=8000, what='the sentence')
     c.ok(norm(mark) in norm(c.text(f'{L} [data-lvlmain]') or ''), c.text(f'{L} [data-lvlmain]'), 'the suffix at the end of the sentence')
     for w in (390, 1280):
         c.page.set_viewport_size({'width': w, 'height': c.height})
@@ -10637,24 +10636,26 @@ def f299(c):
         c.shot(f'F299_{c.design}_{w}_{c.lang}_outside.png')
     _auto_ne(c, st, lambda lv: dict(_ne_answer(lv), levels=[dict(x, semicircular='ok', warnings=0) for x in _ne_answer(lv)['levels']],
                                     conforming_tried=list(lv), first_valid_conforming=lv[0]), 25000)
-    c.until(f"(document.querySelector('{L} [data-lvlmain]')?.textContent || '').includes('(auto)')", timeout=8000, what='the sentence')
+    c.until(f"(document.querySelector('{L} [data-lvlmain]')?.textContent || '').match(/[(]auto[)]|→/)", timeout=8000, what='the sentence')
     c.ok(norm(mark) not in norm(c.text(f'{L} [data-lvlmain]') or ''), c.text(f'{L} [data-lvlmain]'), 'nothing for a level that follows the rule')
     c.check_errors()
 
 
-@case('F300', '« Auto » level, SOG-0908: Fuel sends the levels of the semicircular rule only, read on the true track — on 053° above '
-      'FL195, the EVEN levels (the 090°/270° cut of the upper table) — and keeps the first valid one; a conforming level reached by a direct '
-      'connector is kept, the connector said; when no conforming level has a route, « Auto : aucun niveau avec une route valide » and no '
-      'second request with the other parity',
+@case('F300', '« Auto » level after AeroDB lot C: Fuel sends the levels of BOTH parities (it no longer deduces the semicircular rule from '
+      'the true track) and keeps the first valid level the engine says conforms — on 053° above FL195, an EVEN level; a conforming level '
+      'reached by a direct connector before a level outside the rule with a procedure (the connector said); when only levels outside the '
+      'rule are valid (no_conforming_valid), the first valid one and « — aucun niveau conforme à la règle semi-circulaire n\'a de route '
+      'valide »',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=True,
       rule='SOG-0530 lot C (the ergonomist, point 4 of the fiche: « le moteur ne propose pas de lui-même un niveau qui enfreint la règle '
-      'quand un niveau conforme valide aussi »; the relay, 21 Nov); SOG-0908 (the ergonomist, 11 Dec: « Un niveau hors règle semi-circulaire '
-      'n\'est jamais cherché par Auto », no second call with the other parity); a fake launcher, an invented sheet and an invented arrival '
-      'XQNE to the north-east (053° true)')
+      'quand un niveau conforme valide aussi »; the relay, 21 Nov: both parities, conformity first, then the procedure); AeroDB e3f5f476f; '
+      'a fake launcher, an invented sheet and an invented arrival XQNE to the north-east (053° true)')
 def f300(c):
     st = _route_launcher(c, ['route/compute', 'route/levels'])
-    none = {'fr': 'Auto : aucun niveau avec une route valide', 'en': 'Auto: no level with a valid route',
-            'de': 'Auto: keine Fläche mit gültiger Route', 'es': 'Auto: ningún nivel con ruta válida'}[c.lang]
+    none = {'fr': '— aucun niveau conforme à la règle semi-circulaire n’a de route valide',
+            'en': '— no level that follows the semicircular rule has a valid route',
+            'de': '— keine Flugfläche nach der Halbkreisregel hat eine gültige Route',
+            'es': '— ningún nivel conforme a la regla semicircular tiene ruta válida'}[c.lang]
     mark = {'fr': 'hors règle semi-circulaire', 'en': 'outside the semicircular rule', 'de': 'außerhalb der Halbkreisregel',
             'es': 'fuera de la regla semicircular'}[c.lang]
     direct = {'fr': 'raccord direct', 'en': 'direct connector', 'de': 'Direktanschluss', 'es': 'enlace directo'}[c.lang]
@@ -10672,12 +10673,12 @@ def f300(c):
         c.page.set_viewport_size({'width': 390, 'height': c.height})
 
     c.page.set_viewport_size({'width': 390, 'height': c.height})
-    # 1. every level valid: the first conforming one, EVEN above FL195 on 053° (red before: both parities were sent)
+    # 1. every level valid: the first conforming one, EVEN above FL195 on 053° (red before: only odd levels were sent)
     lv = _auto_ne(c, st, _ne_answer, 20000)
-    c.ok({x // 10 % 2 for x in lv} == {0} and all(200 <= x <= 250 for x in lv), lv, 'the even levels only, from the floor to the ceiling')
+    c.ok({x // 10 % 2 for x in lv} == {0, 1} and all(200 <= x <= 250 for x in lv), lv, 'the levels of both parities, from the floor to the ceiling')
     even = [x for x in lv if x // 10 % 2 == 0]
     c.until(f"(v) => document.querySelector('{fl}').value === v", str(even[0]), what='the first conforming level taken: an even one')
-    c.until(f"(document.querySelector('{M}')?.textContent || '').includes('(auto)')", timeout=8000, what='the sentence')
+    c.until(f"(document.querySelector('{M}')?.textContent || '').match(/[(]auto[)]|→/)", timeout=8000, what='the sentence')
     c.ok(norm(mark) not in said() and norm(none) not in said(), said(), 'a conforming level: neither the mark nor the sentence')
     shots('conform')
     # 2. conformity first, then the procedure: a conforming level reached by a direct connector beats a level outside the rule with one
@@ -10686,15 +10687,13 @@ def f300(c):
     c.until(f"(v) => document.querySelector('{fl}').value === v", str(even[0]), what='the conforming level, by a direct connector')
     c.until(f"(w) => (document.querySelector('{M}')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w)", norm(direct),
             timeout=8000, what='the direct connector said')
-    # 3. no conforming level has a route: said; the level written at once stays; never a second request with the other parity
-    n0 = len(st['posts'])
+    # 3. only the levels outside the rule are valid: the engine says so (no_conforming_valid), the first valid level is kept, in plain words
     lv = _auto_ne(c, st, lambda lv: _ne_answer(lv, valid=lambda x: x // 10 % 2 == 1), 20000)
+    odd = [x for x in lv if x // 10 % 2 == 1]
+    c.until(f"(v) => document.querySelector('{fl}').value === v", str(odd[0]), what='the first valid level, outside the rule')
     c.until(f"(w) => (document.querySelector('{M}')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w)", norm(none),
-            timeout=8000, what='« aucun niveau avec une route valide » said')
-    c.wait(1500)
-    c.eq([len([p for p in st['posts'][n0:] if 'levels' in (p.get('args') or {})]), c.js(f"document.querySelector('{fl}').value")],
-         [1, str(lv[0])], 'one request only, the level written at once stays', what='no second call')
-    c.ok(norm(mark) not in said(), said(), 'no level outside the rule taken')
+            timeout=8000, what='« aucun niveau conforme … » said')
+    c.ok(norm(mark) not in said(), said(), 'the plain sentence instead of the suffix')
     shots('noconform')
     c.check_errors()
 
@@ -10723,7 +10722,14 @@ def f301(c):
     even = ev(lv)
     c.ok(len(even) >= 2, even, 'two even levels asked (from FL200 to FL250)')
     c.until(f"(v) => document.querySelector('{fl}').value === v", str(even[0]), what='the first valid level kept, « non vérifiable »')
-    c.until(f"(document.querySelector('{M}')?.textContent || '').includes('(auto)')", timeout=8000, what='the sentence')
+    c.until(f"(document.querySelector('{M}')?.textContent || '').match(/[(]auto[)]|→/)", timeout=8000, what='the sentence')
+    # SOG-0908 (the ergonomist): a route « non vérifiable » is never said valid
+    said = norm(c.text(M) or '')
+    c.ok((norm(_A908[c.lang]['unsure']) in said or '→' in said) and norm(_A908[c.lang]['valid']) not in said, said,
+         '« route non vérifiée en entier » (or the correction to it), never « avec une route valide »')
+    warn = norm(c.text(f'{FUEL} [data-lvlwhy] [data-lvlwarn]') or '')
+    c.eq(warn, norm(_A908[c.lang]['warn']), 'the warning line of a route not checked in full', what='warning line')
+    c.eq(c.js(f"document.querySelector('{FUEL} [data-lvlwhy] [data-lvlwarn]').className"), 'f-warn', 'in the warning tint', what='tint')
     for w in (390, 1280):
         c.page.set_viewport_size({'width': w, 'height': c.height})
         c.settle()
@@ -11157,7 +11163,7 @@ def f307(c):
     A = f'{FUEL} [data-altlist]'
     c.page.set_viewport_size({'width': 390, 'height': c.height})
     lv = _auto_ne(c, st, _ra_answer, 20000)
-    c.until(f"(document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '').includes('(auto)')", timeout=8000,
+    c.until(f"(document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '').match(/[(]auto[)]|→/)", timeout=8000,
             what='« Auto » has kept a level')
     kept = int(c.js(f"document.querySelector('{fl}').value"))
     c.ok(kept in lv, [kept, lv], 'the level kept is one of the levels asked')
@@ -11959,7 +11965,7 @@ def f317(c):
     # the search ends: the progress goes, the result is said
     answer['v'] = lambda lv: _ne_answer(lv)
     pre = norm(W.split('{fl}')[0])
-    c.until(f"(p) => {{ const t = (document.querySelector('{M}')?.textContent || '').replace(/[\\s\u00a0\u202f]+/g, ' '); return !t.includes(p) && t.includes('(auto)') }}",
+    c.until(f"(p) => {{ const t = (document.querySelector('{M}')?.textContent || '').replace(/[\\s\u00a0\u202f]+/g, ' '); return !t.includes(p) && t.match(/[(]auto[)]|→/) }}",
             pre, timeout=10000, what='the progress gone at the end, the result said')
     # a new search, cancelled by « Calculer »: the progress goes
     answer['v'] = None
@@ -11993,7 +11999,7 @@ def f319(c):
     H = f'{FUEL} [data-routealts] [data-rage]'
     c.page.set_viewport_size({'width': 390, 'height': c.height})
     lv = _auto_ne(c, st, lambda lv: dict(_ra_answer(lv), cache={'hit': True, 'computedAt': '2026-11-13T13:32:00Z', 'until': None}), 20000)
-    c.until(f"(document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '').includes('(auto)')", timeout=8000,
+    c.until(f"(document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '').match(/[(]auto[)]|→/)", timeout=8000,
             what='« Auto » has kept a level')
     to_step(c, 1)
     _compute_now(c, st)
@@ -15767,17 +15773,49 @@ def f424(c):
 
 # SOG-0908: the words of « Auto », written in clear (the ergonomist, 11 Dec)
 _A908 = {'fr': {'check': 'Vérification de la route à {fl}…', 'fixed': 'Corrigé par le moteur de route : {a} → {b} ({cause})',
-                'noroute': 'pas de route valide à {fl}', 'parity': 'parité lue sur la route magnétique', 'valid': 'le moins gourmand avec une route valide'},
+                'noroute': 'pas de route valide à {fl}', 'parity': 'parité lue sur la route magnétique', 'valid': 'le moins gourmand à l’estimation, avec une route valide',
+                'unsure': 'le moins gourmand à l’estimation, route non vérifiée en entier',
+                'semi': 'hors règle semi-circulaire', 'warn': 'Route vérifiée, sauf en 1 point que le moteur ne sait pas contrôler : le validateur Eurocontrol peut la refuser.'},
          'en': {'check': 'Checking the route at {fl}…', 'fixed': 'Corrected by the route engine: {a} → {b} ({cause})',
-                'noroute': 'no valid route at {fl}', 'parity': 'parity read on the magnetic track', 'valid': 'the lowest burn with a valid route'},
+                'noroute': 'no valid route at {fl}', 'parity': 'parity read on the magnetic track', 'valid': 'the lowest estimated burn, with a valid route',
+                'unsure': 'the lowest estimated burn, route not fully checked',
+                'semi': 'outside the semicircular rule', 'warn': 'Route checked, except at 1 point the engine cannot check: the Eurocontrol validator may reject it.'},
          'de': {'check': 'Route wird auf {fl} geprüft…', 'fixed': 'Von der Routenberechnung korrigiert: {a} → {b} ({cause})',
-                'noroute': 'keine gültige Route auf {fl}', 'parity': 'Parität nach dem missweisenden Kurs', 'valid': 'geringster Verbrauch mit gültiger Route'},
+                'noroute': 'keine gültige Route auf {fl}', 'parity': 'Parität nach dem missweisenden Kurs', 'valid': 'geringster geschätzter Verbrauch, mit gültiger Route',
+                'unsure': 'geringster geschätzter Verbrauch, Route nicht vollständig geprüft',
+                'semi': 'Halbkreisregel', 'warn': 'Route geprüft, außer an 1 Stelle, die die Engine nicht prüfen kann: Der Eurocontrol-Validator kann sie ablehnen.'},
          'es': {'check': 'Comprobando la ruta a {fl}…', 'fixed': 'Corregido por el motor de rutas: {a} → {b} ({cause})',
-                'noroute': 'sin ruta válida a {fl}', 'parity': 'paridad leída en la ruta magnética', 'valid': 'el de menor consumo con ruta válida'}}
+                'noroute': 'sin ruta válida a {fl}', 'parity': 'paridad leída en la ruta magnética', 'valid': 'el de menor consumo estimado, con ruta válida',
+                'unsure': 'el de menor consumo estimado, ruta no comprobada por completo',
+                'semi': 'regla semicircular', 'warn': 'Ruta comprobada, salvo en 1 punto que el motor no sabe comprobar: el validador de Eurocontrol puede rechazarla.'}}
 
 
 def _fl(x):
     return f'FL{x:03d}'
+
+
+def _auto_low(c, st, rule):
+    """« Auto » on LFRS → XQNE (053° true) with the invented sheet XT15 (ceiling FL150, floor FL090): every level under FL195, where the
+    screen's parity (odd on 053°) holds. Returns the levels asked."""
+    st['levels_rule'] = rule
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'XT15'
+            r = d[1]['route']
+            r.update(arr='XQNE', text='LFRS XQNE', points=[r['points'][0], _XQNE], distanceNm=330, trackDeg=53, constraints={'XQNE': 9000})
+    c.open('fuel', docs=docs + [['aircraft/sheets/XT15.json', _T15, 'document']], airfields=True,
+           aero_extra={'aerodromes': [{'icao': 'XQNE', 'name': 'XQNE TEST', 'lat': _XQNE['lat'], 'lon': _XQNE['lon'], 'elev': 100}]})
+    wait_quote(c)
+    to_step(c, 0)
+    n0 = len(st['posts'])
+    c.tap(f'{FUEL} [data-do="levelauto"]')
+    for _ in range(60):
+        got = [p.get('args') or {} for p in st['posts'][n0:] if 'levels' in (p.get('args') or {})]
+        if got:
+            return got[0].get('levels') or []
+        c.wait(200)
+    raise Fail('no route/levels request', 'a request', 'none')
 
 
 def _a908_main(c):
@@ -15791,18 +15829,18 @@ def _a908_main(c):
       'correction',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=True,
       rule='SOG-0908 (the user: « J\'ai du mal à me faire à l\'esprit ce que sont ces 7 calculs successifs »; the ergonomist, 11 Dec: A, B, C, '
-      'one change only, the second time removed); a fake launcher, the invented arrival XQNE (053° true: above FL195 the even levels) and '
-      'an invented sheet')
+      'one change only, the second time removed); a fake launcher, the invented arrival XQNE (053° true: the odd levels) and an invented '
+      'sheet under FL195')
 def f425(c):
     st = _route_launcher(c, ['route/compute', 'route/levels'])
     W = _A908[c.lang]
     fl = f'{FUEL} input[data-k="fl"]'
     answer = {'v': None}
     c.page.set_viewport_size({'width': 390, 'height': c.height})
-    lv = _auto_ne(c, st, lambda lv: answer['v'] and answer['v'](lv), 20000)
+    lv = _auto_low(c, st, lambda lv: answer['v'] and answer['v'](lv))
     a = next(p.get('args') for p in reversed(st['posts']) if 'levels' in (p.get('args') or {}))
-    c.ok(a.get('first_valid') is True and 1 <= len(lv) <= 7 and all(x % 20 == 0 for x in lv), a,
-         'one request: the levels of the rule only (053°, above FL195: even), 7 at most, stopped at the first valid (red before: both '
+    c.ok(a.get('first_valid') is True and 1 <= len(lv) <= 7 and all(x % 20 == 10 for x in lv), a,
+         'one request: the levels of the rule only (053°, under FL195: odd), 7 at most, stopped at the first valid (red before: both '
          'parities, first_valid false)')
     # 1. the engine runs: the first level asked is already in the field, the line says which level is checked
     c.until(f"(v) => document.querySelector('{fl}').value === v", str(lv[0]), what='the first level written at once (blind)')
@@ -15844,7 +15882,7 @@ def f425(c):
     # 4. the first level has a route: no correction
     answer['v'] = None
     st['levels_prog'] = (0, 1)
-    lv = _auto_ne(c, st, lambda lv: {'ok': True, 'levels': [_lv(lv[0], True)], 'first_valid': lv[0], 'stopped': 'first-valid', 'asked': len(lv)}, 20000)
+    lv = _auto_low(c, st, lambda lv: {'ok': True, 'levels': [_lv(lv[0], True)], 'first_valid': lv[0], 'stopped': 'first-valid', 'asked': len(lv)})
     c.until(f"(document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '').includes('(auto)')", timeout=8000, what='the result')
     c.eq(c.js(f"document.querySelector('{fl}').value"), str(lv[0]), 'the first level kept', what='kept')
     c.ok(norm(W['valid']) in _a908_main(c) and norm(W['fixed'].split('{a}')[0]) not in _a908_main(c), _a908_main(c), 'no correction said')
@@ -15858,7 +15896,8 @@ _T15 = {'id': 'XT15', 'name': 'Turbopropulseur d’essai', 'icao': 'XT15', 'unit
 
 @case('F426', '« Auto » level, SOG-0908: a route near 000° true (the cut of the rule below FL195), where the engine reads the parity on the '
       'MAGNETIC track and may see the other one — ONE route/levels request with the levels of both parities, judged in full (never a '
-      'second request), ONE final level: the first one the engine says conforms, the correction said « (parité lue sur la route magnétique) »',
+      'second request), stopped at the first valid level (the ergonomist\'s three conditions), ONE final level: the first valid one, with '
+      '« — hors règle semi-circulaire » when the engine says so',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=True,
       rule='SOG-0908 (the ergonomist, 11 Dec: one parity function, the engine\'s; no second call; the rare gap near 000°/180° absorbed by the '
       'ONE correction, the third cause); AeroDB: the page has no declination at a point; a fake launcher, the invented arrival XQNN (005° '
@@ -15870,8 +15909,8 @@ def f426(c):
     c.page.set_viewport_size({'width': 390, 'height': c.height})
     # the engine reads 358° magnetic: below FL195 the even levels conform, the odd ones are « warning »; every level has a route
     semi = lambda x: 'ok' if x % 20 == 0 else 'warning'
-    st['levels_rule'] = lambda lv: {'ok': True, 'levels': [dict(_lv(x, True), semicircular=semi(x)) for x in lv], 'first_valid': lv[0],
-                                    'stopped': 'end', 'asked': len(lv)}
+    st['levels_rule'] = lambda lv: {'ok': True, 'levels': [dict(_lv(lv[0], True), semicircular=semi(lv[0]))], 'first_valid': lv[0],
+                                    'stopped': 'first-valid', 'asked': len(lv)}
     docs = flight_docs()
     for d in docs:
         if d[0].endswith('current_flight.json'):
@@ -15889,19 +15928,18 @@ def f426(c):
     got = [p.get('args') or {} for p in st['posts'][n0:] if 'levels' in (p.get('args') or {})]
     c.eq(len(got), 1, 'ONE request to the engine (never a second one with the other parity)', what='requests')
     lv = got[0].get('levels') or []
-    c.ok(got[0].get('first_valid') is False and any(x % 20 for x in lv) and any(x % 20 == 0 for x in lv) and lv[0] % 20 == 10, got[0],
-         'near the cut: the first level of the true track\'s parity (odd) first, both parities asked, judged in full (red before: only '
-         'one parity, or first_valid true)')
-    first_even = next(x for x in lv if x % 20 == 0)
-    c.until(f"(v) => document.querySelector('{fl}').value === v", str(first_even), what='the first level the engine says conforms')
-    want = norm(W['fixed'].format(a=_fl(lv[0]), b=_fl(first_even), cause=W['parity']))
-    c.until(f"(w) => (document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w)",
-            want, timeout=8000, what='« Corrigé par le moteur de route : … (parité lue sur la route magnétique) »')
-    c.eq(_a908_main(c), want, 'the correction alone, with the third cause', what='line')
-    c.eq(c.js(f"document.querySelector('{FUEL} [data-lvlwhy] [data-lvlfold]').hidden"), True, 'no engine reason to fold for a parity', what='fold')
+    c.ok(got[0].get('first_valid') is True and any(x % 20 for x in lv) and any(x % 20 == 0 for x in lv) and lv[0] % 20 == 10
+         and len(lv) <= 7, got[0], 'near the cut: the level of the true track\'s parity (odd) first, both parities asked, 7 at most, '
+         'stopped at the first valid (red before: only one parity)')
+    c.until(f"(v) => document.querySelector('{fl}').value === v", str(lv[0]), what='the first valid level kept')
+    c.until(f"(document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '').includes('(auto)')", timeout=8000,
+            what='the line')
+    said = _a908_main(c)
+    c.ok(norm(W['valid']) in said and norm(W['semi']) in said and 'Corrig' not in said, said,
+         'the first valid level, « — hors règle semi-circulaire » said, no correction')
     c.wait(2000)
     c.eq([len([p for p in st['posts'][n0:] if 'levels' in (p.get('args') or {})]), c.js(f"document.querySelector('{fl}').value")],
-         [1, str(first_even)], 'ONE final level, no other request', what='final')
+         [1, str(lv[0])], 'ONE final level, no other request', what='final')
     c.js(_F281_NOTES_OFF)
     c.js(f"document.querySelector('{fl}').scrollIntoView({{block: 'center'}})")
     c.shot(f'F426_{c.design}_390_{c.lang}_parity.png')

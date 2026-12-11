@@ -3190,10 +3190,23 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   found later is proposed, never set.
 - **The parity**: ONE function, the engine's (on the magnetic track, estimated from the nearest aerodromes' variation). The page has
   only each aerodrome's `magVar` (AeroDB, 11 Dec), and a JavaScript copy of `level_rule.variation` would be a second implementation:
-  so the blind level starts from the TRUE track (`FuelLevels.semiTrue`, which now also reads the 090°/270° cut above FL195 — before,
-  the 000°/180° cut was applied at every level), and near the cut (15°) the request carries both parities, judged in full, in the
-  SAME call (never a second call); the gap is absorbed by the one correction, the third cause « parité lue sur la route
-  magnétique ». F426: a route at 005° true, the engine said to read 358° magnetic.
+  so the blind level starts from the TRUE track with the parity « Auto » always took without the engine (000°–179° odd thousands,
+  180°–359° even: `FuelLevels.semiTrue`, the former filter of `autoLevel`, no new rule). Where the screen cannot place a level —
+  the track within 15° of 000°/180°, or a level above FL195 — the request carries both parities, judged in full, in the SAME call
+  (never a second call), in the order of the estimated fuel after `blind`, and the search stops at the first valid level (the
+  ergonomist's three conditions for this train: strict order of the estimated fuel, first valid, 7 searches at most in all); a
+  first valid level the engine says « hors règle » is kept with the suffix « — hors règle semi-circulaire » (the parity asked of the
+  engine first is SOG-0908 b, the next lot). The third cause « parité lue sur la route magnétique » stays in the closed list for it.
+  The order: `blind` (the least estimated fuel of the parity, the lower level within 2 % — SOG-0056), then strictly by estimated
+  fuel. F426: a route at 005° true, the engine said to read 358°
+  magnetic, stopped at the first valid level. **Line (a)** (the ergonomist): « … — le moins gourmand à l'estimation, avec une route
+  valide »; a route the engine could not check in full (verdict « non vérifiable », or `unverifiable_count` > 0) never says « valide »:
+  « … route non vérifiée en entier », and a warning line « Route vérifiée, sauf en {n} point(s) que le moteur ne sait pas contrôler :
+  le validateur Eurocontrol peut la refuser. » — {n} counts POINTS (`unverifiable_count`, one undecided check at one place), not rules;
+  the rule identifiers in the fold come with `review_ids` (AeroDB, next lot). **Not done** (the ergonomist, 11 Dec): a 090°/270° cut above FL195 on the screen — refused without its official source
+  and its scope (which States apply it) cited here; the engine's own table (`tools/route_engine/level_rule.py`, AIP France ENR 1.7,
+  French legs only) stays the one judge. The cost of the band (both parities searched: up to seven searches instead of one, only
+  near 000°/180° or above FL195) is to be measured by AeroDB on the real base (Q-0377).
 - **Removed** (the ergonomist's choice (a), 11 Dec): the second time of « Auto » (SOG-0586: after « Calculer », the candidates after
   the first seven judged behind the list, « Un niveau plus économe a été trouvé : FLxxx. » with « Voir »). Its cases **F320, F321 and
   F322 are removed** with it; they are rewritten on the line « Cette route tient aussi à : FL070 · FL110 — le plus économe : FL110. »
@@ -3203,8 +3216,8 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   is superseded, since the levels after the first valid one are no longer searched; a level that breaks a known rule is never kept.
   « Auto » touched again by the pilot (after « Choisir » another level) sets the verified level again (a gesture, not a change by
   itself).
-- **Changed cases**: F292 (the request, the correction, no valid level: the level written at once stays), F300 (the even levels only
-  on 053° above FL195; no conforming route: said, no second request), F301 (the first valid level kept, « non vérifiable » or not),
+- **Changed cases**: F292 (the request, the correction, no valid level: the level written at once stays), F300 (053° above FL195:
+  both parities in one request, the even level the engine says conforms kept, « parité lue sur la route magnétique »), F301 (the first valid level kept, « non vérifiable » or not),
   F317 (« Vérification de la route à … » instead of the counter); each written in clear in the case.
 - **The launcher taken** (SOG-0916, the ergonomist, 11 Dec): a 409 « busy » to the check is a value of the closed list of the level
   line — « Route non vérifiée : le lanceur est pris — Base · Construire (fr, gb). » (the ergonomist: a job has ONE name on a screen,

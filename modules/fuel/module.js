@@ -1351,9 +1351,26 @@ const TX = {
     'Auto: hace falta una ficha de la aeronave (no una estimación del tipo)'
   ],
   // SOG-0529 : « Auto » ne retient qu'un niveau où le moteur de route (route/levels d'AeroDB) trouve une route VALIDE, et dit pourquoi
-  levelAutoValid: ['{fl} (auto) · {t} — le moins gourmand avec une route valide',
-    '{fl} (auto) · {t} — the lowest burn with a valid route',
-    '{fl} (auto) · {t} — geringster Verbrauch mit gültiger Route', '{fl} (auto) · {t} — el de menor consumo con ruta válida'
+  // SOG-0908 (l'ergonome, 11/12) : « à l'estimation » — l'ordre est celui du carburant estimé de la série, pas celui des routes
+  levelAutoValid: ['{fl} (auto) · {t} — le moins gourmand à l’estimation, avec une route valide',
+    '{fl} (auto) · {t} — the lowest estimated burn, with a valid route',
+    '{fl} (auto) · {t} — geringster geschätzter Verbrauch, mit gültiger Route',
+    '{fl} (auto) · {t} — el de menor consumo estimado, con ruta válida'
+  ],
+  // SOG-0908 : une route que le moteur n'a pas pu contrôler en entier (verdict « non vérifiable », ou des contrôles non décidés) n'est
+  // jamais dite « valide » (l'ergonome : sinon, une route donnée pour bonne puis refusée)
+  levelAutoUnsure: ['{fl} (auto) · {t} — le moins gourmand à l’estimation, route non vérifiée en entier',
+    '{fl} (auto) · {t} — the lowest estimated burn, route not fully checked',
+    '{fl} (auto) · {t} — geringster geschätzter Verbrauch, Route nicht vollständig geprüft',
+    '{fl} (auto) · {t} — el de menor consumo estimado, ruta no comprobada por completo'
+  ],
+  // SOG-0908 (l'ergonome) : la ligne d'état, en teinte d'avertissement, d'un niveau gardé dont la route n'est pas contrôlée en entier —
+  // {n} : les points « non vérifiables » de la route (unverifiable_count du moteur : un contrôle non décidé à un endroit, pas une règle)
+  levelAutoUnsureWarn: [
+    'Route vérifiée, sauf en {n} point(s) que le moteur ne sait pas contrôler : le validateur Eurocontrol peut la refuser.',
+    'Route checked, except at {n} point(s) the engine cannot check: the Eurocontrol validator may reject it.',
+    'Route geprüft, außer an {n} Stelle(n), die die Engine nicht prüfen kann: Der Eurocontrol-Validator kann sie ablehnen.',
+    'Ruta comprobada, salvo en {n} punto(s) que el motor no sabe comprobar: el validador de Eurocontrol puede rechazarla.'
   ],
   levelAutoDirect: [' ; raccord direct (aucune procédure volable à ce niveau)', '; direct connector (no procedure flyable at this level)',
     '; Direktanschluss (kein Verfahren auf dieser Fläche fliegbar)', '; enlace directo (ningún procedimiento volable a este nivel)'
@@ -3005,7 +3022,7 @@ function renderPlanBody() {
       <div class="f-grid fu-ads">${[['dep', TX.dep], ['arr', TX.arr], ['altn', TX.altn]].map(([k, label]) => `${k === 'arr' ? `<button type="button" class="fu-adswap" data-do="adswap" title="${esc(tt(TX.adSwap))}" aria-label="${esc(tt(TX.adSwap))}">⇄</button>` : ''}<label class="f-field">${esc(tt(label))}<input data-k="${k}" value="${esc(r[k] ?? '')}" class="fu-code" autocapitalize="characters" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-adsug"><small class="fu-adname" data-adline="${k}"></small></label>`).join('')}<div class="fu-sug" id="fu-adsug" data-adsug role="listbox" aria-label="${esc(tt(S.AD.texts.listLabel))}" hidden></div></div>
       <div class="fu-altnchk" data-altnchk aria-live="polite"></div>
       <div class="f-grid fu-flight"><label class="f-field">${esc(tt(TX.level))}<span class="fu-when"><input data-k="fl" value="${esc(f.level?.ft ? Math.round(f.level.ft / 100) : '')}" inputmode="numeric"><button type="button" data-do="levelauto" aria-pressed="${!!f.level?.auto}" title="${esc(tt(TX.levelAutoHint))}">${esc(tt(TX.levelAuto))}</button></span><small class="f-muted" data-lvlauto></small></label><p class="f-muted fu-lvlmix" data-lvlmix hidden></p><p class="f-warn fu-lvlceil" data-lvlceil hidden></p><label class="f-field" title="${esc(tt(TX.wxDateHint))}">${esc(wxDateParts()[0])}<span class="fu-when"><input data-k="wxdate" type="datetime-local" value="${esc(whenField(f.planned_at))}"><button type="button" data-do="when30" aria-label="${esc(tt(TX.when30))}" title="${esc(tt(TX.when30))}">${svg('clock')}<b>+30</b></button><button type="button" data-do="whennow" aria-label="${esc(tt(TX.whenNowLong))}" title="${esc(tt(TX.whenNowLong))}">${esc(tt(TX.whenNow))}</button></span><small class="f-muted" data-datenote>${esc(wxDateParts()[1])}</small></label></div>
-      <div class="fu-lvlwhy" data-lvlwhy hidden><p class="f-muted" data-lvlmain></p>${fold({ cls: 'fu-altnfold', attrs: { 'data-lvlfold': true, hidden: true }, title: tt(TX.levelAutoWhyFold), sumCls: 'f-muted', body: '<p class="f-muted" data-lvlreason></p>' })}</div>
+      <div class="fu-lvlwhy" data-lvlwhy hidden><p class="f-muted" data-lvlmain></p><p class="f-warn" data-lvlwarn hidden></p>${fold({ cls: 'fu-altnfold', attrs: { 'data-lvlfold': true, hidden: true }, title: tt(TX.levelAutoWhyFold), sumCls: 'f-muted', body: '<p class="f-muted" data-lvlreason></p>' })}</div>
       <p class="f-warn" data-pastdate hidden></p>
       <div class="f-grid fu-themes" data-themes></div>
     </div>`)}
@@ -7083,9 +7100,14 @@ function lvlLines(line, short, why) {
   const main = why?.main || '',
     reason = why?.reason || '',
     m = w.querySelector('[data-lvlmain]'),
+    warn = w.querySelector('[data-lvlwarn]'),
     fold = w.querySelector('[data-lvlfold]'),
     r = w.querySelector('[data-lvlreason]');
   if (m) m.textContent = main;
+  if (warn) {
+    warn.textContent = why?.warn || '';
+    warn.hidden = !why?.warn;
+  }
   if (r) r.textContent = reason;
   if (fold) fold.hidden = !reason;
   w.hidden = !main;
@@ -7098,15 +7120,15 @@ function autoStop() {
 /** SOG-0586 (l'ergonome, mesure du 23/11) puis SOG-0908 (11/12 : plus de parcours systématique) : sept niveaux au plus dans la demande —
  *  le moteur s'arrête au premier valide ; un plafond, jamais un nombre de recherches. */
 const AUTO_FIRST = 7;
-/** SOG-0908 : la bande autour de la coupure du cap VRAI (000°/180° sous le FL195, 090°/270° au-dessus) où la parité du moteur (lue sur la
- *  route magnétique, estimée par lui) peut différer de celle de l'écran : les niveaux des deux parités y sont jugés dans le MÊME appel,
- *  sans arrêt au premier valide (jamais un second appel) ; ailleurs, les seuls niveaux de la parité du cap. */
+/** SOG-0908 : la bande autour de 000°/180° du cap VRAI où la parité du moteur (lue sur la route magnétique, estimée par lui) peut différer
+ *  de celle de l'écran ; là, et au-dessus du FL195 (l'écran ne porte aucun tableau), les niveaux des deux parités entrent dans la
+ *  MÊME demande, dans l'ordre du carburant estimé, arrêtée au premier valide (jamais un second appel) ; ailleurs, la seule parité du cap. */
 const AUTO_CUT_BAND = 15;
 /** SOG-0529, SOG-0908 (l'ergonome, 11/12) : le niveau `blind` vérifié par le moteur de route — UN appel route/levels par clé du vol (les
  *  arguments de « Calculer » sans niveau, et l'ensemble des niveaux demandés), gardé (S.autoLv) ; le choix refait ici à chaque dessin. La
  *  demande : `blind` d'abord, puis les niveaux qui suivent la règle pour le cap vrai (FuelLevels.semiTrue), du moins au plus gourmand
- *  (sept au plus), arrêtée au premier valide ; un niveau près de sa coupure (AUTO_CUT_BAND) y entre quelle que soit sa parité, et la
- *  demande est alors jugée en entier. Rend { busy, fl } pendant l'appel (fl : le niveau en cours) ; { none }
+ *  (sept au plus), arrêtée au premier valide ; un niveau près de 000°/180° ou au-dessus du FL195 (AUTO_CUT_BAND) y entre quelle que soit
+ *  sa parité, dans le même ordre. Rend { busy, fl } pendant l'appel (fl : le niveau en cours) ; { none }
  *  (la phrase) quand aucun n'est valide ; sinon { pick, engine, say(fl, t) } — pick : le premier valide que le moteur ne dit pas hors règle
  *  (sinon le premier valide, dit) ; sans lanceur ou sur un échec, `blind`, « route non vérifiée (cause) ». */
 function autoJudge(cands, blind, trackDeg) {
@@ -7158,7 +7180,7 @@ function autoJudge(cands, blind, trackDeg) {
       near
     };
     RE.levels(launcher, RE.levelsArgs(routeArgs('compute'), fls, {
-      firstValid: !near
+      firstValid: true
     }), {
       signal: ctrl.signal,
       // SOG-0563, SOG-0908 : le pas du travail redessine la ligne (« Vérification de la route à FL110… ») tant que c'est la recherche en cours
@@ -7222,8 +7244,10 @@ function autoJudge(cands, blind, trackDeg) {
       reason: L.fls.map(fl => by.get(fl)).find(Boolean)?.reason || ''
     }
   };
-  // SOG-0908 : la correction de `blind`, sa cause dans une liste fermée ; la raison du moteur, telle quelle, dans le pli
+  // SOG-0908 : la correction de `blind`, sa cause dans une liste fermée ; la raison du moteur, telle quelle, dans le pli ; une route
+  // que le moteur n'a pas contrôlée en entier le dit sur sa ligne d'état (jamais « avec une route valide »)
   const x = by.get(hit),
+    unsure = x.verdict === 'unverifiable' || x.unverifiableCount > 0,
     b = by.get(flOf(L.blind)),
     cause = pick.h === L.blind.h ? null : good(b) && b.semicircular === 'warning' ? 'parity' : b?.verdict === 'violates' ? 'violates' :
     'noroute';
@@ -7237,13 +7261,17 @@ function autoJudge(cands, blind, trackDeg) {
         cause: tt(TX.levelAutoFixCause[cause], {
           fl: flTxt(L.blind.h)
         })
-      }) : tt(TX.levelAutoValid, {
+      }) : tt(unsure ? TX.levelAutoUnsure : TX.levelAutoValid, {
         fl,
         t
-      })) + (x.semicircular !== 'warning' ? '' : L.near ? tt(TX.levelAutoNoConform) : tt(TX.levelAutoSemi)) + (x.connector ===
+      })) + (x.semicircular !== 'warning' ? '' : res.levels.some(y => y.semicircular === 'ok') ? tt(TX.levelAutoNoConform) : tt(TX
+        .levelAutoSemi)) + (x.connector ===
         'direct' ?
         tt(TX.levelAutoDirect) : '') + partial,
-      reason: cause && cause !== 'parity' ? b?.reason || '' : ''
+      reason: cause && cause !== 'parity' ? b?.reason || '' : '',
+      warn: unsure ? tt(TX.levelAutoUnsureWarn, {
+        n: Math.max(1, x.unverifiableCount || 0)
+      }) : ''
     })
   };
 }

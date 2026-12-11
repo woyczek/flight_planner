@@ -248,15 +248,21 @@ dual view), else `#maps?from=fuel`; hidden while the Map is beside Fuel (`ctx.la
 
 - **« Auto » level** (SOG-0056, V3 spec § 10.37 D): a button in the level's row. It sets `level.auto`; after each quote the level
   is `FuelLevels.autoLevel(D, route.trackDeg, { minFt, maxFt })`: among the flyable levels of the series already quoted
-  (`decisionSeries` + `requoteSeries`), the semicircular ones read on the TRUE track (`FuelLevels.semiTrue`: below FL195 000–179 odd
-  thousands, 180–359 even; above, 090–269 odd, 270–089 even), from FL030 (or the highest constraint of a chosen procedure,
+  (`decisionSeries` + `requoteSeries`), those of the parity of the TRUE track (`FuelLevels.semiTrue`: 000–179 odd thousands, 180–359
+  even), from FL030 (or the highest constraint of a chosen procedure,
   `route.constraints`, SOG-0003; never under the terrain, SOG-0653) to the sheet's ceiling (20 000 ft without one), the one that
   burns the least; within 2 % of fuel, the lower. **Checked by the route engine** (SOG-0908, the ergonomist, 11 Dec): that level is
   written AT ONCE and the line says « Vérification de la route à FL090… » (the level the engine is checking); ONE `route/levels`
   request: that level first, then the other levels of the rule from the least to the most burning (seven at most), stopped at the
-  first valid (`first_valid`); a level near the cut of its table (15°, `AUTO_CUT_BAND`: the engine reads the parity on the MAGNETIC
-  track, which it estimates — the page has no declination at a point) enters whatever its parity, and that request is judged in full,
-  the first valid level the engine does not say « hors règle » kept. The level changes ONCE under the pilot's eyes: « Corrigé par le
+  first valid (`first_valid`); a level the screen cannot place — the track within 15° of 000°/180° (`AUTO_CUT_BAND`: the engine reads
+  the parity on the MAGNETIC track, which it estimates; the page has no declination at a point), or above FL195, where the screen
+  carries no table — enters whatever its parity, in the same order of the estimated fuel, and the search still stops at the first valid level
+  (the ergonomist's three conditions, 11 Dec: strict order of the estimated fuel after `blind`, first valid, 7 searches at most in
+  all): a level the engine then says « hors règle » keeps its suffix « — hors règle semi-circulaire ». A kept level whose route the
+  engine could not check in full (verdict « non vérifiable », or `unverifiable_count` > 0) never says « avec une route valide »:
+  line (a) ends « route non vérifiée en entier », and a line of its own in the warning tint (`[data-lvlwarn]`) says « Route vérifiée,
+  sauf en {n} point(s) que le moteur ne sait pas contrôler : le validateur Eurocontrol peut la refuser. » ({n}: the engine's
+  `unverifiable_count`, one undecided check at one place). The level changes ONCE under the pilot's eyes: « Corrigé par le
   moteur de route : FL090 → FL110 (cause) », the cause from a closed list — « pas de route valide à FL090 », « règle RAD enfreinte à
   FL090 », « parité lue sur la route magnétique » — the engine's reason in the fold; then never by itself (the request's key holds
   the SET of possible levels, so a wind at the new level that reorders the series asks nothing). No valid level: the level stays,
