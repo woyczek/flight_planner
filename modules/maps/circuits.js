@@ -177,6 +177,90 @@ export function loadTraces(icao) {
     if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
   });
 }
+const TXT_REFS = {
+    agl: 'AGL',
+    aal: 'AAL',
+    amsl: 'AMSL',
+    asfc: 'ASFC'
+  },
+  TXT_AMDT = /^(\d{3}\/20\d\d|NEW)$/,
+  TXT_BAD = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/;
+/** SOG-0917 (lot 3) : la réponse d'aerodb.circuitText(), nettoyée (AeroDB l'a déjà revalidée : seconde garde, la fiche n'écrit jamais ce qu'elle n'a pas borné) : { verdict: 'text-side' | 'text-only',
+ *  side, noTurn, height (les limites ÉCRITES par l'écrivain unique, window.SogVlimit : l'unité publiée est gardée), others, amdt, quotes: [{ text, page, amdt }] } ; null pour tout le reste (« none » est
+ *  le silence, jamais une absence de tour de piste). */
+export function circuitTextSanitize(r, icao) {
+  const W = window.SogVlimit?.limitText,
+    d = r?.state === 'ok' ? r.circuit : null;
+  if (typeof W !== 'function' || !d || typeof d !== 'object' || d.icao !== icao || !['text-side', 'text-only'].includes(r.verdict) || d
+    .state === 'none') return null;
+  const f = d.facts && typeof d.facts === 'object' ? d.facts : {},
+    lim = v => v && Number.isInteger(v.value) && v.value >= 1 && v.value <= 99999 && ['m', 'ft'].includes(v.unit) && TXT_REFS[v.ref] ? W(
+      `${v.value} ${v.unit.toUpperCase()} ${TXT_REFS[v.ref]}`) : '',
+    side = ['north', 'south', 'east', 'west'].includes(f.side) ? f.side : '',
+    quotes = [],
+    noTurn = lim(f.no_turn_below),
+    height = lim(f.height);
+  // one field out of its form refuses the WHOLE answer (never a line with the rest): a key we do not know, a side out of the list, a limit that cannot be written
+  if (Object.keys(f).some(k => !['side', 'no_turn_below', 'height'].includes(k)) || 'side' in f && !side || 'no_turn_below' in f && !
+    noTurn || 'height' in f && !height) return null;
+  for (const q of (Array.isArray(d.quotes) ? d.quotes : []).slice(0, 6)) {
+    if (typeof q?.text !== 'string' || !q.text || q.text.length > 302 || TXT_BAD.test(q.text) || !Number.isInteger(q.page) || q.page < 1 ||
+      q.page > 12 || !TXT_AMDT.test(q.amdt)) return null;
+    quotes.push({
+      text: q.text,
+      page: q.page,
+      amdt: q.amdt
+    });
+  }
+  if (!TXT_AMDT.test(d.amdt) || !quotes.length) return null;
+  return {
+    verdict: side ? 'text-side' : 'text-only',
+    side,
+    noTurn,
+    height,
+    others: d.others === true,
+    amdt: d.amdt,
+    quotes
+  };
+}
+/** Lit le tour de piste ÉCRIT d'UN terrain bosnien une fois par montage (AeroDB : le lanceur de CE poste ; sans lui, ou sans fichier, rien n'est dit) ; la fiche du terrain épinglé est rafraîchie quand il arrive. */
+export function loadCircuitText(icao) {
+  if (!/^LQ[A-Z]{2}$/.test(icao || '')) return;
+  S.circuitTexts ||= new Map();
+  if (S.circuitTexts.has(icao)) return;
+  S.circuitTexts.set(icao, 'loading');
+  const me = S,
+    A = S.ctx?.aerodb;
+  Promise.resolve().then(() => typeof A?.circuitText === 'function' ? A.circuitText(icao) : {
+    state: 'unavailable'
+  }).catch(() => ({
+    state: 'unavailable'
+  })).then(r => {
+    if (S !== me) return;
+    const t = circuitTextSanitize(r, icao);
+    S.circuitTexts.set(icao, t);
+    if (t && S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+  });
+}
+const circuitTextOf = icao => {
+  const t = S.circuitTexts?.get(icao);
+  return t && t !== 'loading' ? t : null;
+};
+/** La ligne du tour de piste écrit : les faits (vocabulaire fermé : un CÔTÉ, jamais une main), « autres consignes dans le texte publié » quand le vocabulaire n'a pas tout classé, et pour un texte sans
+ *  fait « consigne à lire dans le texte publié » avec le pli OUVERT ; la source dite avec l'amendement de la page lue ; le pli « Texte publié » porte les phrases telles qu'imprimées (en anglais, jamais traduites,
+ *  jamais entre guillemets), la page et l'amendement de chacune. Tout est écrit par `esc` (du texte, jamais du balisage). */
+function textLine(icao, t) {
+  const facts = [t.side ? tt(TX.circuitTextSide[t.side]) : '', t.noTurn ? tt(TX.circuitTextNoTurn, {
+      v: t.noTurn
+    }) : '', t.height ? tt(TX.circuitTextHeight, {
+      v: t.height
+    }) : ''].filter(Boolean),
+    said = [...facts, ...(!facts.length ? [tt(TX.circuitTextRead)] : t.others ? [tt(TX.circuitTextOthers)] : [])].join(' · ');
+  return `<div class="mp-vfr-ctext"><p class="mp-vfr-circ" data-circuit="text" data-circuit-verdict="${t.verdict}"><b>${esc(tt(TX.circuitTextHead))}</b> : ${esc(said)}</p>` +
+    `<p class="f-muted">${esc(tt(TX.circuitTextSource, { a: t.amdt }))}</p>` +
+    `<details data-keep="ctext:${esc(icao)}"${facts.length ? '' : ' open'}><summary>${esc(tt(TX.circuitTextFold))}</summary>${t.quotes.map(q => `<blockquote class="mp-vfr-quote" lang="en">${esc(q.text)}</blockquote>` +
+      `<p class="f-muted">${esc(tt(TX.circuitTextPage, { p: q.page, a: q.amdt }))}</p>`).join('')}</details></div>`;
+}
 /** Les tracés relus d'un terrain ([] sans, ou pas encore lus). */
 export const tracesOf = icao => {
   const t = S.traces?.get(icao);
@@ -332,8 +416,11 @@ function readLines(items) {
  *  (pas de lanceur, pas de fichier, VAC changée, sinon terrain absent du fichier) et la VAC à consulter ; un tracé extrait : sa main et son altitude. */
 export function circuitLine(icao, vac) {
   loadTraces(icao);
+  loadCircuitText(icao);
   const read = tracesOf(icao);
   if (read.length) return readLines(read); // relu valide > XML : jamais les deux
+  const written = circuitTextOf(icao);
+  if (written) return textLine(icao, written); // SOG-0917 : le tour ÉCRIT (terrain bosnien), même sans carte VAC lue
   if (!vac) return '';
   const list = circuitsOf(icao);
   if (!list.length) {

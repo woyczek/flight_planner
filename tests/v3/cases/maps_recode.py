@@ -15378,3 +15378,64 @@ def d412(c):
     c.eq(d.get('differ'), 0, 'no pixel of the number\'s sign changed by the ground: no taxiway line, highlight or hold bar over it (red before: the highlight drawn over the number)', what=f'{d}')
     c.check_errors()
 
+
+
+@case('K1678', 'SOG-0917 lot 3, the aerodrome sheet of the Map: the traffic circuit WRITTEN in the AD 4 sheet (aerodb.circuitText) is one line of facts (a SIDE, never a hand; the vertical limits by the '
+      'single writer, in the published unit), « autres consignes dans le texte publié » when the vocabulary did not file everything, the source with the amendment of the page read, and a fold '
+      '« Texte publié » with the sentence as printed; a text with no fact says « consigne à lire dans le texte publié » with the fold OPEN; silence or a bad answer writes nothing',
+      'K', tags=('maps', 'aerodb'), screens=False, designs=('standard',), night=False,
+      rule='SOG-0917 lot 3 (the ergonomist, 11 Dec: six corrections): the published unit through the single writer; a partial vocabulary says the rest is in the text; text only: the fold is open; '
+      'the quotation without English quotation marks, lang="en", as text, bounded; the answer of circuitText is invented here (LQXX), the real one is replayed by K1677')
+def k1678(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('maps', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    quote = lambda text, page=3, amdt='008/2023': {'text': text, 'page': page, 'amdt': amdt}
+    doc = lambda state, facts, others, quotes: {'state': 'ok', 'verdict': 'text-side' if 'side' in facts else 'text-only', 'circuit': {
+        'icao': 'LQXX', 'source': 'AIP Bosnia and Herzegovina (BHANSA), AD 4', 'sheetAmdt': '008/2023', 'sheetDate': '2023-07-13', 'amdt': '008/2023', 'date': '2023-07-13',
+        'state': state, 'facts': facts, 'others': others, 'quotes': quotes}}
+    inert = '<b>x</b> & <script>1</script>'
+    answers = {
+        'LQXX': doc('facts', {'side': 'north', 'no_turn_below': {'value': 300, 'unit': 'm', 'ref': 'agl'}, 'height': {'value': 1000, 'unit': 'ft', 'ref': 'asfc'}}, True,
+                    [quote('Left hand circuits to be flown on the north side of the runway ' + inert)]),
+        'LQXY': doc('text-only', {}, False, [quote('Circuits as directed by the tower.', 5, 'NEW')]),
+        'LQXZ': {'state': 'none'},
+        'LQXW': doc('facts', {'side': 'up'}, False, [quote('x')]),
+    }
+    c.js("""async ([answers]) => { const S = window.__mp.S;
+      S.ctx.aerodb.vfrRoutes = async () => null; S.ctx.aerodb.vacTraces = async () => ({ state: 'none' }); S.ctx.aerodb.circuitText = async icao => { const a = answers[icao]; return a?.circuit ? { ...a, circuit: { ...a.circuit, icao } } : a || { state: 'none' } };
+      S.vfr = new Map(); S.traces = null; S.circuitTexts = null; S.circuitsState = 'done'; S.circuits = null; return true }""", [answers])
+    card = """async (icao) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao, name: '', lat: 44, lon: 18 }); await new Promise(r => setTimeout(r, 900));
+      const t = document.querySelector('.mp-vfr-ctext'), d = t && t.querySelector('details'), q = t ? [...t.querySelectorAll('blockquote')] : [], body = document.querySelector('.mp-data, .f-sheet-body') || document.body;
+      return { line: t ? t.querySelector('[data-circuit="text"]').textContent.replace(/\\s+/g, ' ').trim() : null, verdict: t ? t.querySelector('[data-circuit="text"]').dataset.circuitVerdict : null,
+        full: t ? t.textContent.replace(/\\s+/g, ' ').trim() : '', open: d ? d.open : null, keep: d ? d.dataset.keep : null, quotes: q.map(e => [e.textContent, e.lang, e.children.length]),
+        wide: document.documentElement.scrollWidth > innerWidth + 1, others: [...document.querySelectorAll('.mp-vfr-circ')].map(e => e.dataset.circuit) } }"""
+    r = c.js(card, 'LQXX')
+    c.eq(r['verdict'], 'text-side', 'a side is published', what=str(r))
+    for w in ('Tour de piste (texte publié)', 'côté nord', 'pas de virage sous 300 m ASFC', 'hauteur 1000 ft ASFC', 'autres consignes dans le texte publié'):
+        c.ok(w in r['line'], r['line'], f'the line says « {w} » (the unit published, « m », kept; AGL written ASFC by the single writer)')
+    c.ok(not any(w in r['line'] for w in ('main', 'gauche', 'droite', 'left', 'right')), r['line'], 'a side is not a hand: no hand written')
+    c.ok('lu dans le texte de l’AIP Bosnie-Herzégovine, AD 4, amendement 008/2023' in r['full'], r['full'], 'the source with the amendment of the page read')
+    c.eq(r['open'], False, 'facts read: the fold is closed', what=str(r))
+    c.eq(r['quotes'], [['Left hand circuits to be flown on the north side of the runway ' + inert, 'en', 0]], 'the quotation as printed, lang="en", as text (no markup inside)', what=str(r))
+    c.ok('«' not in r['full'] and '"' not in r['full'].replace('Texte publié', ''), r['full'], 'no quotation marks around the quotation')
+    c.ok('page 3, amendement 008/2023' in r['full'], r['full'], 'each quotation says its page and its amendment')
+    c.eq(r['wide'], False, 'nothing wider than the screen at 390', what=str(r))
+    c.shot('K1678_fiche_390_fold.png')
+    c.js("""() => { const d = document.querySelector('.mp-vfr-ctext details'); d.open = true; return true }""")
+    c.shot('K1678_fiche_390_open.png')
+    r = c.js(card, 'LQXY')
+    c.eq(r['verdict'], 'text-only', 'no side, no fact', what=str(r))
+    c.ok('consigne à lire dans le texte publié' in r['line'] and r['open'] is True, str(r), 'text only: « consigne à lire dans le texte publié » and the fold OPEN')
+    c.ok('page 5, amendement NEW' in r['full'], r['full'], 'the amendment of a new edition is said as printed')
+    c.shot('K1678_fiche_390_only.png')
+    for icao in ('LQXZ', 'LQXW'):
+        r = c.js(card, icao)
+        c.eq(r['line'], None, f'{icao}: silence or a bad answer writes nothing (never « no circuit »)', what=str(r))
+    # the four languages exist for every new text
+    t = c.js("""async () => { const T = (await import('/modules/maps/texts.js')).TX, out = [];
+      for (const [k, v] of Object.entries(T)) if (k.startsWith('circuitText')) for (const a of (Array.isArray(v) ? [v] : Object.values(v))) if (a.length !== 4 || a.some(x => !x)) out.push(k);
+      return out }""")
+    c.eq(t, [], 'every circuitText* text has its four languages', what=str(t))
+    c.check_errors()
