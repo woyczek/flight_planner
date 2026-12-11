@@ -28842,8 +28842,8 @@ def k1615(c):
             dl = Path(td) / 'Downloads'
             dl.mkdir()
             package = _eaipl_package(dl, 'folder')                  # « eAIP-2026-11-26 », in lower case at the start
-            for n in ('Zulu1', 'Zulu2', 'Zulu3'):                    # more entries than the bound (4 > 3), all in capitals: a case-sensitive order puts them BEFORE the package
-                (dl / n).write_text('x')
+            for n in ('Zulu1', 'Zulu2', 'Zulu3'):                    # more entries than the bound (4 > 3), all folders (only what can be a package counts against the bound) in capitals: a case-sensitive order puts them BEFORE the package
+                (dl / n).mkdir()
             F._SEEN.clear()
             F.forget_cut()
             got = F.candidates([str(dl)])
@@ -28867,7 +28867,7 @@ def k1615(c):
             c.eq([seen.get('other'), F.crowded()], [[], [{'folder': 'Downloads', 'n': 3}]], 'a read in another thread sees no cut and does not clear the notes of this one', what='threads')
             F.forget_cut()
             c.eq(F.crowded(), [], 'a caller that may not look at all clears the notes first (it never reads an earlier look\'s)', what='forget')
-            (dl / 'Zulu3').unlink()
+            (dl / 'Zulu3').rmdir()
             F._SEEN.clear()
             F.candidates([str(dl)])
             c.eq(F.crowded(), [], 'a folder that holds exactly the bound is not cut: nothing is said', what='at the bound')
@@ -28876,7 +28876,7 @@ def k1615(c):
             dl2.mkdir()
             _eaipl_package(dl2, 'folder')
             for n in ('Alpha1', 'Alpha2', 'Alpha3'):
-                (dl2 / n).write_text('x')
+                (dl2 / n).mkdir()
             F._SEEN.clear()
             F.forget_cut()
             got2 = F.candidates([str(dl2)])
@@ -28885,7 +28885,7 @@ def k1615(c):
             dl3 = Path(td) / 'Downloads3'
             dl3.mkdir()
             for n in ('Beta1', 'Beta2', 'Beta3', 'Beta4'):
-                (dl3 / n).write_text('x')
+                (dl3 / n).mkdir()
             dl4 = Path(td) / 'Downloads4'
             (dl4 / 'Pack').mkdir(parents=True)
             for n in ('f1', 'f2', 'f3', 'f4'):
@@ -28904,7 +28904,7 @@ def k1615(c):
             r = P.states_fetch(RJ.Job('proc', 'fetch', {}), {'states': ['LF']}, ctx)
             c.eq(r.get('crowded'), [{'folder': 'Downloads2', 'n': 3}], 'proc/fetch says it in its result: one entry per folder (the short name, the bound)', what='proc fetch')
             ctx['downloads'] = lambda: [str(dl)]
-            (dl / 'Zulu2').unlink()
+            (dl / 'Zulu2').rmdir()
             F._SEEN.clear()
             r2 = P.states_fetch(RJ.Job('proc', 'fetch', {}), {'states': ['LF']}, ctx)
             c.eq('crowded' in r2, False, 'a folder at or under the bound: no `crowded` in the result', what='proc fetch quiet')
@@ -28921,6 +28921,67 @@ def k1615(c):
             F._SEEN.clear()
             quiet = _eaipl_read(P, RJ, Path(td) / 'data2', downloads=lambda: [str(dl)])
             c.eq(any('trop plein' in w for w in quiet.get('warnings', [])), False, 'a folder under the bound: no such sentence', what='one aerodrome quiet')
+    finally:
+        F.MAX_ENTRIES = bound
+        F._SEEN.clear()
+        F.forget_cut()
+        restore()
+
+
+@case('K1623', 'A local source first (8, Q-0370): the bound of the look counts what can BE a package (a zip, a folder), not every file of the launcher folder — a Downloads of 752 entries (112 PDF, 118 zips and folders) is not « trop plein » and the package is seen wherever its name sorts — and a zip that holds several regions of one cycle yields the France one first, whatever the order of its members', 'K', static=True,
+      tags=('procedure-readers', 'eaip-local'), rule='Relay, 11 Dec 2026 (Q-0370, the user: « lf*.pdf, eaip_26_nov_2026.zip »): the Downloads of the user holds 752 entries, the look kept the first 400 by name and said the folder was full, though only 118 of them (zips and folders) can be a package; the PDFs lf_amdt_*.pdf lay past the bound and no reader takes them. And `_pick` took the first of two bases of the same cycle and date (RUN before FRANCE among the members): the atlas of the France disc was then not found. Invented names, a bound patched small: no real count, no real name')
+def k1623(c):
+    import importlib
+    import tempfile
+    import zipfile
+    from pathlib import Path
+    S, P, RJ, calls, restore = _eaipl_modules()
+    F = importlib.import_module('eaip_fr_package')
+    bound = F.MAX_ENTRIES
+    try:
+        F.MAX_ENTRIES = 3
+        with tempfile.TemporaryDirectory() as td:
+            dl = Path(td) / 'Downloads'
+            dl.mkdir()
+            package = _eaipl_package(dl, 'zip')                         # « eAIP 2026-11-26 (1).zip »
+            for n in ('lf_amdt_a.pdf', 'lf_amdt_b.pdf', 'lf_amdt_c.pdf', 'AA1.fms', 'AA2.txt'):      # five files that cannot be a package, more than the bound, sorting before AND after it
+                (dl / n).write_text('x')
+            F._SEEN.clear()
+            F.forget_cut()
+            got = F.candidates([str(dl)])
+            c.eq([[g['name'] for g in got], F.crowded()], [[package.name], []], 'files that cannot be a package are not counted: the package is seen and nothing is said (no « trop plein » for a folder of 6 entries of which 1 is a zip)', what='shaped')
+            for n in ('Zulu1', 'Zulu2', 'Zulu3', 'Zulu4'):               # four FOLDERS: those can hold a package, so the bound applies to them
+                (dl / n).mkdir()
+            F._SEEN.clear()
+            F.forget_cut()
+            F.candidates([str(dl)])
+            c.eq(F.crowded(), [{'folder': 'Downloads', 'n': 3}], 'five zips and folders, more than the bound: the cut is still said', what='folders count')
+            # the look kept while the top does not change is not undone by a file that cannot be a package (a download that ends in .pdf)
+            for n in ('Zulu1', 'Zulu2', 'Zulu3', 'Zulu4'):
+                (dl / n).rmdir()
+            F._SEEN.clear()
+            F.candidates([str(dl)])
+            stamp = dict(F._SEEN)
+            (dl / 'new_download.pdf').write_text('x')
+            F.candidates([str(dl)])
+            c.eq(dict(F._SEEN) == stamp, True, 'a new PDF does not change the signature of the look: the packages are not looked for again', what='signature')
+            # two regions of the same cycle in one zip: the France disc first, whatever the order of the members
+            both = Path(td) / 'Both'
+            both.mkdir()
+            z = both / 'package.zip'
+            menu, page = _EAIPL_MENU, _EAIPL_PAGE
+            with zipfile.ZipFile(z, 'w') as zf:
+                for region in ('RUN', 'FRANCE'):                          # RUN first
+                    zf.writestr(f'{region}/AIRAC-2026-11-26/html/eAIP/FR-menu-fr-FR.html', menu)
+                zf.writestr('Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFZK.pdf', b'%PDF-1.4 vac')
+            F._SEEN.clear()
+            pick = F._pick([str(both)], '2026-12-11')
+            c.eq(pick and pick['base'], 'FRANCE/AIRAC-2026-11-26/', 'two bases of one cycle in one zip: the France one is taken, RUN listed first or not', what='france first')
+            data = Path(td) / 'data'
+            data.mkdir()
+            F._SEEN.clear()
+            took = F.take(str(data), [str(both)], '2026-12-11')
+            c.eq(took and took['vac'], 1, 'and the atlas of the disc is then found (RUN has none)', what='atlas')
     finally:
         F.MAX_ENTRIES = bound
         F._SEEN.clear()

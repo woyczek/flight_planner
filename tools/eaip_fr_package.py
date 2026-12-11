@@ -14,6 +14,7 @@ PDF_MAX, and TOTAL_MAX for all that one taking copies, pages included); in a fol
 import json
 import os
 import re
+import stat
 import threading
 import zipfile
 import zlib
@@ -51,6 +52,7 @@ MAX_CHARTS = 200                    # charts of one aerodrome copied by take_cha
 DONE_NAME = 'package-charts.json'   # in data/local/eaip/ (beside the cycle folders, never in them): what one complete take_charts copied from which package (Sécurisation's remark: no re-read when all is there)
 DONE_MAX = 2 * 1024 * 1024
 DEPTH = 3
+SCAN_MAX = 20000                    # names of one folder of the launcher looked at to find those that can be a package (the rest is said cut, as the bound is)
 
 
 class _FolderSource:
@@ -118,6 +120,15 @@ class _ZipSource:
 
     def names(self, rel_dir):
         return sorted(n[len(rel_dir):] for n in self.members if n.startswith(rel_dir) and '/' not in n[len(rel_dir):])[:MAX_VAC]
+
+
+def _shape(folder, name):
+    """The lstat of an entry of a launcher folder that CAN BE a package (a folder, or a file named « *.zip »), else None: a PDF, a flight plan, a link are not counted against MAX_ENTRIES (Q-0370: a Downloads of 752 entries holds 118 of them)."""
+    try:
+        st = os.lstat(os.path.join(folder, name))
+    except OSError:
+        return None
+    return st if stat.S_ISDIR(st.st_mode) or (stat.S_ISREG(st.st_mode) and name.lower().endswith('.zip')) else None
 
 
 def _linked(p):
@@ -193,16 +204,12 @@ def candidates(dirs):
             names = sorted(LISTDIR(folder), key=SORT)
         except OSError:
             continue
-        if len(names) > MAX_ENTRIES:
+        shaped = [(n, st) for n, st in ((n, _shape(folder, n)) for n in names[:SCAN_MAX]) if st]      # only what can be a package is counted against the bound (a PDF beside it is not looked at, nor does it change the signature)
+        if len(names) > SCAN_MAX or len(shaped) > MAX_ENTRIES:
             cut.append(_label(folder))
-            names = names[:MAX_ENTRIES]
-        tops.append((folder, names))
-        for n in names:
-            try:
-                st = os.lstat(os.path.join(folder, n))
-                sign.append((folder, n, st.st_mtime_ns, st.st_size))
-            except OSError:
-                sign.append((folder, n, 0, 0))
+        shaped = shaped[:MAX_ENTRIES]
+        tops.append((folder, [n for n, _st in shaped]))
+        sign.extend((folder, n, st.st_mtime_ns, st.st_size) for n, st in shaped)
     key = tuple(sign)
     if key in _SEEN:
         found, below = _SEEN[key]
@@ -258,9 +265,10 @@ def _write(path, body):
 
 
 def _pick(dirs, calendar):
-    """The package taken: the most recent one in force (cycle ≤ `calendar`, never a future cycle); None without one."""
+    """The package taken: the most recent one in force (cycle ≤ `calendar`, never a future cycle); None without one. Of several bases of one cycle in one package (a disc holds FRANCE, RUN, PAC-N…) the France one
+    comes first, whatever the order of the members: it is the one that carries the atlas of the VAC (`_vac_prefix`)."""
     found = [c for c in candidates(dirs) if c['cycle'] <= calendar]
-    return max(found, key=lambda c: (c['cycle'], c['mtime'])) if found else None
+    return max(found, key=lambda c: (c['cycle'], c['mtime'], _vac_prefix(c['base']) is not None)) if found else None
 
 
 def _source(pick):
