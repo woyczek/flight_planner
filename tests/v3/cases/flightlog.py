@@ -1384,6 +1384,12 @@ def g26(c):
     c.js(f"() => {{ location.hash = '#flightlog?debrief=' + encodeURIComponent({json.dumps(key)}) }}")
     c.until(f"!!document.querySelector('{_FL} [data-debrief]')", timeout=8000, what='the debriefing opened by the address')
     c.ok('debrief=' not in c.js("() => location.hash"), c.js("() => location.hash"), 'the request consumed')
+    # the link to the report opens THAT report (the hand-over `open`, modules/report openReport), not the list (the relay, 11 Dec)
+    c.tap(f'{_FL} [data-debrief] .fl-dblink')
+    c.until("location.hash.startsWith('#report')", timeout=8000, what='the report screen')
+    # a new report would carry today's date: 2026-11-20 is that report's, read from its file
+    c.until("(document.querySelector('[data-module=report] [data-path=\"metadata.date\"]')?.value || '') === '2026-11-20'", timeout=8000,
+            what='the report of 2026-11-20 is open (red before: the link is not drawn)')
     c.check_errors()
 
 
