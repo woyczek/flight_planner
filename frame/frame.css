@@ -1716,8 +1716,8 @@ html.f-land .f-notes-more {
 }
 @media (min-width: 761px) {
   html:not(.f-land) .f-notes {
-    top: calc(var(--f-head-h) + 12px);
-    right: 12px;
+    top: var(--f-nt, calc(var(--f-head-h) + 12px));
+    right: var(--f-nr, 12px);
     bottom: auto;
     left: auto;
     transform: none;
@@ -1727,7 +1727,7 @@ html.f-land .f-notes-more {
   }
   /* la Carte (seule ou en vue double) : la pile se range à gauche de la colonne des boutons ronds de la carte (.f-ov-btn : au plus 44 px + marges), à la même hauteur : elle ne les couvre jamais */
   html:not(.f-land):has(.f-overlay .f-ov-btn:not([hidden])) .f-notes {
-    right: 76px
+    right: var(--f-nr, 76px)
   }
   html:not(.f-land) .f-note span,
   html:not(.f-land) .f-note button[data-tap] {

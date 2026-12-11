@@ -17091,7 +17091,7 @@ def a504(c):
     c.ok(r['bottom'] <= (r['tab'] if r['tab'] else r['h']) + 1 and r['bottom'] - r['top'] < r['h'] * 0.45, r, 'the pile never covers the tab bar and stays under 45 % of the height of the window')
     if not phone:
         # SOG-0886 (the ergonomist): top right under the header, 12 px of margin, 360 px at most; the newest note on top, « +n » below
-        ok = abs(r['right'] - (r['w'] - 12)) <= 1 and r['right'] - r['left'] <= 361 and 11 <= r['top'] - r['head'] <= 13
+        ok = abs(r['right'] - (r['w'] - 12)) <= 1 and r['right'] - r['left'] <= 361 and 11 <= r['top'] - r['head'] <= 64   # 12 px under the header; at most under the button « Fermer le volet » of the side pane (44 px + margins), which the pile no longer covers (A581)
         c.ok(ok, r, 'on a screen the pile sits at the top right, 12 px under the header and from the right edge, 360 px wide at most')
         tops = [y for _, y in r['ns']]
         c.ok(tops == sorted(tops, reverse=True) and r['chip'] > max(tops), r['ns'], 'the newest note is on top (the order of the stack is reversed) and « +n » is below the notes')
@@ -18277,4 +18277,42 @@ def a552(c):
     c.until("[...document.querySelectorAll('.f-note')].some(n => /png/.test(n.textContent) && /svg/i.test(n.textContent) && /512/.test(n.textContent))", timeout=8000, what='an endless « <!DOCTYPE »: the refusal is said within 8 s')
     c.eq([c.count('#fAppIco img'), c.count('#fAppIco svg')], [0, 1], 'an endless « <!DOCTYPE »: refused, the tinted plane', what='endless doctype')
     c.ok(c.js('window.__long') < 3000, c.js('window.__long'), 'the longest task of the page stays under 3 s while it refuses the file (milliseconds measured by the page, a quadratic pattern made 22 s)')
+    c.check_errors()
+
+
+@case('A581', 'The pile of floating notes never covers a control the pilot touches (N206, N93): on a screen the pile looks for the free place nearest its own (lower, or further left, against the edge of a control) from the boxes of the compact controls of the page; with no control under it, it stays where the CSS puts it (SOG-0886)',
+      'A', langs4=False, designs=('standard',), screens=False, phone=False, night=False, tags=('frame',),
+      rule='N206 / N93 (Essais, 11 Dec 2026): the toast « Fond de carte indisponible » at the top right covered the undo / redo buttons of the workshop of the missions; a note must never cover a control the pilot touches — the pile avoids the controls of the page, as it already avoids the round buttons of the Map (3768247ef), by a calculation in frame/lib/notes_more.js (no write in the page)')
+def a581(c):
+    c.open('hello')
+    c.until('!!window.SogFrame', timeout=20000, what='the frame')
+    c.js("() => document.querySelectorAll('.f-pane-close').forEach(e => { e.hidden = true })")   # the button « Fermer le volet » of the side pane sits where the pile would: a control of its own, hidden for the first step
+    note = "() => { for (let i = 1; i <= 2; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }) }"
+    probe = """(() => { const b = document.getElementById('fNotes').getBoundingClientRect(), h = document.querySelector('.f-head').getBoundingClientRect(),
+      bs = [...document.querySelectorAll('[data-a581]')].map(e => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return t === e });
+      return { top: Math.round(b.top - h.bottom), right: Math.round(innerWidth - b.right), bottom: Math.round(b.bottom), h: innerHeight, free: bs, inline: document.getElementById('fNotes').getAttribute('style') || '' } })()"""
+    # no control under the pile: it stays where the CSS puts it, 12 px under the header and from the edge, nothing written inline
+    c.js(note)
+    c.until("document.querySelectorAll('#fNotes .f-note').length === 2", timeout=5000, what='the two notes')
+    r = c.js(probe)
+    c.ok(11 <= r['top'] <= 13 and r['right'] == 12 and 'f-nt' not in r['inline'], r, 'no control under it: the pile stays at the top right, 12 px under the header and from the right edge, no place written')
+    c.js("() => { document.querySelectorAll('#fNotes [data-x]').forEach(b => b.click()) }")
+    c.until("document.querySelectorAll('#fNotes .f-note').length === 0", timeout=5000, what='the notes closed')
+    # compact controls where the pile would sit (top right, under the header): two buttons side by side and one under them
+    c.js("""() => { const h = document.querySelector('.f-head').getBoundingClientRect();
+      [[innerWidth - 60, h.bottom + 20], [innerWidth - 120, h.bottom + 20], [innerWidth - 200, h.bottom + 90]].forEach(([x, y]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.a581 = ''; b.textContent = 'x';
+        b.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:44px;height:44px`; document.body.append(b) }) }""")
+    c.js(note)
+    c.until("document.querySelectorAll('#fNotes .f-note').length === 2 && !document.querySelector('#fNotes .f-note[data-fresh]')", timeout=5000, what='the two notes again, armed (a note just come lets the touches through)')
+    r = c.js(probe)
+    c.ok(all(r['free']) and r['bottom'] <= r['h'] and 'f-nt' in r['inline'], r, 'three controls where the pile would sit: none is covered (the element at the centre of each is the control itself), the pile is still inside the window, its place is the free one found')
+    c.js("() => { document.querySelectorAll('#fNotes [data-x]').forEach(b => b.click()) }")
+    c.until("document.querySelectorAll('#fNotes .f-note').length === 0", timeout=5000, what='the notes closed again')
+    c.js(note)
+    c.until("document.querySelectorAll('#fNotes .f-note').length === 2", timeout=5000, what='two notes after the controls are gone')
+    c.js("() => document.querySelectorAll('[data-a581]').forEach(e => e.remove())")
+    c.js("() => window.SogFrame.notify('Invented note 3', 'info', { key: 'inv3' })")
+    c.until("document.querySelectorAll('#fNotes .f-note').length === 3 && !document.querySelector('#fNotes .f-note[data-fresh]')", timeout=5000, what='a third note, armed')
+    r = c.js(probe)
+    c.ok(11 <= r['top'] <= 13 and 'f-nt' not in r['inline'], r, 'the controls gone, the next change of the pile puts it back where the CSS puts it (nothing stays written)')
     c.check_errors()
