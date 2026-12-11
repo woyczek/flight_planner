@@ -90,6 +90,7 @@ import {
   drawLabels as drawProcLabels,
   runwayArrows,
   drawRunways,
+  repaintRunwayNumbers,
   reserveRunways,
   wantDrawnRunways,
   routeLines
@@ -852,6 +853,8 @@ function draw() {
     natFlight: mission || pick || !S.profile?.elements?.natTracks ? null : natFlightOf(),
     overRoute: screen(pick ? (c, pl) => pick.paint(c, pl) : procs || gnd ? (c, pl) => {
       gnd?.paint(c, pl); // la couche sol (§ 10.40) sous les procédures
+      if (gnd && rwys.length) repaintRunwayNumbers(c,
+        rwys); // SOG-0388 : les numéros de piste au-dessus du sol (surlignage, attentes)
       if (procs) drawProcs(c, procs);
     } : null),
     // les pistes (vecteurs de seuil et numéros) dans la couche des terrains, priorité « terrains » de la passe de collision

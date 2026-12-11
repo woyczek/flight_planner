@@ -1105,6 +1105,32 @@ function numPlaces(ctx, w) {
     };
   });
 }
+/** Le cartouche d'un numéro de piste sur le contexte brut `raw` : blanc sur noir, liseré blanc, centré en (nx, ny), large de bw. */
+function numSign(raw, name, nx, ny, bw) {
+  raw.fillStyle = '#000000';
+  raw.fillRect(nx - bw / 2, ny - 8, bw, 16);
+  raw.lineWidth = 1;
+  raw.strokeStyle = '#ffffff';
+  raw.strokeRect(nx - bw / 2 + .5, ny - 7.5, bw - 1, 15);
+  raw.fillStyle = '#ffffff';
+  raw.fillText(name, nx, ny);
+}
+/** SOG-0388 (l'utilisateur, 16/11 : « z-order des cartouches rwy sous les twy » ; l'ergonome : les surfaces, puis les traits, puis TOUS
+ *  les cartouches) : repeint, à la place prise par drawRunways (w.numAt), chaque numéro de piste au-dessus de ce que la couche sol vient
+ *  de peindre (le surlignage d'une voie, une barre d'attente). Un dessin seul : rien n'est lu ni écrit hors du canevas ; au tour muet de
+ *  la passe de collision, rien. */
+export function repaintRunwayNumbers(ctx, arrows) {
+  // le contexte muet du premier tour de la passe (aero_symbols.js) : rien (en prendre le canevas écrirait pour de bon, SOG-0626)
+  if (!arrows?.length || Object.prototype.hasOwnProperty.call(ctx, 'measureText')) return;
+  const raw = ctx.canvas?.getContext?.('2d') || ctx;
+  raw.save();
+  raw.font = `700 11px Arial,sans-serif`;
+  raw.textAlign = 'center';
+  raw.textBaseline = 'middle';
+  for (const w of arrows)
+    if (w.numAt) numSign(raw, w.name, w.numAt.nx, w.numAt.ny, w.numAt.bw);
+  raw.restore();
+}
 /** Réserve dans la passe de collision la place des numéros de piste avant les balises (l'utilisateur, 30/10 : « a minima le numéro
  *  de piste au seuil » ; une balise cachée coûte moins qu'une piste muette) : w.num = la place prise, ou false. */
 export function reserveRunways(ctx, arrows, pl) {
@@ -1164,6 +1190,7 @@ export function drawRunways(ctx, arrows, pl = null) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // le cartouche entier à la place prise (réservée d'avance par reserveRunways, sinon demandée ici à la passe de collision) ; sans placeur, derrière le seuil
+    w.numAt = null; // SOG-0388 : posé plus bas si le numéro est écrit à cette image
     if (w.num === false) continue;
     const place = w.num || (pl ? MapsRender.kit.ask(pl, {
       layer: 'points',
@@ -1177,18 +1204,18 @@ export function drawRunways(ctx, arrows, pl = null) {
       ny = place.cy;
     // le numéro de piste : blanc sur noir, comme sur le tarmac (SOG-0297 : le code couleur du terrain, pas celui du design)
     ctx.font = `700 11px Arial,sans-serif`;
-    const bw = place.bw,
+    const bw = place.bw;
+    w.numAt = {
+      nx,
+      ny,
+      bw
+    }; // SOG-0388 : la place du cartouche écrit, pour le repeindre au-dessus de la couche sol (repaintRunwayNumbers)
+    const
       // le contexte brut : le contexte thématique de la Carte remplacerait le noir pur par l'encre du design et foncerait un blanc trop proche du fond (render.js themed) ; SAUF au tour MUET de la passe de
       // collision (aero_symbols.js pass : un contexte muet, dont les écritures ne vont nulle part) : en prendre le canevas le ferait écrire pour de bon, et chaque numéro serait écrit DEUX fois, au premier tour
       // à sa place d'essai (sous le voile du mode « choisir » : un pavé grisé) et au second à sa place retenue (SOG-0626)
       raw = Object.prototype.hasOwnProperty.call(ctx, 'measureText') ? ctx : ctx.canvas?.getContext?.('2d') || ctx;
-    raw.fillStyle = '#000000';
-    raw.fillRect(nx - bw / 2, ny - 8, bw, 16);
-    raw.lineWidth = 1;
-    raw.strokeStyle = '#ffffff';
-    raw.strokeRect(nx - bw / 2 + .5, ny - 7.5, bw - 1, 15);
-    raw.fillStyle = '#ffffff';
-    raw.fillText(w.name, nx, ny);
+    numSign(raw, w.name, nx, ny, bw);
     (S.rwySigns ||= []).push({
       name: w.name,
       fs: 11,

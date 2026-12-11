@@ -697,6 +697,12 @@ written once, `frame/lib/chart_notes.js` (`chartNote`), read by Fuel's source li
   of a line or a point (`groundAt` / `groundTap`, the hit list `S.ground.hits`) highlights the element and opens its row. A runway row
   highlights its threshold vector computed from its sheet (`runwayVector`, not the vectors drawn: it does not depend on `runwayZoom`) and « see »
   frames its threshold at zoom 16 or more. On a touch screen the rows are 44 px high; a highlighted taxiway is drawn under its names.
+- **The order** (SOG-0857, then SOG-0388: the user, 16 Nov, « z-order des cartouches rwy sous les twy »; the ergonomist: the surfaces,
+  then the lines, then ALL the labels): the taxiway lines and the runway band go behind what the pass already drew (`destination-over`);
+  the highlight, the hover and the hold bars are drawn on top of them; then `repaintRunwayNumbers` (procs.js, called by draw.js right
+  after the ground) repaints every runway number at the place `drawRunways` wrote it (`w.numAt`) — no line over a runway number. A
+  drawing only: nothing read or written outside the canvas, nothing on the mute round of the collision pass. Noreg D412 (the sign of
+  « 09 » the same pixel for pixel with the ground and without it, a highlighted taxiway and a hold under it).
   Noreg D112 (layer by zoom and by AeroDB), D113 (panel), D114 (cost), D115 (runway rows).
 - **Where the ground comes from** (SOG-0135, 9 Nov): the file is read **with the procedures** of the aerodrome (AeroDB, after `fetchProcedures`;
   « Read the procedures » in Fuel), never by a button of the Map. The panel of an aerodrome without a file says « Read the aerodrome's
