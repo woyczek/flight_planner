@@ -16086,7 +16086,7 @@ def f427(c):
         # SOG-0916 b: the durable line gives the frame's link « Travaux du lanceur (n) » (busy.link) when the launcher gives the list of its jobs; nothing when it does not
         link = c.js(f"[...document.querySelectorAll('{M} a[data-jobslink]')].map(a => [a.getAttribute('href'), a.textContent.trim()])")
         if running:
-            c.ok(len(link) == 1 and link[0][0] == '#settings?card=jobs' and bool(link[0][1]), link, 'the line of the level gives the link of the frame to the jobs of the launcher, after the sentence')
+            c.ok(len(link) == 1 and link[0][0] == '#settings?card=jobs' and bool(re.search(r'\d', link[0][1])), link, 'the line of the level gives the link of the frame to the jobs of the launcher, after the sentence, with its count (read before the first drawing)')
         else:
             c.ok(all(not re.search(r'\d', t) for _, t in link), link, 'a launcher that does not give its list: the link, if the first drawing has one (the list was not read yet), carries no count')
         # SOG-0916 (the ergonomist, 11 Dec): the frame's refusal note closes BY ITSELF (nobody taps its cross): it must not follow the pilot to « Suivant · Route »; the line of the level, the durable state, stays

@@ -594,16 +594,20 @@ export function launcherClient({
       });
     // SOG-0916 b : le compte des travaux pour le lien « Travaux du lanceur (n) », lu sur regen/list (au plus toutes les 3 s, sans bruit : un échec ne dit rien) ; null = pas lu, -1 = pas de liste
     let jobsN = null,
-      jobsAt = 0;
+      jobsAt = 0,
+      jobsP = null;
     async function readJobs() {
-      if (info?.lan || Date.now() - jobsAt < 3000) return;
+      if (info?.lan) return;
+      if (Date.now() - jobsAt < 3000) return jobsP; // la lecture récente (ou en cours) est rendue à qui l'attend : `busy.ready()`
       jobsAt = Date.now();
-      const res = await request('regen/list').catch(() => null),
-        b = res?.body;
-      if (!res) return;
-      if (res.status >= 400 || b?.ok !== true) return void(jobsN = -1);
-      const n = x => Array.isArray(x) ? x.length : 0;
-      jobsN = Math.min(9999, [b.place, b.side].filter(Boolean).length + n(b.reads) + n(b.queue) + n(b.locks));
+      return jobsP = (async () => {
+        const res = await request('regen/list').catch(() => null),
+          b = res?.body;
+        if (!res) return;
+        if (res.status >= 400 || b?.ok !== true) return void(jobsN = -1);
+        const n = x => Array.isArray(x) ? x.length : 0;
+        jobsN = Math.min(9999, [b.place, b.side].filter(Boolean).length + n(b.reads) + n(b.queue) + n(b.locks));
+      })();
     }
     const jobsLink = () => info?.lan || jobsN === -1 ? null : {
       label: jobsN === null ? tr(WORDS.jobsNone) : tr(WORDS.jobs, {
@@ -616,8 +620,11 @@ export function launcherClient({
         view: globalThis.FrameJobsView,
         waits: o?.waits === true
       })), // SOG-0916 b : « Le lanceur est pris : … » (la phrase ne promet « Votre demande partira… » qu'à qui relance : { waits: true })
-      link: () =>
-        jobsLink(), // « Travaux du lanceur (n) » : { label, href } ; null sans liste (appareil appairé, lanceur plus ancien que la liste)
+      link: () => (readJobs(),
+        jobsLink()
+      ), // « Travaux du lanceur (n) » : { label, href } ; null sans liste (appareil appairé, lanceur plus ancien que la liste)
+      ready: () => Promise.resolve(readJobs()).catch(
+        () => {}), // le compte lu : qui dessine la ligne durable l'attend, pour que le lien porte son nombre dès le premier dessin
       later: wait.later,
       cancel: wait.cancel,
       pending: wait.pending
