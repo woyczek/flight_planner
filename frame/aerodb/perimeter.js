@@ -149,10 +149,82 @@
       fir: hit[0]
     });
   }
+  // SOG-0914 (lot 2): the VATSIM FIR boundaries of the VATSpy Data Project (CC BY-SA 4.0), published by the build in sia/base/vatsim/airspaces.json (tools/vatspy.py). The file is read as HOSTILE: the same bounds
+  // as the build apply on reading (5 000 records, 2 000 000 vertices, finite coordinates, closed fields), ONE bad record refuses the whole file. They come AFTER the official FIR of the base, never merged with it.
+  const VATSIM_MAX = 5000,
+    VATSIM_VERTICES = 2000000,
+    SHA40 = /^[0-9a-f]{40}$/,
+    seenDocs = new WeakMap();
+  const tag = (v, n) => typeof v === 'string' && v.length >= 1 && v.length <= n;
+  /** The validated records of a published `airspaces.json` of the zone `vatsim`: { records, notice } or null (absent, of another shape, over a bound). */
+  function vatsimRecords(doc) {
+    if (!doc || typeof doc !== 'object') return null;
+    if (seenDocs.has(doc)) return seenDocs.get(doc);
+    let out = null;
+    try {
+      const n = doc.notice;
+      if (doc.schema === 2 && doc.kind === 'airspaces' && doc.zone === 'vatsim' && Array.isArray(doc.data) && doc.data.length <=
+        VATSIM_MAX && n && typeof n === 'object' && SHA40.test(n.commit) &&
+        n.licence === 'CC BY-SA 4.0' && tag(n.repository, 200) && tag(n.licenceUrl, 200)) {
+        let vertices = 0;
+        const ok = doc.data.every(r => {
+          if (!r || typeof r !== 'object' || r.type !== 'FIR' || !tag(r.id, 32) || !tag(r.name, 500) || !(r.code === null || tag(r
+              .code, 12)))
+            return false;
+          if (!Array.isArray(r.prefixes) || r.prefixes.length > 32 || !r.prefixes.every(p => tag(p, 32)) || !Array.isArray(r.icaos) ||
+            r.icaos.length > 32 || !r.icaos.every(p => tag(p, 12))) return false;
+          if (!Array.isArray(r.rings) || !r.rings.every(ring => Array.isArray(ring) && ring.length >= 4 && ring.every(q => {
+              vertices++;
+              return Array.isArray(q) && finite(q[0]) && finite(q[1]) && Math.abs(q[0]) <= 90 && Math.abs(q[1]) <= 180;
+            }))) return false;
+          return vertices <= VATSIM_VERTICES;
+        });
+        if (ok) out = Object.freeze({
+          records: doc.data,
+          notice: Object.freeze({
+            commit: n.commit,
+            licence: n.licence,
+            licenceUrl: n.licenceUrl,
+            repository: n.repository
+          })
+        });
+      }
+    } catch {
+      out = null;
+    }
+    seenDocs.set(doc, out);
+    return out;
+  }
+  /** The FIR of a call sign among the validated records, by the callsign prefix of the file: the stem (the call sign without `_CTR` / `_FSS`) as a prefix, else the longest prefix that the stem continues with `_`
+   *  (« EDGG_N »), else the 4 letters as the code of a FIR. Never a guess: two records at the same step are `several`. → { fir } | { reason: 'none' | 'several' }. */
+  function vatsimMatch(records, callsign) {
+    const cs = clean(callsign).replace(/_(?:CTR|FSS)$/, ''),
+      code = centreCode(callsign);
+    const pick = list => list.length === 1 ? {
+      fir: list[0]
+    } : list.length ? {
+      reason: 'several'
+    } : null;
+    const exact = pick(records.filter(r => r.prefixes.some(p => clean(p) === cs)));
+    if (exact) return exact;
+    let best = 0;
+    for (const r of records)
+      for (const p of r.prefixes) {
+        const q = clean(p);
+        if (q.length >= 2 && cs.startsWith(q + '_') && q.length > best) best = q.length;
+      }
+    if (best) {
+      const found = pick(records.filter(r => r.prefixes.some(p => clean(p).length === best && cs.startsWith(clean(p) + '_'))));
+      if (found) return found;
+    }
+    return (code && pick(records.filter(r => r.code === code || r.icaos.includes(code)))) || {
+      reason: 'none'
+    };
+  }
   /** The two functions bound to a service of aerodb (`aerodb.perimeter()` gives them; `api` is the service: aerodromes(q), airspaces(q)).
    *  perimeterOf(icao) → { ok: true, icao, ctr, tma, why } | { ok: false, reason: 'icao' | 'unknown' }: `ctr` / `tma` = { family, parts: [record…] } (the records as published, sorted by name, numbers read as numbers; to be read, never modified) or null,
    *  `why.ctr` / `why.tma` = 'none' | 'ambiguous' when null. The parts of a family are looked for by widening the box of those found (0.5° a round, 4 rounds at most) until none is added. Frozen.
-   *  firOfCentre('LFFF_CTR') → { ok: true, code, fir } | { ok: false, code, reason: 'not-a-centre' | 'none' | 'several' }; France only (LF…): the other countries are lot 2.
+   *  firOfCentre('LFFF_CTR') → { ok: true, code, fir } | { ok: false, code, reason: 'not-a-centre' | 'none' | 'several' }: the official FIR of the base first (France: LF…); failing that, the VATSIM FIR of the file `sia/base/vatsim/airspaces.json` by callsign prefix (SOG-0914): { ok: true, code, fir, origin: 'vatsim', licence, licenceUrl, source, commit }, never a merge of geometries.
    *  limitRead(text, top) → { ft, rel, unl, ok } and limitsOf(record) → { lo, up }: the vertical limits in feet (see above), for the frame, which does not load the Map's reader. */
   function bind(api) {
     async function perimeterOf(icao) {
@@ -204,26 +276,60 @@
         why: Object.freeze(why)
       });
     }
-    async function firOfCentre(callsign) {
-      const code = centreCode(callsign);
-      if (!code || !code.startsWith('LF')) return Object.freeze({
+    /** The FIR of a VATSIM centre when the base holds none (SOG-0914): { ok: true, code, fir, origin: 'vatsim', licence, licenceUrl, source, commit } | null | { ok: false, code, reason: 'several' }. */
+    async function vatsimFirOf(callsign, code) {
+      const set = vatsimRecords(typeof api.vatsimFirs === 'function' ? await Promise.resolve(api.vatsimFirs()).catch(() => null) :
+        null);
+      if (!set) return null;
+      const m = vatsimMatch(set.records, callsign);
+      if (m.fir) return Object.freeze({
+        ok: true,
+        code,
+        fir: m.fir,
+        origin: 'vatsim',
+        licence: set.notice.licence,
+        licenceUrl: set.notice.licenceUrl,
+        source: set.notice.repository,
+        commit: set.notice.commit
+      });
+      return m.reason === 'several' ? Object.freeze({
         ok: false,
         code,
-        reason: code ? 'none' : 'not-a-centre'
+        reason: 'several'
+      }) : null;
+    }
+    async function firOfCentre(callsign) {
+      const code = centreCode(callsign);
+      if (!code) return Object.freeze({
+        ok: false,
+        code: null,
+        reason: 'not-a-centre'
       });
-      // mainland France: the airspaces of the box of the FIR of type FIR (the zones around it are opened by the service, once)
-      const r = firOf(await api.airspaces({
-        bbox: [-6, 41, 10, 52],
-        types: ['FIR']
-      }), callsign);
-      return Object.freeze(r.fir ? {
-        ok: true,
-        code: r.code,
-        fir: r.fir
+      // the official FIR of the base first (mainland France: the airspaces of the box of the FIR of type FIR, the zones around it are opened by the service, once)
+      let official = null;
+      if (code.startsWith('LF')) {
+        const r = firOf(await api.airspaces({
+          bbox: [-6, 41, 10, 52],
+          types: ['FIR']
+        }), callsign);
+        if (r.fir) return Object.freeze({
+          ok: true,
+          code: r.code,
+          fir: r.fir
+        });
+        official = r;
+      }
+      // then, and only then, the VATSIM boundaries by callsign prefix: another origin, never a merge of geometries
+      const v = await vatsimFirOf(callsign, code);
+      if (v) return v;
+      return Object.freeze(official ? {
+        ok: false,
+        code: official.code,
+        reason: official.reason
       } : {
         ok: false,
-        code: r.code,
-        reason: r.reason
+        code,
+        reason: 'none'
       });
     }
     return Object.freeze({
@@ -242,6 +348,8 @@
     firOf,
     limitRead,
     limitsOf,
+    vatsimRecords,
+    vatsimMatch,
     bind
   });
 })();
