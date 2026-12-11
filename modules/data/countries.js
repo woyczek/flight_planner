@@ -184,6 +184,7 @@ export const cwInit = () => ({
   sel: new Set(), // les pays choisis sur la carte (select.js) : Maj + clic, rectangle ; vidée après le geste
   rect: null, // le rectangle de sélection en cours (select.js)
   grp: null,
+  rowsOpen: new Set(), // SOG-0918 : les lignes d'État dépliées dans un paquet ouvert (l'identifiant de la zone)
   home: false, // « Recentrer sur ma couverture » touché : la carte montre la couverture même si un groupe est ouvert (rouvrir un groupe le cadre de nouveau)
   view: null, // le zoom et le déplacement de la carte : { box, key } (mapview.js), null : le cadre de départ
   older: new Map(), // SOG-0735 (2) : zone → { phase: 'reading' | 'ready', stale } : les sortes de la zone lues à un cycle plus ancien (aerodb.staleOf), lues à l'ouverture de sa fiche
@@ -214,8 +215,11 @@ function packList() {
   if (!Array.isArray(d?.packs) || !Array.isArray(d.zones)) return [];
   return d.packs.filter(p => p.kind === 'region' && !p.empty && p.zones.length).map(p => ({
     pack: p,
-    state: M.packState(p, d.zones, d.cov.ids)
-  })).filter(x => x.state.known.length);
+    state: M.packState(p, d.zones, d.cov.ids),
+    rows: M.packRows(p, d.zones, d.cov.ids, sourcesIndex())
+  })).filter(x => x.rows
+    .length
+  ); // SOG-0918 : un paquet sans zone publiée mais dont les États ont un lecteur officiel y est (le constat : « en Europe, je ne les vois pas »)
 }
 /** La fiche ouverte voit-elle l'avancement d'un travail en place de son bouton ? */
 /** Un identifiant de pays sûr (le lanceur et le dépôt de données sont des entrées non fiables). */
@@ -451,6 +455,50 @@ function gesturesHtml(pack, state) {
   const g = [packAddHtml(pack, state), packUpdateHtml(pack, state)].filter(Boolean);
   return g.length ? `<p class="d-gup">${g.join(' ')}</p>` : '';
 }
+/** Ce que dit l'en-tête d'un paquet : ses pays (comme avant) ; avec des lecteurs officiels, « · 1 pays défini · 7 lecteurs officiels » (SOG-0918 : les pays définis ET les États qui ont un lecteur). */
+function groupCount(pack, state, rows) {
+  const nr = rows.filter(r => r.reader).length;
+  if (!nr) return count(state.known.every(offCountry) ? 'zone' : 'country', state.known.length);
+  const nd = pack.zones.filter(z => S.d.cov.ids.includes(z)).length,
+    one = (n, k) => tt(TX.cw[`${k}${n === 1 ? 'One' : 'Many'}`], {
+      n
+    });
+  // à zéro, l'en-tête ne dit que les lecteurs : « aucun pays défini » est déjà la ligne d'état du paquet (SOG-0918, l'ergonome, 11 déc.)
+  return nd ? `· ${one(nd, 'def')} · ${one(nr, 'readers')}` : `· ${one(nr, 'readers')}`;
+}
+/** La ligne d'un État du paquet : la ligne EST le pli (nom · éditeur · comment le lecteur est nourri, à droite l'état ou « pas dans vos pays ») ; dépliée : le texte de l'alimentation et, pour un État dont la suite a la base, le lien vers sa fiche (SOG-0918). */
+function rowHtml(r) {
+  const z = r.zone,
+    t = r.defined ? tone(z) : 'muted',
+    open = S.cw.rowsOpen.has(z),
+    rd = r.reader,
+    feed = rd?.feed && TX.cw.feed[rd.feed] ? tt(TX.cw.feed[rd.feed]) : '',
+    line = [rd?.publisher, feed].filter(Boolean).map(x => esc(x)).join(' · '),
+    word = r.defined ? `<b aria-hidden="true">${t === 'ok' && redoOf(z) ? '○' : M.own(SIGN_OF, t) || ''}</b> ${esc(tileWord(z, t))}` : esc(tt(TX.cw.rowOutside)),
+    text = rd ? [rd.feed && TX.cw.feedText[rd.feed] ? tt(TX.cw.feedText[rd.feed]) : '', rd.back ? tt(TX.cw.feedBack) : '', tt(TX.cw
+      .feedAtlas)].filter(Boolean).join(' ') : '',
+    id = `d-gr-${z}`;
+  return `<li class="d-gr" data-zone="${esc(z)}" data-hz="${esc(z)}" data-tone="${esc(t)}"${t === 'ok' && redoOf(z) ? ` data-redo="${redoOf(z)}"` : ''}${S.cw.hover === z ? ' data-hover' : ''}${S.cw.sheet === z ? ' aria-current="true"' : ''}><button type="button" class="d-grs" data-act="row-toggle" data-zone="${esc(z)}" aria-expanded="${open}" aria-controls="${id}"><i class="d-chev" aria-hidden="true"></i><span class="d-gcn"><b>${esc(nameOf(z))}</b>${line ? ` · ${line}` : ''}</span> <span class="d-gw">${word}${S.cw.proc?.zones?.[z] ? ` <span class="d-gproc" data-has-proc><i class="d-sw" data-hatch aria-hidden="true"></i>${esc(tt(TX.d2.procShort))}</span>` : ''}</span></button><div class="d-grb" id="${id}"${open ? '' : ' hidden'}>${text ? `<p>${esc(text)}</p>` : ''}${r.known ? `<p><button type="button" class="d-link" data-act="open-country" data-zone="${esc(z)}" data-hz="${esc(z)}">${esc(tt(TX.cw.rowSheet, { c: nameOf(z) }))}</button></p>` : ''}</div></li>`;
+}
+/** Les lignes d'un paquet ouvert, puis UNE porte « Ajouter ou retirer des pays » (le geste du bloc des paquets, plus bas), pas une par État. */
+function rowsHtml(rows) {
+  return `<ul class="d-grl">${rows.map(rowHtml).join('')}</ul><p class="d-gdoor"><button type="button" class="d-link" data-act="packs-open">${esc(tt(TX.cw.door))}</button></p>`;
+}
+/** Plie ou déplie la ligne d'un État dans un paquet ouvert. */
+export function toggleStateRow(zone) {
+  if (!ZONE_ID.test(zone || '')) return;
+  const o = S.cw.rowsOpen;
+  if (!o.delete(zone)) o.add(zone);
+  renderBuild();
+}
+/** La porte « Ajouter ou retirer des pays » : ouvre le bloc des paquets (replié d'origine) et le montre. */
+export function openPacksDoor() {
+  S.packsOpen = true;
+  renderBuild();
+  S.body?.querySelector('[data-packs-fold]')?.scrollIntoView?.({
+    block: 'nearest'
+  });
+}
 /** Les paquets : une ligne par paquet (nom, état résumé, chevron), un seul ouvert ; ouvert, ses pays (nom et état en mot, chacun ouvre sa fiche) puis le « Mettre à jour » du paquet. '' sans paquet. */
 function groupsHtml() {
   const packs = packList();
@@ -468,17 +516,15 @@ function groupsHtml() {
     items = ordered.map(({
       pack,
       state,
+      rows,
       tl
     }) => {
       const open = S.cw.grp === pack.id,
         name = pack.names[li()] || pack.names[0];
-      return `<li class="d-gp" data-group-id="${esc(pack.id)}" data-zones="${esc(state.known.filter(z => ZONE_ID.test(z)).join(','))}" data-open="${open}"${tl.inCov ? '' : ' data-nocov'}><button type="button" class="d-gh" data-act="grp-toggle" data-gid="${esc(pack.id)}" aria-expanded="${open}" aria-controls="d-gb-${esc(pack.id)}"><span class="d-gname"><span class="d-gtitle"><b>${esc(name)}</b> <span class="f-muted d-gcount">${esc(count(state.known.every(offCountry) ? 'zone' : 'country', state.known.length))}</span></span> <span class="d-gsum" data-group-sum>${groupSummaryHtml(tl)}</span></span><i class="d-chev" aria-hidden="true"></i></button>${open ? `<div class="d-gb" id="d-gb-${esc(pack.id)}" data-group-body>${gesturesHtml(pack, state)}
-        <ul class="d-gc">${state.known.map(z => {
-          const t = tone(z);
-          return `<li><button type="button" class="d-gcb" data-act="open-country" data-zone="${esc(z)}" data-hz="${esc(z)}" data-tone="${esc(t)}"${t === 'ok' && redoOf(z) ? ` data-redo="${redoOf(z)}"` : ''}${S.cw.hover === z ? ' data-hover' : ''}${S.cw.sheet === z ? ' aria-current="true"' : ''}><span class="d-gcn">${esc(nameOf(z))}</span> <span class="d-gw"><b aria-hidden="true">${t === 'ok' && redoOf(z) ? '○' : M.own(SIGN_OF, t) || ''}</b> ${esc(tileWord(z, t))}${S.cw.proc?.zones?.[z] ? ` <span class="d-gproc" data-has-proc><i class="d-sw" data-hatch aria-hidden="true"></i>${esc(tt(TX.d2.procShort))}</span>` : ''}</span></button></li>`;
-        }).join('')}</ul>${opAreaHtml('base', 'group')}</div>` : ''}</li>`;
+      return `<li class="d-gp" data-group-id="${esc(pack.id)}" data-zones="${esc(state.known.filter(z => ZONE_ID.test(z)).join(','))}" data-open="${open}"${tl.inCov ? '' : ' data-nocov'}><button type="button" class="d-gh" data-act="grp-toggle" data-gid="${esc(pack.id)}" aria-expanded="${open}" aria-controls="d-gb-${esc(pack.id)}"><span class="d-gname"><span class="d-gtitle"><b>${esc(name)}</b> <span class="f-muted d-gcount">${esc(groupCount(pack, state, rows))}</span></span> <span class="d-gsum" data-group-sum>${groupSummaryHtml(tl)}</span></span><i class="d-chev" aria-hidden="true"></i></button>${open ? `<div class="d-gb" id="d-gb-${esc(pack.id)}" data-group-body>${gesturesHtml(pack, state)}
+        ${rowsHtml(rows)}${opAreaHtml('base', 'group')}</div>` : ''}</li>`;
     });
-  return `<section class="d-groups" data-cw-groups><h3 class="d-sh">${esc(tt(TX.cw.groupsTitle))} (${packs.length}) <small>${esc(tt(TX.d2.groupsHelp, { n: count('country', new Set(packs.flatMap(x => x.state.known)).size) }))}</small></h3><ul class="d-gl">${items.join('')}</ul></section>`;
+  return `<section class="d-groups" data-cw-groups><h3 class="d-sh">${esc(tt(TX.cw.groupsTitle))} (${packs.length}) <small>${esc(tt(TX.d2.groupsHelp, { n: count('country', new Set(packs.flatMap(x => x.rows.map(r => r.zone))).size) }))}</small></h3><ul class="d-gl">${items.join('')}</ul></section>`;
 }
 /** L'échec de la dernière prise d'une source de ce pays : celui que la page vient de voir (base/fetch), à défaut celui du journal du lanceur ; null sans (SOG-0368). */
 function failOf(zone, sid) {
@@ -1959,6 +2005,24 @@ export const CW_STYLE = `
 [data-module="data"] .d-gcb[data-tone=busy]{--d-c:var(--sog-accent)}
 [data-module="data"] .d-gcb[data-hover]{background:var(--d-acc-bg)}
 [data-module="data"] .d-gcb[aria-current=true]{outline:3px solid var(--sog-fg);outline-offset:-1px}
+[data-module="data"] .d-grl{list-style:none;margin:6px 0 0;padding:0;border-top:1px solid var(--sog-border)}
+[data-module="data"] .d-gr{border-bottom:1px solid var(--sog-border)}
+[data-module="data"] .d-grs{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 2px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+[data-module="data"] .d-grs .d-chev{flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 4px 0 2px;transition:transform .15s}
+[data-module="data"] .d-grs[aria-expanded=true] .d-chev{transform:rotate(45deg)}
+[data-module="data"] .d-grs .d-gcn{flex:1 1 auto;min-width:0;font-weight:400}
+[data-module="data"] .d-grs .d-gcn b{font-weight:600}
+[data-module="data"] .d-grs .d-gw{flex:none;margin-left:auto;text-align:right;white-space:nowrap}
+[data-module="data"] .d-gr[data-tone=muted] .d-gcn{color:var(--sog-muted)}
+[data-module="data"] .d-gr[data-tone=ok] .d-gw{color:var(--sog-ok)}
+[data-module="data"] .d-gr[data-tone=warn] .d-gw{color:var(--sog-warn)}
+[data-module="data"] .d-gr[data-tone=err] .d-gw{color:var(--sog-err)}
+[data-module="data"] .d-gr[data-tone=busy] .d-gw{color:var(--sog-accent)}
+[data-module="data"] .d-gr[data-hover]{background:var(--d-acc-bg)}
+[data-module="data"] .d-gr[aria-current=true]{outline:3px solid var(--sog-fg);outline-offset:-1px}
+[data-module="data"] .d-grb{padding:0 2px 6px 26px;font-size:.87em;color:var(--sog-muted)}
+[data-module="data"] .d-grb p{margin:0 0 6px}
+[data-module="data"] .d-gdoor{margin:8px 0 2px}
 [data-module="data"] .d-gcn{font-weight:600;font-size:.93em;line-height:1.2;overflow-wrap:anywhere}
 [data-module="data"] .d-gw{display:block;font-size:.8em;line-height:1.25;color:var(--sog-muted);white-space:normal}
 [data-module="data"] .d-gproc{white-space:nowrap}

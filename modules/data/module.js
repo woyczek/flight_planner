@@ -102,6 +102,8 @@ import {
   removeCountry,
   toggleDone,
   toggleGroup,
+  toggleStateRow,
+  openPacksDoor,
   toggleLegend
 } from './countries.js';
 import {
@@ -377,6 +379,9 @@ function onClick(e) {
     return toggleDone(); // le pli « Déjà faits » : son état est retenu (le toggle natif suit)
   const gt = e.target.closest?.('[data-act="grp-toggle"]');
   if (gt) return toggleGroup(gt.dataset.gid);
+  const rt = e.target.closest?.('[data-act="row-toggle"]'); // la ligne d'un État dans un paquet ouvert (SOG-0918)
+  if (rt) return toggleStateRow(rt.dataset.zone);
+  if (e.target.closest?.('[data-act="packs-open"]')) return openPacksDoor(); // « Ajouter ou retirer des pays » : le bloc des paquets
   if (e.target.closest?.('[data-act="sheet-close"]')) return closeSheet();
   if (e.target.closest?.('[data-act="world-toggle"]')) return mapWorld();
   if (e.target.closest?.('[data-act="map-home"]')) return mapHome();

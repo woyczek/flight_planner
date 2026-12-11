@@ -1069,6 +1069,8 @@ function redrawPanel(box) {
     sel = a ? a.dataset.act === 'sheet-close' ? `[data-sheet] ${a.classList.contains('d-x') ? '.d-x' : '.d-back'}[data-act="sheet-close"]` : a.dataset.act === 'grp-toggle' ? q('data-gid', a
       .dataset.gid) + '[data-act="grp-toggle"]' : a.dataset.act === 'open-country' && a.closest('[data-cw-groups]') ? '[data-cw-groups] ' +
     q('data-zone', a.dataset.zone) + '[data-act="open-country"]' :
+    a.dataset.act === 'row-toggle' ? '[data-cw-groups] ' + q('data-zone', a.dataset.zone) + '[data-act="row-toggle"]' : a.dataset.act ===
+    'packs-open' ? '[data-act="packs-open"]' :
     a.dataset.act === 'world-toggle' ? '[data-act="world-toggle"]' :
     a.dataset.certify !== undefined ? '[data-certify]' : a.dataset.xplanePath !== undefined ? '[data-xplane-path]' : /^xplane-(save|clear)$/
     .test(a.dataset.act || '') ? `[data-xplane] [data-act="${a.dataset.act}"]` : a.dataset

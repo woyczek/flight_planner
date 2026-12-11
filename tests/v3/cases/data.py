@@ -2304,6 +2304,16 @@ def _all_open(c):
     c.js("() => document.querySelectorAll('details.f-group').forEach(g => { g.open = true })")
 
 
+def _row_open(c, zone, group=None):
+    """SOG-0918: a State of an open pack is a LINE (the fold); its sheet is reached by the link inside the fold: unfold the line, then take the link."""
+    g = f'[data-group-id={group}] ' if group else ''
+    line = f'{g}[data-group-body] .d-gr[data-zone={zone}]'
+    if c.attr(f'{line} .d-grs', 'aria-expanded') != 'true':
+        c.tap(f'{line} .d-grs')
+    c.until(f"!!document.querySelector('{line} [data-act=open-country]')", timeout=6000, what=f'the link to the sheet of {zone} in its line')
+    c.tap(f'{line} [data-act=open-country]')
+
+
 def _tap_certify(c):
     """Taps the box « Je certifie… »: it lives in the fold « Ma couverture » (SOG-0262, lot C), folded after every opening or reload, so the fold is opened first."""
     c.js("document.querySelectorAll('details[data-my-coverage]').forEach(d => { d.open = true })")
@@ -7008,7 +7018,7 @@ def l88(c):
     c.eq(c.js("(document.activeElement.dataset || {}).zone + '|' + document.activeElement.tagName.toLowerCase()"), 'fr|path', 'the focus returns to the country that opened it', what='focus back')
     # a country outside the coverage opens a sheet too: it says so; Germany has a source with no reader
     c.tap('[data-group-id=ouest] [data-act=grp-toggle]')
-    c.tap('[data-group-body] [data-zone=de]')
+    _row_open(c, 'de')
     c.until("!!document.querySelector('[data-sheet=de] [data-sheet-noreader]')", timeout=10000, what='the sheet of Germany')
     c.eq([c.count('[data-sheet] [data-sheet-out]'), c.count('[data-sheet] [data-tick]'), c.count('[data-sheet] [data-sheet-update], [data-sheet] [data-hand]')], [1, 0, 0], 'outside the coverage: it says so, no tick, no gesture', what='outside')
     c.key('Escape')
@@ -8558,16 +8568,17 @@ def l102(c):
     c.ok(c.js("document.querySelectorAll('[data-group-id] [data-sum-tone]').length > 5"), 'coloured', 'its summary is coloured by state: « 2 à jour · 1 sans état »')
     c.tap('[data-group-id=europe-south] [data-act=grp-toggle]')
     c.until("document.querySelector('[data-group-id=europe-south]').dataset.open === 'true'", timeout=4000, what='the pack opens')
-    c.eq(cols('.d-gc'), 3 if c.width >= 640 else 2, 'its countries are tiles: three columns (two on a phone)', what='tile columns')
+    c.eq(c.js("(() => { const l = [...document.querySelectorAll('[data-group-id=europe-south] .d-gr .d-grs')]; return [document.querySelectorAll('[data-group-id=europe-south] .d-gc').length, l.length > 0, l.every(b => b.getBoundingClientRect().height >= 44)] })()"), [0, True, True],
+         'its countries are LINES (SOG-0918: one per State, the line being the fold), 44 px high at least: no tiles any more', what='lines')
     op, gl = rect('[data-group-id=europe-south]'), rect('.d-gl')
     c.ok(op['w'] >= gl['w'] - 2 and c.js("getComputedStyle(document.querySelector('[data-group-id=europe-south]')).borderTopWidth") == '2px', (op, gl), 'the open group is a blue-framed panel on the full width')
     c.eq(c.js("getComputedStyle(document.querySelector('[data-group-id=europe-south]')).borderTopColor === getComputedStyle(document.querySelector('[data-wmap] path[data-grp]')).stroke"), True, 'blue = the accent, as the border on the map', what='blue')
     t0 = c.js("(b => [getComputedStyle(b).borderLeftWidth, b.textContent.replace(/\\s+/g, ' ').trim()])(document.querySelector('[data-group-body] [data-zone=pt]'))")
-    c.ok(t0[0] == '6px', t0, 'a tile has its state edge')
-    c.ok(norm(_trow('waitingShort', lang, after='  zst: {')) in norm(t0[1]), t0, 'and its state in words: Portugal waits for a file, the tile says the step in short (SOG-0370)')
+    c.ok(t0[0] == '0px', t0, 'a line has no tile edge (SOG-0918): its state is the word on the right')
+    c.ok(norm(_trow('waitingShort', lang, after='  zst: {')) in norm(t0[1]), t0, 'and its state in words: Portugal waits for a file, the line says the step in short (SOG-0370)')
     c.ok(c.count('[data-group-body] [data-has-proc]') >= 1 and D2('procShort') in norm(c.text('[data-group-body] [data-has-proc]')), 'proc', 'with the « proc. » badge where the country has procedures')
     # ---- 6. the sheet of Portugal: a card, sticky at the right (full screen on a phone)
-    c.tap('[data-group-body] [data-zone=pt]')
+    _row_open(c, 'pt')
     c.until("!!document.querySelector('[data-sheet=pt] [data-sheet-source]')", timeout=10000, what='the sheet of Portugal')
     c.until("!document.querySelector('[data-sheet=pt] [data-inventory-state=loading]')", timeout=8000, what='the view of Portugal is read')
     c.wait(400)
@@ -8591,10 +8602,14 @@ def l102(c):
     if wide:
         c.ok(sh['l'] > mp['r'] and c.js("getComputedStyle(document.querySelector('[data-sheet]')).position") == 'sticky', sh, 'the sheet is a card at the RIGHT, sticky')
         y0 = c.js("window.scrollY")
-        c.js("document.querySelector('[data-group-body]').scrollIntoView({ block: 'start', behavior: 'instant' }); window.scrollBy(0, 300)")   # down the groups: the sticky card lives as long as the two-column part of the page (the folds under « Publier » are full width)
+        c.js("document.querySelector('[data-group-body]').scrollIntoView({ block: 'start', behavior: 'instant' })")
+        y0 = c.js("window.scrollY")
+        c.js("window.scrollBy(0, 300)")   # down the groups: the sticky card lives as long as the two-column part of the page (the folds under « Publier » are full width)
         c.wait(250)
         sh2 = rect('[data-sheet]')
-        c.ok(c.js("window.scrollY") > y0 + 300 and 0 <= sh2['t'] < 80, (y0, sh2), 'scrolling down the page, the sheet stays on screen (sticky)')
+        # SOG-0918: the lines are shorter than the tiles were, the page may end before 300 px more: then the bottom of the page is reached
+        moved = c.js("window.scrollY") >= y0 + 300 or c.js("window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2")
+        c.ok(moved and 0 <= sh2['t'] < 80, (y0, sh2), 'scrolling down the page, the sheet stays on screen (sticky)')
     else:
         c.eq(c.js("getComputedStyle(document.querySelector('[data-sheet]')).position"), 'fixed', 'a phone: the sheet is full screen', what='phone sheet')
         c.ok(sh['w'] >= c.js('window.innerWidth') - 1, sh, 'and covers the width')
@@ -8904,7 +8919,7 @@ def l111(c):
     _l102_open(c, world_tweak=stale_pt)
     c.tap('[data-group-id=europe-south] [data-act=grp-toggle]')
     c.until("document.querySelector('[data-group-id=europe-south]').dataset.open === 'true'", timeout=4000, what='the group opens')
-    c.tap('[data-group-body] [data-zone=pt]')
+    _row_open(c, 'pt')
     c.until("!!document.querySelector('[data-sheet=pt] [data-sheet-source]')", timeout=10000, what='the sheet of Portugal')
     c.until("!document.querySelector('[data-sheet=pt] [data-inventory-state=loading]')", timeout=8000, what='the view of Portugal is read')
     c.wait(300)
@@ -9256,7 +9271,7 @@ def l112(c):
     c.eq(c.js("document.documentElement.dataset.tone || ''"), c.tone, 'the page is in the tone of the run (night at 1280 and 390 in French; the other languages are day runs, the contrast is measured all the same)', what='tone')
     c.ok(c.tone == 'night' or c.lang != 'fr', c.tone, 'the French runs are night runs')
     c.tap('[data-group-id=europe-south] [data-act=grp-toggle]')
-    c.tap('[data-group-body] [data-zone=pt]')
+    _row_open(c, 'pt')
     c.until("!!document.querySelector('[data-sheet=pt] [data-sheet-source]')", timeout=10000, what='the sheet of Portugal')
     c.until("!document.querySelector('[data-sheet=pt] [data-inventory-state=loading]')", timeout=8000, what='the view of Portugal is read')
     c.wait(300)
@@ -9467,7 +9482,7 @@ def l115(c):
         c.wait(400)
         if c.js("document.querySelector('[data-group-id=europe-south]').dataset.open") != 'true':
             c.tap('[data-group-id=europe-south] [data-act=grp-toggle]')
-        c.tap('[data-group-body] [data-zone=pt]')
+        _row_open(c, 'pt')
         c.until("!!document.querySelector('[data-sheet=pt] [data-sheet-source]')", timeout=10000, what='the sheet of Portugal')
         c.wait(300)
         body = c.js("document.querySelector('[data-body]').getBoundingClientRect().width")
@@ -9845,7 +9860,7 @@ def l132(c):
     N = lambda k: _trow(k, lang, after='  now: {')
     _l102_open(c, wrap=_l132_wrap)
     c.tap('[data-group-id=europe-south] [data-act=grp-toggle]')
-    c.tap('[data-group-body] [data-zone=pt]')
+    _row_open(c, 'pt')
     c.until("!!document.querySelector('[data-sheet=pt] [data-sheet-source]')", timeout=10000, what='the sheet of Portugal')
     c.wait(800)
     head = c.js("(e => e ? [e.dataset.now, e.textContent.replace(/\\s+/g, ' ').trim()] : null)(document.querySelector('[data-sheet=pt] [data-sheet-now]'))")
@@ -9954,7 +9969,7 @@ def l137(c):
         w['zs']['pt']['download'] = {'done': True, 'cycle': '2026-10-29', 'at': '2026-11-11T17:03:00Z', 'sources': {'navpt': {'present': True, 'at': '2026-11-11T17:03:00Z'}, 'openaip': {'present': True, 'at': '2026-11-11T17:03:00Z'}}}
     _l102_open(c, wrap=_l135_wrap, world_tweak=world)
     c.tap('[data-group-id=europe-south] [data-act=grp-toggle]')
-    c.tap('[data-group-body] [data-zone=pt]')
+    _row_open(c, 'pt')
     c.until("!!document.querySelector('[data-sheet=pt] [data-sheet-source=navpt]')", timeout=10000, what='the sheet of Portugal')
     c.until("!document.querySelector('[data-sheet=pt] [data-inventory-state=loading]') && !!document.querySelector('[data-sheet=pt] [data-sheet-source=navpt] [data-regime-line]')", timeout=10000, what='the view of the country is read')
     c.wait(500)
@@ -10100,7 +10115,7 @@ def l141(c):
     N = lambda k: _trow(k, lang, after='  now: {')
     _l102_open(c, wrap=_l141_wrap, world_tweak=_l141_world)
     c.tap('[data-group-id=europe-south] [data-act=grp-toggle]')
-    c.tap('[data-group-body] [data-zone=pt]')
+    _row_open(c, 'pt')
     c.until("!!document.querySelector('[data-sheet=pt] [data-sheet-source=navpt] [data-file-state]') && !document.querySelector('[data-sheet=pt] [data-inventory-state]')", timeout=12000, what='the sheet of Portugal with its inventory, the view of the country read')
     c.wait(500)
     sh = lambda sel: norm(c.text(f'[data-sheet=pt] {sel}'))
@@ -10145,7 +10160,7 @@ def l142(c):
         cfg['nat'] = {'state': valid}
     _l102_open(c, tweak=tweak, cover_more=('nat',), world_tweak=lambda w: w['zs'].pop('nat', None))   # the launcher says nothing of the zone
     c.tap('[data-group-id=oceans] [data-act=grp-toggle]')
-    c.tap('[data-group-body] [data-zone=nat]')
+    _row_open(c, 'nat')
     c.until("!!document.querySelector('[data-sheet=nat] [data-sheet-source=nat] [data-off-age]')", timeout=12000, what='the sheet of the zone with its NAT source')
     c.until("!!document.querySelector('[data-sheet=nat] [data-off-age]') && !/…|\\.\\.\\./.test(document.querySelector('[data-sheet=nat] [data-off-age]').textContent)", timeout=8000, what='the NAT validity is read')
     sh = lambda sel: norm(c.text(f'[data-sheet=nat] {sel}'))
@@ -10192,7 +10207,7 @@ def l143(c):
                                      'pages': {'read': 29, 'of': 31, 'missing': ['x.html']}, 'stopped': 'HTTP\u202e 429 Too Many Requests'}]}, 120, zones=('is',))
     _l102_open(c, wrap=_l143_wrap, cover_more=('is',), extra_verbs=('base/last',), last_results=lambda a: {'ok': True, 'results': {'base/fetch': entry}})
     c.tap('[data-group-id=europe-north] [data-act=grp-toggle]')
-    c.tap('[data-group-body] [data-zone=is]')
+    _row_open(c, 'is')
     c.until("!!document.querySelector('[data-sheet=is] [data-sheet-source=avians] [data-source-failed]')", timeout=15000, what='the card of Avians says what failed')
     c.until("!document.querySelector('[data-sheet=is] [data-inventory-state]')", timeout=10000, what='the view of Iceland is read')
     c.wait(300)
@@ -10303,7 +10318,7 @@ def _l145_open(c, zstate, deposit=False, failed=False, dl_state='done', built='2
     last = {'ok': True, 'results': ({'base/fetch': entry} if failed else {})}
     st = _l102_open(c, wrap=wrap, cover_more=('is',), extra_verbs=('base/last',), last_results=lambda a: last, world_tweak=world)
     c.tap('[data-group-id=europe-north] [data-act=grp-toggle]')
-    c.tap('[data-group-body] [data-zone=is]')
+    _row_open(c, 'is')
     c.until("!!document.querySelector('[data-sheet=is] [data-sheet-source=avians]') && !document.querySelector('[data-sheet=is] [data-inventory-state]')", timeout=15000, what='the sheet of Iceland, the view read')
     c.wait(500)
     return st
@@ -10402,7 +10417,7 @@ def l148(c):
     lang = c.lang
     _l102_open(c, wrap=_l144_wrap)
     c.tap('[data-group-id=europe-west] [data-act=grp-toggle]')
-    c.tap('[data-group-body] [data-zone=fr]')
+    _row_open(c, 'fr')
     c.until("!!document.querySelector('[data-sheet=fr] [data-sheet-source=openaip] .d-cells1 li[data-ok]')", timeout=15000, what='the sheet of France, the view read')
     c.wait(400)
     ages = c.js("['dircam', 'openaip'].map(i => (e => e ? [e.dataset.ok, e.textContent.replace(/\\s+/g, ' ').trim()] : null)(document.querySelector(`[data-sheet=fr] [data-sheet-source=${i}] .d-cells1 li`)))")
@@ -12086,7 +12101,7 @@ def l179(c):
         if reload:
             fresh()
         group()
-        c.tap('[data-group-body] [data-zone=be]')
+        _row_open(c, 'be')
         c.until(f"!!document.querySelector('{src}')", timeout=15000, what='the sheet of Belgium with the source AIM Belgique')
         c.until(f"!!document.querySelector('{tick}') && !document.querySelector('{sheet} [data-inventory-state=loading]')", timeout=12000, what='the line of the source')
         c.wait(250)
@@ -12171,7 +12186,7 @@ def l179(c):
     box['set'] = {'inForce': in_force(), 'next': None}
     fresh()
     group()
-    c.tap('[data-group-body] [data-zone=be]')
+    _row_open(c, 'be')
     c.until(f"!!document.querySelector('{tick}')", timeout=15000, what='the line of the source')
     c.wait(300)
     say = BE['current'].format(dep=txt(d(-2)), cycle=_name(cur), amd=txt(d(-9)))
@@ -12270,7 +12285,7 @@ def l179(c):
     _tap_certify(c)
     c.until_doc('cache/data/personal.json', lambda x: bool(x and x.get('certified') is True), what='the certification written')
     group()
-    c.tap('[data-group-body] [data-zone=be]')
+    _row_open(c, 'be')
     c.until(f"!!document.querySelector('{btn}')", timeout=15000, what='the sheet of Belgium again')
     c.until(f"document.querySelector('{now}')?.dataset.now === 'update'", timeout=15000, what='the state of the country says « Mettre à jour » now')
     c.eq([c.js(f"document.querySelector('{upd}').disabled"), tickline in lines_of()], [False, False], 'the box ticked: « Mettre à jour ce pays » is live, and the line that asked for the box is gone', what='update live')
@@ -12391,7 +12406,7 @@ def l181(c):
         if not c.js(shown):
             c.tap(f'[data-group-id={grp}] [data-act=grp-toggle]')
         c.until(shown, timeout=8000, what=f'the group with {zone} is open')
-        c.tap(f'[data-group-id={grp}] [data-group-body] [data-zone={zone}]')
+        _row_open(c, zone, grp)
         c.until(f"!!document.querySelector('[data-sheet={zone}] [data-sheet-state]')", timeout=15000, what=f'the sheet of {zone}')
         c.wait(250)
 
@@ -12516,7 +12531,7 @@ def l182(c):
     # ---- 2. a pack that holds France is OPEN (the Mediterranean one): the sheet says that one
     c.tap('[data-group-id=mediterranean] [data-act=grp-toggle]')
     c.until("(e => !!e && e.offsetParent !== null)(document.querySelector('[data-group-id=mediterranean] [data-group-body] [data-zone=fr]'))", timeout=8000, what='the Mediterranean pack is open')
-    c.tap('[data-group-id=mediterranean] [data-group-body] [data-zone=fr]')
+    _row_open(c, 'fr', 'mediterranean')
     c.until("!!document.querySelector('[data-sheet=fr] [data-sheet-sub]')", timeout=15000, what='the sheet of France from the open pack')
     c.ok(head().startswith(norm(sub('mediterranean'))), head(), 'the open pack holds France: the sheet says that pack')
     if c.width in (390, 1280):
@@ -16759,7 +16774,7 @@ def _l242_open(c, failed=True, hand_seen=False):
     last = {'ok': True, 'results': ({'base/fetch': entry} if failed else {})}
     st = _l102_open(c, wrap=wrap, extra_verbs=('base/last',), last_results=lambda a: last, world_tweak=world)
     c.tap('[data-group-id=europe-north] [data-act=grp-toggle]')
-    c.tap('[data-group-body] [data-zone=fi]')
+    _row_open(c, 'fi')
     c.until("!!document.querySelector('[data-sheet=fi] [data-sheet-source=lfv]') && !document.querySelector('[data-sheet=fi] [data-inventory-state]')", timeout=15000, what='the sheet of Finland, the view read')
     c.wait(500)
     return st
@@ -18017,7 +18032,7 @@ def l281(c):
 @case('L290', 'Données: the end of « Construire » for Procédures says, in ONE warning, that no VAC was put (`noVac` of proc/build, SOG-0909 (ii)): « Aucune VAC posée : atlas du cycle absent de ce poste. », floating and written under « Dernière opération » in the four languages; absent: nothing', 'L', tags=('data',),
       designs=('standard',), screens=False, night=False,
       rule='SOG-0909 (the ergonomist, 10 Dec 2026): « la construction ÉCRIT dans son résultat « Aucune VAC posée : atlas du cycle absent de ce poste. » En avertissement, sous « Dernière opération » »; `noVac: { <State>: { cycle, aerodromes } }`, one sentence whatever the number of States')
-def l290(c):
+def l1301(c):
     _proc_build_end(c, lambda cy: {'noVac': {'LF': {'cycle': cy, 'aerodromes': 12}, 'LG': {'cycle': cy, 'aerodromes': 3}, 'ZZ<': {'cycle': cy, 'aerodromes': 1}, 'LH': {'cycle': 'not a date', 'aerodromes': 2}}})
     want = {'fr': 'Aucune VAC posée : atlas du cycle absent de ce poste.', 'en': 'No VAC put: the atlas of the cycle is absent from this workstation.',
             'de': 'Keine VAC gesetzt: Atlas des Zyklus auf diesem Arbeitsplatz nicht vorhanden.', 'es': 'Ninguna VAC puesta: atlas del ciclo ausente de este puesto.'}[c.lang]
@@ -18745,3 +18760,95 @@ def k1639(c):
       rule='SOG-0914 (the ergonomist, 11 Dec 2026): the warning tone is read by day AND by night')
 def k1640(c):
     _vatsim_none(c)
+
+
+_L290_RECTS = {'no': [5, 58, 30, 71], 'se': [11, 55, 24, 69], 'dk': [8, 54, 13, 58], 'fi': [20, 60, 31, 70], 'ee': [23, 57, 28, 60], 'lv': [21, 56, 28, 58], 'de': [6, 47, 15, 55]}
+_L290_NAMES = {'no': ['Norvège', 'Norway', 'Norwegen', 'Noruega'], 'se': ['Suède', 'Sweden', 'Schweden', 'Suecia'], 'dk': ['Danemark', 'Denmark', 'Dänemark', 'Dinamarca'],
+               'fi': ['Finlande', 'Finland', 'Finnland', 'Finlandia'], 'ee': ['Estonie', 'Estonia', 'Estland', 'Estonia'], 'lv': ['Lettonie', 'Latvia', 'Lettland', 'Letonia'],
+               'de': ['Allemagne', 'Germany', 'Deutschland', 'Alemania']}
+# the profiles the case invents (the index of the sources is intercepted: what the screen says comes from IT, never from a table of the page): the way in of each State, the publisher
+_L290_INDEX = {'schema': 1, 'sources': [
+    {'id': 'avinor', 'zone': 'no', 'publisher': 'Avinor', 'country': 'Norway', 'intake': ['fetch'], 'hand': 'none', 'personal': False},
+    {'id': 'lfv', 'zone': 'se', 'publisher': 'LFV', 'country': 'Sweden', 'intake': ['deposit-package'], 'hand': 'only', 'personal': False},
+    {'id': 'naviair', 'zone': 'dk', 'publisher': 'Naviair', 'country': 'Denmark', 'intake': ['ead', 'deposit-pdf'], 'hand': 'fallback', 'personal': True},
+    {'id': 'fintraffic', 'zone': 'fi', 'publisher': 'Fintraffic ANS', 'country': 'Finland', 'intake': ['fetch', 'deposit-pdf'], 'hand': 'fallback', 'personal': False},
+    {'id': 'eans', 'zone': 'ee', 'publisher': 'EANS', 'country': 'Estonia', 'intake': ['fetch', 'deposit-package'], 'hand': 'fallback', 'personal': False},
+    {'id': 'lgs', 'zone': 'lv', 'publisher': 'Latvijas Gaisa Satiksme', 'country': 'Latvia', 'intake': ['fetch'], 'hand': 'none', 'personal': False}]}
+_L290_WORDS = {'launcher': ['lu par le lanceur', 'read by the launcher', 'vom Launcher gelesen', 'leído por el lanzador'],
+               'deposit': ['paquet à déposer', 'package to drop', 'Paket zum Ablegen', 'paquete por depositar'], 'ead': ['EAD', 'EAD', 'EAD', 'EAD']}
+_L290_OUT = ['pas dans vos pays', 'not in your countries', 'nicht in Ihren Ländern', 'no está en sus países']
+_L290_DOOR = ['Ajouter ou retirer des pays', 'Add or remove countries', 'Länder hinzufügen oder entfernen', 'Añadir o quitar países']
+
+
+@case('L1301', 'Données (SOG-0918): an open region says its countries ONE LINE EACH, the line being the fold itself — « Suède · LFV · paquet à déposer », the word read from the profile; a State with an official reader but no published data is there, grey, « pas dans vos pays »; the header counts both (defined countries, official readers); one door « Ajouter ou retirer des pays » at the end of the list',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0918 (the ergonomist, 11 Dec 2026, mockup v2 read at 390 and 1280; the user, 11 Dec: « en europe, je ne les vois pas »): a State with a reader that the base does not hold (no published zone) was absent from its region, and a region with no published zone was absent altogether; the way a reader is fed is one word of a closed list read from the profile (the intake: fetch → read by the launcher, deposit → package to drop, ead → EAD); nothing is written per State')
+def l1301(c):
+    import json
+    lang = c.lang
+    li = {'fr': 0, 'en': 1, 'de': 2, 'es': 3}[lang]
+    cfg, _ = _fixture()
+    cfg['outlines'] = {z: {'name': _L290_NAMES[z], 'box': [w, s, e, n], 'rings': [[[w, s], [e, s], [e, n], [w, n], [w, s]]]} for z, (w, s, e, n) in _L290_RECTS.items()}
+    for z in ('no', 'de'):
+        cfg['zones'].append({'id': z, 'names': _L290_NAMES[z], 'frames': [], 'published': z == 'no', 'publishedKb': 4000})
+    cfg['packs'] = {'generated': '2026-12-11', 'source': 'test', 'regions': [
+        {'id': 'nord', 'names': ['Europe du Nord', 'Northern Europe', 'Nordeuropa', 'Europa del Norte'], 'zones': ['no', 'se', 'dk', 'fi', 'zz']},
+        {'id': 'baltes', 'names': ['Pays baltes', 'Baltic States', 'Baltikum', 'Países bálticos'], 'zones': ['ee', 'lv']},
+        {'id': 'sud', 'names': ['Europe centrale', 'Central Europe', 'Mitteleuropa', 'Europa central'], 'zones': ['de', 'zz']}], 'themes': []}
+    c.context.route(re.compile(r'/frame/aerodb/sources/index\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_L290_INDEX)))
+    st = _launcher(c, [_view('done', step='Terminé', jid='jc', result={'ok': True, 'zones': {}})], verbs=_VERBS + ['base/coverage', 'base/cycle'])
+    st['status'] = _status({'no': {**_zst('up-to-date'), 'builtAt': '2026-11-01T10:00:00Z', 'publish': {'state': 'published', 'at': '2026-11-01T12:00:00Z'}}})
+    _open(c, cfg)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-cw-groups] [data-group-id=nord]')", timeout=15000, what='the region with no published zone but readers is drawn')
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    regs = c.js("() => [...document.querySelectorAll('[data-cw-groups] .d-gp[data-group-id]')].map(g => g.dataset.groupId)")
+    c.eq([r for r in regs if r in ('nord', 'baltes', 'sud')], ['nord', 'baltes', 'sud'], 'a region whose countries are all unpublished but have an official reader is drawn (it was hidden by its count of published zones)', what='regions')
+    c.tap('[data-group-id=nord] [data-act=grp-toggle]')
+    c.until("!!document.querySelector('[data-group-id=nord] [data-group-body]')", timeout=8000, what='the region opens')
+    # ---- the header counts both, then the line of the summary
+    c.eq(c.text('[data-group-id=nord] .d-gtitle').replace('\u202f', ' ').replace('\xa0', ' ').strip().split(' · ')[1:],
+         [['1 pays défini', '1 country defined', '1 Land festgelegt', '1 país definido'][li], ['4 lecteurs officiels', '4 official readers', '4 offizielle Leser', '4 lectores oficiales'][li]],
+         'the header says the defined countries and the official readers of the region', what='header')
+    # ---- one line per State that has a reader (or a base), in the order of the region, a zone with neither is not drawn
+    rows = c.js("() => [...document.querySelectorAll('[data-group-id=nord] [data-group-body] .d-gr')].map(r => [r.dataset.zone, r.querySelector('.d-gcn').textContent.replace(/\\s+/g, ' ').trim(), r.querySelector('.d-gw').textContent.replace(/\\s+/g, ' ').replace(/^[^\\p{L}]+/u, '').trim(), r.querySelector('.d-grs').getAttribute('aria-expanded')])")
+    nm = lambda z: _L290_NAMES[z][li]
+    c.eq([r[0] for r in rows], ['no', 'se', 'dk', 'fi'], 'one line per State that has a reader, in the order of the region; « zz » (no reader, no base) is not drawn', what='rows')
+    c.eq([r[1] for r in rows], [f"{nm('no')} · Avinor · {_L290_WORDS['launcher'][li]}", f"{nm('se')} · LFV · {_L290_WORDS['deposit'][li]}", f"{nm('dk')} · Naviair · {_L290_WORDS['ead'][li]}",
+                                f"{nm('fi')} · Fintraffic ANS · {_L290_WORDS['launcher'][li]}"], 'the name, the publisher and the way in (read from the profile: fetch, deposit, ead)', what='lines')
+    c.eq([r[2] for r in rows][1:], [_L290_OUT[li]] * 3, 'a State outside the countries of the user says so, on the right', what='outside')
+    c.eq([r[3] for r in rows], ['false'] * 4, 'every line is folded at first', what='folded')
+    c.eq(c.count('[data-group-id=nord] [data-act=packs-open]'), 1, 'ONE door « Ajouter ou retirer des pays » at the end of the list, not one per State', what='one door')
+    c.eq(c.text('[data-group-id=nord] [data-act=packs-open]').strip(), _L290_DOOR[li], 'the door says the words of the existing gesture', what='door words')
+    # ---- the line is the fold: a touch opens it, the text of how it is fed appears
+    c.tap('[data-group-id=nord] .d-gr[data-zone=se] .d-grs')
+    c.until("document.querySelector('[data-group-id=nord] .d-gr[data-zone=se] .d-grs').getAttribute('aria-expanded') === 'true'", timeout=6000, what='the line opens')
+    c.shot(f'L1301_nord_open_{c.width}.png')      # the capture the ergonomist reads against the mockup v2 (the region open, a line unfolded)
+    body = c.js("() => document.querySelector('[data-group-id=nord] .d-gr[data-zone=se] .d-grb').textContent.replace(/\\s+/g, ' ').trim()")
+    c.ok(len(body) > 20 and 'LFV' not in body[:0], body, 'the text of how the reader is fed is under the line')
+    c.eq(c.count('[data-group-id=nord] .d-gr[data-zone=se] [data-act=open-country]'), 0, 'a State outside the countries has no sheet to open', what='no sheet')
+    # ---- a defined State: its fold holds the link to its sheet, in place of the old tile
+    c.tap('[data-group-id=nord] .d-gr[data-zone=no] .d-grs')
+    c.until("!!document.querySelector('[data-group-id=nord] .d-gr[data-zone=no] [data-act=open-country]')", timeout=6000, what='the link to the sheet')
+    c.tap('[data-group-id=nord] .d-gr[data-zone=no] [data-act=open-country]')
+    c.until("!!document.querySelector('[data-sheet]')", timeout=8000, what='the sheet of the State opens from its line')
+    # ---- the door opens the existing fold « Ajouter ou retirer des pays par paquet »
+    c.js("() => document.querySelector('[data-sheet] [data-act=sheet-close]')?.click()")
+    c.settle()
+    c.tap('[data-group-id=nord] [data-act=packs-open]')
+    c.until("document.querySelector('[data-packs-fold]')?.open === true || document.querySelector('[data-packs-fold] details')?.open === true || document.querySelector('[data-packs-fold][open]')", timeout=6000, what='the door opens the packs fold')
+    # ---- a region of readers only, and one known State without a reader
+    door_nord = c.js("(e => { let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return [getComputedStyle(e).color, Math.round(o * 100) / 100] })(document.querySelector('[data-group-id=nord] [data-act=packs-open]'))")      # the colour and the effective opacity of the door in a region that has defined States
+    c.js("() => { document.querySelector('[data-group-id=nord] [data-act=grp-toggle]').click() }")
+    c.tap('[data-group-id=baltes] [data-act=grp-toggle]')
+    c.until("!!document.querySelector('[data-group-id=baltes] [data-group-body]')", timeout=8000, what='the baltic region opens')
+    c.eq(c.js("() => [...document.querySelectorAll('[data-group-id=baltes] .d-gr')].map(r => r.dataset.zone)"), ['ee', 'lv'], 'a region with no published zone lists its States with a reader', what='baltes')
+    head = [x for x in c.text('[data-group-id=baltes] .d-gtitle').replace(' ', ' ').replace(' ', ' ').strip().split(' · ')[1:]]
+    c.eq(head, [['2 lecteurs officiels', '2 official readers', '2 offizielle Leser', '2 lectores oficiales'][li]], 'no defined country: the head says the readers only, never « 0 pays défini » (the line of state says « aucun pays défini »)', what='head')
+    c.eq(norm(c.text('[data-group-id=baltes] [data-group-sum]')), norm(['aucun pays défini', 'no defined country', 'kein festgelegtes Land', 'ningún país definido'][li]), 'the line of state of the region says it once', what='state line')
+    c.eq(c.js("(e => { let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return [getComputedStyle(e).color, Math.round(o * 100) / 100] })(document.querySelector('[data-group-id=baltes] [data-act=packs-open]'))"), door_nord, 'the door « Ajouter ou retirer des pays » of a greyed region keeps the colour and the full opacity of a normal link (the same as in Europe du Nord): only the States and the line of state are greyed', what='door colour')
+    c.ok(c.js("(e => { let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o })(document.querySelector('[data-group-id=baltes] .d-grl')) < 1"), 'grey', 'the States of the greyed region are greyed')
+    c.shot(f'L1301_baltes_{c.width}.png')
+    c.tap('[data-group-id=sud] [data-act=grp-toggle]')
+    c.until("!!document.querySelector('[data-group-id=sud] [data-group-body]')", timeout=8000, what='the central region opens')
+    c.eq(c.js("() => [...document.querySelectorAll('[data-group-id=sud] .d-gr')].map(r => r.dataset.zone)"), ['de'], 'a published State with no reader keeps its line (one line per State of the base), « zz » is not drawn', what='sud')

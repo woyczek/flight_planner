@@ -1510,6 +1510,38 @@ export const TX = {
     sumNoCov: ['aucun pays défini', 'no defined country', 'kein festgelegtes Land',
       'ningún país definido'
     ],
+    // SOG-0918 : la région dit ses pays définis ET ses lecteurs officiels ; une ligne par État (le pli), le mot d'alimentation vient du profil (la voie d'entrée), jamais d'une table par État
+    defOne: ['{n} pays défini', '{n} country defined', '{n} Land festgelegt', '{n} país definido'],
+    defMany: ['{n} pays définis', '{n} countries defined', '{n} Länder festgelegt', '{n} países definidos'],
+    readersOne: ['{n} lecteur officiel', '{n} official reader', '{n} offizieller Leser', '{n} lector oficial'],
+    readersMany: ['{n} lecteurs officiels', '{n} official readers', '{n} offizielle Leser', '{n} lectores oficiales'],
+    feed: {
+      launcher: ['lu par le lanceur', 'read by the launcher', 'vom Launcher gelesen', 'leído por el lanzador'],
+      deposit: ['paquet à déposer', 'package to drop', 'Paket zum Ablegen', 'paquete por depositar'],
+      ead: ['EAD', 'EAD', 'EAD', 'EAD']
+    },
+    feedText: {
+      launcher: ['Le lanceur prend l’AIP de l’éditeur à chaque cycle.', 'The launcher takes the AIP from the publisher at every cycle.',
+        'Der Launcher holt das AIP bei jedem Zyklus vom Herausgeber.', 'El lanzador toma el AIP del editor en cada ciclo.'
+      ],
+      deposit: ['L’éditeur publie le document : vous le déposez, la page le reconnaît à son contenu.',
+        'The publisher issues the document: you drop it, the page recognises it by its content.',
+        'Der Herausgeber veröffentlicht das Dokument: Sie legen es ab, die Seite erkennt es an seinem Inhalt.',
+        'El editor publica el documento: usted lo deposita, la página lo reconoce por su contenido.'
+      ],
+      ead: ['Les fichiers passent par l’EAD, avec votre accès.', 'The files come through the EAD, with your access.',
+        'Die Dateien kommen über den EAD, mit Ihrem Zugang.', 'Los archivos pasan por el EAD, con su acceso.'
+      ]
+    },
+    feedBack: ['À défaut, vous déposez le fichier.', 'Failing that, you drop the file.', 'Ersatzweise legen Sie die Datei ab.',
+      'En su defecto, usted deposita el archivo.'
+    ],
+    feedAtlas: ['Le détail des documents lus : atlas des sources.', 'The documents read, in detail: the source atlas.',
+      'Die gelesenen Dokumente im Einzelnen: der Quellenatlas.', 'Los documentos leídos, al detalle: el atlas de fuentes.'
+    ],
+    rowOutside: ['pas dans vos pays', 'not in your countries', 'nicht in Ihren Ländern', 'no está en sus países'],
+    door: ['Ajouter ou retirer des pays', 'Add or remove countries', 'Länder hinzufügen oder entfernen', 'Añadir o quitar países'],
+    rowSheet: ['Ouvrir la fiche de {c}', 'Open the sheet of {c}', 'Blatt von {c} öffnen', 'Abrir la ficha de {c}'],
     sumUnread: ['{m} parmi vos pays définis, état non lu', '{m} in your defined countries, state not read',
       '{m} in Ihren festgelegten Ländern, Zustand nicht gelesen',
       '{m} en sus países definidos, estado sin leer'

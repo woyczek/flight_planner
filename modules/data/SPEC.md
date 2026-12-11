@@ -92,8 +92,8 @@ sticky card on the right; under that width the sheet is full screen (« ← Reto
    computed here; the three ticks put by the tool alone — downloaded · built · published — with the date or the reason in words), each leading
    to the sheet of its country; the done ones folded, those unavailable at their publisher apart and not counted.
 4. **« Paquets de pays (n) »**: the country groups (regions and themes) as a two-column grid, those with something to do first, those with no
-   defined country faded and last; one summary line each (« 12 sur 14 à jour · 2 à faire »); one group opens at a time, its countries are
-   tiles, its borders turn blue on the map and the map frames it; the group's « Mettre à jour » acts on its defined countries only.
+   defined country faded and last; one summary line each (« 12 sur 14 à jour · 2 à faire »); one group opens at a time, its States are
+   **one line each** (SOG-0918, 11 Dec 2026: « Suède · LFV · paquet à déposer »; the line IS the fold: the text of the feeding and, for a defined State, the link to its sheet; a State with an official reader but no published data is there, grey, « pas dans vos pays »; one door « Ajouter ou retirer des pays » at the end opens the packs fold), its borders turn blue on the map and the map frames it; the group's « Mettre à jour » acts on its defined countries only. A region with no defined State but with official readers is drawn too; the header counts both (« 1 pays défini · 4 lecteurs officiels »).
 5. **The sheet of a country** (right column or full screen): its state, its build date, **what it waits for** in words (no « Raison non
    reconnue »: every launcher code has its text, an unknown code is said with its code), the thread of the last operation of THIS country
    (read from `base/last`, it survives a reload: what was taken, downloaded, built, and why it stays not up to date), per source **the page to
