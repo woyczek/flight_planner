@@ -1660,6 +1660,12 @@ def a560(c):
     c.eq([x[0] for x in left if x[2] < x[1]], [], 'the hosts of a fold start at the text of its title, not left of it', what='indent')
     box = c.js("(() => { const k = document.querySelector('[data-card=\"hosts\"]').getBoundingClientRect(); return [...document.querySelectorAll('[data-card=\"hosts\"] *')].filter(e => e.getBoundingClientRect().right > k.right + 1).map(e => e.tagName + ':' + (e.textContent || '').slice(0, 30)) })()")
     c.eq(box, [], 'nothing leaves the card at any width: a long host wraps', what='overflow')
+    # the relay mark is not cut by the card: its right edge is inside the inner right edge of the card (its border excluded), 4 px at least
+    cut = c.js("""(() => { const h = document.querySelector('[data-card="hosts"]'), k = h.closest('.f-card') || h.closest('[data-adminpanel]') || h.parentElement, r = k.getBoundingClientRect(),
+        inner = r.right - (parseFloat(getComputedStyle(k).borderRightWidth) || 0);
+      return [...h.querySelectorAll('[data-relayed]')].map(m => [m.textContent.trim(), Math.round((inner - m.getBoundingClientRect().right) * 10) / 10]).filter(x => x[1] < 4) })()""")
+    c.eq(cut, [], 'the mention « passe par le lanceur » ends at least 4 px inside the card (never cut by its edge)', what='mark margin')
+    c.ok(c.count('[data-card="hosts"] [data-relayed]') > 0, '', 'the check above saw relay marks')
     tall = c.js("Math.max(...[...document.querySelectorAll('[data-host]')].map(li => li.getBoundingClientRect().height))")
     c.ok(tall < 70, tall, 'a host is one tight line (two at most when its name is long), not a 44 px touch row')
     c.eq(c.count('[data-card="hosts"] input, [data-card="hosts"] button, [data-card="hosts"] textarea'), 0, 'nothing to type or press: read only', what='controls')
