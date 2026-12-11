@@ -257,6 +257,64 @@ export function levelsArgs(computeArgs, levels, {
     first_valid: firstValid === true
   };
 }
+/** SOG-0908 b : les arguments de route/compute { action: 'parity' } (AeroDB) — les aérodromes et la date du calcul, et le niveau `fl`
+ *  (centaines de pieds) qui dit quelle coupure compte (000°/180° sous le FL195, 090°/270° au-dessus). */
+export function parityArgs(computeArgs, fl) {
+  const {
+    adep,
+    adest,
+    date
+  } = computeArgs || {};
+  return {
+    action: 'parity',
+    adep,
+    adest,
+    date,
+    fl
+  };
+}
+/** Les causes d'une parité « undecided » que le moteur peut donner (une liste fermée : toute autre valeur est oubliée). */
+const PARITY_WHY = ['near-cut', 'hemisphere-change', 'no-table', 'unknown-airport', 'no-variation'];
+/** SOG-0908 b : la parité de la route magnétique du tracé direct, demandée au moteur sans recherche de route — { ok: true, parity
+ *  ('odd' | 'even' | 'undecided'), why (PARITY_WHY ou null) } ; { ok: false, reason } sans réponse lisible (un lanceur qui ne connaît
+ *  pas l'action, un poste pris, un échec) : l'appelant cherche alors comme avant. Une entrée non fiable, lue bornée. */
+export async function parity(launcher, args, {
+  signal
+} = {}) {
+  if (typeof launcher?.job !== 'function' || !Number.isInteger(args?.fl) || args.fl < 10 || args.fl > 660) return {
+    ok: false,
+    reason: 'failed'
+  };
+  try {
+    const r = await launcher.job('regen/job', {
+        set: 'route',
+        verb: 'compute',
+        args
+      }, signal ? {
+        signal
+      } : undefined),
+      x = r?.result && typeof r.result === 'object' && !Array.isArray(r.result) ? r.result : null;
+    if (!x || x.ok !== true || !['odd', 'even', 'undecided'].includes(x.parity)) return {
+      ok: false,
+      reason: r?.status === 409 ? 'busy' : 'failed'
+    };
+    return {
+      ok: true,
+      parity: x.parity,
+      why: PARITY_WHY.includes(x.why) ? x.why : null
+    };
+  } catch {
+    return {
+      ok: false,
+      reason: 'offline'
+    };
+  }
+}
+/** SOG-0908 b : le niveau `fl` (centaines de pieds, milliers ronds) est-il de la série « odd » du moteur — 010, 030 … 190 sous le FL195,
+ *  210, 230 … 390 au-dessus, puis 410, 450, 490 (le pas de 4 000 ft au-dessus du FL410) ; « even » : l'autre série. */
+export function oddSeries(fl) {
+  return fl < 410 ? fl / 10 % 2 === 1 : (fl - 410) % 40 === 0;
+}
 /** Un appel de route/levels : le résultat BRUT ({ ok, … }), ou, sans résultat, { ok: false, reason } comme run ; null sans lanceur. */
 export async function levels(launcher, args, {
   signal,

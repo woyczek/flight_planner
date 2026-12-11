@@ -7125,6 +7125,99 @@ const AUTO_FIRST = 7;
  *  de celle de l'écran ; là, et au-dessus du FL195 (l'écran ne porte aucun tableau), les niveaux des deux parités entrent dans la
  *  MÊME demande, dans l'ordre du carburant estimé, arrêtée au premier valide (jamais un second appel) ; ailleurs, la seule parité du cap. */
 const AUTO_CUT_BAND = 15;
+/** SOG-0908 b (l'ergonome, 11/12 ; la forme d'AeroDB) : la recherche d'« Auto » pour la clé `key` — la parité de chaque tranche de
+ *  niveaux demandée au moteur (route/compute { action: 'parity' }, sans recherche de route ; une tranche sous le FL195, une au-dessus),
+ *  puis UNE recherche (route/levels, sept niveaux au plus, arrêtée au premier valide) dans la famille de la parité, `blind` d'abord
+ *  s'il en est, puis dans l'ordre du carburant estimé. Une seconde recherche, sur l'autre famille, seulement si la route trouvée
+ *  contredit la parité (« warning » du moteur) ou, parité « undecided », si la première famille (celle du niveau le moins gourmand)
+ *  n'a aucun niveau valide sans avertissement — deux recherches au plus. Sans parité lisible (un lanceur qui ne connaît pas l'action) :
+ *  la demande d'avant (`old`), une recherche. Le résultat (les niveaux jugés des recherches, dans leur ordre) posé dans S.autoLv ; un
+ *  vol changé, « Auto » retiré ou un démontage l'oublient (la clé, gone). */
+async function autoRun(s, key, launcher, ctrl, pool, old) {
+  const live = () => !gone(s) && s.autoLv?.key === key ? s.autoLv : null,
+    flOf = c => Math.round(c.h / 100),
+    ca = routeArgs('compute'),
+    search = async list => {
+        const l = live();
+        if (!l || !list.length) return null;
+        Object.assign(l, {
+          fls: list.map(flOf),
+          done: 0,
+          searches: l.searches + 1
+        });
+        refresh();
+        const raw = await RE.levels(launcher, RE.levelsArgs(ca, list.map(flOf), {
+          firstValid: true
+        }), {
+          signal: ctrl.signal,
+          // SOG-0563, SOG-0908 : le pas du travail redessine la ligne (« Vérification de la route à FL110… »)
+          onProgress: done => {
+            const m = live();
+            if (!m?.busy) return;
+            m.done = done;
+            refresh();
+          }
+        });
+        if (!live()) return null;
+        xpNoteAnswer(raw); // SOG-0545 : un point placé d'après X-Plane sert au calcul, jamais écrit
+        return RE.levelsRead(raw) || {
+          ok: false,
+          reason: 'failed'
+        };
+      },
+      clean = r => r?.ok && r.levels.some(x => x.valid && x.verdict !== 'violates' && x.semicircular !== 'warning'),
+      high = c => c.h >= 19500,
+      par = new Map();
+  for (const hi of new Set(pool.map(high))) {
+    const p = await RE.parity(launcher, RE.parityArgs(ca, flOf(pool.find(c => high(c) === hi))), {
+      signal: ctrl.signal
+    });
+    if (!live()) return;
+    par.set(hi, p);
+  }
+  let res, fls;
+  if (![...par.values()].every(p => p.ok)) {
+    res = await search(old);
+    fls = old.map(flOf);
+  } else {
+    // la famille A de chaque tranche : la parité du moteur, ou, « undecided », celle du niveau le moins gourmand de la tranche
+    const famA = new Map([...par].map(([hi, p]) => [hi, p.parity !== 'undecided' ? p.parity === 'odd' : RE.oddSeries(flOf(pool.filter(c =>
+        high(c) === hi).reduce((m, c) => +c.fuel < +m.fuel ? c : m)))])),
+      inA = c => RE.oddSeries(flOf(c)) === famA.get(high(c)),
+      undecided = [...par.values()].some(p => p.parity === 'undecided'),
+      A = pool.filter(inA).slice(0, AUTO_FIRST),
+      B = pool.filter(c => !inA(c)).slice(0, AUTO_FIRST);
+    res = await search(A);
+    fls = A.map(flOf);
+    if (!live()) return;
+    const warned = res?.ok && res.levels.some(x => x.valid && x.verdict !== 'violates' && x.semicircular === 'warning');
+    if (res?.ok && !clean(res) && (undecided || warned) && B.length) {
+      const r2 = await search(B);
+      if (!live()) return;
+      if (r2?.ok) res = {
+        ...r2,
+        levels: [...res.levels, ...r2.levels]
+      };
+      fls = [...fls, ...B.map(flOf)];
+    }
+  }
+  const l = live();
+  if (!l) return;
+  res ||= {
+    ok: false,
+    reason: 'failed'
+  };
+  Object.assign(l, {
+    busy: false,
+    ctrl: null,
+    fls,
+    // SOG-0545 : « Calculé à » de la liste par niveau ; SOG-0563 : un résultat du cache du poste garde l'heure de SON calcul
+    at: res.cache?.at || new Date().toISOString(),
+    cache: res.cache || null,
+    res
+  });
+  refresh(); // le dessin refait choisit sur la réponse
+}
 /** SOG-0529, SOG-0908 (l'ergonome, 11/12) : le niveau `blind` vérifié par le moteur de route — UN appel route/levels par clé du vol (les
  *  arguments de « Calculer » sans niveau, et l'ensemble des niveaux demandés), gardé (S.autoLv) ; le choix refait ici à chaque dessin. La
  *  demande : `blind` d'abord, puis les niveaux qui suivent la règle pour le cap vrai (FuelLevels.semiTrue), du moins au plus gourmand
@@ -7146,10 +7239,12 @@ function autoJudge(cands, blind, trackDeg) {
       })
     });
   if (typeof launcher?.job !== 'function') return unchecked('nolauncher');
+  // la demande d'avant SOG-0908 b (un lanceur sans l'action « parity ») : `blind`, puis la parité du cap vrai, les deux près de 000°/180°
+  // ou au-dessus du FL195, dans l'ordre du carburant estimé
   const semi = c => window.FuelLevels.semiTrue(c.h, trackDeg, AUTO_CUT_BAND),
-    pool = [blind, ...cands.filter(c => c.h !== blind.h && (semi(c).ok || semi(c).near))],
-    ask = pool.slice(0, AUTO_FIRST),
-    near = ask.some(c => semi(c).near);
+    old = [blind, ...cands.filter(c => c.h !== blind.h && (semi(c).ok || semi(c).near))].slice(0, AUTO_FIRST),
+    // SOG-0908 b : tous les niveaux possibles, `blind` d'abord puis dans l'ordre du carburant estimé ; la parité du moteur les trie
+    pool = [blind, ...cands.filter(c => c.h !== blind.h)];
   // la clé (Sécurisation) : sans la date tirée de l'horloge (argsKey : l'heure prévue du vol en tient lieu — sinon un appel de plus à chaque
   // minute) ni les vitesses (elles suivent le niveau) ; l'ENSEMBLE des niveaux possibles, trié : un vent au niveau posé qui change l'ordre
   // de la série ne relance rien (SOG-0908 : une seule correction)
@@ -7160,53 +7255,25 @@ function autoJudge(cands, blind, trackDeg) {
     terminal_speed_kt,
     ...base
   } = RE.levelsArgs(routeArgs('compute'), []),
-    key = JSON.stringify([argsKey(base), near, pool.map(flOf).sort((x, y) => x - y)]);
+    key = JSON.stringify([argsKey(base), pool.map(flOf).sort((x, y) => x - y)]);
   // SOG-0563 : annulée par « Calculer » pour ce vol — rien n'est relancé ni dit (un vol changé ou « Auto » touché la relancent)
   if (S.autoHeld === key && !S.autoLv) return {
     held: true
   };
   if (S.autoLv?.key !== key) {
     autoStop();
-    const s = S,
-      ctrl = new AbortController(),
-      fls = ask.map(flOf);
+    const ctrl = new AbortController();
     S.autoLv = {
       key,
       busy: true,
       ctrl,
-      fls,
+      fls: [flOf(blind)],
       done: 0,
-      all: ask,
+      all: [...new Set([...pool, ...old])],
       blind,
-      near
+      searches: 0
     };
-    RE.levels(launcher, RE.levelsArgs(routeArgs('compute'), fls, {
-      firstValid: true
-    }), {
-      signal: ctrl.signal,
-      // SOG-0563, SOG-0908 : le pas du travail redessine la ligne (« Vérification de la route à FL110… ») tant que c'est la recherche en cours
-      onProgress: done => {
-        if (gone(s) || s.autoLv?.key !== key || !s.autoLv.busy) return;
-        s.autoLv.done = done;
-        refresh();
-      }
-    }).then(raw => {
-      if (gone(s) || s.autoLv?.key !== key) return;
-      xpNoteAnswer(raw); // SOG-0545 : un point placé d'après X-Plane sert au calcul, jamais écrit
-      const res = RE.levelsRead(raw) || {
-        ok: false,
-        reason: 'failed'
-      };
-      Object.assign(s.autoLv, {
-        busy: false,
-        ctrl: null,
-        // SOG-0545 : « Calculé à » de la liste par niveau ; SOG-0563 : un résultat du cache du poste garde l'heure de SON calcul
-        at: res.cache?.at || new Date().toISOString(),
-        cache: res.cache || null,
-        res
-      });
-      refresh(); // le dessin refait choisit sur la réponse
-    });
+    autoRun(S, key, launcher, ctrl, pool, old);
   }
   const L = S.autoLv;
   if (L.busy) return {
@@ -7250,8 +7317,8 @@ function autoJudge(cands, blind, trackDeg) {
   const x = by.get(hit),
     unsure = x.verdict === 'unverifiable' || x.unverifiableCount > 0,
     b = by.get(flOf(L.blind)),
-    cause = pick.h === L.blind.h ? null : good(b) && b.semicircular === 'warning' ? 'parity' : b?.verdict === 'violates' ? 'violates' :
-    'noroute';
+    cause = pick.h === L.blind.h ? null : !b || good(b) && b.semicircular === 'warning' ? 'parity' : b.verdict === 'violates' ?
+    'violates' : 'noroute';
   return {
     pick,
     engine: true,

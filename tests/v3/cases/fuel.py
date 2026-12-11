@@ -3133,6 +3133,13 @@ def _route_launcher(c, verbs):
         elif u.path.endswith('/__setup/regen/job/cancel'):
             st.setdefault('cancels', []).append(json.loads(req.post_data or '{}'))
             body = {'ok': True}
+        elif u.path.endswith('/__setup/regen/job') and req.method != 'POST' and st['posts'] and (polled().get('args') or {}).get('action') == 'parity':
+            # SOG-0908 b: route/compute {action: 'parity'} — the case's rule (st['parity_rule']); without one, a launcher that does not know
+            # the action (its job ends without a parity)
+            rule = st.get('parity_rule')
+            jid = urllib.parse.parse_qs(u.query).get('id', ['j' + str(len(st['posts']))])[0]
+            body = {'id': jid, 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [],
+                    'result': rule(polled().get('args') or {}) if rule else {'ok': False, 'message': 'unknown action: parity'}}
         elif u.path.endswith('/__setup/regen/job') and req.method != 'POST' and st['posts'] and 'levels' in (polled().get('args') or {}):
             # SOG-0529: route/levels — the answer given by the case's rule for the levels asked (st['levels_rule'])
             asked = (polled().get('args') or {}).get('levels') or []
@@ -15943,6 +15950,88 @@ def f426(c):
     c.js(_F281_NOTES_OFF)
     c.js(f"document.querySelector('{fl}').scrollIntoView({{block: 'center'}})")
     c.shot(f'F426_{c.design}_390_{c.lang}_parity.png')
+    c.check_errors()
+
+
+def _parity(par, why=None):
+    """The engine's answer to route/compute {action: 'parity'} (AeroDB's shape, 11 Dec), invented values."""
+    return lambda a: {'ok': True, 'parity': par, 'track_mag': 357.0 if par != 'undecided' else 1.5, 'margin': 3.0 if par != 'undecided' else 1.5,
+                      'cut': '000/180', 'zone': 'LF', 'why': why}
+
+
+def _a908b(c, st):
+    """Taps « Auto » on LFRS → XQNE (053° true, the invented sheet XT15: FL090 to FL150) and waits for the line; returns
+    (the parity requests, the route/levels requests) posted after the tap."""
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'XT15'
+            r = d[1]['route']
+            r.update(arr='XQNE', text='LFRS XQNE', points=[r['points'][0], _XQNE], distanceNm=330, trackDeg=53, constraints={'XQNE': 9000})
+    c.open('fuel', docs=docs + [['aircraft/sheets/XT15.json', _T15, 'document']], airfields=True,
+           aero_extra={'aerodromes': [{'icao': 'XQNE', 'name': 'XQNE TEST', 'lat': _XQNE['lat'], 'lon': _XQNE['lon'], 'elev': 100}]})
+    wait_quote(c)
+    to_step(c, 0)
+    n0 = len(st['posts'])
+    c.tap(f'{FUEL} [data-do="levelauto"]')
+    c.until(f"(document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '').includes('(') ", timeout=15000, what='a result')
+    c.wait(2500)  # nothing more may be asked
+    args = [p.get('args') or {} for p in st['posts'][n0:]]
+    return [a for a in args if a.get('action') == 'parity'], [a for a in args if 'levels' in a]
+
+
+@case('F428', '« Auto » level, SOG-0908 b: the page asks the engine the parity first (route/compute {action: \'parity\'}, no route '
+      'search), then searches the right family only — ONE search when the parity is decided (the correction « parité lue sur la route '
+      'magnétique » when it is not the family of the level written at once); a route that contradicts it: ONE more search on the other '
+      'family, the correction said; « undecided »: the cheaper family first, the second not sent when the first has a valid level',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=True,
+      rule='SOG-0908 b (the ergonomist, 11 Dec: blind at once, the parity call behind it; decided = one search; contradicted = one more; '
+      'undecided = two at most, the cheaper first); AeroDB\'s shape of the parity action; a fake launcher that counts the calls, '
+      'invented values')
+def f428(c):
+    st = _route_launcher(c, ['route/compute', 'route/levels'])
+    W = _A908[c.lang]
+    fl = f'{FUEL} input[data-k="fl"]'
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    first_ok = lambda lv: {'ok': True, 'levels': [_lv(lv[0], True)], 'first_valid': lv[0], 'stopped': 'first-valid', 'asked': len(lv)}
+    # 1. decided « even » (053° true: the screen's own parity is odd) — ONE search, the even levels only, the correction
+    st['parity_rule'], st['levels_rule'] = _parity('even'), first_ok
+    par, got = _a908b(c, st)
+    c.ok(len(par) >= 1 and all(isinstance(a.get('fl'), int) and a.get('adep') == 'LFRS' and a.get('adest') == 'XQNE' for a in par), par,
+         'the parity asked of the engine, with the aerodromes and a level (red before: no parity call)')
+    blind = par[0]['fl']
+    c.eq(len(got), 1, 'decided: ONE route search', what='searches')
+    lv = got[0].get('levels') or []
+    c.ok(lv and all(x % 20 == 0 for x in lv) and got[0].get('first_valid') is True and len(lv) <= 7, got[0],
+         'the even family only, 7 at most, stopped at the first valid')
+    c.until(f"(v) => document.querySelector('{fl}').value === v", str(lv[0]), what='the first valid even level')
+    c.eq(_a908_main(c), norm(W['fixed'].format(a=_fl(blind), b=_fl(lv[0]), cause=W['parity'])), 'the one correction, the parity cause',
+         what='line, decided')
+    c.js(_F281_NOTES_OFF)
+    c.js(f"document.querySelector('{fl}').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F428_{c.design}_390_{c.lang}_decided.png')
+    # 2. decided « odd », but the route found contradicts it (« warning »): ONE more search on the even family, the correction
+    st['parity_rule'] = _parity('odd')
+    st['levels_rule'] = lambda lv: {'ok': True, 'levels': [dict(_lv(lv[0], True), semicircular='warning' if lv[0] % 20 else 'ok')],
+                                    'first_valid': lv[0], 'stopped': 'first-valid', 'asked': len(lv)}
+    par, got = _a908b(c, st)
+    c.eq(len(got), 2, 'a route that contradicts the parity: exactly one more search', what='searches, contradicted')
+    a1, a2 = (g.get('levels') or [] for g in got)
+    c.ok(a1 and a2 and all(x % 20 == 10 for x in a1) and all(x % 20 == 0 for x in a2), [a1, a2], 'the odd family, then the even one')
+    c.until(f"(v) => document.querySelector('{fl}').value === v", str(a2[0]), what='the even level kept')
+    c.eq(_a908_main(c), norm(W['fixed'].format(a=_fl(a1[0]), b=_fl(a2[0]), cause=W['parity'])), 'the correction when the route turns',
+         what='line, contradicted')
+    # 3. « undecided »: the cheaper family first; valid without a warning — the second search is not sent
+    st['parity_rule'], st['levels_rule'] = _parity('undecided', 'near-cut'), first_ok
+    par, got = _a908b(c, st)
+    c.eq(len(got), 1, 'undecided: the second search not sent when the first family has a valid level', what='searches, undecided')
+    lv = got[0].get('levels') or []
+    c.ok(lv and len({x % 20 for x in lv}) == 1, lv, 'one family per search')
+    c.ok(norm(W['valid']) in _a908_main(c), _a908_main(c), '« le moins gourmand à l’estimation, avec une route valide »')
+    # 4. a launcher without the parity action: the search of 11 Dec (one search, `blind` first), nothing said about it
+    st['parity_rule'] = None
+    par, got = _a908b(c, st)
+    c.eq(len(got), 1, 'a launcher without the action: one search, as before', what='searches, old launcher')
     c.check_errors()
 
 

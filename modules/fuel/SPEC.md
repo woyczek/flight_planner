@@ -262,7 +262,11 @@ dual view), else `#maps?from=fuel`; hidden while the Map is beside Fuel (`ctx.la
   engine could not check in full (verdict « non vérifiable », or `unverifiable_count` > 0) never says « avec une route valide »:
   line (a) ends « route non vérifiée en entier », and a line of its own in the warning tint (`[data-lvlwarn]`) says « Route vérifiée,
   sauf en {n} point(s) que le moteur ne sait pas contrôler : le validateur Eurocontrol peut la refuser. » ({n}: the engine's
-  `unverifiable_count`, one undecided check at one place). The level changes ONCE under the pilot's eyes: « Corrigé par le
+  `unverifiable_count`, one undecided check at one place).
+  SOG-0908 b: before searching, the page asks the engine the parity (`route/compute { action: 'parity' }`, one call per band of
+  levels, no route search) and searches that family only — one search; a route the engine says « hors règle »: one more on the
+  other family, the correction « parité lue sur la route magnétique »; `undecided`: the cheaper family first, the other only when it
+  has no valid level without a warning — two searches at most. A launcher without the action: the search above. The level changes ONCE under the pilot's eyes: « Corrigé par le
   moteur de route : FL090 → FL110 (cause) », the cause from a closed list — « pas de route valide à FL090 », « règle RAD enfreinte à
   FL090 », « parité lue sur la route magnétique » — the engine's reason in the fold; then never by itself (the request's key holds
   the SET of possible levels, so a wind at the new level that reorders the series asks nothing). No valid level: the level stays,
