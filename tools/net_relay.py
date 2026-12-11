@@ -94,16 +94,17 @@ def journal(host, status, stat, t0):
 
 def answer(r, status, ctype, deadline, host, reason=None):
     """(statut, en-têtes, corps) d'une réponse du site relayé. reason : la réponse est une ERREUR (http-<code>) : son corps est lu sous le même plafond ;
-    illisible ou coupé à l'échéance, il est vide (le statut et sa raison suffisent). Trop grand : 413 toobig sans corps ; codage refusé : 502 encoding."""
+    illisible, trop grand, dans un codage refusé ou coupé à l'échéance, il est vide et le STATUT RÉEL est gardé (un 429 en gzip tronqué reste un 429, un 404 de 13 Mio reste un 404).
+    Sur une réponse qui devait réussir : trop grand = 413 toobig sans corps ; codage refusé = 502 encoding."""
     stat, t0 = {'raw': 0, 'size': 0}, time.monotonic()
     try:
         body = read_capped(r, NET_HARD, deadline, stat)
-    except TooBig:
-        journal(host, 413, stat, t0)
-        return 413, {'X-SOG-Reason': 'toobig', 'X-SOG-Cap': str(NET_HARD)}, b''
-    except BadEncoding:
-        journal(host, 502, stat, t0)
-        return 502, {'X-SOG-Reason': 'encoding'}, b''
+    except (TooBig, BadEncoding) as e:
+        if reason is None:       # une réponse qui devait réussir : 413 (trop gros) ou 502 (codage refusé), jamais un corps coupé
+            toobig = isinstance(e, TooBig)
+            journal(host, 413 if toobig else 502, stat, t0)
+            return (413, {'X-SOG-Reason': 'toobig', 'X-SOG-Cap': str(NET_HARD)}, b'') if toobig else (502, {'X-SOG-Reason': 'encoding'}, b'')
+        body = b''               # une réponse en ERREUR garde son statut réel (un 429 de limitation n'est pas un flux cassé) : corps vide, http-<code>
     except (OSError, ValueError):
         if reason is None:
             raise
