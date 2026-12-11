@@ -10616,7 +10616,13 @@ export function unmount() {
   S = null;
 }
 const KA = [resolveRoute, wxFetch, refresh, autoStop, sendDraw, unmount, mount]; // SOG-0874 : page gardée (keep.js)
-export const suspend = () => void(S && ([KEPT, S] = [KP.suspend(S, KA), null])),
+/** SOG-0916 b : l'écran est quitté (gardé) : la demande que le cadre tenait en attente (busy.later) ne peut plus repartir (sa relance lit S, qui n'est plus là) : elle est abandonnée,
+ *  sa note part, et les lignes qui promettent « Votre demande partira… » partent avec elle : la promesse ne s'avère jamais fausse au retour. */
+const dropWaiting = s => {
+  s.ctx?.launcher?.busy?.cancel?.();
+  s.body?.querySelectorAll('[data-rwait], [data-natfail=busy]').forEach(e => e.remove());
+};
+export const suspend = () => void(S && (dropWaiting(S), [KEPT, S] = [KP.suspend(S, KA), null])),
   resume = (ctx, o) => KEPT ? ([S, KEPT] = [KEPT, null], KP.resume(S, ctx, o, KA)) : undefined;
 
 // ---------------------------------------------------------------- thème et sous-thème du vol (SOG-0202 T2, § 10.48)
