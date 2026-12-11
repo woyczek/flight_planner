@@ -331,15 +331,50 @@ def take(data, dirs, calendar, icaos=None):
                         raise ValueError('too-large')
                     _write(target, body)
                     copied += 1
-            vac = []
-            prefix = _vac_prefix(pick['base'])
-            if prefix:
-                vac = sorted({m.group(1) for m in (VAC_NAME.fullmatch(n) for n in src.names(prefix)) if m})
+            vac = _vac_icaos(src, pick)
             if vac:
-                _write(cache / proc_sia.VAC_INDEX, (json.dumps({'schema': 1, 'cycle': pick['cycle'], 'icaos': vac}) + '\n').encode('utf-8'))
+                _write_vac_index(cache, pick, vac)
     except (zipfile.BadZipFile, zlib.error, NotImplementedError, KeyError, EOFError, RuntimeError) as e:      # a damaged zip (bad deflate data), deflate64 (Windows' Explorer) or an encrypted one: said as unreadable
         raise ValueError(f'unreadable: {type(e).__name__}') from None
     return {'name': pick['name'], 'cycle': pick['cycle'], 'copied': copied, 'unchanged': unchanged, 'bytes': total, 'aerodromes': done, 'vac': len(vac)}
+
+
+def _vac_icaos(src, pick):
+    """The aerodromes whose VAC the atlas of the package's disc holds (the names of `<disc>/Atlas-VAC/PDF_AIPparSSection/VAC/AD/` only, never a file read), sorted; [] without an atlas."""
+    prefix = _vac_prefix(pick['base'])
+    return sorted({m.group(1) for m in (VAC_NAME.fullmatch(n) for n in src.names(prefix)) if m}) if prefix else []
+
+
+def _write_vac_index(cache, pick, vac):
+    """vac-index.json of the cycle cache (what `proc_sia.vac_local` reads); written only when it changes."""
+    body = (json.dumps({'schema': 1, 'cycle': pick['cycle'], 'icaos': vac}) + '\n').encode('utf-8')
+    target = cache / proc_sia.VAC_INDEX
+    try:
+        if target.is_file() and target.read_bytes() == body:
+            return
+    except OSError:
+        pass
+    _write(target, body)
+
+
+def take_vac_index(data, dirs, calendar, cycle):
+    """SOG-0909 (ii): the index of the VAC atlas ALONE, for a build that reads the cache of `cycle` (the build is without the network and `take` may never have run): the package in force (`_pick`) when its cycle is
+    `cycle` and it holds an atlas, whose aerodromes are written to vac-index.json in data/local/eaip/<cycle>/ — the names of the atlas only, nothing else copied. An atlas of ANOTHER cycle is never put under this one.
+    Returns { name, cycle, vac } or None (no package in force, another cycle, no atlas). ValueError if the package cannot be read."""
+    pick = _pick(dirs, calendar)
+    if pick is None or pick['cycle'] != cycle or not _vac_prefix(pick['base']):
+        return None
+    try:
+        with _source(pick) as src:
+            vac = _vac_icaos(src, pick)
+    except (zipfile.BadZipFile, zlib.error, NotImplementedError, KeyError, EOFError, RuntimeError) as e:
+        raise ValueError(f'unreadable: {type(e).__name__}') from None
+    if not vac:
+        return None
+    cache = Path(data) / 'local' / 'eaip' / cycle
+    cache.mkdir(parents=True, exist_ok=True)
+    _write_vac_index(cache, pick, vac)
+    return {'name': pick['name'], 'cycle': cycle, 'vac': len(vac)}
 
 
 def _signature(pick):
