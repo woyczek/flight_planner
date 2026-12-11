@@ -184,3 +184,13 @@ translation | modules/missions/planned.js | new | Événement sans titre | SOG-0
 documentation | docs/MANUEL_UTILISATEUR.md | changed | en, de, es: retranslate from the French changes since the last translation (python tools/doc_traductions.py) | SOG-0680
 documentation | docs/MANUEL_PLANIFICATEUR.md | changed | en, de, es: retranslate from the French changes since the last translation (python tools/doc_traductions.py) | SOG-0680
 documentation | docs/MANUEL_ADMINISTRATEUR.md | changed | en, de, es: retranslate from the French changes since the last translation (python tools/doc_traductions.py) | SOG-0680
+tutorial | frame/help/tutorial/prepare-flight.fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
+tutorial | frame/help/tutorial/write-report.fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
+documentation | modules/atmosphere/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
+documentation | modules/flightlog/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
+documentation | modules/missions/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
+documentation | modules/report/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
+documentation | modules/website/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
+tutorial | docs/tutorial/first_report.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
+tutorial | docs/tutorial/fuel_profile.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
+tutorial | docs/tutorial/installation.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
