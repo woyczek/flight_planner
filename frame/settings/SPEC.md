@@ -265,7 +265,7 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    Form (the ergonomist, 11 Dec 2026): each origin is a closed fold `<details>` whose summary says « origin · N hôtes » (the noun
    agreed by `plural.js`), only « Ajoutés par vous » opens at once, an empty origin says « origin · aucun » (no fold); a module is
    named by its screen name (`FrameJobsView.SCREEN`, the names the frame already says), never by its identifier; one tight
-   line per host, without « https:// » (the sentence « Tous en https. » says it), the launcher mark on the right of the same line,
+   line per host, staggered under the text of the title of its fold (a child is never left of its parent; case A560 measures it), without « https:// » (the sentence « Tous en https. » says it), the launcher mark on the right of the same line,
    a long host wraps and nothing leaves the card; the lines are not buttons, so no 44 px touch row (`hit_target`: a map, not a size).
 9a-bis. **Update the suite** (page served by a launcher, Full level; V3 § 10.34 A3, 30 Oct 2026): a panel of the Administration
    card, `[data-card="update"]` inside `[data-adminpanel="update"]`. A channel (`stable`: the latest version vX.Y.Z; `early`: the
