@@ -10102,7 +10102,12 @@ def d_atc_lines(c):
     r = c.js("""() => { const t = window.__mp.S.tipEl, d = [...t.querySelectorAll(':scope > div')];
       return { rows: d.slice(1).map(x => x.textContent.replace(/[\\s\u00a0\u202f]+/g, ' ').trim()), cut: d.filter(x => x.scrollWidth > x.clientWidth + 1).length, markup: t.querySelectorAll('img,script,a').length } }""")
     rows = r['rows']
-    c.eq(len(rows), 9, 'the title, then eight lines, then the rest counted: nine rows after the title', what=str(r))
+    # LFML has no CTR and no TMA in the base of the case (the base answers « ok, none »: D408's situation), so the bubble ends with the note of SOG-0381 « Perimeter not known to the database. »:
+    # the title, eight lines, the rest counted, then that note = ten rows after the title; the rule of the eight lines is read on the nine rows before the note
+    note = rows[-1]
+    rows = rows[:-1]
+    c.ok(note and not re.search(r'\d{3}\.\d{3}', note) and not re.fullmatch(r'\+ ?\d+ .+', note), str(r), 'the last row is the note « perimeter not known » (SOG-0381): the base has no CTR or TMA for LFML, which is an answer, not a base not ready')
+    c.eq(len(rows), 9, 'the title, then eight lines, then the rest counted: nine rows after the title (before the note)', what=str(r))
     c.ok(re.fullmatch(r'\+ ?2 .+', rows[-1]) or re.search(r'2', rows[-1]), str(rows), 'beyond eight lines: the count of the others (« + 2 autres »)')
     kinds = [re.search(r'(ATIS|DEL|GND|TWR|APP|DEP)', x).group(1) if re.search(r'(ATIS|DEL|GND|TWR|APP|DEP)', x) else '?' for x in rows[:8]]
     rank = {'ATIS': 0, 'DEL': 1, 'GND': 2, 'TWR': 3, 'APP': 4, 'DEP': 4}
@@ -10116,7 +10121,7 @@ def d_atc_lines(c):
     c.wait(900)
     c.js("() => { window.__mp.S.map.resize(); window.__mpMap.jumpTo({ center: [5.215, 43.4367], zoom: 10 }); return true }")
     c.until("() => (window.__mp.S.atcHits || []).some(h => h.icao === 'LFML')", timeout=10000, what='the chips of LFML are drawn on the wide screen')
-    _held_click(c, lambda: (lambda pt: (pt['x'], pt['y']))(c.js(chip)), "() => { const t = window.__mp.S.tipEl; return !!t && !t.hidden && /LFML/.test(t.textContent) && t.querySelectorAll(':scope > div').length === 10 }", 'the bubble on the wide screen: the title, eight lines, the rest')
+    _held_click(c, lambda: (lambda pt: (pt['x'], pt['y']))(c.js(chip)), "() => { const t = window.__mp.S.tipEl; return !!t && !t.hidden && /LFML/.test(t.textContent) && t.querySelectorAll(':scope > div').length === 11 }", 'the bubble on the wide screen: the title, eight lines, the rest, the note of the perimeter')
     c.shot('D245_{}_wide.png'.format('standard'))
 
 
