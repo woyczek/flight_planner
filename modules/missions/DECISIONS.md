@@ -412,3 +412,7 @@
     replaces « or without author » of SPEC 3, which predates the shared follow-up); (b) a number in « notes » was written
     « Infinity »: notes are text only; (c) « 2026-13-45 » passed the pattern: a date is a day of the calendar. N308 and N310 red
     before, green after.
+  - **Same day, SOG-0921**: opening one report was already possible — « Ouvrir le CR » of Mes vols writes `pilot/handoff.json`
+    `{ to: 'report', from: 'flightlog', open: <path> }` and Compte rendu reopens it (`takeHandoff`). The lines of the Suivi use the
+    same hand-over, `from: 'missions'` (the ergonomist's yes); an address `#report?…` of one report stays a follow-up. Only a path
+    of `cr/reports/` (no « .. ») becomes a link (`crPath`). N312 clicks the OLDER line and reads that report; red before.
