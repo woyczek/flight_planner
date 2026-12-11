@@ -5408,8 +5408,11 @@ def n87(c):
                      ['missions/affectations.json', json.dumps(idx)]])
     c.open('missions', wait=False, app='company')
     c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-908A\"]')", timeout=20000, what='the list')
-    # the HTML of the sheet, its identifier and its title replaced by a fixed word
-    html = lambda mid: c.js(f"document.querySelector('{M} .ms-sheet').innerHTML").replace(mid, 'MISSION').replace('Patrouille côtière', 'TITRE')
+    # the HTML of the sheet, its identifier and its title replaced by a fixed word; the empty « style="" » a capture leaves on each input
+    # of the page is dropped: Playwright's screenshot hides the caret (caret-color on every input, then removed) and this case takes the
+    # captures of X-908A only — measured on 11 Dec 2026 (a mutation observer: the attribute comes and goes with each capture, no script of
+    # the page touches it); the sheet has inputs since SOG-0897 (« Mes notes ») and SOG-0457 (« Espaces »)
+    html = lambda mid: c.js(f"document.querySelector('{M} .ms-sheet').innerHTML").replace(mid, 'MISSION').replace('Patrouille côtière', 'TITRE').replace(' style=""', '')
 
     def play(mid):
         """The sheet, the panel, the answer: three HTML captures, the notifications asked, the record."""
