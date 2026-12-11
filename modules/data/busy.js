@@ -156,9 +156,22 @@ export function busyCardHtml(panel, place = 'head') {
     }, {
       waits
     }) || '',
-    jobs = B?.link?.() || null;
+    jobs = B?.link?.() || null,
+    // en gras SEULEMENT le nom du travail (l'ergonome, 11 déc. 2026 : la phrase entière en gras crie plus fort que « Mettre à jour ») : le nom est celui que le cadre a mis dans la phrase, lu de la même vue (FrameJobsView, la même
+    // lecture que frame/lib/busy.js) ; introuvable dans la phrase, tout reste en encre courante (jamais un gras deviné)
+    V = globalThis.FrameJobsView,
+    jobName = r.id && V?.accept && V?.view ? V.view(V.accept({
+      ok: true,
+      place: {
+        ...r
+      }
+    }), {
+      t: S.ctx.t
+    }).lines[0]?.name || '' : '',
+    cut = jobName ? said.indexOf(jobName) : -1,
+    saidHtml = cut < 0 ? esc(said) : `${esc(said.slice(0, cut))}<b>${esc(jobName)}</b>${esc(said.slice(cut + jobName.length))}`;
   return `<div class="f-card d-busy" data-busy-card${fromOther ? ' data-other' : ''} data-alive="${esc(r.alive || '')}" data-job="${esc(r.id)}"${r.cancelling ? ' data-cancelling' : ''} role="status">
-    <p><b data-busy-name${waits ? ' data-busy-later' : ''}>${esc(said)}</b></p>
+    <p data-busy-name${waits ? ' data-busy-later' : ''}>${saidHtml}</p>
     ${lines.map(([l, warn]) => `<p class="${warn ? 'f-warn' : 'f-muted'}" data-busy-line>${esc(l)}</p>`).join('')}${jobs ? `
     <p class="f-muted"><a class="d-link" data-busy-jobs href="${esc(jobs.href)}">${esc(jobs.label)}</a></p>` : ''}
     ${p.total > 0 ? `<div class="d-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><i style="width:${p.pct}%"></i></div>` : ''}
