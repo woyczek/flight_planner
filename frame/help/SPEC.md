@@ -84,6 +84,25 @@ decisions: [DECISIONS.md](DECISIONS.md); how a module gets its help: [INTEGRATIO
 
 ## 5. Roadmap (`#roadmap`, `frame/help/roadmap.js`)
 
+- **The refounded roadmap (12 Dec 2026; supersedes the kanban, the strip, the overview, the folding lanes and the dragged priorities described below, which stay as history; cases A518-A521, K1668)**.
+  - **Source**: the `plan` block of `frame/help/roadmap.json`, built by `tools/roadmap_build.py` from `organisation/CAPACITES.json`: `asof`, `max_hot` (7), `blocs` (`id`, `t`, `s`, `delayed`, `note`), `fns` (`id`, `bloc`, `t`),
+    `caps` (`id` `fonction.n`, `fn`, `p` among `done | doing | announced | ask | no`, the four texts, optional `q` (the question to frame, four languages) and `need` (the source of « Sur besoin d'un pilote »)),
+    `attach` (`SOG-nnnn` → capability id). The open cards stay in `lanes` (state other than `done`); `build_help.py` checks the block.
+  - **Plan view** (default; the date « Mise à jour : 11/12/2026 » is written in the language, a group counts « 6 sur 11 », never « 6 / 11 »): ONE total « n capacités livrées sur m » (m = delivered, in progress, announced, to frame; « pas prévue » and « retirée » never count); the orange encart counts only the questions to frame and names them at touch;
+    six blocs, folded, each « n livrées sur m », « k à cadrer » (orange), « n pas prévues » apart; a function shows 7 lines at most (in progress, announced, to frame, delivered), the fold « n de plus (…) » hides the delivered first;
+    « n pas prévues » is a fold of its own. No checkbox.
+  - **Temperature**: a capability has one when it is in progress, announced or to frame, plus a delivered one that has at least one open card (the union of two rules, the ergonomist, 12 Dec; never « pas prévue » nor « retirée »), default « Tiède ». The folded line shows the word and a sign (`○ Froid`, `◐ Tiède`, `● Chaud`); a touch on the line opens ONE unfold: three buttons of 44 px
+    (the current one `aria-pressed`), the cause written under « Chaud » when it is off (8th hot: « 7 chaudes au plus : refroidissez-en une »; no floating note; a delayed bloc is heated like any other: the temperature is ITS gesture, and the launcher has no rule against it),
+    then the comment (« Commentaire : pourquoi cette température, ce qu'il faut changer », 1,000 signs, written when the field is left, WITHOUT redrawing the page) and its state « Enregistré · 12 h 57 » or « non envoyé ».
+  - **Priorités view**: « Chaudes (n) » first, open (a hot capability without a card says « aucune fiche ouverte »); then the six blocs FOLDED in the order of the plan, the same fold as the Plan (« 41 capacités · 120 fiches »), the capabilities in the plan's order inside, WITHOUT the word « Tiède »
+    (warm is the silent default here; the Plan keeps the word and the sign on the line); the cards no capability carries (« Sans capacité »); « Froides (n) » last, folded; the bugs after the cards of their capability (the only pill is « Bogue »);
+    header « n fiches ouvertes · aucune capacité chaude (7 au plus) » without a hot one, « h capacités chaudes sur 7 au plus » with; no drag and drop; a card's unfold is its amendment (the same comment block, `amend`).
+  - **Writing**: the launcher, `roadmap/priorities` (SOG-0066 route): `get` (→ `caps`, `items`), `heat { id, heat, comment? }`, `amend { id, comment }`, `set` (rank and milestone, kept for the old screen's files); `organisation/PRIORITES.json` (`sog-priorities/1`, `caps` and `items`).
+    `organisation/CAPACITES.json` is read as an untrusted input (closed list of ids, retired ones out, the blocs with `retarde`), the comment is cut of the invisible signs of `frame/lib/untrusted.js` (plus tags, variation selectors, lone surrogates),
+    the written file is measured (1 MB: `too-big`), an existing file that cannot be read is refused (`bad-file`), never replaced. Without a launcher: `device/roadmap.json` (`view`, `heat`, `amend`, each entry `unsent`).
+  - **Addresses**: `#roadmap?fiche=SOG-nnnn` opens Priorités on the card's group, its amendment opened and `data-target` on it. The Recette shows one muted line `Plan : n capacités livrées sur m` that opens `#roadmap`.
+  - **Cases**: A518 (Plan), A519 (temperatures, with the REAL launcher verb), A520 (Priorités, amendment, `?fiche=`), A521 (the line of the Recette), K1668 (the verb); A96, A97, A99, A101, A103, A114, A156, A157, A247, A248, A269 and A328, A457 retired with the screens they tested.
+
 - **Source**: `frame/help/roadmap.json`, schema `sog-roadmap/1`, kept by the ergonomics session: `note` (what is
   delivered must work, a gap is a bug; in progress, planned or later is not), `states` (`done`, `doing`, `planned`,
   `later`), `apps` (id, label, state), `lanes` (one per module or block: id, app, label, `items` of `{ state, fr, en,

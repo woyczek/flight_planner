@@ -1,14 +1,15 @@
 {
  "schema": "sog-roadmap/1",
  "version": 2,
- "updated": "2026-12-09",
+ "updated": "2026-12-11",
  "generated": {
   "tool": "tools/roadmap_build.py",
-  "organisation": "1c86d56",
-  "fiches": 867,
-  "untranslated": 319,
+  "organisation": "fb1bdcf",
+  "fiches": 918,
+  "untranslated": 370,
   "priorities": 500,
-  "capabilities_untranslated": 0
+  "capabilities_untranslated": 18,
+  "plan_untranslated": 40
  },
  "owner": "ergonomics session (Simplification interface et ergonomie)",
  "note": {
@@ -424,6 +425,27 @@
    ]
   },
   {
+   "id": "pilote-aerodb-lecteurs-eaip-enr",
+   "app": "pilote",
+   "label": {
+    "fr": "AeroDB ; lecteurs eAIP ENR",
+    "en": "AeroDB ; lecteurs eAIP ENR",
+    "de": "AeroDB ; lecteurs eAIP ENR",
+    "es": "AeroDB ; lecteurs eAIP ENR"
+   },
+   "items": [
+    {
+     "id": "SOG-0891",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Voies aériennes en mer du Nord : les lecteurs ENR manquants (Pays-Bas 3.1 et 3.3, Allemagne)",
+     "en": "Voies aériennes en mer du Nord : les lecteurs ENR manquants (Pays-Bas 3.1 et 3.3, Allemagne)",
+     "de": "Voies aériennes en mer du Nord : les lecteurs ENR manquants (Pays-Bas 3.1 et 3.3, Allemagne)",
+     "es": "Voies aériennes en mer du Nord : les lecteurs ENR manquants (Pays-Bas 3.1 et 3.3, Allemagne)"
+    }
+   ]
+  },
+  {
    "id": "pilote-aerodb-procedures-royaume-uni",
    "app": "pilote",
    "label": {
@@ -557,6 +579,15 @@
      "en": "Recette : les maquettes et captures n'arrivent pas chez l'utilisateur",
      "de": "Recette : les maquettes et captures n'arrivent pas chez l'utilisateur",
      "es": "Recette : les maquettes et captures n'arrivent pas chez l'utilisateur"
+    },
+    {
+     "id": "SOG-0878",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Signaler : un brouillon prérempli par un écran (texte, écran d'origine, terrain)",
+     "en": "Signaler : un brouillon prérempli par un écran (texte, écran d'origine, terrain)",
+     "de": "Signaler : un brouillon prérempli par un écran (texte, écran d'origine, terrain)",
+     "es": "Signaler : un brouillon prérempli par un écran (texte, écran d'origine, terrain)"
     }
    ]
   },
@@ -726,6 +757,27 @@
      "es": "Manuels : plus de « porte / portent / porter » au sens de contenir ou afficher (passe par propriétaire de manuel)",
      "rank": 485,
      "test": true
+    }
+   ]
+  },
+  {
+   "id": "pilote-analyses",
+   "app": "pilote",
+   "label": {
+    "fr": "Analyses",
+    "en": "Analyses",
+    "de": "Analyses",
+    "es": "Analyses"
+   },
+   "items": [
+    {
+     "id": "SOG-0894",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Analyses : une thématique rangée par question (un vol, moi dans le temps, mon appareil, mon équipe et la flotte)",
+     "en": "Analyses : une thématique rangée par question (un vol, moi dans le temps, mon appareil, mon équipe et la flotte)",
+     "de": "Analyses : une thématique rangée par question (un vol, moi dans le temps, mon appareil, mon équipe et la flotte)",
+     "es": "Analyses : une thématique rangée par question (un vol, moi dans le temps, mon appareil, mon équipe et la flotte)"
     }
    ]
   },
@@ -1500,6 +1552,51 @@
      "en": "Performances : Carburant est dessiné avant le devis, et le devis est calculé une fois à l'ouverture",
      "de": "Performances : Carburant est dessiné avant le devis, et le devis est calculé une fois à l'ouverture",
      "es": "Performances : Carburant est dessiné avant le devis, et le devis est calculé une fois à l'ouverture"
+    },
+    {
+     "id": "SOG-0872",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Carburant : « Compléter la fiche » mène partout sauf à la fiche quand elle n'existe pas",
+     "en": "Carburant : « Compléter la fiche » mène partout sauf à la fiche quand elle n'existe pas",
+     "de": "Carburant : « Compléter la fiche » mène partout sauf à la fiche quand elle n'existe pas",
+     "es": "Carburant : « Compléter la fiche » mène partout sauf à la fiche quand elle n'existe pas"
+    },
+    {
+     "id": "SOG-0873",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Carburant : la longueur de piste renseignée, le dégagement garde l'avertissement",
+     "en": "Carburant : la longueur de piste renseignée, le dégagement garde l'avertissement",
+     "de": "Carburant : la longueur de piste renseignée, le dégagement garde l'avertissement",
+     "es": "Carburant : la longueur de piste renseignée, le dégagement garde l'avertissement"
+    },
+    {
+     "id": "SOG-0906",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Vol en cours : la Carte et l’onglet « Départ » du Carburant ne disent pas la même chose",
+     "en": "Vol en cours : la Carte et l’onglet « Départ » du Carburant ne disent pas la même chose",
+     "de": "Vol en cours : la Carte et l’onglet « Départ » du Carburant ne disent pas la même chose",
+     "es": "Vol en cours : la Carte et l’onglet « Départ » du Carburant ne disent pas la même chose"
+    },
+    {
+     "id": "SOG-0908",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant : pas de niveau calculé par le lanceur pour un BN2T, alors que l’écran 4 en propose un très vite — et pourquoi pas en JavaScript ?",
+     "en": "Carburant : pas de niveau calculé par le lanceur pour un BN2T, alors que l’écran 4 en propose un très vite — et pourquoi pas en JavaScript ?",
+     "de": "Carburant : pas de niveau calculé par le lanceur pour un BN2T, alors que l’écran 4 en propose un très vite — et pourquoi pas en JavaScript ?",
+     "es": "Carburant : pas de niveau calculé par le lanceur pour un BN2T, alors que l’écran 4 en propose un très vite — et pourquoi pas en JavaScript ?"
+    },
+    {
+     "id": "SOG-0913",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant au téléphone en paysage : la barre « Résultat » prend plus du tiers de la hauteur",
+     "en": "Carburant au téléphone en paysage : la barre « Résultat » prend plus du tiers de la hauteur",
+     "de": "Carburant au téléphone en paysage : la barre « Résultat » prend plus du tiers de la hauteur",
+     "es": "Carburant au téléphone en paysage : la barre « Résultat » prend plus du tiers de la hauteur"
     }
    ]
   },
@@ -3518,6 +3615,42 @@
      "en": "Le panneau du vol existe dès qu'un vol est préparé : cartes, aides radio et anticipation avant le départ",
      "de": "Le panneau du vol existe dès qu'un vol est préparé : cartes, aides radio et anticipation avant le départ",
      "es": "Le panneau du vol existe dès qu'un vol est préparé : cartes, aides radio et anticipation avant le départ"
+    },
+    {
+     "id": "SOG-0903",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Cartes ouvertes depuis la Carte : les garder en cache local par le lanceur (taille plafonnée, rotation, purge)",
+     "en": "Cartes ouvertes depuis la Carte : les garder en cache local par le lanceur (taille plafonnée, rotation, purge)",
+     "de": "Cartes ouvertes depuis la Carte : les garder en cache local par le lanceur (taille plafonnée, rotation, purge)",
+     "es": "Cartes ouvertes depuis la Carte : les garder en cache local par le lanceur (taille plafonnée, rotation, purge)"
+    },
+    {
+     "id": "SOG-0904",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carte des pistes : décaler les flèches de seuil ; seuil décalé = le prolongement est un taxiway",
+     "en": "Carte des pistes : décaler les flèches de seuil ; seuil décalé = le prolongement est un taxiway",
+     "de": "Carte des pistes : décaler les flèches de seuil ; seuil décalé = le prolongement est un taxiway",
+     "es": "Carte des pistes : décaler les flèches de seuil ; seuil décalé = le prolongement est un taxiway"
+    },
+    {
+     "id": "SOG-0905",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carte : la SID de LFRN ouvre le tableau de la procédure, pas la carte dessinée",
+     "en": "Carte : la SID de LFRN ouvre le tableau de la procédure, pas la carte dessinée",
+     "de": "Carte : la SID de LFRN ouvre le tableau de la procédure, pas la carte dessinée",
+     "es": "Carte : la SID de LFRN ouvre le tableau de la procédure, pas la carte dessinée"
+    },
+    {
+     "id": "SOG-0907",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carte : le liseré blanc est revenu sur la flèche des voies à sens unique (régression de SOG-0492)",
+     "en": "Carte : le liseré blanc est revenu sur la flèche des voies à sens unique (régression de SOG-0492)",
+     "de": "Carte : le liseré blanc est revenu sur la flèche des voies à sens unique (régression de SOG-0492)",
+     "es": "Carte : le liseré blanc est revenu sur la flèche des voies à sens unique (régression de SOG-0492)"
     }
    ]
   },
@@ -4759,6 +4892,15 @@
      "de": "Report: the reading from the logs finds no flight (it compares the registration)",
      "es": "Report: the reading from the logs finds no flight (it compares the registration)",
      "rank": 87
+    },
+    {
+     "id": "SOG-0896",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Carburant mesuré : un vol couvert en partie affiche un total trop bas, sans aucun signe",
+     "en": "Carburant mesuré : un vol couvert en partie affiche un total trop bas, sans aucun signe",
+     "de": "Carburant mesuré : un vol couvert en partie affiche un total trop bas, sans aucun signe",
+     "es": "Carburant mesuré : un vol couvert en partie affiche un total trop bas, sans aucun signe"
     }
    ]
   },
@@ -4812,6 +4954,15 @@
      "de": "Farbtöne, Schrift, wiederholte Regeln als Tokens (Wahl des Nutzers)",
      "es": "Tonos, fuente, reglas repetidas a promover en tokens (elección del usuario)",
      "rank": 89
+    },
+    {
+     "id": "SOG-0890",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Après la beta 1 : un design moins sobre (Aqua ou le registre approfondi), tenu au téléphone d'abord",
+     "en": "Après la beta 1 : un design moins sobre (Aqua ou le registre approfondi), tenu au téléphone d'abord",
+     "de": "Après la beta 1 : un design moins sobre (Aqua ou le registre approfondi), tenu au téléphone d'abord",
+     "es": "Après la beta 1 : un design moins sobre (Aqua ou le registre approfondi), tenu au téléphone d'abord"
     }
    ]
   },
@@ -5007,6 +5158,15 @@
      "en": "Cas L179 instable sous charge : la cause lue dans le cas, puis la correction du cas",
      "de": "Cas L179 instable sous charge : la cause lue dans le cas, puis la correction du cas",
      "es": "Cas L179 instable sous charge : la cause lue dans le cas, puis la correction du cas"
+    },
+    {
+     "id": "SOG-0922",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Verrou des trains : run.py refuse une passe large hors départ ; pre-push sur v3",
+     "en": "Verrou des trains : run.py refuse une passe large hors départ ; pre-push sur v3",
+     "de": "Verrou des trains : run.py refuse une passe large hors départ ; pre-push sur v3",
+     "es": "Verrou des trains : run.py refuse une passe large hors départ ; pre-push sur v3"
     }
    ]
   },
@@ -5267,6 +5427,15 @@
      "de": "GFS: noch immer keine synoptische Karte; und eine sichtbare Antwort, nicht zwischen Tür und Angel",
      "es": "GFS: sigue sin haber mapa sinóptico; y una respuesta visible, no entre dos puertas",
      "rank": 103
+    },
+    {
+     "id": "SOG-0910",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Météo au téléphone : la coupe verticale réagit très mal au pincement et au défilement",
+     "en": "Météo au téléphone : la coupe verticale réagit très mal au pincement et au défilement",
+     "de": "Météo au téléphone : la coupe verticale réagit très mal au pincement et au défilement",
+     "es": "Météo au téléphone : la coupe verticale réagit très mal au pincement et au défilement"
     }
    ]
   },
@@ -5923,6 +6092,15 @@
      "en": "Routes: four rules refused by Eurocontrol (EG2720, ED2173, LD3003, LD2098) are named nowhere — they cite the departure or arrival aerodrome and concern an unknown airspace",
      "de": "Routen: vier von Eurocontrol abgelehnte Regeln (EG2720, ED2173, LD3003, LD2098) werden nirgends genannt — sie nennen den Start- oder Zielflugplatz und betreffen einen unbekannten Luftraum",
      "es": "Rutas: cuatro reglas rechazadas por Eurocontrol (EG2720, ED2173, LD3003, LD2098) no se nombran en ningún sitio — citan el aeródromo de salida o de llegada y tratan de un espacio desconocido"
+    },
+    {
+     "id": "SOG-0915",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Route LFBD → LFST refusée par la validation Eurocontrol : deux routes obligatoires du RAD (LF7319A Annex 3A, LF3787A)",
+     "en": "Route LFBD → LFST refusée par la validation Eurocontrol : deux routes obligatoires du RAD (LF7319A Annex 3A, LF3787A)",
+     "de": "Route LFBD → LFST refusée par la validation Eurocontrol : deux routes obligatoires du RAD (LF7319A Annex 3A, LF3787A)",
+     "es": "Route LFBD → LFST refusée par la validation Eurocontrol : deux routes obligatoires du RAD (LF7319A Annex 3A, LF3787A)"
     }
    ]
   },
@@ -7516,6 +7694,27 @@
    ]
   },
   {
+   "id": "compagnie-flotte",
+   "app": "compagnie",
+   "label": {
+    "fr": "Flotte",
+    "en": "Flotte",
+    "de": "Flotte",
+    "es": "Flotte"
+   },
+   "items": [
+    {
+     "id": "SOG-0881",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Flotte : les quatre statuts d'un appareil de la SPEC (le code n'a qu'un booléen)",
+     "en": "Flotte : les quatre statuts d'un appareil de la SPEC (le code n'a qu'un booléen)",
+     "de": "Flotte : les quatre statuts d'un appareil de la SPEC (le code n'a qu'un booléen)",
+     "es": "Flotte : les quatre statuts d'un appareil de la SPEC (le code n'a qu'un booléen)"
+    }
+   ]
+  },
+  {
    "id": "compagnie-flotte-carburant-carte",
    "app": "compagnie",
    "label": {
@@ -7740,6 +7939,33 @@
      "de": "Missionswerkstatt: „＋ Schublade“ öffnet ein Fenster zur Wahl der Bausteine, ein Tippen legt die Schublade an — wie im Entwurf des Nutzers",
      "es": "Taller de misiones: «＋ Cajón» abre una ventana para elegir el bloque, y un toque crea el cajón — como en la maqueta del usuario",
      "test": true
+    },
+    {
+     "id": "SOG-0897",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Missions : le suivi d'une mission en V3 (statut, notes ; « Volée le » déduit du CR)",
+     "en": "Missions : le suivi d'une mission en V3 (statut, notes ; « Volée le » déduit du CR)",
+     "de": "Missions : le suivi d'une mission en V3 (statut, notes ; « Volée le » déduit du CR)",
+     "es": "Missions : le suivi d'une mission en V3 (statut, notes ; « Volée le » déduit du CR)"
+    },
+    {
+     "id": "SOG-0919",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Suivi des missions : statut, date du vol déduite du CR, notes",
+     "en": "Suivi des missions : statut, date du vol déduite du CR, notes",
+     "de": "Suivi des missions : statut, date du vol déduite du CR, notes",
+     "es": "Suivi des missions : statut, date du vol déduite du CR, notes"
+    },
+    {
+     "id": "SOG-0921",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Ouvrir un CR précis par son adresse ; liens vers le CR et vers le débriefing depuis le suivi d’une mission",
+     "en": "Ouvrir un CR précis par son adresse ; liens vers le CR et vers le débriefing depuis le suivi d’une mission",
+     "de": "Ouvrir un CR précis par son adresse ; liens vers le CR et vers le débriefing depuis le suivi d’une mission",
+     "es": "Ouvrir un CR précis par son adresse ; liens vers le CR et vers le débriefing depuis le suivi d’une mission"
     }
    ]
   },
@@ -8261,7 +8487,7 @@
     {
      "id": "SOG-0500",
      "kind": "feature",
-     "state": "doing",
+     "state": "done",
      "fr": "Atelier de missions : écrire aussi les clés de la version 1.1 (stationnaire, atterrissage, survol, suite d'étapes, événement)",
      "en": "Mission workshop: also write the 1.1 keys (hover, landing, overflight, sequence of steps, event)",
      "de": "Missionswerkstatt: auch die Schlüssel der Version 1.1 schreiben (Schweben, Landung, Überflug, Schrittfolge, Ereignis)",
@@ -8504,8 +8730,7 @@
      "fr": "Missions : niveaux de guidage du pilote (de la prise en charge totale au « brief et messages seulement »)",
      "en": "Missions : niveaux de guidage du pilote (de la prise en charge totale au « brief et messages seulement »)",
      "de": "Missions : niveaux de guidage du pilote (de la prise en charge totale au « brief et messages seulement »)",
-     "es": "Missions : niveaux de guidage du pilote (de la prise en charge totale au « brief et messages seulement »)",
-     "test": true
+     "es": "Missions : niveaux de guidage du pilote (de la prise en charge totale au « brief et messages seulement »)"
     }
    ]
   },
@@ -9718,6 +9943,33 @@
      "en": "Lecteurs en étages : la garde (déclarations + cas I) et les lectures de sia/vfr et des cartes",
      "de": "Lecteurs en étages : la garde (déclarations + cas I) et les lectures de sia/vfr et des cartes",
      "es": "Lecteurs en étages : la garde (déclarations + cas I) et les lectures de sia/vfr et des cartes"
+    },
+    {
+     "id": "SOG-0882",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Appareils : un écran qui écrit les corrections manuelles de la base des types (aircraft_overrides)",
+     "en": "Appareils : un écran qui écrit les corrections manuelles de la base des types (aircraft_overrides)",
+     "de": "Appareils : un écran qui écrit les corrections manuelles de la base des types (aircraft_overrides)",
+     "es": "Appareils : un écran qui écrit les corrections manuelles de la base des types (aircraft_overrides)"
+    },
+    {
+     "id": "SOG-0914",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Zones VATSIM (VATSpy) dans la base publiée, source citée (CC-BY-SA 4.0)",
+     "en": "Zones VATSIM (VATSpy) dans la base publiée, source citée (CC-BY-SA 4.0)",
+     "de": "Zones VATSIM (VATSpy) dans la base publiée, source citée (CC-BY-SA 4.0)",
+     "es": "Zones VATSIM (VATSpy) dans la base publiée, source citée (CC-BY-SA 4.0)"
+    },
+    {
+     "id": "SOG-0917",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Bosnie-Herzégovine (LQ) : tout vient d’openAIP alors que l’eAIP officiel de BHANSA existe",
+     "en": "Bosnie-Herzégovine (LQ) : tout vient d’openAIP alors que l’eAIP officiel de BHANSA existe",
+     "de": "Bosnie-Herzégovine (LQ) : tout vient d’openAIP alors que l’eAIP officiel de BHANSA existe",
+     "es": "Bosnie-Herzégovine (LQ) : tout vient d’openAIP alors que l’eAIP officiel de BHANSA existe"
     }
    ]
   },
@@ -9971,6 +10223,60 @@
      "en": "Beta 1 : tableau de couverture des fonctions V2 → V3 (étape 0 de la migration)",
      "de": "Beta 1 : tableau de couverture des fonctions V2 → V3 (étape 0 de la migration)",
      "es": "Beta 1 : tableau de couverture des fonctions V2 → V3 (étape 0 de la migration)"
+    },
+    {
+     "id": "SOG-0874",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Réactivité : clics sans effet, travaux qui se marchent dessus, rafraîchissement long à chaque page",
+     "en": "Réactivité : clics sans effet, travaux qui se marchent dessus, rafraîchissement long à chaque page",
+     "de": "Réactivité : clics sans effet, travaux qui se marchent dessus, rafraîchissement long à chaque page",
+     "es": "Réactivité : clics sans effet, travaux qui se marchent dessus, rafraîchissement long à chaque page"
+    },
+    {
+     "id": "SOG-0887",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Cadre : une page non gardée ne montre jamais une vue vide (titre tout de suite, « chargement » après 300 ms)",
+     "en": "Cadre : une page non gardée ne montre jamais une vue vide (titre tout de suite, « chargement » après 300 ms)",
+     "de": "Cadre : une page non gardée ne montre jamais une vue vide (titre tout de suite, « chargement » après 300 ms)",
+     "es": "Cadre : une page non gardée ne montre jamais une vue vide (titre tout de suite, « chargement » après 300 ms)"
+    },
+    {
+     "id": "SOG-0893",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Cadre : les écrans du cadre (Recette, Réglages, Aide, Feuille de route) ne montrent jamais une vue vide",
+     "en": "Cadre : les écrans du cadre (Recette, Réglages, Aide, Feuille de route) ne montrent jamais une vue vide",
+     "de": "Cadre : les écrans du cadre (Recette, Réglages, Aide, Feuille de route) ne montrent jamais une vue vide",
+     "es": "Cadre : les écrans du cadre (Recette, Réglages, Aide, Feuille de route) ne montrent jamais une vue vide"
+    },
+    {
+     "id": "SOG-0900",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Module Carburant : « Failed to fetch dynamically imported module » (HTTP 200), passé après plusieurs relances du lanceur",
+     "en": "Module Carburant : « Failed to fetch dynamically imported module » (HTTP 200), passé après plusieurs relances du lanceur",
+     "de": "Module Carburant : « Failed to fetch dynamically imported module » (HTTP 200), passé après plusieurs relances du lanceur",
+     "es": "Module Carburant : « Failed to fetch dynamically imported module » (HTTP 200), passé après plusieurs relances du lanceur"
+    },
+    {
+     "id": "SOG-0912",
+     "kind": "bug",
+     "state": "later",
+     "fr": "V3 : « Mes appareils » devient « Mes aéronefs », « Appareils et simulateurs » devient « Aéronefs et simulateurs »",
+     "en": "V3 : « Mes appareils » devient « Mes aéronefs », « Appareils et simulateurs » devient « Aéronefs et simulateurs »",
+     "de": "V3 : « Mes appareils » devient « Mes aéronefs », « Appareils et simulateurs » devient « Aéronefs et simulateurs »",
+     "es": "V3 : « Mes appareils » devient « Mes aéronefs », « Appareils et simulateurs » devient « Aéronefs et simulateurs »"
+    },
+    {
+     "id": "SOG-0920",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Dette de traduction, de documentation et de tutoriels : un registre, une garde qui l’accepte, soldée avant chaque release",
+     "en": "Dette de traduction, de documentation et de tutoriels : un registre, une garde qui l’accepte, soldée avant chaque release",
+     "de": "Dette de traduction, de documentation et de tutoriels : un registre, une garde qui l’accepte, soldée avant chaque release",
+     "es": "Dette de traduction, de documentation et de tutoriels : un registre, une garde qui l’accepte, soldée avant chaque release"
     }
    ]
   },
@@ -10524,6 +10830,36 @@
      "de": "Écran : le texte brut d'une erreur du navigateur s'affiche au pilote (« Mission non enregistrée : quota exceeded »)",
      "es": "Écran : le texte brut d'une erreur du navigateur s'affiche au pilote (« Mission non enregistrée : quota exceeded »)",
      "milestone": "6.0.0-alpha.6"
+    }
+   ]
+  },
+  {
+   "id": "maintenance-cadre-rang-bas",
+   "app": "maintenance",
+   "label": {
+    "fr": "Cadre. **Rang :** bas",
+    "en": "Cadre. **Rang :** bas",
+    "de": "Cadre. **Rang :** bas",
+    "es": "Cadre. **Rang :** bas"
+   },
+   "items": [
+    {
+     "id": "SOG-0886",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Cadre : la pile des notifications d'un grand écran n'a pas de plafond et couvre des boutons",
+     "en": "Cadre : la pile des notifications d'un grand écran n'a pas de plafond et couvre des boutons",
+     "de": "Cadre : la pile des notifications d'un grand écran n'a pas de plafond et couvre des boutons",
+     "es": "Cadre : la pile des notifications d'un grand écran n'a pas de plafond et couvre des boutons"
+    },
+    {
+     "id": "SOG-0892",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Cadre : « Chargement… » ne reste jamais sans fin (borne, puis l’erreur existante et « Réessayer »)",
+     "en": "Cadre : « Chargement… » ne reste jamais sans fin (borne, puis l’erreur existante et « Réessayer »)",
+     "de": "Cadre : « Chargement… » ne reste jamais sans fin (borne, puis l’erreur existante et « Réessayer »)",
+     "es": "Cadre : « Chargement… » ne reste jamais sans fin (borne, puis l’erreur existante et « Réessayer »)"
     }
    ]
   },
@@ -11540,6 +11876,60 @@
      "en": "Repli silencieux sur un cycle plus ancien",
      "de": "Repli silencieux sur un cycle plus ancien",
      "es": "Repli silencieux sur un cycle plus ancien"
+    },
+    {
+     "id": "SOG-0877",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Données : « Publier la base appareils » au niveau 3 seulement",
+     "en": "Données : « Publier la base appareils » au niveau 3 seulement",
+     "de": "Données : « Publier la base appareils » au niveau 3 seulement",
+     "es": "Données : « Publier la base appareils » au niveau 3 seulement"
+    },
+    {
+     "id": "SOG-0883",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Données : une source personnelle ajoutée après la certification est redemandée, pas couverte en silence",
+     "en": "Données : une source personnelle ajoutée après la certification est redemandée, pas couverte en silence",
+     "de": "Données : une source personnelle ajoutée après la certification est redemandée, pas couverte en silence",
+     "es": "Données : une source personnelle ajoutée après la certification est redemandée, pas couverte en silence"
+    },
+    {
+     "id": "SOG-0889",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Beta 1 : l'outil de vérification des VAC (tools/report-vfr) migre en V3",
+     "en": "Beta 1 : l'outil de vérification des VAC (tools/report-vfr) migre en V3",
+     "de": "Beta 1 : l'outil de vérification des VAC (tools/report-vfr) migre en V3",
+     "es": "Beta 1 : l'outil de vérification des VAC (tools/report-vfr) migre en V3"
+    },
+    {
+     "id": "SOG-0901",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Maintenance : plus d’allumage au survol des pays (régression)",
+     "en": "Maintenance : plus d’allumage au survol des pays (régression)",
+     "de": "Maintenance : plus d’allumage au survol des pays (régression)",
+     "es": "Maintenance : plus d’allumage au survol des pays (régression)"
+    },
+    {
+     "id": "SOG-0909",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Vol démarré : la VAC proposée est celle de l’AIRAC précédent — proposer la carte du bon cycle sur le site du SIA",
+     "en": "Vol démarré : la VAC proposée est celle de l’AIRAC précédent — proposer la carte du bon cycle sur le site du SIA",
+     "de": "Vol démarré : la VAC proposée est celle de l’AIRAC précédent — proposer la carte du bon cycle sur le site du SIA",
+     "es": "Vol démarré : la VAC proposée est celle de l’AIRAC précédent — proposer la carte du bon cycle sur le site du SIA"
+    },
+    {
+     "id": "SOG-0918",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données : les lecteurs officiels livrés sont invisibles tant que le pays n’est pas défini",
+     "en": "Données : les lecteurs officiels livrés sont invisibles tant que le pays n’est pas défini",
+     "de": "Données : les lecteurs officiels livrés sont invisibles tant que le pays n’est pas défini",
+     "es": "Données : les lecteurs officiels livrés sont invisibles tant que le pays n’est pas défini"
     }
    ]
   },
@@ -12528,6 +12918,33 @@
      "de": "Launcher: ein von Windows verweigerter Schreibvorgang (Datei belegt) lässt die Anfrage abstürzen; METAR-Relais schlägt fehl",
      "es": "Lanzador: una escritura rechazada por Windows (archivo en uso) hace caer la petición; relé METAR en fallo",
      "rank": 361
+    },
+    {
+     "id": "SOG-0895",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Lanceur : la recherche des paquets dans les dossiers de téléchargement coupe sans le dire",
+     "en": "Lanceur : la recherche des paquets dans les dossiers de téléchargement coupe sans le dire",
+     "de": "Lanceur : la recherche des paquets dans les dossiers de téléchargement coupe sans le dire",
+     "es": "Lanceur : la recherche des paquets dans les dossiers de téléchargement coupe sans le dire"
+    },
+    {
+     "id": "SOG-0899",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Installeur des bibliothèques sur macOS : Python de Homebrew refusé (PEP 668), et 3.13 choisi quand 3.12 existe",
+     "en": "Installeur des bibliothèques sur macOS : Python de Homebrew refusé (PEP 668), et 3.13 choisi quand 3.12 existe",
+     "de": "Installeur des bibliothèques sur macOS : Python de Homebrew refusé (PEP 668), et 3.13 choisi quand 3.12 existe",
+     "es": "Installeur des bibliothèques sur macOS : Python de Homebrew refusé (PEP 668), et 3.13 choisi quand 3.12 existe"
+    },
+    {
+     "id": "SOG-0916",
+     "kind": "feature",
+     "state": "later",
+     "fr": "File d’attente du lanceur : la voir, annuler une action ou toutes, avec les conséquences dites et qui a demandé quoi",
+     "en": "File d’attente du lanceur : la voir, annuler une action ou toutes, avec les conséquences dites et qui a demandé quoi",
+     "de": "File d’attente du lanceur : la voir, annuler une action ou toutes, avec les conséquences dites et qui a demandé quoi",
+     "es": "File d’attente du lanceur : la voir, annuler une action ou toutes, avec les conséquences dites et qui a demandé quoi"
     }
    ]
   },
@@ -13173,6 +13590,60 @@
      "de": "Einstellungen: Manche Kästchen verschieben den Bildschirm, der zweite Klick landet irgendwo",
      "es": "Ajustes: al marcar ciertas casillas la pantalla se desplaza y el segundo clic cae en cualquier sitio",
      "rank": 479
+    },
+    {
+     "id": "SOG-0875",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Réglages : « Remplacer depuis un fichier » efface l'appareil sans garder l'ancien état",
+     "en": "Réglages : « Remplacer depuis un fichier » efface l'appareil sans garder l'ancien état",
+     "de": "Réglages : « Remplacer depuis un fichier » efface l'appareil sans garder l'ancien état",
+     "es": "Réglages : « Remplacer depuis un fichier » efface l'appareil sans garder l'ancien état"
+    },
+    {
+     "id": "SOG-0876",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Réglages › À propos : la version, « Vérifier maintenant » et « Recharger l'application »",
+     "en": "Réglages › À propos : la version, « Vérifier maintenant » et « Recharger l'application »",
+     "de": "Réglages › À propos : la version, « Vérifier maintenant » et « Recharger l'application »",
+     "es": "Réglages › À propos : la version, « Vérifier maintenant » et « Recharger l'application »"
+    },
+    {
+     "id": "SOG-0879",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Réglages, accès aux données : « Enregistrer » dit un accès qui ne répond pas ou un jeton en lecture seule",
+     "en": "Réglages, accès aux données : « Enregistrer » dit un accès qui ne répond pas ou un jeton en lecture seule",
+     "de": "Réglages, accès aux données : « Enregistrer » dit un accès qui ne répond pas ou un jeton en lecture seule",
+     "es": "Réglages, accès aux données : « Enregistrer » dit un accès qui ne répond pas ou un jeton en lecture seule"
+    },
+    {
+     "id": "SOG-0880",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Réglages : la sauvegarde des données du navigateur, offerte à tous les niveaux quand il tient la seule copie",
+     "en": "Réglages : la sauvegarde des données du navigateur, offerte à tous les niveaux quand il tient la seule copie",
+     "de": "Réglages : la sauvegarde des données du navigateur, offerte à tous les niveaux quand il tient la seule copie",
+     "es": "Réglages : la sauvegarde des données du navigateur, offerte à tous les niveaux quand il tient la seule copie"
+    },
+    {
+     "id": "SOG-0884",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Réglages, Sauvegarde : les archives gardées avant un remplacement sont listées (date, nombre de fichiers, « Exporter »)",
+     "en": "Réglages, Sauvegarde : les archives gardées avant un remplacement sont listées (date, nombre de fichiers, « Exporter »)",
+     "de": "Réglages, Sauvegarde : les archives gardées avant un remplacement sont listées (date, nombre de fichiers, « Exporter »)",
+     "es": "Réglages, Sauvegarde : les archives gardées avant un remplacement sont listées (date, nombre de fichiers, « Exporter »)"
+    },
+    {
+     "id": "SOG-0885",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Réglages : « Remplacer depuis un fichier » garde l'identité de l'appareil quand la sauvegarde n'en a pas",
+     "en": "Réglages : « Remplacer depuis un fichier » garde l'identité de l'appareil quand la sauvegarde n'en a pas",
+     "de": "Réglages : « Remplacer depuis un fichier » garde l'identité de l'appareil quand la sauvegarde n'en a pas",
+     "es": "Réglages : « Remplacer depuis un fichier » garde l'identité de l'appareil quand la sauvegarde n'en a pas"
     }
    ]
   },
@@ -13467,6 +13938,33 @@
      "de": "Eine neue Schubkarre voller Sync-Konflikte, obwohl der Benutzer allein ist",
      "es": "Una nueva carretilla de conflictos de sincronización estando el usuario solo",
      "rank": 311
+    },
+    {
+     "id": "SOG-0898",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Conflits « Écriture refusée : planner/.defa_instance » et « missions/.defa_instance »",
+     "en": "Conflits « Écriture refusée : planner/.defa_instance » et « missions/.defa_instance »",
+     "de": "Conflits « Écriture refusée : planner/.defa_instance » et « missions/.defa_instance »",
+     "es": "Conflits « Écriture refusée : planner/.defa_instance » et « missions/.defa_instance »"
+    },
+    {
+     "id": "SOG-0902",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Synchronisation : où sont les clés, quel transport (choisi, présélectionné, migrable) ; quatre modes de déploiement",
+     "en": "Synchronisation : où sont les clés, quel transport (choisi, présélectionné, migrable) ; quatre modes de déploiement",
+     "de": "Synchronisation : où sont les clés, quel transport (choisi, présélectionné, migrable) ; quatre modes de déploiement",
+     "es": "Synchronisation : où sont les clés, quel transport (choisi, présélectionné, migrable) ; quatre modes de déploiement"
+    },
+    {
+     "id": "SOG-0911",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Une synchronisation qui ne part plus doit se voir (dernier envoi réussi, modifications en attente, reçues non reprises)",
+     "en": "Une synchronisation qui ne part plus doit se voir (dernier envoi réussi, modifications en attente, reçues non reprises)",
+     "de": "Une synchronisation qui ne part plus doit se voir (dernier envoi réussi, modifications en attente, reçues non reprises)",
+     "es": "Une synchronisation qui ne part plus doit se voir (dernier envoi réussi, modifications en attente, reçues non reprises)"
     }
    ]
   },
@@ -13866,8 +14364,7 @@
      "en": "Signaler : coller une image dans la fenêtre d'ajout",
      "de": "Signaler : coller une image dans la fenêtre d'ajout",
      "es": "Signaler : coller une image dans la fenêtre d'ajout",
-     "milestone": "6.0.0-alpha.6",
-     "test": true
+     "milestone": "6.0.0-alpha.6"
     }
    ]
   },
@@ -14151,6 +14648,15 @@
      "en": "Statistiques : « Mesures de carburant », premier écran du module (migration du Fuel Phase Monitor)",
      "de": "Statistiques : « Mesures de carburant », premier écran du module (migration du Fuel Phase Monitor)",
      "es": "Statistiques : « Mesures de carburant », premier écran du module (migration du Fuel Phase Monitor)"
+    },
+    {
+     "id": "SOG-0888",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Beta 1 : le tableau des atterrissages (apps/landing) migre en V3",
+     "en": "Beta 1 : le tableau des atterrissages (apps/landing) migre en V3",
+     "de": "Beta 1 : le tableau des atterrissages (apps/landing) migre en V3",
+     "es": "Beta 1 : le tableau des atterrissages (apps/landing) migre en V3"
     }
    ]
   },
@@ -15679,11 +16185,11 @@
   }
  },
  "capabilities": {
-  "asof": "2026-11-16",
-  "pct": 67,
-  "done": 71,
-  "part": 14,
-  "total": 116,
+  "asof": "2026-12-11",
+  "pct": 70,
+  "done": 77,
+  "part": 20,
+  "total": 125,
   "groups": [
    {
     "id": "fly",
@@ -15694,9 +16200,9 @@
      "es": "Preparar y volar"
     },
     "pct": 77,
-    "done": 17,
-    "part": 6,
-    "total": 26,
+    "done": 19,
+    "part": 8,
+    "total": 30,
     "functions": [
      {
       "id": "fuel",
@@ -15706,10 +16212,10 @@
        "de": "Treibstoff und Route",
        "es": "Combustible y ruta"
       },
-      "pct": 83,
+      "pct": 77,
       "done": 6,
-      "part": 3,
-      "total": 9,
+      "part": 5,
+      "total": 11,
       "items": [
        {
         "fr": "Établir la route d'un vol : terrains, points, plan de vol OACI collé, dernier OFP SimBrief",
@@ -15719,10 +16225,24 @@
         "s": "done"
        },
        {
-        "fr": "Calculer des itinéraires d'un terrain à l'autre et contrôler la route",
-        "en": "Compute routes from one airfield to another and check the route",
-        "de": "Routen von einem Flugplatz zum anderen berechnen und die Route prüfen",
-        "es": "Calcular rutas de un aeródromo a otro y controlar la ruta",
+        "fr": "Trouver une route d'un terrain à l'autre",
+        "en": "Trouver une route d'un terrain à l'autre",
+        "de": "Trouver une route d'un terrain à l'autre",
+        "es": "Trouver une route d'un terrain à l'autre",
+        "s": "part"
+       },
+       {
+        "fr": "Faire respecter à la route les règles publiées (RAD, route libre)",
+        "en": "Faire respecter à la route les règles publiées (RAD, route libre)",
+        "de": "Faire respecter à la route les règles publiées (RAD, route libre)",
+        "es": "Faire respecter à la route les règles publiées (RAD, route libre)",
+        "s": "part"
+       },
+       {
+        "fr": "Contrôler une route et comprendre un refus",
+        "en": "Contrôler une route et comprendre un refus",
+        "de": "Contrôler une route et comprendre un refus",
+        "es": "Contrôler une route et comprendre un refus",
         "s": "part"
        },
        {
@@ -15784,16 +16304,30 @@
        "de": "Karte",
        "es": "Mapa"
       },
-      "pct": 72,
-      "done": 6,
+      "pct": 77,
+      "done": 8,
       "part": 1,
-      "total": 9,
+      "total": 11,
       "items": [
        {
-        "fr": "Voir le vol préparé sur la carte : route, espaces aériens traversés, profil vertical",
-        "en": "See the prepared flight on the map: route, airspaces crossed, vertical profile",
-        "de": "Den vorbereiteten Flug auf der Karte sehen: Route, durchflogene Lufträume, Vertikalprofil",
-        "es": "Ver el vuelo preparado en el mapa: ruta, espacios aéreos atravesados, perfil vertical",
+        "fr": "Voir sa route et les voies aériennes sur la carte",
+        "en": "Voir sa route et les voies aériennes sur la carte",
+        "de": "Voir sa route et les voies aériennes sur la carte",
+        "es": "Voir sa route et les voies aériennes sur la carte",
+        "s": "done"
+       },
+       {
+        "fr": "Lire la coupe verticale de sa route",
+        "en": "Lire la coupe verticale de sa route",
+        "de": "Lire la coupe verticale de sa route",
+        "es": "Lire la coupe verticale de sa route",
+        "s": "done"
+       },
+       {
+        "fr": "Lire la fiche d'un espace, d'un point ou d'une voie",
+        "en": "Lire la fiche d'un espace, d'un point ou d'une voie",
+        "de": "Lire la fiche d'un espace, d'un point ou d'une voie",
+        "es": "Lire la fiche d'un espace, d'un point ou d'une voie",
         "s": "done"
        },
        {
@@ -15935,10 +16469,10 @@
      "de": "Missionen und Gesellschaft",
      "es": "Misiones y compañía"
     },
-    "pct": 52,
-    "done": 15,
-    "part": 4,
-    "total": 33,
+    "pct": 56,
+    "done": 19,
+    "part": 7,
+    "total": 40,
     "functions": [
      {
       "id": "missions",
@@ -15948,10 +16482,10 @@
        "de": "Missionen",
        "es": "Misiones"
       },
-      "pct": 50,
-      "done": 4,
-      "part": 1,
-      "total": 9,
+      "pct": 64,
+      "done": 7,
+      "part": 4,
+      "total": 14,
       "items": [
        {
         "fr": "Lire une mission : parcourir la liste, chercher, ouvrir la fiche, ou en tirer une au sort",
@@ -16000,20 +16534,55 @@
         "en": "Generate a mission from text produced by an AI (ChatGPT)",
         "de": "Eine Mission aus einem von einer KI (ChatGPT) erzeugten Text generieren",
         "es": "Generar una misión a partir de un texto producido por una IA (ChatGPT)",
-        "s": "todo"
+        "s": "part"
        },
        {
         "fr": "Affecter une mission à un pilote ou à un équipage",
         "en": "Assign a mission to a pilot or a crew",
         "de": "Eine Mission einem Piloten oder einer Besatzung zuweisen",
         "es": "Asignar una misión a un piloto o a una tripulación",
-        "s": "todo"
+        "s": "done"
        },
        {
         "fr": "Lire le dossier d'une mission page à page (enveloppe, plis scellés) ou en imprimer le brief PDF",
         "en": "Read a mission's file page by page (envelope, sealed folds) or print its PDF brief",
         "de": "Die Akte einer Mission Seite für Seite lesen (Umschlag, versiegelte Umschläge) oder das PDF-Briefing drucken",
         "es": "Leer el dossier de una misión página a página (sobre, pliegos sellados) o imprimir su briefing en PDF",
+        "s": "part"
+       },
+       {
+        "fr": "Dans X-Plane : tracer la mission",
+        "en": "Dans X-Plane : tracer la mission",
+        "de": "Dans X-Plane : tracer la mission",
+        "es": "Dans X-Plane : tracer la mission",
+        "s": "part"
+       },
+       {
+        "fr": "Dans X-Plane : chercher des objets",
+        "en": "Dans X-Plane : chercher des objets",
+        "de": "Dans X-Plane : chercher des objets",
+        "es": "Dans X-Plane : chercher des objets",
+        "s": "done"
+       },
+       {
+        "fr": "Dans X-Plane : les tiroirs de la mission",
+        "en": "Dans X-Plane : les tiroirs de la mission",
+        "de": "Dans X-Plane : les tiroirs de la mission",
+        "es": "Dans X-Plane : les tiroirs de la mission",
+        "s": "done"
+       },
+       {
+        "fr": "Dans X-Plane : la mission feu",
+        "en": "Dans X-Plane : la mission feu",
+        "de": "Dans X-Plane : la mission feu",
+        "es": "Dans X-Plane : la mission feu",
+        "s": "todo"
+       },
+       {
+        "fr": "Sous MSFS",
+        "en": "Sous MSFS",
+        "de": "Sous MSFS",
+        "es": "Sous MSFS",
         "s": "todo"
        }
       ]
@@ -16026,10 +16595,10 @@
        "de": "Flugaufträge",
        "es": "Órdenes de vuelo"
       },
-      "pct": 17,
-      "done": 1,
-      "part": 1,
-      "total": 9,
+      "pct": 18,
+      "done": 2,
+      "part": 0,
+      "total": 11,
       "items": [
        {
         "fr": "Déclarer ses disponibilités de la semaine",
@@ -16043,7 +16612,7 @@
         "en": "See your assigned missions for the week",
         "de": "Die eigenen zugewiesenen Missionen der Woche sehen",
         "es": "Ver sus misiones asignadas de la semana",
-        "s": "part"
+        "s": "done"
        },
        {
         "fr": "Voir le rendez-vous et les canaux de l'équipage (Discord, SRS, JoinFS)",
@@ -16093,6 +16662,20 @@
         "de": "Zonen je Netzwerk aktivieren und ATC-Sitzungen verwalten",
         "es": "Activar las zonas por red y gestionar las sesiones ATC",
         "s": "todo"
+       },
+       {
+        "fr": "Autonome ou par le site web",
+        "en": "Autonome ou par le site web",
+        "de": "Autonome ou par le site web",
+        "es": "Autonome ou par le site web",
+        "s": "todo"
+       },
+       {
+        "fr": "Suivre les coûts et la balance de la compagnie",
+        "en": "Suivre les coûts et la balance de la compagnie",
+        "de": "Suivre les coûts et la balance de la compagnie",
+        "es": "Suivre les coûts et la balance de la compagnie",
+        "s": "todo"
        }
       ]
      },
@@ -16104,9 +16687,9 @@
        "de": "Missionsbericht",
        "es": "Informe de misión"
       },
-      "pct": 72,
+      "pct": 78,
       "done": 6,
-      "part": 1,
+      "part": 2,
       "total": 9,
       "items": [
        {
@@ -16163,7 +16746,7 @@
         "en": "Export or print a flight report, or delete it",
         "de": "Einen Flugbericht exportieren oder drucken oder ihn löschen",
         "es": "Exportar o imprimir un informe de vuelo, o eliminarlo",
-        "s": "todo"
+        "s": "part"
        },
        {
         "fr": "Envoyer le compte rendu au site par un web service",
@@ -16241,10 +16824,10 @@
      "de": "Nachverfolgen",
      "es": "Seguimiento"
     },
-    "pct": 55,
+    "pct": 60,
     "done": 16,
-    "part": 2,
-    "total": 31,
+    "part": 3,
+    "total": 29,
     "functions": [
      {
       "id": "flightlog",
@@ -16325,10 +16908,10 @@
        "de": "Statistiken",
        "es": "Estadísticas"
       },
-      "pct": 33,
+      "pct": 29,
       "done": 1,
       "part": 2,
-      "total": 6,
+      "total": 7,
       "items": [
        {
         "fr": "Voir les statistiques d'activité par famille, période, appareil et équipier",
@@ -16371,6 +16954,13 @@
         "de": "Flüge nach Zeitraum und nach Flotte in der V3 zusammenfassen",
         "es": "Resumir los vuelos por período y por flota en la V3",
         "s": "todo"
+       },
+       {
+        "fr": "Direction des analyses",
+        "en": "Direction des analyses",
+        "de": "Direction des analyses",
+        "es": "Direction des analyses",
+        "s": "todo"
        }
       ]
      },
@@ -16382,51 +16972,37 @@
        "de": "Landungen",
        "es": "Aterrizajes"
       },
-      "pct": 0,
+      "pct": 10,
       "done": 0,
-      "part": 0,
-      "total": 8,
+      "part": 1,
+      "total": 5,
       "items": [
        {
-        "fr": "Charger un ou plusieurs journaux d'atterrissage (CSV, LOG)",
-        "en": "Load one or more landing logs (CSV, LOG)",
-        "de": "Ein oder mehrere Landeprotokolle laden (CSV, LOG)",
-        "es": "Cargar uno o varios registros de aterrizaje (CSV, LOG)",
+        "fr": "Débriefer un vol : un verdict sur l'atterrissage, dit franchement, puis les chiffres",
+        "en": "Débriefer un vol : un verdict sur l'atterrissage, dit franchement, puis les chiffres",
+        "de": "Débriefer un vol : un verdict sur l'atterrissage, dit franchement, puis les chiffres",
+        "es": "Débriefer un vol : un verdict sur l'atterrissage, dit franchement, puis les chiffres",
+        "s": "part"
+       },
+       {
+        "fr": "Voir ma progression : ma précision d'atterrissage dans le temps, et ce qu'il faut travailler (des tours de piste, par exemple)",
+        "en": "Voir ma progression : ma précision d'atterrissage dans le temps, et ce qu'il faut travailler (des tours de piste, par exemple)",
+        "de": "Voir ma progression : ma précision d'atterrissage dans le temps, et ce qu'il faut travailler (des tours de piste, par exemple)",
+        "es": "Voir ma progression : ma précision d'atterrissage dans le temps, et ce qu'il faut travailler (des tours de piste, par exemple)",
         "s": "todo"
        },
        {
-        "fr": "Voir le score, le taux au toucher (FPM), la force G et le nez de chaque atterrissage",
-        "en": "See the score, touchdown rate (FPM), G-force and nose of each landing",
-        "de": "Punktzahl, Aufsetzrate (FPM), G-Kraft und Bugstellung jeder Landung sehen",
-        "es": "Ver la puntuación, la tasa de toma de contacto (FPM), la fuerza G y el morro de cada aterrizaje",
+        "fr": "Suivre mon activité : heures, exercices, flotte",
+        "en": "Suivre mon activité : heures, exercices, flotte",
+        "de": "Suivre mon activité : heures, exercices, flotte",
+        "es": "Suivre mon activité : heures, exercices, flotte",
         "s": "todo"
        },
        {
-        "fr": "Filtrer par appareil et par période",
-        "en": "Filter by aircraft and period",
-        "de": "Nach Luftfahrzeug und Zeitraum filtern",
-        "es": "Filtrar por aeronave y período",
-        "s": "todo"
-       },
-       {
-        "fr": "Lire la tendance de progression (méthodes, lissage)",
-        "en": "Read the progression trend (methods, smoothing)",
-        "de": "Den Fortschrittstrend lesen (Methoden, Glättung)",
-        "es": "Leer la tendencia de progresión (métodos, suavizado)",
-        "s": "todo"
-       },
-       {
-        "fr": "Comparer les appareils entre eux (tableau par appareil)",
-        "en": "Compare aircraft with each other (table per aircraft)",
-        "de": "Luftfahrzeuge miteinander vergleichen (Tabelle je Luftfahrzeug)",
-        "es": "Comparar las aeronaves entre sí (tabla por aeronave)",
-        "s": "todo"
-       },
-       {
-        "fr": "Imprimer le bilan en PDF",
-        "en": "Print the summary as a PDF",
-        "de": "Die Auswertung als PDF drucken",
-        "es": "Imprimir el balance en PDF",
+        "fr": "Imprimer un rapport d'atterrissage en PDF",
+        "en": "Imprimer un rapport d'atterrissage en PDF",
+        "de": "Imprimer un rapport d'atterrissage en PDF",
+        "es": "Imprimer un rapport d'atterrissage en PDF",
         "s": "todo"
        },
        {
@@ -16434,13 +17010,6 @@
         "en": "Re-read the logs automatically from the X-Plane folder",
         "de": "Die Protokolle automatisch aus dem X-Plane-Ordner erneut lesen",
         "es": "Releer automáticamente los registros desde la carpeta de X-Plane",
-        "s": "todo"
-       },
-       {
-        "fr": "Voir ses atterrissages dans la V3",
-        "en": "See your landings in V3",
-        "de": "Die eigenen Landungen in der V3 sehen",
-        "es": "Ver sus aterrizajes en la V3",
         "s": "todo"
        }
       ]
@@ -16768,7 +17337,10 @@
     ]
    }
   ],
-  "unplaced": []
+  "unplaced": [
+   "aerodb",
+   "supports"
+  ]
  },
  "plan": {
   "asof": "2026-12-11",

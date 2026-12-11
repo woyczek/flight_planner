@@ -184,6 +184,10 @@
       'El repositorio de datos no recibió los veredictos: se quedan en este dispositivo y volverán a salir.'
     ],
     // lot (B) : un poste dont le lanceur n'a pas de dossier organisation/ envoie réponses et verdicts par le dépôt des données (les mots de SOG-0357 pour cette voie)
+    // la ligne d'en-tête (la feuille de route refondue) : le plan en un chiffre, qui mène à l'écran #roadmap
+    plan: ['Plan : {n} capacités livrées sur {m}', 'Plan: {n} capabilities delivered of {m}', 'Plan: {n} von {m} Funktionen geliefert',
+      'Plan: {n} capacidades entregadas de {m}'
+    ],
     noOrg: ['Pas de dossier « organisation » sur ce poste : les réponses et les verdicts partent par le dépôt des données.',
       'No “organisation” folder on this computer: the answers and the verdicts leave through the data repository.',
       'Auf diesem Rechner gibt es keinen Ordner „organisation“: Die Antworten und die Urteile gehen über das Datenarchiv.',
@@ -636,6 +640,16 @@
       tab: TABS.includes(s?.tab) ? s.tab : 'tests'
     };
   };
+  /** Le plan en deux nombres { n: livrées, m: prévues } d'après frame/help/roadmap.json (les « pas prévues » ne comptent pas) ; null si le fichier manque : la ligne n'est alors pas montrée. */
+  const planCount = c => fetch(new URL('frame/help/roadmap.json', c.root), {
+    cache: 'no-cache'
+  }).then(r => r.ok ? r.json() : null).catch(() => null).then(d => {
+    const caps = Array.isArray(d?.plan?.caps) ? d.plan.caps.filter(x => x && typeof x.p === 'string' && x.p !== 'no') : [];
+    return caps.length ? {
+      n: caps.filter(x => x.p === 'done').length,
+      m: caps.length
+    } : null;
+  });
   let docP = null;
   /** La liste des tests (JSON) ; null si elle est introuvable. */
   const load = c => docP ||= fetch(new URL('frame/help/recette.json', c.root), {
@@ -666,7 +680,7 @@
     TM ||= await import(new URL('frame/lib/time.js', c.root).href).catch(() => null);
     PA ||= await import(new URL('frame/lib/recette_paths.js', c.root).href).catch(() =>
       null); // sans elle : pas de chemins, la liste d'avant
-    const d = await load(c);
+    const [d, planN] = await Promise.all([load(c), planCount(c)]);
     if (!d || !Array.isArray(d.tests)) {
       view.innerHTML = `<h1>${esc(t(T.title))}</h1><p class="f-card">${esc(t(T.missing))}</p>`;
       return;
@@ -1191,7 +1205,7 @@
           n: readers.filter(r => readerState(r) !== 'redelivered').length
         });
       const tabs = answered() ? `<div class="f-rm-bar" role="tablist" data-tabs>${TABS.filter(k => k === 'tests' || (k === 'decisions' ? questions : readers).length).map(k => `<button type="button" class="f-rm-btn" data-tab="${k}" aria-pressed="${shownTab === k}">${esc(tabLabel(k))}</button>`).join('')}</div>` : '';
-      view.innerHTML = `<div class="f-docbar"><h1>${esc(t(T.title))}</h1>${reportBtn(t)}</div>${tabs}${ui.noOrg ? `<p class="f-muted" data-noorg role="status">${esc(t(T.noOrg))}</p>` : ''}${shownTab === 'tests' && ui.ignored ? `<p class="f-muted" data-ignored>${esc(t(T.ignored, { n: ui.ignored }))}</p>` : ''}${shownTab === 'decisions' ? decisionsPanel() : shownTab === 'readers' ? readersPanel() : `        ${ask(T.askTests)}<p class="f-muted">${esc(t(T.intro))}</p>
+      view.innerHTML = `<div class="f-docbar"><h1>${esc(t(T.title))}</h1>${reportBtn(t)}</div>${planN ? `<p class="f-muted" data-plan><a href="#roadmap">${esc(t(T.plan, planN))}</a></p>` : ''}${tabs}${ui.noOrg ? `<p class="f-muted" data-noorg role="status">${esc(t(T.noOrg))}</p>` : ''}${shownTab === 'tests' && ui.ignored ? `<p class="f-muted" data-ignored>${esc(t(T.ignored, { n: ui.ignored }))}</p>` : ''}${shownTab === 'decisions' ? decisionsPanel() : shownTab === 'readers' ? readersPanel() : `        ${ask(T.askTests)}<p class="f-muted">${esc(t(T.intro))}</p>
         <p data-summary>${esc([sumPart(t, 'todo', n('today') + n('older')), sumPart(t, 'ok', verdictN('ok') + verdictN('reserve')) + (verdictN('reserve') ? ` (${t(T.withReserves, { r: verdictN('reserve') })})` : ''), sumPart(t, 'ko', verdictN('ko')), ...(verdictN('abandon') ? [sumPart(t, 'drop', verdictN('abandon'))] : []), sumPart(t, 'known', n('known'))].join(' · '))}</p>
         <div class="f-rm-bar" data-apps>${[''].concat(apps).map(a => `<button type="button" class="f-rm-btn" data-app="${esc(a)}" aria-pressed="${ui.app === a}">${esc(a ? appName(a) : t(T.all))}</button>`).join('')}</div>
         ${pathsPart}${mine.length ? SECTIONS.map(k => sectionHtml(k, shown[k])).join('') : !pathsPart ? `<p class="f-muted" data-nothing>${esc(t(T.nothing))}</p>` : ''}${noTestPart}`}`;
