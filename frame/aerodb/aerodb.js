@@ -3038,7 +3038,7 @@
        *  France (LF…) la page AD 2 de l'eAIP du SIA du cycle publié de la zone fr (à défaut, du cycle en vigueur), Espagne (LE…, GC…) la page de l'aérodrome d'ENAIRE (les cartes PDF de
        *  contenido_AIP/AD/AD2/<OACI>/ y sont listées), Irlande (EI…) la page AD 2 de l'édition d'AirNav Ireland de la zone ie publiée (rien sans zone publiée : le dossier d'une édition change
        *  à chaque cycle) ; tout autre État, un code qui n'a pas quatre lettres : null. Ne lit aucune donnée d'aérodrome : un code inexistant donne une adresse qui n'ouvre rien.
-       *  Royaume-Uni (EG…, SOG-0374 lot B) : la page de l'AIP en ligne de NATS du cycle du fichier lu dans le paquet (sa base sous l'hôte de NATS, NATS_EAIP_BASE), null sans ce fichier ou cycle inconnu. */
+       *  Royaume-Uni (EG…, SOG-0374 lot B) : la page de l'AIP en ligne de NATS du cycle du fichier lu dans le paquet (sa base sous l'hôte de NATS, NATS_EAIP_BASE), du cycle en vigueur du calendrier sans fichier (SOG-0662), null pour un fichier de cycle ou de base inconnu. */
       async chartsUrl(icao) {
         const k = String(icao || '').trim().toUpperCase();
         if (!/^[A-Z]{4}$/.test(k)) return null;
@@ -3062,17 +3062,17 @@
           const cycle = (await api.publication()).base?.ie?.inForce;
           return /^\d{4}-\d{2}-\d{2}$/.test(cycle || '') ? `https://www.airnav.ie/AIRAC/${cycle}-AIRAC/html/eAIP/EI-AD-2.${k}-en-IE.html` : null;
         }
-        // SOG-0374, lot B : le cycle du fichier lu dans le paquet (jamais le calendrier : le dossier en ligne du jour ne nous est pas connu sans fichier), sa base sous l'hôte de NATS
+        // SOG-0374, lot B : le cycle du fichier lu dans le paquet, sa base sous l'hôte de NATS ; SOG-0662 : SANS fichier du tout, le cycle en vigueur du calendrier (comme la France) ; un fichier dont le cycle ou la base est inconnu : rien
         if (/^EG/.test(k)) {
-          let e;
-          try {
-            e = await procEntry(k);
-          } catch {
-            return null;
-          }
-          const manual = e.files?.manual,
-            cycle = manual?.cycle;
-          if (typeof cycle !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(cycle) || cycle === '1970-01-01' || !natsBase(manual))
+          const e = await procEntry(k).catch(() => null);
+          if (!e) return null;
+          const manual = e.files?.manual;
+          let cycle = manual?.cycle;
+          if (!manual) {
+            await loadOwn('airac.js', 'AeroAirac');
+            cycle = window.AeroAirac.cycleOf(now()).date;
+          } else if (!natsBase(manual)) return null;
+          if (typeof cycle !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(cycle) || cycle === '1970-01-01')
             return null;
           const base = `https://www.aurora.nats.co.uk/htmlAIP/Publications/${cycle}-AIRAC/`;
           return NATS_EAIP_BASE.test(base) && !base.includes('..') ? `${base}html/eAIP/EG-AD-2.${k}-en-GB.html` : null;
