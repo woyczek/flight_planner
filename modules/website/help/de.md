@@ -18,7 +18,7 @@ Zeilen oder Luftfahrzeuge (und beim Flugbuch die Zeilen der anderen Piloten, ign
 „Abbrechen“ lässt alles wie zuvor.
 
 **Über den Starter lesen.** Auf einem Rechner, auf dem die App vom Starter bereitgestellt wird, holt „Über den Starter
-lesen“ die Seite der Website für Sie, ohne Einfügen, und zeigt dann dieselbe Vorschau. Wo die Website nicht erreichbar
+lesen“ die Seite der Website für Sie, ohne Einfügen, und zeigt dann dieselbe Vorschau, mit **dem Host, von dem die Daten stammen** („Von der Website gelesen: …“). Ist dieser Host nicht mehr der des zuletzt gespeicherten Imports, weist die Vorschau darauf hin: Die Adresse der Website steht in der Einstellung der Fluggesellschaft, die jeder Pilot ändern kann. Wo die Website nicht erreichbar
 ist (Telefon ohne Starter), verschwindet die Schaltfläche und das Einfügen bleibt der Weg.
 
 **Die Fluggesellschaft.** Die Karte Fluggesellschaft gibt den Namen, die Adresse der Website und den Pfad ihrer Seiten

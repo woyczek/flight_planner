@@ -334,6 +334,19 @@ export function airlineSettings(v = {}) {
     }
   };
 }
+/** SOG-0050 (website.3) : l'hôte (nom de domaine, port compris) d'une adresse http(s) ; '' sinon. L'aperçu d'un import le montre : le site de la compagnie s'écrit dans
+ *  airline/settings.json par n'importe quel pilote, celui qui importe doit voir d'où viennent les données. */
+export const hostOf = url => {
+  try {
+    const u = new URL(String(url || ''));
+    return /^https?:$/.test(u.protocol) ? u.host : '';
+  } catch {
+    return '';
+  }
+};
+/** L'hôte gardé dans un fichier (source_host) : un fichier s'écrit par n'importe quel pilote, il n'est rendu que s'il se lit comme un hôte ; '' sinon. */
+export const keptHost = v => typeof v === 'string' && v.length <= 253 && /^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$/.test(
+  v) ? v : '';
 /** Adresse complète d'une page du réglage ('' si le site ou la page manque). airline/settings.json s'écrit par n'importe quel
  *  pilote (§ 10.36, audit de sécurité ligne 157) : l'adresse n'est rendue que si elle se lit comme une URL http ou https, sans
  *  identifiants (jamais « javascript: », « data: »… pour un lien ou une lecture) ; '' sinon. */
