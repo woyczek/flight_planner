@@ -103,7 +103,7 @@ everywhere: a replay of 20 cases at most, `--failed`, `--list`. The first wide p
 pass of the slot is the same departure); it stays in course until the next slot (12 h → 17 h → 0 h → 12 h). Otherwise `run.py` prints « Pas de départ en cours : prochain créneau à 17 h. Train en urgence :
 sur les mots de l'utilisateur. » and exits 3. **Urgent**: `python tests/v3/train_gate.py urgent "his words, quoted"` (valid 6 h; without the words: refused). `python tests/v3/train_gate.py status` says what is in
 course. The **register** (one JSON line per departure: slot, time, head, urgent, words, worktree) is outside the repository and outside the temporary folder (`%LOCALAPPDATA%\SOG	rains.jsonl`, or
-`~/.local/state/sog/trains.jsonl`). **Pre-push**: `python tests/v3/train_gate.py install` places the hook ONCE in the common repository; a push to v3 that only touches the files of `FREE_PUSH`
+`~/.local/state/sog/trains.jsonl`). **Pre-push (dormant, never installed: the user does not want it; the gate that counts is the departure, the wide pass of `run.py`)**: the code in `train_gate.py` decides, if a hook ever called it, that a push to v3 that only touches the files of `FREE_PUSH`
 (today `frame/help/recette.json`) passes, any other push to v3 needs a departure in course (a push does not start one); the diff is the REAL one of the push (from the head of the remote to the pushed SHA);
 when the remote has no such branch yet, when its head is not known here or when the push deletes the branch, the diff is unknown and counts as touching everything. `--no-verify` stays forbidden.
 
