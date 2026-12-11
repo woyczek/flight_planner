@@ -31851,3 +31851,82 @@ def k1642(c):
             PL.plan, PL.context, engine.assess, engine.Nav = saved
     c.eq((err, calls, out and (out['ok'], out['parity'], out['why'])), (None, ['context'], (True, 'even', None)), 'the answer comes from the context (asked WITHOUT the date) and the table alone: the fake engine was never asked for a search or a graph', what='no search')
     c.ok(engine.DATA_DIR is None and engine.RAD_FILE is None, str((engine.DATA_DIR, engine.RAD_FILE)), 'the engine globals are put back after the call')
+
+
+
+@case('K1643', "Launcher job stats/landings (SOG-0894): the landing files of the pilot in a FIXED folder of the workstation that the launcher reads alone: status / set / clear / read, 200 names at most, a bare name `*.csv` (never `..`, never a leading dot, never a Fuel Phase Monitor journal), "
+      "no link, 64 MB at most, the path never given whole, the text never kept; the folder is the own setting, else the Output of the X-Plane folder", 'K', static=True,
+      rule='Q-0376 choice 2 (the user, 11 Dec 2026): by default a fixed folder on this workstation that the launcher reads alone, the file chosen by hand stays possible; Features SOG proposed the form, the same bounds as stats/output')
+def k1643(c):
+    import importlib.util
+    import json
+    import os
+    import tempfile
+    import time
+    RJ = _regen()
+    spec = importlib.util.spec_from_file_location('stats_landings_test', ROOT / 'tools/regen/stats.py')
+    S = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(S)
+    c.ok(('stats', 'landings') in RJ.REGISTRY, str(sorted(k for k in RJ.REGISTRY if k[0] == 'stats')), 'the verb stats/landings is loaded by the launcher')
+    check = RJ.REGISTRY[('stats', 'landings')][1]
+    good = [{'action': 'status'}, {'action': 'clear'}, {'action': 'set', 'folder': 'C:\\Landings'}, {'action': 'read', 'name': 'landing_rate_2026-12.csv'}, {'action': 'read', 'name': 'Landing Rate 1.csv'}]
+    bad = [{'action': 'read', 'name': n} for n in ('../x.csv', '..\\x.csv', 'a..csv', '.hidden.csv', 'FuelPhaseMonitor_20261106.csv', 'x.txt', 'x.csv.gz', 'a/b.csv', '', 'x' * 120 + '.csv', 'a\x00.csv', 'é.csv')] + [
+        {'action': 'read'}, {'action': 'read', 'name': 'a.csv', 'folder': 'x'}, {'action': 'set'}, {'action': 'set', 'folder': ''}, {'action': 'set', 'folder': 'a\x00b'}, {'action': 'status', 'name': 'x'}, {'action': 'use-root'}, {'action': 'zap'}, None, [], 'status']
+    c.eq(([check(a) is not None for a in good], [a for a in bad if check(a) is not None]), ([True] * 5, []), 'arguments: four actions (no use-root), a bare .csv name, nothing else', what='check')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        td = os.path.realpath(td)
+        data, folder = os.path.join(td, 'data'), os.path.join(td, 'Sim', 'Landings')
+        xp = os.path.join(td, 'Sim', 'X-Plane 12', 'Output')
+        for d in (data, folder, xp, os.path.join(data, 'sia')):
+            os.makedirs(d)
+        csv = 'Timestamp,Aircraft,Score,TouchdownFPM\n2026-12-11T10:00:00Z,C172,92,-180\n'
+        open(os.path.join(folder, 'landing_rate.csv'), 'wb').write(csv.encode())
+        open(os.path.join(folder, 'FuelPhaseMonitor_1.csv'), 'w').write('x')
+        open(os.path.join(folder, 'note.txt'), 'w').write('x')
+        os.makedirs(os.path.join(folder, 'dir.csv'))
+        open(os.path.join(xp, 'xp_landings.csv'), 'wb').write(csv.encode())
+        ctx = {'data': data, 'secrets': td}
+        job = RJ.Job('stats', 'landings', {}, author='TST')
+        run = lambda a: S.landings(job, a, ctx)
+        c.eq((run({'action': 'status'})['set'], run({'action': 'status'})['files']), (False, []), 'nothing set: nothing listed', what='unset')
+        c.eq([run({'action': 'set', 'folder': p})['reason'] for p in (os.path.join(td, 'nope'), os.path.join(folder, 'landing_rate.csv'), data, os.path.join(data, 'sia'), os.path.dirname(os.path.dirname(S.TOOLS)))], ['no-folder', 'no-folder', 'refused', 'refused', 'refused'],
+             'refused: a folder that does not exist, a file, the data folder, a parent of the suite', what='refused')
+        r = run({'action': 'set', 'folder': folder})
+        c.eq((r['ok'], r['set'], r['from'], r['label'], [f['name'] for f in r['files']]), (True, True, 'own', 'Sim/Landings', ['landing_rate.csv']),
+             'set: the label is the last two names; only the landing file is listed (not the Fuel Phase Monitor journal, a .txt, a folder)', what='set')
+        c.ok(td not in json.dumps(r) and td not in json.dumps(run({'action': 'status'})), str(r), 'the full path is never in an answer')
+        c.ok(os.path.isfile(os.path.join(data, 'local', 'landings_folder.json')) and not os.path.exists(os.path.join(data, 'local', 'xp_output.json')), '', 'the setting is its own file in data/local/ (never versioned, never published) and does not touch the journals setting')
+        t = run({'action': 'read', 'name': 'landing_rate.csv'})
+        c.eq((t['ok'], t['_text'], t['size']), (True, csv, len(csv)), 'read: the text of a landing file', what='read')
+        c.eq([run({'action': 'read', 'name': n})['reason'] for n in ('absent.csv', 'dir.csv')], ['no-file', 'no-file'], 'an absent file and a folder are no landing file', what='absent')
+        S.MAX_BYTES = 10
+        c.eq(run({'action': 'read', 'name': 'landing_rate.csv'})['reason'], 'too-large', 'over the bound: refused, not read', what='too large')
+        S.MAX_BYTES = 64 * 1024 * 1024
+        for i in range(S.MAX_LANDINGS + 5):
+            open(os.path.join(folder, f'z{i:04d}.csv'), 'w').write('x')
+        c.eq(len(run({'action': 'status'})['files']), S.MAX_LANDINGS, 'at most 200 names are listed', what='bound')
+        try:
+            os.symlink(os.path.join(xp, 'xp_landings.csv'), os.path.join(folder, 'link.csv'))
+            linked = run({'action': 'read', 'name': 'link.csv'})['reason'] == 'no-file' and 'link.csv' not in [f['name'] for f in run({'action': 'status'})['files']]
+        except OSError:
+            linked = True
+        c.ok(linked, '', 'a symbolic link is neither listed nor read')
+        # through the launcher: the text reaches the page, not the last-job file
+        store = os.path.join(td, 'last.json')
+        jobs = RJ.Jobs(RJ.REGISTRY, ctx=ctx, store=store)
+        started = jobs.start('stats', 'landings', {'action': 'read', 'name': 'landing_rate.csv'}, 'TST')
+        t0 = time.time()
+        while time.time() - t0 < 10 and (jobs.view(started['job']).get('state') != 'done'):
+            time.sleep(0.05)
+        v = jobs.view(started['job'])
+        saved = open(store, encoding='utf-8').read()
+        c.eq((v['state'], v['result'].get('_text'), 'C172' in saved), ('done', csv, False), 'through the launcher the page gets the text; the last-job file keeps the answer without it', what='launcher')
+        # cleared: back to the Output of the X-Plane folder, when it is set
+        c.eq(run({'action': 'clear'})['from'], '', 'clear: the own setting is gone (no X-Plane folder set: nothing)', what='clear')
+        # the Output of the X-Plane folder is the default: the landing file is found there
+        with open(os.path.join(data, 'local', 'xp_output.json'), 'w', encoding='utf-8') as f:
+            json.dump({'folder': xp}, f)
+        S.xplane_net.root_output = lambda d: xp
+        s2 = run({'action': 'status'})
+        c.eq((s2['from'], [f['name'] for f in s2['files']]), ('xplane', ['xp_landings.csv']), 'no own setting: the Output of the X-Plane folder is read (from xplane)', what='default')
+        c.eq(run({'action': 'read', 'name': 'xp_landings.csv'})['_text'], csv, 'and its landing file is read', what='default read')
