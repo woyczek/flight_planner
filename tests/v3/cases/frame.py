@@ -18433,3 +18433,198 @@ def a511(c):
         c.ok(p['acts'] == 0 and abs((p['cross']['top'] + p['cross']['bottom']) / 2 - (p['text']['top'] + p['text']['bottom']) / 2) <= 24, p, f'{w}: a note without a link keeps the text and the cross on one row')
         c.js("() => document.querySelectorAll('#fNotes .f-note [data-x]').forEach(x => x.click())")
     c.check_errors()
+
+
+_JOBS_FIX = {
+    'ok': True, 'held': '',
+    'place': {'id': 'j1', 'set': 'base', 'verb': 'update', 'args': {'zones': ['fr']}, 'age': 120, 'alive': 'alive', 'cancelling': False, 'author': 'XYZ', 'screen': 'data', 'why': 'update-data',
+              'stop': 'clean', 'effect': 'zone-not-installed', 'also': ''},
+    'side': {'id': 'j2', 'set': 'route', 'verb': 'compute', 'args': {'level': 90}, 'age': 12, 'alive': 'alive', 'cancelling': False, 'author': 'ABC', 'screen': 'fuel', 'why': 'auto-level',
+             'stop': 'late', 'effect': 'runs-to-end', 'also': ''},
+    'reads': [{'id': 'j3', 'set': 'route', 'verb': 'levels', 'args': {'levels': [90, 100, 110, 120, 130]}, 'age': 30, 'alive': 'alive', 'cancelling': True, 'author': 'ABC', 'screen': 'maps',
+               'why': 'flight-plan', 'stop': 'late', 'effect': 'stops-between-levels', 'also': ''}],
+    'queue': [{'id': 'q1', 'set': 'ground', 'verb': 'fetch', 'args': {'icao': 'LFRS'}, 'age': 40, 'author': 'ABC', 'screen': 'maps', 'why': 'flight-plan', 'tries': 2, 'stop': 'clean', 'effect': 'nothing-undone'}],
+    'locks': [{'kind': 'sync', 'state': 'running', 'age': 4, 'author': 'ABC', 'screen': 'settings', 'paired': False, 'stop': 'forbidden', 'cause': 'sync'},
+              {'kind': 'sync', 'state': 'waiting', 'age': 40, 'author': 'XYZ', 'screen': '', 'paired': True, 'stop': 'forbidden', 'cause': 'sync'}],
+}
+# what the pilot reads for the fixture above, in clear, in each language: [name, who · why, third line] of a few lines, the sum
+_JOBS_SAY = {
+    'fr': {'sum': '4 en cours · 2 en attente', 'j1': ['Base · Mettre à jour (fr) — 2 min', 'XYZ, Données · à sa demande', ''],
+           'j2': ['Route (RAD, FRA) · Calculer la route à FL090 — 12 s', 'Vous (ABC), Carburant · pour le niveau Auto', ''],
+           'j3': ['Route (RAD, FRA) · Chercher le niveau parmi FL090, FL100, FL110, FL120… — 30 s', 'Vous (ABC), Carte · pour votre plan de vol', 'Arrêt demandé : la recherche s’arrête entre deux niveaux.'],
+           'sync': ['Synchronisation — 4 s', 'Vous (ABC), Réglages', 'Ne se coupe pas : une coupure laisserait le dépôt de données à réparer.'],
+           'wait': ['Synchronisation — en attente, 40 s', 'XYZ, depuis un autre appareil · en attente de la synchronisation en cours, partira ensuite', ''],
+           'q1': ['Plan de sol · Télécharger (LFRS) — en attente, 40 s', 'Vous (ABC), Carte · pour votre plan de vol', 'Mis de côté : il repartira dès que la place est libre.']},
+    'en': {'sum': '4 running · 2 waiting', 'j1': ['Base · Update (fr) — 2 min', 'XYZ, Data · at their request', ''],
+           'j2': ['Route (RAD, FRA) · Compute the route at FL090 — 12 s', 'You (ABC), Fuel · for the Auto level', ''],
+           'j3': ['Route (RAD, FRA) · Find the level among FL090, FL100, FL110, FL120… — 30 s', 'You (ABC), Map · for your flight plan', 'Stop requested: the search stops between two levels.'],
+           'sync': ['Synchronisation — 4 s', 'You (ABC), Settings', 'Cannot be cut: a cut would leave the data repository to repair.'],
+           'wait': ['Synchronisation — waiting, 40 s', 'XYZ, from another device · waiting for the synchronisation in progress, will go next', ''],
+           'q1': ['Ground plan · Download (LFRS) — waiting, 40 s', 'You (ABC), Map · for your flight plan', 'Set aside: it will restart as soon as the place is free.']},
+    'de': {'sum': '4 laufen · 2 wartend', 'j1': ['Basis · Aktualisieren (fr) — 2 min', 'XYZ, Daten · auf dessen Anfrage', ''],
+           'j2': ['Route (RAD, FRA) · Route berechnen bei FL090 — 12 s', 'Sie (ABC), Kraftstoff · für die Ebene Auto', ''],
+           'j3': ['Route (RAD, FRA) · Ebene suchen unter FL090, FL100, FL110, FL120… — 30 s', 'Sie (ABC), Karte · für Ihren Flugplan', 'Stopp angefordert: die Suche hält zwischen zwei Ebenen an.'],
+           'sync': ['Synchronisierung — 4 s', 'Sie (ABC), Einstellungen', 'Lässt sich nicht abbrechen: ein Abbruch ließe das Datenrepository reparaturbedürftig zurück.'],
+           'wait': ['Synchronisierung — wartet, 40 s', 'XYZ, von einem anderen Gerät · wartet auf die laufende Synchronisierung, startet danach', ''],
+           'q1': ['Bodenplan · Herunterladen (LFRS) — wartet, 40 s', 'Sie (ABC), Karte · für Ihren Flugplan', 'Zurückgestellt: er startet neu, sobald der Platz frei ist.']},
+    'es': {'sum': '4 en curso · 2 en espera', 'j1': ['Base · Actualizar (fr) — 2 min', 'XYZ, Datos · a petición de esa persona', ''],
+           'j2': ['Ruta (RAD, FRA) · Calcular la ruta a FL090 — 12 s', 'Usted (ABC), Combustible · para el nivel Auto', ''],
+           'j3': ['Ruta (RAD, FRA) · Buscar el nivel entre FL090, FL100, FL110, FL120… — 30 s', 'Usted (ABC), Mapa · para su plan de vuelo', 'Parada solicitada: la búsqueda se detiene entre dos niveles.'],
+           'sync': ['Sincronización — 4 s', 'Usted (ABC), Ajustes', 'No se puede cortar: un corte dejaría el repositorio de datos por reparar.'],
+           'wait': ['Sincronización — en espera, 40 s', 'XYZ, desde otro dispositivo · a la espera de la sincronización en curso, saldrá después', ''],
+           'q1': ['Plano de tierra · Descargar (LFRS) — en espera, 40 s', 'Usted (ABC), Mapa · para su plan de vuelo', 'Aparcado: volverá a arrancar en cuanto el puesto esté libre.']},
+}
+
+
+@case('A512', 'Travaux du lanceur, the words (SOG-0916): the list of the launcher is revalidated (closed codes, short words, bounded numbers; a forged value is dropped, never shown) and said in sentences of a pilot in the four languages: a line is « what — how long », « who, from where · why », and a THIRD line only for an anomaly (orange) or an explanation (grey); the sum says « 4 running · 2 waiting »; the words of a job are those of busy.js',
+      'A', langs4=True, designs=('standard',), screens=False, phone=False, night=False, tags=('settings',),
+      rule='SOG-0916 (the ergonomist, 11 Dec 2026; the contract of BUGS: GET /__setup/regen/list, closed lists why, screen, effect, cause, cut_by): frame/lib/jobs_view.js is pure; one name per job, the panel\u2019s, everywhere (busy.js has the same French words); Security 11 Dec: every field of a POST body is shown escaped only')
+def a512(c):
+    lang = c.lang
+    c.open('hello')
+    c.until('!!window.FrameJobsView && !!window.SogFrame', timeout=15000, what='the words of the jobs, loaded with the frame (every page that follows a job needs them)')
+    got = c.js("""async (fix) => { const V = window.FrameJobsView, t = window.SogFrame.t, busy = await import('/frame/lib/busy.js'), o = { t, me: 'ABC' }, v = V.view(V.accept(fix), o);
+      const by = id => v.lines.find(l => l.id === id);
+      return { sum: v.sum, running: v.running, waiting: v.waiting, cancellable: v.cancellable, ids: v.lines.map(l => l.id), cancel: v.lines.map(l => l.cancel),
+        j1: by('j1'), j2: by('j2'), j3: by('j3'), sync: by('lock:sync:running'), wait: by('lock:sync:waiting'), q1: by('q1'),
+        fr: { sets: Object.keys(busy.SETS).every(k => V.SETS[k]?.[0] === busy.SETS[k]) && Object.keys(V.SETS).length === Object.keys(busy.SETS).length,
+              verbs: Object.keys(busy.VERBS).every(k => V.VERBS[k]?.[0] === busy.VERBS[k]) && Object.keys(V.VERBS).length === Object.keys(busy.VERBS).length } } }""", _JOBS_FIX)
+    want = _JOBS_SAY[lang]
+    three = lambda l: [norm(f"{l['name']} — {l['dur']}"), norm(l['by']), norm(l['warn'] or l['note'])]
+    c.eq(norm(got['sum']), norm(want['sum']), 'the sum says the running jobs and the waiting ones', what='the sum')
+    c.eq([got['running'], got['waiting'], got['cancellable']], [4, 2, 3], 'four running (the place, the side, the read, the synchronisation), two waiting (the entry, the second synchronisation); three « × » that act (the one already asked is grey)', what='the counts')
+    for k in ('j1', 'j2', 'j3', 'sync', 'wait', 'q1'):
+        c.eq(three(got[k]), [norm(x) for x in want[k]], f'{k}: what, who and why, the third line only for an anomaly or an explanation', what=k)
+    c.eq([got['j1']['cancel'], got['j2']['cancel'], got['j3']['cancel'], got['sync']['cancel'], got['wait']['cancel'], got['q1']['cancel']], ['clean', 'late', 'late', 'none', 'none', 'clean'],
+         'a clean job is cut with a question, a late one asks for the stop, one that cannot be cut has no « × »', what='the forms')
+    c.eq([bool(got['j3']['asked']), got['j2']['warn'], got['sync']['warn'], got['q1']['warn']], [True, '', '', ''], 'orange is for an anomaly only (stop asked, no answer): the explanations are grey', what='orange')
+    c.eq(got['fr'], {'sets': True, 'verbs': True}, 'one name per job: the French words of the panel are those of busy.js, set for set and verb for verb', what='busy.js words')
+    # a job with no answer for five minutes: the anomaly is said, once
+    c.eq([norm(x) for x in c.js("""() => { const V = window.FrameJobsView, o = { t: window.SogFrame.t, me: 'ABC' }, l = V.view(V.accept({ ok: true, place: { id: 'k1', set: 'base', verb: 'build', args: {}, age: 900, alive: 'stuck', silent: 300, stop: 'clean', effect: 'taken-stays' } }), o).lines[0];
+                  return [l.warn, l.note] }""")], [{'fr': 'Sans réponse depuis 5 min.', 'en': 'No answer for 5 min.', 'de': 'Keine Antwort seit 5 min.', 'es': 'Sin respuesta desde hace 5 min.'}[lang], ''],
+         'no answer for five minutes: one orange line, nothing else', what='no answer')
+    # what a page whose job was cut is told (the view of the job: cut_by, cut_why, cut_silent, cut_author)
+    cut = {'fr': ['Annulé depuis les travaux du lanceur.', 'Place rendue par XYZ.', 'Arrêté par le lanceur : sans réponse depuis 5 min.', 'Mis de côté : il repartira dès que la place est libre.'],
+           'en': ['Cancelled from the launcher jobs.', 'Place given back by XYZ.', 'Stopped by the launcher: no answer for 5 min.', 'Set aside: it will restart as soon as the place is free.'],
+           'de': ['Aus den Starter-Aufgaben abgebrochen.', 'Platz zurückgegeben von XYZ.', 'Vom Starter angehalten: keine Antwort seit 5 min.', 'Zurückgestellt: er startet neu, sobald der Platz frei ist.'],
+           'es': ['Cancelado desde los trabajos del lanzador.', 'Puesto devuelto por XYZ.', 'Detenido por el lanzador: sin respuesta desde hace 5 min.', 'Aparcado: volverá a arrancar en cuanto el puesto esté libre.']}[lang]
+    said = c.js("""() => { const V = window.FrameJobsView, o = { t: window.SogFrame.t };
+      return [V.cutSay({ cut_by: 'pilot' }, o), V.cutSay({ cut_by: 'release', cut_author: 'xyz' }, o), V.cutSay({ cut_by: 'guard', cut_why: 'silent', cut_silent: 300 }, o), V.cutSay({ cut_by: 'yield' }, o), V.cutSay({ cut_by: 'nothing' }, o), V.cutSay(null, o)] }""")
+    c.eq([norm(x) for x in said], [norm(cut[0]), norm(cut[1]), norm(cut[2]), norm(cut[3]), '', ''], 'the page whose job was cut is told by whom (the pilot, a page, the guard of the launcher, a gesture), never a code', what='cut by')
+    # a forged value is dropped or kept as text, never read as a tag; a value out of its closed list is not shown
+    forged = c.js("""() => { const V = window.FrameJobsView, o = { t: window.SogFrame.t, me: 'ABC' }, bad = '<img src=x onerror="window.__jobs_owned=1">',
+      l = V.view(V.accept({ ok: true, place: { id: 'a1', set: bad, verb: 'fetch', args: { zones: [bad, 'fr'], icao: bad, level: 99999, levels: [bad, 90] }, age: -5, author: bad, screen: bad, why: bad, stop: bad, effect: bad, cause: bad },
+        reads: [{ id: bad, set: 'base', verb: 'update' }, { id: 'a2', set: 'base', verb: bad }, 'x', null], locks: [{ kind: bad }, { kind: 'sync', state: 'running', author: bad, screen: bad, age: 'x', cause: bad }], queue: 'x' }), o).lines;
+      return [l.length, l.map(x => [x.name, x.by, x.dur, x.cancel, x.note].join('|')), window.__jobs_owned || 0] }""")
+    c.ok(forged[0] == 2 and forged[2] == 0 and all('<' not in s and '>' not in s for s in forged[1]), forged, 'a forged value is dropped; no line carries a tag; the cause out of the list is « not proven », the stop out of the list is « cannot be cut »')
+    c.eq(c.js("() => window.FrameJobsView.accept({ ok: false })") is None and c.js("() => window.FrameJobsView.accept('ok')") is None and c.js("() => window.FrameJobsView.accept(null)") is None, True, 'an answer that is not the contract (ok: true) is nothing', what='not the contract')
+    # the follow of a job: a job cut by another hand tells the page who cut it (one note, never a code); the screen that asks is sent with the job
+    fol = c.js("""async () => { const L = await import('/frame/lib/launcher.js'), notes = [], posts = [];
+      const fake = async (url, o) => { const u = String(url), json = x => new Response(JSON.stringify(x), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        if (o?.method === 'POST') { posts.push(JSON.parse(o.body)); return json({ job: 'j9' }) }
+        return json({ state: 'cancelled', cut_by: 'pilot', result: {} }) };
+      const client = L.launcherClient({ root: 'http://x/', fetch: fake, poll: 1, ui: [(t, k, o) => notes.push([t, k, o?.key]), () => {}, window.SogFrame.t] });
+      const m = client.forModule(L.withScreen({ routes: ['regen/job'] }, 'fuel'), { author: () => 'ABC' });
+      const r = await m.job('regen/job', { set: 'base', verb: 'update' });
+      return { cancelled: r.state, notes, post: posts[0] } }""")
+    c.eq([fol['cancelled'], fol['notes'], fol['post']], ['cancelled', [[cut[0], 'info', 'job-cut']], {'set': 'base', 'verb': 'update', 'author': 'ABC', 'screen': 'fuel'}],
+         'the page that follows a job cut from the list is told so, once, and its job started with its author and its screen', what='the follow')
+    c.check_errors()
+
+
+@case('A513', 'Settings › Travaux du lanceur (SOG-0916): with a launcher on this workstation a card lists what the launcher does (the place, the side, the reads, the locks, the entries set aside), its line in the « State » card says the sum; the « × » of a clean job asks a question that says the consequence, the one of a late job asks for the stop at once, a job that cannot be cut has none; « Cancel all » says the count and what stays; the author is sent in every cancel; a launcher that does not give the list, or a paired device, shows nothing',
+      'A', langs4=True, designs=('standard',), screens=True, phone=True, night=True, tags=('settings',),
+      rule='SOG-0916 (the ergonomist, 11 Dec 2026; BUGS contract §1 to §6): the list is read every 3 s while the card is on screen; the stop is cooperative (the screen reads the list again, « stop asked » comes from it); the fields of the list are shown escaped; the card is in the group « Device » and the line of the State card leads to it')
+def a513(c):
+    lang = c.lang
+    st = {'list': json.loads(json.dumps(_JOBS_FIX)), 'posts': [], 'lan': False, 'ok': True}
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+
+    def handler(route):
+        req = route.request
+        u = urllib.parse.urlparse(req.url)
+        code, body = 200, {}
+        if u.path.endswith('/__setup/status'):
+            body = status
+        elif u.path.endswith('/__setup/regen/list'):
+            code, body = (200, st['list']) if st['ok'] else (403, {'ok': False})
+        elif u.path.endswith('/__setup/regen/job/cancel') and req.method == 'POST':
+            post = json.loads(req.post_data or '{}')
+            st['posts'].append(post)
+            L = st['list']
+            if post.get('all'):
+                L['place'] = None
+                L['queue'] = []
+                L['side']['cancelling'] = True
+                body = {'ok': True, 'cut': ['j1', 'q1'], 'asked': ['j2'], 'kept': [{'kind': 'sync', 'cause': 'sync'}]}
+            elif post.get('id') == 'j2':
+                L['side']['cancelling'] = True
+                body = {'ok': True, 'job': 'j2', 'stop': 'late', 'effect': 'runs-to-end', 'also': ''}
+            elif post.get('id') == 'j1':
+                L['place'] = None
+                body = {'ok': True, 'job': 'j1', 'stop': 'clean', 'effect': 'zone-not-installed', 'also': ''}
+            else:
+                code, body = 409, {'ok': False, 'reason': 'forbidden', 'cause': 'sync'}
+        route.fulfill(status=code, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    want = _JOBS_SAY[lang]
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"]')", timeout=15000, what='the line of the State card')
+    # the line of the State card: the title and the sum; one touch opens the group of the card (« Device ») and leads to it
+    row = c.js("(() => { const li = document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"]'); return [li.querySelector('.f-status-txt span').textContent, li.querySelector('.f-status-txt small')?.textContent || '', li.querySelector('[data-go]')?.dataset.go] })()")
+    c.ok(norm(row[1]) == norm(want['sum']) and row[2] == 'card:jobs', row, 'the State card has its line: the title, the sum, and it leads to the card')
+    c.tap('[data-card="status"] li[data-k="jobs"] [data-go]')
+    c.until("!!document.querySelector('[data-card=\"jobs\"]:not([hidden]) .f-job') && document.querySelector('[data-card=\"jobs\"]').getBoundingClientRect().height > 0", timeout=15000, what='the card of the jobs of the launcher, its group open')
+    rows = c.js("[...document.querySelectorAll('[data-card=\"jobs\"] .f-job')].map(li => [li.dataset.id, [...li.querySelectorAll('.f-job-txt > *')].map(x => x.textContent), li.querySelectorAll('[data-job]').length, li.querySelector('[data-job]')?.disabled || false])")
+    c.eq([r[0] for r in rows], ['j1', 'j2', 'j3', 'lock:sync:running', 'q1', 'lock:sync:waiting'], 'the lines, in order: the place, the side, the reads, the locks that run, the entries set aside, the locks that wait', what='the order')
+    c.eq(norm(rows[0][1][0]), norm(want['j1'][0]), 'the first line of a job says what and how long', what='the first line')
+    c.eq([r[2] for r in rows], [1, 1, 1, 0, 1, 0], 'a « × » on a clean job, a late one and an entry set aside; none on a lock', what='the crosses')
+    c.eq(rows[2][3], True, 'the stop already asked: its « × » is grey', what='asked')
+    c.eq(norm(c.text('[data-card="jobs"] [data-jobs-sum]')), norm(want['sum']), 'the sum under the title', what='the sum')
+    c.eq(c.js("() => window.__jobs_owned || 0"), 0, 'nothing of the list is run', what='no owned')
+    c.shot(f'A513_{c.width}_{lang}_travaux_du_lanceur.png')
+    # a late job: no question, the stop is asked at once, with the author; the list is read again and says « stop asked »
+    c.tap('[data-card="jobs"] [data-job="j2"]')
+    c.until("window.__t.q('[data-card=\"jobs\"] [data-job=\"j2\"]')?.disabled === true", timeout=8000, what='the stop is asked')
+    c.eq([st['posts'][-1], c.count('.f-modal')], [{'id': 'j2', 'via': 'list', 'author': 'ABC'}, 0], 'a late job: the stop is asked at once, no question, the author is sent', what='late')
+    # a clean job: a question that says the consequence; « Let it run » sends nothing; the other button cuts
+    n = len(st['posts'])
+    c.tap('[data-card="jobs"] [data-job="j1"]')
+    c.until("!!document.querySelector('.f-modal [data-no]')", what='the question of a clean job')
+    ask = norm(c.text('.f-modal'))
+    c.ok(norm(want['j1'][0].split(' — ')[0]) in ask, ask, 'the question names the job')
+    c.eq(c.js("() => document.querySelector('.f-modal [data-no]').textContent") != c.js("() => document.querySelector('.f-modal [data-ok]').textContent"), True, 'two different buttons', what='buttons')
+    c.js("() => document.querySelector('.f-modal [data-no]').click()")
+    c.eq(len(st['posts']), n, '« Let it run »: nothing is sent', what='keep')
+    c.tap('[data-card="jobs"] [data-job="j1"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question again')
+    c.js("() => document.querySelector('.f-modal [data-ok]').click()")
+    c.until("!document.querySelector('[data-card=\"jobs\"] .f-job[data-id=\"j1\"]')", timeout=8000, what='the job is cut')
+    c.eq(st['posts'][-1], {'id': 'j1', 'via': 'list', 'author': 'ABC'}, 'a clean job: cut, the author is sent', what='clean')
+    # « Cancel all »: from two cancellable jobs; the count, one line per job, what stays
+    st['list'] = json.loads(json.dumps(_JOBS_FIX))
+    c.until("!!document.querySelector('[data-card=\"jobs\"] .f-job[data-id=\"j1\"]')", timeout=8000, what='the list is back')
+    c.until("!document.querySelector('[data-jobs-all][hidden]')", timeout=8000, what='« Cancel all »')
+    c.tap('[data-jobs-act="all"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question of « Cancel all »')
+    ask = norm(c.text('.f-modal'))
+    c.ok('3' in ask and norm(want['j1'][0].split(' — ')[0]) in ask and norm(want['sync'][0].split(' — ')[0]) in ask, ask, 'the question says the count, names the jobs and what stays (the synchronisation)')
+    c.js("() => document.querySelector('.f-modal [data-ok]').click()")
+    c.until("window.__t.q('[data-card=\"jobs\"] [data-job=\"j2\"]')?.disabled === true", timeout=8000, what='the late job is asked to stop')
+    c.eq(st['posts'][-1], {'all': True, 'author': 'ABC'}, '« Cancel all »: one request, the author is sent', what='all')
+    # a hostile value in a field of the list: shown as text, never run
+    st['list'] = json.loads(json.dumps(_JOBS_FIX))
+    st['list']['place']['args'] = {'zones': ['<img src=x onerror="window.__jobs_owned=1">', 'fr'], 'icao': '<b>x</b>'}
+    st['list']['place']['step'] = '<img src=x onerror="window.__jobs_owned=1">'
+    c.wait(3500)
+    c.eq([c.js("window.__jobs_owned || 0"), c.count('[data-card="jobs"] img'), c.count('[data-card="jobs"] b')], [0, 0, 0], 'a forged zone, icao or step is never read as a tag', what='forged')
+    # no list (a launcher older than the list, or a refusal): no card, no line
+    st['ok'] = False
+    c.until("document.querySelector('[data-card=\"jobs\"]')?.hidden === true", timeout=10000, what='the card goes when the launcher gives no list')
+    c.eq(c.count('[data-card="status"] li[data-k="jobs"]'), 0, 'and so does its line of the State card', what='no line')
+    # a paired device has no card at all
+    status['lan'] = True
+    c.open('settings?card=jobs', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.wait(1500)
+    c.eq([c.count('[data-card="jobs"]'), c.count('[data-card="status"] li[data-k="jobs"]')], [0, 0], 'a paired device: no card, no line', what='paired')
+    c.check_errors()

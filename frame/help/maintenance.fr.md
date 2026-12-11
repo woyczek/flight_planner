@@ -221,6 +221,8 @@ seule copie. Elle est offerte à tous les niveaux quand aucun échange n’est c
 **Les données hors ligne.** Chaque zone publiée a sa ligne : son état sur cet appareil, son cycle et sa taille.
 « Garder hors ligne » la télécharge entière (de préférence en Wi-Fi) ; « Libérer » rend la place. Avec le lanceur, une ligne « Sur le poste (lanceur) » dit ce que pèsent les données locales du poste, dont les cartes que le lanceur garde ; elle se lit seulement, et n'existe pas sans lanceur. Les tailles s'écrivent partout dans les mêmes unités (Kio, Mio, Gio).
 
+**Les travaux du lanceur.** Sur le poste qui a un lanceur, une carte (dans « Appareil ») dit ce que le lanceur fait maintenant : chaque travail sur deux lignes — quoi et depuis combien de temps (« Base · Mettre à jour (fr) — 2 min »), puis qui l'a demandé, depuis quel écran et pourquoi (« Vous (ABC), Carburant · pour le niveau Auto »). Une troisième ligne n'apparaît que pour une anomalie (arrêt demandé, sans réponse ; en orange) ou une explication (« ne se coupe pas : … », « Mis de côté : … » ; en gris). La croix d'un travail propre ouvre une question qui dit ce que l'arrêt laisse ; celle d'un travail qu'on ne coupe qu'à une étape demande l'arrêt tout de suite ; un travail qui ne se coupe pas n'en a pas. « Tout annuler » apparaît à partir de deux travaux et dit ce qui reste. La ligne « Travaux du lanceur » de la carte « État » en donne le compte (« 4 en cours · 2 en attente »). La carte n'existe que sur le poste, jamais depuis un appareil appairé.
+
 ## La clé météo
 
 Le METAR marche sans clé. Le TAF, sur un appareil sans lanceur (téléphone, site), demande une clé personnelle et

@@ -816,6 +816,8 @@ back. The card appears as soon as an exchange is ticked or something is waiting.
 **Offline data.** Each published zone has its row: its state on this device, its cycle and its size. “Keep offline”
 downloads it whole (preferably on Wi-Fi); “Free” gives the space back. With the launcher, a line “On this workstation (launcher)” says what the local data of the workstation weigh, the charts the launcher keeps included; it is read-only, and absent without a launcher. Sizes are written everywhere in the same units (KiB, MiB, GiB).
 
+**The launcher's jobs.** On the workstation that has a launcher, a card (in « Device ») says what the launcher is doing now: each job on two lines — what and for how long (« Base · Update (fr) — 2 min »), then who asked, from which screen and why (« You (ABC), Fuel · for the Auto level »). A third line only appears for an anomaly (stop requested, no answer; orange) or an explanation (« cannot be cut: … », « Set aside: … »; grey). The cross of a clean job opens a question that says what the stop leaves behind; the one of a job that can only stop between two steps asks for the stop at once; a job that cannot be cut has none. « Cancel all » appears from two jobs and says what stays. The « Launcher jobs » line of the « State » card gives the count (« 4 running · 2 waiting »). The card exists on the workstation only, never from a paired device.
+
 ## The weather key
 
 METAR works without a key. TAF, on a device without a launcher (phone, website), needs a personal and free avwx.rest

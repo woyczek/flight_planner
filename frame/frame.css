@@ -3007,3 +3007,62 @@ html.f-limited .f-view {
   flex: none;
   padding-inline: 10px
 }
+/* SOG-0916 (l'ergonome, 11 déc. 2026) : la carte « Travaux du lanceur » des Réglages (frame/settings/jobs.js) : deux lignes de texte par travail (quoi et durée ; qui · pourquoi), une troisième pour une anomalie (orange, ce
+   seul usage de l'orange) ou une explication (grise) ; le « × » est un symbole d'une cible du cadre, absent d'un travail qui ne se coupe pas, sans place réservée */
+.f-jobs {
+  list-style: none;
+  margin: 0;
+  padding: 0
+}
+.f-job {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--sog-border)
+}
+.f-job:first-child {
+  border-top: 0
+}
+.f-job-txt {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px
+}
+.f-job-txt>span:first-child {
+  font-weight: 600;
+  overflow-wrap: anywhere
+}
+.f-job-txt small {
+  color: var(--sog-muted);
+  overflow-wrap: anywhere
+}
+.f-job-dur {
+  color: var(--sog-muted);
+  font-weight: 400
+}
+.f-job-txt .f-job-warn {
+  color: var(--sog-warn)
+}
+.f-job-x {
+  flex: none;
+  min-width: var(--sog-touch, 44px);
+  min-height: var(--sog-touch, 44px);
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 1px solid var(--sog-border);
+  color: var(--sog-fg)
+}
+.f-job-x:disabled {
+  opacity: .4
+}
+[data-jobs-all] {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end
+}
+[data-jobs-all][hidden] {
+  display: none
+}

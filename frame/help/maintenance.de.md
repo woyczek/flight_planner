@@ -228,6 +228,8 @@ ersetzen…“ löscht zuerst, was auf dem Gerät ist, außer dem, was die Siche
 **Die Offline-Daten.** Jede veröffentlichte Zone hat ihre Zeile: ihren Status auf diesem Gerät, ihren Zyklus und ihre
 Größe. „Offline behalten“ lädt sie ganz herunter (am besten im WLAN); „Freigeben“ gibt den Platz zurück. Mit dem Starter sagt eine Zeile „Auf diesem Rechner (Starter)“, wie viel die lokalen Daten des Rechners wiegen, die vom Starter gespeicherten Karten eingeschlossen; sie ist nur lesbar und fehlt ohne Starter. Größen werden überall in denselben Einheiten geschrieben (KiB, MiB, GiB).
 
+**Die Aufgaben des Starters.** Auf dem Rechner mit Starter sagt eine Karte (unter „Gerät“), was der Starter gerade tut: jede Aufgabe in zwei Zeilen — was und wie lange („Basis · Aktualisieren (fr) — 2 min“), dann wer sie angefordert hat, von welchem Bildschirm und warum („Sie (ABC), Kraftstoff · für die Ebene Auto“). Eine dritte Zeile erscheint nur bei einer Auffälligkeit (Stopp angefordert, keine Antwort; orange) oder einer Erklärung („lässt sich nicht abbrechen: …“, „Zurückgestellt: …“; grau). Das Kreuz einer sauberen Aufgabe öffnet eine Frage, die sagt, was der Stopp zurücklässt; das einer Aufgabe, die nur zwischen zwei Schritten anhält, fordert den Stopp sofort an; eine Aufgabe, die sich nicht abbrechen lässt, hat keines. „Alle abbrechen“ erscheint ab zwei Aufgaben und sagt, was bleibt. Die Zeile „Starter-Aufgaben“ der Karte „Zustand“ gibt die Anzahl („4 laufen · 2 wartend“). Die Karte gibt es nur auf dem Rechner, nie von einem gekoppelten Gerät.
+
 ## Der Wetterschlüssel
 
 METAR funktioniert ohne Schlüssel. TAF braucht auf einem Gerät ohne Starter (Telefon, Website) einen persönlichen und

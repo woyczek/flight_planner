@@ -1026,6 +1026,7 @@
     show(P.airline.onboard(env)); // créer ou rejoindre : sous « Mise en route » (SOG-0320)
     // données hors ligne
     show(P.cards.offline(env));
+    show(P.jobs?.card(env)); // SOG-0916 : « Travaux du lanceur » (le poste qui a un lanceur seulement)
     // compte IVAO du pilote par le relais (R1b) : avec un lanceur (le relais de la compagnie ou ce poste) ; le jeton n'est
     // jamais montré, seulement l'état
     show(P.cards.ivao(env));
@@ -1116,6 +1117,7 @@
     P.access.live(env); // synchronisation et écritures en attente, vivantes
     P.airline.live(env); // la liste des compagnies (lue de data/airline/)
     paintOffline(env);
+    P.jobs?.live(env); // SOG-0916 : la liste du lanceur, relue tant que la carte est là
     P.launcher.live(env); // accès du poste (relève toutes les 5 s), clé IVAO, fenêtre Oui / Non annoncée
     // compte IVAO : sans application réglée sur ce poste ou le relais, le bouton est éteint (sa raison en titre), rien ne part
     if (card('ivao') && c.ivao?.setup) c.ivao.setup().then(s => s && paintIvaoApp(s)).catch(() => {});

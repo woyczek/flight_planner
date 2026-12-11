@@ -840,6 +840,8 @@ copia. Se ofrece en todos los niveles cuando no hay intercambio marcado, y solo 
 **Los datos sin conexión.** Cada zona publicada tiene su línea: su estado en este dispositivo, su ciclo y su tamaño.
 «Guardar sin conexión» la descarga entera (mejor por wifi); «Liberar» devuelve el espacio. Con el lanzador, una línea «En este equipo (lanzador)» dice cuánto pesan los datos locales del equipo, incluidas las cartas que guarda el lanzador; es de solo lectura y no existe sin lanzador. Los tamaños se escriben en todas partes con las mismas unidades (KiB, MiB, GiB).
 
+**Los trabajos del lanzador.** En el equipo que tiene un lanzador, una tarjeta (en «Dispositivo») dice lo que el lanzador está haciendo ahora: cada trabajo en dos líneas — qué y desde cuándo («Base · Actualizar (fr) — 2 min»), luego quién lo pidió, desde qué pantalla y por qué («Usted (ABC), Combustible · para el nivel Auto»). Una tercera línea solo aparece ante una anomalía (parada solicitada, sin respuesta; en naranja) o una explicación («no se puede cortar: …», «Aparcado: …»; en gris). La cruz de un trabajo limpio abre una pregunta que dice lo que deja la parada; la de un trabajo que solo se detiene entre dos pasos pide la parada de inmediato; un trabajo que no se puede cortar no la tiene. «Cancelar todo» aparece a partir de dos trabajos y dice lo que queda. La línea «Trabajos del lanzador» de la tarjeta «Estado» da la cuenta («4 en curso · 2 en espera»). La tarjeta solo existe en el equipo, nunca desde un dispositivo emparejado.
+
 ## La clave meteorológica
 
 El METAR funciona sin clave. El TAF, en un dispositivo sin lanzador (teléfono, sitio), requiere una clave personal y
