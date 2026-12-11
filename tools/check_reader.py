@@ -185,9 +185,9 @@ def make(tmp):
             code = 'dynamic-code'
         if not code and ev == 'import' and args and args[0] in BLOCK:
             code = 'dynamic-code'
-        if code:
-            V.append(code)
-            raise PermissionError(code)
+        if code:      # the child ENDS here, saying the code: no exception is raised, so no frame of the hook is left for the module to catch and rewrite
+            os.write(1, ('{"violations": ["%s"]}' % code).encode())
+            os._exit(3)
     return hook, V
 def _run():
     import json, os, sys, importlib.util
@@ -303,6 +303,13 @@ def child(module, fixture, package, mode, seed):
         if os.path.getsize(out_path) > MAX_OUT:
             return {'code': 'too-much-output'}
         raw = open(out_path, 'rb').read()
+    if p.returncode == 3 and raw.strip():      # the audit of the child ended it on a violation and said which
+        try:
+            said = json.loads(raw.decode('utf-8'))
+            if isinstance(said, dict) and list(said) == ['violations'] and said['violations'] and said['violations'][0] in ('network', 'process', 'dynamic-code', 'file'):
+                return {'ok': said, 'raw': raw}
+        except ValueError:
+            pass
     if p.returncode != 0 or not raw.strip():
         return {'code': 'crash'}
     try:
