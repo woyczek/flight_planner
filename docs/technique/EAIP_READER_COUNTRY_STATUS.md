@@ -207,6 +207,84 @@ Keep these rows during the requested expansion: existing reader work must not di
 | Armenia | STAR registered; AWY/points source/profile not established here. | OCR and position proof remain layout-specific; spaces/PRD and VFR/ground pending. |
 | Georgia | Procedure family is registered but kinds remain unproved. Establish kind/position proofs before claiming SID/STAR/APP support; AWY/points not established. | Official spaces/PRD and VFR/ground families unassessed; a registry entry alone is not MVP evidence. |
 
+## Feeding steps by State — the six steps (SOG-0917, 11 December 2026)
+
+The table of the 22 State profiles of `frame/aerodb/sources/` against the six steps of `frame/aerodb/SPEC.md` § 5 octies « The feeding steps of a State », plus Bosnia and Herzegovina (no profile yet). Values come from the LOCAL tables only (the profile `intake` and `host`, `aip.sites.PACKAGES`, `source_references.json`, the catalogue, the derived `hand`); no network was used and no availability probe was run by a session. The closed list of values: `done`, `to do` (the publisher is proved to offer it, or the step is ours to add), `not offered (proved)` (a dated proof with the official address), `unknown`. « unknown » is never written « no ».
+
+Steps: 1 complete package taken by the launcher · 2 unit files through the EAD · 3 unit file through the eAIP of the State · 4 direct links to the files · 5 launcher with a manual fallback · 6 a line in the atlas of the processed eAIPs.
+
+| State (profile) | 1 package | 2 EAD | 3 eAIP unit | 4 links | 5 fallback | 6 atlas |
+|---|---|---|---|---|---|---|
+| Austria (austrocontrol) | unknown | done | to do | done | to do | done |
+| Belgium and Luxembourg (aimbe) | unknown | done | to do | done | to do | done |
+| Czech Republic (anscr) | unknown | done | to do | done | to do | done |
+| Denmark (naviair) | unknown | done | to do | done | to do | done |
+| Estonia (eans) | done | unknown | done | done | done | done |
+| Finland (fintraffic) | unknown | unknown | done | done | done | done |
+| France (sia) | to do | unknown | unknown | done | to do | done |
+| Hungary (hungarocontrol) | unknown | done | unknown | done | to do | done |
+| Iceland (avians) | unknown | unknown | done | done | done | done |
+| Ireland (airnav) | unknown | unknown | done | done | to do | done |
+| Italia (enav) | unknown | done | to do | done | to do | done |
+| Latvia (lgs) | unknown | unknown | done | done | to do | done |
+| Lithuania (anslt) | unknown | done | unknown | done | to do | done |
+| Netherlands (lvnl) | done | unknown | done | done | done | done |
+| Norway (avinor) | unknown | unknown | done | done | to do | done |
+| Portugal (navpt) | to do | unknown | unknown | done | to do | done |
+| Slovak Republic (lps) | unknown | done | to do | done | to do | done |
+| Slovenia (sloveniacontrol) | to do | unknown | unknown | done | to do | done |
+| Spain (enaire) | unknown | unknown | done | done | to do | done |
+| Sweden (lfv) | to do | unknown | unknown | done | to do | done |
+| Switzerland (skyguide) | unknown | done | to do | done | to do | done |
+| United Kingdom (nats) | to do | unknown | unknown | done | to do | done |
+| Bosnia and Herzegovina (bhansa, profile not yet written) | unknown | unknown | unknown | to do | to do | done |
+
+Reading notes: step 1 `to do` means the publisher gives a complete package that the user drops today (`deposit-package`) and the launcher does not take it yet; step 3 `to do` means the publisher's per-part PDFs are dropped by hand today; step 5 is `done` only where the derived hand is `fallback`; step 6 is the line of the State in `frame/aerodb/catalogue.js` (Belgium: the line « Belgium »; the Luxembourg line was not found by name and is to check). Step 2 is `unknown` for every profile without `ead` in its `intake`: whether the EAD serves the State is established by the probe on the workstation of the user, never by a session.
+
+## What the suite READS, by State — the user's eight steps (SOG-0917, 11 December 2026)
+
+The second dimension of the register (the first, « Feeding steps by State », says HOW a State is fed). The user's « eight steps » are what is READ: airways, points and aids (frequencies), airspaces, aerodromes (« ad »), procedures (SID/STAR), ground, VAC, VFR reporting points; and a ninth, the « other » aerodromes (hospital, landable water, water-scooping, supply circuit). Each is attached to a LAYER of `frame/aerodb/reader_progress.json` where one exists today:
+
+| What is read | Layer of `reader_progress.json` | Today |
+|---|---|---|
+| Airways | `routes-points` (ENR 3.1, 3.2, 3.3) | a layer |
+| Points and aids (frequencies) | `routes-points` (ENR 4.4: the points); aids and frequencies: none | points: a layer; aids and frequencies: NO layer |
+| Airspaces | `airspace` (FIR, CTA, TMA, CTR, UIR, FRA) and `prd` (P, R, D, TRA, TSA, MOA, W, A) | two layers |
+| Aerodromes (`ad`) | none (the AD sheets are read by the readers of the VAC family, the SIA base and the bhansa reader, not by a progress layer) | NO layer |
+| Procedures (SID/STAR) | `procedures` (SID, STAR, IAC) | a layer |
+| Ground | `ground` (NAMES, POS, GEOM, ANCHOR) | a layer (4 States listed) |
+| VAC | `vac` and `vach` (POINTS, SEQ, TRACES, INVENT) | a layer (France only listed) |
+| VFR reporting points | `vac` kind POINTS (France); no layer for another State | covered through `vac` |
+| « Other » aerodromes (hospital, landable water, water-scooping, supply circuit) | none | NO layer; the user says France and the UK cover it **from memory: to be CHECKED in the repository, not a fact here** |
+
+Without a layer today: aids and frequencies, aerodromes (`ad`), the « other » aerodromes. Value per State and layer, as the file says it (`up-to-date`, `to-resume`, `to-do`; `—`: the State is not listed in that layer's file today):
+
+| State (zone) | routes-points | airspace | prd | procedures | ground | vac |
+|---|---|---|---|---|---|---|
+| Austria (at) | to-resume | to-do | to-do | up-to-date | — | — |
+| Belgium and Luxembourg (be) | to-resume | to-do | to-do | to-resume | — | — |
+| Czech Republic (cz) | to-resume | to-do | to-do | — | — | — |
+| Denmark (dk) | to-resume | to-do | to-do | to-do | — | — |
+| Estonia (ee) | to-resume | to-do | to-do | to-do | — | — |
+| Finland (fi) | to-resume | to-do | to-do | — | — | — |
+| France (fr) | up-to-date | up-to-date | up-to-date | up-to-date | to-resume | to-resume |
+| Hungary (hu) | up-to-date | to-do | to-do | to-do | — | — |
+| Iceland (is) | up-to-date | to-do | to-do | — | — | — |
+| Ireland (ie) | up-to-date | to-do | to-do | to-resume | to-resume | — |
+| Italia (it) | to-resume | to-do | to-do | up-to-date | — | — |
+| Latvia (lv) | to-resume | to-do | to-do | — | — | — |
+| Lithuania (lt) | up-to-date | to-do | to-do | to-do | — | — |
+| Netherlands (nl) | to-resume | to-do | to-do | — | — | — |
+| Norway (no) | to-resume | to-do | to-do | — | — | — |
+| Portugal (pt) | to-resume | to-do | to-do | to-do | — | — |
+| Slovak Republic (sk) | to-resume | to-do | to-do | — | — | — |
+| Slovenia (si) | to-resume | to-do | to-do | — | — | — |
+| Spain (es) | up-to-date | up-to-date | up-to-date | up-to-date | — | — |
+| Sweden (se) | to-resume | to-do | to-do | to-do | to-resume | — |
+| Switzerland (ch) | to-resume | to-do | to-do | — | — | — |
+| United Kingdom (gb) | up-to-date | up-to-date | up-to-date | up-to-date | to-resume | — |
+| Bosnia and Herzegovina (ba) | — | — | — | — | — | — |
+
 ## Update rule at every delivery
 
 1. Reread the current origin/v3 contracts and inspect fresh register/profile state; do not regenerate or manually edit the product's `reader_progress.json` in this author lot.
