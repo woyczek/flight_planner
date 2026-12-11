@@ -388,3 +388,8 @@
   without author); an empty date never replaces a known one; another pilot's report still never counts. The list, the sheet and
   « Tirer au sort » read the same map. Case N307: two missions whose newer report sorts last for one and first for the other, plus a
   newer report by another pilot; red before on both widths (the first file read was shown), green after.
+  - **Same day, the mission of a REAL report**: `flownOf` compared `metadata.missionId` with the mission's id, but modules/report
+    writes there the REPORT's number (« CRX-003B-1 », `crId`), the mission being `metadata.missionNumber`: no real report ever
+    marked a mission flown; the bench of N2, N3 and N307 used a shape no report has. `crMission` reads the mission part of the
+    report's number (`parseCrId`), else `missionNumber`, else an old record carrying the mission itself. The bench takes the
+    real shape (`cr/reports/<year>/<number>.json`); N2 and N307 red before, green after.

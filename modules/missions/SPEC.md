@@ -69,7 +69,8 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   families of the generator prompt, their letter and their name, never hard-coded twice: read from the registry),
   seven rows then "N autres", a search (id, title, aerodrome, type), a filter by family and by aircraft category.
 - **Each row**: id, title, family, origin → destination, aircraft type, estimated block, and the pilot's own state —
-  "volée le …" from the flight log (a report of `cr/reports/` whose `metadata.missionId` is this id, written by this pilot or
+  "volée le …" from the flight log (a report of `cr/reports/` naming this mission — `metadata.missionId` is the REPORT's number,
+  « CRX-003B-1 », whose mission part is read, else `metadata.missionNumber`; case N307 — written by this pilot or
   without author; case N2; the date of the LAST of these reports, never the first file read: case N307), "affectée" from `affectations.json` when a line carries this pilot's trigram (later, with § 6).
   Nothing else. The list, the order, the families, the search and the family filter: case N2. The search also reads the
   registry's activity (`type`, `subtype`: MEDEVAC, BFM), callsigns and teams (name, service, type: SAMU66, SAMU, H135) and the ICAO codes

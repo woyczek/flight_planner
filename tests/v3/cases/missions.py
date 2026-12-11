@@ -88,9 +88,10 @@ def with_files(registry):
 
 
 def report(i, mission, by):
-    """A report of the flight log that names a mission (cr/reports/, metadata.missionId)."""
-    return [f'cr/reports/2026-10-2{i}_{by}_{i}.json', {'schema': 1, 'by': by, 'metadata': {'date': f'2026-10-2{i}', 'missionId': mission,
-                                                                                               'reportedBy': by}}, 'document']
+    """A report of the flight log that names a mission, in the shape modules/report writes (cr/reports/<year>/<report number>.json):
+    metadata.missionId is the REPORT's number (« CRX-003B-1 »), metadata.missionNumber the mission."""
+    return [f'cr/reports/2026/CR{mission}-{i}.json', {'schema': 1, 'by': by, 'metadata': {
+        'date': f'2026-10-2{i}', 'missionId': f'CR{mission}-{i}', 'missionNumber': mission, 'reportedBy': by}}, 'document']
 
 
 # the YAML files are texts of the repository: kept by the frame's layer as { path, text } (policy reference), the way D33 seeds its mission
@@ -18349,8 +18350,10 @@ def n306(c):
       'never the date of the first file of the list; another pilot\'s report never counts')
 def n307(c):
     def rep(path, mission, date, by):
-        return [f'cr/reports/{path}.json', {'schema': 1, 'by': by, 'metadata': {'date': date, 'missionId': mission, 'reportedBy': by}},
-                'document']
+        # the real shape (see report()): the report's number in missionId, the mission in missionNumber
+        n = path.rsplit('_', 1)[-1]
+        return [f'cr/reports/{path}.json', {'schema': 1, 'by': by, 'metadata': {'date': date, 'missionId': f'CR{mission}-{n}',
+                                                                               'missionNumber': mission, 'reportedBy': by}}, 'document']
     # X-003B: the newer report sorts LAST; X-002A: the newer report sorts FIRST; whatever the order of the list, the first file read is
     # the older one for one of the two missions. X-002A also has a newer report by another pilot, which never counts.
     seed_texts(c)
