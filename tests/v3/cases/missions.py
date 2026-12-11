@@ -18341,3 +18341,29 @@ def n306(c):
     c.shot(f'N306_editeur_v2_{c.width}.png')
     c.js("localStorage.removeItem('cpcoAccess:v1')")
     c.check_errors()
+
+
+@case('N307', 'Missions: « Volée le » is the date of my LAST report of the mission, whatever the order the reports are read in', 'N',
+      tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0897 (the ergonomist, 11 Dec 2026): flownOf keeps, per mission, the latest date of my reports (or reports without author), '
+      'never the date of the first file of the list; another pilot\'s report never counts')
+def n307(c):
+    def rep(path, mission, date, by):
+        return [f'cr/reports/{path}.json', {'schema': 1, 'by': by, 'metadata': {'date': date, 'missionId': mission, 'reportedBy': by}},
+                'document']
+    # X-003B: the newer report sorts LAST; X-002A: the newer report sorts FIRST; whatever the order of the list, the first file read is
+    # the older one for one of the two missions. X-002A also has a newer report by another pilot, which never counts.
+    seed_texts(c)
+    c.open('missions', docs=[rep('2026-10-21_ABC_1', 'X-003B', '2026-10-21', 'ABC'), rep('2026-10-23_ABC_2', 'X-003B', '2026-10-23', 'ABC'),
+                             rep('2026-10-20_ABC_3', 'X-002A', '2026-11-05', 'ABC'), rep('2026-10-22_ABC_4', 'X-002A', '2026-10-22', 'ABC'),
+                             rep('2026-10-24_XYZ_5', 'X-002A', '2026-12-01', 'XYZ')],
+           wait=False, app='company')
+    c.until(f"!!document.querySelector('{M} [data-id=\"X-003B\"] [data-flown]') && !!document.querySelector('{M} [data-id=\"X-002A\"] [data-flown]')",
+            timeout=15000, what='both missions are marked flown')
+    got = [norm(c.text(f'{M} [data-list] [data-id="{i}"] [data-flown]') or '') for i in ('X-003B', 'X-002A')]
+    c.eq(got, [norm(row(c, 'flown').replace('{d}', d)) for d in ('23/10/2026', '05/11/2026')],
+         'each mission shows the date of my last report, never the first file read nor another pilot\'s report', what='flown dates')
+    c.tap(f'{M} [data-list] [data-id="X-003B"]')
+    c.until(f"!!document.querySelector('{M} [data-pane=mission][data-id=\"X-003B\"] [data-flown]')", what='the sheet opens')
+    c.eq(norm(c.text(f'{M} [data-pane=mission] [data-flown]') or ''), norm(row(c, 'flownOn').replace('{d}', '23/10/2026')),
+         'the sheet says the same last date', what='sheet badge')

@@ -70,7 +70,7 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   seven rows then "N autres", a search (id, title, aerodrome, type), a filter by family and by aircraft category.
 - **Each row**: id, title, family, origin → destination, aircraft type, estimated block, and the pilot's own state —
   "volée le …" from the flight log (a report of `cr/reports/` whose `metadata.missionId` is this id, written by this pilot or
-  without author; case N2), "affectée" from `affectations.json` when a line carries this pilot's trigram (later, with § 6).
+  without author; case N2; the date of the LAST of these reports, never the first file read: case N307), "affectée" from `affectations.json` when a line carries this pilot's trigram (later, with § 6).
   Nothing else. The list, the order, the families, the search and the family filter: case N2. The search also reads the
   registry's activity (`type`, `subtype`: MEDEVAC, BFM), callsigns and teams (name, service, type: SAMU66, SAMU, H135) and the ICAO codes
   of the aerodromes; what it reads is written under the field (SOG-0009, N6).
