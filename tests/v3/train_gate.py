@@ -25,6 +25,7 @@ le relais au moins 6 fois ». The gate lives IN the project: nothing touches the
 import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -36,6 +37,7 @@ MIN_WORDS = 8                                  # signs: « the words of the user
 FREE_PUSH = ('frame/help/recette.json',)       # the only file a push to v3 may touch outside a departure
 MARK = '# SOG-0922 train gate'
 ZERO = '0' * 40
+SHA = re.compile(r'[0-9a-f]{40}')
 
 
 def ledger_path():
@@ -75,15 +77,18 @@ def read(ledger=None):
     p = Path(ledger) if ledger else ledger_path()
     out = []
     try:
-        for line in p.read_text(encoding='utf-8').splitlines():
+        # errors='replace': a register that is not UTF-8 never crashes the gate (the bad line is skipped); a date WITH a time zone ("Z", "+01:00") is skipped too:
+        # compared with the naive `now` it raises TypeError, and one forged line would block every train
+        for line in p.read_text(encoding='utf-8', errors='replace').splitlines():
             try:
                 d = json.loads(line)
-                datetime.datetime.fromisoformat(d['at'])
-                datetime.datetime.fromisoformat(d['until'])
+                if not isinstance(d, dict):
+                    continue
+                if any(datetime.datetime.fromisoformat(d[k]).tzinfo is not None for k in ('at', 'until')):
+                    continue
             except (ValueError, KeyError, TypeError):
                 continue
-            if isinstance(d, dict):
-                out.append(d)
+            out.append(d)
     except OSError:
         pass
     return out
@@ -142,9 +147,10 @@ def urgent(words, now=None, ledger=None, head=None, cwd=None):
 def push_changes(remote_sha, local_sha, cwd=None):
     """The files of the REAL diff of a push (from the head of the remote to the pushed SHA), or None when it is unknown (a branch that
     does not exist yet, a deletion, a head of the remote that is not here)."""
-    if local_sha == ZERO or remote_sha == ZERO:
-        return None
-    p = subprocess.run(['git', 'diff', '--name-only', remote_sha, local_sha], cwd=str(cwd or ROOT), capture_output=True, text=True, encoding='utf-8')
+    if local_sha == ZERO or remote_sha == ZERO or not (SHA.fullmatch(str(remote_sha)) and SHA.fullmatch(str(local_sha))):
+        return None      # an unknown diff counts as touching everything; nothing that is not 40 hexadecimal signs reaches git
+    # --no-renames: a rename « tools/x.py → frame/help/recette.json » shows BOTH paths (without it, only the new one)
+    p = subprocess.run(['git', 'diff', '--name-only', '--no-renames', remote_sha, local_sha], cwd=str(cwd or ROOT), capture_output=True, text=True, encoding='utf-8')
     return None if p.returncode else [l.strip() for l in p.stdout.splitlines() if l.strip()]
 
 
