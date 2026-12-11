@@ -13386,10 +13386,13 @@ def a379(c):
         c.until("!!document.querySelector('.f-modal [data-no]')", what=f'the question opens at {w}')
         c.js("() => document.querySelector('.f-modal [data-no]').click()")
         c.js("() => document.querySelectorAll('#fNotes .f-note [data-x]').forEach(x => x.click())")
-        # (2) a bar the frame does not know lies under the note: during the first 400 ms the touch goes through to it; after, the note answers
+        # (2) a bar the frame does not know lies under the note: during the first 400 ms the touch goes through to it; after, the note answers.
+        # WHERE the note is depends on the screen (SOG-0886): a phone keeps it at the foot of the screen, a computer screen (> 760 px, menu on the left) in the top right corner under the header:
+        # the bar lies under the note where it is: the foot (260 px high) at 390, the top right corner (400 px square, the whole of the pile) at 1280
         c.js("() => document.querySelectorAll('[data-test-foot]').forEach(x => x.remove())")     # the foot is known to the frame: the note would sit above it
-        c.js("""() => { window.__kept = 0; window.__under = 0; const u = document.createElement('div'); u.dataset.testBar = ''; u.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:260px;z-index:10;background:#ddd';
-                        const b = document.createElement('button'); b.type = 'button'; b.dataset.testUnder = ''; b.style.cssText = 'width:100%;height:100%'; b.onclick = () => { window.__under++ }; u.append(b); document.body.append(u) }""")
+        place = 'left:0;right:0;bottom:0;height:260px' if w < 761 else 'top:0;right:0;width:400px;height:400px'
+        c.js("""(place) => { window.__kept = 0; window.__under = 0; const u = document.createElement('div'); u.dataset.testBar = ''; u.style.cssText = 'position:fixed;' + place + ';z-index:10;background:#ddd';
+                        const b = document.createElement('button'); b.type = 'button'; b.dataset.testUnder = ''; b.style.cssText = 'width:100%;height:100%'; b.onclick = () => { window.__under++ }; u.append(b); document.body.append(u) }""", place)
         first = c.js("""() => { window.SogFrame.notify('Garde sous les doigts', 'info', { action: { label: 'Garder', run() { window.__kept++ } } });
           const r = document.querySelector('#fNotes .f-note [data-act]').getBoundingClientRect(), el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           return [el.dataset.testUnder !== undefined, !!document.querySelector('#fNotes .f-note[data-fresh]')] }""")
