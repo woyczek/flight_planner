@@ -1224,7 +1224,8 @@
       const p = jobs.then(() => L.job('regen/job', {
         set: 'recette',
         verb,
-        args
+        args,
+        why: 'other' // SOG-0916 b (c) : pourquoi ce travail part (la liste des travaux du lanceur le dit)
       })).catch(() => null);
       jobs = p.then(() => {}, () => {});
       return p;

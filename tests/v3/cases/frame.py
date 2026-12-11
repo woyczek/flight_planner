@@ -18728,3 +18728,19 @@ def a516(c):
     c.wait(1200)
     c.eq(c.count('#fMenu li a[href="#settings?card=jobs"]'), 0, 'from a paired device: no entry', what='paired')
     c.check_errors()
+
+
+@case('A517', 'The jobs of the launcher say WHY they start (SOG-0916 b (c)): the route computation of Carburant says « flight-plan », the reading of the levels of the « Auto » choice says « auto-level » — a word of the closed list of the launcher, sent in the body of the job with the author and the screen',
+      'A', langs4=False, designs=('standard',), screens=False, night=False, tags=('frame', 'fuel'),
+      rule='SOG-0916 b (c) (the ergonomist, 11 Dec 2026): the list of the jobs says « for your flight plan » / « for the Auto level » only if the page said why; the launcher ignores a word out of its list, so the word is written at the source of the call')
+def a517(c):
+    c.open('hello')
+    c.until('!!window.SogFrame', timeout=20000, what='the frame')
+    got = c.js("""async () => {
+      const RE = await import('/modules/fuel/route_engine.js'), posts = [];
+      const launcher = { job: async (route, body) => { posts.push(body); return { ok: true, result: { ok: true } } } };
+      await RE.run(launcher, { dep: 'LFRS', arr: 'LFRN' });
+      await RE.levels(launcher, { dep: 'LFRS', arr: 'LFRN', levels: [90, 100] });
+      return posts.map(p => [p.set, p.verb, p.why]) }""")
+    c.eq(got, [['route', 'compute', 'flight-plan'], ['route', 'levels', 'auto-level']], 'the computation says « flight-plan », the reading of the levels « auto-level »', what='why')
+    c.check_errors()
