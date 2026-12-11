@@ -7497,15 +7497,15 @@
  ],
  "decisions": [
   {
-   "id": "Q-0376",
-   "fiche": "SOG-0894",
+   "id": "Q-0377",
+   "fiche": "SOG-0915",
    "app": "pilote",
-   "question": "Vols › Mes vols › un vol (le débriefing, avec ses touchers) : tes fichiers d’atterrissage (l’export CSV du plugin de score, que le tableau des atterrissages V2 te faisait choisir à la main) : comment la V3 doit-elle les trouver ?",
-   "context": "Aujourd’hui la V2 (tableau des atterrissages) ne connaît aucun dossier : tu choisis le ou les CSV à chaque fois. Avec un dossier fixe, le lanceur les lit sur ce poste seulement ; rien n’entre dans le dépôt.",
+   "question": "Carburant › niveau et route : pour dire quelle route le moteur te propose de LFBD à LFST au FL220 et en combien de temps, AeroDB doit faire tourner le moteur sur ta base. Comment ?",
+   "context": "Cause trouvée : les huit règles refusées sont bien dans le RAD, mais elles visent les volumes de route libre français (LFFRAE, LFFRANE, LFFRASW…), dont le moteur n’a pas les contours : il les dit « à interpréter » et rend la route quand même. Environ 37 % des départs et 44 % des arrivées français sont concernés. Rien n’est écrit dans ta base ; aucun chiffre ni point de ta route n’entre dans le dépôt.",
    "options": [
-    "Je choisis le fichier à la main quand j’en ai besoin, comme en V2",
-    "Un dossier fixe sur ce poste, que le lanceur lit tout seul",
-    "Les deux : le dossier fixe par défaut, le choix à la main reste possible (recommandé)"
+    "Il lit ma base en lecture seule, pour ce constat seulement (recommandé)",
+    "Je copie ma base dans un dossier d’essai et il travaille sur la copie",
+    "Non : il continue sur une base inventée"
    ],
    "since": "2026-12-11",
    "state": "todo"
@@ -8349,6 +8349,23 @@
    "choice": null,
    "text": "1/ pourquoi ? 2/ comment compte-tu lire la taille réelle ? 3/ si la taille n’est pas annoncée, on peut sans doute découper ? 4/ si on ne peut pas découper, on warn, mais on continue à lire « jusqu’à 16M » 5/ à 16M (ou moins, trouver un plafond), on bloque",
    "at": "2026-12-11T07:53:40Z"
+  },
+  {
+   "id": "Q-0376",
+   "fiche": "SOG-0894",
+   "app": "pilote",
+   "question": "Vols › Mes vols › un vol (le débriefing, avec ses touchers) : tes fichiers d’atterrissage (l’export CSV du plugin de score, que le tableau des atterrissages V2 te faisait choisir à la main) : comment la V3 doit-elle les trouver ?",
+   "context": "Aujourd’hui la V2 (tableau des atterrissages) ne connaît aucun dossier : tu choisis le ou les CSV à chaque fois. Avec un dossier fixe, le lanceur les lit sur ce poste seulement ; rien n’entre dans le dépôt.",
+   "options": [
+    "Je choisis le fichier à la main quand j’en ai besoin, comme en V2",
+    "Un dossier fixe sur ce poste, que le lanceur lit tout seul",
+    "Les deux : le dossier fixe par défaut, le choix à la main reste possible (recommandé)"
+   ],
+   "since": "2026-12-11",
+   "state": "answered",
+   "choice": 2,
+   "text": "",
+   "at": "2026-12-11T09:13:05Z"
   }
  ],
  "readers": [
