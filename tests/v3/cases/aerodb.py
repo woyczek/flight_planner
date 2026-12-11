@@ -16899,13 +16899,18 @@ def k469(c):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     # no NEW guard of its own around a json.load in tools/ (the list of the sites still to migrate only shrinks)
+    def own_guards(text):
+        n = len([1 for line in text.split('\n') if re.match(r'\s*except\b[^#\n]*RecursionError', line) or re.match(r'\s*except Exception\b[^\n]*(RecursionError|imbrication)', line)])
+        return n if n and re.search(r'(?<!safe_)json\.loads?\(', text) else 0      # `safe_json.load(s)` is the migration, never a guard of its own
+    handler = 'try:\n    pass\nexcept (ValueError, RecursionError):\n    pass\n'
+    c.eq((own_guards('v = json.loads(raw)\n' + handler), own_guards('v, why = safe_json.loads(raw)\n' + handler), own_guards('v = safe_json.load(path, 9)\n' + handler)), (1, 0, 0),
+         'a raw json.loads next to a handler of RecursionError is a guard of its own; a call of safe_json (load, loads) is not: a file that migrated may keep an unrelated handler', what='regex')
     found = {}
     for p in sorted((ROOT / 'tools').rglob('*.py')):
         if p.name == 'safe_json.py' or '__pycache__' in p.parts:
             continue
-        text = p.read_text(encoding='utf-8', errors='replace')
-        n = len([1 for line in text.split('\n') if re.match(r'\s*except\b[^#\n]*RecursionError', line) or re.match(r'\s*except Exception\b[^\n]*(RecursionError|imbrication)', line)])
-        if n and re.search(r'json\.loads?\(', text):
+        n = own_guards(p.read_text(encoding='utf-8', errors='replace'))
+        if n:
             found[p.relative_to(ROOT).as_posix()] = n
     c.eq(found, LEGACY_JSON_GUARDS, 'the files of tools/ that guard a json.load themselves are exactly the list of the sites still to migrate to safe_json (a new site is refused; a migrated one leaves the list)', what='own guards')
 
