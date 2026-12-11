@@ -29,6 +29,7 @@ import {
   staleBy
 } from './panels.js';
 import {
+  afterBuild,
   launch,
   runChunks,
   settle
@@ -282,6 +283,8 @@ async function chainOp(me, run, verb) {
     ids = run.set === 'aircraft' ? M.SETS.aircraft.steps : sel.ids;
   if (run.set === 'base' && ids.length > M.MAX_ZONES) await runChunks(me, run.set, verb, sel);
   else await settle(me, await launch(run.set, verb, M.setArgs(run.set, verb, sel), ids), true);
+  if (run.set === 'base' && verb === 'build') await afterBuild(
+    me); // SOG-0914 : « Mettre à jour » construit aussi la base : les zones VATSIM sont lues au même endroit que par « Construire »
   if (S !== me) return null;
   const op = S.lastOp;
   if (op) return {

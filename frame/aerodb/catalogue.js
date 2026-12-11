@@ -1981,6 +1981,42 @@
     localOnly: false,
     lic: ['Domaine public (FAA)', 'Public domain (FAA)', 'Gemeinfrei (FAA)', 'Dominio público (FAA)']
   }, {
+    id: 'vatsim',
+    rhythm: 'none',
+    group: 'base',
+    zones: ['vatsim'],
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'python',
+      id: 'vatspy'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['Limites FIR/UIR de VATSIM (VATSpy Data Project)', 'VATSIM FIR/UIR boundaries (VATSpy Data Project)',
+      'VATSIM-FIR/UIR-Grenzen (VATSpy Data Project)',
+      'Límites FIR/UIR de VATSIM (VATSpy Data Project)'
+    ],
+    url: 'https://github.com/vatsimnetwork/vatspy-data-project',
+    licUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    gives: [
+      'Les limites des FIR et UIR de VATSIM, avec leurs codes OACI et leurs préfixes d’indicatif : la FIR d’un centre VATSIM hors des zones officielles de la base (lues par « Construire », jamais en arrière-plan ; le commit lu est dit à l’écran Données).',
+      'The VATSIM FIR and UIR boundaries, with their ICAO codes and callsign prefixes: the FIR of a VATSIM centre outside the official zones of the base (read by “Build”, never in the background; the commit read is told on the Data screen).',
+      'Die FIR- und UIR-Grenzen von VATSIM mit ihren ICAO-Codes und Rufzeichen-Präfixen: die FIR eines VATSIM-Centers außerhalb der amtlichen Zonen der Basis (von „Aufbauen“ gelesen, nie im Hintergrund; der gelesene Commit steht im Bildschirm Daten).',
+      'Los límites de las FIR y UIR de VATSIM, con sus códigos OACI y prefijos de indicativo: la FIR de un centro VATSIM fuera de las zonas oficiales de la base (leídos por «Construir», nunca en segundo plano; el commit leído se dice en la pantalla Datos).'
+    ],
+    pub: 'VATSIM (VATSpy Data Project)',
+    credit: ['Source : VATSpy Data Project (VATSIM), CC BY-SA 4.0', 'Source: VATSpy Data Project (VATSIM), CC BY-SA 4.0',
+      'Quelle: VATSpy Data Project (VATSIM), CC BY-SA 4.0', 'Fuente: VATSpy Data Project (VATSIM), CC BY-SA 4.0'
+    ],
+    localOnly: false,
+    lic: ['CC BY-SA 4.0 (partage dans les mêmes conditions)', 'CC BY-SA 4.0 (share alike)',
+      'CC BY-SA 4.0 (Weitergabe unter gleichen Bedingungen)',
+      'CC BY-SA 4.0 (compartir igual)'
+    ]
+  }, {
     id: 'vac',
     group: 'base',
     steps: {

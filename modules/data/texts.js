@@ -968,6 +968,45 @@ export const TX = {
     'The launcher did not record the tick: it stays as it was.',
     'Der Starter hat das Häkchen nicht gespeichert: es bleibt wie zuvor.', 'El lanzador no registró la casilla: queda como estaba.'
   ],
+  // SOG-0914 : la ligne « Zones VATSIM » du panneau de la base (la lecture des limites FIR / UIR du VATSpy Data Project, faite par « Construire ») et la mention de sa source (CC BY-SA 4.0)
+  vatsim: {
+    read: ['Zones VATSIM : lues le {d} (version {c}).', 'VATSIM zones: read on {d} (version {c}).',
+      'VATSIM-Zonen: am {d} gelesen (Version {c}).',
+      'Zonas VATSIM: leídas el {d} (versión {c}).'
+    ],
+    none: ['Zones VATSIM : pas encore lues ; « Construire » les lit.', 'VATSIM zones: not read yet; “Build” reads them.',
+      'VATSIM-Zonen: noch nicht gelesen; „Aufbauen“ liest sie.', 'Zonas VATSIM: aún sin leer; «Construir» las lee.'
+    ],
+    running: ['Zones VATSIM : lecture en cours…', 'VATSIM zones: reading…', 'VATSIM-Zonen: wird gelesen…', 'Zonas VATSIM: leyendo…'],
+    fail: ['Zones VATSIM : pas lues ({m}). Les contrôleurs VATSIM s’affichent sans leur zone.',
+      'VATSIM zones: not read ({m}). VATSIM controllers are shown without their zone.',
+      'VATSIM-Zonen: nicht gelesen ({m}). VATSIM-Lotsen werden ohne ihre Zone angezeigt.',
+      'Zonas VATSIM: sin leer ({m}). Los controladores de VATSIM se muestran sin su zona.'
+    ],
+    keptFail: ['Zones VATSIM : lues le {d} (version {c}) · relecture échouée le {f} ({m}).',
+      'VATSIM zones: read on {d} (version {c}) · re-read failed on {f} ({m}).',
+      'VATSIM-Zonen: am {d} gelesen (Version {c}) · erneutes Lesen am {f} fehlgeschlagen ({m}).',
+      'Zonas VATSIM: leídas el {d} (versión {c}) · relectura fallida el {f} ({m}).'
+    ],
+    why: {
+      rate: ['la source limite les lectures, réessayez plus tard', 'the source limits the reads, try again later',
+        'die Quelle begrenzt die Abrufe, später erneut versuchen',
+        'la fuente limita las lecturas, inténtelo más tarde'
+      ],
+      refused: ['la réponse de la source n’a pas la forme attendue', 'the answer of the source is not in the expected form',
+        'die Antwort der Quelle hat nicht die erwartete Form', 'la respuesta de la fuente no tiene la forma esperada'
+      ],
+      net: ['la source ne répond pas', 'the source does not answer', 'die Quelle antwortet nicht', 'la fuente no responde'],
+      busy: ['le poste est occupé, « Construire » les relira', 'the workstation is busy, “Build” will read them again',
+        'der Arbeitsplatz ist belegt, „Aufbauen“ liest sie erneut', 'el puesto está ocupado, «Construir» las leerá de nuevo'
+      ],
+      write: ['écriture impossible sur ce poste', 'cannot write on this workstation', 'Schreiben auf diesem Arbeitsplatz nicht möglich',
+        'no se puede escribir en este puesto'
+      ]
+    },
+    source: ['Source :', 'Source:', 'Quelle:', 'Fuente:'],
+    licence: ['licence', 'licence', 'Lizenz', 'licencia']
+  },
   licencesLink: ['Sources et licences', 'Sources and licences', 'Quellen und Lizenzen', 'Fuentes y licencias'],
   personalName: {
     airnav: ['AirNav Ireland (AIP Irlande)', 'AirNav Ireland (Ireland AIP)', 'AirNav Ireland (AIP Irland)',

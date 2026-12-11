@@ -3017,8 +3017,8 @@
         });
       },
       /** Le périmètre d'un aérodrome et la FIR d'un centre (SOG-0381 lot 1, perimeter.js) : `const P = await aerodb.perimeter(); await P.perimeterOf('LFRN'); await P.firOfCentre('LFFF_CTR')`. */
-      /** Les limites FIR / UIR de VATSIM (SOG-0914, VATSpy Data Project, CC BY-SA 4.0) publiées par la construction : le fichier `sia/base/vatsim/airspaces.json` tel qu'il est, ou null (absent, pas encore lu). Un fichier hostile : `perimeter.js` le revalide avant de s'en servir. */
-      vatsimFirs: async () => valueOf(await read(`${PUB}vatsim/airspaces.json`, true)) || null,
+      /** Les limites FIR / UIR de VATSIM (SOG-0914, VATSpy Data Project, CC BY-SA 4.0) publiées par la construction : le fichier `sia/base/vatsim/airspaces.json` tel qu'il est, ou null (absent, pas encore lu). Un fichier hostile : `perimeter.js` le revalide avant de s'en servir. `vatsimFirs('notice')` : la mention de la source (`NOTICE.json` : dépôt, licence, commit lu, date), que la page Données revalide. */
+      vatsimFirs: async which => valueOf(await read(`${PUB}vatsim/${which === 'notice' ? 'NOTICE' : 'airspaces'}.json`, true)) || null,
       perimeter: () => loadOwn('perimeter.js', 'AeroDBPerimeter').then(() => window.AeroDBPerimeter.bind(api)),
       /** Toutes les zones connues de la suite (AERODB_ZONES), publiées ou non : [{ id, names: [fr, en, de, es], frames, published }],
        *  dans l'ordre de leur nom français (« Ajouter un pays » du module Données). */

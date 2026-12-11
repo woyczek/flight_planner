@@ -39,6 +39,9 @@ import {
   readCharts
 } from './charts.js';
 import {
+  readVatsimAfterBuild
+} from './vatsim.js';
+import {
   buildZones,
   fetchSummary,
   gateOf,
@@ -595,13 +598,21 @@ export async function startOp(set, verb) {
     dry = verb === 'purge' || sheets,
     // les appareils : les lignes d'une construction ou d'un téléchargement sont les trois étapes ; la purge ne compte rien par élément
     ids = set === 'aircraft' ? verb === 'purge' || sheets ? [] : M.SETS.aircraft.steps : sel.ids;
-  if (set === 'base' && (verb === 'fetch' || verb === 'build') && ids.length > M.MAX_ZONES) return void await runChunks(me, set, verb,
-    sel);
+  if (set === 'base' && (verb === 'fetch' || verb === 'build') && ids.length > M.MAX_ZONES) {
+    const verdict = await runChunks(me, set, verb, sel);
+    if (verb === 'build' && verdict === 'ok') await afterBuild(me);
+    return;
+  }
   if (set === 'base' && verb === 'purge' && ids.length > M.MAX_ZONES) return void await purgeChunks(me, sel);
   await settle(me, await launch(set, verb, dry ? {
     ...args,
     dry: true
   } : args, ids, dry, args), true);
+  if (set === 'base' && verb === 'build') await afterBuild(me);
+}
+/** SOG-0914 : à la fin d'une construction RÉUSSIE de la base (le geste « Construire »), la lecture des limites VATSIM (vatsim.js) ; rien après un échec, un arrêt ou un autre écran. */
+export async function afterBuild(me) {
+  if (S === me && S.lastOp?.set === 'base' && S.lastOp.verb === 'build' && S.lastOp.out?.kind === 'done') await readVatsimAfterBuild(me);
 }
 /** Un verbe de la base sur plus de 60 zones : des tranches de 60 au plus, construites ou téléchargées l'une après l'autre (le lanceur tient UN travail à la fois : la suivante part à la fin de la précédente). Les zones sont indépendantes (SOG-0180) : une tranche en échec (ou en échec partiel)
  *  ne retient pas les suivantes, ses zones sont des lignes avec leur raison ; seuls un arrêt demandé, une interruption ou un motif propre à tout le travail (M.chunkVerdict : 'stop') arrêtent. `sel` : la sélection (ids, personal) ; rend 'ok' | 'stop' ('failed' des tranches se rend 'ok' : le bilan dit

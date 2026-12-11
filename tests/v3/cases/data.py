@@ -293,6 +293,8 @@ def _stub(cfg):
           read: async () => ov.file ? { value: JSON.parse(JSON.stringify(ov.file)), text: JSON.stringify(ov.file), rev: 'r' + ov.rev } : null,
           put: ov.ro ? undefined : async (p, v) => { ov.file = JSON.parse(JSON.stringify(v)); ov.rev++; ov.puts.push(JSON.stringify(v)) } }) } }
     if (cfg.packs) A.packs = async () => cfg.packs;   // the country packs of aerodb (packs(), SOG-0065): absent unless the case gives them
+    // SOG-0914: the notice of the VATSIM zones published beside the base (NOTICE.json): window.__stub.vatsim = { notice } (a case changes it between steps); absent unless the case gives `vatsim`
+    if (cfg.vatsim) A.vatsimFirs = async which => which === 'notice' ? window.__stub.vatsim.notice : null;
     A.zones = ok('zones', 'zones'); A.coverageByState = ok('coverageByState', 'states'); if (!cfg.realOutlines) A.zoneOutlines = ok('zoneOutlines', 'outlines');
     // Portugal's catalogue entry (SOG-0244): 'pick' = the source the user takes by hand from the start (fetch.pick + its step-by-step), 'nopick' = an ordinary downloaded source (the cases of the plain line)
     const navpt = r => { const e = r?.byId?.('navpt'); if (!e || !cfg.navpt) return;
@@ -18407,3 +18409,167 @@ def l286(c):
     c.eq(c.js("(() => [...document.querySelectorAll('[data-set-panel=proc] [data-charts-line] button')].map(b => b.textContent))()"), [W['go']], 'the button of the line of the charts only: no second « Lire les cartes » under « Tracés relus »', what='one button')
     c.eq(c.js(line), norm(said(st['charts_review'])), 'the line « Tracés relus » says the why all the same', what='why kept')
     c.check_errors()
+
+
+@case('K1637', "Données › the line « Zones VATSIM » of the base panel (SOG-0914, page side, run under node on modules/data/vatsim.js): « Build » reads the VATSIM zones by the verb base/vatspy and the result is ONE line in the four languages — « Zones VATSIM : lues (commit 1a2b3c4, le 11/12/2026). » — "
+      "then the source with its two fixed links (VATSpy Data Project, CC BY-SA 4.0); not read yet, running, and the failures (rate, refused, network, busy, write) in one sentence each, the zones already read kept; nothing at all without the verb and without a published notice; "
+      "a notice that is not a SHA and a date is not shown; a read that fails raises a warning notification; « recent » and « unchanged » say nothing more",
+      'K', static=True, tags=('data',),
+      rule='SOG-0914 (the ergonomist, 11 Dec 2026): no new button, the build also reads VATSpy, its result in one line; the mention of the source and of the commit read where the base cites its sources; warnings as floating notifications (AppFramework.notify).')
+def k1637(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+const st = await import(process.argv[1] + 'modules/data/state.js');
+const V = await import(process.argv[1] + 'modules/data/vatsim.js');
+const { TX } = await import(process.argv[1] + 'modules/data/texts.js');
+const IDX = { fr: 0, en: 1, de: 2, es: 3 };
+const SHA = 'a1b2c3d' + '0'.repeat(33), out = {};
+const mk = (lang, over = {}) => { const notes = [], calls = [];
+  st.setState({ ctx: { lang: () => lang, t: (row, v) => String(Array.isArray(row) ? (row.length > 1 ? row[IDX[lang]] : row[0]) : row).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m), notify: (t, k) => notes.push([t, k]),
+    aerodb: { vatsimFirs: async w => w !== 'notice' ? null : over.notice === undefined ? { commit: SHA, readAt: '2026-12-11T08:00:00Z', licence: 'CC BY-SA 4.0' } : over.notice,
+      sources: async () => ({ byId: id => id === 'vatsim' ? { url: 'https://github.com/vatsimnetwork/vatspy-data-project', licUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' } : null }) },
+    launcher: over.launcher === null ? null : { job: async (route, body) => { calls.push([route, body]); return over.job ? over.job(body) : { state: 'done', result: { ok: true, reason: 'read' } }; } } },
+    known: over.known === undefined ? ['base/vatspy'] : over.known, body: null });
+  return { notes, calls }; };
+const plain = h => h.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+out.langs = {};
+for (const lang of ['fr', 'en', 'de', 'es']) {
+  const w = mk(lang);
+  const none = V.vatsimLineHtml(false);
+  await V.readVatsimNotice();
+  const read = V.vatsimLineHtml(false);
+  out.langs[lang] = [plain(none), plain(read), /href="https:\/\/github\.com\/vatsimnetwork\/vatspy-data-project"/.test(read), /href="https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0\/"/.test(read), (read.match(/rel="noopener noreferrer"/g) || []).length];
+}
+// no verb, no notice: the hidden place; a notice without the verb (a paired device): the line and the source
+mk('fr', { known: [], notice: null }); await V.readVatsimNotice(); out.nothing = V.vatsimLineHtml(false);
+mk('fr', { known: [] }); await V.readVatsimNotice(); out.noVerb = plain(V.vatsimLineHtml(false));
+// a notice that is not a SHA and a date is not shown
+for (const bad of [{ commit: 'master', readAt: '2026-12-11T08:00:00Z' }, { commit: SHA, readAt: 'yesterday' }, { commit: { x: 1 }, readAt: '2026-12-11T08:00:00Z' }, 'x', 42]) { mk('fr', { known: [], notice: bad }); await V.readVatsimNotice(); (out.bad ||= []).push(V.vatsimLineHtml(false).includes('data-vatsim-text')); }
+// the gesture: ok / recent / unchanged say nothing more; failures say it once, keep the zones read
+const rows = [];
+for (const [name, job] of [['read', () => ({ state: 'done', result: { ok: true, reason: 'read' } })], ['recent', () => ({ state: 'done', result: { ok: true, reason: 'recent' } })], ['unchanged', () => ({ state: 'done', result: { ok: true, reason: 'unchanged' } })],
+  ['rate', () => ({ state: 'done', result: { ok: false, reason: 'rate' } })], ['shape', () => ({ state: 'done', result: { ok: false, reason: 'shape' } })], ['http-404', () => ({ state: 'done', result: { ok: false, reason: 'http-404' } })],
+  ['network', () => ({ state: 'done', result: { ok: false, reason: 'network' } })], ['write', () => ({ state: 'done', result: { ok: false, reason: 'write' } })], ['busy', () => ({ ok: false, status: 409, reason: 'busy', job: 'x' })], ['threw', () => { throw new Error('x'); }]]) {
+  const me = mk('fr', { job }); await V.readVatsimNotice(); const me0 = st.S; await V.readVatsimAfterBuild(me0);
+  rows.push([name, me.calls.length, me.calls[0] && me.calls[0][1], me.notes.map(n => n[1]), plain(V.vatsimLineHtml(false)).slice(0, 150)]);
+}
+out.rows = rows;
+// no notice at all: the warning (notification and line)
+const nzN = [], nzL = [];
+for (const reason of ['rate', 'shape', 'network', 'write']) { const w = mk('fr', { notice: null, job: () => ({ state: 'done', result: { ok: false, reason } }) }); await V.readVatsimNotice(); await V.readVatsimAfterBuild(st.S); nzN.push(w.notes.length === 1 ? w.notes[0][1] : w.notes.length); nzL.push(plain(V.vatsimLineHtml(false))); }
+out.noZone = [nzN, nzL];
+// no launcher, or the verb unknown: nothing is asked
+const a = mk('fr', { launcher: null }); await V.readVatsimAfterBuild(st.S); const b = mk('fr', { known: [] }); await V.readVatsimAfterBuild(st.S);
+out.skipped = [a.calls.length, b.calls.length];
+out.why = ['rate', 'busy', 'write', 'network', 'timeout', 'http-500', 'shape', 'sha', 'url', 'too-large', undefined].map(V.whyKey);
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script, (ROOT).resolve().as_uri() + '/'], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-900:], 'node runs', 'the page module runs under node', what='run')
+    o = json.loads(r.stdout)
+    src = ' · VATSpy Data Project (VATSIM)'
+    for lang, (none, read, gh, lic, rels) in o['langs'].items():
+        c.ok(none.startswith(('Zones VATSIM', 'VATSIM zones', 'VATSIM-Zonen', 'Zonas VATSIM')) and ' 1a2b3c4' not in none, none, f'{lang}: not read yet, the line says so', what=f'none {lang}')
+        c.ok('a1b2c3d' in read and '11' in read and 'ommit' not in read and 'VATSpy Data Project (VATSIM)' in read.replace(' ', ' ') and 'CC BY-SA 4.0' in read.replace(' ', ' '), read, f'{lang}: the version (7 signs), the date and the source with its licence; never the word commit', what=f'read {lang}')
+        c.eq((gh, lic, rels), (True, True, 2), f'{lang}: the two links are the fixed ones (the repository, the licence), opened with noopener', what=f'links {lang}')
+    c.eq(o['nothing'], '<div data-vatsim-line hidden></div>', 'no verb and no notice: nothing is said, the place is hidden', what='nothing')
+    c.ok(o['noVerb'].startswith('Zones VATSIM : lues le 11/12/2026 (version a1b2c3d)'), o['noVerb'], 'a device without the verb but with the published notice: the line and the source', what='no verb')
+    c.eq(o['bad'], [False] * 5, 'a notice that is not (a SHA of 40 hexadecimal signs, a date) is not shown', what='bad notice')
+    rows = {r[0]: r for r in o['rows']}
+    for name in ('read', 'recent', 'unchanged'):
+        c.eq((rows[name][1], rows[name][2], rows[name][3]), (1, {'set': 'base', 'verb': 'vatspy', 'args': {}}, []), f'{name}: one job base/vatspy without arguments, no warning', what=f'job {name}')
+        c.ok(rows[name][4].startswith('Zones VATSIM : lues le 11/12/2026 (version a1b2c3d)'), rows[name][4], f'{name}: the line is the published one', what=f'line {name}')
+    for name, why in (('rate', 'la source limite les lectures'), ('shape', 'la réponse de la source n’a pas la forme attendue'), ('http-404', 'la source ne répond pas'),
+                      ('network', 'la source ne répond pas'), ('write', 'écriture impossible'), ('busy', 'le poste est occupé'), ('threw', 'la source ne répond pas')):
+        c.eq((rows[name][3], why in rows[name][4], 'lues le 11/12/2026 (version a1b2c3d) · relecture échouée le' in rows[name][4]), ([], True, True), f'{name}: NO notification (zones are read), the cause on the line, the zones already read kept with both dates', what=f'fail {name}')
+    nz = o['noZone']
+    c.eq(nz[0], ['warn'] * 4, 'no zone read: ONE warning notification per failed build', what='no zone notes')
+    c.ok(all('sans leur zone' in x for x in nz[1]), nz[1], 'no zone read: the cause and the consequence on the line', what='no zone line')
+    c.eq(o['skipped'], [0, 0], 'no launcher, or the verb unknown: nothing is asked', what='skipped')
+    c.eq(o['why'], ['rate', 'busy', 'write', 'net', 'net', 'net', 'refused', 'refused', 'refused', 'refused', 'refused'], 'the reasons of the verb in the five words', what='why keys')
+
+
+@case('K1638', "Données: « Construire » also reads the VATSIM zones (SOG-0914): after a build that succeeded, ONE more job base/vatspy without arguments, no new button; the line « Zones VATSIM : lues le … (version …) » of the base panel says it in one sentence, the source under it "
+      "with the links of the catalogue; a failed re-read keeps the zones already read (neutral tone, both dates, NO notification)", 'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='SOG-0914 (the ergonomist, 11 Dec 2026): no new button, the build also reads VATSpy, its result in one line, the source and the version read where the base cites its sources; warnings as floating notifications, only when no zone is read')
+def k1638(c):
+    lang = c.lang
+    sha = 'a1b2c3d' + '0' * 33
+    built = _view('done', step='Terminé', done=2, zones={'fr': _zs('built', 4, 4, commit='abc1234'), 'gb': _zs('built', 5, 5, commit='def5678')},
+                  result={'built': ['fr', 'gb'], 'failed': [], 'commits': [{'zone': 'fr', 'commit': 'abc1234'}], 'reason': 'ok'})
+    read = _view('done', step='', done=1, total=1, unit='étapes', result={'ok': True, 'reason': 'read', 'written': True, 'commit': 'f00dbabe'})
+    st = _launcher(c, [built, read], verbs=_VERBS + ['base/vatspy'])
+    cfg, _ = _fixture()
+    cfg['vatsim'] = {'notice': None}
+    _open(c, cfg)
+    _all_open(c)
+    line = lambda: c.js("(() => { const e = document.querySelector('[data-build] [data-vatsim-line]'); return e && !e.hidden ? e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : null })()")
+    c.until("!!document.querySelector('[data-build] [data-vatsim-text]')", timeout=8000, what='the line of the VATSIM zones')
+    c.eq(c.count('[data-build] [data-vatsim-source]'), 0, 'no source mention without a published notice', what='source before')
+    c.ok(line().startswith(('Zones VATSIM', 'VATSIM zones', 'VATSIM-Zonen', 'Zonas VATSIM')), line(), 'not read yet: the line says it', what='line before')
+    c.js("window.__stub.vatsim.notice = { commit: '%s', readAt: '2026-12-02T08:00:00Z', licence: 'CC BY-SA 4.0' }" % sha)
+    c.tap('[data-verb=build]')
+    c.until("!!document.querySelector('[data-build] [data-vatsim-source]')", timeout=15000, what='the line is read and the source is cited')
+    c.eq([(p['set'], p['verb'], p.get('args')) for p in st['posts'] if p['verb'] != 'status'],
+         [('base', 'build', {'zones': ['ca', 'es', 'fr', 'gb', 'us'], 'personal': []}), ('base', 'vatspy', {})], 'the build, then ONE job base/vatspy without arguments', what='posts')
+    c.eq(c.count('[data-build] [data-verb=vatspy]') + c.count('[data-verb=vatspy]'), 0, 'no new button', what='no button')
+    txt = line()
+    c.ok('a1b2c3d' in txt and '02' in txt and 'VATSpy Data Project (VATSIM)' in txt and 'CC BY-SA 4.0' in txt and 'commit' not in txt.lower(), txt, 'the line: the date, the version (7 signs), the source and its licence; the word « commit » is not on the screen', what='line after')
+    c.eq(c.js("[...document.querySelectorAll('[data-vatsim-source] a')].map(a => [a.href, a.target, a.rel, a.textContent.includes(' ')])"),
+         [['https://github.com/vatsimnetwork/vatspy-data-project', '_blank', 'noopener noreferrer', False], ['https://creativecommons.org/licenses/by-sa/4.0/', '_blank', 'noopener noreferrer', False]],
+         'the two links are those of the catalogue, https, new tab, noopener, no breaking space in their text', what='links')
+    c.eq(_notes_with(c, 'VATSIM'), [], 'a read that worked raises no warning', what='no warning')
+    c.eq(c.count('[data-build] [data-vatsim-text].f-warn'), 0, 'neutral tone', what='tone read')
+    # a failed re-read with zones already read: neutral tone, both dates, NO notification
+    fail = _view('done', step='', done=1, total=1, unit='étapes', result={'ok': False, 'reason': 'rate', 'written': False})
+    st['views'], st['i'], st['start'] = [built, fail], 0, (200, {'job': 'j2'})
+    c.until("document.querySelector('[data-verb=build]') && !document.querySelector('[data-verb=build]').disabled", timeout=8000, what='the build is live again')
+    c.tap('[data-verb=build]')
+    c.until("/(relecture|re-read|erneutes|relectura)/i.test(document.querySelector('[data-build] [data-vatsim-text]')?.textContent || '')", timeout=15000, what='the failed re-read is said')
+    txt = line()
+    c.ok('a1b2c3d' in txt and '02' in txt, txt, 'the failed re-read keeps the zones already read: their date and version stay', what='kept')
+    c.eq([c.count('[data-build] [data-vatsim-text].f-warn'), c.count('[data-build] [data-vatsim-text][data-tone]')], [0, 0], 'neutral tone (not a warning)', what='tone kept')
+    c.eq(_notes_with(c, 'VATSIM'), [], 'NO notification: zones are read, the line says it', what='no notification')
+    c.shot(f'K1638_{c.width}_{lang}_kept.png')
+    c.js("document.querySelector('[data-build] [data-vatsim-line]').scrollIntoView({ block: 'center' })")
+    c.shot(f'K1638_{c.width}_{lang}_read.png')
+    c.check_errors()
+
+
+def _vatsim_none(c):
+    """No zone read and the launcher answers « rate »: the line is in the WARNING tone with its consequence, ONE warning notification (shared by K1639 day and K1640 night)."""
+    lang = c.lang
+    built = _view('done', step='Terminé', done=2, zones={'fr': _zs('built', 4, 4, commit='abc1234'), 'gb': _zs('built', 5, 5, commit='def5678')},
+                  result={'built': ['fr', 'gb'], 'failed': [], 'commits': [{'zone': 'fr', 'commit': 'abc1234'}], 'reason': 'ok'})
+    fail = _view('done', step='', done=1, total=1, unit='étapes', result={'ok': False, 'reason': 'rate', 'written': False})
+    st = _launcher(c, [built, built, fail], verbs=_VERBS + ['base/vatspy'])
+    cfg, _ = _fixture()
+    cfg['vatsim'] = {'notice': None}
+    _open(c, cfg)
+    _all_open(c)
+    c.tap('[data-verb=build]')
+    c.until("!!document.querySelector('[data-build] [data-vatsim-text].f-warn')", timeout=15000, what='the line is in the warning tone')
+    txt = norm(c.text('[data-build] [data-vatsim-text]'))
+    c.ok(any(w in txt for w in ('sans leur zone', 'without their zone', 'ohne ihre Zone', 'sin su zona')) and c.count('[data-build] [data-vatsim-source]') == 0, txt, 'no zone read: the cause and the consequence, no source line', what='warning line')
+    c.eq(c.attr('[data-build] [data-vatsim-text]', 'data-tone'), 'warn', 'the line carries the warning tone', what='tone')
+    c.eq(len(_notes_with(c, 'VATSIM')), 1, 'ONE warning notification (no zone is read)', what='notification')
+    c.js("document.querySelector('[data-build] [data-vatsim-line]').scrollIntoView({ block: 'center' })")
+    c.shot(f'K1639_{c.width}_{lang}_none_{c.tone}.png')
+    c.check_errors()
+
+
+@case('K1639', "Données: no VATSIM zone read and the source refuses: the line « Zones VATSIM : pas lues (…) » is in the warning tone with its consequence, one warning notification (day)", 'K', tags=('data',), langs4=True,
+      designs=('standard',), screens=False, night=False, rule='SOG-0914 (the ergonomist, 11 Dec 2026): no zone read = warning tone and the consequence; the notification only then')
+def k1639(c):
+    _vatsim_none(c)
+
+
+@case('K1640', "Données: the warning line of the VATSIM zones, at night (the colour changes)", 'K', tags=('data',), langs4=False, designs=('standard',), screens=False, night=False, tone='night',
+      rule='SOG-0914 (the ergonomist, 11 Dec 2026): the warning tone is read by day AND by night')
+def k1640(c):
+    _vatsim_none(c)
