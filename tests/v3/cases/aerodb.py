@@ -31774,3 +31774,75 @@ def k1636(c):
         except OSError:
             got = 'refused'
         c.eq((got, os.listdir(other)), ('refused', []), 'a link on a PARENT folder: refused, nothing written through it', what='parent link')
+
+
+
+@case('K1642', "Route engine, SOG-0908 b: `route/compute { action: 'parity', adep, adest, fl }` gives the series of levels of the DIRECT track (odd / even / undecided with its reason) from the airport index and the French table alone: NO search, NO graph "
+      "(a search would raise in this test); undecided near a cut, for a direct whose first and last headings are not of the same series, for a State with no table, for an unknown airport; the request is closed (fl required)",
+      'K', static=True,
+      rule='Ergonomist 11 Dec 2026 (SOG-0908 b): a light call to the level rule before the search; the page runs ONE search when the parity is decided, two when it is not; invented airports and a fake engine only')
+def k1642(c):
+    import json
+    import os
+    import pathlib
+    import sys
+    import tempfile
+    import types
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from route_engine import engine, level_rule as LR, plan as PL
+    from regen import route as RR
+    ad = lambda la, lo, v=0.0: {'lat': la, 'lon': lo, 'magVar': v}
+    ads = {'LFAA': ad(44.0, 0.0), 'LFBB': ad(46.0, 3.0), 'LFCC': ad(45.0, 2.0), 'LFDD': ad(45.0, 40.0), 'LFMM': ad(46.0, 20.0), 'LFEE': ad(45.0, 0.5), 'EGAA': ad(52.0, 0.0), 'EGBB': ad(52.0, 4.0)}
+    series = lambda *r: list(range(*r))
+    table = {'cycle': '2026-11-26', 'lower': [series(10, 200, 20), series(20, 190, 20)], 'upper': [series(210, 400, 20) + [410, 450, 490], series(200, 410, 20) + [430, 470, 510]]}
+    P = LR.parity
+    pick = lambda r: (r['parity'], r['why'], r['cut'], r['zone'])
+    c.eq(pick(P('LFAA', 'LFBB', 220, ads, table)), ('even', None, '090/270', 'LF'), 'a track to the north-east above FL195: the series of the routes 270-089 (200, 220 …)', what='north-east upper')
+    c.eq(pick(P('LFAA', 'LFBB', 170, ads, table)), ('odd', None, '000/180', 'LF'), 'the same direct below FL195: the series 000-179 (10, 30 … 190)', what='north-east lower')
+    c.eq(pick(P('LFBB', 'LFAA', 220, ads, table)), ('odd', None, '090/270', 'LF'), 'the opposite direct above FL195: the series 090-269 (210, 230 …)', what='south-west upper')
+    r = P('LFAA', 'LFBB', 220, ads, table)
+    c.ok(isinstance(r['track_mag'], float) and 40 < r['track_mag'] < 50 and r['margin'] >= 2, str(r), 'the magnetic track (one decimal) and the margin are given')
+    near = P('LFEE', 'LFCC', 220, ads, table)
+    c.eq((near['parity'], near['why']), ('undecided', 'near-cut'), 'a track within the margin of a cut (about 090 degrees above FL195): undecided, near-cut', what='near cut')
+    ch = P('LFAA', 'LFDD', 220, ads, table)
+    c.eq((ch['parity'], ch['why']), ('undecided', 'hemisphere-change'), 'a long direct whose first and last headings are not of the same series: undecided, hemisphere-change', what='hemisphere')
+    c.eq(P('EGAA', 'EGBB', 220, ads, table)['why'], 'no-table', 'a State with no table (no airport in France): undecided, no-table', what='no table')
+    c.eq(P('LFAA', 'LFBB', 220, ads, None)['why'], 'no-table', 'no table read: undecided, no-table', what='table none')
+    c.eq(P('LFAA', 'LFBB', 195, ads, table)['why'], 'no-table', 'FL195: the rule says nothing: undecided', what='fl195')
+    c.eq(P('LFAA', 'LFZZ', 220, ads, table)['why'], 'unknown-airport', 'an airport the base does not hold: undecided, unknown-airport', what='unknown')
+    far = P('LFAA', 'LFBB', 220, {k: v for k, v in ads.items() if k in ('LFAA', 'LFBB')} | {'LFAA': ad(44.0, 0.0, None)} | {'LFBB': ad(46.0, 3.0, None)}, table)
+    c.eq(far['why'], 'no-variation', 'no magnetic variation known: undecided, no-variation', what='no variation')
+    hostile = P('LFAA', 'LFBB', 220, {'LFAA': {'lat': float('nan'), 'lon': 0}, 'LFBB': ad(46.0, 3.0)}, table)
+    c.eq(hostile['why'], 'unknown-airport', 'a position that is not a finite number: unknown airport, no exception', what='hostile')
+    # the closed request
+    ok = PL.check_parity({'action': 'parity', 'adep': 'lfaa', 'adest': 'LFBB', 'fl': 220, 'date': '2026-12-11T10:00:00Z'})
+    c.eq((ok['adep'], ok['adest']), ('LFAA', 'LFBB'), 'a valid request: the codes are upper-cased', what='valid')
+    for label, bad in (('no level', {'action': 'parity', 'adep': 'LFAA', 'adest': 'LFBB'}), ('a level that is a boolean', {'action': 'parity', 'adep': 'LFAA', 'adest': 'LFBB', 'fl': True}), ('an extra field', {'action': 'parity', 'adep': 'LFAA', 'adest': 'LFBB', 'fl': 220, 'route': 'X'}),
+                       ('a code of five letters', {'action': 'parity', 'adep': 'LFAAA', 'adest': 'LFBB', 'fl': 220}), ('a bad date', {'action': 'parity', 'adep': 'LFAA', 'adest': 'LFBB', 'fl': 220, 'date': 'tomorrow'}), ('a level out of range', {'action': 'parity', 'adep': 'LFAA', 'adest': 'LFBB', 'fl': 700})):
+        try:
+            PL.check_parity(bad)
+            got = 'accepted'
+        except ValueError:
+            got = 'refused'
+        c.eq(got, 'refused', f'the closed request refuses {label}', what=label)
+    c.eq(RR.check_compute({'action': 'parity', 'adep': 'LFAA', 'adest': 'LFBB', 'fl': 220}), {'action': 'parity', 'adep': 'LFAA', 'adest': 'LFBB', 'fl': 220}, 'the launcher verb route/compute accepts the closed form', what='verb check')
+    c.eq(RR.check_compute({'action': 'parity', 'adep': 'LFAA', 'adest': 'LFBB'}), None, 'the launcher verb refuses it without a level (400)', what='verb refusal')
+    # NO SEARCH: a fake engine that raises as soon as a search or a graph is asked for; the context is a stub
+    boom = lambda *a, **k: (_ for _ in ()).throw(AssertionError('a search was launched'))
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(os.path.join(t, 'route'))
+        with open(os.path.join(t, 'route', 'levels_fr.json'), 'w', encoding='utf-8') as f:
+            json.dump({'schema': 1, 'zone': 'fr', 'cycle': '2026-11-26', 'tracks': {'lower': ['000-179', '180-359'], 'upper': ['090-269', '270-089']}, 'lower': {'ifr': table['lower']}, 'upper': table['upper']}, f)
+        saved = (PL.plan, PL.context, engine.assess, engine.Nav)
+        calls = []
+        PL.plan, engine.assess, engine.Nav = boom, boom, boom
+        PL.context = lambda args, root: (calls.append('context') or (types.SimpleNamespace(data_dir=pathlib.Path(t), ads=ads), None))
+        try:
+            out = PL.parity({'action': 'parity', 'adep': 'LFAA', 'adest': 'LFBB', 'fl': 220}, t, os.path.join(t, 'route', 'rad.json.gz'), None)
+            err = None
+        except AssertionError as e:
+            out, err = None, str(e)
+        finally:
+            PL.plan, PL.context, engine.assess, engine.Nav = saved
+    c.eq((err, calls, out and (out['ok'], out['parity'], out['why'])), (None, ['context'], (True, 'even', None)), 'the answer comes from the context and the table alone: the fake engine was never asked for a search or a graph', what='no search')
+    c.ok(engine.DATA_DIR is None and engine.RAD_FILE is None, str((engine.DATA_DIR, engine.RAD_FILE)), 'the engine globals are put back after the call')
