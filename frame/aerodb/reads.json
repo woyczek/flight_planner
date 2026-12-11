@@ -780,6 +780,13 @@
    ],
    "writes": []
   },
+  "tools/vatspy.py": {
+   "when": "build",
+   "reads": [],
+   "writes": [
+    "sia_base"
+   ]
+  },
   "tools/regen/helistations.py": {
    "when": "build",
    "reads": [
