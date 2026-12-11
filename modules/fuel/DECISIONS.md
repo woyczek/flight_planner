@@ -3261,3 +3261,9 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   vol », or an address that asks a change (`mission=`, `new=1`, `ralt=`, `altn=`). The frame's rule (D1, V3 Frame): a recalculation is
   written and read as before, never « à envoyer », never the chip, unless an ordinary write is pending on the same path. Until D1 is on
   v3 the flag changes nothing (unknown options are ignored). An event the page sends itself (`isTrusted` false) is never a gesture.
+- **11 Dec 2026 — « Cartes » for the United Kingdom without the package** (SOG-0662, fuel.3; case F431; AeroDB 7b3f65d0f): a pilot,
+  « fuel / 2 : pas de liens vers les cartes. EGGW. ». Fuel draws the link `chartsUrl` gives (SOG-0024), unchanged; AeroDB now gives,
+  for an EG.. aerodrome with NO file in the package, the AD 2 page of NATS's online AIP of the AIRAC cycle in force (host already in
+  NATS_EAIP_BASE). The chart of a procedure (`chartUrl`) stays empty without the package: never guessed. Other States: what `chartsUrl`
+  knows (FR, ES, IE, GB); no address is composed from memory (AeroDB: a new State on the user's word, each new host through
+  Sécurisation).
