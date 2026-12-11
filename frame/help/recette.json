@@ -7753,6 +7753,21 @@
  ],
  "decisions": [
   {
+   "id": "Q-0382",
+   "fiche": "SOG-0659",
+   "app": "pilote",
+   "question": "Carburant › « Auto » (proposer un niveau) : est-ce encore lent chez toi (20 s le 26/11) ?",
+   "context": "Sur une base inventée de la taille d’un pays (3 721 points, 7 320 tronçons), « Auto » prend 0,8 s, puis 0,02 s une fois en cache. La lenteur du 26/11 venait des niveaux REFUSÉS (65 % du temps), qu’on ne sait pas reproduire sans ta base. Aucun point de ta route n’entre dans le dépôt.",
+   "options": [
+    "Essaie « Auto » sur un de tes vols et dis le temps ; rapide = on ferme",
+    "Features mesure sur ta base, en lecture seule, seulement des temps",
+    "Plus tard"
+   ],
+   "since": "2026-12-11",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
