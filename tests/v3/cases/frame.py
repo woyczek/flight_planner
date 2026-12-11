@@ -18396,3 +18396,35 @@ def a510(c):
     c.eq(W('notes.length - n0'), 1, 'outside a flight: once, whatever the number of reads', what='no flight')
     c.js("() => { window.__w.off(); window.__w.api.want(false); }")
     c.check_errors()
+
+
+@case('A511', 'A floating note that carries a link says its text on the whole width, the cross at the top right and the link under it, underlined (SOG-0916, the ergonomist, 11 Dec 2026); a note without a link is unchanged (text and cross on one row)',
+      'A', langs4=False, designs=('standard',), screens=False, phone=True, night=True, tags=('frame',),
+      rule='SOG-0916: `.f-note:has(button[data-act])` in frame/frame.css, no attribute written by the page; A504 (the pile) and the 35 cases that touch a note with a button play on it; « Annuler » of a waiting request is such a link')
+def a511(c):
+    c.open('hello')
+    c.until('!!window.SogFrame', what='the frame')
+    TXT = 'Le lanceur est pris : Base · Construire (fr, gb), depuis 2 min. Votre demande partira dès qu’il aura fini, et le calcul reprendra seul.'
+    for w, h in ((390, 800), (1280, 800)):
+        c.page.set_viewport_size({'width': w, 'height': h})
+        c.js("() => document.querySelectorAll('#fNotes .f-note [data-x]').forEach(x => x.click())")
+        c.wait(200)
+        c.js("(x) => window.SogFrame.notify(x, 'warn', { key: 'a511', ms: 600000, action: { label: 'Travaux du lanceur', run() {} } })", TXT)
+        c.until("!document.querySelector('#fNotes .f-note[data-fresh]')", timeout=3000, what=f'{w}: the note is armed')
+        g = c.js("""() => { const n = document.querySelector('#fNotes .f-note'), r = e => e.getBoundingClientRect(), s = n.querySelector('span'), a = n.querySelector('[data-act]'), x = n.querySelector('[data-x]');
+          return { text: r(s), link: r(a), cross: r(x), note: r(n), deco: getComputedStyle(a).textDecorationLine } }""")
+        # the text takes the row with the cross (the cross is to its right, at its top); the link is on its own row under both
+        c.ok(g['link']['top'] >= g['text']['bottom'] - 1 and g['link']['top'] >= g['cross']['bottom'] - 1, g, f'{w}: the link lies under the text and the cross')
+        c.ok(g['cross']['left'] >= g['text']['right'] - 1 and abs(g['cross']['top'] - g['text']['top']) <= 14, g, f'{w}: the cross is at the right of the text, at the top')
+        c.ok(g['link']['left'] <= g['text']['left'] + 1 and 'underline' in g['deco'], g, f'{w}: the link starts at the left of the text and is underlined')
+        c.ok(g['text']['width'] >= g['note']['width'] - 120, g, f'{w}: the text has the whole width but the cross (it is not squeezed by the link)')
+        c.ok(g['link']['height'] >= 40, g, f'{w}: the link stays a touch target')
+        c.js("() => document.querySelectorAll('#fNotes .f-note [data-x]').forEach(x => x.click())")
+        c.wait(200)
+        c.js("() => window.SogFrame.notify('Brouillon retiré', 'info', { key: 'a511b', ms: 600000 })")
+        c.until("!document.querySelector('#fNotes .f-note[data-fresh]')", timeout=3000, what=f'{w}: the plain note is armed')
+        p = c.js("""() => { const n = document.querySelector('#fNotes .f-note'), r = e => e.getBoundingClientRect(), s = n.querySelector('span'), x = n.querySelector('[data-x]');
+          return { text: r(s), cross: r(x), acts: n.querySelectorAll('[data-act]').length } }""")
+        c.ok(p['acts'] == 0 and abs((p['cross']['top'] + p['cross']['bottom']) / 2 - (p['text']['top'] + p['text']['bottom']) / 2) <= 24, p, f'{w}: a note without a link keeps the text and the cross on one row')
+        c.js("() => document.querySelectorAll('#fNotes .f-note [data-x]').forEach(x => x.click())")
+    c.check_errors()

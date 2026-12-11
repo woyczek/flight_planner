@@ -1904,6 +1904,27 @@ html.f-land .f-notes-more {
   border-color: transparent;
   color: inherit
 }
+/* SOG-0916 (l'ergonome, 11 déc. 2026) : une note qui porte un lien (o.action) : le texte sur TOUTE la largeur, la croix en haut à droite, le lien dessous, souligné ; sans lien rien ne change */
+.f-note:has(button[data-act]) {
+  flex-wrap: wrap;
+  align-items: flex-start
+}
+.f-note:has(button[data-act]) span {
+  flex: 1 1 0;
+  min-width: 0
+}
+.f-note:has(button[data-act]) button[data-x] {
+  order: 2
+}
+.f-note:has(button[data-act]) button[data-act] {
+  order: 3;
+  flex: 1 1 100%;
+  min-height: var(--sog-touch);
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  font: inherit
+}
 .f-modal {
   position: fixed;
   inset: 0;
