@@ -300,6 +300,7 @@ RULES = [
     ('tools/route_engine/procedures.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324'], 'The SID and STAR read by the route engine; a constraint that cannot be read makes the procedure incomplete'),
     ('tools/route_engine/level_rule.py', ['I', 'K1642'], 'SOG-0908 b: the series of levels of the direct track (parity), no search'),
     ('tools/route_engine/plan.py', ['I', 'K1642'], 'SOG-0908 b: route/compute action parity, the closed request'),
+    ('tools/regen/stats.py', ['I', 'K87', 'K1643'], 'SOG-0894: the verbs stats/output and stats/landings'),
     ('tools/regen/route.py', ['I', 'K1642'], 'SOG-0908 b: route/compute accepts the closed parity form and answers it without a search'),
     ('tools/route_engine/engine.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324', 'K1326'], 'The route engine: the position of a point is judged by its bounds'),
     ('tools/route_engine/flight_profile.py', ['K1213', 'K1214', 'K1218', 'K1326'], 'The reason for a level outside the bounds of a leg (SOG-0779), the aerodrome elevation (SOG-0805)'),

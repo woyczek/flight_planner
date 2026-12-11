@@ -10,7 +10,11 @@ Un verbe, `stats/output` { action, folder?, name? } (ce poste seulement, comme t
   · `read` { name } : { ok, name, size, _text } — le texte du journal, lu par le lanceur (64 Mo au plus ; un .gz décompressé, sous le même plafond), que la page donne à modules/stats/phases.js.
 Règles : X-Plane reste LOCAL (§ 10.37 A) : le dossier n'est jamais publié, jamais écrit dans data/ hors local/, et **son chemin n'est jamais rendu entier** (`label` : les deux derniers noms, « X-Plane 12/Output ») ; les
 échantillons ne sont jamais écrits : le texte est dans la clé `_text` du résultat, que le socle ne garde pas dans le fichier du dernier travail (regen_jobs.Jobs._save : une clé qui commence par « _ » n'est pas
-conservée). Un nom de fichier est un nom seul qui répond au motif des journaux : ni séparateur, ni « .. », ni lien qui sorte du dossier."""
+conservée). Un nom de fichier est un nom seul qui répond au motif des journaux : ni séparateur, ni « .. », ni lien qui sorte du dossier.
+
+SOG-0894 : `stats/landings` { action, folder?, name? } (quatre actions : `status`, `set`, `clear`, `read`) — les fichiers d'ATTERRISSAGE du pilote (l'export CSV du greffon, format riche ou ancien : modules/stats/landings.js) dans un dossier FIXE de ce poste que le lanceur lit seul. Même forme que `stats/output` : un réglage à part (data/local/landings_folder.json,
+jamais versionné, jamais publié) ; sans réglage propre, le `Output` du dossier d'X-Plane déjà réglé (from: 'xplane') ; 200 noms au plus, un nom seul `[A-Za-z0-9_. -]{1,116}.csv` (jamais « .. », jamais un point en tête, jamais un journal FuelPhaseMonitor*), pas de lien ; `read` : le texte (64 Mo au plus) dans `_text`, jamais gardé ;
+`label` : les deux derniers noms du chemin, jamais le chemin entier."""
 import gzip
 import json
 import os
@@ -25,11 +29,23 @@ MAX_BYTES = 64 * 1024 * 1024      # comme modules/stats/phases.js (le texte, apr
 MAX_FILES = 500
 NAME = re.compile(r'^FuelPhaseMonitor[A-Za-z0-9_.-]{0,100}\.csv(\.gz)?$')
 SETTING = ('local', 'xp_output.json')
+MAX_LANDINGS = 200
+LANDING_NAME = re.compile(r'^(?!\.)(?!FuelPhaseMonitor)[A-Za-z0-9_. -]{1,116}\.csv$')      # SOG-0894 : un nom seul ; « .. » refusé à part (voir _landing_name)
+LANDINGS_SETTING = ('local', 'landings_folder.json')
 
 
-def check(a):
+def _landing_name(name):
+    return isinstance(name, str) and LANDING_NAME.fullmatch(name) is not None and '..' not in name and not name.endswith(' .csv')
+
+
+def check_landings(a):
+    """Contrôle d'arguments de `stats/landings` (→ 400 si None) : { action: status | set | clear | read, folder? (set), name? (read) } et rien d'autre."""
+    return check(a, ('status', 'set', 'clear', 'read'), _landing_name)
+
+
+def check(a, actions=('status', 'set', 'clear', 'read', 'use-root'), name_ok=lambda n: isinstance(n, str) and NAME.fullmatch(n) is not None):
     """Contrôle d'arguments (→ 400 si None) : { action: status | set | clear | read, folder? (set), name? (read) } et rien d'autre."""
-    if not isinstance(a, dict) or a.get('action') not in ('status', 'set', 'clear', 'read', 'use-root'):
+    if not isinstance(a, dict) or a.get('action') not in actions:
         return None
     act = a['action']
     allowed = {'action'} | ({'folder'} if act == 'set' else {'name'} if act == 'read' else set())
@@ -37,7 +53,7 @@ def check(a):
         return None
     if act == 'set' and not (isinstance(a['folder'], str) and 0 < len(a['folder']) <= 500 and '\x00' not in a['folder']):
         return None
-    if act == 'read' and not (isinstance(a['name'], str) and NAME.fullmatch(a['name'])):
+    if act == 'read' and not name_ok(a['name']):
         return None
     return dict(a)
 
@@ -62,7 +78,7 @@ def _inside(child, parent):
     return c == p or c.startswith(p.rstrip(os.sep) + os.sep)
 
 
-def _files(folder):
+def _files(folder, ok=NAME.fullmatch, limit=MAX_FILES):
     out = []
     try:
         names = sorted(os.listdir(folder))
@@ -70,13 +86,13 @@ def _files(folder):
         return out
     for n in names:
         p = os.path.join(folder, n)
-        if NAME.fullmatch(n) and os.path.isfile(p) and not os.path.islink(p):
+        if ok(n) and os.path.isfile(p) and not os.path.islink(p):
             try:
                 st = os.stat(p)
             except OSError:
                 continue
             out.append({'name': n, 'size': st.st_size, 'mtime': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(st.st_mtime))})
-        if len(out) >= MAX_FILES:
+        if len(out) >= limit:
             break
     return out
 
@@ -89,12 +105,16 @@ def _status(data):
 
 
 def _read(data, name):
-    folder = _folder(data)
+    return _read_in(_folder(data), name, 'journal', 'Output')
+
+
+def _read_in(folder, name, what, where):
+    """Le texte d'un fichier NOMMÉ du dossier (déjà validé par `check`) : jamais un lien, jamais hors du dossier, 64 Mo au plus (un .gz décompressé sous le même plafond)."""
     if not folder:
-        return {'ok': False, 'reason': 'no-folder', 'message': 'the Output folder is not set on this workstation'}
+        return {'ok': False, 'reason': 'no-folder', 'message': f'the {where} folder is not set on this workstation'}
     path = os.path.join(folder, name)
     if not os.path.isfile(path) or os.path.islink(path) or not _inside(path, folder):
-        return {'ok': False, 'reason': 'no-file', 'message': 'no such journal in the Output folder'}
+        return {'ok': False, 'reason': 'no-file', 'message': f'no such {what} in the {where} folder'}
     size = os.path.getsize(path)
     try:
         if name.endswith('.gz'):
@@ -102,13 +122,13 @@ def _read(data, name):
                 raw = f.read(MAX_BYTES + 1)
         else:
             if size > MAX_BYTES:
-                return {'ok': False, 'reason': 'too-large', 'message': f'the journal is over {MAX_BYTES // 1048576} MB'}
+                return {'ok': False, 'reason': 'too-large', 'message': f'the {what} is over {MAX_BYTES // 1048576} MB'}
             with open(path, 'rb') as f:
                 raw = f.read(MAX_BYTES + 1)
     except (OSError, EOFError, gzip.BadGzipFile):
-        return {'ok': False, 'reason': 'unreadable', 'message': 'the journal cannot be read'}
+        return {'ok': False, 'reason': 'unreadable', 'message': f'the {what} cannot be read'}
     if len(raw) > MAX_BYTES:
-        return {'ok': False, 'reason': 'too-large', 'message': f'the journal is over {MAX_BYTES // 1048576} MB'}
+        return {'ok': False, 'reason': 'too-large', 'message': f'the {what} is over {MAX_BYTES // 1048576} MB'}
     return {'ok': True, 'name': name, 'size': len(raw), '_text': raw.decode('utf-8', 'replace')}
 
 
@@ -132,19 +152,57 @@ def output(job, args, ctx):
         except OSError:
             pass
         return _status(data)
-    folder = os.path.abspath(os.path.expanduser(args['folder']))      # set
+    bad = _set_folder(data, args['folder'], SETTING)      # set
+    return bad or _status(data)
+
+
+def _set_folder(data, raw, setting):
+    """Garde le dossier choisi dans data/local/ (un chemin absolu qui existe, hors du dossier des données et de la suite) ; None si gardé, sinon la réponse de refus."""
+    folder = os.path.abspath(os.path.expanduser(raw))
     if not os.path.isdir(folder):
         return {'ok': False, 'reason': 'no-folder', 'message': 'that folder does not exist'}
     root = os.path.dirname(TOOLS)
     if _inside(folder, data) or _inside(folder, root) or _inside(data, folder) or _inside(root, folder):
-        return {'ok': False, 'reason': 'refused', 'message': 'the data folder and the suite folder cannot be the Output folder'}
-    path = _setting_path(data)
+        return {'ok': False, 'reason': 'refused', 'message': 'the data folder and the suite folder cannot be chosen'}
+    path = os.path.join(data, *setting)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
         json.dump({'folder': folder}, f, ensure_ascii=False)
     os.replace(tmp, path)
-    return _status(data)
+    return None
 
 
-VERBS = {('stats', 'output'): (output, check)}
+def _landings_own(data):
+    """Le réglage propre des fichiers d'atterrissage (data/local/landings_folder.json) : le dossier gardé s'il existe encore, '' sinon."""
+    import safe_json
+    v, why = safe_json.read(os.path.join(data, *LANDINGS_SETTING), 4096, encoding='utf-8')
+    p = v.get('folder') if not why and isinstance(v, dict) else ''
+    return p if isinstance(p, str) and p and os.path.isdir(p) else ''
+
+
+def _landings_status(data):
+    own, ro = _landings_own(data), xplane_net.root_output(data)
+    folder = own or ro
+    kind = '' if not folder else 'own' if own and not (ro and xplane_net._same(own, ro)) else 'xplane'
+    return {'ok': True, 'set': bool(folder), 'exists': bool(folder), 'label': label(folder) if folder else '', 'files': _files(folder, _landing_name, MAX_LANDINGS) if folder else [], 'from': kind}
+
+
+def landings(job, args, ctx):
+    """`stats/landings` (SOG-0894) : voir l'en-tête du fichier."""
+    data, act = ctx['data'], args['action']
+    if act == 'clear':
+        try:
+            os.remove(os.path.join(data, *LANDINGS_SETTING))
+        except OSError:
+            pass
+    elif act == 'read':
+        return _read_in(_landings_own(data) or xplane_net.root_output(data), args['name'], 'landing file', 'landings')
+    elif act == 'set':
+        bad = _set_folder(data, args['folder'], LANDINGS_SETTING)
+        if bad:
+            return bad
+    return _landings_status(data)
+
+
+VERBS = {('stats', 'output'): (output, check), ('stats', 'landings'): (landings, check_landings)}

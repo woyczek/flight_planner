@@ -6180,3 +6180,10 @@ Rules kept: only reviewed features of a closed kind; sub-paths as published; the
 - **No new verb.** The action is on `route/compute` (the launcher's verb list is unchanged); a launcher without it refuses the request, and the page searches as before.
 - **What is decided.** The true heading at the departure and at the arrival, minus the variation estimated at the middle of the direct (`level_rule.variation`, the same estimate as `check`): `odd` or `even` only when both headings are outside the margin of the cut AND of the same series. Anything else is `undecided` with its reason (`near-cut`, `hemisphere-change`, `no-table`, `unknown-airport`, `no-variation`): in doubt, no sort.
 - **Limit.** The parity is that of the direct track; a route found may have legs of the other series (a turning airway): the existing control says so on the route found. It is a sort at the entrance, not a guarantee.
+
+## SOG-0894 — the launcher reads the landing files of the pilot (11 Dec 2026)
+
+- **Decision (the user, Q-0376 choice 2).** A fixed folder on this workstation, read by the launcher alone; the choice of a file by hand stays. Features SOG proposed the form; I took a verb of its own (`stats/landings`) rather than a `kind` of `stats/output`: the names and the default of that verb are those of the Fuel Phase Monitor journals, and mixing them would make the journals verb read any CSV of the Output folder.
+- **Done.** `tools/regen/stats.py`: `landings` with `status`, `set`, `clear`, `read`; the shared helpers of `stats/output` (`_files`, `_read_in`, `_set_folder`, `check`) take their pattern as a parameter. Own setting `data/local/landings_folder.json`.
+- **Not known.** Where the plugin writes its CSV by default: the repository does not say and nobody read the pilot's disk. Without a setting of its own the Output of the X-Plane folder is read; the user's word changes one line.
+- **Not done.** `READ_ONLY` / `LAUNCHER_READ_ONLY` do not list the verb (a transverse table compared by A250).
