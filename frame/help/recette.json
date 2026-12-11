@@ -7521,20 +7521,6 @@
    "recommended": 0
   },
   {
-   "id": "Q-0379",
-   "fiche": "SOG-0917",
-   "app": "pilote",
-   "question": "Bosnie-Herzégovine : interroger l’EAD pour de vrai, une fois, pour savoir s’il sert les documents de la Bosnie ?",
-   "context": "Sans cet essai, on ne sait pas si l’EAD sert la Bosnie : c’est aujourd’hui « inconnu ». Une seule interrogation, par le lanceur, avec les réglages EAD déjà en place, aucune session ne touche au réseau. Le résultat (servi ou non, et quoi) est écrit dans le registre des pays.",
-   "options": [
-    "Oui, une fois, par le lanceur (recommandé)",
-    "Non, pas maintenant"
-   ],
-   "since": "2026-12-11",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
