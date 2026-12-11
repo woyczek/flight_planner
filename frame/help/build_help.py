@@ -133,6 +133,27 @@ def roadmap_errors(d=None):
             for ref in m.get('items') or []:
                 if ref not in ids:
                     out.append(f'frame/help/roadmap.json : jalon {mid} cite {ref}, absent des voies')
+    plan = d.get('plan')
+    if plan is not None:   # le plan de la feuille de route (blocs, fonctions, capacités à id figé) : textes en quatre langues, états de la liste fermée, rattachements vers des capacités qui existent
+        blocs = {b.get('id') for b in plan.get('blocs') or []}
+        fns = {f.get('id') for f in plan.get('fns') or []}
+        for b in plan.get('blocs') or []:
+            texts(b.get('t'), f"plan : bloc {b.get('id')}")
+        for f in plan.get('fns') or []:
+            texts(f.get('t'), f"plan : fonction {f.get('id')}")
+            if f.get('bloc') not in blocs:
+                out.append(f"frame/help/roadmap.json : plan, fonction {f.get('id')} d'un bloc inconnu « {f.get('bloc')} »")
+        cids = set()
+        for c in plan.get('caps') or []:
+            cids.add(c.get('id'))
+            texts(c, f"plan : capacité {c.get('id')}")
+            if c.get('p') not in ('done', 'doing', 'announced', 'ask', 'no'):
+                out.append(f"frame/help/roadmap.json : plan, capacité {c.get('id')} à l'état inconnu « {c.get('p')} »")
+            if c.get('fn') not in fns:
+                out.append(f"frame/help/roadmap.json : plan, capacité {c.get('id')} d'une fonction inconnue « {c.get('fn')} »")
+        for fid, cid in (plan.get('attach') or {}).items():
+            if cid not in cids:
+                out.append(f'frame/help/roadmap.json : plan, la fiche {fid} est rattachée à {cid}, absente des capacités')
     return out
 
 

@@ -16769,5 +16769,1854 @@
    }
   ],
   "unplaced": []
+ },
+ "plan": {
+  "asof": "2026-12-11",
+  "max_hot": 7,
+  "blocs": [
+   {
+    "id": "vol",
+    "t": {
+     "fr": "Vol",
+     "en": "Flight",
+     "de": "Flug",
+     "es": "Vuelo"
+    },
+    "s": {
+     "fr": "préparer, voler, rendre compte",
+     "en": "prepare, fly, report",
+     "de": "vorbereiten, fliegen, berichten",
+     "es": "preparar, volar, informar"
+    }
+   },
+   {
+    "id": "base",
+    "t": {
+     "fr": "Base",
+     "en": "Base",
+     "de": "Basis",
+     "es": "Base"
+    },
+    "s": {
+     "fr": "ce que la suite lit, pays par pays",
+     "en": "what the suite reads, country by country",
+     "de": "was die Suite liest, Land für Land",
+     "es": "lo que lee la suite, país por país"
+    }
+   },
+   {
+    "id": "missions",
+    "t": {
+     "fr": "Missions",
+     "en": "Missions",
+     "de": "Missionen",
+     "es": "Misiones"
+    },
+    "s": {
+     "fr": "lire, préparer, réaliser",
+     "en": "read, prepare, carry out",
+     "de": "lesen, vorbereiten, durchführen",
+     "es": "leer, preparar, realizar"
+    }
+   },
+   {
+    "id": "analyses",
+    "t": {
+     "fr": "Analyses",
+     "en": "Analyses",
+     "de": "Analysen",
+     "es": "Análisis"
+    },
+    "s": {
+     "fr": "débriefing, activité",
+     "en": "debriefing, activity",
+     "de": "Nachbesprechung, Aktivität",
+     "es": "análisis posvuelo, actividad"
+    }
+   },
+   {
+    "id": "equipe",
+    "t": {
+     "fr": "Équipe",
+     "en": "Team",
+     "de": "Team",
+     "es": "Equipo"
+    },
+    "s": {
+     "fr": "gérer une équipe, gérer une compagnie",
+     "en": "manage a team, manage an airline",
+     "de": "ein Team führen, eine Gesellschaft führen",
+     "es": "gestionar un equipo, gestionar una compañía"
+    },
+    "delayed": true,
+    "note": "Retardé par vous le 11/12/2026 : une application neuve, sur le même cadre."
+   },
+   {
+    "id": "cadre",
+    "t": {
+     "fr": "Cadre",
+     "en": "Frame",
+     "de": "Rahmen",
+     "es": "Marco"
+    },
+    "s": {
+     "fr": "réglages, synchronisation, aide, supports",
+     "en": "settings, synchronisation, help, platforms",
+     "de": "Einstellungen, Synchronisierung, Hilfe, Plattformen",
+     "es": "ajustes, sincronización, ayuda, plataformas"
+    }
+   }
+  ],
+  "fns": [
+   {
+    "id": "missions",
+    "bloc": "missions",
+    "t": {
+     "fr": "Missions",
+     "en": "Missions",
+     "de": "Missionen",
+     "es": "Misiones"
+    }
+   },
+   {
+    "id": "fuel",
+    "bloc": "vol",
+    "t": {
+     "fr": "Carburant et route",
+     "en": "Fuel and route",
+     "de": "Treibstoff und Route",
+     "es": "Combustible y ruta"
+    }
+   },
+   {
+    "id": "maps",
+    "bloc": "vol",
+    "t": {
+     "fr": "Carte",
+     "en": "Map",
+     "de": "Karte",
+     "es": "Mapa"
+    }
+   },
+   {
+    "id": "atmosphere",
+    "bloc": "vol",
+    "t": {
+     "fr": "Météo",
+     "en": "Weather",
+     "de": "Wetter",
+     "es": "Meteorología"
+    }
+   },
+   {
+    "id": "report",
+    "bloc": "vol",
+    "t": {
+     "fr": "Compte rendu de mission",
+     "en": "Mission report",
+     "de": "Missionsbericht",
+     "es": "Informe de misión"
+    }
+   },
+   {
+    "id": "flightlog",
+    "bloc": "vol",
+    "t": {
+     "fr": "Mes vols / journal",
+     "en": "My flights / log",
+     "de": "Meine Flüge / Logbuch",
+     "es": "Mis vuelos / diario"
+    }
+   },
+   {
+    "id": "aircraft",
+    "bloc": "vol",
+    "t": {
+     "fr": "Aéronefs et performances",
+     "en": "Aircraft and performance",
+     "de": "Luftfahrzeuge und Leistung",
+     "es": "Aeronaves y rendimiento"
+    }
+   },
+   {
+    "id": "stats",
+    "bloc": "analyses",
+    "t": {
+     "fr": "Statistiques",
+     "en": "Statistics",
+     "de": "Statistiken",
+     "es": "Estadísticas"
+    }
+   },
+   {
+    "id": "data",
+    "bloc": "base",
+    "t": {
+     "fr": "Données aéronautiques",
+     "en": "Aeronautical data",
+     "de": "Luftfahrtdaten",
+     "es": "Datos aeronáuticos"
+    }
+   },
+   {
+    "id": "settings",
+    "bloc": "cadre",
+    "t": {
+     "fr": "Réglages, synchronisation, appareils et jetons",
+     "en": "Settings, synchronisation, devices and tokens",
+     "de": "Einstellungen, Synchronisierung, Geräte und Token",
+     "es": "Ajustes, sincronización, dispositivos y tokens"
+    }
+   },
+   {
+    "id": "website",
+    "bloc": "vol",
+    "t": {
+     "fr": "Site de la compagnie",
+     "en": "Airline website",
+     "de": "Website der Gesellschaft",
+     "es": "Sitio de la compañía"
+    }
+   },
+   {
+    "id": "odv",
+    "bloc": "equipe",
+    "t": {
+     "fr": "Ordres de vol et planning",
+     "en": "Flight orders and scheduling",
+     "de": "Flugaufträge und Planung",
+     "es": "Órdenes de vuelo y planificación"
+    }
+   },
+   {
+    "id": "landing",
+    "bloc": "analyses",
+    "t": {
+     "fr": "Atterrissages X-Plane",
+     "en": "X-Plane landings",
+     "de": "X-Plane-Landungen",
+     "es": "Aterrizajes de X-Plane"
+    }
+   },
+   {
+    "id": "help",
+    "bloc": "cadre",
+    "t": {
+     "fr": "Aide, recette, signalements",
+     "en": "Help, test sheets, reports",
+     "de": "Hilfe, Testblätter, Meldungen",
+     "es": "Ayuda, hojas de prueba, informes"
+    }
+   },
+   {
+    "id": "aerodb",
+    "bloc": "base",
+    "t": {
+     "fr": "Base aéronautique",
+     "en": "Aeronautical database",
+     "de": "Luftfahrtdatenbank",
+     "es": "Base de datos aeronáutica"
+    }
+   },
+   {
+    "id": "supports",
+    "bloc": "cadre",
+    "t": {
+     "fr": "Supports",
+     "en": "Platforms",
+     "de": "Plattformen",
+     "es": "Plataformas"
+    }
+   }
+  ],
+  "caps": [
+   {
+    "id": "missions.1",
+    "fn": "missions",
+    "p": "done",
+    "fr": "Lire une mission : parcourir la liste, chercher, ouvrir la fiche, ou en tirer une au sort",
+    "en": "Read a mission: browse the list, search, open the sheet, or draw one at random",
+    "de": "Eine Mission lesen: Liste durchsuchen, suchen, Blatt öffnen oder zufällig eine ziehen",
+    "es": "Leer una misión: recorrer la lista, buscar, abrir la ficha o sacar una al azar"
+   },
+   {
+    "id": "missions.2",
+    "fn": "missions",
+    "p": "done",
+    "fr": "Préparer le vol d'une mission dans Carburant",
+    "en": "Prepare a mission's flight in Fuel",
+    "de": "Den Flug einer Mission in Kraftstoff vorbereiten",
+    "es": "Preparar el vuelo de una misión en Combustible"
+   },
+   {
+    "id": "missions.3",
+    "fn": "missions",
+    "p": "doing",
+    "fr": "Modifier une mission",
+    "en": "Edit a mission",
+    "de": "Eine Mission bearbeiten",
+    "es": "Modificar una misión"
+   },
+   {
+    "id": "missions.4",
+    "fn": "missions",
+    "p": "done",
+    "fr": "Créer une mission de zéro",
+    "en": "Create a mission from scratch",
+    "de": "Eine Mission von Grund auf neu erstellen",
+    "es": "Crear una misión desde cero"
+   },
+   {
+    "id": "missions.5",
+    "fn": "missions",
+    "p": "done",
+    "fr": "Importer des missions depuis des fichiers YAML ou un YAML collé",
+    "en": "Import missions from YAML files or pasted YAML",
+    "de": "Missionen aus YAML-Dateien oder eingefügtem YAML importieren",
+    "es": "Importar misiones desde archivos YAML o YAML pegado"
+   },
+   {
+    "id": "missions.6",
+    "fn": "missions",
+    "p": "no",
+    "fr": "Importer des missions depuis un PDF",
+    "en": "Import missions from a PDF",
+    "de": "Missionen aus einer PDF importieren",
+    "es": "Importar misiones desde un PDF"
+   },
+   {
+    "id": "missions.7",
+    "fn": "missions",
+    "p": "doing",
+    "fr": "Générer une mission à partir d'un texte produit par une IA (ChatGPT)",
+    "en": "Generate a mission from text produced by an AI (ChatGPT)",
+    "de": "Eine Mission aus einem von einer KI (ChatGPT) erzeugten Text generieren",
+    "es": "Generar una misión a partir de un texto producido por una IA (ChatGPT)"
+   },
+   {
+    "id": "missions.8",
+    "fn": "missions",
+    "p": "done",
+    "fr": "Affecter une mission à un pilote ou à un équipage",
+    "en": "Assign a mission to a pilot or a crew",
+    "de": "Eine Mission einem Piloten oder einer Besatzung zuweisen",
+    "es": "Asignar una misión a un piloto o a una tripulación"
+   },
+   {
+    "id": "missions.9",
+    "fn": "missions",
+    "p": "doing",
+    "fr": "Lire le dossier d'une mission page à page (enveloppe, plis scellés) ou en imprimer le brief PDF",
+    "en": "Read a mission's file page by page (envelope, sealed folds) or print its PDF brief",
+    "de": "Die Akte einer Mission Seite für Seite lesen (Umschlag, versiegelte Umschläge) oder das PDF-Briefing drucken",
+    "es": "Leer el dossier de una misión página a página (sobre, pliegos sellados) o imprimir su briefing en PDF"
+   },
+   {
+    "id": "missions.10",
+    "fn": "missions",
+    "p": "doing",
+    "fr": "Dans X-Plane : tracer la mission",
+    "en": "Dans X-Plane : tracer la mission",
+    "de": "Dans X-Plane : tracer la mission",
+    "es": "Dans X-Plane : tracer la mission"
+   },
+   {
+    "id": "missions.11",
+    "fn": "missions",
+    "p": "doing",
+    "fr": "Dans X-Plane : chercher des objets",
+    "en": "Dans X-Plane : chercher des objets",
+    "de": "Dans X-Plane : chercher des objets",
+    "es": "Dans X-Plane : chercher des objets"
+   },
+   {
+    "id": "missions.12",
+    "fn": "missions",
+    "p": "doing",
+    "fr": "Dans X-Plane : les tiroirs de la mission",
+    "en": "Dans X-Plane : les tiroirs de la mission",
+    "de": "Dans X-Plane : les tiroirs de la mission",
+    "es": "Dans X-Plane : les tiroirs de la mission"
+   },
+   {
+    "id": "missions.13",
+    "fn": "missions",
+    "p": "doing",
+    "fr": "Dans X-Plane : la mission feu",
+    "en": "Dans X-Plane : la mission feu",
+    "de": "Dans X-Plane : la mission feu",
+    "es": "Dans X-Plane : la mission feu"
+   },
+   {
+    "id": "missions.14",
+    "fn": "missions",
+    "p": "ask",
+    "fr": "Sous MSFS",
+    "en": "Sous MSFS",
+    "de": "Sous MSFS",
+    "es": "Sous MSFS",
+    "q": {
+     "fr": "Les missions autonomes aussi sous MSFS ?",
+     "en": "Les missions autonomes aussi sous MSFS ?",
+     "de": "Les missions autonomes aussi sous MSFS ?",
+     "es": "Les missions autonomes aussi sous MSFS ?"
+    }
+   },
+   {
+    "id": "fuel.1",
+    "fn": "fuel",
+    "p": "done",
+    "fr": "Établir la route d'un vol : terrains, points, plan de vol OACI collé, dernier OFP SimBrief",
+    "en": "Build a flight's route: airfields, points, pasted ICAO flight plan, latest SimBrief OFP",
+    "de": "Die Route eines Fluges erstellen: Flugplätze, Punkte, eingefügter ICAO-Flugplan, letzter SimBrief-OFP",
+    "es": "Establecer la ruta de un vuelo: aeródromos, puntos, plan de vuelo OACI pegado, último OFP de SimBrief"
+   },
+   {
+    "id": "fuel.10",
+    "fn": "fuel",
+    "p": "doing",
+    "fr": "Trouver une route d'un terrain à l'autre",
+    "en": "Trouver une route d'un terrain à l'autre",
+    "de": "Trouver une route d'un terrain à l'autre",
+    "es": "Trouver une route d'un terrain à l'autre"
+   },
+   {
+    "id": "fuel.11",
+    "fn": "fuel",
+    "p": "doing",
+    "fr": "Faire respecter à la route les règles publiées (RAD, route libre)",
+    "en": "Faire respecter à la route les règles publiées (RAD, route libre)",
+    "de": "Faire respecter à la route les règles publiées (RAD, route libre)",
+    "es": "Faire respecter à la route les règles publiées (RAD, route libre)"
+   },
+   {
+    "id": "fuel.12",
+    "fn": "fuel",
+    "p": "doing",
+    "fr": "Contrôler une route et comprendre un refus",
+    "en": "Contrôler une route et comprendre un refus",
+    "de": "Contrôler une route et comprendre un refus",
+    "es": "Contrôler une route et comprendre un refus"
+   },
+   {
+    "id": "fuel.3",
+    "fn": "fuel",
+    "p": "doing",
+    "fr": "Choisir piste, SID, STAR et approche",
+    "en": "Choose runway, SID, STAR and approach",
+    "de": "Piste, SID, STAR und Anflug wählen",
+    "es": "Elegir pista, SID, STAR y aproximación"
+   },
+   {
+    "id": "fuel.4",
+    "fn": "fuel",
+    "p": "done",
+    "fr": "Calculer le devis carburant et choisir le niveau de vol",
+    "en": "Compute the fuel plan and choose the flight level",
+    "de": "Die Kraftstoffplanung berechnen und das Flugniveau wählen",
+    "es": "Calcular el plan de combustible y elegir el nivel de vuelo"
+   },
+   {
+    "id": "fuel.5",
+    "fn": "fuel",
+    "p": "done",
+    "fr": "Prendre en compte la météo du vol : vent, ISA, METAR et TAF des terrains de la route",
+    "en": "Take the flight's weather into account: wind, ISA, METAR and TAF of the route's airfields",
+    "de": "Das Wetter des Fluges berücksichtigen: Wind, ISA, METAR und TAF der Flugplätze der Route",
+    "es": "Tener en cuenta la meteorología del vuelo: viento, ISA, METAR y TAF de los aeródromos de la ruta"
+   },
+   {
+    "id": "fuel.6",
+    "fn": "fuel",
+    "p": "done",
+    "fr": "Préparer un vol depuis une mission (points imposés, temps sur zone)",
+    "en": "Prepare a flight from a mission (imposed points, time on station)",
+    "de": "Einen Flug aus einer Mission vorbereiten (vorgegebene Punkte, Zeit im Gebiet)",
+    "es": "Preparar un vuelo a partir de una misión (puntos impuestos, tiempo en zona)"
+   },
+   {
+    "id": "fuel.7",
+    "fn": "fuel",
+    "p": "doing",
+    "fr": "Exporter le plan de vol vers le simulateur (X-Plane .fms, MSFS .pln)",
+    "en": "Export the flight plan to the simulator (X-Plane .fms, MSFS .pln)",
+    "de": "Den Flugplan in den Simulator exportieren (X-Plane .fms, MSFS .pln)",
+    "es": "Exportar el plan de vuelo al simulador (X-Plane .fms, MSFS .pln)"
+   },
+   {
+    "id": "fuel.8",
+    "fn": "fuel",
+    "p": "done",
+    "fr": "Démarrer le vol, le suivre et appliquer un direct du contrôle",
+    "en": "Start the flight, follow it and apply a controller's direct",
+    "de": "Den Flug starten, verfolgen und ein Direkt der Flugsicherung anwenden",
+    "es": "Iniciar el vuelo, seguirlo y aplicar un directo del control"
+   },
+   {
+    "id": "fuel.9",
+    "fn": "fuel",
+    "p": "done",
+    "fr": "Ouvrir le vol dans un service externe (SimBrief, SkyVector, Navigraph, ChartFox)",
+    "en": "Open the flight in an external service (SimBrief, SkyVector, Navigraph, ChartFox)",
+    "de": "Den Flug in einem externen Dienst öffnen (SimBrief, SkyVector, Navigraph, ChartFox)",
+    "es": "Abrir el vuelo en un servicio externo (SimBrief, SkyVector, Navigraph, ChartFox)"
+   },
+   {
+    "id": "maps.10",
+    "fn": "maps",
+    "p": "done",
+    "fr": "Voir sa route et les voies aériennes sur la carte",
+    "en": "Voir sa route et les voies aériennes sur la carte",
+    "de": "Voir sa route et les voies aériennes sur la carte",
+    "es": "Voir sa route et les voies aériennes sur la carte"
+   },
+   {
+    "id": "maps.11",
+    "fn": "maps",
+    "p": "done",
+    "fr": "Lire la coupe verticale de sa route",
+    "en": "Lire la coupe verticale de sa route",
+    "de": "Lire la coupe verticale de sa route",
+    "es": "Lire la coupe verticale de sa route"
+   },
+   {
+    "id": "maps.12",
+    "fn": "maps",
+    "p": "done",
+    "fr": "Lire la fiche d'un espace, d'un point ou d'une voie",
+    "en": "Lire la fiche d'un espace, d'un point ou d'une voie",
+    "de": "Lire la fiche d'un espace, d'un point ou d'une voie",
+    "es": "Lire la fiche d'un espace, d'un point ou d'une voie"
+   },
+   {
+    "id": "maps.2",
+    "fn": "maps",
+    "p": "done",
+    "fr": "Modifier la route directement sur la carte",
+    "en": "Edit the route directly on the map",
+    "de": "Die Route direkt auf der Karte bearbeiten",
+    "es": "Modificar la ruta directamente en el mapa"
+   },
+   {
+    "id": "maps.3",
+    "fn": "maps",
+    "p": "done",
+    "fr": "Choisir un terrain, une piste, une procédure ou un itinéraire proposé sur la carte",
+    "en": "Choose an airfield, runway, procedure or route suggested on the map",
+    "de": "Einen auf der Karte vorgeschlagenen Flugplatz, eine Piste, ein Verfahren oder eine Route wählen",
+    "es": "Elegir un aeródromo, una pista, un procedimiento o una ruta propuesta en el mapa"
+   },
+   {
+    "id": "maps.4",
+    "fn": "maps",
+    "p": "done",
+    "fr": "Voir les zones et cartes d'une mission, et y reconnaître son vol",
+    "en": "See a mission's zones and charts, and recognise your flight in them",
+    "de": "Die Zonen und Karten einer Mission sehen und den eigenen Flug darin erkennen",
+    "es": "Ver las zonas y mapas de una misión y reconocer en ellos su vuelo"
+   },
+   {
+    "id": "maps.5",
+    "fn": "maps",
+    "p": "done",
+    "fr": "Voir le sol d'un terrain, les tours de piste VFR, les aides radio, la couverture des procédures",
+    "en": "See an airfield's ground layout, VFR traffic patterns, radio aids, procedure coverage",
+    "de": "Das Vorfeld eines Flugplatzes, VFR-Platzrunden, Funknavigationshilfen und die Verfahrensabdeckung sehen",
+    "es": "Ver el suelo de un aeródromo, los circuitos de tránsito VFR, las ayudas radio, la cobertura de procedimientos"
+   },
+   {
+    "id": "maps.6",
+    "fn": "maps",
+    "p": "doing",
+    "fr": "Suivre sa position en vol (prévue, réseau, X-Plane, Little Navmap)",
+    "en": "Follow your position in flight (planned, network, X-Plane, Little Navmap)",
+    "de": "Die eigene Position im Flug verfolgen (geplant, Netzwerk, X-Plane, Little Navmap)",
+    "es": "Seguir su posición en vuelo (prevista, red, X-Plane, Little Navmap)"
+   },
+   {
+    "id": "maps.7",
+    "fn": "maps",
+    "p": "done",
+    "fr": "Voir le vent en altitude et la météo le long de la route",
+    "en": "See the wind aloft and the weather along the route",
+    "de": "Den Höhenwind und das Wetter entlang der Route sehen",
+    "es": "Ver el viento en altitud y la meteorología a lo largo de la ruta"
+   },
+   {
+    "id": "maps.8",
+    "fn": "maps",
+    "p": "no",
+    "fr": "Produire des cartes de vol imprimables (cheminement, approche, rendez-vous, profil) en PNG / PDF",
+    "en": "Produce printable flight charts (track, approach, rendezvous, profile) as PNG / PDF",
+    "de": "Druckbare Flugkarten (Streckenverlauf, Anflug, Treffpunkt, Profil) als PNG / PDF erstellen",
+    "es": "Producir mapas de vuelo imprimibles (itinerario, aproximación, encuentro, perfil) en PNG / PDF"
+   },
+   {
+    "id": "maps.9",
+    "fn": "maps",
+    "p": "no",
+    "fr": "Vérifier les positions GPS des pélicandromes",
+    "en": "Check the GPS positions of the air tanker bases (pélicandromes)",
+    "de": "Die GPS-Positionen der Löschflugzeug-Stützpunkte (Pélicandromes) prüfen",
+    "es": "Verificar las posiciones GPS de las bases de aviones cisterna (pelicandromos)"
+   },
+   {
+    "id": "atmosphere.1",
+    "fn": "atmosphere",
+    "p": "done",
+    "fr": "Charger la prévision le long de la route du vol",
+    "en": "Load the forecast along the flight's route",
+    "de": "Die Vorhersage entlang der Flugroute laden",
+    "es": "Cargar la previsión a lo largo de la ruta del vuelo"
+   },
+   {
+    "id": "atmosphere.2",
+    "fn": "atmosphere",
+    "p": "done",
+    "fr": "Lire la carte météo : isobares, isothermes, nuages, vent, courant-jet, convection",
+    "en": "Read the weather map: isobars, isotherms, clouds, wind, jet stream, convection",
+    "de": "Die Wetterkarte lesen: Isobaren, Isothermen, Wolken, Wind, Jetstream, Konvektion",
+    "es": "Leer el mapa meteorológico: isobaras, isotermas, nubes, viento, corriente en chorro, convección"
+   },
+   {
+    "id": "atmosphere.3",
+    "fn": "atmosphere",
+    "p": "done",
+    "fr": "Avancer l'heure du vol jusqu'à 72 heures",
+    "en": "Advance the flight time by up to 72 hours",
+    "de": "Die Flugzeit um bis zu 72 Stunden vorstellen",
+    "es": "Adelantar la hora del vuelo hasta 72 horas"
+   },
+   {
+    "id": "atmosphere.4",
+    "fn": "atmosphere",
+    "p": "done",
+    "fr": "Lire la coupe verticale de la route et la zoomer",
+    "en": "Read the route's vertical cross-section and zoom it",
+    "de": "Den Vertikalschnitt der Route lesen und zoomen",
+    "es": "Leer el corte vertical de la ruta y ampliarlo"
+   },
+   {
+    "id": "atmosphere.5",
+    "fn": "atmosphere",
+    "p": "doing",
+    "fr": "Voir le synoptique mondial hors de la zone du vol",
+    "en": "See the world synoptic chart outside the flight's area",
+    "de": "Die weltweite Synoptik außerhalb des Fluggebiets sehen",
+    "es": "Ver el sinóptico mundial fuera de la zona del vuelo"
+   },
+   {
+    "id": "atmosphere.6",
+    "fn": "atmosphere",
+    "p": "done",
+    "fr": "Lire les METAR et TAF des terrains de la route",
+    "en": "Read the METAR and TAF of the route's airfields",
+    "de": "Die METAR und TAF der Flugplätze der Route lesen",
+    "es": "Leer los METAR y TAF de los aeródromos de la ruta"
+   },
+   {
+    "id": "atmosphere.7",
+    "fn": "atmosphere",
+    "p": "no",
+    "fr": "Consulter TEMSI, SIGMET et METAR du monde",
+    "en": "Consult the world's TEMSI, SIGMET and METAR",
+    "de": "TEMSI, SIGMET und METAR der Welt abrufen",
+    "es": "Consultar TEMSI, SIGMET y METAR del mundo"
+   },
+   {
+    "id": "atmosphere.8",
+    "fn": "atmosphere",
+    "p": "doing",
+    "fr": "Utiliser l'écran sans réseau",
+    "en": "Use the screen without a network",
+    "de": "Den Bildschirm ohne Netzwerk nutzen",
+    "es": "Usar la pantalla sin red"
+   },
+   {
+    "id": "report.1",
+    "fn": "report",
+    "p": "done",
+    "fr": "Écrire un compte rendu en trois pas (Vol, Mission, Résultat) et l'enregistrer",
+    "en": "Write a flight report in three steps (Flight, Mission, Result) and save it",
+    "de": "Einen Flugbericht in drei Schritten (Flug, Mission, Ergebnis) schreiben und speichern",
+    "es": "Escribir un informe de vuelo en tres pasos (Vuelo, Misión, Resultado) y guardarlo"
+   },
+   {
+    "id": "report.2",
+    "fn": "report",
+    "p": "done",
+    "fr": "Préremplir le compte rendu depuis le vol en cours, SimBrief, IVAO/VATSIM ou un texte collé",
+    "en": "Prefill the flight report from the current flight, SimBrief, IVAO/VATSIM or pasted text",
+    "de": "Den Flugbericht aus dem laufenden Flug, SimBrief, IVAO/VATSIM oder eingefügtem Text vorausfüllen",
+    "es": "Rellenar previamente el informe de vuelo desde el vuelo en curso, SimBrief, IVAO/VATSIM o un texto pegado"
+   },
+   {
+    "id": "report.3",
+    "fn": "report",
+    "p": "done",
+    "fr": "Remplir les blocs propres à la famille de mission (seize familles)",
+    "en": "Fill in the blocks specific to the mission family (sixteen families)",
+    "de": "Die Blöcke der jeweiligen Missionsfamilie ausfüllen (sechzehn Familien)",
+    "es": "Rellenar los bloques propios de la familia de misión (dieciséis familias)"
+   },
+   {
+    "id": "report.4",
+    "fn": "report",
+    "p": "done",
+    "fr": "Joindre les mesures de carburant du simulateur (Fuel Phase Monitor)",
+    "en": "Attach the simulator's fuel measurements (Fuel Phase Monitor)",
+    "de": "Die Kraftstoffmessungen des Simulators anhängen (Fuel Phase Monitor)",
+    "es": "Adjuntar las mediciones de combustible del simulador (Fuel Phase Monitor)"
+   },
+   {
+    "id": "report.5",
+    "fn": "report",
+    "p": "done",
+    "fr": "Rouvrir et modifier un compte rendu enregistré, ou en repartir à neuf",
+    "en": "Reopen and edit a saved flight report, or start a new one from it",
+    "de": "Einen gespeicherten Flugbericht wieder öffnen und bearbeiten oder davon aus neu beginnen",
+    "es": "Reabrir y modificar un informe de vuelo guardado, o partir de él de cero"
+   },
+   {
+    "id": "report.6",
+    "fn": "report",
+    "p": "doing",
+    "fr": "Inscrire le vol sur le site de la compagnie",
+    "en": "Log the flight on the company's website",
+    "de": "Den Flug auf der Website der Gesellschaft eintragen",
+    "es": "Registrar el vuelo en el sitio de la compañía"
+   },
+   {
+    "id": "report.7",
+    "fn": "report",
+    "p": "done",
+    "fr": "Dire pour quelle compagnie le compte rendu est écrit (ou « Personnel »)",
+    "en": "State which company the flight report is written for (or \"Personal\")",
+    "de": "Angeben, für welche Gesellschaft der Flugbericht geschrieben wird (oder \"Persönlich\")",
+    "es": "Indicar para qué compañía se escribe el informe de vuelo (o \"Personal\")"
+   },
+   {
+    "id": "report.8",
+    "fn": "report",
+    "p": "doing",
+    "fr": "Exporter ou imprimer un compte rendu, ou le supprimer",
+    "en": "Export or print a flight report, or delete it",
+    "de": "Einen Flugbericht exportieren oder drucken oder ihn löschen",
+    "es": "Exportar o imprimir un informe de vuelo, o eliminarlo"
+   },
+   {
+    "id": "report.9",
+    "fn": "report",
+    "p": "no",
+    "fr": "Envoyer le compte rendu au site par un web service",
+    "en": "Send the flight report to the website through a web service",
+    "de": "Den Flugbericht über einen Webservice an die Website senden",
+    "es": "Enviar el informe de vuelo al sitio mediante un servicio web"
+   },
+   {
+    "id": "flightlog.1",
+    "fn": "flightlog",
+    "p": "done",
+    "fr": "Lire la liste de ses vols (comptes rendus, journal du site, connexions IVAO/VATSIM) sans doublon",
+    "en": "Read the list of your flights (flight reports, website log, IVAO/VATSIM connections) without duplicates",
+    "de": "Die Liste der eigenen Flüge lesen (Flugberichte, Website-Journal, IVAO/VATSIM-Verbindungen) ohne Duplikate",
+    "es": "Leer la lista de sus vuelos (informes de vuelo, diario del sitio, conexiones IVAO/VATSIM) sin duplicados"
+   },
+   {
+    "id": "flightlog.2",
+    "fn": "flightlog",
+    "p": "done",
+    "fr": "Voir ses totaux : nombre de vols, heures de bloc, vols sans compte rendu",
+    "en": "See your totals: number of flights, block hours, flights without a flight report",
+    "de": "Die eigenen Summen sehen: Anzahl Flüge, Blockstunden, Flüge ohne Flugbericht",
+    "es": "Ver sus totales: número de vuelos, horas de bloque, vuelos sin informe de vuelo"
+   },
+   {
+    "id": "flightlog.3",
+    "fn": "flightlog",
+    "p": "done",
+    "fr": "Filtrer par période, indicatif, type ou terrain",
+    "en": "Filter by period, callsign, type or airfield",
+    "de": "Nach Zeitraum, Rufzeichen, Typ oder Flugplatz filtern",
+    "es": "Filtrar por período, indicativo, tipo o aeródromo"
+   },
+   {
+    "id": "flightlog.4",
+    "fn": "flightlog",
+    "p": "done",
+    "fr": "Voir le détail d'un vol (origine, heures, aéronef, mission, remarques)",
+    "en": "See a flight's detail (origin, times, aircraft, mission, remarks)",
+    "de": "Die Details eines Fluges sehen (Abflugort, Zeiten, Luftfahrzeug, Mission, Bemerkungen)",
+    "es": "Ver el detalle de un vuelo (origen, horas, aeronave, misión, observaciones)"
+   },
+   {
+    "id": "flightlog.5",
+    "fn": "flightlog",
+    "p": "done",
+    "fr": "Écrire ou rouvrir le compte rendu d'un vol",
+    "en": "Write or reopen a flight's flight report",
+    "de": "Den Flugbericht eines Fluges schreiben oder wieder öffnen",
+    "es": "Escribir o reabrir el informe de vuelo de un vuelo"
+   },
+   {
+    "id": "flightlog.6",
+    "fn": "flightlog",
+    "p": "done",
+    "fr": "Voir le vol en cours démarré dans Carburant",
+    "en": "See the flight in progress started in Fuel",
+    "de": "Den in Kraftstoff gestarteten laufenden Flug sehen",
+    "es": "Ver el vuelo en curso iniciado en Combustible"
+   },
+   {
+    "id": "flightlog.7",
+    "fn": "flightlog",
+    "p": "done",
+    "fr": "Exporter la liste filtrée en CSV, relire ses connexions IVAO et VATSIM",
+    "en": "Export the filtered list as CSV, re-read your IVAO and VATSIM connections",
+    "de": "Die gefilterte Liste als CSV exportieren, die eigenen IVAO- und VATSIM-Verbindungen erneut lesen",
+    "es": "Exportar la lista filtrada en CSV, releer sus conexiones IVAO y VATSIM"
+   },
+   {
+    "id": "flightlog.8",
+    "fn": "flightlog",
+    "p": "done",
+    "fr": "Compléter son journal depuis le site de la compagnie",
+    "en": "Complete your log from the company's website",
+    "de": "Das eigene Journal von der Website der Gesellschaft ergänzen",
+    "es": "Completar su diario desde el sitio de la compañía"
+   },
+   {
+    "id": "aircraft.1",
+    "fn": "aircraft",
+    "p": "done",
+    "fr": "Consulter la flotte de la compagnie (ou ses propres aéronefs) et chercher un appareil",
+    "en": "Browse the company's fleet (or your own aircraft) and search for an aircraft",
+    "de": "Die Flotte der Gesellschaft (oder die eigenen Luftfahrzeuge) einsehen und ein Luftfahrzeug suchen",
+    "es": "Consultar la flota de la compañía (o sus propias aeronaves) y buscar una aeronave"
+   },
+   {
+    "id": "aircraft.2",
+    "fn": "aircraft",
+    "p": "done",
+    "fr": "Ajouter ou modifier un aéronef",
+    "en": "Add or edit an aircraft",
+    "de": "Ein Luftfahrzeug hinzufügen oder bearbeiten",
+    "es": "Añadir o modificar una aeronave"
+   },
+   {
+    "id": "aircraft.3",
+    "fn": "aircraft",
+    "p": "done",
+    "fr": "Retirer un aéronef de la flotte ou le mettre hors service",
+    "en": "Remove an aircraft from the fleet or take it out of service",
+    "de": "Ein Luftfahrzeug aus der Flotte entfernen oder außer Dienst stellen",
+    "es": "Retirar una aeronave de la flota o ponerla fuera de servicio"
+   },
+   {
+    "id": "aircraft.4",
+    "fn": "aircraft",
+    "p": "done",
+    "fr": "Consulter et modifier une fiche de performances (carburant, montée, croisière, régimes)",
+    "en": "View and edit a performance sheet (fuel, climb, cruise, power settings)",
+    "de": "Ein Leistungsblatt ansehen und bearbeiten (Kraftstoff, Steigflug, Reiseflug, Leistungsstufen)",
+    "es": "Consultar y modificar una ficha de rendimientos (combustible, ascenso, crucero, regímenes)"
+   },
+   {
+    "id": "aircraft.5",
+    "fn": "aircraft",
+    "p": "done",
+    "fr": "Importer une fiche depuis un fichier, un OFP SimBrief, un .lnmperf ou la réponse de ChatGPT",
+    "en": "Import a sheet from a file, a SimBrief OFP, a .lnmperf or ChatGPT's reply",
+    "de": "Ein Blatt aus einer Datei, einem SimBrief-OFP, einer .lnmperf oder der Antwort von ChatGPT importieren",
+    "es": "Importar una ficha desde un archivo, un OFP de SimBrief, un .lnmperf o la respuesta de ChatGPT"
+   },
+   {
+    "id": "aircraft.6",
+    "fn": "aircraft",
+    "p": "done",
+    "fr": "Proposer des paliers de croisière depuis les journaux du simulateur",
+    "en": "Suggest cruise levels from the simulator's logs",
+    "de": "Reiseflugniveaus aus den Protokollen des Simulators vorschlagen",
+    "es": "Proponer niveles de crucero a partir de los registros del simulador"
+   },
+   {
+    "id": "aircraft.7",
+    "fn": "aircraft",
+    "p": "done",
+    "fr": "Exporter ou supprimer une fiche de performances",
+    "en": "Export or delete a performance sheet",
+    "de": "Ein Leistungsblatt exportieren oder löschen",
+    "es": "Exportar o eliminar una ficha de rendimientos"
+   },
+   {
+    "id": "aircraft.8",
+    "fn": "aircraft",
+    "p": "no",
+    "fr": "Importer la flotte et les données depuis SimToolkitPro",
+    "en": "Import the fleet and data from SimToolkitPro",
+    "de": "Die Flotte und die Daten aus SimToolkitPro importieren",
+    "es": "Importar la flota y los datos desde SimToolkitPro"
+   },
+   {
+    "id": "aircraft.9",
+    "fn": "aircraft",
+    "p": "no",
+    "fr": "Suivre la vie d'un appareil (maintenance, inspections, incidents) et les fiches d'équipage",
+    "en": "Track an aircraft's life (maintenance, inspections, incidents) and the crew sheets",
+    "de": "Das Leben eines Luftfahrzeugs verfolgen (Wartung, Inspektionen, Vorfälle) und die Besatzungsblätter",
+    "es": "Seguir la vida de una aeronave (mantenimiento, inspecciones, incidentes) y las fichas de tripulación"
+   },
+   {
+    "id": "stats.1",
+    "fn": "stats",
+    "p": "announced",
+    "fr": "Voir les statistiques d'activité par famille, période, appareil et équipier",
+    "en": "See activity statistics by family, period, aircraft and crew member",
+    "de": "Aktivitätsstatistiken nach Familie, Zeitraum, Luftfahrzeug und Besatzungsmitglied sehen",
+    "es": "Ver las estadísticas de actividad por familia, período, aeronave y miembro de la tripulación"
+   },
+   {
+    "id": "stats.2",
+    "fn": "stats",
+    "p": "announced",
+    "fr": "Voir l'activité de la semaine dans le Tableau (statistiques de l'ordre du jour)",
+    "en": "See the week's activity on the Board (statistics of the order of the day)",
+    "de": "Die Wochenaktivität auf der Tafel sehen (Statistiken der Tagesordnung)",
+    "es": "Ver la actividad de la semana en el Tablero (estadísticas del orden del día)"
+   },
+   {
+    "id": "stats.3",
+    "fn": "stats",
+    "p": "done",
+    "fr": "Voir ses totaux de vols et d'heures de bloc",
+    "en": "See your flight and block-hour totals",
+    "de": "Die eigenen Flug- und Blockstundensummen sehen",
+    "es": "Ver sus totales de vuelos y de horas de bloque"
+   },
+   {
+    "id": "stats.4",
+    "fn": "stats",
+    "p": "doing",
+    "fr": "Calculer des courbes de consommation par niveau à partir des journaux Fuel Phase Monitor",
+    "en": "Compute fuel-burn curves per level from the Fuel Phase Monitor logs",
+    "de": "Verbrauchskurven je Flugniveau aus den Fuel-Phase-Monitor-Protokollen berechnen",
+    "es": "Calcular curvas de consumo por nivel a partir de los registros del Fuel Phase Monitor"
+   },
+   {
+    "id": "stats.5",
+    "fn": "stats",
+    "p": "doing",
+    "fr": "Comparer les mesures du simulateur à la fiche de performances",
+    "en": "Compare the simulator's measurements with the performance sheet",
+    "de": "Die Messungen des Simulators mit dem Leistungsblatt vergleichen",
+    "es": "Comparar las mediciones del simulador con la ficha de rendimientos"
+   },
+   {
+    "id": "stats.6",
+    "fn": "stats",
+    "p": "announced",
+    "fr": "Résumer les vols par période et par flotte dans la V3",
+    "en": "Summarise flights by period and by fleet in V3",
+    "de": "Flüge nach Zeitraum und nach Flotte in der V3 zusammenfassen",
+    "es": "Resumir los vuelos por período y por flota en la V3"
+   },
+   {
+    "id": "stats.7",
+    "fn": "stats",
+    "p": "ask",
+    "fr": "Direction des analyses",
+    "en": "Direction des analyses",
+    "de": "Direction des analyses",
+    "es": "Direction des analyses",
+    "q": {
+     "fr": "Quelle direction pour les analyses ?",
+     "en": "Quelle direction pour les analyses ?",
+     "de": "Quelle direction pour les analyses ?",
+     "es": "Quelle direction pour les analyses ?"
+    }
+   },
+   {
+    "id": "data.1",
+    "fn": "data",
+    "p": "done",
+    "fr": "Voir le cycle AIRAC en vigueur et l'état de la base par pays",
+    "en": "See the current AIRAC cycle and the state of the database by country",
+    "de": "Den aktuellen AIRAC-Zyklus und den Stand der Datenbank je Land sehen",
+    "es": "Ver el ciclo AIRAC vigente y el estado de la base por país"
+   },
+   {
+    "id": "data.2",
+    "fn": "data",
+    "p": "done",
+    "fr": "Choisir les pays (couverture) que ce poste construit et suit",
+    "en": "Choose the countries (coverage) this workstation builds and tracks",
+    "de": "Die Länder (Abdeckung) wählen, die dieser Arbeitsplatz aufbaut und verfolgt",
+    "es": "Elegir los países (cobertura) que este puesto construye y sigue"
+   },
+   {
+    "id": "data.3",
+    "fn": "data",
+    "p": "doing",
+    "fr": "Télécharger les sources aéronautiques (openAIP, FAA, SIA, NATS…)",
+    "en": "Download the aeronautical sources (openAIP, FAA, SIA, NATS…)",
+    "de": "Die aeronautischen Quellen herunterladen (openAIP, FAA, SIA, NATS…)",
+    "es": "Descargar las fuentes aeronáuticas (openAIP, FAA, SIA, NATS…)"
+   },
+   {
+    "id": "data.4",
+    "fn": "data",
+    "p": "done",
+    "fr": "Construire la base aéronautique des zones cochées",
+    "en": "Build the aeronautical database for the ticked areas",
+    "de": "Die aeronautische Datenbank der angehakten Gebiete aufbauen",
+    "es": "Construir la base aeronáutica de las zonas marcadas"
+   },
+   {
+    "id": "data.5",
+    "fn": "data",
+    "p": "done",
+    "fr": "Tout mettre à jour d'un geste (base, procédures, appareils)",
+    "en": "Update everything in one go (database, procedures, aircraft)",
+    "de": "Alles mit einem Schritt aktualisieren (Datenbank, Verfahren, Luftfahrzeuge)",
+    "es": "Actualizarlo todo de una vez (base, procedimientos, aeronaves)"
+   },
+   {
+    "id": "data.6",
+    "fn": "data",
+    "p": "done",
+    "fr": "Publier la base construite vers le dépôt de la compagnie",
+    "en": "Publish the built database to the company's repository",
+    "de": "Die aufgebaute Datenbank im Repository der Gesellschaft veröffentlichen",
+    "es": "Publicar la base construida en el repositorio de la compañía"
+   },
+   {
+    "id": "data.7",
+    "fn": "data",
+    "p": "done",
+    "fr": "Purger les sources brutes et caches d'un poste",
+    "en": "Purge a workstation's raw sources and caches",
+    "de": "Die Rohquellen und Caches eines Arbeitsplatzes löschen",
+    "es": "Purgar las fuentes en bruto y las cachés de un puesto"
+   },
+   {
+    "id": "data.8",
+    "fn": "data",
+    "p": "done",
+    "fr": "Publier les fiches d'appareils, déposer le registre français des aéronefs et les tours de piste VFR",
+    "en": "Publish the aircraft sheets, deposit the French aircraft register and the VFR traffic patterns",
+    "de": "Die Luftfahrzeugblätter veröffentlichen, das französische Luftfahrzeugregister und die VFR-Platzrunden ablegen",
+    "es": "Publicar las fichas de aeronaves, depositar el registro francés de aeronaves y los circuitos de tránsito VFR"
+   },
+   {
+    "id": "data.9",
+    "fn": "data",
+    "p": "doing",
+    "fr": "Lire les procédures de départ et d'arrivée de tous les États",
+    "en": "Read the departure and arrival procedures of all states",
+    "de": "Die An- und Abflugverfahren aller Staaten lesen",
+    "es": "Leer los procedimientos de salida y llegada de todos los Estados"
+   },
+   {
+    "id": "settings.1",
+    "fn": "settings",
+    "p": "done",
+    "fr": "Régler son identité (trigramme, VID IVAO, CID VATSIM, SimBrief), son niveau d'usage et son design",
+    "en": "Set your identity (trigram, IVAO VID, VATSIM CID, SimBrief), usage level and design",
+    "de": "Die eigene Identität (Trigramm, IVAO-VID, VATSIM-CID, SimBrief), die Nutzungsstufe und das Design einstellen",
+    "es": "Ajustar su identidad (trigrama, VID IVAO, CID VATSIM, SimBrief), su nivel de uso y su diseño"
+   },
+   {
+    "id": "settings.2",
+    "fn": "settings",
+    "p": "done",
+    "fr": "Régler l'accès aux données (dépôt, jeton) et choisir la compagnie de l'appareil",
+    "en": "Set the data access (repository, token) and choose the device's company",
+    "de": "Den Datenzugriff (Repository, Token) einstellen und die Gesellschaft des Geräts wählen",
+    "es": "Ajustar el acceso a los datos (repositorio, token) y elegir la compañía del dispositivo"
+   },
+   {
+    "id": "settings.3",
+    "fn": "settings",
+    "p": "done",
+    "fr": "Voir ce qui n'est pas encore parti et synchroniser",
+    "en": "See what hasn't been sent yet and synchronise",
+    "de": "Sehen, was noch nicht gesendet wurde, und synchronisieren",
+    "es": "Ver lo que aún no ha salido y sincronizar"
+   },
+   {
+    "id": "settings.4",
+    "fn": "settings",
+    "p": "done",
+    "fr": "Sauvegarder ses données, ou repartir de zéro sur l'appareil",
+    "en": "Back up your data, or start over from scratch on the device",
+    "de": "Die eigenen Daten sichern oder auf dem Gerät ganz von vorn beginnen",
+    "es": "Hacer una copia de seguridad de sus datos, o empezar de cero en el dispositivo"
+   },
+   {
+    "id": "settings.5",
+    "fn": "settings",
+    "p": "done",
+    "fr": "Rejoindre la compagnie par code QR, lien ou fichier de configuration",
+    "en": "Join the company by QR code, link or configuration file",
+    "de": "Der Gesellschaft per QR-Code, Link oder Konfigurationsdatei beitreten",
+    "es": "Unirse a la compañía por código QR, enlace o archivo de configuración"
+   },
+   {
+    "id": "settings.6",
+    "fn": "settings",
+    "p": "done",
+    "fr": "Préparer la configuration d'un nouveau pilote (administrateur)",
+    "en": "Prepare a new pilot's configuration (administrator)",
+    "de": "Die Konfiguration eines neuen Piloten vorbereiten (Administrator)",
+    "es": "Preparar la configuración de un piloto nuevo (administrador)"
+   },
+   {
+    "id": "settings.7",
+    "fn": "settings",
+    "p": "done",
+    "fr": "Créer et révoquer les jetons GitLab des pilotes",
+    "en": "Create and revoke the pilots' GitLab tokens",
+    "de": "Die GitLab-Token der Piloten erstellen und widerrufen",
+    "es": "Crear y revocar los tokens de GitLab de los pilotos"
+   },
+   {
+    "id": "settings.8",
+    "fn": "settings",
+    "p": "done",
+    "fr": "Appairer, nommer et révoquer les appareils des pilotes (réseau local, relais)",
+    "en": "Pair, name and revoke the pilots' devices (local network, relay)",
+    "de": "Die Geräte der Piloten koppeln, benennen und widerrufen (lokales Netzwerk, Relais)",
+    "es": "Emparejar, nombrar y revocar los dispositivos de los pilotos (red local, relé)"
+   },
+   {
+    "id": "settings.9",
+    "fn": "settings",
+    "p": "done",
+    "fr": "Créer, reprendre ou migrer une compagnie (genre, familles de missions, séries, flotte)",
+    "en": "Create, resume or migrate a company (type, mission families, series, fleet)",
+    "de": "Eine Gesellschaft erstellen, fortsetzen oder migrieren (Art, Missionsfamilien, Serien, Flotte)",
+    "es": "Crear, retomar o migrar una compañía (género, familias de misiones, series, flota)"
+   },
+   {
+    "id": "website.1",
+    "fn": "website",
+    "p": "done",
+    "fr": "Importer son journal des vols depuis la page « Log des vols » du site",
+    "en": "Import your flight log from the website's \"Flight log\" page",
+    "de": "Das eigene Flugjournal von der Seite \"Flugjournal\" der Website importieren",
+    "es": "Importar su diario de vuelos desde la página \"Log de vuelos\" del sitio"
+   },
+   {
+    "id": "website.2",
+    "fn": "website",
+    "p": "done",
+    "fr": "Importer la flotte de la compagnie depuis la page « Flotte » du site",
+    "en": "Import the company's fleet from the website's \"Fleet\" page",
+    "de": "Die Flotte der Gesellschaft von der Seite \"Flotte\" der Website importieren",
+    "es": "Importar la flota de la compañía desde la página \"Flota\" del sitio"
+   },
+   {
+    "id": "website.3",
+    "fn": "website",
+    "p": "done",
+    "fr": "Voir ce qui change avant d'enregistrer un import",
+    "en": "See what changes before saving an import",
+    "de": "Vor dem Speichern eines Imports sehen, was sich ändert",
+    "es": "Ver lo que cambia antes de guardar una importación"
+   },
+   {
+    "id": "website.4",
+    "fn": "website",
+    "p": "done",
+    "fr": "Régler l'adresse et les pages du site de la compagnie",
+    "en": "Set the address and pages of the company's website",
+    "de": "Die Adresse und die Seiten der Website der Gesellschaft einstellen",
+    "es": "Ajustar la dirección y las páginas del sitio de la compañía"
+   },
+   {
+    "id": "website.5",
+    "fn": "website",
+    "p": "doing",
+    "fr": "Ouvrir le formulaire d'inscription d'un vol sur le site",
+    "en": "Open the website's flight entry form",
+    "de": "Das Eintragungsformular für Flüge auf der Website öffnen",
+    "es": "Abrir el formulario de registro de un vuelo en el sitio"
+   },
+   {
+    "id": "website.6",
+    "fn": "website",
+    "p": "no",
+    "fr": "Écrire sur le site sans copier-coller (web service, connexion avec le compte du site)",
+    "en": "Write to the website without copy-paste (web service, sign-in with the website account)",
+    "de": "Ohne Kopieren und Einfügen auf die Website schreiben (Webservice, Anmeldung mit dem Website-Konto)",
+    "es": "Escribir en el sitio sin copiar y pegar (servicio web, conexión con la cuenta del sitio)"
+   },
+   {
+    "id": "odv.1",
+    "fn": "odv",
+    "p": "announced",
+    "fr": "Déclarer ses disponibilités de la semaine",
+    "en": "Declare your availability for the week",
+    "de": "Die eigene Verfügbarkeit für die Woche angeben",
+    "es": "Declarar sus disponibilidades de la semana"
+   },
+   {
+    "id": "odv.2",
+    "fn": "odv",
+    "p": "done",
+    "fr": "Voir ses missions affectées de la semaine",
+    "en": "See your assigned missions for the week",
+    "de": "Die eigenen zugewiesenen Missionen der Woche sehen",
+    "es": "Ver sus misiones asignadas de la semana"
+   },
+   {
+    "id": "odv.3",
+    "fn": "odv",
+    "p": "done",
+    "fr": "Voir le rendez-vous et les canaux de l'équipage (Discord, SRS, JoinFS)",
+    "en": "See the crew's rendezvous and channels (Discord, SRS, JoinFS)",
+    "de": "Den Treffpunkt und die Kanäle der Besatzung sehen (Discord, SRS, JoinFS)",
+    "es": "Ver el encuentro y los canales de la tripulación (Discord, SRS, JoinFS)"
+   },
+   {
+    "id": "odv.4",
+    "fn": "odv",
+    "p": "announced",
+    "fr": "Éditer les ordres de vol de la semaine (bandes sur une frise, zones, contrôle, notes)",
+    "en": "Edit the week's flight orders (bands on a timeline, zones, control, notes)",
+    "de": "Die Flugaufträge der Woche bearbeiten (Bänder auf einem Zeitstrahl, Zonen, Kontrolle, Notizen)",
+    "es": "Editar las órdenes de vuelo de la semana (bandas en una cronología, zonas, control, notas)"
+   },
+   {
+    "id": "odv.5",
+    "fn": "odv",
+    "p": "announced",
+    "fr": "Voir la grille de disponibilité et les créneaux communs des pilotes",
+    "en": "See the availability grid and the pilots' common slots",
+    "de": "Das Verfügbarkeitsraster und die gemeinsamen Zeitfenster der Piloten sehen",
+    "es": "Ver la cuadrícula de disponibilidad y las franjas comunes de los pilotos"
+   },
+   {
+    "id": "odv.6",
+    "fn": "odv",
+    "p": "announced",
+    "fr": "Obtenir les missions probables par créneau selon les pilotes libres",
+    "en": "Get the likely missions per slot according to the free pilots",
+    "de": "Die wahrscheinlichen Missionen je Zeitfenster nach den freien Piloten erhalten",
+    "es": "Obtener las misiones probables por franja según los pilotos libres"
+   },
+   {
+    "id": "odv.7",
+    "fn": "odv",
+    "p": "announced",
+    "fr": "Affecter les pilotes libres à des missions et à des appareils (avec convoyage)",
+    "en": "Assign the free pilots to missions and aircraft (with ferrying)",
+    "de": "Die freien Piloten Missionen und Luftfahrzeugen zuweisen (mit Überführung)",
+    "es": "Asignar los pilotos libres a misiones y aeronaves (con traslado)"
+   },
+   {
+    "id": "odv.8",
+    "fn": "odv",
+    "p": "announced",
+    "fr": "Charger le classeur Excel ODV et exporter la grille ou le récapitulatif (CSV, JSON, texte pour Discord)",
+    "en": "Load the Excel ODV workbook and export the grid or the summary (CSV, JSON, text for Discord)",
+    "de": "Die Excel-ODV-Arbeitsmappe laden und das Raster oder die Zusammenfassung exportieren (CSV, JSON, Text für Discord)",
+    "es": "Cargar el libro Excel ODV y exportar la cuadrícula o el resumen (CSV, JSON, texto para Discord)"
+   },
+   {
+    "id": "odv.9",
+    "fn": "odv",
+    "p": "announced",
+    "fr": "Activer les zones par réseau et gérer les sessions ATC",
+    "en": "Activate zones per network and manage ATC sessions",
+    "de": "Zonen je Netzwerk aktivieren und ATC-Sitzungen verwalten",
+    "es": "Activar las zonas por red y gestionar las sesiones ATC"
+   },
+   {
+    "id": "odv.10",
+    "fn": "odv",
+    "p": "ask",
+    "fr": "Autonome ou par le site web",
+    "en": "Autonome ou par le site web",
+    "de": "Autonome ou par le site web",
+    "es": "Autonome ou par le site web",
+    "q": {
+     "fr": "Le travail à plusieurs : autonome, ou par le site web ?",
+     "en": "Le travail à plusieurs : autonome, ou par le site web ?",
+     "de": "Le travail à plusieurs : autonome, ou par le site web ?",
+     "es": "Le travail à plusieurs : autonome, ou par le site web ?"
+    }
+   },
+   {
+    "id": "odv.11",
+    "fn": "odv",
+    "p": "announced",
+    "fr": "Suivre les coûts et la balance de la compagnie",
+    "en": "Suivre les coûts et la balance de la compagnie",
+    "de": "Suivre les coûts et la balance de la compagnie",
+    "es": "Suivre les coûts et la balance de la compagnie"
+   },
+   {
+    "id": "landing.1",
+    "fn": "landing",
+    "p": "doing",
+    "fr": "Débriefer un vol : un verdict sur l'atterrissage, dit franchement, puis les chiffres",
+    "en": "Débriefer un vol : un verdict sur l'atterrissage, dit franchement, puis les chiffres",
+    "de": "Débriefer un vol : un verdict sur l'atterrissage, dit franchement, puis les chiffres",
+    "es": "Débriefer un vol : un verdict sur l'atterrissage, dit franchement, puis les chiffres"
+   },
+   {
+    "id": "landing.5",
+    "fn": "landing",
+    "p": "announced",
+    "fr": "Voir ma progression : ma précision d'atterrissage dans le temps, et ce qu'il faut travailler (des tours de piste, par exemple)",
+    "en": "Voir ma progression : ma précision d'atterrissage dans le temps, et ce qu'il faut travailler (des tours de piste, par exemple)",
+    "de": "Voir ma progression : ma précision d'atterrissage dans le temps, et ce qu'il faut travailler (des tours de piste, par exemple)",
+    "es": "Voir ma progression : ma précision d'atterrissage dans le temps, et ce qu'il faut travailler (des tours de piste, par exemple)"
+   },
+   {
+    "id": "landing.2",
+    "fn": "landing",
+    "p": "announced",
+    "fr": "Suivre mon activité : heures, exercices, flotte",
+    "en": "Suivre mon activité : heures, exercices, flotte",
+    "de": "Suivre mon activité : heures, exercices, flotte",
+    "es": "Suivre mon activité : heures, exercices, flotte"
+   },
+   {
+    "id": "landing.3",
+    "fn": "landing",
+    "p": "no",
+    "fr": "Imprimer un rapport d'atterrissage en PDF",
+    "en": "Imprimer un rapport d'atterrissage en PDF",
+    "de": "Imprimer un rapport d'atterrissage en PDF",
+    "es": "Imprimer un rapport d'atterrissage en PDF"
+   },
+   {
+    "id": "landing.4",
+    "fn": "landing",
+    "p": "no",
+    "fr": "Relire automatiquement les journaux depuis le dossier X-Plane",
+    "en": "Re-read the logs automatically from the X-Plane folder",
+    "de": "Die Protokolle automatisch aus dem X-Plane-Ordner erneut lesen",
+    "es": "Releer automáticamente los registros desde la carpeta de X-Plane"
+   },
+   {
+    "id": "help.1",
+    "fn": "help",
+    "p": "done",
+    "fr": "Lire le manuel (pilote, compagnie, maintenance) en quatre langues",
+    "en": "Read the manual (pilot, company, maintenance) in four languages",
+    "de": "Das Handbuch (Pilot, Gesellschaft, Wartung) in vier Sprachen lesen",
+    "es": "Leer el manual (piloto, compañía, mantenimiento) en cuatro idiomas"
+   },
+   {
+    "id": "help.2",
+    "fn": "help",
+    "p": "done",
+    "fr": "Ouvrir l'aide du module affiché (bouton ?, ancres de paragraphe)",
+    "en": "Open the help of the displayed module (? button, paragraph anchors)",
+    "de": "Die Hilfe des angezeigten Moduls öffnen (?-Schaltfläche, Absatzanker)",
+    "es": "Abrir la ayuda del módulo mostrado (botón ?, anclas de párrafo)"
+   },
+   {
+    "id": "help.3",
+    "fn": "help",
+    "p": "done",
+    "fr": "Suivre un tutoriel pas à pas (rejoindre la compagnie, préparer un vol, écrire un compte rendu)",
+    "en": "Follow a step-by-step tutorial (join the company, prepare a flight, write a flight report)",
+    "de": "Einem Schritt-für-Schritt-Tutorial folgen (der Gesellschaft beitreten, einen Flug vorbereiten, einen Flugbericht schreiben)",
+    "es": "Seguir un tutorial paso a paso (unirse a la compañía, preparar un vuelo, escribir un informe de vuelo)"
+   },
+   {
+    "id": "help.4",
+    "fn": "help",
+    "p": "done",
+    "fr": "Consulter la feuille de route : livré, en cours, prévu, plus tard",
+    "en": "Consult the Roadmap: delivered, in progress, planned, later",
+    "de": "Die Roadmap ansehen: geliefert, in Arbeit, geplant, später",
+    "es": "Consultar la Hoja de ruta: entregado, en curso, previsto, más adelante"
+   },
+   {
+    "id": "help.5",
+    "fn": "help",
+    "p": "done",
+    "fr": "Valider les tests de recette (validé, avec réserves, refusé) avec un commentaire",
+    "en": "Validate the acceptance tests (validated, with reservations, rejected) with a comment",
+    "de": "Die Abnahmetests validieren (validiert, mit Vorbehalten, abgelehnt) mit einem Kommentar",
+    "es": "Validar las pruebas de aceptación (validado, con reservas, rechazado) con un comentario"
+   },
+   {
+    "id": "help.6",
+    "fn": "help",
+    "p": "done",
+    "fr": "Signaler un problème ou une demande",
+    "en": "Report a problem or a request",
+    "de": "Ein Problem oder einen Wunsch melden",
+    "es": "Notificar un problema o una solicitud"
+   },
+   {
+    "id": "help.7",
+    "fn": "help",
+    "p": "done",
+    "fr": "Changer les priorités de la feuille de route en glissant les cartes",
+    "en": "Change the Roadmap priorities by dragging the cards",
+    "de": "Die Prioritäten der Roadmap durch Ziehen der Karten ändern",
+    "es": "Cambiar las prioridades de la Hoja de ruta arrastrando las tarjetas"
+   },
+   {
+    "id": "help.8",
+    "fn": "help",
+    "p": "no",
+    "fr": "Lire l'aide des anciennes pages",
+    "en": "Read the help of the old pages",
+    "de": "Die Hilfe der alten Seiten lesen",
+    "es": "Leer la ayuda de las páginas antiguas"
+   },
+   {
+    "id": "aerodb.1",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Lire les voies aériennes de chaque État",
+    "en": "Lire les voies aériennes de chaque État",
+    "de": "Lire les voies aériennes de chaque État",
+    "es": "Lire les voies aériennes de chaque État"
+   },
+   {
+    "id": "aerodb.2",
+    "fn": "aerodb",
+    "p": "announced",
+    "fr": "Lire les points et les aides (fréquences) de chaque État",
+    "en": "Lire les points et les aides (fréquences) de chaque État",
+    "de": "Lire les points et les aides (fréquences) de chaque État",
+    "es": "Lire les points et les aides (fréquences) de chaque État"
+   },
+   {
+    "id": "aerodb.3",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Lire les espaces aériens de chaque État",
+    "en": "Lire les espaces aériens de chaque État",
+    "de": "Lire les espaces aériens de chaque État",
+    "es": "Lire les espaces aériens de chaque État"
+   },
+   {
+    "id": "aerodb.4",
+    "fn": "aerodb",
+    "p": "announced",
+    "fr": "Lire les aérodromes de chaque État",
+    "en": "Lire les aérodromes de chaque État",
+    "de": "Lire les aérodromes de chaque État",
+    "es": "Lire les aérodromes de chaque État"
+   },
+   {
+    "id": "aerodb.5",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Lire les procédures (SID, STAR) de chaque État",
+    "en": "Lire les procédures (SID, STAR) de chaque État",
+    "de": "Lire les procédures (SID, STAR) de chaque État",
+    "es": "Lire les procédures (SID, STAR) de chaque État"
+   },
+   {
+    "id": "aerodb.6",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Lire le sol de chaque État",
+    "en": "Lire le sol de chaque État",
+    "de": "Lire le sol de chaque État",
+    "es": "Lire le sol de chaque État"
+   },
+   {
+    "id": "aerodb.7",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Lire les cartes d'aérodrome à vue (VAC) de chaque État",
+    "en": "Lire les cartes d'aérodrome à vue (VAC) de chaque État",
+    "de": "Lire les cartes d'aérodrome à vue (VAC) de chaque État",
+    "es": "Lire les cartes d'aérodrome à vue (VAC) de chaque État"
+   },
+   {
+    "id": "aerodb.8",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Lire les points de report VFR de chaque État",
+    "en": "Lire les points de report VFR de chaque État",
+    "de": "Lire les points de report VFR de chaque État",
+    "es": "Lire les points de report VFR de chaque État"
+   },
+   {
+    "id": "aerodb.9",
+    "fn": "aerodb",
+    "p": "announced",
+    "fr": "Lire les aérodromes « autres » (hospitaliers, plans d'eau, écopage, circuits de ravitaillement)",
+    "en": "Lire les aérodromes « autres » (hospitaliers, plans d'eau, écopage, circuits de ravitaillement)",
+    "de": "Lire les aérodromes « autres » (hospitaliers, plans d'eau, écopage, circuits de ravitaillement)",
+    "es": "Lire les aérodromes « autres » (hospitaliers, plans d'eau, écopage, circuits de ravitaillement)"
+   },
+   {
+    "id": "aerodb.10",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Alimenter la base par un zip complet",
+    "en": "Alimenter la base par un zip complet",
+    "de": "Alimenter la base par un zip complet",
+    "es": "Alimenter la base par un zip complet"
+   },
+   {
+    "id": "aerodb.11",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Alimenter la base par l'EAD",
+    "en": "Alimenter la base par l'EAD",
+    "de": "Alimenter la base par l'EAD",
+    "es": "Alimenter la base par l'EAD"
+   },
+   {
+    "id": "aerodb.12",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Alimenter la base par des fichiers unitaires pris sur l'eAIP du pays",
+    "en": "Alimenter la base par des fichiers unitaires pris sur l'eAIP du pays",
+    "de": "Alimenter la base par des fichiers unitaires pris sur l'eAIP du pays",
+    "es": "Alimenter la base par des fichiers unitaires pris sur l'eAIP du pays"
+   },
+   {
+    "id": "aerodb.13",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Alimenter la base par des liens directs",
+    "en": "Alimenter la base par des liens directs",
+    "de": "Alimenter la base par des liens directs",
+    "es": "Alimenter la base par des liens directs"
+   },
+   {
+    "id": "aerodb.14",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Alimenter la base par le lanceur, avec repli manuel",
+    "en": "Alimenter la base par le lanceur, avec repli manuel",
+    "de": "Alimenter la base par le lanceur, avec repli manuel",
+    "es": "Alimenter la base par le lanceur, avec repli manuel"
+   },
+   {
+    "id": "aerodb.15",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Alimenter la base par une ligne d'atlas des sources",
+    "en": "Alimenter la base par une ligne d'atlas des sources",
+    "de": "Alimenter la base par une ligne d'atlas des sources",
+    "es": "Alimenter la base par une ligne d'atlas des sources"
+   },
+   {
+    "id": "supports.1",
+    "fn": "supports",
+    "p": "done",
+    "fr": "Utiliser la suite dans un navigateur web (ordinateur et téléphone)",
+    "en": "Utiliser la suite dans un navigateur web (ordinateur et téléphone)",
+    "de": "Utiliser la suite dans un navigateur web (ordinateur et téléphone)",
+    "es": "Utiliser la suite dans un navigateur web (ordinateur et téléphone)"
+   },
+   {
+    "id": "supports.2",
+    "fn": "supports",
+    "p": "announced",
+    "fr": "Utiliser la suite sur iOS et Android",
+    "en": "Utiliser la suite sur iOS et Android",
+    "de": "Utiliser la suite sur iOS et Android",
+    "es": "Utiliser la suite sur iOS et Android"
+   },
+   {
+    "id": "supports.3",
+    "fn": "supports",
+    "p": "ask",
+    "fr": "Utiliser la suite en client lourd",
+    "en": "Utiliser la suite en client lourd",
+    "de": "Utiliser la suite en client lourd",
+    "es": "Utiliser la suite en client lourd",
+    "q": {
+     "fr": "Un client lourd ?",
+     "en": "Un client lourd ?",
+     "de": "Un client lourd ?",
+     "es": "Un client lourd ?"
+    }
+   }
+  ],
+  "attach": {
+   "SOG-0007": "fuel.8",
+   "SOG-0016": "aircraft.9",
+   "SOG-0018": "fuel.7",
+   "SOG-0025": "data.3",
+   "SOG-0028": "aircraft.4",
+   "SOG-0039": "settings.9",
+   "SOG-0042": "landing.1",
+   "SOG-0047": "maps.6",
+   "SOG-0048": "maps.6",
+   "SOG-0050": "website.3",
+   "SOG-0076": "fuel.10",
+   "SOG-0082": "aircraft.9",
+   "SOG-0084": "missions.1",
+   "SOG-0085": "settings.9",
+   "SOG-0086": "aircraft.4",
+   "SOG-0087": "atmosphere.7",
+   "SOG-0091": "maps.4",
+   "SOG-0094": "maps.6",
+   "SOG-0096": "report.6",
+   "SOG-0097": "atmosphere.7",
+   "SOG-0098": "website.6",
+   "SOG-0099": "odv.4",
+   "SOG-0103": "data.4",
+   "SOG-0104": "supports.2",
+   "SOG-0105": "aerodb.5",
+   "SOG-0106": "aircraft.4",
+   "SOG-0107": "aircraft.9",
+   "SOG-0108": "odv.11",
+   "SOG-0109": "website.6",
+   "SOG-0110": "supports.2",
+   "SOG-0111": "settings.8",
+   "SOG-0113": "settings.1",
+   "SOG-0115": "settings.9",
+   "SOG-0116": "report.8",
+   "SOG-0120": "odv.11",
+   "SOG-0121": "settings.2",
+   "SOG-0122": "settings.2",
+   "SOG-0123": "settings.9",
+   "SOG-0129": "fuel.10",
+   "SOG-0130": "missions.13",
+   "SOG-0135": "maps.5",
+   "SOG-0153": "aerodb.2",
+   "SOG-0161": "fuel.10",
+   "SOG-0173": "maps.10",
+   "SOG-0182": "aerodb.5",
+   "SOG-0184": "maps.5",
+   "SOG-0207": "maps.6",
+   "SOG-0216": "aerodb.5",
+   "SOG-0235": "settings.9",
+   "SOG-0236": "aerodb.5",
+   "SOG-0243": "maps.7",
+   "SOG-0252": "maps.5",
+   "SOG-0253": "maps.5",
+   "SOG-0260": "data.1",
+   "SOG-0261": "data.4",
+   "SOG-0263": "data.3",
+   "SOG-0266": "atmosphere.1",
+   "SOG-0272": "aircraft.8",
+   "SOG-0273": "data.3",
+   "SOG-0282": "fuel.8",
+   "SOG-0301": "fuel.3",
+   "SOG-0304": "maps.6",
+   "SOG-0314": "aircraft.2",
+   "SOG-0333": "report.4",
+   "SOG-0336": "aerodb.7",
+   "SOG-0373": "maps.3",
+   "SOG-0374": "aerodb.5",
+   "SOG-0379": "missions.11",
+   "SOG-0381": "maps.6",
+   "SOG-0388": "maps.5",
+   "SOG-0392": "maps.3",
+   "SOG-0395": "fuel.12",
+   "SOG-0397": "aerodb.1",
+   "SOG-0401": "fuel.11",
+   "SOG-0404": "maps.10",
+   "SOG-0406": "aerodb.1",
+   "SOG-0415": "fuel.10",
+   "SOG-0419": "fuel.10",
+   "SOG-0420": "maps.6",
+   "SOG-0421": "fuel.10",
+   "SOG-0423": "fuel.11",
+   "SOG-0425": "fuel.10",
+   "SOG-0426": "aerodb.5",
+   "SOG-0428": "data.9",
+   "SOG-0431": "fuel.1",
+   "SOG-0432": "fuel.3",
+   "SOG-0433": "fuel.3",
+   "SOG-0434": "fuel.11",
+   "SOG-0436": "missions.12",
+   "SOG-0438": "fuel.3",
+   "SOG-0439": "missions.3",
+   "SOG-0440": "missions.12",
+   "SOG-0441": "missions.12",
+   "SOG-0442": "missions.9",
+   "SOG-0445": "missions.3",
+   "SOG-0446": "maps.2",
+   "SOG-0449": "missions.3",
+   "SOG-0450": "fuel.10",
+   "SOG-0452": "fuel.10",
+   "SOG-0457": "missions.9",
+   "SOG-0466": "aerodb.9",
+   "SOG-0489": "website.2",
+   "SOG-0493": "fuel.1",
+   "SOG-0500": "missions.3",
+   "SOG-0501": "fuel.11",
+   "SOG-0518": "maps.5",
+   "SOG-0523": "missions.13",
+   "SOG-0531": "fuel.12",
+   "SOG-0534": "fuel.1",
+   "SOG-0536": "aerodb.1",
+   "SOG-0539": "fuel.11",
+   "SOG-0550": "fuel.11",
+   "SOG-0551": "fuel.11",
+   "SOG-0553": "fuel.4",
+   "SOG-0557": "fuel.10",
+   "SOG-0560": "fuel.12",
+   "SOG-0561": "fuel.11",
+   "SOG-0564": "fuel.11",
+   "SOG-0565": "fuel.11",
+   "SOG-0567": "missions.5",
+   "SOG-0570": "fuel.11",
+   "SOG-0573": "settings.1",
+   "SOG-0576": "fuel.11",
+   "SOG-0579": "help.2",
+   "SOG-0581": "fuel.4",
+   "SOG-0583": "fuel.11",
+   "SOG-0584": "aerodb.3",
+   "SOG-0590": "settings.5",
+   "SOG-0593": "fuel.12",
+   "SOG-0612": "fuel.12",
+   "SOG-0614": "aerodb.5",
+   "SOG-0616": "aerodb.11",
+   "SOG-0623": "missions.10",
+   "SOG-0632": "missions.3",
+   "SOG-0634": "fuel.1",
+   "SOG-0635": "aircraft.1",
+   "SOG-0636": "fuel.11",
+   "SOG-0637": "fuel.12",
+   "SOG-0639": "fuel.11",
+   "SOG-0640": "fuel.11",
+   "SOG-0641": "fuel.11",
+   "SOG-0642": "fuel.11",
+   "SOG-0643": "fuel.11",
+   "SOG-0644": "fuel.11",
+   "SOG-0645": "fuel.11",
+   "SOG-0646": "fuel.11",
+   "SOG-0648": "help.6",
+   "SOG-0649": "aircraft.4",
+   "SOG-0652": "fuel.10",
+   "SOG-0657": "aerodb.5",
+   "SOG-0659": "fuel.4",
+   "SOG-0662": "fuel.3",
+   "SOG-0663": "aircraft.2",
+   "SOG-0664": "missions.3",
+   "SOG-0665": "atmosphere.3",
+   "SOG-0667": "aerodb.5",
+   "SOG-0670": "fuel.11",
+   "SOG-0671": "fuel.11",
+   "SOG-0672": "fuel.11",
+   "SOG-0673": "fuel.11",
+   "SOG-0676": "fuel.4",
+   "SOG-0679": "fuel.1",
+   "SOG-0686": "aerodb.5",
+   "SOG-0687": "fuel.1",
+   "SOG-0689": "help.6",
+   "SOG-0692": "settings.3",
+   "SOG-0697": "aerodb.6",
+   "SOG-0698": "aerodb.3",
+   "SOG-0699": "help.6",
+   "SOG-0738": "aerodb.1",
+   "SOG-0741": "aerodb.1",
+   "SOG-0742": "aerodb.1",
+   "SOG-0743": "aerodb.1",
+   "SOG-0744": "aerodb.1",
+   "SOG-0745": "aerodb.1",
+   "SOG-0746": "aerodb.1",
+   "SOG-0747": "aerodb.1",
+   "SOG-0749": "fuel.11",
+   "SOG-0750": "fuel.4",
+   "SOG-0751": "fuel.3",
+   "SOG-0752": "fuel.9",
+   "SOG-0753": "maps.6",
+   "SOG-0754": "aerodb.7",
+   "SOG-0755": "aerodb.1",
+   "SOG-0756": "maps.6",
+   "SOG-0758": "fuel.8",
+   "SOG-0759": "settings.9",
+   "SOG-0760": "maps.3",
+   "SOG-0761": "fuel.8",
+   "SOG-0762": "data.3",
+   "SOG-0763": "maps.10",
+   "SOG-0764": "data.1",
+   "SOG-0765": "aerodb.5",
+   "SOG-0766": "data.3",
+   "SOG-0771": "fuel.12",
+   "SOG-0772": "aerodb.5",
+   "SOG-0773": "data.3",
+   "SOG-0777": "aerodb.1",
+   "SOG-0778": "fuel.12",
+   "SOG-0779": "fuel.12",
+   "SOG-0780": "data.1",
+   "SOG-0781": "aerodb.1",
+   "SOG-0783": "aerodb.3",
+   "SOG-0784": "aerodb.3",
+   "SOG-0785": "maps.10",
+   "SOG-0786": "aerodb.3",
+   "SOG-0787": "fuel.12",
+   "SOG-0789": "maps.12",
+   "SOG-0790": "maps.11",
+   "SOG-0791": "data.1",
+   "SOG-0792": "maps.11",
+   "SOG-0793": "atmosphere.2",
+   "SOG-0794": "maps.12",
+   "SOG-0795": "fuel.12",
+   "SOG-0796": "maps.11",
+   "SOG-0797": "aerodb.3",
+   "SOG-0798": "maps.12",
+   "SOG-0799": "maps.12",
+   "SOG-0800": "maps.11",
+   "SOG-0801": "maps.11",
+   "SOG-0802": "maps.11",
+   "SOG-0803": "maps.12",
+   "SOG-0804": "maps.12",
+   "SOG-0805": "fuel.12",
+   "SOG-0806": "aerodb.7",
+   "SOG-0807": "aerodb.2",
+   "SOG-0809": "aerodb.2",
+   "SOG-0810": "aerodb.2",
+   "SOG-0813": "maps.11",
+   "SOG-0814": "maps.10",
+   "SOG-0815": "maps.11",
+   "SOG-0817": "fuel.3",
+   "SOG-0818": "aerodb.5",
+   "SOG-0819": "data.1",
+   "SOG-0821": "fuel.3",
+   "SOG-0824": "data.3",
+   "SOG-0826": "odv.1",
+   "SOG-0827": "report.8",
+   "SOG-0829": "help.5",
+   "SOG-0830": "help.5",
+   "SOG-0832": "aerodb.4",
+   "SOG-0833": "data.5",
+   "SOG-0834": "data.4",
+   "SOG-0835": "data.3",
+   "SOG-0836": "data.9",
+   "SOG-0837": "data.4",
+   "SOG-0838": "data.3",
+   "SOG-0842": "data.1",
+   "SOG-0843": "maps.6",
+   "SOG-0844": "aerodb.9",
+   "SOG-0845": "maps.10",
+   "SOG-0846": "aerodb.9",
+   "SOG-0847": "help.5",
+   "SOG-0848": "help.5",
+   "SOG-0849": "aerodb.9",
+   "SOG-0850": "maps.5",
+   "SOG-0851": "aerodb.7",
+   "SOG-0852": "aerodb.7",
+   "SOG-0853": "aerodb.4",
+   "SOG-0854": "maps.10",
+   "SOG-0855": "aerodb.7",
+   "SOG-0856": "help.6",
+   "SOG-0857": "maps.5",
+   "SOG-0858": "aircraft.4",
+   "SOG-0859": "data.3",
+   "SOG-0860": "data.1",
+   "SOG-0861": "data.3",
+   "SOG-0864": "aerodb.5",
+   "SOG-0865": "data.1",
+   "SOG-0866": "aerodb.5",
+   "SOG-0867": "help.5",
+   "SOG-0869": "stats.4",
+   "SOG-0870": "help.7",
+   "SOG-0871": "help.6"
+  }
  }
 }

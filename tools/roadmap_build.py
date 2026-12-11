@@ -343,6 +343,124 @@ def capabilities(org, i18n):
             'groups': groups, 'unplaced': sorted(x for x in by_id if x not in placed and isinstance(x, str))}, missing
 
 
+# ---- The plan of the screen (the refounded page: Plan | Priorités). Source: <org>/CAPACITES.json (the ergonomist's functional plan: blocs, functions,
+# capacities with a frozen id, a plan, a question for those to be framed, a mark « on a pilot's need » (`besoin`), and `rattachements`: fiche → capacity).
+# Written in the document as `plan`; the fiches themselves stay in `lanes` (the page keeps the open ones and groups them by capacity through `attach`).
+PLAN_STATE = {'livré': 'done', 'en cours': 'doing', 'annoncé': 'announced', 'à cadrer': 'ask', 'pas prévu': 'no', 'retiré': 'gone'}
+PLAN_BLOC_ORDER = ['vol', 'base', 'missions', 'analyses', 'equipe', 'cadre']
+PLAN_BLOC_TITLE = {
+    'vol': {'en': 'Flight', 'de': 'Flug', 'es': 'Vuelo'}, 'base': {'en': 'Base', 'de': 'Basis', 'es': 'Base'},
+    'missions': {'en': 'Missions', 'de': 'Missionen', 'es': 'Misiones'}, 'analyses': {'en': 'Analyses', 'de': 'Analysen', 'es': 'Análisis'},
+    'equipe': {'en': 'Team', 'de': 'Team', 'es': 'Equipo'}, 'cadre': {'en': 'Frame', 'de': 'Rahmen', 'es': 'Marco'}}
+# the subtitles of the blocs are the file's French words; their other languages are written here, by the French text (a changed subtitle falls back on French)
+PLAN_SUB = {
+    'préparer, voler, rendre compte': {'en': 'prepare, fly, report', 'de': 'vorbereiten, fliegen, berichten', 'es': 'preparar, volar, informar'},
+    'ce que la suite lit, pays par pays': {'en': 'what the suite reads, country by country', 'de': 'was die Suite liest, Land für Land',
+                                           'es': 'lo que lee la suite, país por país'},
+    'lire, préparer, réaliser': {'en': 'read, prepare, carry out', 'de': 'lesen, vorbereiten, durchführen', 'es': 'leer, preparar, realizar'},
+    'débriefing, activité': {'en': 'debriefing, activity', 'de': 'Nachbesprechung, Aktivität', 'es': 'análisis posvuelo, actividad'},
+    'gérer une équipe, gérer une compagnie': {'en': 'manage a team, manage an airline', 'de': 'ein Team führen, eine Gesellschaft führen',
+                                              'es': 'gestionar un equipo, gestionar una compañía'},
+    'réglages, synchronisation, aide, supports': {'en': 'settings, synchronisation, help, platforms', 'de': 'Einstellungen, Synchronisierung, Hilfe, Plattformen',
+                                                  'es': 'ajustes, sincronización, ayuda, plataformas'}}
+PLAN_FUNC = {
+    'missions': {'en': 'Missions', 'de': 'Missionen', 'es': 'Misiones'},
+    'fuel': {'en': 'Fuel and route', 'de': 'Treibstoff und Route', 'es': 'Combustible y ruta'},
+    'maps': {'en': 'Map', 'de': 'Karte', 'es': 'Mapa'},
+    'atmosphere': {'en': 'Weather', 'de': 'Wetter', 'es': 'Meteorología'},
+    'report': {'en': 'Mission report', 'de': 'Missionsbericht', 'es': 'Informe de misión'},
+    'flightlog': {'en': 'My flights / log', 'de': 'Meine Flüge / Logbuch', 'es': 'Mis vuelos / diario'},
+    'aircraft': {'en': 'Aircraft and performance', 'de': 'Luftfahrzeuge und Leistung', 'es': 'Aeronaves y rendimiento'},
+    'stats': {'en': 'Statistics', 'de': 'Statistiken', 'es': 'Estadísticas'},
+    'data': {'en': 'Aeronautical data', 'de': 'Luftfahrtdaten', 'es': 'Datos aeronáuticos'},
+    'settings': {'en': 'Settings, synchronisation, devices and tokens', 'de': 'Einstellungen, Synchronisierung, Geräte und Token',
+                 'es': 'Ajustes, sincronización, dispositivos y tokens'},
+    'website': {'en': 'Airline website', 'de': 'Website der Gesellschaft', 'es': 'Sitio de la compañía'},
+    'odv': {'en': 'Flight orders and scheduling', 'de': 'Flugaufträge und Planung', 'es': 'Órdenes de vuelo y planificación'},
+    'landing': {'en': 'X-Plane landings', 'de': 'X-Plane-Landungen', 'es': 'Aterrizajes de X-Plane'},
+    'help': {'en': 'Help, test sheets, reports', 'de': 'Hilfe, Testblätter, Meldungen', 'es': 'Ayuda, hojas de prueba, informes'},
+    'aerodb': {'en': 'Aeronautical database', 'de': 'Luftfahrtdatenbank', 'es': 'Base de datos aeronáutica'},
+    'supports': {'en': 'Platforms', 'de': 'Plattformen', 'es': 'Plataformas'}}
+PLAN_MAX_CAPS = 500          # capacities kept, in all
+PLAN_ID = re.compile(r'^[a-z]+\.[0-9]{1,3}$')   # the frozen id of a capacity: function.n
+PLAN_FILE_MAX = 2 * 1024 * 1024
+
+
+def plan_block(org, i18n):
+    """(block, missing) — the `plan` block of roadmap.json from <org>/CAPACITES.json, or (None, []) when the file is absent, too big or unreadable.
+    The file is untrusted: an id not of the form function.n, a plan out of the closed list, a text that is not a string are dropped; 500 capacities at most.
+    `missing` lists the texts without their three translations (a capacity phrase: cap:<fr>, a question: q:<fr>)."""
+    p = os.path.join(org, 'CAPACITES.json')
+    try:
+        if os.path.getsize(p) > PLAN_FILE_MAX:
+            return None, []
+        src = json.loads(read(p))
+    except (OSError, ValueError):
+        return None, []
+    if not isinstance(src, dict):
+        return None, []
+    missing = []
+
+    def four(fr, table, key):
+        """{fr, en, de, es}: the French text, the others from `table` (a dict by language) or from the i18n key, else French (listed)."""
+        tr = table or i18n.get(key) or {}
+        out = {'fr': fr}
+        for l in ('en', 'de', 'es'):
+            out[l] = (tr.get(l) or '').strip() or fr
+        if not all((tr.get(l) or '').strip() for l in ('en', 'de', 'es')):
+            missing.append(key)
+        return out
+
+    def txt(v, n):
+        return v.strip()[:n] if isinstance(v, str) else ''
+
+    sb = src.get('blocs') if isinstance(src.get('blocs'), dict) else {}
+    blocs = []
+    for bid in PLAN_BLOC_ORDER:
+        b = sb.get(bid)
+        if not isinstance(b, dict):
+            continue
+        t, s = txt(b.get('titre'), 60), txt(b.get('soustitre'), 120)
+        e = {'id': bid, 't': dict({'fr': t}, **PLAN_BLOC_TITLE.get(bid, {})), 's': four(s, PLAN_SUB.get(s), 'sub:' + s) if s else {}}
+        if b.get('retarde') is True:
+            e['delayed'] = True
+            note = txt(b.get('note'), 1500)
+            if note:
+                e['note'] = note
+        blocs.append(e)
+    known_blocs = {b['id'] for b in blocs}
+    fns, caps, n = [], [], 0
+    for f in src.get('fonctions') or []:
+        if not isinstance(f, dict) or f.get('bloc') not in known_blocs or not isinstance(f.get('id'), str) or not re.fullmatch(r'[a-z]+', f['id']):
+            continue
+        fns.append({'id': f['id'], 'bloc': f['bloc'], 't': dict({'fr': txt(f.get('titre'), 80)}, **PLAN_FUNC.get(f['id'], {}))})
+        for c in f.get('capacites') or []:
+            if not isinstance(c, dict) or n >= PLAN_MAX_CAPS:
+                continue
+            cid, phrase, st = c.get('id'), txt(c.get('phrase'), 400), PLAN_STATE.get(c.get('plan'))
+            if not isinstance(cid, str) or not PLAN_ID.fullmatch(cid) or not phrase or not st or st == 'gone' or not cid.startswith(f['id'] + '.'):
+                continue
+            n += 1
+            e = {'id': cid, 'fn': f['id'], 'p': st, 'fr': phrase}
+            tr = four(phrase, None, 'cap:' + phrase)
+            e.update({l: tr[l] for l in ('en', 'de', 'es')})
+            q = txt(c.get('question'), 300)
+            if q:
+                e['q'] = four(q, None, 'q:' + q)
+            need = txt(c.get('besoin'), 400)
+            if need:
+                e['need'] = need
+            caps.append(e)
+    ids = {c['id'] for c in caps}
+    att = {}
+    rr = src.get('rattachements') if isinstance(src.get('rattachements'), dict) else {}
+    for fid, cid in list((rr.get('fiches') if isinstance(rr.get('fiches'), dict) else {}).items())[:2000]:
+        if isinstance(fid, str) and re.fullmatch(r'SOG-\d{4}', fid) and isinstance(cid, str) and cid in ids:
+            att[fid] = cid
+    asof = src['fait_le'] if isinstance(src.get('fait_le'), str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', src['fait_le']) else ''
+    return {'asof': asof, 'max_hot': 7, 'blocs': blocs, 'fns': fns, 'caps': caps, 'attach': att}, missing
+
+
 def build(org, previous):
     backlog = read(os.path.join(org, 'BACKLOG.md'))
     roadmap = read(os.path.join(org, 'ROADMAP.md'))
@@ -350,6 +468,7 @@ def build(org, previous):
     i18n = json.loads(read(i18n_p)) if os.path.isfile(i18n_p) else {}
     prio = read_priorities(org)
     caps, caps_missing = capabilities(org, i18n)
+    plan, plan_missing = plan_block(org, i18n)
     fiches = parse_fiches(backlog)
     milestones = parse_milestones(roadmap)
     by_id = {}
@@ -419,7 +538,10 @@ def build(org, previous):
     if caps:
         doc['capabilities'] = caps
         doc['generated']['capabilities_untranslated'] = len(caps_missing)
-    return doc, missing + ['cap:' + x for x in caps_missing]
+    if plan:
+        doc['plan'] = plan
+        doc['generated']['plan_untranslated'] = len(plan_missing)
+    return doc, missing + ['cap:' + x for x in caps_missing] + plan_missing
 
 
 def main(argv=None):
