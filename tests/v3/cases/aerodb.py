@@ -29904,6 +29904,9 @@ def k1625(c):
         (cache / 'FR-AD-2.LFZK-fr-FR.html').write_text('<html></html>', encoding='utf-8')
         kept, kept_cycle = S.read_aerodrome, R._cycle
         seen = []
+        # the end of a build rebuilds the charts of the workstation (`_charts_after`, the verb base/charts-build, which copies the PDF of the atlas into the cache) when the verbs are loaded: they are loaded for the whole
+        # process by any case that calls `_regen()` (K1567), so this case, which counts the files the INDEX step adds, takes the verb out of the table for its duration, whatever ran before it
+        charts_verb = RJ.REGISTRY.pop(('base', 'charts-build'), None)
 
         def build_one(eaip, icao, cache, resolve=None, say=print, **k):
             seen.append(S.vac_local(cache, icao))
@@ -29941,6 +29944,8 @@ def k1625(c):
             c.eq(r4.get('built'), {'LF': 1}, 'a damaged zip beside: the build goes on', what='damaged')
         finally:
             S.read_aerodrome, R._cycle = kept, kept_cycle
+            if charts_verb:
+                RJ.REGISTRY[('base', 'charts-build')] = charts_verb
 
 
 @case('K1626', "The copy of the eAIP package into the cycle cache (`eaip_fr_package._write`, which `take`, `take_vac_index` and the charts use) writes its temporary file `<name>.part` with a fresh file: a hard link or a symbolic link planted under that name — data/local/eaip/<cycle>/ may hold hostile files, a merge materialises the tracked ones — is REMOVED, never followed, so the file it points to is not overwritten (counter-proof: red without the guard, the target is overwritten)",
