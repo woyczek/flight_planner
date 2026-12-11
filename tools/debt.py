@@ -19,7 +19,6 @@ Le registre est docs/debt.txt : UNE ligne par changement, champs séparés par �
     python tools/debt.py --release        exit 1 tant que la dette n'est pas nulle (publish_dist.py et framagit_release.py l'appellent)
     python tools/debt.py --add translation modules/data/texts.js new "Le poste est occupé : {n}" [SOG-0920]
     python tools/debt.py --settle <fichier> [quoi]    retire les lignes soldées (par la session dédiée) ; SANS « quoi », TOUTES les lignes du fichier (voulu)
-    python tools/debt.py --settle <fichier> [quoi]    retire les lignes soldées (par la session dédiée)
     python tools/debt.py --help-lag [REF]     les fichiers d'aide dont le français a changé depuis REF (défaut : la version publiée) sans que en, de, es suivent
     python tools/debt.py --seed-help [REF] [SOG-nnnn]    une ligne « documentation / changed » par fichier d'aide en retard
     python tools/debt.py --seed [SOG-0680]    une ligne « new » pour chaque texte en français seul qui n'en a pas (reprise de l'existant)
@@ -40,6 +39,7 @@ SEP = ' | '
 STRING = r"""(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)"""
 # la virgule est facultative et suit SES blancs : « STRING\s*(?:,\s*)? » ne se découpe que d'une façon (l'ancien « \s*,?\s* » bloquait : 26 chaînes sans virgule derrière un « [ » non fermé prenaient 11 s)
 ROW = re.compile(r'[:(=?]\s*\[\s*((?:' + STRING + r'\s*(?:,\s*)?)+)\]', re.S)
+REF_OK = re.compile(r'[A-Za-z0-9][A-Za-z0-9._/~^@{}-]*')
 FILE_OK = re.compile(r'[A-Za-z0-9._/-]+')
 BY_OK = re.compile(r'SOG-[0-9]{1,5}')
 CONTROL = re.compile(r'[\x00-\x1f\x7f\x85\u2028\u2029]')
@@ -185,8 +185,10 @@ LANGS = ('en', 'de', 'es')
 def help_lag(root=ROOT, ref=None):
     """[(fichier français, [langues en retard])] : les fichiers d'aide (modules/*/help/{fr,en,de,es}.md, frame/*/help/ idem, frame/help/<nom>.{fr,en,de,es}.md) dont le français a changé depuis `ref` (défaut : le tag de la version publiée) et dont au moins une des autres langues n'a pas changé depuis ; une langue absente est en retard. [] si `ref` est introuvable."""
     ref = ref or (f'v{release_version(root)}' if release_version(root) else None)
-    p = subprocess.run(['git', 'diff', '--name-only', ref or 'HEAD', 'HEAD'], cwd=root, capture_output=True, encoding='utf-8', errors='replace')
-    if not ref or p.returncode:
+    if not ref or ref.startswith('-') or not REF_OK.fullmatch(ref):
+        return []      # une révision ne commence jamais par un tiret (« --output=x » serait une option de git) : refusée, jamais passée à git
+    p = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '--end-of-options', ref, 'HEAD'], cwd=root, capture_output=True, encoding='utf-8', errors='replace')
+    if p.returncode:
         return []
     changed = {x.strip() for x in p.stdout.splitlines()}
     out = []

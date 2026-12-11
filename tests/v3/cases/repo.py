@@ -5786,6 +5786,8 @@ def i90(c):
         c.eq(debt.help_lag(str(root), 'vREF'), [('frame/help/intro.fr.md', ['de', 'es']), ('frame/help/tutorial/step.fr.md', ['en', 'de', 'es']), ('modules/demo/help/fr.md', ['en', 'de', 'es'])],
              'the help files whose French changed since the reference without all of en, de, es following (a language that followed is not listed, a file that all followed is not listed)', what='help lag')
         c.eq(debt.help_lag(str(root), 'vUNKNOWN'), [], 'a reference that is not found: nothing (never a guess)', what='unknown ref')
+        c.eq(debt.help_lag(str(root), '--output=' + str(Path(td) / 'out.txt')), [], 'a reference that starts with a dash is refused (it would be an option of git)', what='dash ref')
+        c.ok(not (Path(td) / 'out.txt').exists(), '', 'and writes no file')
         c.eq(debt.seed_help(str(root), 'vREF', 'SOG-9999'), 3, 'the seed writes one line per file in late', what='seed help')
         rows = {(r['genre'], r['file'], r['change']) for r in debt.read(str(root))}
         c.eq(rows, {('documentation', 'frame/help/intro.fr.md', 'changed'), ('documentation', 'modules/demo/help/fr.md', 'changed'), ('tutorial', 'frame/help/tutorial/step.fr.md', 'changed')},
@@ -5908,6 +5910,16 @@ def i92(c):
         c.eq((u['urgent'], u['words'], u['until'], u['head']), (True, 'pousse le train maintenant', '2026-12-12T15:00:00', 'abc1234'), 'the line says it is urgent, keeps his words, lasts 6 hours', what='urgent line')
         c.eq(TG.admit(D(14, 59), led, head='x'), (True, ''), 'a wide pass outside a window passes during the 6 hours', what='urgent in course')
         c.eq(TG.admit(D(15, 0, 1), led, head='x'), (False, sentence(17)), 'and is refused after them', what='urgent over')
+    # a register that is not UTF-8, a date with a time zone: never a crash, never a blocked train (Sécurisation, SOG-0922)
+    with tempfile.TemporaryDirectory() as td:
+        led = Path(td) / 'trains.jsonl'
+        good = json.dumps({'kind': 'slot', 'slot': 's', 'at': '2026-12-12T12:10:00', 'until': '2026-12-12T17:00:00', 'head': 'x', 'urgent': False, 'words': '', 'cwd': '.'})
+        forged = [json.dumps({'kind': 'slot', 'slot': 'f', 'at': at, 'until': until, 'head': 'x', 'urgent': True, 'words': 'forged', 'cwd': '.'})
+                  for at, until in (('2026-12-12T00:00:00Z', '2099-01-01T00:00:00Z'), ('2026-12-12T00:00:00+01:00', '2099-01-01T00:00:00+01:00'), ('2026-12-12T00:00:00', '2099-01-01T00:00:00+00:00'))]
+        led.write_bytes(bytes([0xff, 0xfe]) + b' not utf-8 ' + bytes([0xe9, 10]) + chr(10).join(forged + [good]).encode('utf-8') + bytes([10]))
+        c.eq([x['slot'] for x in TG.read(led)], ['s'], 'a line that is not UTF-8 and the lines with a time zone are skipped, the good line is read (one forged line must not block every train)', what='forged lines')
+        c.eq(TG.admit(D(14, 0), led, head='x'), (True, ''), 'the gate answers (no UnicodeDecodeError, no TypeError against the naive now) and the good departure is the one in course', what='gate on a forged register')
+        c.eq(TG.admit(D(20, 0), led, head='x'), (False, sentence(0)), 'and the forged « until 2099 » does not hold the gate open', what='forged until')
     # the register: outside the repository and outside the temporary folder
     old = os.environ.pop('SOG_TRAIN_LEDGER', None)
     try:
@@ -5987,6 +5999,14 @@ def i93(c):
         last = git('rev-parse', 'HEAD~1').stdout.strip()
         c.eq(sorted(TG.push_changes(remote, local, root)), ['frame/help/recette.json', 'tools.py'], 'the diff of a push of two commits is the one from the head of the remote: the last commit (recette.json only) hides the other', what='real diff')
         c.eq(TG.push_changes(last, local, root), ['frame/help/recette.json'], 'and from the commit before it, recette.json alone', what='one commit diff')
+        c.eq(TG.push_changes('not-a-sha', local, root), None, 'a value that is not 40 hexadecimal signs never reaches git: unknown (None)', what='bad sha')
+        c.eq(TG.push_changes(remote, '--output=' + str(Path(td) / 'x'), root), None, 'an option in place of a SHA is refused the same way', what='option as sha')
+        c.ok(not (Path(td) / 'x').exists(), '', 'and writes nothing')
+        git('mv', 'tools.py', 'frame/help/recette2.json')
+        git('mv', 'frame/help/recette2.json', 'frame/help/recette_renamed.json')
+        git('commit', '-q', '-m', 'a rename of a file of the code into frame/help')
+        moved = git('rev-parse', 'HEAD').stdout.strip()
+        c.eq(sorted(TG.push_changes(local, moved, root)), ['frame/help/recette_renamed.json', 'tools.py'], 'a rename shows BOTH paths (--no-renames): the source of the code is not hidden behind the new name', what='rename')
         c.eq(TG.push_changes('c' * 40, local, root), None, 'a head of the remote that is not here: unknown (None), never « nothing touched »', what='unknown remote head')
         led = Path(td) / 'trains.jsonl'
         c.eq(TG.check_push([f'refs/heads/x {local} refs/heads/v3 {remote}'], D(9), led, cwd=root)[0], False, 'so the push of the two commits is refused without a departure although its last commit only touches recette.json', what='two commits refused')
