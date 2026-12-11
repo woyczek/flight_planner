@@ -18121,7 +18121,7 @@ def a507(c):
       W.F = {
         t: r => r[0],
         notify: (text, kind, o) => W.notes.push({ text, kind, key: o && o.key, tap: o && o.tap }),
-        net: { fetch: async url => { W.fetches.push(url.includes('ivao') ? 'ivao' : 'vatsim'); const flow = W.flows[url.includes('ivao') ? 'ivao' : 'vatsim']; return { ok: !!flow, headers: { get: () => null }, json: async () => flow }; } },
+        net: { fetch: async url => { W.fetches.push(url.includes('ivao') ? 'ivao' : 'vatsim'); const flow = W.flows[url.includes('ivao') ? 'ivao' : 'vatsim']; return { ok: !!flow, headers: { get: () => null }, text: async () => JSON.stringify(flow) }; } },
         aerodb: { perimeter: async () => ({ limitRead: () => ({ ft: 0, ok: true }) }) },
         get live() { return { status: W.status, trail: () => ({ from: W.from }), watch: fn => { W.fixfn = fn; return () => { W.fixfn = null; }; } }; }
       };
@@ -18222,7 +18222,7 @@ def a508(c):
       W.F = {
         t: (row, v = {}) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v[k] ?? ''),
         notify: (text, kind, o) => W.notes.push({ text, kind, key: o && o.key, tap: o && o.tap }),
-        net: { fetch: async url => { W.fetches++; const ivao = url.includes('ivao'); return { ok: true, headers: { get: () => null }, json: async () => ivao ? feed : { controllers: [], atis: [] } }; } },
+        net: { fetch: async url => { W.fetches++; const ivao = url.includes('ivao'); return { ok: true, headers: { get: () => null }, text: async () => JSON.stringify(ivao ? feed : { controllers: [], atis: [] }) }; } },
         aerodb: { perimeter: async () => P },
         get live() { return { status: W.status, trail: () => ({ from: '2026-12-10T10:00:00Z' }), watch: fn => { W.fixfn = fn; return () => { W.fixfn = null; }; } }; }
       };
@@ -18272,7 +18272,7 @@ def a509(c):
       W.F = {
         t: (row, v = {}) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v[k] ?? ''),
         notify: (text, kind, o) => W.notes.push({ text, kind, key: o && o.key, tap: o && o.tap }),
-        net: { fetch: async url => ({ ok: true, headers: { get: () => null }, json: async () => url.includes('ivao') ? feed : { controllers: [], atis: [] } }) },
+        net: { fetch: async url => ({ ok: true, headers: { get: () => null }, text: async () => JSON.stringify(url.includes('ivao') ? feed : { controllers: [], atis: [] }) }) },
         aerodb: { perimeter: () => db.perimeter() },
         get live() { return { status: 'tracking', trail: () => ({ from: '2026-12-10T10:00:00Z' }), watch: fn => { W.fixfn = fn; return () => { W.fixfn = null; }; } }; }
       };
@@ -18295,4 +18295,101 @@ def a509(c):
     c.wait(700)
     c.eq(c.js("window.__w.notes.length"), 1, 'said once', what='once')
     c.js("() => window.__w.api.want(false)")
+    c.check_errors()
+
+
+@case('A510', 'The watcher of the controllers online says a list that is too heavy (SOG-0381, the launcher\u2019s contract, 11 Dec 2026): « big » (200, X-SOG-Big: 1) is read in full and said once as an information, « too big » (413, X-SOG-Reason: toobig, X-SOG-Cap) takes that network out (nothing shown, nothing announced) and is said once as a warning, the other network goes on; one note per state, network and flight (outside a flight, once per opening of the suite); a forged header, an encoding refusal, a body that is not JSON is « broken » and says nothing; the four languages',
+      'A', langs4=True, designs=('standard',), screens=False, phone=True, night=False, tags=('frame',),
+      rule='SOG-0381 + Q-0375 (the user: « avertir mais continuer à lire jusqu\u2019à 16 Mio », hard cap 12 Mio, Security 11 Dec 2026): the launcher no longer returns a cut body as whole; the ergonomist\u2019s words, « liste des contrôleurs », never « flux »; real Response objects, a stub of the calculation')
+def a510(c):
+    NB, NN = '\u00a0', '\u202f'
+    rows = {
+        'big': {'fr': f'IVAO{NN}: liste des contrôleurs très grosse (9{NB}Mio), lue en entier.', 'en': f'IVAO: controller list very large (9{NB}MiB), read in full.',
+                'de': f'IVAO: Liste der Fluglotsen sehr groß (9{NB}MiB), vollständig gelesen.', 'es': f'IVAO: lista de controladores muy grande (9{NB}MiB), leída por completo.'},
+        'tooBig': {'fr': f'VATSIM{NN}: contrôleurs ni affichés ni annoncés, leur liste dépasse 12{NB}Mio.', 'en': f'VATSIM: controllers neither shown nor announced, their list exceeds 12{NB}MiB.',
+                   'de': f'VATSIM: Fluglotsen weder angezeigt noch angekündigt, ihre Liste überschreitet 12{NB}MiB.', 'es': f'VATSIM: controladores ni mostrados ni anunciados, su lista supera 12{NB}MiB.'},
+        'noCap': {'fr': f'VATSIM{NN}: contrôleurs ni affichés ni annoncés, leur liste est trop grosse.', 'en': 'VATSIM: controllers neither shown nor announced, their list is too large.',
+                  'de': 'VATSIM: Fluglotsen weder angezeigt noch angekündigt, ihre Liste ist zu groß.', 'es': 'VATSIM: controladores ni mostrados ni anunciados, su lista es demasiado grande.'},
+    }
+    c.open('fuel')
+    c.js("""() => {
+      const W = window.__w = { notes: [], fetches: 0, from: '2026-12-10T10:00:00Z', status: 'tracking', doc: null, mode: { ivao: 'ok', vatsim: 'ok' }, cap: '12582912' };
+      const item = (net, callsign) => ({ net, callsign, icao: callsign.slice(0, 4), kind: 'APP', freq: '120.500' });
+      const N = 9 * 2 ** 20, base = JSON.stringify({ items: [], pad: '' });
+      W.bigText = JSON.stringify({ items: [item('ivao', 'ZZEX_APP')], pad: 'x'.repeat(N - JSON.stringify({ items: [item('ivao', 'ZZEX_APP')], pad: '' }).length) });
+      W.respond = net => {
+        const m = W.mode[net], H = h => ({ status: h[0], headers: h[1] });
+        if (m === 'ok') return new Response(JSON.stringify({ items: [item(net, net === 'ivao' ? 'ZZEX_APP' : 'ZZEY_TWR')] }), { status: 200 });
+        if (m === 'big') return new Response(W.bigText, { status: 200, headers: { 'X-SOG-Big': '1' } });
+        if (m === 'tooBig') return new Response(null, { status: 413, headers: { 'X-SOG-Reason': 'toobig', 'X-SOG-Cap': W.cap } });
+        if (m === 'forged') return new Response(null, { status: 413, headers: { 'X-SOG-Reason': 'too-big', 'X-SOG-Cap': '12582912' } });
+        if (m === 'encoding') return new Response(null, { status: 502, headers: { 'X-SOG-Reason': 'encoding' } });
+        if (m === 'notjson') return new Response('<html>not json', { status: 200 });
+        if (m === 'null') return new Response('null', { status: 200 });
+        if (m === 'big2') return new Response(JSON.stringify({ items: [item(net, 'ZZEX_APP')] }), { status: 200, headers: { 'X-SOG-Big': '2' } });
+        return new Response(null, { status: 500 });
+      };
+      W.F = {
+        t: window.SogFrame.t,
+        notify: (text, kind, o) => W.notes.push({ text, kind, key: o && o.key }),
+        net: { fetch: async url => { W.fetches++; return W.respond(url.includes('ivao') ? 'ivao' : 'vatsim'); } },
+        aerodb: { perimeter: async () => null },
+        get live() { return { status: W.status, trail: () => ({ from: W.from }), watch: () => () => {} }; }
+      };
+      W.stub = { atcParse: (a, b) => [...(a?.items || []), ...(b?.items || [])], announceOf: async () => [] };
+      W.own = { get: async () => W.doc, put: async (p, v) => { W.doc = v; } };
+      W.w = FrameAtcWatch.create({ entry: async () => W.stub, own: W.own, every: 100, floor: 0 });
+      W.api = W.w.of();
+      return W.w.start(W.F).then(() => W.api.want(true));
+    }""")
+    W = lambda e: c.js("(() => new Function('W', " + __import__('json').dumps('with (W) { return (' + e + '); }') + ")(window.__w))()")
+    reads = lambda n: c.until(f"window.__w.fetches >= {n}", timeout=8000, what='the reads go on')
+    nxt = lambda: reads(W('fetches') + 4)  # two more reads (two requests each)
+    L = c.lang
+    # -- 1. everything is fine: no note, both networks ok
+    reads(2)
+    c.eq([W("api.last().net.ivao.state"), W("api.last().net.vatsim.state"), W('notes.length')], ['ok', 'ok', 0], 'a normal read: both networks « ok », nothing said', what='ok')
+    # -- 2. IVAO is big (200, X-SOG-Big: 1): read in full, said once as an information, in the language, the size of the body received
+    c.js("() => { window.__w.mode.ivao = 'big'; }")
+    c.until("window.__w.notes.length >= 1", timeout=8000, what='the note « big »')
+    c.eq(W("notes.map(n => [n.text, n.kind, n.key])"), [[rows['big'][L], 'info', 'atc-big:ivao']], 'big: one information with the network, the size read, « liste des contrôleurs »', what='big note')
+    c.eq([W("api.last().net.ivao.state"), W("api.last().net.ivao.bytes"), W("api.last().items.filter(i => i.net === 'ivao').length")], ['big', 9 * 2 ** 20, 1], 'big: the list is read in full (its controller is there), the size of the body is in the state', what='big state')
+    nxt()
+    c.eq(W('notes.length'), 1, 'said once per read of the same state, not at each read', what='big once')
+    # -- 3. VATSIM is too big (413, toobig, cap): out of the list, said once as a warning with the cap of the launcher; IVAO goes on
+    c.js("() => { window.__w.mode.vatsim = 'tooBig'; }")
+    c.until("window.__w.notes.length >= 2", timeout=8000, what='the note « too big »')
+    c.eq(W("[notes[1].text, notes[1].kind, notes[1].key]"), [rows['tooBig'][L], 'warn', 'atc-tooBig:vatsim'], 'too big: one warning, the cap given by the launcher, never written in the code', what='tooBig note')
+    c.eq([W("api.last().net.vatsim.state"), W("api.last().net.vatsim.cap"), W("api.last().net.vatsim.bytes"), W("api.last().ok.vatsim"), W("api.last().items.map(i => i.net).join()")],
+         ['tooBig', 12582912, None, False, 'ivao'], 'too big: the cap in the state, no controller of that network, the other network still read', what='tooBig state')
+    nxt()
+    c.eq(W('notes.length'), 2, 'said once', what='tooBig once')
+    # -- 4. it comes back under the cap: the state is ok, nothing said; too big again in the same flight: not said again
+    c.js("() => { window.__w.mode.vatsim = 'ok'; }")
+    c.until("window.__w.api.last().net.vatsim.state === 'ok'", timeout=8000, what='back under the cap')
+    c.js("() => { window.__w.mode.vatsim = 'tooBig'; }")
+    c.until("window.__w.api.last().net.vatsim.state === 'tooBig'", timeout=8000, what='too big again')
+    nxt()
+    c.eq(W('notes.length'), 2, 'the same state in the same flight is not said again', what='same flight')
+    # -- 5. another flight: said again (once per state, network and flight)
+    c.js("() => { window.__w.from = '2026-12-10T14:00:00Z'; }")
+    c.until("window.__w.notes.length >= 4", timeout=8000, what='the notes of the new flight')
+    c.eq(sorted(W("notes.slice(2).map(n => n.key)")), ['atc-big:ivao', 'atc-tooBig:vatsim'], 'a new flight: each state of each network said once more', what='new flight')
+    # -- 6. a cap that is not a number between 1 and 64 Mio is ignored: the same warning without a figure
+    c.js("() => { const W = window.__w; W.cap = '99999999999'; W.from = '2026-12-10T16:00:00Z'; }")
+    c.until("window.__w.notes.length >= 6", timeout=8000, what='the notes of the third flight')
+    c.eq([W("api.last().net.vatsim.cap"), W("notes.filter(n => n.key === 'atc-tooBig:vatsim').pop().text")], [None, rows['noCap'][L]], 'a cap out of 1 to 64 Mio is ignored: the warning says « too large » without a figure', what='no cap')
+    # -- 7. forged or other answers are « broken » and say nothing: a reason that is not exactly « toobig », an encoding refusal, a body that is not JSON, X-SOG-Big other than « 1 »
+    n0 = W('notes.length')
+    for mode, want in (('forged', 'broken'), ('encoding', 'broken'), ('notjson', 'broken'), ('null', 'broken'), ('big2', 'ok')):
+        c.js(f"() => {{ window.__w.mode.vatsim = '{mode}'; window.__w.mode.ivao = '{mode}'; }}")
+        c.until(f"window.__w.api.last().net.vatsim.state === '{want}'", timeout=8000, what=f'{mode} is read as {want}')
+        c.eq([W("api.last().net.ivao.state"), W("api.last().net.ivao.cap")], [want, None], f'{mode}: « {want} », no figure', what=mode)
+    c.eq(W('notes.length'), n0, 'a forged header, an encoding refusal, a body that is not JSON: nothing said (« broken » has no note)', what='broken silent')
+    # -- 8. outside a flight, the Map mounted (an announcer): the note is said once per opening of the suite, not at each read
+    c.js("() => { const W = window.__w; W.mode.ivao = 'big'; W.mode.vatsim = 'ok'; W.status = 'off'; W.from = '2026-12-10T18:00:00Z'; W.off = W.api.announcer(); W.n0 = W.notes.length; }")
+    c.until("window.__w.notes.length > window.__w.n0", timeout=8000, what='the note outside a flight')
+    nxt(); nxt()
+    c.eq(W('notes.length - n0'), 1, 'outside a flight: once, whatever the number of reads', what='no flight')
+    c.js("() => { window.__w.off(); window.__w.api.want(false); }")
     c.check_errors()
