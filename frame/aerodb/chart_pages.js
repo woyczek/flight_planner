@@ -511,6 +511,139 @@
     };
   }
 
+  // SOG-0917 (lot 2) : le tour de piste ÉCRIT dans la fiche AD 4 d'un terrain de Bosnie-Herzégovine (base/charts { action: 'circuit-text' }, tools/bhansa_facts.py). Le fichier vient du dépôt des données (n'importe quel
+  // pilote y pousse) : le lanceur le revalide, la page le revalide ENCORE, champ par champ, mêmes listes fermées et mêmes bornes ; un seul champ hors de sa forme refuse TOUTE la réponse. Un côté publié n'est JAMAIS une
+  // main : le verdict dit « côté publié en texte » (`text-side`), jamais « main gauche » ou « main droite ».
+  const TEXT_ICAO = /^LQ[A-Z]{2}$/,
+    TEXT_AMDT = /^(?:\d{3}\/20\d\d|NEW)$/,
+    TEXT_DAY = /^20\d\d-\d\d-\d\d$/,
+    TEXT_SIDES = ['north', 'south', 'east', 'west'],
+    TEXT_UNITS = ['m', 'ft'],
+    TEXT_REFS = ['agl', 'aal', 'amsl', 'asfc'],
+    TEXT_STATES = ['facts', 'text-only', 'none'],
+    TEXT_SOURCE = 'AIP Bosnia and Herzegovina (BHANSA), AD 4',
+    TEXT_KEYS = ['schema', 'version', 'icao', 'source', 'sheet_amdt', 'sheet_date', 'amdt', 'date', 'deposited', 'state', 'facts',
+      'others', 'quotes'
+    ],
+    MAX_TEXT_QUOTES = 6,
+    MAX_TEXT_QUOTE = 302,
+    INVISIBLE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/,
+    sameKeys = (o, keys) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every(k =>
+      Object.prototype.hasOwnProperty.call(o, k)),
+    realDay = s => typeof s === 'string' && TEXT_DAY.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z')
+    .toISOString().slice(0, 10) === s;
+  /** La réponse du lanceur à { action: 'circuit-text', icao } : { state: 'ok', circuit, verdict } | { state: 'none' } | { state: 'refused', reason }. Rend une COPIE reconstruite champ par champ. */
+  function acceptCircuitText(res, icao) {
+    const refuse = reason => ({
+      state: 'refused',
+      reason
+    });
+    if (!res || typeof res !== 'object' || Array.isArray(res)) return {
+      state: 'unavailable'
+    };
+    if (res.state === 'none' && Object.keys(res).length === 1) return {
+      state: 'none'
+    };
+    if (res.state !== 'ok' || Object.keys(res).length !== 2 || !sameKeys(res.circuit, TEXT_KEYS)) return refuse('shape');
+    const d = res.circuit;
+    if (d.schema !== 'bhansa-ad4-circuit' || d.version !== 1 || typeof d.icao !== 'string' || !TEXT_ICAO.test(d.icao) || d.icao !==
+      icao ||
+      d.source !== TEXT_SOURCE) return refuse('shape');
+    if (!realDay(d.sheet_date) || !realDay(d.deposited) || typeof d.sheet_amdt !== 'string' || !TEXT_AMDT.test(d.sheet_amdt))
+      return refuse(
+        'shape');
+    if (!TEXT_STATES.includes(d.state) || typeof d.others !== 'boolean' || !d.facts || typeof d.facts !== 'object' || Array.isArray(d
+        .facts) || !Array.isArray(d.quotes)) return refuse('shape');
+    if ((d.amdt === null) !== (d.date === null) || d.amdt !== null && (typeof d.amdt !== 'string' || !TEXT_AMDT.test(d.amdt) || !realDay(d
+        .date))) return refuse('shape');
+    const facts = {};
+    for (const k of Object.keys(d.facts)) {
+      const v = d.facts[k];
+      if (k === 'side') {
+        if (!TEXT_SIDES.includes(v)) return refuse('shape');
+        facts.side = v;
+      } else if (k === 'no_turn_below' || k === 'height') {
+        if (!sameKeys(v, ['value', 'unit', 'ref']) || !int(v.value, 1, 99999) || !TEXT_UNITS.includes(v.unit) || !TEXT_REFS.includes(v
+            .ref))
+          return refuse('shape');
+        facts[k] = {
+          value: v.value,
+          unit: v.unit,
+          ref: v.ref
+        };
+      } else return refuse('shape');
+    }
+    if (d.quotes.length > MAX_TEXT_QUOTES) return refuse('bound');
+    const quotes = [];
+    for (const q of d.quotes) {
+      if (!sameKeys(q, ['text', 'page', 'amdt']) || typeof q.text !== 'string' || q.text.length < 1 || q.text.length > MAX_TEXT_QUOTE ||
+        INVISIBLE.test(q.text) || !int(q.page, 1, 12) || typeof q.amdt !== 'string' || !TEXT_AMDT.test(q.amdt)) return refuse('shape');
+      quotes.push({
+        text: q.text,
+        page: q.page,
+        amdt: q.amdt
+      });
+    }
+    if (d.state === 'facts' !== (Object.keys(facts).length > 0) || d.state === 'none' !== (quotes.length === 0) || d.state === 'none' && (
+        d
+        .others || d.amdt !== null)) return refuse('shape');
+    const circuit = {
+      icao: d.icao,
+      source: d.source,
+      sheetAmdt: d.sheet_amdt,
+      sheetDate: d.sheet_date,
+      amdt: d.amdt,
+      date: d.date,
+      state: d.state,
+      facts,
+      others: d.others,
+      quotes
+    };
+    return {
+      state: 'ok',
+      circuit,
+      verdict: d.state === 'none' ? 'none' : facts.side ? 'text-side' : 'text-only'
+    };
+  }
+  /** Le tour de piste écrit dans la fiche AD 4 d'un terrain bosnien, lu par le travail du lanceur : { state: 'ok', circuit: { icao, source, amdt, date, state, facts: { side?, no_turn_below?, height? }, others, quotes: [{ text, page, amdt }] },
+   *  verdict: 'text-side' | 'text-only' | 'none' } | { state: 'none' | 'refused' | 'unavailable' | 'no-launcher' | 'paired' }. `none` : rien de lu pour ce terrain, jamais une absence de tour de piste. Un lanceur occupé est redemandé. */
+  async function circuitText(job, icao, o = {}) {
+    if (typeof job === 'string') return {
+      state: job
+    };
+    icao = String(icao || '').trim().toUpperCase();
+    if (typeof icao !== 'string' || !TEXT_ICAO.test(icao)) return {
+      state: 'none'
+    };
+    const tries = int(o.tries, 1, 8) ? o.tries : 4,
+      wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < tries; i++) {
+      let res;
+      try {
+        res = await job({
+          set: 'base',
+          verb: 'charts',
+          args: {
+            action: 'circuit-text',
+            icao
+          }
+        });
+      } catch {
+        return {
+          state: 'unavailable'
+        };
+      }
+      if (res && res.ok === false && res.reason === 'busy') {
+        if (i < tries - 1) await wait(250 * 2 ** i);
+        continue;
+      }
+      return acceptCircuitText(res, icao);
+    }
+    return {
+      state: 'busy'
+    };
+  }
+
   // SOG-0889 (a) : les tracés relus de l'auteur (base/charts { action: 'traces' }, tools/aero_traces.py). Mêmes listes fermées et mêmes bornes ; un seul champ hors de sa forme refuse TOUTE la réponse.
   // Un tracé n'est rendu que pour une VAC encore en vigueur (`state: 'ok'` de sa carte) : une carte `stale` ne porte aucun tracé, jamais.
   const TRACE_KINDS = ['circuit', 'report_route', 'helicopter_route'],
@@ -713,6 +846,8 @@
     acceptCircuits,
     circuitVerdicts,
     circuits,
+    acceptCircuitText,
+    circuitText,
     acceptTraces,
     traces,
     acceptReview,
