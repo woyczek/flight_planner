@@ -83,8 +83,12 @@ for this pilot (V2 `defa_log.js` record fields). The website module writes it wh
   d’atterrissages… »); both read by `parseLandings` (bounded, an untrusted input), kept for the visit only, never written nor sent.
 - **Guards**: the debriefing writes nothing (not in the report, not elsewhere); the measured never replaces the declared — it is said
   beside it, never carried into the report's fields.
-- **Not yet**: the link « Phases et carburant du vol » (until the SOG-0869 view is on v3); the sheet's flow « (fiche : 19,5 kg/h) »
-  (no shared reader of a sheet's cruise flow outside Fuel yet); the line « Débriefing de ce vol » at the end of a sent report and
+- **The sheet's flow**: « Croisière … 19,7 kg/h (fiche : 19,5 kg/h) », the cruise flow of the aircraft's sheet through the frame's
+  registry (`ctx.aerodb.aircraft()`: `resolve(registration)` → `sheetId`, `sheets.get`), a sheet in kg or lb only (L and USG need a
+  density this screen does not have: nothing said).
+- **The welcome card** of the frame (« Première fois ? … ») belongs to the list: the debriefing removes the one placed right after the
+  module (`moduleHelp`, `el.after`), already marked seen.
+- **Not yet**: the link « Phases et carburant du vol » (until the SOG-0869 view is on v3); the line « Débriefing de ce vol » at the end of a sent report and
   from mission tracking (SOG-0921: the report's address first).
 
 ## 5. Hand-over to report
