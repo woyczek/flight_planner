@@ -18,9 +18,65 @@
     cap = () => portrait() || land() ? 1 :
     VISIBLE; // un téléphone en paysage : une note aussi, mais la pastille « +n » reste à côté d'elle
 
+  // SOG-0886 / N206 : la pile des notes (à l'ordinateur : en haut à droite sous l'en-tête) ne couvre jamais un contrôle que le pilote touche. Elle cherche la place libre la plus proche de la sienne
+  // PAR LE CALCUL (les boîtes des contrôles compacts de la page, une fois, à chaque changement de la pile ; aucune écriture dans la page) : plus bas, ou plus à gauche, contre le bord d'un contrôle ;
+  // sans contrôle sous elle, elle reste où le CSS la met (les variables --f-nt et --f-nr n'existent pas). Un téléphone (la pile en bas, au centre) n'en a pas besoin : ses contrôles sont hors d'elle.
+  const DOCK = '(min-width: 761px)',
+    CONTROLS = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [role=tab], [role=button]',
+    GAP = 8;
+  const compact = r => r.width > 0 && r.height > 0 && r.width <= 240 && r.height <=
+    96; // un contrôle, pas une rangée entière qui se touche
+
+  function dodge(box) {
+    const set = (k, v) => {
+      if (v === '' ? box.style.getPropertyValue(k) !== '' : box.style.getPropertyValue(k) !== v) v === '' ? box.style.removeProperty(
+        k) : box.style.setProperty(k, v);
+    };
+    if (!box.childElementCount || !matchMedia(DOCK).matches || land()) {
+      set('--f-nt', '');
+      set('--f-nr', '');
+      return;
+    }
+    set('--f-nt', ''); // la place du CSS d'abord : c'est d'elle qu'on part
+    set('--f-nr', '');
+    const R = box.getBoundingClientRect(),
+      vw = innerWidth,
+      vh = innerHeight,
+      defTop = R.top,
+      defRight = vw - R.right,
+      ctl = [...document.querySelectorAll(CONTROLS)].filter(el => !box.contains(el)).map(el => el.getBoundingClientRect())
+      .filter(r => compact(r) && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw && r.bottom > defTop);
+    const hits = (top, right) => ctl.reduce((n, r) => n + (r.left < vw - right && r.right > vw - right - R.width && r.top < top + R
+      .height && r.bottom > top ? 1 : 0), 0);
+    if (!hits(defTop, defRight)) return;
+    const tops = [...new Set([defTop, ...ctl.map(r => Math.ceil(r.bottom + GAP))])].filter(v => v >= defTop && v + R.height <= vh - GAP)
+      .sort((a, b) => a - b).slice(0, 16),
+      rights = [...new Set([defRight, ...ctl.map(r => Math.ceil(vw - r.left + GAP))])].filter(v => v >= defRight && vw - v - R.width >=
+        GAP).sort((a, b) => a - b).slice(0, 16);
+    let best = null;
+    for (const tp of tops)
+      for (const rt of rights) {
+        const n = hits(tp, rt),
+          d = tp - defTop + rt - defRight;
+        if (!best || n < best.n || n === best.n && d < best.d) best = {
+          tp,
+          rt,
+          n,
+          d
+        };
+      }
+    if (best && best.n < hits(defTop, defRight)) {
+      set('--f-nt', `${best.tp}px`);
+      set('--f-nr', `${best.rt}px`);
+    }
+  }
+
   function paint(box, n, t) {
     let chip = box.querySelector('[data-more]');
-    if (portrait() || n < 1) return void chip?.remove();
+    if (portrait() || n < 1) {
+      chip?.remove();
+      return void dodge(box);
+    }
     if (!chip) {
       chip = document.createElement('div');
       chip.className = 'f-notes-more';
@@ -37,6 +93,7 @@
       chip.title = label;
       chip.setAttribute('aria-label', label);
     }
+    dodge(box);
   }
 
   function tap(n, o, drop) {
