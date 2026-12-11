@@ -632,7 +632,7 @@ def evaluate(rad,legs,dep,arr,when,candidates,known_ids=None,fl=None,airway=None
                     return None      # « hiver (été) » qui ne dit pas la même chose : à examiner
                 if not any(seen):
                     outcomes.append((False,False,None,None));continue
-                m=re.fullmatch(r'(NOT AVBL FOR TFC|ONLY AVBL FOR TFC|COMPULSORY FOR TFC)(?:\s+(.*))?',util)
+                m=re.fullmatch(r'(NOT AVBL FOR TFC|ONLY AVBL AND COMPULSORY FOR TFC|ONLY AVBL FOR TFC|COMPULSORY FOR TFC)(?:\s+(.*))?',util)      # SOG-0915 : « ONLY AVBL AND COMPULSORY FOR TFC » (EG2822) : la voie n'est permise QUE pour ce trafic, et ce trafic DOIT la prendre
                 if not m:
                     rad_diagnostics.stalled(diagnostic,rule,'utilisation','utilisation-syntax',(8,) if sheet=='Annex 2B' else (7,),util,applicability)
                     return None
@@ -640,7 +640,7 @@ def evaluate(rad,legs,dep,arr,when,candidates,known_ids=None,fl=None,airway=None
                 if test is None:
                     rad_diagnostics.stalled(diagnostic,rule,'condition','condition-undecided',(8,) if sheet=='Annex 2B' else (7,),m[2] or '',applicability)
                     return None
-                mode=m[1];outcomes.append((True,(applicability and test) if mode=='NOT AVBL FOR TFC' else (applicability and not test) if mode=='ONLY AVBL FOR TFC' else (test and not applicability),mode,m[2]))
+                mode=m[1];outcomes.append((True,(applicability and test) if mode=='NOT AVBL FOR TFC' else (applicability and not test) if mode=='ONLY AVBL FOR TFC' else (bool(applicability)!=bool(test)) if mode=='ONLY AVBL AND COMPULSORY FOR TFC' else (test and not applicability),mode,m[2]))      # les deux interdits à la fois : infraction quand la voie est volée sans la condition, ou la condition remplie sans la voie
             return outcomes
         if applicability==UNSURE:
             # SOG-0401 : applicable ou non, on ne sait pas : décidée seulement si les deux hypothèses donnent la même réponse (alors, toujours « sans infraction » : sans objet = jamais d'infraction pour « NOT / ONLY », et la condition fausse = jamais pour « COMPULSORY ») ; sinon laissée à examiner
