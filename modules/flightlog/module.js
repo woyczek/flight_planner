@@ -20,6 +20,9 @@ import {
 } from '../../frame/lib/mission_categories.js'; // la compagnie d'un compte rendu, dite comme Réglages la dit (SOG-0181)
 import * as DB from './debrief.js'; // SOG-0894 L2 : le débriefing d'un vol
 import {
+  toKg
+} from '../../frame/lib/fuel_units.js';
+import {
   parseLandings
 } from '../stats/landings.js';
 import {
@@ -351,6 +354,29 @@ const STYLE = `
 }`;
 
 /** Dessine la liste sans bouger le défilement (relectures des CR, du journal et du réseau). */
+/** L'immatriculation d'un vol, clé du débit de sa fiche. */
+const regKey = f => String(f?.reg || '').trim().toUpperCase().slice(0, 16);
+/** Le débit de croisière de la fiche de l'appareil du vol, en kg/h (SOG-0894 L2, maquette v6) : par le registre du cadre
+ *  (ctx.aerodb.aircraft() : resolve(immatriculation) → sheetId, sheets.get), lu une fois par immatriculation et par visite ;
+ *  une fiche en kg ou en lb seulement (L et USG demandent une densité que cet écran n'a pas : rien n'est dit). Redessine. */
+async function sheetFlowOf(f) {
+  const reg = regKey(f),
+    me = S;
+  if (!reg || S.sheetKgH.has(reg)) return;
+  S.sheetKgH.set(reg, null);
+  try {
+    const A = await S.ctx.aerodb?.aircraft?.(),
+      r = A?.resolve ? await A.resolve(reg) : null,
+      s = r?.sheetId && A.sheets?.get ? await A.sheets.get(r.sheetId) : null,
+      v = s && (s.unit === 'kg' || s.unit === 'lb') ? toKg(+s.cruise?.fuelFlowPerHour, s.unit) : null;
+    if (S !== me || !(v > 0 && v < 1e5)) return;
+    S.sheetKgH.set(reg, v);
+    if (S.debrief) render();
+  } catch (e) {
+    console.warn('flightlog: sheet flow', e);
+  }
+}
+
 function render() {
   if (!S?.body) return;
   keepScroll(S.body, renderBody);
@@ -364,8 +390,10 @@ function renderBody() {
       esc,
       lang: S.ctx.lang?.() || 'fr',
       fuelText,
-      open: S.dbOpen
+      open: S.dbOpen,
+      sheetKgH: S.sheetKgH.get(regKey(db)) || null
     });
+    sheetFlowOf(db);
     // la carte d'accueil du cadre (« Première fois ? … », frame/help/help.js) appartient à la liste : elle reste « jusqu'à ce que
     // l'écran change », et le débriefing en est un autre (l'ergonome, 11/12) ; déjà notée vue par le cadre, elle ne revient pas. Le
     // cadre la pose juste après l'élément du module (frame/app.js moduleHelp, el.after) : seule celle-là est retirée
@@ -599,6 +627,7 @@ export async function mount(el, ctx) {
     // SOG-0894 L2 : #flightlog?debrief=<clé> ouvre le débriefing de ce vol (le lien du compte rendu, SOG-0921)
     debrief: String(ctx.consume?.('debrief')?.debrief || '').slice(0, 120) || null,
     dbOpen: -1,
+    sheetKgH: new Map(),
     view: {
       ...VIEW_DEFAULT,
       ...(view || {})

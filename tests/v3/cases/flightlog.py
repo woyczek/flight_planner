@@ -1302,7 +1302,7 @@ def _db_csv():
 
 _DB_W = {'entry': 'Débriefing du vol', 'title': 'Exercice : 4 touchers et un complet',
          'concl': '4 touchers puis un complet : de 320 à 150 ft/min. Votre médiane sur C172 : 240 ft/min (5 touchers).',
-         'kg': '34,5 kg', 'cruise': '2 300 tr/min · 6 000 ft · 19,7 kg/h', 'flare': 'Bon arrondi, mais tardif',
+         'kg': '34,5 kg', 'cruise': '2 300 tr/min · 6 000 ft · 19,7 kg/h (fiche : 19,5 kg/h)', 'flare': 'Bon arrondi, mais tardif',
          'partial': 'au moins 34,5 kg — mesures de carburant incomplètes : 3 min sans débit connu',
          'how': 'Touchers et carburant retrouvés par l’heure et l’aéronef.', 'howFuel': 'Carburant retrouvé par l’heure et l’aéronef.', 'cr': 'Compte rendu XQZ123 du 14/11/2026',
          'noTouch': 'Atterrissage non retrouvé pour ce vol'}
@@ -1328,7 +1328,11 @@ def g26(c):
     docs = [[_DB_FL, _db_report('2026-11-14', 'XQZ123', _DB_MEASURED), 'document'],
             [_DB_FL2, _db_report('2026-11-20', 'XQZ124', dict(_DB_MEASURED, startUtc='2026-11-20T09:12:00Z', endUtc='2026-11-20T11:05:00Z',
                                                                 fuelUnknownMin=3), cs='XQZ124'), 'document'],
-            ['cr/reports/2026/2026-11-21_XQZ125.json', _db_report('2026-11-21', 'XQZ125', cs='XQZ125'), 'document']]
+            ['cr/reports/2026/2026-11-21_XQZ125.json', _db_report('2026-11-21', 'XQZ125', cs='XQZ125'), 'document'],
+            # the aircraft's sheet (invented): its cruise flow said beside the measured one (mock-up v6)
+            ['airline/fleet.json', {'schema': 1, 'aircraft': [{'registration': 'F-XQZT', 'type': 'C172', 'sheetId': 'XQC172'}]}, 'document'],
+            ['aircraft/sheets/XQC172.json', {'id': 'XQC172', 'icao': 'C172', 'unit': 'kg', 'cruise': {'tasKt': 110, 'fuelFlowPerHour': 19.5}},
+             'document']]
     c.open('flightlog', docs=docs)
     view = c.js(f"() => document.querySelector('{_FL} select[data-k=days]').value")
     if view != '0':
@@ -1357,7 +1361,11 @@ def g26(c):
     c.ok(_DB_W['flare'] in c.text(f'{_FL} .fl-dbopen') and '◇' in c.text(f'{_FL} .fl-dbopen'), c.text(f'{_FL} .fl-dbopen'),
          'the flare in words, the estimated score marked')
     c.eq(norm(c.text(f'{_FL} [data-dbkg]')), norm(_DB_W['kg']), 'the fuel the report kept, the one form', what='kg')
-    c.ok(norm(_DB_W['cruise']) in norm(c.text(f'{_FL} [data-dbfuel]')), c.text(f'{_FL} [data-dbfuel]'), 'the cruise line')
+    c.until(f"(document.querySelector('{_FL} [data-dbfuel]')?.textContent || '').includes('19,5')", timeout=8000,
+            what='the sheet\'s cruise flow (red before: not said)')
+    c.ok(norm(_DB_W['cruise']) in norm(c.text(f'{_FL} [data-dbfuel]')), c.text(f'{_FL} [data-dbfuel]'), 'the cruise line, the sheet\'s flow beside')
+    c.js(f"() => document.querySelector('{_FL} [data-dbfuel]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'G26_{c.design}_390_{c.lang}_fuel.png')
     c.eq(norm(c.text(f'{_FL} [data-debrief] .fl-dblink')), norm(_DB_W['cr']), 'the link to the report', what='report')
     c.eq(norm(c.text(f'{_FL} [data-dbhow]')), norm(_DB_W['how']), 'the footer: touches and fuel found', what='footer, both')
     c.eq(c.js(f"() => document.documentElement.scrollWidth > innerWidth"), False, 'no horizontal scroll at 390', what='width')

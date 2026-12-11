@@ -62,6 +62,9 @@ export const DX = {
   fuel: ['Carburant', 'Fuel', 'Kraftstoff', 'Combustible'],
   burnt: ['Brûlé', 'Burnt', 'Verbraucht', 'Consumido'],
   cruise: ['Croisière', 'Cruise', 'Reiseflug', 'Crucero'],
+  // le débit de croisière de la fiche de l'appareil, à côté du mesuré (maquette v6)
+  // espaces insécables (U+00A0) : la parenthèse ne se coupe pas en fin de ligne
+  sheetFlow: ['(fiche : {v} kg/h)', '(sheet: {v} kg/h)', '(Datenblatt: {v} kg/h)', '(ficha: {v} kg/h)'],
   rpm: ['tr/min', 'rpm', 'U/min', 'rpm'],
   noFuel: ['Carburant mesuré non retrouvé : le compte rendu de ce vol n’en a pas gardé.',
     'Measured fuel not found: the report of this flight kept none.',
@@ -191,7 +194,8 @@ export function debriefHtml(f, d, {
   esc,
   lang,
   fuelText,
-  open = -1
+  open = -1,
+  sheetKgH = null
 }) {
   const ex = d.ex,
     est = (x, k) => x.estimated?.includes(k) ? ' ◇' : '',
@@ -244,7 +248,7 @@ export function debriefHtml(f, d, {
     fk = m ? fuelText(+m.fuelKg, +m.fuelUnknownMin || 0, lang) : null,
     c = m?.cruise,
     cruise = c && [Number.isFinite(c.rpm) ? `${num(c.rpm, 0, lang)} ${tt(DX.rpm)}` : '', Number.isFinite(c.altFt) ? `${num(c.altFt, 0, lang)} ft` : '',
-      Number.isFinite(c.flowKgH) ? `${num(c.flowKgH, 1, lang)} kg/h` : ''
+      Number.isFinite(c.flowKgH) ? `${num(c.flowKgH, 1, lang)} kg/h${sheetKgH > 0 ? ` ${tt(DX.sheetFlow, { v: num(sheetKgH, 1, lang) })}` : ''}` : ''
     ].filter(Boolean).join(' · ');
   // le pied : ce qui a été retrouvé, rien d'autre
   const how = ex && m ? DX.how : ex ? DX.howTouch : m ? DX.howFuel : null;
