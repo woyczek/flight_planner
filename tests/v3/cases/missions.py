@@ -18640,3 +18640,99 @@ def n312(c):
     c.ok('CRX-003B-3' not in (c.text(head) or ''), c.text(head), 'the line tapped, not the newest report')
     c.eq(c.doc('pilot/handoff.json'), None, 'the hand-over is taken by Compte rendu, then removed', what='hand-over')
     c.check_errors()
+
+
+# SOG-0457: « Théâtre », the map of the mission in the Brief (modules/missions/brief_map.js, the block of mission_map.js)
+_TH_TEXTS = [['missions/mission_registry.yaml', 'schema: mission-registry\nversion: 1\nmissions:\n'
+              '  - { id: X-001A, family: REG, series: 1, title: Mission d\'essai, folder: X_REG/X-001A, files: [missionX-001A.yaml] }\n'
+              '  - { id: X-009A, family: REG, series: 1, title: Sans lieu, folder: X_REG/X-009A, files: [missionX-009A.yaml] }\n'],
+             ['missions/X_REG/X-001A/missionX-001A.yaml', _TRIAL_MISSION.replace("summary: Une recherche inventée.\n",
+              "summary: Une recherche inventée.\nrisks:\n  - { hazard: Relief, mitigation: Rester au-dessus de 2000 ft }\n")],
+             ['missions/X_REG/X-009A/missionX-009A.yaml', 'mission: { id: X-009A, type: REG }\ntitle: Sans lieu\nsummary: Rien de situé.\n'
+              'origin: { name: Quelque part }\n']]
+_TH_STATE = f"""(() => {{ const sh = document.querySelector('{M} .ms-sheet[data-pane=mission]'); if (!sh) return null;
+  const vis = [...sh.querySelectorAll('[data-theatre]')].filter(x => !x.hidden && x.getClientRects().length), t = vis[0], top = q => sh.querySelector(q)?.getBoundingClientRect().top ?? null;
+  const f = t?.querySelector('.ms-atmapframe')?.getBoundingClientRect(), b = t?.querySelector('button[data-mm=fit]'), r = b?.getBoundingClientRect();
+  return {{ n: vis.length, where: t?.dataset.theatre || '', title: t?.querySelector('h3')?.textContent.trim() || '', canvas: !!t?.querySelector('canvas'),
+    inDetail: !!t?.closest('[data-detailpane]'), firstInDetail: t ? t.parentElement.firstElementChild === t : false,
+    order: ['[data-summary]', '[data-risks]', '[data-theatre=phone]', '[data-teams]'].map(top),
+    beside: t ? Math.round(t.getBoundingClientRect().left - sh.querySelector('[data-first]').getBoundingClientRect().right) : null,
+    secBelow: t ? (sh.querySelector('[data-detailpane] .ms-sec')?.getBoundingClientRect().top ?? 1e9) >= t.getBoundingClientRect().bottom - 1 : false,
+    fit: r ? [Math.round(r.width), Math.round(r.height), getComputedStyle(b).borderRadius, Math.round(r.left - f.left), Math.round(f.bottom - r.bottom),
+      b.getAttribute('aria-label'), !!b.querySelector('svg'), !!b.closest('[data-maplook]')] : null,
+    row: t ? [...t.querySelectorAll('[data-maplook] button, [data-maplook] label')].map(x => x.textContent.trim()) : [] }} }})()"""
+
+
+@case('N313', 'Missions › Brief: « Théâtre », the map of the mission as soon as it is drawn — beside the brief on a wide screen (the Detail '
+      'under it), after the summary and the risks on a phone; the same from the Registry « Brief » and from an address; « Recentrer » a '
+      'round button on the map; « Relief » loads nothing before it is touched; a mission without a located place has no « Théâtre »',
+      'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0457 (the user, 18 Nov 2026; the ergonomist\'s criteria, and on 11 Dec after the mock-up modules/missions/maquette/'
+           'brief_carte_tirage_*.png: 300 px on a phone, « Recentrer » round on the map at the bottom left with the sign of the pilot\'s '
+           'map, the risks BEFORE the map on a phone, the Detail under the map at 1280, « Relief » loads nothing before it is touched); '
+           'the block of SOG-0456 (mission_map.js, what pilotView allows)')
+def n313(c):
+    T = lambda key: norm(row(c, key, EDTX_FILE))  # noqa: E731
+    topo = []
+    c.page.on('request', lambda q: topo.append(q.url) if 'opentopomap' in q.url else None)
+    c.page.route('**/*.tile.opentopomap.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=_PNG_1))
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_REG_CLEAR)
+    c.js(_TEXTS_JS, _TH_TEXTS)
+    c.open('missions', wait=False, app='company', trigram='ABC')
+    c.until(f"!!document.querySelector('{M} [data-pane=list] [data-id=\"X-001A\"]')", timeout=15000, what='the list')
+    c.settle()
+    # the draw: X-001A (the other mission, without a place, is drawn again until X-001A comes)
+    c.tap(f'{M} [data-do="draw"]')
+    for _ in range(12):
+        c.until(f"!!document.querySelector('{M} [data-pane=mission][data-drawn], {M} [data-pane=mission] [data-drawn]')", timeout=10000, what='drawn')
+        if c.count(f'{M} [data-pane=mission][data-id="X-001A"]'):
+            break
+        c.tap(f'{M} [data-do="draw"]')
+        c.wait(200)
+    c.until(f"({_TH_STATE})?.canvas === true", timeout=15000, what='the map of the mission in « Théâtre »')
+    c.wait(400)
+    s = c.js(_TH_STATE)
+    wide = s['inDetail']
+    c.eq([s['n'], s['title'], s['where']], [1, norm(row(c, 'regSheetTheatre')), 'wide' if wide else 'phone'],
+         'one « Théâtre », the map of the mission, in the place of the width', what='Théâtre')
+    if wide:
+        c.ok(s['firstInDetail'] and s['beside'] >= 0 and s['secBelow'], s, 'wide: the map on the right, beside the brief, at the head of the Detail; the Detail under it')
+    else:
+        o = s['order']
+        c.ok(None not in o and o[0] < o[1] < o[2] < o[3], o, 'phone: Résumé, risques, Théâtre, Équipes — the risks BEFORE the map')
+        c.ok(c.width >= 390 and not s['inDetail'], s, 'phone: in the first page, not in the Detail')
+    f = s['fit']
+    c.ok(f is not None and f[0] == 44 and f[1] == 44 and f[2] == '50%' and 0 <= f[3] <= 16 and 0 <= f[4] <= 16 and norm(f[5] or '') == T('atMapFit') and f[6] and not f[7], f,
+         '« Recentrer » is a round button of 44 px ON the map, at the bottom left, with the sign of the pilot\'s map; its name is said (aria-label); not in the row')
+    c.ok(T('atMapFit') not in [norm(x) for x in s['row']], s['row'], 'the row « Fond · Rapide · Relief · Espaces » holds alone')
+    c.eq(topo, [], '« Relief » loads nothing before it is touched (the author chose nothing: « Rapide »)', what='nothing of the relief')
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    c.js("window.scrollTo(0, 0)")
+    c.shot(f'N313_tirage_{c.width}.png')
+    if not wide:
+        c.js(f"document.querySelector('{M} [data-theatre=phone]').scrollIntoView({{block: 'start'}})")
+        c.wait(300)
+        c.shot(f'N313_tirage_theatre_{c.width}.png')
+    c.tap(f'{M} [data-theatre]:not([hidden]) button[data-mm="base"][data-base="relief"]')
+    c.until('document.querySelector(\'[data-theatre]:not([hidden]) [data-mm]\')?.dataset.map === "relief"', timeout=15000, what='the relief')
+    c.ok(len(topo) > 0, len(topo), 'touched, « Relief » loads its tiles')
+    # the Registry « Brief »: the same sheet, the same place
+    c.tap(f'{M} [data-do="back"]')
+    c.until(f"!!document.querySelector('{M} [data-pane=list]')", what='back to the list')
+    c.eq(c.count('.maplibregl-canvas'), 0, 'out of the sheet, the map is given back', what='map given back')
+    c.tap(f'{M} [data-do="regopen"]')
+    c.tap(f'{M} [data-rowid="X-001A"]')
+    c.tap(f'{M} [data-regsheet] [data-do=regbrief]')
+    c.until(f"({_TH_STATE})?.canvas === true", timeout=15000, what='« Théâtre » from the Registry « Brief »')
+    c.eq(c.js(_TH_STATE)['where'], 'wide' if wide else 'phone', 'the Registry « Brief »: the same place', what='Registry')
+    # a mission opened by its address (the way an assigned mission is opened from Carburant or the Map)
+    c.open('missions?open=X-001A', wait=False, app='company', trigram='ABC')
+    c.until(f"({_TH_STATE})?.canvas === true", timeout=15000, what='« Théâtre » of a mission opened by its address')
+    c.eq(c.js(_TH_STATE)['where'], 'wide' if wide else 'phone', 'opened by its address: the same place', what='address')
+    # a mission without a located place: no « Théâtre »
+    c.open('missions?open=X-009A', wait=False, app='company', trigram='ABC')
+    c.until(f"!!document.querySelector('{M} [data-pane=mission][data-id=\"X-009A\"]')", timeout=15000, what='X-009A')
+    c.wait(600)
+    c.eq([c.js(_TH_STATE)['n'], c.count('.maplibregl-canvas')], [0, 0], 'a mission without a located place: no « Théâtre », no map', what='no place')
+    c.check_errors()

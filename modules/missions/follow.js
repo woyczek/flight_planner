@@ -100,6 +100,24 @@ export function openCr(s, path, alive) {
   }, e => alive() && s.ctx.notify(String(e?.message || e).slice(0, 120), 'err'));
 }
 
+const CR_MAX = 5000; // comptes rendus lus au plus pour le suivi
+
+/** Les missions que ce pilote a volées : les comptes rendus (cr/reports/) qui nomment une mission, les siens seulement (flownMine : un
+ *  CR sans trigramme valide ne compte pour personne) ; la date gardée est celle du DERNIER de ces CR (SOG-0897 : jamais celle du premier
+ *  fichier lu, l'ordre de la liste ne dit rien du vol). Chaque CR publié donne aussi une ligne du suivi (tous les pilotes) : s.crBy.
+ *  Déplacée de module.js (I65, SOG-0457). */
+export async function flownOf(s) {
+  const lines = [];
+  for (const p of ((await Promise.resolve(s.ctx.data.list('cr/reports/')).catch(() => null)) || []).filter(x => x.endsWith('.json'))
+      .slice(0, CR_MAX)) {
+    const l = crLine(await Promise.resolve(s.ctx.data.get(p)).catch(() => null), p);
+    if (l) lines.push(l);
+  }
+  s.crBy = linesByMission(lines);
+  s.flownMine = flownMine(lines, s.ctx.identity?.trigram);
+  return new Map([...s.flownMine].map(([id, f]) => [id, f.date]));
+}
+
 /** Les lignes par mission, la plus récente d'abord (date, puis numéro de vol), une ligne par chemin. */
 export function linesByMission(lines) {
   const out = new Map(),

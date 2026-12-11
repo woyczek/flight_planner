@@ -97,6 +97,12 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   **Two screens on a narrow module** (« Détail »; the browser's back returns from the detail to the first page, then to the list:
   `history.pushState` on the same address, `popstate`, the module not remounted); **side by side from 900 px** (container query:
   first page on the left, detail in the main column). Cases N9, N10 (390 px, captures seen).
+- **« Théâtre », the map of the mission** (SOG-0457; `brief_map.js`, the read-only block of SOG-0456, `mission_map.js`): on a
+  phone, after the summary and the risks, before the teams (300 px high); side by side, at the head of the Detail on the right,
+  the Detail under it. The same from the draw, the Registry « Brief » and an address (`#missions?open=<ID>`, an assigned mission).
+  Only what `pilotView` allows (the drawers read by this pilot, for MY mission); a mission without a located place has no
+  « Théâtre ». « Recentrer » is a round button ON the map, bottom left (the sign `target` of the pilot's map); « Relief » loads
+  nothing before it is touched (unless the author chose it). Out of the sheet the map is given back (`stopMap`). Case N313.
 - Below Complet, the list is read-only in the same way; the module needs no level to choose.
 
 ### 3 bis. Add missions from YAML (SOG-0212 b)

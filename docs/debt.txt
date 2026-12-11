@@ -189,6 +189,7 @@ tutorial | frame/help/tutorial/write-report.fr.md | changed | en, de, es: not fo
 documentation | modules/atmosphere/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/flightlog/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/missions/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
+documentation | modules/missions/help/fr.md | changed | en, de, es: « Théâtre », the map of the mission in the Brief | SOG-0457
 documentation | modules/report/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/website/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 tutorial | docs/tutorial/first_report.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
