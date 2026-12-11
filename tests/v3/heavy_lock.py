@@ -14,6 +14,10 @@ The rules (the ergonomist's):
      hidden constant) it gives up with the sentence and a failure code; it never runs anyway.
   4. The lock holds only: what for, the process number, the process start time, the worktree.  It is a file in the computer's temp
      folder, never in the repository (the sessions' worktrees must see each other's).
+  5. The counter (the ergonomist, 11 Dec 2026): at its end every heavy job writes ONE line in a journal, so that the cost of the
+     trials is told in facts: who launched it (the worktree, and `SOG_SESSION` when the session names itself), where (the head), how many
+     cases it played (`heavy_lock.note(cases=n)`, which run.py calls; None for a capture), how long it held the lock and how long it waited.
+     The journal is `organisation/heavy_journal.jsonl` of the main checkout (`SOG_HEAVY_JOURNAL` for another file), NEVER under data/.
 
 In a script:                       from heavy_lock import heavy
                                    with heavy('capture of the mock-up', timeout=4 * 3600):
@@ -32,8 +36,10 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+_HELD = {}                  # what this process knows of the lock it holds: { label, taken (when it got it), waited (seconds), cases }
 # the name changed with the format (an older run.py reads another file, and the old format said `at`: it would have taken ours for a stale one)
 LOCK = Path(tempfile.gettempdir()) / 'sog-heavy.lock'
+_REAL_LOCK = LOCK          # the real lock of this computer (a case that points LOCK elsewhere, or takes another file, leaves no line in the journal)
 POLL = 10                   # seconds between two looks at a held lock
 SAY_EVERY = 60              # the one that waits tells who holds the lock this often
 LONG = 2 * 3600             # past this, a live holder is said to be long (never freed)
@@ -124,6 +130,49 @@ def _since(path):
     return time.strftime('%H:%M', time.localtime(time.time() - _age(path)))
 
 
+def journal_path():
+    """The journal of the heavy jobs: SOG_HEAVY_JOURNAL, else organisation/heavy_journal.jsonl of the MAIN checkout (outside any worktree, shared); the
+    temporary folder when there is no such folder.  Never a path that has a `data` folder in it (the data of the pilots are not read nor written by the tools)."""
+    env = os.environ.get('SOG_HEAVY_JOURNAL')
+    if env:
+        return Path(env)
+    try:
+        p = subprocess.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8')
+        main = Path(p.stdout.strip()).parent if p.returncode == 0 and p.stdout.strip() else None
+    except OSError:
+        main = None
+    org = main / 'organisation' if main else None
+    return (org if org and org.is_dir() else Path(tempfile.gettempdir())) / 'heavy_journal.jsonl'
+
+
+def note(cases=None):
+    """Says how many cases the job that holds the lock played (run.py calls it at the end of a pass); the journal line carries it."""
+    if _HELD:
+        _HELD['cases'] = cases
+
+
+def _head():
+    try:
+        p = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8')
+        return p.stdout.strip() if p.returncode == 0 else ''
+    except OSError:
+        return ''
+
+
+def journal(entry, path=None):
+    """Appends ONE line to the journal; never raises (a counter must not stop a job) and never writes under a `data` folder."""
+    try:
+        p = Path(path) if path else journal_path()
+        if 'data' in [x.lower() for x in p.resolve().parts]:
+            return False
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, 'a', encoding='utf-8', newline='\n') as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + '\n')
+        return True
+    except (OSError, ValueError):
+        return False
+
+
 def take(label='', wait=True, path=None, say=print, timeout=None):
     """Takes the lock; True when taken.  Held by a LIVE job: it WAITS (default), telling every minute who holds it, until `timeout`
     seconds (None: no end; 0 gives up at once, as wait=False does; at the end it gives up, says so and returns False: it never runs anyway), or
@@ -167,6 +216,8 @@ def take(label='', wait=True, path=None, say=print, timeout=None):
             continue
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
             json.dump({'label': label, 'pid': os.getpid(), 'start': start_time(os.getpid()), 'cwd': str(ROOT)}, f)
+        _HELD.clear()
+        _HELD.update({'label': label, 'taken': time.time(), 'waited': int(time.time() - t0), 'cases': None})
         atexit.register(drop, path)
         return True
 
@@ -177,6 +228,11 @@ def drop(path=None):
     try:
         if json.loads(path.read_text(encoding='utf-8')).get('pid') == os.getpid():
             path.unlink()
+            if _HELD and (Path(path) == _REAL_LOCK or os.environ.get('SOG_HEAVY_JOURNAL')):      # the counter: one line per heavy job (the real lock, or a journal asked for: the cases of the lock itself leave no line), written once (drop is called by the job and again at exit)
+                h = dict(_HELD)
+                _HELD.clear()
+                journal({'at': time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(h['taken'])), 'who': ROOT.name, 'session': os.environ.get('SOG_SESSION', ''), 'cwd': str(ROOT),
+                         'head': _head(), 'label': h['label'], 'cases': h['cases'], 'secs': int(time.time() - h['taken']), 'waited': h['waited']})
     except (OSError, ValueError, AttributeError):
         pass
 
