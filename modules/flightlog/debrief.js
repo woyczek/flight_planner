@@ -12,6 +12,10 @@
 //     avant le vol ; fuel = le measured du CR ou null.
 //   hasMeasures(f, rows) → vrai quand un toucher ou un carburant mesuré existe pour ce vol (la ligne « Débriefing du vol » n'est
 //     dessinée qu'alors).
+//   ratingOf(fpm) → 'veryLight' | 'light' | 'acceptable' | 'hard' | 'veryHard' | null : la classe d'un toucher par son taux (ft/min,
+//     valeur absolue), les cinq classes de taux de la V2 (Landing Rate for Lua, sourceLandingRating).
+//   verdictOf(ex) → { rating, flare, aggressive, complete } | null : le verdict du toucher jugé (le complet d'un exercice, le
+//     toucher seul sinon) ; null sans toucher, toucher suspect ou taux inconnu.
 //   debriefHtml(f, d, { tt, esc, lang, fuelText, open }) → le HTML de l'écran (open : l'index du toucher déplié, -1 aucun).
 
 import * as LD from '../stats/landings.js';
@@ -99,8 +103,50 @@ export const DX = {
     ],
     poorLate: ['Arrondi médiocre et tardif', 'Poor and late flare', 'Schlecht und zu spät abgefangen', 'Recogida deficiente y tardía']
   },
-  aggressive: ['agressif', 'aggressive', 'aggressiv', 'agresiva']
+  aggressive: ['agressif', 'aggressive', 'aggressiv', 'agresiva'],
+  // SOG-0894 landing.1 (l'ergonome, 11/12) : le verdict d'abord, franc mais sobre ; les cinq classes dans la même construction, de la
+  // plus douce à la plus dure (en minuscule : la phrase met la majuscule)
+  rating: {
+    veryLight: ['atterrissage très doux', 'very soft landing', 'sehr sanfte Landung', 'aterrizaje muy suave'],
+    light: ['atterrissage doux', 'soft landing', 'sanfte Landung', 'aterrizaje suave'],
+    acceptable: ['atterrissage acceptable', 'acceptable landing', 'akzeptable Landung', 'aterrizaje aceptable'],
+    hard: ['atterrissage dur', 'hard landing', 'harte Landung', 'aterrizaje duro'],
+    veryHard: ['atterrissage très dur', 'very hard landing', 'sehr harte Landung', 'aterrizaje muy duro']
+  },
+  // le toucher jugé d'un exercice à plusieurs touchers
+  verdictComplete: ['Complet : {v}', 'Full stop: {v}', 'Abschlusslandung: {v}', 'Completa: {v}']
 };
+
+/** La classe d'un toucher par son taux (voir l'en-tête) : jusqu'à 125, 250, 350, 600 ft/min, au-delà. */
+export function ratingOf(fpm) {
+  const v = Math.abs(+fpm);
+  if (fpm === null || fpm === undefined || !Number.isFinite(v)) return null;
+  return v <= 125 ? 'veryLight' : v <= 250 ? 'light' : v <= 350 ? 'acceptable' : v <= 600 ? 'hard' : 'veryHard';
+}
+
+/** Le verdict du toucher jugé (voir l'en-tête). */
+export function verdictOf(ex) {
+  const x = ex?.complete;
+  if (!x || x.suspect) return null;
+  const rating = ratingOf(x.fpm);
+  return rating ? {
+    rating,
+    flare: x.flare || null,
+    aggressive: !!x.aggressive,
+    complete: ex.kind === 'exercise'
+  } : null;
+}
+
+/** La phrase du verdict : la classe (« Complet : … » dans un exercice), puis l'arrondi quand la source l'a mesuré. */
+function verdictText(v, tt) {
+  const up = s => s.charAt(0).toUpperCase() + s.slice(1),
+    cls = tt(DX.rating[v.rating]),
+    head = v.complete ? tt(DX.verdictComplete, {
+      v: cls
+    }) : up(cls),
+    flare = v.flare ? `${tt(DX.flares[v.flare])}${v.aggressive ? `, ${tt(DX.aggressive)}` : ''}.` : '';
+  return [`${head}.`, flare].filter(Boolean).join(' ');
+}
 
 /** Un instant lisible en ms, ou null. */
 const ms = v => {
@@ -222,6 +268,9 @@ export function debriefHtml(f, d, {
       })}`;
     }
   }
+  // le verdict d'abord (rien sans toucher retrouvé), les chiffres ensuite
+  const vd = verdictOf(ex),
+    verdict = vd ? verdictText(vd, tt) : '';
   // les touchers : une ligne chacun, le dernier « complet » ; une ligne touchée déplie son détail
   const row = (x, i) => {
     const last = i === ex.touches.length - 1,
@@ -260,6 +309,7 @@ export function debriefHtml(f, d, {
   return `<div class="fl-db" data-debrief>
     <p><button type="button" class="fl-dbback" data-do="dbback">← ${esc(tt(DX.back))}</button></p>
     <div class="f-card fl-dbhead"><b>${esc(head)}</b><p>${esc(when)}</p><p class="f-muted">${esc([f.type, f.reg].filter(Boolean).join(' '))}</p></div>
+    ${verdict ? `<p class="fl-dbverdict" data-dbverdict><b>${esc(verdict)}</b></p>` : ''}
     ${concl ? `<p class="fl-dbconcl" data-dbconcl>${esc(concl)}</p>` : ''}
     ${land}${fuel}${how ? `<p class="f-muted fl-dbhow" data-dbhow>${esc(tt(how))}</p>` : ''}${cr}</div>`;
 }

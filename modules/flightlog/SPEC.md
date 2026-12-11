@@ -76,6 +76,13 @@ for this pilot (V2 `defa_log.js` record fields). The website module writes it wh
   block « Carburant » (« Brûlé » in the one form of `modules/stats/fuel_text.js`, the gap in the same cell; « Croisière » rpm ·
   altitude · flow); « Touchers et carburant retrouvés par l’heure et l’aéronef. »; the link to the report. A missing half says it
   (« Atterrissage non retrouvé pour ce vol : … », « Carburant mesuré non retrouvé : … »).
+- **The verdict** (SOG-0894 landing.1, the ergonomist's « bon » of 11 Dec): one line in bold ABOVE the sentence of figures, frank but
+  sober (no humour, no reproach): the class of the touch judged — the full stop of an exercise (« Complet : atterrissage doux. »), the
+  touch alone otherwise (« Atterrissage dur. ») — then the flare in the V2 words when the source measured it (« Bon arrondi, mais
+  tardif. », « , agressif » when the source says it). The five classes, by the rate in ft/min (absolute value): up to 125 « atterrissage
+  très doux », up to 250 « atterrissage doux », up to 350 « atterrissage acceptable », up to 600 « atterrissage dur », above
+  « atterrissage très dur ». No verdict without a touch found (the card « Atterrissage non retrouvé » alone), for a suspect touch or an
+  unknown rate; nothing about the runway (the landing files do not give the point of touchdown).
 - **The window of the flight**: the times of the measured fuel when the report has them, else the UTC time of the row and its block
   (3 h without a block); the touches of the same type from 5 min before to 15 min after (`touchesOf`).
 - **Landing files** (Q-0376, the user: « les deux »): the five most recent `.csv` of the workstation's folder, read by the launcher

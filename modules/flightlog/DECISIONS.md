@@ -153,3 +153,11 @@ Memory of the V3 flightlog module: every choice, dated, with its reason. Chat hi
   `measured` only (bounded by `model.js measuredOf`): no journal is read here — the report keeps the flight's figures, the debriefing
   says them. Not drawn: « Phases et carburant du vol » (SOG-0869 not on v3), « (fiche : … kg/h) » (no reader of a sheet's flow outside
   Fuel). Red before: no entry, no file input, no read of the folder.
+- **11 Dec 2026 — the verdict of the debriefing** (SOG-0894 landing.1; case G29; mock-up modules/flightlog/maquette/verdict_390_*.png,
+  « bon pour coder » of the ergonomist): the verdict first, the figures after. The thresholds are those of the V2: the five FPM classes
+  of Landing Rate for Lua as the V2 dashboard codes them (apps/landing, `sourceLandingRating`: BUTTER 0–125, GREAT 125–250, ACCEPTABLE
+  250–350, HARD 350–600, WASTED > 600 ft/min, signed rates there, absolute here). The words: the V2's for the flare (`flare*`, already
+  in DX.flares); for the classes, the ergonomist's rule — « Très doux », not « Butter », and the same construction for the five
+  (« atterrissage très doux / doux / acceptable / dur / très dur »), never a mix; no « Verdict : » before the line. In an exercise the
+  line names the touch judged (« Complet : … »). Not said: a verdict without a touch, a second sentence without a measured flare,
+  anything about the runway (no point of touchdown in the files). The advice of progression (landing.5) is another lot.
