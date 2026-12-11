@@ -351,7 +351,7 @@ def k1677(c):
         { ...good, state: 'none' }, { ...good, quotes: [] }, { ...good, quotes: Array.from({ length: 7 }, () => quote('x')) }, { ...good, quotes: [quote('x'.repeat(303))] }, { ...good, quotes: [quote('a\u202eb')] },
         { ...good, quotes: [quote('a\u200bb')] }, { ...good, quotes: [quote('')] }, { ...good, quotes: [quote('x', 13)] }, { ...good, quotes: [{ ...quote('x'), html: '<b>' }] }, { ...good, quotes: ['x'] }, { ...good, quotes: 'x' }];
       out.bad = [];
-      for (const [i, b] of bad.entries()) { const x = await run([{ state: 'ok', circuit: b }]); if (x.state !== 'refused' || x.reason !== 'shape') out.bad.push(i + ':' + x.state + ':' + x.reason); }
+      for (const [i, b] of bad.entries()) { const x = await run([{ state: 'ok', circuit: b }]); if (x.state !== 'refused' || x.reason !== (Array.isArray(b.quotes) && b.quotes.length > 6 ? 'bound' : 'shape')) out.bad.push(i + ':' + x.state + ':' + x.reason); }
       out.nbad = bad.length;
       out.extra = (await run([{ state: 'ok', circuit: good, path: '/x' }])).state;
       out.noneExtra = (await run([{ state: 'none', path: '/x' }])).state;
@@ -372,7 +372,7 @@ def k1677(c):
     c.ok(not any('hand' in k.lower() for k in r['keys']), r['keys'], 'no hand in the answer', what='no hand')
     c.eq((r['textOnly']['verdict'], r['silence']['verdict'], r['none']), ('text-only', 'none', {'state': 'none'}), what='the verdicts')
     c.eq(r['busy'], 'ok', what='a busy launcher is asked again')
-    c.eq((r['bad'], r['nbad']), ([], 29), what='one field out of its form refuses the whole answer')
+    c.eq((r['bad'], r['nbad']), ([], 30), what='one field out of its form refuses the whole answer')
     c.eq((r['extra'], r['noneExtra'], r['shapes']), ('refused', 'refused', ['unavailable'] * 4), what='an extra key, and an answer that is not an object')
     c.eq((r['badIcao'], r['askedForBad']), (['none', 'none', 'none'], 0), what='a code that is not a Bosnian one is never asked')
     c.eq((r['paired'], r['noLauncher']), ('paired', 'no-launcher'), what='paired or without a launcher')
