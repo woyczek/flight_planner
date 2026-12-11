@@ -73,6 +73,7 @@ export function fetchStatus(ids) {
         const part = M.statusOf(S.statusRefused = await serial(() => S.ctx.launcher.job(ROUTE, {
           set: 'base',
           verb: 'status',
+          why: 'check-state', // SOG-0916 b (c) : un relevé que la page lance elle-même
           // `personal` : exactement ce que la construction envoie (la coche unique « Je certifie… » cochée : les sources personnelles de ces zones ; décochée : aucune) — sans lui une zone construite avec LFV, NATS, ENAIRE ou AirNav se disait « à reconstruire » pour toujours (inputs-changed)
           args: zones.length ? {
             zones,
