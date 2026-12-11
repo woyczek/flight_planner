@@ -268,3 +268,22 @@ def k1684(c):
          'a touched point applies the rule (one finding); two known points not touched: decided, nothing found; an unknown name with none touched: not decided', what='point lists')
     c.eq((R.slash_points('A1/B22'), R.slash_points('A/B'), R.slash_points('EGPXFIR/EGPXUIR (X)'), R.slash_points('/'.join(['PT%03d' % n for n in range(17)])), R.slash_points('ABCDE')), (['A1', 'B22'], None, None, None, None),
          'the list: two to sixteen names of two to eight characters; a single name, a name of one character, any other word, more than sixteen: not read', what='slash_points')
+
+
+@case('K1685', 'RAD forms (3), SOG-0915: a parenthesis left open in the PUBLISHED text of a rule (EG2880 « ARR (BELFAST_GROUP, EGNS ») is said to be a fault of the source, never closed by guess — the rule stays « to interpret », its stall code and its line name the fault; a rule undecided for another reason keeps its own code',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0915 lot of 12 December (relay decision (1)): the third validation of the user refused EG2880A; the engine said « condition undecided » as for any unread form; invented data')
+def k1685(c):
+    R, rd, ctx = scene()
+    import route_engine.rad_diagnostics as D
+    got = {}
+    for text in ('ARR (ZZBB, ZZCC', 'ARR ZZBB) & VIA ABCDE', 'ARR ZZBB & PBN UNKNOWN', 'ARR (ZZBB, ZZCC)'):
+        rule = candidate()
+        rule['values'][8] = 'NOT AVBL FOR TFC' + chr(10) + text
+        with D.capture() as cap:
+            summary = R.evaluate(rd, [copy.deepcopy(HLEG)], 'ZZAA', 'ZZBB', datetime(2026, 12, 1, 10), [rule], {'ABCDE', 'FGHIJ'}, 350)
+        codes = sorted(v['code'] for v in (cap.get('rules') or {}).values())
+        got[text] = (codes, summary['evaluated_conditions'], 'faute de la source' in rule['assessment'])
+    c.eq(got, {'ARR (ZZBB, ZZCC': (['source-unbalanced-parenthesis'], 0, True), 'ARR ZZBB) & VIA ABCDE': (['source-unbalanced-parenthesis'], 0, True),
+               'ARR ZZBB & PBN UNKNOWN': (['condition-undecided'], 0, False), 'ARR (ZZBB, ZZCC)': ([], 1, False)},
+         'an open or a surplus parenthesis: its own code and the line « faute de la source », nothing decided; an unread atom: the usual code; a closed list: decided', what='unbalanced')
