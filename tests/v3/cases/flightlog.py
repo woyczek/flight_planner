@@ -1346,6 +1346,7 @@ def g26(c):
     c.eq(norm(c.text(f'{_FL} [data-do=debrief]')), _DB_W['entry'], 'the entry', what='entry')
     c.tap(f'{_FL} [data-do=debrief]')
     c.until(f"!!document.querySelector('{_FL} [data-debrief]')", timeout=5000, what='the debriefing')
+    c.eq(c.count('[data-welcome]'), 0, 'the welcome card belongs to the list, never under a debriefing (the ergonomist)', what='welcome card')
     c.eq(norm(c.text(f'{_FL} [data-dbland] h2')), _DB_W['title'], 'the exercise', what='title')
     c.eq(norm(c.text(f'{_FL} [data-dbconcl]')), norm(_DB_W['concl']), 'the progression, then the median of the type before the flight', what='sentence')
     rows = c.js(f"() => [...document.querySelectorAll('{_FL} [data-dbtouch]')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())")

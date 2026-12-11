@@ -366,6 +366,12 @@ function renderBody() {
       fuelText,
       open: S.dbOpen
     });
+    // la carte d'accueil du cadre (« Première fois ? … », frame/help/help.js) appartient à la liste : elle reste « jusqu'à ce que
+    // l'écran change », et le débriefing en est un autre (l'ergonome, 11/12) ; déjà notée vue par le cadre, elle ne revient pas. Le
+    // cadre la pose juste après l'élément du module (frame/app.js moduleHelp, el.after) : seule celle-là est retirée
+    const me = S.body.closest('[data-module]'),
+      w = me?.nextElementSibling;
+    if (w?.matches('[data-welcome]')) w.remove();
     return;
   }
   const v = S.view,
