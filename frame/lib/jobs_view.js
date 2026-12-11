@@ -86,8 +86,12 @@
       '{who}, desde otro dispositivo'),
     pairedNone: row('depuis un autre appareil', 'from another device', 'von einem anderen Gerät', 'desde otro dispositivo'),
     at: row('à {level}', 'at {level}', 'bei {level}', 'a {level}'),
-    among: row('Chercher le niveau parmi {list}', 'Find the level among {list}', 'Ebene suchen unter {list}',
-      'Buscar el nivel entre {list}'),
+    // la liste des niveaux ne s'écrit pas dans le titre (l'ergonome, 11 déc. 2026) : « Route · Chercher le niveau »
+    among: row('Chercher le niveau', 'Find the level', 'Ebene suchen', 'Buscar el nivel'),
+    overDay: row('plus de 24 h', 'more than 24 h', 'mehr als 24 h', 'más de 24 h'),
+    // le lanceur ne donne pas la liste (plus ancien que la liste, ou 404) : jamais « aucun travail en cours », et la carte ne s'ouvre pas
+    noList: row('Travaux du lanceur : liste non disponible avec ce lanceur.', 'Launcher jobs: list not available with this launcher.',
+      'Starter-Aufgaben: Liste mit diesem Starter nicht verfügbar.', 'Trabajos del lanzador: lista no disponible con este lanzador.'),
     syncName: row('Synchronisation', 'Synchronisation', 'Synchronisierung', 'Sincronización'),
     aeroName: row('Données aéronautiques', 'Aeronautical data', 'Aeronautische Daten', 'Datos aeronáuticos'),
     acName: row('Types d’aéronefs', 'Aircraft types', 'Flugzeugtypen', 'Tipos de aeronave'),
@@ -199,7 +203,7 @@
   const num = (v, max = 1e9) => Number.isFinite(v) && v >= 0 ? Math.min(max, Math.trunc(v)) : 0;
   const word = (v, rx = /^[a-z0-9][a-z0-9/_-]{0,39}$/i) => typeof v === 'string' && rx.test(v) ? v : '';
   const code = (list, v) => typeof v === 'string' && list.includes(v) ? v : '';
-  const trig = v => typeof v === 'string' && /^[A-Z0-9]{2,4}$/i.test(v) ? v.toUpperCase() : '';
+  const trig = v => typeof v === 'string' && /^[A-Z0-9]{2,5}$/i.test(v) ? v.toUpperCase() : '';
   const MAX_LIST = 40;
 
   /** Un travail du contrat, revalidé : { id, set, verb, args { zones, icao, level, levels }, age, alive, silent, cancelling, author, screen, why, stop, effect, also, cause, tries } ; null sans id ni verbe lisibles. */
@@ -260,15 +264,16 @@
       side: job(b.side, 'job'),
       reads: many(b.reads, r => job(r, 'job')),
       queue: many(b.queue, r => job(r, 'queue')),
+      queueN: Array.isArray(b.queue) ? Math.min(b.queue.length, 1e6) : 0, // le compte AVANT la coupe à MAX_LIST : 500 demandes disent 500
       locks: many(b.locks, lock)
     };
   }
 
   const lang = (t, l) => l || String(typeof t === 'function' ? t(['fr', 'en', 'de', 'es']) : 'fr').slice(0, 2) || 'fr';
   /** La durée : « 12 s », « 2 min », « 1 h 05 » (espace insécable). */
-  function dur(s) {
+  function dur(s, t) {
     s = num(s, 4e9);
-    return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`;
+    return s >= 86400 ? t(T.overDay) : s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`;
   }
   const fl = n => `FL${String(n).padStart(3, '0')}`;
   /** Le nom d'un travail : « Base · Mettre à jour (fr, gb) », « Route (RAD, FRA) · Calculer la route à FL090 », « Route (RAD, FRA) · Chercher le niveau parmi FL090, FL100… ». */
@@ -277,16 +282,15 @@
       L = lang(t, o.lang),
       at = ['fr', 'en', 'de', 'es'].indexOf(L),
       pick = r => r[at < 0 ? 0 : at],
-      set = has(SETS, j.set) ? pick(SETS[j.set]) : j.set,
-      verbRow = has(VERBS, j.verb) ? pick(VERBS[j.verb]) : j.verb,
-      shown = j.args.levels.slice(0, 4).map(fl).join(', ') + (j.args.levels.length > 4 ? '…' : '');
+      route = j.set ===
+      'route', // l'ensemble « Route (RAD, FRA) » de busy.js ne sort pas avec sa parenthèse dans le titre d'un travail (l'ergonome, 11 déc. 2026)
+      set = has(SETS, j.set) ? route ? pick(SETS[j.set]).replace(/\s*\([^)]*\)\s*$/, '') : pick(SETS[j.set]) : j.set,
+      verbRow = has(VERBS, j.verb) ? pick(VERBS[j.verb]) : j.verb;
     let verb = verbRow;
-    if (j.args.levels.length > 1) verb = t(T.among, {
-      list: shown
-    });
+    if (j.args.levels.length > 1) verb = t(T.among);
     else if (j.args.level) verb = `${verbRow} ${t(T.at, { level: fl(j.args.level) })}`;
     const parts = [j.args.icao, ...j.args.zones].filter(Boolean),
-      what = parts.length ? ` (${parts.join(', ')})` : '';
+      what = parts.length && !route ? ` (${parts.join(', ')})` : '';
     return `${[set, verb].filter(Boolean).join(' · ')}${what}`;
   }
   /** Qui · pourquoi : « Vous (ABC), Carburant · pour le niveau Auto » ; '' quand rien n'est donné. */
@@ -334,8 +338,8 @@
         kind: 'lock',
         name,
         dur: waiting ? t(T.waiting, {
-          d: dur(j.age)
-        }) : dur(j.age),
+          d: dur(j.age, t)
+        }) : dur(j.age, t),
         by,
         warn: '',
         note: waiting ? '' : causeLine(j.cause, o),
@@ -352,7 +356,7 @@
       note = '';
     if (j.cancelling) warn = j.effect === 'runs-to-end' || j.effect === 'stops-between-levels' ? pickBy(EFFECT[j.effect], o) : t(T.asked);
     else if (j.alive === 'stuck' || j.alive === 'gone') warn = t(T.silent, {
-      d: dur(j.silent)
+      d: dur(j.silent, t)
     });
     if (!warn) {
       if (queue) note = t(T.aside);
@@ -363,8 +367,8 @@
       kind: j.kind,
       name: nameOf(j, o),
       dur: queue ? t(T.waiting, {
-        d: dur(j.age)
-      }) : dur(j.age),
+        d: dur(j.age, t)
+      }) : dur(j.age, t),
       by: byOf(j, o),
       warn,
       note,
@@ -389,7 +393,7 @@
       locksWait = L.locks.filter(k => k.state === 'waiting'),
       lines = [...jobs, ...locksRun, ...L.queue, ...locksWait].map(j => lineOf(j, o)),
       running = jobs.length + locksRun.length,
-      waiting = L.queue.length + locksWait.length;
+      waiting = Math.max(L.queue.length, L.queueN || 0) + locksWait.length;
     return {
       lines,
       running,
@@ -417,7 +421,7 @@
     if (by === 'guard') {
       const why = code(CUT_WHY, v.cut_why);
       return why === 'cancel-ignored' ? t(T.cutGuardIgnored) : why === 'orphan' ? t(T.cutGuardOrphan) : t(T.cutGuard, {
-        d: dur(v.cut_silent)
+        d: dur(v.cut_silent, t)
       });
     }
     return '';

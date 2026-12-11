@@ -68,9 +68,14 @@
     function paint(list) {
       last = list;
       if (!list) {
+        // le lanceur ne donne pas la liste (plus ancien, ou refus) : la carte ne s'ouvre pas, la ligne de l'État le dit (jamais « aucun travail en cours »)
         if (!k.hidden) k.hidden = true;
-        if (owner === k) c.jobsRow(null);
-        shown = '';
+        const row = {
+          k: 'jobs',
+          text: t(V.T.noList)
+        };
+        if (owner === k && shown !== 'none') c.jobsRow(row);
+        shown = 'none';
         return;
       }
       const v = V.view(list, opts()),
