@@ -18409,7 +18409,9 @@ def sv_mount(c, docs, texts=None, trigram='ABC'):
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_TEXTS_JS, texts or TEXTS)
     c.open('missions', docs=docs, wait=False, app='company', trigram=trigram)
-    c.until(f"!!document.querySelector('{M} [data-id=\"X-003B\"] [data-flown]')", timeout=15000, what='my flights are read')
+    # without a trigram nothing is mine (a report counts for its author only): the list, then my flights when I have a trigram
+    sel = f'{M} [data-id="X-003B"]' + (' [data-flown]' if trigram else '')
+    c.until(f"!!document.querySelector('{sel}')", timeout=15000, what='the list and my flights are read')
     c.settle()
 
 
@@ -18436,9 +18438,18 @@ def sv_today(c):
 def n308(c):
     noauth = ['cr/reports/2026/CRX-001A-1.json', {'schema': 1, 'metadata': {'date': '2026-10-19', 'missionId': 'CRX-001A-1',
                                                                              'missionNumber': 'X-001A'}}, 'document']
-    sv_mount(c, [report(1, 'X-003B', 'ABC'), report(3, 'X-003B', 'ABC'), report(2, 'X-003C', 'XYZ'), noauth])
-    c.eq([c.count(f'{M} [data-list] [data-id="{i}"] [data-flown]') for i in ('X-003C', 'X-001A')], [0, 1],
-         'only another pilot\'s report: not flown for me; a report without author: flown', what='list marks')
+    objauth = ['cr/reports/2026/CRX-002A-1.json', {'schema': 1, 'by': {'x': 'ABC'}, 'metadata': {
+        'date': '2026-10-18', 'missionId': 'CRX-002A-1', 'missionNumber': 'X-002A'}}, 'document']
+    sv_mount(c, [report(1, 'X-003B', 'ABC'), report(3, 'X-003B', 'ABC'), report(2, 'X-003C', 'XYZ'), noauth, objauth])
+    c.eq([c.count(f'{M} [data-list] [data-id="{i}"] [data-flown]') for i in ('X-003C', 'X-001A', 'X-002A')], [0, 0, 0],
+         'another pilot\'s report, a report without author, an author that is not a text: none is mine (Sécurisation, 11 Dec)',
+         what='list marks')
+    # untrusted files (Sécurisation, 11 Dec): a date out of the calendar is no date; a number is not a note
+    c.eq(c.js("""async () => { const F = await import('/modules/missions/follow.js');
+      return [F.readMine({ mission: 'X-002A', notes: 1e999, abandonedAt: '2026-13-45' }, 'X-002A'),
+              F.crLine({ metadata: { missionId: 'CRX-002A-1', date: '2026-02-30' } }).date, F.readV2({ notes: 42, flownAt: '2026-02-28' })] }"""),
+         [{'notes': '', 'abandonedAt': '', 'set': True}, '', {'status': '', 'flownAt': '2026-02-28', 'notes': ''}],
+         'no « Infinity », no 13th month, no 30 February', what='untrusted values')
     sv_open(c, 'X-003B')
     c.eq(norm(c.text(f'{M} [data-pane=mission] [data-flown]') or ''), norm(row(c, 'flownOn').replace('{d}', '23/10/2026') + ' · ' +
                                                                           rowp(c, 'svFlights', 2)), 'my last flight and how many', what='badge')
@@ -18456,7 +18467,8 @@ def n308(c):
     sv_back(c)
     sv_open(c, 'X-001A')
     sv_detail(c)
-    c.eq(sv_lines(c), ['CR X-001A-1 · 19/10/2026'], 'a report without trigram keeps its line, without a name', what='no author')
+    c.eq([sv_lines(c), c.count(f'{SV} [data-svstate=none]')], [['CR X-001A-1 · 19/10/2026'], 1],
+         'a report without trigram keeps its line, without a name, and the mission is not flown for me', what='no author')
     sv_back(c)
     c.page.select_option(f'{M} [data-k="family"]', 'TESTBRAVO')
     c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='TESTBRAVO')
@@ -18509,9 +18521,9 @@ def n309(c):
     c.check_errors()
 
 
-@case('N310', 'Missions › Suivi: « Abandonner cette mission », said on the sheet, the list and the Registry; the draw leaves it out and says so, « Les voir » shows them; « Reprendre »',
+@case('N310', 'Missions › Suivi: « Abandonner cette mission », said on the sheet, the list and the Registry; the draw leaves it out and says so, « Voir » shows them; « Reprendre »',
       'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
-      rule='SOG-0897 (Q3 of the ergonomist): a mission I dropped is left out of « Tirer au sort », never in silence (a note with « Les voir »); '
+      rule='SOG-0897 (Q3 of the ergonomist): a mission I dropped is left out of « Tirer au sort », never in silence (a note with « Voir »); '
            'the Registry keeps it, marked; « Reprendre » takes the drop back; my file only changes')
 def n310(c):
     sv_mount(c, [report(1, 'X-003B', 'ABC')])
@@ -18535,12 +18547,18 @@ def n310(c):
     c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='TESTALPHA')
     c.tap(f'{M} [data-do="draw"]')
     c.until(f"!!document.querySelector('{M} [data-pane=mission][data-id=\"X-001A\"]')", what='the draw takes the other one')
-    note = f'#fNotes .f-note[data-key="missions-abandoned"]'
-    c.until(f"!!document.querySelector('{note}')", what='the note of the draw')
-    c.eq(norm(c.text(f'{note} span') or ''), norm(rowp(c, 'svDrawOut', 1)), 'the draw says what it left out', what='note')
+    out = f'{M} [data-pane=mission] [data-drawout]'
+    c.until(f"!!document.querySelector('{out}')", what='the line of the draw')
+    c.eq([norm(c.text(out) or ''), c.count('#fNotes .f-note[data-key="missions-abandoned"]'),
+          c.js(f"!!document.querySelector('{M} [data-pane=mission] .ms-actions ~ [data-drawout]')")],
+         [norm(rowp(c, 'svDrawOut', 1) + ' Voir'), 0, True],
+         'a grey line under the buttons of the drawn card, « Voir » (the ergonomist, 11 Dec); no floating note', what='draw line')
+    c.tap(f'{M} [data-pane=mission] [data-do="draw"]')
+    c.until(f"!!document.querySelector('{out}')", what='« Tirer encore » says it again, in the card')
+    c.eq(c.count('#fNotes .f-note'), 0, 'no note at each draw', what='no noise')
     c.shot(f'N310_tirage_{c.width}.png')
-    c.tap(f'{note} [data-act]')
-    c.until(f"!!document.querySelector('{M} [data-onlyab]')", what='« Les voir »: the dropped missions only')
+    c.tap(f'{out} [data-do="svshowab"]')
+    c.until(f"!!document.querySelector('{M} [data-onlyab]')", what='« Voir »: the dropped missions only')
     c.eq(ids(c), ['X-002A'], 'only the dropped mission', what='only dropped')
     c.tap(f'{M} [data-do="svall"]')
     c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='« Tout montrer »')

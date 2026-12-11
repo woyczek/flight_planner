@@ -406,3 +406,9 @@
     truth of the notes: `pilot/<TRI>/suivi/` is sent to the shared data repository (DATA_MAP: `pilot/<TRI>/`, policy
     `record`, not `cache`), so « Une note pour vous » became « Une note sur cette mission », with « rangée dans votre dossier
     du dépôt : lisible par qui a accès au dépôt » under the field. N309 and N310 red before, green after.
+  - **Same day, for the 17 h train**: the ergonomist — « Voir » (« Les voir » was wrong in the singular), and a grey line under the
+    buttons of the drawn card instead of a note at each « Tirer encore » (noise). Sécurisation — (a) a report without a valid
+    trigram (none, or an object) counted as MINE for every pilot: it now counts for nobody (its line stays in the Suivi; this
+    replaces « or without author » of SPEC 3, which predates the shared follow-up); (b) a number in « notes » was written
+    « Infinity »: notes are text only; (c) « 2026-13-45 » passed the pattern: a date is a day of the calendar. N308 and N310 red
+    before, green after.
