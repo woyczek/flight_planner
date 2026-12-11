@@ -1045,7 +1045,7 @@ export async function mount(el, ctx) {
   }
   s.regWhy = got.why ? got : null;
   s.rows = MS.readRegistry(got.doc).filter(r => !r.organisation).sort((a, b) => b.id.localeCompare(a.id)); // les séries récentes d'abord
-  s.v2 = v2Of(got.doc); // SOG-0897 : le suivi de la V2, tel que la ligne du registre le garde
+  s.v2 = FL.v2Of(got.doc, MS.readRegistry); // SOG-0897 : le suivi de la V2, tel que la ligne du registre le garde
   s.idx = null; // l'index de la recherche se rebâtit à la prochaine frappe sur ces lignes (SOG-0288)
   if (!s.open && !s.reg) draw(s);
   await unlisted(s, got.doc);
@@ -1055,7 +1055,7 @@ export async function mount(el, ctx) {
   flightRead(s);
   s.unflight = s.ctx.data.watch?.('pilot/', paths => S === s && [].concat(paths || []).includes(flightPath(s)) && flightRead(s));
   s.flown = await flownOf(s);
-  s.mine = await mineOf(s); // SOG-0897 : mes notes et mes abandons
+  s.mine = await FL.mineOf(s); // SOG-0897 : mes notes et mes abandons
   // une fiche rouverte avant ces lectures (SOG-0503 : le retour du navigateur, un rechargement) se redessine avec son suivi, sauf pendant
   // une saisie de « Mes notes »
   if (S === s && s.open && !s.ed && !s.el.querySelector('[data-k="svnotes"]:focus')) draw(s);
@@ -1315,56 +1315,6 @@ async function flownOf(s) {
 }
 
 const CR_MAX = 5000; // comptes rendus lus au plus pour le suivi
-const MINE_MAX = 2000; // fichiers de mon suivi lus au plus
-
-/** SOG-0897 : mon suivi (pilot/<TRI>/suivi/<ID>.json), lu une fois au montage : Map id → { notes, abandonedAt, set }. Sans trigramme :
- *  rien (rien ne s'écrit non plus). */
-async function mineOf(s) {
-  const out = new Map(),
-    tri = String(s.ctx.identity?.trigram || '').toUpperCase(),
-    dir = FL.minePath(tri, 'X-000')?.replace(/X-000\.json$/, '');
-  if (!dir) return out;
-  for (const p of ((await Promise.resolve(s.ctx.data.list(dir)).catch(() => null)) || []).filter(x => x.endsWith('.json')).slice(0, MINE_MAX)) {
-    const id = p.slice(dir.length, -5);
-    if (FL.minePath(tri, id) !== p) continue; // un nom de fichier qui n'est pas un identifiant de mission : ignoré
-    const m = FL.readMine(await Promise.resolve(s.ctx.data.get(p)).catch(() => null), id);
-    if (m.set) out.set(id, m);
-  }
-  return out;
-}
-
-/** SOG-0897 : le suivi de la V2 gardé dans la ligne du registre (shared/mission_registry.js le recopie de suivi.yaml) : Map id → readV2 ;
- *  suivi.yaml lui-même est lu à l'ouverture d'une mission (v2Read). Jamais réécrit. */
-function v2Of(doc) {
-  const out = new Map();
-  for (const raw of (Array.isArray(doc?.missions) ? doc.missions : []).slice(0, 5000)) {
-    const id = MS.readRegistry({
-        missions: [raw]
-      })[0]?.id,
-      v = id && FL.readV2(raw);
-    if (v) out.set(id, v);
-  }
-  return out;
-}
-
-/** SOG-0897 : ce que le suivi dit d'une ligne (liste, fiche, registre, tirage) : mes vols, tous les CR, mon suivi, la V2, l'état. */
-function followOf(s, r) {
-  const id = r?.id || '',
-    flown = s.flownMine?.get(id) || (r?.formerId ? s.flownMine?.get(r.formerId) : null) || null,
-    mine = s.mine?.get(id) || null,
-    v2 = s.v2?.get(id) || null;
-  return {
-    lines: [...(s.crBy?.get(id) || []), ...(r?.formerId ? s.crBy?.get(r.formerId) || [] : [])],
-    flown,
-    mine,
-    v2,
-    ...FL.stateOf({
-      mine,
-      v2,
-      flown
-    })
-  };
-}
 
 /** SOG-0365 : une mission jouable sur cet appareil — son fichier est dans l'arbre qu'il garde du dépôt (s.tree, lu par unlisted ;
  *  inconnu : toutes le sont, rien n'est lu de plus). */
@@ -1373,7 +1323,7 @@ const playable = (s, r) => !s.tree || s.tree.has(`missions/${r.folder}/${r.file}
 const filtered = s => s.rows.filter(r => playable(s, r) && ofAirline(s, r) && (!s.family || r.family === s.family) && (!s.subtype || r
   .subtype === s
   .subtype) && (!s.category || catOf(s, r)?.id === s
-  .category) && (!s.q || qWhere(s, r, s.q) !== null) && (!s.onlyAb || followOf(s, r).abandoned));
+  .category) && (!s.q || qWhere(s, r, s.q) !== null) && (!s.onlyAb || FL.followOf(s, r).abandoned));
 
 /** Dessine la liste, ou la mission choisie. */
 function draw(s) {
@@ -1444,7 +1394,7 @@ function resultsHtml(s) {
     row = r => {
       const f = s.flown.get(r.id) ?? (r.formerId ? s.flown.get(r.formerId) : undefined),
         co = coName(s, r);
-      return `<button type="button" class="f-item ms-mrow" data-id="${esc(r.id)}"><span><b>${esc(r.id)}</b> ${esc(r.title)}${co ? ` <span class="f-badge" data-co>${esc(co)}</span>` : ''}</span><span class="f-muted">${esc([r.originIcao && r.destinationIcao ? `${r.originIcao} → ${r.destinationIcao}` : r.originIcao, r.types[0], hmm(r.blockMin)].filter(Boolean).join(' · '))}${whereHtml(s, r, s.q)}${f !== undefined ? ` <span class="f-badge" data-kind="ok" data-flown>${esc(s.tt(TX.flown, { d: day(f) }))}</span>` : ''}${followOf(s, r).abandoned ? ` <span class="f-badge" data-kind="warn" data-abandoned>${esc(s.tt(TX.svAbandonedRow))}</span>` : ''}</span></button>`;
+      return `<button type="button" class="f-item ms-mrow" data-id="${esc(r.id)}"><span><b>${esc(r.id)}</b> ${esc(r.title)}${co ? ` <span class="f-badge" data-co>${esc(co)}</span>` : ''}</span><span class="f-muted">${esc([r.originIcao && r.destinationIcao ? `${r.originIcao} → ${r.destinationIcao}` : r.originIcao, r.types[0], hmm(r.blockMin)].filter(Boolean).join(' · '))}${whereHtml(s, r, s.q)}${f !== undefined ? ` <span class="f-badge" data-kind="ok" data-flown>${esc(s.tt(TX.flown, { d: day(f) }))}</span>` : ''}${FL.followOf(s, r).abandoned ? ` <span class="f-badge" data-kind="warn" data-abandoned>${esc(s.tt(TX.svAbandonedRow))}</span>` : ''}</span></button>`;
     };
   let fam = '',
     body = '';
@@ -1706,7 +1656,7 @@ function firstHtml(s, r, m, drawn, why) {
   // 1 le titre, l'id et la famille
   // 2 bis l'état (« Volée le … ») rejoint la ligne de catégorie : la première page garde sept éléments avec le résumé (refus de recette
   // de SOG-0051, 10 nov. : « la description courte, avant les risques »)
-  const fo = followOf(s, r),
+  const fo = FL.followOf(s, r),
     flownBadge = (flown ? `<span class="f-badge" data-kind="ok" data-flown>${esc(s.tt(TX.flownOn, { d: day(flown) }) + (fo.flown?.n > 1 ? ` · ${s.tt(TX.svFlights, { n: fo.flown.n })}` : ''))}</span>` :
       fo.v2FlownAt ? `<span class="f-badge" data-kind="ok" data-flown data-flown-v2>${esc(`${s.tt(TX.flownOn, { d: day(fo.v2FlownAt) })} · ${s.tt(TX.svByV2)}`)}</span>` : '') +
     (fo.abandoned ? `${flown ? ' ' : ''}<span class="f-badge" data-kind="warn" data-abandoned>${esc(s.tt(TX.svAbandoned))}</span>` : '') + (
@@ -1762,7 +1712,7 @@ function detailHtml(s, r, m) {
     load = `<dl class="f-dl">${dl(TX.operation, r.operation)}${dl(TX.route, [dep, arr].filter(Boolean).join(' → '))}${dl(TX.aircraft, ac)}${dl(TX.block, hmm(m.estimate?.blockMin || r.blockMin))}${dl(TX.payload, m.payload.description)}${dl(TX.massKg, m.payload.massKg !== null ? String(m.payload.massKg) : '')}${dl(TX.pax, m.payload.passengers !== null ? String(m.payload.passengers) : '')}</dl>${m.constraints?.length ? `<ul class="ms-lines">${m.constraints.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
   // la place du bouton documentation (SOG-0084, § 10.46) et l'historique des affectations (lot 5) viendront après la charge
   return `<button type="button" class="ms-tofirst" data-do="first">${esc(s.tt(TX.back))}</button>
-    ${sec('sum', TX.sumTitle, sum, true)}${sec('desc', TX.secDesc, desc.join(''), true)}${sec('obj', TX.secObj, obj)}${sec('zones', TX.secZones, zones)}${sec('rdv', TX.secRdv, rdv)}${sec('route', TX.secRoute, route)}${sec('maps', TX.secMaps, maps)}${sec('payload', TX.secPayload, load)}${sec('suivi', TX.svTitle, suiviHtml(s, r), true)}`;
+    ${sec('sum', TX.sumTitle, sum, true)}${sec('desc', TX.secDesc, desc.join(''), true)}${sec('obj', TX.secObj, obj)}${sec('zones', TX.secZones, zones)}${sec('rdv', TX.secRdv, rdv)}${sec('route', TX.secRoute, route)}${sec('maps', TX.secMaps, maps)}${sec('payload', TX.secPayload, load)}${sec('suivi', TX.svTitle, FL.suiviHtml(s, r, { TX, esc, day }), true)}`;
 }
 /** Les images héritées d'une mission sans coordonnées (le dossier de la mission, un nom de fichier vérifié par le lecteur) : lues en
  *  octets, montrées si ce sont des PNG ; rien sinon. */
@@ -1833,37 +1783,6 @@ async function v2Read(s, row) {
   (s.v2 ||= new Map()).set(row.id, v);
   if (s.open?.row === row && !s.ed && !s.el.querySelector('[data-k="svnotes"]:focus')) draw(s);
 }
-
-/** SOG-0897 : la section « Suivi » du détail : les CR de la mission (tous les pilotes, en texte : SOG-0921 fera le lien), la V2 lue, mes
- *  notes, l'abandon. Les textes des fichiers passent par esc. */
-function suiviHtml(s, r) {
-  const fo = followOf(s, r),
-    canWrite = !!FL.minePath(s.ctx.identity?.trigram, r.id),
-    line = l => `<li data-cr>${esc([l.crId ? `CR ${l.crId.slice(2)}` : s.tt(TX.svNoNumber), l.date ? day(l.date) : '', l.by].filter(Boolean).join(' · '))}</li>`,
-    state = fo.flown ? '' : fo.v2FlownAt ? `<p data-svstate="v2">${esc(s.tt(TX.flownOn, { d: day(fo.v2FlownAt) }))} <span class="f-muted">· ${esc(s.tt(TX.svByV2NoCr))}</span></p>` :
-    `<p data-svstate="none">${esc(s.tt(fo.lines.length ? TX.svNotFlownMe : TX.svNotFlown))}</p>`,
-    lines = fo.lines.length ? `<ul class="ms-lines" data-crlines>${fo.lines.slice(0, 60).map(line).join('')}</ul>` : '',
-    v2st = fo.v2Status && fo.v2Status !== 'cancelled' ? `<p class="f-muted" data-v2status>${esc(s.tt(TX.svV2Status, { s: s.tt(V2_STATUS_TX[fo.v2Status]) }))}</p>` : '',
-    v2n = fo.v2?.notes ? `<div class="f-card ms-v2n" data-v2notes><p class="f-muted">${esc(s.tt(TX.svV2Notes))}</p><p data-v2text>${esc(fo.v2.notes)}</p>${canWrite ? `<button type="button" class="f-linkbtn" data-do="sv2take">${esc(s.tt(TX.svV2Take))}</button>` : ''}</div>` : '',
-    notes = canWrite ? `<label class="f-field"><span>${esc(s.tt(TX.svNotes))}</span><input data-k="svnotes" maxlength="${FL.NOTES_MAX}" value="${esc(fo.mine?.notes || '')}" placeholder="${esc(s.tt(TX.svNotesHint))}"></label><p class="f-muted" data-svwhere>${esc(s.tt(TX.svNotesWhere))}</p><p class="f-muted" data-svsaved>${s.svSaved?.id === r.id ? esc(s.tt(TX.svSaved, { t: s.svSaved.t })) : ''}</p>` :
-    `<p class="f-muted" data-svnotri>${esc(s.tt(TX.svNoTri))}</p>`,
-    // l'abandon dit EN TÊTE du suivi, à la place de « Pas encore volée. » (la maquette ; l'ergonome, 11 déc.) ; le geste « Abandonner »
-    // reste en bas
-    ab = fo.flown || fo.v2FlownAt || !canWrite ? '' : fo.abandoned ? `<p data-svab>${esc(fo.fromV2 ? s.tt(TX.svAbandonedV2) : s.tt(TX.svAbandonedOn, { d: day(fo.abandonedAt) }))} <button type="button" class="f-linkbtn" data-do="svresume">${esc(s.tt(TX.svResume))}</button></p>` :
-    `<p class="f-row"><button type="button" data-do="svabandon">${esc(s.tt(TX.svAbandon))}</button></p>`;
-  return fo.abandoned && ab ? `<div data-suivi>${ab}${lines}${v2st}${v2n}${notes}</div>` :
-    `<div data-suivi>${state}${lines}${v2st}${v2n}${notes}${ab}</div>`;
-}
-
-/** SOG-0897 : les mots des statuts de la V2 (STATUS de shared/mission_registry.js), montrés tels quels, sans correspondance inventée. */
-const V2_STATUS_TX = {
-  ordered: ['commandée', 'ordered', 'bestellt', 'encargada'],
-  generated: ['générée', 'generated', 'erzeugt', 'generada'],
-  planned: ['planifiée', 'planned', 'geplant', 'planificada'],
-  flown: ['volée', 'flown', 'geflogen', 'volada'],
-  reported: ['CR fait', 'report done', 'Bericht erstellt', 'informe hecho'],
-  cancelled: ['abandonnée', 'dropped', 'verworfen', 'abandonada']
-};
 
 /** SOG-0897 : « Les voir » de la note du tirage : la liste, missions abandonnées seulement, « Tout montrer » pour en sortir. */
 function svShowAb(s) {
@@ -2045,8 +1964,8 @@ function onClick(s, e) {
       // SOG-0897 : une mission que j'ai abandonnée est écartée, et c'est dit, avec « Les voir »
       s.onlyAb = false;
       const cand = filtered(s).filter(r => !s.flown.has(r.id)),
-        out = cand.filter(r => followOf(s, r).abandoned),
-        pool = cand.filter(r => !followOf(s, r).abandoned);
+        out = cand.filter(r => FL.followOf(s, r).abandoned),
+        pool = cand.filter(r => !FL.followOf(s, r).abandoned);
       if (out.length) s.ctx.notify(s.tt(TX.svDrawOut, {
         n: out.length
       }), 'info', {
@@ -2699,16 +2618,6 @@ function regItemState(s, x, plan) {
       ` <span class="f-badge" data-kind="info" data-rformer>${esc(s.tt(TX.regFormer, { f: cut(x.e.raw.id, 40) }))}</span>` : '');
   return [k, st, dup || former ? 'warn' : k === 'ok' ? 'ok' : k === 'checking' || k === 'notread' ? 'info' : 'warn', marks];
 }
-/** SOG-0897 : le suivi d'une ligne du registre, sans colonne neuve : « Volée le … · n vols » (MES vols), « saisi dans la V2 », ou
- *  « Abandonnée » ; '' sinon. */
-function regFollowHtml(s, row, wide = false) {
-  const fo = followOf(s, row),
-    sep = wide ? '<br>' : ' · ',
-    txt = fo.flown?.date ? s.tt(TX.flownOn, { d: day(fo.flown.date) }) + (fo.flown.n > 1 ? ` · ${s.tt(TX.svFlights, { n: fo.flown.n })}` : '') :
-    fo.v2FlownAt ? `${s.tt(TX.flownOn, { d: day(fo.v2FlownAt) })} · ${s.tt(TX.svByV2)}` : '';
-  return (txt ? `${sep}<span class="f-muted" data-rflown>${esc(txt)}</span>` : '') + (fo.abandoned ?
-    `${txt ? ' ' : sep}<span class="f-badge" data-kind="warn" data-rabandoned>${esc(s.tt(TX.svAbandoned))}</span>` : '');
-}
 /** SOG-0487 : la durée d'une ligne (« ≈ » quand elle est estimée, son explication en infobulle) ; '' sans durée. */
 function regDurHtml(s, d) {
   return d ? `<span data-dur="${d.est || 'written'}" title="${esc(s.tt(d.est === 'class' ? TX.durClass : d.est === 'file' ? TX.durFile : TX.durWritten))}">${d.est ? '≈ ' : ''}${esc(CH.hm(d.min))}</span>` : '';
@@ -2748,13 +2657,13 @@ function regListHtml(s) {
     wide = x => {
       const [k, st, kind, marks] = regItemState(s, x, plan),
         on = sel !== null && String(sel) === String(keyOf(x));
-      return `<tr data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><td><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}</td><td><button type="button" class="ms-regid" data-do="regsheet" ${rid(x)} title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</button></td><td>${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) + regFollowHtml(s, x.e.row, true) : ''}</td><td>${esc(x.fam || '—')}</td><td class="ms-rnum">${esc(x.series === null ? '—' : cut(x.series, 8))}</td><td class="ms-rnum">${esc(x.route || '—')}</td><td class="ms-rnum">${regDurHtml(s, x.dur) || '—'}</td><td class="ms-ract">${regRowMenuHtml(s, x)}</td></tr>`;
+      return `<tr data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><td><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}</td><td><button type="button" class="ms-regid" data-do="regsheet" ${rid(x)} title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</button></td><td>${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) + FL.regFollowHtml(s, x.e.row, { TX, esc, day }, true) : ''}</td><td>${esc(x.fam || '—')}</td><td class="ms-rnum">${esc(x.series === null ? '—' : cut(x.series, 8))}</td><td class="ms-rnum">${esc(x.route || '—')}</td><td class="ms-rnum">${regDurHtml(s, x.dur) || '—'}</td><td class="ms-ract">${regRowMenuHtml(s, x)}</td></tr>`;
     },
     narrow = x => {
       const [k, st, kind, marks] = regItemState(s, x, plan),
         on = sel !== null && String(sel) === String(keyOf(x)),
         two = [x.fam, x.series === null ? '' : `${s.tt(TX.regSeries).toLowerCase()} ${cut(x.series, 8)}`, x.route].filter(Boolean);
-      return `<li data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><span><b title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</b> ${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) : ''}</span>${regRowMenuHtml(s, x)}<span class="ms-rl2"><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}${two.length ? ` · ${esc(two.join(' · '))}` : ''}${x.dur ? ` · ${regDurHtml(s, x.dur)}` : ''}${x.kind === 'line' ? regFollowHtml(s, x.e.row) : ''}</span></li>`;
+      return `<li data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><span><b title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</b> ${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) : ''}</span>${regRowMenuHtml(s, x)}<span class="ms-rl2"><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}${two.length ? ` · ${esc(two.join(' · '))}` : ''}${x.dur ? ` · ${regDurHtml(s, x.dur)}` : ''}${x.kind === 'line' ? FL.regFollowHtml(s, x.e.row, { TX, esc, day }) : ''}</span></li>`;
     },
     lines = rows.length ? r.wide ? `<div class="f-scroll"><table class="f-table ms-regtable" data-reglist><thead>${SL.headHtml(REG_COLS, r.sort || REG_SORT, { lang, actions: true })}</thead><tbody>${shown.map(wide).join('')}</tbody></table></div>` :
     `<ul class="ms-reglist" data-reglist>${shown.map(narrow).join('')}</ul>` : '';

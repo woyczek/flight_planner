@@ -16,6 +16,8 @@
 //   mineDoc(id, mine, now) → le document à écrire (rien d'autre que ses champs).
 //   readV2(src) → { status, flownAt, notes } | null : le suivi de la V2 lu (statut dans une liste fermée, date au format, notes bornées).
 //   stateOf({ id, mine, v2, flown }) → { abandoned, abandonedAt, fromV2, v2Status, v2FlownAt } : ce que l'écran dit.
+// Puis, sortis de module.js (I65, plafond de 3 000 lignes) : mineOf(s) lit MON suivi par s.ctx.data ; v2Of(doc, readRegistry) ; followOf(s, r) ;
+// suiviHtml(s, r, h) et regFollowHtml(s, row, h, wide), h = { TX, esc, day } du module (les textes restent dans son bloc TX).
 import {
   missionIdOf,
   parseCrId
@@ -164,4 +166,99 @@ export function stateOf({
     v2Status: v2?.status || '',
     v2FlownAt: !flown && v2?.flownAt ? v2.flownAt : ''
   };
+}
+
+const MINE_MAX = 2000; // fichiers de mon suivi lus au plus
+
+/** SOG-0897 : mon suivi (pilot/<TRI>/suivi/<ID>.json), lu une fois au montage : Map id → { notes, abandonedAt, set }. Sans trigramme :
+ *  rien (rien ne s'écrit non plus). */
+export async function mineOf(s) {
+  const out = new Map(),
+    tri = String(s.ctx.identity?.trigram || '').toUpperCase(),
+    dir = minePath(tri, 'X-000')?.replace(/X-000\.json$/, '');
+  if (!dir) return out;
+  for (const p of ((await Promise.resolve(s.ctx.data.list(dir)).catch(() => null)) || []).filter(x => x.endsWith('.json')).slice(0, MINE_MAX)) {
+    const id = p.slice(dir.length, -5);
+    if (minePath(tri, id) !== p) continue; // un nom de fichier qui n'est pas un identifiant de mission : ignoré
+    const m = readMine(await Promise.resolve(s.ctx.data.get(p)).catch(() => null), id);
+    if (m.set) out.set(id, m);
+  }
+  return out;
+}
+
+/** SOG-0897 : le suivi de la V2 gardé dans la ligne du registre (shared/mission_registry.js le recopie de suivi.yaml) : Map id → readV2 ;
+ *  suivi.yaml lui-même est lu à l'ouverture d'une mission (v2Read). Jamais réécrit. */
+export function v2Of(doc, readRegistry) {
+  const out = new Map();
+  for (const raw of (Array.isArray(doc?.missions) ? doc.missions : []).slice(0, 5000)) {
+    const id = readRegistry({
+        missions: [raw]
+      })[0]?.id,
+      v = id && readV2(raw);
+    if (v) out.set(id, v);
+  }
+  return out;
+}
+
+/** SOG-0897 : ce que le suivi dit d'une ligne (liste, fiche, registre, tirage) : mes vols, tous les CR, mon suivi, la V2, l'état. */
+export function followOf(s, r) {
+  const id = r?.id || '',
+    flown = s.flownMine?.get(id) || (r?.formerId ? s.flownMine?.get(r.formerId) : null) || null,
+    mine = s.mine?.get(id) || null,
+    v2 = s.v2?.get(id) || null;
+  return {
+    lines: [...(s.crBy?.get(id) || []), ...(r?.formerId ? s.crBy?.get(r.formerId) || [] : [])],
+    flown,
+    mine,
+    v2,
+    ...stateOf({
+      mine,
+      v2,
+      flown
+    })
+  };
+}
+
+/** SOG-0897 : la section « Suivi » du détail : les CR de la mission (tous les pilotes, en texte : SOG-0921 fera le lien), la V2 lue, mes
+ *  notes, l'abandon. Les textes des fichiers passent par esc. */
+export function suiviHtml(s, r, h) {
+  const { TX, esc, day } = h;
+  const fo = followOf(s, r),
+    canWrite = !!minePath(s.ctx.identity?.trigram, r.id),
+    line = l => `<li data-cr>${esc([l.crId ? `CR ${l.crId.slice(2)}` : s.tt(TX.svNoNumber), l.date ? day(l.date) : '', l.by].filter(Boolean).join(' · '))}</li>`,
+    state = fo.flown ? '' : fo.v2FlownAt ? `<p data-svstate="v2">${esc(s.tt(TX.flownOn, { d: day(fo.v2FlownAt) }))} <span class="f-muted">· ${esc(s.tt(TX.svByV2NoCr))}</span></p>` :
+    `<p data-svstate="none">${esc(s.tt(fo.lines.length ? TX.svNotFlownMe : TX.svNotFlown))}</p>`,
+    lines = fo.lines.length ? `<ul class="ms-lines" data-crlines>${fo.lines.slice(0, 60).map(line).join('')}</ul>` : '',
+    v2st = fo.v2Status && fo.v2Status !== 'cancelled' ? `<p class="f-muted" data-v2status>${esc(s.tt(TX.svV2Status, { s: s.tt(V2_STATUS_TX[fo.v2Status]) }))}</p>` : '',
+    v2n = fo.v2?.notes ? `<div class="f-card ms-v2n" data-v2notes><p class="f-muted">${esc(s.tt(TX.svV2Notes))}</p><p data-v2text>${esc(fo.v2.notes)}</p>${canWrite ? `<button type="button" class="f-linkbtn" data-do="sv2take">${esc(s.tt(TX.svV2Take))}</button>` : ''}</div>` : '',
+    notes = canWrite ? `<label class="f-field"><span>${esc(s.tt(TX.svNotes))}</span><input data-k="svnotes" maxlength="${NOTES_MAX}" value="${esc(fo.mine?.notes || '')}" placeholder="${esc(s.tt(TX.svNotesHint))}"></label><p class="f-muted" data-svwhere>${esc(s.tt(TX.svNotesWhere))}</p><p class="f-muted" data-svsaved>${s.svSaved?.id === r.id ? esc(s.tt(TX.svSaved, { t: s.svSaved.t })) : ''}</p>` :
+    `<p class="f-muted" data-svnotri>${esc(s.tt(TX.svNoTri))}</p>`,
+    // l'abandon dit EN TÊTE du suivi, à la place de « Pas encore volée. » (la maquette ; l'ergonome, 11 déc.) ; le geste « Abandonner »
+    // reste en bas
+    ab = fo.flown || fo.v2FlownAt || !canWrite ? '' : fo.abandoned ? `<p data-svab>${esc(fo.fromV2 ? s.tt(TX.svAbandonedV2) : s.tt(TX.svAbandonedOn, { d: day(fo.abandonedAt) }))} <button type="button" class="f-linkbtn" data-do="svresume">${esc(s.tt(TX.svResume))}</button></p>` :
+    `<p class="f-row"><button type="button" data-do="svabandon">${esc(s.tt(TX.svAbandon))}</button></p>`;
+  return fo.abandoned && ab ? `<div data-suivi>${ab}${lines}${v2st}${v2n}${notes}</div>` :
+    `<div data-suivi>${state}${lines}${v2st}${v2n}${notes}${ab}</div>`;
+}
+
+/** SOG-0897 : les mots des statuts de la V2 (STATUS de shared/mission_registry.js), montrés tels quels, sans correspondance inventée. */
+export const V2_STATUS_TX = {
+  ordered: ['commandée', 'ordered', 'bestellt', 'encargada'],
+  generated: ['générée', 'generated', 'erzeugt', 'generada'],
+  planned: ['planifiée', 'planned', 'geplant', 'planificada'],
+  flown: ['volée', 'flown', 'geflogen', 'volada'],
+  reported: ['CR fait', 'report done', 'Bericht erstellt', 'informe hecho'],
+  cancelled: ['abandonnée', 'dropped', 'verworfen', 'abandonada']
+};
+
+/** SOG-0897 : le suivi d'une ligne du registre, sans colonne neuve : « Volée le … · n vols » (MES vols), « saisi dans la V2 », ou
+ *  « Abandonnée » ; '' sinon. */
+export function regFollowHtml(s, row, h, wide = false) {
+  const { TX, esc, day } = h;
+  const fo = followOf(s, row),
+    sep = wide ? '<br>' : ' · ',
+    txt = fo.flown?.date ? s.tt(TX.flownOn, { d: day(fo.flown.date) }) + (fo.flown.n > 1 ? ` · ${s.tt(TX.svFlights, { n: fo.flown.n })}` : '') :
+    fo.v2FlownAt ? `${s.tt(TX.flownOn, { d: day(fo.v2FlownAt) })} · ${s.tt(TX.svByV2)}` : '';
+  return (txt ? `${sep}<span class="f-muted" data-rflown>${esc(txt)}</span>` : '') + (fo.abandoned ?
+    `${txt ? ' ' : sep}<span class="f-badge" data-kind="warn" data-rabandoned>${esc(s.tt(TX.svAbandoned))}</span>` : '');
 }
