@@ -16197,3 +16197,30 @@ def f432(c):
             what='the level typed: an ordinary write (the pilot\'s)')
     c.check_errors()
 
+
+@case('F431', 'Procedures, an aerodrome of the United Kingdom WITHOUT the UK package (EGGW): « Cartes » in the foot of its side opens the AD 2 '
+      'page of the aerodrome in NATS\'s online AIP, the AIRAC cycle in force (a new tab, noopener); the chart of a procedure is not guessed',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
+      rule='SOG-0662 (a pilot: « fuel / 2 : pas de liens vers les cartes. EGGW. »); AeroDB 7b3f65d0f: chartsUrl for EG.. without any file of '
+      'the aerodrome in the package, the cycle of the calendar (K380); NATS\'s host already in NATS_EAIP_BASE; an invented approach')
+def f431(c):
+    from fixtures.procedures import rec as _prec, file as _pfile, pt as _ppt, PROC_CYCLE as _PCY
+    D = f'{FUEL} [data-proc="dep"]'
+    _route_launcher(c, ['route/compute'])
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': 'EGGW LFML', 'dep': 'EGGW', 'arr': 'LFML', 'manual': True,
+                             'points': [{'id': 'EGGW', 'lat': 51.87, 'lon': -0.37}, {'id': 'LFML', 'lat': 43.4367, 'lon': 5.215}]}
+    app = _prec('EGGW', 'APP', 'I26', ['26'], [_ppt(1, 'XGW26', 51.9, -0.1, {'type': 'at', 'ft': 2500}), _ppt(2, 'RW26', 51.88, -0.35)])
+    c.open('fuel', docs=docs + [[f'proc/{_PCY}/EGGW.json', _pfile('EGGW', [app]), 'reference']])
+    to_step(c, 1)
+    open_foot(c, 'dep')
+    c.until(f"!!document.querySelector('{D} [data-source-slot] a[data-charts]')", timeout=10000,
+            what='« Cartes » of EGGW without the package (red before: none)')
+    a = c.js(f"(a => [a.getAttribute('href'), a.target, a.rel])(document.querySelector('{D} [data-source-slot] a[data-charts]'))")
+    c.ok(re.fullmatch(r'https://www[.]aurora[.]nats[.]co[.]uk/htmlAIP/Publications/\d{4}-\d{2}-\d{2}-AIRAC/html/eAIP/EG-AD-2[.]EGGW-en-GB[.]html',
+                      a[0] or ''), a, 'the AD 2 page of EGGW in NATS\'s online AIP, a dated AIRAC folder')
+    c.eq(a[1:], ['_blank', 'noopener noreferrer'], 'a new tab, noopener', what='target')
+    c.check_errors()
+
