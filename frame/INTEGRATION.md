@@ -467,6 +467,7 @@ Modules ask each other things only through the address (no event between modules
 | `#maps?mission=<id>&map=<file>` | flightlog, links | the map | a mission's map |
 | `#maps?tune=1` | Settings › Administration | the map | the tuning page |
 | `#settings?join=…`, `?config=…`, `?card=…`, `?import=…`, `?offline=…` | invitations, links, the frame | Settings | Settings' own keys |
+| `#flightlog?debrief=<key>` | report, mission tracking (SOG-0921) | flightlog | the debriefing of that flight (the key of « Mes vols »: date, callsign, registration); consumed; an unknown key shows the list (SOG-0894 L2) |
 | `#hello?note=…` | a link (example) | the example module | shows `ctx.consume` |
 
 ### 6.2 The pelican sites (`ctx.aerodb.pelicandromes`, SOG-0521)

@@ -1265,3 +1265,172 @@ def g24(c):
     c.js("() => { location.hash = '#flightlog' }")
     c.until("!!document.querySelector('[data-module=flightlog] .f-tiles')", timeout=10000, what='Mes vols, opened again')
     c.check_errors()
+
+
+# ---------------------------------------------------------------- SOG-0894 L2: the debriefing of a flight (invented flights, files and values)
+_DB_FL = 'cr/reports/2026/2026-11-14_XQZ123.json'
+_DB_FL2 = 'cr/reports/2026/2026-11-20_XQZ124.json'
+
+
+def _db_report(date, mid, measured=None, cs='XQZ123'):
+    """An invented report V3 (times in UTC, timeline.tz 'Z'), with the fuel « Garder ce vol » kept or none."""
+    r = {'metadata': {'date': date, 'missionId': mid}, 'family': 'TRAINING', 'aircraft': [{'callsign': cs, 'type': 'C172', 'registration': 'F-XQZT'}],
+         'timeline': {'tz': 'Z', 'offBlock': '09:12', 'onBlock': '11:05'}, 'navigation': {'dep': 'LFRS', 'arr': 'LFML'}}
+    if measured:
+        r['measured'] = measured
+    return r
+
+
+_DB_MEASURED = {'source': 'fpm', 'flightId': 'f1', 'registration': 'F-XQZT', 'startUtc': '2026-11-14T09:12:00Z', 'endUtc': '2026-11-14T11:05:00Z',
+                'fuelKg': 34.5, 'fuelUnknownMin': 0, 'minutes': 113, 'phases': [], 'cruise': {'rpm': 2300, 'altFt': 6000, 'flowKgH': 19.7}}
+
+# the landing file (the V2 rich format): its times are those of the WORKSTATION (local; the browser of the bench has the host's zone),
+# written from UTC instants
+def _db_csv():
+    from datetime import datetime
+    H = 'Timestamp,Aircraft,Class,Score,Rating,TouchdownFPM,PeakG,FloatSeconds,NoseRateDegSec,Flare,PitchDeg,BankDeg,GroundspeedKts,Source,EstimatedFields'
+
+    def row(iso, fpm, score=80, g=1.3, fl=2.5, nose=3.1, flare='Good flare', gs=64, est=''):
+        loc = datetime.fromisoformat(iso.replace('Z', '+00:00')).astimezone().strftime('%Y-%m-%d %H:%M:%S')
+        return ','.join(str(x) for x in (loc, 'C172', 'GA', score, 'GOOD', -fpm, g, fl, nose, flare, 3, 1, gs, 'CSV+LOG', est))
+    return chr(10).join([H, row('2026-11-01T10:00:00Z', 200), row('2026-11-03T10:00:00Z', 220), row('2026-11-05T10:00:00Z', 240),
+                      row('2026-11-07T10:00:00Z', 260), row('2026-11-09T10:00:00Z', 280),
+                      row('2026-11-14T10:31:00Z', 320, g=1.42, gs=65), row('2026-11-14T10:38:00Z', 260, g=1.36),
+                      row('2026-11-14T10:45:00Z', 230, g=1.33, gs=63), row('2026-11-14T10:52:00Z', 190, g=1.30, gs=63),
+                      row('2026-11-14T10:59:00Z', 150, score=86, g=1.24, fl=3.6, nose=3.4, flare='Good flare but late', gs=62, est='Score')])
+
+
+_DB_W = {'entry': 'Débriefing du vol', 'title': 'Exercice : 4 touchers et un complet',
+         'concl': '4 touchers puis un complet : de 320 à 150 ft/min. Votre médiane sur C172 : 240 ft/min (5 touchers).',
+         'kg': '34,5 kg', 'cruise': '2 300 tr/min · 6 000 ft · 19,7 kg/h', 'flare': 'Bon arrondi, mais tardif',
+         'partial': 'au moins 34,5 kg — mesures de carburant incomplètes : 3 min sans débit connu',
+         'how': 'Touchers et carburant retrouvés par l’heure et l’aéronef.', 'cr': 'Compte rendu XQZ123 du 14/11/2026',
+         'noTouch': 'Atterrissage non retrouvé pour ce vol'}
+_FL = '[data-module=flightlog]'
+
+
+def _db_open_row(c, cs):
+    """Unfolds the row of the flight `cs` in « Mes vols »."""
+    c.until(f"[...document.querySelectorAll('{_FL} .f-list .f-item')].some(b => b.textContent.includes('{cs}'))", timeout=10000, what=f'the row {cs}')
+    c.js(f"() => [...document.querySelectorAll('{_FL} .f-list .f-item')].find(b => b.textContent.includes('{cs}')).click()")
+    c.until(f"!!document.querySelector('{_FL} .fl-detail')", timeout=5000, what='the detail')
+
+
+@case('G26', 'Mes vols, SOG-0894 L2: the debriefing of a flight — the line « Débriefing du vol » in the detail of a flight with measures '
+      '(never without), the touches of the flight found in a landing file chosen by hand (time and aircraft type), « Exercice : 4 touchers '
+      'et un complet », the sentence of progression and the median of the type before the flight, a row unfolds its detail; the fuel the '
+      'report kept, in the one form of fuel_text.js (whole, then « au moins … — mesures … incomplètes … » in the same cell); nothing written; '
+      '#flightlog?debrief=<key> opens it', 'G', tags=('flightlog',), designs=('standard',), screens=True,
+      rule='SOG-0894 L2 (mock-up v6 validated by the user, 11 Dec; Q-0376: the folder by default, the choice by hand stays; the relay: the '
+      'measured never replaces the declared, the debriefing writes nothing in the report); invented reports, landing file and values')
+def g26(c):
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    docs = [[_DB_FL, _db_report('2026-11-14', 'XQZ123', _DB_MEASURED), 'document'],
+            [_DB_FL2, _db_report('2026-11-20', 'XQZ124', dict(_DB_MEASURED, startUtc='2026-11-20T09:12:00Z', endUtc='2026-11-20T11:05:00Z',
+                                                                fuelUnknownMin=3), cs='XQZ124'), 'document'],
+            ['cr/reports/2026/2026-11-21_XQZ125.json', _db_report('2026-11-21', 'XQZ125', cs='XQZ125'), 'document']]
+    c.open('flightlog', docs=docs)
+    view = c.js(f"() => document.querySelector('{_FL} select[data-k=days]').value")
+    if view != '0':
+        c.js(f"() => {{ const s = document.querySelector('{_FL} select[data-k=days]'); s.value = '0'; s.dispatchEvent(new Event('change', {{bubbles: true}})) }}")
+    # a flight without any measure: no entry
+    _db_open_row(c, 'XQZ125')
+    c.eq(c.count(f'{_FL} [data-do=debrief]'), 0, 'a flight without measures: no « Débriefing du vol »', what='no entry')
+    before = {p: json.dumps(c.doc(p), sort_keys=True) for p in (_DB_FL, _DB_FL2)}
+    # the landing file chosen by hand (« Plus »)
+    csv = _db_csv()
+    c.until(f"!!document.querySelector('{_FL} input[data-landfile]')", timeout=5000, what='the landing file chosen by hand, in « Plus » (red before: none)')
+    c.page.set_input_files(f'{_FL} input[data-landfile]', files=[{'name': 'landings.csv', 'mimeType': 'text/csv', 'buffer': csv.encode('utf-8')}])
+    _db_open_row(c, 'XQZ123')
+    c.until(f"!!document.querySelector('{_FL} [data-do=debrief]')", timeout=5000, what='« Débriefing du vol » (red before: no debriefing)')
+    c.eq(norm(c.text(f'{_FL} [data-do=debrief]')), _DB_W['entry'], 'the entry', what='entry')
+    c.tap(f'{_FL} [data-do=debrief]')
+    c.until(f"!!document.querySelector('{_FL} [data-debrief]')", timeout=5000, what='the debriefing')
+    c.eq(norm(c.text(f'{_FL} [data-dbland] h2')), _DB_W['title'], 'the exercise', what='title')
+    c.eq(norm(c.text(f'{_FL} [data-dbconcl]')), norm(_DB_W['concl']), 'the progression, then the median of the type before the flight', what='sentence')
+    rows = c.js(f"() => [...document.querySelectorAll('{_FL} [data-dbtouch]')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())")
+    c.eq(len(rows), 5, 'five touches: the flight\'s, the earlier ones out', what='rows')
+    c.ok('complet' in rows[-1] and '150' in rows[-1], rows, 'the last one is the « complet »')
+    c.tap(f'{_FL} [data-dbtouch="4"] [data-do=dbtouch]')
+    c.until(f"!!document.querySelector('{_FL} .fl-dbopen')", timeout=3000, what='the detail of the touch')
+    c.ok(_DB_W['flare'] in c.text(f'{_FL} .fl-dbopen') and '◇' in c.text(f'{_FL} .fl-dbopen'), c.text(f'{_FL} .fl-dbopen'),
+         'the flare in words, the estimated score marked')
+    c.eq(norm(c.text(f'{_FL} [data-dbkg]')), norm(_DB_W['kg']), 'the fuel the report kept, the one form', what='kg')
+    c.ok(norm(_DB_W['cruise']) in norm(c.text(f'{_FL} [data-dbfuel]')), c.text(f'{_FL} [data-dbfuel]'), 'the cruise line')
+    c.eq(norm(c.text(f'{_FL} [data-debrief] .fl-dblink')), norm(_DB_W['cr']), 'the link to the report', what='report')
+    c.eq(c.js(f"() => document.documentElement.scrollWidth > innerWidth"), False, 'no horizontal scroll at 390', what='width')
+    c.js(f"() => document.querySelector('{_FL} [data-debrief]').scrollIntoView()")
+    c.shot(f'G26_{c.design}_390_{c.lang}_debrief.png')
+    # back to the list
+    c.tap(f'{_FL} [data-do=dbback]')
+    c.until(f"!document.querySelector('{_FL} [data-debrief]') && !!document.querySelector('{_FL} .f-list')", timeout=3000, what='the list again')
+    # the fuel with a part unknown: « au moins » and its line in the same cell
+    _db_open_row(c, 'XQZ124')
+    c.tap(f'{_FL} [data-do=debrief]')
+    c.until(f"!!document.querySelector('{_FL} [data-dbkg]')", timeout=5000, what='the second debriefing')
+    c.eq(norm(c.text(f'{_FL} [data-dbkg]')), norm(_DB_W['partial']), 'a partial fuel: « au moins », the gap in the same cell', what='partial')
+    c.ok(_DB_W['noTouch'] in c.text(f'{_FL} [data-dbland]'), c.text(f'{_FL} [data-dbland]'), 'no touch at that time: said')
+    c.shot(f'G26_{c.design}_390_{c.lang}_partial.png')
+    # nothing written in the reports
+    c.wait(500)
+    c.eq({p: json.dumps(c.doc(p), sort_keys=True) for p in (_DB_FL, _DB_FL2)}, before, 'the debriefing writes nothing in the reports', what='writes')
+    # the address of the report's link (SOG-0921): #flightlog?debrief=<key>
+    key = '2026-11-20|XQZ124|FXQZT'
+    c.js(f"() => {{ location.hash = '#fuel' }}")
+    c.until("!!document.querySelector('[data-module=fuel]')", timeout=8000, what='another screen')
+    c.js(f"() => {{ location.hash = '#flightlog?debrief=' + encodeURIComponent({json.dumps(key)}) }}")
+    c.until(f"!!document.querySelector('{_FL} [data-debrief]')", timeout=8000, what='the debriefing opened by the address')
+    c.ok('debrief=' not in c.js("() => location.hash"), c.js("() => location.hash"), 'the request consumed')
+    c.check_errors()
+
+
+def _db_launcher(c, files, texts):
+    """A FAKE launcher (never a real one) with the job stats/landings only: `status` lists `files`, `read` gives texts[name]."""
+    import urllib.parse
+    from cases.fuel import _LAUNCHER_STATUS
+    st = {'posts': []}
+
+    def handler(route):
+        req = route.request
+        u = urllib.parse.urlparse(req.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = _LAUNCHER_STATUS
+        elif u.path.endswith('/__setup/regen/verbs'):
+            body = {'verbs': ['stats/landings']}
+        elif u.path.endswith('/__setup/regen/job') and req.method == 'POST':
+            st['posts'].append(json.loads(req.post_data or '{}'))
+            body = {'job': 'j' + str(len(st['posts']))}
+        elif u.path.endswith('/__setup/regen/job'):
+            i = urllib.parse.parse_qs(u.query).get('id', [''])[0]
+            n = int(i[1:]) if i[:1] == 'j' and i[1:].isdigit() else len(st['posts'])
+            a = (st['posts'][n - 1].get('args') or {}) if 1 <= n <= len(st['posts']) else {}
+            res = {'ok': True, 'set': False, 'exists': True, 'label': 'X-Plane 12 › Output', 'from': 'xplane',
+                   'files': [{'name': k, 'size': len(texts.get(k, '')), 'mtime': 1700000000 + j} for j, k in enumerate(files)]} \
+                if a.get('action') == 'status' else \
+                ({'ok': True, 'name': a.get('name'), 'size': len(texts[a['name']]), '_text': texts[a['name']]} if a.get('name') in texts
+                 else {'ok': False, 'reason': 'no-file'})
+            body = {'id': i or 'j1', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    return st
+
+
+@case('G27', 'Mes vols, SOG-0894 L2: the landing files of the workstation\'s folder, read by the launcher (job stats/landings: status, then '
+      'read of each file) — the debriefing of a flight finds its touches without any file chosen by hand; a file the launcher cannot read '
+      'leaves the others', 'G', tags=('flightlog',), designs=('standard',), screens=False,
+      rule='SOG-0894 L2 (Q-0376: the folder of the workstation by default, read by the launcher); AeroDB\'s job stats/landings (its shape, '
+      '11 Dec); a fake launcher, invented files and values')
+def g27(c):
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    st = _db_launcher(c, ['landings.csv', 'gone.csv'], {'landings.csv': _db_csv()})
+    c.open('flightlog', docs=[[_DB_FL, _db_report('2026-11-14', 'XQZ123'), 'document']])
+    c.js(f"() => {{ const s = document.querySelector('{_FL} select[data-k=days]'); s.value = '0'; s.dispatchEvent(new Event('change', {{bubbles: true}})) }}")
+    _db_open_row(c, 'XQZ123')
+    c.until(f"!!document.querySelector('{_FL} [data-do=debrief]')", timeout=8000, what='« Débriefing du vol » from the folder (red before: no read)')
+    acts = [(p.get('verb'), (p.get('args') or {}).get('action'), (p.get('args') or {}).get('name')) for p in st['posts']]
+    c.ok(('landings', 'status', None) in acts and ('landings', 'read', 'landings.csv') in acts, acts, 'status, then read of each file')
+    c.tap(f'{_FL} [data-do=debrief]')
+    c.until(f"!!document.querySelector('{_FL} [data-dbconcl]')", timeout=5000, what='the debriefing')
+    c.eq(norm(c.text(f'{_FL} [data-dbconcl]')), norm(_DB_W['concl']), 'the touches found in the folder\'s file', what='sentence')
+    c.check_errors()

@@ -61,6 +61,32 @@ for this pilot (V2 `defa_log.js` record fields). The website module writes it wh
   text ×4 with the time in UTC, the address of the report and the `handoff` the "Write the report" action would hand to
   report (same function); rewritten only when the lines change. The former `pending.json` is no longer written.
 
+## 4 bis. The debriefing of a flight (SOG-0894 L2)
+
+- **Entry**: « Débriefing du vol » in the unfolded detail of a flight, drawn only when the flight has measures — a touch found in the
+  landing files, or the fuel its report kept (`measured`, « Garder ce vol » of report). Never drawn without (no empty screen).
+- **Address**: `#flightlog?debrief=<key>` (the key of the row: date, callsign, registration) opens it directly; consumed. The links
+  of the report and of mission tracking (SOG-0921) use it.
+- **The screen** (`debrief.js`, mock-up v6 validated by the user on 11 Dec 2026): « ← Mes vols » (back to the list); the flight
+  (callsign · route, date · window in UTC, type and registration); one sentence (an exercise: « 4 touchers puis un complet : de 320
+  à 150 ft/min. », a single touch: « Toucher à 180 ft/min. », then the comparison to the median of the type BEFORE the flight when
+  4 touches at least: « Votre médiane sur C172 : 240 ft/min (23 touchers). »); the block « Exercice : N touchers et un complet »
+  (a curve of the rates, one row per touch — time, ft/min, G, ground speed, the slope as a proposal — the last one « complet », a
+  row unfolds its detail: float, flare in words, nose rotation, score, ◇ for what the source says estimated) or « Atterrissage »; the
+  block « Carburant » (« Brûlé » in the one form of `modules/stats/fuel_text.js`, the gap in the same cell; « Croisière » rpm ·
+  altitude · flow); « Touchers et carburant retrouvés par l’heure et l’aéronef. »; the link to the report. A missing half says it
+  (« Atterrissage non retrouvé pour ce vol : … », « Carburant mesuré non retrouvé : … »).
+- **The window of the flight**: the times of the measured fuel when the report has them, else the UTC time of the row and its block
+  (3 h without a block); the touches of the same type from 5 min before to 15 min after (`touchesOf`).
+- **Landing files** (Q-0376, the user: « les deux »): the five most recent `.csv` of the workstation's folder, read by the launcher
+  (job `stats/landings` of AeroDB: `status`, then `read` of each), and a file chosen by hand in « Plus » (« Fichier
+  d’atterrissages… »); both read by `parseLandings` (bounded, an untrusted input), kept for the visit only, never written nor sent.
+- **Guards**: the debriefing writes nothing (not in the report, not elsewhere); the measured never replaces the declared — it is said
+  beside it, never carried into the report's fields.
+- **Not yet**: the link « Phases et carburant du vol » (until the SOG-0869 view is on v3); the sheet's flow « (fiche : 19,5 kg/h) »
+  (no shared reader of a sheet's cruise flow outside Fuel yet); the line « Débriefing de ce vol » at the end of a sent report and
+  from mission tracking (SOG-0921: the report's address first).
+
 ## 5. Hand-over to report
 
 `pilot/handoff.json` (cache policy), then the address `#report`:

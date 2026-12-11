@@ -143,3 +143,13 @@ Memory of the V3 flightlog module: every choice, dated, with its reason. Chat hi
 - No flightlog session is alive; the relay gave the writing of `modules/flightlog` to Features SOG (11 Dec) for the « Analyses »:
   the debriefing of a flight opened from « Mes vols » (SOG-0894 L2, the ergonomist's mock-up v4) and the line « Activité » at the head
   of « Mes vols » (L3). The calculations stay in `modules/stats` (L1: `landings.js`).
+- **11 Dec 2026 — the debriefing of a flight** (SOG-0894 L2; mock-up v6 validated by the user; cases G26, G27): a view of « Mes vols »,
+  not a module of its own, reached from the detail of a flight with measures and by `#flightlog?debrief=<key>`. Its back button is in
+  the body (« ← Mes vols »): the frame's header arrow goes between modules only (frame/app.js `originOf`), a view inside a module has
+  none — to ask V3 Frame if the header arrow is wanted there too. Times in UTC (the rule of the Pilot app), dates in the language
+  (« 14/11/2026 »). The landing files: Q-0376 « les deux » — the launcher's `stats/landings` (AeroDB, its shape of 11 Dec; without
+  it, nothing is said and the choice by hand stays) and a file chosen in « Plus »; the five most recent files of the folder (the
+  plugin's file is cumulative; a debriefing of an older flight may need the file chosen by hand). The fuel is the report's
+  `measured` only (bounded by `model.js measuredOf`): no journal is read here — the report keeps the flight's figures, the debriefing
+  says them. Not drawn: « Phases et carburant du vol » (SOG-0869 not on v3), « (fiche : … kg/h) » (no reader of a sheet's flow outside
+  Fuel). Red before: no entry, no file input, no read of the folder.
