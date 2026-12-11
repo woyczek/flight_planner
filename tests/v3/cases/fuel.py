@@ -16162,3 +16162,38 @@ def f429(c):
     pending = c.js("() => [...document.querySelectorAll('#fNotes .f-note')].filter(n => n.textContent.includes('En attente')).length")
     c.eq([left, pending], [[], 0], 'back on the screen: no line still says « partira », and no pending note stays once the request has left or was dropped', what='back')
     c.check_errors()
+
+
+# SOG-0282: every put of the frame's data adapters, with its options, held by the case (window.__f432)
+_F432_SPY = """(() => { window.__f432 = []; let real; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => {
+    real = v && Object.assign(Object.create(Object.getPrototypeOf(v)), v, { adapter: (...a) => { const ad = v.adapter(...a);
+      if (!ad || typeof ad.put !== 'function') return ad;
+      const put = ad.put;
+      ad.put = (path, value, opts) => { window.__f432.push({ path: String(path), recalc: !!(opts && opts.recalc === true) }); return put.call(ad, path, value, opts) };
+      return ad } }) } }) })()"""
+
+
+@case('F432', 'Fuel, SOG-0282: opening a flight without any gesture writes only RECALCULATIONS (the profile, the winds, the route read '
+      'again… : `put(…, { recalc: true })`, never « à envoyer » by the frame\'s rule); a gesture of the pilot (the level typed) writes an '
+      'ordinary write', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-0282 (the ergonomist, way A: a write of recalculation is marked and does not make the flight « modifié sur cet appareil »; '
+      'V3 Frame, 11 Dec: the form put(path, value, { recalc: true }), its rule D1); the flight of lib.FLIGHT')
+def f432(c):
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    c.page.add_init_script(_F432_SPY)
+    c.open('fuel', docs=flight_docs())
+    wait_quote(c)
+    c.wait(4000)  # the profile at about 0.4 s, the winds at about 2 s, the route read again (the survey of 12 Nov)
+    cf = 'pilot/ABC/current_flight.json'
+    opened = [x for x in c.js('window.__f432') if x['path'] == cf]
+    c.ok(len(opened) > 0, opened, 'the opening writes the flight (the profile, the winds…): measured')
+    c.eq([x['recalc'] for x in opened], [True] * len(opened), 'without a gesture, every write is a recalculation (red before: unmarked)',
+         what='opening')
+    # a gesture: the level typed by the pilot
+    n = len(c.js('window.__f432'))
+    c.page.fill(f'{FUEL} input[data-k="fl"]', '290')
+    c.page.keyboard.press('Tab')
+    c.until(f"window.__f432.slice({n}).some(x => x.path === '{cf}' && !x.recalc)", timeout=8000,
+            what='the level typed: an ordinary write (the pilot\'s)')
+    c.check_errors()
+

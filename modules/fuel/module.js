@@ -2161,7 +2161,28 @@ async function writeFlight(s) {
     return;
   }
   s.writing = s.flight.updated_at;
-  await s.ctx.data.put(path, out);
+  // SOG-0282 (l'ergonome, voie A ; la forme de V3 Frame, 11/12) : sans geste du pilote depuis l'écriture précédente, l'écriture est un
+  // RECALCUL (profil, vents, route relue, niveau « Auto »…) — écrite et lue comme avant, jamais « à envoyer » ni la puce (règle D1 du
+  // cadre) ; un geste en attente garde la main
+  const byPilot = s.pilotEdit === true;
+  s.pilotEdit = false;
+  if (byPilot) await s.ctx.data.put(path, out);
+  else await s.ctx.data.put(path, out, {
+    recalc: true
+  });
+}
+/** SOG-0282 : les actions qui ne changent pas le vol (voir, copier, ouvrir, déplier) ; tout autre bouton d'action touché est un geste. */
+const VIEW_DO = new Set(['showmap', 'onmap', 'wx', 'rtimecopy', 'fplcopy', 'fplivao', 'fplvatsim', 'fms', 'holdopen', 'procfold', 'mpane',
+  'mclose', 'rreview', 'rclose', 'acopen', 'rwyprob', 'natread', 'natreread', 'groundretry', 'procfetch', 'proclnm', 'procukpkg'
+]);
+/** SOG-0282 : un geste du pilote dans l'écran (un évènement de confiance : jamais un évènement que la page envoie elle-même). */
+function pilotGesture(e) {
+  if (!S || !e?.isTrusted) return;
+  if (e.type === 'click') {
+    const b = e.target?.closest?.('[data-do]');
+    if (!b || VIEW_DO.has(b.dataset.do)) return;
+  }
+  S.pilotEdit = true;
 }
 // ---------------------------------------------------------------- réglages d'affichage de l'appareil (SOG-0279 (3))
 /** Les réglages d'affichage : un réglage de l'APPAREIL (cache/fuel/display.json, jamais envoyé), plus dans pilot/<tri>/fuel.json (contrat
@@ -2999,7 +3020,8 @@ function renderPlanBody() {
     <div class="f-card fu-hide" data-progcard><h2>${esc(tt(TX.progTitle))}</h2><div data-prog></div><p class="f-muted">${esc(tt(TX.progHint))}</p></div>
     <div class="f-card" data-block="fms"><h2>${esc(tt(TX.fmsTitle))}</h2><p class="f-muted">${esc(tt(TX.fmsHint))}</p><div class="f-row">${[['xp11', TX.fmsXp11], ['xp10', TX.fmsXp10], ['pln', TX.fmsPln]].map(([k, t]) => `<button type="button" data-do="fms" data-fms="${k}" disabled>${esc(tt(t))}</button>`).join('')}</div></div>`, true)}
   <div class="f-bar fu-result" data-block="result"><div class="fu-inst" data-inst hidden></div><div data-res aria-live="polite"></div></div>`;
-  S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), onPlanInput(e)); // SOG-0750 : un geste n'attend jamais
+  S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), pilotGesture(e), onPlanInput(
+    e)); // SOG-0750 : un geste n'attend jamais
   S.body.onkeydown = e => {
     if (e.isTrusted) S.batch?.end();
     if (S.AD.onKey(e) || S.RC.onKey(e)) return; // liste de terrains ou de route ouverte : ↑ ↓ Entrée Échap sont à elle
@@ -3015,7 +3037,7 @@ function renderPlanBody() {
   renderPts();
   rhumbWarn(S.flight.route); // Q-0019 : la ligne des directs trop longs au compas, dès le dessin
   renderRinfo();
-  S.body.onclick = e => (e.isTrusted && S.batch?.end(), S.AD.onClick(e) || S.RC.onClick(e) || onPlanClick(e));
+  S.body.onclick = e => (e.isTrusted && S.batch?.end(), pilotGesture(e), S.AD.onClick(e) || S.RC.onClick(e) || onPlanClick(e));
   S.AD.paint();
   S.P.reset(); // le corps est neuf : refresh dessine la carte des procédures
   refresh();
@@ -9744,6 +9766,8 @@ export async function mount(el, ctx) {
   // la puce ouvert une fois le vol courant connu, pour un vol qui nomme une mission ; le pas affiché ne change pas
   S.paneAsked = asked === 'mission';
   S.newAsked = q.new === '1'; // #fuel?new=1 : « Nouveau vol » demandé par l'adresse (sa question comprise)
+  // SOG-0282 : une adresse qui demande un changement (mission, nouveau vol, itinéraire ou dégagement choisi ailleurs) est un geste du pilote
+  S.pilotEdit = !!(S.missionAsked || S.newAsked || q.ralt || q.altn);
   S.raltAsked = q.ralt ?? ''; // #fuel?ralt=<index> : un itinéraire choisi sur la Carte seule (INTEGRATION § 3 bis)
   S.altnAsked = /^[A-Z]{4}$/i.test(String(q.altn || '')) ? String(q.altn).toUpperCase() : ''; // SOG-0398 : #fuel?altn=<ICAO> (§ 3 ter)
   if (S.focus === 'arr') S.P.focus('arr'); // la première liste de l'arrivée prend le focus dès qu'elle est dessinée
@@ -9811,7 +9835,7 @@ export async function mount(el, ctx) {
   ctx.helpAnchor?.(() => S?.view === 'sheets' ? 'fuel-sheets' : S?.body?.querySelector('.fu-steps')?.offsetParent ? `fuel-step-${S.step + 1}` :
     'fuel-quote');
   el.querySelector('.f-tabs').onclick = e => e.target.dataset.view && show(e.target.dataset.view);
-  el.querySelector('[data-do="newflight"]').onclick = () => newFlight();
+  el.querySelector('[data-do="newflight"]').onclick = e => (pilotGesture(e), newFlight());
   // la puce de la mission et son volet (SOG-0193 L2) : hors du corps, comme « Nouveau vol »
   el.querySelector('[data-mchip]').onclick = e => e.target.closest('[data-do="mpane"]') && mPaneToggle();
   el.querySelector('[data-mpane]').onclick = e => e.target.closest('[data-do="mclose"]') && mPaneClose();
