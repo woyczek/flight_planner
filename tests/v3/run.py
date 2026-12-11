@@ -634,6 +634,7 @@ def main():
     dur = time.time() - t0
     tracked = replay if replay is not None else failures_of(results)       # a replay carries the failures it replays
     write_reports(results, n, header, args, dur, touched, tracked, prev_date)
+    HL.note(cases=len(results))      # the counter of the heavy jobs (heavy_lock.py): how many cases this pass played
     print(f"\n{len(results)} case(s): pass {n['pass']}, fail {n['fail']}, known {n['known']}, skip {n['skip']}" + (f", error {n['error']}" if n['error'] else '')
           + f" in {round(dur)} s  (tests/v3/report.md, report.json)")
     return 1 if (n['fail'] or n['error']) else 0

@@ -2038,7 +2038,7 @@ def i27(c):
         c.eq(HL.take('later', wait=False, say=said.append), True, 'the same empty file a minute later is unreadable for good: freed and taken', what='old empty lock')
         HL.drop()
         # the command line: the command runs with the lock held and its exit code comes back; held by a live job, it gives up at its --timeout
-        env = {**os.environ, 'TMP': str(tmp), 'TEMP': str(tmp), 'TMPDIR': str(tmp)}
+        env = {**os.environ, 'TMP': str(tmp), 'TEMP': str(tmp), 'TMPDIR': str(tmp), 'SOG_HEAVY_JOURNAL': str(tmp / 'journal.jsonl')}      # the counter writes in the temporary folder of the case, not in the journal of the computer
         tool = str(c.root / 'tests' / 'v3' / 'heavy_lock.py')
         out = sp.run([sys.executable, tool, '--label', 'tool case', '--', sys.executable, '-c', 'import sys;sys.stdout.write(open(sys.argv[1]).read())', str(tmp / 'sog-heavy.lock')],
                      capture_output=True, text=True, env=env)
@@ -6019,3 +6019,58 @@ def i93(c):
             led2.write_text(json.dumps({'kind': 'slot', 'slot': 'test', 'at': (now - datetime.timedelta(hours=1)).isoformat(timespec='seconds'), 'until': (now + datetime.timedelta(hours=1)).isoformat(timespec='seconds'),
                                         'head': 'x', 'urgent': False, 'words': '', 'cwd': '.'}) + '\n', encoding='utf-8')
             c.eq(run_hook(f'refs/heads/x {local} refs/heads/v3 {remote}\n', {'SOG_TRAIN_LEDGER': str(led2)}).returncode, 0, 'and with a departure in course, it lets the push through', what='hook with a departure')
+
+
+@case('I94', 'Counter of the heavy jobs (SOG-0922 follow-up): every heavy job writes ONE line at its end — who (the worktree), where (the head), how many cases it played, how long it held the lock and waited — in organisation/heavy_journal.jsonl of the main checkout, never under data/; a failing journal never stops a job; run.py says how many cases a pass played',
+      'I', static=True, rule='the ergonomist, 11 Dec 2026: « le compteur qui nous manque pour parler de faits sur le coût des essais ». Red before: no journal')
+def i94(c):
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    import importlib
+    HL = importlib.import_module('heavy_lock')
+    old = os.environ.pop('SOG_HEAVY_JOURNAL', None)
+    try:
+        default = HL.journal_path()
+    finally:
+        if old is not None:
+            os.environ['SOG_HEAVY_JOURNAL'] = old
+    c.ok(default.name == 'heavy_journal.jsonl' and c.root.resolve() not in default.resolve().parents and 'data' not in [x.lower() for x in default.resolve().parts], str(default),
+         'the journal is heavy_journal.jsonl, outside the worktree and never under a data folder')
+    with tempfile.TemporaryDirectory() as td:
+        j, lock = Path(td) / 'journal.jsonl', Path(td) / 'heavy.lock'
+        os.environ['SOG_HEAVY_JOURNAL'] = str(j)
+        try:
+            os.environ['SOG_SESSION'] = 'trial session'
+            c.ok(HL.take('a pass of trials', True, lock), '', 'the lock is taken')
+            HL.note(cases=7)
+            HL.drop(lock)
+            HL.drop(lock)                                      # the job and the exit handler both drop: ONE line
+            rows = [json.loads(l) for l in j.read_text(encoding='utf-8').splitlines()]
+            c.eq(len(rows), 1, 'one line for one heavy job (a second drop writes nothing)', what='one line')
+            r = rows[0]
+            c.eq((r['who'], r['session'], r['label'], r['cases'], r['cwd']), (c.root.name, 'trial session', 'a pass of trials', 7, str(c.root)), 'it says who (the worktree, and the session when it names itself), what for, and how many cases it played', what='who and cases')
+            c.ok(isinstance(r['secs'], int) and r['secs'] >= 0 and isinstance(r['waited'], int) and r['waited'] >= 0 and re.fullmatch(r'[0-9a-f]{7,12}', r['head'] or '') is not None and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d', r['at']) is not None,
+                 str(r), 'it says where (the head), when, how long the job held the lock and how long it waited')
+            c.ok(not lock.exists(), '', 'and the lock is freed as before')
+            with HL.heavy('a capture', path=lock):             # no cases to tell: a capture, a diagnostic
+                pass
+            rows = [json.loads(l) for l in j.read_text(encoding='utf-8').splitlines()]
+            c.eq((len(rows), rows[1]['label'], rows[1]['cases']), (2, 'a capture', None), 'a capture of a mock-up writes its line too, with no number of cases (null, not zero)', what='capture')
+            # never under data/, never a failure
+            bad = Path(td) / 'data' / 'journal.jsonl'
+            os.environ['SOG_HEAVY_JOURNAL'] = str(bad)
+            c.ok(HL.take('x', True, lock), '', 'the lock is taken (journal under data/)')
+            HL.drop(lock)
+            c.ok(not bad.exists() and not bad.parent.exists(), str(bad), 'a journal that would be under a `data` folder is never written, nothing created')
+            os.environ['SOG_HEAVY_JOURNAL'] = str(Path(td))     # a folder: the write fails
+            c.ok(HL.take('y', True, lock), '', 'the lock is taken (journal that cannot be written)')
+            HL.drop(lock)
+            c.ok(not lock.exists(), '', 'a journal that cannot be written does not stop the job: the lock is freed, no error')
+        finally:
+            os.environ.pop('SOG_SESSION', None)
+            if old is not None:
+                os.environ['SOG_HEAVY_JOURNAL'] = old
+            else:
+                os.environ.pop('SOG_HEAVY_JOURNAL', None)
+    src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8')
+    c.ok(re.search(r'write_reports\(results.*\n\s+HL\.note\(cases=len\(results\)\)', src) is not None, '', 'run.py says how many cases a pass played (HL.note) when its reports are written')
