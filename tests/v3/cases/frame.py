@@ -1633,7 +1633,32 @@ def a560(c):
     c.eq(sorted(set(relayed)), sorted(set(want + only)), 'the mark is on the hosts the relay calls, and only on them', what='marked hosts')
     c.ok(mark in norm(c.text('[data-host="https://api.ivao.aero"]')), c.text('[data-host="https://api.ivao.aero"]'), 'the mark says « passe par le lanceur » in the language of the run')
     c.ok('data-relayed' not in c.js("document.querySelector('[data-host=\"https://tile.openstreetmap.org\"]').innerHTML"), '', 'a host the page calls itself has no mark')
-    c.eq(norm(c.text('[data-hosts-group="fixed"] h4')), norm(tx('frame/settings/launcher.js', 'fixed', c.lang, after='hostsGroups')), 'the group title in the language of the run', what='title')
+    # SOG-0121, the ergonomist's four touch-ups (11 Dec 2026): one fold per origin with its count, closed but « Ajoutés par vous »; one tight line per host, no « https:// »
+    # (the introduction says « Tous en https. »); nothing leaves the card; a module is named by its screen name, not its identifier
+    title = norm(tx('frame/settings/launcher.js', 'fixed', c.lang, after='hostsGroups'))
+    summ = c.js("[...document.querySelectorAll('[data-hosts-group]')].map(s => [s.dataset.hostsGroup, s.dataset.module || '', !!s.querySelector('details'), !!s.querySelector('details[open]'), (s.querySelector('summary') || s).textContent.trim()])")
+    c.eq(norm(summ[0][4]).split(' · ')[0], title, 'the fold of the code carries the group title in the language of the run', what='title')
+    c.eq([g[0] for g in summ if g[3]], ['user'], 'every fold is closed by default, but « Ajoutés par vous »', what='open folds')
+    wrong = []
+    for g in summ:
+        if g[2]:
+            m = re.search(r' · (\d+) (\S+)$', norm(g[4]))
+            forms = {'fr': ('hôte', 'hôtes'), 'en': ('host', 'hosts'), 'de': ('Host', 'Hosts'), 'es': ('host', 'hosts')}[c.lang]
+            n = len(by[g[0] + ':' + g[1]])
+            if not m or '(s)' in g[4] or int(m.group(1)) != n or m.group(2) != forms[0 if (n < 2 if c.lang == 'fr' else n == 1) else 1]:
+                wrong.append(g[0] + ':' + g[4])
+    c.eq(wrong, [], 'each fold says its count (« Code de la suite · 23 hôtes ») : the number of the hosts it holds, the noun agreed, never « (s) »', what='counts')
+    empty = [g[4] for g in summ if not g[2]]
+    c.ok(all(norm(x).endswith(' · ' + norm(tx('frame/settings/launcher.js', 'hostsNone', c.lang))) for x in empty), empty, 'an empty origin says « · aucun » (no fold to open)')
+    names = {g[1]: g[4].split(' › ', 1)[-1].split(' · ')[0] for g in summ if g[0] == 'modules'}
+    c.eq([m for m in ('atmosphere', 'maps') if m in names and norm(names[m]).lower() == m], [], 'a module is named by its screen name (its tab), never by its identifier', what='module names')
+    c.js("document.querySelectorAll('[data-hosts] details').forEach(d => { d.open = true })")
+    c.ok('://' not in c.text('[data-card="hosts"]'), '', 'no « https:// » on a line: the introduction says they are all https')
+    c.eq(c.js("[...document.querySelectorAll('[data-host]')].filter(li => /^https:/.test(li.querySelector('code').textContent)).length"), 0, 'a host line starts at the host name', what='scheme')
+    box = c.js("(() => { const k = document.querySelector('[data-card=\"hosts\"]').getBoundingClientRect(); return [...document.querySelectorAll('[data-card=\"hosts\"] *')].filter(e => e.getBoundingClientRect().right > k.right + 1).map(e => e.tagName + ':' + (e.textContent || '').slice(0, 30)) })()")
+    c.eq(box, [], 'nothing leaves the card at any width: a long host wraps', what='overflow')
+    tall = c.js("Math.max(...[...document.querySelectorAll('[data-host]')].map(li => li.getBoundingClientRect().height))")
+    c.ok(tall < 70, tall, 'a host is one tight line (two at most when its name is long), not a 44 px touch row')
     c.eq(c.count('[data-card="hosts"] input, [data-card="hosts"] button, [data-card="hosts"] textarea'), 0, 'nothing to type or press: read only', what='controls')
     c.eq(asked, ['GET'], 'one read of the launcher\'s list, no write', what='requests')
     # an older launcher (no modules / pages / relay keys): the lists it has are drawn, nothing broken

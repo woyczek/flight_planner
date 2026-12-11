@@ -434,11 +434,13 @@
     ],
     // volet « Hôtes que la page peut contacter » (SOG-0121) : lecture seule des tables du lanceur (GET /__setup/sites), aucune table de plus
     hostsHint: [
-      'Lecture seule : les sites que les pages de la suite ont le droit d’appeler, rangés selon leur origine (le code, la configuration, chaque module, vous). Les sites ajoutés sur ce poste se retirent dans Maintenance.',
-      'Read only: the websites the suite’s pages are allowed to call, sorted by where they come from (the code, the configuration, each module, you). The websites added on this computer are removed in Maintenance.',
-      'Nur lesbar: die Websites, die die Seiten der Suite aufrufen dürfen, nach Herkunft geordnet (der Code, die Konfiguration, jedes Modul, Sie). Auf diesem Rechner hinzugefügte Websites werden in der Wartung entfernt.',
-      'Solo lectura: los sitios que las páginas de la suite pueden llamar, ordenados por su origen (el código, la configuración, cada módulo, usted). Los sitios añadidos en este equipo se quitan en Mantenimiento.'
+      'Lecture seule : les sites que les pages de la suite ont le droit d’appeler, rangés selon leur origine (le code, la configuration, chaque module, vous). Tous en https. Les sites ajoutés sur ce poste se retirent dans Maintenance.',
+      'Read only: the websites the suite’s pages are allowed to call, sorted by where they come from (the code, the configuration, each module, you). All over https. The websites added on this computer are removed in Maintenance.',
+      'Nur lesbar: die Websites, die die Seiten der Suite aufrufen dürfen, nach Herkunft geordnet (der Code, die Konfiguration, jedes Modul, Sie). Alle über https. Auf diesem Rechner hinzugefügte Websites werden in der Wartung entfernt.',
+      'Solo lectura: los sitios que las páginas de la suite pueden llamar, ordenados por su origen (el código, la configuración, cada módulo, usted). Todos por https. Los sitios añadidos en este equipo se quitan en Mantenimiento.'
     ],
+    // le compte d'un pli (« Code de la suite · 23 hôtes ») : accordé par le nombre (frame/lib/plural.js)
+    hostsCount: ['{n} hôte(s)', '{n} host(s)', '{n} Host(s)', '{n} host(s)'],
     hostsGroups: {
       fixed: ['Code de la suite', 'Suite code', 'Code der Suite', 'Código de la suite'],
       config: ['Configuration de la suite', 'Suite configuration', 'Konfiguration der Suite', 'Configuración de la suite'],
@@ -689,17 +691,28 @@
       box.innerHTML = `<p class="f-msg" data-kind="err">${esc(t(T.hostsFail))}</p>`;
       return;
     }
-    const relayed = new Set((Array.isArray(v.relay) ? v.relay : []).filter(h => typeof h === 'string'));
+    const relayed = new Set((Array.isArray(v.relay) ? v.relay : []).filter(h => typeof h === 'string')),
+      name = id => {
+        // le nom d'écran du module, dit par le cadre : ses écrans (FrameJobsView.SCREEN : Carte, Données, Missions…), la Météo est l'ensemble « weather » ; à défaut l'application affichée, puis l'identifiant
+        const J = window.FrameJobsView,
+          row = J?.SCREEN?.[id] || (id === 'atmosphere' ? J?.SETS?.weather : null) || (window.SogFrame?.APP?.modules || []).find(m => m
+            .id === id)?.label;
+        return row ? t(row) : id;
+      };
+    // un pli par origine, fermé, avec son compte ; seul « Ajoutés par vous » s'ouvre d'emblée (le reste vient du code, de la configuration ou des modules)
     box.innerHTML = hostGroups(v).map(g => {
-      const title = g.module ? `${t(T.hostsGroups.modules)} › ${g.module}` : g.page ? `${t(T.hostsGroups.pages)} › ${g.page}` : t(T.hostsGroups[g.id]),
+      const title = g.module ? `${t(T.hostsGroups.modules)} › ${name(g.module)}` : g.page ? `${t(T.hostsGroups.pages)} › ${g.page}` : t(T.hostsGroups[g.id]),
         rows = g.hosts.map(o => {
           let h = o;
           try {
             h = new URL(o).hostname;
           } catch {}
-          return `<li data-host="${esc(o)}"><code>${esc(o)}</code>${g.id === 'relay' || relayed.has(h) ? ` <span class="f-muted" data-relayed>(${esc(t(T.hostsRelay))})</span>` : ''}</li>`;
+          // une ligne par hôte, sans « https:// » (la phrase de l'introduction le dit) ; un hôte long passe à la ligne ; la mention du lanceur à droite
+          return `<li data-host="${esc(o)}" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 10px;padding:2px 0;border-bottom:1px solid var(--sog-border)"><code style="min-width:0;overflow-wrap:anywhere">${esc(o.replace(/^https:\/\//, ''))}</code>${g.id === 'relay' || relayed.has(h) ? `<span class="f-muted" data-relayed style="flex:none;font-size:.85em">${esc(t(T.hostsRelay))}</span>` : ''}</li>`;
         }).join('');
-      return `<section data-hosts-group="${esc(g.id)}"${g.module ? ` data-module="${esc(g.module)}"` : ''}><h4>${esc(title)}</h4>${rows ? `<ul class="f-list">${rows}</ul>` : `<p class="f-muted">${esc(t(T.hostsNone))}</p>`}</section>`;
+      const attrs = `data-hosts-group="${esc(g.id)}"${g.module ? ` data-module="${esc(g.module)}"` : ''}`;
+      if (!rows) return `<section ${attrs}><p class="f-muted" style="margin:6px 0">${esc(title)} · ${esc(t(T.hostsNone))}</p></section>`;
+      return `<section ${attrs}><details${g.id === 'user' ? ' open' : ''}><summary style="padding:6px 0">${esc(title)} · ${esc(t(T.hostsCount, { n: g.hosts.length }))}</summary><ul style="list-style:none;margin:0 0 8px;padding:0">${rows}</ul></details></section>`;
     }).join('');
   }
   /** Volet « Mise à jour de la suite » de la carte Administration (A3) : le canal, « Vérifier » (le plan), « Mettre à jour ». */
