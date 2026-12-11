@@ -5210,7 +5210,7 @@ def k89(c):
     c.eq([ch[k] for k in ('NWWM', 'NLWW')], [page('PAC-N', '2026-10-29', 'NWWM'), page('PAC-N', '2026-10-29', 'NLWW')], 'PAC-N (NWWM Nouméa-Magenta, NLWW Wallis): the aerodrome page of the region', what='PAC-N')
     c.eq([ch[k] for k in ('FMEE', 'FMCZ')], [page('RUN', '2026-10-01', 'FMEE'), page('RUN', '2026-10-01', 'FMCZ')], 'RUN (FMEE, FMCZ): its own folder date, 2026-10-01 (not the calendar cycle)', what='RUN')
     c.eq([ch[k] for k in ('TFFF', 'LFVP')], [page('CAR-SAM-NAM', '2026-10-01', 'TFFF'), page('CAR-SAM-NAM', '2026-10-01', 'LFVP')], 'CAR-SAM-NAM (TFFF, LFVP of Saint-Pierre-et-Miquelon): its own folder date', what='CSN')
-    c.eq((ch['LFPO'], ch['FMMI'], ch['EGLL'], ch['NZAA'], ch['LF'], ch['']), (f'{disc}/FRANCE/AIRAC-2026-10-29/html/eAIP/FR-AD-2.LFPO-fr-FR.html', None, None, None, None, None), 'France unchanged; FMMI (Madagascar), another State, a bad code: null', what='others')
+    c.eq((ch['LFPO'], ch['FMMI'], ch['EGLL'], ch['NZAA'], ch['LF'], ch['']), (f'{disc}/FRANCE/AIRAC-2026-10-29/html/eAIP/FR-AD-2.LFPO-fr-FR.html', None, 'https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-10-29-AIRAC/html/eAIP/EG-AD-2.EGLL-en-GB.html', None, None, None), 'France unchanged; EGLL (no file: the calendar cycle, SOG-0662); FMMI (Madagascar), another State, a bad code: null', what='others')
     c.eq((r['none'], r['hostile']), ([None, None, f'{disc}/FRANCE/AIRAC-2026-10-29/html/eAIP/FR-AD-2.LFPO-fr-FR.html'], None), 'no regions file: overseas null (the date is not guessed), France as before; a regions file whose base leaves the SIA host: null', what='no file')
     c.eq((r['cov']['NTAA'], r['cov']['FMEE'], r['cov']['LFPO'], r['cov']['FMMI'] != 'sia'), ('sia', 'sia', 'sia', True), 'coverage: an overseas terrain not yet read is « sia » (readable on demand, orange) like France; FMMI (Madagascar) is not', what='coverage')
     c.eq(r['verbs'], [['NTAA', 'proc/eaip-fetch'], ['FMEE', 'proc/eaip-fetch'], ['LFPO', 'proc/eaip-fetch']], 'fetchProcedures: the SIA verb for the overseas terrains and France; FMMI starts nothing (no EAD reading offered)', what='verbs')
@@ -6674,7 +6674,8 @@ def k72(c):
     c.eq((r['both']['LEAM'], r['both']['GCLP']), ('https://aip.enaire.es/AIP/contenido_AIP/AD/AD2/LEAM/LE_AD_2_LEAM_en.html', 'https://aip.enaire.es/AIP/contenido_AIP/AD/AD2/GCLP/LE_AD_2_GCLP_en.html'),
          'Spain (LE and GC): the aerodrome page of ENAIRE, which lists the charts', what='Spain')
     c.eq(r['both']['EIDW'], 'https://www.airnav.ie/AIRAC/2026-10-29-AIRAC/html/eAIP/EI-AD-2.EIDW-en-IE.html', 'Ireland: the AD 2 page of the published edition of the zone ie', what='Ireland')
-    c.eq([r['both'][k] for k in ('EGLL', 'LF', 'LFPO1', '', 'KSET')] + [r['both'].get('null')], [None] * 6, 'any other State, a code that is not four letters: null', what='others')
+    c.eq(r['both']['EGLL'], 'https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-10-29-AIRAC/html/eAIP/EG-AD-2.EGLL-en-GB.html', 'United Kingdom with no file in the package (SOG-0662): the AD 2 page of NATS of the calendar cycle in force', what='UK')
+    c.eq([r['both'][k] for k in ('LF', 'LFPO1', '', 'KSET')] + [r['both'].get('null')], [None] * 5, 'any other State, a code that is not four letters: null', what='others')
     c.eq(r['none'], {'LFPO': 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_29_OCT_2026/FRANCE/AIRAC-2026-10-29/html/eAIP/FR-AD-2.LFPO-fr-FR.html', 'EIDW': None,
                      'LEMD': 'https://aip.enaire.es/AIP/contenido_AIP/AD/AD2/LEMD/LE_AD_2_LEMD_en.html'},
          'nothing published: France falls back on the cycle in force, Ireland gives nothing, Spain does not depend on the base', what='unpublished')
@@ -11575,7 +11576,7 @@ def k344(c):
 
 
 @case('K380', 'UK aerodromes (SOG-0374, lot B), the page: chartUrl / chartsUrl / chartOnly compose the online NATS address from the file\'s `charts.base` + a digits path the file lists; a base outside the NATS host, a path not listed or with « .. », a cycle unknown: nothing', 'K', tags=('aerodb',), phone=False,
-      rule='Q-0106, the user\'s choice 0 (18 Nov 2026): the online chart, as for the SIA. The page refuses a base outside the NATS host (NATS_EAIP_BASE) and any path the file does not list; the aerodrome page needs the file cycle (never the calendar). The Python half of this lot is the static case K344; this one needs the browser bench frame/aerodb/test/procedures.html.')
+      rule='Q-0106, the user\'s choice 0 (18 Nov 2026): the online chart, as for the SIA. The page refuses a base outside the NATS host (NATS_EAIP_BASE) and any path the file does not list; the aerodrome page takes the file cycle, and the calendar cycle only when there is NO file at all (SOG-0662, a pilot: « fuel / 2 : pas de liens vers les cartes. EGGW. »; a file of unknown cycle or hostile base: nothing). The Python half of this lot is the static case K344; this one needs the browser bench frame/aerodb/test/procedures.html.')
 def k380(c):
     base = 'https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-10-29-AIRAC/'
     want = [{'path': 'graphics/487994.pdf', 'kind': 'ADC', 'label': 'AD 2.EGXX-2-1'}, {'path': 'graphics/475385.pdf', 'kind': 'SID', 'label': 'AD 2.EGXX-6-2'}, {'path': 'graphics/461645.pdf', 'kind': 'STAR', 'label': 'AD 2.EGXX-7-1'}]
@@ -11590,12 +11591,12 @@ def k380(c):
       const mk = files => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} }, lnmperf: false, now: () => day });
       const rwy = { icao: 'EGXX', kind: 'RWY', id: 'EGXX.RWY.09R', name: 'RWY 09R', runways: ['09R'] }, other = chart => ({ ...sid, source: { ...sid.source, chart } });
       for (const [tag, doc] of Object.entries(docs)) {
-        const db = mk({ 'proc/manual/EGXX.json': doc });
+        const db = mk(doc ? { 'proc/manual/EGXX.json': doc } : {});
         out[tag] = { sid: await db.chartUrl(sid), rwy: await db.chartUrl(rwy), page: await db.chartsUrl('EGXX'), star: await db.chartOnly('EGXX', { kind: 'STAR' }), sids: await db.chartOnly('EGXX', { kind: 'SID' }),
           up: await db.chartUrl(other('../../secret.pdf')), unlisted: await db.chartUrl(other('graphics/1.pdf')) };
       }
       return out;
-    }""", [{'good': good, 'evil': evil, 'old': old}, sid])
+    }""", [{'good': good, 'evil': evil, 'old': old, 'nofile': None}, sid])
     g = r['good']
     c.eq((g['sid'], g['rwy']), (base + 'graphics/475385.pdf', base + 'graphics/487994.pdf'), 'chartUrl: the SID its chart, the runway the aerodrome chart (ADC), base + listed path', what='chartUrl')
     c.eq(g['page'], base + 'html/eAIP/EG-AD-2.EGXX-en-GB.html', 'chartsUrl: the aerodrome page of the file cycle', what='chartsUrl')
@@ -11604,6 +11605,7 @@ def k380(c):
     e = r['evil']
     c.eq((e['sid'], e['rwy'], e['page'], e['star']), (None, None, None, []), 'a base outside the NATS host: nothing composed', what='hostile')
     c.eq(r['old']['page'], None, 'cycle 1970-01-01 (unknown): no aerodrome page', what='1970')
+    c.eq((r['nofile']['page'], r['nofile']['sid'], r['nofile']['star']), (base + 'html/eAIP/EG-AD-2.EGXX-en-GB.html', None, []), 'NO file at all (SOG-0662): the aerodrome page of the calendar cycle in force (the day is 18 Nov 2026: the cycle of 29 Oct); no chart of a procedure is guessed', what='no file')
 
 
 
