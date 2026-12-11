@@ -16660,8 +16660,8 @@ def l241(c):
     rows = c.js("[...document.querySelectorAll('[data-state-open=personal] [data-zone-row]')].map(r => [r.dataset.zoneRow, !!r.querySelector('[data-personal-wait]'), r.querySelectorAll('[data-act=zone-certify]').length, r.querySelectorAll('[data-verb=retry-zone]').length])")
     c.eq(sorted(rows), [['es', True, 1, 0], ['gb', True, 1, 0], ['it', True, 1, 0]], 'each line: the sentence of the tick and « Aller à la coche », and no « Réessayer » (the one that failed too)', what='rows')
     page = c.js("""() => { const card = document.querySelector('[data-personal-card]'), my = document.querySelector('[data-mycov-box]');
-      return [!!card && card.offsetParent !== null, !card.closest('details'), card.nextElementSibling === my, document.querySelectorAll('[data-certify]').length, !!card.querySelector('[data-certify]')] }""")
-    c.eq(page, [True, True, True, 1, True], 'the box has a card of its own, not in a fold, just above « Pays définis »; ONE box in the page', what='card')
+      return [!!card && card.offsetParent !== null, !card.closest('details'), card.nextElementSibling === my || (!!card.nextElementSibling?.matches('[data-xplane-card]') && card.nextElementSibling.nextElementSibling === my), document.querySelectorAll('[data-certify]').length, !!card.querySelector('[data-certify]')] }""")
+    c.eq(page, [True, True, True, 1, True], 'the box has a card of its own, not in a fold, just above « Pays définis » (the card of the X-Plane folder, SOG-0521 (1), may sit between the two: it is not a fold); ONE box in the page', what='card')
     c.eq(c.js("(b => !!b && !b.disabled)(document.querySelector('[data-update-row] button[data-verb]'))"), True, 'the general button stays on for the countries that have something to build', what='button on')
     if c.width in (390, 1280):
         c.js("document.querySelector('[data-state-head]').scrollIntoView({ block: 'start' })")
