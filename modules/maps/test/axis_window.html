@@ -38,7 +38,9 @@
   const rows = [],
     out = document.getElementById('out'),
     el = document.getElementById('el'),
-    near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
+    near = (a, b, e = 1e-6) => Math.abs(a - b) <= e,
+    // SOG-0910 (216633cd4) : le geste à deux doigts est lu une fois par image, quand les deux doigts ont bougé — le banc attend l'image
+    frame = () => new Promise(res => requestAnimationFrame(() => res()));
   const ck = (name, ok, detail = '') => {
     rows.push({
       name,
@@ -114,12 +116,14 @@
   ck('second doigt : la fenêtre est active, l\'appelant ne le voit pas', W.active && callerSaw === 1, `active ${W.active}, saw ${callerSaw}`);
   P('pointermove', 1, 50);
   P('pointermove', 2, 350);
+  await frame();
   ck('pincement × 3 : un tiers du vol, centré sur 50 NM', W.zoomed && near(W.to - W.from, 100 / 3, .5) && near((W.from + W.to) / 2, 50, .5),
     win());
   // glisser à deux doigts : la fenêtre suit
   const f0 = W.from;
   P('pointermove', 1, 10);
   P('pointermove', 2, 310);
+  await frame();
   ck('deux doigts qui glissent : la fenêtre se déplace', W.from > f0, `${f0.toFixed(2)} → ${W.from.toFixed(2)}`);
   P('pointerup', 2, 310);
   ck('un doigt reste après le pincement : toujours retenu', W.active);
