@@ -93,6 +93,8 @@ mock-up or of a tutorial, a diagnostic): `python tests/v3/heavy_lock.py --label 
 only a **dead** process frees it, judged by its number AND its start time (Windows reuses numbers), said and freed; nobody stops another one's process. Case I27 tests it.
 **Transition**: the file `sog-heavy.lock` is seen ONLY by the new `run.py` and `heavy_lock.py`; an older `run.py` in another worktree still takes the former `sog-noreg-full.lock`, does not see the new lock and can run beside a heavy job. So, at the push: the tree of Essais (`E:\DEFA-essais`) goes on the pushed SHA before its next pass, and a session that starts `run.py` or a capture script from an older worktree rebases first.
 
+**Four languages, or French + debt** (SOG-0920, case I95): in a case that wants four languages for a text, `c.four_or_debt(file, fr_text, entries)` (`tests/v3/lib.py`) accepts the four filled entries OR French with the line of that file and text in `docs/debt.txt` (`python tools/debt.py --add translation FILE new "FRENCH"`); without the line it is red. Put it in the case of the text you change, in the same commit as the French and the line.
+
 **The counter of the heavy jobs** (SOG-0922 follow-up, case I94): every heavy job writes ONE JSON line at its end in `organisation/heavy_journal.jsonl` of the main checkout (`SOG_HEAVY_JOURNAL` for another file; never under a `data` folder): `at`, `who` (the worktree), `session` (`SOG_SESSION`), `cwd`, `head`, `label`, `cases` (the number of cases a pass of `run.py` played, `null` for a capture), `secs` (the lock held), `waited`.
 
 **The gate of the trains** (SOG-0922, the user, 11 Dec 2026: « figer les choses »; `tests/v3/train_gate.py`, cases I92, I93): a **wide** pass of `run.py` needs a **departure** in course.

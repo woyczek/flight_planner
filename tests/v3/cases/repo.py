@@ -6094,3 +6094,37 @@ def i94(c):
                 os.environ.pop('SOG_HEAVY_JOURNAL', None)
     src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8')
     c.ok(re.search(r'write_reports\(results.*\n\s+HL\.note\(cases=len\(results\)\)', src) is not None, '', 'run.py says how many cases a pass played (HL.note) when its reports are written')
+
+
+@case('I95', 'Four languages or French + debt (SOG-0920): `c.four_or_debt(file, fr_text, entries)` of the cases passes with the four filled entries, passes with French only AND the line of debt of that text in docs/debt.txt, and fails with French only without the line, with a line for another text, and with no French',
+      'I', static=True, rule='the ergonomist, 11 Dec 2026: the cases that want four languages for a precise text accept « French + a line of debt » through ONE call. Red before: the function did not exist')
+def i95(c):
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    import debt
+    fr = 'Le lanceur est pris : {n}'
+    four = [fr, 'The launcher is busy: {n}', 'Der Starter ist belegt: {n}', 'El lanzador está ocupado: {n}']
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / 'docs').mkdir()
+        (root / 'docs' / 'debt.txt').write_text('# empty' + chr(10), encoding='utf-8')
+
+        def refused(entries, file='modules/demo/texts.js', text=fr):
+            try:
+                c.four_or_debt(file, text, entries, root=root)
+            except Fail:
+                return True
+            return False
+        c.ok(not refused(four), '', 'the four languages pass, as ever, with no line of debt')
+        c.ok(refused([fr]), '', 'French only WITHOUT a line of debt: red')
+        c.ok(refused([fr, '', '', '']), '', 'French and three empty entries WITHOUT a line: red')
+        c.ok(refused([fr, 'The launcher is busy: {n}', '', '']), '', 'two languages out of four WITHOUT a line: red')
+        debt.append(str(root), 'translation', 'modules/demo/texts.js', 'new', fr, 'SOG-9999')
+        c.ok(not refused([fr]), '', 'French only WITH its line of debt: green')
+        c.ok(not refused([fr, '', '', '']), '', 'French and three empty entries WITH its line: green')
+        c.ok(not refused([fr, 'The launcher is busy: {n}', '', '']), '', 'a partly translated text WITH its line: green (the line says what is late)')
+        c.ok(refused([fr], file='modules/other/texts.js'), '', 'the line is for ONE file: another file is red')
+        c.ok(refused(['Un autre texte'], text='Un autre texte'), '', 'the line is for ONE text: another text is red')
+        c.ok(refused([]), '', 'no French at all: red, line or not')
+        c.ok(refused(['', 'The launcher is busy: {n}', '', '']), '', 'no French (only English): red, line or not')
+    c.ok(hasattr(c, 'four_or_debt'), '', 'the static context of the cases has the function (and the browser one too: they share the assertions)')
