@@ -93,6 +93,16 @@ mock-up or of a tutorial, a diagnostic): `python tests/v3/heavy_lock.py --label 
 only a **dead** process frees it, judged by its number AND its start time (Windows reuses numbers), said and freed; nobody stops another one's process. Case I27 tests it.
 **Transition**: the file `sog-heavy.lock` is seen ONLY by the new `run.py` and `heavy_lock.py`; an older `run.py` in another worktree still takes the former `sog-noreg-full.lock`, does not see the new lock and can run beside a heavy job. So, at the push: the tree of Essais (`E:\DEFA-essais`) goes on the pushed SHA before its next pass, and a session that starts `run.py` or a capture script from an older worktree rebases first.
 
+**The gate of the trains** (SOG-0922, the user, 11 Dec 2026: « figer les choses »; `tests/v3/train_gate.py`, cases I92, I93): a **wide** pass of `run.py` needs a **departure** in course.
+Wide = a family (`--grep I`, `--grep K`), more than 20 cases, `--all`, `--changed`, `--touched`, `--for`, `--tag`, `--journey`, `--failed-scope`, or no selector at all; free
+everywhere: a replay of 20 cases at most, `--failed`, `--list`. The first wide pass launched in a window (12-14 h, 17-19 h, 0-2 h, local time) registers the departure of its slot (a second
+pass of the slot is the same departure); it stays in course until the next slot (12 h → 17 h → 0 h → 12 h). Otherwise `run.py` prints « Pas de départ en cours : prochain créneau à 17 h. Train en urgence :
+sur les mots de l'utilisateur. » and exits 3. **Urgent**: `python tests/v3/train_gate.py urgent "his words, quoted"` (valid 6 h; without the words: refused). `python tests/v3/train_gate.py status` says what is in
+course. The **register** (one JSON line per departure: slot, time, head, urgent, words, worktree) is outside the repository and outside the temporary folder (`%LOCALAPPDATA%\SOG	rains.jsonl`, or
+`~/.local/state/sog/trains.jsonl`). **Pre-push**: `python tests/v3/train_gate.py install` places the hook ONCE in the common repository; a push to v3 that only touches the files of `FREE_PUSH`
+(today `frame/help/recette.json`) passes, any other push to v3 needs a departure in course (a push does not start one); the diff is the REAL one of the push (from the head of the remote to the pushed SHA);
+when the remote has no such branch yet, when its head is not known here or when the push deletes the branch, the diff is unknown and counts as touching everything. `--no-verify` stays forbidden.
+
 ### Which cases run for which change (`--changed`, `--for`)
 
 `domains.py` holds the adherence map of PLAN.md section M: a list of path globs in order, each giving the area letters (`B`)
