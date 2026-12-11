@@ -267,6 +267,8 @@ def main():
             if z:
                 print(f'{z} : SHA-256 {sha_file(z)}')
         return
+    import debt
+    debt.gate()      # SOG-0920 : une dette de traduction, de documentation ou de tutoriel non nulle bloque la version publiée
     if subprocess.run(['git', 'rev-parse', '-q', '--verify', f'refs/tags/{tag}'], cwd=ROOT, capture_output=True).returncode:
         raise SystemExit(f'tag {tag} introuvable : publier la version d’abord (MANUEL_EXPLOITATION §6), ou git fetch --tags')
     name = f'{PREFIX}-{version}.zip'
