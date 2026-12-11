@@ -865,11 +865,14 @@ def avians(data, downloads=None, today=None):
     entries, errors = avians_site.from_site(lambda url, limit: get(url, limit=limit), folder, today=today, sleep=lambda s: _pause(s))
     by_hand = False
     if not entries:
-        hand, hand_errors = avians_eaip.from_deposit([os.path.join(data, 'local', 'upload')], today)
+        refused = []
+        hand, hand_errors = avians_eaip.from_deposit([os.path.join(data, 'local', 'upload')], today, refused)
         if hand:
             entries, errors, by_hand = hand, [], True
         else:
-            return [], errors + ['ou déposer à la main les pages enregistrées (l’ENR 4.4 et les pages de routes de l’ENR 3.2) : elles sont reconnues par leur contenu'] if errors else hand_errors
+            # SOG-0838 : les pages déposées à la main et REFUSÉES passent en PREMIER (l'écran ne montre que la première erreur : le pilote qui a déposé une page veut savoir pourquoi elle ne sert pas), puis l'échec du site
+            lead = [f'{avians_eaip.SOURCE.split(" (")[0]} : pages déposées à la main {avians_eaip.refused_line(refused)}'] if refused else []
+            return [], lead + errors + ['ou déposer à la main les pages enregistrées (l’ENR 4.4 et les pages de routes de l’ENR 3.2) : elles sont reconnues par leur contenu'] if errors else hand_errors
     entry = entries[0]
     if entry.get('unchanged'):
         return entries, []
