@@ -3254,3 +3254,10 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
 - **Case F428** (a fake launcher that counts the calls, invented values): decided → one search, the correction; contradicted → exactly
   one more; undecided → the second not sent when the first family has a valid level; no action → one search. Red before: no parity
   call.
+- **11 Dec 2026 — a write of recalculation is marked** (SOG-0282, fuel.8, D3; case F432): the ergonomist's way A (BACKLOG, after the
+  survey of 12 Nov: seven writes without a gesture) — not « nothing written before a gesture » (the Map and Atmosphere would show an old
+  computation). `writeFlight` passes `{ recalc: true }` (the form agreed with V3 Frame, 11 Dec) unless the pilot made a gesture since the
+  previous write: a trusted `input` / `change`, a trusted tap on a `[data-do]` action outside VIEW_DO (see, copy, open, unfold), « Nouveau
+  vol », or an address that asks a change (`mission=`, `new=1`, `ralt=`, `altn=`). The frame's rule (D1, V3 Frame): a recalculation is
+  written and read as before, never « à envoyer », never the chip, unless an ordinary write is pending on the same path. Until D1 is on
+  v3 the flag changes nothing (unknown options are ignored). An event the page sends itself (`isTrusted` false) is never a gesture.
