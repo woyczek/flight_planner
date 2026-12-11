@@ -1628,7 +1628,8 @@ export async function readJob(verb, args) {
     } : L.job(ROUTE, {
       set: 'base',
       verb,
-      args
+      args,
+      why: M.jobWhy(verb) // SOG-0916 b (c)
     }, {
       onProgress: () => {},
       signal: new AbortController().signal

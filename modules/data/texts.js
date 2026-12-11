@@ -3483,14 +3483,8 @@ export const TX = {
   },
   // la carte de l'opération en cours que le lanceur refuse de doubler (SOG-0245) : laquelle, depuis quand, où elle en est, si elle répond ; Voir, Arrêter, Libérer
   busy: {
-    // SOG-0658 : la phrase du cadre (frame/lib/busy.js), en français seul : en, de et es gardent leur titre (dette SOG-0680)
-    title: ['Le poste est occupé : {n}', 'Another operation is running: {n}', 'Ein anderer Vorgang läuft: {n}',
-      'Hay otra operación en curso: {n}'
-    ],
-    // SOG-0711 : le geste refusé attend dans la file du cadre (« En attente : … », « Annuler ») et repart seul
-    later: ['Votre demande partira dès qu’elle aura fini.', 'Your request will start as soon as it has finished.',
-      'Ihre Anfrage startet, sobald der Vorgang beendet ist.', 'Su solicitud se iniciará en cuanto termine.'
-    ],
+    // SOG-0916 b : la phrase de la carte (« Le lanceur est pris : … ») et « Votre demande partira… » viennent du cadre (ctx.launcher.busy.text, frame/lib/busy.js : quatre langues, durée mise en forme par lui) ;
+    // le lien « Travaux du lanceur (n) » de ctx.launcher.busy.link
     started: ['Démarrée : {t}', 'Started: {t}', 'Gestartet: {t}', 'Iniciada: {t}'],
     step: ['Étape : {s}', 'Step: {s}', 'Schritt: {s}', 'Paso: {s}'],
     alive: ['Toujours vivante', 'Still alive', 'Läuft noch', 'Sigue viva'],

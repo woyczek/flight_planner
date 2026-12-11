@@ -194,3 +194,4 @@ documentation | modules/website/help/fr.md | changed | en, de, es: not followed 
 tutorial | docs/tutorial/first_report.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
 tutorial | docs/tutorial/fuel_profile.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
 tutorial | docs/tutorial/installation.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
+documentation | modules/data/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 (the card of the busy launcher: the frame sentence and the jobs link) | SOG-0916

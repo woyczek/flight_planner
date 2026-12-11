@@ -98,7 +98,8 @@ export async function startXpBuild() {
     final = await serial(() => me.ctx.launcher.job(ROUTE, {
       set: 'xplane',
       verb: 'build',
-      args: {}
+      args: {},
+      why: 'build-base' // SOG-0916 b (c)
     }, {
       onProgress: () => {},
       signal: new AbortController().signal

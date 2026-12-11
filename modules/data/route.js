@@ -227,6 +227,7 @@ async function runJob(args, ctrl) {
   return S.ctx.launcher.job(ROUTE, {
     set: M.ROUTE_JOB.set,
     verb: M.ROUTE_JOB.verb,
+    why: 'import-files', // SOG-0916 b (c)
     args
   }, {
     onProgress: v => {

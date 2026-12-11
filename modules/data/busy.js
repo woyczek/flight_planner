@@ -147,10 +147,20 @@ export function busyCardHtml(panel, place = 'head') {
         t: M.clock(r.silent ?? 0)
       }) : '', true]
     ].filter(l => l[0]);
+  // SOG-0916 b : la phrase est celle du CADRE (« Le lanceur est pris : Base · Construire (fr, gb), depuis 2 min. », le nom du panneau des travaux, la durée mise en forme par le cadre ; « Votre demande partira dès qu'il aura fini. »
+  // seulement si la demande attend vraiment dans sa file : `waits`), suivie du lien « Travaux du lanceur (n) » quand le lanceur donne la liste (sinon null : rien n'est dessiné)
+  const B = S.ctx?.launcher?.busy,
+    waits = !!S.busy && !!B?.pending?.(),
+    said = B?.text?.({
+      running: r
+    }, {
+      waits
+    }) || '',
+    jobs = B?.link?.() || null;
   return `<div class="f-card d-busy" data-busy-card${fromOther ? ' data-other' : ''} data-alive="${esc(r.alive || '')}" data-job="${esc(r.id)}"${r.cancelling ? ' data-cancelling' : ''} role="status">
-    <p><b data-busy-name>${esc(tt(TX.busy.title, { n: opName(r) }))}</b></p>${S.busy && S.ctx?.launcher?.busy?.pending?.() ? `
-    <p data-busy-later>${esc(tt(TX.busy.later))}</p>` : ''}
-    ${lines.map(([l, warn]) => `<p class="${warn ? 'f-warn' : 'f-muted'}" data-busy-line>${esc(l)}</p>`).join('')}
+    <p><b data-busy-name${waits ? ' data-busy-later' : ''}>${esc(said)}</b></p>
+    ${lines.map(([l, warn]) => `<p class="${warn ? 'f-warn' : 'f-muted'}" data-busy-line>${esc(l)}</p>`).join('')}${jobs ? `
+    <p class="f-muted"><a class="d-link" data-busy-jobs href="${esc(jobs.href)}">${esc(jobs.label)}</a></p>` : ''}
     ${p.total > 0 ? `<div class="d-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><i style="width:${p.pct}%"></i></div>` : ''}
     <p class="d-verbs"><button type="button" data-busy-act="see">${esc(tt(TX.busy.see))}</button>
       <button type="button" data-busy-act="stop"${r.cancelling ? ' disabled' : ''}>${esc(tt(TX.busy.stop))}</button>${M.canRelease(r) ? `

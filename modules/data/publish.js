@@ -86,7 +86,8 @@ async function planJob(args, guard = false) {
     } : L.job(ROUTE, {
       set: 'base',
       verb: 'publish',
-      args
+      args,
+      why: 'update-data' // SOG-0916 b (c)
     }, {
       onProgress: () => {},
       signal: new AbortController().signal
