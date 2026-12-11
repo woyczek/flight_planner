@@ -18450,26 +18450,26 @@ _JOBS_FIX = {
 # what the pilot reads for the fixture above, in clear, in each language: [name, who · why, third line] of a few lines, the sum
 _JOBS_SAY = {
     'fr': {'sum': '4 en cours · 2 en attente', 'j1': ['Base · Mettre à jour (fr) — 2 min', 'XYZ, Données · à sa demande', ''],
-           'j2': ['Route (RAD, FRA) · Calculer la route à FL090 — 12 s', 'Vous (ABC), Carburant · pour le niveau Auto', ''],
-           'j3': ['Route (RAD, FRA) · Chercher le niveau parmi FL090, FL100, FL110, FL120… — 30 s', 'Vous (ABC), Carte · pour votre plan de vol', 'Arrêt demandé : la recherche s’arrête entre deux niveaux.'],
+           'j2': ['Route · Calculer la route à FL090 — 12 s', 'Vous (ABC), Carburant · pour le niveau Auto', ''],
+           'j3': ['Route · Chercher le niveau — 30 s', 'Vous (ABC), Carte · pour votre plan de vol', 'Arrêt demandé : la recherche s’arrête entre deux niveaux.'],
            'sync': ['Synchronisation — 4 s', 'Vous (ABC), Réglages', 'Ne se coupe pas : une coupure laisserait le dépôt de données à réparer.'],
            'wait': ['Synchronisation — en attente, 40 s', 'XYZ, depuis un autre appareil · en attente de la synchronisation en cours, partira ensuite', ''],
            'q1': ['Plan de sol · Télécharger (LFRS) — en attente, 40 s', 'Vous (ABC), Carte · pour votre plan de vol', 'Mis de côté : il repartira dès que la place est libre.']},
     'en': {'sum': '4 running · 2 waiting', 'j1': ['Base · Update (fr) — 2 min', 'XYZ, Data · at their request', ''],
-           'j2': ['Route (RAD, FRA) · Compute the route at FL090 — 12 s', 'You (ABC), Fuel · for the Auto level', ''],
-           'j3': ['Route (RAD, FRA) · Find the level among FL090, FL100, FL110, FL120… — 30 s', 'You (ABC), Map · for your flight plan', 'Stop requested: the search stops between two levels.'],
+           'j2': ['Route · Compute the route at FL090 — 12 s', 'You (ABC), Fuel · for the Auto level', ''],
+           'j3': ['Route · Find the level — 30 s', 'You (ABC), Map · for your flight plan', 'Stop requested: the search stops between two levels.'],
            'sync': ['Synchronisation — 4 s', 'You (ABC), Settings', 'Cannot be cut: a cut would leave the data repository to repair.'],
            'wait': ['Synchronisation — waiting, 40 s', 'XYZ, from another device · waiting for the synchronisation in progress, will go next', ''],
            'q1': ['Ground plan · Download (LFRS) — waiting, 40 s', 'You (ABC), Map · for your flight plan', 'Set aside: it will restart as soon as the place is free.']},
     'de': {'sum': '4 laufen · 2 wartend', 'j1': ['Basis · Aktualisieren (fr) — 2 min', 'XYZ, Daten · auf dessen Anfrage', ''],
-           'j2': ['Route (RAD, FRA) · Route berechnen bei FL090 — 12 s', 'Sie (ABC), Kraftstoff · für die Ebene Auto', ''],
-           'j3': ['Route (RAD, FRA) · Ebene suchen unter FL090, FL100, FL110, FL120… — 30 s', 'Sie (ABC), Karte · für Ihren Flugplan', 'Stopp angefordert: die Suche hält zwischen zwei Ebenen an.'],
+           'j2': ['Route · Route berechnen bei FL090 — 12 s', 'Sie (ABC), Kraftstoff · für die Ebene Auto', ''],
+           'j3': ['Route · Ebene suchen — 30 s', 'Sie (ABC), Karte · für Ihren Flugplan', 'Stopp angefordert: die Suche hält zwischen zwei Ebenen an.'],
            'sync': ['Synchronisierung — 4 s', 'Sie (ABC), Einstellungen', 'Lässt sich nicht abbrechen: ein Abbruch ließe das Datenrepository reparaturbedürftig zurück.'],
            'wait': ['Synchronisierung — wartet, 40 s', 'XYZ, von einem anderen Gerät · wartet auf die laufende Synchronisierung, startet danach', ''],
            'q1': ['Bodenplan · Herunterladen (LFRS) — wartet, 40 s', 'Sie (ABC), Karte · für Ihren Flugplan', 'Zurückgestellt: er startet neu, sobald der Platz frei ist.']},
     'es': {'sum': '4 en curso · 2 en espera', 'j1': ['Base · Actualizar (fr) — 2 min', 'XYZ, Datos · a petición de esa persona', ''],
-           'j2': ['Ruta (RAD, FRA) · Calcular la ruta a FL090 — 12 s', 'Usted (ABC), Combustible · para el nivel Auto', ''],
-           'j3': ['Ruta (RAD, FRA) · Buscar el nivel entre FL090, FL100, FL110, FL120… — 30 s', 'Usted (ABC), Mapa · para su plan de vuelo', 'Parada solicitada: la búsqueda se detiene entre dos niveles.'],
+           'j2': ['Ruta · Calcular la ruta a FL090 — 12 s', 'Usted (ABC), Combustible · para el nivel Auto', ''],
+           'j3': ['Ruta · Buscar el nivel — 30 s', 'Usted (ABC), Mapa · para su plan de vuelo', 'Parada solicitada: la búsqueda se detiene entre dos niveles.'],
            'sync': ['Sincronización — 4 s', 'Usted (ABC), Ajustes', 'No se puede cortar: un corte dejaría el repositorio de datos por reparar.'],
            'wait': ['Sincronización — en espera, 40 s', 'XYZ, desde otro dispositivo · a la espera de la sincronización en curso, saldrá después', ''],
            'q1': ['Plano de tierra · Descargar (LFRS) — en espera, 40 s', 'Usted (ABC), Mapa · para su plan de vuelo', 'Aparcado: volverá a arrancar en cuanto el puesto esté libre.']},
@@ -18503,6 +18503,14 @@ def a512(c):
     c.eq([norm(x) for x in c.js("""() => { const V = window.FrameJobsView, o = { t: window.SogFrame.t, me: 'ABC' }, l = V.view(V.accept({ ok: true, place: { id: 'k1', set: 'base', verb: 'build', args: {}, age: 900, alive: 'stuck', silent: 300, stop: 'clean', effect: 'taken-stays' } }), o).lines[0];
                   return [l.warn, l.note] }""")], [{'fr': 'Sans réponse depuis 5 min.', 'en': 'No answer for 5 min.', 'de': 'Keine Antwort seit 5 min.', 'es': 'Sin respuesta desde hace 5 min.'}[lang], ''],
          'no answer for five minutes: one orange line, nothing else', what='no answer')
+    # the class of the cancel comes from the launcher, never from the page: no class given, no « × » (a job that is not classed is « not proven »); no why, no orphan « · »; a long queue is counted before it is cut; a forged duration is bounded
+    bare = c.js("""() => { const V = window.FrameJobsView, o = { t: window.SogFrame.t, me: 'ABC' }, q = Array.from({ length: 500 }, (_, i) => ({ id: 'q' + i, set: 'ground', verb: 'fetch', args: { icao: 'LFRS' }, age: 4e7 })),
+      v = V.view(V.accept({ ok: true, place: { id: 'b1', set: 'base', verb: 'update', args: { zones: ['fr'] }, age: 5, author: 'ABCDE', screen: 'data' }, side: { id: 'b2', set: 'base', verb: 'build', args: {}, age: 5, stop: 'clean', author: 'ABC', screen: 'fuel' }, queue: q }), o);
+      return { cancel: [v.lines[0].cancel, v.lines[1].cancel], by: [v.lines[0].by, v.lines[1].by], note: v.lines[0].note, sum: v.sum, dur: v.lines[2].dur, lines: v.lines.length } }""")
+    c.eq([bare['cancel'], bare['by'][0].endswith('·') or bare['by'][0].startswith('·') or ' · ·' in bare['by'][0], bare['by'][1].endswith('·'), bare['by'][0].startswith('ABCDE')], [['none', 'clean'], False, False, True],
+         'no class given: no « × »; no why: no orphan « · » on the second line; a launcher that says nothing about the class never gets a « × » from the page', what='the class and the why')
+    c.ok('ABCDE' in bare['by'][0] and '500' in norm(bare['sum']) and bare['lines'] == 42 and norm(bare['dur']) == norm({'fr': 'en attente, plus de 24 h', 'en': 'waiting, more than 24 h', 'de': 'wartet, mehr als 24 h', 'es': 'en espera, más de 24 h'}[lang]), bare,
+         'a trigram of five signs is shown; 500 queued requests are counted 500 (counted before the cut); a forged duration reads « more than 24 h »')
     # what a page whose job was cut is told (the view of the job: cut_by, cut_why, cut_silent, cut_author)
     cut = {'fr': ['Annulé depuis les travaux du lanceur.', 'Place rendue par XYZ.', 'Arrêté par le lanceur : sans réponse depuis 5 min.', 'Mis de côté : il repartira dès que la place est libre.'],
            'en': ['Cancelled from the launcher jobs.', 'Place given back by XYZ.', 'Stopped by the launcher: no answer for 5 min.', 'Set aside: it will restart as soon as the place is free.'],
@@ -18621,7 +18629,15 @@ def a513(c):
     # no list (a launcher older than the list, or a refusal): no card, no line
     st['ok'] = False
     c.until("document.querySelector('[data-card=\"jobs\"]')?.hidden === true", timeout=10000, what='the card goes when the launcher gives no list')
-    c.eq(c.count('[data-card="status"] li[data-k="jobs"]'), 0, 'and so does its line of the State card', what='no line')
+    gone = {'fr': 'Travaux du lanceur : liste non disponible avec ce lanceur.', 'en': 'Launcher jobs: list not available with this launcher.', 'de': 'Starter-Aufgaben: Liste mit diesem Starter nicht verfügbar.',
+            'es': 'Trabajos del lanzador: lista no disponible con este lanzador.'}[lang]
+    c.until("!!document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"]')", timeout=10000, what='the line of the State card says the list is not available')
+    line = c.js("() => { const li = document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"]'); return [li.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim(), !!li.querySelector('[data-go]'), document.body.textContent.includes('aucun travail en cours') || document.body.textContent.includes('no job running')] }")
+    c.eq([norm(line[0]), line[1], line[2]], [norm(gone), False, False], 'a launcher without the list (older, or 404): the line of the State card says « list not available with this launcher », leads nowhere, and nothing ever says « no job running »', what='no list')
+    c.eq(c.js("() => document.querySelector('[data-card=\"jobs\"]').hidden"), True, 'the panel does not open', what='hidden')
+    # the list comes back: the card and the sum with it
+    st['ok'] = True
+    c.until("!!document.querySelector('[data-card=\"jobs\"]:not([hidden]) .f-job')", timeout=10000, what='the card is back')
     # a paired device has no card at all
     status['lan'] = True
     c.open('settings?card=jobs', docs=[['device/level.json', {'level': 2}, 'cache']])
