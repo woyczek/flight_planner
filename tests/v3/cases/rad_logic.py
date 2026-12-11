@@ -249,3 +249,22 @@ def k1686(c):
             got[(flown, condition)] = (summary['evaluated_conditions'], len(summary['findings']))
     c.eq(got, {(True, 'ARR ZZBB'): (1, 0), (True, 'ARR ZZCC'): (1, 1), (False, 'ARR ZZBB'): (1, 1), (False, 'ARR ZZCC'): (1, 0)},
          'decided in all four cases; flown and the condition met: no finding; flown and the condition not met: one; not flown and the condition met: one (compulsory); neither: none', what='four combinations')
+
+
+@case('K1684', 'RAD forms (2), SOG-0915: a target of several points « A/B/C » (EG3182, refused by the Eurocontrol validator; « A / B » with spaces too) is read — the rule applies as soon as the route touches one of them; none touched and all known: not applicable; none touched and a name unknown (maybe a space): left to interpret; more than sixteen: not read',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0915 lot of 12 December (relay decision (1)): the third validation of the user refused EG3182A (« BESGA/DEVBI/BARKU »); the target was not a point and the rule stayed « à interpréter »; invented data')
+def k1684(c):
+    R, rd, ctx = scene()
+    known = {'ABCDE', 'FGHIJ', 'KKKKK', 'LLLLL'}
+    got = {}
+    for text in ('ABCDE/KKKKK', 'KKKKK / ABCDE', 'KKKKK/LLLLL', 'KKKKK/QQQQQ', 'QQQQQ/ABCDE'):
+        rule = candidate()
+        rule['values'][4:8] = ['', '', '', text]
+        rule['values'][8] = 'NOT AVBL FOR TFC' + chr(10) + 'ARR ZZBB'
+        summary = R.evaluate(rd, [copy.deepcopy(HLEG)], 'ZZAA', 'ZZBB', datetime(2026, 12, 1, 10), [rule], known, 350)
+        got[text] = (summary['evaluated_conditions'], len(summary['findings']))
+    c.eq(got, {'ABCDE/KKKKK': (1, 1), 'KKKKK / ABCDE': (1, 1), 'KKKKK/LLLLL': (1, 0), 'KKKKK/QQQQQ': (0, 0), 'QQQQQ/ABCDE': (1, 1)},
+         'a touched point applies the rule (one finding); two known points not touched: decided, nothing found; an unknown name with none touched: not decided', what='point lists')
+    c.eq((R.slash_points('A1/B22'), R.slash_points('A/B'), R.slash_points('EGPXFIR/EGPXUIR (X)'), R.slash_points('/'.join(['PT%03d' % n for n in range(17)])), R.slash_points('ABCDE')), (['A1', 'B22'], None, None, None, None),
+         'the list: two to sixteen names of two to eight characters; a single name, a name of one character, any other word, more than sixteen: not read', what='slash_points')

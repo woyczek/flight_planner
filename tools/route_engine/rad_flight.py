@@ -535,6 +535,14 @@ def conjunction_term(atom,ctx,rad):
 
 UNSURE='?'      # SOG-0401 : « le vol est sur la voie du segment, mais on ne sait pas s'il vole une portion DU segment » : ni applicable ni sans objet
 
+SLASH_POINTS=re.compile(r'[A-Z0-9]{2,8}(?:\s*/\s*[A-Z0-9]{2,8})+')
+
+def slash_points(text):
+    """SOG-0915 : la colonne « point » d'une règle de l'annexe 2B qui énumère des points séparés par « / » (« BESGA/DEVBI/BARKU », « SKESO / MANIG / SALCO ») : la liste de ces points, sinon None. Aucun tiret, aucune parenthèse, aucun autre mot : une liste de FIR ou de limites (« EGPXFIR/EGPXUIR ») n'est pas lue ici faute d'être des points de la base."""
+    t=str(text or '').strip()
+    parts=[x.strip() for x in t.split('/')] if SLASH_POINTS.fullmatch(t) else None
+    return parts if parts and len(parts)<=16 else None      # plus de seize : non lue (jamais tronquée en silence)
+
 def target(rule,ctx,legs,rad):
     v=rule['values'];sheet=rule['sheet'];ids=[]
     if sheet in ['Annex 3A DEP','Annex 3A ARR']:
@@ -549,6 +557,12 @@ def target(rule,ctx,legs,rad):
         return bool(ids),sorted(set(ids))
     if sheet!='Annex 2B':return None,[]
     if v[7] and not any(v[i] for i in [4,5,6]):
+        many=slash_points(v[7])      # SOG-0915 : « BESGA/DEVBI/BARKU » (EG3182, refusée à la troisième validation) : la règle vise CHACUN de ces points ; dès qu'un tronçon en touche un, elle s'applique ; aucun volé et tous connus : sans objet ; aucun volé et un nom inconnu (peut-être un espace) : non décidée
+        if many:
+            hit=[i for i,l in enumerate(legs) if {l['start']['id'],l['end']['id']} & set(many)]
+            if hit:return True,hit
+            if ctx.get('known') is not None and any(x not in ctx['known'] for x in many):return None,[]
+            return False,[]
         if not re.fullmatch(r'[A-Z0-9]{2,8}',v[7]) and not (callable(ctx.get('volume_lookup')) and re.fullmatch(r'[A-Z0-9]{2,12}',v[7])):return None,[]
         if ctx.get('known') is not None and v[7] not in ctx['known']:
             lookup=ctx.get('volume_lookup')
