@@ -3,7 +3,7 @@
  "generated": {
   "tool": "tools/recette_build.py",
   "at": "2026-12-11",
-  "tests": 547,
+  "tests": 550,
   "verdicts": 318
  },
  "apps": [
@@ -73,6 +73,19 @@
    "delivered": "2026-11-10T09:51:19Z",
    "comment": "ça semble fonctionner. au moins pour lfpo.  nota (suite du bug précédent) : le contrôle va annoncer « roulez W47, LN pour parking M02 ». si on ne trouve par rapidement l’appron M, on ne trouvera jamais W2 qui est un holding point.",
    "at": "2026-11-10T14:09:19Z"
+  },
+  {
+   "id": "SOG-0050",
+   "app": "compagnie",
+   "title": {
+    "fr": "Imports du journal et de la flotte : montrer l'hôte du site de la compagnie dans l'aperçu",
+    "en": "Journal and fleet imports: show the airline site's host in the preview",
+    "de": "Import von Journal und Flotte: den Host der Gesellschaftsseite in der Vorschau anzeigen",
+    "es": "Importaciones del diario y de la flota: mostrar el host del sitio de la compañía en la vista previa"
+   },
+   "test": "Compagnie › Site › un import par collage (flotte ou journal) : l'aperçu dit « Lu sur le site : » suivi de l'hôte d'où viennent les données. Si ce n'est pas l'hôte du dernier import enregistré, un avertissement nomme les deux.",
+   "since": "2026-12-11",
+   "state": "known"
   },
   {
    "id": "SOG-0051",
@@ -6717,6 +6730,16 @@
    "delivered": "2026-11-27T16:01:13Z"
   },
   {
+   "id": "SOG-0662",
+   "app": "pilote",
+   "title": {
+    "fr": "Choix des procédures : la liste des procédures connues et un lien vers leur carte, quel que soit le pays"
+   },
+   "test": "Pilote › Carburant : prépare un vol au départ de EGGW sans paquet de cartes du Royaume-Uni. « Cartes » du départ ouvre, dans un nouvel onglet, la page AD 2 de EGGW sur le site de NATS (AIP en ligne du cycle en vigueur).",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
    "id": "SOG-0666",
    "app": "maintenance",
    "title": {
@@ -7573,13 +7596,13 @@
    "title": {
     "fr": "Analyses : une thématique rangée par question (un vol, moi dans le temps, mon appareil, mon équipe et la flotte)"
    },
-   "test": "Pilote › Mes vols : ouvre un vol, puis son débriefing. Tu vois les touchers et le carburant mesuré, avec le débit de croisière de la fiche à côté (« 19,7 kg/h (fiche : 19,5 kg/h) ») ; le pied ne nomme que ce qui a été retrouvé et la carte d'accueil des tutoriels n'apparaît pas dessous. Le lien du compte rendu ouvre CE compte rendu.",
+   "test": "Pilote › Mes vols : ouvre un vol, puis son débriefing. La première ligne est le verdict de l'atterrissage, dit franchement (par exemple « Complet : atterrissage doux. Bon arrondi, mais tardif. ») ; les chiffres viennent ensuite : touchers, carburant mesuré avec le débit de la fiche à côté. Le lien du compte rendu ouvre CE compte rendu.",
    "since": "2026-12-11",
    "state": "known"
   },
   {
    "id": "SOG-0895",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Lanceur : la recherche des paquets dans les dossiers de téléchargement coupe sans le dire"
    },
@@ -7589,7 +7612,7 @@
   },
   {
    "id": "SOG-0897",
-   "app": "pilote",
+   "app": "compagnie",
    "title": {
     "fr": "Missions : le suivi d'une mission en V3 (statut, notes ; « Volée le » déduit du CR)"
    },
@@ -7599,7 +7622,7 @@
   },
   {
    "id": "SOG-0900",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Module Carburant : « Failed to fetch dynamically imported module » (HTTP 200), passé après plusieurs relances du lanceur"
    },
@@ -7609,7 +7632,7 @@
   },
   {
    "id": "SOG-0901",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Maintenance : plus d’allumage au survol des pays (régression)"
    },
@@ -7649,7 +7672,7 @@
   },
   {
    "id": "SOG-0909",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Vol démarré : la VAC proposée est celle de l’AIRAC précédent — proposer la carte du bon cycle sur le site du SIA"
    },
@@ -7669,7 +7692,7 @@
   },
   {
    "id": "SOG-0911",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Une synchronisation qui ne part plus doit se voir (dernier envoi réussi, modifications en attente, reçues non reprises)"
    },
@@ -7679,7 +7702,7 @@
   },
   {
    "id": "SOG-0912",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "V3 : « Mes appareils » devient « Mes aéronefs », « Appareils et simulateurs » devient « Aéronefs et simulateurs »"
    },
@@ -7689,7 +7712,7 @@
   },
   {
    "id": "SOG-0914",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "Zones VATSIM (VATSpy) dans la base publiée, source citée (CC-BY-SA 4.0)"
    },
@@ -7699,7 +7722,7 @@
   },
   {
    "id": "SOG-0916",
-   "app": "pilote",
+   "app": "maintenance",
    "title": {
     "fr": "File d’attente du lanceur : la voir, annuler une action ou toutes, avec les conséquences dites et qui a demandé quoi"
    },
@@ -7708,8 +7731,18 @@
    "state": "known"
   },
   {
+   "id": "SOG-0917",
+   "app": "maintenance",
+   "title": {
+    "fr": "Bosnie-Herzégovine (LQ) : tout vient d’openAIP alors que l’eAIP officiel de BHANSA existe"
+   },
+   "test": "Compagnie › Données : dépose la fiche AD 4 d'un terrain de Bosnie-Herzégovine (PDF de l'AIP). Puis Pilote › Carte › ce terrain : sa fiche montre une ligne « Tour de piste » avec le côté et la hauteur tels qu'imprimés. Le PDF n'est pas gardé, seuls les faits le sont.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
    "id": "SOG-0921",
-   "app": "pilote",
+   "app": "compagnie",
    "title": {
     "fr": "Ouvrir un CR précis par son adresse ; liens vers le CR et vers le débriefing depuis le suivi d’une mission"
    },
@@ -7719,36 +7752,6 @@
   }
  ],
  "decisions": [
-  {
-   "id": "Q-0380",
-   "fiche": "SOG-0333",
-   "app": "maintenance",
-   "question": "Compte rendu › Mesures : le journal du « planificateur de courbes carburant » dans XP12\\Output, c’est quel fichier ?",
-   "context": "Aujourd’hui, « Mesures » ne lit que les fichiers FuelPhaseMonitor du dossier Output d’X-Plane. Sans un exemple de la forme du second journal, on ne peut pas écrire sa lecture sans deviner.",
-   "options": [
-    "Tu déposes dans organisation/ ses 5 premières lignes, valeurs inventées (la forme suffit)",
-    "C’est le FuelPhaseMonitor déjà lu : on ne fait que le carnet d’X-Plane",
-    "Plus tard"
-   ],
-   "since": "2026-12-11",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0381",
-   "fiche": "SOG-0333",
-   "app": "maintenance",
-   "question": "Compte rendu › Mesures : pour lire le carnet d’X-Plane (Output/logbooks), comment connaître ses colonnes ?",
-   "context": "Aucune valeur de ton carnet n’entre dans le dépôt : les cas reprennent des valeurs inventées. La troisième réponse ne demande rien sur ton poste.",
-   "options": [
-    "Features lit les 3 premières lignes sur ton poste, sans rien copier ni garder",
-    "Tu déposes 3 lignes aux valeurs inventées",
-    "D’après la forme publique de Laminar, avec « ligne non lue » si elle diffère"
-   ],
-   "since": "2026-12-11",
-   "state": "todo",
-   "recommended": 2
-  },
   {
    "id": "Q-0142",
    "fiche": "SOG-0113",
@@ -8639,6 +8642,42 @@
    "choice": 0,
    "text": "les deux codes, et plus s’il le faut",
    "at": "2026-12-11T14:28:53Z"
+  },
+  {
+   "id": "Q-0380",
+   "fiche": "SOG-0333",
+   "app": "maintenance",
+   "question": "Compte rendu › Mesures : le journal du « planificateur de courbes carburant » dans XP12\\Output, c’est quel fichier ?",
+   "context": "Aujourd’hui, « Mesures » ne lit que les fichiers FuelPhaseMonitor du dossier Output d’X-Plane. Sans un exemple de la forme du second journal, on ne peut pas écrire sa lecture sans deviner.",
+   "options": [
+    "Tu déposes dans organisation/ ses 5 premières lignes, valeurs inventées (la forme suffit)",
+    "C’est le FuelPhaseMonitor déjà lu : on ne fait que le carnet d’X-Plane",
+    "Plus tard"
+   ],
+   "since": "2026-12-11",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-11T17:01:09Z"
+  },
+  {
+   "id": "Q-0381",
+   "fiche": "SOG-0333",
+   "app": "maintenance",
+   "question": "Compte rendu › Mesures : pour lire le carnet d’X-Plane (Output/logbooks), comment connaître ses colonnes ?",
+   "context": "Aucune valeur de ton carnet n’entre dans le dépôt : les cas reprennent des valeurs inventées. La troisième réponse ne demande rien sur ton poste.",
+   "options": [
+    "Features lit les 3 premières lignes sur ton poste, sans rien copier ni garder",
+    "Tu déposes 3 lignes aux valeurs inventées",
+    "D’après la forme publique de Laminar, avec « ligne non lue » si elle diffère"
+   ],
+   "since": "2026-12-11",
+   "state": "answered",
+   "recommended": 2,
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-11T17:00:46Z"
   }
  ],
  "readers": [
