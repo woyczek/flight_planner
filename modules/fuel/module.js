@@ -1403,6 +1403,15 @@ const TX = {
     'Comprobando la ruta a {fl}…'
   ],
   // SOG-0908 : la seule correction d'« Auto » sous les yeux du pilote, et sa cause (liste fermée ; la raison du moteur reste dans le pli)
+  // SOG-0908 b (l'ergonome, 11/12) : la parité demandée au moteur AVANT la recherche n'est pas une correction — le niveau de la bonne
+  // famille et la route magnétique du tracé direct (un entier, aucune direction nommée)
+  levelAutoParity: ['{from} → {to} : niveau {p}, route magnétique au {deg}°.', '{from} → {to}: {p} level, magnetic track {deg}°.',
+    '{from} → {to}: {p} Flugfläche, missweisender Kurs {deg}°.', '{from} → {to}: nivel {p}, rumbo magnético {deg}°.'
+  ],
+  levelAutoParityWord: {
+    odd: ['impair', 'odd', 'ungerade', 'impar'],
+    even: ['pair', 'even', 'gerade', 'par']
+  },
   levelAutoFixed: ['Corrigé par le moteur de route : {from} → {to} ({cause})', 'Corrected by the route engine: {from} → {to} ({cause})',
     'Von der Routenberechnung korrigiert: {from} → {to} ({cause})', 'Corregido por el motor de rutas: {from} → {to} ({cause})'
   ],
@@ -7176,6 +7185,8 @@ async function autoRun(s, key, launcher, ctrl, pool, old) {
     par.set(hi, p);
   }
   let res, fls;
+  const lp = live();
+  if (lp) lp.par = par; // SOG-0908 b : la parité du moteur de chaque tranche (la phrase du niveau)
   if (![...par.values()].every(p => p.ok)) {
     res = await search(old);
     fls = old.map(flOf);
@@ -7318,12 +7329,21 @@ function autoJudge(cands, blind, trackDeg) {
     unsure = x.verdict === 'unverifiable' || x.unverifiableCount > 0,
     b = by.get(flOf(L.blind)),
     cause = pick.h === L.blind.h ? null : !b || good(b) && b.semicircular === 'warning' ? 'parity' : b.verdict === 'violates' ?
-    'violates' : 'noroute';
+    'violates' : 'noroute',
+    // SOG-0908 b : `blind` jamais cherché parce que le moteur a DÉCIDÉ l'autre famille avant la recherche (sa route magnétique connue)
+    decided = L.par?.get?.(pick.h >= 19500),
+    asked = !b && pick.h !== L.blind.h && decided?.ok && decided.parity !== 'undecided' && Number.isInteger(decided.trackMag) ? decided :
+    null;
   return {
     pick,
     engine: true,
     say: (fl, t) => ({
-      main: (cause ? tt(TX.levelAutoFixed, {
+      main: (asked ? tt(TX.levelAutoParity, {
+        from: flTxt(L.blind.h),
+        to: fl,
+        p: tt(TX.levelAutoParityWord[asked.parity]),
+        deg: String(asked.trackMag).padStart(3, '0')
+      }) : cause ? tt(TX.levelAutoFixed, {
         from: flTxt(L.blind.h),
         to: fl,
         cause: tt(TX.levelAutoFixCause[cause], {

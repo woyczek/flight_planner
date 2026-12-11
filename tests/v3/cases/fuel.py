@@ -15782,19 +15782,19 @@ def f424(c):
 _A908 = {'fr': {'check': 'Vérification de la route à {fl}…', 'fixed': 'Corrigé par le moteur de route : {a} → {b} ({cause})',
                 'noroute': 'pas de route valide à {fl}', 'parity': 'parité lue sur la route magnétique', 'valid': 'le moins gourmand à l’estimation, avec une route valide',
                 'unsure': 'le moins gourmand à l’estimation, route non vérifiée en entier',
-                'semi': 'hors règle semi-circulaire', 'warn': 'Route vérifiée, sauf en 1 point que le moteur ne sait pas contrôler : le validateur Eurocontrol peut la refuser.'},
+                'semi': 'hors règle semi-circulaire', 'decided': '{a} → {b} : niveau {p}, route magnétique au 243°.', 'even': 'pair', 'warn': 'Route vérifiée, sauf en 1 point que le moteur ne sait pas contrôler : le validateur Eurocontrol peut la refuser.'},
          'en': {'check': 'Checking the route at {fl}…', 'fixed': 'Corrected by the route engine: {a} → {b} ({cause})',
                 'noroute': 'no valid route at {fl}', 'parity': 'parity read on the magnetic track', 'valid': 'the lowest estimated burn, with a valid route',
                 'unsure': 'the lowest estimated burn, route not fully checked',
-                'semi': 'outside the semicircular rule', 'warn': 'Route checked, except at 1 point the engine cannot check: the Eurocontrol validator may reject it.'},
+                'semi': 'outside the semicircular rule', 'decided': '{a} → {b}: {p} level, magnetic track 243°.', 'even': 'even', 'warn': 'Route checked, except at 1 point the engine cannot check: the Eurocontrol validator may reject it.'},
          'de': {'check': 'Route wird auf {fl} geprüft…', 'fixed': 'Von der Routenberechnung korrigiert: {a} → {b} ({cause})',
                 'noroute': 'keine gültige Route auf {fl}', 'parity': 'Parität nach dem missweisenden Kurs', 'valid': 'geringster geschätzter Verbrauch, mit gültiger Route',
                 'unsure': 'geringster geschätzter Verbrauch, Route nicht vollständig geprüft',
-                'semi': 'Halbkreisregel', 'warn': 'Route geprüft, außer an 1 Stelle, die die Engine nicht prüfen kann: Der Eurocontrol-Validator kann sie ablehnen.'},
+                'semi': 'Halbkreisregel', 'decided': '{a} → {b}: {p} Flugfläche, missweisender Kurs 243°.', 'even': 'gerade', 'warn': 'Route geprüft, außer an 1 Stelle, die die Engine nicht prüfen kann: Der Eurocontrol-Validator kann sie ablehnen.'},
          'es': {'check': 'Comprobando la ruta a {fl}…', 'fixed': 'Corregido por el motor de rutas: {a} → {b} ({cause})',
                 'noroute': 'sin ruta válida a {fl}', 'parity': 'paridad leída en la ruta magnética', 'valid': 'el de menor consumo estimado, con ruta válida',
                 'unsure': 'el de menor consumo estimado, ruta no comprobada por completo',
-                'semi': 'regla semicircular', 'warn': 'Ruta comprobada, salvo en 1 punto que el motor no sabe comprobar: el validador de Eurocontrol puede rechazarla.'}}
+                'semi': 'regla semicircular', 'decided': '{a} → {b}: nivel {p}, rumbo magnético 243°.', 'even': 'par', 'warn': 'Ruta comprobada, salvo en 1 punto que el motor no sabe comprobar: el validador de Eurocontrol puede rechazarla.'}}
 
 
 def _fl(x):
@@ -15955,7 +15955,7 @@ def f426(c):
 
 def _parity(par, why=None):
     """The engine's answer to route/compute {action: 'parity'} (AeroDB's shape, 11 Dec), invented values."""
-    return lambda a: {'ok': True, 'parity': par, 'track_mag': 357.0 if par != 'undecided' else 1.5, 'margin': 3.0 if par != 'undecided' else 1.5,
+    return lambda a: {'ok': True, 'parity': par, 'track_mag': 243.4 if par != 'undecided' else 1.5, 'margin': 3.0 if par != 'undecided' else 1.5,
                       'cut': '000/180', 'zone': 'LF', 'why': why}
 
 
@@ -15974,7 +15974,8 @@ def _a908b(c, st):
     to_step(c, 0)
     n0 = len(st['posts'])
     c.tap(f'{FUEL} [data-do="levelauto"]')
-    c.until(f"(document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '').includes('(') ", timeout=15000, what='a result')
+    # a result: a correction or a reason « (…) », or the parity sentence « … : niveau pair, … » (SOG-0908 b, no parenthesis)
+    c.until(f"/[(°]/.test(document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '')", timeout=15000, what='a result')
     c.wait(2500)  # nothing more may be asked
     args = [p.get('args') or {} for p in st['posts'][n0:]]
     return [a for a in args if a.get('action') == 'parity'], [a for a in args if 'levels' in a]
@@ -16005,8 +16006,8 @@ def f428(c):
     c.ok(lv and all(x % 20 == 0 for x in lv) and got[0].get('first_valid') is True and len(lv) <= 7, got[0],
          'the even family only, 7 at most, stopped at the first valid')
     c.until(f"(v) => document.querySelector('{fl}').value === v", str(lv[0]), what='the first valid even level')
-    c.eq(_a908_main(c), norm(W['fixed'].format(a=_fl(blind), b=_fl(lv[0]), cause=W['parity'])), 'the one correction, the parity cause',
-         what='line, decided')
+    c.eq(_a908_main(c), norm(W['decided'].format(a=_fl(blind), b=_fl(lv[0]), p=W['even'])),
+         'the parity asked before the search: not a correction, the family and the magnetic track (red before: « Corrigé … »)', what='line, decided')
     c.js(_F281_NOTES_OFF)
     c.js(f"document.querySelector('{fl}').scrollIntoView({{block: 'center'}})")
     c.shot(f'F428_{c.design}_390_{c.lang}_decided.png')

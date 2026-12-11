@@ -299,10 +299,13 @@ export async function parity(launcher, args, {
       ok: false,
       reason: r?.status === 409 ? 'busy' : 'failed'
     };
+    const tm = Number.isFinite(x.track_mag) && x.track_mag >= 0 && x.track_mag <= 360 ? Math.round(x.track_mag) % 360 : null;
     return {
       ok: true,
       parity: x.parity,
-      why: PARITY_WHY.includes(x.why) ? x.why : null
+      why: PARITY_WHY.includes(x.why) ? x.why : null,
+      // SOG-0908 b (l'ergonome) : la route magnétique du tracé direct, en degrés entiers (0 à 359), pour la phrase ; null sinon
+      trackMag: tm
     };
   } catch {
     return {
