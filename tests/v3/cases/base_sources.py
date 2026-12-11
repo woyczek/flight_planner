@@ -5090,3 +5090,73 @@ def k1668(c):
         (org / 'CAPACITES.json').write_text(json.dumps({'fonctions': [{'id': 'fuel', 'bloc': 'vol', 'capacites': [{'id': f'fuel.{i % 999 + 1}', 'plan': 'livré'} for i in range(2000)]
                                                                      + [{'id': f'a{n}.1', 'plan': 'livré'} for n in range(0)]}]}), encoding='utf-8')
         c.eq(run(action='heat', id='fuel.5', heat='froid').get('ok'), True, 'a big list of capacities is bounded, not refused (500 ids at most)', what='bounded list')
+
+
+@case('K1683', 'Iceland (Avians), a page deposited by hand and REFUSED is said with its file and its reason, never « aucune page » (SOG-0838): an endless tag, a page that is neither the ENR 4.4 nor a route, a file over 4 MB; the reason is kept behind a failed taking from the site too; a deposit that reads is unchanged',
+      'K', static=True,
+      rule='SOG-0838 (the relay, 7 Dec 2026): since SOG-0831 the reader refuses a tag left unfinished after 4 096 signs (a ValueError), and the deposit swallowed it: the screen said « aucune page déposée à la main » for a page the pilot HAD dropped. Red before: the line says no page, the file and its reason are nowhere')
+def k1668(c):
+    import datetime
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    RJ, BS, AF, DS = _mods()
+    import avians_eaip as A
+    import avians_fixture as F
+    today = datetime.date(2026, 12, 7)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        up = Path(td) / 'data' / 'local' / 'upload'
+        up.mkdir(parents=True)
+
+        def put(name, text):
+            (up / name).write_text(text, encoding='utf-8')
+
+        def clear():
+            for f in up.iterdir():
+                f.unlink()
+        # one page, an endless tag: refused, said with the file and the reason (not « aucune page »)
+        put('avians_is_enr_4.4.html', F.points_page() + '<' + 'x' * 5000)
+        ent, err = A.from_deposit([str(up)], today)
+        text = ' | '.join(err)
+        c.ok(not ent and 'avians_is_enr_4.4.html' in text and 'refusée' in text and 'balise' in text and 'jamais finie' in text and 'aucune page déposée à la main :' not in text, text,
+             'an endless tag: the file is named, « refusée », the reason (une balise de la page n’est jamais finie) is written, and the line is not « aucune page déposée à la main »')
+        c.ok(len(err) == 1 and 'avians_is_enr_4.4.html' in err[0] and 'jamais finie' in err[0], err, 'ONE line, and it carries the file and its reason: the screen shows the FIRST error of a taking only (regen/base_sources.py)')
+        # the points page reads, ONE route page is refused (a comment never closed): the pilot is told which one
+        clear()
+        put('avians_is_enr_4.4.html', F.points_page())
+        put('avians_is_enr_3.2_UT587.html', F.UT587 + '<!-- jamais fermé ' + 'y' * 5000)
+        ent, err = A.from_deposit([str(up)], today)
+        text = ' | '.join(err)
+        c.ok(not ent and 'avians_is_enr_3.2_UT587.html' in text and 'commentaire' in text, text, 'a route page refused leaves « no route »: the file and its reason are said (un commentaire jamais fermé)')
+        # a file of the right name that is not a page of the eAIP, and a file over 4 MB
+        clear()
+        put('avians_is_enr_4.4.html', '<html><body><p>autre chose</p></body></html>')
+        put('avians_is_enr_3.2_Y25.html', 'x' * (A.PAGE_MAX + 10))
+        ent, err = A.from_deposit([str(up)], today)
+        text = ' | '.join(err)
+        c.ok(not ent and "ni l’ENR 4.4 ni une page de route" in text and 'plus de 4 Mo' in text and 'avians_is_enr_3.2_Y25.html' in text, text, 'a page that is neither the ENR 4.4 nor a route, and a file over 4 MB: each named with its reason')
+        # nothing deposited at all: the line of before
+        clear()
+        ent, err = A.from_deposit([str(up)], today)
+        c.eq((ent, len(err), 'aucune page déposée à la main (' in err[0]), ([], 1, True), 'no file: the line of before, alone', what='none')
+        # a deposit that reads: unchanged (the entry, no error)
+        clear()
+        put('avians_is_enr_4.4.html', F.points_page())
+        put('avians_is_enr_3.2_UT587.html', F.UT587)
+        put('avians_is_enr_3.2_Y25.html', F.Y25)
+        ent, err = A.from_deposit([str(up)], today)
+        c.eq((err, len(ent), ent[0]['datedBy']), ([], 1, 'file'), 'a deposit that reads gives its entry and no error', what='reads')
+        # behind a failed taking from the site: the refusals follow the site's errors and the invitation to deposit
+        clear()
+        put('avians_is_enr_4.4.html', F.points_page() + '<' + 'x' * 5000)
+        data = Path(td) / 'data'
+        orig = AF._pause
+        AF._pause = lambda s: None
+        try:
+            with _Net(AF, {'eaip.avians.is': ('os', 'timed out')}):
+                out, err = AF.avians(str(data), today=today)
+        finally:
+            AF._pause = orig
+        text = ' | '.join(err)
+        c.ok(not out and 'ou déposer à la main' in text and 'avians_is_enr_4.4.html' in text and 'jamais finie' in text and 'avians_is_enr_4.4.html' in err[0] and 'jamais finie' in err[0], text,
+             'the site is down and the deposit is refused: the file refused and its reason come FIRST (the screen shows the first error only), then the error of the site and the invitation')

@@ -255,10 +255,27 @@ def convert(points_page, route_pages, issue, pages=None):
 
 
 # ----------------------------------------------------------------------------------------------------------------------- le repli : les pages déposées à la main
-def deposited(folders, today=None):
+def _why(e):
+    """La raison d'un refus de page, en français : les trois refus de l'analyseur (tools/aip/package.py, `feed_bounded`) sont dits ; tout autre est cité tel quel (une liste fermée, du texte)."""
+    t = str(e)
+    if 'tag of the page is not finished' in t:
+        return 'une balise de la page n’est jamais finie (plus de 4 096 signes)'
+    if 'comment of the page is never closed' in t:
+        return 'un commentaire de la page n’est jamais fermé'
+    return t[:160]
+
+
+def refused_line(refused):
+    """UNE phrase pour les fichiers déposés REFUSÉS ([(nom, raison)]) : « refusée : nom (raison) ; … » (cinq au plus). L'écran ne montre que la PREMIÈRE erreur d'une prise (`regen/base_sources.py`, `entry['message']`) : le refus et sa raison s'écrivent dans cette ligne-là, jamais dans une suivante."""
+    said = [f'{n} : {why}' for n, why in refused[:5]] + ([f'et {len(refused) - 5} autre(s)'] if len(refused) > 5 else [])
+    return 'refusée' + ('s' if len(refused) > 1 else '') + ' : ' + ' ; '.join(said)
+
+
+def deposited(folders, today=None, refused=None):
     """Les pages DÉPOSÉES (data/local/upload/avians_is_enr_*.html, rangées sous leur nom canonique par la reconnaissance du CONTENU) : ({ 'points': page, désignateur: page }, date AAAA-MM-JJ) ; rien si l'ENR 4.4 ou toute route manque. Les noms ne sont jamais pris d'ailleurs ;
     chaque page est re-reconnue par son contenu avant d'être gardée ; au plus MAX_ROUTE_PAGES routes (les suivantes sont ignorées). La DATE est celle du DÉPÔT du plus récent fichier, PLAFONNÉE à aujourd'hui : les pages ne disent pas la leur, ce n'est pas la date de l'édition."""
     got, newest = {}, 0.0
+    refused = [] if refused is None else refused      # SOG-0838 : [(nom du fichier, raison)] des fichiers de nom attendu que la lecture a REFUSÉS ; rien n'y est écrit autrement
     for folder in folders:
         try:
             names = sorted(os.listdir(folder))
@@ -266,15 +283,22 @@ def deposited(folders, today=None):
             continue
         for n in names:
             p = os.path.join(folder, n)
-            if not DEPOSIT.fullmatch(n) or os.path.islink(p) or not os.path.isfile(p) or os.path.getsize(p) > PAGE_MAX:
+            if not DEPOSIT.fullmatch(n) or os.path.islink(p) or not os.path.isfile(p):
+                continue
+            if os.path.getsize(p) > PAGE_MAX:
+                refused.append((n, 'plus de 4 Mo : ce n’est pas une page de l’eAIP'))
                 continue
             try:
                 with open(p, encoding='utf-8', errors='replace') as f:
                     page = f.read(PAGE_MAX + 1)
                 rec = recognise(page)
-            except (OSError, ValueError):
+            except OSError:
+                continue
+            except ValueError as e:
+                refused.append((n, _why(e)))
                 continue
             if not rec:
+                refused.append((n, 'ce n’est ni l’ENR 4.4 ni une page de route de l’ENR 3.2'))
                 continue
             key = 'points' if rec[0] == 'points' else rec[1]
             if key != 'points' and key not in got and sum(1 for k in got if k != 'points') >= MAX_ROUTE_PAGES:      # au plus MAX_ROUTE_PAGES routes
@@ -292,12 +316,16 @@ def deposit_name(day):
     return core.out_name('avians_is_enr_dep', day)
 
 
-def from_deposit(folders, today=None):
+def from_deposit(folders, today=None, refused=None):
     """Le GeoJSON des pages déposées : ([entrée], [erreurs]). L'entrée n'a PAS d'`edition` (les pages ne disent pas la leur) : `deposited` = la date du dépôt (plafonnée à aujourd'hui), `datedBy: 'file'` ; le fichier s'appelle deposit_name(), jamais un nom d'édition."""
     import json
     label = SOURCE.split(' (')[0]
-    got, day = deposited(folders, today)
+    refused = [] if refused is None else refused
+    got, day = deposited(folders, today, refused)
     if not got:
+        # SOG-0838 : un fichier refusé n'est plus « aucune page » : UNE ligne (l'écran ne montre que la première erreur) qui dit les fichiers refusés avec leur raison, puis ce qui manque
+        if refused:
+            return [], [f'{label} : aucune page déposée à la main utilisable ; {refused_line(refused)} ; l’ENR 4.4 et au moins une page de route sont nécessaires']
         return [], [f'{label} : aucune page déposée à la main (l’ENR 4.4 et au moins une page de route sont nécessaires)']
     routes = [v for k, v in sorted(got.items()) if k != 'points']
     pages = {'read': len(routes), 'of': len(routes)}
