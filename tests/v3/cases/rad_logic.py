@@ -231,3 +231,21 @@ def k1064(c):
     rule['values'][8] = 'COMPULSORY FOR TFC\n1. ARR ZZCC A. VIA ABCDE & BLW FL245 AT ABCDE B. VIA FGHIJ & ABV FL245 AT FGHIJ'
     summary = R.evaluate(rd, [copy.deepcopy(HLEG)], 'ZZAA', 'ZZBB', datetime(2026, 12, 1, 10), [rule], {'ABCDE', 'FGHIJ'}, 350)
     c.eq((summary['evaluated_conditions'], summary['findings'], 'interpréter' in rule['assessment']), (1, [], False), 'the condition is evaluated (true by the second child), nothing is found, the rule is no longer « to interpret »', what='compulsory')
+
+
+@case('K1686', 'RAD forms (1), SOG-0915: « ONLY AVBL AND COMPULSORY FOR TFC » (EG2822, refused by the Eurocontrol validator) is a rule of its own — the route is allowed only for the traffic of the condition AND that traffic must take it: flown without the condition, or the condition met and not flown, is an infraction; both or neither is not',
+      'K', static=True, tags=('fra-tools',),
+      rule='SOG-0915 lot of 12 December (relay decision (1)): the third validation of the user (LFPO-BIKF FL380) refused EG2822M; the mode was read as « syntax unknown » and the rule stayed « à interpréter »; invented data')
+def k1686(c):
+    R, rd, ctx = scene()
+    got = {}
+    for flown in (True, False):
+        for condition in ('ARR ZZBB', 'ARR ZZCC'):
+            rule = candidate()
+            rule['values'][8] = 'ONLY AVBL AND COMPULSORY FOR TFC' + chr(10) + condition
+            leg = copy.deepcopy(HLEG)
+            leg['via'] = 'A1' if flown else 'A2'
+            summary = R.evaluate(rd, [leg], 'ZZAA', 'ZZBB', datetime(2026, 12, 1, 10), [rule], {'ABCDE', 'FGHIJ'}, 350)
+            got[(flown, condition)] = (summary['evaluated_conditions'], len(summary['findings']))
+    c.eq(got, {(True, 'ARR ZZBB'): (1, 0), (True, 'ARR ZZCC'): (1, 1), (False, 'ARR ZZBB'): (1, 1), (False, 'ARR ZZCC'): (1, 0)},
+         'decided in all four cases; flown and the condition met: no finding; flown and the condition not met: one; not flown and the condition met: one (compulsory); neither: none', what='four combinations')
