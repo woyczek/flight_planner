@@ -696,12 +696,16 @@
     for (const e of root.children) e.__gen = e.outerHTML; // le HTML construit, tel qu'il est avant que quoi que ce soit n'y écrive
   };
 
+  // une carte que le cadre peint lui-même (c.status.bind : ses lignes arrivent du lanceur, de la base, des Travaux… après le premier dessin) garde son nœud : son HTML construit
+  // change d'un dessin à l'autre sans que la carte ait à être remplacée, le peintre vivant la met à jour (SOG-0916 : la ligne « Travaux du lanceur » arrive à la lecture de la liste)
+  const LIVE = new Set(['c:status']);
+
   function merge(oldP, newP) {
     const pool = [...oldP.children],
       out = [];
     for (const n of [...newP.children]) {
       const k = keyOf(n),
-        same = pool.find(o => o.__gen === n.__gen && keyOf(o) === k);
+        same = pool.find(o => keyOf(o) === k && (o.__gen === n.__gen || LIVE.has(k)));
       if (same) {
         pool.splice(pool.indexOf(same), 1);
         out.push(same);

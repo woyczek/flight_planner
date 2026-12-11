@@ -18485,7 +18485,7 @@ _JOBS_SAY = {
 
 
 @case('A512', 'Travaux du lanceur, the words (SOG-0916): the list of the launcher is revalidated (closed codes, short words, bounded numbers; a forged value is dropped, never shown) and said in sentences of a pilot in the four languages: a line is « what — how long », « who, from where · why », and a THIRD line only for an anomaly (orange) or an explanation (grey); the sum says « 4 running · 2 waiting »; the words of a job are those of busy.js',
-      'A', langs4=True, designs=('standard',), screens=False, phone=False, night=False, tags=('settings',),
+      'A', langs4=True, designs=('standard',), screens=False, phone=True, night=False, tags=('settings',),
       rule='SOG-0916 (the ergonomist, 11 Dec 2026; the contract of BUGS: GET /__setup/regen/list, closed lists why, screen, effect, cause, cut_by): frame/lib/jobs_view.js is pure; one name per job, the panel\u2019s, everywhere (busy.js has the same French words); Security 11 Dec: every field of a POST body is shown escaped only')
 def a512(c):
     lang = c.lang
