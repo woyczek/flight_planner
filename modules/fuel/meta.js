@@ -47,7 +47,7 @@ export const meta = {
     'suggest.js', 'keep.js',
     '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', 'route_engine.js', 'route_reasons.js', 'zone_gap.js', 'fpl.js',
     'altn_check.js', 'altn_nolen.js', 'mission_chip.js', 'proc_text.js', 'route_lines.js', 'autonomy.js', 'copy_said.js',
-    'route_timing.js',
+    'route_timing.js', 'auto_words.js',
     'quote_calc.js', 'open_batch.js', 'app_trans.js', 'fpl_ivao.js', 'fpl_vatsim.js', 'climb_chart.js',
     'stale_line.js', '../data/zone_stale.js', 'route_limits.js',
     'ceiling.js',
