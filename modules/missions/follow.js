@@ -27,13 +27,15 @@ import {
   plain,
   clean
 } from '../../frame/lib/untrusted.js';
+import {
+  TRI,
+  MISSION_ID as MID
+} from '../../frame/lib/mission.js'; // LA forme du trigramme et de l'identifiant de mission, écrite une fois (SOG-0468, N253)
 
 export const SCHEMA = 1;
 export const NOTES_MAX = 500; // signes de « Mes notes » (une ligne, comme la V2)
 export const V2_STATUS = ['ordered', 'generated', 'planned', 'flown', 'reported', 'cancelled']; // STATUS de shared/mission_registry.js
-const TRI = /^[A-Z]{3}$/,
-  MID = /^[A-Z]-\d{3}[A-Z]?$/,
-  DAY = /^\d{4}-\d{2}-\d{2}$/,
+const DAY = /^\d{4}-\d{2}-\d{2}$/,
   CRID = /^CR[A-Z]-[A-Z0-9]{2,5}-\d{1,4}$/;
 /** Un texte d'un fichier : visible, replié, coupé. */
 const cut = (v, n) => typeof v === 'string' || typeof v === 'number' ? clean(v).slice(0, n) : '';
