@@ -1,7 +1,7 @@
 // V3 missions — le suivi d'une mission (SOG-0897, maquette modules/missions/maquette/suivi.md, validée le 11 déc. 2026) : le calcul pur.
 // Ni page, ni stockage, ni réseau. Trois sources, toutes NON FIABLES (écrites par n'importe quel pilote ou appareil) :
 //   · les comptes rendus publiés (cr/reports/) : leur mission, leur date, leur auteur — ceux de TOUS les pilotes sont montrés dans le suivi ;
-//     seuls les miens (ou sans auteur) font « Volée le » ;
+//     seuls les miens font « Volée le » (un CR sans trigramme valide ne compte pour personne, Sécurisation, 11 déc.) ;
 //   · MON suivi, dans mon espace personnel : pilot/<TRI>/suivi/<ID>.json { schema, mission, notes, abandonedAt, updated_at } — mes notes
 //     et mon abandon, jamais dans un fichier des missions que les autres lisent ;
 //   · le suivi du Centre de la V2 (missions/<dossier>/suivi.yaml, ou sa copie dans la ligne du registre) : LU, jamais réécrit ni purgé ;
@@ -10,7 +10,7 @@
 //   crMission(report) → l'identifiant de mission d'un CR ('' sinon) : la partie mission de son numéro (« CRX-003B-1 »), sinon missionNumber.
 //   crLine(report, path) → { mission, crId, date, by, authored, path } | null : une ligne du suivi, bornée.
 //   linesByMission(lines) → Map id → lignes, la plus récente d'abord.
-//   flownMine(lines, me) → Map id → { date, n } : MES vols (ou sans auteur) d'une mission ; la date du dernier.
+//   flownMine(lines, me) → Map id → { date, n } : MES vols d'une mission ; la date du dernier.
 //   minePath(tri, id) → 'pilot/<TRI>/suivi/<ID>.json' | null.
 //   readMine(doc, id) → { notes, abandonedAt, set } : mon suivi lu (set : le fichier existe et nomme cette mission).
 //   mineDoc(id, mine, now) → le document à écrire (rien d'autre que ses champs).
@@ -37,10 +37,15 @@ const TRI = /^[A-Z]{3}$/,
   CRID = /^CR[A-Z]-[A-Z0-9]{2,5}-\d{1,4}$/;
 /** Un texte d'un fichier : visible, replié, coupé. */
 const cut = (v, n) => typeof v === 'string' || typeof v === 'number' ? clean(v).slice(0, n) : '';
-/** Une date AAAA-MM-JJ (les dix premiers signes d'un texte), '' sinon. */
+/** Un texte saisi (des notes) : une chaîne seulement — un nombre n'est pas une note (« Infinity », Sécurisation, 11 déc.). */
+const text = (v, n) => typeof v === 'string' ? clean(v).slice(0, n) : '';
+/** Une date AAAA-MM-JJ (les dix premiers signes d'un texte) qui est un jour du calendrier (ni « 2026-13-45 » ni un 30 février),
+ *  '' sinon. */
 const dayOf = v => {
   const d = cut(v, 40).slice(0, 10);
-  return DAY.test(d) ? d : '';
+  if (!DAY.test(d)) return '';
+  const t = new Date(`${d}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d ? d : '';
 };
 
 /** L'identifiant de mission d'un CR (voir l'en-tête) ; un ancien enregistrement qui portait la mission elle-même est encore lu. */
@@ -84,13 +89,14 @@ export function linesByMission(lines) {
   return out;
 }
 
-/** MES vols d'une mission (les miens, ou sans auteur, quand je n'ai pas de trigramme : tous) : { date du dernier, nombre }. Une date
- *  vide ne remplace jamais une date connue ; le CR d'un autre pilote ne compte pas (décision de l'ergonome, 11 déc. 2026). */
+/** MES vols d'une mission : { date du dernier, nombre }. Une date vide ne remplace jamais une date connue ; le CR d'un autre pilote
+ *  ne compte pas (décision de l'ergonome, 11 déc. 2026), un CR sans trigramme valide (absent, ou qui n'est pas un texte) non plus :
+ *  il ne compte pour personne (Sécurisation, 11 déc.) ; sans trigramme, je n'ai rien volé. */
 export function flownMine(lines, me = '') {
   const out = new Map(),
     t = String(me || '').toUpperCase();
   for (const l of Array.isArray(lines) ? lines : []) {
-    if (!l?.mission || t && l.authored && l.by !== t) continue;
+    if (!l?.mission || !t || l.by !== t) continue;
     const was = out.get(l.mission);
     out.set(l.mission, {
       date: was && was.date > l.date ? was.date : l.date,
@@ -116,7 +122,7 @@ export function readMine(doc, id) {
     set: false
   };
   return {
-    notes: cut(own(d, 'notes'), NOTES_MAX),
+    notes: text(own(d, 'notes'), NOTES_MAX),
     abandonedAt: dayOf(own(d, 'abandonedAt')),
     set: true
   };
@@ -127,7 +133,7 @@ export function mineDoc(id, mine, now = new Date().toISOString()) {
   return {
     schema: SCHEMA,
     mission: String(id || ''),
-    notes: cut(mine?.notes, NOTES_MAX),
+    notes: text(mine?.notes, NOTES_MAX),
     abandonedAt: dayOf(mine?.abandonedAt),
     updated_at: String(now)
   };
@@ -142,7 +148,7 @@ export function readV2(src) {
     out = {
       status: V2_STATUS.includes(st) ? st : '',
       flownAt: dayOf(own(d, 'flownAt')),
-      notes: cut(own(d, 'notes'), NOTES_MAX)
+      notes: text(own(d, 'notes'), NOTES_MAX)
     };
   return out.status || out.flownAt || out.notes ? out : null;
 }

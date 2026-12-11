@@ -70,8 +70,8 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   seven rows then "N autres", a search (id, title, aerodrome, type), a filter by family and by aircraft category.
 - **Each row**: id, title, family, origin → destination, aircraft type, estimated block, and the pilot's own state —
   "volée le …" from the flight log (a report of `cr/reports/` naming this mission — `metadata.missionId` is the REPORT's number,
-  « CRX-003B-1 », whose mission part is read, else `metadata.missionNumber`; case N307 — written by this pilot or
-  without author; case N2; the date of the LAST of these reports, never the first file read: case N307), "affectée" from `affectations.json` when a line carries this pilot's trigram (later, with § 6).
+  « CRX-003B-1 », whose mission part is read, else `metadata.missionNumber`; case N307 — written by this pilot (a
+  report without a valid trigram counts for nobody: case N308); case N2; the date of the LAST of these reports, never the first file read: case N307), "affectée" from `affectations.json` when a line carries this pilot's trigram (later, with § 6).
   Nothing else. The list, the order, the families, the search and the family filter: case N2. The search also reads the
   registry's activity (`type`, `subtype`: MEDEVAC, BFM), callsigns and teams (name, service, type: SAMU66, SAMU, H135) and the ICAO codes
   of the aerodromes; what it reads is written under the field (SOG-0009, N6).
@@ -128,8 +128,8 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   (`pilot/<TRI>/suivi/<ID>.json`), the V2's follow-up (`missions/<folder>/suivi.yaml`, and its copy in the registry row).
 - **The reports**: the mission of a report is the mission part of its number (`metadata.missionId`, « CRX-003B-1 »), else
   `metadata.missionNumber`. Every pilot's report is listed in the Suivi, newest first, one plain-text line « CR X-003B-2 · 23/10/2026 ·
-  ABC » (no link before SOG-0921; a report without a trigram keeps its line without a name). « Volée le » counts MY reports only (or
-  reports without author): the last date and how many (« · 2 vols ») on the sheet and the Registry row; a mission only another pilot
+  ABC » (no link before SOG-0921; a report without a trigram keeps its line without a name). « Volée le » counts MY reports only (a
+  report without a valid trigram counts for nobody): the last date and how many (« · 2 vols ») on the sheet and the Registry row; a mission only another pilot
   flew stays « pas volée » for me and the draw keeps it (the ergonomist, 11 Dec). Cases N307, N308.
 - **Mine**: « Mes notes » (one line, 500 signs) and the drop (« Abandonner cette mission », a day; « Reprendre » takes it back) live
   in my personal space, `pilot/<TRI>/suivi/<ID>.json` `{ schema: 1, mission, notes, abandonedAt, updated_at }`, never in a file of
@@ -138,8 +138,8 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   the field says « Une note sur cette mission » and, under it, « rangée dans votre dossier du dépôt : lisible par qui a accès au
   dépôt ». A dropped mission's Suivi STARTS with « Abandonnée le … Reprendre », in place of « Pas encore volée. » (the maquette).
   Cases N309, N310.
-- **The draw** leaves my dropped missions out, never in silence: a note « n mission(s) abandonnée(s) écartée(s) du tirage. » with
-  « Les voir » (the list, dropped missions only, « Tout montrer »). The list row, the sheet and the Registry row say « abandonnée ».
+- **The draw** leaves my dropped missions out, never in silence: a grey line under the buttons of the drawn card, « n mission(s)
+  abandonnée(s) écartée(s) du tirage. Voir » (the list, dropped missions only, « Tout montrer »); a note only when nothing is drawn. The list row, the sheet and the Registry row say « abandonnée ».
   Case N310.
 - **The V2** is read, never rewritten nor purged: its « Volée le » kept when no report gives a date, marked « saisi dans la V2 »;
   « abandonnée » is my starting point (« Reprendre » writes MY file); the other statuses shown as they are (« Statut dans la V2 : planifiée »); its notes in a read-only block « Notes de la V2 » with « Reprendre dans mes notes ». suivi.yaml (read at the
