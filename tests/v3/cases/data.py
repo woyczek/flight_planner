@@ -17180,7 +17180,7 @@ def _space(count=340, used=212 * 1048576, mio=500):
     return {'ok': True, 'local': {'bytes': 0, 'files': 0, 'partial': False}, 'folders': {}, 'charts': {'bytes': used, 'count': count, 'mio': mio}}
 
 
-@case('K1627', "Données: the line « Cartes gardées par le lanceur » under « Cartes du poste » says the space the launcher keeps for the charts the Map opens (« 212 Mio sur 500 Mio · 340 cartes ») with a "
+@case('K1627', "Données: the line « Cartes gardées par le lanceur » under « Cartes du poste » says the space the launcher keeps for the charts the Map opens (« 212 sur 500 Mio · 340 cartes ») with a "
       "thin bar and the button « Vider… » (accessible name « Vider les cartes gardées… »); « Vider… » asks ONE question with the count, then purges (base/chartcache purge) and the line is read again; "
       "unfolding the line shows the ceiling (64 to 4 096 Mio), set by base/chartcache limit; no line without the verb base/space",
       'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
@@ -17214,9 +17214,10 @@ def k1627(c):
     _all_open(c)
     c.until("!!document.querySelector('[data-set-panel=proc] [data-cache-text]')", timeout=10000, what='the line of the kept charts')
     text = c.text('[data-set-panel=proc] [data-cache-text]').replace('\u202f', '')
-    want = {'fr': 'Cartes gardées par le lanceur: 212 Mio sur 500 Mio · 340 cartes', 'en': 'Charts kept by the launcher: 212 MiB of 500 MiB · 340 charts',
-            'de': 'Vom Starter gehaltene Karten: 212 MiB von 500 MiB · 340 Karten', 'es': 'Cartas guardadas por el lanzador: 212 MiB de 500 MiB · 340 cartas'}[c.lang]
-    c.eq(text.replace(' :', ':'), want, 'the line in the four languages', what='words')
+    want = {'fr': 'Cartes gardées par le lanceur: 212 sur 500 Mio · 340 cartes', 'en': 'Charts kept by the launcher: 212 of 500 MiB · 340 charts',
+            'de': 'Vom Starter gehaltene Karten: 212 von 500 MiB · 340 Karten', 'es': 'Cartas guardadas por el lanzador: 212 de 500 MiB · 340 cartas'}[c.lang]
+    c.eq(text.replace(' ', ' ').replace(' :', ':'), want, 'the line in the four languages: the unit once (« 212 sur 500 Mio »)', what='words')
+    c.ok('500 ' in text and '340 ' in text, repr(text), 'a number is never separated from its name: a no-break space between 500 and the unit and between 340 and the noun', what='nbsp')
     c.eq(c.js("(() => { const b = document.querySelector('[data-set-panel=proc] [data-cache-line] [data-verb=cache-clear]'); return [b.getAttribute('aria-label'), b.textContent.trim()] })()"),
          {'fr': ['Vider les cartes gardées…', 'Vider…'], 'en': ['Clear the kept charts…', 'Clear…'], 'de': ['Die gehaltenen Karten leeren…', 'Leeren…'], 'es': ['Vaciar las cartas guardadas…', 'Vaciar…']}[c.lang],
          'the symbol button and its accessible name', what='button')
