@@ -20,6 +20,10 @@ Lues par toutes les sessions qui travaillent sur ce dépôt. Elles priment sur l
 
 - Interface en français d'abord, **quatre langues** (fr, en, de, es) ; tout texte écrit en dur est traduit, y compris
   les phrases composées, infobulles et statuts.
+- **Aide, manuels et tutoriels** (décision de l'utilisateur du 11 décembre 2026, « oui pour tout (plan, refonte,
+  langues) ») : un lot inscrit le changement au registre de dette (`docs/debt.txt`, une ligne, même commit) ; ils
+  sont écrits et traduits par une session dédiée, obligatoirement avant chaque alpha. Les textes d'écran s'écrivent
+  tout de suite dans les quatre langues.
 - **Dépôt en anglais** (décision du 12 octobre 2026) : README, `docs/README.md`, `docs/technique/*`, `INSTALL.md`,
   `VERSION.md` et le CHANGELOG s'écrivent en anglais ; les tutoriels (`docs/tutorial/`) en anglais, traduits en
   français ; les manuels (aide en ligne) restent en quatre langues, français d'abord. Les documents publiés du dépôt
