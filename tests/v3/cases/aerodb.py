@@ -17,6 +17,7 @@ Rules covered
 
 Cases: K1, K5, K8, K9, K40 (and K2 K3 K4 K6 below).  The OFP of the bench is built from SimBrief's documented fields (no real OFP in the repository yet).
 """
+import json
 import re
 
 from lib import ROOT, Fail, case
@@ -3025,8 +3026,6 @@ def _eaip_cache(cycle):
 @case('K33', 'eAIP page sets: one set per French aerodrome, with its manifest', 'K', static=True,
       rule='V3 § 10.29 (e): frame/aerodb/test/fixtures/eaip/<ICAO>/ holds the rows of every page used, the AD 2.12 extract and a manifest that matches the files')
 def k33(c):
-    import json
-    import re
     fx = c.root / 'frame/aerodb/test/fixtures/eaip'
     sets = sorted(d.name for d in fx.iterdir() if d.is_dir())
     c.eq(sets, ['LFAV', 'LFBD', 'LFBO', 'LFLL', 'LFPG', 'LFPO'], 'six sets, French aerodromes only (the foreign layouts stay on invented pages)', what='sets')
@@ -31250,3 +31249,374 @@ const good = (over = {}) => ({ ok: true, present: true, built: '2026-12-10T06:00
     c.eq(o['states'], [{'state': 'no-launcher'}, {'state': 'unavailable'}], 'no launcher, a job that throws: closed states', what='states')
     c.eq(o['busy'], ['ok', 3, 'busy'], 'a busy launcher is asked again (three tries here), then `busy`', what='busy')
     c.eq(o['asked'], [{'set': 'base', 'verb': 'charts', 'args': {'action': 'review'}}], 'the job asked: base/charts with the one argument { action: review }', what='asked')
+# ---- SOG-0914: the VATSIM zone files of the VATSpy Data Project, read at build time (tools/vatspy.py, tools/regen/vatspy.py), replayed WITHOUT network on invented files
+def _vatspy_modules():
+    import importlib
+    import json
+    import re
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    return importlib.import_module('vatspy')
+
+
+_VS_SHA = 'a' * 40
+_VS_SHA2 = 'b' * 40
+
+
+def _vs_geo(n=2, extra=None):
+    feats = []
+    for i in range(n):
+        ring = [[2.0 + i, 48.0], [3.0 + i, 48.0], [3.0 + i, 49.0], [2.0 + i, 49.0], [2.0 + i, 48.0]]
+        hole = [[2.4 + i, 48.4], [2.6 + i, 48.4], [2.6 + i, 48.6], [2.4 + i, 48.6], [2.4 + i, 48.4]]
+        feats.append({'type': 'Feature', 'properties': {'id': 'LFR%d' % i, 'oceanic': '0'}, 'geometry': {'type': 'Polygon', 'coordinates': [ring, hole]}, **(extra or {})})
+    return json.dumps({'type': 'FeatureCollection', 'features': feats}).encode('utf-8')
+
+
+_VS_DAT = (b'; VATSpy Data Project\n[Countries]\nFrance|LF|\n[Airports]\nLFPG|Paris CDG|49.0|2.5|LFPG|LFFF|0\n[FIRs]\nLFR0|Alpha FIR|LFR0|LFR0\nLFR1|Beta FIR|LFR1|LFR1\n'
+           b'LFR1|Beta south|LFR1-S|LFR1\n[UIRs]\nLFUU|France UIR|LFR0,LFR1,XXXX\n[IDL]\n-180|90|-180|-90\n')
+
+
+class _VsResp:
+    def __init__(self, body, url, headers=None):
+        import io
+        self.io, self.headers, self.url = io.BytesIO(body), headers or {}, url
+
+    def read1(self, n=-1):
+        return self.io.read(n)
+
+    read = read1
+
+    def geturl(self):
+        return self.url
+
+    def close(self):
+        pass
+
+
+def _vs_net(files, sha=_VS_SHA, log=None, sha_body=None, error=None):
+    """A fake opener: the SHA at the API address, the files at the raw address of that SHA; `error`: { url-part: HTTP code }."""
+    import urllib.error
+
+    def opener(req, timeout):
+        url = req.full_url
+        if log is not None:
+            log.append((url, dict(req.header_items()), timeout))
+        for part, code in (error or {}).items():
+            if part in url:
+                raise urllib.error.HTTPError(url, code, 'x', {}, None)
+        if url.endswith('/commits/master'):
+            return _VsResp(sha.encode('ascii') if sha_body is None else sha_body, url)
+        for name, body in files.items():
+            if url.endswith('/' + sha + '/' + name):
+                return _VsResp(body, url)
+        raise urllib.error.HTTPError(url, 404, 'x', {}, None)
+    return opener
+
+
+@case('K1630', "VATSIM zone files (VATSpy Data Project): the launcher may ask ONLY the two addresses of its closed table — the SHA of master at api.github.com and the two files at raw.githubusercontent.com under a "
+      "SHA of 40 lowercase hexadecimal signs — and refuses every other form: http, a port, credentials, a query, a fragment, `..`, `//`, `%`, a branch name in place of the SHA, another file, another repository, another host",
+      'K', tags=('procedure-readers',), static=True,
+      rule="Sécurisation (11 Dec 2026, SOG-0914): « une table fermée dans le module, deux entrées ; https seulement, pas de port, pas d'identifiants, pas de requête ni de fragment ; pas de .., // ou % ; pas de redirection hors du même hôte »")
+def k1630(c):
+    V = _vatspy_modules()
+    good = ['https://api.github.com/repos/vatsimnetwork/vatspy-data-project/commits/master',
+            f'https://raw.githubusercontent.com/vatsimnetwork/vatspy-data-project/{_VS_SHA}/Boundaries.geojson',
+            f'https://raw.githubusercontent.com/vatsimnetwork/vatspy-data-project/{_VS_SHA}/VATSpy.dat']
+    base = f'/vatsimnetwork/vatspy-data-project/{_VS_SHA}/VATSpy.dat'
+    bad = ['http://api.github.com/repos/vatsimnetwork/vatspy-data-project/commits/master',
+           'https://api.github.com:443/repos/vatsimnetwork/vatspy-data-project/commits/master',
+           'https://user:pw@api.github.com/repos/vatsimnetwork/vatspy-data-project/commits/master',
+           'https://api.github.com/repos/vatsimnetwork/vatspy-data-project/commits/master?per_page=1',
+           'https://api.github.com/repos/vatsimnetwork/vatspy-data-project/commits/master#x',
+           'https://api.github.com/repos/vatsimnetwork/vatspy-data-project/commits/develop',
+           'https://api.github.com/repos/other/vatspy-data-project/commits/master',
+           'https://api.github.com/repos/vatsimnetwork/vatspy-data-project/../x/commits/master',
+           'https://api.github.com//repos/vatsimnetwork/vatspy-data-project/commits/master',
+           'https://api.github.com/repos/vatsimnetwork/vatspy-data-project/commits/%6daster',
+           'https://raw.githubusercontent.com/vatsimnetwork/vatspy-data-project/master/VATSpy.dat',
+           'https://raw.githubusercontent.com' + base.replace(_VS_SHA, _VS_SHA.upper()),
+           'https://raw.githubusercontent.com' + base.replace(_VS_SHA, _VS_SHA[:39]),
+           'https://raw.githubusercontent.com' + base.replace('VATSpy.dat', 'README.md'),
+           'https://raw.githubusercontent.com' + base.replace('vatsimnetwork', 'evil'),
+           'https://raw.githubusercontent.com' + base + '?token=1',
+           'https://raw.githubusercontent.com' + base.replace('/VATSpy.dat', '/../VATSpy.dat'),
+           'https://github.com/vatsimnetwork/vatspy-data-project/raw/' + _VS_SHA + '/VATSpy.dat',
+           'https://example.com' + base, 'ftp://raw.githubusercontent.com' + base, '']
+    ok, refused = [], []
+    for u in good:
+        try:
+            ok.append(V.check_url(u) == u)
+        except V.Refused:
+            ok.append(False)
+    for u in bad:
+        try:
+            V.check_url(u)
+            refused.append(u)
+        except V.Refused as e:
+            if e.reason != 'url':
+                refused.append(u)
+    c.eq(ok, [True, True, True], 'the three addresses of the table pass', what='table')
+    c.eq(refused, [], 'every other form is refused (reason « url »)', what='refused')
+    c.eq(sorted(V.HOSTS), ['api.github.com', 'raw.githubusercontent.com'], 'the table holds TWO hosts, no more', what='two hosts')
+    notin = {}
+    try:
+        import launch as _l      # the host stays out of NET_HOSTS (the page relay of /__setup/net)
+        notin = {h: h in _l.NET_HOSTS for h in V.HOSTS}
+    except Exception:
+        src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+        m = re.search(r'NET_HOSTS\s*=\s*\{(.*?)\n\}', src, re.S)
+        notin = {h: h in (m.group(1) if m else '') for h in V.HOSTS}
+    c.eq(notin, {'api.github.com': False, 'raw.githubusercontent.com': False}, 'neither host is in NET_HOSTS (the build job reads, never the page through /__setup/net)', what='not NET_HOSTS')
+
+
+@case('K1631', "VATSIM zone files: THE SHAPE decides — Boundaries.geojson is refused unless it is a FeatureCollection of at most 5 000 Polygon / MultiPolygon features with finite coordinates (latitude -90 to 90, "
+      "longitude -180 to 180), an `id` of 32 signs at most in [A-Za-z0-9_-] and 2 000 000 vertices at most; VATSpy.dat is refused unless it is UTF-8 with only the sections Countries, Airports, FIRs, UIRs, IDL "
+      "(100 000 lines of 500 signs at most); a good file is read, its holes kept apart",
+      'K', tags=('procedure-readers',), static=True,
+      rule="Sécurisation (11 Dec 2026, SOG-0914): « c'est la forme qui décide, pas le Content-Type : FeatureCollection, ≤ 5 000 entités, Polygon ou MultiPolygon, coordonnées finies, 2 000 000 de sommets ; VATSpy.dat : UTF-8, sections [Countries], [Airports], [FIRs], [UIRs], [IDL], 100 000 lignes de 500 signes »")
+def k1631(c):
+    V = _vatspy_modules()
+
+    def geo(mut):
+        d = json.loads(_vs_geo(1))
+        mut(d)
+        return json.dumps(d, allow_nan=True).encode('utf-8')
+
+    def refuses(fn, raw):
+        try:
+            fn(raw)
+            return None
+        except V.Refused as e:
+            return e.reason
+
+    cases = {
+        'not json': b'not json', 'nan': b'{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"id":"A"},"geometry":{"type":"Polygon","coordinates":[[[NaN,1],[1,1],[1,2],[NaN,1]]]}}]}',
+        'array': b'[]', 'wrong type': geo(lambda d: d.update(type='Feature')), 'no features': geo(lambda d: d.update(features={})),
+        'point geometry': geo(lambda d: d['features'][0]['geometry'].update(type='Point')),
+        'id too long': geo(lambda d: d['features'][0]['properties'].update(id='A' * 33)),
+        'id with a slash': geo(lambda d: d['features'][0]['properties'].update(id='A/B')),
+        'id missing': geo(lambda d: d['features'][0]['properties'].pop('id')),
+        'lat 91': geo(lambda d: d['features'][0]['geometry']['coordinates'][0][1].__setitem__(1, 91)),
+        'lon 181': geo(lambda d: d['features'][0]['geometry']['coordinates'][0][1].__setitem__(0, 181)),
+        'string coordinate': geo(lambda d: d['features'][0]['geometry']['coordinates'][0][1].__setitem__(0, '2')),
+        'boolean coordinate': geo(lambda d: d['features'][0]['geometry']['coordinates'][0][1].__setitem__(0, True)),
+        'ring of 3': geo(lambda d: d['features'][0]['geometry'].update(coordinates=[[[0, 0], [1, 1], [0, 0]]])),
+        'empty collection': json.dumps({'type': 'FeatureCollection', 'features': []}).encode('utf-8'),
+        'a feature that is not one': geo(lambda d: d['features'].append(3)),
+    }
+    c.eq({k: refuses(V.parse_boundaries, v) for k, v in cases.items() if refuses(V.parse_boundaries, v) is None}, {}, 'every bad Boundaries is refused', what='bad boundaries')
+    many = json.loads(_vs_geo(1))
+    many['features'] = many['features'] * (V.MAX_FEATURES + 1)
+    c.eq(refuses(V.parse_boundaries, json.dumps(many).encode('utf-8')), 'too-large', '5 001 features: refused, « too-large »', what='features bound')
+    old = V.MAX_VERTICES
+    V.MAX_VERTICES = 8
+    try:
+        c.eq(refuses(V.parse_boundaries, _vs_geo(2)), 'too-large', 'more vertices than the bound: refused', what='vertices bound')
+    finally:
+        V.MAX_VERTICES = old
+    c.eq(refuses(V.parse_boundaries, b' ' * (V.CAP + 1)), 'too-large', 'more than 8 MiB: refused before any parsing', what='size bound')
+    good = V.parse_boundaries(_vs_geo(2))
+    c.eq((len(good), good[0]['id'], good[0]['polygons'][0][0][0], len(good[0]['polygons'][0])), (2, 'LFR0', [48.0, 2.0], 2), 'a good file: ids, rings as [lat, lon], the interior ring kept apart', what='good boundaries')
+    dat_bad = {
+        'a section of the others': b'[Airports]\nLFPG|x\n[Evil]\na|b\n', 'a line outside a section': b'LFPG|x|y|z\n[FIRs]\nA|B|A|A\n', 'not UTF-8': b'[FIRs]\nA|B\xff|A|A\n',
+        'a control character': b'[FIRs]\nA|B\x01|A|A\n', 'no FIR': b'[Countries]\nFrance|LF|\n', 'a long line': b'[FIRs]\n' + b'A' * 501 + b'\n',
+        'an unclosed section': b'[FIRs\nA|B|A|A\n'}
+    c.eq({k: refuses(V.parse_dat, v) for k, v in dat_bad.items() if refuses(V.parse_dat, v) is None}, {}, 'every bad VATSpy.dat is refused', what='bad dat')
+    c.eq(refuses(V.parse_dat, b'[FIRs]\n' + b'A|B|A|A\n' * (V.MAX_LINES + 1)), 'too-large', 'more than 100 000 lines: refused', what='lines bound')
+    d = V.parse_dat(_VS_DAT)
+    c.eq((len(d['firs']), len(d['uirs']), d['airports'], d['countries'], d['uirs'][0]['firs']), (3, 1, 1, 1, ['LFR0', 'LFR1', 'XXXX']), 'a good file: the FIRs, the UIR, the counts of the sections that are not republished', what='good dat')
+
+
+@case('K1632', "VATSIM zone files: the read is PINNED and gentle — the SHA of master first (`Accept: application/vnd.github.sha`, gzip asked, 40 lowercase hexadecimal signs and nothing else), then BOTH files at that SHA; "
+      "a 403 / 429 is « rate » and the previous copy stays; a refused file (shape, size, SHA) keeps the previous copy and writes no half file; the same SHA asks no file again; at most one try per hour; "
+      "a redirect off the table, a bomb of gzip and a body over the bound are refused",
+      'K', tags=('procedure-readers',), static=True,
+      rule="Sécurisation (11 Dec 2026, SOG-0914): « (a) lire commits/master avec Accept: application/vnd.github.sha, le corps doit valoir ^[0-9a-f]{40}$, 64 octets au plus ; (b) lire ensuite les DEUX fichiers à /<sha>/… ; sur 403 ou 429 : pas lu, garder l'ancien ; un refus garde le résultat précédent, jamais un demi-fichier ; une lecture au plus par heure »")
+def k1632(c):
+    import gzip
+    import os
+    import tempfile
+    V = _vatspy_modules()
+    files = {'Boundaries.geojson': _vs_geo(2), 'VATSpy.dat': _VS_DAT}
+    with tempfile.TemporaryDirectory() as t:
+        log = []
+        r = V.read(t, now=1_800_000_000, opener=_vs_net(files, log=log))
+        urls = [u for u, _h, _t in log]
+        c.eq((r['ok'], r['reason'], r['sha']), (True, 'read', _VS_SHA), 'a first read: ok, the SHA pinned', what='first read')
+        c.eq([u.rsplit('/', 1)[-1] for u in urls], ['master', 'Boundaries.geojson', 'VATSpy.dat'], 'the SHA first, then the two files', what='order')
+        c.ok(all(f'/{_VS_SHA}/' in u for u in urls[1:]), urls, 'both files are asked at THAT SHA', what='same sha')
+        c.eq((log[0][1].get('Accept'), log[0][1].get('Accept-encoding')), ('application/vnd.github.sha', 'gzip'), 'the SHA is asked with its Accept header, gzip asked', what='headers')
+        c.eq(sorted({x[2] for x in log}), [V.CONNECT_S], 'five seconds to connect', what='connect timeout')
+        c.eq(sorted(os.listdir(os.path.join(t, 'local', 'vatsim'))), ['Boundaries.geojson', 'VATSpy.dat', 'read.json'], 'written under data/local/vatsim/, nothing else (no .part left)', what='local files')
+        st = V.load_state(t)
+        c.eq((st.get('sha'), 'readAt' in st, 'triedAt' in st), (_VS_SHA, True, True), 'read.json: the SHA, the date of the read, the last try', what='state')
+        # at most one try per hour: nothing is asked
+        log.clear()
+        r = V.read(t, now=1_800_000_000 + 3599, opener=_vs_net(files, log=log))
+        c.eq((r['reason'], log), ('recent', []), 'less than an hour after: « recent », no request at all', what='hourly')
+        # after the hour: the SHA is asked, same SHA, no file asked again
+        r = V.read(t, now=1_800_000_000 + 3601, opener=_vs_net(files, log=log))
+        c.eq((r['reason'], [u.rsplit('/', 1)[-1] for u, _h, _t in log]), ('unchanged', ['master']), 'after the hour, the same SHA: only the SHA is asked, « unchanged »', what='unchanged')
+        # 429 and 403: not read, the previous copy stays, said with its SHA
+        before = {n: open(os.path.join(t, 'local', 'vatsim', n), 'rb').read() for n in V.FILES}
+        for k, code in enumerate((403, 429)):
+            r = V.read(t, now=1_800_010_000 + 5000 * k, opener=_vs_net(files, error={'commits': code}))
+            c.eq((r['ok'], r['reason'], r.get('kept')), (False, 'rate', _VS_SHA), f'{code}: « rate », the previous copy kept', what=f'rate {code}')
+        # a new SHA whose Boundaries is refused (a point geometry): the previous copy stays, byte for byte, the state keeps the old SHA
+        bad = dict(files, **{'Boundaries.geojson': json.dumps({'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'properties': {'id': 'A'}, 'geometry': {'type': 'Point', 'coordinates': [1, 2]}}]}).encode('utf-8')})
+        r = V.read(t, now=1_800_030_000, opener=_vs_net(bad, sha=_VS_SHA2))
+        after = {n: open(os.path.join(t, 'local', 'vatsim', n), 'rb').read() for n in V.FILES}
+        c.eq((r['ok'], r['reason'], r.get('kept'), after == before, V.load_state(t).get('sha'), sorted(os.listdir(os.path.join(t, 'local', 'vatsim')))),
+             (False, 'shape', _VS_SHA, True, _VS_SHA, ['Boundaries.geojson', 'VATSpy.dat', 'read.json']), 'a refused file: the previous copy is kept byte for byte, no half file', what='refused keeps')
+        # a SHA that is not a SHA
+        for n_, (name, body) in enumerate({'branch name': b'master', 'upper case': (_VS_SHA.upper()).encode(), 'newline': (_VS_SHA + '\n').encode(), 'short': _VS_SHA[:39].encode(), 'json': b'{"sha": "%s"}' % _VS_SHA.encode(), 'long': b'a' * 80}.items()):
+            r = V.read(t, now=1_800_040_000 + n_ * 5000, opener=_vs_net(files, sha_body=body))
+            if (r['ok'], r['reason']) != (False, 'sha') and not (name == 'long' and r['reason'] == 'too-large'):
+                c.ok(False, (name, r), 'a body that is not exactly a SHA is refused', what='sha form ' + name)
+        # a redirect that lands off the table is refused, a server that answers another host
+        class Land(_VsResp):
+            pass
+
+        def redirecting(req, timeout):
+            return Land(_VS_SHA.encode('ascii'), 'https://example.com/sha')
+        r = V.read(t, now=1_800_100_000, opener=redirecting)
+        c.eq((r['ok'], r['reason']), (False, 'url'), 'a final address off the table: refused', what='redirect')
+
+        # the bounds on the bytes: a body over the bound, a gzip bomb, a flow of gzip not finished
+        def sized(body, headers=None):
+            def o(req, timeout):
+                if req.full_url.endswith('/commits/master'):
+                    return _VsResp(_VS_SHA2.encode('ascii'), req.full_url)
+                return _VsResp(body, req.full_url, headers)
+            return o
+        old = V.CAP
+        V.CAP = 4096
+        try:
+            r = V.read(t, now=1_800_110_000, opener=sized(b'x' * 5000))
+            c.eq((r['ok'], r['reason']), (False, 'too-large'), 'a body over the bound: refused', what='raw cap')
+            r = V.read(t, now=1_800_120_000, opener=sized(gzip.compress(b'a' * 100000), {'Content-Encoding': 'gzip'}))
+            c.eq((r['ok'], r['reason']), (False, 'too-large'), 'a small gzip that grows over the bound when decompressed: refused (counted on both)', what='bomb')
+            r = V.read(t, now=1_800_130_000, opener=sized(gzip.compress(b'a' * 100)[:-4], {'Content-Encoding': 'gzip'}))
+            c.eq((r['ok'], r['reason']), (False, 'encoding'), 'a gzip never finished: refused', what='gzip cut')
+            r = V.read(t, now=1_800_140_000, opener=sized(b'x', {'Content-Encoding': 'br'}))
+            c.eq((r['ok'], r['reason']), (False, 'encoding'), 'another coding: refused', what='coding')
+        finally:
+            V.CAP = old
+        # gzip accepted when the server uses it
+        gz = {k: gzip.compress(v) for k, v in files.items()}
+
+        def gzipped(req, timeout):
+            if req.full_url.endswith('/commits/master'):
+                return _VsResp(_VS_SHA2.encode('ascii'), req.full_url)
+            return _VsResp(gz[req.full_url.rsplit('/', 1)[-1]], req.full_url, {'Content-Encoding': 'gzip'})
+        r = V.read(t, now=1_800_200_000, opener=gzipped)
+        c.eq((r['ok'], r['reason'], r.get('sha')), (True, 'read', _VS_SHA2), 'a gzip answer is read', what='gzip ok')
+
+
+@case('K1633', "VATSIM zone files: the files of the workstation are written with a fresh temporary file — a link (hard or symbolic) planted under `<name>.part` is removed, never followed, and what it pointed at is not "
+      "overwritten; a folder that is a link is refused; the files read back from disk are hostile too (a link, a non-file or an oversized file is not read)",
+      'K', tags=('procedure-readers',), static=True,
+      rule="Sécurisation (11 Dec 2026, SOG-0914): « écriture : fichier temporaire ouvert en 'xb', puis remplacement. Jamais un lien suivi ; les lecteurs traitent ce fichier comme hostile et appliquent les mêmes bornes à la lecture »")
+def k1633(c):
+    import os
+    import tempfile
+    V = _vatspy_modules()
+    with tempfile.TemporaryDirectory() as t:
+        outside = os.path.join(t, 'outside.txt')
+        with open(outside, 'wb') as f:
+            f.write(b'a file of the workstation')
+        folder = os.path.join(t, 'f')
+        os.makedirs(folder)
+        target = os.path.join(folder, 'x.json')
+        planted = []
+        for kind in ('hard', 'symbolic'):
+            tmp = target + '.part'
+            try:
+                if kind == 'hard':
+                    os.link(outside, tmp)
+                else:
+                    os.symlink(outside, tmp)
+            except (OSError, NotImplementedError):
+                continue
+            V.write_atomic(target, b'{"ok":1}')
+            planted.append((kind, open(outside, 'rb').read(), open(target, 'rb').read(), os.path.lexists(tmp)))
+        c.ok(planted, planted, 'a link could be planted on this machine', what='planted')
+        c.eq([(k, o, w, left) for k, o, w, left in planted], [(k, b'a file of the workstation', b'{"ok":1}', False) for k, *_ in planted], 'the file the link pointed at is not overwritten, the file is written, no .part left', what='links')
+        link = os.path.join(t, 'l')
+        try:
+            os.symlink(folder, link)
+            refused = False
+            try:
+                V.write_atomic(os.path.join(link, 'y.json'), b'x')
+            except OSError:
+                refused = True
+            c.ok(refused and not os.path.exists(os.path.join(folder, 'y.json')), refused, 'a folder that is a link is refused', what='folder link')
+        except (OSError, NotImplementedError):
+            pass
+        big = os.path.join(folder, 'big')
+        with open(big, 'wb') as f:
+            f.write(b'0' * 100)
+        c.eq((V.read_bounded(big, 50), V.read_bounded(big, 200) is not None, V.read_bounded(folder), V.read_bounded(os.path.join(t, 'nothing'))), (None, True, None, None), 'an oversized file, a folder, an absent file: not read', what='bounded read')
+        # read.json is hostile: a SHA that is not one, a date that is not one, an oversized file
+        os.makedirs(os.path.join(t, 'local', 'vatsim'))
+        with open(os.path.join(t, 'local', 'vatsim', 'read.json'), 'w') as f:
+            json.dump({'sha': 'MASTER', 'readAt': 'yesterday', 'triedAt': '2026-12-11T10:00:00Z', 'x': 1}, f)
+        c.eq(V.load_state(t), {'triedAt': '2026-12-11T10:00:00Z'}, 'read.json: only a well-formed SHA and well-formed dates are kept', what='state hostile')
+
+
+@case('K1634', "VATSIM zone files: the derivative is published in its OWN files data/sia/base/vatsim/ (airspaces.json with a notice in its head, NOTICE.json, NOTICE.txt), never mixed with other data — "
+      "the source, the repository, the licence CC BY-SA 4.0 with its link, the commit, the date of the read and what was changed are in the head AND in the neighbouring notice; the drawing is the source's "
+      "(rings as [lat, lon], holes kept, no vertex moved); the same SHA writes nothing again; the verb `base/vatspy` takes no argument; an offline replay of the whole verb gives the same files",
+      'K', tags=('procedure-readers',), static=True,
+      rule="Sécurisation and the ergonomist (11 Dec 2026, SOG-0914): « en tête du fichier ET dans un fichier de mention voisin : la source, la licence avec son lien, le SHA, la date de lecture et ce qui a été changé ; publiée sous la même licence ; seul le dérivé est publié (sia/base/vatsim/), les fichiers bruts restent sous data/local/ ; on n'allège pas le dessin »")
+def k1634(c):
+    import importlib
+    import os
+    import tempfile
+    V = _vatspy_modules()
+    RV = importlib.import_module('regen.vatspy')
+    files = {'Boundaries.geojson': _vs_geo(2), 'VATSpy.dat': _VS_DAT}
+    c.eq((RV.check({}), RV.check(None), RV.check({'force': True}), RV.check({'sha': 'x'})), ({}, {}, None, None), 'the verb takes NO argument', what='check')
+    c.ok(('base', 'vatspy') in RV.VERBS, sorted(RV.VERBS), 'the verb is base/vatspy', what='verb')
+    with tempfile.TemporaryDirectory() as t:
+        V.read(t, now=1_800_000_000, opener=_vs_net(files))
+        p = V.publish(t)
+        folder = os.path.join(t, 'sia', 'base', 'vatsim')
+        c.eq((p['written'], sorted(os.listdir(folder)), sorted(p['paths'])), (True, ['NOTICE.json', 'NOTICE.txt', 'airspaces.json'], sorted('sia/base/vatsim/' + n for n in ('NOTICE.json', 'NOTICE.txt', 'airspaces.json'))), 'three files of their own', what='files')
+        doc = json.load(open(os.path.join(folder, 'airspaces.json'), encoding='utf-8'))
+        n = doc['notice']
+        c.eq((doc['schema'], doc['kind'], doc['zone'], doc['cycle'], n['commit'], n['licence'], n['licenceUrl'], n['repository']),
+             (2, 'airspaces', 'vatsim', '2027-01-15', _VS_SHA, 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 'https://github.com/vatsimnetwork/vatspy-data-project'), 'the head of airspaces.json says the source, the licence, the commit and the date', what='head')
+        c.ok(n['readAt'] == '2027-01-15T08:00:00Z' and len(n['changes']) >= 2 and 'same licence' in n['share'], n, 'the date of the read, what was changed, the same licence', what='notice fields')
+        txt = open(os.path.join(folder, 'NOTICE.txt'), encoding='utf-8').read()
+        c.ok(all(x in txt for x in (n['repository'], n['licenceUrl'], _VS_SHA, n['readAt'], 'CC BY-SA 4.0', 'What was changed')), txt[:300], 'NOTICE.txt carries the same mention', what='notice text')
+        notice = json.load(open(os.path.join(folder, 'NOTICE.json'), encoding='utf-8'))
+        c.eq(notice, n, 'NOTICE.json is the notice of the head', what='notice json')
+        recs = {r['id']: r for r in doc['data']}
+        c.eq((sorted(recs), recs['LFR0']['code'], recs['LFR1']['prefixes'], recs['LFR1']['icaos'], recs['LFR0']['origin'], recs['LFR0']['type']),
+             (['LFR0', 'LFR1'], 'LFR0', ['LFR1', 'LFR1-S'], ['LFR1'], 'vatsim', 'FIR'), 'the records: the code, the callsign prefixes and the origin joined from the dat', what='records')
+        c.eq((recs['LFR0']['rings'][0][:2], len(recs['LFR0']['rings']), len(recs['LFR0']['holes'])), ([[48.0, 2.0], [48.0, 3.0]], 1, 1), 'the drawing is the source\'s: [lat, lon], the outer ring in `rings`, the interior one in `holes`', what='drawing')
+        c.eq(doc['uirs'], [{'code': 'LFUU', 'name': 'France UIR', 'firs': ['LFR0', 'LFR1']}], 'the UIR is kept with the member FIRs that exist', what='uirs')
+        c.ok(not any(x in json.dumps(doc) for x in ('LFPG', 'Paris CDG')), '', 'the airports are not republished', what='no airports')
+        # the same SHA: nothing is written again
+        mt = {x: os.stat(os.path.join(folder, x)).st_mtime_ns for x in os.listdir(folder)}
+        p2 = V.publish(t)
+        c.eq((p2['written'], p2['reason'], {x: os.stat(os.path.join(folder, x)).st_mtime_ns for x in os.listdir(folder)} == mt), (False, 'unchanged', True), 'the same SHA writes nothing again', what='unchanged')
+        # nothing read yet: nothing published
+        with tempfile.TemporaryDirectory() as e:
+            c.eq(V.publish(e)['written'], False, 'nothing read: nothing published', what='not read')
+    # the whole verb, offline: read, publish, commit (no repository here: the commit is None and the reason is said), the second call is « recent »
+    with tempfile.TemporaryDirectory() as t:
+        V.default_open, keep = (lambda req, timeout: _vs_net(files)(req, timeout)), V.default_open
+        try:
+            class Job:
+                author = 'ABC'
+
+                def log(self, s):
+                    pass
+            res = RV.run(Job(), {}, {'data': t})
+            c.eq((res['ok'], res['reason'], res['written'], res['records']), (True, 'read', True, 2), 'the verb offline: read, derivative written', what='run')
+            again = RV.run(Job(), {}, {'data': t})
+            c.eq((again['ok'], again['reason'], again['written']), (True, 'recent', False), 'a second call within the hour: nothing asked, nothing written', what='run again')
+        finally:
+            V.default_open = keep
