@@ -1533,6 +1533,18 @@ in the launcher; `resume` finds it again.
   (the tag checked out detached or the development branch fast-forwarded; workstation only, 30 Oct 2026; « Mise à jour de la suite »,
   frame/settings SPEC 9a-bis; `tools/suite_update.py`). `GET /__setup/folders` → `{ folders: [{ id, path, exists, from }] }` and `POST /__setup/folders/open { id }` (workstation only, 30 Oct
   2026; the Administration card's « Dossiers du poste », frame/settings SPEC 9a): the folders the launcher knows, opened by id.
+  **The jobs of the launcher** (SOG-0916, 11 Dec 2026; `tools/jobs_view.py`, `tools/lock_watch.py`; workstation only: a paired device and the relay are refused, like `regen/job`): `GET /__setup/regen/list` →
+  `{ ok, at, held, place, side, reads: [job], max_reads, queue: [entry], locks: [lock] }`. There is NO real queue: a job too many is still refused 409 `busy`; `queue` is the requests that two verbs started
+  without a gesture (`ground/fetch`, `base/update` of the zone nat) left to a gesture and that wait to be started again. A **job** is the « busy » summary (`id, set, verb, args { zones?, icao?, action?, level?, levels? }`
+  — never a path, a token, an address; `level` is the flight level of a route computation, an integer 10 to 660, never the aerodromes — `age, step, done, total, unit, alive, silent, cancelling`) plus `author` (trigram),
+  `screen` and `why` (closed codes, sent in the body of `POST regen/job`; a value out of the list is ignored, the field stays `''`), `auto` and its class of stop: `stop` (`clean` | `late` | `forbidden`), `effect`
+  and `also` (what a cut leaves: `nothing-undone`, `taken-stays`, `done-stays`, `zone-not-installed`, `runs-to-end`, `stops-between-levels`, `attempt-consumed`), `cause` (only forbidden: `sync`, `commit`, `report`,
+  `zone-install`, `rad-write`, `no-stop`, `unproven`). A verb whose clean stop is not proven in its code is `forbidden` / `unproven`. A **lock** is `{ kind: 'sync' | 'aero-fetch' | 'aircraft-pass', state: 'running' |
+  'waiting', age, stop, effect, also, cause }` (a second synchronisation that waits is `waiting`; `sync` rows add `author`, `screen`, `paired`: « from a paired device », never a device name; `aircraft-pass` adds
+  `queued`, a number). **Cancel**: `POST regen/job/cancel` `{ id }` as before; `{ id, via: 'list', author? }`: a forbidden job is refused (409 `forbidden`, its `cause`), otherwise `{ ok, job, stop, effect, also }`;
+  `{ all: true, author? }`: `{ ok, cut: [id], asked: [id], kept: [{ id|kind, set?, verb?, state?, cause }] }` — the clean ones are cut (reads and the queue included), the late ones are ASKED to stop, the forbidden
+  ones stay and are named. The view of a cut job (`GET regen/job?id=`) says who cut it: `cut_by` (`pilot`, `yield` a gesture took its place, `release` a page gave its place back, `guard` the launcher stopped it itself),
+  `cut_why` (`guard` only: `silent`, `cancel-ignored`, `orphan`), `cut_silent` (seconds without a sign of life), `cut_author` (the trigram of the page that cut or gave back).
   `GET /__setup/regen/verbs` → `{ verbs: ['aircraft/build', 'base/fetch', …] }` (workstation only, 30 Oct 2026): the « set/verb » of every
   loaded job, so that a page greys at once what this launcher does not know. **Set `aircraft`** (`tools/regen/aircraft.py`, V3 § 10.34 A1):
   `aircraft/fetch` and `aircraft/build` `{ codes }` (ICAO designators; empty: the types of `airline/fleet.json`), the steps `types`

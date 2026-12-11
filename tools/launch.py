@@ -44,6 +44,7 @@ import safe_json  # le chargement borné d'un JSON non fiable
 import xplane_net  # le dossier d'X-Plane de l'utilisateur et le réseau de repli local (SOG-0474 suite, Q-0108)
 import personal_use  # la coche « usage personnel » tenue par le lanceur (data/local/personal_use.json, SOG-0238)
 import regen_jobs  # travaux longs du module Données (régénération) : un à la fois, état, annulation ; état du poste
+import jobs_view, lock_watch  # SOG-0916 : la liste des « Travaux du lanceur » et les verrous qui disent qui attend
 import weather_keep  # SOG-0525 (3) : le synoptique monde (GFS) tenu à jour par le lanceur (un fil, plancher et attente gardés dans data/local)
 from fpl_text import clean as _fpl_clean, text as _fpl_text  # le plan de vol OACI « (FPL-…) » du dernier vol IVAO / VATSIM (pur, sorti du lanceur pour son plafond)
 
@@ -981,11 +982,13 @@ class Setup(http.server.SimpleHTTPRequestHandler):
     def _get_lnmperf_folder(self, path):
         return self._lnmperf(b'')
 
-    @route('GET', '/__setup/regen/state', '/__setup/regen/job', '/__setup/regen/verbs', public='poste')
+    @route('GET', '/__setup/regen/state', '/__setup/regen/job', '/__setup/regen/verbs', '/__setup/regen/list', public='poste')
     def _get_regen_state(self, path):
         # module Données (frame/INTEGRATION.md § 15) : état du poste, travail en cours ou id, verbes chargés — ce poste seulement
         if not self._allowed() or self._lan():
             return self._json({'error': 'refusé'}, 403)
+        if path.endswith('/list'):  # SOG-0916 : « Travaux du lanceur » (place, côté, lectures, file cédée, verrous qui attendent) : une lecture, ce poste seulement (la porte est au-dessus)
+            return self._json(jobs_view.listing(regen()))
         if path.endswith('/verbs'):  # « jeu/verbe » de chaque travail chargé : la page grise d'avance ce que ce lanceur ignore
             return self._json({'verbs': sorted(f'{a}/{b}' for a, b in regen().registry)})
         if self.path.split('?')[0].endswith('/state'):
@@ -1592,14 +1595,14 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             a = json.loads(body or b'{}')
         except ValueError:
             a = {}
-        with SYNC_LOCK:
+        if self._relay() and getattr(self, 'relay_device', None) and isinstance(a, dict):
+            a['author'] = self.relay_device['trigram']  # relais : l'auteur du jeton de l'appareil
+        with SYNC_LOCK.by(jobs_view.who(a, self._lan() or self._relay())):      # SOG-0916 : la liste des travaux dit qui tient et qui attend (trigramme, écran, « appareil appairé »)
             # pont du registre avant (le registre rejoué part dans ce passage) et après (comptes rendus reçus : le
             # registre rejoué partira au passage suivant)
             try:
                 registry_bridge()
                 # gesture : bouton « Synchroniser » (sia/base commitée aussi) ; sinon passage de fond (échange du cadre)
-                if self._relay() and getattr(self, 'relay_device', None) and isinstance(a, dict):
-                    a['author'] = self.relay_device['trigram']  # relais : l'auteur du jeton de l'appareil
                 # SOG-0347 : la réponse à une demande (« Envoyer », « Remettre comme dans le dépôt ») ne vient que du poste
                 # lui-même ; un appareil appairé ou le relais ne peut ni envoyer des suppressions ni remettre des fichiers
                 decision = a.get('decision') if isinstance(a, dict) and not (self._lan() or self._relay()) else None
@@ -1726,11 +1729,11 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             return self._json({'ok': False, 'message': 'JSON invalide'}, 400)
         a = a if isinstance(a, dict) else {}
         if path.endswith('/cancel'):
-            v = regen().cancel(str(a.get('id') or '')[:40])
+            v = jobs_view.cancel(regen(), a)      # { id } comme avant ; { id, via: 'list' } et { all: true } : l'écran des travaux (SOG-0916)
         elif path.endswith('/release'):       # SOG-0245 : un travail qui ne répond plus (Jobs.release_job : le lanceur vérifie, arrête ses processus, libère la place)
-            v = regen().release_job(str(a.get('id') or '')[:40])
+            v = regen().release_job(str(a.get('id') or '')[:40], jobs_view.trigram(a.get('author')))
         else:
-            v = regen().start(a.get('set'), a.get('verb'), a.get('args'), a.get('author') or '', page_auto=a.get('auto') is True)      # `auto: true` (le booléen, ce corps seulement) : la liste fermée AUTO_OK, ignoré ailleurs (SOG-0841, tools/regen_jobs.py)
+            v = regen().start(a.get('set'), a.get('verb'), a.get('args'), a.get('author') or '', page_auto=a.get('auto') is True, why=a.get('why'), screen=a.get('screen'))      # `auto: true` (le booléen, ce corps seulement) : la liste fermée AUTO_OK, ignoré ailleurs (SOG-0841, tools/regen_jobs.py)
         return self._json(v, v.get('status', 200) if v.get('ok') is False else 200)
 
     @route('GET', '/__setup/personal', public='poste')
@@ -4233,6 +4236,7 @@ def sync_status_reset():
 # Jamais toute la base EUROCONTROL d'un coup.
 AIRCRAFT = {'state': 'idle', 'step': '', 'started': None, 'ended': None, 'log': [], 'codes': [], 'queue': []}
 AIRCRAFT_LOCK = threading.Lock()
+lock_watch.source('aircraft-pass', lambda: {'running': int(time.time() - AIRCRAFT['started']) if AIRCRAFT['state'] == 'running' and AIRCRAFT['started'] else None, 'queued': len(AIRCRAFT.get('queue') or [])})      # SOG-0916
 
 
 def aircraft_files():
@@ -4440,7 +4444,7 @@ def aircraft_start(codes, quick=False):
     return True
 
 
-AERO_LOCK = threading.Lock()  # un téléchargement de données aéronautiques à la fois (tools/aero_fetch.py)
+AERO_LOCK = lock_watch.Watched('aero-fetch')  # un téléchargement de données aéronautiques à la fois (tools/aero_fetch.py)
 REGEN = None  # travaux du module Données (tools/regen_jobs.py) : créés au premier appel (DATA est réglé au démarrage)
 
 
@@ -4538,7 +4542,7 @@ def fresh(mod):
         except Exception as e:  # fichier en cours d'écriture, erreur de syntaxe : l'ancienne version reste
             say(f'  ⚠ {os.path.basename(mod.__file__)} non relu : {e}')
     return mod
-SYNC_LOCK = threading.Lock()  # une synchronisation git à la fois (tools/data_sync.py)  # index du pool refaits à la demande (do_GET)
+SYNC_LOCK = lock_watch.Watched('sync')  # une synchronisation git à la fois (tools/data_sync.py)  # index du pool refaits à la demande (do_GET)
 
 
 def index_availability():
