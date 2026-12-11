@@ -2924,6 +2924,16 @@ ${INS.CSS} /* SOG-0048 : la ligne d'instruments en tête de la barre (instrument
 /* SOG-0553 : une fourchette d'étape (vent inconnu) — les tuiles « Étape » et « Temps » à la largeur de leur contenu, « TOD » le reste ;
    chaque chiffre à sa taille, aucun libellé coupé (mesuré à 390 et 360) */
 [data-module="fuel"] .fu-result .f-tiles:has(.fu-span){grid-template-columns:max-content max-content minmax(0,1fr)}
+/* SOG-0913 (l'ergonome, 10/12) : téléphone en paysage (écran bas) — la barre sur deux lignes : le contexte, puis le bloc et les trois
+   tuiles sur une rangée, libellé et valeur de chaque tuile sur une ligne (elle prenait plus du tiers de la hauteur) */
+@media (orientation: landscape) and (max-height: 500px){
+  [data-module="fuel"] .fu-result{padding:4px 12px}
+  [data-module="fuel"] .fu-result [data-res]{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center}
+  [data-module="fuel"] .fu-result [data-res]>:not(.fu-big):not(.f-tiles){grid-column:1/-1}
+  [data-module="fuel"] .fu-result .fu-big{font-size:var(--sog-h2)}
+  [data-module="fuel"] .fu-result .f-tiles{margin:0}
+  [data-module="fuel"] .fu-result .f-tiles>*{display:flex;gap:6px;align-items:baseline;padding:2px 8px}
+}
 [data-module="fuel"] .fu-links .f-item{display:block}
 [data-module="fuel"] .fu-links small{display:block}
 [data-module="fuel"] .fu-links .fu-off{opacity:.55}

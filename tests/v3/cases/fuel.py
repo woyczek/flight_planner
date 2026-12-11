@@ -16258,3 +16258,24 @@ def f433(c):
     c.ok(re.fullmatch(r'[\d\s\u00a0\u202f]+ (kg|lb)', one), one, 'a wind known: « Étape » is one value')
     c.check_errors()
 
+
+@case('F433', 'Result bar, SOG-0913: on a phone in landscape (844×390) the sticky bar « Résultat » takes a quarter of the height at most '
+      '(it took 140 px, more than a third: the note that never covers it fell in the middle of the screen); the block, trip, time and '
+      'TOD still read, nothing cut', 'F', tags=('fuel',), designs=('standard',), screens=True,
+      rule='SOG-0913 (the ergonomist, 10 Dec: the real defect is the height of the bar; SOG-0886, V3 Frame ebd9757800: 140 px of 390); '
+      'the flight of lib.FLIGHT')
+def f433(c):
+    c.page.set_viewport_size({'width': 844, 'height': 390})
+    c.open('fuel', docs=flight_docs())
+    wait_quote(c)
+    c.settle()
+    bar = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} .fu-result'), r = b.getBoundingClientRect();
+      const cut = [...b.querySelectorAll('.fu-big, .f-tiles b')].some(e => e.scrollWidth > e.clientWidth + 1);
+      return {{ h: Math.round(r.height), bottom: Math.round(r.bottom), vh: innerHeight, cut,
+               tiles: [...b.querySelectorAll('.f-tiles b')].map(e => e.textContent.trim()), big: b.querySelector('.fu-big')?.textContent.trim() || '' }} }})()""")
+    c.shot(f'F433_{c.design}_844x390_{c.lang}_bar.png')
+    c.ok(bar['h'] <= bar['vh'] // 4, bar, 'the bar takes a quarter of the height at most (red before: 140 px)')
+    c.ok(bar['big'] and len(bar['tiles']) == 3 and all(bar['tiles']), bar, 'the block and the three tiles still said')
+    c.eq(bar['cut'], False, 'no figure cut', what='cut')
+    c.check_errors()
+
