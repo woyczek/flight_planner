@@ -257,9 +257,9 @@ function textLine(icao, t) {
     }) : ''].filter(Boolean),
     said = [...facts, ...(!facts.length ? [tt(TX.circuitTextRead)] : t.others ? [tt(TX.circuitTextOthers)] : [])].join(' · ');
   return `<div class="mp-vfr-ctext"><p class="mp-vfr-circ" data-circuit="text" data-circuit-verdict="${t.verdict}"><b>${esc(tt(TX.circuitTextHead))}</b> : ${esc(said)}</p>` +
-    `<p class="f-muted">${esc(tt(TX.circuitTextSource, { a: t.amdt }))}</p>` +
+    `<p class="f-muted">${esc(/^\d{3}\/20\d\d$/.test(t.amdt) ? tt(TX.circuitTextSource, { a: t.amdt }) : tt(TX.circuitTextSourceOnly))}</p>` +
     `<details data-keep="ctext:${esc(icao)}"${facts.length ? '' : ' open'}><summary>${esc(tt(TX.circuitTextFold))}</summary>${t.quotes.map(q => `<blockquote class="mp-vfr-quote" lang="en">${esc(q.text)}</blockquote>` +
-      `<p class="f-muted">${esc(tt(TX.circuitTextPage, { p: q.page, a: q.amdt }))}</p>`).join('')}</details></div>`;
+      `<p class="f-muted">${esc(q.amdt !== t.amdt && /^\d{3}\/20\d\d$/.test(q.amdt) ? tt(TX.circuitTextPage, { p: q.page, a: q.amdt }) : tt(TX.circuitTextPageOnly, { p: q.page }))}</p>`).join('')}</details></div>`;
 }
 /** Les tracés relus d'un terrain ([] sans, ou pas encore lus). */
 export const tracesOf = icao => {

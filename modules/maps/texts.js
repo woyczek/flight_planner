@@ -1160,9 +1160,7 @@ export const TX = {
   circuitRotary: ['voilure tournante', 'rotary wing', 'Drehflügler', 'ala rotatoria'],
   // SOG-0917 (lot 3) : le tour de piste ÉCRIT dans la fiche AD 4 d'un terrain bosnien (AeroDB, circuitText) : un côté publié n'est JAMAIS une main ; une ligne de faits (vocabulaire fermé), la source
   // dite avec l'amendement de la PAGE lue, un pli « Texte publié » portant la phrase telle qu'imprimée (en anglais, jamais traduite)
-  circuitTextHead: ['Tour de piste (texte publié)', 'Traffic circuit (published text)', 'Platzrunde (veröffentlichter Text)',
-    'Circuito de tránsito (texto publicado)'
-  ],
+  circuitTextHead: ['Tour de piste', 'Traffic circuit', 'Platzrunde', 'Circuito de tránsito'],
   circuitTextSide: {
     north: ['côté nord', 'north side', 'Nordseite', 'lado norte'],
     south: ['côté sud', 'south side', 'Südseite', 'lado sur'],
@@ -1175,15 +1173,21 @@ export const TX = {
     'weitere Anweisungen im veröffentlichten Text',
     'otras instrucciones en el texto publicado'
   ],
-  circuitTextRead: ['consigne à lire dans le texte publié', 'instruction to read in the published text',
-    'Anweisung im veröffentlichten Text nachlesen',
-    'instrucción que leer en el texto publicado'
+  circuitTextRead: ['consigne à lire dans le texte publié.', 'instruction to read in the published text.',
+    'Anweisung im veröffentlichten Text nachlesen.',
+    'instrucción que leer en el texto publicado.'
   ],
   circuitTextSource: ['lu dans le texte de l’AIP Bosnie-Herzégovine, AD 4, amendement {a}',
     'read in the text of the AIP Bosnia and Herzegovina, AD 4, amendment {a}',
     'gelesen im Text des AIP Bosnien und Herzegowina, AD 4, Änderung {a}',
     'leído en el texto del AIP de Bosnia y Herzegovina, AD 4, enmienda {a}'
   ],
+  // une page dont l'amendement n'est pas un numéro (« NEW ») ne le dit jamais tel quel ; l'amendement d'une citation n'est dit que s'il diffère de celui de la source
+  circuitTextSourceOnly: ['lu dans le texte de l’AIP Bosnie-Herzégovine, AD 4',
+    'read in the text of the AIP Bosnia and Herzegovina, AD 4', 'gelesen im Text des AIP Bosnien und Herzegowina, AD 4',
+    'leído en el texto del AIP de Bosnia y Herzegovina, AD 4'
+  ],
+  circuitTextPageOnly: ['page {p}', 'page {p}', 'Seite {p}', 'página {p}'],
   circuitTextFold: ['Texte publié', 'Published text', 'Veröffentlichter Text', 'Texto publicado'],
   circuitTextPage: ['page {p}, amendement {a}', 'page {p}, amendment {a}', 'Seite {p}, Änderung {a}', 'página {p}, enmienda {a}'],
   // SOG-0889 (a) : les tracés relus de l'auteur sur la VAC de ce poste (AeroDB, vacTraces) : la source est dite sur la ligne

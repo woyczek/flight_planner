@@ -15398,7 +15398,7 @@ def k1678(c):
     inert = '<b>x</b> & <script>1</script>'
     answers = {
         'LQXX': doc('facts', {'side': 'north', 'no_turn_below': {'value': 300, 'unit': 'm', 'ref': 'agl'}, 'height': {'value': 1000, 'unit': 'ft', 'ref': 'asfc'}}, True,
-                    [quote('Left hand circuits to be flown on the north side of the runway ' + inert)]),
+                    [quote('Left hand circuits to be flown on the north side of the runway ' + inert), quote('Circuits are not flown over the town.', 4, '005/2022')]),
         'LQXY': doc('text-only', {}, False, [quote('Circuits as directed by the tower.', 5, 'NEW')]),
         'LQXZ': {'state': 'none'},
         'LQXW': doc('facts', {'side': 'up'}, False, [quote('x')]),
@@ -15413,22 +15413,27 @@ def k1678(c):
         wide: document.documentElement.scrollWidth > innerWidth + 1, others: [...document.querySelectorAll('.mp-vfr-circ')].map(e => e.dataset.circuit) } }"""
     r = c.js(card, 'LQXX')
     c.eq(r['verdict'], 'text-side', 'a side is published', what=str(r))
-    for w in ('Tour de piste (texte publié)', 'côté nord', 'pas de virage sous 300 m ASFC', 'hauteur 1000 ft ASFC', 'autres consignes dans le texte publié'):
+    for w in ('Tour de piste', 'côté nord', 'pas de virage sous 300 m ASFC', 'hauteur 1000 ft ASFC', 'autres consignes dans le texte publié'):
         c.ok(w in r['line'], r['line'], f'the line says « {w} » (the unit published, « m », kept; AGL written ASFC by the single writer)')
     c.ok(not any(w in r['line'] for w in ('main', 'gauche', 'droite', 'left', 'right')), r['line'], 'a side is not a hand: no hand written')
     c.ok('lu dans le texte de l’AIP Bosnie-Herzégovine, AD 4, amendement 008/2023' in r['full'], r['full'], 'the source with the amendment of the page read')
     c.eq(r['open'], False, 'facts read: the fold is closed', what=str(r))
-    c.eq(r['quotes'], [['Left hand circuits to be flown on the north side of the runway ' + inert, 'en', 0]], 'the quotation as printed, lang="en", as text (no markup inside)', what=str(r))
+    c.eq(r['quotes'], [['Left hand circuits to be flown on the north side of the runway ' + inert, 'en', 0], ['Circuits are not flown over the town.', 'en', 0]], 'the quotations as printed, lang="en", as text (no markup inside)', what=str(r))
+    c.ok('(texte publié)' not in r['line'], r['line'], 'the line names itself « Tour de piste » alone, the source line says where it was read')
     c.ok('«' not in r['full'] and '"' not in r['full'].replace('Texte publié', ''), r['full'], 'no quotation marks around the quotation')
-    c.ok('page 3, amendement 008/2023' in r['full'], r['full'], 'each quotation says its page and its amendment')
+    c.ok('page 3' in r['full'] and 'page 3, amendement' not in r['full'] and 'page 4, amendement 005/2022' in r['full'], r['full'], 'a quotation says its page; its amendment only when it differs from the one of the source')
     c.eq(r['wide'], False, 'nothing wider than the screen at 390', what=str(r))
     c.shot('K1678_fiche_390_fold.png')
     c.js("""() => { const d = document.querySelector('.mp-vfr-ctext details'); d.open = true; return true }""")
+    c.wait(450)      # the chevron of the suite turns in .15 s: the capture is taken once it has turned
+    chev = c.js("() => getComputedStyle(document.querySelector('.mp-vfr-ctext summary'), '::before').transform")
+    c.ok(chev.startswith('matrix(0.70') and not chev.startswith('matrix(0.707107, -'), chev, 'the chevron is open (turned down) when the quotation is shown')
     c.shot('K1678_fiche_390_open.png')
     r = c.js(card, 'LQXY')
     c.eq(r['verdict'], 'text-only', 'no side, no fact', what=str(r))
-    c.ok('consigne à lire dans le texte publié' in r['line'] and r['open'] is True, str(r), 'text only: « consigne à lire dans le texte publié » and the fold OPEN')
-    c.ok('page 5, amendement NEW' in r['full'], r['full'], 'the amendment of a new edition is said as printed')
+    c.ok(r['line'] == 'Tour de piste : consigne à lire dans le texte publié.' and r['open'] is True, str(r), 'text only: « Tour de piste : consigne à lire dans le texte publié. » and the fold OPEN')
+    c.ok('page 5' in r['full'] and 'NEW' not in r['full'], r['full'], 'a page whose amendment is not a number says « page 5 » only, never « NEW »')
+    c.ok(c.js("() => { const t = document.querySelector('.mp-vfr-ctext'), h = [...document.querySelectorAll('.mp-vfr-h')]; return !!t && h.every(e => !(e.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)) }"), 'order', 'the circuit line is in the block of the aerodrome, before « Points de report VFR »')
     c.shot('K1678_fiche_390_only.png')
     for icao in ('LQXZ', 'LQXW'):
         r = c.js(card, icao)
