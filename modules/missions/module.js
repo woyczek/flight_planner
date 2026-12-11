@@ -29,6 +29,7 @@ import {
   edHtml,
   edInput
 } from './editor_view.js'; // l'éditeur de missions (SOG-0287) : son écran, sorti de ce fichier le 17 nov. 2026 (le calcul pur : editor.js)
+import * as FL from './follow.js'; // SOG-0897 : le suivi d'une mission (mes CR, mes notes, mon abandon, la V2 lue) — le calcul pur
 import * as AS from './assigned.js'; // « Mes missions affectées » (SOG-0114 (A)) : le calcul pur
 import * as DR from './drawers.js'; // SOG-0442 : mon carnet d'une mission (le « lu » de l'enveloppe), pour la marque de la liste
 import *
@@ -42,9 +43,7 @@ import * as MC from '../../frame/lib/mission_categories.js'; // les catégories 
 import {
   familyLetters,
   familyParts,
-  familyText,
-  missionIdOf,
-  parseCrId
+  familyText
 } from '../report/vocab.js'; // une famille : son sigle d'abord, puis son nom long (SOG-0179, une seule source avec le compte rendu)
 
 export {
@@ -211,6 +210,8 @@ const STYLE = `[data-module="missions"] .ms-detail{display:none}
 [data-module="missions"] .ms-route{border-collapse:collapse;width:100%}
 [data-module="missions"] .ms-route td{padding:.2em .4em;border-bottom:1px solid var(--sog-border);vertical-align:top}
 [data-module="missions"] .ms-sec{border-top:1px solid var(--sog-border)} /* une section du détail : un filet, pas une carte dans la carte */
+[data-module="missions"] .ms-v2n{margin:8px 0;padding:8px 12px} /* SOG-0897 : les notes de la V2, en lecture seule */
+[data-module="missions"] .ms-v2n>p{margin:4px 0}
 [data-module="missions"] a[data-zonemap],[data-module="missions"] a[data-maplink]{display:inline-flex;align-items:center;min-height:44px} /* cible de 44 px */
 [data-module="missions"] .ms-png{display:block;max-width:100%;height:auto;margin:.4em 0}
 [data-module="missions"] .ms-sec>summary{min-height:44px;display:flex;align-items:center}
@@ -232,6 +233,39 @@ const TX = {
   teams: ['Équipes', 'Teams', 'Teams', 'Equipos'],
   zonesCount: ['{n} zone(s)', '{n} zone(s)', '{n} Zone(n)', '{n} zona(s)'],
   flownOn: ['Volée le {d}', 'Flown on {d}', 'Geflogen am {d}', 'Volada el {d}'],
+  // SOG-0897 : le suivi d'une mission
+  svFlights: ['{n} vol(s)', '{n} flight(s)', '{n} Flug/Flüge', '{n} vuelo(s)'],
+  svByV2: ['saisi dans la V2', 'entered in the V2', 'in der V2 erfasst', 'introducido en la V2'],
+  svByV2NoCr: ['saisi dans la V2, aucun CR', 'entered in the V2, no report', 'in der V2 erfasst, kein Bericht',
+    'introducido en la V2, ningún informe'
+  ],
+  svTitle: ['Suivi', 'Follow-up', 'Verlauf', 'Seguimiento'],
+  svNotFlown: ['Pas encore volée.', 'Not flown yet.', 'Noch nicht geflogen.', 'Aún no volada.'],
+  svNotFlownMe: ['Pas encore volée par vous.', 'Not flown by you yet.', 'Von Ihnen noch nicht geflogen.', 'Aún no volada por usted.'],
+  svNoNumber: ['CR sans numéro', 'report without a number', 'Bericht ohne Nummer', 'informe sin número'],
+  svV2Status: ['Statut dans la V2 : {s}', 'Status in the V2: {s}', 'Status in der V2: {s}', 'Estado en la V2: {s}'],
+  svV2Notes: ['Notes de la V2', 'Notes from the V2', 'Notizen aus der V2', 'Notas de la V2'],
+  svV2Take: ['Reprendre dans mes notes', 'Copy into my notes', 'In meine Notizen übernehmen', 'Copiar en mis notas'],
+  svNotes: ['Mes notes', 'My notes', 'Meine Notizen', 'Mis notas'],
+  svNotesHint: ['Une note pour vous', 'A note for yourself', 'Eine Notiz für Sie', 'Una nota para usted'],
+  svSaved: ['Enregistré · {t}', 'Saved · {t}', 'Gespeichert · {t}', 'Guardado · {t}'],
+  svNoTri: ['Votre trigramme (Réglages) permet d\'enregistrer vos notes et un abandon.',
+    'Your trigram (Settings) lets you save your notes and a drop.', 'Ihr Trigramm (Einstellungen) speichert Ihre Notizen und einen Verzicht.',
+    'Su trigrama (Ajustes) permite guardar sus notas y un abandono.'
+  ],
+  svAbandon: ['Abandonner cette mission', 'Drop this mission', 'Diese Mission aufgeben', 'Abandonar esta misión'],
+  svAbandoned: ['Abandonnée', 'Dropped', 'Aufgegeben', 'Abandonada'],
+  svAbandonedOn: ['Abandonnée le {d}.', 'Dropped on {d}.', 'Aufgegeben am {d}.', 'Abandonada el {d}.'],
+  svAbandonedV2: ['Abandonnée dans la V2.', 'Dropped in the V2.', 'In der V2 aufgegeben.', 'Abandonada en la V2.'],
+  svResume: ['Reprendre', 'Take it back', 'Wieder aufnehmen', 'Retomar'],
+  svAbandonedRow: ['abandonnée', 'dropped', 'aufgegeben', 'abandonada'],
+  svDrawOut: ['{n} mission(s) abandonnée(s) écartée(s) du tirage.', '{n} dropped mission(s) left out of the draw.',
+    '{n} aufgegebene Mission(en) aus der Auslosung genommen.', '{n} misión(es) abandonada(s) fuera del sorteo.'
+  ],
+  svSee: ['Les voir', 'Show them', 'Anzeigen', 'Verlas'],
+  svOnlyAb: ['Missions abandonnées seulement', 'Dropped missions only', 'Nur aufgegebene Missionen', 'Solo misiones abandonadas'],
+  svShowAll: ['Tout montrer', 'Show all', 'Alle zeigen', 'Mostrar todo'],
+  svFailed: ['Suivi non enregistré : {e}', 'Follow-up not saved: {e}', 'Verlauf nicht gespeichert: {e}', 'Seguimiento no guardado: {e}'],
   secDesc: ['Description', 'Description', 'Beschreibung', 'Descripción'],
   // le résumé (champ summary), sous son nom ; au-delà de SUM_MAX signes, coupé avec « Lire la suite » vers le Détail (SOG-0291)
   sumTitle: ['Résumé', 'Summary', 'Kurzbeschreibung', 'Resumen'],
@@ -1010,6 +1044,7 @@ export async function mount(el, ctx) {
   }
   s.regWhy = got.why ? got : null;
   s.rows = MS.readRegistry(got.doc).filter(r => !r.organisation).sort((a, b) => b.id.localeCompare(a.id)); // les séries récentes d'abord
+  s.v2 = v2Of(got.doc); // SOG-0897 : le suivi de la V2, tel que la ligne du registre le garde
   s.idx = null; // l'index de la recherche se rebâtit à la prochaine frappe sur ces lignes (SOG-0288)
   if (!s.open && !s.reg) draw(s);
   await unlisted(s, got.doc);
@@ -1019,6 +1054,10 @@ export async function mount(el, ctx) {
   flightRead(s);
   s.unflight = s.ctx.data.watch?.('pilot/', paths => S === s && [].concat(paths || []).includes(flightPath(s)) && flightRead(s));
   s.flown = await flownOf(s);
+  s.mine = await mineOf(s); // SOG-0897 : mes notes et mes abandons
+  // une fiche rouverte avant ces lectures (SOG-0503 : le retour du navigateur, un rechargement) se redessine avec son suivi, sauf pendant
+  // une saisie de « Mes notes »
+  if (S === s && s.open && !s.ed && !s.el.querySelector('[data-k="svnotes"]:focus')) draw(s);
   if (S === s && !s.open) results(s);
   // SOG-0114 (A) : les affectations de ce pilote, lues une fois ; le groupe posé à sa place sans redessiner la liste
   const idx = await Promise.resolve().then(() => s.ctx.data.get('missions/affectations.json')).catch(() => null);
@@ -1259,30 +1298,71 @@ function scopeHtml(s) {
   return `<label class="f-field"><span class="f-sr">${esc(s.tt(TX.scope))}</span><select data-k="scope" aria-label="${esc(s.tt(TX.scope))}">${opts.map(([v, l]) => `<option value="${v}"${(s.scope || 'mine') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
 }
 
-/** La mission d'un compte rendu : son numéro (metadata.missionId, « CRX-003B-1 », report/vocab.js crId) la donne, sinon
- *  metadata.missionNumber ; un ancien enregistrement qui portait la mission elle-même (missionId ou mission) est encore lu. '' sinon
- *  (un CR sans mission). Le fichier vient de cr/reports/ : seul un identifiant au format de mission sort d'ici. */
-function crMission(m) {
-  const md = m?.metadata || {};
-  return parseCrId(md.missionId)?.mission || missionIdOf(md.missionNumber) || missionIdOf(md.missionId) || missionIdOf(m?.mission) || '';
-}
-
 /** Les missions que ce pilote a volées : les comptes rendus (cr/reports/) qui nomment une mission, les miens ou sans auteur ; la date
  *  gardée est celle du DERNIER de ces CR (SOG-0897 : jamais celle du premier fichier lu, l'ordre de la liste ne dit rien du vol). */
 async function flownOf(s) {
+  const lines = [];
+  // SOG-0897 : chaque CR publié donne une ligne du suivi (tous les pilotes) ; la mission d'un CR : follow.js crMission (son numéro
+  // « CRX-003B-1 », sinon missionNumber) ; « Volée le » ne compte que les miens (ou sans auteur) : FL.flownMine
+  for (const p of ((await Promise.resolve(s.ctx.data.list('cr/reports/')).catch(() => null)) || []).filter(x => x.endsWith('.json')).slice(0, CR_MAX)) {
+    const l = FL.crLine(await Promise.resolve(s.ctx.data.get(p)).catch(() => null), p);
+    if (l) lines.push(l);
+  }
+  s.crBy = FL.linesByMission(lines);
+  s.flownMine = FL.flownMine(lines, s.ctx.identity?.trigram);
+  return new Map([...s.flownMine].map(([id, f]) => [id, f.date]));
+}
+
+const CR_MAX = 5000; // comptes rendus lus au plus pour le suivi
+const MINE_MAX = 2000; // fichiers de mon suivi lus au plus
+
+/** SOG-0897 : mon suivi (pilot/<TRI>/suivi/<ID>.json), lu une fois au montage : Map id → { notes, abandonedAt, set }. Sans trigramme :
+ *  rien (rien ne s'écrit non plus). */
+async function mineOf(s) {
   const out = new Map(),
-    me = String(s.ctx.identity?.trigram || '').toUpperCase();
-  for (const p of ((await Promise.resolve(s.ctx.data.list('cr/reports/')).catch(() => null)) || []).filter(x => x.endsWith('.json'))) {
-    const m = await Promise.resolve(s.ctx.data.get(p)).catch(() => null),
-      id = crMission(m),
-      by = String(m?.by || m?.metadata?.reportedBy || '').toUpperCase();
-    if (!id || me && by && by !== me) continue;
-    const d = String(m?.metadata?.date || '').slice(0, 10),
-      was = out.get(id);
-    // AAAA-MM-JJ se compare comme un texte ; une date vide ne remplace jamais une date connue
-    if (was === undefined || d > was) out.set(id, d);
+    tri = String(s.ctx.identity?.trigram || '').toUpperCase(),
+    dir = FL.minePath(tri, 'X-000')?.replace(/X-000\.json$/, '');
+  if (!dir) return out;
+  for (const p of ((await Promise.resolve(s.ctx.data.list(dir)).catch(() => null)) || []).filter(x => x.endsWith('.json')).slice(0, MINE_MAX)) {
+    const id = p.slice(dir.length, -5);
+    if (FL.minePath(tri, id) !== p) continue; // un nom de fichier qui n'est pas un identifiant de mission : ignoré
+    const m = FL.readMine(await Promise.resolve(s.ctx.data.get(p)).catch(() => null), id);
+    if (m.set) out.set(id, m);
   }
   return out;
+}
+
+/** SOG-0897 : le suivi de la V2 gardé dans la ligne du registre (shared/mission_registry.js le recopie de suivi.yaml) : Map id → readV2 ;
+ *  suivi.yaml lui-même est lu à l'ouverture d'une mission (v2Read). Jamais réécrit. */
+function v2Of(doc) {
+  const out = new Map();
+  for (const raw of (Array.isArray(doc?.missions) ? doc.missions : []).slice(0, 5000)) {
+    const id = MS.readRegistry({
+        missions: [raw]
+      })[0]?.id,
+      v = id && FL.readV2(raw);
+    if (v) out.set(id, v);
+  }
+  return out;
+}
+
+/** SOG-0897 : ce que le suivi dit d'une ligne (liste, fiche, registre, tirage) : mes vols, tous les CR, mon suivi, la V2, l'état. */
+function followOf(s, r) {
+  const id = r?.id || '',
+    flown = s.flownMine?.get(id) || (r?.formerId ? s.flownMine?.get(r.formerId) : null) || null,
+    mine = s.mine?.get(id) || null,
+    v2 = s.v2?.get(id) || null;
+  return {
+    lines: [...(s.crBy?.get(id) || []), ...(r?.formerId ? s.crBy?.get(r.formerId) || [] : [])],
+    flown,
+    mine,
+    v2,
+    ...FL.stateOf({
+      mine,
+      v2,
+      flown
+    })
+  };
 }
 
 /** SOG-0365 : une mission jouable sur cet appareil — son fichier est dans l'arbre qu'il garde du dépôt (s.tree, lu par unlisted ;
@@ -1292,7 +1372,7 @@ const playable = (s, r) => !s.tree || s.tree.has(`missions/${r.folder}/${r.file}
 const filtered = s => s.rows.filter(r => playable(s, r) && ofAirline(s, r) && (!s.family || r.family === s.family) && (!s.subtype || r
   .subtype === s
   .subtype) && (!s.category || catOf(s, r)?.id === s
-  .category) && (!s.q || qWhere(s, r, s.q) !== null));
+  .category) && (!s.q || qWhere(s, r, s.q) !== null) && (!s.onlyAb || followOf(s, r).abandoned));
 
 /** Dessine la liste, ou la mission choisie. */
 function draw(s) {
@@ -1363,7 +1443,7 @@ function resultsHtml(s) {
     row = r => {
       const f = s.flown.get(r.id) ?? (r.formerId ? s.flown.get(r.formerId) : undefined),
         co = coName(s, r);
-      return `<button type="button" class="f-item ms-mrow" data-id="${esc(r.id)}"><span><b>${esc(r.id)}</b> ${esc(r.title)}${co ? ` <span class="f-badge" data-co>${esc(co)}</span>` : ''}</span><span class="f-muted">${esc([r.originIcao && r.destinationIcao ? `${r.originIcao} → ${r.destinationIcao}` : r.originIcao, r.types[0], hmm(r.blockMin)].filter(Boolean).join(' · '))}${whereHtml(s, r, s.q)}${f !== undefined ? ` <span class="f-badge" data-kind="ok" data-flown>${esc(s.tt(TX.flown, { d: day(f) }))}</span>` : ''}</span></button>`;
+      return `<button type="button" class="f-item ms-mrow" data-id="${esc(r.id)}"><span><b>${esc(r.id)}</b> ${esc(r.title)}${co ? ` <span class="f-badge" data-co>${esc(co)}</span>` : ''}</span><span class="f-muted">${esc([r.originIcao && r.destinationIcao ? `${r.originIcao} → ${r.destinationIcao}` : r.originIcao, r.types[0], hmm(r.blockMin)].filter(Boolean).join(' · '))}${whereHtml(s, r, s.q)}${f !== undefined ? ` <span class="f-badge" data-kind="ok" data-flown>${esc(s.tt(TX.flown, { d: day(f) }))}</span>` : ''}${followOf(s, r).abandoned ? ` <span class="f-badge" data-kind="warn" data-abandoned>${esc(s.tt(TX.svAbandonedRow))}</span>` : ''}</span></button>`;
     };
   let fam = '',
     body = '';
@@ -1371,7 +1451,7 @@ function resultsHtml(s) {
     if (r.family !== fam) body += `<h3 class="f-muted" data-family="${esc(fam = r.family)}">${famHtml(s, fam)}</h3>`;
     body += row(r);
   }
-  return `<p class="f-muted" data-count${s.q && s.idx?.ready ? ' data-indexed' : ''}>${esc(s.tt(one(s, hits.length) ? TX.count1 : TX.count, { n: hits.length }))}</p>${unreadHtml(s, s.q)}
+  return `${s.onlyAb ? `<p class="f-row" data-onlyab><span>${esc(s.tt(TX.svOnlyAb))}</span> <button type="button" class="f-linkbtn" data-do="svall">${esc(s.tt(TX.svShowAll))}</button></p>` : ''}<p class="f-muted" data-count${s.q && s.idx?.ready ? ' data-indexed' : ''}>${esc(s.tt(one(s, hits.length) ? TX.count1 : TX.count, { n: hits.length }))}</p>${unreadHtml(s, s.q)}
     <div class="f-list" data-list>${hits.length ? body : s.tree && !s.rows.some(r => playable(s, r)) ? `<p class="f-warn" data-noplayable>${esc(s.tt(TX.noPlayable))}</p>` : `<p class="f-muted">${esc(s.tt(TX.noHit))}</p>`}</div>
     ${hits.length > shown.length ? `<button type="button" class="f-linkbtn" data-do="more">${esc(s.tt(TX.more, { n: hits.length - shown.length }))}</button>` : ''}`;
 }
@@ -1625,7 +1705,10 @@ function firstHtml(s, r, m, drawn, why) {
   // 1 le titre, l'id et la famille
   // 2 bis l'état (« Volée le … ») rejoint la ligne de catégorie : la première page garde sept éléments avec le résumé (refus de recette
   // de SOG-0051, 10 nov. : « la description courte, avant les risques »)
-  const flownBadge = (flown ? `<span class="f-badge" data-kind="ok" data-flown>${esc(s.tt(TX.flownOn, { d: day(flown) }))}</span>` : '') + (
+  const fo = followOf(s, r),
+    flownBadge = (flown ? `<span class="f-badge" data-kind="ok" data-flown>${esc(s.tt(TX.flownOn, { d: day(flown) }) + (fo.flown?.n > 1 ? ` · ${s.tt(TX.svFlights, { n: fo.flown.n })}` : ''))}</span>` :
+      fo.v2FlownAt ? `<span class="f-badge" data-kind="ok" data-flown data-flown-v2>${esc(`${s.tt(TX.flownOn, { d: day(fo.v2FlownAt) })} · ${s.tt(TX.svByV2)}`)}</span>` : '') +
+    (fo.abandoned ? `${flown ? ' ' : ''}<span class="f-badge" data-kind="warn" data-abandoned>${esc(s.tt(TX.svAbandoned))}</span>` : '') + (
     s.inFlight?.id === r.id ? `${flown ? ' ' : ''}<span class="f-badge" data-kind="accent" data-inflight-since>${esc(s.tt(TX.inFlightSince, { t: sinceZ(s) }))}</span>` : ''); // SOG-0617 (F13)
   // SOG-0619 (N267) : ma mission EN VOL (le vol démarré qui la nomme, s.inFlight — la règle du juge des tiroirs) : le bloc « Suite de la
   // mission » vient en tête, juste sous le titre ; la rangée des actions dans le flux, le pied collant réduit à la place des gestes
@@ -1678,7 +1761,7 @@ function detailHtml(s, r, m) {
     load = `<dl class="f-dl">${dl(TX.operation, r.operation)}${dl(TX.route, [dep, arr].filter(Boolean).join(' → '))}${dl(TX.aircraft, ac)}${dl(TX.block, hmm(m.estimate?.blockMin || r.blockMin))}${dl(TX.payload, m.payload.description)}${dl(TX.massKg, m.payload.massKg !== null ? String(m.payload.massKg) : '')}${dl(TX.pax, m.payload.passengers !== null ? String(m.payload.passengers) : '')}</dl>${m.constraints?.length ? `<ul class="ms-lines">${m.constraints.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
   // la place du bouton documentation (SOG-0084, § 10.46) et l'historique des affectations (lot 5) viendront après la charge
   return `<button type="button" class="ms-tofirst" data-do="first">${esc(s.tt(TX.back))}</button>
-    ${sec('sum', TX.sumTitle, sum, true)}${sec('desc', TX.secDesc, desc.join(''), true)}${sec('obj', TX.secObj, obj)}${sec('zones', TX.secZones, zones)}${sec('rdv', TX.secRdv, rdv)}${sec('route', TX.secRoute, route)}${sec('maps', TX.secMaps, maps)}${sec('payload', TX.secPayload, load)}`;
+    ${sec('sum', TX.sumTitle, sum, true)}${sec('desc', TX.secDesc, desc.join(''), true)}${sec('obj', TX.secObj, obj)}${sec('zones', TX.secZones, zones)}${sec('rdv', TX.secRdv, rdv)}${sec('route', TX.secRoute, route)}${sec('maps', TX.secMaps, maps)}${sec('payload', TX.secPayload, load)}${sec('suivi', TX.svTitle, suiviHtml(s, r), true)}`;
 }
 /** Les images héritées d'une mission sans coordonnées (le dossier de la mission, un nom de fichier vérifié par le lecteur) : lues en
  *  octets, montrées si ce sont des PNG ; rien sinon. */
@@ -1736,11 +1819,106 @@ async function openMission(s, row, drawn = false, fromReg = null, restore = fals
   };
   show(got);
   if (got.why === 'late') got.later.then(g => S === s && s.open?.row === row && show(g));
+  v2Read(s, row);
+}
+
+/** SOG-0897 : le suivi.yaml de la V2 dans le dossier de la mission, lu (jamais écrit) ; plus récent que la copie du registre, il
+ *  l'emporte (comme dans la V2) ; la fiche se redessine s'il dit autre chose, sauf pendant une saisie de « Mes notes ». */
+async function v2Read(s, row) {
+  if (!row?.folder) return;
+  const got = await yamlFile(s.ctx, `missions/${row.folder}/suivi.yaml`),
+    v = got?.doc ? FL.readV2(got.doc) : null;
+  if (!v || S !== s || JSON.stringify(v) === JSON.stringify(s.v2?.get(row.id) || null)) return;
+  (s.v2 ||= new Map()).set(row.id, v);
+  if (s.open?.row === row && !s.ed && !s.el.querySelector('[data-k="svnotes"]:focus')) draw(s);
+}
+
+/** SOG-0897 : la section « Suivi » du détail : les CR de la mission (tous les pilotes, en texte : SOG-0921 fera le lien), la V2 lue, mes
+ *  notes, l'abandon. Les textes des fichiers passent par esc. */
+function suiviHtml(s, r) {
+  const fo = followOf(s, r),
+    canWrite = !!FL.minePath(s.ctx.identity?.trigram, r.id),
+    line = l => `<li data-cr>${esc([l.crId ? `CR ${l.crId.slice(2)}` : s.tt(TX.svNoNumber), l.date ? day(l.date) : '', l.by].filter(Boolean).join(' · '))}</li>`,
+    state = fo.flown ? '' : fo.v2FlownAt ? `<p data-svstate="v2">${esc(s.tt(TX.flownOn, { d: day(fo.v2FlownAt) }))} <span class="f-muted">· ${esc(s.tt(TX.svByV2NoCr))}</span></p>` :
+    `<p data-svstate="none">${esc(s.tt(fo.lines.length ? TX.svNotFlownMe : TX.svNotFlown))}</p>`,
+    lines = fo.lines.length ? `<ul class="ms-lines" data-crlines>${fo.lines.slice(0, 60).map(line).join('')}</ul>` : '',
+    v2st = fo.v2Status && fo.v2Status !== 'cancelled' ? `<p class="f-muted" data-v2status>${esc(s.tt(TX.svV2Status, { s: s.tt(V2_STATUS_TX[fo.v2Status]) }))}</p>` : '',
+    v2n = fo.v2?.notes ? `<div class="f-card ms-v2n" data-v2notes><p class="f-muted">${esc(s.tt(TX.svV2Notes))}</p><p data-v2text>${esc(fo.v2.notes)}</p>${canWrite ? `<button type="button" class="f-linkbtn" data-do="sv2take">${esc(s.tt(TX.svV2Take))}</button>` : ''}</div>` : '',
+    notes = canWrite ? `<label class="f-field"><span>${esc(s.tt(TX.svNotes))}</span><input data-k="svnotes" maxlength="${FL.NOTES_MAX}" value="${esc(fo.mine?.notes || '')}" placeholder="${esc(s.tt(TX.svNotesHint))}"></label><p class="f-muted" data-svsaved>${s.svSaved?.id === r.id ? esc(s.tt(TX.svSaved, { t: s.svSaved.t })) : ''}</p>` :
+    `<p class="f-muted" data-svnotri>${esc(s.tt(TX.svNoTri))}</p>`,
+    ab = fo.flown || fo.v2FlownAt || !canWrite ? '' : fo.abandoned ? `<p data-svab>${esc(fo.fromV2 ? s.tt(TX.svAbandonedV2) : s.tt(TX.svAbandonedOn, { d: day(fo.abandonedAt) }))} <button type="button" class="f-linkbtn" data-do="svresume">${esc(s.tt(TX.svResume))}</button></p>` :
+    `<p class="f-row"><button type="button" data-do="svabandon">${esc(s.tt(TX.svAbandon))}</button></p>`;
+  return `<div data-suivi>${state}${lines}${v2st}${v2n}${notes}${ab}</div>`;
+}
+
+/** SOG-0897 : les mots des statuts de la V2 (STATUS de shared/mission_registry.js), montrés tels quels, sans correspondance inventée. */
+const V2_STATUS_TX = {
+  ordered: ['commandée', 'ordered', 'bestellt', 'encargada'],
+  generated: ['générée', 'generated', 'erzeugt', 'generada'],
+  planned: ['planifiée', 'planned', 'geplant', 'planificada'],
+  flown: ['volée', 'flown', 'geflogen', 'volada'],
+  reported: ['CR fait', 'report done', 'Bericht erstellt', 'informe hecho'],
+  cancelled: ['abandonnée', 'dropped', 'verworfen', 'abandonada']
+};
+
+/** SOG-0897 : « Les voir » de la note du tirage : la liste, missions abandonnées seulement, « Tout montrer » pour en sortir. */
+function svShowAb(s) {
+  s.onlyAb = true;
+  if (!s.open) return results(s);
+  if (s.open.pushed) return history.back(); // comme « Retour » : l'entrée d'historique de la mission tirée se referme
+  s.open = null;
+  draw(s);
+}
+
+/** SOG-0897 : écrit MON suivi d'une mission (pilot/<TRI>/suivi/<ID>.json, ses champs seulement) ; « Enregistré · heure » après. */
+async function svSave(s, id, patch, redraw = false) {
+  const p = FL.minePath(s.ctx.identity?.trigram, id);
+  if (!p) return;
+  const next = {
+    notes: '',
+    abandonedAt: '',
+    ...(s.mine?.get(id) || {}),
+    ...patch,
+    set: true
+  };
+  (s.mine ||= new Map()).set(id, next);
+  if (redraw) draw(s);
+  try {
+    await s.ctx.data.put(p, FL.mineDoc(id, next), {
+      module: 'missions'
+    });
+  } catch (e) {
+    if (S === s) s.ctx.notify(s.tt(TX.svFailed, {
+      e: String(e?.message || e).slice(0, 120)
+    }), 'err');
+    return;
+  }
+  if (S !== s) return;
+  s.svSaved = {
+    id,
+    t: window.FrameDayText?.time?.(new Date(), s.tt) || ''
+  };
+  const el = s.el.querySelector('[data-svsaved]');
+  if (el && s.open?.row?.id === id) el.textContent = s.tt(TX.svSaved, {
+    t: s.svSaved.t
+  });
 }
 
 /** Saisie : la recherche et la famille filtrent la liste. */
 function onInput(s, e) {
   if (s.ed) return edInput(s, e);
+  if (e.target?.dataset?.k === 'svnotes' && s.open?.row) {
+    const id = s.open.row.id,
+      v = e.target.value;
+    clearTimeout(s.svTimer);
+    if (e.type === 'change') return svSave(s, id, {
+      notes: v
+    });
+    s.svTimer = setTimeout(() => S === s && svSave(s, id, {
+      notes: v
+    }), 800);
+    return;
+  }
   if (s.reg) {
     // l'écran Registre : la recherche et le filtre de famille redessinent les lignes seules (le champ garde son curseur)
     const rk = e.target?.dataset?.k;
@@ -1838,9 +2016,43 @@ function onClick(s, e) {
       }).then(how => how !== 'shown' && s.ctx.notify(s.tt(TX.meetCopied, {
         v: String(b.dataset.v || '').slice(0, 80)
       }), 'ok'));
+    case 'svabandon':
+      return s.open?.row && svSave(s, s.open.row.id, {
+        abandonedAt: new Date().toISOString().slice(0, 10)
+      }, true);
+    case 'svresume':
+      return s.open?.row && svSave(s, s.open.row.id, {
+        abandonedAt: ''
+      }, true);
+    case 'sv2take': {
+      // les notes de la V2 ajoutées à mes notes (jamais fondues en silence : le geste du pilote)
+      const id = s.open?.row?.id,
+        v2 = s.v2?.get(id)?.notes || '',
+        cur = s.mine?.get(id)?.notes || '';
+      return id && v2 && svSave(s, id, {
+        notes: (cur ? `${cur} · ${v2}` : v2).slice(0, FL.NOTES_MAX)
+      }, true);
+    }
+    case 'svall':
+      s.onlyAb = false;
+      return results(s);
     case 'draw': {
       // parmi les missions du filtre que ce pilote n'a pas volées, au hasard, sans poids ; jamais un départ silencieux
-      const pool = filtered(s).filter(r => !s.flown.has(r.id));
+      // SOG-0897 : une mission que j'ai abandonnée est écartée, et c'est dit, avec « Les voir »
+      s.onlyAb = false;
+      const cand = filtered(s).filter(r => !s.flown.has(r.id)),
+        out = cand.filter(r => followOf(s, r).abandoned),
+        pool = cand.filter(r => !followOf(s, r).abandoned);
+      if (out.length) s.ctx.notify(s.tt(TX.svDrawOut, {
+        n: out.length
+      }), 'info', {
+        key: 'missions-abandoned',
+        ms: 10000,
+        action: {
+          label: s.tt(TX.svSee),
+          run: () => S === s && svShowAb(s)
+        }
+      });
       // SOG-0365 : aucune mission dont le fichier est sur l'appareil — dit, rien n'est tiré
       if (s.tree && !s.rows.some(r => playable(s, r))) return s.ctx.notify(s.tt(TX.noPlayable), 'warn');
       if (!pool.length) return s.ctx.notify(s.tt(TX.allFlown), 'warn');
@@ -2483,6 +2695,16 @@ function regItemState(s, x, plan) {
       ` <span class="f-badge" data-kind="info" data-rformer>${esc(s.tt(TX.regFormer, { f: cut(x.e.raw.id, 40) }))}</span>` : '');
   return [k, st, dup || former ? 'warn' : k === 'ok' ? 'ok' : k === 'checking' || k === 'notread' ? 'info' : 'warn', marks];
 }
+/** SOG-0897 : le suivi d'une ligne du registre, sans colonne neuve : « Volée le … · n vols » (MES vols), « saisi dans la V2 », ou
+ *  « Abandonnée » ; '' sinon. */
+function regFollowHtml(s, row, wide = false) {
+  const fo = followOf(s, row),
+    sep = wide ? '<br>' : ' · ',
+    txt = fo.flown?.date ? s.tt(TX.flownOn, { d: day(fo.flown.date) }) + (fo.flown.n > 1 ? ` · ${s.tt(TX.svFlights, { n: fo.flown.n })}` : '') :
+    fo.v2FlownAt ? `${s.tt(TX.flownOn, { d: day(fo.v2FlownAt) })} · ${s.tt(TX.svByV2)}` : '';
+  return (txt ? `${sep}<span class="f-muted" data-rflown>${esc(txt)}</span>` : '') + (fo.abandoned ?
+    `${txt ? ' ' : sep}<span class="f-badge" data-kind="warn" data-rabandoned>${esc(s.tt(TX.svAbandoned))}</span>` : '');
+}
 /** SOG-0487 : la durée d'une ligne (« ≈ » quand elle est estimée, son explication en infobulle) ; '' sans durée. */
 function regDurHtml(s, d) {
   return d ? `<span data-dur="${d.est || 'written'}" title="${esc(s.tt(d.est === 'class' ? TX.durClass : d.est === 'file' ? TX.durFile : TX.durWritten))}">${d.est ? '≈ ' : ''}${esc(CH.hm(d.min))}</span>` : '';
@@ -2522,13 +2744,13 @@ function regListHtml(s) {
     wide = x => {
       const [k, st, kind, marks] = regItemState(s, x, plan),
         on = sel !== null && String(sel) === String(keyOf(x));
-      return `<tr data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><td><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}</td><td><button type="button" class="ms-regid" data-do="regsheet" ${rid(x)} title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</button></td><td>${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) : ''}</td><td>${esc(x.fam || '—')}</td><td class="ms-rnum">${esc(x.series === null ? '—' : cut(x.series, 8))}</td><td class="ms-rnum">${esc(x.route || '—')}</td><td class="ms-rnum">${regDurHtml(s, x.dur) || '—'}</td><td class="ms-ract">${regRowMenuHtml(s, x)}</td></tr>`;
+      return `<tr data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><td><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}</td><td><button type="button" class="ms-regid" data-do="regsheet" ${rid(x)} title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</button></td><td>${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) + regFollowHtml(s, x.e.row, true) : ''}</td><td>${esc(x.fam || '—')}</td><td class="ms-rnum">${esc(x.series === null ? '—' : cut(x.series, 8))}</td><td class="ms-rnum">${esc(x.route || '—')}</td><td class="ms-rnum">${regDurHtml(s, x.dur) || '—'}</td><td class="ms-ract">${regRowMenuHtml(s, x)}</td></tr>`;
     },
     narrow = x => {
       const [k, st, kind, marks] = regItemState(s, x, plan),
         on = sel !== null && String(sel) === String(keyOf(x)),
         two = [x.fam, x.series === null ? '' : `${s.tt(TX.regSeries).toLowerCase()} ${cut(x.series, 8)}`, x.route].filter(Boolean);
-      return `<li data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><span><b title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</b> ${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) : ''}</span>${regRowMenuHtml(s, x)}<span class="ms-rl2"><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}${two.length ? ` · ${esc(two.join(' · '))}` : ''}${x.dur ? ` · ${regDurHtml(s, x.dur)}` : ''}</span></li>`;
+      return `<li data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><span><b title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</b> ${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) : ''}</span>${regRowMenuHtml(s, x)}<span class="ms-rl2"><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}${two.length ? ` · ${esc(two.join(' · '))}` : ''}${x.dur ? ` · ${regDurHtml(s, x.dur)}` : ''}${x.kind === 'line' ? regFollowHtml(s, x.e.row) : ''}</span></li>`;
     },
     lines = rows.length ? r.wide ? `<div class="f-scroll"><table class="f-table ms-regtable" data-reglist><thead>${SL.headHtml(REG_COLS, r.sort || REG_SORT, { lang, actions: true })}</thead><tbody>${shown.map(wide).join('')}</tbody></table></div>` :
     `<ul class="ms-reglist" data-reglist>${shown.map(narrow).join('')}</ul>` : '';

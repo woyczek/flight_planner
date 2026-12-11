@@ -393,3 +393,11 @@
     marked a mission flown; the bench of N2, N3 and N307 used a shape no report has. `crMission` reads the mission part of the
     report's number (`parseCrId`), else `missionNumber`, else an old record carrying the mission itself. The bench takes the
     real shape (`cr/reports/<year>/<number>.json`); N2 and N307 red before, green after.
+- **11 Dec 2026 — the follow-up of a mission in V3** (SOG-0897; maquette `maquette/suivi.md`, direction « bonne » for the ergonomist,
+  validated by the user: « oui pour le suivi de mission », with the trigram of who flew). Not copied from the V2: « Volée le » is
+  deduced from the reports; what stays to enter is mine — notes and a drop — in my personal space (Q1: the follow-up is the pilot's).
+  The V2's follow-up is read once as a starting point, never rewritten (Q2). A dropped mission leaves the draw, said with « Les voir »
+  (Q3). Every pilot's report is listed with its trigram; only mine make « Volée le » (the ergonomist's answer to the contradiction of
+  « par ABC » on the Registry: the Registry and the draw are MY flights). The lines are plain text: a link to a report waits for its
+  address in modules/report (SOG-0921). Debt (SOG-0920): the help of the follow-up in en, de, es (`help/*.md`, « changé »).
+  Cases N308-N311, red before (the screen absent), green after.
