@@ -1158,6 +1158,34 @@ export const TX = {
   circuitRight: ['droite', 'right', 'Rechtsrunde', 'derecha'],
   circuitAlt: ['altitude {a}', 'altitude {a}', 'Höhe {a}', 'altitud {a}'],
   circuitRotary: ['voilure tournante', 'rotary wing', 'Drehflügler', 'ala rotatoria'],
+  // SOG-0917 (lot 3) : le tour de piste ÉCRIT dans la fiche AD 4 d'un terrain bosnien (AeroDB, circuitText) : un côté publié n'est JAMAIS une main ; une ligne de faits (vocabulaire fermé), la source
+  // dite avec l'amendement de la PAGE lue, un pli « Texte publié » portant la phrase telle qu'imprimée (en anglais, jamais traduite)
+  circuitTextHead: ['Tour de piste (texte publié)', 'Traffic circuit (published text)', 'Platzrunde (veröffentlichter Text)',
+    'Circuito de tránsito (texto publicado)'
+  ],
+  circuitTextSide: {
+    north: ['côté nord', 'north side', 'Nordseite', 'lado norte'],
+    south: ['côté sud', 'south side', 'Südseite', 'lado sur'],
+    east: ['côté est', 'east side', 'Ostseite', 'lado este'],
+    west: ['côté ouest', 'west side', 'Westseite', 'lado oeste']
+  },
+  circuitTextNoTurn: ['pas de virage sous {v}', 'no turn below {v}', 'keine Kurve unter {v}', 'sin viraje por debajo de {v}'],
+  circuitTextHeight: ['hauteur {v}', 'height {v}', 'Höhe {v}', 'altura {v}'],
+  circuitTextOthers: ['autres consignes dans le texte publié', 'other instructions in the published text',
+    'weitere Anweisungen im veröffentlichten Text',
+    'otras instrucciones en el texto publicado'
+  ],
+  circuitTextRead: ['consigne à lire dans le texte publié', 'instruction to read in the published text',
+    'Anweisung im veröffentlichten Text nachlesen',
+    'instrucción que leer en el texto publicado'
+  ],
+  circuitTextSource: ['lu dans le texte de l’AIP Bosnie-Herzégovine, AD 4, amendement {a}',
+    'read in the text of the AIP Bosnia and Herzegovina, AD 4, amendment {a}',
+    'gelesen im Text des AIP Bosnien und Herzegowina, AD 4, Änderung {a}',
+    'leído en el texto del AIP de Bosnia y Herzegovina, AD 4, enmienda {a}'
+  ],
+  circuitTextFold: ['Texte publié', 'Published text', 'Veröffentlichter Text', 'Texto publicado'],
+  circuitTextPage: ['page {p}, amendement {a}', 'page {p}, amendment {a}', 'Seite {p}, Änderung {a}', 'página {p}, enmienda {a}'],
   // SOG-0889 (a) : les tracés relus de l'auteur sur la VAC de ce poste (AeroDB, vacTraces) : la source est dite sur la ligne
   circuitReadHand: ['Tour de piste : main {h} (tracé relu sur la VAC)', 'Traffic circuit: {h}-hand (track reviewed on the VAC)',
     'Platzrunde: {h} (auf der VAC geprüfter Verlauf)', 'Circuito de tránsito: mano {h} (trazado revisado en la VAC)'

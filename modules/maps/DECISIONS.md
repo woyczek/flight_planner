@@ -4219,3 +4219,11 @@ Case D366 (1280; invented):
   answers « not ready » (`ok` false) or fails is never kept — neither in the frame's cache nor in the Map's `S.atcPer` — and is asked
   again at the next reading (kept for life, it silenced the layer for that controller); `announceOf(null)` and `entryOf(fix, parts, null)`
   no longer throw (a default for undefined only did not cover null).
+
+## 11 December 2026 — the traffic circuit written in an AD 4 sheet, on the aerodrome sheet (SOG-0917 lot 3, the ergonomist's six corrections; case K1678)
+
+- One line of facts in a closed vocabulary: a SIDE (never a hand: « left-hand » is not derived from « north side »), the no-turn limit and the height written by the single writer `SogVlimit.limitText` — the published unit is kept (« 300 m ASFC », never converted); `agl` is written ASFC by that writer like everywhere else.
+- A partial vocabulary does not hide the rest: « autres consignes dans le texte publié ». A text with no fact says « consigne à lire dans le texte publié » and its fold is OPEN (the sentence is the information). `none` and a bad answer write nothing: silence is not an absence of circuit.
+- The quotation is data: no English quotation marks, `lang="en"`, `textContent` through `esc`, at most 6 of 302 signs, invisible and bidi characters refuse the whole answer (second guard, after AeroDB's); page and amendment under each; the source line names the amendment of the PAGE read, never « périmé ».
+- The screen presents these facts as read from the text of the AIP: a file valid in its form proves its form, not its origin (review of Sécurisation on lot 2); the foot line says where to read.
+- French first, four languages (texts `circuitText*`); the debt line (French only) is not taken until the BUGS guard enters the train. The real sheet is captured at 390 before the push (`K1678_fiche_390_*.png`).
