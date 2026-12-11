@@ -81,6 +81,7 @@ import {
 } from '../../frame/lib/fold.js'; // SOG-0713 : le pli commun ; il retient les plis ouverts des dégagements
 import * as AL from './auto_limits.js'; // SOG-0653 : les bornes des niveaux d'« Auto » (extrait)
 import * as RF from './route_refused.js'; // SOG-0658 : la ligne d'un calcul de route refusé (extrait)
+import * as BZ from '../../frame/lib/busy.js'; // SOG-0916 : l'opération d'un poste occupé, dans les mots du cadre
 import {
   copyAndTell,
   copyText
@@ -1357,7 +1358,6 @@ const TX = {
   levelAutoDirect: [' ; raccord direct (aucune procédure volable à ce niveau)', '; direct connector (no procedure flyable at this level)',
     '; Direktanschluss (kein Verfahren auf dieser Fläche fliegbar)', '; enlace directo (ningún procedimiento volable a este nivel)'
   ],
-  levelAutoSkip: [' ; {fl} écarté', '; {fl} set aside', '; {fl} verworfen', '; {fl} descartado'],
   // SOG-0530 (l'ergonome, 21/11) : le niveau retenu est hors de la règle semi-circulaire (le moteur le dit : route/levels) — jusqu'au
   // lot C d'AeroDB, ce suffixe ; le choix ne change pas
   levelAutoSemi: [' — hors règle semi-circulaire', ' — outside the semicircular rule', ' — außerhalb der Halbkreisregel',
@@ -1381,27 +1381,30 @@ const TX = {
     'Auto: keine Fläche mit gültiger Route von {lo} bis {hi}', 'Auto: ningún nivel con ruta válida de {lo} a {hi}'
   ],
   // SOG-0563 (l'ergonome) : la recherche d'« Auto » dit où elle en est ; « route valide » n'est jamais affirmé
-  levelAutoBusy: ['Auto : calcul en cours, niveau {n} sur {t}.', 'Auto: computing, level {n} of {t}.',
-    'Auto: Berechnung läuft, Flugfläche {n} von {t}.',
-    'Auto: calculando, nivel {n} de {t}.'
+  // SOG-0908 (l'ergonome, 11/12) : pendant la vérification, le niveau que le moteur vérifie (`blind` déjà écrit dans le champ)
+  levelAutoCheck: ['Vérification de la route à {fl}…', 'Checking the route at {fl}…', 'Route wird auf {fl} geprüft…',
+    'Comprobando la ruta a {fl}…'
   ],
-  // SOG-0586 (l'ergonome) : la ligne du second temps d'« Auto », sous la liste des routes par niveau — en cours, rien de mieux, mieux trouvé
-  autoMoreBusy: ['Calcul des {n} autres niveaux en cours…', 'Computing the {n} other levels…',
-    'Berechnung der {n} weiteren Flugflächen läuft…', 'Calculando los {n} otros niveles…'
+  // SOG-0908 : la seule correction d'« Auto » sous les yeux du pilote, et sa cause (liste fermée ; la raison du moteur reste dans le pli)
+  levelAutoFixed: ['Corrigé par le moteur de route : {from} → {to} ({cause})', 'Corrected by the route engine: {from} → {to} ({cause})',
+    'Von der Routenberechnung korrigiert: {from} → {to} ({cause})', 'Corregido por el motor de rutas: {from} → {to} ({cause})'
   ],
-  autoMoreBusy1: ['Calcul de l’autre niveau en cours…', 'Computing the other level…', 'Berechnung der weiteren Flugfläche läuft…',
-    'Calculando el otro nivel…'
+  // SOG-0916 (l'ergonome, 11/12) : le lanceur refuse la vérification (409 « busy ») : l'état durable de la ligne du niveau ({job} : le
+  // nom de l'opération en cours, le seul nom d'un travail sur un écran — celui du cadre, frame/lib/busy.js opName, en attendant la table du
+  // panneau « Travaux du lanceur » ; français seul, dette SOG-0680) ; sans opération lisible, sans nom
+  levelAutoTaken: ['Route non vérifiée : le lanceur est pris — {job}.', 'Route not checked: the launcher is busy — {job}.',
+    'Route nicht geprüft: der Launcher ist belegt — {job}.', 'Ruta no comprobada: el lanzador está ocupado — {job}.'
   ],
-  autoMoreNone: ['Les {n} autres niveaux n’apportent rien de mieux.', 'The {n} other levels bring nothing better.',
-    'Die {n} weiteren Flugflächen bringen nichts Besseres.', 'Los {n} otros niveles no aportan nada mejor.'
+  levelAutoTaken0: ['Route non vérifiée : le lanceur est pris.', 'Route not checked: the launcher is busy.',
+    'Route nicht geprüft: der Launcher ist belegt.', 'Ruta no comprobada: el lanzador está ocupado.'
   ],
-  autoMoreNone1: ['L’autre niveau n’apporte rien de mieux.', 'The other level brings nothing better.',
-    'Die weitere Flugfläche bringt nichts Besseres.', 'El otro nivel no aporta nada mejor.'
-  ],
-  autoMoreBetter: ['Un niveau plus économe a été trouvé : {fl}.', 'A more economical level was found: {fl}.',
-    'Eine sparsamere Flugfläche wurde gefunden: {fl}.', 'Se ha encontrado un nivel más económico: {fl}.'
-  ],
-  autoMoreSee: ['Voir', 'Show', 'Anzeigen', 'Ver'],
+  levelAutoFixCause: {
+    noroute: ['pas de route valide à {fl}', 'no valid route at {fl}', 'keine gültige Route auf {fl}', 'sin ruta válida a {fl}'],
+    violates: ['règle RAD enfreinte à {fl}', 'RAD rule broken at {fl}', 'RAD-Regel auf {fl} verletzt', 'regla RAD infringida a {fl}'],
+    parity: ['parité lue sur la route magnétique', 'parity read on the magnetic track', 'Parität nach dem missweisenden Kurs',
+      'paridad leída en la ruta magnética'
+    ]
+  },
   levelAutoUnchecked: ['{fl} (auto) · {t} — route non vérifiée ({why})', '{fl} (auto) · {t} — route not checked ({why})',
     '{fl} (auto) · {t} — Route nicht geprüft ({why})', '{fl} (auto) · {t} — ruta no comprobada ({why})'
   ],
@@ -3589,7 +3592,6 @@ function onPlanClick(e) {
   if (e.target.closest('[data-do="rtimecopy"]')) return routeTimingCopy(); // SOG-0134
   if (e.target.closest('[data-do="rclose"]')) return proposalsEnd(); // SOG-0224 : « Fermer les propositions »
   if (e.target.closest('[data-do="rreview"]')) return reviewOpen(); // SOG-0545 : « Revoir les propositions »
-  if (e.target.closest('[data-do="automore"]')) return autoMoreSee(); // SOG-0586 : « Voir » le niveau trouvé par le second temps
   if (e.target.closest('[data-do="rgolevel"]')) return goLevel(); // SOG-0389 (b) : « Donner le niveau »
   const limits = e.target.closest('details[data-rlimits] > summary');
   if (limits) radListFill(limits.parentElement); // SOG-0401 : le détail du RAD, écrit à l'ouverture du pli
@@ -4607,7 +4609,6 @@ async function routeAskRun(s, act, r, o, box, retry) {
     S.autoHeld = S.autoLv.key; // SOG-0563 : la recherche annulée par « Calculer » n'est pas relancée pour le même vol
     autoStop();
   }
-  await autoMorePause(); // SOG-0586 : le second temps d'« Auto » s'arrête (ce qu'il a reçu reste) ; relancé après la réponse
   S.rkeep = null; // SOG-0545 : un nouveau calcul, plus de « Revoir les propositions »
   await altsMoreStop(); // SOG-0296 : une nouvelle demande arrête la recherche des variantes de la précédente
   if (!(await RE.answers(S.ctx.launcher))) {
@@ -4691,7 +4692,6 @@ async function routeAskRun(s, act, r, o, box, retry) {
     mode: 'levels',
     kept: lvl.kept
   });
-  if (lvl) autoMoreStart(); // SOG-0586 : la liste affichée, les autres niveaux se calculent derrière elle
   routeAltsDraw();
   noProcPaint(); // SOG-0613 : la réponse dit si le départ est au-delà de la limite
   altsPublish('compute', S.ralts.list); // pour la Carte (INTEGRATION § 3 bis)
@@ -6121,8 +6121,7 @@ function routeAltsDraw() {
   if (A.taken !== undefined && !A.list?.length) { // SOG-0224 : un itinéraire pris, les autres disparus ; une ligne le dit
     // SOG-0545 : « Revoir les propositions » rouvre la même liste, tant que le vol n'a pas changé
     const back = S.rkeep && S.rkeep.sig === tripKey() ? `<button type="button" class="fu-linkbtn" data-do="rreview">${esc(tt(TX.rReview))}</button>` : '';
-    box.innerHTML = `<p class="f-row fu-rage f-muted"><span data-rtaken>${esc(A.taken ? tt(TX.rTakenLine, { name: A.taken }) : tt(TX.rTakenLine0))}</span>${back}</p>` +
-      (S.rkeep?.R?.mode === 'levels' ? autoMoreHtml() : ''); // SOG-0586 : le choix du pilote tient ; la ligne et « Voir » restent
+    box.innerHTML = `<p class="f-row fu-rage f-muted"><span data-rtaken>${esc(A.taken ? tt(TX.rTakenLine, { name: A.taken }) : tt(TX.rTakenLine0))}</span>${back}</p>`;
     return;
   }
   // SOG-0372 (b) : des propositions par des routes NAT d'un autre jour retirées : dit, avec « Recalculer »
@@ -6222,7 +6221,7 @@ function routeAltsDraw() {
     // Eurocontrol valide un plan. Les règles du RAD qui visent un espace aérien entier ne sont pas examinées. » — plus rien dans les cartes
     conformLine = routes.length ? `<p class="f-muted fu-rconform" data-conformline>${esc(`${tt(RR.ROWS.onlyEurocontrol)} ${tt(RR.ROWS.spacesOnly)}`)}</p>` : '';
   box.innerHTML = head + conformLine + freeLineHtml(A) + noLevel + dropped + (routes.length ? `${cols}<div class="f-list fu-ralts" data-altlist>${shown.map(([a, i]) => row(a, i)).join('')}</div>` :
-    `<h4 class="fu-rnoroute" data-rnoroute>${esc(tt(TX.rNoRoute))}</h4><p class="f-muted" data-rnone>${esc(A.n?.message || tt(TX.rNone))}</p>`) + (A.mode === 'levels' ? autoMoreHtml() : '') + moreHtml(A) + (props.length ?
+    `<h4 class="fu-rnoroute" data-rnoroute>${esc(tt(TX.rNoRoute))}</h4><p class="f-muted" data-rnone>${esc(A.n?.message || tt(TX.rNone))}</p>`) + moreHtml(A) + (props.length ?
     `<h4 class="fu-rprophead" data-proposals-head>${esc(tt(TX.rProposals))}</h4><div class="f-list fu-ralts" data-altlist data-proposals>${props.map(([a, i]) => row(a, i)).join('')}</div>` :
     '') + (A.list.length ? `${fold({ cls: 'fu-rlegend', attrs: { 'data-rlegend': true }, title: tt(TX.rLegend), sumCls: 'f-muted', body: RL.legendHtml(S.ctx.lang()) })}` : '') + limitsHtml(A.n || {
     limitation: '',
@@ -6750,15 +6749,12 @@ function reviewSync() {
 }
 /** SOG-0545 (l'ergonome) : en « Auto », la liste des routes par niveau — la ligne de chaque niveau qui a une route (route/levels, la
  *  réponse de la recherche d'« Auto »), cinq au plus : la ligne gardée, puis par verdict, puis par carburant d'étape ; la route de tête
- *  du calcul remplace la ligne de son niveau quand c'est la même (ses plis). null hors « Auto » (sauf `force` : « Voir » après un choix)
- *  ou sans réponse. SOG-0586 : après « Voir », les niveaux des deux temps. */
-function autoList(n, force = false) {
+ *  du calcul remplace la ligne de son niveau quand c'est la même (ses plis). null hors « Auto » ou sans réponse. */
+function autoList(n) {
   const L = S.autoLv;
-  if (!(force || S.flight?.level?.auto) || !L || L.busy || !L.res?.ok) return null;
-  const M = autoMoreOf(L),
-    head = n?.plans?.[0],
-    // SOG-0586 : après « Voir », les niveaux des deux temps
-    rows = (M?.seen && M.res ? M.res : L.res).levels.filter(x => x.ok && x.route).map(x => {
+  if (!S.flight?.level?.auto || !L || L.busy || !L.res?.ok) return null;
+  const head = n?.plans?.[0],
+    rows = L.res.levels.filter(x => x.ok && x.route).map(x => {
       const p = RE.levelPlan(x);
       return head && !head.proposal && head.route === p.route && (head.fl === x.fl || head.fl === null) ? {
         ...head,
@@ -6978,14 +6974,22 @@ function levelAutoOn() {
   };
   S.autoTries = 0;
   S.autoHeld = null; // SOG-0563 : « Auto » touché relance la recherche annulée
+  // SOG-0908 : « Auto » touché de nouveau (un geste du pilote) pose de nouveau le niveau vérifié ; pendant la recherche, `blind` d'abord
+  if (S.autoLv) Object.assign(S.autoLv, {
+    applied: false,
+    blindSet: !S.autoLv.busy
+  });
   saveFlight();
   refresh();
 }
 const TFL = AL.create(() => S, () => refresh()); // SOG-0653 : le plancher du relief, lu une fois par route (auto_limits.js)
-/** Le niveau « Auto » après un calcul (SOG-0056) : tant que level.auto, le niveau qui brûle le moins (FuelLevels.autoLevel sur la série
- *  déjà chiffrée, bornée par le plafond de la fiche et par la plus haute contrainte d'une procédure choisie) est posé s'il a changé, puis
- *  redessiné (deux fois au plus de suite : un vent au nouveau niveau ne fait jamais osciller) ; le bouton dit pourquoi il est inactif ;
- *  la ligne sous le champ dit « FL180 (auto) · 1:02 ». Rend vrai si un nouveau niveau a été posé (le dessin en cours s'arrête). */
+/** Le niveau « Auto » après un calcul (SOG-0056 ; SOG-0908, l'ergonome, 11/12) : tant que level.auto, le niveau qui brûle le moins dans
+ *  la parité du cap vrai (FuelLevels.autoLevel sur la série déjà chiffrée, sans moteur : `blind`) est écrit TOUT DE SUITE, la ligne dit
+ *  « Vérification de la route à FL090… » ; le moteur de route le vérifie (autoJudge : une recherche, arrêtée au premier niveau valide) ;
+ *  le niveau ne change qu'UNE fois sous les yeux du pilote, de `blind` au niveau vérifié (« Corrigé par le moteur de route : FL090 → FL110
+ *  (cause) »), puis plus jamais de lui-même. Sans moteur, l'ancien choix (deux poses au plus de suite : un vent au nouveau niveau ne fait
+ *  jamais osciller). Le bouton dit pourquoi il est inactif ; la ligne sous le champ dit « auto · 1:02 ». Rend vrai si un nouveau niveau a
+ *  été posé (le dessin en cours s'arrête). */
 function levelAuto(C) {
   const b = S.body?.querySelector('[data-do="levelauto"]'),
     line = S.body?.querySelector('[data-lvlauto]'),
@@ -7004,24 +7008,26 @@ function levelAuto(C) {
       ...lim,
       max: RE.LEVELS_MAX
     }) : [],
-    // SOG-0530 lot C : sans moteur, le choix d'avant — le moins gourmand de la parité du cap (« route non vérifiée », dit)
+    // le moins gourmand de la parité du cap vrai, sans moteur : écrit tout de suite (SOG-0908), et le choix sans lanceur (« route non vérifiée »)
     blind = cands.length ? window.FuelLevels.autoLevel?.(C.D, +f.route?.trackDeg || 0, lim) || cands[0] : null;
   const over = f.level?.auto && C.D && !cands.length ? AL.overCeilWhy(lim, TFL.floorFt(), tt) : null; // SOG-0653 : dit, jamais tu
   if (over) return lvlLines(line, '', over), false;
-  // SOG-0529 : le moteur de route juge les candidats (route/levels, une demande par clé du vol) ; le choix se fait ici
-  const J = cands.length ? autoJudge(cands, blind) : null;
+  // SOG-0529, SOG-0908 : le moteur de route vérifie (route/levels, une demande par clé du vol) ; le choix se fait ici
+  const J = cands.length ? autoJudge(cands, blind, +f.route?.trackDeg || 0) : null,
+    L = S.autoLv;
   if (J?.held) {
     lvlLines(line, '', null);
     return false;
   }
   if (J?.busy) {
-    // SOG-0563 : le niveau en cours (done + 1) sur le nombre demandé ; sans pas reçu, le premier
-    const t = S.autoLv?.total || Math.min(cands.length, AUTO_FIRST),
-      n = Math.min(t, (S.autoLv?.done || 0) + 1);
+    // SOG-0908 : `blind` écrit tout de suite (une fois par recherche) ; la ligne dit le niveau que le moteur vérifie
+    if (!L.blindSet) {
+      L.blindSet = true;
+      if (blind.h !== +f.level?.ft) return autoSet(blind.h), true;
+    }
     lvlLines(line, '', {
-      main: tt(TX.levelAutoBusy, {
-        n,
-        t
+      main: tt(TX.levelAutoCheck, {
+        fl: flTxt(J.fl * 100)
       })
     });
     return false;
@@ -7031,20 +7037,19 @@ function levelAuto(C) {
     lvlLines(line, '', J.none); // aucun niveau valide : le niveau n'est pas changé, et c'est dit (la raison du moteur dans le pli)
     return false;
   }
-  const a = J?.pick || AL.climbTo(lim, !why && f.level?.auto && !!C.D && !cands.length, f.level?.ft); // SOG-0653 : relief au-dessus
-  if (a && a.h !== +f.level?.ft && (S.autoTries || 0) < 2) {
-    S.autoTries = (S.autoTries || 0) + 1;
-    f.level = {
-      ft: a.h,
-      auto: true
-    };
-    const i = S.body?.querySelector('[data-k="fl"]');
-    if (i) i.value = Math.round(a.h / 100);
-    renderPts();
-    if (S.aloft) aloftApply();
-    saveFlight();
-    refresh();
-    return true;
+  if (J?.engine) {
+    // SOG-0908 : le niveau vérifié est posé UNE fois ; ensuite, plus aucun changement de lui-même
+    if (!L.applied) {
+      L.applied = true;
+      if (J.pick.h !== +f.level?.ft) return autoSet(J.pick.h), true;
+    }
+  } else {
+    const a = J?.pick || AL.climbTo(lim, !why && f.level?.auto && !!C.D && !cands.length, f.level?.ft); // SOG-0653 : relief au-dessus
+    if (a && a.h !== +f.level?.ft && (S.autoTries || 0) < 2) {
+      S.autoTries = (S.autoTries || 0) + 1;
+      autoSet(a.h);
+      return true;
+    }
   }
   S.autoTries = 0;
   const said = f.level?.auto && C.q?.hasFuel;
@@ -7053,6 +7058,19 @@ function levelAuto(C) {
     t: hmm(C.q.minutes)
   }) : '', said && J?.say ? J.say(flTxt(+f.level.ft), hmm(C.q.minutes)) : null);
   return false;
+}
+/** Pose le niveau d'« Auto » (pieds) : le champ, les niveaux des points, le vent au niveau, le vol gardé, puis le dessin refait. */
+function autoSet(h) {
+  S.flight.level = {
+    ft: h,
+    auto: true
+  };
+  const i = S.body?.querySelector('[data-k="fl"]');
+  if (i) i.value = Math.round(h / 100);
+  renderPts();
+  if (S.aloft) aloftApply();
+  saveFlight();
+  refresh();
 }
 /** SOG-0529 : la ligne courte sous le champ Niveau (« auto · 1:12 », une ligne de hauteur réservée : la rangée Niveau / Date ne bouge
  *  jamais — F122, F243) et l'explication du choix d'« Auto », à part, sous la rangée et pleine largeur (data-lvlwhy) : why = { main, reason }
@@ -7075,174 +7093,25 @@ function lvlLines(line, short, why) {
 /** SOG-0529 : arrête la recherche de « Auto » (un niveau saisi, un autre vol, le démontage) — le travail du lanceur est annulé. */
 function autoStop() {
   S?.autoLv?.ctrl?.abort();
-  S?.autoMore?.ctrl?.abort(); // SOG-0586 : le second temps avec elle
-  if (S) {
-    S.autoLv = null;
-    S.autoMore = null;
-  }
+  if (S) S.autoLv = null;
 }
-/** SOG-0586 (l'ergonome, mesure du 23/11 sur 10 vols × 2 appareils : K = 7 garde le choix final sur 9 vols sur 10 pour les deux) : le
- *  premier temps d'« Auto » juge les sept premiers candidats ; les autres, après « Calculer », derrière la liste. */
+/** SOG-0586 (l'ergonome, mesure du 23/11) puis SOG-0908 (11/12 : plus de parcours systématique) : sept niveaux au plus dans la demande —
+ *  le moteur s'arrête au premier valide ; un plafond, jamais un nombre de recherches. */
 const AUTO_FIRST = 7;
-/** Le niveau qu'« Auto » garde parmi `pool` (candidats { h }) d'après la réponse `res` de route/levels (lue par RE.levelsRead), ou null.
- *  L'ordre de l'ergonome (SOG-0540, SOG-0530 lot C point 4) : d'abord le VERDICT — « conforme » avant « non vérifiable », un niveau qui
- *  enfreint une règle connue jamais gardé (ni valide, ni retenu) ; puis la règle semi-circulaire (les niveaux que le moteur dit conformes,
- *  conforming_tried) ; puis le raccord publié (un raccord direct passe après une procédure, et reste dit) ; SOG-0545 (critère a) : le
- *  DERNIER critère est le carburant d'étape chiffré de la route du niveau (ses points, à son niveau) ; sans points, l'ordre des
- *  préférences. */
-function autoPick(res, pool) {
-  const flOf = c => Math.round(c.h / 100),
-    by = new Map((res?.levels || []).map(x => [x.fl, x])),
-    valid = pool.filter(c => by.get(flOf(c))?.valid && by.get(flOf(c)).verdict !== 'violates'),
-    conf = new Set(res?.conformingTried || []),
-    fuelOf = c => {
-      const x = by.get(flOf(c));
-      return x?.points?.length >= 2 && x.distanceNm > 0 ? fig0(routeFigures(x.points, x.distanceNm, x.fl)) : null;
-    },
-    byFuel = list => list.map((c, k) => [c, k, fuelOf(c)]).sort((p, q) => figCmp(p[2], q[2]) || p[1] - q[1]).map(([c]) => c),
-    pref = list => {
-      const l = byFuel(list);
-      return l.find(c => by.get(flOf(c)).connector !== 'direct') || l[0] || null;
-    },
-    within = list => pref(list.filter(c => conf.has(flOf(c)))) || pref(list);
-  return within(valid.filter(c => by.get(flOf(c)).verdict !== 'unverifiable')) || within(valid.filter(c => by.get(flOf(c)).verdict ===
-    'unverifiable'));
-}
-/** SOG-0586 : le second temps de la recherche `L` (S.autoMore, la même clé), ou null. */
-const autoMoreOf = L => L && S?.autoMore?.key === L.key ? S.autoMore : null;
-/** SOG-0586 (l'ergonome) : le second temps d'« Auto » — une fois la liste par niveau affichée (après « Calculer »), les candidats d'après les
- *  sept premiers se calculent derrière elle, en un appel route/levels ; aucune ligne ne bouge. Les niveaux déjà reçus ne sont jamais
- *  redemandés (un « Calculer » l'interrompt, il repart pour ceux qui manquent ; AeroDB garde aussi chaque niveau jugé). */
-function autoMoreStart() {
-  const L = S?.autoLv,
-    launcher = S?.ctx?.launcher;
-  if (!S.flight?.level?.auto || !L || L.busy || !L.res?.ok || !L.all || typeof launcher?.job !== 'function') return;
-  const flOf = c => Math.round(c.h / 100),
-    rest = L.all.slice(AUTO_FIRST).map(flOf);
-  if (!rest.length) return;
-  const M = autoMoreOf(L) || (S.autoMore = {
-    key: L.key,
-    n: rest.length,
-    got: new Map(),
-    conf: new Set()
-  });
-  if (M.busy || M.done) return;
-  const miss = rest.filter(fl => !M.got.has(fl));
-  if (!miss.length) return autoMoreDone(M, L);
-  const s = S,
-    ctrl = new AbortController();
-  Object.assign(M, {
-    busy: true,
-    ctrl
-  });
-  M.run = RE.levels(launcher, RE.levelsArgs(routeArgs('compute'), miss), {
-    signal: ctrl.signal
-  }).then(raw => {
-    if (gone(s) || s.autoMore !== M) return;
-    xpNoteAnswer(raw); // SOG-0545 : un point placé d'après X-Plane sert au calcul, jamais écrit
-    const r = RE.levelsRead(raw);
-    // une réponse interrompue rend les niveaux déjà jugés (stopped « cancelled ») : gardés, seuls les autres seront redemandés
-    if (r?.ok) {
-      for (const x of r.levels)
-        if (miss.includes(x.fl)) M.got.set(x.fl, x);
-      for (const fl of r.conformingTried || [])
-        if (miss.includes(fl)) M.conf.add(fl);
-    }
-    M.busy = false;
-    M.ctrl = null;
-    if (rest.every(fl => M.got.has(fl))) autoMoreDone(M, L);
-    routeAltsDraw(); // la ligne seule change ; la liste reste telle quelle jusqu'à « Voir »
-  });
-}
-/** SOG-0586 : arrête le second temps en cours (« Calculer » : le poste n'a qu'une place) et attend sa fin ; ce qu'il a reçu reste. */
-async function autoMorePause() {
-  const M = S?.autoMore;
-  if (!M?.busy) return;
-  M.ctrl?.abort();
-  await M.run;
-  M.busy = false;
-}
-/** SOG-0586 : la fin du second temps — la réponse des deux temps réunie, et le niveau qu'« Auto » garderait sur tous les candidats ;
- *  « mieux trouvé » quand ce n'est pas celui du premier temps. */
-function autoMoreDone(M, L) {
-  const flOf = c => Math.round(c.h / 100),
-    levels = [...L.res.levels, ...M.got.values()],
-    conf = [...new Set([...(L.res.conformingTried || []), ...M.conf])],
-    byFl = new Map(levels.map(x => [x.fl, x])),
-    all = {
-      ...L.res,
-      levels,
-      conformingTried: conf,
-      noConformingValid: conf.length > 0 && !conf.some(fl => byFl.get(fl)?.valid && byFl.get(fl).verdict !== 'violates'),
-      stopped: 'end'
-    },
-    p1 = autoPick(L.res, L.all.slice(0, AUTO_FIRST)),
-    p2 = autoPick(all, L.all);
-  Object.assign(M, {
-    done: true,
-    res: all,
-    better: p2 && (!p1 || p2.h !== p1.h) ? flOf(p2) : null
-  });
-}
-/** SOG-0586 (l'ergonome) : la ligne du second temps, sous la liste par niveau (ou sous « Itinéraire choisi ») — en cours ; « rien de
- *  mieux » ; « un niveau plus économe a été trouvé : FLxxx », avec « Voir » ; rien une fois vu, ni sans second temps. */
-function autoMoreHtml() {
-  const M = autoMoreOf(S?.autoLv);
-  if (!M || M.seen || !(M.busy || M.done)) return '';
-  const one = M.n === 1;
-  if (M.busy) return `<p class="f-muted" data-automore="busy">${esc(tt(one ? TX.autoMoreBusy1 : TX.autoMoreBusy, { n: M.n }))}</p>`;
-  if (!M.better) return `<p class="f-muted" data-automore="none">${esc(tt(one ? TX.autoMoreNone1 : TX.autoMoreNone, { n: M.n }))}</p>`;
-  return `<p class="f-row fu-rage f-muted" data-automore="better"><span>${esc(tt(TX.autoMoreBetter, { fl: flTxt(M.better * 100) }))}</span><button type="button" class="fu-linkbtn" data-do="automore">${esc(tt(TX.autoMoreSee))}</button></p>`;
-}
-/** SOG-0586 : « Voir » — le seul geste qui refait la liste (les niveaux des deux temps) et déplace la pastille « Auto » (et, en « Auto », le
- *  niveau du vol) ; une route déjà choisie tient : la liste revue la montre « choisie », sans changer ni la route ni le niveau. */
-function autoMoreSee() {
-  const L = S?.autoLv,
-    M = autoMoreOf(L);
-  if (!M?.done || !M.better) return;
-  M.seen = true;
-  L.pickFl = M.better;
-  const A = S.ralts;
-  if (A?.mode === 'levels' && A.list?.length) {
-    const lvl = autoList(A.n, true);
-    if (lvl) Object.assign(A, {
-      list: lvl.list,
-      kept: lvl.kept,
-      chosen: -1
-    });
-    routeAltsDraw();
-    altsPublish('compute', A.list);
-  } else if (S.rkeep?.R?.mode === 'levels') {
-    const K = S.rkeep,
-      took = K.R.list[K.i],
-      lvl = autoList(K.R.n, true);
-    if (lvl) {
-      const list = [...lvl.list];
-      let i = list.findIndex(a => a.fl === took?.fl && a.route === took?.route);
-      if (i < 0 && took) list[i = list.length - 1] = took; // la route prise reste dans la liste revue
-      S.rkeep = {
-        ...K,
-        R: {
-          ...K.R,
-          list,
-          kept: list.findIndex(a => a.fl === M.better)
-        },
-        i
-      };
-    }
-    reviewOpen();
-  }
-  refresh(); // en « Auto », le niveau suit le choix fait sur tous les niveaux (levelAuto)
-}
-/** SOG-0529 (l'utilisateur : FL090 choisi par « Auto », plan de vol refusé par l'IFPS) : les candidats (FuelLevels.autoCandidates, dans
- *  l'ordre des préférences) jugés par le moteur de route — UN appel route/levels par clé du vol (les arguments de « Calculer » sans niveau,
- *  et l'ensemble des candidats), gardé (S.autoLv) ; le choix refait ici à chaque dessin. Rend { busy } pendant l'appel ; { none } (la
- *  phrase) quand aucun n'est valide ; sinon { pick, say(fl, t) } — pick : le premier VALIDE dont le raccord est une procédure (ou 'none'),
- *  sinon le premier valide en raccord direct (dit) ; sans lanceur ou sur un échec, le moins gourmand, « route non vérifiée (cause) ». */
-function autoJudge(cands, blind = cands[0]) {
+/** SOG-0908 : la bande autour de la coupure du cap VRAI (000°/180° sous le FL195, 090°/270° au-dessus) où la parité du moteur (lue sur la
+ *  route magnétique, estimée par lui) peut différer de celle de l'écran : les niveaux des deux parités y sont jugés dans le MÊME appel,
+ *  sans arrêt au premier valide (jamais un second appel) ; ailleurs, les seuls niveaux de la parité du cap. */
+const AUTO_CUT_BAND = 15;
+/** SOG-0529, SOG-0908 (l'ergonome, 11/12) : le niveau `blind` vérifié par le moteur de route — UN appel route/levels par clé du vol (les
+ *  arguments de « Calculer » sans niveau, et l'ensemble des niveaux demandés), gardé (S.autoLv) ; le choix refait ici à chaque dessin. La
+ *  demande : `blind` d'abord, puis les niveaux qui suivent la règle pour le cap vrai (FuelLevels.semiTrue), du moins au plus gourmand
+ *  (sept au plus), arrêtée au premier valide ; un niveau près de sa coupure (AUTO_CUT_BAND) y entre quelle que soit sa parité, et la
+ *  demande est alors jugée en entier. Rend { busy, fl } pendant l'appel (fl : le niveau en cours) ; { none }
+ *  (la phrase) quand aucun n'est valide ; sinon { pick, engine, say(fl, t) } — pick : le premier valide que le moteur ne dit pas hors règle
+ *  (sinon le premier valide, dit) ; sans lanceur ou sur un échec, `blind`, « route non vérifiée (cause) ». */
+function autoJudge(cands, blind, trackDeg) {
   const launcher = S.ctx.launcher,
     flOf = c => Math.round(c.h / 100),
-    first = cands.slice(0, AUTO_FIRST), // SOG-0586 : le premier temps, les sept premiers candidats
     unchecked = cause => ({
       pick: blind,
       say: (fl, t) => ({
@@ -7254,8 +7123,13 @@ function autoJudge(cands, blind = cands[0]) {
       })
     });
   if (typeof launcher?.job !== 'function') return unchecked('nolauncher');
+  const semi = c => window.FuelLevels.semiTrue(c.h, trackDeg, AUTO_CUT_BAND),
+    pool = [blind, ...cands.filter(c => c.h !== blind.h && (semi(c).ok || semi(c).near))],
+    ask = pool.slice(0, AUTO_FIRST),
+    near = ask.some(c => semi(c).near);
   // la clé (Sécurisation) : sans la date tirée de l'horloge (argsKey : l'heure prévue du vol en tient lieu — sinon un appel de plus à chaque
-  // minute) ni les vitesses (elles suivent le niveau : chaque niveau posé relancerait l'appel)
+  // minute) ni les vitesses (elles suivent le niveau) ; l'ENSEMBLE des niveaux possibles, trié : un vent au niveau posé qui change l'ordre
+  // de la série ne relance rien (SOG-0908 : une seule correction)
   const {
     speed_kt,
     climb_fpm,
@@ -7263,7 +7137,7 @@ function autoJudge(cands, blind = cands[0]) {
     terminal_speed_kt,
     ...base
   } = RE.levelsArgs(routeArgs('compute'), []),
-    key = JSON.stringify([argsKey(base), first.map(flOf).sort((x, y) => x - y)]);
+    key = JSON.stringify([argsKey(base), near, pool.map(flOf).sort((x, y) => x - y)]);
   // SOG-0563 : annulée par « Calculer » pour ce vol — rien n'est relancé ni dit (un vol changé ou « Auto » touché la relancent)
   if (S.autoHeld === key && !S.autoLv) return {
     held: true
@@ -7271,20 +7145,26 @@ function autoJudge(cands, blind = cands[0]) {
   if (S.autoLv?.key !== key) {
     autoStop();
     const s = S,
-      ctrl = new AbortController();
+      ctrl = new AbortController(),
+      fls = ask.map(flOf);
     S.autoLv = {
       key,
       busy: true,
       ctrl,
-      all: cands // SOG-0586 : tous les candidats, dans l'ordre ; le second temps prend ceux d'après le premier
+      fls,
+      done: 0,
+      all: ask,
+      blind,
+      near
     };
-    RE.levels(launcher, RE.levelsArgs(routeArgs('compute'), first.map(flOf)), {
+    RE.levels(launcher, RE.levelsArgs(routeArgs('compute'), fls, {
+      firstValid: !near
+    }), {
       signal: ctrl.signal,
-      // SOG-0563 : le pas du travail redessine la ligne (« niveau {n} sur {total} ») tant que c'est la recherche en cours
-      onProgress: (done, total) => {
+      // SOG-0563, SOG-0908 : le pas du travail redessine la ligne (« Vérification de la route à FL110… ») tant que c'est la recherche en cours
+      onProgress: done => {
         if (gone(s) || s.autoLv?.key !== key || !s.autoLv.busy) return;
         s.autoLv.done = done;
-        s.autoLv.total = total;
         refresh();
       }
     }).then(raw => {
@@ -7294,62 +7174,76 @@ function autoJudge(cands, blind = cands[0]) {
         ok: false,
         reason: 'failed'
       };
-      s.autoLv = {
-        key,
+      Object.assign(s.autoLv, {
         busy: false,
+        ctrl: null,
         // SOG-0545 : « Calculé à » de la liste par niveau ; SOG-0563 : un résultat du cache du poste garde l'heure de SON calcul
         at: res.cache?.at || new Date().toISOString(),
         cache: res.cache || null,
-        all: cands,
         res
-      };
+      });
       refresh(); // le dessin refait choisit sur la réponse
     });
   }
   const L = S.autoLv;
   if (L.busy) return {
-    busy: true
+    busy: true,
+    fl: L.fls[Math.min(L.done || 0, L.fls.length - 1)]
   };
-  if (!L.res?.ok) return unchecked(L.res?.reason || 'failed');
-  // SOG-0586 : le choix porte sur le premier temps ; après « Voir », sur les niveaux des deux temps
-  const M = autoMoreOf(L),
-    seen = !!(M?.seen && M.res),
-    res = seen ? M.res : L.res,
-    pool = seen ? cands : first,
-    by = new Map(res.levels.map(x => [x.fl, x])),
-    pick = autoPick(res, pool),
-    partial = res.stopped === 'time' || res.stopped === 'cancelled' ? tt(TX.levelAutoPartial, {
-      n: res.levels.length,
-      m: pool.length
-    }) : '';
-  L.pickFl = pick ? flOf(pick) : null; // SOG-0545 : la ligne qu'« Auto » garde dans la liste par niveau
-  if (!pick) {
-    const fls = pool.map(flOf),
-      head = pool.map(c => by.get(flOf(c))).find(Boolean);
+  if (L.res?.reason === 'busy') {
+    // SOG-0916 : le poste est pris par une autre opération — dit sur la ligne du niveau (la notification du cadre se ferme seule)
+    const job = BZ.opName(L.res.running);
     return {
-      none: {
-        main: tt(TX.levelAutoNone, {
-          lo: flTxt(Math.min(...fls) * 100),
-          hi: flTxt(Math.max(...fls) * 100)
-        }) + partial,
-        reason: head?.reason || ''
-      }
+      pick: blind,
+      say: () => ({
+        main: job ? tt(TX.levelAutoTaken, {
+          job
+        }) : tt(TX.levelAutoTaken0)
+      })
     };
   }
-  // le premier candidat plus économique écarté par le moteur, et sa raison (celle du moteur, jamais réécrite)
-  const skipped = pool.slice(0, pool.indexOf(pick)).map(c => by.get(flOf(c))).find(x => x && !x.valid);
+  if (!L.res?.ok) return unchecked(L.res?.reason || 'failed');
+  const res = L.res,
+    by = new Map(res.levels.map(x => [x.fl, x])),
+    good = x => !!x?.valid && x.verdict !== 'violates', // un niveau qui enfreint une règle connue n'est jamais gardé
+    hit = L.fls.find(fl => good(by.get(fl)) && by.get(fl).semicircular !== 'warning') ?? L.fls.find(fl => good(by.get(fl))),
+    pick = hit ? L.all.find(c => flOf(c) === hit) : null,
+    partial = res.stopped === 'time' || res.stopped === 'cancelled' ? tt(TX.levelAutoPartial, {
+      n: res.levels.length,
+      m: L.fls.length
+    }) : '';
+  L.pickFl = hit ?? null; // SOG-0545 : la ligne qu'« Auto » garde dans la liste par niveau
+  if (!pick) return {
+    none: {
+      main: tt(TX.levelAutoNone, {
+        lo: flTxt(Math.min(...L.fls) * 100),
+        hi: flTxt(Math.max(...L.fls) * 100)
+      }) + partial,
+      reason: L.fls.map(fl => by.get(fl)).find(Boolean)?.reason || ''
+    }
+  };
+  // SOG-0908 : la correction de `blind`, sa cause dans une liste fermée ; la raison du moteur, telle quelle, dans le pli
+  const x = by.get(hit),
+    b = by.get(flOf(L.blind)),
+    cause = pick.h === L.blind.h ? null : good(b) && b.semicircular === 'warning' ? 'parity' : b?.verdict === 'violates' ? 'violates' :
+    'noroute';
   return {
     pick,
+    engine: true,
     say: (fl, t) => ({
-      main: tt(TX.levelAutoValid, {
+      main: (cause ? tt(TX.levelAutoFixed, {
+        from: flTxt(L.blind.h),
+        to: fl,
+        cause: tt(TX.levelAutoFixCause[cause], {
+          fl: flTxt(L.blind.h)
+        })
+      }) : tt(TX.levelAutoValid, {
         fl,
         t
-      }) + (by.get(flOf(pick)).semicircular !== 'warning' ? '' : res.noConformingValid ? tt(TX.levelAutoNoConform) : tt(TX
-        .levelAutoSemi)) + (by.get(flOf(pick)).connector === 'direct' ? tt(TX.levelAutoDirect) : '') + (skipped ? tt(TX
-        .levelAutoSkip, {
-          fl: flTxt(skipped.fl * 100)
-        }) : '') + partial,
-      reason: skipped?.reason || '' // la raison du moteur, telle quelle, dans le pli
+      })) + (x.semicircular !== 'warning' ? '' : L.near ? tt(TX.levelAutoNoConform) : tt(TX.levelAutoSemi)) + (x.connector ===
+        'direct' ?
+        tt(TX.levelAutoDirect) : '') + partial,
+      reason: cause && cause !== 'parity' ? b?.reason || '' : ''
     })
   };
 }

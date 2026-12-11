@@ -3175,3 +3175,42 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   (the suite's « map » icon, frame/lib/icons.js), its name kept as `aria-label`, a 44 px target. The margin under the fixed card is
   set once by the design, for every page it covers (`.f-bar`, not in Fuel).
 - F209 rewritten to this rule (red before: the button's name and the one line); the procedure cases reading the head green.
+
+## 11 December 2026 — « Auto »: one search, one correction (SOG-0908; cases F425, F426; F320–F322 removed)
+
+- **The user** (10 Dec, LFBD → LFST): « J'ai du mal à me faire à l'esprit ce que sont ces 7 calculs successifs. si c'est avec une
+  route valide, il faudrait fusionner le calcul du niveau et de la route ». My findings to the relay (11 Dec): the « 7 calculs » were
+  seven candidate levels in ONE `route/levels` job, each a full route search (graph of the level, A*, RAD, SID/STAR connectors), the
+  screen showing only « niveau n sur 7 » and the old level until the end; a level of the wrong parity cost a whole search; the blind
+  choice (no engine) existed from the start but was not shown; a typed level cancels the job, which the launcher tests only between
+  two levels.
+- **The ergonomist's decision** (11 Dec), coded here: (A) the blind level written at once; (B) « Vérification de la route à FL090… »
+  instead of the counter; (C) the conforming levels only, stopped at the first valid — in the common case ONE search; a level outside
+  the rule is never searched; the level changes ONCE (« Corrigé par le moteur de route : FL090 → FL110 (cause) »), a better level
+  found later is proposed, never set.
+- **The parity**: ONE function, the engine's (on the magnetic track, estimated from the nearest aerodromes' variation). The page has
+  only each aerodrome's `magVar` (AeroDB, 11 Dec), and a JavaScript copy of `level_rule.variation` would be a second implementation:
+  so the blind level starts from the TRUE track (`FuelLevels.semiTrue`, which now also reads the 090°/270° cut above FL195 — before,
+  the 000°/180° cut was applied at every level), and near the cut (15°) the request carries both parities, judged in full, in the
+  SAME call (never a second call); the gap is absorbed by the one correction, the third cause « parité lue sur la route
+  magnétique ». F426: a route at 005° true, the engine said to read 358° magnetic.
+- **Removed** (the ergonomist's choice (a), 11 Dec): the second time of « Auto » (SOG-0586: after « Calculer », the candidates after
+  the first seven judged behind the list, « Un niveau plus économe a été trouvé : FLxxx. » with « Voir »). Its cases **F320, F321 and
+  F322 are removed** with it; they are rewritten on the line « Cette route tient aussi à : FL070 · FL110 — le plus économe : FL110. »
+  when AeroDB delivers `also` (the route of the first valid level checked by its TEXT at the other levels, without a search).
+- **The order of the choice**: the search stops at the first valid level, in the order of the request (the least burning first);
+  the verdict no longer reorders the levels — SOG-0540 (« conforme » before « non vérifiable », then the rule, then the connector)
+  is superseded, since the levels after the first valid one are no longer searched; a level that breaks a known rule is never kept.
+  « Auto » touched again by the pilot (after « Choisir » another level) sets the verified level again (a gesture, not a change by
+  itself).
+- **Changed cases**: F292 (the request, the correction, no valid level: the level written at once stays), F300 (the even levels only
+  on 053° above FL195; no conforming route: said, no second request), F301 (the first valid level kept, « non vérifiable » or not),
+  F317 (« Vérification de la route à … » instead of the counter); each written in clear in the case.
+- **The launcher taken** (SOG-0916, the ergonomist, 11 Dec): a 409 « busy » to the check is a value of the closed list of the level
+  line — « Route non vérifiée : le lanceur est pris — Base · Construire (fr, gb). » (the ergonomist: a job has ONE name on a screen,
+  the panel's, and no nested parentheses), the name given by `frame/lib/busy.js` `opName` (the verb, then the zones; French only: debt
+  SOG-0680) until V3 Frame delivers the panel's table; without a readable operation, no name; the level written at once stays.
+  The frame's refusal notice closes by itself; this line is the durable state. The link « Travaux du lanceur » comes with V3 Frame's
+  panel. Case F427.
+- **To come** (AeroDB, after Sécurisation): `rad.review_ids` / `review_n` (SOG-0915: « Route vérifiée, sauf {n} règle(s) que le
+  moteur ne sait pas contrôler … »), `also`, and the cancel during a level (a typed level frees the engine in about a second).

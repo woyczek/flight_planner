@@ -248,9 +248,19 @@ dual view), else `#maps?from=fuel`; hidden while the Map is beside Fuel (`ctx.la
 
 - **« Auto » level** (SOG-0056, V3 spec § 10.37 D): a button in the level's row. It sets `level.auto`; after each quote the level
   is `FuelLevels.autoLevel(D, route.trackDeg, { minFt, maxFt })`: among the flyable levels of the series already quoted
-  (`decisionSeries` + `requoteSeries`), the semicircular ones (track 0–179: odd thousands; 180–359: even), from FL030 (or the highest
-  constraint of a chosen procedure, `route.constraints`, SOG-0003) to the sheet's ceiling (20 000 ft without one), the one that
-  burns the least; within 2 % of fuel, the lower. One line under the field says « auto · 1:02 » (the trip time), never on two lines, like an aerodrome's name under its field;
+  (`decisionSeries` + `requoteSeries`), the semicircular ones read on the TRUE track (`FuelLevels.semiTrue`: below FL195 000–179 odd
+  thousands, 180–359 even; above, 090–269 odd, 270–089 even), from FL030 (or the highest constraint of a chosen procedure,
+  `route.constraints`, SOG-0003; never under the terrain, SOG-0653) to the sheet's ceiling (20 000 ft without one), the one that
+  burns the least; within 2 % of fuel, the lower. **Checked by the route engine** (SOG-0908, the ergonomist, 11 Dec): that level is
+  written AT ONCE and the line says « Vérification de la route à FL090… » (the level the engine is checking); ONE `route/levels`
+  request: that level first, then the other levels of the rule from the least to the most burning (seven at most), stopped at the
+  first valid (`first_valid`); a level near the cut of its table (15°, `AUTO_CUT_BAND`: the engine reads the parity on the MAGNETIC
+  track, which it estimates — the page has no declination at a point) enters whatever its parity, and that request is judged in full,
+  the first valid level the engine does not say « hors règle » kept. The level changes ONCE under the pilot's eyes: « Corrigé par le
+  moteur de route : FL090 → FL110 (cause) », the cause from a closed list — « pas de route valide à FL090 », « règle RAD enfreinte à
+  FL090 », « parité lue sur la route magnétique » — the engine's reason in the fold; then never by itself (the request's key holds
+  the SET of possible levels, so a wind at the new level that reorders the series asks nothing). No valid level: the level stays,
+  said. Without a launcher or on a failure: the level written, « route non vérifiée (cause) ». One line under the field says « auto · 1:02 » (the trip time), never on two lines, like an aerodrome's name under its field;
   « Auto » is a toggle stuck to the right of the field, in its row, and Level and Flight date share one row aligned on their top (the
   date's « (heure locale de l'appareil) » is left to its title on a narrow module, so both labels hold on one line; SOG-0056 refused at
   acceptance, F122, captures 390 and 1 280). The level

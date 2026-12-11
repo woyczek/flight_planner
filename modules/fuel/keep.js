@@ -37,7 +37,7 @@ export function suspend(s, [, , , autoStop]) {
   s.cut = {
     route: !!s.routeSeq && s.routeDone !== s.routeSeq, // une lecture de la route pas finie (routeReading)
     wx: !!(s.wxBusy || s.wxAutoTimer), // une lecture de la météo en cours ou prévue
-    redraw: !!(s.batch?.open || s.autoLv || s.autoMore) // le regroupement d'ouverture pas fermé, une recherche « Auto » coupée
+    redraw: !!(s.batch?.open || s.autoLv) // le regroupement d'ouverture pas fermé, une recherche « Auto » coupée
   };
   s.aeroMissed = [];
   s.liveStop?.(); // l'abonnement aux relevés du simulateur : rendu (une page suspendue ne reçoit rien), repris au retour

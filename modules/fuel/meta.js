@@ -71,7 +71,8 @@ export const meta = {
     '../../frame/lib/plural.js', // SOG-0468
     '../../frame/lib/untrusted.js', // SOG-0468 (c) : importé par route_engine.js et par ../data/model_sets.js
     // importés depuis (R-F1, R-F4a, § 10.27, la météo du cadre) : gardés hors ligne eux aussi dès l’installation
-    '../../frame/lib/wind.js', '../../frame/lib/route_model.js', '../../frame/lib/adnames.js', '../../frame/lib/ad_field.js',
+    '../../frame/lib/wind.js', '../../frame/lib/busy.js', '../../frame/lib/route_model.js', '../../frame/lib/adnames.js',
+    '../../frame/lib/ad_field.js',
     '../../frame/lib/text.js', '../../frame/lib/fold.js', '../../frame/lib/altn_sign.js', // SOG-0713, SOG-0690 (b)
     '../../frame/lib/suggest_list.js', '../../frame/lib/metar.js', '../../frame/lib/mission_events.js',
     '../../frame/lib/mission.js', '../../frame/lib/js-yaml.min.js', '../../frame/lib/route_legend.js', '../../frame/lib/theme.js'
