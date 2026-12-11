@@ -52,7 +52,8 @@ const dayOf = v => {
 export function crMission(m) {
   const md = plain(own(m, 'metadata')) || {},
     id = cut(own(md, 'missionId'), 40),
-    out = parseCrId(id)?.mission || missionIdOf(cut(own(md, 'missionNumber'), 40)) || missionIdOf(id) || missionIdOf(cut(own(m, 'mission'), 40));
+    out = parseCrId(id)?.mission || missionIdOf(cut(own(md, 'missionNumber'), 40)) || missionIdOf(id) || missionIdOf(cut(own(m, 'mission'),
+      40));
   return MID.test(out) ? out : '';
 }
 
@@ -77,6 +78,26 @@ export function crLine(m, path = '') {
 /** SOG-0921 : le chemin d'un compte rendu publié qu'une ligne peut ouvrir (cr/reports/…/<nom>.json, sans « .. »), '' sinon. */
 export function crPath(p) {
   return typeof p === 'string' && p.length <= 200 && /^cr\/reports\/(?:[\w-]+\/)*[\w.-]+\.json$/.test(p) && !p.includes('..') ? p : '';
+}
+
+/**
+ * SOG-0921 : ouvre CE compte rendu dans Compte rendu (application Pilote) par la passation de Mes vols : pilot/handoff.json
+ * { to: 'report', from: 'missions', open } sur cet appareil seul (report takeHandoff la reprend puis l'efface). Un chemin hors
+ * forme n'ouvre rien ; alive() dit si l'écran est encore monté pour dire l'erreur.
+ */
+export function openCr(s, path, alive) {
+  const p = crPath(path);
+  if (!p) return;
+  return Promise.resolve(s.ctx.data.put('pilot/handoff.json', {
+    to: 'report',
+    from: 'missions',
+    at: new Date().toISOString(),
+    open: p
+  }, {
+    policy: 'cache'
+  })).then(() => {
+    location.href = '?app=pilot#report';
+  }, e => alive() && s.ctx.notify(String(e?.message || e).slice(0, 120), 'err'));
 }
 
 /** Les lignes par mission, la plus récente d'abord (date, puis numéro de vol), une ligne par chemin. */
@@ -188,7 +209,8 @@ export async function mineOf(s) {
     tri = String(s.ctx.identity?.trigram || '').toUpperCase(),
     dir = minePath(tri, 'X-000')?.replace(/X-000\.json$/, '');
   if (!dir) return out;
-  for (const p of ((await Promise.resolve(s.ctx.data.list(dir)).catch(() => null)) || []).filter(x => x.endsWith('.json')).slice(0, MINE_MAX)) {
+  for (const p of ((await Promise.resolve(s.ctx.data.list(dir)).catch(() => null)) || []).filter(x => x.endsWith('.json')).slice(0,
+      MINE_MAX)) {
     const id = p.slice(dir.length, -5);
     if (minePath(tri, id) !== p) continue; // un nom de fichier qui n'est pas un identifiant de mission : ignoré
     const m = readMine(await Promise.resolve(s.ctx.data.get(p)).catch(() => null), id);
@@ -233,7 +255,11 @@ export function followOf(s, r) {
 /** SOG-0897 : la section « Suivi » du détail : les CR de la mission (tous les pilotes, en texte : SOG-0921 fera le lien), la V2 lue, mes
  *  notes, l'abandon. Les textes des fichiers passent par esc. */
 export function suiviHtml(s, r, h) {
-  const { TX, esc, day } = h;
+  const {
+    TX,
+    esc,
+    day
+  } = h;
   const fo = followOf(s, r),
     canWrite = !!minePath(s.ctx.identity?.trigram, r.id),
     // SOG-0921 : une ligne ouvre CE compte rendu (module.js « svcr » : la passation de Mes vols) ; un chemin hors forme reste du texte
@@ -269,10 +295,16 @@ export const V2_STATUS_TX = {
 /** SOG-0897 : le suivi d'une ligne du registre, sans colonne neuve : « Volée le … · n vols » (MES vols), « saisi dans la V2 », ou
  *  « Abandonnée » ; '' sinon. */
 export function regFollowHtml(s, row, h, wide = false) {
-  const { TX, esc, day } = h;
+  const {
+    TX,
+    esc,
+    day
+  } = h;
   const fo = followOf(s, row),
     sep = wide ? '<br>' : ' · ',
-    txt = fo.flown?.date ? s.tt(TX.flownOn, { d: day(fo.flown.date) }) + (fo.flown.n > 1 ? ` · ${s.tt(TX.svFlights, { n: fo.flown.n })}` : '') :
+    txt = fo.flown?.date ? s.tt(TX.flownOn, {
+      d: day(fo.flown.date)
+    }) + (fo.flown.n > 1 ? ` · ${s.tt(TX.svFlights, { n: fo.flown.n })}` : '') :
     fo.v2FlownAt ? `${s.tt(TX.flownOn, { d: day(fo.v2FlownAt) })} · ${s.tt(TX.svByV2)}` : '';
   return (txt ? `${sep}<span class="f-muted" data-rflown>${esc(txt)}</span>` : '') + (fo.abandoned ?
     `${txt ? ' ' : sep}<span class="f-badge" data-kind="warn" data-rabandoned>${esc(s.tt(TX.svAbandoned))}</span>` : '');
