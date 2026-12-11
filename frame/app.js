@@ -2639,9 +2639,9 @@
   let lastFlight = null, // vol courant (liveCheck)
     lastStatus = null, // état de la synchronisation (paintSync)
     pendingReports = [], // CR à écrire, d'après cache/flightlog/pending.json
-    unsentRow = null; // SOG-0717 : ligne « n signalements non envoyés » (ctx.unsentRow)
+    unsentRow = null, // SOG-0717 : ligne « n signalements non envoyés » (ctx.unsentRow)
+    jobsRow = null; // SOG-0916 : ligne « Travaux du lanceur » (ctx.jobsRow, la carte des Réglages)
   const statusViews = new Set(); // blocs d'état affichés (éléments) : redessinés quand l'état change, oubliés une fois retirés
-
   // lignes d'état publiées par les modules eux-mêmes (cache/<module>/status.json, INTEGRATION § 10.1) : texte prêt dans les quatre langues, adresse, passage éventuel à
   // un autre module ; le cadre les vérifie et les affiche, sans connaître le format d'un module. Un module qui publie son status.json remplace ce que le cadre déduisait
   // de son ancien enregistrement (cache/flightlog/pending.json, schéma 2 : dette, retirée quand flightlog publie le sien)
@@ -2796,9 +2796,8 @@
       go: 'card:identity',
       attn: true
     });
-    if (unsentRow) items.push(unsentRow);
+    items.push(...[unsentRow, jobsRow].filter(Boolean));
     items.push(...cycleItems()); // fin de cycle AIRAC de ce qui est publié (base, proc/)
-    // (l'expiration des jetons, le sien et ceux des pilotes sur le poste — SOG-0277 — est en tête de liste, après « Travail non gardé »)
     // la base aéronautique : trois états distincts, jamais « non publiée » pendant qu'elle charge ni sans accès
     if (baseState) items.push({
       k: 'base',
@@ -3749,7 +3748,7 @@
     conflicts: ['lib/conflicts_screen.js?v=0'],
     settings: ['settings/admin_links.js?v=0', 'settings/config.js?v=0', 'settings/join.js?v=0', 'lib/qr.js?v=0',
       'settings/kit.js?v=0', 'settings/launcher.js?v=0', 'settings/sync_summary.js?v=0', 'settings/access.js?v=0',
-      'settings/diagnostic.js?v=0', 'settings/space.js?v=0',
+      'settings/diagnostic.js?v=0', 'settings/space.js?v=0', 'settings/jobs.js?v=0',
       'settings/admin.js?v=0', 'settings/groups.js?v=0', 'settings/cards.js?v=0', 'settings/actions.js?v=0',
       'settings/settings.js?v=0'
     ]
@@ -5216,7 +5215,7 @@
       const c = meta.launcher && !launcherHere?.lan ? launcherClient() : null;
       if (c && lcOf !== c) {
         lcOf = c;
-        lcMod = c.forModule(meta.launcher, {
+        lcMod = c.forModule(LC.withScreen(meta.launcher, entry.id), {
           life,
           author: () => identity.trigram || ''
         });
@@ -5478,6 +5477,7 @@
       launcher: () => launcherHere,
       launcherRequest, // routes du lanceur (kit.js, setup) : par le client du cadre (INTEGRATION § 15)
       jobs: launcherJobs, // ses travaux (regen/job)
+      jobsRow: r => void(jobsRow = r) || paintStatus(), // SOG-0916 : « Travaux du lanceur »
       transport: () => configured,
       aerodb: () => aerodb,
       syncNow,

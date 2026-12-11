@@ -126,6 +126,11 @@ export const readOnlyJob = (route, body) => route === 'regen/job' && !!body && t
 
 /** Client du lanceur servi à root ({ host, data, dataGit, lan } pour info), par fetch (celui de la page par défaut). */
 /** Les travaux du lanceur de CE poste (la route regen/job, sous l'identité `who` du pilote) : null sans client ni lanceur, et depuis un appareil appairé (`info.lan`). */
+/** La déclaration d'un module avec l'écran qui demande (SOG-0916 : `screen` part dans chaque travail que le module lance ; la liste des travaux du lanceur dit « demandé depuis »). */
+export const withScreen = (decl, screen) => ({
+  ...decl,
+  screen
+});
 export const jobsFor = (client, info, who) => client && info && !info.lan ? client.forModule({
   routes: ['regen/job']
 }, {
@@ -186,7 +191,8 @@ export function launcherClient({
     author = () => '' // trigramme de l'appareil : ajouté au départ d'un travail (l'auteur de ses commits, côté lanceur)
   } = {}) {
     const routes = [].concat(decl.routes || []),
-      reads = [].concat(decl.read || []);
+      reads = [].concat(decl.read || []),
+      screen = typeof decl.screen === 'string' && /^[a-z]{2,12}$/.test(decl.screen) ? decl.screen : '';
     const refuse = (route, why = 'route not declared') => ({
       ok: false,
       status: 403,
@@ -232,6 +238,15 @@ export function launcherClient({
         value: res.body
       };
     }
+    /** SOG-0916 : la phrase de celui dont le travail a été coupé par une autre main (les travaux du lanceur, une autre page, la garde du lanceur) : une note, jamais le code ; rien sans `ui` ni sans phrase. */
+    const sayCut = st => {
+      const said = window.FrameJobsView?.cutSay(st, {
+        t: tr
+      });
+      if (said) say(said, 'info', {
+        key: 'job-cut'
+      });
+    };
     /** Suivi d'un travail id jusqu'à sa fin ; arrêt du suivi au démontage (detached) ; annulation sur signal. */
     async function follow(r, id, {
       onProgress,
@@ -295,6 +310,8 @@ export function launcherClient({
         } catch {
           /* écouteur du module en échec : le suivi continue */
         }
+        if (st.state === 'cancelled' && st.result?.reason !== 'released') sayCut(
+          st); // SOG-0916 : qui a coupé ce travail, dit à la page qui le suivait
         if (st.state && st.state !== 'running') return {
           ...st,
           ok: st.state === 'done',
@@ -340,7 +357,11 @@ export function launcherClient({
           ...body,
           ...(who ? {
             author: who
-          } : {})
+          } : {}),
+          ...(screen && !body.screen ? {
+            screen
+          } :
+          {}) // SOG-0916 : l'écran qui demande (la liste des travaux du lanceur le dit) ; une valeur hors liste est ignorée par le lanceur
         } : body ?? {});
       if (s.ok === false) return s;
       if (!s.job) return {
