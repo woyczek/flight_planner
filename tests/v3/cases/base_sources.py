@@ -4989,3 +4989,102 @@ def k1590(c):
             g['zone_states'] = old
         c.eq((res['ok'], res['reason'], res['built'], res['failed'], res.get('stopped')), (False, 'stopped', [], [], stopped),
              'the update carries the stop: reason, nobody built or failed, and why and which zones were not reached', what='stopped')
+
+
+@case('K1668', 'roadmap/priorities, the temperature of a capacity and the amendment of a fiche (the refounded roadmap): `heat` takes an id of the CLOSED list of organisation/CAPACITES.json '
+      '(not retired, form function.n), a word of the closed list (chaud, tiede, froid), at most 7 « chaud », none in a delayed bloc; `amend` a SOG-nnnn; a comment is bounded (1 000) and cleaned; '
+      '`set` keeps the temperatures and the amendments; a CAPACITES.json missing, unreadable or too big refuses everything; a hostile PRIORITES.json is filtered', 'K', static=True,
+      rule='the ergonomist (11 Dec 2026): « la clé doit être un id de la liste fermée du fichier ; heat vaut chaud, tiède ou froid ; la limite de 7 chaudes est aussi tenue par le lanceur ; le commentaire '
+      'est borné et traité comme une entrée non fiable » ; blocs.equipe.retarde: no capacity of a delayed bloc can be « chaud »; CAPACITES.json read as untrusted (size, 500 ids, form, unreadable = refuse)')
+def k1668(c):
+    RJ, BS, AF, DS = _mods()
+    fn, check = RJ.REGISTRY[('roadmap', 'priorities')]
+    good = {'action': 'heat', 'id': 'fuel.1', 'heat': 'chaud'}
+    for bad in ({'action': 'heat'}, {'action': 'heat', 'id': 'fuel.1'}, {'action': 'heat', 'id': 5, 'heat': 'chaud'}, {'action': 'heat', 'id': 'fuel.1', 'heat': 'chaud', 'x': 1},
+                {'action': 'heat', 'id': 'fuel.1', 'heat': 'chaud', 'comment': 5}, {'action': 'heat', 'id': 'fuel.1', 'heat': 'chaud', 'comment': 'x' * 4001}, {'action': 'amend', 'id': 'SOG-0001'},
+                {'action': 'amend', 'comment': 'x'}, {'action': 'amend', 'id': 'SOG-0001', 'comment': 'x', 'heat': 'chaud'}):
+        c.ok(check(bad) is None, repr(bad)[:60], f'roadmap/priorities refuses {repr(bad)[:55]}')
+    c.eq((check(good), check({'action': 'amend', 'id': 'SOG-0001', 'comment': ''})), (good, {'action': 'amend', 'id': 'SOG-0001', 'comment': ''}), 'the good shapes pass', what='check')
+    caps_doc = {'blocs': {'vol': {'titre': 'Vol'}, 'equipe': {'titre': 'Équipe', 'retarde': True}},
+                'fonctions': [{'id': 'fuel', 'bloc': 'vol', 'capacites': [{'id': f'fuel.{i}', 'plan': 'en cours'} for i in range(1, 12)] + [{'id': 'fuel.12', 'plan': 'retiré'}, {'id': 'FUEL.13', 'plan': 'livré'},
+                              {'id': 'fuel.1234', 'plan': 'livré'}]},
+                              {'id': 'odv', 'bloc': 'equipe', 'capacites': [{'id': 'odv.1', 'plan': 'annoncé'}]}]}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'frame' / 'help').mkdir(parents=True)
+        (root / 'frame' / 'help' / 'roadmap.json').write_text(json.dumps({'milestones': [{'id': 'alpha.5'}]}), encoding='utf-8')
+        org = root / 'organisation'
+        org.mkdir()
+        (org / 'CAPACITES.json').write_text(json.dumps(caps_doc, ensure_ascii=False), encoding='utf-8')
+        ctx = {'root': str(root), 'data': str(root / 'data')}
+        run = lambda **a: fn(RJ.Job('roadmap', 'priorities', {}), check(a), ctx)
+        r = run(action='heat', id='fuel.1', heat='chaud', comment='pourquoi\x00 ‮​ cette température')
+        c.eq((r.get('ok'), r.get('hot')), (True, 1), 'a temperature is written', what='heat')
+        got = run(action='get')
+        c.eq(got['caps']['fuel.1']['comment'], 'pourquoi  cette température', 'the comment is cleaned of control, bidirectional and zero-width signs', what='comment cleaned')
+        for i in range(2, 8):
+            run(action='heat', id=f'fuel.{i}', heat='chaud')
+        c.eq([run(action='heat', id='fuel.8', heat='chaud').get('reason'), run(action='heat', id='fuel.8', heat='tiede').get('ok'), run(action='heat', id='fuel.1', heat='chaud').get('ok')],
+             ['too-hot', True, True], 'the eighth « chaud » is refused by the launcher; a lower one passes; the same capacity may be set « chaud » again', what='seven hot')
+        c.eq([run(action='heat', id='odv.1', heat='chaud').get('reason'), run(action='heat', id='odv.1', heat='froid').get('ok')], ['delayed', True],
+             'no capacity of a delayed bloc is « chaud » (« froid » is allowed)', what='delayed')
+        c.eq([run(action='heat', id=i, heat='froid').get('reason') for i in ('fuel.12', 'FUEL.13', 'fuel.1234', 'fuel.99', '../x', 'odv.2')], ['bad-id'] * 6,
+             'a retired capacity, a bad form, an unknown id: refused', what='closed list')
+        c.eq([run(action='heat', id='fuel.1', heat=h).get('reason') for h in ('brulant', 'Chaud', '')], ['bad-heat'] * 3, 'the word is of the closed list, nothing else', what='closed heat')
+        c.eq(run(action='heat', id='fuel.1', heat='tiede', comment='x' * 1001).get('reason'), 'bad-comment', 'a comment over 1 000 signs is refused, never cut', what='long comment')
+        c.eq(run(action='heat', id='fuel.1', heat='tiede', comment='x' * 1000).get('ok'), True, 'a comment of 1 000 signs passes', what='comment bound')
+        # the amendment of a fiche
+        c.eq([run(action='amend', id='SOG-0042', comment='à changer').get('ok'), run(action='amend', id='SOG-004', comment='x').get('reason'), run(action='amend', id='SOG-0042x', comment='x').get('reason')],
+             [True, 'bad-id', 'bad-id'], 'amend: a SOG-nnnn only', what='amend')
+        # `set` (the old verb) keeps the temperatures and the amendments
+        run(action='set', items={'SOG-0001': {'rank': 1}})
+        got = run(action='get')
+        c.eq([sorted(got['items']), got['items']['SOG-0042'].get('comment'), len(got['caps'])], [['SOG-0001', 'SOG-0042'], 'à changer', 9], 'set keeps the amendments and the temperatures', what='set keeps')
+        run(action='amend', id='SOG-0042', comment='')
+        c.eq(sorted(run(action='get')['items']), ['SOG-0001'], 'an empty amendment removes the entry', what='amend removed')
+        # the invisible signs a model reads (tags U+E0000, soft hyphen, variation selector, Arabic mark, Hangul filler) and a lone surrogate are removed; the joiner and the narrow no-break space stay
+        r = run(action='heat', id='fuel.3', heat='tiede', comment='a\U000e0041\u00ad\ufe0f\u061c\u3164b\u200d\u202fc\ud800d')
+        c.eq(run(action='get')['caps']['fuel.3']['comment'], 'ab\u200d\u202fcd', 'invisible and lone-surrogate signs are removed, the joiner and the narrow no-break space stay', what='invisible signs')
+        # a date read from the file is a UTC stamp or nothing; a milestone that is a list or a rank that is a string never raises
+        doc = json.loads((org / 'PRIORITES.json').read_text(encoding='utf-8'))
+        doc['caps']['fuel.3']['at'] = 'hello'
+        doc['items'].update({'SOG-0500': {'milestone': ['x'], 'rank': '1'}, 'SOG-0501': {'milestone': ['x'], 'rank': 2}})
+        doc['updated'] = 'not a date'
+        (org / 'PRIORITES.json').write_text(json.dumps(doc), encoding='utf-8')
+        got = run(action='get')
+        c.eq([got['caps']['fuel.3'].get('at'), got['updated'], sorted(got['items'])], [None, '', ['SOG-0001', 'SOG-0501']], 'a bad date is dropped, a list as milestone does not raise (the entry keeps its rank)', what='untrusted dates')
+        # what is written must be readable: the file stays under 1 MB, the refusal says so, nothing already there is lost
+        big, limit = 'x' * 1000, fn.__globals__['FILE_MAX']
+        fn.__globals__['FILE_MAX'] = 30000   # the real limit is 1 MB: the same rule, played small
+        try:
+            reasons = [run(action='amend', id=f'SOG-{n:04d}', comment=big).get('reason') for n in range(1, 80)]
+            n_ok = [r is None for r in reasons].count(True)
+            c.ok('too-big' in reasons and (org / 'PRIORITES.json').stat().st_size <= 30000, [n_ok, reasons[-1]], 'the writes stop at the size the reader accepts: « too-big », the file stays readable')
+            c.eq(len([k for k, v in run(action='get')['items'].items() if v.get('comment')]), n_ok, 'every amendment answered ok is still there (no silent loss)', what='no loss')
+        finally:
+            fn.__globals__['FILE_MAX'] = limit
+        # an existing file that cannot be read is never replaced by a fresh one
+        (org / 'PRIORITES.json').write_text('{not json', encoding='utf-8')
+        c.eq([run(action='set', items={'SOG-0001': {'rank': 1}}).get('reason'), run(action='amend', id='SOG-0001', comment='x').get('reason'), run(action='heat', id='fuel.1', heat='froid').get('reason'),
+              (org / 'PRIORITES.json').read_text(encoding='utf-8')], ['bad-file'] * 3 + ['{not json'], 'an existing PRIORITES.json that cannot be read is refused (« bad-file »), never started again from nothing', what='unreadable file')
+        (org / 'PRIORITES.json').unlink()
+        run(action='heat', id='fuel.1', heat='chaud')
+        run(action='heat', id='fuel.2', heat='chaud')
+        doc = json.loads((org / 'PRIORITES.json').read_text(encoding='utf-8'))
+        # the file is untrusted: an unknown id, an unknown word, an id of a bad form are dropped on reading
+        doc = json.loads((org / 'PRIORITES.json').read_text(encoding='utf-8'))
+        doc['caps'].update({'zzz.1': {'heat': 'chaud'}, 'fuel.9': {'heat': 'brulant'}, '../x': {'heat': 'chaud'}, 'fuel.10': {'heat': 'chaud', 'comment': 5}})
+        (org / 'PRIORITES.json').write_text(json.dumps(doc), encoding='utf-8')
+        names = sorted(run(action='get')['caps'])
+        c.ok('zzz.1' not in names and 'fuel.9' not in names and '../x' not in names, names, 'a hostile file: unknown id, unknown word, bad form dropped')
+        # CAPACITES.json: unreadable, too big or missing → everything refused with a reason
+        (org / 'CAPACITES.json').write_text('{not json', encoding='utf-8')
+        r1 = run(action='heat', id='fuel.1', heat='froid')
+        (org / 'CAPACITES.json').write_text(json.dumps(dict(caps_doc, pad='x' * (2 * 1024 * 1024))), encoding='utf-8')
+        r2 = run(action='heat', id='fuel.1', heat='froid')
+        (org / 'CAPACITES.json').unlink()
+        r3 = run(action='heat', id='fuel.1', heat='froid')
+        c.eq([r1.get('reason'), r2.get('reason'), r3.get('reason')], ['no-capacities'] * 3, 'CAPACITES.json unreadable, too big or missing: no temperature is written', what='untrusted list')
+        (org / 'CAPACITES.json').write_text(json.dumps({'fonctions': [{'id': 'fuel', 'bloc': 'vol', 'capacites': [{'id': f'fuel.{i % 999 + 1}', 'plan': 'livré'} for i in range(2000)]
+                                                                     + [{'id': f'a{n}.1', 'plan': 'livré'} for n in range(0)]}]}), encoding='utf-8')
+        c.eq(run(action='heat', id='fuel.5', heat='froid').get('ok'), True, 'a big list of capacities is bounded, not refused (500 ids at most)', what='bounded list')

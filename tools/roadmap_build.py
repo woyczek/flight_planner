@@ -395,7 +395,7 @@ def plan_block(org, i18n):
         if os.path.getsize(p) > PLAN_FILE_MAX:
             return None, []
         src = json.loads(read(p))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError, MemoryError):
         return None, []
     if not isinstance(src, dict):
         return None, []
