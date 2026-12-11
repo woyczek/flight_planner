@@ -393,8 +393,8 @@
       }
     }]
   };
-  // « Anciennes pages (V2) » (SOG-0166, § 7.1 règle 23) : la dernière entrée de la colonne de chaque application, un écran du cadre (frame/legacy.js)
-  // qui range les pages de la V2 par groupe ; aucune page de la V2 ailleurs dans la navigation
+  APPS.maintenance.links.push(window.FrameJobsView.navLink);
+  // « Anciennes pages (V2) » (SOG-0166, § 7.1 règle 23) : la dernière entrée de la colonne de chaque application, un écran du cadre (frame/legacy.js) (elle range les pages de la V2 par groupe, aucune ailleurs dans la navigation)
   const LEGACY = {
     id: 'legacy',
     scripts: ['legacy.js?v=0'],
