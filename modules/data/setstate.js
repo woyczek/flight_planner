@@ -91,6 +91,7 @@ async function readSetJob(set, args) {
     return await serial(() => L.job(ROUTE, {
       set,
       verb: 'status',
+      why: 'check-state', // SOG-0916 b (c)
       args
     }, {
       onProgress: () => {},

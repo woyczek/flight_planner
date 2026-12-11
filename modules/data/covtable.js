@@ -221,6 +221,7 @@ export async function openCovTable(again = false) {
     final = await L.job(ROUTE, {
       set: 'base',
       verb: 'coverage',
+      why: 'check-state', // SOG-0916 b (c) : un relevé que la page lance elle-même
       args: {}
     }, {
       onProgress: () => {},

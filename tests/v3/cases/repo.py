@@ -6143,7 +6143,7 @@ def i96(c):
             found.setdefault(f.name, []).append(m.group(1))
     lits = sorted({x.strip("'") for v in found.values() for x in v if x.startswith("'")})
     c.ok(lits and all(x in jobs_view.WHY for x in lits), lits, 'every literal `why` of Données is in the closed list of the launcher (a value out of the list would be ignored)')
-    c.eq(sorted(found), ['collect.js', 'countries.js', 'ead.js', 'follow.js', 'package.js', 'publish.js', 'route.js', 'world.js', 'xplane.js'], 'the files that start a job of a gesture say why (the readings say none)', what='files')
+    c.eq(sorted(found), ['collect.js', 'countries.js', 'covtable.js', 'ead.js', 'follow.js', 'package.js', 'publish.js', 'route.js', 'setstate.js', 'status.js', 'world.js', 'xplane.js'], 'the files that start a job of a gesture say why, and the readings the page starts itself (state, coverage) say `check-state` (the others say none)', what='files')
     c.eq([len(found.get(n, [])) for n in ('collect.js', 'ead.js', 'follow.js', 'countries.js')], [2, 4, 1, 1], 'one `why` per job started (collect 2, ead 4, the launch of the panels, the update of a country)', what='sites')
     c.eq([f.name for f in sorted(d.glob('model*.js')) if re.search(r'export (const|function) jobWhy\b', f.read_text(encoding='utf-8'))], ['model_busy.js'], 'the name is exported ONCE by the façade model.js (`export *` hides a name that two files export: the first run said « M.whyOf is not a function »)', what='unique name')
     src = (d / 'model_busy.js').read_text(encoding='utf-8')
