@@ -300,6 +300,8 @@ RULES = [
     ('tools/route_engine/procedures.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324'], 'The SID and STAR read by the route engine; a constraint that cannot be read makes the procedure incomplete'),
     ('frame/aerodb/chart_pages.js', ['K1677', 'K1576', 'K1577'], 'SOG-0917 lot 2: circuitText, the circuit written in an AD 4 sheet, revalidated by the page.'),
     ('frame/aerodb/aerodb.js', ['K1677'], 'SOG-0917 lot 2: AeroDB.circuitText.'),
+    ('tools/check_reader.py', ['K1679', 'K1680', 'K1681', 'K1682'], 'The guard of the readers played by a command (the module of an author is an untrusted document).'),
+    ('tests/v3/cases/aip_check_reader.py', ['K1679', 'K1680', 'K1681', 'K1682'], 'The guard of the readers played by a command.'),
     ('tools/bhansa_facts.py', ['K1674', 'K1675', 'K1676', 'K1677'], 'AD 4 Bosnia and Herzegovina: the file of the circuit facts.'),
     ('tools/bhansa_ad.py', ['K1670', 'K1671', 'K1672', 'K1673', 'K1674', 'K1675', 'K1676', 'K1677'], 'AD 4 Bosnia and Herzegovina: the reader of the traffic circuit in prose.'),
     ('tests/v3/cases/aip_bhansa.py', ['K1670', 'K1671', 'K1672', 'K1673', 'K1674', 'K1675', 'K1676', 'K1677'], 'AD 4 Bosnia and Herzegovina: the reader of the traffic circuit in prose.'),
