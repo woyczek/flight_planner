@@ -3,7 +3,7 @@
  "generated": {
   "tool": "tools/recette_build.py",
   "at": "2026-12-11",
-  "tests": 526,
+  "tests": 547,
   "verdicts": 318
  },
  "apps": [
@@ -2054,6 +2054,19 @@
    "state": "ok",
    "delivered": "2026-11-11T08:31:13Z",
    "at": "2026-11-11T19:22:08Z"
+  },
+  {
+   "id": "SOG-0242",
+   "app": "compagnie",
+   "title": {
+    "fr": "Vocabulaire : un aéronef s'appelle « Aéronef », plus « Appareil »",
+    "en": "Wording (French): an aircraft is called “Aéronef”, no longer “Appareil”",
+    "de": "Wortwahl (Französisch): ein Luftfahrzeug heißt „Aéronef“, nicht mehr „Appareil“",
+    "es": "Vocabulario (francés): una aeronave se llama «Aéronef», ya no «Appareil»"
+   },
+   "test": "Pilote › Mes aéronefs, Missions, Compte rendu, Maintenance › Données : les textes français disent « aéronef » pour un avion ou un hélicoptère (« Choisir l'aéronef », « la fiche de l'aéronef »). « Appareil » ne reste que pour le téléphone, la tablette ou l'ordinateur.",
+   "since": "2026-12-11",
+   "state": "known"
   },
   {
    "id": "SOG-0243",
@@ -7503,23 +7516,209 @@
    "test": "Données, la carte : le titre, la fiche et la ligne du compte comptent maintenant HUIT types mesurés, dont les espaces (ENR 2) et les zones P, R, D (ENR 5). Ouvre la fiche d'un pays depuis « Données » : sous « Ce poste : … », le tableau déplié affiche « n espaces » ou « n zones », et « repli · openAIP » ou « repli · X-Plane » quand aucun lecteur officiel ne les lit. Une cellule ne dit plus « dont n autres » sur la même ligne : le mot et le nombre sont sur deux lignes. Depuis le calque « Lecteurs », le tableau est déjà ouvert sous « Lecteurs officiels : … », en graisse normale, et la fiche nomme les sortes lues et non lues. Si la lecture des lecteurs échoue, le dépliage n'est jamais vide : la ",
    "since": "2026-12-03",
    "state": "known"
+  },
+  {
+   "id": "SOG-0882",
+   "app": "maintenance",
+   "title": {
+    "fr": "Appareils : un écran qui écrit les corrections manuelles de la base des types (aircraft_overrides)"
+   },
+   "test": "Maintenance › Données › Corrections : le bouton dit « Mettre à jour la base des aéronefs » et son texte parle de la fiche de l'aéronef, pas de l'appareil.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0883",
+   "app": "maintenance",
+   "title": {
+    "fr": "Données : une source personnelle ajoutée après la certification est redemandée, pas couverte en silence"
+   },
+   "test": "Maintenance › Données, liste des sources : décoche la case d'usage personnel. La notification en bas dit « Décochée : les sources de la liste ne sont plus lues par la construction ; toutes sont à certifier de nouveau. »",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0886",
+   "app": "maintenance",
+   "title": {
+    "fr": "Cadre : la pile des notifications d'un grand écran n'a pas de plafond et couvre des boutons"
+   },
+   "test": "Sur un grand écran, provoque plusieurs notifications d'affilée : elles s'empilent en haut à droite, la plus récente en haut, à gauche de la colonne des boutons ronds de la Carte, sans couvrir de bouton comme « Effacer ». Au téléphone en paysage, la pastille « +n » reste à droite de la note, qui est en bas de l'écran.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0887",
+   "app": "maintenance",
+   "title": {
+    "fr": "Cadre : une page non gardée ne montre jamais une vue vide (titre tout de suite, « chargement » après 300 ms)"
+   },
+   "test": "Ouvre une page qui met du temps à se charger : le titre de la page s'affiche tout de suite, jamais une vue vide ; le mot « chargement » n'apparaît qu'après une courte attente (environ 0,3 s) et ne pousse pas le contenu une fois la page affichée.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0891",
+   "app": "pilote",
+   "title": {
+    "fr": "Voies aériennes en mer du Nord : les lecteurs ENR manquants (Pays-Bas 3.1 et 3.3, Allemagne)"
+   },
+   "test": "Maintenance › Données › Pays-Bas : après la mise à jour, les voies aériennes sont lues (77 voies depuis la partie 3.2 de l'AIP) ; les parties 3.1 et 3.3, vides, ne produisent aucune voie et ne sont pas annoncées comme lues.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0894",
+   "app": "pilote",
+   "title": {
+    "fr": "Analyses : une thématique rangée par question (un vol, moi dans le temps, mon appareil, mon équipe et la flotte)"
+   },
+   "test": "Pilote › Mes vols : ouvre un vol, puis son débriefing. Tu vois les touchers et le carburant mesuré, avec le débit de croisière de la fiche à côté (« 19,7 kg/h (fiche : 19,5 kg/h) ») ; le pied ne nomme que ce qui a été retrouvé et la carte d'accueil des tutoriels n'apparaît pas dessous. Le lien du compte rendu ouvre CE compte rendu.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0895",
+   "app": "pilote",
+   "title": {
+    "fr": "Lanceur : la recherche des paquets dans les dossiers de téléchargement coupe sans le dire"
+   },
+   "test": "Maintenance › Données, import depuis les dossiers de téléchargement : si un dossier est trop plein pour être parcouru en entier, une notification d'avertissement le dit, avec le nom du dossier coupé, au lieu de couper en silence.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0897",
+   "app": "pilote",
+   "title": {
+    "fr": "Missions : le suivi d'une mission en V3 (statut, notes ; « Volée le » déduit du CR)"
+   },
+   "test": "Missions › une mission › Suivi : la ligne du tirage est dans la carte ; une mission abandonnée dit « Abandonnée le … » avec « Reprendre » en tête ; « Mes notes » dit où va la note. Les comptes rendus de tous les pilotes y figurent ; le bouton « Voir » ouvre le détail.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0900",
+   "app": "pilote",
+   "title": {
+    "fr": "Module Carburant : « Failed to fetch dynamically imported module » (HTTP 200), passé après plusieurs relances du lanceur"
+   },
+   "test": "Quand un module ne se charge pas, la carte d’échec dit quel module manque, sans adresse technique (ni hôte, ni port).",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0901",
+   "app": "pilote",
+   "title": {
+    "fr": "Maintenance : plus d’allumage au survol des pays (régression)"
+   },
+   "test": "Maintenance › Données, carte des pays : survole un pays. Un pays teinté garde sa couleur, à peine éclaircie ; un pays sans état reçoit un voile clair plus franc, jamais un contour. Le survol ne repeint pas le remplissage, de jour comme de nuit.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0903",
+   "app": "pilote",
+   "title": {
+    "fr": "Cartes ouvertes depuis la Carte : les garder en cache local par le lanceur (taille plafonnée, rotation, purge)"
+   },
+   "test": "Maintenance › Données › Procédures, « Cartes du poste » : la ligne repliée « Cartes gardées par le lanceur » dit « 212 sur 500 Mio » (nombre et unité ne se séparent jamais). Déplie-la : plafond réglable de 64 à 4 096 Mio ; « Vider… » pose une question avec le nombre de cartes et la taille ; abaisser le plafond dit d'abord ce qui sera retiré. Sans lanceur, aucune ligne.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0906",
+   "app": "pilote",
+   "title": {
+    "fr": "Vol en cours : la Carte et l’onglet « Départ » du Carburant ne disent pas la même chose"
+   },
+   "test": "Pilote › Carburant › Procédures, vol en cours : « Aides radio » liste les plus proches d'abord, comme sur la Carte ; un côté replié se résume sur une seule ligne dans son en-tête.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0908",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : pas de niveau calculé par le lanceur pour un BN2T, alors que l’écran 4 en propose un très vite — et pourquoi pas en JavaScript ?"
+   },
+   "test": "Pilote › Carburant, niveau « Auto » : le niveau s'écrit tout de suite à partir de la parité du tracé direct (pair ou impair), puis une seule recherche de route le corrige au besoin ; au premier niveau valide la recherche s'arrête, et si la route n'est pas vérifiée en entier, l'écran dit « route non vérifiée en entier ». Pour un BN2T il propose un niveau comme les autres aéronefs.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0909",
+   "app": "pilote",
+   "title": {
+    "fr": "Vol démarré : la VAC proposée est celle de l’AIRAC précédent — proposer la carte du bon cycle sur le site du SIA"
+   },
+   "test": "Maintenance › Données › Procédures : lance « Construire » sans « Télécharger » avant, avec l'atlas VAC du paquet eAIP laissé dans Téléchargements : il est trouvé. S'il n'y en a aucun, la ligne « Dernière opération » dit « Aucune VAC posée : atlas du cycle absent de ce poste. » Un terrain dont la VAC n'est pas connue n'a pas de ligne VAC ; sinon un seul lien, celui du cycle en vigueur.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0910",
+   "app": "pilote",
+   "title": {
+    "fr": "Météo au téléphone : la coupe verticale réagit très mal au pincement et au défilement"
+   },
+   "test": "Météo, la coupe verticale (ou le profil de la Carte), au téléphone : deux doigts qui glissent ensemble déplacent la fenêtre sans la zoomer ; le pincement zoome en douceur sans saccade.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0911",
+   "app": "pilote",
+   "title": {
+    "fr": "Une synchronisation qui ne part plus doit se voir (dernier envoi réussi, modifications en attente, reçues non reprises)"
+   },
+   "test": "Maintenance › Réglages › Synchronisation : si l'envoi ne part plus, un signal le dit, avec une notification et la ligne « Dépôt » ; « Dernière erreur » donne la cause de l'échec dans la langue choisie ; la phrase sous le bouton et la date suivent une seule forme.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0912",
+   "app": "pilote",
+   "title": {
+    "fr": "V3 : « Mes appareils » devient « Mes aéronefs », « Appareils et simulateurs » devient « Aéronefs et simulateurs »"
+   },
+   "test": "Pilote › Mes aéronefs : le titre de l'écran et son lien dans le menu disent « Mes aéronefs » (et non « Mes appareils »), et « Aéronefs et simulateurs » remplace « Appareils et simulateurs » dans Réglages.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0914",
+   "app": "pilote",
+   "title": {
+    "fr": "Zones VATSIM (VATSpy) dans la base publiée, source citée (CC-BY-SA 4.0)"
+   },
+   "test": "Maintenance › Données › Base : après « Construire », la ligne « Zones VATSIM : lues le … (version …) » apparaît avec la source citée (VATSpy Data Project, CC BY-SA 4.0). Si aucune zone n'est lue, la ligne passe en avertissement et une seule notification le dit.",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0916",
+   "app": "pilote",
+   "title": {
+    "fr": "File d’attente du lanceur : la voir, annuler une action ou toutes, avec les conséquences dites et qui a demandé quoi"
+   },
+   "test": "Maintenance › Réglages › Travaux du lanceur (et l'entrée du même nom du rail) : la liste montre chaque travail avec son motif (« Route · Calculer la route à FL090 »), et « Tout annuler » demande confirmation en disant les conséquences. Quand le lanceur est pris, Données dit « Le lanceur est pris : Base · Construire (fr, gb), depuis 5 min. » avec le lien « Travaux du lanceur (n) ».",
+   "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0921",
+   "app": "pilote",
+   "title": {
+    "fr": "Ouvrir un CR précis par son adresse ; liens vers le CR et vers le débriefing depuis le suivi d’une mission"
+   },
+   "test": "Missions › une mission › Suivi : clique la ligne d'un compte rendu. Compte rendu s'ouvre sur CE compte rendu et non sur le dernier.",
+   "since": "2026-12-11",
+   "state": "known"
   }
  ],
  "decisions": [
-  {
-   "id": "Q-0378",
-   "fiche": "SOG-0915",
-   "app": "pilote",
-   "question": "Carburant › route : avec les volumes de route libre, le moteur dit qu’une route Paris → Nice au FL220 enfreint deux règles. AeroDB peut-il lire le CODE de ces deux règles sur ton poste, pour savoir si c’est vrai ou si une règle est mal lue ?",
-   "context": "Mesuré sur ta base, en lecture seule, avec seulement des comptes : avec ce changement, 1 863 règles de plus sont décidées. Une seule demande sur 24, Paris → Nice au FL220, devient « fautive » : la meilleure route enfreint 2 règles. Sans leurs codes, on ne sait pas si c’est une vraie infraction ou une erreur de lecture (par exemple une cellule ouverte sous son plancher). Rien n’est écrit dans ta base ; aucun point de ta route n’entre dans le dépôt.",
-   "options": [
-    "Oui, les deux codes seulement (recommandé)",
-    "Non, cherchez autrement"
-   ],
-   "since": "2026-12-11",
-   "state": "todo",
-   "recommended": 0
-  },
   {
    "id": "Q-0142",
    "fiche": "SOG-0113",
@@ -8391,8 +8590,25 @@
    "since": "2026-12-11",
    "state": "answered",
    "choice": 0,
-   "text": "",
-   "at": "2026-12-11T10:18:36Z"
+   "text": "Il le lit autant qu’il le veut",
+   "at": "2026-12-11T13:54:55Z"
+  },
+  {
+   "id": "Q-0378",
+   "fiche": "SOG-0915",
+   "app": "pilote",
+   "question": "Carburant › route : avec les volumes de route libre, le moteur dit qu’une route Paris → Nice au FL220 enfreint deux règles. AeroDB peut-il lire le CODE de ces deux règles sur ton poste, pour savoir si c’est vrai ou si une règle est mal lue ?",
+   "context": "Mesuré sur ta base, en lecture seule, avec seulement des comptes : avec ce changement, 1 863 règles de plus sont décidées. Une seule demande sur 24, Paris → Nice au FL220, devient « fautive » : la meilleure route enfreint 2 règles. Sans leurs codes, on ne sait pas si c’est une vraie infraction ou une erreur de lecture (par exemple une cellule ouverte sous son plancher). Rien n’est écrit dans ta base ; aucun point de ta route n’entre dans le dépôt.",
+   "options": [
+    "Oui, les deux codes seulement (recommandé)",
+    "Non, cherchez autrement"
+   ],
+   "since": "2026-12-11",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "les deux codes, et plus s’il le faut",
+   "at": "2026-12-11T14:28:53Z"
   }
  ],
  "readers": [
