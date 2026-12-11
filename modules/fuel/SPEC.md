@@ -635,7 +635,10 @@ before the start, in step 5 after (F11).
   range); the big figure at `--sog-h2` under 760 px of module (`--sog-h1` above); then three tiles on one row, label and value each on
   one line: « Trip » (fr « Étape », de « Reise », es « Etapa »), « Time » and « TOD », labels at `--sog-size-xs`, values at
   `--sog-h3`, TOD's value without « before », the full name in each tile's `title`. A started flight shows « Flight started at hh:mm ·
-  for 1 h 12 ». Module-scoped rules on `.f-bar` and `.f-tiles` (F2).
+  for 1 h 12 ». Module-scoped rules on `.f-bar` and `.f-tiles` (F2). A phone in landscape (`(orientation: landscape) and
+  (max-height: 500px)`, SOG-0913, F434): the context line, then the block and the three tiles on ONE row (label and value of each tile
+  inline), a quarter of the height at most (55 px at 844×390); the TOD tile says « TOD » (`TX.todXs`, `data-short`); never an ellipsis
+  nor a second row; a tablet (1024×768) does not match the rule.
 - Folded under the result: **Open in ▾**, the V2 links (`frame/lib/external_links.js`): SimBrief dispatch prefilled (departure,
   arrival, type, route points, registration, callsign, alternate, level), SkyVector (`?fpl=` with the speed / level group, departure,
   points, arrival), Navigraph and ChartFox (departure and arrival pages); plain links in a new tab, an entry greyed with what it lacks

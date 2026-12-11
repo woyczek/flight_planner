@@ -1407,6 +1407,8 @@ const TX = {
   tripS: ['Étape', 'Trip', 'Reise', 'Etapa'],
   // la distance du début de descente AVANT l'arrivée : une autre grandeur que la distance de la route (le libellé le dit)
   todS: ['TOD avant l’arrivée', 'TOD before arrival', 'TOD vor Ankunft', 'TOD antes de la llegada'],
+  // SOG-0913 : le libellé court de la tuile, dans la barre basse d'un téléphone en paysage seulement (le long y serait coupé)
+  todXs: ['TOD', 'TOD', 'TOD', 'TOD'],
   windRangeS: ['vent inconnu', 'unknown wind', 'Wind unbekannt', 'viento desconocido'],
   windByLeg: ['vent par tronçon', 'wind leg by leg', 'Wind je Abschnitt', 'viento por tramo'], // SOG-0281
   noFuel: ['Aucun débit connu : pas de devis.', 'No fuel flow known: no quote.', 'Kein Verbrauch bekannt: keine Berechnung.',
@@ -2933,6 +2935,9 @@ ${INS.CSS} /* SOG-0048 : la ligne d'instruments en tête de la barre (instrument
   [data-module="fuel"] .fu-result .fu-big{font-size:var(--sog-h2)}
   [data-module="fuel"] .fu-result .f-tiles{margin:0}
   [data-module="fuel"] .fu-result .f-tiles>*{display:flex;gap:6px;align-items:baseline;padding:2px 8px}
+  /* le libellé court « TOD » (data-short) à la place du long, qui serait coupé à 667×375 ; le titre de la tuile garde le texte entier */
+  [data-module="fuel"] .fu-result .f-tiles>:has(b[data-short]){font-size:0;gap:0}
+  [data-module="fuel"] .fu-result .f-tiles b[data-short]::before{content:attr(data-short);font-size:.79em;font-weight:400;color:var(--sog-muted);margin-right:6px}
 }
 [data-module="fuel"] .fu-links .f-item{display:block}
 [data-module="fuel"] .fu-links small{display:block}
@@ -9307,7 +9312,7 @@ function refresh(now = false) {
       au = autonomy(q, sheet); // SOG-0737 : le bloc nominal et le carburant utilisable, tous deux dans l'unité de la fiche
     res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>
       <div class="fu-big">${range ? `${esc(fuelTxt(q.blockLow, unit))} – ${esc(fuelTxt(q.blockHigh, unit))}` : esc(fuelTxt(q.block, unit))}</div>
-      <div class="f-tiles"><span class="f-muted" title="${esc(tt(TX.trip))}">${esc(tt(TX.tripS))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.todNm) })}`)}">${esc(tt(TX.todS))}<b>${esc(distTxt(q.todNm))}</b></span></div>
+      <div class="f-tiles"><span class="f-muted" title="${esc(tt(TX.trip))}">${esc(tt(TX.tripS))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.todNm) })}`)}">${esc(tt(TX.todS))}<b data-short="${esc(tt(TX.todXs))}">${esc(distTxt(q.todNm))}</b></span></div>
       ${au?.over ? `<div class="f-warn" data-overusable>${esc(tt(TX.overUsable, { b: fuelTxt(au.block, unit), u: fuelTxt(au.usable, unit) }))}</div>` : ''}${q.overMtow ? `<div class="f-warn">${esc(tt(TX.overMtow))}</div>` : ''}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
   }
   instDraw();

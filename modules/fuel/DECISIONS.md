@@ -3273,3 +3273,8 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   the tile writes them like the route line (`spanTxt`, « 2 204–2 410 kg »); one value when the two ends round alike. F307's Q2 (the bar
   = the value without wind of the line chosen) follows: the bar = the range of the line chosen. The mentions « le moins gourmand »
   still compare the values without wind.
+- **11 Dec 2026 — the result bar of a phone in landscape** (SOG-0913, fuel.4; case F434): the ergonomist (10 Dec) — the real defect
+  is the height of the bar (140 px of 390, measured by V3 Frame, SOG-0886); the mock-up (`modules/fuel/maquette/barre_paysage_844x390_*`)
+  validated by the relay with its conditions: 667×375 with long invented values, « TOD » in the low bar only if the long label does not
+  fit (the probe P913: cut at 667×375, hence « TOD »), never an ellipsis nor a second row, the threshold never touching a tablet. The
+  rule is a media query on the height (500 px), not the width: a tablet in landscape keeps the bar of the portrait.
