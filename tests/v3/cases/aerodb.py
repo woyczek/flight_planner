@@ -31668,6 +31668,8 @@ const ask = async (file, cs, france) => { const x = await P.bind(api(file, franc
   mut('lat', doc([rec('EDGG', ['EDGG'], { rings: [[[91, 8], [48, 9], [49, 9], [91, 8]]] })]));
   mut('nan', doc([rec('EDGG', ['EDGG'], { rings: [[[NaN, 8], [48, 9], [49, 9], [48, 8]]] })]));
   mut('short ring', doc([rec('EDGG', ['EDGG'], { rings: [[[48, 8], [48, 9], [48, 8]]] })]));
+  mut('holes missing', doc([rec('EDGG', ['EDGG'], { holes: undefined })]));
+  mut('hole out of range', doc([rec('EDGG', ['EDGG'], { holes: [[[48, 200], [48, 9], [49, 9], [48, 200]]] })]));
   mut('id long', doc([rec('E'.repeat(33), ['EDGG'])]));
   mut('prefix not text', doc([rec('EDGG', [42])]));
   mut('licence', doc([rec('EDGG', ['EDGG'])], { notice: { licence: 'MIT' } }));
@@ -31698,7 +31700,7 @@ const ask = async (file, cs, france) => { const x = await P.bind(api(file, franc
     c.eq(o['several'], [False, 'EBBU', None, None, 'several', None, None], 'two records at the same step: `several`, never a pick', what='several')
     c.eq(o['official'], [[True, 'LFFF', None, None, None, None, None], [True, 'LFRR', 'LFRR', 'vatsim', None, 'CC BY-SA 4.0', sha]],
          'the official FIR first (no origin, no VATSIM reading), then the VATSIM record for a French centre that the base does not hold', what='official first')
-    c.eq(o['bad'], [[n, None] for n in ('type', 'lat', 'nan', 'short ring', 'id long', 'prefix not text', 'licence', 'commit', 'zone', 'schema', 'no notice', 'data not list', '5001 records')],
+    c.eq(o['bad'], [[n, None] for n in ('type', 'lat', 'nan', 'short ring', 'holes missing', 'hole out of range', 'id long', 'prefix not text', 'licence', 'commit', 'zone', 'schema', 'no notice', 'data not list', '5001 records')],
          'ONE bad record, a wrong licence / commit / zone / schema, no notice, a bound passed: the whole file is refused', what='hostile file')
     c.eq((o['at'], o['throws'], o['same']), ('EDGG', 'none', True), '5 000 records are accepted; a reader that throws gives the answer without the file; a document is validated once', what='bounds and reader')
 

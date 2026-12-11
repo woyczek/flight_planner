@@ -173,10 +173,12 @@
             return false;
           if (!Array.isArray(r.prefixes) || r.prefixes.length > 32 || !r.prefixes.every(p => tag(p, 32)) || !Array.isArray(r.icaos) ||
             r.icaos.length > 32 || !r.icaos.every(p => tag(p, 12))) return false;
-          if (!Array.isArray(r.rings) || !r.rings.every(ring => Array.isArray(ring) && ring.length >= 4 && ring.every(q => {
-              vertices++;
-              return Array.isArray(q) && finite(q[0]) && finite(q[1]) && Math.abs(q[0]) <= 90 && Math.abs(q[1]) <= 180;
-            }))) return false;
+          // `rings` AND `holes` (the interior rings) go to the caller with the record: both are validated alike
+          const ringOk = ring => Array.isArray(ring) && ring.length >= 4 && ring.every(q => {
+            vertices++;
+            return Array.isArray(q) && finite(q[0]) && finite(q[1]) && Math.abs(q[0]) <= 90 && Math.abs(q[1]) <= 180;
+          });
+          if (!Array.isArray(r.rings) || !r.rings.every(ringOk) || !Array.isArray(r.holes) || !r.holes.every(ringOk)) return false;
           return vertices <= VATSIM_VERTICES;
         });
         if (ok) out = Object.freeze({
