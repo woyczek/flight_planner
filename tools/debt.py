@@ -18,7 +18,7 @@ Le registre est docs/debt.txt : UNE ligne par changement, champs séparés par �
     python tools/debt.py --check          exit 1 si une ligne est mal formée ou si un texte en français seul n'a pas sa ligne (la garde de I3)
     python tools/debt.py --release        exit 1 tant que la dette n'est pas nulle (publish_dist.py et framagit_release.py l'appellent)
     python tools/debt.py --add translation modules/data/texts.js new "Le poste est occupé : {n}" [SOG-0920]
-    python tools/debt.py --settle <fichier> [quoi]    retire les lignes soldées (par la session dédiée)
+    python tools/debt.py --settle <fichier> [quoi]    retire les lignes soldées (par la session dédiée) ; SANS « quoi », TOUTES les lignes du fichier (voulu)
     python tools/debt.py --seed [SOG-0680]    une ligne « new » pour chaque texte en français seul qui n'en a pas (reprise de l'existant)
 
 Un texte « en français seul » est une rangée de traduction à UNE entrée (`['Le poste est occupé : {n}']`) : le cadre la lit
@@ -35,7 +35,11 @@ GENRES = ('translation', 'documentation', 'tutorial')
 CHANGES = ('new', 'changed', 'removed')
 SEP = ' | '
 STRING = r"""(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)"""
-ROW = re.compile(r'[:(=?]\s*\[\s*((?:' + STRING + r'\s*,?\s*)+)\]', re.S)
+# la virgule est facultative et suit SES blancs : « STRING\s*(?:,\s*)? » ne se découpe que d'une façon (l'ancien « \s*,?\s* » bloquait : 26 chaînes sans virgule derrière un « [ » non fermé prenaient 11 s)
+ROW = re.compile(r'[:(=?]\s*\[\s*((?:' + STRING + r'\s*(?:,\s*)?)+)\]', re.S)
+FILE_OK = re.compile(r'[A-Za-z0-9._/-]+')
+BY_OK = re.compile(r'SOG-[0-9]{1,5}')
+CONTROL = re.compile(r'[\x00-\x1f\x7f\x85\u2028\u2029]')
 HEADER = """# Debt register (SOG-0920): one line per change written in French only, in the commit that changes it.
 # genre | file | change | what | by          genre: translation, documentation, tutorial · change: new, changed, removed
 # Settled by the dedicated session, compulsorily before each published version (tools/debt.py --release). Merged by union (.gitattributes).
@@ -99,6 +103,10 @@ def read(root=ROOT):
                 row['error'] = f'changement « {f[2]} » : {", ".join(CHANGES)}'
             elif not f[1] or not f[3]:
                 row['error'] = 'fichier et quoi sont obligatoires'
+            elif not FILE_OK.fullmatch(f[1]):
+                row['error'] = 'fichier : [A-Za-z0-9._/-]+ seulement'
+            elif f[4] and not BY_OK.fullmatch(f[4]):
+                row['error'] = 'par : SOG-nnnn ou vide'
             rows.append(row)
     return rows
 
@@ -109,9 +117,15 @@ def missing(root=ROOT, rows=None):
     return [x for x in french_only(root) if (x[0], x[2]) not in have]
 
 
+def registry_ok(root=ROOT):
+    """Le registre est-il un fichier ordinaire (vide permis) ? Absent ou remplacé par un dossier, il ne dit pas « nulle » : il efface la dette sans rien dire."""
+    return os.path.isfile(ledger_path(root))
+
+
 def problems(root=ROOT):
-    """Ce que la garde refuse : les lignes mal formées et les textes en français seul sans ligne."""
-    out = [f'{LEDGER}:{r["n"]} : {r["error"]}' for r in read(root) if r['error']]
+    """Ce que la garde refuse : le registre absent, les lignes mal formées et les textes en français seul sans ligne."""
+    out = [] if registry_ok(root) else [f'{LEDGER} : registre de dette absent (un fichier ordinaire, vide permis)']
+    out += [f'{LEDGER}:{r["n"]} : {r["error"]}' for r in read(root) if r['error']]
     out += [f'{f}:{n} : texte en français seul sans ligne de dette « {t[:40]} » (python tools/debt.py --add translation {f} new "…")' for f, n, t in missing(root)]
     return out
 
@@ -124,6 +138,8 @@ def state(root=ROOT):
 
 def gate(root=ROOT):
     """Appelée par les outils de version publiée : arrête (SystemExit) tant que la dette n'est pas nulle."""
+    if not registry_ok(root):
+        raise SystemExit(f'Registre de dette absent ({LEDGER}) : un fichier ordinaire, vide permis (SOG-0920).')
     n = len(read(root)) + len(missing(root))
     if n:
         raise SystemExit(f'Dette non nulle : {n} ligne(s) (python tools/debt.py) — la session dédiée la solde avant la version publiée (SOG-0920).')
@@ -163,13 +179,21 @@ def append(root, genre, file, change, what, by=''):
     """Ajoute une ligne au registre (la crée avec son en-tête s'il n'existe pas) ; la valide d'abord."""
     if genre not in GENRES or change not in CHANGES:
         raise ValueError(f'genre {GENRES}, changement {CHANGES}')
-    what = norm(what) if genre == 'translation' else what.replace('|', '/').strip()
+    # un champ qui porte un « | » ou un caractère de contrôle décalerait les champs ou forgerait une ligne : refusé, jamais « réparé » en silence
+    file = str(file).replace('\\', '/')
+    if not FILE_OK.fullmatch(file):
+        raise ValueError(f'fichier « {file[:60]} » : [A-Za-z0-9._/-]+ seulement')
+    if by and not BY_OK.fullmatch(str(by)):
+        raise ValueError(f'par « {str(by)[:30]} » : SOG-nnnn (1 à 5 chiffres) ou vide')
+    what = norm(what) if genre == 'translation' else str(what).replace('|', '/').strip()
+    if CONTROL.search(what) or not what:
+        raise ValueError('quoi : vide, ou un caractère de contrôle (saut de ligne compris)')
     p = ledger_path(root)
     new = not os.path.isfile(p)
     with open(p, 'a', encoding='utf-8', newline='\n') as fh:
         if new:
             fh.write(HEADER)
-        fh.write(SEP.join([genre, file.replace('\\', '/'), change, what] + ([by] if by else [])) + '\n')
+        fh.write(SEP.join([genre, file, change, what] + ([by] if by else [])) + '\n')
 
 
 def settle(root, file, what=None):
@@ -187,8 +211,10 @@ def settle(root, file, what=None):
             gone += 1
             continue
         keep.append(line)
-    with open(p, 'w', encoding='utf-8', newline='\n') as fh:
+    part = p + '.part'
+    with open(part, 'w', encoding='utf-8', newline='\n') as fh:
         fh.write('\n'.join(keep))
+    os.replace(part, p)      # atomique : jamais un registre à moitié écrit
     return gone
 
 
@@ -212,8 +238,8 @@ def main(argv):
         print('\n'.join(bad) if bad else 'Registre de dette : en règle.')
         return 1 if bad else 0
     if '--release' in argv:
-        print(f'Dette : {state()}')
-        return 1 if (read() or missing()) else 0
+        print(f'Dette : {state()}' if registry_ok() else 'Registre de dette absent')
+        return 1 if (not registry_ok() or read() or missing()) else 0
     if '--add' in argv:
         a = argv[argv.index('--add') + 1:]
         if len(a) < 4:

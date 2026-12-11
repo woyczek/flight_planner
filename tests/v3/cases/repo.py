@@ -56,8 +56,8 @@ def translation_rows(path):
     """(line, entries) of every translation row of a source file whose entries are not four."""
     src = Path(path).read_text(encoding='utf-8')
     rows = []
-    for is_call, rx in ((False, re.compile(r'[:(=?]\s*\[\s*((?:' + STRING + r'\s*,?\s*)+)\]', re.S)),
-                        (True, re.compile(r'\bL\(\s*((?:' + STRING + r'\s*,?\s*)+)\)', re.S))):
+    for is_call, rx in ((False, re.compile(r'[:(=?]\s*\[\s*((?:' + STRING + r'\s*(?:,\s*)?)+)\]', re.S)),
+                        (True, re.compile(r'\bL\(\s*((?:' + STRING + r'\s*(?:,\s*)?)+)\)', re.S))):      # SOG-0920 (Sécurisation): `\s*,?\s*` blocked (26 strings without a comma behind an unclosed bracket took 11 s)
         for m in rx.finditer(src):
             if re.search(r'\bL4?\(\s*$', src[max(0, m.start() - 8):m.start() + 1]) and src[m.start()] == '(':
                 continue                           # the first list of L4([..], [..], [..], [..]): a list of steps per language
@@ -5677,7 +5677,7 @@ def i90(c):
     fr = "export const TX = { busy: ['Le poste est occupé : {n}'], four: ['Un texte', 'A text', 'Ein Text', 'Un texto'] };\n"
     line = 'translation | modules/demo/texts.js | new | Le poste est occupé : {n} | SOG-9999\n'
     with tempfile.TemporaryDirectory() as td:
-        root = _debt_tree(td, fr)
+        root = _debt_tree(td, fr, '# empty' + chr(10))
         found = debt.french_only(str(root))
         c.eq([(f, t) for f, n, t in found], [('modules/demo/texts.js', 'Le poste est occupé : {n}')], 'one text in French only is found, the row of four entries is not', what='french only')
         c.eq(len(debt.problems(str(root))), 1, 'WITHOUT its line, the text in French only is refused (red)', what='without a line')
@@ -5705,6 +5705,44 @@ def i90(c):
         c.eq(debt.problems(str(root)), [], 'and the text written by --add has its line', what='add')
         c.eq(debt.settle(str(root), 'docs/MANUEL_UTILISATEUR.md'), 1, '--settle removes the lines of a file (the dedicated session)', what='settle')
         c.eq(len(debt.read(str(root))), 2, 'the others stay', what='settle one')
+    # SOG-0920, Sécurisation: a field that would break the format is refused, a register that is absent is not a nil debt, the pattern of the rows does not block, the settle is atomic
+    with tempfile.TemporaryDirectory() as td:
+        root = _debt_tree(td, "export const TX = { four: ['Un texte', 'A text', 'Ein Text', 'Un texto'] };" + chr(10), '# empty' + chr(10))
+        for what, kw in (('a « | » in the file', dict(file='docs/a|b.md')), ('a line break in the file', dict(file='docs/a' + chr(10) + 'translation | x.js | new | forged')), ('a « | » in by', dict(by='SOG-1|x')),
+                         ('a line break in by', dict(by='SOG-1' + chr(10) + 'x')), ('a by that is not SOG-n', dict(by='me')), ('a line break in what', dict(what='a' + chr(10) + 'tutorial | b | new | c')),
+                         ('a control character in what', dict(what='a' + chr(7))), ('an empty what', dict(what=' '))):
+            args = dict(genre='documentation', file='docs/x.md', change='new', what='section 1', by='SOG-1')
+            args.update(kw)
+            refused = False
+            try:
+                debt.append(str(root), **args)
+            except ValueError:
+                refused = True
+            c.ok(refused, '', f'append refuses {what} (ValueError)')
+        c.eq(len(debt.read(str(root))), 0, 'and nothing was written', what='nothing written')
+        debt.append(str(root), 'documentation', 'docs/x.md', 'changed', 'section 1 | part 2', 'SOG-0920')
+        c.eq([(r['what'], r['by'], r['error']) for r in debt.read(str(root))], [('section 1 / part 2', 'SOG-0920', '')], 'a « | » in what is replaced by « / » (as for a translation)', what='pipe in what')
+        (Path(td) / 'docs' / 'debt.txt').write_text('# x' + chr(10) + 'documentation | docs/a|b.md | new | w' + chr(10) + 'documentation | docs/ok.md | new | w | me' + chr(10), encoding='utf-8')
+        c.eq([bool(r['error']) for r in debt.read(str(root))], [True, True], 'a line by hand with a bad file or a bad by is flagged malformed', what='hand lines')
+        c.eq(debt.settle(str(root), 'docs/ok.md'), 1, 'settle removes the lines of a file', what='settle')
+        c.eq(sorted(os.listdir(Path(td) / 'docs')), ['debt.txt'], 'atomically: no .part left behind', what='no part file')
+    for what, setup in (('absent', lambda d: None), ('replaced by a folder', lambda d: (d / 'docs' / 'debt.txt').mkdir())):
+        with tempfile.TemporaryDirectory() as td:
+            root = _debt_tree(td, "export const TX = { four: ['Un texte', 'A text', 'Ein Text', 'Un texto'] };" + chr(10))
+            setup(Path(td))
+            stopped = False
+            try:
+                debt.gate(str(root))
+            except SystemExit as e:
+                stopped = 'absent' in str(e)
+            c.ok(stopped, '', f'a register {what} stops the gate: « Registre de dette absent » (a deleted register would erase the debt without a word)')
+            c.ok(any('absent' in x for x in debt.problems(str(root))), '', f'and is a problem of the guard when {what}')
+    import time
+    for what, text in (('40 strings without a comma behind an unclosed bracket', "x = [" + " ".join(["'aaaa'"] * 40)), ('a string followed by a million blanks', "x = ['aaa'" + ' ' * 1000000),
+                       ('600 strings without a comma behind an unclosed bracket', "x = [" + " ".join(["'a b'"] * 600))):
+        t0 = time.time()
+        debt.ROW.findall(text)
+        c.ok(time.time() - t0 < 2, f'{time.time() - t0:.1f} s', f'the pattern of the rows ends at once on {what}')
     # the register of the repository: well formed, every text in French only has its line
     c.eq(debt.problems(str(c.root)), [], 'the register of the repository is in order: no malformed line, every text in French only has its line', what='repository register')
     p = subprocess.run([sys.executable, str(c.root / 'tools/debt.py')], capture_output=True, text=True, encoding='utf-8', cwd=str(c.root))
