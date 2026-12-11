@@ -142,3 +142,25 @@ Questions à l'ergonome :
 - **Q1.** La durée écrit-elle la ligne « Arrivée prévue » au déroulé (proposé), ou seulement le temps estimé de la mission ?
 - **Q2.** Les équipes sont-elles nommées « Équipe A », « Équipe B » (proposé), ou laissées sans nom ? Une équipe sans aucun champ est retirée à l'enregistrement.
 - **Q3.** Une fois posé ou passé, le squelette ne revient plus dans la séance (proposé) : d'accord ?
+
+# Maquette : la carte de la mission dès le tirage, à côté du brief (SOG-0457)
+
+Captures sur l'écran RÉEL : la mission X-001A du banc, inventée, est tirée au sort, puis le bloc en lecture seule
+(`modules/missions/mission_map.js`, `readMap`, SOG-0456) est posé là où le placent les critères de l'ergonome du 18/11. Le module
+n'est pas changé : la sonde ajoute l'emplacement.
+- `brief_carte_tirage_1280.png` : à partir de 980 px, le brief à gauche ; à droite, « Théâtre » (la carte), puis le Détail dessous.
+- `brief_carte_tirage_390.png` et `brief_carte_tirage_390_theatre.png` : au téléphone, le brief d'abord, puis la section
+  « Théâtre » après le résumé ; la rangée « Préparer ce vol… » reste collée en bas.
+
+## En cinq lignes
+1. Même carte que l'atelier, en lecture seule : on la déplace et on change son échelle, rien ne s'y choisit ; seul ce que
+   `pilotView` permet est dessiné (rien d'un tiroir fermé).
+2. Le fond et la couche de départ sont ceux de l'auteur (`mission_map`) ; « Rapide », « Relief », « Espaces » et « Recentrer »
+   valent pour la séance.
+3. Même placement depuis le tirage, le Registre (« Brief ») et une mission affectée ; une mission sans lieu situé n'a pas de
+   rubrique « Théâtre ».
+4. Mot d'écran : « Théâtre », déjà écrit en quatre langues dans le module (`regSheetTheatre`) ; aucun mot neuf.
+5. « Ouvrir dans la Carte » reste la porte vers la carte complète ; ce lot ne l'ajoute pas à la fiche.
+
+## Question ouverte
+Au téléphone, la carte a 300 px de haut, la hauteur du bloc : faut-il 200 px pour garder les équipes plus près du résumé ?
