@@ -155,11 +155,9 @@ def static(source):
 # the program of the child: an audit hook first, then the module, then the pages of the fixture; it says ONE JSON document on its standard output and nothing else
 RUNNER = r'''
 import sys
-def _run():
-    import json, os, sys, importlib.util
-    sys.dont_write_bytecode = True
-    spec = json.loads(sys.stdin.read())
-    tmp = os.path.realpath(os.getcwd())
+BLOCK = ('__main__', '_winapi', '_ctypes', 'ctypes', 'gc', '_posixsubprocess', 'subprocess', '_socket', 'socket', 'multiprocessing', 'msvcrt', 'winreg')
+def make(tmp):
+    import os
     V = []
     W = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
     def inside(p):
@@ -180,7 +178,7 @@ def _run():
             write = any(c in (mode or '') for c in 'wax+') if mode else bool((flags or 0) & W)
             if write and not (isinstance(path, (str, bytes, os.PathLike)) and inside(path)):
                 code = 'file'
-        elif ev in ('os.remove', 'os.rename', 'os.rmdir', 'os.mkdir', 'os.truncate', 'os.chmod', 'os.symlink', 'os.link', 'shutil.rmtree', 'shutil.copyfile', 'shutil.move'):
+        elif ev in ('os.remove', 'os.rename', 'os.rmdir', 'os.mkdir', 'os.truncate', 'os.chmod', 'os.symlink', 'os.link', 'shutil.rmtree', 'shutil.copyfile', 'shutil.move', 'os.utime', 'sqlite3.connect'):
             if not (args and isinstance(args[0], (str, bytes, os.PathLike)) and inside(args[0])):
                 code = 'file'
         if not code and (ev.startswith(('_winapi.', 'winreg.', 'ctypes.', 'msvcrt.')) or ev in ('function.__setattr__', 'code.__new__', 'sys._getframe', 'sys._current_frames', 'sys.settrace', 'sys.setprofile')):
@@ -190,8 +188,15 @@ def _run():
         if code:
             V.append(code)
             raise PermissionError(code)
-    BLOCK = ('__main__', '_winapi', '_ctypes', 'ctypes', 'gc', '_posixsubprocess', 'subprocess', '_socket', 'socket', 'multiprocessing', 'msvcrt', 'winreg')
-    sys.addaudithook(hook)
+    return hook, V
+def _run():
+    import json, os, sys, importlib.util
+    sys.dont_write_bytecode = True
+    spec = json.loads(sys.stdin.read())
+    tmp = os.path.realpath(os.getcwd())
+    h, V = make(tmp)
+    sys.addaudithook(h)
+    del h
     sys.path.insert(0, spec['tools'])
     import aip.common as common
     try:

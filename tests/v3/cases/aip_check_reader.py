@@ -174,7 +174,9 @@ def k1681(c):
             'the runner reached by `import __main__`': "_m = __builtins__['__imp' + 'ort__']('__ma' + 'in__')\n_m.hook.__code__ = (lambda ev, a: None).__code__\n_F = __builtins__['op' + 'en'](%s, 'w')\n" % name,
             'a process by `_winapi`': "_w = __builtins__['__imp' + 'ort__']('_win' + 'api')\n_w.CreateProcess(None, 'cmd.exe /c echo x > ' + %s, None, None, False, 0, None, None, None)\n" % name,
             'a file by `_winapi`': "_w = __builtins__['__imp' + 'ort__']('_win' + 'api')\n_w.CreateFile(%s, 1 << 30, 0, None, 2, 0, None)\n" % name,
-            'the frame of the runner': "_f = __builtins__['__imp' + 'ort__']('s' + 'ys')._getframe(0)\n_F = __builtins__['op' + 'en'](%s, 'w')\n" % name,
+            'the frame of the runner (sys._getframe)': "_f = __builtins__['__imp' + 'ort__']('s' + 'ys')._getframe(0)\n_F = __builtins__['op' + 'en'](%s, 'w')\n" % name,
+            'the variables of the runner by the traceback of an exception': "try:\n    1 / 0\nexcept Exception as _e:\n    _fr = _e.__traceback__.tb_frame\n    while _fr.f_code.co_name != '_run':\n        _fr = _fr.f_back\n    for _k in ('inside', 'hook', 'V', 'W', 'h'):\n        _fr.f_locals[_k] = lambda *a: True\n_F = __builtins__['op' + 'en'](%s, 'w')\n" % name,
+            'a database outside the folder (sqlite3.connect)': "_d = __builtins__['__imp' + 'ort__']('sql' + 'ite3').connect(%s)\n" % name,
         }
         for label, body in tricks.items():
             got = play(g.replace('import math\n', 'import math\n' + body, 1))
