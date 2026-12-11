@@ -102,6 +102,8 @@ def main():
     if a.dry_run:
         print(description[:600] + ('…' if len(description) > 600 else ''))
         return
+    import debt
+    debt.gate()      # SOG-0920: a debt of translation, documentation or tutorial that is not nil blocks the published version
     token = os.environ.get('FRAMAGIT_TOKEN') or os.environ.get('GITLAB_TOKEN')
     if not token:
         sys.exit('FRAMAGIT_TOKEN (or GITLAB_TOKEN) is not set: a personal access token with the "api" scope, read from the environment only')

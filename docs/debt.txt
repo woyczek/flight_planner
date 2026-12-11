@@ -1,0 +1,186 @@
+# Debt register (SOG-0920): one line per change written in French only, in the commit that changes it.
+# genre | file | change | what | by          genre: translation, documentation, tutorial · change: new, changed, removed
+# Settled by the dedicated session, compulsorily before each published version (tools/debt.py --release). Merged by union (.gitattributes).
+translation | frame/app.js | new | L’écran « {m} » n’a pas pu être chargé : un de ses fichiers | SOG-0680
+translation | frame/app.js | new | Recharger la page | SOG-0680
+translation | frame/help/signaler.js | new | Ajout du commentaire | SOG-0680
+translation | frame/help/signaler.js | new | {n} signalement(s) non envoyé(s) depuis le {date} | SOG-0680
+translation | frame/lib/busy.js | new | , depuis {t} | SOG-0680
+translation | frame/lib/busy.js | new | En attente : {label} | SOG-0680
+translation | frame/lib/busy.js | new | Le poste est occupé : {op}{since}. Votre demande partira dès | SOG-0680
+translation | frame/lib/busy.js | new | Le poste est occupé par une autre opération{since}. Votre de | SOG-0680
+translation | frame/lib/busy.js | new | depuis {t} | SOG-0680
+translation | modules/data/texts.js | new | (périmée). | SOG-0680
+translation | modules/data/texts.js | new | (périmées). | SOG-0680
+translation | modules/data/texts.js | new | Arrêter maintenant : les cartes déjà lues sont gardées ; « R | SOG-0680
+translation | modules/data/texts.js | new | Base du cycle {c} absente : {n} point(s) en route non placé( | SOG-0680
+translation | modules/data/texts.js | new | Cartes du poste : pas encore lues. La première lecture est l | SOG-0680
+translation | modules/data/texts.js | new | Cartes du poste : pas encore téléchargées. | SOG-0680
+translation | modules/data/texts.js | new | Cartes du poste : {n} carte(s) lue(s), {k}, cycle {c}{e} | SOG-0680
+translation | modules/data/texts.js | new | Cartes du poste : {n} carte(s) à relire, le lecteur a changé | SOG-0680
+translation | modules/data/texts.js | new | Cartes du poste : {r} lue(s) sur {n}, lecture arrêtée. | SOG-0680
+translation | modules/data/texts.js | new | Cartes du poste : {r} lue(s) sur {n}, {m} à lire. | SOG-0680
+translation | modules/data/texts.js | new | Ce PDF n’est pas la partie ENR 3.2. Déposez « EB_ENR_3_2_en. | SOG-0680
+translation | modules/data/texts.js | new | La Carte ne les affiche pas encore. | SOG-0680
+translation | modules/data/texts.js | new | L’index des procédures du cycle {c} était illisible : il est | SOG-0680
+translation | modules/data/texts.js | new | Ouvrir l’ENR 3.2 de la Belgique (PDF) | SOG-0680
+translation | modules/data/texts.js | new | Un zip n’est pas lu : sortez-en « EB_ENR_3_2_en.pdf ». | SOG-0680
+translation | modules/data/texts.js | new | dont aucune calée | SOG-0680
+translation | modules/data/texts.js | new | dont {k} calée(s) | SOG-0680
+translation | modules/data/texts.js | new | {s} · cartes pas encore lues | SOG-0680
+translation | modules/data/texts.js | new | {s} · cartes à relire | SOG-0680
+translation | modules/fuel/altn_nolen.js | new | Pas de fiche pour {type} : dégagements proposés sans vérifie | SOG-0680
+translation | modules/fuel/altn_wx.js | new | Détail | SOG-0680
+translation | modules/fuel/altn_wx.js | new | Impossible : {r}. | SOG-0680
+translation | modules/fuel/altn_wx.js | new | Météo prévue : {c}. | SOG-0680
+translation | modules/fuel/altn_wx.js | new | Non jugé : {r}. | SOG-0680
+translation | modules/fuel/altn_wx.js | new | Non jugé. | SOG-0680
+translation | modules/fuel/altn_wx.js | new | Possible avec réserve : {r}. | SOG-0680
+translation | modules/fuel/altn_wx.js | new | Possible avec réserves : {r}. | SOG-0680
+translation | modules/fuel/altn_wx.js | new | TAF indisponible sur cet appareil | SOG-0680
+translation | modules/fuel/altn_wx.js | new | la durée du vol est inconnue | SOG-0680
+translation | modules/fuel/altn_wx.js | new | le TAF ne donne pas de catégorie à l’heure d’arrivée | SOG-0680
+translation | modules/fuel/altn_wx.js | new | l’arrivée ({at}) est hors de la validité du TAF | SOG-0680
+translation | modules/fuel/altn_wx.js | new | météo prévue IFR | SOG-0680
+translation | modules/fuel/altn_wx.js | new | météo prévue LIFR | SOG-0680
+translation | modules/fuel/altn_wx.js | new | pas de TAF | SOG-0680
+translation | modules/fuel/altn_wx.js | new | pas de piste en dur | SOG-0680
+translation | modules/fuel/altn_wx.js | new | piste trop courte | SOG-0680
+translation | modules/fuel/altn_wx.js | new | trop loin de l’arrivée | SOG-0680
+translation | modules/fuel/altn_wx.js | new | trop près de l’arrivée | SOG-0680
+translation | modules/fuel/auto_limits.js | new | Relief de la route (MORA {m} ft) au-dessus du plafond (FL{c} | SOG-0680
+translation | modules/fuel/copy_said.js | new | Route copiée sans contrôle : {cause}. | SOG-0680
+translation | modules/fuel/copy_said.js | new | Route copiée. Contrôle : aucun écart détecté. | SOG-0680
+translation | modules/fuel/copy_said.js | new | Route copiée. Contrôle incomplet faute de données : à vérifi | SOG-0680
+translation | modules/fuel/copy_said.js | new | Route copiée. Le contrôle y trouve {n} écart(s) : voir sous | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Déposer sur IVAO ↗ | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Hors connexion : la page d’IVAO ne peut pas s’ouvrir. | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Le reste du plan le sera. | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Ne sera pas prérempli sur IVAO : {l}. | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Nouvel onglet : connexion IVAO requise, plan de vol prérempl | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Plan de vol ouvert sur IVAO : à vérifier avant de déposer. | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Plan de vol ouvert sur IVAO sans contrôle : {cause}. | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Plan de vol ouvert sur IVAO, incomplet : à compléter sur la | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Plan de vol ouvert sur IVAO. | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Plan de vol ouvert sur IVAO. Contrôle : aucun écart détecté. | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Plan de vol ouvert sur IVAO. Contrôle incomplet faute de don | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Plan de vol ouvert sur IVAO. Le contrôle y trouve {n} écart( | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | Prérempli tel quel, à vérifier sur la page d’IVAO : {l}. | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | arrivée | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | durée (pas de devis) | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | durée estimée | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | durée et vitesse de croisière (pas de devis) | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | dégagement | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | départ | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | niveau de croisière | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | route (périmée) | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | route (trop longue pour l’adresse) | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | route et durée (pas encore de route) | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | route, durée et vitesse de croisière (pas encore de route) | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | type OACI de l’aéronef | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | vitesse de croisière | SOG-0680
+translation | modules/fuel/fpl_ivao.js | new | {n} (forme refusée) | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Copier et ouvrir VATSIM ↗ | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Copié tel quel, à vérifier sur la page de VATSIM : {l}. | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Hors connexion : la page de VATSIM ne peut pas s’ouvrir. | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Le plan ne peut pas être copié pour VATSIM : {l}. À corriger | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Pas encore de plan de vol : choisissez une route à l’étape { | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Plan de vol copié, page de VATSIM ouverte, sans contrôle : { | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Plan de vol copié, page de VATSIM ouverte. | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Plan de vol copié, page de VATSIM ouverte. Contrôle : aucun | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Plan de vol copié, page de VATSIM ouverte. Contrôle incomple | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Plan de vol copié, page de VATSIM ouverte. Le contrôle y tro | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Pour déposer le plan sur IVAO ou VATSIM, renseignez votre id | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | Réglages › Identité | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | VATSIM n’a pas de préremplissage officiel : le plan est copi | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | aux étapes {a} et {b} | SOG-0680
+translation | modules/fuel/fpl_vatsim.js | new | à l’étape {a} | SOG-0680
+translation | modules/fuel/module.js | new | Carburant au bloc ({b}) au-dessus du carburant utilisable de | SOG-0680
+translation | modules/fuel/module.js | new | Compléter la fiche | SOG-0680
+translation | modules/fuel/module.js | new | Longueur de piste minimale absente de la fiche {type} : déga | SOG-0680
+translation | modules/fuel/procedures_texts.js | new | La base n’a pas encore répondu pour {icao}. Réessayez dans u | SOG-0680
+translation | modules/fuel/procedures_texts.js | new | {icao} n’est pas dans la base : aucune procédure à lire. | SOG-0680
+translation | modules/fuel/route_bounds.js | new | Niveau hors de FL010 à FL660. | SOG-0680
+translation | modules/fuel/route_bounds.js | new | Ouvrir la fiche | SOG-0680
+translation | modules/fuel/route_bounds.js | new | Taux de descente | SOG-0680
+translation | modules/fuel/route_bounds.js | new | Taux de montée | SOG-0680
+translation | modules/fuel/route_bounds.js | new | Vitesse de croisière | SOG-0680
+translation | modules/fuel/route_bounds.js | new | Vitesse terminale | SOG-0680
+translation | modules/fuel/route_bounds.js | new | Vitesse terminale du type {t} d’après Eurocontrol ({v} {u}) | SOG-0680
+translation | modules/fuel/route_bounds.js | new | {g} au FL{n} d’après la fiche ({v} {u}) hors de ce que le ca | SOG-0680
+translation | modules/fuel/route_bounds.js | new | {g} de la fiche ({v} {u}) hors de ce que le calcul de route | SOG-0680
+translation | modules/fuel/route_limits.js | new | Sens des voies | SOG-0680
+translation | modules/fuel/route_limits.js | new | inconnu : {l} ; une voie peut y être prise à contresens | SOG-0680
+translation | modules/fuel/route_limits.js | new | repris d’X-Plane : {l} | SOG-0680
+translation | modules/fuel/route_limits.js | new | vérifié : {l} | SOG-0680
+translation | modules/fuel/route_lines.js | new | Non appliqué au devis : la durée des arrêts écrits dans la r | SOG-0680
+translation | modules/fuel/route_lines.js | new | Non appliqué au devis : la montée en croisière écrite dans l | SOG-0680
+translation | modules/fuel/route_lines.js | new | Non appliqué au devis : les montées en croisière écrites dan | SOG-0680
+translation | modules/fuel/route_lines.js | new | Non appliqué au devis : les vitesses et la montée en croisiè | SOG-0680
+translation | modules/fuel/route_lines.js | new | Non appliqué au devis : les vitesses et les montées en crois | SOG-0680
+translation | modules/fuel/route_lines.js | new | Route à examiner : {a} → {b}, {nm} NM d’un point au suivant. | SOG-0680
+translation | modules/fuel/route_reasons.js | new | cycle {n} | SOG-0680
+translation | modules/fuel/route_reasons.js | new | du {d} | SOG-0680
+translation | modules/fuel/route_reasons.js | new | {zones} : données périmées. Route calculée sur ces données. | SOG-0680
+translation | modules/fuel/route_reasons.js | new | {zones} : données périmées. Route calculée sur ces données. | SOG-0680
+translation | modules/fuel/route_reasons.js | new | {zone} ({cycle}) | SOG-0680
+translation | modules/fuel/route_reasons.js | new | {zone} : données périmées ({cycle}). Route calculée sur ces | SOG-0680
+translation | modules/fuel/route_refused.js | new | Calcul de la route | SOG-0680
+translation | modules/fuel/route_refused.js | new | Contrôle de la route | SOG-0680
+translation | modules/fuel/route_refused.js | new | Le calcul de route a refusé la demande : une valeur du vol o | SOG-0680
+translation | modules/fuel/route_refused.js | new | Relecture des routes NAT | SOG-0680
+translation | modules/fuel/simbrief_fetch.js | new | SimBrief a refusé la demande (HTTP {code}) : {s}. | SOG-0680
+translation | modules/fuel/simbrief_fetch.js | new | SimBrief a répondu par une erreur (HTTP {code}). | SOG-0680
+translation | modules/fuel/simbrief_fetch.js | new | SimBrief ne connaît pas l’utilisateur {id} : vérifiez votre | SOG-0680
+translation | modules/fuel/simbrief_fetch.js | new | SimBrief n’a aucun plan pour l’utilisateur {id} : générez un | SOG-0680
+translation | modules/maps/texts.js | new | Cartes périmées : cycle du {c}. | SOG-0680
+translation | modules/maps/texts.js | new | Cartes périmées. | SOG-0680
+translation | modules/maps/texts.js | new | Dégagement proposé : non jugé | SOG-0680
+translation | modules/maps/texts.js | new | Les cartes se superposent seulement sur le poste du lanceur. | SOG-0680
+translation | modules/maps/texts.js | new | Non jugé | SOG-0680
+translation | modules/maps/texts.js | new | Pas de lanceur sur cet appareil : rien à superposer. | SOG-0680
+translation | modules/maps/texts.js | new | Plafond : {n} | SOG-0680
+translation | modules/maps/texts.js | new | Touchez une procédure, sur la carte ou dans la liste : elle | SOG-0680
+translation | modules/maps/texts.js | new | Tour de piste non lu : fichier d’extraction pas encore dépos | SOG-0680
+translation | modules/maps/texts.js | new | Tour de piste non lu : la lecture du fichier d’extraction a | SOG-0680
+translation | modules/maps/texts.js | new | Tour de piste non lu : le fichier d’extraction déposé a été | SOG-0680
+translation | modules/maps/texts.js | new | Tour de piste non lu : pas de lanceur sur cet appareil. Cons | SOG-0680
+translation | modules/maps/texts.js | new | Tour de piste périmé : la VAC a changé, extraction à refaire | SOG-0680
+translation | modules/maps/texts.js | new | celle de {p} | SOG-0680
+translation | modules/maps/texts.js | new | cycle du {c} | SOG-0680
+translation | modules/maps/texts.js | new | périmées | SOG-0680
+translation | modules/maps/texts.js | new | {p} ne dessert pas la piste {r} : choix retiré. | SOG-0680
+translation | modules/missions/assign_view.js | new | Équipe | SOG-0680
+translation | modules/missions/editor_drawers.js | new | ${n + 1}.kind | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | 1 événement en dépend : il sera caché avec lui. | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | Annoncé au brief | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | Aucun événement : « ＋ Événement » en ajoute un. | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | Caché jusqu'à un stimulus | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | Créer les événements des rendez-vous | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | La suite de route de ce tiroir ne sera pas gardée. | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | Le briefing de ce tiroir ne sera pas gardé. | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | Le briefing et la suite de route de ce tiroir ne seront pas | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | Rendez-vous au point {name} | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | Un événement est prévu au brief et se constate sur son lieu. | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | heure à donner | SOG-0680
+translation | modules/missions/editor_flow_texts.js | new | {n} événements en dépendent : ils seront cachés avec lui. | SOG-0680
+translation | modules/missions/editor_texts.js | new | Garder cet ordre | SOG-0680
+translation | modules/missions/editor_texts.js | new | Ordre déduit des lieux : vérifiez-le. | SOG-0680
+translation | modules/missions/editor_texts.js | new | Ordre lu dans le profil vertical. | SOG-0680
+translation | modules/missions/editor_texts.js | new | {n} rendez-vous sans heure prévue | SOG-0680
+translation | modules/missions/planned.js | new | Prévu | SOG-0680
+translation | modules/missions/planned.js | new | dans la tolérance | SOG-0680
+translation | modules/missions/planned.js | new | dans {n} min | SOG-0680
+translation | modules/missions/planned.js | new | en retard de {m} min | SOG-0680
+translation | modules/missions/planned.js | new | heure imposée | SOG-0680
+translation | modules/missions/planned.js | new | hors tolérance | SOG-0680
+translation | modules/missions/planned.js | new | sur site dans {n} min | SOG-0680
+translation | modules/missions/planned.js | new | tenu à {t} | SOG-0680
+translation | modules/missions/planned.js | new | {k} min après {r} tenu | SOG-0680
+translation | modules/missions/planned.js | new | {n} autre(s) | SOG-0680
+translation | modules/missions/planned.js | new | {n} min d'avance | SOG-0680
+translation | modules/missions/planned.js | new | {n} min de retard | SOG-0680
+translation | modules/missions/planned.js | new | Événement sans titre | SOG-0680
+documentation | docs/MANUEL_UTILISATEUR.md | changed | en, de, es: retranslate from the French changes since the last translation (python tools/doc_traductions.py) | SOG-0680
+documentation | docs/MANUEL_PLANIFICATEUR.md | changed | en, de, es: retranslate from the French changes since the last translation (python tools/doc_traductions.py) | SOG-0680
+documentation | docs/MANUEL_ADMINISTRATEUR.md | changed | en, de, es: retranslate from the French changes since the last translation (python tools/doc_traductions.py) | SOG-0680

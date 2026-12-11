@@ -5654,3 +5654,116 @@ def i88(c):
             if word.search(line) and (bad_always.search(line) or not any(k.search(line) for k in keep)):
                 bad.append(f'{rel}:{n}: {line.strip()[:110]}')
     c.eq(bad, [], 'no « appareil » for an aircraft in the French texts of frame/ and modules/ (code and manuals)', what='lines that still say « appareil »')
+
+
+# ----------------------------------------------------------------------------------------------------------------------- SOG-0920: the register of debt
+def _debt_tree(td, texts_js, ledger=None):
+    """A tree of invented files: one screen file with its texts, an optional ledger."""
+    root = Path(td)
+    (root / 'modules' / 'demo').mkdir(parents=True)
+    (root / 'docs').mkdir()
+    (root / 'modules' / 'demo' / 'texts.js').write_text(texts_js, encoding='utf-8')
+    if ledger is not None:
+        (root / 'docs' / 'debt.txt').write_text(ledger, encoding='utf-8')
+    return root
+
+
+@case('I90', 'Register of debt (SOG-0920): a text written in French only passes WITH its line in docs/debt.txt and fails WITHOUT it; a row of four entries needs no line; a line of an unknown genre or change, or one that no longer names the text (the text was changed), fails; the register of the repository is in order',
+      'I', static=True, rule='the user, 12 Dec 2026: « on ne traduit plus en permanence pour défaire le commit d\'après ; on enregistre la dette de trad, de doc et de tutoriels, soldée par une session dédiée, obligatoirement avant chaque release ». Red before: no register, a French-only text was unseen')
+def i90(c):
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    import debt
+    fr = "export const TX = { busy: ['Le poste est occupé : {n}'], four: ['Un texte', 'A text', 'Ein Text', 'Un texto'] };\n"
+    line = 'translation | modules/demo/texts.js | new | Le poste est occupé : {n} | SOG-9999\n'
+    with tempfile.TemporaryDirectory() as td:
+        root = _debt_tree(td, fr)
+        found = debt.french_only(str(root))
+        c.eq([(f, t) for f, n, t in found], [('modules/demo/texts.js', 'Le poste est occupé : {n}')], 'one text in French only is found, the row of four entries is not', what='french only')
+        c.eq(len(debt.problems(str(root))), 1, 'WITHOUT its line, the text in French only is refused (red)', what='without a line')
+        c.eq(debt.state(str(root)), '1 ligne(s)', 'and the debt is counted: a text with no line counts as one', what='state without a line')
+    with tempfile.TemporaryDirectory() as td:
+        root = _debt_tree(td, fr, '# comment\n\n' + line)
+        c.eq(debt.problems(str(root)), [], 'WITH its line (any change: new, changed), the same text passes (green)', what='with a line')
+        c.eq(debt.state(str(root)), '1 ligne(s)', 'the debt is not nil for that: the register holds one line', what='state with a line')
+        c.ok(debt.has(str(root), 'modules/demo/texts.js', 'Le poste est occupé : {n}'), '', 'debt.has() tells a guard that the text has its line (the guards of four languages accept « French + line »)')
+        c.ok(not debt.has(str(root), 'modules/demo/texts.js', 'Un autre texte'), '', 'and not for another text')
+    with tempfile.TemporaryDirectory() as td:
+        root = _debt_tree(td, fr.replace('Le poste est occupé', 'Le lanceur est pris'), line)
+        c.eq(len(debt.problems(str(root))), 1, 'a text changed after its line was written is refused again: the line names the old text (a new line says « changed »)', what='text changed')
+    with tempfile.TemporaryDirectory() as td:
+        root = _debt_tree(td, fr, line.replace('translation', 'translate') + 'translation | modules/demo/texts.js | maybe | Le poste est occupé : {n}\n')
+        bad = debt.problems(str(root))
+        c.ok(len(bad) >= 2 and any('genre' in b for b in bad) and any('changement' in b for b in bad), f'{bad}', 'an unknown genre and an unknown change are named, per line')
+    with tempfile.TemporaryDirectory() as td:
+        root = _debt_tree(td, fr)
+        debt.append(str(root), 'translation', 'modules/demo/texts.js', 'new', 'Le poste est occupé : {n}', 'SOG-9999')
+        debt.append(str(root), 'documentation', 'docs/MANUEL_UTILISATEUR.md', 'changed', 'section 4', '')
+        debt.append(str(root), 'tutorial', 'docs/tutorial/fuel.md', 'removed', 'step 3')
+        rows = debt.read(str(root))
+        c.eq([(r['genre'], r['change'], r['error']) for r in rows], [('translation', 'new', ''), ('documentation', 'changed', ''), ('tutorial', 'removed', '')], '--add writes the three genres, valid', what='three genres')
+        c.eq(debt.problems(str(root)), [], 'and the text written by --add has its line', what='add')
+        c.eq(debt.settle(str(root), 'docs/MANUEL_UTILISATEUR.md'), 1, '--settle removes the lines of a file (the dedicated session)', what='settle')
+        c.eq(len(debt.read(str(root))), 2, 'the others stay', what='settle one')
+    # the register of the repository: well formed, every text in French only has its line
+    c.eq(debt.problems(str(c.root)), [], 'the register of the repository is in order: no malformed line, every text in French only has its line', what='repository register')
+    p = subprocess.run([sys.executable, str(c.root / 'tools/debt.py')], capture_output=True, text=True, encoding='utf-8', cwd=str(c.root))
+    c.ok(p.returncode == 0 and re.search(r'Dette : (nulle|\d+ ligne\(s\))\s*$', p.stdout) is not None, f'{p.stdout[-120:]!r}', 'the tool lists the debt and ends on « Dette : nulle » or « Dette : n ligne(s) »')
+
+
+@case('I91', 'Debt and release (SOG-0920): a debt that is not nil blocks the published version — `debt.py --release` exits 1 with one line and 0 when nil, publish_dist.py and framagit_release.py stop on it, the commit that changes the version of config/repository_tree is refused while the debt is not nil, and two sessions adding lines at once both keep them (merge=union)',
+      'I', static=True, rule='the user, 12 Dec 2026: the debt is settled by a dedicated session, compulsorily before each release. Red before: nothing stopped a release with a debt')
+def i91(c):
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    import debt
+    with tempfile.TemporaryDirectory() as td:
+        root = _debt_tree(td, "export const TX = { four: ['Un texte', 'A text', 'Ein Text', 'Un texto'] };\n", '# empty\n')
+        c.eq(debt.state(str(root)), 'nulle', 'no line and no text in French only: the debt is « nulle »', what='nil')
+        debt.gate(str(root))      # nil: no stop
+        debt.append(str(root), 'tutorial', 'docs/tutorial/fuel.md', 'new', 'step 3')
+        stopped = False
+        try:
+            debt.gate(str(root))
+        except SystemExit as e:
+            stopped = 'Dette non nulle' in str(e)
+        c.ok(stopped, '', 'with one line, the gate of the release tools stops (SystemExit « Dette non nulle »)')
+        # the tool: exit code 1 with a line, 0 without
+        (root / 'tools').mkdir()      # the tool finds its repository from its own place (tools/..)
+        shutil.copy(c.root / 'tools/debt.py', root / 'tools' / 'debt.py')
+        run = lambda *a: subprocess.run([sys.executable, str(root / 'tools' / 'debt.py'), *a], capture_output=True, text=True, encoding='utf-8', cwd=str(root))
+        c.eq(run('--release').returncode, 1, '`debt.py --release` exits 1 while the debt is not nil', what='release exit with a line')
+        debt.settle(str(root), 'docs/tutorial/fuel.md')
+        c.eq(run('--release').returncode, 0, 'and 0 once the lines are settled', what='release exit nil')
+    # the release tools call the gate before they publish anything
+    for name, before in (('tools/publish_dist.py', "refs/tags/{tag}"), ('tools/framagit_release.py', "os.environ.get('FRAMAGIT_TOKEN')")):
+        src = (c.root / name).read_text(encoding='utf-8')
+        i, j = src.find('debt.gate()'), src.find(before)
+        c.ok(0 < i < j, f'{name}: gate at {i}, {before} at {j}', f'{name} calls debt.gate() before it tags, archives or sends anything')
+    # the commit of the version: the version of config/repository_tree changes while the debt is not nil → refused
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / 'config').mkdir()
+        (root / 'docs').mkdir()
+
+        def git(*a):
+            return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', *a], cwd=str(root), capture_output=True, text=True, encoding='utf-8')
+        git('init', '-q')
+        tree = lambda v: 'x = { release:{date:"2026-01-01",version:"%s",id:"X"} }\n' % v
+        (root / 'config' / 'repository_tree').write_text(tree('6.0.0-alpha.5'), encoding='utf-8')
+        git('add', '.')
+        git('commit', '-q', '-m', 'one')
+        (root / 'docs' / 'x.md').write_text('x', encoding='utf-8')
+        git('add', '.')
+        git('commit', '-q', '-m', 'two')
+        c.ok(not debt.bumped(str(root)), '', 'a commit that does not change the version is not a release commit')
+        (root / 'config' / 'repository_tree').write_text(tree('6.0.0'), encoding='utf-8')
+        git('add', '.')
+        git('commit', '-q', '-m', 'three')
+        c.eq(debt.release_version(str(root), 'HEAD'), '6.0.0', 'the version of the head is read from config/repository_tree (release block)', what='head version')
+        c.ok(debt.bumped(str(root)), '', 'a commit that changes it is the release commit')
+    # on the repository itself: if the head is the release commit, the debt is nil
+    if debt.bumped(str(c.root)):
+        c.eq(debt.state(str(c.root)), 'nulle', 'the head changes the published version: the debt must be nil (the dedicated session settles it first)', what='release commit')
+    attrs = (c.root / '.gitattributes').read_text(encoding='utf-8')
+    c.ok(re.search(r'^docs/debt\.txt\s+merge=union\s*$', attrs, re.M) is not None, '', 'docs/debt.txt is merged by union: two sessions adding a line at the end both keep it, no conflict')

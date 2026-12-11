@@ -39,3 +39,6 @@ apps/cpco/jspdf.umd.min.js -text
 *.js merge=vstamp
 *.css merge=vstamp
 config/repository_tree merge=vstamp
+
+# Debt register: one line per change, two sessions adding lines at once must both keep theirs
+docs/debt.txt merge=union
