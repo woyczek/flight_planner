@@ -42,7 +42,9 @@ import * as MC from '../../frame/lib/mission_categories.js'; // les catégories 
 import {
   familyLetters,
   familyParts,
-  familyText
+  familyText,
+  missionIdOf,
+  parseCrId
 } from '../report/vocab.js'; // une famille : son sigle d'abord, puis son nom long (SOG-0179, une seule source avec le compte rendu)
 
 export {
@@ -1257,6 +1259,14 @@ function scopeHtml(s) {
   return `<label class="f-field"><span class="f-sr">${esc(s.tt(TX.scope))}</span><select data-k="scope" aria-label="${esc(s.tt(TX.scope))}">${opts.map(([v, l]) => `<option value="${v}"${(s.scope || 'mine') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
 }
 
+/** La mission d'un compte rendu : son numéro (metadata.missionId, « CRX-003B-1 », report/vocab.js crId) la donne, sinon
+ *  metadata.missionNumber ; un ancien enregistrement qui portait la mission elle-même (missionId ou mission) est encore lu. '' sinon
+ *  (un CR sans mission). Le fichier vient de cr/reports/ : seul un identifiant au format de mission sort d'ici. */
+function crMission(m) {
+  const md = m?.metadata || {};
+  return parseCrId(md.missionId)?.mission || missionIdOf(md.missionNumber) || missionIdOf(md.missionId) || missionIdOf(m?.mission) || '';
+}
+
 /** Les missions que ce pilote a volées : les comptes rendus (cr/reports/) qui nomment une mission, les miens ou sans auteur ; la date
  *  gardée est celle du DERNIER de ces CR (SOG-0897 : jamais celle du premier fichier lu, l'ordre de la liste ne dit rien du vol). */
 async function flownOf(s) {
@@ -1264,7 +1274,7 @@ async function flownOf(s) {
     me = String(s.ctx.identity?.trigram || '').toUpperCase();
   for (const p of ((await Promise.resolve(s.ctx.data.list('cr/reports/')).catch(() => null)) || []).filter(x => x.endsWith('.json'))) {
     const m = await Promise.resolve(s.ctx.data.get(p)).catch(() => null),
-      id = String(m?.metadata?.missionId || m?.mission || '').trim(),
+      id = crMission(m),
       by = String(m?.by || m?.metadata?.reportedBy || '').toUpperCase();
     if (!id || me && by && by !== me) continue;
     const d = String(m?.metadata?.date || '').slice(0, 10),
