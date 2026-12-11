@@ -134,7 +134,10 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
 - **Mine**: « Mes notes » (one line, 500 signs) and the drop (« Abandonner cette mission », a day; « Reprendre » takes it back) live
   in my personal space, `pilot/<TRI>/suivi/<ID>.json` `{ schema: 1, mission, notes, abandonedAt, updated_at }`, never in a file of
   the missions the others read; saved as typed (a pause) and said « Enregistré · 12 h 10 »; without a trigram nothing is offered and
-  the Suivi says why. A flown mission offers no drop. Cases N309, N310.
+  the Suivi says why. A flown mission offers no drop. `pilot/<TRI>/` is in the SHARED data repository (frame/settings/DATA_MAP.md):
+  the field says « Une note sur cette mission » and, under it, « rangée dans votre dossier du dépôt : lisible par qui a accès au
+  dépôt ». A dropped mission's Suivi STARTS with « Abandonnée le … Reprendre », in place of « Pas encore volée. » (the maquette).
+  Cases N309, N310.
 - **The draw** leaves my dropped missions out, never in silence: a note « n mission(s) abandonnée(s) écartée(s) du tirage. » with
   « Les voir » (the list, dropped missions only, « Tout montrer »). The list row, the sheet and the Registry row say « abandonnée ».
   Case N310.

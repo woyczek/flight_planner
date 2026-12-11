@@ -247,7 +247,8 @@ const TX = {
   svV2Notes: ['Notes de la V2', 'Notes from the V2', 'Notizen aus der V2', 'Notas de la V2'],
   svV2Take: ['Reprendre dans mes notes', 'Copy into my notes', 'In meine Notizen übernehmen', 'Copiar en mis notas'],
   svNotes: ['Mes notes', 'My notes', 'Meine Notizen', 'Mis notas'],
-  svNotesHint: ['Une note pour vous', 'A note for yourself', 'Eine Notiz für Sie', 'Una nota para usted'],
+  svNotesHint: ['Une note sur cette mission', 'A note on this mission', 'Eine Notiz zu dieser Mission', 'Una nota sobre esta misión'],
+  svNotesWhere: ['rangée dans votre dossier du dépôt : lisible par qui a accès au dépôt', 'kept in your folder of the repository: readable by whoever has access to the repository', 'in Ihrem Ordner des Repositorys abgelegt: lesbar für alle mit Zugriff auf das Repository', 'guardada en su carpeta del repositorio: legible por quien tenga acceso al repositorio'],
   svSaved: ['Enregistré · {t}', 'Saved · {t}', 'Gespeichert · {t}', 'Guardado · {t}'],
   svNoTri: ['Votre trigramme (Réglages) permet d\'enregistrer vos notes et un abandon.',
     'Your trigram (Settings) lets you save your notes and a drop.', 'Ihr Trigramm (Einstellungen) speichert Ihre Notizen und einen Verzicht.',
@@ -1844,11 +1845,14 @@ function suiviHtml(s, r) {
     lines = fo.lines.length ? `<ul class="ms-lines" data-crlines>${fo.lines.slice(0, 60).map(line).join('')}</ul>` : '',
     v2st = fo.v2Status && fo.v2Status !== 'cancelled' ? `<p class="f-muted" data-v2status>${esc(s.tt(TX.svV2Status, { s: s.tt(V2_STATUS_TX[fo.v2Status]) }))}</p>` : '',
     v2n = fo.v2?.notes ? `<div class="f-card ms-v2n" data-v2notes><p class="f-muted">${esc(s.tt(TX.svV2Notes))}</p><p data-v2text>${esc(fo.v2.notes)}</p>${canWrite ? `<button type="button" class="f-linkbtn" data-do="sv2take">${esc(s.tt(TX.svV2Take))}</button>` : ''}</div>` : '',
-    notes = canWrite ? `<label class="f-field"><span>${esc(s.tt(TX.svNotes))}</span><input data-k="svnotes" maxlength="${FL.NOTES_MAX}" value="${esc(fo.mine?.notes || '')}" placeholder="${esc(s.tt(TX.svNotesHint))}"></label><p class="f-muted" data-svsaved>${s.svSaved?.id === r.id ? esc(s.tt(TX.svSaved, { t: s.svSaved.t })) : ''}</p>` :
+    notes = canWrite ? `<label class="f-field"><span>${esc(s.tt(TX.svNotes))}</span><input data-k="svnotes" maxlength="${FL.NOTES_MAX}" value="${esc(fo.mine?.notes || '')}" placeholder="${esc(s.tt(TX.svNotesHint))}"></label><p class="f-muted" data-svwhere>${esc(s.tt(TX.svNotesWhere))}</p><p class="f-muted" data-svsaved>${s.svSaved?.id === r.id ? esc(s.tt(TX.svSaved, { t: s.svSaved.t })) : ''}</p>` :
     `<p class="f-muted" data-svnotri>${esc(s.tt(TX.svNoTri))}</p>`,
+    // l'abandon dit EN TÊTE du suivi, à la place de « Pas encore volée. » (la maquette ; l'ergonome, 11 déc.) ; le geste « Abandonner »
+    // reste en bas
     ab = fo.flown || fo.v2FlownAt || !canWrite ? '' : fo.abandoned ? `<p data-svab>${esc(fo.fromV2 ? s.tt(TX.svAbandonedV2) : s.tt(TX.svAbandonedOn, { d: day(fo.abandonedAt) }))} <button type="button" class="f-linkbtn" data-do="svresume">${esc(s.tt(TX.svResume))}</button></p>` :
     `<p class="f-row"><button type="button" data-do="svabandon">${esc(s.tt(TX.svAbandon))}</button></p>`;
-  return `<div data-suivi>${state}${lines}${v2st}${v2n}${notes}${ab}</div>`;
+  return fo.abandoned && ab ? `<div data-suivi>${ab}${lines}${v2st}${v2n}${notes}</div>` :
+    `<div data-suivi>${state}${lines}${v2st}${v2n}${notes}${ab}</div>`;
 }
 
 /** SOG-0897 : les mots des statuts de la V2 (STATUS de shared/mission_registry.js), montrés tels quels, sans correspondance inventée. */
