@@ -11,8 +11,13 @@
 //   onPreview(from, to)     (facultatif, SOG-0910 (b)) : pendant un pincement, la fenêtre change SANS onChange ; l'appelant transforme son
 //                           dessin (aucune réécriture à chaque mouvement) ; à la levée des doigts, onChange UNE fois (le vrai dessin)
 // Les gestes (écouteurs de `el`, en capture) :
-//   · deux pointeurs (deux doigts) : pincement = zoom autour du centre des doigts, qui suivent aussi la fenêtre (deux doigts qui glissent
-//     la déplacent) ; au moins `min` NM visibles, jamais hors [0, total] ;
+//   · deux pointeurs (deux doigts) : pincement = zoom autour du centre des doigts, qui suivent aussi la fenêtre ; au moins `min` NM
+//     visibles, jamais hors [0, total] ; deux doigts qui glissent ENSEMBLE déplacent la fenêtre SANS la zoomer (SOG-0910, l'utilisateur
+//     le 10/12 : « si on veut scroller à deux doigts, le zoom change. comme si un doigt restait en place. ») :
+//       - le geste est lu une fois par image, quand les deux doigts ont donné leur mouvement (lu au mouvement d'un seul doigt, l'autre
+//         semblait rester en place : l'écart changeait, le zoom aussi) ;
+//       - il est classé à ses premiers GESTURE_PX (WAIT_PX tant qu'un seul doigt a bougé : l'autre arrive souvent à l'image suivante) :
+//         l'écart des doigts a plus changé que leur centre n'a bougé = pincement, sinon glissement, dont l'étendue reste ; un écart qui change franchement ensuite (SPREAD, 30 %) en fait un pincement, reparti de là ;
 //   · double toucher (deux appuis courts proches, 350 ms) ou double clic : le vol entier ;
 //   · molette : zoom autour du pointeur — avec Ctrl (le pincement d'un pavé tactile aussi) toujours ; sans Ctrl quand le profil ne défile pas
 //     avec sa page (la feuille de la Carte, la carte : la molette y serait perdue), la molette seule reste à la page quand elle défile
@@ -31,7 +36,10 @@ const EPS = 1e-6;
 const TAP_MS = 350,
   TAP_PX = 12,
   DOUBLE_PX = 40,
-  DRAG_PX = 4;
+  DRAG_PX = 4,
+  GESTURE_PX = 10, // à deux doigts : en deçà, ni zoom ni glissement (le geste n'est pas encore classé)
+  WAIT_PX = 24, // un doigt immobile : le geste attend l'autre jusque-là (au-delà : un pincement autour d'un doigt posé)
+  SPREAD = .3; // un glissement devient un pincement quand l'écart des doigts change de 30 %
 
 export function createAxisWindow(el, {
   total,
@@ -45,7 +53,8 @@ export function createAxisWindow(el, {
   const tot = () => Math.max(0, +(typeof total === 'function' ? total() : total) || 0);
   let w = null; // null : le vol entier ; sinon { from, to } en NM
   const pointers = new Map(); // pointerId → { x, y, type, x0, y0, t0, moved }
-  let pinch = null, // { f, t, nm, d, mx } au moment où le second doigt se pose
+  let pinch = null, // { f, span, nm, d, cx, cy, a0, b0, mode } au moment où le second doigt se pose ; mode : null, 'pan' ou 'zoom'
+    pinchRaf = 0, // l'image où le geste à deux doigts sera lu (une lecture par image, les deux doigts à jour)
     drag = null, // { x, f, t } glisser à la souris
     sel = null, // { id, x, a, b, on } Maj + glisser : le rectangle (a, b en NM) ; on une fois au-delà de DRAG_PX
     latched = false, // un pincement a eu lieu : la main n'est rendue qu'à la levée de tous les doigts
@@ -96,6 +105,8 @@ export function createAxisWindow(el, {
     stop() {
       for (const [ev, fn, o] of listeners) el.removeEventListener(ev, fn, o);
       pointers.clear();
+      if (pinchRaf) cancelAnimationFrame(pinchRaf);
+      pinchRaf = 0;
       pinch = drag = sel = lastTap = null;
       latched = false;
     }
@@ -162,6 +173,11 @@ export function createAxisWindow(el, {
         span,
         nm: from + (mx - p.x0) / pw * span, // la distance sous le centre des doigts : elle y reste
         d: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)),
+        cx: (a.x + b.x) / 2, // le centre des doigts (page) : un glissement le déplace, un pincement le garde à peu près
+        cy: (a.y + b.y) / 2,
+        a0: [a.x, a.y], // où chaque doigt s'est posé : un doigt qui n'a pas encore bougé ne fait pas classer le geste
+        b0: [b.x, b.y],
+        mode: null, // SOG-0910 : 'pan' (deux doigts qui glissent ensemble, l'étendue reste) ou 'zoom', classé à GESTURE_PX
         shown: false // SOG-0910 (b) : un aperçu a été donné pendant ce pincement (onChange à la levée)
       };
       latched = true;
@@ -198,22 +214,7 @@ export function createAxisWindow(el, {
       return;
     }
     if (pinch && pointers.size >= 2) {
-      const [a, b] = [...pointers.values()],
-      p = plotOf(),
-        pw = Math.max(1, p.x1 - p.x0),
-        mx = (a.x + b.x) / 2 - p.left,
-        d = Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)),
-        T = tot(),
-        span = Math.min(T, Math.max(Math.min(min, T), pinch.span * pinch.d / d)),
-        frac = (mx - p.x0) / pw;
-      // SOG-0910 (b) : avec onPreview, la fenêtre suit les doigts sans redessin ; le dessin vient à la levée
-      if (!onPreview) api.set(pinch.nm - frac * span, pinch.nm - frac * span + span);
-      else if (api.set(pinch.nm - frac * span, pinch.nm - frac * span + span, {
-          quiet: true
-        })) {
-        pinch.shown = true;
-        onPreview(api.from, api.to);
-      }
+      if (!pinchRaf) pinchRaf = requestAnimationFrame(pinchStep); // SOG-0910 : lu à l'image, les deux doigts à jour
       e.stopImmediatePropagation();
     } else if (drag && e.pointerId === [...pointers.keys()][0]) {
       if (!drag.on && Math.abs(e.clientX - drag.x) > DRAG_PX) drag.on = true;
@@ -227,9 +228,50 @@ export function createAxisWindow(el, {
     } else if (latched) e.stopImmediatePropagation();
   }
 
+  /** Le geste à deux doigts, lu une fois par image (SOG-0910) : classé (glissement ou pincement) à ses premiers GESTURE_PX, puis la
+   *  fenêtre suit les doigts — l'étendue tenue pour un glissement, l'écart des doigts pour un pincement. */
+  function pinchStep() {
+    pinchRaf = 0;
+    if (!pinch || pointers.size < 2) return;
+    const [a, b] = [...pointers.values()],
+    p = plotOf(),
+      pw = Math.max(1, p.x1 - p.x0),
+      mx = (a.x + b.x) / 2 - p.left,
+      d = Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)),
+      T = tot(),
+      frac = (mx - p.x0) / pw,
+      dd = Math.abs(d - pinch.d),
+      dc = Math.hypot((a.x + b.x) / 2 - pinch.cx, (a.y + b.y) / 2 - pinch.cy);
+    if (!pinch.mode) { // pincement ou glissement, classé une fois ; rien ne bouge avant
+      const m = Math.max(dd, dc),
+        still = Math.min(Math.hypot(a.x - pinch.a0[0], a.y - pinch.a0[1]), Math.hypot(b.x - pinch.b0[0], b.y - pinch.b0[1]));
+      // un seul doigt a bougé : son mouvement est peut-être arrivé avant celui de l'autre (deux images) ; attendu jusqu'à WAIT_PX
+      if (m < GESTURE_PX || (still < 4 && m < WAIT_PX)) return;
+      pinch.mode = dd > dc ? 'zoom' : 'pan';
+    } else if (pinch.mode === 'pan' && dd > SPREAD * pinch.d) { // un écart franc : le glissement devient un pincement, reparti d'ici
+      pinch.mode = 'zoom';
+      pinch.span = api.to - api.from;
+      pinch.nm = api.from + frac * pinch.span;
+      pinch.d = d;
+    }
+    const span = pinch.mode === 'pan' ? pinch.span : Math.min(T, Math.max(Math.min(min, T), pinch.span * pinch.d / d));
+    // SOG-0910 (b) : avec onPreview, la fenêtre suit les doigts sans redessin ; le dessin vient à la levée
+    if (!onPreview) api.set(pinch.nm - frac * span, pinch.nm - frac * span + span);
+    else if (api.set(pinch.nm - frac * span, pinch.nm - frac * span + span, {
+        quiet: true
+      })) {
+      pinch.shown = true;
+      onPreview(api.from, api.to);
+    }
+  }
+
   function up(e) {
     const q = pointers.get(e.pointerId);
     if (!q) return;
+    if (pinchRaf) { // le dernier mouvement des doigts compte avant la levée
+      cancelAnimationFrame(pinchRaf);
+      pinchStep();
+    }
     pointers.delete(e.pointerId);
     if (sel && e.pointerId === sel.id) { // fin du rectangle : zoomé (levée), jamais annulé par un simple clic
       const r = sel;

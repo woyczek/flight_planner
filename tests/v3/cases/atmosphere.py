@@ -602,6 +602,70 @@ def e101(c):
     c.check_errors()
 
 
+# the cut's live span (NM): during a gesture (SOG-0910 (b)) the drawing carries scaleX(drawn span / live span); otherwise data-window
+_LIVE_SPAN = f"""() => {{ const b = document.querySelector('{ATM} .at-dbody'), s = b.querySelector('svg'), w = (b.dataset.window || '').split(',').map(Number);
+  const m = /scaleX\\(([-\\d.e]+)\\)/.exec(s ? s.style.transform : ''); return +(((w[1] - w[0]) / (m ? +m[1] : 1)).toFixed(2)) }}"""
+
+
+@case('E102', 'Cut window, two fingers that slide together at 390 (a real hand: their distance wavers by a few pixels): the window moves, its zoom never changes — at any step; a real pinch still zooms', 'E',
+      tags=('sheet', 'atmosphere'), screens=False, designs=('standard',),
+      rule='SOG-0910 (the user, 10 Dec, Q-0373: « on peut zoomer, mais si on veut scroller à deux doigts, le zoom change. comme si un doigt restait en place. »): the gesture was read at each finger\'s move alone (the other one seemed still: the distance changed, the zoom too) and every change of the distance zoomed; now read once per frame and classified at its first 10 px. CDP touch events, the demonstration data')
+def e102(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('atmosphere?donnees=demo', flight=True)
+    c.until(f"!!document.querySelector('{ATM} .at-dbody svg')", timeout=10000, what='the cross-section is drawn')
+    c.settle()
+    c.wait(600)
+    x, y = c.js(f"""() => {{ const s = document.querySelector('{ATM} .at-dbody svg'), r = s.getBoundingClientRect(), x = r.left + r.width * .5;
+      let y1 = r.top + 20; while (y1 < r.bottom && s.contains(document.elementFromPoint(x, y1 + 4))) y1 += 4;
+      return [x, (r.top + y1) / 2] }}""")
+    whole = _cut_state(c)
+    _pinch(c, x, y, 40, 200)  # zoomed first: a slide has a window to move
+    c.wait(700)
+    zoomed = _cut_state(c)
+    span0 = zoomed['to'] - zoomed['from']
+    c.ok(span0 < whole['to'] / 2 and zoomed['whole'], f'window {zoomed}, whole {whole["to"]:.1f} NM', 'the cut is zoomed by the pinch')
+
+    def slide(dx, dy, jitter, split=False):
+        """Two fingers 100 px apart, laid one after the other, sliding together in 8 steps; their distance wavers by ±jitter px;
+        split: the first finger's move arrives alone, a frame before the second's (read in between too)."""
+        a, b = (x - 50, y), (x + 50, y)
+        _touch(c, 'touchStart', [a])
+        c.wait(30)
+        _touch(c, 'touchStart', [a, b])
+        c.wait(30)
+        spans = []
+        for k in range(1, 9):
+            j = jitter if k % 2 else -jitter
+            a, b = (a[0] + dx, a[1] + dy), (b[0] + dx, b[1] + dy)
+            if split:
+                _touch(c, 'touchMove', [a, (b[0] - dx, b[1] - dy)])
+                c.wait(40)
+                spans.append(c.js(_LIVE_SPAN))
+            _touch(c, 'touchMove', [a, (b[0] + j, b[1])])
+            c.wait(40)
+            spans.append(c.js(_LIVE_SPAN))
+        _touch(c, 'touchEnd', [])
+        c.wait(700)
+        return spans, _cut_state(c)
+
+    spans, st = slide(-15, 0, 6)
+    c.ok(all(abs(v - span0) <= span0 * .02 for v in spans), f'span {span0:.2f} NM before, {spans} during', 'two fingers that slide sideways: the zoom never changes, at any step (red before: it changes)')
+    c.eq(round(st['to'] - st['from'], 1), round(span0, 1), 'and not after the lift', tol=span0 * .02, what='span after the slide (NM)')
+    c.ok(st['from'] > zoomed['from'] + span0 * .1, f'window {zoomed["from"]:.1f}..{zoomed["to"]:.1f} then {st["from"]:.1f}..{st["to"]:.1f} NM', 'the window followed the fingers (to the left: later distances)')
+    spans, st1 = slide(15, 0, 0, split=True)
+    c.ok(all(abs(v - span0) <= span0 * .02 for v in spans), f'span {span0:.2f} NM before, {spans} during', "one finger's move arriving a frame before the other's: the zoom never changes (« comme si un doigt restait en place »)")
+    c.eq(round(st1['to'] - st1['from'], 1), round(span0, 1), 'and not after the lift', tol=span0 * .02, what='span after the split slide (NM)')
+    spans, st2 = slide(0, -20, 4)
+    c.ok(all(abs(v - span0) <= span0 * .02 for v in spans), f'span {span0:.2f} NM before, {spans} during', 'two fingers that slide upward: the zoom never changes')
+    c.eq(round(st2['to'] - st2['from'], 1), round(span0, 1), 'and not after the lift', tol=span0 * .02, what='span after the upward slide (NM)')
+    _pinch(c, x, y, 100, 220)
+    c.wait(700)
+    st3 = _cut_state(c)
+    c.ok(st3['to'] - st3['from'] < span0 * .7, f'span {span0:.2f} then {st3["to"] - st3["from"]:.2f} NM', 'a real pinch still zooms')
+    c.check_errors()
+
+
 @case('E100', 'The world line of the Météo says the truth on a refusal too soon: a read just took place, NOT « built just now » (SOG-0525)', 'E', static=True,
       rule='SOG-0525 (the user: GFS never refreshes): the refusal too-soon of the launcher (a read just took place) was said « Synoptique monde construit à l instant » even when that read had failed after reading some forecast times; nothing was built. The sentence says a read has just taken place, in the four languages, without the words built / construit / erstellt / construido')
 def e100(c):
