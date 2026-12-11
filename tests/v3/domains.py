@@ -364,6 +364,7 @@ RULES = [
     ('modules/fuel/**', ['F', 'I', 'A7'] + TITLED, 'fuel (in the Preparer group: the popover)'),
     ('modules/data/hatch.js', ['L251', 'L', 'I'], 'the fixed pitch of the hatches of the map of the countries (SOG-0842)'),
     ('tests/v3/cases/data_hatch.py', ['L251'], 'SOG-0842: the case of the hatches'),
+    ('modules/data/vatsim.js', ['K1637', 'K1638', 'K1639', 'K1640', 'L', 'I'], "SOG-0914: the line « Zones VATSIM » of the base panel, its read and its gesture"),
     ('modules/data/charts.js', ['K1562', 'K1563', 'K1564', 'K1547', 'L', 'I'], "SOG-0843: the line « Cartes du poste » of the Procédures panel, its read and its gesture"),
     ('modules/data/zonemap.js', ['K1564', 'L23', 'L', 'I'], "the map of the States of the Données module, its points and their line (SOG-0843: « · cartes pas encore lues »)"),
     ('modules/data/**', ['L', 'I'], 'the Données module (read-only screen) and its model'),

@@ -12,6 +12,9 @@ import {
   crowdedHtml
 } from './charts.js';
 import {
+  vatsimLineHtml
+} from './vatsim.js';
+import {
   correctionsHtml
 } from './corrections.js';
 import {
@@ -980,6 +983,7 @@ function setInner(panel) {
     ${panel === 'base' ? stateHeadHtml() : `<h3>${esc(tt(ui.items))}</h3>`}
     ${panel === 'base' ? missingHtml() + countriesHtml() : spec.map ? `<div class="d-mapgrid">${zoneMapHtml(panel)}${choiceHtml(panel, frozen())}</div>` : choiceHtml(panel, frozen())}
     ${panel === 'proc' ? chartsLineHtml() : ''}
+    ${panel === 'base' ? vatsimLineHtml() : ''}
     ${verbsHtml(gate, panel, pk)}
     ${why ? `<p class="f-muted" data-reason="${gate.reason}">${why}</p>` : ''}
     ${hintHtml(ui.hint)}
