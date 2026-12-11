@@ -248,10 +248,15 @@ const TX = {
   svV2Take: ['Reprendre dans mes notes', 'Copy into my notes', 'In meine Notizen übernehmen', 'Copiar en mis notas'],
   svNotes: ['Mes notes', 'My notes', 'Meine Notizen', 'Mis notas'],
   svNotesHint: ['Une note sur cette mission', 'A note on this mission', 'Eine Notiz zu dieser Mission', 'Una nota sobre esta misión'],
-  svNotesWhere: ['rangée dans votre dossier du dépôt : lisible par qui a accès au dépôt', 'kept in your folder of the repository: readable by whoever has access to the repository', 'in Ihrem Ordner des Repositorys abgelegt: lesbar für alle mit Zugriff auf das Repository', 'guardada en su carpeta del repositorio: legible por quien tenga acceso al repositorio'],
+  svNotesWhere: ['rangée dans votre dossier du dépôt : lisible par qui a accès au dépôt',
+    'kept in your folder of the repository: readable by whoever has access to the repository',
+    'in Ihrem Ordner des Repositorys abgelegt: lesbar für alle mit Zugriff auf das Repository',
+    'guardada en su carpeta del repositorio: legible por quien tenga acceso al repositorio'
+  ],
   svSaved: ['Enregistré · {t}', 'Saved · {t}', 'Gespeichert · {t}', 'Guardado · {t}'],
   svNoTri: ['Votre trigramme (Réglages) permet d\'enregistrer vos notes et un abandon.',
-    'Your trigram (Settings) lets you save your notes and a drop.', 'Ihr Trigramm (Einstellungen) speichert Ihre Notizen und einen Verzicht.',
+    'Your trigram (Settings) lets you save your notes and a drop.',
+    'Ihr Trigramm (Einstellungen) speichert Ihre Notizen und einen Verzicht.',
     'Su trigrama (Ajustes) permite guardar sus notas y un abandono.'
   ],
   svAbandon: ['Abandonner cette mission', 'Drop this mission', 'Diese Mission aufgeben', 'Abandonar esta misión'],
@@ -1305,7 +1310,8 @@ async function flownOf(s) {
   const lines = [];
   // SOG-0897 : chaque CR publié donne une ligne du suivi (tous les pilotes) ; la mission d'un CR : follow.js crMission (son numéro
   // « CRX-003B-1 », sinon missionNumber) ; « Volée le » ne compte que les miens (ou sans auteur) : FL.flownMine
-  for (const p of ((await Promise.resolve(s.ctx.data.list('cr/reports/')).catch(() => null)) || []).filter(x => x.endsWith('.json')).slice(0, CR_MAX)) {
+  for (const p of ((await Promise.resolve(s.ctx.data.list('cr/reports/')).catch(() => null)) || []).filter(x => x.endsWith('.json'))
+      .slice(0, CR_MAX)) {
     const l = FL.crLine(await Promise.resolve(s.ctx.data.get(p)).catch(() => null), p);
     if (l) lines.push(l);
   }
@@ -1660,7 +1666,7 @@ function firstHtml(s, r, m, drawn, why) {
     flownBadge = (flown ? `<span class="f-badge" data-kind="ok" data-flown>${esc(s.tt(TX.flownOn, { d: day(flown) }) + (fo.flown?.n > 1 ? ` · ${s.tt(TX.svFlights, { n: fo.flown.n })}` : ''))}</span>` :
       fo.v2FlownAt ? `<span class="f-badge" data-kind="ok" data-flown data-flown-v2>${esc(`${s.tt(TX.flownOn, { d: day(fo.v2FlownAt) })} · ${s.tt(TX.svByV2)}`)}</span>` : '') +
     (fo.abandoned ? `${flown ? ' ' : ''}<span class="f-badge" data-kind="warn" data-abandoned>${esc(s.tt(TX.svAbandoned))}</span>` : '') + (
-    s.inFlight?.id === r.id ? `${flown ? ' ' : ''}<span class="f-badge" data-kind="accent" data-inflight-since>${esc(s.tt(TX.inFlightSince, { t: sinceZ(s) }))}</span>` : ''); // SOG-0617 (F13)
+      s.inFlight?.id === r.id ? `${flown ? ' ' : ''}<span class="f-badge" data-kind="accent" data-inflight-since>${esc(s.tt(TX.inFlightSince, { t: sinceZ(s) }))}</span>` : ''); // SOG-0617 (F13)
   // SOG-0619 (N267) : ma mission EN VOL (le vol démarré qui la nomme, s.inFlight — la règle du juge des tiroirs) : le bloc « Suite de la
   // mission » vient en tête, juste sous le titre ; la rangée des actions dans le flux, le pied collant réduit à la place des gestes
   const fly = !!m && s.inFlight?.id === r.id,
@@ -1950,10 +1956,7 @@ function onClick(s, e) {
     case 'svcr': {
       // SOG-0921 : ce compte rendu, ouvert dans Compte rendu (application Pilote) par la passation de Mes vols (flightlog « open » ;
       // report takeHandoff) : sur cet appareil seul, reprise puis effacée par report
-      const p = FL.crPath(b.dataset.path);
-      if (!p) return;
-      return Promise.resolve(s.ctx.data.put('pilot/handoff.json', { to: 'report', from: 'missions', at: new Date().toISOString(), open: p },
-        { policy: 'cache' })).then(() => { location.href = '?app=pilot#report'; }, e => S === s && s.ctx.notify(String(e?.message || e).slice(0, 120), 'err'));
+      return FL.openCr(s, b.dataset.path, () => S === s);
     }
     case 'sv2take': {
       // les notes de la V2 ajoutées à mes notes (jamais fondues en silence : le geste du pilote)
