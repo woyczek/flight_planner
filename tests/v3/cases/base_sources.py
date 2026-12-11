@@ -2659,7 +2659,8 @@ def k280(c):
          'the facts of the catalogue: the official publishers are primary, openAIP and X-Plane secondary; DIRCAM and openAIP have no rhythm, the Portuguese eAIP is published by editions, the NAT tracks daily', what='facts')
     cat = (ROOT / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8')
     said = dict(re.findall(r"\n    id: '(\w+)',\r?\n    rhythm: '(\w+)',", cat))
-    c.eq(sorted(k for k, v in said.items() if BS.SOURCES.get(k, {}).get('rhythm') != v), [], 'the rhythm of every source the two catalogues share is the same (frame/aerodb/catalogue.js and the mirror of shared/aero_zones.js)', what='two catalogues')
+    only = {'vatsim'}      # named by the catalogue for its card, mirrored by no fetch of the launcher: built by tools/regen/vatspy.py from the VATSpy data and read by « Construire » (SOG-0914)
+    c.eq(sorted(k for k, v in said.items() if k not in only and BS.SOURCES.get(k, {}).get('rhythm') != v), [], 'the rhythm of every source the two catalogues share is the same (frame/aerodb/catalogue.js and the mirror of shared/aero_zones.js)', what='two catalogues')
     c.ok({'sia', 'dircam', 'openaip', 'navpt', 'nat'} <= set(said), str(sorted(said)), 'the catalogue of the sources carries a rhythm for the sources the cycle list judges')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         td = Path(td)

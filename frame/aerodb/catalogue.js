@@ -1984,7 +1984,7 @@
     id: 'vatsim',
     rhythm: 'none',
     group: 'base',
-    zones: ['vatsim'],
+    zones: [], // 'vatsim' is not a zone of the suite: these boundaries feed the FIR of a centre, not a country sheet (K21: the zones a source feeds are zones the suite knows)
     fetch: {
       how: 'none'
     },
