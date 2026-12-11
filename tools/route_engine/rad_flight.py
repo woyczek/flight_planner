@@ -652,7 +652,9 @@ def evaluate(rad,legs,dep,arr,when,candidates,known_ids=None,fl=None,airway=None
                     return None
                 test=condition(m[2] or '',ctx,rad)
                 if test is None:
-                    rad_diagnostics.stalled(diagnostic,rule,'condition','condition-undecided',(8,) if sheet=='Annex 2B' else (7,),m[2] or '',applicability)
+                    fault=(m[2] or '').count('(')!=(m[2] or '').count(')')      # SOG-0915 : « ARR (BELFAST_GROUP, EGNS » (EG2880) : la parenthèse n'est pas fermée dans le texte PUBLIÉ ; le moteur ne devine pas où elle se ferme, il dit que c'est une faute de la source
+                    rad_diagnostics.stalled(diagnostic,rule,'condition','source-unbalanced-parenthesis' if fault else 'condition-undecided',(8,) if sheet=='Annex 2B' else (7,),m[2] or '',applicability)
+                    if fault:rule['assessment']='À interpréter : les parenthèses du texte publié de la règle ne se ferment pas (faute de la source), non corrigées : règle non décidée'
                     return None
                 mode=m[1];outcomes.append((True,(applicability and test) if mode=='NOT AVBL FOR TFC' else (applicability and not test) if mode=='ONLY AVBL FOR TFC' else (bool(applicability)!=bool(test)) if mode=='ONLY AVBL AND COMPULSORY FOR TFC' else (test and not applicability),mode,m[2]))      # les deux interdits à la fois : infraction quand la voie est volée sans la condition, ou la condition remplie sans la voie
             return outcomes
