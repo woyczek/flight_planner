@@ -382,3 +382,9 @@
     editor of the Centre is not taken into the beta 1 by Q-0360 (« Aucun des deux ») and stays as it is, nothing removed. Case N306
     is kept: it protects the door of the V2 page as long as the page exists. Coverage of block 4: `blocs.sia.atelier_v3` « gardé en
     l'état pour le moment (il sert aux missions solo) », `blocs.sia.editeur_v2` « non repris pour la beta 1 ».
+- **11 Dec 2026 — « Volée le » is the date of my last report of the mission** (SOG-0897, first step; the ergonomist's go of 11 Dec,
+  before the screen of the follow-up). `flownOf` kept the date of the FIRST report file of the list that named the mission: a
+  mission flown twice could say its first flight. It now keeps, per mission, the latest `metadata.date` of my reports (or reports
+  without author); an empty date never replaces a known one; another pilot's report still never counts. The list, the sheet and
+  « Tirer au sort » read the same map. Case N307: two missions whose newer report sorts last for one and first for the other, plus a
+  newer report by another pilot; red before on both widths (the first file read was shown), green after.

@@ -1257,7 +1257,8 @@ function scopeHtml(s) {
   return `<label class="f-field"><span class="f-sr">${esc(s.tt(TX.scope))}</span><select data-k="scope" aria-label="${esc(s.tt(TX.scope))}">${opts.map(([v, l]) => `<option value="${v}"${(s.scope || 'mine') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
 }
 
-/** Les missions que ce pilote a volées : les comptes rendus (cr/reports/) qui nomment une mission, les miens ou sans auteur. */
+/** Les missions que ce pilote a volées : les comptes rendus (cr/reports/) qui nomment une mission, les miens ou sans auteur ; la date
+ *  gardée est celle du DERNIER de ces CR (SOG-0897 : jamais celle du premier fichier lu, l'ordre de la liste ne dit rien du vol). */
 async function flownOf(s) {
   const out = new Map(),
     me = String(s.ctx.identity?.trigram || '').toUpperCase();
@@ -1265,7 +1266,11 @@ async function flownOf(s) {
     const m = await Promise.resolve(s.ctx.data.get(p)).catch(() => null),
       id = String(m?.metadata?.missionId || m?.mission || '').trim(),
       by = String(m?.by || m?.metadata?.reportedBy || '').toUpperCase();
-    if (id && (!me || !by || by === me) && !out.has(id)) out.set(id, String(m?.metadata?.date || '').slice(0, 10));
+    if (!id || me && by && by !== me) continue;
+    const d = String(m?.metadata?.date || '').slice(0, 10),
+      was = out.get(id);
+    // AAAA-MM-JJ se compare comme un texte ; une date vide ne remplace jamais une date connue
+    if (was === undefined || d > was) out.set(id, d);
   }
   return out;
 }
