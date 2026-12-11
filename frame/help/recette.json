@@ -2,8 +2,8 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-12-10",
-  "tests": 525,
+  "at": "2026-12-11",
+  "tests": 526,
   "verdicts": 316
  },
  "apps": [
@@ -3933,6 +3933,19 @@
    "at": "2026-11-16T16:27:20Z"
   },
   {
+   "id": "SOG-0381",
+   "app": "pilote",
+   "title": {
+    "fr": "Carte : les espaces tenus par un contrôleur IVAO ou VATSIM, et le temps avant de devoir le contacter",
+    "en": "Map: the airspaces held by an IVAO or VATSIM controller, and the time before having to contact them",
+    "de": "Karte: die von einem IVAO- oder VATSIM-Lotsen besetzten Lufträume und die Zeit bis zur Kontaktaufnahme",
+    "es": "Mapa: los espacios atendidos por un controlador de IVAO o VATSIM, y el tiempo antes de tener que contactarlo"
+   },
+   "test": "Carte, couche des contrôleurs en ligne (IVAO ou VATSIM) : avec la couche des contrôleurs ALLUMÉE, la Carte OUVERTE (seule ou en volet) et un vol DÉMARRÉ avec une position (simulateur, GPS ou réseau), une approche ou une tour en ligne dessine son espace (la CTR de la tour, toutes les parties de la TMA de l’approche) bordé à l’intérieur, avec son indicatif, sa fréquence et le réseau ; 2 min ou 5 NM avant d’y entrer, à la bonne altitude, une notification « {indicatif} {fréquence} ({réseau}) : entrée dans 2 min. » et la ligne « Bientôt : … » sous le prochain point (« {indicatif} 2 min » sur l’en-tête replié) ; une fois dedans, « Dans : … ». L’avertissement n’est donné que quand la Carte est ouve",
+   "since": "2026-12-10",
+   "state": "known"
+  },
+  {
    "id": "SOG-0382",
    "app": "pilote",
    "title": {
@@ -7482,91 +7495,31 @@
  ],
  "decisions": [
   {
-   "id": "Q-0366",
-   "fiche": "SOG-0891",
+   "id": "Q-0374",
+   "fiche": "SOG-0381",
    "app": "pilote",
-   "question": "Voies aériennes en mer du Nord : pour lire les routes des Pays-Bas (ENR 3.1 et 3.3), as-tu déjà sur le poste un paquet eAIP néerlandais, ou puis-je lire ces deux pages en ligne chez LVNL (eaip.lvnl.nl : lecture seule, rien envoyé) ?",
-   "context": "Aujourd'hui la suite ne lit que la page ENR 3.2 des Pays-Bas. Pour écrire un lecteur juste, il faut voir une vraie page : personne ne l'écrit de mémoire. Le chemin doit être hors du dossier data, que les sessions ne lisent pas. Un PDF « EH-ENR 3.3 » est déjà dans tes Téléchargements ; personne ne l'a ouvert. Il ne contient que l'ENR 3.3, pas l'ENR 3.1.",
+   "question": "Les contours des zones de contrôle d’IVAO existent dans leur API, celle que le lanceur lit déjà pour tes vols ; IVAO ne publie pas de conditions d’usage. On les lit ?",
+   "context": "Carte › Contrôleurs en ligne. Quelle que soit la réponse, ces contours restent dans le cache du lanceur, jamais dans la base publiée ni dans le dépôt ; un appareil sans lanceur garde la règle du lot 1 (CTR, TMA et FIR de la base officielle).",
    "options": [
-    "Le PDF « EH-ENR 3.3 » de mes Téléchargements suffit : lis-le sur le poste",
-    "J'ai le paquet : je colle son chemin complet en commentaire",
-    "Oui, lis les deux pages chez LVNL",
-    "Non : on garde les Pays-Bas tels qu'aujourd'hui"
+    "Oui, pour mon usage, gardés sur mon poste (recommandé)",
+    "Je demande d’abord à IVAO",
+    "Non : la base officielle suffit"
    ],
    "since": "2026-12-10",
    "state": "todo"
   },
   {
-   "id": "Q-0368",
-   "fiche": "SOG-0894",
+   "id": "Q-0375",
+   "fiche": "SOG-0381",
    "app": "pilote",
-   "question": "Pour lire le débriefing d'un vol au téléphone, un résumé par vol (durées, carburant, touchers ; sans trace ni coordonnées) serait écrit dans ton dossier de pilote, lisible par ceux qui partagent le dépôt : d'accord ?",
-   "context": "Les mesures (atterrissages, carburant) viennent des fichiers d'X-Plane, sur le poste seulement. Sans résumé publié, le débriefing ne se lit que sur le poste.",
+   "question": "Le lanceur refuse toute réponse de plus de 8 Mo : si le flux des contrôleurs d’IVAO ou de VATSIM est plus gros, la couche « Contrôleurs en ligne » reste muette sans rien dire. On mesure leur taille réelle par une lecture de chaque flux public ?",
+   "context": "Carte › Contrôleurs en ligne. Une requête vers chaque réseau, rien n’est gardé ni écrit dans le dépôt ; seule la taille est notée.",
    "options": [
-    "Oui, pour chaque vol (recommandé)",
-    "Oui, mais vol par vol, sur mon geste",
-    "Non : le débriefing reste sur le poste"
+    "Oui, une lecture de chaque flux, la taille seulement (recommandé)",
+    "Non : relever le plafond sans mesurer",
+    "Plus tard"
    ],
-   "since": "2026-12-10",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0369",
-   "fiche": "SOG-0113",
-   "app": "maintenance",
-   "question": "La documentation de l'API d'IVAO refuse les lectures automatiques. Pour savoir si ton jeton IVAO peut lire tes vols passés au téléphone, sans le lanceur : peux-tu nous donner l'extrait de leur documentation sur les sessions (tracker) ?",
-   "context": "Ta réponse à la question précédente (« Oui, lis-la ») a été suivie : les pages officielles d'IVAO (api.ivao.aero, wiki.ivao.aero) répondent « accès interdit » à toute lecture automatique. On s'est arrêté là, sans rien contourner.",
-   "options": [
-    "Oui, je colle l'extrait en commentaire",
-    "Plus tard, après la beta 1",
-    "Non : au téléphone seul, pas de vols passés ; la connexion et « Délier » suffisent"
-   ],
-   "since": "2026-12-10",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0370",
-   "fiche": "SOG-0852",
-   "app": "pilote",
-   "question": "Cartes d'approche : le lanceur ne trouve aucun paquet eAIP français dans tes Téléchargements (il y voit ceux d'Estonie, de Belgique-Luxembourg et du Royaume-Uni). Où est celui de la France ?",
-   "context": "Suite de ta réponse à Q-0361 (« Le paquet complet que le lanceur reprend déjà dans Téléchargements : lisez-le là ») : la recherche du lanceur, en lecture seule et sans réseau, n'a trouvé aucun paquet eAIP de la France. Personne ne cherche plus loin sans ta réponse.",
-   "options": [
-    "Je le dépose dans Téléchargements, tel que le SIA le donne (recommandé)",
-    "Il est ailleurs : je dis où en commentaire",
-    "Plus tard, après la beta 1"
-   ],
-   "since": "2026-12-10",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0371",
-   "fiche": "",
-   "app": "",
-   "question": "Tu as écrit « l'éditeur existe déjà, il reste en l'état pour le moment (il sert aux missions solo) ». Lequel : l'atelier de missions de la V3 (Compagnie › Missions : créer, modifier, dupliquer) ou l'éditeur V2 du Centre de planification ?",
-   "context": "Les deux existent. Le registre des missions, lui, est bien repris en V3 (Compagnie › Missions › Registre) : c'est corrigé, merci. Rien n'est retiré ni recodé en attendant ta réponse.",
-   "options": [
-    "L'atelier de missions de la V3",
-    "L'éditeur V2 du Centre de planification",
-    "Les deux : chacun garde son usage"
-   ],
-   "since": "2026-12-10",
-   "state": "todo"
-  },
-  {
-   "id": "Q-0373",
-   "fiche": "SOG-0910",
-   "app": "pilote",
-   "question": "Météo, coupe verticale, au téléphone : tu as écrit qu'elle « réagit très mal au zoom/scroll ». Sur un PC qui imite le toucher, le pincement suit les doigts. Qu'est-ce qui va mal chez toi ?",
-   "context": "Aujourd'hui, deux doigts pincent et déplacent la coupe ; un doigt seul ne fait qu'ouvrir une tranche au toucher, il ne fait ni défiler la page ni déplacer la coupe ; pendant le pincement, la coupe est entièrement redessinée à chaque image.",
-   "options": [
-    "Le pincement saccade ou clignote",
-    "Un doigt qui glisse ne fait rien (ni défiler, ni déplacer la coupe)",
-    "Le pincement zoome de travers ou se bloque",
-    "Autre chose : je le dis en commentaire"
-   ],
-   "since": "2026-12-10",
+   "since": "2026-12-11",
    "state": "todo"
   },
   {
@@ -8268,6 +8221,112 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-10T06:23:17Z"
+  },
+  {
+   "id": "Q-0366",
+   "fiche": "SOG-0891",
+   "app": "pilote",
+   "question": "Voies aériennes en mer du Nord : pour lire les routes des Pays-Bas (ENR 3.1 et 3.3), as-tu déjà sur le poste un paquet eAIP néerlandais, ou puis-je lire ces deux pages en ligne chez LVNL (eaip.lvnl.nl : lecture seule, rien envoyé) ?",
+   "context": "Aujourd'hui la suite ne lit que la page ENR 3.2 des Pays-Bas. Pour écrire un lecteur juste, il faut voir une vraie page : personne ne l'écrit de mémoire. Le chemin doit être hors du dossier data, que les sessions ne lisent pas. Un PDF « EH-ENR 3.3 » est déjà dans tes Téléchargements ; personne ne l'a ouvert. Il ne contient que l'ENR 3.3, pas l'ENR 3.1.",
+   "options": [
+    "Le PDF « EH-ENR 3.3 » de mes Téléchargements suffit : lis-le sur le poste",
+    "J'ai le paquet : je colle son chemin complet en commentaire",
+    "Oui, lis les deux pages chez LVNL",
+    "Non : on garde les Pays-Bas tels qu'aujourd'hui"
+   ],
+   "since": "2026-12-10",
+   "state": "answered",
+   "choice": 2,
+   "text": "",
+   "at": "2026-12-10T17:40:17Z"
+  },
+  {
+   "id": "Q-0368",
+   "fiche": "SOG-0894",
+   "app": "pilote",
+   "question": "Pour lire le débriefing d'un vol au téléphone, un résumé par vol (durées, carburant, touchers ; sans trace ni coordonnées) serait écrit dans ton dossier de pilote, lisible par ceux qui partagent le dépôt : d'accord ?",
+   "context": "Les mesures (atterrissages, carburant) viennent des fichiers d'X-Plane, sur le poste seulement. Sans résumé publié, le débriefing ne se lit que sur le poste.",
+   "options": [
+    "Oui, pour chaque vol (recommandé)",
+    "Oui, mais vol par vol, sur mon geste",
+    "Non : le débriefing reste sur le poste"
+   ],
+   "since": "2026-12-10",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-10T17:40:26Z"
+  },
+  {
+   "id": "Q-0369",
+   "fiche": "SOG-0113",
+   "app": "maintenance",
+   "question": "La documentation de l'API d'IVAO refuse les lectures automatiques. Pour savoir si ton jeton IVAO peut lire tes vols passés au téléphone, sans le lanceur : peux-tu nous donner l'extrait de leur documentation sur les sessions (tracker) ?",
+   "context": "Ta réponse à la question précédente (« Oui, lis-la ») a été suivie : les pages officielles d'IVAO (api.ivao.aero, wiki.ivao.aero) répondent « accès interdit » à toute lecture automatique. On s'est arrêté là, sans rien contourner.",
+   "options": [
+    "Oui, je colle l'extrait en commentaire",
+    "Plus tard, après la beta 1",
+    "Non : au téléphone seul, pas de vols passés ; la connexion et « Délier » suffisent"
+   ],
+   "since": "2026-12-10",
+   "state": "answered",
+   "choice": null,
+   "text": "apparement, plus besoin ?",
+   "at": "2026-12-10T17:40:41Z"
+  },
+  {
+   "id": "Q-0370",
+   "fiche": "SOG-0852",
+   "app": "pilote",
+   "question": "Cartes d'approche : le lanceur ne trouve aucun paquet eAIP français dans tes Téléchargements (il y voit ceux d'Estonie, de Belgique-Luxembourg et du Royaume-Uni). Où est celui de la France ?",
+   "context": "Suite de ta réponse à Q-0361 (« Le paquet complet que le lanceur reprend déjà dans Téléchargements : lisez-le là ») : la recherche du lanceur, en lecture seule et sans réseau, n'a trouvé aucun paquet eAIP de la France. Personne ne cherche plus loin sans ta réponse.",
+   "options": [
+    "Je le dépose dans Téléchargements, tel que le SIA le donne (recommandé)",
+    "Il est ailleurs : je dis où en commentaire",
+    "Plus tard, après la beta 1"
+   ],
+   "since": "2026-12-10",
+   "state": "answered",
+   "recommended": 0,
+   "choice": null,
+   "text": "lf*.pdf, eaip_26_nov_2026.zip",
+   "at": "2026-12-10T17:44:18Z"
+  },
+  {
+   "id": "Q-0371",
+   "fiche": "",
+   "app": "",
+   "question": "Tu as écrit « l'éditeur existe déjà, il reste en l'état pour le moment (il sert aux missions solo) ». Lequel : l'atelier de missions de la V3 (Compagnie › Missions : créer, modifier, dupliquer) ou l'éditeur V2 du Centre de planification ?",
+   "context": "Les deux existent. Le registre des missions, lui, est bien repris en V3 (Compagnie › Missions › Registre) : c'est corrigé, merci. Rien n'est retiré ni recodé en attendant ta réponse.",
+   "options": [
+    "L'atelier de missions de la V3",
+    "L'éditeur V2 du Centre de planification",
+    "Les deux : chacun garde son usage"
+   ],
+   "since": "2026-12-10",
+   "state": "answered",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-10T17:44:39Z"
+  },
+  {
+   "id": "Q-0373",
+   "fiche": "SOG-0910",
+   "app": "pilote",
+   "question": "Météo, coupe verticale, au téléphone : tu as écrit qu'elle « réagit très mal au zoom/scroll ». Sur un PC qui imite le toucher, le pincement suit les doigts. Qu'est-ce qui va mal chez toi ?",
+   "context": "Aujourd'hui, deux doigts pincent et déplacent la coupe ; un doigt seul ne fait qu'ouvrir une tranche au toucher, il ne fait ni défiler la page ni déplacer la coupe ; pendant le pincement, la coupe est entièrement redessinée à chaque image.",
+   "options": [
+    "Le pincement saccade ou clignote",
+    "Un doigt qui glisse ne fait rien (ni défiler, ni déplacer la coupe)",
+    "Le pincement zoome de travers ou se bloque",
+    "Autre chose : je le dis en commentaire"
+   ],
+   "since": "2026-12-10",
+   "state": "answered",
+   "choice": 3,
+   "text": "on peut zoomer, mais si on veut scroller à deux doigts, le zoom change. comme si un doigt restait en place.",
+   "at": "2026-12-10T17:45:07Z"
   }
  ],
  "readers": [
