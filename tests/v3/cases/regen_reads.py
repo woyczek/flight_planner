@@ -883,13 +883,18 @@ def k1660(c):
             c.ok(all(k in p for k in ('age', 'step', 'done', 'total', 'unit', 'alive', 'silent', 'started')), sorted(p), 'and its age, step, progress and signs of life')
             dumped = json.dumps(L)
             c.ok('invented' not in dumped and 'tk-' not in dumped and '"deep"' not in dumped, dumped[:200], 'no path, no token, no other argument anywhere in the list')
+            long = jobs.start('pdf', 'status', {'zones': ['fr', 'z' * 32, 'be', 7, 'a b', '../x'], 'icao': 'L' * 50, 'action': 'x' * 100}, author='TST')
+            c.eq(long.get('ok'), True, 'a read with arguments far too long starts (the check of the verb is not the business of this list)', what='long start')
+            lv = {e['id']: e for e in V.listing(jobs)['reads']}[long['job']]
+            c.eq(lv['args'], {'zones': ['fr', 'be']}, 'the list bounds the VALUES too, not only the keys: a zone of 32 signs, a number, a text with a space or a dot are dropped, an aerodrome of 50 signs and an action of 100 signs do not come out', what='bounded values')
+            c.ok('z' * 12 not in json.dumps(V.listing(jobs)) and 'x' * 30 not in json.dumps(V.listing(jobs)) and 'LLLL' not in json.dumps(V.listing(jobs)), '', 'nothing of them is anywhere in the list')
             r2 = jobs.start('base', 'status', {}, author='TST', why='Flight-Plan', screen=['fuel'])
             r3 = jobs.start('pdf', 'status', {}, author='TST', why='check-state', screen='frame')
             c.eq((r2.get('ok'), r3.get('ok')), (True, True), 'two reads start beside the place', what='reads')
             reads = {e['id']: e for e in V.listing(jobs)['reads']}
             c.eq((reads[r2['job']]['why'], reads[r2['job']]['screen'], reads[r3['job']]['why'], reads[r3['job']]['screen']), ('', '', 'check-state', 'frame'),
                  'a code out of the closed list (« Flight-Plan », a list) is ignored: the field stays empty, the job is not refused; a code of the list is kept', what='closed list')
-            c.eq([(e['stop'], e['effect']) for e in reads.values()], [('clean', 'nothing-undone')] * 2, 'a read writes nothing: clean, nothing undone', what='reads class')
+            c.eq([(e['stop'], e['effect']) for e in reads.values()], [('clean', 'nothing-undone')] * 3, 'a read writes nothing: clean, nothing undone', what='reads class')
             c.eq(jobs.view(r['job'])['why'], 'update-data', 'the page that follows its job reads the same two fields in its own view', what='view')
         finally:
             gate.set()

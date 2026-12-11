@@ -48,7 +48,10 @@ FORBIDDEN = {
     ('signalement', 'commenter'): 'report',
 }
 LOCK_CAUSE = {'sync': 'sync', 'aero-fetch': 'no-stop', 'aircraft-pass': 'no-stop'}
-KEEP_ARGS = ('zones', 'icao', 'action')
+# La FORME de chaque argument montré, pas seulement sa clé : un terrain ou une zone en minuscules/majuscules et chiffres (8 signes au plus), une action en minuscules, chiffres, tiret (24 au plus) ; tout le reste est écarté
+ARG_ZONE = re.compile(r'[a-z0-9_-]{1,8}')
+ARG_ICAO = re.compile(r'[A-Za-z0-9]{2,8}')
+ARG_ACTION = re.compile(r'[a-z0-9_-]{1,24}')
 NONE = {'stop': '', 'effect': '', 'also': '', 'cause': ''}
 
 
@@ -90,6 +93,14 @@ def _args(args, key=()):
     """Les arguments que la liste montre : ceux du résumé « busy », bornés, et le NIVEAU d'une route (un entier de 10 à 660, sans départ ni arrivée : `level` pour un calcul ou un seul niveau demandé, `levels` s'il y en a plusieurs)."""
     a = args if isinstance(args, dict) else {}
     out = {}
+    if isinstance(a.get('zones'), list):
+        zones = [x for x in a['zones'][:12] if isinstance(x, str) and ARG_ZONE.fullmatch(x)]
+        if zones:
+            out['zones'] = zones
+    if isinstance(a.get('icao'), str) and ARG_ICAO.fullmatch(a['icao']):
+        out['icao'] = a['icao']
+    if isinstance(a.get('action'), str) and ARG_ACTION.fullmatch(a['action']):
+        out['action'] = a['action']
     if tuple(key) == ('route', 'compute') and _level(a.get('fl')) is not None:
         out['level'] = a['fl']
     if tuple(key) == ('route', 'levels') and isinstance(a.get('levels'), list):
@@ -98,12 +109,6 @@ def _args(args, key=()):
             out['level'] = lv[0]
         elif lv:
             out['levels'] = lv
-    for k in KEEP_ARGS:
-        v = a.get(k)
-        if isinstance(v, list):
-            out[k] = [x[:12] for x in v[:12] if isinstance(x, str)]
-        elif isinstance(v, (str, bool)):
-            out[k] = v[:40] if isinstance(v, str) else v
     return out
 
 
@@ -111,7 +116,7 @@ def entry(jobs, j):
     """Un travail en cours : le résumé « busy » (identité, âge, étape, avancement, signes de vie) et qui l'a demandé, pourquoi, et comment il s'arrête."""
     d = j.data
     s = jobs._summary(j)
-    s['args'] = {**s['args'], **{k: v for k, v in _args(d.get('args'), (d['set'], d['verb'])).items() if k in ('level', 'levels')}}
+    s['args'] = _args(d.get('args'), (d['set'], d['verb']))      # la FORME de chaque valeur est bornée ici, pas seulement la clé (le résumé « busy » reste tel qu'il est)
     return {**s, 'author': d.get('author') or '', 'screen': d.get('screen') or '', 'why': d.get('why') or '', 'auto': bool(getattr(j, 'auto', False)), **stop_of((d['set'], d['verb']))}
 
 
