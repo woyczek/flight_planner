@@ -6196,3 +6196,62 @@ def i97(c):
         c.eq(refused(root), [], 'without a git base nothing is judged new (the guard of I3 reads the whole tree, this one reads a diff)', what='no base')
         c.ok(any('Une phrase neuve' in x for x in debt.problems(str(root))), '', 'and the French-only text without its line is still refused as before')
     c.ok('def four_or_debt' not in (c.root / 'tests' / 'v3' / 'lib.py').read_text(encoding='utf-8'), '', 'the helper « four languages or French + debt » is gone (SOG-0920, decision of 11 Dec 2026)')
+
+
+@case('I98', 'The guard of the new screen texts at the freeze (SOG-0920): `debt.py --check BASE` with a BASE that does not resolve answers « BASE introuvable : rien n\'est jugé » and exits 1 (never a silent « en règle »), an argument that starts with « - » is refused with a message and exit 1, without a git repository the behaviour stays; and it is FAST: one `git diff --name-only` for the whole field, only the files that moved are read (not two git calls per file)',
+      'I', static=True, rule='Sécurisation, 11 Dec 2026: a typo in the BASE gave a green light with exit 0; the guard ran 2 git processes per file of the field, 13.9 s for 400 files. Red before: exit 0 on a missing BASE, one option accepted in silence, calls proportional to the number of files')
+def i98(c):
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    import debt
+    owed = "export const TX = { b: ['Le poste est occupé : {n}'] };" + chr(10)
+
+    def git(root, *a):
+        r = subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.autocrlf=false', *a], cwd=str(root), capture_output=True, text=True, encoding='utf-8')
+        c.ok(r.returncode == 0, r.stderr[:200], 'git ' + a[0])
+
+    def run_tool(root, *args):
+        r = subprocess.run([sys.executable, str(root / 'tools' / 'debt.py'), *args], cwd=str(root), capture_output=True, text=True, encoding='utf-8')
+        return r.returncode, r.stdout
+    with tempfile.TemporaryDirectory() as td:
+        root = _debt_tree(td, owed, '# register' + chr(10) + 'translation | modules/demo/texts.js | new | Le poste est occupé : {n} | SOG-0680' + chr(10))
+        (root / 'tools').mkdir()
+        shutil.copy(c.root / 'tools' / 'debt.py', root / 'tools' / 'debt.py')
+        # without a git repository: as before (nothing is judged new, exit 0)
+        code, out = run_tool(root, '--check', 'nonexistent-ref')
+        c.eq((code, 'en règle' in out), (0, True), 'without a git repository a BASE judges nothing, as before: exit 0', what='no git')
+        git(root, 'init', '-q')
+        git(root, 'add', '-A')
+        git(root, 'commit', '-q', '-m', 'base')
+        code, out = run_tool(root, '--check')
+        c.eq((code, 'en règle' in out), (0, True), 'no BASE: HEAD, in order', what='default')
+        code, out = run_tool(root, '--check', 'HEAD')
+        c.eq((code, 'en règle' in out), (0, True), 'a BASE that resolves: in order', what='resolves')
+        for bad in ('nonexistent-ref', 'origin/v33', 'HEAD~50', 'a b', 'x;y'):
+            code, out = run_tool(root, '--check', bad)
+            c.ok(code == 1 and 'introuvable' in out and 'rien n' in out and 'en règle' not in out, f'{bad!r}: {code} {out[:120]}', 'a BASE that does not resolve: « BASE introuvable : rien n\'est jugé », exit 1, never a green light')
+        for opt in ('--output=x', '-x', '--release'):
+            code, out = run_tool(root, '--check', opt)
+            c.ok(code == 1 and 'refusé' in out and 'en règle' not in out, f'{opt!r}: {code} {out[:120]}', 'an argument that starts with « - » is refused with a message, exit 1')
+        c.ok(not (root / 'x').exists() and not (root / 'output=x').exists(), '', 'and writes nothing')
+        c.ok(any('introuvable' in x for x in debt.problems(str(root), 'nonexistent-ref')), '', 'the library says it too (problems), not only the command line')
+    # fast: the number of git processes does not depend on the number of files of the field
+    with tempfile.TemporaryDirectory() as td:
+        root = _debt_tree(td, owed, '# register' + chr(10) + 'translation | modules/demo/texts.js | new | Le poste est occupé : {n} | SOG-0680' + chr(10))
+        for i in range(60):
+            (root / 'modules' / 'demo' / f'f{i}.js').write_text(f"export const TX = {{ a: ['Texte {i}', 'Text {i}', 'Text {i}', 'Texto {i}'] }};" + chr(10), encoding='utf-8')
+        git(root, 'init', '-q')
+        git(root, 'add', '-A')
+        git(root, 'commit', '-q', '-m', 'base')
+        (root / 'modules' / 'demo' / 'f7.js').write_text("export const TX = { a: ['Texte 7', 'Text 7', 'Text 7', 'Texto 7'], z: ['Une phrase neuve'] };" + chr(10), encoding='utf-8')
+        (root / 'modules' / 'demo' / 'g1.js').write_text("export const TX = { a: ['Un fichier neuf non suivi'] };" + chr(10), encoding='utf-8')
+        calls = []
+        real = debt.subprocess.run
+        debt.subprocess.run = lambda *a, **k: (calls.append(a[0][:3]), real(*a, **k))[1]
+        try:
+            found = debt.new_french_only(str(root), 'HEAD')
+        finally:
+            debt.subprocess.run = real
+        c.eq(sorted((f, t) for f, n, t in found), [('modules/demo/f7.js', 'Une phrase neuve'), ('modules/demo/g1.js', 'Un fichier neuf non suivi')],
+             'the two new French-only texts are still found (a changed file, an untracked new file)', what='found')
+        c.ok(len(calls) <= 8, len(calls), 'at most a handful of git processes for 62 files of the field (before: two per file)')

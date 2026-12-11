@@ -98,6 +98,29 @@ def _git_show(root, base, rel):
     return '' if ok.returncode == 0 else None
 
 
+def base_status(root, base):
+    """« ok » : `base` se résout en une révision ; « missing » : on est dans un dépôt git et `base` ne se résout pas (faute de frappe, branche absente, argument qui n'est pas une révision) ;
+    « nogit » : pas de dépôt git (le comportement d'avant : rien n'est jugé neuf)."""
+    g = subprocess.run(['git', 'rev-parse', '--git-dir'], cwd=root, capture_output=True, encoding='utf-8', errors='replace')
+    if g.returncode:
+        return 'nogit'
+    if not base or base.startswith('-') or not REF_OK.fullmatch(base):
+        return 'missing'
+    p = subprocess.run(['git', 'rev-parse', '--verify', '--quiet', '--end-of-options', f'{base}^{{commit}}'], cwd=root, capture_output=True, encoding='utf-8', errors='replace')
+    return 'ok' if p.returncode == 0 else 'missing'
+
+
+def _changed(root, base):
+    """Les fichiers du champ qui ont bougé depuis `base` (l'arbre de travail contre `base`, les fichiers neufs non suivis compris) : UN `git diff --name-only` et UN `git ls-files --others`,
+    jamais deux appels par fichier du champ (13,9 s pour 400 fichiers) ; None si git ne répond pas."""
+    pats = ['modules/*/*.js', 'frame/app.js', 'frame/lib/*.js', 'frame/settings/*.js', 'frame/help/*.js']
+    d = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '--end-of-options', base, '--', *pats], cwd=root, capture_output=True, encoding='utf-8', errors='replace')
+    u = subprocess.run(['git', 'ls-files', '--others', '--exclude-standard', '--', *pats], cwd=root, capture_output=True, encoding='utf-8', errors='replace')
+    if d.returncode or u.returncode:
+        return None
+    return {x.strip() for x in (d.stdout + chr(10) + u.stdout).splitlines() if x.strip()}
+
+
 def _french_only_src(src):
     return [(src.count('\n', 0, m.start()) + 1, norm(re.findall(STRING, m.group(1))[0][1:-1])) for m in ROW.finditer(src) if _one_phrase(m)]
 
@@ -114,7 +137,14 @@ def new_french_only(root=ROOT, base='HEAD'):
     """[(fichier, ligne, texte)] des textes d'écran en français seul AJOUTÉS dans le diff (l'arbre de travail contre `base`) : une rangée de bloc TX qui n'existait pas à `base`.
     Un texte déjà dû (déjà à `base`) n'est pas neuf ; sans dépôt git ou sans `base`, rien n'est jugé neuf."""
     out = []
+    if not base or base.startswith('-') or not REF_OK.fullmatch(base) or base_status(root, base) != 'ok':
+        return []
+    changed = _changed(root, base)      # un seul diff, puis on ne lit que les fichiers qui ont bougé
+    if changed is None:
+        return []
     for rel in scope(root):
+        if rel not in changed:
+            continue
         before = _git_show(root, base, rel)
         if before is None:
             return []
@@ -210,6 +240,8 @@ def problems(root=ROOT, base='HEAD'):
     en français seul ou une ligne « translation » ajoutée : « Un texte d'écran neuf s'écrit dans les quatre langues, dans le même commit. »"""
     out = [] if registry_ok(root) else [f'{LEDGER} : registre de dette absent (un fichier ordinaire, vide permis)']
     out += [f'{LEDGER}:{r["n"]} : {r["error"]}' for r in read(root) if r['error']]
+    if base != 'HEAD' and base_status(root, base) == 'missing':
+        out.append(f'BASE « {str(base)[:60]} » introuvable : rien n\'est jugé (une faute de frappe ne donne jamais un feu vert)')
     out += [f'{f}:{n} : « {t[:40]} » : {NEW_TEXT}' for f, n, t in new_french_only(root, base)]
     out += [f'{LEDGER}:{n} : ligne « translation » ajoutée pour « {t[:40]} » ({f}) : {NEW_TEXT}' for n, f, t in new_translation_lines(root, base)]
     out += [f'{f}:{n} : texte en français seul sans ligne de dette « {t[:40]} » (python tools/debt.py --add translation {f} new "…")' for f, n, t in missing(root)]
@@ -360,7 +392,10 @@ def main(argv):
     sys.stdout.reconfigure(encoding='utf-8')
     if '--check' in argv:
         a = argv[argv.index('--check') + 1:]
-        bad = problems(ROOT, a[0] if a and not a[0].startswith('-') else 'HEAD')
+        if a and a[0].startswith('-'):
+            print(f'Argument « {a[0][:40]} » refusé : --check [BASE] attend une révision, jamais une option')
+            return 1
+        bad = problems(ROOT, a[0] if a else 'HEAD')
         print('\n'.join(bad) if bad else 'Registre de dette : en règle.')
         return 1 if bad else 0
     if '--release' in argv:
