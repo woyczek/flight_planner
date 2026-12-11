@@ -43,6 +43,31 @@ Pure computations on the measurements of the simulator, for the statistics of V3
 - **Reading the journals** (`journals.js`): a chosen file (`.csv`, `.csv.gz` decompressed in the page, 64 MB at most, once decompressed too: the common `readTextFile`) and the
   launcher's job `stats/output` (`status`, `read`), shared by Maintenance › Appareils and the report; nothing kept.
 
+## 1 bis. Landings (`landings.js`, SOG-0894 L1)
+
+- **Input**: a landing file of the landing-score plugin, the format the V2 landing dashboard read (`apps/landing`): the RICH format
+  (named header: `Timestamp`, `Aircraft`, `Score`, `TouchdownFPM`, `PeakG`, `FloatSeconds`, `NoseRateDegSec`, `Flare`, `PitchDeg`,
+  `BankDeg`, `GroundspeedKts`, `EstimatedFields`) or the LEGACY journal of Landing Rate for Lua v1.83 (columns by position). The text
+  arrives already read (`frame/lib/csv.js`); where the files come from is Q-0376 (a file chosen by hand, or a folder of the computer).
+  Untrusted input: the common reader's bounds, 20 000 touches kept at most, every number bounded, NO free field returned — the flare's
+  appreciation becomes a closed code (`veryGood`, `good`, `goodEarly`, `goodLate`, `average`, `poor`, `poorEarly`, `poorLate`, or
+  nothing; `aggressive` apart), the type a 2-to-4-sign ICAO code (a row without a type of that form, or without a time, is left out).
+- **A touch**: the time (`Timestamp` has no time zone: read as the computer's time, as the V2 did), the rate at the touch in ft/min
+  (POSITIVE), the G peak, the float, the nose rotation, the ground speed MEASURED by the source (an estimated one is null: never shown
+  as measured), the score; `estimated` = the fields the SOURCE says estimated; `suspect` = outside the V2's plausibility rules
+  (|FPM| > 5000 or missing, a measured G outside 0.1–12, a ground speed outside 25–250 kt, |pitch| > 40°, |bank| > 45°): a suspect
+  touch enters no calculation.
+- **The user's words** (10 Dec 2026): each landing is a « toucher »; the last of a flight is the « complet »; together they make an
+  « exercice », shown with its progression.
+- **A flight's touches** (`touchesOf`): same type, time between the flight's start − 5 min and its end + 15 min; `exerciseOf`: one touch
+  is a landing, several an exercise whose last touch is the complet, `rates` its progression.
+- **The slope at the touch** (`slopeDeg`, the ergonomist's PROPOSAL, 10 Dec): atan(rate ÷ ground speed), only with a measured ground
+  speed.
+- **A pilot against their own touches**: `typeMedian` (the median rate of a type's touches, measured rates only, before a time; nothing under
+  4 touches), `compareRate` (softer, close at ±10 %, firmer), `mostFlown` (the type touched most on a period), `trendOf` (the medians
+  of the first and of the second half of a type's touches on a period; nothing under 4).
+- Case F424 (an invented file; never a file of the user).
+
 ## 2. To come
 
 - Step 1, screen: done in Maintenance › Appareils, « Proposer depuis les mesures » (modules/aircraft SPEC § 6, M27). Still to port:

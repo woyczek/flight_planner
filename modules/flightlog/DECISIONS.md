@@ -137,3 +137,9 @@ Memory of the V3 flightlog module: every choice, dated, with its reason. Chat hi
   nothing and watches nothing (it used to build on the detached element and keep its two watches for ever). A page of IVAO sessions
   that has not been asked yet is not asked once the screen is left; nothing is kept from an unfinished network read. G24 (red before at
   six moments); nothing changes on the screen.
+
+## 11 December 2026 — Features SOG writes the module (SOG-0894)
+
+- No flightlog session is alive; the relay gave the writing of `modules/flightlog` to Features SOG (11 Dec) for the « Analyses »:
+  the debriefing of a flight opened from « Mes vols » (SOG-0894 L2, the ergonomist's mock-up v4) and the line « Activité » at the head
+  of « Mes vols » (L3). The calculations stay in `modules/stats` (L1: `landings.js`).

@@ -78,3 +78,17 @@ One entry per decision, newest last. The rules are in [SPEC.md](SPEC.md).
   writer's (not chosen by the ergonomist). A record saved before keeps no `fuelUnknownMin`: its total is said as before.
 - **Case**: G25, an invented journal (2 kg known, 1 min 30 s unknown): red before (« 2 kg », no sign), green after in the four
   languages.
+
+## 11 December 2026 — Features SOG writes the module; the landings (SOG-0894 L1; case F424)
+
+- **Writer**: no Statistiques session is alive; the relay gave the writing of `modules/stats` to Features SOG (11 Dec), the
+  ergonomist wanting it the ONE calculation block of the « Analyses » (the debriefing of a flight, the activity of a pilot).
+- **`landings.js`**: the V2 landing dashboard's readers (`ingestRich`, `ingestLegacy`, `num`, `parseTimestamp`, its plausibility
+  rules, `translateFlare`) ported as pure functions; what the V2 also did and is NOT ported: the estimation of missing fields (ridge
+  models, calibration learnt from the file) — a field the source did not give stays unknown here, and a field the source says
+  estimated keeps that mark (the debriefing shows « ◇ estimé »).
+- **Closed fields** (the rule of the « Analyses »: a file of the simulator is untrusted): the flare's text is never returned, only a
+  code; the type only as an ICAO code of 2 to 4 signs.
+- **Time**: the files carry no time zone; read as the computer's time, as the V2 did. To be checked against a real file when Q-0376
+  says where they come from.
+- **Not decided here**: the source of the files (Q-0376, on the recette page).
