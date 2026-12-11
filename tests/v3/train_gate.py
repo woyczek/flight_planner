@@ -14,8 +14,8 @@ le relais au moins 6 fois ». The gate lives IN the project: nothing touches the
                  written in the register.  Without the words: refused.
   Register       one JSON line per departure (slot, time, head, urgent, words, worktree), OUTSIDE the repository and outside the
                  temporary folder (it survives a restart): %LOCALAPPDATA%\\SOG\\trains.jsonl, or ~/.local/state/sog/trains.jsonl.
-  Pre-push       `python tests/v3/train_gate.py install` puts it ONCE in the common repository (hooks of `git rev-parse --git-common-dir`,
-                 or core.hooksPath).  A push to v3 that only touches frame/help/recette.json passes; any other push to v3 needs a
+  Pre-push       DORMANT: the user does not want the hook, it is never installed (the gate that counts is the departure, the wide pass of
+                 run.py); this code only says what such a hook would decide.  A push to v3 that only touches frame/help/recette.json passes; any other push to v3 needs a
                  departure in course (a push does not start one).  The diff is the REAL one of the push: from the head of the remote
                  to the pushed SHA.  When the remote has no such branch yet, or the head of the remote is not known here, or the
                  push deletes the branch, the diff is unknown: it counts as touching everything.  `--no-verify` stays forbidden.
