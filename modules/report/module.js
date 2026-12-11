@@ -1486,6 +1486,11 @@ async function propose() {
     }
   }
 }
+/** Le chemin d'un compte rendu à rouvrir, ou '' : la MÊME expression que missions (follow.js crPath) — cr/reports/, des segments
+ *  ASCII, un nom .json, sans « .. », 200 signes au plus. pilot/handoff.json est une entrée non fiable (un autre module, un
+ *  appareil) : report ne rouvre que ce qu'il range lui-même (Sécurisation, 11/12). */
+const crOpenPath = p => typeof p === 'string' && p.length <= 200 && /^cr\/reports\/(?:[\w-]+\/)*[\w.-]+\.json$/.test(p) && !p.includes(
+  '..') ? p : '';
 /** Passage d'un autre module (#report?from=…) : pilot/handoff.json destiné à report, repris puis effacé (lu à chaque
  *  montage : l'adresse seule ne suffit pas, le cadre peut ouvrir le module sans elle). */
 async function takeHandoff() {
@@ -1493,7 +1498,8 @@ async function takeHandoff() {
   if (!h || h.to !== 'report') return;
   await S.ctx.data.remove(HANDOFF).catch(() => {});
   // { open: chemin } : rouvrir ce CR ; { fresh: true } : nouveau CR (dans la famille proposée), puis les valeurs
-  if (h.open) return openReport(h.open);
+  // un `open` hors de cr/reports/ est refusé : le passage est effacé quand même, l'écran n'en montre rien de plus
+  if (h.open) return crOpenPath(h.open) ? openReport(crOpenPath(h.open)) : undefined;
   if (h.fresh) {
     S.m = freshMission(FAMILIES[h.family] ? h.family : S.m.family);
     S.missionSeen = false;

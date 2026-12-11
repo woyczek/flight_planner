@@ -1444,3 +1444,22 @@ def g27(c):
     c.until(f"!!document.querySelector('{_FL} [data-dbconcl]')", timeout=5000, what='the debriefing')
     c.eq(norm(c.text(f'{_FL} [data-dbconcl]')), norm(_DB_W['concl']), 'the touches found in the folder\'s file', what='sentence')
     c.check_errors()
+
+
+@case('G28', 'Report: a hand-over `open` outside cr/reports/ (forged on a device, or written by another module) is refused — the '
+      'hand-over is erased all the same, the screen shows nothing more; a path of cr/reports/ still opens that report', 'G',
+      tags=('report', 'security'), designs=('standard',), screens=False,
+      rule='Sécurisation, 11 Dec: pilot/handoff.json is an untrusted input; report reopens only what the expression of missions '
+      '(follow.js crPath) accepts — cr/reports/, ASCII segments, a .json name, no « .. », 200 signs at most; invented files')
+def g28(c):
+    forged = {'metadata': {'date': '2031-01-02', 'missionId': 'XQZ999'}, 'family': 'TRAINING', 'aircraft': [{'callsign': 'XQZ999'}]}
+    for bad in ('pilot/forged.json', 'cr/reports/../pilot/forged.json'):
+        c.page.goto('about:blank')
+        c.open('report', docs=[['pilot/forged.json', forged, 'document'],
+                               ['pilot/handoff.json', {'to': 'report', 'from': 'flightlog', 'at': '2026-12-11T12:00:00Z', 'open': bad}, 'document']])
+        c.until("document.querySelectorAll('[data-module=report] .f-steps button').length === 3", what='the report is drawn')
+        c.wait(800)
+        got = c.js("() => document.querySelector('[data-module=report] [data-path=\"metadata.date\"]')?.value || ''")
+        c.ok(got != '2031-01-02', got, f'the forged « open » {bad} is not reopened (red before: its date shown)')
+        c.eq(c.doc('pilot/handoff.json'), None, 'the hand-over erased all the same', what='handoff erased')
+    c.check_errors()
