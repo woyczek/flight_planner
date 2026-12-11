@@ -29,13 +29,13 @@ def check_build(a):
 
 
 def check_read(a):
-    """{ action: 'status' }, { action: 'local' }, { action: 'published' }, { action: 'review' }, { action: 'page', icao }, { action: 'circuits', icao } or { action: 'traces', icao } and nothing else."""
+    """{ action: 'status' }, { action: 'local' }, { action: 'published' }, { action: 'review' }, { action: 'page', icao }, { action: 'circuits', icao }, { action: 'traces', icao } or { action: 'circuit-text', icao } (SOG-0917) and nothing else."""
     if not isinstance(a, dict):
         return None
     if a.get('action') in ('status', 'local', 'published', 'review') and set(a) == {'action'}:
         return {'action': a['action']}
     icao = a.get('icao')
-    if a.get('action') in ('page', 'circuits', 'traces') and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
+    if a.get('action') in ('page', 'circuits', 'traces', 'circuit-text') and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
         return {'action': a['action'], 'icao': icao}
     return None
 
@@ -128,6 +128,9 @@ def read(job, args, ctx):
             if args['action'] == 'published':
                 return aero_chart_local.published(ctx['data'], today)
             return aero_chart_local.state(ctx['data'], today) if args['action'] == 'local' else aero_chart_local.circuits(ctx['data'], args['icao'], today)
+        if args['action'] == 'circuit-text':      # SOG-0917: the facts of the traffic circuit written in the AD 4 sheet of Bosnia and Herzegovina (zones/ba/, revalidated, read only)
+            import bhansa_facts
+            return bhansa_facts.read(ctx['data'], args['icao'])
         if args['action'] == 'traces':
             import aero_traces
             return aero_traces.read(ctx['data'], args['icao'], cancelled=job.cancelled)

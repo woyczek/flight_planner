@@ -1184,6 +1184,21 @@
    ],
    "writes": [],
    "why": "stamps the answers of the engine with the zone, the cycle, the parser version and the print of the meta.json read, and the level table of France"
+  },
+  "tools/bhansa_facts.py": {
+   "when": "lib",
+   "reads": [
+    "sia_zones"
+   ],
+   "writes": [
+    "sia_zones"
+   ],
+   "selfReads": [
+    {
+     "family": "sia_zones",
+     "stamp": "the name of a facts file holds the ICAO code and two days (the sheet, the deposit): a set of the same aerodrome and an older sheet is replaced, a file of another name is never touched"
+    }
+   ]
   }
  }
 }

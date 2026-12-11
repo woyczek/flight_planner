@@ -3141,10 +3141,10 @@
       async vacCircuits(icao, o = {}) {
         return chartsJob().then(j => window.AeroDBChartPages.circuits(j, String(icao || '').trim().toUpperCase(), o, api.runways));
       },
+      /** SOG-0917 (lot 2) : le tour de piste ÉCRIT dans la fiche AD 4 d'un terrain bosnien (base/charts { action: 'circuit-text' }) : { state: 'ok', circuit, verdict: 'text-side' | 'text-only' | 'none' } | { state: 'none' | 'refused' | … } ; un côté publié n'est jamais une main (INTEGRATION). */
+      circuitText: (icao, o) => chartsJob().then(j => window.AeroDBChartPages.circuitText(j, icao, o)),
       /** Les tracés relus de l'auteur sur la VAC de CE poste (SOG-0889 (a), base/charts { action: 'traces' }) : { state: 'ok', built, traces: [{ id, kind, aircraft, runways, hand, altitudeFt, heightFt, page, segments, arrows, chart }] } | { state: 'none' | 'stale' | 'busy' | 'unavailable' | 'refused' } ; seule une VAC en vigueur porte des tracés. */
-      async vacTraces(icao, o = {}) {
-        return chartsJob().then(j => window.AeroDBChartPages.traces(j, String(icao || '').trim().toUpperCase(), o));
-      },
+      vacTraces: (icao, o = {}) => chartsJob().then(j => window.AeroDBChartPages.traces(j, String(icao || '').trim().toUpperCase(), o)),
       /** SOG-0889 (b) : les comptes de la relecture de l'auteur, pour la ligne « Tracés relus » de Données (base/charts { action: 'review' }, lecture seule ; la forme : AeroDBChartPages.acceptReview) : { state: 'ok', … } | { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       chartsReview: () => chartsJob().then(j => window.AeroDBChartPages.review(j)),
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :

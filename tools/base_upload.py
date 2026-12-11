@@ -296,6 +296,27 @@ def form_not_taken(target, path):
     return None if form in takes else takes
 
 
+def _bhansa_ad(path, data, today, texts):
+    """SOG-0917: an AD 4 sheet of Bosnia and Herzegovina (the PDF of BHANSA), recognised by the TITLE printed in it (never by its name), read by the bounded child of pdf_guard. Rends
+    { source: 'bhansa', zone: 'ba', name, cycle: None, bhansa: { icao, circuit, sheet, deposited } } ; None when the first page does not open an AD 4 sheet of that AIP; Refused otherwise.
+    Only the FACTS are kept (tools/bhansa_facts.py): the PDF is not."""
+    import bhansa_ad
+    import bhansa_facts
+    lines = [' '.join(l.split()) for l in (texts[0].splitlines()[:6] if texts and isinstance(texts[0], str) else [])]
+    if not any(bhansa_ad._HEAD.fullmatch(l) for l in lines):
+        return None
+    try:
+        circuit = bhansa_ad.circuit(texts)
+        sheet = bhansa_ad.identify(texts)['latest']
+    except bhansa_ad.Refusal as r:
+        raise Refused('unrecognised', r.message, EXPECTED, code=r.reason) from None
+    day = (today or datetime.date.today()).isoformat()
+    name = bhansa_facts.file_name(circuit['icao'], sheet['date'], day)
+    if name is None:
+        raise Refused('unrecognised', 'AD 4 sheet: a value read is not valid', EXPECTED, code='bad-values')
+    return {'source': 'bhansa', 'zone': 'ba', 'name': name, 'cycle': None, 'bhansa': {'icao': circuit['icao'], 'circuit': circuit, 'sheet': sheet, 'deposited': day}}
+
+
 def recognise(path, hint='', today=None, data=None):
     """Ce que le CONTENU du fichier dit : { source, zone, name (le nom canonique que base/pickup retrouve), cycle } ; lève Refused (type, unrecognised). Un zip : la liste de ses membres seulement."""
     with open(path, 'rb') as f:
@@ -409,6 +430,9 @@ def recognise(path, hint='', today=None, data=None):
         rec = _aim_be(path, data, today, texts)
         if rec:
             return rec
+        rec = _bhansa_ad(path, data, today, texts)
+        if rec:
+            return rec
     if head[:4] == b'%PDF' or first == b'<':
         raise Refused('unrecognised', 'ce type de fichier (PDF, XML seul) n’est pas pris par cet envoi', EXPECTED)
     raise Refused('type', 'ni zip, ni JSON, ni PDF, ni XML')
@@ -433,6 +457,19 @@ def _publish_registry(base):
 
 def _write_aimbe(base, info, size, digest):
     return _write_pdf_enr(base, info, size, digest, 'aimbe')
+
+
+def _write_bhansa(base, info, size, digest):
+    """SOG-0917: the facts of the sheet, in data/sia/zones/ba/ (tools/bhansa_facts.py: the name, the validated document, one set kept per aerodrome); the PDF is not kept."""
+    import bhansa_facts
+    a = info['bhansa']
+    try:
+        res = bhansa_facts.write(base, a['icao'], a['circuit'], a['sheet'], a['deposited'])
+    except ValueError:
+        raise Refused('unrecognised', 'AD 4 sheet: a value read is not valid', EXPECTED, code='bad-values') from None
+    c = a['circuit']
+    return {'ok': True, 'source': 'bhansa', 'zone': 'ba', 'name': res['name'], 'size': size, 'replaced': True, 'sha256': digest, 'icao': a['icao'], 'circuit': c['state'], 'amdt': a['sheet']['amdt'],
+            'date': a['sheet']['date'], 'kept': res['state'] == 'new'}
 
 
 def _write_pdf_enr(base, info, size, digest, source):
@@ -1033,6 +1070,15 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
         if info.get('aimbe'):                               # SOG-0541 : l'ENR 3.2 de Belgique : le PDF n'est pas gardé, seul son dérivé (zones/be/) l'est
             try:
                 return 200, _write_aimbe(base, info, got, h.hexdigest())
+            except Refused as r:
+                return no(r.reason, r.message, r.expected, code=r.code)
+            except OSError as e:
+                return no('disk', str(e)[:120])
+            finally:
+                _drop(tmp)
+        if info.get('bhansa'):                              # SOG-0917 : une fiche AD 4 de Bosnie-Herzégovine : seuls les FAITS sont gardés (zones/ba/), jamais le PDF
+            try:
+                return 200, _write_bhansa(base, info, got, h.hexdigest())
             except Refused as r:
                 return no(r.reason, r.message, r.expected, code=r.code)
             except OSError as e:
