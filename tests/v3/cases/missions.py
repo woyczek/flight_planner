@@ -18368,5 +18368,224 @@ def n307(c):
          'each mission shows the date of my last report, never the first file read nor another pilot\'s report', what='flown dates')
     c.tap(f'{M} [data-list] [data-id="X-003B"]')
     c.until(f"!!document.querySelector('{M} [data-pane=mission][data-id=\"X-003B\"] [data-flown]')", what='the sheet opens')
-    c.eq(norm(c.text(f'{M} [data-pane=mission] [data-flown]') or ''), norm(row(c, 'flownOn').replace('{d}', '23/10/2026')),
-         'the sheet says the same last date', what='sheet badge')
+    c.eq(norm(c.text(f'{M} [data-pane=mission] [data-flown]') or ''),
+         norm(row(c, 'flownOn').replace('{d}', '23/10/2026') + ' · ' + rowp(c, 'svFlights', 2)),
+         'the sheet says the same last date, and my two flights (SOG-0897)', what='sheet badge')
+
+
+# ---- SOG-0897: the follow-up of a mission (maquette modules/missions/maquette/suivi.md)
+SV = f'{M} [data-suivi]'
+
+
+def sv_open(c, mid):
+    """From the list, opens a mission's sheet."""
+    c.tap(f'{M} [data-list] [data-id="{mid}"]')
+    c.until(f"!!document.querySelector('{M} [data-pane=mission][data-id=\"{mid}\"]')", what=f'{mid} opens')
+    c.settle()
+
+
+def sv_detail(c):
+    """From the first page, the detail; waits for the « Suivi » section."""
+    c.tap(f'{M} [data-do="detail"]')
+    c.until(f"!!document.querySelector('{SV}')", what='the Suivi section is drawn')
+    c.settle()
+
+
+def sv_back(c):
+    """From the detail, back to the list."""
+    c.tap(f'{M} [data-do="first"]')
+    c.until(f"!!document.querySelector('{M} [data-do=\"detail\"]')", what='the first page')
+    c.tap(f'{M} [data-do="back"]')
+    c.until(f"!!document.querySelector('{M} [data-pane=list]')", what='back to the list')
+    c.settle()
+
+
+def sv_lines(c):
+    return [norm(x) for x in c.js(f"[...document.querySelectorAll('{SV} [data-crlines] li')].map(l => l.textContent)")]
+
+
+def sv_mount(c, docs, texts=None, trigram='ABC'):
+    """The bench's registry and missions (or `texts`), my report of X-003B among `docs`; the list drawn and my flights read."""
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_TEXTS_JS, texts or TEXTS)
+    c.open('missions', docs=docs, wait=False, app='company', trigram=trigram)
+    c.until(f"!!document.querySelector('{M} [data-id=\"X-003B\"] [data-flown]')", timeout=15000, what='my flights are read')
+    c.settle()
+
+
+def sv_doc(c, path, test):
+    """The document `path` once `test` holds (4 s), else as it is ({} when absent): the write goes through the frame's queue."""
+    for _ in range(40):
+        d = c.doc(path) or {}
+        if test(d):
+            return d
+        c.page.wait_for_timeout(100)
+    return c.doc(path) or {}
+
+
+def sv_today(c):
+    d = c.js("(() => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-') })()")
+    return d, '/'.join(reversed(d.split('-')))
+
+
+@case('N308', 'Missions › Suivi: the reports of a mission, every pilot\'s, one text line each (number · date · trigram); only mine make it « volée »',
+      'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0897 (maquette suivi.md; the ergonomist, 11 Dec 2026): the Suivi lists every published report of the mission, newest first, '
+      'in plain text (no link before SOG-0921); a report without trigram keeps its line without a name; « Volée le … · n vols » counts my '
+      'reports only — a mission only another pilot flew is « pas volée » for me, in the list, the sheet and the Registry, and the draw keeps it')
+def n308(c):
+    noauth = ['cr/reports/2026/CRX-001A-1.json', {'schema': 1, 'metadata': {'date': '2026-10-19', 'missionId': 'CRX-001A-1',
+                                                                             'missionNumber': 'X-001A'}}, 'document']
+    sv_mount(c, [report(1, 'X-003B', 'ABC'), report(3, 'X-003B', 'ABC'), report(2, 'X-003C', 'XYZ'), noauth])
+    c.eq([c.count(f'{M} [data-list] [data-id="{i}"] [data-flown]') for i in ('X-003C', 'X-001A')], [0, 1],
+         'only another pilot\'s report: not flown for me; a report without author: flown', what='list marks')
+    sv_open(c, 'X-003B')
+    c.eq(norm(c.text(f'{M} [data-pane=mission] [data-flown]') or ''), norm(row(c, 'flownOn').replace('{d}', '23/10/2026') + ' · ' +
+                                                                          rowp(c, 'svFlights', 2)), 'my last flight and how many', what='badge')
+    c.shot(f'N308_fiche_vols_{c.width}.png')
+    sv_detail(c)
+    c.eq(sv_lines(c), ['CR X-003B-3 · 23/10/2026 · ABC', 'CR X-003B-1 · 21/10/2026 · ABC'], 'my two reports, newest first', what='lines')
+    c.eq(c.count(f'{SV} a'), 0, 'the lines are plain text, no link (SOG-0921 will add it)', what='no link')
+    c.shot(f'N308_suivi_vols_{c.width}.png')
+    sv_back(c)
+    sv_open(c, 'X-003C')
+    c.eq(c.count(f'{M} [data-pane=mission] [data-flown]'), 0, 'another pilot\'s flight is not mine', what='not flown')
+    sv_detail(c)
+    c.eq([sv_lines(c), norm(c.text(f'{SV} [data-svstate=none]') or '')], [['CR X-003C-2 · 22/10/2026 · XYZ'], norm(row(c, 'svNotFlownMe'))],
+         'his report shown with his trigram, the mission not flown by me', what='other pilot')
+    sv_back(c)
+    sv_open(c, 'X-001A')
+    sv_detail(c)
+    c.eq(sv_lines(c), ['CR X-001A-1 · 19/10/2026'], 'a report without trigram keeps its line, without a name', what='no author')
+    sv_back(c)
+    c.page.select_option(f'{M} [data-k="family"]', 'TESTBRAVO')
+    c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='TESTBRAVO')
+    c.tap(f'{M} [data-do="draw"]')
+    c.until(f"!!document.querySelector('{M} [data-pane=mission][data-id=\"X-003C\"]')", what='the draw keeps the mission another pilot flew')
+    c.tap(f'{M} [data-do="back"]')
+    c.until(f"!!document.querySelector('{M} [data-do=regopen]')", what='the list')
+    c.tap(f'{M} [data-do="regopen"]')
+    c.until(_REG_READ, timeout=20000, what='the Registry read')
+    c.eq([norm(c.text(f'{R} [data-rowid="X-003B"] [data-rflown]') or ''), c.count(f'{R} [data-rowid="X-003C"] [data-rflown]')],
+         [norm(row(c, 'flownOn').replace('{d}', '23/10/2026') + ' · ' + rowp(c, 'svFlights', 2)), 0],
+         'the Registry row says my flights, never another pilot\'s, in one line', what='registry')
+    c.js(f"document.querySelector('{R} [data-rowid=\"X-003B\"]').scrollIntoView({{block: 'center'}})")
+    c.settle()
+    c.shot(f'N308_registre_{c.width}.png')
+    c.check_errors()
+
+
+@case('N309', 'Missions › Suivi: « Mes notes » kept in MY space (pilot/<TRI>/suivi/<ID>.json), its fields only, said « Enregistré · heure »',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0897 (Q1 of the ergonomist: the follow-up is the pilot\'s): my notes are written in my personal space, never in a file of '
+           'the missions the others read; the saved time in the French form « 12 h 10 »; read back at the next opening; without trigram, '
+           'nothing is offered (it says why)')
+def n309(c):
+    # without trigram first (a fresh page): nothing is offered, and it says why
+    sv_mount(c, [report(1, 'X-003B', 'ABC')], trigram='')
+    sv_open(c, 'X-002A')
+    sv_detail(c)
+    c.eq([c.count(f'{SV} [data-k=svnotes]'), c.count(f'{SV} [data-do=svabandon]'), c.count(f'{SV} [data-svnotri]')], [0, 0, 1],
+         'without trigram nothing is offered, and it says why', what='no trigram')
+    sv_mount(c, [report(1, 'X-003B', 'ABC')])
+    sv_open(c, 'X-002A')
+    sv_detail(c)
+    c.page.fill(f'{SV} [data-k="svnotes"]', 'Vent de travers, piste 33')
+    c.page.press(f'{SV} [data-k="svnotes"]', 'Tab')
+    c.until(f"(document.querySelector('{SV} [data-svsaved]')?.textContent || '').length > 0", what='the save is said')
+    saved = norm(c.text(f'{SV} [data-svsaved]') or '')
+    c.ok(re.fullmatch(r'Enregistré · \d{2} h \d{2}', saved) is not None, saved, 'Enregistré · 12 h 10 (the French time)')
+    d = sv_doc(c, 'pilot/ABC/suivi/X-002A.json', lambda d: d.get('notes') == 'Vent de travers, piste 33')
+    c.eq([sorted(d), d.get('mission'), d.get('notes'), d.get('abandonedAt')],
+         [['abandonedAt', 'mission', 'notes', 'schema', 'updated_at'], 'X-002A', 'Vent de travers, piste 33', ''],
+         'my file holds its fields only', what='my file')
+    c.eq(c.doc('missions/X_TEST/X-002A/suivi.yaml'), None, 'nothing is written in the mission folder', what='no shared file')
+    c.page.reload()
+    # the reload reopens the detail (SOG-0503, the history entry): my notes come back once my follow-up is read
+    c.until(f"document.querySelector('{SV} [data-k=svnotes]')?.value === 'Vent de travers, piste 33'", timeout=15000, what='my notes read back')
+    c.check_errors()
+
+
+@case('N310', 'Missions › Suivi: « Abandonner cette mission », said on the sheet, the list and the Registry; the draw leaves it out and says so, « Les voir » shows them; « Reprendre »',
+      'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0897 (Q3 of the ergonomist): a mission I dropped is left out of « Tirer au sort », never in silence (a note with « Les voir »); '
+           'the Registry keeps it, marked; « Reprendre » takes the drop back; my file only changes')
+def n310(c):
+    sv_mount(c, [report(1, 'X-003B', 'ABC')])
+    iso, fr = sv_today(c)
+    sv_open(c, 'X-002A')
+    sv_detail(c)
+    c.tap(f'{SV} [data-do="svabandon"]')
+    c.until(f"!!document.querySelector('{SV} [data-svab]')", what='the drop is said')
+    c.eq(norm(c.text(f'{SV} [data-svab]') or ''), norm(row(c, 'svAbandonedOn').replace('{d}', fr) + ' ' + row(c, 'svResume')),
+         'dropped today, with « Reprendre »', what='dropped')
+    d = sv_doc(c, 'pilot/ABC/suivi/X-002A.json', lambda d: d.get('abandonedAt') == iso)
+    c.eq(d.get('abandonedAt'), iso, 'my file says the day', what='my file')
+    c.shot(f'N310_suivi_abandon_{c.width}.png')
+    sv_back(c)
+    c.eq(norm(c.text(f'{M} [data-list] [data-id="X-002A"] [data-abandoned]') or ''), norm(row(c, 'svAbandonedRow')), 'the list row says it',
+         what='list')
+    c.page.select_option(f'{M} [data-k="family"]', 'TESTALPHA')
+    c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='TESTALPHA')
+    c.tap(f'{M} [data-do="draw"]')
+    c.until(f"!!document.querySelector('{M} [data-pane=mission][data-id=\"X-001A\"]')", what='the draw takes the other one')
+    note = f'#fNotes .f-note[data-key="missions-abandoned"]'
+    c.until(f"!!document.querySelector('{note}')", what='the note of the draw')
+    c.eq(norm(c.text(f'{note} span') or ''), norm(rowp(c, 'svDrawOut', 1)), 'the draw says what it left out', what='note')
+    c.shot(f'N310_tirage_{c.width}.png')
+    c.tap(f'{note} [data-act]')
+    c.until(f"!!document.querySelector('{M} [data-onlyab]')", what='« Les voir »: the dropped missions only')
+    c.eq(ids(c), ['X-002A'], 'only the dropped mission', what='only dropped')
+    c.tap(f'{M} [data-do="svall"]')
+    c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='« Tout montrer »')
+    sv_open(c, 'X-002A')
+    c.eq(norm(c.text(f'{M} [data-pane=mission] [data-abandoned]') or ''), norm(row(c, 'svAbandoned')), 'the sheet says it', what='sheet')
+    sv_detail(c)
+    c.tap(f'{SV} [data-do="svresume"]')
+    c.until(f"!!document.querySelector('{SV} [data-do=svabandon]')", what='« Reprendre »')
+    c.eq(sv_doc(c, 'pilot/ABC/suivi/X-002A.json', lambda d: d.get('abandonedAt') == '').get('abandonedAt'), '', 'my file no longer says it', what='taken back')
+    sv_back(c)
+    c.eq(c.count(f'{M} [data-list] [data-id="X-002A"] [data-abandoned]'), 0, 'the list no longer says it', what='list after')
+    c.check_errors()
+
+
+@case('N311', 'Missions › Suivi: the follow-up of the V2 read once, never written — « saisi dans la V2 », its status as it is, « Notes de la V2 » and « Reprendre dans mes notes », a drop of the V2 as a starting point',
+      'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0897 (Q2 of the ergonomist): suivi.yaml and the registry row of the V2 are read, never rewritten; « Volée le » of the V2 kept '
+           'when no report gives a date, marked « saisi dans la V2 »; « abandonnée » of the V2 is my starting point, « Reprendre » takes it '
+           'back in MY file; the other statuses shown as they are; the notes of the V2 in a read-only block; data/ is untrusted (closed list, '
+           'text never markup)')
+def n311(c):
+    reg = REGISTRY.replace("    folder: X_TEST/X-002A\n", "    folder: X_TEST/X-002A\n    status: cancelled\n    notes: '<img src=x onerror=alert(1)>'\n", 1)
+    suivi = ("mission: X-001A\nstatus: planned\nflownAt: '2026-09-02'\nnotes: Tour de piste à refaire\nupdated_at: '2026-09-02T10:00:00Z'\n"
+             "by: XYZ\n")
+    texts = [['missions/mission_registry.yaml', reg]] + TEXTS[1:] + [['missions/X_TEST/X-001A/suivi.yaml', suivi]]
+    sv_mount(c, [report(1, 'X-003B', 'ABC')], texts)
+    c.eq([c.count(f'{M} [data-list] [data-id="X-002A"] [data-abandoned]'), c.count(f'{M} [data-list] [data-id="X-001A"] [data-abandoned]')],
+         [1, 0], 'a drop of the V2 is my starting point', what='list')
+    sv_open(c, 'X-001A')
+    c.until(f"!!document.querySelector('{M} [data-pane=mission] [data-flown-v2]')", what='suivi.yaml read')
+    c.eq(norm(c.text(f'{M} [data-pane=mission] [data-flown-v2]') or ''), norm(row(c, 'flownOn').replace('{d}', '02/09/2026') + ' · ' +
+                                                                            row(c, 'svByV2')), '« Volée le » of the V2, marked', what='badge')
+    sv_detail(c)
+    c.eq([norm(c.text(f'{SV} [data-v2status]') or ''), norm(c.text(f'{SV} [data-v2text]') or ''), c.count(f'{SV} [data-do=svabandon]')],
+         [norm(row(c, 'svV2Status').replace('{s}', 'planifiée')), 'Tour de piste à refaire', 0],
+         'the V2 status as it is, its notes read-only; flown in the V2: no drop offered', what='V2 read')
+    c.shot(f'N311_suivi_v2_{c.width}.png')
+    c.tap(f'{SV} [data-do="sv2take"]')
+    c.until(f"document.querySelector('{SV} [data-k=svnotes]')?.value === 'Tour de piste à refaire'", what='« Reprendre dans mes notes »')
+    c.eq(sv_doc(c, 'pilot/ABC/suivi/X-001A.json', lambda d: d.get('notes') == 'Tour de piste à refaire').get('notes'), 'Tour de piste à refaire', 'into MY file', what='my notes')
+    c.eq(c.js(_TEXT_OF, 'missions/X_TEST/X-001A/suivi.yaml'), suivi, 'suivi.yaml never written', what='V2 untouched')
+    sv_back(c)
+    sv_open(c, 'X-002A')
+    sv_detail(c)
+    c.eq([norm(c.text(f'{SV} [data-svab]') or ''), c.text(f'{SV} [data-v2text]'), c.count(f'{SV} [data-v2notes] img'), c.count(f'{SV} [data-v2status]')],
+         [norm(row(c, 'svAbandonedV2') + ' ' + row(c, 'svResume')), '<img src=x onerror=alert(1)>', 0, 0],
+         'dropped in the V2; its note shown as text, never markup', what='V2 drop')
+    c.tap(f'{SV} [data-do="svresume"]')
+    c.until(f"!!document.querySelector('{SV} [data-do=svabandon]')", what='« Reprendre »')
+    c.eq(sv_doc(c, 'pilot/ABC/suivi/X-002A.json', lambda d: d.get('abandonedAt') == '').get('abandonedAt'), '', 'taken back in MY file', what='taken back')
+    c.ok('cancelled' in (c.js(_TEXT_OF, 'missions/mission_registry.yaml') or ''), '', 'the registry of the V2 keeps its status')
+    sv_back(c)
+    c.eq(c.count(f'{M} [data-list] [data-id="X-002A"] [data-abandoned]'), 0, 'no longer dropped for me', what='list after')
+    c.check_errors()

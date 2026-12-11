@@ -123,6 +123,26 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   edited line by line (comments and layout kept), read again and compared with what was meant (everything else identical), else the
   mission is re-written whole. One write per mission; the frame sends them in one pass. N22.
 
+### 3 quater. The follow-up of a mission (SOG-0897, maquette `maquette/suivi.md`, validated 11 Dec 2026)
+- **Pure part**: `follow.js` (no page, no storage). Three untrusted sources: the published reports (`cr/reports/`), MY follow-up
+  (`pilot/<TRI>/suivi/<ID>.json`), the V2's follow-up (`missions/<folder>/suivi.yaml`, and its copy in the registry row).
+- **The reports**: the mission of a report is the mission part of its number (`metadata.missionId`, « CRX-003B-1 »), else
+  `metadata.missionNumber`. Every pilot's report is listed in the Suivi, newest first, one plain-text line « CR X-003B-2 · 23/10/2026 ·
+  ABC » (no link before SOG-0921; a report without a trigram keeps its line without a name). « Volée le » counts MY reports only (or
+  reports without author): the last date and how many (« · 2 vols ») on the sheet and the Registry row; a mission only another pilot
+  flew stays « pas volée » for me and the draw keeps it (the ergonomist, 11 Dec). Cases N307, N308.
+- **Mine**: « Mes notes » (one line, 500 signs) and the drop (« Abandonner cette mission », a day; « Reprendre » takes it back) live
+  in my personal space, `pilot/<TRI>/suivi/<ID>.json` `{ schema: 1, mission, notes, abandonedAt, updated_at }`, never in a file of
+  the missions the others read; saved as typed (a pause) and said « Enregistré · 12 h 10 »; without a trigram nothing is offered and
+  the Suivi says why. A flown mission offers no drop. Cases N309, N310.
+- **The draw** leaves my dropped missions out, never in silence: a note « n mission(s) abandonnée(s) écartée(s) du tirage. » with
+  « Les voir » (the list, dropped missions only, « Tout montrer »). The list row, the sheet and the Registry row say « abandonnée ».
+  Case N310.
+- **The V2** is read, never rewritten nor purged: its « Volée le » kept when no report gives a date, marked « saisi dans la V2 »;
+  « abandonnée » is my starting point (« Reprendre » writes MY file); the other statuses shown as they are (« Statut dans la V2 : planifiée »); its notes in a read-only block « Notes de la V2 » with « Reprendre dans mes notes ». suivi.yaml (read at the
+  opening of a mission) wins over the registry's copy, as in the V2. Closed list of statuses, own keys, bounded texts, text never
+  markup. Case N311.
+
 ## 4. From the mission to the flight: `missionFlight(mission, assignment?)`
 
 - **Imposed points** (SOG-0193 L3, V3 § 10.47 c): a point of the flight that is a rendezvous, the target, or a turning point / zone whose
