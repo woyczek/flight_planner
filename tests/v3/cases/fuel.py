@@ -3112,6 +3112,11 @@ def _route_launcher(c, verbs):
             body = _LAUNCHER_STATUS
         elif u.path.endswith('/__setup/regen/verbs'):
             body = {'verbs': st['verbs']}
+        elif u.path.endswith('/__setup/regen/list'):      # SOG-0916 b: the list of the jobs (the frame's link « Travaux du lanceur (n) »); none = a launcher that does not give it
+            if st.get('jobs_list') is None:
+                route.fulfill(status=404, content_type='application/json', body='{}')
+                return
+            body = st['jobs_list']
         elif u.path.endswith('/__setup/folders'):
             body = {'folders': st.get('folders', [])}   # the launcher's shape (tools/launch.py _get_folders)
         elif u.path.endswith('/__setup/regen/job') and req.method == 'POST' and st.get('invalid'):
@@ -16059,8 +16064,10 @@ def f427(c):
         st['busy'] = True
         if running:
             st['running'] = running
+            st['jobs_list'] = {'ok': True, 'place': dict(running, started=int(time.time()) - 60, alive='alive', cancelling=False), 'queue': [], 'reads': [], 'locks': []}
         else:
             st.pop('running', None)
+            st.pop('jobs_list', None)   # a launcher that does not give the list: no link, the sentence alone
         docs = flight_docs()
         for d in docs:
             if d[0].endswith('current_flight.json'):
@@ -16069,12 +16076,23 @@ def f427(c):
         wait_quote(c)
         to_step(c, 0)
         c.tap(f'{FUEL} [data-do="levelauto"]')
-        c.until(f"(w) => (document.querySelector('{M}')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === w", norm(want),
+        SAID = "(() => { const m = document.querySelector('" + M + "'); if (!m) return ''; const k = m.cloneNode(true); k.querySelectorAll('a').forEach(a => a.remove()); return k.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() })()"   # the sentence, without the link that follows it
+        c.until(f"(w) => {SAID} === w", norm(want),
                 timeout=10000, what='the line of the level says the launcher is taken (red before: « route non vérifiée (poste occupé) »)')
         v = c.js(f"document.querySelector('{fl}').value")
         c.wait(1500)
-        c.eq([c.js(f"document.querySelector('{fl}').value"), norm(c.text(M) or '')], [v, norm(want)], 'the state stays, the level written at once '
+        c.eq([c.js(f"document.querySelector('{fl}').value"), c.js(SAID)], [v, norm(want)], 'the state stays, the level written at once '
              'stays', what='durable')
+        # SOG-0916 b: the durable line gives the frame's link « Travaux du lanceur (n) » (busy.link) when the launcher gives the list of its jobs; nothing when it does not
+        link = c.js(f"[...document.querySelectorAll('{M} a[data-jobslink]')].map(a => [a.getAttribute('href'), a.textContent.trim()])")
+        if running:
+            c.ok(len(link) == 1 and link[0][0] == '#settings?card=jobs' and bool(link[0][1]), link, 'the line of the level gives the link of the frame to the jobs of the launcher, after the sentence')
+        else:
+            c.ok(all(not re.search(r'\d', t) for _, t in link), link, 'a launcher that does not give its list: the link, if the first drawing has one (the list was not read yet), carries no count')
+        # SOG-0916 (the ergonomist, 11 Dec): the frame's refusal note closes BY ITSELF (nobody taps its cross): it must not follow the pilot to « Suivant · Route »; the line of the level, the durable state, stays
+        left = c.js("(async () => { for (let i = 0; i < 160; i++) { if (!document.querySelector('#fNotes .f-note')) return i * 100; await new Promise(r => setTimeout(r, 100)) } return -1 })()")
+        c.ok(0 <= left <= 13000, left, 'the refusal note (there or not) is gone by itself within the lifetime of an alert in the frame (12 s), without a tap')
+        c.eq(c.js(SAID), norm(want), 'and the line of the level still says it: the durable state outlives the note', what='line after the note')
         c.js(_F281_NOTES_OFF)
         c.js(f"document.querySelector('{fl}').scrollIntoView({{block: 'center'}})")
         c.shot(f'F427_{c.design}_390_{c.lang}_{tag}.png')
