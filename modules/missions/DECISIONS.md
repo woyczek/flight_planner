@@ -401,3 +401,8 @@
   « par ABC » on the Registry: the Registry and the draw are MY flights). The lines are plain text: a link to a report waits for its
   address in modules/report (SOG-0921). Debt (SOG-0920): the help of the follow-up in en, de, es (`help/*.md`, « changé »).
   Cases N308-N311, red before (the screen absent), green after.
+  - **Same day, the ergonomist's two conditions** for the midday train: « Abandonnée le … Reprendre » heads the Suivi, in place of
+    « Pas encore volée. » (the validated maquette; a flown mission is never dropped, so it never follows a « Volée le »). And the
+    truth of the notes: `pilot/<TRI>/suivi/` is sent to the shared data repository (DATA_MAP: `pilot/<TRI>/`, policy
+    `record`, not `cache`), so « Une note pour vous » became « Une note sur cette mission », with « rangée dans votre dossier
+    du dépôt : lisible par qui a accès au dépôt » under the field. N309 and N310 red before, green after.

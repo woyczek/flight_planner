@@ -18490,6 +18490,9 @@ def n309(c):
     sv_mount(c, [report(1, 'X-003B', 'ABC')])
     sv_open(c, 'X-002A')
     sv_detail(c)
+    c.eq([c.js(f"document.querySelector('{SV} [data-k=svnotes]').placeholder"), norm(c.text(f'{SV} [data-svwhere]') or '')],
+         ['Une note sur cette mission', norm('rangée dans votre dossier du dépôt\u202f: lisible par qui a accès au dépôt')],
+         'pilot/<TRI>/ is in the shared data repository: the field says so (the ergonomist, 11 Dec)', what='where it goes')
     c.page.fill(f'{SV} [data-k="svnotes"]', 'Vent de travers, piste 33')
     c.page.press(f'{SV} [data-k="svnotes"]', 'Tab')
     c.until(f"(document.querySelector('{SV} [data-svsaved]')?.textContent || '').length > 0", what='the save is said')
@@ -18521,6 +18524,9 @@ def n310(c):
          'dropped today, with « Reprendre »', what='dropped')
     d = sv_doc(c, 'pilot/ABC/suivi/X-002A.json', lambda d: d.get('abandonedAt') == iso)
     c.eq(d.get('abandonedAt'), iso, 'my file says the day', what='my file')
+    c.eq([c.js(f"document.querySelector('{SV}').firstElementChild?.hasAttribute('data-svab')"), c.count(f'{SV} [data-svstate]')],
+         [True, 0], 'the drop line heads the Suivi and replaces « Pas encore volée. » (the maquette; the ergonomist, 11 Dec)',
+         what='order')
     c.shot(f'N310_suivi_abandon_{c.width}.png')
     sv_back(c)
     c.eq(norm(c.text(f'{M} [data-list] [data-id="X-002A"] [data-abandoned]') or ''), norm(row(c, 'svAbandonedRow')), 'the list row says it',
