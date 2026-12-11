@@ -15335,12 +15335,12 @@ def f409(c):
 
 
 # SOG-0841 (2a): the arrival's procedures read, its ground never tried (groundStatus { state: none, procs: true }); fetchGround records the
-# number of its arguments (a gesture passes one: never the internal « sans geste » flag) and leaves the launcher busy with another job
+# number of its arguments and its reason (a gesture passes two: the options { why }, never the internal « sans geste » flag) and leaves the launcher busy with another job
 _F413_INIT = """(() => { let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
     real = v && { ...v, create: (...a) => { const db = v.create(...a);
       try { window.__gst = { LFML: { state: 'none', procs: true } }; window.__gargs = []; window.__ptries = 0; window.__gon = [];
         db.groundStatus = async icao => ({ ...(window.__gst[icao] || { state: 'none' }) });
-        db.fetchGround = async function (icao) { window.__gargs.push(arguments.length); window.__gst[icao] = { state: 'reading' };
+        db.fetchGround = async function (icao) { window.__gargs.push([arguments.length, arguments[1] && arguments[1].why]); window.__gst[icao] = { state: 'reading' };
           await new Promise(r => setTimeout(r, 900));
           window.__gst[icao] = { state: 'busy', reason: 'busy', running: { set: 'base', verb: 'update' } }; return { ok: false, reason: 'busy' } };
         const fp = db.fetchProcedures; db.fetchProcedures = (...x) => { window.__ptries++; return fp.apply(db, x) };
@@ -15393,8 +15393,8 @@ def f413(c):
     c.eq(norm(c.text(f'{arr} [data-ground="busy"]')),
          'Le lanceur est pris : Base · Mettre à jour.',
          'the frame\'s waiting sentence (ctx.launcher.busy.text), never « Sol non lu »', what='busy')
-    c.eq([c.count(f'{arr} [data-do="groundretry"]'), c.js('[window.__gargs, window.__ptries]')], [0, [[1], 0]],
-         'no button while busy; « Lire le sol » read the ground once, as a gesture (one argument), not the procedures', what='[button, [calls, procedures]]')
+    c.eq([c.count(f'{arr} [data-do="groundretry"]'), c.js('[window.__gargs, window.__ptries]')], [0, [[[2, 'flight-plan']], 0]],
+         'no button while busy; « Lire le sol » read the ground once, as a gesture (two arguments: the options with its reason, never the internal flag), saying why (the plan of the flight), not the procedures', what='[button, [calls, procedures]]')
     shots('busy')
 
 

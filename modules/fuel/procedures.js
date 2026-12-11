@@ -1012,7 +1012,9 @@ export function createProcedures(host) {
     });
     refillGround(k);
     try {
-      await ctx.aerodb.fetchGround(k);
+      await ctx.aerodb.fetchGround(k, {
+        why: 'flight-plan' // SOG-0916 b (c) : le sol relu pour le plan de vol de l'écran
+      });
     } catch {
       /* l'état dit pourquoi */
     }

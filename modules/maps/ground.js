@@ -268,7 +268,9 @@ function autoRead(icao) {
     const st = g.st.get(icao)?.state;
     // SOG-0841 (2a) : « busy » est « pas maintenant » (le lanceur reprend la lecture sans geste) : la Carte ne la redemande pas
     if (['failed', 'reading', 'ok', 'busy'].includes(st)) return;
-    const done = (async () => api.readGroundAuto(icao))().catch(() => null); // partie tout de suite : l'état redemandé la voit
+    const done = (async () => api.readGroundAuto(icao, {
+      why: 'screen-open' // SOG-0916 b (c) : la Carte s'ouvre : le sol du terrain se lit (la liste des travaux du lanceur le dit)
+    }))().catch(() => null); // partie tout de suite : l'état redemandé la voit
     status(icao);
     setTimeout(() => S?.ctx === ctx && status(icao), 1500);
     done.then(() => S?.ctx === ctx && groundChanged(icao, false));
