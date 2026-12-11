@@ -1275,7 +1275,9 @@ say what was drawn; `geo.w0`, `geo.w1` (metres) and `geo.zoomed` say the window,
 ### 8.6 The gesture
 
 `lib/axis_window.js`, written once for the profile and the cut: two fingers pinch to zoom around their middle and slide to
-move the window (at least 5 NM visible, never outside the flight); a double tap or double click goes back to the whole
+move the window (at least 5 NM visible, never outside the flight); two fingers that slide TOGETHER move it without zooming: the
+gesture is read once per frame (both fingers' moves in) and classified at its first 10 px — the fingers' distance changed more
+than their centre moved is a pinch, otherwise a slide whose span is held, until the distance changes by 30 % (SOG-0910, E102); a double tap or double click goes back to the whole
 flight; **one finger is never taken**: it is the reading cursor. On a screen: the wheel zooms around the pointer — Ctrl + wheel
 always (a trackpad pinch too), the wheel alone when the profile's container does not scroll (the sheet, the map: the wheel would be
 lost there; amended 5 Nov 2026, SOG-0005, by the ergonomics session), and stays the page's when the profile moves with a page that

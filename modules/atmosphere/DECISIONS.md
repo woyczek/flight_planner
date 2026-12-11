@@ -807,3 +807,15 @@ The memory of the V3 atmosphere module: every choice, dated, with its reason. Ne
   window of its last drawing, `S.xsDrawn`); the Map's profile does not and is unchanged. Case E101 (red before: 8 rewrites), E8 green.
 - (a) — one horizontal finger moves the window, one vertical finger scrolls, a short tap opens the sounding — comes next, after the
   user's answer to Q-0373.
+
+## 11 December 2026 — two fingers that slide together never zoom (SOG-0910; case E102)
+
+- The user, 10 Dec (Q-0373, on the recette page): « on peut zoomer, mais si on veut scroller à deux doigts, le zoom change. comme si
+  un doigt restait en place. »
+- Two causes in `axis_window.js`: the gesture was read at EACH finger's pointermove — between the first finger's move and the second's,
+  the first had moved alone, the distance between the fingers changed, and the zoom with it (the « finger left in place »); and every
+  change of that distance zoomed, so a hand that slides (its fingers' distance wavering by a few pixels) zoomed a little all along.
+- **Rule**: the two-finger gesture is read once per frame (requestAnimationFrame; a pending frame is read before a lift) and
+  classified at its first 10 px (24 px while one finger alone has moved: the other's move often comes a frame later): the distance
+  changed more than the centre moved = a pinch (zoom and slide, as before); otherwise a slide, whose span is held; a distance that changes by 30 % later makes it a pinch from there (no jump). The same on the Map's
+  profile. Case E102 (red before: the span changes during a slide), E101, E8 and the profile's pinch cases green.
