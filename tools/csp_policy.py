@@ -78,14 +78,16 @@ def module_files(root):
     return [os.path.join(root, 'modules', m, 'meta.js') for m in app_modules(root)]
 
 
-def module_hosts(root):
-    """Sources CSP des hôtes déclarés par meta.net des modules (https://hôte ou https://hôte/chemin/), dans l'ordre ; une entrée
-    qui n'est pas un hôte public écrit simplement est ignorée. Lève MetaError si la liste des modules est vide, si un module n'a pas de meta.js, ou si sa meta n'y est pas lisible."""
-    out = []
-    files = module_files(root)
-    if not files:
+def module_hosts_by(root):
+    """{ identifiant du module : [sources CSP] } des hôtes déclarés par meta.net de chaque module de la suite V3 (https://hôte ou https://hôte/chemin/), dans l'ordre des modules ; un module
+    sans hôte n'y est pas ; une entrée qui n'est pas un hôte public écrit simplement est ignorée. Lève MetaError si la liste des modules est vide, si un module n'a pas de meta.js, ou si sa meta
+    n'y est pas lisible."""
+    mods = app_modules(root)
+    if not mods:
         raise MetaError('modules/ : aucun module trouvé (ni module.js ni meta.js) — une politique sans la lecture des modules n\'a pas de sens')
-    for p in files:
+    by = {}
+    for m in mods:
+        p = os.path.join(root, 'modules', m, 'meta.js')
         try:
             with open(p, encoding='utf-8') as f:
                 text = f.read()
@@ -95,6 +97,7 @@ def module_hosts(root):
         if not meta:
             raise MetaError(f'{os.path.relpath(p, root)} : pas de « export const meta = {{ … }}; » lisible')
         net = re.search(r'\bnet\s*:\s*\[([^\]]*)\]', meta.group(1))
+        out = []
         for a, b in re.findall(r"'([^']*)'|\"([^\"]*)\"", net.group(1) if net else ''):
             host = (a or b).strip().lower().removeprefix('https://')
             if not NET_RE.match(host) or host.split('/')[0] in ('localhost',) or re.fullmatch(r'[\d.]+', host.split('/')[0]):
@@ -102,6 +105,16 @@ def module_hosts(root):
             src = 'https://' + host if '/' not in host else 'https://' + host.rstrip('/') + '/'
             if src not in out:
                 out.append(src)
+        if out:
+            by[m] = out
+    return by
+
+
+def module_hosts(root):
+    """Sources CSP des hôtes déclarés par meta.net des modules, dans l'ordre, sans doublon (la liste de `module_hosts_by`, à plat) ; mêmes erreurs."""
+    out = []
+    for hosts in module_hosts_by(root).values():
+        out += [h for h in hosts if h not in out]
     return out
 
 

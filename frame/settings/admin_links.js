@@ -133,6 +133,20 @@
       'Dónde están la suite, los datos, las descargas y los archivos de Little Navmap en este equipo; solo lectura, con «Abrir».'
     ]
   }, {
+    // les hôtes que les pages peuvent contacter (SOG-0121) : lecture seule des tables du lanceur, rangés par origine (GET /__setup/sites)
+    id: 'hosts',
+    panel: 'hosts',
+    where: 'launcher',
+    title: ['Hôtes que la page peut contacter', 'Hosts the page may contact', 'Hosts, die die Seite kontaktieren darf',
+      'Hosts que la página puede contactar'
+    ],
+    text: [
+      'Les sites que les pages de la suite ont le droit d’appeler, rangés selon leur origine (code, configuration, modules, ajoutés par vous) ; en lecture seule.',
+      'The websites the suite’s pages are allowed to call, sorted by origin (code, configuration, modules, added by you); read only.',
+      'Die Websites, die die Seiten der Suite aufrufen dürfen, nach Herkunft geordnet (Code, Konfiguration, Module, von Ihnen hinzugefügt); nur lesbar.',
+      'Los sitios que las páginas de la suite pueden llamar, ordenados por su origen (código, configuración, módulos, añadidos por usted); solo lectura.'
+    ]
+  }, {
     id: 'data',
     href: 'frame/?app=maintenance#data',
     same: true, // une autre application du même cadre : dans le même onglet

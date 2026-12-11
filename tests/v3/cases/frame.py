@@ -33,7 +33,7 @@ Rules covered
     proposes what fits (GitLab: the pilots' tokens; GitHub: a GitLab project), the exported configuration carries it, the pilot's Access
     card follows it (A49).
 
-Cases: A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 A14 A15 A16 A17 A18 A19 A20 A25 A26 A27 A28 A29 A30 A31 A32 A33 A34 A43 A48 A49.
+Cases: A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 A14 A15 A16 A17 A18 A19 A20 A25 A26 A27 A28 A29 A30 A31 A32 A33 A34 A43 A48 A49 A560.
 """
 import json
 import math
@@ -1580,6 +1580,75 @@ def a47(c):
     c.tap('[data-act="folderOpen"][data-id="data"]')
     c.wait(300)
     c.eq(opened, [{'id': 'data'}], 'the id only goes to the launcher, never a path', what='open request')
+
+
+@case('A560', 'Administration › Hosts the page may contact: read only, sorted by origin, every host of the policy shown, the relayed ones marked', 'A', designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0121 (option A, 11 Dec 2026): the card reads the launcher\'s tables as they are (GET /__setup/sites: fixed, config, modules by module, pages, user, relay) and invents none; categories = the ORIGIN of each host; every host of csp_policy.CONNECT is displayed; a host the launcher\'s relay calls says « passe par le lanceur »; nothing to type')
+def a560(c):
+    import importlib
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    L = importlib.import_module('launch')
+    real = L.sites_view()
+    body = dict(real, user=['https://ajout.example.org'])
+    asked = []
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True,
+              'relaxNav': False, 'host': 'TEST', 'lan': False}
+    sites = {'body': body}
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        out = {}
+        if path.endswith('/__setup/status'):
+            out = status
+        elif path.endswith('/__setup/sites'):
+            asked.append(route.request.method)
+            if sites['body'] is None:
+                return route.fulfill(status=404, content_type='application/json', body='{"error": "inconnu"}')
+            out = sites['body']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(out))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-act=\"adminPanel\"][data-panel=\"hosts\"]')", what='the « Hôtes que la page peut contacter » entry (with a launcher)')
+    c.tap('[data-act="adminPanel"][data-panel="hosts"]')
+    c.until("document.querySelectorAll('[data-hosts-group]').length > 0", what='the groups are drawn')
+    groups = c.js("[...document.querySelectorAll('[data-hosts-group]')].map(s => [s.dataset.hostsGroup, s.dataset.module || '', [...s.querySelectorAll('[data-host]')].map(li => li.dataset.host)])")
+    ids = [g[0] for g in groups]
+    c.eq(ids, ['fixed', 'config'] + ['modules'] * len(real['modules']) + ['pages', 'user', 'relay'],
+         'the origins in the launcher\'s order: code, configuration, one group per module, tool pages, yours, the launcher alone', what='groups')
+    by = {g[0] + ':' + g[1]: g[2] for g in groups}
+    c.eq(by['fixed:'], list(L.CSP_CONNECT), 'every host of the policy\'s fixed list is displayed, none added', what='fixed')
+    c.eq(by['config:'], real['config'], 'the configuration\'s sites as read', what='config')
+    for m, hosts in real['modules'].items():
+        c.eq(by['modules:' + m], hosts, f'module « {m} »: the hosts of its meta.net, grouped by module', what='module ' + m)
+    c.eq(by['pages:'], sum(real['pages'].values(), []), 'the tool pages: the hosts of their own policy', what='pages')
+    c.eq(by['user:'], ['https://ajout.example.org'], 'the sites added on this computer', what='user')
+    only = [h for h in real['relay'] if h not in {x.split('//', 1)[1].split('/')[0] for g in groups if g[0] != 'relay' for x in g[2]}]
+    c.ok(only, only, 'the fixture has a relayed host no other list holds')
+    c.eq(by['relay:'], only, 'the relayed hosts no other list holds, under « Seulement par le lanceur »', what='relay only')
+    mark = norm(tx('frame/settings/launcher.js', 'hostsRelay', c.lang))
+    relayed = c.js("[...document.querySelectorAll('[data-host]')].filter(li => li.querySelector('[data-relayed]')).map(li => li.dataset.host)")
+    want = [h for h in dict.fromkeys(x for g in groups if g[0] != 'relay' for x in g[2]) if h.split('//', 1)[1].split('/')[0] in real['relay']]
+    c.ok(want, want, 'the fixture has listed hosts that the relay calls')
+    c.eq(sorted(set(relayed)), sorted(set(want + only)), 'the mark is on the hosts the relay calls, and only on them', what='marked hosts')
+    c.ok(mark in norm(c.text('[data-host="https://api.ivao.aero"]')), c.text('[data-host="https://api.ivao.aero"]'), 'the mark says « passe par le lanceur » in the language of the run')
+    c.ok('data-relayed' not in c.js("document.querySelector('[data-host=\"https://tile.openstreetmap.org\"]').innerHTML"), '', 'a host the page calls itself has no mark')
+    c.eq(norm(c.text('[data-hosts-group="fixed"] h4')), norm(tx('frame/settings/launcher.js', 'fixed', c.lang, after='hostsGroups')), 'the group title in the language of the run', what='title')
+    c.eq(c.count('[data-card="hosts"] input, [data-card="hosts"] button, [data-card="hosts"] textarea'), 0, 'nothing to type or press: read only', what='controls')
+    c.eq(asked, ['GET'], 'one read of the launcher\'s list, no write', what='requests')
+    # an older launcher (no modules / pages / relay keys): the lists it has are drawn, nothing broken
+    sites['body'] = {'fixed': real['fixed'], 'config': real['config'], 'user': []}
+    c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
+    c.tap('[data-act="adminPanel"][data-panel="hosts"]')
+    c.until("document.querySelectorAll('[data-hosts-group]').length > 0", what='the groups of an older launcher')
+    c.eq(c.js("[...document.querySelectorAll('[data-hosts-group]')].map(s => s.dataset.hostsGroup)"), ['fixed', 'config', 'user', 'relay'],
+         'without the new keys: code, configuration, yours, the launcher alone', what='older launcher')
+    # no answer: said, never an empty card
+    sites['body'] = None
+    c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
+    c.tap('[data-act="adminPanel"][data-panel="hosts"]')
+    c.until("!!document.querySelector('[data-hosts] [data-kind=\"err\"]')", what='the failure is said')
+    c.eq(norm(c.text('[data-hosts] [data-kind="err"]')), norm(tx('frame/settings/launcher.js', 'hostsFail', c.lang)), 'in the language of the run', what='failure')
 
 
 @case('A48', 'A service screen and an older launcher: said, never a broken screen', 'A', designs=('standard',), screens=False, night=False, langs4=True,

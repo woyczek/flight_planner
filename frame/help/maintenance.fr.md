@@ -434,6 +434,10 @@ nommés sans lien) ; chemins relatifs à la racine de la suite : `frame/aerodb/b
 - **Dossiers du poste** (Administration, avec le lanceur) : où sont la suite, les données, les téléchargements, les
   bases et les fiches de Little Navmap sur ce poste, chemin en lecture seule et d'où il vient ; « Ouvrir » montre le
   dossier dans l'explorateur. Un chemin se change là où il est dit, jamais ici ; X-Plane est inconnu du lanceur.
+- **Hôtes que la page peut contacter** (Administration, avec le lanceur) : les sites que les pages de la suite ont le droit
+  d’appeler, en lecture seule, rangés selon leur origine (le code, la configuration, chaque module, les pages d’outil, ceux
+  que vous avez ajoutés) ; un site que le lanceur appelle à la place de la page porte la mention « passe par le lanceur ».
+  Un site se retire dans Maintenance, jamais ici.
 - **Jetons des pilotes (GitLab)** : dans l'application Maintenance, sur le poste du lanceur, « Jetons des pilotes »
   crée un jeton d'accès de projet par pilote (à son trigramme, rôle Developer, un an au plus) et le révoque. Après
   « Créer le jeton », l'écran ne montre que lui, en haut : copiez-le aussitôt (il ne sera plus affiché), avec ce qu'il
