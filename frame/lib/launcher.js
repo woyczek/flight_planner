@@ -593,6 +593,7 @@ export function launcherClient({
         hide: () => uiDismiss?.(noteKey)
       });
     // SOG-0916 b : le compte des travaux pour le lien « Travaux du lanceur (n) », lu sur regen/list (au plus toutes les 3 s, sans bruit : un échec ne dit rien) ; null = pas lu, -1 = pas de liste
+    const JOBS_WAIT_MS = 1500;
     let jobsN = null,
       jobsAt = 0,
       jobsP = null;
@@ -601,7 +602,12 @@ export function launcherClient({
       if (Date.now() - jobsAt < 3000) return jobsP; // la lecture récente (ou en cours) est rendue à qui l'attend : `busy.ready()`
       jobsAt = Date.now();
       return jobsP = (async () => {
-        const res = await request('regen/list').catch(() => null),
+        // la lecture est BORNÉE (le lanceur pris est celui qui répond le plus mal) : au-delà, le lien reste sans nombre et le prend au dessin suivant
+        const ctl = new AbortController(),
+          timer = setTimeout(() => ctl.abort(), JOBS_WAIT_MS),
+          res = await request('regen/list', {
+            signal: ctl.signal
+          }).catch(() => null).finally(() => clearTimeout(timer)),
           b = res?.body;
         if (!res) return;
         if (res.status >= 400 || b?.ok !== true) return void(jobsN = -1);
@@ -623,8 +629,8 @@ export function launcherClient({
       link: () => (readJobs(),
         jobsLink()
       ), // « Travaux du lanceur (n) » : { label, href } ; null sans liste (appareil appairé, lanceur plus ancien que la liste)
-      ready: () => Promise.resolve(readJobs()).catch(
-        () => {}), // le compte lu : qui dessine la ligne durable l'attend, pour que le lien porte son nombre dès le premier dessin
+      ready: () => Promise.race([Promise.resolve(readJobs()).catch(() => {}), new Promise(done => setTimeout(done,
+        JOBS_WAIT_MS))]), // le compte lu, au plus JOBS_WAIT_MS : qui dessine la ligne durable l'attend, jamais plus longtemps
       later: wait.later,
       cancel: wait.cancel,
       pending: wait.pending
