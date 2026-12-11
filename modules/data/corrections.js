@@ -116,7 +116,7 @@ const CT = {
     'Korrektur gespeichert: wird bei der nächsten Aktualisierung der Basis angewendet.',
     'Corrección guardada: se aplicará en la próxima actualización de la base.'
   ],
-  updateBase: ['Mettre à jour la base appareils', 'Update the aircraft base', 'Luftfahrzeug-Basis aktualisieren',
+  updateBase: ['Mettre à jour la base des aéronefs', 'Update the aircraft base', 'Luftfahrzeug-Basis aktualisieren',
     'Actualizar la base de aeronaves'
   ],
   removed: ['Correction retirée : la base la perd à sa prochaine mise à jour.',

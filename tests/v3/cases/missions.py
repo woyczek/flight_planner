@@ -15720,7 +15720,7 @@ route_order: [ORIGIN, PT1, PT2, DESTINATION]
       'the name of a place; a name only for a place the pilot may see (pilotView); invented mission and places')
 def n259(c):
     texts = {
-        'fr': ['Mission X-618A : Lac Inventé → Plateau Sans Position (2 points), à compléter. Vitesse de la mission (300 kt) non appliquée : le devis garde celle de l’appareil.',
+        'fr': ['Mission X-618A : Lac Inventé → Plateau Sans Position (2 points), à compléter. Vitesse de la mission (300 kt) non appliquée : le devis garde celle de l’aéronef.',
                'Lac Inventé n’a pas de code : ni piste, ni procédures, ni météo pour ce terrain.',
                'Plateau Sans Position n’a ni code ni position : ce lieu n’est pas repris dans la route.'],
         'en': ['Mission X-618A: Lac Inventé → Plateau Sans Position (2 points), to complete. Mission speed (300 kt) not applied: the quote keeps the aircraft’s.',
