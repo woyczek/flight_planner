@@ -7720,6 +7720,36 @@
  ],
  "decisions": [
   {
+   "id": "Q-0380",
+   "fiche": "SOG-0333",
+   "app": "maintenance",
+   "question": "Compte rendu › Mesures : le journal du « planificateur de courbes carburant » dans XP12\\Output, c’est quel fichier ?",
+   "context": "Aujourd’hui, « Mesures » ne lit que les fichiers FuelPhaseMonitor du dossier Output d’X-Plane. Sans un exemple de la forme du second journal, on ne peut pas écrire sa lecture sans deviner.",
+   "options": [
+    "Tu déposes dans organisation/ ses 5 premières lignes, valeurs inventées (la forme suffit)",
+    "C’est le FuelPhaseMonitor déjà lu : on ne fait que le carnet d’X-Plane",
+    "Plus tard"
+   ],
+   "since": "2026-12-11",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0381",
+   "fiche": "SOG-0333",
+   "app": "maintenance",
+   "question": "Compte rendu › Mesures : pour lire le carnet d’X-Plane (Output/logbooks), comment connaître ses colonnes ?",
+   "context": "Aucune valeur de ton carnet n’entre dans le dépôt : les cas reprennent des valeurs inventées. La troisième réponse ne demande rien sur ton poste.",
+   "options": [
+    "Features lit les 3 premières lignes sur ton poste, sans rien copier ni garder",
+    "Tu déposes 3 lignes aux valeurs inventées",
+    "D’après la forme publique de Laminar, avec « ligne non lue » si elle diffère"
+   ],
+   "since": "2026-12-11",
+   "state": "todo",
+   "recommended": 2
+  },
+  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
