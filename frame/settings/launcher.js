@@ -712,7 +712,7 @@
         }).join('');
       const attrs = `data-hosts-group="${esc(g.id)}"${g.module ? ` data-module="${esc(g.module)}"` : ''}`;
       if (!rows) return `<section ${attrs}><p class="f-muted" style="margin:6px 0">${esc(title)} · ${esc(t(T.hostsNone))}</p></section>`;
-      return `<section ${attrs}><details${g.id === 'user' ? ' open' : ''}><summary style="padding:6px 0">${esc(title)} · ${esc(t(T.hostsCount, { n: g.hosts.length }))}</summary><ul style="list-style:none;margin:0 0 8px;padding:0">${rows}</ul></details></section>`;
+      return `<section ${attrs}><details${g.id === 'user' ? ' open' : ''}><summary style="padding:6px 0">${esc(title)} · ${esc(t(T.hostsCount, { n: g.hosts.length }))}</summary><ul style="list-style:none;margin:0 0 8px;padding:0 0 0 1.7em">${rows}</ul></details></section>`;
     }).join('');
   }
   /** Volet « Mise à jour de la suite » de la carte Administration (A3) : le canal, « Vérifier » (le plan), « Mettre à jour ». */

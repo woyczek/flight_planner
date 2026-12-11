@@ -1655,6 +1655,9 @@ def a560(c):
     c.js("document.querySelectorAll('[data-hosts] details').forEach(d => { d.open = true })")
     c.ok('://' not in c.text('[data-card="hosts"]'), '', 'no « https:// » on a line: the introduction says they are all https')
     c.eq(c.js("[...document.querySelectorAll('[data-host]')].filter(li => /^https:/.test(li.querySelector('code').textContent)).length"), 0, 'a host line starts at the host name', what='scheme')
+    # the levels are staggered (the user's rule of lists): a host starts at the text of the title of its fold (after the chevron), never left of it
+    left = c.js("[...document.querySelectorAll('[data-hosts] details')].map(d => { const r = document.createRange(); r.selectNodeContents(d.querySelector('summary')); return [d.querySelector('summary').textContent.trim().slice(0, 24), Math.round(r.getBoundingClientRect().left), Math.round(Math.min(...[...d.querySelectorAll('[data-host] code')].map(e => e.getBoundingClientRect().left)))] })")
+    c.eq([x[0] for x in left if x[2] < x[1]], [], 'the hosts of a fold start at the text of its title, not left of it', what='indent')
     box = c.js("(() => { const k = document.querySelector('[data-card=\"hosts\"]').getBoundingClientRect(); return [...document.querySelectorAll('[data-card=\"hosts\"] *')].filter(e => e.getBoundingClientRect().right > k.right + 1).map(e => e.tagName + ':' + (e.textContent || '').slice(0, 30)) })()")
     c.eq(box, [], 'nothing leaves the card at any width: a long host wraps', what='overflow')
     tall = c.js("Math.max(...[...document.querySelectorAll('[data-host]')].map(li => li.getBoundingClientRect().height))")
