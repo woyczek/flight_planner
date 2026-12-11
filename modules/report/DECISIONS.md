@@ -296,3 +296,7 @@ Memory of the V3 report module: every choice, dated, with its reason. Chat histo
   pane is ~530 px wide and must keep its one row) the label takes its own line. No empty label for a new report. The sheet's labels
   may break a word that does not fit 32 mm; G23 measures every label against its value (the German « Vollständiges Rufzeichen »
   filled). G23 red on 7c1027803 (the two gestures on two rows at 390).
+- **11 Dec 2026 — a hand-over `open` is checked by report itself** (Sécurisation; case G28): `pilot/handoff.json` is an untrusted
+  input (another module, a device); `takeHandoff` reopens only a path the expression of missions accepts (`follow.js crPath`:
+  `cr/reports/`, ASCII segments, a `.json` name, no « .. », 200 signs at most — `crOpenPath`). A refused `open` erases the hand-over
+  all the same and shows nothing more. Counter-test: without the guard G28 is red (the forged file's date shown).
