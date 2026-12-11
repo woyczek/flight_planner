@@ -134,6 +134,7 @@ MAX_UNKNOWN_SPACES = 100      # revue de Sécurisation (18 nov.) : les espaces i
 MAX_UNKNOWN_RULES = 50
 MAX_TERRAIN_RULES = 100      # SOG-0539 : les références rangées par terrain (l'écran en montre 40 au plus : `total` dit le reste)
 MAX_CHANGES = 60
+MAX_VIOLATED_IDS = 64      # SOG-0915 : les identifiants de règles violées rendus (distincts, triés) ; le compte exact `violated_n` dit le reste
 
 
 def points_of(r):
@@ -189,6 +190,16 @@ def terrain_rules_of(summary):
     return out
 
 
+def violated_block(res):
+    """SOG-0915 (l'état « fautive » de l'écran) : { violated_ids, violated_n, budget_out } de la route de tête d'un résultat du moteur. `violated_ids` : les identifiants DISTINCTS des règles violées (`violations[].values.id`, textes non vides), triés, 64 au plus ; `violated_n` : le nombre exact d'identifiants distincts (même au-delà de 64) ;
+    `budget_out` : vrai quand la route est fautive (violated_n > 0) ET qu'une reprise RAD ou du contrôle, ou le calcul, s'est arrêté sur un budget d'états ou de temps (une reprise notée `budget`, le calcul `interrupted`, la recherche « Budget de recherche atteint ») ; faux quand la recherche a fini sans trouver de route conforme."""
+    p = res.get('primary') or {}
+    ids = sorted({str(i) for i in ((x.get('values') or {}).get('id') for x in p.get('violations') or [] if isinstance(x, dict)) if isinstance(i, (str, int)) and not isinstance(i, bool) and str(i)})
+    tried = [*(res.get('rad_search_attempts') or []), *((p.get('judge') or {}).get('attempts') or [])]
+    out = bool(ids) and bool(res.get('interrupted') or any(isinstance(a, dict) and a.get('budget') for a in tried) or 'Budget de recherche atteint' in str(p.get('error') or ''))
+    return {'violated_ids': ids[:MAX_VIOLATED_IDS], 'violated_n': len(ids), 'budget_out': out}
+
+
 def rad_view(p):
     """SOG-0401 : la RAD de la réponse : { title, start, decided (conditions décidées), review (à examiner), findings (constats), total (mentions), listed, cut (la borne a coupé : dit), unknown_spaces, items } ; la liste ENTIÈRE jusqu'à plan.MAX_RAD, chaque mention sans ses en-têtes NI ses valeurs (feuille, ligne, identifiant, raison, évaluation, validité) ; None sans RAD."""
     if not p.get('rad_source'):
@@ -198,6 +209,11 @@ def rad_view(p):
     total = p.get('rad_count') or len(items)
     return {'reading': RULES_READING, 'title': p['rad_source'].get('title'), 'start': p['rad_source'].get('start'), 'decided': summary.get('evaluated_conditions'), 'review': summary.get('review_conditions'), 'findings': len(summary.get('findings') or []),
             'total': total, 'listed': len(items), 'cut': total > len(items), 'unknown_spaces': [dict(u, rules=(u.get('rules') or [])[:MAX_UNKNOWN_RULES]) for u in (summary.get('unknown_spaces') or [])[:MAX_UNKNOWN_SPACES] if isinstance(u, dict)], 'terrain_rules': terrain_rules_of(summary), 'items': items}
+
+
+def _with_violated(rad, res):
+    """Le bloc `rad` de la réponse porte aussi les identifiants violés et le drapeau de budget (SOG-0915) ; None sans RAD."""
+    return None if rad is None else {**rad, **violated_block(res)}
 
 
 def to_view(plan_result, request, include_raw=False):
@@ -230,7 +246,7 @@ def to_view(plan_result, request, include_raw=False):
     why = str(p.get('error') or '').strip()
     message = f"Aucune route calculée{(' : ' + why[:160].rstrip('. ')) if why else ''}. Propositions de repli à examiner : routes partielles, une part n’est pas contrôlée." if status == 'proposal' else plan_result.get('alternative_message', '')
     changes = (p.get('profile_changes') or [])[:MAX_CHANGES] if p.get('ok') else []
-    return {'ok': True, 'request': bounded_request(request), 'alternatives': alts, 'segments': alts[0]['segments'] if alts else [], 'issues': issues[:300], 'not_verified': p.get('not_verified') or [], 'rad': rad_view(p), 'base': plan_result.get('base'), 'dct_limits': p.get('dct_limits') if p.get('ok') else None, 'fra_floors': p.get('fra_floors') if p.get('ok') else None,
+    return {'ok': True, 'request': bounded_request(request), 'alternatives': alts, 'segments': alts[0]['segments'] if alts else [], 'issues': issues[:300], 'not_verified': p.get('not_verified') or [], 'rad': _with_violated(rad_view(p), plan_result), 'base': plan_result.get('base'), 'dct_limits': p.get('dct_limits') if p.get('ok') else None, 'fra_floors': p.get('fra_floors') if p.get('ok') else None,
             'fra': {'start': (p.get('fra_source') or {}).get('start')} if p.get('fra_source') else None, 'report': p.get('report', ''), 'message': message, 'status': status, 'budget': plan_result.get('budget'), 'timing': plan_result.get('timing'), 'sections': plan_result.get('sections'), 'gaps': p.get('gaps') or [], 'limitation': p.get('limitation', ''), 'limitation_code': p.get('limitation_code'),
             'profile_changes': changes, 'profile_changes_total': p.get('profile_changes_total', len(changes)) if p.get('ok') else 0,       # SOG-0401 : de la route de tête seulement
             **({'plan': plan_result} if include_raw else {})}
