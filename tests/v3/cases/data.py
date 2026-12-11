@@ -12699,6 +12699,10 @@ def l188(c):
     c.until(f"!!document.querySelector('{card}')", timeout=8000, what='the card of the running operation')
     _busy_said(c, c.text(f'{card} [data-busy-name]'), c.lang, 'PDF · Parcourir', what='title, unknown set')       # the one sentence of the suite, and the set and the verb of the frame in plain words (not « pdf · scan »)
     _busy_said(c, c.text(f'{card} [data-busy-name]'), c.lang, 'PDF · Parcourir', waits=True, what='the request waits')      # the refused build is held by the queue of the frame (SOG-0711): the sentence says that it leaves by itself
+    # SOG-0916 b (the ergonomist): only the NAME of the operation is bold, the rest of the sentence is in the current ink
+    c.eq([norm(c.text(f'{card} [data-busy-name] b')), c.count(f'{card} [data-busy-name] b')], ['PDF · Parcourir', 1], 'the name of the operation, and only it, is in bold', what='bold name')
+    c.eq(c.js(f"[parseInt(getComputedStyle(document.querySelector('{card} [data-busy-name]')).fontWeight, 10) < 600, parseInt(getComputedStyle(document.querySelector('{card} [data-busy-name] b')).fontWeight, 10) >= 600]"), [True, True],
+         'the sentence is not bold, the name is', what='weights')
     c.eq(c.count(f'{card} [data-busy-act]'), 3, 'the buttons are those of the card: Voir, Arrêter, Masquer', what='buttons')
     if c.width in (390, 1280):
         c.js(f"document.querySelector('{card}').scrollIntoView({{ block: 'center' }})")
