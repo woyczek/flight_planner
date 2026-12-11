@@ -28368,6 +28368,30 @@ def k1484(c):
     c.eq(r['changes'], [['LFRS', True, False], ['LFML', True, False]], 'only the real failures are announced (the gesture above, the automatic read); the busy reads say nothing', what='announce')
 
 
+@case('K1669', 'SOG-0916 b (c): the ground read says WHY it starts — the reason comes from the caller (fetchGround(icao, { why }), readGroundAuto(icao, { why })), the job body carries `why` only when the caller gave a short text, AeroDB never invents one', 'K', tags=('aerodb',), phone=False,
+      rule='SOG-0916 b (c) (the ergonomist, 11 Dec 2026; the relay: « le motif est passé par les appelants — Carburant flight-plan, Carte screen-open, sinon other — pas codé en dur dans ground.js »): the list of the launcher\'s jobs says why each started; the closed list is the launcher\'s, the caller chooses; without a reason the body carries none (the launcher writes `other`)')
+def k1669(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-11-10T12:00:00Z');
+      const bodies = [];
+      const launcher = { info: () => ({}), job: async (route, body) => { bodies.push(JSON.parse(JSON.stringify(body))); return { state: 'done', result: { ok: false, reason: 'no-data', message: '' } }; } };
+      const reader = { read: async () => null, list: async () => [], watch: () => () => {}, revalidate: async () => null };
+      const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => day });
+      const whys = () => bodies.filter(b => b.set === 'ground' && b.verb === 'fetch').map(b => [b.args.icao, b.auto === true, 'why' in b ? b.why : null]);
+      await db.fetchGround('LFRS', { why: 'flight-plan' });
+      await db.fetchGround('LFML');
+      await db.readGroundAuto('LFPO', { why: 'screen-open' });
+      await db.readGroundAuto('LFBD');
+      await db.fetchGround('LFPG', { why: 5 });
+      await db.fetchGround('LFPB', { why: 'x'.repeat(40) });
+      await db.fetchGround('LFPN', { why: '' });
+      return whys();
+    }""")
+    c.eq(r, [['LFRS', False, 'flight-plan'], ['LFML', False, None], ['LFPO', True, 'screen-open'], ['LFBD', True, None], ['LFPG', False, None], ['LFPB', False, None], ['LFPN', False, None]],
+         'the reason of the caller is in the job body (a gesture or the read without a gesture); none given, none sent; a number, a text over 24 signs or an empty one is not sent', what='why in the body')
+
+
 @case('K1485', 'SOG-0841 lot 2 (2a): the fact « procedures read » (`procs: true`) is filled at each read of groundStatus, whatever the state — a failure kept by the launcher before this field, a read busy, a ground read — and never taken away while the procedures file is there', 'K', tags=('aerodb',), phone=False,
       rule='SOG-0841 lot 2 (the relay, 7 Dec 2026): `procs: true` was given with `none` only; an aerodrome whose last read failed (data/local/ground_state.json, written before the field existed), was busy, or whose ground is read, lost the fact. AeroDB fills it when it reads (the procedures file of the aerodrome, published or read by hand), never keeps it, never takes away a true fact.')
 def k1485(c):

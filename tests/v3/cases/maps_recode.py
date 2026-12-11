@@ -5854,7 +5854,7 @@ _AUTO_JS = """async (mode) => { const S = window.__mp.S, fx = await (await fetch
   S.ctx.aerodb.groundStatus = async () => window.__busy ? { state: 'reading' } : mode === 'failed' && window.__tried ? { state: 'failed', reason: 'busy', message: 'Overpass busy' } : { state: 'none' };
   // SOG-0841 (2a, D): the Map's own read goes through AeroDB's entry for a read without a gesture (readGroundAuto), never fetchGround
   S.ctx.aerodb.fetchGround = async () => { window.__gesture = (window.__gesture || 0) + 1; return { ok: true } };
-  S.ctx.aerodb.readGroundAuto = async icao => { window.__fg.push(icao); window.__busy = true; await new Promise(r => setTimeout(r, 2500)); window.__busy = false; window.__tried = true; if (mode === 'failed') throw new Error('busy'); window.__got = true; return { ok: true } };
+  S.ctx.aerodb.readGroundAuto = async (icao, o) => { window.__fg.push(icao); (window.__fgw ||= []).push(o && o.why); window.__busy = true; await new Promise(r => setTimeout(r, 2500)); window.__busy = false; window.__tried = true; if (mode === 'failed') throw new Error('busy'); window.__got = true; return { ok: true } };
   return true }"""
 
 
@@ -5873,6 +5873,7 @@ def d_auto(c):
     c.eq([c.js("() => window.__fg"), c.js("() => window.__gesture || 0")], [['LFPO'], 0],
          'asked once, not at each drawing, through readGroundAuto (a read without a gesture), never fetchGround (SOG-0841 (2a))',
          what='[readGroundAuto calls, fetchGround calls]')
+    c.eq(c.js("() => window.__fgw"), ['screen-open'], 'and it says why it reads: the Map opens (SOG-0916 b (c): the reason comes from the caller, AeroDB invents none)', what='why of the read')
     # a failure: said, not replayed
     _ground_open(c, aerodb=False)
     c.js(_AUTO_JS, 'failed')

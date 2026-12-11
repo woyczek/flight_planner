@@ -151,7 +151,8 @@
       async fetchGround(icao, {
         onProgress,
         signal,
-        dry
+        dry,
+        why
       } = {}, auto = false) {
         const k = String(icao || '').trim().toUpperCase(),
           no = (reason, more = {}) => ({
@@ -168,6 +169,10 @@
           const r = await launcher.job('regen/job', {
             set: 'ground',
             verb: 'fetch',
+            ...(typeof why === 'string' && why && why.length <= 24 ? {
+              why
+            } :
+            {}), // SOG-0916 b (c) : le MOTIF vient de l'appelant (le lanceur le garde dans sa liste de travaux, `other` sans lui) ; AeroDB n'en invente aucun
             ...(auto === true && dry !== true ? {
               auto: true
             } : {}), // la clé n'existe que pour une lecture sans geste (K85 : un geste envoie le corps sans « auto »)
@@ -266,7 +271,9 @@
        *  terrain est du cycle en vigueur ({ ok: true, icao, current: true }), sinon le travail ground/fetch marqué `auto: true` par AeroDB (aucun drapeau pour les écrans) : il cède à
        *  tout geste du pilote, le lanceur le reprend seul ; s'il trouve le poste occupé ou est abandonné, il se tait (ni état, ni annonce). Rend la réponse de fetchGround ; jamais
        *  d'exception ; 'bad-icao' pour un code mal formé. */
-      async readGroundAuto(icao) {
+      async readGroundAuto(icao, {
+        why
+      } = {}) {
         const k = String(icao || '').trim().toUpperCase();
         if (!/^[A-Z0-9]{4}$/.test(k)) return {
           ok: false,
@@ -280,7 +287,9 @@
             icao: k,
             current: true
           };
-          return await svc.fetchGround(k, undefined, true);
+          return await svc.fetchGround(k, {
+            why
+          }, true);
         } catch {
           return {
             ok: false,

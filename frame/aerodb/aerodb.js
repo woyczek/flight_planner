@@ -3086,8 +3086,8 @@
       async fetchGround(icao, o) {
         return (await groundLib()).fetchGround(icao, o);
       },
-      async readGroundAuto(icao) {
-        return (await groundLib()).readGroundAuto(icao);
+      async readGroundAuto(icao, o) {
+        return (await groundLib()).readGroundAuto(icao, o);
       },
       async groundStatus(icao) {
         return (await groundLib()).groundStatus(icao);
