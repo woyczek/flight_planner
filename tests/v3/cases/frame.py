@@ -17717,7 +17717,10 @@ def a514(c):
       b.busy.text(refusal); await wait(100);
       const d = mk({ ok: true, place: { id: 'j1', set: 'route', verb: 'compute' }, side: null, reads: [], queue: [], locks: [] });
       await d.busy.ready();
-      return { said, waits, before, after, ready: d.busy.link(), old: [b0, b.busy.link()] } }""")
+      // the read of the list never answers (a launcher that is taken answers the worst): ready() is bounded, it does not hang
+      const h = L.launcherClient({ root: location.origin + '/', fetch: () => new Promise(() => {}), busyEvery: 600000, ui: [() => {}, () => {}, F.t] }).forModule({ routes: ['regen/job'] });
+      const t0 = Date.now(), hung = await Promise.race([h.busy.ready().then(() => 'done'), wait(4000).then(() => 'hung')]);
+      return { said, waits, before, after, ready: d.busy.link(), bound: [hung, Date.now() - t0 < 3000, h.busy.link() && h.busy.link().label], old: [b0, b.busy.link()] } }""")
     sent = {'fr': 'Le lanceur est pris : Route · Calculer la route à FL090, depuis 2 min.', 'en': 'The launcher is busy: Route · Compute the route at FL090, for 2 min.',
             'de': 'Der Starter ist belegt: Route · Route berechnen bei FL090, seit 2 min.', 'es': 'El lanzador está ocupado: Ruta · Calcular la ruta a FL090, desde hace 2 min.'}[lang]
     promise = {'fr': 'Votre demande partira dès qu’il aura fini.', 'en': 'Your request will start as soon as it has finished.', 'de': 'Ihre Anfrage startet, sobald er fertig ist.',
@@ -17727,6 +17730,7 @@ def a514(c):
     c.eq([r['before'] and r['before']['label'], r['after'] and r['after']['label'], r['after'] and r['after']['href']], [label, f'{label} (4)', '#settings?card=jobs'],
          'the link says the count once the list is read (running 2 + waiting 2), and leads to the card of the jobs', what='link')
     c.eq(r['ready'] and r['ready']['label'], f'{label} (1)', 'ready() waits for the list: whoever draws the durable line after it has the count at the first drawing (Fuel, level « Auto », F427)', what='ready')
+    c.eq(r['bound'], ['done', True, label], 'a read of the list that never answers: ready() ends within 3 s (bounded at 1.5 s), the link stays without a number', what='bound')
     c.eq(r['old'][1], None, 'a launcher that gives no list: no link at all (never a link to a panel that cannot open)', what='no list')
     c.check_errors()
 

@@ -3112,6 +3112,9 @@ def _route_launcher(c, verbs):
             body = _LAUNCHER_STATUS
         elif u.path.endswith('/__setup/regen/verbs'):
             body = {'verbs': st['verbs']}
+        elif u.path.endswith('/__setup/regen/list') and st.get('jobs_hang'):   # the list of the jobs never answers (a launcher that is taken answers the worst)
+            st.setdefault('hung', []).append(route)   # held: answered (aborted) at the end of the case, never before
+            return
         elif u.path.endswith('/__setup/regen/list'):      # SOG-0916 b: the list of the jobs (the frame's link « Travaux du lanceur (n) »); none = a launcher that does not give it
             if st.get('jobs_list') is None:
                 route.fulfill(status=404, content_type='application/json', body='{}')
@@ -16096,6 +16099,34 @@ def f427(c):
         c.js(_F281_NOTES_OFF)
         c.js(f"document.querySelector('{fl}').scrollIntoView({{block: 'center'}})")
         c.shot(f'F427_{c.design}_390_{c.lang}_{tag}.png')
+    c.check_errors()
+
+
+@case('F430', '« Auto » level, SOG-0916 b: the list of the jobs of the launcher never answers (the launcher is taken, it answers the worst) — the durable line of the level is drawn all the same, within 3 s of the tap, the link without a number (red before: the line stayed on « Vérification… » for ever)',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0916 b (the reserve of Features, the relay, 11 Dec 2026): busy.ready() waits for regen/list, which has no delay of its own; bounded at 1.5 s, the worst case is a link without its number, never a missing line')
+def f430(c):
+    st = _route_launcher(c, ['route/compute', 'route/levels'])
+    running = {'id': 'g1', 'set': 'base', 'verb': 'build', 'args': {'zones': ['fr', 'gb']}}
+    st.update(busy=True, running=running, jobs_hang=True)
+    M = f'{FUEL} [data-lvlwhy] [data-lvlmain]'
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'C30J'
+    c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', _C30J_HI, 'document']], airfields=True)
+    wait_quote(c)
+    to_step(c, 0)
+    t0 = time.time()
+    c.tap(f'{FUEL} [data-do="levelauto"]')
+    c.until(f"!!document.querySelector('{M}') && document.querySelector('{M}').textContent.includes('Base')", timeout=3000, what='the line of the level says the launcher is taken within 3 s although the list of the jobs never answers')
+    link = c.js(f"[...document.querySelectorAll('{M} a[data-jobslink]')].map(a => [a.getAttribute('href'), a.textContent.trim()])")
+    c.ok(time.time() - t0 < 3.5 and all(not re.search(r'\d', t) for _, t in link), [round(time.time() - t0, 1), link], 'drawn in time; the link, if there, carries no number')
+    for r in st.get('hung', []):
+        try:
+            r.abort()
+        except Exception:
+            pass
     c.check_errors()
 
 
