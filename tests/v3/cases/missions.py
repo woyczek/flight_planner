@@ -518,7 +518,7 @@ _FIRST_JS = f"""(() => {{ const f = document.querySelector('{M} [data-first]'), 
     zones: f.querySelector('[data-zones]')?.textContent || '', primary: f.querySelectorAll('.primary').length, prepare: !!f.querySelector('[data-do=prepare].primary'),
     detail: vis(f.querySelector('[data-do=detail]')), cat: f.querySelector('[data-cat]')?.textContent || '', detailShown: vis(document.querySelector('{M} [data-detailpane]')),
     order: [...f.children].filter(vis).map(e => e.matches('h2') ? 'title' : e.matches('[data-cat]') ? 'cat' : e.matches('[data-summary]') ? 'summary' :
-      e.matches('[data-risks]') ? 'risks' : e.matches('[data-teams]') ? 'teams' : e.matches('[data-zones]') ? 'zones' : e.matches('.ms-actions') ? 'actions' : e.tagName),
+      e.matches('[data-risks]') ? 'risks' : e.matches('[data-teams]') ? 'teams' : e.matches('[data-zones]') ? 'zones' : e.matches('[data-theatre]') ? 'theatre' : e.matches('.ms-actions') ? 'actions' : e.tagName),
     sumLines: (() => {{ const p = f.querySelector('[data-summary]'); if (!p) return 0; const lh = parseFloat(getComputedStyle(p).lineHeight) || 1.4 * parseFloat(getComputedStyle(p).fontSize);
       return Math.round(p.getBoundingClientRect().height / lh) }})(),
     sumCut: (() => {{ const p = f.querySelector('[data-summary]'); return !!p && p.scrollHeight > p.clientHeight + 1 }})(),
@@ -536,7 +536,8 @@ def n9(c):
     open_sheet(c, 'X-301A')
     f = c.js(_FIRST_JS)
     c.le(f['blocks'], 7, 'seven elements at most on the first page', what='elements')
-    c.eq(f['order'], ['title', 'cat', 'summary', 'risks', 'teams', 'zones', 'actions'], 'the summary always comes after the category, before the risks', what='order')
+    c.eq(f['order'], ['title', 'cat', 'summary', 'risks', 'theatre', 'teams', 'actions'],
+         'the summary always comes after the category, before the risks; « Théâtre » (SOG-0457) after the risks, with the zones line under its map', what='order')
     c.ok(f['sumLines'] >= 1 and not f['sumCut'], f, 'the summary in full, never clamped (SOG-0291 replaces the two lines of SOG-0051)')
     c.eq(f['risks'], ['Danger un → Parade un', 'Danger deux → Parade deux', 'Danger trois → Parade trois'], 'three risks « danger → parade »', what='risks')
     c.eq(norm(f['more']), norm(row(c, 'more').replace('{n}', '2')), 'the two others folded', what='others')
@@ -554,14 +555,14 @@ def n9(c):
     c.until(f"!!document.querySelector('{M} [data-first] [data-norisk]')", timeout=10000, what='« Aucun risque déclaré »')
     c.eq(norm(c.text(f'{M} [data-first] [data-norisk]')), norm(row(c, 'noRisk')), 'the sentence', what='no risk')
     c.ok('sans risque déclaré' in (c.text(f'{M} [data-first] [data-summary]') or ''), 'no summary', 'the summary stays on the first page')
-    c.eq(c.js(_FIRST_JS)['order'], ['title', 'cat', 'summary', 'risks', 'actions'], 'before the risk line', what='order')
+    c.eq(c.js(_FIRST_JS)['order'], ['title', 'cat', 'summary', 'risks', 'theatre', 'actions'], 'before the risk line; then « Théâtre » (SOG-0457)', what='order')
     # a mission without a summary has no empty line
     c.tap(f'{M} [data-do="back"]')
     c.until(f"!!document.querySelector('{M} [data-pane=list]')", what='back to the list')
     c.tap(f'{M} [data-list] [data-id="X-304A"]')
     c.until(f"!!document.querySelector('{M} [data-pane=mission][data-id=\"X-304A\"] [data-first] [data-risk]')", timeout=10000, what='X-304A opens')
     g = c.js(_FIRST_JS)
-    c.eq([g['order'], g['empty']], [['title', 'cat', 'risks', 'actions'], 0], 'no summary line, no empty line', what='[order, empty blocks]')
+    c.eq([g['order'], g['empty']], [['title', 'cat', 'risks', 'theatre', 'actions'], 0], 'no summary line, no empty line', what='[order, empty blocks]')
 
 
 @case('N10', 'Mission sheet, detail: each zone and each map provided opens the Map (no PNG with coordinates); a legacy mission without coordinates shows its PNG',
@@ -575,7 +576,8 @@ def n10(c):
     c.until(f"(() => {{ const d = document.querySelector('{M} [data-detailpane]'); return !!d && d.getBoundingClientRect().height > 0 }})()", what='the detail screen')
     c.ok(not c.js(f"document.querySelector('{M} [data-first]').getBoundingClientRect().height > 0"), 'both shown', 'the detail replaces the first page on a phone')
     secs = c.js(f"[...document.querySelectorAll('{M} [data-detailpane] [data-sec]')].map(e => e.dataset.sec)")
-    c.eq(secs, ['desc', 'obj', 'zones', 'rdv', 'route', 'maps', 'payload'], 'the sections in the order of the design', what='sections')
+    c.eq(secs, ['desc', 'obj', 'zones', 'rdv', 'route', 'maps', 'payload', 'suivi'], 'the sections in the order of the design; « Suivi » last (SOG-0897)',
+         what='sections')
     for sec in secs:
         c.js(f"document.querySelector('{M} [data-sec={sec}]').open = true")
     zl = c.js(f"[...document.querySelectorAll('{M} [data-zone]')].map(e => [e.dataset.zone, e.querySelector('a[data-zonemap]')?.getAttribute('href') || ''])")
@@ -18714,6 +18716,17 @@ def n313(c):
         c.js(f"document.querySelector('{M} [data-theatre=phone]').scrollIntoView({{block: 'start'}})")
         c.wait(300)
         c.shot(f'N313_tirage_theatre_{c.width}.png')
+        # the pinned row of the actions stays above the map: the round « Recentrer » (and ⓘ) slides UNDER it, never over « Retour »
+        # (a lower screen, so that the map goes under the row; then the scroller of the page brings the button to the row)
+        c.page.set_viewport_size({'width': c.width, 'height': 600})
+        c.js("document.scrollingElement.scrollTop = 0")
+        c.wait(400)
+        under = c.js(f"""(() => {{ const foot = document.querySelector('{M} [data-first] .ms-actions'), b = document.querySelector('{M} [data-theatre=phone] button[data-mm=fit]');
+          let sc = foot.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+          (sc || document.scrollingElement).scrollBy(0, b.getBoundingClientRect().top - foot.getBoundingClientRect().top - 4);
+          const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && !!e.closest('.ms-actions') }})()""")
+        c.ok(under, under, 'phone: the map slides under the pinned row of the actions; its round button never covers « Retour »')
+        c.page.set_viewport_size({'width': c.width, 'height': c.height})
     c.tap(f'{M} [data-theatre]:not([hidden]) button[data-mm="base"][data-base="relief"]')
     c.until('document.querySelector(\'[data-theatre]:not([hidden]) [data-mm]\')?.dataset.map === "relief"', timeout=15000, what='the relief')
     c.ok(len(topo) > 0, len(topo), 'touched, « Relief » loads its tiles')

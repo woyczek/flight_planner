@@ -4,7 +4,7 @@
 // en tête du Détail. La critère de l'ergonome (11 déc. 2026) : au téléphone, Résumé, risques, Théâtre, Équipes ; en vue large (la
 // fiche sur deux colonnes, la règle du module : @container 850 px), la carte à droite, le Détail dessous. pose() est appelé après
 // CHAQUE dessin : il choisit l'emplacement de la largeur du moment et y pose le bloc (le même bloc, la carte n'est pas refaite) ; une
-// mission sans lieu situé n'a pas de rubrique. Hors de la fiche, la carte est rendue (stopMap). Rien n'est écrit.
+// mission sans lieu situé n'a pas de rubrique. Au téléphone, la ligne des zones passe sous la carte (la règle 13 : sept éléments). Hors de la fiche, la carte est rendue (stopMap). Rien n'est écrit.
 import * as MM from './mission_map.js';
 import * as RUN from './drawers_run.js';
 
@@ -48,6 +48,9 @@ export function pose(s, alive) {
     tt: (row, v) => s.tt(row, v),
     alive
   });
+  // la règle 13 (sept éléments au plus sur la première page, N9) : au téléphone, la ligne des zones passe sous la carte, dans « Théâtre »
+  const zl = wide || here.hidden ? null : sheet.querySelector('[data-first] > [data-zones]');
+  if (zl) here.append(zl);
   // la fiche passe d'une colonne à deux (ou l'inverse) sans être redessinée : la carte suit dans l'autre emplacement
   if (!s.theatreRO && typeof ResizeObserver === 'function') {
     let was = wide;
