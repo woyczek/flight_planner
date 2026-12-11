@@ -6924,10 +6924,12 @@ def l88(c):
     c.until("document.querySelectorAll('[data-group-body]').length === 1 && !!document.querySelector('[data-group-id=amerique] [data-group-body]')", timeout=4000, what='the other pack opens')
     c.eq([c.count('[data-group-id=ouest] [data-group-body]'), c.js("document.querySelectorAll('[data-wmap] [data-grp]').length")], [0, 2], 'ONE pack open at a time: the first closed, only Canada and the United States are bordered now', what='one at a time')
     # hover: the country alone in solid, the others keep their border
+    fill0 = c.js("getComputedStyle(document.querySelector('[data-wmap] path[data-zone=ca]')).fillOpacity")
     c.page.hover('[data-group-body] [data-zone=ca]')
     c.until("!!document.querySelector('[data-wmap] path[data-zone=ca][data-hover]')", timeout=3000, what='the hovered country is marked')
+    # SOG-0901 (the ergonomist, 10 Dec 2026): the hover is a light veil over the country, its own fill is not touched
     op = c.js("['ca', 'us', 'fr'].map(z => getComputedStyle(document.querySelector(`[data-wmap] path[data-zone=${z}]`)).fillOpacity)")
-    c.eq([float(op[0]), float(op[1]) < 1, float(op[2]) < 1], [1.0, True, True], 'the hovered country is filled solid, alone', what='hover fill')
+    c.eq([op[0], float(op[1]) < 1, float(op[2]) < 1, c.count('[data-wmap] path[data-wveil]')], [fill0, True, True, 1], 'the hovered country is marked alone, one veil over it, its own fill unchanged', what='hover fill')
     c.eq(c.js("getComputedStyle(document.querySelector('[data-wmap] path[data-zone=us]')).stroke"), accent, 'the others of the open pack keep their blue border', what='border kept')
     c.page.mouse.move(2, 2)
     c.until("!document.querySelector('[data-wmap] [data-hover]')", timeout=3000, what='the hover ends')
@@ -9558,7 +9560,7 @@ def l124(c):
     c.ok(all(l['stroke'] == l['open'] and l['width'] >= 2.5 and l['dash'] in ('none', '') for l in look) and look[0]['open'], look, 'a picked country wears the blue of the open group: the same colour, solid, at least 2.5 px')
     plain, same = c.js(_L124_LOOK, ['de', 'es'])
     c.ok(plain['stroke'] != look[0]['stroke'], (plain, look[0]), 'a country outside the open group that is not picked does not')
-    c.ok(look[0]['fill'] > same['fill'], (look[0], same), 'and a picked country of the open group is fuller than one that is not picked')
+    c.ok(look[0]['fill'] == same['fill'], (look[0], same), 'and its fill is not touched: the selection lights the outline alone (SOG-0901: the hover veil replaced the fuller fill)')
     c.eq(c.count('[data-sel-bar]'), 1, 'the banner is there', what='banner')
     n = c.js("document.querySelector('[data-sel-line] b').textContent")
     c.ok(n.strip()[:1] == '2', n, 'and it says how many countries are picked (2)')
