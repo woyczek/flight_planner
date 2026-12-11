@@ -6187,3 +6187,8 @@ Rules kept: only reviewed features of a closed kind; sub-paths as published; the
 - **Done.** `tools/regen/stats.py`: `landings` with `status`, `set`, `clear`, `read`; the shared helpers of `stats/output` (`_files`, `_read_in`, `_set_folder`, `check`) take their pattern as a parameter. Own setting `data/local/landings_folder.json`.
 - **Not known.** Where the plugin writes its CSV by default: the repository does not say and nobody read the pilot's disk. Without a setting of its own the Output of the X-Plane folder is read; the user's word changes one line.
 - **Not done.** `READ_ONLY` / `LAUNCHER_READ_ONLY` do not list the verb (a transverse table compared by A250).
+
+## SOG-0915 — the faulty state of the screen, detached from the cell (11 Dec 2026)
+
+- **Done.** `rad.violated_ids` / `violated_n` / `budget_out` on the answer of `route/compute` and on each row of `levels` (INTEGRATION « the faulty state »): `{n}` counts DISTINCT rule ids; `budget_out` reads marks the engine writes where a retry stops on a `SearchBudget` (no reading of the error text). Case K1644.
+- **Detached.** It reads only the violations the engine already gives: it changes no result on the current base. The decision of `VIA <LFFRA cell>` (`fra_cell.py`) stays in test, with the answers of Q-0378.

@@ -20728,7 +20728,7 @@ def k499(c):
     c.eq((rows[150]['ok'], [p['id'] for p in rows[150]['points']]), (True, ['ZZAA', 'A0', 'P1', 'P2', 'P3', 'P4', 'ZZBB']), 'FL150: the points of the route, in order, aerodromes included (red before: the row had no `points`)', what='points')
     c.eq(rows[150]['points'], main, 'the points of the level are EXACTLY those of the main route of route/compute at the same level: same source (view.points_of), same form { id, lat, lon }', what='same as compute')
     c.eq((rows[250]['ok'], rows[250]['points']), (False, []), 'FL250 is above the ceiling of the lane: no route, an empty list (never absent)', what='no route')
-    c.eq(sorted(rows[150]), sorted(['fl', 'points', 'reason_code', 'unverifiable_count', 'violations_count', 'ok', 'valid', 'status', 'distance_nm', 'route', 'connector', 'reason', 'errors', 'verdict', 'warnings', 'semicircular', 'states', 'interrupted']), 'the fields of a row: `points` (SOG-0545), `reason_code` (the code of the reason of a level with no route) and the two counts `unverifiable_count`, `violations_count`', what='no other field')
+    c.eq(sorted(rows[150]), sorted(['fl', 'points', 'reason_code', 'unverifiable_count', 'violations_count', 'ok', 'valid', 'status', 'distance_nm', 'route', 'connector', 'reason', 'errors', 'verdict', 'warnings', 'semicircular', 'states', 'interrupted', 'rad']), 'the fields of a row: `points` (SOG-0545), `reason_code` (the code of the reason of a level with no route) and the two counts `unverifiable_count`, `violations_count`', what='no other field')
 
 
 @case('K500', 'Route engine, SOG-0539: the RAD rules that name the departure or the arrival aerodrome of the flight AND aim at a space the base does not read are given BY TERRAIN (departure, then arrival), sorted, as `rad.terrain_rules` of the screen answer ({ role, ad, rules, total, cut }; at most 100 references per terrain, the screen shows 40) — the verdict and the counts do not change: they stay « non vérifiables »',
@@ -31930,3 +31930,45 @@ def k1643(c):
         s2 = run({'action': 'status'})
         c.eq((s2['from'], [f['name'] for f in s2['files']]), ('xplane', ['xp_landings.csv']), 'no own setting: the Output of the X-Plane folder is read (from xplane)', what='default')
         c.eq(run({'action': 'read', 'name': 'xp_landings.csv'})['_text'], csv, 'and its landing file is read', what='default read')
+
+
+@case('K1644', "Route engine, SOG-0915 (the state « fautive » of the screen): `rad` of route/compute and `rad` of each row of `levels` carry `violated_ids` (the DISTINCT rule ids, sorted, 64 at most), `violated_n` (the exact number of distinct ids, past 64) and `budget_out` (true only when the route is faulty AND a retry, "
+      "the control or the whole calculation stopped on a budget of states or of time; false when the search ended without a compliant route); invented violations only",
+      'K', static=True,
+      rule='Features SOG (11 Dec 2026): the sentence « Route trouvée, mais elle enfreint {n} règle(s) RAD… » counts DISTINCT rules, the codes are shown on unfolding, and the sentence ends « … aucune route conforme trouvée dans le temps imparti » when the budget ran out')
+def k1644(c):
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from route_engine import plan as P, view as V
+    viol = lambda *ids: [{'code': 'rad_rule', 'values': {'id': i}, 'text': 't'} for i in ids]
+    res = lambda p, **k: {'primary': p, 'rad_search_attempts': [], **k}
+    B = V.violated_block
+    c.eq(B(res({'violations': viol('LF0023', 'EDLO1003', 'LF0023', 'AA1')})), {'violated_ids': ['AA1', 'EDLO1003', 'LF0023'], 'violated_n': 3, 'budget_out': False}, 'distinct, sorted; a rule that repeats counts once; no budget stop: false', what='distinct')
+    c.eq(B(res({'violations': []})), {'violated_ids': [], 'violated_n': 0, 'budget_out': False}, 'a compliant route: nothing, false', what='conform')
+    c.eq(B(res({'violations': [{'values': {}}, {}, {'values': {'id': ''}}, {'values': {'id': None}}, {'values': {'id': True}}, 'x', None, {'values': {'id': 'OK1'}}]})), {'violated_ids': ['OK1'], 'violated_n': 1, 'budget_out': False}, 'an entry with no usable id is skipped, never an exception', what='hostile')
+    many = viol(*[f'R{i:03d}' for i in range(100)])
+    r = B(res({'violations': many}))
+    c.eq((len(r['violated_ids']), r['violated_n'], r['violated_ids'][0], r['violated_ids'][-1]), (64, 100, 'R000', 'R063'), '64 ids at most, the exact number past 64', what='bound')
+    f = viol('X1')
+    c.eq(B(res({'violations': f}, interrupted=True))['budget_out'], True, 'a faulty route and an interrupted calculation: budget out', what='interrupted')
+    c.eq(B(res({'violations': f}, rad_search_attempts=[{'error': 'e', 'budget': True}]))['budget_out'], True, 'a faulty route and a RAD retry stopped on the budget: out', what='rad retry')
+    c.eq(B(res({'violations': f, 'judge': {'attempts': [{'error': 'e', 'budget': True}]}}))['budget_out'], True, 'a faulty route and a retry of the control stopped on the budget: out', what='judge retry')
+    c.eq(B(res({'violations': f, 'error': 'Budget de recherche atteint (250000 états)'}))['budget_out'], True, 'the search itself reached its budget: out', what='search budget')
+    c.eq(B(res({'violations': f}, rad_search_attempts=[{'error': 'aucune route', 'budget': False}], interrupted=False))['budget_out'], False, 'a retry that found no route (not a budget): false: no compliant route exists', what='no route')
+    c.eq(B(res({'violations': []}, interrupted=True))['budget_out'], False, 'a route with no violation never says « no route in time »', what='no violation')
+    # the marks: a retry of the control that stops on the budget is marked, one that finds no route is not
+    from route_engine import plan as PL
+    ok = {'ok': True, 'route': 'R1', 'verdict': 'unverifiable', 'issues': []}
+
+    def run(exc):
+        def assess(request, nav, rad):
+            if request.get('mode') == 'validate':
+                return {'verdict': 'violates', 'violations': viol('A'), 'refused': [{'via': 'V', 'start': 'S', 'end': 'E'}], 'issues': [], 'ok': True, 'route': 'R1'}
+            raise exc
+        return PL.judge_repairs({}, None, None, dict(ok), lambda: None, [], assess)[0]['judge']['attempts'][0]['budget']
+    c.eq((run(PL.SearchBudget('budget')), run(ValueError('no route'))), (True, False), 'the control retry is marked `budget` for a SearchBudget, not for a search that found nothing', what='marks')
+    # a row of `levels` and the answer carry the block
+    row = PL.level_summary(220, {'primary': {'ok': True, 'route': 'A B', 'violations': viol('LF1', 'LF1'), 'legs': [], 'issues': []}, 'states': 1, 'interrupted': False})
+    c.eq(row['rad'], {'violated_ids': ['LF1'], 'violated_n': 1, 'budget_out': False}, 'each row of `levels` carries it', what='levels row')
+    c.eq(V._with_violated(None, res({'violations': f})), None, 'no RAD source: no block (the answer keeps `rad` null)', what='no rad')
+    c.eq(V._with_violated({'title': 'T'}, res({'violations': f}))['violated_n'], 1, 'the `rad` block of the answer keeps its keys and gains the three', what='answer')

@@ -250,7 +250,7 @@ def rad_repairs(request, nav, rad, primary, check_budget, bounds, started, asses
             break
         wanted = list({json.dumps(x, sort_keys=True): x for x in [*avoids, *extra]}.values())
         if bounds['ocean'] and getattr(nav, 'states_total', 0) - bounds.get('s0', 0) > bounds['head_states']:      # SOG-0354 L2b / SOG-0524 : un vol océanique ne reprend pas la route de tête après son budget d'états (chaque reprise refait un graphe et une recherche)
-            rad_retries.append(dict(excluded=wanted, error='reprise RAD non faite : la borne de la route de tête est atteinte'))
+            rad_retries.append(dict(excluded=wanted, error='reprise RAD non faite : la borne de la route de tête est atteinte', budget=True))
             break
         try:
             check_budget()
@@ -260,7 +260,7 @@ def rad_repairs(request, nav, rad, primary, check_budget, bounds, started, asses
             avoids = wanted
             request['_rad_avoid'] = avoids
         except (ValueError, SearchBudget) as e:
-            rad_retries.append(dict(excluded=wanted, error=str(e)))
+            rad_retries.append(dict(excluded=wanted, error=str(e), budget=isinstance(e, SearchBudget)))
             orders = [x for x in fresh if x.get('kind') == 'compel']
             if orders and not isinstance(e, SearchBudget):      # SOG-0504 : « passer par X à côté de Y » ne trouve aucune route (un virage trop serré, une voie fermée) : le repli (Y écarté) est TENTÉ avant de rendre la route de tête avec ses infractions
                 tried |= {(x.get('id'), x.get('before')) for x in orders}
@@ -302,7 +302,7 @@ def judge_repairs(request, nav, rad, primary, check_budget, avoids, assess=None)
             check_budget()
             candidate = assess(dict(request, _rad_avoid=wanted), nav, rad)
         except (ValueError, SearchBudget, engine.Interrupted) as e:
-            retries.append(dict(excluded=[(x['via'], x['start'], x['end']) for x in fresh], error=str(e)[:ERROR_MAX]))
+            retries.append(dict(excluded=[(x['via'], x['start'], x['end']) for x in fresh], error=str(e)[:ERROR_MAX], budget=not isinstance(e, ValueError)))
             break
         retries.append(dict(excluded=[(x['via'], x['start'], x['end']) for x in fresh], route=candidate.get('route'), verdict=candidate.get('verdict')))
         if not candidate.get('ok') or not candidate.get('route'):
@@ -827,7 +827,7 @@ def level_summary(level, res):
         reason = errors[0][:200]
     else:
         reason = 'route valide'
-    return {'fl': level, 'points': view.points_of(p), 'reason_code': p.get('error_code'), 'unverifiable_count': len(p.get('unverifiable') or []), 'violations_count': len(p.get('violations') or []), 'ok': ok, 'valid': valid, 'status': p.get('status'), 'distance_nm': p.get('distance_nm'), 'route': p.get('route') or '', 'connector': connector, 'reason': reason,
+    return {'fl': level, 'points': view.points_of(p), 'reason_code': p.get('error_code'), 'unverifiable_count': len(p.get('unverifiable') or []), 'violations_count': len(p.get('violations') or []), 'rad': view.violated_block(res), 'ok': ok, 'valid': valid, 'status': p.get('status'), 'distance_nm': p.get('distance_nm'), 'route': p.get('route') or '', 'connector': connector, 'reason': reason,
             'errors': [e[:160] for e in errors[:3]], 'verdict': p.get('verdict'), 'warnings': len(p.get('warnings') or []), 'semicircular': semicircular(p), 'states': res.get('states'), 'interrupted': bool(res.get('interrupted'))}      # SOG-0532 (3) : `verdict` (violates | unverifiable | conform) : le même mot que la réponse de route/compute
 
 
