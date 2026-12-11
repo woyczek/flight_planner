@@ -1212,186 +1212,7 @@ p.f-back {
   border-radius: 50%;
   background: var(--sog-accent)
 }
-/* feuille de route (frame/help/roadmap.js) : tableau sur écran, une carte par voie sur téléphone ; couleur par état */
-.f-rm [data-state="done"],
-.f-rm-apps [data-state="done"] {
-  --rm: var(--sog-ok)
-}
-.f-rm [data-state="doing"],
-.f-rm-apps [data-state="doing"] {
-  --rm: var(--sog-accent)
-}
-.f-rm [data-state="planned"],
-.f-rm-apps [data-state="planned"] {
-  --rm: var(--sog-warn)
-}
-.f-rm [data-state="later"],
-.f-rm-apps [data-state="later"] {
-  --rm: var(--sog-muted)
-}
-.f-rm {
-  display: grid;
-  grid-template-columns: minmax(7rem, 11rem) repeat(4, minmax(0, 1fr));
-  gap: 6px 10px;
-  align-items: start
-}
-.f-rm-head,
-.f-rm-lane {
-  display: contents
-}
-.f-rm-head span {
-  font-weight: 600;
-  padding: 4px 0;
-  border-bottom: 3px solid var(--rm, transparent)
-}
-.f-rm-lane h2 {
-  grid-column: 1;
-  font-size: 1rem;
-  margin: 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--sog-border)
-}
-.f-rm-col {
-  min-width: 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--sog-border)
-}
-.f-rm-col h3 {
-  display: none
-}
-.f-rm-col ul,
-.f-rm-apps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px
-}
-.f-rm-item {
-  background: var(--sog-surface);
-  border: 1px solid var(--sog-border);
-  border-left: 4px solid var(--rm, var(--sog-border));
-  border-radius: var(--sog-radius);
-  padding: 6px 8px;
-  font-size: .9em;
-  overflow-wrap: anywhere
-}
-.f-rm-note {
-  border-left: 4px solid var(--sog-warn)
-}
-/* la vue d'ensemble en tête (SOG-0386) : une ligne « Ensemble : N % », puis les groupes repliés ; un groupe ouvert montre ses fonctions, une fonction ouverte ses capacités */
-.f-rm-over {
-  display: grid;
-  gap: 4px;
-  max-width: 36rem
-    /* le pourcentage reste près de son libellé sur grand écran */
-}
-.f-rm-all {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: 1.05em
-}
-.f-rm-meter {
-  display: block;
-  flex: 1 1 80px;
-  min-width: 60px;
-  max-width: 220px;
-  height: 8px;
-  background: var(--sog-border)
-}
-.f-rm-meter i {
-  display: block;
-  height: 100%;
-  background: var(--sog-ok)
-}
-.f-rm-ovb {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  padding: 0 4px;
-  margin: 0;
-  min-height: 36px;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-  cursor: pointer
-}
-.f-rm-ovl {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere
-}
-.f-rm-ovp {
-  flex: 0 0 auto;
-  min-width: 3.2em;
-  text-align: right
-}
-.f-rm-ovb .f-rm-meter {
-  flex: 0 0 90px;
-  min-width: 0
-}
-.f-rm-fns,
-.f-rm-caps {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 0 18px
-}
-.f-rm-caps {
-  padding-bottom: 6px
-}
-.f-rm-caps li {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  padding: 2px 0;
-  overflow-wrap: anywhere
-}
-.f-rm-caps li[data-s="done"]>span {
-  color: var(--sog-ok)
-}
-.f-rm-caps li[data-s="part"]>span {
-  color: var(--sog-warn)
-}
-.f-rm-caps li[data-s="todo"]>span {
-  color: var(--sog-muted)
-}
-/* une voie se replie d'un toucher sur son titre ; repliée, ses colonnes ne sont pas montrées et son titre prend la ligne */
-.f-rm-fold {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  text-align: left;
-  cursor: pointer;
-  min-height: 36px;
-  width: 100%
-}
-.f-rm-lane[data-folded] .f-rm-col {
-  display: none
-}
-.f-rm-lane[data-folded] h2 {
-  grid-column: 1 / -1
-}
-/* feuille de route, schéma 2 : frise des jalons, onglets, filtre par application, case « Masquer les livrées » */
-.f-rm-time [data-state="done"] {
-  --rm: var(--sog-ok)
-}
-.f-rm-time [data-state="doing"] {
-  --rm: var(--sog-accent)
-}
-.f-rm-time [data-state="planned"] {
-  --rm: var(--sog-warn)
-}
-.f-rm-time [data-state="later"] {
-  --rm: var(--sog-muted)
-}
+/* ce que la recette et l'aide partagent encore de l'ancienne feuille de route : la rangée de boutons, le bouton, l'identifiant, « non envoyé » */
 .f-rm-time,
 .f-rm-bar {
   list-style: none;
@@ -1411,205 +1232,269 @@ p.f-back {
   border-radius: var(--sog-radius);
   cursor: pointer
 }
-.f-rm-time .f-rm-btn {
-  border-bottom: 3px solid var(--rm, var(--sog-border));
-  text-align: left
-}
 .f-rm-btn[aria-pressed="true"],
 .f-rm-btn[aria-selected="true"] {
   border-color: var(--sog-accent);
   box-shadow: inset 0 0 0 1px var(--sog-accent);
   font-weight: 600
 }
-.f-rm-btn[data-current] b::before {
-  content: "\25CF\00a0";
-  color: var(--sog-accent)
-}
-.f-rm-hide {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  min-height: 36px
-}
 .f-rm-id {
   font-weight: 600
 }
 .f-rm-ms,
 .f-rm-unsent {
+  display: block;
   color: var(--sog-muted)
 }
-.f-rm-ms,
-.f-rm-unsent {
-  display: block
+/* feuille de route refondue (frame/help/roadmap.js) : Plan | Priorités, des blocs repliés (le chevron est celui du cadre, design/primitives.css), des lignes compactes, la température d'une
+   capacité en un mot et un signe, un dépliage à trois boutons ; les seuls jetons du cadre ; la cible de toucher de chaque bouton fait 44 px */
+.f-pl-views {
+  margin: 0 0 10px
 }
-/* priorités : une carte à identifiant se glisse (souris, ou appui long au doigt) ; le trait dit où elle tombe */
-.f-rm-item[data-id] {
-  cursor: grab;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none
+.f-pl-views button[aria-pressed="true"] {
+  border: 2px solid var(--sog-accent);
+  font-weight: 600
 }
-.f-rm-item[data-armed] {
-  outline: 2px solid var(--sog-accent)
-}
-.f-rm-item[data-drag] {
-  position: relative;
-  z-index: 5;
-  opacity: .9;
-  pointer-events: none;
-  cursor: grabbing;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, .25)
-}
-.f-rm-item[data-drop="before"] {
-  box-shadow: 0 -3px 0 var(--sog-accent)
-}
-.f-rm-item[data-drop="after"] {
-  box-shadow: 0 3px 0 var(--sog-accent)
-}
-.f-rm-btn[data-drop] {
-  outline: 2px dashed var(--sog-accent)
-}
-/* la vue « Priorités » (SOG-0160) : trois colonnes (une de plus, « Livrées », quand on ne masque pas les livrées), les cartes à plat ; l'étiquette du thème sur la carte ; au téléphone une colonne à la fois et les gestes monter, descendre, envoyer vers */
-.f-rm-prio {
+.f-pl-sum {
   display: grid;
-  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
-  gap: 12px;
-  align-items: start
+  gap: 4px;
+  margin: 0 0 8px
 }
-.f-rm-pcol {
-  min-width: 0;
-  min-height: 80px;
-  padding: 8px;
+.f-pl-bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--sog-border);
+  overflow: hidden
+}
+.f-pl-bar i {
+  display: block;
+  height: 100%;
+  background: var(--sog-ok)
+}
+.f-pl-ask {
+  margin: 0 0 10px;
+  border: 1px solid var(--sog-border);
+  border-left: 4px solid var(--sog-warn);
+  border-radius: var(--sog-radius);
   background: var(--sog-surface);
-  border: 1px solid var(--sog-border)
+  font-size: var(--sog-size-s)
 }
-.f-rm-pcol h3 {
-  margin: 0 0 8px;
-  font-size: 1rem
+.f-pl-ask>summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--sog-touch);
+  padding: 0 12px
 }
-.f-rm-pcol ul {
+.f-pl-ask>summary b,
+.f-pl-cad {
+  color: var(--sog-warn)
+}
+.f-pl-ask ul {
   list-style: none;
   margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px
+  padding: 0 12px 6px
 }
-.f-rm-pcol[data-drop],
-.f-rm-pcol[data-dropcol],
-.f-rm-col[data-dropcol] {
-  outline: 2px dashed var(--sog-accent);
-  background: color-mix(in srgb, var(--sog-accent) 10%, var(--sog-surface))
+.f-pl-ask li {
+  padding: 8px 0;
+  border-top: 1px solid var(--sog-border)
 }
-/* à l'ordinateur les gestes de la carte (en tête, monter, descendre) se montrent au survol et au clavier, par-dessus la carte (SOG-0257) ; jamais pendant un glissement */
-.f-rm-pcol .f-rm-item {
-  position: relative;
-  padding-right: 28px;
-  min-height: 54px
-}
-.f-rm-pcol .f-rm-act {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  position: absolute;
-  right: 2px;
-  top: 3px;
-  opacity: 0;
-  pointer-events: none
-}
-.f-rm-pcol .f-rm-act select,
-.f-rm-pcol .f-rm-act .f-rm-lab {
-  display: none
-}
-.f-rm-pcol .f-rm-act button {
-  width: 22px;
-  min-width: 0;
-  height: 16px;
-  min-height: 0;
-  padding: 0;
-  line-height: 1;
-  font-size: .7em
-}
-.f-rm-pcol .f-rm-item:hover .f-rm-act,
-.f-rm-pcol .f-rm-item:focus-within .f-rm-act {
-  opacity: 1;
-  pointer-events: auto
-}
-[data-dragging] .f-rm-pcol .f-rm-act {
-  display: none
-}
-/* pendant un glissement, les colonnes prennent toute la hauteur du tableau : la bande teintée de la colonne visée se voit où est le pointeur, quelle que soit la longueur de son contenu (SOG-0257) */
-[data-dragging] .f-rm-prio {
-  align-items: stretch
-}
-.f-rm-aim {
-  position: fixed;
-  z-index: 30;
-  max-width: 220px;
-  padding: 3px 8px;
-  background: var(--sog-accent);
-  color: var(--sog-btn-primary-ink, var(--sog-accent-ink, #fff));
-  font-size: .85rem;
-  font-weight: 600;
-  pointer-events: none;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .3)
-}
-.f-rm-theme {
-  color: var(--sog-muted);
+.f-pl-blk,
+.f-pl-pg {
+  background: var(--sog-surface);
   border: 1px solid var(--sog-border);
-  padding: 0 4px;
+  border-radius: var(--sog-radius);
+  margin: 0 0 8px
+}
+.f-pl-blk>summary {
+  align-items: flex-start;
+  padding: 8px 12px
+}
+.f-pl-bh {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  align-items: baseline
+}
+.f-pl-bt {
+  font-weight: 600
+}
+.f-pl-bn {
+  text-align: right;
+  font-size: var(--sog-size-s)
+}
+.f-pl-bs {
+  color: var(--sog-muted);
+  font-size: var(--sog-size-xs)
+}
+.f-pl-bx {
+  text-align: right;
+  color: var(--sog-muted);
+  font-size: var(--sog-size-xs)
+}
+.f-pl-bh .f-pl-bar {
+  grid-column: 1 / 3;
+  margin-top: 4px
+}
+.f-pl-gs {
+  border-top: 1px solid var(--sog-border);
+  padding: 2px 0
+}
+.f-pl-note {
+  margin: 6px 12px
+}
+.f-pl-grp>summary,
+.f-pl-pg>summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  min-height: var(--sog-touch);
+  padding: 6px 12px;
+  font-weight: 600;
+  font-size: .95em
+}
+.f-pl-gt,
+.f-pl-pt {
+  flex: 1
+}
+.f-pl-pt small {
+  display: block;
+  font-weight: 400;
+  color: var(--sog-muted);
+  font-size: var(--sog-size-xs)
+}
+.f-pl-gn {
+  font-weight: 400;
+  color: var(--sog-muted);
+  font-size: var(--sog-size-xs);
   white-space: nowrap
 }
-.f-rm-colbar {
-  display: none
+.f-pl-ls {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px 6px 28px
 }
-@container (max-width: 760px) {
-  .f-rm-prio {
-    display: block
-  }
-  .f-rm-pcol {
-    display: none;
-    border: 0;
-    padding: 0
-  }
-  .f-rm-pcol[data-active] {
-    display: block
-  }
-  .f-rm-colbar {
-    display: flex
-  }
-  .f-rm-pcol .f-rm-act {
-    flex-direction: row;
-    position: static;
-    opacity: 1;
-    pointer-events: auto;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 6px
-  }
-  .f-rm-pcol .f-rm-act select {
-    display: inline-block
-  }
-  .f-rm-pcol .f-rm-act .f-rm-lab {
-    display: inline
-  }
-  .f-rm-pcol .f-rm-act [aria-hidden] {
-    display: none
-  }
-  .f-rm-pcol .f-rm-act button {
-    width: auto;
-    height: auto;
-    padding: 0 12px;
-    font-size: inherit
-  }
-  .f-rm-pcol .f-rm-item {
-    padding-right: 8px;
-    min-height: 0
-  }
-  .f-rm-act button,
-  .f-rm-act select {
-    min-height: 44px
-  }
+.f-pl-line {
+  border-top: 1px solid var(--sog-border);
+  font-size: var(--sog-size-s);
+  line-height: 1.35
+}
+.f-pl-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  align-items: start;
+  padding: 4px 0
+}
+.f-pl-ph {
+  min-width: 0
+}
+.f-pl-open {
+  display: block;
+  width: 100%;
+  min-height: var(--sog-touch);
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer
+}
+.f-pl-ph>span:first-child {
+  display: block;
+  padding: 8px 0
+}
+.f-pl-rt {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  padding-top: 8px
+}
+.f-pl-st {
+  font-size: var(--sog-size-xs);
+  font-weight: 600;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  white-space: nowrap
+}
+.f-pl-st[data-st="done"] {
+  color: var(--sog-ok)
+}
+.f-pl-st[data-st="doing"] {
+  color: var(--sog-accent)
+}
+.f-pl-st[data-st="announced"],
+.f-pl-st[data-st="no"] {
+  color: var(--sog-muted)
+}
+.f-pl-st[data-st="ask"] {
+  color: var(--sog-warn)
+}
+.f-pl-temp {
+  font-size: var(--sog-size-xs);
+  font-weight: 600;
+  white-space: nowrap
+}
+.f-pl-temp[data-t="chaud"] {
+  color: var(--sog-err)
+}
+.f-pl-temp[data-t="froid"] {
+  color: var(--sog-muted)
+}
+.f-pl-need {
+  display: block;
+  color: var(--sog-muted);
+  font-size: var(--sog-size-xs)
+}
+.f-pl-src {
+  display: block;
+  font-size: var(--sog-size-xs)
+}
+.f-pl-more {
+  border-top: 1px solid var(--sog-border)
+}
+.f-pl-more .f-linkbtn {
+  min-height: var(--sog-touch);
+  padding: 0
+}
+.f-pl-panel {
+  padding: 0 0 8px
+}
+.f-pl-panel .f-row button {
+  flex: 1 1 0;
+  min-height: var(--sog-touch)
+}
+.f-pl-panel .f-row button[aria-pressed="true"] {
+  border: 2px solid var(--sog-accent);
+  font-weight: 600
+}
+.f-pl-panel textarea {
+  width: 100%;
+  min-height: 72px;
+  font: inherit
+}
+.f-pl-why {
+  margin: 4px 0
+}
+.f-pl-state {
+  margin: 0;
+  min-height: 1.4em
+}
+.f-pl-bug {
+  margin-top: 8px;
+  font-size: var(--sog-size-xs);
+  font-weight: 600;
+  padding: 1px 6px;
+  border: 1px solid var(--sog-err);
+  border-radius: 10px;
+  color: var(--sog-err)
+}
+.f-pl-fiche .f-pl-open {
+  min-height: var(--sog-touch)
 }
 /* la recette (SOG-0167) : une carte par test, un commentaire, Validé / Refusé */
 .f-rc-sec {
@@ -2838,7 +2723,7 @@ li[data-off]>.f-sg-row .f-sg-t {
   }
 }
 /* la fiche montrée par #roadmap?fiche=SOG-nnnn (SOG-0410) */
-.f-rm-item[data-target] {
+.f-pl-fiche[data-target] {
   outline: 2px solid var(--sog-accent);
   outline-offset: 2px
 }

@@ -3803,77 +3803,6 @@ def _rm_fixture():
                       {'id': 'stat', 'app': 'stats', 'label': lab('Statistiques', 'Statistics'), 'items': [item('planned', 'F6 prévue', 'F6 planned')]}]}
 
 
-@case('A96', 'The roadmap, schema 2: Features | Bugs tabs with counts, the application filter, « Hide delivered » (checked, remembered by device), the milestone strip that filters', 'A',
-      designs=('standard',), screens=True, night=False, langs4=True,
-      rule='frame/help SPEC 5 (sog-roadmap/2, SOG-0062): two tabs by `kind`, the filter by application (the file\'s `apps`, in order), a delivered item hidden by default with its count told in the lane header, a strip of milestones (current one marked, a touch filters the kanban), a text in the language or English or French, every text escaped')
-def a96(c):
-    lang = c.lang
-    T = lambda k: tx('frame/help/roadmap.js', k, lang, after='const T = {')
-    fixture = _rm_fixture()
-    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fixture)))
-    c.open('roadmap', docs=[['device/level.json', {'level': 3}, 'cache'], ['device/roadmap.json', {'view': 'themes'}, 'cache']])
-    c.until("!!document.querySelector('[data-kanban]')", timeout=15000, what='the schema 2 screen')
-    tabs = lambda: [norm(t) for t in c.js("[...document.querySelectorAll('[role=tab]')].map(b => b.textContent)")]
-    lanes = lambda: c.js("[...document.querySelectorAll('[data-lane]')].map(l => l.dataset.lane)")
-    cards = lambda: c.js("[...document.querySelectorAll('[data-kanban] .f-rm-item')].map(i => i.querySelector('.f-rm-id') ? i.querySelector('.f-rm-id').textContent : i.textContent.trim().slice(0, 14))")
-    # ---- defaults: Features, every application, delivered hidden; the counts say what the tab shows
-    c.eq(tabs(), [norm(f"{T('feature')} (4)"), norm(f"{T('bug')} (1)")], 'two tabs, the count of what each shows (delivered hidden)', what='tabs')
-    c.eq(c.js("[...document.querySelectorAll('[data-apps] [data-app]')].map(b => b.dataset.app)"), ['', 'pilote', 'compagnie', 'maintenance', 'stats'], 'the filter: all, then the file\'s applications in order', what='apps')
-    c.eq(c.js("document.querySelector('input[data-hide]').checked"), True, '« Hide delivered » is checked by default', what='hide default')
-    c.eq(lanes(), ['fuel', 'data', 'stat'], 'the three lanes of features still showing something', what='lanes')
-    c.eq(norm(c.text('[data-lane="fuel"] [data-done-count]')), norm(T('doneOne').replace('{n}', '1')), 'the lane header tells how many delivered are hidden', what='done count')
-    c.ok(c.count('[data-kanban] .f-rm-item[data-state="done"]') == 0, c.count('[data-kanban] .f-rm-item[data-state="done"]'), 'no delivered card while they are hidden')
-    c.ok(c.count('[data-kanban] .f-rm-col') == 12 and c.count('[data-kanban] .f-rm-head span[data-state]') == 4, c.count('[data-kanban] .f-rm-col'), 'the four state columns are kept (three lanes)')
-    # ---- text: hostile is text, a missing language falls back to English then French; id and milestone on the card
-    c.ok(c.count('[data-kanban] img') == 0 and c.js("window.__pwn === undefined"), 'img', 'a hostile text is text: no element, nothing runs')
-    c.eq(norm(c.js("[...document.querySelectorAll('[data-lane=\"fuel\"] .f-rm-item')].find(i => i.textContent.includes('F3')).textContent")),
-         norm({'fr': 'F3 sans traduction'}.get(lang, 'F3 english only')), 'a text without this language is the English one (French for French)', what='fallback')
-    c.eq(norm(c.js("document.querySelector('[data-lane=\"fuel\"] .f-rm-item .f-rm-id').parentElement.textContent")).startswith('SOG-0002'), True, 'a card carries its identifier first', what='id')
-    c.ok(norm(c.js("document.querySelector('[data-lane=\"fuel\"] .f-rm-item .f-rm-ms').textContent")) == 'alpha 5' + ('' if lang in ('fr', 'en') else f' ({lang})'), 'ms', 'and its milestone')
-    # ---- tabs
-    c.tap('[data-kind="bug"]')
-    c.eq((cards(), tabs()[1]), (['SOG-0004'], norm(f"{T('bug')} (1)")), 'the Bugs tab: its one open bug', what='bugs')
-    c.tap('[data-kind="feature"]')
-    # ---- application filter
-    c.tap('[data-app="maintenance"]')
-    c.eq((lanes(), tabs()), (['data'], [norm(f"{T('feature')} (1)"), norm(f"{T('bug')} (0)")]), 'one application: only its lanes, the counts follow', what='filter')
-    c.tap('[data-app=""]')
-    # ---- the milestone strip: current marked, a touch filters, the delivered ones show (a chosen milestone beats the hiding)
-    c.eq(c.js("[...document.querySelectorAll('[data-ms][data-current]')].map(b => b.dataset.ms)"), ['alpha.5'], 'the strip marks the current milestone (the one in progress)', what='current')
-    c.tap('[data-ms="alpha.4"]')
-    c.eq(sorted(cards()), ['SOG-0001', 'SOG-0005'], 'a touched milestone filters the kanban on its items, delivered ones included', what='milestone')
-    c.ok(c.count('[data-done-count]') == 0, c.count('[data-done-count]'), 'no hidden count while a milestone is chosen')
-    c.tap('[data-ms="alpha.4"]')
-    c.eq(len(cards()), 4, 'touched again: the filter goes', what='cleared')
-    # ---- hide delivered: unchecked, remembered on the device; no horizontal scroll, the strip is one line on a phone
-    c.page.uncheck('input[data-hide]')
-    c.eq(c.until_doc('device/roadmap.json', lambda d: d and d.get('hideDone') is False, what='the choice stored'), {'view': 'themes', 'hideDone': False}, 'the choice is stored in device/roadmap.json', what='stored')
-    c.eq((tabs()[0], c.count('[data-done-count]')), (norm(f"{T('feature')} (6)"), 0), 'delivered shown: the count counts them, no « delivered » line', what='shown')
-    c.page.reload()  # a new visit: nothing seeded again, the choice comes from the device store
-    c.until("!!document.querySelector('[data-kanban]')", timeout=15000, what='the screen again')
-    c.eq(c.js("document.querySelector('input[data-hide]').checked"), False, 'a new visit finds the choice again', what='remembered')
-    c.eq(c.js("document.documentElement.scrollWidth <= window.innerWidth + 1"), True, 'no horizontal scroll of the page', what='scroll')
-    if c.phone:
-        c.eq(c.js("(() => { const s = getComputedStyle(document.querySelector('.f-rm-time')); return [s.flexWrap, s.overflowX] })()"), ['nowrap', 'auto'], 'on a phone the strip is one line that scrolls by itself', what='strip')
-    c.check_errors()
-
-
-@case('A97', 'The roadmap, schema 1 (no `version`): drawn as before — no tab, no filter, no strip, no checkbox; the applications list and every item, delivered ones included', 'A',
-      designs=('standard',), screens=True, night=False,
-      rule='frame/help SPEC 5: sog-roadmap/2 is backward compatible, an item without `kind` is a feature and a file without `milestones` has no strip; a schema 1 file keeps its screen (counter-test of A96)')
-def a97(c):
-    fixture = _rm_fixture()
-    old = {'schema': 'sog-roadmap/1', 'updated': '2026-11-02', 'note': fixture['note'], 'states': fixture['states'], 'apps': fixture['apps'][:1],
-           'lanes': [{'id': 'frame', 'app': 'pilote', 'label': fixture['lanes'][0]['label'], 'items': [{'state': 'done', 'fr': 'Ancien livré', 'en': 'Old delivered'}, {'state': 'planned', 'fr': 'Ancien prévu', 'en': 'Old planned'}]}]}
-    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(old)))
-    c.open('roadmap', docs=LEVEL3)
-    c.until("!!document.querySelector('.f-rm-lane')", timeout=15000, what='the schema 1 screen')
-    c.eq([c.count('[role=tab]'), c.count('[data-app]'), c.count('.f-rm-time'), c.count('input[data-hide]'), c.count('.f-rm-apps .f-rm-item'), c.count('.f-rm-lane .f-rm-item')], [0, 0, 0, 0, 1, 2],
-         'a schema 1 file: no tab, no filter, no strip, no checkbox; the apps list and both items, delivered included, as before', what='schema 1')
-    c.eq(c.js("document.documentElement.scrollWidth <= window.innerWidth + 1"), True, 'no horizontal scroll of the page', what='scroll')
-    c.check_errors()
-
-
 @case('A98', 'build_help.py checks a sog-roadmap/2 file: a good one passes; an unknown kind, milestone, state or application, or a milestone citing a missing item, is refused', 'A',
       static=True, rule='frame/help SPEC 5: the build refuses a roadmap file the screen would draw wrongly (kind feature|bug, milestones with a known state and four texts, items cited that exist, lanes of a known application); a schema 1 file keeps passing')
 def a98(c):
@@ -3902,20 +3831,6 @@ def a98(c):
     c.eq(bh.roadmap_errors(old), [], 'a schema 1 file keeps passing (the lanes of a schema 1 file are not checked against the applications)', what='schema 1')
     c.ok(any('jalons' in e for e in bh.roadmap_errors({k: v for k, v in copy.deepcopy(good).items() if k != 'version'})), 'milestones in schema 1', 'milestones demand schema 2')
 
-
-@case('A99', 'The roadmap as shipped (frame/help/roadmap.json, built by roadmap_build.py): the strip, both tabs with counts, every application, delivered hidden, no horizontal scroll', 'A',
-      designs=('standard',), screens=True, night=False,
-      rule='frame/help SPEC 5: the real file is read as schema 2 (sog-roadmap/1 with version 2); a lane of the file shows for its application; the delivered ones are hidden by default')
-def a99(c):
-    doc = json.loads((ROOT / 'frame' / 'help' / 'roadmap.json').read_text(encoding='utf-8'))
-    c.open('roadmap', docs=LEVEL3)
-    c.until("!!document.querySelector('[data-kanban]')", timeout=15000, what='the screen')
-    n = lambda kind, hide=True: sum(1 for l in doc['lanes'] for i in l['items'] if (i.get('kind') or 'feature') == kind and (not hide or i['state'] != 'done'))
-    c.eq([int(re.search(r'\((\d+)\)', t).group(1)) for t in c.js("[...document.querySelectorAll('[role=tab]')].map(b => b.textContent)")], [n('feature'), n('bug')], 'the tabs count the open features and bugs of the file', what='counts')
-    c.eq(c.js("[...document.querySelectorAll('[data-apps] [data-app]')].map(b => b.dataset.app)"), [''] + [a['id'] for a in doc['apps']], 'the filter: all, then the applications of the file', what='apps')
-    c.eq(c.count('.f-rm-time [data-ms]'), len(doc['milestones']), 'one point per milestone on the strip', what='strip')
-    c.ok(c.count('[data-kanban] .f-rm-item[data-state="done"]') == 0, c.count('[data-kanban] .f-rm-item[data-state="done"]'), 'delivered cards hidden by default')
-    c.eq(c.js("document.documentElement.scrollWidth <= window.innerWidth + 1"), True, 'no horizontal scroll of the page', what='scroll')
 
 @case('A100', 'The launcher’s tree of data/ is read once per load, and not again when it has not changed (the head of the last pass is kept between two loads)', 'A',
       tags=('data',), designs=('standard',), screens=False, night=False,
@@ -4039,250 +3954,6 @@ def _prio_launcher(c, root, verb=('roadmap', 'priorities'), ctx=None):
     return st
 
 
-@case('A457', 'The roadmap priorities (SOG-0870): a file of 500 entries and a new card dropped on a milestone — the card keeps its milestone after a reload (no silent cut); a delivered card without a milestone leaves the file, one with a milestone stays; at the ceiling the gesture is SAID and the entry stays « not sent »', 'A',
-      designs=('standard',), screens=False, night=False, langs4=False,
-      rule='SOG-0870: the user dropped more than five cards on 6.0.0-beta.1 and only five stayed: send() cut the merged priorities at 500 (the file already held 500, a new card fell last) and cleared « not sent » with the rest. The ceiling is 5000 on both sides (frame/help/roadmap.js, tools/regen/roadmap.py); nothing is cut in silence (the notification says it and the entries stay « not sent »); organisation/PRIORITES.json keeps the OPEN cards (a delivered card leaves it unless it carries a milestone)')
-def a457(c):
-    import tempfile
-    from pathlib import Path
-    lang = c.lang
-    T = lambda k: tx('frame/help/roadmap.js', k, lang, after='const T = {')
-    fx = _rm_fixture()
-    lab = lambda fr, en: {'fr': fr, 'en': en, 'de': en + ' (de)', 'es': en + ' (es)'}
-    fx['milestones'] += [{'id': 'beta.1', 'label': lab('beta 1', 'beta 1'), 'date': '', 'state': 'later', 'items': []}]
-    for l in fx['lanes']:
-        if l['id'] in ('fuel', 'stat'):
-            l['items'] = [i for i in l['items'] if i.get('id')]
-    data_lane = next(l for l in fx['lanes'] if l['id'] == 'data')
-    for n in (7, 8):
-        data_lane['items'].append({'state': 'later', 'id': f'SOG-000{n}', **lab(f'F{n} plus tard', f'F{n} later')})
-    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
-    NOTE = "(w) => (window.__notes || []).some(n => n.replace(/[\\s  ]+/g, ' ').includes(w))"
-    col = '[data-col="backlog"] li[data-id]'
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        root = Path(td)
-        (root / 'frame' / 'help').mkdir(parents=True)
-        (root / 'frame' / 'help' / 'roadmap.json').write_text(json.dumps(fx), encoding='utf-8')
-        (root / 'organisation').mkdir()
-        prio = root / 'organisation' / 'PRIORITES.json'
-        written = lambda: json.loads(prio.read_text(encoding='utf-8'))['items'] if prio.exists() else None
-
-        def fill(first, n, extra=None):
-            items = {f'SOG-{k:04d}': {'rank': k - first + 1} for k in range(first, first + n)}
-            items.update(extra or {})
-            prio.write_text(json.dumps({'schema': 'sog-priorities/1', 'updated': '2026-12-09T00:00:00Z', 'items': items}), encoding='utf-8')
-
-        def open_():
-            c.open('roadmap', docs=LEVEL3 + [['device/roadmap.json', {'col': 'backlog', 'view': 'priorities'}, 'cache']])
-            c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the cards with an identifier')
-            c.wait(500)   # the file is read at the opening
-
-        def drop_on_beta1():
-            c.js("document.querySelectorAll('.f-note').forEach(n => n.remove())")
-            c.page.locator(col + ':nth-child(3)').evaluate("el => el.scrollIntoView({ block: 'center' })")
-            c.wait(150)
-            a = c.page.locator(col + ':nth-child(3)').bounding_box()
-            c.page.mouse.move(a['x'] + a['width'] / 2, a['y'] + 8)
-            c.page.mouse.down()
-            c.page.mouse.move(a['x'] + a['width'] / 2 + 10, a['y'] + 18, steps=2)
-            for _ in range(60):
-                c.page.mouse.move(60, 20)
-            c.js("document.querySelector('[data-ms=\"beta.1\"]').scrollIntoView({ block: 'nearest', inline: 'center' })")
-            b = c.page.locator('[data-ms="beta.1"]').bounding_box()
-            c.page.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2, steps=10)
-            c.page.mouse.up()
-
-        # ---- 1. the file holds 500 entries (the old ceiling), one of them a delivered card without a milestone, another delivered with its milestone
-        fill(100, 498, {'SOG-0003': {'rank': 499}, 'SOG-0001': {'milestone': 'alpha.4', 'rank': 500}})
-        c.eq(len(written()), 500, 'the file holds 500 entries', what='500 entries')
-        st = _prio_launcher(c, root)
-        open_()
-        ids = c.js("[...document.querySelectorAll('[data-col=\"backlog\"] li[data-id]')].map(l => l.dataset.id)")
-        c.eq(ids, ['SOG-0006', 'SOG-0007', 'SOG-0008'], 'the three open cards of the backlog', what='backlog')
-        drop_on_beta1()
-        pri = None
-        for _ in range(40):
-            pri = written()
-            if pri and pri.get('SOG-0008', {}).get('milestone'):
-                break
-            c.wait(250)
-        c.eq((pri or {}).get('SOG-0008', {}).get('milestone'), 'beta.1', 'a new card dropped on a milestone is WRITTEN although the file held 500 entries', what='written')
-        c.eq(('SOG-0003' in pri, 'SOG-0001' in pri, pri['SOG-0001'].get('milestone')), (False, True, 'alpha.4'),
-             'the delivered card without a milestone left the file; the delivered card with its milestone stayed', what='delivered')
-        c.until("document.querySelectorAll('[data-unsent]').length === 0", what='nothing « not sent » left')
-        c.page.reload()
-        c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the screen again')
-        c.until("document.querySelectorAll('[data-col=\"beta.1\"] li[data-id]').length === 1", timeout=15000, what='the card in its milestone')
-        c.eq(c.js("[...document.querySelectorAll('[data-col=\"beta.1\"] li[data-id]')].map(l => l.dataset.id)"), ['SOG-0008'], 'after a reload the card is still in its milestone', what='reload')
-
-        # ---- 2. the ceiling itself: 5000 entries in the file, one more to write — SAID, not cut, the card stays « not sent »
-        fill(1000, 5000)
-        c.eq(len(written()), 5000, 'the file holds 5000 entries', what='5000 entries')
-        before = len(st['posts'])
-        c.page.reload()
-        c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the screen again')
-        c.wait(800)
-        drop_on_beta1()
-        c.until(NOTE, norm(T('noWrite')), what='the ceiling is said')
-        c.eq(len(written()), 5000, 'nothing was written (and nothing cut) at the ceiling', what='file unchanged')
-        c.ok(c.js("document.querySelectorAll('[data-unsent]').length") >= 1, 'the card stays « not sent »', 'unsent kept')
-        c.eq([p['args']['action'] for p in st['posts'][before:]], ['get'], 'no write was asked of the launcher', what='no set')
-
-
-@case('A101', 'The roadmap priorities (SOG-0066): the identifier first and copied (right click, long touch), a card dragged in its column = its rank, dragged onto the strip = its milestone, both written by the launcher; without a launcher kept on the device « not sent » and sent later; a hostile answer ignored', 'A',
-      designs=('standard',), screens=True, night=False, langs4=True,
-      rule='SOG-0066: a card starts with its SOG-nnnn identifier (the text size), copied with its title by a right click or a long touch; dragging (mouse after 6 px, touch after a long press) in a column writes the ranks, dragging onto a milestone writes the milestone, in organisation/PRIORITES.json through the launcher verb roadmap/priorities; no launcher or a failed write: kept in device/roadmap.json and told on the card; what is read from the launcher is filtered')
-def a101(c):
-    import tempfile
-    from pathlib import Path
-    lang = c.lang
-    T = lambda k: tx('frame/help/roadmap.js', k, lang, after='const T = {')
-    fx = _rm_fixture()
-    # the priorities view (SOG-0160): « backlog » = the cards without a current or next milestone; the cards without identifier leave the test, a backlog milestone is added to drop on
-    fx['milestones'] += [{'id': 'alpha.6', 'label': {'fr': 'alpha 6', 'en': 'alpha 6', 'de': 'alpha 6 (de)', 'es': 'alpha 6 (es)'}, 'date': '', 'state': 'planned', 'items': []},
-                         {'id': 'beta.1', 'label': {'fr': 'beta 1', 'en': 'beta 1', 'de': 'beta 1 (de)', 'es': 'beta 1 (es)'}, 'date': '', 'state': 'later', 'items': []}]
-    for l in fx['lanes']:
-        if l['id'] in ('fuel', 'stat'):
-            l['items'] = [i for i in l['items'] if i.get('id')]
-    lab = lambda fr, en: {'fr': fr, 'en': en, 'de': en + ' (de)', 'es': en + ' (es)'}
-    data_lane = next(l for l in fx['lanes'] if l['id'] == 'data')
-    for n, nm in ((7, 'F7'), (8, 'F8')):
-        data_lane['items'].append({'state': 'later', 'id': f'SOG-000{n}', **lab(f'{nm} plus tard', f'{nm} later')})
-    title = lambda en, fr: fr if lang == 'fr' else en if lang == 'en' else f'{en} ({lang})'
-    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
-    c.page.add_init_script("""(() => { window.__clip = []; const w = async t => { window.__clip.push(t) };
-      try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: w } }) } catch (e) {} })()""")
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        root = Path(td)
-        (root / 'frame' / 'help').mkdir(parents=True)
-        (root / 'frame' / 'help' / 'roadmap.json').write_text(json.dumps(fx), encoding='utf-8')
-        (root / 'organisation').mkdir()
-        prio = root / 'organisation' / 'PRIORITES.json'
-        written = lambda: json.loads(prio.read_text(encoding='utf-8'))['items'] if prio.exists() else None
-        st = _prio_launcher(c, root)
-        NOTE = "(w) => (window.__notes || []).some(n => n.replace(/[\\s  ]+/g, ' ').includes(w))"
-        col = '[data-col="backlog"] li[data-id]'
-        ids = lambda: c.js("[...document.querySelectorAll('[data-col=\"backlog\"] li[data-id]')].map(l => l.dataset.id)")
-        open_ = lambda: (c.open('roadmap', docs=LEVEL3 + [['device/roadmap.json', {'col': 'backlog', 'view': 'priorities'}, 'cache']]), c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the cards with an identifier'))
-        open_()
-        c.eq(ids(), ['SOG-0006', 'SOG-0007', 'SOG-0008'], 'the file\'s order at first', what='first order')
-        # ---- the identifier, in clear, the text\'s size; copied with the title by a right click
-        sz = c.js("(() => { const li = document.querySelector('" + col + "'); return [getComputedStyle(li.querySelector('.f-rm-id')).fontSize, getComputedStyle(li).fontSize, li.textContent.trim().startsWith('SOG-0006')] })()")
-        c.eq((sz[0] == sz[1], sz[2]), (True, True), 'a card starts with its identifier, at the size of the text', what='identifier')
-        c.page.click(col + ':nth-child(1)', button='right')
-        c.until("window.__clip.length === 1", what='the clipboard written')
-        c.eq(norm(c.js("window.__clip[0]")), norm('SOG-0006 — ' + title('F5 later', 'F5 plus tard')), 'a right click copies « identifier — title »', what='copied')
-        c.until(NOTE, norm(T('copied')), what='the notification « copied »')
-        c.eq(written(), None, 'copying writes nothing', what='nothing written')
-
-        def drag(src, dst=None, where='before', steps=10, hold=None):
-            """Mouse drag of the card `src` onto the card or button `dst` (the upper or the lower half of a card), pressing at its middle."""
-            c.js("document.querySelectorAll('.f-note').forEach(n => n.remove())")  # a toast must not cover the card
-            c.page.locator(src).evaluate("el => el.scrollIntoView({ block: 'center' })")
-            c.wait(150)
-            a = c.page.locator(src).bounding_box()
-            c.page.mouse.move(a['x'] + a['width'] / 2, a['y'] + 8)   # the top of the card: on a phone the bottom holds the buttons (monter, descendre, envoyer)
-            c.page.mouse.down()
-            c.page.mouse.move(a['x'] + a['width'] / 2 + 10, a['y'] + 18, steps=2)
-            if hold:
-                hold()
-            b = c.page.locator(dst).bounding_box()
-            y = b['y'] + (4 if where == 'before' else b['height'] - 4) if where in ('before', 'after') else b['y'] + b['height'] / 2
-            c.page.mouse.move(b['x'] + b['width'] / 2, y, steps=steps)
-            c.page.mouse.up()
-
-        # ---- a card dragged above another one of its column: the ranks, written by the launcher
-        drag(col + ':nth-child(3)', col + ':nth-child(1)', 'before')
-        c.until("[...document.querySelectorAll('[data-col=\"backlog\"] li[data-id]')].map(l => l.dataset.id)[0] === 'SOG-0008'", what='SOG-0008 on top')
-        c.eq(ids(), ['SOG-0008', 'SOG-0006', 'SOG-0007'], 'dropped above the first: the column follows at once', what='new order')
-        pri = None
-        for _ in range(40):
-            pri = written()
-            if pri:
-                break
-            c.wait(250)
-        c.ok(bool(pri) and pri['SOG-0008']['rank'] < pri['SOG-0006']['rank'] < pri['SOG-0007']['rank'], pri, 'the launcher wrote organisation/PRIORITES.json: the ranks follow the new order')
-        c.eq([p['args']['action'] for p in st['posts']], ['get', 'set'], 'one read at the opening, one write for the gesture', what='posts')
-        c.until("document.querySelectorAll('[data-unsent]').length === 0", what='written: no « not sent » left on any card')
-        # ---- onto a point of the strip: the milestone (the strip is far above: the page scrolls by itself near the top edge)
-        def up_to_strip():
-            for _ in range(60):
-                c.page.mouse.move(60, 20)
-            c.js("document.querySelector('[data-ms=\"beta.1\"]').scrollIntoView({ block: 'nearest', inline: 'center' })")   # the strip scrolls on a phone
-        drag(col + ':nth-child(3)', '[data-ms="beta.1"]', 'on', hold=up_to_strip)
-        for _ in range(40):
-            pri = written()
-            if pri and pri.get('SOG-0007', {}).get('milestone'):
-                break
-            c.wait(250)
-        c.eq(pri['SOG-0007'].get('milestone'), 'beta.1', 'dropped on a milestone: its milestone is written', what='milestone')
-        c.eq(norm(c.js("document.querySelector('[data-id=\"SOG-0007\"] .f-rm-ms').textContent")), 'beta 1' + ('' if lang in ('fr', 'en') else f' ({lang})'), 'and the card says it', what='card milestone')
-        # ---- a reload: the order and the milestone come back from the file (the launcher is read at the opening)
-        c.page.reload()
-        c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the screen again')
-        c.until("[...document.querySelectorAll('[data-col=\"backlog\"] li[data-id]')].map(l => l.dataset.id)[0] === 'SOG-0008'", timeout=15000, what='the order read back')
-        c.eq(ids(), ['SOG-0008', 'SOG-0006'], 'after a reload the order holds', what='reload')
-        c.eq(c.js("[...document.querySelectorAll('[data-col=\"beta.1\"] li[data-id]')].map(l => l.dataset.id)"), ['SOG-0007'], 'the card sent onto beta 1 is in the column of that milestone (SOG-0256)', what='beta column')
-
-        # ---- a long touch (synthetic pointer events, the touch way): a release without moving copies; a drag after the hold moves; a move before the hold is a scroll
-        touch = lambda kind, sel, dx=0, dy=0, to=None: c.js("""([k, sel, dx, dy, to]) => { const el = document.querySelector(sel); const r = el.getBoundingClientRect(); const t = to ? document.querySelector(to).getBoundingClientRect() : null;
-          const x = t ? t.left + t.width / 2 : r.left + r.width / 2 + dx, y = t ? t.top + 4 : r.top + r.height / 2 + dy;
-          const o = { pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: y };
-          (k === 'down' ? el : document).dispatchEvent(new PointerEvent('pointer' + k, o)); return true }""", [kind, sel, dx, dy, to])
-        card7 = '[data-id="SOG-0007"]'
-        touch('down', card7); c.wait(120); touch('move', card7, dy=40)
-        c.eq(c.js("document.querySelector('" + card7 + "').hasAttribute('data-drag')"), False, 'a move before the long hold does not start a drag (the page scrolls instead)', what='no drag')
-        touch('up', card7)
-        c.eq(len(c.js("window.__clip")), 0, 'a move before the long hold is a scroll: nothing copied, nothing dragged', what='scroll')
-        touch('down', card7); c.wait(600)
-        c.ok(c.js("document.querySelector('" + card7 + "').hasAttribute('data-armed')"), 'armed', 'after the hold the card is armed')
-        touch('up', card7)
-        c.until("window.__clip.length === 1", what='the touch copy')   # frame/lib/clipboard.js is imported on the first copy (SOG-0728: no module graph holds it any more)
-        c.eq(c.js("window.__clip.length"), 1, 'released without moving after the hold: copied', what='touch copy')
-        touch('down', card7); c.wait(600); touch('move', card7, dy=-10); touch('move', card7, to='[data-id="SOG-0008"]'); touch('up', card7)
-        c.until("[...document.querySelectorAll('[data-col=\"backlog\"] li[data-id]')].map(l => l.dataset.id)[0] === 'SOG-0007'", what='SOG-0007 on top by a touch drag')
-        c.eq(ids(), ['SOG-0007', 'SOG-0008', 'SOG-0006'], 'a drag after the long hold moves the card (above the first)', what='touch drag')
-        c.wait(3000)  # the sends of the opening and of this move are over (the launcher client polls a job once a second)
-
-        # ---- the write fails: the order stays on the device, « not sent » on the card, said
-        st['up'] = False
-        drag(col + ':nth-child(3)', col + ':nth-child(1)', 'before')
-        c.until("document.querySelectorAll('[data-unsent]').length === 1", what='« not sent » on the moved card')
-        c.eq(norm(c.text('[data-unsent]')), norm(T('unsent')), 'the moved card says « not sent »', what='unsent')
-        c.until(NOTE, norm(T('noWrite')), what='the failure said')
-        local = c.until_doc('device/roadmap.json', lambda d: d and d.get('pri') and d.get('unsent'), what='the order kept on the device')
-        c.eq((local['unsent'], 'rank' in local['pri'][local['unsent'][0]]), (['SOG-0006'], True), 'kept in device/roadmap.json with the moved id', what='local')
-        # ---- no launcher at all: the same, nothing said about a launcher; back with a launcher at the next opening: sent
-        st['up'], st['detect'] = True, False
-        c.page.reload()
-        c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the screen without launcher')
-        c.eq((ids()[0], c.count('[data-unsent]')), ('SOG-0006', 1), 'without launcher the device\'s order shows, the moved card « not sent »', what='offline')
-        st['detect'] = True
-        before = len(st['posts'])
-        c.page.reload()
-        c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the screen with the launcher back')
-        c.until("document.querySelectorAll('[data-unsent]').length === 0", timeout=15000, what='the pending order sent')
-        c.eq(written()['SOG-0006']['rank'] < written()['SOG-0007']['rank'], True, 'at the next opening with a launcher what the device kept is sent', what='sent later')
-        c.eq(c.until_doc('device/roadmap.json', lambda d: d is not None and not d.get('unsent'), what='the device store emptied').get('pri'), {}, 'and the device forgets it', what='forgot')
-        # ---- a hostile answer of the launcher: filtered (ids, ranks, milestones)
-        st['raw'] = {'ok': True, 'action': 'get', 'exists': True, 'items': {'SOG-0008': {'rank': 1}, '<img src=x onerror=window.__pwn=1>': {'rank': 2}, 'SOG-0007': {'milestone': 'nope', 'rank': 'a'}, 'SOG-0006': {'milestone': 'beta.1<x>', 'rank': 2.5}}}
-        c.page.reload()
-        c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the screen with a hostile answer')
-        c.wait(1500)
-        c.ok(c.js("window.__pwn === undefined") and c.count('[data-kanban] img') == 0, 'img', 'a hostile identifier is ignored: nothing in the page, nothing runs')
-        c.eq(ids()[0], 'SOG-0008', 'only the valid entry counts (SOG-0008 first); an unknown milestone or a non-integer rank is dropped', what='hostile')
-        # and what the page writes back carries none of it: the next gesture is accepted by the launcher (a hostile key would refuse the whole set)
-        n = len(st['posts'])
-        drag(col + ':nth-child(3)', col + ':nth-child(1)', 'before')
-        for _ in range(40):
-            if len(st['posts']) > n:
-                break
-            c.wait(250)
-        keys = list(st['posts'][-1]['args'].get('items', {}))
-        c.ok(len(st['posts']) > n and keys and all(re.fullmatch(r'SOG-\d{4}', k) for k in keys), keys, 'the set written back holds only SOG-nnnn identifiers (the hostile one was filtered out)')
-    c.check_errors()
-
-
 @case('A102', 'Settings › Company: « Migrate » (airline/migrate): the plan first, then the migration, from the launcher; hidden without launcher; a hostile answer is never drawn', 'A',
       designs=('standard',), screens=True, night=False, langs4=True,
       rule='SOG-0039 follow-up: the Company card shows, on the launcher computer and while the airline is still at the root of data/airline/, a code field, « See what would be done » (the plan: the code, the files and their size, the fleet said empty) then « Migrate to <code> »; the result is read as a closed list')
@@ -4341,38 +4012,6 @@ def a102(c):
         c.until("!!document.querySelector('[data-card=\"company\"] [data-airlines] [data-airline]')", timeout=15000, what='the card without launcher')
         c.wait(500)
         c.eq(c.js("(() => { const m = document.querySelector('" + box + "'); return !m || m.hidden })()"), True, 'without launcher the migration block is hidden', what='no launcher')
-    c.check_errors()
-
-
-@case('A103', 'The roadmap lanes fold with a touch on their title: folded by default when no card is left undelivered in the current view, the count kept in the title, the choice remembered per device', 'A',
-      designs=('standard',), screens=True, night=False, langs4=True,
-      rule='SOG-0069: each lane folds on its title (a button, aria-expanded); folded by default when it has no undelivered card in the view (tab, filter, milestone); the state is kept in device/roadmap.json; the number of cards stays in the folded title')
-def a103(c):
-    lang = c.lang
-    T = lambda k: tx('frame/help/roadmap.js', k, lang, after='const T = {')
-    fx = _rm_fixture()
-    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
-    c.open('roadmap', docs=[['device/level.json', {'level': 3}, 'cache'], ['device/roadmap.json', {'view': 'themes'}, 'cache']])
-    c.until("!!document.querySelector('[data-kanban] [data-lane]')", timeout=15000, what='the lanes')
-    folded = lambda: c.js("[...document.querySelectorAll('[data-lane]')].map(l => [l.dataset.lane, l.hasAttribute('data-folded')])")
-    shown = lambda lane: c.js("(() => { const col = document.querySelector('[data-lane=\"" + lane + "\"] .f-rm-col[data-state]:not([data-empty])'); return !!col && getComputedStyle(col).display !== 'none' })()")
-    c.eq(folded(), [['fuel', False], ['data', False], ['stat', False]], 'every lane has an undelivered card in the default view: none is folded', what='default')
-    c.eq(norm(c.text('[data-lane="fuel"] [data-lane-count]')), '(2)', 'the number of cards stays in the title', what='count')
-    # ---- a milestone whose items are all delivered: its lanes fold by themselves, the count stays
-    c.tap('[data-ms="alpha.4"]')
-    c.eq(folded(), [['fuel', True], ['data', True]], 'only delivered cards in the view: the lanes are folded by default', what='folded by default')
-    c.eq((shown('fuel'), norm(c.text('[data-lane="fuel"] [data-lane-count]'))), (False, '(1)'), 'a folded lane shows no column, its title says how many cards', what='folded')
-    c.tap('[data-fold="fuel"]')
-    c.eq((folded()[0], shown('fuel'), c.js("document.querySelector('[data-fold=\"fuel\"]').getAttribute('aria-expanded')")), (['fuel', False], True, 'true'), 'a touch on the title unfolds it', what='unfold')
-    c.tap('[data-ms="alpha.4"]')
-    # ---- a lane folded by hand stays folded, on this device
-    c.tap('[data-fold="data"]')
-    c.eq((folded()[1], shown('data'), c.js("document.querySelector('[data-fold=\"data\"]').getAttribute('aria-expanded')")), (['data', True], False, 'false'), 'a touch on a lane\'s title folds it', what='fold')
-    c.eq(c.until_doc('device/roadmap.json', lambda d: d and d.get('fold', {}).get('data') is True, what='the choice stored').get('fold'), {'fuel': False, 'data': True}, 'the choices are kept in device/roadmap.json', what='stored')
-    c.page.reload()
-    c.until("!!document.querySelector('[data-kanban] [data-lane]')", timeout=15000, what='the lanes again')
-    c.eq(folded(), [['fuel', False], ['data', True], ['stat', False]], 'after a reload the lane folded by hand is still folded', what='remembered')
-    c.eq(c.js("document.documentElement.scrollWidth <= window.innerWidth + 1"), True, 'no horizontal scroll', what='scroll')
     c.check_errors()
 
 
@@ -4672,303 +4311,6 @@ def a113(c):
     c.until("!!(window.FrameData && FrameData.launcher)", timeout=15000, what='the launcher transport')
     r = c.js("""async () => { try { const t = FrameData.launcher({}); return { head: await t.commit([{ path: 'x.json', text: '{}' }], 'm', 'h1') } } catch (e) { return { error: String(e && e.message || e), name: e && e.name } } }""")
     c.eq(r, {'head': 'h2'}, 'commit() answers the head the launcher gave, with no ReferenceError', what='commit')
-    c.check_errors()
-
-
-def _prio_fixture():
-    """A roadmap file for the priorities view (SOG-0160): milestones alpha.4 (done), alpha.5 (in progress), alpha.6 (planned), beta.1 (later); two themes of two backlog cards each and one card in integration."""
-    lab = lambda fr, en: {'fr': fr, 'en': en, 'de': en + ' (de)', 'es': en + ' (es)'}
-    item = lambda state, n, **kw: {'state': state, 'id': f'SOG-{n:04d}', **lab(f'Carte {n}', f'Card {n}'), **kw}
-    stone = lambda i, st: {'id': i, 'label': lab(i, i), 'date': '', 'state': st, 'items': []}
-    return {'schema': 'sog-roadmap/1', 'version': 2, 'updated': '2026-11-10', 'generated': {'organisation': 'abc1234', 'fiches': 5}, 'note': lab('Note', 'Note'),
-            'states': {'done': lab('Livré', 'Delivered'), 'doing': lab('En cours', 'In progress'), 'planned': lab('Prévu', 'Planned'), 'later': lab('Plus tard', 'Later')},
-            'apps': [{'id': 'pilote', 'label': lab('Pilote', 'Pilot'), 'state': 'doing'}],
-            'milestones': [stone('alpha.4', 'done'), stone('alpha.5', 'doing'), stone('alpha.6', 'planned'), stone('beta.1', 'later')],
-            'lanes': [{'id': 'fuel', 'app': 'pilote', 'label': lab('Thème A', 'Theme A'), 'items': [item('doing', 15, milestone='alpha.5'), item('planned', 11), item('planned', 12)]},
-                      {'id': 'data', 'app': 'pilote', 'label': lab('Thème B', 'Theme B'), 'items': [item('planned', 13), item('planned', 14)]}]}
-
-
-@case('A114', 'The roadmap opens « Par thème »; « Priorités » is a mode you choose (kept on the device): the columns of the open milestones (alpha.5, alpha.6, beta.1) and Backlog (SOG-0256), the cards flat by rank with their theme as a label; a card of theme B above a card of theme A, sent to development, held after a reload; « Par thème » is the secondary view (A247 drags there)', 'A',
-      designs=('standard',), screens=True, night=False, langs4=True,
-      rule='SOG-0160 (the user, 10 Nov 2026, then refused: « oui, mais par thème par défaut. c’est un « mode priorités », pas un default »): the roadmap opens « Par thème »; « Priorités » is a mode the user chooses and the device keeps; that view is a flat list in three columns drawn from the milestones, a drag (a phone: Monter, Descendre, Envoyer vers…) writes the rank and the milestone in organisation/PRIORITES.json; « Par thème » keeps today’s lanes (it is dragged too since SOG-0387: A247)')
-def a114(c):
-    import tempfile
-    from pathlib import Path
-    lang = c.lang
-    T = lambda k: tx('frame/help/roadmap.js', k, lang, after='const T = {')
-    fx = _prio_fixture()
-    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        root = Path(td)
-        (root / 'frame' / 'help').mkdir(parents=True)
-        (root / 'frame' / 'help' / 'roadmap.json').write_text(json.dumps(fx), encoding='utf-8')
-        (root / 'organisation').mkdir()
-        prio = root / 'organisation' / 'PRIORITES.json'
-        written = lambda: json.loads(prio.read_text(encoding='utf-8'))['items'] if prio.exists() else None
-        _prio_launcher(c, root)
-        ids = lambda col: c.js("(k) => [...document.querySelectorAll('[data-col=\"' + k + '\"] li[data-id]')].map(l => l.dataset.id)", col)
-        cols = lambda: {k: ids(k) for k in ('alpha.5', 'alpha.6', 'backlog')}
-        views = "[...document.querySelectorAll('[data-view]')].map(b => [b.dataset.view, b.getAttribute('aria-pressed')])"
-        c.open('roadmap', docs=LEVEL3)
-        # ---- the default view is « Par thème » (the lanes); « Priorités » is chosen, then kept (the reload below reads it back)
-        c.until("document.querySelectorAll('[data-lane]').length > 0", timeout=15000, what='the lanes (« Par thème » by default)')
-        c.eq([c.js(views), c.count('[data-priorities]')], [[['priorities', 'false'], ['themes', 'true']], 0], '« Par thème » is the default: lanes, no column', what='default')
-        c.tap('[data-view=priorities]')
-        c.until("!!document.querySelector('[data-priorities] li[data-id]')", timeout=15000, what='the priorities view')
-        # ---- the chosen view: the priorities, three columns from the milestones, no lane, the theme on the card
-        c.eq(c.js(views), [['priorities', 'true'], ['themes', 'false']], 'two views, « Priorités » chosen', what='views')
-        c.eq(norm(c.text('[data-view=priorities]')), norm(T('vPrio')), 'worded in the language of the run', what='view label')
-        c.eq(c.count('[data-lane]'), 0, 'the lanes are effaced', what='no lane')
-        c.eq(cols(), {'alpha.5': ['SOG-0015'], 'alpha.6': [], 'backlog': ['SOG-0011', 'SOG-0012', 'SOG-0013', 'SOG-0014']},
-             'the cards by milestone: the one in progress, the next one, the rest (no milestone: Backlog)', what='columns')
-        c.eq([norm(c.js(f"document.querySelector('[data-col=\"{k}\"] h3').firstChild.textContent")) for k in ('alpha.5', 'alpha.6', 'backlog')], [norm('alpha.5' + ('' if lang in ('fr', 'en') else f' ({lang})')), norm('alpha.6' + ('' if lang in ('fr', 'en') else f' ({lang})')), norm(T('colBacklog'))], 'the columns are named after their milestone, then « Backlog »', what='headings')
-        c.eq(norm(c.js("document.querySelector('[data-id=\"SOG-0013\"] [data-theme]').textContent")), 'Thème B' if lang == 'fr' else 'Theme B' + ('' if lang == 'en' else f' ({lang})'), 'the theme is a label on the card', what='theme tag')
-        c.shot(f'A114_priorities_{c.width}_{lang}.png')
-        if c.phone:
-            c.tap('[data-col-pick=backlog]')
-        # ---- a card of theme B above a card of theme A
-        if c.phone:
-            for _ in range(3):
-                c.tap('[data-id="SOG-0014"] [data-up]')
-        else:
-            c.js("document.querySelectorAll('.f-note').forEach(n => n.remove())")
-            c.page.locator('[data-id="SOG-0014"]').evaluate("el => el.scrollIntoView({ block: 'center' })")
-            a = c.page.locator('[data-id="SOG-0014"]').bounding_box()
-            b = c.page.locator('[data-id="SOG-0011"]').bounding_box()
-            c.page.mouse.move(a['x'] + a['width'] / 2, a['y'] + 8)
-            c.page.mouse.down()
-            c.page.mouse.move(a['x'] + a['width'] / 2 + 10, a['y'] + 18, steps=2)
-            c.page.mouse.move(b['x'] + b['width'] / 2, b['y'] + 4, steps=10)
-            c.page.mouse.up()
-        c.until("document.querySelector('[data-col=backlog] li[data-id]').dataset.id === 'SOG-0014'", what='SOG-0014 on top of the backlog')
-        c.eq(ids('backlog'), ['SOG-0014', 'SOG-0011', 'SOG-0012', 'SOG-0013'], 'the theme-B card is above the theme-A cards: the themes do not block the order', what='order')
-        # ---- sent to development: its milestone is written
-        if c.phone:
-            c.page.select_option('[data-id="SOG-0011"] select[data-send]', 'alpha.6')
-        else:
-            c.js("document.querySelectorAll('.f-note').forEach(n => n.remove())")
-            a = c.page.locator('[data-id="SOG-0011"]').bounding_box()
-            d = c.page.locator('[data-col="alpha.6"]').bounding_box()
-            c.page.mouse.move(a['x'] + a['width'] / 2, a['y'] + 8)
-            c.page.mouse.down()
-            c.page.mouse.move(a['x'] + a['width'] / 2 + 10, a['y'] + 18, steps=2)
-            c.page.mouse.move(d['x'] + d['width'] / 2, d['y'] + d['height'] / 2, steps=10)
-            c.page.mouse.up()
-        c.until("document.querySelector('[data-col=\"alpha.6\"] li[data-id]')", what='the card in development')
-        c.eq(cols(), {'alpha.5': ['SOG-0015'], 'alpha.6': ['SOG-0011'], 'backlog': ['SOG-0014', 'SOG-0012', 'SOG-0013']}, 'sent to development: the next milestone’s column', what='sent')
-        pri = None
-        for _ in range(40):
-            pri = written()
-            if pri and pri.get('SOG-0011', {}).get('milestone'):
-                break
-            c.wait(250)
-        c.eq([pri['SOG-0011'].get('milestone'), pri['SOG-0014']['rank'] < pri['SOG-0012']['rank']], ['alpha.6', True], 'the launcher wrote the milestone (the next one) and the ranks', what='written')
-        c.wait(2500)    # the send is over
-        # ---- a reload: held (read back from the launcher's file)
-        c.page.reload()
-        c.until("!!document.querySelector('[data-priorities] li[data-id]')", timeout=15000, what='the screen again')
-        c.until("document.querySelector('[data-col=\"alpha.6\"] li[data-id]')", timeout=15000, what='the order read back')
-        c.eq(cols(), {'alpha.5': ['SOG-0015'], 'alpha.6': ['SOG-0011'], 'backlog': ['SOG-0014', 'SOG-0012', 'SOG-0013']}, 'after a reload the columns hold', what='reload')
-        # ---- « Par thème »: today’s lanes, read only
-        c.tap('[data-view=themes]')
-        c.until("document.querySelectorAll('[data-lane]').length === 2", what='the lanes')
-        c.eq([c.count('[data-priorities]'), c.js("[...document.querySelectorAll('[data-lane]')].map(l => l.dataset.lane)")], [0, ['fuel', 'data']], '« Par thème »: the lanes of today, no column (its drag is A247’s)', what='themes')
-    c.check_errors()
-
-
-@case('A247', 'The roadmap « Par thème » is dragged like « Priorités » (SOG-0387, the user: « pas de d’n’d sur la vue par thème ? bloquant »): a card dropped above or under another one is its rank in organisation/PRIORITES.json (its milestone untouched), dropped on the strip it is a milestone, a click without moving writes nothing, a long touch does the same, a delivered card does not move, and a reload holds the order', 'A',
-      designs=('metro',), screens=True, night=False, langs4=False,
-      rule='SOG-0387 (the user, 16 Nov 2026, Metro, computer): the priorities are changed by dragging the cards from the « Par thème » view of the roadmap too — the same gesture, the same file (organisation/PRIORITES.json through the launcher; without one the order stays on the device), mouse and finger, a click without moving never moves a card; the lanes keep their cards, the order is the global rank (a card dropped on a card of another theme takes its place in the priorities order)')
-def a247(c):
-    import tempfile
-    from pathlib import Path
-    fx = _prio_fixture()
-    fx['lanes'][0]['items'].append({'state': 'done', 'id': 'SOG-0009', 'fr': 'Carte 9', 'en': 'Card 9', 'de': 'Card 9 (de)', 'es': 'Card 9 (es)'})
-    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        root = Path(td)
-        (root / 'frame' / 'help').mkdir(parents=True)
-        (root / 'frame' / 'help' / 'roadmap.json').write_text(json.dumps(fx), encoding='utf-8')
-        (root / 'organisation').mkdir()
-        prio = root / 'organisation' / 'PRIORITES.json'
-        written = lambda: json.loads(prio.read_text(encoding='utf-8'))['items'] if prio.exists() else None
-        st = _prio_launcher(c, root)
-        lane = lambda k: c.js("(k) => [...document.querySelectorAll('[data-lane=\"' + k + '\"] li[data-id]')].map(l => l.dataset.id)", k)
-        writes = lambda: len([p for p in st['posts'] if p['args']['action'] == 'set'])
-        c.open('roadmap', docs=LEVEL3 + [['device/design.json', {'design': 'metro', 'tone': 'day'}, 'cache']])    # the user's design, at every width of the case
-        c.until("document.querySelectorAll('[data-lane] li[data-id]').length >= 5", timeout=15000, what='the lanes (« Par thème » is the default)')
-        c.until("document.querySelectorAll('[data-lane=data] li[data-id]').length === 2", timeout=15000, what='both lanes')
-        c.wait(1500)    # the read of the launcher's file may redraw once
-        c.eq(c.count('[data-priorities]'), 0, 'the view is « Par thème »: lanes, no column', what='view')
-        c.eq([lane('fuel'), lane('data')], [['SOG-0015', 'SOG-0011', 'SOG-0012'], ['SOG-0013', 'SOG-0014']], 'the lanes at first: the file\'s order', what='first')
-
-        def up_to_strip():
-            for _ in range(60):
-                c.page.mouse.move(60, 20)
-            c.js("document.querySelector('[data-ms=\"beta.1\"]').scrollIntoView({ block: 'nearest', inline: 'center' })")
-
-        def drag(src, dst, where='before', hold=None):
-            c.js("document.querySelectorAll('.f-note').forEach(n => n.remove())")
-            c.page.locator(src).evaluate("el => el.scrollIntoView({ block: 'center' })")
-            c.wait(150)
-            a = c.page.locator(src).bounding_box()
-            c.page.mouse.move(a['x'] + a['width'] / 2, a['y'] + 8)
-            c.page.mouse.down()
-            c.page.mouse.move(a['x'] + a['width'] / 2 + 10, a['y'] + 18, steps=2)
-            if hold == up_to_strip:
-                hold()
-            b = c.page.locator(dst).bounding_box()
-            y = b['y'] + (4 if where == 'before' else b['height'] - 4) if where in ('before', 'after') else b['y'] + b['height'] / 2
-            c.page.mouse.move(b['x'] + b['width'] / 2, y, steps=10)
-            if hold and hold != up_to_strip:
-                hold()
-            c.page.mouse.up()
-
-        def shown():
-            c.eq(c.js("[...document.querySelectorAll('.f-rm-aim')].map(n => n.textContent.trim().length > 0)"), [True], 'while dragging a label says where the card falls', what='label')
-            c.shot(f'A247_themes_drag_metro_{c.width}_delivered.png')
-        # ---- a click without moving: nothing moves, nothing is written
-        c.page.locator('[data-id="SOG-0014"]').evaluate("el => el.scrollIntoView({ block: 'center' })")
-        c.wait(150)
-        a = c.page.locator('[data-id="SOG-0014"]').bounding_box()
-        c.page.mouse.click(a['x'] + a['width'] / 2, a['y'] + 8)
-        c.wait(600)
-        c.eq([c.count('[data-drag]'), writes(), lane('data')], [0, 0, ['SOG-0013', 'SOG-0014']], 'a click without moving moves nothing and writes nothing', what='click')
-        # ---- a card dropped above another of its lane: the rank, written by the launcher; the lane follows at once; the milestone is untouched
-        drag('[data-lane=data] [data-id="SOG-0014"]', '[data-lane=data] [data-id="SOG-0013"]', 'before', hold=shown)
-        c.until("document.querySelector('[data-lane=data] li[data-id]').dataset.id === 'SOG-0014'", what='SOG-0014 above SOG-0013')
-        c.eq(lane('data'), ['SOG-0014', 'SOG-0013'], 'dropped above: the lane follows', what='lane')
-        pri = None
-        for _ in range(40):
-            pri = written()
-            if pri:
-                break
-            c.wait(250)
-        c.ok(bool(pri) and pri['SOG-0014']['rank'] < pri['SOG-0013']['rank'] and 'milestone' not in pri['SOG-0014'], pri, 'the launcher wrote organisation/PRIORITES.json: the new rank, the milestone untouched')
-        c.until("document.querySelectorAll('[data-unsent]').length === 0", what='written: nothing « not sent » left')
-        c.wait(3000)    # the launcher client polls a job once a second: the send is over
-        # ---- a card dropped under a card of ANOTHER theme: the order is global
-        drag('[data-lane=data] [data-id="SOG-0013"]', '[data-lane=fuel] [data-id="SOG-0011"]', 'after')
-        for _ in range(40):
-            pri = written()
-            if pri and pri['SOG-0013']['rank'] < pri['SOG-0012']['rank']:
-                break
-            c.wait(250)
-        c.ok(pri['SOG-0011']['rank'] < pri['SOG-0013']['rank'] < pri['SOG-0012']['rank'], pri, 'dropped under a card of another theme: its rank falls between the two, in the one order of the priorities')
-        c.eq(c.count('[data-lane]'), 2, 'the lanes stay', what='lanes')
-        c.wait(3000)
-        # ---- a delivered card does not move (the box « hide delivered » is off to see it)
-        c.tap('input[data-hide]')
-        c.until("!!document.querySelector('[data-id=\"SOG-0009\"]')", what='the delivered card')
-        n = writes()
-        c.page.locator('[data-id="SOG-0009"]').evaluate("el => el.scrollIntoView({ block: 'center' })")
-        a = c.page.locator('[data-id="SOG-0009"]').bounding_box()
-        c.page.mouse.move(a['x'] + a['width'] / 2, a['y'] + 8)
-        c.page.mouse.down()
-        c.page.mouse.move(a['x'] + a['width'] / 2 + 12, a['y'] + 60, steps=6)
-        c.eq(c.count('[data-drag]'), 0, 'a delivered card is not dragged', what='delivered')
-        c.page.mouse.up()
-        c.wait(500)
-        c.eq(writes(), n, 'and nothing is written for it', what='delivered write')
-
-        # ---- onto a point of the strip: the milestone
-        drag('[data-lane=fuel] [data-id="SOG-0012"]', '[data-ms="beta.1"]', 'on', hold=up_to_strip)
-        for _ in range(40):
-            pri = written()
-            if pri and pri.get('SOG-0012', {}).get('milestone'):
-                break
-            c.wait(250)
-        c.eq(pri['SOG-0012'].get('milestone'), 'beta.1', 'dropped on a milestone: its milestone is written', what='milestone')
-        c.wait(3000)
-        # ---- a long touch (synthetic pointer events): a drag after the hold moves the card; a move before the hold is a scroll
-        touch = lambda kind, sel, dx=0, dy=0, to=None: c.js("""([k, sel, dx, dy, to]) => { const el = document.querySelector(sel); const r = el.getBoundingClientRect(); const t = to ? document.querySelector(to).getBoundingClientRect() : null;
-          const x = t ? t.left + t.width / 2 : r.left + r.width / 2 + dx, y = t ? t.top + 4 : r.top + r.height / 2 + dy;
-          const o = { pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: y };
-          (k === 'down' ? el : document).dispatchEvent(new PointerEvent('pointer' + k, o)); return true }""", [kind, sel, dx, dy, to])
-        c.js("document.querySelectorAll('.f-note').forEach(n => n.remove())")
-        card = '[data-lane=data] [data-id="SOG-0013"]'
-        c.page.locator(card).evaluate("el => el.scrollIntoView({ block: 'center' })")
-        touch('down', card)
-        c.wait(120)
-        touch('move', card, dy=40)
-        c.eq(c.js("document.querySelector('" + card + "').hasAttribute('data-drag')"), False, 'a move before the long hold does not start a drag (the page scrolls)', what='no drag')
-        touch('up', card)
-        touch('down', card)
-        c.wait(600)
-        touch('move', card, dy=-10)
-        touch('move', card, to='[data-lane=data] [data-id="SOG-0014"]')
-        touch('up', card)
-        c.until("document.querySelector('[data-lane=data] li[data-id]').dataset.id === 'SOG-0013'", what='the long touch moved the card')
-        c.eq(lane('data'), ['SOG-0013', 'SOG-0014'], 'a drag after the long hold: the card goes above its neighbour, as with the mouse', what='touch')
-        c.wait(2500)
-        # ---- a reload: each lane follows the ranks the launcher wrote
-        want = written()
-        c.page.reload()
-        c.until("document.querySelectorAll('[data-lane] li[data-id]').length >= 5", timeout=15000, what='the screen again')
-        c.wait(1500)
-        rank = lambda i: want.get(i, {}).get('rank', 1e9)
-        cols = c.js("[...document.querySelectorAll('.f-rm-col ul')].map(u => [...u.querySelectorAll('li[data-id]')].map(l => l.dataset.id))")
-        c.ok(all(rank(a) <= rank(b) for ls in cols for a, b in zip(ls, ls[1:])) and lane('data') == ['SOG-0013', 'SOG-0014'], [cols, want], 'after a reload every column of every lane follows the written ranks')
-    c.check_errors()
-
-
-@case('A248', 'The roadmap opens on an overview by capability (SOG-0386, Q-0069): ONE line « Ensemble : N % », then four folded groups; a group opens on its functions and their percentage, a function on its capacities (done / partly / not done); the file is data (texts written as text, numbers bounded); no block in the file, no overview', 'A',
-      designs=('standard',), screens=True, night=False, langs4=True,
-      rule='SOG-0386 (the user, 16 Nov 2026, Q-0069): « une ligne d’ensemble et quatre groupes repliés » — Préparer et voler, Missions et compagnie, Suivre, Socle; a group opened shows its functions and their percentage, a function opened its capacities (faite / pas faite); no fourteen bars; the source is organisation/CAPACITES.json through the `capabilities` block of frame/help/roadmap.json, in the four languages')
-def a248(c):
-    lang = c.lang
-    T = lambda k: tx('frame/help/roadmap.js', k, lang, after='const T = {')
-    L = {'fr': 0, 'en': 1, 'de': 2, 'es': 3}[lang]
-    lab = lambda fr, en: {'fr': fr, 'en': en, 'de': en + ' (de)', 'es': en + ' (es)'}
-    cap = lambda s, fr, en: {**lab(fr, en), 's': s}
-    shown = lambda fr, en: [fr, en, en + ' (de)', en + ' (es)'][L]
-    fx = _prio_fixture()
-    fx['capabilities'] = {'asof': '2026-11-16', 'pct': 67, 'done': 71, 'part': 14, 'total': 116, 'unplaced': [], 'groups': [
-        {'id': 'fly', 'label': lab('Préparer et voler', 'Prepare and fly'), 'pct': 250, 'done': 1, 'part': 1, 'total': 3, 'functions': [
-            {'id': 'fuel', 'label': lab('Carburant et route', 'Fuel and route'), 'pct': 83, 'done': 1, 'part': 1, 'total': 3, 'items': [
-                cap('done', 'Établir la route', 'Build the route'), cap('part', 'Contrôler la <b>route</b>', 'Check the <b>route</b>'), cap('todo', 'Importer un plan', 'Import a plan')]},
-            {'id': 'maps', 'label': lab('Carte', 'Map'), 'pct': 72, 'done': 0, 'part': 0, 'total': 0, 'items': []}]},
-        {'id': 'company', 'label': lab('Missions et compagnie', 'Missions and airline'), 'pct': 52, 'done': 0, 'part': 0, 'total': 1, 'functions': [
-            {'id': 'missions', 'label': lab('Missions', 'Missions'), 'pct': 50, 'done': 0, 'part': 0, 'total': 1, 'items': [cap('todo', 'Lire une mission', 'Read a mission')]}]},
-        {'id': 'follow', 'label': lab('Suivre', 'Follow up'), 'pct': 55, 'done': 0, 'part': 0, 'total': 0, 'functions': []},
-        {'id': 'base', 'label': lab('Socle', 'Foundation'), 'pct': 92, 'done': 0, 'part': 0, 'total': 0, 'functions': []}]}
-    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
-    c.open('roadmap', docs=LEVEL3)
-    c.until("!!document.querySelector('[data-overview]')", timeout=15000, what='the overview')
-    # ---- ONE line, then four folded groups, above the milestone strip
-    c.eq(norm(c.text('[data-overall] b')), norm(T('ovAll').replace('{n}', '67')), 'the first line: the whole, worded in the language of the run', what='overall')
-    c.eq(c.count('[data-grp]'), 4, 'four groups', what='groups')
-    c.eq(c.js("[...document.querySelectorAll('[data-grp] > button')].map(b => b.getAttribute('aria-expanded'))"), ['false'] * 4, 'folded at first', what='folded')
-    c.eq(c.count('[data-fn]'), 0, 'no function shown while the groups are folded (no fourteen bars)', what='no function')
-    c.eq([norm(c.text(f'[data-grp={g}] .f-rm-ovl')) for g in ('fly', 'company', 'follow', 'base')],
-         [norm(shown(a, b)) for a, b in (('Préparer et voler', 'Prepare and fly'), ('Missions et compagnie', 'Missions and airline'), ('Suivre', 'Follow up'), ('Socle', 'Foundation'))], 'the groups in the order of the decision, in the language of the run', what='group names')
-    c.ok(c.js("!!(document.querySelector('[data-overview]').compareDocumentPosition(document.querySelector('.f-rm-time')) & 4)"), None, 'the overview is above the strip of milestones')
-    # ---- a group opens: its functions and their percentage; a number out of bounds in the file is bounded
-    c.tap('[data-ov="g:fly"]')
-    c.until("document.querySelectorAll('[data-fn]').length === 2", what='the functions of the group')
-    c.eq([norm(c.text('[data-ov="g:fly"] .f-rm-ovp')), norm(c.text('[data-fn=fuel] .f-rm-ovp'))], [norm(T('pct').replace('{n}', '100')), norm(T('pct').replace('{n}', '83'))], 'the percentages (250 in the file is shown 100)', what='pct')
-    c.eq(c.count('[data-fn] li'), 0, 'a function is folded too', what='fn folded')
-    # ---- a function opens: its capacities, done / partly / not done; the file's text is written as text
-    c.tap('[data-ov="f:fuel"]')
-    c.until("document.querySelectorAll('[data-fn=fuel] li').length === 3", what='the capacities')
-    c.eq(c.js("[...document.querySelectorAll('[data-fn=fuel] li')].map(l => l.dataset.s)"), ['done', 'part', 'todo'], 'one state each', what='states')
-    c.eq([norm(c.text(f'[data-fn=fuel] li[data-s={s}] small')) for s in ('done', 'part', 'todo')], [norm(T('capDone')), norm(T('capPart')), norm(T('capTodo'))], 'the state is said in words', what='state words')
-    c.eq(c.count('[data-fn=fuel] li b'), 0, 'a tag in a text of the file is not a tag', what='escaped')
-    c.ok(norm(shown('Contrôler la <b>route</b>', 'Check the <b>route</b>')) in norm(c.text('[data-fn=fuel] li[data-s=part]')), None, 'the capacity is worded in the language of the run, the tag shown as text')
-    c.shot(f'A248_overview_{c.width}_{c.design}_{lang}.png')
-    # ---- it folds again by the same touch
-    c.tap('[data-ov="g:fly"]')
-    c.until("document.querySelectorAll('[data-fn]').length === 0", what='the group is folded again')
-    # ---- no block in the file: no overview at all
-    del fx['capabilities']
-    # the frame's service worker serves its own files from its copy on a machine with the launcher (localhost), checked by the FINGERPRINT the server gives:
-    # here the file changed only in the test's route, the server's fingerprint did not, so the copy would be served again (the real launcher's fingerprint moves with the file).
-    # A visit without a copy is what a changed file means: the worker and its copies are dropped before the reload.
-    c.js("navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))).then(() => caches.keys()).then(ks => Promise.all(ks.map(k => caches.delete(k)))).then(() => true)")
-    c.page.reload()
-    # the old page still holds its lanes until the reload lands: wait for the new one (no overview, the lanes)
-    c.until("!document.querySelector('[data-overview]') && document.querySelectorAll('[data-lane] li[data-id]').length >= 5", timeout=15000, what='the screen again, without the overview')
-    c.eq(c.count('[data-overview]'), 0, 'a file without the block shows no overview', what='none')
     c.check_errors()
 
 
@@ -8802,188 +8144,6 @@ def a155(c):
 
 
 
-@case('A156', 'The roadmap priorities (SOG-0257): the WHOLE column lights as soon as the dragged card is above it, at any height; dropped on a column (not on a card) the card goes to its HEAD; « To the top » / « Up » / « Down » on the card (at the computer too: on hover and by keyboard); a column of 45 cards: the last one brought to the top without dragging', 'A',
-      designs=('standard',), screens=True, night=False, langs4=True,
-      rule='SOG-0257 (the user: « un déplacement latéral allume tout de suite la colonne… remonter est coûteux en temps et en énergie de souris »; on 11 Nov he sent seven cards to the next milestone: they took the ranks 237 to 243, the END of the column): (1) as soon as the dragged card is above another column, whatever the height (the column is found by the pointer’s x, even in the gap or beside a short column), the column is lit as a whole (data-dropcol) and the drop puts the card there; (2) dropped on a column (no card under the pointer) the card goes to its head, dropped on a card it keeps that exact place; (3) each card carries « En tête », « Monter », « Descendre » (a phone shows them, the computer on hover and by keyboard); (4) the page scrolls while the pointer stays near its edge')
-def a156(c):
-    lang = c.lang
-    T = lambda k: tx('frame/help/roadmap.js', k, lang, after='const T = {')
-    fx = _rm_fixture()
-    lab = lambda fr, en: {'fr': fr, 'en': en, 'de': en + ' (de)', 'es': en + ' (es)'}
-    fx['milestones'] += [{'id': 'alpha.6', 'label': lab('alpha 6', 'alpha 6'), 'date': '', 'state': 'planned', 'items': []},
-                         {'id': 'beta.1', 'label': lab('beta 1', 'beta 1'), 'date': '', 'state': 'later', 'items': []}]
-    for l in fx['lanes']:
-        if l['id'] in ('fuel', 'stat'):
-            l['items'] = [i for i in l['items'] if i.get('id')]
-    data_lane = next(l for l in fx['lanes'] if l['id'] == 'data')
-    data_lane['items'] = [i for i in data_lane['items'] if i.get('state') == 'done']
-    for n in range(100, 145):                                            # 45 cards in the backlog column
-        data_lane['items'].append({'state': 'later', 'id': f'SOG-0{n}', **lab(f'Carte {n}', f'Card {n}')})
-    for n in (200, 201, 202):                                            # three in the next milestone (the column alpha.6)
-        data_lane['items'].append({'state': 'planned', 'id': f'SOG-0{n}', 'milestone': 'alpha.6', **lab(f'Prévue {n}', f'Planned {n}')})
-    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
-    ids = lambda col: c.js(f"[...document.querySelectorAll('[data-col=\"{col}\"] li[data-id]')].map(l => l.dataset.id)")
-    c.open('roadmap', docs=LEVEL3 + [['device/roadmap.json', {'col': 'backlog', 'view': 'priorities'}, 'cache']])
-    c.until("!!document.querySelector('[data-kanban] li[data-id]')", timeout=15000, what='the priorities')
-    c.eq([len(ids('backlog')), ids('alpha.6')], [45, ['SOG-0200', 'SOG-0201', 'SOG-0202']], 'a column of 45 cards and three in the next milestone', what='columns')
-    # ---- (3) « To the top », without dragging: the last of the 45 cards goes in front of its column
-    last = ids('backlog')[-1]
-    sel = f'[data-col="backlog"] li[data-id="{last}"]'
-    c.eq([norm(c.text(f'{sel} [data-top] .f-rm-lab')), norm(c.text(f'{sel} [data-up] .f-rm-lab')), norm(c.text(f'{sel} [data-down] .f-rm-lab'))], [norm(T('top')), norm(T('up')), norm(T('down'))], 'the card carries « To the top », « Up », « Down »', what='buttons')
-    c.js(f"() => document.querySelector('{sel}').scrollIntoView({{ block: 'center' }})")
-    if not c.phone:
-        c.page.hover(sel)
-        c.eq(c.js(f"getComputedStyle(document.querySelector('{sel} .f-rm-act')).opacity"), '1', 'at the computer the buttons show on hover', what='hover')
-        c.page.locator(f'{sel} [data-top]').focus()
-        c.eq(c.js(f"document.activeElement?.hasAttribute('data-top')"), True, 'and are reached by keyboard', what='keyboard')
-    c.shot(f'A156_top_{c.width}_{lang}_delivered.png')
-    c.tap(f'{sel} [data-top]')
-    c.until(f"document.querySelector('[data-col=\"backlog\"] li[data-id]').dataset.id === '{last}'", what='the card is at the head')
-    c.eq([ids('backlog')[0], len(ids('backlog'))], [last, 45], 'the 45th card is the first, nobody dragged', what='to the top')
-    # ---- (1)(2) a card dragged sideways into the next column, far below its cards: the whole column lights, the card goes to its head
-    if not c.phone:
-        bottom = ids('backlog')[-1]                                           # the user starts from the BOTTOM of a column of 45 cards
-        card = f'[data-col="backlog"] li[data-id="{bottom}"]'
-        c.js(f"() => document.querySelector('{card}').scrollIntoView({{ block: 'center' }})")
-        c.wait(200)
-        a = c.page.locator(card).bounding_box()
-        dev = c.page.locator('[data-col="alpha.6"]').bounding_box()
-        c.page.mouse.move(a['x'] + 40, a['y'] + 8)
-        c.page.mouse.down()
-        c.page.mouse.move(a['x'] + 30, a['y'] + 18, steps=2)
-        y_low = min(c.js('window.innerHeight') - 100, a['y'] + 200)           # far below the three cards of the next column
-        c.page.mouse.move(dev['x'] + 30, y_low, steps=8)                      # 30 px inside the neighbour column
-        c.eq(c.js("[...document.querySelectorAll('[data-col]')].filter(e => e.hasAttribute('data-dropcol')).map(e => e.dataset.col)"), ['alpha.6'], 'the neighbour column is lit as a whole as soon as the card is above it', what='lit')
-        # the band of the target column is tinted over the WHOLE height of the board (the pointer is far below the three cards of that short column), and a label follows the card and says the target in words
-        band = c.js("(() => { const r = document.querySelector('[data-col=\"alpha.6\"][data-dropcol]').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)] })()")
-        c.ok(band[0] <= y_low <= band[1], (band, y_low), 'the lit band of the short column reaches the pointer (the columns stretch to the height of the board while dragging)')
-        c.eq(norm(c.text('.f-rm-aim')), norm(T('aimHead').replace('{c}', 'alpha 6' + ('' if lang in ('fr', 'en') else f' ({lang})'))), 'the label that follows the card says the target in words: the column and « at the top »', what='label head')
-        c.shot(f'A156_lit_{c.width}_{lang}_delivered.png')
-        c.page.mouse.up()
-        c.until(f"document.querySelector('[data-col=\"alpha.6\"] li[data-id]').dataset.id === '{bottom}'", what='the card is at the head of the next column')
-        c.eq([ids('alpha.6'), bottom in ids('backlog')], [[bottom, 'SOG-0200', 'SOG-0201', 'SOG-0202'], False], 'dropped on the column: at its head (the first), not at the end', what='head')
-        # on a card: the exact place kept
-        card = '[data-col="backlog"] li[data-id]:nth-child(5)'
-        moved = c.js(f"document.querySelector('{card}').dataset.id")
-        c.js(f"() => document.querySelector('{card}').scrollIntoView({{ block: 'center' }})")
-        c.wait(200)
-        a = c.page.locator(card).bounding_box()
-        tgt = c.page.locator('[data-col="alpha.6"] li[data-id="SOG-0200"]')
-        tgt.evaluate("el => el.scrollIntoView({ block: 'center' })")
-        c.wait(200)
-        a = c.page.locator(card).bounding_box()
-        b = tgt.bounding_box()
-        c.page.mouse.move(a['x'] + 40, a['y'] + 8)
-        c.page.mouse.down()
-        c.page.mouse.move(a['x'] + 30, a['y'] + 18, steps=2)
-        c.page.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] - 4, steps=8)
-        c.eq(norm(c.text('.f-rm-aim')), norm(T('aimAfter').replace('{c}', 'alpha 6' + ('' if lang in ('fr', 'en') else f' ({lang})')).replace('{i}', 'SOG-0200')), 'over a card the label says the exact place: after that card', what='label after')
-        c.page.mouse.up()
-        c.eq(c.count('.f-rm-aim'), 0, 'the label goes with the drop', what='label gone')
-        c.until(f"document.querySelector('[data-col=\"alpha.6\"] li[data-id=\"{moved}\"]')", what='the card is in the next column')
-        c.eq(ids('alpha.6')[:3], [bottom, 'SOG-0200', moved], 'dropped on the lower half of a card: right after it (a precise place stays possible)', what='precise')
-        # ---- (4) the page scrolls while the pointer stays near the bottom edge (no move needed)
-        card = '[data-col="backlog"] li[data-id]:nth-child(3)'
-        c.js("() => window.scrollTo(0, 0)")
-        c.wait(200)
-        a = c.page.locator(card).bounding_box()
-        c.page.mouse.move(a['x'] + 40, a['y'] + 8)
-        c.page.mouse.down()
-        c.page.mouse.move(a['x'] + 50, a['y'] + 18, steps=2)
-        h = c.js('window.innerHeight')
-        c.page.mouse.move(a['x'] + 40, h - 20, steps=4)
-        y0 = c.js('window.scrollY')
-        c.wait(900)
-        y1 = c.js('window.scrollY')
-        c.page.mouse.up()
-        c.ok(y1 > y0 + 60, (y0, y1), 'the page scrolls by itself while the pointer stays near its bottom edge, without moving')
-    c.check_errors()
-
-
-
-@case('A157', 'The roadmap priorities (SOG-0256): the columns are Delivered · In test · one per open milestone (named after it) · Backlog; « In test » = a delivered item that carries `test: true`; nothing is dropped into Delivered or In test, nothing leaves them; « Hide delivered » hides Delivered, never In test; a card sent to Backlog loses its milestone', 'A',
-      designs=('standard',), screens=True, night=False, langs4=True,
-      rule='SOG-0256 (the user: « il n’y a qu’une colonne « en dev », j’aurai voulu « livré en-test alpha5 beta1 backlog » »): left to right Livré, En test (the generator marks `test: true` on a delivered item whose test waits for its verdict), one column per open milestone in the order of the strip (the name of the column is the milestone’s), Backlog (no milestone); Livré and En test are not filled by hand (nothing dropped, nothing taken out, no gesture on their cards); « Masquer les livrées » hides Livré, never En test; a card sent to Backlog is written without a milestone (`milestone: ""`); on a phone one column at a time, the bar lists them all')
-def a157(c):
-    import tempfile
-    from pathlib import Path
-    lang = c.lang
-    T = lambda k: tx('frame/help/roadmap.js', k, lang, after='const T = {')
-    fx = _prio_fixture()
-    fuel = fx['lanes'][0]
-    fuel['items'] += [{'state': 'done', 'id': 'SOG-0020', 'milestone': 'alpha.4', 'fr': 'Livrée', 'en': 'Delivered one', 'de': 'Delivered one (de)', 'es': 'Delivered one (es)'},
-                      {'state': 'done', 'id': 'SOG-0021', 'milestone': 'alpha.4', 'test': True, 'fr': 'En test', 'en': 'Under test', 'de': 'Under test (de)', 'es': 'Under test (es)'},
-                      {'state': 'planned', 'id': 'SOG-0022', 'milestone': 'beta.1', 'fr': 'Pour beta', 'en': 'For beta', 'de': 'For beta (de)', 'es': 'For beta (es)'}]
-    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        root = Path(td)
-        (root / 'frame' / 'help').mkdir(parents=True)
-        (root / 'frame' / 'help' / 'roadmap.json').write_text(json.dumps(fx), encoding='utf-8')
-        (root / 'organisation').mkdir()
-        prio = root / 'organisation' / 'PRIORITES.json'
-        written = lambda: json.loads(prio.read_text(encoding='utf-8'))['items'] if prio.exists() else None
-        _prio_launcher(c, root)
-        keys = lambda: c.js("[...document.querySelectorAll('[data-priorities] [data-col]')].map(e => e.dataset.col)")
-        ids = lambda col: c.js("(k) => [...document.querySelectorAll('[data-col=\"' + k + '\"] li[data-id]')].map(l => l.dataset.id)", col)
-        stone_name = lambda k: norm(k + ('' if lang in ('fr', 'en') else f' ({lang})'))
-        c.open('roadmap', docs=LEVEL3 + [['device/roadmap.json', {'view': 'priorities', 'hideDone': True}, 'cache']])
-        c.until("!!document.querySelector('[data-priorities] li[data-id]')", timeout=15000, what='the priorities view')
-        # ---- « Hide delivered » (checked): Delivered is hidden, In test stays
-        c.eq(keys(), ['test', 'alpha.5', 'alpha.6', 'beta.1', 'backlog'], 'Delivered hidden: In test, one column per open milestone in the order of the strip, Backlog', what='columns hidden')
-        c.eq([ids('test'), ids('alpha.5'), ids('alpha.6'), ids('beta.1'), ids('backlog')], [['SOG-0021'], ['SOG-0015'], [], ['SOG-0022'], ['SOG-0011', 'SOG-0012', 'SOG-0013', 'SOG-0014']], 'In test carries the delivered item with `test: true`; the milestones their cards; Backlog the cards without milestone', what='cards')
-        c.eq([norm(c.js(f"document.querySelector('[data-col=\"{k}\"] h3').firstChild.textContent")) for k in ('test', 'alpha.5', 'beta.1', 'backlog')],
-             [norm(T('colTest')), stone_name('alpha.5'), stone_name('beta.1'), norm(T('colBacklog'))], 'the columns are named: In test, the milestone’s name, Backlog', what='names')
-        c.js("() => document.querySelector('input[data-hide]').click()")
-        c.until("!!document.querySelector('[data-col=done]')", what='Delivered shown')
-        c.eq(keys(), ['done', 'test', 'alpha.5', 'alpha.6', 'beta.1', 'backlog'], 'unchecked: Delivered comes first, then In test', what='columns shown')
-        c.eq([ids('done'), norm(c.js("document.querySelector('[data-col=done] h3').firstChild.textContent"))], [['SOG-0020'], norm(T('colDone'))], 'Delivered holds the delivered item without a test', what='delivered')
-        c.shot(f'A157_columns_{c.width}_{lang}_delivered.png')
-        # ---- nothing leaves Delivered / In test, nothing goes in
-        c.eq([c.count('[data-col=done] [data-up], [data-col=test] [data-up]'), c.count('[data-col=done] [data-top], [data-col=test] [data-top]'), c.count('[data-col=done][data-fixed], [data-col=test][data-fixed]')], [0, 0, 2], 'no gesture on the cards of Delivered and In test; the two columns are marked fixed', what='fixed')
-        if not c.phone:
-            def drag(src, dst_col):
-                c.js("document.querySelectorAll('.f-note').forEach(n => n.remove())")
-                c.page.locator(src).evaluate("el => el.scrollIntoView({ block: 'center' })")
-                c.wait(200)
-                a = c.page.locator(src).bounding_box()
-                c.page.mouse.move(a['x'] + 30, a['y'] + 8)
-                c.page.mouse.down()
-                c.page.mouse.move(a['x'] + 40, a['y'] + 18, steps=2)
-                d = c.page.locator(f'[data-col="{dst_col}"] h3').bounding_box()      # the heading of the column: no card under the pointer, so the drop goes to its head
-                c.page.mouse.move(d['x'] + d['width'] / 2, d['y'] + d['height'] / 2, steps=8)
-                c.page.mouse.up()
-                c.wait(500)
-            n0 = len(c.page.locator('[data-col="backlog"] li[data-id]').all())
-            drag('[data-col="backlog"] li[data-id="SOG-0012"]', 'test')
-            c.eq([ids('test'), ids('alpha.5'), len(ids('backlog'))], [['SOG-0021'], ['SOG-0015'], n0], 'a card dropped on In test goes nowhere (not into the neighbour column either)', what='nothing in test')
-            drag('[data-col="backlog"] li[data-id="SOG-0012"]', 'done')
-            c.eq(len(ids('backlog')), n0, 'a card dropped on Delivered goes nowhere', what='nothing in done')
-            drag('[data-col="test"] li[data-id="SOG-0021"]', 'alpha.5')
-            c.eq([ids('test'), ids('alpha.5')], [['SOG-0021'], ['SOG-0015']], 'a card of In test cannot be dragged out', what='nothing out')
-            c.eq(written(), None, 'none of the three gestures wrote anything', what='nothing written')
-            # ---- a card of a milestone sent to Backlog: its head, written without a milestone
-            drag('[data-col="alpha.5"] li[data-id="SOG-0015"]', 'backlog')
-            c.until("document.querySelector('[data-col=backlog] li[data-id]').dataset.id === 'SOG-0015'", what='the card is at the head of Backlog')
-            pri = None
-            for _ in range(40):
-                pri = written()
-                if pri and 'SOG-0015' in pri:
-                    break
-                c.wait(250)
-            c.eq([pri['SOG-0015'].get('milestone'), ids('alpha.5')], ['', []], 'written without a milestone (`milestone: ""`); its old column is empty', what='no milestone')
-            c.wait(2500)
-            c.page.reload()
-            c.until("!!document.querySelector('[data-priorities] li[data-id]')", timeout=15000, what='the screen again')
-            c.until("document.querySelector('[data-col=backlog] li[data-id]')?.dataset.id === 'SOG-0015'", timeout=15000, what='read back')
-            c.eq([ids('backlog')[0], ids('alpha.5')], ['SOG-0015', []], 'after a reload the card is still in Backlog (the launcher’s file says « no milestone », not the generated one)', what='reload')
-        else:
-            bar = c.js("[...document.querySelectorAll('[data-colbar] [data-col-pick]')].map(b => b.dataset.colPick)")
-            c.eq(bar, ['done', 'test', 'alpha.5', 'alpha.6', 'beta.1', 'backlog'], 'on a phone the bar lists every column; one is shown at a time', what='bar')
-            c.eq(c.count('[data-priorities] [data-col][data-active]'), 1, 'one column at a time', what='one')
-    c.check_errors()
-
-
-
 @case('A158', 'A screen that cannot be loaded says WHY and what to do (SOG-0267): the launcher no longer answers (never visited screen, its script unreachable) → « restart lancer.cmd », the exact address and answer in the details, « Copy the diagnostic », and the screen loads by itself when the launcher is back', 'A',
       designs=('standard',), screens=True, night=False, langs4=True,
       rule='SOG-0267 (the user: « la roadmap est cassée. « module roadmap impossible à charger ». c’est bien pour le user final, mais moi je ne sais pas comment t’aider à diag. »; the ergonomist: his launcher on port 8000 was STOPPED, the page stayed displayed from its cache and a screen not yet visited could no longer load): when a screen script or a module cannot be fetched and the page comes from a local address (or the launcher is known stopped) the card says « the launcher of this computer no longer answers: restart lancer.cmd », with the details (screen, requested address, answer, error, launcher state) behind « Copy the diagnostic »; it retries every 5 s and when the launcher comes back, and the screen then loads without a click; the card is the page’s, not a floating note')
@@ -9059,36 +8219,6 @@ def a327(c):
     c.until(f"{NOTES}.includes({json.dumps(copied)})", what='the note « copied »')
     c.eq(c.js(f"{NOTES}.filter(n => n === {json.dumps(manual)}).length"), 0, 'copied: no warning', what='no warning')
     c.errors[:] = [e for e in c.errors if 'roadmap.js' not in e]
-    c.check_errors()
-
-
-@case('A328', 'The roadmap copy of « SOG-nnnn — title » is never silent (SOG-0468 (1)): the clipboard refused and execCommand failing → a WARNING « copy them by hand » and the text shown selected on the card; copied → « Copied », no warning', 'A',
-      designs=('standard',), screens=False, night=False, langs4=True,
-      rule='SOG-0468 (1) (the ergonomist): the right click (or long touch) of A101 said nothing when both navigator.clipboard.writeText and document.execCommand failed; it copies through copyAndTell of frame/lib/clipboard.js: copied → « Copié », else the text shown selected in a field of the card and a warning (four languages)')
-def a328(c):
-    lang = c.lang
-    T = lambda k: norm(tx('frame/help/roadmap.js', k, lang, after='const T = {'))
-    fixture = _rm_fixture()
-    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fixture)))
-    c.page.add_init_script("""(() => { window.__clipOk = false; window.__clip = [];
-      const w = async t => { if (!window.__clipOk) throw new DOMException('no', 'NotAllowedError'); window.__clip.push(t) };
-      try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: w } }) } catch (e) {}
-      document.execCommand = () => { if (!window.__clipOk) throw new Error('no'); return true } })()""")
-    c.open('roadmap', docs=[['device/level.json', {'level': 3}, 'cache'], ['device/roadmap.json', {'view': 'themes'}, 'cache']])
-    c.until("!!document.querySelector('[data-kanban] li.f-rm-item[data-id]')", timeout=15000, what='a card with an identifier')
-    li = '[data-kanban] li.f-rm-item[data-id]'
-    want = c.js(f"document.querySelector('{li}').dataset.id")
-    NOTES = "(window.__notes || []).map(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"
-    c.page.click(li, button='right')
-    c.until(f"{NOTES}.includes({json.dumps(T('copyManual'))})", what='the warning « copy them by hand »')
-    c.eq(c.js(f"{NOTES}.filter(n => n === {json.dumps(T('copied'))}).length"), 0, 'both copies failed: « Copied » is never said', what='no « copied »')
-    c.eq(c.js(f"(() => {{ const f = document.querySelector('{li} input.sog-copybox'); return !!f && !f.hidden && f.value.startsWith({json.dumps(want + ' — ')}) }})()"), True,
-         'the text « SOG-nnnn — title » is shown on the card, to copy by hand', what='shown')
-    c.js("() => { window.__clipOk = true; window.__notes.length = 0 }")
-    c.page.click(li, button='right')
-    c.until('window.__clip.length === 1', what='the clipboard written')
-    c.until(f"{NOTES}.includes({json.dumps(T('copied'))})", what='the note « Copied »')
-    c.eq(c.js(f"{NOTES}.filter(n => n === {json.dumps(T('copyManual'))}).length"), 0, 'copied: no warning', what='no warning')
     c.check_errors()
 
 
@@ -11799,95 +10929,6 @@ def a268(c):
     c.until(f"!!document.querySelector('[data-grp=found] li[data-id=\"{_SG_HOSTILE}\"]')", timeout=8000, what='the hostile title found')
     h = c.js(f"(() => {{ const li = document.querySelector('[data-grp=found] li[data-id=\"{_SG_HOSTILE}\"]'); return [li.querySelectorAll('img,script').length, li.querySelector('.f-sg-t').textContent, window.__pwn === undefined] }})()")
     c.ok(h[0] == 0 and h[1].startswith('<img src=x') and '‮' not in h[1] and h[2], h, 'markup in a title is text: no element, nothing runs; the right-to-left mark is removed (Security: a text must not read otherwise than it is written)')
-    _sg_no_hscroll(c)
-    c.check_errors()
-
-
-@case('A269', 'The sheet of a report (SOG-0410): a row opens it in the same screen (#signaler?sig=…, the heading focused) — context, text, the linked card and « Ouvrir dans la feuille de route » (the card shown there), the priority in two rows of three buttons (signalement/noter, at once on screen, back with a notification on failure), the comments (signalement/commenter); « ← Mes signalements » and the browser Back return to the list, the report in its new group, the form draft untouched; hostile texts stay text; two columns at 1280', 'A',
-      tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
-      rule='SOG-0410 (maquette signalements_fiche_*.png): the priority is the user\'s own choice of two axes, the group follows; the link report → card comes from roadmap.json, the card is found by its SOG-nnnn; a text of a report or a comment is an untrusted input')
-def a269(c):
-    st = _sg_open_list(c)
-    L = c.lang
-    # a draft in the form: the sheet does not touch it
-    c.page.fill('[data-title]', 'Brouillon gardé')
-    c.tap(f'[data-mine] li[data-id="{_SG_SLOW}"] a')
-    c.until(f"location.hash === '#signaler?sig={_SG_SLOW}' && !!document.querySelector('[data-sheet-title]')", timeout=15000, what='the sheet of the report')
-    c.eq(c.js("document.activeElement === document.querySelector('[data-sheet-title]')"), True, 'the heading of the sheet has the focus', what='focus')
-    # SOG-0875: after a key the focus put by the code is « focus-visible »; the heading is not a control, it shows no ring (red before: a 2 px accent outline)
-    c.page.keyboard.press('Shift')
-    ring = c.js("(() => { const h = document.querySelector('[data-sheet-title]'); h.blur(); h.focus(); const s = getComputedStyle(h); return [h.matches(':focus-visible'), s.outlineStyle, document.activeElement === h] })()")
-    c.eq(ring, [True, 'none', True], ring, 'the title of the sheet keeps the focus, in focus-visible mode, and shows no outline', what='title ring')
-    c.eq(c.count('[data-form]'), 0, 'the sheet is shown instead of the form', what='form')
-    ctx = norm(c.text('[data-ctx]'))
-    c.ok('0721a0c' in ctx and _sgt('phone', L, after='size: {') in ctx, ctx, 'the noted context: date, screen, size, design, language, version')
-    c.ok('je tape un mot dans la recherche' in c.text('[data-body]'), c.text('[data-body]'), 'the text of the report')
-    ft = norm(c.text('[data-ftitle]'))
-    c.ok('SOG-0409' in ft and ('lente à la frappe' if L == 'fr' else 'slow to type in') in ft, ft, 'the linked card: its id and its title from roadmap.json')
-    c.eq(c.attr('[data-open-rm]', 'href'), '#roadmap?fiche=SOG-0409', 'the link to the card in the Roadmap', what='link')
-    pr = c.js("[...document.querySelectorAll('[data-grav],[data-freq]')].map(b => [b.dataset.grav || b.dataset.freq, b.getAttribute('aria-pressed'), b.getBoundingClientRect().height >= 43.5])")
-    c.eq([p[0] for p in pr], ['blocking', 'annoying', 'minor', 'always', 'often', 'rare'], 'two rows of three buttons', what='buttons')
-    c.eq([p[0] for p in pr if p[1] == 'true'], ['annoying', 'often'], 'the priority chosen is pressed (aria-pressed)', what='pressed')
-    c.ok(all(p[2] for p in pr), pr, 'the buttons are 44 px touch targets')
-    c.eq(norm(c.text('[data-gname]')), _sgt('next', L), 'the group in words: Gênant + Souvent = Ensuite', what='group')
-    c.shot(f'ecran_fiche_{c.width}_{c.lang}.png')
-    if c.width >= 1000:
-        col = c.js("(() => { const a = document.querySelector('.f-sg-main').getBoundingClientRect(), b = document.querySelector('.f-sg-side').getBoundingClientRect(); return [a.right <= b.left + 1, Math.abs(a.top - b.top) < 40] })()")
-        c.eq(col, [True, True], 'two columns at 1280: the report on the left, priority and comments on the right', what='columns')
-    # the priority: at once on screen, then written by the verb
-    c.tap('[data-grav=blocking]')
-    c.eq(c.attr('[data-grav=blocking]', 'aria-pressed'), 'true', 'the choice is on screen at once', what='optimistic')
-    c.until("document.querySelector('[data-gname]').textContent.trim().length > 0", what='group')
-    c.eq(norm(c.text('[data-gname]')), _sgt('now', L), 'Bloquant: Maintenant', what='group now')
-    for _ in range(20):
-        if any(p['verb'] == 'noter' for p in st['posts']):
-            break
-        c.wait(150)
-    c.eq([p['args'] for p in st['posts'] if p['verb'] == 'noter'], [{'id': _SG_SLOW, 'gravity': 'blocking'}], 'signalement/noter is asked with the id and the axis changed', what='noter')
-    # comments
-    c.eq(c.count('[data-cmlist] li'), 1, 'the comment already written', what='comments')
-    c.eq(c.js("document.querySelector('[data-cmadd]').disabled"), True, 'nothing to add yet', what='add off')
-    c.page.fill('[data-cm-text]', 'Merci, c’est bon.')
-    c.tap('[data-cmadd]')
-    c.until("document.querySelectorAll('[data-cmlist] li').length === 2", timeout=8000, what='the comment added')
-    c.eq((c.js("document.querySelector('[data-cm-text]').value"), norm(c.text('[data-cmn]')), [p['args'] for p in st['posts'] if p['verb'] == 'commenter']),
-         ('', '2', [{'id': _SG_SLOW, 'text': 'Merci, c’est bon.'}]), 'the comment is written by signalement/commenter and listed; the field is empty again', what='commenter')
-    c.ok(norm(c.text('[data-cmlist] li:last-child')).startswith(_sgt('you', L)), c.text('[data-cmlist] li:last-child'), 'its author: « Vous »')
-    # a failure: back as before, said in a notification
-    st['fail'].add('noter')
-    c.tap('[data-grav=minor]')
-    c.until("document.querySelector('[data-grav=blocking]').getAttribute('aria-pressed') === 'true' && document.querySelector('[data-grav=minor]').getAttribute('aria-pressed') === 'false'", timeout=8000, what='the choice rolled back')
-    want = _sgt('prioFail', L)[:25]
-    for _ in range(30):
-        if any(want in norm(n) for n in c.js('window.__notes || []')):
-            break
-        c.wait(150)
-    c.ok(any(want in norm(n) for n in c.js('window.__notes || []')), c.js('window.__notes'), 'the failure is said in a floating notification')
-    st['fail'].discard('noter')
-    c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
-    # back: the list, the report in its new group, its row focused, the draft untouched
-    c.tap('[data-back]')
-    c.until(f"location.hash === '#signaler' && !!document.querySelector('[data-grp=now] li[data-id=\"{_SG_SLOW}\"]')", timeout=15000, what='the list, the report now in Maintenant')
-    c.until(f"document.activeElement === document.querySelector('[data-mine] a[data-sig=\"{_SG_SLOW}\"]')", timeout=4000, what='its row focused')
-    c.eq(c.js("document.querySelector('[data-title]').value"), 'Brouillon gardé', 'the draft of the form is untouched', what='draft')
-    # the browser Back
-    c.tap(f'[data-mine] li[data-id="{_SG_SLOW}"] a')
-    c.until("!!document.querySelector('[data-sheet-title]')", timeout=15000, what='the sheet again')
-    c.page.go_back()
-    c.until("location.hash === '#signaler' && !!document.querySelector('[data-mine] [data-grp]')", timeout=15000, what='the browser Back gives the list')
-    # the Roadmap link
-    c.tap(f'[data-mine] li[data-id="{_SG_SLOW}"] a')
-    c.until("!!document.querySelector('[data-open-rm]')", timeout=15000, what='the sheet again')
-    c.tap('[data-open-rm]')
-    c.until("location.hash === '#roadmap?fiche=SOG-0409' && !!document.querySelector('li.f-rm-item[data-id=\"SOG-0409\"][data-target]')", timeout=15000, what='the card shown in the Roadmap')
-    c.eq(c.js("document.activeElement === document.querySelector('li.f-rm-item[data-id=\"SOG-0409\"]')"), True, 'the card has the focus (a delivered card is shown)', what='card focus')
-    # a hostile report: text only
-    c.go(f'signaler?sig={_SG_HOSTILE}')
-    c.until("!!document.querySelector('[data-sheet-title]') && !!document.querySelector('[data-cmlist]')", timeout=15000, what='the hostile sheet')
-    h = c.js("[document.querySelectorAll('[data-sheet] img, [data-sheet] script').length, document.querySelector('[data-sheet-title]').textContent, document.querySelector('[data-body]').textContent, document.querySelector('[data-cmlist]').textContent, window.__pwn === undefined, [...document.querySelectorAll('[data-sheet] a')].map(a => a.getAttribute('href'))]")
-    c.eq(h[0], 0, 'no element made from a title, a text or a comment', what='elements')
-    c.ok(h[1].startswith('<img') and '‮' not in h[1] and h[2].startswith('<script>') and h[3].strip().startswith(_sgt('you', L)) and '<img src=x' in h[3] and h[4], h, 'they are shown as text; nothing runs')
-    c.ok(all(a in ('#signaler',) for a in h[5]), h[5], 'no link made from a report (it has no card here)')
     _sg_no_hscroll(c)
     c.check_errors()
 
@@ -18815,4 +17856,270 @@ def a551(c):
         W.keptHost('flotte.defa-virtual.fr'), W.keptHost('evil.example:8443'), W.keptHost('[::1]:80'), W.keptHost('<img src=x onerror=1>'), W.keptHost('a.b/c'), W.keptHost('user@host'), W.keptHost('h'.repeat(254)), W.keptHost({ toString: () => 'a.b' }), W.keptHost(5), W.keptHost('')] }""")
     c.eq(r, ['flotte.defa-virtual.fr', 'localhost:8080', 'a.b:8443', '', '', '', '', '', '', 'flotte.defa-virtual.fr', 'evil.example:8443', '[::1]:80', '', '', '', '', '', '', ''],
          'the host of an http(s) address, port kept; nothing for javascript:, data:, ftp:, an empty value or a non-address; a kept host only when it reads as a host (no markup, no path, no credentials, at most 253)', what='hostOf / keptHost')
+    c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ A518 – A521: the refounded roadmap (Plan | Priorités)
+def _plan_fixture():
+    """A roadmap file with a `plan` block of the test (the refounded roadmap): two blocs (« vol », « equipe » delayed), two functions, twelve capacities (fuel.1-fuel.10 in « fuel »,
+    team.1-team.3 in « team », team.3 announced and without a card), the open cards attached to them (SOG-0001 … SOG-0011, one bug, one orphan SOG-0020) and a delivered card."""
+    lab = lambda fr, en: {'fr': fr, 'en': en, 'de': en + ' (de)', 'es': en + ' (es)'}
+    cap = lambda cid, fn, p, n, **kw: {'id': cid, 'fn': fn, 'p': p, **lab(f'Capacité {n}', f'Capability {n}'), **kw}
+    caps = [cap('fuel.1', 'fuel', 'done', 'un'), cap('fuel.2', 'fuel', 'announced', 'deux'), cap('fuel.3', 'fuel', 'doing', 'trois', need='un pilote, 3 déc.'),
+            cap('fuel.4', 'fuel', 'ask', 'quatre', q=lab('Faut-il le faire aussi sous MSFS ?', 'Should it work under MSFS too?')), cap('fuel.5', 'fuel', 'done', 'cinq'),
+            cap('fuel.6', 'fuel', 'doing', 'six'), cap('fuel.7', 'fuel', 'done', 'sept'), cap('fuel.8', 'fuel', 'done', 'huit'), cap('fuel.9', 'fuel', 'done', 'neuf'),
+            cap('fuel.10', 'fuel', 'no', 'dix'), cap('team.1', 'team', 'announced', 'équipe un'), cap('team.2', 'team', 'done', 'équipe deux'), cap('team.3', 'team', 'announced', 'équipe trois')]
+    item = lambda n, state='planned', kind='feature': {'id': f'SOG-{n:04d}', 'kind': kind, 'state': state, **lab(f'Fiche {n}', f'Card {n}')}
+    attach = {f'SOG-{i:04d}': f'fuel.{i}' for i in range(1, 9)}
+    attach.update({'SOG-0009': 'team.1', 'SOG-0010': 'fuel.3'})
+    return {'schema': 'sog-roadmap/1', 'version': 2, 'updated': '2026-12-11', 'generated': {}, 'states': {}, 'apps': [], 'milestones': [],
+            'lanes': [{'id': 'x', 'app': 'pilote', 'label': lab('Thème', 'Theme'), 'items': [item(n) for n in range(1, 10)] + [item(10, 'doing', 'bug'), item(20), item(30, 'done')]}],
+            'plan': {'asof': '2026-12-11', 'max_hot': 7,
+                     'blocs': [{'id': 'vol', 't': lab('Vol', 'Flight'), 's': lab('préparer', 'prepare')},
+                               {'id': 'equipe', 't': lab('Équipe', 'Team'), 's': lab('gérer', 'manage'), 'delayed': True, 'note': 'Retardé par vous le 11/12.'}],
+                     'fns': [{'id': 'fuel', 'bloc': 'vol', 't': lab('Carburant', 'Fuel')}, {'id': 'team', 'bloc': 'equipe', 't': lab('Une équipe', 'A team')}],
+                     'caps': caps, 'attach': attach}}
+
+
+def _plan_root(td, fx):
+    """A temporary suite root for the fake launcher: organisation/CAPACITES.json written from the plan of `fx` (the closed list of the verb), and the file itself."""
+    from pathlib import Path
+    root = Path(td)
+    (root / 'frame' / 'help').mkdir(parents=True)
+    (root / 'frame' / 'help' / 'roadmap.json').write_text(json.dumps(fx), encoding='utf-8')
+    (root / 'organisation').mkdir()
+    P = fx['plan']
+    doc = {'fonctions': [{'id': f['id'], 'bloc': f['bloc'], 'titre': f['t']['fr'], 'capacites': [{'id': x['id'], 'phrase': x['fr'], 'plan': 'à cadrer'} for x in P['caps'] if x['fn'] == f['id']]}
+                         for f in P['fns']], 'blocs': {b['id']: ({'retarde': True} if b.get('delayed') else {}) for b in P['blocs']}}
+    (root / 'organisation' / 'CAPACITES.json').write_text(json.dumps(doc, ensure_ascii=False), encoding='utf-8')
+    return root
+
+
+@case('A518', 'The roadmap, « Plan » view (the refoundation): ONE total line, the encart of the questions to frame, the blocs folded with « n delivered of m », a group of at most 7 lines (in progress, announced, to frame, delivered) and its « n more » fold, « not planned » apart, the mark « on a pilot\'s need »', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='the ergonomist\'s refoundation of the roadmap (12 Dec 2026, mock-up n°2): the default view is the Plan, built from the `plan` block of frame/help/roadmap.json (organisation/CAPACITES.json); no checkbox; each bloc shows « n delivered of m » (m = delivered, in progress, announced, to frame: « not planned » never counts), « k to frame » in orange and « n not planned » apart; the total says « n capabilities delivered of m »; the orange encart counts only the questions to frame and names them at touch; a function shows 7 lines at most (in progress, announced, to frame, then delivered; the fold « n more (…) » hides the delivered first); « not planned » in a fold of its own; the mark « on a pilot\'s need » is plain text under the phrase, its source at touch')
+def a518(c):
+    import tempfile
+    lang = c.lang
+    ROW = 'frame/help/roadmap.js'
+    T = lambda k, **kw: tx(ROW, k, lang, after='const T = {', **kw)
+    ST = lambda k: tx(ROW, k, lang, after='    st: {')
+    fx = _plan_fixture()
+    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    c.open('roadmap', docs=[['device/level.json', {'level': 3}, 'cache'], ['device/roadmap.json', {}, 'cache']])
+    c.until("!!document.querySelector('.f-pl [data-b]')", timeout=15000, what='the Plan view')
+    sub = lambda s, **kw: norm(s.replace('{n}', str(kw.get('n', ''))).replace('{m}', str(kw.get('m', ''))))
+    # ---- the total, ONE line: 6 delivered of 11 (not planned excluded); the views switch
+    c.eq(norm(c.text('.f-pl-sum b')), sub(T('total'), n=6, m=12), 'one total line: the delivered capabilities of those that are planned (« not planned » out)', what='total')
+    c.eq(c.js("[...document.querySelectorAll('.f-pl-views button')].map(b => [b.dataset.view, b.getAttribute('aria-pressed')])"), [['plan', 'true'], ['prio', 'false']], 'two views, the Plan is the one shown', what='views')
+    c.eq(c.count('.f-pl input[type=checkbox]'), 0, 'no checkbox on the page', what='no checkbox')
+    # ---- the blocs are folded, each with its count; the delayed one says so
+    c.eq(c.js("[...document.querySelectorAll('[data-b]')].map(d => [d.dataset.b, d.open])"), [['vol', False], ['equipe', False]], 'the two blocs, folded', what='blocs')
+    vol = norm(c.text('[data-b="vol"] > summary'))
+    c.ok(sub(T('doneMany'), n=5, m=9) in vol and sub(T('askN'), n=1) in vol and sub(T('noOne'), n=1) in vol, vol, 'a bloc: « 5 delivered of 9 », « 1 to frame », « 1 not planned » apart')
+    c.ok(norm(T('delayed')) in norm(c.text('[data-b="equipe"] > summary')) and sub(T('doneOne'), n=1, m=3) in norm(c.text('[data-b="equipe"] > summary')), norm(c.text('[data-b="equipe"] > summary')), 'the delayed bloc says it, with its own count')
+    # ---- the encart: one question to frame, named at touch
+    c.eq(norm(c.text('[data-ask] > summary b')), norm(T('qOne')), 'the encart counts the questions to frame', what='encart')
+    shown = lambda: c.js("[...document.querySelectorAll('[data-ask] li')].filter(l => l.closest('details').open).map(l => l.textContent)")
+    c.eq(shown(), [], 'folded: no question shown yet', what='folded')
+    c.tap('[data-ask] > summary')
+    c.ok(len(shown()) == 1 and 'MSFS' in shown()[0], shown(), 'touched: the question is shown, one line, written as a question')
+    # ---- a group: 7 lines at most, in the order of the states, the delivered ones hidden first behind « n more »
+    c.tap('[data-b="vol"] > summary')
+    c.tap('[data-g="fuel"] > summary')
+    # « 5 sur 9 », never « 5 / 9 »; the date of the update in the writing of the language, never the ISO form
+    c.eq(norm(c.text('[data-g="fuel"] .f-pl-gn')).split(' · ')[0], sub(T('groupCount'), n=5, m=9), 'the count of a group is written « n of m », not with a slash', what='group count')
+    day = {'fr': '11/12/2026', 'en': '11/12/2026', 'de': '11.12.2026', 'es': '11/12/2026'}[lang]
+    page = c.js("document.body.textContent")
+    c.ok(day in page and '2026-12-11' not in page, norm(page)[:160], 'the date of the update is written in the language of the screen, not as the ISO date')
+    states = lambda: c.js("[...document.querySelectorAll('[data-g=\"fuel\"] li.f-pl-line')].map(l => l.dataset.st)")
+    c.eq(states(), ['doing', 'doing', 'announced', 'ask', 'done', 'done', 'done'], 'seven lines: in progress, announced, to frame, delivered', what='order')
+    more = norm(c.text('[data-more]'))
+    c.ok(more.startswith(norm(T('more')).split('{n}')[0]) and '2' in more, more, 'the fold « n more (…) » says how many and what: only delivered ones')
+    c.tap('[data-more]')
+    c.eq(len(states()), 9, 'the fold opens on the two delivered capabilities left', what='more')
+    c.eq(c.count('[data-nop]'), 1, 'one fold « not planned » apart', what='nop')
+    c.eq(norm(c.text('[data-nop]')), sub(T('noOne'), n=1), 'it counts what is not planned', what='nop text')
+    c.tap('[data-nop]')
+    c.eq(c.js("[...document.querySelectorAll('[data-g=\"fuel\"] li.f-pl-line')].pop().dataset.st"), 'no', 'a capability that is not planned is shown there, and only there', what='nop shown')
+    # ---- the mark « on a pilot's need »: plain text under the phrase, its source; none on a capability without one
+    line = '[data-cap="fuel.3"]'
+    c.ok(norm(T('need')) in norm(c.text(line)) and 'un pilote, 3 déc.' in c.text(line), norm(c.text(line)), 'the mark and its source, under the phrase')
+    c.eq(c.count('.f-pl-need'), 1, 'one mark only: the other capabilities carry none', what='one mark')
+    c.eq(c.js("getComputedStyle(document.querySelector('.f-pl-need')).borderStyle"), 'none', 'no frame around it', what='no frame')
+    c.eq(c.js("document.documentElement.scrollWidth <= window.innerWidth + 1"), True, 'no horizontal scroll of the page', what='scroll')
+    c.check_errors()
+
+
+@case('A519', 'The roadmap, the temperature of a capability (the refoundation): every capability under way, announced or to frame has one, and a delivered one with an open card (a word and a sign; never a « not planned » one), the touch opens ONE unfold (three 44 px buttons, the current one marked, then the comment and its state), written by the launcher, 7 hot at most (the 8th off, the cause written), a delayed bloc heated like any other, the comment alone saved, kept « not sent » without a launcher', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='the ergonomist\'s refoundation of the roadmap: a capability has a temperature when it is in progress, announced or to frame, plus a delivered one with an open card (the ergonomist, 12 Dec: the union of the two rules; never « not planned »); the folded line shows the word with a sign (never the colour alone); the touch opens one unfold: Cold · Warm · Hot (44 px, the current one marked), then the comment « why this temperature » (same block as the comment of a test of the recette) with its state « Saved · 12:57 » or « not sent »; written by the launcher (roadmap/priorities, action heat → organisation/PRIORITES.json); 7 hot at most: the 8th « Hot » is OFF with the cause written under it; a delayed bloc heats nothing (the cause written); without a launcher the choice stays on the device, « not sent »')
+def a519(c):
+    import tempfile
+    lang = c.lang
+    ROW = 'frame/help/roadmap.js'
+    T = lambda k, **kw: tx(ROW, k, lang, after='const T = {', **kw)
+    H = lambda k: tx(ROW, k, lang, after='    heat: {')
+    fx = _plan_fixture()
+    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = _plan_root(td, fx)
+        prio = root / 'organisation' / 'PRIORITES.json'
+        caps_file = lambda: json.loads(prio.read_text(encoding='utf-8')).get('caps', {}) if prio.exists() else {}
+        # seven capabilities already hot in the file (fuel.1 … fuel.7)
+        prio.write_text(json.dumps({'schema': 'sog-priorities/1', 'updated': '2026-12-10T10:00:00Z', 'items': {}, 'caps': {f'fuel.{i}': {'heat': 'chaud'} for i in range(1, 8)}}), encoding='utf-8')
+        st = _prio_launcher(c, root)
+        c.open('roadmap', docs=[['device/level.json', {'level': 3}, 'cache'], ['device/roadmap.json', {}, 'cache']])
+        c.until("!!document.querySelector('.f-pl [data-b]')", timeout=15000, what='the Plan view')
+        c.until("!!document.querySelector('.f-pl-temp[data-t=\"chaud\"]')", timeout=15000, what='the temperatures of the launcher read')
+        c.tap('[data-b="vol"] > summary')
+        c.tap('[data-g="fuel"] > summary')
+        c.tap('[data-more]')
+        line = lambda k: f'[data-cap="{k}"]'
+        # ---- a capability with an open card has a temperature (a word and a sign); one without has none
+        c.ok(c.count(line('fuel.1') + ' .f-pl-temp') == 1 and c.count(line('fuel.9') + ' .f-pl-temp') == 0, [c.count(line('fuel.1') + ' .f-pl-temp'), c.count(line('fuel.9') + ' .f-pl-temp')],
+             'fuel.1 is delivered with an open card: a temperature; fuel.9 is delivered with none: no temperature')
+        c.tap('[data-nop]')
+        c.eq(c.count(line('fuel.10') + ' .f-pl-temp'), 0, 'a capability that is not planned never has one', what='not planned')
+        c.tap('[data-b="equipe"] > summary')
+        c.tap('[data-g="team"] > summary')
+        c.ok(c.count(line('team.3') + ' .f-pl-temp') == 1 and c.count(line('team.2') + ' .f-pl-temp') == 0, [c.count(line('team.3') + ' .f-pl-temp'), c.count(line('team.2') + ' .f-pl-temp')],
+             'announced without any card: a temperature (the capability is under way); delivered without a card: none')
+        c.eq(norm(c.text(line('fuel.1') + ' .f-pl-temp')).split(' ')[-1], norm(H('chaud')), 'the folded line says the word (with its sign)', what='word')
+        c.ok(c.count(line('fuel.8') + ' .f-pl-temp') == 1 and norm(H('tiede')) in norm(c.text(line('fuel.8') + ' .f-pl-temp')), norm(c.text(line('fuel.8') + ' .f-pl-temp')), 'Warm by default')
+        # ---- ONE unfold: three 44 px buttons, the current one marked, then the comment and its state
+        c.tap(line('fuel.8') + ' .f-pl-open')
+        btns = f'{line("fuel.8")} [data-heat]'
+        c.eq(c.js("[...document.querySelectorAll('" + btns + "')].map(b => [b.dataset.heat, b.getAttribute('aria-pressed'), b.textContent.trim()])"),
+             [['froid', 'false', norm(H('froid'))], ['tiede', 'true', norm(H('tiede'))], ['chaud', 'false', norm(H('chaud'))]], 'three buttons Cold · Warm · Hot, the current one marked', what='buttons')
+        c.ok(c.js("[...document.querySelectorAll('" + btns + "')].every(b => b.getBoundingClientRect().height >= 43.5)"), 'heights', 'each is at least 44 px high')
+        c.eq(c.count(line('fuel.8') + ' .f-pl-panel'), 1, 'one unfold, not two', what='one panel')
+        c.ok(c.count(line('fuel.8') + ' textarea[data-comment]') == 1, 'comment', 'under the buttons, the comment')
+        c.eq(norm(c.text(line('fuel.8') + ' [data-state-of]')), '', 'nothing written yet: no state', what='no state yet')
+        # ---- the 8th « Hot » is OFF, the cause written under it (seven are hot: fuel.1 … fuel.7)
+        c.eq(c.js("document.querySelector('" + btns + "[data-heat=\"chaud\"]').disabled"), True, 'the 8th « Hot » is off', what='8th off')
+        c.eq(norm(c.text(line('fuel.8') + ' [data-why]')), norm(T('tooHot').replace('{max}', '7')), 'its cause is written under it', what='cause')
+        c.ok(c.js("(window.__notes || []).length === 0"), 'no note', 'no floating note for it')
+        # ---- cool one down: the written heat of the launcher, the state « Saved · hh h mm » under the comment
+        c.tap(line('fuel.1') + ' .f-pl-open')
+        c.tap(f'{line("fuel.1")} [data-heat="froid"]')
+        c.until(f"(() => {{ const s = document.querySelector('{line('fuel.1')} [data-state-of]'); return !!s && /\\d/.test(s.textContent) && !/{norm(T('unsent')).split(' ')[0]}/.test(s.textContent) }})()", timeout=15000, what='the state « Saved »')
+        c.eq(caps_file().get('fuel.1', {}).get('heat'), 'froid', 'the launcher wrote the temperature in PRIORITES.json', what='written')
+        c.ok(norm(c.text(line('fuel.1') + ' [data-state-of]')).startswith(norm(T('saved')).split('{h}')[0]), norm(c.text(line('fuel.1') + ' [data-state-of]')), 'the state says « Saved » and the hour')
+        c.eq(c.js("document.querySelector('" + btns + "[data-heat=\"chaud\"]').disabled"), False, 'a Hot place is free: the 8th button is on again', what='free')
+        # ---- the comment: written when the field is left, with the temperature, same block
+        c.page.fill(f'{line("fuel.8")} textarea[data-comment]', 'à chauffer pour la recette')
+        c.tap(f'{line("fuel.8")} [data-heat="chaud"]')
+        c.until(f"document.querySelector('{line('fuel.8')} [data-heat=\"chaud\"]').getAttribute('aria-pressed') === 'true'", timeout=15000, what='Hot chosen')
+        for _ in range(60):   # the launcher writes after the page showed it: the writes follow one another
+            w = caps_file().get('fuel.8', {})
+            if w.get('heat') == 'chaud':
+                break
+            c.page.wait_for_timeout(250)
+        c.eq((w.get('heat'), w.get('comment')), ('chaud', 'à chauffer pour la recette'), 'the heat and its comment written together', what='comment')
+        # ---- the comment alone: written when the field is left, the state says « Saved » and the hour, the buttons stay where they are
+        c.page.fill(f'{line("fuel.8")} textarea[data-comment]', 'et un second mot')
+        c.js("document.activeElement.blur()")
+        for _ in range(60):
+            if caps_file().get('fuel.8', {}).get('comment') == 'et un second mot':
+                break
+            c.page.wait_for_timeout(250)
+        c.eq(caps_file().get('fuel.8', {}).get('comment'), 'et un second mot', 'the comment alone is written (the temperature stays)', what='comment alone')
+        c.until(f"(() => {{ const s = document.querySelector('{line('fuel.8')} [data-state-of]'); return !!s && /\\d/.test(s.textContent) && !/{norm(T('unsent')).split(' ')[0]}/.test(s.textContent) }})()", timeout=15000, what='the state « Saved » after the comment alone')
+        c.ok(norm(c.text(line('fuel.8') + ' [data-state-of]')).startswith(norm(T('saved')).split('{h}')[0]) and re.search(r'\d', c.text(line('fuel.8') + ' [data-state-of]')), norm(c.text(line('fuel.8') + ' [data-state-of]')),
+             'the state says « Saved » and the hour')
+        # ---- a delayed bloc is heated like any other: the temperature is ITS gesture (cool fuel.8, then heat team.3, which has no card)
+        c.tap(f'{line("fuel.8")} [data-heat="froid"]')
+        c.until(f"document.querySelector('{line('fuel.8')} [data-heat=\"froid\"]').getAttribute('aria-pressed') === 'true'", timeout=15000, what='fuel.8 cooled')
+        c.tap(line('team.3') + ' .f-pl-open')
+        c.eq(c.js("document.querySelector('" + line('team.3') + " [data-heat=\"chaud\"]').disabled"), False, 'in a delayed bloc « Hot » is on, like anywhere', what='delayed on')
+        c.eq(c.count(line('team.3') + ' [data-why]'), 0, 'and nothing is written about the bloc being delayed under the buttons', what='no sentence')
+        c.tap(f'{line("team.3")} [data-heat="chaud"]')
+        for _ in range(60):
+            if caps_file().get('team.3', {}).get('heat') == 'chaud':
+                break
+            c.page.wait_for_timeout(250)
+        c.eq(caps_file().get('team.3', {}).get('heat'), 'chaud', 'the launcher wrote it (no rule « delayed bloc, never hot » there either)', what='delayed hot')
+        c.tap(f'{line("team.3")} [data-heat="tiede"]')
+        c.until(f"document.querySelector('{line('team.3')} [data-heat=\"tiede\"]').getAttribute('aria-pressed') === 'true'", timeout=15000, what='team.3 back to Warm')
+        # ---- without a launcher: the choice stays on the device, « not sent »
+        st['detect'] = False
+        c.page.reload()
+        c.until("!!document.querySelector('.f-pl [data-b]')", timeout=15000, what='the page without a launcher')
+        c.tap('[data-b="vol"] > summary')
+        c.tap('[data-g="fuel"] > summary')
+        c.tap('[data-more]')
+        c.tap(line('fuel.3') + ' .f-pl-open')
+        c.tap(f'{line("fuel.3")} [data-heat="froid"]')
+        c.until(f"/{norm(T('unsent'))}/.test(document.querySelector('{line('fuel.3')} [data-state-of]').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' '))", timeout=15000, what='the state « not sent »')
+        d = c.until_doc('device/roadmap.json', lambda d: bool(d and (d.get('heat') or {}).get('fuel.3')), what='the choice kept on the device')
+        c.eq((d['heat']['fuel.3']['heat'], d['heat']['fuel.3'].get('unsent')), ('froid', True), 'kept on the device, marked not sent', what='device')
+        c.eq(caps_file().get('fuel.3'), {'heat': 'chaud'}, 'and nothing is written in the file (it still holds what the launcher wrote before)', what='file untouched')
+        c.check_errors()
+
+
+@case('A520', 'The roadmap, « Priorités » view (the refoundation): the open cards grouped by capability, the hot ones first and open, the others folded, the bug under its capability, a group « No capability », no drag and drop, an amendment under a card, `#roadmap?fiche=` shows the card there', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='the ergonomist\'s refoundation of the roadmap: the Priorités view lists the open cards grouped by capability, sorted by temperature (hot, warm, cold), folded by default except the hot capabilities; the bugs sit under their capability (the only pill is « Bug »); the cards that no capability carries are in a group « No capability »; no drag and drop; the header says « n open cards · h hot capabilities of 7 at most »; a card\'s unfold is its amendment (the same block as the comment of a test); `#roadmap?fiche=SOG-nnnn` (the « Open in the roadmap » of a report) shows the card in its group, opened')
+def a520(c):
+    lang = c.lang
+    ROW = 'frame/help/roadmap.js'
+    T = lambda k, **kw: tx(ROW, k, lang, after='const T = {', **kw)
+    sub = lambda s, **kw: norm(s.replace('{n}', str(kw.get('n', ''))).replace('{m}', str(kw.get('m', ''))).replace('{h}', str(kw.get('h', ''))).replace('{max}', str(kw.get('max', ''))))
+    fx = _plan_fixture()
+    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    at = '2026-12-11T09:00:00.000Z'
+    heat = {'fuel.5': {'heat': 'chaud', 'comment': '', 'at': at, 'unsent': True}, 'team.3': {'heat': 'chaud', 'comment': '', 'at': at, 'unsent': True},
+            'fuel.7': {'heat': 'froid', 'comment': '', 'at': at, 'unsent': True}}
+    c.open('roadmap', docs=[['device/level.json', {'level': 3}, 'cache'], ['device/roadmap.json', {'view': 'prio', 'heat': heat}, 'cache']])
+    c.until("!!document.querySelector('.f-pl [data-ps]')", timeout=15000, what='the Priorités view')
+    c.eq(norm(c.text('.f-pl-sum b')), sub(T('prioHotMany'), n=11, h=2, max=7), 'the header: the open cards, the hot capabilities of seven at most (no mention of dragging)', what='header')
+    top = "[...document.querySelectorAll('.f-pl [data-ps], .f-pl [data-pb], .f-pl [data-pg=\"\"]')].map(d => [d.dataset.ps ? 'ps:' + d.dataset.ps : d.dataset.pb ? 'pb:' + d.dataset.pb : 'pg:', d.open])"
+    c.eq(c.js(top), [['ps:hot', True], ['pb:vol', False], ['pb:equipe', False], ['pg:', False], ['ps:cold', False]],
+         'Hot (open) first, then the blocs of the plan folded in its order, the cards of no capability, Cold (folded) last', what='order')
+    c.eq(norm(c.text('[data-ps="hot"] > summary')), sub(T('hotSec'), n=2), 'the section is counted: « Hot (2) »', what='hot title')
+    c.eq(norm(c.text('[data-ps="cold"] > summary')), sub(T('coldSec'), n=1), 'and the other: « Cold (1) »', what='cold title')
+    c.eq(c.js("[...document.querySelectorAll('[data-ps=\"hot\"] [data-pg]')].map(d => [d.dataset.pg, d.open])"), [['fuel.5', True], ['team.3', True]], 'the hot capabilities in the order of the plan, each opened', what='hot groups')
+    c.ok(sub(T('noFiche')) in norm(c.text('[data-pg="team.3"] > summary')), norm(c.text('[data-pg="team.3"] > summary')), 'a hot capability without a card says « no open card »')
+    vol = norm(c.text('[data-pb="vol"] > summary'))
+    c.ok(sub(T('capMany'), n=6) in vol and sub(T('cardMany'), n=7) in vol, vol, 'a bloc says its capabilities and its cards: the same fold as the Plan')
+    c.eq(c.count('.f-pl-pg .f-pl-temp'), 0, 'warm is the silent default of this view: no word « Warm » on the groups', what='silent')
+    c.ok(c.count('[data-pb="vol"] > summary .f-pl-bar') == 0, 'bar', 'the bar of the Plan is not repeated here')
+    c.ok(norm(T('noCap')) in norm(c.text('[data-pg=""] > summary')), norm(c.text('[data-pg=""] > summary')), 'the orphans are in the group « No capability »')
+    c.eq(c.count('.f-pl-fiche [draggable], .f-pl [data-drag], .f-pl [data-col]'), 0, 'no drag and drop', what='no drag')
+    # ---- the bug sits under its capability (fuel.3: SOG-0003 and the bug SOG-0010), the only pill is « Bug »
+    c.tap('[data-pb="vol"] > summary')
+    c.tap('[data-pg="fuel.3"] > summary')
+    c.eq(c.js("[...document.querySelectorAll('[data-pg=\"fuel.3\"] [data-fiche]')].map(l => l.dataset.fiche)"), ['SOG-0003', 'SOG-0010'], 'the cards of a capability, the bug after the cards', what='bug under')
+    c.eq(c.count('[data-pg="fuel.3"] .f-pl-bug'), 1, 'one pill, « Bug », on the bug only', what='pill')
+    # ---- an amendment under a card: same block, the state « not sent » without a launcher
+    c.tap('[data-pg="fuel.3"] [data-fiche="SOG-0010"] .f-pl-open')
+    c.page.fill('[data-pg="fuel.3"] textarea[data-amend="SOG-0010"]', 'à scinder en deux')
+    c.js("document.activeElement.blur()")
+    c.until(f"/{norm(T('unsent'))}/.test(document.querySelector('[data-state-of=\"a:SOG-0010\"]').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' '))", timeout=15000, what='the state of the amendment')
+    d = c.until_doc('device/roadmap.json', lambda d: bool(d and (d.get('amend') or {}).get('SOG-0010')), what='the amendment kept on the device')
+    c.eq(d['amend']['SOG-0010']['comment'], 'à scinder en deux', 'the amendment is kept on the device, not sent', what='amend')
+    # ---- #roadmap?fiche=: the card is shown there, in its group and its bloc, opened; with no hot capability the header says so
+    c.open('roadmap?fiche=SOG-0007', docs=[['device/level.json', {'level': 3}, 'cache'], ['device/roadmap.json', {'view': 'plan'}, 'cache']])
+    c.until("!!document.querySelector('[data-fiche=\"SOG-0007\"][data-target]')", timeout=15000, what='the card shown')
+    c.eq(c.js("(() => { const g = document.querySelector('[data-fiche=\"SOG-0007\"]').closest('[data-pg]'); return [g.dataset.pg, g.open, g.closest('[data-pb]').open, document.querySelector('[data-fiche=\"SOG-0007\"] [data-amend]') !== null] })()"),
+         ['fuel.7', True, True, True], 'the card in its capability and its bloc, opened, with its amendment', what='target')
+    c.eq(c.js("document.querySelector('[data-view=\"prio\"]').getAttribute('aria-pressed')"), 'true', 'the Priorités view is the one shown', what='view')
+    c.eq(norm(c.text('.f-pl-sum b')), sub(T('prioNone'), n=11, max=7), 'without a hot capability: « no hot capability (7 at most) »', what='header none')
+    c.eq(c.count('[data-ps]'), 0, 'and no section Hot or Cold', what='no section')
+    c.check_errors()
+
+
+@case('A521', 'The recette header says the plan in one line, « Plan: n capabilities delivered of m », a link to the roadmap', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='the refoundation of the roadmap: the head of the recette shows one muted line « Plan : n capacités livrées sur m » (the same count as the total of the roadmap: « not planned » out) that opens #roadmap')
+def a521(c):
+    lang = c.lang
+    fx = _plan_fixture()
+    want = tx('frame/help/recette.js', 'plan', lang, after="la ligne d'en-tête (la feuille de route refondue)").replace('{n}', '6').replace('{m}', '12')
+    c.context.route(re.compile(r'/frame/help/roadmap\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(fx)))
+    c.open('recette', docs=[['device/level.json', {'level': 3}, 'cache']])
+    c.until("!!document.querySelector('[data-plan]')", timeout=15000, what='the line of the plan')
+    c.eq(norm(c.text('[data-plan]')), norm(want), 'the plan in one line, the same count as the roadmap', what='line')
+    c.eq(c.js("document.querySelector('[data-plan] a').getAttribute('href')"), '#roadmap', 'it leads to the roadmap', what='link')
     c.check_errors()
