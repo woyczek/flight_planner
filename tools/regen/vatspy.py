@@ -26,11 +26,10 @@ def run(job, args, ctx):
     data = ctx['data']
     if regen_jobs.merge_pending(ctx):
         return {'ok': False, 'reason': 'failed', 'written': False, 'message': 'a merge is pending in data/ (interrupted synchronisation): nothing written; "Synchronise" settles it'}
-    res = V.read(data)
-    if res['ok'] or res.get('kept'):      # a refused read keeps the previous copy: the derivative of that copy is still published if it was not yet
-        pub = V.publish(data)
-    else:
-        pub = {'written': False, 'paths': []}
+    fresh = {}
+    res = V.read(data, fresh=fresh)
+    # only what was read THIS turn is published (the raw copies of data/local are hostile files: never a source); a refusal, « recent » or « unchanged » publishes nothing
+    pub = V.publish(data, fresh) if res.get('reason') == 'read' else {'written': False, 'paths': []}
     out = {**res, 'written': bool(pub.get('written'))}
     if pub.get('written'):
         out['records'] = pub['records']

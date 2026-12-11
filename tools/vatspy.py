@@ -75,6 +75,8 @@ class Refused(Exception):
 
 def check_url(url):
     """The address, if it is one of the closed table; Refused('url') otherwise (https only, no port, no credentials, no query, no fragment, no `..`, `//` or `%`)."""
+    if not (isinstance(url, str) and re.fullmatch(r'[\x21-\x7e]+', url)):      # printable ASCII only: urlsplit strips a line break, the guard itself does not
+        raise Refused('url')
     try:
         u = urllib.parse.urlsplit(url)
         port = u.port
@@ -141,7 +143,8 @@ def read_sha(opener=None):
 
 
 def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    # the bound comes FIRST: « <= » on an integer of any size is exact (math.isfinite on a 400-digit integer raises OverflowError); NaN and the infinities fail the bound
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and -1000 <= v <= 1000
 
 
 def _ring(points, count):
@@ -301,12 +304,25 @@ def notice_text(notice):
     return '\n'.join(lines)
 
 
-def write_atomic(path, body):
-    """A temporary file opened 'xb' (a left-over or a link put at that name is removed, never followed), then the replacement. A link at the folder is refused."""
+def write_atomic(path, body, root=None):
+    """A temporary file opened 'xb' (a left-over or a link put at that name is removed, never followed), then the replacement. A link at the folder is refused; with `root`, the folder must
+    also resolve to the same place under the real root (a link or a junction on any parent is seen: the real path differs)."""
     folder = os.path.dirname(path)
     if os.path.islink(folder):
         raise OSError('the folder is a link')
+
+    def resolves(d):      # the real path of d is where it should be under the real root
+        want = os.path.normpath(os.path.join(os.path.realpath(root), os.path.relpath(os.path.abspath(d), os.path.abspath(root))))
+        return os.path.normcase(os.path.realpath(d)) == os.path.normcase(want)
+    if root is not None:
+        near = folder      # BEFORE creating anything: the nearest existing parent must not lead elsewhere
+        while not os.path.isdir(near) and near != os.path.dirname(near):
+            near = os.path.dirname(near)
+        if not resolves(near):
+            raise OSError('the folder resolves elsewhere (a link or a junction)')
     os.makedirs(folder, exist_ok=True)
+    if root is not None and not resolves(folder):
+        raise OSError('the folder resolves elsewhere (a link or a junction)')
     tmp = path + '.part'
     try:
         if os.path.lexists(tmp):
@@ -359,38 +375,41 @@ def _ts(iso):
         return 0
 
 
-def read(data, now=None, opener=None):
+def read(data, now=None, opener=None, fresh=None):
     """ONE read of the source, pinned: { ok, reason, sha?, kept?, … }. reason: 'recent' (less than an hour since the last try: nothing asked), 'unchanged' (the head is the SHA already held),
-    'read' (both files at the new SHA, validated, written under data/local/vatsim/), or the reason of a refusal ('rate', 'sha', 'url', 'shape', 'too-large', …: the previous copy stays)."""
+    'read' (both files at the new SHA, validated, written under data/local/vatsim/), or the reason of a refusal ('rate', 'sha', 'url', 'shape', 'too-large', …: the previous copy stays).
+    `fresh`, a dict, receives what was read THIS turn ({ sha, readAt, features, dat }): it is the only source of a publication, the raw copies of data/local are informative (hostile files).
+    'unchanged' only when the NOTICE.json already published carries the head SHA; a date of the last try in the future is ignored (a forged read.json must not lock the read)."""
     now = time.time() if now is None else now
     state = load_state(data)
-    if state.get('triedAt') and now - _ts(state['triedAt']) < MIN_GAP_S:
+    if state.get('triedAt') and 0 <= now - _ts(state['triedAt']) < MIN_GAP_S:
         return {'ok': True, 'reason': 'recent', **({'sha': state['sha']} if 'sha' in state else {})}
     keep = {'kept': state['sha']} if 'sha' in state else {}
 
     def tried(extra):
         try:
-            write_atomic(os.path.join(data, *LOCAL, STATE_NAME), json.dumps({**state, **extra}, separators=(',', ':')).encode('utf-8'))
+            write_atomic(os.path.join(data, *LOCAL, STATE_NAME), json.dumps({**state, **extra}, separators=(',', ':')).encode('utf-8'), data)
         except OSError:
             pass
     try:
         sha = read_sha(opener)
-        held = all(read_bounded(os.path.join(data, *LOCAL, n)) is not None for n in FILES)
-        if sha == state.get('sha') and held:
+        if sha == published_sha(data):
             tried({'triedAt': _iso(now)})
             return {'ok': True, 'reason': 'unchanged', 'sha': sha}
         bodies = {n: get(raw_url(sha, n), 'application/octet-stream', CAP, opener) for n in FILES}
         features = parse_boundaries(bodies['Boundaries.geojson'])
         dat = parse_dat(bodies['VATSpy.dat'])
-    except Refused as e:
+    except (Refused, OverflowError) as e:      # a number out of any bound is a refused shape, never a crash
         tried({'triedAt': _iso(now)})
-        return {'ok': False, 'reason': e.reason, 'message': str(e), **keep}
+        return {'ok': False, 'reason': getattr(e, 'reason', 'shape'), 'message': str(e), **keep}
     try:
         for n in FILES:
-            write_atomic(os.path.join(data, *LOCAL, n), bodies[n])
+            write_atomic(os.path.join(data, *LOCAL, n), bodies[n], data)
         tried({'sha': sha, 'readAt': _iso(now), 'triedAt': _iso(now)})
     except OSError:
         return {'ok': False, 'reason': 'write', **keep}
+    if fresh is not None:
+        fresh.update(sha=sha, readAt=_iso(now), features=features, dat=dat)
     return {'ok': True, 'reason': 'read', 'sha': sha, 'readAt': _iso(now), 'features': len(features), 'firs': len(dat['firs']), 'uirs': len(dat['uirs'])}
 
 
@@ -405,25 +424,21 @@ def published_sha(data):
     return sha if isinstance(sha, str) and SHA.fullmatch(sha) else None
 
 
-def publish(data):
-    """The derivative of the files held under data/local/vatsim/ into data/sia/base/vatsim/, only when the SHA is not the published one. -> { written, paths (relative to data/), sha, records }.
-    The files of the workstation are re-validated like any hostile file; nothing is written if they are absent, unreadable or refused."""
-    state = load_state(data)
-    if 'sha' not in state or 'readAt' not in state:
+def publish(data, fresh=None):
+    """The derivative of what `read` just read (`fresh`: { sha, readAt, features, dat }) into data/sia/base/vatsim/, only when the SHA is not the published one. -> { written, paths (relative
+    to data/), sha, records }. NEVER of the raw copies of data/local/vatsim/ (hostile files that could carry a forged drawing under the name of the true commit): without `fresh`, nothing is written."""
+    if not fresh or not all(k in fresh for k in ('sha', 'readAt', 'features', 'dat')):
         return {'written': False, 'reason': 'not-read', 'paths': []}
-    if published_sha(data) == state['sha']:
-        return {'written': False, 'reason': 'unchanged', 'sha': state['sha'], 'paths': []}
-    raws = {n: read_bounded(os.path.join(data, *LOCAL, n)) for n in FILES}
-    if any(v is None for v in raws.values()):
-        return {'written': False, 'reason': 'not-read', 'paths': []}
+    if published_sha(data) == fresh['sha']:
+        return {'written': False, 'reason': 'unchanged', 'sha': fresh['sha'], 'paths': []}
     try:
-        doc, notice = derive(parse_boundaries(raws['Boundaries.geojson']), parse_dat(raws['VATSpy.dat']), state['sha'], state['readAt'])
-    except Refused as e:
-        return {'written': False, 'reason': e.reason, 'message': str(e), 'paths': []}
+        doc, notice = derive(fresh['features'], fresh['dat'], fresh['sha'], fresh['readAt'])
+    except (Refused, OverflowError) as e:
+        return {'written': False, 'reason': getattr(e, 'reason', 'shape'), 'message': str(e), 'paths': []}
     body = json.dumps(doc, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     folder = os.path.join(data, *PUBLISHED)
     files = {'airspaces.json': body, 'NOTICE.json': (json.dumps(notice, ensure_ascii=False, indent=1) + '\n').encode('utf-8'),
              'NOTICE.txt': notice_text(notice).encode('utf-8')}
     for name in ('airspaces.json', 'NOTICE.txt', 'NOTICE.json'):      # the notice last: it says the commit that the other two hold
-        write_atomic(os.path.join(folder, name), files[name])
-    return {'written': True, 'sha': state['sha'], 'records': len(doc['data']), 'paths': ['/'.join(PUBLISHED + (n,)) for n in files]}
+        write_atomic(os.path.join(folder, name), files[name], data)
+    return {'written': True, 'sha': fresh['sha'], 'records': len(doc['data']), 'paths': ['/'.join(PUBLISHED + (n,)) for n in files]}
