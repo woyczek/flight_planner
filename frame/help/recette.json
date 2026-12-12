@@ -7873,6 +7873,35 @@
    "recommended": 0
   },
   {
+   "id": "Q-0383",
+   "fiche": "SOG-0927",
+   "app": "pilote",
+   "question": "Carburant, début de descente : la tuile dit 92 NM avant l’arrivée (la règle de ta fiche, pente 300 ft/NM + marge 5 NM), le carburant compte une descente de 72 NM (1 500 ft/min à 250 kt). Lequel garder pour les deux ?",
+   "context": "Vol KJFK → LFPO au FL310 de la maquette. Le relais recommande la fiche : c’est ton réglage, et un pilote vole le début de descente affiché ; compter le carburant sur une autre descente laisse deux vérités. Features penche pour le modèle, qui ne change aucun chiffre de carburant.",
+   "options": [
+    "La règle de la fiche pour les deux : le carburant compte la descente que tu vois (son chiffre change un peu)",
+    "Le modèle pour les deux : aucun chiffre de carburant ne change, mais « pente + marge » de la fiche ne sert plus au début de descente",
+    "Plus tard (le lot part au train de 17 h)"
+   ],
+   "since": "2026-12-12",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0384",
+   "fiche": "SOG-0915",
+   "app": "pilote",
+   "question": "Moteur de route, « IN EG » : AeroDB peut-il lire ta base de navigation dans data/, en lecture seule, pour rejouer tes deux routes Eurocontrol et compter les routes calculées qui changent ?",
+   "context": "Sur tes deux routes, le moteur trouve maintenant les deux infractions britanniques que le validateur Eurocontrol avait relevées. Il ne dit « dedans » que quand il en est sûr, jamais « dehors ». Rien de ta base n’entre dans le dépôt.",
+   "options": [
+    "Oui : lecture seule, seuls les verdicts et les comptes sortent",
+    "Non : on s’en tient aux jeux du dépôt, et le relais décide sans ce compte"
+   ],
+   "since": "2026-12-12",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
    "id": "Q-0142",
    "fiche": "SOG-0113",
    "app": "maintenance",
