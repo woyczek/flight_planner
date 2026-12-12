@@ -1583,7 +1583,7 @@ def f43(c):
     c.ok(norm(c.text(f'{FUEL} [data-block="result"] .fu-pastdate') or '').startswith(want), 'no line', 'and the plan says it too')
     c.ok(c.js("!document.querySelector('[data-module=fuel] [data-block=result] .fu-big').closest('[inert]')"), 'blocked', 'nothing is blocked: the quote stays')
     c.tap(f'{FUEL} [data-do="whennow"]')
-    c.until("document.querySelector('[data-module=fuel] [data-pastdate]').hidden", what='"Now" removes the warning')
+    c.until("!document.querySelector('[data-module=fuel] [data-pastdate]')", what='"Now" removes the warning')
 
 
 # ---------------------------------------------------------------------------------------------- F44-F47: the aerodrome's name and the completion
@@ -1963,7 +1963,7 @@ def f68(c):
     W = f'{FUEL} [data-awywarn]'
     c.until(f"(e => !!e && !e.hidden)(document.querySelector('{W}'))", timeout=6000, what=f'the line « {line} »')
     c.eq(norm(c.text(W)), line, '« Voie A3 : non reliée dans la base, tronçon tracé en direct »', what='line')
-    c.ok(c.js(f"document.querySelector('{W}').classList.contains('f-muted')"), '', 'muted, like the NAT line')
+    c.ok(c.js(f"(e => !!e && e.dataset.line === 'check' && !e.querySelector('[data-kind]'))(document.querySelector('{W}'))"), '', 'a check without a warning colour, like the NAT line (typed lines)')
     c.page.set_viewport_size({'width': 390, 'height': 667})
     c.js(f"document.querySelector('{W}').scrollIntoView({{block: 'center'}})")
     c.shot(f'F68_{c.design}_390_{c.lang}_awyline.png')
@@ -1971,7 +1971,7 @@ def f68(c):
     c.ok('A3' in c.js(f"document.querySelector('{FUEL} [data-k=rtext]').value").split(), 'text', 'the word the pilot typed stays in the text')
     c.page.fill(rt, 'LFBO LACOU7B LACOU LMG BALAN OLINO AMB GILUX MOTAL J18 KOTAP LFPO')
     c.page.locator(rt).blur()
-    c.until(f"document.querySelector('{W}')?.hidden === true", timeout=8000, what='the line leaves with the airway')
+    c.until(f"!document.querySelector('{W}')", timeout=8000, what='the line leaves with the airway')
 
 
 @case('F80', 'Fuel\'s pure benches: quote, levels, winds aloft, METAR and TAF, progress, current flight', 'F', tags=('fuel',), designs=('standard',),
@@ -2600,7 +2600,7 @@ def f91(c):
     c.tap(f'{FUEL} [data-do="alignlvl"]')
     d = c.until_doc('pilot/ABC/current_flight.json', lambda d: d and not any(p.get('alt_ft') for p in d['route']['points']),
                     'the point levels are removed', timeout=8000)
-    c.until("document.querySelector('[data-module=fuel] [data-lvlmix]').hidden", what='the line goes away')
+    c.until("!document.querySelector('[data-module=fuel] [data-lvlmix]')", what='the line goes away')
 
 
 @case('F92', 'A level forced on a point of the chosen STAR: written, the vertical path follows it; above the ceiling or too steep: said, not set',
@@ -4895,12 +4895,12 @@ def f147(c):
     c.page.locator(rt).blur()
     d = c.until_doc(path, lambda d: d and ((d.get('route') or {}).get('distanceNm') or 0) < 4500, 'the route by the intermediate points', timeout=12000)
     c.ok(4400 <= d['route']['distanceNm'] <= 4450, d['route']['distanceNm'], 'close to the great circle (4 401 NM)')
-    c.until(f"!!document.querySelector('{warn}[hidden]')", timeout=8000, what='no more line with intermediate points')
+    c.until(f"!document.querySelector('{warn}')", timeout=8000, what='no more line with intermediate points')
     # a short direct: the same number as before (rhumb line and great circle coincide at 0.1 NM)
     c.open('fuel', docs=_direct_flight(ory, stb))
     d = c.until_doc(path, lambda d: d and ((d.get('route') or {}).get('distanceNm') or 0) > 0, 'the short direct', timeout=12000)
     c.eq(d['route']['distanceNm'], 209, 'XTPO DCT XTSB: 209 NM, as by the great circle (208.53 → 208.57)', what='short direct')
-    c.eq(c.js(f"document.querySelector('{warn}')?.hidden"), True, 'no line on a short direct', what='line')
+    c.eq(c.js(f"!document.querySelector('{warn}')"), True, 'no line on a short direct', what='line')
 
 
 
@@ -5332,7 +5332,7 @@ def f157(c):
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"document.querySelectorAll('{FUEL} [data-altlist] [data-alt]').length === 3", timeout=15000, what='three routes')
     c.settle()
-    c.ok(c.js(f"document.querySelector('{FUEL} [data-rtime]').hidden"), '', 'under 3 s: nothing said')
+    c.ok(c.js(f"!document.querySelector('{FUEL} [data-rtime]')"), '', 'under 3 s: nothing said')
 
 
 
@@ -6255,7 +6255,7 @@ def _nat_flight():
     return docs
 
 
-@case('F225', 'Route step, a flight across the North Atlantic: before « Calculer A → B », a line says the state of the NAT tracks; with the '
+@case('F225', 'Route step, a flight across the North Atlantic: under « Calculer A → B » (the box of the lines, SOG-0924), a line says the state of the NAT tracks; with the '
       'launcher, ONE gesture « Lire les routes NAT du jour » (the launcher\'s base/update of the nat zone); without it, the published copy\'s '
       'date and no gesture; nothing for a flight that does not cross', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
       langs4=False,
@@ -6277,7 +6277,7 @@ def f225(c):
     to_step(c, 1)
     c.until(f"!!document.querySelector('{L}:not([hidden]) [data-do=natread]')", timeout=15000, what='with the launcher: the gesture')
     c.ok(norm(tx(T, 'natNone', c.lang)) in norm(c.text(L)), c.text(L), '« Routes NAT pas lues aujourd’hui »')
-    c.ok(c.js(f"!!(document.querySelector('{L}').compareDocumentPosition(document.querySelector('{FUEL} [data-do=rcompute]')) & Node.DOCUMENT_POSITION_FOLLOWING)"), '', 'the line before « Calculer A → B »')
+    c.ok(c.js(f"!!(document.querySelector('{L}').compareDocumentPosition(document.querySelector('{FUEL} [data-do=rcompute]')) & Node.DOCUMENT_POSITION_PRECEDING)"), '', 'the line under « Calculer A → B », in the box of the lines (the mockup of SOG-0924: the buttons of the step above the block)')
     c.js(f"document.querySelector('{L}').scrollIntoView({{block: 'center'}})")
     c.shot(f'F225_{c.design}_390_{c.lang}_delivered.png')
     c.tap(f'{L} [data-do="natread"]')
@@ -6449,12 +6449,12 @@ def f230(c):
     c.until(f"(e => !!e && !e.hidden)(document.querySelector('{W}'))", timeout=10000, what='the calm line')
     c.eq(norm(c.text(W)), norm(tx(T, 'natTrackGone', c.lang).replace('{l}', 'G').replace('{d}', '16/11')), '« Route NAT G : absente des routes du 16/11 »', what='line')
     c.ok('NATG' not in (c.text(U) or ''), c.text(U), 'never « point inconnu »')
-    c.ok(c.js(f"document.querySelector('{W}').classList.contains('f-muted')"), '', 'calm, not a warning colour')
+    c.ok(c.js(f"(e => !!e && e.dataset.line === 'check' && !e.querySelector('[data-kind]'))(document.querySelector('{W}'))"), '', 'calm, a check without a warning colour (typed lines)')
     c.js(f"document.querySelector('{W}').scrollIntoView({{block: 'center'}})")
     c.shot(f'F230_{c.design}_390_{c.lang}_delivered.png')
     # a track of the day, its entry and its exit on it (unfolded): nothing
     typed('EINN 55/15 NATA 54/50 CYYT')
-    c.until(f"document.querySelector('{W}')?.hidden === true", timeout=10000, what='a track of the day: no line')
+    c.until(f"!document.querySelector('{W}')", timeout=10000, what='a track of the day: no line')
     # the tracks not read (stale): the crossing is a direct, and the line says it (the ergonomist at 15 h 10: never silent)
     c.js("window.__nat.st = { ...window.__nat.st, expired: true }")
     typed('EINN MALOT NATG 54/50 CYYT')
@@ -7084,7 +7084,7 @@ def f236(c):
     typed('EGLL 52/15 NATG 54/50 KJFK')
     d = cf_doc(c, lambda d: '52/15' in [p[0] for p in pts_of(d)], 'the route with another entry', timeout=10000)
     c.eq([p[0] for p in pts_of(d)], ['EGLL', '52/15', '54/50', 'KJFK'], 'not unfolded: the entry is not on the track', what='ends')
-    c.until(f"!document.querySelector('{W}')?.hidden", timeout=8000, what='the line says it')
+    c.until(f"!!document.querySelector('{W}')", timeout=8000, what='the line says it')
     c.eq(norm(c.text(W)), norm(tx(T, 'natEnds', c.lang).replace('{l}', 'G').replace('{d}', '16/11')), '« … entrée ou sortie hors de la route du 16/11, traversée tracée en direct »', what='ends line')
     # the day's tracks not read: direct, said
     c.js("window.__natx.st = { present: false, count: 0, from: null, validUntil: null, expired: null, current: 0 }")
@@ -10747,9 +10747,9 @@ def f301(c):
     said = norm(c.text(M) or '')
     c.ok((norm(_A908[c.lang]['unsure']) in said or '→' in said) and norm(_A908[c.lang]['valid']) not in said, said,
          '« route non vérifiée en entier » (or the correction to it), never « avec une route valide »')
-    warn = norm(c.text(f'{FUEL} [data-lvlwhy] [data-lvlwarn]') or '')
+    warn = norm(c.text(f'{FUEL} [data-lvlwarn]') or '')
     c.eq(warn, norm(_A908[c.lang]['warn']), 'the warning line of a route not checked in full', what='warning line')
-    c.eq(c.js(f"document.querySelector('{FUEL} [data-lvlwhy] [data-lvlwarn]').className"), 'f-warn', 'in the warning tint', what='tint')
+    c.eq(c.js(f"(e => !!e && e.dataset.line === 'reserve' && !!e.querySelector('[data-kind=warn]'))(document.querySelector('{FUEL} [data-lvlwarn]'))"), True, 'a reserve, in the warning tint', what='tint')
     for w in (390, 1280):
         c.page.set_viewport_size({'width': w, 'height': c.height})
         c.settle()
@@ -11999,7 +11999,7 @@ def f317(c):
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]:not([disabled])')", timeout=10000, what='« Calculer »')
     c.tap(f'{FUEL} [data-do="rcompute"]')
     to_step(c, 0)
-    c.until(f"(p) => !(document.querySelector('{M}')?.textContent || '').replace(/[\\s\u00a0\u202f]+/g, ' ').includes(p) || document.querySelector('{FUEL} [data-lvlwhy]').hidden",
+    c.until(f"(p) => !(document.querySelector('{M}')?.textContent || '').replace(/[\\s\u00a0\u202f]+/g, ' ').includes(p) || !document.querySelector('{FUEL} [data-lvlwhy]')",
             pre, timeout=10000, what='the progress gone when « Calculer » cancels the search')
     c.check_errors()
 
@@ -12233,7 +12233,7 @@ def f341(c):
 
 @case('F327', 'Route step: under the route field, the reading of the route in plain words, each line only when it has a reason to be — the '
       'flight rules deduced from « VFR » / « IFR » (the letter, never typed; VFR and IFR never points), the levels written at points applied '
-      'as steps, the speeds and the cruise climbs « C/… » written in the route not applied (one grey line; « C/… » is a valid form, its point '
+      'as steps, the speeds and the cruise climbs « C/… » written in the route not applied (one line, a reserve since SOG-0924; « C/… » is a valid form, its point '
       'a point of the route, never « Non compris »: the ergonomist, 27 Nov), a level at the head different from the flight\'s not applied, '
       '« Non compris » for any word not understood, and a WARNING for a point by bearing and distance, not located', 'F', tags=('fuel',), designs=('standard',), screens=True, langs4=True,
       rule='SOG-0679 temps 1 (the relay, 26 Nov, on a word of the user: the flight rule is not a setting of the flight, item 15 says it with '
@@ -12314,14 +12314,15 @@ def f327(c):
                 'Nivel al inicio de la ruta (FL250) no aplicado: el presupuesto mantiene el nivel del vuelo (FL270).',
                 'No comprendido: ZZ*9.',
                 'Punto no situado: LUGEN180040 (marcación y distancia): no está en el trazado ni en el presupuesto.']}[c.lang]
-    want = [['rules', 'f-muted', W[0]], ['steps', 'f-muted', W[1]], ['speeds', 'f-muted', W[2]], ['head', 'f-warn', W[3]],
-            ['notund', 'f-warn', W[4]], ['unplaced', 'f-warn', W[5]]]
-    read = """() => { const b = document.querySelector('[data-module=fuel] [data-rread]'); if (!b || b.hidden) return null;
-      return [...b.querySelectorAll('[data-rl]')].filter(e => !e.hidden).map(e => [e.dataset.rl, e.classList.contains('f-warn') ? 'f-warn' :
-        e.classList.contains('f-muted') ? 'f-muted' : '', (e.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()]) }"""
+    # SOG-0924 (the mockup, the relay 12 Dec): typed lines — what is not applied, not understood, not located: reserves, first; the rules
+    # and the steps: facts, after (the block sorts by kind)
+    want = [['speeds', 'reserve', W[2]], ['head', 'reserve', W[3]], ['notund', 'reserve', W[4]], ['unplaced', 'reserve', W[5]],
+            ['rules', 'fact', W[0]], ['steps', 'fact', W[1]]]
+    read = """() => { const b = document.querySelector('[data-module=fuel] [data-lines-box=route]'); if (!b || !b.querySelector('[data-rl]')) return null;
+      return [...b.querySelectorAll('[data-rl]')].map(e => [e.dataset.rl, e.dataset.line, (e.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()]) }"""
     c.until(f"() => JSON.stringify(({read})()) === {json.dumps(json.dumps(want, ensure_ascii=False, separators=(',', ':')), ensure_ascii=False)}", timeout=10000,
             what='the six lines under the route (red before: no reading)')
-    c.eq(c.js(read), want, 'the six lines, in order, the three last ones warnings', what='reading')
+    c.eq(c.js(read), want, 'the six lines by kind: the four reserves, then the two facts', what='reading')
     # the flight is written at the Tab (the new text, the points of before), then by the reading: its write is the one awaited
     f = c.until_doc('pilot/ABC/current_flight.json', lambda d: d and any(p['id'] == 'NEPIX' for p in d['route'].get('points') or [])
                     and (d['route'].get('text') or '') == typed and any(p['id'] == 'LUGEN' and p.get('alt_ft') for p in d['route']['points']),
@@ -12330,7 +12331,7 @@ def f327(c):
     c.eq([lug.get('alt_ft'), lug.get('speed')], [15000, 'N0280'], 'LUGEN/N0280F150: a step at FL150, its speed kept', what='LUGEN')
     unres = norm(c.text(f'{FUEL} [data-unres]') or '')
     c.ok('VFR' not in unres and 'IFR' not in unres, unres, 'VFR and IFR are never points « not recognised »')
-    c.js("document.querySelector('[data-module=fuel] [data-rread]').scrollIntoView({block: 'center'})")
+    c.js("document.querySelector('[data-module=fuel] [data-lines-box=route]').scrollIntoView({block: 'center'})")
     c.shot(f'F327_{c.design}_{c.width}_{c.lang}.png')
 
 
@@ -12379,12 +12380,11 @@ def f334(c):
     typed = 'LFRS K0210VFR LUGEN STAY1/0045 NEPIX/K0300A045 IFR LFML'
     c.page.fill(f'{FUEL} [data-k="rtext"]', typed)
     c.page.press(f'{FUEL} [data-k="rtext"]', 'Tab')
-    want = [['rules', 'Règles de vol : Z — VFR jusqu’à NEPIX, puis IFR.'], ['steps', 'Niveaux écrits aux points : appliqués comme paliers.'],
-            ['speeds', 'Non appliqué au devis : les vitesses écrites dans la route.'],
-            ['stays', 'Non appliqué au devis : la durée des arrêts écrits dans la route (STAY).']]
-    read = """() => { const b = document.querySelector('[data-module=fuel] [data-rread]'); if (!b || b.hidden) return null;
-      return [...b.querySelectorAll('[data-rl]')].filter(e => !e.hidden).map(e => [e.dataset.rl,
-        (e.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()]) }"""
+    want = [['speeds', 'Non appliqué au devis : les vitesses écrites dans la route.'],  # the reserves first (SOG-0924)
+            ['stays', 'Non appliqué au devis : la durée des arrêts écrits dans la route (STAY).'],
+            ['rules', 'Règles de vol : Z — VFR jusqu’à NEPIX, puis IFR.'], ['steps', 'Niveaux écrits aux points : appliqués comme paliers.']]
+    read = """() => { const b = document.querySelector('[data-module=fuel] [data-lines-box=route]'); if (!b || !b.querySelector('[data-rl]')) return null;
+      return [...b.querySelectorAll('[data-rl]')].map(e => [e.dataset.rl, (e.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()]) }"""
     c.until(f"() => JSON.stringify(({read})()) === {json.dumps(json.dumps(want, ensure_ascii=False, separators=(',', ':')), ensure_ascii=False)}",
             timeout=10000, what='the lines already decided and the line of the stops (the relay, 26 Nov), nothing else (red before: « Non compris : K0210VFR. », STAY1 looked up as a point)')
     # the flight is written at the Tab (the new text, the points of before), then by the reading: its write is the one awaited
@@ -12395,7 +12395,7 @@ def f334(c):
     c.eq([nep.get('alt_ft'), nep.get('alt_a')], [4500, True], 'NEPIX at 4 500 ft, an altitude', what='NEPIX')
     unres = norm(c.text(f'{FUEL} [data-unres]') or '')
     c.ok(not any(w in unres for w in ('STAY', 'OAT', 'GAT', 'K0210')), unres, 'nothing of it « not recognised »')
-    c.js("document.querySelector('[data-module=fuel] [data-rread]').scrollIntoView({block: 'center'})")
+    c.js("document.querySelector('[data-module=fuel] [data-lines-box=route]').scrollIntoView({block: 'center'})")
     c.shot(f'F334_{c.design}_{c.width}_{c.lang}.png')
 
 
@@ -12676,31 +12676,29 @@ def f333(c):
 
 
 
-@case('F335', 'Route step: a cruise climb « C/point/speed level level|PLUS » is a valid form — never « Non compris », no orange line; the grey '
-      'line of what is not applied says it, composed with the speeds (one climb, several, speeds and climbs, the plural written in full); '
+@case('F335', 'Route step: a cruise climb « C/point/speed level level|PLUS » is a valid form — never « Non compris »; the line '
+      'of what is not applied (a reserve since SOG-0924) says it, composed with the speeds (one climb, several, speeds and climbs, the plural written in full); '
       'from the point of the climb the quote keeps the level of before it (neither level of the climb is taken)', 'F', tags=('fuel',),
       designs=('standard',), screens=True, langs4=False,
       rule='SOG-0679, the ergonomist\'s retouch of 27 Nov (the relay): « C/… » said « Non compris » in orange was a false alarm; no new '
       'line, the grey line composed; the fact: at the point of a cruise climb the quote keeps the level of before; French only (SOG-0680); '
       'invented routes')
 def f335(c):
-    # A. the four forms of the grey line (modules/fuel/route_lines.js readingPaint), on a bare element
+    # A. the forms of the line of what is not applied (modules/fuel/route_lines.js readingLines, pure)
     c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
     got = c.js("""async () => {
       const L = await import('/modules/fuel/route_lines.js');
       const h = { tt: (row, v) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v?.[k] ?? m), esc: s => String(s) };
-      const paint = r => { const b = document.createElement('div'); b.innerHTML = '<div data-rread></div>';
-        L.readingPaint(b, { rules: [], ...r }, 0, h);
-        return [...b.querySelectorAll('[data-rl]')].map(e => [e.dataset.rl, e.className, e.textContent]) };
+      const paint = r => Object.values(L.readingLines({ rules: [], ...r }, 0, h)).filter(Boolean).map(l => [l.attrs['data-rl'], l.kind, l.text]);
       return [paint({ speeds: ['N0300'] }), paint({ climbs: ['C/XPA/N0300F270F290'] }), paint({ climbs: ['C/XPA/N0300F270F290', 'C/XPB/M078F350PLUS'] }),
         paint({ speeds: ['N0300'], climbs: ['C/XPA/N0300F270F290'] }), paint({ speeds: ['N0300'], climbs: ['C/XPA/N0300F270F290', 'C/XPB/M078F350PLUS'] })];
     }""")
-    c.eq(got, [[['speeds', 'f-muted', 'Non appliqué au devis : les vitesses écrites dans la route.']],
-               [['speeds', 'f-muted', 'Non appliqué au devis : la montée en croisière écrite dans la route.']],
-               [['speeds', 'f-muted', 'Non appliqué au devis : les montées en croisière écrites dans la route.']],
-               [['speeds', 'f-muted', 'Non appliqué au devis : les vitesses et la montée en croisière écrites dans la route.']],
-               [['speeds', 'f-muted', 'Non appliqué au devis : les vitesses et les montées en croisière écrites dans la route.']]],
-         'one grey line, composed: speeds, one climb, several, speeds and one, speeds and several (red before: « Non compris : C/… » '
+    c.eq(got, [[['speeds', 'reserve', 'Non appliqué au devis : les vitesses écrites dans la route.']],
+               [['speeds', 'reserve', 'Non appliqué au devis : la montée en croisière écrite dans la route.']],
+               [['speeds', 'reserve', 'Non appliqué au devis : les montées en croisière écrites dans la route.']],
+               [['speeds', 'reserve', 'Non appliqué au devis : les vitesses et la montée en croisière écrites dans la route.']],
+               [['speeds', 'reserve', 'Non appliqué au devis : les vitesses et les montées en croisière écrites dans la route.']]],
+         'one line, a reserve (SOG-0924), composed: speeds, one climb, several, speeds and one, speeds and several (red before: « Non compris : C/… » '
          'in orange, the climb\'s speed said as a speed)', what='forms')
     # B. under the route field of Fuel: « C/… » alone — no orange line, the grey line of the climb; NEPIX keeps the level of before
     c.open('fuel', docs=flight_docs())
@@ -12708,20 +12706,19 @@ def f335(c):
     typed = 'LFRS C/NEPIX/N0300F270F290 LFML'
     c.page.fill(f'{FUEL} [data-k="rtext"]', typed)
     c.page.press(f'{FUEL} [data-k="rtext"]', 'Tab')
-    want = [['speeds', 'f-muted', 'Non appliqué au devis : la montée en croisière écrite dans la route.']]
-    read = """() => { const b = document.querySelector('[data-module=fuel] [data-rread]'); if (!b || b.hidden) return null;
-      return [...b.querySelectorAll('[data-rl]')].filter(e => !e.hidden).map(e => [e.dataset.rl, e.classList.contains('f-warn') ? 'f-warn' :
-        e.classList.contains('f-muted') ? 'f-muted' : '', (e.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()]) }"""
+    want = [['speeds', 'reserve', 'Non appliqué au devis : la montée en croisière écrite dans la route.']]
+    read = """() => { const b = document.querySelector('[data-module=fuel] [data-lines-box=route]'); if (!b || !b.querySelector('[data-rl]')) return null;
+      return [...b.querySelectorAll('[data-rl]')].map(e => [e.dataset.rl, e.dataset.line, (e.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()]) }"""
     c.until(f"() => JSON.stringify(({read})()) === {json.dumps(json.dumps(want, ensure_ascii=False, separators=(',', ':')), ensure_ascii=False)}",
-            timeout=10000, what='the grey line of the climb, nothing in orange (red before: « Non compris : C/NEPIX/N0300F270F290. »)')
-    c.eq(c.count(f'{FUEL} [data-rread] .f-warn'), 0, 'no orange line', what='warnings')
+            timeout=10000, what='the line of the climb not applied, nothing else (red before: « Non compris : C/NEPIX/N0300F270F290. »)')
+    c.eq(c.count(f'{FUEL} [data-rl=notund]'), 0, 'no « Non compris » line', what='not understood')
     # the flight is written at the Tab (the points of before, LUGEN among them), then by the reading (LUGEN gone): its write is awaited
     f = c.until_doc('pilot/ABC/current_flight.json', lambda d: d and (d['route'].get('text') or '') == typed and
                     [p['id'] for p in d['route'].get('points') or []] == ['LFRS', 'NEPIX', 'LFML'], 'the points of the reading', timeout=10000)
     nep = next(p for p in f['route']['points'] if p['id'] == 'NEPIX')
     c.eq([nep.get('alt_ft'), nep.get('speed')], [None, None], 'at the point of the climb, no level of the climb: the quote keeps the '
          'level of before', what='NEPIX')
-    c.js("document.querySelector('[data-module=fuel] [data-rread]').scrollIntoView({block: 'center'})")
+    c.js("document.querySelector('[data-module=fuel] [data-lines-box=route]').scrollIntoView({block: 'center'})")
     c.shot(f'F335_{c.design}_{c.width}_{c.lang}.png')
 
 
@@ -13550,7 +13547,7 @@ def f360(c):
     # the invented route has TWO jumps (4600N00100E → 3000N03000E, 3000N03000E → LFML): one sentence each, in the order of the route
     jump = lambda a, b: rf'Route à examiner : {a} → {b}, [\d  \u202f]+ NM d’un point au suivant\.'
     both = jump('4600N00100E', '3000N03000E') + ' ' + jump('3000N03000E', 'LFML')
-    c.ok(c.js(f"document.querySelector('{FUEL} [data-rwarn]')?.classList.contains('f-warn')"), 'rwarn', 'the jump under the route, a warning')
+    c.ok(c.js(f"(e => !!e && e.dataset.line === 'reserve' && !!e.querySelector('[data-kind=warn]'))(document.querySelector('{FUEL} [data-rwarn]'))"), 'rwarn', 'the jump under the route, a reserve in the warning colour')
     fpl = norm(c.text(f'{FUEL} [data-fpl]') or '')
     c.ok(c.js(f"!document.querySelector('{FUEL} [data-fpl] [data-fpljumps]')") and 'Route à examiner' not in fpl, fpl,
          'said ONCE on screen: no line above « Copier pour Eurocontrol » any more (red before: [data-fpljumps] « Route à examiner … »)')
@@ -14493,14 +14490,11 @@ def f381(c):
         R = (o = {}) => ({ text: 'XQAA1 XQPNT XQAA2', from: 'engine', checkN: 0, incomplete: false, violations: 0,
           checked: { on: '2031-03-04', rad: '2031-02-20', reading: 1 }, ...o }),
         now = { rad: '2031-02-20', reading: 1 },
-        paint = r => { const el = document.createElement('p'); el.className = 'f-row f-muted fu-rage';
-          el.innerHTML = '<span data-rkepttext></span><button data-rkeptgo></button>';
-          CS.keptPaint(el, CS.keptState(r, null, now, '', 'fr'), tt, true);
-          return [el.classList.contains('f-err'), el.classList.contains('f-muted')]; };
+        paint = r => CS.keptItem(CS.keptState(r, null, now, '', 'fr'), tt, true, ['Contrôler'])?.kind ?? null;
       return [paint(R({ checkN: 2, violations: 2 })), paint(R()), paint(R({ incomplete: true })), paint(R({ checked: undefined }))];
     }""")
-    c.eq(got, [[True, False], [False, True], [False, True], [False, True]], 'the kept verdict that says deviations: red (red before: muted); '
-         'no deviation, « non vérifiable », or « à refaire »: muted', what='kept line')
+    c.eq(got, ['block', 'check', 'check', 'check'], 'the kept verdict that says deviations: a blocking line, red (red before: muted); '
+         'no deviation, « non vérifiable », or « à refaire »: a check, without colour (typed lines, SOG-0924)', what='kept line')
     # B. the box of « Contrôler » at 390, in the day then the night tone
     st = _route_launcher(c, ['route/compute'])
     lim = {'code': 'connector_limit', 'values': {'ad': 'LFML', 'end': 'arr', 'nm': 48, 'limit_nm': 30, 'rule': 'XX9999', 'point': 'NEPIX'},

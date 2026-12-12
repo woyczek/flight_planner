@@ -234,6 +234,23 @@ weather read or wind given; fuel quoted; flight started). The step is kept in `c
 (route → weather → quote; no « redo » button) (no case for the ✓ marks). « Show the map »: `#fuel?with=maps` from 980 px (the frame's
 dual view), else `#maps?from=fuel`; hidden while the Map is beside Fuel (`ctx.layout.with === 'maps'`, followed through the frame's
 `frame-layout` event) (no case).
+**The message lines** (SOG-0924, time 1, 12 Dec 2026): the sentences the Plan writes under a field — Flight: the source of
+the cruise (`src`), the points at another level (`lvlmix`), the ceiling (`lvlceil`), the explanation of « Auto » (`lvlwhy`, its
+sentence in `[data-lvlmain]`, its reason in a fold) and its warning (`lvlwarn`), the date in the past (`pastdate`); Route: the NAT
+tracks read (`natline`), the imposed passages (`rvia`), the verdict kept (`rkept`), the route to
+recompute (`rstale`), the duration of the computation (`rtime`), the unknown points (`unres`), the far points, homonyms and jumps
+(`rwarn`), a NAT track absent (`natwarn`), an airway not joined (`awywarn`), a long direct by compass (`rhumb`), the reading of the
+route in plain words (`rrules`, `rsteps`: facts; `rspeeds`, `rstays`, `rhead`, `rnotund`, `runplaced`: reserves; each keeps
+`data-rl`), the distance and true track (`rdist`, a fact, its sentence in `[data-rinfo]`, « Saisir à la main » its gesture); Weather:
+the source of the winds (`windsrc`) — are TYPED LINES (`frame/lib/typed_lines.js`: a block, a reserve, a fact or a check), written by their
+author in `S.lines` (`setLine`) and drawn by ONE function per group (`modules/fuel/plan_lines.js`, a `[data-lines-box]` box per group;
+the Route box under the step's buttons « Calculer A → B » / « Contrôler » and the list of the itineraries, the buttons of the step in no
+section; « Le calcul d’itinéraire demande le lanceur du poste » (`[data-rengnone]`) is the cause of those two buttons: it stays
+under them, outside the box — the ergonomist, 12 Dec). A button that belongs to a line (« Recalculer », « Aligner les points sur le plan », « Copier le diagnostic », « Contrôler »
+of the kept verdict, « Lire / Relire les routes NAT », « Saisir à la main ») is its GESTURE, at its right. Each line keeps its name as an attribute (`data-<key>`); a line without text is not drawn (no element); its
+colour is its kind (a reserve amber, a block red: the verdict kept that says known rules broken, SOG-0787; the NAT line a reserve
+when the tracks are not read or the reading failed), a fact and a check without colour; the block sorts them by kind (reserves, facts,
+checks), whatever their order of writing. Time 2 regroups them under the route (reserves, distance, checks) with the ten retouches.
 
 ### 9.2 Step 1 — Flight
 

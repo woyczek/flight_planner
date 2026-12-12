@@ -80,6 +80,12 @@ import {
   wireFolds
 } from '../../frame/lib/fold.js'; // SOG-0713 : le pli commun ; il retient les plis ouverts des dégagements
 import * as AL from './auto_limits.js'; // SOG-0653 : les bornes des niveaux d'« Auto » (extrait)
+import * as PL from './plan_lines.js'; // SOG-0924 (temps 1) : les lignes typées des groupes de l'écran Devis
+const {
+  said,
+  saidHtml,
+  gesture
+} = PL;
 import * as AW from './auto_words.js'; // les phrases d'« Auto » sur la ligne du niveau (extrait, I65)
 import * as RF from './route_refused.js'; // SOG-0658 : la ligne d'un calcul de route refusé (extrait)
 import * as BZ from '../../frame/lib/busy.js'; // SOG-0916 : l'opération d'un poste occupé, dans les mots du cadre
@@ -2720,15 +2726,15 @@ const STYLE = `
 [data-module="fuel"] .fu-raltinc{opacity:.72} /* contrôle incomplet (SOG-0081) : teinte atténuée, jamais l'air d'une route contrôlée */
 /* « zone manquante » (SOG-0143) : ce qui manque, le geste, les replis externes — trois éléments sur une ou deux lignes */
 [data-module="fuel"] .fu-zonegap{display:flex;flex-wrap:wrap;gap:.2em .8em;align-items:center;margin:.3em 0}
-[data-module="fuel"] .fu-zonegap a[data-zonelink]{min-height:44px;display:inline-flex;align-items:center}
-[data-module="fuel"] .fu-rfaults>summary,[data-module="fuel"] .fu-faultmore>summary,[data-module="fuel"] .fu-rverdicts>summary{min-height:44px;display:flex;align-items:center}
+[data-module="fuel"] .fu-zonegap a[data-zonelink]{min-height:var(--sog-touch,44px);display:inline-flex;align-items:center}
+[data-module="fuel"] .fu-rfaults>summary,[data-module="fuel"] .fu-faultmore>summary,[data-module="fuel"] .fu-rverdicts>summary{min-height:var(--sog-touch,44px);display:flex;align-items:center}
 [data-module="fuel"] details.fu-others>summary{cursor:pointer;margin:10px 0 4px;font-weight:600}
 /* SOG-0058 : libellé à gauche dans une colonne fixe, valeur à droite (l'unité dans le libellé) ; la même grille sur la carte Météo et
    les réglages du devis : un libellé long passe à la ligne sans décaler les champs ; plusieurs couples par ligne sur un grand écran */
 [data-module="fuel"] .fu-pairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20em),1fr));gap:6px 16px}
 [data-module="fuel"] .fu-pairs>label.f-field{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);align-items:center;column-gap:8px;margin:0}
 [data-module="fuel"] .fu-pairs>label.f-field>:is(input,select){min-width:0;width:100%}
-[data-module="fuel"] .fu-ads{grid-template-columns:minmax(0,12em) 44px minmax(0,12em) minmax(0,12em);position:relative} /* départ, ⇄, arrivée, dégagement ; position:relative : la liste de propositions s'y pose */
+[data-module="fuel"] .fu-ads{grid-template-columns:minmax(0,12em) var(--sog-touch,44px) minmax(0,12em) minmax(0,12em);position:relative} /* départ, ⇄, arrivée, dégagement ; position:relative : la liste de propositions s'y pose */
 /* SOG-0393 : la colonne intérieure d'un champ bornée à sa cellule — une étiquette plus large que la colonne (« Dégagement » à 390 px en
    cupertino) élargissait le champ de 2 px ; l'étiquette déborde dans l'espace entre les colonnes, le champ garde la largeur des autres */
 [data-module="fuel"] .fu-ads>.f-field{grid-template-columns:minmax(0,1fr);min-width:0}
@@ -2766,8 +2772,7 @@ const STYLE = `
 [data-module="fuel"] .fu-altnprop li[data-state="grey"]>.fu-altnsign{color:var(--sog-muted)}
 [data-module="fuel"] .fu-sug{position:absolute;left:0;right:0;max-width:26em;z-index:30;display:grid;gap:0;margin:0;background:var(--sog-surface);border:1px solid var(--sog-border);border-radius:var(--sog-radius);box-shadow:var(--sog-shadow)} /* par-dessus la page, jamais dans la mise en page */
 [data-module="fuel"] .fu-sug[hidden]{display:none}
-[data-module="fuel"] [data-rstale][hidden]{display:none} /* SOG-0533 : la ligne « à recalculer » est un .f-row (display:flex) */
-[data-module="fuel"] .fu-sugitem{display:block;width:100%;min-height:44px;text-align:left;border-width:0 0 1px;border-radius:0;background:transparent}
+[data-module="fuel"] .fu-sugitem{display:block;width:100%;min-height:var(--sog-touch,44px);text-align:left;border-width:0 0 1px;border-radius:0;background:transparent}
 [data-module="fuel"] .fu-sugitem:last-child{border-bottom-width:0}
 [data-module="fuel"] .fu-sugitem[aria-selected="true"]{background:var(--sog-surface-2);box-shadow:inset 3px 0 0 var(--sog-accent)}
 [data-module="fuel"] .fu-sugitem span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2792,7 +2797,7 @@ const STYLE = `
 [data-module="fuel"] :is(.fu-ads,.fu-flight){margin-bottom:8px}
 [data-module="fuel"] .fu-when{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch} /* champ d'abord, les deux boutons passent dessous quand la place manque */
 [data-module="fuel"] .fu-when input{flex:1 1 11em;min-width:0}
-[data-module="fuel"] .fu-when button{flex:none;min-width:44px;min-height:44px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;gap:2px}
+[data-module="fuel"] .fu-when button{flex:none;min-width:var(--sog-touch,44px);min-height:var(--sog-touch,44px);padding:0 6px;display:inline-flex;align-items:center;justify-content:center;gap:2px}
 [data-module="fuel"] .fu-when button b{font-size:.8em}
 [data-module="fuel"] input.fu-code{text-transform:uppercase}
 [data-module="fuel"] .fu-hide{display:none}
@@ -2834,7 +2839,7 @@ const STYLE = `
 [data-module="fuel"] tr[data-altnpart]>td:first-child{padding-left:1.2em;color:var(--sog-muted)} /* SOG-0399 : les parts du dégagement, en retrait */
 [data-module="fuel"] .fu-eta{grid-template-columns:1fr auto}
 [data-module="fuel"] .fu-next-pt{border-color:var(--sog-accent);box-shadow:inset 3px 0 0 var(--sog-accent)}
-[data-module="fuel"] .fu-steps>button{flex:1 1 0;min-width:44px;padding-inline:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-module="fuel"] .fu-steps>button{flex:1 1 0;min-width:var(--sog-touch,44px);padding-inline:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-module="fuel"] .fu-steps>button span{display:none} /* étroit : le numéro seul, le nom pour le pas en cours */
 [data-module="fuel"] .fu-steps>button[aria-current]{flex:3 1 0}
 [data-module="fuel"] .fu-steps>button[aria-current] span{display:inline}
@@ -2853,12 +2858,11 @@ ${PROC_STYLE}
 /* SOG-0592 (l'ergonome, 23/11) : la bordure d'un groupe de procédure est NEUTRE — ses couleurs ne répondaient plus à celles de la Carte
    (la route du vol, les teintes de comparaison) ; le titre du groupe dit ce qu'il est */
 [data-module="fuel"] .fu-ptgrp{border-left:3px solid var(--sog-border);padding-left:8px;display:block}
-[data-module="fuel"] .fu-ptgrp>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+[data-module="fuel"] .fu-ptgrp>summary{cursor:pointer;min-height:var(--sog-touch,44px);display:flex;align-items:center}
 [data-module="fuel"] .fu-rrow>label{position:relative} /* la liste de complétion du champ de route s'y pose (§ 10.31) */
 [data-module="fuel"] .fu-rrow{display:flex;gap:8px;align-items:flex-end} /* champ de la route + « Auto » : le champ prend la place restante */
 [data-module="fuel"] .fu-rrow>.f-field{flex:1 1 0;min-width:0}
-[data-module="fuel"] .fu-rrow>button{flex:none;min-width:56px;min-height:44px;margin-bottom:2px}
-[data-module="fuel"] .fu-rinfo{flex-wrap:wrap;gap:4px 12px;margin:4px 0}
+[data-module="fuel"] .fu-rrow>button{flex:none;min-width:56px;min-height:var(--sog-touch,44px);margin-bottom:2px}
 [data-module="fuel"] .fu-top{justify-content:space-between;align-items:center;gap:8px}
 [data-module="fuel"] .fu-top>.f-tabs{margin:0}
 /* la puce de la mission (SOG-0193 L2) : à la taille du texte, teinte d'accent, cible de 44 px ; son volet par-dessus l'étape, à droite
@@ -2871,11 +2875,11 @@ ${AWX.CSS}
 [data-module="fuel"] .fu-mpane[hidden]{display:none}
 [data-module="fuel"] .fu-mhead{align-items:flex-start;justify-content:space-between;gap:8px}
 [data-module="fuel"] .fu-mhead h2{margin:0;font-size:var(--sog-size-s)}
-[data-module="fuel"] .fu-mx{flex:none;min-width:44px;min-height:44px;padding:0}
+[data-module="fuel"] .fu-mx{flex:none;min-width:var(--sog-touch,44px);min-height:var(--sog-touch,44px);padding:0}
 [data-module="fuel"] .fu-mpane h3{margin:.6em 0 .2em;font-size:var(--sog-size-s)}
 [data-module="fuel"] .fu-mlist{margin:.2em 0;padding-left:1.1em}
 @media (max-width:599px){[data-module="fuel"] .fu-mpane{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:70vh}} /* téléphone : le volet en bas de l'écran */
-[data-module="fuel"] .fu-linkbtn{min-height:44px;padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-shadow:none;color:var(--sog-link);text-decoration:underline;font:inherit;cursor:pointer}
+[data-module="fuel"] .fu-linkbtn{min-height:var(--sog-touch,44px);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-shadow:none;color:var(--sog-link);text-decoration:underline;font:inherit;cursor:pointer}
 [data-module="fuel"] .fu-linkbtn:is(:hover,:focus,:active,:disabled){background:none;box-shadow:none;border:0}
 [data-module="fuel"] .fu-pt{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
 [data-module="fuel"] .fu-ptid{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
@@ -2893,10 +2897,10 @@ ${AWX.CSS}
 [data-module="fuel"] .fu-pt .fu-pthl{flex-basis:100%;order:9;display:flex;align-items:center;gap:.4em;white-space:nowrap;font-size:.95em}
 [data-module="fuel"] .f-card .fu-pt .fu-pthl input.fu-pthold{width:3.6em;min-height:36px;text-align:center;flex:none}
 [data-module="fuel"] .fu-ptid .fu-holdadd{align-self:flex-start;padding:2px 0;font-size:.9em} /* le temps sur zone d'un point (§ 1 bis) */
-[data-module="fuel"] .fu-pt button{flex:none;min-width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+[data-module="fuel"] .fu-pt button{flex:none;min-width:var(--sog-touch,44px);padding:0;display:inline-flex;align-items:center;justify-content:center}
 [data-module="fuel"] .fu-addpt{flex-wrap:nowrap}
 [data-module="fuel"] .fu-addpt input{flex:1;min-width:0}
-[data-module="fuel"] .fu-addpt button{flex:none;min-width:44px}
+[data-module="fuel"] .fu-addpt button{flex:none;min-width:var(--sog-touch,44px)}
 [data-module="fuel"] .fu-isa{fill:none;stroke:var(--sog-muted);stroke-width:1.2;stroke-dasharray:5 4}
 [data-module="fuel"] .fu-inv{fill:var(--sog-chart-4);opacity:.18}
 [data-module="fuel"] .fu-now{stroke:var(--sog-chart-2);stroke-width:1.5;stroke-dasharray:5 3}
@@ -2955,6 +2959,11 @@ function renderPlan() {
   mChipDraw(); // la puce suit la mission du vol, même écrite ailleurs (SOG-0193 L2)
 }
 /** Dessine l'écran Devis (champs une fois ; résultats redessinés par refresh). */
+/** SOG-0924 (temps 1) : la ligne `key` de l'écran de s écrite, son groupe redessiné (plan_lines.js : le seul chemin par lequel une de
+ *  ces lignes change) ; lineOf : la ligne telle qu'elle est écrite (null : absente). */
+const setLine = (key, line, s = S) => PL.setLine(s?.lines, s?.body, key, line, tt),
+  lineOf = (key, s = S) => s?.lines?.[key] || null;
+
 function renderPlanBody() {
   const f = S.flight,
     r = f.route || {},
@@ -2972,25 +2981,19 @@ function renderPlanBody() {
         <label class="f-field"><input type="search" data-k="acsearch" placeholder="${esc(tt(TX.acSearch))}" aria-label="${esc(tt(TX.acSearch))}" autocomplete="off"></label>
         <div class="f-list" data-acres></div>
       </div>
-      <p class="f-muted" data-src></p>
       </div>
       <div class="f-grid fu-ads">${[['dep', TX.dep], ['arr', TX.arr], ['altn', TX.altn]].map(([k, label]) => `${k === 'arr' ? `<button type="button" class="fu-adswap" data-do="adswap" title="${esc(tt(TX.adSwap))}" aria-label="${esc(tt(TX.adSwap))}">⇄</button>` : ''}<label class="f-field">${esc(tt(label))}<input data-k="${k}" value="${esc(r[k] ?? '')}" class="fu-code" autocapitalize="characters" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-adsug"><small class="fu-adname" data-adline="${k}"></small></label>`).join('')}<div class="fu-sug" id="fu-adsug" data-adsug role="listbox" aria-label="${esc(tt(S.AD.texts.listLabel))}" hidden></div></div>
       <div class="fu-altnchk" data-altnchk aria-live="polite"></div>
-      <div class="f-grid fu-flight"><label class="f-field">${esc(tt(TX.level))}<span class="fu-when"><input data-k="fl" value="${esc(f.level?.ft ? Math.round(f.level.ft / 100) : '')}" inputmode="numeric"><button type="button" data-do="levelauto" aria-pressed="${!!f.level?.auto}" title="${esc(tt(TX.levelAutoHint))}">${esc(tt(TX.levelAuto))}</button></span><small class="f-muted" data-lvlauto></small></label><p class="f-muted fu-lvlmix" data-lvlmix hidden></p><p class="f-warn fu-lvlceil" data-lvlceil hidden></p><label class="f-field" title="${esc(tt(TX.wxDateHint))}">${esc(wxDateParts()[0])}<span class="fu-when"><input data-k="wxdate" type="datetime-local" value="${esc(whenField(f.planned_at))}"><button type="button" data-do="when30" aria-label="${esc(tt(TX.when30))}" title="${esc(tt(TX.when30))}">${svg('clock')}<b>+30</b></button><button type="button" data-do="whennow" aria-label="${esc(tt(TX.whenNowLong))}" title="${esc(tt(TX.whenNowLong))}">${esc(tt(TX.whenNow))}</button></span><small class="f-muted" data-datenote>${esc(wxDateParts()[1])}</small></label></div>
-      <div class="fu-lvlwhy" data-lvlwhy hidden><p class="f-muted" data-lvlmain></p><p class="f-warn" data-lvlwarn hidden></p>${fold({ cls: 'fu-altnfold', attrs: { 'data-lvlfold': true, hidden: true }, title: tt(AW.TX.levelAutoWhyFold), sumCls: 'f-muted', body: '<p class="f-muted" data-lvlreason></p>' })}</div>
-      <p class="f-warn" data-pastdate hidden></p>
+      <div class="f-grid fu-flight"><label class="f-field">${esc(tt(TX.level))}<span class="fu-when"><input data-k="fl" value="${esc(f.level?.ft ? Math.round(f.level.ft / 100) : '')}" inputmode="numeric"><button type="button" data-do="levelauto" aria-pressed="${!!f.level?.auto}" title="${esc(tt(TX.levelAutoHint))}">${esc(tt(TX.levelAuto))}</button></span><small class="f-muted" data-lvlauto></small></label><label class="f-field" title="${esc(tt(TX.wxDateHint))}">${esc(wxDateParts()[0])}<span class="fu-when"><input data-k="wxdate" type="datetime-local" value="${esc(whenField(f.planned_at))}"><button type="button" data-do="when30" aria-label="${esc(tt(TX.when30))}" title="${esc(tt(TX.when30))}">${svg('clock')}<b>+30</b></button><button type="button" data-do="whennow" aria-label="${esc(tt(TX.whenNowLong))}" title="${esc(tt(TX.whenNowLong))}">${esc(tt(TX.whenNow))}</button></span><small class="f-muted" data-datenote>${esc(wxDateParts()[1])}</small></label></div>
+      <div data-lines-box="vol"></div>
       <div class="f-grid fu-themes" data-themes></div>
     </div>`)}
   ${sec(1, `<div class="f-card" data-block="route"><h2>${esc(tt(TX.route))}</h2>
       <div class="fu-rrow"><label class="f-field">${esc(tt(TX.routeText))}<textarea data-k="rtext" rows="3" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-rtsug">${esc(r.text || '')}</textarea><div class="fu-sug" id="fu-rtsug" data-rtsug role="listbox" aria-label="${esc(tt(S.RC.texts.listLabel))}" hidden></div></label><button type="button" data-do="rauto" title="${esc(tt(TX.rautoHint))}" aria-label="${esc(tt(TX.rautoHint))}">${esc(tt(TX.rauto))}</button></div>
-      <p class="fu-natline" data-natline hidden></p><div class="f-row fu-reng" data-reng${S.routeEngine ? '' : ' hidden'}><button type="button" data-do="rcompute">${esc(tt(TX.rCompute))}</button><button type="button" data-do="rcheck">${esc(tt(TX.rCheck))}</button></div><div class="fu-rbound" data-rbound hidden></div><p class="f-muted" data-rvia hidden></p><p class="f-muted" data-rengnone${S.routeEngine === false ? '' : ' hidden'}>${esc(tt(TX.rNeedLauncher))}</p><div class="fu-rnoproc" data-rnoproc hidden></div>
-      <div data-routealts></div><p class="f-row f-muted fu-rage" data-rkept hidden><span data-rkepttext></span><button type="button" class="fu-linkbtn" data-do="rcheck" data-rkeptgo>${esc(tt(TX.rCheck))}</button></p><p class="f-row f-warn fu-rage" data-rstale hidden><span data-rstaletext></span><button type="button" class="fu-linkbtn" data-do="rcompute">${esc(tt(TX.rRecompute))}</button></p><p class="f-muted" data-rtime hidden aria-live="polite"></p>
-      <p class="f-warn" data-unres></p>
-      <p class="f-warn" data-rwarn></p>
-      <p class="f-muted" data-natwarn hidden></p><p class="f-muted" data-awywarn hidden></p><div class="fu-rread" data-rread hidden></div>
-      <p class="f-warn" data-rhumb hidden></p>
+      <div class="f-row fu-reng" data-reng${S.routeEngine ? '' : ' hidden'}><button type="button" data-do="rcompute">${esc(tt(TX.rCompute))}</button><button type="button" data-do="rcheck">${esc(tt(TX.rCheck))}</button></div><p class="f-muted" data-rengnone${S.routeEngine === false ? '' : ' hidden'}>${esc(tt(TX.rNeedLauncher))}</p><div class="fu-rbound" data-rbound hidden></div><div class="fu-rnoproc" data-rnoproc hidden></div>
+      <div data-routealts></div>
+      <div data-lines-box="route"></div>
       <div data-zonegaps></div>
-      <p class="f-row fu-rinfo"><span class="f-muted" data-rinfo></span><button type="button" class="fu-linkbtn" data-do="rmanual">${esc(tt(TX.rmanual))}</button></p>
       <div class="f-grid fu-g3 fu-hide" data-rmanual>${fld('dist', TX.distance, distField(r.distanceNm), 'inputmode="decimal"', { u: distLabel() })}${fld('trk', TX.track, r.trackDeg != null ? Math.round(r.trackDeg) : '', 'inputmode="numeric"')}</div>
       ${fold({ key: 'pts', sumAttrs: { 'data-ptsn': true }, title: tt(TX.ptsN, { n: (r.points || []).length }), body: `
       <div class="f-list fu-pts" data-pts></div>
@@ -3002,7 +3005,7 @@ function renderPlanBody() {
     <div class="f-card" data-block="procrows"><h2>${esc(tt(TX.procTitle))}</h2><div class="fu-procbox" data-procbox="route"></div></div>`)}
   ${sec(2, `<div class="f-card" data-block="level"><h2>${esc(tt(TX.stepNames[2]))}</h2>
       <div class="f-grid fu-g3 fu-pairs">${fld('wdir', TX.windDir, f.wind?.dirDeg ?? '', 'inputmode="numeric"')}${fld('wkt', TX.windKt, speedField(f.wind?.speedKt), 'inputmode="numeric"', { u: speedLabel() })}${fld('isa', TX.isa, f.isaDev || '', 'inputmode="numeric"')}</div>
-      <p class="f-muted" data-windsrc></p>
+      <div data-lines-box="meteo"></div>
       <div class="f-row" data-isahint></div>
       <label class="f-check"><input type="checkbox" data-k="wxreal"${f.weather?.real ? ' checked' : ''}>${esc(tt(TX.wxReal))}</label>
       <div class="f-row"><button type="button" data-do="wx">${esc(tt(TX.wxRead))}</button></div>
@@ -3068,6 +3071,7 @@ function renderPlanBody() {
     wxFetch(false);
   }
   themesDraw();
+  PL.paintAll(S.lines, S.body, tt); // SOG-0924 (temps 1) : les lignes des groupes, gardées dans S.lines
   // les itinéraires proposés redessinés avec le corps (SOG-0134, refus du 10 nov. : « ça fait disparaître leur version texte à
   // gauche » — le corps redessiné, après un choix ou un vol relu, laissait leur boîte vide)
   if (S.ralts) routeAltsDraw();
@@ -4248,8 +4252,7 @@ function applyRealWind() {
 }
 /** Ligne d'origine du vent sous les champs (météo réelle, ou rien). */
 function windSourceLine(text) {
-  const el = S.body?.querySelector('[data-windsrc]');
-  if (!el) return;
+  if (!S?.body) return;
   const src = S.flight.windSource,
     line = text || (src?.kind === 'weather' ? tt(TX.wxSrc, {
       l: src.ids.join(', ')
@@ -4259,7 +4262,7 @@ function windSourceLine(text) {
     // SOG-0527 (3) : l'âge de ce qui donne le vent — la sortie de la prévision (sinon sa lecture), le plus vieux des METAR moyennés
     obs = src?.kind === 'weather' ? (src.ids || []).map(id => +S.wx?.metar?.[id]?.obsTime).filter(t => t > 0) : [],
     t = text ? null : src?.kind === 'aloft' ? +S.aloft?.run || Date.parse(S.aloft?.at || '') / 1000 : obs.length ? Math.min(...obs) : null;
-  el.innerHTML = esc(line) + ageHtml(t);
+  setLine('windsrc', saidHtml('fact', line && esc(line) + ageHtml(t)));
 }
 /** SOG-0527 (3) (l'ergonome : « toute valeur de vent ou de météo affichée dit sa source et son âge, en alerte au-delà de 12 h ») : « il y
  *  a 35 min » après une donnée datée (t : secondes depuis 1970), discret ; au-delà d'AGE_OLD_S, en alerte avec « plus de 12 h ». '' sans
@@ -4742,13 +4745,11 @@ function imposedPoints(r) {
 /** SOG-0517 : la ligne sous les boutons du calcul — les passages imposés, nommés ; cachée sans passage. Les retirer : les effacer du
  *  champ Route (le geste de toujours). */
 function rviaDraw() {
-  const line = S.body?.querySelector('[data-rvia]');
-  if (!line) return;
+  if (!S?.body) return;
   const ids = imposedPoints(S.flight?.route).slice(1, -1).map(p => String(p?.id || '')).filter(Boolean).slice(0, 12);
-  line.hidden = !ids.length;
-  line.textContent = ids.length ? tt(TX.rViaImposed, {
+  setLine('rvia', said('fact', ids.length && tt(TX.rViaImposed, {
     list: ids.join(', ')
-  }) : '';
+  })));
 }
 /** SOG-0514 : les vitesses de l'avion pour le moteur de route (RE.perfFields) — le devis du vol courant et la fiche APD de son type ; null
  *  sans devis (profil incomplet) ou sans performance connue de l'avion : un type sans fiche d'avion (TYPE_…) ni fiche APD n'a qu'un devis
@@ -4917,20 +4918,11 @@ const natHere = () => typeof S?.ctx?.launcher?.job === 'function' && !!S.ctx.lau
  *  jamais une durée en dur) ; avec le lanceur, « Lire les routes NAT du jour » quand elles ne sont pas valides ; sans lui, la date de
  *  la copie publiée depuis le poste, sans geste. Rien pour un vol qui ne traverse pas. Une demande à la fois. */
 async function natLine() {
-  const s = S,
-    el = s?.body?.querySelector('[data-natline]');
-  if (!el) return;
-  if (!natCrossing(s.flight.route)) {
-    el.hidden = true;
-    el.innerHTML = '';
-    return;
-  }
+  const s = S;
+  if (!s?.body) return;
+  if (!natCrossing(s.flight.route)) return setLine('natline', null, s);
   // SOG-0372 (a) : pendant la lecture, la ligne ne dit QUE la lecture, aussitôt (jamais l'ancienne phrase à côté)
-  if (s.natBusy) {
-    el.innerHTML = `<span class="f-muted" data-natstate="reading" aria-busy="true">${esc(tt(TX.natReading))}</span>`;
-    el.hidden = false;
-    return;
-  }
+  if (s.natBusy) return setLine('natline', saidHtml('check', `<span data-natstate="reading" aria-busy="true">${esc(tt(TX.natReading))}</span>`), s);
   // une demande pendant une autre n'est pas perdue : refaite à la fin (la ligne après la lecture n'est jamais sautée)
   if (s.natAsking) {
     s.natAgain = true;
@@ -4943,8 +4935,7 @@ async function natLine() {
     s.natAgain = false;
     return natLine();
   }
-  const box = S === s && !gone(s) ? s.body?.querySelector('[data-natline]') : null;
-  if (!box) return;
+  if (S !== s || gone(s)) return;
   const day = natDay,
     hm = iso => iso ? `${iso.slice(11, 16)}Z` : '?',
     fresh = !!st?.present && st.expired === false,
@@ -4990,8 +4981,11 @@ async function natLine() {
       d: day(out.d)
     }) : tt(TX.natFail);
   if (fresh && !s.natOut?.forced) s.natOut = null;
-  box.innerHTML = `<span class="${fresh ? 'f-muted' : 'f-warn'}" data-natstate="${fresh ? 'ok' : st?.present ? 'old' : 'none'}">${esc(text)}</span>${st?.readAt ? ` <span class="f-muted" data-natreadat>(${esc(tt(TX.natReadAt, { t: zTime(st.readAt) }))})</span>` : ''}${out ? ` <span class="fu-natout ${['added', 'nothing', 'unchanged', 'renewed'].includes(out.why) ? 'f-muted' : 'f-warn'}" data-natfail="${esc(out.why)}">${esc(why)}</span>` : ''}${here && !fresh ? ` <button type="button" class="fu-linkbtn" data-do="natread">${esc(tt(TX.natRead))}</button>` : here ? ` <button type="button" class="fu-linkbtn" data-do="natreread">${esc(tt(TX.natReread))}</button>` : ''}`;
-  box.hidden = false;
+  // SOG-0924 (temps 1) : la couleur est la sorte de la ligne — des routes valides et une lecture sans échec, un contrôle ; sinon une réserve
+  const calm = !out || ['added', 'nothing', 'unchanged', 'renewed'].includes(out.why);
+  setLine('natline', saidHtml(fresh && calm ? 'check' : 'reserve', `<span data-natstate="${fresh ? 'ok' : st?.present ? 'old' : 'none'}">${esc(text)}</span>${st?.readAt ? ` <span class="f-muted" data-natreadat>(${esc(tt(TX.natReadAt, { t: zTime(st.readAt) }))})</span>` : ''}${out ? ` <span class="fu-natout" data-natfail="${esc(out.why)}">${esc(why)}</span>` : ''}`, {
+    gesture: here ? gesture(tt(fresh ? TX.natReread : TX.natRead), fresh ? 'natreread' : 'natread') : null
+  }), s);
   // SOG-0372 (b) : des routes valides lues : les propositions par des routes NAT d'un autre jour partent
   s.natDay = fresh ? day(st.from) : '';
   s.natFrom = fresh ? st.from : ''; // SOG-0389 : le début du message lu (sa route la plus tôt), ce que natDrop compare
@@ -5027,10 +5021,8 @@ async function natTrackWarn(s) {
         l
       })).join(' · ');
   }
-  const box = S === s && !gone(s) && ask === s.natWarnAsk ? s.body?.querySelector('[data-natwarn]') : null;
-  if (!box) return;
-  box.textContent = text;
-  box.hidden = !text;
+  if (S !== s || gone(s) || ask !== s.natWarnAsk) return;
+  setLine('natwarn', said('check', text), s);
 }
 /** SOG-0372 : les routes NAT du jour lues et valides, placées par aerodb (natTracks), pour déplier « NATx » dans la route ; null sans
  *  routes valides. Gardées par lecture (la date et la fin de validité de l'état) : relues quand de nouvelles routes sont lues. */
@@ -5219,8 +5211,7 @@ function routeBusy(s, on, act = '') {
     dep: codeOrQ(s.flight.route?.dep),
     arr: codeOrQ(s.flight.route?.arr)
   };
-  const line = s.body?.querySelector('[data-rtime]');
-  if (line) line.hidden = true;
+  setLine('rtime', null, s);
   s.rbusyTimer = setInterval(() => {
     const el = s.body?.querySelector('[data-rbusy]'),
       sec = Math.floor((performance.now() - s.rtime.t0) / 1000);
@@ -5242,8 +5233,7 @@ function routeDrawn(s) {
  *  avec « Copier le diagnostic » ; le document de l'appareil écrit. */
 function routeTiming(s) {
   const T = s.rtime,
-    d = RTM.timingOf(T),
-    line = s.body?.querySelector('[data-rtime]');
+    d = RTM.timingOf(T);
   s.ctx.data.put(ROUTE_TIMING, {
     schema: 1,
     at: T.at,
@@ -5252,16 +5242,22 @@ function routeTiming(s) {
     ms: d
   })?.catch?.(() => {});
   const part = RTM.slowPart(d); // la plus grande part d'un calcul de plus de 3 s (route_timing.js)
-  if (!line) return;
-  if (!part) return void(line.hidden = true);
+  if (gone(s)) return;
+  if (!part) return setLine('rtime', null, s);
   const sec = v => (v / 1000).toLocaleString(s.ctx.lang(), {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1
     }),
     [k, row] = part;
-  line.innerHTML = `${esc(tt(row, { t: sec(d.total), p: sec(d[k]) }))} <button type="button" class="fu-linkbtn" data-do="rtimecopy">${esc(tt(RTM.TX.rTimeCopy))}</button>`;
-  line.dataset.part = k;
-  line.hidden = false;
+  setLine('rtime', said('fact', tt(row, {
+    t: sec(d.total),
+    p: sec(d[k])
+  }), {
+    gesture: gesture(tt(RTM.TX.rTimeCopy), 'rtimecopy'),
+    attrs: {
+      'data-part': k
+    }
+  }), s);
 }
 /** « Copier le diagnostic » : les durées du dernier calcul en une ligne, sans rien d'autre que départ → arrivée. */
 async function routeTimingCopy() {
@@ -5608,6 +5604,7 @@ function altnWhyText(c, sheet) {
 function onFold(k, open) {
   if (k.startsWith('altn-')) return S.altnFolds.set(k, open);
   if (k === 'wxmids') return S.ui.wxMidsOpen = open;
+  if (k === 'lvlwhy') return S.lvlWhyOpen = open; // SOG-0924 (temps 1) : la raison d'« Auto », retenue le temps de l'écran
   if (k === 'pts') return;
   (S.ui.open = Object.assign({}, S.ui.open))[k] = open;
   S.ctx.data.put(UI_PATH, S.ui);
@@ -6930,13 +6927,13 @@ const routeViolations = () => CS.violationsOf(S.flight?.route, S.rcheck, keptNow
 const keptNow = () => S.flight && CS.keptState(S.flight.route, S.rcheck, S.radNow, S.rtaken, S.ctx.lang()); // SOG-0771 (copy_said.js)
 /** SOG-0572 (après SOG-0533) : l'état d'une route prise périmée, avec « Recalculer », sous la liste des itinéraires ; cachée sinon. */
 function staleDraw(C) {
-  const p = S.body?.querySelector('[data-rstale]'),
-    x = routeStale(C);
-  CS.keptPaint(S.body?.querySelector('[data-rkept]'), x ? null : keptNow(), tt, CS.canCheck(S.routeEngine, S.radNow)); // SOG-0771
-  if (!p) return;
+  if (!S?.body) return;
+  const x = routeStale(C);
+  setLine('rkept', CS.keptItem(x ? null : keptNow(), tt, CS.canCheck(S.routeEngine, S.radNow), TX.rCheck)); // SOG-0771
   // SOG-0572 (l'ergonome) : l'état de la ROUTE, dit sous la liste avec le seul « Recalculer » de l'étape, ou le niveau seul
-  p.hidden = !x;
-  p.querySelector('[data-rstaletext]').textContent = x ? tt(x.levelOnly ? TX.fplStaleLevel : TX.fplStale, x) : '';
+  setLine('rstale', saidHtml('reserve', x && `<span data-rstaletext>${esc(tt(x.levelOnly ? TX.fplStaleLevel : TX.fplStale, x))}</span>`, {
+    gesture: gesture(tt(TX.rRecompute), 'rcompute')
+  }));
 }
 /** « Auto » (SOG-0056) : le niveau suit le devis (level.auto) ; le prochain dessin choisit le niveau (refresh → levelAuto). */
 function levelAutoOn() {
@@ -7052,33 +7049,25 @@ function autoSet(h) {
  *  son état ouvert gardé) ; tout caché sans phrase. Textes posés par textContent (la raison vient du lanceur). */
 function lvlLines(line, short, why) {
   if (line) line.textContent = short;
-  const w = S.body?.querySelector('[data-lvlwhy]');
-  if (!w) return;
+  if (!S?.body) return;
   const main = why?.main || '',
     reason = why?.reason || '',
-    m = w.querySelector('[data-lvlmain]'),
-    warn = w.querySelector('[data-lvlwarn]'),
-    fold = w.querySelector('[data-lvlfold]'),
-    r = w.querySelector('[data-lvlreason]');
-  if (m) {
-    m.textContent = main;
-    if (main && why
-      ?.link
-    ) { // SOG-0916 b : la ligne durable du poste pris donne aussi le lien du cadre (busy.link : « Travaux du lanceur (n) »), posé par le code qui dessine la ligne
-      const a = m.ownerDocument.createElement('a');
-      a.href = why.link.href;
-      a.dataset.jobslink = '';
-      a.textContent = why.link.label;
-      m.append(' ', a);
-    }
-  }
-  if (warn) {
-    warn.textContent = why?.warn || '';
-    warn.hidden = !why?.warn;
-  }
-  if (r) r.textContent = reason;
-  if (fold) fold.hidden = !reason;
-  w.hidden = !main;
+    // SOG-0916 b : la ligne durable du poste pris donne aussi le lien du cadre (busy.link : « Travaux du lanceur (n) »)
+    link = why?.link ? ` <a href="${esc(why.link.href)}" data-jobslink>${esc(why.link.label)}</a>` : '',
+    // la raison du moteur dans un pli fermé jusqu'au toucher (son état retenu le temps de l'écran : onFold)
+    more = reason ? fold({
+      key: 'lvlwhy',
+      open: !!S.lvlWhyOpen,
+      cls: 'fu-altnfold',
+      attrs: {
+        'data-lvlfold': true
+      },
+      title: tt(AW.TX.levelAutoWhyFold),
+      sumCls: 'f-muted',
+      body: `<p class="f-muted" data-lvlreason>${esc(reason)}</p>`
+    }) : '';
+  setLine('lvlwhy', saidHtml('fact', main && `<span data-lvlmain>${esc(main)}${link}</span>${more}`)); // le pli de la raison après la phrase
+  setLine('lvlwarn', said('reserve', main && why?.warn));
 }
 /** SOG-0529 : arrête la recherche de « Auto » (un niveau saisi, un autre vol, le démontage) — le travail du lanceur est annulé. */
 function autoStop() {
@@ -7403,24 +7392,18 @@ const ceilMotif = fl => {
 const ceilOf = (C = S.C) => CEIL.ceilOf(C);
 /** SOG-0562 (l'ergonome) : sous le champ Niveau, la ligne du plafond (ceiling.js ceilLine) ; masquée sans elle. */
 function lvlCeil(C) {
-  const el = S.body?.querySelector('[data-lvlceil]');
-  if (!el) return;
+  if (!S?.body) return;
   const text = CEIL.ceilLine(C, +C?.levelFt || 0, String(C?.sheet?.icao || C?.sheet?.type || S.flight?.aircraft?.type || ''), tt);
-  el.hidden = !text;
-  el.textContent = text;
+  setLine('lvlceil', said('reserve', text));
 }
 /** Les niveaux posés sur les points de la route (hors départ et arrivée) qui ne sont pas celui du plan : une ligne près du niveau, avec
  *  ce que la montée et la croisière durent alors, et un geste (SOG-0020 ; rien de modal) ; masquée sinon. */
 function lvlMix(C) {
-  const el = S.body?.querySelector('[data-lvlmix]');
-  if (!el) return;
+  if (!S?.body) return;
   const plan = +S.flight.level?.ft || 0,
     pts = (S.flight.route?.points || []).slice(1, -1),
     lv = [...new Set(pts.map(p => +p.alt_ft || 0).filter(x => x > 0))].sort((a, b) => a - b);
-  if (!plan || !lv.length || lv.includes(plan)) {
-    el.hidden = true;
-    return;
-  }
+  if (!plan || !lv.length || lv.includes(plan)) return setLine('lvlmix', null);
   const fl = ft => `FL${String(Math.round(ft / 100)).padStart(3, '0')}`,
     q = C?.q,
     hm = m => fmtHm(m), // SOG-0468 (4) : arrondi à la minute AVANT le partage (jamais « 1:60 »)
@@ -7428,8 +7411,12 @@ function lvlMix(C) {
       c: hm(q.climb.min),
       k: hm(q.cruise.min)
     }) : '';
-  el.hidden = false;
-  el.innerHTML = `${esc(tt(TX.lvlMix, { p: lv.map(fl).join('–'), l: fl(plan) }) + times)} <button type="button" class="fu-linkbtn" data-do="alignlvl">${esc(tt(TX.lvlAlign))}</button>`;
+  setLine('lvlmix', said('fact', tt(TX.lvlMix, {
+    p: lv.map(fl).join('–'),
+    l: fl(plan)
+  }) + times, {
+    gesture: gesture(tt(TX.lvlAlign), 'alignlvl')
+  }));
 }
 /** « Aligner les points sur le plan » : les niveaux posés sur les points de la route sont retirés (ils suivent alors le plan). */
 function alignLevels() {
@@ -7482,8 +7469,7 @@ function routeDerived(r) {
 function renderRinfo() {
   rviaDraw(); // SOG-0517 : les passages imposés au calcul, nommés
   rboundDraw(); // SOG-0721 : la valeur hors bornes, dite avant l'envoi
-  const box = S.body?.querySelector('[data-rinfo]');
-  if (!box) return;
+  if (!S?.body) return;
   const r = S.flight.route || {},
     resolved = (r.points || []).length >= 2,
     open = !!r.manual || !!S.rmanualOpen;
@@ -7491,14 +7477,16 @@ function renderRinfo() {
   // lues — la même que le devis et la coupe —, dite comme telle ; sinon celle de la route
   const fp = r.manual ? null : fpNow(),
     nm = fp ? fp.at(-1).nm : r.distanceNm;
-  box.textContent = (resolved || r.manual) && nm > 0 ? tt(TX.rinfo, {
+  const text = (resolved || r.manual) && nm > 0 ? tt(TX.rinfo, {
     d: distTxt(nm),
     t: r.trackDeg != null ? String(Math.round(r.trackDeg)).padStart(3, '0') : '—',
     s: tt(TX.rsrc[r.manual ? 'manual' : fp ? 'procs' : r.from === 'ofp' ? 'ofp' : 'route'])
   }) : tt(TX.rnone);
+  // SOG-0924 : un fait (sa phrase dans [data-rinfo]) ; « Saisir à la main » son geste, sans route résolue et champs fermés
+  setLine('rdist', saidHtml('fact', `<span data-rinfo>${esc(text)}</span>`, {
+    gesture: open || resolved ? null : gesture(tt(TX.rmanual), 'rmanual')
+  }));
   S.body.querySelector('[data-rmanual]')?.classList.toggle('fu-hide', !open);
-  const link = S.body.querySelector('[data-do="rmanual"]');
-  if (link) link.hidden = open || resolved;
 }
 /** Liste des points (ordre, niveau facultatif, monter, descendre, retirer) ; le niveau ne se règle pas au départ ni à
  *  l'arrivée. L'indication d'un point sans niveau est celui qu'il continue. */
@@ -8208,6 +8196,8 @@ const RLH = {
   tt: (row, v) => tt(row, v),
   TX,
   esc,
+  setLine: (k, l) => setLine(k, l), // SOG-0924 (temps 1) : les lignes de la route, écrites dans S.lines
+  lineOf: k => lineOf(k),
   lang: () => S.ctx.lang()
 };
 /** Relit les points de la route (texte, départ, arrivée) dans aerodb, les points déjà connus du vol en secours ;
@@ -8268,11 +8258,11 @@ function resolveRoute(normalize = true, wait = 500) {
     // SOG-0354 (l'ergonome : « une notification passe, une ligne reste ») : une voie écrite que la base ne relie pas, tronçon direct, dite
     // par une ligne fixe en sourdine sous la route, comme celle des routes NAT ; elle suit chaque lecture du texte
     RLN.awyPaint(S.body, badAirways, RLH);
-    RLN.readingPaint(S.body, {
-      ...reading,
-      dep: r.dep,
-      arr: r.arr
-    }, (routeFl() || 0) * 100, RLH); // SOG-0679 : jamais un silence
+    for (const [k, l] of Object.entries(RLN.readingLines({
+        ...reading,
+        dep: r.dep,
+        arr: r.arr
+      }, (routeFl() || 0) * 100, RLH))) setLine(k, l); // SOG-0679 : jamais un silence
     if (S.aloft) aloftApply();
     const ta = S.body.querySelector('[data-k="rtext"]');
     // SOG-0517 : le texte d'un itinéraire pris reste celui du moteur, mot pour mot ; la première frappe le rend au pilote
@@ -8442,11 +8432,10 @@ async function zoneNote(s, seq, points, line) {
         };
         renderPts();
       }
-      const un = s.body?.querySelector('[data-unres]');
-      if (un && un.textContent === line) un.textContent = line + tt(TX.noPointsNear, {
+      if (lineOf('unres', s)?.text === line) setLine('unres', said('reserve', line + tt(TX.noPointsNear, {
         icao: p.id,
         st: p.id.slice(0, 2)
-      });
+      })), s);
       return;
     }
   }
@@ -9279,9 +9268,9 @@ function refresh(now = false) {
   isaHint();
   renderDa(C);
   // appareil : origine de la croisière
-  $('[data-src]').textContent = C.source ? tt(TX.source, {
+  setLine('src', said('fact', C.source && tt(TX.source, {
     s: `${TX.kinds[C.source.kind] ? tt(TX.kinds[C.source.kind]) : C.source.kind || '—'}${C.source.approx ? ` (${tt(TX.approx)})` : ''}${usedText(C.source.used)}`
-  }) : '';
+  })));
   // décision du niveau
   const dec = $('[data-dec]');
   if (!sheet) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.noSheet))}</p>`;
@@ -9296,12 +9285,8 @@ function refresh(now = false) {
     ${D.gap ? `<p class="f-warn">${esc(tt(TX.gap, { fl: flTxt(D.gap.from), r: tt(TX.reasons[D.gap.reason] || TX.reasons.thrust) }))}</p>` : ''}
     <div class="f-row"><button type="button" data-do="level" data-ft="${D.best.h}">${esc(tt(TX.use, { fl: flTxt(D.best.h) }))}</button>${D.fast.h !== D.best.h ? `<button type="button" data-do="level" data-ft="${D.fast.h}">${esc(tt(TX.use, { fl: flTxt(D.fast.h) }))}</button>` : ''}<span class="f-muted">${esc(tt(TX.decisionHint))}</span></div>`;
   // date du vol passée : la ligne de l'étape Vol et celle du résultat (le plan), jamais bloquantes
-  const past = pastDateText(),
-    pd = $('[data-pastdate]');
-  if (pd) {
-    pd.textContent = past;
-    pd.hidden = !past;
-  }
+  const past = pastDateText();
+  setLine('pastdate', said('reserve', past));
   // résultat collant : sa partie annoncée (la ligne d'instruments, au-dessus, ne l'est pas : SOG-0048)
   const res = $('[data-block="result"] > [data-res]');
   if (!q) res.innerHTML = `<span class="f-muted">${esc(tt(sheet ? TX.noDistance : TX.noSheet))}</span>`;
@@ -9585,6 +9570,7 @@ export async function mount(el, ctx) {
   const self = S = {
     el,
     ctx,
+    lines: {}, // SOG-0924 (temps 1) : les lignes des groupes de l'écran Devis, clé → ligne typée (absente : null)
     sheets: [],
     stops: [],
     view: 'plan',
@@ -9959,7 +9945,8 @@ export async function mount(el, ctx) {
     if (gone(self)) return;
     S.routeEngine = on;
     S.body?.querySelector('[data-reng]')?.toggleAttribute('hidden', !on);
-    S.body?.querySelector('[data-rengnone]')?.toggleAttribute('hidden', on); // SOG-0322 : dit, sans le lanceur
+    // SOG-0322 : dit, sans le lanceur ; SOG-0924 (l'ergonome) : la cause des deux boutons, sous eux, hors de la boîte des lignes
+    S.body?.querySelector('[data-rengnone]')?.toggleAttribute('hidden', on);
   });
   // dessins à la largeur de l'écran ; SOG-0750 : seulement quand la LARGEUR change (un contenu qui grandit ne redessine pas tout ; la
   // première observation, celle de la largeur déjà dessinée, non plus : F369)
@@ -11040,8 +11027,7 @@ function pubProcs(procs) {
  *  « un avertissement quand un direct au compas dépasse de plus de 2 % le grand cercle (« ajoutez des points intermédiaires ») ») ;
  *  « Calculer A → B » reste le geste qui les pose. Jamais une note flottante. */
 function rhumbWarn(r) {
-  const box = S?.body?.querySelector('[data-rhumb]');
-  if (!box) return;
+  if (!S?.body) return;
   const pts = (r?.points || []).filter(p => Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon)),
     lines = [];
   for (let i = 1; i < pts.length; i++) {
@@ -11056,8 +11042,7 @@ function rhumbWarn(r) {
     }));
   }
   const text = lines.join(' ');
-  box.hidden = !text;
-  if (box.textContent !== text) box.textContent = text;
+  setLine('rhumb', said('reserve', text));
 }
 
 // ---------------------------------------------------------------- le temps sur zone par point (CONCEPTION 11/11 § 1 bis, § 1 ter)
