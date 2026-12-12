@@ -4168,7 +4168,8 @@ function renderWx() {
     all = wxStations(),
     ends = all.filter(x => x.role !== 'mid'),
     mids = all.filter(x => x.role === 'mid');
-  box.innerHTML = (S.wx.cached ? `<p class="f-muted">${esc(tt(TX.wxCached, { t: fmtDateZ(S.wx.at, S.ctx.lang()) }))}</p>` : '') +
+  // SOG-0924 (le relais) : hors réseau, la date des dernières valeurs ; rien de lu (at null) : rien à dater, la phrase n'est pas dite
+  box.innerHTML = (S.wx.cached && S.wx.at ? `<p class="f-muted">${esc(tt(TX.wxCached, { t: fmtDateZ(S.wx.at, S.ctx.lang()) }))}</p>` : '') +
     (S.wx.source === 'direct' ? `<p class="f-muted">${esc(tt(TX.wxDirect))}</p>` : '') +
     (S.wx.noTaf && wxWhen() != null ? `<p class="f-warn">${esc(tt(TX.wxNoTaf))}</p>` : '') + ends.map(card).join('') +
     (mids.length > 2 ? `${fold({ attrs: { 'data-wxmids': true }, key: 'wxmids', open: !!S.ui.wxMidsOpen, title: tt(TX.wxMids, { n: mids.length }), body: mids.map(card).join('') })}` : mids.map(card).join(''));
