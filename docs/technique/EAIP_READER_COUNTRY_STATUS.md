@@ -1,5 +1,14 @@
 # Reader completion ledger by country
 
+## Complex VAC native geometry — 12 December 2026
+
+The source-only automatic reader now retains long native black tracks, cubic curves, branches, separate subpaths and attached arrows in vac.nativeTrackCandidates. No source gap is bridged; exact-endpoint component metadata adds no edge. Dense background commands are separated from the bounded target-family work. Older final-turn rows, calage and generic features stay unchanged. These remain unclassified candidate tracks, not complete circuits, no source-wide absence and no new AeroDB/Map consumer. France stays 2-P; the suite's VAC completion row remains to-resume.
+
+Retained-source before/after replay covers the fourteen scheduled reference VACs and the subsequently documented LFMN reference. All 123 pages are read, originals remain unchanged, and the eight old turn indications and existing calibrated features are identical. There are 220 native fragments and 62 attached arrow candidates across the source pages; these counts include non-circuit visual approach tracks and must never be shown as circuit counts. LFRN's landing sheet retains 10 interrupted fragments and LFPN's 16, including its long curved path; LFMX now supplies source geometry despite the dense background. Source previews/checks stay private under data/local. This is native geometry progress, not a country completion certificate.
+
+Next: interpret source topology/labels into complete runway/circuit associations; decode unresolved heading glyphs without assuming degree signs; qualify remaining dashed/unsupported forms and masked gaps; handle the distinct helicopter/FATO family and preferred hand from published instructions; let the assembler qualify geographic placement/base consistency. Keep LFPB as an absence reference but never promote its unclassified approach tracks to circuits or its empty landing diagram to an automatic absence. The old author commits are already integrated upstream; the December 12 branch starts from current origin/v3 without replaying them.
+
+
 ## Mandatory session and source-reader guard
 
 Before every writing iteration reread origin/v3:frame/aerodb/SPEC.md and origin/v3:tests/v3/fixtures/procedure_readers/README.md; read and maintain this roadmap and the country ledger. Rebase on origin/v3 before delivery. Use invented tests only, no noreg/browser run for this author lot. Retained originals/replay proofs stay under data/local and are reused before any explicitly requested refresh. No active installation or push; commits only after all implementation/checks, one discovered defect per commit.

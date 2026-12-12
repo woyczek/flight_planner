@@ -9,6 +9,7 @@ import copy,hashlib,itertools,json,math,re,unicodedata
 from datetime import date
 from pathlib import Path
 from vac_source_contract import canonical,reader_parameters,source_digest,source_metadata,source_cycle,reader_stamp
+from vac_trace_geometry import read as read_trace_geometry,TRACE_SCHEMA,MAX_SOURCE_OUTPUT_CHARS,MAX_OUTPUT_CHARS as TRACE_PAGE_OUTPUT_CHARS
 from vac_parser import normalise,make_vertex,sample_path,stitch_occlusions,sync_routes
 
 def rgb(color):
@@ -256,7 +257,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=8
+CIRCUIT_READING=9
 CIRCUIT_RW=re.compile(r'(0[1-9]|[12][0-9]|3[0-6])([LRC]?)$')
 CIRCUIT_QFU=re.compile(r'([0-3][0-9]{2})[°º]$')
 
@@ -648,7 +649,7 @@ def automatic_seed(entry):
     for kind,source in entry['sources'].items():
         digest=circuit_source_sha(source['file'])
         if source.get('sha256') not in (None,digest):raise ValueError('automatic VAC source digest changed')
-        reader=PdfReader(source['file']);pages=[];texts=[];arp=None;expected_pages=len(reader.pages)
+        reader=PdfReader(source['file']);pages=[];texts=[];arp=None;expected_pages=len(reader.pages);trace_chars=0;trace_budget_failed=False
         with pdfplumber.open(source['file'])as pdf:
             native_pages=len(pdf.pages)
             for n,(raw,p)in enumerate(zip(reader.pages,pdf.pages),1):
@@ -671,12 +672,25 @@ def automatic_seed(entry):
                     circuit_read['unread']=[str(error)]
 
                 if circuit_read['circuits'] and families['fourche-finale']['state']=='echec':families['fourche-finale']={'state':'signe','hands':sorted({c['hand'] for c in circuit_read['circuits']}),'evidence':[{'page':n,'runway':c['runway'],'hand':c['hand'],'vectorRef':c['source']['turnRef']} for c in circuit_read['circuits']]}
+                trace_geometry={'schema':TRACE_SCHEMA,'sha256':digest,'page':n,'verdict':'doute','reason':'detecteur-en-echec','complete':False,'nativeGeometryRead':False,'fragments':[],'components':[],'arrows':[],'labels':[],'rejected':[],'stats':{},'unread':['native-trace-page-unread']}
+                try:
+                    if len(p.curves)+len(p.lines)+len(p.rects)>MAX_CIRCUIT_OBJECTS:raise ValueError('native-page-object-bound')
+                    if trace_budget_failed:raise ValueError('source-trace-output-bound')
+                    traces=read_trace_geometry(native,records,text,sha256=digest,page=n,size=[p.width,p.height],kind=kind,bounds=cal['mapBoundsPdf'] if cal else None)
+                    if p.images:
+                        traces['reason']='page-image';traces['unread'].append('raster-image-observed')
+                    chars=len(json.dumps(traces,ensure_ascii=False,allow_nan=False,separators=(',',':')))
+                    if chars>TRACE_PAGE_OUTPUT_CHARS:raise ValueError('page-trace-output-bound')
+                    if trace_chars+chars>MAX_SOURCE_OUTPUT_CHARS:
+                        trace_budget_failed=True;raise ValueError('source-trace-output-bound')
+                    trace_chars+=chars;trace_geometry=traces
+                except ValueError as error:trace_geometry['detail']=str(error)
                 runway_labels=[]
                 try:runway_labels=circuit_runway_labels(records)
                 except ValueError as error:circuit_read['unread'].append(str(error))
                 pages.append({'pdfPage':n,'widthPt':p.width,'heightPt':p.height,'text':text,'calibration':cal,'vectors':[(r,ink)for r,ink,obj in candidates],
                     'features':automatic_features(p,cal,entry['icao'],kind,n)if cal else [],
-                    'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats'],'circuitDetectors':families,'runwayLabels':runway_labels,'nativePathCount':len(p.curves)+len(p.lines)+len(p.rects),'rasterImageCount':len(p.images)})
+                    'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats'],'nativeTrackGeometry':trace_geometry,'circuitDetectors':families,'runwayLabels':runway_labels,'nativePathCount':len(p.curves)+len(p.lines)+len(p.rects),'rasterImageCount':len(p.images)})
         audit['sources'][kind]={'pages':pages,'arp':arp,'terrainElevationFt':None,'fatoElevationFt':None,'sha256':digest,'circuits':[row for page in pages for row in page['circuits']]}
         first='\n'.join(texts[:2]);alt=re.search(r'ALT\s+AD\s*:\s*(\d+)',first);fato=re.search(r'ALT\s+FATO\s*:\s*(\d+)',first)
         if alt:audit['sources'][kind]['terrainElevationFt']=int(alt[1])
@@ -687,7 +701,7 @@ def automatic_seed(entry):
         audit['sources'][kind]['circuitAssessment']=circuit_assessment(pages,expected_pages,native_pages,digest,metadata['cycle'])
         audit['sources'][kind]['runwayVerdicts']=circuit_runway_verdicts(pages,audit['sources'][kind]['circuitAssessment'])
         audit['candidateCount']+=sum(len(p['features'])for p in pages)
-    audit['vac']={'runwayVerdicts':{kind:chart['runwayVerdicts'] for kind,chart in audit['sources'].items()},'circuitAssessments':{kind:chart['circuitAssessment'] for kind,chart in audit['sources'].items()},'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
+    audit['vac']={'nativeTrackCandidates':{kind:[p['nativeTrackGeometry'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'runwayVerdicts':{kind:chart['runwayVerdicts'] for kind,chart in audit['sources'].items()},'circuitAssessments':{kind:chart['circuitAssessment'] for kind,chart in audit['sources'].items()},'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
     audit['readerStamp']=reader_stamp('vac_auto',CIRCUIT_READING,[x['source'] for x in audit['sources'].values()])
     return canonical(audit)
 
@@ -698,7 +712,7 @@ def extract_automatic(entry):
         'analysis':{'status':'calculé','scope':'none','notes':['Sélections automatiques candidates ; pistes, sens et conditions non validés.']},
         'source':entry['sources'].get('VAC')or next(iter(entry['sources'].values())),'generatedAt':None,'points':[],'routes':[],'notes':[],
         'vac':{'schemaVersion':'1.0','sources':copy.deepcopy(entry['sources']),'charts':{},'circuits':[],'circuitCandidates':[],'terrainElevationFt':None,'fatoElevationFt':None,
-            'extractionMode':'automatic_candidates','circuitReading':CIRCUIT_READING,'circuitAssessments':copy.deepcopy(audit['vac']['circuitAssessments']),'runwayVerdicts':copy.deepcopy(audit['vac']['runwayVerdicts']),'corrections':{'applied':0,'stale':[]},'quality':{'reviewRequired':True,'unresolvedMapPages':[]}}}
+            'extractionMode':'automatic_candidates','circuitReading':CIRCUIT_READING,'nativeTrackCandidates':copy.deepcopy(audit['vac']['nativeTrackCandidates']),'circuitAssessments':copy.deepcopy(audit['vac']['circuitAssessments']),'runwayVerdicts':copy.deepcopy(audit['vac']['runwayVerdicts']),'corrections':{'applied':0,'stale':[]},'quality':{'reviewRequired':True,'unresolvedMapPages':[]}}}
     for kind,chart in audit['sources'].items():
         source=copy.deepcopy(chart['source']);pages=[]
         a['vac']['sources'][kind]=source

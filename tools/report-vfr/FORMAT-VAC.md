@@ -139,3 +139,12 @@ The two are the same frame only when the CropBox equals the MediaBox. A viewer (
 The list of the reference aerodromes is now complete (the author, 9 December 2026, afternoon).
 
 **Where the suite stands today** (bdd6cd9ba, `circuitReading: 1`): the reader returns, per runway and per hand, an attribute row from the fork of the final (`hand`: `MG` or `MD`, `status: check`); it returns no verdict, no evidence and no absence. The suite reads two rows of one runway as `deux-mains`, a runway without a row as unread (never as an absence), and serves nothing as `absence` until the reader returns it with the six conditions.
+
+
+## Native complex-track candidates (source-only extension)
+
+`vac.nativeTrackCandidates.VAC/VACH[]` retains per-original-page native geometry reports (schema 1), including long curved paths, separate source subpaths, exact-endpoint components and attached arrow evidence. The complete contract and bounds are in `frame/aerodb/SPEC.md`, “Native geometry of complex VAC tracks”. PDF coordinates explicitly use the rotated MediaBox, top-left points. Original commands, sha256 and physical page remain available; no datum or geographic coordinates are invented. The reader epoch is defined once in `vac_auto.CIRCUIT_READING`.
+
+These are **unclassified native tracks**, including visual approach/departure geometry; they are not confirmed circuits and must not be counted as such. `complete` remains false and the source verdict remains doubt. No gap, crossing, rectangle, runway link or preferred hand is inferred. A visually closed component is not an operational circuit verdict; an empty page is not absence. The owning reader/assembler keeps the existing final-turn attributes and generic candidate features separately. This channel creates no new route, map layer or AeroDB registration automatically. Source/base crosschecks and geographic/semantic qualification belong after reading. Old candidate annotation continuations are not adopted by this source-exact geometry channel.
+
+The earlier description of importing legacy results does not override the current source-reader purity guard: source interpretation never reads an old product; review corrections and exact whole-result cache reuse are assembler concerns.
