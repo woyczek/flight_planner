@@ -23,6 +23,8 @@ export const meta = {
     'planned.js', // SOG-0620 lot 3 : le bloc « Prévu » du pilote (Création), importé par drawers_view.js
     'watch.js', // SOG-0617 : le veilleur de la mission en vol (meta.watch)
     'follow.js', // SOG-0897 : le suivi d'une mission (mes CR, mes notes, mon abandon, la V2 lue) — le calcul pur
+    'brief_map.js',
+    'mission_map.js', // SOG-0457 : « Théâtre », la carte de la mission dans le Brief (brief_map.js importe mission_map.js ; I26)
     '../../frame/lib/time.js', '../../frame/lib/clipboard.js',
     '../../frame/lib/mission.js', '../../frame/lib/mission_events.js', // mission_events.js : importé par mission.js (SOG-0620 ; I26)
     '../../frame/lib/ad_field.js', '../../frame/lib/adnames.js',
