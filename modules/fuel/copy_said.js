@@ -36,9 +36,10 @@
 //     redonne pas ; null sans verdict gardé (la copie lance alors son contrôle, SOG-0736 (3)).
 //   restamp(rcheck, n) → ce qu'un contrôle de la séance réécrit sur une route prise : checkN, incomplete, violations, checked (le jour
 //     du résultat : celui du cache du poste quand la réponse en vient, sinon aujourd'hui).
-//   keptPaint(el, k, tt, canCheck) → la ligne de l'écran ([data-rkept] : son texte [data-rkepttext], « Contrôler » [data-rkeptgo] à
-//     côté dans l'état 3 seulement, quand le contrôle est possible ; sinon la cause en place le dit) ; cachée dans l'état 1 ou sans route ;
-//     SOG-0787 (l'ergonome, A) : au rouge de l'erreur (f-err) quand elle dit des écarts (une règle connue enfreinte), discrète sinon.
+//   keptItem(k, tt, canCheck, checkRow) → la ligne typée de l'écran (SOG-0924 temps 1, frame/lib/typed_lines.js) : son texte
+//     [data-rkepttext], « Contrôler » [data-rkeptgo] à côté dans l'état 3 seulement, quand le contrôle est possible (sinon la cause en
+//     place le dit) ; null dans l'état 1 ou sans route ; SOG-0787 (l'ergonome, A) : bloquante (au rouge de l'erreur) quand elle dit des
+//     écarts (une règle connue enfreinte), un contrôle discret sinon.
 
 export const TX = {
   // l'ergonome (30/11, à la lecture du diff) : l'écran dit « écart », pas « erreur » ; un contrôle incomplet ne dit jamais « aucun écart »
@@ -226,16 +227,23 @@ export const restamp = (rcheck, n) => ({
 });
 
 /** SOG-0771 : la ligne du verdict gardé sous la route (voir l'en-tête). */
-export function keptPaint(el, k, tt, canCheck) {
-  if (!el) return;
-  const line = k?.state > 1 ? keptLine(k, tt) : '',
-    go = el.querySelector('[data-rkeptgo]'),
-    t = el.querySelector('[data-rkepttext]');
-  el.hidden = !line;
-  const vio = k?.state === 2 && k.out?.n > 0 && !k.out.incomplete; // SOG-0787 : des règles connues enfreintes, dites datées
-  el.classList.toggle('f-err', vio), el.classList.toggle('f-muted', !vio);
-  if (t) t.textContent = line;
-  if (go) go.hidden = !(k?.state === 3 && canCheck);
+export function keptItem(k, tt, canCheck, checkRow) {
+  const line = k?.state > 1 ? keptLine(k, tt) : '';
+  if (!line) return null;
+  const vio = k?.state === 2 && k.out?.n > 0 && !k.out.incomplete, // SOG-0787 : des règles connues enfreintes, dites datées
+    esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  return {
+    kind: vio ? 'block' : 'check',
+    html: `<span data-rkepttext>${esc(line)}</span>`,
+    gesture: k.state === 3 && canCheck ? {
+      label: tt(checkRow),
+      act: 'rcheck',
+      attrs: {
+        'data-do': 'rcheck',
+        'data-rkeptgo': true
+      }
+    } : null
+  };
 }
 
 /** Un contrôle complet sans écart. */

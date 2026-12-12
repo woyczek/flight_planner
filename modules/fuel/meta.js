@@ -46,7 +46,8 @@ export const meta = {
     'procedures_texts.js', 'atis.js', 'direct.js', '../data/model_sets.js', '../data/model_kit.js', 'adnames.js', 'routecomplete.js',
     'suggest.js', 'keep.js',
     '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', 'route_engine.js', 'route_reasons.js', 'zone_gap.js', 'fpl.js',
-    'altn_check.js', 'altn_nolen.js', 'mission_chip.js', 'proc_text.js', 'route_lines.js', 'autonomy.js', 'copy_said.js',
+    'altn_check.js', 'altn_nolen.js', 'mission_chip.js', 'proc_text.js', 'route_lines.js', 'plan_lines.js', 'autonomy.js',
+    'copy_said.js',
     'route_timing.js', 'auto_words.js',
     'quote_calc.js', 'open_batch.js', 'app_trans.js', 'fpl_ivao.js', 'fpl_vatsim.js', 'climb_chart.js',
     'stale_line.js', '../data/zone_stale.js', 'route_limits.js',
@@ -74,6 +75,7 @@ export const meta = {
     '../../frame/lib/wind.js', '../../frame/lib/busy.js', '../../frame/lib/route_model.js', '../../frame/lib/adnames.js',
     '../../frame/lib/ad_field.js',
     '../../frame/lib/text.js', '../../frame/lib/fold.js', '../../frame/lib/altn_sign.js', // SOG-0713, SOG-0690 (b)
+    '../../frame/lib/typed_lines.js', // SOG-0924 (temps 1) : les lignes typées de l'écran Devis
     '../../frame/lib/suggest_list.js', '../../frame/lib/metar.js', '../../frame/lib/mission_events.js',
     '../../frame/lib/mission.js', '../../frame/lib/js-yaml.min.js', '../../frame/lib/route_legend.js', '../../frame/lib/theme.js'
   ]

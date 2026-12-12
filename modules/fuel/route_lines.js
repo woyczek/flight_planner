@@ -4,19 +4,26 @@
 // Ce fichier ne lit ni n'écrit rien : il écrit ces lignes dans l'écran qu'on lui donne.
 //
 // API : awyPaint(body, badAirways, h) ; notesPaint(body, { unresolved, far, homonyms, jumps }, h) → le texte des points non reconnus
+//   (h.setLine(clé, ligne) et h.lineOf(clé) : les lignes typées du groupe Route, SOG-0924 temps 1)
 //   (« » sans eux) ; h = { tt(rangée, valeurs) (la traduction du module), TX (les textes de module.js : awyBad, unresolved, farPt,
 //   homonyms, jump), esc (l'échappement de module.js), lang() (la langue du montage, pour les nombres) }.
 //   jumpLines(jumps, text, h) : SOG-0735 (c), « Route à examiner : … » pour chaque saut de la DERNIÈRE lecture (jumps = { text, list },
 //   gardé par module.js) quand elle est celle du texte de route courant ; [] sinon — la notification de la copie (la copie reste
 //   possible : SOG-0532, SOG-0529 ; à l'écran, le saut n'est dit qu'une fois, sous la route : SOG-0735 (1)) ; TX.jumpReview, français
 //   seul (dette SOG-0680).
-//   readingPaint(body, reading, flightFt, h) : SOG-0679, la lecture en clair de la route sous son champ (reading de
+//   readingLines(reading, flightFt, h) → { rrules, rsteps, rspeeds, rstays, rhead, rnotund, runplaced } : SOG-0679, les lignes typées
+//   de la lecture en clair de la route (SOG-0924 : les règles et les paliers des faits, ce qui n'est pas appliqué, « Non compris » et
+//   les points non situés des réserves ; null : la ligne n'a pas lieu d'être ; data-rl garde le nom de chaque ligne) (reading de
 //   frame/lib/route_model.js, flightFt : le niveau du devis) — règles de vol, paliers, vitesses et montées en croisière, niveau de tête,
 //   « Non compris », points non situés ; TX : ses textes, quatre langues (les lignes ajoutées depuis le 26/11 : français seul). Les noms viennent du texte du pilote ou du vol : textContent, esc.
 
 import {
   formatLevel
 } from '../../frame/lib/route_text.js';
+import {
+  said,
+  saidHtml
+} from './plan_lines.js';
 import {
   flightRules
 } from '../../frame/lib/route_model.js';
@@ -25,13 +32,9 @@ import {
  *  par une ligne fixe en sourdine sous la route, comme celle des routes NAT ; elle suit chaque lecture du texte (douze voies au plus). */
 export function awyPaint(body, badAirways, h) {
   const bad = [...new Set((badAirways || []).map(x => x.w))].slice(0, 12).map(w => h.tt(h.TX.awyBad, {
-      w
-    })).join(' · '),
-    awyLine = body?.querySelector('[data-awywarn]');
-  if (awyLine) {
-    awyLine.textContent = bad;
-    awyLine.hidden = !bad;
-  }
+    w
+  })).join(' · ');
+  if (body) h.setLine('awywarn', said('check', bad));
 }
 
 /** Les points non reconnus sur leur ligne, puis (SOG-0142) les points lointains, les homonymes et les sauts, dits sous la route ;
@@ -42,19 +45,19 @@ export function notesPaint(body, {
   homonyms = [],
   jumps = []
 }, h) {
-  const un = body?.querySelector('[data-unres]'),
-    ut = unresolved.length ? h.tt(h.TX.unresolved, {
-      l: unresolved.join(', ')
-    }) : '';
-  if (un && un.textContent !== ut) un.textContent = ut;
-  const rw = body?.querySelector('[data-rwarn]');
-  if (rw) rw.innerHTML = [...far.map(x => h.tt(h.TX.farPt, {
+  const ut = unresolved.length ? h.tt(h.TX.unresolved, {
+    l: unresolved.join(', ')
+  }) : '';
+  if (!body) return ut;
+  if ((h.lineOf('unres')?.text || '') !== ut) h.setLine('unres', said('reserve', ut));
+  const rw = [...far.map(x => h.tt(h.TX.farPt, {
     ...x,
     nm: x.nm.toLocaleString(h.lang())
   })), ...homonyms.map(x => h.tt(h.TX.homonyms, x)), ...jumps.map(j => h.tt(h.TX.jump, {
     ...j,
     nm: j.nm.toLocaleString(h.lang())
   }))].map(x => `<span data-rw>${h.esc(x)}</span>`).join('<br>');
+  h.setLine('rwarn', saidHtml('reserve', rw));
   return ut;
 }
 
@@ -112,12 +115,14 @@ const wordsOf = list => [...new Set((Array.isArray(list) ? list : []).map(w => S
  *  de vol déduite et sa lettre, les niveaux tenus en paliers, les vitesses non appliquées, le niveau de tête quand il diffère de celui
  *  du devis (flightFt), puis en avertissement « Non compris » et chaque point par relèvement et distance ; une ligne n'est écrite que
  *  quand elle a lieu d'être, le bloc caché sans aucune. reading : celui de frame/lib/route_model.js ; les mots y sont écrits en texte. */
-export function readingPaint(body, reading, flightFt, h) {
-  const box = body?.querySelector('[data-rread]');
-  if (!box) return;
+export function readingLines(reading, flightFt, h) {
   const R = reading && typeof reading === 'object' ? reading : {},
-    out = [],
-    line = (k, warn, text) => out.push(`<p class="${warn ? 'f-warn' : 'f-muted'}" data-rl="${k}">${h.esc(text)}</p>`),
+    out = {},
+    line = (k, kind, text) => out[`r${k}`] = said(kind, text, {
+      attrs: {
+        'data-rl': k
+      }
+    }),
     fr = flightRules(R.rules, {
       dep: R.dep,
       arr: R.arr
@@ -134,31 +139,32 @@ export function readingPaint(body, reading, flightFt, h) {
       })), h.tt(TX.ruleThen, {
         r: c.at(-1).rule
       })];
-    line('rules', false, h.tt(TX.rules, {
+    line('rules', 'fact', h.tt(TX.rules, {
       l: fr.letter,
       s: segs.join(', ')
     }));
   }
-  if (R.steps) line('steps', false, h.tt(TX.steps));
+  if (R.steps) line('steps', 'fact', h.tt(TX.steps));
   // SOG-0679 (l'ergonome, 27/11) : UNE ligne pour ce qui n'est pas appliqué de la route — les vitesses, les montées en croisière, ou les deux
   const sp = Array.isArray(R.speeds) && R.speeds.length > 0,
     nc = Array.isArray(R.climbs) ? R.climbs.length : 0,
     spRow = nc ? sp ? nc > 1 ? TX.speedsClimbMany : TX.speedsClimbOne : nc > 1 ? TX.climbMany : TX.climbOne : sp ? TX.speeds : null;
-  if (spRow) line('speeds', false, h.tt(spRow));
-  if (Array.isArray(R.stays) && R.stays.length) line('stays', false, h.tt(TX.stays));
-  if (+R.headLevel > 0 && +flightFt > 0 && Math.round(+R.headLevel / 100) !== Math.round(+flightFt / 100)) line('head', true, h.tt(TX
+  if (spRow) line('speeds', 'reserve', h.tt(spRow));
+  if (Array.isArray(R.stays) && R.stays.length) line('stays', 'reserve', h.tt(TX.stays));
+  if (+R.headLevel > 0 && +flightFt > 0 && Math.round(+R.headLevel / 100) !== Math.round(+flightFt / 100)) line('head', 'reserve', h.tt(TX
     .head, {
       a: formatLevel(+R.headLevel),
       b: formatLevel(+flightFt)
     }));
   const nu = wordsOf(R.notUnderstood);
-  if (nu.length) line('notund', true, h.tt(TX.notUnderstood, {
+  if (nu.length) line('notund', 'reserve', h.tt(TX.notUnderstood, {
     l: nu.join(', ')
   }));
-  for (const w of wordsOf(R.unplaced)) line('unplaced', true, h.tt(TX.unplaced, {
-    w
-  }));
-  const html = out.join('');
-  if (box.innerHTML !== html) box.innerHTML = html;
-  box.hidden = !html;
+  out.runplaced = saidHtml('reserve', wordsOf(R.unplaced).map(w => `<span>${h.esc(h.tt(TX.unplaced, { w }))}</span>`).join('<br>'), {
+    attrs: {
+      'data-rl': 'unplaced'
+    }
+  });
+  for (const k of ['rules', 'steps', 'speeds', 'stays', 'head', 'notund']) out[`r${k}`] ??= null;
+  return out;
 }

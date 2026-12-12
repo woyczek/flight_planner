@@ -121,7 +121,7 @@ export const PROC_STYLE = `
 [data-module="fuel"] .fu-proc{padding:6px 0;border-top:1px solid var(--sog-line,rgba(0,0,0,.12))}
 [data-module="fuel"] .fu-proc:first-child{border-top:0}
 /* l'en-tête d'un côté : repli, « Départ LFRS Nantes Atlantique », « Choisir sur la carte » (un seul geste) */
-[data-module="fuel"] .fu-proctitle{display:flex;align-items:center;column-gap:.4em;min-height:44px;font-size:1.05em;cursor:pointer}
+[data-module="fuel"] .fu-proctitle{display:flex;align-items:center;column-gap:.4em;min-height:var(--sog-touch,44px);font-size:1.05em;cursor:pointer}
 /* SOG-0906 (l'ergonome, 10/12) : le NOM du terrain cède le premier (rétrécit mille fois plus vite que la phrase), « Départ » et le
    code restent entiers (la taille mini de l'en-tête du côté) */
 [data-module="fuel"] .fu-procad{flex:0 1000 auto;display:flex;align-items:baseline;column-gap:.3em;white-space:nowrap}
@@ -129,14 +129,14 @@ export const PROC_STYLE = `
 [data-module="fuel"] .fu-procname{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 [data-module="fuel"] .fu-procicao{font-weight:600}
 [data-module="fuel"] .fu-procname{color:var(--sog-muted)}
-[data-module="fuel"] .fu-procfold{flex:none;min-width:44px;min-height:44px;padding:0;margin:0 -8px 0 -12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
-[data-module="fuel"] .fu-onmap{flex:none;min-height:44px;margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+[data-module="fuel"] .fu-procfold{flex:none;min-width:var(--sog-touch,44px);min-height:var(--sog-touch,44px);padding:0;margin:0 -8px 0 -12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+[data-module="fuel"] .fu-onmap{flex:none;min-height:var(--sog-touch,44px);margin-left:auto;display:inline-flex;align-items:center;gap:6px}
 [data-module="fuel"] .fu-onmap svg{flex:none}
 /* SOG-0906 (l'ergonome, 10/12) : au téléphone, l'en-tête reste sur UNE ligne ; « Choisir sur la carte » devient son symbole, son nom
    gardé pour l'accessibilité (aria-label) — une cible de 44 px */
 @container (max-width: 479px){
   [data-module="fuel"] .fu-onmaptxt{display:none}
-  [data-module="fuel"] .fu-onmap{min-width:44px;justify-content:center;padding:0 10px}
+  [data-module="fuel"] .fu-onmap{min-width:var(--sog-touch,44px);justify-content:center;padding:0 10px}
 }
 /* replié : la marque et la phrase DANS l'en-tête, avant le bouton, la phrase coupée à la fin (SOG-0906 : sur sa propre ligne, le
    cartouche fixe la couvrait) ; déplié : les lignes, la source au pied */
@@ -161,7 +161,7 @@ export const PROC_STYLE = `
 [data-module="fuel"] .fu-psrc{font-size:.85em;color:var(--sog-muted)}
 [data-module="fuel"] .fu-psrc>[hidden]{display:none}
 [data-module="fuel"] .fu-psrc>span:not(:empty)~span:not(:empty)::before{content:' · '}
-[data-module="fuel"] .fu-prow>.fu-pchange{grid-column:2;grid-row:1 / span 3;min-height:44px}
+[data-module="fuel"] .fu-prow>.fu-pchange{grid-column:2;grid-row:1 / span 3;min-height:var(--sog-touch,44px)}
 [data-module="fuel"] .fu-prow>.fu-plist{grid-column:1 / -1}
 /* la liste de la piste, seule dans sa ligne : son nom n'est pas redit (il reste lu par un lecteur d'écran) */
 [data-module="fuel"] .fu-pf-rwy>.fu-pflab{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -170,7 +170,7 @@ export const PROC_STYLE = `
 [data-module="fuel"] .fu-prow.fu-pwarn>.fu-pval{color:var(--sog-warn)}
 [data-module="fuel"] .fu-procfoot:not([open])>:not(summary){display:none} /* fermé : rien de vu ni d'atteignable (sûr sous tous les moteurs) */
 [data-module="fuel"] .fu-pchange[aria-expanded="false"]~.fu-chartonly:not(:has([data-appnone])){display:none} /* SOG-0308 tranche 3b : les approches par leur carte se choisissent dans la liste ; leurs lignes et leurs liens se lisent la liste de l'approche ouverte, « pas d'approche » reste dit */
-[data-module="fuel"] .fu-procfoot>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--sog-muted)}
+[data-module="fuel"] .fu-procfoot>summary{min-height:var(--sog-touch,44px);display:flex;align-items:center;cursor:pointer;color:var(--sog-muted)}
 /* le même signe de pli que les côtés (▸ / ▾), à la place du chevron du cadre (retouche c) */
 [data-module="fuel"] .fu-procfoot>summary::before{content:'▸';border:0;width:auto;height:auto;transform:none;margin:0 .5em 0 0;font-size:.9em}
 [data-module="fuel"] .fu-procfoot[open]>summary::before{content:'▾';transform:none}
