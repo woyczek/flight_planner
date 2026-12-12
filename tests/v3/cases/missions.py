@@ -5411,8 +5411,18 @@ def n87(c):
     # the HTML of the sheet, its identifier and its title replaced by a fixed word; the empty « style="" » a capture leaves on each input
     # of the page is dropped: Playwright's screenshot hides the caret (caret-color on every input, then removed) and this case takes the
     # captures of X-908A only — measured on 11 Dec 2026 (a mutation observer: the attribute comes and goes with each capture, no script of
-    # the page touches it); the sheet has inputs since SOG-0897 (« Mes notes ») and SOG-0457 (« Espaces »)
-    html = lambda mid: c.js(f"document.querySelector('{M} .ms-sheet').innerHTML").replace(mid, 'MISSION').replace('Patrouille côtière', 'TITRE').replace(' style=""', '')
+    # the page touches it); the sheet has inputs since SOG-0897 (« Mes notes ») and SOG-0457 (« Espaces »). The INSIDE of the map of
+    # « Théâtre » (SOG-0457, [data-msmap]) is emptied too: MapLibre fills it when its tiles and canvas are ready, so its HTML follows the
+    # load timing (measured on 12 Dec 2026: drawn on X-908A, not yet on X-907A), never the drawers; the map is N313's. Its slot, its title
+    # and the zones line under it stay compared. The attributes of each element are put in name order (the same set, the same values):
+    # their order is the order the scripts wrote them (measured on 12 Dec 2026: « hidden » before or after « data-dw-bound », one run in
+    # three), which no screen shows.
+    html = lambda mid: c.js(f"""(() => {{ const k = document.querySelector('{M} .ms-sheet').cloneNode(true);
+      for (const m of k.querySelectorAll('[data-msmap]')) m.replaceChildren();
+      for (const e of [k, ...k.querySelectorAll('*')]) {{ const a = [...e.attributes].map(x => [x.name, x.value]).sort((x, y) => x[0] < y[0] ? -1 : 1);
+        for (const [n] of a) e.removeAttribute(n); for (const [n, v] of a) e.setAttribute(n, v) }}
+      return k.innerHTML }})()""").replace(mid, 'MISSION').replace(
+        'Patrouille côtière', 'TITRE').replace(' style=""', '')
 
     def play(mid):
         """The sheet, the panel, the answer: three HTML captures, the notifications asked, the record."""
