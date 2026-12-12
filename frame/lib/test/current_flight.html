@@ -37,9 +37,13 @@
     expandedPath,
     flownPath,
     altitudeAt,
+    flightVertical,
     routeNmToFlown,
     routeMidpoint
   } from '../current_flight.js?v=0';
+  import {
+    verticalAt
+  } from '../vertical_path.js?v=0';
   import {
     rhumbNm
   } from '../geo.js?v=0';
@@ -810,7 +814,14 @@
   };
   ck('altitudeAt : profile.path interpolé', altitudeAt(AP, 25) === 13000 && altitudeAt(AP, 100) === 26000 && altitudeAt(AP, 265) === 1500);
   const AR = {
-    route: RT,
+    // SOG-0927 : sans paliers (alt_ft) sur la route — la route du banc en porte (9 000, 25 000, 9 000 ft), que le vol lit désormais : ce qu'ils font est au cas A583
+    route: {
+      ...RT,
+      points: RT.points.map(({
+        alt_ft,
+        ...p
+      }) => p)
+    },
     level: {
       ft: 20000
     },
@@ -819,13 +830,33 @@
       todNm: 60
     }
   };
-  ck('altitudeAt : sans chemin, montée jusqu’à tocNm et descente sur todNm', altitudeAt(AR, 20, {
+  // SOG-0927 : les nœuds du chemin gardent leurs distances exactes pour les pentes et ne sont arrondis (au dixième de NM) qu'à la sortie : à 20 et à 270 NM, le pied près n'est plus garanti (au plus 0,05 NM de pente, soit ~25 ft)
+  const within30 = (v, w) => Math.abs(v - w) <= 30;
+  ck('altitudeAt : sans chemin, montée jusqu’à tocNm et descente sur todNm', within30(altitudeAt(AR, 20, {
     total: 300
-  }) === 10000 && altitudeAt(AR, 150, {
+  }), 10000) && altitudeAt(AR, 150, {
     total: 300
-  }) === 20000 && altitudeAt(AR, 270, {
+  }) === 20000 && within30(altitudeAt(AR, 270, {
     total: 300
-  }) === 10000);
+  }), 10000));
+  // SOG-0927 : le vol sans chemin (d'avant les repères, ou lib.FLIGHT des cas) a UN plan, flightVertical ; altitudeAt le lit, la Carte aussi
+  const FVp = flightVertical(AR, {
+      total: 300
+    }),
+    FVn = flightVertical({
+      route: RT
+    }, {
+      total: 300
+    });
+  ck('flightVertical : { path, marks } du plan du devis (TOC 40 NM, TOD à 240 NM), le même que lit altitudeAt ; null sans niveau ni distance',
+    FVp?.path?.length >= 4 &&
+    FVp.marks.map(m => m.kind + ':' + m.nm).join() === 'toc:40,tod:240' && FVp.levelFt === 20000 && FVp.distanceNm === 300 && [20, 150,
+      270
+    ].every(nm => altitudeAt(AR, nm, {
+      total: 300
+    }) === Math.round(verticalAt(FVp.path, nm))) && FVn === null && flightVertical(AR, {
+      total: 0
+    }) === null);
   ck('altitudeAt : un palier (cruiseFt) gardé en croisière', altitudeAt(AR, 150, {
     total: 300,
     cruiseFt: 18000

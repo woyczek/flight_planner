@@ -1,0 +1,273 @@
+// V3 frame — le chemin vertical prévu d'un vol : l'altitude le long de la route, calculée UNE fois (SOG-0927, 12 décembre 2026 ; frame/DECISIONS.md).
+// Pur : ni page, ni stockage, ni réseau. Le calcul juste est celui du devis de Carburant, tel qu'il COMPTE la descente (q.descent.nm : vitesse × altitude / taux, c'est lui qui fait le chiffre
+// du carburant) : la coupe de la Carte et les vents de la route lisent ce qu'il compte, jamais un second calcul. C'est le taux de la fiche qui commande cette descente (Q-0383, l'utilisateur, 12 déc. 2026 : « Calcul carbu. ») ; la pente et la marge de la fiche ne la commandent plus : DECISIONS, 12 déc. 2026.
+//
+// API :
+//   verticalPlan(points, q, { distanceNm, depFt, arrFt }) → { path: [{ nm, ft }], marks: [{ kind: 'toc' | 'step' | 'tod', nm, ft, to?, endNm? }] }
+//   verticalPath(path, q) → [{ nm, ft }] : le seul chemin (profile.path), comme avant ; le vol sans profile.path : flightVertical (flight_path.js).
+//   stepLevels(points, distanceNm) → [{ nm, ft }] | null : les paliers du devis, d'après l'alt_ft des points de la route.
+//   verticalAt(path, nm) → ft | null : l'interpolation du chemin.
+import {
+  rhumbNm
+} from './geo.js';
+
+const hasNm = p => p?.nm != null && p.nm !== '' && Number.isFinite(+p.nm),
+  placed = p => p?.lat != null && p.lat !== '' && p?.lon != null && p.lon !== '' && Number.isFinite(+p.lat) && Number.isFinite(+p.lon);
+
+/** Les points avec leur distance cumulée nm : ceux d'un chemin volé la portent déjà ; sinon (les points de la route) elle se prend de
+ *  tronçon en tronçon sur la loxodromie (la distance du devis, SOG-0243). Un point sans nm ni position est écarté. */
+function withNm(points) {
+  const a = (points || []).filter(p => hasNm(p) || placed(p));
+  if (a.every(hasNm)) return a;
+  const out = [];
+  for (const p of a.filter(placed)) out.push({
+    ...p,
+    nm: out.length ? out.at(-1).nm + rhumbNm(out.at(-1), p) : 0
+  });
+  return out;
+}
+
+/** Les paliers du devis : le niveau (alt_ft) des points intermédiaires de la route (ceux d'une procédure n'y comptent pas) à leur
+ *  distance cumulée, ramenée à la distance du devis (distanceNm) ; null sans palier. */
+export function stepLevels(points, distanceNm) {
+  const pts = withNm(points);
+  if (pts.length < 3) return null;
+  const total = +pts.at(-1).nm,
+    k = total > 0 && +distanceNm > 0 ? +distanceNm / total : 1,
+    out = pts.slice(1, -1).filter(p => (p.origin ?? 'route') === 'route' && +p.alt_ft > 0).map(p => ({
+      nm: +p.nm * k,
+      ft: +p.alt_ft
+    }));
+  return out.length ? out : null;
+}
+
+/** L'altitude (ft) à nm sur un chemin [{ nm, ft }] : interpolée, la première avant le premier point, la dernière après ; null sans deux
+ *  points finis. */
+export function verticalAt(path, nm) {
+  const p = (Array.isArray(path) ? path : []).filter(x => Number.isFinite(+x?.nm) && Number.isFinite(+x?.ft));
+  if (p.length < 2) return null;
+  if (nm <= +p[0].nm) return +p[0].ft;
+  for (let i = 1; i < p.length; i++)
+    if (nm <= +p[i].nm) {
+      const a = p[i - 1],
+        b = p[i],
+        d = +b.nm - +a.nm;
+      return d > 0 ? +a.ft + (nm - +a.nm) / d * (+b.ft - +a.ft) : +b.ft;
+    }
+  return +p.at(-1).ft;
+}
+
+/** Plafond et plancher (ft) que la contrainte d'un point impose au chemin : { cap, floor }, null pour l'un ou l'autre quand il n'y en a
+ *  pas (at → les deux ; max → plafond ; min → plancher ; between → les deux bornes) ; le seuil d'une piste (rwy) vaut son altitude
+ *  quand elle est connue. */
+function limitsOf(p) {
+  const none = {
+    cap: null,
+    floor: null
+  };
+  if (!p) return none;
+  if (p.rwy && Number.isFinite(+p.elev)) return {
+    cap: +p.elev,
+    floor: +p.elev
+  };
+  const a = p.alt;
+  if (!a || !Number.isFinite(+a.ft)) return none;
+  const ft = +a.ft;
+  if (a.type === 'at') return {
+    cap: ft,
+    floor: ft
+  };
+  if (a.type === 'max') return {
+    cap: ft,
+    floor: null
+  };
+  if (a.type === 'min') return {
+    cap: null,
+    floor: ft
+  };
+  if (a.type === 'between' && Number.isFinite(+a.ft2)) return {
+    cap: Math.max(ft, +a.ft2),
+    floor: Math.min(ft, +a.ft2)
+  };
+  return none;
+}
+
+/** Le chemin vertical prévu du vol { path: [{ nm, ft }], marks } le long de `points` (flownPath, ou les points de la route : leur nm se prend alors sur les tronçons loxodromiques) : la montée, la croisière (et ses paliers) et la descente du devis q
+ *  comme le modèle les compte (la base), puis les contraintes d'altitude des points (at, max, min, between), sans jamais de saut
+ *  vertical : une contrainte plafond placée dans la descente ne tire le chemin vers le bas qu'à partir de l'endroit où la pente de
+ *  descente du modèle, remontée depuis elle, rejoint la base (avant, la croisière est gardée) ; une contrainte plafond placée dans la
+ *  montée tient le chemin à plat jusqu'à elle, la montée reprenant à la pente du modèle ensuite. Une fois passé le sommet de
+ *  montée, dès que la descente est commencée le chemin ne remonte plus : une contrainte plus haute que le chemin (le plancher d'une
+ *  procédure, la remise de gaz d'une approche) ne le relève pas. Le départ et l'arrivée sont à l'altitude du seuil de piste choisie
+ *  quand elle est connue, sinon à 0 ft. nm arrondi au dixième, ft à la dizaine ; nm strictement croissant ; path [] sans devis chiffré ni
+ *  chemin de deux points. `marks` [{ kind: 'toc' | 'step' | 'tod', nm, ft, to?, endNm? }] : le sommet de montée, chaque changement de niveau (nm : où il
+ *  commence, ft : le niveau quitté, to : le niveau atteint, endNm : où il l'est) et le sommet de descente, tels que le devis les compte.
+ *  opts : distanceNm (la distance du devis, à laquelle les points sont ramenés), depFt et arrFt (l'altitude des terrains, 0 ft sans eux). */
+export function verticalPlan(points, q, opts = {}) {
+  let pts = withNm(points);
+  if (pts.length < 2 || !q || !(q.levelFt > 0)) return {
+    path: [],
+    marks: []
+  };
+  const want = +opts.distanceNm,
+    last0 = +pts.at(-1).nm;
+  if (want > 0 && last0 > 0 && Math.abs(want - last0) > 1e-9) pts = pts.map(p => ({
+    ...p,
+    nm: +p.nm * want / last0
+  }));
+  const D = +pts.at(-1).nm,
+    th = pts.filter(p => p.rwy && Number.isFinite(+p.elev)),
+    depFt = opts.depFt != null && Number.isFinite(+opts.depFt) ? +opts.depFt : th.length && th[0].origin === 'sid' ? +th[0].elev : 0,
+    arrFt = opts.arrFt != null && Number.isFinite(+opts.arrFt) ? +opts.arrFt : th.length && th.at(-1).origin !== 'sid' ? +th.at(-1).elev :
+    0,
+    levels = q.steps?.levels?.length ? q.steps.levels : [{
+      nm: 0,
+      ft: q.levelFt
+    }],
+    climbNm = Math.max(0, +q.climb?.nm || 0),
+    descNm = Math.max(0, +q.descent?.nm || 0),
+    k = climbNm + descNm > D && climbNm + descNm > 0 ? D / (climbNm + descNm) : 1,
+    toc = climbNm * k,
+    tod = D - descNm * k,
+    first = levels[0].ft,
+    last = levels.at(-1).ft,
+    upGrad = climbNm > 0 ? first / climbNm : 300, // ft par NM de la montée du modèle, pour les changements de niveau
+    dnGrad = descNm > 0 ? last / descNm : 300,
+    // pentes bornant le chemin : celles du modèle (au besoin raccourcies pour tenir dans la distance)
+    up = Math.max(upGrad, toc > 0 ? first / toc : 0),
+    dn = Math.max(dnGrad, D - tod > 1e-6 ? last / (D - tod) : 0),
+    peak = Math.max(...levels.map(l => l.ft));
+  // points de rupture de la base : le sol, le sommet de montée, chaque changement de niveau (rampe à la pente de la montée ou
+  // de la descente), le sommet de descente, le sol
+  const steps = [], // les paliers de la base : où le niveau change, de quel niveau à quel niveau, où il est atteint
+    base = [{
+      nm: 0,
+      ft: depFt
+    }, {
+      nm: toc,
+      ft: first
+    }];
+  for (let i = 1; i < levels.length; i++) {
+    const a = levels[i - 1].ft,
+      b = levels[i].ft,
+      len = Math.abs(b - a) / (b > a ? upGrad : dnGrad),
+      nm = Math.min(Math.max(+levels[i].nm, toc), tod);
+    base.push({
+      nm,
+      ft: a
+    }, {
+      nm: Math.min(nm + len, tod),
+      ft: b
+    });
+    if (a !== b) steps.push({
+      kind: 'step',
+      nm,
+      ft: a,
+      to: b,
+      endNm: Math.min(nm + len, tod)
+    });
+  }
+  base.push({
+    nm: tod,
+    ft: last
+  }, {
+    nm: D,
+    ft: arrFt
+  });
+  const baseAt = nm => {
+    for (let i = 1; i < base.length; i++)
+      if (nm <= base[i].nm + 1e-9) {
+        const a = base[i - 1],
+          b = base[i];
+        return b.nm > a.nm ? a.ft + (b.ft - a.ft) * (nm - a.nm) / (b.nm - a.nm) : b.ft;
+      }
+    return base.at(-1).ft;
+  };
+  // nœuds du chemin (clés au dixième de NM, strictement croissantes ; le calcul garde les nm EXACTS et n'arrondit qu'à la sortie : arrondir avant les pentes décalait le nœud du TOD de quelques pieds, SOG-0927) : les ruptures de la base et chaque point du chemin, plus, pour chaque
+  // plafond, l'endroit où la pente du modèle le rejoint (descente : remontée depuis lui jusqu'au niveau le plus haut ; montée :
+  // reprise de la montée après lui), pour que le chemin y change de pente et non plus loin
+  const r1 = nm => Math.round(nm * 10) / 10,
+    at = new Map();
+  for (const b of base) at.set(r1(b.nm), {
+    p: null,
+    x: b.nm
+  });
+  for (const p of pts) at.set(r1(+p.nm), {
+    p,
+    x: at.get(r1(+p.nm))?.x ?? +p.nm
+  });
+  for (const p of pts) {
+    const c = limitsOf(p).cap;
+    if (c === null) continue;
+    const x = +p.nm,
+      s = x > toc ? x - (peak - c) / dn : x + (first - c) / up;
+    if (s > 0 && s < D && !at.has(r1(s)) && (x > toc ? s > toc : s > x && s < tod)) at.set(r1(s), {
+      p: null,
+      x: s
+    });
+  }
+  const nodes = [...at.keys()].sort((a, b) => a - b).map(key => ({
+      key,
+      nm: at.get(key).x,
+      p: at.get(key).p,
+      b: baseAt(at.get(key).x)
+    })),
+    n = nodes.length,
+    lim = nodes.map(x => limitsOf(x.p)),
+    v = nodes.map(x => x.b),
+    // plafonds : à plat dans la montée (jusqu'à lui), en pente de descente remontée depuis lui après le sommet de montée
+    flat = Array(n).fill(Infinity),
+    slope = Array(n).fill(Infinity);
+  for (let i = n - 1; i >= 0; i--) {
+    const x = nodes[i].nm,
+      c = lim[i].cap ?? Infinity;
+    flat[i] = x <= toc + 1e-9 ? Math.min(c, i + 1 < n ? flat[i + 1] : Infinity) : Infinity;
+    slope[i] = Math.min(x > toc + 1e-9 ? c : Infinity, i + 1 < n ? slope[i + 1] + dn * (nodes[i + 1].nm - x) : Infinity);
+  }
+  for (let i = 0; i < n; i++) {
+    v[i] = Math.min(v[i], flat[i], slope[i]);
+    if (lim[i].floor !== null) v[i] = Math.max(v[i], Math.min(lim[i].floor, lim[i].cap ?? Infinity));
+  }
+  // la descente est commencée au premier nœud, passé le sommet de montée, que la pente d'un plafond tire sous la base
+  let from = nodes.findIndex((x, i) => x.nm >= toc - 1e-9 && slope[i] < x.b - 100);
+  if (from < 0) from = n;
+  // bornes de pente (descente, montée) et descente qui ne remonte pas, jusqu'à ce que plus rien ne bouge
+  for (let pass = 0; pass < 8; pass++) {
+    let moved = false;
+    const lower = (i, ft) => {
+      if (ft < v[i] - 1e-6) {
+        v[i] = ft;
+        moved = true;
+      }
+    };
+    for (let i = n - 2; i >= 0; i--) lower(i, v[i + 1] + dn * (nodes[i + 1].nm - nodes[i].nm));
+    for (let i = 1; i < n; i++) lower(i, v[i - 1] + up * (nodes[i].nm - nodes[i - 1].nm));
+    for (let i = from + 1; i < n; i++) lower(i, v[i - 1]);
+    if (!moved) break;
+  }
+  v[n - 1] = Math.max(v[n - 1], arrFt);
+  return {
+    path: nodes.map((x, i) => ({
+      nm: x.key,
+      ft: Math.round(v[i] / 10) * 10
+    })),
+    // les repères sont ceux de la BASE du devis (pas relus sur la polyligne que les contraintes ont pu tordre) : TOC et TOD sont ceux
+    // du devis de Carburant (q.climb.nm depuis le départ, q.descent.nm avant l'arrivée : la descente que le carburant compte)
+    marks: [{
+      kind: 'toc',
+      nm: r1(toc),
+      ft: Math.round(first)
+    }, ...steps.map(x => ({
+      ...x,
+      nm: r1(x.nm),
+      endNm: r1(x.endNm)
+    })), {
+      kind: 'tod',
+      nm: r1(tod),
+      ft: Math.round(last)
+    }]
+  };
+}
+
+/** Chemin vertical prévu [{ nm, ft }] le long de flownPath (profile.path) : verticalPlan sans ses repères. */
+export const verticalPath = (path, q) => verticalPlan(path, q).path;

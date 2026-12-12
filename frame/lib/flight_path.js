@@ -7,6 +7,11 @@
 //   routeNmToFlown, altitudeAt, routeMidpoint (le point qui choisit le modèle météo).
 
 import {
+  stepLevels,
+  verticalAt,
+  verticalPlan
+} from './vertical_path.js';
+import {
   rhumbAt,
   wrapLon
 } from './geo.js';
@@ -551,46 +556,70 @@ export function routeNmToFlown(f, flown, points = f?.route?.points) {
     return fl + (nm - r);
   };
 }
-/** Altitude prévue (ft) à nm du départ sur le chemin volé : le chemin vertical de fuel (profile.path [{ nm, ft }], interpolé) ;
- *  sans lui, la croisière (opts.cruiseFt, sinon level.ft, sinon le niveau du devis) avec la montée jusqu'à profile.tocNm et la
- *  descente sur les derniers profile.todNm du chemin (opts.total, sinon le dernier nm de opts.flown, sinon la route) ; null
- *  sans niveau. Utilisateur, 29 octobre : les vents de la route et la coupe d'Atmosphère sont pris à cette altitude, pas au
- *  niveau de croisière partout ; le routage des voies l'emploie pour les tronçons de montée et de descente. */
-export function altitudeAt(f, nm, opts = {}) {
-  const path = Array.isArray(f?.profile?.path) ? f.profile.path.filter(p => Number.isFinite(+p?.nm) && Number.isFinite(+p?.ft)) : [];
-  if (path.length >= 2) {
-    if (nm <= +path[0].nm) return +path[0].ft;
-    for (let i = 1; i < path.length; i++)
-      if (nm <= +path[i].nm) {
-        const a = path[i - 1],
-          b = path[i],
-          d = +b.nm - +a.nm;
-        return d > 0 ? +a.ft + (nm - +a.nm) / d * (+b.ft - +a.ft) : +b.ft;
-      }
-    return +path.at(-1).ft;
-  }
+/** Le chemin vertical qu'un vol sans profile.path laisse deviner (SOG-0927) : { path: [{ nm, ft }], marks, levelFt, distanceNm } ; le même
+ *  verticalPlan que celui du devis (frame/lib/vertical_path.js), alimenté par les chiffres du profil du vol : la croisière (opts.cruiseFt,
+ *  sinon level.ft, sinon le niveau du devis) avec la montée jusqu'à profile.tocNm, les paliers (alt_ft des points de la route) et la
+ *  descente sur les derniers profile.todNm du chemin (opts.total, sinon le dernier nm de opts.flown, sinon la route) ; le sol à
+ *  opts.depFt / opts.arrFt (0 ft sans eux). null sans niveau, ou sans distance. Il ne lit PAS profile.path : qui l'a le lit
+ *  (verticalAt(f.profile.path, nm)), c'est le chemin que Carburant a compté. Le seul endroit où ce calcul est écrit : altitudeAt et la
+ *  Carte (un vol d'avant les repères) l'appellent, aucun second calcul. */
+export function flightVertical(f, opts = {}) {
   const L = num(opts.cruiseFt) ?? num(f?.level?.ft) ?? num(f?.quote?.levelFt);
   if (!(L > 0)) return null;
   const P = f?.profile || {},
     fl = (opts.flown || []).filter(p => Number.isFinite(+p?.nm)),
-    D = num(opts.total) ?? (fl.length ? +fl.at(-1).nm : (() => {
-      const pts = (f?.route?.points || []).filter(p => coord(p?.lat) !== null && coord(p?.lon) !== null);
-      let s = 0;
-      for (let i = 1; i < pts.length; i++) s += legNm({
-        lat: +pts[i - 1].lat,
-        lon: +pts[i - 1].lon
-      }, {
-        lat: +pts[i].lat,
-        lon: +pts[i].lon
-      });
-      return s;
-    })()),
-    toc = Math.max(0, +P.tocNm || 0),
-    tod = Math.max(0, +P.todNm || 0);
-  let ft = L;
-  if (toc > 0 && nm < toc) ft = Math.min(ft, L * Math.max(0, nm) / toc);
-  if (tod > 0 && D > 0 && nm > D - tod) ft = Math.min(ft, L * Math.max(0, D - nm) / tod);
-  return ft;
+    pts = fl.length >= 2 ? fl : (f?.route?.points || []).filter(p => coord(p?.lat) !== null && coord(p?.lon) !== null),
+    D = num(opts.total) ?? (fl.length ? +fl.at(-1).nm : pts.reduce((t, p, i) => i ? t + legNm({
+      lat: +pts[i - 1].lat,
+      lon: +pts[i - 1].lon
+    }, {
+      lat: +p.lat,
+      lon: +p.lon
+    }) : 0, 0));
+  if (!(D > 0)) return null;
+  const levels = [{
+    nm: 0,
+    ft: L
+  }, ...(stepLevels(pts, D) || [])];
+  return {
+    ...verticalPlan(pts.length >= 2 ? pts : [{
+      nm: 0
+    }, {
+      nm: D
+    }], {
+      levelFt: L,
+      steps: {
+        levels
+      },
+      climb: {
+        nm: Math.max(0, +P.tocNm || 0)
+      },
+      descent: {
+        nm: Math.max(0, +P.todNm || 0)
+      }
+    }, {
+      distanceNm: D,
+      depFt: opts.depFt,
+      arrFt: opts.arrFt
+    }),
+    levelFt: L,
+    distanceNm: D
+  };
+}
+/** Altitude prévue (ft) à nm du départ sur le chemin volé : le chemin vertical de fuel (profile.path [{ nm, ft }], interpolé) ;
+ *  sans lui, flightVertical (le même chemin que le devis compte, d'après les chiffres du profil) ; la croisière seule (niveau) quand
+ *  la distance manque ; null sans niveau. Utilisateur, 29 octobre : les vents de la route et la coupe d'Atmosphère sont pris à cette
+ *  altitude, pas au niveau de croisière partout ; le routage des voies l'emploie pour les tronçons de montée et de descente. */
+export function altitudeAt(f, nm, opts = {}) {
+  const own = verticalAt(f?.profile?.path, nm);
+  if (own !== null) return own;
+  const v = flightVertical(f, opts);
+  if (v) {
+    const ft = verticalAt(v.path, nm);
+    return ft === null ? v.levelFt : Math.round(ft); // au pied près : l'interpolation du chemin laisse des restes de virgule flottante
+  }
+  const L = num(opts.cruiseFt) ?? num(f?.level?.ft) ?? num(f?.quote?.levelFt);
+  return L > 0 ? L : null; // sans distance : le niveau ; sans niveau : null
 }
 
 // ---------------------------------------------------------------- le point qui choisit le modèle météo

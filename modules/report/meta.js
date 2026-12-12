@@ -41,6 +41,7 @@ export const meta = {
     '../../frame/lib/js-yaml.min.js', // SOG-0516 : le registre et la mission sont en YAML (chargé à la demande)
     '../../frame/lib/flight_time.js',
     '../../frame/lib/flight_path.js',
+    '../../frame/lib/vertical_path.js', // importé par flight_path.js (cas I26)
     '../../frame/lib/geo.js', // importé par current_flight.js et flight_path.js (cas I26)
     '../../frame/lib/procedures.js',
     '../../frame/lib/route_text.js',

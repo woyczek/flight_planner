@@ -66,7 +66,7 @@ export const meta = {
     '../../frame/lib/js-yaml.min.js?v=0',
     '../../frame/lib/route_text.js?v=0', '../../frame/lib/current_flight.js?v=0',
     '../../frame/lib/route_legend.js?v=0', '../../frame/lib/route_alts.js?v=0', '../../frame/lib/fms.js?v=0',
-    '../../frame/lib/flight_time.js?v=0', '../../frame/lib/flight_path.js?v=0',
+    '../../frame/lib/flight_time.js?v=0', '../../frame/lib/flight_path.js?v=0', '../../frame/lib/vertical_path.js?v=0',
     '../../frame/lib/procedures.js?v=0',
     '../../frame/lib/chart_notes.js?v=0',
     '../../frame/lib/airspace_entry.js?v=0', // SOG-0381 : le calcul d'entrée (avec le veilleur du cadre)

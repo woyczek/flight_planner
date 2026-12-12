@@ -18573,6 +18573,34 @@ def a581(c):
     c.check_errors()
 
 
+@case('A583', 'The altitude along the route is computed once (SOG-0927): a flight at FL310 with a step to F260 at KONAN, no procedure, has the level of its step, its TOC and its TOD where the quote of Fuel counts them (the tile\'s « TOD 92 NM before the arrival »), and the winds of the route (altitudeAt) read that altitude, not FL310 to the descent',
+      'A', tags=('frame', 'fuel'), designs=('standard',), screens=False, phone=True, night=False, langs4=False,
+      rule='SOG-0927 (the user: « pas de petits patches partout »; Features measured KJFK → LFPO, 3 304 NM): the tile said TOD 92 NM (a sheet rule, not the descent the fuel counts) before the arrival (3 212), the cut 3 230 on KONAN, and altitudeAt FL310 until the descent (winds 5 000 ft too high after KONAN) — three computations; frame/lib/vertical_path.js is the one (verticalPlan, stepLevels, verticalAt), altitudeAt reads it')
+def a583(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    r = c.js("""async () => {
+      const FP = await import('/frame/lib/flight_path.js'), VP = await import('/frame/lib/vertical_path.js').catch(() => null), D = 3304;
+      const pts = [{ id: 'KJFK', lat: 40.64, lon: -73.78 }, { id: 'MID', lat: 50, lon: -40, alt_ft: 31000 }, { id: 'KONAN', lat: 49.2, lon: -3.0, alt_ft: 26000 }, { id: 'LFPO', lat: 48.73, lon: 2.38 }];
+      const f = { route: { points: pts }, level: { ft: 31000 }, profile: { tocNm: 180, todNm: 92 } };
+      const lv = VP?.stepLevels(pts, D) || [], q = { levelFt: 31000, climb: { nm: 180 }, descent: { nm: 92 }, steps: { levels: [{ nm: 0, ft: 31000 }, ...lv] } };
+      const plan = VP?.verticalPlan(pts, q, { distanceNm: D });
+      // a short route whose distance is not a tenth of a NM (Features, D38: 279,7507 NM, climb 62, descent 78): the nodes keep their exact distances for the slopes, the rounding is for the output only
+      const sp = [{ lat: 47, lon: -1 }, { lat: 46, lon: 1.5 }, { lat: 44, lon: 4 }], sh = VP?.verticalPlan(sp, { levelFt: 27000, climb: { nm: 62 }, descent: { nm: 78 } }, { distanceNm: 279.7507 });
+      return { short: (sh?.path || []).map(x => [x.nm, x.ft]), alt: [100, 1000, 3030, 3130, 3212, 3258, 3304].map(nm => Math.round(FP.altitudeAt(f, nm, { total: D }))),
+        steps: lv.map(x => [Math.round(x.nm * 10) / 10, x.ft]), marks: (plan?.marks || []).map(m => [m.kind, m.nm, m.ft, m.to ?? null]) }
+    }""")
+    near = lambda a, b, tol: abs(a - b) <= tol
+    alt = r['alt']
+    c.ok(near(alt[0], 17222, 60) and alt[1] == 31000 and alt[2] == 31000, f'climb and cruise: {alt[:3]} (FL310 from the TOC, the climb straight over 180 NM)', 'the climb and the cruise are the quote\'s')
+    c.eq(alt[3:5], [26000, 26000], 'after KONAN the winds are read at F260 until the TOD (3 212 NM): the step the route carries, not FL310 to the descent', what='the step')
+    c.ok(near(alt[5], 13000, 60) and alt[6] == 0, f'descent: {alt[5:]} (half way down at 46 NM from the arrival, the ground at the arrival)', 'the descent is the quote\'s')
+    c.eq(r['steps'], [[1586.5, 31000], [3081.9, 26000]], 'the one reading of the alt_ft of the route points: a step per point, at its distance scaled to the quote', what='stepLevels')
+    c.eq(r['marks'], [['toc', 180, 31000, None], ['step', 3081.9, 31000, 26000], ['tod', 3212, 26000, None]],
+         'the marks are the quote\'s: TOC 180 NM from the departure, the step at KONAN (31 000 to 26 000), TOD 92 NM before the arrival — D − q.descent.nm, the descent the quote counts', what='marks')
+    c.eq(r['short'], [[0, 0], [62, 27000], [119.5, 27000], [201.8, 27000], [279.8, 0]], 'the cruise stays at the level of the flight down to the TOD node (the slopes use the exact distances, the tenth is the output: it was 26 980 ft there)', what='rounding')
+    c.check_errors()
+
+
 @case('A584', "Typed lines (SOG-0924, frame/lib/typed_lines.js): the block sorts blocking, caveat, fact and check lines (not the order of arrival), titles the sections, draws name, value and gesture on three columns, deduces the state of a group from its lines (the worst; 'not done' when it is not filled), shows the summary of a folded group only when folded, in four languages, and adds no class to the ones the frame had",
       'A', tags=('frame', 'fuel'), designs=('standard',), screens=False, phone=True, night=False, langs4=False,
       rule="SOG-0924 (the ergonomist: the typed list of the quote screen, one function, the state of a group deduced from its list; the frame had the pieces, .f-msg[data-kind], .f-dl, fold.js and altn_sign.js, and no block): frame/lib/typed_lines.js is composed of them and creates no class; Fuel uses it first (Features, time 1), Settings in SOG-0926, Data when its screen is taken again")

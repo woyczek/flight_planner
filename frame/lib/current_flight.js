@@ -20,7 +20,9 @@
 //   proceduresOf(f), loadProcedures(aerodb, f) (sans doublon : dedupProcs), expandedPath(f, procs), flownPath(path) : la route et ses procédures choisies
 //     (SID, STAR, approche : V3_SPECIFICATION § 10.20), un seul chemin pour le profil, les marques, les heures et le devis.
 //   altitudeAt(f, nm, { cruiseFt, flown, total }), routeNmToFlown(f, flown, points) : l'altitude prévue le long du chemin volé
-//     (profile.path, sinon montée / croisière / descente), et les distances de la route ramenées sur ce chemin.
+//     (profile.path, sinon montée / croisière / descente), et les distances de la route ramenées sur ce chemin ;
+//   flightVertical(f, { cruiseFt, flown, total, depFt, arrFt }) : { path, marks, levelFt, distanceNm } du vol SANS profile.path (le calcul du devis,
+//     d'après tocNm / todNm du profil ; SOG-0927), null sans niveau ni distance : la Carte le lit, aucun second calcul.
 
 export const FUEL_FIELDS = ['aircraft', 'route', 'level', 'wind', 'windSource', 'isaDev', 'profile', 'quote', 'weather', 'ofp',
   'started', 'planned_at', 'mission', // mission : l'id de la mission d'où vient le vol (modules/missions SPEC § 4)
