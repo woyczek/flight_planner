@@ -8901,7 +8901,8 @@ def l109(c):
       rule='SOG-0262 D4 item 4 (the mockup lists the groups to do first); the order inside a rank is the one of the packs')
 def l110(c):
     _l102_open(c)
-    rows = c.js("[...document.querySelectorAll('[data-group-id]')].map(g => [g.dataset.groupId, g.hasAttribute('data-nocov') ? 2 : g.querySelector('[data-sum-tone=warn], [data-sum-tone=err]') ? 0 : 1, getComputedStyle(g).opacity])")
+    # SOG-0918: the faded part of a group without any country of the coverage is its HEAD (and its lines), not the whole group — its gestures stay a normal link; the opacity is the product along the ancestors
+    rows = c.js("[...document.querySelectorAll('[data-group-id]')].map(g => [g.dataset.groupId, g.hasAttribute('data-nocov') ? 2 : g.querySelector('[data-sum-tone=warn], [data-sum-tone=err]') ? 0 : 1, String((e => { let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o })(g.querySelector('.d-gh')))])")
     ranks = [r[1] for r in rows]
     c.ok(ranks == sorted(ranks) and set(ranks) == {0, 1, 2}, rows, 'to do first (0), then up to date (1), then no country of your coverage (2): the three kinds are there and in that order')
     c.ok(all(float(r[2]) < 1 for r in rows if r[1] == 2) and all(float(r[2]) == 1 for r in rows if r[1] < 2), [r[2] for r in rows], 'the groups without any country of the coverage are faded')
@@ -17644,7 +17645,7 @@ def l262(c):
         c.tap(f'{g} [data-act=grp-toggle]')
     c.until(f"!!document.querySelector('{g} [data-group-body] [data-act=pack-add]')", timeout=8000, what='the Mediterranean pack is open with its gestures')
     c.wait(200)
-    r = c.js(f"""(() => {{ const b = document.querySelector('{g} [data-group-body]'), a = b.querySelector('[data-act=pack-add]'), u = b.querySelector('[data-act=update-pack]'), first = b.querySelector('.d-gc li'), h = document.querySelector('{g} .d-gh');
+    r = c.js(f"""(() => {{ const b = document.querySelector('{g} [data-group-body]'), a = b.querySelector('[data-act=pack-add]'), u = b.querySelector('[data-act=update-pack]'), first = b.querySelector('.d-grl li'), h = document.querySelector('{g} .d-gh');
       const q = e => e.getBoundingClientRect(), f = Node.DOCUMENT_POSITION_FOLLOWING;
       return {{ addBeforeSheets: !!(a.compareDocumentPosition(first) & f), updBeforeSheets: !!(u.compareDocumentPosition(first) & f), addTop: Math.round(q(a).top - q(h).bottom), updBottomToSheet: Math.round(q(first).top - q(u).bottom),
         firstChild: b.firstElementChild.className }} }})()""")
