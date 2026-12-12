@@ -682,12 +682,17 @@ def f15(c):
     c.eq(round(path[-1]['nm'], 1), q['distanceNm'], 'the vertical path ends at the quote\'s distance (the last point\'s nm)', what='path end', tol=0.11)
     c.ok(any(p['ft'] == 5000 for p in path), f'path {path}', 'the "at 5000 ft" constraint of the SID is on the path')
     c.ok(any(p['ft'] <= 3000 for p in path[len(path) // 2:]), f'path {path}', 'the arrival is brought down by the STAR\'s constraints')
-    # the same flight without procedures: legs of the route only, no profile.path
+    # the same flight without procedures: legs of the route only; profile.path is written at each quote, with or without procedures
+    # (SOG-0927 lot 1, frame/DECISIONS.md of 12 Dec 2026): along the route points, without any procedure constraint, to the quote's distance
     open_proc(c)
     wait_quote(c)
     d2 = cf_doc(c, lambda d: len(((d.get('quote') or {}).get('legs')) or []) == 4, 'the quote of the plain route has 4 legs')
     c.eq([x['origin'] for x in d2['quote']['legs']], ['route'] * 4, 'legs of a route without procedures all say "route"', what='origins')
-    c.eq((d2.get('profile') or {}).get('path'), None, 'and no profile.path', what='profile.path')
+    p2 = (d2.get('profile') or {}).get('path') or []
+    c.ok(len(p2) >= 2 and p2[0]['nm'] == 0, f'path {p2}', 'the plain route has its vertical path too, from 0 NM')
+    c.eq(round(p2[-1]['nm'], 1) if p2 else None, d2['quote']['distanceNm'], 'it ends at the quote distance of the plain route', what=f'path {p2}', tol=0.11)
+    c.ok(p2 and all(p['ft'] != 5000 for p in p2) and all(p['ft'] > 3000 for p in p2[1:-1]), f'path {p2}',
+         'without any constraint of the procedures: no "at 5000 ft" of the SID, nothing held at or under 3 000 ft before the arrival')
     c.ok(q['distanceNm'] > d2['quote']['distanceNm'], f"{q['distanceNm']} vs {d2['quote']['distanceNm']}", 'the quote counts the distance flown on the procedures')
 
 
