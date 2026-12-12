@@ -3,7 +3,7 @@
  "generated": {
   "tool": "tools/recette_build.py",
   "at": "2026-12-12",
-  "tests": 559,
+  "tests": 561,
   "verdicts": 318
  },
  "apps": [
@@ -7626,6 +7626,16 @@
    "state": "known"
   },
   {
+   "id": "SOG-0840",
+   "app": "maintenance",
+   "title": {
+    "fr": "Cadre : une page d'essai ouverte sur l'origine de l'appli efface la base locale du pilote (relais, 07/12)"
+   },
+   "test": "Ouvrir une page d’essai de l’aide (service worker, jetons de pilote) sur la même adresse que l’appli, puis revenir à l’appli → la base locale est intacte (vols, missions, réglages), l’appli s’ouvre hors réseau comme avant, et l’alerte d’expiration du jeton n’a pas bougé.",
+   "since": "2026-12-12",
+   "state": "known"
+  },
+  {
    "id": "SOG-0882",
    "app": "maintenance",
    "title": {
@@ -7853,6 +7863,16 @@
    },
    "test": "Missions › une mission › Suivi : clique la ligne d'un compte rendu. Compte rendu s'ouvre sur CE compte rendu et non sur le dernier.",
    "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0924",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant à l’ordinateur : le volet de gauche est un fouillis, la hiérarchie est à revoir ; « Aligner les points » ne dit pas ce qu’il fait"
+   },
+   "test": "Réglages › Affichage : « Espacement : Confortable · Compact ». Sur l’ordinateur, choisir Compact → boutons et marges se resserrent partout (Carburant, Données, Missions), le texte garde sa taille ; recharger → Compact tenu dès le premier dessin. Au téléphone, rien ne change. Carburant › Devis : les messages sont rangés dans une boîte par groupe (réserves, faits, contrôles), les gestes d’une ligne sont des liens. Carburant › Météo hors réseau sans rien de lu : plus de phrase « dernières valeurs lues le . ».",
+   "since": "2026-12-12",
    "state": "known"
   }
  ],
