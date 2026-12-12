@@ -9,6 +9,12 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- **The Map takes a flight written in the same second as the one it shows** (SOG-0927; case D413 new, red before / green after;
+  `modules/maps/data.js`; F435 retouched): the live view took a write only when its `updated_at` came after the one shown, compared
+  as strings, and « …T10:00:05.500Z » sorts before « …T10:00:05Z » (the dot before the Z). A flight dated to the second (the seeds
+  of the cases, any writer without milliseconds) hid every write of the same second, Fuel's profile among them: F435 was red 4 times
+  in 5 on origin/v3. The dates are compared as times (as strings when one is not a date, the key of a mission map). F435 also waited
+  on async predicates, which `wait_for_function` takes as true at once: its waits are synchronous now; 10 runs in 10 green.
 - **Fuel: a descent speed given as an IAS is converted to a TAS before the descent distance** (SOG-0927, suite 1; case F438 new,
   red before / green after; `modules/fuel/model.js`, `modules/fuel/SPEC.md`): the distance of the descent read `descent.tasKt`,
   left at 250 kt when the sheet, or the EUROCONTROL APD sheet that fills it, gave only an IAS (`descent.iasKt`). The IAS is now

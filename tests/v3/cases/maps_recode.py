@@ -15455,3 +15455,36 @@ def k1678(c):
       return out }""")
     c.eq(t, [], 'every circuitText* text has its four languages', what=str(t))
     c.check_errors()
+
+
+# a write of the flight from the page itself (the Map's data layer), with its own updated_at, and what the Map shows then
+_D413_PUT = """async ([path, at, ft]) => { const S = window.__mp.S, f = JSON.parse(JSON.stringify(await S.ctx.data.get(path)));
+  f.level = { ...(f.level || {}), ft }; f.updated_at = at; await S.ctx.data.put(path, f); return true }"""
+
+
+@case('D413', 'SOG-0927 (F435 red one time in two): the Map takes a flight written in the same second as the one it shows when the new one '
+      'carries milliseconds — « …T10:00:05.500Z » is after « …T10:00:05Z »; a write dated before the one shown stays ignored', 'D',
+      tags=('maps',), designs=('standard',), screens=False, night=False,
+      rule='The Map\'s live view (modules/maps/data.js, watchFlight) took a write only when its updated_at was AFTER the one shown, compared '
+      'as strings: « 05.500Z » < « 05Z » (the dot before the Z), so a flight dated to the second (the seeds of the cases; any writer without '
+      'milliseconds) hid every write of the same second, Fuel\'s profile among them; the dates are now compared as times (as strings when '
+      'one is not a date); invented flight and dates')
+def d413(c):
+    c.open('maps', docs=fdocs(flight(updated_at='2026-12-12T10:00:05Z')))
+    c.js(_STATE_JS)
+    c.until("() => window.__mp.S?.route?.updated === '2026-12-12T10:00:05Z'", timeout=15000, what='the Map shows the flight dated 10:00:05')
+    lvl = c.js("() => window.__mp.S.route.levelFt")
+    c.js(_D413_PUT, [PATH, '2026-12-12T10:00:05.500Z', 23000])
+    try:
+        c.until("() => window.__mp.S.route.levelFt === 23000", timeout=5000)
+    except Fail:
+        pass                                                 # measured below
+    c.eq([c.js("() => window.__mp.S.route.updated"), c.js("() => window.__mp.S.route.levelFt")], ['2026-12-12T10:00:05.500Z', 23000],
+         'a write half a second later (« 05.500Z ») is taken (red before: ignored, « 05.500Z » < « 05Z » as strings)',
+         what=f'shown before: FL{lvl}')
+    c.js(_D413_PUT, [PATH, '2026-12-12T10:00:05.200Z', 17000])
+    c.wait(1500)
+    c.eq([c.js("() => window.__mp.S.route.updated"), c.js("() => window.__mp.S.route.levelFt")], ['2026-12-12T10:00:05.500Z', 23000],
+         'a write dated before the one shown (« 05.200Z ») stays ignored', what='after an older write')
+    c.check_errors()
+

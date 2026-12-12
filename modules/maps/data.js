@@ -584,6 +584,15 @@ export async function applyFlight(live = false) {
   buildProfile();
   syncView();
 }
+/** Vrai si la date a (updated_at d'un vol écrit) est après b (celle du vol montré), comparées comme des instants : en chaînes,
+ *  « …T10:00:05.500Z » passait avant « …T10:00:05Z » (le point avant le Z), et un vol daté à la seconde cachait toute écriture
+ *  de la même seconde, le profil de Carburant compris (SOG-0927, D413). Comparées en chaînes quand l'une n'est pas une date
+ *  (la clé « mission|… » d'une carte de mission), comme avant. */
+const laterStamp = (a, b) => {
+  const x = Date.parse(a || ''),
+    y = Date.parse(b || '');
+  return Number.isFinite(x) && Number.isFinite(y) ? x > y : String(a || '') > String(b || '');
+};
 /** Vue vivante : le vol écrit ailleurs (Carburant à côté, le cadre, un geste de la carte qui revient) est relu 300 ms après la
  *  dernière écriture, s'il est plus récent que la version montrée ; seule la progression a changé : rien n'est relu. */
 export function watchFlight() {
@@ -602,7 +611,7 @@ export function watchFlight() {
       // le vol vient de nommer une mission (« Préparer ce vol » avec la Carte à côté) : la fenêtre n'attend pas un remontage (SOG-0312) ; pas attendu, la lecture est longue
       if (S && !S.missionAside && !S.missionId && typeof f?.mission === 'string' && f.mission.trim() && f.mission.trim() !== S
         .missionWanted) gainMission();
-      if (!S || !((f?.updated_at || '') > (S.route.updated || ''))) return;
+      if (!S || !laterStamp(f?.updated_at, S.route.updated)) return;
       performance.mark('maps:live');
       if (sameRoute(f, S.route.raw || S.route.flight)) {
         S.route.raw = f;

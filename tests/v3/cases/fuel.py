@@ -16351,7 +16351,7 @@ _F435_AERO = {'aerodromes': [{'icao': 'KJFK', 'name': 'JOHN F KENNEDY INTL', 'la
 
 # the cut of the Map (S.prof, modules/maps/state.js) beside the quote it draws (the flight the Map holds: profile.tocNm, profile.todNm),
 # in NM from the departure
-_F435_READ = """async () => { const S = (await import('/modules/maps/state.js')).S, pr = S?.prof, NM = 1852, p = S?.route?.flight?.profile;
+_F435_READ = """() => { const S = window.__mp?.S, pr = S?.prof, NM = 1852, p = S?.route?.flight?.profile;
   if (!pr?.plan || !p) return null;
   const total = pr.total / NM, steps = (pr.plan.steps || []).map(m => ({ nm: Math.round(m.s / NM), ft: Math.round(m.alt) }));
   return { total: Math.round(total), toc: pr.plan.toc ? Math.round(pr.plan.toc.s / NM) : null, tod: pr.plan.tod ? Math.round(pr.plan.tod.s / NM) : null,
@@ -16361,7 +16361,7 @@ _F435_READ = """async () => { const S = (await import('/modules/maps/state.js'))
     trans: (pr.plan.steps || []).map(m => ({ kind: m.kind, nm: m.s / NM, ft: Math.round(m.alt) })),
     todAt: pr.plan.tod ? [pr.plan.tod.s / NM, Math.round(pr.plan.tod.alt)] : null, totalNm: total, path: p.path || [] } }"""
 # the same, true once the cut stands on the quote (both written by then)
-_F435_SAME = """async () => { const r = await (""" + _F435_READ + """)(); return !!r && r.toc !== null && r.tod !== null
+_F435_SAME = """() => { const r = (""" + _F435_READ + """)(); return !!r && r.toc !== null && r.tod !== null
   && Math.abs(r.toc - r.tocNm) <= 1 && Math.abs(r.tod - (r.total - r.todNm)) <= 1 }"""
 
 
@@ -16374,7 +16374,11 @@ def f435(c):
     c.page.set_viewport_size({'width': 1280, 'height': 900})
     c.open('fuel', docs=_f435_docs(), aero_extra=_F435_AERO)
     wait_quote(c)
-    c.until("""async () => { const S = (await import('/modules/maps/state.js')).S; return !!(S?.prof?.plan && S?.route?.flight?.profile) }""",
+    # the state of the Map imported once: the waits are synchronous predicates (an async one returns a promise, which
+    # wait_for_function takes as true at once: the case read the cut before it was drawn, 4 reds in 5 on origin/v3 ab2352834)
+    # the import is started by the predicate itself, again if the page lost it (a reload after it)
+    c.until("""() => { if (!window.__mp && !window.__mpAsked) window.__mpAsked = import('/modules/maps/state.js').then(m => { window.__mp = m },
+      () => { window.__mpAsked = null }); return !!(window.__mp?.S?.prof?.plan && window.__mp.S.route?.flight?.profile) }""",
             timeout=20000, what='the cut of the Map beside Fuel, and the profile of the flight it holds')
     try:
         c.until(_F435_SAME, timeout=20000, what='the cut of the Map on the quote')
