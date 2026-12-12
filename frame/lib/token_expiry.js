@@ -19,16 +19,45 @@ export const TX = {
   inDays: ['dans {n} jours', 'in {n} days', 'in {n} Tagen', 'en {n} días'],
   inDay: ['dans 1 jour', 'in 1 day', 'in 1 Tag', 'en 1 día'],
   expiredOn: ['a expiré le {d}', 'expired on {d}', 'ist am {d} abgelaufen', 'caducó el {d}'],
-  ownSoon: ['Votre jeton expire le {d} ({w}) : demandez-en un nouveau à l’administrateur avant cette date.',
-    'Your token expires on {d} ({w}): ask the administrator for a new one before then.',
-    'Ihr Token läuft am {d} ab ({w}): Bitten Sie den Administrator vorher um einen neuen.',
-    'Su token caduca el {d} ({w}): pida uno nuevo al administrador antes de esa fecha.'
+  // SOG-0926 : la phrase dépend de la NATURE du jeton (whoami : un jeton de projet, que l'administrateur de la compagnie remplace ; un jeton personnel, que son titulaire renouvelle chez
+  // le fournisseur) ; nature inconnue (jamais lue, ou GitHub) : les deux voies. {p} : le fournisseur (GitHub, GitLab). La date est écrite comme sur la carte : « le 17 décembre (dans 5 jours) ».
+  ownSoon: [
+    'Votre jeton expire le {d} ({w}) : demandez-en un nouveau à l’administrateur de la compagnie, ou renouvelez-le chez {p}, avant cette date.',
+    'Your token expires on {d} ({w}): ask the airline administrator for a new one, or renew it at {p}, before then.',
+    'Ihr Token läuft am {d} ab ({w}): Bitten Sie den Administrator der Fluggesellschaft vorher um einen neuen oder erneuern Sie es bei {p}.',
+    'Su token caduca el {d} ({w}): pida uno nuevo al administrador de la compañía, o renuévelo en {p}, antes de esa fecha.'
   ],
-  ownExpired: ['Votre jeton a expiré le {d} : demandez-en un nouveau à l’administrateur.',
-    'Your token expired on {d}: ask the administrator for a new one.',
-    'Ihr Token ist am {d} abgelaufen: Bitten Sie den Administrator um einen neuen.',
-    'Su token caducó el {d}: pida uno nuevo al administrador.'
+  ownSoonProject: ['Votre jeton expire le {d} ({w}) : demandez-en un nouveau à l’administrateur de la compagnie avant cette date.',
+    'Your token expires on {d} ({w}): ask the airline administrator for a new one before then.',
+    'Ihr Token läuft am {d} ab ({w}): Bitten Sie den Administrator der Fluggesellschaft vorher um einen neuen.',
+    'Su token caduca el {d} ({w}): pida uno nuevo al administrador de la compañía antes de esa fecha.'
   ],
+  ownSoonPersonal: ['Votre jeton expire le {d} ({w}) : renouvelez-le chez {p} avant cette date.',
+    'Your token expires on {d} ({w}): renew it at {p} before then.',
+    'Ihr Token läuft am {d} ab ({w}): Erneuern Sie es vorher bei {p}.',
+    'Su token caduca el {d} ({w}): renuévelo en {p} antes de esa fecha.'
+  ],
+  ownExpired: ['Votre jeton a expiré le {d} : demandez-en un nouveau à l’administrateur de la compagnie, ou renouvelez-le chez {p}.',
+    'Your token expired on {d}: ask the airline administrator for a new one, or renew it at {p}.',
+    'Ihr Token ist am {d} abgelaufen: Bitten Sie den Administrator der Fluggesellschaft um einen neuen oder erneuern Sie es bei {p}.',
+    'Su token caducó el {d}: pida uno nuevo al administrador de la compañía, o renuévelo en {p}.'
+  ],
+  ownExpiredProject: ['Votre jeton a expiré le {d} : demandez-en un nouveau à l’administrateur de la compagnie.',
+    'Your token expired on {d}: ask the airline administrator for a new one.',
+    'Ihr Token ist am {d} abgelaufen: Bitten Sie den Administrator der Fluggesellschaft um einen neuen.',
+    'Su token caducó el {d}: pida uno nuevo al administrador de la compañía.'
+  ],
+  ownExpiredPersonal: ['Votre jeton a expiré le {d} : renouvelez-le chez {p}.',
+    'Your token expired on {d}: renew it at {p}.',
+    'Ihr Token ist am {d} abgelaufen: Erneuern Sie es bei {p}.',
+    'Su token caducó el {d}: renuévelo en {p}.'
+  ],
+  // la ligne du jeton de la carte « Où vivent vos données » (même forme de date que les alertes)
+  cardSaved: ['Jeton enregistré', 'Token saved', 'Token gespeichert', 'Token guardado'],
+  cardExpires: ['expire le {d} ({w})', 'expires on {d} ({w})', 'läuft am {d} ab ({w})', 'caduca el {d} ({w})'],
+  cardSince: ['depuis le {d}', 'since {d}', 'seit {d}', 'desde el {d}'],
+  cardUnknown: ['date d’expiration inconnue', 'expiry date unknown', 'Ablaufdatum unbekannt', 'fecha de caducidad desconocida'],
+  cardNever: ['n’expire pas', 'does not expire', 'läuft nicht ab', 'no caduca'],
   shortSoon: ['le jeton expire dans {n} jours', 'the token expires in {n} days', 'das Token läuft in {n} Tagen ab',
     'el token caduca en {n} días'
   ],
@@ -54,6 +83,14 @@ export const TX = {
     '{n} tokens de piloto han caducado'
   ]
 };
+
+/** La nature du jeton gardée : 'project' (jeton de projet ou de groupe, que l'administrateur remplace), 'personal' (jeton personnel, renouvelé par son titulaire chez le fournisseur) ou '' (inconnue). */
+const kindOf = v => v === 'project' || v === 'personal' ? v : '';
+/** Les deux phrases d'alerte de SON jeton (bientôt, expiré) selon sa nature ; `p` : le nom du fournisseur. */
+export function ownText(level, kind, t, vars) {
+  const k = kindOf(kind) === 'project' ? 'Project' : kindOf(kind) === 'personal' ? 'Personal' : '';
+  return t(TX[(level === 'expired' ? 'ownExpired' : 'ownSoon') + k], vars);
+}
 
 /** La date AAAA-MM-JJ d'une valeur lue (GitLab : « 2026-12-01 », parfois un horodatage), ou '' si elle n'a pas cette forme ou n'existe pas. */
 export function dayOf(v) {
@@ -110,6 +147,7 @@ export function readCache(s) {
       expiresAt: dayOf(own.expiresAt),
       at: own.at,
       toldOn: dayOf(own.toldOn),
+      kind: kindOf(own.kind),
       declared: own.declared === 'date' || own.declared === 'none' ? own.declared :
         '' // saisie par l'utilisateur (GitHub ne rend pas la date) : une date, ou « n'expire pas »
     } : null,
@@ -137,12 +175,13 @@ function write(patch, s) {
 /** Faux si la dernière lecture (ISO) date de moins d'un jour : une relecture par jour au plus. */
 export const due = (at, now = Date.now()) => !(Date.parse(at || '') > now - DAILY_MS);
 /** Garde la date d'expiration de SON jeton (rendue par whoami() ; '' ou null : le jeton n'expire pas ou la date ne se lit pas). */
-export function recordOwn(expiresAt, now = Date.now(), s) {
+export function recordOwn(expiresAt, now = Date.now(), s, kind = '') {
   write({
     own: {
       expiresAt: dayOf(expiresAt),
       at: new Date(now).toISOString(),
-      toldOn: readCache(s).own?.toldOn || ''
+      toldOn: readCache(s).own?.toldOn || '',
+      kind: kindOf(kind)
     }
   }, s);
 }
@@ -213,7 +252,7 @@ export function recordPilots(v, now = Date.now(), s) {
 }
 /** Les lignes de la puce d'état du cadre d'après le contenu gardé : [{ k, level, go, text(t) }] où `t(row, vars)` est le traducteur de
  *  l'appelant ; son jeton d'abord, puis les jetons des pilotes. `pilots` : faux sur un appareil qui n'est pas le poste (rien à dire). */
-export function lines(cache, now = Date.now(), pilots = true, github = false) {
+export function lines(cache, now = Date.now(), pilots = true, github = false, provider = 'GitLab') {
   const out = [],
     own = stateOf(cache?.own?.expiresAt, now);
   if (own && own.level !== 'ok') out.push({
@@ -223,12 +262,12 @@ export function lines(cache, now = Date.now(), pilots = true, github = false) {
     short: t => own.level === 'expired' ? t(TX.shortExpired) : own.days <= 1 ? t(TX.shortTomorrow) : t(TX.shortSoon, {
       n: own.days
     }),
-    text: t => own.level === 'expired' ? t(TX.ownExpired, {
-      d: FrameDayText(own.date, t)
-    }) + (cache.own.declared === 'date' ? t(TX.declared) : '') : t(TX.ownSoon, {
-      d: FrameDayText(own.date, t),
-      w: t(...whenRow(own))
-    }) + (cache.own.declared === 'date' ? t(TX.declared) : '')
+    text: t => ownText(own.level === 'expired' ? 'expired' : 'soon', provider === 'GitHub' ? 'personal' : cache.own.kind,
+      t, { // un jeton GitHub est toujours celui d'une personne
+        d: FrameDayText.long(own.date, t, now),
+        w: t(...whenRow(own)),
+        p: provider
+      }) + (cache.own.declared === 'date' ? t(TX.declared) : '')
   });
   // GitHub : pas de date lue, aucune déclarée ni « n'expire pas » : UNE ligne calme (niveau « info », pas d'attention) qui mène à la carte Accès
   if (github && !cache?.own?.declared) out.push({

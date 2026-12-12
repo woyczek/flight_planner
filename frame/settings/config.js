@@ -183,22 +183,22 @@
       `Pas encore de compte GitHub ? Créez-le sur https://github.com/signup (vérifiez l'adresse mail, choisissez un nom d'utilisateur simple), donnez ce nom à l'administrateur, qui vous invite sur {repo}, puis acceptez l'invitation reçue par mail (https://github.com/{repo}/invitations).
 1. Connectez-vous à GitHub avec le compte invité sur {repo}, puis ouvrez https://github.com/settings/tokens/new?scopes=repo&description=SOG%20Pilote (un jeton « classique », déjà prérempli).
 2. « Note » : SOG Pilote ; « Expiration » : « Custom », dans un an ; « Select scopes » : « repo » seulement (déjà cochée).
-3. « Generate token », copiez-le tout de suite (il ne se revoit plus) et collez-le ici dans « Jeton personnel ». Ne l'envoyez jamais dans un message.
+3. « Generate token », copiez-le tout de suite (il ne se revoit plus) et collez-le ici dans « Jeton ». Ne l'envoyez jamais dans un message.
 {repo} appartient à un utilisateur : GitHub n'y permet pas de jeton à grain fin limité à ce dépôt. Ce jeton classique ouvre tous les dépôts de votre compte : si ce compte en a d'autres, créez plutôt un compte GitHub dédié au vol.`,
       `No GitHub account yet? Create one at https://github.com/signup (verify the email address, choose a simple username), give that name to the administrator, who invites you to {repo}, then accept the invitation received by email (https://github.com/{repo}/invitations).
 1. Sign in to GitHub with the account invited to {repo}, then open https://github.com/settings/tokens/new?scopes=repo&description=SOG%20Pilote (a “classic” token, already prefilled).
 2. “Note”: SOG Pilot; “Expiration”: “Custom”, in one year; “Select scopes”: “repo” only (already ticked).
-3. “Generate token”, copy it at once (it is never shown again) and paste it here in “Personal token”. Never send it in a message.
+3. “Generate token”, copy it at once (it is never shown again) and paste it here in “Token”. Never send it in a message.
 {repo} belongs to a user: GitHub does not allow a fine-grained token limited to it. This classic token opens all the repositories of your account: if that account has others, create a GitHub account dedicated to flying instead.`,
       `Noch kein GitHub-Konto? Erstellen Sie eines auf https://github.com/signup (E-Mail-Adresse bestätigen, einfachen Benutzernamen wählen), geben Sie diesen Namen dem Administrator, der Sie zu {repo} einlädt, und nehmen Sie dann die per E-Mail erhaltene Einladung an (https://github.com/{repo}/invitations).
 1. Melden Sie sich bei GitHub mit dem zu {repo} eingeladenen Konto an und öffnen Sie https://github.com/settings/tokens/new?scopes=repo&description=SOG%20Pilote (ein „klassisches“ Token, bereits vorausgefüllt).
 2. „Note“: SOG Pilot; „Expiration“: „Custom“, in einem Jahr; „Select scopes“: nur „repo“ (bereits angekreuzt).
-3. „Generate token“, kopieren Sie es sofort (es wird nie wieder angezeigt) und fügen Sie es hier unter „Persönliches Token“ ein. Senden Sie es nie in einer Nachricht.
+3. „Generate token“, kopieren Sie es sofort (es wird nie wieder angezeigt) und fügen Sie es hier unter „Token“ ein. Senden Sie es nie in einer Nachricht.
 {repo} gehört einem Benutzer: GitHub erlaubt dafür kein feingranulares, auf dieses Repository beschränktes Token. Dieses klassische Token öffnet alle Repositorys Ihres Kontos: Hat dieses Konto weitere, erstellen Sie besser ein eigenes GitHub-Konto nur für das Fliegen.`,
       `¿Aún sin cuenta de GitHub? Créela en https://github.com/signup (verifique la dirección de correo, elija un nombre de usuario sencillo), dé ese nombre al administrador, que le invita a {repo}, y luego acepte la invitación recibida por correo (https://github.com/{repo}/invitations).
 1. Inicie sesión en GitHub con la cuenta invitada a {repo} y abra https://github.com/settings/tokens/new?scopes=repo&description=SOG%20Pilote (un token «clásico», ya rellenado).
 2. «Note»: SOG Pilot; «Expiration»: «Custom», dentro de un año; «Select scopes»: solo «repo» (ya marcada).
-3. «Generate token», cópielo enseguida (no vuelve a mostrarse) y péguelo aquí en «Token personal». No lo envíe nunca en un mensaje.
+3. «Generate token», cópielo enseguida (no vuelve a mostrarse) y péguelo aquí en «Token». No lo envíe nunca en un mensaje.
 {repo} pertenece a un usuario: GitHub no permite un token de grano fino limitado a él. Este token clásico abre todos los repositorios de su cuenta: si esa cuenta tiene otros, cree mejor una cuenta de GitHub dedicada al vuelo.`
     ],
     githubOrg: [
@@ -206,25 +206,25 @@
 1. Connectez-vous à GitHub avec le compte qui a accès à {repo}, puis ouvrez https://github.com/settings/personal-access-tokens/new
 2. « Token name » : SOG Pilote ; « Expiration » : « Custom », dans un an ; « Resource owner » : {owner} (l'organisation) ; « Repository access » : « Only select repositories », puis {repo}.
 3. « Permissions » › « Repository permissions » › « Contents » : « Read and write » (« Metadata » en lecture vient seul).
-4. « Generate token », copiez-le et collez-le ici dans « Jeton personnel ». Ne l'envoyez jamais dans un message ; à son expiration, créez-en un autre de la même façon.
+4. « Generate token », copiez-le et collez-le ici dans « Jeton ». Ne l'envoyez jamais dans un message ; à son expiration, créez-en un autre de la même façon.
 L'organisation {owner} doit accepter les jetons à grain fin (réglages de l'organisation › Personal access tokens).`,
       `No GitHub account yet? Create one at https://github.com/signup (verify the email address, choose a simple username), give that name to the administrator, who invites you to {repo}, then accept the invitation received by email (https://github.com/{repo}/invitations).
 1. Sign in to GitHub with the account that has access to {repo}, then open https://github.com/settings/personal-access-tokens/new
 2. “Token name”: SOG Pilot; “Expiration”: “Custom”, in one year; “Resource owner”: {owner} (the organisation); “Repository access”: “Only select repositories”, then {repo}.
 3. “Permissions” › “Repository permissions” › “Contents”: “Read and write” (“Metadata” read-only comes with it).
-4. “Generate token”, copy it and paste it here in “Personal token”. Never send it in a message; when it expires, create a new one the same way.
+4. “Generate token”, copy it and paste it here in “Token”. Never send it in a message; when it expires, create a new one the same way.
 The organisation {owner} must allow fine-grained tokens (organisation settings › Personal access tokens).`,
       `Noch kein GitHub-Konto? Erstellen Sie eines auf https://github.com/signup (E-Mail-Adresse bestätigen, einfachen Benutzernamen wählen), geben Sie diesen Namen dem Administrator, der Sie zu {repo} einlädt, und nehmen Sie dann die per E-Mail erhaltene Einladung an (https://github.com/{repo}/invitations).
 1. Melden Sie sich bei GitHub mit dem Konto an, das Zugriff auf {repo} hat, und öffnen Sie https://github.com/settings/personal-access-tokens/new
 2. „Token name“: SOG Pilot; „Expiration“: „Custom“, in einem Jahr; „Resource owner“: {owner} (die Organisation); „Repository access“: „Only select repositories“, dann {repo}.
 3. „Permissions“ › „Repository permissions“ › „Contents“: „Read and write“ („Metadata“ lesend kommt von selbst).
-4. „Generate token“, kopieren Sie es und fügen Sie es hier unter „Persönliches Token“ ein. Senden Sie es nie in einer Nachricht; wenn es abläuft, erstellen Sie auf dieselbe Weise ein neues.
+4. „Generate token“, kopieren Sie es und fügen Sie es hier unter „Token“ ein. Senden Sie es nie in einer Nachricht; wenn es abläuft, erstellen Sie auf dieselbe Weise ein neues.
 Die Organisation {owner} muss feingranulare Tokens erlauben (Einstellungen der Organisation › Personal access tokens).`,
       `¿Aún sin cuenta de GitHub? Créela en https://github.com/signup (verifique la dirección de correo, elija un nombre de usuario sencillo), dé ese nombre al administrador, que le invita a {repo}, y luego acepte la invitación recibida por correo (https://github.com/{repo}/invitations).
 1. Inicie sesión en GitHub con la cuenta que tiene acceso a {repo} y abra https://github.com/settings/personal-access-tokens/new
 2. «Token name»: SOG Pilot; «Expiration»: «Custom», dentro de un año; «Resource owner»: {owner} (la organización); «Repository access»: «Only select repositories», luego {repo}.
 3. «Permissions» › «Repository permissions» › «Contents»: «Read and write» («Metadata» de lectura viene solo).
-4. «Generate token», cópielo y péguelo aquí en «Token personal». No lo envíe nunca en un mensaje; cuando caduque, cree otro de la misma forma.
+4. «Generate token», cópielo y péguelo aquí en «Token». No lo envíe nunca en un mensaje; cuando caduque, cree otro de la misma forma.
 La organización {owner} debe aceptar los tokens de grano fino (ajustes de la organización › Personal access tokens).`
     ],
     gitlab: [

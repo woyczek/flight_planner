@@ -2764,7 +2764,7 @@
       sub: t(T.info.transport, {
         x: t(T.info.tr[s.transport] || T.info.tr.local) + repoName(s)
       }),
-      go: s.conflicts ? '#conflicts' : s.lastError === 'invalid repository address' ? 'card:access' : 'card:sync,usages',
+      go: s.conflicts ? '#conflicts' : s.lastError === 'invalid repository address' ? 'card:access' : 'card:sync,access',
       attn: ATTENTION.has(syncState(s)[0])
     });
     // la limite dure (SOG-0360) : une ligne de plus, une piste, qui mène à la carte où l'on règle le jeton
@@ -2803,7 +2803,7 @@
       k: 'offline',
       text: t(T.info.offline),
       attn: true,
-      go: 'card:sync,usages' // hors ligne : la carte Synchronisation dit ce qui attend sur l'appareil
+      go: 'card:sync,access' // hors ligne : la carte Synchronisation dit ce qui attend sur l'appareil
     });
     // réservée au téléphone (l'en-tête d'un écran garde sa pastille de position) : cachée au-dessus de 760 px
     if (live.active) items.push({
@@ -3156,7 +3156,7 @@
     }
   }
   /** Suite d'un toucher sur une ligne du bloc d'état : une adresse (un choix de menu : pas de « ← »), une carte des Réglages
-   *  (`card:sync,usages` : la première visible, amenée sous l'en-tête, son premier champ pris), la bascule de la position
+   *  (`card:sync,access` : la première visible, amenée sous l'en-tête, son premier champ pris), la bascule de la position
    *  réelle, ou un CR à écrire : le vol est remis à report par pilot/handoff.json (le format de flightlog : { to, from,
    *  source, at, fresh, family, values }), puis #report?from=flightlog ; un enregistrement sans « handoff » (schéma 1)
    *  renvoie à Mes vols. */
@@ -3678,7 +3678,7 @@
       // SOG-0277 : un 401 de GitLab dit « expiré » seulement quand la date connue de SON jeton est passée (GitLab répond 401 de la même façon à un
       // jeton expiré, révoqué ou inconnu : sans date connue, la phrase reste « refusé ou expiré »)
       const gone = who === 'GitLab' && code === '401' && TOKEN_EXP ? TOKEN_EXP.stateOf(TOKEN_EXP.readCache().own?.expiresAt) : null;
-      if (gone?.level === 'expired') return `${t(TOKEN_EXP.TX.ownExpired, { d: FrameDayText(gone.date, t) })} (${who} ${code})`;
+      if (gone?.level === 'expired') return `${TOKEN_EXP.ownText('expired', TOKEN_EXP.readCache().own?.kind, t, { d: FrameDayText.long(gone.date, t), p: who })} (${who} ${code})`;
       if (phrase) return `${t(phrase)} (${who} ${code})`;
     }
     return k ? t(T.sync.errs[k]) : t(T.sync.errs.other, {
@@ -3698,7 +3698,8 @@
     signaler: ['help/signaler.js?v=0'],
     conflicts: ['lib/conflicts_screen.js?v=0'],
     settings: ['settings/admin_links.js?v=0', 'settings/config.js?v=0', 'settings/join.js?v=0', 'lib/qr.js?v=0',
-      'settings/kit.js?v=0', 'settings/launcher.js?v=0', 'settings/sync_summary.js?v=0', 'settings/access.js?v=0',
+      'settings/kit.js?v=0', 'settings/launcher.js?v=0', 'settings/sync_summary.js?v=0', 'settings/where.js?v=0',
+      'settings/access.js?v=0',
       'settings/diagnostic.js?v=0', 'settings/space.js?v=0', 'settings/jobs.js?v=0',
       'settings/admin.js?v=0', 'settings/groups.js?v=0', 'settings/cards.js?v=0', 'settings/actions.js?v=0',
       'settings/settings.js?v=0'
@@ -5033,7 +5034,7 @@
     // GitHub (un jeton enregistré, niveau 2 et plus) : la date n'est pas lue, la ligne calme « indiquez-la dans Accès » en tient lieu tant qu'aucune date ni « n'expire pas » n'est déclarée (SOG-0277)
     const g = FD.github.config?.(),
       github = level >= 2 && !!g?.token && g.provider !== 'gitlab';
-    return TOKEN_EXP.lines(TOKEN_EXP.readCache(), Date.now(), poste, github).map(l => ({
+    return TOKEN_EXP.lines(TOKEN_EXP.readCache(), Date.now(), poste, github, g?.provider === 'gitlab' ? 'GitLab' : 'GitHub').map(l => ({
       k: l.k,
       text: l.text(t),
       short: l.short ? l.short(t) :
@@ -5053,7 +5054,9 @@
       cache = TE.readCache(),
       cfg = FD.github.config?.();
     if (cfg?.provider === 'gitlab' && TE.due(cache.own?.at, now)) try {
-      TE.recordOwn((await FD.gitlab(cfg).whoami()).expiresAt, now);
+      const who = await FD.gitlab(cfg).whoami();
+      TE.recordOwn(who.expiresAt, now, undefined, who.bot === true ? 'project' :
+        'personal'); // la nature du jeton dit la phrase de l'alerte (SOG-0926)
     } catch {
       /* hors ligne ou jeton refusé : la dernière date connue reste */
     }
@@ -5065,7 +5068,8 @@
     }
     paintStatus();
     FD.status().then(paintLimit).catch(() => {}); // la bande dit un jeton expiré (SOG-0362)
-    const own = TE.lines(TE.readCache(), Date.now(), false).find(l => l.k === 'token-own');
+    const own = TE.lines(TE.readCache(), Date.now(), false, false, cfg?.provider === 'gitlab' ? 'GitLab' : 'GitHub').find(l => l.k ===
+      'token-own');
     if (own && TE.readCache().own?.toldOn !== new Date().toISOString().slice(0, 10)) {
       notify(own.text(t), own.level === 'soon' ? 'info' : own.level === 'urgent' ? 'warn' : 'err'); // rouge expiré (SOG-0362)
       TE.recordTold();

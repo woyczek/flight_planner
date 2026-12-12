@@ -37,6 +37,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'lib/csv.js',
     'settings/kit.js',
     'settings/launcher.js',
+    'settings/where.js',
     'settings/access.js', 'settings/diagnostic.js', 'settings/space.js', 'settings/jobs.js', 'lib/jobs_view.js', 'settings/admin.js',
     'settings/groups.js', 'settings/cards.js',
     'settings/actions.js',

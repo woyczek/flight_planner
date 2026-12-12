@@ -45,14 +45,14 @@
   // apparence) et la compagnie de l'appareil ; PARFOIS, repliés — Données, Synchronisation, Appareil ; EN PAGE — Administration (une ligne qui ouvre sa page) ; UNE SEULE FOIS, replié tout en bas —
   // Mise en route (identité, accès, créer ou rejoindre une compagnie) ; À propos en dernier. Une carte d'aucun groupe (le bloc d'état, les cartes de circonstance) reste en tête, à plat.
   const GROUPS = [
-    ['data', ['usages', 'offline', 'lnmperf']],
+    ['data', ['access', 'offline', 'lnmperf']],
     ['sync', ['sync']],
     ['device', ['backup', 'wx', 'lan', 'jobs', 'reset']]
   ];
-  const START = ['identity', 'ivao', 'access', 'onboard']; // « Mise en route »
+  const START = ['identity', 'ivao', 'onboard']; // « Mise en route »
   const FLAT = ['display', 'company']; // toujours visibles, après le bloc d'état
   // l'ordre à plat du niveau Découverte (sept cartes au plus, SPEC § 1) : celui du chemin, inchangé
-  const ORDER1 = ['identity', 'ivao', 'access', 'sync', 'usages', 'offline', 'lnmperf', 'backup', 'wx', 'lan', 'display', 'admin',
+  const ORDER1 = ['identity', 'ivao', 'access', 'sync', 'offline', 'lnmperf', 'backup', 'wx', 'lan', 'display', 'admin',
     'ivaoapp', 'about'
   ];
   const OPEN = new Set(); // groupes ouverts à la main, gardés d'un dessin à l'autre (le temps de la page)
@@ -158,7 +158,7 @@
       if (hint) {
         if (hint.dataset.hint === undefined) hint.dataset.hint = hint.textContent;
         const first = mine[0],
-          why = on ? `${clip(first.card.querySelector(':scope > h2')?.textContent)} : ${clip(first.text)}${mine.length > 1 ? ` (+${mine.length - 1})` : ''}` : '';
+          why = on ? `${clip(first.card.querySelector(':scope > h2')?.textContent)} : ${clip(first.text)}${mine.length > 1 ? ` + ${mine.slice(1).map(r => clip(r.card.querySelector(':scope > h2')?.textContent)).join(', ')}` : ''}` : '';
         if (hint.textContent !== (why || hint.dataset.hint)) hint.textContent = why || hint.dataset.hint;
         why ? hint.dataset.reason = '' : delete hint.dataset.reason;
       }

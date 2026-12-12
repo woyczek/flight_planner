@@ -1461,6 +1461,18 @@ p.f-back {
   min-height: var(--sog-touch);
   padding: 0
 }
+/* SOG-0926 : une porte (« Modifier le dépôt », « Ajouter l'accès à un dépôt ») : un bouton écrit comme un lien, à la hauteur d'un doigt */
+.f-door {
+  min-height: var(--sog-touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sog-accent);
+  text-decoration: underline;
+  font: inherit;
+  text-align: left;
+  cursor: pointer
+}
 .f-pl-panel {
   padding: 0 0 8px
 }
@@ -2011,6 +2023,26 @@ html.f-land .f-notes-more {
   color: var(--sog-warn)
 }
 /* un jeton qui expire demain ou a expiré : ROUGE (SOG-0362), la pastille de la ligne, celle du pli, celle de la carte et celle du ⚙ */
+.f-err {
+  color: var(--sog-err)
+}
+/* la ligne « Dépôt des données » de la carte d'un poste avec lanceur (SOG-0926) : une ligne, coupée par « … », au large ; à 390 l'adresse passe à la ligne (deux lignes réservées, pour que rien ne bouge quand elle arrive) */
+.f-git-line {
+  height: 1.6em;
+  line-height: 1.6em;
+  margin: 0 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+@media (max-width:600px) {
+  .f-git-line {
+    height: auto;
+    min-height: 3.2em;
+    white-space: normal;
+    overflow-wrap: anywhere
+  }
+}
 .f-status-dot[data-level="urgent"],
 .f-status-dot[data-level="expired"] {
   color: var(--sog-err)

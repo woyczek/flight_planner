@@ -53,7 +53,7 @@
     return `<div class="f-card" data-card="identity"><h2>${esc(t(T.identity))}</h2><p class="f-muted">${esc(t(T.identityHint))}</p>
       ${fld('trigram', T.trigram, id.trigram, { cap: true, ph: 'ABC' })}${fld('ivao', T.ivaoVid, id.ivao, { mode: 'numeric' })}${fld('vatsim', T.vatsim, id.vatsim, { mode: 'numeric' })}${fld('simbrief', T.simbrief, id.simbrief)}
       ${us.users && !id.trigram ? `<p class="f-warn">${esc(t(T.needTrigram))}</p>` : ''}<p class="f-msg" data-msg></p>
-      <div class="f-row"><button type="button" class="primary" data-act="identity">${esc(t(T.save))}</button></div></div>`;
+      <div class="f-row"><button type="button" class="primary" data-act="identity">${esc(t(T.save))}</button></div>${joinEntry(env)}</div>`;
   };
   /** Carte Affichage (SOG-0320, la maquette validée) : UNE carte de pastilles — le niveau d'usage (trois pastilles, la phrase du seul niveau choisi dessous : le menu suit aussitôt), l'apparence (les noms des designs de cet appareil), le ton (automatique,
    *  jour, nuit) — et, derrière un pli fermé, les aperçus des designs. Le cadre applique et garde le choix (ctx.saveDesign) : rien n'est écrit ici ; sans jeu de design sur cet appareil, la carte n'a que le niveau. */
@@ -91,25 +91,6 @@
           <span class="f-design-name">${esc(t(d.label))}${d.textured ? ` <span class="f-muted">· ${esc(t(T.textured))}</span>` : ''}</span></button>`).join('')}</div></details>`;
     }
     return `<div class="f-card" data-card="display"><h2>${esc(t(T.groups.display))}</h2>${levelBlock}${langBlock}${design}</div>`;
-  };
-  /** Carte Usages : les échanges cochés (« Seul sur cet appareil » est l'état sans échange) et la phrase qui les résume. */
-  const usages = env => {
-    const {
-      t,
-      us,
-      L,
-      remote,
-      exchange,
-      gh
-    } = env;
-    const how = !exchange ? t(L?.data ? T.aloneLauncher : T.alone) : L?.data ? t(T.viaLauncher, {
-      g: t(!L.dataGit ? T.viaLauncherNoGit : remote && !remote.url ? T.viaLauncherNoRemote : T.viaLauncherGit)
-    }) : gh ? t(T.viaGithub, {
-      r: gh.repo
-    }) : t(T.viaNone);
-    const chk = (k, row, dis) => `<label class="f-check"><input type="checkbox" data-u="${k}" ${us[k] ? 'checked' : ''} ${dis ? 'disabled' : ''}>${esc(t(row))}</label>`;
-    return `<div class="f-card" data-card="usages"><h2>${esc(t(T.usages))}</h2><p><b>${esc(how)}</b></p><p class="f-muted">${esc(t(T.usagesHint))}</p>
-      ${chk('devices', T.devices)}${chk('users', T.users)}${chk('backend', T.backend, true)}${us.users && L?.data && !remote?.url ? `<p class="f-warn">${esc(t(T.needRemote))}</p>` : ''}</div>`;
   };
   /** Carte « Repartir de zéro sur cet appareil » (SOG-0324) : UN geste qui ne vide que les copies relisibles du dépôt ; les chiffres et la confirmation viennent au clic (actions.js). Vide sans le magasin du cadre. */
   const reset = env => {
@@ -160,7 +141,7 @@
       <div class="f-row"><button type="button" class="primary" data-act="export">${esc(t(T.export))}</button><button type="button" data-act="import">${esc(t(T.import))}</button>${lvl > 1 ? `<button type="button" data-act="replace">${esc(t(T.replace))}</button>` : ''}<input type="file" accept="application/json,.json" data-file hidden></div>${archivesList(env)}</div>`;
     return '';
   };
-  /** L'unique entrée « Rejoindre la compagnie… » de la carte Accès (en tête ; vide si le module des configurations n'est pas chargé) : le lien, le code QR ou le fichier reçu s'y traitent, sur l'écran de l'assistant. */
+  /** L'unique entrée « Rejoindre la compagnie… » (SOG-0926 : sous « Mise en route », en bas de la carte Identité, et nulle part ailleurs ; vide si le module des configurations n'est pas chargé) : le lien, le code QR ou le fichier reçu s'y traitent, sur l'écran de l'assistant. */
   const joinEntry = env => {
     const {
       t
@@ -295,7 +276,6 @@
     v2Import,
     identity,
     display,
-    usages,
     reset,
     backup,
     dayOf,

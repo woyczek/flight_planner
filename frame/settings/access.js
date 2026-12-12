@@ -31,10 +31,10 @@
     ],
     expiresNever: ['Ce jeton n’expire pas', 'This token does not expire', 'Dieses Token läuft nicht ab', 'Este token no caduca'],
     expiresHint: [
-      'GitHub ne donne pas la date d’expiration à une page : si vous la saisissez, elle est gardée sur cet appareil seulement (jamais dans le dépôt) et vous êtes prévenu 5 jours avant, comme avec GitLab.',
-      'GitHub does not give a page the expiry date: if you enter it, it is kept on this device only (never in the repository) and you are warned 5 days before, as with GitLab.',
-      'GitHub gibt einer Seite das Ablaufdatum nicht: Wenn Sie es eingeben, bleibt es nur auf diesem Gerät (nie im Repository) und Sie werden 5 Tage vorher gewarnt, wie bei GitLab.',
-      'GitHub no da la fecha de caducidad a una página: si la introduce, se guarda solo en este dispositivo (nunca en el repositorio) y se le avisa 5 días antes, como con GitLab.'
+      'GitHub ne donne pas la date d’expiration à une page : si vous la saisissez, elle est gardée sur cet appareil seulement (jamais dans le dépôt) et vous êtes prévenu {n} jours avant, comme avec GitLab.',
+      'GitHub does not give a page the expiry date: if you enter it, it is kept on this device only (never in the repository) and you are warned {n} days before, as with GitLab.',
+      'GitHub gibt einer Seite das Ablaufdatum nicht: Wenn Sie es eingeben, bleibt es nur auf diesem Gerät (nie im Repository) und Sie werden {n} Tage vorher gewarnt, wie bei GitLab.',
+      'GitHub no da la fecha de caducidad a una página: si la introduce, se guarda solo en este dispositivo (nunca en el repositorio) y se le avisa {n} días antes, como con GitLab.'
     ],
     expiresSaved: ['Date d’expiration gardée sur cet appareil.', 'Expiry date kept on this device.',
       'Ablaufdatum auf diesem Gerät gespeichert.', 'Fecha de caducidad guardada en este dispositivo.'
@@ -46,27 +46,19 @@
       'GitLab: pegue la dirección del proyecto y el token de acceso de proyecto que le dio el administrador (rol Developer, alcance api); solo se envía a esa instancia. Guardado solo en este dispositivo, nunca se vuelve a mostrar; no lo pegue en ningún mensaje.'
     ],
     branch: ['Branche', 'Branch', 'Zweig', 'Rama'],
-    token: ['Jeton personnel', 'Personal token', 'Persönliches Token', 'Token personal'],
+    token: ['Jeton', 'Token', 'Token',
+      'Token'
+    ], // pas « personnel » : chez GitLab, c'est souvent le jeton de projet que l'administrateur donne (SOG-0926)
     tokenSet: ['Jeton enregistré sur cet appareil (jamais réaffiché). Pour le remplacer, collez le nouveau ci-dessus.',
       'Token saved on this device (never shown again). To replace it, paste the new one above.',
       'Token auf diesem Gerät gespeichert (nie wieder angezeigt). Zum Ersetzen fügen Sie oben das neue ein.',
       'Token guardado en este dispositivo (nunca se vuelve a mostrar). Para sustituirlo, pegue el nuevo arriba.'
-    ],
-    // le texte COURT du champ quand un jeton est déjà enregistré (placeholder) : la phrase longue (tokenSet) est la ligne dessous (dette de R-S9 : le champ portait la phrase longue)
-    tokenKept: ['jeton enregistré — vide : inchangé', 'token saved — empty: unchanged', 'Token gespeichert — leer: unverändert',
-      'token guardado — vacío: sin cambios'
     ],
     tokenHint: [
       'GitHub : jeton personnel « classique » avec la case « repo » pour le dépôt d’un utilisateur, à grain fin (ce seul dépôt, « Contents » en lecture et écriture) pour celui d’une organisation ; un an au plus. GitLab (gitlab.com, framagit…) : collez l’adresse du projet et le jeton d’accès de projet que l’administrateur vous a donné, il n’est envoyé qu’à cette instance. Gardé sur cet appareil seulement, jamais réaffiché ; ne le collez dans aucun message.',
       'GitHub: a “classic” personal token with the “repo” box for a user’s repository, fine-grained (this repository only, “Contents” read and write) for an organisation’s; one year at most. GitLab (gitlab.com, framagit…): paste the project’s address and the project access token the administrator gave you, it is sent to that instance only. Kept on this device only, never shown again; never paste it in a message.',
       'GitHub: persönliches Token „klassisch“ mit dem Kästchen „repo“ für das Repository eines Benutzers, feingranular (nur dieses Repository, „Contents“ lesen und schreiben) für das einer Organisation; höchstens ein Jahr. GitLab (gitlab.com, framagit…): Adresse des Projekts und das Projektzugangstoken einfügen, das der Administrator Ihnen gegeben hat; es wird nur an diese Instanz gesendet. Nur auf diesem Gerät gespeichert, nie wieder angezeigt; in keine Nachricht einfügen.',
       'GitHub: token personal «clásico» con la casilla «repo» para el repositorio de un usuario, de grano fino (solo este repositorio, «Contents» lectura y escritura) para el de una organización; un año como máximo. GitLab (gitlab.com, framagit…): pegue la dirección del proyecto y el token de acceso de proyecto que le dio el administrador; solo se envía a esa instancia. Guardado solo en este dispositivo, nunca se vuelve a mostrar; no lo pegue en ningún mensaje.'
-    ],
-    accessRead: [
-      'Sans échange coché, l’accès ne sert qu’à lire les bases aéronautiques et des aéronefs publiées dans le dépôt des données : rien n’est envoyé.',
-      'With no exchange ticked, the access only reads the aeronautical and aircraft bases published in the data repository: nothing is sent.',
-      'Ohne angekreuzten Austausch dient der Zugang nur zum Lesen der im Datenrepository veröffentlichten Luftfahrt- und Flugzeugdaten: Es wird nichts gesendet.',
-      'Sin intercambio marcado, el acceso solo sirve para leer las bases aeronáuticas y de aeronaves publicadas en el repositorio de datos: no se envía nada.'
     ],
     testOk: ['Dépôt joignable, branche {b} trouvée.', 'Repository reachable, branch {b} found.',
       'Repository erreichbar, Zweig {b} gefunden.',
@@ -139,7 +131,6 @@
       'Unvollständige Adresse: Host/Konto/Repository (zum Beispiel gitlab.com/gruppe/projekt oder github.com/konto/repository). Nichts wird gespeichert.',
       'Dirección incompleta: host/cuenta/repositorio (por ejemplo gitlab.com/grupo/proyecto o github.com/cuenta/repositorio). No se guarda nada.'
     ],
-    repoProvider: ['Fournisseur : {p} — {u}', 'Provider: {p} — {u}', 'Anbieter: {p} — {u}', 'Proveedor: {p} — {u}'],
     // un GitLab hors de la table (gitlab.com, framagit.org) : la page sans lanceur ne le contacte pas (CSP), le lanceur ou le relais oui
     repoOtherGitlab: [
       'Cet appareil ne peut contacter que les fournisseurs prévus par la page (gitlab.com, framagit.org) ; un autre GitLab marche par le lanceur ou le relais.',
@@ -150,25 +141,6 @@
     conflicts: ['Voir les conflits ({n})', 'See the conflicts ({n})', 'Konflikte ansehen ({n})', 'Ver los conflictos ({n})'],
   });
 
-  /** Carte Accès sans lanceur : dépôt GitHub ou projet GitLab, branche et jeton de l'appareil (sans échange coché : lecture des
-   *  bases). Fournisseur GitLab (accès de l'appareil, ou configuration reçue) : le champ attend l'adresse du projet et l'aide
-   *  est celle du jeton de projet ; GitHub (ou rien) : comme avant. */
-  function accessHtml(env) {
-    const {
-      t,
-      gh,
-      jd,
-      exchange,
-      fld
-    } = env;
-    const gl = SogConfig.kind(gh?.provider ? gh : jd || {}) === 'gitlab',
-      table = SogConfig.PROVIDER_TABLE,
-      ph = gl ? (jd && !gh ? SogConfig.webUrl(jd) : table.gitlab.placeholder) : table.github.placeholder;
-    return `<div class="f-card" data-card="access"><h2>${esc(t(T.access))}</h2>${exchange ? '' : `<p class="f-muted">${esc(t(T.accessRead))}</p>`}
-        ${fld('repo', gl ? T.repoGl : T.repo, SogConfig.repoField(gh), { ph })}<p class="f-muted" data-repo-provider aria-live="polite"></p><p class="f-warn" data-repo-warn hidden></p>${fld('branch', T.branch, gh?.branch || 'main')}${fld('token', T.token, '', { type: 'password', ph: gh ? t(T.tokenKept) : '' })}
-        ${gh?.token ? `<p data-token-set>${esc(t(T.tokenSet))}</p>` : ''}<p class="f-muted">${esc(t(gl ? T.tokenHintGl : T.tokenHint))}</p>${gl ? '' : expiresHtml(env)}<p class="f-msg" data-msg></p>
-        <div class="f-row"><button type="button" class="primary" data-act="access">${esc(t(T.save))}</button><button type="button" data-act="test">${esc(t(T.test))}</button>${gh ? `<button type="button" data-act="cut">${esc(t(T.cut))}</button>` : ''}</div></div>`;
-  }
   /** Le champ facultatif « Ce jeton expire le … » (GitHub seulement, SOG-0277) : une date (AAAA-MM-JJ) ou « n'expire pas », gardés sur l'appareil par frame/lib/token_expiry.js ; rien quand le module n'est pas chargé. */
   function expiresHtml(env) {
     const {
@@ -178,7 +150,7 @@
       own = TE?.readCache().own;
     if (!TE) return '';
     return `<div data-expires><label class="f-field">${esc(t(T.expires))}<input data-f="tokenExpires" type="date" value="${esc(own?.declared === 'date' ? own.expiresAt : '')}" autocomplete="off"></label>
-        <label class="f-check"><input type="checkbox" data-f="tokenNever" ${own?.declared === 'none' ? 'checked' : ''}><span>${esc(t(T.expiresNever))}</span></label><p class="f-muted">${esc(t(T.expiresHint))}</p></div>`;
+        <label class="f-check"><input type="checkbox" data-f="tokenNever" ${own?.declared === 'none' ? 'checked' : ''}><span>${esc(t(T.expiresNever))}</span></label><p class="f-muted">${esc(t(T.expiresHint, { n: TE.SOON_DAYS }))}</p></div>`;
   }
   /** Carte Synchronisation : montrée si un échange est coché ou tant que des écritures attendent (suit l'état). */
   function syncHtml(env) {
@@ -204,15 +176,12 @@
     // le fournisseur de l'adresse en cours de frappe, dit sous le champ avant l'enregistrement (ou la raison du refus)
     const repoIn = view.querySelector('[data-card="access"] [data-f="repo"]'),
       repoLine = view.querySelector('[data-card="access"] [data-repo-provider]');
-    /** Écrit sous le champ du dépôt le fournisseur et l'adresse canonique de la saisie, ou ce qui manque ; rien pour un champ vide. */
+    /** Écrit sous le champ du dépôt ce qui manque ou ce qu'on ne sait pas lire dans la saisie ; rien pour un champ vide ou lisible (le fournisseur est dit par la phrase de tête de la carte, SOG-0926). */
     const paintRepo = () => {
       if (!repoIn || !repoLine) return;
       const v = repoIn.value.trim(),
         n = v ? SogConfig.normalizeRepo(v, env.known || []) : null;
-      repoLine.textContent = !n ? '' : n.ok ? t(T.repoProvider, {
-        p: SogConfig.PROVIDER_TABLE[n.provider].label,
-        u: n.url
-      }) : t(n.error === 'provider' ? T.providerUnknown : T.repoIncomplete);
+      repoLine.textContent = !n || n.ok ? '' : t(n.error === 'provider' ? T.providerUnknown : T.repoIncomplete);
       repoLine.dataset.state = !n ? '' : n.ok ? n.provider : n.error;
       // un GitLab hors des hôtes publics de la table : averti, jamais refusé (le lanceur ou le relais le joignent)
       const warn = view.querySelector('[data-card="access"] [data-repo-warn]'),
@@ -326,9 +295,14 @@
         } : {})
       });
       if (!cfg.repo) return say('access', t(T.needRepo));
-      if (!cfg.token) return say('access', gh ? t(T.newTarget, {
-        h: cfg.newTarget
-      }) : t(T.needRepo));
+      if (!cfg.token) {
+        r.querySelectorAll('[data-token-box], [data-repo-box], [data-save-row]').forEach(n => n.removeAttribute(
+          'hidden')); // le jeton enregistré ne vaut pas pour cette cible : son champ s'ouvre
+        r.querySelector('[data-f="token"]')?.focus();
+        return say('access', gh ? t(T.newTarget, {
+          h: cfg.newTarget
+        }) : t(T.needRepo));
+      }
       if (act === 'test') {
         say('access', '…', 'ok');
         try {
@@ -2119,7 +2093,7 @@
   };
   (window.SogSettingsParts ||= {}).access = {
     acts: ['access', 'test', 'cut', 'sync'],
-    accessHtml,
+    expiresHtml,
     syncHtml,
     live,
     run

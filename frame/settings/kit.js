@@ -128,6 +128,8 @@
     const n = u => String(u || '').trim().replace(/\/+$/, '').replace(/\.git$/, '').replace(/^(\w+:\/\/[^/]+)/, h => h.toLowerCase());
     return !!a && !!b && n(a) === n(b);
   };
+  /** Une adresse de dépôt SANS la partie « utilisateur:jeton@ » qu'une adresse distante peut porter (https://user:token@hôte/…) : à passer avant TOUT affichage (texte, infobulle, valeur d'un champ). Limite : la partie s'arrête au premier « / », « ? » ou « # » ; un identifiant qui en contient un n'est pas retiré en entier (SOG-0926). */
+  const shownRepo = u => String(u || '').replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, '$1');
   /** Refus du lanceur parce qu'une fenêtre est déjà ouverte (champ confirm, sinon le texte du message) ? */
   const confirmOpen = r => !!r && !r.ok && (r.confirm === 'open' || /déjà ouverte|already open/i.test(r.message || ''));
   const AIRLINE = 'airline/settings.json';
@@ -150,13 +152,9 @@
    *  (api, read_api, read_repository, write_repository). Le jeton personnel n'y est pas : chaque écran le dit à sa façon (une question à « Rejoindre », un avertissement à la carte Accès). */
   function tokenWarnings(t, who) {
     const out = [],
-      day = Date.parse(who?.expiresAt || ''),
-      left = TE?.stateOf(who?.expiresAt); // SOG-0277 : une expiration dans les 30 jours se dit aussi, avec sa date et le nombre de jours
+      day = Date.parse(who?.expiresAt || '');
+    // l'échéance proche n'est PAS redite ici : la ligne du jeton de la carte la dit, une seule fois (SOG-0926)
     if (!who?.expiresAt || !(day - Date.now() <= 365 * 864e5)) out.push(t(T.tokenExpiry));
-    else if (left && (left.level === 'soon' || left.level === 'urgent')) out.push(t(TE.TX.ownSoon, {
-      d: FrameDayText(left.date, t),
-      w: t(...TE.whenRow(left))
-    }));
     const extra = Array.isArray(who?.scopes) ? who.scopes.filter(s => !['api', 'read_api', 'read_repository', 'write_repository']
       .includes(s)) : [];
     if (extra.length) out.push(t(T.tokenScopes, {
@@ -179,7 +177,7 @@
   // garde la date d'expiration du jeton qui vient d'être accepté dans le stockage de l'appareil (jamais le jeton, jamais le dépôt des données)
   let TE = null;
   const teReady = import(new URL('frame/lib/token_expiry.js', ROOT).href).then(m => TE = m).catch(() => null),
-    recordOwn = who => void TE?.recordOwn(who?.expiresAt);
+    recordOwn = who => void TE?.recordOwn(who?.expiresAt, undefined, undefined, who?.bot === true ? 'project' : who ? 'personal' : '');
 
   // le réglage touché garde sa place (SOG-0473) : le redessin d'un réglage change la hauteur d'un texte plus haut dans la MÊME carte ; `keepPlace` (settings.js) ne compense que les blocs entièrement au-dessus du bord haut
   // de l'écran, et un nœud remplacé n'y a pas d'historique. Au toucher, la place et l'identité du contrôle sont notées ; après chaque redessin, la page est replacée et le foyer rendu.
@@ -311,6 +309,7 @@
     setup,
     copy,
     sameRepo,
+    shownRepo,
     confirmOpen,
     AIRLINE,
     airlineDoc,

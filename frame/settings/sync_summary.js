@@ -569,7 +569,7 @@
     if (lastEl) {
       const flag = late?.stale || late?.behindStale ? 'yes' : 'no',
         link = window.FrameSyncLate.link(late, t);
-      put(lastEl, late ? esc(window.FrameSyncLate.row(late, t)) + (link ? ` <a href="#settings?card=usages" data-sync-enable>${esc(link)}</a>` : '') : '');
+      put(lastEl, late ? esc(window.FrameSyncLate.row(late, t)) + (link ? ` <a href="#settings?card=access" data-sync-enable>${esc(link)}</a>` : '') : '');
       if (lastEl.dataset.late !==
         flag) { // une écriture seulement si la valeur change : la teinte d'avertissement quand le signal est allumé, neutre sinon
         lastEl.dataset.late = flag;

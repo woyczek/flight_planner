@@ -17,9 +17,9 @@ diagnostic, admin); the split is a matter of size, not of behaviour, and a regen
 - **The screen opens on a "Status" block** (rule 14, which takes over the lines of the header's former "i" pop-up), before
   the other cards: `[data-card="status"]`, a title and one 44 px line per thing, with the dot of the ⚙ badge (green: news;
   amber: attention). Flight started › Map; report to write › Report with the hand-over of `pending.json`; trigram not set ›
-  the Identity card; the aeronautical base while it is not ready › the Access card; the state of the data (synchronised n min
-  ago, pending writes) › the Synchronisation card (the Usages card when that one is hidden), or `#conflicts`; launcher › the
-  Access card; offline; the position and the GPS switch (phone only). **The frame draws it** (it has the state) and gives it
+  the Identity card; the aeronautical base while it is not ready › the data card; the state of the data (synchronised n min
+  ago, pending writes) › the Synchronisation card (the data card when that one is hidden), or `#conflicts`; launcher › the
+  data card; offline; the position and the GPS switch (phone only). **The frame draws it** (it has the state) and gives it
   through the context (`ctx.status = { html(), bind(card) }`): settings places `ctx.status.html()` first among the cards, then
   calls `ctx.status.bind(card)` once the card is in the page, and the frame rewrites it when the state changes. Settings
   neither reads that state nor draws its lines. Without `ctx.status` the block is simply absent.
@@ -30,7 +30,7 @@ diagnostic, admin); the split is a matter of size, not of behaviour, and a regen
   frame's.
 - **Seven cards at most, then groups** (ergonomics session, 28 Oct 2026; `frame/settings/groups.js`):
   - **Discovery** (level 1): no groups; seven cards at most, flat, in the order of the path: Identity, Access,
-    Synchronisation (when shown), Usages, Backup (only when no exchange is ticked, see below), Level, Design, About.
+    Synchronisation (when shown), Backup (only when no exchange is ticked, see below), Level, Design, About (Usages and Access are ONE card since SOG-0926, `data-card="access"`, « Where your data lives »).
     Offline data, Weather key, Little Navmap sheets and Computer access are not drawn at this level (they start at Everyday).
   - **The Backup card** (SOG-0880, 10 Dec 2026): with no exchange ticked the browser holds the ONLY copy of the data, so the card
     is offered at **every level, Discovery included**, and its sentence says so (`backupHint`); with an exchange ticked the data
@@ -39,10 +39,10 @@ diagnostic, admin); the split is a matter of size, not of behaviour, and a regen
     drafts and the documents (`resetAsk0`, `resetAsk1`, `resetHint`, four languages; case A484).
   - **Everyday and Full** (SOG-0320, 13 Nov 2026; the mockup `maquette/reglages_usage.html`, validated by the user): ranged **by frequency of
     use**. ALWAYS VISIBLE, flat, after the status block: **Display** (ONE card of pills: usage level, appearance, tone; the previews behind a fold) and the device **airline** (Company; its sheet is one closed line). SOMETIMES, folded, each
-    title with its frequency on the right: **Data** (Usages, Offline data, Little Navmap sheets; « une fois par mois »), **Synchronisation**
+    title with its frequency on the right: **Data** (the data card — usages and access —, Offline data, Little Navmap sheets; « une fois par mois »), **Synchronisation**
     (« en cas de souci »), **Device** (Backup, Weather key, Computer access, « Repartir de zéro »). IN A PAGE: **Administration** (Full only) is a row (`a.f-grow`)
     that opens `#settings?card=admin` — the Administration card and the IVAO application assistant, under « ← Réglages ». ONCE, folded, at the
-    bottom: **Mise en route** (Identity, Access, and « Créer / Rejoindre une compagnie », a card `onboard` taken out of the airline card, which keeps
+    bottom: **Mise en route** (Identity — with the ONE entry « Rejoindre la compagnie… » at its foot —, and « Créer / Rejoindre une compagnie », a card `onboard` taken out of the airline card, which keeps
     a line that points to it); then **About**, flat, last. Each fold is `details.f-group[data-group]`, closed by default, except a group that
     carries an attention: a warning or an error in one of its cards, or the card an amber line of the status block leads to; it is open and its
     title carries the amber dot. A group opened or closed by hand stays so when the screen is drawn again (for the page's life). A group with no
@@ -98,9 +98,9 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    out elsewhere), one line under the thumbnails says so: "Aqua, chosen on this device, only applies on a computer: Standard
    here. Touching a thumbnail replaces this choice." (×4, `[data-design-applied]`), and the thumbnail of the design applied
    (`applied`, else `design`) is the one marked `aria-pressed="true"`; the screen is drawn again on the frame's `frame-desk` event while the Design card is on screen. The thumbnails keep `[data-design-pick="<id>"]` (Aqua's tests H5, H6).
-4. **Usages**: one sentence first — "Alone on this device: nothing is exchanged" when no exchange is ticked (it is a
+4. **Usages**: the top of the card of item 6 since SOG-0926 (no card of its own): one sentence first — "Alone on this device: nothing is exchanged" when no exchange is ticked (it is a
    state, not a box), otherwise how data are exchanged: through this workstation's launcher (`data/` folder, git or
-   not), through the GitHub repository, or "no way to exchange here: set the access below". Then three boxes:
+   not), through the repository, **named by its provider** (« Échange par le dépôt GitLab acme/data. »; it said GitHub for a GitLab project), or "no way to exchange here: set the access below". Then three boxes:
    alone on several devices, several users, server (disabled, "to come").
 5. **Backup of this device** (no exchange only), through the frame's `FrameData.dump()` and `FrameData.load()`:
    "Export (one file)" downloads the dump (`{ name, text, counts }`: copies, pending writes, conflicts; never a token;
@@ -116,7 +116,8 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    leaves `device/archive/` out); they survive a replacement like the keys. **A value absent from the backup does not erase the device's** (SOG-0885, case A487): a backup without identity keeps the trigram and the exchange usage of the device (and every `device/` document it lacks); an identity or usages that lack a field are completed with the device's; a backup with ANOTHER trigram replaces it, and the question says so (« The identity of the backup (XYZ) will replace that of this device (ABC) », and, when the device has a repository access recorded, « ; this device's repository access is kept »: a backup never carries it, `device/keys.json` is in none and the replacement keeps the device's, proved in A487 with a fabricated backup that holds a keys file of its own). The question writes the backup's date « 02/12/2026 » (the writing of the language, `cards.dayOf`), its main button says the gesture (« Replace »), and the start is on « Cancel » (`ask(…, { ok, focus: 'no' })`). The final note says what was replaced, where the old
    state is (« archive of <date> ») and offers « Export the archive » (the download of its `export`). **The list** (SOG-0884, case A486): the Backup card shows the archives kept (`FrameData.archives()`, the last three) under its buttons, one row each (a thin separator) — the date and hour, the number of files and, on the right, the export **symbol** (the design set's `download`, 44 px, no border, no word, so it is not mistaken for « Export (a file) »; its accessible name says which archive: « Export the state of <date and hour> »), the same file as « Export », taken back by « Import » — under the title « Archives from before a replacement (the last 3) », the word of the note; nothing when there is none; the button's path is checked (`device/archive/<name>.json`) before it is used. A file that is not a device
    backup is refused with a notification; a merge says added, updated, kept and conflicts.
-6. **Data access** (always): on a launcher, one sentence (no token here) and a second that says where the repository and its
+6. **Where your data lives** (always; `[data-card="access"]`, `settings/where.js`; SOG-0926 — the user's « oui » on the mock-up, the ergonomist's seven points): ONE card in « Data » for what were the Usages card (« Données ») and the Access card (« Mise en route »). Without a launcher, from the top: the sentence and the three boxes (item 4); then, **when an exchange is ticked or an access is set**, the repository and the branch — **closed once the access is saved** (the lead sentence names the repository; « Change the repository » opens them, and « Save » with them; with no access they are open from the start) —, then **ONE line for the token, never its value**: « Token saved · expires on 9 January (in 28 days) » (`frame/lib/token_expiry.js`: GitLab's date read once a day, GitHub's declared by the user, optional; « date unknown »; « Token expired · since 5 December »), with « Replace the token » beside it. **Within 5 days of the due date, or expired, the field of the new token is already open** (touch the alert of « État », paste, « Save »: three gestures, no window); the line of « État » carries the same words as the card, **one form of the date everywhere** (`FrameDayText.long`, `frame/lib/day_text.js`: « 17 décembre », « 17 December », « 17. Dezember », « 17 de diciembre », the year only beyond six months) and the sentence depends on the **nature of the token** (`whoami`, § 10.36, kept with the date as `own.kind`): a project token, « ask the airline administrator for a new one »; a personal token, « renew it at GitLab » and the card shows the link « Create a token at GitLab » (the closed table of the providers: never an address typed) with its rights line; unknown, both ways; a GitHub token is always a person's. The due date is written ONCE (the old extra sentence of `tokenWarnings` is gone), the old « Provider : … » line under the field is gone (the lead sentence names it; the line under the field only says why an address is refused), and « Join the airline… » is no longer here (item 2, Identity). « Save » is drawn only while a field is open; « Test » and « Cut access » stay, as secondary gestures on one line. With **no exchange and no access** nothing is shown but one door, « Add access to a repository » (to read the published bases): it opens the whole form. A launcher: the same top, then the sentence « no token to set here » and the rest of what the launcher card said (below). Cases: A49, A61, A72, A170 (the long date and the kinds), A171, A174, A230, A240.
+   **The launcher variant, and the old text of the card**: on a launcher, one sentence (no token here) and a second that says where the repository and its
    provider are, « Dépôt et fournisseur (GitHub ou GitLab) : Administration › Dépôt distant de data/ », a link to
    `#settings?card=admin&panel=remote` (user, 31 Oct 2026: the provider is no setting, and was not found); the panel's own
    sentence says the provider is read from the address. The **remote repository of `data/`** is a panel
@@ -150,10 +151,10 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    current remote address never asks; without an answer, compared with `default`, ignoring a final `/` or `.git`; an
    empty or invalid address announces nothing); while waiting, the card says to answer it, maybe behind other windows; after a refusal, the launcher's own
    message (already open / refused / closed / impossible), plus "look for it behind the other windows" when one was
-   already open (`confirm: 'open'`, or the message). A link to the help section "A git repository for data/" stays. On the Usages card, "Several users" ticked with no remote shows a warning pointing to
-   Administration › "Remote repository of data/" (Full level), and the state sentence says "a git repository with no remote: nothing goes elsewhere". Without an exchange, a hint says the access then only reads the aeronautical and aircraft bases published in
-   the data repository, nothing is sent (the frame's local transport with the GitHub repository as reference source). Otherwise repository, branch and
-   token; the token field is always empty, its placeholder says a token is saved, an empty field keeps it. Hint, by the
+   already open (`confirm: 'open'`, or the message). A link to the help section "A git repository for data/" stays. On the data card, "Several users" ticked with no remote shows a warning pointing to
+   Administration › "Remote repository of data/" (Full level), and the state sentence says "a git repository with no remote: nothing goes elsewhere". Without an exchange the access only reads the aeronautical and aircraft bases published in
+   the data repository, nothing is sent (the frame's local transport with the GitHub repository as reference source): it is reached by the door above. Repository, branch and
+   token; the token field is always empty, an empty field keeps the saved token (for the same target: a new target opens the field and asks for its token). Hint, by the
    repository's owner (§ 5): a **classic** token with the `repo` box for a user's repository, a **fine-grained** token
    (this repository only, Contents read and write) for an organisation's; one year at most; never pasted in a message.
    "Save", "Test" (the branch head through the transport; offline said as such) and "Cut access" (asks, then
@@ -563,9 +564,9 @@ and kept by its service worker (`frame/sw.js`), each one registered in `window.S
   remote of `data/`, level, card asked by the address), routes to « Rejoindre la compagnie » when the address asks it, puts
   the cards in their order, places the page, paints the live state and hands every gesture to `actions.js`; it builds no card
   of its own.
+- `where.js` (SOG-0926): the data card — the usages block (`usagesBlock`, also read by `launcher.js`), the repository, the branch and the token line (`accessHtml`), and the doors that open what is closed (`editRepo`, `editToken`).
 - `cards.js`: the device's cards, one builder per card (`(env) → html`, empty when the card is not shown at that level or for
-  that address): refused configuration, join to resume, V2 import, identity, level, design, usages, backup, the import row
-  of a configuration (placed at the head of the Access card), offline data, IVAO account, weather key, Little Navmap sheets. It draws only: no listener, no write, no call to the launcher.
+  that address): refused configuration, join to resume, V2 import, identity (with the entry « Rejoindre la compagnie… »), level, design, backup, offline data, IVAO account, weather key, Little Navmap sheets. It draws only: no listener, no write, no call to the launcher.
 - `actions.js`: the gestures of the screen. The click dispatcher and the field listeners (design, tone, level, usages,
   files), the backup's export and import, a configuration file picked; it draws nothing but messages and asks `render` again.
 - **`render` in pieces (lot 2)**: the configuration and Join routing (`?config=`, `?join=`, `?import=`), the placing of

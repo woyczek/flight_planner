@@ -176,8 +176,8 @@
     },
     pilots: null
   });
-  ck('son jeton sous 5 jours : « Votre jeton expire le 16/11/2026 (dans 4 jours) … », niveau soon, mène à la carte Accès, phrase brève « le jeton expire dans 4 jours »',
-    own12.length === 1 && /^Votre jeton expire le 16\/11\/2026 \(dans 4 jours\)/.test(texts(own12[0])) && own12[0].level === 'soon' &&
+  ck('son jeton sous 5 jours : « Votre jeton expire le 16 novembre (dans 4 jours) … », niveau soon, mène à la carte Accès, phrase brève « le jeton expire dans 4 jours »',
+    own12.length === 1 && /^Votre jeton expire le 16 novembre \(dans 4 jours\)/.test(texts(own12[0])) && own12[0].level === 'soon' &&
     own12[0].go === 'card:access' && texts({
       text: own12[0].short
     }) === 'le jeton expire dans 4 jours', own12[0] && texts(own12[0]));
@@ -202,7 +202,7 @@
     pilots: null
   });
   ck('son jeton expiré : « Votre jeton a expiré le … » (niveau expired) ; lointain ou inconnu : rien',
-    /^Votre jeton a expiré le 01\/11\/2026 :/.test(texts(gone[0])) && gone[0].level === 'expired' && texts({
+    /^Votre jeton a expiré le 1er novembre :/.test(texts(gone[0])) && gone[0].level === 'expired' && texts({
       text: gone[0].short
     }) === 'jeton expiré : le renouveler dans Accès' && lines({
       own: {
@@ -240,6 +240,40 @@
         nearest: '2026-11-15'
       }
     }, false).length === 0);
+  // SOG-0926 : la date longue (UNE forme, celle de la carte et des alertes) et la phrase d'alerte selon la nature du jeton
+  const only = n => row => row[n];
+  ck('la date longue : « 17 décembre », « 1er décembre », « 17 December », « 17. Dezember », « 17 de diciembre » ; l’année seulement à plus de six mois ; une valeur qui n’est pas une date reste telle quelle',
+    FrameDayText.long('2026-12-17', only(0), now) === '17 décembre' && FrameDayText.long('2026-12-01', only(0), now) === '1er décembre' &&
+    FrameDayText.long('2026-12-17', only(1), now) === '17 December' && FrameDayText.long('2026-12-17', only(2), now) === '17. Dezember' &&
+    FrameDayText.long('2026-12-17', only(3), now) === '17 de diciembre' && FrameDayText.long('2027-09-01', only(0), now) ===
+    '1er septembre 2027' &&
+    FrameDayText.long('2027-09-01', only(3), now) === '1 de septiembre de 2027' && FrameDayText.long('pas une date', only(0), now) ===
+    'pas une date',
+    [FrameDayText.long('2026-12-17', only(0), now), FrameDayText.long('2027-09-01', only(0), now)].join(' | '));
+  const kinds = (kind, github) => texts(TE.lines({
+    own: {
+      expiresAt: '2026-11-16',
+      kind
+    },
+    pilots: null
+  }, now, false, !!github, github ? 'GitHub' : 'GitLab')[0]);
+  ck('la phrase d’alerte dépend de la nature du jeton : jeton de projet, l’administrateur de la compagnie ; jeton personnel, « renouvelez-le chez GitLab » ; nature inconnue, les deux voies ; un jeton GitHub est toujours celui d’une personne',
+    /demandez-en un nouveau à l’administrateur de la compagnie avant cette date\.$/.test(kinds('project')) && !/renouvelez/.test(kinds(
+      'project')) &&
+    /renouvelez-le chez GitLab avant cette date\.$/.test(kinds('personal')) && !/administrateur/.test(kinds('personal')) &&
+    /administrateur de la compagnie, ou renouvelez-le chez GitLab, avant cette date\.$/.test(kinds('')) &&
+    /renouvelez-le chez GitHub avant cette date\.$/.test(kinds('', true)) && !/administrateur/.test(kinds('', true)),
+    [kinds('project'), kinds('personal'), kinds(''), kinds('', true)].join(' | '));
+  ck('la nature du jeton est gardée avec sa date (jamais une autre valeur : « project », « personal » ou rien)',
+    (() => {
+      const a = mem(),
+        b = mem(),
+        c2 = mem();
+      TE.recordOwn('2026-12-01', now, a, 'project');
+      TE.recordOwn('2026-12-01', now, b, '<script>');
+      TE.recordOwn('2026-12-01', now, c2);
+      return TE.readCache(a).own.kind === 'project' && TE.readCache(b).own.kind === '' && TE.readCache(c2).own.kind === '';
+    })());
   ck('chaque phrase existe dans les quatre langues, non vide, avec ses variables',
     Object.entries(TE.TX).every(([, r]) => Array.isArray(r) && r.length === 4 && r.every(x => typeof x === 'string' && x.trim())) &&
     Object.entries(TE.TX).every(([, r]) => {

@@ -12,6 +12,7 @@
     setup,
     copy,
     sameRepo,
+    shownRepo: shown,
     confirmOpen,
     AIRLINE,
     airlineDoc,
@@ -550,7 +551,7 @@
   /** Le texte de la ligne « Dépôt des données » : « … » tant que le lanceur n'a pas répondu, puis l'adresse et la branche (ou « aucun dépôt distant »). */
   function gitLineText(t, remote, pending) {
     if (pending || !remote) return ''; // « … » : la réserve du cadre (f-hold, aria-busy) le montre
-    const v = remote.url ? `${remote.url}${/^[\w./-]+$/.test(remote.branch || '') ? ` (${remote.branch})` : ''}` : t(T.gitLineNone);
+    const v = remote.url ? `${shown(remote.url)}${/^[\w./-]+$/.test(remote.branch || '') ? ` (${remote.branch})` : ''}` : t(T.gitLineNone);
     return t(T.gitLine, {
       v
     });
@@ -560,7 +561,7 @@
     const el = view.querySelector('[data-git-line]');
     if (!el) return;
     el.textContent = gitLineText(t, remote, false);
-    el.title = remote?.url || '';
+    el.title = shown(remote?.url);
     el.removeAttribute('aria-busy'); // la valeur est là : le « … » de la réserve part, la hauteur reste
   }
   /** Dépôt distant de data/ (GET /__setup/sync-remote), relu à chaque dessin ; les réponses « dry » mémorisées sont oubliées. */
@@ -577,7 +578,7 @@
       gitState,
       fld
     } = env;
-    return `<div class="f-card" data-card="access"><h2>${esc(t(T.access))}</h2><p>${esc(t(T.accessLauncher))}</p><p data-provider-where><a href="#settings?card=admin&amp;panel=remote">${esc(t(T.accessProvider))}</a></p><p class="f-muted${gitState === 'pending' ? ' f-hold' : ''}"${gitState === 'pending' ? ' aria-busy="true" ' : ' '}data-git-line style="${gitState === 'pending' ? '--f-hold:1.6em;' : ''}height:1.6em;line-height:1.6em;margin:0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"${remote?.url ? ` title="${esc(remote.url)}"` : ''}>${esc(gitLineText(t, remote, gitState === 'pending'))}</p>${gitState === 'repo' || gitState === 'pending' ? '' : gitDoor(gitState, t, fld, remote)}</div>`;
+    return `<div class="f-card" data-card="access"><h2>${esc(t(T.where))}</h2>${window.SogSettingsParts.where.usagesBlock(env)}<p>${esc(t(T.accessLauncher))}</p><p data-provider-where><a href="#settings?card=admin&amp;panel=remote">${esc(t(T.accessProvider))}</a></p><p class="f-muted f-git-line${gitState === 'pending' ? ' f-hold' : ''}"${gitState === 'pending' ? ' aria-busy="true" ' : ' '}data-git-line style="${gitState === 'pending' ? '--f-hold:1.6em;' : ''}"${remote?.url ? ` title="${esc(shown(remote.url))}"` : ''}>${esc(gitLineText(t, remote, gitState === 'pending'))}</p>${gitState === 'repo' || gitState === 'pending' ? '' : gitDoor(gitState, t, fld, remote)}</div>`;
   }
   /** Ligne « Fournisseur » en tête du volet du dépôt distant, lue de l'adresse du dépôt distant de data/ (SogConfig.providerOf :
    *  jamais un réglage ; known : les fournisseurs que la configuration de l'appareil donne, pour un GitLab auto-hébergé) : GitLab
@@ -608,8 +609,8 @@
     if (gitState !== 'repo' || !remote) return '';
     const hist = remote.rewritten ? `<div data-card="hist"><p class="f-msg" data-kind="warn" data-hist>${esc(t(T.histWarn))}</p><p class="f-msg" data-msg></p>
         <div class="f-row"><button type="button" class="primary" data-act="histResume">${esc(t(T.histResume))}</button></div></div>` : '';
-    return `${hist}<div data-card="remote">${providerHtml(t, remote.url, env.known)}<p data-remote-now>${esc(remote.url ? (/^[\w./-]+$/.test(remote.branch || '') ? t(T.remoteNow, { u: remote.url, b: remote.branch }) : t(T.remoteNowBare, { u: remote.url })) : t(T.remoteNone))}</p>
-        ${fld('remote', T.remoteUrl, remote.url || remote.default || '')}<p class="f-msg" data-msg></p>
+    return `${hist}<div data-card="remote">${providerHtml(t, remote.url, env.known)}<p data-remote-now>${esc(remote.url ? (/^[\w./-]+$/.test(remote.branch || '') ? t(T.remoteNow, { u: shown(remote.url), b: remote.branch }) : t(T.remoteNowBare, { u: shown(remote.url) })) : t(T.remoteNone))}</p>
+        ${fld('remote', T.remoteUrl, shown(remote.url) || remote.default || '')}<p class="f-msg" data-msg></p>
         <div class="f-row"><button type="button" class="primary" data-act="remoteSave">${esc(t(T.save))}</button><button type="button" data-act="remoteCheck">${esc(t(T.remoteCheck))}</button></div><p class="f-muted" data-confirm-hint hidden>${esc(t(T.confirmHint))}</p></div>`;
   }
   /** Volet « Dossiers du poste » de la carte Administration (A3) : rempli par paintFolders (GET /__setup/folders). */
@@ -1227,7 +1228,9 @@
       return again();
     }
     if (act === 'remoteCheck' || act === 'remoteSave') {
-      const url = val('remote', card('remote')),
+      // le champ montre l'adresse SANS « utilisateur:jeton@ » : la même adresse (même hôte, même dépôt) part telle que le lanceur l'a, identifiants compris, jamais réécrite sans eux (SOG-0926)
+      const typed = val('remote', card('remote')),
+        url = remoteNow?.url && sameRepo(typed, shown(remoteNow.url)) ? remoteNow.url : typed,
         save = act === 'remoteSave';
       say('remote', t(!save ? T.remoteChecking : needsConfirm(url, 'remote') ? T.confirmWait : T.remoteSaving), 'warn');
       const r = await setup('sync-remote', {
@@ -1243,7 +1246,7 @@
       if (save && r?.saved?.ok) {
         const now = card('remote').querySelector('[data-remote-now]');
         if (now) now.textContent = t(T.remoteNowBare, {
-          u: url
+          u: shown(url)
         });
         c.notify(t(T.saved), 'ok');
       }

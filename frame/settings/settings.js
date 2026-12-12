@@ -131,8 +131,6 @@
       '{d}, auf diesem Gerät gewählt, gilt nur auf einem Computer: hier {a}. Ein Tippen auf eine Vorschau ersetzt diese Wahl.',
       '{d}, elegido en este dispositivo, solo vale en un ordenador: aquí {a}. Tocar una miniatura sustituye esta elección.'
     ],
-    // usages
-    usages: ['Usages', 'Usages', 'Nutzungen', 'Usos'],
     aloneLauncher: ['Ce poste lit et écrit le dossier data/ du lanceur ; cochez un usage d’échange pour le partager par git.',
       'This workstation reads and writes the launcher’s data/ folder; tick an exchange usage to share it through git.',
       'Dieser Rechner liest und schreibt den Ordner data/ des Starters; kreuzen Sie eine Austauschnutzung an, um ihn über git zu teilen.',
@@ -169,9 +167,9 @@
     viaLauncherNoGit: [' : pas un dépôt git, rien ne part ailleurs', ': not a git repository, nothing goes elsewhere',
       ': kein Git-Repository, nichts geht anderswohin', ': no es un repositorio git, nada sale a otro lugar'
     ],
-    viaGithub: ['Échange par le dépôt GitHub {r}.', 'Exchange through the GitHub repository {r}.',
-      'Austausch über das GitHub-Repository {r}.',
-      'Intercambio por el repositorio GitHub {r}.'
+    viaGithub: ['Échange par le dépôt {p} {r}.', 'Exchange through the {p} repository {r}.',
+      'Austausch über das {p}-Repository {r}.',
+      'Intercambio por el repositorio {p} {r}.'
     ],
     viaNone: ['Aucun moyen d’échange ici : réglez l’accès ci-dessous ; d’ici là, les données restent sur cet appareil.',
       'No way to exchange here: set the access below; until then, data stay on this device.',
@@ -688,7 +686,7 @@
     const TE = window.SogSettingsKit.expiry?.(),
       own = TE ? TE.readCache().own : null,
       gone = own && TE.stateOf(own.expiresAt)?.level === 'expired' ? TE.stateOf(own.expiresAt) : null,
-      banner = gone ? `<p class="f-warn" data-token-expired role="alert"><b>${esc(t(TE.TX.shortExpired))}</b> ${esc(t(TE.TX.ownExpired, { d: FrameDayText(gone.date, t) }))}</p>` : '';
+      banner = gone ? `<p class="f-warn" data-token-expired role="alert"><b>${esc(t(TE.TX.shortExpired))}</b> ${esc(TE.ownText('expired', own.kind, t, { d: FrameDayText.long(gone.date, t), p: P.where.providerName(env) }))}</p>` : '';
     reconcile(view, one ? `<h1>${esc(t(T.title))}</h1><p><a class="f-btn" href="#settings" data-settings-back>${esc(t(T.backToList))}</a></p>${one}` :
       `<h1>${esc(t(T.title))}</h1>${banner}<p class="f-muted">${esc(t(T.intro))}</p>${P.groups.arrange(all, t, lvl)}`);
     P.groups.wireGroups(view);
@@ -1016,20 +1014,15 @@
     show(P.cards.identity(env));
     // affichage (SOG-0320) : niveau d'usage, apparence et ton en pastilles, les aperçus des designs derrière un pli ; le cadre applique et garde le choix (ctx.saveDesign), rien n'est écrit ici
     show(P.cards.display(env));
-    // usages
-    show(P.cards.usages(env));
     show(P.cards.reset(env)); // repartir de zéro sur cet appareil (SOG-0324)
     // à Découverte : sept cartes au plus (SPEC § 1) — sauvegarde, données hors ligne, clé météo, accès du poste et
     // Little Navmap à partir du niveau Courant
     show(P.cards.backup(env));
-    // carte Accès toujours : sur un lanceur, le dépôt distant de data/ (launcher.js) ; sinon dépôt GitHub et jeton (access.js)
-    cards.push(L ? P.launcher.accessHtml(env) : P.access.accessHtml(env));
-    // « Rejoindre la compagnie… » en tête de la carte Accès (affaire du pilote) ; « Ajouter un pilote » (affaire de l'administrateur) est dans la carte Administration
-    const cfgIn = P.cards.joinEntry(env);
+    // la carte « Où vivent vos données » (SOG-0926), toujours : les cases d'usage puis, sur un lanceur, sa phrase et le dépôt distant de data/ (launcher.js) ; sinon dépôt, branche et jeton de l'appareil (where.js)
+    cards.push(L ? P.launcher.accessHtml(env) : P.where.accessHtml(env));
+    // « Rejoindre la compagnie… » est sous « Mise en route » (carte Identité) ; « Ajouter un pilote » (affaire de l'administrateur) est dans la carte Administration
     P.admin.exportSource(env); // env.xsrc : le dépôt des données que « Ajouter un pilote » transmet
     const addPilotOut = P.admin.addPilotPanel(env); // volet « Ajouter un pilote » : là où l'export est possible
-    const ai = cards.findIndex(x => x.startsWith('<div class="f-card" data-card="access">'));
-    if (ai >= 0) cards[ai] = cards[ai].replace(/^(<div class="f-card" data-card="access"><h2>[^<]*<\/h2>)/, `$1${cfgIn}`);
     // synchronisation : montrée si un échange est coché ou tant que des écritures attendent (access.js)
     cards.push(P.access.syncHtml(env));
     // compagnie courante et « Ajouter une compagnie » (access.js, SOG-0039) : niveau Complet ou #settings?card=company

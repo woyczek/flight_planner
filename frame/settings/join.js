@@ -337,7 +337,7 @@
       const note = {
         same: t(T.same),
         other: t(T.other, {
-          u: h.remote?.url || '?'
+          u: window.SogSettingsKit.shownRepo(h.remote?.url) || '?'
         })
       } [h.access];
       body = `<p>${esc(t(T.s1Hint))}</p><dl class="f-dl">${a.name || a.site ? `<dt>${esc(t(T.airline))}</dt><dd>${esc([a.name, a.site].filter(Boolean).join(' — '))}</dd>` : ''}${d ? `<dt>${esc(t(T.repo))}</dt><dd>${esc(`${d.host}/${d.repo}`)}</dd>` : ''}<dt>${esc(t(T.trigram))}</dt><dd>${esc(cfg.identity.trigram)}</dd></dl>${note ? `<p class="f-warn">${esc(note)}</p>` : ''}`;

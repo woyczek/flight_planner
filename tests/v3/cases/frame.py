@@ -269,14 +269,14 @@ def a8(c):
         c.ok(r['h'] >= 43.5, f'row "{r["text"][:40]}" is {r["h"]:.1f} px high', 'at least 44 px')
     who = next(r for r in rows if r['k'] == 'who')
     c.eq(norm(who['text']).startswith(norm(tx(FRAME, 'who', c.lang, after='info: {'))), True, 'the trigram line is worded in the language of the run', what=f'row {who["text"]!r}')
-    # last action: the data line leads to the card that holds the answer (Usages here: no exchange, no pending write), under the header;
+    # last action: the data line leads to the card that holds the answer (the data card here: no exchange, no pending write), under the header;
     # at the Everyday level that card sits in the folded "Data" group, which the line opens first (SPEC § 1)
     c.eq(c.js("!!document.querySelector('[data-card=\"status\"]').closest('details')"), False, 'the status block is outside the groups', what='status in a group')
     # the Data group may be open by itself (attention: no bases in the suite): folded here so that the tap has to open it
-    c.js("document.querySelector('[data-card=\"usages\"]').closest('details.f-group').open = false")
+    c.js("document.querySelector('[data-card=\"access\"]').closest('details.f-group').open = false")
     c.tap('[data-card="status"] li[data-k="data"] [data-go]')
-    c.until("document.querySelector('[data-card=\"usages\"]').closest('details.f-group').open", what='the data line opens the group of its card')
-    c.until("(() => { const r = document.querySelector('[data-card=\"usages\"]').getBoundingClientRect(); return r.top >= 0 && r.top < window.innerHeight / 2 })()", what='the data line brings the Usages card to the top of the screen')
+    c.until("document.querySelector('[data-card=\"access\"]').closest('details.f-group').open", what='the data line opens the group of its card')
+    c.until("(() => { const r = document.querySelector('[data-card=\"access\"]').getBoundingClientRect(); return r.top >= 0 && r.top < window.innerHeight / 2 })()", what='the data line brings the data card to the top of the screen')
     c.eq(c.hash(), '#settings', 'a line that leads to a card keeps the address', what='hash')
     c.tap('[data-card="status"] li[data-k="who"] [data-go]')
     c.until("document.activeElement && document.activeElement.dataset && document.activeElement.dataset.f === 'trigram'", what='the trigram line puts the cursor in the trigram field')
@@ -390,7 +390,7 @@ def a12(c):
     c.eq(c.count('details.f-group'), 0, 'no groups at the Discovery level', what='groups at Discovery')
     c.ok(len([k for k in flat if not c.js("(k) => document.querySelector('[data-card=\"' + k + '\"]').hidden", k)]) <= 7, f'cards {flat}', 'seven visible cards at most at Discovery')
     c.eq([k for k in flat if k in ('offline', 'wx', 'lan', 'lnmperf', 'admin')], [], 'offline data, weather key, computer access, Little Navmap start at Everyday (the backup is offered to everyone who holds the only copy: SOG-0880, A483)', what='cards above Discovery')
-    c.eq([k for k in flat if k in ('identity', 'access', 'usages', 'display', 'about')], ['identity', 'access', 'usages', 'display', 'about'], 'the Discovery cards in the order of the path', what='Discovery order')
+    c.eq([k for k in flat if k in ('identity', 'access', 'usages', 'display', 'about')], ['identity', 'access', 'display', 'about'], 'the Discovery cards in the order of the path', what='Discovery order')
     # rule 18 at the Full level: one card, one button per administrator page; the airline's thresholds file already holds a mode
     profiles = {'schema': 1, 'updated_at': '2026-10-23T18:00:00Z', 'by': 'maps', 'profiles': {'vfr': {'elements': {'zoom': {'vrp': [9.25, 24]}}}}}
     c.open('settings?card=admin', docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/map_profiles.json', profiles, 'document']])   # Administration is a PAGE (SOG-0320)
@@ -725,7 +725,7 @@ def a19(c):
         page.goto(f'{c.base}/frame/index.html#settings', wait_until='load')
         page.wait_for_selector('[data-card="access"] [data-f="repo"]', state='attached')
         page.evaluate("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")   # cards in folded groups (SPEC 1)
-        page.wait_for_selector('[data-card="access"] [data-f="repo"]')
+        page.wait_for_selector('[data-card="access"] [data-f="repo"]', state='attached')   # closed behind the door or after the save (SOG-0926): in the page, not necessarily shown
         page.wait_for_selector('[data-card="wx"]')
         page.wait_for_timeout(600)               # the device files are read: the cards are drawn from them
 
@@ -744,6 +744,7 @@ def a19(c):
         page.fill('[data-f="trigram"]', 'abc')
         page.locator('[data-act="identity"]').click()
         page.wait_for_timeout(500)
+        page.locator('[data-card="access"] [data-door]').click()   # no exchange ticked yet: the fields are behind « Ajouter l’accès à un dépôt » (SOG-0926)
         page.fill('[data-card="access"] [data-f="repo"]', 'sog/data')
         page.fill('[data-card="access"] [data-f="token"]', 'ghp_relaunch')
         page.locator('[data-card="access"] [data-act="access"]').click()
@@ -1834,15 +1835,18 @@ def a49(c):
         c.until("!!document.querySelector('[data-card=\"access\"] input[data-f=\"repo\"]')", what='the Access card')
         return c.js("""() => { const k = document.querySelector('[data-card="access"]');
           return { ph: k.querySelector('input[data-f="repo"]').placeholder, label: k.querySelector('input[data-f="repo"]').closest('label').textContent.trim(),
-                   hint: (k.querySelector('[data-expires]') || k.querySelector('p.f-msg[data-msg]')).previousElementSibling.textContent.trim() } }""")
+                   hint: k.querySelector('[data-token-hint]').textContent.trim() } }""")
     gl = access({'provider': 'gitlab', 'api': 'https://gitlab.test/api/v4', 'repo': 'grp/proj', 'branch': 'main', 'token': 'test-token'})
+    where_file = 'frame/settings/where.js'
+    kept = norm(tx(where_file, 'keptHint', c.lang))
     c.eq([gl['ph'], norm(gl['label']), norm(gl['hint'])],
-         ['https://gitlab.com/group/project', norm(tx(access_file, 'repoGl', c.lang)), norm(tx(access_file, 'tokenHintGl', c.lang))],
-         'GitLab: the field expects the project address and the hint describes the project token', what='GitLab access card')
+         ['https://gitlab.com/group/project', norm(tx(access_file, 'repoGl', c.lang)), norm(tx(where_file, 'projectHint', c.lang)) + ' ' + kept],
+         'GitLab: the field expects the project address and, a token being saved whose nature is unknown, the hint says the new one comes from the airline administrator (SOG-0926: no link to create one)', what='GitLab access card')
     gh = access({'repo': 'acme/data', 'branch': 'main', 'token': 'test-token'})
     c.eq([gh['ph'], norm(gh['label']), norm(gh['hint'])],
-         ['compte/flight_planner_data', norm(tx(access_file, 'repo', c.lang)), norm(tx(access_file, 'tokenHint', c.lang))],
-         'GitHub keeps today’s field and hint', what='GitHub access card')
+         ['compte/flight_planner_data', norm(tx(access_file, 'repo', c.lang)),
+          norm(tx(where_file, 'tokenCreate', c.lang).replace('{p}', 'GitHub')) + ' ↗ · ' + norm(tx(where_file, 'rightsGithub', c.lang)) + '. ' + kept],
+         'GitHub keeps today’s field; the hint is the link to create a token and the rights it needs (a GitHub token is a person’s)', what='GitHub access card')
 
 
 @case('A50', 'Status block: every line leads somewhere; the dot is a ringed disc in the design\'s token', 'A', designs=('standard',), screens=False,
@@ -2332,6 +2336,7 @@ def a61(c):
     c.open('settings', docs=LEVEL3)
     c.until("!!window.SogConfig && !!document.querySelector('[data-card=access] [data-f=repo]')", timeout=15000, what='the Access card')
     c.js("document.querySelector('[data-card=access]').closest('details')?.setAttribute('open', '')")
+    _door(c)
     got = c.js("""() => ['framagit.org/asr/flight_planner', 'https://framagit.org/asr/flight_planner', 'https://framagit.org/asr/flight_planner.git',
       'git@framagit.org:asr/flight_planner.git', 'acme/data', 'framagit.org/asr', 'bitbucket.org/acme/data']
       .map(v => { const n = SogConfig.normalizeRepo(v, []); return n.ok ? [n.url, n.provider, n.value] : n.error })""")
@@ -2339,10 +2344,10 @@ def a61(c):
     c.eq(got, [canon, canon, canon, canon, ['https://github.com/acme/data.git', 'github', 'acme/data'], 'incomplete', 'provider'],
          'four forms give one canonical address and GitLab; account/repo alone is GitHub; an incomplete address and an unknown host are refused', what='normalise')
 
-    # the line under the field says the provider before saving, or why it is refused
+    # the line under the field says nothing of a readable address (the provider is in the lead sentence of the card, SOG-0926: no « Fournisseur : … » line), and why an address is refused
     line = '[data-card="access"] [data-repo-provider]'
     c.page.fill('[data-card="access"] [data-f="repo"]', 'framagit.org/asr/flight_planner')
-    c.eq(norm(c.text(line)), norm(tx(access_file, 'repoProvider', c.lang).replace('{p}', 'GitLab').replace('{u}', canon[0])), 'the provider and the canonical address under the field', what='provider line')
+    c.eq([c.attr(line, 'data-state'), norm(c.text(line))], ['gitlab', ''], 'a readable address: the provider is known, nothing is written under the field', what='provider line')
     c.eq(c.js("document.querySelector('[data-card=access] [data-repo-warn]').hidden"), True, 'a public GitLab host: no warning', what='no warning')
     # refused: nothing written
     c.page.fill('[data-card="access"] [data-f="repo"]', 'framagit.org/asr')
@@ -2368,8 +2373,13 @@ def a61(c):
     c.open('settings', docs=LEVEL3 + keys)
     c.until("!!document.querySelector('[data-card=access] [data-f=repo]')", timeout=15000, what='the Access card again')
     c.js("document.querySelector('[data-card=access]').closest('details')?.setAttribute('open', '')")
-    # a token is already saved: the field says it in SHORT (its placeholder), the line under it says it in full — two meanings, two texts (R-S9 debt)
-    c.eq([norm(c.js("document.querySelector('[data-card=access] [data-f=token]').placeholder")), norm(c.text('[data-card=access] [data-token-set]'))], [norm(tx(access_file, 'tokenKept', c.lang)), norm(tx(access_file, 'tokenSet', c.lang))], 'a saved token: the field’s placeholder is the short text, the line under it the long one', what='token texts')
+    # a token is already saved: ONE line says so (never the token), the repository and its branch are closed, « Enregistrer » is not there until a field is open (SOG-0926)
+    c.eq([c.js("() => !!document.querySelector('[data-card=access] [data-repo-box][hidden]')"), c.js("() => !!document.querySelector('[data-card=access] [data-token-box][hidden]')"), c.js("() => !!document.querySelector('[data-card=access] [data-save-row][hidden]')"),
+          c.count('[data-card=access] [data-token-line] [data-act=editToken]')], [True, True, True, 1], 'a saved access: the repository and the token field closed, no « Save », one « Replace the token »', what='closed')
+    c.ok(norm(tx('frame/lib/token_expiry.js', 'cardSaved', c.lang)) in norm(c.text('[data-card=access] [data-token-line]')) and 'test-token' not in c.js("document.querySelector('[data-card=access]').outerHTML"), c.text('[data-card=access] [data-token-line]'),
+         'the token line says « Token saved », and the card never carries the token')
+    _edit_repo(c)
+    c.eq([c.js("() => !!document.querySelector('[data-card=access] [data-repo-box][hidden]')"), c.js("() => !!document.querySelector('[data-card=access] [data-save-row][hidden]')")], [False, False], '« Change the repository » opens the fields and brings « Save »', what='opened')
     c.page.fill('[data-card="access"] [data-f="repo"]', 'git.example.test/grp/proj')
     c.eq([c.attr(line, 'data-state'), c.js("document.querySelector('[data-card=access] [data-repo-warn]').hidden"),
           norm(c.text('[data-card="access"] [data-repo-warn]'))], ['gitlab', False, norm(tx(access_file, 'repoOtherGitlab', c.lang))],
@@ -2827,6 +2837,7 @@ def a72(c):
     c.open('settings', docs=LEVEL3)
     c.until("!!document.querySelector('[data-card=access] [data-f=repo]')", timeout=15000, what='the Access card')
     c.js("document.querySelector('[data-card=access]').closest('details')?.setAttribute('open', '')")
+    _door(c)
     c.page.fill('[data-card="access"] [data-f="repo"]', 'gitlab.com/acme/data')
     c.page.fill('[data-card="access"] [data-f="token"]', 'test-token')
     c.tap('[data-card="access"] [data-act="test"]')
@@ -2844,6 +2855,9 @@ def a72(c):
     c.open('settings', docs=LEVEL3)
     c.until("!!document.querySelector('[data-card=access] [data-f=repo]')", timeout=15000, what='the Access card again')
     c.js("document.querySelector('[data-card=access]').closest('details')?.setAttribute('open', '')")
+    _door(c)
+    _edit_repo(c)      # the first part saved an access: its repository and its token are closed now (SOG-0926)
+    _edit_token(c)
     c.page.fill('[data-card="access"] [data-f="repo"]', 'gitlab.com/acme/data2')
     c.page.fill('[data-card="access"] [data-f="token"]', 'test-token')
     c.tap('[data-card="access"] [data-act="test"]')
@@ -2863,11 +2877,11 @@ def a73(c):
     c.eq([c.count('[data-admin="cfg"]'), c.count('[data-adminpanel="cfg"]'), c.count('[data-admin="addPilot"]')], [0, 0, 1], 'Administration: « Ajouter un pilote » only, no second export', what='administration')
     c.open('settings', docs=LEVEL3 + _ap_keys('gitlab', 'https://gitlab.com/api/v4', 'acme/data'))   # the Access card is in « Mise en route », on the list (SOG-0320)
     c.until("!!document.querySelector('[data-card=access]')", timeout=15000, what='the Access card')
-    c.js("document.querySelector('[data-card=access]').closest('details')?.setAttribute('open', '')")
-    entries = c.js("[...document.querySelectorAll('[data-card=access] [data-act]')].map(b => b.dataset.act).filter(a => /^cfg/.test(a))")
-    c.eq([entries, c.count('[data-cfgfile]')], [['cfgJoin'], 0], 'the Access card has one join entry: no import button, no hidden file input of its own', what='access')
-    c.eq(norm(c.text('[data-card=access] [data-act="cfgJoin"]')), norm(tx(settings_file, 'cfgJoin', c.lang)), 'it is « Rejoindre la compagnie… »', what='join text')
-    c.tap('[data-card=access] [data-act="cfgJoin"]')
+    c.js("document.querySelector('[data-card=identity]').closest('details')?.setAttribute('open', '')")
+    entries = c.js("[...document.querySelectorAll('[data-act]')].filter(b => /^cfg/.test(b.dataset.act)).map(b => [b.dataset.act, b.closest('[data-card]').dataset.card])")
+    c.eq([entries, c.count('[data-cfgfile]')], [[['cfgJoin', 'identity']], 0], 'one join entry on the whole screen, under « Mise en route » (SOG-0926: not in the data card): no import button, no hidden file input of its own', what='access')
+    c.eq(norm(c.text('[data-card=identity] [data-act="cfgJoin"]')), norm(tx(settings_file, 'cfgJoin', c.lang)), 'it is « Rejoindre la compagnie… »', what='join text')
+    c.tap('[data-card=identity] [data-act="cfgJoin"]')
     c.until("!!document.querySelector('[data-jlink]')", timeout=15000, what='the assistant without a configuration')
     c.eq([c.count('[data-jact="paste"]'), c.count('[data-jact="pick"]'), c.count('[data-card="join"][data-step]')], [1, 1, 0], 'it offers the pasted link and the file picker on one screen', what='no configuration')
     # a link that is nothing: said, nothing started
@@ -3317,6 +3331,196 @@ def _dt(d, lang):
     """SOG-0893-style: a date AAAA-MM-JJ as the screens say it (frame/lib/day_text.js): 02/12/2026, 02.12.2026 in German — never ISO on screen."""
     y, m, dd = d.split('-')
     return f'{dd}.{m}.{y}' if lang == 'de' else f'{dd}/{m}/{y}'
+
+
+def _ld(d, lang, now=None):
+    """SOG-0926: THE form of a due date on screen (frame/lib/day_text.js, FrameDayText.long): « 17 décembre », « 1er décembre », « 17 December », « 17. Dezember », « 17 de diciembre »; the year only beyond six months."""
+    import datetime
+    y, m, dd = (int(x) for x in d.split('-'))
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    far = abs((datetime.datetime(y, m, dd, tzinfo=datetime.timezone.utc) - now).total_seconds()) > 183 * 86400
+    names = {'fr': ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+             'en': ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+             'de': ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+             'es': ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']}[lang]
+    n = '1er' if lang == 'fr' and dd == 1 else str(dd)
+    year = f' {y}' if far else ''
+    return f'{n}. {names[m - 1]}{year}' if lang == 'de' else f'{n} de {names[m - 1]}{" de " + str(y) if far else ""}' if lang == 'es' else f'{n} {names[m - 1]}{year}'
+
+
+def _door(c):
+    """SOG-0926: with no exchange ticked and no access set, the repository fields are behind « Ajouter l’accès à un dépôt » (the door of the Access card): opens it; nothing when it is already open."""
+    if c.count('[data-card=access] [data-door]'):
+        c.tap('[data-card=access] [data-door]')
+
+
+def _edit_token(c):
+    """SOG-0926: a token being saved, its field is closed: « Remplacer le jeton » opens it."""
+    if c.js("() => !!document.querySelector('[data-card=access] [data-token-box][hidden]')"):
+        c.tap('[data-card=access] [data-act=editToken]')
+
+
+def _edit_repo(c):
+    """SOG-0926: once the access is saved, the repository and the branch are closed: « Modifier le dépôt » opens them."""
+    if c.js("() => !!document.querySelector('[data-card=access] [data-repo-box][hidden]')"):
+        c.tap('[data-card=access] [data-act=editRepo]')
+
+
+@case('A593', 'The repository of a workstation is shown WITHOUT « user:token@ » and wraps at 390 (SOG-0926): the line, its tooltip and the panel never carry the credentials of a remote address', 'A', designs=('standard',), screens=False, night=False, tags=('settings',),
+      rule='SOG-0926 (the ergonomist, 12 Dec, a security point): a remote address may carry « user:token@ » (https://user:secret@host/...): the part is removed BEFORE any display; at 390 the address goes to the next line instead of being cut by « \u2026 »')
+def a593(c):
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+    url = 'https://oauth2:glpat-SECRET-123456@framagit.org/ardonia/une-organisation-au-nom-tres-long/donnees-de-la-compagnie.git'
+    remote = {'repo': True, 'remote': 'origin', 'url': url, 'branch': 'main', 'state': 'repo', 'default': ''}
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        body = {}
+        if path.endswith('/__setup/status'):
+            body = status
+        elif path.endswith('/__setup/sync-remote') and route.request.method == 'GET':
+            body = remote
+        elif path.endswith('/__setup/secrets'):
+            body = {'app': {'ivao': {'apiKey': {'set': False, 'hint': ''}}, 'ead': {'user': {'set': False, 'at': ''}, 'password': {'set': False, 'at': ''}}}, 'user': {}}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings?card=access', docs=LEVEL3)
+    c.until("(e => !!e && e.textContent.includes('framagit.org'))(document.querySelector('[data-git-line]'))", timeout=8000, what='the repository arrives')
+    got = c.js("(() => { const e = document.querySelector('[data-git-line]'); return { text: e.textContent, title: e.title, wide: e.scrollWidth > e.clientWidth + 1, h: Math.round(e.getBoundingClientRect().height), page: document.body.innerText } })()")
+    c.ok('glpat' not in got['text'] + got['title'] and 'oauth2' not in got['text'] + got['title'] and '@' not in got['text'] + got['title'], got, 'the line and its tooltip never carry « user:token@ »')
+    c.ok('framagit.org/ardonia/' in got['text'], got['text'], 'the address itself is shown')
+    c.ok(not got['wide'] and '\u2026' not in got['text'], got, 'the address wraps: nothing is cut (no horizontal overflow, no ellipsis)')
+    c.ok(not c.js("() => document.documentElement.innerHTML.includes('glpat-SECRET')"), 'a trace of the credentials in the page', 'the credentials are nowhere in the page')
+    # the Administration panel: neither its sentence nor the value of its field
+    c.open('settings?card=admin&panel=remote', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-f=remote]')", timeout=10000, what='the remote panel is drawn')
+    adm = c.js("() => ({ field: document.querySelector('[data-f=remote]').value, page: document.documentElement.innerHTML })")
+    c.ok('glpat' not in adm['page'] and 'glpat' not in adm['field'] and 'oauth2' not in adm['field'], adm['field'], 'the panel: no credentials in its text, nor in the value of its field')
+    c.ok('framagit.org/ardonia/' in adm['field'], adm['field'], 'the field holds the address without them')
+    # step 1 of « Rejoindre la compagnie » (« this workstation follows another repository ({u}) »)
+    c.open('settings', docs=LEVEL3)
+    c.until("!!window.SogConfig && !!SogConfig.validate", what='the configuration helper is loaded')
+    cfg = c.js("() => SogConfig.validate({ schema: 'sog-config/1', identity: { trigram: 'ABC' }, data: { host: 'gitlab.com', repo: 'acme/data', branch: 'main', provider: 'gitlab' } }).cfg")
+    c.open('settings', docs=LEVEL3 + [['device/join.json', {'cfg': cfg, 'step': 1, 'done': {}}, 'cache']])
+    c.page.evaluate("location.hash = '#settings?join=1'")
+    c.until("!!document.querySelector('[data-card=\"join\"][data-step=\"1\"]')", timeout=15000, what='the assistant is at step 1')
+    c.wait(500)
+    jn = c.js("() => document.querySelector('[data-card=\"join\"]').innerText")
+    c.ok('glpat' not in jn and 'oauth2' not in jn, jn, 'step 1 of the assistant: no credentials in the sentence about the other repository')
+    c.ok('framagit.org/ardonia/' in jn, jn, 'the address itself is said, without them')
+
+
+@case('A594', 'Saving the remote repository of data/ with the address unchanged keeps its credentials (SOG-0926): the field shows the address without « user:token@ », a « Save » that changes nothing sends the launcher\u2019s own address back, never a rewrite without them', 'A', designs=('standard',), screens=False, night=False, tags=('settings',),
+      rule='SOG-0926 (the relay, 12 Dec): the field no longer holds the credentials; saving it as it is must not erase them (the push of the workstation would stop in silence): the same host and repository send the current address; another repository sends what was typed')
+def a594(c):
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+    raw = 'https://oauth2:glpat-INVENTE-000@framagit.org/ardonia/donnees.git'
+    remote = {'repo': True, 'remote': 'origin', 'url': raw, 'branch': 'main', 'state': 'repo', 'default': ''}
+    posted = []
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        body = {}
+        if path.endswith('/__setup/status'):
+            body = status
+        elif path.endswith('/__setup/sync-remote'):
+            if route.request.method == 'GET':
+                body = remote
+            else:
+                posted.append(json.loads(route.request.post_data or '{}'))
+                body = {'saved': {'ok': True, 'message': 'ok'}, 'check': {'ok': True, 'message': 'ok'}}
+        elif path.endswith('/__setup/secrets'):
+            body = {'app': {'ivao': {'apiKey': {'set': False, 'hint': ''}}, 'ead': {'user': {'set': False, 'at': ''}, 'password': {'set': False, 'at': ''}}}, 'user': {}}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings?card=admin&panel=remote', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-f=remote]')", timeout=10000, what='the remote panel is drawn')
+    c.eq(c.js("document.querySelector('[data-f=remote]').value"), 'https://framagit.org/ardonia/donnees.git', 'the field shows the address without the credentials', what='field')
+    c.tap('[data-act=remoteSave]')
+    c.until("document.querySelector('[data-card=remote] [data-msg]').textContent.trim() !== ''", timeout=8000, what='the save answers')
+    saves = [p for p in posted if p.get('save')]
+    c.ok(len(saves) == 1 and saves[0]['url'] == raw, saves, 'saved as it is: the launcher gets ITS address back, credentials included (nothing is rewritten without them)')
+    # a check of the unchanged address too: it must not try the address without them
+    c.tap('[data-act=remoteCheck]')
+    c.wait(600)
+    checks = [p for p in posted if not p.get('save')]
+    c.ok(checks and checks[-1]['url'] == raw, checks, 'the check of the unchanged address uses the launcher\u2019s own address too')
+    # another repository: what was typed goes, as before (a new address, typed by the user)
+    posted.clear()
+    c.page.fill('[data-f=remote]', 'https://framagit.org/ardonia/autre.git')
+    c.tap('[data-act=remoteSave]')
+    c.wait(800)
+    saves = [p for p in posted if p.get('save')]
+    c.ok(len(saves) == 1 and saves[0]['url'] == 'https://framagit.org/ardonia/autre.git', saves, 'another repository: the address typed is sent, nothing else')
+
+
+@case('A592', 'One card « Où vivent vos données » (SOG-0926): no Usages card, the saved access is closed, the token is ONE line, an alert opens the field of the new token with the right sentence, no exchange and no access leaves one door', 'A', langs4=True,
+      designs=('standard',), screens=False, night=False, tags=('settings',),
+      rule='SOG-0926 (the user\u2019s « oui » on the mock-up, the ergonomist\u2019s seven points): the Usages and Access cards are ONE; repository and branch closed once saved; one token line with its date once (one form); at 5 days or expired the field of the new token is open; project token: ask the administrator, no link; personal: renew at the host, link from the closed table; « Rejoindre la compagnie\u2026 » only under Identity')
+def a592(c):
+    import datetime
+    GL = {'repo': 'ardonia/donnees', 'branch': 'main', 'token': 'glpat-INVENTE-000', 'provider': 'gitlab', 'host': 'gitlab.com', 'api': 'https://gitlab.com/api/v4'}
+    keys = [['device/keys.json', {'schema': 1, 'github': GL, 'avwx': '', 'ivao': None, 'updated_at': '2026-12-01T10:00:00Z'}, 'cache']]
+    base = [['device/level.json', {'level': 3}, 'cache'], ['device/usages.json', {'devices': True}, 'cache']]
+
+    def seat(docs, days=None, kind=''):
+        now = datetime.datetime.now(datetime.timezone.utc)
+        cache = None if days is None else {'own': {'expiresAt': (now + datetime.timedelta(days=days)).date().isoformat(), 'at': now.strftime('%Y-%m-%dT%H:%M:%S.000Z'), 'toldOn': '', 'kind': kind}}
+        c.page.add_init_script("localStorage.removeItem('sogFrame:tokenExpiry');" + (f"localStorage.setItem('sogFrame:tokenExpiry', {json.dumps(json.dumps(cache))});" if cache else ''))
+        c.open('settings', docs=docs)
+        c.js("() => document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
+        c.until("!!document.querySelector('[data-card=access]')", what='the card is drawn')
+        return (now + datetime.timedelta(days=days)).date().isoformat() if days is not None else ''
+
+    def card():
+        return c.js("() => { const e = document.querySelector('[data-card=access]'); const vis = s => { const n = e.querySelector(s); return !!n && !n.hidden && n.getClientRects().length > 0 }; return { usages: !!document.querySelector('[data-card=usages]'), title: e.querySelector('h2').textContent.trim(), line: (e.querySelector('[data-token-line]') || { textContent: '' }).textContent.replace(/\\s+/g, ' ').trim(), repo: vis('[data-repo-box]'), token: vis('[data-token-box]'), save: vis('[data-save-row]'), door: vis('[data-door]'), link: [...e.querySelectorAll('a[href]')].map(a => a.href), join: !!e.querySelector('[data-act=cfgJoin], [data-join]'), joinId: !!document.querySelector('[data-card=identity] [data-act=cfgJoin], [data-card=identity] [data-join]') } }")
+    def status_rows():
+        c.until("!!document.querySelector('[data-card=status] .f-status-list > li')", what='the Status block lists its rows')
+        return c.js("""[...document.querySelectorAll('[data-card="status"] .f-status-list > li')].map(li => ({ k: li.dataset.k, text: (li.innerText || '').replace(/\s+/g, ' ').trim() }))""")
+    # 0. (first: the device keeps what is saved) no exchange, no access: one door, the form behind it
+    seat([['device/level.json', {'level': 3}, 'cache']])
+    s = card()
+    c.ok(s['door'] and not s['repo'] and not s['token'] and not s['save'], s, 'no exchange and no access: one door and nothing else')
+    c.eq(norm(c.text('[data-card=access] [data-door]')), norm(tx('frame/settings/where.js', 'addRepo', c.lang)), 'the door says its purpose (to read the published bases)', what='door')
+    c.tap('[data-card=access] [data-door]')
+    s = card()
+    c.ok(s['repo'] and s['token'] and s['save'], s, 'the door opens the repository, the token and « Save »')
+    c.eq(norm(c.js("() => document.querySelector('[data-card=access] [data-token-box] label').firstChild.textContent")), norm(tx('frame/settings/access.js', 'token', c.lang)), 'the field is « Token », not « Personal token » (a GitLab token is often the project\u2019s)', what='label')
+    # 1. saved access, token far from its date: one card, repository and token closed, one line, nothing to save
+    d = seat(base + keys, 28, 'personal')
+    s = card()
+    c.ok(not s['usages'], s, 'no Usages card any more')
+    c.eq(s['title'], tx('frame/settings/where.js', 'where', c.lang), 'the one card is titled « Où vivent vos données »', what='title')
+    c.ok(not s['repo'] and not s['token'] and not s['save'], s, 'the saved access is closed: no repository, no token field, no « Save »')
+    want = tx('frame/lib/token_expiry.js', 'cardSaved', c.lang) + ' \u00b7 ' + tx('frame/lib/token_expiry.js', 'cardExpires', c.lang).replace('{d}', _ld(d, c.lang)).replace('{w}', tx('frame/lib/token_expiry.js', 'inDays', c.lang).replace('{n}', str(_days_left(d))))
+    c.ok(norm(want) in norm(s['line']), s['line'], 'ONE line for the token: saved \u00b7 the date once, in one form')
+    c.ok(not s['join'], s, 'no « Rejoindre la compagnie\u2026 » in this card')
+    _edit_repo(c)
+    c.ok(card()['repo'] and card()['save'], card(), '« Modifier le dépôt » opens the repository and « Save »')
+    gap = c.js("() => { const a = document.querySelector('[data-card=access] [data-save-row] button').getBoundingClientRect(), b = document.querySelector('[data-card=access] [data-secondary] button').getBoundingClientRect(); return Math.round(b.top - a.bottom) }")
+    c.ok(gap >= 8, gap, '« Save » and the row « Test · Cut access » do not touch (a normal gap)')
+    # 2. a personal token at 5 days: the field of the new token is open, the sentence says renew at the host, the link comes from the closed table
+    d = seat(base + keys, 5, 'personal')
+    s = card()
+    c.ok(s['token'] and s['save'] and not s['repo'], s, 'at 5 days the field of the new token is open, with « Save »; the repository stays closed')
+    c.ok(any(h.startswith('https://gitlab.com/') for h in s['link']) and all(h.startswith('https://') for h in s['link']), s['link'], 'the link to create a token is the host\u2019s own (closed table)')
+    rows = status_rows()
+    row = next((r for r in rows if r['k'] == 'token-own'), None)
+    pers = tx('frame/lib/token_expiry.js', 'ownSoonPersonal', c.lang).replace('{d}', _ld(d, c.lang)).replace('{w}', tx('frame/lib/token_expiry.js', 'inDays', c.lang).replace('{n}', str(_days_left(d)))).replace('{p}', 'GitLab')
+    c.ok(row is not None and norm(pers) in norm(row['text']), row, 'a personal token: « renew it at GitLab », the same date form as the card')
+    seat(base + keys, -3, 'personal')
+    red = c.js("() => { const e = document.querySelector('[data-card=access] [data-token-line] span span'); return e ? [e.className, getComputedStyle(e).color, getComputedStyle(document.documentElement).getPropertyValue('--sog-err').trim()] : null }")
+    c.ok(red is not None and red[0] == 'f-err', red, 'an expired token: the words after « Token expired » are in the colour of the red dot (not amber)')
+    # 3. a project token: ask the administrator, no link to create one
+    d = seat(base + keys, 5, 'project')
+    s = card()
+    c.ok(s['token'] and not s['link'], s, 'a project token: the field is open, no link to create a token')
+    rows = status_rows()
+    row = next((r for r in rows if r['k'] == 'token-own'), None)
+    proj = tx('frame/lib/token_expiry.js', 'ownSoonProject', c.lang).replace('{d}', _ld(d, c.lang)).replace('{w}', tx('frame/lib/token_expiry.js', 'inDays', c.lang).replace('{n}', str(_days_left(d))))
+    c.ok(row is not None and norm(proj) in norm(row['text']), row, 'a project token: « ask the airline administrator »')
+    # 5. the only entry « Rejoindre la compagnie\u2026 » is under Identity
+    c.ok(s['joinId'], s, '« Rejoindre la compagnie\u2026 » is at the foot of the Identity card')
 
 
 @case('A84', 'The « À propos » card: the version and its date first, the licence, the roadmap; no second door to the help', 'A', designs=('standard',), screens=False, night=False,
@@ -6017,7 +6221,7 @@ def a123(c):
     c.js("() => { window.__cls.value = 0; window.__cls.items = [] }")   # the arrival of the repository is what is measured: the shifts of the opening itself are A110’s
     c.until("(performance.getEntriesByName('sog-settings-start').length >= 2) && !!document.querySelector('[data-git-line]') && !document.querySelector('[data-git-line][aria-busy=true]')", timeout=10000, what='the screen is drawn a second time with the repository')
     c.wait(300)
-    res = c.js("""() => { const dep = new Set(['access', 'usages', 'admin', 'remote', 'hist', 'assistant', 'keys', 'ead', 'update', 'folders', 'ivaoapp']);   // the Administration card and its panels, the cards that read the repository
+    res = c.js("""() => { const dep = new Set(['access', 'admin', 'remote', 'hist', 'assistant', 'keys', 'ead', 'update', 'folders', 'ivaoapp']);   // the Administration card and its panels, the cards that read the repository
       const lost = window.__tag.filter(e => !dep.has(e.dataset.card) && !e.isConnected).map(e => e.dataset.card || 'group:' + e.dataset.group);
       const still = window.__tag.filter(e => !dep.has(e.dataset.card) && e.isConnected).length;
       const changed = window.__tag.filter(e => dep.has(e.dataset.card) && !e.isConnected).map(e => e.dataset.card);
@@ -6632,12 +6836,12 @@ def a171(c):
     row = next((r for r in rows if r['k'] == 'token-own'), None)
     date = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=4)).date().isoformat()
     when = tx('frame/lib/token_expiry.js', 'inDays', c.lang).replace('{n}', str(_days_left(date)))
-    want = tx('frame/lib/token_expiry.js', 'ownSoon', c.lang).replace('{d}', _dt(date, c.lang)).replace('{w}', when)
-    c.ok(row is not None and norm(want) in norm(row['text']), [r['k'] for r in rows] if row is None else row['text'], 'the own token expires in 4 days: the line says the date and the days left, in the language of the run')
+    want = tx('frame/lib/token_expiry.js', 'ownSoonPersonal', c.lang).replace('{d}', _ld(date, c.lang)).replace('{w}', when).replace('{p}', 'GitHub')
+    c.ok(row is not None and norm(want) in norm(row['text']), [r['k'] for r in rows] if row is None else row['text'], 'the own token expires in 4 days: the line says the date (one form: « 17 décembre ») and the days left, in the language of the run; a GitHub token is a person’s: « renew it at GitHub »')
     c.ok(c.js("document.querySelector('[data-card=\"status\"] li[data-k=\"token-own\"] .f-status-dot').hasAttribute('data-attn')"), 'no amber dot', 'an amber dot (attention)')
     c.eq(row['go'], 'card:access', 'the line leads to the Access card', what='go')
     # the floating note: once, then not again the same day (the page remembers the day, not the token)
-    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('%s'))" % _dt(date, c.lang), timeout=10000, what='the floating note of the day')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('%s'))" % _ld(date, c.lang), timeout=10000, what='the floating note of the day')
     kept = c.js("localStorage.getItem('sogFrame:tokenExpiry')")
     c.eq(json.loads(kept)['own']['toldOn'], datetime.datetime.now(datetime.timezone.utc).date().isoformat(), 'the day is remembered', what='toldOn')
     c.ok(date in kept and not re.search(r'glpat|token"', kept), kept, 'only a date and instants are kept, never a token')
@@ -6709,7 +6913,7 @@ def a174(c):
     err, text = said()
     c.ok(err.startswith('GitLab 401'), err, 'a GitLab 401 is the last error')
     date = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=3)).date().isoformat()
-    want = norm(tx('frame/lib/token_expiry.js', 'ownExpired', c.lang).replace('{d}', _dt(date, c.lang)))
+    want = norm(tx('frame/lib/token_expiry.js', 'ownExpired', c.lang).replace('{d}', _ld(date, c.lang)).replace('{p}', 'GitLab'))
     c.ok(want in text and '(GitLab 401)' in text, text, 'the known date of the own token is past: « expired on … », the provider and the status after it')
     # a future date: the answer stays « refused or expired »
     c.page.evaluate("() => { const k = JSON.parse(localStorage.getItem('sogFrame:tokenExpiry')); k.own.expiresAt = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10); localStorage.setItem('sogFrame:tokenExpiry', JSON.stringify(k)) }")
@@ -9112,7 +9316,8 @@ def a184(c):
     row = c.js("(a => a ? [a.tagName, a.getAttribute('href'), a.textContent.replace(/\\s+/g, ' ').trim(), a.getBoundingClientRect().height] : null)(document.querySelector('a.f-grow[data-group=admin]'))")
     c.ok(row and row[0] == 'A' and row[1] == '#settings?card=admin' and norm(row[2]).startswith(norm(G('admin'))) and row[3] >= 43.5, row, 'Administration is a row (a link, 44 px) to its page, not a fold')
     start = c.js("[...document.querySelectorAll('details.f-group[data-group=start] [data-card]')].map(e => e.dataset.card)")
-    c.eq([k for k in start if k in ('identity', 'access', 'onboard')], ['identity', 'access', 'onboard'], '« Mise en route » holds identity, access, and create / join an airline', what='start cards')
+    c.eq([k for k in start if k in ('identity', 'access', 'onboard')], ['identity', 'onboard'], '« Mise en route » holds identity and create / join an airline (the data card — usages and access — is in « Données », SOG-0926)', what='start cards')
+    c.eq(c.js("[...document.querySelectorAll('details.f-group[data-group=data] [data-card]')].map(e => e.dataset.card).filter(k => k === 'access' || k === 'usages')"), ['access'], '« Données » holds the ONE card of the usages and the access, no card « usages »', what='data card')
     c.eq([c.count('[data-card="company"] [data-airline-add]'), c.count('[data-card="company"] [data-company-more]'), c.count('[data-card="onboard"] [data-airline-add]')], [0, 1, 1], 'the device airline card keeps its list and a line that points to « Mise en route »; the wizard is there', what='company card')
     c.shot(f'A184_{c.width}_{lang}_delivered.png')
     c.page.screenshot(path=str(ROOT / 'tests/v3/shots' / f'A184_{c.width}_{lang}_full.png'), full_page=True)
@@ -10041,7 +10246,7 @@ def a230(c):
     rows = open_status(c)
     row = next((r for r in rows if r['k'] == 'token-own'), None)
     when = tx('frame/lib/token_expiry.js', 'inDays', c.lang).replace('{n}', str(_days_left(date)))
-    soon = tx('frame/lib/token_expiry.js', 'ownSoon', c.lang).replace('{d}', _dt(date, c.lang)).replace('{w}', when)
+    soon = tx('frame/lib/token_expiry.js', 'ownSoonPersonal', c.lang).replace('{d}', _ld(date, c.lang)).replace('{w}', when).replace('{p}', 'GitHub')
     c.ok(row is not None and norm(soon) in norm(row['text']) and norm(tx('frame/lib/token_expiry.js', 'declared', c.lang)) in norm(row['text']), [r['k'] for r in rows] if row is None else row['text'],
          'three days ahead: the same alert as GitLab, with « date déclarée »')
     c.ok(all(r['k'] != 'token-own-unknown' for r in rows), [r['k'] for r in rows], 'the line that asks for the date is gone')
@@ -10360,16 +10565,16 @@ def a240(c):
         _expiry_seed(c, own_days=days)
         c.open('fuel')
         open_status(c)
-        c.until("!!document.querySelector('[data-group=start] > summary > .f-ghint[data-reason]')", timeout=15000, what='the summary of the fold says why')
+        c.until("!!document.querySelector('[data-group=data] > summary > .f-ghint[data-reason]')", timeout=15000, what='the summary of the fold says why')
         want = tx(TEC, key, c.lang).replace('{n}', str(days))
-        hint = norm(c.text('[data-group=start] > summary > .f-ghint'))
+        hint = norm(c.text('[data-group=data] > summary > .f-ghint'))
         card = norm(c.text('[data-card=access] > h2'))
-        c.eq(hint, norm(card + ' : ' + want), 'the summary of the fold names the card and the reason', what='summary')
-        c.eq(c.js("(e => e ? (e.dataset.level || '') : null)(document.querySelector('[data-group=start] > summary > .f-status-dot:not([hidden])'))"), 'urgent' if level == 'urgent' else '', 'the dot of the fold is of the right level (red the day before, yellow before)', what='fold dot')
+        c.ok(hint == norm(card + ' : ' + want) or hint.startswith(norm(card + ' : ' + want) + ' + '), hint, 'the summary of the fold names the card and the reason (and « + the title of another card » when another card of the fold needs a look too: « Données » holds the offline bases)')
+        c.eq(c.js("(e => e ? (e.dataset.level || '') : null)(document.querySelector('[data-group=data] > summary > .f-status-dot:not([hidden])'))"), 'urgent' if level == 'urgent' else '', 'the dot of the fold is of the right level (red the day before, yellow before)', what='fold dot')
         c.eq(c.js("(e => e ? (e.dataset.level || '') : null)(document.querySelector('[data-card=access] > h2 > .f-card-dot'))"), level, 'the card at fault carries the same dot inside the fold', what='card dot')
         c.ok(norm(want) in norm(c.js("document.querySelector('#fDevice').title")), c.js("document.querySelector('#fDevice').title"), 'the gear says the reason in its title')
         c.eq(c.js("(e => e ? (e.dataset.level || '') : null)(document.querySelector('[data-card=status] li[data-k=token-own] .f-status-dot'))"), level, 'and the line of the status block', what='line dot')
-        c.js("document.querySelector('[data-group=start] > summary').scrollIntoView({ block: 'center' })")
+        c.js("document.querySelector('[data-group=data] > summary').scrollIntoView({ block: 'center' })")
         c.wait(300)
         c.shot(f'A240_{c.width}_{c.lang}_{days}d.png')
     # nothing before D-5: a token that lives 12 days more is not an alert
@@ -10378,7 +10583,7 @@ def a240(c):
     c.open('fuel')
     open_status(c)
     c.wait(1200)
-    c.eq([c.count('[data-card=status] li[data-k=token-own]'), c.count('[data-group=start] > summary > .f-ghint[data-reason]'), c.count('[data-card=access] > h2 > .f-card-dot')], [0, 0, 0], 'twelve days ahead: no line, no phrase on the fold, no dot on the access card', what='nothing')
+    c.eq([c.count('[data-card=status] li[data-k=token-own]'), c.js("() => /jeton|token/i.test(document.querySelector('[data-group=data] > summary > .f-ghint[data-reason]')?.textContent || '') ? 1 : 0"), c.count('[data-card=access] > h2 > .f-card-dot')], [0, 0, 0], 'twelve days ahead: no line, no phrase on the fold, no dot on the access card', what='nothing')
 
 
 @case('A241', 'Settings: an EXPIRED token is red and says itself everywhere (SOG-0362): the sentence at the top of the Settings, the band under the header, the red dot of the fold, of the card and of the gear — until it is renewed',
@@ -10393,9 +10598,13 @@ def a241(c):
     c.until("!!document.querySelector('[data-token-expired]')", timeout=15000, what='the sentence at the top of the Settings')
     top = c.js("(e => [e.getAttribute('role'), e.textContent.replace(/\\s+/g, ' ').trim(), !!document.querySelector('h1 + [data-token-expired]')])(document.querySelector('[data-token-expired]'))")
     c.ok(top[0] == 'alert' and want in norm(top[1]) and top[2], top, 'the sentence is at the very top of the Settings, a role alert')
+    c.ok(not re.search(r'[{}]', top[1]), top[1], 'the sentence at the top has no placeholder left (« {p} », « {d} »)')
+    import datetime
+    d = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=-3)).date().isoformat()
+    c.ok(norm(tx(TEC, 'ownExpired', c.lang).replace('{d}', _ld(d, c.lang)).replace('{p}', 'GitHub')) in norm(top[1]), top[1], 'the whole sentence: unknown nature, both ways, the date in the one form, the provider named')
     c.until("!!document.querySelector('#fLimit:not([hidden])')", timeout=10000, what='the band under the header')
     c.eq([norm(c.text('#fLimit')), c.attr('#fLimit', 'data-level')], [want, 'expired'], 'the band under the header says it', what='band')
-    c.eq([c.js("(e => e ? (e.dataset.level || '') : null)(document.querySelector('[data-group=start] > summary > .f-status-dot:not([hidden])'))"), c.js("(e => e ? (e.dataset.level || '') : null)(document.querySelector('[data-card=access] > h2 > .f-card-dot'))"), c.js("document.querySelector('#fDevice').dataset.level || ''")], ['expired'] * 3, 'the dots of the fold, of the card and of the gear are red', what='red dots')
+    c.eq([c.js("(e => e ? (e.dataset.level || '') : null)(document.querySelector('[data-group=data] > summary > .f-status-dot:not([hidden])'))"), c.js("(e => e ? (e.dataset.level || '') : null)(document.querySelector('[data-card=access] > h2 > .f-card-dot'))"), c.js("document.querySelector('#fDevice').dataset.level || ''")], ['expired'] * 3, 'the dots of the fold, of the card and of the gear are red', what='red dots')
     c.check_errors()
 
 
@@ -10695,29 +10904,29 @@ def a246(c):
     c.check_errors()
 
 
-@case('A265', 'Settings on a phone: ticking a box of the Usages card does not move what was touched — the page keeps its place, the focus stays on the box, and the second tap, aimed at the coordinates seen before the first, reaches the right box (SOG-0473)',
+@case('A265', 'Settings on a phone: ticking a box of the data card does not move what was touched — the page keeps its place, the focus stays on the box, and the second tap, aimed at the coordinates seen before the first, reaches the right box (SOG-0473)',
       'A', designs=('standard',), screens=False, phone=True, night=False, tags=('settings',),
       rule='SOG-0473: the redraw of a setting changes the height of the sentence « Seul sur cet appareil » / « Aucun moyen d\'échanger » higher in the SAME card; the card being cut by the top edge of the screen, keepPlace (it compensates only blocks entirely above) did not compensate: at 320 px the box moved by 22 px, the keyboard focus was lost and the next tap hit the wrong box. SogSettingsKit.holdTouched / restoreTouched note the control at the touch and put the page back after the redraw (browser anchoring left on)')
 def a265(c):
     c.page.add_init_script("""(() => { const st = document.createElement('style'); st.textContent = 'html, body { scroll-behavior: auto !important }';
       document.addEventListener('DOMContentLoaded', () => document.head.appendChild(st)) })()""")
     c.open('settings', docs=LEVEL3 + [['device/usages.json', {'devices': False, 'users': False, 'single': True}, 'cache']])
-    c.until("!!document.querySelector('[data-card=\"usages\"] [data-u=devices]')", timeout=20000, what='the Usages card')
+    c.until("!!document.querySelector('[data-card=\"access\"] [data-u=devices]')", timeout=20000, what='the data card')
     c.js("document.querySelector('details[data-group=data]')?.setAttribute('open', '')")
     c.page.set_viewport_size({'width': 320, 'height': c.height})
     c.wait(500)
     # the card cut by the top edge of the screen: its top at -70 px, the boxes still in view
-    c.js("() => { const r = document.querySelector('[data-card=\"usages\"]').getBoundingClientRect(); window.scrollBy(0, r.top + 70) }")
+    c.js("() => { const r = document.querySelector('[data-card=\"access\"]').getBoundingClientRect(); window.scrollBy(0, r.top + 70) }")
     c.wait(400)
     pos = c.js("""() => { const r = e => { const b = document.querySelector(e).getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2), top: b.top } };
-      return { card: document.querySelector('[data-card="usages"]').getBoundingClientRect().top, devices: r('[data-u=devices]'), users: r('[data-u=users]'), y: window.scrollY, h: innerHeight,
-        how: document.querySelector('[data-card="usages"] p b').textContent } }""")
+      return { card: document.querySelector('[data-card="access"]').getBoundingClientRect().top, devices: r('[data-u=devices]'), users: r('[data-u=users]'), y: window.scrollY, h: innerHeight,
+        how: document.querySelector('[data-card="access"] p b').textContent } }""")
     c.ok(abs(pos['card'] + 70) <= 2, round(pos['card']), -70, 'the page could be scrolled so that the top of the card is at -70 px (the card is cut by the top edge)')
     c.ok(0 < pos['devices']['y'] < pos['h'] and 0 < pos['users']['y'] < pos['h'], [pos['devices']['y'], pos['users']['y'], pos['h']], 'both boxes in the window',
          'the boxes of the card are in view before the touch')
     # the first touch: the box « devices »
     c.tap('[data-u=devices]')
-    c.until("(b) => document.querySelector('[data-card=\"usages\"] p b').textContent !== b", arg=pos['how'], timeout=8000, what='the sentence of the card changed (the redraw happened)')
+    c.until("(b) => document.querySelector('[data-card=\"access\"] p b').textContent !== b", arg=pos['how'], timeout=8000, what='the sentence of the card changed (the redraw happened)')
     c.js("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
     c.wait(300)
     after = c.js("""() => { const e = document.querySelector('[data-u=devices]'); return { top: e.getBoundingClientRect().top, y: window.scrollY, checked: e.checked,
@@ -16322,6 +16531,9 @@ def a479(c):
     def save(m, repo='https://framagit.org/grp/data', token='glpat-test'):
         mode['m'] = m
         c.js("() => { const n = document.querySelector('#fNotes'); if (n) n.innerHTML = '' }")
+        _door(c)
+        _edit_repo(c)
+        _edit_token(c)
         c.page.fill('[data-card="access"] [data-f="repo"]', repo)
         c.page.fill('[data-card="access"] [data-f="token"]', token)
         c.tap('[data-card="access"] [data-act="access"]')
@@ -17018,7 +17230,7 @@ def a502(c):
     ready('line H')
     c.eq(row(), norm(L('off') + ' · ' + many(L('never')).replace('{n}', '7') + ' ' + L('enable')), 'sending is not on: said, with the number never sent, and the way to turn it on', what='row H')
     c.eq([flag(), c.js("document.querySelector('[data-card=\"sync\"] [data-sync-last]').className")], ['yes', 'f-warn'], 'warning colour at once: a pass 10 minutes ago does not make it fine', what='late H')
-    c.eq(c.attr('[data-card="sync"] [data-sync-enable]', 'href'), '#settings?card=usages', 'the link goes to the card of the usages', what='link H')
+    c.eq(c.attr('[data-card="sync"] [data-sync-enable]', 'href'), '#settings?card=access', 'the link goes to the card of the usages and of the access (one card, SOG-0926)', what='link H')
     c.eq(btn(), S('writeAll'), 'the button says what it does: it writes to the workstation, it sends nothing', what='button H')
     c.eq(norm(c.text('[data-card="sync"] [data-sync-hint]')), S('hintLocal'), 'and so does the sentence under it', what='hint H')
     shot('carte_envoi_non_active')
