@@ -669,12 +669,52 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
     st = {'status': None, 'posts': [], 'cancels': [], 'views': list(views), 'i': 0, 'current': last, 'cancelled': False, 'start': start, 'syncs': 0,
           'sync': sync or {'changes': 0, 'ahead': 0, 'merging': False, 'last': None}, 'verbs': verbs, 'verbs_calls': 0,
           'inventory': inventory, 'inventory_calls': 0, 'personal': personal, 'personal_posts': [], 'personal_refuse': False, 'personal_gets': 0, 'xplane': None, 'xplane_posts': [], 'xplane_gets': 0, 'xplane_answer': None, 'xplane_build': None,
-          'running': busy_running, 'gets': [], 'releases': [], 'release_alive': False, 'cycle': cycle, 'publish': publish, 'last_results': last_results}
+          'running': busy_running, 'by_id': {}, 'gets': [], 'releases': [], 'release_alive': False, 'cycle': cycle, 'publish': publish, 'last_results': last_results}
+
+    def own_id(p):
+        """SOG-0841: the id of the job a POST starts when a branch of the handler below answers it from what the case scripts (st['collect'], st['cycle']...), else None (the job keeps the id of `start`, its views
+        are those of `views`).  ONE rule for every such read: it has the id of its KIND, and the poll of that id is answered by the post the id was given to, never by the LAST post (two reads in a row, `cycle` then
+        `status`, the Map's circuits then base/charts, answered each other).  The ids are those the bodies of the answers always carried; the order is that of the branches of the poll."""
+        s, v, a = p.get('set'), p.get('verb'), p.get('args') or {}
+        if s == 'xplane':   # the reading of the X-Plane network (Q-0108)
+            return 'jxp'
+        if s == 'stats':   # SOG-0521 (1): the job stats/output, here « use-root »
+            return 'jso'
+        if s == 'base' and v in ('space', 'chartcache') and st.get('space') is not None:   # SOG-0903: `space` is the RESULT of the read-only base/space (a dict, or a function), LIVE; `chartcache` answers purge / limit through `st['chartcache'](args)`
+            return 'jsp' if v == 'space' else 'jcc'
+        if s == 'base' and v == 'charts' and st.get('charts_local') is not None:   # SOG-0843: the state of the charts of the workstation (base/charts local) is a read of its own
+            return 'jch'
+        if s == 'base' and v == 'collect' and st.get('collect') is not None:   # SOG-0741
+            return 'jco'
+        if s == 'base' and v == 'ead' and ((st.get('ead_hold') and a.get('action') == 'take') or st.get('ead') is not None):   # SOG-0825, SOG-0745
+            return 'jea'
+        if s == 'base' and v == 'package' and st.get('package') is not None:   # SOG-0746
+            return 'jpk'
+        if s == 'base' and v == 'ead-update' and st.get('ead_update_hold'):   # SOG-0824
+            return 'jed'
+        if s == 'base' and v in ('ead-plan', 'ead-update') and st.get('ead_' + v.split('-', 1)[1]) is not None:   # SOG-0772
+            return 'jed'
+        if v == 'cycle' and st.get('cycle') is not None:
+            return 'jcy'
+        if v == 'last' and st.get('last_results') is not None:   # K191
+            return 'jla'
+        if v == 'publish' and st.get('publish') is not None:   # SOG-0262, lot C
+            return 'jpb'
+        if s == 'vfr' and v == 'circuits' and st.get('circuits') is not None:   # SOG-0253
+            return 'jvc'
+        if s == 'base' and v == 'scope' and st.get('scope') is not None:   # SOG-0754 lot 2
+            return 'jsc'
+        if s in ('proc', 'vfr', 'aircraft', 'pdf') and v == 'status' and st.get('setstate') is not None:   # SOG-0119
+            return 'jss'
+        if v == 'status' and st.get('status') is not None:
+            return 'jst'
+        return None
 
     def handler(route):
         req = route.request
         u = urllib.parse.urlparse(req.url)
         code, body = 200, {}
+        post = st['by_id'].get(urllib.parse.parse_qs(u.query).get('id', [''])[0])   # the post the polled id was given to (own_id); None: a job of `start` / `views`, or of the running operation
         if u.path.endswith('/__setup/status'):
             body = STATUS
         elif u.path.endswith('/__setup/sync-status'):
@@ -763,24 +803,18 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 code, body = st['start']
                 if callable(st.get('refuse')):   # SOG-0841: a launcher whose lanes are those of tools/regen_jobs.py (a long job is running): the function answers (status, body) for the post it is given, or None
                     code, body = st['refuse'](st['posts'][-1]) or (code, body)
-                if st['posts'][-1].get('set') == 'xplane' and code == 200:   # the reading of the X-Plane network is a job of its own (`jxp`): no other read can take its answer
-                    body = {'job': 'jxp'}
-                if st['posts'][-1].get('set') == 'vfr' and st['posts'][-1].get('verb') == 'circuits' and code == 200 and st.get('circuits') is not None:   # SOG-0841: the read of the circuits is a job of its own (`jvc`): another read posted meanwhile (the Map also reads base/charts) cannot take its answer — every other job shares `j1` and is answered after the LAST post
-                    body = {'job': 'jvc'}
-                if st['posts'][-1].get('set') == 'stats' and code == 200:   # SOG-0521 (1): the job stats/output (`jso`), here « use-root »
-                    body = {'job': 'jso'}
-                if st['posts'][-1].get('set') == 'base' and st['posts'][-1].get('verb') in ('space', 'chartcache') and code == 200 and st.get('space') is not None:   # SOG-0903: `space` is the RESULT of the read-only base/space (a dict, or a function), LIVE; `chartcache` answers purge / limit through `st['chartcache'](args)`
-                    body = {'job': 'jsp' if st['posts'][-1]['verb'] == 'space' else 'jcc'}
-                if st['posts'][-1].get('set') == 'base' and st['posts'][-1].get('verb') == 'charts' and code == 200 and st.get('charts_local') is not None:   # SOG-0843: the state of the charts of the workstation (base/charts local) is a read of its own (`jch`)
-                    body = {'job': 'jch'}
+                own = own_id(st['posts'][-1])   # SOG-0841: ONE rule for every read the case scripts: it gets the id of its kind and is answered by the post that id was given to (st['by_id']), never by the last post — two reads in a row (the Map: circuits, then base/charts) cannot take each other's answer
+                if own and code == 200:
+                    body = {'job': own}
+                    st['by_id'][own] = st['posts'][-1]
                 if code == 409 and busy_view:
                     st['current'] = busy_view
-            elif 'id=jsp' in u.query or 'id=jcc' in u.query:
-                last = [p for p in st['posts'] if p.get('set') == 'base' and p.get('verb') == ('space' if 'id=jsp' in u.query else 'chartcache')][-1]
-                res = st['space']() if 'id=jsp' in u.query and callable(st['space']) else st['space'] if 'id=jsp' in u.query else st['chartcache'](last.get('args') or {})
-                body = {'id': 'jsp' if 'id=jsp' in u.query else 'jcc', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'cartes', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=jch' in u.query:
-                asked = [p for p in st['posts'] if p.get('set') == 'base' and p.get('verb') == 'charts'][-1:]
+            elif post and post.get('set') == 'base' and post.get('verb') in ('space', 'chartcache'):
+                last = post
+                res = st['space']() if last['verb'] == 'space' and callable(st['space']) else st['space'] if last['verb'] == 'space' else st['chartcache'](last.get('args') or {})
+                body = {'id': 'jsp' if last['verb'] == 'space' else 'jcc', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'cartes', 'log': [], 'result': res, 'zones': {}}
+            elif post and post.get('set') == 'base' and post.get('verb') == 'charts':
+                asked = [post]
                 if asked and (asked[0].get('args') or {}).get('action') == 'review':   # SOG-0889 (b): `charts_review` is the RESULT of base/charts { action: 'review' } (a dict, or a function); none given: the launcher cannot say
                     res = st.get('charts_review', {'ok': False, 'reason': 'unreadable'})
                     res = res() if callable(res) else res
@@ -788,85 +822,85 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                     st['charts_reads'] = st.get('charts_reads', 0) + 1   # SOG-0843: `charts_local` is the RESULT of base/charts { action: 'local' } (a dict, or a function), LIVE
                     res = st['charts_local']() if callable(st['charts_local']) else st['charts_local']
                 body = {'id': 'jch', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'charts', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=jso' in u.query:
-                args = [p for p in st['posts'] if p.get('set') == 'stats'][-1].get('args') or {}
+            elif post and post.get('set') == 'stats':
+                args = post.get('args') or {}
                 res = st['stats_output'](args) if callable(st.get('stats_output')) else {'ok': False, 'reason': 'no-output'}
                 body = {'id': 'jso', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'étapes', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=jvc' in u.query:
+            elif post and post.get('set') == 'vfr' and post.get('verb') == 'circuits':
                 body = {'id': 'jvc', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'terrains', 'log': [], 'result': st['circuits'], 'zones': {}}   # vfr/circuits (SOG-0253): read only, what the launcher kept of the user’s XML; found by its id (SOG-0841), not by the last post
-            elif 'id=jxp' in u.query:
+            elif post and post.get('set') == 'xplane':
                 res = st['xplane_build']   # xplane/build (Q-0108): the reading of the X-Plane network; the failure is a job in error with its reason
                 if callable(res):
-                    res = res([p for p in st['posts'] if p.get('set') == 'xplane'][-1].get('args') or {})
+                    res = res(post.get('args') or {})
                 if res is None:
                     res = _XP_NET
                 if isinstance(res, dict) and res.get('ok') is True and isinstance(st['xplane'], dict):   # the launcher now holds a network: the GET says its zones, and its cycle when it says `built` at all
                     st['xplane'] = {**st['xplane'], 'zones': res.get('zones'), **({'built': res.get('cycle')} if 'built' in st['xplane'] else {})}
                 body = {'id': 'jxp', 'state': 'done' if isinstance(res, dict) and res.get('ok') is True else 'error', 'step': '', 'done': 1, 'total': 1, 'unit': 'zones', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'collect' and st['posts'][-1].get('set') == 'base' and st.get('collect') is not None:
-                res = st['collect'](st['posts'][-1].get('args') or {})   # base/collect (SOG-0741): the RESULT, a function of its args { source, action } (a refusal is a job « done » with ok: false, like the launcher's)
+            elif post and post.get('verb') == 'collect' and post.get('set') == 'base' and st.get('collect') is not None:
+                res = st['collect'](post.get('args') or {})   # base/collect (SOG-0741): the RESULT, a function of its args { source, action } (a refusal is a job « done » with ok: false, like the launcher's)
                 body = {'id': 'jco', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'étapes', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'ead' and st.get('ead_hold') and (st['posts'][-1].get('args') or {}).get('action') == 'take':
+            elif post and post.get('verb') == 'ead' and st.get('ead_hold') and (post.get('args') or {}).get('action') == 'take':
                 # base/ead take held « running » until the cancel is received (SOG-0825, « Arrêter »)
                 body = {'id': 'jea', 'state': 'cancelled' if st['cancelled'] else 'running', 'step': 'lecture des documents par l’EAD', 'done': 0, 'total': 1, 'unit': 'étapes', 'log': [], 'result': None, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'ead' and st['posts'][-1].get('set') == 'base' and st.get('ead') is not None:
-                res = st['ead'](st['posts'][-1].get('args') or {})   # base/ead (SOG-0745, the EAD of the user): the RESULT, a function of its args { source, action: status | take } (a refusal is a job « done » with ok: false)
+            elif post and post.get('verb') == 'ead' and post.get('set') == 'base' and st.get('ead') is not None:
+                res = st['ead'](post.get('args') or {})   # base/ead (SOG-0745, the EAD of the user): the RESULT, a function of its args { source, action: status | take } (a refusal is a job « done » with ok: false)
                 body = {'id': 'jea', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'documents', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'package' and st['posts'][-1].get('set') == 'base' and st.get('package') is not None:
-                pargs = st['posts'][-1].get('args') or {}   # base/package (SOG-0746, the package of the publisher by gesture): the RESULT, a function of its args { source, action: find | take }
+            elif post and post.get('verb') == 'package' and post.get('set') == 'base' and st.get('package') is not None:
+                pargs = post.get('args') or {}   # base/package (SOG-0746, the package of the publisher by gesture): the RESULT, a function of its args { source, action: find | take }
                 hold = st.get('package_hold')   # (done, total) bytes: a `take` stays « running » with them until the test sets None (the progress of the capture)
                 if hold and pargs.get('action') == 'take':
                     body = {'id': 'jpk', 'state': 'running', 'step': 'prise du paquet', 'done': hold[0], 'total': hold[1], 'unit': 'octets', 'log': [], 'result': None, 'zones': {}}
                 else:
                     res = st['package'](pargs)
                     body = {'id': 'jpk', 'state': 'cancelled' if isinstance(res, dict) and res.get('cancelled') else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'octets', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'ead-update' and st.get('ead_update_hold'):
+            elif post and post.get('verb') == 'ead-update' and st.get('ead_update_hold'):
                 # base/ead-update held « running » until the test lets it go, or until the cancel (SOG-0824, « Arrêter » of « Mettre à jour ce pays »)
                 body = {'id': 'jed', 'state': 'cancelled' if st['cancelled'] else 'running', 'step': 'lecture des documents par l’EAD', 'done': 0, 'total': 1, 'unit': 'étapes', 'log': [], 'result': None, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') in ('ead-plan', 'ead-update') and st['posts'][-1].get('set') == 'base' and st.get('ead_' + st['posts'][-1]['verb'].split('-', 1)[1]) is not None:
-                eargs = st['posts'][-1].get('args') or {}   # base/ead-plan (a READ: no request to the EAD) and base/ead-update (the sub-phase of « Mettre à jour », SOG-0772): the RESULT is a function of the args { zones }
-                eres = st['ead_' + st['posts'][-1]['verb'].split('-', 1)[1]](eargs)
+            elif post and post.get('verb') in ('ead-plan', 'ead-update') and post.get('set') == 'base' and st.get('ead_' + post['verb'].split('-', 1)[1]) is not None:
+                eargs = post.get('args') or {}   # base/ead-plan (a READ: no request to the EAD) and base/ead-update (the sub-phase of « Mettre à jour », SOG-0772): the RESULT is a function of the args { zones }
+                eres = st['ead_' + post['verb'].split('-', 1)[1]](eargs)
                 body = {'id': 'jed', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'documents', 'log': [], 'result': eres, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'cycle' and st.get('cycle') is not None:
+            elif post and post.get('verb') == 'cycle' and st.get('cycle') is not None:
                 res = st['cycle']
                 if callable(res):   # the answer depends on the zone asked for (the view per zone, K182)
-                    res = res(st['posts'][-1].get('args') or {})
+                    res = res(post.get('args') or {})
                 body = {'id': 'jcy', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'zones', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'last' and st.get('last_results') is not None:
+            elif post and post.get('verb') == 'last' and st.get('last_results') is not None:
                 res = st['last_results']   # the journal of the launcher (K191), LIVE: the test changes what the launcher «remembers»
                 if callable(res):
-                    res = res(st['posts'][-1].get('args') or {})
+                    res = res(post.get('args') or {})
                 body = {'id': 'jla', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'zones', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'publish' and st.get('publish') is not None:
+            elif post and post.get('verb') == 'publish' and st.get('publish') is not None:
                 res = st['publish']   # `publish` (SOG-0262, lot C): the RESULT of base/publish, a dict or a function of its args `{zone, dry}` (the plan, then the real run)
                 if callable(res):
-                    res = res(st['posts'][-1].get('args') or {})
+                    res = res(post.get('args') or {})
                 body = {'id': 'jpb', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'étapes', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'scope' and st['posts'][-1].get('set') == 'base' and st.get('scope') is not None:
+            elif post and post.get('verb') == 'scope' and post.get('set') == 'base' and st.get('scope') is not None:
                 st['scope_reads'] = st.get('scope_reads', 0) + 1   # SOG-0754 lot 2: a READ of the state of the workstation, type by type (base/scope)
                 if st.get('scope_hold'):
                     body = {'id': 'jsc', 'state': 'running', 'step': 'lecture', 'done': 0, 'total': 1, 'unit': 'zones', 'log': [], 'result': None, 'zones': {}}   # the table is still being read (the test lets it go)
                 else:
                     res = st['scope']
                     if callable(res):
-                        res = res(st['posts'][-1].get('args') or {})
-                    want = (st['posts'][-1].get('args') or {}).get('zones')   # a LIST of zones (1 to 60), like the real launcher's: only those are answered
+                        res = res(post.get('args') or {})
+                    want = (post.get('args') or {}).get('zones')   # a LIST of zones (1 to 60), like the real launcher's: only those are answered
                     if want is not None and isinstance(res, dict) and isinstance(res.get('zones'), dict):
                         res = {**res, 'zones': {k: v for k, v in res['zones'].items() if k in want}}
                     body = {'id': 'jsc', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'zones', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'status' and st['posts'][-1].get('set') in ('proc', 'vfr', 'aircraft', 'pdf') and st.get('setstate') is not None:
-                res = st['setstate'].get(st['posts'][-1]['set'])   # the state verbs of the other sets (SOG-0119: proc/status, vfr/status, aircraft/status): a dict, or a function of the args
+            elif post and post.get('verb') == 'status' and post.get('set') in ('proc', 'vfr', 'aircraft', 'pdf') and st.get('setstate') is not None:
+                res = st['setstate'].get(post['set'])   # the state verbs of the other sets (SOG-0119: proc/status, vfr/status, aircraft/status): a dict, or a function of the args
                 if callable(res):
-                    res = res(st['posts'][-1].get('args') or {})
-                st.setdefault('setstate_reads', []).append([st['posts'][-1]['set'], st['posts'][-1].get('args')])
+                    res = res(post.get('args') or {})
+                st.setdefault('setstate_reads', []).append([post['set'], post.get('args')])
                 body = {'id': 'jss', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'états', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'status' and st.get('status') is not None:
+            elif post and post.get('verb') == 'status' and st.get('status') is not None:
                 res = st['status']
                 st['status_served'] = st.get('status_served', 0) + 1   # a read of the state was answered (the client of the launcher polls a job about once a second)
                 if callable(res):   # the answer depends on what was asked (args: zones, personal), like the real launcher's
-                    res = res((st['posts'][-1].get('args') or {}))
+                    res = res((post.get('args') or {}))
                 if st.get('by_args'):   # like the real launcher: the state of the zones asked for only (60 at most)
-                    want = (st['posts'][-1].get('args') or {}).get('zones')
+                    want = (post.get('args') or {}).get('zones')
                     res = {**res, 'zones': {k: v for k, v in res['zones'].items() if want is None or k in want}}
                 body = {'id': 'jst', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'zones', 'log': [], 'result': res, 'zones': {}}
             elif 'id=' in u.query and st['running'] and f"id={st['running']['id']}" in u.query:

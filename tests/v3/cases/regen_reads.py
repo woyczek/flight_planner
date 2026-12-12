@@ -222,6 +222,30 @@ def d372(c):
     c.check_errors()
 
 
+@case('L1302', 'The fake launcher answers a poll by the post its id was given to, never by the last post: reads of different kinds posted one after the other (cycle, status, the circuits, base/charts) are polled afterwards, the FIRST one last, and each gets its own result; a read nobody scripted is an error job, not an exception of the handler',
+      'L', tags=('launcher',), screens=False, designs=('standard',), night=False, langs4=False,
+      rule='SOG-0841 (12 Dec 2026, D372 red by the order of the reads): the fake launcher of cases/data.py answered every poll from posts[-1] (all the jobs share the id j1): the poll of a read got the answer of the read posted after it, or an IndexError of the handler; red before: the four ids were j1 and the results those of the last post')
+def l1302(c):
+    import importlib
+    D = importlib.import_module('cases.data')
+    st = D._launcher(c, [], verbs=D._VERBS + ['vfr/circuits'])
+    st['cycle'] = {'ok': True, 'cycle': '2611', 'from': 'cycle'}
+    st['status'] = {'ok': True, 'zones': {}, 'from': 'status'}
+    st['circuits'] = {'ok': True, 'aerodromes': {}, 'from': 'circuits'}
+    c.page.goto(f'{c.base}/docs/CHANGELOG.md', wait_until='load')   # a page with no script of the suite: only this case posts to the launcher
+    got = c.js("""async () => {
+      const post = async b => (await (await fetch('/__setup/regen/job', { method: 'POST', body: JSON.stringify(b) })).json()).job;
+      const get = async id => await (await fetch('/__setup/regen/job?id=' + id)).json();
+      const ids = [await post({ set: 'base', verb: 'cycle', args: { zone: 'LF' } }), await post({ set: 'base', verb: 'status', args: {} }),
+        await post({ set: 'vfr', verb: 'circuits', args: {} }), await post({ set: 'base', verb: 'charts', args: { action: 'published' } })];
+      const back = [];
+      for (const id of [...ids].reverse()) back.unshift(await get(id));   // the last posted is polled first, the first posted last
+      return [ids, back.map(v => v.state), back.map(v => (v.result || {}).from || null), back[3].result] }""")
+    c.eq(got, [['jcy', 'jst', 'jvc', 'j1'], ['done', 'done', 'done', 'error'], ['cycle', 'status', 'circuits', None], {'ok': False, 'reason': 'unreadable'}],
+         'each read has its own id and its own result, whatever the order of the polls; the read nobody scripted is an error job', what='ids and results')
+    c.check_errors()
+
+
 @case('K1463', 'The compiled file of an aerodrome that vfr/circuits opens at each mount of the Map is bounded: sia/vfr/<ICAO>.json of 2 000 000 bytes is read (its source.sha256 is given), one byte more is not (None)',
       'K', static=True, tags=('launcher',),
       rule='SOG-0841 (Sécurisation, 7 Dec 2026, condition of the commit 2): vfr/circuits runs beside everything now and called json.load on a file any pilot can write, with no bound; the bound is that of MAX_BUILT_BYTES of tools/regen/vfr.py and the read is one bounded read (no window between the size and the read)')
