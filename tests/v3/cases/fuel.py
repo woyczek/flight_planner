@@ -5040,7 +5040,9 @@ def f151(c):
         c.js("""() => { FrameData.configure({ transport: { ...FrameData.launcher({}), quick: true }, identity: { trigram: 'ABC' } });
           window.__w = FrameData.adapter({ id: 'testwriter', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] }) }""")
         f = c.doc('pilot/ABC/current_flight.json') or {}
-        c.js("(d) => window.__w.put('pilot/ABC/current_flight.json', d)", {**f, 'updated_at': '2026-11-12T18:00:00Z'})
+        # a change of the PILOT (SOG-0282, ba26aee42: the write of the opening is a recalculation, never held; a write that changes only
+        # updated_at is not written at all, SOG-0209) — here a remark, so the flight carries a change of his and is held
+        c.js("(d) => window.__w.put('pilot/ABC/current_flight.json', d)", {**f, 'remark': 'F151', 'updated_at': '2026-11-12T18:00:00Z'})
         to_step(c, 4)
         c.until(f"!!document.querySelector('{FUEL} [data-send]:not([hidden]) [data-do=sendflight]:not([disabled])')", timeout=10000,
                 what=f'{w} px: the flight held, its gesture offered')
