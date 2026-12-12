@@ -7876,11 +7876,11 @@
    "id": "Q-0383",
    "fiche": "SOG-0927",
    "app": "pilote",
-   "question": "Carburant, début de descente : la tuile dit 92 NM avant l’arrivée (la règle de ta fiche, pente 300 ft/NM + marge 5 NM), le carburant compte une descente de 72 NM (1 500 ft/min à 250 kt). Lequel garder pour les deux ?",
-   "context": "Vol KJFK → LFPO au FL310 de la maquette. Le relais recommande la fiche : c’est ton réglage, et un pilote vole le début de descente affiché ; compter le carburant sur une autre descente laisse deux vérités. Features penche pour le modèle, qui ne change aucun chiffre de carburant.",
+   "question": "Carburant, descente : ta fiche a deux règles qui se contredisent, un taux (1 500 ft/min) et une pente (300 ft/NM + marge 5 NM). La tuile suit la pente (TOD à 92 NM), le carburant suit le taux (72 NM). Laquelle commande les deux ?",
+   "context": "Exemple mesuré par Features : KJFK → LFPO, C-130J inventé, FL310 puis FL260 à KONAN. Aujourd’hui bloc 24 756 kg, étape 22 256 kg, 10:00. Avec la pente : bloc 24 704 kg, étape 22 181 kg, 10:01, descente à 1 180 ft/min. Avec le taux : chiffres identiques, tuile à 72 NM. Le relais recommande la pente : c’est la règle du pilote pour commencer sa descente, avec sa marge. Features penche pour le taux. Le réglage qui ne sert plus sera retiré de la fiche ou dit « sans effet », sur ton mot.",
    "options": [
-    "La règle de la fiche pour les deux : le carburant compte la descente que tu vois (son chiffre change un peu)",
-    "Le modèle pour les deux : aucun chiffre de carburant ne change, mais « pente + marge » de la fiche ne sert plus au début de descente",
+    "La pente et la marge : tu vois et le carburant compte la même descente (bloc −52 kg sur l’exemple) ; le taux de la fiche ne commande plus la descente",
+    "Le taux : aucun chiffre de carburant ne change ; la tuile passe à 72 NM ; la pente et la marge de la fiche ne servent plus",
     "Plus tard (le lot part au train de 17 h)"
    ],
    "since": "2026-12-12",
