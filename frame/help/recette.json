@@ -2,8 +2,8 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-12-11",
-  "tests": 550,
+  "at": "2026-12-12",
+  "tests": 559,
   "verdicts": 318
  },
  "apps": [
@@ -470,6 +470,32 @@
    "state": "ok",
    "delivered": "2026-11-13T13:15:17Z",
    "at": "2026-11-25T13:08:04Z"
+  },
+  {
+   "id": "SOG-0121",
+   "app": "maintenance",
+   "title": {
+    "fr": "Administration : la carte « Hôtes que la page peut contacter », en lecture seule, par catégorie et avec l'origine de chaque hôte (code, configuration du…",
+    "en": "Administration: the read-only card \"Hosts this page may contact\", by category and with the origin of each host (code, launcher configuration); a case checks that every provider of the table is there; ",
+    "de": "Verwaltung: die schreibgeschützte Karte „Hosts, die die Seite kontaktieren darf“, nach Kategorie und mit der Herkunft jedes Hosts (Code, Starter-Konfiguration); ein Fall prüft, dass jeder Anbieter der",
+    "es": "Administración: la tarjeta de solo lectura «Hosts que la página puede contactar», por categoría y con el origen de cada host (código, configuración del lanzador); un caso comprueba que cada proveedor "
+   },
+   "test": "Réglages › Administration : « Hôtes que la page peut contacter » liste les hôtes rangés par origine, un pli fermé par origine avec son compte ; « Ajoutés par vous » est ouvert ; rien ne déborde au téléphone.",
+   "since": "2026-12-12",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0123",
+   "app": "maintenance",
+   "title": {
+    "fr": "Logo de la compagnie : un SVG déposé est converti d'office en PNG par l'appli (demande du 2/11)",
+    "en": "Airline logo: an SVG dropped in is converted to PNG by the app (request of 2 Nov)",
+    "de": "Logo der Gesellschaft: ein abgelegtes SVG wird von der App automatisch in PNG umgewandelt (Wunsch vom 2.11.)",
+    "es": "Logotipo de la compañía: un SVG depositado se convierte automáticamente a PNG en la aplicación (petición del 2/11)"
+   },
+   "test": "Compagnie › Réglages : dépose un logo en SVG. Il s'affiche dans l'en-tête comme un PNG, aux bonnes proportions.",
+   "since": "2026-12-12",
+   "state": "known"
   },
   {
    "id": "SOG-0125",
@@ -2605,6 +2631,19 @@
    "at": "2026-11-13T15:43:59Z"
   },
   {
+   "id": "SOG-0282",
+   "app": "maintenance",
+   "title": {
+    "fr": "Ouvrir un vol l'écrit déjà, sans aucun geste (profil, vents en altitude, route normalisée)",
+    "en": "Opening a flight already writes it, with no gesture (profile, winds aloft, normalised route)",
+    "de": "Opening a flight already writes it, with no gesture (profile, winds aloft, normalised route)",
+    "es": "Opening a flight already writes it, with no gesture (profile, winds aloft, normalised route)"
+   },
+   "test": "Pilote › Carburant : ouvre un vol déjà enregistré sans rien toucher. Aucun envoi « à faire » n'apparaît (ni compte, ni pastille) ; change une remarque : l'envoi est proposé.",
+   "since": "2026-12-12",
+   "state": "known"
+  },
+  {
    "id": "SOG-0284",
    "app": "maintenance",
    "title": {
@@ -4062,6 +4101,19 @@
    "at": "2026-11-17T15:19:36Z"
   },
   {
+   "id": "SOG-0388",
+   "app": "pilote",
+   "title": {
+    "fr": "Carte, sol d'un terrain : le cartouche d'une piste est dessiné sous un taxiway",
+    "en": "Map, aerodrome ground: a runway label is drawn under a taxiway",
+    "de": "Karte, Flugplatzboden: ein Pistenschild wird unter einem Rollweg gezeichnet",
+    "es": "Mapa, suelo de un aeródromo: el rótulo de una pista se dibuja bajo una calle de rodaje"
+   },
+   "test": "Pilote › Carte : zoome sur un terrain avec sa couche sol. Les numéros de piste (« 09 », « 27 »…) se lisent en entier, aucun trait du sol ne passe dessus.",
+   "since": "2026-12-12",
+   "state": "known"
+  },
+  {
    "id": "SOG-0389",
    "app": "pilote",
    "title": {
@@ -4805,6 +4857,19 @@
    "state": "ok",
    "delivered": "2026-11-18T09:36:00Z",
    "at": "2026-11-18T17:02:47Z"
+  },
+  {
+   "id": "SOG-0457",
+   "app": "compagnie",
+   "title": {
+    "fr": "Brief : la carte rapide de la mission dès le tirage, à côté du brief en vue large",
+    "en": "Brief: the fast mission map as soon as the mission is drawn, beside the brief on a wide screen",
+    "de": "Briefing: die schnelle Missionskarte gleich nach der Auslosung, auf breitem Bildschirm neben dem Briefing",
+    "es": "Brief: el mapa rápido de la misión desde el sorteo, junto al brief en pantalla ancha"
+   },
+   "test": "Compagnie › Missions : tire une mission, puis ouvre son Brief. À l'ordinateur, la carte de la mission (« Théâtre ») est à côté du brief dès le tirage ; au téléphone, elle vient après le résumé et les risques, la ligne des zones sous la carte.",
+   "since": "2026-12-12",
+   "state": "known"
   },
   {
    "id": "SOG-0458",
@@ -6071,6 +6136,16 @@
    "state": "ok",
    "delivered": "2026-11-23T08:22:06Z",
    "at": "2026-11-25T13:41:14Z"
+  },
+  {
+   "id": "SOG-0553",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant : par vent inconnu, l'« Étape » de la barre du bas est une valeur seule alors que la ligne de route donne une fourchette"
+   },
+   "test": "Pilote › Carburant, au téléphone (390 px) : un vol dont le vent est inconnu. Dans la barre du bas, « Étape » donne une fourchette (« 2 204–2 410 kg »), comme la ligne de route ; rien n'est coupé.",
+   "since": "2026-12-12",
+   "state": "known"
   },
   {
    "id": "SOG-0554",
@@ -7541,6 +7616,16 @@
    "state": "known"
   },
   {
+   "id": "SOG-0838",
+   "app": "maintenance",
+   "title": {
+    "fr": "Données : une page d'Islande déposée à la main et refusée (balise jamais finie) est dite « aucune page déposée » (relais, 07/12)"
+   },
+   "test": "Compagnie › Données › Islande : dépose à la main une page que le lecteur refuse. La page dit le nom du fichier refusé et la raison, au lieu de « aucune page déposée ».",
+   "since": "2026-12-12",
+   "state": "known"
+  },
+  {
    "id": "SOG-0882",
    "app": "maintenance",
    "title": {
@@ -7711,6 +7796,16 @@
    "state": "known"
   },
   {
+   "id": "SOG-0913",
+   "app": "pilote",
+   "title": {
+    "fr": "Carburant au téléphone en paysage : la barre « Résultat » prend plus du tiers de la hauteur"
+   },
+   "test": "Pilote › Carburant, téléphone tourné en paysage : la barre « Résultat » tient sur deux rangées basses (le contexte, puis le bloc et les trois tuiles) et laisse voir le haut de la page.",
+   "since": "2026-12-12",
+   "state": "known"
+  },
+  {
    "id": "SOG-0914",
    "app": "maintenance",
    "title": {
@@ -7738,6 +7833,16 @@
    },
    "test": "Compagnie › Données : dépose la fiche AD 4 d'un terrain de Bosnie-Herzégovine (PDF de l'AIP). Puis Pilote › Carte › ce terrain : sa fiche montre une ligne « Tour de piste » avec le côté et la hauteur tels qu'imprimés. Le PDF n'est pas gardé, seuls les faits le sont.",
    "since": "2026-12-11",
+   "state": "known"
+  },
+  {
+   "id": "SOG-0918",
+   "app": "maintenance",
+   "title": {
+    "fr": "Données : les lecteurs officiels livrés sont invisibles tant que le pays n’est pas défini"
+   },
+   "test": "Compagnie › Données : ouvre une région (Europe du Nord, par exemple). Chaque État est une ligne (« Suède · LFV · paquet à déposer »), lecteurs officiels compris, même si le pays n'est pas encore défini.",
+   "since": "2026-12-12",
    "state": "known"
   },
   {
