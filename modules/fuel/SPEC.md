@@ -79,7 +79,10 @@ All checked by the quote and levels benches (F80) unless said.
   quote then uses the sheet's constant values).
 - **Climb**: the model's climb to min(level, ceiling) — the chosen climb law when it reaches the level, else the profile climb, said —
   else level ÷ climb rate (1,200 ft/min), its distance at the climb TAS (220 kt).
-- **Descent**: level ÷ descent rate (1,500 ft/min), its distance at the descent TAS (250 kt).
+- **Descent**: level ÷ descent rate (1,500 ft/min), its distance at the descent TAS: the sheet's `descent.tasKt`; else its IAS
+  (`descent.iasKt`, the sheet's or the one the EUROCONTROL APD sheet fills) converted to a TAS at the mean altitude of the descent (half
+  the last level, standard atmosphere: 250 kt IAS from FL260 is 305 kt TAS); else 250 kt (SOG-0927, suite 1, 12 Dec 2026). The speed
+  changes the distance only: the time and the fuel of the descent are the rate's.
 - **Cruise**: the distance less the climb and descent distances (never negative), at the model's TAS and flow at the level (else the
   retained ones); ground speed = TAS + wind component, never under 80 kt.
 - **Phase flows**: climb = the RPM table at the climb RPM and half the level, else the sheet's climb flow, else the cruise flow;
@@ -103,7 +106,7 @@ All checked by the quote and levels benches (F80) unless said.
   FLxxx » buttons follow them); the result bar keeps the plan's real quote. Beyond the ceiling the model's extension stays (dotted).
 - **Totals**: trip = climb + cruise + steps + descent; contingency = trip × %; block = taxi + trip + contingency + reserve.
 - **Time and TOD**: time = climb + cruise + steps + descent minutes; TOD = the descent the fuel counts, `descent.nm` = descent TAS ×
-  last level ÷ descent rate (the sheet's, else 1 500 ft/min at 250 kt). ONE descent (SOG-0927, Q-0383 decided by the user, 12 Dec 2026,
+  last level ÷ descent rate (the sheet's, else 1 500 ft/min; the TAS as under « Descent »). ONE descent (SOG-0927, Q-0383 decided by the user, 12 Dec 2026,
   « Calcul carbu. »): the tile « TOD avant l'arrivée », `profile.todNm`, the TOD mark of the cut and the winds of the route read it; the
   sheet's `tod` gradient and buffer (V2's « pente + marge ») no longer drive any descent.
 - **No fuel flow known**: the quote says so (`hasFuel` false) instead of a misleading zero.

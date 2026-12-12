@@ -16429,3 +16429,59 @@ def f437(c):
          what='tiles')
     c.check_errors()
 
+
+def _f438_tas(ias, ft):
+    """TAS (kt) of an IAS at the pressure altitude ft, standard atmosphere (troposphere: T = 288.15 − 0.0019812 h, σ = (T / T0)^4.25588)."""
+    t = 288.15 - 0.0019812 * ft
+    return ias / ((t / 288.15) ** 4.25588) ** .5
+
+
+# the four descents of F438 on one invented quote (1 000 NM at FL260, 2 000 kg/h at 330 kt): the sheet's IAS alone, the APD's IAS alone,
+# the sheet's TAS beside its IAS, nothing (the default 1 500 ft/min at 250 kt)
+_F438_QUOTES = """() => { const M = window.FuelModel, base = { id: 'X', unit: 'kg', cruise: { tasKt: 330, fuelFlowPerHour: 2000 } },
+  run = (sheet, apd) => { const q = M.quote({ sheet: M.normalizeSheet(sheet), source: { ff: 2000, tas: 330 }, apd, distanceNm: 1000, levelFt: 26000 });
+    return q ? [q.descent.nm, q.descent.min] : null };
+  return { ias: run({ ...base, descent: { iasKt: 250, rateFpm: -1500 } }, null),
+    apd: run(base, { descent: { iasKt: 250, rodFpm: 1500 } }),
+    tas: run({ ...base, descent: { iasKt: 250, tasKt: 280, rateFpm: -1500 } }, null),
+    none: run(base, null) } }"""
+
+
+@case('F438', 'A descent speed given as an IAS (the sheet\'s descent.iasKt, or the EUROCONTROL APD\'s descent IAS) is converted to a TAS '
+      'before the descent distance: 88 NM from FL260 at 250 kt IAS and 1 500 ft/min, the TOD of the tile and of the profile', 'F',
+      tags=('fuel',), designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0927 suite 1 (the relay, 12 Dec 2026): the descent distance read descent.tasKt, left at 250 kt when only an IAS was given '
+      '(APD fills descent.iasKt); the IAS is now converted to a TAS at the mean altitude of the descent (half the last level, standard '
+      'atmosphere), the TAS of the sheet wins when it gives one, 250 kt TAS stays the default; the time of the descent (the rate) and its '
+      'fuel do not move')
+def f438(c):
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    # A. the model: descent.nm = TAS × 26 000 ft ÷ 1 500 ft/min ÷ 60; descent.min = 26 000 ÷ 1 500 whatever the speed
+    c.open('fuel', docs=_f435_docs(), aero_extra=_F435_AERO)
+    wait_quote(c)
+    r = c.js(_F438_QUOTES)
+    mins = 26000 / 1500
+    want = _f438_tas(250, 13000) * mins / 60                                    # 305 kt TAS: 88.2 NM
+    c.ok(r['ias'] is not None and abs(r['ias'][0] - want) <= .3, f'{r}',
+         f'the sheet\'s descent IAS 250 kt is a TAS of {_f438_tas(250, 13000):.0f} kt at 13 000 ft: {want:.1f} NM (red before: 72.2, 250 kt read as a TAS)')
+    c.ok(r['apd'] is not None and abs(r['apd'][0] - want) <= .3, f'{r}', f'the APD\'s descent IAS 250 kt gives the same {want:.1f} NM')
+    c.ok(r['tas'] is not None and abs(r['tas'][0] - 280 * mins / 60) <= .1, f'{r}', f'the sheet\'s TAS (280 kt) wins over its IAS: {280 * mins / 60:.1f} NM')
+    c.ok(r['none'] is not None and abs(r['none'][0] - 250 * mins / 60) <= .1, f'{r}', f'without a descent speed, 250 kt TAS: {250 * mins / 60:.1f} NM')
+    c.ok(all(r[k] is not None and abs(r[k][1] - mins) <= .01 for k in ('ias', 'apd', 'tas', 'none')), f'{r}',
+         f'the time of the descent is the rate\'s, whatever the speed: {mins:.2f} min')
+    # B. the screen: the flight of the example with a C-130J sheet giving its descent as an IAS (250 kt, 1 500 ft/min)
+    d = _f435_docs()
+    d[-1][1]['descent'] = {'iasKt': 250, 'rateFpm': -1500}
+    c.open('fuel', docs=d, aero_extra=_F435_AERO)
+    wait_quote(c)
+    f = cf_doc(c, lambda x: bool((x.get('quote') or {}).get('block')) and bool((x.get('profile') or {}).get('todNm')),
+               'the quote and the profile of the flight written')
+    p = f['profile']
+    tod = next((t for t in c.js(_F437_TILES) if t.startswith('TOD')), '')
+    c.ok(abs(p['todNm'] - want) <= .3, f'profile {p}', f'the profile\'s TOD is the converted descent: {want:.1f} NM before the arrival')
+    c.eq(tod, f'TOD avant l’arrivée {round(want)} NM', 'the tile says it (red before: 72 NM)', what='tile TOD')
+    mk = next((m for m in p.get('marks') or [] if m.get('kind') == 'tod'), None)
+    c.ok(mk is not None and abs(mk['nm'] - (p['path'][-1]['nm'] - p['todNm'])) <= .2 and mk['ft'] == 26000, f'marks {p.get("marks")}',
+         'the TOD mark of the path is there, on FL260')
+    c.check_errors()
+

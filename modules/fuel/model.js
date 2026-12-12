@@ -423,7 +423,11 @@
       climbRate = Math.abs(+mpf.climb?.rateFpm) || 1200,
       descentRate = Math.abs(+mpf.descent?.rateFpm) || 1500,
       climbTas = +mpf.climb?.tasKt || 220,
-      descentTas = +mpf.descent?.tasKt || 250,
+      // vitesse de la descente : la TAS de la fiche ; sinon son Badin (celui de la fiche, ou celui de la fiche EUROCONTROL que
+      // modelSheet y a mis) converti en TAS à l'altitude moyenne de la descente, en atmosphère standard (SOG-0927, suite 1) ; sinon 250 kt
+      descentIas = +mpf.descent?.iasKt,
+      descentTas = +mpf.descent?.tasKt > 0 ? +mpf.descent.tasKt : descentIas > 0 && window.FlightPerfModel?.isa ? descentIas / Math.sqrt(
+        window.FlightPerfModel.isa(endFt / 2).sigma) : 250,
       climbMin = pClimb ? pClimb.minutes : alt / climbRate,
       descentMin = endFt / descentRate,
       climbNm = pClimb ? pClimb.nm : climbTas * climbMin / 60,
