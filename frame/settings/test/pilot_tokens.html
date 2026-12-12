@@ -27,6 +27,10 @@
 <h1 style="font-size:16px">pilot_tokens.js — bench</h1>
 <pre id="out"></pre>
 <div id="view"></div>
+<script>
+  window.SOG_FRAME_DB =
+    'sogFrame-test'; // SOG-0840 : la clé de l'expiration (frame/lib/token_expiry.js) est celle de cette page d'essai, jamais celle de l'application
+</script>
 <script src="../../lib/day_text.js?v=0"></script>
 <script src="../kit.js?v=0"></script>
 <script src="../pilot_tokens.js?v=0"></script>
@@ -488,7 +492,7 @@
       // SOG-0277 : l'expiration dite sur chaque ligne (« expire le … · dans 12 jours »), orange sous 30 jours, rouge sous 7, « a expiré le … » ;
       // la liste relue à chaque ouverture, et la puce du mainteneur gardée sur l'appareil (des nombres et une date, jamais un nom ni un jeton)
       try {
-        localStorage.removeItem('sogFrame:tokenExpiry');
+        localStorage.removeItem('sogFrame-test:tokenExpiry');
       } catch {}
       tokens = [{
         id: 31,
@@ -560,7 +564,7 @@
         ?.textContent || '') && lvl(34) === 'expired', ex(34)?.textContent);
       ck('un jeton révoqué garde sa date sans couleur ; un jeton sans expiration n’en dit pas',
         !!ex(35) && !ex(35).dataset.level && lvl(35) === '' && !li(36).querySelector('.f-exp'), ex(35)?.outerHTML);
-      const kept = JSON.parse(localStorage.getItem('sogFrame:tokenExpiry') || 'null');
+      const kept = JSON.parse(localStorage.getItem('sogFrame-test:tokenExpiry') || 'null');
       ck('la puce du mainteneur : le nombre à J-5 ou moins (2), l’expiré (1) et la date la plus proche, gardés sur l’appareil',
         kept?.pilots?.soon === 2 && kept.pilots.expired === 1 && kept.pilots.nearest === plus(1), JSON.stringify(kept));
       ck('rien de plus que des nombres et des dates : ni nom de jeton, ni valeur, dans ce qui est gardé',

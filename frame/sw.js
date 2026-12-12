@@ -12,7 +12,12 @@
 //     de chaque module de l'application), puis tout fichier de l'appli au premier passage ;
 //   · stockage des copies indisponible (navigateur privé, quota, panne) : le service worker s'installe quand même et
 //     laisse passer au réseau — l'appli marche, sans le hors ligne.
-const CACHE = 'sog-frame-v1',
+// SOG-0840 : le nom du cache ne vient JAMAIS d'une page (un service worker n'a pas de variable que la page puisse poser) ; seul l'essai qui joue ce fichier dans un faux `self` (frame/lib/test/sw_update.html) en
+// donne un de la famille d'essai « sog-frame-test-vN » : il ne touche alors jamais « sog-frame-v1 », le cache de l'application, et le vrai service worker ne touche jamais ceux de l'essai.
+const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG_FRAME_CACHE : '',
+  CACHE = TEST_CACHE || 'sog-frame-v1',
+  OWN = k => TEST_CACHE ? k.startsWith('sog-frame-test-') : k.startsWith('sog-frame-') && !k.startsWith(
+    'sog-frame-test-'), // la famille que ce fichier nettoie : la sienne
   STAGE = `${CACHE}-next`, // la version suivante en cours de relecture, ou complète (READY) en attente d'un chargement
   SCOPE = new URL('./', self.location).pathname, // …/frame/
   ROOT = new URL('../', self.location).pathname, // racine de la suite
@@ -86,7 +91,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     for (const k of await caches.keys().catch(() => []))
-      if (k.startsWith('sog-frame-') && k !== CACHE && k !== STAGE) await caches.delete(k).catch(() => {});
+      if (OWN(k) && k !== CACHE && k !== STAGE) await caches.delete(k).catch(() => {});
     await self.clients.claim();
   })());
 });

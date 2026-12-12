@@ -18382,3 +18382,45 @@ def a585(c):
     c.js("document.querySelector('[data-welcome] [data-density-pick=compact]').click()")
     c.until("document.documentElement.getAttribute('data-density') === 'compact'", timeout=6000, what='chosen from the welcome card')
     c.eq(c.count('[data-welcome]'), 1, 'choosing it does not close the card', what='card stays')
+
+
+@case('A582', 'The two test pages that wrote into the application\'s own storage no longer do (SOG-0840): the bench of the service worker works on a cache of its own « sog-frame-test-v… » and never deletes « sog-frame-v1 », the bench of the pilots\' tokens keeps its expiry marker under the key of its own database, never the application\'s « sogFrame:tokenExpiry »; sw.js takes a cache name only from the test family and a production service worker never deletes the test caches',
+      'A', tags=('frame', 'store'), designs=('standard',), screens=False, phone=True, night=False, langs4=False,
+      rule='SOG-0840 (the user, 7 Dec: « tous mes settings locaux ont sauté »; A443 closed the database, and left these two on purpose): frame/lib/test/sw_update.html deleted every cache « sog-frame-* » of the origin (the application\'s shell, on the launcher) and frame/settings/test/pilot_tokens.html removed localStorage « sogFrame:tokenExpiry »; same origin as the application, so a bench played on the launcher erased what the application keeps')
+def a582(c):
+    # the application's own entries, on the origin of the benches: a copy of the shell and the expiry marker of a token
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    c.js("""async () => { const k = await caches.open('sog-frame-v1'); await k.put('https://example.test/frame/a582.js', new Response('kept'));
+      localStorage.setItem('sogFrame:tokenExpiry', '{"own":null,"pilots":{"soon":9,"expired":9,"nearest":"2099-01-01","at":"2026-12-01T00:00:00.000Z"}}') }""")
+    held = lambda: c.js("""async () => ({ cache: (await (await (await caches.open('sog-frame-v1')).match('https://example.test/frame/a582.js'))?.text()) || null,
+      key: JSON.parse(localStorage.getItem('sogFrame:tokenExpiry') || 'null')?.pilots?.soon === 9 })""")
+    c.eq(held(), {'cache': 'kept', 'key': True}, 'before the benches: the shell cache and the expiry marker of the application are there', what='before')
+    _bench(c, 'frame/lib/test/sw_update.html', '__swUpdateBench')
+    c.eq(held()['cache'], 'kept', 'after the bench of the service worker: the application\'s shell cache « sog-frame-v1 » is still there, with its entry', what='cache kept')
+    _bench(c, 'frame/settings/test/pilot_tokens.html', '__tokensBench')
+    c.eq(held()['key'], True, 'after the bench of the pilots\' tokens: the application\'s expiry marker is untouched', what='marker kept')
+    # sw.js: a cache name comes from the test family only; each family cleans its own and never the other's
+    r = c.js("""async () => {
+      const src = await (await fetch('/frame/sw.js', { cache: 'no-store' })).text(), out = {};
+      const run = async (name, mk) => {
+        const keys = ['sog-frame-v0', 'sog-frame-v1', 'sog-frame-test-v0', 'sog-frame-test-v1', 'sog-frame-test-v2', 'sog-frame-v1-next', 'sog-frame-test-v1-next'];
+        for (const k of keys) if (k !== 'sog-frame-v1') await caches.open(k);
+        const l = {}, self = { location: new URL('https://example.test/frame/sw.js'), addEventListener: (t, f) => l[t] = f, skipWaiting: async () => {}, clients: { claim: async () => {}, matchAll: async () => [] }, ...mk };
+        new Function('self', 'fetch', src)(self, async () => new Response('x'));
+        const ws = []; l.activate({ waitUntil: p => ws.push(p) }); await Promise.all(ws);
+        out[name] = (await caches.keys()).filter(k => k.startsWith('sog-frame-')).sort();
+        for (const k of await caches.keys()) if (k.startsWith('sog-frame-') && k !== 'sog-frame-v1') await caches.delete(k);
+      };
+      await run('prod', {});
+      await run('test', { SOG_FRAME_CACHE: 'sog-frame-test-v1' });
+      await run('bad', { SOG_FRAME_CACHE: 'sog-frame-v1-evil' });
+      await run('worse', { SOG_FRAME_CACHE: 'sog-frame-test-vx' });
+      return out }""")
+    c.eq(r['prod'], ['sog-frame-test-v0', 'sog-frame-test-v1', 'sog-frame-test-v1-next', 'sog-frame-test-v2', 'sog-frame-v1', 'sog-frame-v1-next'],
+         'the application\'s service worker: removes its own old versions (« sog-frame-v0 »), keeps its cache and its next one, and never touches the test caches', what='production')
+    c.eq(r['test'], ['sog-frame-test-v1', 'sog-frame-test-v1-next', 'sog-frame-v0', 'sog-frame-v1', 'sog-frame-v1-next'],
+         'a service worker given a test cache (the test page names it: « SOG_FRAME_CACHE ») cleans the test family only: « sog-frame-v1 » and the application\'s others stay', what='test')
+    c.eq((r['bad'], r['worse']), (['sog-frame-test-v0', 'sog-frame-test-v1', 'sog-frame-test-v1-next', 'sog-frame-test-v2', 'sog-frame-v1', 'sog-frame-v1-next'],) * 2,
+         'a name outside the test family (« sog-frame-v1-evil », « sog-frame-test-vx ») is ignored: the service worker keeps the application\'s cache', what='ignored names')
+    c.js("() => localStorage.removeItem('sogFrame:tokenExpiry')")
+    c.check_errors()
