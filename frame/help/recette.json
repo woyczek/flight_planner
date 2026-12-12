@@ -3,7 +3,7 @@
  "generated": {
   "tool": "tools/recette_build.py",
   "at": "2026-12-12",
-  "tests": 561,
+  "tests": 564,
   "verdicts": 318
  },
  "apps": [
@@ -7633,7 +7633,8 @@
    },
    "test": "Ouvrir une page d’essai de l’aide (service worker, jetons de pilote) sur la même adresse que l’appli, puis revenir à l’appli → la base locale est intacte (vols, missions, réglages), l’appli s’ouvre hors réseau comme avant, et l’alerte d’expiration du jeton n’a pas bougé.",
    "since": "2026-12-12",
-   "state": "known"
+   "state": "todo",
+   "delivered": "2026-12-12T10:08:59Z"
   },
   {
    "id": "SOG-0882",
@@ -7826,6 +7827,16 @@
    "state": "known"
   },
   {
+   "id": "SOG-0915",
+   "app": "pilote",
+   "title": {
+    "fr": "Route LFBD → LFST refusée par la validation Eurocontrol : deux routes obligatoires du RAD (LF7319A Annex 3A, LF3787A)"
+   },
+   "test": "Recalculer la route du vol refusé le 12/12 à la quatrième validation (passage en espace britannique) : la route proposée ne viole plus EG2608 ni EG2299 (« ABV FL155 IN EG ») ; la recoller dans le validateur Eurocontrol → ces deux refus ont disparu.",
+   "since": "2026-12-12",
+   "state": "known"
+  },
+  {
    "id": "SOG-0916",
    "app": "maintenance",
    "title": {
@@ -7874,6 +7885,27 @@
    "test": "Réglages › Affichage : « Espacement : Confortable · Compact ». Sur l’ordinateur, choisir Compact → boutons et marges se resserrent partout (Carburant, Données, Missions), le texte garde sa taille ; recharger → Compact tenu dès le premier dessin. Au téléphone, rien ne change. Carburant › Devis : les messages sont rangés dans une boîte par groupe (réserves, faits, contrôles), les gestes d’une ligne sont des liens. Carburant › Météo hors réseau sans rien de lu : plus de phrase « dernières valeurs lues le . ».",
    "since": "2026-12-12",
    "state": "known"
+  },
+  {
+   "id": "SOG-0926",
+   "app": "maintenance",
+   "title": {
+    "fr": "Réglages : où vivent vos données, l’usage et le dépôt en une seule carte ; le jeton dit quand il expire"
+   },
+   "test": "Réglages : une seule carte « Où vivent vos données ». Le choix d’usage vient d’abord ; avec « Seul sur cet appareil », rien d’autre n’est dessiné ; dès qu’un échange est coché, le dépôt et le jeton apparaissent juste dessous. La ligne du jeton dit « Jeton enregistré · expire le … (dans … jours) », jamais sa valeur, avec « Remplacer le jeton ». À 7 jours de l’échéance, puis une fois expiré, l’état de l’en-tête le dit et mène droit au champ du jeton, sans fenêtre. « Enregistrer » sans rien changer laisse le dépôt tel quel (la synchronisation marche toujours après).",
+   "since": "2026-12-12",
+   "state": "todo",
+   "delivered": "2026-12-12T18:37:29Z"
+  },
+  {
+   "id": "SOG-0927",
+   "app": "pilote",
+   "title": {
+    "fr": "Cohérence du code : rationaliser à fonctions identiques, pas de petits correctifs partout"
+   },
+   "test": "Carburant › Devis : la tuile « TOD avant l’arrivée » suit le taux de descente (72 NM sur un vol en FL260 à 1 500 ft/min, au lieu de 92) ; aucun chiffre de carburant ne bouge. Carte › Coupe du même vol : le début de descente est au même endroit que sur la tuile, les paliers montrés sont ceux du devis, et avec une SID et une STAR, leurs altitudes imposées sont sur le profil (par exemple « 5000 ft » à la SID).",
+   "since": "2026-12-12",
+   "state": "known"
   }
  ],
  "decisions": [
@@ -7889,35 +7921,6 @@
     "Plus tard"
    ],
    "since": "2026-12-11",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0383",
-   "fiche": "SOG-0927",
-   "app": "pilote",
-   "question": "Carburant, descente : ta fiche a deux règles qui se contredisent, un taux (1 500 ft/min) et une pente (300 ft/NM + marge 5 NM). La tuile suit la pente (TOD à 92 NM), le carburant suit le taux (72 NM). Laquelle commande les deux ?",
-   "context": "Exemple mesuré par Features : KJFK → LFPO, C-130J inventé, FL310 puis FL260 à KONAN. Aujourd’hui bloc 24 756 kg, étape 22 256 kg, 10:00. Avec la pente : bloc 24 704 kg, étape 22 181 kg, 10:01, descente à 1 180 ft/min. Avec le taux : chiffres identiques, tuile à 72 NM. Le relais recommande la pente : c’est la règle du pilote pour commencer sa descente, avec sa marge. Features penche pour le taux. Le réglage qui ne sert plus sera retiré de la fiche ou dit « sans effet », sur ton mot.",
-   "options": [
-    "La pente et la marge : tu vois et le carburant compte la même descente (bloc −52 kg sur l’exemple) ; le taux de la fiche ne commande plus la descente",
-    "Le taux : aucun chiffre de carburant ne change ; la tuile passe à 72 NM ; la pente et la marge de la fiche ne servent plus",
-    "Plus tard (le lot part au train de 17 h)"
-   ],
-   "since": "2026-12-12",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0384",
-   "fiche": "SOG-0915",
-   "app": "pilote",
-   "question": "Moteur de route, « IN EG » : AeroDB peut-il lire ta base de navigation dans data/, en lecture seule, pour rejouer tes deux routes Eurocontrol et compter les routes calculées qui changent ?",
-   "context": "Sur tes deux routes, le moteur trouve maintenant les deux infractions britanniques que le validateur Eurocontrol avait relevées. Il ne dit « dedans » que quand il en est sûr, jamais « dehors ». Rien de ta base n’entre dans le dépôt.",
-   "options": [
-    "Oui : lecture seule, seuls les verdicts et les comptes sortent",
-    "Non : on s’en tient aux jeux du dépôt, et le relais décide sans ce compte"
-   ],
-   "since": "2026-12-12",
    "state": "todo",
    "recommended": 0
   },
