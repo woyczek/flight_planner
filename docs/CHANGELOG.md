@@ -9,6 +9,11 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- **Météo: the cut's trajectory is the frame's vertical path** (SOG-0927, suite 2; case E103 new, red before / green after;
+  `modules/atmosphere/atmo.js`, its SPEC and DECISIONS): `trajectory` made its own climb and descent from the profile's TOC and TOD
+  (1 822 ft off the frame at 195 NM on a flight with steps, its TOD 4.7 NM off). It reads `profile.path` when Fuel wrote it, else
+  `flightVertical` (the Map's, the quote's `verticalPlan`); the rates and speeds the profile does not give are the frame's
+  `VERTICAL_DEFAULTS`, the departure and the arrival the frame's ground (no copy, no exception of the module); same screen.
 - **Fuel: the frame's defaults, one IAS conversion, and the climb converted like the descent** (SOG-0927; case F439 new, red before /
   green after; `modules/fuel/model.js`, `modules/fuel/performance_model.js`, `modules/fuel/SPEC.md`, the benches `quote.html`,
   `levels.html`, `sheets.html`): the model reads the frame's `VERTICAL_DEFAULTS` (`frame/lib/vertical_path.js`) instead of its own

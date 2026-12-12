@@ -881,3 +881,44 @@ def e22(c):
       return window.__ranges(e) }""")
     c.eq([len(r['tops']) for r in two], [1, 1], 'two ranges, each on one line, in a badge with no width', what='lines of each range')
     c.ok(two[0]['tops'] != two[1]['tops'], f'both ranges on the line {two[0]["tops"]}', 'the line breaks between the two ranges, after the comma')
+
+
+# a flight with steps (FL300 from the departure, FL240 at B, FL280 at C) and the quote's TOC / TOD, without profile.path; the trajectory
+# of the Météo cut against the frame's path (flightVertical, read by verticalAt) at every 5 NM; then the same with profile.path
+_E103_JS = """async () => { const [A, FP, VP] = await Promise.all([import('/modules/atmosphere/atmo.js'), import('/frame/lib/flight_path.js'),
+    import('/frame/lib/vertical_path.js')]);
+  const pts = [{ id: 'A', lat: 45, lon: 0, alt_ft: 0 }, { id: 'B', lat: 45.5, lon: 2, alt_ft: 24000 }, { id: 'C', lat: 46, lon: 4, alt_ft: 28000 },
+      { id: 'D', lat: 46.2, lon: 6, alt_ft: 0 }],
+    o = { levelFt: 30000, profile: { tocNm: 60, todNm: 75, climbFpm: 1500, climbKt: 250, descentFpm: 1800, descentKt: 280 }, depFt: 400, arrFt: 900,
+      cruiseKt: 420 },
+    t = A.trajectory(pts, o), nmOf = t.nmOf,
+    v = FP.flightVertical({ level: { ft: 30000 }, profile: { tocNm: 60, todNm: 75 } }, { flown: pts.map((p, i) => ({ ...p, nm: nmOf[i] })),
+      depFt: 400, arrFt: 900 }),
+    gaps = [];
+  for (let nm = 0; nm <= t.total; nm += 5) gaps.push([nm, Math.round(t.computed(nm)), Math.round(VP.verticalAt(v.path, nm))]);
+  const worst = gaps.reduce((w, g) => Math.abs(g[1] - g[2]) > Math.abs(w[1] - w[2]) ? g : w, gaps[0]),
+    mk = k => v.marks.find(m => m.kind === k)?.nm ?? null;
+  // with profile.path: the trajectory is that path, prorated onto the route
+  const path = [{ nm: 0, ft: 400 }, { nm: 30, ft: 12000 }, { nm: 45, ft: 12000 }, { nm: 90, ft: 30000 }, { nm: 200, ft: 30000 }, { nm: 260, ft: 900 }],
+    tp = A.trajectory(pts, { ...o, path }), k = 260 / tp.total,
+    gp = [];
+  for (let nm = 0; nm <= tp.total; nm += 5) gp.push(Math.abs(tp.computed(nm) - VP.verticalAt(path, nm * k)));
+  return { total: t.total, worst, toc: t.toc, tod: t.tod, vtoc: mk('toc'), vtod: mk('tod'), pathGap: Math.max(...gp) } }"""
+
+
+@case('E103', 'The trajectory of the Météo cut is the frame\'s vertical path (frame/lib/vertical_path.js, through flightVertical), the '
+      'one the Map\'s cut draws: on a flight with steps the cut and the frame agree at every 5 NM, TOC and TOD included; with profile.path, '
+      'that path', 'E', tags=('atmosphere',), screens=False, designs=('standard',), night=False,
+      rule='SOG-0927 suite 2 (the relay, 12 Dec 2026): atmosphere/atmo.js made its own climb and descent from profile.tocNm / todNm (straight '
+      'lines at its own slopes, steps reached at those slopes); it reads the frame\'s path now (verticalPlan / verticalAt, or profile.path '
+      'when Fuel wrote it; flightVertical for a flight without one, as the Map), no second copy of the calculation; same screen')
+def e103(c):
+    c.open('atmosphere?donnees=demo', flight=True)
+    r = c.js(_E103_JS)
+    w = r['worst']
+    c.ok(abs(w[1] - w[2]) <= 10, f'worst at {w[0]} NM: the cut {w[1]} ft, the frame {w[2]} ft ({r})',
+         'on a flight with steps the cut\'s altitude is the frame\'s at every 5 NM (±10 ft) — red before: its own straight lines')
+    c.ok(r['toc'] is not None and abs(r['toc'] - r['vtoc']) <= .5, f'{r}', 'the TOC of the cut is the frame\'s mark')
+    c.ok(r['tod'] is not None and abs(r['tod'] - r['vtod']) <= .5, f'{r}', 'the TOD of the cut is the frame\'s mark (the quote\'s 75 NM before the arrival)')
+    c.ok(r['pathGap'] <= 1, f'{r}', 'with profile.path the cut is that path, prorated onto the route')
+

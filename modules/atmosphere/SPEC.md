@@ -185,10 +185,14 @@ shown, the sheet's title included.
 
 Every reading place at the time the flight passes it: departure + estimated time at the **ground speed** — the
 phase's true airspeed minus the headwind read at that distance and altitude (30 kt on the nose = 30 kt less ground
-speed, never under 40 kt; user, 29 Oct 2026). The vertical path is **Fuel's** when the flight has one
-(`profile.path` [{ nm, ft }], procedures and imposed altitudes included, scaled to the route's length; TOC and TOD at
-the first and last point of its highest level: "la coupe météo ignore les altitudes imposées"), else climb and descent
-from Fuel's profile rates, else the defaults. The forecast model is chosen at the route's midpoint by length
+speed, never under 40 kt; user, 29 Oct 2026). The vertical path is the **frame's**, the one the Map's cut draws, never a
+calculation of this module (SOG-0927, 12 Dec 2026): **Fuel's** `profile.path` when the flight has one ([{ nm, ft }],
+procedures and imposed altitudes included, scaled to the route's length; TOC and TOD are its marks, `profile.marks`, else
+the first and last point of its highest level: "la coupe météo ignore les altitudes imposées"); without it the path of
+`flightVertical` (`frame/lib/flight_path.js`, the same `verticalPlan` as the quote) from the quote's TOC and TOD
+(`profile.tocNm`, `profile.todNm`), or, without them, from the fuel model's default rule (level ÷ rate at its speed: the
+profile's rates, else the frame's `VERTICAL_DEFAULTS`, the same as Fuel's); the departure and the arrival at the ground,
+as the frame's path gives them (to the foot). The forecast model is chosen at the route's midpoint by length
 (`frame/lib/flight_path.js` `routeMidpoint`, the same point as the Map's). The map at the time of the shown sounding,
 else of the departure.
 

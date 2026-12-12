@@ -2,6 +2,20 @@
 
 The memory of the V3 atmosphere module: every choice, dated, with its reason. Never rely on chat history.
 
+## 12 December 2026 — the cut's trajectory is the frame's vertical path (SOG-0927, suite 2)
+- **Seen** (the relay): `atmo.js` `trajectory` made its own climb and descent from `profile.tocNm` / `todNm`: straight lines at its own
+  slopes, each step reached at those slopes, a TOD of its own. On a flight with steps it was 1 822 ft off the frame's path at 195 NM, and
+  its TOD 4.7 NM off the quote's (E103, red before).
+- **Rule**: the altitude along the route is the frame's, the one the Map's cut draws (frame/DECISIONS.md, 12 Dec 2026), never a second
+  calculation: `profile.path` when Fuel wrote it (`verticalAt`, prorated onto the route; TOC and TOD from `profile.marks`), else
+  `flightVertical` (the same `verticalPlan` as the quote) from the quote's TOC and TOD; without them, the fuel model's default rule
+  (level ÷ rate at its speed). The times, the phases and the output keep their shape; the screen is the same.
+- **Defaults and ground, the frame's** (the relay, same day: no local copy, no local exception): the rates and speeds the profile does
+  not give are the frame's `VERTICAL_DEFAULTS` (`frame/lib/vertical_path.js`, b951bd2ac), the same as Fuel's; the frame's path ends at
+  the ground to the foot (b951bd2ac), so the module keeps no exception of its own (the frame rounded the ends to the ten: 87 ft fell to
+  80, below the ground, and the wind at the departure was missing: D124).
+- **Tests**: E103 new (the cut against the frame at every 5 NM, ±10 ft, TOC and TOD; with `profile.path`, that path).
+
 ## 5 December 2026 — in the Details table no data cell wraps; an altitude never leaves its unit
 - **Seen**: at 1 280 in field, the inversion badge cut « 2 500 ft–3 200 » and put « ft » alone on the next line (an old fault, not of SOG-0117).
 - **Rule** (the ergonomist): a bound never leaves its unit; a range « 2 500 ft–3 200 ft » holds on one line; with several inversions the line breaks between two ranges, after the comma, never inside one.

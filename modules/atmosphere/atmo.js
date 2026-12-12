@@ -22,6 +22,15 @@ import {
   rhumbAt,
   gcNm
 } from '../../frame/lib/geo.js';
+// le chemin vertical du vol : celui du cadre, le même que la coupe de la Carte (SOG-0927, frame/DECISIONS.md du 12 décembre 2026)
+import {
+  stepLevels,
+  VERTICAL_DEFAULTS,
+  verticalAt
+} from '../../frame/lib/vertical_path.js';
+import {
+  flightVertical
+} from '../../frame/lib/flight_path.js';
 
 export {
   LEVELS,
@@ -347,11 +356,14 @@ export const cruiseKtOf = text => {
   return m ? +m[1] : null;
 };
 
-/** Trajectoire du vol : points [{ id, lat, lon, alt_ft }], niveau demandé levelFt, profil de Carburant (climbFpm,
- *  climbKt, descentFpm, descentKt, tocNm, todNm ; manquant : 1 200 ft/min à 220 kt et 1 500 ft/min à 250 kt, règles de
- *  modules/fuel/SPEC.md § 3), altitudes pression du départ et de l'arrivée (ft), vitesse de croisière (kt). Sortie :
- *  { total, nmOf (distance de chaque point), requested(nm), planned(nm), computed(nm), phase(nm), minutesAt(nm),
- *    toc, tod, steps [{ nm, ft, id }] }. */
+/** Trajectoire du vol : points [{ id, lat, lon, alt_ft }], niveau demandé levelFt, profil de Carburant (tocNm, todNm, marks ;
+ *  climbFpm, climbKt, descentFpm, descentKt pour les temps), altitudes pression du départ et de l'arrivée (ft), vitesse de croisière
+ *  (kt). L'altitude le long de la route est celle du cadre, la même que la coupe de la Carte (SOG-0927, suite 2), jamais un second
+ *  calcul : profile.path quand Carburant l'a écrit (suivi exactement, ramené au prorata sur la route : utilisateur, 29 octobre),
+ *  sinon flightVertical (frame/lib/flight_path.js), le chemin que le devis compte d'après son TOC et son TOD ; sans eux, la règle
+ *  du modèle de Carburant (modules/fuel/SPEC.md § 3 : niveau ÷ taux à sa vitesse ; par défaut les valeurs du cadre,
+ *  VERTICAL_DEFAULTS). Sortie : { total, nmOf (distance de chaque point), requested(nm), planned(nm), computed(nm), phase(nm),
+ *  minutesAt(nm), toc, tod, steps [{ nm, ft, id }] }. */
 export function trajectory(points, {
   levelFt,
   profile = {},
@@ -369,13 +381,13 @@ export function trajectory(points, {
     nmOf = [0];
   for (let i = 1; i < pts.length; i++) nmOf.push(nmOf[i - 1] + gcNm(pts[i - 1], pts[i]));
   const total = nmOf.at(-1) || 0,
-    climbFpm = +profile?.climbFpm || 1200,
-    climbKt = +profile?.climbKt || 220,
-    descFpm = +profile?.descentFpm || 1500,
-    descKt = +profile?.descentKt || 250,
-    // pentes (ft par NM) : celles du profil de Carburant quand il donne TOC / TOD, sinon taux ÷ vitesse
-    upG = +profile?.tocNm > 0 ? Math.max(1, (levelFt - depFt) / profile.tocNm) : climbFpm / (climbKt / 60),
-    downG = +profile?.todNm > 0 ? Math.max(1, (levelFt - arrFt) / profile.todNm) : descFpm / (descKt / 60),
+    P = profile || {},
+    // taux et vitesses que le profil ne donne pas : ceux du cadre (VERTICAL_DEFAULTS, les mêmes que Carburant), jamais une copie
+    DEF = VERTICAL_DEFAULTS,
+    climbFpm = +P.climbFpm || DEF.climb.rateFpm,
+    climbKt = +P.climbKt || DEF.climb.tasKt,
+    descFpm = +P.descentFpm || DEF.descent.rateFpm,
+    descKt = +P.descentKt || DEF.descent.tasKt,
     steps = [{
       nm: 0,
       ft: levelFt,
@@ -394,63 +406,48 @@ export function trajectory(points, {
       if (s.nm <= nm + 1e-6) ft = s.ft;
     return ft;
   };
-  // trajectoire avant (montées et descentes vers chaque palier), échantillonnée tous les 0,5 NM, bornée par la descente
-  const d = 0.5,
-    n = Math.max(2, Math.ceil(total / d)),
-    fwd = new Float64Array(n + 1);
-  let alt = depFt;
-  for (let i = 0; i <= n; i++) {
-    const nm = Math.min(total, i * d),
-      target = planned(nm);
-    if (i) alt = alt < target ? Math.min(target, alt + upG * d) : Math.max(target, alt - downG * d);
-    fwd[i] = alt;
-  }
-  const descent = nm => arrFt + (total - nm) * downG,
-    vp = Array.isArray(path) ? path.filter(p => Number.isFinite(+p?.nm) && Number.isFinite(+p?.ft)) : [],
-    scale = vp.length >= 2 && total > 0 ? +vp.at(-1).nm / total : 0,
-    onPath = nm => {
-      const x = nm * scale;
-      if (x <= +vp[0].nm) return +vp[0].ft;
-      for (let i = 1; i < vp.length; i++)
-        if (x <= +vp[i].nm) {
-          const a = vp[i - 1],
-            b = vp[i],
-            k = +b.nm - +a.nm;
-          return k > 0 ? +a.ft + (x - +a.nm) / k * (+b.ft - +a.ft) : +b.ft;
-        }
-      return +vp.at(-1).ft;
-    },
-    computed = nm => {
-      if (scale > 0) return onPath(Math.max(0, Math.min(total, nm)));
-      const x = Math.max(0, Math.min(n, nm / d)),
-        i = Math.floor(x),
-        f = x - i,
-        v = i >= n ? fwd[n] : fwd[i] + (fwd[i + 1] - fwd[i]) * f;
-      return Math.max(Math.min(v, descent(nm)), Math.min(depFt, arrFt) - 1e3);
+  // le chemin suivi : celui de Carburant (ses distances ramenées à celles de la route par k), sinon celui du cadre sur les distances
+  // de la route (les points portent leur nm : flightVertical les garde)
+  const own = Array.isArray(path) ? path.filter(p => Number.isFinite(+p?.nm) && Number.isFinite(+p?.ft)) : [],
+    k = own.length >= 2 && total > 0 && +own.at(-1).nm > 0 ? +own.at(-1).nm / total : 0,
+    flown = pts.map((p, i) => ({
+      ...p,
+      nm: nmOf[i]
+    })),
+    lastFt = (stepLevels(flown, total) || []).at(-1)?.ft ?? levelFt,
+    tocNm = +P.tocNm > 0 ? +P.tocNm : Math.max(0, levelFt - depFt) / climbFpm * climbKt / 60,
+    todNm = +P.todNm > 0 ? +P.todNm : Math.max(0, lastFt - arrFt) / descFpm * descKt / 60,
+    fv = k > 0 ? null : flightVertical({
+      level: {
+        ft: levelFt
+      },
+      profile: {
+        tocNm,
+        todNm
+      }
+    }, {
+      flown,
+      depFt,
+      arrFt
+    }),
+    // le chemin du cadre tel quel : son départ et son arrivée sortent au sol, au pied près (b951bd2ac ; D124)
+    vp = k > 0 ? own : fv?.path || [],
+    scale = k > 0 ? k : 1,
+    computed = nm => verticalAt(vp, Math.max(0, Math.min(total, nm)) * scale) ?? levelFt;
+  // TOC et TOD : les repères du chemin (ceux de Carburant, profile.marks, avec son chemin ; ceux du cadre sans lui) ; un chemin de
+  // Carburant écrit sans repères : le premier et le dernier point de son niveau le plus haut
+  const marks = k > 0 ? Array.isArray(P.marks) ? P.marks : [] : fv?.marks || [],
+    mark = kind => {
+      const m = marks.find(x => x?.kind === kind && Number.isFinite(+x.nm));
+      return m ? Math.max(0, Math.min(total, +m.nm / scale)) : null;
     };
-  if (scale > 0)
-    for (let i = 0; i <= n; i++) fwd[i] = computed(Math.min(total, i * d));
-  let toc = null,
-    tod = null;
-  // TOC : premier palier atteint (le niveau demandé, ou un palier planifié pris pendant la montée)
-  if (scale > 0) {
-    // sur le chemin de Carburant : TOC et TOD au premier et au dernier point du niveau le plus haut
-    const hi = Math.max(...fwd);
-    for (let i = 0; i <= n; i++)
-      if (toc == null && fwd[i] >= hi - 1) toc = Math.min(total, i * d);
-    for (let i = n; i >= 0; i--)
-      if (fwd[i] >= hi - 1) {
-        tod = Math.min(total, i * d);
-        break;
-      }
-  } else {
-    for (let i = 0; i <= n; i++)
-      if (toc == null && Math.abs(fwd[i] - planned(Math.min(total, i * d))) < 1) toc = i * d;
-    for (let i = n; i >= 0; i--)
-      if (descent(i * d) >= fwd[i] - 1) {
-        tod = Math.min(total, i * d);
-        break;
-      }
+  let toc = mark('toc'),
+    tod = mark('tod');
+  if (k > 0 && (toc === null || tod === null)) {
+    const hi = Math.max(...own.map(p => +p.ft)),
+      top = own.filter(p => +p.ft >= hi - 1);
+    if (toc === null) toc = Math.min(total, +top[0].nm / scale);
+    if (tod === null) tod = Math.min(total, +top.at(-1).nm / scale);
   }
   const phase = nm => {
     if (tod != null && nm >= tod) return 'descent';
@@ -479,11 +476,7 @@ export function trajectory(points, {
     minutesAt,
     toc,
     tod,
-    steps,
-    grads: {
-      upG,
-      downG
-    }
+    steps
   };
 }
 
