@@ -223,6 +223,46 @@ export function publishable(x) {
   return !(item && typeof item === 'object' && isLocal(item));
 }
 
+/** SOG-0927 (n° 2) : LA position d'un terrain que le fichier ne situe pas, la seule de la suite Missions — l'atelier (editor_view.js
+ *  adPosOf) et le bloc en lecture seule (mission_map.js : « Théâtre », le Détail) la lisent. Demandée une fois par code à la base de la
+ *  suite (`ctx.aerodb.aerodromes`), gardée dans `cache` (une Map de l'appelant) : absente tant que la réponse n'est pas venue (undefined),
+ *  puis { lat, lon } — celle du premier terrain PUBLIABLE de ce code (publishable, SOG-0506 : un terrain de source locale n'en donne
+ *  aucune, ni au Cadre, ni à la carte, ni au verrou) — ou null. À la réponse : ED.noteAerodrome (un texte n'est un terrain que si la base
+ *  le connaît, SOG-0469 ; un terrain de source locale reste connu), puis `onDone({ v, known })`. → la position gardée, ou null. */
+export function adPosition(ctx, icao, cache, onDone) {
+  const k = String(icao || '').toUpperCase(),
+    a = ctx?.aerodb;
+  if (!ED.isCode(k) || !(cache instanceof Map)) return null; // le test du champ de terrain de la suite (ED.isCode)
+  if (!cache.has(k) && typeof a?.aerodromes === 'function') {
+    cache.set(k, undefined);
+    const at = x => {
+      const lat = +x?.lat,
+        lon = +x?.lon;
+      return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? {
+        lat,
+        lon
+      } : null;
+    };
+    Promise.resolve().then(() => a.aerodromes({
+      icao: k
+    })).then(list => {
+      const all = Array.isArray(list) ? list.slice(0, 50) : [];
+      return {
+        v: at(all.find(x => publishable(x) && at(x))),
+        known: all.some(x => at(x))
+      };
+    }).catch(() => ({
+      v: null,
+      known: false
+    })).then(r => {
+      cache.set(k, r.v);
+      ED.noteAerodrome(k, r.known);
+      onDone?.(r);
+    });
+  }
+  return cache.get(k) || null;
+}
+
 /** Les repères de la base aéronautique d'un cadre, tels que la couche du socle les prend (referenceLayer : { aerodromes [{ icao, lat,
  *  lon }], navaids, points, vrp [{ id, lat, lon }] }), bornés : une position dans ses bornes, un identifiant de vingt-quatre signes
  *  au plus, trois cents par sorte ; le reste de ce que la base rend n'est pas gardé. **Un repère qui porte un marqueur local est

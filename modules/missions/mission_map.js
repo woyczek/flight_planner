@@ -151,36 +151,21 @@ function featsOf(R) {
   });
 }
 
-/** La position d'un terrain que le fichier ne situe pas, demandée une fois à la base de la suite (bornée) ; à sa réponse la carte
- *  est redessinée. → { lat, lon } ou null. */
+/** La position d'un terrain que le fichier ne situe pas : celle de l'atelier (EM.adPosition, SOG-0927 — un terrain de source locale
+ *  n'en donne aucune, SOG-0506), gardée dans R.ad ; à sa réponse la carte est redessinée. → { lat, lon } ou null. */
 function adPos(R, icao) {
-  const k = String(icao || '').toUpperCase(),
-    a = R.o.ctx?.aerodb;
-  if (!/^[A-Z0-9]{4}$/.test(k)) return null;
-  if (!R.ad.has(k) && typeof a?.aerodromes === 'function') {
-    R.ad.set(k, null);
-    Promise.resolve().then(() => a.aerodromes({
-      icao: k
-    })).then(list => {
-      const lat = +list?.[0]?.lat,
-        lon = +list?.[0]?.lon,
-        found = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
-      ED.noteAerodrome(k, found); // un texte n'est un terrain que si la base le connaît (SOG-0469)
-      if (READ !== R || !found) return;
-      R.ad.set(k, {
-        lat,
-        lon
-      });
-      R.feats = featsOf(R);
-      // SOG-0469 : un terrain que seule la base situe — la carte se pose à sa réponse
-      if (R.feats?.box && !R.feats.wide && !R.root && R.slot) {
-        R.root = build(R);
-        R.slot.replaceChildren(R.root);
-      }
-      paint(R);
-    }).catch(() => {});
-  }
-  return R.ad.get(k) || null;
+  return EM.adPosition(R.o.ctx, icao, R.ad, ({
+    v
+  }) => {
+    if (READ !== R || !v) return;
+    R.feats = featsOf(R);
+    // SOG-0469 : un terrain que seule la base situe — la carte se pose à sa réponse
+    if (R.feats?.box && !R.feats.wide && !R.root && R.slot) {
+      R.root = build(R);
+      R.slot.replaceChildren(R.root);
+    }
+    paint(R);
+  });
 }
 
 /** Ce que la rangée dit : « Relief » voulu qui n'est pas venu ; pour « Espaces », ce que la vue en montre. */

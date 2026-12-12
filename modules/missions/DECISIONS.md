@@ -429,3 +429,10 @@
     last section of the Detail since SOG-0897 (red on v3 before this lot). To be seen by the ergonomist (not in the mock-up).
   - **The pinned row of the actions stays on top**: the round button and ⓘ drew over « Retour » when the map slid under the row;
     the frame of the block isolates its stacking (`isolation: isolate`). N313 checks it at 390, red before.
+- **12 Dec 2026 — the position of an aerodrome is ONE function** (SOG-0927, n° 2 of the duplicates, chosen by the ergonomist):
+  `editor_map.js adPosition(ctx, icao, cache, onDone)` asks the base once per code and keeps the position of the first PUBLISHABLE
+  aerodrome (`publishable`, SOG-0506). The workshop (`editor_view.js adPosOf`) and the read-only block (`mission_map.js adPos`:
+  « Théâtre », the Detail) read it; each keeps only what it does at the answer (the workshop recodes and refreshes, the block
+  redraws its map). The copy of `mission_map.js` took the first answer of the base without the guard: an aerodrome marked
+  local was placed on the map of « Théâtre » (N314 red before: labels XLOC and XTST; green after: XTST only). The block's test
+  of a code becomes the suite's (`ED.isCode`, the same four signs).
