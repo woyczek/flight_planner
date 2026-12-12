@@ -16302,3 +16302,22 @@ def f434(c):
     c.eq([tab['low'], tab['res'], tab['tile'], tab['short']], [False, 'block', 'block', 'none'], '1024×768: the bar unchanged (the rule of the low bar does not apply)', what=f'{tab}')
     c.check_errors()
 
+
+@case('F436', 'Weather step, no network and nothing ever read: no sentence « Hors réseau : dernières valeurs lues le . » with an empty '
+      'date — there are no values to date (each aerodrome says « pas de METAR ni de TAF »)', 'F', tags=('fuel',), designs=('standard',),
+      screens=True, phone=False, night=False,
+      rule='SOG-0924 (the relay, 12 Dec 2026, on the captures of time 1): a date absent is null; the sentence is then not drawn or says '
+      '« date inconnue »; with nothing read, there is nothing to date: not drawn. The bench reads no weather (offline, no METAR kept)')
+def f436(c):
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.open('fuel', docs=flight_docs())
+    to_step(c, 2)
+    box = f'{FUEL} [data-wx]'
+    c.until(f"/METAR/.test(document.querySelector('{box}')?.textContent || '')", timeout=15000, what='the aerodromes of the flight said')
+    text = norm(c.text(box) or '')
+    c.ok(not re.search(r'lues le\s*\.', text) and 'read on .' not in text, text, 'no sentence with an empty date (red before: « Hors réseau : '
+         'dernières valeurs lues le . »)')
+    c.eq(c.js(f"[...document.querySelectorAll('{box} p')].filter(p => /Hors réseau/.test(p.textContent)).length"), 0,
+         'nothing read: no « Hors réseau : dernières valeurs lues … » at all', what='offline sentence')
+    c.check_errors()
+
