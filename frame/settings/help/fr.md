@@ -35,6 +35,8 @@ choix, la ligne « Menu : » dit quels outils il montre ; un outil caché reste 
 l'ordinateur ne s'applique pas sur un téléphone : la carte dit lequel est montré à la place, et sa vignette est marquée ;
 toucher une vignette remplace ce choix.
 
+**L'espacement.** « Espacement » règle la densité : Confortable (la cible du doigt, 44 px) ou Compact (28 px, plus de lignes à l'écran ; le texte garde sa taille). C'est un choix de l'appareil, jamais une détection : il s'applique aussitôt, seulement sur un écran de 760 px de large ou plus ; en dessous, la ligne n'est pas dessinée et rien ne change. La carte d'accueil le propose une fois, après sa note.
+
 **Les usages.** La phrase en tête de « Usages » dit comment les données sont échangées. Sans case cochée, vous êtes
 « Seul sur cet appareil » : rien ne part ailleurs. Cochez « Seul, sur plusieurs appareils » ou « À plusieurs (dépôt git
 des données) » pour échanger. Sur un poste servi par le lanceur, l'appli lit et écrit déjà le dossier `data/`

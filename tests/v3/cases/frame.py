@@ -18326,3 +18326,59 @@ def a581(c):
       rule="SOG-0924 (the ergonomist: the typed list of the quote screen, one function, the state of a group deduced from its list; the frame had the pieces, .f-msg[data-kind], .f-dl, fold.js and altn_sign.js, and no block): frame/lib/typed_lines.js is composed of them and creates no class; Fuel uses it first (Features, time 1), Settings in SOG-0926, Data when its screen is taken again")
 def a584(c):
     _bench(c, 'frame/lib/test/typed_lines.html', '__typedBench')
+
+
+@case('A585', "Display density (SOG-0924): « Espacement : Confortable · Compact » is a setting of the device (Settings card, welcome card), kept in device/design.json and its mirror; compact is tokens only (the finger target goes from 44 to 28 px, never under 24), above 760 px only; under 760 px the line is not drawn and nothing changes",
+      'A', tags=('frame', 'settings'), designs=('standard',), screens=False, phone=True, night=False, langs4=True,
+      rule="SOG-0924 (the ergonomist, the density lot of the frame): the density is chosen by the user, never detected; html[data-density=compact] is set by the boot line and by the frame; the tokens of frame/design/tokens.css do the rest, no module writes a branch « if compact »")
+def a585(c):
+    wide = c.width > 760
+    T = lambda k: tx('frame/settings/settings.js', k, c.lang, after='    densities: {')
+    c.open('settings', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=\"display\"]')", timeout=15000, what='the display card')
+    c.wait(400)
+    touch = lambda: c.js("getComputedStyle(document.documentElement).getPropertyValue('--sog-touch').trim()")
+    row = c.js("(r => r ? [r.querySelectorAll('input[name=sogDensity]').length, getComputedStyle(r).display, r.querySelector('input:checked')?.dataset.densityPick] : null)(document.querySelector('[data-card=\"display\"] [data-density-row]'))")
+    c.ok(row is not None and row[0] == 2, row, 'two choices', 'the display card has the density line (Confortable, Compact)', what='line')
+    c.eq(norm(c.js("document.querySelector('[data-card=\"display\"] [data-density-row] h3').textContent")), norm(tx('frame/settings/settings.js', 'density', c.lang)),
+         'the row has its own name (the card is already titled « Affichage »)', what='row name')
+    c.eq(c.js("document.documentElement.getAttribute('data-density')"), None, 'comfortable is the default: no attribute', what='default')
+    c.eq(touch(), '44px', 'the finger keeps its 44 px', what='touch comfort')
+    look = lambda: c.js("(() => { const cs = getComputedStyle(document.body), p = getComputedStyle(document.querySelector('[data-card=\"display\"]')), i = getComputedStyle(document.querySelector('input:not([type=checkbox]):not([type=radio]), select')); return [cs.fontSize, cs.lineHeight, i.fontSize, p.paddingTop, p.paddingLeft] })()")
+    before = look()
+    if not wide:
+        c.eq(row[1], 'none', 'under 760 px the line is not drawn', what='hidden')
+        c.js("(() => { const i = document.querySelector('[data-density-pick=compact]'); i.checked = true; i.dispatchEvent(new Event('change', { bubbles: true })); })()")
+        c.wait(500)
+        c.eq(touch(), '44px', 'under 760 px compact changes no token', what='no effect')
+        return
+    c.eq(row[2], 'comfort', 'comfortable is checked', what='checked')
+    c.js("document.querySelector('[data-density-pick=compact]').click()")
+    c.until("document.documentElement.getAttribute('data-density') === 'compact'", timeout=6000, what='the attribute is set')
+    c.eq(touch(), '28px', 'compact: the target is 28 px', what='touch compact')
+    after = look()
+    c.eq([after[0], after[1], after[2]], [before[0], before[1], before[2]], 'compact changes heights and margins, NEVER the size of the text (body, line, field)', what='text size')
+    c.eq([after[3], after[4]], ['8px', '10px'], 'a card keeps its padding from the tokens: 8 / 10 px (12 / 14 comfortable)', what='card padding')
+    mins = c.js("[...document.querySelectorAll('button, .f-pill')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height)).filter(h => h > 0)")
+    c.ok(mins and min(mins) >= 24, min(mins) if mins else None, '>= 24', 'no visible button or pill is under 24 px', what='min target')
+    c.eq(c.js("JSON.parse(localStorage.getItem('sogFrame:design') || '{}').density"), 'compact', 'the mirror keeps it for the next first drawing', what='mirror')
+    c.page.reload()
+    c.until("!!document.querySelector('[data-card=\"display\"]')", timeout=20000, what='the screen after a reload')
+    c.eq(c.js("document.documentElement.getAttribute('data-density')"), 'compact', 'it survives a reload (the boot line sets it before the first drawing)', what='reload')
+    c.eq(c.js("document.querySelector('[data-density-pick=compact]').checked"), True, 'and the card shows it', what='checked after reload')
+    c.js("document.querySelector('[data-density-pick=comfort]').click()")
+    c.until("!document.documentElement.hasAttribute('data-density')", timeout=6000, what='the attribute goes')
+    c.eq(touch(), '44px', 'comfortable: the finger is back to 44 px', what='touch back')
+    c.eq(c.js("'density' in JSON.parse(localStorage.getItem('sogFrame:design') || '{}')"), False, 'comfortable is not written (the document stays as it was)', what='mirror clean')
+    # the welcome card: the line comes AFTER the tutorials list and chooses the same thing
+    c.open('flightlog', flights=2, wait=False)
+    c.until("!!document.querySelector('[data-welcome] [data-density-row]')", timeout=20000, what='the welcome card with its line')
+    c.eq(c.js("(w => { const r = w.querySelector('[data-density-row]'), n = r.previousElementSibling; return n.tagName + ':' + n.previousElementSibling.tagName + ':' + r.querySelectorAll('input').length })(document.querySelector('[data-welcome]'))"), 'P:UL:2',
+         'the line comes after the note that follows the list of the tutorials (« Tous deux » stays next to the list), two choices', what='welcome line')
+    W = lambda k, **kw: tx('frame/help/help.js', k, c.lang, **kw)
+    c.eq([norm(t) for t in c.js("[...document.querySelectorAll('[data-welcome] [data-density-row] > span, [data-welcome] [data-density-row] label')].map(e => e.textContent)")],
+         [norm(W('welcomeDensity') + ' :'), norm(W('comfort', after='    welcomeDensities: {')), norm(W('compact', after='    welcomeDensities: {'))],
+         'the words of the line, in the language of the run', what='words')
+    c.js("document.querySelector('[data-welcome] [data-density-pick=compact]').click()")
+    c.until("document.documentElement.getAttribute('data-density') === 'compact'", timeout=6000, what='chosen from the welcome card')
+    c.eq(c.count('[data-welcome]'), 1, 'choosing it does not close the card', what='card stays')

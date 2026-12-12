@@ -198,6 +198,7 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
 ## 6. Density, print
 
 - Every target is at least 44 px. Exception: a text link inside a sentence.
+- **Density « compact »** (SOG-0924): a setting of the device (Settings › Display › « Espacement », the welcome card; `device/design.json` `density`, its mirror `sogFrame:design`), never a detection. `html[data-density="compact"]`, set by the boot line of `frame/index.html` and by the frame, redefines the tokens only (`--sog-touch` 28 px, never under 24; `--sog-gap*`; `--sog-pad-y` / `--sog-pad-x`; NEVER the size of the text) in `frame/design/tokens.css`, from 761 px wide: under it the line of the setting is not drawn (`[data-density-row]`) and nothing changes (the finger keeps 44 px). The rule of size in compact, in one sentence: a button is 28 px, a field keeps the height of its text (no token of its own), and a button set on the row of a field takes the height of that field. Print keeps the finger's density. No module writes a branch « if compact »: a module that needs a size uses the tokens.
 - Fields write at 16 px: iOS no longer zooms on them.
 - One column under 760 px; `f-cols` from a 900 px wide pane. There is no design for phones: every design is one.
 - **Print** (`@media print`):

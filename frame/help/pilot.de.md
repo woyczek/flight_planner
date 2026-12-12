@@ -835,6 +835,8 @@ das System), Tag oder Nacht. Ein Tippen wendet es sofort an, nur auf diesem Ger�
 Design gilt nicht auf einem Telefon: Die Karte sagt, welches stattdessen gezeigt wird, und seine Vorschau ist markiert;
 ein Tippen auf eine Vorschau ersetzt diese Wahl.
 
+**Der Abstand.** „Abstand“ stellt die Dichte ein: Komfortabel (das Fingerziel, 44 px) oder Kompakt (28 px, mehr Zeilen auf dem Bildschirm; die Schrift behält ihre Größe). Es ist eine Wahl des Geräts, nie eine Erkennung: Sie gilt sofort, nur auf einem Bildschirm ab 760 px Breite; darunter wird die Zeile nicht gezeichnet und nichts ändert sich. Die Willkommenskarte bietet sie einmal an, nach ihrem Hinweis.
+
 **Die Nutzungen.** Der Satz oben in „Nutzungen“ sagt, wie Daten ausgetauscht werden. Ohne angekreuztes Kästchen sind Sie
 „Allein auf diesem Gerät“: Nichts geht anderswohin. Kreuzen Sie „Allein, auf mehreren Geräten“ oder „Mehrere Nutzer
 (Git-Datenrepository)“ an, um auszutauschen. Auf einem vom Starter bedienten Rechner liest und schreibt die App bereits

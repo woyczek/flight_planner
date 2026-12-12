@@ -2221,10 +2221,14 @@
     design: 'standard',
     tone: 'auto'
   };
-  /** Choix valide : design connu (standard sinon), ton auto / day / night (auto sinon). */
+  /** Choix valide : design connu (standard sinon), ton auto / day / night (auto sinon), densité compact (SOG-0924 ; « comfort », le défaut, n'est pas écrite : le document
+   *  d'avant reste le même). */
   const designFrom = v => ({
     design: DESIGNS.some(d => d.id === v?.design) ? v.design : 'standard',
-    tone: TONES.includes(v?.tone) ? v.tone : 'auto'
+    tone: TONES.includes(v?.tone) ? v.tone : 'auto',
+    ...(v?.density === 'compact' ? {
+      density: 'compact'
+    } : {})
   });
   /** Design réellement posé : celui du choix, sauf un design d'ordinateur (desktop) hors html.f-desk → standard. */
   const appliedDesign = () => DESIGNS.find(d => d.id === design.design)?.desktop && !document.documentElement.classList.contains(
@@ -2238,6 +2242,9 @@
     if (design.tone === 'auto') {
       if (h.hasAttribute('data-tone')) h.removeAttribute('data-tone');
     } else if (h.dataset.tone !== design.tone) h.dataset.tone = design.tone;
+    if (design.density) {
+      if (h.dataset.density !== design.density) h.dataset.density = design.density;
+    } else if (h.hasAttribute('data-density')) h.removeAttribute('data-density');
     try {
       const text = JSON.stringify(design);
       if (localStorage.getItem(DESIGN_MIRROR) !== text) localStorage.setItem(DESIGN_MIRROR, text);
@@ -2246,6 +2253,15 @@
     }
     paintBar();
     paintFavicon();
+  }
+  /** Enregistre le choix (device/design.json, appliqué aussitôt) : les Réglages et la carte d'accueil de l'aide. */
+  async function saveDesign(v) {
+    const d = designFrom(v);
+    await own.put('device/design.json', {
+      ...d,
+      updated_at: new Date().toISOString()
+    });
+    applyDesign(d);
   }
   // l'appareil devient ou cesse d'être un ordinateur (fenêtre, pointeur) : le design posé suit (Aqua ↔ standard)
   window.addEventListener('frame-desk', () => applyDesign(design));
@@ -5353,6 +5369,8 @@
     recData: recetteData(), // la recette d'un appareil sans lanceur : son fichier dans le dépôt (SOG-0357)
     app: APP.id, // le manuel de l'application affichée (frame/help/<app>.<langue>.md)
     tutorials: APP.welcome !== false, // les tutoriels sont ceux de Pilote
+    design: () => design, // SOG-0924 : la carte d'accueil propose l'affichage (densité) une fois
+    saveDesign,
     // « Toute l'aide » : le manuel de chaque application que l'appareil ouvre (son niveau), à son adresse
     apps: () => Object.values(APPS).filter(p => p === APP || (p.level || 1) <= deviceLevel).map(p => ({
       id: p.id,
@@ -5533,14 +5551,7 @@
         ...design,
         applied: appliedDesign()
       }),
-      async saveDesign(v) {
-        const d = designFrom(v);
-        await own.put('device/design.json', {
-          ...d,
-          updated_at: new Date().toISOString()
-        });
-        applyDesign(d);
-      }
+      saveDesign
     });
   }
 

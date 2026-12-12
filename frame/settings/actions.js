@@ -373,6 +373,14 @@
       });
       again();
     }));
+    // l'affichage (SOG-0924) : confortable ou compact, par appareil, appliqué aussitôt (sous 761 px la ligne n'est pas dessinée et le réglage est sans effet)
+    view.querySelectorAll('[data-density-pick]').forEach(i => i.addEventListener('change', async () => {
+      await c.saveDesign({
+        ...(c.design?.() || {}),
+        density: i.dataset.densityPick
+      });
+      again();
+    }));
     // la langue (SOG-0477) : écrite d'abord, puis l'écran est rechargé — elle touche la barre, les titres et tous les écrans
     view.querySelectorAll('select[data-lang-select]').forEach(i => i.addEventListener('change', () => {
       if (!window.SogSettingsKit.saveLang(i.value)) return;

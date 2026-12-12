@@ -107,6 +107,12 @@
       'El aspecto de la aplicación y su tono, solo en este dispositivo; aplicados en el acto.'
     ],
     tone: ['Ton', 'Tone', 'Ton', 'Tono'],
+    // SOG-0924 : le nom de la rangée dans la carte « Affichage » (qui porte déjà ce titre : pas de redite) ; « Densité » se heurte à « Altitude-densité » ; mot proposé, à trancher par l'ergonome
+    density: ['Espacement', 'Spacing', 'Abstand', 'Espaciado'],
+    densities: {
+      comfort: ['Confortable', 'Comfortable', 'Komfortabel', 'Cómodo'],
+      compact: ['Compact', 'Compact', 'Kompakt', 'Compacto']
+    },
     appearance: ['Apparence', 'Appearance', 'Erscheinungsbild', 'Apariencia'],
     previews: ['Voir les aperçus', 'See the previews', 'Vorschauen ansehen', 'Ver las vistas previas'],
     tones: {

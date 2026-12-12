@@ -12,6 +12,8 @@
   --sog-gap-s: 6px;
   --sog-gap-l: 20px;
   --sog-touch: 44px;
+  --sog-pad-y: 12px;
+  --sog-pad-x: 14px;
   --sog-field-text: 16px;
   --sog-size-s: .9em;
   --sog-size-xs: .8em;
@@ -39,6 +41,21 @@
   --sog-proc-6: #6d4c41;
   --sog-proc-7: #4f7500;
   --sog-proc-8: #c62828
+}
+
+/* ---- densité « compact » (SOG-0924) : un réglage de l'appareil (Réglages, carte d'accueil), jamais une détection ; html[data-density="compact"] est posé par la ligne de démarrage de
+   frame/index.html et par le cadre. Les jetons seuls la font : aucun module n'écrit de branche « si compact ». Sous 761 px (le téléphone, la tablette étroite) elle est sans effet : le
+   doigt garde ses 44 px ; la cible compacte est de 28 px (24 px au moins, comme la croix) ; l'impression garde la densité du doigt. Elle change des HAUTEURS et des MARGES, jamais la
+   taille du texte (décision de l'ergonome, 12 déc. 2026). */
+@media screen and (min-width: 761px) {
+  html[data-density="compact"] {
+    --sog-gap: 8px;
+    --sog-gap-s: 4px;
+    --sog-gap-l: 14px;
+    --sog-touch: 28px;
+    --sog-pad-y: 8px;
+    --sog-pad-x: 10px
+  }
 }
 
 /* ---- jetons dérivés (SOG-0117) : la même expression que celle que les modules écrivaient en dur, recalculée là où un design
