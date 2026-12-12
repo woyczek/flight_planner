@@ -101,6 +101,30 @@ class Fail(Exception):
         self.measured, self.expected, self.rule = measured, expected, rule
 
 
+# A predicate given to wait_for_function (c.until, or the page directly) that is an ASYNC function returns a promise, and a promise is truthy: the wait ends at once and nothing
+# is waited for (F435, N123: an unstable case that passed by luck, 12 Dec 2026).  Refused at the root, for every wait that goes through the page of a case.
+_ASYNC_PREDICATE = re.compile(r'^\s*\(?\s*async\s*(function\b|\(|[\w$]+\s*=>)')
+
+
+def refuse_async_predicate(expr):
+    """Fail when `expr` (a JavaScript predicate for wait_for_function) is an async function or an async IIFE; a synchronous predicate that returns a promise by another way is not seen."""
+    if isinstance(expr, str) and _ASYNC_PREDICATE.match(expr):
+        shown = ' '.join(expr.split())[:90]
+        raise Fail(f'async predicate: wait_for_function does not wait for a promise (it is truthy, the wait ends at once): {shown}',
+                   'a synchronous predicate: start the promise before, let it set a flag, then wait on the flag')
+
+
+def guard_waits(page):
+    """The wait_for_function of this page refuses an async predicate (refuse_async_predicate); the wait is otherwise the page's own."""
+    wait = page.wait_for_function
+
+    def guarded(expression, *args, **kwargs):
+        refuse_async_predicate(expression)
+        return wait(expression, *args, **kwargs)
+    page.wait_for_function = guarded
+    return page
+
+
 class Skip(Exception):
     """A case that cannot run here (seeding impossible, feature absent): the reason, never a silent PASS."""
 
@@ -445,6 +469,8 @@ class Ctx(Asserts):
         self.errors = []                       # JavaScript errors and failed code files since the page opened
         self.warnings = []                     # not failures: things worth reading in a report
         self.height = PHONE[1] if self.phone else SCREEN[1]
+        guard_waits(page)
+        context.on('page', guard_waits)            # a page the page opens: the same guard
         page.on('pageerror', lambda e: self.errors.append('pageerror: ' + str(e)[:300]))
         page.on('console', self._console)
         page.on('response', self._response)
@@ -696,6 +722,7 @@ class Ctx(Asserts):
 
     def until(self, expr, arg=None, timeout=4000, what=''):
         """Waits for a JavaScript predicate; Fail if it never holds (the failure carries a bounded snapshot of the page, `snapshot()`)."""
+        refuse_async_predicate(expr)
         try:
             self.page.wait_for_function(expr, arg=arg, timeout=timeout)
         except Exception:

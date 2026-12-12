@@ -10098,7 +10098,8 @@ def n123(c):
     _tab(c, 'mission')
     _ed_fill(c, 'edtitle', 'Hélistation choisie')
     _end_open(c, 'dep')  # SOG-0482 lot 5: the Departure and the Arrival are edited in the sheet of their line, not in the Cadre
-    c.until("async () => !!(window.__aeroDb && await window.__aeroDb.coords('XT123'))", timeout=20000, what='the published base knows XT123')
+    c.js("() => { window.__xt123 = false; (async () => { for (let i = 0; i < 400 && !window.__xt123; i++) { try { window.__xt123 = !!(window.__aeroDb && await window.__aeroDb.coords('XT123')) } catch (e) { /* asked again */ } if (!window.__xt123) await new Promise(r => setTimeout(r, 50)) } })(); return true }")   # the promise sets a flag, the wait is on the flag: an async predicate of wait_for_function waits for nothing (tests/v3/lib.py, refuse_async_predicate)
+    c.until("window.__xt123 === true", timeout=20000, what='the published base knows XT123')
     # the helistation is proposed for « xt1 » and chosen by the keyboard
     typed('eddep', 'xt1')
     c.until(f"({_AD_SUG}).includes('XT123')", timeout=8000, what='the helistation XT123 proposed for « xt1 »')

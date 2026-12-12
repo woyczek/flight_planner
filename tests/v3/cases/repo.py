@@ -6334,3 +6334,46 @@ def i100(c):
     real = R.readers(c.root, ['tests/v3/cases/data.py'], None)
     c.ok({'D372', 'L134', 'L250'} <= set(real), sorted(real)[:5], 'the cases that go through the fake launcher are readers of cases/data.py')
     c.ok('case_readers.readers(' in (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8'), '', 'the runner selects them (run.py calls case_readers.readers)')
+
+
+@case('I101', 'The wait of the cases refuses an async predicate (tests/v3/lib.py): `c.until("async () => …")`, an async function or an async IIFE given to wait_for_function of a page of a case fails at once with « async predicate: wait_for_function does not wait for a promise », because a promise is truthy and the wait ended without waiting; a synchronous predicate is waited for as before',
+      'I', static=True,
+      rule='Relais ergonomie / Features, 12 Dec 2026: F435 was unstable and N123 passed by luck for the same reason, an async predicate in c.until (lib.py, page.wait_for_function): the promise is truthy, nothing is waited. Red before: c.until("async () => …") returned at once, no Fail')
+def i101(c):
+    import lib as L
+
+    class FakePage:
+        """A page that records the waits it is given and ends them at once (what Playwright did for a promise)."""
+
+        def __init__(self):
+            self.waits = []
+
+        def on(self, *a):
+            pass
+
+        def wait_for_function(self, expression, arg=None, timeout=None):
+            self.waits.append(expression)
+
+        def evaluate(self, *a):
+            raise RuntimeError('no page')
+
+    class FakeContext:
+        def on(self, *a):
+            pass
+    page = FakePage()
+    ctx = L.Ctx(page, FakeContext(), 'http://x', None, 1280, 'standard', 'fr', 'day')
+    refused = []
+    for expr in ("async () => !!(window.__aeroDb && await window.__aeroDb.coords('XT123'))", '  async function () { return true }', '(async () => { await 1; return true })()', 'async x => x', "async () => {\n  return true }"):
+        for how, wait in (('until', lambda e: ctx.until(e, timeout=50)), ('page', lambda e: page.wait_for_function(e, timeout=50))):
+            try:
+                wait(expr)
+                refused.append((how, expr[:30], 'passed'))
+            except L.Fail as e:
+                refused.append((how, expr[:30], 'async predicate' in str(e)))
+    c.eq([r for r in refused if r[2] is not True], [], 'an async predicate fails at once with a clear message, through c.until and through the page directly', what='refused')
+    c.eq(page.waits, [], 'and no wait was started for it', what='no wait')
+    for expr in ('window.__xt123 === true', '() => !document.querySelector("#x")', 'x.then(async () => 1)', '!!window.AeroSources', "document.body.textContent.includes('async')"):
+        ctx.until(expr, timeout=50)
+        page.wait_for_function(expr, timeout=50)
+    c.eq(len(page.waits), 10, 'a synchronous predicate is waited for as before, through c.until and through the page', what='sync')
+    c.ok(L.refuse_async_predicate(None) is None, '', 'something that is not a string is left to Playwright')
