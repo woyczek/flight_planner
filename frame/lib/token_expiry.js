@@ -9,8 +9,9 @@ export const SOON_DAYS = 5;
 export const URGENT_DAYS = 1;
 /** Une relecture de la date au plus par jour (ms). */
 export const DAILY_MS = 864e5;
-/** La clé du stockage de l'appareil : { own: { expiresAt, at, toldOn } | null, pilots: { soon, expired, nearest, at } | null }. */
-export const KEY = 'sogFrame:tokenExpiry';
+/** La clé du stockage de l'appareil : { own: { expiresAt, at, toldOn } | null, pilots: { soon, expired, nearest, at } | null }.
+ *  SOG-0840 : une page d'essai qui a choisi sa base (`window.SOG_FRAME_DB = 'sogFrame-test'`, frame/store/frame_data.js) a SA clé (`sogFrame-test:tokenExpiry`) : elle n'écrit jamais celle de l'application. */
+export const KEY = /^sogFrame-[a-z0-9-]{1,40}$/.test(globalThis.SOG_FRAME_DB) ? `${globalThis.SOG_FRAME_DB}:tokenExpiry` : 'sogFrame:tokenExpiry';
 const DATE = /^(\d{4})-(\d{2})-(\d{2})/;
 
 /** Les phrases (fr, en, de, es). {d} : la date dans l'écriture de la langue (02/12/2026), {n} : un nombre de jours ou de jetons. */

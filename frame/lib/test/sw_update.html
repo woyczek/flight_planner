@@ -57,12 +57,14 @@
       },
       messages = [];
     for (const k of await caches.keys())
-      if (k.startsWith('sog-frame-')) await caches.delete(k);
-    const live = await caches.open('sog-frame-v1');
+      if (k.startsWith('sog-frame-test-')) await caches.delete(
+        k); // SOG-0840 : les caches d'essai seulement, jamais « sog-frame-v1 » de l'application
+    const live = await caches.open('sog-frame-test-v1');
     for (const u of files) await live.put(u, new Response(`v1 ${u}`));
     // le faux « self » du service worker, ses écouteurs, et un faux réseau
     const listeners = {},
       fakeSelf = {
+        SOG_FRAME_CACHE: 'sog-frame-test-v1', // SOG-0840 : le cache de cet essai, jamais celui de l'application
         location: new URL(`${F}sw.js`),
         addEventListener: (type, fn) => listeners[type] = fn,
         skipWaiting: async () => {},
@@ -106,7 +108,7 @@
       await Promise.all(waits);
       return text;
     };
-    const liveText = async u => (await (await caches.open('sog-frame-v1')).match(u))?.text();
+    const liveText = async u => (await (await caches.open('sog-frame-test-v1')).match(u))?.text();
     const settle = async test => {
       for (let i = 0; i < 40 && !await test(); i++) await sleep(50);
     };
@@ -114,7 +116,7 @@
     // 1. une copie a changé, mais la relecture de la version suivante échoue en route
     net.fail = F + 'lib/qr.js';
     ck('la page ouverte reçoit sa propre version (copie gardée)', (await ask(F + 'app.js')).startsWith('v1'));
-    await settle(async () => !(await caches.has('sog-frame-v1-next')));
+    await settle(async () => !(await caches.has('sog-frame-test-v1-next')));
     ck('relecture coupée : rien n’entre dans le cache que les pages lisent (aucun fichier v2 mêlé à v1)', (await Promise.all(files.map(
       liveText))).every(t => t?.startsWith('v1')), JSON.stringify(await Promise.all(files.map(liveText))));
     ck('relecture coupée : aucune annonce', messages.length === 0, messages.join());
@@ -130,19 +132,21 @@
     const page = await ask(F, 'navigate');
     ck('chargement de la page : la nouvelle version, entière', page.startsWith('v2') && (await Promise.all(files.map(liveText))).every(t =>
       t?.startsWith('v2')), JSON.stringify(await Promise.all(files.map(liveText))));
-    ck('la version suivante quitte son cache à part une fois prise', !(await caches.has('sog-frame-v1-next')));
+    ck('la version suivante quitte son cache à part une fois prise', !(await caches.has('sog-frame-test-v1-next')));
 
     // 4. poste avec lanceur (la page est servie par la boucle locale, SOG-0168) : un fichier changé est pris dès le chargement de la page
     // qui suit, sans question ni annonce ; le lanceur arrêté, la copie tient
     for (const k of await caches.keys())
-      if (k.startsWith('sog-frame-')) await caches.delete(k);
+      if (k.startsWith('sog-frame-test-')) await caches.delete(
+        k); // SOG-0840 : les caches d'essai seulement, jamais « sog-frame-v1 » de l'application
     const L = 'http://127.0.0.1:8000/frame/',
       lfiles = ['index.html', 'app.js', 'settings/settings.js', 'lib/qr.js'].map(p => L + p),
       lmsgs = [],
       llisteners = {};
-    const lc = await caches.open('sog-frame-v1');
+    const lc = await caches.open('sog-frame-test-v1');
     for (const u of lfiles) await lc.put(u, new Response(`v1 ${u}`));
     new Function('self', 'fetch', src)({
+      SOG_FRAME_CACHE: 'sog-frame-test-v1',
       location: new URL(`${L}sw.js`),
       addEventListener: (type, fn) => llisteners[type] = fn,
       skipWaiting: async () => {},
@@ -177,7 +181,7 @@
     ck('lanceur présent : la page chargée est la nouvelle version, dès ce chargement', lpage.startsWith('v2'), lpage);
     ck('lanceur présent : toutes les copies sont de la nouvelle version, sans version suivante à part', lall.every(t => t?.startsWith(
         'v2')) &&
-      !(await caches.has('sog-frame-v1-next')), JSON.stringify(lall));
+      !(await caches.has('sog-frame-test-v1-next')), JSON.stringify(lall));
     ck('lanceur présent : aucune annonce « Nouvelle version » (rien à accepter)', lmsgs.length === 0, lmsgs.join());
     // empreinte égale : UNE demande, rien d'autre (aucune copie redemandée, aucune revérification fichier par fichier)
     net.version = 'v3';
