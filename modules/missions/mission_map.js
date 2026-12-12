@@ -38,7 +38,7 @@ const READ_CSS = `[data-module="missions"] .ms-mm .ms-atmapframe{position:relati
 [data-module="missions"] .ms-mm .ms-atmapslot{position:absolute;inset:0}
 [data-module="missions"] .ms-mm .ms-mmnone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:12px;text-align:center;background:var(--sog-bg,#fff)}
 [data-module="missions"] .ms-mm .ms-mmnone[hidden]{display:none}
-[data-module="missions"] .ms-mm .ms-mmfit{position:absolute;left:8px;bottom:8px;z-index:2;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--sog-bg,#fff);border:1px solid var(--sog-line,#ddd);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+[data-module="missions"] .ms-mm .ms-mmfit{position:absolute;left:8px;bottom:8px;z-index:2;width:var(--sog-touch, 44px);height:var(--sog-touch, 44px);min-height:var(--sog-touch, 44px);padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--sog-bg,#fff);border:1px solid var(--sog-line,#ddd);box-shadow:0 1px 3px rgba(0,0,0,.25)}
 ${EM.MAP_CSS}`;
 
 let READ = null; // le bloc en lecture posé : { owner, root, o, doc, opened, feats, want, said, tok, ad }

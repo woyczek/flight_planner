@@ -70,13 +70,13 @@ const STYLE = `[data-module="missions"] .ms-detail{display:none}
 /* SOG-0442 : la marque de lecture, courte, et une immatriculation ne se coupent jamais (« F- » puis « ZZAD » : non) */
 [data-module="missions"] .ms-nobr{white-space:nowrap}
 [data-module="missions"] .ms-ordermark{white-space:nowrap;font-size:.8em;font-weight:600;padding:1px 6px;margin:0 4px;border:1px solid currentColor;border-radius:999px;color:var(--sog-warn,#b45309)}
-[data-module="missions"] .ms-meet{display:flex;align-items:center;gap:8px;min-height:44px} /* un canal par ligne, son geste à 44 px */
+[data-module="missions"] .ms-meet{display:flex;align-items:center;gap:8px;min-height:var(--sog-touch, 44px)} /* un canal par ligne, son geste à 44 px */
 [data-module="missions"] .ms-meet>.f-linkbtn{display:inline-flex;align-items:center}
 [data-module="missions"] .ms-sheet[data-detail] .ms-first{display:none}
 [data-module="missions"] .ms-sheet[data-detail] .ms-detail{display:block}
 [data-module="missions"] .ms-lines{margin:.2em 0 .4em;padding-left:1.1em}
 [data-module="missions"] [data-famlong]{font-weight:400}
-[data-module="missions"] .f-linkbtn{min-height:44px;padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-shadow:none;color:var(--sog-link);text-decoration:underline;font:inherit;cursor:pointer} /* « Changer », « N autres » : des liens dans le texte (SOG-0223) */
+[data-module="missions"] .f-linkbtn{min-height:var(--sog-touch, 44px);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-shadow:none;color:var(--sog-link);text-decoration:underline;font:inherit;cursor:pointer} /* « Changer », « N autres » : des liens dans le texte (SOG-0223) */
 [data-module="missions"] .ms-fam{display:block;font-size:.72em;margin-top:.15em} /* la famille sous le titre de la fiche : « SAR · Récupération de personnel » (SOG-0187) */ /* le sigle en gras, le nom long en clair (SOG-0179) */
 [data-module="missions"] .ms-summary{margin:.2em 0 .4em} /* le résumé EN ENTIER sous son nom (SOG-0291 : coupé à deux lignes, il se lisait comme un extrait) */
 [data-module="missions"] .ms-summary>h3{margin:0 0 .15em}
@@ -101,7 +101,7 @@ const STYLE = `[data-module="missions"] .ms-detail{display:none}
 [data-module="missions"] .ms-regsheet{margin:0}
 [data-module="missions"] .ms-regsheet>.ms-shead{display:flex;align-items:flex-start;gap:8px}
 [data-module="missions"] .ms-regsheet>.ms-shead>h2{flex:1 1 auto;margin:0;font-size:var(--sog-size-l,1.15em)}
-[data-module="missions"] .ms-regsheet .ms-sclose{min-width:44px;min-height:44px;border:0;background:none;font-size:1.2em}
+[data-module="missions"] .ms-regsheet .ms-sclose{min-width:var(--sog-touch, 44px);min-height:var(--sog-touch, 44px);border:0;background:none;font-size:1.2em}
 [data-module="missions"] .ms-regsheet .ms-sback{display:none}
 [data-module="missions"] .ms-regwrap:not([data-wide]) .ms-regsheet .ms-sback{display:inline-flex}
 [data-module="missions"] .ms-regwrap:not([data-wide])>.ms-regsheet{position:fixed;inset:0;z-index:15;overflow:auto;margin:0;border-radius:0;padding:16px;box-sizing:border-box;background:var(--sog-card-bg,var(--sog-surface,#fff))}
@@ -115,7 +115,7 @@ const STYLE = `[data-module="missions"] .ms-detail{display:none}
 [data-module="missions"] .ms-sfacts>dt{color:var(--sog-muted)}
 [data-module="missions"] .ms-sfacts>dd{margin:0}
 [data-module="missions"] .ms-regsheet .ms-rgest{position:relative;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:.5em}
-[data-module="missions"] .ms-rrow>summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:8px;padding:.3em .75em;min-height:44px;box-sizing:border-box} /* le chevron du cadre à gauche, les deux lignes à droite */
+[data-module="missions"] .ms-rrow>summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:8px;padding:.3em .75em;min-height:var(--sog-touch, 44px);box-sizing:border-box} /* le chevron du cadre à gauche, les deux lignes à droite */
 [data-module="missions"] .ms-rrow>summary::before{grid-row:span 2}
 [data-module="missions"] .ms-rrow>summary::-webkit-details-marker{display:none}
 [data-module="missions"] .ms-rrow>summary>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* deux lignes au plus au téléphone */
@@ -137,7 +137,7 @@ const STYLE = `[data-module="missions"] .ms-detail{display:none}
 [data-module="missions"] .ms-rgest button + button{margin-left:0}
 [data-module="missions"] .ms-rgest>button{padding-left:12px;padding-right:12px}
 [data-module="missions"] .ms-rmore{position:static} /* le menu se pose par rapport à la rangée, pas au bouton */
-[data-module="missions"] .ms-rmore>summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);cursor:pointer}
+[data-module="missions"] .ms-rmore>summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;min-width:var(--sog-touch, 44px);min-height:var(--sog-touch, 44px);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);cursor:pointer}
 [data-module="missions"] .ms-rmore>summary::-webkit-details-marker{display:none}
 [data-module="missions"] .ms-rmore>summary::before{content:none;display:none} /* un bouton, pas un repli : sans le chevron des replis du cadre */
 [data-module="missions"] .ms-rmore[open]>div{position:absolute;right:0;left:auto;top:calc(100% + 4px);z-index:3;display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:16em;max-width:min(22em,80vw);padding:4px;background:var(--sog-bg,#fff);border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);box-shadow:0 4px 16px rgba(0,0,0,.18)} /* un menu posé sur la ligne, pas dans son flux (la maquette) */
@@ -192,7 +192,7 @@ const STYLE = `[data-module="missions"] .ms-detail{display:none}
 }
 [data-module="missions"] .ms-stload>.f-field:first-child{flex:3 1 14em}
 [data-module="missions"] [data-stcount][data-over="1"]{color:var(--sog-warn,#b06f00)} /* au-delà de 600 : la synthèse coupera (jamais l'écriture) */
-[data-module="missions"] .ms-edteam>.ms-edtdel{grid-column:3;grid-row:1 / span 2;min-width:44px;min-height:44px}
+[data-module="missions"] .ms-edteam>.ms-edtdel{grid-column:3;grid-row:1 / span 2;min-width:var(--sog-touch, 44px);min-height:var(--sog-touch, 44px)}
 @container (min-width: 850px){
   [data-module="missions"] .ms-edteam{grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,1.2fr) minmax(0,1.2fr) auto}
   [data-module="missions"] .ms-edteam>.ms-edtdel{grid-column:auto;grid-row:auto}
@@ -213,9 +213,9 @@ const STYLE = `[data-module="missions"] .ms-detail{display:none}
 [data-module="missions"] .ms-sec{border-top:1px solid var(--sog-border)} /* une section du détail : un filet, pas une carte dans la carte */
 [data-module="missions"] .ms-v2n{margin:8px 0;padding:8px 12px} /* SOG-0897 : les notes de la V2, en lecture seule */
 [data-module="missions"] .ms-v2n>p{margin:4px 0}
-[data-module="missions"] a[data-zonemap],[data-module="missions"] a[data-maplink]{display:inline-flex;align-items:center;min-height:44px} /* cible de 44 px */
+[data-module="missions"] a[data-zonemap],[data-module="missions"] a[data-maplink]{display:inline-flex;align-items:center;min-height:var(--sog-touch, 44px)} /* cible de 44 px */
 [data-module="missions"] .ms-png{display:block;max-width:100%;height:auto;margin:.4em 0}
-[data-module="missions"] .ms-sec>summary{min-height:44px;display:flex;align-items:center}
+[data-module="missions"] .ms-sec>summary{min-height:var(--sog-touch, 44px);display:flex;align-items:center}
 @container (min-width: 850px){
   [data-module="missions"] .ms-sheet{display:grid;grid-template-columns:minmax(16em,24em) minmax(0,1fr);gap:16px;align-items:start}
   [data-module="missions"] .ms-sheet .ms-first,[data-module="missions"] .ms-sheet .ms-detail{display:block}
