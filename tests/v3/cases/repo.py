@@ -6281,3 +6281,56 @@ def i99(c):
     c.ok(got['endless'][1] < 1000, f'{got["endless"][1]:.0f} ms for {len(endless)} signs', 'a file of 512 KB that repeats « <!DOCTYPE » without closing one is judged in under a second (red before: 22 s)')
     c.eq([k for k, (v, _) in got.items() if k in must_refuse and not v], [], 'every active content is still refused (script, handler, foreignObject, entity, doctype with a subset, javascript:, iframe)', what='refused')
     c.eq([k for k, (v, _) in got.items() if k in must_pass and v], [], 'a plain DOCTYPE (no internal subset) and a plain SVG are let through', what='passed')
+
+
+@case('I100', 'A changed helper of a module of cases replays the cases that use it (PLAN.md section M): `--changed` / `--for` select, by the closure of the names, every case that mentions a helper whose syntax tree changed (or reaches one through another helper), from any file of cases; a comment or a reformatting selects nothing; `--for` takes every helper of the file',
+      'I', static=True,
+      rule='Relais ergonomie, 12 Dec 2026: the fake launcher (`_launcher`, cases/data.py) serves 255 cases of nine files and a change of data.py replayed only the cases I (`tests/**` -> I): « a file read elsewhere: its readers are replayed ». Red before: tests/v3/case_readers.py did not exist; the selection of data.py was the cases I')
+def i100(c):
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    import case_readers as R
+    files = {
+        'a': "def _h(x):\n    return x + 1\n\n\ndef _k():\n    return 2\n\n\nCONST = 3\n\n\n@case('X1', 't')\ndef x1(c):\n    return _k()\n",
+        'b': "import importlib\nA = importlib.import_module('cases.a')\n\n\n@case('Y1', 't')\ndef y1(c):\n    return A._h(1)\n\n\n@case('Y2', 't')\ndef y2(c):\n    return 0\n",
+        'c': "import importlib\nA = importlib.import_module('cases.a')\n\n\ndef _g():\n    return A._h(2)\n\n\n@case('Z1', 't')\ndef z1(c):\n    return _g()\n\n\n@case('Z2', 't')\ndef z2(c):\n    return A.CONST\n",
+    }
+
+    def git(root, *a):
+        r = subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.autocrlf=false', *a], cwd=str(root), capture_output=True, text=True, encoding='utf-8')
+        c.ok(r.returncode == 0, r.stderr[:200], 'git ' + a[0])
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / 'tests' / 'v3' / 'cases').mkdir(parents=True)
+        for k, v in files.items():
+            (root / 'tests' / 'v3' / 'cases' / f'{k}.py').write_text(v, encoding='utf-8', newline='\n')
+        git(root, 'init', '-q')
+        git(root, 'add', '-A')
+        git(root, 'commit', '-q', '-m', 'base')
+        a = root / 'tests' / 'v3' / 'cases' / 'a.py'
+        path = 'tests/v3/cases/a.py'
+        # a comment: no tree changed, nothing is replayed
+        a.write_text(files['a'].replace('return x + 1', '# a comment\n    return x + 1'), encoding='utf-8', newline='\n')
+        git(root, 'commit', '-q', '-a', '-m', 'comment')
+        c.eq(sorted(R.readers(root, [path], 'HEAD~1')), [], 'a comment changes no tree: no case replayed', what='comment')
+        # the body of `_h` changes: its direct reader (Y1) and the reader through `_g` (Z1); not X1 (it uses `_k`), not Y2, not Z2 (it reads CONST)
+        h2 = files['a'].replace('return x + 1', 'return x + 2')
+        a.write_text(h2, encoding='utf-8', newline='\n')
+        git(root, 'commit', '-q', '-a', '-m', 'h')
+        got = R.readers(root, [path], 'HEAD~1')
+        c.eq(sorted(got), ['Y1', 'Z1'], 'a helper changed: the cases that use it, directly or through another helper, from every file', what='helper')
+        c.eq(got.get('Z1'), ['_h'], 'and the changed name each one reaches is said', what='names')
+        # a constant changes: its reader
+        a.write_text(h2.replace('CONST = 3', 'CONST = 4'), encoding='utf-8', newline='\n')
+        git(root, 'commit', '-q', '-a', '-m', 'const')
+        c.eq(sorted(R.readers(root, [path], 'HEAD~1')), ['Z2'], 'a module constant changed: the case that reads it', what='const')
+        # a case changed in its own file is not a helper: it selects no other case
+        a.write_text(h2.replace('CONST = 3', 'CONST = 4').replace('return _k()', 'return _k() + 1'), encoding='utf-8', newline='\n')
+        git(root, 'commit', '-q', '-a', '-m', 'case')
+        c.eq(sorted(R.readers(root, [path], 'HEAD~1')), [], 'a changed case selects no other case', what='case')
+        # no base (--for): every helper of the file; a path that is not a module of cases: nothing
+        c.eq(sorted(R.readers(root, [path], None)), ['X1', 'Y1', 'Z1', 'Z2'], '--for: every helper of the file, so every case that uses one', what='for')
+        c.eq(sorted(R.readers(root, ['tests/v3/run.py', 'docs/x.md'], 'HEAD~1')), [], 'a path that is not a module of cases selects nothing here', what='other path')
+    # the real tree: the fake launcher serves the cases of several files, and the runner asks for the readers
+    real = R.readers(c.root, ['tests/v3/cases/data.py'], None)
+    c.ok({'D372', 'L134', 'L250'} <= set(real), sorted(real)[:5], 'the cases that go through the fake launcher are readers of cases/data.py')
+    c.ok('case_readers.readers(' in (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8'), '', 'the runner selects them (run.py calls case_readers.readers)')

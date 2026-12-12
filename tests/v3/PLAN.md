@@ -274,6 +274,15 @@ takes paths by hand; `--all` runs everything. The report's first line says which
 | `tools/**`, `tests/**`, `.github/**` | I | tooling |
 | anything else | A1 I | smoke and static |
 
+**A module of cases is read elsewhere (12 Dec 2026).** `tests/**` selects the area I only, but the modules of cases are read by the other
+files of cases: `cases/data.py` holds the fake launcher (`_launcher`) that 255 cases of nine files go through, `cases/maps_recode.py` the
+fixtures of the Map. `tests/v3/case_readers.py` adds to the selection of `--changed` / `--for` the cases that USE what changed there, computed from
+the files and never written by hand: the helpers (a function that is not a case, a class, a module constant) whose syntax tree changed since the
+merge base (`--for`: every helper of the file; a comment or a reformatting changes no tree), then the closure (a helper that mentions a changed name is
+changed too, from any file), then the cases whose body mentions a name of the closure. The match is by name: more cases than needed, never fewer.
+The first line of the report says how many cases that adds and which helpers (case I100). Not covered: the modules of `tests/v3/` outside `cases/`
+(`lib.py`, the fixtures), which stay `I`.
+
 A case can also carry tags (`tags=('overlay','sheet')`) so that `--tag overlay` runs across areas. The frame lot and
 the module lots say in their reports which command they ran (`run.py --changed` from their branch) and paste the
 summary line; a lot is "good" when its selected cases pass and the known failures are the only `FAIL`s.

@@ -36,6 +36,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import case_readers  # noqa: E402
 import domains  # noqa: E402
 import journeys  # noqa: E402
 import lib  # noqa: E402
@@ -193,7 +194,11 @@ def select_cases(args, registry):
         if args.touched is not None:
             ids |= set(domains.SMOKE)
             header = header.replace('--changed', '--touched', 1) + ' | + smoke base'
-        cases = [c for c in cases if domains.matches(c, sel) or c.id in ids]
+        read = case_readers.readers(ROOT, paths, (args.changed or domains.BASE_DEFAULT) if args.changed is not None else None)   # the cases that USE a helper changed in a module of cases (PLAN.md section M)
+        cases = [c for c in cases if domains.matches(c, sel) or c.id in ids or c.id in read]
+        if read:
+            names = sorted({n for v in read.values() for n in v})
+            header += f' | + {len([c for c in registry.values() if c.id in read])} case(s) that read the changed helper(s) of the cases: ' + ', '.join(names[:6]) + (f' (+{len(names) - 6})' if len(names) > 6 else '')
     if args.journey:
         wanted = [j.upper() for j in csv(args.journey)]
         bad = [j for j in wanted if j not in journeys.JOURNEYS]

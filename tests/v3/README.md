@@ -123,6 +123,11 @@ python tests/v3/run.py --changed                            # what your branch t
 The first line of `report.md` says which areas ran and which paths chose them, the second which journeys they touch. A lot is
 good when its selected cases pass and the known failures are the only `FAIL`s.
 
+A helper changed in a module of cases (`tests/v3/cases/*.py`, for instance the fake launcher `_launcher` of `cases/data.py`) also runs **the cases that
+use it**, from every file of cases (`tests/v3/case_readers.py`: the helpers whose syntax tree changed, the closure of the helpers that mention them, then the
+cases that mention one; `--for <file>` takes every helper of the file). The first line of `report.md` says how many cases that adds and through which helpers.
+A comment or a reformatting selects nothing.
+
 ## Journeys
 
 A **journey** is a path the pilot walks through the application, in order, across modules: what the user calls a "feature".
