@@ -693,8 +693,9 @@ redesigned for touch at that point.
        then a dashed direct to the first en-route point, symmetric at the arrival; **one expanded path** "route +
        procedures" (`frame/lib/current_flight.js` `expandedPath(flight, procs)`, points tagged route | sid | star | app |
        missed) is the single basis of the profile, the NM marks, the cursor, `etaOf` / `plannedPositionAt` and Fuel's
-       quote (`quote.legs` covers every point); Fuel computes and writes `profile.path [{ nm, ft }]`, the planned
-       vertical path under the constraints, and the Map draws it (its own computation only as a fallback); a record with
+       quote (`quote.legs` covers every point); Fuel computes and writes `profile.path [{ nm, ft }]` and `profile.marks`
+       with every quote (SOG-0927: `frame/lib/vertical_path.js`, the one computation of the altitude along the route), the
+       planned vertical path under the constraints, and the Map draws it (its own computation only without a quote); a record with
        the old `route.procedures { sid, star }` is migrated to v2 by Fuel at read, the Map reads v2 only; constraints and
        speeds are labelled in a close view only (300 px per degree), reserved after the route's labels.
        **Second refinement (after Fuel's reading, same evening)**: after the start, a change of STAR, approach or runway

@@ -40,12 +40,13 @@ position are derived by the frame's `frame/lib/flight_time.js` (§ 13; re-export
   `route.points` [{ id, lat, lon, alt_ft?, via?, awy?, wind? }], `route.dep`, `route.arr`, `route.altn`,
   `route.procedures` (v2: `{ dep: { rwy, sid, trans }, arr: { rwy, star, trans, app, appTrans }, by, at }`, read through
   `proceduresOf`), `route.text`, `level.ft`, `aircraft.type`, `profile` { climbFpm, climbKt, descentFpm, descentKt, tocNm,
-  todNm, `ceilingFt` (the aircraft's ceiling: drawn on the vertical profile where it falls in the scale, else said at the top edge), `path` [{ nm, ft }] (the planned vertical path under the procedures' constraints) }, `quote` (`minutes`, `legs`
+  todNm, `ceilingFt` (the aircraft's ceiling: drawn on the vertical profile where it falls in the scale, else said at the top edge), `path` [{ nm, ft }] (the planned vertical path of the quote, ALWAYS written with a quote: SOG-0927), `marks` [{ kind: 'toc' | 'step' | 'tod', nm, ft, to?,
+  endNm? }] (TOC, each change of level, TOD, as the quote counts them) }, `quote` (`minutes`, `legs`
   [{ id, min, origin }], `taxiMin`), `planned_at`, `started`
   (`at`, `diverted`), `progress` (`actual`, `phase`, `fuelRemainingKg`, `remainingNm`), `by`, `updated_at`.
   - `alt_ft` is the level held from that point on, never on the first or the last point; the flight leaves at
-    `level.ft` and a point without `alt_ft` keeps the previous level. It becomes the point's level for the profile
-    (steps, TOC and TOD per segment; fuel's single-level `tocNm` / `todNm` are then not used) and is written next to the
+    `level.ft` and a point without `alt_ft` keeps the previous level. Fuel's quote counts it (`stepLevels` of
+    `frame/lib/vertical_path.js`), so the profile draws it through `profile.path` and `profile.marks`; it is written next to the
     point's name ("LMG · FL280").
 - **The device's settings**: `cache/maps/ui.json` `{ preset, layers: { <mode>: { <key>: bool, detail, zoom } } }`
   (§ 6.7, § 14).
@@ -1166,34 +1167,39 @@ relative to the ground are raised by the terrain of each sample.
 
 - The cut follows the **flown path** (§ 5, Procedures): the route and the chosen procedures, so its length is the path's, its
   NM marks and its cursor are on it, and the points of the procedures draw the line without being named under it.
-- With fuel's **`profile.path` [{ nm, ft }]** (the planned vertical path under the procedures' constraints, written by fuel; a record
+- **One altitude along the route, computed once** (SOG-0927, `frame/DECISIONS.md`, 12 Dec 2026): with fuel's **`profile.path`
+  [{ nm, ft }]** (the vertical path of the quote — climb, cruise and its steps, descent, the procedures' constraints —, written by
+  fuel with every quote, with or without procedures; a record
   last written by the map's Edit mode (`by: 'maps'`; the frame's `by: 'frame'` for the live position does not count) or a path that does not cover the cut's length to 3 NM or 3 % is stale and ignored): that path is
-  drawn, the altitude of each sample read on its polyline; TOC and TOD are the first and last reach of its highest level.
+  drawn, the altitude of each sample read by the frame's `verticalAt` (the map passes it to `MapsProfile.build` as `altAt`); TOC, the
+  transitions and TOD are `profile.marks`, never read back on the polyline. A record of the quote written before the path (`tocNm`
+  / `todNm`, no `profile.path`): the same path, rebuilt by the frame (`flightVertical` of `frame/lib/flight_path.js`, the one
+  `altitudeAt` reads for the winds of the route), with its marks. For a flight of fuel `SiaProfile` computes no trajectory of its
+  own: the points' levels are not handed to it.
 - **Constraint steps**: at each flown point that carries an altitude constraint, a bar at that altitude on the profile, an arrow
   up (at or above), an arrow down (at or below), a dot (exactly) or a vertical bar (between two altitudes), the constraint written
   beside it in the AIP notation when 40 px are free; the legend says what is drawn.
-- Without `profile.path`, with fuel's `profile` and a level, and a record written by fuel (`by` absent or `fuel`): linear climb from the
-  departure's terrain to the level over `tocNm`, cruise, linear descent to the arrival's terrain over `todNm`.
-- Otherwise (no `profile`, steps from `alt_ft`, or a record written by the map): `SiaProfile`'s own plan with fuel's rates
-  if given, else 1,000 ft/min at 140 kt up and 800 ft/min at 160 kt down.
-- TOC and TOD are the ends of the cruise.
+- Otherwise (no quote and no `tocNm` / `todNm`, a record written by the map, a mission): `SiaProfile`'s own plan, with the points' levels, at fuel's rates
+  if given, else 1,000 ft/min at 140 kt up and 800 ft/min at 160 kt down; TOC and TOD are the ends of its cruise.
 
 #### The vertical path: where it comes from, what is missing, its transitions (SOG-0006, SOG-0008, SOG-0002; user, 4–5 Nov 2026)
 
 - **Drawn as soon as a level exists.** With the cruise level (`level.ft`, or a point's altitude) the path is drawn, from the best
-  source there is, said in `prof.planSource`: `path` (fuel's `profile.path`), `fuel` (its `tocNm` / `todNm`), `rates` (the
+  source there is, said in `prof.planSource`: `path` (fuel's `profile.path`), `rates` (the
   aircraft's `climbFpm / climbKt / descentFpm / descentKt`), `default` (1,000 ft/min at 140 kt up, 800 ft/min at 160 kt down).
   **What is missing is said** in the sheet's notes: without a level, « Vertical path not drawn: no cruise level » with a button to
   Fuel; on the standard rates, « Vertical path estimated: climb and descent at standard rates (the aircraft's performance is not
   read from Fuel) ». A write of the record that changes only fuel's rates, `tocNm` or `todNm` redraws the profile (they are part of
   the route's signature, `sigOf`): the profile used to keep the path of the previous performance.
-- **Transitions, one list for the profile and the map.** `plan.steps` [{ s, alt, kind }], from the plan's altitude by sample: each
-  point where the regime changes — the end of a climb or descent (`reach`, the altitude reached), the start of the next (`leave`) —
-  except TOC and TOD (which keep theirs, within 1.2 % of the route). The profile draws them as small hollow diamonds on the
+- **Transitions, one list for the profile and the map.** `plan.steps` [{ s, alt, kind }]: each point where the regime changes — the
+  end of a climb or descent (`reach`, the altitude reached), the start of the next (`leave`). On fuel's path they are its
+  `profile.marks` (a `step` gives its start, `leave` at the level left, and its end, `reach` at the level reached); on a plan
+  `SiaProfile` computed alone they are read from its altitude by sample, except TOC and TOD (which keep theirs, within 1.2 % of
+  the route). The profile draws them as small hollow diamonds on the
   path; the map draws the same at the same distances (`planMarks`, `drawPlanOnMap`), a `reach` named by its level (« FL100 »,
   « 5000 ft », the label asked in the pass at the route rank, key `plan:step:n`), a `leave` by its symbol only. The contract with
-  fuel is the record's `profile.path` [{ nm, ft }] (INTEGRATION § 4): the vertices of its polyline are the transitions; no other
-  publication is needed. Noreg D106.
+  fuel is the record's `profile.path` [{ nm, ft }] and `profile.marks` (INTEGRATION § 4). Noreg D106, D42, F435 (the TOC and TOD of
+  the cut are the quote's).
 - **Height at the cursor** (SOG-0002): the line under the profile reads « planned FL… · relief … ft AMSL · height above ground … ft »:
   the planned altitude is AMSL, the relief (Terrarium, in feet) is AMSL, and the height is their difference, written with its
   unit (`TX.agl`; negative if the path went below the relief — what the data say is shown, not hidden). Noreg D105.

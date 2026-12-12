@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Banc du chemin vertical prévu (modules/fuel/progress.js, verticalPath ; V3_SPECIFICATION § 10.20) : le chemin garde la croisière
+<!-- Banc du chemin vertical prévu (frame/lib/vertical_path.js, verticalPath, SOG-0927 ; V3_SPECIFICATION § 10.20) : le chemin garde la croisière
      jusqu'à ce que la descente depuis l'arrivée atteigne la première contrainte, ne remonte plus une fois la descente commencée (ni
      contrainte plancher, ni remise de gaz), ne saute jamais (aucune pente plus raide que celle du modèle), tient les contraintes
      at / min / max / between, finit au sol ; seuils de piste ; cas limites. Fonctions pures, données inventées ; page nue ;
@@ -23,12 +23,12 @@
 </style>
 </head>
 <body>
-<h1 style="font-size:16px">progress.js verticalPath — bench</h1>
+<h1 style="font-size:16px">vertical_path.js verticalPath — bench</h1>
 <pre id="out"></pre>
 <script type="module">
   import {
     verticalPath
-  } from '../progress.js?v=0';
+  } from '../../../frame/lib/vertical_path.js?v=0';
   const rows = [],
     out = document.getElementById('out');
   /** Une vérification : nom, vrai ou faux, détail montré en cas d'échec. */

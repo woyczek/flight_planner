@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Banc du profil vertical (modules/maps/profile.js sur lib/vertical_profile.js, SPEC § 8) : coupe d'une route fictive (XXAA →
-     XXMM → XXZZ, relief synthétique), trajectoire de Carburant (tocNm, todNm) ou calculée, espaces gardés seulement si la
+     XXMM → XXZZ, relief synthétique), trajectoire de Carburant (profile.path et ses repères, SOG-0927) ou calculée, espaces gardés seulement si la
      trajectoire y entre, pas d'espace de la surface au plafond, MORA sans relief, dessin à la hauteur du corps (axe des
      distances dedans), fenêtre sur l'axe (w0, w1, xOf / sOf), lecture au curseur, point le plus proche d'un toucher.
      Page nue ; window.__bench = { done, pass, fail, rows }. -->
@@ -51,6 +51,10 @@ window.SogFrame = {
 <script src="../profile.js?v=0"></script>
 <script src="../contours.js?v=0"></script>
 <script type="module">
+  import {
+    verticalAt,
+    verticalPlan
+  } from '../../../frame/lib/vertical_path.js?v=0';
   (async () => {
     const rows = [],
       out = document.getElementById('out'),
@@ -130,9 +134,28 @@ window.SogFrame = {
             tocNm: 62,
             todNm: 78
           },
+          // ce que Carburant écrit (SOG-0927) : le chemin du devis et ses repères (frame/lib/vertical_path.js), que la Carte lit sans
+          // rien recalculer ; un devis inventé, montée sur 62 NM et descente sur 78 NM, à la distance du grand cercle
+          vp = verticalPlan(pts, {
+            levelFt: 27000,
+            climb: {
+              nm: 62
+            },
+            descent: {
+              nm: 78
+            }
+          }, {
+            distanceNm: gc
+          }),
           cut = await P.build(pts, {
             levelFt: 27000,
-            profile: fuel,
+            profile: {
+              ...fuel,
+              path: vp.path,
+              marks: vp.marks
+            },
+            path: vp.path,
+            altAt: verticalAt,
             airspaces,
             elevation
           });

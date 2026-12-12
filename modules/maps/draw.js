@@ -1038,7 +1038,7 @@ function planMarks(ctx, toC) {
     [pr.plan.tod, 'TOD', 'tod'], ...(pr.plan.steps || []).map((m, i) => [m, m.kind === 'reach' ? level(m.alt) : '', `step:${i}`])
   ];
   for (const [m, name, id] of marks) {
-    if (!m || (name === 'TOD' && Math.abs(pr.plan.tod.s - pr.plan.toc.s) < pr.total * .005)) continue;
+    if (!m || (name === 'TOD' && pr.plan.toc && Math.abs(pr.plan.tod.s - pr.plan.toc.s) < pr.total * .005)) continue;
     const at = s => {
         const g = MapsProfile.posAt(pr, s);
         return toC(g.lat, g.lon);

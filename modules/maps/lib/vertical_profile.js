@@ -1161,7 +1161,7 @@
           [plan.toc, 'TOC'],
           [plan.tod, 'TOD']
         ]) {
-        if (!m || !inWin(m.s) || (name === 'TOD' && Math.abs(plan.tod.s - plan.toc.s) < data.total * .005)) continue;
+        if (!m || !inWin(m.s) || (name === 'TOD' && plan.toc && Math.abs(plan.tod.s - plan.toc.s) < data.total * .005)) continue;
         tocShown = true;
         const x = X(m.s),
           y = Y(m.alt);

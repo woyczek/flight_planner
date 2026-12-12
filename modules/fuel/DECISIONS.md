@@ -3278,3 +3278,10 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   validated by the relay with its conditions: 667×375 with long invented values, « TOD » in the low bar only if the long label does not
   fit (the probe P913: cut at 667×375, hence « TOD »), never an ellipsis nor a second row, the threshold never touching a tablet. The
   rule is a media query on the height (500 px), not the width: a tablet in landscape keeps the bar of the portrait.
+- **12 Dec 2026 — one descent: the one the fuel counts** (SOG-0927 lot 1, Q-0383; cases F437, F435): the quote had two « TOD »,
+  the tile's (the sheet's « pente + marge », 26 000 ÷ 300 + 5 = 92 NM on the flight of the SOG-0924 mockup) and the descent the fuel
+  counts (250 kt × 26 000 ft ÷ 1 500 ft/min = 72 NM, `descent.nm`, `profile.todNm`, the TOD mark of the cut). The user chose the
+  fuel's (« Calcul carbu. »): the tile reads `descent.nm`, `q.todNm` is removed from the model, no fuel figure moves (block, trip,
+  time). The rejected variant (the slope driving the fuel's descent) is not kept. The sheet's `tod.gradientFtPerNm` / `tod.bufferNm`
+  drive nothing in V3 any more; they stay in the sheet (none removed) until the ergonomist decides: the V3 sheet editor does not show
+  them (only its comparison table of an import names them), the V2 planner shows « TOD 300 ft/NM + 5 NM » and computes its own TOD.

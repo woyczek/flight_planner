@@ -904,19 +904,25 @@ def d42(c):
       e = CF.etaOf(S.route.flight, Date.now(), { path: S.route.flown }), i = e.findIndex(x => x.id === 'LUGEN'); return 'ETA ' + T.fmtZ(e[i].at) }""")
     c.until("(window.__mpTexts || []).some(t => /^ETA /.test(t))", timeout=8000, what='ETA labels')
     c.ok(norm(want) in set(texts(c, 'ETA ')), f'drawn {texts(c, "ETA ")}', f'the ETA of LUGEN is etaOf\'s on the flown path ({want})')
-    # without profile.path: the fallback
+    # without profile.path (a flight of the quote written before SOG-0927: tocNm / todNm only): the path the quote counts, rebuilt by the
+    # frame (flightVertical, the one of the winds of the route) — no longer a trajectory of SiaProfile's own (SOG-0927, the expectation
+    # changes: before, « the profile keeps its fallback »)
     g = _proc_flight()
     _open_proc(c, g, view='maps?view=-1.5,46.35,-0.9,46.8')
     c.until("() => !!window.__mp.S.prof", timeout=10000, what='the profile is built')
-    c.eq(c.js("() => !!window.__mp.S.prof.plan?.path"), False, 'without profile.path the profile keeps its fallback', what='plan.path')
-    # a cruise that drifts by a few feet (Fuel's 24 980 → 24 970) keeps TOC at its start and TOD at its end; a step climb keeps TOC
-    # at the higher level
-    r = c.js("""async () => { const pts = [{ id: 'A', lat: 46, lon: 0 }, { id: 'B', lat: 46 + 100 / 60, lon: 0 }],
-      at = async path => { const p = await MapsProfile.build(pts, { path }); return [p.plan.toc.s, p.plan.tod.s].map(s => Math.round(s / 1852)) };
-      return [await at([{ nm: 0, ft: 0 }, { nm: 20, ft: 24980 }, { nm: 80, ft: 24970 }, { nm: 100, ft: 0 }]),
-        await at([{ nm: 0, ft: 0 }, { nm: 20, ft: 24970 }, { nm: 80, ft: 24980 }, { nm: 100, ft: 0 }]),
-        await at([{ nm: 0, ft: 0 }, { nm: 20, ft: 23000 }, { nm: 50, ft: 23000 }, { nm: 55, ft: 25000 }, { nm: 80, ft: 25000 }, { nm: 100, ft: 0 }])] }""")
-    c.eq(r, [[20, 80], [20, 80], [55, 80]], 'TOC and TOD at the ends of a drifting cruise; a step climb tops at the higher level',
+    c.eq(c.js("() => [!!window.__mp.S.prof.plan?.path, window.__mp.S.prof.planSource]"), [True, 'path'],
+         'without profile.path the cut draws the path the quote counts, rebuilt by the frame', what='plan.path, planSource')
+    # SOG-0927 (V3 Frame's verdict, frame/DECISIONS.md, 12 Dec 2026): TOC and TOD are the marks of the quote (profile.marks, those of
+    # Fuel's tile), never read back on the polyline — a cruise that drifts by a few feet, a step climb (TOC: the first level reached,
+    # as the quote counts it), and a flight written before the marks (profile.tocNm, profile.todNm)
+    r = c.js("""async () => { const V = await import('/frame/lib/vertical_path.js'), pts = [{ id: 'A', lat: 46, lon: 0 }, { id: 'B', lat: 46 + 100 / 60, lon: 0 }],
+      at = async (path, profile) => { const p = await MapsProfile.build(pts, { path, profile, altAt: V.verticalAt }); return [p.plan.toc.s, p.plan.tod.s].map(s => Math.round(s / 1852)) },
+      drift = [{ nm: 0, ft: 0 }, { nm: 20, ft: 24980 }, { nm: 80, ft: 24970 }, { nm: 100, ft: 0 }];
+      return [await at(drift, { marks: [{ kind: 'toc', nm: 20, ft: 24980 }, { kind: 'tod', nm: 80, ft: 24970 }] }),
+        await at([{ nm: 0, ft: 0 }, { nm: 20, ft: 23000 }, { nm: 50, ft: 23000 }, { nm: 55, ft: 25000 }, { nm: 80, ft: 25000 }, { nm: 100, ft: 0 }],
+          { marks: [{ kind: 'toc', nm: 20, ft: 23000 }, { kind: 'step', nm: 50, ft: 23000, to: 25000, endNm: 55 }, { kind: 'tod', nm: 80, ft: 25000 }] }),
+        await at(drift, { tocNm: 20, todNm: 20 })] }""")
+    c.eq(r, [[20, 80], [20, 80], [20, 80]], 'TOC and TOD are the quote\'s (its marks, else tocNm / todNm), not read back on the drawn path',
          what='TOC / TOD on profile.path')
 
 
@@ -3429,20 +3435,25 @@ def d106(c):
     c.page.add_init_script("(() => { const t = setInterval(() => { if (window.SiaAero && window.SiaAero.pass) { clearInterval(t); (" + _MAP_PASS + ")() } }, 5) })()")
     f = _awy_flight()
     f['level'] = {'ft': 8000}
-    f['profile'] = {'climbFpm': 700, 'climbKt': 100, 'descentFpm': 600, 'descentKt': 110, 'tocNm': 40, 'todNm': 40,
-                    'path': [{'nm': 0, 'ft': 0}, {'nm': 25, 'ft': 5000}, {'nm': 40, 'ft': 5000}, {'nm': 70, 'ft': 8000}, {'nm': 130, 'ft': 8000}, {'nm': 170, 'ft': 0}]}
+    # SOG-0927: the transitions are the marks of the quote that Fuel writes beside its path (a step from 5 000 to 8 000 ft, started at
+    # 40 NM, reached at 70 NM), never read back on the drawn line
+    f['profile'] = {'climbFpm': 700, 'climbKt': 100, 'descentFpm': 600, 'descentKt': 110, 'tocNm': 25, 'todNm': 40,
+                    'path': [{'nm': 0, 'ft': 0}, {'nm': 25, 'ft': 5000}, {'nm': 40, 'ft': 5000}, {'nm': 70, 'ft': 8000}, {'nm': 130, 'ft': 8000}, {'nm': 170, 'ft': 0}],
+                    'marks': [{'kind': 'toc', 'nm': 25, 'ft': 5000}, {'kind': 'step', 'nm': 40, 'ft': 5000, 'to': 8000, 'endNm': 70},
+                              {'kind': 'tod', 'nm': 130, 'ft': 8000}]}
     c.open('maps', docs=fdocs(f), flight=False, wait=False)
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.plan && window.__mp.S.drawn)", timeout=15000, what='the profile with its path')
     c.wait(500)
     r = c.js("() => { const p = window.__mp.S.prof.plan; return { steps: (p.steps || []).map(x => ({ kind: x.kind, nm: Math.round(x.s / 1852), alt: Math.round(x.alt) })), toc: Math.round(p.toc.s / 1852), tod: Math.round(p.tod.s / 1852) } }")
-    c.eq([x['kind'] for x in r['steps']], ['reach', 'leave'], 'the level-off at 5 000 ft and the start of the next climb are the two intermediate transitions', what=f'{r}')
-    c.ok(abs(r['steps'][0]['nm'] - 25) <= 2 and abs(r['steps'][1]['nm'] - 40) <= 2 and r['steps'][0]['alt'] == 5000, f'{r}', 'at their distances and altitude')
-    c.ok(abs(r['toc'] - 70) <= 2 and abs(r['tod'] - 130) <= 2, f'{r}', 'TOC and TOD stay the ends of the cruise')
+    c.eq([x['kind'] for x in r['steps']], ['leave', 'reach'], 'the start of the step climb and the level reached are the two intermediate transitions', what=f'{r}')
+    c.ok(abs(r['steps'][0]['nm'] - 40) <= 2 and abs(r['steps'][1]['nm'] - 70) <= 2 and r['steps'][0]['alt'] == 5000 and r['steps'][1]['alt'] == 8000, f'{r}',
+         'at their distances and altitudes')
+    c.ok(abs(r['toc'] - 25) <= 2 and abs(r['tod'] - 130) <= 2, f'{r}', 'TOC and TOD are those of the quote (TOC: the first level reached)')
     asks = c.js("() => (window.__mapPass || []).filter(x => /^plan:/.test(x.key)).map(x => ({ key: x.key, placed: !!x.r }))")
     keys = sorted(x['key'] for x in asks)
-    c.ok('plan:step:0' in keys and 'plan:step:1' not in keys and 'plan:toc' in keys and 'plan:tod' in keys, f'{asks}',
+    c.ok('plan:step:1' in keys and 'plan:step:0' not in keys and 'plan:toc' in keys and 'plan:tod' in keys, f'{asks}',
          'on the map the level reached is named, like TOC and TOD; the start of a level has its symbol only')
 
 

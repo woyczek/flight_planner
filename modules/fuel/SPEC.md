@@ -28,7 +28,7 @@ with a sticky result (§ 9; F1, F2, F4).
 - **Sheet**: the aircraft's performance sheet (V2 profile format, `flight-performance-db/v1`), normalised: `unit` (kg or lb, the unit
   of every fuel quantity of the sheet), `cruise` { `tasKt`, `fuelFlowPerHour`, `rpmNominal`, `refAltFt`, `ceilingFt` }, `climb` and
   `descent` { `iasKt`, `tasKt`, `rateFpm`, `fuelFlowPerHour`, `rpmNominal` }, `taxi` { `fuelFlowPerHour` }, `reserveFuelFlowPerHour`,
-  `tod` { `gradientFtPerNm` (300), `bufferNm` (5) }, `rpmFuelCurve` [{ `rpm`, `altFt`, `fuelFlowMin`, `fuelFlowPerHour`,
+  `tod` { `gradientFtPerNm` (300), `bufferNm` (5) } (kept on the sheet, drives nothing since SOG-0927, Q-0383), `rpmFuelCurve` [{ `rpm`, `altFt`, `fuelFlowMin`, `fuelFlowPerHour`,
   `fuelFlowMax` }], `airframe` (aeroplane, helicopter, gyroplane, glider, balloon, airship), `propulsion` (piston, turboprop,
   turboshaft, jet, electric, none, other), `typicalWindKt`, `maxCrosswindKt`. An empty `airframe` or `propulsion` means « as the ICAO
   base says » (`catalogFacts`); the model reads `propulsion` first (turboshaft counts as turboprop, electric as piston), then an old
@@ -102,7 +102,10 @@ All checked by the quote and levels benches (F80) unless said.
   series and gives `D.plan = { h, fuel, minutes, stepped }`. Least fuel and fastest are the minima of the flat series (the « Use
   FLxxx » buttons follow them); the result bar keeps the plan's real quote. Beyond the ceiling the model's extension stays (dotted).
 - **Totals**: trip = climb + cruise + steps + descent; contingency = trip × %; block = taxi + trip + contingency + reserve.
-- **Time and TOD**: time = climb + cruise + steps + descent minutes; TOD = last level ÷ gradient + buffer (NM).
+- **Time and TOD**: time = climb + cruise + steps + descent minutes; TOD = the descent the fuel counts, `descent.nm` = descent TAS ×
+  last level ÷ descent rate (the sheet's, else 1 500 ft/min at 250 kt). ONE descent (SOG-0927, Q-0383 decided by the user, 12 Dec 2026,
+  « Calcul carbu. »): the tile « TOD avant l'arrivée », `profile.todNm`, the TOD mark of the cut and the winds of the route read it; the
+  sheet's `tod` gradient and buffer (V2's « pente + marge ») no longer drive any descent.
 - **No fuel flow known**: the quote says so (`hasFuel` false) instead of a misleading zero.
 
 ## 4. The current flight shared with the Map

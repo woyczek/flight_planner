@@ -16321,3 +16321,106 @@ def f436(c):
          'nothing read: no « Hors réseau : dernières valeurs lues … » at all', what='offline sentence')
     c.check_errors()
 
+
+def _f435_docs():
+    """The invented transatlantic flight of the SOG-0924 mockup: KJFK -> LFPO at FL310, KONAN at FL260 (a step written in the route),
+    no procedures; a C-130J sheet (2 000 kg/h at 330 kt, 20 000 kg usable)."""
+    d = flight_docs()
+    f = d[1][1]
+    f['aircraft'] = {'type': 'C30J', 'registration': 'F-RAJA', 'sheetId': 'C30J'}
+    pts = [('KJFK', 40.6398, -73.7789, None), ('HAPIE', 41.7, -67.0, None), ('51N050W', 51.0, -50.0, None), ('52N040W', 52.0, -40.0, None),
+           ('52N030W', 52.0, -30.0, None), ('52N020W', 52.0, -20.0, None), ('LIMRI', 52.0, -15.0, None), ('KONAN', 51.33, 2.0, 26000),
+           ('LFPO', 48.7233, 2.3794, None)]
+    f['route'] = {'text': 'KJFK HAPIE 51N050W 52N040W 52N030W 52N020W LIMRI KONAN/N0450F260 LFPO', 'dep': 'KJFK', 'arr': 'LFPO', 'altn': 'LFPG',
+                  'points': [{'id': i, 'lat': a, 'lon': o, **({'alt_ft': z} if z else {})} for i, a, o, z in pts], 'distanceNm': 3150, 'trackDeg': 62}
+    f['level'] = {'ft': 31000}
+    f.pop('profile', None)
+    return d + [['aircraft/sheets/C30J.json', {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'kg', 'usableFuel': 20000,
+                                                 'cruise': {'tasKt': 330, 'fuelFlowPerHour': 2000}}, 'document']]
+
+
+_F435_AERO = {'aerodromes': [{'icao': 'KJFK', 'name': 'JOHN F KENNEDY INTL', 'lat': 40.6398, 'lon': -73.7789, 'elev': 13},
+                             {'icao': 'LFPO', 'name': 'PARIS ORLY', 'lat': 48.7233, 'lon': 2.3794, 'elev': 291},
+                             {'icao': 'LFPG', 'name': 'PARIS CHARLES DE GAULLE', 'lat': 49.0097, 'lon': 2.5478, 'elev': 392}],
+              'cells': {'40': [[0, 1]], '48': [[1, 3]]}}
+
+# the cut of the Map (S.prof, modules/maps/state.js) beside the quote it draws (the flight the Map holds: profile.tocNm, profile.todNm),
+# in NM from the departure
+_F435_READ = """async () => { const S = (await import('/modules/maps/state.js')).S, pr = S?.prof, NM = 1852, p = S?.route?.flight?.profile;
+  if (!pr?.plan || !p) return null;
+  const total = pr.total / NM, steps = (pr.plan.steps || []).map(m => ({ nm: Math.round(m.s / NM), ft: Math.round(m.alt) }));
+  return { total: Math.round(total), toc: pr.plan.toc ? Math.round(pr.plan.toc.s / NM) : null, tod: pr.plan.tod ? Math.round(pr.plan.tod.s / NM) : null,
+    steps, src: pr.planSource, tocNm: p.tocNm, todNm: p.todNm,
+    // the shape of the end: where KONAN is on the cut, the transitions (kind, NM, ft), the TOD (NM, ft), the path drawn (profile.path)
+    konan: (pr.marks || []).find(m => m.name === 'KONAN')?.s / NM ?? null,
+    trans: (pr.plan.steps || []).map(m => ({ kind: m.kind, nm: m.s / NM, ft: Math.round(m.alt) })),
+    todAt: pr.plan.tod ? [pr.plan.tod.s / NM, Math.round(pr.plan.tod.alt)] : null, totalNm: total, path: p.path || [] } }"""
+# the same, true once the cut stands on the quote (both written by then)
+_F435_SAME = """async () => { const r = await (""" + _F435_READ + """)(); return !!r && r.toc !== null && r.tod !== null
+  && Math.abs(r.toc - r.tocNm) <= 1 && Math.abs(r.tod - (r.total - r.todNm)) <= 1 }"""
+
+
+@case('F435', 'The Map beside Fuel: the TOC and TOD of the cut are those of the quote (the descent the fuel counts), and the step written in the route '
+      '(KONAN at FL260) has its marks on the cut', 'F', tags=('fuel', 'maps'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0927 lot 1 (the ergonomist, the relay, V3 Frame\'s verdict in frame/DECISIONS.md, 12 Dec 2026): the altitude along the '
+      'route is computed once, by the quote — the cut put the TOD 18 NM further than the tile (3 230 NM against 3 304 − 92 = 3 212) and '
+      'labelled the diamond of KONAN « TOD »; a flight invented for the SOG-0924 mockup (KJFK → LFPO, FL310 then KONAN/F260)')
+def f435(c):
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.open('fuel', docs=_f435_docs(), aero_extra=_F435_AERO)
+    wait_quote(c)
+    c.until("""async () => { const S = (await import('/modules/maps/state.js')).S; return !!(S?.prof?.plan && S?.route?.flight?.profile) }""",
+            timeout=20000, what='the cut of the Map beside Fuel, and the profile of the flight it holds')
+    try:
+        c.until(_F435_SAME, timeout=20000, what='the cut of the Map on the quote')
+    except Fail:
+        pass                                                 # measured below, with its numbers
+    r = c.js(_F435_READ)
+    c.ok(r is not None, 'no cut, or no profile in the flight the Map holds', 'the Map beside Fuel draws the cut of the quote')
+    c.eq(r['src'], 'path', 'the cut draws the path of the quote (profile.path), not a trajectory of its own', what=f'{r}')
+    c.ok(r['toc'] is not None and abs(r['toc'] - r['tocNm']) <= 1, f'{r}', f'the TOC of the cut is the quote\'s: {r["tocNm"]} NM from the departure (±1)')
+    c.ok(r['tod'] is not None and abs(r['tod'] - (r['total'] - r['todNm'])) <= 1, f'{r}',
+         f'the TOD of the cut is the quote\'s: {r["total"]} − {r["todNm"]} NM from the departure (±1)')
+    c.eq([s['ft'] for s in r['steps']], [31000, 26000], 'the step written in the route has its two marks on the cut: FL310 left, FL260 reached',
+         what=f'{r["steps"]}')
+    # the shape of the end of the cut (the relay, 12 Dec 2026, on the whole flight at 1280 where the last 157 NM hold in 20 px): the step
+    # down to FL260 starts at KONAN, the TOD is on the last level, and from the TOD one straight segment reaches the arrival
+    leave = next((t for t in r['trans'] if t['kind'] == 'leave'), None)
+    c.ok(leave is not None and r['konan'] is not None and abs(leave['nm'] - r['konan']) <= 1, f'leave {leave}, KONAN at {r["konan"]} NM',
+         'the step down to FL260 starts at KONAN (±1 NM)')
+    c.eq(r['todAt'] and r['todAt'][1], 26000, 'the TOD is on the last level, FL260 (the descent of 72 NM starts from it)', what=f'TOD {r["todAt"]}')
+    after = [q for q in r['path'] if r['todAt'] and q['nm'] > r['todAt'][0] + .05]
+    c.ok(len(after) == 1 and abs(after[0]['nm'] - r['totalNm']) <= 1 and after[0]['ft'] < 1000, f'after the TOD: {after} (total {r["totalNm"]:.1f} NM)',
+         'after the TOD, one segment to the arrival: the next point of the path is the arrival, on the ground')
+    c.check_errors()
+
+
+# the tiles of Fuel's result bar (Étape, Temps, TOD avant l'arrivée): the label, a space, the value
+_F437_TILES = """[...document.querySelectorAll('[data-module=fuel] .f-tiles > *')].map(e => [...e.childNodes].map(n => n.textContent
+  .replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()).filter(Boolean).join(' '))"""
+
+
+@case('F437', 'The tile « TOD avant l\'arrivée » is the descent the fuel counts (the sheet\'s rate, 1 500 ft/min): 72 NM on the flight of '
+      'the example, the TOD of the profile; the block, the trip and the time do not move (24 756 kg, 22 256 kg, 10:00)', 'F', tags=('fuel',),
+      designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0927 lot 1, Q-0383 decided by the user (« Calcul carbu. », 12 Dec 2026): the rate of the sheet drives the descent of the tile '
+      'and of the fuel; the rule « pente + marge » of the sheet (26 000 ÷ 300 + 5 = 92 NM) drives nothing any more. The flight invented '
+      'for the SOG-0924 mockup (KJFK → LFPO, FL310 then KONAN/F260, C-130J sheet without descent: 1 500 ft/min at 250 kt)')
+def f437(c):
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.open('fuel', docs=_f435_docs(), aero_extra=_F435_AERO)
+    wait_quote(c)
+    f = cf_doc(c, lambda d: bool((d.get('quote') or {}).get('block')) and bool((d.get('profile') or {}).get('todNm')),
+               'the quote and the profile of the flight written')
+    q, p = f['quote'], f['profile']
+    tiles = c.js(_F437_TILES)
+    tod = next((t for t in tiles if t.startswith('TOD')), '')
+    c.eq(round(p['todNm']), 72, 'the descent the fuel counts: 250 kt × 26 000 ft ÷ 1 500 ft/min = 72 NM', what=f'profile {p}')
+    c.eq(tod, f'TOD avant l’arrivée {round(p["todNm"])} NM', 'the tile says the descent the fuel counts (red before: 92 NM, the '
+         'sheet\'s « pente + marge »)', what='tile TOD')
+    c.eq([q['block'], q['trip'], q['minutes']], [24756, 22256, 600], 'no fuel figure moves: block 24 756 kg, trip 22 256 kg, 10:00',
+         what=f'quote {q}')
+    c.eq([t for t in tiles if not t.startswith('TOD')], ['Étape 20 829–23 913 kg', 'Temps 10:00'], 'the tiles Étape and Temps unchanged',
+         what='tiles')
+    c.check_errors()
+

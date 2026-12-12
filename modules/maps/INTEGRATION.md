@@ -193,8 +193,8 @@ by `flight_path.js` during the transition, § 10.29 c): the one rule of the ⚠ 
 - **Kept in the state**: `S.procs` (the records), `S.route.path` (`expandedPath`: route and procedures in flight order, legs
   without a fix and the missed approach included) and `S.route.flown` (`flownPath`: the points flown, with cumulative NM).
   Without `aerodb`, without a choice or without a record, both are the route.
-- **Read from the record**: `profile.path` [{ nm, ft }] (drawn by the profile when it covers the path's length, else the profile's
-  own fallback) and `quote.legs` [{ id, min, origin }] (the times, through `etaOf(flight, now, { path })`).
+- **Read from the record**: `profile.path` [{ nm, ft }] and `profile.marks` (drawn by the profile when it covers the path's length,
+  else, for a record with `tocNm` / `todNm`, the same path rebuilt by the frame's `flightVertical`; SOG-0927) and `quote.legs` [{ id, min, origin }] (the times, through `etaOf(flight, now, { path })`).
 - **The map's aerodrome card** gives the runway and procedures chosen for that aerodrome (departure and / or arrival) and a
   "Change" button, `data-go="fuel?focus=dep"` or `fuel?focus=arr`; fuel's step focuses the row.
 - **Source states** shown in the label: `status` `xplane` → "X-Plane, local", `lnm` → "Little Navmap, local", `outdated` →
@@ -219,13 +219,13 @@ For the "Aerodrome procedures" layer (SPEC § 6.11), the map asks aerodb:
 
 `pilot/<trigram>/current_flight.json`: `route.points` (resolved positions, optional `alt_ft`), `route.dep / arr /
 altn`, `level.ft`, `aircraft.type`, and `profile: { climbFpm, climbKt, descentFpm, descentKt, tocNm, todNm }` for the
-vertical profile (drawn as fuel computed it; without it, the profile computes its own), and `profile.path` [{ nm, ft }], the
-planned vertical path under the procedures' constraints (§ 3 bis). "Edit the route" opens
+vertical profile (drawn as fuel computed it; without it, the profile computes its own), and `profile.path` [{ nm, ft }] with
+`profile.marks`, the planned vertical path of the quote and its TOC, steps and TOD (§ 3 bis; written with every quote, SOG-0927). "Edit the route" opens
 `#fuel?from=maps&focus=route`: fuel shows its Route step with the text field focused (in the dual view, the frame
 keeps the module and fuel scrolls to that step).
 
-- **Transitions of the vertical path** (SOG-0008): the Map draws TOC, TOD and the intermediate transitions from fuel's `profile.path`
-  (the vertices where its slope changes: SPEC § 8.2); fuel publishes nothing more. Changing `profile.tocNm / todNm / climb* /
+- **Transitions of the vertical path** (SOG-0008, SOG-0927): the Map draws TOC, TOD and the intermediate transitions from fuel's
+  `profile.marks` (SPEC § 8.2), never read back on the polyline of `profile.path`. Changing `profile.tocNm / todNm / climb* /
   descent*` alone redraws the profile (they are in the route's signature).
 - `route.points[].alt_ft` follows fuel's INTEGRATION § 3 (fuel lot C): the level held from that point on, never on
   the first or the last point; the flight leaves at `level.ft`; a point without it keeps the previous level. The

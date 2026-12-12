@@ -2,10 +2,10 @@
   'use strict';
   // V3 maps — profil vertical du vol prévu (modules/maps/SPEC.md § 4 bis) : coupe de la route par SiaProfile (copie du
   // studio, lib/vertical_profile.js : échantillons, relief, espaces traversés, dessin) avec la trajectoire du vol :
-  // montée et descente données par Carburant (profile : vario, vitesse, tocNm, todNm), sinon calculées par SiaProfile
-  // aux taux reçus ou par défaut ; relief des tuiles Terrarium, ou, sans elles (hors ligne), les MORA des cases traversées.
+  // celle que le devis de Carburant a comptée (profile.path et ses repères, lus sans rien recalculer : SOG-0927), sinon calculée par
+  // SiaProfile aux taux reçus ou par défaut ; relief des tuiles Terrarium, ou, sans elles (hors ligne), les MORA des cases traversées.
   // Aucun texte d'interface : codes, niveaux et distances seulement.
-  // API : window.MapsProfile = { build(points, { levelFt, profile, path, airspaces, elevation, mora }) → coupe,
+  // API : window.MapsProfile = { build(points, { levelFt, profile, path, altAt, airspaces, elevation, mora }) → coupe,
   //   draw(ctx, coupe, { W, H, scale, window }) → géométrie, xOf(geo, s), sOf(geo, x), at(coupe, s) → { lat, lon, s, nm, alt,
   //   terrain, mora, zones }, posAt(coupe, s) → { lat, lon }, nearest(coupe, toC, x, y, maxPx) → s | null }.
   // Fenêtre (V3_SPECIFICATION § 7.1 règle 20) : `window` { from, to } en NM depuis le départ ; seule cette portion est dessinée,
@@ -16,84 +16,52 @@
   const NM = 1852;
   const P = () => window.SiaProfile;
 
-  /** Trajectoire de Carburant : montée de l'altitude de départ au niveau sur tocNm, palier, descente sur todNm jusqu'à
-   *  l'altitude d'arrivée ; même forme que celle de SiaProfile (alt par échantillon, toc, tod, top, levels). */
-  function fuelPlan(samples, total, level, tocNm, todNm) {
-    const n = samples.length - 1,
-      start = samples[0].center,
-      end = samples[n].center,
-      toc = Math.min(total, tocNm * NM),
-      tod = Math.max(toc, total - todNm * NM),
-      alt = samples.map(q => q.s <= toc ? start + (level - start) * (toc ? q.s / toc : 1) : q.s < tod ? level : level - (level - end) * (
-        total > tod ? (q.s - tod) / (total - tod) : 1));
-    return {
-      alt,
-      toc: {
-        s: toc,
-        alt: level
-      },
-      tod: {
-        s: tod,
-        alt: level
-      },
-      top: level,
-      levels: [{
-        s: (toc + tod) / 2,
-        alt: level
-      }],
-      fuel: true
-    };
-  }
-
-  /** Trajectoire que Carburant a calculée sous les contraintes des procédures (profile.path [{ nm, ft }], V3_SPECIFICATION
-   *  § 10.20) : l'altitude de chaque échantillon est lue sur la polyligne du plan ; TOC / TOD = début et fin du plus haut palier
-   *  (TOC : la première fois qu'il est atteint, à 100 ft près), paliers nommés comme ceux de planPath. Même forme que fuelPlan. */
-  function pathPlan(samples, total, path) {
-    const at = nm => {
-      if (nm <= path[0].nm) return path[0].ft;
-      for (let k = 1; k < path.length; k++) {
-        if (nm <= path[k].nm) {
-          const a = path[k - 1],
-            b = path[k];
-          return b.nm > a.nm ? a.ft + (b.ft - a.ft) * (nm - a.nm) / (b.nm - a.nm) : b.ft;
-        }
+  /** Trajectoire de Carburant (profile.path [{ nm, ft }], V3_SPECIFICATION § 10.20 ; SOG-0927, frame/DECISIONS.md du 12 décembre 2026) :
+   *  l'altitude de chaque échantillon est lue sur le chemin par altAt (verticalAt de frame/lib/vertical_path.js, la seule interpolation) ;
+   *  TOC, paliers et TOD sont les repères du devis (profile.marks, ceux de la tuile de Carburant), jamais relus sur la polyligne : un
+   *  changement de niveau donne deux transitions, son début (kind 'leave', le niveau quitté) et sa fin (kind 'reach', le niveau atteint).
+   *  Un vol écrit avant les repères : TOC et TOD de profile.tocNm et profile.todNm, sans transition. Paliers nommés : chaque croisière
+   *  d'un repère au suivant. Même forme que la trajectoire de SiaProfile. */
+  function pathPlan(samples, total, path, profile, altAt) {
+    const alt = samples.map(q => altAt(q.s / NM)),
+      D = path[path.length - 1].nm,
+      put = (nm, ft) => Number.isFinite(nm) && Number.isFinite(ft) ? {
+        s: Math.min(total, Math.max(0, nm * NM)),
+        alt: ft
+      } : null,
+      marks = Array.isArray(profile?.marks) ? profile.marks.filter(m => m && Number.isFinite(+m.nm) && Number.isFinite(+m.ft)) : [],
+      mark = kind => marks.find(m => m.kind === kind),
+      old = (nm) => profile?.[nm] != null && Number.isFinite(+profile[nm]) ? +profile[nm] : null,
+      tocNm = mark('toc') ? +mark('toc').nm : old('tocNm'),
+      todNm = mark('tod') ? +mark('tod').nm : old('todNm') === null ? null : D - old('todNm'),
+      toc = tocNm === null ? null : put(tocNm, mark('toc') ? +mark('toc').ft : altAt(tocNm)),
+      tod = todNm === null ? null : put(todNm, mark('tod') ? +mark('tod').ft : altAt(todNm)),
+      changes = marks.filter(m => m.kind === 'step' && Number.isFinite(+m.to) && Number.isFinite(+m.endNm)),
+      steps = changes.flatMap(m => [{
+        ...put(+m.nm, +m.ft),
+        kind: 'leave'
+      }, {
+        ...put(+m.endNm, +m.to),
+        kind: 'reach'
+      }]),
+      // les croisières : du TOC au premier changement, de la fin de chacun au début du suivant, de la fin du dernier au TOD
+      ends = toc && tod ? [toc.s, ...changes.flatMap(m => [+m.nm * NM, +m.endNm * NM]), tod.s] : [],
+      levels = [];
+    for (let i = 0; i + 1 < ends.length; i += 2)
+      if (ends[i + 1] - ends[i] > total * .02) {
+        const s = (ends[i] + ends[i + 1]) / 2;
+        levels.push({
+          s,
+          alt: altAt(s / NM)
+        });
       }
-      return path[path.length - 1].ft;
-    };
-    const alt = samples.map(q => at(q.s / NM)),
-      n = samples.length - 1,
-      top = Math.max(...alt),
-      start = alt[0],
-      eps = 1,
-      // le palier de Carburant dérive de quelques pieds (24 980 → 24 970) : TOC et TOD se lisent à 100 ft du sommet, sinon l'un
-      // des deux colle à l'autre au bout du palier
-      near = 100;
-    let iToc = alt.findIndex(v => v >= top - near),
-      iTod = alt.length - 1 - [...alt].reverse().findIndex(v => v >= top - near);
-    if (iToc < 0) iToc = 0;
-    if (iTod < iToc) iTod = iToc;
-    const levels = [];
-    let run = 0;
-    for (let i = 1; i <= n + 1; i++) {
-      if (i <= n && Math.abs(alt[i] - alt[i - 1]) < eps) continue;
-      if (samples[Math.min(i, n)].s - samples[run].s > total * .02 && alt[run] > start + 100) levels.push({
-        s: (samples[run].s + samples[Math.min(i - 1, n)].s) / 2,
-        alt: alt[run]
-      });
-      run = i;
-    }
     return {
       alt,
-      toc: {
-        s: samples[iToc].s,
-        alt: alt[iToc]
-      },
-      tod: {
-        s: samples[iTod].s,
-        alt: alt[iTod]
-      },
-      top,
+      toc,
+      tod,
+      top: Math.max(...alt),
       levels,
+      steps,
       fuel: true,
       path: true
     };
@@ -113,29 +81,32 @@
   }
 
   /** Coupe de la route : points [{ id, lat, lon, noMark? }] (noMark : un point de procédure, sans nom sous la coupe), levelFt
-   *  (niveau de croisière), profile (Carburant), path (profile.path de Carburant : la trajectoire sous les contraintes, quand il
-   *  existe), airspaces (déjà choisis), elevation(lat, lon) → mètres (promesse ; rejet : relief inconnu), mora(lat, lon) → ft | null. */
+   *  (niveau de croisière), profile (Carburant), path (profile.path de Carburant : la trajectoire que le devis compte) et altAt(path,
+   *  nm) → ft (verticalAt du cadre, qui le lit ; la Carte le passe), airspaces (déjà choisis), elevation(lat, lon) → mètres (promesse ; rejet : relief inconnu), mora(lat, lon) → ft | null. */
   async function build(points, {
     levelFt = 0,
     profile = null,
     path = null,
+    altAt = null,
     airspaces = [],
     elevation = null,
     mora = null,
     airways = []
   } = {}) {
-    // niveaux des points (cheminement d'une mission : lvl, alt) ; sinon le niveau de croisière au départ
-    const own = points.some(p => p.lvl || Number.isFinite(p.alt)),
+    // le vol de Carburant (son chemin et de quoi le lire) : SiaProfile ne calcule aucune trajectoire à lui (SOG-0927) ; sinon, niveaux
+    // des points (cheminement d'une mission : lvl, alt), ou le niveau de croisière au départ
+    const quoted = Array.isArray(path) && path.length >= 2 && typeof altAt === 'function',
+      own = !quoted && points.some(p => p.lvl || Number.isFinite(p.alt)),
       // SOG-0621 / SOG-0618 : un point dont l'identifiant est un mot de coordonnées (illisible) est nommé par son nom de lieu quand il en a un (le même mot que la carte : render_route.js)
       coordId = /^\d{2}(?:\d{2}(?:\d{2})?)?[NS]\d{3}(?:\d{2}(?:\d{2})?)?[EW]$/i,
       pts = points.map((p, i) => ({
         name: coordId.test(p.id || '') && (p.holdName || p.place) || p.id || p.name || '',
         lat: p.lat,
         lon: p.lon,
-        ...(Number.isFinite(p.alt) ? {
+        ...(!quoted && Number.isFinite(p.alt) ? {
           alt: p.alt
         } : {}),
-        ...(p.lvl ? {
+        ...(quoted ? {} : p.lvl ? {
           lvl: p.lvl
         } : i === 0 && levelFt > 0 && !own ? {
           lvl: {
@@ -171,15 +142,11 @@
       climb: rate(profile?.climbFpm, profile?.climbKt),
       descent: rate(profile?.descentFpm, profile?.descentKt)
     });
-    // trajectoire de Carburant sous les contraintes des procédures (profile.path), sinon son plan à un seul niveau ; pas quand
-    // les points portent leurs altitudes (paliers par tronçon)
-    const planned = validPath(path, data.total / NM);
-    if (planned) data.plan = pathPlan(data.samples, data.total, planned);
-    else if (!own && levelFt > 0 && +profile?.tocNm > 0 && +profile?.todNm > 0) data.plan = fuelPlan(data.samples, data.total, levelFt,
-      +
-      profile
-      .tocNm, +profile.todNm);
-    if (data.plan) data.plan.steps = planSteps(data.samples, data.plan);
+    // la trajectoire du devis de Carburant (profile.path, ses repères) ; sinon celle que SiaProfile a calculée seul (une mission, une
+    // route de la Carte sans devis), dont les transitions se lisent sur son tracé
+    const planned = quoted ? validPath(path, data.total / NM) : null;
+    if (planned) data.plan = pathPlan(data.samples, data.total, planned, profile, nm => altAt(planned, nm));
+    else if (data.plan) data.plan.steps = planSteps(data.samples, data.plan);
     const allMarks = data.marks; // un repère par point, avant le retrait de ceux des procédures : les tronçons de voie s'y lisent
     // SOG-0760 (d) : le tronçon de la SID et celui de la STAR du vol (du premier au dernier de leurs points) et leur nom : la coupe l'écrit comme celui d'une voie
     data.procBands = ['sid', 'star'].map(o => {
@@ -191,10 +158,9 @@
         s1: allMarks[idx.at(-1)].s
       } : null;
     }).filter(Boolean);
-    // d'où vient la trajectoire verticale : 'path' (la trajectoire de Carburant sous les contraintes), 'fuel' (son plan à un niveau, TOC et
-    // TOD de Carburant), 'rates' (les taux de montée et de descente de la fiche de l'appareil), 'default' (des taux fixes : 1 000 ft/min
+    // d'où vient la trajectoire verticale : 'path' (celle du devis de Carburant), 'rates' (les taux de montée et de descente de la fiche de l'appareil), 'default' (des taux fixes : 1 000 ft/min
     // à 140 kt, 800 ft/min à 160 kt) ; la Carte le dit (SPEC § 8.2) ; null sans trajectoire
-    data.planSource = !data.plan ? null : planned ? 'path' : data.plan.fuel ? 'fuel' : ok2(rate(profile?.climbFpm, profile?.climbKt)) &&
+    data.planSource = !data.plan ? null : planned ? 'path' : ok2(rate(profile?.climbFpm, profile?.climbKt)) &&
       ok2(rate(
         profile?.descentFpm, profile?.descentKt)) ? 'rates' : 'default';
     // les points de procédure tracent la coupe sans se nommer sous elle (les noms et distances sont ceux de la route)
@@ -236,7 +202,8 @@
     return data;
   }
 
-  /** Les transitions intermédiaires de la trajectoire verticale (SOG-0008) : chaque point où le régime change — la fin d'une montée ou
+  /** Les transitions intermédiaires d'une trajectoire que SiaProfile a calculée seul (SOG-0008 ; celles du devis de Carburant sont ses
+   *  repères, pathPlan) : chaque point où le régime change — la fin d'une montée ou
    *  d'une descente (kind 'reach', l'altitude atteinte), le début de la suivante (kind 'leave') — hors TOC et TOD, qui ont les leurs ;
    *  [{ s (m), alt (ft), kind }]. Une seule liste, que la coupe et la carte dessinent du même symbole. */
   function planSteps(samples, plan) {

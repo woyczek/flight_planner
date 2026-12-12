@@ -13,7 +13,6 @@
 //     sur sa loxodromie (SOG-0243 : « un direct se fait au compas ») ; null sans tronçon.
 //   at(P, elapsedMin) → { nmFromDep, remainingNm, fuelUsed, phase ('taxi' | 'climb' | 'cruise' | 'descent' | 'arrived') }.
 //   position(points, cum, nm) → { lat, lon, legIndex } : le point de la route à nm NM du départ.
-//   verticalPath(path, q) → [{ nm, ft }] : le chemin vertical prévu le long de flownPath (profile.path), contraintes de procédure comprises.
 //   nmAlong(path, pos) → NM : la distance du départ du point du chemin le plus proche d'une position (le départ est-il passé ?).
 import {
   gcNm,
@@ -177,12 +176,8 @@ export function position(points, cum, nm) {
 // Calcul pur sur flownPath (frame/lib/current_flight.js) : ses points portent nm (distance cumulée depuis le départ, la seule
 // mesure des distances) et, pour ceux d'une procédure, alt { type: 'at' | 'min' | 'max' | 'between', ft, ft2? }.
 
-// Le chemin vertical prévu (verticalPath, limitsOf) est dans frame/lib/vertical_path.js depuis le 12 décembre 2026 (SOG-0927) : UN seul calcul
-// de l'altitude le long de la route ; ce fichier le ré-exporte tant que les appelants de Carburant ne l'importent pas de là.
-export {
-  verticalPath
-}
-from '../../frame/lib/vertical_path.js';
+// Le chemin vertical prévu (verticalPlan) est dans frame/lib/vertical_path.js depuis le 12 décembre 2026 (SOG-0927) : UN seul calcul
+// de l'altitude le long de la route.
 
 /** Distance du départ (NM, sur le chemin) du point du chemin le plus proche de la position pos { lat, lon } : projection sur le
  *  tronçon le plus proche (plan local, assez exact sur un tronçon) ; null sans chemin de deux points ni position. */

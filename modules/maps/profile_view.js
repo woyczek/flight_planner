@@ -27,6 +27,12 @@ import {
   tileLoader
 } from './state.js';
 import {
+  verticalAt
+} from '../../frame/lib/vertical_path.js'; // SOG-0927 : la seule lecture du chemin vertical de Carburant (profile.path)
+import {
+  flightVertical
+} from '../../frame/lib/flight_path.js'; // SOG-0927 : le même chemin, refait par le cadre pour un vol écrit sans profile.path
+import {
   createAxisWindow
 } from './lib/axis_window.js';
 import {
@@ -143,10 +149,24 @@ export async function buildProfile() {
   // auteur de tout l'enregistrement (le cadre y écrit progress.actual, by 'frame'), seul 'maps' périme le profil ; un
   // profile.path qui ne couvre plus la coupe est de plus écarté par MapsProfile.build
   const stale = f?.by === 'maps',
+    P = stale ? null : f?.profile || null,
+    // la trajectoire que le devis de Carburant compte (SOG-0927) : profile.path et ses repères ; un vol du devis écrit avant eux (tocNm /
+    // todNm sans path) : le même chemin refait par le cadre (flightVertical, celui des vents de la route) ; jamais une trajectoire que
+    // SiaProfile calculerait seul pour un vol de Carburant
+    planned = !P ? null : P.path?.length ? {
+      path: P.path,
+      marks: P.marks
+    } : +P.tocNm > 0 || +P.todNm > 0 ? flightVertical(f, {
+      flown: flown || undefined
+    }) : null,
     opts = (elevation, withMora) => ({
       levelFt: S.route.levelFt,
-      profile: stale ? null : f?.profile || null,
-      path: stale ? null : f?.profile?.path || null, // la trajectoire de Carburant sous les contraintes des procédures
+      profile: P && planned ? {
+        ...P,
+        marks: planned.marks
+      } : P,
+      path: planned?.path || null,
+      altAt: verticalAt,
       airspaces,
       airways,
       elevation,

@@ -346,7 +346,7 @@
    *  Carburants dans l'unité de la fiche. Sortie : { hasFuel, approx, windKnown, wc, low, high, levelFt, endFt, ceiling,
    *  climb, cruise, descent ({ min, nm, ff, fuel, map }), cruise.fuelLow / fuelHigh, steps ({ min, nm, fuel, levels }
    *  ou null), taxi, trip, tripLow, tripHigh (SOG-0553 : l'étape aux bornes de la fourchette de vent), contingency, reserve, block,
-   *  blockLow, blockHigh, minutes, todNm, lawUsed, lawFailed,
+   *  blockLow, blockHigh, minutes, lawUsed, lawFailed (le début de descente est descent.nm : SOG-0927, Q-0383),
    *  landingMass, overMtow }. Sans palier, le devis est celui d'un niveau unique. */
   function quote(input) {
     const {
@@ -527,8 +527,7 @@
       // la composante équivalente du vent par tronçon (vitesse sol moyenne pondérée par la distance, moins la TAS) : pour ce qui la lit
       wcLeg = byLeg && cruiseNm > 0 ? pieces.reduce((t, p) => t + (p.gs - p.tas) * (p.nm1 - p.nm0), 0) / cruiseNm : 0,
       tasAlt = cruiseNm > 0 ? segs.reduce((t, g) => t + g.tas * g.nm, 0) / cruiseNm : segs[0].tas,
-      ffAlt = cruiseMin > 0 ? cNom / (cruiseMin / 60) : segs[0].ff,
-      todNm = endFt / (sheet.tod?.gradientFtPerNm || 300) + (sheet.tod?.bufferNm || 0);
+      ffAlt = cruiseMin > 0 ? cNom / (cruiseMin / 60) : segs[0].ff;
     const mtow = convertFuel(+mtowKg || 0, 'kg', sheet.unit || 'kg'),
       tow = +takeoffMass || 0;
     return {
@@ -593,7 +592,6 @@
       holds: holdRows, // le temps sur zone, point par point (§ 1 bis) ; holdFuel / holdMin : leurs sommes, dans trip et minutes
       holdFuel,
       holdMin,
-      todNm,
       landingMass: tow > 0 ? tow - trip : null,
       overMtow: tow > 0 && mtow > 0 && tow > mtow
     };

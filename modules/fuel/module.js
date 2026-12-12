@@ -14,6 +14,10 @@ import {
   isIcao,
   isIcaoAlpha
 } from '../../frame/lib/ad_field.js'; // SOG-0468 (2) : les règles nommées du code de terrain
+import {
+  stepLevels,
+  verticalPlan
+} from '../../frame/lib/vertical_path.js'; // SOG-0927 : l'altitude le long de la route, calculée une fois (paliers, chemin, repères)
 import * as XL from '../../frame/lib/external_links.js';
 import * as WX from './weather.js';
 import * as FPL from './fpl.js'; // SOG-0402 : le message de plan de vol OACI pour la validation d'Eurocontrol
@@ -2388,16 +2392,6 @@ function quoteNm(cur) {
   };
   return S.froze.nm;
 }
-/** Paliers du devis sur le chemin volé : le niveau (alt_ft) des points de la route à leur distance cumulée du chemin, ramenée à
- *  la distance du devis. Les contraintes des procédures n'y entrent pas (voir DECISIONS, 28 oct. 2026). */
-function pathSteps(fp, distanceNm) {
-  const k = fp.at(-1).nm > 0 ? distanceNm / fp.at(-1).nm : 1,
-    out = fp.slice(1, -1).filter(p => p.origin === 'route' && p.alt_ft > 0).map(p => ({
-      nm: p.nm * k,
-      ft: +p.alt_ft
-    }));
-  return out.length ? out : null;
-}
 /** Points suivis par l'horaire et la progression : le chemin volé quand les procédures sont lues, sinon les points de la route ;
  *  nm : sa longueur (celle de la route sans chemin). */
 function progPath() {
@@ -2497,7 +2491,8 @@ function compute() {
       reserveMin: +S.settings.reserveMin,
       contingencyPct: +S.settings.contingencyPct,
       climbLaw: perf ? L.tripLaw(perf, goal, o) : null,
-      steps: fp ? pathSteps(fp, distanceNm) : routeSteps(f.route, distanceNm),
+      // les paliers (alt_ft des points de la route) sur le chemin volé, sinon sur la route : la lecture du cadre (SOG-0927)
+      steps: stepLevels(fp || f.route?.points, distanceNm),
       holds: holdsOf(f.route, levelFt), // le temps sur zone par point (§ 1 bis)
       legs: quoteLegs(distanceNm) // SOG-0281 : le vent tronçon par tronçon
     },
@@ -7614,20 +7609,6 @@ async function pointAction(act, i) {
   } else return;
   routeEdited(true, was);
 }
-/** Paliers du devis : niveau des points intermédiaires (alt_ft) à leur distance cumulée du départ, ramenée à la
- *  distance du vol si elle a été tapée. */
-function routeSteps(r, distanceNm) {
-  const pts = r?.points || [];
-  if (pts.length < 3) return null;
-  const cum = [0];
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + rhumbNm(pts[i - 1], pts[i]));
-  const k = cum.at(-1) > 0 ? distanceNm / cum.at(-1) : 1,
-    out = pts.slice(1, -1).map((p, i) => p.alt_ft > 0 ? {
-      nm: cum[i + 1] * k,
-      ft: +p.alt_ft
-    } : null).filter(Boolean);
-  return out.length ? out : null;
-}
 // ---------------------------------------------------------------- pas de la préparation
 /** SOG-0389 (b) : « Donner le niveau » — le pas Vol, le champ Niveau au milieu de l'écran et pris. */
 function goLevel() {
@@ -9097,6 +9078,8 @@ function mPaneBody(id, m) {
 /** Profil vertical du devis pour maps (pilot/<trigramme>/current_flight.json, champ profile) : vario et vitesse sol
  *  moyens de la montée et de la descente, distances du départ au sommet de montée et du sommet de descente à
  *  l'arrivée ; null sans devis. Arrondis : 10 ft/min, 1 kt, 0,1 NM. */
+// SOG-0927, Q-0383 (l'utilisateur, 12 déc. 2026, « Calcul carbu. ») : UNE descente, celle que le carburant compte (le taux de la fiche) ;
+// la tuile « TOD avant l'arrivée » lit q.descent.nm, comme profile.todNm, les repères de la coupe et les vents de la route
 function verticalProfile(q) {
   if (!q || !(q.levelFt > 0)) return null;
   const r = (v, s = 1) => Number.isFinite(v) ? +(Math.round(v / s) * s).toFixed(s < 1 ? 1 : 0) : null,
@@ -9111,16 +9094,21 @@ function verticalProfile(q) {
     todNm: r(q.descent?.nm, .1)
   };
 }
-/** Profil du devis (verticalProfile) et, quand des procédures sont choisies et lues, profile.path : le chemin vertical prévu le long
- *  du chemin volé, [{ nm, ft }] (PG.verticalPath : montée, croisière, descente, puis les contraintes d'altitude des procédures). */
+/** Profil du devis (verticalProfile), avec TOUJOURS son chemin vertical (SOG-0927, frame/DECISIONS.md du 12 décembre 2026) :
+ *  profile.path [{ nm, ft }] (montée, croisière et paliers, descente, puis les contraintes d'altitude des procédures quand elles sont
+ *  lues) le long du chemin volé, sinon des points de la route, ramené à la distance du devis ; profile.marks : TOC, chaque palier et
+ *  TOD tels que le devis les compte (ceux de la tuile). La Carte et les vents de la route les lisent ; aucun n'en refait le calcul. */
 function profileOf(C) {
-  const p = verticalProfile(C.q),
-    fp = p ? fpNow() : null;
-  if (p && CEIL.ceilHundred(C)) p.ceilingFt = CEIL.ceilHundred(C);
-  if (p && fp) {
-    const path = PG.verticalPath(fp, C.q);
-    if (path.length) p.path = path;
-  }
+  const p = verticalProfile(C.q);
+  if (!p) return p;
+  if (CEIL.ceilHundred(C)) p.ceilingFt = CEIL.ceilHundred(C);
+  const vp = verticalPlan(fpNow() || S.flight.route?.points, C.q, {
+    distanceNm: C.nm
+  });
+  if (vp.path.length) Object.assign(p, {
+    path: vp.path,
+    marks: vp.marks
+  });
   return p;
 }
 /** Le devis comparé : sans legsAt (l'heure d'une réécriture), les legs sans origin lus comme « route » et, d'un devis écrit avant
@@ -9298,7 +9286,7 @@ function refresh(now = false) {
       au = autonomy(q, sheet); // SOG-0737 : le bloc nominal et le carburant utilisable, tous deux dans l'unité de la fiche
     res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>
       <div class="fu-big">${range ? `${esc(fuelTxt(q.blockLow, unit))} – ${esc(fuelTxt(q.blockHigh, unit))}` : esc(fuelTxt(q.block, unit))}</div>
-      <div class="f-tiles"><span class="f-muted" title="${esc(tt(TX.trip))}">${esc(tt(TX.tripS))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.todNm) })}`)}">${esc(tt(TX.todS))}<b data-short="${esc(tt(TX.todXs))}">${esc(distTxt(q.todNm))}</b></span></div>
+      <div class="f-tiles"><span class="f-muted" title="${esc(tt(TX.trip))}">${esc(tt(TX.tripS))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.descent?.nm) })}`)}">${esc(tt(TX.todS))}<b data-short="${esc(tt(TX.todXs))}">${esc(distTxt(q.descent?.nm))}</b></span></div>
       ${au?.over ? `<div class="f-warn" data-overusable>${esc(tt(TX.overUsable, { b: fuelTxt(au.block, unit), u: fuelTxt(au.usable, unit) }))}</div>` : ''}${q.overMtow ? `<div class="f-warn">${esc(tt(TX.overMtow))}</div>` : ''}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
   }
   instDraw();

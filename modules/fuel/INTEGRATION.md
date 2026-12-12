@@ -157,12 +157,15 @@ report and maps never write nor erase it.
 - `profile` is written by fuel with every quote that changes it (null without a quote): average climb and descent
   rates (ft/min, from the ground to the level and back) and ground speeds (kt), the distance from departure to the top
   of climb (`tocNm`) and from the top of descent to arrival (`todNm`) — the quote's own climb and descent, so the four
-  values close the profile at the level. The "top of descent" shown in fuel's result is the gradient rule (level ÷
-  gradient + buffer), not `todNm`. Maps draws the vertical profile from it and computes its own when it is missing.
-  **`profile.path`** (28 Oct 2026, § 10.20): with procedures chosen and read, `[{ nm, ft }]`, the planned vertical path along the
-  flown path (`nm` = the cumulative distance of `flownPath`, the only measure): the quote's climb, cruise (and level steps) and
-  descent, then each procedure point's altitude constraint (`at` → ft, `max` → at most, `min` → at least, `between` → within) where
-  it is tighter, linear between points, the runway thresholds at their elevation (0 ft without it); absent without procedures.
+  values close the profile at the level. The "top of descent" shown in fuel's result is `todNm` too (SOG-0927, Q-0383,
+  12 Dec 2026: one descent, the sheet's rate; the gradient + buffer rule is gone). Maps draws the vertical profile from it and computes its own when it is missing.
+  **`profile.path`** (28 Oct 2026, § 10.20; written with EVERY quote since SOG-0927, 12 Dec 2026): `[{ nm, ft }]`, the planned
+  vertical path along the flown path, or the route's points without procedures (`nm` = the cumulative distance, scaled to the
+  quote's): the quote's climb, cruise (and level steps) and descent, then each procedure point's altitude constraint (`at` → ft,
+  `max` → at most, `min` → at least, `between` → within) where it is tighter, linear between points, the runway thresholds at their
+  elevation (0 ft without it). **`profile.marks`** `[{ kind: 'toc' | 'step' | 'tod', nm, ft, to?, endNm? }]`: TOC, each change of
+  level (where it starts, the level left, the level reached, where it is reached) and TOD, as the quote counts them. Both come from
+  `verticalPlan` (`frame/lib/vertical_path.js`), the one computation of the altitude along the route; the Map and the winds read them.
 - `route.procedures` (fuel's, optional, **v2** since 28 Oct 2026, V3_SPECIFICATION § 10.20): the runway, SID, STAR and approach
   chosen in the preparation, as identifiers of the common schema of aerodb (`frame/aerodb/SPEC.md` § 5 quinquies):
   `{ dep: { rwy, sid, trans }, arr: { rwy, star, trans, app, appTrans }, by: 'fuel', at }`. `rwy` is a runway number (`"03"`,
