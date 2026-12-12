@@ -12303,6 +12303,19 @@ def a370(c):
 
 
 
+@case('A590', "A text never makes the help carry a link out of the allowed forms (frame/lib/markdown.js, found while reading the `esc` of the suite, 12 Dec 2026): an <a> only for https:, an anchor « # » or a RELATIVE address of the repository; javascript:, data:, http:, mailto:, « // », backslashes, a control character in front are rendered as TEXT (the text of the link, then the address in <code>), after the caller's link() too; the bench says the rest of the rendering does not change", 'A',
+      tags=('launcher',), screens=False, night=False,
+      rule='Sécurisation (12 Dec 2026, ergonomist: « sans effet tant que » is not a guard): the Markdown of the help is read from files the repository can change; a link[x](javascript:…) is a script run on the click, in the page of the user; the same rule as the images (A370, SOG-0574): outgoing links are https only, the rest is text; no request is made while it renders')
+def a590(c):
+    asked = []
+    c.page.on('request', lambda r: asked.append(r.url) if re.match(r'^https?://(?!127\.0\.0\.1|localhost)', r.url) else None)
+    _bench(c, 'frame/lib/test/markdown_links.html', '__mdLinks')
+    c.wait(300)
+    c.eq(asked, [], 'the page asked no host outside while it rendered every hostile link', what='requests outside')
+
+
+
+
 @case('A371', "The lines of the status block at the head of Settings never send the user to the screen they are shown on (SOG-0578, lot 1 of the frame texts, the ergonomist, 23 Nov 2026): « Touchez pour régler l'accès » (not « …dans les Réglages »), in the four languages", 'A',
       designs=('standard',), screens=True, night=False, langs4=True,
       rule='SOG-0578: a phrase that says « in Settings » shown IN Settings is false where it is shown (the status block is the head of Settings): the hint of the line leads to its card, it does not name the screen')

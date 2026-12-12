@@ -1,0 +1,111 @@
+<!doctype html>
+<!-- Banc des LIENS du rendu Markdown de l'aide (frame/lib/markdown.js, relevé à la relecture des « esc », 12 déc. 2026) : un lien n'est un <a> que pour https:, une ancre « # » ou une adresse RELATIVE du dépôt ;
+     tout autre schéma (javascript:, data:, http:, mailto:, « // », « \ », caractères de commande ou majuscules devant) est rendu en TEXTE — le texte du lien, puis l'adresse en <code> — et la garde porte aussi sur
+     ce que rend l'option link() de l'appelant. Même règle que les images (markdown_images.html). Page nue ; window.__mdLinks = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>markdown liens — bench</title>
+</head>
+<body>
+<pre id="out"></pre>
+<div id="stage"></div>
+<script src="../markdown.js?v=0"></script>
+<script>
+  (async () => {
+    const rows = [],
+      out = document.getElementById('out'),
+      stage = document.getElementById('stage');
+    window.__mdLinks = {
+      done: false,
+      pass: 0,
+      fail: 0,
+      rows
+    };
+    const ck = (name, ok, detail = '') => {
+      window.__mdLinks[ok ? 'pass' : 'fail']++;
+      rows.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' — ' + detail}`);
+      out.append(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + detail}\n`);
+    };
+    const J = v => JSON.stringify(v);
+    const eq = (name, got, want) => ck(name, J(got) === J(want), `got ${J(got)}, want ${J(want)}`);
+    const render = (md, opt) => window.DocMarkdown.render(md, opt || {}).html;
+    const mount = (md, opt) => {
+      stage.innerHTML = render(md, opt);
+      return stage;
+    };
+    // le contrôle de l'aide : un lien du texte qui n'est pas du dépôt rend son adresse telle quelle
+    const help = {
+      link: href => href.startsWith('#help?') ? href : href.startsWith('#') ? `#help?a=${encodeURIComponent(href.slice(1))}` : href
+    };
+    let s;
+    // ---- les adresses permises : un lien
+    const allowed = [
+      ['https', 'https://example.org/page', '_blank'],
+      ['https en majuscules', 'HTTPS://EXAMPLE.ORG/page', '_blank'],
+      ['ancre', '#fiche-equipage', null],
+      ['relative', 'docs/guide.md', null],
+      ['relative en « ../ »', '../docs/guide.md#titre', null],
+      ['relative à la racine du site', '/docs/guide.md', null]
+    ];
+    for (const [name, href, target] of allowed) {
+      s = mount(`avant [Le **texte**](${href}) après`);
+      const a = s.querySelectorAll('a');
+      ck(`${name} : un lien, son texte, ${target ? 'nouvel onglet noopener' : 'même onglet'}`, a.length === 1 && a[0].getAttribute('href') === href && a[0].textContent === 'Le texte' && s.querySelectorAll('[data-nolink]').length === 0 && (target ? a[0].target === target && a[0].rel === 'noopener' : !a[0].target),
+        `liens ${a.length}, ${s.innerHTML.slice(0, 200)}`);
+    }
+    s = mount('Voir <https://example.org/page>.');
+    eq('adresse entre chevrons en https : un lien', [s.querySelectorAll('a').length, s.querySelector('a').target], [1, '_blank']);
+    // ---- les autres : du TEXTE, jamais un lien
+    const hostile = [
+      ['javascript:', 'javascript:alert1'],
+      ['JavaScript: en majuscules', 'JavaScript:alert1'],
+      ['caractère de commande devant', '\u0001javascript:alert1'],
+      ['caractère de commande dans le schéma', 'java\u0001script:alert1'],
+      ['data:', 'data:text/html;base64,AAAA'],
+      ['vbscript:', 'vbscript:msgbox1'],
+      ['http:', 'http://example.org/page'],
+      ['mailto:', 'mailto:a@example.org'],
+      ['tel:', 'tel:+33100000000'],
+      ['ftp:', 'ftp://example.org/x'],
+      ['file:', 'file:///C:/x'],
+      ['blob:', 'blob:https://example.org/x'],
+      ['sans schéma (//)', '//evil.invalid/x'],
+      ['barres obliques inverses', '\\\\evil.invalid\\x'],
+      ['une barre et une barre inverse', '/\\evil.invalid/x']
+    ];
+    for (const [name, href] of hostile) {
+      s = mount(`avant [Le *texte*](${href}) après`);
+      const span = s.querySelector('[data-nolink]');
+      ck(`${name} : aucun lien, le texte puis l'adresse en texte`, s.querySelectorAll('a').length === 0 && !!span && span.textContent.startsWith('Le texte ') && !!span.querySelector('code') && span.querySelector('code').textContent === href && !/\shref=/i.test(s.innerHTML),
+        `liens ${s.querySelectorAll('a').length}, ${s.innerHTML.slice(0, 220)}`);
+    }
+    // ---- la garde passe APRÈS link() : une adresse que l'appelant rend telle quelle (ou réécrit en javascript:) reste du texte
+    s = mount('[x](javascript:alert1)', help);
+    eq('avec la fonction link() de l\'aide : javascript: reste du texte', [s.querySelectorAll('a').length, s.querySelectorAll('[data-nolink]').length], [0, 1]);
+    s = mount('[x](docs/a.md)', {
+      link: () => 'javascript:alert1'
+    });
+    eq('un link() qui rend javascript: : du texte', [s.querySelectorAll('a').length, s.querySelectorAll('[data-nolink]').length], [0, 1]);
+    s = mount('[x](#fiche)', help);
+    eq('l\'ancre réécrite par link() de l\'aide reste un lien', [s.querySelectorAll('a').length, s.querySelector('a').getAttribute('href')], [1, '#help?a=fiche']);
+    // ---- l'adresse entre chevrons : seul https est un lien ; le reste est écrit tel quel, jamais cliquable
+    for (const href of ['http://example.org/x', 'javascript:alert1', 'ftp://example.org/x']) {
+      s = mount(`Voir <${href}>.`);
+      eq(`entre chevrons, ${href.split(':')[0]}: : aucun lien`, s.querySelectorAll('a').length, 0);
+    }
+    // ---- dans une liste et un tableau, avec une image : chacun garde sa règle
+    s = mount('- [a](javascript:1)\n- [b](https://example.org/b)\n\n| x |\n|---|\n| [c](data:text/html,x) |');
+    eq('liste et tableau : un seul lien (https), deux en texte', [s.querySelectorAll('a').length, s.querySelectorAll('[data-nolink]').length], [1, 2]);
+    // ---- aucun lien du rendu ne sort des formes permises, quel que soit le texte
+    stage.innerHTML = render(hostile.map(([, h]) => `[x](${h})`).join('\n\n') + '\n\n[ok](https://example.org/ok)\n\n[ok2](docs/a.md)');
+    eq('tous les <a> du rendu sont https, ancre ou relatifs', [...stage.querySelectorAll('a')].map(a => a.getAttribute('href')), ['https://example.org/ok', 'docs/a.md']);
+    // ---- le reste ne change pas : le code, le HTML permis, les ancres explicites
+    s = mount('`[x](javascript:alert1)` <b>gras</b> <kbd>K</kbd>\n\n## Titre <a id="t1"></a>');
+    eq('un lien écrit dans du code reste du code ; le HTML non permis reste du texte ; l\'ancre explicite reste', [s.querySelectorAll('code').length, s.querySelectorAll('b').length, s.querySelectorAll('kbd').length, s.querySelectorAll('a#t1, h2 a[id], h2').length > 0], [1, 0, 1, true]);
+    window.__mdLinks.done = true;
+    out.append(`\n${window.__mdLinks.pass} passed, ${window.__mdLinks.fail} failed\n`);
+  })();
+</script>
+</body>
+</html>

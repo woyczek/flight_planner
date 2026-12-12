@@ -25,6 +25,12 @@
     const u = String(src).replace(/[\u0000-\u0020\u007f]/g, '');
     return /^[a-z][a-z0-9+.-]*:/i.test(u) || /^[\\/]{2}/.test(u);
   };
+  /** Une adresse de LIEN permise : https:, une ancre « # » ou une adresse RELATIVE du dépôt (même lecture que `external`) ; javascript:, data:, http:, mailto:, « // »… ne sont jamais un <a> : le texte seul
+   *  (relevé à la relecture des `esc`, 12/12 : un lien `javascript:` est un script au clic, dans la page du pilote). Vaut aussi pour ce que `opt.link` rend. */
+  const linkOk = href => {
+    const u = String(href).replace(/[\u0000-\u0020\u007f]/g, '');
+    return u.startsWith('#') || /^https:/i.test(u) || !external(u);
+  };
   const ALLOWED = /^<\/?(br|kbd|sup|sub|details|summary)\s*\/?>$|^<a id="[\w-]+"><\/a>$/i;
 
   /** Éléments en ligne : code, images, liens, gras, italique, HTML autorisé. */
@@ -40,10 +46,11 @@
         `<img src="${esc(opt.image ? opt.image(src) : src)}" alt="${esc(alt)}" loading="lazy">`))
       .replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_, label, href) => {
         const h = opt.link ? opt.link(href) : href;
-        const ext = /^https?:/i.test(h);
+        if (!linkOk(h)) return hold(`<span class="f-md-nolink" data-nolink>${inline(label, opt)} <code>${esc(h)}</code></span>`); // pas un lien : le texte, puis l'adresse telle quelle
+        const ext = /^https:/i.test(h);
         return hold(`<a href="${esc(h)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${inline(label, opt)}</a>`);
       })
-      .replace(/<(https?:\/\/[^>\s]+)>/g, (_, u) => hold(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`));
+      .replace(/<(https:\/\/[^>\s]+)>/gi, (_, u) => hold(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`));
     s = esc(s)
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/(^|[^\w*])\*([^*\s][^*]*)\*(?!\w)/g, '$1<em>$2</em>')
