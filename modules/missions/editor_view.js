@@ -4410,53 +4410,23 @@ function edRecode(s) {
   };
   edAd(s).paint();
 }
-/** SOG-0287 (fin) : la position d'un terrain de liaison d'après la base publiée (aerodb.aerodromes), demandée une fois par code ; null
- *  (inconnu), absente tant que la réponse n'est pas venue ; l'aperçu redessiné à la réponse. */
+/** SOG-0287 (fin) : la position d'un terrain de liaison d'après la base publiée — LA fonction de la suite Missions (EM.adPosition,
+ *  SOG-0927 : le filtre de SOG-0506, un terrain de source locale ne donne aucune position) ; gardée dans s.adPos : null (inconnu),
+ *  absente tant que la réponse n'est pas venue ; l'aperçu redessiné à la réponse. */
 function adPosOf(s, icao) {
-  const k = String(icao || '').toUpperCase();
-  if (!ED.isCode(k)) return null; // le test du champ de terrain de la suite (ED.isCode)
-  s.adPos = s.adPos || new Map();
-  if (!s.adPos.has(k) && typeof s.ctx.aerodb?.aerodromes === 'function') {
-    s.adPos.set(k, undefined);
-    Promise.resolve().then(() => s.ctx.aerodb.aerodromes({
-      icao: k
-    })).then(list => {
-      const at = a => {
-          const lat = +a?.lat,
-            lon = +a?.lon;
-          return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? {
-            lat,
-            lon
-          } : null;
-        },
-        all = Array.isArray(list) ? list.slice(0, 50) : [];
-      // SOG-0506 (Sécurisation) : la position du premier terrain PUBLIABLE de ce code (EM.publishable) — un terrain de source locale n'en
-      // donne aucune, ni au Cadre, ni à la carte, ni au verrou ; le code reste un terrain connu (SOG-0469)
-      return {
-        v: at(all.find(a => EM.publishable(a) && at(a))),
-        known: all.some(a => at(a))
-      };
-    }).catch(() => ({
-      v: null,
-      known: false
-    })).then(({
-      v,
-      known
-    }) => {
-      s.adPos.set(k, v);
-      ED.noteAerodrome(k, known); // un texte n'est un terrain que si la base le connaît (SOG-0469)
-      if (state() === s && s.ed && (known || s.ed.trial?.on)) {
-        if (known) {
-          edRecode(s);
-          for (const key of ['dep', 'arr']) edEndFill(s, s.ed, key); // SOG-0506 : la position de la base écrite au terrain saisi
-        }
-        edRefresh(
-          s
-        ); // SOG-0625 : un essai en attente de la base se redessine à sa réponse, connue ou non (« Pas d'essai » seulement une fois le code dit inconnu)
+  return EM.adPosition(s.ctx, icao, s.adPos ||= new Map(), ({
+    known
+  }) => {
+    if (state() === s && s.ed && (known || s.ed.trial?.on)) {
+      if (known) {
+        edRecode(s);
+        for (const key of ['dep', 'arr']) edEndFill(s, s.ed, key); // SOG-0506 : la position de la base écrite au terrain saisi
       }
-    });
-  }
-  return s.adPos.get(k) || null;
+      edRefresh(
+        s
+      ); // SOG-0625 : un essai en attente de la base se redessine à sa réponse, connue ou non (« Pas d'essai » seulement une fois le code dit inconnu)
+    }
+  });
 }
 /** SOG-0287 (fin, maquette editeur_lieux_1280.png) : la vignette de carte de l'aperçu — un croquis, pas une carte : départ et arrivée
  *  (bleu ; la position du fichier, sinon celle de la base), la cible (rouge), les zones à cercle (pointillé, leur rayon), une zone sans

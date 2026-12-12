@@ -18762,3 +18762,32 @@ def n313(c):
     c.wait(600)
     c.eq([c.js(_TH_STATE)['n'], c.count('.maplibregl-canvas')], [0, 0], 'a mission without a located place: no « Théâtre », no map', what='no place')
     c.check_errors()
+
+
+# SOG-0927 (n° 2): the position of an aerodrome the file does not locate is ONE function (EM.adPosition, editor_map.js), with the guard of
+# SOG-0506 — the map of « Théâtre » reads it too. An invented mission: its departure XLOC, an aerodrome the base marks `local` (only it),
+# its arrival XTST, a published one; neither has coordinates in the file.
+_AP_TEXTS = [['missions/mission_registry.yaml', 'schema: mission-registry\nversion: 1\nmissions:\n'
+              '  - { id: X-011A, family: REG, series: 1, title: Liaison locale, folder: X_REG/X-011A, files: [missionX-011A.yaml] }\n'],
+             ['missions/X_REG/X-011A/missionX-011A.yaml', 'mission: { id: X-011A, type: REG }\ntitle: Liaison locale\nsummary: Une liaison inventée.\n'
+              'origin: { name: xloc }\ndestination: { name: XTST }\n']]
+_AP_BASE = {'aerodromes': [{'icao': 'XLOC', 'name': 'XLOC TEST LOCAL', 'lat': 44.2, 'lon': 1.7, 'elev': 100, 'local': True},
+                           {'icao': 'XTST', 'name': 'XTST TEST', 'lat': 45.0, 'lon': 1.0, 'elev': 100}]}
+
+
+@case('N314', 'Missions › Brief: an aerodrome of a LOCAL source is not placed on the map of « Théâtre » — the position of an aerodrome the file '
+      'does not locate is the workshop\'s, with its guard (SOG-0927, n° 2)', 'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0927 n° 2 (the ergonomist, 12 Dec 2026: ONE function, EM.adPosition of editor_map.js, read by the workshop and by mission_map.js; '
+           'the copy adPos of mission_map.js took the first answer of the base, without EM.publishable); SOG-0506 (Sécurisation: a position of a '
+           'local source goes nowhere — the frame, the map, the lock)')
+def n314(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_REG_CLEAR)
+    c.js(_TEXTS_JS, _AP_TEXTS)
+    c.open('missions?open=X-011A', wait=False, app='company', trigram='ABC', aero_extra=_AP_BASE)
+    c.until(f"({_TH_STATE})?.canvas === true", timeout=15000, what='the map of the mission in « Théâtre »')
+    lbl = f"[...document.querySelectorAll('{M} [data-theatre]:not([hidden]) [data-maplbl]')].map(x => x.textContent.trim())"
+    c.until(f"{lbl}.includes('XTST')", timeout=8000, what='XTST, the published aerodrome, placed by the position of the base')
+    c.wait(800)  # the answer for XLOC, asked at the same time, has come too
+    c.eq(sorted(set(c.js(lbl))), ['XTST'], 'the map shows XTST (published) and never XLOC (marked local: no position from the base)', what='labels')
+    c.check_errors()

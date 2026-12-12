@@ -104,6 +104,8 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   « Théâtre ». On a phone the zones line goes under the map, in « Théâtre » (rule 13: seven elements on the first page, N9).
   « Recentrer » is a round button ON the map, bottom left (the sign `target` of the pilot's map); « Relief » loads
   nothing before it is touched (unless the author chose it). Out of the sheet the map is given back (`stopMap`). Case N313.
+  An aerodrome the file does not locate is placed by the position of the base, the same as in the workshop: ONE function,
+  `editor_map.js adPosition` (SOG-0927), with the guard of SOG-0506 — an aerodrome of a local source is not placed. Case N314.
 - Below Complet, the list is read-only in the same way; the module needs no level to choose.
 
 ### 3 bis. Add missions from YAML (SOG-0212 b)
