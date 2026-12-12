@@ -221,8 +221,8 @@
       const a = 1 / (2 * ld * veMd * veMd),
         b = veMd * veMd / (2 * ld),
         dw = ve => a * ve * ve + b / (ve * ve);
-      /** TAS (kt) d'une vitesse équivalente ve à l'altitude h. */
-      const tasOf = (h, ve) => ve / Math.sqrt(A(h).sigma);
+      /** TAS (kt) d'une vitesse équivalente ve à l'altitude h, dans l'atmosphère A du modèle. */
+      const tasOf = (h, ve) => tasIn(A, h, ve);
       /** Consommation spécifique relative d'un réacteur : √θ × (1 + 0,8 M). */
       const sfcIn = at => (h, tas) => {
           const x = at(h);
@@ -865,10 +865,17 @@
       };
     });
   }
+  /** TAS (kt) d'une vitesse équivalente (le Badin, sans compressibilité) ve à l'altitude h, dans l'atmosphère at : ve ÷ √σ. La seule
+   *  conversion de Carburant : celle du modèle (tasOf) et celle des phases de la fiche (FuelModel, montée et descente : SOG-0927). */
+  function tasIn(at, h, ve) {
+    return ve / Math.sqrt(at(h).sigma);
+  }
   window.FlightPerfModel = {
     create,
     isa,
     kindOf,
-    mapAt
+    mapAt,
+    // tasOf(h, ve, dT = 0) : la conversion du modèle hors d'un modèle (atmosphère standard, ou d'écart ISA dT)
+    tasOf: (h, ve, dT = 0) => tasIn(x => isa(x, dT), h, ve)
   };
 })();

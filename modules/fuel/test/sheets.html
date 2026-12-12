@@ -39,10 +39,11 @@
 <h1 style="font-size:16px;margin:0 0 8px">fuel — sheets bench</h1>
 <pre id="out">running…</pre>
 <script src="../performance_model.js?v=0"></script>
-<script src="../model.js?v=0"></script>
+<!-- model.js importe le cadre (frame/lib/vertical_path.js) : un module, comme dans l'appli ; le banc en est un aussi -->
+<script type="module" src="../model.js?v=0"></script>
 <script src="../../aircraft/perf_prompt.js?v=0"></script>
 <script src="../../../frame/aerodb/sheets.js?v=0"></script>
-<script>
+<script type="module">
   (async () => {
     'use strict';
     const V2 = await fetch('sheets_v2.json').then(r => r.json()),

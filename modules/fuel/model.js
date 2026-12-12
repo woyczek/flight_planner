@@ -1,3 +1,8 @@
+// les valeurs du modèle quand la fiche n'en donne pas : celles du cadre, une seule fois (SOG-0927, frame/lib/vertical_path.js)
+import {
+  VERTICAL_DEFAULTS
+} from '../../frame/lib/vertical_path.js';
+
 (() => {
   'use strict';
   // V3 fuel — modèle pur du devis carburant (modules/fuel/SPEC.md). Repris de la V2 (apps/planner/flight_planner.js :
@@ -282,6 +287,17 @@
     };
   }
 
+  /** Vitesse vraie (kt) d'une phase de la fiche complétée (montée ou descente : { tasKt, iasKt }) : sa TAS ; sinon son Badin (celui de
+   *  la fiche, ou celui de la fiche EUROCONTROL que modelSheet y a mis) converti en TAS à meanFt, l'altitude moyenne de la phase, par la
+   *  conversion du modèle de performances (FlightPerfModel.tasOf, atmosphère standard) ; sinon fallback. La seule conversion de la
+   *  montée et de la descente (SOG-0927). */
+  function phaseTas(phase, meanFt, fallback) {
+    if (+phase?.tasKt > 0) return +phase.tasKt;
+    const ias = +phase?.iasKt,
+      tasOf = window.FlightPerfModel?.tasOf;
+    return ias > 0 && tasOf ? tasOf(Math.max(0, +meanFt || 0), ias) : fallback;
+  }
+
   /** Fiche passée au modèle de performances (modelProfile de la V2) : croisière complétée par la consommation et la TAS
    *  retenues (source) quand il lui en manque ou qu'une saisie du vol la remplace ; montée et descente complétées par
    *  la fiche EUROCONTROL quand la fiche ne les donne pas. Copie superficielle : la fiche n'est pas modifiée. */
@@ -420,14 +436,12 @@
       });
     const endFt = levels.at(-1).ft;
     const mpf = modelSheet(sheet, src, apd),
-      climbRate = Math.abs(+mpf.climb?.rateFpm) || 1200,
-      descentRate = Math.abs(+mpf.descent?.rateFpm) || 1500,
-      climbTas = +mpf.climb?.tasKt || 220,
-      // vitesse de la descente : la TAS de la fiche ; sinon son Badin (celui de la fiche, ou celui de la fiche EUROCONTROL que
-      // modelSheet y a mis) converti en TAS à l'altitude moyenne de la descente, en atmosphère standard (SOG-0927, suite 1) ; sinon 250 kt
-      descentIas = +mpf.descent?.iasKt,
-      descentTas = +mpf.descent?.tasKt > 0 ? +mpf.descent.tasKt : descentIas > 0 && window.FlightPerfModel?.isa ? descentIas / Math.sqrt(
-        window.FlightPerfModel.isa(endFt / 2).sigma) : 250,
+      DEF = VERTICAL_DEFAULTS,
+      climbRate = Math.abs(+mpf.climb?.rateFpm) || DEF.climb.rateFpm,
+      descentRate = Math.abs(+mpf.descent?.rateFpm) || DEF.descent.rateFpm,
+      // vitesses vraies de la montée (jusqu'au niveau retenu) et de la descente (depuis le dernier niveau), à mi-hauteur de la phase
+      climbTas = phaseTas(mpf.climb, alt / 2, DEF.climb.tasKt),
+      descentTas = phaseTas(mpf.descent, endFt / 2, DEF.descent.tasKt),
       climbMin = pClimb ? pClimb.minutes : alt / climbRate,
       descentMin = endFt / descentRate,
       climbNm = pClimb ? pClimb.nm : climbTas * climbMin / 60,

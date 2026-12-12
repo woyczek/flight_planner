@@ -9,6 +9,16 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- **Fuel: the frame's defaults, one IAS conversion, and the climb converted like the descent** (SOG-0927; case F439 new, red before /
+  green after; `modules/fuel/model.js`, `modules/fuel/performance_model.js`, `modules/fuel/SPEC.md`, the benches `quote.html`,
+  `levels.html`, `sheets.html`): the model reads the frame's `VERTICAL_DEFAULTS` (`frame/lib/vertical_path.js`) instead of its own
+  1 200 / 1 500 ft/min and 220 / 250 kt (it imports the frame: the benches load it as a module, as the app does); the climb and the
+  descent convert an IAS by one function, the performance model's (`FlightPerfModel.tasOf`, IAS ÷ √σ, no compressibility: no figure
+  already given moves; the frame's `tasFromIas` waits for the ergonomist). Without a performance model the climb distance read
+  `climb.tasKt`, left at 220 kt when the sheet gave only an IAS: it is converted at the mean altitude of the climb, the sheet's TAS
+  wins, a step up climbs at that TAS. With a model the climb is the model's and nothing moves (the flight of the example, climb
+  200 kt IAS: block 25 072 kg, trip 22 565 kg, 9:59, TOC 82.3 NM). Without a model (the same inputs, taxi 10 min, reserve 30 min,
+  5 %): climb 75.8 → 87.6 NM, trip 20 042 → 19 971 kg, block 21 777 → 21 702 kg, 613 → 610 min.
 - **The Map takes a flight written in the same second as the one it shows** (SOG-0927; case D413 new, red before / green after;
   `modules/maps/data.js`; F435 retouched): the live view took a write only when its `updated_at` came after the one shown, compared
   as strings, and « …T10:00:05.500Z » sorts before « …T10:00:05Z » (the dot before the Z). A flight dated to the second (the seeds

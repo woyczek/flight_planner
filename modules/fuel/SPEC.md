@@ -78,11 +78,16 @@ All checked by the quote and levels benches (F80) unless said.
 - **Performance model**: `FlightPerfModel.create(modelSheet, { db, dIsa, apd })`; none when the cruise TAS or flow is missing (the
   quote then uses the sheet's constant values).
 - **Climb**: the model's climb to min(level, ceiling) — the chosen climb law when it reaches the level, else the profile climb, said —
-  else level ÷ climb rate (1,200 ft/min), its distance at the climb TAS (220 kt).
+  else level ÷ climb rate (1,200 ft/min), its distance at the climb TAS: the sheet's `climb.tasKt`; else its IAS (`climb.iasKt`)
+  converted to a TAS at the mean altitude of the climb (half the level); else 220 kt. A step up climbs at that TAS.
 - **Descent**: level ÷ descent rate (1,500 ft/min), its distance at the descent TAS: the sheet's `descent.tasKt`; else its IAS
   (`descent.iasKt`, the sheet's or the one the EUROCONTROL APD sheet fills) converted to a TAS at the mean altitude of the descent (half
-  the last level, standard atmosphere: 250 kt IAS from FL260 is 305 kt TAS); else 250 kt (SOG-0927, suite 1, 12 Dec 2026). The speed
-  changes the distance only: the time and the fuel of the descent are the rate's.
+  the last level: 250 kt IAS from FL260 is 305 kt TAS); else 250 kt (SOG-0927, suite 1, 12 Dec 2026). The speed changes the distance
+  only: the time and the fuel of the descent are the rate's.
+- **Defaults and conversion** (SOG-0927, 12 Dec 2026): the rates and speeds above when the sheet gives none are the frame's
+  `VERTICAL_DEFAULTS` (`frame/lib/vertical_path.js`), never a copy; the climb and the descent convert an IAS by ONE function, the
+  performance model's (`FlightPerfModel.tasOf`: IAS ÷ √σ, standard atmosphere, no compressibility). The frame's `tasFromIas` (with
+  compressibility, 3 % lower at FL250) is not used until the ergonomist decides: it would move the TAS, hence the fuel, of every type.
 - **Cruise**: the distance less the climb and descent distances (never negative), at the model's TAS and flow at the level (else the
   retained ones); ground speed = TAS + wind component, never under 80 kt.
 - **Phase flows**: climb = the RPM table at the climb RPM and half the level, else the sheet's climb flow, else the cruise flow;

@@ -16489,3 +16489,42 @@ def f438(c):
          'the TOD mark of the path is there, on FL260')
     c.check_errors()
 
+
+# the climbs of F439 on one invented quote (1 000 NM at FL260, 2 000 kg/h at 330 kt), without a performance model: the sheet's IAS alone, its
+# TAS beside its IAS, nothing (220 kt); a step up to FL300 at 500 NM with the IAS; then the IAS with the performance model of the sheet
+_F439_QUOTES = """() => { const M = window.FuelModel, base = { id: 'X', unit: 'kg', cruise: { tasKt: 330, fuelFlowPerHour: 2000 } }, src = { ff: 2000, tas: 330 },
+  run = (sheet, o = {}) => { const sh = M.normalizeSheet(sheet), q = M.quote({ sheet: sh, source: src, distanceNm: 1000, levelFt: 26000, ...o,
+      perf: o.perf ? M.perfModel(sh, src) : null });
+    return q ? { nm: q.climb.nm, min: q.climb.min, step: q.steps ? q.steps.nm : null } : null };
+  const ias = { ...base, climb: { iasKt: 200, rateFpm: 1500 } };
+  return { ias: run(ias), tas: run({ ...base, climb: { iasKt: 200, tasKt: 250, rateFpm: 1500 } }), none: run({ ...base, climb: { rateFpm: 1500 } }),
+    step: run(ias, { steps: [{ nm: 500, ft: 30000 }] }), perfIas: run(ias, { perf: true }), perfNone: run({ ...base, climb: { rateFpm: 1500 } }, { perf: true }),
+    model: !!M.perfModel(M.normalizeSheet(ias), src) } }"""
+
+
+@case('F439', 'A climb speed given as an IAS (the sheet\'s climb.iasKt) is converted to a TAS by the same function as the descent\'s: 70.5 NM '
+      'from the ground to FL260 at 200 kt IAS and 1 500 ft/min without a performance model; with one, the model\'s climb is unchanged', 'F',
+      tags=('fuel',), designs=('standard',), screens=False, night=False,
+      rule='SOG-0927, the climb (the relay, 12 Dec 2026): without a performance model the climb distance read climb.tasKt, left at 220 kt '
+      'when only an IAS was given; the IAS is converted at the mean altitude of the climb (half the level, standard atmosphere), the TAS of '
+      'the sheet wins, 220 kt TAS stays the default, one conversion for the climb and the descent; the time of the climb (the rate) does '
+      'not move; with a performance model the climb is the model\'s (it reads climb.iasKt itself)')
+def f439(c):
+    c.open('fuel', docs=_f435_docs(), aero_extra=_F435_AERO)
+    wait_quote(c)
+    r = c.js(_F439_QUOTES)
+    mins = 26000 / 1500
+    want = _f438_tas(200, 13000) * mins / 60                                    # 244 kt TAS: 70.5 NM
+    c.ok(r['ias'] is not None and abs(r['ias']['nm'] - want) <= .3, f'{r}',
+         f'the sheet\'s climb IAS 200 kt is a TAS of {_f438_tas(200, 13000):.0f} kt at 13 000 ft: {want:.1f} NM (red before: {220 * mins / 60:.1f}, 220 kt)')
+    c.ok(r['tas'] is not None and abs(r['tas']['nm'] - 250 * mins / 60) <= .1, f'{r}', f'the sheet\'s TAS (250 kt) wins over its IAS: {250 * mins / 60:.1f} NM')
+    c.ok(r['none'] is not None and abs(r['none']['nm'] - 220 * mins / 60) <= .1, f'{r}', f'without a climb speed, 220 kt TAS: {220 * mins / 60:.1f} NM')
+    c.ok(all(r[k] is not None and abs(r[k]['min'] - mins) <= .01 for k in ('ias', 'tas', 'none')), f'{r}',
+         f'the time of the climb is the rate\'s, whatever the speed: {mins:.2f} min')
+    st = _f438_tas(200, 13000) * (4000 / 1500) / 60
+    c.ok(r['step'] is not None and r['step']['step'] is not None and abs(r['step']['step'] - st) <= .1, f'{r}',
+         f'a step up (FL260 → FL300) climbs at the same TAS: {st:.1f} NM')
+    c.ok(r['model'] and r['perfIas'] is not None and r['perfNone'] is not None, f'{r}', 'the sheet gives a performance model')
+    c.ok(r['model'] and abs(r['perfIas']['nm'] - r['perfNone']['nm']) > 0, f'{r}',
+         'with a performance model the climb is the model\'s, which reads the IAS itself (it differs from the one without IAS)')
+
