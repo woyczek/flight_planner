@@ -192,14 +192,8 @@ def parse_milestones(roadmap):
 
 def read_priorities(org):
     """<org>/PRIORITES.json → {id: {milestone?, rank?}}, bounded and filtered (an untrusted file like the screen reads it)."""
-    p = os.path.join(org, 'PRIORITES.json')
-    if not os.path.isfile(p):
-        return {}
-    try:
-        d = json.loads(read(p))
-    except (OSError, ValueError, RecursionError, MemoryError):
-        return {}
-    if not isinstance(d, dict):
+    d, why = safe_json.read(os.path.join(org, 'PRIORITES.json'), 1024 * 1024)   # the size the launcher's writer allows (tools/regen/roadmap.py FILE_MAX)
+    if why or not isinstance(d, dict):
         return {}
     out = {}
     for fid, v in list((d.get('items') or {}).items())[:500]:
@@ -392,14 +386,8 @@ def plan_block(org, i18n):
     """(block, missing) — the `plan` block of roadmap.json from <org>/CAPACITES.json, or (None, []) when the file is absent, too big or unreadable.
     The file is untrusted: an id not of the form function.n, a plan out of the closed list, a text that is not a string are dropped; 500 capacities at most.
     `missing` lists the texts without their three translations (a capacity phrase: cap:<fr>, a question: q:<fr>)."""
-    p = os.path.join(org, 'CAPACITES.json')
-    try:
-        if os.path.getsize(p) > PLAN_FILE_MAX:
-            return None, []
-        src = json.loads(read(p))
-    except (OSError, ValueError, RecursionError, MemoryError):
-        return None, []
-    if not isinstance(src, dict):
+    src, why = safe_json.read(os.path.join(org, 'CAPACITES.json'), PLAN_FILE_MAX)
+    if why or not isinstance(src, dict):
         return None, []
     missing = []
 

@@ -18,10 +18,14 @@ une entrée hors des règles ci-dessus, sans rien écrire ; `get` lit un fichier
 import json
 import os
 import re
+import sys
 import time
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
+import safe_json  # noqa: E402  (la garde des fichiers non fiables est écrite une fois : K469)
 SCHEMA = 'sog-priorities/1'
 FILE = 'PRIORITES.json'
 ID = re.compile(r'SOG-\d{4}')
@@ -81,13 +85,8 @@ def check(a):
 
 def milestones(root):
     """Les identifiants de jalons de frame/help/roadmap.json (l'ensemble, vide si le fichier manque ou est illisible)."""
-    try:
-        p = os.path.join(root, 'frame', 'help', 'roadmap.json')
-        if os.path.getsize(p) > 8 * FILE_MAX:
-            return set()
-        with open(p, encoding='utf-8') as f:
-            d = json.load(f)
-    except (OSError, ValueError, RecursionError, MemoryError):
+    d, why = safe_json.read(os.path.join(root, 'frame', 'help', 'roadmap.json'), 8 * FILE_MAX)
+    if why:
         return set()
     return {m['id'] for m in (d.get('milestones') or []) if isinstance(m, dict) and isinstance(m.get('id'), str)} if isinstance(d, dict) else set()
 
@@ -149,15 +148,8 @@ def comment_of(v):
 
 def capacities(root):
     """ids de organisation/CAPACITES.json — l'ensemble fermé des identifiants de capacité (forme `fonction.n`, 500 au plus, une capacité retirée ne compte pas). None si le fichier manque, est trop gros ou illisible : tout est alors refusé. Un fichier qu'un seul auteur écrit, lu quand même comme non fiable."""
-    try:
-        p = os.path.join(root, 'organisation', 'CAPACITES.json')
-        if os.path.getsize(p) > CAP_FILE_MAX:
-            return None
-        with open(p, encoding='utf-8') as f:
-            d = json.load(f)
-    except (OSError, ValueError, RecursionError, MemoryError):
-        return None
-    if not isinstance(d, dict):
+    d, why = safe_json.read(os.path.join(root, 'organisation', 'CAPACITES.json'), CAP_FILE_MAX)
+    if why or not isinstance(d, dict):
         return None
     ids = set()
     for fn in d.get('fonctions') if isinstance(d.get('fonctions'), list) else []:
@@ -192,14 +184,10 @@ def clean_caps(m, ids):
 def read_file(path, stones, ids=None):
     """(items, dropped, exists, updated, caps, readable) du fichier de priorités ; rien d'un fichier absent, trop gros, illisible ou d'un autre schéma (`readable` faux : une écriture le refuse, elle ne
     repart pas de zéro sur un fichier existant qu'on n'a pas pu lire). `ids` : la liste fermée des capacités (None : seule la forme compte)."""
-    try:
-        if os.path.getsize(path) > FILE_MAX:
-            return {}, 0, True, '', {}, False
-        with open(path, encoding='utf-8') as f:
-            d = json.load(f)
-    except FileNotFoundError:
+    d, why = safe_json.read(path, FILE_MAX)
+    if why == 'missing' and not os.path.lexists(path):
         return {}, 0, False, '', {}, True
-    except (OSError, ValueError, RecursionError, MemoryError):
+    if why:   # trop gros, illisible, ou autre chose qu'un fichier : il existe, on ne l'a pas lu
         return {}, 0, True, '', {}, False
     if not isinstance(d, dict) or d.get('schema') != SCHEMA:
         return {}, 0, True, '', {}, False
