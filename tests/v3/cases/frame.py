@@ -8278,7 +8278,7 @@ def a158(c):
     c.eq(c.count('.f-note[data-kind=err]'), 0, 'no floating error note: the card is the message', what='no note')
     # the launcher is back: the screen loads by itself (within 5 s), nobody clicks
     st['down'] = False
-    c.until("!!document.querySelector('[data-kanban]') && !document.querySelector('[data-loadfail]')", timeout=12000, what='the roadmap loaded by itself')
+    c.until("!!document.querySelector('.f-pl') && !document.querySelector('[data-loadfail]')", timeout=12000, what='the roadmap loaded by itself')
     # a module that cannot be loaded says the same
     st2 = {'down': True}
     c.context.route(re.compile(r'/modules/missions/module\.js'), lambda r: r.abort() if st2['down'] else r.continue_())
@@ -8955,7 +8955,7 @@ def a190(c):
         c.eq(norm(c.text('[data-summary]')), norm(_rc_summary(lang, 9, 2, 1, 1, 1)), 'the summary counts it with the passed ones and marks it apart', what='summary')
         c.js("document.querySelector('[data-section=seen]').open = true")
         c.eq(norm(T('reserve')) in norm(c.text(f'[data-section=seen] [data-id="{first}"] [data-verdict]')), True, 'in « Déjà vus » it says « Accepté avec réserves » (after the application and the time of the verdict, SOG-0355) and its comment', what='seen')
-        c.eq(norm(c.js("document.querySelector('.f-docbar ~ p.f-muted').textContent")), norm(T('intro')), 'the lead sentence is the text of the page', what='intro')
+        c.eq(norm(c.js("document.querySelector('.f-docbar ~ p.f-muted:not([data-plan])').textContent")), norm(T('intro')), 'the lead sentence is the text of the page', what='intro')
         c.ok(norm(T('reserveBtn')) in norm(T('intro')), T('intro')[:80], 'the lead sentence names the three gestures, « Accepter avec réserves » among them')
         c.shot(f'A190_{c.width}_{lang}_delivered.png')
         c.wait(2500)
@@ -11597,6 +11597,8 @@ def _rc_busy_launcher(c, root, hold_ms=800):
                 if st['hold'] or time.time() < st['until']:
                     st['busy'] += 1
                     code, body = 409, {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running'}
+                elif key[0] != 'recette' and key in RJ.REGISTRY:   # only the Recette's two verbs are real here: a job of another page (Fuel, mounted behind it, reads the NAT routes: base/update) is told « another job runs » (409, silent for it), never run
+                    code, body = 409, {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running'}
                 elif key not in RJ.REGISTRY:
                     code, body = 400, {'ok': False, 'status': 400, 'message': f'unknown operation {key[0]}/{key[1]}'}
                 else:
@@ -11753,7 +11755,8 @@ def a292(c):
         c.wait(3000)
         order = c.js("[...document.querySelectorAll('[data-section=today] li[data-id]')].map(l => l.dataset.id)")
         c.eq(order[:2], ['SOG-0474', 'SOG-0475'], 'SOG-0474 then SOG-0475, side by side', what='order')
-        c.page.locator('[data-ok="SOG-0474"]').scroll_into_view_if_needed()
+        c.js("() => document.querySelector('[data-ok=\"SOG-0474\"]').scrollIntoView({ block: 'center' })")   # the middle of the window: a button in the window can still be under the bar of the tabs (the plan line above it moved it down)
+        c.wait(300)
         box = c.page.locator('[data-ok="SOG-0474"]').bounding_box()
         x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
         # a double click as a hand makes it: the first click, the list redraws, the second click of the same burst 200 ms later at the same place
@@ -16658,7 +16661,7 @@ def a489(c):
         c.open('recette', docs=LEVEL3)
         c.until("!!document.querySelector('[data-section=today] li[data-id]')", timeout=15000, what='the tests')
         first = c.js("document.querySelector('[data-section=today] li[data-id]').dataset.id")
-        intro = norm(c.js("document.querySelector('.f-docbar ~ p.f-muted').textContent"))
+        intro = norm(c.js("document.querySelector('.f-docbar ~ p.f-muted:not([data-plan])').textContent"))
         c.ok(intro.endswith(norm(SENT)) and norm(SEC) in norm(SENT), intro[-160:], 'the lead paragraph ends with the sentence that names the « × » and where a dropped test is restored (a symbol without a word, and no tooltip on a phone)')
         card = f'[data-id="{first}"]'
         c.eq(c.js(f"[...document.querySelectorAll('{card} .f-row button')].map(b => Object.keys(b.dataset)[0])"), ['ok', 'reserve', 'ko'], 'the three verdicts stay alone on their row', what='row')
@@ -16899,7 +16902,7 @@ def a499(c):
     c.wait(6500)
     c.ok(st['n'] > n0, [n0, st['n']], 'the card looked for the launcher again (a status request after it was drawn)')
     st['up'] = True
-    c.until("!document.querySelector('[data-loadfail]') && !!document.querySelector('[data-kanban]')", timeout=20000, what='the launcher answers: the screen loads by itself')
+    c.until("!document.querySelector('[data-loadfail]') && !!document.querySelector('.f-pl')", timeout=20000, what='the launcher answers: the screen loads by itself')
     c.errors[:] = [e for e in c.errors if 'roadmap.js' not in e and 'dynamically imported module' not in e]   # the file cut on purpose and the import it fails (the browser logs both); run_one checks the rest
 
 
