@@ -50,6 +50,12 @@
     welcome: ['Première fois ? Commencez par un tutoriel court :', 'First time here? Start with a short tutorial:',
       'Zum ersten Mal hier? Beginnen Sie mit einem kurzen Tutorial:', '¿Primera vez? Empiece con un tutorial corto:'
     ],
+    // SOG-0924 : la densité proposée une fois, au-dessus de 760 px seulement (la ligne se cache dessous : frame/design/primitives.css)
+    welcomeDensity: ['Espacement', 'Spacing', 'Abstand', 'Espaciado'],
+    welcomeDensities: {
+      comfort: ['Confortable', 'Comfortable', 'Komfortabel', 'Cómodo'],
+      compact: ['Compact', 'Compact', 'Kompakt', 'Compacto']
+    },
     welcomeLater: ['Tous deux restent dans l’aide (?), en tête du manuel.', 'Both stay in the help (?), at the top of the manual.',
       'Beide bleiben in der Hilfe (?), am Anfang des Handbuchs.', 'Ambos quedan en la ayuda (?), al principio del manual.'
     ],
@@ -354,6 +360,12 @@
       updated_at: new Date().toISOString()
     }).catch(() => {});
   }
+  /** La ligne « Espacement : Confortable · Compact » de la carte d'accueil (SOG-0924) : deux boutons radio, le choix est appliqué et gardé aussitôt par le cadre (c.saveDesign) ; vide sans lui. */
+  const densityRow = c => {
+    if (typeof c.saveDesign !== 'function') return '';
+    const cur = c.design?.()?.density === 'compact' ? 'compact' : 'comfort';
+    return `<div data-density-row><span>${esc(c.t(T.welcomeDensity))} :</span><div class="f-pills" role="radiogroup" aria-label="${esc(c.t(T.welcomeDensity))}">${['comfort', 'compact'].map(k => `<label class="f-pill"><input type="radio" name="welcomeDensity" data-density-pick="${k}" ${cur === k ? 'checked' : ''}><span>${esc(c.t(T.welcomeDensities[k]))}</span></label>`).join('')}</div></div>`;
+  };
   /** Carte d'accueil de la première ouverture : les tutoriels ; null une fois vue (posée une fois, fermée, ou un tutoriel ouvert). */
   async function welcome(c) {
     const s = (await c.own.get('device/help.json').catch(() => null)) || {};
@@ -363,11 +375,15 @@
     const d = document.createElement('div');
     d.className = 'f-card f-welcome';
     d.dataset.welcome = '';
-    d.innerHTML = `<div class="f-row"><b>${esc(c.t(T.welcome))}</b><button type="button" data-x aria-label="${esc(c.t(T.close))}">✕</button></div><ul>${list}</ul><p class="f-muted">${esc(c.t(T.welcomeLater))}</p><p><a href="#settings?join=1" data-import>${esc(c.t(T.welcomeImport))}</a></p>`;
+    d.innerHTML = `<div class="f-row"><b>${esc(c.t(T.welcome))}</b><button type="button" data-x aria-label="${esc(c.t(T.close))}">✕</button></div><ul>${list}</ul><p class="f-muted">${esc(c.t(T.welcomeLater))}</p>${densityRow(c)}<p><a href="#settings?join=1" data-import>${esc(c.t(T.welcomeImport))}</a></p>`;
     d.querySelector('[data-x]').onclick = () => {
       d.remove();
       welcomed(c);
     };
+    d.querySelectorAll('[data-density-pick]').forEach(i => i.addEventListener('change', () => c.saveDesign({
+      ...(c.design?.() || {}),
+      density: i.dataset.densityPick
+    })));
     // importer une configuration vaut ouverture : la carte ne revient plus
     d.querySelector('[data-import]').onclick = () => welcomed(c);
     return d;

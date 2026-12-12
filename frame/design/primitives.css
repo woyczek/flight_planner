@@ -121,7 +121,7 @@ input[type="radio"] {
   border: var(--sog-card-border, 1px solid var(--sog-border));
   box-shadow: var(--sog-card-shadow, none);
   border-radius: var(--sog-radius);
-  padding: 12px 14px;
+  padding: var(--sog-pad-y) var(--sog-pad-x);
   margin-bottom: var(--sog-gap)
 }
 .f-card.f-accent {
@@ -800,7 +800,7 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]):has(> .f-sortbtn) {
   top: 50%;
   width: calc(100% + 6px);
   min-width: 32px;
-  height: 44px;
+  height: var(--sog-touch, 44px);
   transform: translate(-50%, -50%)
 }
 .f-sheet .f-sheet-head.f-sheet-head-bare .f-sheet-close {
@@ -905,8 +905,8 @@ html.f-land .f-sheet[data-sheet="expanded"] .f-sheet-head .f-sheet-grip::after {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--sog-touch, 44px);
+  height: var(--sog-touch, 44px);
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -1068,4 +1068,16 @@ html.f-land .f-ov-col {
 /* le résumé d'un groupe replié : dit seulement quand le pli est fermé */
 details[open]>summary [data-summary] {
   display: none
+}
+/* la ligne « Affichage : Confortable · Compact » (Réglages, carte d'accueil) : sous 761 px la densité est sans effet, la ligne n'est pas dessinée */
+.f-welcome [data-density-row] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sog-gap)
+}
+@media (max-width: 760px) {
+  [data-density-row] {
+    display: none
+  }
 }

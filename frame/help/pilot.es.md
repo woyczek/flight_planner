@@ -808,6 +808,8 @@ la línea «Menú:» indica qué herramientas muestra; una herramienta oculta si
 ordenador no se aplica en un teléfono: la tarjeta dice cuál se muestra en su lugar, y su miniatura está marcada; tocar
 una miniatura sustituye esa elección.
 
+**El espaciado.** «Espaciado» fija la densidad: Cómodo (el objetivo del dedo, 44 px) o Compacto (28 px, más líneas en pantalla; el texto conserva su tamaño). Es una elección del dispositivo, nunca una detección: se aplica en el acto, solo en una pantalla de 760 px de ancho o más; por debajo, la línea no se dibuja y nada cambia. La tarjeta de bienvenida lo ofrece una vez, tras su nota.
+
 **Los usos.** La frase al principio de «Usos» indica cómo se intercambian los datos. Sin casilla marcada, está «Solo en
 este dispositivo»: nada sale a otro lugar. Marque «Solo, en varios dispositivos» o «Varios usuarios (repositorio git de
 datos)» para intercambiar. En un puesto servido por el lanzador, la aplicación ya lee y escribe la carpeta `data/`

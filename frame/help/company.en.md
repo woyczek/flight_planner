@@ -161,6 +161,8 @@ system), Day or Night. One tap applies it at once, on this device only. A design
 apply on a phone: the card says which one is shown instead, and its thumbnail is marked; touching a thumbnail replaces
 that choice.
 
+**The spacing.** “Spacing” sets the density: Comfortable (the finger target, 44 px) or Compact (28 px, more lines on screen; the text keeps its size). It is a choice of the device, never a detection: it applies at once, only on a screen 760 px wide or more; below that the line is not drawn and nothing changes. The welcome card offers it once, after its note.
+
 **The usages.** The sentence at the top of “Usages” says how data are exchanged. With no box ticked you are “Alone on
 this device”: nothing goes elsewhere. Tick “Alone, on several devices” or “Several users (git data repository)” to
 exchange. On a workstation served by the launcher, the app already reads and writes the launcher's `data/` folder, even

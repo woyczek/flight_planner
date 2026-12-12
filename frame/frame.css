@@ -1506,7 +1506,7 @@ p.f-back {
 }
 .f-rc-sec>summary {
   cursor: pointer;
-  min-height: 44px;
+  min-height: var(--sog-touch, 44px);
   display: flex;
   align-items: center
 }
@@ -1602,7 +1602,7 @@ p.f-back {
 }
 .f-rc-covered>summary {
   cursor: pointer;
-  min-height: 44px;
+  min-height: var(--sog-touch, 44px);
   display: flex;
   align-items: center
 }
@@ -1635,7 +1635,7 @@ p.f-back {
 }
 .f-rc-item textarea {
   width: 100%;
-  min-height: 44px;
+  min-height: var(--sog-touch, 44px);
   font: inherit
 }
 @container (max-width: 760px) {
@@ -2453,8 +2453,8 @@ html.f-land.f-fixed.f-full .f-view:not(.f-split):not(.f-over) {
 button.f-sg-big {
   display: inline-grid;
   place-items: center;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--sog-touch, 44px);
+  min-height: var(--sog-touch, 44px);
   padding: 2px
 }
 .f-modal.f-picture {
@@ -2475,8 +2475,8 @@ button.f-sg-big {
 }
 .f-picture button.f-sg-x {
   align-self: flex-end;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--sog-touch, 44px);
+  min-height: var(--sog-touch, 44px);
   padding: 0;
   font-size: 1.5rem;
   line-height: 1
@@ -2493,8 +2493,8 @@ button.f-sg-big {
 }
 @media (pointer: coarse) {
   .f-sg-shotrm {
-    min-width: 44px;
-    min-height: 44px
+    min-width: var(--sog-touch, 44px);
+    min-height: var(--sog-touch, 44px)
   }
   /* SOG-0856 : la phrase du collage (Ctrl+V) n'est montrée qu'au clavier ; au tactile, « Choisir » seul */
   [data-shotspaste] {
@@ -2810,7 +2810,7 @@ li[data-off]>.f-sg-row .f-sg-t {
 .f-limit a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--sog-touch, 44px);
   padding: 0 8px;
   color: inherit;
   font-weight: 600;
@@ -2871,11 +2871,11 @@ html.f-limited .f-view {
 }
 @media (pointer: coarse) {
   .f-rc-drop {
-    width: 44px;
-    height: 44px
+    width: var(--sog-touch, 44px);
+    height: var(--sog-touch, 44px)
   }
   .f-rc-drop+p {
-    padding-right: 44px
+    padding-right: var(--sog-touch, 44px)
   }
 }
 .f-rc-line {

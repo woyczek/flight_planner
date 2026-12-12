@@ -11,6 +11,7 @@ try {
     h = document.documentElement;
   if (/^(standard|cabinet|field|metro|swiss|cupertino|material|aqua)$/.test(d.design)) h.dataset.design = d.design;
   if (/^(day|night)$/.test(d.tone)) h.dataset.tone = d.tone
+  if (d.density === 'compact') h.dataset.density = 'compact' // SOG-0924 : sous 760 px les jetons n'y changent rien (tokens.css)
 } catch (e) {}
 // paysage sur un téléphone (même règle que landNow() de frame/app.js, qui la tient ensuite à jour) : la mise en page du rail et de la
 // colonne est juste dès le premier affichage ; jamais avec une souris (une fenêtre d'ordinateur garde le rail à libellés)
