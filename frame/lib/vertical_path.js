@@ -7,6 +7,11 @@
 //   verticalPath(path, q) → [{ nm, ft }] : le seul chemin (profile.path), comme avant ; le vol sans profile.path : flightVertical (flight_path.js).
 //   stepLevels(points, distanceNm) → [{ nm, ft }] | null : les paliers du devis, d'après l'alt_ft des points de la route.
 //   verticalAt(path, nm) → ft | null : l'interpolation du chemin.
+//   VERTICAL_DEFAULTS : { climb: { rateFpm, tasKt }, descent: { rateFpm, tasKt } } : les valeurs du modèle quand la fiche n'en donne pas (1 200 ft/min à 220 kt
+//     en montée, 1 500 ft/min à 250 kt en descente) : UN seul exemplaire pour Carburant et Atmosphère.
+//   isaAt(ft) → { tK, pHpa, sigma, aKt } : l'atmosphère standard (troposphère puis isotherme à 36 089 ft).
+//   tasFromIas(iasKt, altFt) → kt | null : la vitesse vraie d'un Badin (vitesse conventionnelle) à une altitude-pression, atmosphère standard, avec la
+//     compressibilité (250 kt au FL250 : 363 kt, Mach 0,60) ; la même à 0 ft.
 import {
   rhumbNm
 } from './geo.js';
@@ -99,7 +104,7 @@ function limitsOf(p) {
  *  montée tient le chemin à plat jusqu'à elle, la montée reprenant à la pente du modèle ensuite. Une fois passé le sommet de
  *  montée, dès que la descente est commencée le chemin ne remonte plus : une contrainte plus haute que le chemin (le plancher d'une
  *  procédure, la remise de gaz d'une approche) ne le relève pas. Le départ et l'arrivée sont à l'altitude du seuil de piste choisie
- *  quand elle est connue, sinon à 0 ft. nm arrondi au dixième, ft à la dizaine ; nm strictement croissant ; path [] sans devis chiffré ni
+ *  quand elle est connue, sinon à 0 ft. nm arrondi au dixième, ft à la dizaine, SAUF le départ et l'arrivée qui sortent au pied (le sol d'un terrain à 84 ft reste 84 ft, jamais 80) ; nm strictement croissant ; path [] sans devis chiffré ni
  *  chemin de deux points. `marks` [{ kind: 'toc' | 'step' | 'tod', nm, ft, to?, endNm? }] : le sommet de montée, chaque changement de niveau (nm : où il
  *  commence, ft : le niveau quitté, to : le niveau atteint, endNm : où il l'est) et le sommet de descente, tels que le devis les compte.
  *  opts : distanceNm (la distance du devis, à laquelle les points sont ramenés), depFt et arrFt (l'altitude des terrains, 0 ft sans eux). */
@@ -249,7 +254,8 @@ export function verticalPlan(points, q, opts = {}) {
   return {
     path: nodes.map((x, i) => ({
       nm: x.key,
-      ft: Math.round(v[i] / 10) * 10
+      ft: i === 0 || i === n - 1 ? Math.round(v[i]) : Math.round(v[i] / 10) *
+        10 // le sol des deux bouts exact (SOG-0927) : l'intérieur à la dizaine
     })),
     // les repères sont ceux de la BASE du devis (pas relus sur la polyligne que les contraintes ont pu tordre) : TOC et TOD sont ceux
     // du devis de Carburant (q.climb.nm depuis le départ, q.descent.nm avant l'arrivée : la descente que le carburant compte)
@@ -271,3 +277,48 @@ export function verticalPlan(points, q, opts = {}) {
 
 /** Chemin vertical prévu [{ nm, ft }] le long de flownPath (profile.path) : verticalPlan sans ses repères. */
 export const verticalPath = (path, q) => verticalPlan(path, q).path;
+
+/** Les valeurs du modèle quand la fiche de l'aéronef n'en donne pas (SOG-0927) : ce que Carburant (model.js) et Atmosphère (atmo.js, flight.js)
+ *  recopiaient chacun ; la montée, la descente : taux (ft/min) et vitesse vraie (kt). */
+export const VERTICAL_DEFAULTS = Object.freeze({
+  climb: Object.freeze({
+    rateFpm: 1200,
+    tasKt: 220
+  }),
+  descent: Object.freeze({
+    rateFpm: 1500,
+    tasKt: 250
+  })
+});
+
+const ISA_T0 = 288.15, // K, au niveau de la mer
+  ISA_P0 = 1013.25, // hPa
+  ISA_A0 = 661.4786, // kt, vitesse du son au niveau de la mer
+  ISA_TROPO = 36089.24; // ft, la tropopause
+
+/** L'atmosphère standard à une altitude-pression (ft) : { tK, pHpa, sigma (le rapport de densité), aKt (la vitesse du son, kt) } ; null si l'altitude
+ *  n'est pas un nombre. Jusqu'à 36 089 ft : −1,9812 K par 1 000 ft ; au-delà : isotherme à 216,65 K. */
+export function isaAt(ft) {
+  const h = +ft;
+  if (ft == null || ft === '' || !Number.isFinite(h)) return null;
+  const tK = h <= ISA_TROPO ? ISA_T0 - 0.0019812 * h : 216.65,
+    pHpa = h <= ISA_TROPO ? ISA_P0 * (tK / ISA_T0) ** 5.255876 : 226.3206 * Math.exp(-(h - ISA_TROPO) / 20805.7);
+  return {
+    tK,
+    pHpa,
+    sigma: pHpa / ISA_P0 / (tK / ISA_T0),
+    aKt: ISA_A0 * Math.sqrt(tK / ISA_T0)
+  };
+}
+
+/** La vitesse vraie (kt) d'un Badin (vitesse conventionnelle, kt) à une altitude-pression (ft), atmosphère standard : la pression d'impact de la
+ *  vitesse conventionnelle, le Mach qu'elle donne à cette pression, puis la vitesse du son à cette température ; null si l'une des deux valeurs
+ *  n'est pas un nombre (ou si le Badin est négatif). Au niveau de la mer, atmosphère standard, elle rend le Badin. */
+export function tasFromIas(iasKt, altFt) {
+  const v = +iasKt,
+    a = isaAt(altFt);
+  if (iasKt == null || iasKt === '' || !Number.isFinite(v) || v < 0 || !a) return null;
+  const qc = ISA_P0 * ((1 + 0.2 * (v / ISA_A0) ** 2) ** 3.5 - 1),
+    mach = Math.sqrt(5 * ((qc / a.pHpa + 1) ** (2 / 7) - 1));
+  return mach * a.aKt;
+}

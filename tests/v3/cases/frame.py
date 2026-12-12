@@ -18704,3 +18704,30 @@ def a582(c):
          'a name outside the test family (« sog-frame-v1-evil », « sog-frame-test-vx ») is ignored: the service worker keeps the application\'s cache', what='ignored names')
     c.js("() => localStorage.removeItem('sogFrame:tokenExpiry')")
     c.check_errors()
+
+
+@case('A586', 'The vertical path keeps the ground of its two ends exact and the model has one set of defaults (SOG-0927): an airfield at 84 ft leaves 84 ft, not 80, an arrival at 1 234 ft leaves 1 234 ft, the inside stays at the ten; VERTICAL_DEFAULTS (1 200 ft/min at 220 kt up, 1 500 ft/min at 250 kt down) and the standard-atmosphere conversion of an indicated speed to a true speed are exported once',
+      'A', tags=('frame', 'fuel'), designs=('standard',), screens=False, phone=True, night=False, langs4=False,
+      rule='SOG-0927 (the relay, after Features: D124, the wind arrow of the departure was missing; verticalPlan rounded every altitude to ten, the departure included: an airfield at 84 ft became 80 ft, under the ground of the cut): depFt and arrFt come out exact, only the inside is rounded; the defaults and the conversion that Fuel and Atmosphere copied live once in frame/lib/vertical_path.js')
+def a586(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    r = c.js("""async () => {
+      const VP = await import('/frame/lib/vertical_path.js').catch(() => null);
+      const pts = [{ lat: 47, lon: -1 }, { lat: 46, lon: 1.5 }, { lat: 44, lon: 4 }], q = { levelFt: 27000, climb: { nm: 62 }, descent: { nm: 78 } };
+      const a = VP?.verticalPlan(pts, q, { distanceNm: 279.7507, depFt: 84, arrFt: 1234 }).path || [], b = VP?.verticalPlan(pts, q, { distanceNm: 279.7507 }).path || [];
+      const d = VP?.VERTICAL_DEFAULTS, t = (i, h) => VP?.tasFromIas?.(i, h), isa = VP?.isaAt;
+      return { ends: [a[0]?.ft, a.at(-1)?.ft], inside: a.slice(1, -1).map(x => x.ft % 10), ground0: [b[0]?.ft, b.at(-1)?.ft],
+        defaults: d ? [d.climb.rateFpm, d.climb.tasKt, d.descent.rateFpm, d.descent.tasKt, Object.isFrozen(d), Object.isFrozen(d.climb)] : null,
+        sea: isa ? [isa(0).tK, isa(0).pHpa, isa(0).sigma, Math.round(isa(40000).tK * 100) / 100] : null,
+        tas: VP ? [t(250, 0), t(250, 25000), t(250, 36089), t(100, 5000)] : null, bad: VP ? [t('x', 0), t(250, 'x'), t(-5, 0), t(null, 0), t(250, null)] : null }
+    }""")
+    c.eq(r['ends'], [84, 1234], 'the ground of the two ends comes out exact: an airfield at 84 ft is 84 ft (it was 80, under the ground of the cut), the arrival at 1 234 ft is 1 234 ft (it was 1 230)')
+    c.ok(r['inside'] and all(x == 0 for x in r['inside']), r['inside'], 'the inside of the path stays at the ten')
+    c.eq(r['ground0'], [0, 0], 'without a ground the two ends are 0 ft')
+    c.eq(r['defaults'], [1200, 220, 1500, 250, True, True], 'VERTICAL_DEFAULTS: 1 200 ft/min at 220 kt up, 1 500 ft/min at 250 kt down, frozen')
+    c.eq(r['sea'], [288.15, 1013.25, 1, 216.65], 'isaAt: 288.15 K, 1 013.25 hPa and a density ratio of 1 at the sea level, 216.65 K above the tropopause')
+    t = r['tas'] or []
+    c.ok(len(t) == 4 and abs(t[0] - 250) < 0.01 and abs(t[1] - 363.4) < 0.5 and abs(t[2] - 435) < 0.7 and abs(t[3] - 107.7) < 0.2, t,
+         'tasFromIas: the indicated speed at the sea level, 250 kt at FL250 is 363 kt (Mach 0.60), at 36 089 ft 435 kt (Mach 0.76), 100 kt at 5 000 ft 107.7 kt')
+    c.eq(r['bad'], [None] * 5, 'a value that is not a number (or a negative indicated speed) gives null, never NaN')
+    c.check_errors()
