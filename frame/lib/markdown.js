@@ -1,4 +1,4 @@
-// V3 frame/lib (propriétaire : help) — rendu Markdown de l'aide, recopié de la V2 (apps/aide/markdown.js) le 23/10/2026 ;
+// V3 frame/lib (propriétaire : help) — rendu Markdown de l'aide, recopié de la V2 le 23/10/2026 ; depuis le 12/12 (SOG-0927) la page d'aide V2 (apps/aide/aide.html) lit CE fichier : il n'y a plus de seconde copie ;
 // écart du 25/10 : un titre peut porter son ancre explicite (<a id="x"></a> dans son texte). L'écran d'aide du cadre
 // (frame/help/help.js) le charge avec le cadre, gardé hors ligne par frame/sw.js.
 (() => {

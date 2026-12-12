@@ -12315,6 +12315,33 @@ def a590(c):
 
 
 
+@case('A591', "The V2 help page (apps/aide/aide.html) renders a document with the frame's Markdown, not a copy of its own (SOG-0927, found while counting the duplicates of the help): a text read there never loads an image from another site and never carries a link out of https, an anchor or a relative path — the same rules as the help of the frame (A370, A590), proved on the page itself with a document the test serves", 'A',
+      tags=('launcher',), screens=False, night=False, designs=('standard',),
+      rule='SOG-0927 (one renderer, not two) + SOG-0574 / A590: apps/aide/markdown.js was a copy of V2 without the guards (an image of another site was a request from the pilot\'s page); the page now loads frame/lib/markdown.js, the same API (DocMarkdown.render); the other rules of the page (aide.js link(), image()) are the caller\'s and stay')
+def a591(c):
+    asked = []
+    c.page.on('request', lambda r: asked.append(r.url) if re.match(r'^https?://(?!127\.0\.0\.1|localhost)', r.url) else None)
+    md = ('# Test\n\nImage : ![Logo](https://evil.invalid/x.png) et ![Locale](images/ok.png)\n\n'
+          '[https](https://example.org/p) [js](javascript:alert1) [data](data:text/html,x) [rel](docs/a.md) [http](http://example.org/h)\n\n'
+          'Chevrons : <https://example.org/c> <http://example.org/d>\n')
+    c.page.route(re.compile(r'/docs/INSTALL\.md'), lambda r: r.fulfill(status=200, content_type='text/markdown; charset=utf-8', body=md))
+    c.page.route(re.compile(r'^https://evil\.invalid/'), lambda r: r.fulfill(status=200, content_type='image/png', body=b''))
+    c.page.goto(c.base + '/apps/aide/aide.html?doc=INSTALL.md', wait_until='load')
+    c.until("() => !!document.querySelector('article.doc-body h1')", timeout=15000, what='the document is drawn by the V2 page')
+    r = c.js("""() => { const a = document.querySelector('article.doc-body');
+      return { imgs: [...a.querySelectorAll('img')].map(i => i.getAttribute('src') || ''), noimg: a.querySelectorAll('[data-noimg]').length,
+               hrefs: [...a.querySelectorAll('a[href]')].map(x => x.getAttribute('href')).filter(h => !h.startsWith('#')), nolink: a.querySelectorAll('[data-nolink]').length,
+               renderer: typeof window.DocMarkdown?.render } }""")
+    c.eq(r['renderer'], 'function', 'the page has its renderer (DocMarkdown.render)', what='renderer')
+    c.ok(len(r['imgs']) == 1 and 'evil.invalid' not in r['imgs'][0] and r['imgs'][0].endswith('images/ok.png') and r['noimg'] == 1, str(r), 'the image of another site is TEXT, the relative one stays an image')
+    c.ok(not any(re.match(r'(?i)(javascript|data|http):', h) for h in r['hrefs']) and r['nolink'] >= 1, str(r), 'javascript: and data: are sent to « # » by the page, http: is text: none is a link')
+    c.ok(any(h.startswith('https://example.org/') for h in r['hrefs']) and r['hrefs'].count('https://example.org/p') == 1, str(r), 'an https link stays a link')
+    c.wait(300)
+    c.eq([u for u in asked if 'evil.invalid' in u], [], 'the page asked no image of another site', what='requests outside')
+    c.errors[:] = [e for e in c.errors if not e.startswith('missing file 404')]
+
+
+
 
 @case('A371', "The lines of the status block at the head of Settings never send the user to the screen they are shown on (SOG-0578, lot 1 of the frame texts, the ergonomist, 23 Nov 2026): « Touchez pour régler l'accès » (not « …dans les Réglages »), in the four languages", 'A',
       designs=('standard',), screens=True, night=False, langs4=True,
