@@ -487,18 +487,18 @@ const AT_STYLE = `[data-module="missions"] .ms-at{display:flex;flex-direction:co
 [data-module="missions"] .ms-itin-out{margin:0;padding:10px 8px 4px;background:color-mix(in srgb,var(--sog-fg,#222) 6%,var(--sog-surface,#fff));font-weight:700}
 [data-module="missions"] .ms-itin-add{display:block;margin:0;padding:6px 8px;border-bottom:1px solid var(--sog-line,#ddd)}
 [data-module="missions"] .ms-itin-mv{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:6px 8px 0;background:color-mix(in srgb,var(--sog-accent,#1a73e8) 10%,var(--sog-surface,#fff));border-left:3px solid var(--sog-accent,#1a73e8);margin:0} /* la bande et la fiche : UN bloc, une seule barre */
-[data-module="missions"] .ms-itin-mv>button{min-height:44px}
+[data-module="missions"] .ms-itin-mv>button{min-height:var(--sog-touch, 44px)}
 [data-module="missions"] .ms-itin-list>.ms-plrow[data-reorder-row]{display:flex;align-items:stretch} /* lot 7b : la poignée du glisser, puis la ligne */
 [data-module="missions"] .ms-itin-list>.ms-plrow[data-reorder-row]>.ms-plpick{flex:1 1 0;width:auto;min-width:0}
 [data-module="missions"] .ms-itin-list .f-reorder-handle{align-self:center}
 [data-module="missions"] .ms-atpart .f-reorder-handle{margin:-6px 4px -6px -6px}
 [data-module="missions"] .ms-itin-mvrow{display:flex;gap:8px;align-self:stretch;width:100%}
 [data-module="missions"] .ms-itin-mvrow>.f-reorder{flex:1 1 auto} /* les deux flèches du bloc du cadre */
-[data-module="missions"] .ms-itin-plus{flex:0 0 56px;min-height:44px;margin:0;font-size:22px;font-weight:600;color:var(--sog-accent,#1a73e8)} /* « ＋ » : le bouton du module, dans la rangée des flèches (la maquette : .mv .plus) */
+[data-module="missions"] .ms-itin-plus{flex:0 0 56px;min-height:var(--sog-touch, 44px);margin:0;font-size:22px;font-weight:600;color:var(--sog-accent,#1a73e8)} /* « ＋ » : le bouton du module, dans la rangée des flèches (la maquette : .mv .plus) */
 [data-module="missions"]{--ms-tabs-h:48px} /* la hauteur de la rangée collante des onglets : une ligne amenée à l'écran se place sous elle */
 [data-module="missions"] .ms-attabs{order:0;position:sticky;top:var(--f-head-h,57px);z-index:4;background:var(--sog-bg,#fff);align-items:stretch;display:flex;gap:0;margin:0 0 8px;border-bottom:1px solid var(--sog-line,#ddd)}
 [data-module="missions"] .ms-attabs>.ms-hist{align-self:center;gap:4px;padding-left:4px}
-[data-module="missions"] .ms-attab{flex:1 1 0;min-width:0;padding-left:2px;padding-right:2px;min-height:44px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;font:inherit;font-weight:600;color:var(--sog-muted,#555)}
+[data-module="missions"] .ms-attab{flex:1 1 0;min-width:0;padding-left:2px;padding-right:2px;min-height:var(--sog-touch, 44px);border:0;border-bottom:3px solid transparent;border-radius:0;background:none;font:inherit;font-weight:600;color:var(--sog-muted,#555)}
 [data-module="missions"] .ms-attab[aria-selected=true]{color:var(--sog-accent,#1a73e8);border-bottom-color:var(--sog-accent,#1a73e8)}
 [data-module="missions"] .ms-at[data-tab=itin] .ms-atmap,[data-module="missions"] .ms-at[data-tab=itin] .ms-atprof,[data-module="missions"] .ms-at[data-tab=itin] .ms-atsheet:not([data-trial]){display:none}
 [data-module="missions"] .ms-at[data-tab=map] .ms-atitin,[data-module="missions"] .ms-at[data-tab=map] .ms-atsheet:not([data-trial]){display:none}
@@ -523,7 +523,7 @@ const AT_STYLE = `[data-module="missions"] .ms-at{display:flex;flex-direction:co
 [data-module="missions"] .ms-atmap{margin:0 0 12px}
 [data-module="missions"] .ms-atmapbody{display:none;margin-top:8px}
 [data-module="missions"] .ms-atprof{margin:0 0 12px}
-[data-module="missions"] .ms-atprofbtn{min-height:44px}
+[data-module="missions"] .ms-atprofbtn{min-height:var(--sog-touch, 44px)}
 [data-module="missions"] .ms-atprofbody{display:none;margin-top:8px}
 [data-module="missions"] .ms-atprof[data-open="1"] .ms-atprofbody{display:block}
 [data-module="missions"] .ms-atprofcv{display:block;width:100%;height:160px;box-sizing:border-box;border:1px solid var(--sog-line,#ddd);background:#fff}
@@ -536,29 +536,29 @@ ${EM.MAP_CSS}[data-module="missions"] .ms-atsketch{display:flex;align-items:cent
 [data-module="missions"] .ms-atsketch[hidden]{display:none}
 [data-module="missions"] .ms-atsketch .ms-thumb{margin-top:0;width:100%;height:100%;border:0}
 [data-module="missions"] .ms-atmaptools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
-[data-module="missions"] .ms-atmaptools button{min-height:44px;padding-left:10px;padding-right:10px}
+[data-module="missions"] .ms-atmaptools button{min-height:var(--sog-touch, 44px);padding-left:10px;padding-right:10px}
 [data-module="missions"] .ms-atmaptools button[aria-pressed="true"]{border-color:var(--sog-accent);box-shadow:inset 0 0 0 1px var(--sog-accent)}
 [data-module="missions"] .ms-atmaptools .ms-atmapend{margin-left:auto}
 [data-module="missions"] .ms-crumbrow{display:flex;align-items:center;justify-content:space-between;gap:8px} /* SOG-0542 : « ↶ ↷ » à droite de la ligne du fil */
 [data-module="missions"] .ms-crumbrow>.ms-crumb{margin:0;min-width:0}
 [data-module="missions"] .ms-hist{display:flex;gap:8px;flex:0 0 auto}
 [data-module="missions"] .ms-atico{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-[data-module="missions"] .ms-atico[data-icon]{min-width:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center}
+[data-module="missions"] .ms-atico[data-icon]{min-width:var(--sog-touch, 44px);padding:0 10px;display:inline-flex;align-items:center;justify-content:center}
 [data-module="missions"] .ms-atico>svg{pointer-events:none}
 [data-module="missions"] .ms-atseek{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:8px 0 0}
 [data-module="missions"] .ms-atseek>label{flex:1 1 160px;margin:0}
-[data-module="missions"] .ms-atseek input{width:100%;min-height:44px}
-[data-module="missions"] .ms-atseek>button{flex:0 0 auto;min-height:44px}
+[data-module="missions"] .ms-atseek input{width:100%;min-height:var(--sog-touch, 44px)}
+[data-module="missions"] .ms-atseek>button{flex:0 0 auto;min-height:var(--sog-touch, 44px)}
 [data-module="missions"] .ms-atseekout{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 [data-module="missions"] .ms-atseekout:empty{display:none}
 [data-module="missions"] .ms-atseekout>p{flex:1 1 100%;margin:0}
-[data-module="missions"] .ms-atseekout>button{min-height:44px}
+[data-module="missions"] .ms-atseekout>button{min-height:var(--sog-touch, 44px)}
 [data-module="missions"] .ms-atmapview{margin:8px 0 0}
-[data-module="missions"] .ms-atmapview select{width:100%;min-height:44px}
+[data-module="missions"] .ms-atmapview select{width:100%;min-height:var(--sog-touch, 44px)}
 [data-module="missions"] .ms-atmaphintrow[hidden]{display:none} /* sans phrase ni bouton montré : pas de blanc */
-[data-module="missions"] .ms-atmaphintrow{display:flex;align-items:center;gap:8px;margin:0 0 6px;min-height:44px}
+[data-module="missions"] .ms-atmaphintrow{display:flex;align-items:center;gap:8px;margin:0 0 6px;min-height:var(--sog-touch, 44px)}
 [data-module="missions"] .ms-atmaphint{margin:0;flex:1 1 auto}
-[data-module="missions"] .ms-atmaphintrow>button{flex:0 0 auto;min-height:44px}
+[data-module="missions"] .ms-atmaphintrow>button{flex:0 0 auto;min-height:var(--sog-touch, 44px)}
 [data-module="missions"] .ms-atmaphintrow>button[hidden]{display:none}
 [data-module="missions"] .ms-atmaphintrow>button[aria-pressed="true"]{border-color:var(--sog-accent);box-shadow:inset 0 0 0 1px var(--sog-accent)}
 [data-module="missions"] .ms-atpart{font:inherit;cursor:pointer;border-left:4px solid var(--sog-muted,#888)}
@@ -587,7 +587,7 @@ ${EM.MAP_CSS}[data-module="missions"] .ms-atsketch{display:flex;align-items:cent
 [data-module="missions"] .ms-kind>b{font-weight:600}
 [data-module="missions"] .ms-kind>b::first-letter{text-transform:uppercase}
 [data-module="missions"] .ms-kind[aria-pressed="true"]{border-color:var(--sog-accent,#1a73e8);box-shadow:inset 0 0 0 1px var(--sog-accent,#1a73e8)}
-[data-module="missions"] .ms-kinds>.ms-kindoff{justify-self:start;min-height:44px}
+[data-module="missions"] .ms-kinds>.ms-kindoff{justify-self:start;min-height:var(--sog-touch, 44px)}
 /* SOG-0508 : la fenêtre des briques, posée dans document.body (hors du module) : la boîte du cadre (.f-modal), plus large ; plein écran
    jusqu'à 760 px ; la liste défile dans la fenêtre, le titre et la recherche restent à la vue ; toutes les touches à 44 px */
 .f-modal.ms-brickdlg>div{width:min(760px,100%);max-height:min(90vh,calc(100dvh - 32px));overflow:hidden;gap:8px}
@@ -633,8 +633,8 @@ ${EM.MAP_CSS}[data-module="missions"] .ms-atsketch{display:flex;align-items:cent
 [data-module="missions"] .ms-pilot p:empty{display:none}
 [data-module="missions"] .ms-pilot .ms-pre{white-space:pre-wrap;overflow-wrap:anywhere}
 [data-module="missions"] .ms-pilot .ms-attag{font-size:var(--sog-size-s);font-weight:600}
-[data-module="missions"] .ms-chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--sog-line,#ddd);padding:0 0 0 10px;min-height:44px}
-[data-module="missions"] .ms-chip>button{min-width:44px;min-height:44px;border:0;background:none;font:inherit;color:inherit}
+[data-module="missions"] .ms-chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--sog-line,#ddd);padding:0 0 0 10px;min-height:var(--sog-touch, 44px)}
+[data-module="missions"] .ms-chip>button{min-width:var(--sog-touch, 44px);min-height:var(--sog-touch, 44px);border:0;background:none;font:inherit;color:inherit}
 [data-module="missions"] .ms-chip:has(>.ms-chipname){padding:0}
 [data-module="missions"] .ms-chip>.ms-chipname{padding:0 4px 0 10px;text-align:left}
 [data-module="missions"] .ms-chip.ms-chipfixed{padding:0 10px;background:color-mix(in srgb,var(--sog-line,#ddd) 35%,transparent)}
@@ -643,7 +643,7 @@ ${EM.MAP_CSS}[data-module="missions"] .ms-atsketch{display:flex;align-items:cent
 [data-module="missions"] .ms-trstate{display:block;font-size:var(--sog-size-s);font-weight:600;color:var(--sog-muted,#666)}
 [data-module="missions"] .ms-trstate:empty{display:none}
 [data-module="missions"] .ms-trstate[data-open="1"]{color:var(--ok,#1e7e34)}
-[data-module="missions"] .ms-trrange{width:100%;min-height:44px}
+[data-module="missions"] .ms-trrange{width:100%;min-height:var(--sog-touch, 44px)}
 [data-module="missions"] [data-trial] .f-row{align-items:flex-start}
 [data-module="missions"] [data-trial] .f-row>.f-field{flex:1 1 8em;min-width:0}
 [data-module="missions"] [data-trial] .f-field input:not([type=checkbox]):not([type=range]){width:100%;box-sizing:border-box}
@@ -675,27 +675,27 @@ ${SV.STYLE}
 [data-module="missions"] .ms-atbody .ms-edteams{position:relative} /* SOG-0488 : la liste des indicatifs proposés s'y pose */
 [data-module="missions"] .ms-adsug{position:absolute;left:0;right:0;z-index:30;display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0;background:var(--sog-surface,#fff);border:1px solid var(--sog-border,#ccc);box-shadow:var(--sog-shadow)} /* par-dessus la fiche, jamais dans la mise en page */
 [data-module="missions"] .ms-adsug[hidden]{display:none}
-[data-module="missions"] .ms-adsug .fu-sugitem{display:block;width:100%;min-height:44px;text-align:left;border-width:0 0 1px;border-radius:0;background:transparent}
+[data-module="missions"] .ms-adsug .fu-sugitem{display:block;width:100%;min-height:var(--sog-touch, 44px);text-align:left;border-width:0 0 1px;border-radius:0;background:transparent}
 [data-module="missions"] .ms-adsug .fu-sugitem:last-child{border-bottom-width:0}
 [data-module="missions"] .ms-adsug .fu-sugitem[aria-selected="true"]{background:var(--sog-surface-2);box-shadow:inset 3px 0 0 var(--sog-accent)}
 [data-module="missions"] .ms-adsug .fu-sugitem span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-module="missions"] .ms-atbody textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit}
-[data-module="missions"] .ms-plcheck{display:flex;gap:8px;align-items:center;min-height:44px;margin:4px 0}
+[data-module="missions"] .ms-plcheck{display:flex;gap:8px;align-items:center;min-height:var(--sog-touch, 44px);margin:4px 0}
 [data-module="missions"] .ms-plform input[readonly]{background:var(--sog-surface-2,#eef);color:var(--sog-muted,#555);border-style:dashed} /* SOG-0506 : la position verrouillée par la base */
 [data-module="missions"] .ms-plsrc{margin:4px 0 8px}
 [data-module="missions"] .ms-atbody .ms-plbody>.f-muted{white-space:normal;overflow:visible} /* le détail d'un lieu n'est jamais coupé */
 [data-module="missions"] .ms-plcheck>input{flex:0 0 auto;width:20px;height:20px}
 [data-module="missions"] .ms-plfold{margin:4px 0 8px}
-[data-module="missions"] .ms-plfold>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+[data-module="missions"] .ms-plfold>summary{min-height:var(--sog-touch, 44px);display:flex;align-items:center;cursor:pointer}
 [data-module="missions"] .ms-atbody .ms-edteam{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
 [data-module="missions"] .ms-atbody .ms-edteam>.ms-edtdel{grid-column:3;grid-row:1 / span 2}
 [data-module="missions"] .ms-atbody .ms-edthead{display:none}
 [data-module="missions"] .ms-atbody .ms-tlabel{display:block;font-size:var(--sog-size-s)} /* SOG-0467 : jamais plus petit que f-muted */
 [data-module="missions"] .ms-at :is(.ms-atbody,.ms-itin-sheet,.ms-plform) :is(input,select,textarea,button){scroll-margin-top:calc(var(--f-head-h,57px) + var(--ms-tabs-h) + 16px);scroll-margin-bottom:7rem} /* un champ amené à l'écran se place sous la rangée collante et au-dessus du pied */
 [data-module="missions"] .ms-attodo .ms-lines>li.ms-todomore{border-top:0}
-[data-module="missions"] .ms-todofold{display:flex;align-items:center;gap:.5em;width:100%;min-height:44px;padding:8px 12px;text-align:left;font:inherit;color:inherit;border:0;background:none;text-decoration:none} /* lot 7c : « Voir les n autres » a l'allure d'un repli de la suite (« ▸ Voir les aperçus »), pas d'un point de plus : le même triangle que les replis du cadre, la couleur du texte */
+[data-module="missions"] .ms-todofold{display:flex;align-items:center;gap:.5em;width:100%;min-height:var(--sog-touch, 44px);padding:8px 12px;text-align:left;font:inherit;color:inherit;border:0;background:none;text-decoration:none} /* lot 7c : « Voir les n autres » a l'allure d'un repli de la suite (« ▸ Voir les aperçus »), pas d'un point de plus : le même triangle que les replis du cadre, la couleur du texte */
 [data-module="missions"] .ms-todofold>[aria-hidden]{font-size:.9em}
-[data-module="missions"] .ms-todogo{display:flex;align-items:center;width:100%;min-height:44px;padding:8px 12px;text-align:left;font:inherit;border:0;background:none;text-decoration:underline;color:var(--sog-accent,#1a73e8)} /* lot 6 : un point de « À compléter » est un lien-bouton qui mène à sa place */
+[data-module="missions"] .ms-todogo{display:flex;align-items:center;width:100%;min-height:var(--sog-touch, 44px);padding:8px 12px;text-align:left;font:inherit;border:0;background:none;text-decoration:underline;color:var(--sog-accent,#1a73e8)} /* lot 6 : un point de « À compléter » est un lien-bouton qui mène à sa place */
 [data-module="missions"] .ms-atfoot{position:sticky;bottom:var(--f-tab-space,0px);margin-top:auto;background:var(--sog-bg,#fff);border-top:1px solid var(--sog-line,#ddd);z-index:2}
 [data-module="missions"] .ms-atbar{display:flex;gap:8px;align-items:center;padding:8px 0}
 [data-module="missions"] .ms-atbar>.ms-attodobtn{margin-left:auto} /* « Enregistrer » et « Annuler » collés, « À compléter » au bout (SOG-0454) */

@@ -109,7 +109,7 @@ const STYLE = `[data-module="missions"] [data-pane="mission"].ms-sheet[data-assi
 [data-module="missions"] [data-pane="mission"].ms-sheet[data-assigning] .ms-detail{display:none}
 [data-as-open]{min-height:var(--sog-touch,44px);white-space:nowrap}
 [data-module="missions"] .ms-assign{min-width:0}
-[data-module="missions"] .ms-asbar{display:flex;align-items:center;gap:8px;min-height:44px;border-bottom:1px solid var(--sog-border);margin:0 0 8px}
+[data-module="missions"] .ms-asbar{display:flex;align-items:center;gap:8px;min-height:var(--sog-touch, 44px);border-bottom:1px solid var(--sog-border);margin:0 0 8px}
 [data-module="missions"] .ms-asbar>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-module="missions"] .ms-assign>h2{font-size:1rem;margin:4px 0 8px}
 [data-module="missions"] .ms-aslist{border-top:1px solid var(--sog-border);padding:6px 0 0;margin:0 0 6px}

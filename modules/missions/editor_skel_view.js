@@ -25,7 +25,7 @@ export const STYLE = `[data-module="missions"] .ms-skel{display:flex;flex-direct
 [data-module="missions"] .ms-skel>p{margin:0}
 [data-module="missions"] .ms-skel .f-field{margin:0}
 [data-module="missions"] .ms-skelradios{display:flex;flex-wrap:wrap;gap:0 18px}
-[data-module="missions"] .ms-skelradios>label{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0}
+[data-module="missions"] .ms-skelradios>label{display:inline-flex;align-items:center;gap:6px;min-height:var(--sog-touch, 44px);margin:0}
 [data-module="missions"] .ms-skelsays{border-left:3px solid var(--sog-accent,#1a73e8);padding:2px 0 2px 10px}
 [data-module="missions"] .ms-skelsays>p{margin:0 0 2px;font-weight:600}
 [data-module="missions"] .ms-skelsays>ul{margin:0;padding-left:18px}

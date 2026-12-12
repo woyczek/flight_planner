@@ -70,7 +70,7 @@ export const MAP_CSS = `[data-module="missions"] .ms-atmaphost{width:100%;height
 [data-module="missions"] .ms-atmaplbl{pointer-events:none;background:color-mix(in srgb,var(--sog-bg,#fff) 82%,transparent);color:var(--sog-fg,#222);padding:0 4px;font-size:.78em;line-height:1.5;white-space:nowrap;max-width:16em;overflow:hidden;text-overflow:ellipsis}
 [data-module="missions"] .ms-atmaplbl[data-mapsel]{background:var(--sog-bg,#fff);border:1px solid var(--sog-accent);padding:1px 6px;font-size:.85em;z-index:1}
 [data-module="missions"] .ms-atlook{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0}
-[data-module="missions"] .ms-atlook button,[data-module="missions"] .ms-atlook label{min-height:44px}
+[data-module="missions"] .ms-atlook button,[data-module="missions"] .ms-atlook label{min-height:var(--sog-touch, 44px)}
 [data-module="missions"] .ms-atlook button[aria-pressed="true"]{border-color:var(--sog-accent);box-shadow:inset 0 0 0 1px var(--sog-accent)}
 [data-module="missions"] .ms-atlook label{display:flex;align-items:center;gap:8px;margin:0 0 0 8px}
 [data-module="missions"] .ms-atlook input{width:20px;height:20px;flex:0 0 auto}

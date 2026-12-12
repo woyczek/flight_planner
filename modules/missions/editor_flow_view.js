@@ -35,7 +35,7 @@ const STYLE = `<style>
 [data-module="missions"] .fl-list{display:flex;flex-direction:column;gap:6px}
 [data-module="missions"] .fl-ul{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
 [data-module="missions"] .fl-ul>li{margin:0;padding:0}
-[data-module="missions"] .fl-row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px;align-items:start;width:100%;min-height:44px;margin:0;padding:8px;text-align:left;border:1px solid var(--sog-line,#d0d5dd);border-left:4px solid var(--ev);background:var(--sog-surface,#fff);color:inherit;border-radius:0}
+[data-module="missions"] .fl-row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px;align-items:start;width:100%;min-height:var(--sog-touch, 44px);margin:0;padding:8px;text-align:left;border:1px solid var(--sog-line,#d0d5dd);border-left:4px solid var(--ev);background:var(--sog-surface,#fff);color:inherit;border-radius:0}
 [data-module="missions"] .fl-row[data-kind="drawer"]{border-left-color:var(--dw)}
 [data-module="missions"] .fl-row[data-under]{margin-left:40px;width:calc(100% - 40px);border-left-color:var(--dw)}
 [data-module="missions"] .fl-row[aria-current="true"]{outline:2px solid var(--sog-accent,#1a6fd8);outline-offset:-2px}
@@ -54,7 +54,7 @@ const STYLE = `<style>
 [data-module="missions"] .fl-inline{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
 [data-module="missions"] .fl-inline input[type="number"]{width:5.5em}
 [data-module="missions"] .fl-teams{display:flex;flex-wrap:wrap;gap:6px 14px}
-[data-module="missions"] .fl-teams label{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+[data-module="missions"] .fl-teams label{display:inline-flex;gap:6px;align-items:center;min-height:var(--sog-touch, 44px)}
 [data-module="missions"] .fl-read{margin:0}
 </style>`;
 
