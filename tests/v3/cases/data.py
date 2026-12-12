@@ -765,6 +765,8 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                     code, body = st['refuse'](st['posts'][-1]) or (code, body)
                 if st['posts'][-1].get('set') == 'xplane' and code == 200:   # the reading of the X-Plane network is a job of its own (`jxp`): no other read can take its answer
                     body = {'job': 'jxp'}
+                if st['posts'][-1].get('set') == 'vfr' and st['posts'][-1].get('verb') == 'circuits' and code == 200 and st.get('circuits') is not None:   # SOG-0841: the read of the circuits is a job of its own (`jvc`): another read posted meanwhile (the Map also reads base/charts) cannot take its answer — every other job shares `j1` and is answered after the LAST post
+                    body = {'job': 'jvc'}
                 if st['posts'][-1].get('set') == 'stats' and code == 200:   # SOG-0521 (1): the job stats/output (`jso`), here « use-root »
                     body = {'job': 'jso'}
                 if st['posts'][-1].get('set') == 'base' and st['posts'][-1].get('verb') in ('space', 'chartcache') and code == 200 and st.get('space') is not None:   # SOG-0903: `space` is the RESULT of the read-only base/space (a dict, or a function), LIVE; `chartcache` answers purge / limit through `st['chartcache'](args)`
@@ -790,6 +792,8 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 args = [p for p in st['posts'] if p.get('set') == 'stats'][-1].get('args') or {}
                 res = st['stats_output'](args) if callable(st.get('stats_output')) else {'ok': False, 'reason': 'no-output'}
                 body = {'id': 'jso', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'étapes', 'log': [], 'result': res, 'zones': {}}
+            elif 'id=jvc' in u.query:
+                body = {'id': 'jvc', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'terrains', 'log': [], 'result': st['circuits'], 'zones': {}}   # vfr/circuits (SOG-0253): read only, what the launcher kept of the user’s XML; found by its id (SOG-0841), not by the last post
             elif 'id=jxp' in u.query:
                 res = st['xplane_build']   # xplane/build (Q-0108): the reading of the X-Plane network; the failure is a job in error with its reason
                 if callable(res):
@@ -838,8 +842,6 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 if callable(res):
                     res = res(st['posts'][-1].get('args') or {})
                 body = {'id': 'jpb', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'étapes', 'log': [], 'result': res, 'zones': {}}
-            elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'circuits' and st['posts'][-1].get('set') == 'vfr' and st.get('circuits') is not None:
-                body = {'id': 'jcc', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'terrains', 'log': [], 'result': st['circuits'], 'zones': {}}   # vfr/circuits (SOG-0253): read only, what the launcher kept of the user’s XML
             elif 'id=' in u.query and st['posts'] and st['posts'][-1].get('verb') == 'scope' and st['posts'][-1].get('set') == 'base' and st.get('scope') is not None:
                 st['scope_reads'] = st.get('scope_reads', 0) + 1   # SOG-0754 lot 2: a READ of the state of the workstation, type by type (base/scope)
                 if st.get('scope_hold'):
@@ -873,6 +875,8 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
             elif 'id=' in u.query:
                 if st['cancelled'] and cancel_view:
                     body = cancel_view
+                elif not st['views']:   # SOG-0841: a read nobody scripted (the Map reads base/charts beside the circuits): the launcher cannot say, as an error job (the page then says « unknown »), never an IndexError of this handler, which Playwright raises in whatever call is waiting and which made D372 red or green by the order of the reads
+                    body = {'id': 'jnv', 'state': 'error', 'step': '', 'done': 0, 'total': 1, 'unit': '', 'log': [], 'result': {'ok': False, 'reason': 'unreadable'}, 'zones': {}}
                 else:
                     body = st['views'][min(st['i'], len(st['views']) - 1)]
                     st['i'] += 1
