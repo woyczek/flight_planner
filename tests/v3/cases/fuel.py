@@ -3997,7 +3997,7 @@ def f128(c):
     probe = """() => { const pane = document.querySelector('.f-pane'), cv = pane?.querySelector('.maplibregl-canvas'), S = window.__mp.S;
       if (!pane || !cv) return { ok: false };
       const r = cv.getBoundingClientRect(), pts = [[.5, .5], [.3, .3], [.7, .7]].map(([a, b]) => document.elementFromPoint(r.left + r.width * a, r.top + r.height * b));
-      const covered = pts.filter(e => !e || !pane.contains(e)).length;
+      const covered = pts.filter(e => !e || !(pane.contains(e) || e.closest('#fNotes'))).length;   // a floating note closes by itself and keeps clear of the controls (A581): where it sits over the Map is not a cover of it
       const inert = [...pane.querySelectorAll('[inert]')].length + (pane.hasAttribute('inert') ? 1 : 0) + (document.getElementById('fView').hasAttribute('inert') ? 1 : 0);
       const c = S.map?.getCenter?.();
       return { ok: true, covered, inert, modal: document.querySelectorAll('.f-modal').length, center: c ? [+c.lng.toFixed(5), +c.lat.toFixed(5)] : null,

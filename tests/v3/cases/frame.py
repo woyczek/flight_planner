@@ -18284,7 +18284,7 @@ def a552(c):
 
 
 @case('A581', 'The pile of floating notes never covers a control the pilot touches (N206, N93): on a screen the pile looks for the free place nearest its own (lower, or further left, against the edge of a control) from the boxes of the compact controls of the page; with no control under it, it stays where the CSS puts it (SOG-0886)',
-      'A', langs4=False, designs=('standard',), screens=False, phone=False, night=False, tags=('frame',),
+      'A', langs4=False, designs=('standard',), screens=True, phone=False, night=False, tags=('frame',),
       rule='N206 / N93 (Essais, 11 Dec 2026): the toast « Fond de carte indisponible » at the top right covered the undo / redo buttons of the workshop of the missions; a note must never cover a control the pilot touches — the pile avoids the controls of the page, as it already avoids the round buttons of the Map (3768247ef), by a calculation in frame/lib/notes_more.js (no write in the page)')
 def a581(c):
     c.open('hello')
