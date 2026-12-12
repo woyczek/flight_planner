@@ -18319,3 +18319,10 @@ def a581(c):
     r = c.js(probe)
     c.ok(11 <= r['top'] <= 13 and 'f-nt' not in r['inline'], r, 'the controls gone, the next change of the pile puts it back where the CSS puts it (nothing stays written)')
     c.check_errors()
+
+
+@case('A584', "Typed lines (SOG-0924, frame/lib/typed_lines.js): the block sorts blocking, caveat, fact and check lines (not the order of arrival), titles the sections, draws name, value and gesture on three columns, deduces the state of a group from its lines (the worst; 'not done' when it is not filled), shows the summary of a folded group only when folded, in four languages, and adds no class to the ones the frame had",
+      'A', tags=('frame', 'fuel'), designs=('standard',), screens=False, phone=True, night=False, langs4=False,
+      rule="SOG-0924 (the ergonomist: the typed list of the quote screen, one function, the state of a group deduced from its list; the frame had the pieces, .f-msg[data-kind], .f-dl, fold.js and altn_sign.js, and no block): frame/lib/typed_lines.js is composed of them and creates no class; Fuel uses it first (Features, time 1), Settings in SOG-0926, Data when its screen is taken again")
+def a584(c):
+    _bench(c, 'frame/lib/test/typed_lines.html', '__typedBench')

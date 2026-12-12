@@ -2,7 +2,7 @@
 // La Carte la peint en canvas pour ses terrains et en SVG pour sa légende, Carburant en SVG pour la liste des dégagements : plus deux dessins qui divergent.
 // Ni page, ni texte, ni état : un dessin et ses couleurs.
 //
-//   ALTN_SIGNS            : { ok, warn, grey, err } → { glyph: chemin SVG centré en (0, 0), dots: [[cx, cy, r]], color: { day, night } } ; l'anneau est le même pour tous (RING_R, RING_W).
+//   ALTN_SIGNS            : { ok, warn, grey, todo, err } → { glyph: chemin SVG centré en (0, 0), dots: [[cx, cy, r]], color: { day, night } } ; l'anneau est le même pour tous (RING_R, RING_W).
 //                           ok ✓ vert, warn ! orange, grey ? gris (non jugé), err ✕ rouge (les couleurs de Q-0075 : vert VFR ou MVFR, orange IFR, rouge LIFR, gris pas de TAF).
 //   pageDark()            → vrai quand la page est en thème sombre : le thème du cadre (frame/lib/theme.js, themeOf().dark), lu en UN endroit (SOG-0720).
 //   altnSignColor(sign, dark) → la couleur du signe (jour ou nuit) ; celle de ok pour un signe inconnu.
@@ -38,6 +38,14 @@ export const ALTN_SIGNS = {
     dots: [
       [0, 4.4, 1.3]
     ],
+    color: {
+      day: '#5f6b7a',
+      night: '#9aa7b6'
+    }
+  },
+  todo: { // « pas fait » (frame/lib/typed_lines.js, SOG-0924) : l'anneau seul, sans signe ni couleur d'attention
+    glyph: '',
+    dots: [],
     color: {
       day: '#5f6b7a',
       night: '#9aa7b6'

@@ -1,0 +1,245 @@
+<!doctype html>
+<!-- Banc des lignes typées (frame/lib/typed_lines.js, SOG-0924) : l'ordre que le bloc impose (bloquants, réserves, faits, contrôles), les titres de section, l'état déduit des lignes, le geste au bout, le résumé
+     d'un groupe replié seulement, les quatre langues, aucune classe de plus que celles que le cadre avait (f-dl, f-msg, f-badge, f-group, f-muted).
+     window.__typedBench = { done, pass, fail, rows } pour un pilote (Playwright). Ouvrir la page suffit. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>typed_lines — bench</title>
+<link rel="stylesheet" href="../../design/tokens.css">
+<link rel="stylesheet" href="../../design/primitives.css">
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">typed_lines.js — bench</h1>
+<pre id="out"></pre>
+<div id="stage"></div>
+<script type="module">
+  import {
+    groupState,
+    stateBadge,
+    typedGroup,
+    typedLines,
+    WORDS
+  } from '../typed_lines.js?v=0';
+  import {
+    altnSignSvg
+  } from '../altn_sign.js?v=0';
+  const rows = [],
+    out = document.getElementById('out'),
+    stage = document.getElementById('stage');
+  const ck = (name, ok, detail = '') => {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + detail}`;
+    out.append(l);
+  };
+  const draw = html => {
+    stage.innerHTML = html;
+    return stage;
+  };
+  const LINES = [{
+    kind: 'check',
+    text: 'Routes NAT : aucune copie publiée depuis le poste',
+    gesture: {
+      label: 'Relire',
+      act: 'natReread'
+    }
+  }, {
+    kind: 'fact',
+    name: 'Distance',
+    text: '3 304 NM · route vraie 081°',
+    gesture: {
+      label: 'Saisir à la main',
+      href: '#fuel?manual=1'
+    }
+  }, {
+    kind: 'reserve',
+    text: 'Non appliqué au devis : les vitesses écrites dans la route.'
+  }, {
+    kind: 'block',
+    text: '<b>Étape hors d’autonomie</b>',
+    html: '<b>Étape hors d’autonomie</b>'
+  }, {
+    kind: 'reserve',
+    text: 'Seconde réserve'
+  }];
+  // l'ordre est celui du bloc, pas celui d'arrivée ; l'ordre d'arrivée se garde dans une sorte
+  const s1 = draw(typedLines(LINES));
+  ck('typedLines : bloquants, puis réserves, puis faits, puis contrôles (l\'ordre du bloc, non celui d\'arrivée)', [...s1.querySelectorAll(
+    '[data-line]')].map(e => e.dataset.line).join() === 'block,reserve,reserve,fact,check');
+  ck('typedLines : dans une sorte, l\'ordre d\'arrivée est gardé', [...s1.querySelectorAll('[data-line="reserve"]')].map(e => e.textContent)
+    .join('|') === 'Non appliqué au devis : les vitesses écrites dans la route.|Seconde réserve');
+  ck('typedLines : un titre de section avant les bloquants, les réserves et les contrôles, aucun avant les faits', [...s1.querySelectorAll(
+      '[data-lines-label]')].map(e => e.dataset.linesLabel).join() === 'block,reserve,check' && !s1.querySelector('[data-line="fact"]')
+    .previousElementSibling?.matches('[data-lines-label]'));
+  ck('typedLines : la réserve est .f-msg[data-kind=warn], le bloquant .f-msg[data-kind=err], le fait et le contrôle sans couleur', s1
+    .querySelector('[data-line="reserve"] .f-msg')?.dataset.kind === 'warn' && s1.querySelector('[data-line="block"] .f-msg')?.dataset
+    .kind === 'err' && !s1.querySelector('[data-line="fact"] .f-msg') && !s1.querySelector('[data-line="check"] .f-msg'));
+  ck('typedLines : text est échappé, html est gardé', !draw(typedLines([{
+    kind: 'fact',
+    text: '<img src=x onerror=1>'
+  }])).querySelector('img') && !!draw(typedLines([{
+    kind: 'fact',
+    html: '<i>sûr</i>'
+  }])).querySelector('i'));
+  draw(typedLines(LINES));
+  const g1 = stage.querySelector('[data-line="check"] [data-gesture] button'),
+    g2 = stage.querySelector('[data-line="fact"] [data-gesture] a');
+  ck('typedLines : le geste est un bouton (act → data-act) ou un lien (href), à droite, dans sa propre colonne', g1?.dataset.act ===
+    'natReread' && g2?.getAttribute('href') === '#fuel?manual=1' && !!g1.closest('dd[data-gesture]'));
+  // la clé et les attributs d'une ligne (SOG-0924, temps 1 de Carburant) : posés sur le <div data-line>, filtrés
+  const ka = draw(typedLines([{
+    kind: 'reserve',
+    text: 'R',
+    key: 'rwarn',
+    attrs: {
+      'data-unres': true,
+      'data-n': '1"><b>',
+      'data-off': false,
+      'data-none': null,
+      class: 'x',
+      onclick: 'y',
+      'data-line': 'hack',
+      'Data-Up': 'z'
+    }
+  }, {
+    kind: 'fact',
+    text: 'F'
+  }])).querySelector('[data-line="reserve"]');
+  ck('typedLines : key → data-key, attrs → des data-* sur la ligne (true nu, valeur échappée, false / null rien)', ka?.dataset.key ===
+    'rwarn' && ka.hasAttribute('data-unres') &&
+    ka.getAttribute('data-unres') === '' && ka.getAttribute('data-n') === '1"><b>' && !ka.querySelector('b') && !ka.hasAttribute(
+      'data-off') && !ka.hasAttribute('data-none'));
+  ck('typedLines : jamais une classe, un gestionnaire, data-line écrasé ni une majuscule dans les attributs d' + String.fromCharCode(39) +
+    'une ligne', !ka.hasAttribute('class') && !ka.hasAttribute('onclick') &&
+    ka.dataset.line === 'reserve' && !ka.hasAttribute('data-up') && !draw(typedLines([{
+      kind: 'fact',
+      text: 'F'
+    }])).querySelector('[data-line]').hasAttribute('data-key'));
+  ck('typedLines : la ligne se retrouve par sa clé après un redessin', (() => {
+    const mk = n => draw(typedLines([{
+      kind: 'fact',
+      name: 'N',
+      text: String(n),
+      key: 'dist'
+    }]));
+    mk(1);
+    const a = stage.querySelector('[data-key="dist"]')?.textContent;
+    mk(2);
+    return a === 'N1' && stage.querySelector('[data-key="dist"]')?.textContent === 'N2';
+  })());
+  draw(typedLines(LINES)); // la suite relit la liste de base
+  ck('typedLines : la ligne entière n\'est pas cliquable (aucune action sur la ligne ni sur son texte)', ![...stage.querySelectorAll(
+    '[data-line]')].some(e => e.hasAttribute('data-act') || e.hasAttribute('href') || e.querySelector(
+    'dd:not([data-gesture]) [data-act], dd:not([data-gesture]) a')));
+  ck('typedLines : un nom donne trois colonnes (nom, valeur, geste), sans nom le texte en prend deux', stage.querySelector(
+    '[data-line="fact"]').children.length === 3 && stage.querySelector('[data-line="check"] dd[data-wide]') !== null);
+  const cs = e => getComputedStyle(e);
+  ck('typedLines : la grille a trois colonnes', cs(stage.querySelector('.f-dl')).gridTemplateColumns.split(' ').length === 3);
+  ck('typedLines : sans ligne, rien', typedLines([]) === '' && typedLines(null) === '' && typedLines([{}]) === '');
+  // l'état se déduit des lignes
+  ck('groupState : bon sans réserve, « pas fait » quand le groupe n\'est pas rempli', groupState([]) === 'ok' && groupState([], {
+    done: false
+  }) === 'todo' && groupState([{
+    kind: 'reserve'
+  }], {
+    done: false
+  }) === 'todo');
+  ck('groupState : un fait et un contrôle ne changent pas l\'état', groupState([{
+    kind: 'fact'
+  }, {
+    kind: 'check'
+  }]) === 'ok');
+  ck('groupState : la pire des lignes (réserve avant bon, bloquant avant réserve)', groupState([{
+    kind: 'fact'
+  }, {
+    kind: 'reserve'
+  }]) === 'reserve' && groupState([{
+    kind: 'reserve'
+  }, {
+    kind: 'block'
+  }, {
+    kind: 'check'
+  }]) === 'block');
+  // la pastille : le signe d'altn_sign.js et le mot, en quatre langues
+  const fr = ['fr', 'en', 'de', 'es'];
+  for (const [i, l] of fr.entries()) {
+    const t = row => row[i],
+      words = ['ok', 'reserve', 'block', 'todo'].map(s => draw(stateBadge(s, {
+        t
+      })).textContent.trim());
+    ck(`stateBadge ${l} : ${words.join(' · ')}`, words.join() === ['ok', 'reserve', 'block', 'todo'].map(s => WORDS[s][i]).join() && words.every(Boolean));
+  }
+  ck('stateBadge : la couleur est celle de .f-badge[data-kind] (bon, réserve, bloquant) ; « pas fait » n\'en a pas', ['ok', 'warn', 'err']
+    .join() === ['ok', 'reserve', 'block'].map(s => draw(stateBadge(s)).querySelector('.f-badge').dataset.kind).map((k, i) => ['ok',
+      'warn', 'err'
+    ][i] === k ? k : '?').join() && draw(stateBadge('todo')).querySelector('.f-badge').dataset.kind === undefined);
+  ck('altn_sign.js a « pas fait » : un anneau, sans signe', /<circle/.test(altnSignSvg('todo', false)) && !/<path d="[^"]/.test(altnSignSvg(
+    'todo', false)));
+  // le groupe : un pli (fold.js), son état, son résumé replié seulement
+  const grp = open => draw(typedGroup({
+    key: 'route',
+    title: 'Route et niveau',
+    summary: '3 304 NM · FL310 · palier KONAN FL260',
+    lines: LINES.slice(1, 3),
+    open
+  })).querySelector('details');
+  let d = grp(false);
+  ck('typedGroup : un <details data-fold> (fold.js) dont le titre porte la pastille de l\'état déduit (réserve)', d?.dataset.fold ===
+    'route' && d.dataset.state === 'reserve' && d.querySelector('summary .f-badge')?.dataset.state === 'reserve' && d.querySelector(
+      'summary b').textContent === 'Route et niveau');
+  ck('typedGroup : replié, le résumé se voit', cs(d.querySelector('[data-summary]')).display !== 'none' && /KONAN/.test(d.querySelector(
+    '[data-summary]').textContent));
+  d = grp(true);
+  ck('typedGroup : ouvert, le résumé ne se voit plus', cs(d.querySelector('[data-summary]')).display === 'none');
+  ck('typedGroup : l\'état donné prime (« pas fait » d\'un groupe pas rempli), et sans lignes il reste un pli', draw(typedGroup({
+    key: 'a',
+    title: 'Météo',
+    state: 'todo',
+    lines: []
+  })).querySelector('details')?.dataset.state === 'todo' && draw(typedGroup({
+    key: 'b',
+    title: 'x',
+    lines: [],
+    done: false
+  })).querySelector('details')?.dataset.state === 'todo');
+  // rien de neuf : les classes sont celles que le cadre avait
+  const used = new Set([...draw(typedGroup({
+    key: 'c',
+    title: 'T',
+    summary: 's',
+    lines: LINES,
+    body: ''
+  })).querySelectorAll('[class]')].flatMap(e => [...e.classList]));
+  ck('aucune classe de plus : ' + [...used].sort().join(' '), [...used].every(c => ['f-dl', 'f-msg', 'f-badge', 'f-group', 'f-muted']
+    .includes(c)));
+  window.__typedBench = {
+    done: true,
+    pass: rows.filter(r => r.ok).length,
+    fail: rows.filter(r => !r.ok).length,
+    rows
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__typedBench.pass} PASS · ${window.__typedBench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>
