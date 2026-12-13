@@ -97,8 +97,6 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
     stats={'objects':len(objects),'sourceCommands':commands,'commands':0,'candidatePaths':0,'otherInk':0,'outsideScope':0,'fragments':0,'samples':0,'components':0,'arrows':0,'checks':0,'rejected':0}
     result={'schema':TRACE_SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'frame':FRAME,'sizePt':list(size),'boundsPdf':None if bounds is None else list(bounds),'verdict':'doute','reason':'detecteur-en-echec','complete':False,'nativeGeometryRead':False,'labels':[],'fragments':[],'components':[],'arrows':[],'rejected':[],'stats':stats,'unread':['semantic-identity-unqualified','runway-assignment-unqualified','conditions-unread','georeferencing-unqualified']}
     if not _LAYOUT.search(text):result['unread'].append('unsupported-native-trace-layout');return result
-    result['labels']=[r for r in clean if _RW.fullmatch(r['text'].strip()) or _QFU.fullmatch(r['text'].strip()) or re.search(r'\b(?:CIRCUIT|TDP|DEP|ARR|FATO|HEL)\b|TOUR DE PISTE',r['text'],re.I)]
-    if len(result['labels'])>256:raise ValueError('native trace context label bound')
     fragments=[];darts=[]
     def push(points,p):
         stats['samples']+=1
@@ -112,6 +110,15 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
     def checked():
         stats['checks']+=1
         if stats['checks']>MAX_CHECKS:raise ValueError('native trace comparison bound')
+    # Classify each label once. Irrelevant labels also spend the work budget;
+    # no arrow may rescan the entire page's text looking for a heading.
+    runway_labels=[];heading_labels=[]
+    for r in clean:
+        checked();rw=_RW.fullmatch(r['text'].strip());q=_QFU.fullmatch(r['text'].strip())
+        if rw:runway_labels.append(r)
+        if q:heading_labels.append((r,int(q[1])))
+        if rw or q or re.search(r'\b(?:CIRCUIT|TDP|DEP|ARR|FATO|HEL)\b|TOUR DE PISTE',r['text'],re.I):result['labels'].append(r)
+        if len(result['labels'])>256:raise ValueError('native trace context label bound')
     for obj in sorted(objects,key=lambda x:x['ref']):
         path=obj.get('path') or [];width=obj.get('linewidth');stroke=bool(obj.get('stroke')) and not obj.get('fill') and type(width) in (int,float) and math.isfinite(width) and 1.3<=width<=1.52
         selected=stroke and _black(obj.get('stroking_color'))
@@ -190,17 +197,14 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
                     supports.append(f['id']);break
         if supports:
             associations=[]
-            for r in clean:
+            for r in runway_labels:
                 rw=r['text'].strip()
-                if not _RW.fullmatch(rw):continue
                 checked();toward=_unit(_v(tip,r['pdfXY']))
                 if not toward or not 2<=math.dist(tip,r['pdfXY'])<=30 or _dot(axis,toward)<math.cos(math.radians(50)):continue
                 headings=[]
-                for h in clean:
-                    q=_QFU.fullmatch(h['text'].strip())
-                    if not q:continue
+                for h,q in heading_labels:
                     checked()
-                    if int(q[1])<=360 and abs((int(q[1])-int(rw[:2])*10+180)%360-180)<=5 and math.dist(r['pdfXY'],h['pdfXY'])<=25:headings.append(h)
+                    if q<=360 and abs((q-int(rw[:2])*10+180)%360-180)<=5 and math.dist(r['pdfXY'],h['pdfXY'])<=25:headings.append(h)
                 if len(headings)==1:associations.append({'runway':rw,'labelPdfXY':r['pdfXY'],'headingText':headings[0]['text'],'headingPdfXY':headings[0]['pdfXY']})
             runways=[associations[0]['runway']] if len(associations)==1 else []
             result['arrows'].append({'objectRef':ref,'tipPdfXY':list(tip),'basePdfXY':list(base),'axisPdf':list(axis),'fragments':sorted(supports),'ambiguous':len(supports)!=1 or len(associations)>1,'runwayEvidence':associations,'runways':runways})

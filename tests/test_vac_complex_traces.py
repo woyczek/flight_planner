@@ -106,6 +106,13 @@ class TraceBounds(unittest.TestCase):
   with patch.object(T,'MAX_OUTPUT_CHARS',chars-1):
    with self.assertRaisesRegex(ValueError,'output'):read(v['objects'],v['labels'])
 
+ def test_heading_search_indexes_irrelevant_labels_once_and_charges_the_bound(self):
+  v=fixture();labels=v['labels']+[{'text':'invented irrelevant words '*19,'x':400,'y':400} for _ in range(T.MAX_LABELS-len(v['labels']))]
+  r=read(v['objects'],labels);base=read(v['objects'],v['labels']);self.assertEqual(r['arrows'],base['arrows']);self.assertEqual(r['stats']['checks']-base['stats']['checks'],len(labels)-len(v['labels']))
+  with patch.object(T,'MAX_CHECKS',r['stats']['checks']):self.assertEqual(read(v['objects'],labels),r)
+  with patch.object(T,'MAX_CHECKS',r['stats']['checks']-1):
+   with self.assertRaisesRegex(ValueError,'comparison'):read(v['objects'],labels)
+
  def test_arrow_and_text_bounds_at_limit_and_next(self):
   obj=fixture()['objects'][0];objects=[dict(copy.deepcopy(obj),ref='C'+str(i)) for i in range(T.MAX_ARROWS)];read(objects)
   with self.assertRaisesRegex(ValueError,'arrow'):read(objects+[dict(copy.deepcopy(obj),ref='L0')])
