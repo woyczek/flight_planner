@@ -106,6 +106,12 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   nothing before it is touched (unless the author chose it). Out of the sheet the map is given back (`stopMap`). Case N313.
   An aerodrome the file does not locate is placed by the position of the base, the same as in the workshop: ONE function,
   `editor_map.js adPosition` (SOG-0927), with the guard of SOG-0506 — an aerodrome of a local source is not placed. Case N314.
+- **The list does not move under the finger** (N315; the relay, 13 Dec 2026, the cause of N292: the rows slid down while the pilot
+  touched, and on a phone the wrong mission could open). What stands above the rows, « En vol » (the flight started, SOG-0617) and
+  « Mes missions affectées » with their reading marks (SOG-0114, SOG-0442), is read with the registry and before the rows are first
+  drawn. Afterwards a flight that starts or ends changes the block « En vol » alone (the rows are not redrawn), and every drawing of
+  the list paints « Mes missions affectées » in its place. A sheet the address gives back (a reload, the browser's Back,
+  `#missions?open=<ID>`) is not preceded by the list: the screen waits while its mission is read. The screen once loaded is unchanged.
 - Below Complet, the list is read-only in the same way; the module needs no level to choose.
 
 ### 3 bis. Add missions from YAML (SOG-0212 b)

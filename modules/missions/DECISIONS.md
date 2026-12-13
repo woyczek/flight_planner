@@ -436,3 +436,21 @@
   redraws its map). The copy of `mission_map.js` took the first answer of the base without the guard: an aerodrome marked
   local was placed on the map of « Théâtre » (N314 red before: labels XLOC and XTST; green after: XTST only). The block's test
   of a code becomes the suite's (`ED.isCode`, the same four signs).
+- **13 Dec 2026 — the list does not move under the finger** (N315; the relay, from the cause of N292, red under load in the train of
+  midnight). The mount drew the rows, then the flight read redrew the WHOLE list with « En vol » above them, and « Mes missions
+  affectées » filled in above them after every report of `cr/reports/` was read: the row of a mission slid twice (390: 499, 602, then
+  747 px; 1280: 392, 480, 578), and a reload that gave a sheet back by its address drew the list first, then the sheet over it.
+  - **Read before the first drawing of the rows**: the flight (`flightRead(s, false)`, which reads only) and the assignments with
+    their marks (`assignedRead`), in parallel with the registry. Chosen over a place reserved for « En vol »: its height is not known
+    before the read, and « Mes missions affectées » pushed the rows the same way.
+  - **Afterwards**: a flight that starts or ends changes the block « En vol » alone (`inFlightPaint`), never the rows; every drawing
+    of the list paints « Mes missions affectées » (`draw` left it empty and hidden, and nothing painted it again).
+  - **A sheet given back by the address** (`reopenId`, `?open=`): `draw` holds the list (`s.holdList`) until the opening ends;
+    an id unknown to the rows gives the list, as before.
+  - Not changed, said: the rows that the reports and my notes change (`results`, « volée le … ») are still redrawn in their box
+    after the first drawing, and the missions out of the registry (`unlisted`, normally none) still come after it.
+  - **« Mes missions affectées » out of `module.js`**: with these changes the file went over 3 000 lines (3 019, I65); the group,
+    its read, its reading marks, its drawing and its sixteen texts, moved as they are into `assigned_view.js` (`read(s, live)`,
+    `paint(s, prepare)`; `module.js` keeps `prepareHtml`, which the sheet draws too, and hands it over). `module.js`: 2 923 lines.
+  - N315 red before (the row's first drawing without « En vol » nor the group; three places; the list drawn under the sheet), green
+    after; the loaded list captured before and after, identical to the pixel at 390 and 1280.

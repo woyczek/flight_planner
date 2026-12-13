@@ -11,6 +11,7 @@ export const meta = {
     'editor_view.js',
     'draft.js',
     'editor_drawers.js', 'catalog.js', 'catalog.yaml', 'editor_trial.js', 'editor_thumb.js', 'editor_map.js', 'assigned.js',
+    'assigned_view.js',
     'editor_flow.js', 'editor_flow_view.js',
     'editor_flow_texts.js', // SOG-0620 lot 2 : le déroulé de l'atelier (Création), importé par editor_view.js
     'skeleton.js',

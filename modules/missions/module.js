@@ -32,7 +32,7 @@ import {
 import * as FL from './follow.js'; // SOG-0897 : le suivi d'une mission (mes CR, mes notes, mon abandon, la V2 lue) — le calcul pur
 import * as BM from './brief_map.js'; // SOG-0457 : « Théâtre », la carte de la mission dans le Brief
 import * as AS from './assigned.js'; // « Mes missions affectées » (SOG-0114 (A)) : le calcul pur
-import * as DR from './drawers.js'; // SOG-0442 : mon carnet d'une mission (le « lu » de l'enveloppe), pour la marque de la liste
+import * as AV from './assigned_view.js'; // « Mes missions affectées » : lues et peintes (N315, sorti de ce fichier)
 import *
 as DW from './drawers_view.js'; // la section « Tiroirs » de la fiche (SOG-0441) : l'écran et ses gestes, à la session « Affectation des missions »
 import {
@@ -482,28 +482,7 @@ const TX = {
     'Alle Missionen dieses Filters wurden bereits geflogen.', 'Todas las misiones de este filtro ya se han volado.'
   ],
   flown: ['volée le {d}', 'flown on {d}', 'geflogen am {d}', 'volada el {d}'],
-  // SOG-0114 (A) : les missions qu'une affectation de la compagnie donne à ce pilote
-  assignedHead: ['Mes missions affectées', 'My assigned missions', 'Meine zugewiesenen Missionen', 'Mis misiones asignadas'],
-  assignedOff: ['décollage {ad} {t}', 'take-off {ad} {t}', 'Start {ad} {t}', 'despegue {ad} {t}'],
-  assignedFerry: ['convoyage', 'ferry', 'Überführung', 'traslado'],
-  assignedRdv: ['rendez-vous {t}', 'rendezvous {t}', 'Treffpunkt {t}', 'encuentro {t}'],
-  // SOG-0442 (maquette v3 d'Affectation, validée par l'ergonome le 04/12) : l'astreinte, le convoyage que je vole avant ma mission, l'ordre
-  // de convoyage, la marque de lecture — courte, jamais coupée ; la phrase entière « Ordre modifié depuis votre lecture. » est dans la fiche
-  assignedStandby: ['Astreinte : {v}', 'Stand-by: {v}', 'Bereitschaft: {v}', 'Alerta: {v}'],
-  standbyFromTo: ['du {a} au {b}', 'from {a} to {b}', 'von {a} bis {b}', 'del {a} al {b}'],
-  standbyFrom: ['à partir du {a}', 'from {a}', 'ab {a}', 'desde el {a}'],
-  standbyNotice: ['décollage sous {n} min', 'take-off within {n} min', 'Start binnen {n} min', 'despegue en menos de {n} min'],
-  assignedFerryLeg: ['Convoyage avant la mission : {v}', 'Ferry flight before the mission: {v}', 'Überführung vor der Mission: {v}',
-    'Traslado antes de la misión: {v}'
-  ],
-  ferryOff: ['décollage {t}', 'take-off {t}', 'Start {t}', 'despegue {t}'],
-  convoyFor: ['pour {p}', 'for {p}', 'für {p}', 'para {p}'],
-  convoyTo: ['vers {ad}', 'to {ad}', 'nach {ad}', 'hacia {ad}'],
   prepareConvoy: ['Préparer ce convoyage', 'Prepare this ferry flight', 'Diese Überführung vorbereiten', 'Preparar este traslado'],
-  orderUnread: ['ordre non lu', 'order not read', 'Auftrag ungelesen', 'orden no leída'],
-  orderChanged: ['ordre modifié', 'order changed', 'Auftrag geändert', 'orden modificada'],
-  meetOpen: ['Ouvrir', 'Open', 'Öffnen', 'Abrir'],
-  meetCopy: ['Copier', 'Copy', 'Kopieren', 'Copiar'],
   meetCopied: ['Copié : {v}', 'Copied: {v}', 'Kopiert: {v}', 'Copiado: {v}'],
   drawn: ['Tirée au sort', 'Drawn at random', 'Zufällig gezogen', 'Sorteada'],
   route: ['Trajet', 'Route', 'Strecke', 'Trayecto'],
@@ -1041,6 +1020,10 @@ export async function mount(el, ctx) {
   if (ctx.query?.view === 'registry') regOpen(s); // l'écran Registre par l'adresse (#missions?view=registry, Compagnie › Registre)
   s.openAsked = typeof ctx.query?.open === 'string' ? ctx.query.open :
     ''; // SOG-0617 : #missions?open=<id>, ouverte une fois la liste lue
+  // N315 (la cause de N292) : la liste ne bouge pas sous le doigt. Ce qui se pose AU-DESSUS des lignes, « En vol » (le vol démarré) et « Mes
+  // missions affectées » (avec leurs marques de lecture), est lu en même temps que le registre et attendu avant le premier dessin des lignes :
+  // rien n'arrive plus au-dessus d'elles ensuite pour les pousser vers le bas pendant qu'un pilote touche.
+  const above = Promise.all([flightRead(s, false), AV.read(s, () => S === s)]);
   let got = await yamlFile(ctx, REGISTRY);
   if (S !== s) return;
   if (got.why === 'late') {
@@ -1053,12 +1036,20 @@ export async function mount(el, ctx) {
   s.rows = MS.readRegistry(got.doc).filter(r => !r.organisation).sort((a, b) => b.id.localeCompare(a.id)); // les séries récentes d'abord
   s.v2 = FL.v2Of(got.doc, MS.readRegistry); // SOG-0897 : le suivi de la V2, tel que la ligne du registre le garde
   s.idx = null; // l'index de la recherche se rebâtit à la prochaine frappe sur ces lignes (SOG-0288)
+  await above;
+  if (S !== s) return;
+  // N315 : une fiche que l'adresse rend (un rechargement, le Retour du navigateur, #missions?open=<id>) ; la liste n'est pas dessinée sous elle le
+  // temps de lire sa mission (draw la retient), un toucher sur elle tomberait sur la fiche. Une mission inconnue des lignes : la liste, ensuite.
+  const held = s.holdList = !s.open && !s.reg && !!(reopenId() || String(s.openAsked || '').trim());
   if (!s.open && !s.reg) draw(s);
   await unlisted(s, got.doc);
   if (S !== s) return;
-  reopen(s);
-  openAsked(s);
-  flightRead(s);
+  const opening = [reopen(s), openAsked(s)].filter(Boolean);
+  if (held) Promise.allSettled(opening).then(() => {
+    if (S !== s) return;
+    s.holdList = false;
+    if (!s.open && !s.reg && !s.ed) draw(s);
+  });
   s.unflight = s.ctx.data.watch?.('pilot/', paths => S === s && [].concat(paths || []).includes(flightPath(s)) && flightRead(s));
   s.flown = await FL.flownOf(s); // les CR lus : follow.js (SOG-0897)
   s.mine = await FL.mineOf(s); // SOG-0897 : mes notes et mes abandons
@@ -1066,28 +1057,27 @@ export async function mount(el, ctx) {
   // une saisie de « Mes notes »
   if (S === s && s.open && !s.ed && !s.el.querySelector('[data-k="svnotes"]:focus')) draw(s);
   if (S === s && !s.open) results(s);
-  // SOG-0114 (A) : les affectations de ce pilote, lues une fois ; le groupe posé à sa place sans redessiner la liste
-  const idx = await Promise.resolve().then(() => s.ctx.data.get('missions/affectations.json')).catch(() => null);
-  if (S !== s) return;
-  s.assigned = AS.mine(idx, s.ctx.identity?.trigram);
-  assignedPaint(s);
-  assignedMarks(s, idx);
 }
 /** SOG-0503 : le montage retrouve une entrée d'historique « mission ouverte » (le Retour du navigateur depuis la Carte recharge la page ou
  *  remonte le module) : la mission se rouvre, son détail aussi s'il était ouvert ; les entrées existent déjà (rien n'est poussé), « Retour »
  *  revient donc à la liste comme avant. Un identifiant inconnu des lignes lues : la liste, sans rien dire. */
 function reopen(s) {
   const st = history.state,
-    id = st && (st.missions === 'open' || st.missions === 'detail') ? String(st.id || '') : '';
-  if (!id || s.open || s.reg) return;
+    id = reopenId();
+  if (!id || s.open || s.reg) return null;
   const row = (s.rows || []).find(r => r.id === id);
-  if (!row) return;
-  openMission(s, row, false, null, true).then(() => {
+  if (!row) return null;
+  return openMission(s, row, false, null, true).then(() => {
     if (S === s && s.open?.row === row && st.missions === 'detail') {
       s.open.detail = true;
       draw(s);
     }
   });
+}
+/** SOG-0503 : l'identifiant de la mission que l'entrée d'historique tient ouverte ('' sans elle). */
+function reopenId() {
+  const st = history.state;
+  return st && (st.missions === 'open' || st.missions === 'detail') ? String(st.id || '') : '';
 }
 /** SOG-0617 : le vol courant de ce pilote, pilot/<TRI>/current_flight.json (le trigramme validé : trois lettres) ; '' sans trigramme. */
 const flightPath = s => {
@@ -1095,8 +1085,8 @@ const flightPath = s => {
   return tri ? `pilot/${tri}/current_flight.json` : '';
 };
 /** SOG-0617 (F13) : la mission du vol DÉMARRÉ, relue (une entrée non fiable : écrite par Carburant et la Carte, d'un autre appareil
- *  aussi) — s.inFlight = { id, at } ou null ; la liste et la fiche de cette mission redessinées quand elle change. */
-async function flightRead(s) {
+ *  aussi) — s.inFlight = { id, at } ou null ; quand elle change, le bloc « En vol » de la liste, ou la fiche de cette mission redessinée. */
+async function flightRead(s, paint = true) {
   const path = flightPath(s),
     f = path ? await Promise.resolve().then(() => s.ctx.data.get(path)).catch(() => null) : null;
   if (S !== s) return;
@@ -1109,8 +1099,20 @@ async function flightRead(s) {
   if (JSON.stringify(next) === JSON.stringify(s.inFlight ?? null)) return;
   const was = s.inFlight?.id;
   s.inFlight = next;
-  // la liste, ou la fiche de la mission qui entre en vol ou en sort ; l'atelier, le registre, « Ajouter » et « Déplacer » ne bougent pas
-  if (!s.ed && !s.reg && !s.add && !s.move && (!s.open || [was, next?.id].includes(s.open.row?.id))) draw(s);
+  // la fiche de la mission qui entre en vol ou en sort, redessinée ; la liste : le bloc « En vol » seul (N315), ses lignes ne sont pas
+  // redessinées ; l'atelier, le registre, « Ajouter » et « Déplacer » ne bougent pas ; au montage (paint faux), la lecture seule
+  if (!paint || s.ed || s.reg || s.add || s.move) return;
+  if (!s.open) inFlightPaint(s);
+  else if ([was, next?.id].includes(s.open.row?.id)) draw(s);
+}
+/** N315 : le bloc « En vol » de la liste posé, changé ou retiré à sa place, sans redessiner les lignes ; « Mes missions affectées » repeint
+ *  (le bouton de la mission en vol y dit « Voir le vol en cours »). */
+function inFlightPaint(s) {
+  const pane = s.el?.querySelector('[data-pane=list]');
+  if (!pane) return;
+  pane.querySelector(':scope > [data-inflight]')?.remove();
+  pane.insertAdjacentHTML('afterbegin', inFlightHtml(s));
+  AV.paint(s, prepareHtml);
 }
 /** SOG-0617 : l'heure du départ du vol en cours, « 14:05Z ». */
 const sinceZ = s => s.inFlight ? `${s.inFlight.at.slice(11, 16)}Z` : '';
@@ -1134,74 +1136,7 @@ function openAsked(s) {
   const id = String(s.openAsked || '').trim().toUpperCase();
   s.openAsked = '';
   const row = id && !s.open && !s.reg ? s.rows.find(r => r.id === id) : null;
-  if (row) openMission(s, row);
-}
-/** SOG-0442 : la marque de lecture de chaque mission affectée (AS.orderState) — mon carnet de la mission relu (pilot/<TRI>/missions/<id>.json,
- *  le « lu » de l'enveloppe de T3, dans la séance de cette affectation) ; la liste redessinée une fois toutes lues. Une ligne de convoyage n'a pas
- *  d'enveloppe : pas de marque. Vingt missions au plus. */
-async function assignedMarks(s, idx) {
-  const me = MS.triOf(s.ctx.identity?.trigram),
-    lines = Array.isArray(idx?.assignments) ? idx.assignments : [],
-    mine = (s.assigned || []).filter(a => a.role === 'mission'),
-    ids = [...new Set(mine.map(a => a.mission))].slice(0, 20),
-    marks = {};
-  if (!me || !ids.length) return;
-  await Promise.all(ids.map(async id => {
-    const path = DR.bookPath(me, id),
-      doc = path ? await Promise.resolve().then(() => s.ctx.data.get(path)).catch(() => null) : null,
-      book = DR.bookFor(DR.readBook(doc, id), DR.seanceOf({
-        mission: id,
-        me,
-        lines
-      }));
-    marks[id] = AS.orderState(mine.find(a => a.mission === id), book?.readAt ?? null);
-  }));
-  if (S !== s) return;
-  s.assignedMarks = marks;
-  assignedPaint(s);
-}
-/** SOG-0114 (A) : « Mes missions affectées » en tête de la liste — dès qu'une affectation porte mon trigramme, et seulement alors
- *  (pas de drapeau d'usage) ; chaque ligne : la mission, le décollage (terrain, jour et heure Z), l'aéronef et l'indicatif, le rendez-vous et
- *  les canaux quand l'affectation les porte, « Préparer ce vol » en un geste. Jamais le tirage au sort. SOG-0442 (maquette v3 validée le
- *  04/12) : la marque « ordre non lu » / « ordre modifié » ; l'astreinte (sans « décollage » quand elle n'en a pas) ; le convoyage que je vole
- *  avant la mission, dit seulement (son geste est dans la liseuse) ; une ligne de convoyage dit pour qui et vers où, et son bouton prépare le
- *  convoyage. Les équipiers sont dans l'ordre de mission, jamais ici. Une immatriculation ne se coupe jamais. */
-function assignedPaint(s) {
-  const box = s.el?.querySelector('[data-assigned]');
-  if (!box) return;
-  const list = s.assigned || [],
-    marks = s.assignedMarks || {},
-    z = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}Z` : '',
-    nobr = t => t ? `<span class="ms-nobr">${esc(t)}</span>` : '',
-    meet = m => `<span class="ms-meet" data-meet="${esc(m.kind)}">${esc(m.label)}${m.url ? ` <a class="f-linkbtn" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer" data-meetopen>${esc(s.tt(TX.meetOpen))}</a>` : ''}${m.value ? ` <code>${esc(m.value)}</code> <button type="button" class="f-linkbtn" data-do="meetcopy" data-v="${esc(m.value)}">${esc(s.tt(TX.meetCopy))}</button>` : ''}</span>`,
-    // la petite ligne de l'appareil : une astreinte sans décollage ne dit pas « décollage »
-    off = a => a.takeoff || (a.departure && !a.standby) ? s.tt(TX.assignedOff, {
-      ad: a.departure,
-      t: z(a.takeoff)
-    }).replace(/\s+/g, ' ').trim() : '',
-    first = a => [a.ferry ? esc(s.tt(TX.assignedFerry)) : '', esc(off(a)), nobr([a.registration, a.type].filter(Boolean).join(' ')), esc(a
-      .callsign)].filter(Boolean).join(' · '),
-    // l'astreinte : son terrain quand la ligne n'a pas de décollage (« LFSO, du 07/12 22:00Z au 08/12 02:00Z, décollage sous 15 min »)
-    standby = (sb, ad) => [ad, sb.endAt ? s.tt(TX.standbyFromTo, {
-      a: z(sb.readyAt),
-      b: z(sb.endAt)
-    }) : s.tt(TX.standbyFrom, {
-      a: z(sb.readyAt)
-    }), sb.noticeMin != null ? s.tt(TX.standbyNotice, {
-      n: sb.noticeMin
-    }) : ''].filter(Boolean).join(', '),
-    leg = f => [`${f.from} → ${f.to}`, f.takeoff ? s.tt(TX.ferryOff, {
-      t: z(f.takeoff)
-    }) : ''].filter(Boolean).join(', '),
-    convoy = a => [a.forPilot ? s.tt(TX.convoyFor, {
-      p: a.forPilot
-    }) : '', a.destination ? s.tt(TX.convoyTo, {
-      ad: a.destination
-    }) : ''].filter(Boolean).join(', '),
-    mark = a => a.role === 'mission' && marks[a.mission] ? ` <span class="ms-ordermark" data-order="${esc(marks[a.mission])}">${esc(s.tt(marks[a.mission] === 'changed' ? TX.orderChanged : TX.orderUnread))}</span>` : '',
-    row = a => `<div class="f-item ms-assigned" data-assigned-id="${esc(a.mission)}" data-role="${esc(a.role)}"><span><b>${esc(a.mission)}</b>${mark(a)} ${esc(a.title)}<small class="f-muted">${first(a)}</small>${a.standby ? `<small data-standby>${esc(s.tt(TX.assignedStandby, { v: standby(a.standby, a.takeoff ? '' : a.departure) }))}</small>` : ''}${a.ferryLeg ? `<small data-ferryleg>${esc(s.tt(TX.assignedFerryLeg, { v: leg(a.ferryLeg) }))}</small>` : ''}${a.ferry && convoy(a) ? `<small data-convoy>${esc(convoy(a))}</small>` : ''}${a.rdv ? `<small data-rdv>${esc(s.tt(TX.assignedRdv, { t: a.rdv.startsWith('H') ? a.rdv : z(a.rdv) }))}</small>` : ''}${a.meet.length ? `<small class="ms-meets">${a.meet.map(meet).join('')}</small>` : ''}</span>${prepareHtml(s, a.mission, a.role)}</div>`;
-  box.hidden = !list.length;
-  box.innerHTML = list.length ? `<h2 class="ms-asshead">${esc(s.tt(TX.assignedHead))}</h2><div class="f-list">${list.map(row).join('')}</div>` : '';
+  return row ? openMission(s, row) : null;
 }
 
 const UNLISTED_MAX = 500; // fichiers de mission hors registre lus à un affichage, au plus (un dépôt hors norme ne bloque pas l'écran)
@@ -1317,6 +1252,7 @@ const filtered = s => s.rows.filter(r => playable(s, r) && ofAirline(s, r) && (!
 
 /** Dessine la liste, ou la mission choisie. */
 function draw(s) {
+  if (s.holdList && !s.ed && !s.open && !s.reg && !s.add && !s.move) return; // N315 : une fiche revient par l'adresse, la liste attend
   s.ctx.helpAnchor?.(() => s.ed ? 'missions-editor' : s.open ? 'missions-open' : s.reg ? 'missions-registry' : 'missions-list');
   for (const u of s.urls || []) URL.revokeObjectURL(u);
   s.urls = [];
@@ -1352,6 +1288,7 @@ function draw(s) {
     keep
   ); // lot 6 : la page reprend sa place ; une image plus tard, si personne n'a défilé, une dernière fois (la carte et le profil ont pris leur hauteur)
   edAfter(s); // SOG-0444, lot P2 : la carte de l'atelier, reposée après chaque dessin (retirée hors de l'atelier)
+  AV.paint(s, prepareHtml); // N315 : « Mes missions affectées » repeint à chaque dessin de la liste
 }
 
 /** La date d'un compte rendu en « jj/mm/aaaa ». */

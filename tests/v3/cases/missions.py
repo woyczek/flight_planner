@@ -4068,7 +4068,7 @@ def n62(c):
     c.until(f"document.querySelectorAll('{G}:not([hidden]) [data-assigned-id]').length === 1", timeout=20000, what='one assigned mission, mine')
     c.eq(c.js(f"document.querySelector('{G} [data-assigned-id]').dataset.assignedId"), 'X-701A', 'mine only: not another pilot\'s, not a cancelled or past one', what='mine')
     t = norm(c.text(G))
-    c.ok(norm(tx(MS, 'assignedHead', c.lang)) in t and 'LFRS' in t and 'F-TEST C30J' in t and 'TEST01' in t, t, 'the take-off, the aircraft, the callsign')
+    c.ok(norm(tx('modules/missions/assigned_view.js', 'assignedHead', c.lang)) in t and 'LFRS' in t and 'F-TEST C30J' in t and 'TEST01' in t, t, 'the take-off, the aircraft, the callsign')
     c.ok(c.js(f"!!document.querySelector('{G} [data-rdv]')"), t, 'the rendezvous, the assignment carries it')
     c.eq(c.js(f"document.querySelector('{G} [data-do=prepare]').getAttribute('href')"), '#fuel?mission=X-701A', '« Préparer ce vol » in one gesture', what='prepare')
     # retouche de l'ergonome (14/11, 1 h 30) : pour un pilote affecté, sa mission vient avant le tirage — le groupe au-dessus de la rangée « Tirer au sort »
@@ -18815,3 +18815,66 @@ def n314(c):
     c.wait(800)  # the answer for XLOC, asked at the same time, has come too
     c.eq(sorted(set(c.js(lbl))), ['XTST'], 'the map shows XTST (published) and never XLOC (marked local: no position from the base)', what='labels')
     c.check_errors()
+
+
+# ---- The list of Missions does not move under the finger (the cause of N292, a defect of the screen: the relay, 13/12). Watched from the first
+# mutation of the page, before the module mounts (an init script): every position the row of X-905A takes in the list, what stands above it when it
+# first appears, and whether the list is ever drawn on a load that gives the sheet back by its address.
+_STILL_JS = """(() => { const M = '[data-module="missions"]', w = window.__still = { tops: [], first: null, list: false, sheet: false };
+  const look = () => {
+    const e = document.querySelector(M + ' [data-list] [data-id="X-905A"]');
+    if (document.querySelector(M + ' .ms-sheet[data-id="X-905A"]')) w.sheet = true;
+    if (!e) return;
+    if (!w.sheet) w.list = true;
+    const t = Math.round(e.getBoundingClientRect().top + scrollY), box = document.querySelector(M + ' [data-assigned]');
+    if (!w.first) w.first = { inflight: !!document.querySelector(M + ' [data-inflight] [data-id="X-905A"]'), assigned: !!box && !box.hidden };
+    if (w.tops[w.tops.length - 1] !== t) w.tops.push(t) };
+  new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }) })()"""
+
+
+@case('N315', 'Missions › the list does not move under the finger: for a pilot in flight on an assigned mission, « En vol » and « Mes missions '
+      'affectées » are in the list from its first drawing; the row of the mission keeps the one place it first had; a reload that gives the sheet back '
+      'by its address never draws the list under it',
+      'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='the relay, 13/12 (the cause of N292): the flight read redrew the whole list with « En vol » above it, and « Mes missions affectées » '
+      'filled in above it later still: the rows slid down while the pilot touched, and on a phone the wrong mission could open. The screen once '
+      'loaded is unchanged (captures before and after)')
+def n315(c):
+    import json
+    start = '2026-12-13T08:00:00Z'   # a fixed start: the line « En vol » says the same time on every run (the captures compare)
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+            'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    flight = {'schema': 1, 'by': 'fuel', 'updated_at': start, 'mission': 'X-905A', 'started': {'at': start},
+              'aircraft': {'type': 'EC25', 'registration': 'F-TEST'},
+              'route': {'text': 'XTST XTSU', 'dep': 'XTST', 'arr': 'XTSU', 'points': [{'id': 'XTST', 'lat': 45.0, 'lon': 1.0}, {'id': 'XTSU', 'lat': 44.5, 'lon': 1.0}],
+                        'distanceNm': 30, 'trackDeg': 180}, 'level': {'ft': 1500}}
+    assignments = {'assignments': [{'mission': 'X-905A', 'pilot': 'ABC', 'callsign': 'AZUR', 'team': 'A', 'takeoff': start}]}
+    row = f'{M} [data-list] [data-id="X-905A"]'
+    still = "window.__still ? JSON.stringify(window.__still) : ''"
+    try:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _PV_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _PV_MISSION]])
+        c.page.add_init_script(_STILL_JS)
+        c.open('missions', wait=False, app='company', docs=[['pilot/ABC/current_flight.json', flight, 'document'], ['missions/affectations.json', assignments, 'document']])
+        c.until(f"!!document.querySelector('{row}') && !!document.querySelector('{M} [data-inflight] [data-id=\"X-905A\"]') "
+                f"&& document.querySelector('{M} [data-assigned]')?.hidden === false", timeout=30000, what='the list, « En vol » and « Mes missions affectées »')
+        c.quiet(still, quiet=1500, timeout=30000)   # every read of the mount done: nothing moves any more
+        w = c.js('window.__still')
+        c.eq(w['first'], {'inflight': True, 'assigned': True}, '« En vol » and « Mes missions affectées » are there when the row first appears: '
+             'nothing comes in above it afterwards', what='first drawing')
+        c.eq(len(w['tops']), 1, 'the row of X-905A keeps the one place it first had (every place it took: ' + json.dumps(w['tops']) + ')', what='places')
+        c.shot(f'N315_{c.width}_liste.png')
+        c.tap(row, timeout=15000)
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A'", timeout=20000, what='the sheet of X-905A')
+        # the reload gives the sheet back by its address: the list is never drawn under it on the way
+        c.page.reload()
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A'", timeout=30000, what='the sheet of X-905A back by its address')
+        c.quiet(still, quiet=1500, timeout=30000)
+        w = c.js('window.__still')
+        c.eq(w['list'], False, 'the reload that gives the sheet back never draws the list first (a touch on it would land on the sheet)', what='reload')
+        c.check_errors()
+    finally:
+        c.context.unroute(re.compile(r'/__setup/status'))
+    c.js(_DW_CLEAR)
