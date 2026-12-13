@@ -17528,6 +17528,30 @@ timeline:
 """
 
 
+# N292 under load (the train of midnight, 13/12): the row of X-905A was there but its tap ran out at 5 s. The list is drawn first; the flight read
+# afterwards (flightRead, asynchronous) redraws the WHOLE list with « En vol » above it: the row is replaced and pushed down, late under load,
+# during the tap. The row is touched when it is reachable: the « En vol » block drawn (the flight of the case is started on X-905A), the row's box
+# unchanged for 500 ms, and nothing over its centre when it is on the screen (Playwright scrolls it in otherwise).
+_N292_ROW = f"""(() => {{ const e = document.querySelector('{M} [data-list] [data-id="X-905A"]'); if (!e) return null;
+  const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = y >= 0 && y < innerHeight && x >= 0 && x < innerWidth;
+  return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), on ? e.contains(document.elementFromPoint(x, y)) : 'off'] }})()"""
+
+
+def n292_open(c, what, opened=None):
+    """Touches the row of X-905A in the list once it is reachable (_N292_ROW): never on a row the flight read is about to redraw. `opened`, a
+    predicate: the sheet of X-905A came back by itself (the address, after a reload); then the list is gone and nothing is touched."""
+    alt = f'({opened}) || ' if opened else ''
+    c.until(alt + f"(!!document.querySelector('{M} [data-inflight] [data-id=\"X-905A\"]') && !!document.querySelector('{M} [data-list] [data-id=\"X-905A\"]'))",
+            timeout=30000, what=what)
+    if opened and c.js(opened):
+        return
+    row = c.quiet(_N292_ROW, quiet=500, timeout=30000)
+    if opened and c.js(opened):
+        return
+    c.ok(bool(row) and row[2] > 0 and row[4] is not False, row, 'the row of X-905A is there, still, and nothing covers its centre')
+    c.tap(f'{M} [data-list] [data-id="X-905A"]', timeout=15000)   # a ceiling for the gesture itself on a loaded workstation, not a pause
+
+
 @case('N292', 'Missions › the pilot\'s block « Suite de la mission », SOG-0620 lot 3: « Prévu » sits between « Ce que vous pouvez faire » and « Avant »; the events '
       'with their clock time (hh:mmZ), the imposed time does not slide, the status line only for the events of the pilot\'s own team (Blue): « tenu à … (dans la '
       'tolérance) », « dans n min · 10 min après … tenu »; none under the event of Red; the last event held and the next two shown, the rest folded in « 1 autre »',
@@ -17575,8 +17599,7 @@ def n292(c):
         c.open('missions', wait=False, app='company', docs=[['pilot/ABC/current_flight.json', flight, 'document'], ['missions/affectations.json', assignments, 'document'],
                                                                             ['pilot/DEF/missions/X-905A.json', peer_book, 'document'],
                                                                             ['pilot/GHI/missions/X-905A.json', mate_book, 'document']])
-        c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-905A\"]')", timeout=20000, what='the list')
-        c.tap(f'{M} [data-list] [data-id="X-905A"]')
+        n292_open(c, 'the list, with the flight of X-905A under « En vol »')
         c.until(f"!!document.querySelector('{S} [data-dw-planned]')", timeout=30000, what='the section « Prévu »')
         c.eq(c.text(f'{S} [data-dw-planned] .dw-kick'), 'Prévu', 'the title of the section', what='kick')
         c.ok(c.js(f"""(() => {{ const h = document.querySelector('{S}'), p = h.querySelector('[data-dw-planned]'), a = h.querySelector('[data-dw-acts], [data-actslot] [data-dw-acts]'),
@@ -17619,7 +17642,7 @@ def n292(c):
         open_again = f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A'"
         c.until(f"{open_again} || !!document.querySelector('{M} [data-list] [data-id=\"X-905A\"]')", timeout=20000, what='the sheet or the list again')
         if not c.js(open_again):
-            c.tap(f'{M} [data-list] [data-id="X-905A"]')
+            n292_open(c, 'the list again, with the flight of X-905A under « En vol », or its sheet back by itself', opened=open_again)
         c.until(f"document.querySelector('{S} [data-pv=\"EV-1\"]')?.hasAttribute('data-held')", timeout=40000, what='« tenu à » kept after the reload')
     finally:
         c.context.unroute(re.compile(r'/__setup/status'))
