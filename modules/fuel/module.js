@@ -26,6 +26,8 @@ import * as NL from './altn_nolen.js'; // SOG-0858 : sans longueur de piste mini
 import * as WIND from '../../frame/lib/wind.js'; // le vent sur une piste : une règle pour Carburant et la Carte (refonte § 10.33 R-F1)
 import * as WD from './winds.js';
 import * as PG from './progress.js';
+import * as NAV from './nav_plan.js'; // SOG-0928 : le plan de navigation écrit dans le vol (quote.nav), lu par la Carte
+import * as MAG from '../../frame/lib/mag_course.js'; // SOG-0928 : la déclinaison du cadre, une lecture par case de 1°
 import * as RT from '../../frame/lib/route_text.js';
 import {
   gcNm,
@@ -9133,7 +9135,7 @@ function shareProfile(C) {
   // SOG-0377 (a) : une série de choix de procédures pas finie, ou la relecture de la route qui la suit : c'est sa fin qui écrit le vol
   if (procsPending() || routeReading() || S.P?.settling?.()) return;
   const p = profileOf(C),
-    sum = quoteSummary(C.q),
+    sum = quoteSummary(C.q, p),
     cur = S.flight,
     lenient = cur.quote != null && cur.quote.distanceNm == null;
   if (JSON.stringify(p) === JSON.stringify(cur.profile ?? null) && quoteCmp(sum, lenient) === quoteCmp(cur.quote ?? null, lenient)) return;
@@ -9160,8 +9162,8 @@ function shareProfile(C) {
  *  et legs : à chaque point du chemin volé (ceux de la route sans procédure choisie), les minutes cumulées
  *  depuis le lâcher des freins (roulage à part : settings.taxiMin), tirées de l'horaire prévu du devis (montée,
  *  croisière par tronçon avec son vent, descente), avec l'origine du point (route, sid, star, app), et taxiMin, ce roulage ;
- *  null sans devis chiffré. */
-function quoteSummary(q) {
+ *  nav : le plan de navigation (SOG-0928, navOf) ; null sans devis chiffré. p : le profil du devis (profileOf). */
+function quoteSummary(q, p) {
   if (!q?.hasFuel) return null;
   const P = progressPlan(S.C),
     pts = progPath().pts,
@@ -9179,8 +9181,32 @@ function quoteSummary(q) {
       id: pts[e.i]?.id || '',
       min: Math.max(0, Math.round((e.at / 60000 - taxi) * 10) / 10),
       origin: pts[e.i]?.origin || 'route'
-    })) : null
+    })) : null,
+    nav: P ? navOf(P, pts, p) : null
   };
+}
+/** SOG-0928 : le plan de navigation (nav_plan.js) sur l'horaire P du devis, le chemin volé pts et le chemin vertical du profil p ; la
+ *  déclinaison est lue une fois par case de 1° (magVarCache du cadre) et, quand elle arrive, le devis est réécrit. */
+function navOf(P, pts, p) {
+  const ok = pts.filter(x => Number.isFinite(+x?.lat) && Number.isFinite(+x?.lon)),
+    mc = S.magC || (S.magC = MAG.magVarCache(S.ctx.aerodb)),
+    key = ok.map(x => `${x.lat},${x.lon}`).join(';');
+  if (S.magFor !== key) {
+    S.magFor = key;
+    mc.loadLegs(ok).then(() => S && refresh(), () => {});
+  }
+  return NAV.navRows({
+    points: ok,
+    P,
+    marks: p?.marks,
+    path: p?.path,
+    q: S.C.q,
+    planTasKt: FPL.planTasKt(S.C),
+    legWinds: legWindsOf(ok),
+    wind: S.flight.wind,
+    triangle: window.FuelModel.windTriangle,
+    course: mc.course
+  });
 }
 
 /** Liens « Ouvrir dans » (frame/lib/external_links.js, règles de la V2) : SimBrief (dispatch prérempli), SkyVector

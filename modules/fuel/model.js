@@ -307,6 +307,18 @@ import {
     };
   }
 
+  /** SOG-0928 : les vitesses d'une phase de la fiche complétée (montée ou descente) pour le plan de navigation : { tasKt : la TAS qui a fait le
+   *  temps, iasKt : la Vi à tenir (celle de la fiche, sinon de la fiche EUROCONTROL que modelSheet y a mise ; null sans elle), tasFrom : d'où
+   *  vient la TAS ('model' : le modèle de performances ; 'ias' : la Vi convertie ; 'sheetTas' : la TAS de la fiche ; 'default' : celle de
+   *  VERTICAL_DEFAULTS) }. */
+  function phaseSpeeds(phase, tasKt, modelled) {
+    const ias = +phase?.iasKt > 0 ? +phase.iasKt : null;
+    return {
+      tasKt: Number.isFinite(+tasKt) && +tasKt > 0 ? +tasKt : null,
+      iasKt: ias,
+      tasFrom: modelled ? 'model' : +phase?.tasKt > 0 ? 'sheetTas' : ias ? 'ias' : 'default'
+    };
+  }
   /** Vitesse vraie (kt) d'une phase de la fiche complétée (montée ou descente : { tasKt, iasKt }) : sa TAS ; sinon son Badin (celui de
    *  la fiche, ou celui de la fiche EUROCONTROL que modelSheet y a mis) converti en TAS à meanFt, l'altitude moyenne de la phase, par
    *  tasFromIas du cadre (vitesse conventionnelle, compressibilité comprise, atmosphère standard) ; sinon fallback. SOG-0928 : la conversion
@@ -586,7 +598,11 @@ import {
         nm: climbNm,
         ff: climbFF,
         fuel: climbFuel,
-        map: climbPhase.map ? climbPhase : null
+        map: climbPhase.map ? climbPhase : null,
+        // SOG-0928 : les vitesses de la montée, pour le plan de navigation (nav_plan.js) : la TAS qui a fait le temps (celle du modèle de
+        // performances quand il fait la montée : sa distance sur son temps), la Vi à tenir (celle de la fiche, sinon de la fiche EUROCONTROL ;
+        // null sans elle) et d'où vient la TAS quand la Vi manque ('model', 'sheetTas', 'default')
+        ...phaseSpeeds(mpf.climb, pClimb ? climbMin > 0 ? climbNm / climbMin * 60 : null : climbTas, !!pClimb)
       },
       cruise: {
         min: cruiseMin,
@@ -614,7 +630,8 @@ import {
         nm: descentNm,
         ff: descentFF,
         fuel: descentFuel,
-        map: descentPhase.map ? descentPhase : null
+        map: descentPhase.map ? descentPhase : null,
+        ...phaseSpeeds(mpf.descent, descentTas, false) // SOG-0928 : comme la montée
       },
       taxi: taxiFuel,
       trip,

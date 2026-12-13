@@ -28,6 +28,8 @@
 //   SOG-0752 : message(o).fields — les cases dont le texte est fait (une seule fabrique : le texte copié et le lien de dépôt sur IVAO,
 //     fpl_ivao.js) : { id, neutralId, rules, kind, type, wake, equipment, transponder, dep, at, route, arr, eetMin, altn, speedKt, levelFl,
 //     item18: [« PBN/… », « REG/… »…], regNeutral }.
+//   planTasKt(C) → kt : la vitesse vraie du plan de vol (celle de la case 15 : la croisière du devis, sinon de la fiche), entière ; SOG-0928 : le
+//     plan de navigation de la Carte (nav_plan.js) la lit ici, il n'y a pas de seconde lecture de la case 15.
 //   placeWord({ name, lat, lon }) : « 4542N00448E HELISTATION TEST » — la position en degrés et minutes, puis le nom réduit à l'alphabet
 //     du message (quarante signes) ; '' sans rien.
 
@@ -162,6 +164,8 @@ export function coordWord(lat, lon) {
 
 /** Le groupe vitesse-niveau : « N » et la vitesse vraie en nœuds sur quatre chiffres, « F » et le niveau en centaines de pieds. */
 export const speedLevel = (kt, ft) => `N${pad(kt, 4)}F${pad(ft / 100, 3)}`;
+/** La vitesse vraie du plan de vol (voir l'en-tête) : C, le calcul de Carburant ({ q, sheet }). */
+export const planTasKt = C => Math.round(+C?.q?.cruise?.tas || +C?.sheet?.cruise?.tasKt || 0);
 /** SOG-0431 : un niveau de croisière de la case 15 va de dix en dix (Eurocontrol refuse « F205 », SYN101) : ramené à la dizaine
  *  inférieure (pieds en entrée et en sortie ; le niveau d'abord arrondi à la centaine de pieds, comme le groupe l'écrit). */
 export const levelTens = ft => Math.floor(Math.round(+ft / 100) / 10) * 1000;
@@ -413,7 +417,7 @@ export function ofFlight({
       places: placesOf(r, nameKnown),
       reg: f.aircraft?.registration || '',
       eobt,
-      speedKt: +q?.cruise?.tas || +C?.sheet?.cruise?.tasKt || 0,
+      speedKt: planTasKt(C),
       levelFt: +C?.levelFt || 0,
       routeText: r.text,
       eetMin: +q?.minutes || 0

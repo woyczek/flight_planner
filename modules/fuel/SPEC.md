@@ -835,3 +835,12 @@ No field, import, preview or removal here (F79).
   bench).
 - **Shown**: the Departure step's « Planned progress » card: the line of the moment and the points with their time, the next point
   highlighted (no case).
+- **Navigation plan** (SOG-0928, `nav_plan.js`, case F441): Fuel writes `quote.nav = { rows, windKnown, magKnown, tasKt }` next to
+  `quote.legs`, one row per leg of the flown path, cut at the TOC and the TOD of `profile.marks`. A row: `{ to, kind (point, toc,
+  tod), nm, legNm, phase, ft, trueDeg, magDeg, magVar, wind, tasKt, iasKt, iasWhy, wcaDeg, headingTrueDeg, headingMagDeg, gsKt, min,
+  cum }`. The times come from the planned timeline above (the minutes are rounded on the running total, so the rows add up to
+  `quote.minutes`). The heading is the route plus `windTriangle`'s drift correction, minus the declination of the frame
+  (`mag_course.js` `magVarCache`, never estimated: null without it). The cruise TAS is the flight plan's (`fpl.js` `planTasKt`), the
+  cruise IAS `iasFromTas` at the level in the ISA deviation of the leg's forecast temperatures; the climb and descent IAS are the
+  sheet's, else EUROCONTROL's (`q.climb.iasKt`, `q.descent.iasKt`), null with `iasWhy` (default, sheetTas, model) otherwise. The Map
+  reads this list and computes nothing.

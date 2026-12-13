@@ -16567,3 +16567,90 @@ def f440(c):
          f'climb IAS 200 kt and descent IAS 250 kt converted as calibrated airspeeds at 13 000 ft: {climb:.1f} NM and {desc:.1f} NM '
          f'(red before: 70.5 and 88.2, the equivalent airspeed)')
     c.check_errors()
+
+
+def _cas_of_tas(tas, ft, dt=0.0):
+    """The calibrated airspeed (kt) of a TAS at the pressure altitude ft in ISA + dt (troposphere): the Mach at the speed of sound of T + dt,
+    its impact pressure at the pressure of ft, then the calibrated airspeed at sea level (written here, not read from the code under test)."""
+    t = 288.15 - 0.0019812 * ft
+    p, a0 = 1013.25 * (t / 288.15) ** 5.25588, 661.4786
+    m = tas / (a0 * ((t + dt) / 288.15) ** .5)
+    qc = p * ((1 + .2 * m * m) ** 3.5 - 1)
+    return a0 * (5 * ((qc / 1013.25 + 1) ** (2 / 7) - 1)) ** .5
+
+
+# F441 A: an invented light flight LFQQ -> LFQI -> LFAF -> LFSR at 6 500 ft, invented winds and 12 °C at 6 500 ft at every point (ISA +9.9),
+# a sheet with a climb IAS (120 kt, 700 ft/min) and a descent without speed (500 ft/min: 250 kt TAS, the default), 220 kt TAS in the flight
+# plan, 10 min of taxi; the navigation plan from the quote, its timetable and its vertical path, with a declination of 2° E
+_F441_A = """async ([decl]) => { let NAV; try { NAV = await import('/modules/fuel/nav_plan.js') } catch { return { missing: true } }
+  const M = window.FuelModel, PG = await import('/modules/fuel/progress.js'), V = await import('/frame/lib/vertical_path.js'), G = await import('/frame/lib/geo.js');
+  const w = (dirDeg, kt) => ({ dirDeg, kt, tempC: 12, levelFt: 6500 }),
+    pts = [{ id: 'LFQQ', lat: 50.563333, lon: 3.086944, wind: w(250, 20) }, { id: 'LFQI', lat: 50.2219, lon: 3.1542, wind: w(250, 22) },
+      { id: 'LFAF', lat: 49.594722, lon: 3.630278, wind: w(260, 25) }, { id: 'LFSR', lat: 49.3108, lon: 4.05, wind: w(260, 25) }];
+  const R = Math.PI / 180, vec = x => [x.kt * Math.sin(x.dirDeg * R), x.kt * Math.cos(x.dirDeg * R)],
+    legWinds = pts.slice(1).map((b, i) => { const u = vec(pts[i].wind), v = vec(b.wind), x = (u[0] + v[0]) / 2, y = (u[1] + v[1]) / 2;
+      return { dirDeg: (Math.atan2(x, y) / R + 360) % 360, kt: Math.hypot(x, y) } });
+  let D = 0; const legs = pts.slice(1).map((b, i) => { const a = D; D += G.rhumbNm(pts[i], b);
+    return { nm0: a, nm1: D, course: G.rhumbCourse(pts[i], b), wind: { dirDeg: legWinds[i].dirDeg, speedKt: legWinds[i].kt } } });
+  const sheet = M.normalizeSheet({ id: 'X', unit: 'kg', cruise: { tasKt: 220, fuelFlowPerHour: 300 }, climb: { iasKt: 120, rateFpm: 700 }, descent: { rateFpm: -500 } }),
+    q = M.quote({ sheet, source: { ff: 300, tas: 220 }, distanceNm: D, levelFt: 6500, legs }),
+    P = PG.plan({ points: pts, distanceNm: D, taxiMin: 10, q, legWinds, groundSpeed: M.groundSpeed }),
+    vp = V.verticalPlan(pts, q, { distanceNm: D }),
+    nav = NAV.navRows({ points: pts, P, marks: vp.marks, path: vp.path, q, planTasKt: 220, legWinds, wind: null, triangle: M.windTriangle,
+      course: () => ({ magVar: decl }) });
+  return { nav, minutes: q.minutes, marks: vp.marks, D } }"""
+
+
+@case('F441', 'Fuel writes the navigation plan of the flight (quote.nav): one line per leg of the flown path, cut at the TOC and the TOD, with '
+      'the heading to hold (the wind triangle of the quote, the declination of the frame), the IAS to watch and the time of the line, which '
+      'add up to the flight time', 'F', tags=('fuel',), designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0928 (the relay, 13 Dec 2026, the user\'s « bon pour moi » on mockup 6): the Map reads quote.nav and computes nothing; the '
+      'times come from the quote\'s timetable (progress.js, the times of quote.legs), the TOC and the TOD from the vertical path '
+      '(verticalPlan), the cruise TAS from the flight plan (fpl.js), the cruise IAS from iasFromTas at the level and the ISA deviation of the '
+      'leg, the climb and descent IAS from the sheet (else EUROCONTROL), absent with the speed that made the time')
+def f441(c):
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.open('fuel', docs=_f435_docs(), aero_extra=_F435_AERO)
+    wait_quote(c)
+    r = c.js(_F441_A, [2])
+    c.ok(not r.get('missing') and r.get('nav'), f'{r}', 'the navigation plan is computed (red before: no nav_plan.js)')
+    rows = r['nav']['rows']
+    c.eq([x['to'] for x in rows], ['TOC', 'LFQI', 'TOD', 'LFAF', 'LFSR'], 'one line per leg, cut at the TOC and the TOD', what='lines')
+    c.eq(sum(x['min'] for x in rows), rows[-1]['cum'], 'the times of the lines add up to the last running total', what='sum')
+    c.eq(rows[-1]['cum'], round(r['minutes']), f'the last running total is the flight time of the quote ({round(r["minutes"])} min, taxi apart)',
+         what='total')
+    mk = {m['kind']: m for m in r['marks']}
+    toc, tod = rows[0], rows[2]
+    c.ok(abs(toc['nm'] - mk['toc']['nm']) <= .1 and abs(tod['nm'] - mk['tod']['nm']) <= .1 and toc['ft'] == 6500 and tod['ft'] == 6500,
+         f'{toc} {tod} {r["marks"]}', 'the TOC and the TOD are those of the vertical path, at 6 500 ft')
+    c.ok(toc['phase'] == 'climb' and toc['iasKt'] == 120 and toc['iasWhy'] is None, f'{toc}', 'the climb: the sheet\'s IAS, 120 kt')
+    t = _cas_of_tas(220, 6500, 12 - (15 - 0.0019812 * 6500))
+    cr = rows[1]
+    c.ok(cr['phase'] == 'cruise' and cr['tasKt'] == 220 and cr['ft'] == 6500 and cr['iasKt'] == round(t), f'{cr}',
+         f'the cruise: 220 kt TAS of the flight plan at 6 500 ft and ISA +9.9: IAS {t:.1f} kt (in ISA it would be {_cas_of_tas(220, 6500):.1f})')
+    c.ok(all(x['phase'] == 'descent' and x['iasKt'] is None and x['iasWhy'] == 'default' and x['tasKt'] == 250 for x in rows[3:]), f'{rows[3:]}',
+         'the descent without IAS in the sheet: no IAS, the time made at 250 kt TAS, the default')
+    import math
+    bad = []
+    for x in rows:
+        wca = math.degrees(math.asin(x['wind']['kt'] * math.sin(math.radians(x['wind']['dirDeg'] - x['trueDeg'])) / x['tasKt']))
+        want = (x['trueDeg'] + wca - 2) % 360
+        if abs((x['headingMagDeg'] - want + 180) % 360 - 180) > .6:
+            bad.append((x['to'], x['headingMagDeg'], round(want, 1)))
+    c.eq(bad, [], 'each heading is the route corrected for the wind of its leg (asin of the cross wind over the TAS) minus the 2° E '
+         'declination', what='headings')
+    c.ok(r['nav']['magKnown'] and r['nav']['windKnown'], f'{r["nav"]}', 'the plan knows the wind and the declination')
+    # B. the flight of the page: the plan written in the flight, its times are those of the quote, its TOC and TOD those of the profile
+    f = cf_doc(c, lambda x: bool(((x.get('quote') or {}).get('nav') or {}).get('rows')) and bool((x.get('profile') or {}).get('marks')),
+               'the quote with its navigation plan and the profile written')
+    q, pr = f['quote'], f['profile']
+    rows = q['nav']['rows']
+    c.eq([sum(x['min'] for x in rows), rows[-1]['cum']], [q['minutes'], q['minutes']], f'the times of the lines add up to the flight time, {q["minutes"]} min',
+         what='flight time')
+    pm = {m['kind']: m['nm'] for m in pr['marks'] if m['kind'] in ('toc', 'tod')}
+    got = {x['kind']: x['nm'] for x in rows if x['kind'] in ('toc', 'tod')}
+    c.ok(set(got) == {'toc', 'tod'} and all(abs(got[k] - pm[k]) <= .1 for k in got), f'{got} {pm}', 'the TOC and the TOD lines are the profile\'s marks')
+    c.ok(all(x['magDeg'] is None and x['headingMagDeg'] is None for x in rows) and not q['nav']['magKnown'], f'{rows[:2]}',
+         'no declination in this base: no magnetic heading, never an estimate')
+    c.check_errors()
+
