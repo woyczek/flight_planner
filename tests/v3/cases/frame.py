@@ -14319,6 +14319,11 @@ def a419(c):
         c.ok(all(0 < f.stat().st_size <= 1572864 for f in files), [f.stat().st_size for f in files], 'none over 1.5 MB: the launcher\'s bound did not move')
         kinds = sorted(f.read_bytes()[:3] == b'\xff\xd8\xff' and 'jpeg' or f.read_bytes()[:4] == b'\x89PNG' and 'png' or '?' for f in files)
         c.eq(kinds, ['jpeg', 'png', 'png'], 'the two light captures went as they were (png), the heavy one re-encoded (jpeg)', what='types')
+        # the list of the captures is emptied by the paint that ends the send; Essais read it still full once in ten at 1280 (a run on a loaded machine; the window did not reproduce here, with
+        # CPU slowed 20 times or the read of the list held: the report and the empty list come in the same paint): the state is waited for, not read at the instant the report shows;
+        # a list that never empties still fails here, with the snapshot of the page
+        c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 0", timeout=10000, what='the list of the captures emptied after the send')
+        c.eq(c.js(lst), [], 'the list is empty after the send', what='cleared')
         c.eq(c.js(lst), [], 'the list is empty after the send', what='cleared')
         c.eq([c.js("async (u) => { try { await fetch(u); return 'alive' } catch { return 'freed' } }", u) for u in urls], ['freed'] * 3, 'the thumbnail addresses are freed at the send', what='freed at send')
     c.check_errors()
