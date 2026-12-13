@@ -693,7 +693,8 @@ export function soundingSvg(col, {
     prof = [];
   for (let ft = Math.max(0, col.sfc.pa); ft <= top; ft += 200) prof.push(A.at(col, ft));
   const temps = prof.flatMap(p => [p?.tC, p?.tdC]).filter(Number.isFinite),
-    tMin = Math.floor((Math.min(...temps, A.isaC(top)) - 4) / 10) * 10,
+    isa = A.isaCurve(top), // SOG-0928 : l'atmosphère type du cadre (le coude de la tropopause compris)
+    tMin = Math.floor((Math.min(...temps, ...isa.map(p => p[0])) - 4) / 10) * 10,
     tMax = Math.ceil((Math.max(...temps, 15) + 4) / 10) * 10,
     X = tc => l + pw * (tc - tMin) / (tMax - tMin),
     Y = ft => t + ph * (1 - ft / top),
@@ -726,7 +727,7 @@ export function soundingSvg(col, {
   const g = Y(clamp(col.sfc.pa, 0, top));
   out.push(`<rect x="${l}" y="${n1(g)}" width="${n1(pw + r)}" height="${n1(t + ph - g)}" fill="var(--at-terrain)"/>`);
   // atmosphère type, température, point de rosée
-  out.push(`<line x1="${n1(X(A.isaC(0)))}" y1="${n1(Y(0))}" x2="${n1(X(A.isaC(top)))}" y2="${n1(Y(top))}" stroke="var(--sog-muted)" stroke-width="1.2" stroke-dasharray="5 4"/>`);
+  out.push(`<polyline points="${isa.map(([tc, ft]) => `${n1(X(tc))},${n1(Y(ft))}`).join(' ')}" fill="none" stroke="var(--sog-muted)" stroke-width="1.2" stroke-dasharray="5 4"/>`);
   for (const [k, color] of [
       ['tdC', '#008300'],
       ['tC', '#e34948']

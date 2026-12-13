@@ -8,7 +8,7 @@ import {
   LEVELS,
   paFt,
   hPaOf,
-  isaC,
+  isaCurve,
   samples
 } from '../fuel/winds.js';
 // le modèle par région : celui de la couche météo du cadre (frame/INTEGRATION.md § 14), pour trouver les mêmes cases
@@ -24,6 +24,7 @@ import {
 } from '../../frame/lib/geo.js';
 // le chemin vertical du vol : celui du cadre, le même que la coupe de la Carte (SOG-0927, frame/DECISIONS.md du 12 décembre 2026)
 import {
+  isaDeviation,
   stepLevels,
   VERTICAL_DEFAULTS,
   verticalAt
@@ -36,7 +37,7 @@ export {
   LEVELS,
   paFt,
   hPaOf,
-  isaC,
+  isaCurve,
   modelFor,
   samples
 };
@@ -268,7 +269,7 @@ export function at(col, ft) {
     cc: lerp(a.cc, b.cc, k),
     dirDeg,
     kt,
-    isaDev: tC == null ? null : tC - isaC(ft),
+    isaDev: isaDeviation(ft, tC), // SOG-0928 : l'écart du cadre, tropopause comprise (null sans température)
     rho,
     daFt: rho == null ? null : densityAltFt(rho),
     below: false

@@ -958,3 +958,26 @@ def e104(c):
     c.ok(r['tables'] == 1 and r['cols'] >= 8, r, 'the samples table is read: its columns of numbers are found')
     c.eq(r['bad'], [], 'every header of a column of numbers is aligned like its numbers (right)')
     c.check_errors()
+
+
+_E105_JS = """async () => { const [WD, A] = await Promise.all([import('/modules/fuel/winds.js'), import('/modules/atmosphere/atmo.js')]);
+  const one = (ft, hPa, tC) => ({ levels: [{ hPa, ft, zFt: ft, tC, tdC: null, dir: 270, kt: 50 }] });
+  const hi = one(40000, 187.5, -56.5), lo = one(30000, 300.9, -44.4);
+  return { fuel40: WD.atLevel(hi, 40000)?.isaDev, atmo40: A.at(hi, 40000)?.isaDev, fuel30: WD.atLevel(lo, 30000)?.isaDev, atmo30: A.at(lo, 30000)?.isaDev,
+    isaC: 'isaC' in WD || 'isaC' in A } }"""
+
+
+@case('E105', 'One ISA for the repo: the ISA deviation that Fuel (the winds aloft of the quote) and the Météo (cut, details, tooltips) read is '
+      'the frame\'s isaDeviation, the tropopause included: -56.5 °C at 40 000 ft is ISA +0, not +8; below the tropopause nothing moves',
+      'E', tags=('atmosphere', 'fuel'), screens=False, designs=('standard',), night=False,
+      rule='SOG-0928 (the relay, 13 Dec 2026): modules/fuel/winds.js had its own ISA (isaC, 15 - 1.9812 °C per 1 000 ft, no tropopause), '
+      'read by winds.js atLevel and atmosphere/atmo.js at: wrong above 36 089 ft (-64.2 °C at 40 000 ft, so 7.7 °C of deviation for '
+      'standard air); the frame\'s isaAt / isaDeviation (frame/lib/vertical_path.js) is the only one; same screens')
+def e105(c):
+    c.open('atmosphere?donnees=demo', flight=False)
+    r = c.js(_E105_JS)
+    c.ok(r['fuel40'] == 0, f'{r}', 'Fuel: -56.5 °C at 40 000 ft is ISA +0 (red before: +8, the ISA line without tropopause)')
+    c.ok(r['atmo40'] is not None and abs(r['atmo40']) < .05, f'{r}', 'Météo: -56.5 °C at 40 000 ft is ISA +0 (red before: +7.7)')
+    c.ok(r['fuel30'] == 0 and r['atmo30'] is not None and abs(r['atmo30']) < .1, f'{r}', 'below the tropopause nothing moves: -44.4 °C at 30 000 ft is ISA +0')
+    c.ok(not r['isaC'], f'{r}', 'no second ISA: isaC is gone from winds.js and atmo.js')
+

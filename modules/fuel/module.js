@@ -4006,7 +4006,8 @@ function realProfileHtml(box) {
     ceil = +S.C?.perf?.ceiling || 0,
     top = Math.min(prof.levels.at(-1).ft, Math.max(10000, plan * 1.3, ceil * 1.1)),
     L = prof.levels.filter(l => l.ft <= top + 1),
-    tMin = Math.floor(Math.min(...L.map(l => l.tC), WD.isaC(top)) / 5) * 5 - 5,
+    isa = WD.isaCurve(top), // SOG-0928 : l'atmosphère type du cadre (le coude de la tropopause compris)
+    tMin = Math.floor(Math.min(...L.map(l => l.tC), ...isa.map(p => p[0])) / 5) * 5 - 5,
     tMax = Math.ceil(Math.max(...L.map(l => l.tC), 15) / 5) * 5 + 5,
     W = svgSize(box)[0],
     H = Math.min(320, Math.round(W * .7)),
@@ -4027,7 +4028,7 @@ function realProfileHtml(box) {
   <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tt(TX.realTitle, { m: A.model }))}" class="fu-svg" data-chart="real">
     ${ticks(tMin, tMax, W < 420 ? 4 : 6).map(c => `<line x1="${x(c)}" x2="${x(c)}" y1="${pt}" y2="${H - pb}" class="fu-grid"/><text x="${x(c)}" y="${H - pb + 14}" text-anchor="middle">${c}</text>`).join('')}
     ${ticks(0, top, 4).map(ft => `<text x="${pl - 6}" y="${y(ft) + 4}" text-anchor="end">${fmt(ft)}</text>`).join('')}
-    <path d="${line([[15, 0], [WD.isaC(top), top]])}" class="fu-isa"/>
+    <path d="${line(isa)}" class="fu-isa"/>
     ${inv.map(v => `<rect x="${pl}" y="${y(v.toFt)}" width="${W - pl - pr}" height="${Math.max(1, y(v.fromFt) - y(v.toFt))}" class="fu-inv"/>`).join('')}
     <path d="${line(L.map(l => [l.tC, l.ft]))}" class="fu-line-f"/>
     ${L.map(l => `<circle cx="${x(l.tC)}" cy="${y(l.ft)}" r="3" class="fu-best"/>`).join('')}

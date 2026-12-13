@@ -10,6 +10,10 @@ import {
   unwrapLons,
   rhumbAt
 } from '../../frame/lib/geo.js'; // gcNm : la distance orthodromique, une seule fonction du cadre (SOG-0468 (2))
+import {
+  isaAt,
+  isaDeviation
+} from '../../frame/lib/vertical_path.js'; // SOG-0928 : l'atmosphère type du cadre, la seule (tropopause comprise)
 
 /** Niveaux de pression demandés (hPa), du sol vers le haut. */
 export const LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200];
@@ -18,8 +22,14 @@ export const LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 3
 export const paFt = hPa => (1 - (hPa / 1013.25) ** 0.190263) / 6.87559e-6;
 /** Pression (hPa) d'une altitude pression (ft). */
 export const hPaOf = ft => 1013.25 * (1 - 6.87559e-6 * ft) ** 5.25588;
-/** Température type (°C) à une altitude pression (ft), troposphère. */
-export const isaC = ft => 15 - 0.0019812 * ft;
+/** La courbe de l'atmosphère type à dessiner, du sol à top (ft) : [[°C, ft], …], la température de isaAt du cadre (SOG-0928 : la copie isaC,
+ *  une droite sans tropopause, est retirée), un nœud tous les 500 ft et à top, pour que le coude de la tropopause (36 089 ft) se dessine. */
+export function isaCurve(top) {
+  const out = [];
+  for (let ft = 0; ft < top; ft += 500) out.push([isaAt(ft).tK - 273.15, ft]);
+  out.push([isaAt(top).tK - 273.15, top]);
+  return out;
+}
 
 /** Vent et température d'un profil à une altitude pression ft : interpolation en ln(p) entre les deux niveaux qui
  *  l'encadrent, le vent en vecteur ; au-delà des niveaux, le plus proche. { dirDeg, kt, tC, isaDev } ou null. */
@@ -52,7 +62,7 @@ export function atLevel(profile, ft) {
     dirDeg: Math.round((Math.atan2(x, y) * 180 / Math.PI + 360) % 360),
     kt: Math.round(Math.hypot(x, y)),
     tC: Math.round(tC * 10) / 10,
-    isaDev: Math.round(tC - isaC(ft))
+    isaDev: Math.round(isaDeviation(ft, tC))
   };
 }
 
