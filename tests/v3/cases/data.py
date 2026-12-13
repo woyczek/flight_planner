@@ -19058,3 +19058,68 @@ def l1305(c):
     c.tap('.f-modal [data-no]')
     c.until("!document.querySelector('.f-modal')", timeout=6000, what='the question is closed')
     c.check_errors()
+
+
+@case('L1306', 'Données: « Tout mettre à jour » takes the complete package too (SOG-0746 amended): the Netherlands, whose package waits, are in the question and in the sentence of the button; the chain reads the plan once, takes the package with the edition of the plan BEFORE the build of the base, builds the zone, and goes on to the next set',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0746 amended (the ergonomist, 13 Dec 2026: « Mettre à jour », « Mettre à jour ce pays » and « Tout mettre à jour » take the package by ONE function): the chain of the sets calls `packageUpdate` for the zones of `updateScope().pkg` between the download and the build of the base; before, a base with only a package to take was « no-zone » for the chain and the package was never taken by « Tout mettre à jour »")
+def l1306(c):
+    lang = c.lang
+    W = {
+        'fr': {'does': 'prendre le paquet complet de 1 zone', 'zone': 'Pays-Bas'},
+        'en': {'does': 'take the complete package of 1 zone', 'zone': 'Netherlands'},
+        'de': {'does': 'das vollständige Paket von 1 Zone holen', 'zone': 'Niederlande'},
+        'es': {'does': 'tomar el paquete completo de 1 zona', 'zone': 'Países Bajos'},
+    }[lang]
+    MB, GB = 2 ** 20, 2 ** 30
+    plan_row = {'source': 'lvnl', 'zone': 'nl', 'host': 'www.lvnl.nl', 'state': 'to-take', 'edition': '2026-11-26', 'name': 'AIRAC_AIP_NL_2026-11-26.zip', 'size': 412 * MB, 'free': 40 * GB, 'max': GB, 'requests': 2}
+    asked, plans, at_take = [], [], []
+    held = {}
+    holder = {}
+
+    def package_plan(args):
+        plans.append(dict(args))
+        return {'ok': True, 'sources': [dict(plan_row)], 'requests': 2, 'bytes': plan_row['size']}
+
+    def package(args):
+        asked.append(dict(args))
+        if args['action'] != 'take':
+            raise AssertionError(args)   # the chain never sends `find`: the plan said everything
+        at_take.append([(p['set'], p['verb']) for p in holder['st']['posts'] if p['verb'] in ('fetch', 'build')])   # the jobs of the chain that had already left
+        held['world']['zs']['nl'] = _zst('never-built', {'code': 'source-unbuilt', 'source': 'lvnl'}, buildable=True)
+        return {'ok': True, 'source': 'lvnl', 'zone': 'nl', 'name': 'lvnl_nl_enr_20261126.zip', 'via': 'fetch', 'host': 'www.lvnl.nl', 'edition': '2026-11-26', 'deposited': '2026-12-13'}
+
+    def world_tweak(world):
+        held['world'] = world
+        world['zs']['nl'] = _zst('never-built', {'code': 'source-missing', 'source': 'lvnl'}, buildable=False)
+
+    # the Points VFR are incomplete (as in L131): a SECOND set has something to do, so « Tout mettre à jour » is the chain and not the update of the base
+    vfr = {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'partial', 'have': 28, 'expected': 454}], 'cached': {'have': 28, 'expected': 454, 'remaining': 426}}
+    setstate = {'vfr': vfr}
+    st = _l102_open(c, extra_verbs=['base/package', 'base/package-plan', 'vfr/status', 'vfr/fetch', 'vfr/build'], setstate=setstate, world_tweak=world_tweak, today=_WORLD_DAY)
+    holder['st'] = st
+    st['package'], st['package_plan'] = package, package_plan
+    _untick(c, *[z for z in _l102_world()[2] if z != 'nl'])   # the coverage is the Netherlands alone: the base has only their package to do
+    all_btn = '[data-update-all] [data-verb=all]'
+    c.until(f"!!document.querySelector('{all_btn}') && !document.querySelector('{all_btn}').disabled", timeout=20000, what='« Tout mettre à jour » is the chain, live: the base has a package to take and the Points VFR something to do')
+    sentence = norm(c.text('[data-update-all] [data-update-plan]'))
+    c.ok(norm(W['does']) in sentence, sentence, 'the sentence under the button says « prendre le paquet complet de 1 zone »: before, the base counted for nothing')
+    c.eq([asked, plans], [[], []], 'opening the screen asked NOTHING of the publisher nor of the plan', what='nothing before')
+    n0 = len(st['posts'])
+    c.tap(all_btn)
+    q = _ask_text(c)
+    c.ok(norm(W['zone']) in norm(q['text']), q['text'], 'the ONE question of the chain names the Netherlands among the zones of the base')
+    c.tap('.f-modal [data-ok]')
+    c.until("!document.querySelector('.f-modal')", timeout=8000, what='the question is closed')
+    for _ in range(80):
+        if any(p['set'] == 'vfr' and p['verb'] == 'build' for p in st['posts'][n0:]):
+            break
+        c.wait(250)
+    posts = [(p['set'], p['verb']) for p in st['posts'][n0:] if p['verb'] in ('fetch', 'build')]
+    c.eq(plans, [{'zones': ['nl']}], 'the plan was read ONCE, for the zone whose package waits', what='plan args')
+    c.eq(asked, [{'source': 'lvnl', 'action': 'take', 'edition': '2026-11-26'}], 'the package was taken with the edition of the plan, no `find`', what='take args')
+    c.eq(at_take, [[]], 'before the build of the base: no download nor build had left when the package was taken (nothing to download)', what='take first')
+    c.eq(posts[:3], [('base', 'build'), ('vfr', 'fetch'), ('vfr', 'build')], 'then the zone is built, and the chain goes on to the next set', what='order')
+    b = [p['args'] for p in st['posts'][n0:] if p['set'] == 'base' and p['verb'] == 'build']
+    c.ok(b and 'nl' in (b[0].get('zones') or []), b, 'the base build is that of the Netherlands (the zone whose package was just taken)')
+    c.check_errors()
