@@ -4,6 +4,9 @@
 // procédures. Les données de la vue sont relues (data.js) quand la vue sort de celles chargées.
 
 import {
+  magVarCache
+} from '../../frame/lib/mag_course.js'; // SOG-0928 : la déclinaison du cadre, une lecture par case de 1°
+import {
   drawAlts
 } from './alts.js';
 import {
@@ -877,7 +880,8 @@ function draw() {
       points: S.missionPts || S.mission.points, // avec leur rôle dit dans la langue (missionUi)
       zones: S.mission.zones,
       flat: true // zones en aplat léger (SOG-0137)
-    } : null
+    } : null,
+    magVarAt: magAtView // SOG-0928 : la rose des balises VOR tournée de la déclinaison du cadre
   }) || {};
   covFlush(); // les terrains demandés pendant ce dessin partent ensemble ; redessin une fois à l'arrivée du lot
   // ce que le dessin léger d'un geste reprendra (pas sur une carte de mission ni pendant le choix sur la carte) ; la route est le
@@ -1131,4 +1135,15 @@ function drawPlanOnMap(ctx, toC, planned = []) {
     ctx.stroke();
   }
   ctx.restore();
+}
+
+/** SOG-0928 : la déclinaison du cadre au point, pour le dessin (magVarCache, une lecture par case de 1°) ; une case pas encore lue est
+ *  demandée et la carte redessinée à son arrivée : d'ici là null (la rose n'est pas dessinée, jamais une estimation). */
+function magAtView(lat, lon) {
+  const mc = S.magC || (S.magC = magVarCache(S.ctx.aerodb));
+  if (!mc.has(lat, lon) && typeof S.ctx.aerodb?.magVar === 'function') mc.load([{
+    lat,
+    lon
+  }]).then(() => S && schedule());
+  return mc.at(lat, lon);
 }

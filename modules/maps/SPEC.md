@@ -89,7 +89,7 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   - **The VOR rose** (SOG-0175, reopened after the user's charts of Pontoise, Melun and Deauville; at a close zoom, `roseSize`): **one** fine circle, large, an **object of the map**: its radius is on
     the ground, **5 NM** (`roseSize` / 3.2 scales it), so it grows with the zoom (`pxPerDegree / (60 cos lat) × 5`); graduations **inwards** every 10°, longer every 30°; the **only numbers 0, 9, 18, 27**
     (tens of degrees) inside at the foot of their graduation, written along the circle (the top of the signs outwards: the 18 reads from the centre; none under a 36 px radius); a small **solid point
-    inwards** at the four cardinal points and the **magnetic north arrow** from the station to the 0; turned to the station's declination (its own `magVar`, else the nearest point's of the base);
+    inwards** at the four cardinal points and the **magnetic north arrow** from the station to the 0; turned to the station's declination (its own published `magVar`, else the frame's at the station: `magVarAt(lat, lon)` the screen gives `draw()`, read from `magVarCache` of `frame/lib/mag_course.js`, the 1° cell of `aerodb.magVar` — SOG-0928; never the nearest aerodrome's: with neither, **no rose**, never one turned by an invented declination; the same rule for a radial point « REN300010 » of a route, `SiaProfile.resolver({ magVarAt })`, which is not resolved without one; case D415);
     drawn with the points, so under the route and the names, thin and discreet (alpha .7). Noreg D143. **One scale for everything written on the circle** (SOG-0302): the numbers' height `fs`
     (1.5 × the long graduations, bold, 15 px at most), and from it the graduations (`fs` / 2.1, half of that every 10°), the four solid points (0.45 `fs`) and the head of the north arrow (1.2 `fs` long, 0.5 `fs` wide,
     its tip at the foot of the 0), so the arrows no longer grow with the 5 NM circle while the numbers stay at 15 px; noreg D209 (the ratio to the numbers is the same at 60, 150 and 450 px of radius).
@@ -105,7 +105,7 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   beyond 150 NM by default; **the Map gives a round step chosen at each drawing from the route inside the view**: 5, 10, 25, 50, 100, 250, 500, 1 000, 2 500 NM, the smallest that leaves a
   dozen marks at most (`viewMarks`, SOG-0177), the profile's axis the same from its window with 40 px at least between two; noreg D142), `mercator(bbox, W, H, pad)` → `{ toC, shown }`.
 - `drawBackground(ctx, toC, W, H, rings)`: sea, land, borders.
-- `draw(ctx, { toC, W, H, scale, bbox, profile, data, route, marks, hideVrp, zoom, lines, reserve })`, where `lines` are the
+- `draw(ctx, { toC, W, H, scale, bbox, profile, data, route, marks, hideVrp, zoom, lines, reserve, magVarAt })`, where `lines` are the
   polylines of the route's points that the route itself traces (null: all of them; § 5, Procedures) and `reserve(placer)` is
   called right after the route's labels so that the screen reserves its own (the chosen procedures' names and constraints), drawing order:
   1. every label of every layer gets its place from **one collision pass** (below), whatever the layer's drawing order;

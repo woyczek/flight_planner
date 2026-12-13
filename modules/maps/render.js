@@ -174,6 +174,7 @@
   }
   /** Jetons du dessin en cours (draw : opts.theme, sinon lus) ; paper() : fond des dessins (halos, cartouches). */
   let T = null;
+  let MV = null; // SOG-0928 : magVarAt de l'appelant (la déclinaison du cadre), le temps du dessin, pour les roses des balises
   const paper = () => (T ||= tokens()).bg;
   const WHITE = /^(#fff|#ffffff|white)$/,
     WHITE_A = /^rgba?\(255,255,255(?:,([\d.]+))?\)$/,
@@ -721,7 +722,8 @@
       adLabels: on(profile, 'adLabels'),
       navLabels: on(profile, 'navLabels'),
       adScale: !look ? 1 : zNow >= rz ? 1 : zNow <= cz ? .6 : .6 + .4 * (zNow - cz) / (rz - cz),
-      adCap: look ? Math.max(12, Math.round(W * H / 12000)) : null
+      adCap: look ? Math.max(12, Math.round(W * H / 12000)) : null,
+      magVarAt: MV
     });
     if (ob) drawObstacles(ctx, data.obstacles || [], toC, W, H, scale, pl, profile, pxDeg);
     return {
@@ -1464,6 +1466,7 @@
       return drawFrame(ctx, opts);
     } finally {
       T = null;
+      MV = null;
     }
   }
 
@@ -1519,9 +1522,12 @@
     onRoute = null,
     // view : { W, H } la taille de la vue quand le canevas déborde (10 % de chaque côté) : le zoom effectif est celui de
     // la vue ; null : W × H (SPEC § 5)
-    view = null
+    view = null,
+    // SOG-0928 : magVarAt(lat, lon) → la déclinaison du cadre ou null (magVarCache de l'écran) : la rose d'une balise VOR en est tournée
+    magVarAt = null
   }) {
     if (!A()) throw new Error('maps: SiaAero missing');
+    MV = typeof magVarAt === 'function' ? magVarAt : null;
     // le thème ne vit que le temps du dessin (§ 10.29 e) : posé ici, remis à null en sortie (draw) ; les parties le reçoivent
     // dans env, gelé, avec le placeur et la palette
     T = theme || tokens();

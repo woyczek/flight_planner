@@ -1177,6 +1177,9 @@
   }
   // VOR (hexagone), VOR-DME (hexagone dans un carré), VOR-TACAN / TACAN (lobes), DME (carré), NDB
   // (cercles pointillés) ; cartouche « (D) ROA 110.25 » et nom en clair au-dessus.
+  /** Vrai si une déclinaison est donnée (un nombre, 0 compris) : celle publiée d'une station, celle du cadre. */
+  const own = v => v != null && v !== '' && Number.isFinite(+v);
+
   function drawNavaid(ctx, n, p, s, labelFont, magVar = 0, rose = 3.2, labelOnly = false, rosePx = 0) {
     if (!labelOnly) {
       ctx.save();
@@ -1236,14 +1239,14 @@
           }
         if (n.dme && !n.tacan) ctx.strokeRect(-s * .95, -s * .95, s * 1.9, s * 1.9);
         dot(s * .12);
-        if (n.kind === 'VOR' && rose > 0 && s >=
-          4) { // la rose au nord magnétique de la station (SOG-0175, d'après les cartes OACI : Pontoise, Melun, Deauville)
+        if (n.kind === 'VOR' && rose > 0 && s >= 4 && (own(n.magVar) || magVar !=
+            null)) { // la rose au nord magnétique de la station (SOG-0175, d'après les cartes OACI : Pontoise, Melun, Deauville)
           // UN cercle fin et grand, un objet de la carte (son rayon est au sol : rosePx, 5 NM, il grandit avec le zoom ; sans lui, le double du pictogramme d'avant) ;
           // graduations vers l'intérieur tous les 10°, plus longues tous les 30° ; les seuls chiffres 0, 9, 18, 27 (dizaines de degrés), à l'intérieur au pied de leur
           // graduation, écrits le long du cercle (le haut des signes vers l'extérieur : le 18 se lit depuis le centre) ; une pointe pleine vers l'intérieur aux quatre points
-          // cardinaux et la flèche du nord magnétique de la station vers le 0 ; tournée de la déclinaison (la sienne, sinon celle du point de base le plus proche)
+          // cardinaux et la flèche du nord magnétique de la station vers le 0 ; tournée de la déclinaison publiée de la station, sinon de celle du cadre au point (SOG-0928 : magVarAt ; ni l'une ni l'autre : pas de rose)
           const R = rosePx > 0 ? rosePx : s * rose * 2,
-            dec = n.magVar != null && n.magVar !== '' && Number.isFinite(+n.magVar) ? +n.magVar : magVar;
+            dec = own(n.magVar) ? +n.magVar : magVar;
           ctx.save();
           ctx.rotate(dec * Math.PI / 180);
           ctx.globalAlpha = .7;
@@ -1487,7 +1490,10 @@
     navLabels = true,
     // la taille des symboles de terrains (1 : pleine) et le nombre au plus montré dans la vue (null : sans plafond), SPEC § 3
     adScale = 1,
-    adCap = null
+    adCap = null,
+    // SOG-0928 : magVarAt(lat, lon) → la déclinaison du cadre (degrés, Est positif) ou null : celle de l'appelant (magVarCache de
+    // frame/lib/mag_course.js, une lecture par case de 1°) ; sans elle, pas de rose
+    magVarAt = null
   } = {}) {
     place = pl;
     /** Vrai si un point est dans le cadre (marge de 30 px). */
@@ -1495,18 +1501,11 @@
       detailed = pxPerDegree >= 180,
       s = Math.max(4, 6 * scale),
       sa = Math.max(3, s * adScale); // le symbole d'un terrain suit le zoom
-    /** Déclinaison magnétique du point de la base le plus proche. */
+    /** SOG-0928 : la déclinaison au point, celle du cadre (magVarAt de l'appelant) ; null sans elle — jamais celle du terrain le plus proche, jamais 0
+     *  par défaut (une rose tournée d'une déclinaison inventée montrerait un faux nord magnétique). */
     const nearestMag = (lat, lon) => {
-      let best = null,
-        d = Infinity;
-      for (const a of data.aerodromes || []) {
-        const e = (a.lat - lat) ** 2 + (a.lon - lon) ** 2;
-        if (a.magVar && e < d) {
-          d = e;
-          best = a;
-        }
-      }
-      return best?.magVar || 0;
+      const v = typeof magVarAt === 'function' ? magVarAt(lat, lon) : null;
+      return v != null && Number.isFinite(+v) ? +v : null;
     };
     // Aérodromes et balises se disputent la place chacun de leur côté (un aérodrome ne masque pas sa
     // balise) ; leurs symboles sont réservés pour les libellés (zones, villes…), qui les évitent.

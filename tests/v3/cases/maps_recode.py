@@ -5450,7 +5450,7 @@ _ROSE_GROUND_JS = """() => { const cv = document.createElement('canvas'); cv.wid
   const out = [];
   for (const pxDeg of [200, 400, 800]) { arcs.length = 0; const lat = 48, toC = (la, lo) => ({ x: 400 + (lo - 2) * pxDeg, y: 400 - (la - lat) * pxDeg / Math.cos(lat * Math.PI / 180) });
     window.SiaAero.drawPoints(ctx, { aerodromes: [{ icao: 'LFPO', lat: 48, lon: 2, magVar: 1 }], navaids: [{ id: 'PON', kind: 'VOR', lat: 48, lon: 2, name: 'PONTOISE', freq: '110.00' }], airways: [] }, toC,
-      { W: 800, H: 800, scale: 1, pxPerDegree: pxDeg, navaids: true, aerodromes: false, rose: 3.2 });
+      { W: 800, H: 800, scale: 1, pxPerDegree: pxDeg, navaids: true, aerodromes: false, rose: 3.2, magVarAt: () => 1 });
     out.push([pxDeg, arcs.filter(a => a[2] > 10).map(a => a[2])]) }
   return out }"""
 
@@ -5466,7 +5466,7 @@ def d143(c):
     big = sorted({a for a in r['arcs'] if a > 8})
     c.eq(big, [R], 'one circle, of the radius given (the ground radius)', what=str(r['arcs']))
     c.eq(r['texts'], ['0', '9', '18', '27'], 'the numbers 0, 9, 18, 27 and no other', what=str(r['texts']))
-    c.ok(r['rot'] and abs(r['rot'][0] - 12) < .01, str(r['rot']), 'turned to the declination of the nearest point (12°) when the station carries none')
+    c.ok(r['rot'] and abs(r['rot'][0] - 12) < .01, str(r['rot']), 'turned to the declination given by the Map (12°: the frame’s, SOG-0928) when the station publishes none')
     r0 = c.js(_ROSE_JS, [{'kind': 'VOR', 'id': 'ABC', 'magVar': 0}, 6, 0, False, R])
     c.eq(r0['ang'], [0, 90, 180, -90], 'each number is written along the circle, the top of its signs outwards: 0° at the north, 90° (lying, the loop of the 9 outwards) at the east, 180° at the south, −90° at the west', what=str(r0['ang']))
     c.ok(abs(r0['pos'][1][0] - 250) > 60 and abs(r0['pos'][1][1] - 250) < 2 and r0['pos'][1][0] > 250 and r0['pos'][3][0] < 250, str(r0['pos']), 'the 9 is at the east and the 27 at the west, inside the circle')
@@ -15654,5 +15654,53 @@ def d414(c):
          'wind unknown: the reserve and the IAS fact; declination unknown: said, never estimated', what='unknowns')
     c.eq([o['th'], o['cap'], o['empty']], ['Cap vrai', _d414_want({'rows': [dict(nav['rows'][0], headingMagDeg=nav['rows'][0]['headingTrueDeg'])]}, False)[0][1], ''], 'without the declination the heading is the true one, and says so; no plan, '
          'nothing drawn', what='true heading')
+    c.check_errors()
+
+
+# D415 A/B: the drawing of a VOR (its rose) on a canvas of its own, with or without the frame's declination, beside an aerodrome that
+# publishes 7° (the old « nearest aerodrome » rule); the radial point « TST300010 » with or without it
+_D415_PURE = """() => { const A = window.SiaAero, P = window.SiaProfile, R = Math.PI / 180;
+  const vor = { kind: 'VOR', id: 'TST', name: 'TEST', freq: '113.00', lat: 45.0, lon: 2.0 }, ad = { icao: 'LFZZ', lat: 45.1, lon: 2.1, magVar: 7, type: 'AD', public: true };
+  const rot = magVarAt => { const c = document.createElement('canvas'); c.width = 800; c.height = 800; const x = c.getContext('2d'), seen = [];
+    const o = x.rotate.bind(x); x.rotate = a => { seen.push(Math.round(a / R * 100) / 100); return o(a) };
+    A.drawPoints(x, { aerodromes: [ad], navaids: [vor], obstacles: [] }, (lat, lon) => ({ x: 400 + (lon - 2) * 400, y: 400 - (lat - 45) * 400 }),
+      { W: 800, H: 800, scale: 1, font: 10, aerodromes: true, navaids: true, obstacles: false, pxPerDegree: 400, rose: 3.2, ...(magVarAt ? { magVarAt } : {}) });
+    return seen };
+  const res = mv => { const f = P.resolver({ aero: { navaids: [vor], aerodromes: [ad] }, ...(mv == null ? {} : { magVarAt: () => mv }) }), q = f('TST300010');
+    return q ? Math.round(((Math.atan2((q.lon - 2) * Math.cos(45 * R), q.lat - 45) / R + 360) % 360) * 10) / 10 : null };   // the bearing on 0-360
+  return { withMag: rot(() => 3), without: rot(null), unknown: rot(() => null), radial: res(2), radialNone: res(null) } }"""
+
+
+@case('D415', 'The VOR rose of the Map and the radial point of a route (« TST300010 ») are turned by the frame\'s declination (magVarCache, '
+      'the 1° cell), never by the nearest aerodrome\'s; without it, no rose and no radial point — never an estimate', 'D', tags=('maps',),
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0928 (the relay, 13 Dec 2026, item 5): modules/maps/lib/aero_symbols.js and lib/vertical_profile.js took the declination of '
+      'the nearest aerodrome (0 without one); they read magVarAt(lat, lon) from the screen, the frame\'s magVarCache (frame/lib/mag_course.js, '
+      'aerodb.magVar); invented VOR, aerodrome and grid')
+def d415(c):
+    def kind(k, data):
+        return [f'sia/base/fr/{AERO_CYCLE}/{k}.json', {'schema': 2, 'zone': 'fr', 'cycle': AERO_CYCLE, 'kind': k, 'parserVersion': 1, 'data': data,
+                                                       'updated_at': f'{AERO_CYCLE}T00:00:00Z'}, 'reference']
+    # an invented base: the zone « fr » over 43 to 49 N, -2 to 6 E, with a declination grid of 1.5 E in every cell
+    d = fdocs(flight()) + [['sia/base/index.json', {'zones': {'fr': {'cycle': AERO_CYCLE, 'prefixes': ['LF'], 'kb': {},
+                                                                    'cells': {str(y): [[-2, 6]] for y in range(43, 50)}}}}, 'reference'],
+                           kind('meta', {}), kind('airspaces', []), kind('magvar', [{'lat': y, 'lon': x, 'magVar': 1.5} for y in range(43, 50) for x in range(-2, 7)])]
+    c.open('maps', docs=d, flight=False)
+    c.ready('maps')
+    r = c.js(_D415_PURE)
+    c.ok(3.0 in r['withMag'], f'{r}', 'with the frame\'s declination (3° E) the rose is turned by 3° (red before: by 7°, the nearest aerodrome)')
+    c.ok(7.0 not in r['withMag'] and 7.0 not in r['without'] and 7.0 not in r['unknown'], f'{r}', 'never by the nearest aerodrome\'s 7°')
+    c.eq([len(r['without']) < len(r['withMag']), len(r['unknown']) < len(r['withMag'])], [True, True],
+         'without the declination, or when it is unknown, no rose is drawn (fewer rotations: no turned rose)', what=f'{r}')
+    c.ok(r['radial'] is not None and abs(r['radial'] - 302) <= .3 and r['radialNone'] is None, f'{r}', 'the radial point: 300° magnetic + 2° E = '
+         '302° true; without the declination it is not resolved (red before: 307°, the nearest aerodrome)')
+    # C. the real Map gives the drawing the frame's declination of the zone (1.5° E in the grid of this base)
+    c.js(_STATE_JS)
+    c.js("""() => { const A = window.SiaAero, o = A.drawPoints; if (!o.__d415) { A.drawPoints = function (ctx, data, toC, opts) { if (opts && 'magVarAt' in opts) window.__d415 = opts.magVarAt; return o.apply(this, arguments) }; A.drawPoints.__d415 = true } return true }""")
+    c.js("async () => { window.__d415s = (await import('/modules/maps/draw.js')).schedule; window.__mp.S.map?.triggerRepaint?.(); return true }")
+    # the predicate stays synchronous (c.until does not wait for a promise): it asks a new drawing while the cell is being read
+    c.until("""() => { const f = window.__d415; if (typeof f !== 'function') { window.__d415s(); return false }
+      const v = f(45.5, 2.5); if (v == null) window.__d415s(); return v === 1.5 }""", timeout=12000,
+            what="the Map hands the drawing magVarAt, the frame's declination of the cell (1.5° E)")
     c.check_errors()
 

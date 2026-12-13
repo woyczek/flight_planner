@@ -1371,11 +1371,13 @@
     };
   }
   // Résolution : points connus (brief : Map NOM → point), aérodromes (OACI), balises (VOR > TACAN > NDB >
-  // DME), points RNAV (AIXM), « REN300010 » = balise REN, radiale magnétique 300 (déclinaison de
+  // DME), points RNAV (AIXM), « REN300010 » = balise REN, radiale magnétique 300 (SOG-0928 : la déclinaison publiée de la balise, sinon celle du cadre à la balise,
+  // magVarAt(lat, lon) de l'appelant — magVarCache de frame/lib/mag_course.js ; sans elle, le point n'est pas résolu : jamais celle de
   // l'aérodrome le plus proche), 10 NM. Homonymes : le plus proche du point précédent (ou de ref).
   function resolver({
     brief = new Map(),
     aero = {},
+    magVarAt = null,
     ref = {
       lat: 46.5,
       lon: 2.5
@@ -1401,19 +1403,10 @@
       }
       return b;
     };
-    /** Déclinaison magnétique au point (radionavigation la plus proche). */
-    const magVarAt = (lat, lon) => {
-      let best = 0,
-        d = Infinity;
-      for (const a of aero.aerodromes || []) {
-        if (!a.magVar) continue;
-        const e = (a.lat - lat) ** 2 + ((a.lon - lon) * Math.cos(rad(lat))) ** 2;
-        if (e < d) {
-          d = e;
-          best = a.magVar;
-        }
-      }
-      return best;
+    /** SOG-0928 : la déclinaison du cadre au point (magVarAt de l'appelant), null sans elle. */
+    const magAt = (lat, lon) => {
+      const v = typeof magVarAt === 'function' ? magVarAt(lat, lon) : null;
+      return v != null && Number.isFinite(+v) ? +v : null;
     };
     /** Balise de radionavigation d'identifiant k (VOR / DME préférés). */
     const navaid = k => {
@@ -1452,10 +1445,11 @@
       };
       const m = /^([A-Z]{2,3})(\d{3})(\d{3})$/.exec(k);
       if (m) {
-        const b = navaid(m[1]);
-        if (b) return {
+        const b = navaid(m[1]),
+          mv = !b ? null : b.magVar != null && b.magVar !== '' && Number.isFinite(+b.magVar) ? +b.magVar : magAt(b.lat, b.lon);
+        if (b && mv != null) return {
           name: k,
-          ...destination(b, +m[2] + magVarAt(b.lat, b.lon), +m[3])
+          ...destination(b, +m[2] + mv, +m[3])
         };
       }
       return null;
