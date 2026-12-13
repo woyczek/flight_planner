@@ -219,6 +219,11 @@ The conflicts seen more than 30 days ago are dropped at the first pass of a load
   `import { keepScroll } from '../../frame/lib/dom.js'`. Give fields a `data-k` (and `data-i` in a list) so that the
   focused field is found again. Only a change of screen that the user asked for (the next step of a form) goes back to
   the top, outside `keepScroll`.
+  **Trap (M54, found while fixing M48):** for two frames after the draw, `keepScroll` puts the OLD scroll position back
+  (the content it recreates may shrink for an instant, and must not carry the page to the top). That undoes a scroll the
+  draw itself wanted, for instance the one towards a field the address asks for (`#aircraft?sheet=…&field=…`). The rule:
+  **a draw that leads to a requested field does not go through `keepScroll`**; draw it outside, then scroll to the field.
+  Leave a comment at that one draw saying why it is outside, so that nobody wraps it again.
 - **`ctx.placeholder(el, height)`** (9 Nov 2026, § 7.1 rule 22, SOG-0132; screens that do not move): reserves the place of a block whose
   content arrives after the first render (data repository, launcher, file). `el` keeps at least `height` (a number of pixels, or
   `'8rem'`, `'120px'`, `'30vh'`) from now on, shows a discreet « … » and `aria-busy="true"`; it returns `done(keep)`, to call when the
