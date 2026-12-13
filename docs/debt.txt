@@ -209,3 +209,5 @@ documentation | frame/aerodb/SPEC.md | changed | Expliquer les notes AFTER et UN
 documentation | tools/report-vfr/MODE-D-EMPLOI.md | changed | Separer le geste audit VFR de la compilation source et de la publication. | VFR-20261213
 
 documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Reporter les familles reutilisables et les limites de couverture, sans promettre un nouveau pays branche. | EAIP-20261213
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les etiquettes VAC decodees depuis la police, leur provenance et leurs limites. | VAC-20261213-B
