@@ -89,7 +89,10 @@ LANGS = ('fr', 'en', 'de', 'es')
 LANGS4 = ('en', 'de', 'es')
 PHONE = (390, int(os.environ.get('SOG_PHONE_H', '844')))   # SOG_PHONE_H=667: the phone of the user (captures for the ergonomist)
 SCREEN = (1280, 800)
-CASE_FILES = ('frame', 'overlay', 'sheet', 'maps', 'maps_recode', 'atmosphere', 'fuel', 'flightlog', 'designs', 'repo', 'aerodb', 'aip_package', 'base_sources', 'aip_marked_rnav', 'aip_split_rnav', 'aip_compact_rnav', 'aip_symbol_rnav', 'aip_spaced_rnav', 'aip_bhansa', 'aip_check_reader', 'aip_indsub_package', 'aip_annex_package', 'aip_site_fetch', 'aip_rowtype_package', 'aip_fra_points', 'aip_source_flow', 'data', 'aircraft', 'missions', 'journeys', 'aip_interleaved_rnav', 'aip_detached_package', 'refusals', 'fra_routes', 'rad_diagnostics', 'rad_logic', 'airway_permissions', 'rad_geometry', 'ead_pdf', 'ead_update', 'aip_package_fetch', 'source_atlas', 'source_references', 'reader_progress', 'proc_kinds', 'proc_pure_readers', 'regen_reads', 'vfr_drawn_readers', 'airnav_directions', 'proc_narrative_star', 'space_readers', 'proc_serial_inline', 'author_tests', 'proc_bounds', 'proc_done', 'gain_proofs', 'studio_profile', 'data_hatch', 'chart_pages')
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+from reader_case_files import READER_CASE_FILES  # noqa: E402  (GENERATED: tools/build_reader_tables.py)
+CASE_FILES = ('frame', 'overlay', 'sheet', 'maps', 'maps_recode', 'atmosphere', 'fuel', 'flightlog', 'designs', 'repo', 'aerodb', 'base_sources', 'aip_bhansa', 'aip_check_reader', 'aip_site_fetch', 'aip_source_flow', 'data', 'aircraft', 'missions', 'journeys', 'refusals', 'fra_routes', 'rad_diagnostics', 'rad_logic', 'airway_permissions', 'rad_geometry', 'ead_pdf', 'ead_update', 'aip_package_fetch', 'source_atlas', 'source_references', 'reader_progress', 'proc_kinds', 'proc_pure_readers', 'regen_reads', 'vfr_drawn_readers', 'airnav_directions', 'proc_narrative_star', 'space_readers', 'proc_serial_inline', 'author_tests', 'proc_bounds', 'proc_done', 'gain_proofs', 'studio_profile', 'data_hatch', 'chart_pages') + READER_CASE_FILES      # the case files of the readers are named in the DECLARATION of each reader (tools/build_reader_tables.py)
 
 
 # ------------------------------------------------------------------------------------------------------ outcomes

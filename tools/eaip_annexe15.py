@@ -5,6 +5,8 @@ Ce qui est commun à tous les États — lire une coordonnée « 523012N » / «
 shared/aero_sources.js), nommer le fichier d'une édition (« <nom>_AAAAMMJJ.geojson », dont tools/aero_cycles.py lit le cycle AIRAC) — est ICI ; ce qui dépend de la mise en page d'un État (les identifiants de lignes d'Irlande, ceux de
 la Suède, les classes des tableaux du Portugal…) reste dans le profil de cet État : tools/airnav_eaip.py (Irlande), tools/lfv_eaip.py (Suède), puis les autres. Refactoring à comportement identique : les deux lecteurs d'avant
 rendent les mêmes objets, les mêmes fichiers. Bibliothèque standard seulement."""
+
+DECLARATION = {'contract': 'legacy', 'note': 'the eAIP in the layout of the annex 15 (NAV Portugal)'}
 import datetime
 import html as htmllib
 import os

@@ -14,6 +14,8 @@ Licence : aucune mention de réutilisation sur les pages lues (l'AIP est publié
 est donc traitée comme une licence d'usage personnel (publiée seulement si le propriétaire du dépôt de données le déclare) et les données compilées restent dans le dépôt privé des données.
 Bibliothèque standard seulement. Appelé par tools/aero_fetch.py (fournisseur « airnav »). Essai : python tools/airnav_eaip.py [dossier de sortie].
 """
+
+DECLARATION = {'contract': 'legacy', 'note': 'AirNav Ireland, eAIP pages (SOG-0741 lot sources: the reader written before the contract, kept as it is)'}
 import datetime
 import html as htmllib
 import json

@@ -1,4 +1,6 @@
 """Canonical compact ENR points; explicit datum, raw conditions and conflicts."""
+
+DECLARATION = {'contract': 'v1', 'note': 'compact ENR 4.4 points under an explicit datum (a delivery of the user): no profile names it'}
 import re
 from aip.common import Refusal
 from aip import compact_designator_cells as cells

@@ -6,6 +6,8 @@ The layout of an ENR 3.x page of this family: the tables have the class `ENR-tab
 
 Everything the layout needs is in the profile (`layout.bounds`, `headingRow`, `inline`, `trueTracks`, `directionMode`, `directionLabels`, `directionColumns`). No State is named here.
 """
+
+DECLARATION = {'contract': 'v1-package', 'cases': ['aip_annex_package'], 'note': 'the eAIP packages in the layout « Table-row-type » (Estonia, SOG-0743 lot B)'}
 import os
 import re
 import sys

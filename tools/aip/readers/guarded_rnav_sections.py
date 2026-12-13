@@ -1,4 +1,6 @@
 """Pure collated ordinary RNAV/NIL and indexed restricted-route reading."""
+
+DECLARATION = {'contract': 'v1', 'note': 'ordinary and restricted routes collated (a delivery of the user): no profile names it'}
 import copy,re
 from aip.common import Refusal,lines_of
 from aip.reading_json import segment_size

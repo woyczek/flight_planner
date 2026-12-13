@@ -3,6 +3,8 @@
 The existing RNAV parser owns leg and directional interpretation. This family
 keeps document-page provenance when a collated set includes non-route pages.
 """
+
+DECLARATION = {'contract': 'v1', 'note': 'the marked RNAV pages with explicit NIL supplements (a delivery of the user): no profile names it; its wiring waits for the capture of several documents'}
 import json,math,re
 from aip.common import Refusal,lines_of
 from aip.readers import marked_rnav as base

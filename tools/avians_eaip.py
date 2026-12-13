@@ -6,6 +6,8 @@ l'ENR 3.1, 3.3 et 3.4 sont vides (« [NIL] ») ; l'ENR 3.2 (routes de navigation
 classes « Table-row-type-… » du Portugal : l'ENR 4.4 est une ligne par point (`<tr id="ABETUENR44">` : nom, coordonnées, routes, remarques), une page de route est un tableau (`ENR_3_2_table`) dont les lignes sont, pour chaque point, UNE ligne de point (« ∆ NOM 665803N 0505630W », parfois « NOM 'SF' »)
 puis UNE ligne de tronçon (cap, distance, limites haute et basse). Le noyau d'Annexe 15 (eaip_annexe15.py) ne les lit donc pas : ce module les lit.
 Entrée non fiable : les pages sont des textes d'un site tiers ou d'un fichier de l'utilisateur : bornes, aucun nom de fichier ni adresse pris d'une page (sauf les noms de routes du sommaire, par un motif strict). Bibliothèque standard seulement."""
+
+DECLARATION = {'contract': 'legacy', 'note': 'Avians, Iceland, eAIP pages'}
 import datetime
 import html as htmllib
 import os

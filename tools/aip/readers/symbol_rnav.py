@@ -1,4 +1,6 @@
 """Pure RNAV reader for the symbol printed layout (contract v1)."""
+
+DECLARATION = {'contract': 'v1', 'cases': ['aip_symbol_rnav']}
 from aip import pdf_tables
 
 FAMILY = 'symbol_rnav'

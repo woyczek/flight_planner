@@ -8,6 +8,8 @@ The layout of an ENR 3.2 page of this family: one table a route, its class says 
 
 Everything the layout needs is in the profile: `layout.bounds` (south, north, west, east), `legSuffix`, `columns` (the number of cells of a leg row), `trackColumn`, `bandColumn`, `navColumn`, `remarksColumn`, `pointHeaders` (the ids of the header rows of the table of the points), `directionMode`, `directionLabels` and `directionColumns` (the columns of the direction, as in the families of PDF). No State is named here.
 """
+
+DECLARATION = {'contract': 'v1-package', 'cases': ['aip_indsub_package'], 'note': 'the eAIP packages with one table per route (the Netherlands, SOG-0743 lot B)'}
 import os
 import re
 import sys

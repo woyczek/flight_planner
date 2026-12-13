@@ -3,6 +3,8 @@
 Pure interpretation only. The caller supplies texts and positioned evidence
 from the same guarded original. Geometry never supplies traffic permission.
 """
+
+DECLARATION = {'contract': 'v1', 'cases': ['aip_interleaved_rnav'], 'note': "Czech and Slovak ENR 3.2: interleaved RNAV endpoints and own leg rows, published series columns (SOG-0745 / the user's branch v3-central-enr, K860-K879)"}
 import re
 import unicodedata
 from aip.common import Refusal, lines_of

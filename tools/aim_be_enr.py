@@ -8,6 +8,8 @@ Une route de l'ENR 3.2 = un désignateur seul sur une ligne (« L179 »), puis l
 son identifiant est le code entre parenthèses) ; ENTRE deux points, la ligne du tronçon qui les joint (« 109° / 289° 10NM FL660 FL 055 ForwardsOdd(1) BackwardsEven (1) … » : relèvements aller / retour, distance, limite haute puis basse, sens des niveaux, renvois). Deux points SANS ligne de tronçon entre eux ne sont pas joints :
 la liaison est publiée par l'AIP voisin (« For continuation see AIP … »). Un nom de point peut passer sur plusieurs lignes, les coordonnées sur la suivante. Le degré s'écrit « � » dans le texte extrait : jamais lu comme un signe.
 Entrée non fiable (le PDF vient de l'utilisateur, le texte du sous-processus borné de tools/pdf_guard.py) : tout est borné, tout refus dit sa raison EN CLAIR (Refusal.reason, liste fermée), rien n'est exécuté, aucun nom de fichier ni chemin n'est pris d'un texte."""
+
+DECLARATION = {'contract': 'legacy', 'note': 'AIM Belgium, ENR 3.2 (SOG-0541): the first reader, kept as it is'}
 import datetime
 import json
 import math

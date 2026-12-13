@@ -1,4 +1,6 @@
 """Pure ENR 4.4 compact IFR point rows with wrapped route/usage remarks."""
+
+DECLARATION = {'contract': 'v1', 'note': 'compact ENR 4.4 rows with wrapped notes (a delivery of the user): no profile names it'}
 import json,re
 from aip.common import Refusal,lines_of
 from aip import pdf_tables as fields

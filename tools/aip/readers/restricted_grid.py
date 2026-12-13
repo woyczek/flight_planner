@@ -1,4 +1,6 @@
 """Pure indexed LFN grids; published applicability is never a route permission."""
+
+DECLARATION = {'contract': 'v1', 'note': 'indexed restricted-route grids (a delivery of the user): no profile names it; a published usage is never a route permission'}
 import json,math,re
 from aip.common import Refusal,lines_of
 from aip import pdf_tables as fields,point_context as context

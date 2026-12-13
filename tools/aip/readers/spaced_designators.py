@@ -1,4 +1,6 @@
 """Pure ENR reading of spaced point tables; raw cells never escape read()."""
+
+DECLARATION = {'contract': 'v1', 'note': 'spaced designated-point tables (a delivery of the user): no profile names it'}
 import json
 from aip import spaced_point_cells as cells
 from aip import point_context as context

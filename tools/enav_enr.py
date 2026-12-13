@@ -5,6 +5,8 @@ Native PDF extraction stays in pdf_guard's bounded subprocess. This module uses
 only stdlib and the existing Annex 15 GeoJSON contract. Page amendments are
 evidence, never proof that the deposit is the publisher's latest complete AIP.
 """
+
+DECLARATION = {'contract': 'legacy', 'note': 'ENAV, Italy, ENR 3.2 (SOG-0742 lot A)'}
 import datetime
 import re
 

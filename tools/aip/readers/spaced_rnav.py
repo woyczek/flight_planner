@@ -1,4 +1,6 @@
 """Pure RNAV reader for the spaced printed layout (contract v1)."""
+
+DECLARATION = {'contract': 'v1', 'cases': ['aip_spaced_rnav']}
 from aip import pdf_tables
 
 FAMILY = 'spaced_rnav'

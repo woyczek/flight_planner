@@ -8,6 +8,8 @@ The reader is given the TEXTS of the members that the profile names, by role (`a
 
 The layout (invented): `cover` has `<p>` lines; `points` and `routes` have tables. The tables are read by `aip.package.rows_of` (the standard HTML parser): a reader never runs a pattern on a page and never reads `profile['id']`, `['zone']` or `['reader']`.
 """
+
+DECLARATION = {'contract': 'v1-package', 'cases': ['aip_package'], 'note': 'the MODEL reader of the family PACKAGE (an eAIP package of an invented layout)'}
 import math
 import os
 import re

@@ -1,4 +1,6 @@
 """RNAV route pages with marked compact DMS and separate track/reverse/distance rows."""
+
+DECLARATION = {'contract': 'v1', 'cases': ['aip_split_rnav']}
 import re
 from aip.common import Refusal, lines_of
 from aip import pdf_tables as fields

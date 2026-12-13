@@ -6,6 +6,8 @@ What it establishes, and nothing more: the page of each section prints the count
 
 The default layout remains bilingual. `layout.sectionStyle: headed` selects branded English pages with printed page numbers and full-year amendments; `layout.pointsPart` selects the closed choice 4.4 or 4.4.1. For 4.4.1, the separate `enr44nil` role must prove that ENR 4.4 is NIL. An explicit Nil FRA relevance cell is preserved as an empty list, never supplied with a role. No State identifier chooses a parser. Titles and page shapes remain code; `layout.bounds` gives the coordinate box.
 """
+
+DECLARATION = {'contract': 'v1-package', 'cases': ['aip_fra_points'], 'note': 'a State whose route sections are published NIL and whose ENR 4.4 gives designated points (Lithuania, SOG-0745 lot D)'}
 import os
 import re
 import sys

@@ -1,4 +1,6 @@
 """Pure RNAV reader for the compact printed layout (contract v1)."""
+
+DECLARATION = {'contract': 'v1', 'cases': ['aip_compact_rnav']}
 from aip import pdf_tables
 
 FAMILY = 'compact_rnav'

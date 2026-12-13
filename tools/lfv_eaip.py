@@ -14,6 +14,8 @@ et le site de LFV n'en dit rien de repérable. La source est donc traitée comme
 des données), le temps qu'une réponse de aip@lfv.se précise ; même position que pour AirNav Ireland. Bibliothèque standard seulement. Appelé par tools/regen/base_sources.py (prise de l'archive dans Téléchargements).
 Essai : python tools/lfv_eaip.py <AIP_OFFLINE.zip> [dossier de sortie].
 """
+
+DECLARATION = {'contract': 'legacy', 'note': 'LFV, Sweden, the offline eAIP'}
 import html as htmllib
 import json
 import os

@@ -6,6 +6,8 @@ The layout of an ENR 3.2 page of this family: a row `row_type="ROUTE"` names the
 
 The layout needs only the profile (`layout.bounds`, `directionMode`, `directionLabels`, `directionColumns`, `continueUnbordered`); the names of the attributes and the patterns of the groups are CODE here (a profile carries no free pattern).
 """
+
+DECLARATION = {'contract': 'v1-package', 'cases': ['aip_rowtype_package'], 'note': 'the eAIP pages whose rows say their type in an attribute (Norway, SOG-0744 lot C)'}
 import os
 import re
 import sys

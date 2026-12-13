@@ -3,6 +3,8 @@
 Page ownership, footer route and amendment are printed on every page. Files,
 PDF extraction, native acquisition and installation belong to the caller.
 """
+
+DECLARATION = {'contract': 'v1', 'cases': ['aip_marked_rnav']}
 import re
 from aip.common import Refusal, lines_of
 from aip import pdf_tables as fields

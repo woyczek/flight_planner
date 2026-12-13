@@ -1,4 +1,6 @@
 """Pure collated RNAV/NIL/point reading; no acquisition or AeroDB wiring."""
+
+DECLARATION = {'contract': 'v1', 'note': 'RNAV routes, NIL sections and designated points read together (a delivery of the user): no profile names it'}
 import copy,json,re
 from aip.common import Refusal,lines_of
 from aip.reading_json import segment_size

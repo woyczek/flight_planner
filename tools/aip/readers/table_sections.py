@@ -1,4 +1,6 @@
 """Pure compact/symbol/spaced RNAV tables with strictly explicit NIL sections."""
+
+DECLARATION = {'contract': 'v1', 'note': 'the compact, symbol and spaced tables with explicit NIL supplements (a delivery of the user): no profile names it; its wiring waits for the capture of several documents'}
 import json,re,copy,math
 from aip.common import Refusal,lines_of
 from aip import pdf_tables as base

@@ -4,6 +4,8 @@ Source ownership, page order, page amendments and individual legs are printed
 facts. ENR 3.3 is a restricted helicopter Low Flight Network, not a general airway
 fallback. PDF decoding is exclusively pdf_guard's bounded child responsibility.
 """
+
+DECLARATION = {'contract': 'legacy', 'note': 'Skyguide, Switzerland, ENR 3.2 (SOG-0742 lot A)'}
 import datetime
 import re
 

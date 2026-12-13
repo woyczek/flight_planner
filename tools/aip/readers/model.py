@@ -12,6 +12,8 @@ The layout (invented, one table per route, page text as the child of `pdf_guard`
 
 What a reader MUST do (the contract) is in the three functions below; what it MUST NOT do is in `aip/common.py` (no file, no network, no process, no `eval`, no test on which source it serves). The numbers that a State needs (a window of latitudes and longitudes where its points can be) come from the `layout` of its profile, never from a constant here.
 """
+
+DECLARATION = {'contract': 'v1'}
 import math
 import os
 import re

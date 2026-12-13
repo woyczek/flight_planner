@@ -1,4 +1,6 @@
 """Pure interleaved/split RNAV plus complete compact point documents."""
+
+DECLARATION = {'contract': 'v1', 'note': 'indexed RNAV routes and compact points read together (a delivery of the user): no profile names it'}
 import copy
 from aip.common import Refusal,lines_of
 from aip.readers import interleaved_rnav,split_rnav,compact_designators,table_sections

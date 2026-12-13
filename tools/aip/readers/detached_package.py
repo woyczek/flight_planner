@@ -6,6 +6,8 @@ cell. No blank cell inherits permission, altitude or distance. Printed courses
 are absent in this family and remain explicitly unread. VFR sections are outside
 this profile; FRA remarks remain point remarks, never generated DCT links.
 """
+
+DECLARATION = {'contract': 'v1-package', 'cases': ['aip_detached_package']}
 import math
 import re
 

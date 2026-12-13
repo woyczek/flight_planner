@@ -6,6 +6,8 @@ stdlib parser. Amendments/deposit dates follow the existing Belgian source rule.
 Cruising-level arrows are not assertions of one-way traffic. A leg is emitted
 only with its own printed track/distance and two consecutive, valid endpoints.
 """
+
+DECLARATION = {'contract': 'legacy', 'note': 'Naviair, Denmark, ENR 3.2 (SOG-0742 lot A)'}
 import datetime
 import math
 import re
