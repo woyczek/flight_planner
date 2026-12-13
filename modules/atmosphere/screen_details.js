@@ -136,7 +136,7 @@ function table(S, F) {
       ];
     return `<tr data-i="${i}" class="${s.point >= 0 ? 'wp' : ''}${S.local?.kind === 'route' && i === S.local.i ? ' sel' : ''}">${cells.map((v, k) => `<td${num.has(k) ? ' class="f-num"' : ''}>${v}</td>`).join('')}</tr>`;
   });
-  return `<thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody>`;
+  return `<thead><tr>${head.map((h, k) => `<th${num.has(k) ? ' class="f-num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody>`;
 }
 
 /** Cartes des terrains : départ à l'heure du départ, arrivée et dégagement à l'heure d'arrivée — le TAF valide à cette

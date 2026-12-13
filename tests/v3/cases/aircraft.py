@@ -1782,3 +1782,42 @@ def m57(c):
     c.page.keyboard.insert_text('carav')      # the typing that follows the focus (what fill() does in its second step)
     c.until(f"!!document.querySelector('{M} [data-do=addtype][data-type=S210]')", timeout=10000, what='the type S210 (Caravelle) offered after the typing')
     c.eq(c.js(f"() => [document.querySelector('{M} [data-k=q]').value, document.querySelectorAll('{M} .ac-row').length]"), ['carav', 1], 'the text is in the field that is shown and the list is filtered', what='typed')
+
+
+_COLS_JS = """(root) => {
+  const out = { tables: 0, cols: 0, inputs: 0, bad: [] };
+  for (const t of document.querySelectorAll(root + ' table.f-table')) {
+    const numCols = [...new Set([...t.querySelectorAll('tbody td.f-num')].map(td => td.cellIndex))];
+    if (!numCols.length) continue;
+    out.tables++;
+    for (const ci of numCols) {
+      out.cols++;
+      const th = t.tHead?.rows[0]?.cells[ci], tds = [...t.querySelectorAll('tbody td.f-num')].filter(td => td.cellIndex === ci);
+      if (th && getComputedStyle(th).textAlign !== getComputedStyle(tds[0]).textAlign) out.bad.push(['header', ci, th.textContent.trim().slice(0, 16), getComputedStyle(th).textAlign, getComputedStyle(tds[0]).textAlign]);
+      for (const i of tds.flatMap(td => [...td.querySelectorAll('input, textarea')]).filter(i => !['checkbox', 'radio', 'hidden', 'file'].includes(i.type))) {
+        out.inputs++;
+        if (getComputedStyle(i).textAlign !== 'right') out.bad.push(['input', ci, i.dataset.rk || i.name || '', getComputedStyle(i).textAlign]);
+      }
+    }
+  }
+  return out;
+}"""
+
+
+@case('M55', 'Sheets: in the RPM / altitude / flow table, a column of numbers has its header and its input fields aligned to the right, like its numbers',
+      'M', tags=('aircraft', 'design'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='frame/design/primitives.css `.f-table .f-num` (A596): the text-align of a td does not move the text of an input inside it, so the field of a td.f-num is right-aligned too, and the th of a column of numbers carries f-num; the RPM table of the sheet editor is edited on a computer screen only (rpmEditable, from 761 px)')
+def m55(c):
+    lb = dict(EC25, id='XLBS', name='XLBS', icao='XLBS', unit='lb', usableFuel=4000, cruise={'tasKt': 141, 'fuelFlowPerHour': 1000},
+              rpmFuelCurve=[{'rpm': 2000, 'altFt': None, 'fuelFlowPerHour': 800}, {'rpm': 2400, 'altFt': None, 'fuelFlowPerHour': 1000}])
+    lb.pop('_fields', None)
+    docs = [[f'aircraft/sheets/{x["id"]}.json', x, 'document'] for x in (EC25, lb)]
+    c.open('aircraft', docs=LEVEL3 + [['airline/fleet.json', fleet_doc(3), 'document']] + docs + [TYPES, ['cache/aircraft/ui.json', {'view': 'sheets'}, 'cache']],
+           wait=False, app='maintenance')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-id]')", timeout=15000, what='the Fiches list')
+    edit_sheet(c, 'XLBS')
+    c.until(f"!!document.querySelector('{M} {SHEETS} input[data-rpm]')", what='the RPM table is edited (input fields)')
+    r = c.js(f"({_COLS_JS})('{M} {SHEETS}')")
+    c.ok(r['tables'] >= 1 and r['cols'] >= 5 and r['inputs'] >= 8, r, 'the table of the editor is read: its columns of numbers and its input fields are found')
+    c.eq(r['bad'], [], 'every header of a column of numbers and every input field of it is aligned like the numbers (right)')
+    c.check_errors()

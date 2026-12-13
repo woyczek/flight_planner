@@ -348,6 +348,10 @@ details.f-card[open]>summary {
   font-variant-numeric: tabular-nums;
   white-space: nowrap
 }
+.f-table td.f-num input,
+.f-table td.f-num textarea {
+  text-align: right
+}
 
 /* ---- liste triable (frame/lib/sortlist.js, SOG-0498, frame/INTEGRATION.md § 12d) : à l'écran large, un bouton par
    en-tête (44 px), la flèche posée d'après aria-sort ; dans un volet de 700 px au plus, la liste du module et un seul

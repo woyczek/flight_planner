@@ -18954,13 +18954,14 @@ def a596(c):
     c.open('settings')
     r = c.js("""() => {
       const t = document.createElement('table'); t.className = 'f-table';
-      t.innerHTML = '<thead><tr><th>Level</th><th class="f-num">Fuel</th></tr></thead><tbody><tr><td>FL065</td><td class="f-num">146 kg</td></tr></tbody>';
+      t.innerHTML = '<thead><tr><th>Level</th><th class="f-num">Fuel</th><th class="f-num">Flow</th></tr></thead><tbody><tr><td>FL065</td><td class="f-num">146 kg</td><td class="f-num"><input value="12"></td></tr></tbody>';
       document.body.append(t);
       const s = e => { const k = getComputedStyle(e); return [k.textAlign, k.fontVariantNumeric, k.whiteSpace] };
-      const out = { num: s(t.querySelector('td.f-num')), head: s(t.querySelector('th.f-num')), text: s(t.querySelector('td:not(.f-num)')) };
+      const out = { num: s(t.querySelector('td.f-num')), head: s(t.querySelector('th.f-num')), text: s(t.querySelector('td:not(.f-num)')), field: getComputedStyle(t.querySelector('td.f-num input')).textAlign };
       t.remove(); return out;
     }""")
     c.eq(r['num'], ['right', 'tabular-nums', 'nowrap'], 'a number cell of a .f-table: text-align right, tabular figures, no wrap')
     c.eq(r['head'], ['right', 'tabular-nums', 'nowrap'], 'a number column header (th.f-num) follows its numbers')
     c.eq(r['text'][0], 'left', 'a text cell stays on the left')
+    c.eq(r['field'], 'right', 'an input field inside a td.f-num is right-aligned too (the text-align of the td does not move the text of a field)')
     c.check_errors()

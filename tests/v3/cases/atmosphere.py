@@ -922,3 +922,39 @@ def e103(c):
     c.ok(r['tod'] is not None and abs(r['tod'] - r['vtod']) <= .5, f'{r}', 'the TOD of the cut is the frame\'s mark (the quote\'s 75 NM before the arrival)')
     c.ok(r['pathGap'] <= 1, f'{r}', 'with profile.path the cut is that path, prorated onto the route')
 
+
+_COLS_JS = """(root) => {
+  const out = { tables: 0, cols: 0, inputs: 0, bad: [] };
+  for (const t of document.querySelectorAll(root + ' table.f-table')) {
+    const numCols = [...new Set([...t.querySelectorAll('tbody td.f-num')].map(td => td.cellIndex))];
+    if (!numCols.length) continue;
+    out.tables++;
+    for (const ci of numCols) {
+      out.cols++;
+      const th = t.tHead?.rows[0]?.cells[ci], tds = [...t.querySelectorAll('tbody td.f-num')].filter(td => td.cellIndex === ci);
+      if (th && getComputedStyle(th).textAlign !== getComputedStyle(tds[0]).textAlign) out.bad.push(['header', ci, th.textContent.trim().slice(0, 16), getComputedStyle(th).textAlign, getComputedStyle(tds[0]).textAlign]);
+      for (const i of tds.flatMap(td => [...td.querySelectorAll('input, textarea')]).filter(i => !['checkbox', 'radio', 'hidden', 'file'].includes(i.type))) {
+        out.inputs++;
+        if (getComputedStyle(i).textAlign !== 'right') out.bad.push(['input', ci, i.dataset.rk || i.name || '', getComputedStyle(i).textAlign]);
+      }
+    }
+  }
+  return out;
+}"""
+
+
+@case('E104', 'Details: in the samples table, the header of a column of numbers is aligned like its numbers',
+      'E', tags=('sheet', 'atmosphere', 'design'), screens=False, night=False, designs=('standard',),
+      rule='frame/design/primitives.css `.f-table .f-num` (A596): a column of numbers is right-aligned and its th carries f-num too (modules/atmosphere/screen_details.js: a head cell takes the class of its column)')
+def e104(c):
+    c.open('atmosphere?donnees=demo', flight=True)
+    c.wait(1500)
+    open_view(c, 'infoTitle')
+    c.until("!!document.querySelector('[data-at=dbody] dl')", what='the Details summary list is drawn', timeout=8000)
+    c.drag('[data-module="atmosphere"] .f-sheet-grip', -420)
+    c.settle()
+    c.until("!!document.querySelector('[data-at=dbody] table.at-samples td.f-num')", what='the samples table is drawn', timeout=8000)
+    r = c.js(f"({_COLS_JS})('[data-at=dbody]')")
+    c.ok(r['tables'] == 1 and r['cols'] >= 8, r, 'the samples table is read: its columns of numbers are found')
+    c.eq(r['bad'], [], 'every header of a column of numbers is aligned like its numbers (right)')
+    c.check_errors()
