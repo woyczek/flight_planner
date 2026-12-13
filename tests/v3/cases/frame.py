@@ -18913,3 +18913,35 @@ def a589(c):
     c.eq(r['zero'], [0, 0], 'a zero speed is zero, both ways')
     c.eq(r['bad'], [None] * 13, 'empty or non-numeric or negative inputs, a deviation that is not a number or that takes the temperature to zero kelvin: null, never NaN')
     c.check_errors()
+
+
+@case('A595', 'The deviation from ISA is computed once (SOG-0928): isaDeviation(ft, tempC) is the temperature in °C minus the ISA temperature at that altitude, the tropopause included (-56.5 °C at 40 000 ft is a deviation of 0), and it goes round with isaAt(ft, dT)',
+      'A', tags=('frame', 'fuel'), designs=('standard',), screens=False, phone=True, night=False, langs4=False,
+      rule='SOG-0928 (the relay, 13 Dec: there was a second ISA, isaC in modules/fuel/winds.js, 15 - 0.0019812 x ft without the tropopause, wrong above 36 089 ft; atmo.js took its isaDev from it): frame/lib/vertical_path.js holds the only one, isaDeviation(ft, tempC) built on isaAt; null for the same invalid inputs')
+def a595(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    r = c.js("""async () => {
+      const VP = await import('/frame/lib/vertical_path.js').catch(() => null);
+      if (!VP || !VP.isaDeviation) return null;
+      const { isaAt, isaDeviation: dev } = VP, K = 273.15;
+      const isaC = ft => isaAt(ft).tK - K;
+      const alts = [0, 1000, 5000, 10000, 18000, 25000, 36089, 36090, 40000, 50000], devs = [-30, -10, 0, 7.5, 15, 25];
+      let worst = 0;
+      for (const h of alts) for (const d of devs) {
+        const t = isaC(h) + d;
+        worst = Math.max(worst, Math.abs(dev(h, t) - d), Math.abs(isaAt(h, dev(h, t)).tK - K - t));
+      }
+      const bad = [dev('x', 15), dev(null, 15), dev('', 15), dev(5000, 'x'), dev(5000, null), dev(5000, ''), dev(5000, undefined), dev(5000, NaN), dev(5000, Infinity), dev(NaN, 15)];
+      return { worst, sea: [dev(0, 15), dev(0, 25), dev(0, 5)], strato: [dev(40000, -56.5), dev(50000, -56.5), dev(40000, -46.5), dev(36089, -56.5)],
+        fl100: [dev(10000, -4.812), dev(10000, 0)], old: 15 - 0.0019812 * 40000, bad }
+    }""")
+    c.ok(r is not None, r, 'frame/lib/vertical_path.js exports isaDeviation')
+    c.ok(r['worst'] < 1e-9, r['worst'], 'the round trip: the deviation of ISA + d is d, and isaAt(ft, deviation) gives back the temperature (10 altitudes, six deviations, the tropopause on both sides)')
+    s = r['sea']
+    c.ok(abs(s[0]) < 1e-9 and abs(s[1] - 10) < 1e-9 and abs(s[2] + 10) < 1e-9, s, 'at the sea level the ISA temperature is 15 °C: 15 is a deviation of 0, 25 is +10, 5 is -10')
+    st = r['strato']
+    c.ok(abs(st[0]) < 1e-9 and abs(st[1]) < 1e-9 and abs(st[2] - 10) < 1e-9 and abs(st[3]) < 0.01, st,
+         'above the tropopause ISA stays at -56.5 °C: -56.5 °C at 40 000 ft and at 50 000 ft is a deviation of 0 (the straight line of the old copy gives -64.2 °C there, so a deviation of +7.7 for the same air), -46.5 °C is +10')
+    c.ok(abs(r['fl100'][0]) < 0.01 and abs(r['fl100'][1] - 4.812) < 0.01, r['fl100'], 'at 10 000 ft ISA is -4.8 °C: -4.8 °C is a deviation of 0, 0 °C is +4.8')
+    c.eq(r['bad'], [None] * 10, 'an altitude or a temperature that is empty, absent or not a number gives null, never NaN (0 °C is a value)')
+    c.check_errors()

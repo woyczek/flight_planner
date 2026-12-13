@@ -11,6 +11,9 @@
 //     en montée, 1 500 ft/min à 250 kt en descente) : UN seul exemplaire pour Carburant et Atmosphère.
 //   isaAt(ft, dT = 0) → { tK, pHpa, sigma, aKt } : l'atmosphère standard (troposphère puis isotherme à 36 089 ft) à ISA + dT : la température est celle de l'atmosphère
 //     standard plus dT (°C), la pression ne change pas ; la densité (sigma) et la vitesse du son (aKt) suivent la température.
+//   isaDeviation(ft, tempC) → °C | null : l'écart à ISA d'une température (°C) à une altitude-pression : tempC − la température ISA à cette altitude (la tropopause comprise :
+//     −56,5 °C à 40 000 ft est un écart de 0) ; l'inverse de isaAt(ft, dT). UNE seule ISA pour tout le dépôt (SOG-0928) ; null pour une altitude ou une température absente
+//     ou qui n'est pas un nombre.
 //   tasFromIas(iasKt, altFt, dT = 0) → kt | null : la vitesse vraie d'un Badin (vitesse conventionnelle) à une altitude-pression, dans l'atmosphère ISA + dT, avec la
 //     compressibilité (250 kt au FL250 : 363 kt, Mach 0,60) ; la même à 0 ft.
 //   iasFromTas(tasKt, altFt, dT = 0) → kt | null : l'inverse exact (le Mach = Vv ÷ vitesse du son à cette température, la pression d'impact à cette pression, puis la
@@ -320,6 +323,15 @@ export function isaAt(ft, dT = 0) {
     sigma: pHpa / ISA_P0 / (tK / ISA_T0),
     aKt: ISA_A0 * Math.sqrt(tK / ISA_T0)
   };
+}
+
+/** L'écart à ISA (°C) d'une température (°C) à une altitude-pression (ft) : tempC − la température de isaAt(ft), la tropopause comprise ; null si l'altitude ou la
+ *  température est absente (null, '') ou n'est pas un nombre (0 °C est une valeur). L'inverse de isaAt(ft, dT) : isaAt(ft, isaDeviation(ft, t)).tK = t + 273,15. */
+export function isaDeviation(ft, tempC) {
+  const t = +tempC,
+    a = isaAt(ft);
+  if (tempC == null || tempC === '' || !Number.isFinite(t) || !a) return null;
+  return t - (a.tK - 273.15);
 }
 
 /** La vitesse vraie (kt) d'un Badin (vitesse conventionnelle, kt) à une altitude-pression (ft), atmosphère ISA + dT : la pression d'impact de la
