@@ -21,6 +21,7 @@ MAX_LABELS=4096
 TOLERANCE_PT=.25
 FRAME='pdfplumber-mediabox-after-rotate-top-left'
 _LAYOUT=re.compile(r'VISUAL\s+(?:LANDING|APPROACH|CIRCUIT)|ATTERRISSAGE\s+[AÀ]\s+VUE|APPROCHE\s+[AÀ]\s+VUE',re.I)
+LANDING=re.compile(r'VISUAL\s+LANDING|ATTERRISSAGE\s+[AÀ]\s+VUE',re.I)
 _REF=re.compile(r'[CL][0-9]{1,6}')
 _RW=re.compile(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?')
 _QFU=re.compile(r'([0-3][0-9]{2})[°º]')
@@ -95,7 +96,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
         commands+=len(path)
         if commands>MAX_SOURCE_COMMANDS:raise ValueError('native trace source command bound')
     stats={'objects':len(objects),'sourceCommands':commands,'commands':0,'candidatePaths':0,'otherInk':0,'outsideScope':0,'fragments':0,'samples':0,'components':0,'arrows':0,'checks':0,'rejected':0}
-    result={'schema':TRACE_SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'frame':FRAME,'sizePt':list(size),'boundsPdf':None if bounds is None else list(bounds),'verdict':'doute','reason':'detecteur-en-echec','complete':False,'nativeGeometryRead':False,'labels':[],'fragments':[],'components':[],'arrows':[],'rejected':[],'stats':stats,'unread':['semantic-identity-unqualified','runway-assignment-unqualified','conditions-unread','georeferencing-unqualified']}
+    result={'schema':TRACE_SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'frame':FRAME,'sizePt':list(size),'boundsPdf':None if bounds is None else list(bounds),'verdict':'doute','reason':'detecteur-en-echec','complete':False,'nativeGeometryRead':False,'labels':[],'fragments':[],'components':[],'arrows':[],'runwayAxes':[],'directedTurns':[],'rejected':[],'stats':stats,'unread':['semantic-identity-unqualified','runway-assignment-unqualified','conditions-unread','georeferencing-unqualified']}
     if not _LAYOUT.search(text):result['unread'].append('unsupported-native-trace-layout');return result
     fragments=[];darts=[]
     def push(points,p):
@@ -119,6 +120,19 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
         if q:heading_labels.append((r,int(q[1])))
         if rw or q or re.search(r'\b(?:CIRCUIT|TDP|DEP|ARR|FATO|HEL)\b|TOUR DE PISTE',r['text'],re.I):result['labels'].append(r)
         if len(result['labels'])>256:raise ValueError('native trace context label bound')
+    # Reciprocal printed designators are another source-only axis proof. They
+    # do not repair an unread degree glyph or import base threshold coordinates.
+    reciprocal=[]
+    if bounds is not None:
+        in_map=[r for r in runway_labels if bounds[0]<=r['pdfXY'][0]<=bounds[2] and bounds[1]<=r['pdfXY'][1]<=bounds[3]]
+        for r in in_map:
+            rw=r['text'].strip();opposite=f'{(int(rw[:2])+17)%36+1:02d}'+{'L':'R','R':'L','C':'C'}.get(rw[2:],'')
+            for other in in_map:
+                checked()
+                if other['text'].strip()!=opposite:continue
+                length=math.dist(r['pdfXY'],other['pdfXY'])
+                if 20<=length<=500:reciprocal.append((r,other,_unit(_v(r['pdfXY'],other['pdfXY']))))
+        result['runwayAxes']=[{'runway':r['text'].strip(),'labelPdfXY':r['pdfXY'],'oppositeRunway':other['text'].strip(),'oppositePdfXY':other['pdfXY']} for r,other,_ in reciprocal]
     for obj in sorted(objects,key=lambda x:x['ref']):
         path=obj.get('path') or [];width=obj.get('linewidth');stroke=bool(obj.get('stroke')) and not obj.get('fill') and type(width) in (int,float) and math.isfinite(width) and 1.3<=width<=1.52
         selected=stroke and _black(obj.get('stroking_color'))
@@ -206,10 +220,59 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
                     checked()
                     if q<=360 and abs((q-int(rw[:2])*10+180)%360-180)<=5 and math.dist(r['pdfXY'],h['pdfXY'])<=25:headings.append(h)
                 if len(headings)==1:associations.append({'runway':rw,'labelPdfXY':r['pdfXY'],'headingText':headings[0]['text'],'headingPdfXY':headings[0]['pdfXY']})
+            paired=[]
+            for r,other,direction in reciprocal:
+                checked()
+                if math.dist(tip,r['pdfXY'])<=35 and _dot(axis,direction)>=math.cos(math.radians(25)):
+                    paired.append({'runway':r['text'].strip(),'labelPdfXY':r['pdfXY'],'oppositeRunway':other['text'].strip(),'oppositePdfXY':other['pdfXY'],'method':'reciprocal-published-labels'})
+            # Conflicting or duplicate positioned identities remain ambiguous.
+            if paired and (not associations or {p['runway'] for p in paired}!={p['runway'] for p in associations}):associations.extend(paired)
             runways=[associations[0]['runway']] if len(associations)==1 else []
             result['arrows'].append({'objectRef':ref,'tipPdfXY':list(tip),'basePdfXY':list(base),'axisPdf':list(axis),'fragments':sorted(supports),'ambiguous':len(supports)!=1 or len(associations)>1,'runwayEvidence':associations,'runways':runways})
             for f in fragments:
                 if f['id'] in supports:f['arrows'].append(ref);f['runways']=sorted(set(f['runways'])|set(runways))
+    # Retain arrow-oriented source bends, including long return bends. Exact
+    # shaft endpoints may carry a separate final bend; no gap is bridged.
+    for arrow in result['arrows']:
+        if not LANDING.search(text) or len(arrow['runways'])!=1:continue
+        shafts=[]
+        for f in fragments:
+            checked()
+            if f['id'] not in arrow['fragments']:continue
+            for pts in (f['pdfXY'],list(reversed(f['pdfXY']))):
+                checked();tangent=_unit(_v(pts[-2],pts[-1]))
+                if tangent and math.dist(arrow['tipPdfXY'],pts[-1])<=20 and _dot(tangent,arrow['axisPdf'])>=math.cos(math.radians(15)):
+                    straight=True
+                    for p in pts:
+                        checked()
+                        if abs(_cross(_v(pts[0],p),arrow['axisPdf']))>1.5:straight=False
+                    shafts.append((f['id'],pts,straight))
+        for f in fragments:
+            checked();oriented=[]
+            for pts in (f['pdfXY'],list(reversed(f['pdfXY']))):
+                checked();tangent=_unit(_v(pts[-2],pts[-1]))
+                if not tangent:continue
+                for ref,shaft,straight in shafts:
+                    checked()
+                    if ref==f['id']:
+                        if pts==shaft:oriented.append((pts,[]))
+                        continue
+                    incoming=_unit(_v(shaft[0],shaft[1]))
+                    if pts[-1]==shaft[0] and incoming and _dot(tangent,incoming)>=math.cos(math.radians(15)):
+                        # Only a straight, arrow-supported shaft transfers the
+                        # printed direction to an adjacent source bend.
+                        if straight:oriented.append((pts,[ref]))
+            if len(oriented)!=1:continue
+            pts,via=oriented[0];vectors=[]
+            for a,b in zip(pts,pts[1:]):
+                checked()
+                if math.dist(a,b)>.05:vectors.append(_v(a,b))
+            angles=[]
+            for a,b in zip(vectors,vectors[1:]):
+                checked();angles.append(math.degrees(math.atan2(_cross(a,b),_dot(a,b))))
+            total=sum(angles);signs={1 if x>0 else -1 for x in angles if abs(x)>.5}
+            if len(signs)!=1 or not 55<=abs(total)<=210:continue
+            result['directedTurns'].append({'runway':arrow['runways'][0],'hand':'MD' if total>0 else 'MG','arrowRef':arrow['objectRef'],'fragment':f['id'],'viaFragments':via,'signedTurnDegrees':round(total,6),'sha256':sha256,'page':page,'requiresReview':True,'unread':['circuit-use-unqualified','conditions-unread','runway-base-crosscheck-pending']})
     groups={}
     for i,f in enumerate(fragments):groups.setdefault(root(i),[]).append(f)
     for group in groups.values():

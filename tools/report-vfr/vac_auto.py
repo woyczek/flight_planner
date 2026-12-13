@@ -257,7 +257,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=10
+CIRCUIT_READING=11
 CIRCUIT_RW=re.compile(r'(0[1-9]|[12][0-9]|3[0-6])([LRC]?)$')
 CIRCUIT_QFU=re.compile(r'([0-3][0-9]{2})[°º]$')
 
@@ -606,6 +606,10 @@ def circuit_runway_labels(records):
 def circuit_runway_verdicts(pages,assessment):
     """Compile complete per-direction evidence; no guessed map/base alignment."""
     labels={r['runway'] for p in pages for r in p.get('circuits',[])}
+    from vac_trace_geometry import LANDING
+    landing=[p for p in pages if LANDING.search(p.get('text',''))]
+    labels.update(r['runway'] for p in pages for r in p.get('nativeTrackGeometry',{}).get('directedTurns',[]))
+    labels.update(r['runway'] for p in landing for r in p.get('nativeTrackGeometry',{}).get('runwayAxes',[]))
     if len(labels)>MAX_CIRCUIT_RUNWAYS:raise ValueError('runway verdict bound')
     rows=[]
     for runway in sorted(labels):
@@ -630,7 +634,9 @@ def circuit_runway_verdicts(pages,assessment):
             'pageImage':any(p.get('rasterImageCount',0)>0 for p in pages),'vectorPlanche':any(p.get('runwayLabels') and p.get('nativePathCount',0)>0 for p in pages),
             'runwayMatched':False,'assemblyChecks':['runway-base-crosscheck','absence-reference-qualification'],
             'referenceProtocol':None,'detectors':detectors,'textMentions':bool(assessment['textScan']['mentions']),
-            'unread':['assembler-runway-crosscheck-pending','family-reference-qualification-incomplete'],'pages':assessment['pageEvidence']}
+            'unread':['assembler-runway-crosscheck-pending','family-reference-qualification-incomplete'],'pages':assessment['pageEvidence'],
+            'sourceHandEvidence':[r for p in pages for r in p.get('nativeTrackGeometry',{}).get('directedTurns',[]) if r['runway']==runway],
+            'sourceRunwayAxes':[dict(r,sha256=assessment['sha256'],page=p['pdfPage']) for p in landing for r in p.get('nativeTrackGeometry',{}).get('runwayAxes',[]) if r['runway']==runway]}
         rows.append(resolve_runway_verdict(runway,proof))
     return rows
 

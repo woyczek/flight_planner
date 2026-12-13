@@ -197,3 +197,5 @@ tutorial | docs/tutorial/installation.en.md | unchecked | not compared (en and f
 documentation | modules/data/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 (the card of the busy launcher: the frame sentence and the jobs link) | SOG-0916
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer la borne de recherche des caps et le refus explicite a epuisement. | VAC-20261213
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les deux branches natives et les indications de main encore a qualifier par piste. | VAC-20261213

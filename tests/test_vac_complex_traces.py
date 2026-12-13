@@ -74,6 +74,39 @@ class NativeTraces(unittest.TestCase):
  def test_duplicate_vector_identity_refuses_the_whole_reading(self):
   with self.assertRaisesRegex(ValueError,'identity'):read([line('C0',[10,10],[30,10]),line('C0',[40,10],[60,10])])
 
+class DirectedTurns(unittest.TestCase):
+ def test_two_arrow_directed_source_branches_keep_both_hands_and_original_paths(self):
+  v=fixture();r=read(v['objects'],v['labels']);self.assertEqual({x['hand'] for x in r['directedTurns']},{'MG','MD'});self.assertEqual({x['runway'] for x in r['directedTurns']},{'13'})
+  for x in r['directedTurns']:
+   self.assertEqual(x['sha256'],'a'*64);self.assertEqual(x['page'],3);self.assertTrue(x['requiresReview']);self.assertIn(x['fragment'],[f['id'] for f in r['fragments']]);self.assertIn('circuit-use-unqualified',x['unread'])
+  self.assertEqual(r['verdict'],'doute')
+ def test_long_curved_branches_keep_both_hands_without_a_synthetic_join(self):
+  v=fixture();v['objects']=[o for o in v['objects'] if o['ref']!='L0']
+  for o in v['objects']:
+   if o['ref'] in ('C1','C2'):o['path'] += [['l',[x,100]] for x in range(64,105,4)]
+  r=read(v['objects'],v['labels']);self.assertEqual({x['hand'] for x in r['directedTurns']},{'MG','MD'});self.assertTrue(all(not x['viaFragments'] for x in r['directedTurns']));self.assertTrue(all(len(f['commands'])>8 for f in r['fragments']))
+ def test_a_small_gap_between_bend_and_arrow_shaft_is_never_bridged(self):
+  v=fixture()
+  for o in v['objects']:
+   if o['ref'] in ('C1','C2'):o['path'][1][-1][0]-=.001
+  self.assertEqual(read(v['objects'],v['labels'])['directedTurns'],[])
+ def test_reciprocal_labels_establish_source_axis_without_repairing_heading(self):
+  v=fixture();labels=[{'text':'13','x':121,'y':98},{'text':'31','x':250,'y':98}];r=read(v['objects'],labels,bounds=[0,0,350,250]);self.assertEqual(r['arrows'][0]['runways'],['13']);self.assertEqual(r['arrows'][0]['runwayEvidence'][0]['method'],'reciprocal-published-labels');self.assertEqual({x['hand'] for x in r['directedTurns']},{'MG','MD'})
+  for bad in ([labels[0]],labels+[dict(labels[1])],[labels[0],{'text':'32','x':250,'y':98}]):self.assertEqual(read(v['objects'],bad,bounds=[0,0,350,250])['directedTurns'],[])
+ def test_wrong_arrow_axis_and_opposite_labels_outside_map_never_assign(self):
+  v=fixture();labels=[{'text':'13','x':121,'y':98},{'text':'31','x':20,'y':98}];self.assertEqual(read(v['objects'],labels,bounds=[0,0,350,250])['directedTurns'],[])
+  labels[1]['x']=250;self.assertEqual(read(v['objects'],labels,bounds=[0,0,200,250])['directedTurns'],[])
+ def test_reversing_paint_order_does_not_reverse_measured_hand(self):
+  v=fixture();r=read(v['objects'],v['labels']);v['objects'].reverse()
+  for o in v['objects']:
+   p=o['path']
+   if len(p)==2 and p[1][0]=='c':o['path']=[['m',p[1][3]],['c',p[1][2],p[1][1],p[0][1]]]
+  self.assertEqual(read(v['objects'],v['labels'])['directedTurns'],r['directedTurns'])
+ def test_approach_tracks_do_not_acquire_a_circuit_hand(self):
+  v=fixture();r=read(v['objects'],v['labels'],text='VISUAL APPROACH');self.assertTrue(r['fragments']);self.assertEqual(r['directedTurns'],[])
+ def test_visible_source_labels_get_a_closed_doubt_without_a_base(self):
+  sha='a'*64;pages=[{'pdfPage':1,'text':'VISUAL LANDING','nativePathCount':1,'rasterImageCount':0,'runwayLabels':[{'runway':'17','pdfXY':[1,1]}],'nativeTrackGeometry':{'runwayAxes':[{'runway':'13','labelPdfXY':[1,1],'oppositeRunway':'31','oppositePdfXY':[50,1]}]}}];assessment=A.circuit_assessment(pages,1,1,sha,'2026-11-26');r=A.circuit_runway_verdicts(pages,assessment);self.assertEqual([x['runway'] for x in r],['13']);self.assertEqual(r[0]['verdict'],'doute');self.assertEqual(r[0]['reason'],'piste-non-trouvee');self.assertEqual(r[0]['proof']['sourceRunwayAxes'][0]['page'],1);self.assertEqual(r[0]['proof']['sourceRunwayAxes'][0]['sha256'],sha)
+
 class TraceBounds(unittest.TestCase):
  def test_object_and_command_exact_bounds_and_next(self):
   objects=[{'ref':'C'+str(i),'path':[]} for i in range(T.MAX_OBJECTS)];self.assertEqual(read(objects)['stats']['objects'],T.MAX_OBJECTS)
