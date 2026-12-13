@@ -96,7 +96,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
         commands+=len(path)
         if commands>MAX_SOURCE_COMMANDS:raise ValueError('native trace source command bound')
     stats={'objects':len(objects),'sourceCommands':commands,'commands':0,'candidatePaths':0,'otherInk':0,'outsideScope':0,'fragments':0,'samples':0,'components':0,'arrows':0,'checks':0,'rejected':0}
-    result={'schema':TRACE_SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'frame':FRAME,'sizePt':list(size),'boundsPdf':None if bounds is None else list(bounds),'verdict':'doute','reason':'detecteur-en-echec','complete':False,'nativeGeometryRead':False,'labels':[],'fragments':[],'components':[],'arrows':[],'runwayAxes':[],'directedTurns':[],'rejected':[],'stats':stats,'unread':['semantic-identity-unqualified','runway-assignment-unqualified','conditions-unread','georeferencing-unqualified']}
+    result={'schema':TRACE_SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'frame':FRAME,'sizePt':list(size),'boundsPdf':None if bounds is None else list(bounds),'verdict':'doute','reason':'detecteur-en-echec','complete':False,'nativeGeometryRead':False,'labels':[],'fragments':[],'components':[],'arrows':[],'runwayAxes':[],'directedTurns':[],'directedBends':[],'rejected':[],'stats':stats,'unread':['semantic-identity-unqualified','runway-assignment-unqualified','conditions-unread','georeferencing-unqualified']}
     if not _LAYOUT.search(text):result['unread'].append('unsupported-native-trace-layout');return result
     fragments=[];darts=[]
     def push(points,p):
@@ -234,11 +234,18 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
     # Retain arrow-oriented source bends, including long return bends. Exact
     # shaft endpoints may carry a separate final bend; no gap is bridged.
     for arrow in result['arrows']:
-        if not LANDING.search(text) or len(arrow['runways'])!=1:continue
+        if not LANDING.search(text):continue
         shafts=[]
         for f in fragments:
             checked()
             if f['id'] not in arrow['fragments']:continue
+            if f['closed']:
+                signs=set()
+                for a,b in zip(f['pdfXY'],f['pdfXY'][1:]):
+                    checked();direction=_unit(_v(a,b))
+                    if direction and min(_distance(arrow['tipPdfXY'],a,b)[0],_distance(arrow['basePdfXY'],a,b)[0])<=1.5 and abs(_dot(direction,arrow['axisPdf']))>=math.cos(math.radians(15)):signs.add(1 if _dot(direction,arrow['axisPdf'])>0 else -1)
+                if len(signs)==1:shafts.append((f['id'],f['pdfXY'] if next(iter(signs))>0 else list(reversed(f['pdfXY'])),False))
+                continue
             for pts in (f['pdfXY'],list(reversed(f['pdfXY']))):
                 checked();tangent=_unit(_v(pts[-2],pts[-1]))
                 if tangent and math.dist(arrow['tipPdfXY'],pts[-1])<=20 and _dot(tangent,arrow['axisPdf'])>=math.cos(math.radians(15)):
@@ -251,14 +258,15 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
             checked();oriented=[]
             for pts in (f['pdfXY'],list(reversed(f['pdfXY']))):
                 checked();tangent=_unit(_v(pts[-2],pts[-1]))
-                if not tangent:continue
                 for ref,shaft,straight in shafts:
                     checked()
                     if ref==f['id']:
                         if pts==shaft:oriented.append((pts,[]))
                         continue
+                    if tangent is None:continue
                     incoming=_unit(_v(shaft[0],shaft[1]))
-                    if pts[-1]==shaft[0] and incoming and _dot(tangent,incoming)>=math.cos(math.radians(15)):
+                    distance,station=_distance(pts[-1],shaft[0],shaft[-1])
+                    if 0<=station<=1 and _dot(_v(pts[-1],arrow['basePdfXY']),arrow['axisPdf'])>0 and _dot(_v(shaft[0],pts[-1]),incoming or [0,0])>=0 and _dot(_v(pts[-1],shaft[-1]),incoming or [0,0])>=0 and distance<=1.5 and incoming and _dot(tangent,incoming)>=math.cos(math.radians(15)):
                         # Only a straight, arrow-supported shaft transfers the
                         # printed direction to an adjacent source bend.
                         if straight:oriented.append((pts,[ref]))
@@ -270,9 +278,13 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
             angles=[]
             for a,b in zip(vectors,vectors[1:]):
                 checked();angles.append(math.degrees(math.atan2(_cross(a,b),_dot(a,b))))
+            if f['closed'] and len(vectors)>1:
+                checked();angles.append(math.degrees(math.atan2(_cross(vectors[-1],vectors[0]),_dot(vectors[-1],vectors[0]))))
             total=sum(angles);signs={1 if x>0 else -1 for x in angles if abs(x)>.5}
-            if len(signs)!=1 or not 55<=abs(total)<=210:continue
-            result['directedTurns'].append({'runway':arrow['runways'][0],'hand':'MD' if total>0 else 'MG','arrowRef':arrow['objectRef'],'fragment':f['id'],'viaFragments':via,'signedTurnDegrees':round(total,6),'sha256':sha256,'page':page,'requiresReview':True,'unread':['circuit-use-unqualified','conditions-unread','runway-base-crosscheck-pending']})
+            if len(signs)!=1 or not 55<=abs(total)<=395:continue
+            bend={'hand':'MD' if total>0 else 'MG','arrowRef':arrow['objectRef'],'fragment':f['id'],'viaFragments':via,'signedTurnDegrees':round(total,6),'sha256':sha256,'page':page,'requiresReview':True,'unread':['circuit-use-unqualified','conditions-unread','runway-base-crosscheck-pending']}
+            result['directedBends'].append(dict(bend,family='final-turn' if abs(total)<=125 else 'return-bend' if abs(total)<=210 else 'loop-fragment'))
+            if len(arrow['runways'])==1 and abs(total)<=210:result['directedTurns'].append(dict(bend,runway=arrow['runways'][0]))
     groups={}
     for i,f in enumerate(fragments):groups.setdefault(root(i),[]).append(f)
     for group in groups.values():

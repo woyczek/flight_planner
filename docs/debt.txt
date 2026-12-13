@@ -213,3 +213,5 @@ documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Reporter les 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les etiquettes VAC decodees depuis la police, leur provenance et leurs limites. | VAC-20261213-B
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les lignes RWY QFU et pourquoi leur position ne localise pas un seuil sur la carte. | VAC-20261213-B
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les axes de dessin, leurs noms et les virages natifs sans les confondre avec des seuils ni des circuits complets. | VAC-20261213-B
