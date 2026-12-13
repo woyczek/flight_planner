@@ -8969,7 +8969,10 @@ def k172(c):
         run = _D5Run(RJ, data, fake, {'zones': ['fr'], 'personal': []})
         view = run.wait()
         z = (view.get('zones') or {}).get('fr') or {}
-        c.eq((z.get('state'), z.get('cleaned'), sorted(x.name for x in up.iterdir())), ('built', [{'name': 'export_xml_bd_SIA_2026-08-06.zip', 'size': 2048}], ['export_xml_bd_SIA_2026-10-01.zip']),
+        # a build that ends « failed » says WHY (the zone's error and message, the log's tail) in the measure: a red under load was « build: failed » with nothing to tell a refused
+        # delivery from a refused write (Windows: a directory renamed while a scanner holds a file), and could not be told from a fault of the cleanup it is here to prove
+        c.eq((z.get('state'), z.get('cleaned'), sorted(x.name for x in up.iterdir())) + (() if z.get('state') == 'built' else (z.get('error'), z.get('message'), view.get('log', [])[-4:])),
+             ('built', [{'name': 'export_xml_bd_SIA_2026-08-06.zip', 'size': 2048}], ['export_xml_bd_SIA_2026-10-01.zip']),
              'the successful build of fr removes the older deposit and the zone line says what went (name, size); the deposit it read stays', what='build')
         c.ok(any('export_xml_bd_SIA_2026-08-06.zip' in x and '2048' in x for x in view.get('log', [])), str(view.get('log'))[-300:], 'the job log says it too')
 
