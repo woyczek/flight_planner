@@ -6478,6 +6478,7 @@ def i103(c):
         (tmp / 'tools' / 'aip' / 'readers').mkdir(parents=True)
         (tmp / 'tests' / 'v3' / 'cases').mkdir(parents=True)
         shutil.copy(c.root / 'tools' / 'build_reader_tables.py', tmp / 'tools' / 'build_reader_tables.py')
+        shutil.copy(c.root / 'tools' / 'safe_json.py', tmp / 'tools' / 'safe_json.py')      # the tool reads the profiles through the common bounded reader
         (tmp / 'tests' / 'v3' / 'cases' / 'aip_inv.py').write_text('# invented\n', encoding='utf-8')
         marker = tmp / 'RAN'
         good = '"""An invented reader."""\nDECLARATION = {\'contract\': \'v1\', \'cases\': [\'aip_inv\'], \'note\': \'invented\'}\nopen(%r, \'w\').write(\'x\')\n' % str(marker)

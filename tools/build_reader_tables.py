@@ -28,13 +28,15 @@ Usage (root of the repository): python tools/build_reader_tables.py [--check]
 Standard library only; reads the Python files of tools/ (bounded) and writes the two files above; no command, no network.
 """
 import ast
-import json
 import os
 import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import safe_json  # noqa: E402  the common bounded reader of the JSON files (K469: no guard of a json.load of its own in tools/)
+
 READERS = os.path.join(HERE, 'aip', 'readers')
 CASES = os.path.join(ROOT, 'tests', 'v3', 'cases')
 OUT_TABLE = os.path.join(HERE, 'aip', 'reader_table.py')
@@ -207,13 +209,11 @@ def consistency():
         return bad + ['folder-unreadable:profiles']
     ids = set(names)
     for sid in names:
-        try:
-            if os.path.getsize(os.path.join(PROFILES, sid + '.json')) > 64 * 1024:
-                bad.append(f'profile-too-large:{sid}')
-                continue
-            with open(os.path.join(PROFILES, sid + '.json'), encoding='utf-8') as f:
-                profile = json.load(f)
-        except (OSError, ValueError):
+        profile, why = safe_json.read(os.path.join(PROFILES, sid + '.json'), 64 * 1024)
+        if why == 'size':
+            bad.append(f'profile-too-large:{sid}')
+            continue
+        if why:
             bad.append(f'profile-unreadable:{sid}')
             continue
         contents = profile.get('contents') if isinstance(profile, dict) else None
