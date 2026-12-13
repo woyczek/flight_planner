@@ -1,5 +1,36 @@
 # Reader completion ledger by country
 
+## 13 December second VAC lot: font, table and source-axis reading
+
+Status: author-ready; integration pending. The automatic reader epoch is 14, defined once in vac_auto.CIRCUIT_READING. The source-only path now decodes explicit native font mappings including rotated text, retains positioned RWY/QFU table facts, measures filled/wide-stroke diagram axes and associates unique native final-turn indications. Table positions never become thresholds. Both indicated hands keep their own source paths. Existing calage, geographic features and all eight former hand rows are preserved.
+
+Retained-source replay: 15 originals, all 123 pages read; 14 hand attributes after versus eight before. New source glyph attributes are LFRN 28 MD and 32 MG, LFPN 07L MD / 25L MG / 25R MG, and LFSB 25 MD. The latter is an additional published runway/final-turn observation, not proof of the requested 15/33 circuit family. The 220 native fragments and 62 arrows remain candidate geometry, not circuit counts. Every attribute is status check; no complete circuit or absence certificate is added. Real originals, drawing checks, per-page reports and their hashes remain private under data/local/reader-session/readers-2026-12-13-next/.
+
+Next executable VAC work: LFPN 07R has a roughly 14-pt source gap between the bend and the arrow-bearing shaft under text; do not extend/join it without a separate proved occlusion family. LFMX's landing sheet is read and contains five possible strips but no unique reciprocal heading association; approach-only geometry is not substituted. LFSB's main 15/33 strip still needs association; its added 25 row does not close that requirement. LFRN other hands, LFRS, LFBD, LFMD, LFLE and the helicopter/FATO/preference families remain partial. LFPB stays a human absence reference only. Complete six-proof absence qualification, geographic placement and base consistency are assembler work after source reading; no national completion stage advances.
+
+Consumer handoff: accept epoch 14 explicitly and extend the import fingerprint with vac_font_labels, vac_runway_table, vac_runway_axes and vac_circuit_indications. The new source path is automatic_seed/extract_automatic; the existing PDF-child path still invokes circuit_rows directly and does not acquire these new source-axis attributes merely by changing an epoch. Its owner must review and connect that source path separately. This author changes neither caller nor gate. No active data, downloads, Bosnian reader or other country's integration is changed.
+
+| Reference | Earlier hand attributes | Current hand attributes | New positioned source glyph attributes |
+| --- | ---: | ---: | --- |
+| LFRN | 0 | 2 | 28 MD; 32 MG |
+| LFRS | 0 | 0 | none |
+| LFST | 4 | 4 | none; earlier both-hand rows preserved |
+| LFTW | 2 | 2 | none; earlier both-hand rows preserved |
+| LFPN | 0 | 3 | 07L MD; 25L MG; 25R MG |
+| LFBD | 0 | 0 | none |
+| LFLJ | 0 | 0 | none |
+| LFLC | 1 | 1 | none |
+| LFMI | 1 | 1 | none |
+| LFMD | 0 | 0 | none |
+| LFLE | 0 | 0 | none |
+| LFMX | 0 | 0 | none; landing-page association unresolved |
+| LFSB | 0 | 1 | 25 MD; requested main-runway family still open |
+| LFPB | 0 | 0 | none; automatic absence not qualified |
+| LFMN | 0 | 0 | none; helicopter family unresolved |
+
+France VFR remains 2-P. Other country/family stages below remain unchanged; this is source-reader progress, not installed Map coverage. Invented boundary, opposite-direction and byte-replay cases are separate from retained-original observations. No noreg or browser is used.
+
+
 ## Complex VAC native geometry — 12 December 2026
 
 The source-only automatic reader now retains long native black tracks, cubic curves, branches, separate subpaths and attached arrows in vac.nativeTrackCandidates. No source gap is bridged; exact-endpoint component metadata adds no edge. Dense background commands are separated from the bounded target-family work. Older final-turn rows, calage and generic features stay unchanged. These remain unclassified candidate tracks, not complete circuits, no source-wide absence and no new AeroDB/Map consumer. France stays 2-P; the suite's VAC completion row remains to-resume.

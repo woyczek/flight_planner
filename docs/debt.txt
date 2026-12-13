@@ -215,3 +215,5 @@ documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les etiquet
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les lignes RWY QFU et pourquoi leur position ne localise pas un seuil sur la carte. | VAC-20261213-B
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les axes de dessin, leurs noms et les virages natifs sans les confondre avec des seuils ni des circuits complets. | VAC-20261213-B
+
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Tenir le bilan par terrain, les dependances de consommation et les familles encore non lues. | VAC-20261213-B
