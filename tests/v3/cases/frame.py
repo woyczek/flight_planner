@@ -11495,7 +11495,11 @@ def a461(c):
     c.until("location.hash === '#signaler' && !!document.querySelector('[data-mine] li[data-id]')", timeout=15000, what='the list')
     c.eq(c.js("[...document.querySelectorAll('[data-mine] li[data-id]')].map(l => [l.dataset.id, l.hasAttribute('data-off'), l.querySelector('.f-sg-state').textContent.trim()])"),
          [[sig, True, _sgt('stCancelled', L)]], 'the list shows it « Annulé »', what='list')
-    # « Rétablir » from the sheet
+    # « Rétablir » from the sheet.  The note « Signalement annulé. Rétablir » (an action: it stays) sits at the bottom of the phone, over the last row of the list, and the page cannot scroll further;
+    # a note lets the touches through during its first 400 ms only (SOG-0605), so a tap quick enough passes and a slower one lands on the note (1 run in 6, a wait of 4 s before the tap makes it certain):
+    # as a pilot would to reach the row, the case closes the note first
+    c.js("document.querySelector('#fNotes .f-note [data-x]')?.click()")
+    c.until("document.querySelectorAll('#fNotes .f-note').length === 0", timeout=5000, what='the note closed')
     c.tap(f'[data-mine] li[data-id="{sig}"] a')
     c.until("!!document.querySelector('[data-restore]')", timeout=15000, what='the sheet')
     c.tap('[data-restore]')
