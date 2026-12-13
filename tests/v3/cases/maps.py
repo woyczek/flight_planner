@@ -1420,7 +1420,7 @@ _AWY_ORDER_JS = """() => {
   // in turn, the first airway's name was written before the second airway's stroke
   const awy = (route, a, b) => ({ route, lower: 3500, a: { id: 'P' + a, lat: a[0], lon: a[1] }, b: { id: 'Q' + b, lat: b[0], lon: b[1] } });
   const airways = [awy('XA10', [44.2, 0.4], [45.0, 2.4]), awy('XB20', [47.2, 2.5], [46.4, 4.8])];
-  R.draw(ctx, { toC, W, H, scale: 1, bbox: shown, profile: R.routeProfile(12000), data: { airspaces: [], aerodromes: [], navaids: [], airways, moraCells: [] }, route, marks: R.marks(route), theme: R.tokens() });
+  R.draw(ctx, { toC, W, H, scale: 1, bbox: shown, profile: R.routeProfile(12000), data: { airspaces: [], aerodromes: [], navaids: [], airways, moraCells: [] }, route, theme: R.tokens() });
   const strokes = log.map((e, i) => [e, i]).filter(([e]) => e[0] === 'stroke' && /^#(1f6fb2|6a3fa0)$/i.test(String(e[1]))).map(([, i]) => i);
   const names = log.map((e, i) => [e, i]).filter(([e]) => e[0] === 'text' && /^(XA10|XB20)$/.test(e[1])).map(([e, i]) => [e[1], i]);
   return { lastStroke: strokes.length ? Math.max(...strokes) : -1, strokes: strokes.length, firstName: names.length ? Math.min(...names.map(n => n[1])) : -1, names: names.map(n => n[0]) }

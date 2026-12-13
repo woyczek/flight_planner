@@ -594,10 +594,6 @@ export const TX = {
   lgPoints: ['Points de la route : nom et distance depuis le départ', 'Route points: name and distance from departure',
     'Routenpunkte: Name und Entfernung vom Abflug', 'Puntos de la ruta: nombre y distancia desde la salida'
   ],
-  lgNm: ['Repères de distance (NM), comme sur la carte', 'Distance marks (NM), as on the map',
-    'Entfernungsmarken (NM), wie auf der Karte',
-    'Marcas de distancia (NM), como en el mapa'
-  ],
   lgFixes: ['Points des voies et balises à moins de 3 NM de la route', 'Airway points and beacons within 3 NM of the route',
     'Streckenpunkte und Funkfeuer innerhalb von 3 NM der Route', 'Puntos de aerovías y radioayudas a menos de 3 NM de la ruta'
   ],

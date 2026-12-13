@@ -192,57 +192,6 @@ export function moving() {
   }
   tick('move');
 }
-/** Les marques NM de la route au pas rond de ce qui est visible (SOG-0177) : 5, 10, 25, 50, 100, 250, 500, 1 000, 2 500 NM, le plus petit qui laisse
- *  au plus une douzaine de marques sur la part de la route dans la vue ; refaites seulement quand le pas change. */
-function viewMarks(box) {
-  const pts = S.marksPts;
-  if (!pts || pts.length < 2) return S.marks || [];
-  const d = MapsRender.distances(pts),
-    mw = (box.e - box.w) * .1,
-    mh = (box.n - box.s) * .1;
-  // la part de la route dans la vue, mesurée le long de la loxodromie de chaque tronçon (la droite de la carte : un tronçon de 2 500 NM dont le milieu est hors de la vue compte pour ce qui
-  // en est vu, le pas ne saute plus, les marques ne disparaissent plus brutalement en dézoomant, SOG-0233 ; le chemin d'un direct est la loxodromie, SOG-0243) : le segment est rogné par la
-  // vue en coordonnées de Mercator, où il est droit, et la longueur gardée est la part de latitude retenue (la distance d'une loxodromie lui est proportionnelle)
-  const psi = lat => Math.log(Math.tan(Math.PI / 4 + Math.max(-89.9, Math.min(89.9, lat)) * Math.PI / 360)),
-    unpsi = y => (2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180 / Math.PI,
-    lim = [box.w - mw, box.e + mw, psi(box.s - mh), psi(box.n + mh)];
-  let vis = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1],
-      b = pts[i],
-      len = d[i] - d[i - 1],
-      ay = psi(a.lat),
-      dx = b.lon - a.lon,
-      dy = psi(b.lat) - ay;
-    let t0 = 0,
-      t1 = 1;
-    for (const [pp, qq] of [
-        [-dx, a.lon - lim[0]],
-        [dx, lim[1] - a.lon],
-        [-dy, ay - lim[2]],
-        [dy, lim[3] - ay]
-      ]) {
-      if (Math.abs(pp) < 1e-12) {
-        if (qq < 0) t1 = -1; // parallèle à ce bord et dehors
-      } else {
-        const r = qq / pp;
-        if (pp < 0) t0 = Math.max(t0, r);
-        else t1 = Math.min(t1, r);
-      }
-    }
-    if (t1 <= t0) continue;
-    const dLat = b.lat - a.lat,
-      f = t => Math.abs(dLat) > 1e-9 ? (unpsi(ay + dy * t) - a.lat) / dLat : t;
-    vis += len * Math.max(0, f(t1) - f(t0));
-  }
-  const step = [5, 10, 25, 50, 100, 250, 500, 1000, 2500].find(s => vis / s <= 12) || 5000;
-  if (S.marksStep !== step || S.marksFor !== pts) {
-    S.marks = MapsRender.marks(pts, step);
-    S.marksStep = step;
-    S.marksFor = pts;
-  }
-  return S.marks;
-}
 /** Le calque vidé : plus de route, donc plus de tracé, de listes de toucher ni de dessin léger à reprendre (le geste suivant ne ressuscite pas l'ancien). */
 function blank() {
   const c = S.canvas,
@@ -840,7 +789,6 @@ function draw() {
       id: '',
       name: ''
     } : p) : route, pxDeg),
-    marks: viewMarks(shown),
     theme: S.theme,
     level,
     detail: detailShift(),
@@ -927,16 +875,9 @@ function draw() {
   S.atcHits = !mission && !pick && L.atc ? drawAtc(ctx, toC) : []; // les contrôleurs en ligne, une teinte par réseau (SOG-0094)
   S.atcLabels = !mission && !pick && L.atc ? drawAtcLabels(ctx, toC) : []; // SOG-0381 : la ligne du contrôleur sous le nom de son espace
   if (S.windHits
-    .length) { // les points de repère et les libellés de la route se lisent : redessinés par-dessus les barbules, avec leur halo (SOG-0243)
+    .length) { // les libellés de la route se lisent : redessinés par-dessus les barbules, avec leur halo (SOG-0243)
     const col = MapsRender.palette(!!S.theme?.dark).route;
     ctx.save();
-    ctx.fillStyle = col;
-    for (const m of S.marks || []) {
-      const q = toC(m.lat, m.lon);
-      ctx.beginPath();
-      ctx.arc(q.x, q.y, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
     for (const l of got0.routeLabelDraws || []) MapsRender.kit.halo(ctx, l.text, l.x, l.y, l.size, l.color || col, l.align);
     ctx.restore();
   }

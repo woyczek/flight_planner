@@ -79,9 +79,9 @@
     }
     return out;
   }
-  /** Libellés de la route (points : identifiant et niveau ; marques NM) réservés dans le placeur avant tout le reste :
+  /** Libellés de la route (points : identifiant et niveau) réservés dans le placeur avant tout le reste :
    *  [{ text, x, y, size, align }] ; les extrémités sont toujours écrites. */
-  function routeLabels(route, toC, scale, pl, mk = [], level = null, env) {
+  function routeLabels(route, toC, scale, pl, level = null, env) {
     const pts = (route || []).filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)),
       f0 = 12 * scale,
       out = [];
@@ -235,40 +235,8 @@
     }
     return out;
   }
-  /** Marques de distance (NM) : le dernier rang des textes de la route (SOG-0723 : départ et arrivée, noms des points, « TOC » et « TOD », puis les repères) ; sans place, le repère n'est pas écrit (son point reste). Appelée APRÈS planLabels. */
-  function markLabels(mk, toC, scale, pl) {
-    const f = 12 * scale,
-      out = [];
-    for (const m of mk) {
-      const q = toC(m.lat, m.lon),
-        text = String(m.nm),
-        w = text.length * f * .55,
-        r = {
-          x0: q.x - w / 2 - 1,
-          y0: q.y - 4 * scale - f * 1.1,
-          x1: q.x + w / 2 + 1,
-          y1: q.y - 4 * scale
-        };
-      R.kit.ask(pl, {
-        layer: 'routeLabels',
-        rank: 'route',
-        key: `nm:${text}@${Math.round(q.x)},${Math.round(q.y)}`,
-        anchor: q,
-        boxes: [r],
-        paint: () => out.push({
-          text,
-          x: q.x,
-          y: q.y - 4 * scale - f * .55,
-          size: f * .85,
-          align: 'center'
-        })
-      });
-    }
-    return out;
-  }
-  /** Route : trait violet, points, marques de distance (NM), libellés réservés (routeLabels). */
+  /** Route : trait violet, points, libellés réservés (routeLabels). */
   function drawRoute(ctx, route, toC, scale, labels = [], {
-    marks: mk = [],
     color = null,
     lines = null
   } = {}, env) {
@@ -327,15 +295,6 @@
     ctx.strokeStyle = color;
     ctx.lineWidth = Math.max(2.5, 4 * scale);
     line(true);
-    // marques NM : point plein sur la route
-    ctx.lineWidth = Math.max(1, 1.5 * scale);
-    for (const m of mk) {
-      const q = toC(m.lat, m.lon);
-      ctx.beginPath();
-      ctx.arc(q.x, q.y, 3 * scale, 0, Math.PI * 2);
-      ctx.fillStyle = color; // plein, de la couleur de la route : un point du fond la ferait paraître tiretée
-      ctx.fill();
-    }
     for (const [i, p] of pts.entries()) {
       const q = toC(p.lat, p.lon),
         end = i === 0 || i === pts.length - 1;
@@ -437,7 +396,6 @@
     value: Object.freeze({
       routeLegs,
       routeLabels,
-      markLabels,
       planLabels,
       drawRoute,
       drawDirects,

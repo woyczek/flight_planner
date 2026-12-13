@@ -96,16 +96,15 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
 - `selectAirspaces(list, profile, route)`: kept by family, floor and ceiling (`SiaAero.limitFt`) and the white or
   black list, then by the corridor (a route sample inside the airspace, or an edge within `corridorNm`).
 - `rhumbAt(a, b, f)` (copy of `frame/lib/geo.js`, compared by `frame/lib/test/geo.html`): **one path along a direct leg, the rhumb line** (constant heading, the straight
-  line of the Mercator map; the user: « un direct se fait au compas ») — the solid line, the distance marks (`marks`, step chosen on the length of route in the view, clipped
-  in Mercator coordinates), the profile's samples (relief, spaces crossed, TOC / TOD, cursor), the barbs and the places where the wind is read (`modules/fuel/winds.js
+  line of the Mercator map; the user: « un direct se fait au compas ») — the solid line, the profile's samples (relief, spaces crossed, TOC / TOD, cursor), the barbs and the places where the wind is read (`modules/fuel/winds.js
   samples`, `atmo.js posAt`), the progress projection (`flight_time.js alongRoute`, in Mercator coordinates) all follow it, never the straight lat/lon line in degrees (SOG-0243;
-  noreg D167, D174, E20). The great circle of the whole route stays the thin dotted line beside it, on a direct route too. The labels of the marks stay the great-circle distances of
-  the plan (the quote's distance is Fuel's, unchanged).
-- `bboxOf(points, marginNm)`, `distances(points)` (great circle, NM), `marks(points, stepNm)` (every 10 NM, every 50 NM
-  beyond 150 NM by default; **the Map gives a round step chosen at each drawing from the route inside the view**: 5, 10, 25, 50, 100, 250, 500, 1 000, 2 500 NM, the smallest that leaves a
-  dozen marks at most (`viewMarks`, SOG-0177), the profile's axis the same from its window with 40 px at least between two; noreg D142), `mercator(bbox, W, H, pad)` → `{ toC, shown }`.
+  noreg D167, D174, E20). The great circle of the whole route stays the thin dotted line beside it, on a direct route too. **The Map has no distance marks**
+  (SOG-0928, the relay, 13 Dec 2026, item 6: `marks`, `viewMarks`, `markLabels`, their legend line and their colour are removed from the code;
+  the drawn line of the route keeps its points, `S.linePts`, that the barbs follow); the distances are the navigation plan's (§ 8.7).
+- `bboxOf(points, marginNm)`, `distances(points)` (great circle, NM), `mercator(bbox, W, H, pad)` → `{ toC, shown }`. The profile's
+  axis keeps a round step from its window (1, 2, 5, 10… NM, a dozen at most, 40 px at least between two; SOG-0177, noreg D142).
 - `drawBackground(ctx, toC, W, H, rings)`: sea, land, borders.
-- `draw(ctx, { toC, W, H, scale, bbox, profile, data, route, marks, hideVrp, zoom, lines, reserve, magVarAt })`, where `lines` are the
+- `draw(ctx, { toC, W, H, scale, bbox, profile, data, route, hideVrp, zoom, lines, reserve, magVarAt })`, where `lines` are the
   polylines of the route's points that the route itself traces (null: all of them; § 5, Procedures) and `reserve(placer)` is
   called right after the route's labels so that the screen reserves its own (the chosen procedures' names and constraints), drawing order:
   1. every label of every layer gets its place from **one collision pass** (below), whatever the layer's drawing order;
@@ -119,9 +118,9 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   4. aerodromes and navaids (`SiaAero.drawPoints`, § 3.2);
   5. airspace labels;
   6. graticule and MORA (the highest MORA of 2, 4… degree groups when a degree is narrower than 70 px);
-  7. the route on top: line, points, NM marks and their labels;
+  7. the route on top: line, points and their labels;
   8. over the route's line, the boxed names of the airways that route legs follow (§ 3, airways).
-  **Colours** (V3 § 10.29 f): every cartographic colour of the map (route, NM marks, plan, airways and their level, AAR, NAT, the
+  **Colours** (V3 § 10.29 f): every cartographic colour of the map (route, plan, airways and their level, AAR, NAT, the
   procedures SID / STAR / approach, terrain, MORA, alternate, actual position, winds, VFR, mission zones) comes from one palette,
   `MapsRender.palette(dark)`, day and night, read by the renderer and the screen (procedures, legend, position, barbs); the
   "paper" colours stay the design tokens (`tokens`, `themed`).
@@ -184,7 +183,7 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
     mode's code first); 2. the runway numbers at the threshold; navaid symbols (the symbol of a DME standing on a threshold gives way
     to the runway number: without it « 32L » vanished under TBN at LFBO); 3. the navaids' boxes; 4. the procedures' labels (in the order the screen asks: the highlighted procedure,
     the chosen ones, the touched family, the others; in flight, the names, then the points and constraints); 5. the route: its
-    points (names, levels, ETA), NM marks, TOC / TOD, the cartouches of the airways the path follows, and on a mission map its
+    points (names, levels, ETA), TOC / TOD, the cartouches of the airways the path follows, and on a mission map its
     points; 6. the rest, in this order: airway boxes off the path and their true tracks, AAR and NAT names, airway fixes, VRP,
     obstacles, airspace names, MORA, graticule, towns, mission zones.
   - **Sliding before silence.** At a terminal the aerodrome and its navaids win over the route; the route's ETA then tries, after
@@ -474,7 +473,7 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   is to be read on the chart. *Dropped* (SOG-0374: one point per UK SID, the exit point; any record without `point-track`): no leg, the map draws no path it does
   not have, the path stays the route's, whatever the runway chosen. **One path**: `expandedPath(flight,
   procs)` gives the points "route + procedures" in flight order (kept in the state as `S.route.path`), `flownPath(path)` the points
-  flown with their cumulative NM (`S.route.flown`: the only measure of distances, for the profile, the NM marks, the cursor, the
+  flown with their cumulative NM (`S.route.flown`: the only measure of distances, for the profile, the cursor, the
   times and the header's distance). Drawn over the route **in the route's colour and thickness** (`procs.js` `flightCol`; SOG-0569, the validated mock-up of 23 Nov 2026, `maquette/procedures.html`): the flight's SID, STAR and approach look like the route, the name written on the trace says what each is; the three tokens `--sog-map-sid / -star / -app` and `colOf` stay for the alternates (`alts.js`) only. **The missed approach comes with the zoom**, with the fixes' names (the `procCons` threshold of the tuning page): far, it is not drawn; close, grey, dotted, its name « approche interrompue » written on it (no button, no gesture). **No segment joins the end of an arrival (A) and the start of an approach that is not attached** (no common point: `procGap(path)`; flight_path.js melts them when there is one): a break, and the notes say « Aucune liaison publiée entre {A} (fin de {arrivée}) et {B} (début de l'approche). » (`TX.procNoLink`, the sentence of Fuel, word for word). **A record whose point order is unknown** (`rec.unordered`, to be given by AeroDB) is not traced: its points alone, hollow rings with their code. The eight comparison hues are the named tokens `--sog-proc-1…8` (`procHues` of the palette: blue, orange, green, teal, gold, brown, olive, red last), day and night.
   - the SID from the **threshold** of the chosen runway, the STAR and the approach to the threshold; the leg between the aerodrome
     and its threshold is not drawn; **`phase` `trans` (transition) and the missed approach are dashed**;
@@ -744,7 +743,7 @@ written once, `frame/lib/chart_notes.js` (`chartNote`), read by Fuel's source li
   stretch **not fully checked** (`control` incomplete or fallback) a thinner line (0.6 ×) — when the nature is known the dash belongs to the nature, so the SOG-0161 dashes
   apply only to a route that does not say it. The **points of the chosen (or hovered) route** are marked and named (`ids`): the entry, the exit and the changes of airway or
   layer always, the others when 70 px from the last and their name finds room (no two names over one another) — **never a point the flight's route already names** (same identifier or
-  same place within 10 px: the chosen route is usually the flight's), the strokes are **cut under the labels of the flight's route** (its point names, NM marks, TOC / TOD: `S.routeLabelRects`)
+  same place within 10 px: the chosen route is usually the flight's), the strokes are **cut under the labels of the flight's route** (its point names, TOC / TOD: `S.routeLabelRects`)
   and a name that finds no room is not written (an airway's name tries five places along its stretch, on either side of the line). The natures, their words (four languages) and their dash patterns (DCT 8 5, FRA 2 4 px at scale 1; a fault keeps its pattern and turns red) are the **common table
   `frame/lib/route_legend.js`** (written by Features SOG alone), the same as Fuel's Route screen; the Map keeps only the thin line's word. A **collapsible key** in the list card and the same rows in
   the map's legend (only the kinds that are drawn); **hovering a line on the map** highlights it like its row (`altsHover`, released with the map). Noreg D140. The engine's
@@ -976,7 +975,7 @@ changed file reads the data again (an `aircraft` change is ignored).
 ### 6.9 Date line
 
 A flight across the date line (UHMA 177.7° E → PAOM 165.4° W) runs from 177.7° to 194.6°. The route is unrolled first
-(`frame/lib/geo.js`: `wrapLon`, `nearLon`, `unwrapLons`): distance marks, TOC / TOD, profile, cursor, ETA, barbs and
+(`frame/lib/geo.js`: `wrapLon`, `nearLon`, `unwrapLons`): TOC / TOD, profile, cursor, ETA, barbs and
 framing interpolate linearly in the unrolled longitude; written back the route is in [-180, 180[. MapLibre runs with world
 copies (`startTiles({ worldCopies: true })`); the screen's projection takes a longitude to the copy nearest the view's
 centre and shifts the route by one common number of turns; the plain background draws its own copies. aerodb boxes are cut
@@ -1109,7 +1108,7 @@ to its size. A new content replaces the open one; opening the airspaces list rel
 - **"i"** opens the **legend** over the drawing: a translucent panel on the drawing's surface, closed by the chip, a tap
   on it or Escape. Its rows are the series actually drawn, each with its symbol and name in four languages, produced by
   the drawing code: for the profile `geo.drawn` of `vertical_profile.js` (planned path, TOC / TOD, relief or MORA, the
-  airspace types crossed with their colours, route points) plus what the sheet adds (NM marks, airway points); for the cut
+  airspace types crossed with their colours, route points) plus what the sheet adds (airway points); for the cut
   atmosphere's `sectionLegend()` (§ 9); the aerodrome procedures layer adds one row per level while it is shown (§ 6.11). One column; the expanded sheet shows it whole, the default sheet scrolls it.
 
 ### 7.4 Contents API
@@ -1166,7 +1165,7 @@ relative to the ground are raised by the terrain of each sample.
 ### 8.2 Trajectory
 
 - The cut follows the **flown path** (§ 5, Procedures): the route and the chosen procedures, so its length is the path's, its
-  NM marks and its cursor are on it, and the points of the procedures draw the line without being named under it.
+  axis marks and its cursor are on it, and the points of the procedures draw the line without being named under it.
 - **One altitude along the route, computed once** (SOG-0927, `frame/DECISIONS.md`, 12 Dec 2026): with fuel's **`profile.path`
   [{ nm, ft }]** (the vertical path of the quote — climb, cruise and its steps, descent, the procedures' constraints —, written by
   fuel with every quote, with or without procedures; a record
@@ -1253,7 +1252,7 @@ follow the relief, so the crossings change with it.
   and whose name is cut (« R 98… »: the letter says prohibited, restricted or danger, the colour alone does not); 3. then
   (SOG-0790) a name too long is cut by « … » at that width (a short text, a number « 61 », as it is; the whole name stays in the
   tooltip and the line under the plot); airways, SID and STAR keep their width (SOG-0760 d). The CHOSEN space (`select`) has no
-  label in the plot: its band names it, its thick outline designates it. Then the NM marks of the map as ticks at the
+  label in the plot: its band names it, its thick outline designates it. Then the distance ticks of its own axis at the
   bottom, the airway points and beacons within 3 NM of the route (small triangle and id, at least 30 px apart, skipped
   where a label of a higher rank sits: the profile's collision pass, § 3), and the cursor on its own canvas (a vertical line and a dot at the planned
   altitude, `--sog-accent`).

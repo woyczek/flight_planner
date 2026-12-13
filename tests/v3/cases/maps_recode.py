@@ -872,7 +872,7 @@ def d41(c):
 
 
 @case('D42', 'The profile follows the flown path and the constraints', 'D', tags=('maps',), screens=False, designs=('standard',),
-      rule='V3 § 10.20, maps SPEC § 8: profile.path drawn when it exists, else the fallback; NM marks, cursor and ETA on the flown path; constraints as steps; TOC / TOD read within 100 ft of the top')
+      rule='V3 § 10.20, maps SPEC § 8: profile.path drawn when it exists, else the fallback; the line, cursor and ETA on the flown path (no NM marks on the map since SOG-0928); constraints as steps; TOC / TOD read within 100 ft of the top')
 def d42(c):
     T = _FLOWN_NM
     path = [{'nm': 0, 'ft': 90}, {'nm': round(T * .1, 1), 'ft': 6000}, {'nm': round(T * .2, 1), 'ft': 27000}, {'nm': round(T * .8, 1), 'ft': 27000},
@@ -885,20 +885,15 @@ def d42(c):
     _open_proc(c, f, view='maps?view=-1.5,46.35,-0.9,46.8')
     c.until("() => !!window.__mp.S.prof", timeout=10000, what='the profile is built')
     r = c.js("""() => { const S = window.__mp.S; return { path: !!S.prof.plan?.path, mid: S.prof.plan.alt[Math.round((S.prof.plan.alt.length - 1) / 2)],
-      names: S.prof.marks.map(m => m.name), total: S.prof.total / 1852, marks: S.marks.map(m => m.nm), step: S.marksStep, fromFlown: S.marksPts === undefined ? null : S.marksPts.length === S.route.flown.length, cons: !!S.lgCons,
+      names: S.prof.marks.map(m => m.name), total: S.prof.total / 1852, noMarks: S.marks === undefined && !('marks' in window.MapsRender), fromFlown: S.linePts === undefined ? null : S.linePts.length === S.route.flown.length, cons: !!S.lgCons,
       void: (g => g && (at => [at(g.a.id).nm, at(g.b.id).nm])(n => S.route.flown.find(p => p.id === n)))(window.__pr.procGap(S.route.path)) } }""")
     c.ok(r['path'], 'profile.path not used', 'profile.path drawn when it exists')
     c.eq(r['mid'], 27000, 'the planned altitude at the middle is the path\'s', what='plan altitude at mid distance')
     # SOG-0760 (d): the points of the SID and of the STAR of the flight are named under the profile like those of the route (the approach never)
     c.eq(r['names'], ['LFRS', 'XS01', 'XS02', 'XS03', 'LUGEN', 'NEPIX', 'XT01', 'XT02', 'LFML'], 'the route points and those of the SID and of the STAR are named under the profile, not the approach', what='profile marks')
     c.ok(abs(r['total'] - _FLOWN_NM) < 1, f'{r["total"]:.1f} NM against {_FLOWN_NM:.1f}', 'the profile is cut along the flown path')
-    # the marks follow the flown path, at a round step that follows the visible length (SOG-0177: 5 NM in this close view, 50 on a long one): from the first step, regular, none past the end
-    # SOG-0569: the STAR of this flight ends at XT02 and its approach starts at XF01 with no common point: no line is drawn from one to the other, so no mark stands in
-    # that void (the distance still counts): the marks are the regular sequence WITHOUT the ones that fall strictly inside it
-    mk, void, step = r['marks'], r['void'], r['step']
-    want = [k * step for k in range(1, int(_FLOWN_NM // step) + 1) if k * step < _FLOWN_NM and not (void and void[0] < k * step < void[1])] if step else []
-    c.ok(mk and step and mk[0] == step and mk == want and mk[-1] < _FLOWN_NM and r['fromFlown'] is True and void and void[0] < void[1],
-         f'{mk[:6]}… step {step}, void {void}', 'the NM marks follow the flown path (a round step, regular, none beyond its end, none in the void of the missing link)')
+    # SOG-0928 (the relay, item 6): the Map has no distance marks any more; the drawn line of the route is the flown path, point by point
+    c.eq([r['noMarks'], r['fromFlown']], [True, True], 'no distance mark on the map; the line drawn is the flown path', what='line and marks')
     c.ok(r['cons'], 'no constraint step drawn', 'the constraints are drawn as steps on the profile')
     # the ETA labels are etaOf(flight, { path: flown })
     want = c.js("""async () => { const CF = await import('/frame/lib/current_flight.js'), T = await import('/frame/lib/time.js'), S = window.__mp.S,
@@ -5409,11 +5404,11 @@ def _long_flight():
     return f
 
 
-_MARKS_JS = """() => { const S = window.__mp.S, m = window.__mpMap, r = S.box.getBoundingClientRect(), inV = (S.marks || []).filter(k => { const p = m.project([k.lon, k.lat]); return p.x >= 0 && p.x <= r.width && p.y >= 0 && p.y <= r.height });
-  return { step: S.marksStep, visible: inV.length, nm: inV.map(k => k.nm), ticks: (S.geo?.ticks || []).map(t => t.nm) } }"""
+_MARKS_JS = """() => { const S = window.__mp.S;
+  return { none: S.marks === undefined && !('marks' in window.MapsRender), ticks: (S.geo?.ticks || []).map(t => t.nm) } }"""
 
 
-@case('D142', 'Distance marks have a round step that follows the length and the zoom (5, 10, 25, 50, 100, 250, 500 NM…), never more than a dozen on the screen, on the map and on the profile’s axis', 'D',
+@case('D142', 'The profile’s axis has a round step that follows the length (5, 10, 25, 50, 100, 250, 500 NM…), never more than a dozen marks; the map has no distance marks (SOG-0928)', 'D',
       tags=('maps',), screens=False, designs=('standard',),
       rule='SOG-0177 (capture 101525, KDEN → LEMO 4 392 NM): the profile’s bottom axis was a band of unreadable markers every 50 NM and the map’s points were dense too; a round step chosen from the visible length (map: the route inside the view; profile: the window), 40 px at least between two, a dozen at most')
 def d142(c):
@@ -5425,14 +5420,7 @@ def d142(c):
     c.wait(1500)
     r = c.js(_MARKS_JS)
     c.ok(0 < len(r['ticks']) <= 12 and all(n % 250 == 0 for n in r['ticks']), str(r), 'the profile’s axis: a dozen at most, round (a multiple of 250 NM) on 4 392 NM')
-    c.ok(r['visible'] <= 12 and r['step'] >= 250, str(r), 'the map: a dozen marks at most on the whole route in view, at a round step')
-    # closer: the step follows the zoom
-    wide = r['step']
-    c.js("() => { window.__mpMap.jumpTo({ center: [-60, 50.5], zoom: 5 }); return true }")
-    c.wait(1800)
-    r2 = c.js(_MARKS_JS)
-    c.ok(r2['visible'] <= 12 and r2['step'] < wide, str(r2), f'closer (the step was {wide} NM): a smaller round step, still a dozen at most')
-    c.ok(all(n % r2['step'] == 0 for n in r2['nm']), str(r2), 'the marks are multiples of the step')
+    c.eq(r['none'], True, 'the map has no distance marks (SOG-0928, the relay, item 6: removed from the code)', what=str(r))
 
 
 _ROSE_JS = """([n, s, mv, big, px]) => {
@@ -6127,7 +6115,7 @@ def d_barbs(c):
     c.ok(all(g >= 47.9 for z, n, g in seen), str(seen), 'no two barbs closer than 48 px, at any zoom')
 
 
-@case('D167', 'One path for a direct leg, the rhumb line (constant heading, straight on the Mercator map): the distance marks are on the solid line (less than 2 px from it), the dotted great circle stays beside it as the comparison, on a direct route too; 5 to 12 marks in the view at any zoom, without a sudden jump', 'D',
+@case('D167', 'One path for a direct leg, the rhumb line (constant heading, straight on the Mercator map): the dotted great circle stays beside it as the comparison, on a direct route too; no distance mark on the map (SOG-0928)', 'D',
       tags=('maps',), screens=False, designs=('standard',),
       rule='SOG-0233 (the user, KDEN BGNN LFST): three paths on the map — the solid line straight on the Mercator map, a fine dotted great circle, and the marks « 1250, 1500… » beside the solid line; the marks were placed by linear interpolation of latitude and longitude (on neither the rhumb line nor the great circle); SOG-0243 (the user: « un direct se fait au compas »): the path of a direct leg is the RHUMB LINE, the straight line of the map, the marks are on it, the great circle stays the dotted comparison; the marks’ step is chosen on the length of the route that is really in the view (a long leg whose middle is outside it counted for nothing: 5 NM then 250 NM)')
 def d_gcpath(c):
@@ -6140,18 +6128,7 @@ def d_gcpath(c):
     c.js(_STATE_JS)
     hook_map(c)
     c.wait(1500)
-    probe = """([z, lat, lon]) => new Promise(r => { const S = window.__mp.S, m = window.__mpMap; const mid = window.MapsRender.rhumbAt(S.marksPts[0], S.marksPts[1], .85); m.jumpTo({ center: [mid.lon, mid.lat], zoom: z });
-      setTimeout(() => { const box = S.box.getBoundingClientRect(), R = window.MapsRender, line = S.marksPts.map(p => m.project([p.lon, p.lat])),
-        dist = (q, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0; return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy) };
-        const ms = (S.marks || []).map(k => m.project([k.lon, k.lat])), inV = ms.filter(q => q.x >= 0 && q.x <= box.width && q.y >= 0 && q.y <= box.height);
-        let worst = 0; for (const q of ms) { let best = 1e9; for (let i = 1; i < line.length; i++) best = Math.min(best, dist(q, line[i - 1], line[i])); worst = Math.max(worst, best) }
-        r({ n: inV.length, worst: Math.round(worst * 10) / 10, gc: !!S.gc, step: S.marksStep }) }, 1600) })"""
-    seen = []
-    for z in (2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8):
-        r = c.js(probe, [z, 0, 0])
-        seen.append((z, r['n'], r['worst'], r['step']))
-    c.ok(all(w < 2 for z, n, w, s in seen), str(seen), 'every mark is less than 2 px from the line, at every zoom')
-    c.ok(all(5 <= n <= 12 for z, n, w, s in seen if z >= 3.5), str(seen), '5 to 12 marks in the view at the working zooms, whatever the length of the leg that crosses it')
+    c.eq(c.js("() => { const S = window.__mp.S; return S.marks === undefined && !('marks' in window.MapsRender) }"), True, 'no distance mark on the map (SOG-0928)', what='marks')
     c.eq(c.js("() => !!window.__mp.S.gc"), True, 'the great circle of the whole route (KDEN to LFST) is the dotted comparison', what='dotted')
     # a direct route (two points): the line is the rhumb line, the dotted great circle beside it shows the gap
     f2 = flight()
@@ -6304,20 +6281,18 @@ def d_locked(c):
     c.ok(p['id'] == 'NEPIX' and p.get('lock') == 'mission' and p.get('mission') == 'RDV-1', f'{p}', 'the imposed point is kept with its lock and its mission name')
 
 
-@case('D174', 'Everything along a direct leg is on the same path, the rhumb line: the wind barbs (their point on the line: the foot is shifted from it, SOG-0383) and the distance marks are less than 2 px from the line at every zoom (KDEN → LFST direct, and with a point between), the great circle is dotted, the places where the wind is read and the profile’s samples are on the rhumb line', 'D',
+@case('D174', 'Everything along a direct leg is on the same path, the rhumb line: the wind barbs (their point on the line: the foot is shifted from it, SOG-0383) are less than 2 px from the line at every zoom (KDEN → LFST direct, and with a point between), the great circle is dotted, the places where the wind is read and the profile’s samples are on the rhumb line', 'D',
       tags=('maps',), screens=False, designs=('standard',),
       rule='SOG-0243 (the user, capture 091755: « conflit entre les barbules et le tracé; l’orthodromie est devenue la norme, ce n’est pas le cas; un direct se fait au compas »): SOG-0233 had put the line on the great circle (the wrong way) while the barbs, the places where the wind is read (modules/fuel/winds.js samples, shared by Fuel, the Weather module and the Map) and the profile were interpolated in degrees (neither path); the nominal path of a direct leg is the rhumb line, the straight line of the Mercator map; one function (frame/lib/geo.js rhumbAt) for the line, the marks, the places read, the barbs, the profile; the great circle is the dotted comparison')
 def d_barbpath(c):
     c.page.set_viewport_size({'width': 1280, 'height': 760})   # wide enough for the straight line and the great circle to be in the same view
     pts = [('KDEN', 39.8617, -104.6731), ('BGNN', 60.1394, -45.2331), ('LFST', 48.5383, 7.6282)]
     probe = """([z, mid]) => new Promise(r => { const S = window.__mp.S, m = window.__mpMap; m.jumpTo({ center: [mid.lon, mid.lat], zoom: z });
-      setTimeout(() => { const box = S.box.getBoundingClientRect(), R = window.MapsRender, line = S.marksPts.map(p => m.project([p.lon, p.lat])),
+      setTimeout(() => { const box = S.box.getBoundingClientRect(), R = window.MapsRender, line = S.linePts.map(p => m.project([p.lon, p.lat])),
         dist = (q, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0; return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy) };
-        const ms = (S.marks || []).map(k => m.project([k.lon, k.lat])).filter(q => q.x >= 0 && q.x <= box.width && q.y >= 0 && q.y <= box.height);
-        let wm = 0; for (const q of ms) { let best = 1e9; for (let i = 1; i < line.length; i++) best = Math.min(best, dist(q, line[i - 1], line[i])); wm = Math.max(wm, best) }
         const hs = (S.windHits || []).filter(h => h.ax >= 0 && h.ax <= box.width && h.ay >= 0 && h.ay <= box.height);
         let worst = 0; for (const h of hs) { let best = 1e9; for (let i = 1; i < line.length; i++) best = Math.min(best, dist({ x: h.ax, y: h.ay }, line[i - 1], line[i])); worst = Math.max(worst, best) }
-        r({ n: hs.length, worst: Math.round(worst * 10) / 10, marks: ms.length, worstMark: Math.round(wm * 10) / 10 }) }, 1800) })"""
+        r({ n: hs.length, worst: Math.round(worst * 10) / 10, none: S.marks === undefined && !('marks' in window.MapsRender) }) }, 1800) })"""
     for name, use in (('direct', (pts[0], pts[2])), ('with a point between', pts)):
         f = flight()
         wind = {'dirDeg': 270, 'kt': 60, 'tempC': -45, 'levelFt': 35000, 'at': '2026-11-11T10:00:00Z'}
@@ -6328,24 +6303,24 @@ def d_barbpath(c):
         c.ready('maps', sheet=True)
         c.js(_STATE_JS)
         hook_map(c)
-        mid = c.js("() => { const S = window.__mp.S; return window.MapsRender.rhumbAt(S.marksPts[0], S.marksPts[1], .5) }")
+        mid = c.js("() => { const S = window.__mp.S; return window.MapsRender.rhumbAt(S.linePts[0], S.linePts[1], .5) }")
         c.js("(mid) => { window.__mpMap.jumpTo({ center: [mid.lon, mid.lat], zoom: 4 }); return true }", mid)   # the first view of a 4 000 NM route is a world view: no barbs
         c.wait(2500)
         seen = []
         for z in (3, 3.5, 4, 5, 6, 8):
             r = c.js(probe, [z, mid])
-            seen.append((z, r['n'], r['worst'], r['marks'], r['worstMark']))
-        c.ok(all(n >= 4 for z, n, w, m, wm in seen if 3.5 <= z <= 6), f'{name}: {seen}', 'barbs are along the line in the view at the wide zooms (at 3 the view is a world view: no barbs)')
-        c.ok(all(w < 2 and wm < 2 for z, n, w, m, wm in seen), f'{name}: {seen}', 'every barb and every distance mark is less than 2 px from the line, at every zoom')
+            seen.append((z, r['n'], r['worst'], r['none']))
+        c.ok(all(n >= 4 for z, n, w, k in seen if 3.5 <= z <= 6), f'{name}: {seen}', 'barbs are along the line in the view at the wide zooms (at 3 the view is a world view: no barbs)')
+        c.ok(all(w < 2 and k is True for z, n, w, k in seen), f'{name}: {seen}', 'every barb is less than 2 px from the line, at every zoom; no distance mark (SOG-0928)')
         c.eq(c.js("() => !!window.__mp.S.gc"), True, f'{name}: the dotted great circle is there, the comparison', what='dotted')
-        pr = c.js("""() => { const S = window.__mp.S, line = S.marksPts, smp = (S.prof && S.prof.samples) || [], psi = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)), X = p => [p.lon * Math.PI / 180, psi(p.lat)]; let worst = 0;
+        pr = c.js("""() => { const S = window.__mp.S, line = S.linePts, smp = (S.prof && S.prof.samples) || [], psi = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)), X = p => [p.lon * Math.PI / 180, psi(p.lat)]; let worst = 0;
           for (const p of smp) { let best = 1e9; const q = X(p); for (let i = 1; i < line.length; i++) { const a = X(line[i - 1]), b = X(line[i]), dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy,
             t = l2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) : 0; best = Math.min(best, Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy) * Math.cos(p.lat * Math.PI / 180) * 3440.065) } worst = Math.max(worst, best) }
           return { n: smp.length, worst: Math.round(worst * 10) / 10 } }""")
         c.ok(pr['n'] >= 100 and pr['worst'] < 12, f'{name}: {pr}', 'the profile (relief, spaces crossed, TOC / TOD, cursor) is sampled on the rhumb line of the route')
         if len(use) == 2:   # the distance is the quote’s (Fuel counts each direct leg by compass: Q-0019, 4 849 NM), not the great circle’s 4 401
             tot = c.js("() => window.__mp.S.prof.total / 1852")
-            c.ok(abs(tot - 4848.5) < 1.5 and abs(c.js("() => window.MapsRender.distances(window.__mp.S.marksPts).pop()") - 4848.5) < 1.5, f'{tot:.1f} NM', 'the profile and the marks count the direct leg along the rhumb line: 4 849 NM, as the quote')
+            c.ok(abs(tot - 4848.5) < 1.5 and abs(c.js("() => window.MapsRender.distances(window.__mp.S.linePts).pop()") - 4848.5) < 1.5, f'{tot:.1f} NM', 'the profile and the line count the direct leg along the rhumb line: 4 849 NM, as the quote')
         c.js("([z, mid]) => { window.__mpMap.jumpTo({ center: [mid.lon, mid.lat + 4], zoom: z }); return true }", [3.5, mid])   # the dotted great circle, north of the line, is in the capture
         c.wait(1800)
         c.shot(f'D174_{c.design}_{"direct" if len(use) == 2 else "via"}_delivered.png')
@@ -6357,7 +6332,7 @@ def d_barbpath(c):
     c.ok(far['n'] >= 10 and far['worst'] < 1, f'{far}', 'the places where the wind is read are on the rhumb line (the line in degrees was up to 90 NM from it)')
 
 
-@case('D175', 'Wind barbs on a route that is one straight line: never closer than 48 px to each other, never on a distance mark or its label (the labels read 1000, 1500…), at 1 280 and 390 px', 'D',
+@case('D175', 'Wind barbs on a route that is one straight line: never closer than 48 px to each other, at 1 280 and 390 px; no distance mark on the map (SOG-0928)', 'D',
       tags=('maps',), screens=False, designs=('standard',),
       rule='SOG-0243 (the ergonomist, on the capture of KDEN DCT LFST at 1 280): the labels of the distance marks were hidden by the barbs (« \'00 », « \'50 » instead of 1000, 1500) and sixty barbs on one straight line overlapped, their shafts and flags hiding the line; the barbs are put before the labels and skip a mark or its label, two barbs are at least 30 px from each other (48 px since SOG-0383) (the count, 40 to 80 of SOG-0214, is a ceiling)')
 def d_barbgap(c):
@@ -6372,26 +6347,15 @@ def d_barbgap(c):
         c.ready('maps', sheet=True)
         c.js(_STATE_JS)
         hook_map(c)
-        mid = c.js("() => { const S = window.__mp.S; return window.MapsRender.rhumbAt(S.marksPts[0], S.marksPts[1], .5) }")
-        c.js("""() => { window.__ord = []; if (!CanvasRenderingContext2D.prototype.__ordHook) { const f = CanvasRenderingContext2D.prototype.fillText, s = CanvasRenderingContext2D.prototype.stroke;
-          CanvasRenderingContext2D.prototype.fillText = function (t) { window.__ord.push(['t', String(t)]); return f.apply(this, arguments) };
-          CanvasRenderingContext2D.prototype.stroke = function () { window.__ord.push(['s', this.lineWidth]); return s.apply(this, arguments) }; CanvasRenderingContext2D.prototype.__ordHook = true } return true }""")
+        mid = c.js("() => { const S = window.__mp.S; return window.MapsRender.rhumbAt(S.linePts[0], S.linePts[1], .5) }")
         for z in (3.5, 4, 5, 6):
-            c.js("([z, mid]) => { window.__ord = []; window.__mpMap.jumpTo({ center: [mid.lon, mid.lat], zoom: z }); return true }", [z, mid])
+            c.js("([z, mid]) => { window.__mpMap.jumpTo({ center: [mid.lon, mid.lat], zoom: z }); return true }", [z, mid])
             c.wait(1800)
             r = c.js("""() => { const S = window.__mp.S, box = S.box.getBoundingClientRect(), hs = (S.windHits || []).filter(h => h.ax >= 0 && h.ax <= box.width && h.ay >= 0 && h.ay <= box.height), m = window.__mpMap;
               let min = 1e9; hs.forEach((a, i) => hs.forEach((b, j) => { if (i < j) min = Math.min(min, Math.hypot(a.ax - b.ax, a.ay - b.ay)) }));
-              const marks = (S.marks || []).map(k => m.project([k.lon, k.lat])).filter(q => q.x >= 0 && q.x <= box.width && q.y >= 0 && q.y <= box.height);
-              // no barb foot on a distance mark’s point (the foot is off the line, SOG-0383)
-              const sd = (q, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0; return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy) };
-              const on = hs.filter(h => marks.some(q => Math.hypot(q.x - h.x, q.y - h.y) < 7.9)).length;
-              // the labels of the marks (« 500 », « 1000 »…) are written after the last barb stroke of the drawing, with their halo
-              const o = window.__ord, lastBarb = o.map((e, i) => e[0] === 's' && (Math.abs(e[1] - 1.8) < .01 || e[1] === 5) ? i : -1).reduce((a, b) => Math.max(a, b), -1),
-                lastLabel = o.map((e, i) => e[0] === 't' && /^[0-9]{3,4}$/.test(e[1]) ? i : -1).reduce((a, b) => Math.max(a, b), -1);
-              return { n: hs.length, min: Math.round(min), on, marks: marks.length, lastBarb, lastLabel } }""")
+              return { n: hs.length, min: Math.round(min), none: S.marks === undefined && !('marks' in window.MapsRender) } }""")
             c.ok(r['n'] >= 3 and (r['n'] < 2 or r['min'] >= 47.9), f'{w} px, zoom {z}: {r}', 'barbs are in the view and none is closer than 48 px to another')
-            c.eq(r['on'], 0, f'{w} px, zoom {z}: no barb on a distance mark', what=str(r))
-            c.ok(r['marks'] == 0 or (r['lastLabel'] > r['lastBarb'] >= 0), f'{w} px, zoom {z}: {r}', 'the labels of the marks are written after the barbs')
+            c.eq(r['none'], True, f'{w} px, zoom {z}: no distance mark on the map (SOG-0928)', what=str(r))
         c.js("([z, mid]) => { window.__mpMap.jumpTo({ center: [mid.lon, mid.lat + 4], zoom: z }); return true }", [3.5, mid])
         c.wait(1800)
         c.shot(f'D175_{c.design}_{w}_delivered.png')
@@ -6415,7 +6379,7 @@ def d_barbelbow(c):
     for z in (7, 8, 9):
         c.js("([z]) => { window.__mpMap.jumpTo({ center: [2.55, 50.2], zoom: z }); return true }", [z])
         c.wait(1800)
-        r = c.js("""() => { const S = window.__mp.S, m = window.__mpMap, box = S.box.getBoundingClientRect(), line = S.marksPts.map(p => m.project([p.lon, p.lat])),
+        r = c.js("""() => { const S = window.__mp.S, m = window.__mpMap, box = S.box.getBoundingClientRect(), line = S.linePts.map(p => m.project([p.lon, p.lat])),
           dist = (q, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0; return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy) };
           const hs = (S.windHits || []).filter(h => h.ax >= 0 && h.ax <= box.width && h.ay >= 0 && h.ay <= box.height), v = line[3];
           let worst = 0; for (const h of hs) { let best = 1e9; for (let i = 1; i < line.length; i++) best = Math.min(best, dist({ x: h.ax, y: h.ay }, line[i - 1], line[i])); worst = Math.max(worst, best) }
@@ -7337,7 +7301,7 @@ def d_barbedge(c):
         for z, cen in views:
             c.js("([z, cen]) => { window.__mpMap.jumpTo({ center: cen, zoom: z }); return true }", [z, cen])
             c.wait(1500)
-            r = c.js("""() => { const S = window.__mp.S, m = window.__mpMap, line = S.marksPts.map(p => m.project([p.lon, p.lat])),
+            r = c.js("""() => { const S = window.__mp.S, m = window.__mpMap, line = S.linePts.map(p => m.project([p.lon, p.lat])),
               dist = (q, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0; return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy) };
               const all = S.windHits || []; let worst = 0; for (const h of all) { let best = 1e9; for (let i = 1; i < line.length; i++) best = Math.min(best, dist({ x: h.ax, y: h.ay }, line[i - 1], line[i])); worst = Math.max(worst, best) }
               return { n: all.length, worst: Math.round(worst * 10) / 10 } }""")
@@ -10138,14 +10102,14 @@ def d_atc_lines(c):
 
 
 _BARB_JS = """([z, mid]) => new Promise(r => { const S = window.__mp.S, m = window.__mpMap; m.jumpTo({ center: [mid.lon, mid.lat], zoom: z });
-  setTimeout(() => { const box = S.box.getBoundingClientRect(), line = S.marksPts.map(p => m.project([p.lon, p.lat])),
+  setTimeout(() => { const box = S.box.getBoundingClientRect(), line = S.linePts.map(p => m.project([p.lon, p.lat])),
     seg = q => { let best = null; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy,
       t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0, d = Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy);
       if (l2 && (!best || d < best.d)) best = { d, tx: dx / Math.sqrt(l2), ty: dy / Math.sqrt(l2) } } return best };
     const hs = (S.windHits || []).map(h => ({ ...h, ax: h.ax ?? h.x, ay: h.ay ?? h.y })).filter(h => h.ax >= 0 && h.ax <= box.width && h.ay >= 0 && h.ay <= box.height);
     const off = hs.map(h => seg({ x: h.x, y: h.y })).map(s => s.d), sides = (S.windHits || []).map(h => ({ ...h, ax: h.ax ?? h.x, ay: h.ay ?? h.y })).map(h => { const s = seg({ x: h.ax, y: h.ay }); return Math.sign(s.tx * (h.y - h.ay) - s.ty * (h.x - h.ax)) });
     let gap = 1e9; hs.forEach((a, i) => hs.forEach((b, j) => { if (i < j) gap = Math.min(gap, Math.hypot(a.ax - b.ax, a.ay - b.ay)) }));
-    const keep = [...(S.marks || []), ...(S.route.points || [])].map(k => m.project([k.lon, k.lat])), sd = (q, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0; return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy) },
+    const keep = (S.route.points || []).map(k => m.project([k.lon, k.lat])), sd = (q, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0; return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy) },
       onKeep = hs.filter(h => keep.some(q => Math.hypot(q.x - h.x, q.y - h.y) < 7.9)).length;
     const whole = h => { const rr = +h.w.dirDeg * Math.PI / 180, dx = Math.sin(rr), dy = -Math.cos(rr), sg = h.w.lat >= 0 ? 1 : -1, nx = -dy * sg, ny = dx * sg; let m = 1e9;
       for (let t = 0; t <= 34; t += 2) for (const k of [0, 5.5, 11]) { const q = { x: h.x + dx * t + nx * k, y: h.y + dy * t + ny * k }; for (let i = 1; i < line.length; i++) m = Math.min(m, sd(q, line[i - 1], line[i])) } return m },
@@ -10172,7 +10136,7 @@ def d_barbside(c):
             c.ready('maps', sheet=True)
             c.js(_STATE_JS)
             hook_map(c)
-            mid = c.js("() => { const S = window.__mp.S; return window.MapsRender.rhumbAt(S.marksPts[0], S.marksPts.at(-1), .5) }")
+            mid = c.js("() => { const S = window.__mp.S; return window.MapsRender.rhumbAt(S.linePts[0], S.linePts.at(-1), .5) }")
             c.js("([z, mid]) => { window.__mpMap.jumpTo({ center: [mid.lon, mid.lat], zoom: z }); return true }", [zooms[0], mid])
             c.wait(2000)
             for z in zooms:
@@ -11584,16 +11548,13 @@ def d276(c):
     c.page.keyboard.type('ZZQQ')
     c.until("() => { const n = document.querySelector('.mp-find-none'); return !!n && !n.hidden && n.textContent.length > 3 }", timeout=8000, what='« no place found »')
 
-@case('D277', 'Loops bounded by the data (the page that froze for minutes): the distance marks of a route of absurd length, and the grid of altitudes of a profile whose top is absurd, are not drawn, never looped', 'D',
+@case('D277', 'Loops bounded by the data (the page that froze for minutes): the grid of altitudes of a profile whose top is absurd is not drawn, never looped (the distance marks of the map are gone, SOG-0928)', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False,
       rule='a long task of 213 to 435 s on the Pilot page (the user, 18 Nov): the distance marks (render.js marks, one every 10 or 50 NM up to the total) and the grid of altitudes of the profile (vertical_profile.js, one line every 1 000 to 5 000 ft up to the top) take their bound from the data; a total or a top that is infinite or over 1e6 draws neither marks nor grid, and the marks are at most 5 000')
 def d277(c):
     c.page.goto(f'{c.base}/modules/maps/test/render.html', wait_until='load')
     c.until("() => window.MapsRender && document.getElementById('out') && document.getElementById('out').textContent.length > 20", what='the render bench is drawn')
-    r = c.js("""() => { const R = window.MapsRender, A = { lat: 45, lon: 0 }, B = (shift) => ({ lat: 45, lon: 1, gapShift: shift });
-      const norm = R.marks([A, B(0)]), big = R.marks([A, B(2e6)]), inf = R.marks([A, B(Infinity)]), nan = R.marks([A, { lat: NaN, lon: 1 }]);
-      return { norm: norm.length, big: big.length, inf: inf.length, nan: nan.length } }""")
-    c.ok(r['norm'] >= 4 and r['big'] == 0 and r['inf'] == 0 and r['nan'] == 0, str(r), 'a route of 60 NM has its marks; a total over 1e6, infinite or not a number has none')
+    c.eq(c.js("() => 'marks' in window.MapsRender"), False, 'the render has no distance marks any more (SOG-0928): nothing to bound', what='MapsRender.marks')
     c.page.goto(f'{c.base}/modules/maps/lib/test/profile_embed.html', wait_until='load')
     c.until("() => window.__pe && window.__pe.ready", timeout=30000, what='the profile bench')
     g = c.js("""async () => { const P = window.__pe, cv = P.canvas, pts = [{ lat: 45.0, lon: 1.0, id: 'A' }, { lat: 45.2, lon: 1.6, id: 'B' }], labels = {};
@@ -12775,8 +12736,8 @@ def d314(c):
     drawn = [norm(t) for t in c.js('window.__mpTexts || []')]
     c.ok(not any('X-Plane' in t or 'Little Navmap' in t for t in drawn), str([t for t in drawn if 'Plane' in t or 'Navmap' in t]), 'no source written on a trace: the name alone')
     voids = c.js("""() => { const S = window.__mp.S, g = window.__pr.procGap(S.route.path), at = n => S.route.flown.find(p => p.id === n), a = at(g.a.id), b = at(g.b.id);
-      return { a: a.nm, b: b.nm, marks: S.marks.filter(m => m.nm > a.nm && m.nm < b.nm).map(m => m.nm) } }""")
-    c.eq(voids['marks'], [], f'no distance mark between the two ends ({voids["a"]:.0f} to {voids["b"]:.0f} NM): where no line is drawn there is no mark', what='marks in the void')
+      return { a: a.nm, b: b.nm, marks: S.marks === undefined ? [] : ['marks'] } }""")
+    c.eq(voids['marks'], [], f'no distance mark between the two ends ({voids["a"]:.0f} to {voids["b"]:.0f} NM): the map has none (SOG-0928)', what='marks in the void')
     if c.width in (390, 1280):
         c.shot(f'D314_{c.width}_ecart.png')
     # the same state with the sheet open on its notes: the sentence of the missing link, to be read in French

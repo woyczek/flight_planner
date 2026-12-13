@@ -8,8 +8,8 @@
   // Aucun texte d'interface : libellés de données seulement (codes, noms, niveaux).
   // API : window.MapsRender = { routeProfile(levelFt), selectAirspaces(list, profile, route), bboxOf(points, marginNm),
   //   nearLon(lon, ref), wrapLon(lon) (copies of frame/lib/geo.js),
-  //   distances(points), marks(points, stepNm), mercator(bbox, W, H, pad), drawBackground(ctx, toC, W, H, rings, colors),
-  //   draw(ctx, { toC, W, H, scale, bbox, profile, data, route, marks, mission }), tokens(), themed(ctx, tokens),
+  //   distances(points), mercator(bbox, W, H, pad), drawBackground(ctx, toC, W, H, rings, colors),
+  //   draw(ctx, { toC, W, H, scale, bbox, profile, data, route, mission }), tokens(), themed(ctx, tokens),
   //   contrast(c1, c2) (rapport WCAG) } ;
   //   mission : { points, zones } d'une carte de mission (points tournants, zones de recherche / mission / exclusion).
   // Couleurs « de papier » (fond, halos, encre, gris) : jetons du design du cadre (frame/design/INTEGRATION.md), par
@@ -268,7 +268,6 @@
   const PALETTE = {
     day: {
       route: '#8e24aa',
-      nm: '#8e24aa',
       plan: '#6a1b9a',
       airwayLow: '#1f6fb2',
       airwayHigh: '#6a3fa0',
@@ -480,31 +479,6 @@
       lat,
       lon: +a.lon + dl * (psi(lat) - psi(a.lat)) / dPsi
     };
-  }
-  /** Marques de distance tous les stepNm (défaut : 10 NM sous 150 NM, 50 NM au-delà) : [{ lat, lon, nm }] ; posées sur la loxodromie de leur tronçon (le trait). */
-  function marks(points, stepNm = 0) {
-    if (points.length < 2) return [];
-    // un tronçon qui mène à un point de position inconnue sur cet appareil (gapBefore, SOG-0420) n'a ni marque ni distance connue : ses marques ne sont pas posées, et la distance du vol (devis : gapShift du point qui le suit) reprend après
-    let shift = 0;
-    const d = distances(points).map((v, k) => v + (shift += +points[k].gapShift > 0 ? +points[k].gapShift : 0)),
-      total = d[d.length - 1],
-      step = stepNm || (total > 150 ? 50 : 10),
-      out = [];
-    // la borne vient de la donnée : un total infini, ou absurde (au-delà de 1e6 NM : le tour du monde en fait 11 000), n'a pas de marques (une tâche de plusieurs minutes sur la page Pilote) ; et jamais plus de 5 000
-    if (!(total < 1e6) || !(step > 0)) return [];
-    for (let nm = step, i = 1; nm < total && out.length < 5000; nm += step) {
-      while (i < d.length - 1 && d[i] < nm) i++;
-      if (points[i].gapBefore?.length || points[i].noMarks)
-        continue; // ni une marque sur un tronçon de position inconnue, ni là où aucun trait n'est dessiné (SOG-0569)
-      const a = points[i - 1],
-        b = points[i],
-        k = d[i] > d[i - 1] ? (nm - d[i - 1]) / (d[i] - d[i - 1]) : 0;
-      out.push({
-        ...rhumbAt(a, b, k),
-        nm
-      });
-    }
-    return out;
   }
   /** Emprise { w, s, e, n } des points, élargie de marginNm (au moins 10 % de chaque côté). */
   function bboxOf(points, marginNm = 25) {
@@ -1479,7 +1453,6 @@
     profile,
     data = {},
     route = [],
-    marks: mk = [],
     mission = null,
     aside =
     null, // la mission d'un vol, en surimpression de la vue vol : { points, zones, flat } (SOG-0193 L1) ; ne change rien d'autre au dessin
@@ -1631,10 +1604,8 @@
               y1: m.q.y + k
             });
           }
-          labels = PR.routeLabels(route, toC, scale, pl, mk, level, env);
+          labels = PR.routeLabels(route, toC, scale, pl, level, env);
           planned = PR.planLabels(plan, pl);
-          labels = labels.concat(PR.markLabels(mk, toC, scale,
-            pl)); // SOG-0723 : les repères de distance après « TOC » et « TOD » (le dernier rang)
         }
       }, {
         id: 'zoneShapes',
@@ -1753,7 +1724,6 @@
         id: 'route',
         bare: true,
         paint: c => PR.drawRoute(c, route, toC, scale, labels, {
-          marks: mk,
           lines
         }, env)
       }, {
@@ -1868,7 +1838,6 @@
     distances,
     rhumbAt,
     rhumbNm,
-    marks,
     mercator,
     drawBackground,
     draw,

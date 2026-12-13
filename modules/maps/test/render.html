@@ -271,8 +271,7 @@
       land: t.bg,
       border: t.grid
     });
-    const profile = R.routeProfile(12000),
-      marks = R.marks(route);
+    const profile = R.routeProfile(12000);
     R.draw(ctx, {
       toC,
       W,
@@ -288,7 +287,6 @@
         moraCells
       },
       route,
-      marks,
       theme: t
     });
     // ---- contraste WCAG avec le fond des halos

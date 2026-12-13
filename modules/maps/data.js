@@ -59,7 +59,6 @@ import {
 } from './sheet_view.js';
 import {
   wantRunways,
-  procGap,
   flightProcName
 } from './procs.js';
 import {
@@ -303,18 +302,13 @@ export function buildPath() {
   S.route.path = unwrapLons(path);
   S.route.flown = unwrapLons(flownPath(path));
   // un seul point de position inconnue : la distance du vol qu'il cache vient du devis de Carburant (quote.distanceNm : calculée sur le poste avec les vraies positions, déposée avec le vol), pas d'un calcul de la Carte à
-  // travers le trou ; les marques NM reprennent après lui à la distance du vol (gapShift, lu par render.js marks)
+  // travers le trou ; les heures reprennent après lui à la distance du vol (gapShift, lu par flight_time.js)
   const gapAt = S.route.flown.findIndex(p => p.gapBefore?.length),
     last = S.route.flown.at(-1)?.nm || 0,
     dq = +f?.quote?.distanceNm, // borné à 25 000 NM : une valeur falsifiée ne donne pas des repères absurdes
     extra = dq > 0 && dq <= 25000 ? dq - last : 0;
   if (gapAt > 0 && S.route.flown.filter(p => p.gapBefore?.length).length === 1 && extra > 0) S.route.flown[gapAt].gapShift = extra;
-  // aucune marque là où aucun trait n'est dessiné : le premier point d'une approche non rattachée à la STAR (procGap) n'en reçoit pas sur le tronçon qui y mène ; la distance, elle, compte
-  const gap = procGap(S.route.path),
-    atB = gap && S.route.flown.find(p => p.id === gap.b.id && p.lat === gap.b.lat && p.lon === gap.b.lon);
-  if (atB) atB.noMarks = true;
-  S.marksPts = flownPts(); // les marques NM sont refaites au dessin, au pas rond de ce qui est visible (viewMarks)
-  S.marks = MapsRender.marks(S.marksPts);
+  S.linePts = flownPts(); // le trait de la route, point par point (les barbules le suivent, tips.js)
 }
 /** Les routes NAT du jour telles qu'AeroDB les donne (fichier du réseau : entrée non fiable), bornées et nettoyées : au plus 40 routes de 60 points placés, un code de quatre signes au
  *  plus, des niveaux entiers de 0 à 999 (30 au plus par sens), et la fenêtre de validité (fromMs, toMs : ms UTC) seulement quand `from` et `to` sont deux dates ISO en Z lisibles, `to`

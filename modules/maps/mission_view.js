@@ -448,8 +448,7 @@ export async function applyMission(reuse = false) {
     e: 10,
     n: 51.5
   };
-  S.marksPts = shown;
-  S.marks = shown.length > 1 ? MapsRender.marks(shown) : [];
+  S.linePts = shown;
   S.data = null;
   S.cursor = null;
   showBox(!!M);

@@ -560,7 +560,7 @@ function windsPicked(list, toC, W, H) {
   if (!pairs.length) return seen;
   // la route à l'écran (le trait : la suite de ses points, droite entre deux d'entre eux) : les vents interpolés entre deux lus la suivent, tronçon par tronçon, et ne coupent jamais un coude
   // (SOG-0243, LFPO → SFD via MOPAR KOLIV VEPET PETAX : les barbules allaient droit de KOLIV à PETAX en ignorant VEPET)
-  const pl = (S.marksPts || []).map(p => toC(p.lat, p.lon)),
+  const pl = (S.linePts || []).map(p => toC(p.lat, p.lon)),
     cum = pl.reduce((acc, q, i) => (acc.push(i ? acc[i - 1] + Math.hypot(q.x - pl[i - 1].x, q.y - pl[i - 1].y) : 0), acc), []),
     // la place d'un point sur le trait : son abscisse (px) et son écart (px)
     onLine = c => {
@@ -665,13 +665,13 @@ function windsPicked(list, toC, W, H) {
 }
 /** Les barbules de la vue (windsPicked : éclaircies ou complétées), jamais sur le trait (SOG-0383) : le tracé est l'information première. Chacune a son point SUR le trait (a) et son pied (c), décalé de
  *  WIND_SIDE_PX perpendiculairement au trait, à gauche du sens de vol pour l'une, à droite pour la suivante (en quinconce), la hampe restant dans le sens du vent. Deux barbules sont à WIND_GAP_PX
- *  au moins l'une de l'autre (points sur le trait), les lues d'abord ; celle dont le pied tomberait sur un repère de distance ou un point de route passe de l'autre côté du trait, sinon est sautée (jamais glissée) ; au plus WIND_MAX.
- *  Les points des repères et leurs libellés (« 1000 », « 1500 ») sont redessinés par-dessus les barbules (draw.js). Rend [{ w, c, a }]. */
+ *  au moins l'une de l'autre (points sur le trait), les lues d'abord ; celle dont le pied tomberait sur un point de route passe de l'autre côté du trait, sinon est sautée (jamais glissée) ; au plus WIND_MAX.
+ *  Les libellés de la route sont redessinés par-dessus les barbules (draw.js). Rend [{ w, c, a }]. */
 function windsInView(list, toC, W, H) {
-  // les places à garder : les repères de distance et les points de la route
-  const keep = [...(S.marks || []), ...(S.route?.points || [])].filter(p => Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon)).map(p =>
+  // les places à garder : les points de la route
+  const keep = (S.route?.points || []).filter(p => Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon)).map(p =>
       toC(+p.lat, +p.lon)),
-    pts = (S.marksPts || []).map(p => toC(p.lat, p.lon)),
+    pts = (S.linePts || []).map(p => toC(p.lat, p.lon)),
     // la route à l'écran : abscisse curviligne de chaque point de la polyligne ; un décalage se fait LE LONG DU TRACÉ (tronçon par tronçon, le coude suivi), jamais dans la direction d'un
     // seul tronçon : près d'un coude le point décalé de la tangente quittait le trait de sin(angle) × décalage (SOG-0243, 14 à 17 px à VEPET quand le coude est près du bord)
     cum = pts.reduce((acc, q, i) => (acc.push(i ? acc[i - 1] + Math.hypot(q.x - pts[i - 1].x, q.y - pts[i - 1].y) : 0), acc), []),

@@ -330,7 +330,6 @@ function legendOf(view) {
   for (const [type, col] of d.zones) rows.push([sw('band', col), type === '#ctl' ? esc(tt(TX.lgControlled)) : `${type ? `<b>${esc(type)}</b> ` : ''}${esc(
     tt(TX.lgZone))}`]);
   if (d.marks) rows.push([sw('vdash', S.theme?.fg), esc(tt(TX.lgPoints))]);
-  if ((S.marks || []).length) rows.push([sw('tick', P.nm), esc(tt(TX.lgNm))]);
   if (S.lgFixes) rows.push([sw('tri', S.theme?.fg), esc(tt(TX.lgFixes))]);
   if (S.lgCons) rows.push([sw('cons', colOf('app')), esc(tt(TX.lgCons))]);
   return rows.concat(cov);
