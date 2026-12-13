@@ -9564,13 +9564,9 @@ def a197(c):
         (root / 'organisation' / 'images').mkdir(parents=True)
         f = root / 'organisation' / 'SIGNALEMENTS.json'
         _sg_launcher(c, root, data=False)
-        # the workstation's page KNOWS its launcher: the frame keeps the last state it saw (`sog.launcher.seen`, SOG-0133) and draws with it while the
-        # detection (GET /__setup/status) finishes behind. A page that has never seen the launcher (the two phone pages above had none) mounts the
-        # screen with « no launcher » when the answer is slower than the boot: measured with the status held 1 500 ms, only /status is ever asked, no job,
-        # the channel stays « pilote » and the pilots block stays hidden (1 run in about 25 under load). So the page is given the state a workstation
-        # keeps from its previous visit (the same record the frame writes), as it would have it: no other page is opened, which would start the
-        # base update of the aeronautical data against this fake launcher
-        c.js("(s) => localStorage.setItem('sog.launcher.seen', s)", json.dumps({'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}))
+        # the workstation's page KNOWS its launcher: `open` writes what the fake launcher of the case answers now (tests/v3/lib.py, `launcher=`), so the page draws with it at once, as it does
+        # on a workstation after its first visit, and the detection (GET /__setup/status, held 1 500 ms above the boot in the old runs) does not decide how the screen starts: no other page is
+        # opened, which would start the base update of the aeronautical data against this fake launcher
         c.open('signaler', docs=docs)
         c.until("!!document.querySelector('[data-p=\"XYZ/SIG-0123456789\"] [data-pimgs]')", timeout=25000, what='the photo of the pilot report')
         r = c.js("""() => { const li = document.querySelector('[data-p="XYZ/SIG-0123456789"]'); return { imgs: [...li.querySelectorAll('[data-pimgs] img')].map(i => i.src.slice(0, 5)), refused: !!li.querySelector('[data-pimg-refused]'), pwn: window.__pwn === undefined,
@@ -17316,10 +17312,8 @@ def a503(c):
             body = {'head': 'h1', 'tree': {}}
         route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
     c.context.route(re.compile(r'/__setup/'), handler)
-    # The device KNOWS its launcher (`sog.launcher.seen`, SOG-0133): a page of a device that has never seen one waits for the detection 600 ms at most, then draws without a launcher and only proposes to
-    # reload when the answer comes (« Lanceur détecté : rechargez la page ») — a slow machine made the case wait for a notification that never came. The workstation of the case is known, as it is for a pilot.
-    c.page.goto(f'{c.base}/frame/manifest.webmanifest')
-    c.js("(s) => localStorage.setItem('sog.launcher.seen', s)", json.dumps({'data': True, 'dataGit': True, 'host': 'TEST', 'lan': False, 'lnm': [], 'version': None, 'app': '', 'suite': ''}))
+    # The device KNOWS its launcher: `open` writes what the fake launcher answers now (tests/v3/lib.py, `launcher=`; frame/app.js `sog.launcher.seen`, SOG-0133), so the page draws with it at once and
+    # the slow detection (1 500 ms below) only proposes nothing: a page that had never seen one waited 600 ms at most, drew without a launcher and proposed « Lanceur détecté : rechargez la page ».
     docs = LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['device/usages.json', {'devices': True}, 'cache']]
     c.slow_launcher(1500)
     c.open('fuel', docs=docs, wait=False)
@@ -17490,12 +17484,10 @@ def a506(c):
     mio = ['Mio', 'MiB', 'MiB', 'MiB'][idx]
     nb = ' '            # norm() reads the no-break space of the line as a space
 
-    def opened(res, detect=True, seen=False):
+    def opened(res, detect=True, launcher=None):
         st['res'], st['detect'], st['posts'] = res, detect, []
-        if seen is not False:    # what the device remembers of its launcher (`sog.launcher.seen`, SOG-0133): a page draws with it at once, before the detection answers
-            c.page.goto(f'{c.base}/frame/manifest.webmanifest')
-            c.js("(s) => s === null ? localStorage.removeItem('sog.launcher.seen') : localStorage.setItem('sog.launcher.seen', s)", seen)
-        c.open('settings?offline=1', docs=[['device/level.json', {'level': 1}, 'cache']])
+        # what the device remembers of its launcher is written by `open` (tests/v3/lib.py): by default what the fake launcher answers now (present, or none when it refuses); `launcher=` says it otherwise
+        c.open('settings?offline=1', docs=[['device/level.json', {'level': 1}, 'cache']], launcher=launcher)
         c.until("!!document.querySelector('[data-card=\"offline\"] [data-offline]')", timeout=10000, what='the offline data card')
         c.wait(1500)
 
@@ -17541,14 +17533,13 @@ def a506(c):
     tail = TT_zone.split('{c}')[1].replace('{k}', f'1{nb}{["Kio", "KiB", "KiB", "KiB"][idx]}').replace('{p}', f'0{nb}{["o", "B", "B", "B"][idx]}')
     c.ok(norm(zline).endswith(tail) and ok_size(zline, 2), zline, 'the zone line says the size of the kept files and of the published ones in the binary units, with the no-break space (1 KiB of aerodb is 1 024 bytes, not 1 byte)')
     # 3. no line: no launcher, a refusal, an answer out of shape or hostile numbers
-    # The page that was opened just before met a launcher and the device REMEMBERS it: a page draws with what it remembers and asks at once, while the detection is still on its way (SOG-0133) ; so « no launcher »
-    # is played from what the device knows of it, never from the page left behind: never seen (the frame waits for the answer, at most 600 ms, then draws without) and remembered as none.
-    none_seen = json.dumps({'none': True})
-    for what, res, det, seen in (('no launcher, never seen', good, False, None), ('no launcher, remembered as none', good, False, none_seen),
-                                 ('refused', {'ok': False, 'reason': 'busy'}, True, False), ('no local', {'ok': True, 'charts': {'bytes': 1}}, True, False),
-                                 ('negative', {**good, 'charts': {'bytes': -5, 'count': 1, 'mio': 500}}, True, False), ('text', {**good, 'local': {'bytes': '9', 'files': 1, 'partial': False}}, True, False),
-                                 ('not an object', 'ok', True, False)):
-        opened(res, det, seen)
+    # « no launcher » is played from what the device knows of it, never from the page left behind: never seen (launcher='unseen': the frame waits for the answer, at most 600 ms, then draws without)
+    # and remembered as none (launcher='none'); the other passes keep the default of `open` (the launcher answers: present).
+    for what, res, det, launcher in (('no launcher, never seen', good, False, 'unseen'), ('no launcher, remembered as none', good, False, 'none'),
+                                     ('refused', {'ok': False, 'reason': 'busy'}, True, None), ('no local', {'ok': True, 'charts': {'bytes': 1}}, True, None),
+                                     ('negative', {**good, 'charts': {'bytes': -5, 'count': 1, 'mio': 500}}, True, None), ('text', {**good, 'local': {'bytes': '9', 'files': 1, 'partial': False}}, True, None),
+                                     ('not an object', 'ok', True, None)):
+        opened(res, det, launcher)
         c.eq(c.count('[data-offline] [data-space]'), 0, f'{what}: no line', what=what)
         if not det:
             c.eq(len(st['posts']), 0, f'{what}: the page asks nothing', what=f'{what}: no ask')
