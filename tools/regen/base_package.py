@@ -83,19 +83,4 @@ def plan_run(job, args, ctx):
         return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:200]}
 
 
-def phase(job, args, ctx):
-    """La sous-phase « paquet complet » de « Mettre à jour » : ne prend QUE les sources de `args['packages']` (celles que la page a montrées à l'utilisateur) ; une mise à jour sans `packages` ne prend rien ; ne lève jamais."""
-    from aip import package_run
-    try:
-        wanted = {x['source']: x['edition'] for x in args.get('packages') or []}
-        if not wanted:
-            return {'results': [], 'stopped': None}
-        if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
-            return {'results': [], 'stopped': 'merge-pending'}
-        return package_run.run(ctx['data'], set(args['zones']), wanted, _opener(ctx), ctx.get('today'), say=job.log, cancelled=job.cancelled,
-                               step=lambda done, total: job.step('prise du paquet', done, total, 'octets'), merge_pending=lambda: regen_jobs.merge_pending(ctx))
-    except Exception as e:
-        return {'results': [], 'stopped': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:200]}
-
-
 VERBS = {('base', 'package'): (run, check), ('base', 'package-plan'): (plan_run, check_plan)}

@@ -561,8 +561,8 @@ def k1054(c):
         n = len(re.findall(r'(?<!def )(?<![A-Za-z_])phase\(job, args, ctx\)', text))
         if n:
             callers[str(path.relative_to(ROOT)).replace(chr(92), '/')] = n
-    c.eq((callers, 'ead-update' in launcher, 'update_run' in state), ({'tools/regen/base_ead.py': 1, 'tools/regen/base_state.py': 2}, False, False),
-         'the sub-phase is called twice in all the tools: by `base/update` and by `base/ead-update` (`base_state.py` holds two calls: the EAD one, and the one of the complete package of SOG-0746, another sub-phase of the same name); the launcher does not name the verb (the table loads it) and no verb of reading calls it', what='who calls')
+    c.eq((callers, 'ead-update' in launcher, 'update_run' in state), ({'tools/regen/base_ead.py': 1, 'tools/regen/base_state.py': 1}, False, False),
+         'the sub-phase is called twice in all the tools: by `base/update` and by `base/ead-update`; the launcher does not name the verb (the table loads it) and no verb of reading calls it', what='who calls')
 
 
 @case('K1055', 'EAD update (11): a source under the PERSONAL licence (the nine sources that take the EAD, Lithuania and Hungary included) is neither read nor ASKED of the EAD while the box « personal use » of the launcher is not ticked — whatever the way: the plan says `undeclared` (no request), the sub-phase of « Mettre à jour » and `base/ead-update` open no library and write no stamp (cause `personal-undeclared`), the gesture `base/ead` take is refused before any session, `base/ead` status says it; ticked, all runs as before',

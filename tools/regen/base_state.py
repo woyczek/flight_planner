@@ -41,16 +41,6 @@ BUILDABLE = {'index-orphan', 'never-built', 'failed', 'source-newer', 'inputs-ch
 POINT_SOURCES = (*dict.fromkeys(('sia', 'nats', 'enaire', 'airnav', 'dfs', 'lfv', 'faa', 'navpt', 'avians',
                                     *(i for i, p in aero_cycles.PROFILES.items() if {'points', 'airways'} & set(p['contents'])))),)      # SOG-0743 : the States that are only a profile are read from their profile, no name written for them      # les sources dont la suite lit les points ou les voies aériennes (openAIP n'en porte pas)
 MAX_ZONES = 60
-MAX_PACKAGES = 4      # les paquets complets d'UNE mise à jour (tools/aip/package_run.MAX_PACKAGES : le même nombre, dit une fois ici pour la vérification des arguments, sans importer le module)
-
-
-def _packages_ok(pk):
-    """`packages` of base/update: a list of at most MAX_PACKAGES `{ source, edition }` (the source identifier; the date of the edition that the plan announced), each source once, nothing else in an item."""
-    if not isinstance(pk, list) or len(pk) > MAX_PACKAGES:
-        return False
-    if any(not isinstance(x, dict) or set(x) != {'source', 'edition'} or not isinstance(x['source'], str) or not re.fullmatch(aero_cycles.SOURCE_ID, x['source']) or not isinstance(x['edition'], str) or not re.fullmatch(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}', x['edition']) for x in pk):
-        return False
-    return len({x['source'] for x in pk}) == len(pk)
 
 
 def _ns(verb):
@@ -478,15 +468,11 @@ def status(job, args, ctx):
 
 # ----------------------------------------------------------------------------------------------------------------------- base/update
 def check_update(a):
-    """Contrôle d'arguments (→ 400 si None) : { zones: [identifiants connus, 1 à 60], personal?: [sources], fetch?: booléen (vrai par défaut), packages?: [{ source, edition }, au plus quatre] } et rien d'autre. `packages` : les sources
-    et l'édition que le plan (`base/package-plan`) a annoncées : seules celles-là sont prises, et seulement cette édition (l'éditeur en a publié une autre : `changed`) ; absent, rien n'est pris (SOG-0746 amendé, 11 déc. 2026)."""
-    if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'fetch', 'packages'} or not isinstance(a.get('fetch', True), bool) or 'zones' not in a:
-        return None
-    pk = a.get('packages', [])
-    if not _packages_ok(pk):
+    """Contrôle d'arguments (→ 400 si None) : { zones: [identifiants connus, 1 à 60], personal?: [sources], fetch?: booléen (vrai par défaut) } et rien d'autre."""
+    if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'fetch'} or not isinstance(a.get('fetch', True), bool) or 'zones' not in a:
         return None
     c = check_status({k: a[k] for k in ('zones', 'personal') if k in a})
-    return None if c is None else {**c, 'fetch': a.get('fetch', True), 'packages': sorted(pk, key=lambda x: x['source'])}
+    return None if c is None else {**c, 'fetch': a.get('fetch', True)}
 
 
 def update(job, args, ctx):
@@ -506,11 +492,6 @@ def update(job, args, ctx):
         if E is not None and hasattr(E, 'phase'):
             job.data['phase'] = 'ead'
             res['ead'] = E.phase(job, args, ctx)
-    if args['fetch'] and args.get('packages') and not job.cancelled():      # SOG-0746 (amendé) : le paquet complet de l'eAIP, pris DANS « Mettre à jour » (le geste de l'utilisateur, après l'annonce du plan ; jamais en tâche de fond) : seules les sources que la page a montrées
-        P = _ns(('base', 'package'))
-        if P is not None and hasattr(P, 'phase'):
-            job.data['phase'] = 'package'
-            res['package'] = P.phase(job, args, ctx)
     if job.cancelled():
         return {**res, 'ok': False, 'reason': 'cancelled'}
     job.data['phase'] = 'status'
@@ -545,7 +526,7 @@ def update(job, args, ctx):
 
 
 # ----------------------------------------------------------------------------------------------------------------------- la raison d'un refus d'arguments (400), dans ses mots (SOG-0144)
-ALLOWED = {'build': {'zones', 'personal'}, 'status': {'zones', 'personal'}, 'update': {'zones', 'personal', 'fetch', 'packages'}, 'fetch': {'zones', 'personal'}, 'purge': {'zones', 'what', 'dry'}, 'pickup': {'zones', 'dry', 'zips', 'personal', 'build'}}
+ALLOWED = {'build': {'zones', 'personal'}, 'status': {'zones', 'personal'}, 'update': {'zones', 'personal', 'fetch'}, 'fetch': {'zones', 'personal'}, 'purge': {'zones', 'what', 'dry'}, 'pickup': {'zones', 'dry', 'zips', 'personal', 'build'}}
 
 
 def explain(verb):
@@ -587,8 +568,6 @@ def explain(verb):
                     return {'reason': 'bad-source', 'source': str(p)[:20], 'message': f'source not admitted: {str(p)[:20]}'}
         if verb == 'update' and not isinstance(a.get('fetch', True), bool):
             return {'reason': 'bad-field', 'field': 'fetch', 'message': 'fetch: true or false'}
-        if verb == 'update' and 'packages' in a and not _packages_ok(a['packages']):
-            return {'reason': 'bad-field', 'field': 'packages', 'message': f'packages: at most {MAX_PACKAGES} of {{ source, edition }}, each source once'}
         if verb in ('purge', 'pickup') and not isinstance(a.get('dry', True), bool):
             return {'reason': 'bad-field', 'field': 'dry', 'message': 'dry: true or false'}
         if verb == 'purge' and (not isinstance(a.get('what', ['sources']), list) or any(w not in ('sources', 'caches') for w in a.get('what', []))):

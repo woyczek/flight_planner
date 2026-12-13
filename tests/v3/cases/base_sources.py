@@ -974,7 +974,7 @@ def k109(c):
     status, check_s = RJ.REGISTRY[('base', 'status')]
     update, check_u = RJ.REGISTRY[('base', 'update')]
     c.eq((check_s({}), check_s({'zones': ['de', 'it']}), check_s({'zones': ['xx']}), check_s({'zones': []}), check_s({'path': 1}), check_u({'zones': ['de']}), check_u({}), check_u({'zones': ['de'], 'fetch': 'x'})),
-         ({'personal': []}, {'zones': ['de', 'it'], 'personal': []}, None, None, None, {'zones': ['de'], 'personal': [], 'fetch': True, 'packages': []}, None, None), 'the closed arguments: zones (known ids), personal; update needs its zones, fetch is a boolean', what='check')
+         ({'personal': []}, {'zones': ['de', 'it'], 'personal': []}, None, None, None, {'zones': ['de'], 'personal': [], 'fetch': True}, None, None), 'the closed arguments: zones (known ids), personal; update needs its zones, fetch is a boolean', what='check')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data, dl = Path(td) / 'data', Path(td) / 'Downloads'
         data.mkdir()
