@@ -15,6 +15,15 @@ def read(texts=None,profile=None):return R.read(texts or [page()],profile or PRO
 
 
 class CompactPoints(unittest.TestCase):
+    def test_symbolic_positions_with_punctuation_are_never_silent_notes(self):
+        for name in ['QAAAB,','QAAAB;','QAAAB:','QAAAB.','QAAAB)','QAAAB*','(QAAAB)','[QAAAB]']:
+            for coords in ['23°00\'00"N 030°00\'00"E','N23°00\'00" E030°00\'00"']:
+                with self.subTest(name=name,coords=coords),self.assertRaises(Refusal):C.read([page(['ZENAA 230000S 0450000W',name+' '+coords])],PROFILE)
+    def test_semicolon_and_wrapped_datum_cannot_use_profile_default(self):
+        for line in ['Datum; ED50','Datum;\nED50','Datum=ED50','Datum, ED50','Datum:\nED50']:
+            with self.subTest(line=line),self.assertRaises(Refusal):read([page().replace('Name-code designator for significant points','Name-code designator for significant points')+'\n'+line])
+        self.assertEqual(len(read([page()+'\nDatum; WGS84'])['points']),2)
+
     def test_exact_canonical_shape_and_invented_position(self):
         v=read();self.assertEqual(set(v),{'points','segments','extra','stats'});self.assertEqual(v['segments'],[]);self.assertEqual(v['extra'],[]);p=v['points'][0];self.assertEqual(set(p),{'id','lat','lon','remarks'});self.assertEqual((p['id'],p['lat'],p['lon']),('ZENAA',-23.000034,-45.000158));self.assertTrue(all(type(x) is int for x in v['stats'].values()))
     def test_all_three_column_forms_top_or_bottom(self):

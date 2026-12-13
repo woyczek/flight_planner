@@ -22,10 +22,11 @@ _LAT=r'[0-9]{6}(?:[.,][0-9]{1,4})?[NS]'
 _LON=r'[0-9]{7}(?:[.,][0-9]{1,4})?[EW]'
 _PAIR=re.compile(r'^('+_LAT+') ('+_LON+')(?: (.{0,1200}))?$',re.A)
 # Closed datum-label grammar; unknown values are never descriptive defaults.
-_DATUM=re.compile(r'^(?:(?:GEODETIC )?(?:REFERENCE )?DATUM|HORIZONTAL DATUM|MAP DATUM|GEODETIC)(?: *[,:=–—-] *| +)(.{0,400})$',re.I|re.A)
+_DATUM=re.compile(r'^(?:(?:GEODETIC )?(?:REFERENCE )?DATUM|HORIZONTAL DATUM|MAP DATUM|GEODETIC)(?: *[,:;=–—-] *| +)(.{0,400})$',re.I|re.A)
 _COORD_DECL=re.compile(r'^COORDINATES *(?:[(]([^)]{0,120})[)] *:?| +(.{1,120}))$',re.I|re.A)
 _COORD_TEXT=re.compile(_LAT+'|'+_LON,re.A)
 _COORD_FRAGMENT=re.compile(r'(?:[0-9][0-9 °′’″\x27\x22.,-]{2,30}[NSWE]\b|[NSWE] *[0-9]{5,7})',re.A)
+_HEMISPHERE_DEGREE=re.compile(r'''\b[NSWE] *[0-9]{1,3} *[°′’″\x27\x22]''',re.A)
 _DATUM_CODE=re.compile(r'\b(?:ED|NAD|EUROPEAN|WGS|ETRS|ETRF)[ -]*[0-9]{2,4}\b',re.I|re.A)
 _QUOTE=re.compile(r'^(?:note|remarks?|example|see +note)(?:[ :]|$)',re.I|re.A)
 _METADATA_LABELS={'Remarks','Name','Legend','Note','Coordinates','POINTS'}
@@ -51,7 +52,7 @@ def _start(text,following):
 def _possible(text):
     value=text.lstrip('•*-–— ').strip();token,_,tail=value.partition(' ')
     if _QUOTE.match(text):return None
-    if _COORD_TEXT.search(text):return 'damaged'
+    if _COORD_TEXT.search(text) or _HEMISPHERE_DEGREE.search(text):return 'damaged'
     # Explicit source-note productions do not become point identities.
     if token.casefold() in _CONDITION_LEADS and not _COORD_FRAGMENT.search(tail):
         if token.casefold() in ('after','until') and (not tail or tail.casefold()=='see below'):return 'point'
@@ -120,7 +121,7 @@ def _pages(texts,profile):
             if folded(r['text']).startswith('aip ') or _WEF.fullmatch(r['text']):excluded.add(i)
         for i,r in enumerate(rows):
             source=r['text'];value=_declaration(source)
-            if re.fullmatch(r'(?:GEODETIC )?(?:REFERENCE )?DATUM *:',source,re.I|re.A) and i+1<len(rows):
+            if re.fullmatch(r'(?:GEODETIC )?(?:REFERENCE )?DATUM *[:,;=–—-]?',source,re.I|re.A) and i+1<len(rows):
                 following=rows[i+1]['text']
                 structured=i+1 in excluded or following in _METADATA_LABELS or _start(following,rows[i+2:i+3])
                 if not structured:
