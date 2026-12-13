@@ -62,6 +62,12 @@ try {
 <!-- barre du bas du téléphone (760 px et moins ; en paysage, un rail à gauche) : Préparer · Carte · CR · Vols · Météo, dessinée par frame/app.js (APP.tabs) ; Réglages : le ⚙ de l'en-tête -->
 <nav class="f-tabbar" id="fTabs"></nav>
 <div class="f-notes" id="fNotes" aria-live="polite"></div>
+<!-- un script classique qui ne charge pas (hors ligne sans copie, connexion perdue) : son adresse est notée, boot() de frame/app.js le rejoue une fois (frame/lib/classic_replay.js, SOG-0887) -->
+<script>
+addEventListener('error', e => {
+  if (e.target?.tagName === 'SCRIPT' && e.target.src)(window.sogLostScripts ||= []).push(e.target.src)
+}, true)
+</script>
 <script src="store/frame_data.js?v=0"></script>
 <script src="store/transport_git.js?v=0"></script>
 <script src="store/transport_github.js?v=0"></script>

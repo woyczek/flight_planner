@@ -393,7 +393,6 @@
       }
     }]
   };
-  APPS.maintenance.links.push(window.FrameJobsView.navLink);
   // « Anciennes pages (V2) » (SOG-0166, § 7.1 règle 23) : la dernière entrée de la colonne de chaque application, un écran du cadre (frame/legacy.js) (elle range les pages de la V2 par groupe, aucune ailleurs dans la navigation)
   const LEGACY = {
     id: 'legacy',
@@ -1040,7 +1039,7 @@
       raf = 0;
       const box = $('fNotes'),
         h = innerHeight;
-      FrameNotesMore.paint(box, noteQueue.length, t); // SOG-0886 : « +n » au bout d'une pile pleine
+      window.FrameNotesMore?.paint(box, noteQueue.length, t); // SOG-0886 : « +n » au bout d'une pile pleine
       let best = null,
         top = h;
       // la barre visible la plus haute parmi celles collées dans la moitié basse de la fenêtre (une vue cachée n'a pas de boîte) :
@@ -1130,7 +1129,7 @@
     }));
     // SOG-0131, SOG-0886 : une note à la fois sur un téléphone, trois au plus sur un écran, les autres attendent (« +n ») ; une erreur passe devant une information, une note à action ne bloque jamais la file
     const shown = [...$('fNotes').querySelectorAll('.f-note')];
-    if (shown.length >= FrameNotesMore.cap()) {
+    if (shown.length >= window.FrameNotesMore?.cap()) {
       const bump = shown.find(s => (kind === 'err' && s.dataset.kind !== 'err') || (s._note.o.action && !o.action));
       if (!bump) {
         noteQueue.push(note);
@@ -1290,7 +1289,7 @@
   }
   /** La note suivante de la file, quand plus aucune n'est affichée : une note sans action d'abord (une note à action attend, elle ne bloque pas les autres). */
   function nextNote() {
-    while (noteQueue.length && $('fNotes').querySelectorAll('.f-note').length < FrameNotesMore.cap()) {
+    while (noteQueue.length && $('fNotes').querySelectorAll('.f-note').length < window.FrameNotesMore?.cap()) {
       const i = noteQueue.findIndex(x => !x.o.action);
       showNote(noteQueue.splice(i < 0 ? 0 : i, 1)[0]);
     }
@@ -1321,7 +1320,7 @@
       drop();
       o.action.run();
     };
-    $('fNotes').append(FrameNotesMore.tap(n, o, drop)); // o.tap : le texte devient un bouton (SOG-0381)
+    $('fNotes').append(window.FrameNotesMore?.tap(n, o, drop) ?? n); // o.tap : le texte devient un bouton (SOG-0381)
     // sa place au-dessus des barres fixes est calculée ici, avant la première image : plus de « posée puis remontée » (SOG-0605)
     notesClear.now();
     setTimeout(() => n.removeAttribute('data-fresh'), NOTE_ARM_MS);
@@ -1351,9 +1350,9 @@
     });
   }
   /** Le corps d'une question (frame/lib/ask_body.js) : ses paragraphes, ses groupes titrés (`o.sections`) et sa note grise (`o.note`) ; que des textes, échappés, jamais du HTML. */
-  const askSections = o => FrameAskBody.sections(o, esc);
+  const askSections = o => window.FrameAskBody?.sections(o, esc) ?? '';
   /** Question oui / non (`text` : un texte, ou une liste de paragraphes) : promesse de vrai (OK) ou faux ; `o.ok`, `o.cancel` : les libellés des boutons ; `o.focus: 'no'` : le départ sur « Annuler » (un geste qui écrase) ; `o.sections`, `o.note` : askSections. */
-  const ask = (text, o = {}) => modal(`${FrameAskBody.paragraphs(text, esc)}${askSections(o)}<div class="f-row"><button type="button" class="primary" data-ok>${esc(o.ok || t(T.ok))}</button><button type="button" data-no>${esc(o.cancel || t(T.cancel))}</button></div>`,
+  const ask = (text, o = {}) => modal(`${window.FrameAskBody?.paragraphs(text, esc) ?? esc(text)}${askSections(o)}<div class="f-row"><button type="button" class="primary" data-ok>${esc(o.ok || t(T.ok))}</button><button type="button" data-no>${esc(o.cancel || t(T.cancel))}</button></div>`,
     (m, close) => {
       m.querySelector('[data-ok]').onclick = () => close(true);
       m.querySelector('[data-no]').onclick = () => close(false);
@@ -2079,7 +2078,7 @@
     trailWatch ||= own.watch(TRAIL_DOC, async () => {
       liveTrail = trailFrom(await own.get(TRAIL_DOC));
     });
-    liveWatch(), FrameAtcWatch.start(window.SogFrame); // le veilleur des contrôleurs en ligne (atc_watch.js, SOG-0381)
+    liveWatch(), window.FrameAtcWatch?.start(window.SogFrame); // le veilleur des contrôleurs en ligne (atc_watch.js, SOG-0381)
     layout = (await own.get('device/layout.json'))?.panes || {};
     renderMenu();
     configured = await chooseTransport();
@@ -2843,7 +2842,7 @@
       k: 'version',
       text: t(T.info.version, {
         v: suiteVersion.version,
-        d: suiteVersion.date ? FrameDayText.moment(suiteVersion, t) : ''
+        d: suiteVersion.date ? window.FrameDayText?.moment(suiteVersion, t) ?? '' : ''
       }).replace(/ · $/, ''),
       go: 'card:about'
     });
@@ -3353,7 +3352,7 @@
     if (s.transport === 'local') return ['local', t(T.sync.local)];
     if (!s.online || s.lastError === 'offline') return ['offline', s.pending ? `${t(T.sync.offline)} · ${t(T.sync.pending, { n: s.pending })}` : t(T.sync.offline)];
     if (s.lastError) return ['error', t(T.sync.error)];
-    if (s.late && FrameSyncLate.line(s.late, t)) return ['pending', FrameSyncLate.line(s.late, t)];
+    if (s.late && window.FrameSyncLate?.line(s.late, t)) return ['pending', window.FrameSyncLate.line(s.late, t)];
     if (s.pending) {
       // l'envoi groupé arme une minuterie au premier changement : « n modifications à envoyer · dans k min » (jamais « le pilote se demande si c'est parti »)
       const left = s.nextSendAt ? Math.ceil((s.nextSendAt - Date.now()) / 6e4) : 0;
@@ -3686,7 +3685,7 @@
       // SOG-0277 : un 401 de GitLab dit « expiré » seulement quand la date connue de SON jeton est passée (GitLab répond 401 de la même façon à un
       // jeton expiré, révoqué ou inconnu : sans date connue, la phrase reste « refusé ou expiré »)
       const gone = who === 'GitLab' && code === '401' && TOKEN_EXP ? TOKEN_EXP.stateOf(TOKEN_EXP.readCache().own?.expiresAt) : null;
-      if (gone?.level === 'expired') return `${TOKEN_EXP.ownText('expired', TOKEN_EXP.readCache().own?.kind, t, { d: FrameDayText.long(gone.date, t), p: who })} (${who} ${code})`;
+      if (gone?.level === 'expired') return `${TOKEN_EXP.ownText('expired', TOKEN_EXP.readCache().own?.kind, t, { d: window.FrameDayText?.long(gone.date, t) ?? gone.date, p: who })} (${who} ${code})`;
       if (phrase) return `${t(phrase)} (${who} ${code})`;
     }
     return k ? t(T.sync.errs[k]) : t(T.sync.errs.other, {
@@ -3726,6 +3725,7 @@
     };
     document.head.append(s);
   })).get(p);
+  const waiting = (view, ...a) => window.FramePageWait ? FramePageWait.reset(view, ...a) : view.replaceChildren();
   /** Scripts d'un écran (help, roadmap, settings), chargés une fois. */
   async function need(k) {
     for (const p of LAZY[k]) await script(p);
@@ -3877,7 +3877,7 @@
   async function showDoc(id, box, query) {
     const tok = navSeq,
       at = location.hash;
-    FramePageWait.reset(box, id, t, () => giveUp(id,
+    waiting(box, id, t, () => giveUp(id,
       box)); // SOG-0893 : jamais de vue vide — le titre, « Chargement… », la borne (route ou superposition)
     try {
       await need(id);
@@ -4576,7 +4576,7 @@
     paintBack();
     const view = $('fView');
     dropOverlays(undefined, keepIt ? leaving0.el : null); // la couche d'une page gardée reste avec elle (ses boutons, ses observateurs)
-    FramePageWait.reset(view, APP.modules.find(m => m.id === id)?.label, t, () => giveUp(id, view)); // SOG-0887 : jamais de vue vide
+    waiting(view, APP.modules.find(m => m.id === id)?.label, t, () => giveUp(id, view)); // SOG-0887 : jamais de vue vide
     if (keepIt) suspendKept(leaving0, keepNodes);
     menuView = String(h.query?.view || '');
     renderMenu(id, id);
@@ -5256,7 +5256,7 @@
         return level;
       },
       query,
-      atc: FrameAtcWatch.of(life), // ctx.atc : la couche des contrôleurs en ligne (atc_watch.js)
+      atc: window.FrameAtcWatch?.of(life), // ctx.atc : la couche des contrôleurs en ligne (atc_watch.js)
       // SOG-0458 : ctx.unsaved(() => booléen) — la fonction que le cadre interroge au moment de quitter (changement d'écran, « Retour », fermeture de l'onglet) ;
       // vrai : le cadre pose sa question avant de démonter le module et le navigateur avertit à la fermeture de l'onglet ; ctx.unsaved(null) retire la déclaration
       askLeave: leaveQuestion, // la question de sortie du cadre (vraie : on quitte), pour le « Annuler » d'un module : les mêmes mots que le menu
@@ -5419,7 +5419,7 @@
   async function renderSettings(view) {
     const tok = navSeq,
       at = location.hash;
-    FramePageWait.reset(view, 'settings', t, () => giveUp('settings', view)); // SOG-0893
+    waiting(view, 'settings', t, () => giveUp('settings', view)); // SOG-0893
     try {
       await need('settings');
     } catch (e) {
@@ -6211,6 +6211,8 @@
     }
   }
   async function boot() {
+    if (window.sogLostScripts?.length) await import(`${ROOT}frame/lib/classic_replay.js`).then(m => m.replayLost()).catch(console.warn);
+    if (window.FrameJobsView) APPS.maintenance.links.push(window.FrameJobsView.navLink);
     noteLoad();
     try {
       Icons = await import(new URL('frame/lib/icons.js', ROOT).href);

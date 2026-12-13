@@ -18965,3 +18965,35 @@ def a596(c):
     c.eq(r['text'][0], 'left', 'a text cell stays on the left')
     c.eq(r['field'], 'right', 'an input field inside a td.f-num is right-aligned too (the text-align of the td does not move the text of a field)')
     c.check_errors()
+
+
+@case('A597', 'A classic script of the page that does not load is replayed once, and the page still mounts without it (SOG-0887): lib/page_wait.js cut once is loaded again at boot, cut twice the calls are guarded, the screen is drawn and nothing says « FramePageWait is not defined »',
+      'A', tags=('frame',), designs=('standard',), screens=False, phone=True, night=False, langs4=False,
+      rule='SOG-0887 (never an empty view) and SOG-0631 (a load that fails is replayed once, never silently): app.js calls FramePageWait (reset on every navigation) from a classic script of frame/index.html; when that script did not load (offline with no copy in the service worker, a lost connection, a server that drops a request: the intermittent red of F427) the first navigation raised « FramePageWait is not defined » and the page stayed empty; index.html notes the lost script, boot() replays it once (frame/lib/classic_replay.js), and what is still missing is guarded at the call')
+def a597(c):
+    import re
+    seen = {'n': 0}
+    cut = {'times': 1}
+
+    def gate(route):
+        seen['n'] += 1
+        route.abort('failed') if seen['n'] <= cut['times'] else route.continue_()
+    c.page.route(re.compile(r'/frame/lib/page_wait\.js'), gate)
+    # cut once: the first request fails, the replay at boot gets the file
+    c.open('settings', docs=[['device/level.json', {'level': 1}, 'cache']])
+    c.until("!!document.querySelector('[data-card]')", timeout=15000, what='the Settings screen is drawn')
+    once = c.js("() => [typeof window.FramePageWait?.reset, window.FramePageWait?.DELAY, (window.sogLostScripts || []).map(u => u.split('/').pop().split('?')[0])]")
+    c.eq(once, ['function', 300, ['page_wait.js']], 'cut once: index.html noted the lost script, boot() loaded it again: the real object is there (its delay of 300 ms)')
+    c.ok(seen['n'] >= 2, seen['n'], 'the file was asked twice: the failed load and the replay')
+    c.eq([e for e in c.errors if 'FramePageWait' in e], [], 'no « FramePageWait is not defined »')
+    # cut twice: both requests fail (the service worker of the first open would serve its copy: it is removed first); the page is drawn all the same
+    c.js("async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k) }")
+    c.errors[:] = []
+    seen['n'] = 0
+    cut['times'] = 99
+    c.open('flightlog', flights=2, wait=False)
+    c.until("!!document.querySelector('[data-module=flightlog]')", timeout=20000, what='the module is drawn although lib/page_wait.js never loads')
+    twice = c.js("() => [typeof window.FramePageWait, (window.sogLostScripts || []).length, document.getElementById('fView').children.length > 0]")
+    c.eq(twice, ['undefined', 2, True], 'cut twice: the script stays missing (two failed requests noted), nothing replaces it, and the view is not empty')
+    c.eq([e for e in c.errors if 'FramePageWait' in e or 'is not defined' in e], [], 'no ReferenceError: the call is guarded')
+    c.check_errors()
