@@ -2450,3 +2450,8 @@ A standalone AFTER/UNTIL immediately following a read point may retain a followi
 ### VFR refresh audit and publication are separate
 
 `tools/report-vfr/refresh_vfr.py` is an audit, not a publisher. It may read the previous data/vfr-compiled.json to compare a fresh compilation of explicit original PDFs/interpretation parameters, but writes only data/local/vfr-refresh/refresh-report.json (or refresh-errors.json/refresh-blocked.json). It does not write compiled JSON, geometry, state, history, or source-reading cache. A configured reportDirectory must resolve beneath the same audit root; links/junctions refuse before any mkdir. The separate compile_vfr.py source builder publishes a new compilation without reading its previous target. The refresh shell wrapper remains an audit invocation. This separation supplies no new circuit geometry or AeroDB consumer. Invented orchestration tests keep prior product bytes unchanged on success, missing AD, unread-source failure and invalid output confinement.
+
+
+### Reuse of the physical Common SID/STAR family
+
+The Common twelve-column grid grammar is a family shared by SID and STAR. The printed departure/arrival kind selects only that kind; it does not change coordinate, constraint, RF, rejection or resource rules. Invented counterpart pages prove identical published positions and shared geometry in both kinds, missing-datum unknown positions, retained unread cells and named refusal of unsupported terminators. Approach headings remain outside the family. This proof adds no layout/registry entry or national capability; the source grid and independent intake qualification are still required.

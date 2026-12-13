@@ -322,3 +322,14 @@ The transition, ENR note-inventory and OCR coordinate-block components are reliv
 ## Indexed restricted-route lot
 
 The Swiss AWY stage remains 2-I because the new families are author deliveries. Neither additional source documents nor a reviewed position datum, condition-preserving base generation or operational permissions are supplied by writing the layout. No other country is promoted from sharing a module. The current upstream already contains the earlier procedure boundary fixes and the French map-band correction; do not replay their old author commits. The private checkpoint carries the refreshed pending-commit list and verification result.
+
+
+## 13 December review delta (no national completion-stage advance)
+
+| Scope | Progress | Still to qualify / watch |
+|---|---|---|
+| France VAC | Bounded heading lookup, source reciprocal axes and separate directed-bend evidence; both hands and their original paths retained by invented cases. Existing final-turn attributes/calage remain unchanged on local replay. | Directed approach/departure bends are not complete circuits. LFPN/LFMX runway associations and source-cycle/all-family/absence proofs remain open. No automatic absence or geographic circuit is certified. Epoch 11 needs the launcher's explicit acceptance. |
+| Connecting-route supplemental families | Malformed point-led prose-tail plans are counted unread; corresponding orphan column rows refuse. | No caller is added. Previously unsupported headings and supported prose remain in the targeted regression set. |
+| Compact points | Damaged hemisphere-first symbolic coordinates and semicolon/split foreign datum declarations refuse; wrapped lower-case AFTER/UNTIL notes retain both source lines. | No coordinate reconstruction or datum override; exact old limits and new boundary pairs remain due. |
+| Germany / reusable procedure grids | One unchanged Common grid implementation is proved for invented SID and STAR positions/constraints/refusals. | Matching a retained publication and wiring remain separate. No installed KIND or country stage is advanced. |
+| Other requested countries | See EAIP_PROCEDURE_REUSE.md for each candidate group and its next source-match operation. | Existing numeric family stages are unchanged. No source absence, EAD membership or layout match is invented. Bosnia's upstream AD 4 reader is preserved. |
