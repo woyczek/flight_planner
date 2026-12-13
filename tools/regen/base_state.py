@@ -44,6 +44,15 @@ MAX_ZONES = 60
 MAX_PACKAGES = 4      # les paquets complets d'UNE mise à jour (tools/aip/package_run.MAX_PACKAGES : le même nombre, dit une fois ici pour la vérification des arguments, sans importer le module)
 
 
+def _packages_ok(pk):
+    """`packages` of base/update: a list of at most MAX_PACKAGES `{ source, edition }` (the source identifier; the date of the edition that the plan announced), each source once, nothing else in an item."""
+    if not isinstance(pk, list) or len(pk) > MAX_PACKAGES:
+        return False
+    if any(not isinstance(x, dict) or set(x) != {'source', 'edition'} or not isinstance(x['source'], str) or not re.fullmatch(aero_cycles.SOURCE_ID, x['source']) or not isinstance(x['edition'], str) or not re.fullmatch(r'20\d{2}-\d{2}-\d{2}', x['edition']) for x in pk):
+        return False
+    return len({x['source'] for x in pk}) == len(pk)
+
+
 def _ns(verb):
     """Les noms d'un autre jeu du lanceur (base.py, base_sources.py) : chargés par load_verbs, pas importables par leur nom."""
     entry = regen_jobs.REGISTRY.get(verb)
@@ -469,15 +478,15 @@ def status(job, args, ctx):
 
 # ----------------------------------------------------------------------------------------------------------------------- base/update
 def check_update(a):
-    """Contrôle d'arguments (→ 400 si None) : { zones: [identifiants connus, 1 à 60], personal?: [sources], fetch?: booléen (vrai par défaut), packages?: [sources, au plus quatre] } et rien d'autre. `packages` : les sources dont la page a
-    montré le paquet complet à l'utilisateur (`base/package-plan`) : seules celles-là sont prises ; absent, rien n'est pris (SOG-0746 amendé, 11 déc. 2026)."""
+    """Contrôle d'arguments (→ 400 si None) : { zones: [identifiants connus, 1 à 60], personal?: [sources], fetch?: booléen (vrai par défaut), packages?: [{ source, edition }, au plus quatre] } et rien d'autre. `packages` : les sources
+    et l'édition que le plan (`base/package-plan`) a annoncées : seules celles-là sont prises, et seulement cette édition (l'éditeur en a publié une autre : `changed`) ; absent, rien n'est pris (SOG-0746 amendé, 11 déc. 2026)."""
     if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'fetch', 'packages'} or not isinstance(a.get('fetch', True), bool) or 'zones' not in a:
         return None
     pk = a.get('packages', [])
-    if not isinstance(pk, list) or len(pk) > MAX_PACKAGES or len(set(pk)) != len(pk) or any(not isinstance(p, str) or not re.fullmatch(aero_cycles.SOURCE_ID, p) for p in pk):
+    if not _packages_ok(pk):
         return None
     c = check_status({k: a[k] for k in ('zones', 'personal') if k in a})
-    return None if c is None else {**c, 'fetch': a.get('fetch', True), 'packages': sorted(pk)}
+    return None if c is None else {**c, 'fetch': a.get('fetch', True), 'packages': sorted(pk, key=lambda x: x['source'])}
 
 
 def update(job, args, ctx):
@@ -578,8 +587,8 @@ def explain(verb):
                     return {'reason': 'bad-source', 'source': str(p)[:20], 'message': f'source not admitted: {str(p)[:20]}'}
         if verb == 'update' and not isinstance(a.get('fetch', True), bool):
             return {'reason': 'bad-field', 'field': 'fetch', 'message': 'fetch: true or false'}
-        if verb == 'update' and 'packages' in a and (not isinstance(a['packages'], list) or len(a['packages']) > MAX_PACKAGES or len(set(map(str, a['packages']))) != len(a['packages']) or any(not isinstance(p, str) or not re.fullmatch(aero_cycles.SOURCE_ID, p) for p in a['packages'])):
-            return {'reason': 'bad-field', 'field': 'packages', 'message': f'packages: at most {MAX_PACKAGES} source identifiers, each once'}
+        if verb == 'update' and 'packages' in a and not _packages_ok(a['packages']):
+            return {'reason': 'bad-field', 'field': 'packages', 'message': f'packages: at most {MAX_PACKAGES} of {{ source, edition }}, each source once'}
         if verb in ('purge', 'pickup') and not isinstance(a.get('dry', True), bool):
             return {'reason': 'bad-field', 'field': 'dry', 'message': 'dry: true or false'}
         if verb == 'purge' and (not isinstance(a.get('what', ['sources']), list) or any(w not in ('sources', 'caches') for w in a.get('what', []))):

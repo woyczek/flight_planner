@@ -155,11 +155,13 @@ class Stream:
             self.step(self.pos, self.total)
 
 
-def take(profile, op, data, today=None, cancelled=None, step=None, merge_pending=None, clock=time.monotonic):
+def take(profile, op, data, today=None, cancelled=None, step=None, merge_pending=None, clock=time.monotonic, edition=None):
     """`(answer of the writer, found)` of the capture of the package of the edition IN FORCE: the controls of `find` again (the edition, the size, the room, nothing taken if it is installed), then the blocks, one request at a time, handed to the ordinary writer as a deposit (`receive`). SiteError stops it (nothing is installed, the partial file is removed by the writer); the answer of the writer is `(status, body)` as for a deposit."""
     import base_upload as U
     found = find(profile, op, data, today)
     cur = found['current']
+    if edition is not None and cur['edition'] != edition:      # the take is the edition that the plan announced (its weight, its room): the publisher published another one in between
+        raise SiteError('changed', 'the publisher has published another edition since the plan: nothing is taken')
     if cur['installed']:
         raise SiteError('changed', 'the edition in force is already installed: nothing to take')
     if cur['size'] is None:

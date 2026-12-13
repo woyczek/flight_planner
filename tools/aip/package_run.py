@@ -20,17 +20,19 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from aip import package_fetch, sites, sources  # noqa: E402
 from aip.site_fetch import SiteError  # noqa: E402
 
-MAX_PACKAGES = 4      # the packages of ONE update: above, the others wait for the next one (a request that names more is refused by the caller)
+MAX_PACKAGES = 4      # the packages TAKEN by ONE update: above, the others wait for the next one (a request that names more is refused by the caller)
+MAX_FINDS = 8      # the sources LOOKED AT by one plan (two requests each at most): the cap of the requests of a plan, whatever the number of sources
 
 
-def candidates(zones):
-    """The profiles of the zones asked that take their complete package from a site: `[profile]`, by source identifier, at most MAX_PACKAGES."""
+def candidates(zones, only=None):
+    """The profiles of the zones asked that take their complete package from a site: `[profile]`, by source identifier, filtered FIRST (the zones, then `only` when given, the sources that the page showed), cut AFTER (at MAX_FINDS: the number of
+    sources that a plan looks at; `run` is given at most MAX_PACKAGES by the check of its arguments)."""
     out = []
     for sid, p in sorted(sources.load().items()):
         site = sites.package_of(p.get('host'))
-        if p['zone'] in zones and site is not None and site.get('source') == sid and {'fetch', 'deposit-package'} <= set(p['intake']):
+        if p['zone'] in zones and (only is None or sid in only) and site is not None and site.get('source') == sid and {'fetch', 'deposit-package'} <= set(p['intake']):
             out.append(p)
-    return out[:MAX_PACKAGES]
+    return out[:MAX_FINDS]
 
 
 def _state(found):
@@ -48,11 +50,13 @@ def _state(found):
 
 
 def plan(data, zones, opener, today=None, cancelled=None):
-    """What an update would take, WITHOUT taking anything: `{ sources: [{ source, zone, host, state, edition, name, size, requests }], requests, bytes, over }`. `state` is one of the states of `_state`, or `unavailable` (with `reason`, a reason of
-    `package_fetch.SiteError`) when the site could not be read: the others go on. `requests` is the TRUE number made here (the page and the one `Range` of each source); `bytes` the weight of what would be taken."""
-    out, requests, total = [], 0, 0
+    """What an update would take, WITHOUT taking anything: `{ sources: [{ source, zone, host, state, edition, name, size, free, max, requests }], requests, bytes }`. `state` is one of the states of `_state`, or `unavailable` (with `reason`, a reason of
+    `package_fetch.SiteError`) when the site could not be read: the others go on. `requests` is the TRUE number made here (the page and the one `Range` of each source); `bytes` the weight of what would be taken. `free` (the room of the disk) and `max`
+    (the ceiling of the row) are there so that a package that is not taken can say why with the figures. The sources are looked at in the order of their identifiers and the plan stops when MAX_PACKAGES are to be taken: the others, and those
+    that were installed meanwhile, come at the next update (an installed source costs one request and takes no place among the four)."""
+    out, requests, total, taking = [], 0, 0, 0
     for p in candidates(set(zones)):
-        if cancelled is not None and cancelled():
+        if cancelled is not None and cancelled() or taking >= MAX_PACKAGES:
             break
         row = {'source': p['id'], 'zone': p['zone'], 'host': p['host']}
         try:
@@ -63,16 +67,17 @@ def plan(data, zones, opener, today=None, cancelled=None):
         cur, state = found['current'], _state(found)
         requests += found['requests']
         total += cur['size'] if state == 'to-take' else 0
-        out.append({**row, 'state': state, 'edition': cur['edition'], 'name': cur['name'], 'size': cur['size'], 'requests': found['requests']})
+        taking += state == 'to-take'
+        out.append({**row, 'state': state, 'edition': cur['edition'], 'name': cur['name'], 'size': cur['size'], 'free': found.get('free'), 'max': found.get('max'), 'requests': found['requests']})
     return {'sources': out, 'requests': requests, 'bytes': total}
 
 
 def run(data, zones, wanted, opener, today=None, say=None, cancelled=None, step=None, merge_pending=None):
-    """The second step, inside the update: the packages of `wanted` (the sources that the page showed to the user, among the candidates of `zones`), one after the other.
-    `{ results: [{ source, zone, state, ... }], requests, stopped }` — `state`: `taken` (the answer of the writer under `answer`), `failed` (`reason`, `message`), `unchanged` (already installed), `not-attempted`
-    (after a cancellation or an interrupted merge). Never raises for a package: the error of one is its own row."""
+    """The second step, inside the update: the packages of `wanted` (`{ source: edition }`: the sources AND the edition that the plan announced, among the candidates of `zones`), one after the other, at most MAX_PACKAGES.
+    `{ results: [{ source, zone, state, ... }], stopped }` — `state`: `taken` (the answer of the writer under `answer`), `failed` (`reason`, `message`; `changed` when the publisher has published another edition than the announced one: nothing is
+    taken, the package comes at the next update), `unchanged` (already installed), `not-attempted` (after a cancellation or an interrupted merge). Never raises for a package: the error of one is its own row."""
     say = say or (lambda *_: None)
-    todo = [p for p in candidates(set(zones)) if p['id'] in set(wanted)]
+    todo = candidates(set(zones), only=set(wanted))[:MAX_PACKAGES]      # filter first, cut after
     results, stopped = [], None
     for p in todo:
         row = {'source': p['id'], 'zone': p['zone']}
@@ -85,7 +90,7 @@ def run(data, zones, wanted, opener, today=None, say=None, cancelled=None, step=
             continue
         say(f'paquet complet de {p["id"]} : prise')
         try:
-            code, answer, found = package_fetch.take(p, opener, data, today, cancelled=cancelled, step=step, merge_pending=merge_pending)
+            code, answer, found = package_fetch.take(p, opener, data, today, cancelled=cancelled, step=step, merge_pending=merge_pending, edition=wanted[p['id']])
         except SiteError as e:
             if e.reason == 'cancelled':
                 stopped = 'cancelled'

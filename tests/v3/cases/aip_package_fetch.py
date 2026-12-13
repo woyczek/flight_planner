@@ -390,6 +390,7 @@ def k1694(c):
     row = out['sources'][0]
     c.eq((len(out['sources']), row['source'], row['zone'], row['host'], row['state'], row['edition'], row['name'], row['size'] == len(site.body), row['requests'], out['requests'], out['bytes'] == len(site.body), [x[0] for x in site.calls]),
          (1, 'lvnl', 'nl', 'www.lvnl.nl', 'to-take', '2026-11-26', CURRENT, True, 2, 2, True, ['page', 'range']), 'one row for the Netherlands: the edition, the weight, two requests, said so; the total says the same', what='to-take')
+    c.eq((row['free'], row['max']), (10 ** 11, 1024 ** 3), 'the row says the free room and the ceiling, so that a package that is not taken can say why with the figures', what='figures')
     c.eq(plan(['be', 'fr'], Site())['sources'], [], 'a zone whose sources take no package from a site costs nothing and says nothing', what='no source')
     nothing = Site()
     plan(['be'], nothing)
@@ -420,7 +421,7 @@ def k1695(c):
 
     def run(data, wanted, nl, zones=('nl',), cancelled=None, merge=None, ee=None):
         with patch.object(P.shutil, 'disk_usage', return_value=usage), patch.object(P, 'BLOCK', 700):
-            return R.run(data, set(zones), wanted, _Fanout(nl, ee), TODAY, cancelled=cancelled, merge_pending=merge)
+            return R.run(data, set(zones), wanted if isinstance(wanted, dict) else {w: '2026-11-26' for w in wanted}, _Fanout(nl, ee), TODAY, cancelled=cancelled, merge_pending=merge)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         idle = Site()
         c.eq((run(td, [], idle), idle.calls, _tree(td)), ({'results': [], 'stopped': None}, [], []), 'an empty `wanted` takes nothing and asks nothing: an update that was not shown the plan takes no package', what='empty')
@@ -433,6 +434,8 @@ def k1695(c):
         again = Site()
         c.eq(run(td, ['lvnl'], again)['results'], [{'source': 'lvnl', 'zone': 'nl', 'state': 'unchanged'}], 'the same edition again: unchanged, nothing taken twice', what='unchanged')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        moved = Site()
+        c.eq(([(x['state'], x.get('reason')) for x in run(td, {'lvnl': '2026-10-29'}, moved)['results']], [x[0] for x in moved.calls], _tree(td)), ([('failed', 'changed')], ['page', 'range'], []), 'the publisher has published another edition than the one the plan announced: nothing is taken (only the two requests of the controls), the reason is `changed`', what='changed edition')
         down = run(td, ['lvnl'], Site(fail={3: 403}))['results'][0]
         c.eq((down['state'], down['reason'], 'answer' in down, _tree(td)), ('failed', 'refused', False, []), 'a refusal of the publisher is a failed row with its reason, never worked around, and nothing is installed', what='refused')
         with patch.dict(P.sites.PACKAGES['www.lvnl.nl'], {'max_bytes': 100}):
@@ -450,9 +453,32 @@ def k1695(c):
         waiting = Site()
         held = run(td, ['lvnl'], waiting, merge=lambda: 'waiting')
         c.eq((held['stopped'], held['results'], waiting.calls), ('merge-pending', [{'source': 'lvnl', 'zone': 'nl', 'state': 'not-attempted'}], []), 'while a merge waits nothing is asked of the publisher', what='merge')
+    # five invented package sources: the filter comes BEFORE the cut, and a plan stops when four are to be taken (the fifth, and the sources installed meanwhile, come at the next update)
+    ids = ['pk%d' % i for i in range(1, 6)]
+    profs = {i: {'id': i, 'zone': 'nl', 'host': i + '.example.org', 'intake': ['fetch', 'deposit-package']} for i in ids}
+    state = {}
+
+    def fake_find(profile, opener, data, today=None):
+        st = state.get(profile['id'], 'to-take')
+        cur = {'edition': '2026-11-26', 'name': 'x.zip', 'size': 1000, 'installed': st == 'installed', 'over': False, 'ok': True}
+        return {'current': cur, 'space': True, 'requests': 1 if st == 'installed' else 2, 'free': 10 ** 10, 'max': 1024 ** 3}
+    taken = []
+
+    def fake_take(profile, opener, data, today=None, edition=None, **kw):
+        taken.append((profile['id'], edition))
+        return 200, {'ok': True}, {'current': {'edition': edition}}
+    with patch.object(R.sources, 'load', return_value=profs), patch.object(R.sites, 'package_of', side_effect=lambda h: {'source': h.split('.')[0]}), patch.object(P, 'find', side_effect=fake_find), patch.object(P, 'take', side_effect=fake_take):
+        c.eq(([p['id'] for p in R.candidates({'nl'}, only={'pk5'})], [p['id'] for p in R.candidates({'nl'})]), (['pk5'], ids), 'the filter comes BEFORE the cut: the fifth source asked for is a candidate (the cut came first and it was never taken)', what='filter first')
+        first = R.plan('d', {'nl'}, None)
+        c.eq(([x['source'] for x in first['sources']], first['requests']), (ids[:4], 8), 'a plan stops when four packages are to be taken: the fifth is not looked at', what='plan cap')
+        state['pk1'] = 'installed'
+        second = R.plan('d', {'nl'}, None)
+        c.eq(([(x['source'], x['state']) for x in second['sources']], second['requests']), ([('pk1', 'installed')] + [(i, 'to-take') for i in ids[1:]], 9), 'the source installed meanwhile costs one request and takes no place among the four: the fifth comes at this update', what='next update')
+        done = R.run('d', {'nl'}, {i: '2026-11-26' for i in ids[1:]}, None, TODAY)
+        c.eq((sorted(taken), [x['state'] for x in done['results']]), ([(i, '2026-11-26') for i in ids[1:]], ['taken'] * 4), 'the run takes the sources it is given, with the edition that the plan announced', what='run edition')
 
 
-@case('K1696', 'SOG-0746 lot E, amended (11 Dec 2026), the WIRING of the package in « Mettre à jour »: `base/update` takes `packages` (at most four sources, each once, identifiers only) and `base/package-plan { zones }` (a writer job like `find`, nothing else); the sub-phase takes ONLY the sources of `packages`, an update without `packages` (or without `fetch`) asks nothing of any publisher, the ceilings agree (the module and the verb), the reason of a refusal of the arguments is said',
+@case('K1696', 'SOG-0746 lot E, amended (11 Dec 2026), the WIRING of the package in « Mettre à jour »: `base/update` takes `packages` (at most four { source, edition }, each source once) and `base/package-plan { zones }` (a writer job like `find`, nothing else); the sub-phase takes ONLY the sources of `packages`, an update without `packages` (or without `fetch`) asks nothing of any publisher, the ceilings agree (the module and the verb), the reason of a refusal of the arguments is said',
       'K', static=True, tags=('airways-readers',),
       rule='SOG-0746 amended (the user, 11 Dec 2026; the ergonomist: the announce then the gesture) — made-up site; the answers of base/update are read from a made-up job')
 def k1696(c):
@@ -468,11 +494,14 @@ def k1696(c):
     c.ok(key not in regen_jobs.READ_ONLY and key not in regen_jobs.PARALLEL, '', 'a writer job like `find`: the plan speaks to the publisher, it never goes beside another job')
     c.eq(([V.check_plan({'zones': z}) for z in (['nl'], ['ee', 'nl', 'nl'])], [V.check_plan(x) for x in (None, {}, {'zones': []}, {'zones': ['nl'], 'url': 'x'}, {'zones': ['../x']}, {'zones': [3]}, {'zones': 'nl'}, {'zones': ['nl'] * 61}, {'zones': ['NL']})]),
          ([{'zones': ['nl']}, {'zones': ['ee', 'nl']}], [None] * 9), 'the plan takes { zones } and nothing else: no address, no source, no path', what='plan args')
+    good = {'source': 'lvnl', 'action': 'take', 'edition': '2026-11-26'}
+    c.eq(([V.check(good), V.check({**good, 'action': 'find'}), V.check({**good, 'edition': 'x'}), V.check({**good, 'edition': 3}), V.check({**good, 'url': 'x'})], V.check({'source': 'lvnl', 'action': 'take'})),
+         ([good, None, None, None, None], {'source': 'lvnl', 'action': 'take'}), '`base/package` takes the `edition` of the plan for `take` only, a date and nothing else; without it the gesture of the card is as it was', what='package edition')
     ok = {'zones': ['nl']}
-    c.eq((S.check_update({**ok, 'packages': ['lvnl']}), S.check_update(ok)['packages'], [S.check_update({**ok, 'packages': p}) for p in ('lvnl', ['a'] * 2, ['lvnl', 3], ['x' * 40], ['../x'], ['a', 'b', 'c', 'd', 'e'])]),
-         ({'zones': ['nl'], 'personal': [], 'fetch': True, 'packages': ['lvnl']}, [], [None] * 6), '`packages`: a list of at most four source identifiers, each once; absent, it is empty', what='update args')
+    c.eq((S.check_update({**ok, 'packages': [{'source': 'lvnl', 'edition': '2026-11-26'}]}), S.check_update(ok)['packages'], [S.check_update({**ok, 'packages': p}) for p in ('lvnl', ['lvnl'], [{'source': 'lvnl'}], [{'source': 'lvnl', 'edition': 'x'}], [{'source': 'lvnl', 'edition': '2026-11-26', 'url': 'x'}], [{'source': '../x', 'edition': '2026-11-26'}], [{'source': 'lvnl', 'edition': '2026-11-26'}] * 2, [{'source': 'a%d' % i, 'edition': '2026-11-26'} for i in range(5)])]),
+         ({'zones': ['nl'], 'personal': [], 'fetch': True, 'packages': [{'source': 'lvnl', 'edition': '2026-11-26'}]}, [], [None] * 8), '`packages`: a list of at most four { source, edition } (the edition that the plan announced), each source once; absent, it is empty', what='update args')
     c.eq(R.MAX_PACKAGES, S.MAX_PACKAGES, 'the ceiling of the packages of an update is the same in the module and in the check of the arguments', what='ceiling')
-    c.eq((S.explain('update')({**ok, 'packages': 'lvnl'})['field'], S.explain('update')({**ok, 'packages': ['a'] * 5})['reason']), ('packages', 'bad-field'), 'the refusal of the arguments says which field, in its code', what='explain')
+    c.eq((S.explain('update')({**ok, 'packages': 'lvnl'})['field'], S.explain('update')({**ok, 'packages': [{'source': 'a%d' % i, 'edition': '2026-11-26'} for i in range(5)]})['reason']), ('packages', 'bad-field'), 'the refusal of the arguments says which field, in its code', what='explain')
 
     class Job:
         def __init__(self, cancelled=False):
@@ -497,11 +526,11 @@ def k1696(c):
         c.eq((none, site.calls), ({'results': [], 'stopped': None}, []), 'without `packages` the sub-phase asks nothing of any publisher', what='none')
         plan = V.plan_run(Job(), {'zones': ['nl']}, ctx)
         c.eq((plan['ok'], plan['requests'], [x['state'] for x in plan['sources']], _tree(td)), (True, 2, ['to-take'], []), 'the plan verb says what would be taken and writes nothing', what='plan')
-        done = V.phase(Job(), {'zones': ['nl'], 'packages': ['lvnl']}, ctx)
+        done = V.phase(Job(), {'zones': ['nl'], 'packages': [{'source': 'lvnl', 'edition': '2026-11-26'}]}, ctx)
         c.eq((done['stopped'], [(x['source'], x['state']) for x in done['results']]), (None, [('lvnl', 'taken')]), 'the sub-phase takes the source of `packages`', what='phase')
         with patch('regen_jobs.merge_pending', return_value='waiting'):
             site2 = Site()
-            held = V.phase(Job(), {'zones': ['nl'], 'packages': ['lvnl']}, {**ctx, 'package_opener': Opener(site2)})
+            held = V.phase(Job(), {'zones': ['nl'], 'packages': [{'source': 'lvnl', 'edition': '2026-11-26'}]}, {**ctx, 'package_opener': Opener(site2)})
         c.eq((held, site2.calls), ({'results': [], 'stopped': 'merge-pending'}, []), 'an interrupted merge: nothing is asked', what='merge')
     # the whole update, with the fetch and the build of the launcher replaced by nothing (never a request, never a browser): the package comes after the fetch and before the status, only with `packages`
     import types
@@ -513,7 +542,7 @@ def k1696(c):
         without = S.update(Job(), S.check_update({'zones': ['nl']}), ctx)
         c.eq(('package' in without, site.calls), (False, []), 'an update without `packages` takes nothing and asks nothing of any publisher', what='update without')
         job = Job()
-        res = S.update(job, S.check_update({'zones': ['nl'], 'packages': ['lvnl']}), ctx)
+        res = S.update(job, S.check_update({'zones': ['nl'], 'packages': [{'source': 'lvnl', 'edition': '2026-11-26'}]}), ctx)
         c.eq(([(x['source'], x['state']) for x in res['package']['results']], job.data.get('phase'), [x[0] for x in site.calls][:2]), ([('lvnl', 'taken')], 'done', ['page', 'range']), 'the update takes the package that the page showed, between the fetch and the status', what='update with')
-        off = S.update(Job(), S.check_update({'zones': ['nl'], 'packages': ['lvnl'], 'fetch': False}), {**ctx, 'package_opener': Opener(Site())})
+        off = S.update(Job(), S.check_update({'zones': ['nl'], 'packages': [{'source': 'lvnl', 'edition': '2026-11-26'}], 'fetch': False}), {**ctx, 'package_opener': Opener(Site())})
         c.eq('package' in off, False, 'without the fetch phase there is no package either: the same rule as the EAD', what='fetch off')
