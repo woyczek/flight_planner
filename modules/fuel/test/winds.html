@@ -58,7 +58,9 @@
   check('500 hPa → ft (ISA ≈ 18 289)', r(W.paFt(500) / 10) * 10, 18290);
   check('FL100 → hPa (≈ 696.8)', r(W.hPaOf(10000) * 10) / 10, 696.8);
   check('round trip FL250', r(W.paFt(W.hPaOf(25000))), 25000);
-  check('ISA at FL100 (°C)', r(W.isaC(10000) * 100) / 100, -4.81);
+  // SOG-0928 : l'atmosphère type est celle du cadre (isaAt), la courbe dessinée est isaCurve ; isaC, sa copie sans tropopause, est retirée
+  check('ISA at FL100 (°C)', r(W.isaCurve(10000).at(-1)[0] * 100) / 100, -4.81);
+  check('ISA at FL400, above the tropopause (°C)', r(W.isaCurve(40000).at(-1)[0] * 100) / 100, -56.5);
   // un profil : 1000 hPa 10 °C 270/10, 850 hPa 4 °C 280/30, 700 hPa -4 °C 300/50
   const prof = {
     levels: [{
@@ -86,7 +88,7 @@
     dirDeg: 280,
     kt: 30,
     tC: 4,
-    isaDev: r(4 - W.isaC(W.paFt(850)))
+    isaDev: -2 // 4 °C at 850 hPa (4 781 ft, ISA 5.5 °C): ISA −1.5, rounded
   });
   const mid = W.atLevel(prof, 7000);
   check('FL070 between 850 and 700: direction between', mid.dirDeg > 280 && mid.dirDeg < 300, true);
