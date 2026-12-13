@@ -70,7 +70,7 @@
       "description": "The host the launcher fetches from, ONLY when intake holds fetch. The hosts of all the profiles are the CLOSED list `aip.sources.HOSTS` (host -> publisher), DERIVED from the profiles (a host is the same publisher's in every profile that names it); a host has at least one dot and is never only digits and dots (no `localhost`, no `127.0.0.1`, no `169.254.169.254`); a host that is added or changed is a decision written in frame/aerodb/DECISIONS.md and read by Sécurisation, as the diff of a profile.",
       "type": "string",
       "maxLength": 122,
-      "pattern": "^(?![0-9.]+$)(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"
+      "pattern": "^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"
     },
     "hosts": {
       "description": "The other hosts of the SAME publisher that a reader of this profile may follow a link to (the page of the editions of Avians links its editions on a second host; a package is served from a file host). Never fetched from first, never a host of another publisher; with `host` only.",
@@ -78,7 +78,7 @@
       "minItems": 1,
       "maxItems": 4,
       "uniqueItems": true,
-      "items": { "type": "string", "maxLength": 122, "pattern": "^(?![0-9.]+$)(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$" }
+      "items": { "type": "string", "maxLength": 122, "pattern": "^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$" }
     },
     "file": {
       "description": "The template of the name of the dated file the build reads; the dates are NAMED: {effective} (the day the data takes effect), {amendment} (the date of the amendment), {deposit} (the day it was dropped), {until} (the day it stops being valid); a date has the form AAAAMMJJ, or AAAA-MM-JJ when it is written `{effective:iso}`. The expression that recognises a name and the meaning of its dates are derived from it.",

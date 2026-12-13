@@ -21,7 +21,7 @@ from aip import package_fetch, sites, sources  # noqa: E402
 from aip.site_fetch import SiteError  # noqa: E402
 
 MAX_PACKAGES = 4      # the packages TAKEN by ONE update: above, the others wait for the next one (a request that names more is refused by the caller)
-MAX_FINDS = 8      # the sources LOOKED AT by one plan (two requests each at most): the cap of the requests of a plan, whatever the number of sources
+MAX_FINDS = 8      # the sources LOOKED AT by one plan (two requests each at most, so 16 requests at most): the cap of the requests of a plan, whatever the number of sources
 
 
 def candidates(zones, only=None):

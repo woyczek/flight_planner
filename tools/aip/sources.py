@@ -45,7 +45,7 @@ def _read(folder, closed=True):
             problems.append(f'name:{sid}')
         elif not readers.known(p['reader']):
             problems.append(f'reader:{sid}')
-        elif not _hosts_agree(p, owners) or closed and _outside(p):      # a host belongs to ONE publisher (the profiles that name it say the same); a folder other than the one of the repository can only fetch from a host that the profiles of the repository gave (the closed list)
+        elif _local(p) or not _hosts_agree(p, owners) or closed and _outside(p):      # a host belongs to ONE publisher (the profiles that name it say the same); a folder other than the one of the repository can only fetch from a host that the profiles of the repository gave (the closed list)
             problems.append(f'host:{sid}')
         else:
             try:
@@ -75,6 +75,14 @@ def _hosts_agree(profile, owners):
         if h and owners.setdefault(h, profile['publisher']) != profile['publisher']:
             return False
     return True
+
+
+LOCAL_SUFFIXES = ('.localhost', '.local', '.internal', '.localdomain')   # names that only resolve inside a machine or a network: never a publisher's site, whatever the profile says
+
+
+def _local(profile):
+    """Does a profile name (`host`, then each of `hosts`) a host of a local suffix? Refused in every folder, the repository's own included: `_derive` and so the closed list never hold such a name."""
+    return any(h.endswith(LOCAL_SUFFIXES) for h in [profile.get('host'), *profile.get('hosts', [])] if h)
 
 
 def _outside(profile):

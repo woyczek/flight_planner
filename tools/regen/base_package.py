@@ -22,7 +22,7 @@ def check(a):
     """{ source, action } et, pour `take` seulement, `edition` (la date de l'édition que le plan a annoncée : la prise refuse, `changed`, si l'éditeur en a publié une autre) ; rien d'autre (→ 400 si None)."""
     if not isinstance(a, dict) or not {'source', 'action'} <= set(a) <= {'source', 'action', 'edition'} or a['action'] not in ACTIONS or not isinstance(a['source'], str) or not re.fullmatch(SOURCE_ID, a['source']):
         return None
-    if 'edition' in a and (a['action'] != 'take' or not isinstance(a['edition'], str) or not re.fullmatch(r'20\d{2}-\d{2}-\d{2}', a['edition'])):
+    if 'edition' in a and (a['action'] != 'take' or not isinstance(a['edition'], str) or not re.fullmatch(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}', a['edition'])):
         return None
     return {'source': a['source'], 'action': a['action'], **({'edition': a['edition']} if 'edition' in a else {})}
 
@@ -86,12 +86,12 @@ def plan_run(job, args, ctx):
 def phase(job, args, ctx):
     """La sous-phase « paquet complet » de « Mettre à jour » : ne prend QUE les sources de `args['packages']` (celles que la page a montrées à l'utilisateur) ; une mise à jour sans `packages` ne prend rien ; ne lève jamais."""
     from aip import package_run
-    wanted = {x['source']: x['edition'] for x in args.get('packages') or []}
-    if not wanted:
-        return {'results': [], 'stopped': None}
-    if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
-        return {'results': [], 'stopped': 'merge-pending'}
     try:
+        wanted = {x['source']: x['edition'] for x in args.get('packages') or []}
+        if not wanted:
+            return {'results': [], 'stopped': None}
+        if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
+            return {'results': [], 'stopped': 'merge-pending'}
         return package_run.run(ctx['data'], set(args['zones']), wanted, _opener(ctx), ctx.get('today'), say=job.log, cancelled=job.cancelled,
                                step=lambda done, total: job.step('prise du paquet', done, total, 'octets'), merge_pending=lambda: regen_jobs.merge_pending(ctx))
     except Exception as e:

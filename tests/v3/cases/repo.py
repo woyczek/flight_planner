@@ -6594,10 +6594,18 @@ def i104(c):
         put('xxfet', publisher='LVNL', host='www.lvnl.nl', hosts=['www.airnav.ie'])
         c.eq(sources.problems(str(folder)), ['host:xxfet'], 'a `hosts` that the list gives to ANOTHER publisher is refused', what='closed hosts other publisher')
         # the schema: a host has a dot and is never only digits and dots (no localhost, no address)
-        for bad in ('localhost', '127.0.0.1', '169.254.169.254', '10.0.0.5', 'a..b', 'a.b-', '-a.b'):
+        for bad in ('localhost', '127.0.0.1', '169.254.169.254', '10.0.0.5', 'a..b', 'a.b-', '-a.b', '0x7f.0.0.1', '0x7f.1', 'a.1'):   # the last label holds a letter: no address in hexadecimal or short form (13 Dec 2026, Sécurisation)
             put('xxfet', publisher='LVNL', host=bad, hosts=None)
             put('xxfeu', publisher='LVNL', host='www.lvnl.nl', hosts=[bad])
             c.eq(sources.problems(str(folder)), ['schema:xxfet', 'schema:xxfeu'], f'the host {bad!r} is refused by the schema, as `host` and as an element of `hosts`', what='host ' + bad)
+            (folder / 'xxfeu.json').unlink()
+        # a name that only resolves inside a machine or a network is never a publisher's site: `.localhost`, `.local`, `.internal`, `.localdomain`, as `host` and as an element of `hosts`, in the repository's own folder (open) as in another (closed); the derived list never holds it
+        for suffix in ('.localhost', '.local', '.internal', '.localdomain'):
+            bad = 'printer' + suffix
+            put('xxfet', publisher='LVNL', host=bad, hosts=None)
+            put('xxfeu', publisher='LVNL', host='www.lvnl.nl', hosts=[bad])
+            c.eq(sources.problems(str(folder)), ['host:xxfet', 'host:xxfeu'], f'the host {bad!r} is refused as `host` and as an element of `hosts`', what='local ' + suffix)
+            c.eq(bad in sources._derive(str(folder)), False, f'`_derive` never holds {bad!r}', what='derive ' + suffix)
             (folder / 'xxfeu.json').unlink()
         import inspect
         c.eq((list(inspect.signature(sources.hosts_of).parameters), sources.hosts_of() == dict(sources.HOSTS)), ([], True), '`hosts_of()` takes no folder: it reads the profiles of the repository and nothing else', what='no folder')

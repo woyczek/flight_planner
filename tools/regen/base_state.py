@@ -48,7 +48,7 @@ def _packages_ok(pk):
     """`packages` of base/update: a list of at most MAX_PACKAGES `{ source, edition }` (the source identifier; the date of the edition that the plan announced), each source once, nothing else in an item."""
     if not isinstance(pk, list) or len(pk) > MAX_PACKAGES:
         return False
-    if any(not isinstance(x, dict) or set(x) != {'source', 'edition'} or not isinstance(x['source'], str) or not re.fullmatch(aero_cycles.SOURCE_ID, x['source']) or not isinstance(x['edition'], str) or not re.fullmatch(r'20\d{2}-\d{2}-\d{2}', x['edition']) for x in pk):
+    if any(not isinstance(x, dict) or set(x) != {'source', 'edition'} or not isinstance(x['source'], str) or not re.fullmatch(aero_cycles.SOURCE_ID, x['source']) or not isinstance(x['edition'], str) or not re.fullmatch(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}', x['edition']) for x in pk):
         return False
     return len({x['source'] for x in pk}) == len(pk)
 
