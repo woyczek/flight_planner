@@ -64,6 +64,14 @@ def _possible(text):
     return None
 
 
+def _wrapped_condition(rows,index):
+    if rows[index]['text'] not in ('AFTER','UNTIL') or index+1>=len(rows):return False
+    operand=rows[index+1]['text']
+    # Retain a wrapped prose operand only; no time interpretation or coordinate
+    # repair. A bare lead, point, damaged position or uppercase label stays unread.
+    return bool(re.match(r'^[a-z][a-z -]{1,39}(?: |$)',operand,re.A)) and not (_COORD_TEXT.search(operand) or _COORD_FRAGMENT.search(operand) or _HEMISPHERE_DEGREE.search(operand))
+
+
 def _declaration(text):
     match=_DATUM.fullmatch(text);coordinate=_COORD_DECL.fullmatch(text)
     if not match and not coordinate:return None
@@ -181,7 +189,7 @@ def read(texts,profile):
             coordinate_lines=len(source);notes=[pair[3]] if pair[3] else [];note_size=len(pair[3] or '')
             if note_size>MAX_NOTE_CHARS:fail('too-many-objects','designator note bound')
             while i<len(page) and not _start(page[i]['text'],page[i+1:i+2]):
-                if _possible(page[i]['text']):break
+                if _possible(page[i]['text']) and not _wrapped_condition(page,i):break
                 note_size+=len(page[i]['text'])+bool(notes);notes.append(page[i]['text']);source.append(page[i]);i+=1
                 if note_size>MAX_NOTE_CHARS:fail('too-many-objects','designator note bound')
             stats['rows']+=1;stats['wrapped_coordinates']+=coordinate_lines>1;stats['foreign_marked']+=bool(marker);stats['note_lines']+=len(notes)

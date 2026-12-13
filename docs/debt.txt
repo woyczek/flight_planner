@@ -203,3 +203,5 @@ documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les deux br
 documentation | frame/aerodb/SPEC.md | changed | Signaler les lignes de plans incomplets et les refus des rangees orphelines. | EAIP-20261213
 
 documentation | frame/aerodb/SPEC.md | changed | Documenter les coordonnees symboliques non lues et les declarations de datum contradictoires. | EAIP-20261213
+
+documentation | frame/aerodb/SPEC.md | changed | Expliquer les notes AFTER et UNTIL repliees et la distinction avec un point non lu. | EAIP-20261213

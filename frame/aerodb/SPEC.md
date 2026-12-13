@@ -2440,3 +2440,8 @@ Printable ASCII pages use a linear ASCII-control precheck equivalent to the Unic
 ### Symbolic hemisphere-first point barriers and datum separators
 
 A leading hemisphere with explicitly printed degree/minute/second symbols is a coordinate fragment even when the point name is damaged or punctuated. Apart from explicit note quotations, it refuses rather than becoming prior-point usage. This is only an accounting barrier, not a new coordinate converter. Datum label separators include semicolon as well as colon/comma/equals/dashes; a bare separator heading validates the following nonstructural line by the same rule. A foreign or unknown printed datum refuses independently of a profile default; WGS84 is the explicit positive pair. Existing output fields, rows, counters, bounds and point values are unchanged.
+
+
+### Wrapped compact-point condition notes
+
+A standalone AFTER/UNTIL immediately following a read point may retain a following lower-case prose operand as the same point's note. Both original page/line records remain, and the same joined 16000-character note budget charges their separator. This establishes no availability or time meaning. A bare lead, uppercase point-like operand or coordinate fragment remains unread/refused under the existing rules; no following coordinate is borrowed. Single-line condition notes keep their behavior.
