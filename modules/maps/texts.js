@@ -58,6 +58,62 @@ export const TX = {
   summary: ['{dep} → {arr}', '{dep} → {arr}', '{dep} → {arr}', '{dep} → {arr}'],
   altn: ['dégagement {a}', 'alternate {a}', 'Ausweich {a}', 'alternativa {a}'],
   dist: ['{d} NM', '{d} NM', '{d} NM', '{d} NM'],
+  // SOG-0928 : le plan de navigation sous le profil (nav_view.js) ; maquette 6 validée par l'utilisateur le 13 déc. 2026
+  navTitle: ['Plan de navigation', 'Navigation log', 'Navigationsplan', 'Plan de navegación'],
+  navTo: ['Vers', 'To', 'Nach', 'Hacia'],
+  navCapMag: ['Cap mag.', 'Mag. hdg', 'MH', 'Rumbo mag.'],
+  navCapTrue: ['Cap vrai', 'True hdg', 'RH', 'Rumbo verd.'],
+  navVi: ['Vi', 'IAS', 'IAS', 'VI'],
+  navTime: ['Temps', 'Time', 'Zeit', 'Tiempo'],
+  navTotal: ['Total', 'Total', 'Gesamt', 'Total'],
+  navRv: ['Rv', 'TT', 'rwK', 'Rv'],
+  navRm: ['Rm', 'MT', 'mwK', 'Rm'],
+  navVv: ['Vv', 'TAS', 'TAS', 'Vv'],
+  navVs: ['Vs', 'GS', 'GS', 'Vs'],
+  navCum: ['cumul', 'total', 'kumuliert', 'acumulado'],
+  navFact: ['Cap corrigé du vent prévu à l’heure de passage. Vi calculée de la vitesse vraie du plan de vol.',
+    'Heading corrected for the wind forecast at the time of passage. IAS computed from the flight plan’s true airspeed.',
+    'Steuerkurs mit dem für die Überflugzeit vorhergesagten Wind korrigiert. IAS aus der wahren Eigengeschwindigkeit des Flugplans berechnet.',
+    'Rumbo corregido del viento previsto a la hora de paso. VI calculada a partir de la velocidad verdadera del plan de vuelo.'
+  ],
+  navViFact: ['Vi calculée de la vitesse vraie du plan de vol.', 'IAS computed from the flight plan’s true airspeed.',
+    'IAS aus der wahren Eigengeschwindigkeit des Flugplans berechnet.',
+    'VI calculada a partir de la velocidad verdadera del plan de vuelo.'
+  ],
+  navNoWind: ['Vent inconnu : le cap est la route magnétique, sans correction ; la vitesse sol est la vitesse vraie.',
+    'Wind unknown: the heading is the magnetic track, uncorrected; the ground speed is the true airspeed.',
+    'Wind unbekannt: der Steuerkurs ist der missweisende Kurs, ohne Korrektur; die Grundgeschwindigkeit ist die wahre Eigengeschwindigkeit.',
+    'Viento desconocido: el rumbo es la ruta magnética, sin corrección; la velocidad respecto al suelo es la velocidad verdadera.'
+  ],
+  navNoMag: ['Déclinaison inconnue ici : caps et routes vrais, sans correction de la déclinaison.',
+    'Magnetic variation unknown here: true headings and tracks, without variation.',
+    'Missweisung hier unbekannt: rechtweisende Steuerkurse und Kurse, ohne Missweisung.',
+    'Declinación desconocida aquí: rumbos y rutas verdaderos, sin corrección de la declinación.'
+  ],
+  navWhyClimb: ['Vi de montée : absente de la fiche de l’aéronef ; temps calculé à {v} kt, {src}.',
+    'Climb IAS: not in the aircraft sheet; time computed at {v} kt, {src}.',
+    'Steig-IAS: nicht im Luftfahrzeugblatt; Zeit mit {v} kt berechnet, {src}.',
+    'VI de ascenso: ausente de la ficha de la aeronave; tiempo calculado a {v} kt, {src}.'
+  ],
+  navWhyDescent: ['Vi de descente : absente de la fiche de l’aéronef ; temps calculé à {v} kt, {src}.',
+    'Descent IAS: not in the aircraft sheet; time computed at {v} kt, {src}.',
+    'Sink-IAS: nicht im Luftfahrzeugblatt; Zeit mit {v} kt berechnet, {src}.',
+    'VI de descenso: ausente de la ficha de la aeronave; tiempo calculado a {v} kt, {src}.'
+  ],
+  navSrcDefault: ['vitesse par défaut', 'default speed', 'Standardgeschwindigkeit', 'velocidad por defecto'],
+  navSrcSheet: ['vitesse vraie de la fiche', 'true airspeed of the sheet', 'wahre Eigengeschwindigkeit des Blatts',
+    'velocidad verdadera de la ficha'
+  ],
+  navSrcModel: ['vitesse du modèle de performances', 'speed of the performance model', 'Geschwindigkeit des Leistungsmodells',
+    'velocidad del modelo de rendimiento'
+  ],
+  navLgVi: ['vitesse indiquée, celle à tenir', 'indicated airspeed, the one to hold', 'angezeigte Fluggeschwindigkeit, die zu haltende',
+    'velocidad indicada, la que hay que mantener'
+  ],
+  navLgR: ['route vraie · magnétique', 'true · magnetic track', 'rechtweisender · missweisender Kurs', 'ruta verdadera · magnética'],
+  navLgV: ['vitesse vraie · sol', 'true airspeed · ground speed', 'wahre Eigengeschwindigkeit · Grundgeschwindigkeit',
+    'velocidad verdadera · respecto al suelo'
+  ],
   // fenêtre du profil et de la coupe (règle 20) : l'affordance « vol entier » de la ligne d'en-tête, visible seulement quand on a zoomé
   winWhole: ['Vol entier', 'Whole flight', 'Ganzer Flug', 'Vuelo entero'],
   winWholeHelp: ['Revenir au vol entier (double toucher ou double clic sur le profil ou la coupe)',

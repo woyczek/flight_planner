@@ -269,6 +269,21 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-notes{flex:none;max-height:5.5em;overflow:auto;padding:0 8px 6px;font-size:var(--sog-size-xs);font-variant-numeric:tabular-nums}
 [data-module="maps"] .mp-notes p{margin:0 0 2px}
 [data-module="maps"] .mp-notes:empty{display:none}
+/* SOG-0928 : le plan de navigation sous le profil (nav_view.js), dans la feuille agrandie seulement (comme la ligne de texte) : il prend la
+   place qu'il lui faut, jusqu'à la moitié de la feuille, et défile dedans ; le profil garde le reste. D'abord ce qu'on tient (cap, Vi, temps :
+   grands et gras), puis le second (une ligne discrète dessous ; des colonnes à droite quand le bloc a la largeur, une ligne par tronçon) */
+[data-module="maps"] .mp-dbody[data-kind=nav]{overflow:hidden;margin:0 4px;padding:0;border:0}
+[data-module="maps"] .mp-nav{padding:4px 6px 8px;container-type:inline-size}
+[data-module="maps"] .mp-nav-table{width:100%;margin-top:4px;font-variant-numeric:tabular-nums}
+[data-module="maps"] .mp-nav-table tr.mp-nav-main>td,[data-module="maps"] .mp-nav-table tr.mp-nav-why>td{border-bottom:0}
+[data-module="maps"] .mp-nav-table .mp-nav-big{font-size:17px;font-weight:700}
+[data-module="maps"] .mp-nav-pt{font-weight:600}
+[data-module="maps"] .mp-nav-mark{font-style:italic}
+[data-module="maps"] .mp-nav-table tr.mp-nav-why>td{padding:0 6px 2px}
+[data-module="maps"] .mp-nav-table tr.mp-nav-sub>td{font-size:12px;padding-top:0;padding-bottom:7px}
+[data-module="maps"] .mp-nav-table .mp-nw{display:none}
+[data-module="maps"] .mp-nav-legend{font-size:12px}
+@container (min-width:600px){[data-module="maps"] .mp-nav-table .mp-nw{display:table-cell;font-size:15px;font-weight:500;color:var(--sog-muted)}[data-module="maps"] .mp-nav-table tr.mp-nav-sub{display:none}[data-module="maps"] .mp-nav-table tr.mp-nav-main>td{border-bottom:1px solid var(--sog-border)}}
 /* Les puces Profil · Météo · « i » (§ 7.1.13, 4e affinement) : toujours trois, DANS la ligne d'en-tête, à droite (plus de colonne à droite du
    dessin, qui prend toute la largeur et toute la hauteur sous la ligne). Poignée nue (position par défaut) : puces de 28 px (la hauteur et
    la zone de toucher de 44 px sont celles de la primitive du cadre, frame/INTEGRATION.md § 11) ; ligne de titre (agrandie, réduite, colonne
@@ -318,7 +333,9 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-data[hidden],[data-module="maps"] .mp-dclose[hidden],[data-module="maps"] .mp-dprof[hidden],[data-module="maps"] .mp-dbody[hidden]{display:none}
 /* la coupe est dessinée à la hauteur exacte du corps, sans bord ni remplissage (§ 7.1.13) : l'axe des distances est toujours visible ;
    le défilement n'est qu'un filet de sécurité si drawSection relevait un jour sa hauteur */
-[data-module="maps"] .mp-dbody[data-kind=weather]{overflow-x:hidden;overflow-y:auto;margin:0 4px;padding:0;border:0}
+/* SOG-0928 (l'ergonome, 14 déc. 2026) : la vue Plan, feuille agrandie, défile par la règle de la coupe météo, la même ; à la position
+   par défaut rien ne défile (la règle de la vue Plan plus bas) */
+[data-module="maps"] .mp-dbody[data-kind=weather],[data-module="maps"].f-sheet[data-sheet="expanded"] .mp-dbody[data-kind=nav]{overflow-x:hidden;overflow-y:auto;margin:0 4px;padding:0;border:0}
 /* position par défaut : le corps de la feuille ne montre que le dessin (profil ou coupe), à toute sa hauteur ; la ligne de texte
    et les notes n'apparaissent qu'agrandie, sous le dessin (spécification § 7.1.9). Repliée, le cadre cache déjà tout sauf la poignée.
    La page de réglage (mp-tuning) garde tout. Le profil est dessiné à la hauteur exacte de son bloc (pas de plancher, § 7.1.13). */

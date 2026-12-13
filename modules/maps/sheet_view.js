@@ -1,5 +1,5 @@
 // V3 maps — la feuille sous la carte (modules/maps/SPEC.md § 7) : la primitive du cadre (frame/lib/sheet.js) et ce qu'elle
-// porte — la ligne d'en-tête (nue ou titrée), les trois puces Profil · Météo · « i », la légende, un contenu à la fois
+// porte — la ligne d'en-tête (nue ou titrée), les puces Profil · Météo · Plan de navigation · « i », la légende, un contenu à la fois
 // (profil, coupe, Couches, espaces d'un point, terrain), sa fermeture, la touche Échap, la taille arrêtée (onSettle).
 
 import * as MCH from '../fuel/mission_chip.js'; // SOG-0617 : la puce « Mission <ID> », un seul composant avec Carburant
@@ -72,11 +72,22 @@ import {
 import {
   bannerFill
 } from './mission_view.js';
+import {
+  canNav,
+  showNav
+} from './nav_view.js';
 
 /** Positions de la feuille, dans l'ordre de la primitive. */
 const SHEET_POS = ['collapsed', 'default', 'expanded'];
-/** Le dessin montré : 'weather', 'profile' ou null (un contenu). */
-const drawingShown = () => S.dpanel === 'weather' ? 'weather' : !S.dpanel && S.prof ? 'profile' : null;
+/** Les vues que leur puce montre dans le corps de la feuille, à la place du profil : la coupe météo et le plan de navigation
+ *  (SOG-0928, l'ergonome, 13 déc. 2026 : le plan est une vue de la feuille, pas un bloc sous le profil). */
+const isView = k => k === 'weather' || k === 'nav';
+/** La vue k a-t-elle de quoi se montrer (sa puce est active ; désactivée sinon, jamais retirée) ? */
+const canView = k => k === 'weather' ? canWeather() : k === 'nav' ? canNav() : !!S.prof;
+/** Montre la vue k (force : le geste du pilote, la lecture de la météo est refaite). */
+const showView = (k, force = false) => k === 'nav' ? showNav() : showWeather(force);
+/** Le dessin montré : 'weather', 'nav', 'profile' ou null (un contenu). */
+const drawingShown = () => isView(S.dpanel) ? S.dpanel : !S.dpanel && S.prof ? 'profile' : null;
 
 /** Libellé de la poignée (infobulle, lecteur d'écran) : sur une poignée nue, quel dessin c'est et le résumé du vol, puis la
  *  hauteur de la feuille et sa position. */
@@ -186,7 +197,7 @@ export function sheetFit() {
   const cs = getComputedStyle(root),
     vh = root.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
   // un contenu replié n'a pas de boîte : sa hauteur se lit quand il se voit
-  if (!(vh > 0) || (S.dpanel && S.dpanel !== 'weather' && S.sh.pos === 'collapsed')) return;
+  if (!(vh > 0) || (S.dpanel && !isView(S.dpanel) && S.sh.pos === 'collapsed')) return;
   // la normale du cadre (35 % au-delà de 760 px, 30 % sinon, 170 px au moins), lue avant que sheetFit ne pose la sienne
   if (!st.getPropertyValue('--f-sheet-default')) S.sheetTok = {
     def: cs.getPropertyValue('--f-sheet-default').trim(),
@@ -195,7 +206,7 @@ export function sheetFit() {
   // la carte garde au moins la MOITIÉ de la hauteur utile (SOG-0363) : le suivi du vol (sa ligne) fait partie de ce qui n'est pas la carte
   const half = Math.max(0, Math.round(vh / 2) - followRoom());
   let exp = half;
-  if (S.dpanel && S.dpanel !== 'weather') {
+  if (S.dpanel && !isView(S.dpanel)) { // une vue (la météo, le plan) a les hauteurs d'un dessin
     const r = document.createRange(),
       b = getComputedStyle(S.dbodyEl),
       panelTop = parseFloat(getComputedStyle(S.dataEl).borderTopWidth) || 0;
@@ -276,6 +287,7 @@ function onSheetSettled() {
  *  geo.drawn de la coupe et ce que la feuille ajoute ; pour la coupe, la légende qu'Atmosphère rend. [[symbole, texte]]. */
 function legendRows(view) {
   if (view === 'weather') return weatherRows();
+  if (view === 'nav') return []; // le plan a sa légende à lui (.f-dl), sous le tableau
   // la lecture partielle se dit, jamais un blanc muet : cochée (ce que dessinent les données lues), ou imposée à une vue trop large
   const corr = +S.data?.corridor > 0 ? [
     [`<i class="mp-lg-sw mp-lg-dash" style="--c:${MapsRender.palette(!!S.theme?.dark).plan}"></i>`, esc(tt(S.profile?.corridorNm > 0 ? TX.lgCorr : TX.lgCorrWide))]
@@ -360,6 +372,7 @@ export function dataHead() {
   if (!S?.dataEl) return;
   const view = drawingShown(),
     wx = view === 'weather',
+    nv = view === 'nav',
     // rien à montrer (pas de vol, mission sans carte) : la feuille reste pour Couches, dont le bouton est sur sa ligne, réduite à
     // cette ligne ; une carte dont le profil n'est pas encore là garde la règle d'avant (la feuille vient avec lui)
     // un vol dont la coupe est en route (deux points au moins, pas une carte de mission) : la feuille a sa hauteur dès l'ouverture,
@@ -371,16 +384,18 @@ export function dataHead() {
     lf = landFollow(),
     rest = lf && !S.dpanel && !S.landProfile,
     bare = rest ? 'flight' : view && keep.sheet === 'default' && !document.documentElement.classList.contains('f-land') ? wx ? wxName() :
-    tt(TX
+    tt(nv ? TX.navTitle : TX
       .dataProfile) : '',
-    own = !!S.dpanel && !wx, // contenu ouvert par openData : son titre
+    own = !!S.dpanel && !isView(S.dpanel), // contenu ouvert par openData : son titre
     lay = S.dpanel === 'layers', // « Couches · <vol> » : le contexte comme le profil
     // la lecture autour du vol seulement : dernier élément du titre de Couches (la case cochée le redit en tête du volet), et son infobulle
     corr = lay && S.profile?.corridorNm > 0 ? tt(TX.ttlCorr) : '',
     // « Couches · FL260 · 333 NM · autour du vol » : la lecture autour du vol seulement se lit dans le titre du volet
-    title = own && !lay ? S.dtitle : [lay ? S.dtitle : tt(wx ? TX.ttlWeather : TX.ttlProfile), lay && onMission() ? '' : S.sum, corr]
+    title = own && !lay ? S.dtitle : [lay ? S.dtitle : tt(wx ? TX.ttlWeather : nv ? TX.navTitle : TX.ttlProfile), lay && onMission() ? '' :
+      S.sum, corr
+    ]
     .filter(Boolean).join(' · '),
-    tip = own && !lay ? S.dlabel : [lay ? S.dlabel : wx ? S.dlabel : tt(TX.dataProfile), S.sumTip, corr].filter(Boolean).join(' · ');
+    tip = own && !lay ? S.dlabel : [lay ? S.dlabel : wx || nv ? S.dlabel : tt(TX.dataProfile), S.sumTip, corr].filter(Boolean).join(' · ');
   show(S.dataEl, has);
   // en paysage la feuille est une colonne sans position réduite : rien à faire
   const empty = bareBox && !document.documentElement.classList.contains('f-land');
@@ -421,8 +436,8 @@ export function dataHead() {
   for (const b of S.segBtns) {
     show(b, !lvView || b.dataset.view ===
       'profile'); // la fiche garde la puce du profil seule : le titre prend la place des autres, qui reviennent à la fermeture
-    setPressed(b, rest ? false : lvView ? b.dataset.view === 'profile' : (b.dataset.view === 'weather') === wx);
-    setOff(b, b.dataset.view === 'weather' ? !canWeather() : !S.prof); // jamais retirée : désactivée sans objet
+    setPressed(b, rest ? false : lvView ? b.dataset.view === 'profile' : b.dataset.view === (isView(S.dpanel) ? S.dpanel : 'profile'));
+    setOff(b, !canView(b.dataset.view)); // jamais retirée : désactivée sans objet
     if (b.dataset.view === 'weather') {
       const n = wxName(); // le nom du bouton suit la prévision lue (« · AROME 12 h »)
       if (b.title !== n) b.title = n;
@@ -485,7 +500,7 @@ export function openData(kind, key, title, build, label = title) {
  *  elle que l'utilisateur avait choisie avant d'ouvrir ce contenu. */
 export function endData(kind = null) {
   if (!S?.dpanel || (kind && S.dpanel !== kind)) return;
-  const back = S.dpanel !== 'weather' && keep.view === 'weather' && canWeather();
+  const back = !isView(S.dpanel) && isView(keep.view) && canView(keep.view);
   S.dpanel = null;
   S.dkey = null;
   S.dhtml = '';
@@ -495,7 +510,7 @@ export function endData(kind = null) {
     S.lvFrom = null;
     if (S.sh && S.sh.pos !== from) S.sh.set(from, true);
   }
-  if (back) return showWeather();
+  if (back) return showView(keep.view);
   show(S.dbodyEl, false);
   S.dbodyEl.textContent = '';
   show(S.dprofEl, true);
@@ -511,7 +526,7 @@ export function closeData() {
   }
   if (S.dpanel === 'choose') return chooseClose(); // ✕ ou Échap : comme « Terminer », la seule sortie du volet
   if (S.dpanel === 'ad' || S.vfrPin) return unpinAd();
-  if (S.dpanel === 'weather') keep.view = 'profile';
+  if (isView(S.dpanel)) keep.view = 'profile';
   endData();
 }
 /** Dessin de la feuille redessiné sans relecture (taille, curseur, design) : la coupe si elle est montrée. */
@@ -519,16 +534,19 @@ export function redrawSheet() {
   if (S?.dpanel === 'choose') chooseRender(); // les teintes suivent le jour ou la nuit
   if (S?.dpanel === 'weather') redrawWeather();
 }
-/** Le vol a changé ou la feuille revient : la coupe suit le choix « Profil · Météo » (jamais rejoué sur une feuille repliée). */
+/** Le vol a changé ou la feuille revient : la vue suit le choix « Profil · Météo · Plan » (jamais rejoué sur une feuille repliée) ;
+ *  la vue montrée est redessinée avec le vol lu. */
 export function syncView() {
-  if (!canWeather()) {
-    if (S.dpanel === 'weather') endData('weather');
+  const k = isView(S.dpanel) ? S.dpanel : keep.view;
+  if (!isView(k)) return dataHead();
+  if (!canView(k)) {
+    if (S.dpanel === k) endData(k);
     return dataHead();
   }
-  if (S.dpanel === 'weather') showWeather();
-  else if (!S.dpanel && keep.view === 'weather' && S.sh.pos !== 'collapsed') showWeather();
+  if (S.dpanel === k) showView(k);
+  else if (!S.dpanel && S.sh.pos !== 'collapsed') showView(k);
   else {
-    if (!S.dpanel && keep.view === 'weather') keep.view = 'profile';
+    if (!S.dpanel) keep.view = 'profile';
     dataHead();
   }
 }
@@ -557,7 +575,7 @@ export function escapeKey() {
   else return false;
   return true;
 }
-/** Gestes de l'en-tête : ✕ ; les puces Profil · Météo (une feuille repliée s'ouvre à sa position par défaut ; le choix est
+/** Gestes de l'en-tête : ✕ ; les puces Profil · Météo · Plan de navigation (une feuille repliée s'ouvre à sa position par défaut ; le choix est
  *  gardé le temps de la page) ; « i » et un toucher sur la légende. */
 export function sheetEvents() {
   S.dheadEl.addEventListener('click', e => {
@@ -585,11 +603,12 @@ export function sheetEvents() {
         return drawProfile();
       }
     }
-    if (!v || b.disabled || (v === 'weather') === (S.dpanel === 'weather')) return;
+    const cur = isView(S.dpanel) ? S.dpanel : 'profile'; // la vue montrée
+    if (!v || b.disabled || v === cur) return;
     if (S.sh.pos === 'collapsed') S.sh.set('default', true);
     keep.view = v;
-    if (v === 'weather') showWeather(true);
-    else endData('weather');
+    if (isView(v)) showView(v, true);
+    else endData(cur);
   });
   S.legendEl.addEventListener('click', () => {
     S.legend = false;

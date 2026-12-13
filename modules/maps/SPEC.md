@@ -1094,17 +1094,17 @@ to its size. A new content replaces the open one; opening the airspaces list rel
   written only when they change.
 - The head's buttons (chips, ✕, "Whole flight") are in the primitive's `ignore` list: they never start a drag.
 
-### 7.3 The three chips: Profile · Weather · "i"
+### 7.3 The chips: Profile · Weather · Navigation plan · "i"
 
-- **Always three**, in that order, in the head row at its right (bare head: 28 px chips with the primitive's 44 px touch
-  zone; titled head: in the row, 40 px), icons `chart` / `cloud` / "i" with a hairline and the accent when pressed,
-  `aria-pressed`, their names in `title` / `aria-label` ("Vertical profile", "Weather cross-section", "Legend", four
+- **Always four**, in that order (the navigation plan since SOG-0928, the ergonomist, 13 Dec 2026), in the head row at its right (bare head: 28 px chips with the primitive's 44 px touch
+  zone; titled head: in the row, 40 px), icons `chart` / `cloud` / `table` (the frame's table icon) / "i" with a hairline and the accent when pressed,
+  `aria-pressed`, their names in `title` / `aria-label` ("Vertical profile", "Weather cross-section", « Plan de navigation », "Legend", four
   languages). The drawing takes the whole width and the whole height under the head.
 - A chip with nothing to show is `disabled` + `aria-disabled` and muted, **never hidden nor removed**: Profile without a
-  profile (fewer than two route points), Weather when the cut cannot be drawn (a mission map, no route), "i" while the
-  drawing has no legend. They are written only when their state changes.
-- Profile and Weather choose the drawing; the choice is kept for the life of the page (also across a content opened and
-  closed in between), not on the device, and not replayed on a sheet that comes back collapsed. The cut has no ✕: the
+  profile (fewer than two route points), Weather when the cut cannot be drawn (a mission map, no route), the plan without `quote.nav`, "i" while the
+  drawing has no legend (the plan has its own, under its table). They are written only when their state changes.
+- Profile, Weather and the plan choose the view (the default view is the profile); the choice is kept for the life of the page (also across a content opened and
+  closed in between), not on the device, and not replayed on a sheet that comes back collapsed. The cut and the plan have no ✕: the
   Profile chip or Escape brings the profile back.
 - **"i"** opens the **legend** over the drawing: a translucent panel on the drawing's surface, closed by the chip, a tap
   on it or Escape. Its rows are the series actually drawn, each with its symbol and name in four languages, produced by
@@ -1306,6 +1306,28 @@ cursor until all fingers are up.
 - The head shows the text button **"Whole flight"** (four languages; 28 px with a 44 px zone in the bare head, 44 px in
   the titled one) only while the window is tight and a drawing is shown; it resets the window. A sheet drag neither changes
   the window nor redraws under the finger.
+
+### 8.7 The navigation plan (SOG-0928, `nav_view.js`, case D414)
+
+- **Where** (the ergonomist, 13 Dec 2026, on D86): a **view of the sheet**, by the fourth chip « Plan de navigation » (§ 7.3), with the
+  same switch as the weather (`keep.view`, the life of the page, never on the device). The plan has the whole body, with the heights of a
+  drawing. At the default position nothing scrolls: three legs at 1280, two whole and the third begun at 390; expanded, the body
+  scrolls by the weather cut's rule, the same CSS rule (the ergonomist, 14 Dec 2026). Its title is the sheet's (« Plan de navigation · … »). The profile expanded is unchanged (D86).
+- **What**: the list Fuel writes in the flight, `quote.nav` (`modules/fuel/nav_plan.js`, fuel SPEC « Navigation plan »). The Map
+  computes nothing: no wind read again, no second TAS, no time of its own; without the list nothing is drawn.
+- **How** (mockup 6, the user's « bon pour moi », 13 Dec 2026; the values first, the ergonomist, 14 Dec 2026: the reserves above the
+  table, the fact line under it, before the legend, at every width): typed lines (`frame/lib/typed_lines.js`) instead of a
+  sub-title — a fact when the wind is known; the « wind unknown » reserve and the IAS fact otherwise; a reserve when the declination
+  is unknown (the column is then « Cap vrai », never an estimate). A `.f-table`: « Vers », « Cap mag. », « Vi », « Temps » first,
+  large and bold; the TOC and the TOD are lines of the plan, the name in italics, muted, with its level on the same line (« TOC · FL270 »),
+  written by `level()` (state.js), the function of the sheet's title and of the profile: the level is written once per screen, one way
+  (the ergonomist, 14 Dec 2026). Under each line at 390,
+  one muted line « Rv · Rm · Vv · Vs · cumul »; when the block is 600 px wide or more, these are columns on the right in a second
+  style and each leg is one line. A missing IAS reads « — »; its reason (the speed that made the time) is a reserve line under the
+  first line of its phase. The legend is a `.f-dl`.
+- **The chain** (`quote.nav` is a file read by another module, so it has its case): D414 opens Fuel on the flight, which computes its
+  quote and writes the plan (`modules/fuel/nav_plan.js`), then opens the Map on the flight as Fuel wrote it; the Map holds the plan
+  unchanged and each line shown is a line of that plan (the values pinned once).
 
 ## 9. The weather cross-section
 

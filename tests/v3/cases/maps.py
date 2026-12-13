@@ -125,7 +125,7 @@ def d4(c):
     c.open('maps', flight=True, forecast=True)
     c.page.add_style_tag(content='#fNotes{display:none!important}')      # the "data access not set" toast covers the foot of the sheet: this case measures the sheet
     chips = c.boxes('.mp-chip[data-view]')
-    c.eq(len(chips), 2, 'two view chips (Profile, Weather)', what='view chips')
+    c.eq(len(chips), 3, 'three view chips (Profile, Weather, the navigation plan: SOG-0928, the ergonomist, 13 Dec 2026)', what='view chips')
     c.eq(c.js("[...document.querySelectorAll('.mp-chip')].at(-1).hasAttribute('data-legend')"), True, 'the "i" legend chip is the last chip', what='last chip')
     c.until("() => !document.querySelector('.mp-chip[data-view=profile]').disabled", timeout=15000, what='the profile is built (it is asynchronous: a loaded machine took longer than the open)')
     fixed_chips(c, 'profile with a forecast', legend=True)
@@ -148,21 +148,23 @@ def d4(c):
     fixed_chips_no_forecast(c)
 
 
-def fixed_chips(c, what, legend, weather=True):
-    """V3 spec 7.1.13, fourth refinement (user 25 Oct: "ils doivent rester 3, pas faire d'aller-retour entre 2 et 3"): the three chips (Profile,
-    Weather, "i") are always there, shown, in this order; one with nothing to show is `disabled` + `aria-disabled`, never removed or hidden."""
+def fixed_chips(c, what, legend, weather=True, nav=False):
+    """V3 spec 7.1.13, fourth refinement (user 25 Oct: "ils doivent rester 3, pas faire d'aller-retour entre 2 et 3"): the chips are always
+    there, shown, in this order — four since SOG-0928 (Profile, Weather, the navigation plan, "i"; the ergonomist, 13 Dec 2026); one with
+    nothing to show is `disabled` + `aria-disabled`, never removed or hidden (the fixtures' flights have no plan: nav=False)."""
     c.until("() => { const b = document.querySelector('.f-sheet-head .mp-chip[data-view=\"profile\"]'); return !!b && !b.disabled }", timeout=10000, what=f'{what}: the profile chip is enabled (a loaded machine draws the profile later; D4 was red once in a zone run, green alone)')
     g = c.js("""() => [...document.querySelectorAll('.f-sheet-head .mp-chip')].map(b => ({ kind: b.dataset.view || 'legend', hidden: b.hidden, shown: window.__t.shown(b),
         disabled: b.disabled, aria: b.getAttribute('aria-disabled') }))""")
-    c.eq([x['kind'] for x in g], ['profile', 'weather', 'legend'], 'three chips, always, in the head line, in this order', what=f'{what}: chips')
+    c.eq([x['kind'] for x in g], ['profile', 'weather', 'nav', 'legend'], 'four chips, always, in the head line, in this order', what=f'{what}: chips')
     c.ok(all(x['shown'] and not x['hidden'] for x in g), f'{what}: {g}', 'no chip is hidden: a chip without content is disabled, never removed')
-    c.eq([x['disabled'] for x in g], [False, not weather, not legend], 'only the chips without content are disabled', what=f'{what}: disabled chips')
-    c.eq([x['aria'] for x in g], ['false', str(not weather).lower(), str(not legend).lower()], 'aria-disabled follows disabled', what=f'{what}: aria-disabled')
+    c.eq([x['disabled'] for x in g], [False, not weather, not nav, not legend], 'only the chips without content are disabled', what=f'{what}: disabled chips')
+    c.eq([x['aria'] for x in g], ['false', str(not weather).lower(), str(not nav).lower(), str(not legend).lower()], 'aria-disabled follows disabled',
+         what=f'{what}: aria-disabled')
 
 
 def fixed_chips_without_legend(c):
-    """The cut's "i" has nothing to show when atmosphere's `sectionLegend` is not there: the chip stays (three chips), disabled; the Profile one
-    keeps its legend, so the count is three on both views.  The module file of atmosphere is served without its `sectionLegend` export."""
+    """The cut's "i" has nothing to show when atmosphere's `sectionLegend` is not there: the chip stays (four chips), disabled; the Profile one
+    keeps its legend, so the count is four on both views.  The module file of atmosphere is served without its `sectionLegend` export."""
     src = (ROOT / 'modules/atmosphere/section.js').read_text(encoding='utf-8')
     gone = src.replace('export function sectionLegend(', 'export function sectionLegendGone(')
     c.ok(gone != src, 'the export sectionLegend of modules/atmosphere/section.js', 'is found (the test removes it to simulate a build without a legend)')
@@ -186,7 +188,7 @@ def fixed_chips_without_legend(c):
 
 
 def fixed_chips_no_forecast(c):
-    """A mission map has no cut to show: still three chips, the Weather one disabled.  Without a seeded mission the sheet is not there: the
+    """A mission map has no cut to show: still four chips, the Weather one disabled.  Without a seeded mission the sheet is not there: the
     case checks the flight without a forecast (cut: "no forecast kept", Weather chip enabled, "i" disabled on the cut's message)."""
     forget(c.page, c.doc_paths('cache/weather/'), c.base)         # the forecast seeded above is still in this browser's cache
     c.open('maps', flight=True)
@@ -235,8 +237,8 @@ def chips_layout(c, bare, weather, what, n=None):
     drawing takes the whole width, starts at the left edge of the body and right under the line."""
     g = c.js(_CHIPS_JS, weather)
     ch, d, p, h = g['chips'], g['drawing'], g['panel'], g['head']
-    n = n or 3                            # Profile, Weather and the "i" legend chip: three, always
-    c.eq(len(ch), n, 'the three chips of the drawing are shown', what=f'{what}: chips')
+    n = n or 4                            # Profile, Weather, the navigation plan (SOG-0928) and the "i" legend chip: four, always
+    c.eq(len(ch), n, 'the four chips of the drawing are shown', what=f'{what}: chips')
     c.ok(g['inHead'], f'{what}: chips inside the head {g["inHead"]}', 'the chips are in the head line (no column, no row of their own)')
     c.le(round(d['l'] - p['l'], 1), 8, 'the drawing starts at the left edge of the body (8 px at most)', what=f'{what}: drawing left against sheet left')
     c.le(round(ch[0]['t'] - p['t'], 1), 8, 'the chips are in the line (top of the sheet)', what=f'{what}: chips top against sheet top')

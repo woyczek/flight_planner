@@ -306,7 +306,8 @@ def d33(c):
     c.eq(c.attr('[data-mp="layers"]', 'title'), row(c, 'layers'), 'the Layers button is « Layers » on a mission map too (SOG-0185 c)', what='Layers title')
     for mp in ('route', 'mode', 'edit'):
         c.ok(not c.shown(f'[data-mp="{mp}"]'), f'[data-mp={mp}] shown', 'route, mode and Edit hidden on a mission map')
-    c.eq(c.count('.mp-chip'), 3, 'three chips', what='chips')
+    c.eq(c.count('.mp-chip'), 4, 'four chips (Profile, Weather, the navigation plan of SOG-0928, « i »)', what='chips')
+    c.eq(c.js("document.querySelector('.mp-chip[data-view=nav]').disabled"), True, 'the plan\'s chip is disabled on a mission map (no plan)', what='plan chip')
     c.eq(c.js("document.querySelector('.mp-chip[data-view=weather]').disabled"), True, 'the Weather chip is disabled on a mission map', what='Weather chip')
     hook_map(c)
     b = c.js("() => { const x = window.__mpMap.getBounds(); return [x.getWest(), x.getSouth(), x.getEast(), x.getNorth()] }")
@@ -15486,5 +15487,172 @@ def d413(c):
     c.wait(1500)
     c.eq([c.js("() => window.__mp.S.route.updated"), c.js("() => window.__mp.S.route.levelFt")], ['2026-12-12T10:00:05.500Z', 23000],
          'a write dated before the one shown (« 05.200Z ») stays ignored', what='after an older write')
+    c.check_errors()
+
+
+# the sheet of the chain (an invented C-130J: its cruise and a climb IAS; no descent IAS, so the descent says the speed that made the time)
+_D414_SHEET = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'kg', 'usableFuel': 20000, 'cruise': {'tasKt': 300, 'fuelFlowPerHour': 2000},
+               'climb': {'iasKt': 200, 'rateFpm': 1500}}
+
+
+def _d414_docs(f):
+    """The flight f, the sheet of the chain and an invented base: the zone « fr » over 43 to 49 N, -2 to 6 E, its declination 1.5° E in every
+    cell (the grid D415 uses)."""
+    def kind(k, data):
+        return [f'sia/base/fr/{AERO_CYCLE}/{k}.json', {'schema': 2, 'zone': 'fr', 'cycle': AERO_CYCLE, 'kind': k, 'parserVersion': 1, 'data': data,
+                                                       'updated_at': f'{AERO_CYCLE}T00:00:00Z'}, 'reference']
+    return fdocs(f) + [['aircraft/sheets/C30J.json', _D414_SHEET, 'document'],
+                       ['sia/base/index.json', {'zones': {'fr': {'cycle': AERO_CYCLE, 'prefixes': ['LF'], 'kb': {},
+                                                                 'cells': {str(y): [[-2, 6]] for y in range(43, 50)}}}}, 'reference'],
+                       kind('meta', {}), kind('airspaces', []), kind('magvar', [{'lat': y, 'lon': x, 'magVar': 1.5} for y in range(43, 50) for x in range(-2, 7)])]
+
+
+def _d414_chain(c):
+    """The real chain (the ergonomist's condition of 14 Dec 2026: a file read by another module has its case): Fuel computes the quote of
+    flight() (FL270, a wind of 300°/40 kt for the flight, the C-130J above) and writes its navigation plan in the flight (modules/fuel/nav_plan.js,
+    quote.nav), the declination of the base read; returns the flight as Fuel wrote it."""
+    f = flight(wind={'dirDeg': 300, 'speedKt': 40}, aircraft={'type': 'C30J', 'registration': 'F-RAJA', 'sheetId': 'C30J'})
+    f.pop('profile', None)
+    c.open('fuel', docs=_d414_docs(f), flight=False)
+    c.until("!!document.querySelector('[data-module=fuel] .fu-result .f-tiles b')", timeout=15000, what='Fuel computes the quote')
+    return c.until_doc(PATH, lambda x: bool(((x.get('quote') or {}).get('nav') or {}).get('rows')) and bool(x['quote']['nav'].get('magKnown')),
+                       'Fuel writes the navigation plan in the flight, with the declination of the base', timeout=20000)
+
+
+def _d414_want(nav, wide):
+    """The lines as the Map must show them, from the plan Fuel wrote (the same rounding as the page: half up)."""
+    import math
+
+    def deg(x):
+        return '—' if x is None else f'{(math.floor(x + .5) % 360) or 360:03d}°'
+
+    def hmn(m):
+        return f'{m // 60}:{m % 60:02d}'
+
+    def kt(v):
+        return '—' if v is None else f'{v} kt'
+    out = []
+    for r in nav['rows']:
+        name = r['to'] if r['kind'] == 'point' or r.get('ft') is None else f"{r['to']} · FL{r['ft'] // 100}"
+        line = [name, deg(r['headingMagDeg']), kt(r['iasKt']), hmn(r['min'])]
+        out.append(line + [deg(r['trueDeg']), deg(r['magDeg']), kt(r['tasKt']), kt(r['gsKt']), hmn(r['cum'])] if wide else line)
+    return out
+
+
+# the values pinned once from the first run of the chain (the plan nav_plan.js writes for this flight), each width
+EXPECT_390 = [['LUGEN', '157°', '200 kt', '0:08'], ['TOC · FL270', '123°', '200 kt', '0:32'], ['NEPIX', '123°', '198 kt', '0:06'],
+              ['TOD · FL270', '125°', '198 kt', '0:13'], ['LFML', '125°', '—', '0:18']]
+EXPECT_1280 = [['LUGEN', '157°', '200 kt', '0:08', '154°', '153°', '279 kt', '279 kt', '0:08'],
+               ['TOC · FL270', '123°', '200 kt', '0:32', '124°', '122°', '279 kt', '279 kt', '0:40'],
+               ['NEPIX', '123°', '198 kt', '0:06', '124°', '122°', '300 kt', '340 kt', '0:46'],
+               ['TOD · FL270', '125°', '198 kt', '0:13', '126°', '124°', '300 kt', '340 kt', '0:59'],
+               ['LFML', '125°', '—', '0:18', '126°', '124°', '250 kt', '250 kt', '1:17']]
+
+
+# what the plan shows: the sheet's title, the typed lines, the header, each row's cells as they read (visible ones only), the section titles
+# of the typed lines, whether anything sticks out sideways, how many legs are whole inside the body, and whether the body scrolls
+_D414_READ = """() => { const body = document.querySelector('[data-module="maps"] .mp-dbody[data-kind=nav]'), el = body?.querySelector('.mp-nav');
+  if (!el || body.hidden || !el.offsetParent) return { shown: false };
+  const bottom = body.getBoundingClientRect().bottom;
+  const vis = x => x.offsetParent !== null && getComputedStyle(x).display !== 'none',
+    cells = tr => [...tr.children].filter(vis).map(td => td.innerText.replace(/[ \\n\\t]+/g, ' ').trim());
+  return { shown: true, title: (document.querySelector('[data-module="maps"] .mp-dtitle')?.dataset.full || '').split(' · ')[0],
+    whole: [...el.querySelectorAll('tr.mp-nav-main')].filter(tr => tr.getBoundingClientRect().bottom <= bottom + .5).length,
+    begun: [...el.querySelectorAll('tr.mp-nav-main')].filter(tr => tr.getBoundingClientRect().top < bottom - .5).length,
+    factAfter: !!el.querySelector('table ~ dl[data-lines] [data-line=fact]') && !el.querySelector('table ~ dl[data-lines] [data-line=reserve]'),
+    scrolls: getComputedStyle(body).overflowY !== 'hidden', head: [...el.querySelectorAll(':scope > dl[data-lines] [data-line]')].map(x => [x.dataset.line, x.textContent]),
+    th: cells(el.querySelector('thead tr')), rows: [...el.querySelectorAll('tbody tr')].filter(vis).map(tr => [tr.className, cells(tr)]),
+    labels: el.querySelectorAll('[data-lines-label]').length, side: el.scrollWidth > el.clientWidth + 1, w: el.clientWidth } }"""
+
+
+@case('D414', 'The navigation plan, a view of the Map\'s sheet by its own chip (the fourth, beside the profile and the weather): first what is held — the magnetic heading, the IAS, the '
+      'time of the leg —, then the true and magnetic route, the true and ground speeds and the running total (a muted line under it at 390, '
+      'columns on the right at 1280); the TOC and the TOD are lines of the plan; a missing IAS says the speed that made the time', 'D',
+      tags=('maps',), designs=('standard',), screens=True, night=False,
+      rule='SOG-0928 (the relay, 13 Dec 2026, the user\'s « bon pour moi » on mockup 6, the ergonomist\'s rules): the Map reads quote.nav that '
+      'Fuel writes (modules/fuel/nav_plan.js) and computes nothing; blocks of the frame only (.f-table, typed lines, .f-dl). The ergonomist, '
+      '14 Dec 2026: the real chain — Fuel computes the plan of the flight, the Map shows it (invented flight, sheet, wind and declination); '
+      'the level written once per screen, by the function of the title (« TOC · FL270 »). '
+      'Its place (the ergonomist, 13 Dec 2026, on D86): a VIEW of the sheet, a fourth chip « Plan de navigation » in the existing row, the '
+      'default view stays the profile; the plan has the whole body; the profile expanded is unchanged (D86). The ergonomist, 14 Dec 2026: '
+      'the fact line under the table at every width, the reserves above; at the default position nothing scrolls (390: two legs whole '
+      'and the third begun; 1280: three whole); expanded, the body scrolls by the weather cut\'s rule')
+def d414(c):
+    f = _d414_chain(c)
+    nav = f['quote']['nav']
+    c.open('maps', docs=_d414_docs(f), flight=False)
+    c.ready('maps', sheet=True)
+    c.page.add_style_tag(content='#fNotes{display:none!important}')   # the « data access not set » toast covers the foot of the sheet (as in D4)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S?.route?.flight?.quote?.nav", timeout=8000, what='the Map holds the flight Fuel wrote')
+    c.eq(c.js("() => window.__mp.S.route.flight.quote.nav"), nav, 'the Map holds the plan Fuel wrote, unchanged', what='the chain')
+    chips = c.js("() => [...document.querySelectorAll('[data-module=\"maps\"] .mp-chips .mp-chip[data-view]')].map(b => [b.dataset.view, "
+                 "b.getAttribute('aria-label'), b.getAttribute('aria-pressed'), b.disabled])")
+    c.eq([x[0] for x in chips], ['profile', 'weather', 'nav'], 'the row of chips: profile, weather, then the plan', what='chips')
+    c.eq(chips[2][1:], ['Plan de navigation', 'false', False], 'the fourth chip says « Plan de navigation », active with a plan, not pressed', what='plan chip')
+    c.eq(chips[0][2], 'true', 'the default view stays the profile', what='default view')
+    c.tap('[data-module="maps"] .mp-chip[data-view="nav"]')
+    c.until("() => !!document.querySelector('[data-module=\"maps\"] .mp-dbody[data-kind=nav]:not([hidden]) .mp-nav table')", timeout=8000,
+            what='the plan in the sheet at its default position')
+    c.wait(700)
+    d = c.js(_D414_READ)
+    c.eq([c.js("() => window.__mp.S.sh.pos"), d['shown'], d['scrolls']], ['default', True, False], 'the plan has the body of the sheet at its '
+         'default position; nothing scrolls inside it', what='default position')
+    if c.width >= 1000:
+        c.ok(d['whole'] >= 3, f'{d}', 'three legs at least, whole, at the default position', what='three legs')
+    else:
+        c.ok(d['whole'] >= 2 and d['begun'] >= 3, f'{d}', 'two legs whole and the third begun at the default position (the ergonomist, 14 Dec 2026)',
+             what='two and a half legs')
+    c.shot(f'D414_plan_default_{c.width}.png')
+    c.js("() => window.__mp.S.sh.set('expanded')")
+    c.until("() => window.__mp.S.sh.pos === 'expanded'", timeout=3000, what='expanded')
+    c.wait(700)
+    r = c.js(_D414_READ)
+    c.ok(r['shown'] and r['scrolls'] and r['whole'] >= d['whole'], f'{d} → {r}', 'expanded: more of the plan, the body scrolls (the weather cut\'s rule)')
+    c.eq(r['factAfter'], True, 'the fact line is under the table, the reserves are not (the values first)', what='fact under the table')
+    c.eq(r['title'], 'Plan de navigation', 'its title', what='title')
+    c.eq(r['head'], [['fact', 'Cap corrigé du vent prévu à l’heure de passage. Vi calculée de la vitesse vraie du plan de vol.']],
+         'one fact line instead of a sub-title (the wind is known, so is the declination)', what='typed lines')
+    c.eq(r['labels'], 0, 'no section title over a single kind of line (« Réserves » gone, the rule of typedLines)', what='section titles')
+    c.ok(not r['side'], f'{r}', 'nothing sticks out sideways')
+    main = [x[1] for x in r['rows'] if 'mp-nav-main' in x[0]]
+    why = [x[1] for x in r['rows'] if 'mp-nav-why' in x[0]]
+    sub = [x[1] for x in r['rows'] if 'mp-nav-sub' in x[0]]
+    total = [[v for v in x[1] if v] for x in r['rows'] if 'mp-nav-total' in x[0]]
+    c.eq(len(why), 1, 'the missing descent IAS is said once, with the speed that made the time', what=f'reserve {why}')
+    want = _d414_want(nav, c.width >= 1000)
+    c.eq(main, want, 'each line shown is the line of the plan Fuel wrote: the TOC and the TOD with the level of the title (« TOC · FL270 »), '
+         'the heading, the IAS and the time', what='lines from the plan')
+    c.eq(main, EXPECT_1280 if c.width >= 1000 else EXPECT_390, 'the plan nav_plan.js writes for this flight, pinned once', what='pinned lines')
+    if c.width >= 1000:
+        c.eq(r['th'], ['Vers', 'Cap mag.', 'Vi', 'Temps', 'Rv', 'Rm', 'Vv', 'Vs', 'cumul'], 'at 1280 the second values are columns on the right',
+             what='header')
+        c.eq(sub, [], 'no line under the legs at 1280', what='sub lines')
+    else:
+        c.eq(r['th'], ['Vers', 'Cap mag.', 'Vi', 'Temps'], 'at 390 four columns: what is held, then the time', what='header')
+        w = _d414_want(nav, True)
+        c.eq(sub, [[f'Rv {x[4]} · Rm {x[5]} · Vv {x[6]} · Vs {x[7]} · cumul {x[8]}'] for x in w],
+             'the second values of the plan in one muted line, the same form everywhere', what='sub lines')
+    cum = nav['rows'][-1]['cum']
+    c.eq(total, [['Total', f'{cum // 60}:{cum % 60:02d}']],
+         'the total is the last running total of the plan', what='total')
+    c.shot(f'D414_plan_{c.width}.png')
+    # the profile chip gives the profile back, the sheet still expanded: the profile fills the body (D86 unchanged)
+    c.tap('[data-module="maps"] .mp-chip[data-view="profile"]')
+    c.until("() => !window.__mp.S.dpanel && !document.querySelector('[data-module=\"maps\"] .mp-prof').hidden", timeout=4000, what='the profile back')
+    c.wait(500)
+    c.shot(f'D414_profile_expanded_{c.width}.png')
+    # the other faces of the same plan (the module's own drawing, the same function as the sheet): wind unknown, declination unknown
+    o = c.js("""async () => { const V = await import('/modules/maps/nav_view.js'), M = await import('/modules/maps/state.js'), T = await import('/modules/maps/texts.js');
+      const nav = window.__mp.S.route.flight.quote.nav, t = (row, v) => M.tt(row, v), box = document.createElement('div');
+      box.innerHTML = V.navHtml({ ...nav, windKnown: false, magKnown: false, rows: nav.rows.map(r => ({ ...r, wind: null, magVar: null, magDeg: null, headingMagDeg: null })) }, t);
+      return { head: [...box.querySelectorAll(':scope > dl[data-lines] [data-line]')].map(x => [x.dataset.line, x.textContent]),
+        th: box.querySelectorAll('thead th')[1].textContent, cap: box.querySelector('tbody tr td:nth-child(2)').textContent, empty: V.navHtml(null, t) } }""")
+    c.eq(o['head'], [['reserve', 'Vent inconnu\u202f: le cap est la route magnétique, sans correction\u202f; la vitesse sol est la vitesse vraie.'],
+                     ['reserve', 'Déclinaison inconnue ici\u202f: caps et routes vrais, sans correction de la déclinaison.'],
+                     ['fact', 'Vi calculée de la vitesse vraie du plan de vol.']],
+         'wind unknown: the reserve and the IAS fact; declination unknown: said, never estimated', what='unknowns')
+    c.eq([o['th'], o['cap'], o['empty']], ['Cap vrai', _d414_want({'rows': [dict(nav['rows'][0], headingMagDeg=nav['rows'][0]['headingTrueDeg'])]}, False)[0][1], ''], 'without the declination the heading is the true one, and says so; no plan, '
+         'nothing drawn', what='true heading')
     c.check_errors()
 

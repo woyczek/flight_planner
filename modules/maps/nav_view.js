@@ -1,0 +1,99 @@
+// V3 maps — le plan de navigation, une vue de la feuille de la Carte (SOG-0928 ; maquette 6 validée par l'utilisateur le 13 déc. 2026, « bon pour moi ») : une ligne par
+// tronçon du chemin volé, coupée au TOC et au TOD, d'abord ce qu'on tient — le cap magnétique, la Vi, le temps du tronçon —, puis, en second,
+// la route vraie et magnétique, les vitesses vraie et sol, le cumul (une ligne dessous sur un téléphone, des colonnes à droite quand la feuille
+// est large). La Carte ne calcule RIEN : tout est lu dans le plan que Carburant écrit dans le vol (quote.nav, modules/fuel/nav_plan.js) ; sans
+// lui, rien n'est dessiné. Blocs du cadre seulement : le tableau .f-table, les lignes typées (frame/lib/typed_lines.js), la légende .f-dl.
+// Sa place (l'ergonome, 13 déc. 2026, D86) : une VUE de la feuille, la quatrième puce à côté du profil et de la météo, le même mécanisme
+// de bascule (keep.view, le temps de la page) ; le plan a tout le corps, rien ne défile dans la feuille qui se tire ; le titre est celui
+// de la feuille.
+//
+// API :
+//   navHtml(nav, t) → le HTML du plan (t : la traduction d'une ligne [fr, en, de, es] du module) ; '' sans ligne.
+//   canNav() : vrai si le vol de la Carte a un plan (S.route.flight.quote.nav) ; showNav() : la vue « Plan de navigation » de la feuille.
+import {
+  typedLines
+} from '../../frame/lib/typed_lines.js';
+import {
+  S,
+  tt,
+  esc,
+  level
+} from './state.js';
+import {
+  TX
+} from './texts.js';
+import {
+  openData
+} from './sheet_view.js';
+
+/** Un cap ou une route en trois chiffres (« 007° ») ; « — » sans valeur. */
+const deg = x => x == null || !Number.isFinite(+x) ? '—' : `${String(((Math.round(+x) % 360) + 360) % 360 || 360).padStart(3, '0')}°`,
+  /** Des minutes entières en H:MM. */
+  hmn = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`,
+  kt = v => v == null ? '—' : `${v} kt`,
+  /** D'où vient la vitesse qui a fait le temps, quand la Vi manque. */
+  SRC = {
+    default: TX.navSrcDefault,
+    sheetTas: TX.navSrcSheet,
+    model: TX.navSrcModel
+  };
+
+/** Le HTML du plan (voir l'en-tête). */
+export function navHtml(nav, t) {
+  const rows = Array.isArray(nav?.rows) ? nav.rows : [];
+  if (!rows.length) return '';
+  const mag = !!nav.magKnown,
+    head = [nav.windKnown ? {
+      kind: 'fact',
+      text: t(TX.navFact)
+    } : {
+      kind: 'reserve',
+      text: t(TX.navNoWind)
+    }, !nav.windKnown && {
+      kind: 'fact',
+      text: t(TX.navViFact)
+    }, !mag && {
+      kind: 'reserve',
+      text: t(TX.navNoMag)
+    }].filter(Boolean),
+    said = new Set(), // la raison d'une Vi absente, dite une fois par phase
+    body = rows.map(r => {
+      // le TOC et le TOD : leur niveau sur la ligne de leur nom (« TOC · FL270 »), écrit par level(), celle du titre de la feuille et du
+      // profil — le niveau s'écrit une seule fois par écran, d'une seule façon (l'ergonome, 14 déc. 2026)
+      const name = r.kind === 'point' ? `<span class="mp-nav-pt">${esc(r.to)}</span>` :
+        `<span class="f-muted mp-nav-mark">${esc(r.ft != null ? `${r.to} · ${level(r.ft)}` : r.to)}</span>`,
+        cap = mag ? r.headingMagDeg : r.headingTrueDeg,
+        why = r.iasKt == null && r.iasWhy && !said.has(r.phase) ? (said.add(r.phase), t(r.phase === 'climb' ? TX.navWhyClimb : TX
+          .navWhyDescent, {
+            v: r.tasKt ?? '—',
+            src: t(SRC[r.iasWhy] || TX.navSrcDefault)
+          })) : '',
+        sub = [`${t(TX.navRv)} ${deg(r.trueDeg)}`, `${t(TX.navRm)} ${deg(r.magDeg)}`, `${t(TX.navVv)} ${kt(r.tasKt)}`, `${t(TX.navVs)} ${kt(r.gsKt)}`,
+          `${t(TX.navCum)} ${hmn(r.cum)}`
+        ].join(' · ');
+      return `<tr class="mp-nav-main" data-nav="${esc(r.kind)}"><td>${name}</td><td class="f-num mp-nav-big">${deg(cap)}</td><td class="f-num mp-nav-big">${r.iasKt == null ? '<span class="f-muted">—</span>' : kt(r.iasKt)}</td><td class="f-num mp-nav-big">${hmn(r.min)}</td>` +
+        `<td class="f-num mp-nw">${deg(r.trueDeg)}</td><td class="f-num mp-nw">${deg(r.magDeg)}</td><td class="f-num mp-nw">${kt(r.tasKt)}</td><td class="f-num mp-nw">${kt(r.gsKt)}</td><td class="f-num mp-nw">${hmn(r.cum)}</td></tr>` +
+        (why ? `<tr class="mp-nav-why"><td colspan="9">${typedLines([{ kind: 'reserve', text: why }], { t })}</td></tr>` : '') +
+        `<tr class="mp-nav-sub"><td colspan="9" class="f-muted">${esc(sub)}</td></tr>`;
+    }).join('');
+  // l'ergonome, 14 déc. 2026 : les valeurs d'abord — les réserves (vent, déclinaison inconnus) au-dessus du tableau, la ligne de fait
+  // dessous, avant la légende, à toutes les largeurs (une seule disposition)
+  const above = head.filter(l => l.kind === 'reserve'),
+    below = head.filter(l => l.kind !== 'reserve');
+  return `${typedLines(above, { t })}` +
+    `<table class="f-table mp-nav-table"><thead><tr><th>${esc(t(TX.navTo))}</th><th class="f-num">${esc(t(mag ? TX.navCapMag : TX.navCapTrue))}</th><th class="f-num">${esc(t(TX.navVi))}</th><th class="f-num">${esc(t(TX.navTime))}</th>` +
+    `<th class="f-num mp-nw">${esc(t(TX.navRv))}</th><th class="f-num mp-nw">${esc(t(TX.navRm))}</th><th class="f-num mp-nw">${esc(t(TX.navVv))}</th><th class="f-num mp-nw">${esc(t(TX.navVs))}</th><th class="f-num mp-nw">${esc(t(TX.navCum))}</th></tr></thead>` +
+    `<tbody>${body}<tr class="mp-nav-total"><td>${esc(t(TX.navTotal))}</td><td></td><td></td><td class="f-num mp-nav-big">${hmn(rows.at(-1).cum)}</td><td class="mp-nw" colspan="5"></td></tr></tbody></table>` +
+    `${typedLines(below, { t })}` +
+    `<dl class="f-dl mp-nav-legend"><dt>${esc(t(TX.navVi))}</dt><dd>${esc(t(TX.navLgVi))}</dd><dt>${esc(t(TX.navRv))} · ${esc(t(TX.navRm))}</dt><dd>${esc(t(TX.navLgR))}</dd>` +
+    `<dt>${esc(t(TX.navVv))} · ${esc(t(TX.navVs))}</dt><dd>${esc(t(TX.navLgV))}</dd></dl>`;
+}
+
+/** Le plan du vol de la Carte, écrit par Carburant. */
+const planOf = () => S?.route?.flight?.quote?.nav;
+/** Vrai si le vol de la Carte a un plan : sa puce est active (désactivée sans lui, jamais retirée). */
+export const canNav = () => Array.isArray(planOf()?.rows) && planOf().rows.length > 0;
+/** La vue « Plan de navigation » de la feuille (voir l'en-tête) : openData la réécrit seulement quand le plan change. */
+export function showNav() {
+  openData('nav', 'nav', tt(TX.navTitle), () => `<div class="mp-nav">${navHtml(planOf(), (row, v) => tt(row, v))}</div>`, tt(TX.navTitle));
+}
