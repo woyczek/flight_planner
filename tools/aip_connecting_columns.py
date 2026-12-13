@@ -84,6 +84,7 @@ def _orphan(row,anchors):
     try:
         plain,_=text_reader._clauses(plan);path.read(plain);return True
     except ValueError:pass
+    if text_reader._plan_like(plan):return True
     if text_reader._prose(row['text']) or text_reader._prose(plan):return False
     if re.fullmatch(r'[(][0-9]{1,6}[)](?:[ .].*)?',plan,re.A) or plan.isdecimal():return False
     if plan.startswith('('):return True

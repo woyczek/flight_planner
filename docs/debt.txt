@@ -199,3 +199,5 @@ documentation | modules/data/help/fr.md | changed | en, de, es: not followed sin
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer la borne de recherche des caps et le refus explicite a epuisement. | VAC-20261213
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les deux branches natives et les indications de main encore a qualifier par piste. | VAC-20261213
+
+documentation | frame/aerodb/SPEC.md | changed | Signaler les lignes de plans incomplets et les refus des rangees orphelines. | EAIP-20261213

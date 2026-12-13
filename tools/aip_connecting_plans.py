@@ -35,6 +35,15 @@ REVIEW_NEEDS=('column-roles','merged-condition-scope','context-applicability','g
 UNREAD_REASONS=('plan-bound','plan-syntax','row-labels','row-conditions','plan-missing','unsupported-glyph')
 
 
+_ASCII_PAGE_CONTROL=re.compile(r'[^\x09\x0a\x0d\x20-\x7e]',re.A)
+_ASCII_LINE_CONTROL=re.compile(r'[^\x09\x20-\x7e]',re.A)
+
+def _controls(value,line=False):
+    # The common ASCII source pages need no per-character Unicode categories.
+    if value.isascii():return bool((_ASCII_LINE_CONTROL if line else _ASCII_PAGE_CONTROL).search(value))
+    return any((ord(c)<32 and c!='\t' or ord(c)==127 or unicodedata.category(c) in ('Cf','Cs')) if line else (unicodedata.category(c) in ('Cc','Cf','Cs','Zl','Zp') and c not in '\n\r\t') for c in value)
+
+
 def fail(reason,message):raise Refusal(reason,message)
 
 
@@ -43,10 +52,10 @@ def _pages(texts,profile):
         fail('bad-values','bounded printed owner required')
     if not isinstance(texts,(list,tuple)) or not texts or any(not isinstance(t,str) for t in texts):fail('not-enr','missing connecting-plan pages')
     if len(texts)>MAX_PAGES or any(len(t)>MAX_PAGE_CHARS for t in texts) or sum(map(len,texts))>MAX_CHARS:fail('too-many-pages','connecting-plan text bound')
-    if any(unicodedata.category(c) in ('Cc','Cf','Cs','Zl','Zp') and c not in '\n\r\t' for t in texts for c in t):fail('bad-values','connecting-plan control character')
+    if any(_controls(t) for t in texts):fail('bad-values','connecting-plan control character')
     raw_pages=[t.splitlines() for t in texts]
     if sum(map(len,raw_pages))>MAX_LINES:fail('too-many-objects','connecting-plan line bound')
-    if any(len(line)>MAX_LINE or any(ord(c)<32 and c!='\t' or ord(c)==127 or unicodedata.category(c) in ('Cf','Cs') for c in line) for page in raw_pages for line in page):fail('bad-values','connecting-plan line value bound')
+    if any(len(line)>MAX_LINE or _controls(line,line=True) for page in raw_pages for line in page):fail('bad-values','connecting-plan line value bound')
     pages=[];amendments=[]
     for page,raw in enumerate(raw_pages,1):
         lines=[(i,' '.join(line.split())) for i,line in enumerate(raw,1) if line.strip()]
@@ -174,7 +183,10 @@ def _plan_like(source):
     prefix=source.split('(',1)[0].strip()
     try:_row(prefix,'departure');return True
     except ValueError:pass
-    return '(' in source and bool(re.fullmatch(r'[A-Z]{2,5}',prefix,re.A)) and prefix not in ('ATC','FRA','IFR','VFR')
+    # Malformed plans remain facts to account for even when their tail is prose.
+    # This is a candidate guard only: it never validates or installs a route.
+    if re.match(r'^[A-Z]{2,5}(?: +[A-Z]{2,5}){0,2} +(?:DCT|[A-Z]{1,2}[0-9]{1,4})(?: |$)',prefix,re.A):return True
+    return '(' in source and bool(re.fullmatch(r'[A-Z]{2,5}(?: +[A-Z]{2,5})?',prefix,re.A)) and all(w not in ('ATC','FRA','IFR','VFR','ICAO','FPL') for w in prefix.split())
 
 
 def _balance(source,initial):
