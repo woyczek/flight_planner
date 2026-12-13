@@ -10,6 +10,12 @@
 //     (at : { lat, lon } de ce point, longitude dans [-180, 180[), le cap magnétique = vrai − déclinaison ([0, 360[). Tronçon de longueur nulle ou extrémité sans position :
 //     tout est null.
 //   routeCourses(points, aerodb) → [legCourse, …] : un par tronçon (points.length − 1), les lectures d'aerodb lancées ensemble.
+//   magVarCache(aerodb) → { load(points), loadLegs(points), at(lat, lon), has(lat, lon), course(a, b), clear() } : pour les endroits qui dessinent de façon SYNCHRONE (la Carte :
+//     roses des balises, caps d'une procédure). La valeur d'aerodb est constante par case de 1° (AeroDB, 13 déc. 2026 : la case qui contient le point, floor de la latitude
+//     et de la longitude) : une question par case, jamais deux, la clé est floor(lat)|floor(lon), la longitude ramenée dans [-180, 180[. On charge avant de dessiner
+//     (load : les points ; loadLegs : le milieu de chaque tronçon d'une route), puis at(lat, lon) → degrés ou null, et course(a, b) → ce que legCourse donne, sans attendre.
+//     Une case lue sans réponse (aucune zone, zone sans grille, erreur) reste connue comme « sans réponse » (has) : on ne la redemande pas à chaque image ; clear() oublie tout
+//     (une zone installée entre-temps). Sans aerodb : rien n'est connu, rien n'est demandé.
 import {
   rhumbAt,
   rhumbCourse,
@@ -36,32 +42,96 @@ export async function magVarAt(lat, lon, aerodb) {
   return typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 90 ? v : null;
 }
 
-/** Le cap vrai et le cap magnétique du tronçon de a vers b (loxodromie : un cap constant) ; voir l'en-tête. */
-export async function legCourse(a, b, aerodb) {
-  const empty = {
-    trueDeg: null,
-    magDeg: null,
-    magVar: null,
-    at: null
-  };
-  if (!placed(a) || !placed(b) || !(rhumbNm(a, b) > 1e-6)) return empty;
-  const trueDeg = rhumbCourse(a, b),
-    m = rhumbAt(a, b, 0.5),
-    at = {
+/** Le tronçon de a vers b sans la déclinaison : { trueDeg, at } (at : le milieu, longitude dans [-180, 180[), ou null (extrémité sans position, longueur nulle). */
+function legGeometry(a, b) {
+  if (!placed(a) || !placed(b) || !(rhumbNm(a, b) > 1e-6)) return null;
+  const m = rhumbAt(a, b, 0.5);
+  return {
+    trueDeg: rhumbCourse(a, b),
+    at: {
       lat: m.lat,
       lon: wrapLon(m.lon)
-    },
-    mv = await magVarAt(at.lat, at.lon, aerodb);
-  return {
-    trueDeg,
-    magDeg: mv == null ? null : turn(trueDeg - mv),
-    magVar: mv,
-    at
+    }
   };
+}
+/** Le résultat d'un tronçon d'après sa géométrie et la déclinaison (null : inconnue). */
+const courseOf = (g, mv) => g ? {
+  trueDeg: g.trueDeg,
+  magDeg: mv == null ? null : turn(g.trueDeg - mv),
+  magVar: mv,
+  at: g.at
+} : {
+  trueDeg: null,
+  magDeg: null,
+  magVar: null,
+  at: null
+};
+
+/** Le cap vrai et le cap magnétique du tronçon de a vers b (loxodromie : un cap constant) ; voir l'en-tête. */
+export async function legCourse(a, b, aerodb) {
+  const g = legGeometry(a, b);
+  return courseOf(g, g ? await magVarAt(g.at.lat, g.at.lon, aerodb) : null);
 }
 
 /** Les caps de tous les tronçons d'une route (points : [{ lat, lon }]) : un résultat par tronçon, dans l'ordre. */
 export function routeCourses(points, aerodb) {
   const pts = points || [];
   return Promise.all(pts.slice(1).map((p, i) => legCourse(pts[i], p, aerodb)));
+}
+
+/** La case de 1° du point : la clé du cache (floor de la latitude et de la longitude ramenée dans [-180, 180[). */
+const cellKey = (lat, lon) => `${Math.floor(+lat)}|${Math.floor(wrapLon(+lon))}`,
+  inRange = p => placed(p) && Math.abs(+p.lat) <= 90;
+
+/** Le cache de la déclinaison par case de 1° ; voir l'en-tête. */
+export function magVarCache(aerodb) {
+  const cells = new Map(), // case → degrés, ou null : lue sans réponse
+    pending = new Map(); // case → la lecture en cours (deux chargements de la même case la partagent)
+  let gen = 0;
+  const readCell = p => {
+    const k = cellKey(p.lat, p.lon);
+    if (cells.has(k)) return null;
+    if (pending.has(k)) return pending.get(k);
+    const mine = gen,
+      job = magVarAt(+p.lat, +p.lon, aerodb).then(v => {
+        if (mine === gen) cells.set(k, v);
+        pending.delete(k);
+      });
+    pending.set(k, job);
+    return job;
+  };
+  const cache = {
+    /** Lit les cases des points ({ lat, lon }) qui ne le sont pas encore ; un point sans position est écarté. Ne lève jamais. */
+    async load(points) {
+      if (typeof aerodb?.magVar !== 'function') return;
+      await Promise.all((points || []).filter(inRange).map(readCell));
+    },
+    /** Lit la case du milieu de chaque tronçon de la route (celle où legCourse et course() demandent la déclinaison). */
+    loadLegs(points) {
+      const pts = points || [];
+      return cache.load(pts.slice(1).map((p, i) => legGeometry(pts[i], p)?.at).filter(Boolean));
+    },
+    /** La déclinaison (degrés, Est positif) de la case du point : null si elle n'est pas lue ou n'a pas de réponse. */
+    at: (lat, lon) => inRange({
+      lat,
+      lon
+    }) ? cells.get(cellKey(lat, lon)) ?? null : null,
+    /** La case du point est-elle lue (avec ou sans réponse) ? */
+    has: (lat, lon) => inRange({
+      lat,
+      lon
+    }) && cells.has(cellKey(lat, lon)),
+    /** Ce que legCourse donne, sans attendre : la déclinaison de la case du milieu (null tant qu'elle n'est pas chargée). */
+    course(a, b) {
+      const g = legGeometry(a, b);
+      return courseOf(g, g ? cache.at(g.at.lat, g.at.lon) : null);
+    },
+    /** Oublie toutes les cases (une zone installée entre-temps) ; une lecture en cours ne revient pas dans le cache. */
+    clear() {
+      gen++;
+      cells.clear();
+      pending.clear();
+    }
+  };
+  return cache;
 }

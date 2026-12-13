@@ -18809,3 +18809,65 @@ def a587(c):
     c.eq(r['ok'], 2.5, 'magVarAt gives the number of aerodb')
     c.eq(r['legs'], [[90, 1, 89], [90, 4, 86], [None, None, None]], 'routeCourses: one answer per leg, each with the variation of ITS middle point (here the longitude: 1 then 4); a leg with an unplaced end is empty')
     c.check_errors()
+
+
+@case('A588', 'The variation is read once per 1-degree cell and then answered at once (SOG-0928): magVarCache loads the cells of the points a drawing needs, at(lat, lon) and course(a, b) are synchronous, one question per cell, a null answer is kept and never turns into a guess',
+      'A', tags=('frame', 'maps'), designs=('standard',), screens=False, phone=True, night=False, langs4=False,
+      rule='SOG-0928 (lot 1, the relay 13 Dec: one cache in frame/lib for every synchronous site, not a preload written by each module): aerodb.magVar is asynchronous and constant per 1-degree cell (AeroDB, 13 Dec: the value of the cell holding the point, floor of latitude and longitude, null without a zone or a grid, 0 is a value); the cache key is floor(lat)|floor(lon), the longitude brought back to [-180, 180[; the Map draws from the cache after a load')
+def a588(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    r = c.js("""async () => {
+      const M = await import('/frame/lib/mag_course.js').catch(() => null);
+      if (!M || !M.magVarCache) return null;
+      const asked = [], f = (la, lo) => Math.floor(la) / 10 + Math.floor(lo) / 100;
+      const mk = g => ({ magVar: async (la, lo) => { asked.push([la, lo]); return g(la, lo); } });
+      const cache = M.magVarCache(mk(f));
+      const before = [cache.at(47.2, 1.7), cache.has(47.2, 1.7), asked.length];
+      await cache.load([{ lat: 47.2, lon: 1.7 }, { lat: 47.9, lon: 1.1 }, { lat: 48.1, lon: 1.1 }]);
+      const afterLoad = [asked.length, cache.has(47.5, 1.5), cache.has(48.5, 1.5), cache.has(49.5, 1.5)];
+      const same = [cache.at(47.5, 1.5), cache.at(47.99, 1.99), cache.at(48.0, 1.0), cache.at(49.5, 1.5)];
+      await cache.load([{ lat: 47.3, lon: 1.3 }]);
+      const again = asked.length;
+      const c2 = M.magVarCache(mk(f)); asked.length = 0;
+      await Promise.all([c2.load([{ lat: 10.5, lon: 20.5 }]), c2.load([{ lat: 10.9, lon: 20.1 }])]);
+      const together = asked.length;
+      const c3 = M.magVarCache(mk(f)); asked.length = 0;
+      await c3.load([{ lat: 47, lon: -0.5 }, { lat: 47, lon: 0.5 }, { lat: 65, lon: 180 }, { lat: 65, lon: -180 }, { lat: 'x', lon: 1 }, null]);
+      const wrap = [asked.length, c3.at(47, -0.5), c3.at(47, 0.5), c3.at(65, 180), c3.at(65, -180)];
+      let nulls = 0; const c4 = M.magVarCache(mk(() => (nulls++, null)));
+      await c4.load([{ lat: 5.5, lon: 5.5 }]); await c4.load([{ lat: 5.6, lon: 5.6 }]);
+      const nullKept = [c4.at(5.5, 5.5), c4.has(5.5, 5.5), nulls]; c4.clear(); await c4.load([{ lat: 5.5, lon: 5.5 }]);
+      const cleared = [c4.has(5.5, 5.5), nulls];
+      const c5 = M.magVarCache({ magVar: async () => { throw new Error('x'); } }); await c5.load([{ lat: 1.5, lon: 1.5 }]);
+      const broken = [c5.at(1.5, 1.5), c5.has(1.5, 1.5)];
+      const c6 = M.magVarCache(mk(() => 0)); await c6.load([{ lat: 1.5, lon: 1.5 }]);
+      const zero = [c6.at(1.5, 1.5), c6.has(1.5, 1.5)];
+      const c7 = M.magVarCache(null); await c7.load([{ lat: 1.5, lon: 1.5 }]);
+      const noAero = [c7.at(1.5, 1.5), c7.has(1.5, 1.5)];
+      const route = [{ lat: 47, lon: 0 }, { lat: 47, lon: 2 }, { lat: 47, lon: 6 }], a = mk(f), c8 = M.magVarCache(a);
+      const unread = c8.course(route[0], route[1]);
+      await c8.loadLegs(route);
+      const sync = [c8.course(route[0], route[1]), c8.course(route[1], route[2])];
+      const wait = [await M.legCourse(route[0], route[1], a), await M.legCourse(route[1], route[2], a)];
+      const strip = l => [l.trueDeg, l.magVar, l.magDeg, l.at.lat, l.at.lon];
+      return { before, afterLoad, same, again, together, wrap, nullKept, cleared, broken, zero, noAero, unread: [unread.trueDeg, unread.magVar, unread.magDeg],
+        sync: sync.map(strip), wait: wait.map(strip) }
+    }""")
+    c.ok(r is not None, r, 'frame/lib/mag_course.js exports magVarCache')
+    f = lambda la, lo: math.floor(la) / 10 + math.floor(lo) / 100
+    c.eq(r['before'], [None, False, 0], 'before a load: nothing known, nothing asked')
+    c.eq(r['afterLoad'], [2, True, True, False], 'three points in two cells: two questions; the cells read are known, the one not asked is not')
+    c.eq(r['same'], [f(47, 1), f(47, 1), f(48, 1), None], 'at() answers the value of the cell holding the point (the same all over the cell, 47.99 / 1.99 included), the next cell its own, a cell not read is null')
+    c.eq(r['again'], 2, 'a second load of a cell already read asks nothing')
+    c.eq(r['together'], 1, 'two loads of the same cell started together ask once')
+    c.eq(r['wrap'], [3, f(47, -1), f(47, 0), f(65, -180), f(65, -180)],
+         'a negative longitude is its own cell (-0.5 is the cell -1, not 0), 180 and -180 are ONE cell; a point without number and a null are skipped')
+    c.eq(r['nullKept'], [None, True, 1], 'a null answer (no zone, no grid) is kept as known: the same cell is not asked again at every draw')
+    c.eq(r['cleared'], [True, 2], 'clear() forgets, the next load asks again (a zone installed in the meantime)')
+    c.eq(r['broken'], [None, True], 'an error of aerodb is a null for the cell, never an exception to the drawing')
+    c.eq(r['zero'], [0, True], 'a cell at 0 degrees is the value 0, not unknown')
+    c.eq(r['noAero'], [None, False], 'without aerodb nothing is known and nothing throws')
+    c.eq(r['unread'], [90, None, None], 'course() before the load: the true course, no variation, no magnetic course')
+    c.eq(r['sync'], r['wait'], 'after loadLegs, course() gives exactly what legCourse gives with aerodb itself (the middle of each leg)')
+    c.eq([row[1] for row in r['sync']], [f(47, 1), f(47, 4)], 'and each leg has the variation of the cell of ITS middle point (1 then 4 degrees east)')
+    c.check_errors()

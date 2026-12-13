@@ -1311,6 +1311,7 @@ Bench A364 (the pure calculations and the gesture with synthetic pointer events,
 | `magVarAt(lat, lon, aerodb)` | the magnetic variation (degrees, east positive) read from `aerodb.magVar`, or `null` (no point, no aerodb, an error, a value that is not a number within ±90) — asynchronous; never the nearest aerodrome |
 | `legCourse(a, b, aerodb)` | `{ trueDeg, magDeg, magVar, at }`: the constant true course of the rhumb line a → b, the variation read at the MIDDLE of the leg (`at`), magnetic = true − variation in [0, 360[; all `null` for a leg of length zero or an end without position; `magDeg` and `magVar` `null` when aerodb has no answer |
 | `routeCourses(points, aerodb)` | one `legCourse` per leg of the route, in order |
+| `magVarCache(aerodb)` | for a drawing that cannot wait: `load(points)` / `loadLegs(route)` (asynchronous, one question per 1° cell, key `floor(lat)\|floor(lon)`), then `at(lat, lon)` (degrees or `null`), `has(lat, lon)`, `course(a, b)` (what `legCourse` gives, at once) and `clear()`; a cell read without an answer stays known |
 
 ## 13. Service screens (`APP.screens`)
 
