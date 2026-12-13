@@ -1304,6 +1304,14 @@ Bench A364 (the pure calculations and the gesture with synthetic pointer events,
 
 **The module declares** `'../../frame/lib/reorder.js'` in `meta.files` (I26). **CSS** (`frame/design/primitives.css`, tokens only): `.f-reorder` (a flex row, `--sog-gap-s`), `.f-reorder-btn` (equal width, `--sog-touch` = 44 px high); the greyed look is the common `button:disabled`. The module's own « ＋ » button sits in the same row if it wants (the mock-up's `.mv` bar); the block does not draw it. Bench `frame/lib/test/reorder.html` (A364), demonstration `frame/lib/test/reorder_demo.html` — the three lists of the mock-up (A365). The module's own cases (the Itinéraire list, the drawers' order in the file) are Création's.
 
+## 12i. The course of a leg, true and magnetic (`frame/lib/mag_course.js`, SOG-0928)
+
+| Function | Gives |
+|---|---|
+| `magVarAt(lat, lon, aerodb)` | the magnetic variation (degrees, east positive) read from `aerodb.magVar`, or `null` (no point, no aerodb, an error, a value that is not a number within ±90) — asynchronous; never the nearest aerodrome |
+| `legCourse(a, b, aerodb)` | `{ trueDeg, magDeg, magVar, at }`: the constant true course of the rhumb line a → b, the variation read at the MIDDLE of the leg (`at`), magnetic = true − variation in [0, 360[; all `null` for a leg of length zero or an end without position; `magDeg` and `magVar` `null` when aerodb has no answer |
+| `routeCourses(points, aerodb)` | one `legCourse` per leg of the route, in order |
+
 ## 13. Service screens (`APP.screens`)
 
 A service screen is not a module. It is a screen of the frame, opened over the current module like Settings and the
@@ -1387,7 +1395,7 @@ fuel's own request stay (dated debt, SPEC § 4).
 
 | Call | Gives |
 | --- | --- |
-| `aloft(samples, when, opts)` | winds and temperatures by pressure level at the points of a route: `{ model: { id, name, short }, run, time, profiles: [{ lat, lon, time, levels: [{ hPa, ft, tC, dir, kt }] }], weight, requests, cells }`, one profile per point in order (the shape fuel's `winds.profiles` gave). `samples`: `[{ lat, lon }]`, 24 at most (fuel's `samples(points, 50, 24)`); `when`: seconds, ms, ISO text or Date (the profile is at the nearest hour); the model is the one of the middle point |
+| `aloft(samples, when, opts)` | winds and temperatures by pressure level at the points of a route: `{ model: { id, name, short }, run, time, profiles: [{ lat, lon, time, levels: [{ hPa, ft, tC, dir, kt }] }], weight, requests, cells }`, one profile per point in order (the shape fuel's `winds.profiles` gave). `samples`: `[{ lat, lon }]`, 24 at most (fuel's `samples(points, 50, 24)`); `when`: seconds, ms, ISO text or Date (the profile is at the nearest hour), OR an array of them, one per place (the hour of passage of each place, SOG-0928: still ONE request, the days go up to the last passage; `time` is the first place's, `times` gives all); the model is the one of the middle point |
 | `grid(places, when, vars, opts)` | hourly forecasts of a set of places (Atmosphere's grid): `{ locs, model, run, weight, requests, cells }`, `locs` in Open-Meteo's shape (`{ latitude, longitude, elevation, hourly: { time, <var>: [...] } }`, one per place, at its cell's centre). More than 400 places: refused (error with `tooMany`), never cut silently |
 | `cost(request)` | what a request would cost, asking nothing (31 Oct 2026, Atmosphere's « ≈ n calls » before « Charger »): `request` is `{ kind: 'aloft', samples, when, model? }` or `{ kind: 'grid', places, when, vars, model?, days?, from? }`, read exactly as `aloft` and `grid` read theirs (one computation for both); `{ model, weight, requests, cells, cached }` — the weighted calls of what the cache lacks, from the cache and the run already known only (never Open-Meteo, not even its metadata). An estimate: a newer run or a variable the model refuses changes the count at the load. `null` without a place |
 | `metar(ids, opts)`, `taf(ids, opts)` | `{ items: { ICAO: aviationweather.gov's JSON form }, source: 'launcher' \| 'direct' \| 'cache', noTaf, offline }`; kept 30 min per aerodrome. With a launcher: aviationweather.gov, by 40. Without: metar.vatsim.net (raw, decoded by `frame/lib/metar.js`) and avwx.rest with the device's weather key (added by the frame's `net`, never seen by a module); no key → `noTaf: true` |

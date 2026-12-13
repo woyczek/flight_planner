@@ -105,14 +105,16 @@ export const callWeight = (nPlaces, nVars) => nPlaces * Math.max(1, nVars / 10);
 /** Variables des vents et températures en altitude : température, vent (force, direction) à chaque niveau. */
 export const aloftVars = () => LEVELS.flatMap(l => [`temperature_${l}hPa`, `wind_speed_${l}hPa`, `wind_direction_${l}hPa`]);
 /** Lieux à la forme d'Open-Meteo → profils à l'heure la plus proche de t (secondes) : [{ lat, lon, time, levels: [{ hPa, ft,
- *  tC, dir, kt }] }] (niveaux sans valeur écartés) — la forme que fuel lisait (modules/fuel/winds.js, profiles). */
+ *  tC, dir, kt }] }] (niveaux sans valeur écartés) — la forme que fuel lisait (modules/fuel/winds.js, profiles). t peut être un
+ *  tableau : un instant par lieu, dans l'ordre (SOG-0928 : le vent à l'heure de passage de chaque lieu de la route). */
 export function profilesAt(locs, t) {
-  return [].concat(locs || []).map(loc => {
+  return [].concat(locs || []).map((loc, n) => {
     const h = loc?.hourly || {},
-      times = h.time || [];
+      times = h.time || [],
+      at = Array.isArray(t) ? t[n] : t;
     let k = 0;
     for (let i = 1; i < times.length; i++)
-      if (Math.abs(times[i] - t) < Math.abs(times[k] - t)) k = i;
+      if (Math.abs(times[i] - at) < Math.abs(times[k] - at)) k = i;
     return {
       lat: +loc?.latitude,
       lon: +loc?.longitude,
@@ -568,16 +570,22 @@ ${JSON.stringify(init?.headers || {})}`,
   // ---------------------------------------------------------------- lecteurs
   /** Demande d'aloft (lieux, modèle, instant, variables, jours) ; null sans lieu. */
   function aloftRequest(samples, when, model) {
-    const pts = (samples || []).filter(placeOk).slice(0, MAX_SAMPLES);
+    // when : un instant pour tout le vol, ou un tableau (un instant par lieu : l'heure de passage, SOG-0928) ; un instant absent ou invalide
+    // prend maintenant, jamais un trou ; les jours demandés vont jusqu'au dernier passage, la demande reste UNE (même grille, mêmes variables)
+    const at = (samples || []).map((p, i) => [p, secOf(Array.isArray(when) ? when[i] : when, now())]).filter(([p]) => placeOk(p)).slice(0,
+        MAX_SAMPLES),
+      pts = at.map(x => x[0]),
+      ts = at.map(x => x[1]);
     if (!pts.length) return null;
     const mid = pts[Math.floor(pts.length / 2)],
-      t = secOf(when, now());
+      t = ts[0];
     return {
       pts,
       m: model ? infoOf(model) : modelFor(+mid.lat, +mid.lon),
       t,
+      ts,
       vars: aloftVars(),
-      days: daysFor(t, now()),
+      days: daysFor(Math.max(...ts), now()),
       from: null
     };
   }
@@ -604,8 +612,9 @@ ${JSON.stringify(init?.headers || {})}`,
       from
     };
   }
-  /** Vents et températures en altitude aux lieux d'une route (samples, 24 au plus) à l'instant when : le modèle selon le
-   *  lieu du milieu (ou opts.model) ; { model { id, name, short }, run, time, profiles (un par lieu, dans l'ordre), weight,
+  /** Vents et températures en altitude aux lieux d'une route (samples, 24 au plus) à l'instant when (un tableau : un instant par
+   *  lieu, l'heure de passage) : le modèle selon le
+   *  lieu du milieu (ou opts.model) ; { model { id, name, short }, run, time (celui du premier lieu), times (un par lieu), profiles (un par lieu, dans l'ordre), weight,
    *  requests, cells } ; null (cacheOnly) s'il manque quelque chose. */
   async function aloft(samples, when, {
     model,
@@ -618,7 +627,7 @@ ${JSON.stringify(init?.headers || {})}`,
     const {
       pts,
       m,
-      t
+      ts
     } = q,
     r = await forecast(pts, q.vars, {
       model: m.id,
@@ -628,11 +637,12 @@ ${JSON.stringify(init?.headers || {})}`,
       onWait
     });
     if (!r) return null;
-    const profiles = profilesAt(r.locs, t);
+    const profiles = profilesAt(r.locs, ts);
     return {
       model: m,
       run: r.run,
-      time: profiles[0]?.time ?? t,
+      time: profiles[0]?.time ?? ts[0],
+      times: profiles.map((p, i) => p.time ?? ts[i]),
       profiles,
       weight: r.weight,
       requests: r.requests,

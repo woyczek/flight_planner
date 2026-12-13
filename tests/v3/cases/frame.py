@@ -18766,3 +18766,55 @@ def a586(c):
          'tasFromIas: the indicated speed at the sea level, 250 kt at FL250 is 363 kt (Mach 0.60), at 36 089 ft 435 kt (Mach 0.76), 100 kt at 5 000 ft 107.7 kt')
     c.eq(r['bad'], [None] * 5, 'a value that is not a number (or a negative indicated speed) gives null, never NaN')
     c.check_errors()
+
+
+@case('A587', 'The magnetic course of a leg is read at the middle of the leg (SOG-0928): legCourse gives the true course of the rhumb line and the magnetic one from the variation of aerodb.magVar at the middle point; no variation known, no magnetic course, never a guess',
+      'A', tags=('frame', 'maps', 'fuel'), designs=('standard',), screens=False, phone=True, night=False, langs4=False,
+      rule='SOG-0928 (lot 1, the relay): frame/lib/mag_course.js: magVarAt(lat, lon, aerodb) and legCourse(a, b, aerodb) -> { trueDeg, magDeg, magVar, at }; routeCourses(points, aerodb); the variation is east positive (magnetic = true - variation), asked at the middle of the leg on the rhumb line, longitude brought back to [-180, 180[; null when aerodb has no answer (no zone, no grid, an error, a value that is not a number): the screens write the true course alone')
+def a587(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    r = c.js("""async () => {
+      const M = await import('/frame/lib/mag_course.js').catch(() => null);
+      if (!M) return null;
+      const asked = [], mk = f => ({ magVar: async (la, lo) => { asked.push([la, lo]); return f(la, lo); } });
+      const E = { lat: 47, lon: 0 }, E2 = { lat: 47, lon: 2 };
+      const east = await M.legCourse(E, E2, mk(() => 3)), west = await M.legCourse(E, E2, mk(() => -3));
+      const north = await M.legCourse({ lat: 40, lon: 5 }, { lat: 44, lon: 5 }, mk(() => 4));
+      asked.length = 0;
+      await M.legCourse(E, E2, mk(() => 1));
+      const mid = asked.slice();
+      asked.length = 0;
+      const dateLine = await M.legCourse({ lat: 65, lon: 179 }, { lat: 65, lon: -179 }, mk(() => 2));
+      const line = asked.slice();
+      const none = await M.legCourse(E, E2, mk(() => null)), noAero = await M.legCourse(E, E2), broken = await M.legCourse(E, E2, { magVar: async () => { throw new Error('x'); } });
+      const odd = [];
+      for (const v of ['x', NaN, 200, Infinity, undefined]) odd.push((await M.legCourse(E, E2, mk(() => v))).magDeg);
+      const same = await M.legCourse(E, E, mk(() => 3)), unplaced = await M.legCourse({ lat: 'x', lon: 1 }, E2, mk(() => 3));
+      asked.length = 0;
+      const bad = [await M.magVarAt('x', 1, mk(() => 3)), await M.magVarAt(95, 1, mk(() => 3)), await M.magVarAt(47, 1, null)];
+      const noCall = asked.length;
+      const ok = await M.magVarAt(47, 1.5, mk(() => 2.5));
+      const legs = await M.routeCourses([{ lat: 47, lon: 0 }, { lat: 47, lon: 2 }, { lat: 47, lon: 6 }, { lat: 'x', lon: 7 }], mk((la, lo) => lo));
+      return { east, west, north, mid, dateLine, line, none, noAero, broken, odd, same, unplaced, bad, noCall, ok,
+        legs: legs.map(l => [l.trueDeg, l.magVar, l.magDeg]) }
+    }""")
+    c.ok(r is not None, r, 'frame/lib/mag_course.js exists and imports')
+    e, w, n = r['east'], r['west'], r['north']
+    c.eq([e['trueDeg'], e['magVar'], e['magDeg']], [90, 3, 87], 'a leg along a parallel, due east: true course 90, variation 3 east, magnetic 87 (magnetic = true - variation)')
+    c.eq([w['magVar'], w['magDeg']], [-3, 93], 'a west variation of 3 adds: magnetic 93')
+    c.eq([round(n['trueDeg'], 6), n['magDeg']], [0, 356], 'due north with a variation of 4 east is 356, never -4 (brought back to [0, 360[)')
+    c.eq(len(r['mid']), 1, 'one question to aerodb per leg')
+    c.ok(abs(r['mid'][0][0] - 47) < 1e-9 and abs(r['mid'][0][1] - 1) < 1e-9, r['mid'], 'the variation is asked at the middle of the leg (47, 1), not at an end')
+    c.eq(len(r['line']), 1, 'a leg over the date line is one question too')
+    c.ok(-180 <= r['line'][0][1] < 180 and abs(abs(r['line'][0][1]) - 180) < 1e-6, r['line'], 'over the date line the middle is at 180, brought back to [-180, 180[ before it is asked')
+    c.eq(r['dateLine']['trueDeg'], 90, 'the true course over the date line is the short way, east: 90')
+    for k in ('none', 'noAero', 'broken'):
+        c.eq([r[k]['trueDeg'], r[k]['magVar'], r[k]['magDeg']], [90, None, None], f'{k}: the true course stays, no variation and no magnetic course (no guess, no nearest aerodrome)')
+    c.eq(r['odd'], [None] * 5, 'an answer that is not a number, or beyond 90 degrees, gives no magnetic course')
+    c.eq([r['same']['trueDeg'], r['same']['magDeg']], [None, None], 'a leg of length zero has no course')
+    c.eq([r['unplaced']['trueDeg'], r['unplaced']['magDeg']], [None, None], 'a leg with an end that has no position has no course')
+    c.eq(r['bad'], [None, None, None], 'magVarAt: a latitude that is not a number, beyond 90, or no aerodb gives null')
+    c.eq(r['noCall'], 0, 'and aerodb is not asked')
+    c.eq(r['ok'], 2.5, 'magVarAt gives the number of aerodb')
+    c.eq(r['legs'], [[90, 1, 89], [90, 4, 86], [None, None, None]], 'routeCourses: one answer per leg, each with the variation of ITS middle point (here the longitude: 1 then 4); a leg with an unplaced end is empty')
+    c.check_errors()

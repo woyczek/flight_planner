@@ -294,6 +294,65 @@
         200));
     ck('décompte : écrit, onSpend avec le total du jour', (await S.w.spentToday()) === 21 && S.spend.at(-1) === 21, S.spend);
 
+    // ---------------------------------------------------------------- aloft à l\'heure de passage de chaque lieu (SOG-0928) : when peut être un tableau, un instant par lieu
+    {
+      const hr = h => Date.parse(`2026-10-28T${String(h).padStart(2, '0')}:00:00Z`);
+      const passing = [14, 15, 16, 17, 18].map(hr); // la route se vole : un lieu par heure
+      const S2 = mk();
+      const a2 = await S2.w.aloft(route, passing);
+      ck('aloft à plusieurs heures : toujours UNE demande, le même poids (la grille ne change pas)', S2.net.forecasts().length === 1 && a2
+        .requests === 1 && near(a2.weight, 21), `${S2.net.forecasts().length} · ${a2.requests} · ${a2.weight}`);
+      ck('aloft à plusieurs heures : chaque profil est lu à SON heure (14 Z, 15 Z… 18 Z)', a2.profiles.map(p => p.time).join() === passing
+        .map(t => t / 1000).join(), a2.profiles.map(p => p.time).join());
+      ck('aloft à plusieurs heures : le vent est celui de l\'heure du lieu (la prévision simulée gagne 1 nœud par heure)', a2.profiles
+        .every((p, i) => near(p.levels[0].kt - a1.profiles[i].levels[0].kt, i)), a2.profiles.map((p, i) => p.levels[0].kt - a1.profiles[i]
+          .levels[0].kt).join());
+      ck('aloft à plusieurs heures : { time } reste celui du premier lieu, { times } les donne tous', a2.time === passing[0] / 1000 && a2
+        .times.join() === passing.map(t => t / 1000).join(), `${a2.time} · ${a2.times}`);
+      ck('aloft à un seul instant : même résultat qu\'avant, times = cet instant partout', a1.times.length === 5 && a1.times.every(t =>
+        t === when / 1000), String(a1.times));
+      // un passage après-demain : les jours demandés vont jusqu\'à lui, toujours en une demande
+      const late = [14, 15, 16, 17].map(hr).concat([Date.parse('2026-10-30T02:00:00Z')]);
+      const S3 = mk();
+      const a3 = await S3.w.aloft(route, late);
+      ck('aloft à plusieurs heures : le dernier passage est après-demain, les jours vont jusqu\'à lui', S3.net.forecasts().length === 1 &&
+        /start_date=2026-10-28&end_date=2026-10-30/.test(S3.net.forecasts()[0]) && a3.profiles[4].time === late[4] / 1000, S3.net
+        .forecasts()[0]);
+      // un instant manquant ou invalide : l\'heure de la demande (maintenant, 9 Z), jamais un trou
+      const S4 = mk();
+      const a4 = await S4.w.aloft(route, [hr(14), null, 'pas une date', hr(17)]);
+      ck('aloft à plusieurs heures : un instant manquant ou invalide prend maintenant (9 Z), jamais un trou', a4.profiles.length === 5 && a4
+        .profiles.map(p => p.time).join() === [hr(14), hr(9), hr(9), hr(17), hr(9)].map(t => t / 1000).join(), a4.profiles.map(p => p
+          .time).join());
+      const k2 = await mk().w.cost({
+        kind: 'aloft',
+        samples: route,
+        when: late
+      });
+      ck('cost à plusieurs heures : trois jours, une demande, 21 appels', k2.requests === 1 && near(k2.weight, 21), JSON.stringify(k2));
+      const p2 = W.profilesAt([{
+        latitude: 47,
+        longitude: -1,
+        hourly: {
+          time: [0, 3600, 7200],
+          temperature_850hPa: [1, 2, 3],
+          wind_speed_850hPa: [10, 20, 30],
+          wind_direction_850hPa: [90, 180, 270]
+        }
+      }, {
+        latitude: 46,
+        longitude: 0,
+        hourly: {
+          time: [0, 3600, 7200],
+          temperature_850hPa: [1, 2, 3],
+          wind_speed_850hPa: [10, 20, 30],
+          wind_direction_850hPa: [90, 180, 270]
+        }
+      }], [0, 7200]);
+      ck('profilesAt : un tableau d\'instants, un par lieu', p2[0].levels[0].kt === 10 && p2[1].levels[0].kt === 30, JSON.stringify(p2.map(
+        p => p.levels[0].kt)));
+    }
+
     const k1 = await S.w.cost({
         kind: 'aloft',
         samples: route,

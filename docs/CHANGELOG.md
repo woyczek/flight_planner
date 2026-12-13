@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- **The magnetic course of a leg, and the wind at the hour of passage** (SOG-0928, lot 1, the frame's part; cases A587 new, A25 extended, red before / green after). `frame/lib/mag_course.js` is new: `magVarAt(lat, lon, aerodb)`, `legCourse(a, b, aerodb)` (true course of the rhumb line and magnetic course from the variation of `aerodb.magVar` read at the middle of the leg) and `routeCourses`; no answer from aerodb gives no magnetic course (never the nearest aerodrome). The weather layer's `aloft` takes one instant per place (the hour of passage) in the same single request, and `profilesAt` too. The three local copies of the variation in the Map stay for now (their owner, then AeroDB's grid).
 - **Météo: the cut's trajectory is the frame's vertical path** (SOG-0927, suite 2; case E103 new, red before / green after;
   `modules/atmosphere/atmo.js`, its SPEC and DECISIONS): `trajectory` made its own climb and descent from the profile's TOC and TOD
   (1 822 ft off the frame at 195 NM on a flight with steps, its TOD 4.7 NM off). It reads `profile.path` when Fuel wrote it, else
