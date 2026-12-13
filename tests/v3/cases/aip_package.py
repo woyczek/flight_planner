@@ -147,10 +147,13 @@ def k743(c):
     c.ok(refused({**members, 'points': 'x' * (r.MAX_MEMBER_CHARS * 20)}) == 'too-many-pages', 'sizes', 'members that are too large together are refused (too-many-pages) before anything is read')
     rows = '<table>' + '<tr><td>Z1</td><td>ABCDE</td><td>FGHIJ</td><td>1.0</td><td>FL100</td><td>FL200</td></tr>' * 150000 + '</table>'
     tags = '<p>' * 2000000 + 'x'
-    started = time.monotonic()
+    # the limit is on the CPU time of this process (time.process_time), not on the wall clock: a machine that runs other sessions at the same time
+    # stretches the wall clock of a bounded reader (10.9 s once, 11 to 22 s under a heavy load), not its CPU time (6.5 s idle, 8.7 s under load);
+    # 30 s of CPU keeps a margin of four, and a pattern that runs away on the page is counted in minutes; both times are written in the message
+    started, wall0 = time.process_time(), time.monotonic()
     many, text = package.rows_of(rows), package.text_of(tags)
-    took = time.monotonic() - started
-    c.ok(len(many) <= package.MAX_ROWS and took < 10 and len(text) <= package.MAX_MEMBER * 2, f'{len(many)} rows, {took:.1f} s', 'a table of 150 000 rows is read for at most 100 000, a page of 2 000 000 tags in a few seconds: the page readers are the standard parser, bounded, no pattern runs on a page')
+    took, wall = time.process_time() - started, time.monotonic() - wall0
+    c.ok(len(many) <= package.MAX_ROWS and took < 30 and len(text) <= package.MAX_MEMBER * 2, f'{len(many)} rows, {took:.1f} s CPU, {wall:.1f} s wall', 'a table of 150 000 rows is read for at most 100 000, a page of 2 000 000 tags in a few seconds: the page readers are the standard parser, bounded, no pattern runs on a page')
     c.eq(package.rows_of('<table><tr><td>A<script>evil()</script></td><td><!-- hidden -->B</td></tr></table>'), [['A', 'B']], 'script, style and comments are never a cell', what='no script')
 
 
