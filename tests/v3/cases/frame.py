@@ -1470,7 +1470,10 @@ def a45(c):
     c.ok(top <= c.box('[data-test-bar]')['t'] + 1, f'{top}', 'the test bar is among the bars measured')
     c.eq(float(clear.replace('px', '')), round(c.page.viewport_size['height'] - top + 8), 'the distance from the highest bar’s top to the foot, plus 8 px',
          tol=1, what='--f-bar-clear')
-    # the bar taller: followed while the note is there
+    # the bar taller: followed while the note is there.  Fuel draws its own result bar (.f-bar.fu-result), a little higher than this one: it is the bar the frame measures first, and the test bar
+    # becomes the highest only when it grows.  The frame must watch EVERY bar, not only the highest one: a quiet moment (no resize, no scroll, nothing else moving) before it grows
+    # makes the case independent of what the page happens to be doing at that instant (red 1 time in 3 on a loaded machine; certain with 300 ms)
+    c.wait(800)
     c.js("() => { document.querySelector('[data-test-bar]').style.height = '120px' }")
     c.until("""() => { const n = document.getElementById('fNotes').getBoundingClientRect(), b = document.querySelector('[data-test-bar]').getBoundingClientRect();
                        return n.bottom <= b.top - 7 }""", what='the notes follow a taller bar')

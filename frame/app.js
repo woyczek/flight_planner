@@ -1024,8 +1024,9 @@
    *  la fenêtre : --f-bar-clear sur .f-notes (frame.css) = la distance du haut de la barre au bas de la fenêtre, plus 8 px.
    *  Suivi seulement tant qu'une note est affichée (taille de la barre, fenêtre, défilement) ; écrit seulement si cela change. */
   const notesClear = (() => {
-    let bar = null,
-      clear = '',
+    const watched =
+      new Set(); // toutes les barres qui comptent sont suivies, pas seulement la plus haute : une autre qui grandit peut devenir la plus haute
+    let clear = '',
       raf = 0,
       on = false;
     const ro = new ResizeObserver(() => later()),
@@ -1044,19 +1045,26 @@
         top = h;
       // la barre visible la plus haute parmi celles collées dans la moitié basse de la fenêtre (une vue cachée n'a pas de boîte) :
       // .f-bar, ou le pied qu'un écran déclare lui-même par data-f-foot (le pied de l'atelier des missions : SOG-0517)
-      for (const b of box.childElementCount ? document.querySelectorAll('.f-bar, [data-f-foot]') : []) {
+      const all = box.childElementCount ? [...document.querySelectorAll('.f-bar, [data-f-foot]')] : [];
+      for (const b of all) {
         const r = b.getClientRects().length ? b.getBoundingClientRect() : null;
         if (r && r.height && r.top > h / 2 && r.top < top && r.bottom <= h + 1) {
           best = b;
           top = r.top;
         }
       }
-      if (best !== bar) {
-        if (bar) ro.unobserve(bar);
-        bar = best;
-        if (bar) ro.observe(bar);
-      }
-      const v = bar ? `${Math.ceil(h - top + 8)}px` : '';
+      // toutes sont observées (A45 : la barre d'un module est la plus haute, la barre d'un autre écran grandit et la dépasse : sans son observation les notes restaient sous elle)
+      for (const b of watched)
+        if (!all.includes(b)) {
+          ro.unobserve(b);
+          watched.delete(b);
+        }
+      for (const b of all)
+        if (!watched.has(b)) {
+          ro.observe(b);
+          watched.add(b);
+        }
+      const v = best ? `${Math.ceil(h - top + 8)}px` : '';
       if (v !== clear) {
         clear = v;
         if (v) box.style.setProperty('--f-bar-clear', v);
@@ -1068,9 +1076,9 @@
         const listen = on ? 'addEventListener' : 'removeEventListener';
         window[listen]('resize', later, OPT);
         document[listen]('scroll', later, OPT);
-        if (!on && bar) {
-          ro.unobserve(bar);
-          bar = null;
+        if (!on) {
+          for (const b of watched) ro.unobserve(b);
+          watched.clear();
         }
       }
     }
