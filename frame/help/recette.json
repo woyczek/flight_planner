@@ -3,7 +3,7 @@
  "generated": {
   "tool": "tools/recette_build.py",
   "at": "2026-12-13",
-  "tests": 564,
+  "tests": 565,
   "verdicts": 318
  },
  "apps": [
@@ -7906,6 +7906,16 @@
    "test": "Carburant › Devis : la tuile « TOD avant l’arrivée » suit le taux de descente (72 NM sur un vol en FL260 à 1 500 ft/min, au lieu de 92) ; aucun chiffre de carburant ne bouge. Carte › Coupe du même vol : le début de descente est au même endroit que sur la tuile, les paliers montrés sont ceux du devis, et avec une SID et une STAR, leurs altitudes imposées sont sur le profil (par exemple « 5000 ft » à la SID). Suites (13/12) : avec une fiche dont la descente est donnée en Badin, la tuile « TOD avant l’arrivée » est calculée avec la vitesse vraie (la descente est un peu plus longue qu’avant, le TOD plus loin de l’arrivée) ; Météo › Coupe suit le même chemin vertical que la Carte ; un vol écrit à",
    "since": "2026-12-12",
    "state": "known"
+  },
+  {
+   "id": "SOG-0928",
+   "app": "pilote",
+   "title": {
+    "fr": "Carte : cap magnétique par tronçon et plan de navigation au chrono"
+   },
+   "test": "Météo › Coupe ou tableau des échantillons d’un vol en FL400 : une température de −56,5 °C est dite ISA +0 (avant : +8) ; sous FL360 rien ne change. Carburant › profil réel : la ligne ISA en tirets fait un coude à la tropopause (36 000 ft) au lieu d’une droite. Tableau de navigation et chiffres de la Carte : à venir, dans les lots suivants de la fiche.",
+   "since": "2026-12-13",
+   "state": "known"
   }
  ],
  "decisions": [
@@ -7921,20 +7931,6 @@
     "Plus tard"
    ],
    "since": "2026-12-11",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0386",
-   "fiche": "SOG-0928",
-   "app": "pilote",
-   "question": "Sur le tracé de la Carte, à la place des distances, à chaque point tournant (ou à l’entrée dans l’écran quand le point précédent n’est pas visible) : quel chiffre ?",
-   "context": "Tu as écrit le 12/12 : « tu mets le cap magnétique de la route (à chaque intersection, ou « dans l’écran » quand on ne voit pas le point précédent ». La place est donc fixée. Le relais a lu la valeur comme la route magnétique (deuxième choix). L’ergonome propose le premier : avec la route sur la carte (171) et le cap dans le tableau (176), le même tronçon porte deux chiffres différents, et c’est une erreur de lecture en vol assurée. Sans vent connu, les deux chiffres sont égaux. Dans les deux cas, une étiquette qui ne tient pas à l’écran n’est pas dessinée, et sa valeur reste dans le tableau.",
-   "options": [
-    "Le cap à suivre : corrigé du vent, le même chiffre que la colonne en gros du tableau",
-    "La route magnétique, sans le vent"
-   ],
-   "since": "2026-12-13",
    "state": "todo",
    "recommended": 0
   },
@@ -8864,6 +8860,23 @@
    "choice": 0,
    "text": "",
    "at": "2026-12-11T17:00:46Z"
+  },
+  {
+   "id": "Q-0386",
+   "fiche": "SOG-0928",
+   "app": "pilote",
+   "question": "Sur le tracé de la Carte, à la place des distances, à chaque point tournant (ou à l’entrée dans l’écran quand le point précédent n’est pas visible) : quel chiffre ?",
+   "context": "Tu as écrit le 12/12 : « tu mets le cap magnétique de la route (à chaque intersection, ou « dans l’écran » quand on ne voit pas le point précédent ». La place est donc fixée. Le relais a lu la valeur comme la route magnétique (deuxième choix). L’ergonome propose le premier : avec la route sur la carte (171) et le cap dans le tableau (176), le même tronçon porte deux chiffres différents, et c’est une erreur de lecture en vol assurée. Sans vent connu, les deux chiffres sont égaux. Dans les deux cas, une étiquette qui ne tient pas à l’écran n’est pas dessinée, et sa valeur reste dans le tableau.",
+   "options": [
+    "Le cap à suivre : corrigé du vent, le même chiffre que la colonne en gros du tableau",
+    "La route magnétique, sans le vent"
+   ],
+   "since": "2026-12-13",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 1,
+   "text": "le cap vrai, bien sûr.",
+   "at": "2026-12-13T18:58:02Z"
   }
  ],
  "readers": [
@@ -9015,16 +9028,22 @@
    "file": "tools/report-vfr/vac_parser.py",
    "question": "Sans urgence, pas de relivraison demandée tout de suite : ton lecteur réutilise sa sortie précédente sur la seule version (parserVersion, vac_parser.py vers les lignes 341-347). Un changement de calage sans montée de version est donc réutilisé tel quel. Peux-tu monter la version à chaque changement de calage ?",
    "closes": "Un commit fix où toute modification du calage monte parserVersion.",
-   "state": "todo",
-   "blocks": "Rien de bloquant aujourd'hui : c'est une garde contre un ancien résultat réutilisé après un correctif."
+   "state": "taken",
+   "blocks": "Rien de bloquant aujourd'hui : c'est une garde contre un ancien résultat réutilisé après un correctif.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-13T18:56:41Z"
   },
   {
    "id": "Q-0356",
    "file": "tools/report-vfr/refresh_vfr.py",
    "question": "Sans urgence : refresh_vfr relit data/vfr-compiled.json et le réécrit dans la même famille (plus history/). Relire sa sortie précédente est permis à un outil qui n'écrit pas dans la famille qu'il lit (garde-fou, point 9) ; ici, lecture et écriture sont à séparer.",
    "closes": "Un commit fix où refresh_vfr n'écrit plus dans la famille qu'il lit.",
-   "state": "todo",
-   "blocks": "Rien de bloquant aujourd'hui."
+   "state": "taken",
+   "blocks": "Rien de bloquant aujourd'hui.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-13T18:56:42Z"
   },
   {
    "id": "Q-0385",
