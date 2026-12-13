@@ -18945,3 +18945,22 @@ def a595(c):
     c.ok(abs(r['fl100'][0]) < 0.01 and abs(r['fl100'][1] - 4.812) < 0.01, r['fl100'], 'at 10 000 ft ISA is -4.8 °C: -4.8 °C is a deviation of 0, 0 °C is +4.8')
     c.eq(r['bad'], [None] * 10, 'an altitude or a temperature that is empty, absent or not a number gives null, never NaN (0 °C is a value)')
     c.check_errors()
+
+
+@case('A596', 'A number in a .f-table is aligned to the right and set in tabular figures (the CSS rule had lost a semicolon: both declarations were dropped in every design)',
+      'A', tags=('frame', 'design'), night=False,
+      rule='frame/design/primitives.css: `.f-table .f-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }` (the semicolon after « right » was missing, the browser dropped text-align and font-variant-numeric: no number of a .f-table was right-aligned or tabular, in any screen using the table); read on the computed style of a cell, a header cell and a text cell of a table added to a live page, in every design')
+def a596(c):
+    c.open('settings')
+    r = c.js("""() => {
+      const t = document.createElement('table'); t.className = 'f-table';
+      t.innerHTML = '<thead><tr><th>Level</th><th class="f-num">Fuel</th></tr></thead><tbody><tr><td>FL065</td><td class="f-num">146 kg</td></tr></tbody>';
+      document.body.append(t);
+      const s = e => { const k = getComputedStyle(e); return [k.textAlign, k.fontVariantNumeric, k.whiteSpace] };
+      const out = { num: s(t.querySelector('td.f-num')), head: s(t.querySelector('th.f-num')), text: s(t.querySelector('td:not(.f-num)')) };
+      t.remove(); return out;
+    }""")
+    c.eq(r['num'], ['right', 'tabular-nums', 'nowrap'], 'a number cell of a .f-table: text-align right, tabular figures, no wrap')
+    c.eq(r['head'], ['right', 'tabular-nums', 'nowrap'], 'a number column header (th.f-num) follows its numbers')
+    c.eq(r['text'][0], 'left', 'a text cell stays on the left')
+    c.check_errors()

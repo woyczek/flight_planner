@@ -344,7 +344,8 @@ details.f-card[open]>summary {
   font-weight: 600
 }
 .f-table .f-num {
-  text-align: right font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap
 }
 
