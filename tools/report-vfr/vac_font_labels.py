@@ -14,7 +14,7 @@ _NAMES={name:str(i) for i,name in enumerate(('zero','one','two','three','four','
 _NAMES.update(degree='°',ordmasculine='º',space=' ',period='.',hyphen='-',slash='/',quotesingle="'",quotedbl='"')
 _MT=re.compile(r'/MT([0-9]{1,3})')
 _CID=re.compile(r'\(cid:([0-9]{1,5})\)')
-_LABEL=re.compile(r'(?:(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?|(?:[0-2][0-9]{2}|3[0-5][0-9]|360)[°º])')
+_LABEL=re.compile(r'(?:RWY|QFU|(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?|(?:[0-2][0-9]{2}|3[0-5][0-9]|360)[°º])')
 
 def _object(value):return value.get_object() if hasattr(value,'get_object') else value
 

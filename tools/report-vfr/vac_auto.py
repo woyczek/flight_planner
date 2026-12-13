@@ -257,7 +257,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=12
+CIRCUIT_READING=13
 CIRCUIT_RW=re.compile(r'(0[1-9]|[12][0-9]|3[0-6])([LRC]?)$')
 CIRCUIT_QFU=re.compile(r'([0-3][0-9]{2})[°º]$')
 
@@ -608,6 +608,7 @@ def circuit_runway_verdicts(pages,assessment):
     labels={r['runway'] for p in pages for r in p.get('circuits',[])}
     from vac_trace_geometry import LANDING
     landing=[p for p in pages if LANDING.search(p.get('text',''))]
+    labels.update(r['runway'] for p in landing for r in p.get('runwayTableEvidence',{}).get('rows',[]))
     labels.update(r['runway'] for p in pages for r in p.get('nativeTrackGeometry',{}).get('directedTurns',[]))
     labels.update(r['runway'] for p in landing for r in p.get('nativeTrackGeometry',{}).get('runwayAxes',[]))
     if len(labels)>MAX_CIRCUIT_RUNWAYS:raise ValueError('runway verdict bound')
@@ -636,6 +637,7 @@ def circuit_runway_verdicts(pages,assessment):
             'referenceProtocol':None,'detectors':detectors,'textMentions':bool(assessment['textScan']['mentions']),
             'unread':['assembler-runway-crosscheck-pending','family-reference-qualification-incomplete'],'pages':assessment['pageEvidence'],
             'sourceHandEvidence':[r for p in pages for r in p.get('nativeTrackGeometry',{}).get('directedTurns',[]) if r['runway']==runway],
+            'sourceRunwayTableEvidence':[r for p in landing for r in p.get('runwayTableEvidence',{}).get('rows',[]) if r['runway']==runway],
             'sourceRunwayAxes':[dict(r,sha256=assessment['sha256'],page=p['pdfPage']) for p in landing for r in p.get('nativeTrackGeometry',{}).get('runwayAxes',[]) if r['runway']==runway]}
         rows.append(resolve_runway_verdict(runway,proof))
     return rows
@@ -655,7 +657,7 @@ def automatic_seed(entry):
     for kind,source in entry['sources'].items():
         digest=circuit_source_sha(source['file'])
         if source.get('sha256') not in (None,digest):raise ValueError('automatic VAC source digest changed')
-        reader=PdfReader(source['file']);pages=[];texts=[];arp=None;expected_pages=len(reader.pages);trace_chars=0;trace_budget_failed=False;font_chars=0
+        reader=PdfReader(source['file']);pages=[];texts=[];arp=None;expected_pages=len(reader.pages);trace_chars=0;trace_budget_failed=False;font_chars=0;runway_table_chars=0
         with pdfplumber.open(source['file'])as pdf:
             native_pages=len(pdf.pages)
             for n,(raw,p)in enumerate(zip(reader.pages,pdf.pages),1):
@@ -679,6 +681,15 @@ def automatic_seed(entry):
                 circuit_records=records
                 try:circuit_records=merge_font_labels(records,font_labels)
                 except ValueError as error:font_labels['detail']=str(error);font_labels['unread']='encoded-labels-unread'
+                from vac_runway_table import read as read_runway_table
+                runway_table={'schema':1,'sha256':digest,'page':n,'header':None,'rows':[],'rejected':[],'stats':{},'requiresReview':True,'unread':['table-reader-refused']}
+                try:
+                    if runway_table_chars>=1000000:raise ValueError('runway table source evidence bound')
+                    table=read_runway_table(circuit_records,sha256=digest,page=n)
+                    encoded_size=len(json.dumps(table,ensure_ascii=False,allow_nan=False,separators=(',',':')))
+                    if runway_table_chars+encoded_size>1000000:runway_table_chars=1000000;raise ValueError('runway table source evidence bound')
+                    runway_table_chars+=encoded_size;runway_table=table
+                except ValueError as error:runway_table['detail']=str(error)
                 native=[]
                 families={name:{'state':'echec','hands':[],'evidence':[]} for name in CIRCUIT_FAMILIES}
                 circuit_read={'circuits':[],'unread':['circuit-unread'],'stats':{}}
@@ -709,7 +720,7 @@ def automatic_seed(entry):
                 except ValueError as error:circuit_read['unread'].append(str(error))
                 pages.append({'pdfPage':n,'widthPt':p.width,'heightPt':p.height,'text':text,'calibration':cal,'vectors':[(r,ink)for r,ink,obj in candidates],
                     'features':automatic_features(p,cal,entry['icao'],kind,n)if cal else [],
-                    'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats'],'nativeTrackGeometry':trace_geometry,'fontLabelEvidence':font_labels,'circuitDetectors':families,'runwayLabels':runway_labels,'nativePathCount':len(p.curves)+len(p.lines)+len(p.rects),'rasterImageCount':len(p.images)})
+                    'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats'],'nativeTrackGeometry':trace_geometry,'fontLabelEvidence':font_labels,'runwayTableEvidence':runway_table,'circuitDetectors':families,'runwayLabels':runway_labels,'nativePathCount':len(p.curves)+len(p.lines)+len(p.rects),'rasterImageCount':len(p.images)})
         audit['sources'][kind]={'pages':pages,'arp':arp,'terrainElevationFt':None,'fatoElevationFt':None,'sha256':digest,'circuits':[row for page in pages for row in page['circuits']]}
         first='\n'.join(texts[:2]);alt=re.search(r'ALT\s+AD\s*:\s*(\d+)',first);fato=re.search(r'ALT\s+FATO\s*:\s*(\d+)',first)
         if alt:audit['sources'][kind]['terrainElevationFt']=int(alt[1])
@@ -720,7 +731,7 @@ def automatic_seed(entry):
         audit['sources'][kind]['circuitAssessment']=circuit_assessment(pages,expected_pages,native_pages,digest,metadata['cycle'])
         audit['sources'][kind]['runwayVerdicts']=circuit_runway_verdicts(pages,audit['sources'][kind]['circuitAssessment'])
         audit['candidateCount']+=sum(len(p['features'])for p in pages)
-    audit['vac']={'fontLabelCandidates':{kind:[p['fontLabelEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'nativeTrackCandidates':{kind:[p['nativeTrackGeometry'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'runwayVerdicts':{kind:chart['runwayVerdicts'] for kind,chart in audit['sources'].items()},'circuitAssessments':{kind:chart['circuitAssessment'] for kind,chart in audit['sources'].items()},'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
+    audit['vac']={'runwayTableCandidates':{kind:[p['runwayTableEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'fontLabelCandidates':{kind:[p['fontLabelEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'nativeTrackCandidates':{kind:[p['nativeTrackGeometry'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'runwayVerdicts':{kind:chart['runwayVerdicts'] for kind,chart in audit['sources'].items()},'circuitAssessments':{kind:chart['circuitAssessment'] for kind,chart in audit['sources'].items()},'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
     audit['readerStamp']=reader_stamp('vac_auto',CIRCUIT_READING,[x['source'] for x in audit['sources'].values()])
     return canonical(audit)
 
@@ -731,7 +742,7 @@ def extract_automatic(entry):
         'analysis':{'status':'calculé','scope':'none','notes':['Sélections automatiques candidates ; pistes, sens et conditions non validés.']},
         'source':entry['sources'].get('VAC')or next(iter(entry['sources'].values())),'generatedAt':None,'points':[],'routes':[],'notes':[],
         'vac':{'schemaVersion':'1.0','sources':copy.deepcopy(entry['sources']),'charts':{},'circuits':[],'circuitCandidates':[],'terrainElevationFt':None,'fatoElevationFt':None,
-            'extractionMode':'automatic_candidates','circuitReading':CIRCUIT_READING,'fontLabelCandidates':copy.deepcopy(audit['vac']['fontLabelCandidates']),'nativeTrackCandidates':copy.deepcopy(audit['vac']['nativeTrackCandidates']),'circuitAssessments':copy.deepcopy(audit['vac']['circuitAssessments']),'runwayVerdicts':copy.deepcopy(audit['vac']['runwayVerdicts']),'corrections':{'applied':0,'stale':[]},'quality':{'reviewRequired':True,'unresolvedMapPages':[]}}}
+            'extractionMode':'automatic_candidates','circuitReading':CIRCUIT_READING,'runwayTableCandidates':copy.deepcopy(audit['vac']['runwayTableCandidates']),'fontLabelCandidates':copy.deepcopy(audit['vac']['fontLabelCandidates']),'nativeTrackCandidates':copy.deepcopy(audit['vac']['nativeTrackCandidates']),'circuitAssessments':copy.deepcopy(audit['vac']['circuitAssessments']),'runwayVerdicts':copy.deepcopy(audit['vac']['runwayVerdicts']),'corrections':{'applied':0,'stale':[]},'quality':{'reviewRequired':True,'unresolvedMapPages':[]}}}
     for kind,chart in audit['sources'].items():
         source=copy.deepcopy(chart['source']);pages=[]
         a['vac']['sources'][kind]=source

@@ -211,3 +211,5 @@ documentation | tools/report-vfr/MODE-D-EMPLOI.md | changed | Separer le geste a
 documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Reporter les familles reutilisables et les limites de couverture, sans promettre un nouveau pays branche. | EAIP-20261213
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les etiquettes VAC decodees depuis la police, leur provenance et leurs limites. | VAC-20261213-B
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les lignes RWY QFU et pourquoi leur position ne localise pas un seuil sur la carte. | VAC-20261213-B
