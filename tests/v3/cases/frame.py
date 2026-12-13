@@ -18997,3 +18997,54 @@ def a597(c):
     c.eq(twice, ['undefined', 2, True], 'cut twice: the script stays missing (two failed requests noted), nothing replaces it, and the view is not empty')
     c.eq([e for e in c.errors if 'FramePageWait' in e or 'is not defined' in e], [], 'no ReferenceError: the call is guarded')
     c.check_errors()
+
+
+# SOG-0927 n° 7 : une seule définition de l'échappement HTML. PENDING : les fichiers qui gardent encore leur copie, avec la raison ; la liste ne fait que rétrécir (un fichier
+# qui n'y figure pas et qui redéfinit esc fait échouer le cas).
+_ESC_PENDING = {
+    'modules/fuel/': "Features y écrit le tableau de SOG-0928 : passe à frame/lib/esc.js dans son lot",
+    'modules/maps/': "Features y écrit le tableau de SOG-0928 : passe à frame/lib/esc.js dans son lot",
+    'modules/data/': "BUGS y fait les dates, avec son esc : passe à frame/lib/esc.js dans son lot",
+    # le commit suivant (le même lot) remplace ceux-ci : leur écrivain a donné son accord
+    'modules/aircraft/': "BUGS", 'modules/atmosphere/': "Features", 'modules/flightlog/': "Features", 'modules/missions/': "Création et Features",
+    'modules/report/': "Features", 'modules/website/': "Sécurisation",
+}
+
+
+@case('A598', 'One HTML escape for the frame and the modules (SOG-0927 n° 7): FrameEsc turns & < > " \' into numeric entities and null / undefined into the empty text; the Markdown render protects the apostrophe; no file redefines it',
+      'A', tags=('frame',), designs=('standard',), screens=False, phone=True, night=False, langs4=False,
+      rule='SOG-0927 n° 7: 42 copies of esc in frame/ and modules/ in three behaviours (numeric entities, named entities, and the Markdown render that did not protect the apostrophe and wrote « null » for a missing value): one text that goes into a single-quoted attribute, or comes from the data repository, must be escaped the same way everywhere. Kept: the majority (frame/DECISIONS.md, 13 Dec 2026)')
+def a598(c):
+    c.open('settings')
+    r = c.js("""async () => {
+      const e = window.FrameEsc || String;
+      if (!window.DocMarkdown) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('frame/lib/markdown.js', location.origin + '/').href; s.onload = res; s.onerror = rej; document.head.append(s); });
+      const box = document.createElement('div');
+      box.innerHTML = window.DocMarkdown.render("`it's` and [l'a](https://example.org/it's?a=1&b=2)").html;
+      const html = window.DocMarkdown.render("`it's`").html;
+      return {
+        text: e(`it's "a" & <b>`), none: [e(null), e(undefined), e('')], num: [e(0), e(false), e(12.5)],
+        code: html, a: box.querySelector('a')?.getAttribute('href'), kind: typeof e,
+        attr: (() => { const d = document.createElement('div'); d.innerHTML = `<p title='${e("x' onmouseover='alert(1)")}'>t</p>`; const p = d.querySelector('p'); return [p.getAttribute('title'), p.attributes.length]; })(),
+      };
+    }""")
+    c.ok('it&#39;s' in r['code'] and "it's" not in r['code'], r['code'], 'the Markdown render protects the apostrophe of a code span (it did not)')
+    c.eq(r['kind'], 'function', 'FrameEsc is the page\'s escape')
+    c.eq(r['text'], 'it&#39;s &#34;a&#34; &#38; &#60;b&#62;', 'the five characters become numeric entities, the apostrophe included')
+    c.eq(r['none'], ['', '', ''], 'null, undefined and the empty text give the empty text')
+    c.eq(r['num'], ['0', 'false', '12.5'], 'a number or a boolean is written as String() writes it')
+    c.eq(r['attr'], ["x' onmouseover='alert(1)", 1], 'an apostrophe in a single-quoted attribute stays inside the attribute: no second attribute is born')
+    c.eq(r['a'], "https://example.org/it's?a=1&b=2", 'the link of the Markdown render reads back as written (the entities are the browser\'s to read)')
+    # no file redefines it (the comments removed): a .replace on the five characters with a character-by-character answer
+    own = []
+    for base in ('frame', 'modules'):
+        for p in sorted((ROOT / base).rglob('*.js')):
+            rel = p.relative_to(ROOT).as_posix()
+            if '/maquette/' in rel or '/test/' in rel or rel.endswith('/esc.js') or any(rel.startswith(k) for k in _ESC_PENDING):
+                continue
+            t = re.sub(r'(?m)^\s*//.*$|/\*.*?\*/', '', p.read_text(encoding='utf-8'), flags=re.S)
+            if re.search(r"""replace\(\s*/\[&<>"'?\]/g""", t):
+                own.append(rel)
+    c.eq(own, [], 'no file of frame/ or modules/ (outside the pending ones, ' + ', '.join(_ESC_PENDING) + ') redefines the escape: they read FrameEsc')
+    c.check_errors()
+

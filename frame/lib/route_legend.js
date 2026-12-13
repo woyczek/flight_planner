@@ -13,6 +13,7 @@
 //   viaOf(via, layer)  ce que route_alts.json porte par tronçon (INTEGRATION de Carburant § 3 bis) : l'identifiant de la voie, DCT, FRA
 //                      (un direct de la couche FRA) ou '' ; seize signes au plus, majuscules.
 //   labelOf(id, lang)  le mot d'une nature ; legendHtml(lang, ids?) la rangée « trait + mot » (SVG en ligne, sans script).
+import './esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 export const LANGS = ['fr', 'en', 'de', 'es'];
 export const LAYERS = ['SID', 'LOW', 'HIGH', 'FRA', 'STAR', 'APP'];
 export const NATURES = Object.freeze([{
@@ -56,13 +57,7 @@ export const NATURES = Object.freeze([{
   dash: Object.freeze(n.dash)
 })));
 const AIRWAY = /^[A-Z0-9]{1,16}$/;
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;'
-})[c]);
+const esc = globalThis.FrameEsc;
 const at = lang => Math.max(0, LANGS.indexOf(lang));
 /** La nature d'un tronçon (voir l'en-tête). */
 export function natureOf(via, layer) {

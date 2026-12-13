@@ -49,6 +49,7 @@ export const meta = {
     'view_state.js?v=0',
     'flight_time.js?v=0',
     'mission_view.js?v=0', 'pilot.js?v=0', 'lib/safe_text.js?v=0', '../../frame/lib/text.js?v=0', '../missions/drawers.js?v=0',
+    '../../frame/lib/esc.js?v=0', // SOG-0927 : l'échappement HTML du cadre, importé par fold, icons, sortlist, reorder, suggest_list et typed_lines (I26)
     '../../frame/lib/crossing.js?v=0',
     '../../frame/lib/fold.js?v=0', // SOG-0843 L2 : le pli commun des cartes du vol (flight_charts.js)
     '../../frame/lib/hit_target.js?v=0', // (a1) : importé par choose.js (cible commune du doigt)

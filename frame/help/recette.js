@@ -7,7 +7,7 @@
   // Contexte donné par frame/app.js : { t, lang, own, root, notify, launcher }. Le fichier et la réponse du lanceur sont des entrées non fiables : tout est échappé, borné et filtré.
   // SOG-0497 : ce qui est en vigueur pour une fiche ou une question est la plus récente des entrées (le magasin de l'appareil d'abord, puis le fichier du lanceur, le dépôt, la liste générée) ;
   // les travaux de l'écran au lanceur passent un par un (il n'en fait tourner qu'un qui écrit) et ce qui est refusé « occupé » ou sans réponse se retente seul ; un geste = un verdict.
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const esc = window.FrameEsc;
   const STORE = 'device/recette.json';
   const ID = /^SOG-\d{4}$/;
   const AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;

@@ -14,9 +14,10 @@
 //     `attr` est l'attribut data-… qui sert à le retrouver (« data-q » pour « Mes signalements », « data-find » pour la recette où « data-q » nomme déjà les lignes) ; `value` : le texte à y remettre à un redessin.
 // Ce que ce fichier ne fait PAS : surligner (c'est marks() de Signaler, qui pose <mark> sur le texte d'origine par indices), trier, filtrer par état, ni écrire où que ce soit.
 
+import './esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 const WORD = /[\p{L}\p{N}]/u;
 const ID = /(?<![\p{L}\p{N}])(q|sog)[\s-]*(\d{1,4})(?![\p{L}\p{N}])/giu;
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 
 /** Le texte plié pour chercher : sans accents (NFKD sans les marques combinantes), en minuscules. */
 export const foldText = s => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();

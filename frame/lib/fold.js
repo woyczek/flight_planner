@@ -17,8 +17,9 @@
 //   foldOf(root, key) → le <details data-fold="key"> de root, ou null ; openFold(root, key) → l'ouvre s'il est fermé et le rend (un lien qui mène à une carte ouvre d'abord son pli).
 // Ce que ce fichier ne fait PAS : réagir à l'ouverture (lire un fichier, démarrer une carte : l'appelant le fait dans son set), ni redessiner, ni animer.
 
+import './esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 /** Échappe pour le texte et pour une valeur d'attribut entre guillemets. */
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 /** Les attributs d'un objet : « data-x="v" » ; faux ou absent : rien ; true : le nom seul. */
 const attrsOf = o => Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^[a-z][a-z0-9-]*$/.test(k) && v !== false &&
     v != null)

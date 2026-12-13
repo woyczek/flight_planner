@@ -157,7 +157,7 @@
   // celle de app.js seule ne voyait pas un module, la recette, la feuille de route ou la couche de données changés
   const OWN_SUITE = (m => /^[0-9a-f]{8,64}$/.test(m) ? m : '')(document.querySelector('meta[name="sog-suite"]')?.content || '');
   const $ = id => document.getElementById(id);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const esc = window.FrameEsc;
 
   // ---------------------------------------------------------------- les applications
   // une application = un jeu de modules nommé du même cadre (son rail, sa barre d'onglets, ses écrans, son nom), choisie

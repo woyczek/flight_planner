@@ -25,6 +25,7 @@
 //                                      onDrop({ list, id, from, to }) si to !== from. Près du bord haut ou bas de la zone qui défile, le défilement part tout seul, borné à la liste, jusqu'au lâcher ou à Échap.
 //   dragPlan(rects, from, y), slotAt, scrollStep, limitStep, pastThreshold : les calculs purs du glisser et du défilement (banc).
 //   TEXTS                            → les textes du bloc, quatre langues (flèches, groupe, titres des flèches fermées).
+import './esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 export const DIRS = Object.freeze(['up', 'down']);
 /** Les textes du bloc (fr, en, de, es) ; la langue vient de l'appel. */
 export const TEXTS = Object.freeze({
@@ -50,13 +51,7 @@ const LANGS = ['fr', 'en', 'de', 'es'];
 const line = (k, lang) => TEXTS[k][Math.max(0, LANGS.indexOf(lang))];
 const MAX_ITEMS = 2000;
 const MAX_TEXT = 200;
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;'
-})[c]);
+const esc = globalThis.FrameEsc;
 /** Un texte du module : sans caractère de commande, borné. */
 const text = s => typeof s === 'string' || typeof s === 'number' ? String(s).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0,
   MAX_TEXT) : '';

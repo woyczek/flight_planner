@@ -7,7 +7,7 @@
   //   · un PILOTE : un document par signalement, pilot/<trigramme>/signalements/<id>.json, par l'envoi groupé du dépôt de données ; jamais de capture, jamais de courriel ni d'hôte.
   // Un signalement qui ne part pas (lanceur arrêté sur le poste de l'ergonome) reste sur l'appareil, « non envoyé », et part au retour. Contexte donné par frame/app.js : { t, lang, own, data, root, notify, launcher, version, from,
   // trigram }. Tout ce qui vient d'ailleurs (réponse du lanceur, fichiers d'un pilote, magasin de l'appareil) est une entrée non fiable : échappé, borné, filtré par les mêmes règles que le verbe.
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const esc = window.FrameEsc;
   const STORE = 'device/signaler.json';
   const KINDS = ['bug', 'regression', 'ergonomics', 'performance', 'request'];
   const SCREENS = ['aircraft', 'atmosphere', 'data', 'flightlog', 'fuel', 'hello', 'keepdemo', 'keepmap', 'maps', 'missions', 'report',

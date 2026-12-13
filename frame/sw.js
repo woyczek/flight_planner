@@ -30,7 +30,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'aerodb/pelican.js', 'aerodb/basulm.js', 'aerodb/heli.js', 'aerodb/perimeter.js', 'aerodb/ground.js',
     // aerodb/lnmperf.js et aerodb/aar.js : chargés par aerodb à leur première demande, gardés alors (pas à l'installation)
     'settings/admin_links.js', 'settings/config.js', 'settings/join.js', 'lib/qr.js', 'lib/clipboard.js', 'lib/token_expiry.js',
-    'lib/conflicts_screen.js', 'lib/long_tasks.js', 'lib/module_files.js', 'lib/company_logo.js', 'lib/page_wait.js',
+    'lib/conflicts_screen.js', 'lib/long_tasks.js', 'lib/module_files.js', 'lib/company_logo.js', 'lib/esc.js', 'lib/page_wait.js',
     'lib/classic_replay.js', 'lib/size_text.js',
     'lib/atc_watch.js',
     'lib/airspace_entry.js',

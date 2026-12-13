@@ -20,6 +20,7 @@ import {
   own,
   plain
 } from './untrusted.js';
+import './esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 /** Les textes du bloc (fr, en, de, es) ; la langue vient de l'appel. */
 export const TEXTS = Object.freeze({
@@ -47,13 +48,7 @@ const labelOf = (col, lang) => typeof col?.label === 'string' ? col.label : Stri
   .label[
     0] ?? col.key : col?.key ?? '');
 /** Un texte échappé pour le HTML (contenu et attributs). */
-const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;'
-})[ch]);
+const esc = globalThis.FrameEsc;
 const typeOf = col => TYPES.includes(col?.type) ? col.type : 'text';
 /** Le premier sens d'une colonne : le sien, sinon texte croissant, nombre / date / durée décroissants. */
 const firstOf = col => col?.first === 'asc' || col?.first === 'desc' ? col.first : typeOf(col) === 'text' ? 'asc' : 'desc';

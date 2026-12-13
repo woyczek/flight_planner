@@ -22,14 +22,9 @@
 //   'incomplete' (une zone n'a pas pu être lue) : la liste finit alors par une ligne qui ne se choisit pas et le dit ; 'ready' ou rien : aucune ligne.
 //   Une liste partielle se lisait sinon comme « ce terrain n'existe pas ». L'appelant redemande ('loading' : aerodb n'émet aucun évènement).
 
+import './esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 /** Échappe un texte pour du HTML. */
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;'
-} [c]));
+const esc = globalThis.FrameEsc;
 
 /** SOG-0853 : les deux phrases de la ligne d'état d'une liste (quatre langues) ; une seule règle pour tous les écrans qui proposent des
  *  terrains (ad_field.js, la recherche de la Carte). Le texte vient de `suggestNote`, jamais d'une copie. */

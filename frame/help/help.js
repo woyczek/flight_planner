@@ -20,7 +20,7 @@
   //     1,5 s (classe f-hl) ; les ancres sont des <a id="<module>-…"></a> du chapitre (le module publie l'ancre de son
   //     écran par ctx.helpAnchor, le cadre la met dans l'adresse du « ? »).
   // Contexte donné par frame/app.js : { t, lang, own (device/, politique cache), root }.
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const esc = window.FrameEsc;
   const LANGS = ['fr', 'en', 'de', 'es'];
   const T = {
     title: FramePageWait.TITLES.help, // la table du cadre (SOG-0893)

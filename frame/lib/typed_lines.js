@@ -27,8 +27,9 @@ import {
   altnSignSvg,
   pageDark
 } from './altn_sign.js?v=0';
+import './esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 const pick = t => typeof t === 'function' ? t : row => row[0];
 /** Les mots de l'état et des sections, en quatre langues [fr, en, de, es]. */
 export const WORDS = {

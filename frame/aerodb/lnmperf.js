@@ -576,7 +576,7 @@
       notify = () => {}
     }) {
       if (!el) return;
-      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`),
+      const esc = window.FrameEsc,
         f = await folder();
       if (!f) return void(el.hidden = true);
       el.innerHTML = `<h2>${esc(t(T.title))}</h2><p class="f-muted">${esc(t(T.hint))}</p>

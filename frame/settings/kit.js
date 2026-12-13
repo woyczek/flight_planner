@@ -6,7 +6,7 @@
   // d'adresses de dépôt, mode d'emploi du jeton en HTML.
   const ROOT = new URL('../../', document.currentScript.src).href; // racine de la suite (routes /__setup du lanceur)
   /** Échappement HTML d'un texte (attributs compris). */
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const esc = window.FrameEsc;
   /** Horodatage ISO de maintenant. */
   const now = () => new Date().toISOString();
   const T = window.SogSettingsT ||= {}; // textes [fr, en, de, es] de l'écran, complétés par chaque fichier

@@ -68,6 +68,7 @@ addEventListener('error', e => {
   if (e.target?.tagName === 'SCRIPT' && e.target.src)(window.sogLostScripts ||= []).push(e.target.src)
 }, true)
 </script>
+<script src="lib/esc.js?v=0"></script>
 <script src="store/frame_data.js?v=0"></script>
 <script src="store/transport_git.js?v=0"></script>
 <script src="store/transport_github.js?v=0"></script>

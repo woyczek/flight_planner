@@ -1318,6 +1318,17 @@ Bench A364 (the pure calculations and the gesture with synthetic pointer events,
 | `routeCourses(points, aerodb)` | one `legCourse` per leg of the route, in order |
 | `magVarCache(aerodb)` | for a drawing that cannot wait: `load(points)` / `loadLegs(route)` (asynchronous, one question per 1° cell, key `floor(lat)\|floor(lon)`), then `at(lat, lon)` (degrees or `null`), `has(lat, lon)`, `course(a, b)` (what `legCourse` gives, at once) and `clear()`; a cell read without an answer stays known |
 
+## 12j. The HTML escape (`frame/lib/esc.js`, SOG-0927 n° 7)
+
+One definition, `FrameEsc(v)`: `& < > " '` become `&#38; &#60; &#62; &#34; &#39;`, `null` and `undefined` the empty text, a number or a boolean what `String()` writes. **A module never writes its own.** The file has no `export` (a classic script cannot `import`); it sets `globalThis.FrameEsc`.
+
+```js
+import '../../frame/lib/esc.js';        // for its effect: sets FrameEsc, once
+const esc = globalThis.FrameEsc;
+```
+
+**The module declares** `'../../frame/lib/esc.js'` in `meta.files` (I26). A classic script of the frame reads `window.FrameEsc` (the tag is in `frame/index.html`); a page that loads a classic script on its own (a bench, `apps/aide/aide.html`) adds `<script src="…/frame/lib/esc.js">` before it. A text for an attribute is escaped by it whatever the quotes of the attribute; a text from the data repository goes through it too (never a copy that forgets the apostrophe). Case A598.
+
 ## 13. Service screens (`APP.screens`)
 
 A service screen is not a module. It is a screen of the frame, opened over the current module like Settings and the

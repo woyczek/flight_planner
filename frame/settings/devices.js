@@ -8,7 +8,7 @@
   // pose un. Routes du lanceur (ce poste seulement) : devices (liste, codes en cours, état des canaux), devices (un code),
   // devices/revoke (un appareil, un pilote), devices/name. Le code n'est montré qu'une fois, jamais gardé ici. L'ancienne
   // adresse #relay-devices mène ici (frame/app.js). Contexte (frame/app.js renderScreen) : { t, notify, ask, routes() }.
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const esc = window.FrameEsc;
   const K = window.SogSettingsKit.T; // textes communs des Réglages (kit.js) : les lignes égales dans les quatre langues y sont une fois
   const T = {
     title: ['Appareils connectés', 'Devices', 'Geräte', 'Dispositivos'],

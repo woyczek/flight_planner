@@ -27,6 +27,7 @@ export const meta = {
     'brief_map.js',
     'mission_map.js', // SOG-0457 : « Théâtre », la carte de la mission dans le Brief (brief_map.js importe mission_map.js ; I26)
     '../../frame/lib/time.js', '../../frame/lib/clipboard.js',
+    '../../frame/lib/esc.js', // SOG-0927 : l'échappement HTML du cadre, importé par fold, icons, sortlist, reorder, suggest_list et typed_lines (I26)
     '../../frame/lib/mission.js', '../../frame/lib/mission_events.js', // mission_events.js : importé par mission.js (SOG-0620 ; I26)
     '../../frame/lib/ad_field.js', '../../frame/lib/adnames.js',
     '../../frame/lib/text.js', // text.js : importé par ad_field.js et search.js (SOG-0468 (2))
