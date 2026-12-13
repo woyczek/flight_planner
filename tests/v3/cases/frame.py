@@ -1958,8 +1958,13 @@ def a53(c):
     with socket.socket() as so:
         so.bind(('127.0.0.1', 0))
         port = so.getsockname()[1]
+    # the stderr of the fake server and the requests of the bench that failed on the way are kept: « Failed to fetch » of the bench (red 1 run in 3 on a loaded machine, not reproduced alone, 13 Dec 2026)
+    # says nothing of the connection; the next occurrence will say what the server printed and which request the browser gave up
+    errlog = tempfile.TemporaryFile()
+    failed_requests = []
+    c.page.on('requestfailed', lambda r: failed_requests.append(f'{r.method} {r.url.split("/", 3)[-1][:60]} {r.failure}') if '/__test/' in r.url else None)
     fake = subprocess.Popen([sys.executable, '-I', str(ROOT / 'frame' / 'store' / 'test' / 'fake_github.py'), str(port)], cwd=str(ROOT),
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            stdout=subprocess.DEVNULL, stderr=errlog)
     try:
         import time
         for _ in range(100):  # the fake GitHub answers within 10 s
@@ -1976,7 +1981,10 @@ def a53(c):
     finally:
         fake.kill()
         fake.wait(10)
-    c.ok(r['total'] > 0 and not r['failed'], f"{r['total']} checks, first failures: {r['failed']}", 'every check of the data layer bench passes')
+        errlog.seek(0)
+        server_said = errlog.read()[-400:].decode('utf-8', 'replace').strip()
+        errlog.close()
+    c.ok(r['total'] > 0 and not r['failed'], f"{r['total']} checks, first failures: {r['failed']}; requests of the bench given up: {failed_requests[:3]}; the server printed: {server_said!r}", 'every check of the data layer bench passes')
     c.page.goto(f'{c.base}/frame/lib/test/qr.html', wait_until='load')
     grids = c.js("document.getElementById('rows').textContent")
     with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8') as f:
