@@ -3947,6 +3947,7 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 - **Fact.** The note of the compact spacing, at the top right of « Mes vols » at 1280, covered the third tile (« 2 sans CR »). The rule of 11 December (N206, N93) knew the compact controls only: 240 × 96 px at most, so a tile (up to 360 px wide) was never measured.
 - **Rule (the existing mechanism, no exception for any note).** `dodge()` of `frame/lib/notes_more.js` now also keeps `.f-tiles > *` (the tiles of figures) out of its way: each tile is one box to avoid (never the whole grid), whatever its width. The free place is searched along the whole right edge, as low as it must be (the sixteen first candidates are gone): the limit of 64 px under the header holds only for the button « Fermer le volet » of the side pane (case A504, a screen without tiles).
 - **Case.** A600: two notes on « Mes vols » (1280): no tile under the pile, the pile on the screen with a computed place; without tiles it returns to the CSS place. Red before (two tiles covered), green after; A504 and A581 stay green.
+- **Limit (the ergonomist, 13 Dec).** A note never covers a control nor a head figure (a tile); it may cover one row of a list among others, since it has its cross. No rule « no content covered ». **Reopening condition:** the first report from a pilot.
 
 ## 13 December 2026 — one note, once, for the pilot who saw the welcome card before the spacing existed (SOG-0924, n° 11; case A599)
 
