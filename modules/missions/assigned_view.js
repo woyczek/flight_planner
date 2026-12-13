@@ -4,6 +4,7 @@
 import * as AS from './assigned.js';
 import * as DR from './drawers.js'; // SOG-0442 : mon carnet d'une mission (le « lu » de l'enveloppe), pour la marque de la liste
 import * as MS from '../../frame/lib/mission.js';
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 /** Les textes du groupe, en quatre langues (déplacés de module.js). */
 export const TX = {
@@ -31,7 +32,7 @@ export const TX = {
 };
 
 /** Échappe un texte pour du HTML. */
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 
 /** SOG-0114 (A) : les affectations de ce pilote et leurs marques de lecture, lues une fois au montage ; N315 : avant le premier dessin des
  *  lignes (le groupe est en tête de la liste, au-dessus d'elles). `live()` : le module est encore celui qui lit. */

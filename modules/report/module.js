@@ -55,6 +55,7 @@ import SAR from './families/sar.js';
 import SOF from './families/sof.js';
 import SPECIAL from './families/special.js';
 import SURVEY from './families/survey.js';
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 export {
   meta
@@ -327,7 +328,7 @@ const FIELDS = {
 let S = null;
 
 /** Échappe un texte pour le HTML. */
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 /** Texte d'une ligne [fr, en, de, es] dans la langue de l'appli. */
 const tt = (row, v) => S.ctx.t(row, v);
 /** Aujourd'hui, AAAA-MM-JJ (heure locale). */

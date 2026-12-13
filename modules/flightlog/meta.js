@@ -16,6 +16,7 @@ export const meta = {
     policy: 'cache'
   }],
   files: ['meta.js', 'model.js', '../../frame/lib/last_flight.js', '../../frame/lib/js-yaml.min.js', '../../frame/lib/dom.js',
+    '../../frame/lib/esc.js', // SOG-0927 : l'échappement HTML du cadre (I26)
     '../../frame/lib/time.js', '../../frame/lib/mission_categories.js', '../../frame/lib/airline.js',
     '../../frame/lib/geo.js', // SOG-0468 (2) : importé par last_flight.js (gcNm ; cas I26)
     'debrief.js', '../stats/landings.js', '../stats/fuel_text.js', '../../frame/lib/csv.js',

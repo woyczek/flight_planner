@@ -10,7 +10,7 @@
   // API : window.DocMarkdown.render(texte, { link(href) → href, image(src) → src }) → { html, headings, pages }
   //   headings : [{ level, id, text }] ; pages : { 'apps/…html': id du titre qui précède le commentaire }.
   if (window.DocMarkdown) return;
-  const esc = window.FrameEsc;
+  const esc = s => window.FrameEsc(s);
   /** Ancre d'un titre, comme GitHub et GitLab : minuscules, lettres accentuées gardées, ponctuation retirée, espaces →
    *  tirets (« Fiche équipage » → fiche-équipage, « Reporting d'une famille » → reporting-dune-famille). */
   const slug = text => String(text).toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-');

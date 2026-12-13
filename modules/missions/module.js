@@ -46,6 +46,7 @@ import {
   familyParts,
   familyText
 } from '../report/vocab.js'; // une famille : son sigle d'abord, puis son nom long (SOG-0179, une seule source avec le compte rendu)
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 export {
   meta
@@ -878,13 +879,7 @@ const TX = {
 let S = null;
 
 /** Échappe un texte pour du HTML. */
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;'
-} [c]));
+const esc = globalThis.FrameEsc;
 /** Des minutes en « h:mm ». */
 const hmm = m => fmtHm(m, {
   positive: true

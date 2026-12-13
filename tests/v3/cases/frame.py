@@ -18996,6 +18996,22 @@ def a597(c):
     twice = c.js("() => [typeof window.FramePageWait, (window.sogLostScripts || []).length, document.getElementById('fView').children.length > 0]")
     c.eq(twice, ['undefined', 2, True], 'cut twice: the script stays missing (two failed requests noted), nothing replaces it, and the view is not empty')
     c.eq([e for e in c.errors if 'FramePageWait' in e or 'is not defined' in e], [], 'no ReferenceError: the call is guarded')
+    # esc.js cut once (SOG-0927): app.js reads FrameEsc at the CALL, not at its load, and the replay of boot() brings the script back: the page is drawn, no error
+    c.js("async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k) }")
+    c.errors[:] = []
+    cut['times'] = 0
+    asked = {'n': 0}
+
+    def gate_esc(route):
+        asked['n'] += 1
+        route.abort('failed') if asked['n'] == 1 else route.continue_()
+    c.page.route(re.compile(r'/frame/lib/esc\.js'), gate_esc)
+    c.open('flightlog', flights=2, wait=False)
+    c.until("!!document.querySelector('[data-module=flightlog]')", timeout=20000, what='the module is drawn although lib/esc.js was lost once')
+    lost = c.js("() => [typeof window.FrameEsc, (window.sogLostScripts || []).map(u => u.split('/').pop().split('?')[0]), document.getElementById('fView').children.length > 0]")
+    c.eq(lost, ['function', ['esc.js'], True], 'esc.js cut once: noted as lost, replayed at boot, the escape is the real one, the view is not empty')
+    c.ok(asked['n'] >= 2, asked['n'], 'the file was asked again (the failed load and the replay)')
+    c.eq([e for e in c.errors if 'FrameEsc' in e or 'is not' in e], [], 'no TypeError nor ReferenceError: the escape is read at the call')
     c.check_errors()
 
 
@@ -19005,9 +19021,14 @@ _ESC_PENDING = {
     'modules/fuel/': "Features y écrit le tableau de SOG-0928 : passe à frame/lib/esc.js dans son lot",
     'modules/maps/': "Features y écrit le tableau de SOG-0928 : passe à frame/lib/esc.js dans son lot",
     'modules/data/': "BUGS y fait les dates, avec son esc : passe à frame/lib/esc.js dans son lot",
-    # le commit suivant (le même lot) remplace ceux-ci : leur écrivain a donné son accord
-    'modules/aircraft/': "BUGS", 'modules/atmosphere/': "Features", 'modules/flightlog/': "Features", 'modules/missions/': "Création et Features",
-    'modules/report/': "Features", 'modules/website/': "Sécurisation",
+}
+
+
+# Ce qui échappe sans être l'esc HTML du cadre, laissé tel quel (SOG-0927, relevé de Sécurisation, 13/12) : du XML (&apos;), ou un exemple de module.
+_ESC_OTHER = {
+    'frame/aerodb/sheets.js': "escXml : XML (&apos;), pour le .lnmperf",
+    'modules/hello/module.js': "l'exemple de module : son échappement en ligne est une démonstration",
+    'modules/keepdemo/module.js': "l'exemple de module : son échappement en ligne est une démonstration",
 }
 
 
@@ -19042,8 +19063,10 @@ def a598(c):
             rel = p.relative_to(ROOT).as_posix()
             if '/maquette/' in rel or '/test/' in rel or rel.endswith('/esc.js') or any(rel.startswith(k) for k in _ESC_PENDING):
                 continue
-            t = re.sub(r'(?m)^\s*//.*$|/\*.*?\*/', '', p.read_text(encoding='utf-8'), flags=re.S)
-            if re.search(r"""replace\(\s*/\[&<>"'?\]/g""", t):
+            if rel in _ESC_OTHER:
+                continue
+            code = [x for x in p.read_text(encoding='utf-8').split('\n') if not x.lstrip().startswith(('//', '*', '/*'))]       # lines of code: the comments say « esc » too
+            if re.search(r"""replace\(\s*/\[&<>"'?\]/g""", '\n'.join(code)):
                 own.append(rel)
     c.eq(own, [], 'no file of frame/ or modules/ (outside the pending ones, ' + ', '.join(_ESC_PENDING) + ') redefines the escape: they read FrameEsc')
     c.check_errors()

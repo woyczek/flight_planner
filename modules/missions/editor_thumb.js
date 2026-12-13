@@ -2,7 +2,8 @@
 // pure des lieux placés : editor_view.js (thumbHtml) lit les lieux de la séance et la position des terrains, ce fichier dessine. Sorti de
 // editor_view.js le 05/12 (cas I65 : le plafond de editor_view.js ne monte jamais).
 
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
+const esc = globalThis.FrameEsc;
 
 /** Le croquis : départ et arrivée (bleu), la cible (rouge), les zones à cercle (pointillé, leur rayon), une zone sans rayon (un carré
  *  pointillé), les points tournants et le rendez-vous ; projection équirectangulaire autour de la latitude moyenne. `pts` : { k (le genre

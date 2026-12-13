@@ -175,7 +175,7 @@
     launcher: L('avec le lanceur du poste', 'with the workstation’s launcher', 'mit dem Starter des Arbeitsplatzes',
       'con el lanzador del puesto')
   };
-  const esc = window.FrameEsc;
+  const esc = s => window.FrameEsc(s);
   /** L'écran : les groupes, chacun une carte et ses pages (liens vers la V2, nouvel onglet) ; une page qui ne marche qu'avec le lanceur n'est un lien
    *  que sur un poste qui en a un, sinon une ligne grisée qui le dit. */
   function screen(view, ctx) {

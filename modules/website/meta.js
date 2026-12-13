@@ -17,5 +17,7 @@ export const meta = {
     prefix: 'pilot/',
     merge: 'record'
   }],
-  files: ['meta.js', 'model.js', '../../frame/lib/clipboard.js', '../../frame/lib/time.js']
+  files: ['meta.js', 'model.js', '../../frame/lib/clipboard.js', '../../frame/lib/time.js',
+    '../../frame/lib/esc.js' // SOG-0927 : l'échappement HTML du cadre (I26)
+  ]
 };

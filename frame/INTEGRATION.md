@@ -1327,7 +1327,7 @@ import '../../frame/lib/esc.js';        // for its effect: sets FrameEsc, once
 const esc = globalThis.FrameEsc;
 ```
 
-**The module declares** `'../../frame/lib/esc.js'` in `meta.files` (I26). A classic script of the frame reads `window.FrameEsc` (the tag is in `frame/index.html`); a page that loads a classic script on its own (a bench, `apps/aide/aide.html`) adds `<script src="…/frame/lib/esc.js">` before it. A text for an attribute is escaped by it whatever the quotes of the attribute; a text from the data repository goes through it too (never a copy that forgets the apostrophe). Case A598.
+**The module declares** `'../../frame/lib/esc.js'` in `meta.files` (I26). A classic script of the frame reads `window.FrameEsc` **at the call** (`const esc = s => window.FrameEsc(s)`, never a copy taken at load: a replayed script must be seen; the tag is in `frame/index.html`); a page that loads a classic script on its own (a bench, `apps/aide/aide.html`) adds `<script src="…/frame/lib/esc.js">` before it. A text for an attribute is escaped by it whatever the quotes of the attribute; a text from the data repository goes through it too (never a copy that forgets the apostrophe). Case A598.
 
 ## 13. Service screens (`APP.screens`)
 

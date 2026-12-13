@@ -59,6 +59,7 @@ import {
   clean,
   plain
 } from '../../frame/lib/untrusted.js';
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 export const TX = {
   // SOG-0459 : l'écran du pilote — rien avant l'ouverture, puis « Suite de la mission » ; un seul geste neutre
@@ -310,7 +311,7 @@ const STYLE = `[data-drawers]{margin:0 0 12px}
 [data-actslot]>[data-dw-acts]{flex:1 1 100%;min-width:0;display:flex;flex-direction:column;padding:0;background:none}
 [data-actslot]>[data-dw-acts] .dw-kick{display:none}
 [data-actslot]>[data-dw-acts] .dw-answer{order:-1;margin:0 0 8px}`;
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 export const POLL_MS = RUN.POLL_MS;
 /** Ce que la fiche et son Détail montrent de cette mission (le juge le sait : drawers_run.js). */
 export const sees = RUN.sees;

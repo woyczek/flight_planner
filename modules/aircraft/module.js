@@ -28,6 +28,7 @@ import {
   keepScroll
 } from '../../frame/lib/dom.js'; // un rendu ne change jamais le défilement ni ce que l'on tape (frame/INTEGRATION.md § 6)
 import * as MC from '../../frame/lib/mission_categories.js'; // la compagnie dite comme Réglages la dit (SOG-0190, même source que SOG-0181)
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 export {
   meta
@@ -212,13 +213,7 @@ const STYLE = `[data-module="aircraft"] .ac-head{align-items:center;gap:8px}
 let S = null;
 
 /** Échappe un texte pour du HTML. */
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;'
-} [c]));
+const esc = globalThis.FrameEsc;
 
 /** Monte l'écran : la flotte et la vue gardée lues, la vue dessinée, la flotte suivie (un collage du module Site la change) ;
  *  les fiches sont lues en arrière-plan (la ligne d'état en a besoin même sur la vue Flotte). `#aircraft?sheet=<id>` ouvre

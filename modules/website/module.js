@@ -19,6 +19,7 @@ import {
 import {
   fmtDateZ
 } from '../../frame/lib/time.js'; // heures en UTC (« 16:30Z »)
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 export {
   meta
@@ -210,7 +211,7 @@ const TX = {
 let S = null;
 
 /** Échappe un texte pour le HTML. */
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 /** Texte d'une ligne [fr, en, de, es]. */
 const tt = (row, v) => S.ctx.t(row, v);
 /** Trigramme de l'identité, majuscules. */

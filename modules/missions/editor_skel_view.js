@@ -17,8 +17,9 @@ import * as SK from './skeleton.js';
 import {
   EDTX
 } from './editor_texts.js';
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 
 /** Les règles du groupe (la maquette du 04/12), posées dans le <style> de l'atelier. */
 export const STYLE = `[data-module="missions"] .ms-skel{display:flex;flex-direction:column;gap:10px}

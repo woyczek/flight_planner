@@ -13,12 +13,13 @@ import {
 import {
   TX
 } from './texts.js';
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, k) => a == null || b == null ? (a ?? b) : a + (b - a) * k;
 const fmtLevel = ft => ft == null ? '—' : formatLevel(Math.max(0, Math.round(ft / 100) * 100));
 const R = Math.PI / 180;
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 const n1 = v => Math.round(v * 10) / 10;
 /** Hauteur sous laquelle un dessin ne se lit plus du tout (px) : en dessous, il est dessiné à cette hauteur. */
 const MIN_H = 60;

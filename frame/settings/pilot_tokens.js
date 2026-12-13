@@ -11,7 +11,7 @@
   // Contexte (frame/app.js renderScreen) : { t, lang, notify, ask, routes() } — routes() : le client du lanceur réduit aux
   // routes déclarées par l'écran, ou null (pas de lanceur, appareil appairé).
   const BASE = document.currentScript.src;
-  const esc = window.FrameEsc;
+  const esc = s => window.FrameEsc(s);
   const K = window.SogSettingsKit.T; // textes communs des Réglages (kit.js) : les lignes égales dans les quatre langues y sont une fois
   const T = {
     intro: [

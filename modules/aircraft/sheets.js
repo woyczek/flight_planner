@@ -30,6 +30,7 @@ import {
   FIELD_HINT,
   SRC_TX
 } from './sheets_texts.js';
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 /** SOG-0521 (1) : l'adresse du champ « Dossier d'X-Plane » de Données (il vient dans la vue, avec le focus) : le dossier Output du poste s'en déduit, il n'y a plus de second réglage ici. */
 const XP_DATA_HREF = '?app=maintenance#data?xplane=1';
@@ -66,7 +67,7 @@ export const SHEETS_STYLE = `[data-module="aircraft"] .ac-g3{--f-min:150px;align
 [data-module="aircraft"] .ac-origin{display:block}`;
 
 /** Échappe un texte pour le HTML. */
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 /** Nombre lu dans un champ (virgule décimale admise) ; null si vide ou illisible. */
 const num = v => {
   const x = Number(String(v ?? '').trim().replace(/\s/g, '').replace(',', '.'));

@@ -28,6 +28,7 @@ import {
 import {
   pilotView
 } from '../../frame/lib/mission.js'; // la partie visible de la mission (SOG-0448) : la règle du lecteur, écrite une fois
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 export const TX = {
   // SOG-0620 lot 3 (français seulement, SOG-0680) : l'équipe du pilote dans la mission, quand elle en a deux ou plus
@@ -129,7 +130,7 @@ const STYLE = `[data-module="missions"] [data-pane="mission"].ms-sheet[data-assi
   [data-module="missions"] .ms-asfields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   [data-module="missions"] .ms-asfields>.f-field:last-child{grid-column:1/-1} /* l'Aéronef sur toute la largeur : « immatriculation (facultative) » entière */
 }`;
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`),
+const esc = globalThis.FrameEsc,
   PATH = 'missions/affectations.json', // le seul document écrit
   SEVEN = 7; // lignes d'affectation montrées avant « {n} autres »
 const TYPE = /^[A-Z0-9]{2,8}$/; // un type d'aéronef de la mission (la règle de assigned.js)

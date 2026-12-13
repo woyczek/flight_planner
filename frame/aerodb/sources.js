@@ -8,7 +8,7 @@
   // laboratoire des données le 28 octobre 2026 (décision de l'utilisateur).
   // Contexte (frame/app.js renderScreen) : { t, lang, … } ; l'écran ne se sert que de t et lang.
   const BASE = document.currentScript.src;
-  const esc = window.FrameEsc;
+  const esc = s => window.FrameEsc(s);
   let cssDone = false;
   const T = {
     account: [

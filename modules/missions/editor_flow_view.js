@@ -25,8 +25,9 @@ import {
 import {
   FTX
 } from './editor_flow_texts.js';
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 
 /** Les règles du bloc, posées avec lui (le bloc se redessine : un seul <style>). Les teintes sont celles de la maquette. */
 const STYLE = `<style>

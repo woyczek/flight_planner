@@ -19,8 +19,9 @@ import * as U from '../../frame/lib/untrusted.js';
 import {
   fmtZ
 } from '../../frame/lib/time.js';
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = globalThis.FrameEsc;
 
 /** Les textes de « Prévu » : le français seulement ; les autres langues retombent sur lui (frame/app.js t). */
 export const PTX = {

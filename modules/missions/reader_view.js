@@ -26,6 +26,7 @@ import * as R from './reader.js';
 import {
   fmtDayZ
 } from '../../frame/lib/time.js'; // SOG-0442 : le jour avec l'heure (« 07/12 12:40Z »)
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 export const TX = {
   read: ['Lire la mission', 'Read the mission', 'Mission lesen', 'Leer la misión'],
@@ -126,7 +127,7 @@ const STYLE = `[data-module="missions"] .ms-sheet[data-reading]{display:block}
 [data-reader] .rd-askbox{border:1px solid var(--sog-border);padding:8px 10px}
 [data-reader] .rd-askbox p{margin:0 0 8px}
 [data-reader] .rd-askbox .rd-two{margin:0}`;
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`),
+const esc = globalThis.FrameEsc,
   WIDE = 850, // deux pages côte à côte à partir de cette largeur du module (le seuil de la fiche en deux colonnes)
   SWIPE = 50, // un glissé horizontal d'au moins 50 px tourne la page
   LAST = new Map(); // la dernière page lue par mission, tant que la page de la suite reste ouverte (en mémoire seulement)

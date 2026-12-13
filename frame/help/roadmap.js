@@ -11,7 +11,7 @@
   //     repliée par défaut sauf les capacités chaudes ; une fiche s'ouvre sur son amendement (même bloc que le commentaire d'un test de la recette) ;
   //   · écriture : le lanceur (roadmap/priorities, actions heat et amend → organisation/PRIORITES.json), sinon l'appareil la garde, « non envoyé » ; l'état est dit sous le champ (« Enregistré · 12 h 57 »).
   // Contexte donné par frame/app.js : { t, lang, own, root, notify, launcher }. Le fichier est une entrée du dépôt de code : tout est échappé.
-  const esc = window.FrameEsc;
+  const esc = s => window.FrameEsc(s);
   const STORE = 'device/roadmap.json';
   const ID = /^SOG-\d{4}$/,
     CAP = /^[a-z]+\.[0-9]{1,3}$/;

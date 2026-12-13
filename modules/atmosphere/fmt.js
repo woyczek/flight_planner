@@ -7,9 +7,10 @@ import {
 import {
   TX
 } from './texts.js';
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 /** Échappe un texte pour du HTML. */
-export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+export const esc = globalThis.FrameEsc;
 /** Borne x entre a et b. */
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 /** Écrit un texte seulement s'il change. */
