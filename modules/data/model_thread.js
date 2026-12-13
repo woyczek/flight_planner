@@ -15,7 +15,7 @@ export const SIGN = Object.freeze({
 /** Les quatre états d'une coche. */
 export const SIGNS = Object.freeze(Object.keys(SIGN));
 /** Les étapes du fil, dans l'ordre où elles se font. */
-export const STEP_KEYS = Object.freeze(['pick', 'download', 'ead', 'build']);
+export const STEP_KEYS = Object.freeze(['pick', 'download', 'ead', 'package', 'build']);
 /** Les fins d'un travail qui ne disent rien de ce pays : arrêt demandé, interruption (la chaîne s'arrête). */
 const STOPPED = ['cancelled', 'interrupted'];
 /** Les motifs propres à tout le travail (le travail n'a pas tourné) : jamais « fait ». */
@@ -24,9 +24,10 @@ const NOT_RUN = ['no-codes', 'no-script', 'no-browser', 'xplane-in-page', 'no-py
 export function stepsFor({
   seen,
   fetch,
-  ead = false
+  ead = false,
+  pkg = false
 }) {
-  return [...(seen ? ['pick'] : []), ...(fetch ? ['download'] : []), ...(ead ? ['ead'] : []), 'build'];
+  return [...(seen ? ['pick'] : []), ...(fetch ? ['download'] : []), ...(ead ? ['ead'] : []), ...(pkg ? ['package'] : []), 'build'];
 }
 /** Ce que la fin d'un travail du lanceur dit de la zone `zone` pour l'étape `key` : { st: 'done' | 'same' | 'fail' | 'stop', failed (les sources en échec d'un téléchargement), error (le code d'une construction en échec), kind (le motif propre au travail) }.
  *  'same' : rien de nouveau (un téléchargement qui n'a rien changé, une construction sans zone refaite). */

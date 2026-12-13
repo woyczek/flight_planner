@@ -335,7 +335,8 @@ export function downloadPlan(status, ids) {
       id
     ); // le geste « Lire avec l'EAD » : ni téléchargée, ni construite, ni « en attente d'un fichier » ; sans la coche d'usage personnel, la zone attend la coche (SOG-0772)
     else if (PKG.includes(id) && !z.buildable) out.pkg.push(
-      id); // le geste « Chercher le paquet… » (SOG-0746) : ni téléchargée, ni construite, ni « en attente d'un fichier »
+      id
+    ); // le paquet complet (SOG-0746 amendé) : pris par « Mettre à jour » (le pas `package`), ni téléchargée, ni construite, ni « en attente d'un fichier »
     else if (z.reasons.some(r => r.code === 'pickup-waiting' || (HAND.includes(r.source) && !z
         .buildable &&
         isHandReason(

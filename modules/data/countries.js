@@ -139,9 +139,6 @@ import {
   wantEadZone
 } from './ead.js'; // SOG-0745 : la source prise par le geste EAD (la Lituanie)
 import {
-  packageHtml
-} from './package.js'; // SOG-0746 : le paquet pris sur le site de l'éditeur au geste de l'utilisateur (les Pays-Bas, l'Estonie)
-import {
   DIRCAM_MEMBER,
   DIRCAM_SOURCE
 } from './zipmember.js';
@@ -1027,7 +1024,7 @@ function sourceHtml(id, zone, z, inCov, msg) {
     'unavailable' ? 'muted' :
     'warn'; // la couleur du bord gauche du bloc : l'état de CETTE source
   return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="${tone}"${reg ? ` data-regime="${reg}"` : ''}><div class="d-srch"><h4>${esc(name)}</h4>${reg ? `<p class="f-muted d-regbadge" data-regime-line>${esc(reg === 'ead' ? eadRegimeLine(id) : tt(reg === 'auto' && fb ? TX.cw.regime.autoFallback : TX.cw.regime[reg]))}</p>` : ''}${reg === 'ead' && sourcesIndex().find(x => x.id === id)?.personal === true ? `<p class="f-muted" data-personal-line>${esc(tt(TX.personalLine.licence))}</p>` : ''}${pageLineHtml(id)}</div>
-    ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${reg === 'package' ? packageHtml(id, zone, item) : ''}${eadFirst ? eadHtml(id, zone, item) : ''}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy), eadFirst) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}${reg === 'ead' && !eadFirst ? eadHtml(id, zone, item) : ''}</section>`;
+    ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${eadFirst ? eadHtml(id, zone, item) : ''}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy), eadFirst) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}${reg === 'ead' && !eadFirst ? eadHtml(id, zone, item) : ''}</section>`;
 }
 /** Ce qu'il faut faire MAINTENANT pour un pays, d'après l'état du lanceur : { k: 'fresh' | 'pick' | 'file' | 'tick' | 'update' } (une seule chose) ; null quand rien n'est dit (pas de lanceur, état non lu, geste grisé pour une autre raison). La phrase de tête de la fiche et le bouton « Mettre à jour ce pays » le lisent
  *  tous deux : ils ne peuvent pas se contredire (SOG-0318). `seenAny` : un fichier est vu dans Téléchargements pour une source à la main du pays. */
@@ -1043,7 +1040,6 @@ function nowOf(id, seenAny, rename = '') {
     k: rename ? 'rename' : seenAny ? 'pick' : 'file'
   };
   if (plan.ead.includes(id)) return null; // SOG-0745 : le geste « Lire avec l'EAD » est sur la fiche, la phrase de tête n'a rien à dire
-  if (plan.pkg.includes(id)) return null; // SOG-0746 : le geste « Chercher le paquet… » est sur la fiche, la phrase de tête n'a rien à dire
   if (plan.personal.includes(id)) return {
     k: 'tick'
   };
@@ -1144,8 +1140,10 @@ function updateBlockHtml(id, seenAny = false, step = null) {
       else [off, why] = [true, ['waits-ead', acc === false ? tt(TX.ead.noAccess, {
         s: ez.rows.map(r => eadName(r.source))[0] || ''
       }) : '']];
-    } else if (plan.pkg.includes(id))[off, why] = [true, ['waits-pkg', tt(T
-      .waitsPkg)]]; // SOG-0746 : la prise du paquet est le geste de la fiche, jamais celui de « Mettre à jour »
+    } else if (plan.pkg.includes(id)) line = tt(T
+      .doLine, { // SOG-0746 amendé : le paquet complet de CE pays, pris par le même geste que « Mettre à jour » (package.js), sans question ; la ligne du paquet dit le poids et porte « Annuler ce paquet »
+        l: [tt(T.doPkg), tt(T.doBuild)].join(', ')
+      });
     else if (plan.personal.includes(id))[off, why, tick] = [true, ['waits-tick', tt(T.waitsTick)], true];
     else line = tt(T.doLine, {
       l: [plan.fetch.includes(id) ? tt(T.doDl) : '', eadReadPart(id), plan.build.includes(id) ? tt(T.doBuild) : ''].filter(Boolean)

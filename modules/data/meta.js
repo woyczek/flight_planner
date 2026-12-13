@@ -14,7 +14,8 @@ export const meta = {
     routes: ['regen/job', 'regen/job/release', 'regen/verbs', 'sync-status', 'data/inventory', 'base/upload', 'personal', 'xplane'],
     read: []
   },
-  files: ['meta.js', 'model.js', 'model_screen.js', 'model_sets.js', 'model_results.js', 'model_chain.js', 'model_map.js',
+  files: ['meta.js', 'progress_line.js', 'model.js', 'model_screen.js', 'model_sets.js', 'model_results.js', 'model_chain.js',
+    'model_map.js',
     'model_publish.js',
     'model_kit.js', 'model_inventory.js', 'texts.js', 'state.js', 'screen.js', 'panels.js', 'zonemap.js', 'follow.js', 'publish.js',
     'chain.js', 'inventory.js', 'model_route.js', 'model_update.js', 'model_status.js', 'status_kept.js', 'zone_stale.js',
@@ -34,6 +35,8 @@ export const meta = {
     '../../frame/lib/plural.js', '../../frame/lib/untrusted.js', // SOG-0468 (c) : importé par model_sets.js
     '../../frame/lib/esc.js', // SOG-0927 : l'échappement HTML du cadre, importé par fold, icons, sortlist, reorder, suggest_list et typed_lines (I26)
     '../../frame/lib/sortlist.js', // SOG-0498 : le tri du tableau de couverture (covtable.js)
+    '../../frame/lib/typed_lines.js', '../../frame/lib/altn_sign.js',
+    '../../frame/lib/theme.js', // SOG-0746 amendé : les lignes typées (les réserves de la ligne du paquet complet de « Mettre à jour », package.js) et leurs deux imports
     '../../frame/lib/fold.js', // SOG-0468 (3) : le pli (fold) et son écouteur (wireFolds) : screen.js, packs.js, panels.js, later.js, todo.js, covtable.js, inventory.js, module.js
     '../../frame/lib/ead_reasons.js',
     '../maps/lib/map_base.js?v=0', '../maps/render.js?v=0', '../../frame/lib/dom.js', '../../frame/lib/time.js',

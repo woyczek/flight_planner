@@ -435,46 +435,46 @@ export const TX = {
   // SOG-0746 (lot E réseau, 1er déc. 2026) : la fiche d'une source dont le PAQUET complet se prend sur le site de l'éditeur au GESTE de l'utilisateur (base/package : les Pays-Bas, l'Estonie) — les mots de l'ergonome et ses neuf retouches ;
   // « Édition » nomme l'édition en vigueur (sa date), « {h} » l'hôte que le lanceur dit (à défaut l'éditeur) ; en anglais UN seul mot pour le geste : « take »
   pkg: {
-    find: ['Chercher le paquet sur {h}', 'Look for the package on {h}', 'Paket auf {h} suchen', 'Buscar el paquete en {h}'],
-    finding: ['Recherche du paquet sur {h}…', 'Looking for the package on {h}…', 'Paket wird auf {h} gesucht…',
-      'Buscando el paquete en {h}…'
+    // SOG-0746 amendé (décision de l'ergonome, 13 déc. 2026 : pas de question) : la ligne de « Mettre à jour » pour le paquet complet, ses réserves ; le pays et le poids, jamais le nombre de requêtes
+    updStep: ['Paquet complet · {z}', 'Complete package · {z}', 'Vollständiges Paket · {z}', 'Paquete completo · {z}'],
+    updWeight: [' : {size}', ': {size}', ': {size}', ': {size}'],
+    updCount: [' : {done} sur {total}', ': {done} of {total}', ': {done} von {total}', ': {done} de {total}'],
+    updCancel: ['Annuler ce paquet', 'Cancel this package', 'Dieses Paket abbrechen', 'Cancelar este paquete'],
+    updNoRoom: ['non pris : {size} demandé, {free} libres.', 'not taken: {size} needed, {free} free.',
+      'nicht geholt: {size} benötigt, {free} frei.',
+      'no tomado: se piden {size}, hay {free} libres.'
     ],
-    found: ['Édition du {d} : {size} seront pris sur {h}.', 'Edition of {d}: {size} will be taken from {h}.',
-      'Ausgabe vom {d}: {size} werden von {h} geholt.',
-      'Edición del {d}: se tomarán {size} de {h}.'
+    updSkip: ['non pris ({why}). Déposez-le à la main.', 'not taken ({why}). Drop it by hand.',
+      'nicht geholt ({why}). Legen Sie es von Hand ab.',
+      'no tomado ({why}). Deposítelo a mano.'
     ],
-    take: ['Prendre ce paquet', 'Take this package', 'Dieses Paket holen', 'Tomar este paquete'],
-    free: ['Place libre sur ce poste : {free}.', 'Free room on this workstation: {free}.', 'Freier Platz auf diesem Rechner: {free}.',
-      'Espacio libre en este equipo: {free}.'
+    updCancelled: ['annulé : rien n’est installé, il manque le paquet ({size}). Il repart au prochain « Mettre à jour ».',
+      'cancelled: nothing is installed, the package ({size}) is missing. It starts again at the next “Update”.',
+      'abgebrochen: nichts ist installiert, das Paket ({size}) fehlt. Es startet beim nächsten „Aktualisieren“ erneut.',
+      'cancelado: no se ha instalado nada, falta el paquete ({size}). Vuelve a empezar en la próxima «Actualizar».'
     ],
-    next: ['Édition suivante : en vigueur le {d}.', 'Next edition: in force on {d}.', 'Nächste Ausgabe: gültig ab {d}.',
-      'Edición siguiente: en vigor el {d}.'
+    updChanged: ['non pris : l’éditeur a publié une autre édition depuis le plan. Il repart au prochain « Mettre à jour ».',
+      'not taken: the publisher has published another edition since the plan. It starts again at the next “Update”.',
+      'nicht geholt: Der Herausgeber hat seit dem Plan eine andere Ausgabe veröffentlicht. Es startet beim nächsten „Aktualisieren“ erneut.',
+      'no tomado: el editor ha publicado otra edición desde el plan. Vuelve a empezar en la próxima «Actualizar».'
     ],
-    installed: ['Édition du {d} : déjà installée. Rien à prendre.', 'Edition of {d}: already installed. Nothing to take.',
-      'Ausgabe vom {d}: bereits installiert. Nichts zu holen.', 'Edición del {d}: ya instalada. Nada que tomar.'
-    ],
-    installedOn: ['Édition du {d} : déjà installée le {dep}. Rien à prendre.',
-      'Edition of {d}: already installed on {dep}. Nothing to take.',
-      'Ausgabe vom {d}: bereits am {dep} installiert. Nichts zu holen.', 'Edición del {d}: ya instalada el {dep}. Nada que tomar.'
-    ],
-    noSize: ['Édition du {d} : l’éditeur n’annonce pas la taille du paquet. Déposez-le à la main.',
-      'Edition of {d}: the publisher does not announce the size of the package. Drop it by hand.',
-      'Ausgabe vom {d}: Der Herausgeber gibt die Größe des Pakets nicht an. Legen Sie es von Hand ab.',
-      'Edición del {d}: el editor no anuncia el tamaño del paquete. Deposítelo a mano.'
-    ],
-    // R2 : le plafond est celui du lanceur, dit tel quel ; pas de « place libre » dans ce cas
-    over: ['Édition du {d} : {size}. Le lanceur ne prend pas plus de {max} : déposez le paquet à la main.',
-      'Edition of {d}: {size}. The launcher does not take more than {max}: drop the package by hand.',
-      'Ausgabe vom {d}: {size}. Der Starter holt nicht mehr als {max}: Legen Sie das Paket von Hand ab.',
-      'Edición del {d}: {size}. El lanzador no toma más de {max}: deposite el paquete a mano.'
-    ],
-    // R1 : `find` ne rend pas le BESOIN (la marge est une constante du lanceur) ; la phrase dit la place libre et ce qu'on peut faire ; « Chercher » reste ; le dépôt à la main ne demande pas moins de place
-    noRoom: [
-      'Édition du {d} : {size}. La place libre de ce poste ({free}) ne suffit pas pour le prendre et le lire. Libérez de la place, puis cherchez de nouveau.',
-      'Edition of {d}: {size}. The free room of this workstation ({free}) is not enough to take it and read it. Free some room, then look again.',
-      'Ausgabe vom {d}: {size}. Der freie Platz dieses Rechners ({free}) reicht nicht, um es zu holen und zu lesen. Schaffen Sie Platz und suchen Sie dann erneut.',
-      'Edición del {d}: {size}. El espacio libre de este equipo ({free}) no basta para tomarlo y leerlo. Libere espacio y busque de nuevo.'
-    ],
+    updWhy: {
+      'unannounced': ['l’éditeur n’annonce pas son poids', 'the publisher does not announce its weight',
+        'der Herausgeber gibt das Gewicht nicht an',
+        'el editor no anuncia su peso'
+      ],
+      'too-large': ['plus lourd que la borne du lanceur', 'heavier than the bound of the launcher',
+        'schwerer als die Grenze des Starters',
+        'más pesado que el límite del lanzador'
+      ],
+      'no-space': ['pas assez de place libre sur ce poste', 'not enough free room on this workstation',
+        'nicht genug freier Platz auf diesem Rechner',
+        'no hay espacio libre suficiente en este equipo'
+      ],
+      'unavailable': ['le site de l’éditeur ne répond pas comme attendu', 'the publisher’s site does not answer as expected',
+        'die Seite des Herausgebers antwortet nicht wie erwartet', 'el sitio del editor no responde como se esperaba'
+      ]
+    },
     // R3 : sans code, pas de parenthèse
     refused: ['{h} a refusé la demande ({code}). Déposez le paquet à la main.',
       '{h} refused the request ({code}). Drop the package by hand.',
@@ -522,28 +522,9 @@ export const TX = {
         'Taking the package failed: nothing is installed. Try again, or drop the package by hand.',
         'Das Holen des Pakets ist fehlgeschlagen: nichts ist installiert. Versuchen Sie es erneut oder legen Sie das Paket von Hand ab.',
         'La toma del paquete ha fallado: no se ha instalado nada. Inténtelo de nuevo, o deposite el paquete a mano.'
-      ],
-      findFailed: ['La recherche du paquet a échoué. Réessayez, ou déposez le paquet à la main.',
-        'Looking for the package failed. Try again, or drop the package by hand.',
-        'Die Suche nach dem Paket ist fehlgeschlagen. Versuchen Sie es erneut oder legen Sie das Paket von Hand ab.',
-        'La búsqueda del paquete ha fallado. Inténtelo de nuevo, o deposite el paquete a mano.'
       ]
     },
-    starting: ['Prise en cours…', 'Taking the package…', 'Das Paket wird geholt…', 'Tomando el paquete…'],
-    progress: ['{done} sur {total} {unit}', '{done} of {total} {unit}', '{done} von {total} {unit}', '{done} de {total} {unit}'],
-    unit: ['Mo', 'MB', 'MB', 'MB'],
-    cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
-    // R4 : sous « Annuler », le dépôt ET les autres mises à jour ; sous « Mettre à jour ce pays », la prise en cours ; rien sous « Choisir le fichier… »
-    waits: ['Le dépôt et les autres mises à jour attendent la fin de la prise.',
-      'The deposit and the other updates wait for the end of the take.',
-      'Die Ablage und die anderen Aktualisierungen warten auf das Ende des Holens.',
-      'El depósito y las demás actualizaciones esperan el final de la toma.'
-    ],
     takingNote: ['Prise du paquet en cours.', 'Taking the package.', 'Das Paket wird geholt.', 'Tomando el paquete.'],
-    cancelled: ['Prise annulée : rien n’est installé.', 'Take cancelled: nothing is installed.',
-      'Holen abgebrochen: nichts ist installiert.',
-      'Toma cancelada: no se ha instalado nada.'
-    ],
     // la notification d'une prise réussie : l'origine est dite ICI, une fois (la case montre la ligne ordinaire du dépôt)
     done: ['Paquet pris sur {h}.', 'Package taken from {h}.', 'Paket von {h} geholt.', 'Paquete tomado de {h}.']
   },
@@ -1261,15 +1242,6 @@ export const TX = {
       ['{n} à lire avec l’EAD', '{n} to read with the EAD', '{n} mit dem EAD zu lesen', '{n} por leer con el EAD'],
       ['{n} à lire avec l’EAD', '{n} to read with the EAD', '{n} mit dem EAD zu lesen', '{n} por leer con el EAD']
     ],
-    // SOG-0746 : les zones dont le paquet se prend au geste « Chercher le paquet sur … » de la fiche (les Pays-Bas, l'Estonie) : jamais « attend un fichier »
-    pkg: [
-      ['{n} paquet à prendre à votre demande', '{n} package to take at your request', '{n} Paket auf Anforderung zu holen',
-        '{n} paquete por tomar a petición suya'
-      ],
-      ['{n} paquets à prendre à votre demande', '{n} packages to take at your request', '{n} Pakete auf Anforderung zu holen',
-        '{n} paquetes por tomar a petición suya'
-      ]
-    ],
     // les zones dont la source personnelle n'est pas lue faute de la coche « usage personnel » : aucun fichier à donner
     personal: [
       ['{n} attend la coche d’usage personnel', '{n} waits for the personal-use tick',
@@ -1422,6 +1394,10 @@ export const TX = {
     ],
     doDl: ['télécharger {z}', 'download {z}', '{z} herunterladen', 'descargar {z}'],
     doBuild: ['reconstruire {z}', 'rebuild {z}', '{z} neu bauen', 'reconstruir {z}'],
+    // SOG-0746 amendé : « Mettre à jour » prend aussi le paquet complet des zones qui l'attendent
+    doPkg: ['prendre le paquet complet de {z}', 'take the complete package of {z}', 'das vollständige Paket von {z} holen',
+      'tomar el paquete completo de {z}'
+    ],
     waitNote: ['Pas dans cette mise à jour : {z}.', 'Not in this update: {z}.', 'Nicht in dieser Aktualisierung: {z}.',
       'No entra en esta actualización: {z}.'
     ],
@@ -1434,8 +1410,8 @@ export const TX = {
     planOk: ['{z} déjà à jour', '{z} already up to date', '{z} bereits aktuell', '{z} ya al día'],
     planWait: ['{z} en attente d’un fichier', '{z} waiting for a file', '{z} mit ausstehender Datei', '{z} a la espera de un archivo'],
     planEad: ['{z} à lire avec l’EAD', '{z} to read with the EAD', '{z} mit dem EAD zu lesen', '{z} por leer con el EAD'],
-    planPkg: ['{z} : paquet à prendre à votre demande', '{z}: package to take at your request', '{z}: Paket auf Anforderung zu holen',
-      '{z}: paquete por tomar a petición suya'
+    planPkg: ['{z} : paquet complet à prendre sur le site de l’éditeur', '{z}: complete package to take from the publisher’s site',
+      '{z}: vollständiges Paket von der Seite des Herausgebers zu holen', '{z}: paquete completo por tomar del sitio del editor'
     ],
     planTick: ['{z} en attente de la coche d’usage personnel', '{z} waiting for the personal-use tick',
       '{z} mit ausstehendem Häkchen für den persönlichen Gebrauch',
@@ -3639,6 +3615,11 @@ export const TX = {
     ],
     doDl: ['télécharger ce qui manque', 'download what is missing', 'Fehlendes herunterladen', 'descargar lo que falta'],
     doBuild: ['reconstruire ce pays', 'rebuild this country', 'dieses Land neu bauen', 'reconstruir este país'],
+    // SOG-0746 amendé : le paquet complet de CE pays, pris par le même geste (la ligne de la fiche dit le poids et porte « Annuler ce paquet »)
+    doPkg: ['prendre le paquet complet de ce pays', 'take the complete package of this country',
+      'das vollständige Paket dieses Landes holen',
+      'tomar el paquete completo de este país'
+    ],
     upToDate: ['Ce pays est à jour : rien à faire.', 'This country is up to date: nothing to do.',
       'Dieses Land ist aktuell: nichts zu tun.',
       'Este país está al día: nada que hacer.'
@@ -3647,12 +3628,6 @@ export const TX = {
       'Dieses Land wartet auf eine Datei: holen Sie sie zuerst.', 'Este país espera un archivo: tómelo primero.'
     ],
     // SOG-0745 : un pays dont la source se lit par le geste EAD : la mise à jour ne la lit jamais ; le geste est plus bas, sur la fiche
-    // SOG-0746 : un pays dont le paquet se prend au geste de la fiche : la mise à jour n'y prend jamais rien ; le geste est plus bas, sur la fiche
-    waitsPkg: ['La prise du paquet est un geste de la fiche, plus bas : elle n’est pas dans la mise à jour.',
-      'Taking the package is a gesture of the sheet, below: it is not part of the update.',
-      'Das Holen des Pakets ist eine Geste des Blatts, weiter unten: es gehört nicht zur Aktualisierung.',
-      'La toma del paquete es un gesto de la ficha, más abajo: no forma parte de la actualización.'
-    ],
     waitsEad: ['La lecture avec l’EAD est un geste de la fiche, plus bas : elle n’est pas dans la mise à jour.',
       'Reading with the EAD is a gesture of the sheet, below: it is not part of the update.',
       'Das Lesen mit dem EAD ist eine Geste des Blatts, weiter unten: es gehört nicht zur Aktualisierung.',
@@ -4120,6 +4095,11 @@ export const TX = {
     thWPick: ['pris', 'taken', 'geholt', 'tomado'],
     thWDl: ['téléchargé', 'downloaded', 'heruntergeladen', 'descargado'],
     thWBuild: ['construit', 'built', 'erstellt', 'construido'],
+    // SOG-0746 amendé : l'étape « paquet complet » du fil de « Mettre à jour ce pays » (le poids et l'avancement sont ceux de la ligne du paquet)
+    thPkg: ['paquet complet pris à {t}', 'complete package taken at {t}', 'vollständiges Paket um {t} geholt',
+      'paquete completo tomado a las {t}'
+    ],
+    thWPkg: ['paquet complet pris', 'complete package taken', 'vollständiges Paket geholt', 'paquete completo tomado'],
     thFail: ['{w} : {r}', '{w}: {r}', '{w}: {r}', '{w}: {r}'],
     thBuildSame: ['construit à {t} : rien n’a changé', 'built at {t}: nothing changed', 'um {t} erstellt: nichts hat sich geändert',
       'construido a las {t}: nada cambió'

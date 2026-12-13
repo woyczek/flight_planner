@@ -99,6 +99,9 @@ import {
   xplaneRowHtml,
   xplaneFill
 } from './xplane.js';
+import {
+  packageUpdateHtml
+} from './package.js';
 
 /** L'assistant de première installation (page V2 servie par le lanceur : SPEC § 6.5), adresse fixe du dépôt, jamais prise d'une réponse. */
 /** Les zones de la couverture dans l'ordre de zones() et, parmi elles, les cochées. */
@@ -749,8 +752,10 @@ export function opAreaHtml(panel, place = 'head') {
     mine = panel !== 'base' || at === place || place === 'head' && at === 'chain',
     bare = S.other && !S.other.id && !S.run && !S.busy && (S.otherAt || 'head') === place ? `<p class="f-muted" data-other>${esc(tt(TX.otherRunning, { s: S.other.step || '…' }))}</p>` :
     ''; // un lanceur qui ne dit pas laquelle : la phrase seule, au même endroit
+  const pkgLine = panel === 'base' && mine && !here && !S.run && !S.zop ? packageUpdateHtml() :
+    ''; // SOG-0746 amendé : la ligne du paquet complet de « Mettre à jour » (son avancement, ses réserves)
   return `${card || bare}
-    ${!mine ? '' : here ? runningHtml() : S.run ? '' : resultHtml(panel, !!card)}`;
+    ${!mine ? '' : here ? runningHtml() : S.run ? '' : pkgLine + resultHtml(panel, !!card)}`;
 }
 /** Les États proposés aux procédures : verts et oranges de coverageByState(), dans l'ordre de leurs noms. */
 export function procList() {
@@ -898,12 +903,9 @@ function stateHeadHtml() {
   const left = sc.counts ? sc.counts.waiting.filter(id => !sc.todo.includes(id)) :
   [], // les zones qui attendent un fichier et que le bouton ne traite pas : à la main de l'utilisateur
     leftTick = sc.counts ? sc.counts.personal.filter(id => !sc.todo.includes(id)) : [], // celles qui attendent la coche d'usage personnel
-    leftPkg = sc.counts ? (sc.counts.pkg || []).filter(id => !sc.todo.includes(id)) :
-  [], // celles dont le paquet se prend au geste de leur fiche (SOG-0746) : jamais « attend un fichier »
-    notes = sc.counts && !tickOnly ? [left.length || leftTick.length || leftPkg.length ? tt(TX.upd
+    notes = sc.counts && !tickOnly ? [left.length || leftTick.length ? tt(TX.upd
       .waitNote, { // SOG-0772 : les pays lus avec l'EAD ne sont plus un groupe « pas dans cette mise à jour » : le plan de l'EAD (ligne au-dessus) dit ce qui est lu ou non
-        z: [left.length ? bal('waiting', left.length) : '', leftPkg.length ? bal('pkg',
-          leftPkg.length) : '', leftTick.length ? bal(
+        z: [left.length ? bal('waiting', left.length) : '', leftTick.length ? bal(
           'personal', leftTick.length) : ''].filter(Boolean).join(
           ' · ')
       }) : ''].filter(Boolean) : [];

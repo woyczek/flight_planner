@@ -51,6 +51,15 @@ import {
   eadZoneVerdict,
   wantEadPlan
 } from './ead.js';
+import {
+  packageCancelHtml,
+  packageProgress,
+  packageStop,
+  packageUpdate
+} from './package.js'; // SOG-0746 amendé : le paquet complet de CE pays, par la même fonction que « Mettre à jour »
+import {
+  progressLineHtml
+} from './progress_line.js';
 
 const ZONE = /^[a-z0-9_-]{2,12}$/;
 /** Le mot d'une étape dans une phrase d'échec. */
@@ -58,6 +67,7 @@ const WORD = {
   pick: () => TX.zx.thWPick,
   download: () => TX.zx.thWDl,
   ead: () => TX.zx.thWEad,
+  package: () => TX.zx.thWPkg,
   build: () => TX.zx.thWBuild
 };
 /** L'heure d'une étape, en UTC (« 14:20Z »), comme celle de la carte de l'opération en cours ; avec le jour et le mois (« 11/11 14:20Z ») quand ce n'est pas aujourd'hui (le fil lu dans le journal du lanceur peut dater d'avant). */
@@ -169,6 +179,8 @@ const okOf = s => s.st === 'done' || s.st === 'same' ? 'yes' : s.st === 'fail' ?
 function stepText(s, t) {
   const T = TX.zx,
     at = s.at ? timeOf(s.at) : '';
+  if (s.k === 'package' && s.why) return s
+    .why; // SOG-0746 amendé : la phrase du paquet non pris (« Paquet complet · Pays-Bas non pris : 1 Go demandé, 400 Mo libres. », annulé, édition changée…) est celle de la ligne de « Mettre à jour », dite telle quelle
   if (s.st === 'fail') return tt(T.thFail, {
     w: tt(WORD[s.k]()),
     r: s.why
@@ -180,6 +192,7 @@ function stepText(s, t) {
     pick: T.thPick,
     download: T.thDl,
     ead: T.thEad,
+    package: T.thPkg,
     build: t?.reread ? TX.gn.thReread : T.thBuild // une relecture dit « relu à … », jamais « construit » (SOG-0568)
   } [s.k], {
     t: at
@@ -188,7 +201,7 @@ function stepText(s, t) {
     t: at
   }) : s.k === 'build' ? tt(t?.reread ? TX.gn.thReread : T.thBuildSame, {
     t: at
-  }) : tt(s.k === 'ead' ? T.thEad : T.thPick, {
+  }) : tt(s.k === 'ead' ? T.thEad : s.k === 'package' ? T.thPkg : T.thPick, {
     t: at
   });
   return tt(T.thNotYet, {
@@ -264,7 +277,8 @@ export function progressHtml(zone) {
     t = z ? S.cw.thread.get(zone) : null,
     stopping = z ? z.stopped : S.run?.phase === 'stopping',
     T = TX.zx;
-  let step, n, m, pct, cur = '';
+  let step, n, m, pct, cur = '',
+    pk = null;
   if (z && t) {
     const phase = z.phase;
     cur = M.STEP_KEYS.includes(phase) ? phase : '';
@@ -276,6 +290,8 @@ export function progressHtml(zone) {
       },
       part = p.total > 0 ? p.done / p.total : 0,
       sp = M.stepProgress(t.steps, part);
+    pk = phase === 'package' ? packageProgress() :
+      null; // SOG-0746 amendé : l'étape du paquet complet dit le pays et le poids, porte l'avancement et « Annuler ce paquet » : la ligne du paquet (package.js), la même que sous la barre d'état de la base
     step = (phase === 'status' ? tt(byZone(zone, T.pgStatus, T.pgStatusZone)) : phase === 'again' ? tt(byZone(zone, T.pgAgain, T
       .pgAgainZone)) : tt({
       pick: T.pgPick,
@@ -302,17 +318,40 @@ export function progressHtml(zone) {
     m = p.total;
     pct = p.pct ?? 0;
   }
-  return `<div class="d-prog" data-sheet-progress data-zone="${esc(zone)}" data-phase="${esc(z ? z.phase : S.run?.verb || '')}" role="status" aria-live="polite">
-    <p><b data-prog-step>${esc(stopping ? tt(TX.stopping) : step)}</b>${m > 0 ? ` <span class="f-muted" data-prog-count>${esc(tt(TX.runCount, { n, m }))}</span>` : ''}</p>
-    <div class="d-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${m || 0}" aria-valuenow="${n || 0}"${m > 0 ? '' : ' data-indeterminate'}><i style="width:${pct || 0}%"></i></div>
-    ${t ? stepsHtml(t, cur, false) : ''}
-    <p class="d-verbs"><button type="button" ${z ? 'data-act="zop-stop"' : 'data-verb="stop"'}${stopping ? ' disabled' : ''}>${esc(tt(TX.stop))}</button>${stopping ? ` <span class="f-muted" data-grey="stopping">${esc(tt(TX.stopping))}</span>` : ''}</p></div>`;
+  const after = `${t ? stepsHtml(t, cur, false) : ''}
+    <p class="d-verbs"><button type="button" ${z ? 'data-act="zop-stop"' : 'data-verb="stop"'}${stopping ? ' disabled' : ''}>${esc(tt(TX.stop))}</button>${stopping ? ` <span class="f-muted" data-grey="stopping">${esc(tt(TX.stopping))}</span>` : ''}</p>`,
+    attrs = ` data-sheet-progress data-zone="${esc(zone)}" data-phase="${esc(z ? z.phase : S.run?.verb || '')}"`;
+  return progressLineHtml(pk ? {
+    step: stopping ? tt(TX.stopping) : pk.step,
+    count: pk.count,
+    gap: '',
+    inline: packageCancelHtml(pk.source),
+    max: pk.max,
+    now: pk.now,
+    pct: pk.pct,
+    indeterminate: pk.indeterminate,
+    attrs,
+    after
+  } : {
+    step: stopping ? tt(TX.stopping) : step,
+    count: m > 0 ? tt(TX.runCount, {
+      n,
+      m
+    }) : '',
+    max: m || 0,
+    now: n || 0,
+    pct: pct || 0,
+    indeterminate: !(m > 0),
+    attrs,
+    after
+  });
 }
 /** « Arrêter » pendant le geste de la fiche : le travail en cours reçoit l'arrêt, les étapes qui suivent ne partent pas. */
 export function zopStop() {
   if (!S.zop) return;
   S.zop.stopped = true;
   S.run?.ctrl.abort();
+  if (S.zop.phase === 'package') packageStop(); // SOG-0746 amendé : la prise du paquet n'est pas un travail de S.run
   if (S.zop.phase === 'ead') eadStop();
   renderBuild();
 }
@@ -390,9 +429,12 @@ export async function zoneUpdate(zone, opts = {}) {
     seen,
     fetch: dp.fetch.includes(zone) || opts.retake === true || opts.gain ===
       true, // retenter la prise sur le site d'un pays construit sur un dépôt dont l'édition n'est pas connue (SOG-0368) ; ou lire la pièce qui manque à un pays à jour : une page, rien d'autre (SOG-0568)
-    ead: ead?.read === true
+    ead: ead?.read === true,
+    pkg: dp.pkg.includes(
+      zone) // SOG-0746 amendé : le paquet complet de ce pays, sans question, par la même fonction que « Mettre à jour »
   });
-  if (!opts.reread && !seen && !dp.fetch.includes(zone) && !dp.build.includes(zone) && !ead?.read && opts.retake !== true && opts.gain !==
+  if (!opts.reread && !seen && !dp.fetch.includes(zone) && !dp.build.includes(zone) && !dp.pkg.includes(zone) && !ead?.read && opts
+    .retake !== true && opts.gain !==
     true) { // rien que le lanceur puisse faire seul pour ce pays
     if (ead
       ?.outcome) { // SOG-0824 : la cause est dite sous le bouton éteint, une fois ; « Dernière opération » ne dit que l'issue de l'EAD
@@ -454,6 +496,19 @@ export async function zoneUpdate(zone, opts = {}) {
       }
       Object.assign(s, eadZoneVerdict(res, zone));
       forgetReads(false, true); // le jeu posé : la fiche de la source se relit
+      continue;
+    }
+    if (keys[i] ===
+      'package'
+    ) { // SOG-0746 amendé : la même fonction que « Mettre à jour » (package.js), pour CE pays seul ; sa ligne (le pays et le poids, l'avancement, « Annuler ce paquet ») est celle de l'avancement ci-dessus ; rien n'est pris sans le plan
+      const res = (await packageUpdate(me, [zone])).find(r => r.zone === zone);
+      if (S !== me) return;
+      s.at = Date.now();
+      s.st = res?.st || (S.zop.stopped ? 'stop' :
+        'same'
+      ); // « Arrêter » coupe aussi la prise du paquet (zopStop) : sa phrase (annulé : rien n'est installé…) reste celle de l'étape
+      s.why = res?.text || '';
+      if (s.st === 'fail' || s.st === 'stop') break; // pas de paquet, rien à construire : la phrase de l'étape dit pourquoi
       continue;
     }
     await runStep(me, keys[i], zone, personal);

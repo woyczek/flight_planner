@@ -294,7 +294,7 @@ function onClick(e) {
   if (cg) return collectGesture(cg);
   const eg = e.target.closest?.('[data-act^="ead-"]'); // « Lire avec l'EAD », « Arrêter » (SOG-0745)
   if (eg) return eadGesture(eg);
-  const pg = e.target.closest?.('[data-act^="pkg-"]'); // « Chercher le paquet… », « Prendre ce paquet », « Annuler » (SOG-0746)
+  const pg = e.target.closest?.('[data-act^="pkg-"]'); // « Annuler ce paquet » (SOG-0746 amendé)
   if (pg) return packageGesture(pg);
   const uc = e.target.closest?.(
     '[data-act="zone-upload"], [data-act="upload-cancel"]'); // « Choisir le fichier… » et « Annuler » de la ligne d'une zone (SOG-0199)

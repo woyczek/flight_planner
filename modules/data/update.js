@@ -41,6 +41,9 @@ import {
   eadUpdate,
   wantEadPlan
 } from './ead.js';
+import {
+  packageUpdate
+} from './package.js';
 
 /** Ce que « Mettre à jour » prend : { ids, partial, known, counts, plan, todo, n } — toute la couverture (`partial` reste faux : plus de sélection partielle).
  *  `counts` : le bilan des zones prises (M.balanceOf) et `plan` ce que le bouton va faire (M.downloadPlan), tous deux null sans état du lanceur ; `todo` : les zones que le bouton traite (à télécharger ou à reconstruire : celles à reconstruire, en échec ou sans état ; une zone qui attend un fichier déposé à la main n'en est pas) ; `n` : leur nombre, null sans état du lanceur. */
@@ -52,7 +55,9 @@ export function updateScope() {
     counts = known ? M.balanceOf(S.status, scope) : null,
     plan = known ? M.downloadPlan(S.status, scope) : null,
     todo = plan ? [...new Set([...plan.fetch, ...plan.build, ...(eadReadable() ? plan.ead : [])])] :
-  []; // SOG-0772 : les pays lus avec l'EAD font partie de la mise à jour quand l'accès est configuré
+  [], // SOG-0772 : les pays lus avec l'EAD font partie de la mise à jour quand l'accès est configuré
+    pkg = plan ? plan.pkg :
+  []; // SOG-0746 amendé : les pays dont le paquet complet attend sont pris par la mise à jour (pas pour la construction : ils ne sont construits qu'une fois le paquet pris)
   return {
     ids: scope,
     partial,
@@ -60,7 +65,8 @@ export function updateScope() {
     counts,
     plan,
     todo,
-    n: known ? todo.length : null
+    pkg,
+    n: known ? todo.length + pkg.length : null
   };
 }
 /** L'état du bouton « Mettre à jour » : celui de « Télécharger » ET de « Construire », et le lanceur doit connaître base/status (sa raison : la première qui grise). `ids` : les zones d'un paquet ou d'une zone à réessayer ; sans elles, la portée du bouton (updateScope : toute la couverture quand rien n'est coché). */
@@ -143,7 +149,8 @@ export async function startUpdate(zones = null) {
     return S.ctx.notify(tt(TX.upd.noStatus), 'err');
   }
   const dp = M.downloadPlan(st0, sel.ids);
-  if (dp.fetch.length || dp.build.length) S.ctx.notify(planText(dp), 'info'); // la ligne d'avant le départ : ce qui va être fait
+  if (dp.fetch.length || dp.build.length || dp.pkg.length) S.ctx.notify(planText(dp),
+    'info'); // la ligne d'avant le départ : ce qui va être fait
   let verdict = 'ok';
   if (dp.fetch
     .length
@@ -166,6 +173,10 @@ export async function startUpdate(zones = null) {
     if (S !== me) return;
     if (er?.lines.length) S.ctx.notify(er.lines.join(' '), er.level);
   }
+  // 2 ter) le paquet complet (SOG-0746 amendé, 11 déc. 2026 ; décision de l'ergonome du 13 : pas de question) : les zones dont il attend (`dp.pkg`) — le plan lu, le pays et le poids dits sur la ligne de la mise à jour, puis la prise
+  // sans attendre, un paquet à la fois, annulable sans couper la mise à jour ; ce qui n'est pas pris est une réserve de cette ligne ; jamais ailleurs
+  await packageUpdate(me, dp.pkg);
+  if (S !== me) return;
   const st = await fetchStatus(sel.ids);
   if (S !== me) return;
   const plan = st ? M.updatePlan(st, sel.ids) : null;

@@ -29,7 +29,7 @@ const ZONE = /^[a-z0-9_-]{2,12}$/;
 export const INTAKE_WAYS = Object.freeze(['deposit-pdf', 'deposit-package', 'deposit-pages', 'fetch', 'ead']);
 export const HANDS = Object.freeze(['only', 'fallback', 'none']);
 const MAX_SOURCES = 64;
-/** Le nom d'un hôte, s'il est dans l'index généré (SOG-0746 : le bouton « Chercher le paquet sur {hôte} ») ; '' sinon. */
+/** Le nom d'un hôte, s'il est dans l'index généré (SOG-0746 : la phrase d'un refus de l'éditeur nomme l'hôte) ; '' sinon. */
 const HOSTNAME = /^[a-z0-9][a-z0-9.-]{2,79}$/i;
 /** Un texte du dépôt : une chaîne sans caractère de contrôle, bornée ; '' sinon. */
 const text = (v, max = 80) => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim().slice(0, max) : '';

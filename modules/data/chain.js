@@ -4,6 +4,10 @@ import {
   eadSummary
 } from './ead.js';
 import {
+  packageStop,
+  packageUpdate
+} from './package.js'; // SOG-0746 amendé : le paquet complet, pris par la chaîne comme par « Mettre à jour »
+import {
   TX
 } from './texts.js';
 import {
@@ -105,8 +109,10 @@ export function chainPlan() {
   const sc = updateScope();
   for (const set of M.CHAIN_SETS) {
     let sel = selection(set),
-      fetchIds = null;
-    const names = () => sel.ids.map(id => itemName(set, id)).join(', ');
+      fetchIds = null,
+      pkgIds = []; // SOG-0746 amendé : les zones dont le paquet complet attend, pris par la chaîne comme par « Mettre à jour » (package.js), avant la construction
+    const shown = () => [...sel.ids, ...pkgIds],
+      names = () => shown().map(id => itemName(set, id)).join(', ');
     // la base ne retient que ce que le lanceur dit à faire (télécharger ce qui manque, reconstruire ce qui n'est pas à jour) ; les autres jeux, seulement quand leur publication n'est pas à jour
     const idle = set === 'base' ? sc.known && sc.n === 0 && sel.ids.length > 0 : !(set === 'proc' && sel.ids.length) && setStateOf(set)
       .k === 'ok'; // les États des procédures cochés à la main sont demandés : ils partent même à jour
@@ -116,8 +122,9 @@ export function chainPlan() {
         ids: sc.todo
       };
       fetchIds = sc.plan.fetch;
+      pkgIds = sc.pkg;
     }
-    const key = !M.CHAIN_VERBS.every(v => M.verbKnown(S.known, set, v)) ? 'unknown-verb' : set === 'base' && !sel.ids.length ? 'no-zone' :
+    const key = !M.CHAIN_VERBS.every(v => M.verbKnown(S.known, set, v)) ? 'unknown-verb' : set === 'base' && !shown().length ? 'no-zone' :
       set === 'proc' && !sel
       .ids.length ? 'no-state' : set === 'vfr' && !sel.cycle ? 'no-set' : sel.bad?.length ? 'bad-codes' : idle ? 'up-to-date' : null;
     if (key) {
@@ -132,7 +139,8 @@ export function chainPlan() {
       set,
       sel,
       fetchIds,
-      what: set === 'vfr' ? itemName(set, sel.cycle) : set === 'aircraft' && !sel.ids.length ? tt(TX.chainFleet) : `${count(M.SETS[set].unit, sel.ids.length)} (${names()})`
+      pkgIds,
+      what: set === 'vfr' ? itemName(set, sel.cycle) : set === 'aircraft' && !sel.ids.length ? tt(TX.chainFleet) : `${count(M.SETS[set].unit, shown().length)} (${names()})`
     });
   }
   return {
@@ -184,13 +192,17 @@ function doesText(plan) {
     others = plan.runs.filter(r => r.set !== 'base').map(r => chainName(r.set)),
     dl = sc.plan?.fetch.length || 0,
     ead = eadSummary(), // SOG-0772 : ce que l'EAD lira (le compte est configuré, aucun blocage) ; les pays lus sont aussi construits
-    bd = (sc.plan?.build.length || 0) + (ead ? (sc.plan?.ead || []).length : 0),
+    pk = sc.plan?.pkg.length ||
+    0, // SOG-0746 amendé : le paquet complet des zones qui l'attendent est pris par ce bouton, puis ces zones sont construites
+    bd = (sc.plan?.build.length || 0) + (ead ? (sc.plan?.ead || []).length : 0) + pk,
     z = n => count('zone', n),
     parts = [dl ? tt(TX.upd.doDl, {
       z: z(dl)
     }) : '', ead ? tt(ead.docs === 1 ? TX.ead.doReadOne : TX.ead.doRead, {
       n: ead.docs,
       z: z(ead.zones)
+    }) : '', pk ? tt(TX.upd.doPkg, {
+      z: z(pk)
     }) : '', bd ? tt(TX.upd.doBuild, {
       z: z(bd)
     }) : '', others.length ? tt(TX.d4.doSets, {
@@ -271,11 +283,12 @@ function chainStartRows(plan) {
 async function chainOp(me, run, verb) {
   S.lastOp = null;
   const only = verb === 'fetch' && run.fetchIds ? run.fetchIds : null; // la base : le téléchargement ne prend que ce qui manque
-  if (only && !only.length) return {
-    verdict: 'nothing',
-    kind: 'nothing',
-    text: ''
-  };
+  if (only && !only.length || run.set === 'base' && verb === 'build' && !run.sel.ids.length)
+    return { // rien à télécharger, ou rien à construire (que des paquets non pris)
+      verdict: 'nothing',
+      kind: 'nothing',
+      text: ''
+    };
   const sel = only ? {
       ...run.sel,
       ids: only
@@ -357,7 +370,7 @@ async function runChain(me, plan, prevRows = null) {
   let cancelled = null;
   // les jeux sont indépendants (SOG-0239 : « on continue ») : un échec arrête les étapes de CE jeu (pas de construction sans téléchargement), jamais les autres ; seul « Arrêter » arrête tout
   for (let i = 0; i < ch.runs.length && !cancelled; i++) {
-    const run = ch.runs[i];
+    let run = ch.runs[i];
     ch.i = i;
     row(run.set).result = 'running';
     let failed = null;
@@ -370,6 +383,29 @@ async function runChain(me, plan, prevRows = null) {
         break;
       }
       renderBuild();
+      if (verb === 'build' && run.pkgIds
+        ?.length
+      ) { // SOG-0746 amendé : le paquet complet des zones qui l'attendent, par la même fonction que « Mettre à jour » ; celles dont il est pris (ou déjà installé) sont construites avec le reste
+        ch.verb = 'fetch'; // c'est une prise : l'étape de la chaîne dit « Téléchargement »
+        renderBuild();
+        const got = (await packageUpdate(me, run.pkgIds)).filter(r => r.st === 'done' || r.st === 'same').map(r => r.zone);
+        if (S !== me) return;
+        ch.verb = verb;
+        run = {
+          ...run,
+          sel: {
+            ...run.sel,
+            ids: [...new Set([...run.sel.ids, ...got])]
+          }
+        };
+        if (ch.stopped) {
+          cancelled = {
+            set: run.set
+          };
+          break;
+        }
+        renderBuild();
+      }
       const res = await chainOp(me, run, verb);
       if (S !== me || !res) return;
       if (res.verdict === 'stop') {
@@ -474,5 +510,6 @@ export function stopChain() {
   ch.stopped = true;
   if (ch.phase === 'running') ch.phase = 'stopping';
   S.run?.ctrl.abort();
+  packageStop(); // la prise d'un paquet en cours (la chaîne la fait elle aussi) : rien n'est installé
   renderBuild();
 }
