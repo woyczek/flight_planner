@@ -1747,3 +1747,38 @@ def m53(c):
     c.page.fill(f'{M} [data-f="registration"]', 'f new 9')
     c.tap(f'{M} [data-do="save"]')
     fleet_of(c, lambda d: any(a.get('registration') == 'FNEW9' for a in (d or {}).get('aircraft') or []), '« f new 9 » saved as FNEW9 (capitals, no space)')
+
+
+@case('M56', 'Fleet: a redraw of the fleet in the background (the company read, the fleet read again, a synchronisation) does not take the search field from the pilot who is typing: the text, the cursor and the focus stay, the type offer stays', 'M', tags=('aircraft',),
+      designs=('standard',), screens=False, langs4=False,
+      rule='Relais ergonomie, 13 Dec 2026 (M48 red once under load: the list was unfiltered, the offer of the type absent): draw(s) replaced the whole screen, the search field with it; the focus of the pilot was lost at the redraw and the next keys went nowhere. Red before: after the redraw the search field is no longer the active element')
+def m56(c):
+    fleet = fleet_doc(2)
+    fleet['aircraft'].append({'operator': 'ESCADRON TEST', 'type': 'S210', 'variant': '', 'registration': 'F-TCRV', 'callsigns': [], 'base': 'Testville', 'operational': True})
+    types = ['AircraftDB/aircraft_db.json', dict(TYPES[1], S210={'description': 'L2J', 'model': 'Caravelle'}), 'document']
+    c.open('aircraft', docs=LEVEL3 + [['airline/fleet.json', fleet, 'document'], types], wait=False, app='maintenance')
+    c.until(f"!!document.querySelector('{M} [data-pane=fleet]')", timeout=15000, what='the fleet list is drawn')
+    c.page.fill(f'{M} [data-k="q"]', 'carav')
+    c.until(f"!!document.querySelector('{M} [data-do=addtype][data-type=S210]')", timeout=10000, what='the type S210 (Caravelle) offered')
+    c.js(f"() => {{ const f = document.querySelector('{M} [data-k=q]'); f.focus(); f.setSelectionRange(2, 4) }}")
+    state = lambda: c.js(f"() => {{ const f = document.querySelector('{M} [data-k=q]'); return [f.value, f.selectionStart, f.selectionEnd, document.activeElement === f, document.querySelectorAll('{M} .ac-row').length, !!document.querySelector('{M} [data-do=addtype]')] }}")
+    c.eq(state(), ['carav', 2, 4, True, 1, True], 'before the redraw: the text, the cursor, the focus, one aircraft, the type offered', what='before')
+    c.js("window.dispatchEvent(new Event('frame-data-airline'))")      # what the frame says when the company is read again: the module redraws the fleet
+    c.wait(1200)
+    c.eq(state(), ['carav', 2, 4, True, 1, True], 'after the redraw: the same, the pilot keeps typing in the same field', what='after')
+
+
+@case('M57', 'Fleet: the text typed after a redraw that came between the focus and the typing lands in the search field that is shown (the field is not replaced under the typing): the list is filtered and the type offered', 'M', tags=('aircraft',),
+      designs=('standard',), screens=False, langs4=False,
+      rule="Relais ergonomie, 13 Dec 2026 (M48 red once in the full pass: the search field EMPTY and the whole fleet listed, no offer): Playwright's fill() focuses the field then inserts the text into the FOCUSED element in a separate step; a draw(s) in between replaced the field and the text went nowhere. Red before: the field is empty after the typing")
+def m57(c):
+    fleet = fleet_doc(2)
+    fleet['aircraft'].append({'operator': 'ESCADRON TEST', 'type': 'S210', 'variant': '', 'registration': 'F-TCRV', 'callsigns': [], 'base': 'Testville', 'operational': True})
+    types = ['AircraftDB/aircraft_db.json', dict(TYPES[1], S210={'description': 'L2J', 'model': 'Caravelle'}), 'document']
+    c.open('aircraft', docs=LEVEL3 + [['airline/fleet.json', fleet, 'document'], types], wait=False, app='maintenance')
+    c.until(f"!!document.querySelector('{M} [data-pane=fleet]')", timeout=15000, what='the fleet list is drawn')
+    c.js(f"() => {{ document.querySelector('{M} [data-k=q]').focus(); window.dispatchEvent(new Event('frame-data-airline')) }}")      # the focus of the pilot, then the redraw of the frame when the company is read
+    c.wait(1200)
+    c.page.keyboard.insert_text('carav')      # the typing that follows the focus (what fill() does in its second step)
+    c.until(f"!!document.querySelector('{M} [data-do=addtype][data-type=S210]')", timeout=10000, what='the type S210 (Caravelle) offered after the typing')
+    c.eq(c.js(f"() => [document.querySelector('{M} [data-k=q]').value, document.querySelectorAll('{M} .ac-row').length]"), ['carav', 1], 'the text is in the field that is shown and the list is filtered', what='typed')

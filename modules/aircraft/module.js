@@ -24,6 +24,9 @@ import {
   createAdField,
   isIcaoAlpha
 } from '../../frame/lib/ad_field.js'; // SOG-0490 : le champ de terrain commun (complétion, nom sous le champ), celui de Carburant
+import {
+  keepScroll
+} from '../../frame/lib/dom.js'; // un rendu ne change jamais le défilement ni ce que l'on tape (frame/INTEGRATION.md § 6)
 import * as MC from '../../frame/lib/mission_categories.js'; // la compagnie dite comme Réglages la dit (SOG-0190, même source que SOG-0181)
 
 export {
@@ -477,16 +480,23 @@ function draw(s) {
     tabs = s.edit || s.only ? '' : `<div class="f-tabs" role="group" aria-label="${esc(s.tt(meta.title))}">${tab('fleet', TX.fleet)}${tab('sheets', TX.sheets)}</div>`,
     // une seule vue (l'entrée du cadre l'a demandée) : son nom en titre
     title = s.only ? TX[s.only] : meta.title;
-  s.el.innerHTML = `<style>${STYLE}${SHEETS_STYLE}</style><h1>${esc(s.tt(title))}</h1>${tabs}${s.view === 'sheets' ? '<div data-sheets></div>' : s.edit ? editorHtml(s) : s.sheet ? sheetHtml(s) : listHtml(s)}`;
-  if (s.view === 'sheets') {
-    const id = s.openSheet,
-      o = {
-        field: s.openField,
-        newType: s.openNew
-      };
-    s.openSheet = s.openNew = s.openField = '';
-    s.sv.render(id, o);
-  } else if (s.edit) refreshEditor(s);
+  // un redessin de fond (la compagnie lue, la flotte relue, une synchronisation) garde le champ où l'on tape, sa sélection et le défilement (M56, M57) ;
+  // celui qui amène à un champ demandé par l'adresse (field=, M54) le défile lui-même : keepScroll remettrait l'ancienne position
+  const toField = s.view === 'sheets' && !!s.openField,
+    render = () => {
+      s.el.innerHTML = `<style>${STYLE}${SHEETS_STYLE}</style><h1>${esc(s.tt(title))}</h1>${tabs}${s.view === 'sheets' ? '<div data-sheets></div>' : s.edit ? editorHtml(s) : s.sheet ? sheetHtml(s) : listHtml(s)}`;
+      if (s.view === 'sheets') {
+        const id = s.openSheet,
+          o = {
+            field: s.openField,
+            newType: s.openNew
+          };
+        s.openSheet = s.openNew = s.openField = '';
+        s.sv.render(id, o);
+      } else if (s.edit) refreshEditor(s);
+    };
+  if (toField) render();
+  else keepScroll(s.el, render);
 }
 
 /** Ce qui a été tapé dans la recherche, mis en forme d'immatriculation quand il en a la forme (« fbhhh » → « F-BHHH ») ; '' sinon. */
@@ -751,17 +761,8 @@ async function typesAsk(s) {
       sheets: s.sheetsSeen
     })
   };
-  const box = s.el.querySelector('[data-pane="fleet"]'),
-    f = s.el.querySelector('[data-k="q"]'),
-    had = document.activeElement === f,
-    at = f?.selectionStart;
-  if (!box) return;
-  box.outerHTML = listHtml(s);
-  const g = s.el.querySelector('[data-k="q"]');
-  if (had) {
-    g?.focus();
-    if (at != null) g?.setSelectionRange(at, at);
-  }
+  const box = s.el.querySelector('[data-pane="fleet"]');
+  if (box) keepScroll(s.el, () => box.outerHTML = listHtml(s));
 }
 /** La liste : recherche, « Ajouter », sept lignes puis « N autres ». */
 function listHtml(s) {
@@ -871,12 +872,8 @@ function onInput(s, e) {
     s.q = e.target.value;
     s.all = false;
     typesAsk(s); // SOG-0270 : les types qui répondent, la liste redessinée à la réponse
-    const box = s.el.querySelector('[data-pane="fleet"]'),
-      at = e.target.selectionStart;
-    if (box) box.outerHTML = listHtml(s);
-    const q = s.el.querySelector('[data-k="q"]');
-    q?.focus();
-    q?.setSelectionRange(at, at);
+    const box = s.el.querySelector('[data-pane="fleet"]');
+    if (box) keepScroll(s.el, () => box.outerHTML = listHtml(s));
     return;
   }
   if (e.target.dataset.k === 'rq' && s.edit) { // SOG-0270 : les immatriculations d'un type au registre
