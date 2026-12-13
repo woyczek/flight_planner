@@ -17293,6 +17293,10 @@ def a503(c):
             body = {'head': 'h1', 'tree': {}}
         route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
     c.context.route(re.compile(r'/__setup/'), handler)
+    # The device KNOWS its launcher (`sog.launcher.seen`, SOG-0133): a page of a device that has never seen one waits for the detection 600 ms at most, then draws without a launcher and only proposes to
+    # reload when the answer comes (« Lanceur détecté : rechargez la page ») — a slow machine made the case wait for a notification that never came. The workstation of the case is known, as it is for a pilot.
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest')
+    c.js("(s) => localStorage.setItem('sog.launcher.seen', s)", json.dumps({'data': True, 'dataGit': True, 'host': 'TEST', 'lan': False, 'lnm': [], 'version': None, 'app': '', 'suite': ''}))
     docs = LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['device/usages.json', {'devices': True}, 'cache']]
     c.open('fuel', docs=docs, wait=False)
     c.until("!!document.querySelector('#fSync[data-state=pending]') && !!document.querySelector('.f-note')", timeout=40000, what='the signal and the notification')
