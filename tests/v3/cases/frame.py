@@ -19071,3 +19071,25 @@ def a598(c):
     c.eq(own, [], 'no file of frame/ or modules/ (outside the pending ones, ' + ', '.join(_ESC_PENDING) + ') redefines the escape: they read FrameEsc')
     c.check_errors()
 
+
+@case('A600', 'A note on « Mes vols » covers no number tile: the pile of floating notes avoids the tiles of figures as it avoids a control, and goes down along the right edge as far as it must (SOG-0886, the ergonomist, 13 Dec)',
+      'A', tags=('frame',), designs=('standard',), screens=True, phone=False, night=False, langs4=False,
+      rule='SOG-0886 (the ergonomist, 13 Dec 2026, the capture of the note of the spacing): the pile at the top right covered the third tile of « Mes vols » (« 2 sans CR »); the rule of N206 knew the compact controls only. A number tile (.f-tiles > *, up to 360 px wide: the « compact » measure does not apply) is in the list of what a note does not cover; the free place is searched along the whole right edge')
+def a600(c):
+    c.open('flightlog', flights=2)
+    c.until("document.querySelectorAll('.f-tiles > *').length === 3", timeout=15000, what='the three tiles of Mes vols')
+    probe = """(() => { const b = document.getElementById('fNotes').getBoundingClientRect(), hit = [...document.querySelectorAll('.f-tiles > *')].map(e => { const r = e.getBoundingClientRect(); return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top });
+      return { hit, top: Math.round(b.top), bottom: Math.round(b.bottom), right: Math.round(innerWidth - b.right), h: innerHeight, inline: document.getElementById('fNotes').getAttribute('style') || '' } })()"""
+    c.js("() => { for (let i = 1; i <= 2; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }) }")
+    c.until("document.querySelectorAll('#fNotes .f-note').length === 2 && !document.querySelector('#fNotes .f-note[data-fresh]')", timeout=8000, what='two armed notes')
+    r = c.js(probe)
+    c.eq(r['hit'], [False, False, False], 'no tile is under the pile (the pile went below the tiles)')
+    c.ok(r['bottom'] <= r['h'] and 'f-nt' in r['inline'], r, 'the pile stays on the screen and its place is the computed one')
+    # the pile goes back to its place when the tiles are gone (nothing stays written)
+    c.js("() => { document.querySelectorAll('#fNotes [data-x]').forEach(b => b.click()); document.querySelectorAll('.f-tiles').forEach(e => e.remove()) }")
+    c.until("document.querySelectorAll('#fNotes .f-note').length === 0", timeout=5000, what='the notes closed')
+    c.js("() => window.SogFrame.notify('Invented note 3', 'info', { key: 'inv3' })")
+    c.until("document.querySelectorAll('#fNotes .f-note').length === 1 && !document.querySelector('#fNotes .f-note[data-fresh]')", timeout=5000, what='a note, armed')
+    r = c.js(probe)
+    c.ok('f-nt' not in r['inline'], r, 'without tiles under it, the pile is where the CSS puts it')
+    c.check_errors()
