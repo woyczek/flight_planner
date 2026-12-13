@@ -19093,3 +19093,51 @@ def a600(c):
     r = c.js(probe)
     c.ok('f-nt' not in r['inline'], r, 'without tiles under it, the pile is where the CSS puts it')
     c.check_errors()
+
+@case('A599', 'A note tells, once and at the computer only, that the compact spacing exists, with a gesture that opens Settings › Display: to the pilot who saw the welcome card before it did (SOG-0924, n° 11)',
+      'A', tags=('frame', 'help'), designs=('standard',), screens=True, phone=False, night=False, langs4=True,
+      rule='the user, 12 Dec 2026 (« bien sûr, tu peux y revenir »): the welcome card now offers the spacing (comfortable / compact), but a pilot who had already seen the card never learns it; one note, once, at the computer only (the row is not drawn under 761 px), through the frame\'s notifications. device/help.json: welcomed without densityNoted = a card seen before; the card, when put, writes densityNoted (its reader needs no note); the flag is written before the note')
+def a599(c):
+    NEWS = tx('frame/help/help.js', 'densityNews', c.lang)
+    SEEN = {'welcomed': '2026-10-01T00:00:00.000Z', 'updated_at': '2026-10-01T00:00:00.000Z'}
+    note = lambda: [n for n in c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent)") if NEWS in n.replace('\u00a0', ' ').replace('\u202f', ' ') or norm(NEWS) in norm(n)]
+    # a card seen before the spacing existed, at the computer: the note comes once
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.open('flightlog', flights=2, docs=[['device/help.json', SEEN, 'cache']], wait=False)
+    c.until("!!document.querySelector('[data-module=flightlog]')", timeout=20000, what='the first screen')
+    c.until_doc('device/help.json', lambda d: d and d.get('densityNoted'), what='the device keeps that the news was told')
+    c.eq(len(note()), 1, 'the note is shown once, with the right words')
+    c.eq(c.count('[data-welcome]'), 0, 'the welcome card is not put again (it was seen)')
+    # the note carries a gesture (the « action » of the notifications, as « Undo ») and stays until it is closed or used: it does not clear itself
+    LABEL = tx('frame/help/help.js', 'densityOpen', c.lang)
+    c.wait(7500)
+    c.eq(len(note()), 1, 'after seven seconds the note is still there (a note with a gesture does not clear itself)')
+    c.eq(norm(c.js("() => document.querySelector('#fNotes .f-note [data-act]')?.textContent || ''")), norm(LABEL), 'the gesture is « Open Settings › Display », in the language of the screen')
+    c.js("() => document.querySelector('#fNotes .f-note [data-act]').click()")
+    c.until("!!document.querySelector('[data-card=\"display\"]')", timeout=15000, what='Settings › Display opened by the gesture')
+    c.ok(c.js("() => location.hash").startswith('#settings') and c.count('[data-density-row]') >= 1, c.js("() => location.hash"), 'the gesture opens the Display card of the Settings, where the spacing is chosen')
+    c.eq(len(note()), 0, 'the note is gone with its gesture')
+    # not again: next screens, then a reload
+    c.go('settings')
+    c.go('fuel')
+    c.page.reload()
+    c.until("!!document.querySelector('[data-module=fuel]')", timeout=20000, what='the screen after a reload')
+    c.wait(1500)
+    c.eq(len(note()), 0, 'not on the next screens nor after a reload')
+    # a new pilot: the card carries the row, the note is useless (the flag is written with the card)
+    c.page.evaluate("() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const tx = r.result.transaction('docs', 'readwrite'); tx.objectStore('docs').delete('device/help.json'); tx.oncomplete = () => res(); }; })")
+    c.page.reload()
+    c.until("!!document.querySelector('[data-welcome]')", timeout=20000, what='the welcome card of a new pilot')
+    c.until_doc('device/help.json', lambda d: d and d.get('welcomed') and d.get('densityNoted'), what='the card is seen and the news counted as told')
+    c.go('settings')
+    c.go('fuel')
+    c.wait(1500)
+    c.eq(len(note()), 0, 'a pilot who met the card with its spacing row gets no note')
+    # a phone: nothing is told nor written (the row is not drawn under 761 px): the note waits for a computer
+    c.page.set_viewport_size({'width': 390, 'height': 800})
+    c.open('flightlog', flights=2, docs=[['device/help.json', SEEN, 'cache']], wait=False)
+    c.until("!!document.querySelector('[data-module=flightlog]')", timeout=20000, what='the first screen on a phone')
+    c.wait(2000)
+    c.eq(len(note()), 0, 'no note on a phone')
+    c.eq(bool((c.doc('device/help.json') or {}).get('densityNoted')), False, 'nothing is written on a phone: the note comes at the computer')
+    c.check_errors()

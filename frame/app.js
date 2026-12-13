@@ -3902,9 +3902,10 @@
           ':scope > [data-welcome]') || el).after(p)).catch(e => console.warn('help', e));
       // carte d'accueil des tutoriels : celle de Pilote, pas d'une autre application (APP.welcome: false)
       if (APP.welcome !== false && !(again && view.querySelector(':scope > [data-welcome]'))) SogHelp.welcome?.(helpCtx()).then(w =>
-        w && el.isConnected && (el.after(w), SogHelp.seen?.(
-          helpCtx()))).catch(e => console.warn(
-        'help', e));
+        w ? el.isConnected && (el.after(w), SogHelp.seen?.(
+          helpCtx())) : SogHelp.densityNews?.(helpCtx())).catch(e => console
+        .warn( // SOG-0924 : la carte déjà vue avant l'espacement : une note, une fois
+          'help', e));
     }).catch(e => console.warn('help', e));
   }
   /** Fichiers de l'aide dans la langue de l'appli (manuel, tutoriels), gardés dès l'installation. */

@@ -56,6 +56,12 @@
       comfort: ['Confortable', 'Comfortable', 'Komfortabel', 'Cómodo'],
       compact: ['Compact', 'Compact', 'Kompakt', 'Compacto']
     },
+    // SOG-0924 (n° 11) : la note, une seule fois, de celui qui avait déjà vu la carte d'accueil avant que l'espacement n'existe (ordinateur seulement)
+    densityNews: ['Nouveau : espacement compact.', 'New: compact spacing.', 'Neu: kompakter Abstand.', 'Novedad: espaciado compacto.'],
+    // le geste de la note (le geste « action » des notifications : le même que « Annuler ») : il ouvre la carte Affichage des Réglages, où est le choix
+    densityOpen: ['Ouvrir Réglages › Affichage', 'Open Settings › Display', 'Einstellungen › Anzeige öffnen',
+      'Abrir Ajustes › Visualización'
+    ],
     welcomeLater: ['Tous deux restent dans l’aide (?), en tête du manuel.', 'Both stay in the help (?), at the top of the manual.',
       'Beide bleiben in der Hilfe (?), am Anfang des Handbuchs.', 'Ambos quedan en la ayuda (?), al principio del manual.'
     ],
@@ -357,8 +363,32 @@
     await c.own.put('device/help.json', {
       ...s,
       welcomed: new Date().toISOString(),
+      densityNoted: new Date()
+        .toISOString(), // la carte porte la ligne « Espacement » : sa lectrice n'a pas besoin de la note (densityNews)
       updated_at: new Date().toISOString()
     }).catch(() => {});
+  }
+  /** SOG-0924 (n° 11) : une note, une seule fois, à l'ordinateur seulement, pour celui qui avait vu la carte d'accueil AVANT que l'espacement compact n'existe (device/help.json : welcomed sans
+   *  densityNoted). Qui a vu la carte depuis (densityNoted posé à sa pose), qui est déjà en compact, ou qui est sur un téléphone (la ligne n'y est pas dessinée : le réglage est sans effet) n'en a
+   *  pas ; un téléphone n'écrit rien, la note viendra à l'ordinateur. Le drapeau est écrit AVANT la note (une écriture qui échoue : pas de note, jamais deux). */
+  let newsTold = false;
+  async function densityNews(c) {
+    if (newsTold || !document.documentElement.classList.contains('f-desk')) return;
+    newsTold = true;
+    const s = (await c.own.get('device/help.json').catch(() => null)) || {};
+    if (!s.welcomed || s.densityNoted) return;
+    const ok = await c.own.put('device/help.json', {
+      ...s,
+      densityNoted: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    }).then(() => true, () => false);
+    if (ok && c.design?.()?.density !== 'compact') c.notify(c.t(T.densityNews), 'info', {
+      key: 'density-news',
+      action: { // sans délai (pas de ms) : la note reste jusqu'à sa fermeture ou à son geste
+        label: c.t(T.densityOpen),
+        run: () => void(location.hash = '#settings?card=display')
+      }
+    });
   }
   /** La ligne « Espacement : Confortable · Compact » de la carte d'accueil (SOG-0924) : deux boutons radio, le choix est appliqué et gardé aussitôt par le cadre (c.saveDesign) ; vide sans lui. */
   const densityRow = c => {
@@ -555,6 +585,7 @@
     screen,
     welcome,
     seen,
+    densityNews,
     split,
     howTo,
     T
