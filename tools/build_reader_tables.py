@@ -50,6 +50,7 @@ COMMAND = 'python tools/build_reader_tables.py'
 PROFILES = os.path.join(ROOT, 'frame', 'aerodb', 'sources')
 CATALOGUE = os.path.join(ROOT, 'frame', 'aerodb', 'catalogue.js')
 BASE_SOURCES = os.path.join(HERE, 'regen', 'base_sources.py')
+LEGACY = ('aim_be_enr', 'airnav_eaip', 'avians_eaip', 'eaip_annexe15', 'enav_enr', 'lfv_eaip', 'naviair_enr', 'skyguide_enr')      # the readers of tools/ written before the contract: the ONLY files of tools/ whose declaration is read (a new reader goes in tools/aip/readers/; adding a name here is a decision read by Sécurisation)
 NO_PROFILE = ('dfs', 'enr51')      # the State lines of the catalogue that are still written by hand, without profile (a decision adds one here)
 STATE_BUILDS = ('geojson', 'aixm5', 'sia')      # the ways a catalogue line builds the data of a State read by a reader
 LINE = re.compile(r"\n    id: '(\w+)',")      # a line of the catalogue: its `id`, at the indent of the keys of an entry (an entry that is itself nested is deeper)
@@ -68,7 +69,7 @@ def _declaration(path):
         return None, None
     try:
         tree = ast.parse(raw.decode('utf-8'))
-    except (UnicodeDecodeError, SyntaxError, ValueError):
+    except (UnicodeDecodeError, SyntaxError, ValueError, RecursionError, MemoryError):      # a file that the parser cannot take is refused by name, never a crash
         return None, 'unparsable'
     found = [n for n in tree.body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == NAME for t in n.targets)]
     if not found:
@@ -122,6 +123,8 @@ def read():
                     problems.append(f'no-declaration:{stem}')
             elif stem in found:
                 problems.append(f'duplicate:{stem}')
+            elif where == 'tools' and stem not in LEGACY:      # a declaration in any other file of tools/ would inscribe it in the table: refused
+                problems.append(f'not-legacy:{stem}')
             else:
                 bad = _check(stem, value, where)
                 problems.extend(bad)
@@ -252,10 +255,20 @@ def main(argv):
     if check:
         print(f'reader tables: to regenerate ({COMMAND}): ' + ', '.join(os.path.relpath(p, ROOT).replace(os.sep, '/') for p in stale))
         return 1
-    for p, text in want:
-        if p in stale:
-            with open(p, 'wb') as f:
-                f.write(text.encode('utf-8'))
+    tmps = []
+    try:
+        for p, text in want:      # both files are written to a temporary file first, then put in place (the window where only one is new is as short as two renames; `--check` shows it)
+            if p in stale:
+                tmp = p + '.tmp'
+                with open(tmp, 'wb') as f:
+                    f.write(text.encode('utf-8'))
+                tmps.append((tmp, p))
+        for tmp, p in tmps:
+            os.replace(tmp, p)
+    finally:
+        for tmp, _ in tmps:
+            if os.path.exists(tmp):
+                os.remove(tmp)
     print('reader tables: written (' + ', '.join(os.path.relpath(p, ROOT).replace(os.sep, '/') for p in stale) + ')')
     return 0
 

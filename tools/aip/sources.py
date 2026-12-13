@@ -45,7 +45,7 @@ def _read(folder, closed=True):
             problems.append(f'name:{sid}')
         elif not readers.known(p['reader']):
             problems.append(f'reader:{sid}')
-        elif not _hosts_agree(p, owners) or closed and 'fetch' in p['intake'] and HOSTS.get(p.get('host')) != p['publisher']:      # a host belongs to ONE publisher (the profiles that name it say the same); a folder other than the one of the repository can only fetch from a host that the profiles of the repository gave (the closed list)
+        elif not _hosts_agree(p, owners) or closed and _outside(p):      # a host belongs to ONE publisher (the profiles that name it say the same); a folder other than the one of the repository can only fetch from a host that the profiles of the repository gave (the closed list)
             problems.append(f'host:{sid}')
         else:
             try:
@@ -77,14 +77,24 @@ def _hosts_agree(profile, owners):
     return True
 
 
-def hosts_of(folder=None):
-    """The CLOSED mapping « host -> publisher » of the hosts that a profile may fetch from or follow a link to: DERIVED from the valid profiles of the folder (`host` and `hosts` of each), never written by hand (SOG-0741, the user's decision of 11 Dec 2026). A host is added or changed in a profile, by a decision written in frame/aerodb/DECISIONS.md and read by Sécurisation."""
+def _outside(profile):
+    """Does a profile that fetches name a host (`host`, then each of `hosts`) that the closed list does not give for its publisher? Only for a folder other than the one of the repository (`closed`)."""
+    return 'fetch' in profile['intake'] and any(HOSTS.get(h) != profile['publisher'] for h in [profile.get('host'), *profile.get('hosts', [])])
+
+
+def _derive(folder):
+    """The mapping « host -> publisher » of the valid profiles of a folder (`host` and `hosts` of each), the folder being read as the repository's own (open): the one reader of a folder is `hosts_of` below, the cases read another through here."""
     out = {}
-    for p in _read(folder or FOLDER, closed=False)[0].values():
+    for p in _read(folder, closed=False)[0].values():
         for h in [p.get('host'), *p.get('hosts', [])]:
             if h:
                 out[h] = p['publisher']
     return dict(sorted(out.items()))
+
+
+def hosts_of():
+    """The CLOSED mapping « host -> publisher » of the hosts that a profile may fetch from or follow a link to: DERIVED from the valid profiles of the folder (`host` and `hosts` of each), never written by hand (SOG-0741, the user's decision of 11 Dec 2026). A host is added or changed in a profile, by a decision written in frame/aerodb/DECISIONS.md and read by Sécurisation."""
+    return _derive(FOLDER)
 
 
 def load(folder=None):

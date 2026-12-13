@@ -6482,7 +6482,7 @@ def i103(c):
         marker = tmp / 'RAN'
         good = '"""An invented reader."""\nDECLARATION = {\'contract\': \'v1\', \'cases\': [\'aip_inv\'], \'note\': \'invented\'}\nopen(%r, \'w\').write(\'x\')\n' % str(marker)
         (tmp / 'tools' / 'aip' / 'readers' / 'inv_one.py').write_text(good, encoding='utf-8')
-        (tmp / 'tools' / 'old_inv.py').write_text('"""An invented legacy reader."""\nDECLARATION = {\'contract\': \'legacy\'}\n', encoding='utf-8')
+        (tmp / 'tools' / 'lfv_eaip.py').write_text('"""An invented legacy reader."""\nDECLARATION = {\'contract\': \'legacy\'}\n', encoding='utf-8')
         (tmp / 'tools' / 'other.py').write_text('"""Not a reader: no declaration."""\nx = 1\n', encoding='utf-8')
         # the invented tree also has what `--check` holds the profiles to: the vocabulary (base_sources.py), the catalogue and a profile
         (tmp / 'tools' / 'regen').mkdir()
@@ -6506,7 +6506,8 @@ def i103(c):
             return r.returncode, (r.stdout + r.stderr).strip()
         c.eq(run('--check')[0], 1, 'a table that does not exist yet is « to regenerate »', what='absent')
         c.eq((run()[0], run('--check')[0]), (0, 0), 'the generation writes the two files, then the check is green', what='generate')
-        c.eq((marker.exists(), "'inv_one': ('aip.readers.inv_one', 'v1')," in table.read_text(encoding='utf-8'), "'old_inv': ('old_inv', 'legacy')," in table.read_text(encoding='utf-8'),
+        c.eq(sorted(str(q.relative_to(tmp)) for q in tmp.rglob('*.tmp')), [], 'the two files are written through a temporary file that is put in place: none is left behind', what='no temporary')
+        c.eq((marker.exists(), "'inv_one': ('aip.readers.inv_one', 'v1')," in table.read_text(encoding='utf-8'), "'lfv_eaip': ('lfv_eaip', 'legacy')," in table.read_text(encoding='utf-8'),
               "'aip_inv'," in cases.read_text(encoding='utf-8')), (False, True, True, True), 'the header is read and never run (the reader that writes a file when it is imported did not write it); the module is derived from the place of the file; the case file is named', what='read, not run')
         table.write_text(table.read_text(encoding='utf-8') + "TABLE['hand'] = ('aip.readers.hand', 'v1')\n", encoding='utf-8')
         c.eq(run('--check')[0], 1, 'a table edited by hand is red', what='hand edit')
@@ -6520,12 +6521,14 @@ def i103(c):
                 ('bad_case', '"""x"""\nDECLARATION = {\'contract\': \'v1\', \'cases\': [\'aip_nowhere\']}\n', 'cases:bad_case'),
                 ('not_literal', '"""x"""\nDECLARATION = dict(contract=\'v1\')\n', 'not-a-literal:not_literal'),
                 ('two', '"""x"""\nDECLARATION = {\'contract\': \'v1\'}\nDECLARATION = {\'contract\': \'v1\'}\n', 'twice:two'),
-                ('inv_one', '"""x"""\nDECLARATION = {\'contract\': \'v1\'}\n', 'duplicate:inv_one')):      # `inv_one` is also a file of tools/ here: a name found twice
-            path = tmp / 'tools' / 'aip' / 'readers' / (name + '.py') if name != 'inv_one' else tmp / 'tools' / 'inv_one.py'
+                ('inv_one', '"""x"""\nDECLARATION = {\'contract\': \'v1\'}\n', 'duplicate:inv_one'),      # `inv_one` is also a file of tools/ here: a name found twice
+                ('elsewhere', '"""x"""\nDECLARATION = {\'contract\': \'legacy\'}\n', 'not-legacy:elsewhere'),      # a declaration in a file of tools/ that is not one of the LEGACY readers would inscribe it in the table
+                ('deep', '"""x"""\nDECLARATION = ' + '-' * 100000 + '1\n', 'unparsable:deep')):      # the parser gives up (MemoryError / RecursionError): refused by name, never a crash
+            path = tmp / 'tools' / 'aip' / 'readers' / (name + '.py') if name not in ('inv_one', 'elsewhere') else tmp / 'tools' / (name + '.py')
             path.write_text(text, encoding='utf-8')
             code, out = run('--check')
             code2, out2 = run()
-            c.ok(code == 1 and code2 == 1 and why in out and why in out2 and (table.read_bytes(), cases.read_bytes()) == before, (name, code, out[-160:], code2), 'a header that is not valid is refused by --check AND by the generation, with its reason, and nothing is written', what=name)
+            c.ok(code == 1 and code2 == 1 and why in out and why in out2 and 'Traceback' not in out + out2 and (table.read_bytes(), cases.read_bytes()) == before, (name, code, out[-160:], code2), 'a header that is not valid is refused by --check AND by the generation, with its reason (never a crash), and nothing is written', what=name)
             path.unlink()
         c.eq(run('--check')[0], 0, 'the invented tree is green again once the refused files are gone', what='green again')
         # the profiles against the vocabulary and the catalogue (the invented tree has its own, set up above)
@@ -6571,15 +6574,31 @@ def i104(c):
             (folder / (sid + '.json')).write_text(json.dumps(p), encoding='utf-8')
         put('xxfet')
         own = {'files.invented-one.example': 'Invented AIS', 'www.invented-one.example': 'Invented AIS'}
-        c.eq(sources.hosts_of(str(folder)), own, 'the hosts of a profile (`host`, then `hosts`) are the list, each for the publisher of the profile', what='derived')
+        c.eq(sources._derive(str(folder)), own, 'the hosts of a profile (`host`, then `hosts`) are the list, each for the publisher of the profile', what='derived')
         c.eq(sources.problems(str(folder)), ['host:xxfet'], 'a folder that is not the one of the repository can only fetch from a host that the profiles of the repository gave: an invented host is refused here', what='closed')
         with patch.dict(sources.HOSTS, own):      # the list as the repository would give it with this profile in it
             c.eq(sources.problems(str(folder)), [], 'with the host in the list the profile is loaded', what='loaded')
             put('xxtwo', publisher='Other AIS', host='files.invented-one.example', hosts=None)
             c.eq(sources.problems(str(folder)), ['host:xxtwo'], 'a host that another publisher already has is refused: the second profile is not loaded and the list keeps its first owner', what='two owners')
-            c.eq(sources.hosts_of(str(folder)), own, 'the refused profile adds nothing to the list', what='refused adds nothing')
+            c.eq(sources._derive(str(folder)), own, 'the refused profile adds nothing to the list', what='refused adds nothing')
             (folder / 'xxtwo.json').unlink()
             put('xxdep', intake=['deposit-pdf'], host=None)
             c.eq(sources.problems(str(folder)), ['schema:xxdep'], '`hosts` without `host` (a deposit with hosts) is refused by the schema', what='hosts alone')
+            (folder / 'xxdep.json').unlink()
+        # closed (the real list, nothing patched): EVERY host of a profile of another folder is in the list for the same publisher, `host` and each of `hosts`
+        put('xxfet', publisher='LVNL', host='www.lvnl.nl', hosts=['eaip.lvnl.nl'])
+        c.eq(sources.problems(str(folder)), [], 'a profile of another folder whose `host` and `hosts` are in the list for its publisher is loaded', what='closed ok')
+        put('xxfet', publisher='LVNL', host='www.lvnl.nl', hosts=['files.invented-one.example'])
+        c.eq(sources.problems(str(folder)), ['host:xxfet'], 'a `hosts` that the list does not give is refused even when `host` is in the list', what='closed hosts unknown')
+        put('xxfet', publisher='LVNL', host='www.lvnl.nl', hosts=['www.airnav.ie'])
+        c.eq(sources.problems(str(folder)), ['host:xxfet'], 'a `hosts` that the list gives to ANOTHER publisher is refused', what='closed hosts other publisher')
+        # the schema: a host has a dot and is never only digits and dots (no localhost, no address)
+        for bad in ('localhost', '127.0.0.1', '169.254.169.254', '10.0.0.5', 'a..b', 'a.b-', '-a.b'):
+            put('xxfet', publisher='LVNL', host=bad, hosts=None)
+            put('xxfeu', publisher='LVNL', host='www.lvnl.nl', hosts=[bad])
+            c.eq(sources.problems(str(folder)), ['schema:xxfet', 'schema:xxfeu'], f'the host {bad!r} is refused by the schema, as `host` and as an element of `hosts`', what='host ' + bad)
+            (folder / 'xxfeu.json').unlink()
+        import inspect
+        c.eq((list(inspect.signature(sources.hosts_of).parameters), sources.hosts_of() == dict(sources.HOSTS)), ([], True), '`hosts_of()` takes no folder: it reads the profiles of the repository and nothing else', what='no folder')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
