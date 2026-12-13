@@ -61,9 +61,9 @@ PAGE = 'frame/aerodb/build/headless.html'
 # fichiers du code que la page lit (le même ensemble que la page V2 : constructeurs, lecteurs, contours des zones, villes) ; rien d'autre
 ZONES_GEO = 'shared/carto/aero_zones_geo.js'
 
-# les 12 fichiers d'une zone (frame/aerodb/SPEC.md : une sorte par fichier), son entrée du manifeste, et les grandes villes du monde
+# les 13 fichiers d'une zone (frame/aerodb/SPEC.md : une sorte par fichier), son entrée du manifeste, et les grandes villes du monde
 KINDS = {'airspaces': list, 'aerodromes': list, 'navaids': list, 'points': list, 'vrp': list, 'airways': list, 'obstacles': list,
-         'aeroindex': dict, 'mora': list, 'obstaclemax': dict, 'cities': list, 'meta': dict}
+         'aeroindex': dict, 'mora': list, 'magvar': list, 'obstaclemax': dict, 'cities': list, 'meta': dict}
 MANIFEST = 'manifest.json'
 MAJOR = 'cities_major.json'
 ZONE_ID = re.compile(r'^[a-z0-9_-]{2,12}$')
@@ -444,7 +444,7 @@ def _without_date(obj):
 READ_CAP_FILE = os.path.join(ROOT, 'frame', 'store', 'transport_git.js')       # LÀ où le cadre déclare le plafond (MAX_READ) : la valeur n'est jamais recopiée ici
 _CAP_DECL = re.compile(r'const\s+MAX_READ\s*=\s*((?:\d+\s*\*\s*)*\d+)\s*;')
 KIND_LABEL = {'airspaces': 'espaces', 'aerodromes': 'terrains', 'aeroindex': 'index des terrains', 'navaids': 'balises', 'points': 'points', 'vrp': 'points VFR', 'airways': 'voies', 'obstacles': 'obstacles',
-              'obstaclemax': 'obstacles (maximum)', 'mora': 'MORA', 'cities': 'villes', 'meta': 'méta', 'cities_major': 'grandes villes'}
+              'obstaclemax': 'obstacles (maximum)', 'mora': 'MORA', 'magvar': 'déclinaison', 'cities': 'villes', 'meta': 'méta', 'cities_major': 'grandes villes'}
 
 
 def frame_read_cap(path=None):
@@ -476,7 +476,7 @@ def size_report(zone, texts, cap):
 
 
 def validate(zone, cycle, files):
-    """Contrôle le rendu d'une zone avant toute écriture : les noms exacts (12 sortes, l'entrée du manifeste, les grandes villes en
+    """Contrôle le rendu d'une zone avant toute écriture : les noms exacts (13 sortes, l'entrée du manifeste, les grandes villes en
     plus), du JSON, et pour chaque sorte son en-tête (schéma 2, zone, cycle, sorte) et le type de ses données. Rend (textes, entrée du
     manifeste) ou lève ValueError (le rendu entier est refusé, rien n'est écrit)."""
     want = {f'{k}.json' for k in KINDS} | {MANIFEST}

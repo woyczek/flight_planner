@@ -29,7 +29,8 @@ removed (§ 5 quinquies); the raw sources never are.
 - **SIA base, split format (preferred)**: one file per zone, cycle and kind,
   `sia/base/<zone>/<cycle>/<kind>.json` = { `schema: 2`, `zone`, `cycle`, `kind`, `parserVersion`, `data`,
   `updated_at` }. Kinds and their `data`: `airspaces`, `aerodromes`, `navaids`, `points`, `vrp`, `airways`,
-  `obstacles` (arrays), `mora` (cells [{ lat, lon, mora, moraFt, latStep, lonStep, … }]), `obstaclemax`
+  `obstacles` (arrays), `mora` (cells [{ lat, lon, mora, moraFt, latStep, lonStep, … }]), `magvar` (cells
+  [{ lat, lon, magVar }]: the magnetic declination of each 1° cell of the zone, degrees, east positive; SOG-0928), `obstaclemax`
   ({ "lat|lon": ft }), `cities` (the zone's towns [{ name, lat, lon, population, … }]: those of its country in
   GeoNames, or, for a country without a zone, those inside its contour) and `meta` (everything else:
   `aarXml`, `aarXmlExtra`, `natTracks`, `airac`, `overlaps` (build statistics, below), …). Next to them:
@@ -205,6 +206,7 @@ the suite root) and has no listing.
   world question is as fast as a large one. Results are exact (filtered by position or frame), without duplicates
   across zones.
 - **MORA.** The cell containing the point; `moraFt`, otherwise the "3⁵" notation read back (superscript = hundreds).
+- **Magnetic declination** (SOG-0928). The cell of 1° containing the point (`floor(lat)`, `floor(lon)`), constant over the cell; degrees, east positive; null when no zone holds the point or the zone was built before the grid (never 0 for « unknown »: `valMagVar` absent is `magVar: null` in the three AIXM 4.5 readers). The grid is computed AHEAD, at the build, from the declination PUBLISHED with the aerodromes (the SIA: `valMagVar`, `dateMagVar`, `valMagVarChg`; openAIP: `magneticDeclination`), brought to the date of the cycle (`valMagVar + valMagVarChg × (year of the cycle − dateMagVar)`); a cell with aerodromes gives their mean, a cell without gives the mean of the six nearest aerodromes weighted by the inverse of the squared distance (never outside the published values). It covers the whole data extent of the zone, without a hole; a zone where no aerodrome publishes a value has an empty grid. No model (no WMM), nothing downloaded. Measured on the SIA of 29 Oct 2026 (808 aerodromes): cell against published value at an aerodrome, median 0.05°, p95 0.12°, max 0.22°; a cell without aerodrome recomputed from the others: max 0.22°; step between neighbouring cells: mean 0.16°, max 0.48°.
 - **Identifiers.** For a four-letter code, first the zones whose manifest lists its two-letter prefix, then the
   loaded zones, then the published zones one by one until it matches. `coords` prefers an aerodrome.
 - **Towns.** Area questions use the towns of the zones covering the area. Name questions (`find`, `cities` by prefix)
@@ -242,6 +244,7 @@ the suite root) and has no listing.
 | `obstacles(q)` | obstacles of the area; `q.minHgt` (ft) |
 | `airways(q)` | airways with a segment touching the area |
 | `mora(lat, lon)`, `moraCells(q)` | MORA of a point (ft, or null), cells of an area |
+| `magVar(lat, lon)` | magnetic declination of a point (degrees, east positive, or null): the value of its 1° cell, from the `magvar` part (SOG-0928) |
 | `aar()`, `nat()` | refuelling track files (XML) of the loaded zones, NAT tracks of the day |
 | `aarTracks()` | the refuelling tracks of the loaded zones ready to draw (`aar.js`, taken over from `shared/aar_tracks.js`): `[{ name, kind: 'track' \| 'heavy', heading, lengthNm, widthNm, side, ip, cp, ring (racetrack outline) \| legs }]`; built again only when the zones' XML change |
 | `natTracks()` | NAT tracks of the day with their points placed: `[{ id, points: [{ id, lat, lon }], west, east (levels), from, to, by }]`; a named point through `coords`, "61/20" or "6130/20" as degrees north and west; an unknown name is left out |
@@ -827,8 +830,8 @@ entry) are the same.
   France is not built), and the zones are split in a fixed order (France first, then alphabetical); France's FIR outlines come from
   `priorityRingsFromXmlSia` when `fr` is not built.
 - **Files written** per zone, **through the launcher's path rule** (`data_sync.data_path`, then a check that the real path stays under
-  `sia/base/<zone>/`): `sia/base/<zone>/<cycle>/{airspaces, aerodromes, navaids, points, vrp, airways, obstacles, aeroindex, mora, obstaclemax, cities,
-  meta}.json` (the 12 kinds, `schema` 2), the zone's entry in `sia/base/index.json` (written compact, as the page writes it; the other zones kept) and
+  `sia/base/<zone>/`): `sia/base/<zone>/<cycle>/{airspaces, aerodromes, navaids, points, vrp, airways, obstacles, aeroindex, mora, magvar, obstaclemax, cities,
+  meta}.json` (the 13 kinds, `schema` 2), the zone's entry in `sia/base/index.json` (written compact, as the page writes it; the other zones kept) and
   `sia/base/cities_major.json` (when it changes). A file unchanged (`updated_at` excepted) is not rewritten. Older cycles and the old whole-format files are
   **not** removed (Purger's job).
 - **The cycle** of the job: the newest date among the SIA files of `data/sia/` (the rule of `build`), else the AIRAC cycle in force.

@@ -1091,7 +1091,7 @@ def k114(c):
              'es: built without points or airways although ENAIRE carries them and its file is there: not read, the « personnel » box does not declare it (not buildable as it is); ie: the file of the source is not on the workstation; dz: openAIP carries neither, said as a notice, the zone is not stale for it; hu: it has a source of its own and no file of it on the workstation; dk: the index declares a cycle whose files are absent: rebuild', what='states')
         z2 = status(RJ.Job('base', 'status', {}), check_s({'zones': ['es'], 'personal': ['enaire']}), ctx)['zones']['es']
         c.eq((z2['reason'], z2['buildable']), ({'code': 'source-unbuilt', 'source': 'enaire'}, True), 'with the box declared the file is readable and the zone was built before it: rebuild', what='declared')
-        c.eq((z['es']['reason'], z['dz']['notices'][0], z['dk']['reason'], z['hu']['reason']), ({'code': 'source-unread', 'source': 'enaire', 'why': 'personal'}, {'code': 'no-points', 'source': 'openaip'}, {'code': 'index-orphan', 'cycle': '2026-10-29', 'count': 13}, {'code': 'source-missing', 'source': 'hungarocontrol'}),
+        c.eq((z['es']['reason'], z['dz']['notices'][0], z['dk']['reason'], z['hu']['reason']), ({'code': 'source-unread', 'source': 'enaire', 'why': 'personal'}, {'code': 'no-points', 'source': 'openaip'}, {'code': 'index-orphan', 'cycle': '2026-10-29', 'count': 14}, {'code': 'source-missing', 'source': 'hungarocontrol'}),
              'the codes with their parameters: the source that is missing, the source that carries nothing, the cycle the index declares and the number of files absent', what='params')
         c.eq((z['fr']['state'], z['fr']['notices']), ('up-to-date', []), 'a zone with its points and airways is up to date, no notice', what='fr')
         # the build never writes an index that points at an absent file (counter-test)
@@ -4110,9 +4110,9 @@ def k522(c):
              {'fr': ('up-to-date', False), 'gb': ('up-to-date', False), 'it': ('up-to-date', False), 'se': ('up-to-date', False), 'dk': ('stale', True), 'no': ('up-to-date', False), 'nl': ('stale', True)},
              'built by an older reader (28, 30): up to date, nothing to rebuild; below the format the page reads (13): to rebuild, with its reason; a missing file: to rebuild', what='states')
         c.eq([x['code'] for x in z['dk']['reasons']], ['parser-old'], '`parser-old` stays for the format the page no longer reads', what='parser-old')
-        c.eq((ids('fr', 'redo'), ids('fr', 'update')), (['v29-fr-usual-names', 'v33-fr-volume-limits'], ['fr-levels-table']), 'France read by 28: the usual names and the limits and hours of its FIR, UIR and free-route areas (a relecture), and the levels table never read (an update)', what='fr')
+        c.eq((ids('fr', 'redo'), ids('fr', 'update')), (['v29-fr-usual-names', 'v33-fr-volume-limits', 'v37-magnetic-declination'], ['fr-levels-table']), 'France read by 28: the usual names, the limits and hours of its FIR, UIR and free-route areas and the magnetic declination (a relecture), and the levels table never read (an update)', what='fr')
         c.eq((ids('gb', 'redo'), ids('gb', 'update'), ids('gb', 'waitsTick')), ([], [], ['v31-gb-uir-fra']), 'the United Kingdom read by 30, its only file being NATS (the personal licence) and the box not ticked: the London UIR is not a relecture, it waits for the tick', what='gb')
-        c.eq((ids('it', 'redo'), ids('it', 'update')), ([], []), 'a country no line names: nothing to offer, plain green', what='it')
+        c.eq((ids('it', 'redo'), ids('it', 'update')), (['v37-magnetic-declination'], []), 'Italy, built on the airport layer of openAIP by 30: only the magnetic declination of that layer (version 37), nothing else', what='it')
         # 4 Dec 2026, reader 36: the same airspace file now also brings the class A to E areas published without a type; a relecture, no download (the line is scoped like that of 29)
         c.eq((ids('se', 'redo'), ids('se', 'update')), (['v29-openaip-hours', 'v36-openaip-untyped'], []), 'by source: the openAIP airspaces on the workstation, read by 28: the hours of the areas, and the areas of class A to E published without a type', what='se')
         c.eq((ids('no', 'redo'), ids('no', 'update')), ([], []), 'no gain for a country the scope does not reach', what='no')
@@ -4171,7 +4171,7 @@ def k1111(c):
         got = read([])
         c.eq((got['cz'], got['sk']), (('up-to-date', [], wait), ('up-to-date', [], beside)),
              'box not ticked: the Czech and the Slovak files are of the personal licence — the gain of version 32 waits for the tick, it is NOT a relecture (not even an update); in Slovakia the other file, openAIP, does not change that (the gain of 32 rests on LPS) and offers its own relecture, that of version 36', what='no tick')
-        c.eq(got['fr'], ('up-to-date', [], (['v29-fr-usual-names', 'v33-fr-volume-limits'], ['fr-levels-table'], [])), 'France, a source that is not personal: a relecture and an update without any tick', what='not personal')
+        c.eq(got['fr'], ('up-to-date', [], (['v29-fr-usual-names', 'v33-fr-volume-limits', 'v37-magnetic-declination'], ['fr-levels-table'], [])), 'France, a source that is not personal: a relecture and an update without any tick', what='not personal')
         got = read(['anscr', 'lps'])
         c.eq((got['cz'], got['sk']), ((('stale', ['inputs-changed'], none)), (('stale', ['inputs-changed'], none))),
              'box ticked for the two sources: the file is a NEW input of the build record, the country is `stale` (« to redo »: the update reads the file and brings the gain), and a country with a reason offers no gain', what='ticked')
@@ -4489,10 +4489,10 @@ def k523(c):
     redo = lambda zone, built, sources: [g['id'] for g in BG.pending(zone, built, sources, lambda g: True, files=sia)['redo']]
     c.eq(redo('cz', 31, ['anscr']), ['v32-airway-level-series'], 'a held eAIP airway source that publishes its levels by direction gets the gain of version 32 (its scope is proved by K1051)', what='v32 scope')
     c.eq(redo('cz', 32, ['anscr']), [], 'a source already read by parser 32 is not offered that gain again', what='v32 read')
-    c.eq(redo('fr', 32, ['sia']), ['v33-fr-volume-limits'], 'France read by 32 is offered the limits and hours of its FIR, UIR and free-route areas', what='v33 fr')
-    c.eq((redo('fr', 33, ['sia']), redo('gb', 32, ['nats']), redo('es', 32, ['enaire']), redo('de', 32, ['dfs']), redo('it', 32, ['openaip'])), ([], [], [], [], []),
-         'read by 33 nothing is offered again; the official identifiers (NATS, ENAIRE, DFS) are a `nogain` line: no country goes to « relecture possible » for them', what='v33 codes')
-    c.eq((redo('fr', 33, ['enr51']), redo('it', 31, ['openaip'])), ([], []), 'a country that no line names (Italy), or France read by the current reader: nothing is offered', what='unrelated sources')
+    c.eq(redo('fr', 32, ['sia']), ['v33-fr-volume-limits', 'v37-magnetic-declination'], 'France read by 32 is offered the limits and hours of its FIR, UIR and free-route areas, and the magnetic declination', what='v33 fr')
+    c.eq((redo('fr', 37, ['sia']), redo('gb', 32, ['nats']), redo('es', 32, ['enaire']), redo('de', 32, ['dfs']), redo('it', 32, ['openaip'])), ([], [], [], [], []),
+         'read by 37 nothing is offered again; the official identifiers (NATS, ENAIRE, DFS) are a `nogain` line: no country goes to « relecture possible » for them', what='v33 codes')
+    c.eq((redo('fr', 37, ['enr51']), redo('it', 31, ['openaip'])), ([], []), 'a country that no line names with these files (Italy: the airport layer is not among them), or France read by the current reader: nothing is offered', what='unrelated sources')
 
 
 @case('K524', 'base/fetch of a country that is UP TO DATE and lacks only a piece (France: the ENR 1.7 levels table) asks that page alone: no other source of the country is called again (SOG-0568)', 'K', static=True,

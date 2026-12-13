@@ -3494,7 +3494,7 @@ def k46(c):
     from pathlib import Path
     RJ, B, fn, check = _d5_modules()
     zones = ['be', 'ch', 'gb', 'ie', 'nl']
-    kinds12 = sorted(f'{k}.json' for k in ('airspaces', 'aerodromes', 'navaids', 'points', 'vrp', 'airways', 'obstacles', 'aeroindex', 'mora', 'obstaclemax', 'cities', 'meta'))
+    kinds12 = sorted(f'{k}.json' for k in ('airspaces', 'aerodromes', 'navaids', 'points', 'vrp', 'airways', 'obstacles', 'aeroindex', 'mora', 'magvar', 'obstaclemax', 'cities', 'meta'))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data, fake = _d5_scene(td)
         _d5_modes(fake, {'be': 'error', 'ch': 'invalid', 'gb': 'ok', 'ie': 'badshape', 'nl': 'ok'})
@@ -32015,3 +32015,112 @@ def k1644(c):
     c.eq(row['rad'], {'violated_ids': ['LF1'], 'violated_n': 1, 'budget_out': False}, 'each row of `levels` carries it', what='levels row')
     c.eq(V._with_violated(None, res({'violations': f})), None, 'no RAD source: no block (the answer keeps `rad` null)', what='no rad')
     c.eq(V._with_violated({'title': 'T'}, res({'violations': f}))['violated_n'], 1, 'the `rad` block of the answer keeps its keys and gains the three', what='answer')
+
+
+# ---------------------------------------------------------------------------------------------------- magnetic declination (SOG-0928, lot 1)
+_MAGVAR_NODE = r"""
+const fs = require('fs'), vm = require('vm');
+/** A fresh window with the stubs that the readers need; the files are run in it, in order. */
+function load(files, extra = {}) {
+  const window = {}; window.window = window; window.self = window;
+  const el = () => ({ style: {}, appendChild() {}, setAttribute() {}, append() {}, insertAdjacentHTML() {} });
+  const ctx = vm.createContext({ window, self: window, document: { currentScript: null, readyState: 'complete', addEventListener() {}, createElement: el, querySelector: () => null, getElementById: () => null, head: el(), body: el() },
+    console, location: { href: 'http://127.0.0.1/shared/sia_base.js', origin: 'http://127.0.0.1', hash: '', pathname: '/', search: '' }, TextDecoder, URL, navigator: { language: 'fr' }, localStorage: { getItem: () => null, setItem() {} },
+    performance, setTimeout, clearTimeout, Promise, ...extra });
+  for (const f of files) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx);
+  return window;
+}
+"""
+
+
+def _magvar_run(c, body):
+    """Runs `body` (JavaScript, which has `load` and prints one JSON line with console.log) in Node, at the root of the repository; the answer, or None where Node is not here."""
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the declination was not run')
+        return None
+    r = subprocess.run([node, '-e', _MAGVAR_NODE + body], cwd=str(ROOT), capture_output=True, text=True, timeout=120)
+    lines = r.stdout.strip().splitlines()
+    return json.loads(lines[-1]) if r.returncode == 0 and lines else {'error': (r.stderr or r.stdout or '')[-400:]}
+
+
+@case('K1690', 'Magnetic declination, SOG-0928 (the readers): an aerodrome that does not publish `valMagVar` has `magVar: null` in the three readers of the AIXM 4.5 of the SIA — never 0, « unknown » and « 0° » were the same — a published 0 stays 0, and the year and the yearly change (`dateMagVar`, `valMagVarChg`) are read',
+      'K', static=True,
+      rule='SOG-0928 (the relay, 13 Dec 2026; the user: « Calcul en amont, via grid »): the declination of the base is computed ahead from the published values of the aerodromes brought to the date of the cycle, which needs the year and the yearly change that the SIA publishes (809 aerodromes of 874 give the three) and which needs « unknown » to stay null: `+tag(b, \'valMagVar\') || 0` made an aerodrome without value an aerodrome at 0°, which the grid would have taken for a published value. The readers: `SiaAero.parseAixm` (shared/carto/aero_symbols.js), its copy for the maps module (modules/maps/lib/aero_symbols.js) and the streaming reader (frame/aerodb/xml_stream.js)')
+def k1690(c):
+    out = _magvar_run(c, r"""
+const ahp = (id, extra) => `<Ahp><AhpUid mid="1"><codeId>${id}</codeId></AhpUid><codeIcao>${id}</codeIcao><codeType>AD</codeType><txtName>${id} TEST</txtName><geoLat>480000.00N</geoLat><geoLong>0020000.00E</geoLong><valElev>100</valElev>${extra}</Ahp>`;
+const xml = '<?xml version="1.0"?><AIXM-Snapshot>' + ahp('LFAA', '<valMagVar>2.5</valMagVar><dateMagVar>2025</dateMagVar><valMagVarChg>0.125</valMagVarChg>')
+  + ahp('LFBB', '<valMagVar>0</valMagVar><dateMagVar>2025</dateMagVar><valMagVarChg>0.1</valMagVarChg>') + ahp('LFCC', '') + ahp('LFDD', '<valMagVar>1.5</valMagVar>')
+  + ahp('LFEE', '<valMagVar></valMagVar><dateMagVar></dateMagVar><valMagVarChg></valMagVarChg>') + '</AIXM-Snapshot>';
+const pick = list => list.map(a => ({ id: a.id, magVar: a.magVar, year: a.magVarYear, chg: a.magVarChg, has: ['magVarYear', 'magVarChg'].filter(k => k in a) }));
+const page = load(['shared/carto/aero_symbols.js']).SiaAero.parseAixm(xml).aerodromes;
+const copy = load(['modules/maps/lib/aero_symbols.js']).SiaAero.parseAixm(xml).aerodromes;
+const X = load(['frame/aerodb/xml_stream.js']).AeroXmlStream, rd = X.create('aixm'); rd.push(xml);
+console.log(JSON.stringify({ page: pick(page), copy: pick(copy), stream: pick(rd.end().aerodromes) }));
+""")
+    if out is None:
+        return
+    want = [{'id': 'LFAA', 'magVar': 2.5, 'year': 2025, 'chg': 0.125, 'has': ['magVarYear', 'magVarChg']}, {'id': 'LFBB', 'magVar': 0, 'year': 2025, 'chg': 0.1, 'has': ['magVarYear', 'magVarChg']},
+            {'id': 'LFCC', 'magVar': None, 'has': []}, {'id': 'LFDD', 'magVar': 1.5, 'has': []}, {'id': 'LFEE', 'magVar': None, 'has': []}]
+    norm = lambda rows: [{k: v for k, v in r.items() if v is not None or k == 'magVar'} for r in rows or []]
+    for name in ('page', 'copy', 'stream'):
+        c.eq(norm(out.get(name)), want, f'{name}: the declination published (2.5, with its year and its yearly change), a published 0 (stays 0), no value at all (null, no year, no change), a value alone (no year, no change), empty tags (null)', what=name)
+
+
+@case('K1691', 'Magnetic declination, SOG-0928 (the grid): the base of a zone carries `magvar.json` — one value per cell of 1° for the WHOLE zone, no hole: the published declination of the aerodromes brought to the date of the cycle (`valMagVar` + `valMagVarChg` × the years since `dateMagVar`), the cells without aerodrome interpolated; an aerodrome without value gives nothing; a zone without any value has an empty grid',
+      'K', static=True,
+      rule='SOG-0928 (the relay, 13 Dec 2026; the user: « Calcul en amont, via grid » and « La déclinaison est calculée en amont, et vérifiée avec xplane si il a cette info »): a grid on the model of the MORA (the same block of the build, cells of 1°, the same way of reading), the value being the published declination of the aerodromes at the date of the cycle; the grid covers the whole zone of the base without a hole (the user does not want an « unknown » on screen), the cells without aerodrome being filled by interpolation. No WMM, nothing downloaded')
+def k1691(c):
+    out = _magvar_run(c, r"""
+const W = load(['shared/carto/aero_zones_geo.js', 'shared/aero_zones.js', 'shared/carto/aero_symbols.js', 'shared/sia_base.js']);
+const ad = (icao, lat, lon, extra) => ({ id: icao, icao, name: icao, type: 'AD', lat, lon, elev: 100, ...extra });
+const base = list => ({ airspaces: [], aero: { aerodromes: list, navaids: [], points: [], vrp: [], airways: [], obstacles: [] }, obstacleMax: {}, moraCells: [] });
+const grid = (zone, list, cycle = '2026-10-29') => W.SiaBase.zoneBodies(zone, base(list), { cycle, cities: [] }).magvar;
+const A = ad('LSXA', 46.2, 6.1, { magVar: 2.0, magVarYear: 2025, magVarChg: 0.1 }), B = ad('LSXB', 47.6, 9.5, { magVar: 4.0 }), U = ad('LSXU', 47.0, 8.0, { magVar: null });
+const cells = W.AeroZones.cellsOf('ch');
+const g = grid('ch', [A, B]), gu = grid('ch', [A, B, U]);
+const at = (k, lat, lon) => (k.data.find(x => x.lat === Math.floor(lat) && x.lon === Math.floor(lon)) || {}).magVar;
+const have = new Set(g.data.map(x => `${x.lat}|${x.lon}`));
+console.log(JSON.stringify({ kind: g.kind, zone: g.zone, cycle: g.cycle, version: typeof g.parserVersion, zoneCells: cells.size, missing: [...cells].filter(k => !have.has(k)).length, extra: [...have].filter(k => !cells.has(k)).length,
+  shape: Object.keys(g.data[0]).sort(), sorted: g.data.every((x, i, a) => !i || a[i - 1].lat < x.lat || a[i - 1].lat === x.lat && a[i - 1].lon < x.lon), a: at(g, 46.2, 6.1), b: at(g, 47.6, 9.5), near: at(g, 46.5, 7.5),
+  values: [Math.min(...g.data.map(x => x.magVar)), Math.max(...g.data.map(x => x.magVar))], unknownIgnored: JSON.stringify(g.data) === JSON.stringify(gu.data), same: gu.data.length === g.data.length,
+  cellOfUnknown: at(gu, 47.0, 8.0), empty: grid('ch', [ad('LSXU', 47.0, 8.0, { magVar: null }), ad('LSXV', 46.9, 7.0, {})]).data, later: at(grid('ch', [A, B], '2027-10-29'), 46.2, 6.1), nodate: at(grid('ch', [B]), 46.2, 6.1) }));
+""")
+    if out is None:
+        return
+    c.eq((out.get('kind'), out.get('zone'), out.get('cycle'), out.get('version')), ('magvar', 'ch', '2026-10-29', 'number'), 'a file of the zone, named by its kind, written like the others (schema, zone, cycle, kind, parserVersion, data)', what='file')
+    c.eq((out.get('missing'), out.get('extra'), out.get('zoneCells', 0) > 5), (0, 0, True), 'no hole: every cell of 1° of the zone (centre inside the outline) has its value, and nothing else is written', what='whole zone')
+    c.eq((out.get('shape'), out.get('sorted')), (['lat', 'lon', 'magVar'], True), 'a cell is { lat, lon (the south-west corner, whole degrees), magVar }, in the order of the MORA cells (latitude, then longitude)', what='cell')
+    c.eq(out.get('a'), 2.18, 'the cell of an aerodrome that publishes 2.0° for 2025 with +0.1°/year, at the cycle of 29 Oct 2026 (1.82 years later): 2.0 + 0.1 × 1.82 = 2.18, two decimals', what='at the cycle')
+    c.eq((out.get('later'), out.get('nodate')), (2.28, 4.0), 'a cycle a year later gives 2.28 (the date of the cycle, not of the build); a value published without a year is used as it is', what='date')
+    c.ok(out.get('b') == 4.0 and 2.18 < out.get('near') < 3.09 and 2.18 <= out['values'][0] and out['values'][1] <= 4.0, str(out), 'the cell of the second aerodrome keeps its 4.0; a cell between them is between their values, nearer the first; no cell is outside the published values (interpolation, never an extrapolation)')
+    c.eq((out.get('unknownIgnored'), out.get('same')), (True, True), 'an aerodrome without a declination gives nothing: the grid is the same with or without it (it never pulls the neighbours towards 0)', what='unknown')
+    c.eq(out.get('empty'), [], 'a zone whose aerodromes publish no declination has an EMPTY grid: no invented value, the reader says « unknown »', what='no value')
+
+
+@case('K1692', 'Magnetic declination, SOG-0928 (the reading): `aerodb.magVar(lat, lon)` gives the declination of the 1° cell that holds the point, in degrees, east positive, and null when no zone holds the point or the zone was built without a grid — like `aerodb.mora`',
+      'K', static=True,
+      rule='SOG-0928 (the relay, 13 Dec 2026; V3 Frame wraps it in `magVarAt`): « Lecture : aerodb.magVar(lat, lon) », the way `aerodb.mora(lat, lon)` reads: asynchronous, the part `magvar` of the zones that hold the point, the cell of 1°; null where the answer is not known (a zone built before the grid has no `magvar` part; a point out of every zone) and no fall-back on the nearest aerodrome (that is the caller\'s choice)')
+def k1692(c):
+    out = _magvar_run(c, r"""
+const W = load(['frame/aerodb/aerodb.js']), A = W.AeroDB;
+(async () => {
+  const day = Date.parse('2026-10-25T12:00:00Z'), cyc = A.airacCycles(1, day)[0];
+  const zone = (z, extra) => Object.fromEntries(Object.entries({ meta: { data: {} }, airspaces: { data: [] }, ...extra }).map(([k, v]) => [`sia/base/${z}/${cyc}/${k}.json`, v]));
+  const cell = (lat, lon, magVar) => ({ lat, lon, magVar });
+  const files = { ...zone('fr', { magvar: { data: [cell(46, 2, 1.25), cell(47, 2, 1.4), cell(48, -5, -1.0), cell(-22, 166, 11.5), cell(46, 3, 0)] } }), ...zone('be', {}) };
+  const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+  const db = A.create({ reader, lnmperf: false, now: () => day });
+  const got = {};
+  for (const [k, lat, lon] of [['in', 46.5, 2.5], ['north', 47.99, 2.0], ['west', 48.2, -4.5], ['south', -21.5, 166.7], ['zero', 46.5, 3.5], ['hole', 45.5, 2.5], ['none', 10, 10], ['belgium', 50.8, 4.3]]) got[k] = await db.magVar(lat, lon);
+  console.log(JSON.stringify(got));
+})().catch(e => console.log(JSON.stringify({ error: String(e.stack || e).slice(0, 300) })));
+""")
+    if out is None:
+        return
+    c.eq(out, {'in': 1.25, 'north': 1.4, 'west': -1.0, 'south': 11.5, 'zero': 0, 'hole': None, 'none': None, 'belgium': None},
+         'the cell of the point (floor of the latitude and the longitude): 1.25, 1.4, -1.0 west, 11.5 in the southern hemisphere; a cell at 0 is 0 and not unknown; a point whose cell is not in the grid, a point out of every zone and a zone with no grid part give null', what='magVar')

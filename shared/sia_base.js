@@ -30,7 +30,7 @@
   const COMPAT =
     14; // plus ancien format encore utilisable tel quel (15 n'ajoute que aero.vrp ; 17 à 21 ne changent pas le format : une base 14 à 20 se lit, signalée « outdated »)
   const VERSION =
-    36; // 36: keep the openAIP polygons published without a kind (OTHER) and classed A to E, without doubling a named controlled airspace of the same outline and floor; rebuild the zones that hold an openAIP airspace file. 35: write the publisher of an airspace when the name of its file designates it (`publisher`, SOG-0789); it arrives with the next cycle. 34: keep the remarks of the GeoJSON airspaces (NAV CANADA, UK Military AIP) and write their published limits like every limit; rebuild the zones that hold those files. 33: preserve official AIXM 5.1 volume designators and join SIA bounds/hours/notes; rebuild affected zones. 32: preserve published GeoJSON airway directions and directional altitude restrictions through build/export; rebuild affected zones. 31 : les espaces SANS surface propre qui prennent la projection horizontale d'un autre (la UIR de Londres, celle de la FIR : un renvoi par identifiant, borné) et les zones de route libre (« EGTT FRA WEST », type FRA) du fichier AIXM d'un État (SOG-0513 lot C : le moteur teste un direct contre l'espace « au-dessus de FL245, hors de la route libre ») ; 30 : les terrains de l'Allemagne à indicatif OACI (AD, HP, LS) et leurs pistes (jeux « ED AirportHeliport » et « ED Runway » de la DFS, lus l'un après l'autre avec une table commune) ; les espaces de l'Allemagne lus dans le jeu « ED Airspace StrokedBorders » de la DFS (CTR, TMA par ses gradins, R, D, RMZ, TMZ, ATZ ; AeroSources.aixm5 avec source « dfs », les gradins d'un même fichier ne se dédoublonnent pas entre eux ; la DFS passe avant openAIP, qui reste le repli) : la zone de est à reconstruire ; 29 : le nom usuel (uname) des espaces R / D / P de France (XML_SIA NomUsuel, joint par territoire + type + nom à l'AIXM), les horaires (hours) et remarques (rem) des fichiers GeoJSON (FAA / NAV CANADA : TIMESOFUSE ; openAIP : ses vrais horaires, jamais le « 00:00-00:00 » par défaut, et ses remarques) ; 28 : les ILS, LOC, GLS et MLS des fichiers AIXM 5.1 (NATS, ENAIRE) comme balises `ILS` (id, name « EGLL 27L », freq, ad, rwy, bearing, dme ; loc / sys quand ce n'est pas un ILS complet), au lieu d'être sautés (avant : la France seule avait des ILS) ; 27 : le genre du terrain (type : AD, AH, HP, MIL) dans l'index léger des terrains, et la plus longue piste en dur (hardLen) des terrains AIXM 5.1 (NATS, ENAIRE : la longueur nominale des pistes à revêtement dur) ; 26 : les FIR et UIR des sources qui les portent (openAIP, AIXM 5.1 ; avant : la France seulement), contours simplifiés à 0,01° ; 25 : longueur de la plus longue piste en dur (hardLen) dans l'index léger des terrains (aeroindex), pour proposer les principaux terrains d'un pays ; 24 : horaires (hours) et remarques (rem) d'AIP des espaces, tels que la source les publie (SIA : txtRmkWorkHr, Timsh, txtRmk ; AIXM 5.1 : notes), les zones construites avant n'en ont pas ; 23 : les extrémités d'un tronçon AIXM 5.1 sans point dans le fichier (DFS) sont nommées par la référence et placées par la courbe du tronçon ; 22 : sens des voies aériennes (dir : F, B ou FB, d'après le SIA, NATS / ENAIRE et X-Plane ; absent : la source ne le dit pas ; les zones construites avant n'ont pas dir) ; 13 : gestionnaire (admin) et mode d'activation (act) des espaces AIXM ; 14 : voies aériennes (aero.airways) ; 15 : points de report VFR (aero.vrp) ; 16 : sources (src) et données d'autres pays (shared/aero_sources.js) ; 17 : un seul point de report VFR par point (le jumeau nu d'openAIP n'est plus ajouté à celui du SIA, AeroSources.merge) ; 18 : limites des espaces OpenAir d'X-Plane en pieds (le M de « MSL » n'est plus des mètres, AeroSources.openair : les zones construites avant sont à reconstruire) ; 19 : secteurs d'une même famille qui se recouvrent avec des planchers différents, signalés (ovl sur les espaces, overlaps dans le meta de la zone ; les zones construites avant n'ont ni l'un ni l'autre) ; 20 : pistes des terrains d'openAIP (bearing, hardLen, water, runways) et magVar, comme le SIA les donne à la France (AeroSources.geojson ; les zones construites avant ne les ont pas) ; 21 : un espace de classe E plafonné au plancher de la classe A de son État (États-Unis, Canada : 17 999 ft AMSL au lieu du « FL 600 » d'openAIP), capped: 'classA'
+    37; // 37: write `magvar.json`, the grid of the magnetic declination of the zone (cells of 1°, the published declination of the aerodromes brought to the date of the cycle, interpolated where there is no aerodrome), and read an aerodrome without `valMagVar` as null, never 0 (SOG-0928; the zones built before have no grid: read again). 36: keep the openAIP polygons published without a kind (OTHER) and classed A to E, without doubling a named controlled airspace of the same outline and floor; rebuild the zones that hold an openAIP airspace file. 35: write the publisher of an airspace when the name of its file designates it (`publisher`, SOG-0789); it arrives with the next cycle. 34: keep the remarks of the GeoJSON airspaces (NAV CANADA, UK Military AIP) and write their published limits like every limit; rebuild the zones that hold those files. 33: preserve official AIXM 5.1 volume designators and join SIA bounds/hours/notes; rebuild affected zones. 32: preserve published GeoJSON airway directions and directional altitude restrictions through build/export; rebuild affected zones. 31 : les espaces SANS surface propre qui prennent la projection horizontale d'un autre (la UIR de Londres, celle de la FIR : un renvoi par identifiant, borné) et les zones de route libre (« EGTT FRA WEST », type FRA) du fichier AIXM d'un État (SOG-0513 lot C : le moteur teste un direct contre l'espace « au-dessus de FL245, hors de la route libre ») ; 30 : les terrains de l'Allemagne à indicatif OACI (AD, HP, LS) et leurs pistes (jeux « ED AirportHeliport » et « ED Runway » de la DFS, lus l'un après l'autre avec une table commune) ; les espaces de l'Allemagne lus dans le jeu « ED Airspace StrokedBorders » de la DFS (CTR, TMA par ses gradins, R, D, RMZ, TMZ, ATZ ; AeroSources.aixm5 avec source « dfs », les gradins d'un même fichier ne se dédoublonnent pas entre eux ; la DFS passe avant openAIP, qui reste le repli) : la zone de est à reconstruire ; 29 : le nom usuel (uname) des espaces R / D / P de France (XML_SIA NomUsuel, joint par territoire + type + nom à l'AIXM), les horaires (hours) et remarques (rem) des fichiers GeoJSON (FAA / NAV CANADA : TIMESOFUSE ; openAIP : ses vrais horaires, jamais le « 00:00-00:00 » par défaut, et ses remarques) ; 28 : les ILS, LOC, GLS et MLS des fichiers AIXM 5.1 (NATS, ENAIRE) comme balises `ILS` (id, name « EGLL 27L », freq, ad, rwy, bearing, dme ; loc / sys quand ce n'est pas un ILS complet), au lieu d'être sautés (avant : la France seule avait des ILS) ; 27 : le genre du terrain (type : AD, AH, HP, MIL) dans l'index léger des terrains, et la plus longue piste en dur (hardLen) des terrains AIXM 5.1 (NATS, ENAIRE : la longueur nominale des pistes à revêtement dur) ; 26 : les FIR et UIR des sources qui les portent (openAIP, AIXM 5.1 ; avant : la France seulement), contours simplifiés à 0,01° ; 25 : longueur de la plus longue piste en dur (hardLen) dans l'index léger des terrains (aeroindex), pour proposer les principaux terrains d'un pays ; 24 : horaires (hours) et remarques (rem) d'AIP des espaces, tels que la source les publie (SIA : txtRmkWorkHr, Timsh, txtRmk ; AIXM 5.1 : notes), les zones construites avant n'en ont pas ; 23 : les extrémités d'un tronçon AIXM 5.1 sans point dans le fichier (DFS) sont nommées par la référence et placées par la courbe du tronçon ; 22 : sens des voies aériennes (dir : F, B ou FB, d'après le SIA, NATS / ENAIRE et X-Plane ; absent : la source ne le dit pas ; les zones construites avant n'ont pas dir) ; 13 : gestionnaire (admin) et mode d'activation (act) des espaces AIXM ; 14 : voies aériennes (aero.airways) ; 15 : points de report VFR (aero.vrp) ; 16 : sources (src) et données d'autres pays (shared/aero_sources.js) ; 17 : un seul point de report VFR par point (le jumeau nu d'openAIP n'est plus ajouté à celui du SIA, AeroSources.merge) ; 18 : limites des espaces OpenAir d'X-Plane en pieds (le M de « MSL » n'est plus des mètres, AeroSources.openair : les zones construites avant sont à reconstruire) ; 19 : secteurs d'une même famille qui se recouvrent avec des planchers différents, signalés (ovl sur les espaces, overlaps dans le meta de la zone ; les zones construites avant n'ont ni l'un ni l'autre) ; 20 : pistes des terrains d'openAIP (bearing, hardLen, water, runways) et magVar, comme le SIA les donne à la France (AeroSources.geojson ; les zones construites avant ne les ont pas) ; 21 : un espace de classe E plafonné au plancher de la classe A de son État (États-Unis, Canada : 17 999 ft AMSL au lieu du « FL 600 » d'openAIP), capped: 'classA'
   const SCRIPT_URL = document.currentScript?.src || location.href;
   /** URL d'un fichier de l'application (chemin depuis la racine : « shared/carto/… »). */
   const appUrl = path => new URL('../' + path, SCRIPT_URL).href;
@@ -2573,6 +2573,95 @@
       ])
     };
   }
+  // ===================================================================== DÉCLINAISON MAGNÉTIQUE (SOG-0928)
+  // Une grille de cases d'un degré par zone, sur le modèle de la MORA (le même bloc de la construction, la même lecture : frame/aerodb, `magvar.json`). La valeur d'une case est la déclinaison PUBLIÉE des terrains, ramenée à
+  // la date du cycle ; une case sans terrain est interpolée ; la grille couvre toute l'emprise des données de la zone, sans trou (l'utilisateur ne veut pas d'« inconnu » à l'écran). Ni modèle (pas de WMM), ni téléchargement.
+  /** Nombre d'une valeur lue ; null si elle manque, est vide ou n'est pas un nombre (jamais 0 par défaut). */
+  const numOrNull = x => x == null || x === '' ? null : Number.isFinite(+x) ? +x : null;
+  /** Année décimale d'une date AAAA-MM-JJ (2026-10-29 → 2026,82) ; null si ce n'est pas une date. */
+  function yearOfDate(d) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+    if (!m) return null;
+    const y = +m[1],
+      t0 = Date.UTC(y, 0, 1),
+      t1 = Date.UTC(y + 1, 0, 1),
+      t = Date.UTC(y, +m[2] - 1, +m[3]);
+    return Number.isFinite(t) ? y + (t - t0) / (t1 - t0) : null;
+  }
+  /** Déclinaison publiée d'un terrain (degrés, Est positif) ramenée à la date du cycle : valMagVar + valMagVarChg × (année du cycle − dateMagVar) ; sans année ou sans variation annuelle, la valeur publiée telle quelle ; null
+   *  quand le terrain n'en publie pas. */
+  function magVarAtCycle(a, cycle) {
+    const v = numOrNull(a?.magVar);
+    if (v == null) return null;
+    const year = yearOfDate(cycle),
+      y0 = numOrNull(a.magVarYear),
+      g = numOrNull(a.magVarChg);
+    return year != null && y0 != null && g != null ? v + g * (year - y0) : v;
+  }
+  const MAGVAR_NEAR = 6, // terrains les plus proches qui comptent pour une case sans terrain
+    MAGVAR_FLOOR = 1e-4; // carré (en degrés²) en deçà duquel deux points sont confondus : le poids d'un terrain tout proche reste fini
+  /** Grille de la déclinaison d'une zone : [{ lat, lon, magVar }] (lat, lon : coin sud-ouest de la case, degrés entiers ; magVar : degrés Est positif, deux décimales), rangée par latitude puis longitude comme les cases MORA.
+   *  aerodromes : ceux de la zone ; cycle : sa date ; cells : les cases de la zone ('lat|lon'). Une case qui a des terrains qui publient la valeur de leur moyenne ; une autre, la moyenne pondérée par l'inverse du carré de la distance des
+   *  MAGVAR_NEAR terrains les plus proches (jamais hors des valeurs publiées). Sans aucun terrain qui publie : [] (aucune valeur inventée, le lecteur dit « inconnue »). */
+  function magVarGrid(aerodromes, cycle, cells) {
+    const pts = [],
+      own = new Map();
+    for (const a of aerodromes || []) {
+      const v = magVarAtCycle(a, cycle),
+        la = numOrNull(a?.lat),
+        lo = numOrNull(a?.lon);
+      if (v == null || la == null || lo == null) continue;
+      pts.push([la, lo, v]);
+      const k = `${Math.floor(la)}|${Math.floor(lo)}`;
+      (own.get(k) || own.set(k, []).get(k)).push(v);
+    }
+    if (!pts.length) return [];
+    const keys = [...new Set(cells)].map(k => k.split('|').map(Number)).filter(([la, lo]) => Number.isFinite(la) && Number.isFinite(lo))
+      .sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    return keys.map(([la0, lo0]) => {
+      const here = own.get(`${la0}|${lo0}`);
+      if (here) return {
+        lat: la0,
+        lon: lo0,
+        magVar: Math.round(here.reduce((s, v) => s + v, 0) / here.length * 100) / 100
+      };
+      const la = la0 + .5,
+        lo = lo0 + .5,
+        kx = Math.cos(la * Math.PI / 180),
+        best = []; // [d², valeur] des plus proches, du plus proche au plus loin
+      for (const [pla, plo, v] of pts) {
+        let dx = Math.abs(plo - lo);
+        if (dx > 180) dx = 360 - dx;
+        const d2 = (dx * kx) ** 2 + (pla - la) ** 2;
+        if (best.length < MAGVAR_NEAR || d2 < best[best.length - 1][0]) {
+          let i = best.length;
+          while (i && best[i - 1][0] > d2) i--;
+          best.splice(i, 0, [d2, v]);
+          if (best.length > MAGVAR_NEAR) best.pop();
+        }
+      }
+      let sw = 0,
+        s = 0;
+      for (const [d2, v] of best) {
+        const w = 1 / Math.max(d2, MAGVAR_FLOOR);
+        sw += w;
+        s += w * v;
+      }
+      return {
+        lat: la0,
+        lon: lo0,
+        magVar: Math.round(s / sw * 100) / 100
+      };
+    });
+  }
+  /** Les cases d'un degré d'une zone : celles de son contour (centre dans le contour), celles que couvrent ses données (coverage : espaces, voies, points…, donc la mer des FIR) ; 'lat|lon'. */
+  function magVarCells(zone, part) {
+    const out = new Set(window.AeroZones?.cellsOf?.(zone) || []);
+    for (const [la, ranges] of Object.entries(coverage(part)))
+      for (const [x0, x1] of ranges)
+        for (let x = x0; x <= x1; x++) out.add(`${la}|${x}`);
+    return out;
+  }
   /** Ville publiée : sans son pays (cc ne sert qu'à la ranger ; les fichiers publiés gardent leur taille). */
   const plainCity = ({
     cc,
@@ -2694,6 +2783,8 @@
         ...Object.fromEntries(SPLIT_KINDS.map(k => [k, aero[k] || []])),
         aeroindex: aeroIndex(aero.aerodromes),
         mora: moraCells || [],
+        magvar: magVarGrid(aero.aerodromes, cycle, magVarCells(z,
+          p)), // SOG-0928 : la déclinaison, une valeur par case d'un degré de la zone
         obstaclemax: obstacleMax || {},
         cities: cities || [],
         meta: {

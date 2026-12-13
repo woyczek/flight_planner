@@ -4,7 +4,7 @@
   // Lit les bases publiées dans le dépôt des données par un poste avec lanceur, jamais les fichiers des sources ; ne
   // construit rien, n'écrit rien. Deux formats de la base SIA, le découpé préféré :
   //   · découpé (lot 3) : sia/base/<zone>/<cycle>/<sorte>.json (airspaces, aerodromes, navaids, points, vrp, airways,
-  //     obstacles, mora, obstaclemax, cities, meta), sia/base/cities_major.json (grandes villes du monde),
+  //     obstacles, mora, magvar, obstaclemax, cities, meta), sia/base/cities_major.json (grandes villes du monde),
   //     sia/base/index.json (manifeste : cycle, préfixes OACI et tailles par zone) — une sorte n'est lue qu'à sa
   //     première demande ;
   //   · entier (lot A de la V2, lu pendant la transition) : sia/base/<zone>/<cycle>.json, villes sia/base/cities.json.
@@ -18,7 +18,7 @@
   //   declaration() → préfixes lus et écrits par aerodb (à donner à FrameData.adapter) }.
   // Service : status(), state() (loading, ready, noaccess, offline, unpublished, idle : sans lire), refresh(), ready(q),
   //   on('change' | 'state', fn), airspaces(q), aerodromes(q), navaids(q), points(q), airways(q), vrp(q),
-  //   obstacles(q), mora(lat, lon), moraCells(q), aar(), nat(), natState(), natEnsure({ force }), aarTracks(), natTracks(), vfrRoutes(oaci), vfrIndex(), procedures(oaci, q), procedure(id), runways(oaci), procedureStats(), procedureIndex(), coverage(oaci), coverageByState(), procedureFromOfp(ofp), rememberOfp(ofp), cities(q),
+  //   obstacles(q), mora(lat, lon), magVar(lat, lon), moraCells(q), aar(), nat(), natState(), natEnsure({ force }), aarTracks(), natTracks(), vfrRoutes(oaci), vfrIndex(), procedures(oaci, q), procedure(id), runways(oaci), procedureStats(), procedureIndex(), coverage(oaci), coverageByState(), procedureFromOfp(ofp), rememberOfp(ofp), cities(q),
   //   find(texte, n), coords(ident), pelicandromes({ country, near, limit }) (SOG-0521 : data/pelicandromes/<pays>.json, nettoyé et gelé),
   //   hydrosurfaces() (SOG-0846 : data/hydro/basulm.json, les hydrosurfaces BASULM nettoyées par basulm.js, gelées),
   //   hospitalHeliports() (SOG-0844 : data/helistations/fr.json, la liste du SIA reliée à la base par heli.js),
@@ -239,7 +239,7 @@
     PUB_WHOLE = /^sia\/base\/([a-z0-9_-]+)\/(\d{4}-\d{2}-\d{2})\.json$/,
     PUB_SPLIT = /^sia\/base\/([a-z0-9_-]+)\/(\d{4}-\d{2}-\d{2})\/([a-z_]+)\.json$/,
     SPLIT_KINDS = ['meta', 'airspaces', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'obstacles', 'mora',
-      'obstaclemax', 'cities'
+      'magvar', 'obstaclemax', 'cities'
     ], // sortes publiées d'une zone (format découpé) ; aeroindex : index léger des terrains à code OACI (SPEC § 2)
     COMMON = ['sia/base/index.json', 'sia/base/cities_major.json'], // fichiers communs à toutes les zones
     POINT_KINDS = ['aerodromes', 'navaids', 'points', 'vrp', 'obstacles'],
@@ -1756,6 +1756,7 @@
           };
         }
         if (kind === 'mora') return new Map((await part(z, 'mora')).map(c => [cellKey(c.lat, c.lon), c]));
+        if (kind === 'magvar') return new Map((await part(z, 'magvar')).map(c => [cellKey(c.lat, c.lon), c.magVar])); // SOG-0928
         if (kind === 'aerodromes:lite') return pointIndex(await aerodromesFor(z));
         if (kind.startsWith('ident:')) { // identifiant → éléments d'une sorte (aérodromes par code OACI : index léger d'abord)
           const k = kind.slice(6),
@@ -2345,6 +2346,14 @@
         for (const z of await zonesOf([lon, lat, lon, lat])) {
           const c = (await idx(z, 'mora')).get(cellKey(lat, lon));
           if (c) return c.moraFt ?? +String(c.mora).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(d)) * 100;
+        }
+        return null;
+      },
+      /** Déclinaison (degrés, Est positif) de la case d'un degré du point (SOG-0928, SPEC § 4) ; null si aucune zone ne la donne, jamais 0 pour « inconnue ». */
+      async magVar(lat, lon) {
+        for (const z of await zonesOf([lon, lat, lon, lat])) {
+          const v = (await idx(z, 'magvar')).get(cellKey(lat, lon));
+          if (v != null) return v;
         }
         return null;
       },
@@ -3080,18 +3089,9 @@
         return null;
       },
       /** La couche sol d'un terrain (V3 § 10.40) : ground(icao), fetchGround(icao, { onProgress, signal, dry }), readGroundAuto(icao) (la lecture sans geste : SOG-0203), groundStatus(icao) — frame/aerodb/ground.js (son contrat y est écrit), chargé au premier appel. */
-      async ground(icao) {
-        return (await groundLib()).ground(icao);
-      },
-      async fetchGround(icao, o) {
-        return (await groundLib()).fetchGround(icao, o);
-      },
-      async readGroundAuto(icao, o) {
-        return (await groundLib()).readGroundAuto(icao, o);
-      },
-      async groundStatus(icao) {
-        return (await groundLib()).groundStatus(icao);
-      },
+      // les quatre relais vers frame/aerodb/ground.js (même nom, mêmes arguments) : ground, fetchGround, readGroundAuto, groundStatus
+      ...Object.fromEntries(['ground', 'fetchGround', 'readGroundAuto', 'groundStatus'].map(k => [k, async (...a) => (
+        await groundLib())[k](...a)])),
       /** L'adresse du PDF de la carte officielle d'une procédure, ou null (V3 § 10.39, SOG-0045) : `proc` est la fiche telle que procedures() la donne (SID, STAR, approche), ou, pour la piste, `{ icao, kind: 'RWY', id, name, runways: [piste] }` (la carte d'aérodrome ADC, sinon la carte VAC de l'atlas VFR). SIA seulement (LF…) : la carte
        *  IAC / SID / STAR choisie dans `charts.items` du fichier du terrain qui porte la fiche (procedures.js chartFor : une seule carte qui convienne, jamais devinée), sinon la page DATA de sa table de codage (`source.url`, § 10.25) ; ENAIRE et AirNav : null. Jamais composée ailleurs (même contrat que chartsUrl) : `charts.base` du
        *  fichier, sous l'hôte du SIA, + le chemin d'une carte listée par ce fichier ; rien n'est lu ni téléchargé. Royaume-Uni (EG…, SOG-0374 lot B) : la carte en ligne de NATS, `charts.base` du fichier (hôte de NATS seulement) + un chemin « graphics/<chiffres>.pdf » listé par ce fichier. Une carte sans fiche (SOG-0843 L2), `{ icao,

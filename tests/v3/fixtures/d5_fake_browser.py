@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 
 KINDS = {'airspaces': [], 'aerodromes': [], 'navaids': [], 'points': [], 'vrp': [], 'airways': [], 'obstacles': [], 'aeroindex': {'fields': [], 'rows': []},
-         'mora': [], 'obstaclemax': {}, 'cities': [], 'meta': {}}
+         'mora': [], 'magvar': [], 'obstaclemax': {}, 'cities': [], 'meta': {}}
 
 
 def outputs(zone, cycle, as_zone=None):

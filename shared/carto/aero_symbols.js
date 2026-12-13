@@ -12,6 +12,21 @@
     const m = new RegExp(`<${t}>([^<]*)</${t}>`).exec(b);
     return m ? m[1].trim() : '';
   };
+  /** Nombre publié ; null quand la balise manque, est vide ou n'est pas un nombre (jamais 0 par défaut : un terrain sans déclinaison n'est pas un terrain à 0°, SOG-0928). */
+  const published = s => s !== '' && Number.isFinite(+s) ? +s : null;
+  /** L'année (dateMagVar) et la variation annuelle (valMagVarChg) de la déclinaison d'un terrain, quand le SIA les publie : elles ramènent la valeur à la date du cycle (grille de déclinaison, sia_base.js). */
+  const magVarDate = b => {
+    const y = published(tag(b, 'dateMagVar')),
+      g = published(tag(b, 'valMagVarChg'));
+    return {
+      ...(y != null ? {
+        magVarYear: y
+      } : {}),
+      ...(g != null ? {
+        magVarChg: g
+      } : {})
+    };
+  };
 
   /** Coordonnée AIXM en degrés-minutes-secondes (« 481530N ») → degrés décimaux. */
   function dms(v) {
@@ -88,7 +103,8 @@
         type,
         ...p,
         elev: +tag(b, 'valElev') || 0,
-        magVar: +tag(b, 'valMagVar') || 0,
+        magVar: published(tag(b, 'valMagVar')),
+        ...magVarDate(b),
         state: /MINIST[EÈ]RE DES ARM|DEFENCE|DEFENSE|MILIT/i.test(admin),
         public: type === 'AD' && !!tag(b, 'codeIcao'),
         controlled: twr.has(id),

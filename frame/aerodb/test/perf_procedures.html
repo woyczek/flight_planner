@@ -257,6 +257,7 @@
           if (!tree.has(`sia/base/${id}/${mv.zones[id].cycle}/meta.json`)) {
             stubZones.add(id);
             for (const k of ['meta', 'aerodromes', 'navaids', 'points', 'vrp', 'airways', 'airspaces', 'obstacles', 'aeroindex', 'mora',
+                'magvar',
                 'obstaclemax', 'cities'
               ]) tree.add(`sia/base/${id}/${mv.zones[id].cycle}/${k}.json`);
           }

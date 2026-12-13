@@ -97,6 +97,14 @@ GAINS = (
                'class A to E airspaces published without a type (not there today; class E: “Other airspaces” layer of the Map)',
                'Lufträume der Klassen A bis E ohne veröffentlichten Typ (heute nicht vorhanden; Klasse E: Ebene „Andere Lufträume“ der Karte)',
                'espacios de clase A a E publicados sin tipo (hoy ausentes; clase E: capa «Otros espacios» del Mapa)']},
+    # SOG-0928 : la grille de la déclinaison magnétique (magvar.json), calculée à la construction depuis la déclinaison PUBLIÉE avec chaque terrain : le fichier AIXM 4.5 du SIA (valMagVar, dateMagVar, valMagVarChg) et la couche des terrains
+    # d'openAIP (magneticDeclination) ; sans elle, la Carte n'a pas le cap magnétique d'un point hors d'un terrain (l'utilisateur, 13 déc. 2026 : « Calcul en amont, via grid »)
+    {'id': 'v37-magnetic-declination', 'since': 37, 'kind': 'absent', 'sources': ('openaip', 'sia'),
+     'files': {'sia': (_AIXM_SIA,), 'openaip': (r'^openaip/[a-z]{2}_apt',)},      # la déclinaison est publiée avec le terrain : le fichier AIXM du SIA, la couche des terrains d'openAIP
+     'label': ['cap magnétique sur la Carte (déclinaison ; absente aujourd’hui)',
+               'magnetic heading on the Map (declination; not there today)',
+               'magnetischer Kurs auf der Karte (Missweisung; heute nicht vorhanden)',
+               'rumbo magnético en el Mapa (declinación; hoy ausente)']},
     # hors version : une pièce que le code attend, dont la présence est un fichier de la SOURCE qui porte une clé (`piece: {key}`) : la portée (le pays) se lit du PROFIL de la source, jamais d'une liste recopiée ici (SOG-0777)
     {'id': 'ie-airway-direction', 'piece': {'key': 'directionAudit'}, 'source': 'airnav', 'kind': 'absent',
      'label': ['sens des voies (absent aujourd’hui)',

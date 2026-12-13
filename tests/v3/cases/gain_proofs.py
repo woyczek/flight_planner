@@ -8,6 +8,7 @@ Rules covered
   * K1282 the guard: every line that offers something, and each country or source of its scope, has its proof, written for the words the line has today; a re-reading line is carried by `sources`;
   * K1305 to K1309 the scope (SOG-0791): each of the five lines once scoped by country is offered with a file of its source and not on openAIP alone;
   * K1283 to K1292 the proofs, one by line (the two lines of version 34 in K1290, the two first pieces of Ireland in K1291), K1320 for version 36, and K1391 for the third piece of Ireland (the ENR 4.1);
+  * K1693 the line of version 37 (the magnetic declination): the SIA and the airport layer of openAIP bring the grid `magvar`, and the line is offered with the AIXM file or the airport layer, built before 37;
   * K1321 the merge of the openAIP areas published without a kind (version 36): never a double of a named controlled airspace, never a tier lost;
   * K1325 the line of version 36 names the layer of the class E areas and the Map as the Map writes them, in the four languages, and holds only while the Map
     files an area without a type of class A to D with the TMA / CTR and one of class E in « Autres espaces ».
@@ -713,6 +714,35 @@ def k1288(c):
     c.eq(got, {s: len(legs) for s, legs in series.items()}, 'in the airways of the base file: every one of these legs keeps its series', what='legs kept')
 
 
+# ---------------------------------------------------------------- version 37 (the magnetic declination of the zone, SOG-0928)
+@case('K1693', 'Gain proved (v37, the SIA and openAIP): the declination published with the aerodromes — `valMagVar`, `dateMagVar`, `valMagVarChg` of the AIXM file, `magneticDeclination` of the airport layer of openAIP — reaches the base as the grid `magvar` of the zone, '
+      'brought to the date of the cycle for the SIA; the line is offered to a country that holds one of those two files, built before version 37, and not to one built since or on the airspace layer of openAIP alone', 'K', static=True, tags=('aerodb', 'gains'),
+      rule=RULE + '; proved is the reading: not that the publisher fills the field (65 aerodromes of 874 of the SIA do not)')
+def k1693(c):
+    _tools()
+    from cases.aerodb import _magvar_run
+    out = _magvar_run(c, r"""
+const W = load(['shared/carto/aero_zones_geo.js', 'shared/aero_zones.js', 'shared/carto/aero_symbols.js', 'shared/aero_sources.js', 'shared/sia_base.js']);
+const ahp = (id, lat, lon, extra) => `<Ahp><AhpUid mid="1"><codeId>${id}</codeId></AhpUid><codeIcao>${id}</codeIcao><codeType>AD</codeType><txtName>${id} TEST</txtName><geoLat>${lat}</geoLat><geoLong>${lon}</geoLong><valElev>100</valElev>${extra}</Ahp>`;
+const xml = '<?xml version="1.0"?><AIXM-Snapshot>' + ahp('LSXA', '461200.00N', '0060600.00E', '<valMagVar>2.0</valMagVar><dateMagVar>2025</dateMagVar><valMagVarChg>0.1</valMagVarChg>') + ahp('LSXB', '473600.00N', '0093000.00E', '<valMagVar>4.0</valMagVar>') + ahp('LSXC', '470000.00N', '0080000.00E', '') + '</AIXM-Snapshot>';
+const fc = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { _id: 'd', icaoCode: 'LSXD', name: 'INVENTED D', type: 0, trafficType: 0, private: false, elevation: { value: 400, unit: 0 }, magneticDeclination: 3.0 }, geometry: { type: 'Point', coordinates: [8.5, 47.5] } },
+  { type: 'Feature', properties: { _id: 'e', icaoCode: 'LSXE', name: 'INVENTED E', type: 0, trafficType: 0, private: false, elevation: { value: 500, unit: 0 } }, geometry: { type: 'Point', coordinates: [7.5, 46.5] } }] };
+const written = list => Object.fromEntries(W.SiaBase.zoneBodies('ch', { airspaces: [], aero: { aerodromes: list, navaids: [], points: [], vrp: [], airways: [], obstacles: [] }, obstacleMax: {}, moraCells: [] }, { cycle: '2026-10-29', cities: [] }).magvar.data.map(x => [x.lat + '|' + x.lon, x.magVar]));
+console.log(JSON.stringify({ sia: written(W.SiaAero.parseAixm(xml).aerodromes), openaip: written(W.AeroSources.geojson(fc, 'ch_apt.geojson').aero.aerodromes) }));
+""")
+    if out is None:
+        return
+    sia = out.get('sia') or {}
+    c.eq((sia.get('46|6'), sia.get('47|9')), (2.18, 4), 'the SIA: the published value of LSXA brought to the cycle (2.0 + 0.1 × 1.82), that of LSXB as it is', what='sia')
+    c.ok(2.18 < (sia.get('47|8') or 0) < 4 and len(sia) >= 7, str(sia), 'the SIA: the cell of LSXC (no value published) and the cells of the zone without aerodrome are interpolated from the two published, none is 0')
+    c.eq(sorted(set((out.get('openaip') or {}).values())), [3], 'openAIP: the declination of the airport layer, as published, fills the grid (it is the only one of the zone); the airport that publishes none adds none', what='openaip')
+    _tools()
+    got = _offered('v37-magnetic-declination', {'sia': ('fr', 36, ['AIXM4.5_all_FR_OM_{cycle}.xml']), 'xml alone': ('fr', 36, ['XML_SIA_{cycle}.xml']), 'airports': ('ch', 36, ['openaip/ch_apt.geojson']),
+                                               'airspaces alone': ('ch', 36, ['openaip/ch_asp.geojson']), 'built by 37': ('ch', 37, ['openaip/ch_apt.geojson'])})
+    c.eq(got, {'sia': _SEEN, 'xml alone': _NOT, 'airports': _SEEN, 'airspaces alone': _NOT, 'built by 37': _NOT},
+         'offered with the AIXM file of the SIA or the airport layer of openAIP, built before 37: not with the usual-names file of the SIA alone, not with the airspace layer, not once rebuilt', what='scope')
+
+
 # ---------------------------------------------------------------- the guard
 def _gaps(gains, proofs):
     """What is missing between the table of gains and the proofs: one sentence by gap."""
@@ -749,6 +779,7 @@ def _proofs():
         'v34-navcan-remarks': ('remarques des zones (absentes aujourd’hui)', ('navcan',), k1290),
         'v34-ukmil-remarks': ('remarques des espaces militaires (absentes aujourd’hui)', ('ukmil',), k1290),
         'v36-openaip-untyped': ('espaces de classe A à E publiés sans type (absents aujourd’hui ; classe E : couche « Autres espaces » de la Carte)', ('openaip',), k1320),
+        'v37-magnetic-declination': ('cap magnétique sur la Carte (déclinaison ; absente aujourd’hui)', ('openaip', 'sia'), k1693),
         'ie-airway-direction': ('sens des voies (absent aujourd’hui)', ('airnav',), k1291),
         'ie-airway-ceilings': ('plafonds et altitudes minimales des voies publiés par tronçon (absents aujourd’hui)', ('airnav',), k1291),
         'ie-airway-navaids': ('voies mieux lues (tronçons faux retirés, points de balise positionnés)', ('airnav',), k1391),
