@@ -6377,3 +6377,84 @@ def i101(c):
         page.wait_for_function(expr, timeout=50)
     c.eq(len(page.waits), 10, 'a synchronous predicate is waited for as before, through c.until and through the page', what='sync')
     c.ok(L.refuse_async_predicate(None) is None, '', 'something that is not a string is left to Playwright')
+
+
+@case('I102', 'Every open of a case writes what the device remembers of its launcher (tests/v3/lib.py, `sog.launcher.seen`): by default what the detection returns now (the fake launcher of the case answers /__setup/status, else none), in the key order of `launcher.detect`; `launcher=` / `c.launcher(...)` say present, none, unseen, a dict or False (the case manages it); `c.slow_launcher(ms)` holds /__setup/status but not the probe of the suite',
+      'I', static=True,
+      rule='Relais ergonomie / Frame, 13 Dec 2026 (A503 and A506 red under load): ~500 cases of 3 320 answer /__setup/status and 10 set the memory; the others suppose a launcher that answers in under 600 ms at the first open, and a page keeps the memory of the page before it. One rule in lib.py instead of 500 lines. Red before: no launcher_args, no c.launcher, no c.slow_launcher')
+def i102(c):
+    import lib as L
+
+    class FakePage:
+        url = 'http://x/frame/manifest.webmanifest'
+
+        def __init__(self):
+            self.evals, self.waits = [], []
+
+        def on(self, *a):
+            pass
+
+        def evaluate(self, js, arg=None):
+            self.evals.append(arg)
+            return 'late' if arg and arg[0] == 'auto' and getattr(self, 'late', False) else 'ok'
+
+        def wait_for_timeout(self, ms):
+            self.waits.append(ms)
+
+        def wait_for_function(self, *a, **k):
+            pass
+
+    class FakeContext:
+        def __init__(self):
+            self.routes = []
+
+        def on(self, *a):
+            pass
+
+        def route(self, pat, handler):
+            self.routes.append((pat, handler))
+
+    class FakeRoute:
+        def __init__(self, url, headers):
+            self.request = type('R', (), {'url': url, 'headers': headers})()
+            self.passed = False
+
+        def fallback(self):
+            self.passed = True
+    # the states of `launcher=`
+    args = L.launcher_args
+    c.eq([args(None), args('auto'), args('present'), args('none'), args('unseen'), args({'dataGit': True}), args(False), args('keep')],
+         [('auto', {}), ('auto', {}), ('present', {}), ('none', {}), ('unseen', {}), ('present', {'dataGit': True}), None, None], 'None is the detection now; the four states; a dict replaces fields of present; False and keep touch nothing', what='states')
+    try:
+        args('maybe')
+        c.ok(False, 'accepted', 'a state that is not one of them is refused')
+    except ValueError:
+        pass
+    # the memory is written in the key order of launcher.detect (the frame compares JSON.stringify)
+    keys = lambda src: re.findall(r'^ {8}(data|dataGit|host|lan|lnm|version|app|suite):', src, re.M)
+    detect = (c.root / 'frame' / 'store' / 'transport_launcher.js').read_text(encoding='utf-8')
+    detect = detect[detect.index('launcher.detect = async'):]
+    mine = re.search(r'const norm = j => \(\{(.*?)\}\);', L._LAUNCHER_JS, re.S).group(1)
+    c.eq(list(dict.fromkeys(re.findall(r'(?:^|[\s{,])(data|dataGit|host|lan|lnm|version|app|suite):', mine))), keys(detect[:detect.index('suite:') + 8]), 'the memory has the keys of the detection, in its order', what='key order')
+    # a case: `c.launcher(state)` is written at once on a page of the origin and kept for every later open
+    page, ctx = FakePage(), FakeContext()
+    cx = L.Ctx(page, ctx, 'http://x', None, 1280, 'standard', 'fr', 'day')
+    cx.remember_launcher()
+    cx.launcher('none')
+    cx.remember_launcher()
+    cx.launcher(False)
+    cx.remember_launcher()
+    cx.remember_launcher('unseen')
+    c.eq(page.evals, [['auto', {}, 3000], ['none', {}, 3000], ['none', {}, 3000], ['unseen', {}, 3000]], 'the default asks the detection; c.launcher(state) is written at once and stays for the next opens; False leaves the memory to the case; an explicit state wins', what='writes')
+    page.late = True
+    cx.launcher('auto')
+    c.ok(any('did not answer' in w for w in cx.warnings), cx.warnings, 'a launcher that does not answer the probe leaves the memory unseen and says so in the report')
+    # the delay held on /__setup/status: not the probe of the suite, not another path
+    cx.slow_launcher(1500)
+    held = ctx.routes[-1][1]
+    for url, headers, wait in (('http://x/__setup/status', {}, True), ('http://x/__setup/status?a=1', {}, True), ('http://x/__setup/status', {'x-sog-probe': '1'}, False), ('http://x/__setup/sync-status', {}, False)):
+        before = len(page.waits)
+        r = FakeRoute(url, headers)
+        held(r)
+        c.ok(r.passed and (len(page.waits) - before == 1) == wait, (url, headers, page.waits[before:]), 'the status is held then passed on to the fake launcher; the probe and the other verbs are passed at once')
+    c.eq(page.waits[-1], 1500, 'by the delay asked', what='delay')

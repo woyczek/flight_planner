@@ -276,6 +276,11 @@ def b2(c):
   `c.box(sel)`, `c.boxes(sel)`, `c.shown(sel)`, `c.text(sel)`, `c.attr(sel, name)`, `c.style(sel, prop)`, `c.js(expr, arg)`,
   `c.until(js, what=)` (waits for a condition, fails with a message), `c.settle()`, `c.notes()`, `c.note_log()` (every
   notification since the page opened: a toast lives only 6 s), `c.mark(sel, text)` (a control by its label, spaces collapsed).
+- The launcher the device remembers (`sog.launcher.seen`): every `c.open` writes it before the application loads, by default as the detection would return it now (the fake
+  launcher of the case answers `/__setup/status`: present; else none), so a case never depends on a launcher answering within 600 ms nor on the memory of the page before.
+  `c.open(..., launcher=)` or `c.launcher(state)` (for the rest of the case): `'present'`, `'none'`, `'unseen'` (the frame waits for the detection: the cases that play it),
+  a dict (fields of « present » replaced), `False` (the case writes the key itself). `c.slow_launcher(ms)` holds `/__setup/status` (put after the routes of the case; the
+  probe of `open` is not held). A launcher that counts its requests or answers in sequence sees the probe once more: its case says `launcher=False`.
 - Assertions: `c.eq(measured, expected, rule, tol=, what=)`, `c.ok(cond, measured, expected)`, `c.le`, `c.ge`, `raise Fail(measured, expected, rule)`,
   `raise Skip(reason)` when the case cannot be done here.
 - Write the **measured value** in the message, not just "wrong". Expected values are the plan's (57 px, 44 px, 30 % / 170 px...)

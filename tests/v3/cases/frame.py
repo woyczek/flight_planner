@@ -9950,15 +9950,15 @@ def a205(c):
                 return t
             c.wait(50)
         return 99999
-    # first visit, nothing known: at most 600 ms of waiting, not the 2 s of the launcher
-    c.open('fuel', docs=LEVEL3, wait=False)
+    # first visit, nothing known: at most 600 ms of waiting, not the 2 s of the launcher (the case plays the detection: the device remembers nothing, whatever the rule of `open` would write)
+    c.open('fuel', docs=LEVEL3, wait=False, launcher='unseen')
     t1 = draw_time()
     c.ok(t1 < 1800, t1, 'first visit: the frame draws without waiting for the 2 s of the launcher (600 ms at most, then behind)')
     c.until("!!localStorage.getItem('sog.launcher.seen')", timeout=15000, what='the detection finished and kept')
     c.eq(c.js("JSON.parse(localStorage.getItem('sog.launcher.seen')).host"), 'SLOWPC', 'the answer is kept on the device for the next start', what='kept')
     # second visit: the last known state is used at once
     n0 = len(hits)
-    c.open('fuel', docs=LEVEL3, wait=False)
+    c.open('fuel', docs=LEVEL3, wait=False, launcher=False)   # the memory is the one the FIRST page wrote after the detection (asserted above), not one written by `open`
     t2 = draw_time()
     c.ok(t2 < 1000, t2, 'second visit: drawn in under a second with a launcher that takes 2 s (the last known state is used, the detection goes on behind)')
     c.until(f"true", timeout=3000, what='settle')
@@ -12663,6 +12663,7 @@ def _late_launcher(c, hold_ms):
     import tempfile
     c.open('fuel', docs=LEVEL3)      # a page of a device that has no launcher yet: the frame keeps « none »
     c.js("(s) => localStorage.setItem('sog.launcher.seen', s)", json.dumps({'none': True}))
+    c.launcher(False)   # the memory is the one set above and the detection is the point of these cases: `open` leaves it alone
     td = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
     root = Path(td.name)
     (root / 'organisation' / 'images').mkdir(parents=True)
@@ -17309,6 +17310,7 @@ def a503(c):
     c.page.goto(f'{c.base}/frame/manifest.webmanifest')
     c.js("(s) => localStorage.setItem('sog.launcher.seen', s)", json.dumps({'data': True, 'dataGit': True, 'host': 'TEST', 'lan': False, 'lnm': [], 'version': None, 'app': '', 'suite': ''}))
     docs = LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['device/usages.json', {'devices': True}, 'cache']]
+    c.slow_launcher(1500)
     c.open('fuel', docs=docs, wait=False)
     c.until("!!document.querySelector('#fSync[data-state=pending]') && !!document.querySelector('.f-note')", timeout=40000, what='the signal and the notification')
     mounted = lambda: c.until("!!document.querySelector('.f-card, [data-loadfail]')", timeout=30000, what='the screen behind the notification')

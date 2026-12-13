@@ -103,6 +103,51 @@ class Fail(Exception):
 
 # A predicate given to wait_for_function (c.until, or the page directly) that is an ASYNC function returns a promise, and a promise is truthy: the wait ends at once and nothing
 # is waited for (F435, N123: an unstable case that passed by luck, 12 Dec 2026).  Refused at the root, for every wait that goes through the page of a case.
+# What the frame remembers of the launcher of an address (`sog.launcher.seen`, frame/app.js readLauncherSeen / keepLauncherSeen, SOG-0133) decides how a page starts:
+# a launcher remembered = drawn at once; « none » or nothing = the frame waits for the answer of the detection, 600 ms at most (SOG-0603), and under load a fake launcher
+# no longer answers in time (A503, A506).  So `open` writes the memory, always, BEFORE the application loads: the default is « what the detection would return now » — the
+# same GET /__setup/status asked from the seed page (the routes of the case are on the context, the fake launcher answers), normalised as `launcher.detect` does
+# (frame/store/transport_launcher.js; the order of the keys counts: the frame compares JSON.stringify).  A case that plays the detection itself says so (`launcher='unseen'`).
+_LAUNCHER_JS = """async ([mode, patch, wait]) => {
+  const KEY = 'sog.launcher.seen';
+  const norm = j => ({
+    data: !!j.data, dataGit: !!j.dataGit, host: String(j.host || ''), lan: !!j.lan,
+    lnm: Array.isArray(j.lnm) ? j.lnm.filter(k => typeof k === 'string').map(k => k.slice(0, 40)).slice(0, 20) : [],
+    version: j.version && typeof j.version.version === 'string' ? { version: j.version.version.slice(0, 80), date: String(j.version.date || '').slice(0, 10),
+      time: /^\\d{2}:\\d{2}$/.test(j.version.time || '') ? j.version.time : '', web: typeof j.version.web === 'string' ? j.version.web.slice(0, 200) : null } : null,
+    app: '', suite: '' });
+  const put = v => { localStorage.setItem(KEY, JSON.stringify(v)); return v.none ? 'none' : 'present' };
+  if (mode === 'unseen') { localStorage.removeItem(KEY); return 'unseen' }
+  if (mode === 'none') return put({ none: true });
+  if (mode === 'present') return put({ ...norm({ server: true, host: 'TEST' }), ...patch });
+  let j = null;                                    // 'auto': the detection, asked now (a header says it is the probe of the suite: a delay put on the launcher does not hold it)
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), wait);
+  try {
+    const r = await fetch('/__setup/status', { cache: 'no-store', signal: ctl.signal, headers: { 'x-sog-probe': '1' } });
+    j = r.ok ? await r.json() : null;
+  } catch (e) {
+    if (e && e.name === 'AbortError') { localStorage.removeItem(KEY); return 'late' }
+  } finally { clearTimeout(timer) }
+  return put(j && j.server ? { ...norm(j), ...patch } : { none: true });
+}"""
+LAUNCHER_PROBE_MS = 3000
+LAUNCHER_STATES = ('unseen', 'none', 'present')
+
+
+def launcher_args(state):
+    """`launcher=` of `open` / `c.launcher(...)` -> (mode, patch) for _LAUNCHER_JS, or None (touch nothing).  None / 'auto': what the detection would return now;
+    'present' / 'none' / 'unseen'; a dict: the fields of « present » it replaces; False / 'keep': the case manages the memory itself."""
+    if state is False or state == 'keep':
+        return None
+    if state is None or state == 'auto':
+        return 'auto', {}
+    if isinstance(state, dict):
+        return 'present', state
+    if state in LAUNCHER_STATES:
+        return state, {}
+    raise ValueError(f'launcher: {state!r} is not one of None, False, {LAUNCHER_STATES} or a dict')
+
+
 _ASYNC_PREDICATE = re.compile(r'^\s*\(?\s*async\s*(function\b|\(|[\w$]+\s*=>)')
 
 
@@ -467,6 +512,7 @@ class Ctx(Asserts):
         self.cur_step = ''                     # journey cases: the step being walked ("P3 step 4 (open #report)"), named in a failure
         self.skipped_steps = []                # journey cases: steps that need a network or a backend the suite lacks, with the reason
         self.errors = []                       # JavaScript errors and failed code files since the page opened
+        self.launcher_state = None             # what `open` remembers of the launcher by default (c.launcher(state) changes it for the rest of the case)
         self.warnings = []                     # not failures: things worth reading in a report
         self.height = PHONE[1] if self.phone else SCREEN[1]
         guard_waits(page)
@@ -516,7 +562,7 @@ class Ctx(Asserts):
     # -- navigation and seeding
     def open(self, target='fuel', flight=False, started=False, trigram='ABC', pending=0, wait=True, steps=False, aero=False,
              tone=None, airfields=False, flights=0, reports=0, forecast=False, docs=(), airspaces=(), airways=(), aero_extra=None, identity=None,
-             app=None):
+             app=None, launcher=None):
         """Seeds the cache, then loads `frame/index.html#<target>` and waits for the screen.  `target` is the part after
         '#', e.g. 'maps', 'help?m=maps', 'settings'.  Always seeded: the design and tone of the run (device/design.json,
         which the frame applies over the localStorage mirror; `tone` overrides the run's) and a trigram (`trigram=''`: none,
@@ -527,7 +573,9 @@ class Ctx(Asserts):
         `docs`: more documents [[path, value, policy], ...]; `airspaces`: more airspaces for the published base (implies `aero`);
         `airways`: airway segments for the published base (implies `aero`; `synthetic_airways()`); `aero_extra`: more of the published base
         (implies `aero`; see aero_docs, D27's LFQN); `identity`: more keys of the device identity (e.g. `{'simbrief': '12345'}`);
-        `app`: the application of the frame (`?app=maintenance`; none: Pilot)."""
+        `app`: the application of the frame (`?app=maintenance`; none: Pilot); `launcher`: what the device remembers of its launcher when the page starts (`sog.launcher.seen`,
+        written at EVERY open: see _LAUNCHER_JS) — None: what the detection returns now (the fake launcher of the case answers /__setup/status: present, else none);
+        'present' / 'none' / 'unseen' (the key absent: the frame waits for the detection, 600 ms at most) / a dict (fields of « present » replaced); False: leave it to the case."""
         docs = [['device/design.json', {'design': self.design, 'tone': tone or self.tone}, 'cache']] + [list(d) for d in docs]
         if trigram:
             docs.append(['device/identity.json', {'trigram': trigram, **(identity or {})}, 'cache'])
@@ -540,11 +588,40 @@ class Ctx(Asserts):
         if pending:
             docs.append(['cache/flightlog/pending.json', pending_doc(pending), 'cache'])
         _seed(self.page, self.base, docs)
+        self.remember_launcher(launcher)
         if forecast:
             seed_forecast(self.page, self.base)
         self.page.goto(f'{self.base}/frame/index.html{"?app=" + app if app else ""}#{target}', wait_until='load')
         if wait:
             self.ready(target, sheet=flight)
+
+    def remember_launcher(self, state=None):
+        """Writes `sog.launcher.seen` on the page the case is on (a page of the origin): `state` as `open(launcher=)`; None takes the state of `c.launcher(...)` (auto: the detection now)."""
+        state = self.launcher_state if state is None else state
+        args = launcher_args(state)
+        if args is None:
+            return
+        got = self.page.evaluate(_LAUNCHER_JS, [args[0], args[1], LAUNCHER_PROBE_MS])
+        if got == 'late':
+            self.warnings.append(f'launcher: /__setup/status did not answer within {LAUNCHER_PROBE_MS} ms at open: the memory is left unseen (the frame waits for the detection)')
+        return got
+
+    def launcher(self, state):
+        """What every later `open` of the case remembers of the launcher (`open(launcher=)` for one open): 'present', 'none', 'unseen', a dict, 'auto' (the default: what the
+        detection would return), False (the case writes the key itself).  Written at once when the page is on the origin of the suite."""
+        launcher_args(state)
+        self.launcher_state = state
+        if state not in (False, 'keep') and self.page.url.startswith(self.base):
+            self.remember_launcher(state)
+
+    def slow_launcher(self, ms):
+        """/__setup/status of the fake launcher answers `ms` late (the detection of a launcher reached through a relay or a phone) — put AFTER the routes of the case (the last route
+        registered is asked first; it holds, then passes the request on).  The probe of `open` (header x-sog-probe) is not held: the memory is what the launcher answers, not when."""
+        def held(route):
+            if urlparse(route.request.url).path.endswith('/__setup/status') and not route.request.headers.get('x-sog-probe'):
+                self.page.wait_for_timeout(ms)
+            route.fallback()
+        self.context.route(re.compile(r'/__setup/status'), held)
 
     def ready(self, target, sheet=False):
         """Waits for the screen of `target` to be drawn: its module root, and its overlay when it is fixed (the sheet
