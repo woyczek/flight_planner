@@ -9,7 +9,8 @@
 // Pur : ni page, ni état, ni stockage, ni réseau ; les textes de l'état et des sections sont dits en quatre langues ici, `t` choisit la langue (c.t du module : une ligne [fr, en, de, es]).
 //
 // API :
-//   typedLines(lines, { t }) → le HTML des lignes, triées par le bloc (bloquants, réserves, faits, contrôles : pas l'ordre d'arrivée), un titre de section avant chaque sorte sauf les faits.
+//   typedLines(lines, { t }) → le HTML des lignes, triées par le bloc (bloquants, réserves, faits, contrôles : pas l'ordre d'arrivée), un titre de section avant chaque sorte sauf les faits,
+//     et seulement quand la liste a au moins DEUX sortes de lignes : une liste d'une seule sorte n'a pas de titre (la barre de couleur de .f-msg suffit ; règle de l'ergonome, 13 déc. 2026).
 //     ligne : { kind: 'block' | 'reserve' | 'fact' | 'check', name?, text | html, gesture?: { label, href | act, attrs? }, key?, attrs? }
 //       text : du TEXTE (échappé) ; html : du HTML déjà sûr (l'appelant échappe ses valeurs) ; name : le nom (la colonne de gauche, sans elle le texte prend deux colonnes) ;
 //       gesture : un lien (href) ou un bouton (act → data-act) au bout de la ligne, à droite ; la ligne entière n'est pas cliquable.
@@ -109,9 +110,10 @@ export function typedLines(lines, {
   if (!list.length) return '';
   const sorted = ORDER.flatMap(k => list.filter(l => kindOf(l) === k));
   let last = '';
+  const titled = new Set(sorted.map(kindOf)).size > 1; // un titre de section distingue des sortes : seule, une sorte n'en a pas
   const rows = sorted.map(l => {
     const k = kindOf(l),
-      head = k !== last && WORDS.sections[k] ? `<div data-lines-label="${k}"><dt>${esc(tt(WORDS.sections[k]))}</dt></div>` : '',
+      head = titled && k !== last && WORDS.sections[k] ? `<div data-lines-label="${k}"><dt>${esc(tt(WORDS.sections[k]))}</dt></div>` : '',
       color = KIND[k] ? ` class="f-msg" data-kind="${KIND[k]}"` : '',
       value = l.html != null ? l.html : esc(l.text),
       g = gestureOf(l.gesture, tt);

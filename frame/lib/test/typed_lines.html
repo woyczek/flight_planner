@@ -90,6 +90,51 @@
   ck('typedLines : un titre de section avant les bloquants, les réserves et les contrôles, aucun avant les faits', [...s1.querySelectorAll(
       '[data-lines-label]')].map(e => e.dataset.linesLabel).join() === 'block,reserve,check' && !s1.querySelector('[data-line="fact"]')
     .previousElementSibling?.matches('[data-lines-label]'));
+  // un titre de section n'a de sens que pour distinguer des sortes : une liste d'une seule sorte n'en a pas (la barre de couleur de .f-msg suffit) ; les faits restent sans titre
+  const labelsOf = lines => [...draw(typedLines(lines)).querySelectorAll('[data-lines-label]')].map(e => e.dataset.linesLabel).join();
+  const R = {
+      kind: 'reserve',
+      text: 'Une réserve'
+    },
+    F = {
+      kind: 'fact',
+      name: 'Distance',
+      text: '3 304 NM'
+    },
+    B = {
+      kind: 'block',
+      text: 'Un bloquant'
+    },
+    C = {
+      kind: 'check',
+      text: 'Un contrôle'
+    };
+  ck('typedLines : une réserve seule n\'a aucun titre (la barre de couleur suffit)', labelsOf([R]) === '' && !!stage.querySelector(
+    '[data-line="reserve"] .f-msg[data-kind="warn"]'), labelsOf([R]));
+  ck('typedLines : un bloquant seul, un contrôle seul, plusieurs réserves seules : aucun titre', labelsOf([B]) === '' && labelsOf([C]) ===
+    '' && labelsOf([R, R, R]) === '' && labelsOf([R, R]) === '',
+    [labelsOf([B]), labelsOf([C]), labelsOf([R, R, R])].join('|'));
+  ck('typedLines : des faits seuls : aucun titre, comme avant', labelsOf([F, F]) === '');
+  ck('typedLines : une réserve et un fait : le titre des réserves reste', labelsOf([R, F]) === 'reserve' && labelsOf([F, R]) === 'reserve',
+    labelsOf([R, F]));
+  ck('typedLines : un bloquant et une réserve : les deux titres restent', labelsOf([R, B]) === 'block,reserve', labelsOf([R, B]));
+  ck('typedLines : un contrôle et un fait : le titre des contrôles reste', labelsOf([C, F]) === 'check', labelsOf([C, F]));
+  ck('typedLines : une liste d\'une sorte, redessinée avec une seconde sorte, prend ses titres (et les perd en revenant)', labelsOf([R]) ===
+    '' && labelsOf([R, F]) === 'reserve' && labelsOf([R]) === '');
+  ck('typedGroup : le groupe d\'une réserve seule n\'a pas de titre de section, celui d\'une réserve et d\'un fait l\'a', (() => {
+    const one = draw(typedGroup({
+        key: 'x1',
+        title: 'Groupe',
+        lines: [R]
+      })).querySelectorAll('[data-lines-label]').length,
+      two = draw(typedGroup({
+        key: 'x2',
+        title: 'Groupe',
+        lines: [R, F]
+      })).querySelectorAll('[data-lines-label]').length;
+    return one === 0 && two === 1;
+  })());
+  draw(typedLines(LINES)); // la suite relit la liste de base
   ck('typedLines : la réserve est .f-msg[data-kind=warn], le bloquant .f-msg[data-kind=err], le fait et le contrôle sans couleur', s1
     .querySelector('[data-line="reserve"] .f-msg')?.dataset.kind === 'warn' && s1.querySelector('[data-line="block"] .f-msg')?.dataset
     .kind === 'err' && !s1.querySelector('[data-line="fact"] .f-msg') && !s1.querySelector('[data-line="check"] .f-msg'));
