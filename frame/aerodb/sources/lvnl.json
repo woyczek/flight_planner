@@ -5,6 +5,7 @@
   "publisher": "LVNL",
   "country": "Netherlands",
   "host": "www.lvnl.nl",
+  "hosts": ["eaip.lvnl.nl"],
   "contents": [
     "points",
     "airways"

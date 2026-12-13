@@ -16,6 +16,7 @@
     "deposit-pages"
   ],
   "host": "eaip.avians.is",
+  "hosts": ["eaip.isavia.is"],
   "file": "avians_is_enr_{effective}.geojson",
   "reader": "avians_eaip",
   "cases": [

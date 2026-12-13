@@ -6484,6 +6484,20 @@ def i103(c):
         (tmp / 'tools' / 'aip' / 'readers' / 'inv_one.py').write_text(good, encoding='utf-8')
         (tmp / 'tools' / 'old_inv.py').write_text('"""An invented legacy reader."""\nDECLARATION = {\'contract\': \'legacy\'}\n', encoding='utf-8')
         (tmp / 'tools' / 'other.py').write_text('"""Not a reader: no declaration."""\nx = 1\n', encoding='utf-8')
+        # the invented tree also has what `--check` holds the profiles to: the vocabulary (base_sources.py), the catalogue and a profile
+        (tmp / 'tools' / 'regen').mkdir()
+        (tmp / 'tools' / 'regen' / 'base_sources.py').write_text("CONTENTS = ('airspace', 'points', 'airways')\n", encoding='utf-8')
+        prof = tmp / 'frame' / 'aerodb' / 'sources'
+        prof.mkdir(parents=True)
+        cat = tmp / 'frame' / 'aerodb' / 'catalogue.js'
+
+        def catalogue(*lines):      # (id, group, build id): the shape of a line of frame/aerodb/catalogue.js
+            return '(() => {\n  const SOURCES = [{\n' + '\n  }, {\n'.join(f"    id: '{i}',\n    rhythm: 'airac',\n    group: '{g}',\n    build: {{\n      runtime: 'worker',\n      id: '{b}'\n    }}" for i, g, b in lines) + '\n  }];\n})();\n'
+
+        def profile(sid, contents=('points', 'airways')):
+            (prof / (sid + '.json')).write_text(json.dumps({'id': sid, 'contents': list(contents)}), encoding='utf-8')
+        profile('xxa')
+        cat.write_text(catalogue(('xxa', 'base', 'geojson')), encoding='utf-8')
         tool = tmp / 'tools' / 'build_reader_tables.py'
         table, cases = tmp / 'tools' / 'aip' / 'reader_table.py', tmp / 'tests' / 'v3' / 'reader_case_files.py'
 
@@ -6514,5 +6528,58 @@ def i103(c):
             c.ok(code == 1 and code2 == 1 and why in out and why in out2 and (table.read_bytes(), cases.read_bytes()) == before, (name, code, out[-160:], code2), 'a header that is not valid is refused by --check AND by the generation, with its reason, and nothing is written', what=name)
             path.unlink()
         c.eq(run('--check')[0], 0, 'the invented tree is green again once the refused files are gone', what='green again')
+        # the profiles against the vocabulary and the catalogue (the invented tree has its own, set up above)
+        profile('xxa')
+        cat.write_text(catalogue(('xxa', 'base', 'geojson'), ('openaip', 'base', 'openaip'), ('enr51', 'base', 'geojson')), encoding='utf-8')
+        c.eq(run('--check'), (0, 'reader tables: up to date'), 'a profile with its line in the catalogue, a line of another build, a line of the two that are still written by hand: green', what='catalogue green')
+        profile('xxa', ('points', 'weather'))
+        c.ok(run('--check')[0] == 1 and 'contents:xxa' in run('--check')[1], run('--check'), 'a `contents` of a profile outside the vocabulary CONTENTS is refused', what='vocabulary')
+        profile('xxa')
+        profile('xxb')
+        out = run('--check')
+        c.ok(out[0] == 1 and 'no-catalogue-line:xxb' in out[1], out, 'a profile without its line in the catalogue is refused', what='no line')
+        (prof / 'xxb.json').unlink()
+        cat.write_text(catalogue(('xxa', 'base', 'geojson'), ('xxc', 'base', 'aixm5')), encoding='utf-8')
+        out = run('--check')
+        c.ok(out[0] == 1 and 'no-profile:xxc' in out[1] and 'xxa' not in out[1], out, 'a line of the catalogue that builds the data of a State and has no profile is refused (but ENR 5.1 and DFS, still written by hand)', what='no profile')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('I104', 'The closed list of the hosts (`aip.sources.HOSTS`: host -> publisher) is DERIVED from the profiles (`host` and `hosts` of each), no longer written by hand: the list of today is the same, a host that two publishers claim is refused, `hosts` without `host` is refused (SOG-0741, decision of the relay of 13 Dec 2026)', 'I', static=True,
+      rule='SOG-0741 (the user, 11 Dec 2026; the relay, 13 Dec 2026: « le profil est la seule place d\'un hôte »; un hôte nouveau ou changé passe par une décision écrite et la relecture de Sécurisation) — invented profiles and invented hosts only')
+def i104(c):
+    import importlib
+    from unittest.mock import patch
+    sys.path.insert(0, str(c.root / 'tools'))
+    sources = importlib.import_module('aip.sources')
+    c.eq(dict(sources.HOSTS), {'aim.eans.ee': 'EANS', 'aim-prod.avinor.no': 'Avinor', 'aip.enaire.es': 'ENAIRE', 'ais.lgs.lv': 'Latvijas Gaisa Satiksme', 'eaip.avians.is': 'Avians', 'eaip.eans.ee': 'EANS', 'eaip.isavia.is': 'Avians',
+                              'eaip.lvnl.nl': 'LVNL', 'www.airnav.ie': 'AirNav Ireland', 'www.ais.fi': 'FINTRAFFIC ANS', 'www.lvnl.nl': 'LVNL'}, 'the list of the hosts that the profiles give is exactly the list that was written by hand (the second hosts of Avians, EANS and LVNL are in their profiles)', what='today')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-hosts-'))
+    try:
+        folder = tmp / 'sources'
+        folder.mkdir()
+        shutil.copy(c.root / 'frame' / 'aerodb' / 'sources' / 'schema.json', folder / 'schema.json')
+        base = {'id': 'xxfet', 'zone': 'xx', 'kind': 'enr', 'publisher': 'Invented AIS', 'country': 'Xland', 'contents': ['points', 'airways'], 'rank': 'primary', 'cadence': 'airac', 'licence': 'personal',
+                'intake': ['fetch'], 'host': 'www.invented-one.example', 'hosts': ['files.invented-one.example'], 'file': 'xxfet_xx_enr_{effective}.geojson', 'reader': 'model_package', 'layout': {'a': 1}, 'cases': ['K1'],
+                'members': {'cover': 'a/b.html'}}
+
+        def put(sid, **o):
+            p = {**base, 'id': sid, **o}
+            for k in [k for k, v in o.items() if v is None]:
+                p.pop(k)
+            (folder / (sid + '.json')).write_text(json.dumps(p), encoding='utf-8')
+        put('xxfet')
+        own = {'files.invented-one.example': 'Invented AIS', 'www.invented-one.example': 'Invented AIS'}
+        c.eq(sources.hosts_of(str(folder)), own, 'the hosts of a profile (`host`, then `hosts`) are the list, each for the publisher of the profile', what='derived')
+        c.eq(sources.problems(str(folder)), ['host:xxfet'], 'a folder that is not the one of the repository can only fetch from a host that the profiles of the repository gave: an invented host is refused here', what='closed')
+        with patch.dict(sources.HOSTS, own):      # the list as the repository would give it with this profile in it
+            c.eq(sources.problems(str(folder)), [], 'with the host in the list the profile is loaded', what='loaded')
+            put('xxtwo', publisher='Other AIS', host='files.invented-one.example', hosts=None)
+            c.eq(sources.problems(str(folder)), ['host:xxtwo'], 'a host that another publisher already has is refused: the second profile is not loaded and the list keeps its first owner', what='two owners')
+            c.eq(sources.hosts_of(str(folder)), own, 'the refused profile adds nothing to the list', what='refused adds nothing')
+            (folder / 'xxtwo.json').unlink()
+            put('xxdep', intake=['deposit-pdf'], host=None)
+            c.eq(sources.problems(str(folder)), ['schema:xxdep'], '`hosts` without `host` (a deposit with hosts) is refused by the schema', what='hosts alone')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

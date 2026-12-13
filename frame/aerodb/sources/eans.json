@@ -5,6 +5,7 @@
   "publisher": "EANS",
   "country": "Estonia",
   "host": "eaip.eans.ee",
+  "hosts": ["aim.eans.ee"],
   "contents": [
     "points",
     "airways"

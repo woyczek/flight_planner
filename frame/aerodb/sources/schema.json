@@ -67,9 +67,17 @@
       "items": { "type": "string", "enum": ["deposit-pdf", "deposit-package", "deposit-pages", "fetch", "ead"] }
     },
     "host": {
-      "description": "The host the launcher fetches from, ONLY when intake holds fetch; the host must be in the closed list of the hosts decided (`aip.sources.HOSTS`: host -> publisher) AND registered for the publisher of the profile (a case says it).",
+      "description": "The host the launcher fetches from, ONLY when intake holds fetch. The hosts of all the profiles are the CLOSED list `aip.sources.HOSTS` (host -> publisher), DERIVED from the profiles (a host is the same publisher's in every profile that names it); a host that is added or changed is a decision written in frame/aerodb/DECISIONS.md and read by Sécurisation, as the diff of a profile.",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9.-]{2,120}[a-z0-9]$"
+    },
+    "hosts": {
+      "description": "The other hosts of the SAME publisher that a reader of this profile may follow a link to (the page of the editions of Avians links its editions on a second host; a package is served from a file host). Never fetched from first, never a host of another publisher; with `host` only.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{2,120}[a-z0-9]$" }
     },
     "file": {
       "description": "The template of the name of the dated file the build reads; the dates are NAMED: {effective} (the day the data takes effect), {amendment} (the date of the amendment), {deposit} (the day it was dropped), {until} (the day it stops being valid); a date has the form AAAAMMJJ, or AAAA-MM-JJ when it is written `{effective:iso}`. The expression that recognises a name and the meaning of its dates are derived from it.",
@@ -179,5 +187,5 @@
   ],
   "if": { "properties": { "intake": { "not": { "items": { "not": { "const": "fetch" } } } } }, "required": ["intake"] },
   "then": { "required": ["host"] },
-  "else": { "not": { "required": ["host"] } }
+  "else": { "not": { "anyOf": [{ "required": ["host"] }, { "required": ["hosts"] }] } }
 }

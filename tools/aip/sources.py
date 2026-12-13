@@ -1,6 +1,6 @@
 """The profiles of the sources, read once (SOG-0741, 0b): `frame/aerodb/sources/<id>.json`, the ONLY declaration of a source with a dated file and a reader.
 
-`load()` → `{ id: profile }`, each profile valid against `frame/aerodb/sources/schema.json`, named after its id, with a reader that is a key of the closed table, a host (only for a fetch) that is in the closed list of the hosts decided, and a template of the name that `aip.sets.Rule` accepts. A profile that fails any of these is NOT loaded and is named in `problems()` (the build never runs on a profile that nobody can trust). The files are read bounded (`safe_json`): at most MAX_FILES profiles of at most MAX_BYTES, nothing is written, nothing is executed.
+`load()` → `{ id: profile }`, each profile valid against `frame/aerodb/sources/schema.json`, named after its id, with a reader that is a key of the closed table, hosts (`host`, only for a fetch, and `hosts`) that belong to ONE publisher in all the profiles (the closed list `HOSTS` is DERIVED from them, `hosts_of`), and a template of the name that `aip.sets.Rule` accepts. A profile that fails any of these is NOT loaded and is named in `problems()` (the build never runs on a profile that nobody can trust). The files are read bounded (`safe_json`): at most MAX_FILES profiles of at most MAX_BYTES, nothing is written, nothing is executed.
 """
 import json
 import os
@@ -14,27 +14,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'frame', 'aerodb', 'sources')
 MAX_FILES = 400      # « perhaps 350 readers »: a profile each
 MAX_BYTES = 64 * 1024
-HOSTS = {      # the CLOSED mapping « host -> publisher » of the hosts that a profile may fetch from: a host is ADDED here by a decision (one entry of frame/aerodb/DECISIONS.md each), never read from a profile alone
-    'www.airnav.ie': 'AirNav Ireland',      # the publisher of the Irish AIP (read-only eAIP pages)
-    'eaip.avians.is': 'Avians',      # the publisher of the Icelandic AIP (read-only eAIP pages)
-    'aip.enaire.es': 'ENAIRE',      # the publisher of the Spanish AIP: its AIXM 5.1 sets, read-only, already taken by tools/aero_fetch.py
-    'aim-prod.avinor.no': 'Avinor',      # the publisher of the Norwegian AIP (read-only eAIP pages; decision of 1 Dec 2026, lot C)
-    'www.ais.fi': 'FINTRAFFIC ANS',      # the publisher of the Finnish AIP (read-only eAIP pages and PDFs; decision of 1 Dec 2026, lot C)
-    'www.lvnl.nl': 'LVNL',      # the publisher of the Dutch AIP: the page of the downloads of its complete package (read-only, by the gesture of the user; decision of 1 Dec 2026, lot E)
-    'eaip.lvnl.nl': 'LVNL',      # the second host of the SAME publisher: the files of its packages (the link of the page of the downloads leads there)
-    'eaip.eans.ee': 'EANS',      # Ergonomist decision, 7 Dec 2026: EANS subdomain of eans.ee; URL reported by the reader author.
-    'aim.eans.ee': 'EANS',      # the publisher of the Estonian AIP: the page of its eAIP and the packages (read-only, by the gesture of the user; decision of 1 Dec 2026, lot E)
-    'ais.lgs.lv': 'Latvijas Gaisa Satiksme',      # the publisher of the Latvian AIP (read-only eAIP pages; decision of 1 Dec 2026, lot C)
-    'eaip.isavia.is': 'Avians',      # the second host of the SAME publisher, same pages (the page of the editions of Avians links its editions there): never the host of a profile of another publisher
-}
 SKIP = ('schema.json', 'index.json')
 FOLDER_WORDS = {'root': ('sia',), 'aixm5': ('enaire', 'dfs', 'faa')}      # the words of the root folder RESERVED to the sources of today (a NEW State that publishes AIXM 5.1 goes in the folder of its zone): a profile that writes `folder` must be in this list under that word
 CASELESS_SOURCES = ('sia',)      # `caseless` is an INHERITANCE of the SIA (its patterns ignored the case); closed to the new profiles
 LABEL_SOURCES = ('enaire',)      # `{label}` is open to ENAIRE alone
 
 
-def _read(folder):
-    out, problems = {}, []
+def _read(folder, closed=True):
+    out, problems, owners = {}, [], {}
     try:
         names = sorted(n for n in os.listdir(folder) if n.endswith('.json') and n not in SKIP)
     except OSError:
@@ -58,7 +45,7 @@ def _read(folder):
             problems.append(f'name:{sid}')
         elif not readers.known(p['reader']):
             problems.append(f'reader:{sid}')
-        elif 'fetch' in p['intake'] and HOSTS.get(p.get('host')) != p['publisher']:      # a host of the closed list AND registered for the publisher of the profile
+        elif not _hosts_agree(p, owners) or closed and 'fetch' in p['intake'] and HOSTS.get(p.get('host')) != p['publisher']:      # a host belongs to ONE publisher (the profiles that name it say the same); a folder other than the one of the repository can only fetch from a host that the profiles of the repository gave (the closed list)
             problems.append(f'host:{sid}')
         else:
             try:
@@ -80,6 +67,24 @@ def _read(folder):
                 continue
             out[sid] = p
     return out, problems
+
+
+def _hosts_agree(profile, owners):
+    """Records the hosts of a profile (`host`, then `hosts`) in `owners` (host -> publisher); False when one of them already belongs to ANOTHER publisher."""
+    for h in [profile.get('host'), *profile.get('hosts', [])]:
+        if h and owners.setdefault(h, profile['publisher']) != profile['publisher']:
+            return False
+    return True
+
+
+def hosts_of(folder=None):
+    """The CLOSED mapping « host -> publisher » of the hosts that a profile may fetch from or follow a link to: DERIVED from the valid profiles of the folder (`host` and `hosts` of each), never written by hand (SOG-0741, the user's decision of 11 Dec 2026). A host is added or changed in a profile, by a decision written in frame/aerodb/DECISIONS.md and read by Sécurisation."""
+    out = {}
+    for p in _read(folder or FOLDER, closed=False)[0].values():
+        for h in [p.get('host'), *p.get('hosts', [])]:
+            if h:
+                out[h] = p['publisher']
+    return dict(sorted(out.items()))
 
 
 def load(folder=None):
@@ -108,3 +113,7 @@ def hand_of(intake):
     taken = 'fetch' in intake
     deposit = any(w.startswith('deposit-') for w in intake)
     return 'fallback' if taken and deposit else 'none' if taken else 'only'
+
+
+HOSTS = {}
+HOSTS.update(hosts_of())      # DERIVED from the profiles, at import: the closed list of the hosts (see `hosts_of`)

@@ -18,11 +18,17 @@ The identifier of the reader IS the name of its file (aim_be_enr.py -> 'aim_be_e
 A header is READ, never run: the file is parsed (ast), the literal is evaluated (ast.literal_eval), the reader is never imported. A file of tools/aip/readers/ without a declaration, a key
 outside the three above, a contract that does not fit the place of the file, a case file that does not exist, a name found twice: refused, and nothing is written.
 
+`--check` also holds the profiles to what the screens need (SOG-0741, decision of the relay of 13 Dec 2026): every word of the `contents` of a profile is in the vocabulary CONTENTS of
+tools/regen/base_sources.py (written once there), every profile has its line in frame/aerodb/catalogue.js, and every line of the catalogue that is a State of an ENR / eAIP reader
+(group base, built as `geojson`, `aixm5` or `sia`) has its profile, but the two still written by hand (NO_PROFILE: ENR 5.1 and DFS: a decision adds one here).
+
 Usage (root of the repository): python tools/build_reader_tables.py [--check]
-  --check : writes nothing; exits 1 when a header is not valid or when a generated file is not what the headers give (the check of the freeze of a train; not a hook).
+  --check : writes nothing; exits 1 when a header is not valid, when a generated file is not what the headers give, or when a profile and the vocabulary or the catalogue disagree
+            (the check of the freeze of a train; not a hook).
 Standard library only; reads the Python files of tools/ (bounded) and writes the two files above; no command, no network.
 """
 import ast
+import json
 import os
 import re
 import sys
@@ -41,6 +47,12 @@ MAX_NOTE = 300
 MAX_CASES = 8
 IDENT = re.compile(r'^[a-z][a-z0-9_]{1,40}\Z')
 COMMAND = 'python tools/build_reader_tables.py'
+PROFILES = os.path.join(ROOT, 'frame', 'aerodb', 'sources')
+CATALOGUE = os.path.join(ROOT, 'frame', 'aerodb', 'catalogue.js')
+BASE_SOURCES = os.path.join(HERE, 'regen', 'base_sources.py')
+NO_PROFILE = ('dfs', 'enr51')      # the State lines of the catalogue that are still written by hand, without profile (a decision adds one here)
+STATE_BUILDS = ('geojson', 'aixm5', 'sia')      # the ways a catalogue line builds the data of a State read by a reader
+LINE = re.compile(r"\n    id: '(\w+)',")      # a line of the catalogue: its `id`, at the indent of the keys of an entry (an entry that is itself nested is deeper)
 
 
 def _declaration(path):
@@ -148,6 +160,70 @@ def cases_text(found):
     return '\n'.join(lines) + '\n'
 
 
+def vocabulary():
+    """The tuple CONTENTS of tools/regen/base_sources.py, read as a literal (the module is never imported); None when it cannot be read."""
+    try:
+        with open(BASE_SOURCES, 'rb') as f:
+            tree = ast.parse(f.read().decode('utf-8'))
+        node = next(n for n in tree.body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'CONTENTS' for t in n.targets))
+        value = ast.literal_eval(node.value)
+    except (OSError, UnicodeDecodeError, SyntaxError, StopIteration, ValueError):
+        return None
+    return value if isinstance(value, tuple) and all(isinstance(x, str) for x in value) else None
+
+
+def catalogue_lines():
+    """`{ id: (group, build id) }` of the lines of frame/aerodb/catalogue.js, read by their text (the file is data, never run); None when it cannot be read.
+    An id found twice (DFS has a line for the base and one for the procedures) keeps the first one."""
+    try:
+        with open(CATALOGUE, 'rb') as f:
+            text = f.read().decode('utf-8').replace('\r\n', '\n')      # a working copy of Windows writes CRLF
+    except (OSError, UnicodeDecodeError):
+        return None
+    marks = list(LINE.finditer(text))
+    out = {}
+    for i, m in enumerate(marks):
+        part = text[m.end():marks[i + 1].start() if i + 1 < len(marks) else len(text)]
+        group = re.search(r"\n    group: '(\w+)'", part)
+        build = re.search(r"\n    build: \{\s*runtime: '\w+',\s*id: '(\w+)'", part)
+        out.setdefault(m.group(1), (group.group(1) if group else None, build.group(1) if build else None))
+    return out
+
+
+def consistency():
+    """The `reason:id` strings of the profiles that disagree with the vocabulary or with the catalogue (see the head of this file)."""
+    bad = []
+    words, lines = vocabulary(), catalogue_lines()
+    if words is None:
+        bad.append('vocabulary-unreadable:CONTENTS')
+    if not lines:
+        bad.append('catalogue-unreadable:catalogue')
+    try:
+        names = sorted(n[:-5] for n in os.listdir(PROFILES) if n.endswith('.json') and n not in ('schema.json', 'index.json'))
+    except OSError:
+        return bad + ['folder-unreadable:profiles']
+    ids = set(names)
+    for sid in names:
+        try:
+            if os.path.getsize(os.path.join(PROFILES, sid + '.json')) > 64 * 1024:
+                bad.append(f'profile-too-large:{sid}')
+                continue
+            with open(os.path.join(PROFILES, sid + '.json'), encoding='utf-8') as f:
+                profile = json.load(f)
+        except (OSError, ValueError):
+            bad.append(f'profile-unreadable:{sid}')
+            continue
+        contents = profile.get('contents') if isinstance(profile, dict) else None
+        if words is not None and not (isinstance(contents, list) and all(w in words for w in contents)):
+            bad.append(f'contents:{sid}')
+        if lines and sid not in lines:
+            bad.append(f'no-catalogue-line:{sid}')
+    for sid, (group, build) in (lines or {}).items():
+        if group == 'base' and build in STATE_BUILDS and sid not in ids and sid not in NO_PROFILE:
+            bad.append(f'no-profile:{sid}')
+    return sorted(bad)
+
+
 def current(path):
     """The text of a generated file as it is written (line ends brought back to « \\n »: a working copy of Windows writes CRLF), None when it is missing."""
     try:
@@ -163,6 +239,11 @@ def main(argv):
     if problems:
         print('reader tables: refused (' + ', '.join(problems) + ')')
         return 1
+    if check:
+        disagree = consistency()
+        if disagree:
+            print('reader tables: the profiles disagree with the vocabulary or the catalogue (' + ', '.join(disagree) + ')')
+            return 1
     want = ((OUT_TABLE, table_text(found)), (OUT_CASES, cases_text(found)))
     stale = [p for p, text in want if current(p) != text]
     if not stale:
