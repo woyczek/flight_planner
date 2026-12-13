@@ -85,12 +85,12 @@ function refusalLine(id, ref) {
     max: max ? bytes(max) : ''
   }));
 }
-/** Lance la prise `base/package take` de l'édition du plan et rend sa fin (la vue du travail) ; `false` si rien n'est parti (une prise tourne déjà, sans lanceur, écran changé), `null` si le travail n'a rien rendu de lisible. */
-async function runTake(id, edition) {
+/** Lance la prise `base/package take` de l'édition du plan et rend sa fin (la vue du travail) ; `false` si rien n'est parti (une prise tourne déjà, sans lanceur, écran changé, ÉDITION ABSENTE OU ILLISIBLE : la prise est liée à l'édition du plan, aucun appelant ne part sans), `null` si le travail n'a rien rendu de lisible. */
+export async function runTake(id, edition) {
   const me = S,
     p = P(),
     ctrl = new AbortController();
-  if (p.job || !S.ctx.launcher || !SOURCE.test(id))
+  if (p.job || !S.ctx.launcher || !SOURCE.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(String(edition)))
     return false; // « Mettre à jour » tient déjà le poste (S.updating, S.zop) : c'est lui qui appelle
   p.job = {
     source: id,

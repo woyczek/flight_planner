@@ -19122,4 +19122,14 @@ def l1306(c):
     c.eq(posts[:3], [('base', 'build'), ('vfr', 'fetch'), ('vfr', 'build')], 'then the zone is built, and the chain goes on to the next set', what='order')
     b = [p['args'] for p in st['posts'][n0:] if p['set'] == 'base' and p['verb'] == 'build']
     c.ok(b and 'nl' in (b[0].get('zones') or []), b, 'the base build is that of the Netherlands (the zone whose package was just taken)')
+    # a DIRECT call of the take without a valid edition sends nothing: the refusal is in `runTake` itself (Sécurisation, 14 Dec 2026), not only in the filter of `packageUpdate`; the control: the same call WITH an edition leaves (the launcher is there)
+    pkg_js = r"async (...args) => { const url = performance.getEntriesByType('resource').map(r => r.name).find(n => /\/modules\/data\/package\.js/.test(n)); const M = await import(url); const out = []; for (const e of args) out.push(await M.runTake('lvnl', e === '__undef' ? undefined : e)); return out }"
+    direct = c.js(f"({pkg_js})('', '__undef', '2026-13', '26-11-2026')")
+    c.eq([direct, len(asked)], [[False, False, False, False], 1], 'a direct call of the take without a valid edition sends NO base/package take (only the take of the chain went out)', what='direct take')
+    c.js(f"({pkg_js})('2026-11-26')")
+    for _ in range(40):
+        if len(asked) >= 2:
+            break
+        c.wait(250)
+    c.eq([a.get('edition') for a in asked], ['2026-11-26', '2026-11-26'], 'the same call WITH the edition leaves: the refusal is the missing edition, not a missing launcher', what='control take')
     c.check_errors()
