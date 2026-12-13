@@ -15890,7 +15890,9 @@ _A442_READ = """async () => {
       rule='SOG-0839 (the user, 7 Dec: « Weather: not checked — could not be read (Failed to execute \'transaction\' on \'IDBDatabase\': The database connection is closing.) »): dbP kept a closed connection; every transaction threw until the page was reloaded')
 def a442(c):
     c.context.add_init_script(_A442_TAP)
-    c.open('fuel', docs=LEVEL3, wait=False)
+    # the screen is drawn before the store is sabotaged: the boot of the frame (app.js boot > loadDevice > loadKeys) reads the store and does not catch a store that cannot open (« local store unavailable »),
+    # so a failure put while it still runs is an error of the page that the case did not mean to provoke (1 run in 6 when the machine is slow)
+    c.open('fuel', docs=LEVEL3)
     c.until("!!window.FrameData && window.__conns.length > 0", timeout=20000, what='the data layer, its connection')
     first = c.js(_A442_READ)
     c.eq((first['ok'], 'device/level.json' in first['paths'], first['dump']), (True, True, True), 'a read before anything is closed', what='baseline')
