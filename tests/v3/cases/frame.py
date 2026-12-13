@@ -17462,8 +17462,11 @@ def a506(c):
     mio = ['Mio', 'MiB', 'MiB', 'MiB'][idx]
     nb = ' '            # norm() reads the no-break space of the line as a space
 
-    def opened(res, detect=True):
+    def opened(res, detect=True, seen=False):
         st['res'], st['detect'], st['posts'] = res, detect, []
+        if seen is not False:    # what the device remembers of its launcher (`sog.launcher.seen`, SOG-0133): a page draws with it at once, before the detection answers
+            c.page.goto(f'{c.base}/frame/manifest.webmanifest')
+            c.js("(s) => s === null ? localStorage.removeItem('sog.launcher.seen') : localStorage.setItem('sog.launcher.seen', s)", seen)
         c.open('settings?offline=1', docs=[['device/level.json', {'level': 1}, 'cache']])
         c.until("!!document.querySelector('[data-card=\"offline\"] [data-offline]')", timeout=10000, what='the offline data card')
         c.wait(1500)
@@ -17510,13 +17513,17 @@ def a506(c):
     tail = TT_zone.split('{c}')[1].replace('{k}', f'1{nb}{["Kio", "KiB", "KiB", "KiB"][idx]}').replace('{p}', f'0{nb}{["o", "B", "B", "B"][idx]}')
     c.ok(norm(zline).endswith(tail) and ok_size(zline, 2), zline, 'the zone line says the size of the kept files and of the published ones in the binary units, with the no-break space (1 KiB of aerodb is 1 024 bytes, not 1 byte)')
     # 3. no line: no launcher, a refusal, an answer out of shape or hostile numbers
-    for what, res, det in (('no launcher', good, False), ('refused', {'ok': False, 'reason': 'busy'}, True), ('no local', {'ok': True, 'charts': {'bytes': 1}}, True),
-                           ('negative', {**good, 'charts': {'bytes': -5, 'count': 1, 'mio': 500}}, True), ('text', {**good, 'local': {'bytes': '9', 'files': 1, 'partial': False}}, True),
-                           ('not an object', 'ok', True)):
-        opened(res, det)
+    # The page that was opened just before met a launcher and the device REMEMBERS it: a page draws with what it remembers and asks at once, while the detection is still on its way (SOG-0133) ; so « no launcher »
+    # is played from what the device knows of it, never from the page left behind: never seen (the frame waits for the answer, at most 600 ms, then draws without) and remembered as none.
+    none_seen = json.dumps({'none': True})
+    for what, res, det, seen in (('no launcher, never seen', good, False, None), ('no launcher, remembered as none', good, False, none_seen),
+                                 ('refused', {'ok': False, 'reason': 'busy'}, True, False), ('no local', {'ok': True, 'charts': {'bytes': 1}}, True, False),
+                                 ('negative', {**good, 'charts': {'bytes': -5, 'count': 1, 'mio': 500}}, True, False), ('text', {**good, 'local': {'bytes': '9', 'files': 1, 'partial': False}}, True, False),
+                                 ('not an object', 'ok', True, False)):
+        opened(res, det, seen)
         c.eq(c.count('[data-offline] [data-space]'), 0, f'{what}: no line', what=what)
         if not det:
-            c.eq(len(st['posts']), 0, 'no launcher: the page asks nothing', what='no ask')
+            c.eq(len(st['posts']), 0, f'{what}: the page asks nothing', what=f'{what}: no ask')
     c.check_errors()
 
 
