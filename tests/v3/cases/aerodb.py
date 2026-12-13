@@ -3172,7 +3172,9 @@ def _d5_ctx(data, fake, **extra):
     # in this test process only, never in the launcher's list
     _regen().CHILD_KEEP.add('SOG_FAKE_DIR')
     return {'data': str(data), 'secrets': str(data.parent / 'secrets'), 'git_cmd': DS.git_cmd, 'git_env': DS.git_env,
-            'browser': [sys.executable, str(ROOT / 'tests' / 'v3' / 'fixtures' / 'd5_fake_browser.py')], **extra}
+            'browser': [sys.executable, str(ROOT / 'tests' / 'v3' / 'fixtures' / 'd5_fake_browser.py')],
+            'start_timeout': 300,      # the launcher gives the page 45 s to say « started » (regen/base.py START_TIMEOUT): a machine under load starts the fake browser in a minute (K172 red once in five, 13 Dec 2026); the cases that follow what happens AFTER the start do not race that limit, the case of the limit itself passes its own
+            **extra}
 
 
 def _d5_modes(fake, modes):
