@@ -10,6 +10,7 @@
 //       retrouvé après le rendu : sa valeur, son focus (sans défiler) et sa sélection ; une case à cocher ou une liste
 //       garde la valeur que le rendu lui donne.
 //     Un changement d'écran voulu (pas suivant d'un formulaire) remonte en haut lui-même, hors de keepScroll.
+//     Piège : pendant ces deux images, l'ancien défilement est remis, ce qui défait un défilement voulu par le dessin (vers un champ demandé par l'adresse) : un dessin qui mène vers un champ demandé ne passe pas par keepScroll (INTEGRATION § 6).
 
 /** Champ en cours de frappe dans box : de quoi le retrouver après le rendu ; null s'il n'y en a pas. */
 function activeField(box) {
