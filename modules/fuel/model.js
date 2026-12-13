@@ -1,7 +1,8 @@
 // les valeurs du modèle quand la fiche n'en donne pas : celles du cadre, une seule fois (SOG-0927, frame/lib/vertical_path.js)
 import {
+  tasFromIas,
   VERTICAL_DEFAULTS
-} from '../../frame/lib/vertical_path.js';
+} from '../../frame/lib/vertical_path.js'; // SOG-0928 : la seule conversion Badin → vitesse vraie, celle du cadre
 
 (() => {
   'use strict';
@@ -14,6 +15,7 @@ import {
   // API (window.FuelModel) :
   //   KG_PER_LB, KMH_PER_KT, M_PER_FT, KM_PER_NM, SM_PER_NM, convertFuel(v, from, to), convertSpeed(v, from, to) (kt, kmh),
   //   convertAlt(v, from, to) (ft, m), convertDist(v, from, to) (NM, km, SM), windComponent(track, from, speed), finite(v), normalizeSheet(sheet, name),
+  //   windTriangle(tas, course, from, speed) → { gs, wcaDeg, headKt, crossKt } (SOG-0928) ; groundSpeed(tas, course, from, speed) la lit,
   //   interpRange(curve, rpm, altFt), cruiseSource({ sheet, altFt, entryKg, apd, simbrief, estimate, pollSchumann }),
   //   modelSheet(sheet, source, apd), perfModel(sheet, source, { apd, db, dIsa }), quote(input) → devis (voir quote).
   if (window.FuelModel) return;
@@ -60,20 +62,38 @@ import {
   const convertDist = (value, from, to) => convertUnit('dist', value, from, to);
   /** Composante de vent sur la route (kt ; positive = arrière) : route vraie, direction d'où vient le vent, vitesse. */
   const windComponent = (track, from, speed) => speed * Math.cos((from - track) * Math.PI / 180) * -1;
-  /** Vitesse sol d'un tronçon (kt), le triangle des vitesses COMPLET (SOG-0281) : la dérive (sin = travers / TAS) réduit la part de la TAS
-   *  portée sur la route, la composante de face la retranche ; 80 kt au moins (la règle du devis). course : route vraie du tronçon (sa
-   *  loxodromie) ; from, speed : le vent (d'où il vient, kt) ; sans vent : la TAS. La SEULE fonction du temps d'un tronçon : le devis et
-   *  le plan de progression la lisent. */
-  const groundSpeed = (tas, course, from, speed) => {
+  /** Le triangle des vitesses d'un tronçon (SOG-0281, rendu entier par SOG-0928) : tas (kt), course : la route vraie du tronçon (sa
+   *  loxodromie), from, speed : le vent (d'où il vient, kt). → { gs : la vitesse sol (kt), wcaDeg : la correction de dérive (degrés, positive à
+   *  droite : le cap vrai à tenir est course + wcaDeg), headKt : la composante de face (positive de face), crossKt : la composante de travers
+   *  (positive venue de la droite) }. Sans vent (from ou speed absent ou pas un nombre) : la TAS, sans correction ; sans TAS : null. Un
+   *  travers plus fort que la TAS est borné (la correction s'arrête à 90°). Le SEUL triangle des vitesses : le devis, le plan de
+   *  progression et le plan de navigation de la Carte (quote.nav) le lisent. */
+  const windTriangle = (tas, course, from, speed) => {
     const t = +tas || 0;
-    if (!(t > 0)) return 80;
+    if (!(t > 0)) return null;
     if (from === null || from === undefined || speed === null || speed === undefined || !Number.isFinite(+from) || !Number.isFinite(+
-        speed))
-      return Math.max(80, t);
+        speed)) return {
+      gs: t,
+      wcaDeg: 0,
+      headKt: 0,
+      crossKt: 0
+    };
     const r = (+from - +course) * Math.PI / 180,
       head = +speed * Math.cos(r),
-      s = Math.max(-1, Math.min(1, +speed * Math.sin(r) / t));
-    return Math.max(80, t * Math.cos(Math.asin(s)) - head);
+      cross = +speed * Math.sin(r),
+      s = Math.max(-1, Math.min(1, cross / t));
+    return {
+      gs: t * Math.cos(Math.asin(s)) - head,
+      wcaDeg: Math.asin(s) * 180 / Math.PI,
+      headKt: head,
+      crossKt: cross
+    };
+  };
+  /** Vitesse sol d'un tronçon (kt) : celle de windTriangle, 80 kt au moins (la règle du devis) ; sans TAS : 80. La SEULE fonction du temps
+   *  d'un tronçon : le devis et le plan de progression la lisent. */
+  const groundSpeed = (tas, course, from, speed) => {
+    const w = windTriangle(tas, course, from, speed);
+    return w ? Math.max(80, w.gs) : 80;
   };
   /** La croisière découpée par niveau et par tronçon (SOG-0281) : segs [{ nm0, nm1, tas, ff }] (les portions de croisière à leur niveau),
    *  legs [{ nm0, nm1, course, wind: { dirDeg, speedKt } | null }] (les tronçons du chemin, sur la même échelle de distance), fallback : le
@@ -288,14 +308,14 @@ import {
   }
 
   /** Vitesse vraie (kt) d'une phase de la fiche complétée (montée ou descente : { tasKt, iasKt }) : sa TAS ; sinon son Badin (celui de
-   *  la fiche, ou celui de la fiche EUROCONTROL que modelSheet y a mis) converti en TAS à meanFt, l'altitude moyenne de la phase, par la
-   *  conversion du modèle de performances (FlightPerfModel.tasOf, atmosphère standard) ; sinon fallback. La seule conversion de la
-   *  montée et de la descente (SOG-0927). */
+   *  la fiche, ou celui de la fiche EUROCONTROL que modelSheet y a mis) converti en TAS à meanFt, l'altitude moyenne de la phase, par
+   *  tasFromIas du cadre (vitesse conventionnelle, compressibilité comprise, atmosphère standard) ; sinon fallback. SOG-0928 : la conversion
+   *  Badin ↔ vitesse vraie du dépôt est celle du cadre, dans les deux sens (la Vi du plan de navigation en vient aussi) ; FlightPerfModel.tasOf
+   *  reste la vitesse équivalente de la physique du modèle de performances, qui ne lit pas un Badin de fiche. */
   function phaseTas(phase, meanFt, fallback) {
     if (+phase?.tasKt > 0) return +phase.tasKt;
-    const ias = +phase?.iasKt,
-      tasOf = window.FlightPerfModel?.tasOf;
-    return ias > 0 && tasOf ? tasOf(Math.max(0, +meanFt || 0), ias) : fallback;
+    const ias = +phase?.iasKt;
+    return ias > 0 ? tasFromIas(ias, Math.max(0, +meanFt || 0)) ?? fallback : fallback;
   }
 
   /** Fiche passée au modèle de performances (modelProfile de la V2) : croisière complétée par la consommation et la TAS
@@ -626,6 +646,7 @@ import {
     convertAlt,
     convertDist,
     windComponent,
+    windTriangle,
     groundSpeed,
     cruisePieces,
     finite,

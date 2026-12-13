@@ -16435,9 +16435,14 @@ def f437(c):
 
 
 def _f438_tas(ias, ft):
-    """TAS (kt) of an IAS at the pressure altitude ft, standard atmosphere (troposphere: T = 288.15 − 0.0019812 h, σ = (T / T0)^4.25588)."""
+    """TAS (kt) of an IAS read as a calibrated airspeed at the pressure altitude ft, standard atmosphere, troposphere (T = 288.15 − 0.0019812 h,
+    p = 1013.25 (T / 288.15)^5.25588): the impact pressure of the IAS at sea level, the Mach it gives at p, times the speed of sound at T.
+    SOG-0928, CHANGED EXPECTATION (the relay, 13 Dec 2026): it was ias ÷ √σ (an equivalent airspeed, FlightPerfModel.tasOf); the repo's only
+    conversion is now the frame's tasFromIas, compressibility included (250 kt at 13 000 ft: 301.9 kt instead of 305.4)."""
     t = 288.15 - 0.0019812 * ft
-    return ias / ((t / 288.15) ** 4.25588) ** .5
+    p, a0 = 1013.25 * (t / 288.15) ** 5.25588, 661.4786
+    qc = 1013.25 * ((1 + .2 * (ias / a0) ** 2) ** 3.5 - 1)
+    return (5 * ((qc / p + 1) ** (2 / 7) - 1)) ** .5 * a0 * (t / 288.15) ** .5
 
 
 # the four descents of F438 on one invented quote (1 000 NM at FL260, 2 000 kg/h at 330 kt): the sheet's IAS alone, the APD's IAS alone,
@@ -16467,7 +16472,7 @@ def f438(c):
     mins = 26000 / 1500
     want = _f438_tas(250, 13000) * mins / 60                                    # 305 kt TAS: 88.2 NM
     c.ok(r['ias'] is not None and abs(r['ias'][0] - want) <= .3, f'{r}',
-         f'the sheet\'s descent IAS 250 kt is a TAS of {_f438_tas(250, 13000):.0f} kt at 13 000 ft: {want:.1f} NM (red before: 72.2, 250 kt read as a TAS)')
+         f'the sheet\'s descent IAS 250 kt is a TAS of {_f438_tas(250, 13000):.0f} kt at 13 000 ft: {want:.1f} NM (red before SOG-0927: 72.2, 250 kt read as a TAS)')
     c.ok(r['apd'] is not None and abs(r['apd'][0] - want) <= .3, f'{r}', f'the APD\'s descent IAS 250 kt gives the same {want:.1f} NM')
     c.ok(r['tas'] is not None and abs(r['tas'][0] - 280 * mins / 60) <= .1, f'{r}', f'the sheet\'s TAS (280 kt) wins over its IAS: {280 * mins / 60:.1f} NM')
     c.ok(r['none'] is not None and abs(r['none'][0] - 250 * mins / 60) <= .1, f'{r}', f'without a descent speed, 250 kt TAS: {250 * mins / 60:.1f} NM')
@@ -16528,3 +16533,37 @@ def f439(c):
     c.ok(r['model'] and abs(r['perfIas']['nm'] - r['perfNone']['nm']) > 0, f'{r}',
          'with a performance model the climb is the model\'s, which reads the IAS itself (it differs from the one without IAS)')
 
+
+# F440: the wind triangle of model.js on invented legs (TAS 200 kt), then the climb and the descent of F438 / F439 by the frame's conversion
+_F440_JS = """() => { const M = window.FuelModel, r1 = x => x == null ? x : Math.round(x * 10) / 10,
+  tri = (...a) => { if (!M.windTriangle) return 'none'; const w = M.windTriangle(...a); return w ? [r1(w.gs), r1(w.wcaDeg), r1(w.headKt), r1(w.crossKt)] : null };
+  const base = { id: 'X', unit: 'kg', cruise: { tasKt: 330, fuelFlowPerHour: 2000 } }, src = { ff: 2000, tas: 330 },
+    run = sheet => { const q = M.quote({ sheet: M.normalizeSheet(sheet), source: src, distanceNm: 1000, levelFt: 26000 }); return q ? [q.climb.nm, q.descent.nm] : null };
+  return { right: tri(200, 90, 180, 20), left: tri(200, 90, 0, 20), head: tri(200, 0, 0, 30), calm: tri(200, 0, null, null), noTas: tri(0, 0, 0, 30),
+    gs: [r1(M.groundSpeed(200, 90, 180, 20)), r1(M.groundSpeed(60, 0, 0, 30)), r1(M.groundSpeed(200, 0, null, null))],
+    ias: run({ ...base, climb: { iasKt: 200, rateFpm: 1500 }, descent: { iasKt: 250, rateFpm: -1500 } }) } }"""
+
+
+@case('F440', 'One wind triangle in Fuel: windTriangle(tas, course, wind) gives the ground speed, the drift correction (positive to the right), '
+      'the head and cross components; the ground speed of the quote reads it; the climb and descent IAS of a sheet are converted by the '
+      'frame\'s tasFromIas (calibrated airspeed, compressibility included)', 'F', tags=('fuel',), designs=('standard',), screens=False, night=False,
+      rule='SOG-0928 (the relay, 13 Dec 2026, items 2 and 3 of the navigation plan lot): the triangle computed the drift and did not give it '
+      '(groundSpeed alone); the navigation plan of the Map reads the heading to hold from the same triangle; phaseTas read '
+      'FlightPerfModel.tasOf (an equivalent airspeed), it now reads the frame\'s tasFromIas, the only IAS ↔ TAS conversion of the repo')
+def f440(c):
+    c.open('fuel', docs=_f435_docs(), aero_extra=_F435_AERO)
+    wait_quote(c)
+    r = c.js(_F440_JS)
+    # 20 kt from the right of an east course at 200 kt: correction asin(20 / 200) = 5.7° to the right, ground speed 200 cos 5.7° = 199.0
+    c.eq(r['right'], [199.0, 5.7, 0.0, 20.0], 'wind from the right: correction +5.7°, ground speed 199.0 kt (red before: no windTriangle)',
+         what='right')
+    c.eq(r['left'], [199.0, -5.7, -0.0, -20.0], 'wind from the left: correction -5.7°', what='left')
+    c.eq(r['head'], [170.0, 0.0, 30.0, 0.0], 'a head wind of 30 kt: 170 kt, no correction', what='head')
+    c.eq(r['calm'], [200.0, 0.0, 0.0, 0.0], 'no wind: the TAS, no correction', what='calm')
+    c.eq(r['noTas'], None, 'no TAS: no triangle', what='no TAS')
+    c.eq(r['gs'], [199.0, 80.0, 200.0], 'the quote\'s ground speed is the triangle\'s, 80 kt at least', what='groundSpeed')
+    climb, desc = _f438_tas(200, 13000) * (26000 / 1500) / 60, _f438_tas(250, 13000) * (26000 / 1500) / 60
+    c.ok(r['ias'] is not None and abs(r['ias'][0] - climb) <= .2 and abs(r['ias'][1] - desc) <= .2, f'{r}',
+         f'climb IAS 200 kt and descent IAS 250 kt converted as calibrated airspeeds at 13 000 ft: {climb:.1f} NM and {desc:.1f} NM '
+         f'(red before: 70.5 and 88.2, the equivalent airspeed)')
+    c.check_errors()
