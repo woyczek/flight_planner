@@ -3088,10 +3088,10 @@
         }
         return null;
       },
-      /** La couche sol d'un terrain (V3 § 10.40) : ground(icao), fetchGround(icao, { onProgress, signal, dry }), readGroundAuto(icao) (la lecture sans geste : SOG-0203), groundStatus(icao) — frame/aerodb/ground.js (son contrat y est écrit), chargé au premier appel. */
-      // les quatre relais vers frame/aerodb/ground.js (même nom, mêmes arguments) : ground, fetchGround, readGroundAuto, groundStatus
-      ...Object.fromEntries(['ground', 'fetchGround', 'readGroundAuto', 'groundStatus'].map(k => [k, async (...a) => (
-        await groundLib())[k](...a)])),
+      /** La couche sol d'un terrain (V3 § 10.40) : ground(icao), fetchGround(icao, { onProgress, signal, dry }), readGroundAuto(icao) (la lecture sans geste : SOG-0203), groundStatus(icao) — frame/aerodb/ground.js (son contrat y est écrit), chargé au premier appel. Les quatre relais ci-dessous disent ce qu'ils transmettent (nom:nombre d'arguments) : fetchGround et readGroundAuto (icao, o), jamais le 3e, le drapeau `auto` interne au service du sol (K1484). */
+      ...Object.fromEntries(['ground:1', 'fetchGround:2', 'readGroundAuto:2', 'groundStatus:1'].map(e => e.split(':')).map(([k, n]) => [
+        k, (...a) => groundLib().then(g => g[k](...a.slice(0, +n)))
+      ])),
       /** L'adresse du PDF de la carte officielle d'une procédure, ou null (V3 § 10.39, SOG-0045) : `proc` est la fiche telle que procedures() la donne (SID, STAR, approche), ou, pour la piste, `{ icao, kind: 'RWY', id, name, runways: [piste] }` (la carte d'aérodrome ADC, sinon la carte VAC de l'atlas VFR). SIA seulement (LF…) : la carte
        *  IAC / SID / STAR choisie dans `charts.items` du fichier du terrain qui porte la fiche (procedures.js chartFor : une seule carte qui convienne, jamais devinée), sinon la page DATA de sa table de codage (`source.url`, § 10.25) ; ENAIRE et AirNav : null. Jamais composée ailleurs (même contrat que chartsUrl) : `charts.base` du
        *  fichier, sous l'hôte du SIA, + le chemin d'une carte listée par ce fichier ; rien n'est lu ni téléchargé. Royaume-Uni (EG…, SOG-0374 lot B) : la carte en ligne de NATS, `charts.base` du fichier (hôte de NATS seulement) + un chemin « graphics/<chiffres>.pdf » listé par ce fichier. Une carte sans fiche (SOG-0843 L2), `{ icao,
