@@ -13,6 +13,7 @@ import {
 } from './texts.js';
 import {
   busyNow,
+  dateWords,
   esc,
   lang,
   S,
@@ -61,7 +62,6 @@ const C = () => S.collect ||= {
 /** Cette source est-elle une collection (le lanceur l'a dit) ? */
 export const isCollection = id => C().src.get(id)?.collection === true;
 const SOURCE = /^[a-z][a-z0-9_]{1,23}$/;
-const dayText = iso => M.dateText(String(iso).slice(0, 10), lang()) || String(iso);
 const say = (id, level, lines) => C().msg.set(id, {
   level,
   lines: lines.slice(0, 40)
@@ -74,7 +74,7 @@ const shortName = n => {
 const colon = () => lang() === 'fr' ? ' : ' : ': ';
 const sentence = (key, vars = {}) => tt(TX.col[key], Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, ['date', 'ancien',
   'nouveau'
-].includes(k) ? dayText(v) : v])));
+].includes(k) ? dateWords(v) : v])));
 /** La phrase d'un refus de l'assemblage (la liste fermée de M.whyOf). */
 const whyText = why => tt(why === 'directionUnread' ? TX.up.directionUnreadCol : why === 'mergePending' ? TX.up.why['merge-pending'] :
   why ===
@@ -93,7 +93,7 @@ export function collectHtml(id, zone) {
     lack = st.pieces ? M.missingOf(st) : [],
     inst = st.installed;
   return `<div class="d-hand d-collect" data-hand="${esc(id)}" data-collect="${esc(id)}" data-collect-state="${job ? job.phase : st.pieces ? 'staged' : 'empty'}">${inst ? `
-    <p data-collect-installed>${esc(tt(inst.verified ? TX.col.stateVerified : TX.col.state, { dep: dayText(inst.deposited), amd: dayText(inst.amendment), n: inst.routes ?? '?' }))}</p>` : ''}
+    <p data-collect-installed>${esc(tt(inst.verified ? TX.col.stateVerified : TX.col.state, { dep: dateWords(inst.deposited), amd: dateWords(inst.amendment), n: inst.routes ?? '?' }))}</p>` : ''}
     <p class="f-muted" data-collect-howto>${esc(tt(TX.col.howto))}</p>
     <p class="d-zact"><button type="button" data-act="zone-upload" data-zone="${esc(zone)}" data-source="${esc(id)}"${off ? ' disabled' : ''}>${esc(tt(TX.col.add))}</button></p>${uploadHtml(zone)}${refused.length ? `
     <ul class="f-muted d-crefused" data-collect-refused>${refused.map(r => `<li data-line>${esc(shortName(r.name))}${colon()}${esc(r.text)}</li>`).join('')}</ul>` : ''}

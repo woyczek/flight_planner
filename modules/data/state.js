@@ -13,6 +13,9 @@ import {
 import {
   covers
 } from './model_sets.js';
+import {
+  dateText as dayWritten
+} from './model_screen.js';
 
 export const COVERAGE = 'cache/data/coverage.json'; // { zones: [id], updated_at } : la couverture de ce poste (SPEC § 3.2)
 export const PERSONAL_ROUTE =
@@ -45,6 +48,14 @@ export const tt = (row, v) => v && typeof v === 'object' ? S.ctx.t([agree(S.ctx.
   v); // les marques « (s) » des textes sont résolues par le nombre qui les précède (frame/lib/plural.js)
 /** Langue de l'appli (« fr », « en », « de », « es »). */
 export const lang = () => S.ctx.lang?.() || 'fr';
+/** « 01/10/2026 » : la date d'un « AAAA-MM-JJ… » dans l'écriture de la langue de l'appli ; null si absente ou illisible (jamais une chaîne vide :
+ *  l'appelant qui omet la date se sert du null, SOG-0927 n° 8). */
+export const dateText = v => dayWritten(v, lang());
+/** La date écrite pour l'écran, ou « ? » (TX.noDate) quand elle est absente ou illisible : LE seul écrivain de date de Données, sans copie
+ *  par fichier ; une date qui ne se lit pas n'est plus rendue telle quelle. */
+export const dateWords = v => dateText(v) ?? tt(TX.noDate);
+/** « 2026-11-10T06:00 » (le run de la météo, du monde, tel que le lanceur le dit) écrit « 10/11/2026 06:00Z » (UTC, comme les autres heures de l'écran) ; '' sans run, un texte d'une autre forme tel quel (borné par le modèle). */
+export const runText = run => typeof run === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(run) ? `${dateWords(run)} ${run.slice(11, 16)}Z` : run ? String(run) : '';
 /** Rang de la langue de l'appli dans une ligne [fr, en, de, es]. */
 export const li = () => Math.max(0, LANGS.indexOf(lang()));
 /** Le « s » du pluriel d'un participe accordé avec n (« 1 pays ajouté », « 14 pays ajoutés ») : '' ou 's' ; le cadre accorde les marques « (s) » d'après un nombre `{n}`, pas d'après « 14 pays » (count). */

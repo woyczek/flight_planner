@@ -12,6 +12,7 @@ import {
 } from '../../frame/lib/dom.js';
 import * as M from './model.js';
 import {
+  dateText,
   esc,
   lang,
   S,
@@ -217,8 +218,7 @@ function st() {
 }
 const has = () => typeof S?.ctx?.aerodb?.overrides === 'function';
 const word = (row, v) => tt(row, v);
-const dayText = at => at ? M.dateText(at, lang()) : '';
-const who = x => [x.by, dayText(x.at)].filter(Boolean).join(', ');
+const who = x => [x.by, dateText(x.at)].filter(Boolean).join(', ');
 /** « TRI, 28/11 » : the author and the short day (jj/mm; jj.mm. in German) of an alias, from the ISO day of the file. */
 const shortWho = x => {
   const [, m, d] = /^\d{4}-(\d\d)-(\d\d)/.exec(String(x.at ?? '')) || [];

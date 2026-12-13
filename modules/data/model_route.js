@@ -1,6 +1,10 @@
 // V3 data — le calcul pur de la ligne « Route (RAD, points FRA) » (SPEC § 5.7, SOG-0125) : la lecture fermée de ce que rend le travail route/import-rad (le plan à blanc, la fin de l'import), les cycles
 // présents sur ce poste et l'état de la ligne. Aucun accès à la page, au lanceur ni au dépôt ; tout ce que le lanceur ou un fichier de cache dit est lu comme une entrée non fiable (§ 10.36).
 import {
+  dayIso
+} from './zone_stale.js'; // LE lecteur d'une date de Données (SOG-0927 n° 8) : « AAAA-MM-JJ » ou null, jamais ''
+
+import {
   cycleDateOf,
   pickState,
   staleLevel
@@ -14,16 +18,13 @@ export const ROUTE_JOB = Object.freeze({
 });
 const MAX_FILES = 12;
 const BOOK = /^[A-Za-z0-9][A-Za-z0-9._ ()+-]{0,118}\.xlsx$/i;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const CODE = /^[\w-]{1,40}$/;
 /** Une taille en octets : un entier fini, 0 ou plus ; null sinon. */
 const bytes = v => Number.isSafeInteger(v) && v >= 0 ? v : null;
 /** Un texte court sans caractère de commande ; '' sinon. */
 const short = (v, n = 120) => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim().slice(0, n) : '';
-/** La date d'un cycle : « AAAA-MM-JJ » (le début du classeur), sinon ''. */
-const dayOf = v => typeof v === 'string' && DAY.test(v.slice(0, 10)) ? v.slice(0, 10) : '';
 /** Une liste de dates de cycles propres, sans doublon, du plus ancien au plus récent. */
-const days = v => [...new Set((Array.isArray(v) ? v : []).map(dayOf).filter(Boolean))].sort();
+const days = v => [...new Set((Array.isArray(v) ? v : []).map(dayIso).filter(Boolean))].sort();
 /** Les classeurs d'un plan ou d'une fin : [{ name, size, kind: 'rad' | 'fra', cycle, title }] ; un nom hors règle (chemin, extension), une taille ou un genre invalides sont écartés. */
 function filesOf(list) {
   const out = [];
@@ -35,7 +36,7 @@ function filesOf(list) {
       name,
       size,
       kind: f.kind,
-      cycle: dayOf(f.cycle),
+      cycle: dayIso(f.cycle),
       title: f.kind === 'rad' ? short(f.title, 80) : ''
     });
   }

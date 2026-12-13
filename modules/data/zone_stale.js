@@ -10,8 +10,10 @@
 //   KINDS : les sortes qui retombent sur un cycle plus ancien ;
 //   staleCycleOf(stale) → le cycle à dire pour une zone : le PLUS ANCIEN des cycles lus (un « AAAA-MM-JJ » valide) ; null sans sorte périmée
 //     (stale null, vide ou illisible : une entrée non fiable, rien d'autre qu'une date n'est reprise) ;
+//   dayIso(v) → LE lecteur d'une date de Données : « AAAA-MM-JJ » (les 10 premiers signes) d'un texte qui commence par un jour qui EXISTE (« 2026-10-01 » ou
+//     « 2026-10-01T05:00:00Z ») ; null pour tout le reste, jamais une chaîne vide (décision de l'ergonome du 12 déc. 2026, SOG-0927 n° 8) ;
 //   dayText(iso, lang) → « 01/10/2026 » : la date du cycle, ÉCRITE ICI pour les deux écrans (jour avant mois dans toutes les langues sauf l'allemand « 01.10.2026 » : fr-FR, en-GB, de-DE,
-//     es-ES, jamais le mois d'abord de l'anglais américain) ; '' pour autre chose qu'un « AAAA-MM-JJ » ;
+//     es-ES, jamais le mois d'abord de l'anglais américain) ; null pour autre chose qu'un « AAAA-MM-JJ » qui existe (jamais une chaîne vide) ;
 //   itemText(name, date, tt) → « Maroc (cycle du 01/10/2026) » ;
 //   staleText(items, tt) → « Voies et points périmés : Maroc (cycle du 01/10/2026), Italie (cycle du 01/10/2026) ; aucune source plus récente. »
 //     (items : [{ name, date }] ; '' sans item) ; tt(rangée, variables) est le traducteur de l'écran.
@@ -43,12 +45,18 @@ const LOCALES = {
   es: 'es-ES'
 };
 
-export function dayText(iso, lang) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso));
-  if (!m) return '';
+export function dayIso(v) {
+  const m = typeof v === 'string' ? /^(\d{4})-(\d{2})-(\d{2})/.exec(v) : null;
+  if (!m) return null;
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3])
-    return ''; // un jour qui n'existe pas (2026-13-45) ne se lit pas
+  // un jour qui n'existe pas (2026-13-45, 2026-02-30) ne se lit pas : il ne roule pas sur le mois suivant
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? m[0] : null;
+}
+
+export function dayText(iso, lang) {
+  const day = dayIso(iso);
+  if (day === null || day !== iso) return null;
+  const d = new Date(Date.parse(`${day}T00:00:00Z`));
   return d.toLocaleDateString(LOCALES[lang] || LOCALES.fr, {
     day: '2-digit',
     month: '2-digit',

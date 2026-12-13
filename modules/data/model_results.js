@@ -1,6 +1,10 @@
 // V3 data — le calcul pur de la fin d'un travail, pour chaque verbe (SPEC § 11) : les fins (outcome, fetchOutcome, purgeOutcome, pickupOutcome, setOutcome…), le refus d'un départ, la prise de fichiers, le plan des fiches, les entrées et la liste du journal.
 // Ni état, ni page, ni appel : ne choisit pas les jeux ni les verbes (model_sets.js) et ne dessine rien.
 import {
+  dayIso
+} from './zone_stale.js'; // LE lecteur d'une date de Données (SOG-0927 n° 8) : « AAAA-MM-JJ » ou null, jamais ''
+
+import {
   normView,
   num,
   own,
@@ -43,22 +47,20 @@ function kindOf(final, r, pass, fallback, map = {}) {
   if (final?.state === 'error' || r.ok === false) return 'failed';
   return fallback;
 }
-/** Une date de cycle « AAAA-MM-JJ », sinon null. */
-const day = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
 /** Les cycles par zone d'un résultat de construction : { zone: date | null } ; null (zone sans source datée : jamais « dépassée ») est gardé, une valeur qui n'est ni une date ni null est écartée. */
 export function cyclesOf(raw) {
   const out = {};
   for (const [zone, v] of Object.entries(obj(raw))) {
     if (!zone || zone === '__proto__') continue;
     if (v === null) out[zone] = null;
-    else if (day(v)) out[zone] = v;
+    else if (dayIso(v)) out[zone] = v;
   }
   return out;
 }
 /** Les zones construites d'une source d'un cycle passé : [{ zone, source, cycle }] ; une entrée sans zone, sans source ou sans date de cycle est écartée. */
 export function blockingOf(raw) {
   return (Array.isArray(raw) ? raw : []).filter(b => b && typeof b === 'object' && typeof b.zone === 'string' && b.zone && typeof b
-    .source === 'string' && b.source && day(b.cycle)).map(b => ({
+    .source === 'string' && b.source && dayIso(b.cycle)).map(b => ({
     zone: b.zone,
     source: b.source,
     cycle: b.cycle
@@ -68,8 +70,8 @@ export function blockingOf(raw) {
  *  un objet est écartée, une date mal formée vaut null, stale ne vaut vrai que par aerodb ou par un cycle connu plus ancien que le cycle en vigueur. */
 export function sourcesOf(raw) {
   return Object.entries(obj(raw)).filter(([id, v]) => id && v && typeof v === 'object' && !Array.isArray(v)).map(([id, v]) => {
-    const cycle = day(v.cycle),
-      current = day(v.current);
+    const cycle = dayIso(v.cycle),
+      current = dayIso(v.current);
     return {
       id,
       cycle,
@@ -173,7 +175,7 @@ export function outcome(final) {
     pending,
     built,
     failed,
-    current: day(r.current),
+    current: dayIso(r.current),
     cycles: cyclesOf(r.cycles),
     blocking,
     sources: sourcesOf(r.sources),
@@ -258,11 +260,11 @@ function handOf(zones) {
     for (const [source, s] of Object.entries(obj(obj(z).sources)).slice(0, 20)) {
       const e = obj(s),
         refused = (Array.isArray(e.refused) ? e.refused : []).slice(0, 5).map(x => clean(x, 160)).filter(Boolean);
-      if (!day(e.edition) && !refused.length) continue;
+      if (!dayIso(e.edition) && !refused.length) continue;
       out.push({
         zone,
         source,
-        edition: day(e.edition),
+        edition: dayIso(e.edition),
         from: clean(e.from, 120).replace(/^.*[\\/]/, ''),
         future: e.future === true,
         older: e.older_than_cycle === true,
@@ -581,7 +583,7 @@ export function pickupOutcome(final) {
     unread = list(r.unread).filter(x => x.why === 'personal' && Object.hasOwn(PICKUP_DEST, x.source)).slice(0, 80).map(x => ({
       zone: x.zone,
       source: x.source,
-      cycle: typeof x.cycle === 'string' ? x.cycle.slice(0, 10) : '',
+      cycle: dayIso(x.cycle),
       sets: strs(x.sets).slice(0, 12)
     })),
     failed = list(r.failed).map(f => ({
@@ -757,7 +759,7 @@ export function noBaseOf(result) {
   for (const [state, v] of Object.entries(obj(obj(result).noBase)).slice(0, 20)) {
     const e = obj(v),
       n = x => Number.isInteger(x) && x >= 0 && x <= 1e7 ? x : 0;
-    if (/^[A-Z0-9]{1,4}$/.test(state) && day(e.cycle)) out.push({
+    if (/^[A-Z0-9]{1,4}$/.test(state) && dayIso(e.cycle)) out.push({
       state,
       cycle: e.cycle,
       unplaced: n(e.unplaced),
@@ -771,7 +773,7 @@ export function noBaseOf(result) {
 export function indexResetOf(result) {
   const out = [];
   for (const [state, cycle] of Object.entries(obj(obj(result).indexReset)).slice(0, 20))
-    if (/^[A-Z0-9]{1,4}$/.test(state) && day(cycle)) out.push({
+    if (/^[A-Z0-9]{1,4}$/.test(state) && dayIso(cycle)) out.push({
       state,
       cycle
     });
@@ -824,7 +826,7 @@ export function noVacOf(result) {
   const out = [];
   for (const [state, v] of Object.entries(obj(obj(result).noVac)).slice(0, 20)) {
     const e = obj(v);
-    if (/^[A-Z0-9]{1,4}$/.test(state) && day(e.cycle) && Number.isInteger(e.aerodromes) && e.aerodromes > 0 && e.aerodromes <= 1e7) out
+    if (/^[A-Z0-9]{1,4}$/.test(state) && dayIso(e.cycle) && Number.isInteger(e.aerodromes) && e.aerodromes > 0 && e.aerodromes <= 1e7) out
       .push({
         state,
         cycle: e.cycle,

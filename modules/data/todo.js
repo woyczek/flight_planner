@@ -13,6 +13,7 @@ import {
   busyNow,
   catSource,
   count,
+  dateWords,
   esc,
   li,
   S,
@@ -20,7 +21,6 @@ import {
 } from './state.js';
 import {
   datasetUseful,
-  dateOf,
   downloadTick,
   nameOf,
   regimeOf,
@@ -70,10 +70,10 @@ function downloadStep(it, data) {
   if (d.state !== 'late' || it.rank === 'secondary' || it.rhythm === 'none') return downloadTick(it.id, it,
     null); // une source secondaire ou sans rythme n'est jamais « en retard » (SOG-0369)
   const cycle = data.inForceDate || (S.airac ? S.airac.cycleOf(S.now).date : ''),
-    file = d.cycle || (d.at ? d.at.slice(0, 10) : '');
+    file = d.cycle || M.dayIso(d.at);
   return tickHtml('download', 'todo', file && cycle ? tt(TX.cwb.dlLateDates, {
-    f: dateOf(file),
-    c: dateOf(cycle)
+    f: dateWords(file),
+    c: dateWords(cycle)
   }) : tt(TX.cw.why['older-than-cycle']));
 }
 /** Les pays qu'une source nourrit, dans la couverture (tous, sans la coupe de cinq) ; une source commune à tous les pays (aucun pays en propre) : toute la couverture. */

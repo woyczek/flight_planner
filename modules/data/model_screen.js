@@ -1,6 +1,15 @@
 // V3 data — le calcul pur de l'écran en lecture seule (SPEC § 11) : les cycles AIRAC et les dates, l'état d'une ligne, la couverture et ses zones, les lignes et les groupes de l'écran, les lignes des États.
 // Ni état, ni page, ni appel : ne lit aucun fichier d'écran et ne connaît ni les jeux, ni les fins de travaux, ni la carte.
 
+import {
+  dayIso,
+  dayText
+} from './zone_stale.js'; // la lecture d'un jour et sa mise en forme dans la langue, écrites une fois (Données et Carburant)
+
+export {
+  dayIso
+};
+
 export const DAY = 864e5;
 /** Lignes visibles au plus par groupe, et lignes d'États visibles au plus (règle des sept éléments). */
 export const MAX_VISIBLE = 7;
@@ -22,17 +31,17 @@ export const PUBLISHED_BY = {
   cifp: 'proc',
   aircraft: 'aircraft'
 };
-const LOCALES = {
-  fr: 'fr-FR',
-  en: 'en-GB',
-  de: 'de-DE',
-  es: 'es-ES'
-};
 const ISO = /^\d{4}-\d{2}-\d{2}/;
-/** Minuit UTC (ms) du jour d'une date « AAAA-MM-JJ… », d'un instant en ms ou d'un Date ; null si illisible. */
+/** Minuit UTC (ms) du jour d'une date « AAAA-MM-JJ… » (un jour qui n'existe pas, 2026-02-30, ne se lit pas : il ne roule pas sur le
+ *  mois suivant), d'un instant en ms ou d'un Date ; null si illisible. */
 export function dayOf(v) {
   if (v === null || v === undefined || v === '') return null;
-  const ms = typeof v === 'string' ? Date.parse(ISO.test(v) ? `${v.slice(0, 10)}T00:00:00Z` : v) : +v;
+  let ms;
+  if (typeof v === 'string' && ISO.test(v)) {
+    const day = dayIso(v);
+    if (day === null) return null;
+    ms = Date.parse(`${day}T00:00:00Z`);
+  } else ms = typeof v === 'string' ? Date.parse(v) : +v;
   if (!Number.isFinite(ms)) return null;
   const d = new Date(ms);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
@@ -50,15 +59,12 @@ export function daysBetween(a, b) {
     y = dayOf(b);
   return x === null || y === null ? null : Math.round((y - x) / DAY);
 }
-/** « 01/10/2026 » : la date UTC dans l'écriture de la langue (lang : fr, en, de, es) ; vide si illisible. */
+/** « 01/10/2026 » : la date UTC dans l'écriture de la langue (lang : fr, en, de, es) ; null si illisible, jamais une chaîne vide. Le
+ *  seul écrivain de date de Données (la mise en forme est celle de zone_stale.js, la même sous la route de Carburant) ; ce qui s'écrit à
+ *  la place d'une date absente est dit par UN seul écrivain d'écran, state.js `dateWords`. */
 export function dateText(iso, lang = 'fr') {
   const d = dayOf(iso);
-  return d === null ? '' : new Date(d).toLocaleDateString(LOCALES[lang] || LOCALES.fr, {
-    timeZone: 'UTC',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  });
+  return d === null ? null : dayText(isoOf(d), lang);
 }
 /** Âge entier en jours d'une publication (0 le jour même ; jamais négatif) ; null si la date est illisible. */
 export function ageDays(at, now) {

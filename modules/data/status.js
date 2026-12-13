@@ -13,10 +13,10 @@ import {
 import {
   busyNow,
   catSource,
+  dateWords,
   esc,
   frozen,
   kind,
-  lang,
   li,
   pickSource,
   ROUTE,
@@ -189,8 +189,8 @@ export function retryStatus() {
 export function refreshStatus(ids) {
   fetchStatus(ids);
 }
-/** « 29 oct. 2026 » d'une date de cycle ; la valeur telle quelle si la date est illisible, '' si elle est vide. */
-const dateOf = v => !v ? '' : typeof v === 'number' ? String(v) : M.dateText(v, lang()) || v;
+/** Ce que dit une raison d'une valeur d'état : un nombre (la version de l'analyseur) tel quel, une date de cycle (« 29 oct. 2026 ») par l'écrivain de date. */
+const stamp = v => typeof v === 'number' ? String(v) : dateWords(v);
 /** Le nom d'une source datée dans une raison : celui du catalogue sans sa parenthèse, à défaut son identifiant en majuscules. */
 const sourceName = id => (catSource(id)?.n?.[li()] || beName(id) || String(id || '').toUpperCase()).replace(/\s*\(.*\)\s*$/, '');
 /** La phrase d'une raison, dans la langue de l'appli (TX.zr) ; un code que la page ne connaît pas est dit avec son code (« Raison du lanceur : … »), jamais « non reconnue ». */
@@ -208,9 +208,9 @@ export function reasonText(r) {
   return tt(row, {
     code: r.raw || '?',
     set: r.set,
-    cycle: dateOf(r.cycle),
-    built: dateOf(r.built),
-    current: dateOf(r.current),
+    cycle: stamp(r.cycle),
+    built: stamp(r.built),
+    current: stamp(r.current),
     source: sourceName(r.source),
     count: r.count ?? '',
     names: r.names.join(', '),

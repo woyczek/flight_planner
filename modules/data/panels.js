@@ -36,6 +36,8 @@ import {
   busyNow,
   catSource,
   count,
+  dateText,
+  dateWords,
   esc,
   frozen,
   kind,
@@ -619,7 +621,7 @@ function resultHead(sm, at, kind = '') {
   const d = Number.isFinite(at) ? new Date(at) : null,
     p = n => String(n).padStart(2, '0'),
     when = d ? ` <span data-last-op-at>${esc(tt(TX.lastOp.at, {
-      d: M.dateText(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, lang()),
+      d: dateWords(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`),
       t: `${p(d.getHours())}:${p(d.getMinutes())}`
     }))}</span>` : '';
   return `${NO_RUN.has(kind) ? '' : `<p class="d-lastop" data-last-op><b>${esc(tt(TX.lastOp.label))}</b>${when}</p>`}<p class="${sm.level === 'ok' ? 'f-ok' : 'f-warn'}" data-result-text>${esc(sm.text)}</p>`;
@@ -1295,7 +1297,7 @@ export function setZoneMsgs(zones, out) {
  *  en vigueur (plus ancien : « le cycle précédent » ; à venir : « il sera pris le … »), les routes sans nom non lues et chaque fichier refusé (« nom : raison ») ; null sans rien à dire. `h` : une entrée de `hand` (M.fetchOutcome) ou { edition } seul (la réponse de l'envoi). */
 export function handMsgOf(h, chosen = '') {
   const T = TX.zm,
-    d = h.edition ? M.dateText(h.edition, lang()) : '',
+    d = dateText(h.edition),
     lines = [];
   if (chosen) lines.push(tt(T.chosen, {
     name: chosen

@@ -13,7 +13,6 @@ import {
   fmtDateZ
 } from '../../frame/lib/time.js'; // heures en UTC (« 16:30Z »)
 import {
-  dayText,
   staleCycleOf,
   staleText
 } from './zone_stale.js'; // SOG-0735 (2) : la phrase des voies et points périmés, la même que sous la route de Carburant
@@ -21,6 +20,8 @@ import {
   busyNow,
   catSource,
   count,
+  dateText,
+  dateWords,
   esc,
   frozen,
   kind,
@@ -28,6 +29,7 @@ import {
   li,
   pickSource,
   ROUTE,
+  runText,
   S,
   serial,
   tt
@@ -547,8 +549,6 @@ function fetchFailHtml(sid, zone) {
 }
 /** Un lien https en texte sûr (nouvel onglet, sans référent, `title` : « Ouvrir {source} dans un nouvel onglet ») ; sans adresse en https, le libellé seul. */
 const link = (url, label, title = '') => M.isHttps(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"${title ? ` title="${esc(title)}"` : ''}>${esc(label)}</a>` : esc(label);
-/** La date (AAAA-MM-JJ) d'un instant ISO, écrite dans la langue ; '' sans. */
-export const dateOf = iso => iso ? M.dateText(String(iso).slice(0, 10), lang()) : '';
 /** Une coche posée par l'outil, UN des quatre signes (jamais la couleur ou la forme seule : le mot les accompagne) : ✓ fait (vert), ○ à faire (cercle vide, ton neutre), ✗ en échec (rouge : un vrai échec, avec sa raison, seulement), — sans objet ou pas encore possible (gris).
  *  `ok` : 'yes' | 'todo' | 'no' | 'na'. */
 export function tickHtml(key, ok, detail, wordKey = '', mark = '') {
@@ -570,8 +570,6 @@ export function shortDate(iso) {
     timeZone: 'UTC'
   }).format(d);
 }
-/** « 2026-11-10T06:00 » (le run de la météo, tel que le lanceur le dit) écrit « 10 nov. 2026 06:00Z » ; un texte d'une autre forme est rendu tel quel (borné par le modèle). */
-const runText = run => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(run) ? `${M.dateText(run.slice(0, 10), lang())} ${run.slice(11, 16)}Z` : run;
 /** La date utile d'un jeu que le lanceur dit (`datasets`, K207), en mots : la météo « prévision du … » (le run), les procédures « cycle 2611 · 3 069 terrains » (le cycle de la ligne CIFP la plus récente
  *  et les terrains lus : les nombres au format de la langue) ; '' pour un jeu qui n'en dit pas (la date de son fichier suffit). Rien n'est lu au-delà de ce que le lanceur a dit. */
 export function datasetUseful(d) {
@@ -588,7 +586,7 @@ export function datasetUseful(d) {
       n = c.cifp > 0 && c.eaip > 0 ? `${num(c.cifp)} CIFP · ${num(c.eaip)} eAIP` : c.cifp > 0 ? num(c.cifp) : c.eaip > 0 ? num(c.eaip) : '';
     return [id ? tt(T.procCycle, {
       c: id
-    }) : d.cycle ? dateOf(d.cycle) : '', n].filter(Boolean).join(' · ');
+    }) : dateText(d.cycle), n].filter(Boolean).join(' · ');
   }
   return '';
 }
@@ -705,7 +703,7 @@ export function downloadTick(id, item, z) {
     d = item?.download;
   // une source SECONDAIRE (openAIP) ou sans rythme n'alerte jamais : sa date et son âge, en gris (SOG-0369)
   if ((item?.rank === 'secondary' || item?.rhythm === 'none') && d && (d.state === 'done' || d.state === 'late') && d.datedBy !== 'file')
-    return tickHtml('download', 'yes', [d.at ? dateOf(d.at) : '', ageText(d.ageDays)].filter(Boolean).join(' · ') || '—');
+    return tickHtml('download', 'yes', [dateText(d.at), ageText(d.ageDays)].filter(Boolean).join(' · ') || '—');
   // l'ENR 3.2 de Belgique : le lanceur dit les jeux déposés (en vigueur, publié à l'avance), la ligne les juge à la date du jour (SOG-0541)
   const be = id === BE_SOURCE ? beTick(item) : null;
   if (be) return tickHtml('download', be.sign, be.text);
@@ -713,7 +711,7 @@ export function downloadTick(id, item, z) {
     .muted);
   // un dépôt à la main n'a pas d'édition : « déposé le …, édition non connue », jamais « fait » ni « à jour » (SOG-0368)
   if (d?.datedBy === 'file') return tickHtml('download', 'todo', tt(T.depositedUnknown, {
-    d: dateOf(d.deposited || d.at)
+    d: dateWords(d.deposited || d.at)
   }), 'twDeposit');
   if (d?.state) {
     const cyc = d.cycle && S.airac && !M.isEadSource(id) ? tt(T
@@ -721,7 +719,7 @@ export function downloadTick(id, item, z) {
         c: M.cycleName(S.airac, d.cycle)
       }) : '';
     if (d.state === 'done') return tickHtml('download', 'yes', [d.at ? tt(T.on, {
-      d: dateOf(d.at)
+      d: dateWords(d.at)
     }) : '', d.edition ? tt(T.edition, {
       e: d.edition
     }) : cyc].filter(Boolean).join(' · ') || '—');
@@ -731,17 +729,17 @@ export function downloadTick(id, item, z) {
     if (d.state === 'n/a') return tickHtml('download', 'na', tt(T.dlNone));
     // l'édition déjà prise (la couche que le poste a lue : status `download.sources`) reste dite quand la suivante attend : les deux sont vraies (SOG-0318)
     const taken = d.state === 'waiting' ? z?.download?.list?.[id] : null,
-      then = taken?.present && taken.at ? ` · ${tt(T.dlTaken, { d: dateOf(taken.at) })}` : '';
+      then = taken?.present && taken.at ? ` · ${tt(T.dlTaken, { d: dateWords(taken.at) })}` : '';
     if (then) return tickHtml('download', 'todo', tt(M.EDITION_SOURCES.includes(id) ? T.dlTakenEdition : T
       .dlTakenNewer, { // « édition prise le 11/11/2026 · une plus récente attend dans Téléchargements » : une seule phrase (SOG-0370)
-        d: dateOf(taken.at)
+        d: dateWords(taken.at)
       }), 'twTake'); // un fichier est VU dans Téléchargements : « (à prendre) », pas « (à faire) »
     return tickHtml('download', d.state === 'failed' ? 'no' : 'todo', tt(d.state === 'waiting' ? T.dlWaiting : M.own(T.why, item.why) || T
       .dlMissing), d.state === 'waiting' ? 'twTake' : '');
   }
   const auto = z?.download?.list?.[id];
   if (auto) return auto.present ? tickHtml('download', 'yes', auto.at ? tt(T.on, {
-    d: dateOf(auto.at)
+    d: dateWords(auto.at)
   }) : '—') : tickHtml('download', 'todo', tt(T.dlNot));
   // « non lu » ne se dit que si l'état n'a PAS été lu (base/status absent ou en échec : S.status vide) ; un état lu qui ne dit rien de cette source (prise seule par le lanceur) : pas de case « téléchargé », jamais « non lu » à côté de « À jour » (SOG-0741)
   return S.status ? '' : tickHtml('download', 'na', tt(T.dlUnread));
@@ -767,7 +765,7 @@ const tickList = (id, item, z) => {
 function builtDetail(z, id) {
   const T = TX.cw;
   return [z?.builtAt ? tt(T.on, {
-    d: dateOf(z.builtAt)
+    d: dateWords(z.builtAt)
   }) : '', z?.builtCycle && S.airac && !(id && byEdition(id)) ? tt(T
     .cycleOf, { // « cycle » ne s'écrit que pour une source à cycle AIRAC (SOG-0370)
       c: M.cycleName(S.airac, z.builtCycle)
@@ -866,7 +864,7 @@ function inventoryHtml(id, item, cy, zone = '', names = [], deposit = false) {
       what = Array.isArray(f.what) ? f.what : f.gives;
     return `<li data-file="${esc(f.name)}"${seen === null ? '' : ` data-seen="${seen}"`}>${Array.isArray(what) ? `<b data-file-what>${esc(String(what[li()] ?? what[0] ?? ''))}</b>` : ''}
       ${whereHtml(f, srcLabel(id))}
-      ${coll ? '' : `<span class="d-fl" data-file-name>${esc(tt(T.name, { n: '\u0001' })).replace('\u0001', () => `<code>${esc(shown)}</code>`)}${seen === null || (deposit && !seen) ? '' : ` — <span class="d-fs" data-file-state="${recv ? 'received' : seen ? 'seen' : 'missing'}">${seen ? '✓' : '○'} ${esc(recv ? tt(TX.cwb.zip.recvLine, { name: got.name, b: M.fmtBytes(got.size, lang()), d: dateOf(got.at) }) : seen && byContent ? tt(T.seenName, { n: names[0] }) : tt(seen ? T.seen : T.missing))}</span>`}</span>`}</li>`;
+      ${coll ? '' : `<span class="d-fl" data-file-name>${esc(tt(T.name, { n: '\u0001' })).replace('\u0001', () => `<code>${esc(shown)}</code>`)}${seen === null || (deposit && !seen) ? '' : ` — <span class="d-fs" data-file-state="${recv ? 'received' : seen ? 'seen' : 'missing'}">${seen ? '✓' : '○'} ${esc(recv ? tt(TX.cwb.zip.recvLine, { name: got.name, b: M.fmtBytes(got.size, lang()), d: dateWords(got.at) }) : seen && byContent ? tt(T.seenName, { n: names[0] }) : tt(seen ? T.seen : T.missing))}</span>`}</span>`}</li>`;
   }).join('')}</ul></div>`;
 }
 /** Le régime d'une source : celui de la liste du cycle, à défaut celui que le catalogue dit (un fichier pris à la main, lu sur ce poste, pris par le lanceur) ; '' sans. */
@@ -971,7 +969,7 @@ const refusedLine = item => {
   if (!r || !Object.hasOwn(TX.up.readRefusal.cause, r.code)) return '';
   const T = TX.up,
     text = tt(r.edition ? T.lastRefusedEd : T.lastRefusedAt, {
-      d: dateOf(r.edition || r.at),
+      d: dateWords(r.edition || r.at),
       cause: tt(T.readRefusal.cause[r.code]),
       next: tt(T.readRefusal.next[M.REFUSAL_NEXT[r.code]])
     });
@@ -1000,7 +998,7 @@ const localSource = (cy, id) => cy.data?.local?.find(x => x.id === id) || null;
 /** Une source calculée sur ce poste (MORA, X-Plane…) : un FAIT du pays (« MORA : calculée le 5 oct. »), jamais une ligne à faire ni une coche « téléchargé ». La date : celle de son fichier dans la fiche du pays, à défaut celle de `local`, à défaut la construction du pays. */
 function computedHtml(name, item, z, loc) {
   const at = item?.download?.at || loc?.at || z?.builtAt || '';
-  return `<p class="f-muted" data-computed-fact>${esc(at ? tt(TX.zx.computed, { s: name, d: dateOf(at) }) : tt(TX.zx.computedHere, { s: name }))}</p>`;
+  return `<p class="f-muted" data-computed-fact>${esc(at ? tt(TX.zx.computed, { s: name, d: dateWords(at) }) : tt(TX.zx.computedHere, { s: name }))}</p>`;
 }
 /** « Pourquoi à la main » : seulement ce que le catalogue en dit (`steps.why`, une phrase par langue) ; '' sans — jamais un texte inventé. */
 function handWhyHtml(id) {
@@ -1066,9 +1064,9 @@ function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = [], a
         s: srcName(step.sid, cy),
         w
       }) : step.k === 'kept' ? tt(TX.now.kept, {
-        b: dateOf(step.date)
+        b: dateWords(step.date)
       }) : tt(TX.now.editionUnknown, {
-        d: dateOf(step.date)
+        d: dateWords(step.date)
       });
     return `<p class="d-now" data-sheet-now data-now="${step.k}"><b>${esc(text)}</b></p>`;
   }
@@ -1234,14 +1232,14 @@ function offSourceHtml(sid, cy) {
   const name = srcName(sid, cy),
     at = cy.zv?.sources?.[sid]?.download?.at || cy.data?.items?.[sid]?.download?.at || '',
     age = sid === 'nat' ? natAge() || tt(TX.cw.offUnread) : at ? tt(TX.cw.on, {
-      d: dateOf(at)
+      d: dateWords(at)
     }) : tt(TX.cw.offUnread);
   return `<section class="d-src" data-sheet-source="${esc(sid)}" data-off-source><div class="d-srch"><h4>${esc(name)}</h4>${pageLineHtml(sid)}</div><p class="f-muted" data-off-age>${esc(age)}</p></section>`;
 }
 /** « copie publiée du … » d'une zone hors pays : la date de ce que le dépôt des données porte (la publication), '' sans. */
 function offCopyHtml(id) {
   const b = M.baseOf(S.d?.pub?.base, [id]);
-  return b.published && b.at ? `<p class="f-muted" data-off-copy>${esc(tt(TX.cw.offPublished, { d: dateOf(b.at) }))}</p>` : '';
+  return b.published && b.at ? `<p class="f-muted" data-off-copy>${esc(tt(TX.cw.offPublished, { d: dateWords(b.at) }))}</p>` : '';
 }
 /** Les sources d'un pays pour sa fiche : leurs identifiants, chacune avec sa ligne de la liste du cycle (si lue) et son indisponibilité, et celles qui sont disponibles chez leur éditeur (les autres sont dites à part). */
 function viewOf(id, cy, off) {
@@ -1448,7 +1446,7 @@ function olderHtml(id) {
   const cycle = staleCycleOf(S.cw.older.get(id)?.stale);
   return cycle ? `<p class="f-warn" data-sheet-older data-older="${esc(cycle)}">${esc(staleText([{
     name: nameOf(id),
-    date: dayText(cycle, lang())
+    date: dateWords(cycle)
   }], tt))}</p>` : '';
 }
 /** Une zone hors pays qui lit les routes NAT : la validité se lit à l'ouverture de sa fiche (rien demandé au réseau : aerodb.natState), puis la fiche se redessine (SOG-0370). */

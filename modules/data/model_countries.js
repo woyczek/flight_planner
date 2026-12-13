@@ -1,6 +1,10 @@
 // V3 data — le calcul pur de la carte du monde, des paquets de pays et de la fiche d'un pays (SOG-0262, lot A) : le dessin des contours en SVG (projection, cadre de la couverture, chemins), le bilan d'un paquet, la lecture fermée de base/cycle (la liste du cycle, SOG-0259) et
 // ce que la fiche en tire (les sources d'un pays, les fichiers attendus et ceux vus dans Téléchargements). Pur : ni page, ni lanceur, ni stockage ; tout ce que le lanceur ou le catalogue répond est une entrée non fiable (textes bornés, listes fermées, nombres entiers).
 import {
+  dayIso
+} from './zone_stale.js'; // LE lecteur d'une date de Données (SOG-0927 n° 8) : « AAAA-MM-JJ » ou null, jamais ''
+
+import {
   STATE_TONE,
   drawnState,
   zoneStateOf
@@ -8,14 +12,11 @@ import {
 
 const ZONE = /^[a-z0-9_-]{2,12}$/;
 const SRC = /^[a-z0-9_]{2,24}$/;
-const DAY = /^\d{4}-\d{2}-\d{2}/;
 const WORLD = Object.freeze([-180, -58, 180, 80]);
 /** Un texte court sans caractère de commande ; '' sinon. */
 const text = (v, n = 120) => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim().slice(0, n) : '';
 /** Un entier fini ≥ 0 borné à un milliard, sinon 0. */
 const int = v => Number.isFinite(v) ? Math.max(0, Math.min(Math.trunc(v), 1e9)) : 0;
-/** Une date « AAAA-MM-JJ », sinon ''. */
-const day = v => typeof v === 'string' && DAY.test(v) ? v.slice(0, 10) : '';
 /** Un instant ISO UTC, sinon null. */
 const stamp = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? v.slice(0, 30) : null;
 
@@ -238,10 +239,10 @@ export function routeSectionsOf(v) {
 export function setEntryOf(e) {
   if (e === null || typeof e !== 'object') return null;
   const x = {
-      effective: day(e.effective),
-      deposited: day(e.deposited),
-      cycle: day(e.cycle),
-      expires: day(e.expires),
+      effective: dayIso(e.effective),
+      deposited: dayIso(e.deposited),
+      cycle: dayIso(e.cycle),
+      expires: dayIso(e.expires),
       state: SET_STATES.includes(e.state) ? e.state : '',
       name: text(e.name, 80)
     },
@@ -274,11 +275,11 @@ function itemOf(it) {
     zones: Array.isArray(it.zones) ? it.zones.filter(z => typeof z === 'string' && ZONE.test(z)).slice(0, 200) : null,
     download: {
       state: DL_STATES.includes(dl?.state) ? dl.state : '',
-      cycle: day(dl?.cycle),
+      cycle: dayIso(dl?.cycle),
       at: stamp(dl?.at),
       edition: text(dl?.edition, 40),
       datedBy: dl?.datedBy === 'file' ? 'file' : '', // un dépôt à la main n'a pas d'édition : sa date est celle du fichier (SOG-0368)
-      deposited: day(dl?.deposited),
+      deposited: dayIso(dl?.deposited),
       ageDays: Number.isInteger(dl?.ageDays) && dl.ageDays >= 0 && dl.ageDays < 1e5 ? dl.ageDays :
         null // l'âge du fichier le plus récent d'une source sans rythme (SOG-0369) : dit en gris, jamais une alerte
     },
@@ -366,7 +367,7 @@ export function laterOf(n, ids) {
         files: texts(it.files, 12, 160)
       });
   return {
-    cycle: day(n.cycle),
+    cycle: dayIso(n.cycle),
     id: text(ids?.next, 8),
     items
   };
@@ -415,7 +416,7 @@ export function datasetsOf(
         state: it.state,
         why: it.state === 'todo' && DS_WHYS.includes(it.why) ? it.why : '',
         at: stamp(it.at),
-        cycle: day(it.cycle),
+        cycle: dayIso(it.cycle),
         run: text(it.run, 40),
         validUntil: stamp(it.validUntil),
         counts: {
@@ -449,9 +450,9 @@ export function cycleRead(final) {
     zoneCount: it.build.zones
   })));
   return {
-    inForce: text(r.cycle?.ids?.inForce, 8) || day(r.cycle?.inForce),
-    inForceDate: day(r.cycle?.inForce),
-    next: text(r.cycle?.ids?.next, 8) || day(r.cycle?.next),
+    inForce: text(r.cycle?.ids?.inForce, 8) || dayIso(r.cycle?.inForce),
+    inForceDate: dayIso(r.cycle?.inForce),
+    next: text(r.cycle?.ids?.next, 8) || dayIso(r.cycle?.next),
     items,
     order, // les identifiants des sources dans l'ordre reçu (la liste « ce qui reste à faire » les trie)
     unavailable: srcIds(r.unavailable), // les sources que leur éditeur n'offre plus (K183) : dites à part

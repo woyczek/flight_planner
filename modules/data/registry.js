@@ -1,11 +1,13 @@
 // V3 data — « Registre français des aéronefs » (SOG-0315, point 4) : le dépôt du fichier d'immatriculations de la DGAC (export.csv), un pli sous « Vu par le poste, pas encore lu » (later.js). Le lanceur le reconnaît à son en-tête (POST base/upload → source
 // registry_fr), ne garde que cinq colonnes sur ce poste (jamais un propriétaire, jamais le fichier d'origine) et le dit dans base/cycle.local ; l'écran des aéronefs y renvoie par « #data?registry=1 » (le pli s'ouvre et vient dans la vue). Tout ce que dit le lanceur est une
 // entrée non fiable : les nombres sont bornés, le texte du lanceur n'est jamais montré (les refus se disent avec les mots de l'écran).
+import * as M from './model.js';
 import {
   TX
 } from './texts.js';
 import {
   busyNow,
+  dateWords,
   esc,
   lang,
   S,
@@ -15,7 +17,6 @@ import {
   renderBuild
 } from './panels.js';
 import {
-  dateOf,
   forgetReads
 } from './countries.js';
 import {
@@ -50,7 +51,7 @@ const word = (key, vars) => tt(TX.regs[key], vars);
 export function registryPill() {
   const dep = deposited();
   if (dep) return word('pillOn', {
-    d: dateOf(dep.at) || '?'
+    d: dateWords(dep.at)
   });
   return S.cw?.todo?.state === 'ready' ? word('pillOff') : '';
 }
@@ -66,7 +67,7 @@ export function registryBody() {
     gesture = up ? `<p data-reg-uploading><progress max="100" value="${pct}" aria-label="${esc(tt(TX.up.running, { name: up.name, p: pct }))}"></progress> <span data-reg-up-text>${esc(tt(TX.up.running, { name: up.name, p: pct }))}</span> <button type="button" data-act="reg-cancel">${esc(tt(TX.up.cancel))}</button></p>` :
     `<p><button type="button" class="f-btn primary" data-act="reg-choose"${why ? ' disabled' : ''}>${esc(tt(TX.up.choose))}</button>${why ? ` <span class="f-muted" data-reg-why="${why}">${greyReasonHtml(why)}</span>` : ''}</p>`;
   return `<p class="f-muted">${esc(word('hint'))}</p>
-    <p data-reg-state>${esc(dep ? word('stateOn', { d: dateOf(dep.at) || '?' }) : word('stateOff'))}</p>
+    <p data-reg-state>${esc(dep ? word('stateOn', { d: dateWords(dep.at) }) : word('stateOff'))}</p>
     <p>${esc(word('get'))} <a href="${DGAC_URL}" target="_blank" rel="noopener noreferrer">${esc(word('site'))}</a></p>
     ${gesture}${reg.msg ? `<p data-reg-msg data-level="${esc(reg.msg.level)}"${reg.msg.level === 'err' ? ' role="alert"' : ''}>${esc(reg.msg.text)}</p>` : ''}`;
 }
@@ -135,13 +136,13 @@ export async function startRegistryUpload(file) {
     reason = String(r?.reason || body.reason || '');
   if (r?.ok && body.ok !== false && body.source === 'registry_fr') {
     const rows = Number.isInteger(body.rows) && body.rows >= 0 && body.rows <= 5e6 ? body.rows : 0,
-      at = /^\d{4}-\d{2}-\d{2}/.test(String(body.date ?? '')) ? String(body.date).slice(0, 10) : new Date().toISOString().slice(0, 10);
+      at = M.dayIso(body.date) ?? M.isoOf(Date.now());
     S.cw.lc.reg.done = {
       at
     };
     say('ok', word('done', {
       n: new Intl.NumberFormat(lang()).format(rows),
-      d: dateOf(at)
+      d: dateWords(at)
     }));
   } else if (r?.ok && body.ok !== false) {
     say('err', word('refused')); // le lanceur a rangé le fichier sous une autre source : ce n'est pas le registre

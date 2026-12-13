@@ -19,6 +19,7 @@ import {
   busyNow,
   catSource,
   count,
+  dateText,
   esc,
   lang,
   li,
@@ -30,9 +31,6 @@ import {
   gateOf,
   greyOnce
 } from './panels.js';
-import {
-  dateOf
-} from './countries.js';
 import {
   regInit,
   registryBody,
@@ -128,10 +126,10 @@ const CHANGE = Object.freeze([{
 }]);
 /** La source calculée ou lue sur ce poste que base/cycle dit à part (`local`, K185 : MORA, X-Plane…) : { id, label[4], at, personal, zoneCount } ; null sans. C'est LA source de ces lignes (model_countries.js ramène à la même forme un lanceur qui les laisse encore dans `items`). */
 const localOf = (id, data) => data?.local?.find(x => x.id === id) || null;
-/** La date de la dernière prise d'une source (celle de la liste du cycle : le jour du fichier, à défaut le jour de son cycle) ; '' sans. */
+/** La date de la dernière prise d'une source (celle de la liste du cycle : le jour du fichier, à défaut le jour de son cycle) ; null sans. */
 function lastOf(cyc, data) {
   const d = cyc ? data?.items?.[cyc]?.download : null;
-  return d?.at ? dateOf(d.at) : d?.cycle ? M.dateText(d.cycle, lang()) : '';
+  return dateText(d?.at) ?? dateText(d?.cycle);
 }
 /** La phrase de la validité des routes NAT, en information seulement : en lecture, « valides jusqu'à 19:00Z », « périmées », « aucune route prise », « validité inconnue », puis OÙ elles se lisent (l'étape Route d'un vol transatlantique : la donnée est du jour, cet écran est au rythme du cycle). Rien n'est repris d'ici (SOG-0352). */
 export function natText() {
@@ -195,7 +193,7 @@ export function natAge() {
 function changeLine(c, data, grey) {
   const name = tt(TX.lc.changeName[c.id]),
     loc = c.act === 'nat' ? null : localOf(c.id, data), // calculée sur ce poste : « calculée le … » et pour combien de pays
-    last = c.act === 'nat' ? natText() : loc ? (loc.at ? dateOf(loc.at) : '') : lastOf(c.cyc, data),
+    last = c.act === 'nat' ? natText() : loc ? dateText(loc.at) : lastOf(c.cyc, data),
     shown = c.act === 'nat' ? last : last ? tt(loc ? TX.d3.changeComputed : TX.lc.changeLast, {
       d: last
     }) : tt(TX.lc.changeNoDate),
@@ -206,7 +204,7 @@ function changeLine(c, data, grey) {
 }
 /** Une source calculée sur ce poste que la page n'a pas dans ses six lignes (`local` en dit plus que CHANGE) : son nom dit par le lanceur (dans la langue), sa date, le nombre de pays ; aucun geste. */
 function extraLine(l) {
-  const at = l.at ? dateOf(l.at) : '';
+  const at = dateText(l.at);
   return `<li class="d-chg" data-change="${esc(l.id)}" data-change-extra><p><b>${esc(l.label[li()])}</b> <span class="f-muted" data-change-last>${esc(at ? tt(TX.d3.changeComputed, { d: at }) : tt(TX.lc.changeNoDate))}</span>${l.zoneCount > 0 ? ` <span class="f-muted" data-change-zones>${esc(tt(TX.d3.changeZones, { z: count('country', l.zoneCount) }))}</span>` : ''}</p></li>`;
 }
 /** « Quand ça change » : les six lignes (et celles des autres sources calculées sur ce poste que le lanceur dit) ; toujours dessiné avec le catalogue (les routes NAT se lisent sans le lanceur de la liste du cycle). */

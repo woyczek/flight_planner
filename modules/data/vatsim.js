@@ -10,8 +10,8 @@ import {
   TX
 } from './texts.js';
 import {
+  dateWords,
   esc,
-  lang,
   ROUTE,
   S,
   serial,
@@ -85,7 +85,7 @@ export function vatsimLineHtml(ask = true) {
   const v = V();
   if (ask && !v.asked) queueMicrotask(() => readVatsimNotice());
   const n = v.notice,
-    date = n ? M.dateText(n.readAt, lang()) : '',
+    date = n ? dateWords(n.readAt) : '',
     c = n ? n.commit.slice(0, 7) : '';
   let text = '',
     tone = 'f-muted';
@@ -93,7 +93,7 @@ export function vatsimLineHtml(ask = true) {
   else if (v.fail && n) text = tt(TX.vatsim.keptFail, {
     d: date,
     c,
-    f: M.dateText(v.failAt, lang()),
+    f: dateWords(v.failAt),
     m: tt(TX.vatsim.why[v.fail])
   });
   else if (v.fail) {

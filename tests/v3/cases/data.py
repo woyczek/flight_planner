@@ -211,7 +211,7 @@ def l1(c):
     c.eq([g['proc']['rows'], g['proc']['more'], g['proc']['attention']], [['eaip'], ['ead:candidate', 'dfs:abandoned'], False], 'candidates and set-aside sources are rows of the fold only and never need attention', what='proc group')
     c.eq([g['base']['attention'], g['aircraft']['attention'], g['weather']['used']], [True, True, 0], 'a group needs attention when a used row is not up to date', what='attention')
     c.eq([x['attention'] for x in r['groupsOk'] if x['id'] in ('proc', 'weather')], [False, False], 'nothing to see: folded', what='groups up to date')
-    c.eq(r['dates'], ['01/10/2026', '01.10.2026', '', '2026-10-28', 16], 'dates written like the rest of the app', what='dates')
+    c.eq(r['dates'], ['01/10/2026', '01.10.2026', None, '2026-10-28', 16], 'dates written like the rest of the app; one that does not read is null, never an empty text (SOG-0927 n° 8)', what='dates')
     c.eq(r['personal'], _aero_personal(), 'the personal-licence table of model.js (id, kind, zones fed) is what shared/aero_zones.js says (personal:, COMMON, EXTRA): the two cannot drift', what='PERSONAL against aero_zones.js')
     c.check_errors()
 
@@ -12829,7 +12829,7 @@ def l190(c):
     rd = lambda f: open(os.path.join(root, f), encoding='utf-8').read()
     kept, status, state, meta = rd('status_kept.js'), rd('status.js'), rd('state.js'), rd('meta.js')
     c.eq(re.findall(r"from\s+'([^']+)'", kept), ['./model_status.js'], 'status_kept.js imports model_status.js alone (the pure calculation): a screen that is not Données imports it without loading modules/data', what='imports')
-    c.eq(re.findall(r"from\s+'([^']+)'", rd('model_status.js')), [], 'model_status.js imports nothing', what='model_status imports')
+    c.eq(re.findall(r"from\s+'([^']+)'", rd('model_status.js')), ['./zone_stale.js'], 'model_status.js imports the pure file of the date alone (zone_stale.js: the one reader of a day, SOG-0927 n° 8, already loaded by Carburant and listed in its meta.files): a screen that is not Données still loads nothing of modules/data but pure files', what='model_status imports')
     c.ok(re.search(r"import\s*\{\s*keptStatus\s*\}\s*from\s*'\./status_kept\.js'", status) is not None, '', 'status.js reads the kept state through keptStatus')
     c.ok('lastStatusOf' not in status and 'STATUS_LAST_FRESH_MS' not in status, '', 'status.js holds no second copy of the rule (neither lastStatusOf nor the freshness delay)')
     c.ok(re.search(r"export\s*\{\s*STATUS_LAST,\s*STATUS_LAST_FRESH_MS\s*\}\s*from\s*'\./status_kept\.js'", state) is not None, '', 'state.js re-exports the two constants of status_kept.js (one place for the path and the delay)')
@@ -12840,9 +12840,10 @@ def l190(c):
         return
     script = r"""
 const fs = require('fs');
-const ms = fs.readFileSync('modules/data/model_status.js', 'utf8');
+const zs = fs.readFileSync('modules/data/zone_stale.js', 'utf8');
+const ms = fs.readFileSync('modules/data/model_status.js', 'utf8').replace(/import\s*\{[^}]*\}\s*from\s*'\.\/zone_stale\.js';[^\n]*/, '');
 const sk = fs.readFileSync('modules/data/status_kept.js', 'utf8').replace(/import\s*\{[^}]*\}\s*from\s*'\.\/model_status\.js';/, '');
-const A = new Function((ms + '\n' + sk).replace(/^export /gm, '') + '\nreturn { keptStatus, keptZoneState, STATUS_LAST, STATUS_LAST_FRESH_MS };')();
+const A = new Function((zs + '\n' + ms + '\n' + sk).replace(/^export /gm, '') + '\nreturn { keptStatus, keptZoneState, STATUS_LAST, STATUS_LAST_FRESH_MS };')();
 const now = 1e12, ok = { state: 'up-to-date', reasons: [], notices: [] }, stale = { state: 'stale', reasons: [{ code: 'inputs-changed' }], notices: [] };
 const file = (at, current) => ({ at, current: current === undefined ? '2026-11-26' : current, parserVersion: 3, zones: { it: ok, fr: stale, '__proto__': { state: 'failed' } } });
 const read = (k, ids) => k ? [k.shown, ...ids.map(i => A.keptZoneState(k, i))] : null;
@@ -12952,7 +12953,7 @@ console.log(JSON.stringify(out));
     c.eq(got['none'], ['', '', ''], 'no item with a name and a date: no sentence', what='none')
     c.eq([got['en'], got['de'], got['es']], ['Airways and points out of date: Morocco (cycle of 01/10/2026); no more recent source.', 'Luftstraßen und Punkte veraltet: Marokko (Zyklus vom 01/10/2026); keine neuere Quelle.', 'Aerovías y puntos desactualizados: Marruecos (ciclo del 01/10/2026); ninguna fuente más reciente.'], 'the three other languages', what='languages')
     c.eq(got['langs'], [4, 4], 'four languages for the sentence and for the item', what='four languages')
-    c.eq(got['days'], ['01/10/2026', '01/10/2026', '01.10.2026', '01/10/2026', '01/10/2026', '29/10/2026', '', '', '', ''], 'the date of the cycle is written HERE, for both screens: day before month in English too (01/10/2026 is the 1st of October, never the 10th of January), « . » in German; anything but a real YYYY-MM-DD says nothing', what='days')
+    c.eq(got['days'], ['01/10/2026', '01/10/2026', '01.10.2026', '01/10/2026', '01/10/2026', '29/10/2026', None, None, None, None], 'the date of the cycle is written HERE, for both screens: day before month in English too (01/10/2026 is the 1st of October, never the 10th of January), « . » in German; anything but a real YYYY-MM-DD says nothing: null, never an empty text (SOG-0927 n° 8)', what='days')
 
 
 _WAITING = "[...document.querySelectorAll('#fNotes .f-note')].filter(n => n.textContent.includes('En attente'))"
@@ -13251,7 +13252,7 @@ def l199(c):
     c.eq([r['reserve']['wild']['pieces'], r['reserve']['wild']['bytes'], len(r['reserve']['wild']['routes'])], [0, 0, 200], 'a number out of its bound is 0, a list of routes is cut at 200', what='wild')
     c.eq(r['staged']['wrong'], [None] * 6, 'an answer that is not a piece in reserve (no flag, refused, no valid source) is not read as one', what='staged wrong')
     c.eq(r['staged']['good'], {'source': 'fintraffic', 'zone': 'fi', 'route': 'L12', 'date': '2026-11-12', 'known': True, 'pieces': 3, 'routes': ['L1', 'L2'], 'size': 1234}, 'a piece in reserve: the route, the day, the count, the names of the routes', what='staged good')
-    c.eq([r['staged']['badzone']['zone'], r['staged']['badzone']['date']], ['', ''], 'a zone that is no identifier and a date that is no day are read as nothing', what='staged bad')
+    c.eq([r['staged']['badzone']['zone'], r['staged']['badzone']['date']], ['', None], 'a zone that is no identifier is read as nothing, a date that is no day as null (never an empty text, SOG-0927 n° 8)', what='staged bad')
     c.eq(r['gate'], ['', 'tooBig', 'tooMany', '', 'full', '', '', 'tooBig'], 'the bounds of a piece (32 MB, 120 pieces, 512 MB for the source) are applied before the sending; a size that is no number is refused', what='gate')
     e = r['ends']
     c.eq([e['ok']['kind'], e['ok']['routes'], e['ok']['pieces'], e['ok']['discarded'], e['ok']['missing']], ['ok', 4, 3, 2, ['L7', 'L8']], 'the end of an assembly: the count of the routes and of the pieces, those set aside, the routes the workstation had', what='ok')
@@ -18891,3 +18892,51 @@ def l1301(c):
     c.tap('[data-group-id=sud] [data-act=grp-toggle]')
     c.until("!!document.querySelector('[data-group-id=sud] [data-group-body]')", timeout=8000, what='the central region opens')
     c.eq(c.js("() => [...document.querySelectorAll('[data-group-id=sud] .d-gr')].map(r => r.dataset.zone)"), ['de'], 'a published State with no reader keeps its line (one line per State of the base), « zz » is not drawn', what='sud')
+
+
+_L1303_JS = r"""async () => {
+  const M = await import('/modules/data/model.js'), Z = await import('/modules/data/zone_stale.js'), St = await import('/modules/data/state.js'), T = await import('/modules/data/texts.js');
+  const has = f => typeof f === 'function', out = {};
+  const bad = [null, undefined, '', 'x', '2026-13-45', '2026-02-30', '2026-00-10', '2026-04-31', {}];
+  out.bad = bad.map(v => [has(M.dayIso) ? M.dayIso(v) : 'missing', M.dateText(v, 'fr'), Z.dayText(v, 'fr')]);
+  out.good = ['2026-10-01', '2026-10-01T05:00:00Z', '2028-02-29', '2026-02-29'].map(v => [has(M.dayIso) ? M.dayIso(v) : 'missing', M.dateText(v, 'fr'), M.dateText(v, 'de'), Z.dayText(v, 'fr')]);
+  out.add = [M.addDays('2026-02-30', 1), M.addDays('2026-10-31', 1)];
+  const e = M.setEntryOf({ effective: '2026-10-01T05:00', deposited: '2026-10-02', cycle: '2026-02-30', expires: 'x', state: 'current', name: 'n' });
+  out.entry = e ? [e.effective, e.deposited, e.cycle, e.expires] : null;
+  out.entryBad = M.setEntryOf({ effective: '2026-02-30', deposited: '2026-10-02' });
+  out.noDate = T.TX.noDate;
+  out.screen = {};
+  for (const l of ['fr', 'en', 'de', 'es']) {
+    St.setState({ ctx: { lang: () => l, t: row => row[['fr', 'en', 'de', 'es'].indexOf(l)] } });
+    out.screen[l] = has(St.dateWords) ? [St.dateWords('2026-10-01'), St.dateWords(null), St.dateWords('2026-13-45'), St.dateText('x'), St.runText('2026-11-10T06:00'), St.runText(''), St.runText('junk')] : 'missing';
+  }
+  St.setState(null);
+  return out;
+}"""
+
+
+@case('L1303', 'Données: ONE reader and ONE writer of a date — a date that does not read is null everywhere (never an empty text, never a day rolled over to the next month), the screen says « ? » in one place, and no screen file writes its own', 'L', tags=('data',), phone=False,
+      rule='SOG-0927 n° 8 (the ergonomist, 12 Dec 2026: an invalid date reads null, never an empty string; a single screen writer turns null into words, the « ? » that the registry, the changes and the map already wrote). Red before: M.dateText gave « 02/03/2026 » for 2026-02-30 and an empty text for « x », zone_stale.dayText an empty text, ead.js / collect.js / package.js / route.js echoed the raw text, belgium.js / corrections.js / countries.js an empty text; six model files read a day six ways')
+def l1303(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    r = c.js(_L1303_JS)
+    c.eq(r['bad'], [[None, None, None]] * 9, 'a missing, empty, foreign or impossible date (2026-13-45, 2026-02-30, 2026-04-31) reads null for the reader of the model, the writer of the model and the writer of Carburant: never an empty text, never a rolled day', what='invalid')
+    c.eq(r['good'], [['2026-10-01', '01/10/2026', '01.10.2026', '01/10/2026'], ['2026-10-01', '01/10/2026', '01.10.2026', None], ['2028-02-29', '29/02/2028', '29.02.2028', '29/02/2028'], [None, None, None, None]],
+         'a real day is read and written in the language (a time after it is ignored by the reader; the writer of Carburant wants the day alone); 29 Feb 2026 does not exist', what='valid')
+    c.eq(r['add'], [None, '2026-11-01'], 'a day moved by n days: null for a day that does not exist (it used to roll to 3 March), a real day otherwise', what='addDays')
+    c.eq([r['entry'], r['entryBad']], [['2026-10-01', '2026-10-02', None, None], None], 'the file read as an untrusted entry keeps the day of a date (a time after it dropped), null for an impossible or foreign one, and an entry without a real day of effect or deposit is not an entry (the six readers of the model files are the one dayIso)', what='setEntryOf')
+    c.eq(len(r['noDate']), 4, 'the words of a missing date are written in four languages', what='noDate')
+    c.eq(r['screen'], {'fr': ['01/10/2026', '?', '?', None, '10/11/2026 06:00Z', '', 'junk'], 'en': ['01/10/2026', '?', '?', None, '10/11/2026 06:00Z', '', 'junk'],
+                       'de': ['01.10.2026', '?', '?', None, '10.11.2026 06:00Z', '', 'junk'], 'es': ['01/10/2026', '?', '?', None, '10/11/2026 06:00Z', '', 'junk']},
+         'the screen writer: the date in the language, « ? » for a date that is missing or does not read (never the raw text), null for the caller that omits it; the run of the weather and of the world by the same writer', what='screen')
+    # no screen file of the module writes a date its own way: the readers and writers are those of state.js (dateText, dateWords, runText), model_screen.js and zone_stale.js
+    own = {('model_screen.js', 'dayOf'), ('zone_stale.js', 'dayText'), ('zone_stale.js', 'dayIso'), ('state.js', 'runText')}
+    found = []
+    for f in sorted((ROOT / 'modules' / 'data').glob('*.js')):
+        src = f.read_text(encoding='utf-8')
+        for m in re.finditer(r'^(?:export )?(?:const|function) (dayText|dateOf|dayOf|day|runText)\b', src, re.M):
+            if (f.name, m.group(1)) not in own:
+                found.append((f.name, m.group(1)))
+        if f.name not in ('state.js', 'model_screen.js') and re.search(r'\bM\.dateText\(', src):
+            found.append((f.name, 'M.dateText'))
+    c.eq(found, [], 'no file of the module defines a reader or a writer of a date of its own (dayText, dateOf, dayOf, day, runText) or calls M.dateText without the language: one reader (dayIso), one formatter (dateText), one screen writer (dateWords)', what='own readers')

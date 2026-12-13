@@ -10,6 +10,7 @@
 
 import * as R from './model_readers.js';
 import {
+  dateWords,
   esc,
   li,
   S,
@@ -19,7 +20,6 @@ import {
   TX
 } from './texts.js';
 import {
-  dateOf,
   nameOf
 } from './countries.js';
 import {
@@ -226,7 +226,7 @@ export function tableHtml(id) {
         const po = poste ? cell(x) : null;
         if (described.includes(x) && Object.hasOwn(e.types, x)) {
           return `<tr data-rd-type="${x}" data-rd-state="${e.types[x]}"><td>${esc(typeName(x))}${sortsLines(e.sorts?.[x])}${x === 'route' && e.gap ? `<br><span class="f-muted">${esc(tt(TX.rd.sheet.gap, {
-        d: dateOf(e.gap)
+        d: dateWords(e.gap)
       }))}</span>` : ''}</td><td class="d-rdst">${esc(tt(TX.rd.sheet.state[e.types[x]]))}</td>${poste ? po ?? `<td class="d-rdst d-rdpo f-muted" data-po-type="${x}" data-po-unmeasured>${esc(tt(TX.sc.word.unmeasured))}</td>` : ''}</tr>`; // le fichier porte le type et ce poste ne le mesure pas : « non mesuré » dans SA case (SOG-0836)
         }
         // SOG-0836 (l'ergonome) : un type que l'entrée de cet État ne porte pas (le fichier le décrit ailleurs ou pas du tout) n'a sa ligne que si « Ce poste » y a un fait MESURÉ : la case « Lecteur » est alors un tiret gris (comme « — (sans objet) ») ; sans fait mesuré, pas de ligne

@@ -11,6 +11,7 @@ import {
 } from './texts.js';
 import {
   busyNow,
+  dateWords,
   esc,
   lang,
   S,
@@ -48,7 +49,6 @@ const P = () => S.pkg ||= {
 export const isPackage = id => M.isPackageSource(id);
 export const tookOf = id => S.pkg?.got.get(id) || null;
 const int = v => Number.isInteger(v) && v >= 0 && v < 2 ** 40 ? v : null;
-const dayText = iso => M.dateText(String(iso).slice(0, 10), lang()) || String(iso);
 /** « 412 Mo », « 40 Go », « 1,3 Go » : jamais « 412,0 Mo » (R6 de l'ergonome). */
 const bytes = n => M.fmtBytes(n, lang()).replace(/[.,]0(?!\d)/, '');
 /** L'hôte que la fiche nomme : celui que `find` a rendu, à défaut celui de l'index généré, à défaut l'éditeur ; jamais un nom écrit ici. */
@@ -57,8 +57,8 @@ const hostOf = id => {
     s = sourcesIndex().find(x => x.id === id);
   return (HOST.test(r?.host || '') ? r.host : s?.host) || s?.publisher || '';
 };
-/** La date du jeu installé d'après la ligne du cycle de la source (`set.inForce.deposited`) ; '' sans. */
-const depOf = item => String(item?.set?.inForce?.deposited || '').slice(0, 10);
+/** La date du jeu installé d'après la ligne du cycle de la source (`set.inForce.deposited`) ; null sans. */
+const depOf = item => M.dayIso(item?.set?.inForce?.deposited);
 /** Le détail lisible d'un résultat de `find` : { edition, size, max, free, installed, over, space, next } bornés ; null si la forme n'est pas celle qu'on attend (jamais deviné). */
 function foundOf(r) {
   const c = r && typeof r === 'object' ? r.current : null;
@@ -103,7 +103,7 @@ function refusalLine(id, ref, action = 'take') {
 }
 /** Les lignes d'un `find` lu : l'édition en vigueur et ce qu'on peut en faire, la place libre, l'édition suivante ; `take` : le bouton « Prendre ce paquet » est-il offert ? */
 function foundLines(id, f, item) {
-  const d = dayText(f.edition),
+  const d = dateWords(f.edition),
     h = hostOf(id),
     lines = [];
   let take = false;
@@ -111,7 +111,7 @@ function foundLines(id, f, item) {
     const dep = depOf(item);
     lines.push(tt(dep ? TX.pkg.installedOn : TX.pkg.installed, {
       d,
-      dep: dep ? dayText(dep) : ''
+      dep: dep ? dateWords(dep) : ''
     }));
   } else if (f.size === null) lines.push(tt(TX.pkg.noSize, {
     d
@@ -138,7 +138,7 @@ function foundLines(id, f, item) {
     free: bytes(f.free)
   }));
   if (f.next) lines.push(tt(TX.pkg.next, {
-    d: dayText(f.next)
+    d: dateWords(f.next)
   }));
   return {
     lines,

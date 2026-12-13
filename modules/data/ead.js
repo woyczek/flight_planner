@@ -18,6 +18,7 @@ import {
   catSource,
   certifiedFor,
   count,
+  dateWords,
   esc,
   lang,
   li,
@@ -57,7 +58,6 @@ const E = () => S.ead ||= {
 /** Cette source est-elle prise par le geste EAD ? (la voie d'entrée `ead` seule de l'index généré : jamais un nom d'État écrit ici) */
 export const isEad = id => M.isEadSource(id);
 const int = v => Number.isInteger(v) && v >= 0 && v < 1e6 ? v : null;
-const dayText = iso => M.dateText(String(iso).slice(0, 10), lang()) || String(iso);
 /** Le jeu installé d'après la ligne du cycle de la source (`set.inForce` : le jour des pages prises, le dernier amendement) ; null sans. */
 const installedOf = item => {
   const s = item?.set?.inForce;
@@ -104,7 +104,7 @@ export function eadHtml(id, zone, item) {
     idle = !busyNow() && !!S.ctx.launcher,
     tick = needsTick(id); // la coche avant l'EAD : le geste est éteint, puis le compte (s'il manque) est dit
   return `<div class="d-hand d-ead" data-ead="${esc(id)}" data-ead-state="${job ? 'running' : msg?.level === 'err' ? 'refused' : inst ? 'done' : 'idle'}">${inst ? `
-    <p data-ead-installed>${esc(tt(TX.ead.state, { dep: dayText(inst.dep), amd: inst.amd ? dayText(inst.amd) : '—' }))}</p>` : ''}${pts != null ? `
+    <p data-ead-installed>${esc(tt(TX.ead.state, { dep: dateWords(inst.dep), amd: dateWords(inst.amd) }))}</p>` : ''}${pts != null ? `
     <p class="f-muted" data-ead-points>${esc(tt(TX.ead.points, { n: pts }))}</p>` : ''}${routesLine(item) ? `
     <p class="f-muted" data-ead-routes>${esc(routesLine(item))}</p>` : ''}${n ? `
     <p class="f-muted" data-ead-count>${esc(noAccess ? tt(n === 1 ? TX.ead.countNoAccessOne : TX.ead.countNoAccess, { n }) : eadBlocked() ? suspendedCount(n, inst) : inst ? tt(n === 1 ? TX.ead.againOne : TX.ead.again, { n }) : tt(tick ? (n === 1 ? TX.ead.toReadOne : TX.ead.toRead) : n === 1 ? TX.ead.countOne : TX.ead.count, { n }))}</p>` : !noAccess && eadBlocked() ? `

@@ -1,5 +1,8 @@
 // V3 data — l'état des AUTRES jeux d'après les verbes d'état du lanceur (SOG-0119 ; AeroDB 345ad3c15) : `proc/status { states }`, `vfr/status {}` et `aircraft/status {}`, en lecture seule, comme `base/status`. « À jour » est toujours ce que le poste a PUBLIÉ
 // pour le cycle en vigueur, jamais ce qu'il a seulement téléchargé. Pur : ni page, ni événement, ni stockage ; tout ce que dit le lanceur est une entrée non fiable, bornée ici (états d'une liste fermée, codes d'une liste fermée, entiers bornés).
+import {
+  dayIso
+} from './zone_stale.js'; // LE lecteur d'une date de Données (SOG-0927 n° 8) : « AAAA-MM-JJ » ou null, jamais ''
 
 /** Les verbes d'état, par jeu (le nom du verbe tel que `regen/verbs` le liste). */
 export const SET_STATE_VERBS = Object.freeze({
@@ -19,7 +22,6 @@ const CODES = Object.freeze({
 });
 const PREFIX = /^[A-Z0-9]{1,4}$/;
 const int = v => Number.isInteger(v) && v >= 0 && v <= 1e7 ? v : 0;
-const day = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
 /** Une raison lue : { code, n (le nombre que le code porte : have, count), of (expected), cycle } ; null pour un code hors de la liste fermée du jeu. */
 function reasonOf(set, r) {
   const code = typeof r === 'string' ? r : r?.code;
@@ -29,7 +31,7 @@ function reasonOf(set, r) {
     code,
     n: int(o.count ?? o.have),
     of: int(o.expected),
-    cycle: day(o.cycle)
+    cycle: dayIso(o.cycle)
   };
 }
 const reasonsOf = (set, a) => (Array.isArray(a) ? a : []).slice(0, 6).map(r => reasonOf(set, r)).filter(Boolean);
@@ -48,7 +50,7 @@ export function setStateOf(set, final) {
     // SOG-0428 : l'enregistrement de chaque État est la vérité de la ligne, de la liste et de la carte : construit en entier (`built`), ou des terrains lus à la main (`held`, avec ceux d'un cycle passé : `older`)
     const counted = (o, key) => o !== null && typeof o === 'object' && !Array.isArray(o) && int(o[key]) > 0 ? {
       n: int(o[key]),
-      cycle: day(o.cycle),
+      cycle: dayIso(o.cycle),
       older: int(o.older)
     } : null;
     const rows = Object.entries(per).filter(([k, v]) => PREFIX.test(k) && v !== null && typeof v === 'object' && STATES.includes(v.state))
@@ -72,7 +74,7 @@ export function setStateOf(set, final) {
         cycle: q.cycle || (q.code === 'base-changed' ? x.built?.cycle || '' : ''),
         prefix: x.prefix
       }))).slice(0, 6),
-      cycle: day(r.cycle),
+      cycle: dayIso(r.cycle),
       states: Object.fromEntries(rows.map(x => [x.prefix, x]))
     };
   }
@@ -83,7 +85,7 @@ export function setStateOf(set, final) {
     state: r.state === 'stale' || r.state === 'missing' ? 'todo' : r.state,
     n: r.state === 'stale' || r.state === 'missing' ? Math.max(1, reasons.length) : 0,
     reasons,
-    cycle: day(r.cycle)
+    cycle: dayIso(r.cycle)
   };
 }
 const PKG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/,

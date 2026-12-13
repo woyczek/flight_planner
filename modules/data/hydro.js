@@ -18,6 +18,7 @@ import {
 } from '../../frame/lib/dom.js'; // un rendu ne bouge ni le défilement ni la frappe
 import {
   busyNow,
+  dateWords,
   esc,
   kind,
   lang,
@@ -75,7 +76,7 @@ export function refusalText(r) {
  *  encore. » (SOG-0846 lot 2 pas livré : la ligne le dit, l'ergonome du 9 déc. ; la phrase sort dans le train qui livre la case de la Carte). */
 export function stateText(st) {
   if (!st?.ok || !st.readAt) return tt(TX.hydro.none);
-  const date = M.dateText(st.readAt, lang()) || st.readAt;
+  const date = dateWords(st.readAt);
   if (!st.count) return tt(TX.hydro.readZero, {
     date
   });

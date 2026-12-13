@@ -15,6 +15,7 @@ import {
   busyNow,
   catSource,
   count,
+  dateWords,
   esc,
   kind,
   lang,
@@ -58,16 +59,15 @@ export function routeGate() {
 /** Les cycles présents : la mémoire du poste et, si le lecteur d'AeroDB le dit, la publication. */
 const known = () => M.knownCycles(S.route.mem, S.d?.pub?.route);
 /** « 2026-10-08 » en date dans la langue ; le texte tel quel si la date est illisible. */
-const dateOf = iso => M.dateText(iso, lang()) || iso;
 /** « RAD du 8 oct. 2026 · points FRA du … » : le dernier cycle de chaque classeur, ou « aucun import ». */
 function metaText() {
   const k = known(),
     parts = [];
   if (k.rad.length) parts.push(tt(TX.route.radCycle, {
-    d: dateOf(k.rad[k.rad.length - 1])
+    d: dateWords(k.rad[k.rad.length - 1])
   }));
   if (k.fra.length) parts.push(tt(TX.route.fraCycle, {
-    d: dateOf(k.fra[k.fra.length - 1])
+    d: dateWords(k.fra[k.fra.length - 1])
   }));
   if (!parts.length) return tt(TX.route.noImport);
   const age = M.ageDays(k.at, S.now ?? Date.now());
@@ -80,7 +80,7 @@ function metaText() {
 function bookLine(f) {
   const what = tt(TX.route.kind[f.kind]) + (f.title ? ` « ${f.title} »` : ''),
     d = f.cycle ? tt(TX.route.cycleOf, {
-      d: dateOf(f.cycle)
+      d: dateWords(f.cycle)
     }) : '';
   return `<li data-route-book="${esc(f.name)}" data-kind="${esc(f.kind)}"><b>${esc(f.name)}</b> — ${esc([what, d, M.fmtBytes(f.size, lang())].filter(Boolean).join(', '))}</li>`;
 }
@@ -92,10 +92,10 @@ const failedHtml = list => list.length ? `<ul data-route-failed>${list.map(f => 
 function takenText(o) {
   const bits = [];
   if (o.rad.length) bits.push(tt(TX.route.takenRad, {
-    d: o.rad.map(dateOf).join(', ')
+    d: o.rad.map(dateWords).join(', ')
   }));
   if (o.fra.length) bits.push(tt(TX.route.takenFra, {
-    d: o.fra.map(dateOf).join(', ')
+    d: o.fra.map(dateWords).join(', ')
   }));
   return bits.join(' · ');
 }
@@ -122,10 +122,10 @@ function presentText() {
   const k = known(),
     bits = [];
   if (k.rad.length) bits.push(tt(TX.route.presentRad, {
-    d: k.rad.map(dateOf).join(', ')
+    d: k.rad.map(dateWords).join(', ')
   }));
   if (k.fra.length) bits.push(tt(TX.route.presentFra, {
-    d: k.fra.map(dateOf).join(', ')
+    d: k.fra.map(dateWords).join(', ')
   }));
   return bits.join(' · ');
 }

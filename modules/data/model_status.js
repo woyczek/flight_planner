@@ -1,5 +1,8 @@
 // V3 data — le calcul pur de l'état par zone (SPEC § 5.9, V3_SPECIFICATION § 10.44, SOG-0071 temps 2) : la lecture fermée de la réponse du verbe base/status (frame/aerodb/INTEGRATION.md « The state per zone »), le plan de « Mettre à jour » et la teinte
 // d'une zone d'après son état. Rien n'est dessiné ici et rien n'est demandé : le lanceur répond, la page lit et traduit les codes (texts.js). Tout ce que le lanceur dit est lu comme une entrée non fiable : listes fermées, textes courts, nombres bornés.
+import {
+  dayIso
+} from './zone_stale.js'; // LE lecteur d'une date de Données (SOG-0927 n° 8) : « AAAA-MM-JJ » ou null, jamais ''
 
 /** Les sources dont l'ENR 3.2 se dépose en PDF et dont la main est à l'utilisateur seul : leur fichier manquant ou périmé se DÉPOSE, rien ne se télécharge (SOG-0541). Posée par sources_index.js à chaque lecture de l'index généré (SOG-0743) ; ce fichier-ci n'importe rien : Carburant le lit (status_kept.js) sans charger modules/data (L190, I26). */
 let HAND = [];
@@ -14,7 +17,7 @@ export const setEadZones = ids => {
   EAD = Array.isArray(ids) ? ids.filter(x => typeof x === 'string') : [];
 };
 export const isEadZone = id => EAD.includes(id);
-/** La coche d'usage personnel est-elle cochée ? Une SONDE posée par state.js (ce fichier n'importe rien) : sans elle, oui (le comportement d'avant). SOG-0772 : une zone lue avec l'EAD attend d'abord la coche — « la coche avant l'EAD », un seul état par zone (la source de l'EAD est sous licence personnelle). */
+/** La coche d'usage personnel est-elle cochée ? Une SONDE posée par state.js (ce fichier n'importe que zone_stale.js, le fichier pur de la date que Carburant charge déjà) : sans elle, oui (le comportement d'avant). SOG-0772 : une zone lue avec l'EAD attend d'abord la coche — « la coche avant l'EAD », un seul état par zone (la source de l'EAD est sous licence personnelle). */
 let TICK = () => true;
 export const setTickProbe = fn => {
   TICK = typeof fn === 'function' ? fn : () => true;
@@ -51,11 +54,8 @@ export function waitKind(z) {
   return rs.some(isHandReason) ? 'hand' : rs.some(isPersonalReason) ? 'personal' : null;
 }
 const ID = /^[a-z0-9]{2,8}$/;
-const DAY = /^\d{4}-\d{2}-\d{2}/;
 /** Un texte court sans caractère de commande ; '' sinon. */
 const text = (v, n = 40) => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim().slice(0, n) : '';
-/** Une date « AAAA-MM-JJ », sinon ''. */
-const day = v => typeof v === 'string' && DAY.test(v) ? v.slice(0, 10) : '';
 /** Un entier fini et borné, sinon null. */
 const int = v => Number.isFinite(v) ? Math.max(0, Math.min(Math.trunc(v), 1e9)) : null;
 /** Une raison lue : { code, source, set, cycle, built, current, count, names, zip, error } — seulement les paramètres lus de la forme permise (les dates en « AAAA-MM-JJ », les versions et les comptes en entiers). */
@@ -74,9 +74,9 @@ function reasonOf(r) {
     why: text(r?.why, 20),
     source: text(r?.source, 20),
     set: text(r?.set, 20),
-    cycle: day(r?.cycle),
-    built: isParser ? num(r?.built) : day(r?.built),
-    current: isParser ? num(r?.current) : day(r?.current),
+    cycle: dayIso(r?.cycle),
+    built: isParser ? num(r?.built) : dayIso(r?.built),
+    current: isParser ? num(r?.current) : dayIso(r?.current),
     count: num(r?.count),
     modified: num(r
       ?.modified
@@ -94,7 +94,7 @@ function downloadOf(d) {
     done: d.done,
     sources: d.sources !== null && typeof d.sources === 'object' && !Array.isArray(d.sources) ? Math.min(Object.keys(d.sources).length,
       99) : null, // le nombre de sources que base/fetch télécharge pour cette zone (0 : rien à télécharger)
-    cycle: day(d.cycle),
+    cycle: dayIso(d.cycle),
     at: typeof d.at === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(d.at) ? d.at.slice(0, 30) : null,
     list: sourceList(d.sources) // chaque source téléchargée du pays : { présente, date } (la fiche du pays, SOG-0262)
   };
@@ -165,8 +165,8 @@ export function zoneStateOf(z) {
     })) : (Array.isArray(z.reasons) ? z.reasons : []).slice(0, 8).map(x => reasonOf(rs(x))),
     notices: (Array.isArray(z.notices) ? z.notices : []).map(rs).filter(n => NOTICE_CODES.includes(n?.code)).slice(0, 4).map(reasonOf),
     buildable: !waits && z.buildable === true,
-    builtCycle: day(z.builtCycle),
-    expectedCycle: day(z.expectedCycle),
+    builtCycle: dayIso(z.builtCycle),
+    expectedCycle: dayIso(z.expectedCycle),
     parserVersion: int(z
       .parserVersion), // la version d'analyseur avec laquelle la zone a été construite sur ce poste (SOG-0510) ; null sans
     builtAt: typeof z.builtAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(z.builtAt) ? z.builtAt.slice(0, 30) : null,
@@ -178,7 +178,7 @@ export function zoneStateOf(z) {
     ), // SOG-0773 : les sources sous licence personnelle dont le fichier est sur le poste et que la construction en place n'a pas lues faute de coche ([] par défaut)
     datedBy: z.datedBy === 'file' ? 'file' :
     null, // la zone est construite sur un dépôt à la main, sans édition (SOG-0368 ; AeroDB 1e8ac887f) : la liste des pays le sait sans ouvrir la fiche
-    deposited: day(z.deposited)
+    deposited: dayIso(z.deposited)
   };
 }
 /** La réponse de base/status lue : { current, parserVersion, zones: { id: { state, reasons: [raison], buildable, builtCycle, expectedCycle } } } ; null si ce n'est pas une réponse lisible (échec, refus, forme inattendue). Une zone dont l'identifiant ou l'état est hors règle est écartée. */
@@ -191,7 +191,7 @@ export function statusOf(final) {
     if (one) zones[id] = one;
   }
   return {
-    current: day(r.current),
+    current: dayIso(r.current),
     parserVersion: int(r.parserVersion),
     scopeSorts: sortsList(r.scopeSorts),
     zones

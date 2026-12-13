@@ -4,6 +4,9 @@
 // API : COLLECT_LIMITS (les bornes que le lanceur tient à la réception : 32 Mo une pièce, 512 Mo une source, 120 pièces), reserveOf(r) (la réponse `status`), stagedOf(body) (la réponse d'un envoi : une pièce en réserve),
 //       pieceGate(reserve, size) (la borne que cette pièce passerait : '' ou tooBig / tooMany / full), installOf(final) (la fin de `assemble`, `drop`), lines(out) (les phrases d'une installation, dans l'ordre : clé de TX.col et
 //       jetons), whyOf(code) (le refus du lanceur, ramené à la liste fermée).
+import {
+  dayIso
+} from './zone_stale.js'; // LE lecteur d'une date de Données (SOG-0927 n° 8) : « AAAA-MM-JJ » ou null, jamais ''
 
 export const COLLECT_LIMITS = Object.freeze({
   piece: 32 * 1024 * 1024,
@@ -12,11 +15,9 @@ export const COLLECT_LIMITS = Object.freeze({
 });
 const MAX_NAMES = 200,
   MAX_LINES = 40,
-  DAY = /^\d{4}-\d{2}-\d{2}/,
   CTRL = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
 const nat = (v, max) => Number.isInteger(v) && v >= 0 && v <= max ? v : 0;
 const word = (v, n = 12) => typeof v === 'string' ? v.replace(CTRL, ' ').trim().slice(0, n) : '';
-const day = v => typeof v === 'string' && DAY.test(v) ? v.slice(0, 10) : '';
 const obj = v => v !== null && typeof v === 'object' && !Array.isArray(v) ? v : null;
 /** Les noms de voies d'une liste du lanceur : des mots courts, sans doublon, 200 au plus. */
 const names = a => Array.isArray(a) ? [...new Set(a.map(x => word(x)).filter(Boolean))].slice(0, MAX_NAMES) : [];
@@ -24,10 +25,10 @@ const names = a => Array.isArray(a) ? [...new Set(a.map(x => word(x)).filter(Boo
 /** Le jeu installé que le lanceur dit lire de son fichier : { deposited, amendment (jours ISO), routes (nombre ou null) } ; null sans. */
 const installedOf = v => {
   const b = obj(v);
-  if (!b || !day(b.deposited) || !day(b.amendment)) return null;
+  if (!b || !dayIso(b.deposited) || !dayIso(b.amendment)) return null;
   return {
-    deposited: day(b.deposited),
-    amendment: day(b.amendment),
+    deposited: dayIso(b.deposited),
+    amendment: dayIso(b.amendment),
     routes: Number.isInteger(b.routes) && b.routes >= 0 && b.routes <= 100000 ? b.routes : null,
     verified: b.verified === true // l'index de l'éditeur a confirmé la collection (jamais dit pour un dépôt)
   };
@@ -69,7 +70,7 @@ export function stagedOf(body) {
     source,
     zone: typeof b.zone === 'string' && /^[a-z0-9_-]{2,12}$/.test(b.zone) ? b.zone : '',
     route: word(b.route),
-    date: day(b.date),
+    date: dayIso(b.date),
     known: b.known === true,
     pieces: nat(b.pieces, COLLECT_LIMITS.pieces),
     routes: names(b.routes),
@@ -128,18 +129,18 @@ export function installOf(final) {
     kind: 'ok',
     routes: Array.isArray(r.routes) ? names(r.routes).length : 0,
     pieces: nat(r.pieces, COLLECT_LIMITS.pieces),
-    replaced: list(r.replaced, x => word(x.route) && day(x.old) && day(x.new) ? {
+    replaced: list(r.replaced, x => word(x.route) && dayIso(x.old) && dayIso(x.new) ? {
       route: word(x.route),
-      old: day(x.old),
-      new: day(x.new)
+      old: dayIso(x.old),
+      new: dayIso(x.new)
     } : null),
-    future: list(r.future, x => word(x.route) && day(x.date) ? {
+    future: list(r.future, x => word(x.route) && dayIso(x.date) ? {
       route: word(x.route),
-      date: day(x.date)
+      date: dayIso(x.date)
     } : null),
     leftOut: list(r.left_out, x => word(x.route) ? {
       route: word(x.route),
-      date: day(x.date)
+      date: dayIso(x.date)
     } : null),
     discarded: Array.isArray(r.discarded) ? Math.min(r.discarded.length, 100000) : 0,
     missing: names(r.known_missing)

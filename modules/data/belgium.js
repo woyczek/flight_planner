@@ -5,7 +5,7 @@ import {
   TX
 } from './texts.js';
 import {
-  lang,
+  dateWords,
   S,
   tt
 } from './state.js';
@@ -18,14 +18,11 @@ export const BE_PAGE = 'https://ops.skeyes.be/html/belgocontrol_static/eaip/eAIP
 export const BE_PDF = 'https://ops.skeyes.be/html/belgocontrol_static/eaip/eAIP_Main/pdf/EB_ENR_3_2_en.pdf';
 /** Le nom de la source de Belgique dans la langue (le catalogue d'aerodb ne la connaît pas) ; '' pour toute autre source : jamais son identifiant en capitales (« AIMBE »). */
 export const beName = id => id === BE_SOURCE ? tt(TX.be.name) : '';
-/** La date du jour (AAAA-MM-JJ, UTC) d'un instant. */
-const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
-const dateOf = iso => iso ? M.dateText(String(iso).slice(0, 10), lang()) : '';
 /** Le cycle AIRAC d'une date de cycle, écrit comme partout (« 2611 ») ; la date elle-même sans le calendrier AIRAC. */
 const cycleOf = iso => iso && S.airac ? M.cycleName(S.airac, iso) : iso || '';
 /** Les jeux jugés à la date du jour : { inForce, expired, next } — un jeu « à venir » dont la date est arrivée est en vigueur (la réponse du lanceur peut dater de la veille, l'écran être resté ouvert) ; un jeu en vigueur dont le cycle est fini est périmé. */
 export function judge(set, now = Date.now()) {
-  const today = dayOf(now);
+  const today = M.isoOf(now);
   let inForce = set?.inForce || null,
     next = set?.next || null;
   if (next && next.effective <= today) {
@@ -46,15 +43,15 @@ export function linesOf(set, now) {
   const j = judge(set, now),
     out = [];
   if (j.inForce) out.push(j.expired ? tt(TX.be.expired, {
-    exp: dateOf(j.inForce.expires)
+    exp: dateWords(j.inForce.expires)
   }) : tt(TX.be.current, {
-    dep: dateOf(j.inForce.deposited),
+    dep: dateWords(j.inForce.deposited),
     cycle: cycleOf(j.inForce.cycle),
-    amd: dateOf(j.inForce.effective)
+    amd: dateWords(j.inForce.effective)
   }));
   if (j.next) out.push(tt(TX.be.future, {
-    dep: dateOf(j.next.deposited),
-    amd: dateOf(j.next.effective)
+    dep: dateWords(j.next.deposited),
+    amd: dateWords(j.next.effective)
   }));
   return out;
 }

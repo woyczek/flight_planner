@@ -24,6 +24,7 @@ import {
   catSource,
   count,
   COVERAGE,
+  dateWords,
   esc,
   frozen,
   JOURNAL,
@@ -442,7 +443,7 @@ function headHtml() {
       n: h.daysToNext
     });
   return `<section class="f-card" data-data-head><p class="d-headline"><span class="f-muted">${esc(tt(TX.cycleNow))}</span> <b data-cycle-now>${esc(h.id)}</b>
-    <span class="f-muted" data-cycle-dates>${esc(tt(TX.cycleDates, { a: M.dateText(h.date, lang()), b: M.dateText(h.end, lang()) }))} · ${esc(next)}</span> <span class="f-muted">·</span> ${runner}</p>${pdfLibsHtml()}</section>`;
+    <span class="f-muted" data-cycle-dates>${esc(tt(TX.cycleDates, { a: dateWords(h.date), b: dateWords(h.end) }))} · ${esc(next)}</span> <span class="f-muted">·</span> ${runner}</p>${pdfLibsHtml()}</section>`;
 }
 /** Une ligne de la liste des États : le point de couleur (jamais la couleur seule : le libellé suit), le motif et les États. */
 function stateLineHtml(l) {
@@ -558,10 +559,10 @@ function metaText(r) {
     s: sourceLabel(r.oldestSource)
   }) : '')); // dépassé : la source datée qui le dit, une fois (SOG-0026)
   else if (r.kind === 'aircraft' && r.at) parts.push(tt(TX.edition, {
-    d: M.dateText(r.at, lang())
+    d: dateWords(r.at)
   }));
   else if (r.kind === 'base' && r.at && !r.dated) parts.push(tt(TX.datedOn, {
-    d: M.dateText(r.at, lang())
+    d: dateWords(r.at)
   })); // aucune zone nourrie n'a de source datée : « datée du … », jamais « dépassée » (SOG-0026)
   if (r.ageDays !== null) parts.push(tt(r.ageDays === 0 ? TX.ageToday : r.ageDays === 1 ? TX.ageOne : TX.ageMany, {
     n: r.ageDays

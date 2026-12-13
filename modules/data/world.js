@@ -16,6 +16,7 @@ import {
   kind,
   lang,
   ROUTE,
+  runText,
   S,
   tt
 } from './state.js';
@@ -72,14 +73,12 @@ export async function readWorld() {
   if (w) S.world.status = w;
   renderWorld();
 }
-/** « 2026-11-10T06:00 » en « 10 nov. 2026 06:00Z » (UTC, comme les autres heures de l'écran) ; la valeur telle quelle si illisible. */
-const runText = iso => !iso ? '' : M.dateText(iso.slice(0, 10), lang()) + ` ${iso.slice(11, 16)}Z`;
 /** Ce que dit le résumé de la ligne : « run 10 nov. 06:00Z · 25 étapes · 17,1 Mo · construit il y a 3 h ». */
 function metaText() {
   const w = S.world.status;
   if (!w || !w.exists) return w?.partial ? `${tt(TX.world.none)} · ${tt(TX.world.partial, { k: w.partial.have, n: w.partial.of })}` : tt(TX.world.none);
   const parts = [tt(TX.world.run, {
-    r: runText(w.run) || '?'
+    r: runText(w.run) || tt(TX.noDate)
   })];
   if (w.steps !== null) parts.push(tt(TX.world.steps, {
     n: w.steps
@@ -128,7 +127,7 @@ function resultHtml() {
   const r = S.world.result;
   if (!r) return '';
   const head = r.kind === 'done' ? tt(TX.world.done, {
-    r: runText(r.run) || '?',
+    r: runText(r.run) || tt(TX.noDate),
     n: r.steps ?? '?',
     s: r.bytes !== null ? M.fmtBytes(r.bytes, lang()) : '?',
     t: r.seconds ?? '?'
@@ -226,7 +225,7 @@ export async function worldEnd(me, final) {
       ...w
     };
     S.ctx.notify(tt(TX.world.done, {
-      r: runText(w.run) || '?',
+      r: runText(w.run) || tt(TX.noDate),
       n: w.steps ?? '?',
       s: w.bytes !== null ? M.fmtBytes(w.bytes, lang()) : '?',
       t: w.seconds ?? '?'

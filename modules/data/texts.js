@@ -9,6 +9,8 @@ const REPLACED = ['La lecture actuelle est remplacée.', 'The current reading is
   'La lectura actual se reemplaza.'
 ];
 export const TX = {
+  // ce qui est dit à la place d'une date absente ou illisible : « ? », le mot déjà écrit par le registre, les changements et la carte ; dit par UN seul écrivain, state.js `dateWords`
+  noDate: ['?', '?', '?', '?'],
   title: meta.title, // SOG-0728 : écrit dans meta.js, que le cadre lit sans ouvrir le module
   // en-tête : le cycle AIRAC en vigueur, le suivant, le lanceur
   cycleNow: ['Cycle AIRAC en vigueur', 'AIRAC cycle in force', 'Gültiger AIRAC-Zyklus', 'Ciclo AIRAC vigente'],
