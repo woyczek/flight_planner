@@ -22,9 +22,15 @@ it, the scripts stop with a clear message.
 At each new VAC cycle:
 
 1. put the new VAC PDFs (`AD-2.<ICAO>.pdf`) in a folder and set `sourceDirectory` in `config.json`;
-2. `python refresh_vfr.py --config config.json` (or `refresh.ps1`): fingerprints, cache of unchanged PDFs, compilation,
-   manual analyses still valid (`interpretations/<ICAO>.json`), reports; the result is `data/vfr-compiled.json`;
-3. in the app, Settings › Maintenance › Aeronautical data, "Import a VFR compilation (VAC)…", and choose that file.
+2. `python refresh_vfr.py --config config.json` (or `refresh.ps1`) audits a fresh source compilation against
+   `data/vfr-compiled.json`; it writes only reports under `data/local/vfr-refresh/`, never the compilation, its history or its cache;
+3. publish a fresh compilation separately with `compile_vfr.py --source <original-folder> --output data/vfr-compiled.json`
+   and the explicit source-cycle/interpretation parameters when established. This builder reads originals, not the previous compilation;
+4. in the app, Settings > Maintenance > Aeronautical data, "Import a VFR compilation (VAC)...", and choose that file.
+
+The audit's optional `reportDirectory` must remain under the selected output directory's `local/vfr-refresh/`.
+Links and Windows junctions refuse before creating directories. Missing aerodromes or unread source pages leave the
+previous product untouched and produce a blocking audit report. Audit-only reports do not certify new reader facts.
 
 `compile_vfr.py` compiles directly; `audit_vac.py` inventories the PDFs and compares two inventories; `tests_vfr.py`
 checks the engine (`vfr_core.py`); `affichage-vfr.html` is a standalone viewer of a compilation.

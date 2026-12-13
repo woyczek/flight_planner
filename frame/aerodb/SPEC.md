@@ -2445,3 +2445,8 @@ A leading hemisphere with explicitly printed degree/minute/second symbols is a c
 ### Wrapped compact-point condition notes
 
 A standalone AFTER/UNTIL immediately following a read point may retain a following lower-case prose operand as the same point's note. Both original page/line records remain, and the same joined 16000-character note budget charges their separator. This establishes no availability or time meaning. A bare lead, uppercase point-like operand or coordinate fragment remains unread/refused under the existing rules; no following coordinate is borrowed. Single-line condition notes keep their behavior.
+
+
+### VFR refresh audit and publication are separate
+
+`tools/report-vfr/refresh_vfr.py` is an audit, not a publisher. It may read the previous data/vfr-compiled.json to compare a fresh compilation of explicit original PDFs/interpretation parameters, but writes only data/local/vfr-refresh/refresh-report.json (or refresh-errors.json/refresh-blocked.json). It does not write compiled JSON, geometry, state, history, or source-reading cache. A configured reportDirectory must resolve beneath the same audit root; links/junctions refuse before any mkdir. The separate compile_vfr.py source builder publishes a new compilation without reading its previous target. The refresh shell wrapper remains an audit invocation. This separation supplies no new circuit geometry or AeroDB consumer. Invented orchestration tests keep prior product bytes unchanged on success, missing AD, unread-source failure and invalid output confinement.
