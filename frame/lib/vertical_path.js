@@ -9,9 +9,13 @@
 //   verticalAt(path, nm) → ft | null : l'interpolation du chemin.
 //   VERTICAL_DEFAULTS : { climb: { rateFpm, tasKt }, descent: { rateFpm, tasKt } } : les valeurs du modèle quand la fiche n'en donne pas (1 200 ft/min à 220 kt
 //     en montée, 1 500 ft/min à 250 kt en descente) : UN seul exemplaire pour Carburant et Atmosphère.
-//   isaAt(ft) → { tK, pHpa, sigma, aKt } : l'atmosphère standard (troposphère puis isotherme à 36 089 ft).
-//   tasFromIas(iasKt, altFt) → kt | null : la vitesse vraie d'un Badin (vitesse conventionnelle) à une altitude-pression, atmosphère standard, avec la
+//   isaAt(ft, dT = 0) → { tK, pHpa, sigma, aKt } : l'atmosphère standard (troposphère puis isotherme à 36 089 ft) à ISA + dT : la température est celle de l'atmosphère
+//     standard plus dT (°C), la pression ne change pas ; la densité (sigma) et la vitesse du son (aKt) suivent la température.
+//   tasFromIas(iasKt, altFt, dT = 0) → kt | null : la vitesse vraie d'un Badin (vitesse conventionnelle) à une altitude-pression, dans l'atmosphère ISA + dT, avec la
 //     compressibilité (250 kt au FL250 : 363 kt, Mach 0,60) ; la même à 0 ft.
+//   iasFromTas(tasKt, altFt, dT = 0) → kt | null : l'inverse exact (le Mach = Vv ÷ vitesse du son à cette température, la pression d'impact à cette pression, puis la
+//     vitesse conventionnelle au niveau de la mer) ; null pour les mêmes entrées que tasFromIas. UN seul endroit pour les deux sens : la Vi à surveiller se tire de la
+//     vitesse vraie du plan de vol, dans l'atmosphère du vol (SOG-0928).
 import {
   rhumbNm
 } from './geo.js';
@@ -296,13 +300,20 @@ const ISA_T0 = 288.15, // K, au niveau de la mer
   ISA_A0 = 661.4786, // kt, vitesse du son au niveau de la mer
   ISA_TROPO = 36089.24; // ft, la tropopause
 
-/** L'atmosphère standard à une altitude-pression (ft) : { tK, pHpa, sigma (le rapport de densité), aKt (la vitesse du son, kt) } ; null si l'altitude
- *  n'est pas un nombre. Jusqu'à 36 089 ft : −1,9812 K par 1 000 ft ; au-delà : isotherme à 216,65 K. */
-export function isaAt(ft) {
-  const h = +ft;
-  if (ft == null || ft === '' || !Number.isFinite(h)) return null;
-  const tK = h <= ISA_TROPO ? ISA_T0 - 0.0019812 * h : 216.65,
-    pHpa = h <= ISA_TROPO ? ISA_P0 * (tK / ISA_T0) ** 5.255876 : 226.3206 * Math.exp(-(h - ISA_TROPO) / 20805.7);
+/** L'écart de température (°C) à ISA : absent (null, '') = 0 ; une valeur qui n'est pas un nombre : null (l'appelant rend null, jamais un NaN). */
+const dTOf = dT => dT == null || dT === '' ? 0 : Number.isFinite(+dT) ? +dT : null;
+
+/** L'atmosphère à une altitude-pression (ft) et un écart de température dT (°C, 0 : standard) : { tK, pHpa, sigma (le rapport de densité), aKt (la vitesse du son, kt) } ;
+ *  null si l'altitude ou l'écart n'est pas un nombre (ou si la température tomberait à zéro kelvin). Jusqu'à 36 089 ft : −1,9812 K par 1 000 ft ; au-delà : isotherme à
+ *  216,65 K. L'écart s'ajoute à la température, la pression est celle de l'atmosphère standard : la densité et la vitesse du son suivent la température. */
+export function isaAt(ft, dT = 0) {
+  const h = +ft,
+    d = dTOf(dT);
+  if (ft == null || ft === '' || !Number.isFinite(h) || d == null) return null;
+  const tIsa = h <= ISA_TROPO ? ISA_T0 - 0.0019812 * h : 216.65,
+    pHpa = h <= ISA_TROPO ? ISA_P0 * (tIsa / ISA_T0) ** 5.255876 : 226.3206 * Math.exp(-(h - ISA_TROPO) / 20805.7),
+    tK = tIsa + d;
+  if (!(tK > 0)) return null;
   return {
     tK,
     pHpa,
@@ -311,14 +322,24 @@ export function isaAt(ft) {
   };
 }
 
-/** La vitesse vraie (kt) d'un Badin (vitesse conventionnelle, kt) à une altitude-pression (ft), atmosphère standard : la pression d'impact de la
- *  vitesse conventionnelle, le Mach qu'elle donne à cette pression, puis la vitesse du son à cette température ; null si l'une des deux valeurs
+/** La vitesse vraie (kt) d'un Badin (vitesse conventionnelle, kt) à une altitude-pression (ft), atmosphère ISA + dT : la pression d'impact de la
+ *  vitesse conventionnelle, le Mach qu'elle donne à cette pression, puis la vitesse du son à cette température ; null si l'une des valeurs
  *  n'est pas un nombre (ou si le Badin est négatif). Au niveau de la mer, atmosphère standard, elle rend le Badin. */
-export function tasFromIas(iasKt, altFt) {
+export function tasFromIas(iasKt, altFt, dT = 0) {
   const v = +iasKt,
-    a = isaAt(altFt);
+    a = isaAt(altFt, dT);
   if (iasKt == null || iasKt === '' || !Number.isFinite(v) || v < 0 || !a) return null;
   const qc = ISA_P0 * ((1 + 0.2 * (v / ISA_A0) ** 2) ** 3.5 - 1),
     mach = Math.sqrt(5 * ((qc / a.pHpa + 1) ** (2 / 7) - 1));
   return mach * a.aKt;
+}
+
+/** La vitesse conventionnelle (le Badin, kt) d'une vitesse vraie (kt) à une altitude-pression (ft), atmosphère ISA + dT : l'inverse exact de tasFromIas (le Mach = Vv ÷ la
+ *  vitesse du son à cette température, la pression d'impact à cette pression, puis la vitesse conventionnelle au niveau de la mer) ; null pour les mêmes entrées. */
+export function iasFromTas(tasKt, altFt, dT = 0) {
+  const v = +tasKt,
+    a = isaAt(altFt, dT);
+  if (tasKt == null || tasKt === '' || !Number.isFinite(v) || v < 0 || !a) return null;
+  const qc = a.pHpa * ((1 + 0.2 * (v / a.aKt) ** 2) ** 3.5 - 1);
+  return ISA_A0 * Math.sqrt(5 * ((qc / ISA_P0 + 1) ** (2 / 7) - 1));
 }

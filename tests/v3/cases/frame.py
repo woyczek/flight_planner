@@ -18871,3 +18871,45 @@ def a588(c):
     c.eq(r['sync'], r['wait'], 'after loadLegs, course() gives exactly what legCourse gives with aerodb itself (the middle of each leg)')
     c.eq([row[1] for row in r['sync']], [f(47, 1), f(47, 4)], 'and each leg has the variation of the cell of ITS middle point (1 then 4 degrees east)')
     c.check_errors()
+
+
+@case('A589', 'One conversion between an indicated speed and a true speed, both ways, with the temperature deviation (SOG-0928): isaAt(ft, dT), tasFromIas(ias, ft, dT) and iasFromTas(tas, ft, dT) are exact inverses, ISA + dT changes the temperature and the speed of sound but not the pressure, a warmer day gives a larger true speed for the same indicated speed',
+      'A', tags=('frame', 'fuel'), designs=('standard',), screens=False, phone=True, night=False, langs4=False,
+      rule='SOG-0928 (the relay, 13 Dec: the indicated speed to watch is drawn from the true speed of the flight plan, in the atmosphere of the flight, the temperature read at the cube): frame/lib/vertical_path.js holds the only conversion, both ways; dT is added to the standard temperature, the pressure stays, sigma and the speed of sound follow; iasFromTas is the exact inverse of tasFromIas and gives null for the same inputs')
+def a589(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    r = c.js("""async () => {
+      const VP = await import('/frame/lib/vertical_path.js').catch(() => null);
+      if (!VP || !VP.iasFromTas) return null;
+      const { isaAt, tasFromIas, iasFromTas } = VP;
+      const alts = [0, 2000, 5000, 10000, 18000, 25000, 30000, 36089, 40000], speeds = [60, 100, 160, 250, 320], dts = [0, -20, 15, 30];
+      let worst = 0, count = 0;
+      for (const d of dts) for (const h of alts) for (const v of speeds) {
+        const back = iasFromTas(tasFromIas(v, h, d), h, d); count++;
+        worst = Math.max(worst, Math.abs(back - v));
+      }
+      const sea = [0, 100, 250, 400].map(v => [iasFromTas(v, 0), iasFromTas(v, 0, 0)]);
+      const warm = [5000, 25000].map(h => [tasFromIas(200, h, 15) > tasFromIas(200, h, 0), tasFromIas(200, h, -15) < tasFromIas(200, h, 0)]);
+      const i0 = isaAt(10000), i1 = isaAt(10000, 20), tr = isaAt(40000, -10);
+      const bad = [iasFromTas('x', 0), iasFromTas(250, 'x'), iasFromTas(-5, 0), iasFromTas(null, 0), iasFromTas(250, null), iasFromTas('', 0), iasFromTas(250, ''),
+        iasFromTas(250, 0, 'x'), iasFromTas(250, 0, -400), tasFromIas(250, 0, 'x'), tasFromIas(250, 0, -400), isaAt(0, 'x'), isaAt(0, -300)];
+      return { worst, count, sea, warm,
+        dt: [i1.tK - i0.tK, i1.pHpa === i0.pHpa, i1.sigma < i0.sigma, i1.aKt > i0.aKt, Math.abs(i1.sigma - i0.sigma * i0.tK / i1.tK) < 1e-12,
+          Math.abs(i1.aKt - i0.aKt * Math.sqrt(i1.tK / i0.tK)) < 1e-9],
+        strato: [tr.tK, Math.round(isaAt(40000).pHpa * 1000) === Math.round(tr.pHpa * 1000)],
+        none: [isaAt(5000, null).tK === isaAt(5000).tK, isaAt(5000, '').tK === isaAt(5000).tK, iasFromTas(250, 10000, null) === iasFromTas(250, 10000)],
+        tas: [tasFromIas(250, 25000, 0), tasFromIas(250, 25000, 15), iasFromTas(363.4, 25000), tasFromIas(250, 0, 15)],
+        zero: [iasFromTas(0, 12000, 7), tasFromIas(0, 12000, 7)], bad }
+    }""")
+    c.ok(r is not None, r, 'frame/lib/vertical_path.js exports iasFromTas')
+    c.ok(r['count'] == 180 and r['worst'] < 0.1, r['worst'], 'the round trip iasFromTas(tasFromIas(v)) gives v back within 0.1 kt over 180 cases (9 altitudes up to 40 000 ft, 5 speeds, ISA -20, 0, +15, +30)')
+    c.ok(all(abs(a - b) < 1e-9 and abs(a - v) < 0.01 for (a, b), v in zip(r['sea'], [0, 100, 250, 400])), r['sea'], 'at the sea level in ISA the true speed is the indicated speed, both ways')
+    c.eq(r['warm'], [[True, True]] * 2, 'for the same indicated speed a warmer day (dT > 0) gives a larger true speed, a colder day a smaller one (5 000 ft and FL250)')
+    c.eq(r['dt'], [20, True, True, True, True, True], 'isaAt(ft, dT): the temperature is the standard one plus dT, the pressure does not change, sigma goes down and the speed of sound up, both following the temperature')
+    c.eq(r['strato'], [206.65, True], 'above the tropopause the deviation is added to 216.65 K too, the pressure stays')
+    c.eq(r['none'], [True, True, True], 'an absent deviation (null, empty) is 0, the standard atmosphere')
+    t = r['tas']
+    c.ok(abs(t[0] - 363.4) < 0.5 and t[1] > t[0] + 5 and abs(t[2] - 250) < 0.2 and t[3] > 250, t, 'tasFromIas(250 kt, FL250) is still 363 kt in ISA (nothing moved), the same at ISA+15 is larger; 363.4 kt true at FL250 is 250 kt indicated; at the sea level ISA+15 an indicated 250 kt is more than 250 kt true')
+    c.eq(r['zero'], [0, 0], 'a zero speed is zero, both ways')
+    c.eq(r['bad'], [None] * 13, 'empty or non-numeric or negative inputs, a deviation that is not a number or that takes the temperature to zero kelvin: null, never NaN')
+    c.check_errors()
