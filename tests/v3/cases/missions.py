@@ -18842,6 +18842,9 @@ _STILL_JS = """(() => { const M = '[data-module="missions"]', w = window.__still
 def n315(c):
     import json
     start = '2026-12-13T08:00:00Z'   # a fixed start: the line « En vol » says the same time on every run (the captures compare)
+    # the page's clock FROZEN one hour after that start (the relay, 13/12: N315 was red every evening after 20:00Z, when lineOf of assigned.js drops a
+    # line whose takeoff is more than 12 h old and « Mes missions affectées » was no longer drawn); the timers keep running
+    c.page.clock.set_fixed_time('2026-12-13T09:00:00Z')
     full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
             'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
     c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
