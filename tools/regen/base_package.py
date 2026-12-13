@@ -3,7 +3,7 @@
 `base/package` { source, action } — rien d'autre ; `source` : l'identifiant d'une source dont le profil prend le paquet sur un site (`intake` : fetch et deposit-package, `host` dans la table de aip/sites.py) ; `action` :
   · 'find' : le premier geste. DEUX requêtes à l'éditeur, dites telles quelles (la page des téléchargements, puis une requête `Range: bytes=0-0` ; UNE seule si l'édition en vigueur est déjà installée) ; rend { ok, source, zone, host, requests, max, free, space, current: { edition, name, size (null : non annoncée), installed, over, ok }, next: { edition, name } | null } : de quoi dire « {édition} du {date} : {taille} Mo seront pris sur {hôte} », l'édition suivante (nommée, sans bouton), « déjà installée », « au-delà du plafond », la place libre. Rien n'est écrit. Ouvrir la fiche ne fait AUCUNE requête : seul ce geste en fait ;
   · 'take' : le second geste. Les contrôles de `find` sont REFAITS, puis le paquet de l'édition EN VIGUEUR est pris par blocs (UNE requête à la fois, sans reprise, 30 minutes au plus, annulable entre deux blocs) et posé comme un dépôt (`base_upload.receive`) ; rend le résultat de l'écrivain avec `via: 'fetch'`, `host`, `edition` ; ou { ok: false, cancelled: true } ; ou un refus { ok: false, reason, code, message } (refused : l'éditeur refuse, changed, too-large, network, space, deadline, merge-pending, not-a-package…).
-C'est un travail d'ÉCRITURE : ni READ_ONLY ni PARALLEL, jamais appelé par une route de lecture ni par « Mettre à jour » ; il refuse tant qu'une fusion interrompue attend dans data/. L'adresse est dérivée du profil et de la page de l'éditeur CÔTÉ lanceur : la page ne dit que la source. Un refus de l'éditeur n'est jamais contourné ; le dépôt à la main reste la sortie de tous les refus."""
+C'est un travail d'ÉCRITURE : ni READ_ONLY ni PARALLEL, jamais appelé par une route de lecture ; il refuse tant qu'une fusion interrompue attend dans data/. L'adresse est dérivée du profil et de la page de l'éditeur CÔTÉ lanceur : la page ne dit que la source. Un refus de l'éditeur n'est jamais contourné ; le dépôt à la main reste la sortie de tous les refus."""
 import os
 import re
 import sys
@@ -15,6 +15,8 @@ import regen_jobs  # noqa: E402
 from aero_cycles import SOURCE_ID  # noqa: E402  (la borne de l'identifiant d'une source : celle du schéma des profils)
 
 ACTIONS = ('find', 'take')
+MAX_ZONES = 60
+
 
 
 def check(a):
@@ -56,4 +58,43 @@ def run(job, args, ctx, opener=None):
     return {**answer, 'via': 'fetch', 'host': profile['host'], 'edition': found['current']['edition']}
 
 
-VERBS = {('base', 'package'): (run, check)}
+def check_plan(a):
+    """`base/package-plan` { zones } et rien d'autre (→ 400 si None)."""
+    if not isinstance(a, dict) or set(a) != {'zones'} or not isinstance(a['zones'], list) or not 1 <= len(a['zones']) <= MAX_ZONES or not all(isinstance(z, str) and re.fullmatch(r'[a-z]{2,4}', z) for z in a['zones']):
+        return None
+    return {'zones': sorted(set(a['zones']))}
+
+
+def _opener(ctx):
+    if ctx.get('package_opener') is not None:      # crochet des essais (jamais posé par le lanceur) : un faux site
+        return ctx['package_opener']
+    import aero_fetch
+    return aero_fetch.PackageOpener
+
+
+def plan_run(job, args, ctx):
+    """SOG-0746 (amendé, 11 déc. 2026) : ce que « Mettre à jour » prendrait, dit AVANT le lancement, avec le poids et le VRAI nombre de requêtes (la page des téléchargements puis une requête `Range` par paquet, au plus quatre
+    paquets) : rien n'est pris, rien n'est écrit. C'est le premier pas de « Mettre à jour » du côté de la page, sous le geste de l'utilisateur ; un travail passant seul comme `find` (il parle à l'éditeur)."""
+    from aip import package_run
+    try:
+        return {'ok': True, **package_run.plan(ctx['data'], set(args['zones']), _opener(ctx), ctx.get('today'), cancelled=job.cancelled)}
+    except Exception as e:
+        return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:200]}
+
+
+def phase(job, args, ctx):
+    """La sous-phase « paquet complet » de « Mettre à jour » : ne prend QUE les sources de `args['packages']` (celles que la page a montrées à l'utilisateur) ; une mise à jour sans `packages` ne prend rien ; ne lève jamais."""
+    from aip import package_run
+    wanted = args.get('packages') or []
+    if not wanted:
+        return {'results': [], 'stopped': None}
+    if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
+        return {'results': [], 'stopped': 'merge-pending'}
+    try:
+        return package_run.run(ctx['data'], set(args['zones']), wanted, _opener(ctx), ctx.get('today'), say=job.log, cancelled=job.cancelled,
+                               step=lambda done, total: job.step('prise du paquet', done, total, 'octets'), merge_pending=lambda: regen_jobs.merge_pending(ctx))
+    except Exception as e:
+        return {'results': [], 'stopped': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:200]}
+
+
+VERBS = {('base', 'package'): (run, check), ('base', 'package-plan'): (plan_run, check_plan)}

@@ -28,7 +28,7 @@ BY_VERB = {
     ('base', 'fetch'): ('clean', 'taken-stays', ''),                    # entre deux sources ; un fichier est posé par .tmp puis remplacement
     ('base', 'pickup'): ('clean', 'taken-stays', ''),
     ('base', 'purge'): ('clean', 'done-stays', ''),                     # ce qui est déjà retiré le reste
-    ('base', 'update'): ('clean', 'taken-stays', 'attempt-consumed'),   # la prise, la lecture par l'EAD (une tentative par source et par cycle, comptée à l'arrêt) puis la construction
+    ('base', 'update'): ('clean', 'taken-stays', 'attempt-consumed'),   # la prise, la lecture par l'EAD (une tentative par source et par cycle, comptée à l'arrêt), le paquet complet (arrêt entre deux blocs : rien n'est installé à moitié) puis la construction
     ('base', 'ead'): ('clean', 'taken-stays', 'attempt-consumed'),      # « Arrêter » est lu avant chaque document ; rien n'est installé après
     ('base', 'ead-update'): ('clean', 'taken-stays', 'attempt-consumed'),
     ('base', 'build'): ('clean', 'zone-not-installed', ''),             # l'installation d'une zone (fichiers, échange, commit) est sous bouclier : jamais coupée au milieu
