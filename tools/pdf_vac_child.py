@@ -3,7 +3,7 @@ suite's own reader since 14 December 2026). Launched by `tools/pdf_guard.py` onl
 that comes from a page. The same two forms as `pdf_child.py` (one PDF: path, output, first page, last page (excluded), characters per page, package folders; several PDFs: `--many`, output, characters
 per page, pages per PDF, characters for the pack, package folders, then the paths), each writing ONE JSON file.
 
-A PDF of more than AUTO_PAGES pages is not read (a VAC has a few pages). For each page, the text of the page is the JSON of
+A PDF of more than AUTO_PAGES pages is not read (a VAC has a few pages; the longest heliport book published has 15). For each page, the text of the page is the JSON of
 `{ 'size': [widthPt, heightPt], 'cal': { 'longitude': [x0, lon0, x1, lon1], 'latitude': [y0, lat0, y1, lat1], 'residualPdfPt': r } | null }`: only what the calage needs (the author's tool also
 finds vectors, features and texts: dropped here). `cal` also has 'mapFrameBoundsPdf' and 'blankBoundsPdf', together, only when a second drawing was found under the map. The answer of this process is an UNTRUSTED input: the parent revalidates it field by field (`tools/aero_chart_local.py`). It opens no network and no
 file other than the PDF and its output."""
@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from pdf_child import _setup  # noqa: E402
 
-AUTO_PAGES = 12
+AUTO_PAGES = 20
 KEEP = ('longitude', 'latitude', 'residualPdfPt')
 # SOG-0855 (a): the attributes of the published final turns that `automatic_seed` reads per page (bdd6cd9ba, `circuitReading`): ONLY the runway and the hand of each row and the reason
 # the page was left unread, in closed forms; the source coordinates, the identifiers and the paths of the tool are dropped here, the parent revalidates the rest

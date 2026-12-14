@@ -1999,7 +1999,7 @@ def k1543(c):
         finally:
             pdf_guard.require = real
         c.eq((got, counts, g.calls), ({}, [('local', 'auto-unavailable', 1)], []), 'the vectors libraries (pdfplumber…) are required before any child starts', what='vectors')
-        for answer in ({'error': 'failed'}, {'pages': 13, 'texts': []}, 'x'):
+        for answer in ({'error': 'failed'}, {'pages': 21, 'texts': []}, 'x'):
             pdf_guard.require = lambda purpose, versions_of=None: None
             try:
                 with _Guard(pdf_guard, [answer]):
