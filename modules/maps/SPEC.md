@@ -1345,8 +1345,10 @@ cursor until all fingers are up.
   from `quote.nav.missing`: « Temps indisponibles : la fiche « … » n'a pas de « Croisière · TAS (kt) ». ») with « Compléter la fiche »
   as its gesture — not when the follow-up unfolded beside says it (`S.followGap`; the open view is redrawn when that changes): the cause
   is never written twice on one screen; the « wind unknown » line is not said (it speaks of a ground speed equal to a TAS there is not).
-  Without a speed the heading is not computed: the track (true, or magnetic when the declination is known) takes the heading's column
-  (« Rv » / « Rm »), so the line visible at 390 keeps a true value. The follow-up
+  Without a speed the heading is not computed: where the right-hand columns are not on screen (under 600 px) the track (true, or magnetic
+  when the declination is known) takes the heading's column (« Rv » / « Rm »), so the line visible at 390 keeps a true value; from 600 px
+  « Rv » has its own column and the heading's keeps its title and its dashes — a column changes sense only when the value has no other
+  place (the ergonomist, 14 Dec 2026). The follow-up
   (`follow.js`) has no default speed any more: without a real ground speed nor the plan's, its line gives the next point, its distance
   and the track (« NEPIX 62 NM → 125° »), no time, and unfolded, the same phrase under the next point; the descent « — ». « Prévu au
   point » shows a fuel only for a flight with a quote (`quote.block`): `progress.fuelRemainingKg` is written by Fuel from the quote

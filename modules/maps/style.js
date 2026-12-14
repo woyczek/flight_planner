@@ -286,8 +286,9 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-nav-table tr.mp-nav-why>td{padding:0 6px 2px}
 [data-module="maps"] .mp-nav-table tr.mp-nav-sub>td{font-size:12px;padding-top:0;padding-bottom:7px}
 [data-module="maps"] .mp-nav-table .mp-nw{display:none}
+[data-module="maps"] .mp-nav-table .mp-nav-wide{display:none}
 [data-module="maps"] .mp-nav-legend{font-size:12px}
-@container (min-width:600px){[data-module="maps"] .mp-nav-table .mp-nw{display:table-cell;font-size:15px;font-weight:500;color:var(--sog-muted)}[data-module="maps"] .mp-nav-table tr.mp-nav-sub{display:none}[data-module="maps"] .mp-nav-table tr.mp-nav-main>td{border-bottom:1px solid var(--sog-border)}}
+@container (min-width:600px){[data-module="maps"] .mp-nav-table .mp-nav-narrow{display:none}[data-module="maps"] .mp-nav-table .mp-nav-wide{display:inline}[data-module="maps"] .mp-nav-table .mp-nw{display:table-cell;font-size:15px;font-weight:500;color:var(--sog-muted)}[data-module="maps"] .mp-nav-table tr.mp-nav-sub{display:none}[data-module="maps"] .mp-nav-table tr.mp-nav-main>td{border-bottom:1px solid var(--sog-border)}}
 /* Les puces Profil · Météo · « i » (§ 7.1.13, 4e affinement) : toujours trois, DANS la ligne d'en-tête, à droite (plus de colonne à droite du
    dessin, qui prend toute la largeur et toute la hauteur sous la ligne). Poignée nue (position par défaut) : puces de 28 px (la hauteur et
    la zone de toucher de 44 px sont celles de la primitive du cadre, frame/INTEGRATION.md § 11) ; ligne de titre (agrandie, réduite, colonne

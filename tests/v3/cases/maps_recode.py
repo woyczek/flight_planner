@@ -16560,8 +16560,8 @@ def d433(c):
     c.until("() => !!document.querySelector('[data-module=\"maps\"] .mp-dbody[data-kind=nav]:not([hidden]) .mp-nav table')", timeout=8000, what='the plan')
     c.wait(500)
     p = c.js("""() => { const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), b = document.querySelector('[data-module="maps"] .mp-dbody[data-kind=nav] .mp-nav');
-      const gaps = [...b.querySelectorAll('[data-navgap]')], lines = [...b.querySelectorAll('[data-line]')].map(e => n(e.textContent)), rows = [...b.querySelectorAll('tr.mp-nav-main')].map(r => [...r.cells].map(td => n(td.textContent)));
-      return { gaps: gaps.map(e => n(e.textContent)), first: b.querySelector('[data-line]')?.hasAttribute('data-navgap'), lines, head1: n(b.querySelectorAll('thead th')[1]?.textContent), rows, total: n(b.querySelector('tr.mp-nav-total')?.cells[3]?.textContent) } }""")
+      const gaps = [...b.querySelectorAll('[data-navgap]')], lines = [...b.querySelectorAll('[data-line]')].map(e => n(e.textContent)), rows = [...b.querySelectorAll('tr.mp-nav-main')].map(r => [...r.cells].map(td => n(td.innerText)));
+      return { gaps: gaps.map(e => n(e.textContent)), first: b.querySelector('[data-line]')?.hasAttribute('data-navgap'), lines, head1: n(b.querySelectorAll('thead th')[1]?.innerText), rows, total: n(b.querySelector('tr.mp-nav-total')?.cells[3]?.textContent) } }""")
     folded = c.js("() => !document.querySelector('.mp-follow [data-follow-gap]')")
     if folded:   # the phone: opening the sheet folds the follow-up to its line, the plan says the cause at its head
         c.eq([p['gaps'], p['first']], [[_D433_PHRASE + 'Compléter la fiche'], True], 'the follow-up folded: the cause said once, the first line of the plan, '
@@ -16573,10 +16573,15 @@ def d433(c):
          'the unknown wind\'s line is not said: it speaks of a ground speed equal to a true airspeed there is not', what='no wind line')
     c.eq([r[0] for r in p['rows']], ['LUGEN', 'NEPIX', 'LFML'], 'the legs are kept, one per point', what='legs')
     # the columns: point, heading, IAS, time, true track, magnetic track, true airspeed, ground speed, running total
-    c.eq([[r[1], r[3], r[4], r[7], r[8]] for r in p['rows']], [['150°', '—', '150°', '—', '—'], ['125°', '—', '125°', '—', '—'], ['118°', '—', '118°', '—', '—']],
-         'each leg: its time, ground speed and running total « — »; its true track kept, and in the heading\'s column (visible at 390) '
-         '(red before: three dashes at 390)', what='times')
-    c.eq(p['head1'], 'Rv', 'the column says it holds the true track', what='column')
+    if c.width < 600:   # the right-hand columns are not on screen: the true track takes the heading's column
+        c.eq([[r[1], r[3]] for r in p['rows']], [['150°', '—'], ['125°', '—'], ['118°', '—']],
+             'each leg: its time « — »; its true track in the heading\'s column, the only place it can be seen (red before: three dashes)', what='times')
+        c.eq(p['head1'], 'Rv', 'the column says it holds the true track', what='column')
+    else:               # « Rv » has its own column: the heading's column keeps its sense, its dashes and its title
+        c.eq([[r[1], r[3], r[4], r[7], r[8]] for r in p['rows']], [['—', '—', '150°', '—', '—'], ['—', '—', '125°', '—', '—'], ['—', '—', '118°', '—', '—']],
+             'each leg: heading, time, ground speed and running total « — »; its true track in its own column', what='times')
+        c.eq(p['head1'], 'Cap vrai', 'the heading\'s column keeps its title: a column changes sense only when the value has no other place '
+             '(red before: « Rv » twice)', what='column')
     c.eq(p['total'], '—', 'the total « — » (red before: NaN or a crash on a null running total)', what='total')
     c.shot(f'D433_plan_{c.width}.png')
     # a timed flight (the quote's minutes) and a real position without ground speed, no navigation plan: the gap to the planned position

@@ -53,8 +53,9 @@ export function navHtml(nav, t, {
   // inconnu ne se dit pas (elle parle d'une vitesse sol égale à la vitesse vraie, qu'il n'y a pas)
   const gap = SG.sayRaw('time', nav.missing, t, SG.editLink),
     mag = !!nav.magKnown,
-    // sans vitesse, le cap n'est pas calculé : à toutes les largeurs la route (vraie, ou magnétique quand la déclinaison est connue) prend
-    // sa colonne — à 390 la ligne garde une valeur vraie (l'ergonome, 14/12)
+    // sans vitesse, le cap n'est pas calculé : là où les colonnes de droite (Rv, Rm) ne sont PAS à l'écran (sous 600 px), la route (vraie, ou
+    // magnétique quand la déclinaison est connue) prend sa colonne — à 390 la ligne garde une valeur vraie ; là où elles le sont, la colonne
+    // reste le cap, ses tirets et son en-tête : une colonne ne change de sens que si l'information n'a pas d'autre place (l'ergonome, 14/12)
     noSpeed = !!gap || rows.every(r => r.tasKt == null && r.gsKt == null),
     head = [gap && !gapSaid && {
       kind: 'reserve',
@@ -88,7 +89,8 @@ export function navHtml(nav, t, {
       // profil — le niveau s'écrit une seule fois par écran, d'une seule façon (l'ergonome, 14 déc. 2026)
       const name = r.kind === 'point' ? `<span class="mp-nav-pt">${esc(r.to)}</span>` :
         `<span class="f-muted mp-nav-mark">${esc(r.ft != null ? `${r.to} · ${level(r.ft)}` : r.to)}</span>`,
-        cap = noSpeed ? (mag ? r.magDeg : r.trueDeg) : mag ? r.headingMagDeg : r.headingTrueDeg,
+        cap = mag ? r.headingMagDeg : r.headingTrueDeg,
+        capCell = noSpeed ? `<span class="mp-nav-narrow">${deg(mag ? r.magDeg : r.trueDeg)}</span><span class="mp-nav-wide">${deg(cap)}</span>` : deg(cap),
         why = r.iasKt == null && r.iasWhy && !said.has(r.phase) ? (said.add(r.phase), t(r.phase === 'climb' ? TX.navWhyClimb : TX
           .navWhyDescent, {
             v: r.tasKt ?? '—',
@@ -97,7 +99,7 @@ export function navHtml(nav, t, {
         sub = [`${t(TX.navRv)} ${deg(r.trueDeg)}`, `${t(TX.navRm)} ${deg(r.magDeg)}`, `${t(TX.navVv)} ${kt(r.tasKt)}`, `${t(TX.navVs)} ${kt(r.gsKt)}`,
           `${t(TX.navCum)} ${hmn(r.cum)}`
         ].join(' · ');
-      return `<tr class="mp-nav-main" data-nav="${esc(r.kind)}"><td>${name}</td><td class="f-num mp-nav-big">${deg(cap)}</td><td class="f-num mp-nav-big">${r.iasKt == null ? '<span class="f-muted">—</span>' : kt(r.iasKt)}</td><td class="f-num mp-nav-big">${hmn(r.min)}</td>` +
+      return `<tr class="mp-nav-main" data-nav="${esc(r.kind)}"><td>${name}</td><td class="f-num mp-nav-big">${capCell}</td><td class="f-num mp-nav-big">${r.iasKt == null ? '<span class="f-muted">—</span>' : kt(r.iasKt)}</td><td class="f-num mp-nav-big">${hmn(r.min)}</td>` +
         `<td class="f-num mp-nw">${deg(r.trueDeg)}</td><td class="f-num mp-nw">${deg(r.magDeg)}</td><td class="f-num mp-nw">${kt(r.tasKt)}</td><td class="f-num mp-nw">${kt(r.gsKt)}</td><td class="f-num mp-nw">${hmn(r.cum)}</td></tr>` +
         (why ? `<tr class="mp-nav-why"><td colspan="9">${typedLines([{ kind: 'reserve', text: why }], { t })}</td></tr>` : '') +
         `<tr class="mp-nav-sub"><td colspan="9" class="f-muted">${esc(sub)}</td></tr>`;
@@ -113,7 +115,7 @@ export function navHtml(nav, t, {
       text: t(TX.navPhaseWind)
     }] : []).concat(head.filter(l => l.kind !== 'reserve'));
   return `${typedLines(above, { t })}` +
-    `<table class="f-table mp-nav-table"><thead><tr><th>${esc(t(TX.navTo))}</th><th class="f-num">${esc(t(noSpeed ? (mag ? TX.navRm : TX.navRv) : mag ? TX.navCapMag : TX.navCapTrue))}</th><th class="f-num">${esc(t(TX.navVi))}</th><th class="f-num">${esc(t(TX.navTime))}</th>` +
+    `<table class="f-table mp-nav-table"><thead><tr><th>${esc(t(TX.navTo))}</th><th class="f-num">${noSpeed ? `<span class="mp-nav-narrow">${esc(t(mag ? TX.navRm : TX.navRv))}</span><span class="mp-nav-wide">${esc(t(mag ? TX.navCapMag : TX.navCapTrue))}</span>` : esc(t(mag ? TX.navCapMag : TX.navCapTrue))}</th><th class="f-num">${esc(t(TX.navVi))}</th><th class="f-num">${esc(t(TX.navTime))}</th>` +
     `<th class="f-num mp-nw">${esc(t(TX.navRv))}</th><th class="f-num mp-nw">${esc(t(TX.navRm))}</th><th class="f-num mp-nw">${esc(t(TX.navVv))}</th><th class="f-num mp-nw">${esc(t(TX.navVs))}</th><th class="f-num mp-nw">${esc(t(TX.navCum))}</th></tr></thead>` +
     `<tbody>${body}<tr class="mp-nav-total"><td>${esc(t(TX.navTotal))}</td><td></td><td></td><td class="f-num mp-nav-big">${hmn(rows.at(-1).cum)}</td><td class="mp-nw" colspan="5"></td></tr></tbody></table>` +
     `${typedLines(below, { t })}` +
