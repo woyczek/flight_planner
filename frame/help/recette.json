@@ -7935,6 +7935,14 @@
    "closes": "Un commit fix qui branche ces trois fichiers sur pdf_guard.check_library(…, plain=True) avant leur premier import de pypdfium2, ou qui le dit dans leur en-tête.",
    "state": "todo",
    "blocks": "Rien pour le lanceur : ses enfants contrôlent déjà la borne (lot de Sécurisation du 14/12)."
+  },
+  {
+   "id": "Q-0389",
+   "file": "tools/report-vfr/vac_trace_geometry.py, tools/report-vfr/vac_circuit_indications.py, tools/report-vfr/vac_auto.py",
+   "question": "Tour de piste, ton état du 14/12 comparé à tes verdicts attendus du 09/12. Désaccord : LFLE 14 lu main droite, attendu « les deux mains, main gauche de préférence en 14 ». Deux mains rendues en une : LFMI 15 lu main droite seule, attendu « les deux mains, main droite de préférence ». Pistes manquantes : LFRN 10, 14, 32R, 14L ; LFPN 07R ; LFLC 26, 26R, 01, 08, 08L ; LFMI 33 ; LFMD 17, 04, 22. Non lus : LFRS (21 MD, 03 MG attendus), LFMX. Pas dans ton tableau : LFSB, LFMN, LFPB.",
+   "closes": "Un commit fix où LFLE 14 ne rend plus une main contraire au verdict attendu (la bonne, ou « doute »), et LFMI 15 rend les deux mains avec sa préférence ; les pistes manquantes au fil de tes relivraisons.",
+   "state": "todo",
+   "blocks": "L’affichage du sens lu sur la Carte (SOG-0855) : tant qu’une main lue contredit le validé, l’ergonome décide de ce que l’écran en fait. Rien ne bloque le départ des lecteurs à midi (aucun écran ne les lit encore)."
   }
  ],
  "paths": {
