@@ -9265,7 +9265,7 @@ function refresh(now = false) {
   })));
   // décision du niveau
   const dec = $('[data-dec]');
-  if (!sheet) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.noSheet))}</p>`;
+  if (!sheet) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.noSheet))}</p><p data-nosheet-go><a class="f-btn" href="?app=maintenance#aircraft?view=sheets">${esc(tt(TX.createInMaint))}</a></p>`;
   else if (!C.perf) dec.innerHTML = SG.gapHtml(C, 'level', tt, S, maintenanceLink, esc) || `<p class="f-muted">${esc(tt(TX.noModel))}</p>`;
   else if (!q) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.noDistance))}</p>`;
   else if (!D) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.reasons.short))}</p>`;
@@ -9281,7 +9281,7 @@ function refresh(now = false) {
   setLine('pastdate', said('reserve', past));
   // résultat collant : sa partie annoncée (la ligne d'instruments, au-dessus, ne l'est pas : SOG-0048)
   const res = $('[data-block="result"] > [data-res]');
-  if (!q) res.innerHTML = SG.gapHtml(C, 'quote', tt, S, maintenanceLink, esc) || `<span class="f-muted">${esc(tt(sheet ? TX.noDistance : TX.noSheet))}</span>`;
+  if (!q) res.innerHTML = SG.gapHtml(C, 'quote', tt, S, maintenanceLink, esc) || `<span class="f-muted">${esc(tt(sheet ? TX.noDistance : TX.noSheet))}</span>${sheet ? '' : ` <a class="f-btn" data-nosheet-go href="?app=maintenance#aircraft?view=sheets">${esc(tt(TX.createInMaint))}</a>`}`;
   else if (!q.hasFuel) res.innerHTML = SG.html(SG.say(C, 'quote', tt, S, maintenanceLink, tt(TX.noFuel)), esc); // le champ manquant nommé
   else {
     const range = !q.windKnown && Number.isFinite(q.blockLow) && Number.isFinite(q.blockHigh) && Math.round(q.blockLow) !== Math.round(q

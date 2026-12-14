@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 - **The testers’ archive names what arrived since its white list was drawn**: the satellite view (its launcher module, scripts and style), the approach-chart helpers and their child process, three VAC readers, and the scripts and styles of the chart workbench, without which the archive was refused or served pages with nothing behind them (case I107 now also checks the scripts, styles and PDF child processes).
+- Fuel, no sheet at all: « Aucune fiche : créez-en une dans Maintenance › Aéronefs… » carries the gesture « Créer dans Maintenance » (existing words), under the level decision and in the result bar; it opens the Sheets view of Aéronefs (?view=sheets), « Nouvelle fiche » in sight at 390, at any level of the device (the ergonomist 15 Dec 2026; case F443)
 - Help, Fuel and Data, Special cases: « Sans base aéronautique sur ce poste, l'écran l'annonce et propose « Construire une base », qui ouvre Données. », in four languages (the ergonomist 15 Dec 2026, for the alpha)
 - “Build” of the aircraft base no longer says it finished when the base holds no type (nothing downloaded): it says to enter the ICAO types, then “Download” and “Build”.
 - On a workstation with no data repository, the aircraft base built there is now read by the application: “Build” also lays it in `data/AircraftDB/`, and the launcher says it has data as soon as that base is there.

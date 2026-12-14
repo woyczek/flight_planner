@@ -16877,3 +16877,40 @@ def f446(c):
                                                                  ('cruise.fuelFlowPerHour', 'level'), ('cruise.fuelFlowPerHour', 'quote')]),
          'the rule itself: no TAS stops the level, the quote and the times; no fuel flow stops the level and the quote', what='the rule')
     c.eq([r['type'], r['sheet']], ['type', True], 'no sheet of one\'s own (a type estimate): « Auto » refused on both sides', what='no sheet')
+
+
+@case('F443', 'No sheet at all: « Aucune fiche : créez-en une dans Maintenance › Aéronefs… » carries the gesture « Créer dans Maintenance », under the level decision and in the '
+      'result bar; at the level « Courant » (Maintenance absent from the switcher) the gesture opens Maintenance › Aéronefs all the same', 'F', tags=('fuel',),
+      designs=('standard',), night=False,
+      rule="The relay, 15 Dec 2026, for the alpha: « Pour un testeur au niveau Courant, Maintenance est grisée et la phrase n'a pas de lien … « Créer dans Maintenance » "
+           "(TX.createInMaint, sans texte neuf) sous noSheet, aux deux endroits, avec un cas » — the existing gesture of the list of sheets, no new text")
+def f443(c):
+    c.open('fuel', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.settle()
+    c.until("!!document.querySelector('[data-module=fuel] [data-dec] [data-nosheet-go] a')", timeout=15000,
+            what='the gesture under « Aucune fiche » of the level decision (red before: the sentence alone, no gesture)')
+    r = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim(), M = document.querySelector('[data-module=fuel]'),
+      d = M.querySelector('[data-dec]'), res = M.querySelector('[data-block="result"] > [data-res]'), a = d.querySelector('[data-nosheet-go] a'), b = res?.querySelector('a[data-nosheet-go]');
+      return { dec: [n(d.querySelector('p').textContent), n(a.textContent), a.getAttribute('href')], res: res ? [n(res.querySelector('span').textContent), b && n(b.textContent), b && b.getAttribute('href')] : null } }""")
+    said = 'Aucune fiche : créez-en une dans Maintenance › Aéronefs, ou choisissez un type (estimation).'
+    c.eq(r, {'dec': [said, 'Créer dans Maintenance', '?app=maintenance#aircraft?view=sheets'], 'res': [said, 'Créer dans Maintenance', '?app=maintenance#aircraft?view=sheets']},
+         'the sentence, then the gesture of the list of sheets with its words, to the Sheets view of Maintenance › Aéronefs (?view=sheets), at both places', what='gesture')
+    c.js("() => { document.querySelector('[data-module=fuel] [data-dec]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'F443_fuel_nosheet_{c.width}.png')
+    # level « Courant »: Maintenance is not in the switcher, the gesture opens it all the same (its floor, Complet) on Aéronefs
+    c.js("() => { document.querySelector('[data-module=fuel] [data-dec] [data-nosheet-go] a').click(); return true }")
+    c.until("() => /app=maintenance/.test(location.search) && !!document.querySelector('[data-module=aircraft]')", timeout=20000,
+            what='Maintenance › Aéronefs opened by the gesture at the level « Courant »')
+    c.settle()
+    c.wait(600)
+    # where the gesture lands: the Sheets view alone, its « Nouvelle fiche » seen WITHOUT scrolling (the ergonomist, 15 Dec: the condition of the gesture)
+    c.until("() => !!document.querySelector('[data-module=aircraft] [data-sheets]')", timeout=20000, what='the Sheets view of Aéronefs (red before: the Fleet tab)')
+    c.settle()
+    c.wait(600)
+    seen = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim();
+      const b = [...document.querySelectorAll('[data-module=aircraft] button')].find(e => e.offsetParent && n(e.textContent) === 'Nouvelle fiche'), r = b?.getBoundingClientRect();
+      return b ? r.top >= 0 && r.bottom <= innerHeight : null }""")
+    c.eq(seen, True, '« Nouvelle fiche » is on screen without scrolling', what='new sheet seen')
+    c.shot(f'F443_aeronefs_sheets_{c.width}.png')
+    c.check_errors()
