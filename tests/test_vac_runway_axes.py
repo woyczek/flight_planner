@@ -49,6 +49,43 @@ class RunwayAxes(unittest.TestCase):
   with self.assertRaises(ValueError):read(o+[{'ref':'L0','path':[]}])
   o={'ref':'C0','path':[['h']]*R.MAX_COMMANDS};self.assertEqual(read([o])['stats']['commands'],R.MAX_COMMANDS);o['path'].append(['h'])
   with self.assertRaises(ValueError):read([o])
+ def test_extended_axis_caption_corridors_at_boundary_and_beyond(self):
+  rows=[{'text':text,'x':x,'y':y} for text,x,y in [('091°',0,110),('271°',260,110),('09',0,110),('27',260,110)]]
+  self.assertEqual({a['runways'][0] for a in read(records=rows)['axes']},{'09','27'})
+  for changes in ([('091°',-.001,110)],[('271°',260.001,110)],[('091°',0,125.001)],[('271°',260,125.001)]):
+   bad=copy.deepcopy(rows)
+   for text,x,y in changes:
+    next(r for r in bad if r['text']==text).update(x=x,y=y)
+   # Out-of-map or outside the finite caption corridor cannot resolve an axis.
+   self.assertEqual(read(records=bad)['axes'],[])
+ def test_extended_caption_ambiguity_and_reverse_paint_stay_source_bound(self):
+  rows=[{'text':text,'x':x,'y':y} for text,x,y in [('091°',20,112),('271°',240,112),('09',20,112),('27',240,112)]]
+  a=line('L0',110);a['path'].reverse();a['path'][0][0]='m';a['path'][1][0]='l'
+  self.assertEqual({x['runways'][0] for x in read([a],rows)['axes']},{'09','27'})
+  self.assertEqual(read(records=rows+[dict(rows[0],x=21)])['axes'],[])
+  wrong=copy.deepcopy(rows);wrong[1]['text']='272°';self.assertEqual(read(records=wrong)['axes'],[])
+  for r in rows:r['y']=140
+  self.assertEqual(read(records=rows)['axes'],[])
+ def test_arrow_corridor_extension_requires_the_same_published_caption(self):
+  rows=[{'text':text,'x':x,'y':y} for text,x,y in [('091°',20,112),('271°',240,112),('09',20,112),('27',240,112)]];report=read(records=rows)
+  for tip,axis,name in [([0,110],[1,0],'09'),([260,110],[-1,0],'27')]:
+   arrow={'objectRef':'C2','tipPdfXY':tip,'axisPdf':axis};self.assertEqual(R.associate([arrow],report)[0]['axis']['runways'],[name])
+   bad=dict(arrow,tipPdfXY=[tip[0]-.001 if name=='09' else tip[0]+.001,110]);self.assertIsNone(R.associate([bad],report)[0]['axis'])
+  for ax in report['axes']:ax['headingEvidence']=[]
+  self.assertIsNone(R.associate([{'objectRef':'C2','tipPdfXY':[0,110],'axisPdf':[1,0]}],report)[0]['axis'])
+ def test_immediate_caption_family_is_not_erased_by_remote_printed_legends(self):
+  rows=labels()+[{'text':'091°','x':20,'y':110}];self.assertEqual({a['runways'][0] for a in read(records=rows)['axes']},{'09','27'})
+  # Two separate immediate captions remain ambiguous; this is not nearest-choice.
+  self.assertEqual(read(records=rows+[{'text':'091°','x':85,'y':110}])['axes'],[])
+ def test_arrow_caption_scan_is_once_per_axis_and_has_a_closed_bound(self):
+  report=read();arrow={'objectRef':'C2','tipPdfXY':[90,110],'axisPdf':[1,0]};calls=[];pattern=R._Q
+  class Counter:
+   def fullmatch(self,text):calls.append(text);return pattern.fullmatch(text)
+  with patch.object(R,'_Q',Counter()):self.assertEqual(len(R.associate([arrow]*64,report)),64)
+  self.assertEqual(len(calls),4)
+  # Two original reciprocal caption records are the entire allowed evidence.
+  report['axes'][0]['headingEvidence'].append(copy.deepcopy(report['axes'][0]['headingEvidence'][0]))
+  with self.assertRaisesRegex(ValueError,'caption bound'):R.associate([arrow],report)
  def test_unknown_frame_is_an_unread_not_absence_and_no_disk_is_used(self):
   self.assertEqual(R.read([],[],bounds=None,sha256='a'*64,page=1)['unread'],['map-frame-unread']);import builtins
   with patch.object(builtins,'open',side_effect=AssertionError('unexpected disk access')):self.assertEqual(read(),read())

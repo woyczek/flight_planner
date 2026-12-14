@@ -38,6 +38,9 @@ def read(objects,records,*,bounds,sha256,page,table=None):
  if bounds is None:out['unread']=['map-frame-unread'];return out
  if not isinstance(bounds,(list,tuple)) or len(bounds)!=4 or not point(bounds[:2]) or not point(bounds[2:]) or bounds[0]>=bounds[2] or bounds[1]>=bounds[3]:raise ValueError('runway axis map frame')
  def inside(p):return bounds[0]<=p[0]<=bounds[2] and bounds[1]<=p[1]<=bounds[3]
+ def caption(p,a,b):
+  direction=unit(vec(a,b));delta=vec(a,p)
+  return direction is not None and -100<=dot(delta,direction)<=10 and abs(cross(delta,direction))<=15
  labels=[];headings=[]
  for r in records:
   if not isinstance(r,dict) or not isinstance(r.get('text'),str) or len(r['text'])>500 or not point([r.get('x'),r.get('y')]):raise ValueError('runway axis label')
@@ -115,17 +118,22 @@ def read(objects,records,*,bounds,sha256,page,table=None):
   strips.append({'diagramPdfXY':ends,'widthPt':w,'method':'wide-straight-stroke' if wide else 'filled-strip','source':[source]})
  out['strips']=strips;stats['strips']=len(strips)
  for strip in strips:
-  ends=strip['diagramPdfXY'];u=unit(vec(*ends));near=[[],[]]
+  ends=strip['diagramPdfXY'];u=unit(vec(*ends));near=[[],[]];extended=[[],[]]
   for value,r in headings:
    p=[r['x'],r['y']]
    for i in (0,1):
     check()
     if math.dist(p,ends[i])<=45 and abs(cross(vec(ends[i],p),u))<=15:near[i].append((value,r))
+    if caption(p,ends[i],ends[1-i]):extended[i].append((value,r))
   pairs=[]
-  for a in near[0]:
-   for b in near[1]:
-    check()
-    if (a[0]-b[0])%360==180:pairs.append((a,b))
+  # The existing immediate-caption family has precedence. A new remote caption
+  # must not erase a uniquely read local pair on a short parallel runway strip.
+  for group in (near,extended):
+   for a in group[0]:
+    for b in group[1]:
+     check()
+     if (a[0]-b[0])%360==180:pairs.append((a,b))
+   if pairs:break
   if len(pairs)!=1:strip['unread']='heading-association-unresolved';stats['unresolved']+=1;continue
   for index,(heading,r) in enumerate(pairs[0]):
    a,b=ends[index],ends[1-index];opposite=pairs[0][1-index][0];names=[v['runway'] for v in table_rows if v['qfuValue']==heading];method='source-table';runway_evidence=[{'runway':v['runway'],'source':v['source']} for v in table_rows if v['qfuValue']==heading]
@@ -133,12 +141,12 @@ def read(objects,records,*,bounds,sha256,page,table=None):
     found=[]
     for label in labels:
      check();name=label['text'].strip()
-     if math.dist([label['x'],label['y']],a)<=25 and abs((heading-int(name[:2])*10+180)%360-180)<=5:
+     if caption([label['x'],label['y']],a,b) and abs((heading-int(name[:2])*10+180)%360-180)<=5:
       reciprocal=f'{(int(name[:2])+17)%36+1:02d}'+{'L':'R','R':'L','C':'C'}.get(name[2:],'')
       matches=[]
       for z in labels:
        check()
-       if z['text'].strip()==reciprocal and math.dist([z['x'],z['y']],b)<=25:matches.append(z)
+       if z['text'].strip()==reciprocal and caption([z['x'],z['y']],b,a):matches.append(z)
       if len(matches)==1:found.append(name);runway_evidence.append({'runway':name,'source':{'runway':[evidence(label)],'opposite':[evidence(matches[0])]}})
     names=found;method='map-designators'
    out['axes'].append({'runways':sorted(names),'candidateRunways':sorted(names),'publishedHeading':heading,'diagramPdfXY':[a,b],'widthPt':strip['widthPt'],'stripRefs':[x['ref'] for x in strip['source']],'headingEvidence':[evidence(r),evidence(pairs[0][1-index][1])],'association':method,'runwayEvidence':runway_evidence,'sha256':sha256,'page':page,'requiresReview':True,'unread':['diagram-axis-unqualified','qfu-reference-unqualified','conditions-unread']})
@@ -160,14 +168,25 @@ def read(objects,records,*,bounds,sha256,page,table=None):
 def associate(arrows,report):
  """Unique source axis only; no closest-axis guess or aircraft permission."""
  if not isinstance(arrows,list) or len(arrows)>64 or not isinstance(report,dict) or not isinstance(report.get('axes'),list) or len(report['axes'])>64:raise ValueError('runway arrow input bound')
+ prepared=[]
+ for axis in report['axes']:
+  if len(axis['runways'])!=1:continue
+  a,b=axis['diagramPdfXY'];u=unit(vec(a,b));upstream=50;evidence=axis.get('headingEvidence',[])
+  if not isinstance(evidence,list) or len(evidence)>2:raise ValueError('runway arrow caption bound')
+  # The two original captions are examined once per axis, never per arrow.
+  for e in evidence:
+   q=_Q.fullmatch(e.get('text',''))
+   if q and int(q[1])==axis.get('publishedHeading') and point(e.get('pdfXY')) and e.get('sha256')==report.get('sha256') and e.get('page')==report.get('page'):
+    station=dot(vec(a,e['pdfXY']),u)
+    if -100<=station<=10 and abs(cross(vec(a,e['pdfXY']),u))<=15:upstream=max(upstream,min(120,-station+20))
+  prepared.append((axis,a,u,upstream))
  out=[]
  for arrow in arrows:
   tip=arrow.get('tipPdfXY');direction=arrow.get('axisPdf')
   if not point(tip) or not point(direction) or not isinstance(arrow.get('objectRef'),str):raise ValueError('runway arrow values')
   matches=[]
-  for axis in report['axes']:
-   if len(axis['runways'])!=1:continue
-   a,b=axis['diagramPdfXY'];u=unit(vec(a,b));v=vec(a,tip)
-   if dot(u,direction)>=math.cos(math.radians(20)) and -50<=dot(v,u)<=10 and abs(cross(u,v))<=axis['widthPt']/2+2:matches.append(axis)
+  for axis,a,u,upstream in prepared:
+   v=vec(a,tip)
+   if dot(u,direction)>=math.cos(math.radians(20)) and -upstream<=dot(v,u)<=10 and abs(cross(u,v))<=axis['widthPt']/2+2:matches.append(axis)
   out.append({'arrowRef':arrow['objectRef'],'axis':matches[0] if len(matches)==1 else None,'reason':None if len(matches)==1 else 'runway-arrow-ambiguous' if matches else 'runway-arrow-unresolved'})
  return out
