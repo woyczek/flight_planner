@@ -5115,6 +5115,69 @@ def i74(c):
     c.eq(bad, [], 'every launcher start of the bench carries --no-sim', what='launcher without --no-sim')
 
 
+@case('I109', 'No company website is read until a company is set on the workstation; then the screen says where the fleet is read once a day', 'I', phone=False, langs4=True, screens4=True,
+      rule='Securisation (14 Dec 2026), decided by the ergonomist before the alpha: a fresh workstation contacted flotte.defa-virtual.fr on its own, because the suite has a default company. '
+           'The daily read starts only once a company is saved on the workstation; a workstation whose launcher already read the site keeps it')
+def i109(c):
+    import json
+    asked, state = [], {'auto': True, 'last': '', 'pages': {}}
+
+    def handler(route):
+        req = route.request
+        if not req.url.split('?')[0].endswith('/__setup/defa-site'):
+            route.fulfill(status=404, content_type='application/json', body='{}')
+            return
+        if req.method == 'POST':
+            asked.append(json.loads(req.post_data or '{}'))
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(state))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    # files a clone without data nor built bases does not have: the V2 pages ask for them
+    c.context.route(re.compile(r'/(data/[^?]*\.js|AircraftDB/aircraft_(db|perf)\.js)(\?|$)'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=''))
+    said = {'fr': ('Flotte lue une fois par jour sur flotte.defa-virtual.fr.', 'Aucune compagnie réglée sur ce poste\u202f: aucun site n’est lu automatiquement.'),
+            'en': ('Fleet read once a day from flotte.defa-virtual.fr.', 'No airline set on this computer: no website is read automatically.'),
+            'de': ('Flotte einmal am Tag von flotte.defa-virtual.fr gelesen.', 'Auf diesem Rechner ist keine Fluggesellschaft eingestellt: Es wird keine Website automatisch gelesen.'),
+            'es': ('Flota leída una vez al día en flotte.defa-virtual.fr.', 'Ninguna aerolínea configurada en este equipo: no se lee ningún sitio automáticamente.')}[c.lang]
+    # any V2 page loads the script: a light one for the reads, the first run only for its button
+    url, first_run = f'{c.base}/apps/settings/profil.html', f'{c.base}/apps/settings/premier_lancement.html'
+
+    def load(path=url):
+        c.page.goto(path, wait_until='load')
+        c.page.wait_for_function('!!window.DefaSite && !!window.RepositoryNav', timeout=20000)
+
+    load()
+    c.js('l => window.RepositoryNav.setLanguage(l)', c.lang)
+    c.js('() => sessionStorage.clear()')       # one request per tab session: start from a new one
+    asked.clear()
+    load()
+    c.page.wait_for_timeout(5500)      # the page asks 4 s after it is opened
+    c.eq(asked, [], 'no company set: opening a page asks the launcher for no read of a company website', what=str(asked))
+    c.js('() => localStorage.setItem("cpcoAccess:v1", "on")')     # the fleet set is in the Centre
+    load(f'{c.base}/apps/settings/centre.html?base=fleet')
+    c.until('!!document.querySelector("[data-fr-auto]")', timeout=20000, what='the fleet set shows the automatic box')
+    c.eq(c.js('(() => { const b = document.querySelector("[data-fr-auto]"); return [b.checked, b.disabled, document.querySelector("[data-fr-why]")?.textContent] })()'),
+         [False, True, said[1]], 'no company set: the box is not ticked and cannot be, the line says why')
+    c.js('() => localStorage.removeItem("cpcoAccess:v1")')
+    load(first_run)
+    c.page.wait_for_timeout(4000)    # the blocks the first run embeds finish building: saving redraws them
+    c.js('document.getElementById("plSaveCompany").click()')
+    c.page.wait_for_timeout(3000)
+    # KNOWN, older than this case: saving redraws the embedded aeronautical block twice and the first pass finds its map slot gone
+    # (shared/maintenance_page.js, « replaceWith »); that error alone is set aside, reported to the relay
+    c.errors[:] = [e for e in c.errors if "reading 'replaceWith'" not in e]
+    c.until('w => (document.getElementById("plCompanyMsg")?.textContent || "").includes(w)', arg=said[0], timeout=8000, what='saving the airline says where the fleet is read once a day')
+    load()
+    c.page.wait_for_timeout(5500)
+    c.eq([(a.get('auto'), str((a.get('pages') or {}).get('flotte', '')).startswith('https://flotte.defa-virtual.fr/')) for a in asked], [(True, True)],
+         'company saved: the daily read is asked once', what=str(asked))
+    # a workstation set before this rule: no company saved, the launcher has already read the site
+    c.js('() => { localStorage.removeItem("suiteVA:v1"); localStorage.removeItem("suiteSources:v1"); sessionStorage.clear() }')
+    state['pages'] = {'flotte': {'ok': True, 'at': '2026-12-01T10:00:00', 'message': 'ok'}}
+    asked.clear()
+    load()
+    c.page.wait_for_timeout(5500)
+    c.eq([a.get('auto') for a in asked], [True], 'a workstation whose launcher already reads the site keeps its daily read', what=str(asked))
+
+
 @case('I75', 'The launcher started with --no-sim makes NO connection to a simulator: a fake X-Plane counts its connections, with a flight under way the count stays at 0 (SOG-0757 c)', 'I', static=True,
       rule="SOG-0757 (the bench, 30 Nov 2026): the proof of the guard; a control first (without OFF the fake X-Plane IS reached: the count works), then the same passes with sim_position.OFF: no connection at all and « no position »; then a real launcher with --no-sim answers 204 to /__setup/sim/position")
 def i75(c):

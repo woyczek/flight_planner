@@ -8,6 +8,8 @@
   // aircraft_fleet.js et defa_reference.js ; puis les types d'aéronefs inconnus de la base (flotte, journal, appareils
   // individuels) sont complétés en tâche de fond. Une demande par onglet et par session au plus ; résultat en notification
   // flottante quand une mise à jour a eu lieu (à relire : rechargement ; à envoyer : « Synchroniser »).
+  // L'ouverture d'une page ne demande RIEN tant qu'aucune compagnie n'est réglée sur le poste (14 déc. 2026) : la compagnie par défaut de
+  // la suite, jamais enregistrée, ne suffit pas. Un poste dont le lanceur a déjà lu le site avec succès garde sa mise à jour.
   // Réglage et mise à jour à la demande : Paramètres › Maintenance › Références et dépendances.
   // Mode GitHub (appli sans lanceur, shared/github_data.js) : rien ici — pas de lanceur pour télécharger les pages du site ;
   // la flotte et le journal se mettent à jour sur un poste avec lanceur et arrivent par le dépôt des données.
@@ -92,6 +94,36 @@
     flotte: window.RepositoryNav?.vaUrl?.('fleet') || '',
     log: window.RepositoryNav?.vaUrl?.('log') || ''
   });
+  /** La compagnie est-elle réglée sur ce poste ? Enregistrée au premier lancement ou dans Installation (suiteVA:v1), ou l'adresse de
+   *  son site changée (suiteSources:v1, « defa »). */
+  function companySet() {
+    try {
+      return !!(localStorage.getItem('suiteVA:v1') || JSON.parse(localStorage.getItem('suiteSources:v1') || '{}')?.defa);
+    } catch {
+      return false;
+    }
+  }
+  /** La lecture automatique vaut sur ce poste : compagnie réglée, ou site déjà lu avec succès (s : état du lanceur). */
+  const active = s => companySet() || Object.values(s?.pages || {}).some(r => r?.ok);
+  /** La phrase de l'écran sur la lecture automatique (s : état du lanceur) : où et quand, ou pourquoi elle n'a pas lieu ; '' si
+   *  l'utilisateur l'a coupée ou si la compagnie réglée n'a pas d'adresse. */
+  function sentence(s) {
+    if (!active(s)) return t(['Aucune compagnie réglée sur ce poste : aucun site n’est lu automatiquement.',
+      'No airline set on this computer: no website is read automatically.',
+      'Auf diesem Rechner ist keine Fluggesellschaft eingestellt: Es wird keine Website automatisch gelesen.',
+      'Ninguna aerolínea configurada en este equipo: no se lee ningún sitio automáticamente.'
+    ]);
+    const u = pageUrls();
+    let h = '';
+    try {
+      h = new URL(u.flotte || u.log).host;
+    } catch {}
+    return s?.auto && h ? tf(['Flotte lue une fois par jour sur {h}.', 'Fleet read once a day from {h}.',
+      'Flotte einmal am Tag von {h} gelesen.', 'Flota leída una vez al día en {h}.'
+    ], {
+      h
+    }) : '';
+  }
   /** Une passe (force : même déjà faite aujourd'hui ou réglage coupé) ; état du lanceur, null sans lanceur. */
   async function refresh({
     force = false,
@@ -106,19 +138,23 @@
     report(s);
     return s;
   }
-  // ouverture d'une page : une demande par onglet et par session (le lanceur décide : réglage, une fois par jour)
+  // ouverture d'une page : une demande par onglet et par session (le lanceur décide : réglage, une fois par jour), seulement là où la
+  // lecture automatique vaut ; l'état se lit au lanceur seul (rien ne sort)
   try {
-    if (!sessionStorage.getItem('defaSiteAuto')) {
+    if (!sessionStorage.getItem('defaSiteAuto')) setTimeout(async () => {
+      if (!companySet() && !active(await api())) return;
       sessionStorage.setItem('defaSiteAuto', '1');
-      setTimeout(() => refresh({
+      refresh({
         auto: true
-      }), 4000);
-    }
+      });
+    }, 4000);
   } catch {}
   window.DefaSite = {
     PAGES,
     status: () => api(),
     refresh,
+    active,
+    sentence,
     /** Active ou coupe la mise à jour automatique quotidienne côté lanceur ; renvoie son état (null sans lanceur). */
     setAuto: on => api({
       auto_enabled: !!on

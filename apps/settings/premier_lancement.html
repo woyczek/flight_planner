@@ -1497,8 +1497,11 @@
       fullName: $('plVaFull').value.trim()
     });
     nav.setSource('defa', site);
-    msg('plCompanyMsg', L('Compagnie enregistrée.', 'Airline saved.', 'Fluggesellschaft gespeichert.', 'Aerolínea guardada.'),
-      'ok');
+    // la compagnie est réglée : l'écran dit où sa flotte sera lue d'elle-même
+    const st = await window.DefaSite?.status?.();
+    msg('plCompanyMsg', [L('Compagnie enregistrée.', 'Airline saved.', 'Fluggesellschaft gespeichert.', 'Aerolínea guardada.'),
+      st && window.DefaSite.sentence(st)
+    ].filter(Boolean).join(' '), 'ok');
     companyLoad();
     checklist();
   });
@@ -1583,8 +1586,8 @@
       'Aktualisierung durch den Starter: die Suite mit dem Starter öffnen.',
       'Actualización por el lanzador: abrir la suite con el lanzador.') : [
       `${L('Flotte', 'Fleet', 'Flotte', 'Flota')} : ${f ? `${f.ok ? '✓' : '✗'} ${when(f.at)}${f.ok ? '' : ` — ${String(f.message || '').split('\n')[0]}`}` : L('jamais lue', 'never read', 'nie gelesen', 'nunca leída')}`,
-      `${L('Journal', 'Log', 'Flugbuch', 'Registro')} : ${g ? `${g.ok ? '✓' : '✗'} ${when(g.at)}${g.ok ? '' : ` — ${String(g.message || '').split('\n')[0]}`}` : L('jamais lu', 'never read', 'nie gelesen', 'nunca leído')}`
-    ].join('\n'), !st ? 'warn' : f?.ok ? 'ok' : 'warn');
+      `${L('Journal', 'Log', 'Flugbuch', 'Registro')} : ${g ? `${g.ok ? '✓' : '✗'} ${when(g.at)}${g.ok ? '' : ` — ${String(g.message || '').split('\n')[0]}`}` : L('jamais lu', 'never read', 'nie gelesen', 'nunca leído')}`, DS.sentence(st)
+    ].filter(Boolean).join('\n'), !st ? 'warn' : f?.ok ? 'ok' : 'warn');
     $('plFleetGo').disabled = !st;
     checklist();
   }

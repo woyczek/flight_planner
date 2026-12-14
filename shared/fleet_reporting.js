@@ -176,8 +176,10 @@
         return `${esc(t(def.name))} : ${r ? `${r.ok ? '✓' : '✗'} ${esc(when(r.at))} — ${esc(String(r.message || '').trim().split('\n')[0])}` : esc(t(['jamais', 'never', 'nie', 'nunca']))}`;
       };
       el.innerHTML = `${esc(t(['Depuis le site (pages publiques Flotte et Log des vols)', 'From the website (public Fleet and Flight log pages)', 'Von der Website (öffentliche Seiten Flotte und Flugbuch)', 'Desde el sitio (páginas públicas Flota y Diario de vuelos)']))} — ${Object.entries(D.PAGES).map(([p, def]) => page(p, def)).join(' · ')}
-        <label><input type="checkbox" data-fr-auto${s.auto ? ' checked' : ''}> ${esc(t(['automatique, une fois par jour', 'automatic, once a day', 'automatisch, einmal am Tag', 'automático, una vez al día']))}</label>
+        <label><input type="checkbox" data-fr-auto${s.auto && D.active(s) ? ' checked' : ''}${D.active(s) ? '' : ' disabled'}> ${esc(t(['automatique, une fois par jour', 'automatic, once a day', 'automatisch, einmal am Tag', 'automático, una vez al día']))}</label>
         <button type="button" class="secondary" data-fr-now data-icon="download">${esc(t(['Mettre à jour maintenant', 'Update now', 'Jetzt aktualisieren', 'Actualizar ahora']))}</button>`;
+      // la phrase : où la flotte est lue d'elle-même, ou pourquoi elle ne l'est pas (la case est alors éteinte)
+      if (D.sentence(s)) el.insertAdjacentHTML('beforeend', `<span class="small" data-fr-why>${esc(D.sentence(s))}</span>`);
       el.querySelector('[data-fr-auto]').onchange = async e => {
         await D.setAuto(e.target.checked);
         siteLine();

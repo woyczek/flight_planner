@@ -490,6 +490,7 @@ RULES = [
     ('tools/launch.py', ['I8', 'A12', 'A29', 'I', 'K1660', 'K1667'], 'the launcher: its routes, Settings, the client of the frame'),
     ('tools/jobs_view.py', ['K1660', 'K1661', 'K1662', 'K1663', 'K1664', 'K1666', 'K1667'], 'The list of the jobs of the launcher (SOG-0916): who asked, why, how each verb stops and what it leaves; « cancel all »'),
     ('tools/lock_watch.py', ['K1665', 'K1667'], 'The locks of the launcher that say who holds and who waits (SOG-0916): the synchronisation and the aeronautical download'),
+    ('shared/defa_site.js', ['I109'], 'the read of the company website: only once a company is set on the workstation'),
     ('tools/pdf_child.py', ['K1583', 'K1543', 'I'], 'The child library that every PDF read loads (a file of the print of the readers of the local charts, SOG-0863)'),
     ('tools/pdf_guard.py', ['K', 'I'], 'The guard of every PDF read by a bounded child: shared by the wired readers (ENR deposits and EAD, procedures, VAC)'),
     ('tools/faa_nasr.py', ['K54', 'K131', 'K153', 'K166', 'K184', 'K286', 'K501', 'K717', 'I'], 'the FAA NASR tool: the cases that import it'),
