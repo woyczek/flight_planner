@@ -1092,6 +1092,10 @@ export const TX = {
     'Anflugkarten: noch nicht überlagerbar.',
     'Cartas de aproximación: aún no superponibles.'
   ],
+  flCauseSidStar: ['Cartes de départ et d’arrivée : pas encore superposables.', 'Departure and arrival charts: cannot be overlaid yet.',
+    'Abflug- und Ankunftskarten: noch nicht überlagerbar.',
+    'Cartas de salida y de llegada: aún no superponibles.'
+  ],
   adChUnread: ['Cartes pas encore lues.', 'Charts not read yet.', 'Karten noch nicht gelesen.', 'Cartas aún no leídas.'],
   // SOG-0850 (la maquette ebdc7a472) : le sous-pli d'une sorte dont une procédure est choisie pour le vol (elle reste une ligne directe)
   flOther: {

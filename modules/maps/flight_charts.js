@@ -504,7 +504,9 @@ export function termBody(scope, d) {
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
         // une seule ligne de cause par genre : les approches, quand aucune n'est superposable (SOG-0843, 14 déc., l'ergonome)
-        none = d.known && s.key === 'app' && !s.rows.some(r => r.lay) ? `<p class="f-muted mp-fl-say" data-cause="app">${esc(tt(TX.flCauseApp))}</p>` : '',
+        // les départs et les arrivées de même, au bas de leur pli (l'ergonome, 14 déc. : « star sid, c'est demandé depuis la première demande »), tant que leur calage n'est pas là
+        cause = s.key === 'app' ? TX.flCauseApp : TX.flCauseSidStar,
+        none = d.known && !s.rows.some(r => r.lay) ? `<p class="f-muted mp-fl-say" data-cause="${s.key}">${esc(tt(cause))}</p>` : '',
         subOld = allOld === null ? oldCycle(s.rows) : null,
         // « · périmées », puis le cycle s'il tient sur la ligne de l'intertitre (sinon rien : la ligne suivante de l'intertitre est cachée)
         oldHead = subOld === null ? '' : ` <span class="mp-fl-subold" data-sub-old>· ${esc(tt(TX.flOldSub))}</span>${subOld ? `<span class="mp-fl-cyc"> · ${esc(tt(TX.flOldCyc, { c: dayText(subOld) }))}</span>` : ''}`;

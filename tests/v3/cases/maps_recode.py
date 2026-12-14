@@ -9528,9 +9528,10 @@ def d388(c):
          'the direct rows in the order VAC, ADC, GMC, APDC, only those that exist (no GMC); a chart whose genre is known keeps the words of the suite (SOG-0850, the ergonomist, '
          '9 Dec: never the index title « LFXA — CARTE D’AÉRODROME INVENTÉE » in capitals); « Superposer » for a calibrated page; an old cycle shown and marked « périmé »', what='direct')
     folds = [[k, h, o, len(r), x] for k, h, o, r, x in m['sec']['folds']]
-    c.eq(folds, [['app', 'Approches · 7', False, 7, None], ['sid', 'Départs · 4', False, 4, None],
-                 ['star', 'Arrivées · 4', False, 4, None]],
-         'three closed folds with their count; FOXTROT and GOLF on one chart: one row; no line under the SIDs and the STARs (SOG-0843, the ergonomist, 14 Dec: « Cartes non calées : pas de surimpression. » is gone, a cause is said for the VAC and the approaches only)', what='folds')
+    SS = 'Cartes de départ et d’arrivée : pas encore superposables.'
+    c.eq(folds, [['app', 'Approches · 7', False, 7, None], ['sid', 'Départs · 4', False, 4, SS],
+                 ['star', 'Arrivées · 4', False, 4, SS]],
+         'three closed folds with their count; FOXTROT and GOLF on one chart: one row; at the bottom of the SIDs and of the STARs, as for the approaches, « Cartes de départ et d’arrivée : pas encore superposables. » while none of their charts is calibrated (SOG-0843, the user and the ergonomist, 14 Dec: « star sid, c’est demandé depuis la première demande »; red before: no line under them)', what='folds')
     app, sid, star = (m['sec']['folds'][i][3] for i in range(3))
     c.eq(app[0], ['APP', 'ILS RWY 27 — carte inventée', U + 'LFXA.APP.ILSRWY27.27.pdf', 'Superposer'], 'the approach linked to its page: its index title and « Superposer »', what='ILS 27')
     c.eq([r[1] for r in app[1:]], ['Approche RNP RWY 27', 'Approche LOC RWY 27', 'Approche ILS RWY 09', 'Approche RNP RWY 09', 'Approche VOR RWY 09', 'Approche NDB RWY 09'],
@@ -9562,8 +9563,8 @@ def d388(c):
     # 4. nothing calibrated on the aerodrome: the line once, at the bottom of the section; no line in the folds
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False})
     c.eq([m['sec']['nolay'], [f[4] for f in m['sec']['folds']], any(r[3] for r in m['sec']['direct'])],
-         [['VAC non superposable : son calage automatique a échoué.'], ['Cartes d’approche : pas encore superposables.', None, None], False],
-         'no calibrated chart (SOG-0843, the ergonomist, 14 Dec: « rien à superposer » is said nowhere): ONE cause per kind, the first that holds — the VAC read and not calibrated, then the approaches; nothing under the SIDs and the STARs; no « Superposer »', what='nothing calibrated')
+         [['VAC non superposable : son calage automatique a échoué.'], ['Cartes d’approche : pas encore superposables.', SS, SS], False],
+         'no calibrated chart (SOG-0843, the ergonomist, 14 Dec: « rien à superposer » is said nowhere): ONE cause per kind, the first that holds — the VAC read and not calibrated, the approaches, the departures and the arrivals (one line at the bottom of each fold); no « Superposer »', what='nothing calibrated')
     if c.width < 1000:
         c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }) } return true }")
         c.wait(300)
