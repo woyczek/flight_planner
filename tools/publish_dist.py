@@ -42,7 +42,7 @@ LFS_HEAD = b'version https://git-lfs.github.com/spec/v1'
 ALLOW = (
     'index.html manifest.webmanifest sw.js repository_tree lancer.cmd lancer.sh installer_bibliotheques.cmd installer_bibliotheques.sh '
     'LICENSE.md README.md LICENSES/*.txt config/repository_tree assets/*.svg '
-    'docs/INSTALL.md docs/VERSION.md docs/tutorial/installation.fr.md docs/tutorial/installation.fr.html docs/tutorial/img/*.png docs/tutorial/img/*.svg version.json '
+    'docs/INSTALL.md docs/VERSION.md docs/tutorial/installation.*.md docs/tutorial/installation.*.html docs/tutorial/img/*.png docs/tutorial/img/*.svg version.json '
     'docs/MANUEL_UTILISATEUR.md docs/MANUEL_PLANIFICATEUR.md docs/MANUEL_ADMINISTRATEUR.md docs/*/MANUEL_UTILISATEUR.md docs/*/MANUEL_PLANIFICATEUR.md '
     'docs/*/MANUEL_ADMINISTRATEUR.md docs/images/*.png docs/tutorial/first_report.*.md docs/tutorial/fuel_profile.*.md '
     'tools/report-vfr/interpretations/*.json '  # les lectures à la main que la compilation VFR applique (relues par Sécurisation)
@@ -160,21 +160,12 @@ def trimmed(path, data):
     elif path == 'frame/sw.js':
         edits = [(f"'{f}', ".encode('ascii'), b'') for names in ABSENT.values() for f in names]
     else:
-        return without_english_tutorial(path, data)
+        return data
     for before, after in edits:
         if data.count(before) != 1:
             raise SystemExit(f'{path} : repère {before.decode()} introuvable ou répété, l’archive ne sait pas en retirer les écrans absents')
         data = data.replace(before, after)
     return data
-
-
-def without_english_tutorial(path, data):
-    """Le tutoriel d'installation anglais ne part pas (périmé, l'ergonome, 15 déc. 2026) : ce qui le nommait mène au français, sans sélecteur de langue."""
-    if not path.endswith(('.md', '.html')):
-        return data
-    if path == 'docs/tutorial/installation.fr.html':
-        data = re.sub(rb'<div class="langbar">.*?</div>', b'', data, flags=re.S)
-    return data.replace(b'installation.en.md', b'installation.fr.md').replace(b'installation.en.html', b'installation.fr.html')
 
 
 def docs_bundle(docs):

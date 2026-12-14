@@ -6971,10 +6971,7 @@ def i107(c):
     c.ok(len(files) > 1000 and all(p in files for p in ('tools/launch.py', 'frame/app.js', 'lancer.cmd', 'LICENSE.md', 'docs/INSTALL.md', 'docs/VERSION.md')), len(files), 'what a pilot runs is in it')
     never = ('tests/', 'rad/', '.claude/', 'organisation/', 'lab/', 'secrets/', 'data/', '_archives/', 'tools/demo/', 'examples/', 'mobile/')
     c.eq([p for p in files if p.startswith(never) or '/maquette/' in p or '/test/' in p or p.endswith(('.pdf', '.tif', '.mbtiles'))], [], 'nothing of the forbidden folders, no map', what='never')
-    md = pd.trimmed('README.md', b'[t](docs/tutorial/installation.en.md) docs/tutorial/installation.en.html')
-    page = pd.trimmed('docs/tutorial/installation.fr.html', b'<div class="langbar"><option value="installation.en.html"></div><p>x</p>')
-    c.eq((pd.listed('docs/tutorial/installation.en.md', named), pd.listed('docs/tutorial/installation.en.html', named), pd.listed('docs/tutorial/installation.fr.md', named), md, page),
-         (False, False, True, b'[t](docs/tutorial/installation.fr.md) docs/tutorial/installation.fr.html', b'<p>x</p>'), 'the outdated English tutorial stays out, and nothing points to it', what='english')
+    c.eq([pd.listed(f'docs/tutorial/installation.{x}', named) for x in ('fr.md', 'fr.html', 'en.md', 'en.html')], [True] * 4, 'the installation tutorial leaves in French and in English', what='tutorials')
     c.ok(pd.listed('version.json', named) and "'version.json'" in (c.root / 'tools' / 'publish_dist.py').read_text(encoding='utf-8'), '', 'the archive says its version and commit', what='version')
     drive = b'E' + b':\\'
     refused = [

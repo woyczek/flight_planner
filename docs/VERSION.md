@@ -12,13 +12,22 @@ The archive handed to the beta testers. The release notes are written when the v
 ### Notes
 
 - **Known gaps** of the testers’ package:
-- The installation tutorial is in French only: the English one, behind, is left out, and what named it points to the
-  French one.
 - The address of the launcher without `/frame/` still opens the old V2 home page, with the previous version number: the
   suite is at `http://127.0.0.1:8000/frame/`.
-- The links of the manuals to `docs/technique/` and to the CHANGELOG lead nowhere in the archive.
+- On the old V2 maintenance page, saving the company raises a JavaScript error.
+- Fuel asks for the Atlantic tracks (nms.aim.faa.gov) when it opens; the 30° rule is not coded yet.
+- The old V2 Planner contacts the sites of the aircraft base by itself, when it opens, if a type has no sheet on the
+  computer; its full refresh of the types also contacts airframedb.com, which the new pages never do.
+- Build the aeronautical base before attaching your repository: an aircraft base built on its own is then set aside
+  (`data_avant_<date>/`), not erased.
+- “Build” for aircraft is still offered without a download (the screen says so); it will be greyed out later.
+- Base-map tiles are not proven to work offline.
 - The old V2 pages ask for example data that the archive does not carry.
-- English, German and Spanish texts are behind the French ones (see 6.0.0-alpha.5).
+- The links of the manuals to `docs/technique/` and to the CHANGELOG lead nowhere in the archive.
+- German and Spanish documentation is behind, and so are some English, German and Spanish texts (see 6.0.0-alpha.5).
+- The acceptance list is not frozen.
+- Never played yet: a real country build, the SIA download, the `.cmd` files by double-click, the Mac, and “Download”
+  with the network.
 
 ## 6.0.0-alpha.5 — 27 November 2026
 

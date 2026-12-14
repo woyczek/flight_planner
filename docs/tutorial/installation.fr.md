@@ -1,5 +1,7 @@
 # Installer la suite SOG (version d'essai)
 
+*[English version](installation.en.md)*
+
 **Prenez le fichier xplane-web-suite-6.0.0-alpha.6.zip, pas l'archive « Source code » de l'étiquette.**
 
 ## Ce qu'il vous faut
@@ -79,15 +81,16 @@ de côté, sans être effacée.
 
 ## Signaler un défaut
 
-Touchez le bouton en forme d'insecte, en haut de l'écran. Dites ce que vous avez fait, ce que vous avez vu et ce que vous
-attendiez : la première ligne sert de résumé. Puis :
+Touchez le bouton en forme d'insecte, en haut de l'écran (« Signaler un problème ou une demande »). Dites ce que vous
+avez fait, ce que vous avez vu et ce que vous attendiez : la première ligne sert de résumé. Puis, sur tout appareil :
 
 - « Ouvrir un ticket GitHub » : la page des tickets du projet (compte GitHub gratuit) s'ouvre, déjà remplie ; relisez et
   validez. Un texte trop long est copié : collez-le dans la page.
 - « Copier le signalement » : le même texte, pour l'envoyer autrement.
 
 Le titre commence par `[BUG][SOG-VIRTUAL]`. **Le ticket est public** : n'y mettez ni mot de passe, ni jeton, ni donnée
-personnelle. Les captures d'écran se glissent dans la page GitHub.
+personnelle. Les captures d'écran se glissent dans la page GitHub. Le bouton « Envoyer » n'apparaît que si un dépôt de
+données est rattaché : il écrit dans ce dépôt, pas chez nous.
 
 ## Les sites contactés
 
@@ -121,6 +124,7 @@ Les **anciennes pages** en contactent d'autres, parfois dès l'ouverture : le 
 des aéronefs ci-dessus un type qui n'a pas de fiche ici ; d'autres pages utilisent tile.openstreetmap.org,
 vector.openstreetmap.org, server.arcgisonline.com, unpkg.com, atc-bookings.vatsim.net et archive-api.open-meteo.com
 (relevé dans le code, sans vérifier quand).
+Le rafraîchissement complet des types, dans l'ancien Planificateur, contacte aussi airframedb.com.
 
 **Couper la météo du démarrage** : dans PowerShell, ouvert dans le dossier de la suite, tapez
 `$env:SOG_NO_WEATHER_AUTO='1'; .\lancer.cmd` (Mac : `SOG_NO_WEATHER_AUTO=1 sh lancer.sh`). Elle reste coupée tant que la
