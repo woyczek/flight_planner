@@ -8,6 +8,9 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- **Maintenance › Cartes, « Planches » (in progress, not reachable from a menu yet)** (cases L1400 to L1404): the page that will
+  check where each published chart lies on the map, correct it by hand and set aside a track of the reader. It waits for the
+  database side (queue and verdicts) and for the common painter of the tracks.
 
 - **Albania joins the sources of the Data page** (the author's Albanian profile, 15 Dec 2026): the card of the catalogue, the manual source of the page (« drop the complete eAIP package », points and airways, hand only, personal licence) and the zone `al` in the cycled zones; the sources index and the expectations of K63, K64 and K283 count `albcontrol`. This lot fetches nothing (no host contacted): a partial delivery, declared; the other rungs of the delivery (launcher zip, EAD PDF, eAIP pages, atlas line) are not examined here (SOG-0931). Serbia and Montenegro (SMATSA) stay a proposal outside the catalogue.
 - Add the Albanian ENR 3.2/4.4 profile using the existing shared detached family and an official whole-edition package. Retained original replay yields 17 routes and 37 joined segments. Supply a separate unregistered SMATSA profile proposal with 50 routes/161 joined segments; its normal whole-package intake remains unproved. Update country stages without claiming installed or operational coverage.

@@ -768,3 +768,52 @@ The launcher's verb `base/move-sources` (`{ dry?: true, undo?: false }`, `tools/
 - **SOG-0230 (10 Nov 2026), « Publier » after a build**: with nothing to send (no change, no commit ahead) and a last pass that pushed, the state line says **« Tout est déjà publié : les commits de la construction sont partis à {d} »** (`data-publish-state="clean"`, instead of a bare « Rien à publier » and a « Dernière publication » line); a publication whose commits were already made by the build (`committed: 0`, `ahead` > 0 before the pass) says **« Envoyé : n commit(s) déjà fait(s) par la construction. Fichiers reçus : r »**, never « Fichiers commités : 0 » alone (`out.sent` = what was to send before the pass). Case L77.
 
 - **SOG-0237 (11 Nov 2026), EUROCONTROL workbooks by hand** (case L78; AeroDB 6dc9c5a1e): the « Route (RAD, points FRA) » row has « Choisir le fichier… » (`data-zone=route`); the launcher recognises `RAD_AAMM_v<n>_<m>.xlsx` and `eurocontrol-airac-AAMM-fra-points-<texte>.xlsx` by their content (source `eurocontrol_rad`, kind `rad`|`fra`, no zone) and puts them where `route/import-rad` reads as Downloads; the screen then chains **the import of the row** (`startRoute`: the plan, the inline question), never a zone job. The row also says where to create the free account (EAD Basic page, direct link).
+
+## 13. « Planches » (Maintenance › Cartes, `#data?view=planches`)
+
+The page where the owner of the workstation checks that each published chart (visual approach, approach, departure, arrival)
+lies where it should on the map, and corrects it. Launcher's computer only. The visual contract is `maquette/cartes_v2_*`.
+
+**State: not delivered.** The page reads a contract that AeroDB has not delivered yet; the cases play a stub of it.
+
+**What the screen does.** A queue at the left (chips « À vérifier · Non calées · Vérifiées · Refusées · Rééditées », type,
+airfield search, « Suivante à vérifier », charts grouped by airfield, the current flight's first, pages without a grid folded),
+the chart laid on the map at the right with the gestures « Calage bon », « Calage faux », « Caler à la main », « Passer »
+(without a calibration: « Caler à la main », « Ce n’est pas un plan », « Passer »). A verdict moves to the next chart and leaves a
+note with « Annuler ». A gesture that judges is off, its cause written, while the chart is not shown. Below 720 px: the queue,
+then the chart.
+
+**Contract (`ctx.aerodb`)**
+
+| call | answer |
+|---|---|
+| `chartQueue()` | `{ state: 'ok', built, airfields: [{ icao, name, lat, lon }], cards: [...] }`, or a state (`absent`, `busy`, `unavailable`, `no-launcher`, `paired`, `refused`) |
+| `chartOriginal(sha256, page)` | `{ ok, bytes }`; the keys of the queue must be accepted |
+| `chartVerdict({ sha256, page, icao, print?, verdict: 'good'\|'bad'\|'manual'\|'not-a-map', georef? })` | `{ ok, token, card }` or `{ ok: false, reason: 'changed'\|'busy'\|… }` |
+| `chartVerdictUndo(token)` | `{ ok, card }` (`{ ok }` for a track) |
+| `chartTraces(sha256, page)` | `{ state: 'ok', traces: [{ id, state: 'unreviewed', kind, segments, arrows }] }`, in page points, or `not-computed` / `none` |
+| `chartTraceRefuse(id)` | `{ ok, token }` |
+| `vacTraces(icao)` | existing: the reviewed tracks, in longitude and latitude |
+
+A card: `sha256`, `page`, `icao`, `kind` (`VAC`, `VACH`, `IAC`, `SID`, `STAR`…), `status` (`pending`, `uncalibrated`, `nogrid`,
+`verified`, `refused`, `reissued`, `not-a-map`), `method` (`grid`, `publisher`, `points`, `manual`), `georef`
+(`{ frame: 'bl', box: [x0, y0, x1, y1], corners: four [lon, lat] }`) or `null`, `box`; optional `print`, `name`, `runway`, `part`,
+`dated`, `bytes`, `points`, `residualPt`, `controlled`, `cause` (six closed words), `verdictAt`, `previous`
+(`{ sha256, page, bytes, georef }` for a reissued chart), `traces` (`not-computed`, `none`, `ok`). The calibration follows the chart,
+not the AIRAC cycle. A page point is in PDF user space, origin at the bottom left.
+
+**« Ajuster la planche » (`plate_adjust.js`).** A module without import or export (`globalThis.PlateAdjust`), with no state of
+the application, so that a sandboxed frame can load it as a classic script: `attach(box, { corners, project, unproject, onChange,
+onGesture, coarse })`. The chart moves and the map stays: drag, wheel, round handle (two fingers on a touch screen), fine steps of
+one pixel, 0.5 % and 0.1°. « Enregistrer ce calage » sends the four corners.
+
+**Tracks (`planches_traces.js`).** Nothing is drawn by this module: `usePainter(paint)` takes the common painter
+(`modules/maps/lib/trace_paint.js`, not written yet). Without it the screen says the tracks cannot be drawn and offers no
+« Refuser ce tracé ».
+
+**DOM contract (cases L1400 to L1404)**: `data-planches`, `data-chip`, `data-type`, `data-q`, `data-next`, `data-key`
+(`sha256:page:icao`), `data-nogrid`, `data-gesture`, `data-why`, `data-step`, `data-save`, `data-cancel`, `data-which`,
+`data-refuse`, `data-traces-note`, `data-scale`.
+
+**Files**: `planches.js` (the screen), `planches_model.js` (pure), `planches_map.js` (the map pane), `planches_traces.js`,
+`plate_adjust.js`, `planches_texts.js`; loaded by `module.js` only for this view.

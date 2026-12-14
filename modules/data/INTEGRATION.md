@@ -198,3 +198,15 @@ No new module/transport contract. National whole packages remain preferred; EAD
 fallback CLI acquisition and the normal upload CLI are documented in aerodb's
 AIRWAYS_READERS.md. The source labels direction/availability unread and excludes
 restricted ENR3.3 LFN. Shared job validators accept all licensed sources plus X-Plane.
+
+## 14 December 2026 — « Planches » (Maintenance › Cartes): what the page waits for
+
+- **aerodb**: `chartQueue`, `chartVerdict`, `chartVerdictUndo`, `chartTraces`, `chartTraceRefuse` (SPEC § 13); the keys of the
+  queue accepted by `chartOriginal`. To confirm: an arrow's `azimuth` in `chartTraces` is read clockwise from the top of the page.
+- **Features (maps)**: `layCanvas(map, pic, { id, opacity })` in place of the canvas layer of `planches_map.js`; the painter
+  `trace_paint.js`, plugged by `usePainter`; a pure painter of the VFR layer (sequence included), which the mock-up asks for and the
+  page does not draw.
+- **frame**: the entry « Cartes » of Maintenance (`#data?view=planches`), the note near the gesture (`at: 'gesture'`), and, if
+  wanted, no help fold under this view.
+- **reused as they are**: `render` of `maps/chart_overlay.js`, `maps/lib/map_base.js`, `AeroDB.chartOriginal` / `runways` /
+  `vfrRoutes` / `vacTraces`.

@@ -1304,3 +1304,11 @@ above the button, a notification per PDF).
 - **Not changed.** A refusal of the publisher leaves the deposit by hand as the way out; nothing happens when the screen opens; no notification for a package not taken (the line says it), one for a package taken (« Paquet pris sur … », the origin said once).
 
 - **14 Dec 2026 — A provisional line to the old VFR viewer (the ergonomist; written by the AeroDB session: no Settings session is running).** The user will confirm the removal of `affichage-vfr.html` only after comparing. `vfr/status` says `viewer`, the day of `generatedAt` read in the first 4 KiB of `tools/report-vfr/data/vfr-compiled.json` (nothing without the page, the file or a readable date): the screen never asks for a file that may be missing, and writes no date of its own. The line leaves with the tool.
+
+- **14 Dec 2026 — « Planches » (Maintenance › Cartes) is a view of the Données module, loaded on demand** (the relay: hooks in
+  `module.js` and `meta.js`). `#data?view=planches` imports `planches.js` only then: Données does not pay for it. « Ajuster la
+  planche » is one pure module without import or export (the ergonomist: the sandboxed satellite frame cannot load ES modules).
+  Choices the mock-up did not make, open to the ergonomist: the title of a chart is its published name, else composed; a page « not a
+  map » is listed under « Vérifiées »; a manual calibration stays on its chart with the note; pages without a grid are not counted in
+  « À vérifier »; on « Ancienne page » the gestures stay on and judge the new one; a track is not offered for refusal while it cannot
+  be drawn.
