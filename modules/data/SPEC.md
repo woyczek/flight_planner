@@ -774,7 +774,10 @@ The launcher's verb `base/move-sources` (`{ dry?: true, undo?: false }`, `tools/
 The page where the owner of the workstation checks that each published chart (visual approach, approach, departure, arrival)
 lies where it should on the map, and corrects it. Launcher's computer only. The visual contract is `maquette/cartes_v2_*`.
 
-**State: not delivered.** The page reads a contract that AeroDB has not delivered yet; the cases play a stub of it.
+**State: not delivered.** The page reads a contract that AeroDB has not delivered yet; the cases play a stub of it. With today's
+AeroDB (no `chartQueue`) the page says that the launcher of this computer does not serve the calibrations yet, or, without a
+launcher of its own, where charts are checked; a queue without `chartVerdict` shows the charts with the writing gestures off and
+their cause written.
 
 **What the screen does.** A queue at the left (chips « À vérifier · Non calées · Vérifiées · Refusées · Rééditées », type,
 airfield search, « Suivante à vérifier », charts grouped by airfield, the current flight's first, pages without a grid folded),

@@ -224,8 +224,13 @@ export const TXP = {
     'Die Kartenliste konnte nicht gelesen werden.',
     'No se ha podido leer la lista de cartas.'
   ],
-  notYet: ['La liste des cartes n’est pas encore lisible sur ce poste.', 'The chart list cannot be read on this computer yet.',
-    'Die Kartenliste kann auf diesem Rechner noch nicht gelesen werden.', 'La lista de cartas aún no se puede leer en este ordenador.'
+  notYet: ['Les calages ne sont pas encore servis par le lanceur de ce poste.',
+    'The launcher of this computer does not serve the calibrations yet.',
+    'Der Launcher dieses Rechners liefert die Kalibrierungen noch nicht.',
+    'El lanzador de este ordenador todavía no sirve las calibraciones.'
+  ],
+  noVerdict: ['Les verdicts ne peuvent pas encore être enregistrés sur ce poste.', 'Verdicts cannot be saved on this computer yet.',
+    'Urteile können auf diesem Rechner noch nicht gespeichert werden.', 'Los veredictos aún no se pueden guardar en este ordenador.'
   ],
   launcherOnly: ['Les cartes se vérifient sur le poste du lanceur.', 'Charts are checked on the launcher computer.',
     'Karten werden auf dem Rechner mit dem Launcher geprüft.', 'Las cartas se comprueban en el ordenador del lanzador.'

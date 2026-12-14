@@ -144,6 +144,8 @@ const grouped = () => M.groups(V.cards, {
 });
 const shownList = () => M.visible(grouped(), V.open);
 const nameOf = c => `${c.icao} · ${M.titleOf(c, t, TXP)}`;
+/** Un verdict peut-il être écrit par ce poste ? Sinon les gestes qui jugent ou calent sont éteints, la cause dessous. */
+const canWrite = () => typeof V.ctx.aerodb?.chartVerdict === 'function';
 
 /** La file : les puces et leurs comptes, puis les groupes par terrain. Le champ de recherche et le menu du type ne sont pas redessinés
  *  (la frappe et le focus restent). */
@@ -183,7 +185,7 @@ function drawSide() {
   const fact = M.factOf(c, t, TXP, lang()),
     shown = V.plate,
     // un verdict se rend sur une planche VUE : tant qu'elle n'est pas affichée, les gestes qui jugent sont éteints, la raison dessous
-    why = !shown ? t(TXP.plateReading) : !shown.ok ? t(TXP.plateBad) : '',
+    why = !canWrite() ? t(TXP.noVerdict) : !shown ? t(TXP.plateReading) : !shown.ok ? t(TXP.plateBad) : '',
     label = {
       good: TXP.good,
       bad: TXP.bad,
@@ -192,7 +194,7 @@ function drawSide() {
       pass: TXP.pass
     },
     gestures = M.gesturesOf(c).map(g => {
-      const off = g !== 'pass' && (V.writing || !shown?.ok);
+      const off = g !== 'pass' && (V.writing || !shown?.ok || !canWrite());
       return `<button type="button" class="f-btn" data-gesture="${g}" ${off ? `disabled title="${esc(why)}"` : ''}>${esc(t(label[g]))}</button>`;
     }).join(''),
     tr = shown?.ok && shown.onMap ? V.traces : null,
@@ -623,7 +625,9 @@ async function load() {
       me.watch?.disconnect();
       put($('[data-body]'), `<p class="pl-state" role="status">${esc(t(TXP[key]))}</p>${retry ? `<button type="button" class="f-btn" data-retry>${esc(t(TXP.retry))}</button>` : ''}`);
     };
-  if (typeof A?.chartQueue !== 'function') return state('notYet', false);
+  // sans la file, rien d'autre à montrer : au lanceur de ce poste on dit qu'il ne sert pas encore les calages, ailleurs où aller
+  if (typeof A?.chartQueue !== 'function') return state(['up', 'down'].includes(me.ctx.launcherState?.()) ? 'notYet' : 'launcherOnly',
+    false);
   if (!me.pane) put($('[data-body]'), `<p class="pl-state" role="status">${esc(t(TXP.reading))}</p>`);
   const r = await Promise.resolve().then(() => A.chartQueue()).catch(() => null);
   if (V !== me) return;

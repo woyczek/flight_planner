@@ -13,13 +13,16 @@ Rules covered
     a reissued chart shows its new page, the page before on demand.
   * L1402 « Ajuster la planche »: the chart moves and the map stays (mouse drag, wheel, round handle, fine steps of 0.1°), « Enregistrer ce
     calage » sends the four corners, « Annuler » puts the chart back.
-  * L1403 never a mute state: no reader on this computer, no chart read, an unreadable chart, a verdict refused.
+  * L1403 never a mute state: no reader on this computer, no chart read, an unreadable chart, a verdict refused; today's launcher, which
+    serves neither the queue (said) nor the verdicts (the gestures off, their cause written).
   * L1404 the tracks: nothing is drawn without the common painter and it is said; with it, the reviewed ones and the reader's candidates follow
     the chart; « Refuser ce tracé » and its « Annuler ».
 """
 import base64
 import json
 import math
+import re
+import urllib.parse
 
 from lib import SHOTS, case
 
@@ -95,7 +98,8 @@ def _stub(cfg):
   const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer;
   const key = c => c.sha256 + ':' + c.page + ':' + c.icao;
   const patch = A => {
-    if (cfg.noReader) { A.chartQueue = undefined; return A }
+    const today = sessionStorage.getItem('pl-today');
+    if (cfg.noReader || today === 'queue') { A.chartQueue = undefined; return A }
     A.chartQueue = async () => cfg.queue ? cfg.queue : { state: 'ok', built: '2026-12-14T08:00:00Z', airfields: cfg.airfields, cards: structuredClone(cfg.cards) };
     cfg.reads = [];
     A.chartOriginal = async sha => cfg.reads.push(sha) && cfg.broken === sha ? { ok: false, error: 'not-on-disk' } : { ok: true, bytes: bytes(cfg.pdf) };
@@ -113,14 +117,27 @@ def _stub(cfg):
     A.chartVerdictUndo = async token => { cfg.undos.push(token);
       if (token.startsWith('r:')) { cfg.refused = cfg.refused.filter(x => x !== token.slice(2)); return { ok: true } }
       const c = cfg.hist[token], i = cfg.cards.findIndex(x => key(x) === key(c)); cfg.cards[i] = c; return { ok: true, card: structuredClone(c) } };
+    if (today === 'verdict') A.chartVerdict = undefined;
     return A };
   Object.defineProperty(window, 'AeroDB', { configurable: true, get() { return ab },
     set(v) { ab = v; if (v && v.create && !v.__planches) { const o = v.create; v.__planches = 1; v.create = function (...a) { return patch(o.apply(this, a)) } } } }) })()""" % json.dumps(cfg)
 
 
-def _open(c, ready=True, **over):
+def _launcher(c):
+    """The launcher of the computer answers its status (as in A607): the rail of Maintenance has its entry « Cartes »."""
+    def answer(route):
+        here = urllib.parse.urlparse(route.request.url).path.endswith('/__setup/status')
+        body = {'server': True, 'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []} if here else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), answer)
+
+
+def _open(c, ready=True, launcher=True, **over):
     cfg = {'airfields': AIRFIELDS, 'cards': cards(), 'pdf': pdf('LFXA APPROCHE A VUE')}
     cfg.update(over)
+    if launcher:
+        _launcher(c)
     c.page.add_init_script(_stub(cfg))
     c.open('data?view=planches', app='maintenance', wait=False,
            docs=[['device/level.json', {'level': 3}, 'cache'], ['pilot/ABC/current_flight.json', FLIGHT, 'cache']])
@@ -359,6 +376,20 @@ def l1403(c):
     c.tap('[data-planches] [data-gesture=good]')
     c.until("/Aucune carte lue/.test(document.querySelector('[data-planches]').textContent)", what='a chart that changed: the list is read again, and there is none')
     _shot(c, 'L1403_vide')
+    # today's computer: a launcher that serves no queue yet, then a queue without the verb of the verdicts
+    c.js("sessionStorage.setItem('pl-today', 'queue')")
+    c.page.reload()
+    c.until("/pas encore servis par le lanceur/.test(document.querySelector('[data-planches]')?.textContent || '')", timeout=20000, what='no queue is served: said')
+    c.eq(c.count('[data-planches] button'), 0, 'and nothing else is offered')
+    _shot(c, 'L1403_pas_servi')
+    c.js("sessionStorage.setItem('pl-today', 'verdict')")
+    c.page.reload()
+    c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=20000, what='a queue')
+    c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
+    c.until("/ne peuvent pas encore être enregistrés/.test(document.querySelector('[data-planches] [data-why]')?.textContent || '')", timeout=25000, what='no verb for the verdicts: said under the gestures')
+    c.wait(1500)
+    c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture + (b.disabled ? ':off' : ''))"), ['good:off', 'bad:off', 'byHand:off', 'pass'], 'the gestures that write are off')
+    _shot(c, 'L1403_sans_verdict')
 
 
 # a painter of the case in the place of the common one (modules/maps/lib/trace_paint.js, Features): it keeps what it is given and draws it

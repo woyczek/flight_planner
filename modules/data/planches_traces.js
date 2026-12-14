@@ -8,7 +8,7 @@ const RAD = Math.PI / 180,
   ARROW_PT = 10; // le pas, en points de page, qui donne le cap d'une flèche une fois la page posée
 let painter = null;
 
-/** Brancher le peintre : paint(ctx, toC, tracé, { state: 'reviewed' | 'unreviewed' | 'xml', theme: { bg, dark } }), où
+/** Brancher le peintre : paint(ctx, toC, tracé, { state: 'reviewed' | 'unreviewed' | 'schema', theme: { bg, dark } }), où
  *  toC(lat, lon) rend { x, y } et tracé est { aircraft, kind, segments: [[{ lat, lon }]], arrows: [{ lat, lon, az }], label }. */
 export const usePainter = fn => {
   painter = typeof fn === 'function' ? fn : null;
