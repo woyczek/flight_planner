@@ -446,8 +446,8 @@
   /** Le verdict de chaque piste d'une lecture revalidée : [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof, why, check }]. Une ligne MG seule : `mg` ; MD seule : `md` ; les deux : `two-hands` (les deux
    *  tracés, jamais un choix). `unread` est le DOUTE (jamais « absent » : l'absence se prouve, le lecteur n'en rend pas) et dit POURQUOI dans `why`, une liste fermée (WHY, SOG-0855 durcissement) : `piste-non-trouvee`
    *  (une piste de la base ou demandée n'a aucune ligne sur la VAC, ou une ligne lue porte une piste que la liste OFFICIELLE du terrain ne connaît pas), `plusieurs-candidats` (`ambiguous-turn-association`),
-   *  `detecteur-en-echec` (`failed`), `page-illisible` (`page-bound`, ou moins de pages lues que de pages) ; les deux autres motifs de la liste de l'utilisateur (page-image, texte-et-dessin-en-conflit) demandent un
-   *  verdict du lecteur que cette réponse ne porte pas. `unsupported-circuit-layout` et `circuit-unread` sont normaux (une page sans circuit). Un doute de la lecture touche toutes les pistes. `proof` : null.
+   *  `detecteur-en-echec` (`failed`), `page-illisible` (moins de pages lues que de pages ; ou `page-bound` pour une piste sans aucune main : un lecteur qui abandonne sur une borne ne contredit pas la main d'un autre) ; les deux autres motifs de la liste de l'utilisateur (page-image, texte-et-dessin-en-conflit) demandent un
+   *  verdict du lecteur que cette réponse ne porte pas. `unsupported-circuit-layout` et `circuit-unread` sont normaux (une page sans circuit). Un doute de la lecture touche toutes les pistes (sauf l'abandon sur une borne, piste par piste). `proof` : null.
    *  Le recoupement des seuils est fait ICI, par l'assembleur, jamais par le lecteur, et il est ASYMÉTRIQUE (la VAC fait foi pour le tour de piste ; la base peut manquer d'une piste : herbe, FATO, terrain sans AD 2.12) :
    *  lue ET dans la base : servie ; dans la base, PAS lue : `unread` ; lue, PAS dans la base, ET la base tient la liste officielle du terrain (`known.official`) : `unread` / `piste-non-trouvee` ; lue, PAS dans la base, SANS liste
    *  officielle : SERVIE avec sa main, `check: 'non-recoupee'`. `check` (liste fermée CHECK) : `recoupee` (la base a pu dire) ou `non-recoupee` (elle n'a rien dit de cette piste : l'écran ne doit pas y voir un recoupement fait).
@@ -456,7 +456,9 @@
     CHECK = ['recoupee', 'non-recoupee'];
 
   function circuitVerdicts(read, asked, known = {}) {
-    const why = [...(read.read < read.pages || read.unread.includes('page-bound') ? ['page-illisible'] : []), ...(read.unread.includes(
+    // a reader that GIVES UP a page on a bound contradicts nobody: a runway with a hand from another reader is shown; a runway without any stays « page-illisible »
+    const gaveUp = read.unread.includes('page-bound'),
+      why = [...(read.read < read.pages ? ['page-illisible'] : []), ...(read.unread.includes(
           'failed') ? ['detecteur-en-echec'] : []),
         ...(read.unread.includes('ambiguous-turn-association') ? ['plusieurs-candidats'] : [])
       ],
@@ -466,7 +468,8 @@
     return names.map(runway => {
       const hands = CIRCUIT_HANDS.filter(h => read.rows.some(r => r.runway === runway && r.hand === h)),
         crossed = inBase.has(runway),
-        reasons = why.length ? why : !hands.length || !crossed && known.official === true ? ['piste-non-trouvee'] : [];
+        reasons = why.length ? why : !hands.length && gaveUp ? ['page-illisible'] : !hands.length || !crossed && known.official ===
+        true ? ['piste-non-trouvee'] : [];
       // la main préférée : seulement quand le lecteur la donne (une ligne `preferred`) et que la piste a les deux mains ; sinon null, jamais déduite (SOG-0855)
       const pref = hands.length === 2 ? CIRCUIT_HANDS.filter(h => read.rows.some(r => r.runway === runway && r.hand === h && r
         .preferred === true)) : [];

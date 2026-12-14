@@ -6312,3 +6312,9 @@ this file among others.
 - **The ergonomist's rule « no screen reads `vacCircuits` until the reference aerodromes are validated » is withdrawn on 14 Dec on the user's word** (« envoyer aujourd'hui des informations partielles, avec un disclaimer « en cours, à vérifier » »). It was a quality guard, not a safety one: the form of the answer is still controlled by the launcher and by `acceptCircuits`.
 - **One mechanism**: `CIRCUIT_VALIDATED` (1, 8, 9) served without a reserve; `CIRCUIT_READABLE` (16, 18, 19, 20) served with `validated: false`; any other epoch: calage kept, no hand, reason `newer-reader` (distinct from `not-read`, which is said only of a VAC that the reader did not read). Cases K1583, K1576.
 - **Not done**: the track and turn candidates, the points read by `vac_parser` and the three new modules of the author beyond the print of the readers are wired to no screen.
+
+## 14 December 2026 - a reader that gives up a VAC page contradicts nobody (SOG-0855)
+
+The ergonomist: « not read » means that no reader concluded, or that two readers contradict each other. A page given up on a bound contradicts nobody: a runway with a hand
+from another reader is served, a runway without any stays « not read », several candidates stay « not read ». The bound itself does not move. A line whose style is not
+understood (`stroke-pattern-meaning-unread`) stays served: it is a line without a family, valid for every aircraft (cases K1577, K1722).

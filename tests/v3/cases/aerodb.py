@@ -29667,7 +29667,7 @@ def k1577(c):
       out.notAsked = await run([good]);
       out.crossed = (await run([{ ...good, rows: [row('05', 'MG'), row('27', 'MD')] }], ['05'])).runways.map(x => [x.runway, x.verdict, x.why, x.check]);
       out.doubt = {};
-      for (const [name, over] of [['failed', { unread: ['failed'] }], ['pageBound', { unread: ['page-bound', 'circuit-unread'] }], ['fewer', { read: 1 }], ['layout', { unread: ['unsupported-circuit-layout', 'circuit-unread'] }]])
+      for (const [name, over] of [['failed', { unread: ['failed'] }], ['pageBound', { unread: ['page-bound', 'circuit-unread'] }], ['boundNoRow', { rows: [], unread: ['page-bound'] }], ['fewer', { read: 1 }], ['layout', { unread: ['unsupported-circuit-layout', 'circuit-unread'] }]])
         out.doubt[name] = (await run([{ ...good, ...over }], ['05', '23'])).runways.map(x => x.verdict + ':' + x.hands.join('+'));
       out.states = [];
       for (const reason of ['not-read', 'obsolete', 'unreadable']) out.states.push((await run([{ ok: false, reason }])).state);
@@ -29701,7 +29701,7 @@ def k1577(c):
     c.eq([(x['runway'], x['verdict']) for x in r['noRow']['runways']], [('05', 'unread'), ('23', 'unread')], 'no row at all: every runway is unread, never absent', what='no row')
     c.eq([(x['runway'], x['verdict'], x['hands']) for x in r['ambiguous']['runways']], [('05', 'unread', []), ('23', 'unread', []), ('27', 'unread', [])], 'an ambiguous turn association anywhere: the rows may be incomplete, every runway (asked or read) is unread (doubt)', what='ambiguous')
     c.eq([x['runway'] for x in r['notAsked']['runways']], ['05', '23', '27'], 'without a list of runways, the runways the reader gave rows for', what='not asked')
-    c.eq(r['doubt'], {'failed': ['unread:'] * 3, 'pageBound': ['unread:'] * 3, 'fewer': ['unread:'] * 3, 'layout': ['two-hands:MG+MD', 'mg:MG', 'md:MD']},
+    c.eq(r['doubt'], {'failed': ['unread:'] * 3, 'pageBound': ['two-hands:MG+MD', 'mg:MG', 'md:MD'], 'boundNoRow': ['unread:'] * 2, 'fewer': ['unread:'] * 3, 'layout': ['two-hands:MG+MD', 'mg:MG', 'md:MD']},
          'a page that failed, a page over its bound, or fewer pages read than the VAC has: a doubt, every runway is unread (the other hand may be on the page that was not read); a page without a circuit (unsupported layout, circuit-unread) stays normal', what='doubt')
     c.eq(r['states'], ['not-read', 'obsolete', 'unreadable'], 'the closed states of the launcher, as said', what='states')
     c.eq((r['weird'], r['weird2']), ('refused', 'refused'), 'a reason out of the list, or an extra key: refused', what='weird')
@@ -30401,7 +30401,7 @@ const two = { ...good, rows: [row('05', 'MG'), row('27', 'MD')] };
   out.junk = await withBase(two, [null, { id: 5 }, {}, { id: '05', approx: false }]);
   out.none = lines(await run({ ...good, rows: [] }, ['05', '23']));
   out.why = {};
-  for (const [k, over] of [['ambiguous', { unread: ['ambiguous-turn-association'] }], ['failed', { unread: ['failed'] }], ['bound', { unread: ['page-bound'] }], ['fewer', { read: 1 }], ['all', { read: 1, unread: ['failed', 'ambiguous-turn-association'] }], ['layout', { unread: ['unsupported-circuit-layout', 'circuit-unread'] }]])
+  for (const [k, over] of [['ambiguous', { unread: ['ambiguous-turn-association'] }], ['failed', { unread: ['failed'] }], ['bound', { unread: ['page-bound'] }], ['boundNone', { rows: [], unread: ['page-bound'] }], ['boundOne', { rows: [row('05', 'MG')], unread: ['page-bound'] }], ['fewer', { read: 1 }], ['all', { read: 1, unread: ['failed', 'ambiguous-turn-association'] }], ['layout', { unread: ['unsupported-circuit-layout', 'circuit-unread'] }]])
     out.why[k] = lines(await run({ ...good, ...over }, ['05', '23'])).map(x => x[3]);
   out.bad = [];
   for (const b of [{ ...good, epoch: 0 }, { ...good, epoch: '8' }, { ...good, epoch: 100 }, { ...good, epoch: 1.5 }, (({ epoch, ...rest }) => rest)(good), { ...good, extra: 1 }]) { const x = await run(b); out.bad.push(x.state + ':' + (x.reason || '')); }
@@ -30427,9 +30427,9 @@ const two = { ...good, rows: [row('05', 'MG'), row('27', 'MD')] };
     c.eq(o['mixed'], [['05', 'mg', 'MG', [], 'recoupee'], ['27', 'md', 'MD', [], 'recoupee']], 'a runway of the base counts as crossed even when the list is not official; one `approx: false` line makes the list official', what='mixed')
     c.eq(o['junk'], [['05', 'mg', 'MG', [], 'recoupee'], ['27', 'unread', '', [P], 'recoupee']], 'lines of the base that are not a runway (null, a number, no id) are ignored', what='junk')
     c.eq([x[:4] for x in o['none']], [['05', 'unread', '', ['piste-non-trouvee']], ['23', 'unread', '', ['piste-non-trouvee']]], 'a reading with no row at all is « not read » for every runway of the base, never « nothing published »', what='no row')
-    c.eq(o['why'], {'ambiguous': [['plusieurs-candidats']] * 2, 'failed': [['detecteur-en-echec']] * 2, 'bound': [['page-illisible']] * 2, 'fewer': [['page-illisible']] * 2,
+    c.eq(o['why'], {'ambiguous': [['plusieurs-candidats']] * 2, 'failed': [['detecteur-en-echec']] * 2, 'bound': [[]] * 2, 'boundNone': [['page-illisible']] * 2, 'boundOne': [[], ['page-illisible']], 'fewer': [['page-illisible']] * 2,
                     'all': [['page-illisible', 'detecteur-en-echec', 'plusieurs-candidats']] * 2, 'layout': [[], []]},
-         'each doubt of the reading says its closed reason (every runway); a page without a circuit is normal', what='why')
+         'each doubt of the reading says its closed reason (every runway); a page given up on a bound only where no hand was read; a page without a circuit is normal', what='why')
     c.eq(o['bad'], ['refused:bad-shape'] * 6, 'an epoch missing, zero, a text, over 99 or fractional, or one more key: the whole answer is refused', what='bad')
     c.eq(sorted(set(o['all'])), ['mg', 'two-hands', 'unread'], 'whatever the epoch (1 or 8), the rows or the runways asked: `absent` is never served', what='never absent')
     c.eq(o['listed'], ['piste-non-trouvee', 'plusieurs-candidats', 'detecteur-en-echec', 'page-illisible'], 'the closed list of the reasons that the assembler can say', what='listed')
