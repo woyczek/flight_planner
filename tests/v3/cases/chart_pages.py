@@ -3006,8 +3006,13 @@ def k1583(c):
     # (c) the epoch this build understands equals the author's
     text = (tools / 'report-vfr' / 'vac_auto.py').read_text(encoding='utf-8')
     mine = re.search(r'^CIRCUIT_READING\s*=\s*(\d+)', text, re.M)
-    c.eq((int(mine.group(1)) in L.CIRCUIT_UNDERSTOOD if mine else None, hasattr(L, 'CIRCUIT_READING')), (True, False),
-         "the epoch of the author's tool (vac_auto.CIRCUIT_READING) is one of those this build understands: a drift is red here, and the launcher has no other copy under the old name", what='drift')
+    c.eq((int(mine.group(1)) in L.CIRCUIT_UNDERSTOOD + L.CIRCUIT_DECLINED if mine else None, hasattr(L, 'CIRCUIT_READING'), set(L.CIRCUIT_UNDERSTOOD) & set(L.CIRCUIT_DECLINED)), (True, False, set()),
+         "the epoch of the author's tool (vac_auto.CIRCUIT_READING) is one this build has decided about, understood or declined (never both): a new epoch is red here until it is, and the launcher has no other copy under the old name", what='drift')
+    # a declined epoch is never a hand: the page keeps its calage, its circuits are not read, the epoch is said (SOG-0855)
+    for epoch in L.CIRCUIT_DECLINED:
+        page = json.dumps({'size': [420, 595], 'cal': None, 'circuits': {'reading': epoch, 'rows': [{'id': 'a1', 'runway': '14', 'hand': 'MD', 'page': 1, 'sha256': 'a' * 64, 'handMethod': L.CIRCUIT_METHOD, 'status': 'check'}], 'unread': []}})
+        got = L.auto_of(page, 1, 'a' * 64)
+        c.eq(('circuits' in got, got.get('epoch'), L.epoch_of([got])), (False, epoch, epoch), f'epoch {epoch}, declined: the rows are dropped, the epoch is kept to be said, the stamp is the one of the child', what='declined')
     # the epochs 1 and 8 are understood because the stage that gives the rows of a page is the same in both (SOG-0863, the readers re-delivered on 9 Dec 2026): pinned, so that a change of that stage is red until it is looked at again
     fn = next(n for n in ast.parse(text).body if isinstance(n, ast.FunctionDef) and n.name == 'circuit_rows')
     c.eq(hashlib.sha256(ast.get_source_segment(text, fn).encode()).hexdigest(), 'b2ed56f82bbd924a19269fdf9b2c0768fa4683dc98ed7556b98c6335f9acdce6',
