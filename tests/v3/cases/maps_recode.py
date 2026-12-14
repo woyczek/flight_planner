@@ -16873,3 +16873,30 @@ def d431(c):
     c.eq(c.js(_D431_LAY, ['Approche RNAV'])[1], 'calage automatique, à vérifier', 'AeroDB without calageState: the reserve by the origin of the calage, never none', what='no calageState')
     c.js(_D431_OFF)
     c.check_errors()
+
+
+@case('D436', 'The « Cartes » section of an aerodrome card that fails is not silent: the exception goes to the console (an empty catch hid a table of texts cut short)', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule="The relay, 14 Dec 2026: « Le catch vide d'ad_charts.js a avalé ton incident de texts.js. Une fiche qui perd une section ne doit pas se taire : l'exception va à la "
+           "console, avec un cas »")
+def d436(c):
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    # an invented failure while the section is read: the state of the charts of the workstation throws when it is read
+    c.js("""() => { const S = window.__mp.S, A = S.ctx.aerodb;
+      A.chartUrl = async () => null; A.chartPages = async () => ({ state: 'ok', built: '2026-12-14T08:00:00Z', pages: [], procedures: {} });
+      A.chartsLocal = async () => ({ state: 'ok', get aerodromes() { throw new Error('invented failure of the case D436') } });
+      S.adCharts = null; return true }""")
+    c.js(_D388_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl?.querySelector('.mp-vfr-h')", timeout=15000, what='the card of LFXA')
+    c.wait(1500)
+    said = [e for e in c.errors if 'could not be read' in e]
+    c.ok(len(said) == 1 and 'invented failure of the case D436' in said[0], c.errors[:3],
+         'the failure of the section is said in the console, with its exception (red before: nothing at all)', what='console')
+    c.errors = [e for e in c.errors if e not in said]
+    c.check_errors()

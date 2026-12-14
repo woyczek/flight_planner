@@ -58,7 +58,10 @@ export function adChartsHtml(icao, done) {
         done
       };
       done();
-    })).catch(() => {});
+    })).catch(e => {
+      // une fiche qui perd sa section ne se tait pas (le relais, 14 déc. : un catch vide a caché une table de textes amputée) : l'exception va à la console
+      console.error('Maps: the « Cartes » section of the aerodrome card could not be read', e);
+    });
   }
   S.adCharts.done = done;
   const d = S.adCharts.data;
