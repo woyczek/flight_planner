@@ -604,9 +604,9 @@ export function termBody(scope, d) {
     // aucune VAC n'est sur le poste) ; dès qu'une de ses cartes est ouverte ou gardée, la ligne s'efface et c'est la ligne de la carte qui parle
     vacs = d.rows.filter(r => r.kind === 'VAC'),
     absent = d.vacHere === false && !!vacs.length && !vacs.some(r => S.chKept?.has(r.url)),
-    away = absent ? `<p class="mp-fl-vac0" data-charts-vac-absent>${esc(tt(vacs.length > 1 ? (d.vacNone ? TX.flVacAbsentAll : TX.flVacAbsent) : (d.vacNone ? TX.flVacAbsentOneAll : TX.flVacAbsentOne)), {
+    away = absent ? `<p class="mp-fl-vac0" data-charts-vac-absent>${esc(tt(vacs.length > 1 ? (d.vacNone ? TX.flVacAbsentAll : TX.flVacAbsent) : (d.vacNone ? TX.flVacAbsentOneAll : TX.flVacAbsentOne), {
       s: 'VAC'
-    })}</p>` : '',
+    }))}</p>` : '',
     pdfCause = d.pdf === false && !!d.pdfCause && d.vacHere !== false && vacRow,
     unread = d.unread && !pdfCause ? `<p class="f-muted mp-fl-say" data-charts-unread>${esc(tt(TX.adChUnread))}</p>` : '',
     subs = d.subs.map(s => {
