@@ -3840,6 +3840,7 @@ def k1712(c):
     class Page:
         def __init__(self, lines, rects=(), curves=()):
             self.lines, self.rects, self.curves = list(lines), list(rects), list(curves)
+            self.width, self.height = 420.0, 595.0      # a real page always carries its size
 
     text = lambda value, x, y: {'text': value, 'x': x, 'y': y, 'upright': True, 'size': 8}
     xs, ys = (100.0, 200.0, 300.0), (450.0, 300.0, 150.0)
@@ -3909,3 +3910,93 @@ def k1722(c):
     got = answer(['ambiguous-turn-association'], [_circuit_row()])
     c.eq(got['unread'], ['ambiguous-turn-association'], 'several candidates stay said: the bound no longer replaces the reason of the reader', what='ambiguous')
     c.eq(answer(['circuit page command bound'], [])['unread'], ['page-bound'], 'a bound of the reader of the hands itself is still page-bound', what='reader bound')
+
+
+@case('K1724', "Chart pages, a VAC page with a second drawing under its map (LFRN): the rectangle of that drawing is served to be covered with a plain white patch by the page, the page and its emprise stay whole; it never bites the calibrated map nor the runway table, and nothing is blanked when its limit cannot be read",
+      'K', tags=('chart-pages',), static=True,
+      rule="14 Dec 2026, the user (LFRN): « non, pas de cadre partiel […] seul le terrain nous gêne […] avec un « blanc » sur la carte qu'on ne veut pas, mais on laisse le cartouche et le texte »; the ergonomist: two guards written in the code, no rectangle found: the page stays whole")
+def k1724(c):
+    folder = str(ROOT / 'tools' / 'report-vfr')
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import vac_auto as V
+    A, L, child = _mod(), _local(), _vac_child()
+
+    def box(x0, top, x1, bottom):
+        return {'x0': x0, 'top': top, 'x1': x1, 'bottom': bottom, 'width': x1 - x0, 'height': bottom - top}
+
+    rule = lambda y: box(50.0, y, 403.0, y)
+
+    class Page:
+        width, height = 420.0, 595.0
+
+        def __init__(self, rects=(), lines=(), drawn=True):
+            self.rects, self.lines = list(rects), list(lines)
+            self.curves = [box(100.0 + i * 4, 420.0, 103.0 + i * 4, 423.0) for i in range(20)] if drawn else []
+
+    extent = [50.0, 112.0, 403.0, 404.0]
+    columns = [box(x, 483.0, x, 540.0) for x in (90.0, 130.0, 200.0, 260.0, 320.0)]
+    table = [rule(483.0), rule(505.0)] + columns
+    seen = lambda page: V.second_drawing(page, extent)[1]
+    c.eq(seen(Page(lines=[rule(404.0)] + table)), [[50.0, 405.0, 403.0, 482.0]], 'under the drawn foot of the map, down to the runway table (the rule from which the column separators start)', what='table')
+    c.eq(seen(Page(rects=[box(50.0, 112.0, 403.0, 560.0)], lines=[rule(404.0)])), [[50.0, 405.0, 403.0, 559.0]], 'no table: the box drawn that holds the map and the drawing', what='around')
+    c.eq(seen(Page(rects=[box(50.0, 404.0, 403.0, 560.0)], lines=[rule(404.0)])), [[50.0, 405.0, 403.0, 560.0]], "no table: the drawing's own box", what='under')
+    c.eq([seen(Page(lines=table)), seen(Page(lines=[rule(404.0)])), seen(Page(lines=[rule(404.0)] + table, drawn=False)),
+          seen(Page(lines=[rule(404.0), rule(406.0)] + [box(x, 406.0, x, 460.0) for x in (90.0, 130.0, 200.0, 260.0)])),
+          seen(Page(rects=[box(50.0, 404.0, 403.0, 560.0)], lines=[rule(404.0), rule(483.0), rule(505.0)]))], [[]] * 5,
+         'no drawn foot of the map (it may go lower); no limit; nothing drawn there; a table right under the map; a box that carries a long rule: nothing is blanked', what='none')
+    c.eq([V.clear_of([50.0, 403.0, 403.0, 480.0], [50.0, 112.0, 403.0, 404.0], 483.0), V.clear_of([50.0, 405.0, 403.0, 490.0], [50.0, 112.0, 403.0, 404.0], 483.0),
+          V.clear_of([50.0, 405.0, 403.0, 440.0], [50.0, 112.0, 403.0, 404.0], 483.0), V.clear_of([50.0, 405.0, 403.0, 482.0], [50.0, 112.0, 403.0, 404.0], 483.0)],
+         [False, False, False, True], 'the two guards: into the map, into the table, too thin: refused', what='guards')
+
+    cal = {'longitude': [46.5, -1.8, 313.1, -1.7], 'latitude': [110.3, 48.1, 307.2, 48.0], 'residualPdfPt': 0.1}
+    second = {'mapFrameBoundsPdf': [50.0, 112.0, 403.0, 404.0], 'blankBoundsPdf': [[50.0, 405.0, 403.0, 482.0]]}
+    page = lambda **more: json.loads(child.page_text({'widthPt': 420.0, 'heightPt': 595.0, 'calibration': {**cal, 'mapBoundsPdf': extent, **more}}))
+    c.eq((page()['cal'], page(**second)['cal']), (cal, {**cal, **second}), 'the child carries the two keys only when a second drawing was found', what='child')
+
+    d = Data()
+    try:
+        bodies = _local_tree(d)
+        hv = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+        read = L.auto_of(json.dumps(page(**second)), 1, hv)
+        c.eq(read['cal'].get('blank'), second['blankBoundsPdf'], 'the parent keeps the rectangles', what='parent')
+        refused = []
+        r = [50.0, 405.0, 403.0, 482.0]
+        for bad in ([[50.0, 300.0, 403.0, 482.0]], [[50.0, 405.0, 403.0, 590.0]], [[50.0, 405.0, 90.0, 482.0]], [[50.0, 405.0, 900.0, 482.0]], [r] * 5, [], [r[:3]], 'x'):
+            try:
+                L.auto_of(json.dumps({'size': [420.0, 595.0], 'cal': {**cal, **second, 'blankBoundsPdf': bad}}), 1, hv)
+                refused.append(bad)
+            except ValueError:
+                pass
+        for alone in second:
+            try:
+                L.auto_of(json.dumps({'size': [420.0, 595.0], 'cal': {**cal, alone: second[alone]}}), 1, hv)
+                refused.append(alone)
+            except ValueError:
+                pass
+        c.eq(refused, [], 'into the map, into the footer, too thin, out of the page, five, none, not four numbers, one key alone: the page is refused', what='bad')
+        geometry = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+        pages = [read, L.auto_of(json.dumps(page()), 2, hv)]
+        A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {x: 2 for x in o}, 'geometry': {(hv, 1): geometry, (hv, 2): geometry}, 'counts': []},
+                auto=lambda o, cancelled: ({hv: pages}, []))
+        got = {e['page']: e['georef'] for e in json.loads(open(d.path(*A.FOLDER, A.NAME), encoding='utf-8').read())['pages'] if e['sha256'] == hv}
+        c.eq((got[1].get('blank'), got[1]['box']), ([[50.0, 113.0, 403.0, 190.0]], [0.0, 0.0, 420.0, 595.0]),
+             'the rectangle in the frame of the box (PDF user space); the emprise stays the whole page', what='index')
+        c.ok('blank' not in got[2], str(got[2]), 'a page without a second drawing carries no field', what='without')
+    finally:
+        d.close()
+    g = {**got[1]}
+    bad = [{**g, 'origin': 'manual', 'method': 'manual-references'}, {k: v for k, v in g.items() if k not in ('frame', 'box', 'corners')}, {**g, 'blank': [[-9.0, 113.0, 403.0, 190.0]]},
+           {**g, 'blank': []}, {**g, 'blank': g['blank'] * 5}]
+    refused = []
+    for x in bad:
+        try:
+            A.check_georef(x)
+            refused.append(x)
+        except A.Refused:
+            pass
+    c.eq(refused, [], 'the file refuses it from another origin, without its box, out of it, empty, five times', what='file')
+    good = {**_CP_PAGE, 'genres': ['VAC']}
+    out = _cp_run(c, "const good=" + json.dumps(good) + ",g=" + json.dumps(g) + ",bad=" + json.dumps(bad) + ";const read=x=>CP.accept({ok:true,present:true,built:'2026-12-14T00:00:00Z',pages:[{...good,georef:x}]},'LFPG');"
+                     "return {good:read(g),bad:bad.map(x=>read(x).state)};")
+    c.eq((out['good']['state'], out['good']['pages'][0]['georef'].get('blank'), out['bad']), ('ok', g['blank'], ['refused'] * len(bad)), 'the page reads the same field and refuses the same forms', what='page')

@@ -5,7 +5,7 @@ per page, pages per PDF, characters for the pack, package folders, then the path
 
 A PDF of more than AUTO_PAGES pages is not read (a VAC has a few pages). For each page, the text of the page is the JSON of
 `{ 'size': [widthPt, heightPt], 'cal': { 'longitude': [x0, lon0, x1, lon1], 'latitude': [y0, lat0, y1, lat1], 'residualPdfPt': r } | null }`: only what the calage needs (the author's tool also
-finds vectors, features and texts: dropped here). The answer of this process is an UNTRUSTED input: the parent revalidates it field by field (`tools/aero_chart_local.py`). It opens no network and no
+finds vectors, features and texts: dropped here). `cal` also has 'mapFrameBoundsPdf' and 'blankBoundsPdf', together, only when a second drawing was found under the map. The answer of this process is an UNTRUSTED input: the parent revalidates it field by field (`tools/aero_chart_local.py`). It opens no network and no
 file other than the PDF and its output."""
 import json
 import re
@@ -64,6 +64,8 @@ def classing_apart(tool):
 def page_text(p, reading=None):
     cal = p.get('calibration') if isinstance(p, dict) else None
     out = {'size': [p.get('widthPt'), p.get('heightPt')] if isinstance(p, dict) else None, 'cal': {k: cal.get(k) for k in KEEP} if isinstance(cal, dict) else None}
+    if out['cal'] is not None and 'blankBoundsPdf' in cal:      # a second drawing found under the map: the two go together, only then
+        out['cal'].update({k: cal.get(k) for k in ('mapFrameBoundsPdf', 'blankBoundsPdf')})
     circuits = circuits_of(p, reading)
     if circuits is not None:
         out['circuits'] = circuits

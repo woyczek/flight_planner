@@ -6318,3 +6318,10 @@ this file among others.
 The ergonomist: « not read » means that no reader concluded, or that two readers contradict each other. A page given up on a bound contradicts nobody: a runway with a hand
 from another reader is served, a runway without any stays « not read », several candidates stay « not read ». The bound itself does not move. A line whose style is not
 understood (`stroke-pattern-meaning-unread`) stays served: it is a line without a family, valid for every aircraft (cases K1577, K1722).
+
+## 14 December 2026 - a second drawing gets a plain white patch, the page stays whole (SOG-0843, LFRN)
+
+The user refused a cut to the frame of the map: « non, pas de cadre partiel ». The ergonomist, on the measure: the page keeps its name, without a letter; the second drawing is
+blanked and the index serves the optional list of rectangles (`georef.blank`); two guards in the code, never into the calibrated map, never on the title block; no rectangle found,
+the page stays whole; the drawing joins the pages without a grid of the screen of the cards and becomes a second sheet only if calibrated by hand. Nothing is built for a page with
+two calibrated maps. The limit is read from the SHAPE of the page (the runway table by its column separators), because its text has no readable encoding (case K1724).

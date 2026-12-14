@@ -49,6 +49,7 @@ OPENED = A.FOLDER + ('opened.json',)   # the charts put in data/local/ one by on
 MAX_OPENED = 4000
 MAX_OPENED_BYTES = 1024 * 1024
 AUTO_PAGES = 12                        # pdf_vac_child.AUTO_PAGES: a PDF of more pages is not a VAC
+BLANK_FOOTER, BLANK_SIDE = 24, 59          # the two bounds of a rectangle to blank that the parent checks (the reader keeps 25 and 60)
 CHILD = os.path.join(TOOLS, 'pdf_vac_child.py')
 TIMEOUT = 120                          # seconds for ONE VAC (the child of one PDF)
 DEADLINE = 3600                        # seconds for all the VACs of one build: past it the VACs not yet read stay without calage, counted
@@ -296,13 +297,31 @@ def check_auto(pages):
             A._number(v, 1, A.MAX_COORD)
         cal = p['cal']
         if cal is not None:
-            A._exact(cal, ('lon', 'lat'), ('residual',))
+            A._exact(cal, ('lon', 'lat'), ('residual', 'frame', 'blank'))
+            if ('frame' in cal) != ('blank' in cal):
+                raise A.Refused('bad-shape')
+            if 'blank' in cal:
+                check_blank(cal['frame'], cal['blank'], p['size'])
             for fit in (cal['lon'], cal['lat']):
                 if not A._finite(fit, 4) or fit[0] == fit[2]:
                     raise A.Refused('bad-value')
             if 'residual' in cal:
                 A._number(cal['residual'], 0, A.MAX_RESIDUAL)
     return pages
+
+
+def check_blank(frame, blank, size):
+    """The rectangles to blank of one page, top-left points, with the frame of the calibrated map that they were found under: revalidated here, on what the child says. A rectangle never bites that
+    frame (it is under it), stays inside the page above its footer, and is 60 pt a side at least; the runway table is kept by the reader itself (vac_auto.clear_of)."""
+    w, h = size
+
+    def box(b):
+        return A._finite(b, 4) and -1 <= b[0] < b[2] <= w + 1 and -1 <= b[1] < b[3] <= h + 1
+    if not box(frame) or not isinstance(blank, list) or not 1 <= len(blank) <= A.MAX_BLANK:
+        raise A.Refused('bad-value')
+    for b in blank:
+        if not box(b) or b[1] < frame[3] or b[3] > h - BLANK_FOOTER or b[2] - b[0] < BLANK_SIDE or b[3] - b[1] < BLANK_SIDE:
+            raise A.Refused('bad-value')
 
 
 def check_read(r):
@@ -544,12 +563,15 @@ def auto_of(text, number, sha=None):
             if any(r['page'] != number or (sha is not None and r['sha256'] != sha) for r in rec['circuits']['rows']):
                 raise ValueError('page')
     if cal is not None:
-        if not isinstance(cal, dict) or set(cal) != {'longitude', 'latitude', 'residualPdfPt'}:
+        second = {'mapFrameBoundsPdf', 'blankBoundsPdf'}
+        if not isinstance(cal, dict) or set(cal) - second != {'longitude', 'latitude', 'residualPdfPt'} or len(set(cal) & second) == 1:
             raise ValueError('page')
         rec['cal'] = {'lon': cal['longitude'], 'lat': cal['latitude']}
         r = cal['residualPdfPt']
         if type(r) in (int, float) and math.isfinite(r) and 0 <= r <= A.MAX_RESIDUAL:
             rec['cal']['residual'] = r
+        if second <= set(cal):
+            rec['cal'].update(frame=cal['mapFrameBoundsPdf'], blank=cal['blankBoundsPdf'])
     try:
         check_auto([rec])
     except A.Refused:
@@ -631,6 +653,8 @@ def entries(rows, read, frames):
                     e['georef'].update(residual=a['cal']['residual'], unit='pt')
                 f = A._frame_record('media', (a['cal']['lon'], a['cal']['lat']), None, {'widthPt': a['size'][0], 'heightPt': a['size'][1]})
                 if f is not None:
+                    if 'blank' in a['cal']:
+                        f['blank'] = a['cal']['blank']
                     frames[(sha, page)] = f
             out.append(e)
     return out

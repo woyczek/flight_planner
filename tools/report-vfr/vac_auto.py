@@ -6,7 +6,7 @@ No product, previous reading, base threshold, network or host-clock input.
 THE SUITE'S OWN READER (the user, 14 Dec 2026: « tu reprends l'outil vac_auto.py et tu te l'approprie, mais interne à la suite »): maintained here, no longer the author's tool called unchanged.
 """
 from __future__ import annotations
-import copy,hashlib,itertools,json,math,re,unicodedata
+import bisect,copy,hashlib,itertools,json,math,re,unicodedata
 from datetime import date
 from pathlib import Path
 from vac_source_contract import canonical,reader_parameters,source_digest,source_metadata,source_cycle,reader_stamp
@@ -191,6 +191,68 @@ def map_frame(page,vertical,horizontal,lon,lat):
         if all(x0<=t['axis']<=x1 and on(t,(top,bottom))for t in xs)and all(top<=t['axis']<=bottom and on(t,(x0,x1))for t in ys):found.append(box)
     return min(found,key=lambda b:(b[2]-b[0])*(b[3]-b[1]))if found else None
 
+# The second drawing under the calibrated map (an aerodrome plan at another scale): what the Map must not lay on the country. The page stays whole and keeps its name; only that drawing is blanked.
+TABLE_COLUMNS=4;FOOTER_PT=25;BAND_PT=60
+
+def drawn_boxes(page):
+    return[box for obj in [*page.rects,*page.curves]if obj.get('width',0)>=80 and obj.get('height',0)>=80 for box in[rectangle(obj)]if box is not None]
+
+def long_edges(page,width):
+    """(y, x0, x1) of every horizontal edge (a rule, a side of a box) at least 85 % as wide as `width`."""
+    return[(y,obj['x0'],obj['x1'])for obj in [*page.lines,*page.rects,*page.curves]if obj.get('width',0)>=.85*width and(obj.get('height',0)<1.5 or rectangle(obj)is not None)for y in(obj['top'],obj['bottom'])]
+
+def map_edge(page,bounds):
+    """The frame of the calibrated map as far as its bottom matters: [x0, top, x1, bottom] where bottom is a DRAWN rule or side that coincides with the foot of the graduations; None when the page
+    draws none there (the map may go lower than its last graduation: never guessed)."""
+    at=[e for e in long_edges(page,bounds[2]-bounds[0])if abs(e[0]-bounds[3])<=FRAME_TOL]
+    if not at:return None
+    y,x0,x1=min(at,key=lambda e:(abs(e[0]-bounds[3]),e[2]-e[1]))
+    return[x0,bounds[1],x1,y]
+
+def table_top(page,frame,edges):
+    """The top of the runway table under the map: the first long edge from which TABLE_COLUMNS column separators start. It is read from its shape, the text of these pages being unreadable."""
+    starts=sorted((o['top'],o['x0'])for o in [*page.lines,*page.rects,*page.curves]if o.get('width',0)<1.5 and o.get('height',0)>=12 and frame[0]+2<o['x0']<frame[2]-2 and o['top']>frame[3]-3)
+    # one sliding window over the sorted tops and a bisection of the edges: a page of tens of thousands of strokes stays linear, never quadratic (the child has a time limit)
+    rules=sorted(edges);columns={};low=high=0
+    for top,_x in starts:
+        while high<len(starts)and starts[high][0]<=top+2:
+            x=round(starts[high][1]);columns[x]=columns.get(x,0)+1;high+=1
+        while starts[low][0]<top-2:
+            x=round(starts[low][1]);columns[x]-=1
+            if not columns[x]:del columns[x]
+            low+=1
+        if len(columns)>=TABLE_COLUMNS:
+            at=bisect.bisect_left(rules,top-2.5)
+            if at<len(rules)and rules[at]<=top+2.5:return top
+    return None
+
+def clear_of(rect,frame,limit):
+    """THE TWO GUARDS of a blanked rectangle: it never bites the frame of the calibrated map (it starts under it) and never the cartouche (it ends above `limit`: the runway table, or the box drawn
+    for the drawing itself; the header is above the map, the footer is kept by FOOTER_PT)."""
+    return rect[1]>=frame[3]and rect[3]<=limit and rect[3]-rect[1]>=BAND_PT and rect[2]-rect[0]>=BAND_PT
+
+def second_drawing(page,bounds):
+    """(frame of the calibrated map, [rectangles to blank]), top-left points. Nothing is guessed: no drawn foot of the map, or no limit that can be read, and nothing is blanked (the page stays
+    whole)."""
+    frame=map_edge(page,bounds)
+    if frame is None:return None,[]
+    boxes=drawn_boxes(page);rules=[y for y,_a,_b in long_edges(page,frame[2]-frame[0])]
+    ruled=lambda top,bottom:any(top+3<y<bottom-3 for y in rules)
+    foot=page.height-FOOTER_PT
+    table=table_top(page,frame,rules)
+    if table is not None:
+        limit=min(table,foot);found=[frame[0],frame[3]+1,frame[2],limit-1]
+    else:
+        # no table on the page: only a box DRAWN, one of the drawing's own under the map, or the one that holds the map and it; never one that carries a long rule (a table not recognised)
+        under=[b for b in boxes if b[1]>=frame[3]-FRAME_TOL and abs(b[0]-frame[0])<=6 and abs(b[2]-frame[2])<=6 and b[3]<=foot and not ruled(b[1],b[3])]
+        around=[b for b in boxes if b[0]<=frame[0]+1 and b[1]<=frame[1]+FRAME_TOL and b[2]>=frame[2]-1 and frame[3]+BAND_PT<b[3]<=foot and not ruled(frame[3],b[3])]
+        if under:b=min(under,key=lambda b:b[1]);limit=b[3];found=[frame[0],max(b[1],frame[3]+1),frame[2],b[3]]
+        elif around:limit=min(b[3]for b in around);found=[frame[0],frame[3]+1,frame[2],limit-1]
+        else:return frame,[]
+    if not clear_of(found,frame,limit):return frame,[]
+    drawn=sum(1 for o in [*page.curves,*page.lines]if o['x0']>=found[0]-1 and o['x1']<=found[2]+1 and o['top']>=found[1]+1 and o['bottom']<=found[3]-1)
+    return frame,[found]if drawn>=10 else[]
+
 def projected(axis,value):
     p0,v0,p1,v1=axis
     return p0+(value-v0)*(p1-p0)/(v1-v0)
@@ -209,7 +271,8 @@ def automatic_calibration(page,records,arp):
         # the graduations do not span a map (two edges only): the frame drawn, which must also hold the aerodrome reference point through the fit, else no calage
         bounds=map_frame(page,vertical,horizontal,x['controls'],y['controls'])
         if bounds is None or not(bounds[0]<=projected(x['axis'],arp[0])<=bounds[2]and bounds[1]<=projected(y['axis'],arp[1])<=bounds[3]):return None
-    return{'method':'automatic_graticule_fit','longitude':x['axis'],'latitude':y['axis'],'mapBoundsPdf':bounds,
+    frame,blank=second_drawing(page,bounds)
+    return{**({'mapFrameBoundsPdf':frame,'blankBoundsPdf':blank}if blank else{}),'method':'automatic_graticule_fit','longitude':x['axis'],'latitude':y['axis'],'mapBoundsPdf':bounds,
         'coordinateUnits':'PDF points, origin top-left','accuracyM':None,'reviewRequired':True,
         'residualPdfPt':max(x['residualPdfPt'],y['residualPdfPt']),'controls':{'longitude':x['controls'],'latitude':y['controls']}}
 

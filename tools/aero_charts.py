@@ -65,6 +65,7 @@ MAX_TITLE = 200
 MAX_PAGE = 2000
 MAX_DEPTH = 8
 MAX_RESIDUAL = 1000
+MAX_BLANK = 4                              # rectangles of a page not to be laid on the map (`georef.blank`)
 MAX_RENDERED = 500                     # entries of one aerodrome in one answer
 MAX_REFUSED = 64
 NATIVE_READ_PAGES = 3                  # ground_pdf.MAX_PAGES: the native calage is read on the first three pages of a PDF
@@ -152,7 +153,7 @@ def check_georef(g):
     [longitude, latitude] of (x0, y0), (x1, y0), (x1, y1), (x0, y1): finite numbers, the longitude in [-180, 180], the latitude in [-90, 90]."""
     if g is None:
         return None
-    _exact(g, ('origin', 'method', 'datum'), ('residual', 'unit', 'frame', 'box', 'corners'))
+    _exact(g, ('origin', 'method', 'datum'), ('residual', 'unit', 'frame', 'box', 'corners', 'blank'))
     if g['origin'] not in ORIGINS or g['method'] not in METHODS[g['origin']] or g['datum'] not in DATUMS:
         raise Refused('bad-value')
     if ('residual' in g) != ('unit' in g):
@@ -177,6 +178,18 @@ def check_georef(g):
                 raise Refused('bad-value')
             _number(p[0], -180, 180)
             _number(p[1], -90, 90)
+    # `blank` (optional, automatic calage only): the rectangles of the page that must not be laid on the map (a second drawing), in the frame of `box` and inside it
+    if 'blank' in g:
+        if not all(group) or g['origin'] != 'automatic' or not isinstance(g['blank'], list) or not 1 <= len(g['blank']) <= MAX_BLANK:
+            raise Refused('bad-value')
+        box = g['box']
+        for b in g['blank']:
+            if not isinstance(b, list) or len(b) != 4:
+                raise Refused('bad-value')
+            for v in b:
+                _number(v, -MAX_COORD, MAX_COORD)
+            if not (b[2] - b[0] >= 1 and b[3] - b[1] >= 1 and b[0] >= box[0] - 1 and b[1] >= box[1] - 1 and b[2] <= box[2] + 1 and b[3] <= box[3] + 1):
+                raise Refused('bad-value')
     return g
 
 
@@ -764,13 +777,18 @@ def author_frame(f, geometry):
         p0, v0, p1, v1 = fit
         return v0 + (p - p0) * (v1 - v0) / (p1 - p0)
     u0, v0, u1, v1 = f['bounds']
-    pts = [_to_user(rot, box, u * kx, v * ky) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
-    x0, y0, x1, y1 = min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)
+    def user(b):      # a rectangle [u0, v0, u1, v1] of the drawn page -> [x0, y0, x1, y1] of PDF user space
+        pts = [_to_user(rot, box, u * kx, v * ky) for u, v in ((b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3]))]
+        return [min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)]
+    x0, y0, x1, y1 = user((u0, v0, u1, v1))
     corners = []
     for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
         u, v = _from_user(rot, box, x, y)
         corners.append([round(value(f['lon'], u / kx), 8), round(value(f['lat'], v / ky), 8)])
-    return {'frame': 'bl', 'box': [round(x0, 4), round(y0, 4), round(x1, 4), round(y1, 4)], 'corners': corners}
+    out = {'frame': 'bl', 'box': [round(x0, 4), round(y0, 4), round(x1, 4), round(y1, 4)], 'corners': corners}
+    if f.get('blank'):
+        out['blank'] = [[round(v, 4) for v in user(b)] for b in f['blank']]
+    return out
 
 
 def framed(rows, frames, geometry):

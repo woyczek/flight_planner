@@ -31,6 +31,7 @@
     MAX_TITLE = 200,
     MAX_ROWS = 500,
     MAX_RESIDUAL = 1000,
+    MAX_BLANK = 4,
     MAX_COORD = 1e6,
     MAX_BYTES = 32 * 1024 * 1024,
     MAX_DRAWN = 2000,
@@ -55,7 +56,7 @@
     if (!plain(g)) return undefined;
     const keys = Object.keys(g);
     if (!['origin', 'method', 'datum'].every(k => own(g, k)) || keys.some(k => !['origin', 'method', 'datum', 'residual', 'unit',
-        'frame', 'box', 'corners'
+        'frame', 'box', 'corners', 'blank'
       ].includes(k)))
       return undefined;
     if (!own(METHODS, g.origin) || !METHODS[g.origin].includes(g.method) || !DATUMS.includes(g.datum)) return undefined;
@@ -85,6 +86,16 @@
       out.frame = 'bl';
       out.box = [...b];
       out.corners = c.map(p => [p[0], p[1]]);
+    }
+    // les rectangles à vider (un second dessin sous la carte d'une VAC) : calage automatique seulement, dans la boîte
+    if (own(g, 'blank')) {
+      const r = g.blank,
+        b = out.box,
+        inside = v => Array.isArray(v) && v.length === 4 && v.every(x => typeof x === 'number' && Number.isFinite(x)) && v[2] - v[0] >=
+        1 && v[3] - v[1] >= 1 && v[0] >= b[0] - 1 && v[1] >= b[1] - 1 && v[2] <= b[2] + 1 && v[3] <= b[3] + 1;
+      if (!b || g.origin !== 'automatic' || !Array.isArray(r) || r.length < 1 || r.length > MAX_BLANK || !r.every(inside))
+        return undefined;
+      out.blank = r.map(v => [...v]);
     }
     return out;
   }
