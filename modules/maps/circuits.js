@@ -438,10 +438,10 @@ export function circuitVerdict(icao, vac) {
   };
 }
 /** SOG-0855 (l'ergonome, 14 déc. 2026, « la flèche MD/MG » de l'utilisateur) : les flèches de main d'un terrain, un SYMBOLE de la main lue, jamais un tracé. Par piste, la main de la source la
- *  plus haute : le tracé relu qui la nomme (sa main), sinon la VAC lue ; deux mains : deux flèches, la préférée pleine et l'autre en contour (`preferred`), toutes deux pleines sans
- *  préférence ; « non lu » ou doute, le XML (il n'a pas de piste) et la main réglementaire : aucune flèche. Chacune est au bout de la piste dans le sens du décollage (le seuil de la piste
+ *  plus haute : le tracé relu qui la nomme (sa main), sinon la VAC lue ; deux mains : deux flèches pleines (la préférence, `preferred`, se lit sur la fiche : le creux ne dit
+ *  que « non relu », l'ergonome, 14 déc. 2026) ; « non lu » ou doute, le XML (il n'a pas de piste) et la main réglementaire : aucune flèche. Chacune est au bout de la piste dans le sens du décollage (le seuil de la piste
  *  opposée) et tourne du côté lu ; sa taille est fixe à l'écran (ARROW px) ; rien aux zooms où la Carte ne dessine pas les pistes (sous le seuil de la compagnie,
- *  S.runwayZoom : la règle de procs.js runwayArrows, le zoom lu à l'échelle de la vue comme draw.js, MapsRender.zoomOf), ni quand l'un des deux seuils manque (jamais une position devinée). Rend [{ runway, hand: 'left' | 'right', filled, source: 'read' | 'vac', s: { x, y }, c: { x, y }, e: { x, y } }] : le départ, le point de
+ *  S.runwayZoom : la règle de procs.js runwayArrows, le zoom lu à l'échelle de la vue comme draw.js, MapsRender.zoomOf), ni quand l'un des deux seuils manque (jamais une position devinée). Rend [{ runway, hand: 'left' | 'right', source: 'read' | 'vac', s: { x, y }, c: { x, y }, e: { x, y } }] : le départ, le point de
  *  contrôle et la pointe de la courbe. */
 const ARROW = 14;
 export function handArrows(icao, toC) {
@@ -453,21 +453,12 @@ export function handArrows(icao, toC) {
     for (const r of t.runways || [])
       if (t.kind === 'circuit' && (t.hand === 'left' || t.hand === 'right') && !hands.has(r)) hands.set(r, {
         source: 'read',
-        list: [
-          [t.hand, true]
-        ]
+        list: [t.hand]
       });
   for (const w of V.allVac)
     if (!hands.has(w.runway) && w.verdict !== 'unread') hands.set(w.runway, {
       source: 'vac',
-      list: w.verdict === 'mg' ? [
-        ['left', true]
-      ] : w.verdict === 'md' ? [
-        ['right', true]
-      ] : [
-        ['left', w.preferred !== 'MD'],
-        ['right', w.preferred !== 'MG']
-      ]
+      list: w.verdict === 'mg' ? ['left'] : w.verdict === 'md' ? ['right'] : ['left', 'right']
     });
   const out = [];
   for (const [runway, h] of hands) {
@@ -488,7 +479,7 @@ export function handArrows(icao, toC) {
         x: q.x + u.x * 4,
         y: q.y + u.y * 4
       };
-    for (const [hand, filled] of h.list) {
+    for (const hand of h.list) {
       const k = hand === 'left' ? 1 : -1, // la gauche du pilote qui décolle, à l'écran (y vers le bas) : (u.y, -u.x)
         n = {
           x: u.y * k,
@@ -501,7 +492,6 @@ export function handArrows(icao, toC) {
       out.push({
         runway,
         hand,
-        filled,
         source: h.source,
         s,
         c,
@@ -514,7 +504,7 @@ export function handArrows(icao, toC) {
   }
   return out;
 }
-/** Les flèches de main (handArrows), dans la couleur des éléments VFR, en vue VFR seulement : la courbe et sa pointe sur un liseré du fond ; pleine, ou en contour (la préférence va à l'autre). */
+/** Les flèches de main (handArrows), dans la couleur des éléments VFR, en vue VFR seulement : la courbe et sa pointe sur un liseré du fond, toujours pleines (le creux ne dit que « non relu »). */
 export function drawHandArrows(ctx, toC, icao, col) {
   if (S.preset !== 'vfr') return;
   const list = handArrows(icao, toC);
@@ -540,26 +530,20 @@ export function drawHandArrows(ctx, toC, icao, col) {
         tip.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
         ctx.closePath();
       };
-    // le liseré du fond, puis la flèche : pleine (trait et pointe de la couleur), ou en contour (un double trait, la pointe vide)
+    // le liseré du fond, puis la flèche pleine (trait et pointe de la couleur)
     ctx.strokeStyle = S.theme.bg;
-    ctx.lineWidth = a.filled ? 5.6 : 6.4;
+    ctx.lineWidth = 5.6;
     curve();
     ctx.stroke();
     head();
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.strokeStyle = col;
-    ctx.lineWidth = a.filled ? 2.6 : 3.4;
+    ctx.lineWidth = 2.6;
     curve();
     ctx.stroke();
-    if (!a.filled) {
-      ctx.strokeStyle = S.theme.bg;
-      ctx.lineWidth = 1.2;
-      curve();
-      ctx.stroke();
-    }
     head();
-    ctx.fillStyle = a.filled ? col : S.theme.bg;
+    ctx.fillStyle = col;
     ctx.fill();
     ctx.strokeStyle = col;
     ctx.lineWidth = 1.4;

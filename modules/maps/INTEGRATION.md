@@ -444,7 +444,10 @@ paint(ctx, toC, trace, { state, theme }) // → true when something is painted
 | `state` | `'reviewed'` (reviewed by a person: solid line on a background edge), `'xml'` (the extraction file: the same line), `'unreviewed'` (read by the reader, not reviewed: a HOLLOW line — wide in the aircraft's colour, core in the background colour — and arrows in outline). « Hollow » says « not reviewed » and nothing else in this painter |
 | `theme` | `{ bg, dark }`: the background colour (edge, hollow core) and night |
 
-The colour and the dash say the AIRCRAFT (`traceColor(aircraft, dark)`): fixed wing black (white at night), solid; rotary wing green, dashes 7-5. A REFUSED trace is
+The grammar of the VAC (the user, 14 Dec 2026): the COLOUR says the family (or the departure), the DASH the role (or the category), the HOLLOW « not reviewed » only;
+its correspondences are ONE set of tables at the head of the module (`FAMILY_INK`, `ROLE_DASH`), never values spread in the drawing, and an entry comes in only with
+the data that carries it. Today the data carries `aircraft` (`fixed`: black, white at night, solid; `rotary`: green, `traceColor(aircraft, dark)`) and `kind`; the
+helicopter keeps its dashes 7-5 until the user answers whether his legend makes it solid green. A REFUSED trace is
 never painted: the caller leaves it aside (the user, 14 Dec 2026: « tu peux les mettre sur la carte, s'ils n'ont pas été refusés »).
 
 ## 8. The weather cross-section: what maps reads from the frame and atmosphere

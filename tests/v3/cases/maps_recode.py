@@ -3065,10 +3065,10 @@ _D427_PAINT = """async (o) => { const P = await import('/modules/maps/lib/trace_
 
 
 @case('D427', 'The painter of VFR traces: one style of a trace for the Map and Maintenance › Cartes — reviewed and extraction file a solid line, not reviewed a HOLLOW '
-      'line (the aircraft’s colour around, the background inside) and its arrows in outline; the colour says the aircraft', 'D', tags=('maps',), screens=False,
+      'line (the family’s colour around, the background inside) and its arrows in outline; the colour says the family', 'D', tags=('maps',), screens=False,
       designs=('standard',), night=False,
       rule='the ergonomist, 14 Dec 2026 (Maintenance › Cartes): modules/maps/lib/trace_paint.js paint(ctx, toC, trace, { state: reviewed | unreviewed | xml, theme }), '
-      'pure; colour and dash = the aircraft (fixed black / white at night, rotary green dashed 7-5), « non relu » = hollow line; a refused trace is never painted '
+      'pure; the grammar of the VAC as ONE set of tables (family → colour, role → dash; today fixed black / white at night, rotary green dashed 7-5 until the user answers), « non relu » = hollow line; a refused trace is never painted '
       '(left aside by the caller); INTEGRATION.md § 7 quater')
 def d427(c):
     c.page.goto(f'{c.base}/modules/maps/lib/test/zones_layer.html', wait_until='load')
@@ -15154,7 +15154,7 @@ _D418_RULE = ('SOG-0855 (the ergonomist, 14 Dec 2026, relayed: the Map is wired 
               'track (a line of the card, nothing drawn); the regulatory left hand only without any chart. Invented aerodromes and AeroDB answers')
 _D418_LINES = r"""() => [...document.querySelectorAll('.mp-vfr-circ')].map(e => [e.dataset.circuit, e.textContent.replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim()])"""
 _D418_ARROWS = """async (icao) => { const C = await import('/modules/maps/circuits.js'), m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
-  const l = C.handArrows(icao, toC); return { list: l.map(a => [a.runway, a.hand, a.filled, a.source]).sort((x, y) => (x[0] + x[1]).localeCompare(y[0] + y[1])),
+  const l = C.handArrows(icao, toC); return { list: l.map(a => [a.runway, a.hand, a.source]).sort((x, y) => (x[0] + x[1]).localeCompare(y[0] + y[1])),
     size: [...new Set(l.map(a => Math.round(Math.hypot(a.e.x - a.s.x, a.e.y - a.s.y))))] } }"""
 _D418_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits.js'), calls = [];
   const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => calls.push(String(k)), set: (o, k, v) => (o[k] = v, true) });
@@ -15239,7 +15239,7 @@ def d418(c):
     c.eq(strokes, 0, 'the VAC read gives no track: nothing is drawn, never a rectangle', what='drawn')
     # the ergonomist's arrow (14 Dec 2026): a SYMBOL of the hand read, at the end of the runway in the take-off direction, turning to the side read; fixed size on screen
     arr = _arrows(c)
-    c.eq(arr['list'], [['28', 'right', True, 'vac'], ['32', 'left', True, 'vac']], 'one arrow per runway read, turning to the side read; none for 14, not read '
+    c.eq(arr['list'], [['28', 'right', 'vac'], ['32', 'left', 'vac']], 'one arrow per runway read, turning to the side read; none for 14, not read '
          '(red before: no arrow)', what='arrows')
     c.eq(arr['size'], [20], 'the arrow has a fixed size on screen (14 px ahead, 14 px to the side)', what='size at zoom 12')
     c.js("() => { window.__mpMap.jumpTo({ zoom: 13.5 }); return true }")
@@ -15265,7 +15265,7 @@ def d418(c):
     c.eq(lines[1][1], 'Tour de piste : 32 main gauche · 14 non lu (lecture en cours, à vérifier sur la VAC). Consultez la VAC.',
          'the reviewed track wins on 28: the VAC line no longer says 28', what='VAC line beside a reviewed track')
     c.ok(strokes > 0, f'{strokes}', 'the reviewed track is drawn')
-    c.eq(_arrows(c)['list'], [['28', 'right', True, 'read'], ['32', 'left', True, 'vac']], 'the reviewed track keeps the arrow of its runway, with ITS hand (it says the hand, the track the shape); 32 from the VAC read', what='arrows beside a reviewed track')
+    c.eq(_arrows(c)['list'], [['28', 'right', 'read'], ['32', 'left', 'vac']], 'the reviewed track keeps the arrow of its runway, with ITS hand (it says the hand, the track the shape); 32 from the VAC read', what='arrows beside a reviewed track')
     _d418_shots(c, 'D418_read')
     c.check_errors()
 
@@ -15289,7 +15289,7 @@ def d419(c):
          'two hands: the preferred one first, « possible » for the other; without a preferred hand, both; no « Consultez la VAC. » when every runway is read '
          '(red before: « Tour de piste non lu pour ce terrain. Consultez la VAC. »)', what='two hands')
     c.eq(strokes, 0, 'nothing drawn: the VAC read gives no track', what='drawn')
-    c.eq(_arrows(c)['list'], [['05', 'left', True, 'vac'], ['05', 'right', False, 'vac'], ['23', 'left', True, 'vac'], ['23', 'right', True, 'vac']], 'two hands: two arrows; with a preferred hand, the preferred one full and the other in outline; without, both full', what='two hands')
+    c.eq(_arrows(c)['list'], [['05', 'left', 'vac'], ['05', 'right', 'vac'], ['23', 'left', 'vac'], ['23', 'right', 'vac']], 'two hands: two arrows, both full with or without a preferred hand (the ergonomist, 14 Dec 2026: the hollow says « not reviewed » and nothing else; the preference is read on the card)', what='two hands')
     # the aerodrome's tag asks the Map's collision pass for its place (the relay, 14 Dec 2026): it never covers the aerodrome's name
     c.js("() => { window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }")
     c.wait(800)
@@ -15329,7 +15329,7 @@ def d421(c):
     c.eq(lines[2][1], 'Tour de piste : la VAC lue et le tracé extrait ne disent pas la même main. Consultez la VAC. Signaler',
          'the disagreement said at the aerodrome, with « Signaler » (red before: the extracted hand alone)', what='disagreement')
     c.ok(strokes > 0, f'{strokes}', 'the extracted track is STILL drawn while the reading is « en cours »')
-    c.eq(_arrows(c)['list'], [['10', 'right', True, 'vac'], ['28', 'right', True, 'vac']], 'the arrows of the VAC read stay beside the extracted track (the disagreement is seen on the map)', what='arrows')
+    c.eq(_arrows(c)['list'], [['10', 'right', 'vac'], ['28', 'right', 'vac']], 'the arrows of the VAC read stay beside the extracted track (the disagreement is seen on the map)', what='arrows')
     _d418_shots(c, 'D421_disagree')
     c.tap('[data-circuit="disagree"] [data-circuit-report]')
     seed = c.js("() => window.__d418.seeds")

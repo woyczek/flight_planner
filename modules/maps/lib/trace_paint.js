@@ -4,22 +4,37 @@
 // (Maintenance convertit les siennes par le calage de la page avant d'appeler). Un tracé REFUSÉ ne s'appelle pas : l'appelant l'écarte.
 //   import { paint } from './lib/trace_paint.js';
 //
-// La couleur et le tiret disent l'AÉRONEF (voilure fixe : noir, blanc la nuit, trait plein ; voilure tournante : vert, tirets 7-5). L'ÉTAT dit d'où vient le tracé :
+// La grammaire des VAC (l'utilisateur, 14 déc. 2026 : « circuit dessiné, trait plein noir. circuit « alternatif » non préférentiel : pointillé noir. […] un tracé
+// -.-.-.- pour les remorqueurs ou autre catégorie. vert : helicoptères. violet : départs. ») : la COULEUR dit la famille (ou le départ), le TIRET dit le rôle (ou la
+// catégorie), le CREUX ne dit que « non relu ». Ses correspondances sont les tables ci-dessous, et nulle part ailleurs ; une entrée n'y entre qu'avec la donnée qui
+// la porte (aujourd'hui `aircraft` : 'fixed' | 'rotary', et `kind` : 'circuit' | un cheminement ; ni rôle, ni départ, ni autre famille ne sont encore lus).
+// L'ÉTAT dit d'où vient le tracé :
 //   'reviewed'   relu par une personne : trait plein, liseré du fond ;
 //   'xml'        le fichier d'extraction : le même trait (le fichier a sa propre fiche et ses propres mots, sur la fiche du terrain) ;
 //   'unreviewed' lu par le lecteur, pas encore relu : trait CREUX (large à la couleur de l'aéronef, cœur à la couleur du fond), flèches en contour.
 // « Creux » ne dit que « non relu » : rien d'autre dans ce peintre n'est dessiné en contour.
 
-const COLORS = {
-  fixed: ['#111111', '#f2f2f2'], // [jour, nuit]
+/** Famille → couleur [jour, nuit] : noir (blanc la nuit) pour le circuit, vert pour les hélicoptères ; une famille inconnue prend celle du circuit. */
+const FAMILY_INK = {
+  fixed: ['#111111', '#f2f2f2'],
   rotary: ['#2e7d32', '#81c784']
 };
-const DASH = [7, 5],
-  MIN_BRANCH = 24, // une branche plus courte (px) ne porte ni flèche ni étiquette
+/** Rôle → tiret : plein pour le circuit (et le cheminement). */
+const ROLE_DASH = {
+  circuit: []
+};
+/** L'hélicoptère reste en tirets 7-5, comme aujourd'hui, tant que l'utilisateur n'a pas dit si sa légende le fait vert plein (question de l'ergonome, 14 déc. 2026) :
+ *  la seule entrée par famille du tiret, à retirer à sa réponse. */
+const FAMILY_DASH = {
+  rotary: [7, 5]
+};
+const MIN_BRANCH = 24, // une branche plus courte (px) ne porte ni flèche ni étiquette
   STATES = new Set(['reviewed', 'unreviewed', 'xml']);
 
-/** La couleur d'un aéronef ('fixed' | 'rotary') sur un fond clair ou sombre. */
-export const traceColor = (aircraft, dark) => (COLORS[aircraft] || COLORS.fixed)[dark ? 1 : 0];
+/** La couleur d'une famille ('fixed' | 'rotary') sur un fond clair ou sombre. */
+export const traceColor = (aircraft, dark) => (FAMILY_INK[aircraft] || FAMILY_INK.fixed)[dark ? 1 : 0];
+/** Le tiret d'un tracé : celui de sa famille s'il y en a un (l'hélicoptère, en attendant), sinon celui de son rôle, sinon plein. */
+const traceDash = (aircraft, role) => FAMILY_DASH[aircraft] || ROLE_DASH[role] || [];
 
 /** Une pointe de flèche en (x, y) dans la direction `ang` (radians, repère du canevas), pleine ou en contour. */
 function head(ctx, x, y, ang, hollow) {
@@ -48,7 +63,7 @@ export function paint(ctx, toC, trace, {
   if (!ctx || !trace || !Array.isArray(trace.segments) || !STATES.has(state)) return false;
   const bg = theme.bg || '#ffffff',
     col = traceColor(trace.aircraft, !!theme.dark),
-    dash = trace.aircraft === 'rotary' ? DASH : [],
+    dash = traceDash(trace.aircraft, trace.kind),
     hollow = state === 'unreviewed',
     w = trace.kind === 'circuit' ? 2.4 : 1.8,
     // [épaisseur, encre] dessinés l'un sur l'autre : le liseré du fond, puis le trait ; creux : le liseré, le trait large, le cœur du fond
