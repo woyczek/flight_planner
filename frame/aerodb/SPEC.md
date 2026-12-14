@@ -2418,7 +2418,7 @@ Invented cases cover long curved loops, v/y forms, independent curve-error check
 
 ### Charged VAC heading lookup
 
-Native VAC labels are classified once per page before arrow association. Every supplied label, including text that is not a heading, spends the same finite comparison budget as subsequent runway/heading associations. The compact runway and heading indexes are reused for every arrow; budget exhaustion refuses the page evidence, never returns an incomplete successful search. The reader epoch changes with lookup behavior and is defined by vac_auto.CIRCUIT_READING. Exact-budget and one-beyond invented cases cover this work.
+Native VAC labels are classified once per page before arrow association. Every supplied label, including text that is not a heading, spends the same finite comparison budget as subsequent runway/heading associations. The compact runway and heading indexes are reused for every arrow; budget exhaustion refuses the page evidence, never returns an incomplete successful search. The reader epoch changes with lookup behavior and is defined by vac_auto.CIRCUIT_READING. Exact-budget and one-beyond invented cases cover this work. The stress corpus also combines all 4096 source labels, 256 runway labels and all 64 attached arrows in one call: irrelevant-label growth is charged once per label, independent of the arrow/runway product. An exact work ceiling passes and one less refuses; an extra source label or arrow refuses at its input bound. Timing/allocation measurements remain audit evidence, never a successful partial read or a machine-dependent reader rule.
 
 
 ### Source-directed VAC bend evidence

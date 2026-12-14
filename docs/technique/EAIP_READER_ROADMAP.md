@@ -1,5 +1,36 @@
 # eAIP reader roadmap and session handoff
 
+## 14 December VAC lot: extended published captions and filled strips
+
+Status: author-ready; integration pending. Reader epoch is 16, defined once in vac_auto.CIRCUIT_READING. The first extension retains the established immediate-caption family and examines finite along-strip caption corridors only if it supplies no reciprocal pair. A remote caption cannot erase a uniquely read local pair on a short parallel strip. Source arrow reach may extend only from the same positioned source caption, with an absolute 120-pt ceiling; no runway geometry, gap or geographic threshold is extended. A separate fix stops applying a PDF stroke dash to filled runway ink; genuinely dashed wide strokes remain unqualified. Both behaviors are proved on invented source primitives with positive/negative, direction, ambiguity and exact-bound cases.
+
+Retained-source before/after replay now compares the complete epoch-14 source reader with epoch 16, separately reading the SAME supplied originals. All 15 originals/123 physical pages are read, all 14 previous hand attributes remain present, and existing calage/geographic features remain identical. Six additional check-status final-turn source observations are retained: LFBD 05/11/23/29 MG, LFMD 35 MD and LFLE 14 MD. There are now 20 hand attributes, not 20 qualified circuits. The unchanged native geometry count remains 220 fragments/62 arrows, including non-circuit tracks. No active installation, original refresh, base reading or consumer wiring is performed. Private original hashes, full page reports and bounded replay proofs are under data/local/reader-session/readers-2026-12-14/.
+
+The reported uncharged heading search is already fixed by the prior heading-index change in this author stack: caps are classified once before arrow matching, and every examined label consumes checked(). New stress cases explicitly combine 4096 labels, 256 runway labels and 64 attached arrows, test the exact work bound and one less, and refuse one extra source label/arrow. The measured case spends 23872 of 50000 comparisons; with allocation tracing it takes about 0.3 seconds and 1.31 MB of traced Python allocations on this workstation. This is measured case evidence, not a universal wall-time/RSS guarantee. No unchanged production fix is redelivered. Invented source counts and source-reading facts remain separate.
+
+| Reference | Epoch-14 hand attributes | Epoch-16 hand attributes | Additional source glyph observations |
+| --- | ---: | ---: | --- |
+| LFRN | 2 | 2 | none |
+| LFRS | 0 | 0 | none |
+| LFST | 4 | 4 | none |
+| LFTW | 2 | 2 | none |
+| LFPN | 3 | 3 | none |
+| LFBD | 0 | 4 | 05 MG; 11 MG; 23 MG; 29 MG |
+| LFLJ | 0 | 0 | none |
+| LFLC | 1 | 1 | none |
+| LFMI | 1 | 1 | none |
+| LFMD | 0 | 1 | 35 MD |
+| LFLE | 0 | 1 | 14 MD |
+| LFMX | 0 | 0 | none |
+| LFSB | 1 | 1 | none |
+| LFPB | 0 | 0 | none |
+| LFMN | 0 | 0 | none |
+
+Next executable VAC work: LFPN 07R's masked source gap remains unresolved, LFMX lacks a unique landing-page axis association, LFLC lacks a qualified source map frame, and LFSB's main-runway caption overprints remain ambiguous. LFLE 32 and several other requested reference hands remain unread; the new 14 MD row does not establish a preferred hand. Helicopter/FATO, complete circuit geometry, preferences, mixed inks and all six absence proofs still require qualification. LFPB remains a human absence reference, not an automatic certificate. Do not repair these by joining a source gap, selecting a nearest caption, borrowing a ground-diagram position or reading AeroDB.
+
+France VFR stays 2-P; all other country/family stages below remain unchanged. The Map/launcher owner must explicitly accept epoch 16 and connect the automatic source path if desired. The direct circuit_rows child path still does not obtain these source-axis attributes merely by changing an epoch. Existing helper fingerprint requirements from the previous lot remain. No noreg or browser is used.
+
+
 ## 13 December second VAC lot: font, table and source-axis reading
 
 Status: author-ready; integration pending. The automatic reader epoch is 14, defined once in vac_auto.CIRCUIT_READING. The source-only path now decodes explicit native font mappings including rotated text, retains positioned RWY/QFU table facts, measures filled/wide-stroke diagram axes and associates unique native final-turn indications. Table positions never become thresholds. Both indicated hands keep their own source paths. Existing calage, geographic features and all eight former hand rows are preserved.
