@@ -16838,3 +16838,42 @@ def f445(c):
     c.ok('ne peut pas être copié' in p['bad'] and 'vitesse de croisière' in p['bad'], p,
          'the message cannot be copied: its speed is missing, the words of fpl.js (« vitesse de croisière »)', what='refused')
     c.check_errors()
+
+
+# The same rule in two places (the relay, 14 Dec 2026): Fuel's « ce qui manque à la fiche pour ce calcul » (modules/fuel/sheet_gaps.js missing)
+# and AeroDB's table of the aircraft to correct (frame/aerodb/aircraft.js GAP_RULES, 7bd0d2532: the missing TAS stops cruise-speed,
+# fuel-quote and level-auto). The calculations of sheet_gaps and the effects of the table: level ↔ level-auto, quote ↔ fuel-quote,
+# time ↔ cruise-speed. Invented sheet ZZX3 (150 kt, 40 kg/h), one cruise field taken away at a time
+_F446_JS = """async () => { const G = await import('/modules/fuel/sheet_gaps.js'), R = window.AeroDBAircraft?.GAP_RULES, M = window.FuelModel;
+  if (!R || !M) return { missing: [!R && 'GAP_RULES', !M && 'FuelModel'].filter(Boolean) };
+  const CALC = { level: 'level-auto', quote: 'fuel-quote', time: 'cruise-speed' }, FIELDS = ['cruise.tasKt', 'cruise.fuelFlowPerHour'], out = [];
+  for (const f of FIELDS) {
+    const cruise = { tasKt: 150, fuelFlowPerHour: 40 }; delete cruise[f.split('.')[1]];
+    const sheet = { id: 'ZZX3', name: 'Inventé ZZX3', icao: 'ZZX3', unit: 'kg', usableFuel: 300, cruise }, source = M.cruiseSource({ sheet, altFt: 5000 });
+    const C = { sheet, source, perf: null, qIn: {} };
+    for (const [calc, effect] of Object.entries(CALC)) {
+      const r = R[f], table = !!r && r.stop === true && r.effects.includes(effect), gaps = G.missing(C, calc).fields.includes(f);
+      out.push([f, calc, table, gaps]);
+    }
+  }
+  const type = G.missing({ sheet: { id: 'TYPE_ZZX3', icao: 'ZZX3' }, source: {}, perf: null, qIn: {} }, 'level').kind;
+  return { out, type, sheet: R.sheet && R.sheet.stop === true && R.sheet.effects.includes('level-auto') } }"""
+
+
+@case('F446', 'sheet_gaps (Fuel) and GAP_RULES (AeroDB) say the same: a cruise field the table says stops a calculation is the field Fuel names '
+      'for that calculation, and no other', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
+      rule="The relay, 14 Dec 2026: « Vérifie que ta fonction sheet_gaps et sa table disent la même chose (cas) » — AeroDB 7bd0d2532: without a TAS, "
+           "cruise-speed, fuel-quote and level-auto stop; without a fuel flow, fuel-quote and level-auto")
+def f446(c):
+    c.open('fuel', flight=True)
+    wait_quote(c)
+    c.js(f"async () => {{ window.__f446 = await ({_F446_JS})(); return true }}")
+    c.until("() => !!window.__f446", timeout=5000, what='the comparison')
+    r = c.js("() => window.__f446")
+    c.eq(r.get('missing'), None, 'the table and the model are loaded on the page', what='loaded')
+    differ = [x for x in r['out'] if x[2] != x[3]]
+    c.eq(differ, [], 'for each cruise field and each calculation, Fuel names the field exactly when the table says it stops the calculation', what='same rule')
+    c.eq(sorted((x[0], x[1]) for x in r['out'] if x[2]), sorted([('cruise.tasKt', 'level'), ('cruise.tasKt', 'quote'), ('cruise.tasKt', 'time'),
+                                                                 ('cruise.fuelFlowPerHour', 'level'), ('cruise.fuelFlowPerHour', 'quote')]),
+         'the rule itself: no TAS stops the level, the quote and the times; no fuel flow stops the level and the quote', what='the rule')
+    c.eq([r['type'], r['sheet']], ['type', True], 'no sheet of one\'s own (a type estimate): « Auto » refused on both sides', what='no sheet')
