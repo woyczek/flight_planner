@@ -19284,3 +19284,52 @@ def a602(c):
     c.eq(r['other'], ['Calcul du niveau FL390'], 'a different request is still queued', what='another is queued')
     c.eq((r['same'], r['newest']), (['Calcul', 1], [0, 1, None]), 'the same request waiting again keeps ONE pending request and ONE note; the latest run is the one that starts, once', what='latest run kept')
     c.check_errors()
+
+
+@case('A603', 'Recette, tab « À trancher »: a question that has an answer is never « to decide » — its card says « Répondu le <date>, pas encore pris en compte » (the date in the form of the language, never ISO), the sentence under the title says how many answers wait (« 1 réponse pas encore prise en compte. », nothing when none) in place of « L\'ergonome lit vos réponses à chaque tour », the unanswered stay first, the tab keeps its own count, in the four languages; an answer given on this screen says it at once', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule="the ergonomist's rule of 14 Dec 2026, the user's word « pris en compte » (67 answers of the user had never been taken into account by the sessions, the oldest since 1 Dec; the page showed them as « Votre réponse : … » and the generator said « 54 points à trancher, 0 sans réponse »): nothing said that they waited for US; the question stays listed until the relay closes it, so an answer on a listed question is an answer not yet taken into account")
+def a603(c):
+    lang = c.lang
+    W = {'card': {'fr': 'Répondu le {d}, pas encore pris en compte.', 'en': 'Answered on {d}, not yet taken into account.', 'de': 'Beantwortet am {d}, noch nicht berücksichtigt.', 'es': 'Respondido el {d}, aún no tenido en cuenta.'},
+         'intro': {'fr': 'Un point par carte.', 'en': 'One point per card.', 'de': 'Ein Punkt je Karte.', 'es': 'Un punto por tarjeta.'},
+         'one': {'fr': '1 réponse pas encore prise en compte.', 'en': '1 answer not yet taken into account.', 'de': '1 Antwort noch nicht berücksichtigt.', 'es': '1 respuesta aún no tenida en cuenta.'},
+         'two': {'fr': '2 réponses pas encore prises en compte.', 'en': '2 answers not yet taken into account.', 'de': '2 Antworten noch nicht berücksichtigt.', 'es': '2 respuestas aún no tenidas en cuenta.'},
+         'tab': {'fr': 'À trancher ({n})', 'en': 'To decide ({n})', 'de': 'Zu entscheiden ({n})', 'es': 'Por decidir ({n})'}}
+    D = {'fr': '10/11/2026', 'en': '10/11/2026', 'de': '10.11.2026', 'es': '10/11/2026'}
+    intro = lambda: norm(c.text('[data-dintro]'))
+    tab = lambda: norm(c.text('[data-tab=decisions]'))
+    fx = _dq_fixture()
+    lists = {'now': {**fx, 'decisions': [q for q in fx['decisions'] if q['state'] != 'answered']}}   # first: nothing answered
+    c.context.route(re.compile(r'/frame/help/recette\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(lists['now'])))
+    c.open('recette', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-tabs]')", timeout=15000, what='the tabs')
+    c.tap('[data-tab=decisions]')
+    c.until("!!document.querySelector('[data-decisions] li[data-q=Q-0001]')", what='the cards')
+    c.eq((c.count('[data-waiting]'), intro()), (0, norm(W['intro'][lang])), 'no answer waiting: nothing said under the title but « one point per card »', what='nothing answered')
+    lists['now'] = fx                                   # then: Q-0003 answered
+    c.js("async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); }")   # the frame's service worker kept the first list
+    c.open('recette', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-tabs]')", timeout=15000, what='the tabs again')
+    c.tap('[data-tab=decisions]')
+    c.until("!!document.querySelector('[data-decisions] li[data-q=Q-0003]')", what='the cards again')
+    seen = c.js("document.querySelector('[data-q=Q-0003]').innerText")
+    c.js("document.querySelector('[data-q=Q-0003]').scrollIntoView({block: 'center'})")
+    c.shot(f'A603_decisions_answered_{c.width}_{lang}_delivered.png')
+    c.eq(norm(c.text('[data-q=Q-0003] [data-taken]')) if c.count('[data-q=Q-0003] [data-taken]') else 'no mention: ' + norm(seen), norm(W['card'][lang].replace('{d}', D[lang])), 'an answered question says « answered on …, not yet taken into account », the date in the form of the language', what='answered card')
+    c.eq(c.count('[data-q=Q-0003] [data-answer] small'), 0, 'the bare ISO date is gone from the answer line', what='no ISO date')
+    c.eq(c.count('[data-q=Q-0001] [data-taken]'), 0, 'a question without an answer says nothing of the kind', what='unanswered card')
+    c.eq(intro(), norm(f"{W['intro'][lang]} {W['one'][lang]}"), 'under the title: « one point per card » and the count of the answers that wait (singular) — the sentence « the ergonomist reads your answers » is gone', what='intro, one')
+    c.eq(tab(), norm(W['tab'][lang].replace('{n}', '3')), 'the tab keeps its own count: the questions without an answer', what='tab')
+    c.js("document.querySelector('[data-dintro]').scrollIntoView({block: 'center'})")
+    c.shot(f'A603_decisions_title_{c.width}_{lang}_delivered.png')
+    c.eq(c.js("[...document.querySelectorAll('[data-decisions] li[data-q]')].map(l => l.dataset.state)"), ['todo', 'todo', 'todo', 'answered'], 'the unanswered first, the answered after, still visible', what='order')
+    c.page.check('[data-q=Q-0001] input[value="0"]')
+    c.tap('[data-dok=Q-0001]')
+    c.until("document.querySelector('[data-q=Q-0001]')?.dataset.state === 'answered'", what='the question is answered on this screen')
+    c.eq(c.count('[data-q=Q-0001] [data-taken]'), 1, 'an answer given on this screen says at once that it is not yet taken into account', what='answer on screen')
+    c.eq(intro(), norm(f"{W['intro'][lang]} {W['two'][lang]}"), 'the count follows (plural)', what='intro, two')
+    c.eq(tab(), norm(W['tab'][lang].replace('{n}', '2')), 'the tab follows its own count', what='tab, two')
+    c.js("document.querySelector('[data-q=Q-0001]').scrollIntoView({block: 'center'})")
+    c.shot(f'A603_decisions_answered_screen_{c.width}_{lang}_delivered.png')
+    c.check_errors()

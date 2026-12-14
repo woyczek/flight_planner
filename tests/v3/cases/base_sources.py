@@ -5160,3 +5160,42 @@ def k1668(c):
         text = ' | '.join(err)
         c.ok(not out and 'ou déposer à la main' in text and 'avians_is_enr_4.4.html' in text and 'jamais finie' in text and 'avians_is_enr_4.4.html' in err[0] and 'jamais finie' in err[0], text,
              'the site is down and the deposit is refused: the file refused and its reason come FIRST (the screen shows the first error only), then the error of the site and the invitation')
+
+
+@case('K1698', 'tools/recette_build.py, two things the page cannot guess: the title of a fiche is never cut in the middle of a sentence (a title of 224 signs is kept whole; beyond 400 it ends at a word with « … », fr and translations alike), and the output says FIRST how many answers of the user wait for the sessions (« recette : N réponses pas encore prises en compte »)', 'K',
+      static=True, rule="the ergonomist's rule of 14 Dec 2026 (the mechanism fault of the recette page): 67 answers had never been taken up, the generator said « 54 points à trancher, 0 sans réponse »; and Q-0167 (the user, 1 Dec: the title of a fiche in the tests tab is cut — SOG-0228, 213 signs, ended « … et mener de « 7 à reconstruire » : the generator cut every title at 200 signs, mid-phrase, without a mark)")
+def k6zz(c):
+    import importlib
+    import json
+    import re
+    import subprocess
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(c.root / 'tools'))
+    RB = importlib.import_module('recette_build')
+    long_fr = 'Données : en attendant la refonte, replier « Paquets de pays », rapetisser et ranger à droite les « Mettre à jour », dire ce que compte « Zones de la couverture (75) », et mener de « 7 à reconstruire » aux 7 zones'
+    huge = ' '.join(f'mot{i}' for i in range(120))
+    c.eq(len(long_fr), 213, 'the title of the case is the one of SOG-0228 (213 signs)', what='fixture')
+    backlog = '\n'.join(f'### {i} — {t}\n- **Thème :** Pilote\n- **État :** Livré, à valider\n' for i, t in (('SOG-0001', long_fr), ('SOG-0002', huge), ('SOG-0003', 'Court')))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        org = Path(td)
+        (org / 'BACKLOG.md').write_text(backlog, encoding='utf-8')
+        (org / 'RECETTE_TESTS.json').write_text(json.dumps({'tests': {f'SOG-000{n}': {'test': 'x', 'since': '2026-11-01'} for n in (1, 2, 3)}}), encoding='utf-8')
+        (org / 'roadmap_i18n.json').write_text(json.dumps({'SOG-0001': {'en': long_fr.replace('Données', 'Data'), 'de': huge, 'es': 'Corto'}}), encoding='utf-8')
+        q = lambda i: {'since': '2026-12-01', 'question': f'Question {i} ?', 'options': ['Oui', 'Non']}
+        (org / 'DECISIONS_A_PRENDRE.json').write_text(json.dumps({'questions': {f'Q-000{n}': q(n) for n in (1, 2, 3)}}), encoding='utf-8')
+        (org / 'DECISIONS_REPONSES.json').write_text(json.dumps({'items': {'Q-0001': {'choice': 0, 'text': '', 'at': '2026-12-01T10:00:00Z'}, 'Q-0002': {'choice': 1, 'text': 'non', 'at': '2026-12-02T10:00:00Z'}}}), encoding='utf-8')
+        doc = RB.build(str(org))
+        t = {x['id']: x['title'] for x in doc['tests']}
+        c.eq(t['SOG-0001']['fr'], long_fr, 'a title of 213 signs is kept whole, not cut at 200', what='long title whole')
+        c.eq(t['SOG-0001']['en'], long_fr.replace('Données', 'Data'), 'its translation too', what='translation whole')
+        c.eq(t['SOG-0003']['fr'], 'Court', 'a short title is untouched', what='short')
+        cut = [t['SOG-0002']['fr'], t['SOG-0001']['de']]
+        c.eq([(len(x) <= 400, x.endswith('…'), x[:-1] == ' '.join(huge.split()[:len(x[:-1].split())]) and not x[:-1].endswith(' ')) for x in cut], [(True, True, True)] * 2, 'a title beyond 400 signs ends at a word, with « … », fr and translations alike', what='huge title')
+        out = Path(td) / 'recette.json'
+        run = subprocess.run([sys.executable, str(c.root / 'tools' / 'recette_build.py'), '--org', str(org), '--out', str(out)], capture_output=True, text=True, encoding='utf-8', check=False,
+                             env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})   # the child's own console encoding (the case reads its output as UTF-8)
+        lines = run.stdout.splitlines()
+        c.eq(lines[0] if lines else '', 'recette : 2 réponses pas encore prises en compte', 'the first line of the output says how many answers wait for the sessions', what='headline')
+        c.ok(not re.search(r'\b\d+ points à trancher, \d+ sans réponse', run.stdout), run.stdout, 'the old line « N points à trancher, M sans réponse » (answered ones counted « to decide ») is gone')

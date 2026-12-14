@@ -32,7 +32,9 @@ The points to decide (SOG-0241; the user, 11 Nov 2026: « comme pour la recette,
                               screen: an untrusted input like the verdicts; optional.
 Output `decisions`: [{ id, fiche, app, question, context, options, recommended?, since, state: 'todo' | 'answered', choice?,
 text?, at? }]; a closed question (its fiche is dispatched) leaves the list; an answer with neither a valid choice nor a text
-does not count.
+does not count. A listed question with an answer is an answer NOT YET TAKEN INTO ACCOUNT by the sessions: the screen says so, and the first line of the output
+counts them (« recette : N réponses pas encore prises en compte », the ergonomist, 14 Dec 2026). A title of a fiche (and its translations) is kept whole up to TITLE_MAX
+signs; beyond, it ends at a word with « … » (Q-0167).
 
 The readers to fix (the user, 3 Dec 2026: « lecteurs à corriger … qu'elles ne disparaissent pas sous une pile de messages »; « j'ai dit que c'est une
 3e section ») — the same two files, no new writing path. An entry of DECISIONS_A_PRENDRE.json with "section": "lecteurs" ({ question: the remark in one
@@ -125,6 +127,19 @@ def read_json(path):
     return d if isinstance(d, dict) else {}
 
 
+TITLE_MAX = 400      # the longest title of a fiche kept whole (the longest of the BACKLOG: 224); beyond, it ends at a word with « … » (Q-0167: it was cut at 200, mid-phrase, without a mark)
+
+
+def short(text, n=TITLE_MAX):
+    """A title kept whole up to `n` signs; beyond, cut at the last word and marked with « … » (never in the middle of a word, never silently)."""
+    text = str(text).strip()
+    if len(text) <= n:
+        return text
+    cut = text[:n - 1]
+    at = cut.rfind(' ')
+    return (cut[:at] if at > n // 2 else cut).rstrip(' ,;:.') + '…'
+
+
 def fiches(org):
     """{ id: { title, theme, etat } } from BACKLOG.md: one block per `### SOG-xxxx — title`."""
     text = read(os.path.join(org, 'BACKLOG.md'))
@@ -133,7 +148,7 @@ def fiches(org):
     for i, m in enumerate(marks):
         block = text[m.end():marks[i + 1].start() if i + 1 < len(marks) else len(text)]
         fields = {k: v.strip() for k, v in RB.FIELD.findall(block)}
-        out[m.group(1)] = {'title': m.group(2).strip()[:200], 'theme': fields.get('Thème', ''), 'etat': fields.get('État', '')}
+        out[m.group(1)] = {'title': short(m.group(2)), 'theme': fields.get('Thème', ''), 'etat': fields.get('État', '')}
     return out
 
 
@@ -287,7 +302,7 @@ def chemins(org, fs):
     for fid, why in list((raw.get('no_test') if isinstance(raw.get('no_test'), dict) else {}).items())[:L['no_test']]:
         if isinstance(fid, str) and ID.match(fid) and fid in fs and isinstance(why, str):
             tr = i18n.get(fid) if isinstance(i18n.get(fid), dict) else {}
-            no_test.append({'id': fid, 'title': {'fr': fs[fid]['title'], **{k: str(tr[k])[:200] for k in ('en', 'de', 'es') if isinstance(tr.get(k), str)}},
+            no_test.append({'id': fid, 'title': {'fr': fs[fid]['title'], **{k: short(tr[k]) for k in ('en', 'de', 'es') if isinstance(tr.get(k), str)}},
                             'reason': clean(why, L['reason'])})
     majors = fiche_ids(raw.get('majors_first'), L['majors'])
     if not paths and not majors and not no_test:
@@ -311,7 +326,7 @@ def build(org):
         tr = i18n.get(fid) if isinstance(i18n.get(fid), dict) else {}
         state = 'todo' if RB.state_of(f['etat']) == 'done' else 'known'
         row = {'id': fid, 'app': RB.app_of(f['theme']),
-               'title': {'fr': f['title'], **{k: str(tr[k])[:200] for k in ('en', 'de', 'es') if isinstance(tr.get(k), str)}},
+               'title': {'fr': f['title'], **{k: short(tr[k]) for k in ('en', 'de', 'es') if isinstance(tr.get(k), str)}},
                'test': t['test'][:700], 'since': str(t.get('since', ''))[:10], 'state': state}
         v = vs.get(fid)
         d = delivered_at(f['etat']) if state == 'todo' else ''
@@ -351,7 +366,10 @@ def main():
         f.write('\n')
     g = doc['generated']
     todo = sum(1 for d in doc['decisions'] if d['state'] == 'todo')
-    print(f"recette: {g['tests']} tests, {g['verdicts']} verdicts ; {len(doc['decisions'])} points à trancher, {todo} sans réponse ; "
+    waiting = len(doc['decisions']) - todo
+    # first, before anything else: the answers of the user that the sessions have not taken up (the ergonomist, 14 Dec 2026: 67 waited, the oldest since 1 Dec, and nothing said so)
+    print(f"recette : {waiting} {'réponse pas encore prise en compte' if waiting == 1 else 'réponses pas encore prises en compte'}")
+    print(f"recette: {g['tests']} tests, {g['verdicts']} verdicts ; {len(doc['decisions'])} questions listées ({todo} sans réponse, {waiting} répondues) ; "
           f"{len(doc['readers'])} remarque(s) sur des lecteurs")
     print('written', os.path.relpath(a.out))
 

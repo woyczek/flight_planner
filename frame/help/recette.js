@@ -230,11 +230,7 @@
   // ---- l'onglet « À trancher » (SOG-0241) : les points que l'ergonome soumet à l'utilisateur, en QCM et choix libre ; même boucle que les verdicts (recette/decision → organisation/DECISIONS_REPONSES.json)
   T.tabTests = ['Tests', 'Tests', 'Tests', 'Pruebas'];
   T.tabDecide = ['À trancher ({n})', 'To decide ({n})', 'Zu entscheiden ({n})', 'Por decidir ({n})'];
-  T.dIntro = ['Un point par carte. L’ergonome lit vos réponses à chaque tour.',
-    'One point per card. The ergonomist reads your answers every round.',
-    'Ein Punkt je Karte. Die Ergonomie liest Ihre Antworten in jeder Runde.',
-    'Un punto por tarjeta. La ergonomía lee sus respuestas en cada ronda.'
-  ];
+  T.dIntro = ['Un point par carte.', 'One point per card.', 'Ein Punkt je Karte.', 'Un punto por tarjeta.'];
   T.dProposed = ['proposé par l’ergonome', 'proposed by the ergonomist', 'von der Ergonomie vorgeschlagen', 'propuesta por la ergonomía'];
   T.dFree = ['Votre réponse libre (facultatif)', 'Your own answer (optional)', 'Ihre eigene Antwort (optional)',
     'Su propia respuesta (opcional)'
@@ -243,6 +239,23 @@
   T.dAnswer = ['Répondre', 'Answer', 'Antworten', 'Responder'];
   T.dModify = ['Modifier', 'Change', 'Ändern', 'Modificar'];
   T.dYours = ['Votre réponse', 'Your answer', 'Ihre Antwort', 'Su respuesta'];
+  // une question qui a une réponse n'est plus « à trancher » : la réponse attend la reprise par les sessions (la question quitte la liste quand sa fiche est répartie) — règle de l'ergonome, 14 déc. 2026
+  T.dTaken = ['Répondu le {d}, pas encore pris en compte.', 'Answered on {d}, not yet taken into account.',
+    'Beantwortet am {d}, noch nicht berücksichtigt.',
+    'Respondido el {d}, aún no tenido en cuenta.'
+  ];
+  T.dTakenNoDate = ['Répondu, pas encore pris en compte.', 'Answered, not yet taken into account.',
+    'Beantwortet, noch nicht berücksichtigt.',
+    'Respondido, aún no tenido en cuenta.'
+  ];
+  // sous le titre, seulement s'il y en a : le compte de ces réponses (le mot de l'utilisateur : « pris en compte »)
+  T.dWaiting = ['{n} réponses pas encore prises en compte.', '{n} answers not yet taken into account.',
+    '{n} Antworten noch nicht berücksichtigt.',
+    '{n} respuestas aún no tenidas en cuenta.'
+  ];
+  T.dWaiting1 = ['1 réponse pas encore prise en compte.', '1 answer not yet taken into account.', '1 Antwort noch nicht berücksichtigt.',
+    '1 respuesta aún no tenida en cuenta.'
+  ];
   T.dNeed = ['Cochez une réponse ou écrivez la vôtre.', 'Tick an answer or write your own.',
     'Kreuzen Sie eine Antwort an oder schreiben Sie Ihre eigene.', 'Marque una respuesta o escriba la suya.'
   ];
@@ -416,6 +429,13 @@
     if (typeof o === 'string') return o;
     const en = o?.en || o?.fr || '';
     return [o?.fr || en, en, o?.de || en, o?.es || en];
+  };
+  /** Un titre court : entier s'il tient dans `n` signes, sinon coupé au dernier mot avec « … » (jamais au milieu d'un mot, jamais sans marque : Q-0167). */
+  const short = (s, n) => {
+    if (s.length <= n) return s;
+    const cut = s.slice(0, n - 1),
+      at = cut.lastIndexOf(' ');
+    return `${(at > n / 2 ? cut.slice(0, at) : cut).replace(/[\s,;:.]+$/, '')}…`;
   };
   /** Un texte borné, sans caractère de commande. */
   const text = (s, n) => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n) : '';
@@ -1092,12 +1112,15 @@
       .drepo, q
       .id) && same(answerNow(q), ui.drepo[q.id]));
     const undecided = () => questions.filter(q => !answerNow(q)).length;
+    const waitingN = () => questions.length -
+      undecided(); // les réponses données que les sessions n'ont pas encore prises en compte (la question reste listée jusqu'à sa fermeture)
     const decisionItem = q => {
       const a = answerNow(q),
         editing = !a || ui.dedit.has(q.id),
         head = `<p><button type="button" class="f-rm-id" data-copy="${esc(q.fiche || q.id)}" title="${esc(t(T.dCopy))}">${esc(q.fiche || q.id)}</button> <small class="f-muted">${esc([q.fiche ? q.id : '', q.app ? appName(q.app) : ''].filter(Boolean).join(' · '))}</small>${Object.hasOwn(ui.dlocal, q.id) ? ` <small class="f-warn" data-unsent>${esc(t(ui.dwhy === 'unknown' ? T.dUnknown : T.unsent))}</small>` : ''}</p>
         <p><b>${rich(q.question)}</b></p>${q.context ? `<p class="f-muted" data-context>${rich(q.context)}</p>` : ''}`;
-      if (!editing) return `<li class="f-rc-item" data-q="${esc(q.id)}" data-state="answered">${head}<p data-answer><b>${esc(t(T.dYours))}</b> : ${a.choice !== null && q.options[a.choice] ? rich(q.options[a.choice]) : ''}${a.choice !== null && a.text ? ' · ' : ''}${esc(a.text)}${fromRepoDec(q) ? ` <small class="f-rm-origin" data-origin>${esc(t(T.fromRepo))}</small>` : ''}${a.at ? ` <small class="f-muted">${esc(a.at.slice(0, 10))}</small>` : ''}</p>
+      if (!editing) return `<li class="f-rc-item" data-q="${esc(q.id)}" data-state="answered">${head}<p data-answer><b>${esc(t(T.dYours))}</b> : ${a.choice !== null && q.options[a.choice] ? rich(q.options[a.choice]) : ''}${a.choice !== null && a.text ? ' · ' : ''}${esc(a.text)}${fromRepoDec(q) ? ` <small class="f-rm-origin" data-origin>${esc(t(T.fromRepo))}</small>` : ''}</p>
+        <p class="f-muted" data-taken>${esc(a.at ? t(T.dTaken, { d: dayOf(a.at.slice(0, 10)) }) : t(T.dTakenNoDate))}</p>
         <div class="f-row"><button type="button" data-dmod="${esc(q.id)}">${esc(t(T.dModify))}</button></div></li>`;
       const dr = ui.ddraft[q.id] || {
         choice: a?.choice ?? null,
@@ -1156,7 +1179,7 @@
     const decisionsPanel = () => {
       const sorted = sortedQuestions(),
         shown = found('decisions', sorted);
-      return `${keptBanner(questions)}${ignoredLine()}${ask(T.askDecide)}<p class="f-muted">${esc(t(T.dIntro))}</p>${sorted.length ? `${findBar('decisions', sorted.length, shown.length)}<ul class="f-rc-list" data-decisions>${shown.map(decisionItem).join('')}</ul>` : `<p class="f-muted" data-nothing>${esc(t(T.dNone))}</p>`}`;
+      return `${keptBanner(questions)}${ignoredLine()}${ask(T.askDecide)}<p class="f-muted" data-dintro>${esc(t(T.dIntro))}${waitingN() ? ` <span data-waiting>${esc(t(waitingN() === 1 ? T.dWaiting1 : T.dWaiting, { n: waitingN() }))}</span>` : ''}</p>${sorted.length ? `${findBar('decisions', sorted.length, shown.length)}<ul class="f-rc-list" data-decisions>${shown.map(decisionItem).join('')}</ul>` : `<p class="f-muted" data-nothing>${esc(t(T.dNone))}</p>`}`;
     };
     /** Une frappe dans le champ : seules la liste et la ligne d'état se redessinent (le champ, son focus et son curseur ne bougent pas) ; une écriture seulement si la valeur change. */
     const paintFind = () => {
@@ -1509,7 +1532,7 @@
           history: hist
         } : {})
       });
-      const title = x ? String(t(row(x.title))).slice(0, 70) : '',
+      const title = x ? short(String(t(row(x.title))), 70) : '',
         note = t(T.noted[kind], {
           id,
           title
