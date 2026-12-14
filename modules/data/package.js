@@ -147,11 +147,11 @@ async function take(id, up) {
   const reserve = (st, html) => {
     p.upd?.lines.push({
       source: id,
-      html: `${head} ${html}`
+      html: `${head}${html}`
     });
     return {
       st,
-      text: textOf(`${head} ${html}`)
+      text: textOf(`${head}${html}`)
     };
   };
   if (final === false) return reserve('fail', esc(tt(TX.pkg.updSkip, { // rien n'est parti : la ligne le dit, sans rien inventer
@@ -175,7 +175,8 @@ async function take(id, up) {
     });
   } else {
     const ref = refusalOf(r);
-    out = reserve('fail', ref.why === 'changed' && /another edition/.test(String(r?.message)) ? esc(tt(TX.pkg.updChanged)) : refusalLine(
+    out = reserve('fail', ref.why === 'changed' && /another edition/.test(String(r?.message)) ? esc(tt(TX.pkg.updChanged)) : esc(tt(TX.pkg
+      .updColon)) + refusalLine( // la phrase d'un refus est entière : la même étiquette, le même deux-points
       id, ref));
   }
   forgetReads(false, true);
@@ -237,12 +238,12 @@ export async function packageUpdate(me, zones) {
   const skip = (r, html) => {
     p.upd.lines.push({
       source: r.source,
-      html: `${esc(tt(TX.pkg.updStep, { z: name(r.zone) }))} ${html}`
+      html: `${esc(tt(TX.pkg.updStep, { z: name(r.zone) }))}${html}`
     });
     out.push({
       zone: r.zone,
       st: 'fail',
-      text: textOf(`${esc(tt(TX.pkg.updStep, { z: name(r.zone) }))} ${html}`)
+      text: textOf(`${esc(tt(TX.pkg.updStep, { z: name(r.zone) }))}${html}`)
     });
   };
   const pl = await planOf(me, [...new Set(ids.map(x => x.zone))].slice(0, 8));
@@ -324,7 +325,7 @@ export function packageProgress() {
   };
 }
 /** Le geste de la ligne du paquet, à la suite de l'étape : « Annuler ce paquet » (annule ce paquet et PAS la mise à jour). */
-export const packageCancelHtml = source => ` <span class="f-muted">·</span> <button type="button" data-act="pkg-stop" data-source="${esc(source)}">${esc(tt(TX.pkg.updCancel))}</button>`;
+export const packageCancelHtml = source => ` <button type="button" data-act="pkg-stop" data-source="${esc(source)}">${esc(tt(TX.pkg.updCancel))}</button>`;
 /** La ligne de « Mettre à jour » pour le paquet complet, sous la barre d'état de la base : tant qu'un paquet se prend, « Paquet complet · {pays} : {poids} » puis « {pris} sur {total} » avec la barre et « Annuler ce paquet » (la ligne d'avancement
  *  unique : progress_line.js) ; ensuite les réserves, en lignes typées du cadre (frame/lib/typed_lines.js). '' sans rien à dire. */
 export function packageUpdateHtml() {

@@ -118,7 +118,6 @@ export function planText(dp) {
     [eadReadable() ? [] : dp.ead || [], TX.upd
       .planEad
     ], // sans compte ou pendant le blocage : « à lire avec l'EAD » (le plan de l'EAD dit pourquoi)
-    [dp.pkg || [], TX.upd.planPkg],
     [dp.personal, TX.upd.planTick]
   ].filter(([l]) => l.length).map(([l, t]) => tt(t, {
     z: z(l.length)
@@ -149,7 +148,9 @@ export async function startUpdate(zones = null) {
     return S.ctx.notify(tt(TX.upd.noStatus), 'err');
   }
   const dp = M.downloadPlan(st0, sel.ids);
-  if (dp.fetch.length || dp.build.length || dp.pkg.length) S.ctx.notify(planText(dp),
+  if (dp.fetch.length || dp.build.length) S.ctx.notify(planText(
+      dp
+    ), // SOG-0746 amendé : rien sur le paquet ici — l'en-tête de la base et « Ce que fait ce bouton » le disent déjà ; la ligne du paquet dit son pays et son poids au moment de la prise
     'info'); // la ligne d'avant le départ : ce qui va être fait
   let verdict = 'ok';
   if (dp.fetch

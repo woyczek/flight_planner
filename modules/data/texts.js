@@ -440,24 +440,26 @@ export const TX = {
     updWeight: [' : {size}', ': {size}', ': {size}', ': {size}'],
     updCount: [' : {done} sur {total}', ': {done} of {total}', ': {done} von {total}', ': {done} de {total}'],
     updCancel: ['Annuler ce paquet', 'Cancel this package', 'Dieses Paket abbrechen', 'Cancelar este paquete'],
-    updNoRoom: ['non pris : {size} demandé, {free} libres.', 'not taken: {size} needed, {free} free.',
-      'nicht geholt: {size} benötigt, {free} frei.',
-      'no tomado: se piden {size}, hay {free} libres.'
+    updNoRoom: [' : non pris, {size} demandé, {free} libres.', ': not taken, {size} needed, {free} free.',
+      ': nicht geholt, {size} benötigt, {free} frei.',
+      ': no tomado, se piden {size}, hay {free} libres.'
     ],
-    updSkip: ['non pris ({why}). Déposez-le à la main.', 'not taken ({why}). Drop it by hand.',
-      'nicht geholt ({why}). Legen Sie es von Hand ab.',
-      'no tomado ({why}). Deposítelo a mano.'
+    updSkip: [' : non pris, {why}. Déposez-le à la main.', ': not taken, {why}. Drop it by hand.',
+      ': nicht geholt, {why}. Legen Sie es von Hand ab.',
+      ': no tomado, {why}. Deposítelo a mano.'
     ],
-    updCancelled: ['annulé : rien n’est installé, il manque le paquet ({size}). Il repart au prochain « Mettre à jour ».',
-      'cancelled: nothing is installed, the package ({size}) is missing. It starts again at the next “Update”.',
-      'abgebrochen: nichts ist installiert, das Paket ({size}) fehlt. Es startet beim nächsten „Aktualisieren“ erneut.',
-      'cancelado: no se ha instalado nada, falta el paquete ({size}). Vuelve a empezar en la próxima «Actualizar».'
+    updCancelled: [' : annulé. Rien n’est installé, il manque le paquet ({size}). Il repart au prochain « Mettre à jour ».',
+      ': cancelled. Nothing is installed, the package ({size}) is missing. It starts again at the next “Update”.',
+      ': abgebrochen. Nichts ist installiert, das Paket ({size}) fehlt. Es startet beim nächsten „Aktualisieren“ erneut.',
+      ': cancelado. No se ha instalado nada, falta el paquete ({size}). Vuelve a empezar en la próxima «Actualizar».'
     ],
-    updChanged: ['non pris : l’éditeur a publié une autre édition depuis le plan. Il repart au prochain « Mettre à jour ».',
-      'not taken: the publisher has published another edition since the plan. It starts again at the next “Update”.',
-      'nicht geholt: Der Herausgeber hat seit dem Plan eine andere Ausgabe veröffentlicht. Es startet beim nächsten „Aktualisieren“ erneut.',
-      'no tomado: el editor ha publicado otra edición desde el plan. Vuelve a empezar en la próxima «Actualizar».'
+    updChanged: [' : non pris, l’éditeur a publié une autre édition depuis le plan. Il repart au prochain « Mettre à jour ».',
+      ': not taken, the publisher has published another edition since the plan. It starts again at the next “Update”.',
+      ': nicht geholt, der Herausgeber hat seit dem Plan eine andere Ausgabe veröffentlicht. Es startet beim nächsten „Aktualisieren“ erneut.',
+      ': no tomado, el editor ha publicado otra edición desde el plan. Vuelve a empezar en la próxima «Actualizar».'
     ],
+    // une seule forme pour les lignes du paquet : l'étiquette, « : », puis l'état ; la phrase d'un refus (déjà entière) suit le même deux-points
+    updColon: [' : ', ': ', ': ', ': '],
     updWhy: {
       'unannounced': ['l’éditeur n’annonce pas son poids', 'the publisher does not announce its weight',
         'der Herausgeber gibt das Gewicht nicht an',
@@ -1419,9 +1421,6 @@ export const TX = {
     planOk: ['{z} déjà à jour', '{z} already up to date', '{z} bereits aktuell', '{z} ya al día'],
     planWait: ['{z} en attente d’un fichier', '{z} waiting for a file', '{z} mit ausstehender Datei', '{z} a la espera de un archivo'],
     planEad: ['{z} à lire avec l’EAD', '{z} to read with the EAD', '{z} mit dem EAD zu lesen', '{z} por leer con el EAD'],
-    planPkg: ['{z} : paquet complet à prendre sur le site de l’éditeur', '{z}: complete package to take from the publisher’s site',
-      '{z}: vollständiges Paket von der Seite des Herausgebers zu holen', '{z}: paquete completo por tomar del sitio del editor'
-    ],
     planTick: ['{z} en attente de la coche d’usage personnel', '{z} waiting for the personal-use tick',
       '{z} mit ausstehendem Häkchen für den persönlichen Gebrauch',
       '{z} a la espera de la casilla de uso personal'

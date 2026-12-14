@@ -13653,16 +13653,16 @@ def l203(c):
     W = {
         'fr': {'regime': 'Prise par le lanceur à votre demande — dépôt à la main possible.', 'plan': 'Ce que fait ce bouton : prendre le paquet complet de ce pays, reconstruire ce pays.',
                'weight': 'Paquet complet · Pays-Bas : 412 Mo', 'progress': 'Paquet complet · Pays-Bas : 150 Mo sur 412 Mo', 'cancel': 'Annuler ce paquet',
-               'cancelled': 'Paquet complet · Pays-Bas annulé : rien n’est installé, il manque le paquet (412 Mo). Il repart au prochain « Mettre à jour ».', 'took': 'paquet complet pris à', 'done': 'Paquet pris sur www.lvnl.nl.'},
+               'cancelled': 'Paquet complet · Pays-Bas : annulé. Rien n’est installé, il manque le paquet (412 Mo). Il repart au prochain « Mettre à jour ».', 'took': 'paquet complet pris à', 'done': 'Paquet pris sur www.lvnl.nl.'},
         'en': {'regime': 'Taken by the launcher at your request — dropping it by hand is possible.', 'plan': 'What this button does: take the complete package of this country, rebuild this country.',
                'weight': 'Complete package · Netherlands: 412 MB', 'progress': 'Complete package · Netherlands: 150 of 412 MB', 'cancel': 'Cancel this package',
-               'cancelled': 'Complete package · Netherlands cancelled: nothing is installed, the package (412 MB) is missing. It starts again at the next “Update”.', 'took': 'complete package taken at', 'done': 'Package taken from www.lvnl.nl.'},
+               'cancelled': 'Complete package · Netherlands: cancelled. Nothing is installed, the package (412 MB) is missing. It starts again at the next “Update”.', 'took': 'complete package taken at', 'done': 'Package taken from www.lvnl.nl.'},
         'de': {'regime': 'Vom Starter auf Ihre Anforderung geholt — Ablegen von Hand möglich.', 'plan': 'Was diese Schaltfläche tut: das vollständige Paket dieses Landes holen, dieses Land neu bauen.',
                'weight': 'Vollständiges Paket · Niederlande: 412 MB', 'progress': 'Vollständiges Paket · Niederlande: 150 von 412 MB', 'cancel': 'Dieses Paket abbrechen',
-               'cancelled': 'Vollständiges Paket · Niederlande abgebrochen: nichts ist installiert, das Paket (412 MB) fehlt. Es startet beim nächsten „Aktualisieren“ erneut.', 'took': 'vollständiges Paket um', 'done': 'Paket von www.lvnl.nl geholt.'},
+               'cancelled': 'Vollständiges Paket · Niederlande: abgebrochen. Nichts ist installiert, das Paket (412 MB) fehlt. Es startet beim nächsten „Aktualisieren“ erneut.', 'took': 'vollständiges Paket um', 'done': 'Paket von www.lvnl.nl geholt.'},
         'es': {'regime': 'La toma el lanzador a petición suya — el depósito a mano es posible.', 'plan': 'Lo que hace este botón: tomar el paquete completo de este país, reconstruir este país.',
                'weight': 'Paquete completo · Países Bajos: 412 MB', 'progress': 'Paquete completo · Países Bajos: 150 de 412 MB', 'cancel': 'Cancelar este paquete',
-               'cancelled': 'Paquete completo · Países Bajos cancelado: no se ha instalado nada, falta el paquete (412 MB). Vuelve a empezar en la próxima «Actualizar».', 'took': 'paquete completo tomado a las', 'done': 'Paquete tomado de www.lvnl.nl.'},
+               'cancelled': 'Paquete completo · Países Bajos: cancelado. No se ha instalado nada, falta el paquete (412 MB). Vuelve a empezar en la próxima «Actualizar».', 'took': 'paquete completo tomado a las', 'done': 'Paquete tomado de www.lvnl.nl.'},
     }[lang]
     MB, GB = 2 ** 20, 2 ** 30
     plan_row = {'source': 'lvnl', 'zone': 'nl', 'host': 'www.lvnl.nl', 'state': 'to-take', 'edition': '2026-11-26', 'name': 'AIRAC_AIP_NL_2026-11-26.zip', 'size': 412 * MB, 'free': 40 * GB, 'max': GB, 'requests': 2}
@@ -18940,21 +18940,21 @@ def l1305(c):
     # the expectations are WRITTEN IN CLEAR in the four languages (never read from the texts)
     W = {
         'fr': {'weight': 'Paquet complet · Pays-Bas : 412 Mo', 'progress': 'Paquet complet · Pays-Bas : 150 Mo sur 412 Mo', 'cancel': 'Annuler ce paquet',
-               'noroom': 'Paquet complet · Pays-Bas non pris : 1 Go demandé, 400 Mo libres.', 'cancelled': 'Paquet complet · Pays-Bas annulé : rien n’est installé, il manque le paquet (412 Mo). Il repart au prochain « Mettre à jour ».',
-               'changed': 'Paquet complet · Pays-Bas non pris : l’éditeur a publié une autre édition depuis le plan. Il repart au prochain « Mettre à jour ».',
-               'nodate': 'Paquet complet · Pays-Bas non pris (le site de l’éditeur ne répond pas comme attendu). Déposez-le à la main.'},
+               'noroom': 'Paquet complet · Pays-Bas : non pris, 1 Go demandé, 400 Mo libres.', 'cancelled': 'Paquet complet · Pays-Bas : annulé. Rien n’est installé, il manque le paquet (412 Mo). Il repart au prochain « Mettre à jour ».',
+               'changed': 'Paquet complet · Pays-Bas : non pris, l’éditeur a publié une autre édition depuis le plan. Il repart au prochain « Mettre à jour ».',
+               'nodate': 'Paquet complet · Pays-Bas : non pris, le site de l’éditeur ne répond pas comme attendu. Déposez-le à la main.'},
         'en': {'weight': 'Complete package · Netherlands: 412 MB', 'progress': 'Complete package · Netherlands: 150 of 412 MB', 'cancel': 'Cancel this package',
-               'noroom': 'Complete package · Netherlands not taken: 1 GB needed, 400 MB free.', 'cancelled': 'Complete package · Netherlands cancelled: nothing is installed, the package (412 MB) is missing. It starts again at the next “Update”.',
-               'changed': 'Complete package · Netherlands not taken: the publisher has published another edition since the plan. It starts again at the next “Update”.',
-               'nodate': 'Complete package · Netherlands not taken (the publisher’s site does not answer as expected). Drop it by hand.'},
+               'noroom': 'Complete package · Netherlands: not taken, 1 GB needed, 400 MB free.', 'cancelled': 'Complete package · Netherlands: cancelled. Nothing is installed, the package (412 MB) is missing. It starts again at the next “Update”.',
+               'changed': 'Complete package · Netherlands: not taken, the publisher has published another edition since the plan. It starts again at the next “Update”.',
+               'nodate': 'Complete package · Netherlands: not taken, the publisher’s site does not answer as expected. Drop it by hand.'},
         'de': {'weight': 'Vollständiges Paket · Niederlande: 412 MB', 'progress': 'Vollständiges Paket · Niederlande: 150 von 412 MB', 'cancel': 'Dieses Paket abbrechen',
-               'noroom': 'Vollständiges Paket · Niederlande nicht geholt: 1 GB benötigt, 400 MB frei.', 'cancelled': 'Vollständiges Paket · Niederlande abgebrochen: nichts ist installiert, das Paket (412 MB) fehlt. Es startet beim nächsten „Aktualisieren“ erneut.',
-               'changed': 'Vollständiges Paket · Niederlande nicht geholt: Der Herausgeber hat seit dem Plan eine andere Ausgabe veröffentlicht. Es startet beim nächsten „Aktualisieren“ erneut.',
-               'nodate': 'Vollständiges Paket · Niederlande nicht geholt (die Seite des Herausgebers antwortet nicht wie erwartet). Legen Sie es von Hand ab.'},
+               'noroom': 'Vollständiges Paket · Niederlande: nicht geholt, 1 GB benötigt, 400 MB frei.', 'cancelled': 'Vollständiges Paket · Niederlande: abgebrochen. Nichts ist installiert, das Paket (412 MB) fehlt. Es startet beim nächsten „Aktualisieren“ erneut.',
+               'changed': 'Vollständiges Paket · Niederlande: nicht geholt, der Herausgeber hat seit dem Plan eine andere Ausgabe veröffentlicht. Es startet beim nächsten „Aktualisieren“ erneut.',
+               'nodate': 'Vollständiges Paket · Niederlande: nicht geholt, die Seite des Herausgebers antwortet nicht wie erwartet. Legen Sie es von Hand ab.'},
         'es': {'weight': 'Paquete completo · Países Bajos: 412 MB', 'progress': 'Paquete completo · Países Bajos: 150 de 412 MB', 'cancel': 'Cancelar este paquete',
-               'noroom': 'Paquete completo · Países Bajos no tomado: se piden 1 GB, hay 400 MB libres.', 'cancelled': 'Paquete completo · Países Bajos cancelado: no se ha instalado nada, falta el paquete (412 MB). Vuelve a empezar en la próxima «Actualizar».',
-               'changed': 'Paquete completo · Países Bajos no tomado: el editor ha publicado otra edición desde el plan. Vuelve a empezar en la próxima «Actualizar».',
-               'nodate': 'Paquete completo · Países Bajos no tomado (el sitio del editor no responde como se esperaba). Deposítelo a mano.'},
+               'noroom': 'Paquete completo · Países Bajos: no tomado, se piden 1 GB, hay 400 MB libres.', 'cancelled': 'Paquete completo · Países Bajos: cancelado. No se ha instalado nada, falta el paquete (412 MB). Vuelve a empezar en la próxima «Actualizar».',
+               'changed': 'Paquete completo · Países Bajos: no tomado, el editor ha publicado otra edición desde el plan. Vuelve a empezar en la próxima «Actualizar».',
+               'nodate': 'Paquete completo · Países Bajos: no tomado, el sitio del editor no responde como se esperaba. Deposítelo a mano.'},
     }[lang]
     MB, GB = 2 ** 20, 2 ** 30
     plan_row = {'source': 'lvnl', 'zone': 'nl', 'host': 'www.lvnl.nl', 'state': 'to-take', 'edition': '2026-11-26', 'name': 'AIRAC_AIP_NL_2026-11-26.zip', 'size': 412 * MB, 'free': 40 * GB, 'max': GB, 'requests': 2}
@@ -19037,6 +19037,9 @@ def l1305(c):
     c.until(f"/150/.test((document.querySelector('{line} [data-prog-count]') || {{}}).textContent || '')", timeout=15000, what='the bytes taken')
     c.eq(prog(), norm(W['progress']), 'the SAME line carries the progress: « {pays} : {pris} sur {total} »', what='progress line')
     c.eq(txt(f'{line} [data-act=pkg-stop]'), norm(W['cancel']), 'and its gesture « Annuler ce paquet »', what='cancel button')
+    c.eq(c.js(f"() => [...document.querySelectorAll('{line} span')].filter(e => e.textContent.trim() === '·').length"), 0, 'no separator dot in front of the button: a button needs none', what='no separator')
+    pk_words = ('paquet complet', 'complete package', 'vollständige', 'paquete completo')
+    c.eq([t for t in c.note_log() if any(k in norm(t).lower() for k in pk_words)], [], 'no floating note about the package at the start of the update: the line of the state and the line of the package say it', what='no package note')
     c.ok(c.count('[data-build] .d-prog') >= 1, '', 'the progress markup of the screen (`.d-prog`) is the one reused')
     if c.width in (390, 1280):
         c.shot(f'L1305_progress_{c.width}_{lang}.png')
