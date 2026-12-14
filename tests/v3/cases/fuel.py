@@ -15967,6 +15967,53 @@ def f426(c):
     c.check_errors()
 
 
+_F442_BTN = """() => { const b = document.querySelector('[data-module="fuel"] [data-do="levelauto"]');
+  return b ? [b.disabled, b.title, b.getAttribute('aria-label')] : null }"""
+_F442_WHY = {'fr': 'Calcul du niveau en cours.', 'en': 'Level being computed.', 'de': 'Flugfläche wird berechnet.', 'es': 'Cálculo del nivel en curso.'}
+
+
+@case('F442', '« Auto » level, SOG-0659: while « Auto » computes the level, its button is off and says why, « Calcul du niveau en cours. » '
+      '(its title and its name for a screen reader); a second tap cannot ask the launcher a second time; the level judged, the button is '
+      'back with its hint', 'F', tags=('fuel',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0659 (the user, 14 Dec 2026: « on peut cliquer plusieurs fois dessus … En file : le calcul du niveau sur lequel on a cliqué '
+      'juste avant »; the ergonomist: « Pendant son calcul, le bouton est éteint, avec sa cause écrite ») — Fuel\'s part; the frame\'s '
+      'part (no identical request queued, never « occupé » for the screen\'s own job) is V3 Frame\'s; a fake launcher, invented flight')
+def f442(c):
+    st = _route_launcher(c, ['route/compute', 'route/levels'])
+    st['delay'] = 4   # every job of this fake launcher says « running » for 4 s after its request: the computation lasts
+    semi = lambda x: 'ok' if x % 20 == 0 else 'warning'
+    st['levels_rule'] = lambda lv: {'ok': True, 'levels': [dict(_lv(lv[0], True), semicircular=semi(lv[0]))], 'first_valid': lv[0],
+                                    'stopped': 'first-valid', 'asked': len(lv)}
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'XT15'
+            r = d[1]['route']
+            r.update(arr='XQNN', text='LFRS XQNN', points=[r['points'][0], _XQNN], distanceNm=295, trackDeg=5, constraints={'XQNN': 9000})
+    c.open('fuel', docs=docs + [['aircraft/sheets/XT15.json', _T15, 'document']], airfields=True,
+           aero_extra={'aerodromes': [{'icao': 'XQNN', 'name': 'XQNN TEST', 'lat': _XQNN['lat'], 'lon': _XQNN['lon'], 'elev': 100}]})
+    wait_quote(c)
+    to_step(c, 0)
+    hint = c.js(_F442_BTN)[1]
+    n0 = len(st['posts'])
+    c.tap(f'{FUEL} [data-do="levelauto"]')
+    check = _A908[c.lang]['check'].split('{fl}')[0].strip()
+    c.until(f"(document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '').includes({json.dumps(check)})", timeout=8000,
+            what='the computation under way')
+    why = _F442_WHY[c.lang]
+    c.eq(c.js(_F442_BTN), [True, why, why], 'during the computation « Auto » is off and says why, to the eye and to a screen reader (red '
+         'before: active, a second tap queued another computation)', what='Auto during the computation')
+    # a second tap (the user's double click) reaches nothing: the button is off
+    c.js(f"document.querySelector('{FUEL} [data-do=levelauto]').click()")
+    c.until(f"/[(°]/.test(document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')?.textContent || '')", timeout=20000, what='a result')
+    c.wait(2500)   # nothing more may be asked
+    got = [x for x in st['posts'][n0:] if 'levels' in (x.get('args') or {})]
+    c.eq(len(got), 1, 'ONE route/levels request for the tap and the second tap together', what='requests')
+    b = c.js(_F442_BTN)
+    c.eq([b[0], b[1]], [False, hint], 'the level judged, « Auto » is back with its hint', what='Auto after the computation')
+    c.check_errors()
+
+
 def _parity(par, why=None):
     """The engine's answer to route/compute {action: 'parity'} (AeroDB's shape, 11 Dec), invented values."""
     return lambda a: {'ok': True, 'parity': par, 'track_mag': 243.4 if par != 'undecided' else 1.5, 'margin': 3.0 if par != 'undecided' else 1.5,

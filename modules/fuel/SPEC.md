@@ -280,7 +280,9 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   even), from FL030 (or the highest constraint of a chosen procedure,
   `route.constraints`, SOG-0003; never under the terrain, SOG-0653) to the sheet's ceiling (20 000 ft without one), the one that
   burns the least; within 2 % of fuel, the lower. **Checked by the route engine** (SOG-0908, the ergonomist, 11 Dec): that level is
-  written AT ONCE and the line says « Vérification de la route à FL090… » (the level the engine is checking); ONE `route/levels`
+  written AT ONCE and the line says « Vérification de la route à FL090… » (the level the engine is checking); while it computes, the
+  « Auto » button is off, « Calcul du niveau en cours. » in its title and its name (`levelAutoRunning`; SOG-0659, the ergonomist, 14 Dec:
+  a second tap starts nothing; F442); ONE `route/levels`
   request: that level first, then the other levels of the rule from the least to the most burning (seven at most), stopped at the
   first valid (`first_valid`); a level the screen cannot place — the track within 15° of 000°/180° (`AUTO_CUT_BAND`: the engine reads
   the parity on the MAGNETIC track, which it estimates; the page has no declination at a point), or above FL195, where the screen

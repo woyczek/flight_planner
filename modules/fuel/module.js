@@ -1355,6 +1355,8 @@ const TX = {
     'Die Flugfläche mit dem geringsten Verbrauch auf dieser Route (Halbkreisregel), neu berechnet, solange Sie keine eingeben',
     'El nivel que menos combustible consume en esta ruta (regla semicircular), recalculado mientras no escriba ninguno'
   ],
+  // SOG-0659 (l'ergonome, 14/12) : pendant son calcul, « Auto » est éteint et dit pourquoi
+  levelAutoRunning: ['Calcul du niveau en cours.', 'Level being computed.', 'Flugfläche wird berechnet.', 'Cálculo del nivel en curso.'],
   levelAutoNoRoute: ['Auto : il faut une route (au moins deux points)', 'Auto: a route is needed (two points at least)',
     'Auto: eine Route ist nötig (mindestens zwei Punkte)', 'Auto: hace falta una ruta (al menos dos puntos)'
   ],
@@ -6968,7 +6970,9 @@ function levelAuto(C) {
     noSheet = !sheet || String(sheet.id || '').startsWith('TYPE_') || !C.perf,
     noRoute = !(C.nm > 0) || (f.route?.points || []).length < 2,
     why = noSheet ? TX.levelAutoNoSheet : noRoute ? TX.levelAutoNoRoute : null;
-  if (b) b.disabled = !!why, b.title = tt(why || TX.levelAutoHint), b.setAttribute('aria-pressed', String(!!f.level?.auto));
+  if (b) b.disabled = !!why, b.title = tt(why || TX.levelAutoHint), b.setAttribute('aria-pressed', String(!!f.level?.auto)), b
+    .removeAttribute(
+      'aria-label');
   // SOG-0908 : éteint, sa cause est écrite SOUS la rangée du niveau (au doigt, le titre ne se voit pas ; règle du bouton éteint, SOG-0568)
   if (why) return lvlLines(line, '', {
     main: tt(why)
@@ -6985,6 +6989,15 @@ function levelAuto(C) {
   // SOG-0529, SOG-0908 : le moteur de route vérifie (route/levels, une demande par clé du vol) ; le choix se fait ici
   const J = cands.length ? autoJudge(cands, blind, +f.route?.trackDeg || 0) : null,
     L = S.autoLv;
+  // SOG-0659 (l'utilisateur, 14/12 : « on peut cliquer plusieurs fois dessus ») : pendant son calcul, « Auto » est éteint, sa cause dans
+  // son titre et son nom ; la ligne sous la rangée dit déjà le niveau vérifié (« Vérification de la route à FL380… ») ; un second toucher
+  // ne relance rien
+  if (b && J?.busy) {
+    const run = tt(TX.levelAutoRunning);
+    b.disabled = true;
+    b.title = run;
+    b.setAttribute('aria-label', run);
+  }
   if (J?.held) {
     lvlLines(line, '', null);
     return false;
