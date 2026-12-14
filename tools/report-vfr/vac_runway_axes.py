@@ -79,7 +79,8 @@ def read(objects,records,*,bounds,sha256,page,table=None):
   width=o.get('linewidth');wide=o.get('stroke') and not o.get('fill') and type(width) in (int,float) and 2<=width<=8 and black(o.get('stroking_color'))
   filled=o.get('fill') and black(o.get('non_stroking_color'))
   if not (wide or filled) or not 2<=len(path)<=32:continue
-  if o.get('dash') and (not isinstance(o['dash'],(tuple,list)) or o['dash'][0]):continue
+  # PDF dash affects stroked outlines only; it cannot perforate a filled area.
+  if wide and o.get('dash') and (not isinstance(o['dash'],(tuple,list)) or o['dash'][0]):continue
   pts=[];edges=[];start=last=None;closed=False;bad=False
   for c in path:
    check()

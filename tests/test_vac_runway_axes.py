@@ -73,6 +73,12 @@ class RunwayAxes(unittest.TestCase):
    bad=dict(arrow,tipPdfXY=[tip[0]-.001 if name=='09' else tip[0]+.001,110]);self.assertIsNone(R.associate([bad],report)[0]['axis'])
   for ax in report['axes']:ax['headingEvidence']=[]
   self.assertIsNone(R.associate([{'objectRef':'C2','tipPdfXY':[0,110],'axisPdf':[1,0]}],report)[0]['axis'])
+ def test_fill_is_independent_of_inherited_dash_but_strokes_are_not(self):
+  filled={'ref':'C0','fill':True,'stroke':False,'non_stroking_color':[0,0,0],'path':[['m',[100,108.5]],['l',[160,108.5]],['l',[160,111.5]],['l',[100,111.5]],['h']]};expected=read([filled]);self.assertEqual(len(expected['axes']),2)
+  for dash in ([[],0],[[4,3],0],[[4,3],2]):
+   actual=read([dict(filled,dash=dash)]);self.assertEqual(actual,expected)
+  for dash in ([[4,3],0],[[4,3],2]):self.assertEqual(read([dict(line('L0',110),dash=dash)])['axes'],[])
+  self.assertEqual(len(read([dict(line('L0',110),dash=[[],0])])['axes']),2)
  def test_immediate_caption_family_is_not_erased_by_remote_printed_legends(self):
   rows=labels()+[{'text':'091°','x':20,'y':110}];self.assertEqual({a['runways'][0] for a in read(records=rows)['axes']},{'09','27'})
   # Two separate immediate captions remain ambiguous; this is not nearest-choice.

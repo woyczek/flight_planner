@@ -219,3 +219,5 @@ documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les axes de
 documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Tenir le bilan par terrain, les dependances de consommation et les familles encore non lues. | VAC-20261213-B
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les corridors de legendes et de fleches qualifies par la seule source. | VAC-20261214
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Distinguer le remplissage de piste du contour imprime en pointilles. | VAC-20261214
