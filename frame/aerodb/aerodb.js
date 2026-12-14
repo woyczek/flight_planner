@@ -3133,10 +3133,7 @@
       /** L'état des cartes de CE poste (SPEC § 5 septies, base/charts { action: 'local' }, lecture seule, sans lire de PDF) :
        *  { state: 'ok', onDisk, read, calibrated, stale (les cartes lues par des lecteurs qui ont changé depuis : encore servies, à relire), vac (les VAC de l'atlas sur le disque : 0 = atlas absent de ce poste, null = non dit), cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'stale' | 'unread' } } ou
        *  { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
-      async chartsLocal() {
-        const job = await chartsJob();
-        return window.AeroDBChartPages.local(job, airacCycles(1, now())[0]);
-      },
+      chartsLocal: () => chartsJob().then(job => window.AeroDBChartPages.local(job, airacCycles(1, now())[0])),
       /** Les circuits de piste lus sur la VAC de CE poste (SOG-0855, base/charts { action: 'circuits' }, SPEC § « circuit verdict ») : { state: 'ok', cycle, outdated, pages, read, unread, rows, runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof: null, why: [motifs fermés du doute], check }] } ou un état (not-read, obsolete, unreadable, busy…) ; `runways` : les pistes demandées, ou à défaut celles de la base du terrain (recoupement des seuils), une sans ligne est `unread` / `piste-non-trouvee`, une lue sur la VAC et inconnue de la base n'est mise en doute que si la base tient la liste OFFICIELLE du terrain, sinon servie avec `check: 'non-recoupee'`, « absent » n'est JAMAIS rendu (l'absence se prouve) ; la carte de l'utilisateur (VfrCircuits) garde la priorité chez l'appelant. */
       async vacCircuits(icao, o = {}) {
         return chartsJob().then(j => window.AeroDBChartPages.circuits(j, String(icao || '').trim().toUpperCase(), o, api.runways));
@@ -3147,6 +3144,7 @@
       vacTraces: (icao, o = {}) => chartsJob().then(j => window.AeroDBChartPages.traces(j, String(icao || '').trim().toUpperCase(), o)),
       /** SOG-0889 (b) : les comptes de la relecture de l'auteur, pour la ligne « Tracés relus » de Données (base/charts { action: 'review' }, lecture seule ; la forme : AeroDBChartPages.acceptReview) : { state: 'ok', … } | { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       chartsReview: () => chartsJob().then(j => window.AeroDBChartPages.review(j)),
+      pdfReady: () => chartsJob().then(j => window.AeroDBChartPages.pdfReady(j)),
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :
        *  [{ name: 'ILS LOC RWY 05', runway: '05', url }], triées par piste puis par nom. L'AIP ne publie de table de codage que pour une partie des approches (les RNP, quelques ILS) : les autres n'existent qu'en carte.
        *  `{ kind: 'STAR' | 'SID' }` : les cartes de départs ou d'arrivées CONVENTIONNELS (mot « CONV » du nom de la carte), qui n'ont jamais de table de codage. L'adresse est composée ICI, comme chartUrl (`charts.base` du fichier sous l'hôte du SIA + le chemin d'une carte listée par ce même fichier) ; [] hors de la France, sans fichier du terrain ou sans carte IAC. Rien n'est lu de la carte.

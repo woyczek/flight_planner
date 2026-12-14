@@ -810,6 +810,32 @@
     };
   }
 
+  /** SOG-0843 (14 déc.) : la lecture des PDF du lanceur de CE poste est-elle installée ? (verbe `pdf/status`, lecture seule, rien n'est lu ni installé) : { state: 'ok', ready } | l'état d'accès
+   *  ('no-launcher', 'paired') | { state: 'unavailable' } ; `ready` : le groupe « vectors » (pdfplumber), ce que le calage automatique d'une VAC exige ; l'écran ne parle de la lecture des PDF que
+   *  quand ce verbe le dit. */
+  async function pdfReady(job) {
+    if (typeof job === 'string') return {
+      state: job
+    };
+    try {
+      const r = await job({
+        set: 'pdf',
+        verb: 'status',
+        args: {}
+      });
+      return plain(r) && plain(r.ready) && typeof r.ready.vectors === 'boolean' ? {
+        state: 'ok',
+        ready: r.ready.vectors
+      } : {
+        state: 'unavailable'
+      };
+    } catch {
+      return {
+        state: 'unavailable'
+      };
+    }
+  }
+
   /** La VAC de l'atlas de CE poste pour un terrain, d'après les pages lues (SOG-0851 ; `read` : le rendu de link()) : [adresse, cycle] ou null. La page est celle du PDF
    *  `AD-2.<OACI>` des VAC du poste (titre pris du nom publié) ; l'adresse est celle de l'atlas du SIA du cycle de son dossier, composée ici comme tools/proc_sia.py vac_url. */
   function vacOf(read, icao) {
@@ -843,6 +869,7 @@
     read,
     acceptLocal,
     local,
+    pdfReady,
     acceptCircuits,
     circuitVerdicts,
     circuits,

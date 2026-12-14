@@ -1169,6 +1169,23 @@ _CP_PAGE = {'sha256': 'a' * 64, 'page': 1, 'aerodrome': 'LFPG', 'genres': ['IAC'
             'georef': {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84'}}
 
 
+@case('K1698', 'AeroDB.pdfReady: the reading of the PDF of THIS launcher, read by `pdf/status` (read-only): { state: \'ok\', ready } with `ready` the group « vectors » only when the launcher says it; no launcher and paired answer as the other readers do; a failing job or an answer of another shape is « unavailable », never « ready » and never « absent »',
+      'K', static=True,
+      rule='SOG-0843 lot 4 (the ergonomist, 14 Dec 2026): « La lecture des PDF n\'est pas installée sur ce lanceur » is said only when pdf/status says so; nothing is read nor installed by this call')
+def k1698(c):
+    got = _cp_run(c, '''
+      const calls = [], job = async b => { calls.push(b); return { ready: { text: true, vectors: false, ocr: false }, packages: [] } };
+      const ok = await CP.pdfReady(job);
+      const yes = await CP.pdfReady(async () => ({ ready: { text: true, vectors: true, ocr: false } }));
+      return { ok, yes, calls, none: await CP.pdfReady('no-launcher'), paired: await CP.pdfReady('paired'),
+        thrown: await CP.pdfReady(async () => { throw new Error('x') }), shape: await CP.pdfReady(async () => ({ ready: { vectors: 'yes' } })),
+        bare: await CP.pdfReady(async () => null), bounds: await CP.pdfReady(async () => ({ error: 'bounds' })) }''')
+    c.eq(got['calls'], [{'set': 'pdf', 'verb': 'status', 'args': {}}], 'one read-only job: the verb `status` of the set `pdf`, no argument', what='job')
+    c.eq([got['ok'], got['yes']], [{'state': 'ok', 'ready': False}, {'state': 'ok', 'ready': True}], 'the group « vectors » is the answer: false when the launcher says so, true when it says so', what='ready')
+    c.eq([got['none'], got['paired']], [{'state': 'no-launcher'}, {'state': 'paired'}], 'no launcher and paired: said as such, nothing asked', what='states')
+    c.eq([got['thrown'], got['shape'], got['bare'], got['bounds']], [{'state': 'unavailable'}] * 4, 'a failing job, a field of another type, no answer, an answer under bounds: « unavailable » (never « ready », never « absent »)', what='unavailable')
+
+
 @case('K1500', 'The reader of AeroDB reads the answer of base/charts as the file is read: a closed entry, one invalid entry refuses the whole answer, `busy` is never « no chart »',
       'K', static=True,
       rule='SOG-0843 end of lot 2 (the relay, 8 Dec 2026: « busy n\'est jamais lu comme aucune carte ; aucune écriture ») and SPEC § 5 septies (the same validation as tools/aero_charts.py check_entry)')
