@@ -1127,7 +1127,8 @@ export const TX = {
   followPointNm: ['{id} · {d} NM', '{id} · {d} NM', '{id} · {d} NM', '{id} · {d} NM'],
   followNext: ['Prochain point', 'Next point', 'Nächster Punkt', 'Próximo punto'],
   followPoint: ['{id} · {t} ({d} NM)', '{id} · {t} ({d} NM)', '{id} · {t} ({d} NM)', '{id} · {t} ({d} NM)'],
-  followThen: ['ensuite cap {h}° vers {id}', 'then heading {h}° to {id}', 'danach Kurs {h}° nach {id}', 'luego rumbo {h}° a {id}'],
+  // la route du plan, jamais un « cap » : ni vent ni dérive ne sont comptés (l'ergonome, 14 déc.)
+  followThen: ['ensuite route {h}° vers {id}', 'then track {h}° to {id}', 'danach Kurs {h}° nach {id}', 'luego rumbo {h}° a {id}'],
   followDescent: ['Descente', 'Descent', 'Sinkflug', 'Descenso'],
   followDescending: ['en descente', 'descending', 'im Sinkflug', 'en descenso'],
   followPlanned: ['Prévu au point', 'Planned at the point', 'Geplant am Punkt', 'Previsto en el punto'],

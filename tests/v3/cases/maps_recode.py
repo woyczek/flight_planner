@@ -16900,3 +16900,44 @@ def d436(c):
          'the failure of the section is said in the console, with its exception (red before: nothing at all)', what='console')
     c.errors = [e for e in c.errors if e not in said]
     c.check_errors()
+
+
+
+
+def _d435_follow(c, f):
+    """The follow-up of the flight f, opened: [its folded line, the sentence « ensuite … » of the open panel]."""
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.until("() => { const F = document.querySelector('.mp-follow'); return !!F && !F.hidden && !!F.querySelector('.mp-fl-a') }", timeout=20000,
+            what='the follow-up shows its line')
+    a = c.js("() => document.querySelector('.mp-follow .mp-fl-a').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()")
+    if not c.js("() => !!document.querySelector('.mp-follow .mp-fl-full')"):
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => !!document.querySelector('.mp-follow .mp-fl-full')", timeout=5000, what='the open follow-up')
+    full = c.js("() => document.querySelector('.mp-follow .mp-fl-full').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ')")
+    m = re.search(r'ensuite \S+ \d{1,3}° vers [A-Z]+', full)
+    return [a.split(' → ')[-1] if ' → ' in a else None, m.group(0) if m else full[:160]]
+
+
+@case('D435', 'The follow-up gives the track of the plan, under the plan’s word: « ensuite route 124° vers NEPIX » — the rhumb line (the nominal path, the same '
+      'computation as Fuel’s plan), never the initial bearing of the great circle (« cap 123° »); with a plan of Fuel on the same points, its row, in the column the '
+      'plan shows (magnetic when the variation is known)', 'D', tags=('maps',), designs=('standard',), night=False,
+      rule="The ergonomist, 14 Dec 2026: « le suivi dit « ensuite cap 123° vers NEPIX » quand le plan dit Rv 125°. D'où viennent les 2° ? Sans vitesse ni vent, ce "
+           "« cap » est une route : prends le mot du plan » ; the cause: follow.js took MapsRender.trackOf (great circle), the plan rhumbCourse (frame/lib/geo.js)")
+def d435(c):
+    start = now() - datetime.timedelta(minutes=6)
+    # 1. no plan of Fuel: the rhumb line LUGEN → NEPIX of the bench's points, 123.8° → 124° (the great circle starts at 122.5° → 123°)
+    f = _legs_flight(start=start)
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.eq(_d435_follow(c, f), ['124°', 'ensuite route 124° vers NEPIX'],
+         'without a plan: the rhumb line, the computation of the plan, under the word « route » (red before: « → 123° », « ensuite cap 123° »)', what='rhumb')
+    c.shot(f'D435_follow_{c.width}.png')
+    # 2. a plan of Fuel on the same points, the variation known: its magnetic track of the leg, the column the plan shows (invented values)
+    row = lambda to, true, mag: {'to': to, 'kind': 'point', 'nm': 0, 'legNm': 0, 'trueDeg': true, 'magDeg': mag, 'magVar': 1.4}
+    f['quote']['nav'] = {'rows': [row('LUGEN', 154.1, 152.7), {**row('TOC', 123.8, 122.4), 'kind': 'toc'}, row('NEPIX', 123.8, 122.4), row('LFML', 125.9, 124.5)],
+                         'windKnown': False, 'magKnown': True, 'tasKt': 300}
+    c.eq(_d435_follow(c, f), ['122°', 'ensuite route 122° vers NEPIX'], 'a plan on the same points: the row of the leg, magnetic as the plan shows it', what='plan')
+    # 3. a plan that does not follow these points (another path): the rhumb line, never the row of another leg
+    f['quote']['nav']['rows'] = [row('LUGEN', 154.1, 152.7), row('LFML', 140.0, 138.6)]
+    c.eq(_d435_follow(c, f), ['124°', 'ensuite route 124° vers NEPIX'], 'a plan on other points: the rhumb line of the leg', what='other plan')
+    c.check_errors()

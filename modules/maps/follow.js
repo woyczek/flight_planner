@@ -65,8 +65,23 @@ import {
   atcWhen
 } from './atc.js'; // SOG-0381 lot 1 : « Dans » / « Bientôt », le périmètre d'un contrôleur en ligne
 import * as SG from '../fuel/sheet_gaps.js'; // la phrase commune d'une fiche incomplète (l'ergonome, 14/12 : aucun temps inventé)
+import {
+  rhumbCourse
+} from '../../frame/lib/geo.js'; // la route d'un tronçon : la loxodromie, le chemin nominal (celle du plan de Carburant)
 
 const FT_NM = 6076.12;
+/** La route du tronçon qui part du point i du chemin volé (pts), en degrés entiers : CELLE DU PLAN (l'ergonome, 14 déc. : le suivi disait « cap 123° »
+ *  quand le plan disait 124°, l'angle de départ de l'orthodromie contre la loxodromie) — la ligne du plan de Carburant (quote.nav) de ce tronçon, dans la
+ *  colonne que le plan montre (Rm quand la déclinaison est connue, sinon Rv) ; quand le plan ne suit pas ce chemin point pour point (un « Direct vers »,
+ *  pas de plan), la loxodromie vraie, le même calcul que le plan. null pour le dernier point. */
+export function legRoute(pts, i, nav) {
+  if (!(i >= 0 && i < pts.length - 1)) return null;
+  const rows = (Array.isArray(nav?.rows) ? nav.rows : []).filter(r => r?.kind === 'point'),
+    same = rows.length === pts.length - 1 && rows.every((r, k) => String(r.to || '') === String(pts[k + 1].id || pts[k + 1].name || '')),
+    r = same ? rows[i] : null,
+    deg = r ? (nav.magKnown ? r.magDeg : r.trueDeg) : null;
+  return Math.round(Number.isFinite(deg) ? deg : rhumbCourse(pts[i], pts[i + 1])) % 360;
+}
 /** Ce que le suivi dit à cet instant, ou null (pas de vol démarré, arrivé, une carte de mission, une route sans deux points, aucune position) :
  *  { next: { id, min, nm, hdg, then, at }, descent: { min, nm } | { now: true } | null, fuelKg, gps } ; gps faux : « d'après le plan » (pas de position réelle). */
 export function followState(now = Date.now()) {
@@ -94,7 +109,7 @@ export function followState(now = Date.now()) {
       id: String(pts[i].id || pts[i].name || '').slice(0, 12),
       nm: dNm,
       min: gs ? dNm / gs * 60 : null,
-      hdg: i < pts.length - 1 ? Math.round(MapsRender.trackOf(pts[i], pts[i + 1])) : null,
+      hdg: legRoute(pts, i, f.quote?.nav),
       then: i < pts.length - 1 ? String(pts[i + 1].id || pts[i + 1].name || '').slice(0, 12) : '',
       at: eta[i]?.at ? fmtZ(eta[i].at) : ''
     };
