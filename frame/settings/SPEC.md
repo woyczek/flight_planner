@@ -214,7 +214,7 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    notification with the size read or the files not read) when the zone is not complete, "Free" when it has copies and
    the frame can evict; a last row for the aircraft base (state, number of types). A hint says keeping downloads the
    whole zone, preferably on Wi-Fi. With no launcher and no access set, a warning says the device has no base and
-   gives the two ways in: set the access above, or publish the bases from a workstation with the launcher.
+   gives the two ways in: set the access above, or build them on a workstation with the launcher (Maintenance › Data › « Build a base »).
 8b. **Weather key (TAF, avwx.rest)**, with or without a launcher, when the frame gives `weatherKey` (`has`, `save`,
    `clear`, `test(icao)`): METAR works without a key; TAF without a launcher needs a personal avwx.rest key. The frame
    keeps it in `device/keys.json` with the GitHub token (like the identity), never in a backup nor in the repository, and never

@@ -84,10 +84,10 @@
     stateAbsent: ['Pas encore de données sur ce poste (data/ absent).', 'No data on this workstation yet (data/ missing).',
       'Noch keine Daten auf diesem Rechner (data/ fehlt).', 'Aún no hay datos en este puesto (data/ ausente).'
     ],
-    statePlain: ['data/ est là, mais n’est pas un dépôt git (données d’exemple ou archive) : rien ne part ailleurs que ce poste.',
-      'data/ is here, but is not a git repository (example data or archive): nothing leaves this workstation.',
-      'data/ ist da, aber kein Git-Repository (Beispieldaten oder Archiv): nichts verlässt diesen Rechner.',
-      'data/ está aquí, pero no es un repositorio git (datos de ejemplo o archivo): nada sale de este puesto.'
+    statePlain: ['data/ est là, mais n’est pas un dépôt git : rien ne part ailleurs que ce poste.',
+      'data/ is here, but is not a git repository: nothing leaves this workstation.',
+      'data/ ist da, aber kein Git-Repository: nichts verlässt diesen Rechner.',
+      'data/ está aquí, pero no es un repositorio git: nada sale de este puesto.'
     ],
     gitUser: ['Identifiant (facultatif)', 'Username (optional)', 'Benutzername (optional)', 'Usuario (opcional)'],
     gitSecret: ['Mot de passe ou jeton (facultatif, jamais gardé par la page)',

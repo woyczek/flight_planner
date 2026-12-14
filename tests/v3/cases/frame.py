@@ -19765,3 +19765,45 @@ def a610(c):
     c.eq(c.count('[data-hosts] img'), 0, 'nothing of it is drawn', what='escaped')
     sites['body'] = {k: v for k, v in real.items() if k != 'pageNames'}
     c.eq([t.split(' › ', 1)[1].split(' · ')[0] for t in titles()], pages, 'a launcher without names: the paths', what='older launcher')
+
+
+@case('K1737', 'First launch: with no base, the offline card says the sentence and offers the gesture of AeroDB.baseAbsent(), and adds one sentence of its own; nothing sends to the V2 pages', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True,
+      rule='14 Dec 2026 (the ergonomist, before the beta testers): one state, one sentence, the same in Données, Carburant and Réglages; no screen on the way of a first launch sends a tester to the V2; a fresh data/ folder is not called example data')
+def k1737(c):
+    i = ('fr', 'en', 'de', 'es').index(c.lang)
+    label = ('Construire une base', 'Build a base', 'Eine Basis aufbauen', 'Construir una base')[i]
+    here = ('Aucune base aéronautique sur ce poste.', 'No aeronautical base on this computer.', 'Keine Luftfahrtbasis auf diesem Rechner.',
+            'Ninguna base aeronáutica en este equipo.')[i]
+    elsewhere = ('elle se construit sur un poste avec le lanceur', 'it is built on a computer with the launcher', 'sie wird auf einem Rechner mit Starter erstellt',
+                 'se construye en un equipo con el lanzador')[i]
+    own = ('Vous pouvez aussi régler ci-dessus', 'You can also set the access', 'Sie können auch oben', 'También puede configurar arriba')[i]
+    state = {'server': True}
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url).path
+        if u.endswith('/__setup/status') and state['server']:
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps({'server': True, 'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    card = "document.querySelector('[data-card=\"offline\"]')"
+    for server in (True, False):
+        state['server'] = server
+        c.open('settings', docs=LEVEL3, wait=False, launcher=False) if not server else c.open('settings', docs=LEVEL3, wait=False)
+        c.until(f"!!{card}?.querySelector('[data-nobase] .f-warn')", timeout=15000, what='the offline card says there is no base')
+        text = norm(c.js(f"{card}.querySelector('[data-nobase] .f-warn').textContent"))
+        c.ok((norm(here) if server else norm(elsewhere)) in text and 'V2' not in text, text, 'the sentence is the one of AeroDB', what=f'sentence server={server}')
+        whole = norm(c.js(f"{card}.querySelector('[data-nobase]').textContent"))
+        c.ok(norm(own) in whole and '›' not in whole, whole, 'one sentence of its own, no written path', what=f'own server={server}')
+        href = c.js(f"{card}.querySelector('[data-build] a')?.getAttribute('href') || ''")
+        c.eq(href, '?app=maintenance#data?base=build' if server else '', 'the button is there with the launcher only', what=f'button server={server}')
+        if server:
+            c.eq(norm(c.js(f"{card}.querySelector('[data-build] a').textContent")), norm(label), 'the label is the one of AeroDB', what='label')
+            c.js(f"{card}.scrollIntoView({{block: 'center'}})")
+            c.wait(200)
+            c.shot(f'K1737_{c.width}_{c.lang}_aucune_base.png')
+    for f in ('settings.js', 'launcher.js'):
+        src = (ROOT / 'frame' / 'settings' / f).read_text(encoding='utf-8')
+        c.eq([w for w in ('V2 : Paramètres › Maintenance', 'données d’exemple ou archive', 'example data or archive') if w in src], [], f'{f} keeps neither', what=f)
+    c.check_errors()

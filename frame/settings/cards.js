@@ -219,7 +219,7 @@
       gh
     } = env;
     if (lvl > 1 || focus === 'offline') return `<div class="f-card" data-card="offline"><h2>${esc(t(T.offlineData))}</h2><dl class="f-dl" data-offline><dt>${esc(t(T.zones))}</dt><dd>…</dd><dt>${esc(t(T.storage))}</dt><dd>…</dd></dl>
-      <div data-zones></div>${!L?.data && !gh ? `<p class="f-warn">${esc(t(T.noBases))}</p>` : ''}<p class="f-muted">${esc(t(T.zoneHint))}</p></div>`;
+      <div data-zones></div>${!L?.data && !gh ? '<div data-nobase></div>' : ''}<p class="f-muted">${esc(t(T.zoneHint))}</p></div>`;
     return '';
   };
   /** Carte Compte IVAO du pilote (par le relais) : avec un lanceur, à partir du niveau Courant ; le jeton n'est jamais montré. */

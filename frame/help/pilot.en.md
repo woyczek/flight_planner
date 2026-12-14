@@ -803,8 +803,8 @@ not a git repository, the card opens the door to fetch or take it over; its remo
 **No access and no launcher, no bases.** A device with no access set and no launcher — the website opened on a phone
 for the first time, for instance — has neither the aeronautical base (airspaces, airfields, beacons) nor the aircraft
 base: “Offline data” says so. Two ways in: set the access to the data repository, even without ticking an exchange (it
-then only reads the bases); or, on a workstation with the launcher, publish the bases to the repository (V2: Settings ›
-Maintenance › Aeronautical data and Aircraft types), then synchronise. Three distinct states when the base is missing: “Aeronautical database loading…” (the read is not over: wait), “Data access not set on this device” (set the access above; an app added to the home screen has its own storage, nothing you set in Safari is there) and “Aeronautical database not published” (the access works, nothing is published in the repository).
+then only reads the bases); or, on a workstation with the launcher, build them: Maintenance ›
+Data › “Build a base” (the other devices then receive them through synchronisation). Three distinct states when the base is missing: “Aeronautical database loading…” (the read is not over: wait), “Data access not set on this device” (set the access above; an app added to the home screen has its own storage, nothing you set in Safari is there) and “Aeronautical database not published” (the access works, nothing is published in the repository).
 
 **Synchronisation.** The “Synchronisation” card is the summary of what has not left yet: at the top, one count per kind (aircraft sheets, missions, flights, fleet; “Other” only when there is
 something), then the last success, the network and the last error. A folded list per kind gives what is waiting: the readable title (for example “Sheet A320 Navy”, “Flight LFPO → LFBO of 3/11”), the date,
@@ -898,7 +898,7 @@ only reported.
 - **data/ missing or without git**: the “Data access” card opens a door, at every level. `data/` is a folder ignored by the code repository; it
   becomes its own git repository, linked to the data repository (not a submodule). Type the address of the data
   repository, and if needed a username and a password or token (never kept by the page; “Remember” hands them to Git on
-  this computer). Without `data/`, “Fetch the data” clones it; with a `data/` without git (example data or archive),
+  this computer). Without `data/`, “Fetch the data” clones it; with a `data/` without git,
   “Take data/ into this repository” links it to the repository. The card follows the work and reads the state again at
   the end; a failure is explained, nothing is lost.
 - **Rewritten repository history** (for instance to purge big files from it): this computer's synchronisation then

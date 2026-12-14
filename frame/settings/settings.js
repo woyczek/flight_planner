@@ -370,11 +370,11 @@
       'Mehrere Nutzer über git brauchen ein entferntes Repository für data/: der Administrator stellt es unter Verwaltung › „Entferntes Repository von data/“ ein (Stufe Vollständig).',
       'Varios usuarios por git necesitan un repositorio remoto para data/: el administrador lo configura en Administración › «Repositorio remoto de data/» (nivel Completo).'
     ],
-    noBases: [
-      'Aucune base sur cet appareil : ni accès au dépôt des données réglé, ni lanceur. Réglez l’accès ci-dessus, ou publiez les bases depuis un poste avec lanceur (V2 : Paramètres › Maintenance › Données aéronautiques et Types d’aéronefs).',
-      'No base on this device: no access to the data repository set, and no launcher. Set the access above, or publish the bases from a workstation with the launcher (V2: Settings › Maintenance › Aeronautical data and Aircraft types).',
-      'Keine Basis auf diesem Gerät: weder Zugang zum Datenrepository eingestellt noch Starter. Stellen Sie oben den Zugang ein oder veröffentlichen Sie die Basen von einem Rechner mit Starter (V2: Einstellungen › Wartung › Luftfahrtdaten und Luftfahrzeugtypen).',
-      'Ninguna base en este dispositivo: ni acceso al repositorio de datos configurado, ni lanzador. Configure el acceso arriba, o publique las bases desde un puesto con lanzador (V2: Ajustes › Mantenimiento › Datos aeronáuticos y Tipos de aeronave).'
+    // « base absente » : la phrase et le geste sont ceux d'AeroDB (baseAbsent), comme Données et Carburant ; Réglages n'ajoute que celle-ci
+    noBases: ['Vous pouvez aussi régler ci-dessus l’accès au dépôt des données.',
+      'You can also set the access to the data repository above.',
+      'Sie können auch oben den Zugang zum Datenrepository einstellen.',
+      'También puede configurar arriba el acceso al repositorio de datos.'
     ],
     // données hors ligne
     zonesState: ['{p} zone(s) publiée(s), {l} ouverte(s) sur cet appareil{c}', '{p} published zone(s), {l} open on this device{c}',
@@ -782,6 +782,11 @@
     }) : t(T.zonesNone);
     const est = await navigator.storage?.estimate?.().catch(() => null);
     if (dl) dl.innerHTML = `<dt>${esc(t(T.zones))}</dt><dd>${esc(zones)}</dd><dt>${esc(t(T.storage))}</dt><dd>${esc(est ? t(T.storageState, { u: bytes(est.usage, t, c.lang), q: bytes(est.quota, t, c.lang) }) : t(T.unknown))}</dd>`;
+    const none = view.querySelector('[data-nobase]');
+    if (none) a?.baseAbsent?.().then(x => {
+      if (x) none.innerHTML =
+        `<p class="f-warn">${esc(t(x.text))}</p>${x.action ? `<p data-build><a class="f-btn" href="${esc(x.action.href)}">${esc(t(x.action.label))}</a></p>` : ''}<p class="f-muted">${esc(t(T.noBases))}</p>`;
+    }).catch(() => {});
     paintZones(env);
     P.space?.paint(env).catch(() => {}); // la ligne « Sur le poste (lanceur) » (SOG-0903) : avec un lanceur, sans attendre sa lecture
     await P.diagnostic.live(env, est); // diagnostic du cadre, lisible et à copier
