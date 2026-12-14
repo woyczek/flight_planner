@@ -127,7 +127,7 @@ def d4(c):
     chips = c.boxes('.mp-chip[data-view]')
     c.eq(len(chips), 3, 'three view chips (Profile, Weather, the navigation plan: SOG-0928, the ergonomist, 13 Dec 2026)', what='view chips')
     c.eq(c.js("[...document.querySelectorAll('.mp-chip')].at(-1).hasAttribute('data-legend')"), True, 'the "i" legend chip is the last chip', what='last chip')
-    c.until("() => !document.querySelector('.mp-chip[data-view=profile]').disabled", timeout=15000, what='the profile is built (it is asynchronous: a loaded machine took longer than the open)')
+    c.until("() => document.querySelector('.mp-chip[data-view=profile]').getAttribute('aria-disabled') !== 'true'", timeout=15000, what='the profile is built (it is asynchronous: a loaded machine took longer than the open)')
     fixed_chips(c, 'profile with a forecast', legend=True)
     info = c.js("[...document.querySelectorAll('.mp-chip[data-view]')].map(b => ({ title: b.title, label: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), hidden: b.hidden }))")
     names = [row(c, 'dataProfile'), row(c, 'wxTitle')]
@@ -151,15 +151,17 @@ def d4(c):
 def fixed_chips(c, what, legend, weather=True, nav=False):
     """V3 spec 7.1.13, fourth refinement (user 25 Oct: "ils doivent rester 3, pas faire d'aller-retour entre 2 et 3"): the chips are always
     there, shown, in this order — four since SOG-0928 (Profile, Weather, the navigation plan, "i"; the ergonomist, 13 Dec 2026); one with
-    nothing to show is `disabled` + `aria-disabled`, never removed or hidden (the fixtures' flights have no plan: nav=False)."""
-    c.until("() => { const b = document.querySelector('.f-sheet-head .mp-chip[data-view=\"profile\"]'); return !!b && !b.disabled }", timeout=10000, what=f'{what}: the profile chip is enabled (a loaded machine draws the profile later; D4 was red once in a zone run, green alone)')
+    nothing to show is `aria-disabled`, never removed or hidden (the fixtures' flights have no plan: nav=False); it is never `disabled`: it
+    takes the tap and says its cause (the relay, 14 Dec 2026)."""
+    c.until("() => { const b = document.querySelector('.f-sheet-head .mp-chip[data-view=\"profile\"]'); return !!b && b.getAttribute('aria-disabled') !== 'true' }", timeout=10000, what=f'{what}: the profile chip is enabled (a loaded machine draws the profile later; D4 was red once in a zone run, green alone)')
     g = c.js("""() => [...document.querySelectorAll('.f-sheet-head .mp-chip')].map(b => ({ kind: b.dataset.view || 'legend', hidden: b.hidden, shown: window.__t.shown(b),
         disabled: b.disabled, aria: b.getAttribute('aria-disabled') }))""")
     c.eq([x['kind'] for x in g], ['profile', 'weather', 'nav', 'legend'], 'four chips, always, in the head line, in this order', what=f'{what}: chips')
     c.ok(all(x['shown'] and not x['hidden'] for x in g), f'{what}: {g}', 'no chip is hidden: a chip without content is disabled, never removed')
-    c.eq([x['disabled'] for x in g], [False, not weather, not nav, not legend], 'only the chips without content are disabled', what=f'{what}: disabled chips')
-    c.eq([x['aria'] for x in g], ['false', str(not weather).lower(), str(not nav).lower(), str(not legend).lower()], 'aria-disabled follows disabled',
-         what=f'{what}: aria-disabled')
+    c.eq([x['disabled'] for x in g], [False] * 4, 'no chip is disabled: a greyed one takes the tap and says its cause (red before: disabled)',
+         what=f'{what}: disabled chips')
+    c.eq([x['aria'] for x in g], ['false', str(not weather).lower(), str(not nav).lower(), str(not legend).lower()],
+         'only the chips without content are greyed (aria-disabled)', what=f'{what}: aria-disabled')
 
 
 def fixed_chips_without_legend(c):

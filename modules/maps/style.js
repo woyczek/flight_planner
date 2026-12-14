@@ -297,7 +297,7 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-dhead.f-sheet-head-bare .mp-chips .mp-chip,[data-module="maps"] .mp-dhead.f-sheet-head-bare .mp-chips-l .mp-lchip{width:28px}
 [data-module="maps"] .mp-chips .mp-chip .f-icon,[data-module="maps"] .mp-chips-l .mp-lchip .f-icon{width:20px;height:20px}
 [data-module="maps"] .mp-dhead.f-sheet-head-bare .mp-chips .mp-chip .f-icon,[data-module="maps"] .mp-dhead.f-sheet-head-bare .mp-chips-l .mp-lchip .f-icon{width:18px;height:18px}
-[data-module="maps"] .mp-chips .mp-chip:disabled,[data-module="maps"] .mp-chips-l .mp-lchip:disabled{opacity:.38;cursor:default}
+[data-module="maps"] .mp-chips .mp-chip:disabled,[data-module="maps"] .mp-chips .mp-chip[aria-disabled=true],[data-module="maps"] .mp-chips-l .mp-lchip:disabled{opacity:.38;cursor:default}
 /* « vol entier » : un texte-bouton (pas une puce de plus, règle 13), présent seulement tant que le profil est zoomé ; 44 px de haut dans
    la ligne titrée, 28 px dans la ligne nue avec la zone de toucher de 44 px de la primitive */
 [data-module="maps"] .mp-dhead .mp-chips .mp-whole{box-sizing:border-box;min-height:0;height:var(--sog-touch,44px);min-width:var(--sog-touch,44px);margin:0;padding:0 10px;border:0;border-radius:var(--sog-radius);background:none;color:var(--sog-accent);font-family:inherit;font-size:var(--sog-size-xs);font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;touch-action:manipulation}

@@ -70,9 +70,6 @@ export const TX = {
     'Navigationsplan: zuerst die Kalkulation in Kraftstoff berechnen.',
     'Plan de navegación: calcule primero el presupuesto en Combustible.'
   ],
-  navOffMission: ['Plan de navigation : pas de plan sur une carte de mission.', 'Navigation log: no log on a mission map.',
-    'Navigationsplan: kein Plan auf einer Missionskarte.', 'Plan de navegación: sin plan en un mapa de misión.'
-  ],
   navTo: ['Vers', 'To', 'Nach', 'Hacia'],
   navCapMag: ['Cap mag.', 'Mag. hdg', 'MH', 'Rumbo mag.'],
   navCapTrue: ['Cap vrai', 'True hdg', 'RH', 'Rumbo verd.'],
@@ -587,9 +584,6 @@ export const TX = {
     'Perfil, meteo o plan de navegación'
   ],
   legend: ['Légende', 'Legend', 'Legende', 'Leyenda'],
-  lgOffNav: ['Légende : celle du plan est sous son tableau.', 'Legend: the log’s is under its table.',
-    'Legende: die des Plans steht unter seiner Tabelle.', 'Leyenda: la del plan está bajo su tabla.'
-  ],
   lgPlan: ['Trajectoire prévue (niveau de croisière)', 'Planned flight path (cruise level)', 'Geplante Flugbahn (Reiseflughöhe)',
     'Trayectoria prevista (nivel de crucero)'
   ],
@@ -927,9 +921,6 @@ export const TX = {
   },
   lgMRoute: ['Route de la mission', 'Mission route', 'Missionsroute', 'Ruta de la misión'],
   wxTitle: ['Météo de la route', 'Route weather', 'Streckenwetter', 'Meteo de la ruta'],
-  wxOffMission: ['Météo de la route : pas de coupe sur une carte de mission.', 'Route weather: no cross-section on a mission map.',
-    'Streckenwetter: kein Schnitt auf einer Missionskarte.', 'Meteo de la ruta: sin corte en un mapa de misión.'
-  ],
   wxOffNone: ['Météo de la route : aucune prévision n’est disponible sur cette page.',
     'Route weather: no forecast is available on this page.',
     'Streckenwetter: auf dieser Seite ist keine Vorhersage verfügbar.', 'Meteo de la ruta: no hay previsión disponible en esta página.'

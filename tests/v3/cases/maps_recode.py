@@ -306,15 +306,11 @@ def d33(c):
     c.eq(c.attr('[data-mp="layers"]', 'title'), row(c, 'layers'), 'the Layers button is « Layers » on a mission map too (SOG-0185 c)', what='Layers title')
     for mp in ('route', 'mode', 'edit'):
         c.ok(not c.shown(f'[data-mp="{mp}"]'), f'[data-mp={mp}] shown', 'route, mode and Edit hidden on a mission map')
-    c.eq(c.count('.mp-chip'), 4, 'four chips (Profile, Weather, the navigation plan of SOG-0928, « i »)', what='chips')
-    c.eq(c.js("document.querySelector('.mp-chip[data-view=nav]').disabled"), True, 'the plan\'s chip is disabled on a mission map (no plan)', what='plan chip')
-    c.eq(c.js("document.querySelector('.mp-chip[data-view=weather]').disabled"), True, 'the Weather chip is disabled on a mission map', what='Weather chip')
-    why = {'fr': ['Plan de navigation\u202f: pas de plan sur une carte de mission.', 'Météo de la route\u202f: pas de coupe sur une carte de mission.'],
-           'en': ['Navigation log: no log on a mission map.', 'Route weather: no cross-section on a mission map.'],
-           'de': ['Navigationsplan: kein Plan auf einer Missionskarte.', 'Streckenwetter: kein Schnitt auf einer Missionskarte.'],
-           'es': ['Plan de navegación: sin plan en un mapa de misión.', 'Meteo de la ruta: sin corte en un mapa de misión.']}[c.lang]
-    c.eq([c.attr('.mp-chip[data-view=nav]', 'title'), c.attr('.mp-chip[data-view=weather]', 'title')], why,
-         'a greyed chip says why (the ergonomist, 14 Dec 2026; red before: its name only)', what='why greyed')
+    # the greyed-button rule (the relay, 14 Dec 2026): a mission map has no route of its own, so the weather and the plan have nothing they
+    # could ever show there — their chips are not drawn (red before: four chips, two greyed with a cause the pilot could not lift)
+    c.eq(c.js("() => [...document.querySelectorAll('[data-module=\"maps\"] .mp-chip')].filter(b => window.__t.shown(b)).map(b => b.dataset.view || 'legend')"),
+         ['profile', 'legend'], 'two chips on a mission map: the profile and « i »; neither the weather nor the plan', what='chips')
+    c.shot(f'D33_mission_chips_{c.width}.png')
     hook_map(c)
     b = c.js("() => { const x = window.__mpMap.getBounds(); return [x.getWest(), x.getSouth(), x.getEast(), x.getNorth()] }")
     want = [0.0, 43.8, 5.6, 47.3]
@@ -378,7 +374,7 @@ def d35(c):
       rule='maps SPEC § 4: Escape closes one thing per press, the nearest first, and is taken only then')
 def d36(c):
     c.open('maps', flight=True)
-    c.until("!document.querySelector('.mp-chip[data-legend]').disabled", timeout=8000, what='the legend chip enabled (profile drawn)')
+    c.until("document.querySelector('.mp-chip[data-legend]').getAttribute('aria-disabled') !== 'true'", timeout=8000, what='the legend chip enabled (profile drawn)')
     c.tap('.mp-chip[data-legend]')
     c.until("window.__t.shown(document.querySelector('.mp-legend'))", what='the legend opens')
     c.tap('[data-mp="mode"]')
@@ -10460,7 +10456,7 @@ def d_labelclash(c):
         c.open(q, flight=True, forecast=True, wait=False)
         c.ready('maps', sheet=True)
         c.page.add_style_tag(content='#fNotes{display:none!important}')
-        c.until("() => { const b = document.querySelector('.mp-chip[data-view=weather]'); return !!b && !b.disabled }", timeout=20000, what=f'{w} x {h}: the weather chip is enabled (the seeded forecast)')
+        c.until("() => { const b = document.querySelector('.mp-chip[data-view=weather]'); return !!b && b.getAttribute('aria-disabled') !== 'true' }", timeout=20000, what=f'{w} x {h}: the weather chip is enabled (the seeded forecast)')
         c.tap('.mp-chip[data-view="weather"]')
         c.until("() => { const s = document.querySelector('.mp-dbody svg'); return !!s && s.getBoundingClientRect().height > 0 }", what=f'{w} x {h}: the cut is drawn')
         if c.js("() => document.querySelector('[data-module=\"maps\"]').dataset.sheet") == 'collapsed':
@@ -15538,7 +15534,7 @@ _D414_READ = """() => { const body = document.querySelector('[data-module="maps"
 _D414_FOOT = """() => { const q = x => document.querySelector('[data-module="maps"] ' + x), n = q('.mp-notes'), b = q('.mp-dbody'), i = q('.mp-chip[data-legend]');
   const on = !!n && n.offsetParent !== null && n.textContent.trim() !== '';
   return { notes: on, line: on ? parseFloat(getComputedStyle(n).borderTopWidth) || 0 : 0,
-    gap: on ? Math.round(n.getBoundingClientRect().top - b.getBoundingClientRect().bottom) : null, legend: [i.disabled, i.title, i.getAttribute('aria-label')] } }"""
+    gap: on ? Math.round(n.getBoundingClientRect().top - b.getBoundingClientRect().bottom) : null, legend: [i.getAttribute('aria-disabled') === 'true', i.title, i.getAttribute('aria-label')] } }"""
 
 
 @case('D414', 'The navigation plan, a view of the Map\'s sheet by its own chip (the fourth, beside the profile and the weather): first what is held — the magnetic heading, the IAS, the '
@@ -15597,8 +15593,8 @@ def d414(c):
     ft = c.js(_D414_FOOT)
     c.ok(ft['notes'] and ft['line'] >= 1 and ft['gap'] is not None and ft['gap'] >= 0, f'{ft}',
          'expanded, a visible line (1 px at least) sets the foot of the sheet apart from the body that scrolls (red before: none)', what='foot line')
-    c.eq(ft['legend'], [True, 'Légende\u202f: celle du plan est sous son tableau.', 'Légende\u202f: celle du plan est sous son tableau.'],
-         'the « i » chip greyed in the Plan view says why, to the eye and to a screen reader (red before: « Légende » only)', what='i chip')
+    c.eq(ft['legend'], [False, 'Légende', 'Légende'], '« i » is active in the Plan view: it gives the legend of the view shown, the plan\'s '
+         '(the relay, 14 Dec 2026; red before: greyed, « celle du plan est sous son tableau »)', what='i chip')
     c.eq(r['title'], 'Plan de navigation', 'its title', what='title')
     c.eq(r['labels'], 1, 'two kinds of lines under the table: the frame\'s section title before the reserve, none before the fact (the rule '
          'of typedLines)', what='section titles')
@@ -15625,6 +15621,20 @@ def d414(c):
     c.eq(total, [['Total', f'{cum // 60}:{cum % 60:02d}']],
          'the total is the last running total of the plan', what='total')
     c.shot(f'D414_plan_{c.width}.png')
+    # « i » in the Plan view (the relay, 14 Dec 2026): from the default position, the body at its top, the tap scrolls the plan's legend
+    # into view, the sheet expanded since nothing scrolls at its default position; no panel over the drawing, the chip not left pressed
+    c.js("() => { window.__mp.S.sh.set('default', true); document.querySelector('[data-module=\"maps\"] .mp-dbody').scrollTop = 0 }")
+    c.until("() => window.__mp.S.sh.pos === 'default'", timeout=3000, what='back to the default position')
+    c.wait(500)
+    c.tap('[data-module="maps"] .mp-chip[data-legend]')
+    seen = """() => { const q = x => document.querySelector('[data-module="maps"] ' + x), l = q('.mp-nav-legend'), b = q('.mp-dbody');
+      if (!l || !b) return null; const x = l.getBoundingClientRect(), y = b.getBoundingClientRect();
+      return { pos: window.__mp.S.sh.pos, inView: x.height > 0 && x.top >= y.top - 1 && x.bottom <= y.bottom + 1,
+        panel: window.__t.shown(q('.mp-legend')), pressed: q('.mp-chip[data-legend]').getAttribute('aria-pressed') } }"""
+    c.until(f'() => ({seen})()?.inView', timeout=4000, what='the plan\'s legend in view after « i »')
+    c.eq(c.js(seen), {'pos': 'expanded', 'inView': True, 'panel': False, 'pressed': 'false'}, '« i » in the Plan view scrolls to the '
+         'plan\'s legend, the sheet expanded; no legend panel over the drawing, the chip not pressed (red before: greyed, the tap did '
+         'nothing)', what='i in the Plan view')
     # the profile chip gives the profile back, the sheet still expanded: the profile fills the body (D86 unchanged)
     c.tap('[data-module="maps"] .mp-chip[data-view="profile"]')
     c.until("() => !window.__mp.S.dpanel && !document.querySelector('[data-module=\"maps\"] .mp-prof').hidden", timeout=4000, what='the profile back')
@@ -15647,7 +15657,7 @@ def d414(c):
     c.check_errors()
 
 
-_D416_CHIPS = """() => [...document.querySelectorAll('[data-module="maps"] .mp-chip[data-view]')].map(b => [b.dataset.view, b.disabled, b.title, b.getAttribute('aria-label')])"""
+_D416_CHIPS = """() => [...document.querySelectorAll('[data-module="maps"] .mp-chip[data-view]')].map(b => [b.dataset.view, b.getAttribute('aria-disabled') === 'true', b.title, b.getAttribute('aria-label')])"""
 
 
 @case('D416', 'A greyed chip of the sheet says why, to the eye (its title) and to a screen reader (its name): the navigation plan of a flight '
@@ -15660,11 +15670,24 @@ def d416(c):
     # A. a flight without a quote: the plan's chip is greyed and says what to do; the weather's is active, its name only
     c.open('maps', docs=fdocs(flight()), flight=False)
     c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
     ch = {x[0]: x[1:] for x in c.js(_D416_CHIPS)}
     want = 'Plan de navigation\u202f: calculez d’abord le devis dans Carburant.'
     c.eq(ch['nav'], [True, want, want], 'the plan\'s chip greyed says why: no quote yet, compute it in Fuel (red before: its name only)', what='plan chip')
     c.eq(ch['weather'][0], False, 'the weather chip is active on a route of four points', what='weather chip')
     c.eq(ch['weather'][1], ch['weather'][2], 'an active chip: its title is its name', what='weather name')
+    # the phone (the relay, 14 Dec 2026): a title is mute under a finger — the greyed chip takes the tap (aria-disabled, never disabled)
+    # and says its cause by the frame's floating notification, the same sentence as its title; the view does not change
+    c.eq(c.js("() => document.querySelector('[data-module=\"maps\"] .mp-chip[data-view=nav]').disabled"), False,
+         'the greyed chip is not disabled: it takes the tap (red before: disabled, the tap was lost)', what='plan chip takes the tap')
+    # a real touch at its centre (Playwright's own tap refuses an aria-disabled element, a finger does not), the point on the chip itself
+    box = c.js("() => { const r = document.querySelector('[data-module=\"maps\"] .mp-chip[data-view=nav]').getBoundingClientRect(), "
+               "x = r.left + r.width / 2, y = r.top + r.height / 2; return [x, y, !!document.elementFromPoint(x, y)?.closest('.mp-chip[data-view=nav]')] }")
+    c.ok(box[2], f'{box}', 'the centre of the greyed chip is the chip, not covered', what='plan chip reach')
+    (c.page.touchscreen.tap if c.phone else c.page.mouse.click)(box[0], box[1])
+    c.until(f"() => (window.__notes || []).includes({json.dumps(want)})", timeout=3000, what='the cause said by the notification')
+    c.eq(c.js("() => [window.__mp?.S?.dpanel || null, document.querySelector('[data-module=\"maps\"] .mp-chip[data-view=nav]').getAttribute('aria-pressed')]"),
+         [None, 'false'], 'the tap on a greyed chip changes no view', what='no view change')
     # B. a route of one point: the weather's chip greyed says why
     f = flight()
     f['route'] = dict(f['route'], text='LFRS', arr='', points=f['route']['points'][:1])

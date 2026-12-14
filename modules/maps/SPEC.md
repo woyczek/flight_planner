@@ -1099,19 +1099,22 @@ to its size. A new content replaces the open one; opening the airspaces list rel
   zone; titled head: in the row, 40 px), icons `chart` / `cloud` / `table` (the frame's table icon) / "i" with a hairline and the accent when pressed,
   `aria-pressed`, their names in `title` / `aria-label` ("Vertical profile", "Weather cross-section", « Plan de navigation », "Legend", four
   languages). The drawing takes the whole width and the whole height under the head.
-- A chip with nothing to show is `disabled` + `aria-disabled` and muted, **never hidden nor removed**: Profile without a
-  profile (fewer than two route points), Weather when the cut cannot be drawn (a mission map, no route), the plan without `quote.nav`, "i" while the
-  drawing has no legend (the plan has its own, under its table). They are written only when their state changes.
+- A chip with nothing to show YET is greyed — `aria-disabled` and muted, never `disabled` (it takes the tap) — **never hidden nor
+  removed**: Profile without a profile (fewer than two route points), Weather when the cut cannot be drawn (no route), the plan without
+  `quote.nav`, "i" while the drawing has no legend. They are written only when their state changes. A mission map has no route of its
+  own: the Weather chip and the plan's are not drawn there (the greyed-button rule: nothing they could ever show; the relay, 14 Dec 2026).
 - **A greyed chip says why** (the ergonomist, 14 Dec 2026), in its title and its name for a screen reader, by one rule for every view
   chip (`offWhy` beside `canView`, sheet_view.js): the plan without a quote « Plan de navigation : calculez d’abord le devis dans
-  Carburant. » (`navOff`), on a mission map `navOffMission`; the weather on a mission map `wxOffMission`, on a route of fewer than two
-  points `wxOffShort`, on a page without a weather service (no `ctx.weather.grid`: a bench page outside the frame) `wxOffNone`; "i" in
-  the Plan view `lgOffNav` (its legend is under its table). Active, a chip keeps its name. A title is not
-  read on a touch screen: the phone gets the reason from the screen-reader name only.
+  Carburant. » (`navOff`); the weather on a route of fewer than two points `wxOffShort`, on a page without a weather service (no
+  `ctx.weather.grid`: a bench page outside the frame) `wxOffNone`. Active, a chip keeps its name. A title is mute under a finger: a
+  greyed chip touched says its cause by the frame's floating notification, the same sentence (`sayOff`, one note per chip), and the view
+  does not change (the relay, 14 Dec 2026).
 - Profile, Weather and the plan choose the view (the default view is the profile); the choice is kept for the life of the page (also across a content opened and
   closed in between), not on the device, and not replayed on a sheet that comes back collapsed. The cut and the plan have no ✕: the
   Profile chip or Escape brings the profile back.
-- **"i"** opens the **legend** over the drawing: a translucent panel on the drawing's surface, closed by the chip, a tap
+- **"i"** gives the legend of the view shown. In the Plan view the plan carries its own under its table: "i" scrolls the body to it,
+  the sheet expanded when it does not fit (nothing scrolls at the default position), never pressed (the relay, 14 Dec 2026). Elsewhere it
+  opens the **legend** over the drawing: a translucent panel on the drawing's surface, closed by the chip, a tap
   on it or Escape. Its rows are the series actually drawn, each with its symbol and name in four languages, produced by
   the drawing code: for the profile `geo.drawn` of `vertical_profile.js` (planned path, TOC / TOD, relief or MORA, the
   airspace types crossed with their colours, route points) plus what the sheet adds (airway points); for the cut

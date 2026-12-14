@@ -190,10 +190,15 @@ export function show(el, on) {
 }
 /** Puce ou bouton désactivé (disabled et aria-disabled) ou actif ; jamais retiré ; écrit seulement si l'état change. */
 export function setOff(b, off) {
-  if (b.disabled !== !!off) b.disabled = !!off;
+  // grisée, jamais `disabled` (le relais, 14 déc. 2026) : une puce grisée reçoit le toucher et dit sa cause — au téléphone une infobulle
+  // est muette ; isOff lit cet état
+  if (b.disabled) b.disabled = false;
   const v = String(!!off);
   if (b.getAttribute('aria-disabled') !== v) b.setAttribute('aria-disabled', v);
 }
+
+/** Vrai si la puce est grisée (setOff). */
+export const isOff = b => b?.getAttribute('aria-disabled') === 'true';
 
 // ---------------------------------------------------------------- fichiers chargés à la demande (meta.lazy)
 /** Fichiers du module chargés à leur premier usage : le mode Édition, la page de réglage des seuils. */

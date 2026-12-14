@@ -14,6 +14,7 @@ import {
   show,
   setPressed,
   setOff,
+  isOff,
   got,
   onMission,
   setHtml
@@ -86,9 +87,19 @@ const isView = k => k === 'weather' || k === 'nav';
 const canView = k => k === 'weather' ? canWeather() : k === 'nav' ? canNav() : !!S.prof;
 /** Pourquoi la puce de la vue k est grisée : la ligne de texte qui le dit, null sans raison à dire (l'ergonome, 14 déc. 2026 : « une puce
  *  désactivée doit dire pourquoi » ; une seule règle pour toutes les puces de vue, lue par dataHead). */
-const offWhy = k => k === 'weather' ? onMission() ? TX.wxOffMission : S.route.points.length < 2 ? TX.wxOffShort : !S.ctx.weather?.grid ?
-  TX.wxOffNone : null :
-  k === 'nav' ? onMission() ? TX.navOffMission : TX.navOff : null;
+const offWhy = k => k === 'weather' ? S.route.points.length < 2 ? TX.wxOffShort : !S.ctx.weather?.grid ? TX.wxOffNone : null :
+  k === 'nav' ? TX.navOff : null;
+// une carte de mission n'a pas de route à elle : la météo de la route et le plan n'y ont jamais rien à montrer — leurs puces n'y sont pas
+// dessinées (la règle du bouton éteint : rien à faire, pas de bouton ; le relais, 14 déc. 2026)
+const NO_MISSION = new Set(['weather', 'nav']);
+/** Le toucher d'une puce grisée (le relais, 14 déc. 2026 : au téléphone, une infobulle est muette) : sa cause, la phrase de son titre, par
+ *  la notification flottante du cadre (une note par puce : un second toucher la remplace) ; rien sans cause écrite. */
+function sayOff(k) {
+  const why = offWhy(k);
+  if (why) S.ctx.notify?.(tt(why), 'info', {
+    key: `mp-chip-off:${k}`
+  });
+}
 /** Le nom d'une puce, pour l'œil (title) et pour un lecteur d'écran (aria-label) ; écrit seulement s'il change. */
 function chipName(b, n) {
   if (b.title !== n) b.title = n;
@@ -353,14 +364,14 @@ function legendOf(view) {
  *  couvre le dessin ; écrits seulement s'ils changent. */
 export function legendSync() {
   if (!S?.legendBtn) return;
+  // « i » donne la légende de la vue montrée (le relais, 14 déc. 2026) : celle du plan est sous son tableau, la puce y mène (navLegend)
   const view = drawingShown(),
     rows = view ? legendRows(view) : [],
-    can = rows.length > 0,
-    on = !!S.legend && can,
+    can = rows.length > 0 || view === 'nav',
+    on = !!S.legend && rows.length > 0,
     html = on ? `<ul>${rows.map(([k, t]) => `<li>${k}<span>${t}</span></li>`).join('')}</ul>` : '';
   setOff(S.legendBtn, !can);
-  // grisée dans la vue Plan : le plan porte sa légende sous son tableau, et la puce le dit (l'ergonome, 14 déc. 2026)
-  chipName(S.legendBtn, tt(!can && view === 'nav' ? TX.lgOffNav : TX.legend));
+  chipName(S.legendBtn, tt(TX.legend));
   setPressed(S.legendBtn, on);
   show(S.legendEl, on);
   setHtml(S.legendEl, html);
@@ -450,10 +461,12 @@ export function dataHead() {
   const lvView = S.dpanel === 'lv';
   show(S.segEl, !own || lvView);
   for (const b of S.segBtns) {
-    show(b, !lvView || b.dataset.view ===
-      'profile'); // la fiche garde la puce du profil seule : le titre prend la place des autres, qui reviennent à la fermeture
+    // la fiche garde la puce du profil seule : le titre prend la place des autres, qui reviennent à la fermeture ; une carte de mission n'a
+    // ni la météo de la route ni le plan (NO_MISSION)
+    show(b, (!lvView || b.dataset.view === 'profile') && !(onMission() && NO_MISSION.has(b.dataset.view)));
     setPressed(b, rest ? false : lvView ? b.dataset.view === 'profile' : b.dataset.view === (isView(S.dpanel) ? S.dpanel : 'profile'));
-    // jamais retirée : désactivée sans objet, et elle dit pourquoi (offWhy) ; active, son nom — celui de la météo suit la prévision lue
+    // jamais retirée : grisée sans objet, et elle dit pourquoi (offWhy), dans son titre et, touchée, par une notification (sayOff) ; active,
+    // son nom — celui de la météo suit la prévision lue
     // (« · AROME 12 h »)
     const off = !canView(b.dataset.view),
       why = off ? offWhy(b.dataset.view) : null;
@@ -591,6 +604,26 @@ export function escapeKey() {
   else return false;
   return true;
 }
+/** « i » dans la vue Plan (le relais, 14 déc. 2026) : le plan porte sa légende sous son tableau ; la puce la fait venir dans le corps de la
+ *  feuille, la feuille agrandie si elle n'y tient pas (rien ne défile à la position par défaut ; pas en paysage, une colonne sans position). */
+function navLegend() {
+  const body = S.dbodyEl,
+    lg = () => body.querySelector('.mp-nav-legend'),
+    out = () => {
+      const x = lg()?.getBoundingClientRect(),
+        y = body.getBoundingClientRect();
+      return x ? x.bottom - y.bottom : 0;
+    },
+    go = () => {
+      const d = out();
+      if (d > 0) body.scrollTop += Math.ceil(d);
+    };
+  if (!lg() || out() <= 0) return;
+  if (S.sh && S.sh.pos !== 'expanded' && !document.documentElement.classList.contains('f-land')) {
+    S.sh.set('expanded', true);
+    requestAnimationFrame(() => requestAnimationFrame(go)); // la hauteur nouvelle posée, le corps défile jusqu'à la légende
+  } else go();
+}
 /** Gestes de l'en-tête : ✕ ; les puces Profil · Météo · Plan de navigation (une feuille repliée s'ouvre à sa position par défaut ; le choix est
  *  gardé le temps de la page) ; « i » et un toucher sur la légende. */
 export function sheetEvents() {
@@ -602,17 +635,18 @@ export function sheetEvents() {
     if (!e.target.closest('[data-view="profile"]'))
       clearSel(); // ni la pastille de l'espace choisi sur le profil : « R 205 · Fiche » par-dessus la légende
     if (e.target.closest('[data-legend]')) {
-      if (S.legendBtn.disabled) return;
+      if (isOff(S.legendBtn)) return;
+      if (drawingShown() === 'nav') return navLegend();
       if (!S.legend && S.sh.pos === 'collapsed') S.sh.set('default', true); // la légende se lit sur le dessin
       S.legend = !S.legend;
       return legendSync();
     }
     const b = e.target.closest('[data-view]'),
       v = b?.dataset.view;
-    if (S.dpanel === 'lv' && v === 'profile' && !b.disabled)
+    if (b && isOff(b)) return sayOff(v); // grisée : elle dit sa cause, la vue ne change pas
+    if (S.dpanel === 'lv' && v === 'profile')
       return closeLv(); // la puce du profil est celle de la fiche : la refermer rend le profil
-    if (landFollow() && v === 'profile' && !b
-      .disabled) { // SOG-0843 (paysage) : la puce du profil lui donne la colonne, « × » la rend au vol
+    if (landFollow() && v === 'profile') { // SOG-0843 (paysage) : la puce du profil lui donne la colonne, « × » la rend au vol
       S.landProfile = true;
       if (!S.dpanel) {
         dataHead();
@@ -620,7 +654,7 @@ export function sheetEvents() {
       }
     }
     const cur = isView(S.dpanel) ? S.dpanel : 'profile'; // la vue montrée
-    if (!v || b.disabled || v === cur) return;
+    if (!v || v === cur) return;
     if (S.sh.pos === 'collapsed') S.sh.set('default', true);
     keep.view = v;
     if (isView(v)) showView(v, true);

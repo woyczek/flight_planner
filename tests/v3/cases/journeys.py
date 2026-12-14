@@ -512,4 +512,5 @@ def j6(c):
     c.tap('[data-mp="fit"]')
     c.until("(window.__mpTexts || []).some(t => t === 'Cible')", timeout=8000, what="the mission's points named on the map")
     c.until("window.__t.shown(document.querySelector('.mp-prof'))", timeout=8000, what='the profile of the mission in the sheet')
-    c.eq(c.js("document.querySelector('.mp-chip[data-view=weather]').disabled"), True, 'the Weather chip is disabled on a mission map', what='Weather chip')
+    c.eq(c.js("() => window.__t.shown(document.querySelector('.mp-chip[data-view=weather]'))"), False,
+         'no Weather chip on a mission map (the greyed-button rule: nothing it could show there)', what='Weather chip')
