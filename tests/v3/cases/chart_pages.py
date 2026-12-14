@@ -3862,3 +3862,50 @@ def k1712(c):
     c.eq(none, [None, None, None, None], 'no frame drawn; a box that carries no graduation; a shape that is not a rectangle; the reference point outside the frame: no calage', what='witness')
     four = bottom + left + [tick(x, 100.0, x + 0.2, 112.0) for x in xs] + [tick(388.0, y, 400.0, y + 0.2) for y in ys]
     c.eq((run(Page(four)) or {}).get('mapBoundsPdf'), [50.0, 100.0, 400.0, 560.0], 'a map graduated on four edges reads as before, its frame not asked', what='unchanged')
+
+
+
+@case('K1722', "Circuit rows of a VAC, the child: a hand that was read is never hidden by a bound of the author's family classification — the page keeps the rows and the reasons of the reader of the hands, the classification alone is given up",
+      'K', tags=('chart-pages', 'vfr-circuits'), static=True,
+      rule="SOG-0855 (the ergonomist, 14 Dec 2026): 159 aerodromes of 285 with a read hand were shown « not read » because `circuit family path bound` replaced the reasons of the reader; a read hand is never hidden by a bound of the classification, several candidates stay « not read »")
+def k1722(c):
+    import types
+    V = _vac_child()
+    source = (ROOT / 'tools' / 'report-vfr' / 'vac_auto.py').read_text(encoding='utf-8')
+    c.ok('families=circuit_family_detectors(' in source and source.index('circuit_read=circuit_rows(') < source.index('families=circuit_family_detectors('),
+         'vac_auto reads the hands first, then calls the classification by its module name: the child can set it apart', 'the call moved: the child no longer covers it', what='call')
+
+    def tool(reasons, rows):
+        fake = types.ModuleType('vac_auto')
+        fake.CIRCUIT_FAMILIES = ('fourche-finale', 'boucle')
+
+        def detect(*_a):
+            raise ValueError('circuit family path bound')
+
+        def seed(_entry):
+            read = {'circuits': rows, 'unread': list(reasons)}
+            try:
+                fake.circuit_family_detectors()
+            except ValueError as error:      # the shape of `vac_auto.automatic_seed`
+                read['unread'] = [str(error)]
+            return {'vac': {'circuitReading': 1}, 'sources': {'VAC': {'pages': [{'widthPt': 420, 'heightPt': 595, 'calibration': None, 'circuits': read['circuits'], 'circuitUnread': read['unread']}]}}}
+        fake.circuit_family_detectors, fake.automatic_seed = detect, seed
+        return fake
+
+    def answer(reasons, rows):
+        former = sys.modules.get('vac_auto')
+        sys.modules['vac_auto'] = tool(reasons, rows)
+        try:
+            _total, texts = V.read_one(lambda _path: types.SimpleNamespace(pages=[0]), 'invented.pdf', 100000)
+        finally:
+            if former is None:
+                del sys.modules['vac_auto']
+            else:
+                sys.modules['vac_auto'] = former
+        return json.loads(texts[0])['circuits']
+
+    got = answer([], [_circuit_row()])
+    c.eq((len(got['rows']), got['unread']), (1, []), 'a read hand, the classification out of bound: the hand, no reason to hide it', what='read')
+    got = answer(['ambiguous-turn-association'], [_circuit_row()])
+    c.eq(got['unread'], ['ambiguous-turn-association'], 'several candidates stay said: the bound no longer replaces the reason of the reader', what='ambiguous')
+    c.eq(answer(['circuit page command bound'], [])['unread'], ['page-bound'], 'a bound of the reader of the hands itself is still page-bound', what='reader bound')

@@ -45,6 +45,22 @@ def circuits_of(p, reading):
     return {'reading': reading, 'rows': rows, 'unread': sorted(set(why))}
 
 
+def classing_apart(tool):
+    """The author's family classification (`circuit_family_detectors`) runs after the hands are read and only sorts them into families, which this child drops. When it gives up (one of its bounds),
+    `vac_auto` would replace the reasons of the reader of the hands by that bound, and a read hand would be shown « not read »: the page keeps what the reader of the hands said (rows and reasons)."""
+    detect = tool.circuit_family_detectors
+    if getattr(detect, 'apart', False):
+        return
+
+    def apart(*args):
+        try:
+            return detect(*args)
+        except ValueError:
+            return {name: {'state': 'echec', 'hands': [], 'evidence': []} for name in tool.CIRCUIT_FAMILIES}
+    apart.apart = True
+    tool.circuit_family_detectors = apart
+
+
 def page_text(p, reading=None):
     cal = p.get('calibration') if isinstance(p, dict) else None
     out = {'size': [p.get('widthPt'), p.get('heightPt')] if isinstance(p, dict) else None, 'cal': {k: cal.get(k) for k in KEEP} if isinstance(cal, dict) else None}
@@ -64,6 +80,7 @@ def read_one(PdfReader, path, max_chars):
     if str(HERE / 'report-vfr') not in sys.path:
         sys.path.insert(0, str(HERE / 'report-vfr'))
     import vac_auto
+    classing_apart(vac_auto)
     audit = vac_auto.automatic_seed({'icao': 'ZZZZ', 'sources': {'VAC': {'file': path}}})
     pages = audit['sources']['VAC']['pages']
     reading = (audit.get('vac') or {}).get('circuitReading')
