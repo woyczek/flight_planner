@@ -3015,6 +3015,45 @@ def d95(c):
     c.eq(c.js('window.__zl.ptaps.length'), 3, 'remove silences the points', what='taps after remove')
 
 
+# ------------------------------------------------------------------------------------------------------ D426
+@case('D426', 'The map base’s laid image: layCanvas(map, pic, { id, opacity }) lays a canvas above the base, moves its corners, changes its opacity, '
+      'takes it away; a refused laying leaves nothing and returns null', 'D', tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='map base (modules/maps/INTEGRATION.md § 7), asked by the Maintenance › Cartes screen (Planches) on 14 Dec 2026: ONE entry, pure of module state, '
+      'for an image laid on a map — the Map’s laid chart (chart_overlay.js put) goes through it, the Maintenance screen calls it; '
+      '→ { setCoordinates, setOpacity, remove } or null, remove() never throws')
+def d426(c):
+    c.page.goto(f'{c.base}/modules/maps/lib/test/zones_layer.html', wait_until='load')
+    c.page.wait_for_function('window.__zl && (window.__zl.ready || window.__zl.failed)', timeout=30000)
+    c.until("() => window.__zl.map.isStyleLoaded()", timeout=5000, what='the bench map')
+    got = c.js("""() => { const Z = window.__zl, m = Z.map, cv = document.createElement('canvas');
+      cv.width = cv.height = 8; cv.getContext('2d').fillRect(0, 0, 8, 8);
+      const A = [[0, 46], [2, 46], [2, 44], [0, 44]], B = [[1, 47], [3, 47], [3, 45], [1, 45]];
+      const h = Z.layCanvas(m, { canvas: cv, coordinates: A }, { id: 't-lay', opacity: .4 }), ids = () => m.getStyle().layers.map(l => l.id), out = {};
+      out.laid = [m.getSource('t-lay')?.canvas === cv, m.getLayer('t-lay')?.type, m.getPaintProperty('t-lay', 'raster-opacity'), ids().at(-1)];
+      h.setCoordinates(B); out.moved = m.getSource('t-lay').coordinates;
+      h.setOpacity(.8); out.opacity = m.getPaintProperty('t-lay', 'raster-opacity');
+      const h2 = Z.layCanvas(m, { canvas: cv, coordinates: A }, { id: 't-lay' }); out.again = [ids().filter(i => i === 't-lay').length, m.getPaintProperty('t-lay', 'raster-opacity')];
+      h2.remove(); out.removed = [!!m.getSource('t-lay'), !!m.getLayer('t-lay')];
+      try { h2.remove(); h.remove(); out.twice = 'no error' } catch (e) { out.twice = String(e) }
+      out.nocanvas = Z.layCanvas(m, { coordinates: A }, { id: 't-lay' });
+      const calls = [], fake = { getLayer: () => false, getSource: id => calls.includes('addSource') && !calls.includes('removeSource'),
+        addSource: () => calls.push('addSource'), addLayer: () => { throw new Error('refused') }, removeSource: () => calls.push('removeSource'), removeLayer: () => calls.push('removeLayer') };
+      out.refused = [Z.layCanvas(fake, { canvas: cv, coordinates: A }, { id: 'x' }), calls];
+      const dead = { getLayer: () => { throw new Error('gone') } };
+      try { out.dead = Z.layCanvas(dead, { canvas: cv, coordinates: A }, { id: 'x' }) } catch (e) { out.dead = String(e) }
+      return out }""")
+    c.eq(got['laid'], [True, 'raster', 0.4, 't-lay'], 'laid: a source on THE canvas given (MapLibre names its type « image »), its raster layer at the opacity asked, above the base (the last layer)', what='laid')
+    c.eq(got['moved'], [[1, 47], [3, 47], [3, 45], [1, 45]], 'setCoordinates moves the four corners (the hand adjustment of the Maintenance screen)', what='moved')
+    c.eq(got['opacity'], 0.8, 'setOpacity changes the opacity', what='opacity')
+    c.eq(got['again'], [1, 0.5], 'laid again under the same id: the first one taken away (one layer), the default opacity 0.5 (the Map’s)', what='same id')
+    c.eq(got['removed'], [False, False], 'remove takes the source and the layer away', what='removed')
+    c.eq(got['twice'], 'no error', 'remove a second time, or by an older handle: no error', what='remove twice')
+    c.eq(got['nocanvas'], None, 'no canvas: null, nothing laid', what='no canvas')
+    c.eq(got['refused'], [None, ['addSource', 'removeSource']], 'MapLibre refuses the layer: null, and the source laid before it is taken away (nothing stays)', what='refused')
+    c.eq(got['dead'], None, 'a map already taken down: null, no error', what='dead map')
+    c.check_errors()
+
+
 # ------------------------------------------------------------------------------------------------------ D96
 # every full drawing of the first load noted at its end (performance.measure 'maps:draw'): data shown or not, the sheet's height
 _FLICKER_JS = """(() => { const rec = window.__flk = { draws: [] }; import('/modules/maps/state.js').then(m => { rec.m = m });

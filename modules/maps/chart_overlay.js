@@ -29,6 +29,9 @@ import {
 import {
   TX
 } from './texts.js';
+import {
+  layCanvas
+} from './lib/map_base.js';
 
 export const MAX_BYTES = 32 * 1024 * 1024,
   MAX_PX = 16e6,
@@ -134,7 +137,7 @@ export function unlay(done) {
   if (!L) return;
   S.laid = null;
   L.ctrl.abort();
-  off(S.map);
+  L.handle?.remove();
   S.ctx?.dismissNote?.(AWAY); // « Carte posée hors de l'écran » ne tient plus
   if (L.pic) L.pic.canvas.width = 0;
   L.pic = null;
@@ -272,48 +275,23 @@ export async function render(bytes, L) {
 }
 
 /** La carte posée dans MapLibre (une source « canvas » et sa couche à 50 %, au-dessus du fond : la route et les marques restent par-dessus, dans le canevas de la
- *  Carte) ; vrai si elle est posée (ou attend la carte), faux si MapLibre la refuse. */
+ *  Carte ; la pose est celle du socle, lib/map_base.js layCanvas, partagée avec l'écran Maintenance › Cartes) ; vrai si elle est posée (ou attend la carte),
+ *  faux si MapLibre la refuse. */
 export function put() {
   const m = S?.map,
     L = S?.laid;
   if (!L?.pic) return true;
   if (!m) return true; // la carte n'est pas encore là : posée à son chargement (layRestore)
-  try {
-    off(m);
-    m.addSource(SRC, {
-      type: 'canvas',
-      canvas: L.pic.canvas,
-      coordinates: L.pic.coordinates,
-      animate: false
-    });
-    m.addLayer({
-      id: SRC,
-      type: 'raster',
-      source: SRC,
-      paint: {
-        'raster-opacity': OPACITY,
-        'raster-fade-duration': 0
-      }
-    });
-    return true;
-  } catch {
-    return false;
-  }
+  L.handle = layCanvas(m, L.pic, {
+    id: SRC,
+    opacity: OPACITY
+  });
+  return !!L.handle;
 }
 
 /** Un nouveau style (le fond change : ses sources sont perdues) : la carte posée y est reposée. */
 export function layRestore() {
   if (S?.laid?.pic && !put()) fail(S.laid, S.laid.done);
-}
-
-/** Retirer la source et la couche de la carte posée, s'il y en a. */
-function off(m) {
-  try {
-    if (m?.getLayer?.(SRC)) m.removeLayer(SRC);
-    if (m?.getSource?.(SRC)) m.removeSource(SRC);
-  } catch {
-    /* la carte est déjà démontée */
-  }
 }
 
 /** La pastille de la carte posée, en haut à gauche de la carte (la maquette) : son titre, « périmé » s'il l'est, « calage automatique, à vérifier » pour un calage

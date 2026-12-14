@@ -644,6 +644,54 @@ export function pointsLayer(map, features, {
 
 // ---------------------------------------------------------------- fond uni (sans tuiles)
 /** Noyau de dessin du module Carte (window.MapsRender : projection du fond uni, fond, jetons du design), chargé une fois. */
+/** Une image posée sur la carte, au-dessus du fond (demande de l'écran Maintenance › Cartes, 14 déc. 2026 ; la carte posée de la Carte passe
+ *  par ici) : une source « canvas » de MapLibre (animate: false : le canvas est lu une fois, à la pose) et sa couche raster, sans fondu.
+ *  Pur d'état de module : rien n'est lu de la page ni d'un module. pic : { canvas, coordinates } (les quatre coins [lon, lat] dans l'ordre
+ *  de MapLibre : haut-gauche, haut-droite, bas-droite, bas-gauche) ; id : la source et la couche (une pose sous un id déjà posé le retire
+ *  d'abord) ; opacity : de 0 à 1. Un changement de style perd la pose : l'appelant la repose (la Carte : layRestore).
+ *  → { setCoordinates(coords), setOpacity(o), remove() }, ou null si MapLibre refuse la pose (rien ne reste alors sur la carte).
+ *  remove() ne lève jamais d'erreur, même sur une carte démontée. */
+export function layCanvas(map, pic, {
+  id,
+  opacity = .5
+} = {}) {
+  const drop = () => {
+    try {
+      if (map?.getLayer?.(id)) map.removeLayer(id);
+      if (map?.getSource?.(id)) map.removeSource(id);
+    } catch {
+      /* la carte est déjà démontée */
+    }
+  };
+  if (!map || !id || !pic?.canvas) return null;
+  drop();
+  try {
+    map.addSource(id, {
+      type: 'canvas',
+      canvas: pic.canvas,
+      coordinates: pic.coordinates,
+      animate: false
+    });
+    map.addLayer({
+      id,
+      type: 'raster',
+      source: id,
+      paint: {
+        'raster-opacity': opacity,
+        'raster-fade-duration': 0
+      }
+    });
+  } catch {
+    drop();
+    return null;
+  }
+  return {
+    setCoordinates: coords => map.getSource(id)?.setCoordinates(coords),
+    setOpacity: o => map.getLayer(id) && map.setPaintProperty(id, 'raster-opacity', o),
+    remove: drop
+  };
+}
+
 export const loadRender = () => window.MapsRender ? Promise.resolve() : import('../render.js?v=0');
 /** Contours des pays du fond uni (window.MAPS_OUTLINES : les anneaux [lon, lat]), chargés une fois au premier dessin sans tuiles :
  *  ceux du cadre (aerodb.zoneOutlines(), la seule source : la Carte et Atmosphère ; la copie lib/outlines.js n'existe plus, SOG-0468) ;
