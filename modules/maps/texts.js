@@ -60,6 +60,14 @@ export const TX = {
   dist: ['{d} NM', '{d} NM', '{d} NM', '{d} NM'],
   // SOG-0928 : le plan de navigation sous le profil (nav_view.js) ; maquette 6 validée par l'utilisateur le 13 déc. 2026
   navTitle: ['Plan de navigation', 'Navigation log', 'Navigationsplan', 'Plan de navegación'],
+  // l'ergonome, 14 déc. 2026 : une puce grisée dit pourquoi (sheet_view.js offWhy)
+  navOff: ['Plan de navigation : calculez d’abord le devis dans Carburant.', 'Navigation log: compute the quote in Fuel first.',
+    'Navigationsplan: zuerst die Kalkulation in Kraftstoff berechnen.',
+    'Plan de navegación: calcule primero el presupuesto en Combustible.'
+  ],
+  navOffMission: ['Plan de navigation : pas de plan sur une carte de mission.', 'Navigation log: no log on a mission map.',
+    'Navigationsplan: kein Plan auf einer Missionskarte.', 'Plan de navegación: sin plan en un mapa de misión.'
+  ],
   navTo: ['Vers', 'To', 'Nach', 'Hacia'],
   navCapMag: ['Cap mag.', 'Mag. hdg', 'MH', 'Rumbo mag.'],
   navCapTrue: ['Cap vrai', 'True hdg', 'RH', 'Rumbo verd.'],
@@ -570,8 +578,13 @@ export const TX = {
   dataProfile: ['Profil vertical', 'Vertical profile', 'Vertikalprofil', 'Perfil vertical'],
   // SOG-0694 : le plafond de l'aéronef sur le profil vertical (tracé à sa hauteur s'il tombe dans l'échelle, sinon dit au bord haut avec « ↑ ») ; français seul (dette de traduction SOG-0680)
   profCeil: ['Plafond : {n}'],
-  segLabel: ['Profil ou météo', 'Profile or weather', 'Profil oder Wetter', 'Perfil o meteo'],
+  segLabel: ['Profil, météo ou plan de navigation', 'Profile, weather or navigation log', 'Profil, Wetter oder Navigationsplan',
+    'Perfil, meteo o plan de navegación'
+  ],
   legend: ['Légende', 'Legend', 'Legende', 'Leyenda'],
+  lgOffNav: ['Légende : celle du plan est sous son tableau.', 'Legend: the log’s is under its table.',
+    'Legende: die des Plans steht unter seiner Tabelle.', 'Leyenda: la del plan está bajo su tabla.'
+  ],
   lgPlan: ['Trajectoire prévue (niveau de croisière)', 'Planned flight path (cruise level)', 'Geplante Flugbahn (Reiseflughöhe)',
     'Trayectoria prevista (nivel de crucero)'
   ],
@@ -909,6 +922,12 @@ export const TX = {
   },
   lgMRoute: ['Route de la mission', 'Mission route', 'Missionsroute', 'Ruta de la misión'],
   wxTitle: ['Météo de la route', 'Route weather', 'Streckenwetter', 'Meteo de la ruta'],
+  wxOffMission: ['Météo de la route : pas de coupe sur une carte de mission.', 'Route weather: no cross-section on a mission map.',
+    'Streckenwetter: kein Schnitt auf einer Missionskarte.', 'Meteo de la ruta: sin corte en un mapa de misión.'
+  ],
+  wxOffShort: ['Météo de la route : la route a moins de deux points.', 'Route weather: the route has fewer than two points.',
+    'Streckenwetter: die Route hat weniger als zwei Punkte.', 'Meteo de la ruta: la ruta tiene menos de dos puntos.'
+  ],
   // SOG-0715 : le run de plus de 12 h dit son jour, son heure UTC et son âge en mots (modules/maps/wx_run.js) ; {h} porte déjà « h » (« 12 h »)
   wxRunOld: ['{m}, run du {d} à {h} UTC (il y a {a})', '{m}, run of {d} at {h} UTC ({a} ago)', '{m}, Lauf vom {d} um {h} UTC (vor {a})',
     '{m}, pasada del {d} a las {h} UTC (hace {a})'

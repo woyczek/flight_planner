@@ -309,6 +309,12 @@ def d33(c):
     c.eq(c.count('.mp-chip'), 4, 'four chips (Profile, Weather, the navigation plan of SOG-0928, « i »)', what='chips')
     c.eq(c.js("document.querySelector('.mp-chip[data-view=nav]').disabled"), True, 'the plan\'s chip is disabled on a mission map (no plan)', what='plan chip')
     c.eq(c.js("document.querySelector('.mp-chip[data-view=weather]').disabled"), True, 'the Weather chip is disabled on a mission map', what='Weather chip')
+    why = {'fr': ['Plan de navigation\u202f: pas de plan sur une carte de mission.', 'Météo de la route\u202f: pas de coupe sur une carte de mission.'],
+           'en': ['Navigation log: no log on a mission map.', 'Route weather: no cross-section on a mission map.'],
+           'de': ['Navigationsplan: kein Plan auf einer Missionskarte.', 'Streckenwetter: kein Schnitt auf einer Missionskarte.'],
+           'es': ['Plan de navegación: sin plan en un mapa de misión.', 'Meteo de la ruta: sin corte en un mapa de misión.']}[c.lang]
+    c.eq([c.attr('.mp-chip[data-view=nav]', 'title'), c.attr('.mp-chip[data-view=weather]', 'title')], why,
+         'a greyed chip says why (the ergonomist, 14 Dec 2026; red before: its name only)', what='why greyed')
     hook_map(c)
     b = c.js("() => { const x = window.__mpMap.getBounds(); return [x.getWest(), x.getSouth(), x.getEast(), x.getNorth()] }")
     want = [0.0, 43.8, 5.6, 47.3]
@@ -15526,6 +15532,13 @@ _D414_READ = """() => { const body = document.querySelector('[data-module="maps"
     labels: el.querySelectorAll('[data-lines-label]').length, side: el.scrollWidth > el.clientWidth + 1, w: el.clientWidth } }"""
 
 
+# the foot of the sheet (its notes, the same element under every view) against the body that scrolls, and the « i » chip
+_D414_FOOT = """() => { const q = x => document.querySelector('[data-module="maps"] ' + x), n = q('.mp-notes'), b = q('.mp-dbody'), i = q('.mp-chip[data-legend]');
+  const on = !!n && n.offsetParent !== null && n.textContent.trim() !== '';
+  return { notes: on, line: on ? parseFloat(getComputedStyle(n).borderTopWidth) || 0 : 0,
+    gap: on ? Math.round(n.getBoundingClientRect().top - b.getBoundingClientRect().bottom) : null, legend: [i.disabled, i.title, i.getAttribute('aria-label')] } }"""
+
+
 @case('D414', 'The navigation plan, a view of the Map\'s sheet by its own chip (the fourth, beside the profile and the weather): first what is held — the magnetic heading, the IAS, the '
       'time of the leg —, then the true and magnetic route, the true and ground speeds and the running total (a muted line under it at 390, '
       'columns on the right at 1280); the TOC and the TOD are lines of the plan; a missing IAS says the speed that made the time', 'D',
@@ -15571,6 +15584,13 @@ def d414(c):
     r = c.js(_D414_READ)
     c.ok(r['shown'] and r['scrolls'] and r['whole'] >= d['whole'], f'{d} → {r}', 'expanded: more of the plan, the body scrolls (the weather cut\'s rule)')
     c.eq(r['factAfter'], True, 'the fact line is under the table, the reserves are not (the values first)', what='fact under the table')
+    # the sheet's common mechanism (the ergonomist, 14 Dec 2026, a and c): a visible line between the body that scrolls and the foot of the
+    # sheet; the « i » chip, greyed in the Plan view (the plan carries its legend under its table), says why
+    ft = c.js(_D414_FOOT)
+    c.ok(ft['notes'] and ft['line'] >= 1 and ft['gap'] is not None and ft['gap'] >= 0, f'{ft}',
+         'expanded, a visible line (1 px at least) sets the foot of the sheet apart from the body that scrolls (red before: none)', what='foot line')
+    c.eq(ft['legend'], [True, 'Légende\u202f: celle du plan est sous son tableau.', 'Légende\u202f: celle du plan est sous son tableau.'],
+         'the « i » chip greyed in the Plan view says why, to the eye and to a screen reader (red before: « Légende » only)', what='i chip')
     c.eq(r['title'], 'Plan de navigation', 'its title', what='title')
     c.eq(r['head'], [['fact', 'Cap corrigé du vent prévu à l’heure de passage. Vi calculée de la vitesse vraie du plan de vol.']],
          'one fact line instead of a sub-title (the wind is known, so is the declination)', what='typed lines')
@@ -15603,6 +15623,7 @@ def d414(c):
     c.until("() => !window.__mp.S.dpanel && !document.querySelector('[data-module=\"maps\"] .mp-prof').hidden", timeout=4000, what='the profile back')
     c.wait(500)
     c.shot(f'D414_profile_expanded_{c.width}.png')
+    c.eq(c.js(_D414_FOOT)['legend'], [False, 'Légende', 'Légende'], 'in the Profile view the « i » chip is active, its name only', what='i chip, profile')
     # the other faces of the same plan (the module's own drawing, the same function as the sheet): wind unknown, declination unknown
     o = c.js("""async () => { const V = await import('/modules/maps/nav_view.js'), M = await import('/modules/maps/state.js'), T = await import('/modules/maps/texts.js');
       const nav = window.__mp.S.route.flight.quote.nav, t = (row, v) => M.tt(row, v), box = document.createElement('div');
@@ -15615,6 +15636,37 @@ def d414(c):
          'wind unknown: the reserve and the IAS fact; declination unknown: said, never estimated', what='unknowns')
     c.eq([o['th'], o['cap'], o['empty']], ['Cap vrai', _d414_want({'rows': [dict(nav['rows'][0], headingMagDeg=nav['rows'][0]['headingTrueDeg'])]}, False)[0][1], ''], 'without the declination the heading is the true one, and says so; no plan, '
          'nothing drawn', what='true heading')
+    c.check_errors()
+
+
+_D416_CHIPS = """() => [...document.querySelectorAll('[data-module="maps"] .mp-chip[data-view]')].map(b => [b.dataset.view, b.disabled, b.title, b.getAttribute('aria-label')])"""
+
+
+@case('D416', 'A greyed chip of the sheet says why, to the eye (its title) and to a screen reader (its name): the navigation plan of a flight '
+      'without a quote; the route weather of a route of fewer than two points; an active chip keeps its name', 'D', tags=('maps',),
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0928 (the ergonomist, 14 Dec 2026, point b): « une puce désactivée doit dire pourquoi » — one correction in the sheet\'s common '
+      'mechanism (canView of sheet_view.js) for every view chip; the mission map\'s two greyed chips in D33, the « i » of the Plan view in '
+      'D414; invented flights')
+def d416(c):
+    # A. a flight without a quote: the plan's chip is greyed and says what to do; the weather's is active, its name only
+    c.open('maps', docs=fdocs(flight()), flight=False)
+    c.ready('maps', sheet=True)
+    ch = {x[0]: x[1:] for x in c.js(_D416_CHIPS)}
+    want = 'Plan de navigation\u202f: calculez d’abord le devis dans Carburant.'
+    c.eq(ch['nav'], [True, want, want], 'the plan\'s chip greyed says why: no quote yet, compute it in Fuel (red before: its name only)', what='plan chip')
+    c.eq(ch['weather'][0], False, 'the weather chip is active on a route of four points', what='weather chip')
+    c.eq(ch['weather'][1], ch['weather'][2], 'an active chip: its title is its name', what='weather name')
+    # B. a route of one point: the weather's chip greyed says why
+    f = flight()
+    f['route'] = dict(f['route'], text='LFRS', arr='', points=f['route']['points'][:1])
+    c.open('maps', docs=fdocs(f), flight=False)
+    c.ready('maps')
+    c.until("() => !!document.querySelector('[data-module=\"maps\"] .mp-chip[data-view=weather]')", timeout=8000, what='the chips')
+    ch = {x[0]: x[1:] for x in c.js(_D416_CHIPS)}
+    want = 'Météo de la route\u202f: la route a moins de deux points.'
+    c.eq(ch['weather'], [True, want, want], 'the weather chip greyed says why: the route has fewer than two points (red before: its name only)',
+         what='weather chip')
     c.check_errors()
 
 

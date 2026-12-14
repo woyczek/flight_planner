@@ -1102,6 +1102,11 @@ to its size. A new content replaces the open one; opening the airspaces list rel
 - A chip with nothing to show is `disabled` + `aria-disabled` and muted, **never hidden nor removed**: Profile without a
   profile (fewer than two route points), Weather when the cut cannot be drawn (a mission map, no route), the plan without `quote.nav`, "i" while the
   drawing has no legend (the plan has its own, under its table). They are written only when their state changes.
+- **A greyed chip says why** (the ergonomist, 14 Dec 2026), in its title and its name for a screen reader, by one rule for every view
+  chip (`offWhy` beside `canView`, sheet_view.js): the plan without a quote « Plan de navigation : calculez d’abord le devis dans
+  Carburant. » (`navOff`), on a mission map `navOffMission`; the weather on a mission map `wxOffMission`, on a route of fewer than two
+  points `wxOffShort`; "i" in the Plan view `lgOffNav` (its legend is under its table). Active, a chip keeps its name. A title is not
+  read on a touch screen: the phone gets the reason from the screen-reader name only.
 - Profile, Weather and the plan choose the view (the default view is the profile); the choice is kept for the life of the page (also across a content opened and
   closed in between), not on the device, and not replayed on a sheet that comes back collapsed. The cut and the plan have no ✕: the
   Profile chip or Escape brings the profile back.
@@ -1137,7 +1142,8 @@ profile and the cut. One `ResizeObserver` (the root, the map box, the sheet's bo
   (§ 7.1).
 - **The notes** (two lines of `--sog-size-xs` at most, scrolling beyond), in this order: the progress line of a started
   flight (§ 13.2); what is missing (the base's state § 4, a mission's notes, a cycle different from aerodb's); what is
-  only information (plain background, terrain unavailable). A note that must be seen at once is also a notification.
+  only information (plain background, terrain unavailable). A note that must be seen at once is also a notification. Expanded, a
+  visible line (`--sog-border`) sets the notes apart from the body that scrolls, under every view (the ergonomist, 14 Dec 2026).
 - Other contents scroll in the body (`overscroll-behavior: contain`).
 - The sheet is absent when there is neither profile nor content.
 

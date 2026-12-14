@@ -84,6 +84,20 @@ const SHEET_POS = ['collapsed', 'default', 'expanded'];
 const isView = k => k === 'weather' || k === 'nav';
 /** La vue k a-t-elle de quoi se montrer (sa puce est active ; désactivée sinon, jamais retirée) ? */
 const canView = k => k === 'weather' ? canWeather() : k === 'nav' ? canNav() : !!S.prof;
+/** Pourquoi la puce de la vue k est grisée : la ligne de texte qui le dit, null sans raison à dire (l'ergonome, 14 déc. 2026 : « une puce
+ *  désactivée doit dire pourquoi » ; une seule règle pour toutes les puces de vue, lue par dataHead). */
+const offWhy = k => k === 'weather' ? onMission() ? TX.wxOffMission : S.route.points.length < 2 ? TX.wxOffShort : null :
+  k === 'nav' ? onMission() ? TX.navOffMission : TX.navOff : null;
+/** Le nom d'une puce, pour l'œil (title) et pour un lecteur d'écran (aria-label) ; écrit seulement s'il change. */
+function chipName(b, n) {
+  if (b.title !== n) b.title = n;
+  if (b.getAttribute('aria-label') !== n) b.setAttribute('aria-label', n);
+}
+/** Le nom d'une puce de vue active. */
+const VIEW_NAME = {
+  profile: TX.dataProfile,
+  nav: TX.navTitle
+};
 /** Montre la vue k (force : le geste du pilote, la lecture de la météo est refaite). */
 const showView = (k, force = false) => k === 'nav' ? showNav() : showWeather(force);
 /** Le dessin montré : 'weather', 'nav', 'profile' ou null (un contenu). */
@@ -344,6 +358,8 @@ export function legendSync() {
     on = !!S.legend && can,
     html = on ? `<ul>${rows.map(([k, t]) => `<li>${k}<span>${t}</span></li>`).join('')}</ul>` : '';
   setOff(S.legendBtn, !can);
+  // grisée dans la vue Plan : le plan porte sa légende sous son tableau, et la puce le dit (l'ergonome, 14 déc. 2026)
+  chipName(S.legendBtn, tt(!can && view === 'nav' ? TX.lgOffNav : TX.legend));
   setPressed(S.legendBtn, on);
   show(S.legendEl, on);
   setHtml(S.legendEl, html);
@@ -436,12 +452,12 @@ export function dataHead() {
     show(b, !lvView || b.dataset.view ===
       'profile'); // la fiche garde la puce du profil seule : le titre prend la place des autres, qui reviennent à la fermeture
     setPressed(b, rest ? false : lvView ? b.dataset.view === 'profile' : b.dataset.view === (isView(S.dpanel) ? S.dpanel : 'profile'));
-    setOff(b, !canView(b.dataset.view)); // jamais retirée : désactivée sans objet
-    if (b.dataset.view === 'weather') {
-      const n = wxName(); // le nom du bouton suit la prévision lue (« · AROME 12 h »)
-      if (b.title !== n) b.title = n;
-      if (b.getAttribute('aria-label') !== n) b.setAttribute('aria-label', n);
-    }
+    // jamais retirée : désactivée sans objet, et elle dit pourquoi (offWhy) ; active, son nom — celui de la météo suit la prévision lue
+    // (« · AROME 12 h »)
+    const off = !canView(b.dataset.view),
+      why = off ? offWhy(b.dataset.view) : null;
+    setOff(b, off);
+    chipName(b, why ? tt(why) : b.dataset.view === 'weather' ? wxName() : tt(VIEW_NAME[b.dataset.view] || TX.dataProfile));
   }
   if (S.legendBtn) show(S.legendBtn, !lvView);
   legendSync();

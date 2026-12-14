@@ -266,7 +266,8 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
    à sa place, puis les notes ; le contenu défile dedans */
 [data-module="maps"] .mp-gapnote{margin:10px 6px;font-size:13px;line-height:1.35;color:var(--sog-muted)}[data-module="maps"] .mp-gapnote[hidden]{display:none}
 [data-module="maps"] .mp-dprof{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:0 4px}
-[data-module="maps"] .mp-notes{flex:none;max-height:5.5em;overflow:auto;padding:0 8px 6px;font-size:var(--sog-size-xs);font-variant-numeric:tabular-nums}
+/* l'ergonome, 14 déc. 2026 : feuille agrandie, une ligne visible sépare le pied (ses notes, le même sous chaque vue) du corps qui défile */
+[data-module="maps"] .mp-notes{flex:none;max-height:5.5em;overflow:auto;padding:4px 8px 6px;border-top:1px solid var(--sog-border);font-size:var(--sog-size-xs);font-variant-numeric:tabular-nums}
 [data-module="maps"] .mp-notes p{margin:0 0 2px}
 [data-module="maps"] .mp-notes:empty{display:none}
 /* SOG-0928 : le plan de navigation sous le profil (nav_view.js), dans la feuille agrandie seulement (comme la ligne de texte) : il prend la
