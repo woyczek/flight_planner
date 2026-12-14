@@ -103,7 +103,7 @@ export function overlaysOf(read, kind, rec) {
       id: `${page.sha256}:${page.page}`,
       sha256: page.sha256,
       page: page.page,
-      name: page.titleFrom === 'page' && t && t !== `AD-2.${page.aerodrome}` ? t : '',
+      name: page.titleFrom === 'page' && t && t !== `AD-2.${page.aerodrome}` && t !== `AD-3.${page.aerodrome}` ? t : '', // jamais un nom de fichier (VAC, VACH)
       origin: ORIGINS.includes(g.origin) ? g.origin : '',
       cycle: typeof page.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(page.cycle) ? page.cycle : null,
       outdated: page.outdated === true,

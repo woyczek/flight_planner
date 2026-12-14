@@ -122,6 +122,8 @@ export function tracesSanitize(r) {
   if (r && typeof r === 'object' && r.state === 'ok' && Array.isArray(r.traces)) {
     for (const t of r.traces.slice(0, 64)) {
       if (!['circuit', 'report_route', 'helicopter_route'].includes(t?.kind) || !Array.isArray(t.segments)) continue;
+      if (t.chart === 'VACH')
+        continue; // SOG-0843 (l'ergonome, 14 déc.) : aucun tracé n'est tiré d'une carte d'hélistation (AeroDB n'en lit pas ; la Carte non plus)
       let n = 0;
       const segments = [];
       for (const sg of t.segments.slice(0, 32)) {

@@ -1081,6 +1081,11 @@ export const TX = {
   adChPaired: ['Les cartes se superposent seulement sur le poste du lanceur.'],
   // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » disparaît ; UNE ligne de cause par genre, la première qui tient ; une feuille calée se nomme par son titre, sinon « feuille n »
   flSheet: ['feuille {n}', 'sheet {n}', 'Blatt {n}', 'hoja {n}'],
+  flCauseVach: ['VACH non superposable : son calage automatique a échoué.',
+    'VACH chart cannot be overlaid: its automatic georeferencing failed.',
+    'VACH-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen.',
+    'VACH no superponible: su georreferenciación automática ha fallado.'
+  ],
   flCauseVac: ['VAC non superposable : son calage automatique a échoué.',
     'VAC chart cannot be overlaid: its automatic georeferencing failed.',
     'VAC-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen.',
@@ -1142,6 +1147,10 @@ export const TX = {
   flFoldAltn: ['Dégagement', 'Alternate', 'Ausweichflugplatz', 'Alternativo'],
   flChartKind: {
     VAC: ['Approche à vue (VAC)', 'Visual approach (VAC)', 'Sichtanflug (VAC)', 'Aproximación visual (VAC)'],
+    // SOG-0843 (14 déc.) : la carte d'hélistation de l'atlas VFR, quand la page ne donne pas de titre publié
+    VACH: ['Approche à vue hélicoptères (VACH)', 'Helicopter visual approach (VACH)', 'Sichtanflug Hubschrauber (VACH)',
+      'Aproximación visual helicópteros (VACH)'
+    ],
     ADC: ['Carte d’aérodrome (ADC)', 'Aerodrome chart (ADC)', 'Flugplatzkarte (ADC)', 'Plano de aeródromo (ADC)'],
     GMC: ['Mouvements au sol (GMC)', 'Ground movement (GMC)', 'Rollverkehr (GMC)', 'Movimiento en tierra (GMC)'],
     APDC: ['Stationnement (APDC)', 'Parking (APDC)', 'Abstellflächen (APDC)', 'Estacionamiento (APDC)']

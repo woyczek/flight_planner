@@ -16665,3 +16665,81 @@ def d432(c):
     w, _ = _d432_lay(c, None)
     c.ok(w is not None and w < 1, w, 'without `blank`, no white in the laid drawing', what='none')
     c.check_errors()
+
+
+# SOG-0843 (the ergonomist, 14 Dec): the heliport charts of the VFR atlas (VACH, AeroDB 643816c95). An invented base: LFRS has its VAC and its VACH, each with one
+# calibrated page; the VACH has a second page without graticule (named by its file, not calibrated). LF418, an invented heliport (five signs) as the alternate, has only
+# its VACH, named by its file and not calibrated.
+_D434_URLS = {**_D380_URLS,
+              'LFRS|VACH': 'https://charts.example.test/eAIP_01_JAN_2027/Atlas-VAC/PDF_AIPparSSection/VACH/AD/AD-3.LFRS.pdf',
+              'LF418|VACH': 'https://charts.example.test/eAIP_01_JAN_2027/Atlas-VAC/PDF_AIPparSSection/VACH/AD/AD-3.LF418.pdf'}
+
+
+def _d434_pages():
+    geo = {'origin': 'automatic', 'method': 'invented', 'datum': 'WGS84', 'frame': 'bl', 'box': [100, 100, 500, 300], 'corners': _D384_CORNERS}
+    page = lambda sha, n, ad, genre, title, frm, g: {'sha256': sha * 64, 'page': n, 'aerodrome': ad, 'genres': [genre], 'title': title, 'titleFrom': frm,
+                                                       'state': 'current', 'georef': g, 'bytes': 4096, 'cycle': None, 'outdated': False}
+    return {
+        'LFRS': {'state': 'ok', 'built': '2026-12-14T10:00:00Z', 'procedures': {}, 'pages': [
+            page('a', 1, 'LFRS', 'VAC', 'NANTES ATLANTIQUE — VAC inventée', 'page', geo),
+            page('e', 1, 'LFRS', 'VACH', 'NANTES ATLANTIQUE — hélistation, carte inventée', 'page', geo),
+            page('e', 2, 'LFRS', 'VACH', 'AD-3.LFRS', 'file', None)]},
+        'LF418': {'state': 'ok', 'built': '2026-12-14T10:00:00Z', 'procedures': {}, 'pages': [
+            page('f', 1, 'LF418', 'VACH', 'AD-3.LF418', 'file', None)]},
+    }
+
+
+_D434_SET = """([urls, recs, pages]) => { const S = window.__mp.S, A = S.ctx.aerodb;
+  A.chartUrl = async (p, o) => { const u = urls[`${p.icao}|${p.kind}`] || null; return u && o?.detail === true ? { url: u, cycle: null, outdated: false } : u };
+  A.chartPages = async icao => pages[icao] || { state: 'paired' };
+  A.chartOnly = async () => [];
+  A.chartOriginal = async () => ({ ok: false, error: 'busy' });
+  S.procs = recs; S.flCharts = null; S.flChartsOpen = null; S.laid = null;
+  return true }"""
+_D434_ROWS = r"""k => [...document.querySelectorAll(`.mp-follow details[data-fold=${k}] li`)].map(li => [li.dataset.chartKind, li.querySelector('.mp-fl-t').textContent,
+  li.querySelector('a').getAttribute('href').split('/').pop(), li.querySelector('[data-lay]')?.getAttribute('aria-label') || null])"""
+
+
+@case('D434', 'The heliport charts (VACH) in « Cartes du vol »: a row after the VAC, named by the published title of its page (never a file name), « Superposer » when a page '
+      'is calibrated; a heliport (five signs) as the alternate has its fold; its VACH without calibrated page says why, once; no trace is drawn from a VACH', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="SOG-0843 (the ergonomist, 14 Dec: the VACH split, points 1 to 5; « le nom affiché est le titre publié de la carte, jamais un nom de fichier »); AeroDB 643816c95: "
+           'the VACH copied, listed and calibrated the VAC way, without the circuits; the second page follows the rule of the pages without graticule')
+def d434(c):
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['altn'] = 'LF418'
+    f['route']['procedures'] = {'dep': {'rwy': '21', 'sid': 'LFRS.SID.LUGEN1A.21'}, 'arr': {'rwy': '31R', 'star': 'LFML.STAR.NEPIX2M.31R', 'app': 'LFML.APP.ILS31R.31R'}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden", timeout=15000, what='the follow-up of a started flight')
+    c.js(_D434_SET, [_D434_URLS, _D380_RECS, _d434_pages()])
+    if c.width >= 1000:   # the column is open: folded and opened again, it is drawn again with the base of the case
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep] li')", timeout=8000, what='the departure charts')
+    c.eq(c.js(_D434_ROWS, 'dep')[:2], [['VAC', 'Approche à vue (VAC)', 'vac.pdf', 'Superposer'],
+                                       ['VACH', 'NANTES ATLANTIQUE — hélistation, carte inventée', 'AD-3.LFRS.pdf', 'Superposer']],
+         'the departure: the VACH right after the VAC, named by the published title of its page, its link from AeroDB, « Superposer » for its calibrated page '
+         '(the page without graticule offers nothing; red before: no VACH row)', what='departure')
+    c.eq(c.js("() => [...document.querySelectorAll('.mp-follow details[data-fold=dep] [data-cause]')].map(e => e.dataset.cause)"), [],
+         'a VACH with a calibrated page: no cause line', what='departure causes')
+    c.until("() => !!document.querySelector('.mp-follow [data-fold-tap=altn]')", timeout=8000, what='the fold of the heliport (red before: no fold, the code has five signs)')
+    c.tap('.mp-follow [data-fold-tap="altn"]')
+    c.until("() => document.querySelector('.mp-follow details[data-fold=altn]').open", timeout=3000, what='the alternate opened')
+    c.eq([c.js("() => document.querySelector('.mp-follow details[data-fold=altn] summary').textContent.replace(/\\s+/g, ' ').trim()"), c.js(_D434_ROWS, 'altn')],
+         ['Dégagement LF418 · 1', [['VACH', 'Approche à vue hélicoptères (VACH)', 'AD-3.LF418.pdf', None]]],
+         'the heliport LF418 as the alternate: its fold, its VACH named by the words of its kind (the page names only its file « AD-3.LF418 »: never shown), no « Superposer »', what='alternate')
+    c.eq(c.js("() => [...document.querySelectorAll('.mp-follow details[data-fold=altn] [data-cause]')].map(e => [e.dataset.cause, e.textContent])"),
+         [['vach', 'VACH non superposable\u202f: son calage automatique a échoué.']],
+         'its VACH read on this workstation and no page calibrated: the cause, one line', what='alternate cause')
+    c.js("() => { document.querySelector('.mp-follow [data-follow-charts]').scrollIntoView({ block: 'start' }); return true }")   # the folds on screen for the shot (at 390 they are below the fold)
+    c.shot(f'D434_standard_{c.width}_fr_vach.png')
+    r = c.js("""async () => { const C = await import('/modules/maps/circuits.js'),
+      t = chart => ({ id: 'T', kind: 'helicopter_route', chart, aircraft: 'rotary', runways: [], hand: null, altitudeFt: null, heightFt: null, page: 1, segments: [[[2, 48], [2.1, 48]]], arrows: [] });
+      return ['VACH', 'VAC'].map(k => C.tracesSanitize({ state: 'ok', traces: [t(k)] }).items.length) }""")
+    c.eq(r, [0, 1], 'a trace whose chart is a VACH is never drawn (AeroDB reads none; the Map holds on its own); the same trace from a VAC is kept', what='traces')
+    c.check_errors()

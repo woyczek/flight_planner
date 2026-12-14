@@ -55,14 +55,18 @@ import {
 import {
   dayText
 } from './lv.js'; // la date d'un cycle dans la langue de l'écran (« 26/11/2026 »), celle des textes d'espaces
+import {
+  isCode
+} from '../../frame/lib/adnames.js'; // le code d'un terrain, celui du champ commun : quatre signes, ou cinq pour une hélistation (LF418)
 
 const SAFE = /^https:\/\/[^\s"'<>]+$/;
-/** Les sortes de chaque pli, dans l'ordre décidé (la maquette, la VAC en tête de chacun). */
+/** Les sortes de chaque pli, dans l'ordre décidé (la maquette, la VAC en tête de chacun). SOG-0843 (l'ergonome, 14 déc.) : la carte d'hélistation de
+ *  l'atlas VFR (VACH, AeroDB 643816c95) suit la VAC — une hélistation n'a qu'elle, un terrain peut avoir les deux. */
 export const ORDER = {
-  dep: ['VAC', 'ADC', 'GMC', 'APDC', 'SID'],
-  arr: ['VAC', 'STAR', 'APP', 'ADC', 'APDC'],
-  altn: ['VAC', 'ADC', 'APDC'],
-  ad: ['VAC', 'ADC', 'GMC', 'APDC'] // SOG-0850 : la fiche d'un terrain
+  dep: ['VAC', 'VACH', 'ADC', 'GMC', 'APDC', 'SID'],
+  arr: ['VAC', 'VACH', 'STAR', 'APP', 'ADC', 'APDC'],
+  altn: ['VAC', 'VACH', 'ADC', 'APDC'],
+  ad: ['VAC', 'VACH', 'ADC', 'GMC', 'APDC'] // SOG-0850 : la fiche d'un terrain
 };
 /** Les lignes d'une carte selon ses feuilles calées (SOG-0843, 14 déc., l'ergonome) : aucune ou une feuille, la ligne seule (avec son geste s'il y a une feuille) ; n feuilles, UNE LIGNE PAR FEUILLE, chacune
  *  avec son geste « Superposer » / « Retirer » à côté de son lien. Une feuille se nomme par son TITRE lu dans l'index, sinon par les mots de la carte et « feuille n » ; jamais un numéro de page. */
@@ -82,7 +86,7 @@ function sheetRows(row, lays) {
 /** Au-delà de ce nombre de cartes, une liste est rangée par piste (la maquette ebdc7a472 : sept éléments au plus par groupe). */
 const MAX_PLAIN = 7;
 const up = v => String(v || '').trim().toUpperCase();
-const icaoOk = k => /^[A-Z0-9]{4}$/.test(k);
+const icaoOk = k => isCode(k); // une hélistation (cinq signes) a ses plis comme un terrain
 const urlOf = v => typeof v === 'string' && SAFE.test(v) ? v : null;
 /** La réponse d'AeroDB lue dans ses bornes : { url, cycle, outdated } ou null. Une chaîne (une base d'avant { detail }) : l'adresse, sans cycle ; un cycle
  *  hors de la forme AAAA-MM-JJ est absent ; « périmé » seulement pour true strict. */
@@ -154,6 +158,17 @@ export function indexTitle(read, kind, rec) {
     titles = [...new Set(linked.filter(p => p && p.state === 'current' && typeof p.title === 'string' && p.title.trim() && p.title
       .trim() !==
       `AD-2.${p.aerodrome}`).map(p => p.title.trim()))];
+  return titles.length === 1 ? titles[0] : null;
+}
+
+/** Le nom d'une VACH (l'ergonome, 14 déc.) : le TITRE PUBLIÉ lu sur la page (titleFrom 'page'), seul titre des pages courantes de ce genre ;
+ *  jamais un nom de fichier (« AD-3.<code> », titleFrom 'file') ; null sinon : la ligne garde les mots de la sorte. */
+export function vachTitle(read, icao) {
+  if (read?.state !== 'ok' || !Array.isArray(read.pages)) return null;
+  const titles = [...new Set(read.pages.filter(p => p && p.state === 'current' && Array.isArray(p.genres) && p.genres.includes('VACH') && p
+    .titleFrom === 'page' && typeof p.title === 'string' && p.title.trim() && !/^AD-[23]\./.test(p.title.trim())).map(p => p.title
+    .replace(
+      /[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)))];
   return titles.length === 1 ? titles[0] : null;
 }
 
@@ -304,6 +319,11 @@ export async function foldData(A, side, icao, p, local) {
         icao,
         kind: 'VAC'
       }) || ad.vac || null,
+      // la carte d'hélistation : son adresse vient d'AeroDB (chartUrl, genre VACH) ; sans elle, pas de ligne (une ligne promet une carte à ouvrir)
+      VACH: await ask(A, {
+        icao,
+        kind: 'VACH'
+      }),
       ADC: ad.adc || null,
       GMC: await ask(A, {
         icao,
@@ -340,7 +360,9 @@ export async function foldData(A, side, icao, p, local) {
       url,
       // SOG-0850 (l'ergonome, 09/12) : une carte dont le GENRE est connu (VAC, ADC, GMC, APDC) garde les mots de la suite ; le titre de l'index ne
       // sert que pour ce qui distingue une procédure
-      title: (TX.flChartKind[kind] ? '' : indexTitle(pages, kind, rec)) || wordsOf(kind, rec, kind === 'APP' ? p.appChart : null),
+      title: (kind === 'VACH' ? vachTitle(pages, icao) : TX.flChartKind[kind] ? '' : indexTitle(pages, kind, rec)) || wordsOf(kind,
+        rec, kind ===
+        'APP' ? p.appChart : null),
       cycle: got.cycle,
       outdated: got.outdated
     }, canLay() ? overlaysOf(pages, kind, rec) : []));
@@ -372,9 +394,11 @@ export async function foldData(A, side, icao, p, local) {
     // SOG-0843 (14 déc.) : de quoi dire la CAUSE quand rien ne se superpose — les feuilles VAC et IAC lues sur ce poste, l'atlas absent, la lecture des PDF du lanceur (true / false / null : pas dit)
     read: pages?.state === 'ok' ? {
       VAC: pages.pages.filter(x => x?.state === 'current' && Array.isArray(x.genres) && x.genres.includes('VAC')).length,
+      VACH: pages.pages.filter(x => x?.state === 'current' && Array.isArray(x.genres) && x.genres.includes('VACH')).length,
       IAC: pages.pages.filter(x => x?.state === 'current' && Array.isArray(x.genres) && x.genres.includes('IAC')).length
     } : {
       VAC: 0,
+      VACH: 0,
       IAC: 0
     },
     vacHere: vacHere(local, icao),
@@ -590,12 +614,16 @@ export function termBody(scope, d) {
     // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » ne se dit plus nulle part ; la VAC dont aucune feuille n'est superposable dit sa CAUSE, une ligne, la première qui tient : la VAC absente du terrain (dite en tête),
     // la lecture des PDF absente du lanceur (seulement quand pdf/status le dit), le calage automatique qui a échoué
     vac = pdfCause ? pdfCauseWords(d.pdfCause) : d.known && d.vacHere !== false && vacRow && d.read.VAC > 0 ? TX.flCauseVac : null,
-    // la cause dite, la ligne « pas encore calée » de la même VAC se tait : une seule raison
-    rows = vac ? d.rows.map(r => r.kind === 'VAC' ? {
+    // la VACH de même (l'ergonome, 14 déc.) : lue sur ce poste et aucune feuille calée (une page sans graticule n'est pas calée) — sa cause, une ligne
+    vachRow = d.rows.some(r => r.kind === 'VACH') && !d.rows.some(r => r.kind === 'VACH' && r.lay),
+    vach = !pdfCause && d.known && vachRow && d.read.VACH > 0 ? TX.flCauseVach : null,
+    // la cause dite, la ligne « pas encore calée » de la même carte se tait : une seule raison
+    rows = vac || vach ? d.rows.map(r => (vac && r.kind === 'VAC') || (vach && r.kind === 'VACH') ? {
       ...r,
       told: true
     } : r) : d.rows,
-    nolay = vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${esc(tt(vac))}</p>` : why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '';
+    nolay = (vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${esc(tt(vac))}</p>` : '') + (vach ?
+      `<p class="f-muted mp-fl-say" data-cause="vach">${esc(tt(vach))}</p>` : '') || (why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '');
   return `<div class="mp-fl-in">${away}${head}${unread}${rows.length ? `<ul class="mp-fl-charts">${rows.map(r => rowHtml(r, allOld !== null)).join('')}</ul>` : ''}${nolay}${subs}</div>`;
 }
 
