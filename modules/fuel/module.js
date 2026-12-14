@@ -9182,14 +9182,16 @@ function quoteSummary(q, p) {
   };
 }
 /** SOG-0928 : le plan de navigation (nav_plan.js) sur l'horaire P du devis, le chemin volé pts et le chemin vertical du profil p ; la
- *  déclinaison est lue une fois par case de 1° (magVarCache du cadre) et, quand elle arrive, le devis est réécrit. */
+ *  déclinaison est lue une fois par case de 1° (magVarCache du cadre) et, quand elle arrive, seul le vol est réécrit (shareProfile) :
+ *  Carburant n'affiche pas le plan, la Carte le lit dans le vol — jamais un dessin de plus du devis (F369 : deux à l'ouverture). */
 function navOf(P, pts, p) {
   const ok = pts.filter(x => Number.isFinite(+x?.lat) && Number.isFinite(+x?.lon)),
     mc = S.magC || (S.magC = MAG.magVarCache(S.ctx.aerodb)),
-    key = ok.map(x => `${x.lat},${x.lon}`).join(';');
+    key = ok.map(x => `${x.lat},${x.lon}`).join(';'),
+    me = S;
   if (S.magFor !== key) {
     S.magFor = key;
-    mc.loadLegs(ok).then(() => S && refresh(), () => {});
+    mc.loadLegs(ok).then(() => S === me && S.C && shareProfile(S.C), () => {});
   }
   return NAV.navRows({
     points: ok,
