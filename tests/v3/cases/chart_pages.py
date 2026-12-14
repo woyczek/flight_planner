@@ -2162,6 +2162,44 @@ def k1546(c):
         d.close()
 
 
+@case('K1697', "Q-0370: the launcher recognises the SIA eAIP package of Downloads by its FORM, never by its name — « eaip_26_nov_2026.zip » (the user's file) and any other name of the same form are packages, a zip with no menu is not, and isolated « lf*.pdf » are neither packages nor a file the suite reads (no pattern of the unread files)",
+      'K', tags=('chart-pages', 'eaip-local'), static=True,
+      rule="The user, 10 Dec 2026 (Q-0370, « lf*.pdf, eaip_26_nov_2026.zip »), and the relay, 14 Dec: does the launcher know a package called « eaip_26_nov_2026.zip » and isolated « lf*.pdf »? Invented files of the same name forms, never his Downloads: "
+           "the package is the zip that holds …/AIRAC-<date>/html/eAIP/FR-menu-fr-FR.html (`eaip_fr_package.candidates`), whatever it is called; a PDF is not looked at (it does not count against the bound of the look); a « lf*.pdf » is not one of the names of base_cycle.UNREAD (the suite does not read it, and says nothing of it).")
+def k1697(c):
+    import fnmatch
+    import zipfile
+    from pathlib import Path
+    L = _local()
+    import eaip_fr_package as E
+    import importlib
+    base_cycle = importlib.import_module('regen.base_cycle')
+    cyc = L.in_force(_today())
+    menu = f'FRANCE/AIRAC-{cyc}/html/eAIP/FR-menu-fr-FR.html'
+    d = Data()
+    dl = Path(d.root) / 'Downloads'
+    dl.mkdir()
+
+    def zip_of(name, members):
+        with zipfile.ZipFile(dl / name, 'w') as z:
+            for n, b in members.items():
+                z.writestr(n, b)
+    zip_of('eaip_26_nov_2026.zip', {menu: b'<a href="FR-AD-2.LFZK-fr-FR.html">LFZK</a>', f'FRANCE/AIRAC-{cyc}/html/eAIP/FR-AD-2.LFZK-fr-FR.html': b'x'})
+    zip_of('autre nom.zip', {menu: b'<a href="FR-AD-2.LFZK-fr-FR.html">LFZK</a>'})
+    zip_of('sans_menu.zip', {f'FRANCE/AIRAC-{cyc}/html/eAIP/FR-AD-2.LFZK-fr-FR.html': b'x'})
+    for n in ('LFRN.pdf', 'lfpo_vac.pdf', 'lf1234.PDF'):
+        (dl / n).write_bytes(b'%PDF-1.4 invented')
+    E._SEEN.clear()
+    got = E.candidates([str(dl)])
+    c.eq(sorted((x['name'], x['kind'], x['cycle'], x['base']) for x in got),
+         sorted([('autre nom.zip', 'zip', cyc, f'FRANCE/AIRAC-{cyc}/'), ('eaip_26_nov_2026.zip', 'zip', cyc, f'FRANCE/AIRAC-{cyc}/')]),
+         'both zips that hold the menu are packages, whatever they are called; the zip with no menu is not; the PDF are not looked at', what='recognised by form')
+    unread = [p for _i, pats, _r, _n in base_cycle.UNREAD for p in pats]
+    c.eq([n for n in ('LFRN.pdf', 'lfpo_vac.pdf', 'lf1234.PDF') if any(fnmatch.fnmatch(n.lower(), p.lower()) for p in unread)], [],
+         'no isolated « lf*.pdf » is one of the unread files the suite names: the launcher says nothing of them (they are neither read nor reported)', what='lf*.pdf ignored')
+    d.close()
+
+
 @case('K1549', "Chart pages, the cycle of the local charts: each place reads its most recent cycle folder not later than the cycle in force that holds a chart (the rule of the procedures); "
       "an older cycle is read and each entry says its `cycle` (closed form AAAA-MM-JJ, checked by check_entry), a cycle downloaded ahead never",
       'K', tags=('chart-pages',), static=True,
