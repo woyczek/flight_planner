@@ -15781,7 +15781,7 @@ _D417_SET = r"""([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https
     pages: o.sheets.map(([sha, page, title, from, cal, genre]) => ({ sha256: sha.repeat(64), page, aerodrome: 'LFXA', genres: [genre || 'VAC'], title, titleFrom: from, genreFrom: 'published',
       state: 'current', cycle: '2026-11-26', bytes: 1000, georef: cal ? geo : null })), procedures: {} };
   A.procedures = async () => []; A.chartOnly = async () => [];
-  A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: 'read' } });
+  A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: o.unread ? 'unread' : 'read' } });
   A.pdfReady = o.pdf === undefined ? undefined : async () => ({ state: 'ok', ready: o.pdf });
   A.chartOriginal = async (sha, page) => { window.__d417.calls.push([sha, page]); return new Promise(() => {}) };
   S.adCharts = null; S.laid = null; S.adChartsUp = null;
@@ -15800,7 +15800,8 @@ def d417(c):
     c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
            aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
                        'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
-    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    c.js(_STATE_JS)      # without it window.__mp does not exist: the case failed at its start (Essais, 14 Dec)
+    c.until("() => !!window.__mp?.S?.map", timeout=20000, what='the map')      # S is null on the first turn
     U = 'https://charts.invalid/LFXA/VAC.pdf'
     a, b = 'a' * 64, 'b' * 64
 
@@ -15819,8 +15820,10 @@ def d417(c):
     c.wait(300)
     c.shot(f'D417_two_sheets_{c.width}.png')      # the ergonomist's screen: a terrain with two sheets, two rows, « Superposer » each
     c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Superposer', 'false']], 'the key of a row is its sheet (the file and the page), the page never said', what='keys')
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [8.0, 40.0], zoom: 6 }); return true }")      # the view is far from the sheet: laying it FRAMES the map on it (the ergonomist, 14 Dec)
     c.tap(f'[data-ad-charts] [data-lay="{a}:2"]')
     c.until("() => window.__d417.calls.length === 1", timeout=8000, what='the second sheet asked')
+    c.until("() => { const v = window.__mp.S.map.getBounds(); return v.getWest() <= -1.2 && v.getEast() >= -0.2 && v.getSouth() <= 46.1 && v.getNorth() >= 46.7 }", timeout=8000, what='the map framed on the sheet laid')
     c.eq([c.js("() => window.__d417.calls"), c.js(_D417_LAYS)], [[[a, 2]], [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Retirer', 'true']]],
          'the original asked by (file, page) of the row touched; its gesture says « Retirer », the other row stays « Superposer »', what='second laid')
     c.wait(300)
@@ -15845,6 +15848,12 @@ def d417(c):
     sec = card({'kinds': ['VAC'], 'pdf': True, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
     c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué.'], 'the reading of the PDF installed: that cause is not said', what='pdf here')
     c.eq(c.js("() => /rien à superposer/.test(document.body.innerText)"), False, '« rien à superposer » is said nowhere on the screen', what='nowhere')
+    # 3b. a launcher WITHOUT the reading of the PDF reads no sheet at all: the terrain is « unread » and no sheet is read; the cause of the PDF is the ONE line (« Cartes pas encore lues. » gives way to it)
+    sec = card({'kinds': ['VAC'], 'pdf': False, 'unread': True, 'sheets': []})
+    c.eq([sec['nolay'], c.js("() => !!document.querySelector('[data-charts-unread]')")], [['La lecture des PDF n’est pas installée sur ce lanceur : voir Données › Lecture des PDF.'], False],
+         'no sheet read, terrain unread, the reading of the PDF absent: the cause of the PDF is said, « Cartes pas encore lues. » is not (red before: only « pas encore lues »)', what='pdf unread')
+    sec = card({'kinds': ['VAC'], 'pdf': True, 'unread': True, 'sheets': []})
+    c.eq([sec['nolay'], c.js("() => !!document.querySelector('[data-charts-unread]')")], [[], True], 'the reading of the PDF installed and the terrain unread: « Cartes pas encore lues. », no cause of the PDF', what='unread alone')
     # 4. two FILES (two charts of one kind, one calibrated sheet each): each has its row and its title, they are told apart
     sec = card({'kinds': ['ADC'], 'sheets': [[a[0], 1, 'Carte d’aérodrome — nord', 'page', True, 'ADC'], [b[0], 1, 'Carte d’aérodrome — sud', 'page', True, 'ADC']]})
     c.eq([[r[1], r[3]] for r in sec['direct']], [['Carte d’aérodrome — nord', 'Superposer'], ['Carte d’aérodrome — sud', 'Superposer']], 'the calibrated sheets of two files: a row and a title for each (they stay told apart)', what='two files')

@@ -496,7 +496,11 @@ export function termBody(scope, d) {
     // terrain : une ligne en tête ; sinon tout un sous-pli : son intertitre ; sinon la ligne seule
     allOld = oldCycle(all),
     head = allOld === null ? '' : `<p class="mp-fl-say mp-fl-oldall" data-charts-old>${esc(allOld ? tt(TX.flOldAll, { c: dayText(allOld) }) : tt(TX.flOldAll0))}</p>`,
-    unread = d.unread ? `<p class="f-muted mp-fl-say" data-charts-unread>${esc(tt(TX.adChUnread))}</p>` : '',
+    // SOG-0843 (l'ergonome, 14 déc.) : une seule ligne de cause, la première qui tient ; la lecture des PDF absente du lanceur passe EN PREMIER — un lanceur sans elle ne lit aucune feuille
+    // (le terrain est « pas encore lu ») : « Cartes pas encore lues. » s'efface devant elle
+    vacRow = d.rows.some(r => r.kind === 'VAC') && !d.rows.some(r => r.kind === 'VAC' && r.lay),
+    pdfCause = d.pdf === false && !d.vac0 && vacRow,
+    unread = d.unread && !pdfCause ? `<p class="f-muted mp-fl-say" data-charts-unread>${esc(tt(TX.adChUnread))}</p>` : '',
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
         // une seule ligne de cause par genre : les approches, quand aucune n'est superposable (SOG-0843, 14 déc., l'ergonome)
@@ -526,8 +530,7 @@ export function termBody(scope, d) {
     } [d.noLay] : null,
     // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » ne se dit plus nulle part ; la VAC dont aucune feuille n'est superposable dit sa CAUSE, une ligne, la première qui tient : l'atlas absent du
     // poste (la ligne de tête), la lecture des PDF absente du lanceur (seulement quand pdf/status le dit), le calage automatique qui a échoué
-    vac = d.known && !d.vac0 && d.rows.some(r => r.kind === 'VAC') && !d.rows.some(r => r.kind === 'VAC' && r.lay) && d.read.VAC > 0 ? d
-    .pdf === false ? TX.flCausePdf : TX.flCauseVac : null,
+    vac = pdfCause ? TX.flCausePdf : d.known && !d.vac0 && vacRow && d.read.VAC > 0 ? TX.flCauseVac : null,
     nolay = vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${esc(tt(vac))}</p>` : why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '';
   return `<div class="mp-fl-in">${head}${unread}${d.rows.length ? `<ul class="mp-fl-charts">${d.rows.map(r => rowHtml(r, allOld !== null)).join('')}</ul>` : ''}${nolay}${subs}</div>`;
 }

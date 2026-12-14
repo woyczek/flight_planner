@@ -108,6 +108,7 @@ export function layTap(id, rows, done) {
   if (S.laid?.id === id) return unlay(done);
   unlay();
   lay(row, done);
+  layFrame(S.laid);
 }
 
 /** Poser une carte : la pastille tout de suite, puis l'original lu, dessiné et placé. */
@@ -365,6 +366,24 @@ export function laidSeen(L = S?.laid) {
       [e, n]
     ] = laidBounds(L);
   return !(e < v.getWest() || w > v.getEast() || n < v.getSouth() || s > v.getNorth());
+}
+
+/** La carte posée est-elle ENTIÈRE dans la vue ? (la boîte de ses coins dans celle de la vue) */
+function laidInside(L) {
+  const m = S?.map;
+  if (!L || !m?.getBounds) return true;
+  const v = m.getBounds(),
+    [
+      [w, s],
+      [e, n]
+    ] = laidBounds(L);
+  return w >= v.getWest() && e <= v.getEast() && s >= v.getSouth() && n <= v.getNorth();
+}
+
+/** Poser une planche CADRE la carte sur elle (l'ergonome, 14 déc. : le pilote qui touche « Superposer » veut la voir) : déjà entière à l'écran, la vue ne bouge pas ;
+ *  sinon le même cadrage que « Voir » (layGo, 30 px). La note « Carte posée hors de l'écran. » reste pour le cas d'un déplacement à la main. */
+function layFrame(L) {
+  if (L && S?.laid === L && L.corners && !laidInside(L)) layGo();
 }
 
 /** Amener la vue sur la carte posée : un geste du pilote (la Carte ne revient plus d'elle-même sur le vol, comme après un déplacement à la main). */
