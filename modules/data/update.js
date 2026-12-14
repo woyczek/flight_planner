@@ -132,7 +132,8 @@ export async function startUpdate(zones = null) {
   const sel = selectionOf(zones || updateScope()
     .ids
   ); // `zones` : le « Mettre à jour » d'un paquet (SOG-0188), les seuls pays de ce paquet qui sont dans la couverture ; sans elles, la portée du bouton (les cochées si la sélection est partielle, sinon toute la couverture) ; la sélection cochée ne bouge pas
-  S.updating = true;
+  S.updating = zones ? 'zones' :
+    true; // vrai : « Tout mettre à jour » de la base ; 'zones' : « Mettre à jour » de quelques pays (un paquet, « Réessayer ») — busyName() nomme le bouton pressé
   renderBuild();
   S.lastOp = null;
   await wantEadPlan(true); // SOG-0772 : le plan de l'EAD est relu AVANT le départ (une lecture : aucune requête vers l'EAD)

@@ -54,6 +54,9 @@ export function busyName() {
     verb: S.run.verb,
     args: S.run.args || {}
   });
+  if (S.updating) return tt(S.updating === 'zones' ? TX.upd.update : TX
+    .updateAll
+  ); // SOG-0746 amendé : « Mettre à jour » de la base entre son départ et ses verbes (le plan du paquet, la prise : S.run n'est pas encore là) se nomme lui-même, du libellé du bouton pressé (« Tout mettre à jour » en tête de la base, « Mettre à jour » pour quelques pays) ; avant, le repli disait « une AUTRE opération » alors que c'était celle-ci
   if (S.zop) return tt(byZone(S.zop.zone, TX.cwb.update, TX.cwb.updateZone));
   if (other) return opName(other);
   if (S.pub?.phase) return tt(TX.busy.verbs.publish);

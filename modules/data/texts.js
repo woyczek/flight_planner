@@ -2226,9 +2226,8 @@ export const TX = {
     'no-launcher': ['Il faut le lanceur du poste', 'The workstation launcher is needed', 'Der Starter des Rechners wird benötigt',
       'Hace falta el lanzador del equipo'
     ],
-    busy: ['Une autre opération est en cours', 'Another operation is running', 'Ein anderer Vorgang läuft',
-      'Hay otra operación en curso'
-    ],
+    // le repli sans nom (une opération lancée ailleurs, que l'écran ne sait pas nommer) : « autre » n'y est plus (SOG-0746 amendé : ce peut être la mise à jour qu'on vient de lancer) ; le point final est celui de greyBusyHtml
+    busy: ['Une opération est en cours', 'An operation is running', 'Ein Vorgang läuft', 'Hay una operación en curso'],
     // SOG-0666 : la lecture de la NOAA vient de partir (le lanceur tient dix minutes entre deux départs) : la ligne du synoptique dit les heures, ici la raison seule
     gap: ['Une lecture de la NOAA vient de partir : attendez dix minutes', 'A NOAA read has just started: wait ten minutes',
       'Ein NOAA-Lesevorgang ist gerade gestartet: zehn Minuten warten', 'Una lectura de la NOAA acaba de iniciarse: espere diez minutos'

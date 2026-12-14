@@ -1047,7 +1047,7 @@ def l7(c):
     c.eq({k: post[k] for k in ('set', 'verb', 'args')}, {'set': 'base', 'verb': 'build', 'args': {'zones': ['fr', 'gb'], 'personal': []}},
          'the body: set / verb / the ticked zones, personal EMPTY by default', what='body')
     c.eq(post.get('author'), 'ABC', 'the frame adds the trigram itself', what='author')
-    c.eq([c.js("document.querySelector('[data-verb=build]').disabled"), c.attr('[data-build] [data-reason]', 'data-reason')], [True, 'busy'], 'while it runs: grey, « Une autre opération est en cours »', what='running reason')
+    c.eq([c.js("document.querySelector('[data-verb=build]').disabled"), c.attr('[data-build] [data-reason]', 'data-reason')], [True, 'busy'], 'while it runs: grey, « Une opération est en cours »', what='running reason')
     c.eq(c.js("[...document.querySelectorAll('[data-build] input[type=checkbox]')].every(i => i.disabled)"), True, 'the choices are frozen while it runs', what='frozen checkboxes')
     c.eq(c.js("[...document.querySelectorAll('[data-build] [data-verb]:not([data-verb=pickup]):not([data-verb=update]):not([data-verb=all]):not([data-verb^=select]), [data-publish] [data-verb]')].map(b => b.dataset.verb).sort()"), ['build', 'download', 'publish', 'purge', 'stop'], 'the four verbs (grey, a build is running) and stop only', what='verbs')
     c.eq(c.js("[...document.querySelectorAll('[data-zone-state]')].map(l => [l.dataset.zoneState, l.dataset.state])"), [['fr', 'waiting'], ['gb', 'waiting']], 'a line per zone, waiting before the first view', what='zone lines')
@@ -1166,7 +1166,7 @@ def l8(c):
     c.eq(norm(c.text('[data-build-result]')), norm(want), '« Une autre opération est en cours »', what='409 text')
     c.eq([c.js("document.querySelector('[data-verb=build]').disabled"), c.attr('[data-build] [data-reason]', 'data-reason'), norm(c.text('[data-build] [data-reason]'))],
          # SOG-0696 (the ergonomist): an operation started elsewhere that the screen cannot name keeps its own sentence WITH its full stop, and NO link (no card of that operation on the screen)
-         [True, 'busy', 'Une autre opération est en cours.'], 'the button is grey with the sentence « Une autre opération est en cours. » (with its full stop), written once, without a link', what='409 reason')
+         [True, 'busy', 'Une opération est en cours.'], 'the button is grey with the sentence « Une opération est en cours. » (with its full stop, no « autre »: it may be the update just started), written once, without a link', what='409 reason')
     c.eq(c.count('[data-build] [data-reason] [data-act=see-busy]'), 0, 'no card of that operation on the screen: no link « Voir son avancement »', what='409 no link')
     c.until("!!document.querySelector('[data-other]') && document.querySelector('[data-other]').textContent.includes('Analyse')", timeout=6000, what='the running operation is followed')
     c.until("!document.querySelector('[data-other]') && !document.querySelector('[data-verb=build]').disabled", timeout=10000, what='the button is live again when that operation ends')
@@ -2421,7 +2421,7 @@ def l17(c):
          'the body: set proc, verb build, the ticked States (prefixes, in the order shown)', what='body')
     c.eq(c.count('[data-build] [data-running]'), 0, 'the base panel shows nothing of it', what='base panel')
     c.eq([_verbs(c), _preasons(c, 'proc'), c.attr('[data-build] [data-reason]', 'data-reason')], [['download:off', 'build:off', 'purge:off'], ['busy'], 'busy'],
-         'one operation at a time across panels: the base is grey while a proc job runs, « Une autre opération est en cours »', what='base grey')
+         'one operation at a time across panels: the base is grey while a proc job runs, « Une opération est en cours »', what='base grey')
     c.eq(c.js("[...document.querySelectorAll('[data-set-panel=proc] input')].every(i => i.disabled)"), True, 'the States are frozen while it runs', what='frozen')
     c.until("document.querySelector('[data-set-panel=proc] [data-item-state=K]')?.dataset.state === 'building'", timeout=8000, what='K is building')
     c.eq(_line(c, '[data-set-panel=proc] [data-item-state=K]'), norm(f"{name('K')} : {T('buildingP', 'zoneState: {').replace('{n}', '1').replace('{m}', '3')}"), 'a line per State, with (n / m) and no noun (the launcher counts aerodromes, not sources)', what='K line')
@@ -12790,8 +12790,8 @@ def l189(c):
     _open(c, _sized(cfg))
     _all_open(c)
     # the sentence and its link, from each operation the screen can name (the state of the screen is set as the gesture sets it)
-    html = lambda setup: c.js("async (setup) => { const B = await import('/modules/data/busy.js'), St = await import('/modules/data/state.js'), S = St.S, keep = { run: S.run, chain: S.chain, zop: S.zop };"
-                              " S.run = null; S.chain = null; S.zop = null; Object.assign(S, setup); const h = B.greyBusyHtml(); Object.assign(S, keep); return h }", setup)
+    html = lambda setup: c.js("async (setup) => { const B = await import('/modules/data/busy.js'), St = await import('/modules/data/state.js'), S = St.S, keep = { run: S.run, chain: S.chain, zop: S.zop, updating: S.updating };"
+                              " S.run = null; S.chain = null; S.zop = null; S.updating = false; Object.assign(S, setup); const h = B.greyBusyHtml(); Object.assign(S, keep); return h }", setup)
     plain = lambda h: norm(re.sub(r'<[^>]+>', '', h))
     G = lambda key: _trow(key, lang, after='    greyBusy: [')
     h = html({'run': {'phase': 'running', 'set': 'proc', 'verb': 'fetch', 'args': {'zones': ['fr', 'gb']}}})
@@ -12799,6 +12799,11 @@ def l189(c):
     c.eq(plain(h), want, 'a run of the screen: the sentence NAMES the operation (the set, the verb, the countries) and the link follows', what='named run')
     c.ok('data-act="see-busy"' in h, h, 'the link is the action « see-busy »')
     c.eq(plain(html({'chain': {'phase': 'running'}})), norm(G('greyBusy').replace('{op}', _trow('updateAll', lang))) + ' ' + norm(G('seeBusy')), 'the chain « Tout mettre à jour » is named by its button', what='named chain')
+    # SOG-0746 amended: the update of the base is named too, by the button that was pressed (it holds the post before any verb: S.run is not there yet) — red before: « Une autre opération est en cours. », no link
+    h1 = html({'updating': True})
+    c.eq(plain(h1), norm(G('greyBusy').replace('{op}', _trow('updateAll', lang))) + ' ' + norm(G('seeBusy')), 'the update of the base before its verbs: the sentence names « Tout mettre à jour » (the button pressed) and the link follows', what='named update')
+    c.ok('data-act="see-busy"' in h1, h1, 'the link is there for the update too')
+    c.eq(plain(html({'updating': 'zones'})), norm(G('greyBusy').replace('{op}', _trow('update', lang, after='  upd: {'))) + ' ' + norm(G('seeBusy')), 'the update of a few countries (a pack, « Réessayer ») is named « Mettre à jour »', what='named update of zones')
     h0 = html({})
     c.eq(plain(h0), norm(_trow('busy', lang, after='  greyReason: {')) + '.', 'an operation the screen cannot name, with no card of it on the screen: the sentence of the grey reason with its full stop, no link', what='unnamed')
     c.ok('data-act="see-busy"' not in h0, h0, 'no link without the card of that operation')
@@ -19038,6 +19043,10 @@ def l1305(c):
     c.eq(prog(), norm(W['progress']), 'the SAME line carries the progress: « {pays} : {pris} sur {total} »', what='progress line')
     c.eq(txt(f'{line} [data-act=pkg-stop]'), norm(W['cancel']), 'and its gesture « Annuler ce paquet »', what='cancel button')
     c.eq(c.js(f"() => [...document.querySelectorAll('{line} span')].filter(e => e.textContent.trim() === '·').length"), 0, 'no separator dot in front of the button: a button needs none', what='no separator')
+    # the reason under the button while the update holds the post: it NAMES the operation (the button pressed), never « une autre opération » (it is this one) — written in clear
+    BUSY = {'fr': 'Une opération est en cours : Tout mettre à jour. Voir son avancement', 'en': 'An operation is running: Update all. See its progress',
+            'de': 'Ein Vorgang läuft: Alle aktualisieren. Fortschritt ansehen', 'es': 'Hay una operación en curso: Actualizar todo. Ver su avance'}[lang]
+    says('[data-update-reason=busy]', BUSY, 'the reason under the button names the update that runs')
     pk_words = ('paquet complet', 'complete package', 'vollständige', 'paquete completo')
     c.eq([t for t in c.note_log() if any(k in norm(t).lower() for k in pk_words)], [], 'no floating note about the package at the start of the update: the line of the state and the line of the package say it', what='no package note')
     c.ok(c.count('[data-build] .d-prog') >= 1, '', 'the progress markup of the screen (`.d-prog`) is the one reused')
