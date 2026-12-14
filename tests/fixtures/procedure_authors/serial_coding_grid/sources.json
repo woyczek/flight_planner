@@ -1,0 +1,10 @@
+[
+  {
+    "fixture": "serial.json",
+    "reference": "Page inventée, sur le modèle de la disposition à onze colonnes de codage série SID/STAR et de son annexe de coordonnées de l'AIP lituanien. Noms, contraintes, dates et coordonnées synthétiques ; deux points inventés sur l'équateur, distance et cap vrais calculables sur la sphère, aucune valeur tirée d'un original. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "lt-invented.json",
+    "reference": "Page inventée, sur le modèle de la table série à onze colonnes de l'AIP lituanien, titres répétés et coordonnées côte à côte sans datum. Deux routes et une cellule fly-over vide, nombres et géométrie entièrement synthétiques, aucune ligne tirée d'un original. Aucune valeur n'est réelle."
+  }
+]

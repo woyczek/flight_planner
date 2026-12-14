@@ -1,5 +1,12 @@
 # Reader completion ledger by country
 
+## 14 December reusable serial procedure family
+
+Lithuania STAR author progress advances from 1-T to 2-P for the measured eleven-column serial family: four named STAR and 18 coded legs read from the retained Kaunas original, 15 coordinate observations kept, no positioned leg without a published datum. This is partial source-reader evidence, not installed national coverage. SID is proved only on invented pages and remains unassessed nationally; APP and other countries do not advance. Source date 11 June 2026 is not certified current. Datum/edition/prose qualification and first intake/registration remain open.
+
+Shared-reader users and country-specific case scopes are derived from declarations by reader_reuse_usage.py. No country code, host or filename is added to the new reader. The four named legacy ENR candidates remain unchanged; no country registration or caller is installed. Each delivery retains the required twelve-AD VAC status table in the user-facing report; the latest epoch-16 real replay remains twelve OK/95 pages, with partial circuit reading everywhere and no absence certificate. VAC code is unchanged by this procedure-only lot.
+
+
 ## 14 December VAC lot: extended published captions and filled strips
 
 Status: author-ready; integration pending. Reader epoch is 16, defined once in vac_auto.CIRCUIT_READING. The first extension retains the established immediate-caption family and examines finite along-strip caption corridors only if it supplies no reciprocal pair. A remote caption cannot erase a uniquely read local pair on a short parallel strip. Source arrow reach may extend only from the same positioned source caption, with an absolute 120-pt ceiling; no runway geometry, gap or geographic threshold is extended. A separate fix stops applying a PDF stroke dash to filled runway ink; genuinely dashed wide strokes remain unqualified. Both behaviors are proved on invented source primitives with positive/negative, direction, ambiguity and exact-bound cases.
@@ -251,7 +258,7 @@ Keep these rows during the requested expansion: existing reader work must not di
 | Estonia | 2-P | 2-P | 1-U | 1-T | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Finland | 2-P | 1-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Latvia | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
-| Lithuania | 2-P | 2-P | 1-U | 1-T | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Lithuania | 2-P | 2-P | 1-U | 2-P | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Norway | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Netherlands | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Portugal | 2-P | 2-P | 1-T | 1-T | 1-T | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
@@ -268,7 +275,7 @@ Keep these rows during the requested expansion: existing reader work must not di
 | Estonia | Public eaip.eans.ee dated redirect and member capture now use the existing annex reader; provider replay succeeds with the original amendment/deposit template and complete published direction metadata. Retained AD pages also supply direct chart links searchable by airport/type in the Atlas; national completeness and ordinary AeroDB consumption are not claimed. Manual package fallback retained. ENR 3.3/4.4 annex package registered; complete 3.1/3.2. Retain the previously missing original 4.4 locally and reconcile atlas/reference debt. STAR pending. | No invented coordinates or absent-source conclusion from an atlas omission; spaces/PRD and VFR/ground pending. |
 | Finland | Collection pdf-path assembler defect corrected with owned hash-checked staging in permitted guard roots; full retained-source replay passes. No installed-stage advance before the ordinary update. ENR 3.2 split-RNAV registered; complete 3.1/3.3/4.4 and prove page-split continuity without bridging. | Other reader families and complete-source inventory need assessment. |
 | Latvia | Current-edition links inside nested span/icon markup now discovered, with ordinary provider replay succeeding and raw originals retained locally. No cookie/protection workaround. ENR 3.2/4.4 annex package registered; complete 3.1/3.3. | Cross-document coordinates must be explicit and edition-compatible; remaining families need evidence. |
-| Lithuania | Points-only/FRA family declares 3.1/3.2/3.3/4.4 read; verify explicit NIL and point roles rather than infer an AWY network. STAR pending. | Do not infer FRA route validity; spaces/PRD and VFR/ground remain separate. |
+| Lithuania | Points-only/FRA family declares 3.1/3.2/3.3/4.4 read; verify explicit NIL and point roles rather than infer an AWY network. STAR eleven-column serial source reader is author-ready on one retained original (four routes/18 legs), with datum/positions and intake still pending. | Do not infer FRA route validity; spaces/PRD and VFR/ground remain separate. |
 | Norway | ENR 3.2/4.4 row-type package registered; complete 3.1/3.3 and directional/vertical interpretation. | Source-package completeness and remaining families need assessment. |
 | Netherlands | Merged ENR 3.2 plus 4.4 registered; complete 3.1/3.3. Retain the merged original locally and reconcile reference omissions. | Nested table and subrow identities must remain separate; other families need evidence. |
 | Portugal | ENR 3.1/3.3/4.4 Annex-15 reader registered; complete 3.2. SID/STAR/IAC listed to write. | Distinguish reader data gaps from FRA engine grammar; official spaces/PRD and VFR/ground pending. |

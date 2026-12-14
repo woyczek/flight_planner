@@ -223,3 +223,5 @@ documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les corrido
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Distinguer le remplissage de piste du contour imprime en pointilles. | VAC-20261214
 
 documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Reporter les lectures VAC supplementaires, le controle des caps et les familles encore non lues. | VAC-20261214
+
+documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Expliquer la famille serie onze colonnes, ses limites, les reglages declaratifs et le perimetre de tests partage derive. | PROC-20261214
