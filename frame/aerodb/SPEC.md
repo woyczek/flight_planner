@@ -2620,3 +2620,14 @@ Each observation is exactly {heading,hand,runway,status,requiresReview,sourceHea
 Both automatic source APIs retain returnLoopCandidates on measured visual approach OR landing pages, preserving the original sha256/physical page/frame and unknown or source-read AIRAC cycle through the owning reader stamp. MAX_RETURN_LOOP_SOURCE_CHARS=3000000 bounds successful reports/original; failure retains a bounded empty diagnostic. No heading-only observation is placed in legacy runway-keyed circuits; later runway/strip/field association is assembler work and may remain unknown. Reader version is defined ONLY by vac_auto.CIRCUIT_READING=20. Import fingerprints/caller gates and the separate PDF-child path remain owner work, not implicitly wired by accepting a new epoch.
 
 Invented cases cover positive/negative return paths, two opposed traversals, missing/duplicate/nonreciprocal headings, source reversal/reflection, exact work/output/source-output ceilings, 64 actual observations and next arrow refusal, 45-point label distance and next value, 256 heading labels and next value, malformed/nonfinite input, full source PDFs on both APIs and byte-identical replay with/without products/base. Short-dash cases cover exact width/relative pattern edges, bad phases/selectors, missing arrows/headings, native data preservation, 20-degree counterturn and next value, cumulative small-counterturn refusal, work/output/source-output bounds and full invented-PDF integration. Actual original replays remain private under data/local and never become case fixtures. No absence/preference/regulatory default is introduced.
+
+
+### Automatic VAC geometry preserves source interruptions
+
+The automatic source reader returns only native source segments. Grouping nearby
+strokes as a review candidate never inserts a cartographic_continuation segment,
+shares artificial vertices across a gap, or fills a caption/symbol interruption.
+The reviewed assembler's explicit stitching facility is separate; its geometry
+must not be presented as automatically read source geometry. Existing native
+segments and their positions/calage remain unchanged. The source reader version
+is defined once in vac_auto.CIRCUIT_READING and changes with this behavior.

@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from vac_source_contract import canonical,reader_parameters,source_digest,source_metadata,source_cycle,reader_stamp
 from vac_trace_geometry import read as read_trace_geometry,TRACE_SCHEMA,MAX_SOURCE_OUTPUT_CHARS,MAX_OUTPUT_CHARS as TRACE_PAGE_OUTPUT_CHARS
-from vac_parser import normalise,make_vertex,sample_path,stitch_occlusions,sync_routes
+from vac_parser import normalise,make_vertex,sample_path,sync_routes
 
 def rgb(color):
     if color is None:return None
@@ -400,9 +400,6 @@ def automatic_features(page,cal,code,kind,page_no):
                 f['segments'].append({'id':ref+':'+str(index),'vertices':[make_vertex(f'{code}:{kind}:p{page_no}:{ref}:s{index}:v{i}',xy,cal,'automatic_pdf_vector',sourceVector=ref)for i,xy in enumerate(path)],
                     'pdfStyle':{'stroke':obj.get('stroking_color'),'width':obj.get('linewidth'),'dash':obj.get('dash')}})
         if f['segments']:
-            stitch_occlusions(f,cal)
-            for s in f['segments']:
-                if s.get('origin')=='cartographic_continuation':s['reason']='Continuité géométrique candidate sous annotation ; relecture requise.'
             features.append(f)
     return features
 
@@ -413,7 +410,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=20
+CIRCUIT_READING=21
 MAX_SHORT_DASH_SOURCE_CHARS=8000000
 MAX_RETURN_LOOP_SOURCE_CHARS=3000000
 MAX_ARROW_PATH_SOURCE_CHARS=3000000
