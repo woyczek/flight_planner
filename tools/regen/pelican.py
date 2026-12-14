@@ -222,6 +222,20 @@ def _read(path):
     return text, {'name': os.path.basename(path), 'size': size, 'sha256': hashlib.sha256(raw).hexdigest()}
 
 
+def _put(path, body):
+    """`body` written at `path` through a new file; False when it could not be. data/ is shared: a left-over, or a link put at the .tmp name, is removed, never followed."""
+    tmp = path + '.tmp'
+    try:
+        if os.path.lexists(tmp):
+            os.remove(tmp)
+        with open(tmp, 'xb') as f:      # exclusive: never opens what exists
+            f.write(body)
+        os.replace(tmp, path)
+    except OSError:
+        return False
+    return True
+
+
 def run(job, args, ctx):
     data, dry, country = ctx['data'], args['dry'], args['country']
     if not dry and regen_jobs.merge_pending(ctx):
@@ -249,16 +263,18 @@ def run(job, args, ctx):
     out = os.path.join(data, DATA_REL, f'{country}.json')
     if not regen_jobs.inside(os.path.dirname(out), os.path.realpath(data)):
         return {**res, 'ok': False, 'reason': 'failed', 'message': 'unsafe path'}
-    body = json.dumps(doc, ensure_ascii=False, indent=1) + '\n'
-    try:
-        old = open(out, encoding='utf-8').read()
-    except OSError:
-        old = None
+    body = (json.dumps(doc, ensure_ascii=False, indent=1) + '\n').encode('utf-8')
+    old = None      # the file already there comes from the data repository, so untrusted: bounded, and a link is never read through (a pipe behind it would hang the job)
+    if not os.path.islink(out):
+        try:
+            with open(out, 'rb') as f:
+                old = f.read(2 * len(body) + 2).replace(b'\r\n', b'\n')
+        except OSError:
+            pass
     if old != body:
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        with open(out + '.tmp', 'w', encoding='utf-8', newline='\n') as f:
-            f.write(body)
-        os.replace(out + '.tmp', out)
+        if not _put(out, body):
+            return {**res, 'ok': False, 'reason': 'failed', 'message': 'the file could not be written'}
         res['written'] = True
         done = regen_jobs.commit_outputs(ctx, getattr(job, 'author', ''), [f'{DATA_REL}/{country}.json'], f':card_file_box: Positions de chargement des pélicandromes compilées ({country}, {len(doc["sites"])} sites)')
         res['commit'] = done.get('commit')

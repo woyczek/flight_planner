@@ -6212,6 +6212,52 @@ def k108(c):
         c.eq((r7['ok'], r7['reason']), (False, 'invalid'), 'not UTF-8: refused', what='binary')
 
 
+@case('K1721', 'Job pelican/import: a link at the written name or at its .tmp in data/ is never read through nor written through; the same file again writes nothing, even checked out with CRLF', 'K', static=True,
+      rule='Sécurisation, 14 Dec 2026: data/ is shared (every pilot can push to it); a file there is never followed through a link.')
+def k1721(c):
+    import os
+    import tempfile
+    RJ = _regen()
+    from regen import pelican as PE
+    fn, check = RJ.REGISTRY[('pelican', 'import')]
+    good = 'schema: pelicandromes\nschema_version: 1\ndatum: WGS84\nsites:\n  - nom: Essai\n    oaci: LFTW\n    categorie: principal\n    latitude: 43.7\n    longitude: 4.4\n    statut: valide\n    source: essai\n'
+    with tempfile.TemporaryDirectory() as tmp:
+        dl, data, other = os.path.join(tmp, 'dl'), os.path.join(tmp, 'data'), os.path.join(tmp, 'other.txt')
+        os.makedirs(dl)
+        os.makedirs(data)
+        with open(os.path.join(dl, 'pelicandromes_positions.yaml'), 'w', encoding='utf-8', newline='') as f:
+            f.write(good)
+        ctx = {'data': data, 'downloads': lambda: [dl]}
+        run = lambda **a: fn(RJ.Job('pelican', 'import', {}, author='TST'), check(a), ctx)
+        shown = run()['file']
+        take = lambda: run(dry=False, file={'name': shown['name'], 'size': shown['size']})
+        out = os.path.join(data, 'pelicandromes', 'fr.json')
+        c.eq(take()['written'], True, 'the list is written once', what='first')
+        with open(out, 'rb') as f:
+            body = f.read()
+        with open(out, 'wb') as f:
+            f.write(body.replace(b'\n', b'\r\n'))
+        c.eq(take()['written'], False, 'the same list checked out with CRLF: nothing written', what='crlf')
+        # a HARD link at the .tmp name (every workstation can make one): writing through it would change the other file
+        with open(other, 'wb') as f:
+            f.write(b'keep')
+        os.link(other, out + '.tmp')
+        with open(out, 'wb') as f:
+            f.write(b'an older list')
+        r = take()
+        with open(other, 'rb') as f:
+            kept = f.read()
+        c.eq((r['written'], kept, os.path.lexists(out + '.tmp')), (True, b'keep', False), 'what is left at the .tmp name is removed, never written through', what='tmp')
+        # the published name is a link: it is not read through, so the list is written again over the link itself (a symbolic link needs a right that a workstation may not give: said by islink)
+        real = os.path.islink
+        os.path.islink = lambda p: os.path.abspath(p) == os.path.abspath(out) or real(p)
+        try:
+            r = take()
+        finally:
+            os.path.islink = real
+        c.eq(r['written'], True, 'a link at the published name is replaced, its content never read', what='link')
+
+
 @case('K110', 'fetchProcedures reads the ground layer after the procedures (SOG-0135): one gesture, in the background, only when the file is missing or older than the cycle in force, a failure changes nothing', 'K', tags=('aerodb',), phone=False,
       rule='SOG-0135 (10 Nov 2026): « on ne va pas créer un bouton en plus : si on décolle ou qu\'on se pose, on va devoir rouler » -- when the launcher reads or updates the procedures of an aerodrome (AeroDb.fetchProcedures) the ground is read after them (same OpenStreetMap reading, ~30 s) if its file is missing or older than the cycle in force; without blocking the procedures\' answer, and never changing it')
 def k110(c):
