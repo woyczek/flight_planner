@@ -32185,3 +32185,27 @@ def k1694(c):
         check, first = text.find("check_library('pypdfium2'"), text.find('import pypdfium2')
         c.ok(0 <= check < first, f'{rel}: check at {check}, first import at {first}', f'{rel} checks pypdfium2 before importing it', what=rel)
     c.ok(re.search(r"check_library\('pypdfium2', plain=True\)", (ROOT / 'tools/ground_pdf.py').read_text(encoding='utf-8')) is not None and re.search(r"check_library\('pypdfium2', plain=True\)", (ROOT / 'tools/ground_positions.py').read_text(encoding='utf-8')) is not None, 'plain=True missing', 'the tools run by proc_pdf.limited say the sentence in their SystemExit (plain=True)', what='plain tools')
+    # (4) the installer says it in a banner (SOG-0754, the Relais of 14 Dec 2026: « une version sous le plancher ou un groupe non offert ne doivent pas se lire comme nothing to do ou ready »)
+    import subprocess
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import install_libs as IL
+    have = {'pypdf': '6.21.4', 'pdfplumber': '0.11.10', 'Pillow': '13.0.0', 'pdfminer.six': '20260107', 'pypdfium2': '5.14.0', 'rapidocr-onnxruntime': None}
+
+    def play(lang, answer, version, versions):
+        out, seq = [], iter(versions)
+        rc = IL.main(['--lang', lang], run=lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0), ask=lambda q: answer, out=out.append, have_of=lambda names: next(seq), admin=False, version=version, managed=False)
+        return rc, out
+    for lang, below in (('fr', 'SOUS le minimum de sécurité'), ('en', 'BELOW the security minimum'), ('de', 'UNTER dem Sicherheitsminimum'), ('es', 'POR DEBAJO del mínimo de seguridad')):
+        rc, out = play(lang, 'n', (3, 14, 7), [have, have])
+        bars = [i for i, l in enumerate(out) if l == IL.BAR]
+        c.ok(len(bars) >= 6 and any(below in l and 'pypdfium2 5.14.0' in l and '>=5.15.2' in l for l in out) and out[-1] == IL.BAR and rc == 1, f'{lang}: rc {rc}, bars {len(bars)}', f'{lang}: a pypdfium2 under the floor is in a banner BEFORE the question and again at the very end; refused at the question, the exit code is 1', what=f'banner {lang}')
+    rc, out = play('fr', 'n', (3, 14, 7), [have, have])
+    last = out[out.index(IL.BAR, len(out) - 8):] if IL.BAR in out[-8:] else []
+    c.ok(any('PAS PRÊT' in l and 'pypdfium2 trop ancienne' in l for l in last) and any('NON OFFERT' in l and 'Python 3.14.7' in l for l in last), '\n'.join(last), 'the last thing read names the PDF group « PAS PRÊT — pypdfium2 trop ancienne » and the OCR group « NON OFFERT avec Python 3.14.7 »', what='last banner')
+    c.ok(any('TROP ANCIENNE' in l and 'pypdfium2' in l for l in out) and not any('rien à faire' in l and 'pypdfium2' in l for l in out), 'row', 'the row of an old library says « TROP ANCIENNE », never « rien à faire »', what='row old')
+    rc, out = play('fr', 'o', (3, 12, 8), [dict(have, **{'rapidocr-onnxruntime': '1.2.3'}), dict(have, pypdfium2='5.15.2', **{'rapidocr-onnxruntime': '1.2.3'})])
+    c.ok(rc == 0 and not any(l == IL.BAR and False for l in out) and out[-1] != IL.BAR and any('Groupe « lecture des PDF » : prêt.' in l for l in out), f'rc {rc}', 'when everything is ready the end carries no banner at its foot, and the code is 0', what='no final banner')
+    rc, out = play('fr', 'o', (3, 14, 7), [have, dict(have, pypdfium2='5.15.2')])
+    c.ok(rc == 0 and any('prêt.' in l and 'lecture des PDF' in l for l in out) and out[-2].startswith('!! Groupe') and 'NON OFFERT' in out[-2], str(out[-3:]), 'upgraded: the PDF group is ready; the OCR group, not offered on this Python, stays in the banner (no « ready » for it), the code stays 0 (not an error)', what='upgraded')
+    rc, out = play('fr', 'o', (3, 14, 7), [dict(have, **{'rapidocr-onnxruntime': '1.2.3'}), dict(have, pypdfium2='5.15.2', **{'rapidocr-onnxruntime': '1.2.3'})])
+    c.ok(not any('OCR' in l and 'prêt.' in l and 'pas prêt' not in l and 'PRÊT' not in l for l in out[out.index('Versions visibles maintenant :'):] if not l.startswith('!!')) and any('non offert avec ce Python' in l for l in out) and out[-2].startswith('!! Groupe') and 'NON OFFERT' in out[-2], str(out[-6:]), 'a group NOT OFFERED on this Python never ends on « prêt », even when its libraries are there (the user read « OCR : ready » under the banner)', what='not offered never ready')

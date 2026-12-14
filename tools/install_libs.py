@@ -29,6 +29,7 @@ import pdf_guard  # noqa: E402
 import python_floor  # noqa: E402  (les versions de Python du groupe OCR, I79)
 
 INDEX = 'https://pypi.org/simple'
+BAR = '!' * 72      # le bandeau d'avertissement : des lignes pleines de « ! », impossibles à prendre pour une ligne de plus
 PIP_FLAGS = ('--only-binary', ':all:', '--index-url', INDEX, '--no-input', '--disable-pip-version-check', '--no-warn-script-location')      # --no-warn-script-location : pip avertit que des PROGRAMMES (scripts) installés sont dans un dossier hors du PATH ; la suite n'en lance aucun, elle importe des bibliothèques
 TITLES = {'pdf': ('lecture des PDF', 'reading PDFs', 'Lesen von PDF', 'lectura de PDF'),
           'ocr': ('OCR des constructeurs de poste (lourd)', 'OCR for the workstation builders (heavy)', 'OCR für die Rechner-Builder (schwer)', 'OCR de los constructores del equipo (pesado)')}
@@ -55,7 +56,7 @@ M = {      # [fr, en, de, es]
     'row': ('  {name:<22} installée : {have:<10} demandée : {want}   → {todo}', '  {name:<22} installed: {have:<10} wanted: {want}   → {todo}', '  {name:<22} installiert: {have:<10} verlangt: {want}   → {todo}', '  {name:<22} instalada: {have:<10} pedida: {want}   → {todo}'),
     'none': ('absente', 'absent', 'fehlt', 'ausente'),
     'do_install': ('à installer', 'to install', 'zu installieren', 'por instalar'),
-    'do_upgrade': ('à mettre à jour', 'to upgrade', 'zu aktualisieren', 'por actualizar'),
+    'do_upgrade': ('TROP ANCIENNE : à mettre à jour', 'TOO OLD: to upgrade', 'ZU ALT: zu aktualisieren', 'DEMASIADO ANTIGUA: por actualizar'),
     'do_ok': ('rien à faire', 'nothing to do', 'nichts zu tun', 'nada que hacer'),
     'do_new': ('plus récente que la borne : laissée telle quelle (jamais de descente de version)', 'newer than the bound: left as it is (a version is never lowered)',
                'neuer als die Grenze: bleibt unverändert (nie eine ältere Version)', 'más reciente que el límite: se deja tal cual (nunca se baja de versión)'),
@@ -73,6 +74,19 @@ M = {      # [fr, en, de, es]
                      'Grupo «{title}»: por ahora pide Python {lo} o {hi} (aquí {v}); no se ofrece. Para el OCR, lance la suite y este script con Python {hi}.'),
     'python_old': ('Python {v} est trop ancien : la suite demande Python 3.11 à 3.14. Rien n’est installé.', 'Python {v} is too old: the suite needs Python 3.11 to 3.14. Nothing is installed.',
                    'Python {v} ist zu alt: die Suite verlangt Python 3.11 bis 3.14. Es wird nichts installiert.', 'Python {v} es demasiado antiguo: la suite pide Python 3.11 a 3.14. No se instala nada.'),
+    'alert_head': ('ATTENTION', 'WARNING', 'ACHTUNG', 'ATENCIÓN'),      # le bandeau d'avertissement (SOG-0754, 14/12/2026) : une version sous le plancher ou un groupe non offert ne se lisent jamais comme « rien à faire » ou « prêt »
+    'alert_old': ('{name} {have} est SOUS le minimum de sécurité {want} (des correctifs publiés manquent) : à mettre à jour. Tant que ce n’est pas fait, la lecture des PDF qui l’utilise refuse.',
+                  '{name} {have} is BELOW the security minimum {want} (published fixes are missing): it must be upgraded. Until then, the PDF reads that use it refuse to run.',
+                  '{name} {have} liegt UNTER dem Sicherheitsminimum {want} (veröffentlichte Korrekturen fehlen): aktualisieren. Bis dahin verweigern die PDF-Lesungen, die sie verwenden.',
+                  '{name} {have} está POR DEBAJO del mínimo de seguridad {want} (faltan correcciones publicadas): hay que actualizarla. Mientras tanto, la lectura de PDF que la usa se niega.'),
+    'alert_range': ('Groupe « {title} » : NON OFFERT avec Python {v} (il demande Python {lo} ou {hi}) : il n’est PAS prêt.',
+                    'Group “{title}”: NOT OFFERED with Python {v} (it needs Python {lo} or {hi}): it is NOT ready.',
+                    'Gruppe „{title}“: NICHT ANGEBOTEN mit Python {v} (sie verlangt Python {lo} oder {hi}): sie ist NICHT bereit.',
+                    'Grupo «{title}»: NO SE OFRECE con Python {v} (pide Python {lo} o {hi}): NO está listo.'),
+    'alert_group': ('Groupe « {title} » : PAS PRÊT — {why}.', 'Group “{title}”: NOT READY — {why}.', 'Gruppe „{title}“: NICHT bereit — {why}.', 'Grupo «{title}»: NO LISTO — {why}.'),
+    'notoffered': ('Groupe « {title} » : non offert avec ce Python.', 'Group “{title}”: not offered with this Python.', 'Gruppe „{title}“: mit diesem Python nicht angeboten.', 'Grupo «{title}»: no se ofrece con este Python.'),      # jamais « prêt » pour un groupe que ce Python ne permet pas, même si ses bibliothèques s'y trouvent
+    'st_old': ('trop ancienne', 'too old', 'zu alt', 'demasiado antigua'),
+    'st_new': ('trop récente', 'too new', 'zu neu', 'demasiado reciente'),
     'after': ('Versions visibles maintenant :', 'Versions visible now:', 'Jetzt sichtbare Versionen:', 'Versiones visibles ahora:'),
     'ready': ('Groupe « {title} » : prêt.', 'Group “{title}”: ready.', 'Gruppe „{title}“: bereit.', 'Grupo «{title}»: listo.'),
     'notready': ('Groupe « {title} » : pas prêt.', 'Group “{title}”: not ready.', 'Gruppe „{title}“: nicht bereit.', 'Grupo «{title}»: no listo.'),
@@ -177,6 +191,14 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
     def say(key, **kw):
         out(M[key][L].format(**kw))
 
+    def banner(lines):
+        """Le bandeau : ce que l'utilisateur lit en dernier, et qui ne peut pas passer pour « rien à faire » ou « prêt »."""
+        out(BAR)
+        out('!! ' + M['alert_head'][L] + ' !!')
+        for line in lines:
+            out('!! ' + line)
+        out(BAR)
+
     version = tuple(version or sys.version_info)
     out(M['python'][L].format(py=sys.executable, v='.'.join(map(str, version[:3]))))
     if version[:2] < python_floor.MIN_PYTHON:      # I79 : Pillow 13 demande la 3.11
@@ -204,6 +226,7 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
     have = (have_of or pdf_guard.versions)(names)
     isolated = not args.allow_pip_config
     code = 0
+    not_offered = set()      # les groupes que ce Python ne permet pas d'installer (l'OCR sous 3.13 et plus)
     for g in groups:
         title = TITLES.get(g['id'], (g['id'],) * 4)[L]
         rows = plan(g, have)
@@ -211,8 +234,13 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
         say('group', title=title)
         for pkg, ver, state, todo in rows:
             out(M['row'][L].format(name=pkg[0], have=ver or M['none'][L], want=optional_libs.spec(pkg)[len(pkg[0]):], todo=M['do_' + todo][L]))
+        olds = [(pkg, ver) for pkg, ver, state, _todo in rows if state == 'old']
+        if olds:      # SOG-0754 : sous le plancher de sécurité, dit AVANT la question et en bandeau, pas seulement dans la colonne « à mettre à jour »
+            banner([M['alert_old'][L].format(name=pkg[0], have=ver, want='>=' + pkg[1]) for pkg, ver in olds])
         lo, hi = python_floor.OCR_PYTHON
         if g['id'] == 'ocr' and not lo <= version[:2] <= hi:      # I79 : le groupe OCR (rapidocr-onnxruntime, requires_python <3.13) ne s'installerait pas : il n'est pas proposé
+            not_offered.add(g['id'])
+            banner([M['alert_range'][L].format(title=title, lo='.'.join(map(str, lo)), hi='.'.join(map(str, hi)), v='.'.join(map(str, version[:3])))])
             say('python_range', title=title, lo='.'.join(map(str, lo)), hi='.'.join(map(str, hi)), v='.'.join(map(str, version[:3])))
             continue
         specs = [optional_libs.spec(pkg) for pkg, _v, _s, todo in rows if todo in ('install', 'upgrade')]
@@ -245,14 +273,30 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
         after = (have_of or pdf_guard.versions)(names)
         out('')
         say('after')
+        problems = []      # ce qui reste à faire, redit en bandeau à la TOUTE FIN
         for g in groups:
             title = TITLES.get(g['id'], (g['id'],) * 4)[L]
             for pkg in g['packages']:
                 out(f'  {pkg[0]:<22} {after.get(pkg[0]) or M["none"][L]}')
-            ok = all(pdf_guard.judge(p[0], after.get(p[0])) == 'ok' for p in g['packages'])      # comme `pdf/status` : une version plus récente que la borne n'est pas « prête » non plus
+            states = [(p[0], pdf_guard.judge(p[0], after.get(p[0]))) for p in g['packages']]
+            ok = all(s == 'ok' for _n, s in states)      # comme `pdf/status` : une version plus récente que la borne n'est pas « prête » non plus
+            if g['id'] in not_offered:      # un groupe non offert ne finit jamais sur « prêt », même si ses bibliothèques sont là (SOG-0754, 14/12 : l'utilisateur a lu « OCR : prêt » sous le bandeau)
+                say('notoffered', title=title)
+                lo, hi = python_floor.OCR_PYTHON
+                problems.append(M['alert_range'][L].format(title=title, lo='.'.join(map(str, lo)), hi='.'.join(map(str, hi)), v='.'.join(map(str, version[:3]))))
+                continue
             say('ready' if ok else 'notready', title=title)
+            if ok:
+                continue
+            word = {'missing': M['none'][L], 'old': M['st_old'][L], 'new': M['st_new'][L]}
+            problems.append(M['alert_group'][L].format(title=title, why=', '.join(f'{n} {word[s]}' for n, s in states if s != 'ok')))
+            if any(s in ('missing', 'old') for _n, s in states):
+                code = 1      # un groupe proposé qui n'est pas prêt à la fin (refusé à la question, ou pip a échoué) : pas un succès ; une version plus récente que la borne, que le script ne descend jamais, n'est pas un échec de sa part
         out('')
         say('restart')
+        if problems:
+            out('')
+            banner(problems)
     return code
 
 
