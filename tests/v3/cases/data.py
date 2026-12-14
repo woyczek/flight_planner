@@ -854,6 +854,8 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 pargs = post.get('args') or {}   # base/package (SOG-0746, the package of the publisher by gesture): the RESULT, a function of its args { source, action: find | take }
                 hold = st.get('package_hold')   # (done, total) bytes: a `take` stays « running » with them until the test sets None (the progress of the capture)
                 if hold and pargs.get('action') == 'take':
+                    if st.get('package_held'):
+                        st['package_held'](pargs)   # a held take is not answered by `st['package']` (it would install): the test only records what was asked
                     body = {'id': 'jpk', 'state': 'cancelled' if st['cancelled'] else 'running', 'step': 'prise du paquet', 'done': hold[0], 'total': hold[1], 'unit': 'octets', 'log': [], 'result': None, 'zones': {}}
                 else:
                     res = st['package'](pargs)
@@ -18990,6 +18992,7 @@ def l1305(c):
 
     st = _l102_open(c, wrap=wrap, extra_verbs=['base/package', 'base/package-plan'], world_tweak=world_tweak, today=_WORLD_DAY)   # the clock of the bench: the cycle 2611 of its world
     st['package'], st['package_plan'] = package, package_plan
+    st['package_held'] = lambda a: asked.append(dict(a))   # the take held for the capture of the progress is recorded too
     _untick(c, *[z for z in _l102_world()[2] if z != 'nl'])   # the coverage is the Netherlands alone: « Mettre à jour » concerns their package only
     txt = lambda sel: norm(c.text(sel))
     line = '[data-build] [data-pkg-upd] [data-pkg-line]'
@@ -19099,6 +19102,7 @@ def l1306(c):
     st = _l102_open(c, extra_verbs=['base/package', 'base/package-plan', 'vfr/status', 'vfr/fetch', 'vfr/build'], setstate=setstate, world_tweak=world_tweak, today=_WORLD_DAY)
     holder['st'] = st
     st['package'], st['package_plan'] = package, package_plan
+    st['package_held'] = lambda a: asked.append(dict(a))   # the take held for the capture of the progress is recorded too
     _untick(c, *[z for z in _l102_world()[2] if z != 'nl'])   # the coverage is the Netherlands alone: the base has only their package to do
     all_btn = '[data-update-all] [data-verb=all]'
     c.until(f"!!document.querySelector('{all_btn}') && !document.querySelector('{all_btn}').disabled", timeout=20000, what='« Tout mettre à jour » is the chain, live: the base has a package to take and the Points VFR something to do')
@@ -19123,7 +19127,7 @@ def l1306(c):
     b = [p['args'] for p in st['posts'][n0:] if p['set'] == 'base' and p['verb'] == 'build']
     c.ok(b and 'nl' in (b[0].get('zones') or []), b, 'the base build is that of the Netherlands (the zone whose package was just taken)')
     # a DIRECT call of the take without a valid edition sends nothing: the refusal is in `runTake` itself (Sécurisation, 14 Dec 2026), not only in the filter of `packageUpdate`; the control: the same call WITH an edition leaves (the launcher is there)
-    pkg_js = r"async (...args) => { const url = performance.getEntriesByType('resource').map(r => r.name).find(n => /\/modules\/data\/package\.js/.test(n)); const M = await import(url); const out = []; for (const e of args) out.push(await M.runTake('lvnl', e === '__undef' ? undefined : e)); return out }"
+    pkg_js = r"async (...args) => { const M = await import('/modules/data/package.js'); const out = []; for (const e of args) out.push(await M.runTake('lvnl', e === '__undef' ? undefined : e)); return out }"
     direct = c.js(f"({pkg_js})('', '__undef', '2026-13', '26-11-2026')")
     c.eq([direct, len(asked)], [[False, False, False, False], 1], 'a direct call of the take without a valid edition sends NO base/package take (only the take of the chain went out)', what='direct take')
     c.js(f"({pkg_js})('2026-11-26')")
