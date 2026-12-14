@@ -20,11 +20,6 @@
         title = typeof o?.title === 'string' ? o.title.slice(0, 200) : wait;
       w.opener = null;
       w.document.title = title;
-      const m = w.document.createElement(
-        'meta'); // l'adresse de l'éditeur ne reçoit pas celle de la page du lanceur (Sécurisation, 14 déc. 2026)
-      m.name = 'referrer';
-      m.content = 'no-referrer';
-      (w.document.head || w.document.body).append(m);
       const p = w.document.createElement('p');
       p.textContent = wait;
       p.style.cssText = 'font:16px system-ui,sans-serif;margin:2em;color:#444';
@@ -32,10 +27,16 @@
     } catch {}
   }
 
-  /** Mener l'onglet à une adresse (un onglet fermé par le pilote n'est pas rouvert). */
+  /** Mener l'onglet à une adresse (un onglet fermé par le pilote n'est pas rouvert). La navigation part DE L'ONGLET, par un lien `rel=noreferrer` : un `location.replace` lancé par la page qui
+   *  ouvre prend la politique de cette page, et l'éditeur recevrait l'adresse du lanceur (mesuré par Sécurisation, 14 déc. 2026 : un `<meta name=referrer>` dans l'onglet n'y change rien). */
   function go(w, url) {
     try {
-      if (!w.closed) w.location.replace(url);
+      if (w.closed) return;
+      const a = w.document.createElement('a');
+      a.href = url;
+      a.rel = 'noreferrer';
+      w.document.body.append(a);
+      a.click();
     } catch {}
   }
 

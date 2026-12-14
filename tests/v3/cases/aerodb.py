@@ -4605,8 +4605,8 @@ def k1707(c):
       window.__open = 'tab';
       window.open = (u, t) => {
         if (window.__open === 'refused') return null;
-        const el = [], tab = { closed: false, opener: 'page', loc: [], location: { replace: x => tab.loc.push(x) }, args: [u, t],
-          document: { title: '', createElement: tag => ({ tag, textContent: '', style: {} }), body: { append: e => el.push(e) } }, el };
+        const el = [], tab = { closed: false, opener: 'page', loc: [], args: [u, t],
+          document: { title: '', createElement: tag => { const n = { tag, textContent: '', style: {}, click: () => tab.loc.push([n.href, n.rel]) }; return n; }, body: { append: e => el.push(e) } }, el };
         window.__tabs.push(tab);
         return tab;
       };
@@ -4619,24 +4619,25 @@ def k1707(c):
       const sync = { isNull: p === null, tabs: window.__tabs.length - n };
       const r = p === null ? null : await p;
       const t = window.__tabs[window.__tabs.length - 1];
-      return { sync, r, tab: sync.tabs ? { loc: t.loc, opener: t.opener, args: t.args, title: t.document.title, text: t.el.map(e => [e.tag, e.textContent, e.name || null, e.content || null]) } : null };
+      return { sync, r, tab: sync.tabs ? { loc: t.loc, opener: t.opener, args: t.args, title: t.document.title, text: t.el.filter(e => e.tag !== 'a').map(e => [e.tag, e.textContent]) } : null };
     }"""
     words = {'wait': 'Préparation de la carte…', 'title': 'Carte'}
     # 1. the launcher keeps the chart: the tab at once, the words, then the local link (absolute, on the origin of the launcher)
     r = c.js(one, [{}, 'ok', url, words])
     c.eq(r['sync'], {'isNull': False, 'tabs': 1}, 'the tab is opened synchronously, in the click', what='sync')
-    c.eq([r['tab']['args'], r['tab']['opener'], r['tab']['title'], r['tab']['text']], [['', '_blank'], None, 'Carte', [['meta', '', 'referrer', 'no-referrer'], ['p', 'Préparation de la carte…', None, None]]],
-         'a blank tab with the waiting words as TEXT, its opener cut, no referrer sent on', what='waiting tab')
-    c.eq([r['r'], r['tab']['loc']], [{'ok': True, 'via': 'launcher'}, [f'{c.base}{link}']], 'the tab is led to the local link of the launcher (red before: the remote link, the launcher never asked)', what='local link')
+    c.eq([r['tab']['args'], r['tab']['opener'], r['tab']['title'], r['tab']['text']], [['', '_blank'], None, 'Carte', [['p', 'Préparation de la carte…']]],
+         'a blank tab with the waiting words as TEXT, its opener cut', what='waiting tab')
+    c.eq([r['r'], r['tab']['loc']], [{'ok': True, 'via': 'launcher'}, [[f'{c.base}{link}', 'noreferrer']]],
+         'the tab is led to the local link of the launcher, from the tab itself by a link rel=noreferrer (red before: the remote link, the launcher never asked)', what='local link')
     c.eq(seen['posts'], [('POST', '1', json.dumps({'url': url}, separators=(',', ':')))], 'one POST with X-SOG-Setup and the address only', what='request')
     # 2. any refusal or bad answer: the publisher's address, silently
     for mode in ('busy', 'bad', 'dots', 'encoded', 'slashes', 'notok', 'long'):
         seen['mode'] = mode
         r = c.js(one, [{}, mode, url, words])
-        c.eq([r['r'], r['tab']['loc']], [{'ok': True, 'via': 'remote'}, [url]], f'{mode}: the tab goes to the address of the publisher, nothing else is followed', what=mode)
+        c.eq([r['r'], r['tab']['loc']], [{'ok': True, 'via': 'remote'}, [[url, 'noreferrer']]], f'{mode}: the tab goes to the address of the publisher, nothing else is followed', what=mode)
     seen['mode'] = 'hang'
     r = c.js(one, [{}, 'hang', url, {**words, 'ms': 150}])
-    c.eq([r['r'], r['tab']['loc']], [{'ok': True, 'via': 'remote'}, [url]], 'no answer within the wait (150 ms here, 12 s in the page): the publisher\'s address', what='no answer')
+    c.eq([r['r'], r['tab']['loc']], [{'ok': True, 'via': 'remote'}, [[url, 'noreferrer']]], 'no answer within the wait (150 ms here, 12 s in the page): the publisher\'s address', what='no answer')
     # 3. nothing done: the link of the page runs
     seen['mode'] = 'ok'
     before = len(seen['posts'])
