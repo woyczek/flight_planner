@@ -60,3 +60,10 @@ Retained-source comparison also found an Estonian chart explicitly referring cod
 | vac_aircraft_glyphs / vac_pictogram_paths | Native compound aircraft body/wings/tail or rotor body/tail/three blades, followed through distinct same-page source ink paths into a uniquely named strip. | Explicit original sha256/page, source-derived map bounds and supplied native primitives; no country/host/name/file dispatch. Aircraft kind stays in every observation. | Different symbol families, dashes, ambiguous/missing paths, complete geometry, source conditions/preference, geographic/base qualification and absence. |
 
 No new country declaration/caller is installed by this extension. Existing shared-reader user and country-specific case scope remains derived from declarations by reader_reuse_usage.py; do not maintain a parallel manual user list. Estonia's retained source package was inspected separately for potential procedure reuse, but no matching coding-table grammar or new country coverage is asserted from that acquisition.
+
+
+| Reader | Recognized form | Declaration/parameter choices | Unread limits |
+| --- | --- | --- | --- |
+| vac_published_turns with vac_trace_geometry styles=published | Source native final-turn paths with explicit PDF dash operators or solid strokes, one positioned arrow/runway/QFU association and optional same-page runway table. | Explicit original sha256/page, VAC/VACH kind and source style selector; no country, host or filename dispatch. | Independent dot symbols, ambiguous parallel suffixes, preference/conditions, complete hands/circuits, geographic qualification and absence. |
+
+This reusable VAC subordinate is not a national procedure registration. Its author tests cover the source grammar independently of the twelve real VAC references; those original replays remain private. All existing declaration-derived shared-reader users/case scopes remain unchanged.

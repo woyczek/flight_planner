@@ -1,6 +1,35 @@
 # eAIP reader roadmap and session handoff
 
 
+## 14 December: published stroke patterns and additional positioned turns
+
+Epoch 18 adds a source-pattern family without changing solid-only nativeTrackCandidates. publishedTrackCandidates keeps explicit native path commands and their original PDF dash array/phase. publishedTurnCandidates keeps unique positioned source arrow/runway/QFU facts and their retained source paths; its positive rows augment the source circuit attribute list only after the common page-row ceiling passes. No separate paths are joined, no independent dot chain is reconstructed, and no preference/permission follows from a dashed or solid stroke. A source QFU/name can qualify an indicated hand without inventing a strip when the native strip grammar is unread. A missing parallel-runway suffix remains unresolved: the apparent LFPN 25 indication is NOT assigned to 25L/25R.
+
+Retained-source before/after replay covers all fifteen originals/123 physical pages, preserves all twenty previous untyped hand attributes and the three epoch-17 typed pictogram observations, and keeps calage/geographic features exactly identical. Eight additional check-status hand attributes are read: LFLE 14 MG, 32 MG+MD; LFLC 01 MD and 08 MG; LFMI 33 MG; LFMN 22L/22R MG. There are now 28 untyped positive hand attributes, not 28 complete circuits. LFMN's new black final-turn observations are distinct from its unresolved helicopter/FATO tracks. The twelve requested references account for 95 source pages. All original hashes, full source reports, comparisons and actual reader blob fingerprints remain private under data/local/reader-session/vac-dashed-2026-12-14/.
+
+| Reference | Replay | Current source observations | Remaining requirement |
+| --- | --- | --- | --- |
+| LFRN | OK, 7 pages | 28 MD; 32 MG; typed fixed-wing 10 MD | Other requested hand/runway associations and conditions |
+| LFRS | OK, 8 pages | Typed 03 fixed-wing MG; 03 rotorcraft MD | Other runway associations, complete geometry and conditions; kinds remain separate |
+| LFST | OK, 7 pages | 05 MG+MD; 23 MG+MD | Source interpretation/geography/conditions still unqualified |
+| LFTW | OK, 8 pages | 18 MG+MD | Remaining runway/hands and conditions |
+| LFPN | OK, 12 pages | 07L MD; 25L MG; 25R MG | 07R source gap; ambiguous unsuffixed 25 rejected, never borrowed |
+| LFBD | OK, 8 pages | 05/11/23/29 MG | Positive source facts, not complete hand/condition coverage |
+| LFLJ | OK, 6 pages | Circuit not read | Source symbol/path association |
+| LFLC | OK, 10 pages | 19 MG; NEW 01 MD and 08 MG | Remaining hand/runway associations and conditions |
+| LFMI | OK, 8 pages | 15 MD; NEW 33 MG | Both-hand reference remains incomplete; independent dot-symbol family unread |
+| LFMD | OK, 14 pages | 35 MD | 17/04/22 and other source associations |
+| LFLE | OK, 3 pages | NOW 14 MG+MD and 32 MG+MD | Human preferred-hand reference remains unread; no preference inferred from styles |
+| LFMX | OK, 4 pages | Circuit not read | Strip/heading and circuit association |
+
+Additional references: LFSB 25 MD retained, main-runway family still open; LFPB remains a human absence reference with no automatic absence certificate; LFMN adds black 22L/22R MG while helicopter/preference interpretation remains open. All twelve requested aerodromes remain in every delivery table, including unread ones. France remains at partial author coverage; no country completion stage or source edition certification advances.
+
+Next: independently drawn dot-symbol chains on LFMI, then LFPN's interrupted 07R and missing source associations on LFRN/LFMD/LFLJ/LFMX/LFSB. Retain each native painted object; prove a new measured family on invented positive/negative/bound cases before using it. Never infer a continuous path from closest dots, turn the inverse runway into a fact, or use a base/prior reading to correct source geometry. Preference needs explicit source evidence/meaning; it is not the QFU preference printed elsewhere. Complete absence/geographic/base qualification remains assembler work.
+
+Owner handoff: epoch 18, new pure helper vac_published_turns, publishedTrackCandidates/publishedTurnCandidates and pattern-bearing row provenance require explicit consumer review/fingerprinting. No caller, launcher gate, AeroDB registration or active installation changed. The separate PDF-child circuit_rows path does not inherit these source channels. No noreg or browser used; new tests use fabricated native source pages only.
+
+
+
 ## 14 December: pictogram directions and honest partial hand coverage
 
 Reader epoch 17 adds three typed source observations on the same retained originals: LFRN 10 fixed-wing MD; LFRS 03 fixed-wing MG and 03 rotorcraft MD. The source aircraft drawing determines traversal; its two adjacent path fragments remain SEPARATE and the masked gap is never filled. Gray aircraft and green helicopter families have distinct source paint/path channels. Old untyped hand attributes are unchanged and must not be interpreted as a complete list of permitted hands. No consumer, active data or AeroDB registration is modified.

@@ -78,7 +78,8 @@ def _dart(path):
     return (tip,base,axis) if axis and 4<=math.dist(base,tip)<=20 else None
 
 
-def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black'):
+def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',styles='solid'):
+    if styles not in ('solid','published'):raise ValueError('native trace style selector')
     if ink not in ('black','green'):raise ValueError('native trace ink')
     """Retain measured black tracks, native subpaths and exact endpoint topology.
 
@@ -105,6 +106,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black'):
         if commands>MAX_SOURCE_COMMANDS:raise ValueError('native trace source command bound')
     stats={'objects':len(objects),'sourceCommands':commands,'commands':0,'candidatePaths':0,'otherInk':0,'outsideScope':0,'fragments':0,'samples':0,'components':0,'arrows':0,'checks':0,'rejected':0}
     result={'schema':TRACE_SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'frame':FRAME,'sizePt':list(size),'boundsPdf':None if bounds is None else list(bounds),'verdict':'doute','reason':'detecteur-en-echec','complete':False,'nativeGeometryRead':False,'labels':[],'fragments':[],'components':[],'arrows':[],'runwayAxes':[],'directedTurns':[],'directedBends':[],'rejected':[],'stats':stats,'unread':['semantic-identity-unqualified','runway-assignment-unqualified','conditions-unread','georeferencing-unqualified']}
+    if styles=='published':result['unread'].append('stroke-pattern-meaning-unread')
     if not _LAYOUT.search(text):result['unread'].append('unsupported-native-trace-layout');return result
     fragments=[];darts=[]
     def push(points,p):
@@ -169,8 +171,13 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black'):
                 darts.append((obj['ref'],dart))
                 if len(darts)>MAX_ARROWS:raise ValueError('native trace arrow bound')
         if not selected:continue
-        dash=obj.get('dash')
-        if dash and (not isinstance(dash,(tuple,list)) or dash[0]):result['rejected'].append({'objectRef':obj['ref'],'reason':'dashed-track-unqualified'});continue
+        dash=obj.get('dash');pattern={'array':[],'phase':0}
+        if styles=='solid':
+            if dash and (not isinstance(dash,(tuple,list)) or dash[0]):result['rejected'].append({'objectRef':obj['ref'],'reason':'dashed-track-unqualified'});continue
+        elif dash is not None:
+            if not isinstance(dash,(tuple,list)) or len(dash)!=2 or not isinstance(dash[0],(tuple,list)) or len(dash[0])>16 or any(type(v) not in (int,float) or not 0<=v<=1000 for v in dash[0]) or type(dash[1]) not in (int,float) or not 0<=dash[1]<=10000 or dash[0] and not any(dash[0]):
+                result['rejected'].append({'objectRef':obj['ref'],'reason':'unsupported-stroke-pattern'});continue
+            pattern={'array':list(dash[0]),'phase':dash[1]}
         points=[];source=[];subpath=0;closed=False;first_command=0
         def flush(last_command):
             nonlocal points,source,subpath,closed
@@ -178,7 +185,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black'):
                 if bounds is not None and any(not bounds[0]<=p[0]<=bounds[2] or not bounds[1]<=p[1]<=bounds[3] for p in points):stats['outsideScope']+=1
                 else:
                     if len(fragments)>=MAX_FRAGMENTS:raise ValueError('native trace fragment bound')
-                    fragments.append({'id':obj['ref']+':'+str(subpath),'objectRef':obj['ref'],'subpath':subpath,'commandRange':[first_command,last_command],'commands':source,'pdfXY':points,'closed':closed or points[0]==points[-1],'usage':'unclassified','runways':[],'arrows':[]})
+                    fragments.append({**({'strokePattern':pattern} if styles=='published' else {}),'id':obj['ref']+':'+str(subpath),'objectRef':obj['ref'],'subpath':subpath,'commandRange':[first_command,last_command],'commands':source,'pdfXY':points,'closed':closed or points[0]==points[-1],'usage':'unclassified','runways':[],'arrows':[]})
             points=[];source=[];subpath+=1;closed=False
         for index,c in enumerate(path):
             op=c[0]

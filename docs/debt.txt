@@ -229,3 +229,5 @@ documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Expliquer la 
 documentation | frame/aerodb/SPEC.md | changed | Expliquer les positions symboliques non lues et comptees, sans position supposee. | POINTS-20261214
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les sens par pictogramme et type aeronef, les coupures conservees et les pistes ou mains non lues. | VAC-20261214-PICTOGRAM
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les branches en tirets conservees, les nouvelles mains lues et les familles encore non lues sans preference supposee. | VAC-20261214-PATTERNS
