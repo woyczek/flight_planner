@@ -16599,3 +16599,64 @@ def d433(c):
     kg = c.js("() => document.querySelectorAll('.mp-follow .mp-fl-band > div')[1].querySelector('.mp-fl-s').textContent.trim()")
     c.eq(kg, '2340 kg', 'with a quote, « Prévu au point » keeps the fuel Fuel wrote', what='fuel with a quote')
     c.check_errors()
+
+
+
+
+# The second drawing of a VAC (AeroDB 55ece7dfb `georef.blank`): the plan of the aerodrome printed under the chart, covered by a white fill (the user,
+# 14 Dec 2026: « un blanc. plus simple, plus efficace (on ne donne pas l'apparence d'un cartouche troué) »). The invented PDF of D384: its box
+# [100 100 500 300] filled pale (0.9 grey), so a pure white pixel of the laid drawing can only come from the fill
+_D432_WHITE = r"""() => { const src = window.__mp.S.map?.getSource('sog-chart-laid'); if (!src) return null;
+  const cv = src.canvas, d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 255 && d[i + 2] === 255) n++;
+  return Math.round(n / (cv.width * cv.height) * 1000) / 10 }"""
+_D432_KEYS = r"""async ([pages]) => (await import('/modules/maps/chart_overlay.js')).overlaysOf(pages, 'VAC').map(k => k.blank)"""
+
+
+def _d432_lay(c, blank):
+    """The flight of D384 in cruise, its VAC calibrated with `blank` (None: no key), laid from « Cartes du vol »; returns the share of pure white (%)."""
+    import base64
+    pdf = _d384_pdf()
+    pages = _d384_pages(len(pdf))
+    if blank is not None:
+        pages['pages'][0]['georef']['blank'] = blank
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['procedures'] = {'dep': {'rwy': '21', 'sid': 'LFRS.SID.LUGEN1A.21'}, 'arr': {'rwy': '31R', 'star': 'LFML.STAR.NEPIX2M.31R', 'app': 'LFML.APP.ILS31R.31R'}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, pages, base64.b64encode(pdf).decode()])
+    if c.width >= 1000:
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => document.querySelectorAll('.mp-follow details[data-fold=dep] li').length === 4", timeout=8000, what='the departure charts')
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='the chart laid')
+    return c.js(_D432_WHITE), pages
+
+
+@case('D432', 'The second drawing of a VAC (the plan of the aerodrome printed under the chart, AeroDB `georef.blank`) is covered by a WHITE fill with no border, inside the laid '
+      'drawing (it follows the transparency of the chart); a list out of its form (outside the box, more than four) draws nothing', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="The user, 14 Dec 2026: « un blanc. plus simple, plus efficace (on ne donne pas l'apparence d'un cartouche troué) »; AeroDB 55ece7dfb: `georef.blank`, 1 to 4 rectangles "
+           "[x0, y0, x1, y1] in the frame of `box` (PDF, bottom-left), inside it")
+def d432(c):
+    # 1. a rectangle of 100 x 80 points in the box of 400 x 200: about a tenth of the laid drawing is white, nothing else is
+    w, pages = _d432_lay(c, [[380, 120, 480, 200]])
+    c.ok(w is not None and 8 <= w <= 12, w, 'about 10 % of the laid drawing is pure white: the second drawing covered (red before: 0 %)', what='filled')
+    c.js("() => { window.__mp.S.map.fitBounds([[-3.2, 46.2], [0, 47.8]], { animate: false }); return true }")
+    c.wait(600)
+    c.shot(f'D432_aplat_blanc_{c.width}.png')
+    # 2. the keys: a rectangle outside the box, or five, give no fill
+    bad = [dict(pages, pages=[dict(pages['pages'][0], georef=dict(pages['pages'][0]['georef'], blank=b))]) for b in
+           ([[600, 600, 700, 700]], [[110, 110, 120, 120]] * 5, [[380, 120, 480, 200]])]
+    c.eq([c.js(_D432_KEYS, [p]) for p in bad], [[[]], [[]], [[[380, 120, 480, 200]]]],
+         'a rectangle outside the box, or more than four: no fill; one inside: kept', what='keys')
+    # 3. no `blank`: no white (the drawing as before)
+    w, _ = _d432_lay(c, None)
+    c.ok(w is not None and w < 1, w, 'without `blank`, no white in the laid drawing', what='none')
+    c.check_errors()

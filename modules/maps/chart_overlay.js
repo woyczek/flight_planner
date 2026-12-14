@@ -42,6 +42,18 @@ const SRC = 'sog-chart-laid',
   ORIGINS = ['native', 'manual', 'automatic'],
   BUSY_MS = [1000, 2000, 4000, 8000];
 const fin = v => typeof v === 'number' && Number.isFinite(v);
+/** Les rectangles à vider d'une page (AeroDB 55ece7dfb `georef.blank` : le second dessin imprimé sous la carte d'une VAC, le plan d'aérodrome) : 1 à 4
+ *  [x0, y0, x1, y1] du repère de `box` (PDF, bas-gauche), chacun dans la boîte (1 point de marge, la borne d'AeroDB) ; une liste hors de sa forme : aucun. */
+const MAX_BLANK = 4;
+
+function blankOf(g) {
+  const r = g?.blank,
+    b = g?.box,
+    inside = v => Array.isArray(v) && v.length === 4 && v.every(fin) && v[2] - v[0] >= 1 && v[3] - v[1] >= 1 && v[0] >= b[0] - 1 && v[1] >=
+    b[1] -
+    1 && v[2] <= b[2] + 1 && v[3] <= b[3] + 1;
+  return Array.isArray(r) && r.length >= 1 && r.length <= MAX_BLANK && r.every(inside) ? r.map(v => v.slice()) : [];
+}
 /** Le mot court d'une sorte, celui des cartes publiées (une approche aux instruments : IAC). */
 const SHORT = {
   APP: 'IAC'
@@ -63,7 +75,7 @@ function frameOk(p) {
 }
 
 /** Les clés des feuilles à poser pour une sorte (ou pour une fiche de procédure), cherchées dans l'index lu (chartPages) : [{ id, sha256, page, name, origin, cycle, outdated, box,
- *  corners }], vide quand il n'y a rien à superposer (pas d'index sur ce poste, aucune page calée, un cadre ou une taille qui manquent). kind : la sorte de la ligne ; rec : la fiche d'une
+ *  corners, blank }], vide quand il n'y a rien à superposer (pas d'index sur ce poste, aucune page calée, un cadre ou une taille qui manquent). kind : la sorte de la ligne ; rec : la fiche d'une
  *  procédure (sa seule page à superposer). SOG-0843, 14 déc. (l'ergonome) : le correctif est général, n feuilles — TOUTES les pages courantes calées de la sorte, de tous les fichiers (les deux
  *  feuilles d'un atlas VAC, deux cartes d'aérodrome), chacune sa ligne ; avant, « une seule page calée » exigée, et rien n'était offert dès qu'il y en avait deux. `name` : le TITRE de la
  *  feuille lu dans l'index quand c'en est un (titleFrom `page`, jamais le nom du fichier « AD-2.<OACI> »), sinon ''. Aucun numéro de page ne se dit à l'écran. */
@@ -96,7 +108,8 @@ export function overlaysOf(read, kind, rec) {
       cycle: typeof page.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(page.cycle) ? page.cycle : null,
       outdated: page.outdated === true,
       box: g.box.slice(),
-      corners: g.corners.map(q => [q[0], q[1]])
+      corners: g.corners.map(q => [q[0], q[1]]),
+      blank: blankOf(g) // l'aplat blanc du second dessin (render)
     };
   });
 }
@@ -232,6 +245,14 @@ export async function render(bytes, L) {
       viewport: vp,
       annotationMode: lib.AnnotationMode?.DISABLE ?? 0
     }).promise;
+    // le second dessin d'une VAC (le plan d'aérodrome imprimé sous la carte) : couvert d'un APLAT BLANC sans bord, la couleur du papier, dans le dessin
+    // même — il suit donc la transparence de la carte posée (l'utilisateur, 14 déc. : « un blanc. plus simple, plus efficace »)
+    const g2 = cv.getContext('2d');
+    g2.fillStyle = '#ffffff';
+    for (const [bx0, by0, bx1, by1] of Array.isArray(L.blank) ? L.blank : []) {
+      const q = [vp.convertToViewportPoint(bx0, by0), vp.convertToViewportPoint(bx1, by1)];
+      g2.fillRect(Math.min(q[0][0], q[1][0]), Math.min(q[0][1], q[1][1]), Math.abs(q[1][0] - q[0][0]), Math.abs(q[1][1] - q[0][1]));
+    }
     // le cadre : (x0, y0), (x1, y0), (x1, y1), (x0, y1) de l'espace utilisateur, dans l'ordre des coins de l'index
     const [x0, y0, x1, y1] = L.box,
       pts = [
