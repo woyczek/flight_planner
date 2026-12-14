@@ -9470,7 +9470,7 @@ _D423_CLICK = r"""(mods) => { const a = document.querySelector('.mp-follow [data
       rule="SOG-0903 (the user, 14 Dec 11:35: « si on clique, c\'est un lien externe, et le lanceur n\'a toujours pas la carte »; the ergonomist: one function of AeroDB called at the click by the CARTES "
            "links, the title stays ONE link, a paired phone keeps the remote link; a launcher-side lot is not delivered until a screen calls it); played through the real panel, openChart replaced by a recorder "
            "(the function itself: K1707, with the launcher invented)")
-def d418(c):
+def d423(c):
     _d38x_open(c)
     c.js(_D384_SET, [_D380_URLS, _D380_RECS, {'state': 'ok', 'built': '2026-12-09T10:00:00Z', 'pages': [], 'procedures': {}}, ''])
     _d38x_redraw(c, fold=False)
