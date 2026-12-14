@@ -7918,7 +7918,23 @@
    "state": "known"
   }
  ],
- "decisions": [],
+ "decisions": [
+  {
+   "id": "Q-0394",
+   "fiche": "",
+   "app": "",
+   "question": "Fond satellite : peux-tu lancer un essai de deux minutes sur ton poste, et me recopier la grosse ligne de la page ?",
+   "context": "Dans PowerShell, sur le poste du lanceur : cmd /c \"git -C E:\\DEFA show 7dfd59731:tools/probe_satellite.py | python -I -\". La page s’ouvre seule (sinon http://127.0.0.1:8765/, la commande affiche l’adresse si ce port est pris ; jamais le 8000). C’est un petit script autonome : il ne lit ni n’écrit aucun fichier, il demande UNE image satellite du monde entier à Esri, depuis un cadre isolé comme le sera le volet ; Esri voit ton adresse IP, rien d’autre de toi. Il s’arrête seul en 10 minutes, ou par Ctrl+C. Recopie la ligne « Fond satellite : … » telle quelle dans ta réponse.",
+   "options": [
+    "Fond satellite : OK",
+    "Fond satellite : ÉCHEC (je recopie la cause dans la réponse)",
+    "Pas maintenant"
+   ],
+   "since": "2026-12-14",
+   "state": "todo",
+   "recommended": 0
+  }
+ ],
  "readers": [
   {
    "id": "Q-0385",
