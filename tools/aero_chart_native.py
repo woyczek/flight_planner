@@ -12,7 +12,6 @@ Returns { native: { (sha256, page): record | None }, pages: { sha256: page count
 `aero_charts.build`. A native record carries the frame of its viewport (`frame: 'bl'`, `box`, `corners`) when it has one; `geometry` (the first three pages) lets the build put the author's calages in the same
 frame (SOG-0843 lot 3). Standard library only."""
 import hashlib
-import math
 import os
 import sys
 import time
@@ -45,7 +44,7 @@ def _numbers(v):
     if not isinstance(v, list) or len(v) > MAX_NUMBERS:
         raise ValueError('bad array')
     for x in v:
-        if type(x) not in (int, float) or not math.isfinite(x):
+        if type(x) not in (int, float) or not -A.MAX_COORD <= x <= A.MAX_COORD:      # bounds only (`isfinite` of a huge integer overflows)
             raise ValueError('bad number')
     return v
 
@@ -104,7 +103,7 @@ def box_of(text):
     if why:
         return None
     v = doc.get('box') if isinstance(doc, dict) else None
-    if not isinstance(v, list) or len(v) != 9 or any(type(x) not in (int, float) or not math.isfinite(x) or abs(x) > A.MAX_COORD for x in v):
+    if not isinstance(v, list) or len(v) != 9 or any(type(x) not in (int, float) or not -A.MAX_COORD <= x <= A.MAX_COORD for x in v):
         return None
     media, crop, rotate = [float(x) for x in v[:4]], [float(x) for x in v[4:8]], v[8]
     if type(rotate) is not int or rotate % 90:

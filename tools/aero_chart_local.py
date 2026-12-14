@@ -20,7 +20,6 @@ again (page count, geometry, native and automatic calage) only when its hash or 
 closed form under eaip/ or vac/ only; the route recomputes the hash of the bytes it serves. Standard library only."""
 import hashlib
 import json
-import math
 import os
 import re
 import sys
@@ -614,7 +613,7 @@ def auto_of(text, number, sha=None):
             raise ValueError('page')
         rec['cal'] = {'lon': cal['longitude'], 'lat': cal['latitude']}
         r = cal['residualPdfPt']
-        if type(r) in (int, float) and math.isfinite(r) and 0 <= r <= A.MAX_RESIDUAL:
+        if type(r) in (int, float) and 0 <= r <= A.MAX_RESIDUAL:
             rec['cal']['residual'] = r
         if second <= set(cal):
             rec['cal'].update(frame=cal['mapFrameBoundsPdf'], blank=cal['blankBoundsPdf'])

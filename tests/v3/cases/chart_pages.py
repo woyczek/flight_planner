@@ -4292,3 +4292,31 @@ def k1727(c):
     c.eq((out['got'], out['none']), ([{'id': 'P1', 'chart': page['title']}, {'id': 'P2'}], [{'id': 'P1'}, {'id': 'P2'}]), 'each record with the chart that chartFor names; no file, the records as they are', what='charted')
     c.eq(out['only'], [['VOR RWY 10', '10', page['title'] + '.pdf'], ['VOR RWY 10', '10', 'AD_2_LFRN_IAC_OTHER.pdf']], 'the carried chart and the environment chart are not « chart only »', what='list')
     c.eq((out['laid'], out['kept']), (['a' * 64, None], True), 'overlay on the chart that the index calibrates; an index not read leaves the list as it is', what='offered list')
+
+
+@case('K1732', 'An integer of hundreds of digits in a number of a calage (a shared file, the answer of a child) is a refused value, never an error that stops the building', 'K', tags=('chart-pages',), static=True,
+      rule='Sécurisation (14 December 2026): `math.isfinite` of such an integer raises OverflowError; a number is checked by its bounds alone (NaN and the infinities fail them)')
+def k1732(c):
+    A = _mod()
+    _local()
+    import aero_chart_native as N
+    huge = 10 ** 400
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 100, 100], 'corners': [[1.0, 45.0], [1.1, 45.0], [1.1, 45.1], [1.0, 45.1]]}
+
+    def refused(f):
+        try:
+            f()
+        except (A.Refused, ValueError):
+            return 'refused'
+        except OverflowError:
+            return 'overflow'
+        return 'taken'
+
+    c.eq(A.check_georef(dict(geo)), geo, 'the calage of the case is a good one', what='good')
+    bad = [dict(geo, box=[0, 0, huge, 100]), dict(geo, corners=[[huge, 45.0]] + geo['corners'][1:]), dict(geo, residual=huge, unit='pt'), dict(geo, blank=[[0, 0, huge, 10]]),
+           dict(geo, box=[0, 0, float('nan'), 100]), dict(geo, box=[0, 0, float('inf'), 100])]
+    c.eq([refused(lambda: A.check_georef(g)) for g in bad], ['refused'] * 6, 'a huge integer, NaN or an infinity: a refused value', what='georef')
+    c.eq((A._finite([0, huge], 2), A._finite([0, float('nan')], 2), A._finite([0, 1.5], 2)), (False, False, True), 'the arrays of the base calage', what='finite')
+    c.eq([refused(lambda: N._numbers(v)) for v in ([huge], [float('nan')], [1, 2.5])], ['refused', 'refused', 'taken'], 'the arrays of a page read by the native child', what='native')
+    c.eq(N.box_of('{"box": [0, 0, ' + str(huge) + ', 10, 0, 0, 10, 10, 0]}'), None, 'the geometry of a page: none', what='box')
+

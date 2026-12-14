@@ -18,7 +18,6 @@ import datetime
 import hashlib
 import importlib.util
 import json
-import math
 import os
 import re
 import stat
@@ -144,7 +143,7 @@ def _text(v, pattern=None, limit=MAX_TITLE):
 
 
 def _number(v, low, high):
-    if type(v) not in (int, float) or not math.isfinite(v) or not low <= v <= high:
+    if type(v) not in (int, float) or not low <= v <= high:      # bounds only: a huge integer compares, `isfinite` of it overflows; NaN fails the comparison
         raise Refused('bad-value')
     return v
 
@@ -162,7 +161,7 @@ def check_georef(g):
         raise Refused('bad-shape')
     if 'residual' in g:
         r = g['residual']
-        if type(r) not in (int, float) or not math.isfinite(r) or not 0 <= r <= MAX_RESIDUAL or g['unit'] not in UNITS:
+        if type(r) not in (int, float) or not 0 <= r <= MAX_RESIDUAL or g['unit'] not in UNITS:
             raise Refused('bad-value')
     group = [k in g for k in ('frame', 'box', 'corners')]
     if any(group) and not all(group):
@@ -670,7 +669,7 @@ def _review_task(t, icao, feedback, base, work, counts, frames=None):
         if _automatic_base(cal):
             georef = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84'}
             r = cal.get('residualPdfPt')
-            if type(r) in (int, float) and math.isfinite(r) and 0 <= r <= MAX_RESIDUAL:
+            if type(r) in (int, float) and 0 <= r <= MAX_RESIDUAL:
                 georef.update(residual=r, unit='pt')
             if frames is not None:
                 f = _frame_record('media', (cal.get('longitude'), cal.get('latitude')), cal.get('boundsPdf'), _base_page(base, kind, page, sha))
@@ -724,7 +723,7 @@ def _base_calibration(base, kind, page, sha):
 # the clicks on a picture rendered by pdfium, which is the CropBox after /Rotate, stretched to widthPt x heightPt. A viewer (pdf.js) draws the CropBox after /Rotate. The build puts both in PDF user
 # space (frame 'bl') with the geometry of the page read by the native child, so that the page drawn and its corners can never disagree. Identical when CropBox = MediaBox and /Rotate = 0.
 def _finite(v, n):
-    return isinstance(v, (list, tuple)) and len(v) == n and all(type(x) in (int, float) and math.isfinite(x) and abs(x) <= MAX_COORD for x in v)
+    return isinstance(v, (list, tuple)) and len(v) == n and all(type(x) in (int, float) and -MAX_COORD <= x <= MAX_COORD for x in v)
 
 
 def _manual_axes(refs):
