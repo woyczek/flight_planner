@@ -1131,8 +1131,8 @@ def original_paths(data, shas, manifest=None, local=None):
     return out
 
 
-# ------------------------------------------------------------------------------------------------ the original of one drawable page (SOG-0843 lot 3: the launcher's GET route; writes nothing)
-ORIGINAL_CODES = {'bad-sha': 400, 'bad-page': 400, 'unknown': 404, 'not-calibrated': 404, 'not-on-disk': 404, 'linked': 403, 'too-large': 413, 'not-pdf': 415, 'hash-mismatch': 409, 'busy': 503}
+# ------------------------------------------------------------------------------------------------ the original of one page of the file (SOG-0843 lot 3: the launcher's GET route; writes nothing)
+ORIGINAL_CODES = {'bad-sha': 400, 'bad-page': 400, 'unknown': 404, 'not-on-disk': 404, 'linked': 403, 'too-large': 413, 'not-pdf': 415, 'hash-mismatch': 409, 'busy': 503}
 PAGE_ARG = re.compile(r'[1-9][0-9]{0,3}')
 _ORIGINALS = threading.BoundedSemaphore(2)      # two originals read at a time at most, taken without waiting (else « busy »: not now, never a failure)
 
@@ -1192,11 +1192,11 @@ def _original_bytes(data, sha, size):
 
 @contextlib.contextmanager
 def original_read(data, sha, page):
-    """`with original_read(data, sha, page) as (code, body):` the original of ONE drawable page, for « Superposer »: (None, bytes) or (code, None), the code from ORIGINAL_CODES. The key
-    { sha256, page } is looked up in the file of pages (never a path or a name from the request); only a current page with the frame of its calage and the size of its original is served, and
-    only when the bytes read have that size and that hash. The lock of the file is released before the original is read; the token of the two originals is held until the block ends (the
+    """`with original_read(data, sha, page) as (code, body):` the original of ONE page of the file, for « Superposer » and the screen of the cards: (None, bytes) or (code, None), the code from ORIGINAL_CODES. The key
+    { sha256, page } is looked up in the file of pages (never a path or a name from the request); any page the file holds with the size of its original is served (calibrated or not, the
+    former page of a reissued card too: `stale`), and only when the bytes read have that size and that hash. The lock of the file is released before the original is read; the token of the two originals is held until the block ends (the
     answer written: a slow client keeps its bytes inside the bound); the server never parses the PDF."""
-    code, size = _drawable_original(data, sha, page)
+    code, size = _listed_original(data, sha, page)
     if code:
         yield code, None
         return
@@ -1215,8 +1215,8 @@ def original(data, sha, page):
         return got
 
 
-def _drawable_original(data, sha, page):
-    """(None, the size of its original) for a drawable page of the file, else (code, None); the lock of the file is taken and released here."""
+def _listed_original(data, sha, page):
+    """(None, the size of its original) for a page of the file, else (code, None); the lock of the file is taken and released here."""
     if type(sha) is not str or not SHA.fullmatch(sha):
         return 'bad-sha', None
     if type(page) is str and PAGE_ARG.fullmatch(page):
@@ -1233,8 +1233,6 @@ def _drawable_original(data, sha, page):
     entry = next((e for e in rows if e['page'] == page), None)
     if entry is None:
         return ('bad-page' if rows else 'unknown'), None
-    if not drawable(entry):
-        return 'not-calibrated', None
     if 'bytes' not in entry:
         return 'not-on-disk', None
     return None, entry['bytes']

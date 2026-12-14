@@ -1,4 +1,4 @@
-"""The launcher's route GET /__setup/chart-original?sha256=<64 hex>&page=<n> (SOG-0843 lot 3, « Superposer »): the bytes of the original of ONE calibrated page of the file of chart pages, for
+"""The launcher's route GET /__setup/chart-original?sha256=<64 hex>&page=<n> (SOG-0843 lot 3, « Superposer »): the bytes of the original of ONE page of the file of chart pages, for
 pdf.js in the page of this workstation. Mounted by `tools/launch.py` (Setup._get_chart_original); the key, the two places, the links and the bytes are judged by `aero_charts.original`.
 
 - This workstation only: the address of the client is a loopback one (127.0.0.1, ::1), the request came neither through the local network server nor through the relay, `Setup._allowed` holds

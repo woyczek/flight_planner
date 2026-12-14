@@ -1687,7 +1687,7 @@ def _dirs(root):
     return sorted(os.path.relpath(os.path.join(b, x), root) for b, ds, _f in os.walk(root) for x in ds)
 
 
-@case('K1509', 'Chart pages: the original of ONE drawable page is read by its key in the file of pages — a strict sha256 and a bounded page, only a current page with the frame of its calage and its size, two places only (the author\'s sources/<sha256>.pdf, then the catalogue manifest confined under aip-replay/), no link or junction on the chain and one name only, 32 MB at most, %PDF- at the start, the size and the SHA-256 of the very bytes served; closed codes; nothing written',
+@case('K1509', 'Chart pages: the original of ONE page is read by its key in the file of pages — a strict sha256 and a bounded page, any page of the file with its size (calibrated or not, stale too), two places only (the author\'s sources/<sha256>.pdf, then the catalogue manifest confined under aip-replay/), no link or junction on the chain and one name only, 32 MB at most, %PDF- at the start, the size and the SHA-256 of the very bytes served; closed codes; nothing written',
       'K', tags=('chart-pages',), static=True,
       rule='SOG-0843 lot 3 (Sécurisation\'s single list of 8 Dec 2026 and its conditions for commit B: the lock of the file released before the original is read, two originals at a time taken without waiting, « busy » a closed « not now »; the cases red before: an uppercase / « .. » / 63-character sha, a page out of bounds, a junction on sources/, a catalogue row in ../, bytes that do not match the name, 32 MB + 1, the tree of data/ the same before and after)')
 def k1509(c):
@@ -1724,7 +1724,7 @@ def k1509(c):
         bad_page = ['0', '01', '-1', '1.0', '+1', ' 1', '1 ', '2001', '10000', '', True, 1.0, 0, 2001]
         c.eq([get(S['ok'], p)[0] for p in bad_page], ['bad-page'] * len(bad_page), 'a page that is not 1 to 2000 written plainly', what='bad page')
         c.eq([get(S['ok'], '9')[0], get(sha('never'))[0]], ['bad-page', 'unknown'], 'a page the file does not hold for a known original; an original the file does not know', what='not in the file')
-        c.eq([get(S['ok'], '2')[0], get(S['ok'], '3')[0], get(S['ok'], '4')[0]], ['not-calibrated'] * 3, 'no calage, a stale page, a calage without its frame: not calibrated (never served)', what='not drawable')
+        c.eq([get(S['ok'], p) for p in ('2', '3', '4')], [(None, ok)] * 3, 'no calage, the former page of a reissued card (stale), a calage without its frame: the original is served (the screen of the cards shows them)', what='not drawable')
         c.eq(get(S['nobytes'])[0], 'not-on-disk', 'a page without the size of its original: no original at the build', what='no bytes')
         c.eq(get(S['dotdot'])[0], 'not-on-disk', 'a manifest row in ../ is never followed (the file beside aip-replay/ is not read)', what='dotdot')
         c.eq(get(S['notpdf'])[0], 'not-pdf', 'bytes that do not start with %PDF-', what='not pdf')
@@ -1743,7 +1743,7 @@ def k1509(c):
         finally:
             A._ANALYSIS.release()
         c.eq((tree(d.root), _dirs(d.root)), (before, dirs), 'the tree of data/ is the same before and after (nothing written, no folder made)', what='tree')
-        c.ok(set(A.ORIGINAL_CODES) == {'bad-sha', 'bad-page', 'unknown', 'not-calibrated', 'not-on-disk', 'linked', 'too-large', 'not-pdf', 'hash-mismatch', 'busy'}, sorted(A.ORIGINAL_CODES),
+        c.ok(set(A.ORIGINAL_CODES) == {'bad-sha', 'bad-page', 'unknown', 'not-on-disk', 'linked', 'too-large', 'not-pdf', 'hash-mismatch', 'busy'}, sorted(A.ORIGINAL_CODES),
              'the closed list of the codes')
         # links: a hard link (two names), a junction on sources/, a junction on chart-review/
         d.write_bytes(('elsewhere', 'keep.pdf'), linked)
@@ -2054,7 +2054,7 @@ def k1544(c):
         A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {x: 1 for x in o}, 'geometry': {(hv, 1): geometry}, 'counts': []},
                 auto=lambda o, cancelled: ({hv: [{'page': 1, 'size': [420.0, 595.0], 'cal': cal}]}, []))
         c.eq(A.original(d.root, hv, 1), (None, bodies['AD-2.LFZZ.pdf']), 'the calibrated VAC page: the bytes of data/local/vac/<cycle>/AD-2.LFZZ.pdf', what='served')
-        c.eq(A.original(d.root, hi, 1), ('not-calibrated', None), 'an IAC of the eAIP cache: listed, not calibrated, not served', what='IAC')
+        c.eq(A.original(d.root, hi, 1), (None, bodies['AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z.pdf']), 'an IAC of the eAIP cache: listed, not calibrated, served (the screen of the cards)', what='IAC')
         man_path = os.path.join(d.root, *L.MANIFEST)
         good = open(man_path, 'rb').read()
         doc = json.loads(good)
