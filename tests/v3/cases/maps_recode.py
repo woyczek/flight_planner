@@ -15637,6 +15637,8 @@ def d414(c):
     c.eq(c.js(seen), {'pos': 'expanded', 'inView': True, 'panel': False, 'pressed': 'false'}, '« i » in the Plan view scrolls to the '
          'plan\'s legend, the sheet expanded; no legend panel over the drawing, the chip not pressed (red before: greyed, the tap did '
          'nothing)', what='i in the Plan view')
+    c.wait(300)
+    c.shot(f'D414_plan_legend_{c.width}.png')
     # the profile chip gives the profile back, the sheet still expanded: the profile fills the body (D86 unchanged)
     c.tap('[data-module="maps"] .mp-chip[data-view="profile"]')
     c.until("() => !window.__mp.S.dpanel && !document.querySelector('[data-module=\"maps\"] .mp-prof').hidden", timeout=4000, what='the profile back')
@@ -15686,10 +15688,13 @@ def d416(c):
     box = c.js("() => { const r = document.querySelector('[data-module=\"maps\"] .mp-chip[data-view=nav]').getBoundingClientRect(), "
                "x = r.left + r.width / 2, y = r.top + r.height / 2; return [x, y, !!document.elementFromPoint(x, y)?.closest('.mp-chip[data-view=nav]')] }")
     c.ok(box[2], f'{box}', 'the centre of the greyed chip is the chip, not covered', what='plan chip reach')
+    c.js("() => document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")   # the bench's own note: the one shown is the chip's
     (c.page.touchscreen.tap if c.phone else c.page.mouse.click)(box[0], box[1])
     c.until(f"() => (window.__notes || []).includes({json.dumps(want)})", timeout=3000, what='the cause said by the notification')
     c.eq(c.js("() => [window.__mp?.S?.dpanel || null, document.querySelector('[data-module=\"maps\"] .mp-chip[data-view=nav]').getAttribute('aria-pressed')]"),
          [None, 'false'], 'the tap on a greyed chip changes no view', what='no view change')
+    c.eq(c.js("() => [...document.querySelectorAll('#fNotes .f-note > span')].map(x => x.textContent)"), [want], 'the note shown is the chip\'s cause', what='note shown')
+    c.shot(f'D416_greyed_tap_{c.width}.png')
     # B. a route of one point: the weather's chip greyed says why
     f = flight()
     f['route'] = dict(f['route'], text='LFRS', arr='', points=f['route']['points'][:1])
