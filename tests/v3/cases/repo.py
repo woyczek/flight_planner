@@ -3319,7 +3319,7 @@ def i41(c):
 
 
 @case('I42', 'The former labs/ is archived: _archives/2026-11-11_labs/ with its DEPRECATED file, not published, not shipped, and no live page or tool reads labs/ any more (SOG-0152)', 'I', static=True,
-      rule='SOG-0152 (the user: « archiver »): labs/ moved by git mv to _archives/2026-11-11_labs/ with a « DEPRECATED - 2026-11-11 » file; tools/build_pages.py (SKIP) and tools/publish_dist.py (EXCLUS) leave _archives/ out; the dispos package reads its example page from the archive; the Administration card no longer links the primitives page; no source reads labs/ (history notes and the changelog keep the old name)')
+      rule='SOG-0152 (the user: « archiver »): labs/ moved by git mv to _archives/2026-11-11_labs/ with a « DEPRECATED - 2026-11-11 » file; tools/build_pages.py (SKIP) and tools/publish_dist.py (its closed white list, NEVER_DIR) leave _archives/ out; the dispos package reads its example page from the archive; the Administration card no longer links the primitives page; no source reads labs/ (history notes and the changelog keep the old name)')
 def i42(c):
     root = c.root
     c.ok(not (root / 'labs').exists(), '', 'labs/ is gone from the root')
@@ -3328,7 +3328,8 @@ def i42(c):
     bp = (root / 'tools' / 'build_pages.py').read_text(encoding='utf-8')
     pd = (root / 'tools' / 'publish_dist.py').read_text(encoding='utf-8')
     c.ok(re.search(r"SKIP = \([^)]*'_archives/'", bp) is not None, '', 'the site is built without _archives/ (tools/build_pages.py SKIP)')
-    c.ok(re.search(r"EXCLUS = \([^)]*'_archives/'", pd) is not None and "'_archives/2026-11-11_labs/dispos_timeline.html'" in pd, '', 'the version archive leaves _archives/ out; the dispos package reads its example from the archive')
+    never = re.search(r"NEVER_DIR = \([^)]*'_archives'", pd) is not None and re.search(r"ALLOW = \(\s*'_archives", pd) is None
+    c.ok(never and "'_archives/2026-11-11_labs/dispos_timeline.html'" in pd, '', 'the version archive leaves _archives/ out; the dispos package reads its example from the archive')
     rc, out, err = c.git('grep', '-nE', r"labs/(design_primitives|dispos_timeline|tests_mobile)", '--', '*.py', '*.js', '*.html', '*.yml', '*.json', ':(exclude)_archives', ':(exclude)apps/aide/docs_bundle.js')
     hits = [l for l in out.splitlines() if l and '_archives' not in l]
     c.ok(not hits, f'{len(hits)} source(s) still read labs/, first: {hits[0][:160] if hits else ""}', 'no source reads labs/')
@@ -6951,3 +6952,37 @@ def i106(c):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+
+
+@case('I107', 'The delivery package is a closed white list (tools/publish_dist.py): what the tree gives passes its own control, and a path off the list, a map, a secret, the path of a workstation or a missing module is refused', 'I', static=True,
+      rule='14 Dec 2026 (the ergonomist, before the beta testers): a CLOSED white list, no exclusions; never tests/, demo, rad/, .claude/, organisation/, lab/, secrets/, data/, _archives/, a maquette folder, a PDF or a map, a token or the file of a workstation; the script says the files and the weight.')
+def i107(c):
+    import importlib
+    import sys
+    sys.path.insert(0, str(c.root / 'tools'))
+    pd = importlib.import_module('publish_dist')
+    tracked = set(c.git('ls-files')[1].splitlines())
+    named = pd.named_tools()
+    files = {p: (c.root / p).read_bytes() for p in tracked if pd.listed(p, named) and not pd.forbidden(p) and (c.root / p).is_file()}
+    whole = files[pd.BUNDLE]
+    files[pd.BUNDLE] = pd.docs_bundle(files)  # what the archive holds: the help bundle of the shipped documents only
+    got = pd.check_package(files, tracked)
+    c.eq(got, [], 'the package of this tree passes its own control (a new module of the launcher is added to TOOLS)', what='control')
+    c.ok(len(files) > 1000 and all(p in files for p in ('tools/launch.py', 'frame/app.js', 'lancer.cmd', 'LICENSE.md', 'docs/INSTALL.md', 'docs/VERSION.md')), len(files), 'what a pilot runs is in it')
+    never = ('tests/', 'rad/', '.claude/', 'organisation/', 'lab/', 'secrets/', 'data/', '_archives/', 'tools/demo/', 'examples/', 'mobile/')
+    c.eq([p for p in files if p.startswith(never) or '/maquette/' in p or '/test/' in p or p.endswith(('.pdf', '.tif', '.mbtiles'))], [], 'nothing of the forbidden folders, no map', what='never')
+    drive = b'E' + b':\\'
+    refused = [
+        ('a folder that is not listed', {'modules/x/captures/a.js': b''}, 'hors liste'),
+        ('a PDF', {'docs/a.pdf': b''}, 'interdit'),
+        ('the help bundle of the whole repository (security audits, specifications)', {pd.BUNDLE: whole}, 'hors du paquet'),
+        ('a token', {'frame/x.js': b"t = '" + b'gh' + b'p_' + b'a' * 36 + b"'"}, 'secret probable'),
+        ('the folder of a user', {'frame/y.js': b'C:' + b'\\Users\\' + b'someone\\x'}, 'chemin d\u2019un poste'),
+        ('a drive path written as a default', {'tools/launch.py': files['tools/launch.py'] + b"\nX = r'" + drive + b"thing'\n"}, 'en dur'),
+    ]
+    for what, extra, word in refused:
+        out = pd.check_package({**files, **extra}, tracked)
+        c.ok(any(word in x for x in out), out[:3], f'refused: {what}', what=what)
+    for gone, word in (('tools/safe_json.py', 'import absent'), ('tools/regen/vfr.py', 'verbe du lanceur absent'), ('modules/fuel/model.js', 'fichier appel\u00e9 absent')):
+        out = pd.check_package({p: d for p, d in files.items() if p != gone}, tracked)
+        c.ok(any(word in x and gone in x for x in out), out[:3], f'a missing {gone} is said', what=gone)

@@ -1,9 +1,9 @@
 """Archive de livraison d'une version publiée : dist/xplane-web-suite-<version>.zip, son empreinte SHA-256 et sa mention
 dans le CHANGELOG.
 
-L'archive contient le code seul : les fichiers suivis par git au tag de la version (v<version>), sous le dossier
-xplane-web-suite-<version>/, sans aucune donnée — ni data/ (dépôt séparé, jamais dans le dépôt du code), ni les jeux
-d'exemple (examples/ : EXCLUS ci-dessous). Comme « git archive », mais avec les vraies images : les fichiers gérés par Git LFS
+L'archive contient ce qu'un pilote exécute, et rien d'autre : les fichiers suivis par git au tag de la version (v<version>)
+que nomme la liste blanche ALLOW / TOOLS, sous le dossier xplane-web-suite-<version>/ ; check_package() relit le résultat et
+n'écrit rien sur un refus. La liste des fichiers et le poids sont écrits à côté (<zip>.files.txt). Les vraies images : les fichiers gérés par Git LFS
 (images, polices…) sont pris dans le magasin LFS local (.git/lfs/objects), et non laissés en pointeurs de quelques
 octets. Objet LFS absent localement : « git lfs fetch origin v<version> » est lancé une fois, puis l'archive est
 refaite ; s'il manque encore, rien n'est écrit.
@@ -26,17 +26,202 @@ Usage (à la racine du dépôt, après la publication de la version : tag v<vers
     python tools/publish_dist.py 4.8.0 --force               # refaire une archive existante
     python tools/publish_dist.py 4.8.0 --sans-modules        # sans les paquets de modules
     python tools/publish_dist.py --modules-seulement --ref HEAD --sans-changelog --dist <dossier>   # essai d'un paquet
+    python tools/publish_dist.py 6.0.0-alpha.6 --ref HEAD --sans-modules --dist <dossier hors dépôt>   # essai de l'archive
 Lanceurs : tools/publish_dist.sh (bash) et tools/publish_dist.cmd (Windows), mêmes arguments.
 """
-import argparse, hashlib, io, os, re, subprocess, sys, time, zipfile
+import argparse, ast, fnmatch, hashlib, io, json, os, posixpath, re, shutil, subprocess, sys, time, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # tools/version_stamps.py
 
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 PREFIX = 'xplane-web-suite'
-# données, même fictives : jamais livrées (le code seul ; les données viennent du dépôt de données, INSTALL.md)
-EXCLUS = ('examples/', 'data/', '_archives/')  # les archives (SOG-0152) ne partent pas dans l'archive de version
 LFS_HEAD = b'version https://git-lfs.github.com/spec/v1'
+# ---- le contenu de l'archive : une liste BLANCHE fermée (14 déc. 2026, les règles de l'ergonome avant les bêta-testeurs). Rien n'entre qui n'y est pas ;
+# check_package() relit le zip fini et n'écrit rien s'il trouve un chemin hors liste, un chemin interdit, un secret ou le chemin d'un poste, ou un fichier
+# qu'un autre appelle et qui manque. Dans un motif, « * » ne passe pas « / » : un sous-dossier neuf (test/, maquette/…) n'entre donc jamais tout seul.
+ALLOW = (
+    'index.html manifest.webmanifest sw.js repository_tree lancer.cmd lancer.sh installer_bibliotheques.cmd installer_bibliotheques.sh '
+    'LICENSE.md README.md LICENSES/*.txt config/repository_tree assets/*.svg '
+    'docs/INSTALL.md docs/VERSION.md docs/tutorial/installation.*.md docs/tutorial/installation.*.html docs/tutorial/img/*.png docs/tutorial/img/*.svg '
+    'docs/MANUEL_UTILISATEUR.md docs/MANUEL_PLANIFICATEUR.md docs/MANUEL_ADMINISTRATEUR.md docs/*/MANUEL_UTILISATEUR.md docs/*/MANUEL_PLANIFICATEUR.md '
+    'docs/*/MANUEL_ADMINISTRATEUR.md docs/images/*.png docs/tutorial/first_report.*.md docs/tutorial/fuel_profile.*.md '
+    'docs/technique/PROMPT_GENERATEUR_MISSIONS.md '  # lu par la page de maintenance (le prompt des missions est-il à jour ?)
+    'AircraftDB/aircraft_icons.js AircraftDB/aircraft_types.txt AircraftDB/datafile.py AircraftDB/update_aircraft_db.py AircraftDB/update_fleet.py '
+    'FuelDashboard/index.html '
+    'apps/*/*.html apps/*/*.js apps/*/*.css apps/cr/*/*.html apps/outils/pelicandromes/*.html apps/cpco/jspdf.LICENSE apps/cpco/jspdf.SOURCE.txt '
+    'frame/*.js frame/*.css frame/*.html frame/*.webmanifest frame/lib/*.js frame/store/*.js frame/settings/*.js frame/settings/help/*.md '
+    'frame/help/*.js frame/help/*.json frame/help/*.fr.md frame/help/*.en.md frame/help/*.de.md frame/help/*.es.md '
+    'frame/help/tutorial/*.fr.md frame/help/tutorial/*.en.md frame/help/tutorial/*.de.md frame/help/tutorial/*.es.md frame/help/tutorial/img/*.png '
+    'frame/design/*.css frame/design/aqua/*.webp frame/design/aqua/day/*.webp frame/design/aqua/night/*.webp '
+    'frame/aerodb/*.js frame/aerodb/*.css frame/aerodb/*.json frame/aerodb/sources/*.json frame/aerodb/build/headless.html frame/aerodb/build/headless.js '
+    'modules/*/*.js modules/*/*.yaml modules/*/families/*.js modules/*/lib/*.js modules/*/lib/*.css modules/*/help/*.md '
+    'shared/*.js shared/*.css shared/carto/*.js shared/carto/*.css shared/carto/villes_geonames.csv '
+    'shared/deco/*/*.webp shared/deco/*/*/*.webp shared/deco/*/*/*/*.webp '  # les planches sources (PNG) n'y sont pas : aucune page ne les lit
+    'shared/fonts/*.woff2 shared/fonts/*.txt shared/icons/*.js shared/icons/*/*.webp shared/icons/skeuo/*/*.webp '
+    'shared/mission_core/*.js shared/mission_core/*.css shared/mission_core/families/*.js shared/mission_core/vendor/* '
+    'shared/textures/*.webp shared/textures/CREDITS.md shared/vendor/pdfjs/* '
+    'tools/data_template/*.md tools/data_template/*/*.json tools/data_template/*/*.js tools/data_template/*/*.yaml tools/data_template/*/.gitkeep '
+    'tools/jeu_essai/*.md tools/jeu_essai/*.js tools/jeu_essai/*/*.json tools/jeu_essai/*/*.js tools/jeu_essai/*/*.yaml tools/jeu_essai/*/*.md '
+    'tools/jeu_essai/*/*/*.json tools/jeu_essai/*/*/*.js tools/jeu_essai/*/*/*.yaml tools/jeu_essai/*/*/*.md tools/jeu_essai/*/*/*/*.json '
+    'tools/jeu_essai/*/*/*/*.yaml tools/jeu_essai/*/*/*/*.md'
+).split()
+# tools/ : la liste NOMINATIVE de ce que lancent le lanceur, ses verbes (tools/regen/, chargés par dossier) et les installateurs.
+# Un module ajouté s'ajoute ici : sans lui, check_package() refuse le paquet (import, verbe ou script appelé absent).
+TOOLS = (
+    'aero_chart_local.py aero_chart_native.py aero_charts.py aero_cycles.py aero_fetch.py aero_traces.py aim_be_enr.py aip_capture.py aip_directions.py '
+    'aip_fact_budget.py aip_fact_encoding.py aip_ground_names.py aip_html_limits.py aip_html_mea.py aip_html_navaid_join.py aip_html_series.py '
+    'aip_pdf_directions.py airnav_eaip.py avians_eaip.py avians_site.py base_gains.py base_upload.py basulm_child.py bhansa_ad.py bhansa_facts.py '
+    'build_world_weather.py chart_cache.py chart_catalogue.py chart_keep.py chart_original.py check_binaries.py code_stamp.py console_log.py csp_policy.py '
+    'data_guard.py data_inventory.py data_sync.py defa_reference.py device_access.py dfs_proc.py ead_probe.py eaip_annexe15.py eaip_fr_package.py '
+    'enav_enr.py faa_nasr.py find_python.sh fpl_text.py grib2_lite.py ground_geo.py ground_pdf.py helistations.py install_libs.py iso9660.py jeu_essai.py '
+    'jobs_view.py launch.py lfv_eaip.py lock_watch.py low_priority.py navcan_dah.py naviair_enr.py net_relay.py optional_libs.py outbound.py '
+    'pdf_charboxes_child.py pdf_child.py pdf_geo_child.py pdf_guard.py pdf_ocr_words_child.py pdf_preview_child.py pdf_rows_child.py pdf_vac_child.py '
+    'pdf_vfr_glyphs_child.py pdf_vfr_vectors_child.py pdf_words_child.py personal_use.py proc_appendix_positions.py proc_arc.py proc_cifp.py proc_ead.py '
+    'proc_fr_iac.py proc_geometry.py proc_iac_levels.py proc_iac_positions.py proc_ie_iac.py proc_ie_public.py proc_ils_rnav_segments.py '
+    'proc_ils_segments_annex.py proc_inline_tab.py proc_it_es.py proc_layouts.py proc_local_corpus.py proc_manual.py proc_named_rnp.py '
+    'proc_named_rnp_annex.py proc_national.py proc_native_grid.py proc_ocr.py proc_pdf.py proc_point_table.py proc_reader_contract.py proc_readers.py '
+    'proc_records.py proc_replay.py proc_rnp_metric_rows.py proc_rnp_star_rows.py proc_se.py proc_serial_coding.py proc_serial_positions.py '
+    'proc_serial_read.py proc_sia.py proc_uk_iac.py proc_uk_sid.py python_floor.py refusals.py regen_jobs.py registry_fr.py report_bridge.py '
+    'requirements-optional.txt safe_json.py scope_rows.py scope_table.py sia_enr17.py sia_enr51.py sim_position.py skyguide_enr.py suite_update.py '
+    'tree_memo.py uk_package.py ukmil_aip.py upload_cleanup.py vatspy.py version_stamps.py vfr_circuit_vectors.py vfr_circuits.py vfr_glyph_holds.py '
+    'vfr_import.py weather_keep.py xplane_net.py zip_guard.py zone_publish.py '
+).split()
+TOOLS_IN = {
+    'aip': (
+        '__init__.py collection.py common.py compact_designator_cells.py ead_run.py ead_take.py html_tables.py native_columns.py package.py '
+        'package_fetch.py package_run.py pdf_tables.py point_context.py reader_table.py reading_json.py schema.py sets.py site_cache.py '
+        'site_collection.py site_fetch.py sites.py sources.py spaced_point_cells.py '
+    ),
+    'aip/readers': (
+        '__init__.py annex_package.py compact_designators.py compact_point_notes.py compact_rnav.py detached_package.py fra_points.py '
+        'guarded_rnav_sections.py indexed_point_sections.py indsub_package.py interleaved_rnav.py marked_rnav.py marked_sections.py model.py '
+        'model_package.py restricted_grid.py rnav_point_sections.py rowtype_package.py spaced_designators.py spaced_rnav.py split_rnav.py '
+        'symbol_rnav.py table_sections.py '
+    ),
+    'regen': (
+        'aircraft.py airline.py base.py base_charts.py base_collect.py base_cycle.py base_ead.py base_package.py base_publish.py base_sources.py '
+        'base_state.py basulm.py chartcache.py coverage.py dfsproc.py ground.py helistations.py lnm.py pdf.py pelican.py proc.py recette.py '
+        'registry.py roadmap.py route.py scoop.py scope.py signalement.py stats.py vatspy.py vfr.py weather.py xplane.py '
+    ),
+    'report-vfr': (
+        'chart_feedback.py chart_work.py requirements-vac.txt requirements-vfr.txt vac-workbench.html vac_aircraft_glyphs.py vac_auto.py '
+        'vac_circuit_indications.py vac_font_labels.py vac_parser.py vac_pictogram_paths.py vac_published_turns.py vac_reviewed.py vac_runway_axes.py '
+        'vac_runway_table.py vac_server.py vac_source_contract.py vac_trace_geometry.py vfr_core.py '
+    ),
+    'route_engine': (
+        '__init__.py airway_permissions.py base_stamp.py dct_limits.py designation.py directions.py engine.py findings.py flight_profile.py fra.py '
+        'fra_floor.py fra_recovery.py free_route.py geo.py import_books.py layered.py leg_alerts.py level_rule.py nat_layer.py nat_refresh.py '
+        'nav_data.py official.py plan.py planning.py procedures.py rad_diagnostics.py rad_flight.py rad_geometry.py rad_via.py recovery.py '
+        'results_cache.py rules_reading.py sections.py space_compose.py space_dct.py spaces.py view.py xlsx.py xplane_fill.py '
+    ),
+}
+# Jamais dedans, quoi que dise la liste : dossiers (à toute profondeur), dossiers de tête, extensions (cartes, bases de simulateur, clés, archives)
+NEVER_DIR = ('tests', 'test', 'demo', 'rad', '.claude', 'organisation', 'lab', 'secrets', '_archives', 'maquette', 'captures')
+NEVER_TOP = ('data/', 'examples/', 'mobile/', 'dist/')
+NEVER_EXT = ('.pdf', '.tif', '.tiff', '.jp2', '.mbtiles', '.dat', '.arinc', '.fms', '.sqlite', '.db', '.zip', '.pem', '.key', '.pfx', '.env')
+SECRET = re.compile(rb'gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|glpat-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----')
+# le chemin d'un poste (un dossier d'utilisateur, le nuage d'un auteur) : un fichier qui en porte un est la configuration d'une machine
+OWN_PATH = re.compile(rb'[A-Za-z]:(?:\\\\|\\|/)+Users(?:\\\\|\\|/)+(?!<|%|\.\.|x\b|X\b)[A-Za-z0-9_.-]{2,}|SynologyDrive')
+# une valeur de code qui nomme un lecteur (« X = r'E:\…' ») : le défaut du poste de l'auteur, faux chez un autre
+HARD_DRIVE = re.compile(rb'(?m)^[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*r?[\x22\x27][A-Za-z]:[\\\\/]')
+
+
+def matches(path, pattern):
+    a, b = path.split('/'), pattern.split('/')
+    return len(a) == len(b) and all(fnmatch.fnmatchcase(x, y) for x, y in zip(a, b))
+
+
+def named_tools():
+    return {f'tools/{n}' for n in TOOLS} | {f'tools/{d}/{n}' for d, names in TOOLS_IN.items() for n in names.split()}
+
+
+def listed(path, named):
+    return path in named or any(matches(path, x) for x in ALLOW)
+
+
+def forbidden(path):
+    parts = path.split('/')
+    return (path.startswith(NEVER_TOP) or any(x in NEVER_DIR for x in parts[:-1]) or path.lower().endswith(NEVER_EXT)
+            or parts[-1] in ('config.json', '.env') and not path.startswith('tools/data_template/'))
+
+
+BUNDLE, BUNDLE_HEAD = 'apps/aide/docs_bundle.js', 'window.DOC_BUNDLE = '
+
+
+def docs_bundle(docs):
+    """Le paquet de l'Aide (ouverture en fichier local) refait des SEULS documents livrés : celui du dépôt embarque toute docs/ (audits de sécurité,
+    spécifications, CHANGELOG). docs : { chemin du paquet : octets }."""
+    texts = {p[5:]: d.decode('utf-8').replace('\r\n', '\n') for p, d in docs.items() if p.startswith('docs/') and p.endswith('.md')}
+    return ('// GÉNÉRÉ par tools/publish_dist.py des documents de cette archive.\n' + BUNDLE_HEAD
+            + json.dumps(dict(sorted(texts.items())), ensure_ascii=False, separators=(',', ':')) + ';\n').encode('utf-8')
+
+
+def check_package(files, tracked):
+    """files : { chemin : octets } du paquet ; tracked : les chemins suivis au ref. Rend la liste des refus (vide : le paquet s'écrit)."""
+    named = named_tools()
+    out = [f'hors liste : {p}' for p in files if not listed(p, named)]
+    out += [f'interdit : {p}' for p in files if forbidden(p)]
+    out += [f'nommé dans la liste, absent du ref : {p}' for p in sorted(named - tracked)]
+    if BUNDLE in files:
+        text = files[BUNDLE].decode('utf-8')
+        inside = json.loads(text[text.index(BUNDLE_HEAD) + len(BUNDLE_HEAD):].rstrip().rstrip(';'))
+        out += [f'document embarqué dans l’Aide, hors du paquet : docs/{k}' for k in inside if f'docs/{k}' not in files]
+    for p, data in files.items():
+        if p.endswith('.py') and HARD_DRIVE.search(data):
+            out.append(f'chemin absolu d’un poste en dur : {p} ({HARD_DRIVE.search(data).group(0)[:60].decode("utf-8", "replace").strip()})')
+        if SECRET.search(data):
+            out.append(f'secret probable : {p}')
+        if OWN_PATH.search(data):
+            out.append(f'chemin d’un poste : {p} ({OWN_PATH.search(data).group(0)[:60].decode("utf-8", "replace")})')
+    # les verbes du lanceur sont chargés par dossier : tous, ou le paquet en perd un sans le dire
+    out += [f'verbe du lanceur absent : {p}' for p in sorted(tracked) if re.fullmatch(r'tools/regen/[^/_][^/]*\.py', p) and p not in files]
+    # les imports d'un module du paquet vers un module de tools/ du ref : présents
+    modules = {}
+    for p in tracked:
+        if p.startswith('tools/') and p.endswith('.py'):
+            modules[p[6:-3].replace('/', '.').removesuffix('.__init__')] = p
+    for p, data in files.items():
+        if not p.endswith('.py') or not p.startswith('tools/'):
+            continue
+        here = p[6:].split('/')[:-1]
+        for node in ast.walk(ast.parse(data)):
+            wanted = []
+            if isinstance(node, ast.Import):
+                wanted = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                base = '.'.join(here[:len(here) - node.level + 1] + ([node.module] if node.module else [])) if node.level else node.module or ''
+                wanted = [base] + [f'{base}.{a.name}'.strip('.') for a in node.names]
+            for w in wanted:
+                for name in (w, '.'.join(here + [w])):
+                    target = modules.get(name)
+                    if target and target not in files:
+                        out.append(f'import absent : {p} → {target}')
+    # les fichiers qu'une page, une feuille de modules ou le service worker nomment (sans empreinte)
+    for p, data in files.items():
+        refs = []
+        if p.endswith('.html'):
+            refs = re.findall(rb'<(?:script|link)\b[^>]*?(?:src|href)="([^"#?:]+\.(?:js|css))(?:\?[^"]*)?"', data)
+        elif re.fullmatch(r'modules/[^/]+/meta\.js', p):
+            refs = re.findall(rb"'((?:\.\./\.\./)?[\w./-]+\.(?:js|css|yaml))(?:\?v=[^']*)?'", data)
+        for r in refs:
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(p), r.decode('utf-8', 'replace')))
+            if target in tracked and target not in files:
+                out.append(f'fichier appelé absent : {p} → {target}')
+    return sorted(set(out))
+
+
+def listing(out_zip, files):
+    """La liste des fichiers du zip et son poids, à côté de l'archive (<nom>.files.txt)."""
+    by = {}
+    for p, data in files.items():
+        k = p.split('/')[0] if '/' in p else '(racine)'
+        n, size = by.get(k, (0, 0))
+        by[k] = (n + 1, size + len(data))
+    total = sum(len(d) for d in files.values())
+    lines = [f'{os.path.basename(out_zip)} : {len(files)} fichiers, {total / 1e6:.1f} Mo décompressés, {os.path.getsize(out_zip) / 1e6:.1f} Mo en zip', '']
+    lines += [f'  {k:<14} {n:>5} fichiers  {size / 1e6:>6.1f} Mo' for k, (n, size) in sorted(by.items())]
+    lines += [''] + [f'{len(files[p]):>10}  {p}' for p in sorted(files)]
+    io.open(out_zip + '.files.txt', 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
 # modules livrés à part : chemin dans le paquet → chemin dans le dépôt ; example : page d'exemple dont les scripts du
 # dépôt (../shared/x.js?v=0) sont chargés à côté d'elle (x.js)
 MODULES = {
@@ -117,15 +302,19 @@ def entries(tag):
             continue
         meta, path = line.split('\t', 1)
         mode, kind, sha = meta.split()
-        if kind == 'blob' and not path.startswith(EXCLUS):
+        if kind == 'blob':
             out.append((path, mode, sha))
     return out
 
 
 def build(version, tag, out_zip):
-    """Écrit l'archive ; retourne la liste des objets LFS manquants (archive non écrite s'il en manque)."""
+    """Écrit l'archive (liste blanche, puis check_package) et sa liste ; retourne (nombre de fichiers, objets LFS manquants). Rien n'est écrit s'il en
+    manque, ni si le contrôle refuse (SystemExit)."""
     store = lfs_store()
-    files = entries(tag)
+    every = entries(tag)
+    tracked = {path for path, _, _ in every}
+    named = named_tools()
+    files = [(p, m, h) for p, m, h in every if listed(p, named) and not forbidden(p)]
     when = time.localtime(int(git('log', '-1', '--format=%ct', tag).strip()))[:6]  # date du commit tagué
     missing, buf = [], io.BytesIO()
     # les fichiers du tag sont d'abord extraits dans un dossier temporaire : les empreintes de livraison (?v=…) se
@@ -149,16 +338,23 @@ def build(version, tag, out_zip):
         kept.append((path, mode, full))
     vs.ROOT, vs.SHARED = tmp, os.path.join(tmp, 'shared')
     vs._memo.clear()
+    packed = {}
+    shipped = {path: open(full, 'rb').read() for path, _, full in kept if path.startswith('docs/')}
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for path, mode, full in kept:
-            data = vs.serve(full)[0] if vs.stamped(full) else open(full, 'rb').read()
+            data = packed[path] = docs_bundle(shipped) if path == BUNDLE else vs.serve(full)[0] if vs.stamped(full) else open(full, 'rb').read()
             info = zipfile.ZipInfo(f'{PREFIX}-{version}/{path}', date_time=when)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = (0o100755 if mode == '100755' else 0o100644) << 16
             z.writestr(info, data)
+    shutil.rmtree(tmp, ignore_errors=True)
     if not missing:
+        refused = check_package(packed, tracked)
+        if refused:
+            raise SystemExit(f'archive non écrite : {len(refused)} refus\n  ' + '\n  '.join(refused[:60]))
         os.makedirs(os.path.dirname(out_zip), exist_ok=True)
         open(out_zip, 'wb').write(buf.getvalue())
+        listing(out_zip, packed)
     return len(files), missing
 
 
@@ -256,7 +452,7 @@ def main():
     ap.add_argument('--force', action='store_true', help='refaire une archive existante')
     ap.add_argument('--sans-modules', action='store_true', help='sans les paquets de modules (MODULES)')
     ap.add_argument('--modules-seulement', action='store_true', help='les paquets de modules seuls, sans l’archive')
-    ap.add_argument('--ref', help='révision lue pour les paquets de modules (défaut : le tag ; essai : HEAD)')
+    ap.add_argument('--ref', help='essai sans étiquette : archive (et paquets de modules) lus à cette révision ; --dist hors du dépôt, ni CHANGELOG ni VERSION.md')
     o = ap.parse_args()
     version = (o.version or released_version()).lstrip('v')
     tag = f'v{version}'
@@ -267,10 +463,19 @@ def main():
             if z:
                 print(f'{z} : SHA-256 {sha_file(z)}')
         return
-    import debt
-    debt.gate()      # SOG-0920 : une dette de traduction, de documentation ou de tutoriel non nulle bloque la version publiée
-    if subprocess.run(['git', 'rev-parse', '-q', '--verify', f'refs/tags/{tag}'], cwd=ROOT, capture_output=True).returncode:
-        raise SystemExit(f'tag {tag} introuvable : publier la version d’abord (MANUEL_EXPLOITATION §6), ou git fetch --tags')
+    if o.ref:  # un essai (paquet à faire installer avant de publier) : jamais dans le dépôt ni dans son dist/
+        main_tree = os.path.dirname(os.path.abspath(os.path.join(ROOT, git('rev-parse', '--git-common-dir').strip())))
+        for tree in (ROOT, main_tree):
+            if os.path.normcase(dist + os.sep).startswith(os.path.normcase(tree + os.sep)):
+                raise SystemExit(f'--ref : --dist doit être hors du dépôt ({tree})')
+        tag, o.sans_changelog = o.ref, True
+        print(f'essai sur {o.ref} ({git("rev-parse", "--short", o.ref).strip()}) : ni étiquette, ni CHANGELOG, ni VERSION.md ; la dette de documentation '
+              '(tools/debt.py) n’est pas contrôlée, elle bloque la version publiée')
+    else:
+        import debt
+        debt.gate()      # SOG-0920 : une dette de traduction, de documentation ou de tutoriel non nulle bloque la version publiée
+        if subprocess.run(['git', 'rev-parse', '-q', '--verify', f'refs/tags/{tag}'], cwd=ROOT, capture_output=True).returncode:
+            raise SystemExit(f'tag {tag} introuvable : publier la version d’abord (MANUEL_EXPLOITATION §6), ou git fetch --tags')
     name = f'{PREFIX}-{version}.zip'
     out_zip = os.path.join(dist, name)
     if os.path.exists(out_zip) and not o.force:
