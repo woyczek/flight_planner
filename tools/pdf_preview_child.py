@@ -13,6 +13,8 @@ def main():
     """Render a bounded PNG without importing PDF libraries into the server."""
     path, out, number, dirs = sys.argv[1:5]
     _setup(json.loads(dirs))
+    import pdf_guard
+    pdf_guard.check_library('pypdfium2')      # SOG-0754 : la borne de sécurité vaut aussi pour l'aperçu ; un code de sortie dédié (pdf_guard.LIB_EXITS)
     import pypdfium2 as pdfium
     doc = pdfium.PdfDocument(path)
     try:

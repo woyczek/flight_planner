@@ -50,12 +50,11 @@ def _native(path):
         if not any(v.get('/Measure',{}).get('/Subtype')=='/GEO' for v in vps):
             continue
         if pdf is None:
-            try:
-                import pypdfium2 as F
-                import pypdfium2.raw as R
-                import ctypes as C
-            except ImportError:
-                raise SystemExit('pypdfium2 is required by the optional native ground-chart builder')
+            from pdf_guard import check_library
+            check_library('pypdfium2', plain=True)      # SOG-0754 : la borne de sécurité ; l'outil est lancé par proc_pdf.limited, dont le SystemExit est relayé : la phrase fixe (absente, trop ancienne, trop récente)
+            import pypdfium2 as F
+            import pypdfium2.raw as R
+            import ctypes as C
             pdf = F.PdfDocument(path)
         page = pdf[number]
         tp = page.get_textpage()

@@ -175,7 +175,7 @@ def k1263(c):
             r = subprocess.run([sys.executable, '-I', str(ROOT / 'tools' / 'pdf_charboxes_child.py'), 'absent.pdf', str(Path(tmp) / 'out.json'), *pages, '200000', '[]'], capture_output=True, cwd=tmp, timeout=60)
             c.ok(r.returncode != 0 and b'native page bound' in r.stderr and not (Path(tmp) / 'out.json').exists(), r.stderr.decode('utf-8', 'replace')[-200:], 'the child reads one page a call, refused before any library is loaded', what='pages ' + ' '.join(pages))
     source = (ROOT / 'tools' / 'pdf_charboxes_child.py').read_text(encoding='utf-8')
-    c.ok("pdf_guard.judge('pypdfium2', have) != 'ok'" in source and source.index("judge('pypdfium2'") < source.index('import pypdfium2 as F'), 'child', 'the version is judged before PDFium is imported', what='version')
+    c.ok("pdf_guard.check_library('pypdfium2')" in source and source.index("check_library('pypdfium2'") < source.index('import pypdfium2 as F'), 'child', 'the version is judged (pdf_guard.check_library: one judgement for every native child, a dedicated exit code, SOG-0754) before PDFium is imported', what='version')
     c.eq([g['id'] for g in G.GROUPS for p in g['packages'] if p[0] == 'pypdfium2'], ['pdf'], 'PDFium has its bounds in the group of PDF reading, installed by the same question (condition C7)', what='group')
 
 

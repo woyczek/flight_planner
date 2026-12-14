@@ -45,6 +45,10 @@ NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._ -]{0,118}\.pdf', re.I)
 ZONE = re.compile(r'[a-z]{2,4}')
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _CHILD = os.path.join(_HERE, 'pdf_child.py')
+LIB_EXITS = {24: 'missing', 25: 'old', 26: 'new'}      # SOG-0754 (Q-0180) : le code de sortie d'un enfant NATIF dont pypdfium2 manque, est sous sa borne ou la dépasse (check_library) ; une phrase FIXE par état, jamais un mot de l'enfant
+LIB_STATE_WORD = {'missing': 'absent', 'old': 'trop ancienne', 'new': 'trop récente'}      # les mots du jugement, dits de la même façon par require() et par un enfant natif
+NATIVE_LIB = 'pypdfium2'
+NATIVE_CHILDREN = frozenset(('pdf_charboxes_child.py', 'pdf_vfr_glyphs_child.py', 'pdf_vfr_vectors_child.py', 'pdf_preview_child.py'))      # les enfants qui ouvrent un PDF avec NATIVE_LIB : eux seuls peuvent sortir par un code de LIB_EXITS
 TOLD_EXITS = {('pdf_ocr_words_child.py', 23): 'page trop grande pour la lecture optique'}      # a refusal that ONE child names by its exit code (Q-0193): the phrase is fixed here, nothing the child writes is read for it
 
 
@@ -151,8 +155,29 @@ def require(purpose, versions_of=None):
     bad = [p for p in st['packages'] if p['name'] in PURPOSES[purpose] and p['state'] != 'ok']
     if bad:
         # un texte FIXE : les noms viennent de la liste fermée, l'état est un des quatre mots du jugement, la version lue n'est PAS recopiée (la page la dit, à son tour, depuis `pdf/status`)
-        what = ', '.join(f"{p['name']} {'absent' if p['state'] == 'missing' else 'trop ancienne' if p['state'] == 'old' else 'trop récente'}" for p in bad)
+        what = ', '.join(f"{p['name']} {LIB_STATE_WORD.get(p['state'], 'trop récente')}" for p in bad)
         raise PdfError('missing' if all(p['state'] == 'missing' for p in bad) else 'version', f'lecture de PDF impossible : {what}. {HOW_TO}')
+
+
+def library_sentence(name, state):
+    """La phrase FIXE d'une bibliothèque absente, trop ancienne ou trop récente : « lecture de PDF impossible : pypdfium2 trop ancienne. À faire : lancer … » (`name` vient de la liste fermée, `state` d'un des trois mots du jugement)."""
+    return f'lecture de PDF impossible : {name} {LIB_STATE_WORD[state]}. {HOW_TO}'
+
+
+def check_library(name=NATIVE_LIB, plain=False):
+    """À faire DANS un enfant natif, AVANT d'importer `name` (SOG-0754, Q-0180 : la borne de sécurité de pypdfium2 vaut pour TOUT enfant qui ouvre un PDF avec) : la version lue (importlib.metadata, rien n'est importé) est jugée comme `pdf/status`.
+    Sortie par SystemExit : le CODE de LIB_EXITS (`_run_child` en fait la phrase fixe de library_sentence, rien n'est lu de l'enfant), ou, avec `plain` (un outil lancé par proc_pdf.limited, dont le SystemExit est relayé tel quel), la phrase elle-même.
+    Un fichier des bornes refusé arrête tout, comme avant, sans code dédié."""
+    from importlib.metadata import PackageNotFoundError, version
+    if BOUNDS_ERROR:
+        raise SystemExit('lecture de PDF impossible : le fichier des bornes est refusé ; rien n’est lu. ' + HOW_TO)
+    try:
+        have = version(name)
+    except PackageNotFoundError:
+        have = None
+    state = judge(name, have)
+    if state != 'ok':
+        raise SystemExit(library_sentence(name, state) if plain else {v: k for k, v in LIB_EXITS.items()}[state])
 
 
 # ----------------------------------------------------------------------------------------------------------------------- le chemin du PDF
@@ -279,6 +304,9 @@ def _run_child(argv_of, timeout, memory, child=None, max_out=MAX_OUT_BYTES):
         told = TOLD_EXITS.get((os.path.basename(str(child or _CHILD)), proc.returncode))
         if told:
             raise PdfError('failed', told)
+        lib = LIB_EXITS.get(proc.returncode)
+        if lib and os.path.basename(str(child or _CHILD)) in NATIVE_CHILDREN:      # pypdfium2 absente, sous sa borne ou au-dessus : dit comme `require` le dit, jamais « PDF illisible, ou mémoire » (SOG-0754)
+            raise PdfError('missing' if lib == 'missing' else 'version', library_sentence(NATIVE_LIB, lib))
         if proc.returncode != 0 or not os.path.isfile(out):
             raise PdfError('failed', f'le lecteur de PDF s’est arrêté (code {proc.returncode}) : PDF illisible, ou mémoire au-delà de {int(memory) // 1024 ** 2} Mo')
         if os.path.getsize(out) > max_out:

@@ -38,14 +38,8 @@ def main():
     if last - first != 1 or first < 0:
         raise ValueError('native page bound')
     _setup(json.loads(sys.argv[6]))
-    from importlib.metadata import version, PackageNotFoundError
     import pdf_guard
-    try:
-        have = version('pypdfium2')
-    except PackageNotFoundError:
-        have = None
-    if pdf_guard.BOUNDS_ERROR or pdf_guard.judge('pypdfium2', have) != 'ok':
-        raise SystemExit('Declared optional PDFium version required; run installer_bibliotheques.cmd or .sh.')
+    pdf_guard.check_library('pypdfium2')      # SOG-0754 : absente, sous sa borne de sécurité ou au-dessus → un code de sortie dédié, dit par le parent (pdf_guard.LIB_EXITS)
     import pypdfium2 as F
     import pypdfium2.raw as R
     from proc_serial_positions import native_character

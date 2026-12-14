@@ -18,12 +18,8 @@ def main():
     path,out=sys.argv[1:3]
     first,last,max_chars=map(int,sys.argv[3:6])
     reader_class,_=_setup(json.loads(sys.argv[6]))
-    from importlib.metadata import version,PackageNotFoundError
     import pdf_guard
-    try:have=version('pypdfium2')
-    except PackageNotFoundError:have=None
-    if pdf_guard.BOUNDS_ERROR or pdf_guard.judge('pypdfium2',have)!='ok':
-        raise SystemExit('Optional native VFR reader needs the declared PDFium version; run installer_bibliotheques.cmd or .sh, OCR group.')
+    pdf_guard.check_library('pypdfium2')      # SOG-0754 : un code de sortie dédié (pdf_guard.LIB_EXITS), dit par le parent
     import pypdfium2 as F
     import pypdfium2.raw as R
     from ground_pdf import plain

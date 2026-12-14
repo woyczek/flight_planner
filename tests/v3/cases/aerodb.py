@@ -32126,3 +32126,62 @@ const W = load(['frame/aerodb/aerodb.js']), A = W.AeroDB;
         return
     c.eq(out, {'in': 1.25, 'north': 1.4, 'west': -1.0, 'south': 11.5, 'zero': 0, 'hole': None, 'none': None, 'belgium': None},
          'the cell of the point (floor of the latitude and the longitude): 1.25, 1.4, -1.0 west, 11.5 in the southern hemisphere; a cell at 0 is 0 and not unknown; a point whose cell is not in the grid, a point out of every zone and a zone with no grid part give null', what='magVar')
+
+
+@case('K1694', 'Native PDF readers, SOG-0754 (Q-0180): a pypdfium2 missing, under its security minimum or above its maximum is SAID, with its own sentence and the script to run, by every child that opens a PDF with it; never « PDF illisible, ou mémoire »',
+      'K', static=True,
+      rule='Q-0180 / SOG-0754 (Sécurisation, 14 Dec 2026: pypdfium2 is held to >=5.15.2; the relay: a workstation under the bound must NEVER fall into the silence of the VAC overlay): the native children (charboxes, VFR glyphs, VFR vectors, the chart preview) call pdf_guard.check_library BEFORE importing pypdfium2, and leave by the dedicated code of LIB_EXITS (24 absent, 25 too old, 26 too recent); _run_child words it with ONE fixed sentence (library_sentence: the name of the closed list, one of three words, the script to run), read from nothing the child wrote; the same code from a child that does not open a PDF with pypdfium2 is NOT told that way; the tools run by proc_pdf.limited (ground_pdf, ground_positions) say the same sentence in their SystemExit; the false « PDF illisible, ou mémoire » does not come out for these three states.')
+def k1694(c):
+    import importlib.metadata as M
+    import re
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import pdf_guard as G
+    word = {'missing': 'absent', 'old': 'trop ancienne', 'new': 'trop récente'}
+    # (1) check_library judges the version read, as pdf/status does, and leaves by the code (a child) or by the sentence (plain)
+    real, seen = M.version, {}
+
+    def run(have, plain=False):
+        def fake(name):
+            if have is None:
+                raise M.PackageNotFoundError(name)
+            return have
+        M.version = fake
+        try:
+            G.check_library('pypdfium2', plain=plain)
+            return 'ok'
+        except SystemExit as e:
+            return e.code
+        finally:
+            M.version = real
+    c.eq([run(None), run('5.14.0'), run('5.15.2'), run('5.99.0'), run('6.0.0')], [24, 25, 'ok', 'ok', 26], 'absent → 24, the 5.14.0 (under the minimum) → 25, the minimum and a later 5.x → ok, 6.0.0 (the maximum) → 26', what='check_library codes')
+    c.eq([run(None, True), run('5.14.0', True), run('6.0.0', True)], [G.library_sentence('pypdfium2', s) for s in ('missing', 'old', 'new')], 'plain (the tools run by proc_pdf.limited, whose SystemExit is relayed as it is): the sentence itself', what='check_library plain')
+    c.ok(all(f'pypdfium2 {word[s]}.' in G.library_sentence('pypdfium2', s) and G.SCRIPT in G.library_sentence('pypdfium2', s) and 'illisible' not in G.library_sentence('pypdfium2', s) for s in word), str({s: G.library_sentence('pypdfium2', s) for s in word}), 'one fixed sentence per state: the name, the word of the judgement, the script to run; never « illisible »', what='sentence')
+    # (2) _run_child: a stub child named as a native child leaves by the code → the fixed sentence (reason missing | version); the same code from another child is the generic failure
+    work = Path(tempfile.mkdtemp(prefix='k1694-'))
+    try:
+        for name in sorted(G.NATIVE_CHILDREN) + ['pdf_child.py']:
+            for code, state in G.LIB_EXITS.items():
+                stub = work / name
+                stub.write_text(f'import sys\nsys.exit({code})\n', encoding='utf-8')
+                try:
+                    G._run_child(lambda out: [out], 20, G.MEMORY_LIMIT, child=str(stub))
+                    got = 'no error'
+                except G.PdfError as e:
+                    got = (e.reason, str(e))
+                if name in G.NATIVE_CHILDREN:
+                    want = ('missing' if state == 'missing' else 'version', G.library_sentence('pypdfium2', state))
+                    c.eq(got, want, f'{name} leaving by {code}: the fixed sentence « pypdfium2 {word[state]} », reason {want[0]}', what=f'{name} {code}')
+                else:
+                    c.ok(isinstance(got, tuple) and got[0] == 'failed' and 'illisible' in got[1], str(got), f'{name} is not a native child: the code {code} is no word of the library (the generic failure)', what=f'{name} generic {code}')
+    finally:
+        import shutil
+        shutil.rmtree(work, ignore_errors=True)
+    # (3) no way round: each child and each tool that opens a PDF with pypdfium2 checks the library BEFORE its first import of it
+    for rel in ('tools/pdf_charboxes_child.py', 'tools/pdf_vfr_glyphs_child.py', 'tools/pdf_vfr_vectors_child.py', 'tools/pdf_preview_child.py', 'tools/ground_pdf.py', 'tools/ground_positions.py'):
+        text = (ROOT / rel).read_text(encoding='utf-8')
+        check, first = text.find("check_library('pypdfium2'"), text.find('import pypdfium2')
+        c.ok(0 <= check < first, f'{rel}: check at {check}, first import at {first}', f'{rel} checks pypdfium2 before importing it', what=rel)
+    c.ok(re.search(r"check_library\('pypdfium2', plain=True\)", (ROOT / 'tools/ground_pdf.py').read_text(encoding='utf-8')) is not None and re.search(r"check_library\('pypdfium2', plain=True\)", (ROOT / 'tools/ground_positions.py').read_text(encoding='utf-8')) is not None, 'plain=True missing', 'the tools run by proc_pdf.limited say the sentence in their SystemExit (plain=True)', what='plain tools')

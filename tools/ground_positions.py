@@ -20,10 +20,9 @@ STOP = re.compile(r'^(?:COM|LIGHTING|RUNWAY/TAXIWAY/APRON|AERO INFO DATE|CHANGE\
 
 
 def _printed(path):
-    try:
-        import pypdfium2 as F
-    except ImportError:
-        raise SystemExit('pypdfium2 is required by the optional ground-coordinate PDF builder')
+    from pdf_guard import check_library
+    check_library('pypdfium2', plain=True)      # SOG-0754 : la borne de sécurité ; la phrase fixe est relayée par proc_pdf.limited
+    import pypdfium2 as F
     pages=[]
     with F.PdfDocument(path) as pdf:
         total=len(pdf)
