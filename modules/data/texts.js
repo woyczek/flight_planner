@@ -1242,13 +1242,13 @@ export const TX = {
       ['{n} à lire avec l’EAD', '{n} to read with the EAD', '{n} mit dem EAD zu lesen', '{n} por leer con el EAD'],
       ['{n} à lire avec l’EAD', '{n} to read with the EAD', '{n} mit dem EAD zu lesen', '{n} por leer con el EAD']
     ],
-    // SOG-0746 amendé : le genre `pkg` de ZONE_KEYS (les zones dont le paquet complet attend) garde sa phrase du bilan, sans quoi la ligne d'état n'est pas dessinée ; « Mettre à jour » le prend, le geste n'est plus à la fiche
+    // SOG-0746 amendé : le genre `pkg` de ZONE_KEYS (les zones dont le paquet complet attend) garde sa phrase du bilan, sans quoi la ligne d'état n'est pas dessinée ; avant le geste, c'est le seul signe qu'un gros téléchargement part avec « Mettre à jour » ; `{n}` est « 1 zone », « 2 zones » : le verbe s'accorde
     pkg: [
-      ['{n} paquet complet à prendre', '{n} complete package to take', '{n} vollständiges Paket zu holen',
-        '{n} paquete completo por tomar'
+      ['{n} a un paquet complet à prendre', '{n} has a complete package to take', '{n} hat ein vollständiges Paket zu holen',
+        '{n} tiene un paquete completo por tomar'
       ],
-      ['{n} paquets complets à prendre', '{n} complete packages to take', '{n} vollständige Pakete zu holen',
-        '{n} paquetes completos por tomar'
+      ['{n} ont un paquet complet à prendre', '{n} have a complete package to take', '{n} haben ein vollständiges Paket zu holen',
+        '{n} tienen un paquete completo por tomar'
       ]
     ],
     // les zones dont la source personnelle n'est pas lue faute de la coche « usage personnel » : aucun fichier à donner

@@ -13729,6 +13729,10 @@ def l203(c):
     c.until("!!document.querySelector('[data-sheet] [data-sheet-progress] [data-act=pkg-stop]')", timeout=20000, what='the line of the package with its gesture on the sheet')
     c.eq(c.count('.f-modal'), 0, 'no question: nothing in a window while the package is taken', what='no window')
     c.eq(plans, [{'zones': ['nl']}], 'the plan was read ONCE, for THIS country only', what='plan args')
+    for _ in range(130):   # the line is drawn once the plan is read; the take leaves a moment after (the plan, then the post): wait for it before comparing
+        if asked:
+            break
+        c.wait(150)
     c.eq(asked, [{'source': 'lvnl', 'action': 'take', 'edition': '2026-11-26'}], 'the take left at once with the edition of the plan, no `find`', what='take args')
     c.until("/150/.test(((document.querySelector('[data-sheet] [data-sheet-progress] [data-prog-count]') || {}).textContent) || '')", timeout=15000, what='the bytes taken')
     prog = norm(c.js("() => ['[data-sheet] [data-sheet-progress] [data-prog-step]', '[data-sheet] [data-sheet-progress] [data-prog-count]'].map(s => (document.querySelector(s) || {}).textContent || '').join('')"))
@@ -18954,6 +18958,10 @@ def l1305(c):
     MB, GB = 2 ** 20, 2 ** 30
     plan_row = {'source': 'lvnl', 'zone': 'nl', 'host': 'www.lvnl.nl', 'state': 'to-take', 'edition': '2026-11-26', 'name': 'AIRAC_AIP_NL_2026-11-26.zip', 'size': 412 * MB, 'free': 40 * GB, 'max': GB, 'requests': 2}
     now = {'row': dict(plan_row)}
+    # the line of the state of the base, BEFORE the gesture: the only sign that a big download leaves with « Mettre à jour » (the choice of the ergonomist, 14 Dec 2026) — written in clear; the verb agrees with the count (« 1 zone a », « 2 zones ont »)
+    CHIP = {'fr': '1 zone a un paquet complet à prendre', 'en': '1 zone has a complete package to take', 'de': '1 Zone hat ein vollständiges Paket zu holen', 'es': '1 zona tiene un paquete completo por tomar'}[lang]
+    chip_sel = '[data-state-sentence] [data-filter=pkg]'
+    chip = lambda: norm(c.js(f"() => (document.querySelector('{chip_sel}') || {{}}).textContent || ''"))
     asked = []
     plans = []
     state = {'installed': False}
@@ -19006,11 +19014,19 @@ def l1305(c):
 
     # ---- 1. the weight is known: ONE line says the country and the weight and the take STARTS (nothing was asked of the publisher before the gesture, no question, no window)
     c.eq([asked, plans], [[], []], 'opening the screen asked NOTHING of the publisher nor of the plan: nothing before the gesture', what='nothing before')
+    c.until(f"!!document.querySelector('{chip_sel}')", timeout=20000, what='the line of the state names the package before the gesture')
+    c.eq(chip(), norm(CHIP), 'BEFORE the gesture the line of the state says that a complete package is to take (the only sign that a big download leaves with « Mettre à jour »), the verb agreeing with the count', what='chip before')
+    if c.width in (390, 1280):
+        c.shot(f'L1305_before_{c.width}_{lang}.png')
     st['package_hold'] = (150 * MB, 412 * MB)
     n0 = update()
     c.until(f"!!document.querySelector('{line} [data-act=pkg-stop]')", timeout=20000, what='the line of the package with its gesture')
     c.eq(c.count('.f-modal'), 0, 'no question: nothing in a window while the package is taken', what='no window')
     c.eq(plans, [{'zones': ['nl']}], 'the plan was read ONCE, for the zone whose package is missing', what='plan args')
+    for _ in range(130):   # the line is drawn once the plan is read; the take leaves a moment after (the plan, then the post): wait for it before comparing
+        if asked:
+            break
+        c.wait(150)
     c.eq(asked, [{'source': 'lvnl', 'action': 'take', 'edition': '2026-11-26'}], 'the take left at once with the edition of the plan, no `find`', what='take args')
     c.until(f"/150/.test((document.querySelector('{line} [data-prog-count]') || {{}}).textContent || '')", timeout=15000, what='the bytes taken')
     c.eq(prog(), norm(W['progress']), 'the SAME line carries the progress: « {pays} : {pris} sur {total} »', what='progress line')
@@ -19023,6 +19039,8 @@ def l1305(c):
     c.until(f"!document.querySelector('{line}') && !!document.querySelector('{caveat}')", timeout=20000, what='the line after the cancellation')
     c.eq(txt(caveat), norm(W['cancelled']), 'after « Annuler ce paquet »: the line says what is missing and that the package restarts at the next « Mettre à jour »', what='cancelled line')
     c.eq(c.attr(caveat, 'data-kind'), 'reserve', 'it is a caveat of the frame\'s typed lines', what='kind')
+    c.until(f"!!document.querySelector('{chip_sel}')", timeout=20000, what='the line of the state after the cancellation')
+    c.eq(chip(), norm(CHIP), 'after the cancellation the line of the state is back with the same count: the package still waits', what='chip after cancel')
     c.ok(c.js("() => !document.querySelector('[data-build] [data-verb=update]')?.disabled"), '', 'the update is over: the button is live again')
     if c.width in (390, 1280):
         c.shot(f'L1305_cancelled_{c.width}_{lang}.png')
@@ -19035,6 +19053,8 @@ def l1305(c):
     c.wait(600)
     c.eq(txt(caveat), norm(W['noroom']), 'no room: « {pays} non pris : {demandé} demandé, {libre} libres. »', what='no-room line')
     c.eq(asked, [], 'nothing was taken, nothing was asked of the publisher', what='no take')
+    c.until(f"!!document.querySelector('{chip_sel}')", timeout=20000, what='the line of the state after the missing room')
+    c.eq(chip(), norm(CHIP), 'after a missing room the line of the state is back with the same count: the package still waits', what='chip after no room')
     if c.width in (390, 1280):
         c.shot(f'L1305_noroom_{c.width}_{lang}.png')
     # ---- 4. the edition changed between the plan and the take: nothing is taken, the line says so
@@ -19060,6 +19080,8 @@ def l1305(c):
     c.eq(c.count(f'{caveat}'), 0, 'a package taken leaves no caveat', what='no caveat')
     c.tap('.f-modal [data-no]')
     c.until("!document.querySelector('.f-modal')", timeout=6000, what='the question is closed')
+    c.until(f"!document.querySelector('{chip_sel}')", timeout=20000, what='the line of the package leaves once nothing waits')
+    c.eq(c.count(chip_sel), 0, 'the line is drawn only when at least one package waits: the package taken, the zone is to rebuild, the line is gone', what='no chip once taken')
     c.check_errors()
 
 
@@ -19177,3 +19199,31 @@ def l1307(c):
             if groups[g] is not None and k not in groups[g]:
                 bad.add(f'{f.name}: TX.{g}.{k}')
     c.eq(sorted(bad), [], 'every TX.group.key read by name in modules/data exists in texts.js', what='texts read')
+
+
+@case('L1308', 'Données: the line of the state of the base names the packages that wait BEFORE the gesture, and its verb agrees with the count — « 2 zones ont un paquet complet à prendre » (the Netherlands and Estonia), then « 1 zone a … » once Estonia leaves the coverage (SOG-0746 amended: the only sign, before « Mettre à jour », that a big download leaves with it)',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=True, night=False,
+      rule="SOG-0746 amended (the choice of the ergonomist, 14 Dec 2026: the line « {n} a un paquet complet à prendre » stays in the line of the state, drawn only when at least one package waits, back with the same count after a cancellation or a missing room, the verb agreeing with the plural): L1305 holds the singular, the return after a cancellation and a missing room, and the line leaving once the package is taken; this case holds the plural, with both package zones (`lvnl`, the Netherlands, `eans`, Estonia) waiting. Nothing is asked of the publisher (no gesture).")
+def l1308(c):
+    lang = c.lang
+    ONE = {'fr': '1 zone a un paquet complet à prendre', 'en': '1 zone has a complete package to take', 'de': '1 Zone hat ein vollständiges Paket zu holen', 'es': '1 zona tiene un paquete completo por tomar'}[lang]
+    TWO = {'fr': '2 zones ont un paquet complet à prendre', 'en': '2 zones have a complete package to take', 'de': '2 Zonen haben ein vollständiges Paket zu holen', 'es': '2 zonas tienen un paquete completo por tomar'}[lang]
+
+    def world_tweak(world):
+        world['zs']['nl'] = _zst('never-built', {'code': 'source-missing', 'source': 'lvnl'}, buildable=False)
+        world['zs']['ee'] = _zst('never-built', {'code': 'source-missing', 'source': 'eans'}, buildable=False)
+
+    st = _l102_open(c, extra_verbs=['base/package', 'base/package-plan'], world_tweak=world_tweak, today=_WORLD_DAY)
+    _untick(c, *[z for z in _l102_world()[2] if z != 'nl'])   # the coverage is the Netherlands alone, then Estonia is added
+    _readd(c, 'ee')
+    sel = '[data-state-sentence] [data-filter=pkg]'
+    chip = lambda: norm(c.js(f"() => (document.querySelector('{sel}') || {{}}).textContent || ''"))
+    c.until(f"!!document.querySelector('{sel}')", timeout=20000, what='the line of the state names the packages')
+    c.eq(chip(), norm(TWO), 'two zones wait for their package: the verb is in the plural', what='plural')
+    if c.width in (390, 1280):
+        c.shot(f'L1308_plural_{c.width}_{lang}.png')
+    _untick(c, 'ee')
+    c.until(f"/^1 /.test((document.querySelector('{sel}') || {{}}).textContent || '')", timeout=20000, what='the count follows the coverage')
+    c.eq(chip(), norm(ONE), 'one zone waits for its package: the verb is in the singular', what='singular')
+    c.eq([p for p in st['posts'] if (p or {}).get('verb') in ('package', 'package-plan')], [], 'nothing was asked of the publisher: no plan, no take, before a gesture', what='no request')
+    c.check_errors()
