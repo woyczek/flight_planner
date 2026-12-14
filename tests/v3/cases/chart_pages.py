@@ -713,7 +713,7 @@ def k1448(c):
                 continue
             if re.search(r'local[/\\]charts|charts[/\\]pages\.json|pages\.json\.refused', t):
                 hits.append(str(p.relative_to(ROOT)).replace('\\', '/'))
-    c.eq(sorted(h for h in hits if not h.startswith('tools/regen/base_charts')), [], 'nothing but the builder and its verbs names the file (a reader of AeroDB comes through the verb)', what='one reader')
+    c.eq(sorted(h for h in hits if not h.startswith(('tools/regen/base_charts', 'tools/chart_keep'))), [], 'nothing but the builder, its add-only pass for the charts opened in the Map (chart_keep, K1709) and its verbs names the file (a reader of AeroDB comes through the verb)', what='one reader')
 
 
 class _Job:
