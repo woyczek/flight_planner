@@ -50,3 +50,25 @@ Handles or two fingers follow the pointer (mouse or touch screen), not the width
 | `reeditee_nouvelle_1280`, `…_390`, `reeditee_ancienne_1280` | A chart published again whose calibration was not carried over (chip « Rééditées »): old / new page under the old calibration |
 | `lien_donnees_1280` | « Vérifier les calages » on the charts line of Données, which replaces the old review page |
 | `file_etroite_390` | The queue in a narrow window |
+
+## Maintenance › Cartes, pane « Relevés » (mock-up, 14 Dec 2026)
+
+Captures only, invented data (LFXA to LFXD, invented lakes); nothing is coded yet. The satellite imagery is replaced by a flat colour with « © Esri »
+drawn on it, and the PREMAR chart by an invented sheet: no real imagery or chart is committed. Launcher computer only; 1280 px is the reference.
+Three types of survey: « pélicandromes », water areas and scooping axes (hospital heliports are not surveyed: their position is that of the SIA base).
+Same queue and same chained verdicts as « Planches »; one setting on the map pane, « Fond : Carte | Satellite ».
+
+| Capture (`releves_v2_…`) | What it shows |
+|---|---|
+| `pelicandrome_1280`, `…_390` | A « pélicandrome » to check on the satellite: marker with its heading, three verdicts |
+| `pelicandrome_deplace_1280` | The marker moved: distance, « Enregistrer la position » / « Annuler » |
+| `note_annuler_1280` | After a verdict: the next item and the note with « Annuler » |
+| `fond_carte_1280` | The same with the Map as background (the view of the application) |
+| `sans_satellite_1280` | The tiles do not answer: the setting goes back to « Carte » |
+| `hydrosurface_1280` | A water area of BASULM to check |
+| `source_changee_1280`, `…_390` | An item back « à vérifier » after a new import of the source moved it: both positions drawn |
+| `ecopage_1280`, `…_390` | A scooping area: the PREMAR chart over the satellite (opacity slider) and the surveyed axes on top |
+| `ecopage_ajuster_1280`, `…_390` | « Ajuster la planche » on the PREMAR chart |
+| `ecopage_sans_carte_1280` | No PREMAR chart deposited on this computer |
+| `lien_donnees_1280` | Données keeps a state and a link « Vérifier les relevés » |
+| `file_etroite_390` | The queue in a narrow window |
