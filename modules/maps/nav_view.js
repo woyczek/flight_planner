@@ -78,8 +78,14 @@ export function navHtml(nav, t) {
     }).join('');
   // l'ergonome, 14 déc. 2026 : les valeurs d'abord — les réserves (vent, déclinaison inconnus) au-dessus du tableau, la ligne de fait
   // dessous, avant la légende, à toutes les largeurs (une seule disposition)
+  // l'ergonome, 14 déc. 2026 : le vent connu corrige le cap, mais l'horaire du devis ne l'applique qu'en croisière — en montée et en
+  // descente il ne change ni les temps ni la vitesse sol ; une réserve le dit, sous le tableau, la première des lignes du dessous (au-dessus
+  // ne restent que les réserves qui changent la lecture du cap). La fiche du vent en montée et en descente la retirera.
   const above = head.filter(l => l.kind === 'reserve'),
-    below = head.filter(l => l.kind !== 'reserve');
+    below = (nav.windKnown ? [{
+      kind: 'reserve',
+      text: t(TX.navPhaseWind)
+    }] : []).concat(head.filter(l => l.kind !== 'reserve'));
   return `${typedLines(above, { t })}` +
     `<table class="f-table mp-nav-table"><thead><tr><th>${esc(t(TX.navTo))}</th><th class="f-num">${esc(t(mag ? TX.navCapMag : TX.navCapTrue))}</th><th class="f-num">${esc(t(TX.navVi))}</th><th class="f-num">${esc(t(TX.navTime))}</th>` +
     `<th class="f-num mp-nw">${esc(t(TX.navRv))}</th><th class="f-num mp-nw">${esc(t(TX.navRm))}</th><th class="f-num mp-nw">${esc(t(TX.navVv))}</th><th class="f-num mp-nw">${esc(t(TX.navVs))}</th><th class="f-num mp-nw">${esc(t(TX.navCum))}</th></tr></thead>` +

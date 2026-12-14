@@ -15526,7 +15526,9 @@ _D414_READ = """() => { const body = document.querySelector('[data-module="maps"
   return { shown: true, title: (document.querySelector('[data-module="maps"] .mp-dtitle')?.dataset.full || '').split(' · ')[0],
     whole: [...el.querySelectorAll('tr.mp-nav-main')].filter(tr => tr.getBoundingClientRect().bottom <= bottom + .5).length,
     begun: [...el.querySelectorAll('tr.mp-nav-main')].filter(tr => tr.getBoundingClientRect().top < bottom - .5).length,
-    factAfter: !!el.querySelector('table ~ dl[data-lines] [data-line=fact]') && !el.querySelector('table ~ dl[data-lines] [data-line=reserve]'),
+    under: [...el.querySelectorAll('table ~ dl[data-lines] [data-line]')].map(x => [x.dataset.line, x.textContent]),
+    over: [...el.querySelectorAll('dl[data-lines]')].filter(d => d.compareDocumentPosition(el.querySelector('table')) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .flatMap(d => [...d.querySelectorAll('[data-line]')].map(x => [x.dataset.line, x.textContent])),
     scrolls: getComputedStyle(body).overflowY !== 'hidden', head: [...el.querySelectorAll(':scope > dl[data-lines] [data-line]')].map(x => [x.dataset.line, x.textContent]),
     th: cells(el.querySelector('thead tr')), rows: [...el.querySelectorAll('tbody tr')].filter(vis).map(tr => [tr.className, cells(tr)]),
     labels: el.querySelectorAll('[data-lines-label]').length, side: el.scrollWidth > el.clientWidth + 1, w: el.clientWidth } }"""
@@ -15583,7 +15585,13 @@ def d414(c):
     c.wait(700)
     r = c.js(_D414_READ)
     c.ok(r['shown'] and r['scrolls'] and r['whole'] >= d['whole'], f'{d} → {r}', 'expanded: more of the plan, the body scrolls (the weather cut\'s rule)')
-    c.eq(r['factAfter'], True, 'the fact line is under the table, the reserves are not (the values first)', what='fact under the table')
+    phase = 'Montée et descente\u202f: vent non appliqué aux temps ni à la vitesse sol.'
+    fact = 'Cap corrigé du vent prévu à l’heure de passage. Vi calculée de la vitesse vraie du plan de vol.'
+    c.eq(r['over'], [], 'nothing above the table: the wind and the declination are known (above go only the reserves that change the '
+         'reading of the heading)', what='above the table')
+    c.eq(r['under'], [['reserve', phase], ['fact', fact]], 'under the table, first the reserve on the climb and the descent (the wind '
+         'corrects the heading, not the times nor the ground speed), then the fact line (the ergonomist, 14 Dec 2026; red before: the fact '
+         'line alone)', what='under the table')
     # the sheet's common mechanism (the ergonomist, 14 Dec 2026, a and c): a visible line between the body that scrolls and the foot of the
     # sheet; the « i » chip, greyed in the Plan view (the plan carries its legend under its table), says why
     ft = c.js(_D414_FOOT)
@@ -15592,9 +15600,8 @@ def d414(c):
     c.eq(ft['legend'], [True, 'Légende\u202f: celle du plan est sous son tableau.', 'Légende\u202f: celle du plan est sous son tableau.'],
          'the « i » chip greyed in the Plan view says why, to the eye and to a screen reader (red before: « Légende » only)', what='i chip')
     c.eq(r['title'], 'Plan de navigation', 'its title', what='title')
-    c.eq(r['head'], [['fact', 'Cap corrigé du vent prévu à l’heure de passage. Vi calculée de la vitesse vraie du plan de vol.']],
-         'one fact line instead of a sub-title (the wind is known, so is the declination)', what='typed lines')
-    c.eq(r['labels'], 0, 'no section title over a single kind of line (« Réserves » gone, the rule of typedLines)', what='section titles')
+    c.eq(r['labels'], 1, 'two kinds of lines under the table: the frame\'s section title before the reserve, none before the fact (the rule '
+         'of typedLines)', what='section titles')
     c.ok(not r['side'], f'{r}', 'nothing sticks out sideways')
     main = [x[1] for x in r['rows'] if 'mp-nav-main' in x[0]]
     why = [x[1] for x in r['rows'] if 'mp-nav-why' in x[0]]
@@ -15633,7 +15640,8 @@ def d414(c):
     c.eq(o['head'], [['reserve', 'Vent inconnu\u202f: le cap est la route magnétique, sans correction\u202f; la vitesse sol est la vitesse vraie.'],
                      ['reserve', 'Déclinaison inconnue ici\u202f: caps et routes vrais, sans correction de la déclinaison.'],
                      ['fact', 'Vi calculée de la vitesse vraie du plan de vol.']],
-         'wind unknown: the reserve and the IAS fact; declination unknown: said, never estimated', what='unknowns')
+         'wind unknown: the reserve and the IAS fact, and no reserve on the climb and the descent (it is drawn only when the wind is known); '
+         'declination unknown: said, never estimated', what='unknowns')
     c.eq([o['th'], o['cap'], o['empty']], ['Cap vrai', _d414_want({'rows': [dict(nav['rows'][0], headingMagDeg=nav['rows'][0]['headingTrueDeg'])]}, False)[0][1], ''], 'without the declination the heading is the true one, and says so; no plan, '
          'nothing drawn', what='true heading')
     c.check_errors()
@@ -15668,6 +15676,17 @@ def d416(c):
     c.eq(ch['weather'], [True, want, want], 'the weather chip greyed says why: the route has fewer than two points (red before: its name only)',
          what='weather chip')
     c.check_errors()
+    # C. the third cause: no weather service on the page (a bench page outside the frame, which gives every module ctx.weather): the
+    # weather's chip greyed says so (the relay, 14 Dec 2026: it had no text)
+    c.open('maps', docs=fdocs(flight()), flight=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.js("async () => { const V = await import('/modules/maps/sheet_view.js'), S = window.__mp.S; S.ctx = { ...S.ctx, weather: undefined }; "
+         "V.dataHead(); return true }")
+    ch = {x[0]: x[1:] for x in c.js(_D416_CHIPS)}
+    want = 'Météo de la route\u202f: aucune prévision n’est disponible sur cette page.'
+    c.eq(ch['weather'], [True, want, want], 'without a weather service the weather chip greyed says why (red before: its name only)',
+         what='weather chip, no service')
 
 
 # D415 A/B: the drawing of a VOR (its rose) on a canvas of its own, with or without the frame's declination, beside an aerodrome that

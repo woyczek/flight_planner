@@ -1105,7 +1105,8 @@ to its size. A new content replaces the open one; opening the airspaces list rel
 - **A greyed chip says why** (the ergonomist, 14 Dec 2026), in its title and its name for a screen reader, by one rule for every view
   chip (`offWhy` beside `canView`, sheet_view.js): the plan without a quote « Plan de navigation : calculez d’abord le devis dans
   Carburant. » (`navOff`), on a mission map `navOffMission`; the weather on a mission map `wxOffMission`, on a route of fewer than two
-  points `wxOffShort`; "i" in the Plan view `lgOffNav` (its legend is under its table). Active, a chip keeps its name. A title is not
+  points `wxOffShort`, on a page without a weather service (no `ctx.weather.grid`: a bench page outside the frame) `wxOffNone`; "i" in
+  the Plan view `lgOffNav` (its legend is under its table). Active, a chip keeps its name. A title is not
   read on a touch screen: the phone gets the reason from the screen-reader name only.
 - Profile, Weather and the plan choose the view (the default view is the profile); the choice is kept for the life of the page (also across a content opened and
   closed in between), not on the device, and not replayed on a sheet that comes back collapsed. The cut and the plan have no ✕: the
@@ -1329,7 +1330,10 @@ cursor until all fingers are up.
   (the ergonomist, 14 Dec 2026). Under each line at 390,
   one muted line « Rv · Rm · Vv · Vs · cumul »; when the block is 600 px wide or more, these are columns on the right in a second
   style and each leg is one line. A missing IAS reads « — »; its reason (the speed that made the time) is a reserve line under the
-  first line of its phase. The legend is a `.f-dl`.
+  first line of its phase. The legend is a `.f-dl`. With the wind known, a reserve « Montée et descente : vent non appliqué aux temps ni
+  à la vitesse sol. » (`navPhaseWind`) is the first of the lines under the table, before the fact line: the wind corrects the heading,
+  but the quote's timetable applies it in the cruise only; above the table stay only the reserves that change the reading of the
+  heading (the ergonomist, 14 Dec 2026). The model's sheet of the wind in the climb and the descent will remove it.
 - **The chain** (`quote.nav` is a file read by another module, so it has its case): D414 opens Fuel on the flight, which computes its
   quote and writes the plan (`modules/fuel/nav_plan.js`), then opens the Map on the flight as Fuel wrote it; the Map holds the plan
   unchanged and each line shown is a line of that plan (the values pinned once).

@@ -86,7 +86,8 @@ const isView = k => k === 'weather' || k === 'nav';
 const canView = k => k === 'weather' ? canWeather() : k === 'nav' ? canNav() : !!S.prof;
 /** Pourquoi la puce de la vue k est grisée : la ligne de texte qui le dit, null sans raison à dire (l'ergonome, 14 déc. 2026 : « une puce
  *  désactivée doit dire pourquoi » ; une seule règle pour toutes les puces de vue, lue par dataHead). */
-const offWhy = k => k === 'weather' ? onMission() ? TX.wxOffMission : S.route.points.length < 2 ? TX.wxOffShort : null :
+const offWhy = k => k === 'weather' ? onMission() ? TX.wxOffMission : S.route.points.length < 2 ? TX.wxOffShort : !S.ctx.weather?.grid ?
+  TX.wxOffNone : null :
   k === 'nav' ? onMission() ? TX.navOffMission : TX.navOff : null;
 /** Le nom d'une puce, pour l'œil (title) et pour un lecteur d'écran (aria-label) ; écrit seulement s'il change. */
 function chipName(b, n) {

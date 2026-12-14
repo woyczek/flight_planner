@@ -61,6 +61,11 @@ export const TX = {
   // SOG-0928 : le plan de navigation sous le profil (nav_view.js) ; maquette 6 validée par l'utilisateur le 13 déc. 2026
   navTitle: ['Plan de navigation', 'Navigation log', 'Navigationsplan', 'Plan de navegación'],
   // l'ergonome, 14 déc. 2026 : une puce grisée dit pourquoi (sheet_view.js offWhy)
+  navPhaseWind: ['Montée et descente : vent non appliqué aux temps ni à la vitesse sol.',
+    'Climb and descent: wind not applied to the times nor to the ground speed.',
+    'Steig- und Sinkflug: Wind weder auf die Zeiten noch auf die Grundgeschwindigkeit angewendet.',
+    'Ascenso y descenso: viento no aplicado a los tiempos ni a la velocidad respecto al suelo.'
+  ],
   navOff: ['Plan de navigation : calculez d’abord le devis dans Carburant.', 'Navigation log: compute the quote in Fuel first.',
     'Navigationsplan: zuerst die Kalkulation in Kraftstoff berechnen.',
     'Plan de navegación: calcule primero el presupuesto en Combustible.'
@@ -924,6 +929,10 @@ export const TX = {
   wxTitle: ['Météo de la route', 'Route weather', 'Streckenwetter', 'Meteo de la ruta'],
   wxOffMission: ['Météo de la route : pas de coupe sur une carte de mission.', 'Route weather: no cross-section on a mission map.',
     'Streckenwetter: kein Schnitt auf einer Missionskarte.', 'Meteo de la ruta: sin corte en un mapa de misión.'
+  ],
+  wxOffNone: ['Météo de la route : aucune prévision n’est disponible sur cette page.',
+    'Route weather: no forecast is available on this page.',
+    'Streckenwetter: auf dieser Seite ist keine Vorhersage verfügbar.', 'Meteo de la ruta: no hay previsión disponible en esta página.'
   ],
   wxOffShort: ['Météo de la route : la route a moins de deux points.', 'Route weather: the route has fewer than two points.',
     'Streckenwetter: die Route hat weniger als zwei Punkte.', 'Meteo de la ruta: la ruta tiene menos de dos puntos.'
