@@ -16940,6 +16940,10 @@ def d435(c):
     # 3. a plan that does not follow these points (another path): the rhumb line, never the row of another leg
     f['quote']['nav']['rows'] = [row('LUGEN', 154.1, 152.7), row('LFML', 140.0, 138.6)]
     c.eq(_d435_follow(c, f), ['124°', 'ensuite route 124° vers NEPIX'], 'a plan on other points: the rhumb line of the leg', what='other plan')
+    # the word in the four languages: a track, never a heading — Spanish « derrota » (the ergonomist, 14 Dec), German « Kurs » kept
+    w = c.js("async () => (await import('/modules/maps/texts.js')).TX.followThen")
+    c.eq(w, ['ensuite route {h}° vers {id}', 'then track {h}° to {id}', 'danach Kurs {h}° nach {id}', 'luego derrota {h}° a {id}'],
+         'the sentence in fr, en, de, es (red before: « luego rumbo »)', what='words')
     c.check_errors()
 
 
