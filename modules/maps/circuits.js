@@ -29,6 +29,9 @@ import {
 import {
   proceduresOf
 } from '../../frame/lib/flight_path.js'; // SOG-0855 : la piste choisie du vol passe en tête
+import {
+  paint
+} from './lib/trace_paint.js'; // le style d'un tracé : UNE définition, partagée avec Maintenance › Cartes
 
 const ICAO = /^[A-Z0-9]{3,5}$/,
   num = (v, lo, hi) => Number.isFinite(+v) && +v >= lo && +v <= hi,
@@ -604,132 +607,37 @@ export function circuitEvents() {
 /** Les tours d'un terrain, dessinés (vue VFR : le terrain est de ceux que la couche VFR montre), selon circuitVerdict : le tracé relu, sinon le XML (même en désaccord avec la VAC
  *  lue : la lecture est « en cours »), jamais la VAC lue (elle ne donne pas de tracé) ni la main réglementaire (aucun rectangle inventé). */
 export function drawCircuits(ctx, toC, icao) {
-  const V = circuitVerdict(icao, true);
-  if (V.draw === 'read') return void drawTraces(ctx, toC, V.read); // relu valide > XML : jamais les deux
-  const list = V.xml;
-  if (!list.length) return;
-  const dark = !!S.theme?.dark;
-  ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  for (const c of list) {
-    const rotary = c.aircraft === 'rotary',
-      col = rotary ? dark ? '#81c784' : '#2e7d32' : dark ? '#f2f2f2' : '#111111',
-      q = c.points.map(p => toC(p.lat, p.lon)),
-      pts = c.closed ? [...q, q[0]] : q;
-    ctx.strokeStyle = S.theme.bg; // le liseré du fond
-    ctx.lineWidth = 5;
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-    ctx.stroke();
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 2.4;
-    ctx.setLineDash(rotary ? [7, 5] : []);
-    ctx.beginPath();
-    pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // une flèche dans l'ordre du vol au milieu de chaque branche assez longue
-    ctx.fillStyle = col;
-    let longest = null;
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1],
-        b = pts[i],
-        len = Math.hypot(b.x - a.x, b.y - a.y);
-      if (len > 24) {
-        const ang = Math.atan2(b.y - a.y, b.x - a.x),
-          mx = (a.x + b.x) / 2,
-          my = (a.y + b.y) / 2;
-        ctx.beginPath();
-        ctx.moveTo(mx + 6 * Math.cos(ang), my + 6 * Math.sin(ang));
-        ctx.lineTo(mx - 5 * Math.cos(ang) + 5 * Math.sin(ang), my - 5 * Math.sin(ang) - 5 * Math.cos(ang));
-        ctx.lineTo(mx - 5 * Math.cos(ang) - 5 * Math.sin(ang), my - 5 * Math.sin(ang) + 5 * Math.cos(ang));
-        ctx.closePath();
-        ctx.fill();
-        if (!longest || len > longest.len) longest = {
-          len,
-          mx,
-          my
-        };
-      }
+  const V = circuitVerdict(icao, true),
+    theme = {
+      bg: S.theme?.bg,
+      dark: !!S.theme?.dark
+    };
+  if (V.draw === 'read') { // relu valide > XML : jamais les deux
+    for (const t of V.read) {
+      const v = t.altitude || t.height;
+      paint(ctx, toC, {
+        aircraft: t.aircraft,
+        kind: t.kind,
+        segments: t.segments,
+        arrows: t.arrows,
+        label: t.kind === 'circuit' && v ? `${v.ft} ${v.ref}` : null
+      }, {
+        state: 'reviewed',
+        theme
+      });
     }
-    if (c.altitude && longest) { // l'altitude du tour sur le trait (la branche la plus longue), jamais inventée
-      ctx.font = '700 11px Arial,sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const t = `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}`;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = S.theme.bg;
-      ctx.strokeText(t, longest.mx, longest.my - 11);
-      ctx.fillText(t, longest.mx, longest.my - 11);
-      ctx.textAlign = 'left';
-    }
+    return;
   }
-  ctx.restore();
-}
-/** Les tracés relus, tels que publiés : chaque sous-chemin en trait ouvert (aucune fermeture, aucune jonction), noir plein pour la voilure fixe, pointillé vert pour la tournante ; les flèches
- *  sont celles de l'auteur (leur direction suit la projection de la Carte) ; l'altitude (sinon la hauteur) sur la branche la plus longue d'un tour de piste. */
-function drawTraces(ctx, toC, items) {
-  const dark = !!S.theme?.dark;
-  ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  for (const t of items) {
-    const rotary = t.aircraft === 'rotary',
-      col = rotary ? dark ? '#81c784' : '#2e7d32' : dark ? '#f2f2f2' : '#111111',
-      w = t.kind === 'circuit' ? 2.4 : 1.8;
-    let longest = null;
-    for (const sg of t.segments) {
-      const q = sg.map(p => toC(p.lat, p.lon));
-      for (const [lw, ink, dash] of [
-          [w + 2.6, S.theme.bg, []],
-          [w, col, rotary ? [7, 5] : []]
-        ]) {
-        ctx.strokeStyle = ink;
-        ctx.lineWidth = lw;
-        ctx.setLineDash(dash);
-        ctx.beginPath();
-        q.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-      for (let i = 1; i < q.length; i++) {
-        const len = Math.hypot(q[i].x - q[i - 1].x, q[i].y - q[i - 1].y);
-        if (len > 24 && (!longest || len > longest.len)) longest = {
-          len,
-          mx: (q[i].x + q[i - 1].x) / 2,
-          my: (q[i].y + q[i - 1].y) / 2
-        };
-      }
-    }
-    ctx.fillStyle = col;
-    for (const a of t.arrows) {
-      const p = toC(a.lat, a.lon),
-        r = a.az * Math.PI / 180,
-        k = toC(a.lat + .0005 * Math.cos(r), a.lon + .0005 * Math.sin(r) / Math.max(.2, Math.cos(a.lat * Math.PI / 180))),
-        ang = Math.atan2(k.y - p.y, k.x - p.x);
-      if (!Number.isFinite(ang)) continue;
-      ctx.beginPath();
-      ctx.moveTo(p.x + 6 * Math.cos(ang), p.y + 6 * Math.sin(ang));
-      ctx.lineTo(p.x - 5 * Math.cos(ang) + 5 * Math.sin(ang), p.y - 5 * Math.sin(ang) - 5 * Math.cos(ang));
-      ctx.lineTo(p.x - 5 * Math.cos(ang) - 5 * Math.sin(ang), p.y - 5 * Math.sin(ang) + 5 * Math.cos(ang));
-      ctx.closePath();
-      ctx.fill();
-    }
-    const v = t.altitude || t.height;
-    if (t.kind === 'circuit' && v && longest) {
-      ctx.font = '700 11px Arial,sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = S.theme.bg;
-      ctx.strokeText(`${v.ft} ${v.ref}`, longest.mx, longest.my - 11);
-      ctx.fillText(`${v.ft} ${v.ref}`, longest.mx, longest.my - 11);
-      ctx.textAlign = 'left';
-    }
-  }
-  ctx.restore();
+  for (const c of V.xml) paint(ctx, toC, {
+    aircraft: c.aircraft,
+    kind: 'circuit',
+    segments: [c.closed && c.points.length ? [...c.points, c.points[0]] : c.points],
+    arrows: 'branch',
+    label: c.altitude ? `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` : null
+  }, {
+    state: 'xml',
+    theme
+  });
 }
 /** Les lignes de la fiche pour les tracés relus : la source (« relu sur la VAC »), la main, la piste, l'altitude et la hauteur publiées ; une ligne par tracé, les lignes identiques une seule fois. */
 function readLines(items) {

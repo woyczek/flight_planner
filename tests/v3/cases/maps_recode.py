@@ -3054,6 +3054,44 @@ def d426(c):
     c.check_errors()
 
 
+# ------------------------------------------------------------------------------------------------------ D427
+_D427_PAINT = """async (o) => { const P = await import('/modules/maps/lib/trace_paint.js'), cv = document.createElement('canvas');
+  cv.width = 200; cv.height = 120; const ctx = cv.getContext('2d'); ctx.fillStyle = o.bg; ctx.fillRect(0, 0, 200, 120);
+  const toC = (la, lo) => ({ x: lo * 1000, y: (1 - la) * 1000 }), seg = [{ lat: .94, lon: .02 }, { lat: .94, lon: .18 }];
+  const done = P.paint(ctx, toC, { aircraft: o.aircraft, kind: 'circuit', segments: [seg], arrows: o.arrows, label: null }, { state: o.state, theme: { bg: o.bg, dark: o.dark } });
+  const px = (x, y) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3);
+  // the line runs along y = 60, x 20 → 180; its arrow ('branch') at x = 100: read the line at x = 50 (no arrow there)
+  return { done, centre: px(50, 60), edge: px(50, 61), off: px(50, 70), arrow: px(100, 60), colour: P.traceColor(o.aircraft, o.dark) } }"""
+
+
+@case('D427', 'The painter of VFR traces: one style of a trace for the Map and Maintenance › Cartes — reviewed and extraction file a solid line, not reviewed a HOLLOW '
+      'line (the aircraft’s colour around, the background inside) and its arrows in outline; the colour says the aircraft', 'D', tags=('maps',), screens=False,
+      designs=('standard',), night=False,
+      rule='the ergonomist, 14 Dec 2026 (Maintenance › Cartes): modules/maps/lib/trace_paint.js paint(ctx, toC, trace, { state: reviewed | unreviewed | xml, theme }), '
+      'pure; colour and dash = the aircraft (fixed black / white at night, rotary green dashed 7-5), « non relu » = hollow line; a refused trace is never painted '
+      '(left aside by the caller); INTEGRATION.md § 7 quater')
+def d427(c):
+    c.page.goto(f'{c.base}/modules/maps/lib/test/zones_layer.html', wait_until='load')
+    hexc = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    near = lambda a, b: all(abs(x - y) <= 40 for x, y in zip(a, b))
+    white = '#ffffff'
+    r = c.js(_D427_PAINT, {'aircraft': 'fixed', 'state': 'reviewed', 'arrows': 'branch', 'bg': white, 'dark': False})
+    c.ok(r['done'] and near(r['centre'], hexc('#111111')) and near(r['arrow'], hexc('#111111')) and near(r['off'], [255, 255, 255]), str(r),
+         'reviewed, fixed wing: a solid black line, its arrow full; nothing beside it')
+    x = c.js(_D427_PAINT, {'aircraft': 'fixed', 'state': 'xml', 'arrows': 'branch', 'bg': white, 'dark': False})
+    c.eq([x['centre'], x['edge'], x['arrow']], [r['centre'], r['edge'], r['arrow']], 'the extraction file: the same line as a reviewed trace', what='xml')
+    u = c.js(_D427_PAINT, {'aircraft': 'fixed', 'state': 'unreviewed', 'arrows': 'branch', 'bg': white, 'dark': False})
+    c.ok(near(u['centre'], [255, 255, 255]) and near(u['edge'], hexc('#111111')), str(u),
+         'not reviewed: HOLLOW — the background colour in the middle of the line, the aircraft’s colour on its edges')
+    c.ok(u['arrow'] != r['arrow'], str([u['arrow'], r['arrow']]), 'not reviewed: the arrow in outline, not full (its middle is the background)')
+    n = c.js(_D427_PAINT, {'aircraft': 'rotary', 'state': 'reviewed', 'arrows': [], 'bg': '#1b1f24', 'dark': True})
+    c.eq(n['colour'], '#81c784', 'rotary wing at night: green', what='rotary colour')
+    nothing = c.js("""async () => { const P = await import('/modules/maps/lib/trace_paint.js'), ctx = document.createElement('canvas').getContext('2d');
+      return [P.paint(ctx, () => ({ x: 0, y: 0 }), { segments: [] }, { state: 'reviewed' }), P.paint(ctx, () => ({ x: 0, y: 0 }), { segments: [[{ lat: 0, lon: 0 }, { lat: 1, lon: 1 }]] }, { state: 'refused' })] }""")
+    c.eq(nothing, [False, False], 'nothing to paint, or a state the painter does not know (« refused »): nothing painted', what='nothing')
+    c.check_errors()
+
+
 # ------------------------------------------------------------------------------------------------------ D96
 # every full drawing of the first load noted at its end (performance.measure 'maps:draw'): data shown or not, the sheet's height
 _FLICKER_JS = """(() => { const rec = window.__flk = { draws: [] }; import('/modules/maps/state.js').then(m => { rec.m = m });

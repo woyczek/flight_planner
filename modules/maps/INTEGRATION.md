@@ -426,6 +426,27 @@ const r = await drawProfile(canvas, points, { load, levelFt = 0, scale = 0.8, wi
   the brown of an unknown type instead of a CTA's blue, and the legend loses its « espace contrôlé » line. Both options have no
   effect by default today; at the next change of `vertical_profile.js` their default becomes this rule.
 
+## 7 quater. The painter of VFR traces — `lib/trace_paint.js` (14 Dec 2026, asked by the Maintenance › Cartes screen)
+
+ONE definition of the look of a VFR trace (traffic circuit, VFR route): the Map's `circuits.js` `drawCircuits` and the Maintenance › Cartes screen
+call it; no style of trace is written anywhere else. Pure: no module state, no page, no network.
+
+```js
+import { paint, traceColor } from '../maps/lib/trace_paint.js';
+// declare in the module's meta: files '../maps/lib/trace_paint.js?v=0'
+paint(ctx, toC, trace, { state, theme }) // → true when something is painted
+```
+
+| Argument | Contract |
+|---|---|
+| `toC(lat, lon)` → `{ x, y }` | the caller's projection, in pixels of `ctx` (Maintenance converts its page coordinates through the calibration before calling) |
+| `trace` | `{ aircraft: 'fixed' \| 'rotary', kind: 'circuit' \| other (a route: thinner line), segments: [[{ lat, lon }, …], …]` (open sub-paths, never joined; a closed tour comes with its first point repeated), `arrows: [{ lat, lon, az }]` (the author's arrows, true degrees) or `'branch'` (one arrow in the middle of each branch longer than 24 px, in the order of the points), `label`: text or `null` (above the longest branch) `}` |
+| `state` | `'reviewed'` (reviewed by a person: solid line on a background edge), `'xml'` (the extraction file: the same line), `'unreviewed'` (read by the reader, not reviewed: a HOLLOW line — wide in the aircraft's colour, core in the background colour — and arrows in outline). « Hollow » says « not reviewed » and nothing else in this painter |
+| `theme` | `{ bg, dark }`: the background colour (edge, hollow core) and night |
+
+The colour and the dash say the AIRCRAFT (`traceColor(aircraft, dark)`): fixed wing black (white at night), solid; rotary wing green, dashes 7-5. A REFUSED trace is
+never painted: the caller leaves it aside (the user, 14 Dec 2026: « tu peux les mettre sur la carte, s'ils n'ont pas été refusés »).
+
 ## 8. The weather cross-section: what maps reads from the frame and atmosphere
 
 The sheet's "Weather" content (SPEC § 9) calls atmosphere's pure renderer with data read through the frame's weather layer.
