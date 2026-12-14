@@ -126,6 +126,11 @@ PAGES = {
     # la vue satellite du cadre (frame/SPEC.md § 3.13) : le document porte SA politique, plus étroite (tools/satview_page.py) ; inscrit ici pour que Réglages la montre
     '/__setup/satview': ['https://server.arcgisonline.com'],
 }
+# le nom d'écran d'une page de PAGES (fr, en, de, es), que Réglages montre à la place de son chemin (sans nom : le chemin) ; une page ajoutée à PAGES ajoute ici le sien
+PAGE_NAMES = {
+    '/apps/outils/pelicandromes/index.html': ['Pélicandromes, vérification GPS', 'Pelican sites, GPS check', 'Löschwasserstellen, GPS-Prüfung', 'Puntos de carga de agua, verificación GPS'],
+    '/__setup/satview': ['Fond satellite de Maintenance', 'Satellite imagery in Maintenance', 'Satellitenbild in der Wartung', 'Fondo satelital de Mantenimiento'],
+}
 
 
 def value(extra=(), meta=False, page=''):

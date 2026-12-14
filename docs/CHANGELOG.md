@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- **Settings names the pages that have a host of their own** (case A610 new, red before / green after) — « Hosts the page may contact » says « Maintenance satellite imagery » and « Pelican sites, GPS check » instead of their addresses.
 - **The satellite view of the frame** (case A608 new) — a sandboxed document of its own for World_Imagery, with marks, a heading, axes and a chart sheet moved by hand, said back through one port as a closed list of messages; served by the launcher to this computer only (`/__setup/satview`, case A609; restart the launcher); no screen uses it yet.
 - **A note that answers a gesture appears next to it** (case A606 new, red before / green after) — a screen can now ask for a floating note with « Annuler » at the bottom right of a computer screen, out of the stack of the other notes; only one is shown at a time, at once. On a phone it stays at the bottom, in the place of the note shown. No screen uses it yet.
 - **The status line says that a newer revision is waiting** (case A605 new, red before / green after) — while a reference file is read behind the copy the device serves, the line adds « a newer revision is waiting » after what it already says, during a request limit too; no count. In a window too narrow for one line the sentence takes two, within the button, never cut.

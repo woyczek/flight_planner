@@ -19726,3 +19726,42 @@ def a609(c):
         c.eq(said, [404], f'{what}: the handler says not found', what=what)
     other = get('/frame/index.html')[1].get('content-security-policy', [''])[0]
     c.ok('arcgisonline' not in other and "script-src 'self'" in other, other[:120], 'the other documents keep the policy of the suite, without the imagery host', 'unchanged', what='others')
+
+
+@case('A610', 'Administration › Hosts: a page that has a host of its own is said by its NAME, declared with it (tools/csp_policy.py PAGE_NAMES) and read from the launcher, in four languages; without a usable name, its path', 'A',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'settings'),
+      rule='14 Dec 2026 (the relay: « Fond satellite de Maintenance » and « Pélicandromes, vérification GPS »; declared with the page, never written for one page in frame/settings; the path is the fallback).')
+def a610(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    L = importlib.import_module('launch')
+    real = L.sites_view()
+    names, pages = L.cspmod.PAGE_NAMES, list(L.cspmod.PAGES)
+    c.eq([p for p in pages if not (len(names.get(p, [])) == 4 and all(names[p]))], [], 'every page with a host of its own has its name in four languages', what='declared')
+    c.eq([p for p in names if p not in pages], [], 'and no name without its page', what='orphan')
+    c.eq(real.get('pageNames'), names, 'the launcher says the names with the hosts', what='launcher')
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+    sites = {'body': real}
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        out = status if path.endswith('/__setup/status') else sites['body'] if path.endswith('/__setup/sites') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(out))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+
+    def titles():
+        c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-act=adminPanel][data-panel=hosts]')", what='the entry of the hosts')
+        c.tap('[data-act="adminPanel"][data-panel="hosts"]')
+        c.until("document.querySelectorAll('[data-hosts-group=pages] summary').length > 0", what='the groups of the pages')
+        return c.js("[...document.querySelectorAll('[data-hosts-group=pages] summary')].map(s => s.textContent.replace(/\\s+/g, ' ').trim())")
+    at = ['fr', 'en', 'de', 'es'].index(c.lang)
+    got = titles()
+    c.eq([norm(t.split(' › ', 1)[1].split(' · ')[0]) for t in got], [norm(names[p][at]) for p in pages], 'each page by its name, in the language of the run', what='names')
+    c.eq([t for t in got if '/' in t], [], 'no path on the screen', what='no path')
+    # an older launcher, or a name that is not four words: the path, as before; a name is text, never markup
+    sites['body'] = dict(real, pageNames={pages[0]: ['<img src=x>'] * 4, pages[1]: ['seul']})
+    got = titles()
+    c.eq([norm(t.split(' › ', 1)[1].split(' · ')[0]) for t in got], ['<img src=x>', pages[1]], 'markup stays text; a short list falls back to the path', what='fallback')
+    c.eq(c.count('[data-hosts] img'), 0, 'nothing of it is drawn', what='escaped')
+    sites['body'] = {k: v for k, v in real.items() if k != 'pageNames'}
+    c.eq([t.split(' › ', 1)[1].split(' · ')[0] for t in titles()], pages, 'a launcher without names: the paths', what='older launcher')

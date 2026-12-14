@@ -3996,3 +3996,9 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 - **Assembled when asked**, not generated into the repository: no megabyte of MapLibre twice, no freshness to check.
 - **The route is under `/__setup/`** (`public='poste'`), which keeps the local network, the relay and the relaxed navigation out; it serves code only. If it ever reads or writes `data/`, the header `X-SOG-Setup` comes back.
 - **Not measured:** that the real Esri server answers an origin « null » (probe handed to the user).
+
+## 14 December 2026 — a page with a host of its own is said by its name (case A610)
+
+- **What.** Settings › « Hosts the page may contact » showed the address of such a page (« /__setup/satview »). The name is declared with the page (`tools/csp_policy.py` `PAGE_NAMES`, four languages), sent by the launcher (`pageNames`) and read by Settings; the path remains the fallback (older launcher, unusable name).
+- **Names.** « Fond satellite de Maintenance » and « Pélicandromes, vérification GPS » (relay, 14 Dec).
+- **Who.** `frame/settings` written by the frame session on the relay's order (no live owner).

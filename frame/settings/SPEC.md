@@ -256,10 +256,11 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
 9a-ter. **Hosts the page may contact** (page served by a launcher, Full level; SOG-0121, 11 Dec 2026): a panel of the
    Administration card, `[data-card="hosts"]` inside `[data-adminpanel="hosts"]`, its title and sentence in `admin_links.js`, read
    only (no field), **no table of its own**: everything is read from the tables that exist, with one `GET /__setup/sites`
-   (`sites_view()` → `{ fixed, config, user, modules, pages, relay }`). The categories are the ORIGIN of each host, read as given:
+   (`sites_view()` → `{ fixed, config, user, modules, pages, pageNames, relay }`). The categories are the ORIGIN of each host, read as given:
    « Code de la suite » (`fixed`, csp_policy.CONNECT), « Configuration de la suite » (`config`), « Modules » (`modules`: one group
    per module, from its `meta.net`, `[data-hosts-group="modules"][data-module]`), « Pages d'outil » (`pages`: the hosts of a
-   page's own policy), « Ajoutés par vous » (`user`). A host listed by two origins is shown under each. A host that the
+   page's own policy, each page by its NAME, declared with it in `csp_policy.PAGE_NAMES` and sent as `pageNames` [fr, en, de, es]; without a usable
+   name, its path; case A610), « Ajoutés par vous » (`user`). A host listed by two origins is shown under each. A host that the
    launcher's relay calls (`relay`, NET_HOSTS) carries « passe par le lanceur » (`[data-relayed]`); a relayed host that no
    other list holds is shown under « Seulement par le lanceur ». Every host of CSP_CONNECT is displayed. A launcher without the
    keys `modules`, `pages`, `relay` still draws the first, second and fifth group.

@@ -662,9 +662,13 @@
       module: m,
       hosts: list(h)
     });
+    // le nom d'écran d'une page est déclaré AVEC elle (tools/csp_policy.py PAGE_NAMES) ; sans quatre mots utilisables, son chemin
+    const names = v.pageNames && typeof v.pageNames === 'object' ? v.pageNames : {},
+      named = n => (Array.isArray(n) && n.length === 4 && n.every(x => typeof x === 'string' && x) ? n : null);
     for (const [p, h] of Object.entries(v.pages && typeof v.pages === 'object' ? v.pages : {})) out.push({
       id: 'pages',
       page: p,
+      label: Object.hasOwn(names, p) ? named(names[p]) : null,
       hosts: list(h)
     });
     out.push({
@@ -702,7 +706,7 @@
       };
     // un pli par origine, fermé, avec son compte ; seul « Ajoutés par vous » s'ouvre d'emblée (le reste vient du code, de la configuration ou des modules)
     box.innerHTML = hostGroups(v).map(g => {
-      const title = g.module ? `${t(T.hostsGroups.modules)} › ${name(g.module)}` : g.page ? `${t(T.hostsGroups.pages)} › ${g.page}` : t(T.hostsGroups[g.id]),
+      const title = g.module ? `${t(T.hostsGroups.modules)} › ${name(g.module)}` : g.page ? `${t(T.hostsGroups.pages)} › ${g.label ? t(g.label) : g.page}` : t(T.hostsGroups[g.id]),
         rows = g.hosts.map(o => {
           let h = o;
           try {
