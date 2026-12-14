@@ -15166,7 +15166,7 @@ _D418_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits
 
 def _d418(c, o):
     """The Map at 390 in its VFR view, the card of LFXA (the flight's departure, runway 32 chosen in Fuel) pinned with the invented answers of
-    `o`: vac (vacCircuits), relu (vacTraces), xml (the extraction file), chart (chartState), runways (the base), compiled (vfrRoutes: the VAC
+    `o`: vac (vacCircuits ; { answer } : the answer of the launcher to base/charts { action: 'circuits' }, read by the REAL chart_pages.circuits, D425), relu (vacTraces), xml (the extraction file), chart (chartState), runways (the base), compiled (vfrRoutes: the VAC
     chart read, None = no chart). Returns the lines of the card and the strokes drawn for LFXA."""
     c.page.set_viewport_size({'width': 390, 'height': 844})
     f = flight()
@@ -15185,7 +15185,13 @@ def _d418(c, o):
         launcher: { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false } } };
       A.vfrRoutes = async icao => icao === 'LFXA' ? o.compiled : null;
       A.vacTraces = async icao => icao === 'LFXA' && o.relu ? o.relu : { state: 'none' };
-      A.vacCircuits = async icao => icao === 'LFXA' && o.vac ? o.vac : { state: 'not-read' };
+      window.__d425 = [];
+      // D425: the real chart_pages.circuits (acceptCircuits revalidates) on the answer of the launcher; only the transport is replaced (the fake launcher of the
+      // cases gives ONE job id to every base/charts read: the Map's « local » reads overwrite the « circuits » one)
+      if (o.vac && 'answer' in o.vac) A.vacCircuits = async icao => { if (!window.AeroDBChartPages) await A.chartsLocal().catch(() => null);
+        return window.AeroDBChartPages.circuits(async b => (window.__d425.push(b.args?.action), b.set === 'base' && b.verb === 'charts' && b.args?.action === 'circuits'
+          && b.args?.icao === 'LFXA' ? o.vac.answer : { ok: false, reason: 'unreadable' }), String(icao || '').trim().toUpperCase(), {}, A.runways) };
+      else A.vacCircuits = async icao => icao === 'LFXA' && o.vac ? o.vac : { state: 'not-read' };
       A.chartState = async icao => icao === 'LFXA' && o.chart ? o.chart : { verdict: 'unknown', why: [] };
       const GEO = { '10': [46.4031, -0.7222], '28': [46.3961, -0.6772], '14': [46.4131, -0.7122], '32': [46.3881, -0.6872], '05': [46.3931, -0.7122], '23': [46.4081, -0.6872] };
       A.runways = async icao => icao === 'LFXA' ? (o.runways || Object.keys(GEO)).map(id => ({ id, lat: GEO[id][0], lon: GEO[id][1], approx: false })) : [];
@@ -15355,6 +15361,91 @@ def d422(c):
     for v in ('some', 'unknown'):
         lines, _ = _d418(c, {'compiled': None, 'chart': {'verdict': v, 'why': []}, 'runways': ['10', '28']})
         c.eq(lines, [], f'a chart {v}: no default hand', what=v)
+    c.check_errors()
+
+
+def _d425_answer(epoch, rows=(('05', 'MG'), ('23', 'MG'))):
+    """The REAL answer of the launcher to base/charts { action: 'circuits', icao: 'LFXA' }: tools/aero_chart_local.circuits() on an invented data folder
+    (an invented VAC of LFXA, read at `epoch` by an invented child, as K1583 does), never an answer written by hand. None: the VAC on the disk, not read.
+    An epoch the suite does not know is kept on the page, never its circuits (what the parent writes, aero_chart_local)."""
+    import hashlib
+    import importlib
+    CP = importlib.import_module('cases.chart_pages')
+    A, L = CP._mod(), CP._local()
+    d = CP.Data()
+    try:
+        today = CP._today()
+        body = CP._blank_pdf(2, 'vac-lfxa')
+        d.write_bytes(('local', 'vac', L.in_force(today), 'AD-2.LFXA.pdf'), body)
+        hv = hashlib.sha256(body).hexdigest()
+        geometry = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+        cal = {'lon': [100.0, -0.8, 300.0, -0.6], 'lat': [100.0, 46.5, 500.0, 46.3]}
+
+        def auto(o, cancelled):
+            page = {'page': 1, 'size': [420.0, 595.0], 'cal': cal}
+            if epoch not in L.CIRCUIT_UNDERSTOOD:
+                page['epoch'] = epoch
+            else:
+                page['circuits'] = {'reading': epoch, 'unread': [], 'rows': [{'id': f'LFXA:{r}:{h}:auto-p1', 'runway': r, 'hand': h, 'page': 1, 'sha256': hv,
+                                                                              'handMethod': 'published_final_turn_glyph', 'status': 'check'} for r, h in rows]}
+            return {hv: [page]}, []
+        if epoch is not None:
+            A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {x: 1 for x in o}, 'geometry': {(hv, 1): geometry}, 'counts': []}, auto=auto)
+        return L.circuits(d.root, 'LFXA', today)
+    finally:
+        d.close()
+
+
+def _d425(c, epoch, relu=None):
+    """The Map of _d418 whose VAC read is the answer of the REAL tools/aero_chart_local.circuits() (_d425_answer), revalidated by the real
+    chart_pages.circuits / acceptCircuits and the real circuits.js; only the transport of the launcher is replaced. Returns the lines of the card, the
+    hand arrows and the tags drawn on the map."""
+    lines, _ = _d418(c, {'compiled': _D418_COMPILED, 'vac': {'answer': _d425_answer(epoch)}, 'relu': relu, 'runways': ['05', '23']})
+    c.js(_DCT_HOOK)
+    c.js("async () => { window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
+    c.wait(1500)
+    tags = c.js("() => [...new Set(window.__tx.filter(t => /^(VAC|VFR), /.test(t)))]")
+    asked = c.js('() => window.__d425')
+    c.ok('circuits' in asked, str(asked), f'epoch {epoch}: the read went through the real chart_pages.circuits (base/charts circuits)')
+    # runway, hand, source: an arrow is always full (the ergonomist, 14 Dec 2026), never a flag the case would read
+    return lines, [[a[0], a[1], a[-1]] for a in _arrows(c)['list']], tags
+
+
+_D425_RULE = ('SOG-0855, the three states of an epoch of the reader (the ergonomist, 14 Dec 2026; AeroDB 2a5fbbcc0): VALIDATED (1, 8, 9) its hands without a reserve; '
+              'READABLE (16, 18, 19, 20) its hands with « lecture en cours, à vérifier sur la VAC »; an epoch the suite does not know: « Tour de piste non affiché : la VAC est lue '
+              'par un lecteur plus récent que la suite. Consultez la VAC. »; « non lu » only for a VAC really not read. The tag of the aerodrome, ONE rule on everything VFR drawn: '
+              'one element to check → « VFR, à vérifier »; else all reviewed by a human → « VFR, relu »; else (a validated reader, alone or with reviewed tracks) → no tag. '
+              'End to end: the answer is the one of the real launcher function on an invented folder, revalidated by the real page; red while the launcher did not serve 18')
+
+
+@case('D425', 'SOG-0855 end to end: the hand read on the VAC at epoch 18 (readable, not validated) reaches the card « Tour de piste : 05 main gauche (lecture en cours, '
+      'à vérifier sur la VAC) », its arrow and « VFR, à vérifier »; a validated epoch without a reserve and without a tag; a newer reader « non affiché »; a VAC not read '
+      '« non lu »; the three issues of the tag', 'D', tags=('maps',), screens=False, designs=('standard',), night=False, rule=_D425_RULE)
+def d425(c):
+    lines, arrows, tags = _d425(c, 18)
+    c.eq([lines, arrows, tags], [[['vac', 'Tour de piste : 05 main gauche · 23 main gauche (lecture en cours, à vérifier sur la VAC)']], [['05', 'left', 'vac'], ['23', 'left', 'vac']], ['VFR, à vérifier']],
+         'epoch 18, readable not validated: the hand on the card with its warning, its arrow, the tag « VFR, à vérifier » (red before: « Tour de piste non lu pour ce terrain. '
+         'Consultez la VAC. », no arrow — the launcher said not-read)', what='epoch 18')
+    _d418_shots(c, 'D425_epoch18')
+    lines, arrows, tags = _d425(c, 9)
+    c.eq([lines, arrows, tags], [[['vac', 'Tour de piste : 05 main gauche · 23 main gauche']], [['05', 'left', 'vac'], ['23', 'left', 'vac']], []],
+         'epoch 9, validated: the hands without a reserve (red on the page before: the reserve « lecture en cours » on every epoch), its arrow, NO tag (a validated reader is reliable, no human reviewed this aerodrome)', what='epoch 9')
+    seg = [[[-0.7222, 46.3831], [-0.6722, 46.3831], [-0.6722, 46.4131]]]
+    relu = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id': 'LFXA:circuit:p1:C1', 'kind': 'circuit', 'aircraft': 'fixed', 'runways': ['23'],
+                                                                        'hand': 'MD', 'altitudeFt': 1000, 'heightFt': None, 'page': 1, 'segments': seg, 'arrows': []}]}
+    lines, arrows, tags = _d425(c, 9, relu)
+    c.eq([[x[0] for x in lines], arrows, tags], [['read', 'vac'], [['05', 'left', 'vac'], ['23', 'right', 'read']], []],
+         'epoch 9 beside a reviewed track: the reviewed line and the VAC line, both arrows, NO tag (a validated reader mixed with reviewed tracks)', what='validated and reviewed')
+    lines, arrows, tags = _d425(c, None, relu)
+    c.eq([[x[0] for x in lines], arrows, tags], [['read'], [['23', 'right', 'read']], ['VFR, relu']],
+         'only a reviewed track drawn: « VFR, relu »', what='reviewed only')
+    lines, arrows, tags = _d425(c, 21)
+    c.eq([lines, arrows, tags], [[['unread', 'Tour de piste non affiché : la VAC est lue par un lecteur plus récent que la suite. Consultez la VAC.']], [], []],
+         'an epoch the suite does not know (21): « non affiché » and why, never « non lu »; no hand, no arrow, no tag', what='newer reader')
+    _d418_shots(c, 'D425_newer')
+    lines, arrows, tags = _d425(c, None)
+    c.eq([lines, arrows, tags], [[['unread', 'Tour de piste non lu pour ce terrain. Consultez la VAC.']], [], []],
+         'a VAC on the disk, not read: « non lu », said only of that', what='not read')
     c.check_errors()
 
 _D397_RULE = ('SOG-0889 (a) (the ergonomist, 10 Dec: « l’avertissement parle de CE QUI EST DESSINÉ ») : only reviewed traces shown: « La carte VAC fait foi. » and the tag « VAC, relu » '

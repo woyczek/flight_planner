@@ -251,13 +251,18 @@ const reportOf = v => (v?.points || []).filter(p => !p.role || p.role === 'repor
  *  et « VAC, relu » ; '' : rien d'extrait ni de relu (ou la compilation pas encore lue) : ni l'une ni l'autre. */
 function vacTone(icao, v) {
   if (v === undefined) return ''; // la compilation n'est pas encore lue : on ne dit rien plutôt qu'« relu » un instant, puis « à vérifier »
+  // SOG-0855 (l'ergonome, 14 déc. 2026) : UNE règle sur TOUS les éléments VFR dessinés du terrain (points, séquences, tracés, mains) — au moins un élément automatique non validé :
+  // « à vérifier » ; sinon tous relus par un humain : « relu » ; sinon (des mains d'une époque validée du lecteur, seules ou avec du relu) : rien. Les mains dessinées sont celles de
+  // la VAC lue qu'aucun tracé relu ne couvre (V.vac, comme les flèches) ; une époque validée dit que le lecteur est fiable, pas qu'un humain a relu ce terrain.
   const A = v?.analysis || {},
-    read = tracesOf(icao).length > 0;
+    read = tracesOf(icao).length > 0,
+    V = circuitVerdict(icao, true),
+    hands = V.vac.some(w => w.verdict !== 'unread');
   if (v && (seqsOf(v).length || reportOf(v).length || (v.points || []).some(p => p.role === 'intermediate_waypoint') || TX.vfrStatus[A
       .status] || A.notes?.length || v.notes?.length) || !read &&
-    circuitsOf(icao).length || circuitVerdict(icao, true).allVac.some(w => w.verdict !== 'unread'))
-    return 'extracted'; // SOG-0855 : la VAC lue, à vérifier
-  return read ? 'read' : '';
+    circuitsOf(icao).length || hands && !V.validated)
+    return 'extracted'; // un élément à vérifier : la VAC lue non validée en est un
+  return read && !hands ? 'read' : '';
 }
 /** Points de report d'un terrain à montrer, une ligne par code (sans casse ni espaces) : ceux de la base, puis ceux des
  *  VAC qui n'y sont pas ; chacun avec ses restrictions lues dans les VAC. [{ id, code, name, lat, lon, restrictions,

@@ -1252,8 +1252,19 @@ export const TX = {
     'Platzrunde für diesen Flugplatz nicht gelesen. Sehen Sie in der VAC nach.',
     'Circuito de tránsito no leído para este aeródromo. Consulte la VAC.'
   ],
-  // SOG-0855 (table A (b), mots de l'ergonome 09/12) : la cause dite quand le tour n'est pas lu ; français seul, dette de traduction
-  circuitNoLauncher: ['Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC.'],
+  // SOG-0855 (table A (b), mots de l'ergonome 09/12) : la cause dite quand le tour n'est pas lu (traduite le 14/12, sur son accord)
+  circuitNoLauncher: ['Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC.',
+    'Traffic circuit not read: no launcher on this device. Check the VAC.',
+    'Platzrunde nicht gelesen: kein Starter auf diesem Gerät. Sehen Sie in der VAC nach.',
+    'Circuito de tránsito no leído: no hay lanzador en este dispositivo. Consulte la VAC.'
+  ],
+  // SOG-0855 (mots de l'ergonome, 14 déc. 2026) : la VAC lue par un lecteur plus récent que la suite (AeroDB : `newer-reader`) — jamais « non lu », qui ne se dit plus que d'un terrain
+  // que le lecteur n'a vraiment pas lu
+  circuitNewer: ['Tour de piste non affiché\u202f: la VAC est lue par un lecteur plus récent que la suite. Consultez la VAC.',
+    'Traffic circuit not shown: the VAC is read by a reader newer than the suite. Check the VAC.',
+    'Platzrunde nicht angezeigt: Die VAC wurde von einem neueren Leser als die Suite gelesen. Sehen Sie in der VAC nach.',
+    'Circuito de tránsito no mostrado: la VAC la leyó un lector más reciente que la suite. Consulte la VAC.'
+  ],
   circuitNoFile: ['Tour de piste non lu : fichier d’extraction pas encore déposé dans Données. Consultez la VAC.'],
   circuitStale: ['Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC.'],
   // la lecture du fichier par le lanceur a échoué : relancée à la prochaine ouverture de la Carte (l'ergonome, 09/12 (a)) ; français seul, dette SOG-0680
@@ -1325,6 +1336,8 @@ export const TX = {
     'Traffic circuit: {l} (reading in progress, to be checked on the VAC)',
     'Platzrunde: {l} (Lesung läuft, auf der VAC zu prüfen)', 'Circuito de tránsito: {l} (lectura en curso, a verificar en la VAC)'
   ],
+  // SOG-0855 (l'ergonome, 14 déc. 2026) : la VAC lue à une époque VALIDÉE du lecteur, sans réserve
+  circuitVacLineOk: ['Tour de piste\u202f: {l}', 'Traffic circuit: {l}', 'Platzrunde: {l}', 'Circuito de tránsito: {l}'],
   circuitVacCheck: ['Consultez la VAC.', 'Check the VAC.', 'Sehen Sie in der VAC nach.', 'Consulte la VAC.'],
   circuitRwMg: ['{r} main gauche', '{r} left-hand', '{r} Linksplatzrunde', '{r} por la izquierda'],
   circuitRwMd: ['{r} main droite', '{r} right-hand', '{r} Rechtsplatzrunde', '{r} por la derecha'],

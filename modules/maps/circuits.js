@@ -285,8 +285,16 @@ export const tracesOf = icao => {
 /** Les tours extraits d'un terrain ([] sans). */
 export const circuitsOf = icao => S.circuits?.get(icao) || [];
 /** SOG-0855 : la lecture des circuits sur la VAC de CE poste (aerodb.vacCircuits), nettoyée — une entrée non fiable : { runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread',
- *  hands: ['MG' | 'MD'], preferred: 'MG' | 'MD' | null }] } ; null pour tout le reste (pas lue, refusée, une forme inconnue : la réponse ENTIÈRE est refusée, jamais une piste à demi lue). */
+ *  hands: ['MG' | 'MD'], preferred: 'MG' | 'MD' | null }], validated, newer } ; null pour tout le reste (pas lue, refusée, une forme inconnue : la réponse ENTIÈRE est refusée, jamais une
+ *  piste à demi lue). Les trois états d'une époque du lecteur (l'ergonome, 14 déc. 2026 ; AeroDB 2a5fbbcc0) : `validated: true` = une époque validée, la main dite sans réserve ;
+ *  `validated` absent ou faux = lisible, non validée, la main dite « lecture en cours, à vérifier sur la VAC » ; `{ state: 'newer-reader' }` = la VAC lue par un lecteur plus récent que la
+ *  suite : aucune main, `newer` (la fiche le dit, jamais « non lu »). */
 export function vacCircuitsSanitize(r) {
+  if (r?.state === 'newer-reader') return {
+    runways: [],
+    validated: false,
+    newer: true
+  };
   if (r?.state !== 'ok' || !Array.isArray(r.runways) || r.runways.length > 24) return null;
   const out = [],
     seen = new Set();
@@ -313,7 +321,9 @@ export function vacCircuitsSanitize(r) {
     });
   }
   return {
-    runways: out
+    runways: out,
+    validated: r.validated === true,
+    newer: false
   };
 }
 /** Lit la lecture des circuits de la VAC d'UN terrain une fois par montage ; la fiche du terrain épinglé est rafraîchie quand elle arrive (la VAC lue ne trace rien : rien à redessiner). */
@@ -434,7 +444,10 @@ export function circuitVerdict(icao, vac) {
     xml,
     disagree: vacHands.size > 0 && xmlHands.size > 0 && ![...vacHands].some(h => xmlHands.has(h)),
     regulatory,
-    draw: read.length ? 'read' : xml.length ? 'xml' : null
+    draw: read.length ? 'read' : xml.length ? 'xml' : null,
+    // les trois états de l'époque du lecteur (vacCircuitsSanitize) : la VAC lue validée (sa main sans réserve), lue par un lecteur plus récent que la suite (aucune main)
+    validated: !!(lv && lv !== 'loading' && lv.validated),
+    newer: !!(lv && lv !== 'loading' && lv.newer)
   };
 }
 /** SOG-0855 (l'ergonome, 14 déc. 2026, « la flèche MD/MG » de l'utilisateur) : les flèches de main d'un terrain, un SYMBOLE de la main lue, jamais un tracé. Par piste, la main de la source la
@@ -551,15 +564,15 @@ export function drawHandArrows(ctx, toC, icao, col) {
   }
   ctx.restore();
 }
-/** La ligne de la VAC lue (SOG-0855) : chaque piste et sa main, « non lu » pour une piste que la lecture n'a pas trouvée ; « lecture en cours, à vérifier sur la VAC » toujours, et
- *  « Consultez la VAC. » quand une piste n'est pas lue. */
-function vacLine(rows) {
+/** La ligne de la VAC lue (SOG-0855) : chaque piste et sa main, « non lu » pour une piste que la lecture n'a pas trouvée ; « lecture en cours, à vérifier sur la VAC » tant que
+ *  l'époque du lecteur n'est pas validée (`ok` faux), la ligne sans réserve quand elle l'est ; « Consultez la VAC. » quand une piste n'est pas lue. */
+function vacLine(rows, ok) {
   const one = w => tt(w.verdict === 'mg' ? TX.circuitRwMg : w.verdict === 'md' ? TX.circuitRwMd : w.verdict === 'unread' ? TX
     .circuitRwUnread : w.preferred === 'MG' ?
     TX.circuitRwPrefMg : w.preferred === 'MD' ? TX.circuitRwPrefMd : TX.circuitRwBoth, {
       r: w.runway
     });
-  const line = tt(TX.circuitVacLine, {
+  const line = tt(ok ? TX.circuitVacLineOk : TX.circuitVacLine, {
     l: rows.map(one).join(' · ')
   });
   return `<p class="mp-vfr-circ" data-circuit="vac">${esc(rows.some(w => w.verdict === 'unread') ? `${line}. ${tt(TX.circuitVacCheck)}` : line)}</p>`;
@@ -643,19 +656,22 @@ export function circuitLine(icao, vac) {
   loadCircuitText(icao);
   const V = circuitVerdict(icao, vac),
     read = V.read;
-  if (read.length) return readLines(read) + (V.vac.length ? vacLine(V.vac) :
+  if (read.length) return readLines(read) + (V.vac.length ? vacLine(V.vac, V.validated) :
     ''); // relu valide > XML : jamais les deux ; la VAC lue pour les autres pistes
   const written = circuitTextOf(icao);
   if (written) return textLine(icao, written); // SOG-0917 : le tour ÉCRIT (terrain bosnien), même sans carte VAC lue
   if (V.regulatory.length) return `<p class="mp-vfr-circ" data-circuit="regulatory">${esc(tt(TX.circuitRegulatory, { l: V.regulatory.map(r => tt(TX.circuitRwMg, { r })).join(' · ') }))}</p>`;
-  if (!vac && !V.vac.length) return '';
+  if (!vac && !V.vac.length && !V.newer) return ''; // la VAC lue par un lecteur plus récent se dit, même sans la compilation de la carte
   const list = V.xml;
-  if (!list.length && V.vac.length) return vacLine(V.vac);
+  if (!list.length && V.vac.length) return vacLine(V.vac, V.validated);
   if (!list.length) {
-    const why = ['nolauncher', 'nofile', 'refused', 'failed'].includes(S.circuitsWhy) ? S.circuitsWhy : S.circuitsStale?.has(icao) ?
+    // la VAC lue par un lecteur plus récent que la suite : dit tel quel, avant les causes du fichier d'extraction, jamais « non lu » (l'ergonome, 14 déc. 2026)
+    const why = V.newer ? 'newer' : ['nolauncher', 'nofile', 'refused', 'failed'].includes(S.circuitsWhy) ? S.circuitsWhy : S.circuitsStale
+      ?.has(icao) ?
       'stale' :
       'unread';
     return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${esc(tt({
+      newer: TX.circuitNewer,
       nolauncher: TX.circuitNoLauncher,
       nofile: TX.circuitNoFile,
       refused: TX.circuitRefused,
@@ -664,7 +680,7 @@ export function circuitLine(icao, vac) {
       unread: TX.circuitUnread
     }[why]))}</p>`;
   }
-  return (V.vac.length ? vacLine(V.vac) : '') + list.map(c => `<p class="mp-vfr-circ" data-circuit="extracted">${esc(tt(TX.circuitHand, {
+  return (V.vac.length ? vacLine(V.vac, V.validated) : '') + list.map(c => `<p class="mp-vfr-circ" data-circuit="extracted">${esc(tt(TX.circuitHand, {
     h: c.hand === 'right' ? tt(TX.circuitRight) : tt(TX.circuitLeft)
   }))}${c.altitude ? ` · ${esc(tt(TX.circuitAlt, { a: `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` }))}` : ''}${c.aircraft === 'rotary' ? ` · ${esc(tt(TX.circuitRotary))}` : ''}</p>`).join('') +
     // « Signaler » SOUS la phrase, jamais dans la ligne (l'ergonome, 14 déc. 2026 : un bouton au milieu du texte casse l'interligne)
