@@ -52,6 +52,9 @@ def _start(text,following):
 def _possible(text):
     value=text.lstrip('•*-–— ').strip();token,_,tail=value.partition(' ')
     if _QUOTE.match(text):return None
+    # Whole identifiers with unsupported symbolic DMS are retained as unread,
+    # never as a position; damaged names and compact coordinates still refuse.
+    if re.match(r'^[A-Z]{5} +[0-9]{1,3} *[°º]',text,re.A) and not _COORD_TEXT.search(text):return 'point'
     if _COORD_TEXT.search(text) or _HEMISPHERE_DEGREE.search(text):return 'damaged'
     # Explicit source-note productions do not become point identities.
     if token.casefold() in _CONDITION_LEADS and not _COORD_FRAGMENT.search(tail):

@@ -39,6 +39,13 @@ class SymbolCoordinateGuards(unittest.TestCase):
         for reader in [C,R]:
             value=reader.read(source,PROFILE);self.assertEqual(value['stats']['unread_rows'],1)
         raw=C.read(source,PROFILE);self.assertIn(text,[r['text'] for r in raw['context']]);self.assertEqual({p['id'] for p in R.read(source,PROFILE)['points']},{'ZENAA','ZENAB'})
+    def test_whole_symbol_row_in_all_positions_is_counted_without_a_position(self):
+        for symbolic in ['QAAAB '+DMS,'QAAAB 23º00′00″N 030º00′00″E','QAAAB 23°00\'N']:
+            for rows in [[symbolic,*BODY],[BODY[0],symbolic,BODY[1]],[*BODY,symbolic]]:
+                for reader in [C,R]:
+                    result=reader.read([page(rows)],PROFILE);self.assertEqual(result['stats']['unread_rows'],1)
+                    if reader is R:self.assertEqual({x['id'] for x in result['points']},{'ZENAA','ZENAB'})
+
     def test_explicit_quoted_symbol_coordinates_stay_source_notes(self):
         for lead in ['Note cites','Remark cites','Example cites','See note']:
             text=lead+' QAAAB, '+DMS;source=[page([BODY[0],text,BODY[1]])]
