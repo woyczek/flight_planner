@@ -1,0 +1,430 @@
+// V3 data — le volet de carte de Maintenance › Cartes : la planche (la page du PDF) posée en semi-transparence sur le fond de carte,
+// avec la piste et les repères VFR de la base ; une page sans calage se montre seule, sur fond gris. La planche est lue et dessinée par
+// les blocs qui existent (AeroDB.chartOriginal, render de la « Superposer » de la Carte, le socle map_base) ; le calage à la main est
+// celui du module pur plate_adjust.js.
+import {
+  loadMapLibre,
+  startTiles,
+  styleFor
+} from '../maps/lib/map_base.js';
+import {
+  render
+} from '../maps/chart_overlay.js';
+import './plate_adjust.js';
+import {
+  fill,
+  num,
+  runwayLines
+} from './planches_model.js';
+import {
+  esc
+} from './state.js';
+import {
+  TXP
+} from './planches_texts.js';
+
+const PLATE = 'sog-plate',
+  RWY = 'sog-plate-rwy',
+  VFR = 'sog-plate-vfr',
+  OPACITY = .55,
+  BUSY_MS = [1000, 2000, 4000, 8000],
+  RWY_COLOR = '#7b1fa2',
+  VFR_COLOR = '#e8590c';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/** Les octets puis le dessin d'une page : { pic } ou { error: true }. `signal` abandonne ; « busy » est redemandé, ce n'est pas un
+ *  échec. AeroDB ne sert que les clés qu'il connaît : celles de la file (chartQueue). La page est dessinée par render de
+ *  chart_overlay.js (pdf.js avec isEvalSupported faux, sans script ni requête dehors). */
+async function readPlate(A, {
+  sha256,
+  page,
+  box,
+  corners
+}, signal) {
+  if (typeof A?.chartOriginal !== 'function' || !Array.isArray(box) || !corners) return {
+    error: true
+  };
+  try {
+    for (let n = 0;; n++) {
+      if (signal.aborted) return {
+        error: true
+      };
+      const r = await A.chartOriginal(sha256, page, {
+        signal
+      });
+      if (r?.ok === false && r.error === 'busy') {
+        await sleep(BUSY_MS[Math.min(n, BUSY_MS.length - 1)]);
+        continue;
+      }
+      if (r?.ok !== true) return {
+        error: true
+      };
+      const pic = await render(r.bytes, {
+        page,
+        box,
+        corners
+      });
+      return pic ? {
+        pic
+      } : {
+        error: true
+      };
+    }
+  } catch {
+    return {
+      error: true
+    };
+  }
+}
+
+/** Le volet : `host` reçoit la carte. `t` traduit un texte [fr, en, de, es], `lang` la langue. */
+export function createPane(host, {
+  aerodb,
+  t,
+  lang
+}) {
+  host.innerHTML = `<div class="pl-gl" data-gl></div><div class="pl-page" data-page hidden></div><div class="pl-banner" data-banner hidden></div>
+<div class="pl-pages" data-pages data-pa-ignore hidden></div><p class="pl-msg" data-msg role="status" hidden></p>
+<label class="pl-opacity" data-opacity data-pa-ignore hidden><span>${esc(t(TXP.plate))}</span><input type="range" min="10" max="100" step="5" value="${OPACITY * 100}" aria-label="${esc(t(TXP.opacity))}"><output></output></label>`;
+  const gl = host.querySelector('[data-gl]'),
+    pageBox = host.querySelector('[data-page]'),
+    banner = host.querySelector('[data-banner]'),
+    msg = host.querySelector('[data-msg]'),
+    slider = host.querySelector('[data-opacity]'),
+    range = slider.querySelector('input');
+  let map = null,
+    mapP = null,
+    pic = null, // le dessin posé : { canvas, coordinates }
+    markers = [],
+    adjust = null,
+    seq = 0,
+    ctrl = null,
+    gone = false;
+
+  const say = text => {
+    msg.textContent = text || '';
+    msg.hidden = !text;
+  };
+  const opacity = () => Number(range.value) / 100;
+  const paintOpacity = () => {
+    slider.querySelector('output').textContent = `${num(range.value, lang(), 0)} %`;
+    if (map?.getLayer(PLATE)) map.setPaintProperty(PLATE, 'raster-opacity', opacity());
+  };
+  range.addEventListener('input', paintOpacity);
+  paintOpacity();
+
+  /** La carte, créée une fois ; null si le fond ne vient pas. */
+  function ensureMap(bounds) {
+    if (map) return Promise.resolve(map);
+    return mapP ||= loadMapLibre().then(() => startTiles(gl, {
+      style: styleFor(),
+      bounds,
+      padding: 30,
+      attributionControl: {
+        compact: true
+      },
+      alive: () => !gone,
+      onLoad: m => m.on('move', () => adjust?.redraw())
+    })).then(m => {
+      map = m;
+      mapP = null;
+      return m;
+    });
+  }
+
+  /** Retirer la planche posée et ce que la base dessine. */
+  function clearLayers() {
+    for (const mk of markers) mk.remove();
+    markers = [];
+    if (!map) return;
+    for (const id of [VFR, RWY, PLATE]) {
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+    }
+  }
+
+  function drop() {
+    if (pic) pic.canvas.width = 0;
+    pic = null;
+  }
+
+  /** Poser la planche : une source « canvas » de MapLibre (aucune URL, aucune image écrite) et sa couche. La Carte a le même geste dans
+   *  chart_overlay.put(), qui lit son propre état ; l'entrée pure demandée à son propriétaire (layCanvas) le remplacera ici. */
+  function lay() {
+    map.addSource(PLATE, {
+      type: 'canvas',
+      canvas: pic.canvas,
+      coordinates: pic.coordinates,
+      animate: false
+    });
+    map.addLayer({
+      id: PLATE,
+      type: 'raster',
+      source: PLATE,
+      paint: {
+        'raster-opacity': opacity(),
+        'raster-fade-duration': 0
+      }
+    });
+  }
+
+  /** La piste (les seuils de la base joints) et, sur une carte à vue, les repères VFR avec leur code ; rend ce qui est dessiné. */
+  async function baseLayers(card, me) {
+    const vfrKind = card.kind === 'VAC' || card.kind === 'VACH',
+      [rwys, vfr] = await Promise.all([
+        Promise.resolve().then(() => aerodb?.runways?.(card.icao)).catch(() => []),
+        vfrKind ? Promise.resolve().then(() => aerodb?.vfrRoutes?.(card.icao)).catch(() => null) : null
+      ]),
+      drawn = {
+        runway: false,
+        vfr: false
+      };
+    if (me !== seq || !map) return drawn;
+    const lines = runwayLines(rwys);
+    if (lines.length) {
+      map.addSource(RWY, {
+        type: 'geojson',
+        data: {
+          type: 'Feature',
+          geometry: {
+            type: 'MultiLineString',
+            coordinates: lines
+          },
+          properties: {}
+        }
+      });
+      map.addLayer({
+        id: RWY,
+        type: 'line',
+        source: RWY,
+        paint: {
+          'line-color': RWY_COLOR,
+          'line-width': 3
+        }
+      });
+      drawn.runway = true;
+    }
+    const pts = (vfr?.points || []).filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lon));
+    if (pts.length) {
+      map.addSource(VFR, {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: pts.map(p => ({
+            type: 'Feature',
+            geometry: {
+              type: 'Point',
+              coordinates: [p.lon, p.lat]
+            },
+            properties: {}
+          }))
+        }
+      });
+      map.addLayer({
+        id: VFR,
+        type: 'circle',
+        source: VFR,
+        paint: {
+          'circle-color': VFR_COLOR,
+          'circle-radius': 6,
+          'circle-stroke-color': '#fff',
+          'circle-stroke-width': 1
+        }
+      });
+      // les codes en marqueurs de page (le style du fond n'a pas forcément de polices pour une couche de texte)
+      const ml = window.maplibregl;
+      for (const p of pts) {
+        const el = document.createElement('span');
+        el.className = 'pl-vfr';
+        el.textContent = String(p.code || p.vrp || '').slice(0, 12);
+        markers.push(new ml.Marker({
+          element: el,
+          anchor: 'bottom-right',
+          offset: [-4, -4]
+        }).setLngLat([p.lon, p.lat]).addTo(map));
+      }
+      drawn.vfr = true;
+    }
+    return drawn;
+  }
+
+  function endAdjust() {
+    adjust?.stop();
+    adjust = null;
+    banner.hidden = true;
+    host.classList.remove('adjusting');
+  }
+
+  /** Montrer une carte. `georef` null : la page seule. Rend { ok, onMap, runway, vfr } (ok faux : la planche n'est pas affichée, la
+   *  raison est écrite dans le volet). `keepView` : la vue reste (bascule ancienne / nouvelle page). */
+  async function show(card, {
+    sha256 = card.sha256,
+    page = card.page,
+    georef = card.georef,
+    keepView = false
+  } = {}) {
+    const me = ++seq;
+    ctrl?.abort();
+    ctrl = new AbortController();
+    endAdjust();
+    clearLayers();
+    drop();
+    slider.hidden = true;
+    pageBox.hidden = true;
+    pageBox.replaceChildren();
+    say(t(TXP.plateReading));
+    const box = georef?.box || card.box,
+      corners = georef?.corners || [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1]
+      ],
+      r = await readPlate(aerodb, {
+        sha256,
+        page,
+        box,
+        corners
+      }, ctrl.signal);
+    if (me !== seq || gone) {
+      if (r.pic) r.pic.canvas.width = 0;
+      return {
+        ok: false,
+        stale: true
+      };
+    }
+    if (r.error) {
+      say(t(TXP.plateBad));
+      gl.hidden = true;
+      return {
+        ok: false
+      };
+    }
+    pic = r.pic;
+    say('');
+    if (!georef) {
+      gl.hidden = true;
+      pageBox.hidden = false;
+      pageBox.append(pic.canvas);
+      return {
+        ok: true,
+        onMap: false
+      };
+    }
+    gl.hidden = false;
+    const lons = pic.coordinates.map(c => c[0]),
+      lats = pic.coordinates.map(c => c[1]),
+      bounds = [
+        [Math.min(...lons), Math.min(...lats)],
+        [Math.max(...lons), Math.max(...lats)]
+      ],
+      had = !!map,
+      m = await ensureMap(bounds);
+    if (me !== seq || gone) return {
+      ok: false,
+      stale: true
+    };
+    if (!m) {
+      say(t(TXP.mapBad));
+      return {
+        ok: false
+      };
+    }
+    m.resize();
+    clearLayers();
+    if (had && !keepView) m.fitBounds(bounds, {
+      padding: 30,
+      animate: false
+    });
+    lay();
+    slider.hidden = false;
+    const drawn = await baseLayers(card, me);
+    return {
+      ok: true,
+      onMap: true,
+      ...drawn
+    };
+  }
+
+  /** Commencer l'ajustement de la planche posée, partie de `georef` (le calage montré). `onChange(corners)` à chaque mouvement. */
+  function startAdjust(georef, onChange) {
+    if (!map || !pic) return null;
+    endAdjust();
+    const startPic = pic.coordinates.map(c => c.slice()),
+      coarse = matchMedia('(pointer: coarse)').matches;
+    banner.textContent = t(coarse ? TXP.adjustTouch : TXP.adjustMouse);
+    banner.hidden = false;
+    host.classList.add('adjusting');
+    // la planche entière à l'écran, avec la place du bandeau et de la poignée ronde au-dessus d'elle, de la réglette dessous
+    map.resize();
+    const lons = georef.corners.map(c => c[0]),
+      lats = georef.corners.map(c => c[1]);
+    map.fitBounds([
+      [Math.min(...lons), Math.min(...lats)],
+      [Math.max(...lons), Math.max(...lats)]
+    ], {
+      padding: {
+        top: banner.offsetHeight + 48,
+        bottom: 64,
+        left: 28,
+        right: 28
+      },
+      animate: false
+    });
+    adjust = globalThis.PlateAdjust.attach(host, {
+      corners: georef.corners,
+      coarse,
+      project: ll => map.project(ll),
+      unproject: xy => map.unproject(xy).toArray(),
+      onChange: () => {
+        map.getSource(PLATE)?.setCoordinates(adjust.apply(startPic));
+        onChange(adjust.current());
+      },
+      onGesture: active => {
+        const on = active ? 'disable' : 'enable';
+        map.dragPan[on]();
+        map.touchZoomRotate[on]();
+      }
+    });
+    return {
+      corners: () => adjust.current(),
+      step: kind => adjust?.step(kind),
+      /** Abandonner : la planche revient où elle était. */
+      cancel() {
+        map.getSource(PLATE)?.setCoordinates(startPic);
+        endAdjust();
+      }
+    };
+  }
+
+  return {
+    show,
+    startAdjust,
+    endAdjust,
+    /** La bascule « Ancienne page / Nouvelle page » (l'écran la remplit), ou rien. */
+    pages: () => host.querySelector('[data-pages]'),
+    resize: () => {
+      map?.resize();
+      adjust?.redraw();
+    },
+    destroy() {
+      gone = true;
+      seq++;
+      ctrl?.abort();
+      endAdjust();
+      clearLayers();
+      drop();
+      map?.remove();
+      map = null;
+    }
+  };
+}
+
+/** La ligne « Échelle 1/248 600, rotation 2,9° » des coins donnés, pour un cadre de `box` (points). */
+export function adjustLine(corners, box, t, lang) {
+  const r = globalThis.PlateAdjust.read(corners, box[2] - box[0]);
+  return fill(t(TXP.scaleTurn), {
+    s: num(Math.round(r.scale / 100) * 100, lang, 0),
+    r: num(r.rotation, lang, 1)
+  });
+}

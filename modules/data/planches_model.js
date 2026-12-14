@@ -1,0 +1,226 @@
+// V3 data — calcul pur de Maintenance › Cartes, volet « Planches » : la file (puces, type, recherche, groupes par terrain, ordre), les
+// mots d'une carte et la carte suivante. Aucun accès à la page, au réseau ni au stockage ; les textes viennent de planches_texts.js.
+// La forme d'une carte est celle du contrat de données avec AeroDB (modules/data/SPEC.md, « Planches »).
+
+/** Les puces de la file, dans l'ordre de l'écran. */
+export const CHIPS = ['pending', 'uncalibrated', 'verified', 'refused', 'reissued'];
+/** Les types du menu et les sortes de cartes qu'ils couvrent ('all' : toutes). */
+export const TYPES = {
+  all: null,
+  vac: ['VAC', 'VACH'],
+  iac: ['IAC'],
+  sid: ['SID'],
+  star: ['STAR'],
+  ground: ['ADC', 'APDC', 'GMC'],
+  other: ['OTHER']
+};
+const METHODS = ['grid', 'publisher', 'points', 'manual'];
+
+/** Le gabarit dont chaque {clé} est remplacée par vars[clé] (le texte brut : c'est l'appelant qui l'échappe). */
+export const fill = (template, vars = {}) => String(template).replace(/\{(\w+)\}/g, (m, k) => Object.hasOwn(vars, k) ? String(vars[k]) : m);
+
+/** La clé d'une carte à l'écran : son PDF, sa page et son terrain. */
+export const keyOf = c => `${c.sha256}:${c.page}:${c.icao}`;
+
+/** La puce sous laquelle une carte se range : une page sans grille attend sous « À vérifier », une page écartée (« pas un plan ») est jugée. */
+export const chipOf = c => c.status === 'nogrid' ? 'pending' : c.status === 'not-a-map' ? 'verified' : c.status;
+
+/** Le nombre de cartes sous chaque puce ; les pages sans grille ne sont pas « à vérifier » (elles ont leur ligne repliée). */
+export function counts(cards) {
+  const n = Object.fromEntries(CHIPS.map(k => [k, 0]));
+  for (const c of cards)
+    if (c.status !== 'nogrid' && Object.hasOwn(n, chipOf(c))) n[chipOf(c)]++;
+  return n;
+}
+
+/** Un texte comparable : sans accents ni casse. */
+const plain = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+
+/** Les cartes du choix, groupées par terrain : [{ icao, name, badge: 'dep' | 'arr' | '', cards, noGrid }]. Le départ du vol en cours
+ *  d'abord, puis son arrivée, puis les autres par code OACI ; dans un terrain, l'ordre de la réponse. `airfields` : [{ icao, name }].
+ *  `q` cherche dans le code OACI et le nom du terrain. */
+export function groups(cards, {
+  chip = 'pending',
+  type = 'all',
+  q = '',
+  flight = null,
+  airfields = [],
+  keep = '' // une carte qui reste montrée hors de sa puce : celle qu'on vient de caler à la main
+} = {}) {
+  const names = new Map(airfields.map(a => [a.icao, a.name || ''])),
+    kinds = TYPES[type] || null,
+    want = plain(q),
+    out = new Map();
+  for (const c of cards) {
+    if (chipOf(c) !== chip && keyOf(c) !== keep || kinds && !kinds.includes(c.kind)) continue;
+    const name = names.get(c.icao) || '';
+    if (want && !plain(c.icao).includes(want) && !plain(name).includes(want)) continue;
+    let g = out.get(c.icao);
+    if (!g) out.set(c.icao, g = {
+      icao: c.icao,
+      name,
+      badge: flight?.dep === c.icao ? 'dep' : flight?.arr === c.icao ? 'arr' : '',
+      cards: [],
+      noGrid: []
+    });
+    (c.status === 'nogrid' ? g.noGrid : g.cards).push(c);
+  }
+  const rank = g => g.badge === 'dep' ? 0 : g.badge === 'arr' ? 1 : 2;
+  return [...out.values()].sort((a, b) => rank(a) - rank(b) || (a.icao < b.icao ? -1 : a.icao > b.icao ? 1 : 0));
+}
+
+/** Les cartes dans l'ordre où l'écran les montre : les lignes d'un terrain, puis ses pages sans grille si son pli est ouvert. */
+export const visible = (grouped, open = new Set()) => grouped.flatMap(g => open.has(g.icao) ? [...g.cards, ...g.noGrid] : g.cards);
+
+/** La carte qui suit `key` dans la liste montrée (la première après la dernière), ou la première quand `key` n'y est pas ; null sans
+ *  autre carte. */
+export function after(list, key) {
+  if (!list.length) return null;
+  const i = list.findIndex(c => keyOf(c) === key);
+  if (i < 0) return list[0];
+  const n = list[(i + 1) % list.length];
+  return keyOf(n) === key ? null : n;
+}
+
+/** Le titre d'une carte : le titre publié (`name`, tel que l'index le porte : un nom propre, jamais traduit) quand il y en a un ; sinon
+ *  la sorte et la piste, dans la langue (« Approche à vue », « Départ · RWY 14 ») ; la page d'une carte en plusieurs pages ensuite.
+ *  `t` traduit un texte [fr, en, de, es], `T` = TXP. */
+export function titleOf(c, t, T) {
+  const rwy = c.runway ? fill(t(T.runway), {
+      r: c.runway
+    }) : '',
+    title = c.name || [t(T.kinds[c.kind] || T.kinds.OTHER), rwy].filter(Boolean).join(' · ');
+  return c.part ? `${title}, ${fill(t(T.part), { n: c.part })}` : title;
+}
+
+/** Le mot court à droite d'une ligne : la méthode du calage, la cause d'une carte non calée, « rééditée », « pas un plan ». */
+export function wordOf(c, t, T) {
+  if (c.status === 'uncalibrated') return T.causesShort[c.cause] ? t(T.causesShort[c.cause]) : '';
+  if (c.status === 'reissued') return t(T.wordReissued);
+  if (c.status === 'not-a-map') return t(T.wordNotMap);
+  if (c.status === 'nogrid') return '';
+  return METHODS.includes(c.method) ? t(T.methods[c.method]) : '';
+}
+
+/** La date d'un jour « AAAA-MM-JJ » (ou d'un instant qui commence ainsi) en « JJ/MM » ; '' si elle ne se lit pas. */
+export const dayMonth = d => {
+  const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(d ?? ''));
+  return m ? `${m[2]}/${m[1]}` : '';
+};
+
+/** Un nombre écrit dans la langue, à `digits` décimales. */
+export const num = (v, lang, digits = 1) => Number(v).toLocaleString(lang, {
+  maximumFractionDigits: digits,
+  minimumFractionDigits: 0
+});
+
+/** La ligne de fait d'une carte : { tone: 'info' | 'warn' | 'err', text, sub: [lignes] }. */
+export function factOf(c, t, T, lang) {
+  const sub = [],
+    dated = dayMonth(c.dated) ? fill(t(T.dated), {
+      d: dayMonth(c.dated)
+    }) : '';
+  let tone = 'info',
+    text = '';
+  if (c.status === 'uncalibrated') {
+    tone = 'err';
+    text = fill(t(T.uncalibrated), {
+      why: t(T.causes[c.cause] || T.causes.unreadable)
+    });
+    sub.push(t(T.notOffered));
+  } else if (c.status === 'nogrid') text = t(T.nogrid);
+  else if (c.status === 'not-a-map') text = t(T.notMap);
+  else if (c.status === 'refused') {
+    tone = 'err';
+    text = t(T.refused);
+    sub.push(t(T.notOffered));
+  } else if (c.status === 'reissued') {
+    tone = 'warn';
+    text = t(T.reissued);
+    sub.push(t(T.reissuedWhy));
+  } else if (c.method === 'manual') {
+    const d = dayMonth(c.verdictAt);
+    text = d ? fill(t(T.manual), {
+      d
+    }) : t(T.manualNoDate);
+  } else if (c.method === 'publisher') text = t(T.publisher);
+  else {
+    const points = c.method === 'points',
+      measured = c.controlled === true && Number.isFinite(c.residualPt);
+    text = fill(t(points ? measured ? T.pointsGap : T.pointsOpen : measured ? T.gridGap : T.gridOpen), {
+      x: measured ? num(c.residualPt, lang) : '',
+      n: c.points ?? 3
+    });
+    if (!measured) {
+      tone = 'warn';
+      sub.push(t(points ? T.pointsOpenWhy : T.gridOpenWhy));
+    }
+  }
+  if (dated && (c.status === 'pending' || c.status === 'verified') && tone === 'info' && c.method !== 'manual') sub.push(dated);
+  return {
+    tone,
+    text,
+    sub
+  };
+}
+
+/** La pastille d'état à côté du titre : { kind (le mot), tone: 'warn' | 'ok' | 'err' | 'accent' | 'mute' }. */
+export function badgeOf(c, adjusting = false) {
+  if (adjusting) return {
+    kind: 'adjusting',
+    tone: 'accent'
+  };
+  return {
+    kind: c.status,
+    tone: c.status === 'pending' ? 'warn' : c.status === 'verified' ? 'ok' : c.status === 'refused' ? 'err' : c.status === 'reissued' ?
+      'accent' : 'mute'
+  };
+}
+
+/** Les gestes d'une carte : une carte calée se juge ; une page non calée ou sans grille se cale à la main ou s'écarte. */
+export const gesturesOf = c => c.status === 'uncalibrated' || c.status === 'nogrid' || c.status === 'not-a-map' ? ['byHand', 'notAMap',
+  'pass'
+] : ['good', 'bad', 'byHand', 'pass'];
+
+/** Les quatre coins de départ d'une page sans calage : la planche au centre du terrain, le nord en haut, à l'échelle 1/250 000, dans
+ *  l'ordre du cadre (x0, y0), (x1, y0), (x1, y1), (x0, y1). `box` [x0, y0, x1, y1] en points ; `at` { lat, lon }. */
+export function startCorners(box, at, scale = 250000) {
+  const perPt = scale * .0254 / 72, // mètres au sol pour un point du papier
+    w = (box[2] - box[0]) * perPt / 2,
+    h = (box[3] - box[1]) * perPt / 2,
+    dLat = h / 111320,
+    dLon = w / (111320 * Math.cos(at.lat * Math.PI / 180));
+  return [
+    [at.lon - dLon, at.lat - dLat],
+    [at.lon + dLon, at.lat - dLat],
+    [at.lon + dLon, at.lat + dLat],
+    [at.lon - dLon, at.lat + dLat]
+  ];
+}
+
+/** Les segments de piste à dessiner à partir des seuils de la base (aerodb.runways : un par sens) : les seuils opposés (09 et 27, 05L
+ *  et 23R) sont joints. */
+export function runwayLines(list) {
+  const out = [],
+    done = new Set(),
+    by = new Map((list || []).filter(r => Number.isFinite(r?.lat) && Number.isFinite(r?.lon)).map(r => [r.id, r]));
+  for (const [id, r] of by) {
+    const m = /^(\d{2})([LRC]?)$/.exec(id);
+    if (!m || done.has(id)) continue;
+    const n = (Number(m[1]) + 17) % 36 + 1,
+      back = String(n).padStart(2, '0') + ({
+        L: 'R',
+        R: 'L',
+        C: 'C',
+        '': ''
+      })[m[2]],
+      q = by.get(back);
+    if (!q) continue;
+    done.add(id).add(back);
+    out.push([
+      [r.lon, r.lat],
+      [q.lon, q.lat]
+    ]);
+  }
+  return out;
+}

@@ -1,0 +1,633 @@
+// V3 data — Maintenance › Cartes, volet « Planches » (#data?view=planches, poste du lanceur seulement) : la file des cartes publiées à
+// vérifier à gauche, la planche posée sur la carte et les gestes à droite (maquette validée modules/data/maquette/cartes_v2_*).
+// Le calcul est dans planches_model.js, les textes dans planches_texts.js, la carte dans planches_map.js, le calage à la main dans le
+// module pur plate_adjust.js. Lectures et écritures par ctx.aerodb (contrat : modules/data/SPEC.md, « Planches ») :
+// chartQueue(), chartVerdict(v), chartVerdictUndo(token), chartOriginal(sha256, page). Rien n'est écrit ailleurs.
+import {
+  TXP
+} from './planches_texts.js';
+import * as M from './planches_model.js';
+import {
+  adjustLine,
+  createPane
+} from './planches_map.js';
+import {
+  esc
+} from './state.js';
+
+const NOTE = 'planches-verdict',
+  STEPS = [
+    ['left', '←'],
+    ['up', '↑'],
+    ['down', '↓'],
+    ['right', '→'],
+    ['smaller', '−'],
+    ['bigger', '+'],
+    ['ccw', '↺'],
+    ['cw', '↻']
+  ],
+  STYLE = `[data-planches]{container-type:inline-size}
+[data-planches] .pl-root{display:grid;grid-template-columns:296px minmax(0,1fr);gap:var(--sog-gap-l);align-items:start}
+[data-planches] .pl-list{min-width:0;border-right:1px solid var(--sog-line,#d8dde3);padding-right:var(--sog-gap-s);max-height:calc(100vh - 110px);overflow:auto}
+[data-planches] .pl-list h2{margin:0 0 var(--sog-gap-s);font-size:1.15rem}
+[data-planches] .pl-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:var(--sog-gap-s)}
+[data-planches] .pl-chips button{min-height:var(--sog-touch);padding:0 8px;gap:8px;font-size:var(--sog-size-s)}
+[data-planches] .pl-chips button small{color:var(--sog-muted)}
+[data-planches] .pl-chips button[aria-pressed=true]{background:var(--sog-accent);color:var(--sog-accent-ink,#fff)}
+[data-planches] .pl-chips button[aria-pressed=true] small{color:inherit}
+[data-planches] .pl-filters{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:6px;margin-bottom:6px}
+[data-planches] .pl-filters :is(select,input){min-height:var(--sog-touch);min-width:0;box-sizing:border-box}
+[data-planches] .pl-next{width:100%;margin-bottom:4px}
+[data-planches] .pl-ad{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:8px 0 4px;font-size:1rem}
+[data-planches] .pl-ad span{color:var(--sog-muted);font-weight:400}
+[data-planches] .pl-ad em{font-style:normal;font-weight:400;font-size:var(--sog-size-s);color:var(--sog-accent);border:1px solid currentColor;border-radius:4px;padding:0 6px}
+[data-planches] .pl-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;width:100%;min-height:var(--sog-touch);margin-bottom:4px;padding:4px 8px;text-align:left;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px;color:inherit;font:inherit;cursor:pointer}
+[data-planches] .pl-row[aria-current=true]{border-color:var(--sog-accent);box-shadow:var(--sog-row-on-mark)}
+[data-planches] .pl-dot{width:10px;height:10px;border-radius:50%;background:var(--sog-muted);flex:none}
+[data-planches] .pl-dot[data-s=pending]{background:var(--sog-warn)}
+[data-planches] .pl-dot[data-s=verified]{background:var(--sog-ok)}
+[data-planches] .pl-dot[data-s=refused]{background:var(--sog-err)}
+[data-planches] .pl-dot[data-s=reissued]{background:var(--sog-accent)}
+[data-planches] .pl-row .pl-t{flex:1 1 auto}
+[data-planches] .pl-row .pl-w{margin-left:auto;color:var(--sog-muted);font-size:var(--sog-size-s)}
+[data-planches] .pl-fold{border-style:dashed;background:none;color:var(--sog-muted)}
+[data-planches] .pl-row.pl-nogrid{padding-left:24px}
+[data-planches] .pl-detail{min-width:0}
+[data-planches] .pl-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-bottom:var(--sog-gap-s)}
+[data-planches] .pl-head h2{margin:0;font-size:1.15rem}
+[data-planches] .pl-badge{font-size:var(--sog-size-s);border:1px solid currentColor;border-radius:4px;padding:0 6px;color:var(--sog-muted)}
+[data-planches] .pl-badge[data-tone=warn]{color:var(--sog-warn)}
+[data-planches] .pl-badge[data-tone=ok]{color:var(--sog-ok)}
+[data-planches] .pl-badge[data-tone=err]{color:var(--sog-err)}
+[data-planches] .pl-badge[data-tone=accent]{color:var(--sog-accent)}
+[data-planches] .pl-back{display:none}
+[data-planches] .pl-cols{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:var(--sog-gap);align-items:start}
+[data-planches] .pl-map{position:relative;height:calc(100vh - 142px);min-height:420px;overflow:hidden;border:1px solid var(--sog-line,#d8dde3);border-radius:6px;background:#c9cdd2;touch-action:none}
+[data-planches] .pl-map.adjusting{border:2px solid var(--sog-accent);height:calc(100vh - 192px)}
+[data-planches] .pl-gl{position:absolute;inset:0}
+[data-planches] .pl-page{position:absolute;inset:8px;display:flex;align-items:center;justify-content:center}
+[data-planches] .pl-page canvas{max-width:100%;max-height:100%;width:auto;height:auto;border:1px solid #333}
+[data-planches] .pl-page[hidden],[data-planches] .pl-gl[hidden]{display:none}
+[data-planches] .pl-banner{position:absolute;inset:0 0 auto 0;z-index:4;background:var(--sog-accent);color:var(--sog-accent-ink,#fff);text-align:center;font-weight:600;padding:8px}
+[data-planches] .pl-pages{position:absolute;top:8px;right:8px;z-index:4;display:flex;gap:2px}
+[data-planches] .pl-pages[hidden]{display:none}
+[data-planches] .pl-pages button[aria-pressed=true]{background:var(--sog-accent);color:var(--sog-accent-ink,#fff)}
+[data-planches] .pl-msg{position:absolute;inset:40% 16px auto;z-index:4;margin:0 auto;max-width:28em;text-align:center;background:var(--sog-surface,#fff);border-radius:6px;padding:10px}
+[data-planches] .pl-msg[hidden],[data-planches] .pl-banner[hidden],[data-planches] .pl-opacity[hidden]{display:none}
+[data-planches] .pl-opacity{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;align-items:center;gap:10px;min-height:var(--sog-touch);padding:0 10px;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px}
+[data-planches] .pl-opacity output{min-width:3.2em;text-align:right}
+[data-planches] .pl-vfr{font-weight:700;font-size:13px;color:#8a3b00;text-shadow:0 0 3px #fff,0 0 3px #fff}
+[data-planches] .pl-steps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;margin-top:4px}
+[data-planches] .pl-steps[hidden]{display:none}
+[data-planches] .pl-steps button{min-height:var(--sog-touch);padding:0}
+[data-planches] .pl-side{display:flex;flex-direction:column;gap:6px}
+[data-planches] .pl-fact{border-left:3px solid var(--sog-accent);background:var(--sog-surface,#fff);padding:8px 12px}
+[data-planches] .pl-fact[data-tone=warn]{border-color:var(--sog-warn)}
+[data-planches] .pl-fact[data-tone=err]{border-color:var(--sog-err)}
+[data-planches] .pl-fact strong{display:block}
+[data-planches] .pl-fact span{display:block;color:var(--sog-muted);font-size:var(--sog-size-s);margin-top:2px}
+[data-planches] .pl-gestures{display:flex;flex-direction:column;gap:6px}
+[data-planches] .pl-gestures button{width:100%;min-height:var(--sog-touch)}
+[data-planches] .pl-why,[data-planches] .pl-help{margin:0;color:var(--sog-muted);font-size:var(--sog-size-s)}
+[data-planches] .pl-legend{list-style:none;margin:6px 0 0;padding:0;color:var(--sog-muted);font-size:var(--sog-size-s)}
+[data-planches] .pl-legend li{display:flex;align-items:center;gap:8px}
+[data-planches] .pl-legend i{width:22px;height:4px;flex:none;background:#777}
+[data-planches] .pl-legend i[data-k=runway]{background:#7b1fa2}
+[data-planches] .pl-legend i[data-k=vfr]{width:10px;height:10px;margin:0 6px;border-radius:50%;background:#e8590c}
+[data-planches] .pl-state{margin:var(--sog-gap) 0}
+@media (pointer:coarse){[data-planches] .pl-help{display:none}}
+@container (max-width:720px){
+  [data-planches] .pl-root{grid-template-columns:minmax(0,1fr)}
+  [data-planches] .pl-list{border:0;padding:0;max-height:none;overflow:visible}
+  [data-planches] .pl-root[data-detail] .pl-list{display:none}
+  [data-planches] .pl-root:not([data-detail]) .pl-detail{display:none}
+  [data-planches] .pl-back{display:inline-flex;align-items:center;gap:8px;min-height:var(--sog-touch)}
+  [data-planches] .pl-cols{grid-template-columns:minmax(0,1fr)}
+  [data-planches] .pl-map,[data-planches] .pl-map.adjusting{height:60vh;min-height:320px}
+  [data-planches] .pl-gestures{display:grid;grid-template-columns:1fr 1fr}
+  [data-planches] .pl-gestures .pl-why{grid-column:1/-1}
+}`;
+
+let V = null; // l'écran monté : son état, ses nœuds, ses écouteurs
+
+const t = row => V.ctx.t(row);
+const lang = () => V.ctx.lang();
+const $ = sel => V.el.querySelector(sel);
+const note = (text, level = 'info', opts) => V.ctx.notify(text, level, opts);
+/** L'écriture dans le DOM, seulement si le contenu change (CLAUDE.md). */
+function put(node, html) {
+  if (node && node.dataset.html !== html) {
+    node.dataset.html = html;
+    node.innerHTML = html;
+  }
+}
+
+/** La carte d'une clé, parmi celles lues. */
+const cardOf = key => V.cards.find(c => M.keyOf(c) === key) || null;
+/** La liste telle que l'écran la montre. */
+const grouped = () => M.groups(V.cards, {
+  chip: V.chip,
+  type: V.type,
+  q: V.q,
+  flight: V.flight,
+  airfields: V.airfields,
+  keep: V.stay
+});
+const shownList = () => M.visible(grouped(), V.open);
+const nameOf = c => `${c.icao} · ${M.titleOf(c, t, TXP)}`;
+
+/** La file : les puces et leurs comptes, puis les groupes par terrain. Le champ de recherche et le menu du type ne sont pas redessinés
+ *  (la frappe et le focus restent). */
+function drawList() {
+  const n = M.counts(V.cards);
+  put($('[data-chips]'), M.CHIPS.map(k =>
+    `<button type="button" class="f-btn" data-chip="${k}" aria-pressed="${V.chip === k}"><span>${esc(t(TXP.chips[k]))}</span> <small>${M.num(n[k], lang(), 0)}</small></button>`
+  ).join(''));
+  $('[data-next]').hidden = V.chip !== 'pending';
+  const list = grouped(),
+    row = (c, cls = '') => {
+      const k = M.keyOf(c),
+        dot = c.status === 'nogrid' ? '' : `<span class="pl-dot" data-s="${esc(c.status)}" aria-hidden="true"></span>`,
+        word = M.wordOf(c, t, TXP);
+      return `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(M.titleOf(c, t, TXP))}</span>${word ? `<span class="pl-w">${esc(word)}</span>` : ''}</button>`;
+    };
+  put($('[data-groups]'), list.length ? list.map(g => {
+    const open = V.open.has(g.icao),
+      n = g.noGrid.length;
+    return `<h3 class="pl-ad"><b>${esc(g.icao)}</b> <span>${esc(g.name)}</span>${g.badge ? ` <em>${esc(t(g.badge === 'dep' ? TXP.flightDep : TXP.flightArr))}</em>` : ''}</h3>${g.cards.map(c => row(c)).join('')}${n ? `<button type="button" class="pl-row pl-fold" data-nogrid="${esc(g.icao)}" aria-expanded="${open}"><span aria-hidden="true">${open ? '▾' : '▸'}</span><span class="pl-t">${esc(M.fill(t(n > 1 ? TXP.noGridN : TXP.noGrid1), { n }))}</span></button>${open ? g.noGrid.map(c => row(c, 'pl-nogrid')).join('') : ''}` : ''}`;
+  }).join('') : `<p class="pl-why">${esc(t(TXP.none))}</p>`);
+}
+
+/** Les gestes d'une carte (ou de l'ajustement) et ce qui les éteint. */
+function drawSide() {
+  const c = cardOf(V.key),
+    side = $('[data-side]');
+  if (!c) return put(side, '');
+  if (V.adjust) {
+    const from = V.adjust.fromNothing ? TXP.fromNothing : c.method === 'manual' ? TXP.fromManual : c.method === 'publisher' ? TXP
+      .fromPublisher : TXP.fromAuto;
+    return put(side,
+      `<div class="pl-fact" data-tone="info"><strong data-scale>${esc(adjustLine(V.adjust.session.corners(), V.adjust.box, t, lang()))}</strong><span>${esc(t(from))}</span></div>
+<p class="pl-help">${esc(t(TXP.adjustHelp))}</p><div class="pl-gestures"><button type="button" class="f-btn primary" data-save ${V.writing ? 'disabled' : ''}>${esc(t(TXP.save))}</button><button type="button" class="f-btn" data-cancel>${esc(t(TXP.cancel))}</button></div>`
+    );
+  }
+  const fact = M.factOf(c, t, TXP, lang()),
+    shown = V.plate,
+    // un verdict se rend sur une planche VUE : tant qu'elle n'est pas affichée, les gestes qui jugent sont éteints, la raison dessous
+    why = !shown ? t(TXP.plateReading) : !shown.ok ? t(TXP.plateBad) : '',
+    label = {
+      good: TXP.good,
+      bad: TXP.bad,
+      byHand: TXP.byHand,
+      notAMap: TXP.notAMap,
+      pass: TXP.pass
+    },
+    gestures = M.gesturesOf(c).map(g => {
+      const off = g !== 'pass' && (V.writing || !shown?.ok);
+      return `<button type="button" class="f-btn" data-gesture="${g}" ${off ? `disabled title="${esc(why)}"` : ''}>${esc(t(label[g]))}</button>`;
+    }).join(''),
+    legend = shown?.ok && shown.onMap ? [shown.runway && ['runway', TXP.legendRunway], shown.vfr && ['vfr', TXP.legendVfr],
+      ['plate',
+        TXP.legendPlate
+      ]
+    ].filter(Boolean).map(([k, row]) => `<li><i data-k="${k}" aria-hidden="true"></i>${esc(t(row))}</li>`).join('') : '';
+  put(side,
+    `<div class="pl-fact" data-tone="${fact.tone}"><strong>${esc(fact.text)}</strong>${fact.sub.map(s => `<span>${esc(s)}</span>`).join('')}</div>
+<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}</div>${legend ? `<ul class="pl-legend">${legend}</ul>` : ''}`
+  );
+}
+
+/** Le titre et la pastille de la carte choisie, les pas fins, la bascule des pages. */
+function drawHead() {
+  const c = cardOf(V.key),
+    root = $('.pl-root');
+  $('[data-empty]').hidden = !!c;
+  $('[data-card]').hidden = !c;
+  if (!c) return;
+  const b = M.badgeOf(c, !!V.adjust);
+  put($('[data-head]'), `<h2>${esc(nameOf(c))}</h2><span class="pl-badge" data-tone="${b.tone}">${esc(t(TXP.badges[b.kind] || TXP.badges.pending))}</span>`);
+  root.toggleAttribute('data-detail', V.detail);
+  const steps = $('[data-steps]');
+  steps.hidden = !V.adjust;
+  const pages = V.pane?.pages();
+  if (pages) {
+    const two = c.status === 'reissued' && !!c.previous && !V.adjust;
+    pages.hidden = !two;
+    put(pages, two ? [
+        ['old', TXP.oldPage],
+        ['new', TXP.newPage]
+      ].map(([k, row]) => `<button type="button" class="f-btn" data-which="${k}" aria-pressed="${V.which === k}">${esc(t(row))}</button>`)
+      .join('') : '');
+  }
+}
+
+const draw = () => {
+  drawList();
+  drawHead();
+  drawSide();
+};
+
+/** Montrer la planche de la carte choisie (ou son ancienne page), puis redessiner les gestes. */
+async function showPlate(keepView = false) {
+  const me = V,
+    c = cardOf(me.key);
+  if (!c) return;
+  me.plate = null;
+  drawSide();
+  const old = me.which === 'old' && c.previous,
+    r = await me.pane.show(c, old ? {
+      sha256: c.previous.sha256,
+      page: c.previous.page,
+      georef: c.previous.georef,
+      keepView
+    } : {
+      keepView
+    });
+  if (V !== me || r.stale || cardOf(me.key) !== c) return;
+  me.plate = r;
+  drawSide();
+}
+
+/** Choisir une carte. `open` : en fenêtre étroite, passer au volet de carte. */
+async function select(key, {
+  open = true
+} = {}) {
+  if (V.adjust && !await leaveAdjust()) return;
+  const changed = V.key !== key;
+  V.key = key;
+  if (V.stay && V.stay !== key) V.stay = '';
+  if (open) V.detail = true;
+  if (changed) V.which = 'new';
+  draw();
+  $('.pl-root').toggleAttribute('data-detail', V.detail);
+  if (changed || !V.plate) await showPlate();
+  else V.pane.resize();
+}
+
+/** Le choix a changé (puce, type, recherche) : la carte choisie reste si la liste la montre encore, sinon la première (écran large). */
+function reselect() {
+  const list = shownList();
+  drawList();
+  if (list.some(c => M.keyOf(c) === V.key)) return;
+  const first = list[0];
+  if (first) return select(M.keyOf(first), {
+    open: false
+  });
+  V.key = '';
+  draw();
+}
+
+/** La carte relue par un verdict remplace l'ancienne. */
+function replace(card) {
+  const i = V.cards.findIndex(c => M.keyOf(c) === M.keyOf(card));
+  if (i >= 0) V.cards[i] = card;
+}
+
+/** Ce qu'un verdict refusé dit, jamais muet. */
+async function refused(reason) {
+  note(t(reason === 'changed' ? TXP.changed : reason === 'busy' ? TXP.writeBusy : TXP.writeBad), 'warn', {
+    key: NOTE
+  });
+  if (reason === 'changed') await load();
+}
+
+/** Écrire un verdict ('good' | 'bad' | 'not-a-map' | 'manual') sur la carte choisie, puis la note avec « Annuler ». Un jugement enchaîne
+ *  sur la carte suivante ; un calage enregistré à la main reste sur sa carte (la maquette : « Calée à la main le … »). */
+async function verdict(kind, georef) {
+  const me = V,
+    c = cardOf(me.key);
+  if (!c || me.writing) return;
+  const key = me.key,
+    next = M.after(shownList(), key);
+  me.writing = true;
+  drawSide();
+  const v = {
+      sha256: c.sha256,
+      page: c.page,
+      icao: c.icao,
+      verdict: kind,
+      ...(c.print ? {
+        print: c.print
+      } : {}),
+      ...(georef ? {
+        georef
+      } : {})
+    },
+    r = await Promise.resolve().then(() => me.ctx.aerodb.chartVerdict(v)).catch(() => null);
+  if (V !== me) return;
+  me.writing = false;
+  if (r?.ok !== true || !r.card) {
+    drawSide();
+    return refused(r?.reason);
+  }
+  replace(r.card);
+  if (kind === 'manual') {
+    endAdjust();
+    me.stay = key;
+    draw();
+    await showPlate(true);
+  } else {
+    me.stay = '';
+    me.key = '';
+    if (next) await select(M.keyOf(next), {
+      open: me.detail
+    });
+    else {
+      me.detail = false;
+      draw();
+      $('.pl-root').removeAttribute('data-detail');
+    }
+  }
+  if (V !== me) return;
+  note(M.fill(t({
+    good: TXP.noteGood,
+    bad: TXP.noteBad,
+    manual: TXP.noteManual,
+    'not-a-map': TXP.noteNotMap
+  } [kind]), {
+    t: nameOf(c)
+  }), 'ok', {
+    key: NOTE,
+    at: 'gesture', // en bas, près du geste (le mécanisme commun des notes)
+    action: {
+      label: t(TXP.undo),
+      run: () => V === me && undo(r.token)
+    }
+  });
+}
+
+/** « Annuler » de la note : la carte revient à son état d'avant et redevient la carte choisie. */
+async function undo(token) {
+  const me = V,
+    r = await Promise.resolve().then(() => me.ctx.aerodb.chartVerdictUndo(token)).catch(() => null);
+  if (V !== me) return;
+  if (r?.ok !== true || !r.card) return refused(r?.reason);
+  replace(r.card);
+  me.stay = '';
+  me.chip = M.chipOf(r.card);
+  if (r.card.status === 'nogrid') me.open.add(r.card.icao);
+  me.key = '';
+  me.plate = null;
+  await select(M.keyOf(r.card), {
+    open: me.detail
+  });
+  if (V === me) note(M.fill(t(TXP.undone), {
+    t: nameOf(r.card)
+  }), 'info', {
+    key: NOTE
+  });
+}
+
+/** Le calage de départ d'une carte : le sien, ou la planche posée au centre du terrain. */
+function startGeoref(c) {
+  if (c.georef) return {
+    georef: c.georef,
+    fromNothing: false
+  };
+  const a = V.airfields.find(x => x.icao === c.icao);
+  if (!c.box || !Number.isFinite(a?.lat) || !Number.isFinite(a?.lon)) return null;
+  return {
+    georef: {
+      frame: 'bl',
+      box: c.box,
+      corners: M.startCorners(c.box, a)
+    },
+    fromNothing: true
+  };
+}
+
+/** « Caler à la main » : la planche posée (au centre du terrain si elle n'avait pas de calage), puis l'ajustement. */
+async function byHand() {
+  const me = V,
+    c = cardOf(me.key),
+    start = c && startGeoref(c);
+  if (!start) return note(t(TXP.plateBad), 'warn', {
+    key: NOTE
+  });
+  if (me.which === 'old') me.which = 'new';
+  if (start.fromNothing || !me.plate?.onMap) {
+    me.plate = null;
+    drawSide();
+    const r = await me.pane.show(c, {
+      georef: start.georef
+    });
+    if (V !== me || r.stale) return;
+    me.plate = r;
+    if (!r.ok) return drawSide();
+  } else await showPlate(true);
+  if (V !== me || cardOf(me.key) !== c) return;
+  const session = me.pane.startAdjust(start.georef, corners => {
+    const line = V === me && $('[data-scale]');
+    if (line) line.textContent = adjustLine(corners, start.georef.box, t, lang());
+  });
+  if (!session) return;
+  me.adjust = {
+    session,
+    box: start.georef.box,
+    fromNothing: start.fromNothing,
+    start: JSON.stringify(session.corners())
+  };
+  me.ctx.unsaved?.(() => moved());
+  drawHead();
+  drawSide();
+  me.pane.resize();
+}
+
+/** La planche a-t-elle bougé depuis le début de l'ajustement ? */
+const moved = () => !!V?.adjust && JSON.stringify(V.adjust.session.corners()) !== V.adjust.start;
+
+function endAdjust() {
+  if (!V.adjust) return;
+  V.pane.endAdjust();
+  V.adjust = null;
+  V.ctx.unsaved?.(null);
+}
+
+/** Quitter l'ajustement pour une autre carte : la question du cadre si la planche a bougé. Vrai : on peut partir. */
+async function leaveAdjust() {
+  const me = V;
+  if (moved() && me.ctx.askLeave && !await me.ctx.askLeave()) return false;
+  if (V !== me || !me.adjust) return V === me;
+  me.adjust.session.cancel();
+  endAdjust();
+  return true;
+}
+
+/** « Annuler » de l'ajustement : la planche revient, la carte aussi à son état d'avant. */
+async function cancelAdjust() {
+  if (!V.adjust) return;
+  const fromNothing = V.adjust.fromNothing;
+  V.adjust.session.cancel();
+  endAdjust();
+  drawHead();
+  drawSide();
+  if (fromNothing) await showPlate();
+  else V.pane.resize();
+}
+
+function save() {
+  if (!V.adjust) return;
+  return verdict('manual', {
+    frame: 'bl',
+    box: V.adjust.box,
+    corners: V.adjust.session.corners()
+  });
+}
+
+function onClick(e) {
+  const b = e.target.closest('button');
+  if (!b || b.disabled || !V.el.contains(b)) return;
+  const d = b.dataset;
+  if (d.chip) {
+    V.chip = d.chip;
+    V.stay = '';
+    return reselect();
+  }
+  if (d.key) return select(d.key);
+  if (d.nogrid) {
+    V.open.has(d.nogrid) ? V.open.delete(d.nogrid) : V.open.add(d.nogrid);
+    return drawList();
+  }
+  if ('next' in d) {
+    const n = M.after(shownList(), V.key);
+    return n && select(M.keyOf(n));
+  }
+  if ('back' in d) {
+    V.detail = false;
+    return $('.pl-root').removeAttribute('data-detail');
+  }
+  if ('retry' in d) return load();
+  if (d.gesture === 'good' || d.gesture === 'bad') return verdict(d.gesture);
+  if (d.gesture === 'notAMap') return verdict('not-a-map');
+  if (d.gesture === 'byHand') return byHand();
+  if (d.gesture === 'pass') {
+    const n = M.after(shownList(), V.key);
+    return n && select(M.keyOf(n));
+  }
+  if (d.which) {
+    V.which = d.which;
+    drawHead();
+    return showPlate(true);
+  }
+  if (d.step) return V.adjust?.session.step(d.step);
+  if ('save' in d) return save();
+  if ('cancel' in d) return cancelAdjust();
+}
+
+/** La mise en page de l'écran, une fois la file lue. */
+function frame() {
+  put($('[data-body]'), `<div class="pl-root">
+<section class="pl-list" aria-label="${esc(t(TXP.title))}"><h2>${esc(t(TXP.title))}</h2>
+<div class="pl-chips" data-chips role="group" aria-label="${esc(t(TXP.chipsLabel))}"></div>
+<div class="pl-filters"><select data-type aria-label="${esc(t(TXP.typeLabel))}">${Object.keys(M.TYPES).map(k => `<option value="${k}"${V.type === k ? ' selected' : ''}>${esc(t(TXP.types[k]))}</option>`).join('')}</select><input type="search" data-q value="${esc(V.q)}" placeholder="${esc(t(TXP.search))}" aria-label="${esc(t(TXP.search))}" autocomplete="off" spellcheck="false"></div>
+<button type="button" class="f-btn pl-next" data-next>${esc(t(TXP.nextOne))}</button><div data-groups></div></section>
+<section class="pl-detail"><p class="pl-why" data-empty>${esc(t(TXP.none))}</p><div data-card>
+<button type="button" class="f-btn pl-back" data-back><span aria-hidden="true">‹</span> ${esc(t(TXP.title))}</button>
+<div class="pl-head" data-head></div><div class="pl-cols"><div><div class="pl-map" data-mapbox></div>
+<div class="pl-steps" data-steps hidden>${STEPS.map(([k, sign]) => `<button type="button" class="f-btn" data-step="${k}" aria-label="${esc(t(TXP.steps[k]))}" title="${esc(t(TXP.steps[k]))}">${sign}</button>`).join('')}</div></div>
+<div class="pl-side" data-side></div></div></div></section></div>`);
+  V.pane = createPane($('[data-mapbox]'), {
+    aerodb: V.ctx.aerodb,
+    t,
+    lang
+  });
+  V.watch = new ResizeObserver(() => V?.pane.resize());
+  V.watch.observe($('[data-mapbox]'));
+}
+
+/** Lire la file (chartQueue) ; un état qui n'est pas « ok » est dit en clair, avec « Réessayer » quand cela peut changer. */
+async function load() {
+  const me = V,
+    A = me.ctx.aerodb,
+    state = (key, retry) => {
+      me.pane?.destroy();
+      me.pane = null;
+      me.watch?.disconnect();
+      put($('[data-body]'), `<p class="pl-state" role="status">${esc(t(TXP[key]))}</p>${retry ? `<button type="button" class="f-btn" data-retry>${esc(t(TXP.retry))}</button>` : ''}`);
+    };
+  if (typeof A?.chartQueue !== 'function') return state('notYet', false);
+  if (!me.pane) put($('[data-body]'), `<p class="pl-state" role="status">${esc(t(TXP.reading))}</p>`);
+  const r = await Promise.resolve().then(() => A.chartQueue()).catch(() => null);
+  if (V !== me) return;
+  if (r?.state !== 'ok' || !Array.isArray(r.cards)) {
+    const s = r?.state;
+    return state(s === 'absent' ? 'absent' : s === 'busy' ? 'busy' : s === 'no-launcher' || s === 'paired' ? 'launcherOnly' :
+      'unavailable', s === 'busy' || s === 'unavailable' || s === 'refused' || !s);
+  }
+  me.cards = r.cards;
+  me.airfields = Array.isArray(r.airfields) ? r.airfields : [];
+  if (!me.pane) frame();
+  const list = shownList(),
+    kept = list.some(c => M.keyOf(c) === me.key) ? me.key : list[0] ? M.keyOf(list[0]) : '';
+  me.key = '';
+  me.plate = null;
+  if (kept) await select(kept, {
+    open: me.detail
+  });
+  else draw();
+}
+
+/** Le vol en cours du pilote (pour mettre ses terrains en tête) : lu du document du poste, rien n'en est écrit. */
+async function flightOf(ctx) {
+  const tri = ctx.identity?.trigram;
+  if (!tri) return null;
+  const f = await Promise.resolve().then(() => ctx.data.get(`pilot/${tri}/current_flight.json`)).catch(() => null);
+  return f?.route ? {
+    dep: String(f.route.dep || ''),
+    arr: String(f.route.arr || '')
+  } : null;
+}
+
+/** Monter l'écran dans `el` (module.js le fait pour #data?view=planches). */
+export async function mountPlanches(el, ctx) {
+  el.innerHTML = `<style>${STYLE}</style><div data-planches><h1 class="f-sr">${esc(ctx.t(TXP.title))}</h1><div data-body></div></div>`;
+  const off = new AbortController();
+  V = {
+    el,
+    ctx,
+    off,
+    cards: [],
+    airfields: [],
+    flight: null,
+    chip: 'pending',
+    type: 'all',
+    q: '',
+    open: new Set(),
+    key: '',
+    stay: '', // la carte calée à la main : elle reste dans la liste jusqu'au choix suivant
+    detail: false,
+    which: 'new',
+    plate: null, // ce que le volet de carte a affiché : { ok, onMap, runway, vfr }
+    adjust: null,
+    writing: false,
+    pane: null,
+    watch: null
+  };
+  const me = V,
+    opt = {
+      signal: off.signal
+    };
+  el.addEventListener('click', e => V === me && onClick(e), opt);
+  el.addEventListener('input', e => {
+    if (V !== me || !e.target.matches('[data-q]')) return;
+    me.q = e.target.value;
+    reselect();
+  }, opt);
+  el.addEventListener('change', e => {
+    if (V !== me || !e.target.matches('[data-type]')) return;
+    me.type = e.target.value;
+    reselect();
+  }, opt);
+  me.flight = await flightOf(ctx);
+  if (V === me) await load();
+}
+
+/** Démonter : la carte, les écouteurs, la note « Annuler ». */
+export function unmountPlanches() {
+  if (!V) return;
+  V.off.abort();
+  V.watch?.disconnect();
+  V.pane?.destroy();
+  V.ctx.dismissNote?.(NOTE);
+  V = null;
+}

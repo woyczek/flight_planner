@@ -1,0 +1,353 @@
+"""Area L - Maintenance › Cartes, the « Planches » page (#data?view=planches): the queue of published charts to check, the chart laid on the
+map, the verdicts, and « Ajuster la planche » (mock-up modules/data/maquette/cartes_v2_*, validated on 14 Dec 2026).
+
+The launcher side is not delivered yet (AeroDB, lots A and B1): every answer here is a STUB of the data contract (modules/data/SPEC.md,
+« Planches »), with invented data only (LFXA to LFXD) and a PDF made by the case.
+
+Rules covered
+  * L1400 the queue: five chips with their counts, the type, the search, the airfields of the current flight first, one line per chart,
+    the folded « n pages sans grille », « Suivante à vérifier » under « À vérifier » only; two panes at 1280, the queue then the chart in a
+    narrow window.
+  * L1401 the verdicts: « Calage bon » writes the key of the chart and moves to the next one, the note « Annuler » takes it back; a page
+    without calibration is calibrated by hand or set aside; a gesture that judges is off, its cause written, while the chart is not shown;
+    a reissued chart shows its new page, the page before on demand.
+  * L1402 « Ajuster la planche »: the chart moves and the map stays (mouse drag, wheel, round handle, fine steps of 0.1°), « Enregistrer ce
+    calage » sends the four corners, « Annuler » puts the chart back.
+  * L1403 never a mute state: no reader on this computer, no chart read, an unreadable chart, a verdict refused.
+"""
+import base64
+import json
+import math
+
+from lib import SHOTS, case
+
+SHA = {k: (ch * 64) for k, ch in (('vac', 'a'), ('rnav', 'b'), ('ils', 'c'), ('vacb', 'd'), ('sid', 'e'), ('star', 'f'), ('park', '1'), ('old', '2'), ('reis', '3'))}
+BOX = [20, 40, 400, 560]
+AIRFIELDS = [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 48.00, 'lon': -3.00}, {'icao': 'LFXB', 'name': 'Val-Brumeux', 'lat': 47.40, 'lon': -1.20},
+             {'icao': 'LFXC', 'name': 'Mont-Pelé', 'lat': 45.90, 'lon': 2.10}, {'icao': 'LFXD', 'name': 'Saint-Ambre', 'lat': 44.60, 'lon': 4.40}]
+FLIGHT = {'schema': 1, 'by': 'fuel', 'route': {'dep': 'LFXB', 'arr': 'LFXA', 'points': []}}
+
+
+def pdf(title, extra=''):
+    """A one-page PDF (420 x 595 points) drawn like a chart: a frame, a runway, a circuit and a title."""
+    stream = (f'1 1 0.97 rg 0 0 420 595 re f 0 0 0 RG 1.5 w {BOX[0]} {BOX[1]} {BOX[2] - BOX[0]} {BOX[3] - BOX[1]} re S '
+              f'6 w 130 290 m 290 320 l S 1 w [6 4] 0 d 130 290 m 90 250 110 210 160 220 c 300 245 l 340 260 340 310 290 320 c S [] 0 d '
+              f'0 0 0 rg BT /F1 16 Tf 34 534 Td ({title}) Tj /F1 10 Tf 0 -16 Td (CARTE INVENTEE {extra}) Tj ET')
+    objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 595] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            f'<< /Length {len(stream)} >>\nstream\n{stream}\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+    out, offsets = '%PDF-1.4\n', []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f'{i} 0 obj\n{body}\nendobj\n'
+    xref = len(out)
+    out += f'xref\n0 {len(objs) + 1}\n0000000000 65535 f \n' + ''.join(f'{o:010d} 00000 n \n' for o in offsets)
+    out += f'trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'
+    return base64.b64encode(out.encode('latin-1')).decode()
+
+
+def corners(icao, turn=0.0, scale=250000):
+    """The four corners of the box laid at the airfield, north up (turned by `turn` degrees), in the order (x0,y0) (x1,y0) (x1,y1) (x0,y1)."""
+    a = next(x for x in AIRFIELDS if x['icao'] == icao)
+    w = (BOX[2] - BOX[0]) * scale * .0254 / 72 / 2
+    h = (BOX[3] - BOX[1]) * scale * .0254 / 72 / 2
+    out = []
+    for x, y in ((-w, -h), (w, -h), (w, h), (-w, h)):
+        t = math.radians(turn)
+        e, n = x * math.cos(t) + y * math.sin(t), -x * math.sin(t) + y * math.cos(t)
+        out.append([a['lon'] + e / (111320 * math.cos(math.radians(a['lat']))), a['lat'] + n / 111320])
+    return out
+
+
+def card(sha, icao, kind, status, method=None, name=None, runway=None, **more):
+    c = {'sha256': SHA[sha], 'page': 1, 'icao': icao, 'kind': kind, 'status': status, 'method': method, 'box': BOX, 'bytes': 2000,
+         'georef': None if status in ('uncalibrated', 'nogrid') else {'frame': 'bl', 'box': BOX, 'corners': corners(icao)}}
+    if name:
+        c['name'] = name
+    if runway:
+        c['runway'] = runway
+    c.update(more)
+    return c
+
+
+def cards():
+    out = [card('vac', 'LFXA', 'VAC', 'pending', 'grid', controlled=True, residualPt=1.3, dated='2026-07-09'),
+           card('rnav', 'LFXA', 'IAC', 'pending', 'grid', name='Approche RNAV RWY 09', runway='09', controlled=False),
+           card('ils', 'LFXB', 'IAC', 'pending', 'publisher', name='Approche ILS RWY 27', runway='27'),
+           card('vacb', 'LFXB', 'VAC', 'pending', 'grid', controlled=True, residualPt=0.8),
+           card('sid', 'LFXC', 'SID', 'pending', 'publisher', name='Départ PELE 2B · RWY 14', runway='14'),
+           card('star', 'LFXD', 'STAR', 'uncalibrated', name='Arrivée MOUET 3C', cause='no-publisher'),
+           card('reis', 'LFXA', 'SID', 'reissued', 'grid', name='Départ AUBE 5A · RWY 09', runway='09', previous={'sha256': SHA['old'], 'page': 1, 'bytes': 2000, 'georef': {'frame': 'bl', 'box': BOX, 'corners': corners('LFXA')}}),
+           card('old', 'LFXD', 'VAC', 'verified', 'manual', verdictAt='2026-12-14T09:00:00Z')]
+    for n in (2, 3):
+        c = card('park', 'LFXC', 'VAC', 'nogrid', part=n)
+        c['page'] = n
+        out.append(c)
+    return out
+
+
+def _stub(cfg):
+    """Init script: gives the aerodb service the four calls of the contract (chartQueue, chartOriginal, chartVerdict, chartVerdictUndo) and the runway and VFR
+    points of the base, before any module mounts; window.__pl keeps the writes and can be changed by a case."""
+    return """(() => { const cfg = %s; window.__pl = cfg; cfg.writes = []; cfg.undos = []; cfg.hist = {}; let ab;
+  const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer;
+  const key = c => c.sha256 + ':' + c.page + ':' + c.icao;
+  const patch = A => {
+    if (cfg.noReader) { A.chartQueue = undefined; return A }
+    A.chartQueue = async () => cfg.queue ? cfg.queue : { state: 'ok', built: '2026-12-14T08:00:00Z', airfields: cfg.airfields, cards: structuredClone(cfg.cards) };
+    cfg.reads = [];
+    A.chartOriginal = async sha => cfg.reads.push(sha) && cfg.broken === sha ? { ok: false, error: 'not-on-disk' } : { ok: true, bytes: bytes(cfg.pdf) };
+    A.runways = async icao => { const a = cfg.airfields.find(x => x.icao === icao); return a ? [{ id: '09', lat: a.lat - .004, lon: a.lon - .03 }, { id: '27', lat: a.lat + .004, lon: a.lon + .03 }] : [] };
+    A.vfrRoutes = async icao => { const a = cfg.airfields.find(x => x.icao === icao); return a ? { ad: icao, points: [{ code: 'E', lat: a.lat + .03, lon: a.lon + .08 }, { code: 'W', lat: a.lat - .02, lon: a.lon - .08 }] } : null };
+    A.chartVerdict = async v => { if (cfg.refuse) return { ok: false, reason: cfg.refuse }; cfg.writes.push(structuredClone(v));
+      const i = cfg.cards.findIndex(c => key(c) === key(v)), c = cfg.cards[i], token = 't' + cfg.writes.length; cfg.hist[token] = structuredClone(c);
+      const next = { ...c, status: { good: 'verified', bad: 'refused', 'not-a-map': 'not-a-map', manual: 'verified' }[v.verdict], verdictAt: '2026-12-14T16:00:00Z' };
+      if (v.verdict === 'manual') { next.method = 'manual'; next.georef = v.georef }
+      cfg.cards[i] = next; return { ok: true, token, card: structuredClone(next) } };
+    A.chartVerdictUndo = async token => { cfg.undos.push(token); const c = cfg.hist[token], i = cfg.cards.findIndex(x => key(x) === key(c)); cfg.cards[i] = c; return { ok: true, card: structuredClone(c) } };
+    return A };
+  Object.defineProperty(window, 'AeroDB', { configurable: true, get() { return ab },
+    set(v) { ab = v; if (v && v.create && !v.__planches) { const o = v.create; v.__planches = 1; v.create = function (...a) { return patch(o.apply(this, a)) } } } }) })()""" % json.dumps(cfg)
+
+
+def _open(c, ready=True, **over):
+    cfg = {'airfields': AIRFIELDS, 'cards': cards(), 'pdf': pdf('LFXA APPROCHE A VUE')}
+    cfg.update(over)
+    c.page.add_init_script(_stub(cfg))
+    c.open('data?view=planches', app='maintenance', wait=False,
+           docs=[['device/level.json', {'level': 3}, 'cache'], ['pilot/ABC/current_flight.json', FLIGHT, 'cache']])
+    if ready:
+        c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=20000, what='the queue is drawn')
+        c.settle()
+
+
+def _plate_shown(c):
+    c.until("!!document.querySelector('[data-planches] [data-gesture=pass]') && !document.querySelector('[data-planches] [data-why]')", timeout=25000, what='the chart is shown, the gestures are on')
+    c.settle()
+
+
+def _shot(c, name):
+    SHOTS.mkdir(exist_ok=True)
+    c.page.screenshot(path=str(SHOTS / f'{name}_{c.width}_{c.lang}.png'))
+
+
+_LIST = """() => { const r = document.querySelector('[data-planches]');
+  return { chips: [...r.querySelectorAll('[data-chip]')].map(b => b.dataset.chip + ':' + b.querySelector('small').textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
+    ads: [...r.querySelectorAll('.pl-ad')].map(h => h.textContent.trim().replace(/\\s+/g, ' ')),
+    rows: [...r.querySelectorAll('[data-key] .pl-t')].map(e => e.textContent), words: [...r.querySelectorAll('[data-key] .pl-w')].map(e => e.textContent),
+    folds: [...r.querySelectorAll('[data-nogrid]')].map(b => b.textContent.trim().replace(/^[▸▾]\\s*/, '')),
+    next: !r.querySelector('[data-next]').hidden, over: document.documentElement.scrollWidth - window.innerWidth,
+    listShown: !!r.querySelector('.pl-list').offsetParent, paneShown: !!r.querySelector('.pl-detail').offsetParent,
+    low: [...r.querySelectorAll('button, select, input[type=search]')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 43.5).map(e => e.textContent.trim().slice(0, 20)) } }"""
+
+
+@case('L1400', 'Cartes: the queue of the charts to check — chips and counts, type, search, the current flight first, one line per chart, the folded pages without a grid; two panes at 1280, the queue then the chart when narrow',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='mock-up cartes_v2_volets and cartes_v2_file_etroite (14 Dec 2026)')
+def l1400(c):
+    _open(c)
+    wide = c.width > 760
+    got = c.js(_LIST)
+    c.eq(got['chips'], ['pending:5*', 'uncalibrated:1', 'verified:1', 'refused:0', 'reissued:1'], 'the five chips with their counts (the pages without a grid are not « to check »)')
+    c.eq([a[:4] for a in got['ads']], ['LFXB', 'LFXA', 'LFXC'], 'the departure of the current flight first, then its arrival, then by ICAO code')
+    c.ok(got['next'], str(got['next']), '« Suivante à vérifier » under « À vérifier »')
+    c.eq(got['over'] <= 0, True, f'no horizontal scroll ({got["over"]})')
+    c.eq(got['paneShown'], wide, 'the chart pane beside the queue at 1280 only')
+    c.ok(got['listShown'], str(got), 'the queue is on the screen')
+    if not wide:
+        c.eq(got['low'], [], 'targets of 44 px in a narrow window')
+    if c.lang == 'fr':
+        c.eq(got['rows'], ['Approche ILS RWY 27', 'Approche à vue', 'Approche à vue', 'Approche RNAV RWY 09', 'Départ PELE 2B · RWY 14'], 'one line per chart, its title')
+        c.eq(got['words'], ['éditeur', 'grille', 'grille', 'grille', 'éditeur'], 'the short word of the method')
+        c.eq(got['folds'], ['2 pages sans grille'], 'one folded line for the pages without a grid')
+    _shot(c, 'L1400_queue')
+    c.tap('[data-nogrid]')
+    c.eq(c.count('[data-planches] .pl-nogrid'), 2, 'the fold opens one line per page')
+    c.tap('[data-nogrid]')
+    c.tap('[data-chip=uncalibrated]')
+    got = c.js(_LIST)
+    c.eq(len(got['rows']), 1, 'one chart not calibrated')
+    c.ok(not got['next'], str(got['next']), 'no « Suivante à vérifier » outside « À vérifier »')
+    if c.lang == 'fr':
+        c.eq(got['words'], ['pas de calage de l’éditeur'], 'its cause in a short word')
+    c.tap('[data-chip=pending]')
+    c.page.select_option('[data-planches] [data-type]', 'vac')
+    c.eq(len(c.js(_LIST)['rows']), 2, 'the type keeps the visual approaches')
+    c.page.select_option('[data-planches] [data-type]', 'all')
+    c.page.fill('[data-planches] [data-q]', 'mont')
+    c.wait(200)
+    c.eq([a[:4] for a in c.js(_LIST)['ads']], ['LFXC'], 'the search by the name of the airfield, accents aside')
+    c.page.fill('[data-planches] [data-q]', 'zzz')
+    c.wait(200)
+    c.eq(c.js(_LIST)['rows'], [], 'nothing under this choice')
+    c.ok(c.text('[data-planches] [data-groups]').strip() != '', c.text('[data-planches] [data-groups]'), 'and it is said')
+    c.page.fill('[data-planches] [data-q]', '')
+    c.wait(200)
+    if not wide:
+        c.tap('[data-planches] [data-key]')
+        got = c.js(_LIST)
+        c.eq((got['listShown'], got['paneShown']), (False, True), 'a line opens the chart, the queue leaves the screen')
+        _plate_shown(c)
+        _shot(c, 'L1400_chart')
+        c.tap('[data-planches] [data-back]')
+        c.eq(c.js(_LIST)['listShown'], True, '« ‹ Cartes » comes back to the queue')
+
+
+@case('L1401', 'Cartes: « Calage bon » writes the key of the chart, moves to the next one and can be taken back; a page without calibration is set aside; a gesture that judges is off while the chart is not shown; a reissued chart shows its page before on demand',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='mock-up cartes_v2_volets, cartes_v2_note, cartes_v2_non_calee, cartes_v2_reeditee_* (14 Dec 2026)')
+def l1401(c):
+    _open(c)
+    if c.width <= 760:
+        c.tap('[data-planches] [data-key]')
+    else:
+        c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
+    _plate_shown(c)
+    first = c.attr('[data-planches] [data-key][aria-current=true]', 'data-key')
+    head = c.text('[data-planches] [data-head] h2')
+    c.ok(c.count('[data-planches] .pl-legend li') >= 2, str(c.count('[data-planches] .pl-legend li')), 'the legend says what is drawn: the runway of the base and the chart')
+    _shot(c, 'L1401_volets')
+    c.tap('[data-planches] [data-gesture=good]')
+    c.until("window.__pl.writes.length === 1", what='the verdict is written')
+    w = c.js('window.__pl.writes[0]')
+    c.eq((w['verdict'], f"{w['sha256']}:{w['page']}:{w['icao']}", 'georef' in w), ('good', first, False), 'the verdict carries the key of the chart, nothing else')
+    c.until("window.FrameEsc && !!document.querySelector('[data-planches] [data-key][aria-current=true]')", what='the next chart')
+    nxt = c.attr('[data-planches] [data-key][aria-current=true]', 'data-key')
+    c.ok(nxt and nxt != first, str(nxt), 'the next chart is chosen')
+    c.until("/vérifiée/.test(document.body.textContent) && [...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Annuler')", what='the note with « Annuler »')
+    _plate_shown(c)
+    _shot(c, 'L1401_note')
+    c.page.get_by_role('button', name='Annuler').first.click()
+    c.until("window.__pl.undos.length === 1", what='the undo is asked')
+    c.until(f"document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key === {json.dumps(first)}", what='the chart comes back, chosen')
+    c.eq(c.text('[data-planches] [data-head] h2'), head, 'the same chart')
+    # a page without calibration: by hand or set aside
+    if c.width <= 760:
+        c.tap('[data-planches] [data-back]')
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap('[data-planches] [data-key]')
+    _plate_shown(c)
+    c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"), ['byHand', 'notAMap', 'pass'], 'no « Calage bon » without a calibration')
+    c.ok('Non calée' in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'the cause in a sentence')
+    c.ok(c.shown('[data-planches] [data-page] canvas'), 'canvas', 'the page alone on a grey ground')
+    _shot(c, 'L1401_noncalee')
+    c.tap('[data-planches] [data-gesture=notAMap]')
+    c.until("window.__pl.writes.length === 2", what='set aside')
+    c.eq(c.js('window.__pl.writes[1].verdict'), 'not-a-map', '« Ce n’est pas un plan » writes it')
+    # a reissued chart: its new page, and the page before on demand (no chart left under « Non calées »: a narrow window is back on the queue)
+    c.tap('[data-planches] [data-chip=reissued]')
+    c.tap('[data-planches] [data-key]')
+    _plate_shown(c)
+    which = "[...document.querySelectorAll('[data-planches] .pl-pages:not([hidden]) [data-which]')].map(b => b.dataset.which + (b.getAttribute('aria-pressed') === 'true' ? '*' : ''))"
+    c.eq(c.js(which), ['old', 'new*'], '« Ancienne page / Nouvelle page », on the new one')
+    c.ok('rééditée' in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'the fact line says the chart was reissued')
+    c.tap('[data-planches] [data-which=old]')
+    c.until(f"window.__pl.reads.includes('{SHA['old']}')", what='the page before is read')
+    _plate_shown(c)
+    c.eq(c.js(which), ['old*', 'new'], 'the page before is chosen')
+    _shot(c, 'L1401_reeditee')
+
+
+@case('L1402', 'Cartes: « Ajuster la planche » — the chart moves and the map stays; drag, wheel, fine steps of 0.1°; « Enregistrer ce calage » sends the four corners, « Annuler » puts the chart back',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='mock-up cartes_v2_ajuster_1280, cartes_v2_ajuster_390, cartes_v2_ajuste_fin, cartes_v2_calee_a_la_main (14 Dec 2026)')
+def l1402(c):
+    _open(c)
+    c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
+    _plate_shown(c)
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel')
+    c.settle()
+    scale = lambda: c.text('[data-planches] [data-scale]')
+    poly = lambda: c.js("document.querySelector('[data-planches] .pa-layer polygon').getAttribute('points').split(' ').map(p => p.split(',').map(Number))")
+    start_text, start = scale(), poly()
+    if c.width > 760:
+        top = c.js("(() => { const k = document.querySelector('[data-planches] .pa-layer [data-pa=turn]').getBoundingClientRect(); return document.elementFromPoint(k.x + k.width / 2, k.y + k.height / 2)?.dataset.pa || '' })()")
+        c.eq(top, 'turn', 'the round handle is on the screen, clear of the banner')
+    c.ok(c.shown('[data-planches] [data-steps]'), 'steps', 'the fine steps are under the map')
+    _shot(c, 'L1402_ajuster')
+    c.tap('[data-planches] [data-step=cw]')
+    c.ok('0,1°' in scale(), scale(), 'one step turns by 0.1°')
+    c.tap('[data-planches] [data-step=right]')
+    moved = poly()
+    c.ok(abs((sum(p[0] for p in moved) - sum(p[0] for p in start)) / 4 - 1) < .3, str((start[0], moved[0])), 'one step moves the chart by one pixel')
+    c.tap('[data-planches] [data-step=bigger]')
+    if c.width > 760:
+        box = c.box('[data-planches] [data-mapbox]')
+        cx, cy = box['x'] + box['w'] / 2, box['y'] + box['h'] / 2
+        before = poly()
+        runway = lambda: c.js("(() => { const p = [...document.querySelectorAll('[data-planches] .pl-vfr')].map(e => e.getBoundingClientRect()); return [Math.round(p[0].x), Math.round(p[0].y)] })()")
+        mark = runway()
+        c.page.mouse.move(cx, cy)
+        c.page.mouse.down()
+        c.page.mouse.move(cx + 40, cy + 25, steps=5)
+        c.page.mouse.up()
+        c.wait(200)
+        after = poly()
+        c.ok(abs(after[0][0] - before[0][0] - 40) < 1.5 and abs(after[0][1] - before[0][1] - 25) < 1.5, str((before[0], after[0])), 'a drag moves the chart with the pointer')
+        c.eq(runway(), mark, 'the map stays: a point of the base did not move')
+        width = lambda q: math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1])
+        c.page.mouse.wheel(0, -200)
+        c.wait(250)
+        c.ok(width(poly()) > width(after) * 1.2, str((width(after), width(poly()))), 'the wheel scales the chart')
+        c.eq(runway(), mark, 'and the map did not zoom')
+        c.page.mouse.wheel(0, 200)
+        c.wait(250)
+        knob = c.box('[data-planches] .pa-layer [data-pa=turn]')
+        kx, ky = knob['x'] + knob['w'] / 2, knob['y'] + knob['h'] / 2
+        c.page.mouse.move(kx, ky)
+        c.page.mouse.down()
+        c.page.mouse.move(kx + 60, ky + 10, steps=6)
+        c.page.mouse.up()
+        c.wait(200)
+        c.ok(scale() != start_text and '0,1°' not in scale(), scale(), 'the round handle turns it')
+    _shot(c, 'L1402_bouge')
+    c.tap('[data-planches] [data-cancel]')
+    c.until("!document.querySelector('[data-planches] [data-save]') && !document.querySelector('[data-planches] .pa-layer')", what='the adjustment is left')
+    c.eq(c.js('window.__pl.writes.length'), 0, '« Annuler » writes nothing')
+    _plate_shown(c)
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment again')
+    c.settle()
+    c.eq(scale(), start_text, 'from the same calibration: « Annuler » had put the chart back')
+    c.tap('[data-planches] [data-step=cw]')
+    c.tap('[data-planches] [data-save]')
+    c.until("window.__pl.writes.length === 1", what='the calibration is written')
+    w = c.js('window.__pl.writes[0]')
+    c.eq((w['verdict'], w['georef']['frame'], w['georef']['box'], len(w['georef']['corners'])), ('manual', 'bl', BOX, 4), 'the frame and its four corners')
+    c.ok(w['georef']['corners'][0] != corners('LFXA')[0], str(w['georef']['corners'][0]), 'the corners have moved')
+    c.until("/Calée à la main le 14\\/12/.test(document.querySelector('[data-planches] .pl-fact')?.textContent || '')", timeout=20000, what='the chart stays, calibrated by hand')
+    _shot(c, 'L1402_calee')
+    # a page without calibration starts at the centre of the airfield
+    if c.width <= 760:
+        c.tap('[data-planches] [data-back]')
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap('[data-planches] [data-key]')
+    _plate_shown(c)
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment of a page without calibration')
+    c.ok('1/250' in scale(), scale(), 'laid at the centre of the airfield, at 1/250 000')
+
+
+@case('L1403', 'Cartes: never a mute state — no reader on this computer, no chart read, an unreadable chart, a verdict refused',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='house rule: a button off says why, nothing is refused in silence')
+def l1403(c):
+    _open(c, broken=SHA['ils'])
+    c.tap(f'[data-planches] [data-key="{SHA["ils"]}:1:LFXB"]')
+    c.until("!!document.querySelector('[data-planches] [data-msg]:not([hidden])') && /illisible/.test(document.querySelector('[data-planches] [data-msg]').textContent)", timeout=25000, what='the chart that cannot be read is said')
+    c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture + (b.disabled ? ':off' : ''))"), ['good:off', 'bad:off', 'byHand:off', 'pass'], 'the gestures that judge are off')
+    c.ok('illisible' in c.text('[data-planches] [data-why]'), c.text('[data-planches] [data-why]'), 'and their cause is written')
+    if c.width <= 760:
+        c.tap('[data-planches] [data-back]')
+    c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
+    _plate_shown(c)
+    c.js("window.__pl.refuse = 'busy'")
+    c.tap('[data-planches] [data-gesture=good]')
+    c.until("/n’a pas été enregistré/.test(document.body.textContent)", what='the refusal is said')
+    c.eq(c.attr('[data-planches] [data-key][aria-current=true]', 'data-key'), f'{SHA["vac"]}:1:LFXA', 'the chart stays')
+    c.page.add_init_script("window.__plState = 1")
+    c.js("window.__pl.queue = { state: 'absent' }; window.__pl.refuse = 'changed'")
+    c.tap('[data-planches] [data-gesture=good]')
+    c.until("/Aucune carte lue/.test(document.querySelector('[data-planches]').textContent)", what='a chart that changed: the list is read again, and there is none')
+    _shot(c, 'L1403_vide')
