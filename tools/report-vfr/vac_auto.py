@@ -231,9 +231,65 @@ def clear_of(rect,frame,limit):
     for the drawing itself; the header is above the map, the footer is kept by FOOTER_PT)."""
     return rect[1]>=frame[3]and rect[3]<=limit and rect[3]-rect[1]>=BAND_PT and rect[2]-rect[0]>=BAND_PT
 
-def second_drawing(page,bounds):
-    """(frame of the calibrated map, [rectangles to blank]), top-left points. Nothing is guessed: no drawn foot of the map, or no limit that can be read, and nothing is blanked (the page stays
-    whole)."""
+# IS IT A MAP (14 Dec 2026, the user: « si ce n'est pas une carte en bas, on veut le voir »). What lies under the calibrated map is blanked only when it says its orientation or its scale, as a map does: a
+# north arrow (an « N » alone) or a graphic scale (« 0 » and « 500 m » on one line). A part that writes the dimensions of a surface (« FATO : 15 x 15 m ») says more than the map: it stays. No text read, no
+# mark found: nothing is blanked, the page stays whole.
+SURFACE_SAID=re.compile(r'[:=]\s*\d+(?:[.,]\d+)?\s*[xX×]\s*\d+(?:[.,]\d+)?\s*m\b')
+MAX_BAND_CHARS=20000;MAX_CUTS=16
+
+def lines_of(chars,rect):
+    """The words of each text line printed inside `rect`, as [[[text, x0, x1]]], from the DECODED characters of the page; a glyph printed twice counts once."""
+    x0,top,x1,bottom=rect
+    inside=[c for c in chars if x0<=c['x0']and c['x1']<=x1 and top<=c['top']and c['bottom']<=bottom and c['text'].strip()]
+    if len(inside)>MAX_BAND_CHARS:return[]
+    rows=[]
+    for c in sorted(inside,key=lambda c:c['top']):
+        if not rows or c['top']-rows[-1][0]>2:rows.append((c['top'],[]))
+        rows[-1][1].append(c)
+    out=[]
+    for _top,row in rows:
+        words=[];last=None
+        for c in sorted(row,key=lambda c:c['x0']):
+            if last and c['text']==last['text']and c['x0']-last['x0']<1:continue
+            if words and c['x0']-words[-1][2]<=1.5:words[-1][0]+=c['text'];words[-1][2]=c['x1']
+            else:words.append([c['text'],c['x0'],c['x1']])
+            last=c
+        out.append(words)
+    return out
+
+def decoded_chars(page,pdf_page):
+    """The page's characters as printed (a COPY, made before coordinate_records rewrites them), by the bounded font decoder; [] when it refuses (then no drawing is judged a map)."""
+    from vac_font_labels import decode,font_maps
+    try:return decode(page.chars,font_maps(pdf_page.get('/Resources',{})))[0]
+    except ValueError:return[]
+
+def is_map(chars,rect):
+    """What is printed inside `rect` is a map: see the rule above."""
+    lines=lines_of(chars,rect)
+    if any(SURFACE_SAID.search(' '.join(w[0]for w in line))for line in lines):return False
+    for line in lines:
+        words=[w[0]for w in line]
+        # an « N » alone: not the letter that ends a coordinate (« 45 54 09 N »)
+        if any(w[0]=='N' and not(i and w[1]-line[i-1][2]<30 and re.search(r'[0-9°’\'"]$',line[i-1][0]))for i,w in enumerate(line)):return True
+        zero=next((i for i,w in enumerate(words)if w in('0','’')),None)
+        if zero is not None:
+            after=words[zero+1:]
+            # some subsets name the glyph of a zero « ’ » : « 500 m » may read « 5’’ m »
+            if any(re.fullmatch(r'\d[\d’]{1,4}m',w)or(w=='m'and re.fullmatch(r'\d[\d’]{1,4}',v))for v,w in zip(['']+after,after)):return True
+    return False
+
+def cells_of(page,rect):
+    """`rect` cut at every vertical rule that crosses it from top to bottom: the frame between a plan and what is printed beside it. The rule itself stays visible. More than MAX_CUTS such rules: no
+    cell (each cell is then examined against every object of the page), the page stays whole."""
+    x0,top,x1,bottom=rect
+    cuts=sorted({o['x0']for o in page.lines if o['x1']-o['x0']<1.5 and o['top']<=top+8 and o['bottom']>=bottom-8 and x0+2<o['x0']<x1-2})
+    if len(cuts)>MAX_CUTS:return[]
+    edges=[x0-1,*cuts,x1+1]
+    return[[a+1,top,b-1,bottom]for a,b in zip(edges,edges[1:])if b-a-2>=BAND_PT]
+
+def second_drawing(page,bounds,chars=None):
+    """(frame of the calibrated map, [rectangles to blank]), top-left points. Nothing is guessed: no drawn foot of the map, no limit that can be read, or nothing that says it is a map, and nothing is
+    blanked (the page stays whole)."""
     frame=map_edge(page,bounds)
     if frame is None:return None,[]
     boxes=drawn_boxes(page);rules=[y for y,_a,_b in long_edges(page,frame[2]-frame[0])]
@@ -250,14 +306,14 @@ def second_drawing(page,bounds):
         elif around:limit=min(b[3]for b in around);found=[frame[0],frame[3]+1,frame[2],limit-1]
         else:return frame,[]
     if not clear_of(found,frame,limit):return frame,[]
-    drawn=sum(1 for o in [*page.curves,*page.lines]if o['x0']>=found[0]-1 and o['x1']<=found[2]+1 and o['top']>=found[1]+1 and o['bottom']<=found[3]-1)
-    return frame,[found]if drawn>=10 else[]
+    drawn=lambda r:sum(1 for o in [*page.curves,*page.lines]if o['x0']>=r[0]-1 and o['x1']<=r[2]+1 and o['top']>=r[1]+1 and o['bottom']<=r[3]-1)
+    return frame,[r for r in cells_of(page,found)if drawn(r)>=10 and is_map(getattr(page,'chars',[])if chars is None else chars,r)][:4]
 
 def projected(axis,value):
     p0,v0,p1,v1=axis
     return p0+(value-v0)*(p1-p0)/(v1-v0)
 
-def automatic_calibration(page,records,arp):
+def automatic_calibration(page,records,arp,chars=None):
     if arp is None:return None
     vertical,horizontal=ticks(page)
     lon,lat=graticule_controls(records,vertical,horizontal,arp)
@@ -271,7 +327,7 @@ def automatic_calibration(page,records,arp):
         # the graduations do not span a map (two edges only): the frame drawn, which must also hold the aerodrome reference point through the fit, else no calage
         bounds=map_frame(page,vertical,horizontal,x['controls'],y['controls'])
         if bounds is None or not(bounds[0]<=projected(x['axis'],arp[0])<=bounds[2]and bounds[1]<=projected(y['axis'],arp[1])<=bounds[3]):return None
-    frame,blank=second_drawing(page,bounds)
+    frame,blank=second_drawing(page,bounds,chars)
     return{**({'mapFrameBoundsPdf':frame,'blankBoundsPdf':blank}if blank else{}),'method':'automatic_graticule_fit','longitude':x['axis'],'latitude':y['axis'],'mapBoundsPdf':bounds,
         'coordinateUnits':'PDF points, origin top-left','accuracyM':None,'reviewRequired':True,
         'residualPdfPt':max(x['residualPdfPt'],y['residualPdfPt']),'controls':{'longitude':x['controls'],'latitude':y['controls']}}
@@ -776,8 +832,9 @@ def automatic_seed(entry):
                 if arp is None:arp=arp_position(text)
                 # Only map pages carry a usable calibrated graticule; tables and profiles are not map geometry.
                 vertical,horizontal=ticks(p)
-                if len(vertical)>=2 and len(horizontal)>=2:records.extend(coordinate_records(p,raw))
-                cal=automatic_calibration(p,records,arp)if len(vertical)>=2 and len(horizontal)>=2 else None
+                said=[]
+                if len(vertical)>=2 and len(horizontal)>=2:said=decoded_chars(p,raw);records.extend(coordinate_records(p,raw))
+                cal=automatic_calibration(p,records,arp,said)if len(vertical)>=2 and len(horizontal)>=2 else None
                 candidates=candidate_vectors(p,cal['mapBoundsPdf']if cal else None)
                 circuit_records=records
                 try:circuit_records=merge_font_labels(records,font_labels)

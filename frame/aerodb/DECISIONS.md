@@ -6325,3 +6325,7 @@ The user refused a cut to the frame of the map: « non, pas de cadre partiel ».
 blanked and the index serves the optional list of rectangles (`georef.blank`); two guards in the code, never into the calibrated map, never on the title block; no rectangle found,
 the page stays whole; the drawing joins the pages without a grid of the screen of the cards and becomes a second sheet only if calibrated by hand. Nothing is built for a page with
 two calibrated maps. The limit is read from the SHAPE of the page (the runway table by its column separators), because its text has no readable encoding (case K1724).
+
+**Only a map is covered** (same day, the user: « si ce n'est pas une carte en bas, on veut le voir »; the ergonomist: the test is written in the code and measured, the rectangle stops at the frame of
+the plan, a plan without a clear frame leaves its page whole). The text is readable after all through the bounded decoder of `vac_font_labels`. A map says its north or its scale; written dimensions of a
+surface are not the map. The doubt goes to the whole page: two plans that carry neither mark are left as before (LFGL, LFIV), and LFLE, whose FATO lines stand inside the plan with no rule between.

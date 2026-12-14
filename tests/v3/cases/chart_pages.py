@@ -3927,11 +3927,17 @@ def k1724(c):
 
     rule = lambda y: box(50.0, y, 403.0, y)
 
+    def ch(text, x, top=420.0):
+        return {'text': text, 'x0': float(x), 'x1': x + 4.0, 'top': top, 'bottom': top + 8}
+
+    north = [ch('N', 60)]      # the north arrow of the plan under the map
+
     class Page:
         width, height = 420.0, 595.0
 
-        def __init__(self, rects=(), lines=(), drawn=True):
+        def __init__(self, rects=(), lines=(), drawn=True, chars=None):
             self.rects, self.lines = list(rects), list(lines)
+            self.chars = north if chars is None else chars
             self.curves = [box(100.0 + i * 4, 420.0, 103.0 + i * 4, 423.0) for i in range(20)] if drawn else []
 
     extent = [50.0, 112.0, 403.0, 404.0]
@@ -3948,6 +3954,21 @@ def k1724(c):
     c.eq([V.clear_of([50.0, 403.0, 403.0, 480.0], [50.0, 112.0, 403.0, 404.0], 483.0), V.clear_of([50.0, 405.0, 403.0, 490.0], [50.0, 112.0, 403.0, 404.0], 483.0),
           V.clear_of([50.0, 405.0, 403.0, 440.0], [50.0, 112.0, 403.0, 404.0], 483.0), V.clear_of([50.0, 405.0, 403.0, 482.0], [50.0, 112.0, 403.0, 404.0], 483.0)],
          [False, False, False, True], 'the two guards: into the map, into the table, too thin: refused', what='guards')
+
+    # « si ce n'est pas une carte en bas, on veut le voir »: only what says its north or its scale is covered
+    below = lambda chars: seen(Page(lines=[rule(404.0)] + table, chars=chars))
+    whole = [[50.0, 405.0, 403.0, 482.0]]
+    c.eq([below([ch('0', 60), ch('5', 200), ch('0', 204), ch('0', 208), ch('m', 214)]), below([ch('’', 60), ch('5', 200), ch('’', 204), ch('’', 208), ch('m', 214)])], [whole] * 2,
+         'a graphic scale « 0 … 500 m » says a map, also when the subset of the font prints its zeros « ’ »', what='scale')
+    said = [ch(t, 200 + 4 * i, 450.0) for i, t in enumerate('TLOF:10x10m') if t != ' ']
+    c.eq([below([]), below([ch(t, 60 + 4 * i) for i, t in enumerate('MDA')]), below([ch('9', 56), ch('N', 62)]), below(north + said)], [[]] * 4,
+         'no mark at all (a profile, a table); a word; the « N » that ends a coordinate; the written dimensions of a surface beside the plan: the page stays whole', what='not a map')
+    c.eq(seen(Page(lines=[rule(404.0), box(230.0, 405.0, 230.0, 482.0)] + table, chars=north + [ch(t, 240 + 4 * i, 450.0) for i, t in enumerate('FATO:15x15m')])),
+         [[50.0, 405.0, 229.0, 482.0]], 'a rule from top to bottom is the frame of the plan: what is printed beside it stays visible', what='frame')
+    many = [box(float(x), 405.0, float(x), 482.0) for x in range(60, 60 + 3 * (V.MAX_CUTS + 1), 3)]
+    c.eq([seen(Page(lines=[rule(404.0)] + many[:2] + table, chars=[ch('N', 200)])), seen(Page(lines=[rule(404.0)] + many + table, chars=[ch('N', 200)]))],
+         [[[64.0, 405.0, 403.0, 482.0]], []], 'the cuts are bounded: beyond MAX_CUTS rules nothing is examined and the page stays whole', what='bound')
+    c.eq(V.decoded_chars(Page(chars=[{'text': 'N'}]), {}), [], 'characters the bounded decoder refuses: none is read, so nothing is judged a map', what='decoder')
 
     cal = {'longitude': [46.5, -1.8, 313.1, -1.7], 'latitude': [110.3, 48.1, 307.2, 48.0], 'residualPdfPt': 0.1}
     second = {'mapFrameBoundsPdf': [50.0, 112.0, 403.0, 404.0], 'blankBoundsPdf': [[50.0, 405.0, 403.0, 482.0]]}
