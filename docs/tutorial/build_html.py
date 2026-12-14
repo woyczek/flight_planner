@@ -1,5 +1,5 @@
 """Pages HTML du tutoriel d'installation, produites depuis les fichiers Markdown (installation.fr.md, installation.en.md).
-Sous-ensemble Markdown pris en charge : titres, paragraphes, listes à puces, tableaux, images seules sur leur ligne, blocs
+Sous-ensemble Markdown pris en charge : titres, paragraphes, listes à puces et numérotées, tableaux, images seules sur leur ligne, blocs
 de code, gras, italique, code, liens. Relancer après une modification du Markdown :
     python docs/tutorial/build_html.py"""
 import html, os, re
@@ -119,6 +119,17 @@ def convert(md):
             t = '<div class="tbl"><table><thead><tr>' + ''.join(f'<th>{inline(c)}</th>' for c in head) + '</tr></thead><tbody>'
             t += ''.join('<tr>' + ''.join(f'<td>{inline(c)}</td>' for c in r) + '</tr>' for r in body)
             out.append(t + '</tbody></table></div>')
+        elif re.match(r'^\d+\. ', ln):
+            flush()
+            items = []
+            while i < len(lines) and (re.match(r'^\d+\. ', lines[i]) or (lines[i].startswith('   ') and items)):
+                if m := re.match(r'^\d+\. (.*)$', lines[i]):
+                    items.append(m.group(1).strip())
+                else:
+                    items[-1] += ' ' + lines[i].strip()
+                i += 1
+            i -= 1
+            out.append('<ol>' + ''.join(f'<li>{inline(x)}</li>' for x in items) + '</ol>')
         elif ln.startswith('- '):
             flush()
             items = []
