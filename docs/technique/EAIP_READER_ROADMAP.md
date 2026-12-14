@@ -1,5 +1,36 @@
 # eAIP reader roadmap and session handoff
 
+
+## 14 December: pictogram directions and honest partial hand coverage
+
+Reader epoch 17 adds three typed source observations on the same retained originals: LFRN 10 fixed-wing MD; LFRS 03 fixed-wing MG and 03 rotorcraft MD. The source aircraft drawing determines traversal; its two adjacent path fragments remain SEPARATE and the masked gap is never filled. Gray aircraft and green helicopter families have distinct source paint/path channels. Old untyped hand attributes are unchanged and must not be interpreted as a complete list of permitted hands. No consumer, active data or AeroDB registration is modified.
+
+Invented tests cover symbol parts/missing parts, opposite aircraft directions, reflection/rotation, paint traversal, distinct inks, path/axis ambiguity, exact limits including 32 observations and 128 glyph parts, combined source output, complete native PDFs and deterministic replay without a previous product/base. Retained-source before/after replay covers all fifteen originals/123 physical pages, preserves all twenty previous hand attributes, and keeps calage/geographic features exactly unchanged. The twelve requested references account for 95 pages. All source hashes and complete reports are retained under data/local/reader-session/readers-expansion-2026-12-14/; no original is a test fixture or installed dataset.
+
+| Reference | Replay | Old source hand attributes retained | New typed source observations | Completion / outstanding work |
+| --- | --- | --- | --- | --- |
+| LFRN | OK, 7 pages | 28 MD; 32 MG | 10 fixed-wing MD | Partial: remaining runway/hands and source conditions |
+| LFRS | OK, 8 pages | none | 03 fixed-wing MG; 03 rotorcraft MD | Partial: no inverse-runway inference; separate aircraft kinds, conditions and complete geometry |
+| LFST | OK, 7 pages | 05 MG+MD; 23 MG+MD | none | Source both-hand indications retained; geography/conditions unqualified |
+| LFTW | OK, 8 pages | 18 MG+MD | none | Other requested runway/hands and conditions remain open |
+| LFPN | OK, 12 pages | 07L MD; 25L MG; 25R MG | none | Partial: 07R source gap and other source associations remain unread |
+| LFBD | OK, 8 pages | 05/11/23/29 MG | none | Positive hand attributes only; completeness and conditions unqualified |
+| LFLJ | OK, 6 pages | none | none | NOT READ as a circuit; pictograms found but their paths not resolved |
+| LFLC | OK, 10 pages | 19 MG | none | Partial: remaining runways/hands and conditions |
+| LFMI | OK, 8 pages | 15 MD | none | INCOMPLETE: user's both-hand reference is not satisfied; MG and other runway associations still due |
+| LFMD | OK, 14 pages | 35 MD | none | Partial: 17/04/22 and other source associations still due |
+| LFLE | OK, 3 pages | 14 MD | none | INCOMPLETE: both hands required, MG preferred per human reference; dashed alternative branches are currently rejected and preference is unread |
+| LFMX | OK, 4 pages | none | none | NOT READ as a circuit; strip/heading and circuit association unresolved |
+
+Additional references remain LFSB (25 MD retained, requested main family unread), LFPB (human absence reference only, no automatic certificate) and LFMN (helicopter family unresolved). No empty reading is absence, no single hand is a sole-hand or preference conclusion, and no national completion stage advances.
+
+Next VAC order: retain/read source dashed branches with their printed styles, without turning a dash into permission/preference; resolve LFLE both-hand drawing and LFMI opposite branch; then missing source associations on LFRN/LFPN/LFLC/LFMD, LFLJ/LFMX and LFSB's main runway. Keep positive/negative invented cases per measured new family, test all declared users of any shared reader, and replay every reference original separately. Complete six-proof absence/base consistency remain assembler work AFTER source reading; the source reader cannot read AeroDB.
+
+Consumer handoff: epoch 17 and helpers vac_aircraft_glyphs/vac_pictogram_paths must be explicitly reviewed and fingerprinted by the caller owner. Read pictogramCircuitObservations together with aircraftKind, requiresReview, unread and unresolved; do not merge rotorcraft into legacy untyped circuits. The PDF-child path still calls circuit_rows directly and does not inherit these supplemental observations merely by accepting the epoch. This author does not wire that path.
+
+The reported K1419 whole-name symbolic-coordinate regression is fixed separately: a complete identifier with unsupported degree-symbol coordinates is counted unread, never silently kept or positioned. Damaged names and compact coordinates retain their strict refusal. Direct raw/canonical invented cases cover the row before/between/after valid points; no noreg runner is used.
+
+
 ## 14 December procedure reuse coding and mandatory VAC report
 
 The reuse inventory is now one row per reader with recognized structure, implemented settings and unread limits. Users/test scopes come from `python tools/reader_reuse_usage.py`, not a hand-maintained country column. Existing four publisher-named ENR readers are unchanged; rename/refactor on first actual second-country reuse only. A matching country adds a declaration and its own cases; changing a shared parser requires the tests of every declared user.

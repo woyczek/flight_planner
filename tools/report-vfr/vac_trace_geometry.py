@@ -36,12 +36,19 @@ def _unit(v):
     return [x/n for x in v] if n>.000001 else None
 
 
-def _black(color):
+def rgb(color):
+    """Explicit finite PDF Gray/RGB/CMYK operands only; unknown stays unknown."""
     if type(color) in (int,float):color=[color]
-    if not isinstance(color,(tuple,list)) or len(color) not in (1,3,4) or any(type(v) not in (int,float) or not math.isfinite(v) or not 0<=v<=1 for v in color):return False
+    if not isinstance(color,(tuple,list)) or len(color) not in (1,3,4) or any(type(v) not in (int,float) or not 0<=v<=1 or not math.isfinite(v) for v in color):return None
+    if len(color)==1:return [color[0]]*3
     if len(color)==4:
-        c,m,y,k=color;color=[(1-c)*(1-k),(1-m)*(1-k),(1-y)*(1-k)]
-    return max(color)<.08
+        c,m,y,k=color;return [(1-c)*(1-k),(1-m)*(1-k),(1-y)*(1-k)]
+    return list(color)
+
+
+def _paint(color,ink):
+    value=rgb(color)
+    return value is not None and (max(value)<.08 if ink=='black' else value[0]<.2 and value[1]>.5 and value[2]<.35)
 
 
 def _distance(p,a,b):
@@ -71,7 +78,8 @@ def _dart(path):
     return (tip,base,axis) if axis and 4<=math.dist(base,tip)<=20 else None
 
 
-def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
+def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black'):
+    if ink not in ('black','green'):raise ValueError('native trace ink')
     """Retain measured black tracks, native subpaths and exact endpoint topology.
 
     This is geometry evidence, never a complete/operational circuit verdict.
@@ -135,8 +143,8 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None):
         result['runwayAxes']=[{'runway':r['text'].strip(),'labelPdfXY':r['pdfXY'],'oppositeRunway':other['text'].strip(),'oppositePdfXY':other['pdfXY']} for r,other,_ in reciprocal]
     for obj in sorted(objects,key=lambda x:x['ref']):
         path=obj.get('path') or [];width=obj.get('linewidth');stroke=bool(obj.get('stroke')) and not obj.get('fill') and type(width) in (int,float) and math.isfinite(width) and 1.3<=width<=1.52
-        selected=stroke and _black(obj.get('stroking_color'))
-        arrow=bool(obj.get('fill')) and _black(obj.get('non_stroking_color')) and 3<=len(path)<=6
+        selected=stroke and _paint(obj.get('stroking_color'),ink)
+        arrow=bool(obj.get('fill')) and _paint(obj.get('non_stroking_color'),ink) and 3<=len(path)<=6
         if stroke and not selected:stats['otherInk']+=1
         if not selected and not arrow:continue
         stats['commands']+=len(path)

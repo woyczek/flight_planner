@@ -227,3 +227,5 @@ documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Reporter les l
 documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Expliquer la famille serie onze colonnes, ses limites, les reglages declaratifs et le perimetre de tests partage derive. | PROC-20261214
 
 documentation | frame/aerodb/SPEC.md | changed | Expliquer les positions symboliques non lues et comptees, sans position supposee. | POINTS-20261214
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les sens par pictogramme et type aeronef, les coupures conservees et les pistes ou mains non lues. | VAC-20261214-PICTOGRAM

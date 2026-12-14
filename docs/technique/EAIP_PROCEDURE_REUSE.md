@@ -51,3 +51,12 @@ The existing names remain unchanged until a second country actually reuses one. 
 The eleven-column serial family is structurally different from twelve-column Common coding and from the existing serial inline grammar. The retained Kaunas STAR original proves four named routes and 18 coded legs through the production guarded-grid capture. Its coordinate appendix supplies 15 source observations but no datum: every route position remains unknown and requires review. The date read in that retained source is 11 June 2026, not a claim about the current edition. Invented SID and STAR cases prove source positions in all four hemispheric quadrants and shared geometry checks, missing/conflicting datum, refused routes, unread cells and exact bounds including 128 routes and 256 legs. No source declaration or runtime registration is installed by this author lot.
 
 Retained-source comparison also found an Estonian chart explicitly referring coding to AD 2.22, a Danish drawing without its coding table and Hungarian raster-only pages. These are missing input/layout-assessment debts, not proof that an existing parser fails. Croatia remains its own inline/appendix family. Originals/proofs stay in data/local; repository cases contain invented pages only. Country progress and next actions are maintained in EAIP_READER_COUNTRY_STATUS.md and EAIP_READER_ROADMAP.md, not duplicated as a manually maintained user list here.
+
+
+## Shared source pictograms (VAC subordinate family)
+
+| Reader | Recognized form | Declaration/parameter choices | Unread limits |
+| --- | --- | --- | --- |
+| vac_aircraft_glyphs / vac_pictogram_paths | Native compound aircraft body/wings/tail or rotor body/tail/three blades, followed through distinct same-page source ink paths into a uniquely named strip. | Explicit original sha256/page, source-derived map bounds and supplied native primitives; no country/host/name/file dispatch. Aircraft kind stays in every observation. | Different symbol families, dashes, ambiguous/missing paths, complete geometry, source conditions/preference, geographic/base qualification and absence. |
+
+No new country declaration/caller is installed by this extension. Existing shared-reader user and country-specific case scope remains derived from declarations by reader_reuse_usage.py; do not maintain a parallel manual user list. Estonia's retained source package was inspected separately for potential procedure reuse, but no matching coding-table grammar or new country coverage is asserted from that acquisition.
