@@ -27,3 +27,26 @@ Fichiers : `liste_cycle.html` (autonome, bouton « état » en haut pour passer 
 
 ## SOG-0835 (6 Dec 2026): the page of each source
 - G. Every block of a source in a country sheet carries ONE line under its name and regime: « Ouvrez la page de la source » (+ the home page of the site when the catalogue has a fallback), or « Ouvrez la page d’accueil du site »; the card of a failed taking has no link. See case L242 and its captures.
+
+## Maintenance › Cartes (mock-up, 14 Dec 2026)
+
+Captures only, invented data (LFXA to LFXE); nothing is coded yet. The map and the sheets are drawn stand-ins for the chart overlay of the Map.
+The entry exists on the launcher computer only (never on a phone); 1280 px is the reference, the 390 px captures show a narrow window.
+Handles or two fingers follow the pointer (mouse or touch screen), not the width; the fine steps are there in both cases.
+
+| Capture (`cartes_v2_…`) | What it shows |
+|---|---|
+| `volets_1280`, `volets_390` | The queue (one line per chart) and one chart; automatic calibration on the grid, maximum gap |
+| `vac_traces_creux_1280` | A VAC with everything the VFR layer of the Map knows of the aerodrome, drawn by the same function: runway, VFR points, a sequence, a reviewed track, a candidate track of the reader (not reviewed: a hollow line, arrows in outline), the arrows; read only |
+| `note_1280` | After « Calage bon »: the next chart (not controlled) and the note with « Annuler » (to be a position of the common notes, not of this page) |
+| `editeur_1280` | The publisher’s calibration read in the PDF |
+| `points_1280` | Calibration on 3 published points (not delivered yet) |
+| `non_calee_1280` | A chart that is not calibrated, its cause; the short causes in the queue |
+| `pages_sans_grille_1280`, `…_390` | The pages without a grid of one airfield: one line each, the gestures on the page |
+| `ajuster_1280`, `ajuster_etroit_souris_390` | « Ajuster la planche » with a mouse: handles and fine steps |
+| `ajuster_390` | The same on a touch screen: two fingers and fine steps |
+| `ajuste_fin_1280` | End of the adjustment: scale and rotation, « Enregistrer ce calage » |
+| `calee_a_la_main_1280` | A chart calibrated by hand |
+| `reeditee_nouvelle_1280`, `…_390`, `reeditee_ancienne_1280` | A chart published again whose calibration was not carried over (chip « Rééditées »): old / new page under the old calibration |
+| `lien_donnees_1280` | « Vérifier les calages » on the charts line of Données, which replaces the old review page |
+| `file_etroite_390` | The queue in a narrow window |
