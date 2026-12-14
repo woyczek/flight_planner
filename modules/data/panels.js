@@ -994,7 +994,15 @@ function setInner(panel) {
     ${verbsHtml(gate, panel, pk)}
     ${why ? `<p class="f-muted" data-reason="${gate.reason}">${why}</p>` : ''}
     ${hintHtml(ui.hint)}
-    ${panel === 'base' ? '' : opAreaHtml(panel)}`;
+    ${panel === 'base' ? '' : opAreaHtml(panel)}${panel === 'vfr' ? oldViewerHtml() : ''}`;
+}
+/** La ligne provisoire vers l'ancienne visionneuse VFR, pour comparer : sur le poste du lanceur, quand il dit la date de la compilation qu'elle
+ *  charge. Elle part avec tools/report-vfr/affichage-vfr.html. */
+function oldViewerHtml() {
+  const at = S.ctx.launcher ? launcherSetState('vfr')?.viewer : null;
+  return at ? `<p data-old-viewer><a class="d-old" href="${esc(new URL('../../tools/report-vfr/affichage-vfr.html', import.meta.url).href)}" target="_blank" rel="noopener">${esc(tt(TX.d4.oldViewer, {
+    date: dateWords(at)
+  }))}</a></p>` : '';
 }
 /** La carte de la coche « Je certifie utiliser les données pour mon usage personnel » (SOG-0834) : les sources sous licence personnelle que les pays cochés proposent, UNE seule case dans toute la page, jamais repliée ; elle est au pied de la base, juste au-dessus de « Pays définis ». Sans source personnelle à proposer
  *  la carte est là, cachée (`hidden`) : elle se remplit au redessin d'un panneau quand un pays qui en porte est coché. */

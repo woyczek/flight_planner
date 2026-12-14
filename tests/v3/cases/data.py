@@ -19253,3 +19253,90 @@ def l1308(c):
     c.eq(chip(), norm(ONE), 'one zone waits for its package: the verb is in the singular', what='singular')
     c.eq([p for p in st['posts'] if (p or {}).get('verb') in ('package', 'package-plan')], [], 'nothing was asked of the publisher: no plan, no take, before a gesture', what='no request')
     c.check_errors()
+
+
+def _old_viewer_status(viewer=None):
+    """What the launcher says of the three other sets; `viewer`: the date of the compilation the old VFR viewer loads, when the workstation holds it."""
+    vfr = {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'partial', 'have': 28, 'expected': 454}], 'cached': {'have': 28, 'expected': 454, 'remaining': 426},
+           'built': {'total': 28, 'atCycle': 28, 'older': 0, 'unknown': 0}, **({'viewer': viewer} if viewer else {})}
+    return {'proc': {'ok': True, 'cycle': '2026-10-29', 'states': {'LF': {'state': 'up-to-date', 'reasons': []}}}, 'vfr': vfr,
+            'aircraft': {'ok': True, 'state': 'up-to-date', 'reasons': [], 'files': {'db': True, 'perf': True}, 'published': 'same'}}
+
+
+_OLD_VIEWER_VERBS = ['vfr/status', 'proc/status', 'aircraft/status', 'vfr/fetch', 'vfr/build']
+
+
+def _old_viewer_open_fold(c):
+    c.js("document.querySelector('[data-body] > details.f-group[data-group=vfr]').open = true")
+    c.until("!!document.querySelector('[data-group=vfr] [data-fold-why=partial]')", timeout=15000, what='the state of the VFR points is read')
+    c.settle()
+
+
+@case('K1714', "Données: the launcher says the date of the compilation the old VFR viewer loads, read at the head of tools/report-vfr/data/vfr-compiled.json; no page, no file, no readable date: it says nothing", 'K', tags=('data',), designs=('standard',), static=True,
+      rule='The ergonomist, 14 Dec 2026: the date of « Comparer avec l’ancienne visionneuse VFR (compilation du {date}) » is READ in the file the viewer loads, never written; file absent: the line is not drawn. It leaves with the tool.')
+def k1714(c):
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from regen import vfr as V
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        said = lambda: getattr(V, 'viewer_date', lambda f: 'no reader')(str(folder))
+        data = folder / 'data'
+        data.mkdir()
+        compiled = data / 'vfr-compiled.json'
+        head = '{\n  "schemaVersion": "2.0",\n  "generatedAt": "2026-10-23T14:22:58.872017+00:00",\n  "aerodromes": []\n}\n'
+        compiled.write_text(head, encoding='utf-8')
+        c.eq(said(), None, 'the viewer itself is gone: nothing to open, no date', what='no page')
+        (folder / 'affichage-vfr.html').write_text('<!doctype html>', encoding='utf-8')
+        c.eq(said(), '2026-10-23', 'the day of generatedAt', what='date')
+        compiled.write_text('{"generatedAt": "<img src=x onerror=1>"}', encoding='utf-8')
+        c.eq(said(), None, 'a value that is no date says nothing', what='hostile')
+        compiled.write_text('{"pad": "' + 'a' * 8192 + '", "generatedAt": "2026-10-23T00:00:00Z"}', encoding='utf-8')
+        c.eq(said(), None, 'only the head of the file is read', what='bounded')
+        compiled.unlink()
+        c.eq(said(), None, 'no file, no date', what='no file')
+        keep = V.REPORT_VFR
+        V.REPORT_VFR = str(folder)
+        try:
+            state = lambda: V.status(None, {'cycle': '2026-10-29'}, {'data': str(folder / 'suite-data')})
+            c.ok('viewer' not in state(), '', 'vfr/status without the file: no key')
+            compiled.write_text(head, encoding='utf-8')
+            c.eq(state().get('viewer'), '2026-10-23', 'vfr/status says it to the screen', what='status')
+        finally:
+            V.REPORT_VFR = keep
+
+
+@case('K1715', "Données › Points VFR, on the launcher's workstation: one line « Comparer avec l'ancienne visionneuse VFR (compilation du …) » with the date the launcher read; it opens the old viewer in a new tab", 'K', tags=('data',), langs4=True, designs=('standard',),
+      screens=False, night=False, rule='The ergonomist, 14 Dec 2026: provisional, in Données › Points VFR, launcher only, a new tab, the date read in the file, four languages.')
+def k1715(c):
+    _l102_open(c, extra_verbs=_OLD_VIEWER_VERBS, setstate=_old_viewer_status('2026-10-23'))
+    _old_viewer_open_fold(c)
+    c.until("!!document.querySelector('[data-group=vfr] [data-old-viewer] a')", timeout=15000, what='the line of the old viewer')
+    a = c.js("(a => [a.textContent.replace(/\\s+/g, ' ').trim(), a.getAttribute('href'), a.target, a.rel])(document.querySelector('[data-old-viewer] a'))")
+    words = _trow('oldViewer', c.lang, after='  d4: {').replace('{date}', _date_text(datetime.date(2026, 10, 23), c.lang))
+    c.eq(a[0], norm(words), 'the sentence, with the date of the compilation in the language of the screen', what='words')
+    c.ok(a[1].endswith('/tools/report-vfr/affichage-vfr.html') and a[2] == '_blank' and 'noopener' in a[3], a, 'it opens the viewer in a new tab')
+    c.eq(c.count('[data-old-viewer]'), 1, 'one line', what='once')
+    c.check_errors()
+
+
+@case('K1716', "Données › Points VFR: a workstation that does not hold the old compilation shows no line to the old viewer", 'K', tags=('data',), designs=('standard',),
+      rule='The ergonomist, 14 Dec 2026: file absent, the line is not drawn.')
+def k1716(c):
+    _l102_open(c, extra_verbs=_OLD_VIEWER_VERBS, setstate=_old_viewer_status())
+    _old_viewer_open_fold(c)
+    c.eq(c.count('[data-old-viewer]'), 0, 'no date said by the launcher, no line', what='no file')
+    c.check_errors()
+
+
+@case('K1717', "Données › Points VFR without a launcher shows no line to the old viewer", 'K', tags=('data',), designs=('standard',),
+      rule='The ergonomist, 14 Dec 2026: on the launcher workstation only.')
+def k1717(c):
+    cfg, _ = _fixture()
+    _open(c, cfg)
+    c.js("document.querySelectorAll('[data-body] > details.f-group').forEach(d => { d.open = true })")
+    c.settle()
+    c.eq([c.count('[data-group=vfr]'), c.count('[data-old-viewer]')], [1, 0], 'the VFR points are there, the line is not', what='no launcher')
+    c.check_errors()

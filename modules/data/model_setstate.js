@@ -85,7 +85,10 @@ export function setStateOf(set, final) {
     state: r.state === 'stale' || r.state === 'missing' ? 'todo' : r.state,
     n: r.state === 'stale' || r.state === 'missing' ? Math.max(1, reasons.length) : 0,
     reasons,
-    cycle: dayIso(r.cycle)
+    cycle: dayIso(r.cycle),
+    ...(set === 'vfr' && dayIso(r.viewer) ? {
+      viewer: dayIso(r.viewer) // la compilation de l'ancienne visionneuse VFR, quand elle est sur le poste
+    } : {})
   };
 }
 const PKG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/,

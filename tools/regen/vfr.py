@@ -389,6 +389,22 @@ def built_cycles(data):
     return out
 
 
+def viewer_date(folder=None):
+    """La date (AAAA-MM-JJ) de la compilation que charge l'ancienne visionneuse (tools/report-vfr/affichage-vfr.html) : `generatedAt`, lu dans
+    les premiers octets de data/vfr-compiled.json ; None sans la page, sans le fichier, derrière un lien, ou sans date lisible."""
+    folder = folder or REPORT_VFR
+    path = os.path.join(folder, 'data', 'vfr-compiled.json')
+    if not os.path.isfile(os.path.join(folder, 'affichage-vfr.html')) or os.path.islink(path):
+        return None
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(4096)
+    except OSError:
+        return None
+    m = re.search(rb'"generatedAt"\s*:\s*"(\d{4}-\d{2}-\d{2})T', head)
+    return m.group(1).decode('ascii') if m else None
+
+
 def status(job, args, ctx):
     """Verbe vfr/status (SOG-0119) : LECTURE SEULE (ni réseau, ni écriture ; les noms du cache, la liste des terrains de la base de la France et le cycle de chaque fichier construit). Rend
     { ok, cycle, state: 'up-to-date' | 'stale' | 'missing', reasons: [{ code }], cached: { have, expected, remaining }, built: { total, atCycle, older, unknown } } ; l'état dit la vérité de
@@ -417,8 +433,9 @@ def status(job, args, ctx):
         if unknown:
             reasons.append({'code': 'unknown-cycle', 'count': len(unknown)})
         state = 'stale' if reasons else 'up-to-date'
+    old = viewer_date()  # la ligne « Comparer avec l'ancienne visionneuse » de Données ; elle part avec l'outil
     return {'ok': True, 'cycle': cycle, 'state': state, 'reasons': reasons, 'cached': {'have': len(have), 'expected': len(expected), 'remaining': len(remaining)},
-            'built': {'total': len(built), 'atCycle': len(at), 'older': len(older), 'unknown': len(unknown)}}
+            'built': {'total': len(built), 'atCycle': len(at), 'older': len(older), 'unknown': len(unknown)}, **({'viewer': old} if old else {})}
 
 
 def circuits(job, args, ctx):

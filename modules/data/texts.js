@@ -4275,6 +4275,9 @@ export const TX = {
     stTodo: ['{n} à faire', '{n} to do', '{n} zu tun', '{n} por hacer'],
     stUnknown: ['état inconnu', 'state unknown', 'Zustand unbekannt', 'estado desconocido'],
     foldVfr: ['Points VFR', 'VFR points', 'VFR-Punkte', 'Puntos VFR'],
+    oldViewer: ['Comparer avec l’ancienne visionneuse VFR (compilation du {date})', 'Compare with the old VFR viewer (build of {date})',
+      'Mit dem alten VFR-Betrachter vergleichen (Stand vom {date})', 'Comparar con el antiguo visor VFR (compilación del {date})'
+    ],
     foldSources: ['Sources de données', 'Data sources', 'Datenquellen', 'Fuentes de datos'],
     // la sélection de pays sur la carte
     selHelp: ['Maj + clic ou rectangle (deux doigts posés une demi-seconde) : choisir plusieurs pays',

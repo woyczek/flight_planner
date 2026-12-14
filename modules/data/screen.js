@@ -144,6 +144,7 @@ export const STYLE = `
 [data-module="data"] .d-switch{min-height:var(--sog-touch)}
 [data-module="data"] .d-link{background:none;border:0;padding:0 4px;margin-left:auto;font-size:.875em;color:var(--sog-accent,currentColor);text-decoration:underline;cursor:pointer;min-height:var(--sog-touch)}
 [data-module="data"] .d-link[disabled]{color:inherit;opacity:.5;cursor:default;text-decoration:none}
+[data-module="data"] .d-old{display:inline-flex;align-items:center;min-height:var(--sog-touch);color:var(--sog-accent,currentColor)}
 [data-module="data"] .d-choice>h4[data-zones-title]{margin:12px 0 4px;font-size:1rem}
 [data-module="data"] .d-tabs{display:flex;gap:8px;margin:0 0 8px}
 [data-module="data"] .d-tabs button{min-height:var(--sog-touch)}
