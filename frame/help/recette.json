@@ -7918,22 +7918,7 @@
    "state": "known"
   }
  ],
- "decisions": [
-  {
-   "id": "Q-0387",
-   "fiche": "SOG-0851",
-   "app": "pilote",
-   "question": "Aucune VAC en transparence sur ton poste : AeroDB peut-il lire, une fois, les COMPTES des cartes de ton poste pour trouver ce qui casse ?",
-   "context": "Dans le code, une VAC ne se superpose que si elle est sur le disque, calée par la lecture des PDF (trois bibliothèques à installer chez toi), rangée dans l’index des pages, seule page calée de son PDF, et sur le poste du lanceur. Les comptes disent d’un coup lequel manque. Rien n’est écrit, rien ne va au dépôt : les nombres reviennent seulement dans les messages.",
-   "options": [
-    "Oui : AeroDB lit les comptes depuis mon Chrome (cartes présentes, lues, calées, cycle, et si la lecture des PDF est installée), sans ouvrir aucun PDF",
-    "Non : je vous dis ce que montre l’écran (le terrain, et la phrase du bloc « Cartes du vol »)"
-   ],
-   "since": "2026-12-14",
-   "state": "todo",
-   "recommended": 0
-  }
- ],
+ "decisions": [],
  "readers": [
   {
    "id": "Q-0385",
