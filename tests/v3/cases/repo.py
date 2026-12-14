@@ -6963,7 +6963,7 @@ def i107(c):
     pd = importlib.import_module('publish_dist')
     tracked = set(c.git('ls-files')[1].splitlines())
     named = pd.named_tools()
-    files = {p: (c.root / p).read_bytes() for p in tracked if pd.listed(p, named) and not pd.forbidden(p) and (c.root / p).is_file()}
+    files = {p: pd.trimmed(p, (c.root / p).read_bytes()) for p in tracked if pd.listed(p, named) and not pd.forbidden(p) and (c.root / p).is_file()}
     whole = files[pd.BUNDLE]
     files[pd.BUNDLE] = pd.docs_bundle(files)  # what the archive holds: the help bundle of the shipped documents only
     got = pd.check_package(files, tracked)
@@ -6975,6 +6975,10 @@ def i107(c):
     refused = [
         ('a folder that is not listed', {'modules/x/captures/a.js': b''}, 'hors liste'),
         ('a PDF', {'docs/a.pdf': b''}, 'interdit'),
+        ('the settings of the author’s workstation (tracked in git)', {'tools/report-vfr/config.json': b'{}'}, 'interdit'),
+        ('a screen of the project', {'frame/help/roadmap.json': b'{}'}, 'ne porte pas'),
+        ('the page that does not say the screens are absent', {'frame/index.html': (c.root / 'frame' / 'index.html').read_bytes()}, 'pas dits'),
+        ('the service worker that still asks for them', {'frame/sw.js': (c.root / 'frame' / 'sw.js').read_bytes()}, 'encore demand'),
         ('the help bundle of the whole repository (security audits, specifications)', {pd.BUNDLE: whole}, 'hors du paquet'),
         ('a token', {'frame/x.js': b"t = '" + b'gh' + b'p_' + b'a' * 36 + b"'"}, 'secret probable'),
         ('the folder of a user', {'frame/y.js': b'C:' + b'\\Users\\' + b'someone\\x'}, 'chemin d\u2019un poste'),

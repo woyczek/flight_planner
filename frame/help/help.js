@@ -547,7 +547,7 @@
         `<p class="f-howto-show"><a href="#${esc(id)}" data-howto-show="${esc(id)}">${esc(c.t(T.showAgain))}</a></p>`);
     }
     view.replaceChildren(intro);
-    intro.insertAdjacentHTML('afterbegin', `<div class="f-docbar"><p class="f-rm-link"><a href="#roadmap">${esc(c.t(T.roadmap))}</a></p>${reportBtn(c)}</div>`);
+    intro.insertAdjacentHTML('afterbegin', `<div class="f-docbar"><p class="f-rm-link">${document.querySelector('meta[name="sog-absent"][content~="roadmap"]') ? '' : `<a href="#roadmap">${esc(c.t(T.roadmap))}</a>`}</p>${reportBtn(c)}</div>`);
     // « Commencer par… » : les tutoriels, après le titre du manuel
     const list = await tutorialList(c);
     if (list)(intro.querySelector('h1 ~ p:not(.f-rm-link)') || intro.querySelector('h1') || intro.firstChild).insertAdjacentHTML(

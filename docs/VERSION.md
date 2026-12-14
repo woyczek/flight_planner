@@ -862,7 +862,7 @@ pages keep living next to it on the same site and launcher.
 ### Actions à effectuer
 
 1. **Recharger chaque page ouverte** (Ctrl+F5) : nouvelles versions des scripts et des feuilles de style.
-2. **Dossier de travail déplacé hors de Synology** (poste de développement : `E:\DEFA`) : dans
+2. **Dossier de travail déplacé hors de Synology** : dans
    **Paramètres › Maintenance › Sources et dossiers**, choisir de nouveau le **dossier des données** (`data/`) — les
    dossiers des missions, des CR et SIA en sont déduits. Garder `data/` sur l'appareil (pas de fichiers « en ligne
    seulement ») : sinon les lectures et enregistrements échouent.

@@ -3728,9 +3728,11 @@
   // ---------------------------------------------------------------- écrans chargés à la demande
   // Réglages, aide, feuille de route et conflits : scripts classiques injectés à la première ouverture de leur écran (le service worker les garde comme les autres fichiers du
   // cadre) ; le démarrage, le menu et le premier module ne les attendent jamais ; l'aide en page d'un module est chargée après son montage
+  /** Une livraison peut ne pas porter un écran (l'archive des bêta-testeurs : la feuille de route et la recette, tools/publish_dist.py) : sa page le dit, rien n'y mène. */
+  const away = id => !!document.querySelector(`meta[name="sog-absent"][content~="${id}"]`);
   const DOCS = ['help', 'roadmap', 'recette',
     'signaler'
-  ]; // les écrans du cadre qui défilent comme une page (la recette : SOG-0167 ; Signaler : SOG-0316)
+  ].filter(id => !away(id)); // les écrans du cadre qui défilent comme une page (la recette : SOG-0167 ; Signaler : SOG-0316)
   const LAZY = {
     help: ['lib/markdown.js?v=0', 'help/help.js?v=0'],
     roadmap: ['help/roadmap.js?v=0'],
@@ -4864,7 +4866,8 @@
   // aide, feuille de route, réglages, conflits : ouverts depuis un module, ils se montrent dans la zone du module sans
   // le démonter (il est seulement masqué) ; le bouton qui les a ouverts (enfoncé tant qu'ils le sont), Échap ou le retour
   // du navigateur les referment, et l'on retrouve le module tel quel : même adresse, même étape, même défilement
-  const SCREENS = ['help', 'roadmap', 'recette', 'signaler', 'settings', 'device', 'conflicts', ...APP.screens.map(s => s.id)];
+  const SCREENS = ['help', 'roadmap', 'recette', 'signaler', 'settings', 'device', 'conflicts', ...APP.screens.map(s => s.id)]
+    .filter(id => !away(id));
   let over = null; // { id, returnHash, scroll, stack: [adresses des écrans du cadre ouverts], sig }
   // ce qu'un module lit à son montage (identité, usages, niveau, langue, transport) : changé pendant que l'écran du cadre
   // était ouvert (réglages), le module est remonté à la fermeture au lieu d'être rendu tel quel

@@ -231,7 +231,12 @@
     image: s => new URL(s, new URL(name, DOCS)).href
   });
 
-  /** Documents d'une section de l'aide : [{ file, title, desc, chapters }] — tutoriels présents seulement ;
+  /** Le document existe-t-il ? Sans le lire (le journal des modifications est lourd) : une livraison ne les porte pas tous. */
+  const there = async f => LOCAL ? (await fromBundle(f)) != null : fetch(new URL(f, DOCS), {
+    method: 'HEAD',
+    cache: 'no-cache'
+  }).then(r => r.ok).catch(async () => (await fromBundle(f)) != null);
+  /** Documents d'une section de l'aide : [{ file, title, desc, chapters }] — documents présents seulement ;
    *  développeurs : liens de docs/technique/README.md. */
   async function sectionItems(sec) {
     if (sec.from) {
@@ -252,7 +257,7 @@
     }
     const out = [];
     for (const it of sec.items)
-      if (!it.file.startsWith('tutorial/') || (await text(await localized(it.file))) != null) out.push(it);
+      if (it.file.startsWith('tutorial/') ? (await text(await localized(it.file))) != null : await there(it.file)) out.push(it);
     return out;
   }
   /** Chapitres (titres de niveau 2) d'un manuel dans la langue de la page : [{ id, text }]. */

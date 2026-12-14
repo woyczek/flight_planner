@@ -229,7 +229,7 @@
       code = web ? `<p><a href="${esc(web)}" target="_blank" rel="noopener" data-code>${esc(t(T.aboutCode))}</a> · <a href="${esc(issues)}" target="_blank" rel="noopener" data-report>${esc(t(T.aboutReport))}</a></p>` : '';
     const prof = c.profiler?.(),
       profile = !prof ? '' : `<p class="f-row" data-profiler><label><input type="checkbox" data-act="profiler"${prof.state === 'unavailable' ? ' disabled' : ''}${prof.state === 'off' ? '' : prof.state === 'unavailable' ? '' : ' checked'}> ${esc(t(T.profLabel))}</label></p><p class="f-muted" data-profiler-hint>${esc(t(prof.state === 'unavailable' ? T.profUnavailable : T.profHint))}</p>`;
-    return `<div class="f-card" data-card="about"><h2>${esc(t(T.about))}</h2>${updateHtml(env, ver)}<p><a href="#help?d=licence" data-licence>${esc(t(T.aboutLicence))}</a></p>${code}<p><a href="#roadmap">${esc(t(T.aboutRoadmap))}</a></p>
+    return `<div class="f-card" data-card="about"><h2>${esc(t(T.about))}</h2>${updateHtml(env, ver)}<p><a href="#help?d=licence" data-licence>${esc(t(T.aboutLicence))}</a></p>${code}${document.querySelector('meta[name="sog-absent"][content~="roadmap"]') ? '' : `<p><a href="#roadmap">${esc(t(T.aboutRoadmap))}</a></p>`}
       <details data-diagbox><summary>${esc(t(T.diag))}</summary><dl class="f-dl" data-diag></dl><p class="f-muted">${esc(t(T.diagHint))}</p>${profile}<div class="f-row"><button type="button" data-act="copy">${esc(t(T.copy))}</button></div></details></div>`;
   }
   /** Diagnostic du cadre : lignes lisibles et JSON complet (env.diagJson) ; est : estimation du stockage, déjà lue. */

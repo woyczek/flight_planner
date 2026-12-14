@@ -247,5 +247,5 @@
       'Darstellung der Karte und ihrer Symbole mit Testdaten, ohne Basis und Starter.',
       'Renderizado del mapa y sus símbolos con datos de prueba, sin base ni lanzador.'
     ]
-  }]);
+  }].filter(l => !document.querySelector(`meta[name="sog-absent"][content~="${l.id}"]`))); // un écran que la livraison ne porte pas n'a pas de bouton
 })();

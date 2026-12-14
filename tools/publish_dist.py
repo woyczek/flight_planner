@@ -136,7 +136,7 @@ def named_tools():
 
 
 def listed(path, named):
-    return path in named or any(matches(path, x) for x in ALLOW)
+    return path not in ABSENT_FILES and (path in named or any(matches(path, x) for x in ALLOW))
 
 
 def forbidden(path):
@@ -146,6 +146,26 @@ def forbidden(path):
 
 
 BUNDLE, BUNDLE_HEAD = 'apps/aide/docs_bundle.js', 'window.DOC_BUNDLE = '
+# écrans du projet, absents de l'archive (l'ergonome, 14 déc.) : la feuille de route et la recette sont des outils de pilotage. La page le dit (meta sog-absent, lue par le
+# cadre : ni bouton, ni lien, ni adresse) et le service worker ne les demande pas.
+ABSENT = {'roadmap': ('help/roadmap.js', 'help/roadmap.json'), 'recette': ('help/recette.js', 'help/recette.json')}
+ABSENT_FILES = {f'frame/{f}' for names in ABSENT.values() for f in names}
+ABSENT_META = f'<meta name="sog-absent" content="{" ".join(ABSENT)}">'.encode('ascii')
+
+
+def trimmed(path, data):
+    """Les octets d'un fichier tels que l'archive les porte : les écrans absents dits à la page et ôtés de la liste du service worker. Un repère introuvable arrête tout."""
+    if path == 'frame/index.html':
+        edits = [(b'<meta charset="utf-8">', b'<meta charset="utf-8">' + ABSENT_META)]
+    elif path == 'frame/sw.js':
+        edits = [(f"'{f}', ".encode('ascii'), b'') for names in ABSENT.values() for f in names]
+    else:
+        return data
+    for before, after in edits:
+        if data.count(before) != 1:
+            raise SystemExit(f'{path} : repère {before.decode()} introuvable ou répété, l’archive ne sait pas en retirer les écrans absents')
+        data = data.replace(before, after)
+    return data
 
 
 def docs_bundle(docs):
@@ -161,6 +181,10 @@ def check_package(files, tracked):
     named = named_tools()
     out = [f'hors liste : {p}' for p in files if not listed(p, named)]
     out += [f'interdit : {p}' for p in files if forbidden(p)]
+    out += [f'écran que l’archive ne porte pas : {p}' for p in files if p in ABSENT_FILES]
+    if 'frame/index.html' in files and ABSENT_META not in files['frame/index.html']:
+        out.append('frame/index.html : les écrans absents ne sont pas dits à la page')
+    out += [f'frame/sw.js : {f} encore demandé' for f in sorted(ABSENT_FILES) if f"'{f[6:]}'".encode('ascii') in files.get('frame/sw.js', b'')]
     out += [f'nommé dans la liste, absent du ref : {p}' for p in sorted(named - tracked)]
     if BUNDLE in files:
         text = files[BUNDLE].decode('utf-8')
@@ -342,7 +366,7 @@ def build(version, tag, out_zip):
     shipped = {path: open(full, 'rb').read() for path, _, full in kept if path.startswith('docs/')}
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for path, mode, full in kept:
-            data = packed[path] = docs_bundle(shipped) if path == BUNDLE else vs.serve(full)[0] if vs.stamped(full) else open(full, 'rb').read()
+            data = packed[path] = docs_bundle(shipped) if path == BUNDLE else trimmed(path, vs.serve(full)[0] if vs.stamped(full) else open(full, 'rb').read())
             info = zipfile.ZipInfo(f'{PREFIX}-{version}/{path}', date_time=when)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = (0o100755 if mode == '100755' else 0o100644) << 16

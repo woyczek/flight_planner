@@ -831,9 +831,11 @@
   };
   let RM = null;
   /** roadmap.json, lu une fois par page : les fiches (identifiant, titre, état) et la table `reports` (signalement → fiche, réponse, refus) que le générateur y copie. Une entrée mal formée est ignorée. */
-  const rmOf = c => RM ||= fetch(new URL('frame/help/roadmap.json', c.root), {
+  const noPlan = () => !!document.querySelector(
+    'meta[name="sog-absent"][content~="roadmap"]'); // livraison sans la feuille de route : ni lecture, ni lien
+  const rmOf = c => RM ||= (noPlan() ? Promise.resolve(null) : fetch(new URL('frame/help/roadmap.json', c.root), {
     cache: 'no-cache'
-  }).then(r => r.ok ? r.json() : null).catch(() => null).then(d => {
+  }).then(r => r.ok ? r.json() : null).catch(() => null)).then(d => {
     const cards = new Map(),
       reports = {};
     if (!d || typeof d !== 'object') {
@@ -2299,7 +2301,7 @@ ${full}`, MAX_TEXT) : full
     // la fiche liée : trouvée par son SOG-nnnn dans roadmap.json, son titre vient de là (jamais du signalement) ; son adresse est faite de l'identifiant vérifié
     const cd = it.fiche ? rm.cards.get(it.fiche) : null,
       cdState = cd ? cd.state === 'refused' ? t(T.stRefused) : t(T.cst[cd.state] || T.cst.planned) : '',
-      fiche = it.fiche || it.answer ? `<section class="f-card f-sg-fiche" data-fiche="${esc(it.fiche)}"${it.pill.k ? ` data-kind="${it.pill.k}"` : ''}><h2>${esc(t(T.linked))}</h2>${it.fiche ? `<p data-ftitle><b>${esc(it.fiche)}</b>${cd ? ` — ${esc(t(cd.title))}` : ''}</p>` : ''}${cdState ? `<p class="f-muted" data-fstate>${esc(cdState)}</p>` : ''}${it.answer ? `<p class="f-sg-ans" data-answer><span class="f-muted">${esc(t(T.answer))}</span> <bdi>${esc(it.answer)}</bdi></p>` : ''}${it.fiche ? `<p><a class="f-sg-open" href="#roadmap?fiche=${esc(it.fiche)}" data-open-rm>${esc(t(T.openRm))}</a></p>` : ''}</section>` : '';
+      fiche = it.fiche || it.answer ? `<section class="f-card f-sg-fiche" data-fiche="${esc(it.fiche)}"${it.pill.k ? ` data-kind="${it.pill.k}"` : ''}><h2>${esc(t(T.linked))}</h2>${it.fiche ? `<p data-ftitle><b>${esc(it.fiche)}</b>${cd ? ` — ${esc(t(cd.title))}` : ''}</p>` : ''}${cdState ? `<p class="f-muted" data-fstate>${esc(cdState)}</p>` : ''}${it.answer ? `<p class="f-sg-ans" data-answer><span class="f-muted">${esc(t(T.answer))}</span> <bdi>${esc(it.answer)}</bdi></p>` : ''}${it.fiche && !noPlan() ? `<p><a class="f-sg-open" href="#roadmap?fiche=${esc(it.fiche)}" data-open-rm>${esc(t(T.openRm))}</a></p>` : ''}</section>` : '';
     // SOG-0871 : les commentaires venus du FICHIER (l'appareil de l'auteur) restent distingués de ceux que l'utilisateur écrit au poste : « depuis le dossier de {tri} »
     const cmLi = cm => `<li data-cm="${esc(cm.id)}"${cm.file ? ' data-file' : ''}><div class="f-muted f-sg-who">${esc(t(T.you))} · ${esc(K.when(cm.at, true))}${cm.file && poste ? ` · ${esc(t(T.pilotsFrom, { tri }))}` : ''}</div><div class="f-sg-body"><bdi>${esc(cm.text)}</bdi></div></li>`;
     const side = !poste ? '' : `<div class="f-sg-side"><section class="f-card f-sg-prio" data-prio><h2>${esc(t(T.prio))}</h2>
