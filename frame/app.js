@@ -471,6 +471,10 @@
         'Vuelo en curso: en este dispositivo (se envía con «Enviar este vuelo»)'
       ],
       syncing: ['Synchronisation…', 'Syncing…', 'Synchronisiere…', 'Sincronizando…'],
+      // à la SUITE de l'état (status().newer) : la copie gardée est servie pendant que la neuve se lit
+      newer: ['une révision plus récente attend', 'a newer revision is waiting', 'eine neuere Fassung steht aus',
+        'hay una revisión más reciente pendiente'
+      ],
       // SOG-0337 : le dépôt limite les requêtes ; la couche attend et reprend toute seule — jamais un silence
       // SOG-0400 : le lanceur met data/ en ordre (son arbre n'est pas prêt) : l'avancement dit LÀ OÙ L'ON EST, dans la bande de la limite ; les écrans qui lisent le dépôt attendent, le reste marche
       building: [
@@ -3333,8 +3337,13 @@
   // ---------------------------------------------------------------- bouton de synchronisation
   let lastSyncState = '';
   /** État du bouton de synchronisation et son libellé : [état, libellé]. Un seul calcul pour le bouton de l'en-tête et pour
-   *  la ligne des données du bloc d'état. */
+   *  la ligne des données du bloc d'état. Une référence plus récente encore attendue se dit À LA SUITE de l'état. */
   function syncState(s) {
+    const [state, label] = stateLine(s);
+    return [state, s.newer > 0 ? `${label} · ${t(T.sync.newer)}` : label];
+  }
+
+  function stateLine(s) {
     if (s.rateLimit) return ['syncing', t(T.sync.limited, {
       who: s.rateLimit.who,
       n: s.rateLimit.secs
@@ -3397,6 +3406,7 @@
     if (s.transport === 'launcher' && s.lastError === 'offline') setLauncherDown(true);
     paintStatus(); // le bloc d'état et la pastille du ⚙ : même état
     const [state, label] = syncState(s);
+    $('fSync').toggleAttribute('data-more', s.newer > 0);
     // infobulle : l'état, puis les écritures en attente (chemin, module, heure ; cinq au plus) et la dernière erreur
     const queue = (s.queue || []).slice(0, 5).map(q => `\n• ${q.deletion ? '✕ ' : ''}${q.path} — ${q.module || '?'}, ${tz('fmtZ', q.at)}`)
       .join('') + ((s.queue || []).length > 5 ? '\n…' : '');

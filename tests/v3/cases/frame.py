@@ -19422,3 +19422,57 @@ def a604(c):
     c.until("location.hash !== '#settings'", timeout=8000, what='during the limit, the click on the first icon leaves the screen')
     c.ok(c.js("location.hash").startswith(g['href'].split('?')[0]) if g['href'] else True, [c.js('location.hash'), g['href']], 'and it opens what that icon names')
     c.check_errors()
+
+
+@case('A605', 'A reference file being read behind the copy the device serves (read « kept » / « awaited ») is SAID by the status line, after what it already says, in the four languages: « … · a newer revision is waiting » — during a request limit of the repository as well — and the words leave when the new file has arrived', 'A',
+      tags=('frame',), designs=('standard',), screens=True, phone=False, night=False, langs4=True,
+      rule='14 Dec 2026 (K1713, aerodb serves the kept copy while the new revision is read; condition of the relay): the line says that a newer revision is waiting, with no count.')
+def a605(c):
+    word = {'fr': 'une révision plus récente attend', 'en': 'a newer revision is waiting', 'de': 'eine neuere Fassung steht aus',
+            'es': 'hay una revisión más reciente pendiente'}[c.lang]
+    path, held = 'aeronautical/publish/probe.json', {'on': True}
+
+    def handler(route):
+        req = route.request
+        hdr = {'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Link, Retry-After', 'Content-Type': 'application/json'}
+        if req.method == 'OPTIONS':
+            return route.fulfill(status=204, headers={**hdr, 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*'})
+        url = req.url.split('?')[0]
+        if url.endswith('/repository/branches/main'):
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'name': 'main', 'commit': {'id': 'c1'}}))
+        if url.endswith('/repository/tree'):
+            return route.fulfill(status=200, headers=hdr, body=json.dumps([{'type': 'blob', 'path': path, 'id': 'r1'}]))
+        if url.endswith('/repository/blobs/r1/raw'):
+            if held['on']:
+                return route.fulfill(status=429, headers={**hdr, 'Retry-After': '6'}, body='{}')
+            return route.fulfill(status=200, headers=hdr, body='{}')
+        return route.fulfill(status=404, headers=hdr, body='{}')
+
+    c.context.route(re.compile(r'https://gitlab\.test/'), handler)
+    keys = [['device/keys.json', {'schema': 1, 'github': {'provider': 'gitlab', 'api': 'https://gitlab.test/api/v4', 'repo': 'grp/data', 'branch': 'main', 'token': 'glpat-test'}, 'avwx': '', 'ivao': None, 'vatsim': None}, 'cache']]
+    line = "(document.querySelector('#fSync .f-lbl')?.textContent || '')"
+    c.open('fuel', docs=LEVEL3 + [['device/usages.json', {'devices': True}, 'cache']] + keys, wait=False)
+    # status() is a promise: polled here, `until` would take the promise itself for true
+    for _ in range(60):
+        st = c.js("async () => { const s = await window.FrameData?.status?.(); return s ? [s.transport, !!s.lastSync, !!s.syncing] : null }")
+        if st == ['gitlab', True, False]:
+            break
+        c.wait(500)
+    c.eq(st, ['gitlab', True, False], 'a first passage with the repository is done', what='connected')
+    c.ok(word not in c.js('() => ' + line), c.js('() => ' + line), 'nothing is read behind: the line does not say it')
+    c.js(f"() => {{ window.FrameData.adapter({{ id: 'probe' }}).read('{path}', {{ policy: 'reference', awaited: true }}); }}")
+    c.until(f"{line}.endsWith(' · ' + {json.dumps(word)})", timeout=20000, what='the line says that a newer revision is waiting')
+    c.until(f"{line}.split(' · ').length >= 2 && /\\d+\\s*s/.test({line})", timeout=20000, what='after the sentence of the request limit')
+    said = c.js('() => ' + line)
+    c.shot(f'A605_{c.width}_{c.lang}.png')
+    # whole in the header, down to the narrowest window that draws the line (two lines there, never cut)
+    for w in (1280, 900, 761):
+        c.page.set_viewport_size({'width': w, 'height': 900})
+        c.wait(400)
+        fit = c.js("() => { const e = document.getElementById('fSync'), l = e.querySelector('.f-lbl'), b = e.getBoundingClientRect(), t = l.getBoundingClientRect(), h = e.closest('header').getBoundingClientRect(); return { cut: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || t.top < b.top - 1 || t.bottom > b.bottom + 1 || t.right > b.right + 1, inside: b.right <= h.right + 1 && b.top >= h.top - 1 && b.bottom <= h.bottom + 1, x: document.documentElement.scrollWidth - innerWidth } }")
+        c.shot(f'A605_{w}_{c.lang}_narrow.png')
+        c.eq([fit['cut'], fit['inside'], fit['x'] <= 0], [False, True, True], f'{w} px: the whole sentence is in the header', what=f'fits {w}')
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    held['on'] = False
+    c.until(f"!{line}.includes({json.dumps(word)})", timeout=40000, what='the file has arrived: the words leave')
+    c.check_errors()

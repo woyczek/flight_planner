@@ -3976,3 +3976,8 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 - **Case.** A604 (390 in four languages, 1280): band shown, the first icon of the rail or of the bottom bar is whole and takes the click; limit: no band and no note where the line is, the band alone where it is not. Red before (icon covered at 1280; a note at 390).
 - **Screen readers (the ergonomist, same day).** The floating note was what announced the limit; the status line is not a live zone, and the band, one, read its countdown again every second on a phone. One polite zone (`#fSay`, `f-sr`) now says each change of state once; `#fLimit` lost `role="status"`. Case A604 extended (red before).
 
+## 14 December 2026 — the status line says that a newer revision is waiting (case A605)
+
+- **Why.** aerodb now serves the copy the device holds while the new revision is read (K1713): the screen may show data older than the repository for as long as a request limit lasts, so the line says it (condition set by the relay session).
+- **What.** `status().newer > 0` adds « a newer revision is waiting » after whatever the line says; no count (the count would be a new state for every file read).
+- **Width.** Added to the sentence of a request limit, the line was cut from 1024 px down (German already at 1024): while the addition is there the button wraps to two lines within its height. Other states are unchanged.

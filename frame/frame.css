@@ -320,6 +320,12 @@ html .f-head button.f-stale:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap
 }
+/* deux choses à dire (l'état, puis la révision attendue) : la phrase passe sur deux lignes dans la hauteur du bouton, jamais coupée */
+.f-sync[data-more] {
+  white-space: normal;
+  line-height: 1.2;
+  text-align: left
+}
 .f-sync[data-state="ok"] .f-dot {
   background: var(--sog-ok)
 }
