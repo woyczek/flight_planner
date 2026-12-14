@@ -67,3 +67,11 @@ No new country declaration/caller is installed by this extension. Existing share
 | vac_published_turns with vac_trace_geometry styles=published | Source native final-turn paths with explicit PDF dash operators or solid strokes, one positioned arrow/runway/QFU association and optional same-page runway table. | Explicit original sha256/page, VAC/VACH kind and source style selector; no country, host or filename dispatch. | Independent dot symbols, ambiguous parallel suffixes, preference/conditions, complete hands/circuits, geographic qualification and absence. |
 
 This reusable VAC subordinate is not a national procedure registration. Its author tests cover the source grammar independently of the twelve real VAC references; those original replays remain private. All existing declaration-derived shared-reader users/case scopes remain unchanged.
+
+
+| Reader | Recognized form | Declaration/parameter choices | Unread limits |
+| --- | --- | --- | --- |
+| vac_arrow_path_turns | Open monotonic native curve with an interior arrow, a unique named source strip and at most one independently arrowed upstream native-line ink overlap. | Original sha256/page, VAC/VACH kind and native source primitives; no country/host/file dispatch. | Masked gaps, nearest-path guesses, separate dots, ambiguous supports, complete operational routing/absence/preference. |
+| vac_stroke_hand_evidence | Already bounded positioned source turns with their exact solid/dashed patterns. | Same-source runway table and source identity; no preference default or country setting. | Publisher meaning, preferred/allowed/mandatory interpretation and complete hand coverage. |
+
+These generic VAC source subordinates add no national declaration or AeroDB caller. Country reuse remains the next work after the VAC perimeter is established; derive existing users/tests from declarations rather than a manual list.

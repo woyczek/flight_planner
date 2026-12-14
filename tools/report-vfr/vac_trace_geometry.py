@@ -185,7 +185,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
                 if bounds is not None and any(not bounds[0]<=p[0]<=bounds[2] or not bounds[1]<=p[1]<=bounds[3] for p in points):stats['outsideScope']+=1
                 else:
                     if len(fragments)>=MAX_FRAGMENTS:raise ValueError('native trace fragment bound')
-                    fragments.append({**({'strokePattern':pattern} if styles=='published' else {}),'id':obj['ref']+':'+str(subpath),'objectRef':obj['ref'],'subpath':subpath,'commandRange':[first_command,last_command],'commands':source,'pdfXY':points,'closed':closed or points[0]==points[-1],'usage':'unclassified','runways':[],'arrows':[]})
+                    fragments.append({**({'strokePattern':pattern,'strokeWidthPt':width} if styles=='published' else {}),'id':obj['ref']+':'+str(subpath),'objectRef':obj['ref'],'subpath':subpath,'commandRange':[first_command,last_command],'commands':source,'pdfXY':points,'closed':closed or points[0]==points[-1],'usage':'unclassified','runways':[],'arrows':[]})
             points=[];source=[];subpath+=1;closed=False
         for index,c in enumerate(path):
             op=c[0]

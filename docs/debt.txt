@@ -231,3 +231,5 @@ documentation | frame/aerodb/SPEC.md | changed | Expliquer les positions symboli
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les sens par pictogramme et type aeronef, les coupures conservees et les pistes ou mains non lues. | SOG-0754
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les branches en tirets conservees, les nouvelles mains lues et les familles encore non lues sans preference supposee. | SOG-0754
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les courbes flechees internes, les recouvrements natifs conserves et la distinction style/preference (VAC-20261214-1315). | SOG-0754

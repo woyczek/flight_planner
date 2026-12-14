@@ -133,7 +133,7 @@ The two are the same frame only when the CropBox equals the MediaBox. A viewer (
 - LFLC: runways 26, 26R and 01 MD; runways 19, 08 and 08L MG.
 - LFMI: both hands, preferred hand MD on runway 15 and MG on runway 33; helicopters: published circuit to follow.
 - LFMD: runway 17 MG; runway 35 MD; runway 04 MD; runway 22 MG.
-- LFLE: both hands, preferred hand MG on runway 14 and MD on runway 32.
+- LFLE: both hands. The user corrected the preference reference on 14 December: « GD pour la 14, MG pour sa sœur [32] ». The retained original has SOLID 14 MD / 32 MG, and DASHED 14 MG / 32 MD. Stroke meaning/preference remains unqualified until source legend/meaning is established; do not retain the earlier opposite reference as an automatic fact.
 - LFMX: « compliqué »: both hands, preferred direction to the south-east.
 
 The list of the reference aerodromes is now complete (the author, 9 December 2026, afternoon).
@@ -176,3 +176,10 @@ The retained LFRS landing page supplies 03 fixed-wing MG and 03 rotorcraft MD. I
 The automatic source path additionally retains publishedTrackCandidates and publishedTurnCandidates. The original dash array/phase accompanies every retained native path; nativeTrackCandidates remains solid-only. Separate source commands and paths are never bridged, and independent circular dot symbols are not reconstructed as a dashed path. Complete grammar, limits and failure variants are specified in SPEC, “Published native stroke patterns and positioned final-turn evidence”. Only a unique positioned source arrow/runway/heading indication supplies a new check-status hand; an ambiguous suffix on a parallel runway stays unread.
 
 The retained LFLE original now supplies 14 MG+MD and 32 MG+MD. Solid versus dashed stroke meaning and the human preferred-hand reference remain UNREAD; both extracted hands do not certify operational permission or preference. LFMI's retained original supplies 15 MD and an additional 33 MG, while the other requested hands remain unread because the independent-dot family is not yet resolved. LFLC adds 01 MD and 08 MG. Empty readings and missing additional hands never mean absence or prohibition. New source rows remain in the established source observation channel, with exact paths/patterns, original sha256/page and requiresReview=true; the caller/assembler still owns qualification and integration.
+
+
+## Interior arrows, separate source paths and turn styles
+
+vac.arrowPathCircuitCandidates retains arrow-directed native curved-path observations even when the arrow lies inside a path. A uniquely named source strip qualifies the final hand. A second upstream source path can be retained only through the tightly bounded native-line ink-overlap proof in SPEC; source commands stay separate, geometryAdded=false, with native endpoint/station/residual evidence. No masked gap or closest endpoint is bridged. Source order reversal does not change the indicated traversal. The retained LFLJ original now supplies 22 MD from two source paths, with their two arrows; its drawing overlap has a 0.0132-pt residual at a 1.9812-pt station. These are source drawing measures, never survey/geographic precision or proof of a complete operational circuit.
+
+vac.strokeHandCandidates retains both source turn styles, including hands already read by the older grammar. For LFLE it preserves SOLID 14 MD / 32 MG, DASHED 14 MG / 32 MD. It deliberately has no preferred flag: a printed style, a preferred QFU in another paragraph and a user reference are distinct evidence. The latest human correction supersedes the older reference; source interpretation still says preference-unread without a supported publisher legend/meaning. Original sha256/page, exact patterns, turn commands and review state stay available. No caller/launcher gate, active data or AeroDB wiring is changed.

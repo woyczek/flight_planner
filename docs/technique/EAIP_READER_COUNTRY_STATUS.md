@@ -1,6 +1,39 @@
 # Reader completion ledger by country
 
 
+## 14 December, scheduled 13:15 lot: LFLJ source paths and LFLE style evidence
+
+Epoch 19 reads arrows inside native curved paths rather than requiring an endpoint arrow. It qualifies a final hand against a unique named source strip and may preserve one supporting upstream path only with explicit native-line ink-overlap evidence. Source commands stay separate, geometryAdded=false; a masked gap or closest endpoint is never connected. The complete contract, work ceilings and refusal conditions are in SPEC under “Interior-arrow source paths and qualified drawing overlap”.
+
+The retained LFLJ original now supplies 22 MD from TWO separately preserved source paths and their two arrows. Its supposed endpoint gap is an actual drawing overlap: the exact native upstream endpoint lies 1.9812 points inside the next native line with a 0.0132-point residual. No tolerance is claimed as geographic/source survey accuracy, no runway leg is fabricated and the operational geometry/conditions remain unqualified. The loop source reading is no longer empty; it is not a certified closed operational route.
+
+LFLE source style evidence is now retained even for already-known hands: SOLID 14 MD / 32 MG, DASHED 14 MG / 32 MD. The user's latest preference correction « GD pour la 14, MG pour sa sœur [32] » supersedes the earlier opposite human reference. Do not silently interpret GD, a solid stroke, a preferred QFU in another paragraph or a reference label as an automatic publisher preference. No supported legend/meaning was supplied by this original; preference remains explicitly unread. strokeHandCandidates has meaning=unqualified, source sha256/page, turn patterns/commands and no preferred flag. Completing preference needs a published legend/meaning or an explicitly qualified review step after reading.
+
+All fifteen retained originals/123 physical pages are replayed before/after, with every earlier hand attribute and calage/geographic feature preserved. Three further untyped source attributes are read: LFRN 10 MD (already present separately as a fixed-wing pictogram observation), LFLJ 22 MD and LFMD 17 MG. There are now 31 untyped source hand attributes, NOT 31 complete circuits, plus the preserved typed channels. Duplicate proof of LFRN 10 is not an independent circuit. The twelve requested references account for 95 source pages. Original hashes, exact source readings, style evidence, comparisons and reader fingerprints stay private under data/local/reader-session/vac-lflj-2026-12-14/.
+
+| Reference | Replay | Current source observations | Remaining requirement |
+| --- | --- | --- | --- |
+| LFRN | OK, 7 pages | NOW 10 MD; 28 MD; 32 MG; prior typed 10 retained | Other requested hand/runway associations and conditions |
+| LFRS | OK, 8 pages | Typed 03 fixed-wing MG; 03 rotorcraft MD | Other runway associations and complete geometry/conditions; kinds distinct |
+| LFST | OK, 7 pages | 05 MG+MD; 23 MG+MD | Geography/conditions and complete circuit interpretation |
+| LFTW | OK, 8 pages | 18 MG+MD | Remaining runway/hands and conditions |
+| LFPN | OK, 12 pages | 07L MD; 25L MG; 25R MG | Interrupted 07R, ambiguous unsuffixed 25 not assigned |
+| LFBD | OK, 8 pages | 05/11/23/29 MG | Positive source facts, not complete hand/condition coverage |
+| LFLJ | OK, 6 pages | NEW 22 MD; two native paths and arrows retained | Operational/complete runway connection and conditions stay unqualified |
+| LFLC | OK, 10 pages | 19 MG; 01 MD; 08 MG | Remaining hand/runway associations and conditions |
+| LFMI | OK, 8 pages | 15 MD; 33 MG | Both-hand reference incomplete; independent dot-symbol family unread |
+| LFMD | OK, 14 pages | NOW 17 MG and 35 MD | 04/22 and other source associations |
+| LFLE | OK, 3 pages | 14 MG+MD; 32 MG+MD; both stroke styles retained | Preferred-hand meaning remains explicitly unqualified |
+| LFMX | OK, 4 pages | Circuit not read | Strip/heading and circuit association |
+
+Additional references remain LFSB 25 MD (main strip still open), LFPB human absence only (no automatic certificate) and LFMN black 22L/22R MG (helicopter/FATO family open). No base, previous product, installation, caller gate or AeroDB wiring was used. Pure helper APIs have fabricated positive/negative, reflection/reversal, overlap/exact-work/output/32-row boundaries, whole-PDF and deterministic/no-product/no-base/IO-guard tests. No noreg or Chromium.
+
+Next VAC order: qualify the LFLE preference meaning from the actual source/reference contract; resolve the independent-dot family on LFMI, interrupted 07R on LFPN, LFMX and the other missing source associations. Only AFTER the well-read VAC perimeter is explicitly established, resume low-cost country reuse: inspect declaration-derived users, compare an uncovered country's actual page structure to a supported family, add declarations/settings and that country's own fabricated positive/negative/position cases; never clone country dispatch or register/wire a reader here. National completion scores remain partial and do not advance from a handful of additional source cells. The scheduled 13:15 resumption is one-off, not a repeating job.
+
+Owner handoff: epoch 19, new pure helpers vac_arrow_path_turns and vac_stroke_hand_evidence, arrowPathCircuitCandidates/strokeHandCandidates and handMethod=published_arrow_path need explicit consumer review/fingerprinting. The separate PDF-child circuit_rows path does not inherit these channels or semantics simply by accepting a new epoch. Existing source stamping and exact cache identities remain mandatory.
+
+
+
 ## 14 December: published stroke patterns and additional positioned turns
 
 Epoch 18 adds a source-pattern family without changing solid-only nativeTrackCandidates. publishedTrackCandidates keeps explicit native path commands and their original PDF dash array/phase. publishedTurnCandidates keeps unique positioned source arrow/runway/QFU facts and their retained source paths; its positive rows augment the source circuit attribute list only after the common page-row ceiling passes. No separate paths are joined, no independent dot chain is reconstructed, and no preference/permission follows from a dashed or solid stroke. A source QFU/name can qualify an indicated hand without inventing a strip when the native strip grammar is unread. A missing parallel-runway suffix remains unresolved: the apparent LFPN 25 indication is NOT assigned to 25L/25R.
