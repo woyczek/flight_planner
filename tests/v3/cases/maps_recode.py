@@ -9454,7 +9454,7 @@ def d387(c):
 
 
 # a click on the link of a chart: what the handler of the panel did with it (the event is let through to the document, which cancels the navigation of the bench)
-_D418_CLICK = r"""(mods) => { const a = document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-open'), out = { prevented: null };
+_D423_CLICK = r"""(mods) => { const a = document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-open'), out = { prevented: null };
   const spy = e => { out.prevented = e.defaultPrevented; e.preventDefault() };
   document.addEventListener('click', spy);
   a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...mods }));
@@ -9462,7 +9462,7 @@ _D418_CLICK = r"""(mods) => { const a = document.querySelector('.mp-follow [data
   out.href = a.getAttribute('href'); return out }"""
 
 
-@case('D418', 'SOG-0903: the link of a chart of « Cartes du vol » (the title) goes through AeroDB.openChart AT THE CLICK — « prepare, then open »: a plain click calls it with the address of '
+@case('D423', 'SOG-0903: the link of a chart of « Cartes du vol » (the title) goes through AeroDB.openChart AT THE CLICK — « prepare, then open »: a plain click calls it with the address of '
       'the chart and the words of the waiting tab (« Préparation de la carte… ») and the link does not run; a click with Ctrl, Shift, Alt or the middle button, a click while openChart answers '
       'null (no launcher, paired device, window refused), keep the link of the publisher; once the launcher keeps the chart, its row says « gardée sur ce poste, pas encore calée » '
       '(and never on a row that offers « Superposer »)', 'D',
@@ -9481,7 +9481,7 @@ def d418(c):
     c.js("() => { const A = window.__mp.S.ctx.aerodb; window.__d418 = []; A.openChart = (url, o) => { window.__d418.push([url, o]); return window.__d418Answer(url) }; "
          "window.__d418Answer = () => Promise.resolve({ ok: true, via: 'launcher' }); return true }")
     # 1. a plain click: openChart called with the address and the words; the link does not run
-    r = c.js(_D418_CLICK, {})
+    r = c.js(_D423_CLICK, {})
     c.eq([r['prevented'], len(c.js("() => window.__d418")), c.js("() => window.__d418[0][0]") == r['href'], c.js("() => window.__d418[0][1]")],
          [True, 1, True, {'wait': wait, 'title': wait}],
          'a plain click: AeroDB.openChart(address of the row, { wait, title }) is called and the link does not run (red before: the link of the publisher, nothing asked of the launcher)', what='plain click')
@@ -9493,17 +9493,17 @@ def d418(c):
         if c.width < 1000:
             c.js("() => { document.querySelector('.mp-follow [data-chart-kept]').scrollIntoView({ block: 'center' }); return true }")
             c.wait(300)
-        c.shot(f'D418_standard_{c.width}_fr_carte_gardee.png')
+        c.shot(f'D423_standard_{c.width}_fr_carte_gardee.png')
     # 3. the other gestures keep the link of the publisher: Ctrl, Shift, Alt, the middle button; and openChart answering null
     c.js("() => { window.__d418.length = 0; return true }")
     for mods in ({'ctrlKey': True}, {'shiftKey': True}, {'altKey': True}, {'metaKey': True}, {'button': 1}):
-        r = c.js(_D418_CLICK, mods)
+        r = c.js(_D423_CLICK, mods)
         c.eq([r['prevented'], len(c.js("() => window.__d418"))], [False, 0], f'{mods}: the link runs, openChart is not called', what=str(mods))
     c.js("() => { window.__mp.S.ctx.aerodb.openChart = (url, o) => { window.__d418.push([url, o]); return null }; return true }")
-    r = c.js(_D418_CLICK, {})
+    r = c.js(_D423_CLICK, {})
     c.eq([r['prevented'], len(c.js("() => window.__d418"))], [False, 1], 'openChart answers null (no launcher, paired, window refused): the link of the publisher runs', what='null')
     c.js("() => { delete window.__mp.S.ctx.aerodb.openChart; return true }")
-    r = c.js(_D418_CLICK, {})
+    r = c.js(_D423_CLICK, {})
     c.eq(r['prevented'], False, 'an AeroDB without openChart: the link runs', what='no function')
     c.check_errors()
 
