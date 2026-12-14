@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- On a workstation with no data repository, the aircraft base built there is now read by the application: “Build” also lays it in `data/AircraftDB/`, and the launcher says it has data as soon as that base is there.
 - Fuel says on its first step that there is no aeronautical base, with the same "Build a base" gesture as Data (case K1736)
 - Data says when there is no aeronautical base at all, with "Build a base" on a workstation with the launcher, then "Base built." with "Plan a flight" after the first build (the head says the build is running until then); a country never built says "Build this country" on its sheet; the sentence and the gesture are one function, `AeroDB.baseAbsent()`, for Data, Fuel and the Map (case K1735)
 - A base built on a workstation whose `data/` folder was empty is now read by the application (Data, Map, Fuel): the launcher counts `data/sia/base/index.json` as data (case K1734); the sample set and the company data can still be installed afterwards

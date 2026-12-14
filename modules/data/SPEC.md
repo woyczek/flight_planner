@@ -327,7 +327,7 @@ done / total, error code), a result with what changed, failed, and a reason; `dr
 Purger never commit. A verb not yet on the launcher: its button grey, « Le lanceur de ce poste ne connaît pas encore
 cette opération » — the module reads `GET regen/verbs` once at the opening (`{ verbs: ['base/build', …] }`, frame d8919b0e6);
 no answer means an older launcher with `base/*` only. The aircraft verbs follow their launcher (d8919b0e6): the view's items
-are three steps (types, apd, simbrief), `aircraft/build` commits nothing (AircraftDB/ is not versioned), the company's sheets
+are three steps (types, apd, simbrief), `aircraft/build` commits nothing (AircraftDB/ is not versioned; with no data repository it also lays the base in data/AircraftDB/, the only place the application reads, case K1739), the company's sheets
 reach the data repository by `aircraft/publish` (dry by default, the trigram required). **The V2 maintenance page link leaves the Maintenance rail when every row of this table has its four
 verbs.**
 

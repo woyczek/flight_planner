@@ -101,8 +101,8 @@ def run(cmd, **kw):
 
 
 def has_data(served=False):
-    """Vrai si les données de la compagnie sont là (data/data_tree.js) ; served : ce que la V3 a à lire, une base construite ici comprise (data/sia/base/index.json)."""
-    return any(os.path.isfile(os.path.join(DATA, *p)) for p in [('data_tree.js',)] + [('sia', 'base', 'index.json')] * served)
+    """Vrai si les données de la compagnie sont là (data/data_tree.js) ; served : ce que la V3 a à lire, les bases construites ici comprises (aéronautique, appareils)."""
+    return any(os.path.isfile(os.path.join(DATA, *p)) for p in [('data_tree.js',)] + [('sia', 'base', 'index.json'), ('AircraftDB', 'aircraft_db.json')] * served)
 
 
 # archive des données : jamais extraits — un .git/ reçu ferait lancer une commande par git (core.fsmonitor, crochets),
@@ -4278,17 +4278,15 @@ def aircraft_json(src, js, name):
         return None
 
 
-def aircraft_publish(author='', apply=False):
-    """Base des types publiée dans le dépôt des données (téléphones et site en mode GitHub ; jamais sur le site public :
-    tools/build_pages.py ne prend que les fichiers suivis du dépôt de la suite) : data/AircraftDB/ ne garde que
-    aircraft_db.js et aircraft_perf.js, copiés depuis AircraftDB/ de la suite (littéraux purs : tools/data_guard.py) ; tout
-    le reste du dossier (caches, scripts, __pycache__…) est retiré. apply faux : liste seulement ce qui serait fait (le
-    bouton la montre et demande l'accord). apply vrai : fait, commit au nom de author, puis passe de synchronisation.
-    Les mêmes bases sont aussi écrites en JSON (aircraft_db.json, aircraft_perf.json : format de la V3, frame/aerodb, qui
-    n'exécute aucun script venu du dépôt), à côté des .js tant que la V2 les lit."""
+def aircraft_publish(author='', apply=False, local=False):
+    """Base des types publiée dans le dépôt des données (mode GitHub ; jamais sur le site public : tools/build_pages.py ne prend que les fichiers suivis de la suite) : data/AircraftDB/ ne
+    garde que les .js copiés depuis AircraftDB/ (littéraux purs : tools/data_guard.py) et leurs JSON (V3, frame/aerodb, qui n'exécute aucun script du dépôt) ; le reste est retiré. apply faux :
+    la liste de ce qui serait fait ; vrai : fait, commit au nom de author, synchronisation. local (« Construire ») : sans data/.git, les quatre fichiers sont seulement posés ; avec, rien."""
     src, dst = os.path.join(ROOT, 'AircraftDB'), os.path.join(DATA, 'AircraftDB')
     res = {'ok': False, 'remove': [], 'copy': [], 'message': ''}
-    if not data_sync.is_repo(DATA):
+    if local and os.path.lexists(os.path.join(DATA, '.git')):
+        return {**res, 'ok': True}
+    if not local and not data_sync.is_repo(DATA):
         res['message'] = 'data/ n’est pas un dépôt git : rien à publier.'
         return res
     if data_sync.merge_pending(DATA):  # avant toute écriture dans data/ (comme l'import VFR)
@@ -4305,7 +4303,7 @@ def aircraft_publish(author='', apply=False):
         if not ok:
             res['message'] = f'AircraftDB/{n} refusé ({why}) : rien publié.'
             return res
-    if os.path.isdir(dst):
+    if os.path.isdir(dst) and not local:
         for d, dirs, files in os.walk(dst):
             for f in files:
                 rel = os.path.relpath(os.path.join(d, f), dst).replace(os.sep, '/')
@@ -4327,7 +4325,7 @@ def aircraft_publish(author='', apply=False):
     res['ok'] = True
     if not apply:
         return res
-    if not re.fullmatch(r'[A-Z0-9]{2,5}', author or ''):
+    if not local and not re.fullmatch(r'[A-Z0-9]{2,5}', author or ''):
         return {**res, 'ok': False, 'message': 'Trigramme de l’auteur manquant ou invalide.'}
     for r in res['remove']:
         os.remove(os.path.join(DATA, *r['path'].split('/')))
@@ -4342,6 +4340,8 @@ def aircraft_publish(author='', apply=False):
                 f.write(texts[n])
         else:
             shutil.copyfile(os.path.join(src, n), os.path.join(DATA, *c['path'].split('/')))
+    if local:
+        return res
     env = dict(data_sync.git_env(), GIT_AUTHOR_NAME=author, GIT_AUTHOR_EMAIL=f'{author.lower()}@defa.local')
     who = ['-c', f'user.name={author}', '-c', f'user.email={author.lower()}@defa.local']
     data_sync.git(DATA, 'add', '-A', '--', 'AircraftDB', check=True)

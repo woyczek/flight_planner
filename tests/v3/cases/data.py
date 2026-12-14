@@ -19437,3 +19437,52 @@ def k1736(c):
     m, f = src('module.js'), src('no_base.js')
     c.ok('<div data-nobase></div>' in m and m.count("import('./no_base.js').then(m => m.card(S.ctx, S.body, tt, esc))") == 1 and "'no_base.js'" in src('meta.js') and f.count('baseAbsent?.()') == 1
          and 'esc(tt(a.text))' in f and 'href="${esc(a.action.href)}">${esc(tt(a.action.label))}' in f, '', 'one call, the words of the function, no text of its own; offline too', what='fuel')
+
+
+@case('K1739', "On a workstation with no data repository, the aircraft base « Construire » writes is also laid in data/AircraftDB/, the only place the application reads, and the launcher says it has data", 'K',
+      tags=('data',), static=True,
+      rule='beta testers, 15 December 2026: a fresh installation built its aircraft base in AircraftDB/ at the root, no screen ever read it, and « Publier » refuses without a repository')
+def k1739(c):
+    import json
+    import os
+    import subprocess
+    import sys
+    import tempfile
+    from pathlib import Path
+    probe = '''
+import importlib.util, json, os, sys
+root, td = sys.argv[1], sys.argv[2]
+sys.path.insert(0, os.path.join(root, 'tools'))
+import launch
+spec = importlib.util.spec_from_file_location('aircraft_verbs', os.path.join(root, 'tools', 'regen', 'aircraft.py'))
+air = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(air)
+launch.ROOT, launch.DATA = os.path.join(td, 'suite'), os.path.join(td, 'data')
+os.makedirs(os.path.join(launch.ROOT, 'AircraftDB'))
+for name, glob in (('aircraft_db.js', 'AIRCRAFT_DB'), ('aircraft_perf.js', 'AIRCRAFT_PERF')):
+    with open(os.path.join(launch.ROOT, 'AircraftDB', name), 'w', encoding='utf-8') as f:
+        f.write('window.%s = {"A320": {}};\\n' % glob)
+air._steps = lambda *a, **k: {'ok': True, 'codes': ['A320'], 'steps': ['types'], 'failed': [], 'commit': None}
+class Job:
+    author = ''
+    def log(self, line): pass
+dst = os.path.join(launch.DATA, 'AircraftDB')
+def run():
+    r = air.build(Job(), {'codes': ['A320']}, {'data': launch.DATA, 'aircraft_publish': launch.aircraft_publish})
+    return [r['ok'], sorted(os.listdir(dst)) if os.path.isdir(dst) else [], launch.has_data(served=True), launch.has_data()]
+os.makedirs(os.path.join(launch.DATA, '.git'))
+out = {'repo': run()}
+os.rmdir(os.path.join(launch.DATA, '.git'))
+os.makedirs(dst)
+with open(os.path.join(dst, 'mine.txt'), 'w') as f:
+    f.write('kept')
+out['bare'] = run()
+print(json.dumps(out))
+'''
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        p = subprocess.run([sys.executable, '-c', probe, str(c.root), td], capture_output=True, text=True, encoding='utf-8', timeout=120, env={**os.environ, 'PYTHONUTF8': '1'})
+    c.eq(p.returncode, 0, p.stderr[-600:], what='probe')
+    out = json.loads(p.stdout.strip().splitlines()[-1])
+    four = ['aircraft_db.js', 'aircraft_db.json', 'aircraft_perf.js', 'aircraft_perf.json']
+    c.eq(out['repo'], [True, [], False, False], 'with a data repository « Construire » writes nothing there: « Publier » does', what='repository')
+    c.eq(out['bare'], [True, four + ['mine.txt'], True, False], 'without one the four files are laid, nothing is removed, the company data stays installable', what='bare')

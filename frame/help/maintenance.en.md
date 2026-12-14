@@ -38,7 +38,7 @@ What the airline publishes for the app — the aeronautical base, the procedures
 
 <a id="data-group-proc"></a>**Procedures.** The procedures of France (SIA eAIP) and of the United States (FAA CIFP), with the number of aerodromes published. Each State line also says the aerodromes whose procedures are already here (“France — 3,069 aerodromes, cycle 2611”; “n aerodromes read” for the other States).
 
-<a id="data-group-aircraft"></a>**Aircraft.** The aircraft types and their performance: the edition date, the number of types and of files. After 28 days the badge turns orange.
+<a id="data-group-aircraft"></a>**Aircraft.** The aircraft types and their performance: the edition date, the number of types and of files. After 28 days the badge turns orange. On a workstation without a data repository, “Build” also lays the base in `data/AircraftDB/`, where the application reads it; with no fleet, type the ICAO types you want.
 
 <a id="data-group-weather"></a>**Weather.** The world weather is published with the website: this line has neither a cycle nor a badge. The NAT tracks are a daily datum: they are read at the Route step of a transatlantic flight, and here the “When it changes” line only says their validity, taking nothing again.
 

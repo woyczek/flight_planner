@@ -6,7 +6,7 @@ Quatre verbes, au contrat de base/* (frame/INTEGRATION.md § 15, modules/data/SP
     script écrit dans des copies jetées) ;
   · `aircraft/build` { codes } : AircraftDB/aircraft_db.js et aircraft_perf.js reconstruits depuis ces caches, sans réseau (la passe APD relit son cache
     HTTP ; un code jamais téléchargé y reste sans performances) ; ces fichiers du poste ne sont pas versionnés : c'est `aircraft/publish` qui les met
-    dans le dépôt des données ;
+    dans le dépôt des données ; sans dépôt (pas de data/.git), ils sont posés dans data/AircraftDB/, seul endroit où l'application les lit ;
   · `aircraft/purge` { dry } : les caches seulement, le plan d'abord (dry), jamais un fichier suivi par git ni la base ;
   · `aircraft/publish` { dry } : la base du poste publiée dans AircraftDB/ du dépôt des données (aircraft_publish du lanceur) : dry, le plan
     { remove, copy } ; sinon l'écriture, un commit au nom de l'auteur, puis une passe de synchronisation.
@@ -156,7 +156,14 @@ def fetch(job, args, ctx):
 
 def build(job, args, ctx):
     """Verbe aircraft/build (voir l'en-tête du module)."""
-    return _steps(job, args, ctx, offline=True)
+    res = _steps(job, args, ctx, offline=True)
+    fn = ctx.get('aircraft_publish')
+    if callable(fn) and res.get('steps') and res.get('reason') != 'cancelled':
+        r = fn(job.author, True, local=True) or {}  # le lanceur décide : sans dépôt il pose la base là où l'application la lit, avec un dépôt rien
+        if not r.get('ok'):
+            job.log(str(r.get('message') or '')[:300])
+            res.update(ok=False, reason='partial', failed=res['failed'] + [{'item': 'publish', 'error': 'not-laid'}])
+    return res
 
 
 def _tracked(ctx, rels):

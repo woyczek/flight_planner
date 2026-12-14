@@ -41,7 +41,7 @@ Was die Fluggesellschaft für die App veröffentlicht — die Luftfahrtdatenbank
 
 <a id="data-group-proc"></a>**Verfahren.** Die Verfahren Frankreichs (eAIP des SIA) und der Vereinigten Staaten (CIFP der FAA), mit der Zahl der veröffentlichten Flugplätze. Jede Staatszeile nennt auch die Flugplätze, deren Verfahren schon da sind („Frankreich — 3.069 Flugplätze, Zyklus 2611“; „n Flugplätze gelesen“ für die anderen Staaten).
 
-<a id="data-group-aircraft"></a>**Luftfahrzeuge.** Die Luftfahrzeugmuster und ihre Leistungen: das Datum der Ausgabe, die Zahl der Muster und der Dateien. Nach 28 Tagen wird die Marke orange.
+<a id="data-group-aircraft"></a>**Luftfahrzeuge.** Die Luftfahrzeugmuster und ihre Leistungen: das Datum der Ausgabe, die Zahl der Muster und der Dateien. Nach 28 Tagen wird die Marke orange. Auf einem Rechner ohne Datenrepository legt „Aufbauen“ die Basis auch in `data/AircraftDB/` ab, wo die Anwendung sie liest; ohne Flotte die gewünschten ICAO-Muster eingeben.
 
 <a id="data-group-weather"></a>**Wetter.** Das Weltwetter wird mit der Website veröffentlicht: Diese Zeile hat weder Zyklus noch Marke. Die NAT-Routen sind ein Tagesdatum: Sie werden beim Schritt Route eines Transatlantikflugs gelesen, und die Zeile „Wenn es sich ändert“ nennt hier nur ihre Gültigkeit, ohne etwas neu zu holen.
 

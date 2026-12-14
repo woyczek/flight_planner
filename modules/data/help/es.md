@@ -18,7 +18,7 @@ Lo que la aerolínea publica para la aplicación —la base aeronáutica, los pr
 
 <a id="data-group-proc"></a>**Procedimientos.** Los procedimientos de Francia (eAIP del SIA) y de Estados Unidos (CIFP de la FAA), con el número de aeródromos publicados. Cada línea de Estado dice también los aeródromos cuyos procedimientos ya están aquí (« Francia — 3.069 aeródromos, ciclo 2611 »; « n aeródromos leídos » para los demás Estados).
 
-<a id="data-group-aircraft"></a>**Aeronaves.** Los tipos de aeronave y sus prestaciones: la fecha de la edición, el número de tipos y de archivos. Pasados 28 días, la etiqueta se vuelve naranja.
+<a id="data-group-aircraft"></a>**Aeronaves.** Los tipos de aeronave y sus prestaciones: la fecha de la edición, el número de tipos y de archivos. Pasados 28 días, la etiqueta se vuelve naranja. En un equipo sin depósito de datos, «Construir» coloca también la base en `data/AircraftDB/`, donde la aplicación la lee; sin flota, escriba los tipos OACI deseados.
 
 <a id="data-group-weather"></a>**Meteorología.** La meteorología mundial se publica con el sitio: esta línea no tiene ciclo ni etiqueta. Las rutas NAT son un dato del día: se leen en el paso Ruta de un vuelo transatlántico, y aquí la línea «Cuando cambia» solo dice su validez, sin volver a tomar nada.
 
