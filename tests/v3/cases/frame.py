@@ -19140,3 +19140,23 @@ def a599(c):
     c.eq(len(note()), 0, 'no note on a phone')
     c.eq(bool((c.doc('device/help.json') or {}).get('densityNoted')), False, 'nothing is written on a phone: the note comes at the computer')
     c.check_errors()
+
+
+@case('A601', 'The icon « table » of the suite (SOG-0928, frame/lib/icons.js): a frame with a header row in one piece, two rows and three columns under it; in the outline set only, on the 24 × 24 grid with the 2 px stroke and currentColor; it is not « list » (the icon of « Vols » in the bottom bar), and the other icons are untouched',
+      'A', tags=('icons',), designs=('standard',), screens=False, night=False,
+      rule='SOG-0928 (the ergonomist): the « Navigation plan » toggle of the Map sheet (Features) needs a table icon; `list` is excluded (it is the icon of « Vols » in the bottom bar at 390): a new `table`, in the same stroke as the others')
+def a601(c):
+    c.open('fuel', wait=False)
+    c.until("!!window.SogFrame", timeout=20000, what='the frame')
+    r = c.js("""async () => { const IC = await import('/frame/lib/icons.js');
+      const s = IC.svg('table', { size: 32 }), d = new DOMParser().parseFromString(s, 'text/html'), el = d.querySelector('svg');
+      return { ok: !!el && el.namespaceURI === 'http://www.w3.org/2000/svg' && d.body.children.length === 1, a: [el?.getAttribute('viewBox'), el?.getAttribute('width'), el?.getAttribute('stroke'), el?.getAttribute('data-i'), el?.hasAttribute('data-filled'), el?.getAttribute('fill'), el?.getAttribute('stroke-width'), el?.getAttribute('aria-hidden')],
+        rects: d.querySelectorAll('rect').length, lines: (d.querySelector('path')?.getAttribute('d') || '').match(/[Mm]/g)?.length || 0, script: /on[a-z]+=|<script/i.test(s),
+        has: IC.has('table'), hasFilled: IC.hasFilled('table'), listed: IC.names().includes('table'), titled: IC.svg('table', { title: 'Plan' }).includes('role="img" aria-label="Plan"'), filledAsked: IC.svg('table', { filled: true }),
+        notList: IC.svg('table') !== IC.svg('list'), others: [IC.has('list'), IC.has('map'), IC.hasFilled('list')] } }""")
+    c.ok(r['ok'] and not r['script'], r, 'one SVG element, in the SVG namespace, no script')
+    c.eq(r['a'], ['0 0 24 24', '32', 'currentColor', 'table', False, 'none', '2', 'true'], 'a 24 × 24 grid, currentColor, stroke 2, no fill, decorative', what='attributes')
+    c.eq([r['rects'], r['lines']], [1, 4], 'one frame and four lines (two rows, two column dividers) in one path', what='drawing')
+    c.eq([r['has'], r['listed'], r['hasFilled'], r['titled'], r['filledAsked']], [True, True, False, True, ''], 'the icon is listed, has no filled variant (the call for one gives an empty string), and takes a title', what='api')
+    c.eq([r['notList'], r['others']], [True, [True, True, True]], 'it is not « list »; list and map are untouched', what='others')
+    c.check_errors()
