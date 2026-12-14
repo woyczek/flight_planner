@@ -32235,10 +32235,10 @@ const W = load(['frame/aerodb/aerodb.js']), A = W.AeroDB;
          'the cell of the point (floor of the latitude and the longitude): 1.25, 1.4, -1.0 west, 11.5 in the southern hemisphere; a cell at 0 is 0 and not unknown; a point whose cell is not in the grid, a point out of every zone and a zone with no grid part give null', what='magVar')
 
 
-@case('K1694', 'Native PDF readers, SOG-0754 (Q-0180): a pypdfium2 missing, under its security minimum or above its maximum is SAID, with its own sentence and the script to run, by every child that opens a PDF with it; never « PDF illisible, ou mémoire »',
+@case('K1710', 'Native PDF readers, SOG-0754 (Q-0180): a pypdfium2 missing, under its security minimum or above its maximum is SAID, with its own sentence and the script to run, by every child that opens a PDF with it; never « PDF illisible, ou mémoire »',
       'K', static=True,
       rule='Q-0180 / SOG-0754 (Sécurisation, 14 Dec 2026: pypdfium2 is held to >=5.15.2; the relay: a workstation under the bound must NEVER fall into the silence of the VAC overlay): the native children (charboxes, VFR glyphs, VFR vectors, the chart preview) call pdf_guard.check_library BEFORE importing pypdfium2, and leave by the dedicated code of LIB_EXITS (24 absent, 25 too old, 26 too recent); _run_child words it with ONE fixed sentence (library_sentence: the name of the closed list, one of three words, the script to run), read from nothing the child wrote; the same code from a child that does not open a PDF with pypdfium2 is NOT told that way; the tools run by proc_pdf.limited (ground_pdf, ground_positions) say the same sentence in their SystemExit; the false « PDF illisible, ou mémoire » does not come out for these three states.')
-def k1694(c):
+def k1710(c):
     import importlib.metadata as M
     import re
     import sys
@@ -32267,7 +32267,7 @@ def k1694(c):
     c.eq([run(None, True), run('5.14.0', True), run('6.0.0', True)], [G.library_sentence('pypdfium2', s) for s in ('missing', 'old', 'new')], 'plain (the tools run by proc_pdf.limited, whose SystemExit is relayed as it is): the sentence itself', what='check_library plain')
     c.ok(all(f'pypdfium2 {word[s]}.' in G.library_sentence('pypdfium2', s) and G.SCRIPT in G.library_sentence('pypdfium2', s) and 'illisible' not in G.library_sentence('pypdfium2', s) for s in word), str({s: G.library_sentence('pypdfium2', s) for s in word}), 'one fixed sentence per state: the name, the word of the judgement, the script to run; never « illisible »', what='sentence')
     # (2) _run_child: a stub child named as a native child leaves by the code → the fixed sentence (reason missing | version); the same code from another child is the generic failure
-    work = Path(tempfile.mkdtemp(prefix='k1694-'))
+    work = Path(tempfile.mkdtemp(prefix='k1710-'))
     try:
         for name in sorted(G.NATIVE_CHILDREN) + ['pdf_child.py']:
             for code, state in G.LIB_EXITS.items():
