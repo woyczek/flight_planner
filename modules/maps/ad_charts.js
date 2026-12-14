@@ -2,7 +2,7 @@
 // Les mots de l'utilisateur : « sur une fiche de terrain, les mêmes boutons que sur les fiches de dégagement, adep, adest. * cartes détaillées (parking,
 // adc, approches, vfr...) * cartes en surimpression. » Pour TOUT terrain épinglé, après les procédures choisies du vol et avant la couverture et le contenu
 // VFR : le bloc des cartes de « Cartes du vol » (flight_charts.js foldData / termBody : la VAC, l'ADC, les mouvements au sol, le stationnement en lignes
-// directes, puis les sous-plis « Approches · n », « Départs · n », « Arrivées · n » ; par piste au-delà de sept ; « rien à superposer », « non calées »,
+// directes, puis les sous-plis « Approches · n », « Départs · n », « Arrivées · n » ; par piste au-delà de sept ; la cause de ce qui ne se superpose pas (une ligne par genre),
 // « pas encore lues »), sous le titre « Cartes », et la ligne de tête de l'atlas VAC absent (SOG-0851). Ce fichier garde l'état de la fiche et ses gestes.
 // Sur un téléphone, la feuille de la fiche monte (position agrandie) quand la section paraît, une fois par terrain épinglé (l'ergonome, 09/12).
 

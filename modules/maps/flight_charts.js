@@ -46,7 +46,7 @@ import {
   servesRwy
 } from '../../frame/lib/procedures.js'; // SOG-0850 : les fiches listées, la règle partagée
 import {
-  overlayOf,
+  overlaysOf,
   canLay
 } from './chart_overlay.js'; // SOG-0843 lot 4 : « Superposer » (la clé cherchée dans l'index lu sur ce poste)
 import {
@@ -61,6 +61,21 @@ export const ORDER = {
   altn: ['VAC', 'ADC', 'APDC'],
   ad: ['VAC', 'ADC', 'GMC', 'APDC'] // SOG-0850 : la fiche d'un terrain
 };
+/** Les lignes d'une carte selon ses feuilles calées (SOG-0843, 14 déc., l'ergonome) : aucune ou une feuille, la ligne seule (avec son geste s'il y a une feuille) ; n feuilles, UNE LIGNE PAR FEUILLE, chacune
+ *  avec son geste « Superposer » / « Retirer » à côté de son lien. Une feuille se nomme par son TITRE lu dans l'index, sinon par les mots de la carte et « feuille n » ; jamais un numéro de page. */
+function sheetRows(row, lays) {
+  if (lays.length < 2) return [{
+    ...row,
+    lay: lays[0] || null
+  }];
+  return lays.map((l, i) => ({
+    ...row,
+    lay: l,
+    title: l.name || `${row.title} · ${tt(TX.flSheet, {
+      n: i + 1
+    })}`
+  }));
+}
 /** Au-delà de ce nombre de cartes, une liste est rangée par piste (la maquette ebdc7a472 : sept éléments au plus par groupe). */
 const MAX_PLAIN = 7;
 const up = v => String(v || '').trim().toUpperCase();
@@ -82,7 +97,13 @@ export function detailOf(v) {
   } : null;
 }
 /** L'état des cartes du poste (AeroDB.chartsLocal), demandé une fois par lecture du bloc ; null pour un AeroDB sans lui ou un échec. */
-export const localOf = A => typeof A?.chartsLocal === 'function' ? quiet(() => A.chartsLocal()) : Promise.resolve(null);
+export const localOf = A => Promise.all([typeof A?.chartsLocal === 'function' ? quiet(() => A.chartsLocal()) : null,
+  typeof A?.pdfReady === 'function' ? quiet(() => A.pdfReady()) : null
+]).then(([l, pdf]) => typeof A?.chartsLocal === 'function' || pdf ? {
+  ...(l || {}),
+  pdf: pdf?.state === 'ok' ? pdf.ready :
+    null // la lecture des PDF du lanceur : true / false seulement quand pdf/status l'a dit, sinon null
+} : null);
 /** L'atlas VAC est-il absent de ce poste (SOG-0851) ? Seulement quand l'état des cartes le dit : { state: 'ok', vac: 0 } ; jamais deviné. */
 export const vacZero = l => l?.state === 'ok' && l.vac === 0;
 /** Une carte demandée à AeroDB, avec son cycle : { url, cycle, outdated } ; null pour un refus, une erreur ou une adresse qui n'est pas https. */
@@ -201,7 +222,7 @@ async function procRows(A, icao, kind, recs, pages, seen) {
     seen.add(url);
     const first = list[0],
       names = [...new Set(list.map(r => String(r?.name || '').trim()).filter(Boolean))];
-    rows.push({
+    rows.push(...sheetRows({
       kind,
       icao,
       url,
@@ -211,9 +232,8 @@ async function procRows(A, icao, kind, recs, pages, seen) {
         name: names.join(', ')
       } : first),
       cycle: d.cycle,
-      outdated: d.outdated,
-      lay: canLay() ? list.map(r => overlayOf(pages, kind, r)).find(Boolean) || null : null
-    });
+      outdated: d.outdated
+    }, canLay() ? list.map(r => overlaysOf(pages, kind, r)).find(l => l.length) || [] : []));
   }
   return rows;
 }
@@ -307,7 +327,7 @@ export async function foldData(A, side, icao, p, local) {
     if (!url || seen.has(url)) continue;
     seen.add(url);
     const rec = ['SID', 'STAR', 'APP'].includes(kind) ? p.recs[kind] : null;
-    rows.push({
+    rows.push(...sheetRows({
       kind,
       icao,
       url,
@@ -315,9 +335,8 @@ export async function foldData(A, side, icao, p, local) {
       // sert que pour ce qui distingue une procédure
       title: (TX.flChartKind[kind] ? '' : indexTitle(pages, kind, rec)) || wordsOf(kind, rec, kind === 'APP' ? p.appChart : null),
       cycle: got.cycle,
-      outdated: got.outdated,
-      lay: canLay() ? overlayOf(pages, kind, rec) : null
-    });
+      outdated: got.outdated
+    }, canLay() ? overlaysOf(pages, kind, rec) : []));
   }
   // SOG-0850 : les autres procédures du terrain, sans les fiches douteuses (règle partagée) ; les approches listées une fois (sans les transitions), puis
   // celles que l'AIP ne donne qu'en carte ; à l'arrivée, celles de la piste choisie d'abord
@@ -343,6 +362,16 @@ export async function foldData(A, side, icao, p, local) {
     subs,
     unread,
     known: pages?.state === 'ok' && canLay() && !unread,
+    // SOG-0843 (14 déc.) : de quoi dire la CAUSE quand rien ne se superpose — les feuilles VAC et IAC lues sur ce poste, l'atlas absent, la lecture des PDF du lanceur (true / false / null : pas dit)
+    read: pages?.state === 'ok' ? {
+      VAC: pages.pages.filter(x => x?.state === 'current' && Array.isArray(x.genres) && x.genres.includes('VAC')).length,
+      IAC: pages.pages.filter(x => x?.state === 'current' && Array.isArray(x.genres) && x.genres.includes('IAC')).length
+    } : {
+      VAC: 0,
+      IAC: 0
+    },
+    vac0: vacZero(local),
+    pdf: typeof local?.pdf === 'boolean' ? local.pdf : null,
     // SOG-0850 (l'ergonome, 09/12) : pourquoi rien ne se dit de la superposition — pas de lanceur ici, le lanceur d'un autre poste (`paired`),
     // sinon l'index des pages pas lu sur ce poste (absent, occupé, indisponible, refusé)
     noLay: !canLay() || pages?.state === 'no-launcher' ? 'nolauncher' : pages?.state === 'paired' ? 'paired' : pages?.state !== 'ok' ?
@@ -459,11 +488,9 @@ export function listHtml(rows, said = false) {
 }
 
 /** Le contenu d'un terrain, le même sur la fiche et dans un pli du panneau (SOG-0850) : décalé à droite avec un filet vertical ; « Cartes pas encore lues. » en
- *  tête ; les lignes directes ; les sous-plis (un intertitre léger, sans cadre, décalés une fois de plus), « Cartes non calées » au bas d'un sous-pli sans page
- *  calée quand le terrain en a une ailleurs ; « rien à superposer » au bas quand rien n'est calé. scope : « fl » (le panneau) ou « ad » (la fiche). */
+ *  tête ; les lignes directes ; la CAUSE de ce qui ne se superpose pas, une ligne par genre (VAC, approches : SOG-0843) ; les sous-plis (un intertitre léger, sans cadre, décalés une fois de plus). scope : « fl » (le panneau) ou « ad » (la fiche). */
 export function termBody(scope, d) {
   const all = termRows(d),
-    anyLay = all.some(r => r.lay),
     open = S.chSubOpen || new Set(),
     // SOG-0850 (l'ergonome, 09/12) : « périmé » se dit UNE fois, au niveau le plus haut entièrement périmé d'un même cycle — toutes les cartes du
     // terrain : une ligne en tête ; sinon tout un sous-pli : son intertitre ; sinon la ligne seule
@@ -472,7 +499,8 @@ export function termBody(scope, d) {
     unread = d.unread ? `<p class="f-muted mp-fl-say" data-charts-unread>${esc(tt(TX.adChUnread))}</p>` : '',
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
-        none = d.known && anyLay && !s.rows.some(r => r.lay) ? `<p class="f-muted mp-fl-say" data-fold-nolay>${esc(tt(TX.adChFoldNoLay))}</p>` : '',
+        // une seule ligne de cause par genre : les approches, quand aucune n'est superposable (SOG-0843, 14 déc., l'ergonome)
+        none = d.known && s.key === 'app' && !s.rows.some(r => r.lay) ? `<p class="f-muted mp-fl-say" data-cause="app">${esc(tt(TX.flCauseApp))}</p>` : '',
         subOld = allOld === null ? oldCycle(s.rows) : null,
         // « · périmées », puis le cycle s'il tient sur la ligne de l'intertitre (sinon rien : la ligne suivante de l'intertitre est cachée)
         oldHead = subOld === null ? '' : ` <span class="mp-fl-subold" data-sub-old>· ${esc(tt(TX.flOldSub))}</span>${subOld ? `<span class="mp-fl-cyc"> · ${esc(tt(TX.flOldCyc, { c: dayText(subOld) }))}</span>` : ''}`;
@@ -496,9 +524,12 @@ export function termBody(scope, d) {
       paired: TX.adChPaired,
       unread: TX.adChUnread
     } [d.noLay] : null,
-    nolay = d.known && all.length && !anyLay ? `<p class="f-muted mp-fl-say" data-nolay>${esc(tt(TX.adChNoLay))}</p>` : why ?
-    `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '';
-  return `<div class="mp-fl-in">${head}${unread}${d.rows.length ? `<ul class="mp-fl-charts">${d.rows.map(r => rowHtml(r, allOld !== null)).join('')}</ul>` : ''}${subs}${nolay}</div>`;
+    // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » ne se dit plus nulle part ; la VAC dont aucune feuille n'est superposable dit sa CAUSE, une ligne, la première qui tient : l'atlas absent du
+    // poste (la ligne de tête), la lecture des PDF absente du lanceur (seulement quand pdf/status le dit), le calage automatique qui a échoué
+    vac = d.known && !d.vac0 && d.rows.some(r => r.kind === 'VAC') && !d.rows.some(r => r.kind === 'VAC' && r.lay) && d.read.VAC > 0 ? d
+    .pdf === false ? TX.flCausePdf : TX.flCauseVac : null,
+    nolay = vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${esc(tt(vac))}</p>` : why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '';
+  return `<div class="mp-fl-in">${head}${unread}${d.rows.length ? `<ul class="mp-fl-charts">${d.rows.map(r => rowHtml(r, allOld !== null)).join('')}</ul>` : ''}${nolay}${subs}</div>`;
 }
 
 /** Le bloc « Cartes du vol » (la maquette, la refonte de SOG-0850) ; '' tant que la base n'a pas répondu, et quand aucun pli n'a de ligne et que rien n'est à dire

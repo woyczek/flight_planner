@@ -9486,8 +9486,8 @@ _D388_CARD = r"""() => { const S = window.__mp.S, b = S.dbodyEl, sec = b.querySe
     sec: sec ? { h: T(sec.querySelector('h3')), vac0: T(sec.querySelector('[data-charts-vac-absent]')), unread: T(sec.querySelector('[data-charts-unread]')),
       oldall: T(sec.querySelector('[data-charts-old]')), marks: sec.querySelectorAll('[data-chart-old]').length,
       direct: [...sec.querySelectorAll(':scope > .mp-fl-in > ul > li')].map(row),
-      folds: [...sec.querySelectorAll(':scope > .mp-fl-in > details')].map(d => [d.dataset.sub, T(d.querySelector('summary')), d.open, [...d.querySelectorAll('li')].map(row), T(d.querySelector('[data-fold-nolay]'))]),
-      nolay: [...sec.querySelectorAll('[data-nolay]')].map(T) } : null } }"""
+      folds: [...sec.querySelectorAll(':scope > .mp-fl-in > details')].map(d => [d.dataset.sub, T(d.querySelector('summary')), d.open, [...d.querySelectorAll('li')].map(row), T(d.querySelector('[data-cause]'))]),
+      nolay: [...sec.querySelectorAll('[data-nolay], :scope > .mp-fl-in > [data-cause]')].map(T) } : null } }"""
 _D388_PIN = "async () => { (await import('/modules/maps/vfr.js')).pinAd({ icao: 'LFXA', name: 'GRAND TERRAIN INVENTÉ', lat: 46.40, lon: -0.70 }); return true }"
 
 
@@ -9505,7 +9505,7 @@ def _d388_rows(kind, names):
     return [[kind, n] for n in names]
 
 
-@case('D388', 'SOG-0850 lot 1: the section « Cartes » of the aerodrome card — the direct rows VAC, ADC, APDC, the closed folds « Approches · 7 », « Départs · 4 », « Arrivées · 4 » (two STARs on one chart: one row), « Superposer » for a calibrated page; more than seven approaches by runway; the lines « rien à superposer », « non calées », « pas encore lues », the VAC head line; the title « LFXA · Grand Terrain Inventé », « Points de report VFR » as a subheading; on a phone the sheet pulled up', 'D',
+@case('D388', 'SOG-0850 lot 1: the section « Cartes » of the aerodrome card — the direct rows VAC, ADC, APDC, the closed folds « Approches · 7 », « Départs · 4 », « Arrivées · 4 » (two STARs on one chart: one row), « Superposer » for a calibrated page; more than seven approaches by runway; the lines « non calées », « pas encore lues », the VAC head line; the title « LFXA · Grand Terrain Inventé », « Points de report VFR » as a subheading; on a phone the sheet pulled up', 'D',
       tags=('maps',), designs=('standard',), night=False,
       rule="SOG-0850 (the user: « sur une fiche de terrain, les mêmes boutons que sur les fiches de dégagement, adep, adest. * cartes détaillées (parking, adc, approches, vfr...) * cartes "
            "en surimpression. »; the mock-up version 2, ebdc7a472, the visual contract accepted by the ergonomist on 9 Dec; the title: the ergonomist, 9 Dec)")
@@ -9528,9 +9528,9 @@ def d388(c):
          'the direct rows in the order VAC, ADC, GMC, APDC, only those that exist (no GMC); a chart whose genre is known keeps the words of the suite (SOG-0850, the ergonomist, '
          '9 Dec: never the index title « LFXA — CARTE D’AÉRODROME INVENTÉE » in capitals); « Superposer » for a calibrated page; an old cycle shown and marked « périmé »', what='direct')
     folds = [[k, h, o, len(r), x] for k, h, o, r, x in m['sec']['folds']]
-    c.eq(folds, [['app', 'Approches · 7', False, 7, None], ['sid', 'Départs · 4', False, 4, 'Cartes non calées : pas de surimpression.'],
-                 ['star', 'Arrivées · 4', False, 4, 'Cartes non calées : pas de surimpression.']],
-         'three closed folds with their count; FOXTROT and GOLF on one chart: one row; a fold none of whose pages is calibrated says so at its bottom (the aerodrome has calibrated charts)', what='folds')
+    c.eq(folds, [['app', 'Approches · 7', False, 7, None], ['sid', 'Départs · 4', False, 4, None],
+                 ['star', 'Arrivées · 4', False, 4, None]],
+         'three closed folds with their count; FOXTROT and GOLF on one chart: one row; no line under the SIDs and the STARs (SOG-0843, the ergonomist, 14 Dec: « Cartes non calées : pas de surimpression. » is gone, a cause is said for the VAC and the approaches only)', what='folds')
     app, sid, star = (m['sec']['folds'][i][3] for i in range(3))
     c.eq(app[0], ['APP', 'ILS RWY 27 — carte inventée', U + 'LFXA.APP.ILSRWY27.27.pdf', 'Superposer'], 'the approach linked to its page: its index title and « Superposer »', what='ILS 27')
     c.eq([r[1] for r in app[1:]], ['Approche RNP RWY 27', 'Approche LOC RWY 27', 'Approche ILS RWY 09', 'Approche RNP RWY 09', 'Approche VOR RWY 09', 'Approche NDB RWY 09'],
@@ -9562,8 +9562,8 @@ def d388(c):
     # 4. nothing calibrated on the aerodrome: the line once, at the bottom of the section; no line in the folds
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False})
     c.eq([m['sec']['nolay'], [f[4] for f in m['sec']['folds']], any(r[3] for r in m['sec']['direct'])],
-         [['Aucune carte de ce terrain n’est calée : rien à superposer.'], [None, None, None], False],
-         'no calibrated chart: one line for the aerodrome (not repeated in each fold), no « Superposer »', what='nothing calibrated')
+         [['VAC non superposable : son calage automatique a échoué.'], ['Cartes d’approche : pas encore superposables.', None, None], False],
+         'no calibrated chart (SOG-0843, the ergonomist, 14 Dec: « rien à superposer » is said nowhere): ONE cause per kind, the first that holds — the VAC read and not calibrated, then the approaches; nothing under the SIDs and the STARs; no « Superposer »', what='nothing calibrated')
     # 5. charts on the disk not read yet: « pas encore lues », and nothing said of the calibration; the atlas absent: the VAC head line
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 0, 'unread': True})
     c.eq([m['sec']['unread'], m['sec']['vac0'], m['sec']['nolay'], [f[4] for f in m['sec']['folds']]],
@@ -9574,7 +9574,7 @@ def d388(c):
 
 
 @case('D393', 'SOG-0850: the aerodrome card never keeps silent on the overlay — the index of the pages not read on this device: « Cartes pas encore '
-      'lues. »; no launcher on this device: « Pas de lanceur sur cet appareil : rien à superposer. »; the launcher of another one (paired): « Les '
+      'lues. »; no launcher on this device: « Pas de lanceur sur cet appareil. »; the launcher of another one (paired): « Les '
       'cartes se superposent seulement sur le poste du lanceur. »', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False,
       rule='SOG-0850 (the user, 9 Dec: « pas de bouton « superposition » pour les différentes cartes. voulu ? »; the ergonomist: wanted, but the silence '
@@ -9593,8 +9593,8 @@ def d393(c):
          'the index not read: « Cartes pas encore lues. » once, at the bottom of the section; no « Superposer » (red before: nothing said)', what='index not read')
     # 2. no launcher on this device
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False, 'pages': 'no-launcher'})
-    c.eq(m['sec']['nolay'], ['Pas de lanceur sur cet appareil : rien à superposer.'],
-         'no launcher: « Pas de lanceur sur cet appareil : rien à superposer. » (red before: nothing said)', what='no launcher')
+    c.eq(m['sec']['nolay'], ['Pas de lanceur sur cet appareil.'],
+         'no launcher: « Pas de lanceur sur cet appareil. » (SOG-0843: « rien à superposer » is said nowhere)', what='no launcher')
     if c.width < 1000:
         c.js("() => { document.querySelector('[data-ad-charts] [data-nolay]').scrollIntoView({ block: 'center' }); return true }")
         c.wait(300)

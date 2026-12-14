@@ -59,32 +59,43 @@ function frameOk(p) {
     p.bytes >= 1 && p.bytes <= MAX_BYTES;
 }
 
-/** La clé de la carte à poser pour une ligne, cherchée dans l'index lu (chartPages) : { id, sha256, page, origin, cycle, outdated, box, corners }, ou null (rien à
- *  superposer : pas d'index sur ce poste, pas de page calée, deux, un cadre ou une taille qui manquent). kind : la sorte de la ligne ; rec : la fiche d'une procédure. */
-export function overlayOf(read, kind, rec) {
-  if (read?.state !== 'ok' || !Array.isArray(read.pages)) return null;
+/** Les clés des feuilles à poser pour une sorte (ou pour une fiche de procédure), cherchées dans l'index lu (chartPages) : [{ id, sha256, page, name, origin, cycle, outdated, box,
+ *  corners }], vide quand il n'y a rien à superposer (pas d'index sur ce poste, aucune page calée, un cadre ou une taille qui manquent). kind : la sorte de la ligne ; rec : la fiche d'une
+ *  procédure (sa seule page à superposer). SOG-0843, 14 déc. (l'ergonome) : le correctif est général, n feuilles — TOUTES les pages courantes calées de la sorte, de tous les fichiers (les deux
+ *  feuilles d'un atlas VAC, deux cartes d'aérodrome), chacune sa ligne ; avant, « une seule page calée » exigée, et rien n'était offert dès qu'il y en avait deux. `name` : le TITRE de la
+ *  feuille lu dans l'index quand c'en est un (titleFrom `page`, jamais le nom du fichier « AD-2.<OACI> »), sinon ''. Aucun numéro de page ne se dit à l'écran. */
+export function overlaysOf(read, kind, rec) {
+  if (read?.state !== 'ok' || !Array.isArray(read.pages)) return [];
   const cur = p => !!p && p.state === 'current' && frameOk(p) && typeof p.sha256 === 'string' && SHA.test(p.sha256) && Number.isInteger(p
     .page) && p.page >= 1;
-  let page = null;
+  let pages = [];
   if (rec?.id) {
-    const k = read.procedures?.[rec.id]?.overlay;
-    page = k ? read.pages.find(p => p?.sha256 === k.sha256 && p.page === k.page) || null : null;
+    const k = read.procedures?.[rec.id]?.overlay,
+      one = k ? read.pages.find(p => p?.sha256 === k.sha256 && p.page === k.page) || null : null;
+    pages = cur(one) ? [one] : [];
   } else {
-    const cal = read.pages.filter(p => cur(p) && Array.isArray(p.genres) && p.genres.includes(kind));
-    page = cal.length === 1 ? cal[0] : null;
+    pages = read.pages.filter(p => cur(p) && Array.isArray(p.genres) && p.genres.includes(kind));
   }
-  if (!cur(page)) return null;
-  const g = page.georef;
-  return {
-    id: `${page.sha256}:${page.page}`,
-    sha256: page.sha256,
-    page: page.page,
-    origin: ORIGINS.includes(g.origin) ? g.origin : '',
-    cycle: typeof page.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(page.cycle) ? page.cycle : null,
-    outdated: page.outdated === true,
-    box: g.box.slice(),
-    corners: g.corners.map(q => [q[0], q[1]])
-  };
+  // les fichiers dans l'ordre où l'index les donne, les feuilles de chacun dans l'ordre des pages
+  const first = new Map(),
+    seen = new Set();
+  pages.forEach(p => first.has(p.sha256) || first.set(p.sha256, first.size));
+  return pages.sort((x, y) => first.get(x.sha256) - first.get(y.sha256) || x.page - y.page).filter(p => !seen.has(`${p.sha256}:${p.page}`) && seen.add(
+    `${p.sha256}:${p.page}`)).map(page => {
+    const g = page.georef,
+      t = typeof page.title === 'string' ? page.title.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    return {
+      id: `${page.sha256}:${page.page}`,
+      sha256: page.sha256,
+      page: page.page,
+      name: page.titleFrom === 'page' && t && t !== `AD-2.${page.aerodrome}` ? t : '',
+      origin: ORIGINS.includes(g.origin) ? g.origin : '',
+      cycle: typeof page.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(page.cycle) ? page.cycle : null,
+      outdated: page.outdated === true,
+      box: g.box.slice(),
+      corners: g.corners.map(q => [q[0], q[1]])
+    };
+  });
 }
 
 /** Superposer est offert : AeroDB sait donner l'original (le poste, non appairé : chartPages l'a déjà dit en répondant « ok »). */

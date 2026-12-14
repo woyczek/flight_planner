@@ -138,7 +138,6 @@ translation | modules/maps/texts.js | new | Cartes périmées. | SOG-0680
 translation | modules/maps/texts.js | new | Dégagement proposé : non jugé | SOG-0680
 translation | modules/maps/texts.js | new | Les cartes se superposent seulement sur le poste du lanceur. | SOG-0680
 translation | modules/maps/texts.js | new | Non jugé | SOG-0680
-translation | modules/maps/texts.js | new | Pas de lanceur sur cet appareil : rien à superposer. | SOG-0680
 translation | modules/maps/texts.js | new | Plafond : {n} | SOG-0680
 translation | modules/maps/texts.js | new | Touchez une procédure, sur la carte ou dans la liste : elle | SOG-0680
 translation | modules/maps/texts.js | new | Tour de piste non lu : fichier d’extraction pas encore dépos | SOG-0680

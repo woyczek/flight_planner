@@ -1070,19 +1070,28 @@ export const TX = {
   vfrSub: ['Points de report VFR', 'VFR reporting points', 'VFR-Meldepunkte', 'Puntos de notificación VFR'],
   // SOG-0850 (la maquette validée, ebdc7a472) : la section « Cartes » de la fiche ; les plis portent les mots des groupes du choix (chGrp)
   adCharts: ['Cartes', 'Charts', 'Karten', 'Cartas'],
-  adChNoLay: ['Aucune carte de ce terrain n’est calée : rien à superposer.',
-    'No chart of this aerodrome is georeferenced: nothing to overlay.',
-    'Keine Karte dieses Flugplatzes ist georeferenziert: nichts zu überlagern.',
-    'Ninguna carta de este aeródromo está georreferenciada: nada que superponer.'
-  ],
-  adChFoldNoLay: ['Cartes non calées : pas de surimpression.', 'Charts not georeferenced: no overlay.',
-    'Karten nicht georeferenziert: keine Überlagerung.',
-    'Cartas no georreferenciadas: sin superposición.'
-  ],
   // SOG-0850 (l'ergonome, 09/12) : ni lanceur sur l'appareil, ni lecteur des originaux : le silence devient cette phrase ; français seul, dette SOG-0680
-  adChNoLauncher: ['Pas de lanceur sur cet appareil : rien à superposer.'],
+  adChNoLauncher: ['Pas de lanceur sur cet appareil.', 'No launcher on this device.', 'Kein Starter auf diesem Gerät.',
+    'No hay lanzador en este dispositivo.'
+  ],
   // un appareil sur le lanceur d'un autre poste (`paired`) : il y a un lanceur, ailleurs (l'ergonome, 09/12) ; français seul, dette SOG-0680
   adChPaired: ['Les cartes se superposent seulement sur le poste du lanceur.'],
+  // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » disparaît ; UNE ligne de cause par genre, la première qui tient ; une feuille calée se nomme par son titre, sinon « feuille n »
+  flSheet: ['feuille {n}', 'sheet {n}', 'Blatt {n}', 'hoja {n}'],
+  flCauseVac: ['VAC non superposable : son calage automatique a échoué.',
+    'VAC chart cannot be overlaid: its automatic georeferencing failed.',
+    'VAC-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen.',
+    'VAC no superponible: su georreferenciación automática ha fallado.'
+  ],
+  flCausePdf: ['La lecture des PDF n’est pas installée sur ce lanceur : voir Données › Lecture des PDF.',
+    'PDF reading is not installed on this launcher: see Data › PDF reading.',
+    'Das PDF-Lesen ist auf diesem Starter nicht installiert: siehe Daten › PDF-Lesen.',
+    'La lectura de PDF no está instalada en este lanzador: véase Datos › Lectura de PDF.'
+  ],
+  flCauseApp: ['Cartes d’approche : pas encore superposables.', 'Approach charts: cannot be overlaid yet.',
+    'Anflugkarten: noch nicht überlagerbar.',
+    'Cartas de aproximación: aún no superponibles.'
+  ],
   adChUnread: ['Cartes pas encore lues.', 'Charts not read yet.', 'Karten noch nicht gelesen.', 'Cartas aún no leídas.'],
   // SOG-0850 (la maquette ebdc7a472) : le sous-pli d'une sorte dont une procédure est choisie pour le vol (elle reste une ligne directe)
   flOther: {
