@@ -19529,3 +19529,45 @@ print(json.dumps({'empty': run({'__aliases': {'AS350': 'AS50'}, '__meta': {}}), 
     c.ok("'no-types'" in src('modules', 'data', 'model_results.js') and 'TX.setSum.noTypes' in panels and panels.count("'no-types'") == 3
          and "noTypes: ['Aucun type à construire : saisissez vos « Types OACI », puis « Télécharger » et « Construire ».'," in texts, '',
          'the page says the gesture, with the labels of the screen', what='sentence')
+
+
+@case('K1741', "A pilot who built a base here, then attaches the company repository, keeps what was built: the zone base, and the aircraft base laid beside it", 'K',
+      tags=('data',), static=True,
+      rule='beta testers, 15 December 2026: they start alone, build, then connect their own private repository (« Reprendre data/ dans ce dépôt »). An aircraft base ALONE is set aside: SOG-0902, not held here')
+def k1741(c):
+    import json
+    import os
+    import subprocess
+    import sys
+    import tempfile
+    probe = '''
+import json, os, re, subprocess, sys
+root, td = sys.argv[1], sys.argv[2]
+sys.path.insert(0, os.path.join(root, 'tools'))
+import data_sync
+data_sync.REMOTE_RE = re.compile(r'.+')  # the fabricated company repository is a folder: the adoption itself is what is tried
+def put(rel, text):
+    full = os.path.join(td, rel)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, 'w', encoding='utf-8') as f:
+        f.write(text)
+put('company/data_tree.js', 'window.DATA_TREE = {};\\n')
+put('company/airline/fleet.json', '{"aircraft": []}\\n')
+def git(*a):
+    subprocess.run(data_sync.git_cmd(*a), check=True, capture_output=True, env=data_sync.git_env())
+src, bare = os.path.join(td, 'company'), os.path.join(td, 'company.git')
+git('-C', src, 'init', '-q')
+git('-C', src, 'add', '-A')
+git('-C', src, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'fabricated')
+git('clone', '-q', '--bare', src, bare)
+built = ['sia/base/index.json', 'sia/base/fr/2026-12-04/airfields.json', 'AircraftDB/aircraft_db.json']
+for rel in built:
+    put('data/' + rel, '{}')
+data = os.path.join(td, 'data')
+r = data_sync.adopt(data, bare, 'ABC')
+print(json.dumps([r['ok'], r['fresh'], [os.path.isfile(os.path.join(data, rel)) for rel in built], os.path.isfile(os.path.join(data, 'data_tree.js'))]))
+'''
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        p = subprocess.run([sys.executable, '-c', probe, str(c.root), td], capture_output=True, text=True, encoding='utf-8', timeout=180, env={**os.environ, 'PYTHONUTF8': '1'})
+    c.eq(p.returncode, 0, p.stderr[-600:], what='probe')
+    c.eq(json.loads(p.stdout.strip().splitlines()[-1]), [True, False, [True, True, True], True], 'taken into the repository: nothing built is lost, the company data arrives', what='kept')
