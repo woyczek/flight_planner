@@ -1,5 +1,24 @@
 # Shared reader reuse inventory
 
+
+## Current structural checkpoint: retained EETN HTML
+
+The retained AD2.22 HTML contains 12 real coding tables. Their physical header is
+PROC ID / Navigation specification / P-T / WPT name / Flyover / Course true /
+Course magnetic / Distance NM / Turn direction / Altitude / Speed limit; approach
+variants add a Type cell. Explicit PROC/navspec rowspans own following rows;
+waypoint coordinates are in separate HTML tables and a published WGS84 paragraph
+must retain its own proof. Unlike proc_serial_coding_grid, this layout has no
+serial column or magnetic-variation column, and has two course columns. It also
+differs from the Common grid with inline coordinates. It is not a declaration-only
+match. Private raw-byte-hashed structural proof is in this lot's
+estonia-html-compatibility.json, under data/local/reader-session/vac-caption-2026-12-14.
+No original extract enters tests, no HTML source receives a fake PDF page/box, and
+no country has been registered. A new generic rowspanned HTML coding family,
+sharing only genuinely common value checks, is justified if this form is pursued.
+Do not rename a dedicated publisher reader or duplicate it for this layout.
+
+
 Assessment: 14 December 2026. A country that matches an existing grammar adds a declaration and its own invented cases. It adds no parser code. A reader contains no country, publisher host or input filename. A genuine difference within a shared grammar is a closed declaration setting; a different physical structure can justify a new family, never a country copy. Existing dedicated publisher-named readers remain candidates below; they are not renamed before their first second-country reuse.
 
 ## Users and tests are derived, never maintained here

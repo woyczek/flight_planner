@@ -238,3 +238,4 @@ documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les courbes
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les courbes a tirets courts, les deux mains retrouvees et les retours lies aux caps sans piste inventee. | VAC-20261214-COMPLETION
 
 manual | VAC source interruptions | Explain that automatic source geometry preserves gaps; reviewed stitching is separate. | VAC reader epoch 21
+manual | VAC caption and map observations | Document indicated hands without connectors and three-ink/source-label evidence, with roles/geography still unqualified. | VAC reader epoch 22

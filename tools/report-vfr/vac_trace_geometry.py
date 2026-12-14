@@ -48,7 +48,7 @@ def rgb(color):
 
 def _paint(color,ink):
     value=rgb(color)
-    return value is not None and (max(value)<.08 if ink=='black' else value[0]<.2 and value[1]>.5 and value[2]<.35)
+    return value is not None and (max(value)<.08 if ink=='black' else value[0]<.2 and value[1]>.5 and value[2]<.35 if ink=='green' else value[0]>.4 and value[1]<.35 and value[2]>.4)
 
 
 def _distance(p,a,b):
@@ -81,7 +81,7 @@ def _dart(path):
 def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',styles='solid',stroke_family='standard'):
     if stroke_family not in ('standard','short-dash') or stroke_family=='short-dash' and styles!='published':raise ValueError('native trace stroke family')
     if styles not in ('solid','published'):raise ValueError('native trace style selector')
-    if ink not in ('black','green'):raise ValueError('native trace ink')
+    if ink not in ('black','green','purple'):raise ValueError('native trace ink')
     """Retain measured black tracks, native subpaths and exact endpoint topology.
 
     This is geometry evidence, never a complete/operational circuit verdict.

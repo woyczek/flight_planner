@@ -1,5 +1,79 @@
 # eAIP reader roadmap and session handoff
 
+## 14 December caption/map lot: LFPN 07R and all-ink source evidence
+
+Latest measured source reader: epoch 22. The native-caption family reads LFPN
+07R MD across the uniquely positioned printed 069-degree glyph box, keeping the
+two original paths and their 13.952884-pt forward gap/0.307607-pt lateral residual
+separate. No connector is added beneath the label. The source axis, arrow and
+parallel-runway suffix are retained; the unsuffixed 25 is still not guessed.
+The map evidence channel now retains black, green and purple standard-width source
+paths plus positioned source labels, with role=unknown and no invented geography.
+On the annotated LFPN landing sheet it retains 16 black, 8 green and 6 purple
+fragments, 6 black and 4 purple arrows, and NH/S/HOTEL/Christ/de Saclay source text.
+It does not join the two landmark text lines, confuse a helisurface with a
+reporting point, classify every colored track as a circuit or claim all symbols
+are decoded. The user's drawing is a human reference, never a data source.
+
+The automatic legacy candidate channel no longer adds synthetic cartographic
+continuations. Before/after replay of 15 original PDFs/123 physical pages removes
+62 such joins while preserving every original native segment, calibration, all
+35 earlier untyped hand attributes and the typed aircraft observations. There are
+now 36 untyped positive hand attributes, not 36 complete operational circuits.
+All supplementary caption/map reads finish without an error on those originals.
+The core twelve account for 95 source pages. Proofs/original byte hashes/full
+readings remain private under data/local/reader-session/vac-caption-2026-12-14/.
+
+| Reference | Source replay | Indications now retained | Still open |
+| --- | --- | --- | --- |
+| LFRN | OK, 7 pages | 10 MD; 28 MD; 32 MG, typed 10 preserved | Other requested hands/runway associations and conditions |
+| LFRS | OK, 8 pages | 03 fixed-wing MG; 03 rotorcraft MD | Other associations, complete geometry/conditions; aircraft types stay separate |
+| LFST | OK, 7 pages | 05 MG+MD; 23 MG+MD | Geography and complete operational interpretation |
+| LFTW | OK, 8 pages | 18 MG+MD | Other runway and condition evidence |
+| LFPN | OK, 12 pages | NOW 07L MD, 07R MD, 25L MG, 25R MG | Complete routing/conditions; source marker roles/geography unqualified |
+| LFBD | OK, 8 pages | 05/11/23/29 MG | Complete hand/condition coverage unqualified |
+| LFLJ | OK, 6 pages | 22 MD, two source paths retained | Complete runway connection and conditions unqualified |
+| LFLC | OK, 10 pages | 01 MD; 08 MG; 19 MG | Other associations and conditions |
+| LFMI | OK, 8 pages | 15 MG+MD; 33 MG+MD | Complete geometry/conditions and preference |
+| LFMD | OK, 14 pages | 04 MD; 17 MG; 22 MG; 35 MD | Complete geometry/conditions unqualified |
+| LFLE | OK, 3 pages | 14 MG+MD; 32 MG+MD, source styles retained | Preferred-hand meaning remains unread; no style-only preference |
+| LFMX | OK, 4 pages | Open source return: 021-degree MD / 201-degree MG | NO invented named strip; unique source strip association unresolved |
+
+Additional references: LFSB 25 MD (main strip open); LFPB human absence reference
+only, no automatic absence certificate; LFMN 22L/22R MG (helicopter/FATO open).
+Stage remains 2, refinement, for measured VAC families. No country-wide score is
+raised and no absence, activation, mandatory route or operational validity is
+certified. The twelve reference replay statuses above must be refreshed at every
+future delivery, including unread and partial cells.
+
+Next VAC targets: source associations on LFRN/LFTW/LFLC/LFSB, source-qualified
+LFMX strip ownership, LFLE published preference meaning, and proper source marker
+roles/coordinate proofs for map labels. Pure source reading remains independent
+of AeroDB; six-proof absence/base consistency belongs to later assembly.
+Mutualisation continues alongside these tracked gaps, without an extra approval
+gate. The Estonian EETN AD2.22 HTML has actual coding and waypoint tables, unlike
+the PDF chart's mere references: 12 coding tables were found in the retained raw
+HTML. Its PROC ID/navspec/P-T/waypoint/true-course/magnetic-course plus explicit
+rowspan structure is NOT the existing serial-number PDF grid. A country
+registration alone would misstate compatibility. A generic HTML family with DOM
+cell positions and no invented PDF pages is the next justified source grammar;
+no parser copy, fake grid adapter, new declaration or AeroDB wiring is delivered
+by this structural audit. Raw HTML byte identity, not text-newline-normalized
+identity, is recorded in estonia-html-compatibility.json beside this lot's proofs.
+
+Owner handoff: epoch 21 is the separate automatic-gap fix, epoch 22 the caption
+and map extension. New vac_caption_mask_turns/vac_map_observations helpers,
+captionInterruptionCandidates/mapObservationCandidates and handMethod
+published_caption_interruption require explicit caller review and fingerprints.
+The standalone PDF-child circuit_rows path does not inherit these channels or
+semantics by accepting an epoch. No launcher gate, registry, acquisition path,
+active data, FRA or AeroDB consumer was changed. 255 fabricated VAC unit cases
+pass, including exact bounds and whole-PDF/deterministic/no-IO/no-prior-base proofs.
+No noreg or Chromium. Re-read origin/v3 SPEC and fixture rules before further
+writing; rebase origin/v3 before delivery; commits only at the end, one fix per
+defect, source-only originals under data/local, invented tests only, no push.
+
+
 
 ## 14 December completion lot: short-dash hands and opposed heading returns
 

@@ -2417,7 +2417,7 @@ The launcher keeps the charts that the Map opens (SIA atlas VAC and eAIP charts,
 
 This pure subordinate of vac_auto transforms the explicitly supplied original page's native paths/labels, never another reader's persisted product. It performs no file I/O, network, clock or base access. Both automatic_seed and extract_automatic retain its reports in `vac.nativeTrackCandidates`, keyed by VAC/VACH and physical PDF page order. Automatic reader version is defined only by vac_auto.CIRCUIT_READING. The geometry channel is distinct from vac.circuits and routes: it contains unclassified visual approach/departure tracks as well as possible circuit fragments. Paint, a closed shape or an arrow alone never establishes a circuit, runway, turn hand, preference, FATO family, mandatory route or absence. An assembler must inspect/qualify it before use; no new AeroDB consumer/registration or active installation is implied.
 
-The pure native-page read returns exactly `{schema,sha256,page,chartKind,frame,sizePt,boundsPdf,verdict,reason,complete,nativeGeometryRead,labels,fragments,components,arrows,rejected,stats,unread}` (schema=1, defined once in the helper). The byte-document hash and physical page are supplied by the owning source reader. frame is pdfplumber-mediabox-after-rotate-top-left, explicitly PDF points in the rotated MediaBox, not cropped viewer pixels or a geographic CRS. Source frames/bounds stay attributes. verdict=doute, reason=detecteur-en-echec and complete=False deliberately retain interpretation/absence uncertainty; the caller uses page-image when a raster is observed. nativeGeometryRead says only whether the selected native family was decoded without a rejected path. It is not complete chart/circuit reading. Missing paths/layouts stay explicitly unread; no negative result becomes absence. The source reader's normal provenance stamp supplies version and source-read/unknown cycle.
+The pure native-page read returns exactly `{schema,sha256,page,chartKind,frame,sizePt,boundsPdf,verdict,reason,complete,nativeGeometryRead,labels,fragments,components,arrows,runwayAxes,directedTurns,directedBends,rejected,stats,unread}` (schema=1, defined once in the helper). The byte-document hash and physical page are supplied by the owning source reader. frame is pdfplumber-mediabox-after-rotate-top-left, explicitly PDF points in the rotated MediaBox, not cropped viewer pixels or a geographic CRS. Source frames/bounds stay attributes. verdict=doute, reason=detecteur-en-echec and complete=False deliberately retain interpretation/absence uncertainty; the caller uses page-image when a raster is observed. nativeGeometryRead says only whether the selected native family was decoded without a rejected path. It is not complete chart/circuit reading. Missing paths/layouts stay explicitly unread; no negative result becomes absence. The source reader's normal provenance stamp supplies version and source-read/unknown cycle.
 
 The measured geometry family is continuous black 1.3-1.52-point native strokes on visual-landing/approach/circuit pages. Separate purple departures and other inks are counted outside this family. Long m/l/c/v/y/h paths are supported. Each native m starts its own retained subpath; only explicit h or an explicitly identical final source endpoint makes it closed. Cubics are flattened by bounded adaptive de Casteljau subdivision, with control-hull distance at most 0.25 PDF point to each chord. This is drawing approximation, never geographic/survey accuracy. Original command operands and source command index ranges are retained. The source's separate moves, interrupted segments and gaps are never bridged, and no point is inserted at a presumed runway or crossing. An optional source-derived map frame selects whole fragments; nothing is clipped to invent boundary endpoints. With no map frame the native page scope remains unqualified.
 
@@ -2631,3 +2631,85 @@ The reviewed assembler's explicit stitching facility is separate; its geometry
 must not be presented as automatically read source geometry. Existing native
 segments and their positions/calage remain unchanged. The source reader version
 is defined once in vac_auto.CIRCUIT_READING and changes with this behavior.
+
+
+### Printed-heading interruptions of native VAC final turns
+
+The pure vac_caption_mask_turns subordinate consumes only the owning original's
+in-memory paths/arrows, font glyph boxes and source strip axes. It returns exactly
+{schema,sha256,page,frame,rows,unresolved,stats,requiresReview,unread}; schema=1 is
+defined once in that helper. Both automatic entry points retain it under
+vac.captionInterruptionCandidates, with the owner's reader/version/cycle stamp.
+There is no persisted-reader-product, base, network, clock or filesystem input.
+
+A supported final consists of two SEPARATE native solid black 1.3-1.52-pt source
+paths: a monotone 55-125-degree turn and an arrow-bearing straight shaft. The
+limiting source tangents and shaft direction agree within 15 degrees. Both
+endpoints must lie in ONE explicit-font-differences heading glyph box, padded by
+at most 1 PDF point; the box is at most 32 by 24 points. That source heading must
+match the uniquely associated, source-named runway axis. Parallel-runway names
+remain those of the native axis evidence, never a nearby unsuffixed caption.
+The forward gap is 1-24 PDF points, with lateral residual at most 0.5 point.
+No estimated box, nearest caption, ambiguous turn/caption or unnamed axis assigns
+a hand. A valid unresolved axis remains unresolved, rather than inventing a name.
+
+A positive row has handMethod=published_caption_interruption, check status and
+requiresReview. Its source keeps both exact commands/samples, paint pattern and
+width, traversal flags, arrow, strip, glyph box and measured interruption. The
+paths remain separate and geometryAdded=false. Neither a connector nor a complete
+circuit, aircraft type, preferred hand, altitude, condition, permission or absence
+is inferred. A source-only indicated hand does not clear a closed runway verdict.
+Existing source runway/hand facts are deduplicated without replacing their proof.
+Ambiguities remain explicit unresolved facts.
+
+Input preflight allows 600000 JSON nodes, 8000000 key/string characters, depth 16,
+64 keys per object, 32768 items per collection, 500 characters per string and
+finite numeric operands within 10^12. Source identity is a byte SHA256 and physical
+page 1-2000. Per page: 512 fragments, 64 arrows, 64 axes, 256 font labels, 32768
+commands, 20000 samples, 50000 charged comparisons (including an upper bound for
+axis association), 32 existing-plus-new rows, 1500000 compact output characters.
+Every native command has checked arity and finite operands. The owning reader
+additionally enforces its common circuit-row limit and 3000000 source-wide caption
+evidence characters, leaving an explicit unread diagnostic on refusal. Fabricated
+cases cover positive/negative/reflected/reversed source forms, exact gap/lateral/
+box/work/output/32-row boundaries and their excess, whole PDF through both entry
+points, deterministic repeated bytes and no prior-product/base/IO dependency.
+
+### All-ink native map observations and positioned labels
+
+The pure vac_map_observations subordinate accepts the original page's supplied
+native commands, positioned source text and optional source-read map frame only.
+It returns exactly {schema,sha256,page,frame,tracks,labels,requiresReview,complete,
+stats,unread}; schema=1 is defined once in the helper. Both automatic entry points
+retain vac.mapObservationCandidates by chart kind and physical page. Standard
+reader stamping identifies its owner/version and source-read or unknown cycle.
+
+tracks has the closed keys black, green and purple, each using the shared bounded
+native decoder with explicit published stroke patterns. Gray/RGB/CMYK operands
+are decoded as before: purple requires R>0.4, G<0.35, B>0.4; green requires R<0.2,
+G>0.5, B<0.35; black requires every RGB operand <0.08. This is a paint selector,
+not a route or aircraft-role classification. Only the existing measured standard
+1.3-1.52-pt family is selected here. Each of the THREE decodes retains its own
+32768-command/20000-sample/50000-comparison and other existing finite bounds; their
+work is additive. Source commands, separate paths, gaps, arrows and dash operands
+are retained without connector, smoothing, crop-created endpoint or color-based
+permission. Unsupported widths/signs remain outside this measured family.
+
+labels retains up to 4096 actual source observations as {text,pdfXY,role:'unknown'},
+500 characters each, ordered by source y/x/text. A supplied map frame selects
+positions without moving them. Labels are not joined across lines, promoted to
+reporting points/helisurfaces, assigned a landmark role, or converted to geographic
+coordinates. Their page-wide envelope supplies sha256/page; a published coordinate
+table remains a separate source proof. NH-like codes and place names are therefore
+visible evidence for later review, not invented named navigation points.
+
+complete=false and requiresReview=true always; marker roles, geographic
+qualification, track meaning and full-chart coverage remain unread. The complete
+per-page compact report is bounded to 5000000 characters and the owner retains at
+most 10000000 source-wide map-evidence characters, with explicit unread diagnostics
+on overflow. Raster pages do not gain vector evidence. Fabricated cases prove all
+three inks, missing signs without absence, exact label/output limits and excess,
+source-frame positions, unchanged inputs, deterministic ordering, whole-original
+entry points, source-budget failure isolation, and no IO/base/prior-product input.
+No new consumer, acquisition path, country declaration or active installation is
+implied by either of these supplementary source channels.
