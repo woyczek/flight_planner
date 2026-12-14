@@ -1,6 +1,41 @@
 # Reader completion ledger by country
 
 
+## 14 December completion lot: short-dash hands and opposed heading returns
+
+Epoch 20 adds two generic measured source families, without country dispatch or AeroDB wiring. The first retains explicit native short-dash curves 2.1-2.4 PDF points wide, including a bounded cumulative minor counterturn, in shortDashTrackCandidates/shortDashTurnCandidates. The default standard-width geometry channels remain unchanged. The earlier hypothesis that LFMI required reconstructing independent dots was disproved by the retained original: its PDF already contains the native curves and short-dash operands. No dots are connected by proximity and no curve is straightened or smoothed.
+
+LFMI NOW has both hands for 15 AND 33: new 15 MG and 33 MD complement the earlier 15 MD/33 MG. The original 33 MD path has a 10.661436-degree counterturn; all opposite-sign angles are retained and cumulatively bounded, not discarded as individually small noise. LFMD NOW has every direction in the maintained human reference: 17 MG, 35 MD, 04 MD and 22 MG. The new short-dash paths keep their exact source width, pattern, phase, commands and arrow/runway evidence. These are check-status indicated hands, not proof of complete operational routing/conditions/preference.
+
+LFMX is no longer an empty geometry reading: returnLoopCandidates reads the large OPEN path on the visual-APPROACH sheet, its two arrows and opposed published references 021° MD / 201° MG. Each traversal retains the original commands/points, source arrow/heading positions and an explicit reversal flag. It ALWAYS has runway=null: those heading references are not invented runway numbers 02/20 and do not silently select one of the separately named strips on the landing sheet. The original gap stays open. Individual strip association, geographic qualification, source meaning/conditions and preference remain unresolved.
+
+All fifteen retained originals/123 physical pages are replayed before/after, with the 31 earlier untyped hand attributes, the typed pictogram observations and all calage/geographic features preserved. There are now 35 untyped source hand attributes, NOT 35 complete circuits, plus two heading-only return observations on LFMX. Twelve requested references account for 95 source pages. All original hashes, full source readings, precise metadata, code fingerprints and before/after comparisons remain private under data/local/reader-session/vac-completion-2026-12-14/.
+
+| Reference | Replay | Current source observations | Remaining requirement |
+| --- | --- | --- | --- |
+| LFRN | OK, 7 pages | 10 MD; 28 MD; 32 MG, prior typed 10 retained | Other requested hand/runway associations and conditions |
+| LFRS | OK, 8 pages | Typed 03 fixed-wing MG; 03 rotorcraft MD | Other runway associations and complete geometry/conditions; kinds remain separate |
+| LFST | OK, 7 pages | 05 MG+MD; 23 MG+MD | Geography/conditions and complete circuit interpretation |
+| LFTW | OK, 8 pages | 18 MG+MD | Remaining runway/hands and conditions |
+| LFPN | OK, 12 pages | 07L MD; 25L MG; 25R MG | Interrupted 07R; ambiguous unsuffixed 25 not assigned |
+| LFBD | OK, 8 pages | 05/11/23/29 MG | Positive source facts, not complete hand/condition coverage |
+| LFLJ | OK, 6 pages | 22 MD; two native paths and arrows retained | Operational/complete runway connection and conditions unqualified |
+| LFLC | OK, 10 pages | 19 MG; 01 MD; 08 MG | Remaining hand/runway associations and conditions |
+| LFMI | OK, 8 pages | NOW 15 MG+MD AND 33 MG+MD | Complete geometry/conditions and any preference still unqualified |
+| LFMD | OK, 14 pages | NOW 17 MG, 35 MD, 04 MD, 22 MG | All maintained hand directions present; complete geometry/conditions unqualified |
+| LFLE | OK, 3 pages | 14 MG+MD; 32 MG+MD; both stroke styles retained | Preferred-hand meaning remains explicitly unqualified |
+| LFMX | OK, 4 pages | NEW open return geometry, 021° MD / 201° MG | Heading-only observations; NO invented named strip/runway association |
+
+Additional references remain LFSB 25 MD (main strip open), LFPB human absence only (no automatic certificate) and LFMN black 22L/22R MG (helicopter/FATO family open). No national completion score advances from these additional cells. The measured source families are still in stage 2 (refinement); national coverage remains partial and unassessed beyond its evidence. Other country scores/declarations are unchanged.
+
+Next VAC order: the interrupted LFPN 07R, remaining source associations on LFRN/LFTW/LFLC/LFSB, LFMX named-strip association only if actually published, then complete source geometry/conditions and preference meaning. LFLE retains the latest user's reference and solid 14 MD / 32 MG versus dashed inverse, but no preferred flag is invented from style alone. Complete six-proof absence/base consistency remains assembler work AFTER source reading. Once the well-read VAC perimeter is accepted, resume country mutualisation: compare actual uncovered-country source forms with the existing supported grammars, reuse declarations/settings, and retain each country's own invented positive/negative/position proofs. The two new source families contain no country, host or filename dispatch.
+
+Reuse checkpoint: the declaration-derived inventory was recomputed successfully (37 reader/layout rows, no invalid declaration). The retained Estonian EETN original was freshly read in two guarded native-text batches covering all 112 physical pages, with its byte hash unchanged. The four CODING TABLE markers on pages 79/81/83/85 are chart references to AD 2.22, NOT proof of a matching eleven-column coding grid. No new country declaration, parser or compatibility claim is made from those markers. Next concrete reuse action is to locate/qualify the referenced published coding/waypoint-list structure against an existing family and its source-position/datum contract. This documented VAC perimeter now permits that compatibility work to resume alongside the explicitly tracked VAC gaps; no extra approval gate or implied national completeness is introduced.
+
+Owner handoff: epoch 20, new pure vac_return_loops helper, short-dash selector and shortDashTrackCandidates/shortDashTurnCandidates/returnLoopCandidates need explicit consumer review/fingerprints. The separate PDF-child circuit_rows path, caller gate, source registry, AeroDB and active data are unchanged. Tests use fabricated native primitives/PDFs; originals are separate local replays. No noreg or Chromium.
+
+
+
 ## 14 December, scheduled 13:15 lot: LFLJ source paths and LFLE style evidence
 
 Epoch 19 reads arrows inside native curved paths rather than requiring an endpoint arrow. It qualifies a final hand against a unique named source strip and may preserve one supporting upstream path only with explicit native-line ink-overlap evidence. Source commands stay separate, geometryAdded=false; a masked gap or closest endpoint is never connected. The complete contract, work ceilings and refusal conditions are in SPEC under “Interior-arrow source paths and qualified drawing overlap”.

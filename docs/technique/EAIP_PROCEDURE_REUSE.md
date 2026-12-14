@@ -75,3 +75,16 @@ This reusable VAC subordinate is not a national procedure registration. Its auth
 | vac_stroke_hand_evidence | Already bounded positioned source turns with their exact solid/dashed patterns. | Same-source runway table and source identity; no preference default or country setting. | Publisher meaning, preferred/allowed/mandatory interpretation and complete hand coverage. |
 
 These generic VAC source subordinates add no national declaration or AeroDB caller. Country reuse remains the next work after the VAC perimeter is established; derive existing users/tests from declarations rather than a manual list.
+
+
+| Reader | Recognized form | Declaration/parameter choices | Unread limits |
+| --- | --- | --- | --- |
+| vac_trace_geometry stroke_family=short-dash with vac_published_turns | Native thicker short-dash curves with explicit pattern, uniquely printed arrow/runway/QFU and cumulatively bounded counterturn. | Explicit stroke-family selector, source identity/frame and same-source runway table; no country/host/file dispatch. | Unprinted pattern meaning, preferred/sole hand, independent dots, complete operational routing or absence. |
+| vac_return_loops | Open full return path on approach/landing sheet, two opposite source-arrow traversals and two opposed printed heading references. | Current original's native paths/arrows/text with sha256/page/frame; heading remains literal and runway stays null. | Invented runway names, named-strip association, source open-gap closure, geographic/operational/absence/preference qualification. |
+
+These generic subordinates add no country declaration or AeroDB caller. Declaration-derived users/country tests remain the authoritative reuse scope; the current extension is replayed on the maintained VAC reference set. Country mutualisation follows the explicit VAC perimeter review.
+
+
+## Retained-source reuse checkpoint, 14 December
+
+The declaration-derived inventory has 37 reader/layout rows and zero problems; its private JSON is regenerated, not maintained by hand. A fresh guarded native-text audit covers all 112 physical pages of the retained EETN AD original without changing its bytes. Four chart pages mention CODING TABLES only to refer to AD 2.22. Those markers do not establish the column grammar, native positions, coordinate list or datum needed by proc_serial_coding_grid. No country registration/parser or compatibility verdict follows. Next inspect the actual referenced coding/waypoint-list source and compare its layout to an existing supported grammar; matching countries need declarations/settings and their own invented proofs, not country-specific parser copies. Private original text/audit hashes are retained under data/local/reader-session/vac-completion-2026-12-14/.

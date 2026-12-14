@@ -233,3 +233,5 @@ documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les sens pa
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les branches en tirets conservees, les nouvelles mains lues et les familles encore non lues sans preference supposee. | SOG-0754
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les courbes flechees internes, les recouvrements natifs conserves et la distinction style/preference (VAC-20261214-1315). | SOG-0754
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les courbes a tirets courts, les deux mains retrouvees et les retours lies aux caps sans piste inventee (VAC-20261214-COMPLETION). | SOG-0754

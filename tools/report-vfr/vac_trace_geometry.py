@@ -78,7 +78,8 @@ def _dart(path):
     return (tip,base,axis) if axis and 4<=math.dist(base,tip)<=20 else None
 
 
-def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',styles='solid'):
+def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',styles='solid',stroke_family='standard'):
+    if stroke_family not in ('standard','short-dash') or stroke_family=='short-dash' and styles!='published':raise ValueError('native trace stroke family')
     if styles not in ('solid','published'):raise ValueError('native trace style selector')
     if ink not in ('black','green'):raise ValueError('native trace ink')
     """Retain measured black tracks, native subpaths and exact endpoint topology.
@@ -107,6 +108,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
     stats={'objects':len(objects),'sourceCommands':commands,'commands':0,'candidatePaths':0,'otherInk':0,'outsideScope':0,'fragments':0,'samples':0,'components':0,'arrows':0,'checks':0,'rejected':0}
     result={'schema':TRACE_SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'frame':FRAME,'sizePt':list(size),'boundsPdf':None if bounds is None else list(bounds),'verdict':'doute','reason':'detecteur-en-echec','complete':False,'nativeGeometryRead':False,'labels':[],'fragments':[],'components':[],'arrows':[],'runwayAxes':[],'directedTurns':[],'directedBends':[],'rejected':[],'stats':stats,'unread':['semantic-identity-unqualified','runway-assignment-unqualified','conditions-unread','georeferencing-unqualified']}
     if styles=='published':result['unread'].append('stroke-pattern-meaning-unread')
+    if stroke_family=='short-dash':result['unread'].append('short-dash-family-unqualified')
     if not _LAYOUT.search(text):result['unread'].append('unsupported-native-trace-layout');return result
     fragments=[];darts=[]
     def push(points,p):
@@ -144,7 +146,10 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
                 if 20<=length<=500:reciprocal.append((r,other,_unit(_v(r['pdfXY'],other['pdfXY']))))
         result['runwayAxes']=[{'runway':r['text'].strip(),'labelPdfXY':r['pdfXY'],'oppositeRunway':other['text'].strip(),'oppositePdfXY':other['pdfXY']} for r,other,_ in reciprocal]
     for obj in sorted(objects,key=lambda x:x['ref']):
-        path=obj.get('path') or [];width=obj.get('linewidth');stroke=bool(obj.get('stroke')) and not obj.get('fill') and type(width) in (int,float) and math.isfinite(width) and 1.3<=width<=1.52
+        path=obj.get('path') or [];width=obj.get('linewidth');dash=obj.get('dash')
+        dot_width=stroke_family=='short-dash' and type(width) in (int,float) and 2.1<=width<=2.4 and isinstance(dash,(list,tuple)) and len(dash)==2 and isinstance(dash[0],(list,tuple)) and len(dash[0])==2 and all(type(v) in (int,float) and 0<=v<=1000 for v in dash[0]) and 0<dash[0][0]<=.1*width and 1.5*width<=dash[0][1]<=3*width
+        stroke=bool(obj.get('stroke')) and not obj.get('fill') and type(width) in (int,float) and (1.3<=width<=1.52 or dot_width)
+
         selected=stroke and _paint(obj.get('stroking_color'),ink)
         arrow=bool(obj.get('fill')) and _paint(obj.get('non_stroking_color'),ink) and 3<=len(path)<=6
         if stroke and not selected:stats['otherInk']+=1
@@ -296,8 +301,15 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
             if f['closed'] and len(vectors)>1:
                 checked();angles.append(math.degrees(math.atan2(_cross(vectors[-1],vectors[0]),_dot(vectors[-1],vectors[0]))))
             total=sum(angles);signs={1 if x>0 else -1 for x in angles if abs(x)>.5}
-            if len(signs)!=1 or not 55<=abs(total)<=395:continue
+            counter=sum(abs(x) for x in angles if x*total<0)
+            short_dash=stroke_family=='short-dash' and 2.1<=f.get('strokeWidthPt',0)<=2.4
+            bounded_inflection=short_dash and 55<=abs(total)<=125 and counter<=20+1e-8
+            if short_dash:
+                if not bounded_inflection:continue
+            elif len(signs)!=1 or not 55<=abs(total)<=395:continue
+
             bend={'hand':'MD' if total>0 else 'MG','arrowRef':arrow['objectRef'],'fragment':f['id'],'viaFragments':via,'signedTurnDegrees':round(total,6),'sha256':sha256,'page':page,'requiresReview':True,'unread':['circuit-use-unqualified','conditions-unread','runway-base-crosscheck-pending']}
+            if bounded_inflection:bend.update(curveRule='short-dash-bounded-inflection',counterTurnDegrees=round(counter,6))
             result['directedBends'].append(dict(bend,family='final-turn' if abs(total)<=125 else 'return-bend' if abs(total)<=210 else 'loop-fragment'))
             if len(arrow['runways'])==1 and abs(total)<=210:result['directedTurns'].append(dict(bend,runway=arrow['runways'][0]))
     groups={}
