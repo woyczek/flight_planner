@@ -2,7 +2,7 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-12-14",
+  "at": "2026-12-15",
   "tests": 565,
   "verdicts": 318
  },
@@ -7920,6 +7920,20 @@
  ],
  "decisions": [
   {
+   "id": "Q-0395",
+   "fiche": "",
+   "app": "",
+   "question": "VAC posée sur la Carte : le plan d’aérodrome du bas de la page (LFRN p. 2…), on le rend vide, ou on le couvre d’un blanc ?",
+   "context": "Mesure d’AeroDB sur tes 420 VAC : 375 pages calées, dont 79 portent un second dessin (presque toujours le plan d’aérodrome, à une autre échelle), aucune n’en porte trois. Aucun de ces seconds dessins n’a de graduations : aucun n’est calable, donc pas de feuille « 2b ». La page garde son nom, entière avec cartouche et texte, et seul le second dessin est retiré. Sans rectangle trouvé (9 pages sur 79 ce soir), la page reste entière. Le second dessin se range en Maintenance avec les « pages sans grille » : calé à la main un jour, il deviendrait une seconde feuille.",
+   "options": [
+    "Vide : rien n’est dessiné, on voit la carte de la suite à travers, le bord du dessin reste tracé",
+    "Aplat blanc : un rectangle blanc opaque à sa place, comme une feuille découpée"
+   ],
+   "since": "2026-12-14",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
    "id": "Q-0394",
    "fiche": "",
    "app": "",
@@ -7931,8 +7945,11 @@
     "Pas maintenant"
    ],
    "since": "2026-12-14",
-   "state": "todo",
-   "recommended": 0
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "Sonde : fond satellite Fond satellite : OK (tuile reçue, 14401 octets, depuis une origine « null »)",
+   "at": "2026-12-14T17:44:22Z"
   }
  ],
  "readers": [
