@@ -1287,6 +1287,9 @@ export const TX = {
     'Der Zustand Ihrer Basis ist nicht bekannt: {r}.', 'No se conoce el estado de su base: {r}.'
   ],
   stateUnread: ['il n’a pas encore été lu', 'it has not been read yet', 'er wurde noch nicht gelesen', 'aún no se ha leído'],
+  // « base absente » : la phrase et « Construire une base » sont ceux d'AeroDB (baseAbsent) ; ici ce que Données dit après la première construction
+  baseBuilt: ['Base construite.', 'Base built.', 'Basis erstellt.', 'Base construida.'],
+  basePlan: ['Préparer un vol', 'Plan a flight', 'Einen Flug vorbereiten', 'Preparar un vuelo'],
   // l'état montré est le dernier connu, gardé sur l'appareil, tant que le lanceur lit l'état des zones (SOG-0511) ; les mots de pubReading et de pgStatus
   stateReading: ['Lecture de l’état des zones…', 'Reading the state of the zones…', 'Der Zustand der Zonen wird gelesen…',
     'Leyendo el estado de las zonas…'
@@ -3620,6 +3623,9 @@ export const TX = {
       'Construido sobre un depósito a mano: la edición del sitio es desconocida.'
     ],
     updateZone: ['Mettre à jour cette zone', 'Update this zone', 'Diese Zone aktualisieren', 'Actualizar esta zona'],
+    // tant que le pays n'a jamais été construit (l'ergonome, 14 déc. 2026) ; « Mettre à jour » ensuite
+    build: ['Construire ce pays', 'Build this country', 'Dieses Land erstellen', 'Construir este país'],
+    buildZone: ['Construire cette zone', 'Build this zone', 'Diese Zone erstellen', 'Construir esta zona'],
     updateNat: ['Lire les routes NAT du jour', 'Read the NAT tracks of the day', 'Die NAT-Routen des Tages lesen',
       'Leer las rutas NAT del día'
     ],
@@ -4515,11 +4521,20 @@ export const TX = {
       'Nichts zu hinterlegen: „Dieses Land aktualisieren“ erledigt den Rest.',
       'Nada que depositar: «Actualizar este país» hace el resto.'
     ],
+    build: ['Rien à déposer : « Construire ce pays » fait le reste.', 'Nothing to deposit: “Build this country” does the rest.',
+      'Nichts zu hinterlegen: „Dieses Land erstellen“ erledigt den Rest.',
+      'Nada que depositar: «Construir este país» hace el resto.'
+    ],
     // SOG-0812 : à la place de « fait le reste » quand une source du pays ne se lit qu'avec l'EAD et qu'aucun accès n'est configuré ; {s} : le nom de la source, pris à la fiche
     eadAccess: ['Accès EAD à configurer : sans lui, « Mettre à jour ce pays » ne lit pas {s}.',
       'EAD access to configure: without it, “Update this country” does not read {s}.',
       'EAD-Zugang einzurichten: Ohne ihn liest „Dieses Land aktualisieren“ {s} nicht.',
       'Acceso EAD por configurar: sin él, «Actualizar este país» no lee {s}.'
+    ],
+    eadAccessBuild: ['Accès EAD à configurer : sans lui, « Construire ce pays » ne lit pas {s}.',
+      'EAD access to configure: without it, “Build this country” does not read {s}.',
+      'EAD-Zugang einzurichten: Ohne ihn liest „Dieses Land erstellen“ {s} nicht.',
+      'Acceso EAD por configurar: sin él, «Construir este país» no lee {s}.'
     ],
     // SOG-0823 (B2) : à jour, mais construit à un cycle qui n'est plus celui en vigueur : jamais « cycle en cours »
     freshOlder: ['Rien à faire : aucune source plus récente n’est connue, lu par la version actuelle.',

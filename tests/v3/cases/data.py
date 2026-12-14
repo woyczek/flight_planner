@@ -19391,3 +19391,37 @@ def k1734(c):
         finally:
             p.terminate()
             p.wait(10)
+
+
+@case('K1735', "No aeronautical base: AeroDB.baseAbsent() gives one sentence and one gesture; Données shows them, then « Base construite. » and « Préparer un vol » after the first build; a country never built says « Construire ce pays »", 'K',
+      tags=('data',), static=True, rule='ergonomist, 14 December 2026, for the beta testers: one « base absent » function for Data, Fuel and the Map; after the first build « Préparer un vol »')
+def k1735(c):
+    import json
+    import shutil
+    import subprocess
+    src = lambda *p: c.root.joinpath(*p).read_text(encoding='utf-8')
+    panels, module, texts, screen = (src('modules', 'data', n) for n in ('panels.js', 'module.js', 'texts.js', 'screen.js'))
+    c.ok("baseAbsent: () => loadOwn('base_absent.js', 'AeroDBBaseAbsent')" in src('frame', 'aerodb', 'aerodb.js') and "'aerodb/base_absent.js'" in src('frame', 'sw.js')
+         and 'S.ctx.aerodb?.baseAbsent?.()' in screen, '', 'aerodb offers it, offline too, and Données asks it', what='wiring')
+    flat = lambda s: ' '.join(s.split())
+    c.ok('tt(built ? TX.baseBuilt : a.text)' in flat(panels) and 'data-act="build-base"' in panels and 'data-base-plan href="?app=pilot#fuel"' in panels and 'noBaseHere' not in texts
+         and 'base-reload' not in module + panels and "ctx.query?.base === 'build'" in flat(module), '', 'the head shows its words; after the first build the gesture leads to Fuel', what='data')
+    sheet = flat(src('modules', 'data', 'countries.js'))
+    c.ok("const neverBuilt = id => id !== 'nat' && !S.d.pub?.base?.[id] && !['up-to-date', 'stale'].includes(S.status?.zones?.[id]?.state);" in sheet
+         and 'neverBuilt(id) ? byZone(id, T.build, T.buildZone) : byZone(id, T.update, T.updateZone)' in sheet and 'neverBuilt(id) ? TX.now.build : TX.now[n.k]' in sheet
+         and "build: ['Construire ce pays'," in texts, '', 'a country never built: « Construire ce pays », and the sentence above it names the same button', what='sheet')
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: base_absent.js was not run')
+        return
+    script = 'globalThis.window = {};\n' + src('frame', 'aerodb', 'base_absent.js') + """
+const api = base => ({ publication: () => base ? Promise.resolve({ base }) : Promise.reject(new Error('unread')) });
+const here = { info: () => ({ lan: false }) }, f = window.AeroDBBaseAbsent;
+Promise.all([f(api({}), here), f(api({ nat: {} }), here), f(api({ fr: {} }), here), f(api(null), here), f(api({}), null), f(api({}), { info: () => ({ lan: true }) })])
+  .then(r => process.stdout.write(JSON.stringify(r)));"""
+    out = json.loads(subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60).stdout or '[]')
+    c.eq([None if x is None else (x['text'][0], x['action'] and (x['action']['label'][0], x['action']['href'])) for x in out],
+         [('Aucune base aéronautique sur ce poste.', ('Construire une base', '?app=maintenance#data?base=build'))] * 2 + [None, None]
+         + [('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', None)] * 2,
+         'absent with nothing published (the NAT tracks do not count), silent when a zone is published or the publication was not read; the gesture only with its own launcher', what='function')
+    c.ok(all(len(x['text']) == 4 and len(set(x['text'])) == 4 and (not x['action'] or len(x['action']['label']) == 4) for x in out if x), '', 'four languages', what='languages')

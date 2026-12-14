@@ -93,6 +93,7 @@ import {
 } from './packs.js';
 import {
   addCountry,
+  openCountryById,
   closeSheet,
   CW_STYLE,
   cwInit,
@@ -387,6 +388,7 @@ function onClick(e) {
   if (e.target.closest?.('[data-act="map-home"]')) return mapHome();
   const mz = e.target.closest?.('[data-act="map-zoom"]');
   if (mz) return mapZoomButton(mz.dataset.dir);
+  if (e.target.closest?.('[data-act="build-base"]')) return askBase();
   const sr = e.target.closest?.('[data-act="status-retry"]');
   if (sr) return sr.disabled ? undefined : retryStatus(); // « Réessayer » de la ligne « état non lu » : relit l'état seul
   const zf = e.target.closest?.('[data-act="zone-filter"]');
@@ -548,6 +550,20 @@ async function setCertified(want) {
     .ids); // l'état par zone dépend de la coche (les sources personnelles comptent dans « fichiers changés ») : relu
   return renderBuild();
 }
+/** « Construire une base » (aucune base) : le choix du pays apparaît à la place du bouton, sous le doigt. */
+function askBase() {
+  S.baseAsk = true;
+  renderBuild();
+  S.body?.querySelector('[data-pick-base]')?.focus({
+    preventScroll: true
+  });
+}
+/** Le pays choisi : il entre dans la couverture et sa fiche s'ouvre, avec ses gestes (télécharger, construire). */
+function pickBase(zone) {
+  S.baseAsk = false;
+  openCountryById(zone);
+  addCountry(zone);
+}
 /** Une case des panneaux (zone, source sous licence personnelle, État des procédures) change : le choix est retenu, le panneau redessiné
  *  (les sources proposées suivent les zones cochées). */
 function onChange(e) {
@@ -556,6 +572,7 @@ function onChange(e) {
   if (e.target instanceof HTMLSelectElement && corrInput(e)) return;
   const t = e.target;
   if (t instanceof HTMLSelectElement && t.matches('[data-add-zone]')) return t.value && addZone(t.value);
+  if (t instanceof HTMLSelectElement && t.matches('[data-pick-base]')) return t.value && pickBase(t.value);
   if (t instanceof HTMLInputElement && t.dataset.packCov) return togglePackZone(t.dataset.packCov, t.checked, t.closest('[data-pack]')
     ?.dataset.pack); // un pays d'un thème : sa case (SOG-0165)
   if (t instanceof HTMLInputElement && t.dataset.packSwitch) return togglePack(t.dataset.packSwitch, t
@@ -715,6 +732,7 @@ export async function mount(el, ctx) {
     picked: new Set(), // États des procédures cochés (aucun par défaut)
     codes: '', // le champ des types OACI des appareils (vide : les types de la flotte)
     codesBad: [], // les types refusés au dernier geste (dits dans le panneau, aucun appel)
+    baseAsk: ctx.query?.base === 'build', // « Construire une base » touché (ou son lien) : le choix du pays
     known: M.knownVerbs(null), // les verbes du lanceur (regen/verbs), lus au montage
     run: null, // le travail suivi, de n'importe quel jeu : { phase: 'running' | 'stopping', t0, ctrl, set, verb ('build' | 'fetch' | 'purge' | 'publish'), dry, args }
     asking: false, // la question d'une purge ou d'une publication de fiches est posée : les boutons restent gris

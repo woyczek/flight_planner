@@ -871,7 +871,26 @@ function statusLineHtml(groups) {
   return S.statusP || S.statusRetry ? `<p class="f-muted" role="status" data-status-reading>${esc(tt(TX.stateReading))}</p>` : `<p class="f-muted" data-status-unread>${esc(tt(TX.stateUnknown, { r: stateWhy() }))}</p>`;
 }
 
+/** La tête quand il n'y a aucune base (AeroDB.baseAbsent) : sa phrase ; son geste ouvre ici le choix du pays, dont la fiche porte les gestes. Après la première construction de la page : « Base
+ *  construite. » et « Préparer un vol » (Pilote › Carburant, chargé neuf : la base y est lue, sans avoir à le dire). '' : la tête ordinaire. */
+let sawAbsent = false; // la page a vu le poste sans base : la construction qui suit est la première
+function absentHeadHtml() {
+  const a = S.d.absent;
+  if (a) sawAbsent = true;
+  const built = sawAbsent && Object.entries(S.status?.zones || {}).some(([z, v]) => z !== 'nat' && (v?.state === 'up-to-date' || v
+    ?.state === 'stale'));
+  if (!built && (!a || S.d.cov.ids.some(z => z !== 'nat'))) return '';
+  const list = (S.d.zones || []).filter(z => z.id !== 'nat').map(z => [z.id, nameOf(z.id)]).sort((x, y) => x[1].localeCompare(y[1]));
+  const pick = S.baseAsk ? `<label>${esc(tt(TX.addZone))} <select data-pick-base><option value="">${esc(tt(TX.addZonePick))}</option>${list.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('')}</select></label>` :
+    a?.action ? `<button type="button" class="primary" data-act="build-base">${esc(tt(a.action.label))}</button>` : '';
+  const gesture = built ? `<a class="f-btn primary" data-base-plan href="?app=pilot#fuel">${esc(tt(TX.basePlan))}</a>` : a.action ? pick : '';
+  return `<div class="d-statehead" data-state-head data-no-base="${built ? 'built' : 'absent'}"><p class="d-cap" data-state-sentence>${esc(tt(built ? TX.baseBuilt : a.text))}</p>
+    ${gesture ? `<p class="d-verbs">${gesture}</p>` : ''}${opAreaHtml('base', 'head')}</div>`;
+}
+
 function stateHeadHtml() {
+  const absent = absentHeadHtml();
+  if (absent) return absent;
   const groups = balance().groups,
     z = n => count('zone', n),
     bal = (k, n) => tt(TX.bal[k][n === 1 ? 0 : 1], {

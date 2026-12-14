@@ -680,7 +680,6 @@
         else reading.delete(path);
       });
     };
-
     // ---- lectures LENTES d'une zone (SOG-0349, contrat du cadre : une lecture partagée par chemin, patiente, jamais annulée par une borne) : la question n'attend que readWait (ou que le cadre dise la lecture tenue : limite, file, hors ligne) ; la part
     // est alors « en cours » (ni vide ni absente), la lecture CONTINUE, UNE seule par chemin (les questions suivantes s'y raccrochent), et à son arrivée la part est gardée et `change` est annoncé : la Carte se repeint.
     const slow =
@@ -2872,6 +2871,7 @@
         }
         return out;
       },
+      baseAbsent: () => loadOwn('base_absent.js', 'AeroDBBaseAbsent').then(() => window.AeroDBBaseAbsent(api, launcher)),
       // ---- pour le module Données (lot D1, SPEC § 5 « For the Données module ») : ce qui est publié, les zones, le catalogue
       /** Ce qui est publié, SANS charger la base : la liste du lecteur, le manifeste, le meta.json de chaque cycle d'une zone,
        *  proc/<cycle>/index.json, sia/vfr/index.json et la liste d'AircraftDB/ seulement. { base: { zone: { cycles: { date: {

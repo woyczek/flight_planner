@@ -350,6 +350,8 @@ export async function load(fresh = false) {
       .route.read ? null : S.ctx.data.get(ROUTE_MEM).catch(() => null), ask('packs'), S.statusLastRead ? null : S.ctx.data.get(
         STATUS_LAST).catch(() => null)
     ]);
+  const absent = await S.ctx.aerodb?.baseAbsent?.().catch(() =>
+    null); // « base absente » : la phrase et le geste d'AeroDB (stateHeadHtml)
   if (S !== me) return; // démonté, ou remplacé, pendant la lecture
   // les cycles RAD et points FRA importés sur ce poste (SOG-0125) : lus une fois par montage, puis la fin d'un import les tient à jour
   if (!S.route.read) {
@@ -374,7 +376,8 @@ export async function load(fresh = false) {
     zones: list,
     byState,
     cov,
-    packs: M.packsOf(packsRaw) // les paquets de pays d'aerodb (packs()), [] sans lui : le bloc n'est alors pas dessiné (SOG-0065)
+    packs: M.packsOf(packsRaw), // les paquets de pays d'aerodb (packs()), [] sans lui : le bloc n'est alors pas dessiné (SOG-0065)
+    absent
   };
   // les zones à construire : toute la couverture (plus aucune sélection à la main : SOG-0262)
   S.ticked = new Set(cov.ids);
