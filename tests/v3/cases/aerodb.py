@@ -10468,7 +10468,9 @@ def k232(c):
         r = run('LF', 'K')
         c.eq({k: [v['state'], v['cached'], [x['code'] for x in v['reasons']]] for k, v in r['states'].items()}, {'LF': ['missing', {'state': 'present', 'files': 2}, ['not-built']], 'K': ['missing', {'state': 'present', 'files': 1}, ['not-built']]},
              'the caches are there (two aerodromes of the eAIP, the CIFP zip), nothing built: « not-built », not « not-fetched »', what='cached')
-        idx = lambda cycle, ids: ((data / 'proc' / cycle).mkdir(parents=True, exist_ok=True), (data / 'proc' / cycle / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': cycle, 'aerodromes': {i: {'status': 'official', 'reader': 1} for i in ids}}), encoding='utf-8'))      # SOG-0864: entries carry the stamp of their reader (K1585 has the cases of the guard)
+        import proc_cifp
+        import proc_sia
+        idx = lambda cycle, ids: ((data / 'proc' / cycle).mkdir(parents=True, exist_ok=True), (data / 'proc' / cycle / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': cycle, 'aerodromes': {i: {'status': 'official', 'reader': (proc_sia if i.startswith('LF') else proc_cifp).READER['version']} for i in ids}}), encoding='utf-8'))      # SOG-0864: entries carry the CURRENT stamp of their reader, read from it (K1585 has the cases of the guard)
         idx('2026-10-01', ['LFBD', 'K01', '00R'])
         idx('2026-11-26', ['LFBD', 'LFPO', 'KSEA'])         # a cycle to come: never taken
         r = run('LF', 'K')
@@ -29095,12 +29097,13 @@ def k1538(c):
     import zipfile
     from pathlib import Path
     S, P, RJ, calls, restore = _eaipl_modules()
+    import proc_cifp
     try:
         with tempfile.TemporaryDirectory() as td:
             data = Path(td) / 'data'
             built = data / 'proc' / '2026-11-26'
             built.mkdir(parents=True)
-            (built / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': '2026-11-26', 'aerodromes': {'LFZK': {'SID': 1, 'STAR': 0, 'APP': 1, 'reader': 1}, 'KJFK': {'SID': 2, 'reader': 1}}}), encoding='utf-8')      # SOG-0864: stamped entries (an unstamped index is stale, K1585)
+            (built / 'index.json').write_text(json.dumps({'schema': 1, 'cycle': '2026-11-26', 'aerodromes': {'LFZK': {'SID': 1, 'STAR': 0, 'APP': 1, 'reader': S.READER['version']}, 'KJFK': {'SID': 2, 'reader': proc_cifp.READER['version']}}}), encoding='utf-8')      # SOG-0864: entries stamped by the CURRENT readers (an unstamped or older one is stale, K1585)
             sia = data / 'local' / 'sources' / 'sia' / '2026-11-26'
             sia.mkdir(parents=True)
             (sia / 'XML_SIA_2026-11-26.xml').write_text('<SiaExport/>', encoding='utf-8')      # the base of the zone, taken from the SIA export zip
