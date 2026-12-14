@@ -452,15 +452,15 @@ export function circuitVerdict(icao, vac) {
 }
 /** SOG-0855 (l'ergonome, 14 déc. 2026, « la flèche MD/MG » de l'utilisateur) : les flèches de main d'un terrain, un SYMBOLE de la main lue, jamais un tracé. Par piste, la main de la source la
  *  plus haute : le tracé relu qui la nomme (sa main), sinon la VAC lue ; deux mains : deux flèches pleines (la préférence, `preferred`, se lit sur la fiche : le creux ne dit
- *  que « non relu », l'ergonome, 14 déc. 2026) ; « non lu » ou doute, le XML (il n'a pas de piste) et la main réglementaire : aucune flèche. Chacune est au bout de la piste dans le sens du décollage (le seuil de la piste
- *  opposée) et tourne du côté lu ; sa taille est fixe à l'écran (ARROW px) ; rien aux zooms où la Carte ne dessine pas les pistes (sous le seuil de la compagnie,
- *  S.runwayZoom : la règle de procs.js runwayArrows, le zoom lu à l'échelle de la vue comme draw.js, MapsRender.zoomOf), ni quand l'un des deux seuils manque (jamais une position devinée). Rend [{ runway, hand: 'left' | 'right', source: 'read' | 'vac', s: { x, y }, c: { x, y }, e: { x, y } }] : le départ, le point de
+ *  que « non relu », l'ergonome, 14 déc. 2026) ; « non lu » ou doute, le XML (il n'a pas de piste) et la main réglementaire : aucune flèche. Chacune dessine le dernier virage, toujours VERS la piste (l'utilisateur, 14 déc. 2026) : partie du côté lu,
+ *  elle finit sur l'axe prolongé côté approche, pointée vers le seuil du QFU, derrière son numéro ; sa taille est fixe à l'écran (ARROW px) ; rien aux zooms où la Carte ne dessine pas les pistes (sous le seuil de la compagnie,
+ *  S.runwayZoom : la règle de procs.js runwayArrows, le zoom lu à l'échelle de la vue comme draw.js, MapsRender.zoomOf), ni quand la Carte ne dessine pas la piste (ses deux seuils dans S.runways : jamais une position devinée). Rend [{ runway, hand: 'left' | 'right', source: 'read' | 'vac', s: { x, y }, c: { x, y }, e: { x, y } }] : le départ, le point de
  *  contrôle et la pointe de la courbe. */
-const ARROW = 14;
+const ARROW = 14,
+  BACK = 28;
 export function handArrows(icao, toC) {
   loadRunways(icao);
   const V = circuitVerdict(icao, true),
-    geo = new Map(rwysOf(icao).filter(w => w.lat !== null).map(w => [w.id, w])),
     hands = new Map();
   for (const t of V.read)
     for (const r of t.runways || [])
@@ -473,45 +473,54 @@ export function handArrows(icao, toC) {
       source: 'vac',
       list: w.verdict === 'mg' ? ['left'] : w.verdict === 'md' ? ['right'] : ['left', 'right']
     });
-  const out = [];
+  // les pistes que la Carte DESSINE (procs.js runwayArrows lit S.runways) : une flèche de main n'existe qu'à côté de sa piste dessinée (l'utilisateur, 14 déc. 2026 :
+  // « À ce niveau de zoom, on n'est pas censé les voir ») — les deux seuils connus de la Carte, au zoom où elle trace les pistes ; sinon rien
+  const drawn = new Map((S.runways?.get(String(icao || '').toUpperCase()) || []).filter(r => Number.isFinite(+r?.lat) && Number.isFinite(+r
+      ?.lon)).map(r => [
+      String(r.id ?? '').trim().toUpperCase().replace(/^RW/, ''), r
+    ])),
+    out = [];
   for (const [runway, h] of hands) {
-    const a = geo.get(runway),
-      b = geo.get(recip(runway));
+    const a = drawn.get(runway),
+      b = drawn.get(recip(runway));
     if (!a || !b) continue;
-    const p = toC(a.lat, a.lon),
-      q = toC(b.lat, b.lon),
+    const p = toC(+a.lat, +a.lon),
+      q = toC(+b.lat, +b.lon),
       len = Math.hypot(q.x - p.x, q.y - p.y);
     // la flèche paraît aux mêmes zooms que les pistes (l'ergonome, 14 déc. 2026) : le zoom de la vue, ses pixels par degré de longitude au seuil
-    const zoom = window.MapsRender?.zoomOf?.(Math.abs(toC(a.lat, a.lon + .01).x - p.x) * 100);
+    const zoom = window.MapsRender?.zoomOf?.(Math.abs(toC(+a.lat, +a.lon + .01).x - p.x) * 100);
     if (!(zoom >= S.runwayZoom) || !(len > 0)) continue;
+    // u : le sens de l'atterrissage sur ce QFU (du seuil de la piste vers celui de la piste opposée) ; la flèche dessine le DERNIER VIRAGE (l'utilisateur, 14 déc. 2026 :
+    // « elles sont toujours « vers » la piste ») : partie du côté de la main (la base), elle tourne sur l'axe prolongé, côté approche, et finit pointée vers le seuil,
+    // derrière la place du numéro (BACK px : 11 px derrière le seuil, le cartouche et de l'air)
     const u = {
         x: (q.x - p.x) / len,
         y: (q.y - p.y) / len
       },
-      s = {
-        x: q.x + u.x * 4,
-        y: q.y + u.y * 4
+      e = {
+        x: p.x - u.x * BACK,
+        y: p.y - u.y * BACK
+      },
+      c = {
+        x: e.x - u.x * ARROW,
+        y: e.y - u.y * ARROW
       };
     for (const hand of h.list) {
-      const k = hand === 'left' ? 1 : -1, // la gauche du pilote qui décolle, à l'écran (y vers le bas) : (u.y, -u.x)
+      const k = hand === 'left' ? 1 : -1, // la gauche du pilote en finale, à l'écran (y vers le bas) : (u.y, -u.x)
         n = {
           x: u.y * k,
           y: -u.x * k
-        },
-        c = {
-          x: s.x + u.x * ARROW,
-          y: s.y + u.y * ARROW
         };
       out.push({
         runway,
         hand,
         source: h.source,
-        s,
-        c,
-        e: {
+        s: {
           x: c.x + n.x * ARROW,
           y: c.y + n.y * ARROW
-        }
+        },
+        c,
+        e
       });
     }
   }

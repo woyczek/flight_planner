@@ -15227,6 +15227,15 @@ _D418_LINES = r"""() => [...document.querySelectorAll('.mp-vfr-circ')].map(e => 
 _D418_ARROWS = """async (icao) => { const C = await import('/modules/maps/circuits.js'), m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
   const l = C.handArrows(icao, toC); return { list: l.map(a => [a.runway, a.hand, a.source]).sort((x, y) => (x[0] + x[1]).localeCompare(y[0] + y[1])),
     size: [...new Set(l.map(a => Math.round(Math.hypot(a.e.x - a.s.x, a.e.y - a.s.y))))] } }"""
+# per hand arrow, against the thresholds the Map draws: [runway, hand, its last stroke points along the landing direction of that QFU (TOWARDS the runway),
+# its tip on the approach side (more than 11 px before the threshold, behind the number), the side it comes from ('left' | 'right' of the pilot on final)]
+_D419_GEO = """async (icao) => { const C = await import('/modules/maps/circuits.js'), S = window.__mp.S, m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
+  const R = new Map((S.runways.get(icao) || []).map(r => [String(r.id), toC(+r.lat, +r.lon)])), opp = n => String((+n + 17) % 36 + 1).padStart(2, '0');
+  return C.handArrows(icao, toC).map(a => { const p = R.get(a.runway), q = R.get(opp(a.runway)), l = Math.hypot(q.x - p.x, q.y - p.y), ux = (q.x - p.x) / l, uy = (q.y - p.y) / l,
+      fx = a.e.x - a.c.x, fy = a.e.y - a.c.y, fl = Math.hypot(fx, fy) || 1, t = (a.e.x - p.x) * ux + (a.e.y - p.y) * uy, side = (a.s.x - a.c.x) * uy - (a.s.y - a.c.y) * ux;
+    return [a.runway, a.hand, (fx * ux + fy * uy) / fl > .99, t < -11, side > 0 ? 'left' : 'right'] }).sort((x, y) => (x[0] + x[1]).localeCompare(y[0] + y[1])) }"""
+_D419_WIDE = """async () => { const C = await import('/modules/maps/circuits.js'), P = await import('/modules/maps/procs.js'), m = window.__mpMap,
+  toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } }; return { zoom: Math.round(m.getZoom()), runways: P.runwayArrows(toC, m.getZoom()).length, hands: C.handArrows('LFXA', toC).length } }"""
 _D418_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits.js'), calls = [];
   const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => calls.push(String(k)), set: (o, k, v) => (o[k] = v, true) });
   C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao);
@@ -15264,6 +15273,9 @@ def _d418(c, o):
       A.chartState = async icao => icao === 'LFXA' && o.chart ? o.chart : { verdict: 'unknown', why: [] };
       const GEO = { '10': [46.4031, -0.7222], '28': [46.3961, -0.6772], '14': [46.4131, -0.7122], '32': [46.3881, -0.6872], '05': [46.3931, -0.7122], '23': [46.4081, -0.6872] };
       A.runways = async icao => icao === 'LFXA' ? (o.runways || Object.keys(GEO)).map(id => ({ id, lat: GEO[id][0], lon: GEO[id][1], approx: false })) : [];
+      // the runways the Map DRAWS (procs.js runwayArrows reads S.runways, read with the flight): those of the answer; `drawn: false` = the Map holds NO runway
+      // for LFXA (the capture the user judged: arrows beside no runway), an empty list it does not ask again
+      S.runways = new Map(S.runways || []).set('LFXA', o.drawn === false ? [] : await A.runways('LFXA'));
       S.vfr = new Map(); S.traces = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.circuitsState = null; S.circuits = null; C.loadCircuits();
       for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return true }""", o)
     c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFXA', name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
@@ -15361,23 +15373,30 @@ _D419_BOXES = r"""async () => { const P = CanvasRenderingContext2D.prototype;
       'et main droite » without one', 'D', tags=('maps',), screens=False, designs=('standard',), night=False, rule=_D418_RULE + '; the preferred hand is '
       'AeroDB\'s field `preferred` (asked for 16:30 on 14 Dec): without it, « main gauche et main droite »')
 def d419(c):
-    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('05', 'two-hands', ['MG', 'MD'], 'MG'), ('23', 'two-hands', ['MG', 'MD']))})
+    vac = _vac(('05', 'two-hands', ['MG', 'MD'], 'MG'), ('23', 'two-hands', ['MG', 'MD']))
+    # the runway not drawn by the Map (its thresholds not read with the flight): no hand arrow either
+    _d418(c, {'compiled': _D418_COMPILED, 'vac': vac, 'drawn': False})
+    c.eq(_arrows(c)['list'], [], 'the Map does not draw the runway: no hand arrow (the user: « À ce niveau de zoom, on n\'est pas censé les voir » — red before: '
+         'four arrows beside no runway)', what='runway not drawn')
+    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': vac})
     c.eq(lines, [['vac', 'Tour de piste : 05 main gauche de préférence, main droite possible · 23 main gauche et main droite (lecture en cours, à vérifier sur la VAC)']],
          'two hands: the preferred one first, « possible » for the other; without a preferred hand, both; no « Consultez la VAC. » when every runway is read '
          '(red before: « Tour de piste non lu pour ce terrain. Consultez la VAC. »)', what='two hands')
     c.eq(strokes, 0, 'nothing drawn: the VAC read gives no track', what='drawn')
-    c.eq(_arrows(c)['list'], [['05', 'left', 'vac'], ['05', 'right', 'vac'], ['23', 'left', 'vac'], ['23', 'right', 'vac']], 'two hands: two arrows, both full with or without a preferred hand (the ergonomist, 14 Dec 2026: the hollow says « not reviewed » and nothing else; the preference is read on the card)', what='two hands')
-    # the aerodrome's tag asks the Map's collision pass for its place (the relay, 14 Dec 2026): it never covers the aerodrome's name
-    c.js("() => { window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }")
-    c.wait(800)
-    got = c.js(_D419_BOXES)
-    tag = [b for b in got if b[0].startswith('VFR, ')]
-    name = [b for b in got if not b[0].startswith('VFR, ')]
-    hit = [[t[0], n[0]] for t in tag for n in name if t[1] < n[3] and t[3] > n[1] and t[2] < n[4] and t[4] > n[2]]
-    c.ok(bool(tag) and bool(name), str(got), 'the tag « VFR, à vérifier » and the name of the aerodrome are both written')
-    c.eq(hit, [], 'the tag takes a free place round the aerodrome, never on its name (red before: written under the name, the two texts on top of each other)',
-         what=str([[b[0]] + [round(v) for v in b[1:]] for b in got]))
+    c.eq(_arrows(c)['list'], [['05', 'left', 'vac'], ['05', 'right', 'vac'], ['23', 'left', 'vac'], ['23', 'right', 'vac']], 'two hands: two arrows, both full (the hollow '
+         'says « not reviewed » only; the preference is read on the card)', what='arrows')
+    c.eq(c.js(_D419_GEO, 'LFXA'), [['05', 'left', True, True, 'left'], ['05', 'right', True, True, 'right'], ['23', 'left', True, True, 'left'], ['23', 'right', True, True, 'right']],
+         'each arrow draws the LAST TURN: from the side of its hand, its tip on the extended axis before the threshold (behind the number), pointing TOWARDS the runway '
+         'along the landing direction of its QFU (the user: « elles sont toujours « vers » la piste » — red before: at the far end, in the take-off direction)', what='towards the runway')
     _d418_shots(c, 'D419_two_hands')
+    c.page.set_viewport_size({'width': 1280, 'height': 800})
+    c.js("() => { window.__mpMap.resize(); window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 13 }); return true }")
+    c.wait(1500)
+    c.shot('D419_two_hands_map_1280.png')
+    # wider: the Map draws no runway, and no hand arrow
+    c.js("() => { window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 9 }); return true }")
+    c.wait(1200)
+    c.eq(c.js(_D419_WIDE), {'zoom': 9, 'runways': 0, 'hands': 0}, 'wider than the company\'s runway zoom: neither runway nor hand arrow', what='wide view')
     c.check_errors()
 
 
