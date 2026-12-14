@@ -1,7 +1,7 @@
 /* La CAUSE d'une lecture de PDF qui n'est pas prête, et le GESTE qui la lève : UNE fonction, quatre langues (SOG-0843, l'ergonome, 14 déc. 2026).
    Code pur : ni DOM, ni réseau, ni stockage. Lu par la Carte (la ligne de cause d'une VAC qui ne se superpose pas) et par l'atlas des sources (l'aperçu d'une page) ;
    le lanceur ne donne JAMAIS un texte, seulement un CODE d'une liste fermée (tools/pdf_guard.py cause_of ; l'aperçu : tools/source_atlas.py), la phrase est écrite ICI.
-   Les trois causes — la lecture est absente, trop ancienne, trop récente — disent le même geste : lancer le script d'installation sur le poste du lanceur. Le nom d'une
+   Deux causes — la lecture est absente, trop ancienne — disent le même geste : lancer le script d'installation sur le poste du lanceur ; trop récente : mettre la suite à jour. Le nom d'une
    bibliothèque (« pypdfium2 »…) n'est jamais dit au pilote. Un code qui n'est pas de la liste est « raison inconnue », jamais un texte recopié.
    Rangs : [fr, en, de, es], comme les textes du cadre (t(row)). */
 
@@ -17,13 +17,16 @@ const CAUSE = {
     'Das PDF-Lesen dieses Starters ist zu alt.',
     'La lectura de PDF de este lanzador es demasiado antigua.'
   ],
-  new: ['La lecture des PDF de ce lanceur est trop récente pour la suite.',
-    'The PDF reading of this launcher is too recent for the suite.', 'Das PDF-Lesen dieses Starters ist für die Suite zu neu.',
-    'La lectura de PDF de este lanzador es demasiado reciente para la suite.'
+  new: [
+    'La lecture des PDF de ce lanceur est trop récente pour la suite : mettez la suite à jour. Si elle est à jour, cette version n’est pas encore vérifiée.',
+    'The PDF reading of this launcher is too recent for the suite: update the suite. If it is up to date, this version is not verified yet.',
+    'Das PDF-Lesen dieses Starters ist für die Suite zu neu: die Suite aktualisieren. Ist sie aktuell, so ist diese Version noch nicht geprüft.',
+    'La lectura de PDF de este lanzador es demasiado reciente para la suite: actualice la suite. Si está al día, esta versión todavía no está verificada.'
   ]
 };
 
-/** Le geste, le même pour les trois causes. */
+/** Le geste, le même pour « absente » et « trop ancienne ». « Trop récente » n'en a pas : le script remettrait la version trop récente (un site de paquets partagé ne se
+ *  redescend pas : Sécurisation) ; sa phrase dit elle-même de mettre la suite à jour (l'ergonome, 14 déc. 2026). */
 const GESTURE = ['Sur le poste du lanceur, lancez installer_bibliotheques.cmd, dans le dossier de la suite, puis relancez le lanceur.',
   'On the launcher’s workstation, run installer_bibliotheques.cmd, in the suite folder, then restart the launcher.',
   'Auf dem Rechner des Starters installer_bibliotheques.cmd im Suite-Ordner ausführen, dann den Starter neu starten.',
@@ -46,13 +49,13 @@ const IMPOSSIBLE = ['Aperçu impossible :', 'Preview not possible:', 'Vorschau n
 
 const own = (table, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
 
-/** La cause et son geste, une seule phrase de deux membres, pour un code de CAUSES ; null pour tout autre code (la ligne n'est alors pas dite). */
+/** La cause et, sauf « trop récente », son geste, pour un code de CAUSES ; null pour tout autre code (la ligne n'est alors pas dite). */
 export function pdfCause(code) {
   const c = own(CAUSE, code);
-  return c ? c.map((w, i) => `${w} ${GESTURE[i]}`) : null;
+  return !c ? null : code === 'new' ? [...c] : c.map((w, i) => `${w} ${GESTURE[i]}`);
 }
 
-/** Ce que dit l'aperçu d'une page quand il n'est pas possible : les trois causes disent la cause et le geste ; toute autre raison : « Aperçu impossible : » et la phrase fixe de son code,
+/** Ce que dit l'aperçu d'une page quand il n'est pas possible : les trois causes disent ce que dit pdfCause ; toute autre raison : « Aperçu impossible : » et la phrase fixe de son code,
  *  « raison inconnue » pour un code qui n'est pas de la liste. */
 export function previewReason(code) {
   return pdfCause(code) || IMPOSSIBLE.map((w, i) => `${w} ${(own(REASON, code) || REASON.unknown)[i]}.`);

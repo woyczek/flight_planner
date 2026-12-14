@@ -1190,7 +1190,7 @@ def k1704(c):
     c.eq([got['thrown'], got['shape'], got['bare'], got['bounds']], [{'state': 'unavailable'}] * 4, 'a failing job, a field of another type, no answer, an answer under bounds: « unavailable » (never « ready », never « absent »)', what='unavailable')
 
 
-@case('K1706', 'The cause of an unready PDF reading and the gesture that lifts it, ONE function in four languages (frame/lib/pdf_cause.js): absent, too old, too recent say the same gesture (run the install script on the launcher\'s workstation); « pypdfium2 » is never said; outside the three causes the preview says « Aperçu impossible : » and the fixed phrase of a CLOSED code, an unknown code is « raison inconnue », never a text copied from a child; `pdf/status` gives the code (cause_of), the atlas gives the code of a refused preview',
+@case('K1706', 'The cause of an unready PDF reading and the gesture that lifts it, ONE function in four languages (frame/lib/pdf_cause.js): absent and too old say the same gesture (run the install script on the launcher\'s workstation), too recent says « mettez la suite à jour » and no gesture; « pypdfium2 » is never said; outside the three causes the preview says « Aperçu impossible : » and the fixed phrase of a CLOSED code, an unknown code is « raison inconnue », never a text copied from a child; `pdf/status` gives the code (cause_of), the atlas gives the code of a refused preview',
       'K', static=True,
       rule='SOG-0843 (the ergonomist, 14 Dec 2026): « absente : La lecture des PDF n\'est pas installée sur ce lanceur. », « trop ancienne », « trop récente pour la suite », one gesture for the three; never the child\'s text on the pilot\'s screen; replaces « PDF preview unavailable » and the line « voir Données › Lecture des PDF »')
 def k1706(c):
@@ -1215,13 +1215,20 @@ def k1706(c):
                'Auf dem Rechner des Starters installer_bibliotheques.cmd im Suite-Ordner ausführen, dann den Starter neu starten.',
                'En el equipo del lanzador, ejecute installer_bibliotheques.cmd, en la carpeta de la suite, y reinicie el lanzador.']
     fr = {'absent': 'La lecture des PDF n’est pas installée sur ce lanceur.', 'old': 'La lecture des PDF de ce lanceur est trop ancienne.',
-          'new': 'La lecture des PDF de ce lanceur est trop récente pour la suite.'}
+          'new': 'La lecture des PDF de ce lanceur est trop récente pour la suite : mettez la suite à jour. Si elle est à jour, cette version n’est pas encore vérifiée.'}
+    # the ergonomist, 14 Dec 2026: a reading too recent has no line of gesture (Sécurisation never goes back a version of a shared site) — the sentence says what to do
+    newer = ['La lecture des PDF de ce lanceur est trop récente pour la suite : mettez la suite à jour. Si elle est à jour, cette version n’est pas encore vérifiée.',
+             'The PDF reading of this launcher is too recent for the suite: update the suite. If it is up to date, this version is not verified yet.',
+             'Das PDF-Lesen dieses Starters ist für die Suite zu neu: die Suite aktualisieren. Ist sie aktuell, so ist diese Version noch nicht geprüft.',
+             'La lectura de PDF de este lanzador es demasiado reciente para la suite: actualice la suite. Si está al día, esta versión todavía no está verificada.']
     c.eq(got['causes'], ['absent', 'old', 'new'], 'the three causes, in this order', what='causes')
-    for k in ('absent', 'old', 'new'):
+    c.eq(got['new'], newer, 'new: its own sentence in four languages, no line of gesture after it (the script would put back the very version that is too new)', what='new')
+    for k in ('absent', 'old'):
         row = got[k]
         c.eq((len(row), row[0], [r.endswith(g) for r, g in zip(row, gesture)]), (4, f'{fr[k]} {gesture[0]}', [True] * 4),
-             f'{k}: the sentence of the cause in French then the gesture, four languages, the same gesture for the three causes', what=k)
+             f'{k}: the sentence of the cause in French then the gesture, four languages, the same gesture for the two causes', what=k)
         c.eq(any('pypdfium' in r.lower() for r in row), False, f'{k}: the name of a library is never on the pilot\'s screen', what='no library')
+    c.eq(any('pypdfium' in r.lower() for r in got['new']), False, 'new: the name of a library is never on the pilot\'s screen', what='no library, new')
     c.eq(got['none'], [None] * 5, 'a code that is not one of the three causes (a reason of a preview, a word of the prototype, empty, null) says no cause', what='closed')
     c.eq([got['prev']['absent'][0], got['prev']['unreadable'], got['prev']['timeout'][0]],
          [f"{fr['absent']} {gesture[0]}", ['Aperçu impossible : PDF illisible, ou mémoire insuffisante.', 'Preview not possible: unreadable PDF, or not enough memory.',

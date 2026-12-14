@@ -16107,9 +16107,10 @@ def d417(c):
     c.shot(f'D417_no_calage_{c.width}.png')      # the ergonomist's screen: a terrain without calage, its line of cause
     sec = card({'kinds': ['VAC'], 'pdf': False, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
     c.eq(sec['nolay'], [PDF_ABSENT], 'the reading of the PDF absent, said by pdf/status: that cause comes first', what='pdf absent')
-    for cause, word in (('old', 'La lecture des PDF de ce lanceur est trop ancienne.'), ('new', 'La lecture des PDF de ce lanceur est trop récente pour la suite.')):
+    for cause, line in (('old', f'La lecture des PDF de ce lanceur est trop ancienne. {PDF_GESTURE}'),
+                        ('new', 'La lecture des PDF de ce lanceur est trop récente pour la suite : mettez la suite à jour. Si elle est à jour, cette version n’est pas encore vérifiée.')):
         sec = card({'kinds': ['VAC'], 'pdf': False, 'cause': cause, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
-        c.eq(sec['nolay'], [f'{word} {PDF_GESTURE}'], f'the reading of the PDF {cause}: its cause and the same gesture, one line, never the name of a library', what=f'pdf {cause}')
+        c.eq(sec['nolay'], [line], f'the reading of the PDF {cause}: its cause and what to do, one line, never the name of a library', what=f'pdf {cause}')
     sec = card({'kinds': ['VAC'], 'pdf': False, 'cause': None, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
     c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué.'], 'the reading not ready and the launcher giving no cause: the line of the PDF is not said (only the three causes are)', what='pdf no cause')
     sec = card({'kinds': ['VAC'], 'pdf': True, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
