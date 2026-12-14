@@ -14962,6 +14962,75 @@ def d391(c):
     d390(c)
 
 
+# ------------------------------------------------------------------------------------------------------ D429 D430
+# every two-point stroke of the next drawing and every text written; per runway of runwayArrows (thresholds projected by the map), the short strokes ON
+# ITS AXIS near its threshold (closer to it than to the opposite one): `n` of them, `on` those with a point over the runway (past its threshold)
+_RWYVEC_JS = """async (setup) => { const P = CanvasRenderingContext2D.prototype, paths = new WeakMap(), S = window.__mp.S;
+  if (setup) S.runways = new Map([['LFXA', await S.ctx.aerodb.runways('LFXA')]]);
+  if (!P.__rwv) { const mv = P.moveTo, ln = P.lineTo, bp = P.beginPath, st = P.stroke, ft = P.fillText;
+    P.beginPath = function (...a) { paths.set(this, []); return bp.apply(this, a) };
+    P.moveTo = function (x, y) { (paths.get(this) || paths.set(this, []).get(this)).push([x, y]); return mv.call(this, x, y) };
+    P.lineTo = function (x, y) { (paths.get(this) || paths.set(this, []).get(this)).push([x, y]); return ln.call(this, x, y) };
+    P.stroke = function (...a) { if (window.__rwv) window.__rwv.s.push({ p: (paths.get(this) || []).slice(), lw: +this.lineWidth }); return st.apply(this, a) };
+    P.fillText = function (t, ...a) { if (window.__rwv) window.__rwv.t.push(String(t)); return ft.call(this, t, ...a) }; P.__rwv = true }
+  window.__rwv = { s: [], t: [] }; (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 900));
+  const R = window.__rwv; window.__rwv = null;
+  const m = window.__mpMap, toC = (la, lo) => { const q = m.project([lo, la]); return { x: q.x, y: q.y } };
+  const W = (await import('/modules/maps/procs.js')).runwayArrows(toC, m.getZoom()), opp = n => String((+n + 17) % 36 + 1).padStart(2, '0'), out = {};
+  for (const w of W) { const o = W.find(x => x.name === opp(w.name)), dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l,
+      L = o ? Math.hypot(o.a.x - w.a.x, o.a.y - w.a.y) : 400, t = q => (q[0] - w.a.x) * ux + (q[1] - w.a.y) * uy, d = q => Math.abs((q[1] - w.a.y) * ux - (q[0] - w.a.x) * uy);
+    const mine = R.s.filter(k => k.p.length === 2 && k.p.every(q => d(q) < 1.5 && t(q) < L / 2) && Math.hypot(k.p[1][0] - k.p[0][0], k.p[1][1] - k.p[0][1]) < 30);
+    out[w.name] = { n: mine.length, on: mine.filter(k => k.p.some(q => t(q) > -2)).length, t: mine.map(k => k.p.map(q => Math.round(t(q)))) } }
+  return { rw: out, texts: R.t.filter(x => x.length <= 3) } }"""
+
+
+@case('D429', 'IFR view: a runway\'s threshold vector is never drawn on the runway — it sits BEYOND it, on the extended axis behind its number, pointing to the threshold '
+      '(at LFRN 28 the user saw an arrow « ⇐ » on the threshold, against the number)', 'D', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='the user, 14 Dec 2026: « retour du bug de la flèche sur le seuil de piste », then « vue ifr : flèche au delà de la piste ». The threshold vector '
+      '(procs.js drawRunways) went from the threshold INTO the runway, above the band of the ground layer (SOG-0857): on the band it read as a mark on the '
+      'runway. Rule (vecFrom): on the extended axis, approach side, behind the place of the number (11 px behind the threshold, half the sign along the axis, '
+      '4 px of air), VEC_PX long, pointing to the threshold in the runway\'s direction; the number keeps its place')
+def d429(c):
+    ground, runways, lat0, lon0 = _ground_0857()
+    c.page.add_init_script("(() => { const t = setInterval(() => { if (window.SiaAero && window.SiaAero.pass) { clearInterval(t); (" + _MAP_PASS + ")() } }, 5) })()")
+    c.context.route(re.compile(r'^https://tiles\.openfreemap\.org/styles/'), lambda route, request=None: route.fulfill(status=200, content_type='application/json', body=_basemap_0857(c.tone, ground, runways)))
+    c.open('maps', docs=fdocs(_ground_flight_0857(lat0, lon0)) + [['cache/maps/state.json', {}, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.js(_RWY0857_JS, [ground, runways])
+    _ground_at(c, 15, 1800, (lon0, lat0))
+    c.wait(600)
+    r = c.js(_RWYVEC_JS, False)
+    c.ok(c.js("() => (window.__mp.S.ground?.strips || []).length") == 1, str(r), 'the runway band of the ground layer is drawn (the case means something)')
+    for n in ('09', '27'):
+        v = r['rw'].get(n, {})
+        c.eq(v.get('n'), 2, f'runway {n}: its vector is drawn (edge and ink)', what=str(v))
+        c.eq(v.get('on'), 0, f'runway {n}: no stroke of its vector over the runway — beyond it, behind its number (red before: from the threshold into the runway)', what=str(v))
+        c.ok(n in r['texts'], str(r['texts']), f'the number {n} is written')
+    c.shot(f'D429_threshold_ifr_{c.width}.png')
+    _ground_at(c, 14, 1500, (lon0, lat0))   # one step out: both ends of the runway and their arrows in the frame, for the ergonomist
+    c.shot(f'D429_threshold_ifr_z14_{c.width}.png')
+    c.check_errors()
+
+
+@case('D430', 'VFR view: no threshold vector on a runway whose circuit hand is known — the hand arrow says it; its number stays; a runway without a known hand keeps '
+      'its vector, beyond the runway as in IFR', 'D', tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='the user, 14 Dec 2026: « vue vfr, fleches indiquant la main du TDP, et/ou tracé. pas la peine de rajouter une flèche si on a un sens de tdp. et on est en '
+      'vfr. » The relay: without a known hand, my choice — the vector as in IFR, beyond the runway (never on it). Hand known = a hand arrow of the runway '
+      '(circuits.js handArrows: a reviewed track naming it, else the VAC read)')
+def d430(c):
+    _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('32', 'mg', ['MG'])), 'runways': ['14', '32', '10', '28']})
+    r = c.js(_RWYVEC_JS, True)
+    v32, v10 = r['rw'].get('32', {}), r['rw'].get('10', {})
+    c.eq(v32.get('n'), 0, 'runway 32, hand read (main gauche): no threshold vector, the hand arrow says the direction (red before: its vector drawn)', what=str(v32))
+    c.ok('32' in r['texts'], str(r['texts']), 'the number 32 stays')
+    c.eq(v10.get('n'), 2, 'runway 10, no hand read: its vector is drawn', what=str(v10))
+    c.eq(v10.get('on'), 0, 'runway 10: beyond the runway, never on it', what=str(v10))
+    _d418_shots(c, 'D430_threshold_vfr')
+    c.check_errors()
+
+
 def _basemap_0857(tone, ground, runways):
     """A basemap like the aeroway layer of a vector basemap: the background (DARK at night: the band must dominate there as by day), an apron and the runway surface in the colours it gives them."""
     import json as _j

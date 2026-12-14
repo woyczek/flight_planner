@@ -340,7 +340,7 @@ export const twyColor = dark => dark ? `rgba(225,225,225,${TWY_ALPHA})` : `rgba(
 export const rwyInk = dark => dark ? '#ffffff' : '#111111';
 const rwId = r => String(r?.id ?? '').trim().toUpperCase().replace(/^RW/, '');
 /** Les bandes de piste des terrains `icaos` : une par paire de seuils connus (la piste et sa piste opposée dans S.runways), { a, b, wpx } en coordonnées de la vue (toC : (lat, lon) → { x, y }) ; une piste sans sa piste opposée n'a pas de bande
- *  (son vecteur de seuil reste). La largeur est 30 m réels, bornée à 7..16 px : plus étroite elle disparaît de loin, plus large elle écrase la voie qui la longe. */
+ *  (son vecteur de seuil se pose au-delà, hors de la bande : procs.js vecFrom). La largeur est 30 m réels, bornée à 7..16 px : plus étroite elle disparaît de loin, plus large elle écrase la voie qui la longe. */
 export function runwayStrips(icaos, toC) {
   const out = [];
   for (const icao of icaos) {

@@ -78,7 +78,8 @@ import {
 import {
   drawVfr,
   vfrTags,
-  vfrVrpIds
+  vfrVrpIds,
+  vfrHandRunways
 } from './vfr.js';
 import {
   drawWinds
@@ -733,10 +734,13 @@ function draw() {
     pick = mission ? null : chooseLayout(ctx, toC, W, H),
     procs = mission || pick ? null : procLayout(ctx, toC, pxDeg, zoomOn),
     rwys = mission || pick ? [] : runwayArrows(toC, zReal), // vecteurs de seuil au-dessus du réglage de la compagnie (runwayZoom)
+    // vue VFR : pas de vecteur de seuil pour une piste dont la main du tour de piste est connue (sa flèche de main le dit), son numéro reste
+    handRw = rwys.length ? vfrHandRunways(toC) : null,
     // couche « Procédures » : le niveau de couverture des terrains visibles (null : couche cachée ou absente)
     cov = mission || pick ? null : covSync(),
     // couche « sol » (§ 10.40) : voies, postes et attentes du départ et de l'arrivée, de près ; les pistes surlignées sont celles déjà tracées
     gnd = mission || pick ? groundBtnHide() : groundLayout(toC, zReal, W, H);
+  for (const w of rwys) w.noVec = !!handRw?.has(`${w.icao}|${w.name}`);
   if (S.tuneEl) got('tune')?.markTune(zReal, zv, (shown.n + shown.s) / 2, W, H);
   // nos villes dessinées à ce zoom : les noms de lieux du fond s'effacent (sinon « Mérignac » en double)
   baseNames(!!S.profile?.cities && !!S.data?.data?.cities?.length && ['citiesBig', 'citiesMid', 'citiesSmall'].some(zoomOn));

@@ -983,6 +983,7 @@ export function runwayArrows(toC, zoom) {
       const on = !!chosen && rwNo(rw.id) === chosen,
         a = arrowOf(toC, rw, list, magVarOf(icao), on ? col : S.theme.muted);
       if (!a) continue;
+      a.icao = String(icao || '').toUpperCase(); // le terrain : la vue VFR retire le vecteur d'une piste dont la main est connue (draw.js)
       a.side = side;
       a.lw = on ? 3.5 : 2;
       out.push(a);
@@ -997,6 +998,7 @@ export function runwayArrows(toC, zoom) {
     for (const rw of list) {
       const a = arrowOf(toC, rw, list, num(h.a.magVar) ? +h.a.magVar : null, S.theme.muted);
       if (!a) continue;
+      a.icao = icao;
       a.lw = 1.6;
       out.push(a);
     }
@@ -1076,6 +1078,7 @@ export function arrowOf(toC, rw, list, magVar, col) {
  *  compris — pas la boîte plus étroite de l'ancien dessin, que le nom du terrain pouvait déborder ; d'abord en queue, derrière le seuil, puis plus loin derrière, puis de chaque côté : quand la
  *  première est prise, c'est tout le cartouche (fond et texte ensemble) qui se déplace à la suivante. Chaque place porte son centre (cx, cy). */
 function numPlaces(ctx, w) {
+  // la deuxième place dans l'axe, plus loin derrière, est celle du vecteur quand il est tracé (vecFrom) : elle ne sert qu'à une piste sans vecteur
   const dx = w.b.x - w.a.x,
     dy = w.b.y - w.a.y,
     len = Math.hypot(dx, dy) || 1,
@@ -1086,7 +1089,9 @@ function numPlaces(ctx, w) {
     side = bw / 2 + 11;
   return [
     [11, 0],
-    [27, 0],
+    ...(w.noVec ? [
+      [27, 0]
+    ] : []),
     [14, side],
     [14, -side],
     [30, side],
@@ -1145,46 +1150,76 @@ export function reserveRunways(ctx, arrows, pl) {
   }) || false;
   ctx.restore();
 }
-/** Dessine les vecteurs de seuil : un trait court du seuil vers le sens de la piste (épaisseur lw, liseré du fond), une petite pointe
- *  au bout, l'indicatif en queue, derrière le seuil (à la place réservée par reserveRunways, sinon à une place libre de pl). */
+/** Le vecteur de seuil d'une piste, hors de la piste (l'utilisateur, 14 déc. 2026 : « vue ifr : flèche au delà de la piste ») : sur le
+ *  prolongement de l'axe, côté approche, derrière la place du numéro (11 px derrière le seuil, la demi-longueur du cartouche dans l'axe et
+ *  4 px d'air), long de VEC_PX et pointé vers le seuil, dans le sens de la piste. Jamais sur la piste ni sur la bande de la couche sol : la
+ *  flèche peinte contre le numéro, sur le seuil, se lisait comme une marque au sol (« retour du bug de la flèche sur le seuil de piste »).
+ *  Rend { tail, head, ux, uy } en px de la vue. */
+export function vecFrom(w, bw = 16) {
+  const dx = w.b.x - w.a.x,
+    dy = w.b.y - w.a.y,
+    len = Math.hypot(dx, dy) || 1,
+    ux = dx / len,
+    uy = dy / len,
+    back = 11 + (bw / 2 + 1) * Math.abs(ux) + 9 * Math.abs(uy) + 4;
+  return {
+    head: {
+      x: w.a.x - ux * back,
+      y: w.a.y - uy * back
+    },
+    tail: {
+      x: w.a.x - ux * (back + VEC_PX),
+      y: w.a.y - uy * (back + VEC_PX)
+    },
+    ux,
+    uy
+  };
+}
+/** Dessine les vecteurs de seuil (vecFrom : hors de la piste, côté approche, derrière le numéro, pointés vers le seuil ; épaisseur lw,
+ *  liseré du fond, une petite pointe), puis l'indicatif derrière le seuil (à la place réservée par reserveRunways, sinon à une place
+ *  libre de pl). Une piste marquée `noVec` (vue VFR, sa main connue : draw.js) n'a que son numéro. */
 export function drawRunways(ctx, arrows, pl = null) {
   if (!arrows?.length) return;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   for (const w of arrows) {
-    const dx = w.b.x - w.a.x,
-      dy = w.b.y - w.a.y,
-      len = Math.hypot(dx, dy) || 1,
-      ux = dx / len,
-      uy = dy / len,
+    ctx.font = '700 11px Arial,sans-serif';
+    const {
+      head,
+      tail,
+      ux,
+      uy
+    } = vecFrom(w, Math.max(16, ctx.measureText(w.name).width + 8)),
       lw = w.lw || 2,
       h = 5 + lw,
       base = {
-        x: w.b.x - ux * h,
-        y: w.b.y - uy * h
+        x: head.x - ux * h,
+        y: head.y - uy * h
       };
-    for (const [col, k] of [
-        [S.theme.bg, lw + 3],
-        [w.col, lw]
-      ]) {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = k;
+    if (!w.noVec) {
+      for (const [col, k] of [
+          [S.theme.bg, lw + 3],
+          [w.col, lw]
+        ]) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = k;
+        ctx.beginPath();
+        ctx.moveTo(tail.x, tail.y);
+        ctx.lineTo(base.x, base.y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = w.col;
+      ctx.strokeStyle = S.theme.bg;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(w.a.x, w.a.y);
-      ctx.lineTo(base.x, base.y);
+      ctx.moveTo(head.x, head.y);
+      ctx.lineTo(base.x - uy * h * .55, base.y + ux * h * .55);
+      ctx.lineTo(base.x + uy * h * .55, base.y - ux * h * .55);
+      ctx.closePath();
       ctx.stroke();
+      ctx.fill();
     }
-    ctx.fillStyle = w.col;
-    ctx.strokeStyle = S.theme.bg;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(w.b.x, w.b.y);
-    ctx.lineTo(base.x - uy * h * .55, base.y + ux * h * .55);
-    ctx.lineTo(base.x + uy * h * .55, base.y - ux * h * .55);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.fill();
     // l'indicatif en queue, derrière le seuil
     ctx.font = `${lw > 2.5 ? 700 : 600} 11px Arial,sans-serif`;
     ctx.textAlign = 'center';
