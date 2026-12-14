@@ -577,12 +577,14 @@
       stop: false
     },
     'cruise.fuelFlowPerHour': {
-      effects: ['fuel-quote'],
+      effects: ['fuel-quote', 'level-auto'], // sans débit, pas de modèle de performances : « Auto » est refusé aussi
       stop: true
     },
     'cruise.tasKt': {
-      effects: ['cruise-speed'],
-      stop: false
+      effects: ['cruise-speed', 'level-auto',
+        'fuel-quote'
+      ], // sans TAS, rien n'est supposé (plus de 300 kt) : ni temps, ni devis, ni « Auto »
+      stop: true
     },
     usableFuel: {
       effects: ['autonomy'],

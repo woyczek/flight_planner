@@ -29558,6 +29558,8 @@ const many = Array.from({ length: 205 }, (_, i) => ({ id: 'a' + i, type: 'ZZZZ' 
 console.log(JSON.stringify({
   typeOnly: A.gaps([{ id: 't', type: 'AAAA' }]), unknown: A.gaps([{ id: 'x', type: 'ZZZZ' }]), complete: A.gaps([{ id: 's', type: 'AAAA', sheet: full }]),
   partial: A.gaps([{ id: 'p', type: 'AAAA', sheet: { cruise: { tasKt: 200 }, minRunwayLengthFt: 3000 } }]),
+  noFlow: A.gaps([{ id: 'f', type: 'ZZZZ', sheet: { ...full, cruise: { tasKt: 200, ceilingFt: 20000 } } }]),
+  noTas: A.gaps([{ id: 'v', type: 'ZZZZ', sheet: { ...full, cruise: { fuelFlowPerHour: 300, ceilingFt: 20000 } } }]),
   big: (r => ({ rows: r.rows.length, items: r.counts.items, truncated: r.truncated }))(A.gaps(many)),
   capped: (r => ({ rows: r.rows.length, truncated: r.truncated }))(A.gaps(many.slice(0, 10), { max: 3 })),
   bad: [A.gaps(null), A.gaps('x'), A.gaps([null, 5])].map(r => [r.rows.length, r.counts.items]),
@@ -29574,14 +29576,17 @@ console.log(JSON.stringify({
     c.eq(t['covered'], {'minRunwayLengthFt': 'landing', 'cruise.ceilingFt': 'simbrief', 'cruise.fuelFlowPerHour': 'simbrief', 'cruise.tasKt': 'simbrief', 'usableFuel': 'simbrief'},
          'what the catalogue gives instead is told by a closed source code (the runway: the landing distance)', what='covered')
     u = g['unknown']['rows'][0]
-    c.eq((u['covered'], u['blocks'], u['degrades']), ({}, ['level-auto', 'fuel-quote'],
-         ['altn-proposal', 'altn-runway-check', 'runway-type', 'crosswind-limit', 'ceiling-bound', 'cruise-speed', 'autonomy', 'mass-check-takeoff', 'mass-check-landing']),
-         'a type the catalogue does not know: nothing covers, the automatic level and the fuel quote stop; the alternate (proposed, runway not verified) falls back with the rest', what='unknown')
+    c.eq((u['covered'], u['blocks'], u['degrades']), ({}, ['level-auto', 'fuel-quote', 'cruise-speed'],
+         ['altn-proposal', 'altn-runway-check', 'runway-type', 'crosswind-limit', 'ceiling-bound', 'autonomy', 'mass-check-takeoff', 'mass-check-landing']),
+         'a type the catalogue does not know: nothing covers, the automatic level, the fuel quote and the flight time stop; the alternate (proposed, runway not verified) falls back with the rest', what='unknown')
     c.eq(g['complete']['rows'], [], 'a complete sheet of a type with masses: no row', what='complete')
     p = g['partial']['rows'][0]
     c.eq((p['missing'], p['covered'], p['blocks']), (['runwayType', 'maxCrosswindKt', 'cruise.ceilingFt', 'cruise.fuelFlowPerHour', 'usableFuel'],
          {'cruise.ceilingFt': 'simbrief', 'cruise.fuelFlowPerHour': 'simbrief', 'usableFuel': 'simbrief'}, []),
          'a sheet that has a runway length and a speed: only what it lacks is listed, and it stops nothing since the catalogue covers it', what='partial')
+    f, v = g['noFlow']['rows'][0], g['noTas']['rows'][0]
+    c.eq((f['blocks'], v['blocks'], v['degrades']), (['fuel-quote', 'level-auto'], ['cruise-speed', 'level-auto', 'fuel-quote'], ['mass-check-takeoff', 'mass-check-landing']),
+         'a sheet with no cruise fuel flow (nothing covering) stops the quote and the automatic level; with no TAS the flight time stops too: no default speed is assumed', what='fuel flow')
     c.eq(g['typeOnly']['counts'], {'items': 1, 'blocked': 1, 'degraded': 1, 'multi': 1, 'byField': {'sheet': 1, 'runwayType': 1, 'maxCrosswindKt': 1},
          'byEffect': {'level-auto': 1, 'runway-type': 1, 'crosswind-limit': 1}}, 'the counts are those of the examined aircraft, by field and by effect, covered fields left out', what='counts')
     c.eq((g['big'], g['capped']), ({'rows': 200, 'items': 200, 'truncated': True}, {'rows': 3, 'truncated': True}),
@@ -29621,7 +29626,8 @@ def k1573(c):
         'mlwKg': [],
     }
     effects = {
-        'level-auto': [('modules/fuel/module.js', 'levelAutoNoSheet')],
+        'level-auto': [('modules/fuel/module.js', 'levelAutoNoSheet'), ('modules/fuel/module.js', '|| !C.perf'), ('modules/fuel/performance_model.js', "'cruise.fuelFlowPerHour'"),
+                       ('modules/fuel/performance_model.js', "'cruise.tasKt'")],
         'altn-proposal': [('modules/fuel/module.js', 'P.noLen = ')],      # SOG-0858 (2)+(b): no more `done('noSheet')`: the alternates are proposed, each « runway not verified » (the effect degrades, it does not stop)
         'altn-runway-check': [('modules/fuel/altn_check.js', 'rwyNoSheet')],
         'runway-type': [('modules/fuel/altn_check.js', "type || 'HARD'")],
