@@ -308,6 +308,12 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   decision, turns it off; « Auto » turns it on again. Without a sheet (a type estimate) or a route, the button is disabled and its
   cause is written under the level row (`data-lvlwhy`), on screen, as well as in its title (SOG-0908, F422: a phone has no tooltip;
   the rule of the greyed button, SOG-0568). No new model: a filter over the series (F107).
+  The incomplete sheet (the ergonomist, 14 Dec 2026, a defect seen by the user; F444): ONE function, `sheet_gaps.js` « ce qui manque à la
+  fiche pour ce calcul », read by « Auto » (the fields the performance model refuses without, `FuelModel.perfGaps`: the cruise fuel flow — the TAS always has a value, 300 kt by default in
+  cruiseSource —) and by the quote (the cruise fuel flow). A sheet of one's own that lacks them: « Niveau automatique indisponible : la fiche
+  « <nom> » n'a pas de <champ>. » (the name of the sheet: a sheet belongs to a type) / « Pas de devis : … », the fields by their labels of the sheet screen word for word (PROFILE_FIELDS
+  translated by FIELD_TX), three at most then « et n autres », then « Compléter la fiche » (the editor of THAT sheet, `field=` the first
+  one). No sheet (a type estimate): the phrase of today, then « Créer la fiche ».
 - **Aerodromes**: departure, arrival, alternate. Each field is a search (F48): from two characters, seven aerodromes with a
   four-character code at most, in this order (SOG-0158, after the refusal at acceptance of 10 Nov, F121). What `aerodb.suggest` finds
   across every published zone without opening it (its light index): the codes that start with the text (« LFP »); a **country** by its

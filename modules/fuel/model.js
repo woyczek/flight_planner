@@ -17,7 +17,8 @@ import {
   //   convertAlt(v, from, to) (ft, m), convertDist(v, from, to) (NM, km, SM), windComponent(track, from, speed), finite(v), normalizeSheet(sheet, name),
   //   windTriangle(tas, course, from, speed) → { gs, wcaDeg, headKt, crossKt } (SOG-0928) ; groundSpeed(tas, course, from, speed) la lit,
   //   interpRange(curve, rpm, altFt), cruiseSource({ sheet, altFt, entryKg, apd, simbrief, estimate, pollSchumann }),
-  //   modelSheet(sheet, source, apd), perfModel(sheet, source, { apd, db, dIsa }), quote(input) → devis (voir quote).
+  //   modelSheet(sheet, source, apd), perfModel(sheet, source, { apd, db, dIsa }), perfGaps(sheet, source, { apd }),
+  //   quote(input) → devis (voir quote).
   if (window.FuelModel) return;
   const KG_PER_LB = 0.45359237,
     KMH_PER_KT = 1.852, // 1 kt = 1.852 km/h (1 NM = 1.852 km exactly)
@@ -384,6 +385,21 @@ import {
     }
   }
 
+  /** Ce qui manque à la fiche pour le modèle de performances (sheet_gaps.js, l'ergonome 14/12) : les chemins que FlightPerfModel refuse
+   *  (son erreur `fields`, « cruise.tasKt », « cruise.fuelFlowPerHour »), sur la fiche complétée comme perfModel ; [] s'il se fait. */
+  function perfGaps(sheet, source, {
+    apd = null
+  } = {}) {
+    try {
+      window.FlightPerfModel.create(modelSheet(sheet, source, apd), {
+        apd
+      });
+      return [];
+    } catch (e) {
+      return Array.isArray(e?.fields) ? e.fields.slice() : [];
+    }
+  }
+
   /** Devis carburant (calculate de la V2, sans la page). Entrées :
    *  sheet (fiche normalisée), source (cruiseSource), perf (perfModel ou null), apd (EUROCONTROL, pour les varios de
    *  repli et la MTOW), distanceNm, levelFt (niveau retenu, épingle comprise), trackDeg, wind { dirDeg, speedKt }
@@ -674,6 +690,7 @@ import {
     cruiseSource,
     modelSheet,
     perfModel,
+    perfGaps,
     quote
   };
 })();

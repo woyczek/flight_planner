@@ -3723,7 +3723,7 @@ def f422(c):
     c.until(f"!!document.querySelector('{FUEL} [data-do=levelauto]')?.disabled", timeout=15000, what='« Auto » greyed for a type estimate')
     c.wait(400)
     g = c.js(f"""() => {{ const w = document.querySelector('{FUEL} [data-lvlwhy]'), m = w && w.querySelector('[data-lvlmain]'), r = m ? m.getBoundingClientRect() : null;
-      return {{ shown: !!w && !w.hidden && !!r && r.height > 0, text: m ? m.textContent.replace(/[ \\t\\n\\r\\u00a0\\u202f]+/g, ' ').trim() : '' }} }}""")
+      return {{ shown: !!w && !w.hidden && !!r && r.height > 0, text: m ? (m.firstChild?.textContent || '').replace(/[ \\t\\n\\r\\u00a0\\u202f]+/g, ' ').trim() : '' }} }}""")  # the phrase; « Créer la fiche » follows it (F444)
     c.ok(g['shown'], str(g), 'the cause of the greyed « Auto » is on screen, under the level row (red before: only in the title)')
     c.eq(g['text'], 'Auto : il faut une fiche de l’aéronef (pas une estimation du type)', 'the cause says what is missing', what='cause')
     c.shot('F422_standard_390_fr.png')
@@ -16701,3 +16701,81 @@ def f441(c):
          'no declination in this base: no magnetic heading, never an estimate')
     c.check_errors()
 
+
+
+# The incomplete sheet (the ergonomist, 14 Dec 2026, a defect seen by the user: « Auto » greyed on a sheet that lacked a field, the screen
+# saying « il faut une fiche » and « Aucun débit connu » without naming it). An invented sheet ZZX1 with no cruise TAS nor fuel flow
+_F444_SHEET = {'id': 'ZZX1', 'name': 'Inventé ZZX1', 'icao': 'ZZX1', 'unit': 'kg', 'usableFuel': 900, 'cruise': {'refAltFt': 9000}}
+_F444_LINES = f"""() => {{ const n = s => (s || '').replace(/[ \\t\\n\\r\\u00a0\\u202f]+/g, ' ').trim(), m = document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]'),
+  a = m?.querySelector('a'), q = document.querySelector('{FUEL} [data-res] [data-sheetgapline]'), qa = q?.parentElement.querySelector('a[data-sheetgap]'),
+  au = document.querySelector('{FUEL} [data-do="levelauto"]');
+  return {{ auto: m ? n(m.firstChild?.textContent || m.textContent) : null, autoLink: a ? [n(a.textContent), a.getAttribute('href')] : null,
+    quote: q ? n(q.textContent) : null, quoteLink: qa ? [n(qa.textContent), qa.getAttribute('href')] : null, off: !!au?.disabled, title: n(au?.title) }} }}"""
+# the common function itself, in the page (its module): more than three fields, the four languages
+_F444_UNIT = r"""async () => { const SG = await import('/modules/fuel/sheet_gaps.js'), FM = window.FuelModel, keep = FM.perfGaps;
+  const C = { sheet: { id: 'ZZX1', name: 'Inventé ZZX1' }, source: {}, perf: null, qIn: {} }, link = id => `?app=maintenance#aircraft${id ? `?sheet=${id}` : ''}`;
+  const tt = i => (a, v = {}) => String(a[i] ?? a[0]).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''), n = s => s.replace(/[  ]/g, ' ');
+  const S = { A: { label: () => '' }, flight: { aircraft: { type: 'ZZX1' } } }, out = {};
+  try {
+    FM.perfGaps = () => ['cruise.tasKt', 'cruise.fuelFlowPerHour', 'cruise.ceilingFt', 'usableFuel', 'mtowKg'];
+    out.five = [0, 1, 2, 3].map(i => n(SG.say(C, 'level', tt(i), S, link, 'x').main));
+    out.quote = [0, 1, 2, 3].map(i => n(SG.say({ ...C, source: { ff: 0 } }, 'quote', tt(i), S, link, 'x').main));
+  } finally { FM.perfGaps = keep }
+  return out }"""
+
+
+def _f444_open(c, aircraft, sheet=None):
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft'] = aircraft
+    c.open('fuel', docs=docs + ([['aircraft/sheets/%s.json' % sheet['id'], sheet, 'document']] if sheet else []))
+    to_step(c, 0)
+    c.until(f"!!document.querySelector('{FUEL} [data-do=levelauto]')?.disabled && !!document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')", timeout=15000,
+            what='« Auto » greyed, its cause under the level row')
+    c.wait(400)
+
+
+@case('F444', 'An incomplete aircraft sheet: « Auto » and the quote name the missing field by its label of the sheet screen and offer « Compléter la fiche » (the editor of '
+      'THAT sheet, on the field); a type with no sheet keeps the phrase of today with « Créer la fiche »; more than three fields: the first three, then « et n autres »; '
+      'four languages', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule="The ergonomist, 14 Dec 2026 (a defect seen by the user, the sheet of an aircraft was incomplete): ONE common function « ce qui manque à la fiche pour ce calcul », "
+           "read by the automatic level and by the quote; « Niveau automatique indisponible : la fiche « Inventé ZZX1 » n'a pas de [champ]. », « Pas de devis : … »; the "
+           "label of the field word for word; the name is the sheet's (a sheet belongs to a type)")
+def f444(c):
+    # 1. the incomplete sheet (no cruise TAS nor fuel flow): « Auto » names what the performance model refuses without — the fuel flow only, the TAS
+    #    given by the cruise source (model.js cruiseSource: the sheet, the table, the catalogue, SimBrief, the estimate, else 300 kt by default) —
+    #    and the quote names the fuel flow; each with « Compléter la fiche »
+    _f444_open(c, {'type': 'ZZX1', 'sheetId': 'ZZX1', 'registration': 'F-XZZX'}, _F444_SHEET)
+    c.until(f"!!document.querySelector('{FUEL} [data-res] [data-sheetgapline]')", timeout=15000, what='the quote line names the missing field')
+    g = c.js(_F444_LINES)
+    auto = 'Niveau automatique indisponible : la fiche « Inventé ZZX1 » n’a pas de « Croisière · Débit ».'
+    c.eq([g['auto'], g['autoLink'], g['off'], g['title']], [auto, ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX1&field=cruise.fuelFlowPerHour'], True, auto],
+         '« Auto » greyed says which fields of the sheet are missing, by their labels of the sheet screen, and opens that sheet on the first one '
+         '(red before: « Auto : il faut une fiche de l’aéronef (pas une estimation du type) », a sheet that exists)', what='auto')
+    c.eq([g['quote'], g['quoteLink']],
+         ['Pas de devis : la fiche « Inventé ZZX1 » n’a pas de « Croisière · Débit ».', ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX1&field=cruise.fuelFlowPerHour']],
+         'the quote says the fuel flow is missing and opens the sheet on it (red before: « Aucun débit connu : pas de devis. »)', what='quote')
+    c.js(f"() => {{ document.querySelector('{FUEL} [data-lvlwhy]').scrollIntoView({{ block: 'center' }}); return true }}")
+    c.wait(300)
+    c.shot(f'F444_standard_{c.width}_fr_auto.png')
+    c.js(f"() => {{ document.querySelector('{FUEL} [data-res]').scrollIntoView({{ block: 'center' }}); return true }}")
+    c.wait(300)
+    c.shot(f'F444_standard_{c.width}_fr_devis.png')
+    # 2. a type with no sheet: the phrase of today, then « Créer la fiche » (the creation of the type's sheet)
+    _f444_open(c, {'type': 'ZZT2', 'sheetId': '', 'registration': 'F-XZZT'})
+    g = c.js(_F444_LINES)
+    c.eq([g['auto'], g['autoLink']], ['Auto : il faut une fiche de l’aéronef (pas une estimation du type)', ['Créer la fiche', '?app=maintenance#aircraft?new=ZZT2']],
+         'no sheet: the phrase of today, with « Créer la fiche » for the type of the flight (red before: no link)', what='no sheet')
+    c.shot(f'F444_standard_{c.width}_fr_sans_fiche.png')
+    # 3. the common function: « et n autres », the four languages
+    u = c.js(_F444_UNIT)
+    c.eq(u['five'][0], 'Niveau automatique indisponible : la fiche « Inventé ZZX1 » n’a pas de « Croisière · TAS (kt) », « Croisière · Débit », '
+         '« Croisière · Plafond (ft) » et 2 autres.', 'five fields: the first three, then « et 2 autres »', what='more than three')
+    c.ok(u['five'][1].startswith('Automatic level unavailable: the sheet “Inventé ZZX1” has no “Cruise · TAS (kt)”')
+         and u['five'][2].startswith('Automatische Flugfläche nicht verfügbar: dem Datenblatt „Inventé ZZX1“ fehlt „Reiseflug · TAS (kt)“')
+         and u['five'][3].startswith('Nivel automático no disponible: la ficha «Inventé ZZX1» no tiene «Crucero · TAS (kt)»')
+         and all(s.endswith(e) for s, e in zip(u['five'][1:], (' and 2 others.', ' und 2 weitere.', ' y 2 más.'))), u['five'],
+         'the phrase in each language, the labels in that language', what='four languages')
+    c.eq([s.split(':')[0] for s in u['quote']], ['Pas de devis ', 'No quote', 'Keine Berechnung', 'Sin cálculo'], 'the quote phrase in each language', what='quote langs')
+    c.check_errors()

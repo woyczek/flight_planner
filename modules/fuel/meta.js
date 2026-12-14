@@ -47,7 +47,8 @@ export const meta = {
     'suggest.js', 'keep.js',
     '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', 'route_engine.js', 'route_reasons.js', 'zone_gap.js', 'fpl.js',
     '../../frame/lib/esc.js', // SOG-0927 : l'échappement HTML du cadre, importé par fold, icons, sortlist, reorder, suggest_list et typed_lines (I26)
-    'altn_check.js', 'altn_nolen.js', 'mission_chip.js', 'proc_text.js', 'route_lines.js', 'unread.js', 'plan_lines.js', 'autonomy.js',
+    'altn_check.js', 'altn_nolen.js', 'sheet_gaps.js', '../aircraft/sheets_texts.js', 'mission_chip.js', 'proc_text.js',
+    'route_lines.js', 'unread.js', 'plan_lines.js', 'autonomy.js',
     'copy_said.js',
     'route_timing.js', 'auto_words.js',
     'quote_calc.js', 'open_batch.js', 'app_trans.js', 'fpl_ivao.js', 'fpl_vatsim.js', 'climb_chart.js',

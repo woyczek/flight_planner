@@ -18,7 +18,7 @@
 //     traduit) ; l'unité est le pied, celle du champ de la fiche (« Longueur de piste mini (ft) »).
 
 /** SOG-0873 : la phrase du critère de piste avec l'origine de la longueur mini ({o}) ; les origines mot pour mot de l'ergonome (09/12). */
-const TX = {
+export const TX = {
   // un type sans fiche enregistrée (l'ergonome, 09/12 : « absente de la fiche » disait une fiche qui n'existe pas) ; français seul comme la phrase
   // voisine (altnNoLen), dette de traduction
   noSheet: ['Pas de fiche pour {type} : dégagements proposés sans vérifier la piste.'],

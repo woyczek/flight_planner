@@ -22,6 +22,8 @@ import * as XL from '../../frame/lib/external_links.js';
 import * as WX from './weather.js';
 import * as FPL from './fpl.js'; // SOG-0402 : le message de plan de vol OACI pour la validation d'Eurocontrol
 import * as AC from './altn_check.js'; // SOG-0398 : la vérification du terrain de dégagement (piste, moyens, météo)
+import *
+as SG from './sheet_gaps.js'; // l'ergonome 14/12 : ce qui manque à la fiche (Auto, devis), le champ nommé et « Compléter la fiche »
 import * as NL from './altn_nolen.js'; // SOG-0858 : sans longueur de piste mini, la ligne de tête et « Compléter la fiche »
 import * as WIND from '../../frame/lib/wind.js'; // le vent sur une piste : une règle pour Carburant et la Carte (refonte § 10.33 R-F1)
 import * as WD from './winds.js';
@@ -6982,12 +6984,13 @@ function levelAuto(C) {
     sheet = C.sheet,
     noSheet = !sheet || String(sheet.id || '').startsWith('TYPE_') || !C.perf,
     noRoute = !(C.nm > 0) || (f.route?.points || []).length < 2,
+    gap = noSheet ? SG.say(C, 'level', tt, S, maintenanceLink, tt(TX.levelAutoNoSheet)) : null, // le champ manquant nommé
     why = noSheet ? TX.levelAutoNoSheet : noRoute ? TX.levelAutoNoRoute : null;
-  if (b) b.disabled = !!why, b.title = tt(why || TX.levelAutoHint), b.setAttribute('aria-pressed', String(!!f.level?.auto)), b
+  if (b) b.disabled = !!why, b.title = gap?.main || tt(why || TX.levelAutoHint), b.setAttribute('aria-pressed', String(!!f.level?.auto)), b
     .removeAttribute(
       'aria-label');
   // SOG-0908 : éteint, sa cause est écrite SOUS la rangée du niveau (au doigt, le titre ne se voit pas ; règle du bouton éteint, SOG-0568)
-  if (why) return lvlLines(line, '', {
+  if (why) return lvlLines(line, '', gap || {
     main: tt(why)
   }), false;
   const lim = AL.autoLimits(f.route?.constraints, ceilOf(C), TFL.floorFt()), // SOG-0653 : jamais sous le relief (auto_limits.js)
@@ -7078,7 +7081,7 @@ function lvlLines(line, short, why) {
   const main = why?.main || '',
     reason = why?.reason || '',
     // SOG-0916 b : la ligne durable du poste pris donne aussi le lien du cadre (busy.link : « Travaux du lanceur (n) »)
-    link = why?.link ? ` <a href="${esc(why.link.href)}" data-jobslink>${esc(why.link.label)}</a>` : '',
+    link = why?.link ? ` <a href="${esc(why.link.href)}" ${why.link.attr || 'data-jobslink'}>${esc(why.link.label)}</a>` : '',
     // la raison du moteur dans un pli fermé jusqu'au toucher (son état retenu le temps de l'écran : onFold)
     more = reason ? fold({
       key: 'lvlwhy',
@@ -9269,7 +9272,7 @@ function refresh(now = false) {
   // résultat collant : sa partie annoncée (la ligne d'instruments, au-dessus, ne l'est pas : SOG-0048)
   const res = $('[data-block="result"] > [data-res]');
   if (!q) res.innerHTML = `<span class="f-muted">${esc(tt(sheet ? TX.noDistance : TX.noSheet))}</span>`;
-  else if (!q.hasFuel) res.innerHTML = `<span class="f-warn">${esc(tt(TX.noFuel))}</span>`;
+  else if (!q.hasFuel) res.innerHTML = SG.html(SG.say(C, 'quote', tt, S, maintenanceLink, tt(TX.noFuel)), esc); // le champ manquant nommé
   else {
     const range = !q.windKnown && Number.isFinite(q.blockLow) && Number.isFinite(q.blockHigh) && Math.round(q.blockLow) !== Math.round(q
         .blockHigh),
