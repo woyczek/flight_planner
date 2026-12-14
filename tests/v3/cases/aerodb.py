@@ -29610,7 +29610,7 @@ def k1577(c):
     r = c.js("""async () => {
       const reader = { read: async () => null, list: async () => [], watch: () => () => {} }, asked = [], H = 'published_final_turn_glyph', K = 'a'.repeat(64);
       const row = (runway, hand, page = 2) => ({ runway, hand, page, handMethod: H, status: 'check' });
-      const good = { ok: true, icao: 'LFZZ', cycle: '2026-11-26', outdated: false, sha256: K, reading: 1, epoch: 8, pages: 2, read: 2, rows: [row('05', 'MG'), row('05', 'MD'), row('23', 'MG'), row('27', 'MD')], unread: ['circuit-unread'] };
+      const good = { ok: true, icao: 'LFZZ', cycle: '2026-11-26', outdated: false, sha256: K, reading: 1, epoch: 8, validated: true, pages: 2, read: 2, rows: [row('05', 'MG'), row('05', 'MD'), row('23', 'MG'), row('27', 'MD')], unread: ['circuit-unread'] };
       const mk = (answers, info = {}) => AeroDB.create({ reader, lnmperf: false, launcher: info === null ? null : { info: () => info, request: async () => null,
         job: async (route, body) => { asked.push([route, JSON.stringify(body)]); return { state: 'done', result: answers.shift() }; } } });
       const out = {}, all = [];
@@ -30335,7 +30335,7 @@ def k1586(c):
     script = r"""
 global.window = {}; require(process.argv[1]); const CP = window.AeroDBChartPages;
 const H = 'published_final_turn_glyph', K = 'a'.repeat(64), row = (runway, hand, page = 1) => ({ runway, hand, page, handMethod: H, status: 'check' });
-const good = { ok: true, icao: 'LFZZ', cycle: '2026-11-26', outdated: false, sha256: K, reading: 1, epoch: 8, pages: 2, read: 2, rows: [row('05', 'MG'), row('05', 'MD'), row('23', 'MG')], unread: ['circuit-unread'] };
+const good = { ok: true, icao: 'LFZZ', cycle: '2026-11-26', outdated: false, sha256: K, reading: 1, epoch: 8, validated: true, pages: 2, read: 2, rows: [row('05', 'MG'), row('05', 'MD'), row('23', 'MG')], unread: ['circuit-unread'] };
 const run = async (res, runways) => CP.circuits(async () => res, 'LFZZ', { runways });
 const lines = x => (x.runways || []).map(v => [v.runway, v.verdict, v.hands.join('+'), v.why, v.check]);
 const base = rows => async () => { if (rows === null) throw new Error('x'); return rows; };

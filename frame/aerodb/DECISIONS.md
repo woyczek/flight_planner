@@ -6306,3 +6306,9 @@ same way. Still missing: **no screen runs `scoop/import`** (lot 2), so nothing i
 Removed on the user's word. It inventoried the VAC PDFs and compared two inventories; no job or screen ran it. « Which VAC changed » comes back with the
 page fingerprint of the calibration store (lot B1). K285 is kept: it covers the publication of the French aircraft registry, and only read the text of
 this file among others.
+
+## 14 December 2026 — circuit epochs in three states: validated, readable, unknown (SOG-0855)
+
+- **The ergonomist's rule « no screen reads `vacCircuits` until the reference aerodromes are validated » is withdrawn on 14 Dec on the user's word** (« envoyer aujourd'hui des informations partielles, avec un disclaimer « en cours, à vérifier » »). It was a quality guard, not a safety one: the form of the answer is still controlled by the launcher and by `acceptCircuits`.
+- **One mechanism**: `CIRCUIT_VALIDATED` (1, 8, 9) served without a reserve; `CIRCUIT_READABLE` (16, 18, 19, 20) served with `validated: false`; any other epoch: calage kept, no hand, reason `newer-reader` (distinct from `not-read`, which is said only of a VAC that the reader did not read). Cases K1583, K1576.
+- **Not done**: the track and turn candidates, the points read by `vac_parser` and the three new modules of the author beyond the print of the readers are wired to no screen.

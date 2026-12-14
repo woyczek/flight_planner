@@ -53,8 +53,12 @@ CHILD = os.path.join(TOOLS, 'pdf_vac_child.py')
 TIMEOUT = 120                          # seconds for ONE VAC (the child of one PDF)
 DEADLINE = 3600                        # seconds for all the VACs of one build: past it the VACs not yet read stay without calage, counted
 MAX_TEXT = 10_000
-CIRCUIT_UNDERSTOOD = (1, 8, 9)         # the `circuitReading` epochs of the author's tool that this build UNDERSTANDS: 1 (bdd6cd9ba), 8 (the readers re-delivered on 9 Dec 2026) and 9 (6f5f1f02b, 12 Dec 2026: the native geometry of the complex tracks, `nativeTrackGeometry` / `nativeTrackCandidates`, which no answer of the child carries): `circuit_rows`, the stage that gives the rows of a page, is the same in the three (checked at the diff, SOG-0863 and 6f5f1f02b), what moved between 1 and 8 is the assessment and the verdicts, which no launcher answer carries. Another epoch keeps the calage and drops the circuits of the page. It decides what is accepted, NEVER what is written: the manifest keeps the epoch the child returned (epoch_of); tests/v3 case K1583 is red when the author's `vac_auto.CIRCUIT_READING` leaves this list
-CIRCUIT_DECLINED = (16, 18)               # the epochs of the author's tool that this build has LOOKED AT and does NOT understand (decision of 14 Dec 2026): 16 (3a10e9145) and 18 (05492cadf, the re-delivery of the same day: aircraft pictograms, pictogram paths, published turns) read the circuits through stages that `circuit_rows` no longer sees alone (font labels, runway table, runway axes, circuit indications: the readers re-delivered on 12 to 14 Dec 2026) and the reference aerodromes are not yet validated (the ergonomist: no screen reads `vacCircuits` until they are). The child still reads them; the parent keeps the calage and says the circuits « not read » (an epoch that is not understood never gives a hand). Adding 16 to CIRCUIT_UNDERSTOOD is a decision for after that validation.
+# Three states of an epoch of the circuit reading (`vac_auto.CIRCUIT_READING`), ONE mechanism (the ergonomist, 14 Dec 2026): VALIDATED = its hands are served without a reserve; READABLE =
+# served too, and the answer says `validated: false` (the screen says « reading in progress, check on the VAC ») until the reference aerodromes are validated: validation removes the warning,
+# never gates the display; any OTHER epoch is a reader that this build does not know: the calage is kept, no hand, and the answer says `newer-reader`, never `not-read`.
+CIRCUIT_VALIDATED = (1, 8, 9)          # 1 (bdd6cd9ba), 8 (the readers re-delivered on 9 Dec 2026), 9 (6f5f1f02b): `circuit_rows`, the stage of the rows of a page, is the same in the three (SOG-0863)
+CIRCUIT_READABLE = (16, 18, 19, 20)    # 12 to 14 Dec 2026 (3a10e9145, 05492cadf, b6125a1be, 15511854e): the rows of the published final turns, through more stages of the author's tool
+CIRCUIT_UNDERSTOOD = CIRCUIT_VALIDATED + CIRCUIT_READABLE      # what is accepted, NEVER what is written: the manifest keeps the epoch the child returned (epoch_of); case K1583 is red on a new epoch
 CIRCUIT_FORM = 1                       # DECLARED DEBT (SOG-0855 lifts it): the `reading` of the answer to the page stays the form 1 that the page still compares to; the TRUE epoch of the child's read is the field `epoch` next to it. The `reading` of the answer to the page (`base/charts { action: 'circuits' }`, frame/aerodb/chart_pages.js): the form of the rows served, not the author's epoch (whose number moves with his product)
 CIRCUIT_HANDS = ('MG', 'MD')
 CIRCUIT_UNREAD = ('unsupported-circuit-layout', 'circuit-unread', 'ambiguous-turn-association', 'page-bound', 'failed')
@@ -66,7 +70,7 @@ CIRCUIT_ID = re.compile(r'[A-Z0-9]{4}:(0[1-9]|[12][0-9]|3[0-6])[LRC]?:M[GD]:auto
 # Everything that decides what a read of a PDF gives (SOG-0863, E14): the two children and what they load (the author's tool, pdf_child), the two readers that revalidate their answer (native, local) with the geometry
 # they call (ground_geo), the guard that starts the children and its two helpers, and the JSON reader of the answers. NOT the builder (aero_charts, aero_chart_* merge what was read) nor the staging copy: they
 # do not change what a PDF says. tests/v3 case K1583 keeps this list at least as big as the import closure of the children.
-TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_parser.py'), ('report-vfr', 'vac_source_contract.py'), ('report-vfr', 'vac_trace_geometry.py'), ('report-vfr', 'vac_reviewed.py'), ('report-vfr', 'vac_font_labels.py'), ('report-vfr', 'vac_runway_table.py'), ('report-vfr', 'vac_circuit_indications.py'), ('report-vfr', 'vac_runway_axes.py'), ('report-vfr', 'vac_aircraft_glyphs.py'), ('report-vfr', 'vac_pictogram_paths.py'), ('report-vfr', 'vac_published_turns.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('pdf_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',),
+TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_parser.py'), ('report-vfr', 'vac_source_contract.py'), ('report-vfr', 'vac_trace_geometry.py'), ('report-vfr', 'vac_reviewed.py'), ('report-vfr', 'vac_font_labels.py'), ('report-vfr', 'vac_runway_table.py'), ('report-vfr', 'vac_circuit_indications.py'), ('report-vfr', 'vac_runway_axes.py'), ('report-vfr', 'vac_aircraft_glyphs.py'), ('report-vfr', 'vac_pictogram_paths.py'), ('report-vfr', 'vac_published_turns.py'), ('report-vfr', 'vac_arrow_path_turns.py'), ('report-vfr', 'vac_stroke_hand_evidence.py'), ('report-vfr', 'vac_return_loops.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('pdf_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',),
               ('ground_geo.py',), ('pdf_guard.py',), ('low_priority.py',), ('optional_libs.py',), ('safe_json.py',))
 
 
@@ -427,13 +431,13 @@ def published(data, today):
 
 
 ICAO = re.compile(r'[A-Z0-9]{4,5}')
-CIRCUIT_STATES = ('not-read', 'obsolete', 'unreadable')
+CIRCUIT_STATES = ('not-read', 'newer-reader', 'obsolete', 'unreadable')
 
 
 def circuits(data, icao, today):
     """What the author's tool read of the circuits of ONE aerodrome's VAC of the atlas (data/local/vac/), WITHOUT reading any PDF and without network (SOG-0855 route (B) (b)):
-    { ok: True, icao, cycle, outdated, sha256, reading, pages, read, rows: [{ runway, hand, page, handMethod, status }], unread: [reason] } or { ok: False, reason } with a closed reason —
-    `not-read` (no VAC of this aerodrome on the disk, or not read with the circuit reading of this build), `obsolete` (the file or the readers changed since the read: its hash is not the one
+    { ok: True, icao, cycle, outdated, sha256, reading, epoch, validated, pages, read, rows: [{ runway, hand, page, handMethod, status }], unread: [reason] } or { ok: False, reason } with a closed reason —
+    `not-read` (no VAC of this aerodrome on the disk, or not read), `newer-reader` (read by a reader whose epoch this build does not know), `obsolete` (the file or the readers changed since the read: its hash is not the one
     that was read, so nothing is said), `unreadable` (the file of local sources or the file on the disk cannot be trusted). The rows are the reader's attributes, never a verdict: no row
     for a runway says nothing about its absence."""
     if not isinstance(icao, str) or not ICAO.fullmatch(icao):
@@ -449,8 +453,10 @@ def circuits(data, icao, today):
     if f['size'] != st.st_size or f['mtime'] != st.st_mtime_ns or man['tool'] != tool_print():
         return {'ok': False, 'reason': 'obsolete'}
     r = man['read'].get(f['sha256'])
-    if r is None or 'auto' not in r or r.get('circuitReading') not in CIRCUIT_UNDERSTOOD:      # a read with no epoch (an older file: the next build reads it again), whose child gave none (0) or gave one this build does not understand: said as not read, never a reading
+    if r is None or 'auto' not in r or not r.get('circuitReading'):      # never read, or a read with no epoch (an older file: the next build reads it again) or whose child gave none
         return {'ok': False, 'reason': 'not-read'}
+    if r['circuitReading'] not in CIRCUIT_UNDERSTOOD:      # read, by a reader that this build does not know: said as such
+        return {'ok': False, 'reason': 'newer-reader'}
     rows, unread = [], set()
     for p in r['auto']:
         c = p.get('circuits')
@@ -460,7 +466,7 @@ def circuits(data, icao, today):
         rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status'], **({'preferred': True} if x.get('preferred') is True else {})} for x in c['rows']]
         unread.update(c['unread'])
     cycle = rel.split('/')[1]
-    return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'epoch': r['circuitReading'], 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
+    return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'epoch': r['circuitReading'], 'validated': r['circuitReading'] in CIRCUIT_VALIDATED, 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
             'unread': sorted(unread)}
 
 

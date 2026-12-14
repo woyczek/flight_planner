@@ -383,14 +383,14 @@
   // SOG-0855 voie (B) : les lignes de circuit que le lecteur de l'auteur a lues sur la VAC (base/charts { action: 'circuits' }). Listes FERMÉES de tools/aero_chart_local.py (mêmes
   // valeurs) : une valeur hors liste, un champ de plus ou de moins refuse TOUTE la réponse. Le lecteur ne rend que des lignes (piste, main) : jamais un verdict ; le verdict par
   // piste est calculé ICI, et « absent » n'y est jamais calculé : l'absence se prouve (FORMAT-VAC.md, conditions a à f), un lecteur qui la rendra aura sa propre forme.
-  const CIRCUIT_REASONS = ['not-read', 'obsolete', 'unreadable'],
+  const CIRCUIT_REASONS = ['not-read', 'newer-reader', 'obsolete', 'unreadable'],
     CIRCUIT_UNREAD = ['unsupported-circuit-layout', 'circuit-unread', 'ambiguous-turn-association', 'page-bound', 'failed'],
     CIRCUIT_HANDS = ['MG', 'MD'],
     VERDICTS = ['mg', 'md', 'two-hands', 'absent', 'unread'],
     MAX_VAC_PAGES = 12,
     MAX_CIRCUIT_ROWS = 32 * MAX_VAC_PAGES;
 
-  /** La réponse de { action: 'circuits' } revalidée : { state: 'ok', icao, cycle, outdated, sha256, pages, read, rows, unread } | { state: 'not-read' | 'obsolete' | 'unreadable' } | l'état d'accept
+  /** La réponse de { action: 'circuits' } revalidée : { state: 'ok', icao, cycle, outdated, sha256, pages, read, rows, unread } | { state: 'not-read' | 'newer-reader' | 'obsolete' | 'unreadable' } | l'état d'accept
    *  (busy, unavailable, refused). Un seul champ hors de sa forme refuse la réponse ({ state: 'refused', reason: 'bad-shape' }). */
   function acceptCircuits(res, icao) {
     if (!plain(res)) return accept(res, '');
@@ -401,10 +401,11 @@
         state: 'refused',
         reason: 'bad-shape'
       },
-      keys = ['ok', 'icao', 'cycle', 'outdated', 'sha256', 'reading', 'epoch', 'pages', 'read', 'rows', 'unread'];
+      keys = ['ok', 'icao', 'cycle', 'outdated', 'sha256', 'reading', 'epoch', 'validated', 'pages', 'read', 'rows', 'unread'];
     if (res.ok !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res, k)) || res.icao !== icao || typeof res
       .cycle !== 'string' || !CYCLE.test(res.cycle) || typeof res.outdated !== 'boolean' ||
-      typeof res.sha256 !== 'string' || !SHA.test(res.sha256) || res.reading !== 1 || !int(res.epoch, 1, 99) || !int(res.pages, 1,
+      typeof res.sha256 !== 'string' || !SHA.test(res.sha256) || res.reading !== 1 || !int(res.epoch, 1, 99) || typeof res.validated !==
+      'boolean' || !int(res.pages, 1,
         MAX_VAC_PAGES) || !int(res.read,
         0, res.pages) || !Array.isArray(res.rows) || res.rows.length > MAX_CIRCUIT_ROWS ||
       !Array.isArray(res.unread) || res.unread.length > CIRCUIT_UNREAD.length || new Set(res.unread).size !== res.unread.length || res
@@ -427,6 +428,7 @@
       outdated: res.outdated,
       sha256: res.sha256,
       epoch: res.epoch,
+      validated: res.validated,
       pages: res.pages,
       read: res.read,
       rows: res.rows.map(r => ({

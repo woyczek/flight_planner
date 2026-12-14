@@ -3034,8 +3034,8 @@ def k1583(c):
             def auto(o, cancelled):
                 calls.append(sorted(o))
                 page = {'page': 1, 'size': [420.0, 595.0], 'cal': cal}
-                if epoch_pages in ('understood', 'understood8'):
-                    page['circuits'] = {'reading': 8 if epoch_pages == 'understood8' else 1, 'rows': [row], 'unread': []}
+                if isinstance(epoch_pages, str):
+                    page['circuits'] = {'reading': {'understood': 1, 'understood8': 8}.get(epoch_pages) or int(epoch_pages[5:]), 'rows': [row], 'unread': []}
                 elif isinstance(epoch_pages, int):
                     page['epoch'] = epoch_pages
                 return {hv: [page]}, []
@@ -3054,8 +3054,17 @@ def k1583(c):
          'the epoch 8 of the re-delivered readers is understood: stamped 8 and read once; the answer keeps `reading: 1` (declared debt, SOG-0855) and says the true epoch in `epoch`: 8', what='epoch 8')
     st, ncalls, circ = run(2)
     c.eq((st.get('circuitReading'), st['auto'][0].get('epoch'), 'circuits' in st['auto'][0], st['auto'][0]['cal'] is not None, ncalls, circ),
-         (2, 2, False, True, (1, 1), {'ok': False, 'reason': 'not-read'}),
-         'an epoch this build does not understand: stamped AS the child returned it (2, not this build\'s 1), the calage kept, the page marked, no read again and no loop; the circuits are « not-read », never an absence', what='other epoch')
+         (2, 2, False, True, (1, 1), {'ok': False, 'reason': 'newer-reader'}),
+         'an epoch this build does not understand: stamped AS the child returned it (2, not this build\'s 1), the calage kept, the page marked, no read again and no loop; the circuits are « newer-reader », never an absence', what='other epoch')
+    # three states of an epoch, through circuits() (14 Dec 2026): validated = hands without a reserve, readable = hands with `validated: false`, unknown = `newer-reader`
+    c.eq((L.CIRCUIT_VALIDATED, L.CIRCUIT_READABLE), ((1, 8, 9), (16, 18, 19, 20)), 'the validated epochs and the readable, not validated, ones', what='lists')
+    c.eq((run('understood8')[2].get('validated'), run('understood')[2].get('validated')), (True, True), 'a validated epoch serves its hands without a reserve', what='validated')
+    for epoch in L.CIRCUIT_READABLE:
+        st, ncalls, circ = run(f'epoch{epoch}')
+        c.eq((st.get('circuitReading'), ncalls, circ.get('ok'), circ.get('epoch'), circ.get('validated'), len(circ.get('rows') or [])), (epoch, (1, 1), True, epoch, False, 1),
+             f'epoch {epoch}: the hand is served, and the answer says it is not validated', what='readable')
+    st, ncalls, circ = run(21)
+    c.eq((st.get('circuitReading'), ncalls, circ), (21, (1, 1), {'ok': False, 'reason': 'newer-reader'}), 'a reader newer than the suite: said as such, never « not-read »', what='newer')
     st, ncalls, circ = run(None)
     c.eq((st.get('circuitReading'), ncalls, circ), (0, (1, 1), {'ok': False, 'reason': 'not-read'}), 'a child that returned no epoch (an older tool): stamped 0, read once, the circuits are « not-read »', what='no epoch')
     # the stamp and its pages must agree (a stamp of this build's own would not)
@@ -3084,13 +3093,13 @@ def k1583(c):
     # (c) the epoch this build understands equals the author's
     text = (tools / 'report-vfr' / 'vac_auto.py').read_text(encoding='utf-8')
     mine = re.search(r'^CIRCUIT_READING\s*=\s*(\d+)', text, re.M)
-    c.eq((int(mine.group(1)) in L.CIRCUIT_UNDERSTOOD + L.CIRCUIT_DECLINED if mine else None, hasattr(L, 'CIRCUIT_READING'), set(L.CIRCUIT_UNDERSTOOD) & set(L.CIRCUIT_DECLINED)), (True, False, set()),
-         "the epoch of the author's tool (vac_auto.CIRCUIT_READING) is one this build has decided about, understood or declined (never both): a new epoch is red here until it is, and the launcher has no other copy under the old name", what='drift')
-    # a declined epoch is never a hand: the page keeps its calage, its circuits are not read, the epoch is said (SOG-0855)
-    for epoch in L.CIRCUIT_DECLINED:
+    c.eq((int(mine.group(1)) in L.CIRCUIT_UNDERSTOOD if mine else None, hasattr(L, 'CIRCUIT_READING'), set(L.CIRCUIT_VALIDATED) & set(L.CIRCUIT_READABLE)), (True, False, set()),
+         "the epoch of the author's tool (vac_auto.CIRCUIT_READING) is one this build has decided about, validated or readable (never both): a new epoch is red here until it is, and the launcher has no other copy under the old name", what='drift')
+    # an epoch that this build does not know is never a hand: the page keeps its calage, its circuits are not read, the epoch is said (SOG-0855)
+    for epoch in (2, 17, 21, 999):
         page = json.dumps({'size': [420, 595], 'cal': None, 'circuits': {'reading': epoch, 'rows': [{'id': 'a1', 'runway': '14', 'hand': 'MD', 'page': 1, 'sha256': 'a' * 64, 'handMethod': L.CIRCUIT_METHOD, 'status': 'check'}], 'unread': []}})
         got = L.auto_of(page, 1, 'a' * 64)
-        c.eq(('circuits' in got, got.get('epoch'), L.epoch_of([got])), (False, epoch, epoch), f'epoch {epoch}, declined: the rows are dropped, the epoch is kept to be said, the stamp is the one of the child', what='declined')
+        c.eq((epoch in L.CIRCUIT_UNDERSTOOD, 'circuits' in got, got.get('epoch'), L.epoch_of([got])), (False, False, epoch, epoch), f'epoch {epoch}, unknown: the rows are dropped, the epoch is kept to be said, the stamp is the one of the child', what='unknown')
     # the epochs 1 and 8 are understood because the stage that gives the rows of a page is the same in both (SOG-0863, the readers re-delivered on 9 Dec 2026): pinned, so that a change of that stage is red until it is looked at again
     fn = next(n for n in ast.parse(text).body if isinstance(n, ast.FunctionDef) and n.name == 'circuit_rows')
     c.eq(hashlib.sha256(ast.get_source_segment(text, fn).encode()).hexdigest(), 'b2ed56f82bbd924a19269fdf9b2c0768fa4683dc98ed7556b98c6335f9acdce6',
@@ -3770,7 +3779,7 @@ def k1613(c):
 def k1705(c):
     H, K = 'published_final_turn_glyph', 'a' * 64
     row = lambda runway, hand, **kw: {'runway': runway, 'hand': hand, 'page': 1, 'handMethod': H, 'status': 'check', **kw}
-    good = {'ok': True, 'icao': 'LFZZ', 'cycle': '2026-11-26', 'outdated': False, 'sha256': K, 'reading': 1, 'epoch': 9, 'pages': 2, 'read': 2, 'rows': [], 'unread': []}
+    good = {'ok': True, 'icao': 'LFZZ', 'cycle': '2026-11-26', 'outdated': False, 'sha256': K, 'reading': 1, 'epoch': 9, 'validated': True, 'pages': 2, 'read': 2, 'rows': [], 'unread': []}
     cases = {
         'none given': [row('14', 'MG'), row('14', 'MD'), row('32', 'MG'), row('32', 'MD')],
         'two runways': [row('14', 'MG', preferred=True), row('14', 'MD'), row('32', 'MG'), row('32', 'MD', preferred=True)],
