@@ -670,8 +670,20 @@ function helpGroup() {
   const id = g?.dataset.group || '';
   return id === 'vfr' || id === 'sources' ? 'base' : id; // les points VFR et les sources sont des plis du chapitre de la base
 }
+/** Maintenance › Cartes, volet « Planches » (#data?view=planches, poste du lanceur) : un autre écran du même module, chargé à sa seule
+ *  demande. `planches` : le montage en cours ({ mod } une fois le fichier chargé), pour que le démontage l'atteigne. */
+let planches = null;
+async function mountCharts(el, ctx) {
+  const me = planches = {},
+    mod = await import('./planches.js');
+  if (planches !== me) return; // démonté pendant le chargement
+  me.mod = mod;
+  return mod.mountPlanches(el, ctx);
+}
+
 /** Monte l'écran dans el : le titre, les écouteurs, le « ? » de l'aide, puis la lecture et le dessin. */
 export async function mount(el, ctx) {
+  if (ctx.query?.view === 'planches') return mountCharts(el, ctx);
   await loadSourcesIndex
     (); // SOG-0743 : les sources à profil (dépôt en PDF, main, couverture) viennent de l'index généré, lu avant toute lecture du lanceur
   setState({
@@ -850,6 +862,8 @@ export async function mount(el, ctx) {
 /** Démonte : retire les écouteurs et l'abonnement à aerodb, arrête le minuteur ; une lecture encore en cours ne dessine plus rien.
  *  Le suivi du travail est arrêté par le cadre, sans l'annuler (il continue sur le lanceur). */
 export function unmount() {
+  planches?.mod?.unmountPlanches();
+  planches = null;
   if (!S) return;
   window.removeEventListener('frame-titled', S.srTitle);
   window.removeEventListener('online', S.onNet);

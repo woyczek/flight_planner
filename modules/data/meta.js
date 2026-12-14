@@ -40,13 +40,17 @@ export const meta = {
     '../../frame/lib/fold.js', // SOG-0468 (3) : le pli (fold) et son écouteur (wireFolds) : screen.js, packs.js, panels.js, later.js, todo.js, covtable.js, inventory.js, module.js
     '../../frame/lib/ead_reasons.js',
     '../maps/lib/map_base.js?v=0', '../maps/render.js?v=0', '../../frame/lib/dom.js', '../../frame/lib/time.js',
-    '../../frame/lib/busy.js' // SOG-0658 : les mots du cadre (SETS, VERBS) pour le nom de l'opération en cours (busy.js)
+    '../../frame/lib/busy.js', // SOG-0658 : les mots du cadre (SETS, VERBS) pour le nom de l'opération en cours (busy.js)
+    // Maintenance › Cartes, volet « Planches » (#data?view=planches) ; la planche est dessinée par le bloc de la Carte (chart_overlay.js)
+    'planches.js', 'planches_map.js', 'planches_model.js', 'planches_texts.js', 'plate_adjust.js', '../maps/chart_overlay.js',
+    '../maps/state.js', '../maps/texts.js', '../../frame/lib/geo.js',
+    '../../frame/lib/route_text.js'
   ],
   // la carte des zones : MapLibre et les contours, chargés à la demande par le socle de carte (comme la Météo) ; les tuiles, appelées par MapLibre lui-même
   lazy: ['../maps/lib/maplibre-gl.js?v=0', '../maps/lib/maplibre-gl.css?v=0'],
   net: ['tiles.openfreemap.org'],
   reads: ['cache/data/',
-    'cache/sort/'
+    'cache/sort/', 'pilot/' // pilot/ : le vol en cours, lu par le volet « Planches » pour mettre ses terrains en tête
   ], // cache/sort/ : l'ordre gardé du tableau de couverture est LU par loadState (SOG-0498), pas seulement écrit
   writes: [{
     prefix: 'cache/data/',
