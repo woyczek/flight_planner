@@ -6293,3 +6293,10 @@ The user: « On a les points, et le tableau d'ordre. Je cherche la définition d
 - **Not done here:** the red flight warning (Features) takes `lookup()`; the status line of the frame shows `status().newer` with the frame's agreement.
 - **Two new files** (I65, both files were at their ceiling): `frame/aerodb/held.js` (three states, the previous cycle held, `baseState` moved there;
   loaded on demand, precached by the service worker) and `modules/fuel/unread.js` (route names without a position: zone lines, names not read).
+
+## 14 December 2026 — SOG-0849: the scooping zones are published (Q-0348)
+
+The user had answered on 9 December « in the data repository, source cited: visible on the phone too »; lot 1 kept the list at the workstation, so a
+phone had none. The import now also writes `data/scoop/ono.json` — the list without `file`: neither the name nor the hash of the pilot's PDF leaves the
+workstation — and commits it alone; `scoopZones()` reads that copy first. The workstation file is kept as before. Both are untrusted and cleaned the
+same way. Still missing: **no screen runs `scoop/import`** (lot 2), so nothing is published until the job has a button.

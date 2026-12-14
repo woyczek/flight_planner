@@ -30818,9 +30818,9 @@ _SCOOP_PAGES = [
 
 @case('K1600', "SOG-0849 lot 1: scoop/import reads the text of the national order (ONO FDF) the pilot deposited: the annex is found by the header of its table (the typo « Lattitude » too), never by a page number, and stops at the first page without a row; "
       "the closed fields, the department from OUR table (a wrong code is ruled by the name written, counted), the marks (INDISPONIBLE: not drawn, counted; « à tester »: drawn and marked; any other: not drawn, counted), the bounds, the duplicate; "
-      "plan then take into data/local/scoop/ono.json ONLY (never committed); scoop/zones reads it back", 'K', static=True,
+      "plan then take into data/local/scoop/ono.json and its published copy data/scoop/ono.json (without the PDF's name and hash), committed alone; scoop/zones reads the workstation file back", 'K', static=True,
       rule='SOG-0849 (the ergonomist, 9 Dec 2026): « Lot 1, AeroDB : le lecteur de l\'ONO. Le pilote dépose le fichier dans Données. Seul le texte est lu, par pypdf, dans un enfant isolé et borné. L\'annexe est trouvée par son titre, jamais par un numéro de page. '
-           'Les champs sont en liste blanche. Bornes. Le résultat reste AU POSTE (data/local) et n\'est pas publié. Les cas tournent sur un fichier fabriqué : AUCUNE des positions réelles. » Fabricated pages only (invented names and round positions).')
+           'Les champs sont en liste blanche. Bornes. Le résultat reste AU POSTE (data/local) et n\'est pas publié. Les cas tournent sur un fichier fabriqué : AUCUNE des positions réelles. » Fabricated pages only (invented names and round positions). Q-0348 (the user, 9 Dec 2026): « Dans le dépôt de données, source citée : visible aussi au téléphone ».')
 def k1600(c):
     import datetime
     import json
@@ -30866,7 +30866,14 @@ def k1600(c):
         data = os.path.join(td, 'data')
         up = os.path.join(data, 'local', 'upload')
         os.makedirs(up)
-        ctx = {'data': data, 'today': datetime.date(2026, 12, 9)}
+        import subprocess
+        import data_sync as DS
+        git = lambda *a: subprocess.run(DS.git_cmd('-C', data, *a), capture_output=True, text=True, encoding='utf-8', errors='replace', env=DS.git_env()).stdout
+        open(os.path.join(data, '.gitignore'), 'w').write('local/\n')
+        git('init', '-q')
+        git('add', '-A')
+        git('-c', 'user.name=T', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'initial')
+        ctx = {'data': data, 'today': datetime.date(2026, 12, 9), 'git_cmd': DS.git_cmd, 'git_env': DS.git_env}
         run = lambda **a: fn(RJ.Job('scoop', 'import', {}, author='TST'), check(a), ctx)
         c.eq(run()['reason'], 'no-file', 'nothing deposited: said', what='no file')
         open(os.path.join(up, 'ONO test.pdf'), 'wb').write(_pdf_of_pages(_SCOOP_PAGES))
@@ -30887,7 +30894,27 @@ def k1600(c):
         c.eq((r2['ok'], r2['written'], doc['schema'], doc['version'], doc['edition'], doc['readAt'], doc['read'], len(doc['sites']), doc['file']['sha256'] == r['file']['sha256']),
              (True, True, 'scoop-ono', 1, 2024, '2026-12-09', 13, 9, True), 'the take writes the file of the workstation', what='take')
         c.eq(sorted(doc['sites'][0]), ['dept', 'deptName', 'lat', 'listedDept', 'lon', 'name', 'toTest', 'zone'], 'the white list of the fields of a site, and nothing else (no file name, no page, no text of the line)', what='white list')
-        c.eq((sorted(os.listdir(data)), os.path.exists(os.path.join(data, '.git')), sorted(os.listdir(os.path.join(data, 'local', 'scoop')))), (['local'], False, ['ono.json']), 'nothing is written outside data/local/ (never committed, never published); the left-over .tmp is gone', what='nowhere else')
+        text = open(os.path.join(data, 'scoop', 'ono.json'), encoding='utf-8').read() if os.path.exists(os.path.join(data, 'scoop', 'ono.json')) else '{}'
+        pub = json.loads(text)
+        c.eq((r2.get('published'), 'file' in pub, 'ONO test' in text, sha in text, pub.get('source'), pub.get('edition'), pub.get('sites') == doc['sites']),
+             (True, False, False, False, S.SOURCE, 2024, True), 'the published copy: the same sites, the source and the year; neither the name nor the hash of the PDF', what='published copy')
+        c.eq((bool(r2.get('commit')), git('show', '--name-only', '--format=', 'HEAD').split(), git('status', '--porcelain').split(), sorted(os.listdir(os.path.join(data, 'local', 'scoop')))),
+             (True, ['scoop/ono.json'], [], ['ono.json']), 'it is committed alone (the PDF and the workstation file stay ignored under local/); the left-over .tmp is gone', what='commit')
+        open(os.path.join(data, 'scoop', 'ono.json'), 'wb').write(b'\xff\x00 not json')      # what the shared repository holds is untrusted: replaced, never decoded
+        r2b = run(dry=False, file={'name': r['file']['name'], 'size': r['file']['size'], 'sha256': sha})
+        c.eq((r2b['ok'], r2b.get('published'), json.load(open(os.path.join(data, 'scoop', 'ono.json'), encoding='utf-8'))['edition']), (True, True, 2024), 'a hostile file at the published name is replaced', what='replaced')
+        away = os.path.join(td, 'away.json')      # a link at the published name, to a file outside data: replaced, never read through nor written through
+        os.remove(os.path.join(data, 'scoop', 'ono.json'))
+        open(away, 'w').write('kept')
+        try:
+            os.symlink(away, os.path.join(data, 'scoop', 'ono.json'))
+        except (OSError, NotImplementedError):
+            pass      # no file link without the right to make one: that part is not run
+        else:
+            r2c = run(dry=False, file={'name': r['file']['name'], 'size': r['file']['size'], 'sha256': sha})
+            c.eq((r2c.get('published'), os.path.islink(os.path.join(data, 'scoop', 'ono.json')), open(away).read()), (True, False, 'kept'), 'a link at the published name is replaced; its target is untouched', what='published file link')
+        c.ok('scoop/' in RJ.OUTPUTS and "prefix: 'scoop/'" in (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'), '',
+             'data/scoop/ is an output of the launcher and a reference folder of aerodb (a device reads it from the repository)', what='registered')
         z = zones(None, {}, ctx)
         c.eq((z['ok'], z['present'], len(z['doc']['sites'])), (True, True, 9), 'scoop/zones gives the file back', what='zones')
         os.remove(os.path.join(data, 'local', 'scoop', 'ono.json'))
@@ -30907,11 +30934,24 @@ def k1600(c):
         open(os.path.join(data3, 'local', 'upload', 'ONO test.pdf'), 'wb').write(_pdf_of_pages(_SCOOP_PAGES))
         r3 = fn(RJ.Job('scoop', 'import', {}, author='TST'), check({'dry': False, 'file': {'name': r['file']['name'], 'size': r['file']['size'], 'sha256': sha}}), {'data': data3, 'today': datetime.date(2026, 12, 9)})
         c.eq((r3.get('reason'), os.listdir(outside)), ('failed', []), 'a link at data/local/scoop: the take is refused and nothing is written behind the link', what='link')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td4:      # data/scoop (the shared repository) is a LINK to a folder outside data: nothing is published behind it
+        data4, outside4 = os.path.join(td4, 'data'), os.path.join(td4, 'outside')
+        os.makedirs(os.path.join(data4, 'local', 'upload'))
+        os.makedirs(outside4)
+        try:
+            os.symlink(outside4, os.path.join(data4, 'scoop'), target_is_directory=True)
+        except (OSError, NotImplementedError):
+            import subprocess
+            if not (os.name == 'nt' and subprocess.run(['cmd', '/c', 'mklink', '/J', os.path.join(data4, 'scoop'), outside4], capture_output=True).returncode == 0):
+                return
+        open(os.path.join(data4, 'local', 'upload', 'ONO test.pdf'), 'wb').write(_pdf_of_pages(_SCOOP_PAGES))
+        r4 = fn(RJ.Job('scoop', 'import', {}, author='TST'), check({'dry': False, 'file': {'name': r['file']['name'], 'size': r['file']['size'], 'sha256': sha}}), {'data': data4, 'today': datetime.date(2026, 12, 9)})
+        c.eq((r4.get('written'), r4.get('published'), os.listdir(outside4)), (True, False, []), 'a link at data/scoop: the workstation file is written, nothing is published behind the link', what='published link')
 
 
-@case('K1601', "SOG-0849 lot 1: aerodb.scoopZones() — the scooping zones of the national order read AT THE WORKSTATION through the launcher's read-only job scoop/zones and cleaned again (the file is not trusted): known fields only, the zone from the closed list, bounded position, "
+@case('K1601', "SOG-0849 lot 1: aerodb.scoopZones() — the scooping zones of the national order, the published list of the data repository (scoop/ono.json) first, else the workstation file through the launcher's read-only job scoop/zones, cleaned again (neither file is trusted): known fields only, the zone from the closed list, bounded position, "
       "texts without control characters nor < >, at most 400 sites, the rejected counted; no launcher, no file, a damaged or too big file say so; the answer is kept until a fresh read is asked", 'K', tags=('aerodb',), phone=False,
-      rule='SOG-0849 (the ergonomist, 9 Dec 2026): « Les champs sont en liste blanche. Bornes sur le nombre de lignes, les latitudes, les longitudes et la longueur des noms. Le résultat reste AU POSTE (data/local) et n\'est pas publié. » Invented sites only.')
+      rule='SOG-0849 (the ergonomist, 9 Dec 2026): « Les champs sont en liste blanche. Bornes sur le nombre de lignes, les latitudes, les longitudes et la longueur des noms. Le résultat reste AU POSTE (data/local) et n\'est pas publié. » Superseded for the publication by Q-0348 (the user, 9 Dec 2026): « Dans le dépôt de données, source citée : visible aussi au téléphone ». Invented sites only.')
 def k1601(c):
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
     r = c.js("""async () => {
@@ -30936,6 +30976,17 @@ def k1601(c):
       out.lan = await mk({ ok: true, present: false }, { lan: true }).db.scoopZones();
       out.none = await AeroDB.create({ reader, lnmperf: false }).scoopZones();
       out.failed = await mk(null).db.scoopZones();
+      // ---- the published list (the data repository)
+      const repo = value => ({ read: async p => p === 'scoop/ono.json' ? { value, rev: 'a' } : null, list: async () => [], watch: () => () => {} });
+      const on = (value, launch) => { const calls = []; return { calls, db: AeroDB.create({ reader: repo(value), lnmperf: false, ...(launch ? { launcher: { info: () => ({ lan: false }), job: async () => { calls.push(1); return { result: launch }; } } } : {}) }) }; };
+      const phone = await on(doc([site(), site({ zone: 'MARS' }), site({ name: 'LAC <b>', extra: 'x' })])).db.scoopZones();
+      out.phone = [phone.ok, phone.edition, phone.source && phone.source.short, phone.rejected, phone.sites && phone.sites.map(x => x.name), Object.isFrozen(phone)];
+      const both = on(doc([site({ name: 'LAC PUBLIE' })]), { ok: true, present: true, doc: doc([site({ name: 'LAC POSTE' })]) });
+      const b = await both.db.scoopZones(); out.both = [b.sites[0].name, both.calls.length];
+      const bad = on('{broken', { ok: true, present: true, doc: doc([site({ name: 'LAC POSTE' })]) });
+      const bd = await bad.db.scoopZones(); out.badThenOwn = bd.ok && bd.sites[0].name;
+      out.badAlone = await on('{broken').db.scoopZones();
+      out.hugeAlone = await on(JSON.stringify(doc([site()], { pad: 'x'.repeat(300000) }))).db.scoopZones();
       return out;
     }""")
     c.eq(r['ok'], [True, 2024, '2026-12-09', 5, 1, 4, 3, 'ONO FDF'], 'cleaned: the year, the day, the counts of the file, the rejected (a zone out of the list, no name, a latitude out of bounds, a longitude that is not a number) apart, three sites kept, the source fixed here', what='answer')
@@ -30946,6 +30997,9 @@ def k1601(c):
     c.eq((r['absent'], r['big'], r['damaged'], r['alien'], r['lan'], r['none'], r['failed']),
          ({'ok': False, 'reason': 'absent'}, {'ok': False, 'reason': 'too-large'}, {'ok': False, 'reason': 'invalid'}, {'ok': False, 'reason': 'invalid'}, {'ok': False, 'reason': 'no-launcher'}, {'ok': False, 'reason': 'no-launcher'}, {'ok': False, 'reason': 'no-launcher'}),
          'no file, a file too big, a damaged file, another schema, a paired device (lan), no launcher, a failed job: each says why, none throws', what='refusals')
+    c.eq(r['phone'], [True, 2024, 'ONO FDF', 1, ['LAC TEST', 'LAC b'], True], 'a device without the launcher reads the published list: the source and the year cited, the same cleaning, frozen', what='phone')
+    c.eq((r['both'], r['badThenOwn']), (['LAC PUBLIE', 0], 'LAC POSTE'), 'the published list first (the launcher is not asked); a damaged one leaves the workstation file', what='order')
+    c.eq((r['badAlone'], r['hugeAlone']), ({'ok': False, 'reason': 'invalid'}, {'ok': False, 'reason': 'too-large'}), 'alone, a damaged or too big published file says so', what='published refusals')
 
 
 @case('K1602', "SOG-0882: aerodb.overrides() — the manual corrections of the aircraft-type base (references/aircraft_overrides.json): the file is cleaned at the READ (known fields, closed lists, bounds, the rejected counted, unknown keys never kept) and CHECKED at the write; "

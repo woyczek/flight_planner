@@ -6,12 +6,13 @@ Two verbs:
     from the page). Only the TEXT of the pages is read, by pypdf in the isolated and bounded child of tools/pdf_guard.py (never imported here, never installed by the launcher). The annex is found by the
     header of its table (`Zone Département Nom Latitude Longitude`, the typo « Lattitude » of the first one included), never by a page number: it starts at the first page that has the header and runs
     over the pages that follow while they hold a header or a row. The plan (dry) shows the file and its counts without writing; the take refuses a file that is no longer the one the plan showed
-    (name, size and sha256) and writes data/local/scoop/ono.json — AT THE WORKSTATION, never committed, never published (decision of the ergonomist, 9 Dec 2026).
+    (name, size and sha256), writes data/local/scoop/ono.json (the workstation file) and PUBLISHES data/scoop/ono.json in the data repository (Q-0348: the zones are on the phone too), the same list without
+    `file`: the PDF and its name stay at the workstation.
   · `scoop/zones` (read only): { ok, present, doc } — the file as it is on disk, bounded; the page cleans it again (frame/aerodb/scoop.js: an input that is not trusted).
 A row: `ZONE NN - Département NAME N dd°mm' E ddd°mm'` (dash or en dash, the apostrophe straight or curly, sometimes missing). The WHITE LIST of the fields: zone (a closed list), département (its number; its
 name comes from OUR table, never from the file), the name of the site, a position to the minute, the mark. Marks: « INDISPONIBLE »: not drawn, counted (`unavailable`); « (à tester) »: drawn, `toTest`;
 any other mark: not drawn, counted (`other`). A row-looking line that does not read: counted (`unreadable`); a position out of its bounds: counted (`invalid`).
-Result { ok, dry, file: { name, size, sha256 } | null, read, sites, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, edition, written, reason?, message? }; reason: 'no-file', 'too-large' (size, cap),
+Result { ok, dry, file: { name, size, sha256 } | null, read, sites, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, edition, written, published?, commit?, reason?, message? }; reason: 'no-file', 'too-large' (size, cap),
 'pdf' (the reader of PDF is missing, too old or stopped: the message is the FIXED phrase of pdf_guard), 'no-annex', 'too-many' (n, cap), 'not-shown', 'changed', 'failed'.
 The file: { schema: 'scoop-ono', version: 1, source: { name, short }, edition, readAt, file, read, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, sites: [{ zone, dept, listedDept, deptName, name, lat, lon, toTest }] }.
 Standard library only (the PDF is read by the child of pdf_guard)."""
@@ -37,6 +38,7 @@ MAX_BYTES = 30 * 1024 * 1024        # the order is about 5 MB; beyond this the f
 MAX_ROWS = 400                      # a few hundred lines at most
 MAX_RUN = 12                        # the pages of the annex that are read at most
 OUT_REL = ('local', 'scoop')
+DATA_REL = 'scoop'                  # the published copy, data/scoop/ono.json (Q-0348): in the data repository, so a device without the launcher reads the zones
 OUT_NAME = 'ono.json'
 READ_MAX = 262144                   # scoop/zones: the file is bounded (a few tens of kB in practice)
 NAME = re.compile(r'^[\w .()+-]{1,150}\Z', re.A)
@@ -253,16 +255,60 @@ def run(job, args, ctx):
     today = (ctx.get('today') or datetime.date.today()).isoformat()      # ctx['today']: a date, fixed by the test benches
     doc = {'schema': 'scoop-ono', 'version': 1, 'source': SOURCE, 'edition': got['edition'], 'readAt': today, 'file': meta,
            **{k: got[k] for k in ('read', 'unavailable', 'other', 'unreadable', 'invalid', 'unsplit', 'duplicate', 'conflict')}, 'sites': got['sites']}
-    tmp = out + '.tmp'
+    if not _put(out, _body(doc)):
+        return {**res, 'ok': False, 'reason': 'failed', 'message': 'the file could not be written'}
+    return {**res, 'written': True, **publish(job, ctx, doc)}
+
+
+def _body(doc):
+    return (json.dumps(doc, ensure_ascii=False, indent=1) + '\n').encode('utf-8')
+
+
+def _put(path, body):
+    """`body` written at `path` through a new file; False when it could not be. A left-over, or a link put at the .tmp name, is removed, never followed."""
+    tmp = path + '.tmp'
     try:
         if os.path.lexists(tmp):
-            os.remove(tmp)      # a left-over, or a link put at this name: removed (never followed)
+            os.remove(tmp)
         with open(tmp, 'xb') as f:      # exclusive: never opens what exists
-            f.write((json.dumps(doc, ensure_ascii=False, indent=1) + '\n').encode('utf-8'))
-        os.replace(tmp, out)
+            f.write(body)
+        os.replace(tmp, path)
     except OSError:
-        return {**res, 'ok': False, 'reason': 'failed', 'message': 'the file could not be written'}
-    return {**res, 'written': True}
+        return False
+    return True
+
+
+def publish(job, ctx, doc):
+    """The copy for the data repository, data/scoop/ono.json, and its commit: the list without `file` (the name, size and hash of the pilot's PDF stay at the
+    workstation, as the PDF does). data/scoop/ is shared: the file already there is untrusted (bytes, bounded, never decoded). { published, commit }."""
+    data = ctx['data']
+    out = os.path.join(data, DATA_REL, OUT_NAME)
+    root, folder = os.path.realpath(data), os.path.dirname(out)
+    not_done = {'published': False, 'commit': None}
+    if os.path.lexists(folder) and not regen_jobs.inside(folder, root):
+        return not_done
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError:
+        return not_done
+    if not regen_jobs.inside(folder, root):
+        return not_done
+    body = _body({k: v for k, v in doc.items() if k != 'file'})
+    old = None
+    if not os.path.islink(out):      # a link is never read through (a pipe behind it would hang the job); _put replaces the link itself
+        try:
+            with open(out, 'rb') as f:
+                old = f.read(len(body) + 1)
+        except (OSError, ValueError):
+            pass
+    if old == body:
+        return {'published': True, 'commit': None}
+    if not _put(out, body):
+        return not_done
+    done = regen_jobs.commit_outputs(ctx, getattr(job, 'author', ''), [f'{DATA_REL}/{OUT_NAME}'], f":droplet: Zones d'écopage de l'ordre d'opérations {doc['edition'] or ''} lues ({len(doc['sites'])})".replace('  ', ' '))
+    if done.get('warning'):
+        job.log('git: ' + done['warning'])
+    return {'published': True, 'commit': done.get('commit')}
 
 
 def zones(job, args, ctx):

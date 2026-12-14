@@ -67,6 +67,10 @@
    "stage": 3,
    "what": "sia/vfr/*: the VFR points and circuits read from the VAC"
   },
+  "scoop": {
+   "stage": 3,
+   "what": "scoop/ono.json: the scooping zones of the national forest-fire order (SOG-0849, Q-0348): zone, department, name, position, mark; source and year"
+  },
   "helistations": {
    "stage": 3,
    "what": "helistations/fr.json: the hospital heliports of the SIA list (SOG-0844): new identifier, former one as an alias, published name, edition; no position (the base holds it)"
@@ -785,6 +789,15 @@
    "reads": [],
    "writes": [
     "sia_base"
+   ]
+  },
+  "tools/regen/scoop.py": {
+   "when": "build",
+   "reads": [
+    "local_upload"
+   ],
+   "writes": [
+    "scoop"
    ]
   },
   "tools/regen/helistations.py": {

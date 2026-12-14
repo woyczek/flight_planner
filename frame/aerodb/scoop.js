@@ -1,7 +1,10 @@
-// aerodb — les zones d'écopage de l'ordre d'opérations national feux de forêt (SOG-0849, lot 1) : le nettoyage de data/local/scoop/ono.json, compilé AU POSTE par le travail
-// scoop/import du lanceur (tools/regen/scoop.py) depuis le PDF que le pilote a déposé, jamais publié. aerodb.js charge ce script à la première demande de scoopZones(). Le fichier est une
-// entrée non fiable (le lanceur le relit tel quel, scoop/zones, sans le juger) : au plus 400 sites, champs CONNUS seulement (jamais une clé que le fichier ajoute), la zone dans une
-// liste fermée, nombres finis et bornés, textes sans caractères de commande ni < >. Aucun axe : l'ordre n'en donne pas (les deux arrêtés de préfecture maritime, plus tard, en images).
+// aerodb — les zones d'écopage de l'ordre d'opérations national feux de forêt (SOG-0849, lot 1) : le nettoyage et la lecture de la liste
+// compilée AU POSTE par le travail scoop/import du lanceur (tools/regen/scoop.py) depuis le PDF que le pilote a déposé. La liste est
+// PUBLIÉE au dépôt des données, data/scoop/ono.json (Q-0348 : « dans le dépôt de données, source citée : visible aussi au téléphone »),
+// sans le nom ni l'empreinte du PDF ; le PDF reste au poste. Lue au dépôt d'abord, sinon le fichier du poste (scoop/zones, qui la relit
+// telle quelle). aerodb.js charge ce script à la première demande de scoopZones(). Les deux fichiers sont une entrée non fiable : au plus
+// 400 sites, champs CONNUS seulement (jamais une clé que le fichier ajoute), la zone dans une liste fermée, nombres finis et bornés,
+// textes sans caractères de commande ni < >. Aucun axe : l'ordre n'en donne pas.
 (function() {
   'use strict';
   if (window.AeroDBScoop) return;
@@ -70,7 +73,7 @@
   const kept = new WeakMap(); // lanceur → la dernière lecture, gardée tant que la page ne demande pas une lecture neuve
   /** Les zones d'écopage lues au poste : `{ ok: true, … }` (voir clean) ou `{ ok: false, reason: 'no-launcher' | 'absent' | 'too-large' | 'invalid' }`. Lu par le travail scoop/zones du
    *  lanceur (lecture seule) : sans lanceur, rien n'est dit de plus. `o.fresh` relit (après un import). */
-  async function zones(launcher, o) {
+  async function atWorkstation(launcher, o) {
     if (typeof launcher?.job !== 'function' || !launcher.info?.() || launcher.info().lan) return {
       ok: false,
       reason: 'no-launcher'
@@ -98,6 +101,27 @@
     if (answer.ok) kept.set(launcher, answer);
     else kept.delete(launcher); // une absence ou un refus se relit à la question suivante
     return answer;
+  }
+  const MAX_BYTES = 262144; // la même borne que scoop/zones
+  /** La copie publiée au dépôt des données (`ctx` : { read, sizeOf, valueOf } d'aerodb), nettoyée comme le fichier du poste. */
+  async function published(ctx) {
+    const r = ctx ? await ctx.read('scoop/ono.json', true) : null;
+    if (!r) return {
+      ok: false,
+      reason: 'absent'
+    };
+    return ctx.sizeOf(r) > MAX_BYTES ? {
+      ok: false,
+      reason: 'too-large'
+    } : clean(ctx.valueOf(r));
+  }
+  /** Les zones : la liste publiée ; sans elle (ou illisible), le fichier du poste. Ni l'une ni l'autre : la raison du fichier publié s'il
+   *  est là et refusé, sinon celle du poste ('no-launcher' : rien de publié et aucun lanceur à qui demander). */
+  async function zones(launcher, o, ctx) {
+    const shared = await published(ctx);
+    if (shared.ok) return shared;
+    const own = await atWorkstation(launcher, o);
+    return own.ok || shared.reason === 'absent' ? own : shared;
   }
   window.AeroDBScoop = {
     clean,

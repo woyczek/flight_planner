@@ -2905,8 +2905,12 @@
         }
         return structuredClone(await pubC.p);
       },
-      /** SOG-0849 : les zones d'écopage de l'ordre d'opérations national, lues au poste (scoop.js ; INTEGRATION) : `{ ok: true, sites, counts, … }` ou `{ ok: false, reason }`. */
-      scoopZones: o => loadOwn('scoop.js', 'AeroDBScoop').then(() => window.AeroDBScoop.zones(launcher, o)),
+      /** SOG-0849 : les zones d'écopage de l'ordre d'opérations national, publiées ou du poste (scoop.js ; INTEGRATION) : `{ ok: true, sites, counts, … }` ou `{ ok: false, reason }`. */
+      scoopZones: o => loadOwn('scoop.js', 'AeroDBScoop').then(() => window.AeroDBScoop.zones(launcher, o, {
+        read,
+        sizeOf,
+        valueOf
+      })),
       /** SOG-0882 : les corrections manuelles de la base des types (references/aircraft_overrides.json ; overrides.js ; INTEGRATION) : { read, setAlias, removeAlias, setRecord, removeRecord, check, lookup }. */
       overrides: () => loadOwn('overrides.js', 'AeroDBOverrides').then(() => window.AeroDBOverrides.create({
         read,
@@ -3933,6 +3937,9 @@
       policy: 'reference'
     }, {
       prefix: 'helistations/',
+      policy: 'reference'
+    }, {
+      prefix: 'scoop/',
       policy: 'reference'
     }, 'airline/', 'planner/', 'aircraft/', 'proc-seen/', 'cache/aerodb/'],
     writes: [{
