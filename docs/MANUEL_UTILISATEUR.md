@@ -408,7 +408,7 @@ Pour l'appli sans lanceur (téléphone, suite publiée sur GitHub Pages) : les d
 
 | Champ | Contenu |
 |---|---|
-| « Dépôt (compte/dépôt) » | le dépôt GitHub des données, par exemple `Woyczek/flight_planner_data` |
+| « Dépôt (compte/dépôt) » | le dépôt GitHub des données, par exemple `compte/dépôt` |
 | « Branche » | `main` par défaut |
 | « Jeton personnel » | jeton à grain fin créé sur github.com › Settings › Developer settings › Fine-grained tokens : accès au seul dépôt des données, permission « Contents » en lecture et écriture, expiration de 90 jours au plus ; gardé dans ce navigateur seulement, jamais réaffiché, à ne coller dans aucun message |
 

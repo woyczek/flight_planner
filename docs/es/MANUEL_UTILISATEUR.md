@@ -391,7 +391,7 @@ Para la app sin lanzador (teléfono, suite publicada en GitHub Pages): los datos
 
 | Campo | Contenido |
 |---|---|
-| «Repositorio (cuenta/repositorio)» | el repositorio de datos en GitHub, por ejemplo `Woyczek/flight_planner_data` |
+| «Repositorio (cuenta/repositorio)» | el repositorio de datos en GitHub, por ejemplo `cuenta/repositorio` |
 | «Rama» | `main` por defecto |
 | «Token personal» | token de grano fino creado en github.com › Settings › Developer settings › Fine-grained tokens: acceso solo al repositorio de datos, permiso «Contents» en lectura y escritura, caducidad de 90 días como máximo; guardado solo en este navegador, nunca vuelto a mostrar |
 

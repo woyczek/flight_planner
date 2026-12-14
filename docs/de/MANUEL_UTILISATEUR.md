@@ -392,7 +392,7 @@ Für die App ohne Starter (Telefon, auf GitHub Pages veröffentlichte Suite): Di
 
 | Feld | Inhalt |
 |---|---|
-| „Repository (Konto/Repository)“ | das GitHub-Daten-Repository, zum Beispiel `Woyczek/flight_planner_data` |
+| „Repository (Konto/Repository)“ | das GitHub-Daten-Repository, zum Beispiel `konto/repository` |
 | „Zweig“ | standardmäßig `main` |
 | „Persönliches Token“ | feingranulares Token auf github.com › Settings › Developer settings › Fine-grained tokens: nur Zugriff auf das Daten-Repository, Berechtigung „Contents“ Lesen und Schreiben, Ablauf nach höchstens 90 Tagen; nur in diesem Browser gespeichert, nie wieder angezeigt |
 

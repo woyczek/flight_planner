@@ -237,8 +237,8 @@ def ensure_data():
         if ok:
             say('  Données récupérées.')
             return True
-    say('  Données pas encore là : la page de premier lancement propose le jeu d’essai, l’adresse de votre dépôt de données')
-    say('  ou l’archive reçue.')
+    say('  Données pas encore là. Dans l’application : « Construire une base » (Maintenance › Données), ou l’accès au dépôt')
+    say('  des données (Réglages).')
     return False
 
 

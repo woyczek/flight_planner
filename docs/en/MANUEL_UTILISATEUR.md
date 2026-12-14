@@ -390,7 +390,7 @@ For the app without the launcher (phone, suite published on GitHub Pages): the a
 
 | Field | Content |
 |---|---|
-| “Repository (account/repository)” | the GitHub data repository, for example `Woyczek/flight_planner_data` |
+| “Repository (account/repository)” | the GitHub data repository, for example `account/repository` |
 | “Branch” | `main` by default |
 | “Personal token” | fine-grained token created on github.com › Settings › Developer settings › Fine-grained tokens: access to the data repository only, “Contents” permission read and write, expiration of 90 days at most; kept in this browser only, never shown again, never to be pasted in a message |
 
