@@ -61,9 +61,6 @@ ALLOW = (
     'shared/mission_core/*.js shared/mission_core/*.css shared/mission_core/families/*.js shared/mission_core/vendor/* '
     'shared/textures/*.webp shared/textures/CREDITS.md shared/vendor/pdfjs/* '
     'tools/data_template/*.md tools/data_template/*/*.json tools/data_template/*/*.js tools/data_template/*/*.yaml tools/data_template/*/.gitkeep '
-    'tools/jeu_essai/*.md tools/jeu_essai/*.js tools/jeu_essai/*/*.json tools/jeu_essai/*/*.js tools/jeu_essai/*/*.yaml tools/jeu_essai/*/*.md '
-    'tools/jeu_essai/*/*/*.json tools/jeu_essai/*/*/*.js tools/jeu_essai/*/*/*.yaml tools/jeu_essai/*/*/*.md tools/jeu_essai/*/*/*/*.json '
-    'tools/jeu_essai/*/*/*/*.yaml tools/jeu_essai/*/*/*/*.md'
 ).split()
 # tools/ : la liste NOMINATIVE de ce que lancent le lanceur, ses verbes (tools/regen/, chargés par dossier) et les installateurs.
 # Un module ajouté s'ajoute ici : sans lui, check_package() refuse le paquet (import, verbe ou script appelé absent).
@@ -73,7 +70,7 @@ TOOLS = (
     'aip_pdf_directions.py airnav_eaip.py avians_eaip.py avians_site.py base_gains.py base_upload.py basulm_child.py bhansa_ad.py bhansa_facts.py '
     'build_world_weather.py chart_cache.py chart_catalogue.py chart_keep.py chart_original.py check_binaries.py code_stamp.py console_log.py csp_policy.py '
     'data_guard.py data_inventory.py data_sync.py defa_reference.py device_access.py dfs_proc.py ead_probe.py eaip_annexe15.py eaip_fr_package.py '
-    'enav_enr.py faa_nasr.py find_python.sh fpl_text.py grib2_lite.py ground_geo.py ground_pdf.py helistations.py install_libs.py iso9660.py jeu_essai.py '
+    'enav_enr.py faa_nasr.py find_python.sh fpl_text.py grib2_lite.py ground_geo.py ground_pdf.py helistations.py install_libs.py iso9660.py '
     'jobs_view.py launch.py lfv_eaip.py lock_watch.py low_priority.py navcan_dah.py naviair_enr.py net_guard.py net_relay.py optional_libs.py outbound.py '
     'pdf_charboxes_child.py pdf_child.py pdf_geo_child.py pdf_guard.py pdf_ocr_words_child.py pdf_preview_child.py pdf_rows_child.py pdf_vac_child.py '
     'pdf_vfr_glyphs_child.py pdf_vfr_vectors_child.py pdf_words_child.py personal_use.py proc_appendix_positions.py proc_arc.py proc_cifp.py proc_ead.py '
@@ -150,12 +147,14 @@ BUNDLE, BUNDLE_HEAD = 'apps/aide/docs_bundle.js', 'window.DOC_BUNDLE = '
 # cadre : ni bouton, ni lien, ni adresse) et le service worker ne les demande pas.
 ABSENT = {'roadmap': ('help/roadmap.js', 'help/roadmap.json'), 'recette': ('help/recette.js', 'help/recette.json')}
 ABSENT_FILES = {f'frame/{f}' for names in ABSENT.values() for f in names}
-ABSENT_META = f'<meta name="sog-absent" content="{" ".join(ABSENT)}">'.encode('ascii')
+# le jeu d'essai n'est pas livré (l'ergonome, 14 déc.) : la page de premier lancement V2 ne le propose pas
+ABSENT_META = f'<meta name="sog-absent" content="{" ".join([*ABSENT, "jeu_essai"])}">'.encode('ascii')
+SAYS_ABSENT = ('frame/index.html', 'apps/settings/premier_lancement.html')
 
 
 def trimmed(path, data):
     """Les octets d'un fichier tels que l'archive les porte : les écrans absents dits à la page et ôtés de la liste du service worker. Un repère introuvable arrête tout."""
-    if path == 'frame/index.html':
+    if path in SAYS_ABSENT:
         edits = [(b'<meta charset="utf-8">', b'<meta charset="utf-8">' + ABSENT_META)]
     elif path == 'frame/sw.js':
         edits = [(f"'{f}', ".encode('ascii'), b'') for names in ABSENT.values() for f in names]
@@ -182,8 +181,7 @@ def check_package(files, tracked):
     out = [f'hors liste : {p}' for p in files if not listed(p, named)]
     out += [f'interdit : {p}' for p in files if forbidden(p)]
     out += [f'écran que l’archive ne porte pas : {p}' for p in files if p in ABSENT_FILES]
-    if 'frame/index.html' in files and ABSENT_META not in files['frame/index.html']:
-        out.append('frame/index.html : les écrans absents ne sont pas dits à la page')
+    out += [f'{p} : ce que l’archive ne porte pas n’est pas dit à la page' for p in SAYS_ABSENT if p in files and ABSENT_META not in files[p]]
     out += [f'frame/sw.js : {f} encore demandé' for f in sorted(ABSENT_FILES) if f"'{f[6:]}'".encode('ascii') in files.get('frame/sw.js', b'')]
     out += [f'nommé dans la liste, absent du ref : {p}' for p in sorted(named - tracked)]
     if BUNDLE in files:

@@ -1133,13 +1133,15 @@
     $('plLogCard').hidden = !st.data;
     $('plDataForms').hidden = st.data;
     $('plDataState').textContent = st.data ? `Données présentes${st.dataGit ? ' (dépôt git : reçu à chaque lancement, envoyé et partagé par le bouton « Synchroniser » de l’en-tête)' : ''}.` :
-      st.git ? 'Pas encore de données : jeu d’essai, dépôt de données de votre compagnie, ou archive reçue par mail.' :
-      'Pas encore de données : jeu d’essai, ou archive reçue par mail (Git n’est pas installé : pour un dépôt de données, installer Git, puis relancer).';
+      st.git ? `Pas encore de données : ${SAMPLE ? 'jeu d’essai, ' : ''}dépôt de données de votre compagnie, ou archive reçue par mail.` :
+      `Pas encore de données : ${SAMPLE ? 'jeu d’essai, ou ' : ''}archive reçue par mail (Git n’est pas installé : pour un dépôt de données, installer Git, puis relancer).`;
     S.hasGit = !!st.git;
     dataGate();
     checklist();
   }
-  // jeu d'essai livré avec la suite (tools/jeu_essai.py, lancé par le lanceur : POST /__setup/jeu-essai)
+  // jeu d'essai livré avec la suite (tools/jeu_essai.py, lancé par le lanceur : POST /__setup/jeu-essai) ; une livraison sans lui ne le propose pas
+  const SAMPLE = !document.querySelector('meta[name="sog-absent"][content~="jeu_essai"]');
+  if (!SAMPLE) $('plSample').closest('.pl-card').hidden = true;
   on('click', 'plSample', async () => {
     if (!S.folder) return dataGate();
     $('plSample').disabled = true;
