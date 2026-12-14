@@ -6603,3 +6603,39 @@ def i104(c):
         c.eq((list(inspect.signature(sources.hosts_of).parameters), sources.hosts_of() == dict(sources.HOSTS)), ([], True), '`hosts_of()` takes no folder: it reads the profiles of the repository and nothing else', what='no folder')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('I105', 'Every .html page that loads a classic script reading FrameEsc (directly, or through a script it loads on demand with loadOwn) also loads frame/lib/esc.js (SOG-0927, K218): a bench without it fails at the first call, « window.FrameEsc is not a function »', 'I', static=True,
+      rule='SOG-0927 (K218, Essais, 13-14 Dec 2026): frame/aerodb/lnmperf.js reads window.FrameEsc at the call; aerodb.js loads it on demand (loadOwn), and no bench page of frame/aerodb/test/ loaded frame/lib/esc.js: nine pages had the hole, one fell in the midnight pass. The page must load esc.js, like frame/index.html does (first, before the others)')
+def i105(c):
+    root = c.root
+    skip = {'node_modules', '.git', '.claude', 'data', '__pycache__', 'build'}
+    pages, readers = [], set()
+    for top in ('frame', 'modules', 'apps', 'shared'):
+        for f in sorted((root / top).rglob('*')):
+            rel = f.relative_to(root).as_posix()
+            if not f.is_file() or skip & set(rel.split('/')[:-1]):
+                continue
+            if f.suffix == '.html':
+                pages.append(rel)
+            elif f.suffix == '.js' and 'window.FrameEsc' in f.read_text(encoding='utf-8', errors='replace'):
+                readers.add(rel)
+    c.ok(len(readers) >= 10 and len(pages) >= 50, (len(readers), len(pages)), 'the readers of FrameEsc and the pages are found')
+    own = re.compile(r"loadOwn\(\s*'([\w./-]+\.js)'")
+    holes = []
+    for h in pages:
+        t = (root / h).read_text(encoding='utf-8', errors='replace')
+        loaded = []
+        for s in re.findall(r'''<script\b(?![^>]*type=["']module)[^>]*\bsrc=["']([^"'?#]+)''', t):
+            if not s.startswith('http'):
+                loaded.append(s.lstrip('/') if s.startswith('/') else os.path.normpath(os.path.join(os.path.dirname(h), s)).replace(os.sep, '/'))
+        seen, todo = set(), list(loaded)
+        while todo:
+            f = todo.pop()
+            if f in seen or not f.endswith('.js') or not (root / f).is_file():
+                continue
+            seen.add(f)
+            todo += [os.path.normpath(os.path.join(os.path.dirname(f), n)).replace(os.sep, '/') for n in own.findall((root / f).read_text(encoding='utf-8', errors='replace'))]
+        if seen & readers and 'frame/lib/esc.js' not in loaded:
+            holes.append((h, sorted(seen & readers)))
+    c.eq(holes, [], 'every page that loads a reader of FrameEsc loads frame/lib/esc.js too (add <script src=".../frame/lib/esc.js?v=0"> before the other scripts)', what='pages without esc.js')
