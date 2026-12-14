@@ -38,6 +38,8 @@ import {
 } from './coverage.js';
 import {
   drawCircuits,
+  drawHandArrows,
+  circuitVerdict,
   circuitLine,
   tracesOf,
   circuitsOf
@@ -253,7 +255,8 @@ function vacTone(icao, v) {
     read = tracesOf(icao).length > 0;
   if (v && (seqsOf(v).length || reportOf(v).length || (v.points || []).some(p => p.role === 'intermediate_waypoint') || TX.vfrStatus[A
       .status] || A.notes?.length || v.notes?.length) || !read &&
-    circuitsOf(icao).length) return 'extracted';
+    circuitsOf(icao).length || circuitVerdict(icao, true).allVac.some(w => w.verdict !== 'unread'))
+    return 'extracted'; // SOG-0855 : la VAC lue, à vérifier
   return read ? 'read' : '';
 }
 /** Points de report d'un terrain à montrer, une ligne par code (sans casse ni espaces) : ceux de la base, puis ceux des
@@ -570,6 +573,8 @@ export function drawVfr(ctx, toC) {
       }
     }
     drawCircuits(ctx, toC, icao); // les tours de piste extraits (SOG-0253) : sous les noms des points de report
+    drawHandArrows(ctx, toC, icao,
+      vfrCol()); // SOG-0855 : la flèche de la main lue, un symbole (jamais un tracé), le tracé gardé quand il existe
     ctx.font = '700 11px Arial,sans-serif';
     ctx.textBaseline = 'middle';
     for (const p of pts) {

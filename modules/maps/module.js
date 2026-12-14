@@ -123,6 +123,9 @@ import {
   adChartsEvents
 } from './ad_charts.js'; // SOG-0850 : « Superposer » sur la fiche d'un terrain
 import {
+  circuitEvents
+} from './circuits.js'; // SOG-0855 : « Signaler » du désaccord VAC lue / tracé extrait
+import {
   groundEvents,
   groundChanged
 } from './ground.js';
@@ -266,7 +269,8 @@ export async function mount(el, ctx) {
     toggleModes(false);
     if (m !== S.preset) setPreset(m);
   });
-  S.stops.push(missionEvents(), ...profileEvents(), ...weatherEvents(), chooseEvents(), groundEvents(), adChartsEvents());
+  S.stops.push(missionEvents(), ...profileEvents(), ...weatherEvents(), chooseEvents(), groundEvents(), adChartsEvents(),
+    circuitEvents());
   layersEvents();
   sheetEvents();
   // fond uni (sans MapLibre) : la boîte reçoit le survol et le toucher

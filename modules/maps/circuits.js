@@ -26,6 +26,9 @@ import {
 import {
   fold
 } from '../../frame/lib/fold.js'; // le pli de la suite (SOG-0719) : jamais un pli écrit à la main
+import {
+  proceduresOf
+} from '../../frame/lib/flight_path.js'; // SOG-0855 : la piste choisie du vol passe en tête
 
 const ICAO = /^[A-Z0-9]{3,5}$/,
   num = (v, lo, hi) => Number.isFinite(+v) && +v >= lo && +v <= hi,
@@ -278,13 +281,330 @@ export const tracesOf = icao => {
 };
 /** Les tours extraits d'un terrain ([] sans). */
 export const circuitsOf = icao => S.circuits?.get(icao) || [];
-/** Les tours d'un terrain, dessinés (vue VFR : le terrain est de ceux que la couche VFR montre). */
-export function drawCircuits(ctx, toC, icao) {
+/** SOG-0855 : la lecture des circuits sur la VAC de CE poste (aerodb.vacCircuits), nettoyée — une entrée non fiable : { runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread',
+ *  hands: ['MG' | 'MD'], preferred: 'MG' | 'MD' | null }] } ; null pour tout le reste (pas lue, refusée, une forme inconnue : la réponse ENTIÈRE est refusée, jamais une piste à demi lue). */
+export function vacCircuitsSanitize(r) {
+  if (r?.state !== 'ok' || !Array.isArray(r.runways) || r.runways.length > 24) return null;
+  const out = [],
+    seen = new Set();
+  for (const w of r.runways) {
+    const id = typeof w?.runway === 'string' ? w.runway.trim().toUpperCase().replace(/^RW/, '') : '',
+      hands = Array.isArray(w?.hands) ? w.hands : null,
+      pref = w?.preferred ?? null;
+    if (!/^(0[1-9]|[1-2]\d|3[0-6])[LCR]?$/.test(id) || seen.has(id) || !['mg', 'md', 'two-hands', 'unread'].includes(w.verdict) || !hands ||
+      hands.some(h => !['MG', 'MD']
+        .includes(h)) || ![null, 'MG', 'MD'].includes(pref)) return null;
+    // le verdict et ses mains se tiennent, sinon la réponse est refusée : une main seule, les deux, aucune pour une piste non lue
+    const want = {
+      mg: ['MG'],
+      md: ['MD'],
+      'two-hands': ['MG', 'MD'],
+      unread: []
+    } [w.verdict];
+    if ([...new Set(hands)].sort().join() !== [...want].sort().join() || pref && w.verdict !== 'two-hands') return null;
+    seen.add(id);
+    out.push({
+      runway: id,
+      verdict: w.verdict,
+      preferred: pref
+    });
+  }
+  return {
+    runways: out
+  };
+}
+/** Lit la lecture des circuits de la VAC d'UN terrain une fois par montage ; la fiche du terrain épinglé est rafraîchie quand elle arrive (la VAC lue ne trace rien : rien à redessiner). */
+function loadVacCircuits(icao) {
+  if (!/^[A-Z0-9]{4}$/.test(icao || '')) return;
+  S.vacCirc ||= new Map();
+  if (S.vacCirc.has(icao)) return;
+  S.vacCirc.set(icao, 'loading');
+  const me = S,
+    A = S.ctx?.aerodb;
+  Promise.resolve().then(() => typeof A?.vacCircuits === 'function' ? A.vacCircuits(icao) : null).catch(() => null).then(r => {
+    if (S !== me) return;
+    const v = vacCircuitsSanitize(r);
+    S.vacCirc.set(icao, v);
+    if (v && S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+  });
+}
+/** Les pistes d'UN terrain (aerodb.runways) : [{ id (sans « RW »), lat, lon (le seuil, null sans lui) }] ; une lecture par montage, la Carte redessinée et la fiche rafraîchie à
+ *  l'arrivée (la main réglementaire et les flèches de main en dépendent). */
+function loadRunways(icao) {
+  if (!/^[A-Z0-9]{4}$/.test(icao || '')) return;
+  S.rwGeo ||= new Map();
+  if (S.rwGeo.has(icao)) return;
+  S.rwGeo.set(icao, 'loading');
+  const me = S,
+    A = S.ctx?.aerodb;
+  Promise.resolve().then(() => typeof A?.runways === 'function' ? A.runways(icao) : null).catch(() => null).then(w => {
+    if (S !== me) return;
+    const seen = new Set(),
+      out = [];
+    for (const x of (Array.isArray(w) ? w : []).slice(0, 24)) {
+      const id = typeof x?.id === 'string' ? x.id.trim().toUpperCase().replace(/^RW/, '') : '';
+      if (!/^(0[1-9]|[1-2]\d|3[0-6])[LCR]?$/.test(id) || seen.has(id)) continue;
+      seen.add(id);
+      const ok = num(x.lat, -90, 90) && num(x.lon, -180, 180);
+      out.push({
+        id,
+        lat: ok ? +x.lat : null,
+        lon: ok ? +x.lon : null
+      });
+    }
+    S.rwGeo.set(icao, out);
+    if (!out.length) return;
+    schedule();
+    if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+  });
+}
+const rwysOf = icao => {
+  const w = S.rwGeo?.get(icao);
+  return Array.isArray(w) ? w : [];
+};
+/** La piste opposée : 28 → 10, 05L → 23R, 18C → 36C. */
+const recip = id => {
+  const n = +id.slice(0, 2),
+    side = id.slice(2);
+  return `${String((n + 17) % 36 + 1).padStart(2, '0')}${{ L: 'R', R: 'L', C: 'C' }[side] || ''}`;
+};
+/** L'état des cartes d'UN terrain sans VAC lue (aerodb.chartState) : { none: vrai seulement quand AeroDB dit « aucune carte » } ; une lecture par montage. */
+function loadChartState(icao) {
+  if (!/^[A-Z0-9]{4}$/.test(icao || '')) return;
+  S.chartStates ||= new Map();
+  if (S.chartStates.has(icao)) return;
+  S.chartStates.set(icao, 'loading');
+  const me = S,
+    A = S.ctx?.aerodb,
+    ask = f => Promise.resolve().then(f).catch(() => null);
+  ask(() => typeof A?.chartState === 'function' ? A.chartState(icao) : null).then(c => {
+    if (S !== me) return;
+    const v = {
+      none: c?.verdict === 'none'
+    };
+    S.chartStates.set(icao, v);
+    if (v.none && S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+  });
+}
+/** La piste choisie pour le vol sur ce terrain (départ ou arrivée, choisie dans Carburant), sans « RW » ; '' sans elle. */
+function flightRunway(icao) {
+  const f = S.route?.flight,
+    r = f?.route || {},
+    p = proceduresOf(f),
+    side = String(r.dep || '').toUpperCase() === icao ? p.dep : String(r.arr || '').toUpperCase() === icao ? p.arr : null;
+  return typeof side?.rwy === 'string' ? side.rwy.trim().toUpperCase().replace(/^RW/, '') : '';
+}
+/** SOG-0855 (l'ergonome, 14 déc. 2026) : LA fonction du tour de piste d'un terrain, lue par la fiche (circuitLine) ET par le dessin (drawCircuits) — jamais deux règles.
+ *  Les sources, par piste : le tracé relu (SOG-0889), puis la VAC lue (vacCircuits), puis le fichier d'extraction (XML : il n'a pas de piste, il se juge au niveau du terrain).
+ *  Rend { read: tracés relus, vac: [{ runway, verdict, preferred }] (les pistes de la VAC lue qu'aucun tracé relu ne couvre, la piste du vol en tête ; [] quand aucune n'est
+ *  lue), xml: tours extraits (seulement sans tracé relu), disagree (la VAC lue et le XML ne disent aucune main commune : dit à la fiche, le XML RESTE dessiné tant que la lecture
+ *  est « en cours »), regulatory: pistes en main gauche réglementaire (SEULEMENT quand AeroDB dit qu'aucune carte n'existe, tout aéronef), draw: 'read' | 'xml' | null }.
+ *  La VAC lue ne donne aucun tracé : elle n'est jamais dessinée. */
+export function circuitVerdict(icao, vac) {
   loadCircuits();
   loadTraces(icao);
-  const read = tracesOf(icao);
-  if (read.length) return void drawTraces(ctx, toC, read); // relu valide > XML : jamais les deux
-  const list = circuitsOf(icao);
+  loadVacCircuits(icao);
+  const read = tracesOf(icao),
+    covered = new Set(read.flatMap(t => t.runways || [])),
+    lv = S.vacCirc?.get(icao),
+    rows = lv && lv !== 'loading' ? lv.runways.filter(w => !covered.has(w.runway)) : [],
+    first = flightRunway(icao),
+    vacRows = rows.some(w => w.verdict !== 'unread') ? [...rows.filter(w => w.runway === first), ...rows.filter(w => w.runway !== first)] :
+    [],
+    xml = read.length ? [] : circuitsOf(icao),
+    side = w => w.verdict === 'two-hands' ? ['left', 'right'] : w.verdict === 'mg' ? ['left'] : w.verdict === 'md' ? ['right'] : [],
+    vacHands = new Set(vacRows.flatMap(side)),
+    xmlHands = new Set(xml.map(c => c.hand === 'right' ? 'right' : 'left'));
+  let regulatory = [];
+  if (!vac && !read.length && !xml.length) {
+    loadChartState(icao);
+    loadRunways(icao);
+    const c = S.chartStates?.get(icao),
+      ids = rwysOf(icao).map(w => w.id);
+    if (c && c !== 'loading' && c.none) regulatory = [...ids.filter(r => r === first), ...ids.filter(r => r !== first)];
+  }
+  return {
+    read,
+    vac: vacRows,
+    allVac: lv && lv !== 'loading' ? lv.runways :
+  [], // toutes les pistes de la VAC lue (les flèches : un tracé relu garde la flèche de sa piste)
+    xml,
+    disagree: vacHands.size > 0 && xmlHands.size > 0 && ![...vacHands].some(h => xmlHands.has(h)),
+    regulatory,
+    draw: read.length ? 'read' : xml.length ? 'xml' : null
+  };
+}
+/** SOG-0855 (l'ergonome, 14 déc. 2026, « la flèche MD/MG » de l'utilisateur) : les flèches de main d'un terrain, un SYMBOLE de la main lue, jamais un tracé. Par piste, la main de la source la
+ *  plus haute : le tracé relu qui la nomme (sa main), sinon la VAC lue ; deux mains : deux flèches, la préférée pleine et l'autre en contour (`preferred`), toutes deux pleines sans
+ *  préférence ; « non lu » ou doute, le XML (il n'a pas de piste) et la main réglementaire : aucune flèche. Chacune est au bout de la piste dans le sens du décollage (le seuil de la piste
+ *  opposée) et tourne du côté lu ; sa taille est fixe à l'écran (ARROW px) ; rien quand la piste est trop courte à l'écran pour se voir (moins de 30 px) ou que l'un de ses deux seuils
+ *  manque (jamais une position devinée). Rend [{ runway, hand: 'left' | 'right', filled, source: 'read' | 'vac', s: { x, y }, c: { x, y }, e: { x, y } }] : le départ, le point de
+ *  contrôle et la pointe de la courbe. */
+const ARROW = 14;
+export function handArrows(icao, toC) {
+  loadRunways(icao);
+  const V = circuitVerdict(icao, true),
+    geo = new Map(rwysOf(icao).filter(w => w.lat !== null).map(w => [w.id, w])),
+    hands = new Map();
+  for (const t of V.read)
+    for (const r of t.runways || [])
+      if (t.kind === 'circuit' && (t.hand === 'left' || t.hand === 'right') && !hands.has(r)) hands.set(r, {
+        source: 'read',
+        list: [
+          [t.hand, true]
+        ]
+      });
+  for (const w of V.allVac)
+    if (!hands.has(w.runway) && w.verdict !== 'unread') hands.set(w.runway, {
+      source: 'vac',
+      list: w.verdict === 'mg' ? [
+        ['left', true]
+      ] : w.verdict === 'md' ? [
+        ['right', true]
+      ] : [
+        ['left', w.preferred !== 'MD'],
+        ['right', w.preferred !== 'MG']
+      ]
+    });
+  const out = [];
+  for (const [runway, h] of hands) {
+    const a = geo.get(runway),
+      b = geo.get(recip(runway));
+    if (!a || !b) continue;
+    const p = toC(a.lat, a.lon),
+      q = toC(b.lat, b.lon),
+      len = Math.hypot(q.x - p.x, q.y - p.y);
+    if (!(len >= 30)) continue;
+    const u = {
+        x: (q.x - p.x) / len,
+        y: (q.y - p.y) / len
+      },
+      s = {
+        x: q.x + u.x * 4,
+        y: q.y + u.y * 4
+      };
+    for (const [hand, filled] of h.list) {
+      const k = hand === 'left' ? 1 : -1, // la gauche du pilote qui décolle, à l'écran (y vers le bas) : (u.y, -u.x)
+        n = {
+          x: u.y * k,
+          y: -u.x * k
+        },
+        c = {
+          x: s.x + u.x * ARROW,
+          y: s.y + u.y * ARROW
+        };
+      out.push({
+        runway,
+        hand,
+        filled,
+        source: h.source,
+        s,
+        c,
+        e: {
+          x: c.x + n.x * ARROW,
+          y: c.y + n.y * ARROW
+        }
+      });
+    }
+  }
+  return out;
+}
+/** Les flèches de main (handArrows), dans la couleur des éléments VFR, en vue VFR seulement : la courbe et sa pointe sur un liseré du fond ; pleine, ou en contour (la préférence va à l'autre). */
+export function drawHandArrows(ctx, toC, icao, col) {
+  if (S.preset !== 'vfr') return;
+  const list = handArrows(icao, toC);
+  if (!list.length) return;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([]);
+  for (const a of list) {
+    const ang = Math.atan2(a.e.y - a.c.y, a.e.x - a.c.x),
+      tip = [
+        [a.e.x + 5 * Math.cos(ang), a.e.y + 5 * Math.sin(ang)],
+        [a.e.x - 4 * Math.cos(ang) + 5 * Math.sin(ang), a.e.y - 4 * Math.sin(ang) - 5 * Math.cos(ang)],
+        [a.e.x - 4 * Math.cos(ang) - 5 * Math.sin(ang), a.e.y - 4 * Math.sin(ang) + 5 * Math.cos(ang)]
+      ],
+      curve = () => {
+        ctx.beginPath();
+        ctx.moveTo(a.s.x, a.s.y);
+        ctx.quadraticCurveTo(a.c.x, a.c.y, a.e.x, a.e.y);
+      },
+      head = () => {
+        ctx.beginPath();
+        tip.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.closePath();
+      };
+    // le liseré du fond, puis la flèche : pleine (trait et pointe de la couleur), ou en contour (un double trait, la pointe vide)
+    ctx.strokeStyle = S.theme.bg;
+    ctx.lineWidth = a.filled ? 5.6 : 6.4;
+    curve();
+    ctx.stroke();
+    head();
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = a.filled ? 2.6 : 3.4;
+    curve();
+    ctx.stroke();
+    if (!a.filled) {
+      ctx.strokeStyle = S.theme.bg;
+      ctx.lineWidth = 1.2;
+      curve();
+      ctx.stroke();
+    }
+    head();
+    ctx.fillStyle = a.filled ? col : S.theme.bg;
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+/** La ligne de la VAC lue (SOG-0855) : chaque piste et sa main, « non lu » pour une piste que la lecture n'a pas trouvée ; « lecture en cours, à vérifier sur la VAC » toujours, et
+ *  « Consultez la VAC. » quand une piste n'est pas lue. */
+function vacLine(rows) {
+  const one = w => tt(w.verdict === 'mg' ? TX.circuitRwMg : w.verdict === 'md' ? TX.circuitRwMd : w.verdict === 'unread' ? TX
+    .circuitRwUnread : w.preferred === 'MG' ?
+    TX.circuitRwPrefMg : w.preferred === 'MD' ? TX.circuitRwPrefMd : TX.circuitRwBoth, {
+      r: w.runway
+    });
+  const line = tt(TX.circuitVacLine, {
+    l: rows.map(one).join(' · ')
+  });
+  return `<p class="mp-vfr-circ" data-circuit="vac">${esc(rows.some(w => w.verdict === 'unread') ? `${line}. ${tt(TX.circuitVacCheck)}` : line)}</p>`;
+}
+/** Le geste « Signaler » du désaccord (délégué : la fiche est redessinée) : l'écran Signaler du cadre, prérempli avec le terrain (le pilote le lit, rien ne part sans lui). */
+export function circuitEvents() {
+  const el = S.dbodyEl,
+    click = e => {
+      const b = e.target.closest('[data-circuit-report]');
+      if (!b) return;
+      const icao = b.dataset.circuitReport;
+      if (!/^[A-Z0-9]{4}$/.test(icao)) return;
+      e.preventDefault();
+      S.ctx?.reportProblem?.({
+        kind: 'bug',
+        title: tt(TX.circuitReportTitle, {
+          icao
+        }),
+        text: tt(TX.circuitReportText, {
+          icao
+        }),
+        screen: 'maps',
+        airfield: icao
+      });
+    };
+  el.addEventListener('click', click);
+  return () => el.removeEventListener('click', click);
+}
+/** Les tours d'un terrain, dessinés (vue VFR : le terrain est de ceux que la couche VFR montre), selon circuitVerdict : le tracé relu, sinon le XML (même en désaccord avec la VAC
+ *  lue : la lecture est « en cours »), jamais la VAC lue (elle ne donne pas de tracé) ni la main réglementaire (aucun rectangle inventé). */
+export function drawCircuits(ctx, toC, icao) {
+  const V = circuitVerdict(icao, true);
+  if (V.draw === 'read') return void drawTraces(ctx, toC, V.read); // relu valide > XML : jamais les deux
+  const list = V.xml;
   if (!list.length) return;
   const dark = !!S.theme?.dark;
   ctx.save();
@@ -422,17 +742,21 @@ function readLines(items) {
   }
   return [...lines].join('');
 }
-/** La ligne du tour de piste dans le contenu du terrain, selon les trois états : la carte VAC du terrain (`vac`) n'est pas lue : rien ; lue sans tracé : « non lu », sa cause
- *  (pas de lanceur, pas de fichier, VAC changée, sinon terrain absent du fichier) et la VAC à consulter ; un tracé extrait : sa main et son altitude. */
+/** La ligne du tour de piste dans le contenu du terrain, lue dans circuitVerdict (SOG-0855) : une ligne par source — les tracés relus, la VAC lue (les pistes qu'ils ne couvrent
+ *  pas), le XML (sans tracé relu) — puis le désaccord VAC / XML avec « Signaler » ; sans rien de tout cela : la carte VAC du terrain (`vac`) n'est pas lue : la main gauche
+ *  réglementaire si AeroDB dit qu'aucune carte n'existe, sinon rien ; lue : « non lu » et sa cause (pas de lanceur, pas de fichier, VAC changée, sinon terrain absent du fichier). */
 export function circuitLine(icao, vac) {
-  loadTraces(icao);
   loadCircuitText(icao);
-  const read = tracesOf(icao);
-  if (read.length) return readLines(read); // relu valide > XML : jamais les deux
+  const V = circuitVerdict(icao, vac),
+    read = V.read;
+  if (read.length) return readLines(read) + (V.vac.length ? vacLine(V.vac) :
+    ''); // relu valide > XML : jamais les deux ; la VAC lue pour les autres pistes
   const written = circuitTextOf(icao);
   if (written) return textLine(icao, written); // SOG-0917 : le tour ÉCRIT (terrain bosnien), même sans carte VAC lue
-  if (!vac) return '';
-  const list = circuitsOf(icao);
+  if (V.regulatory.length) return `<p class="mp-vfr-circ" data-circuit="regulatory">${esc(tt(TX.circuitRegulatory, { l: V.regulatory.map(r => tt(TX.circuitRwMg, { r })).join(' · ') }))}</p>`;
+  if (!vac && !V.vac.length) return '';
+  const list = V.xml;
+  if (!list.length && V.vac.length) return vacLine(V.vac);
   if (!list.length) {
     const why = ['nolauncher', 'nofile', 'refused', 'failed'].includes(S.circuitsWhy) ? S.circuitsWhy : S.circuitsStale?.has(icao) ?
       'stale' :
@@ -446,7 +770,8 @@ export function circuitLine(icao, vac) {
       unread: TX.circuitUnread
     }[why]))}</p>`;
   }
-  return list.map(c => `<p class="mp-vfr-circ" data-circuit="extracted">${esc(tt(TX.circuitHand, {
+  return (V.vac.length ? vacLine(V.vac) : '') + list.map(c => `<p class="mp-vfr-circ" data-circuit="extracted">${esc(tt(TX.circuitHand, {
     h: c.hand === 'right' ? tt(TX.circuitRight) : tt(TX.circuitLeft)
-  }))}${c.altitude ? ` · ${esc(tt(TX.circuitAlt, { a: `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` }))}` : ''}${c.aircraft === 'rotary' ? ` · ${esc(tt(TX.circuitRotary))}` : ''}</p>`).join('');
+  }))}${c.altitude ? ` · ${esc(tt(TX.circuitAlt, { a: `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` }))}` : ''}${c.aircraft === 'rotary' ? ` · ${esc(tt(TX.circuitRotary))}` : ''}</p>`).join('') +
+    (V.disagree ? `<p class="mp-vfr-circ" data-circuit="disagree">${esc(tt(TX.circuitDisagree))} <button type="button" class="f-btn f-link" data-circuit-report="${esc(icao)}">${esc(tt(TX.circuitReport))}</button></p>` : '');
 }

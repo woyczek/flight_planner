@@ -14959,6 +14959,184 @@ def d396(c):
     c.check_errors()
 
 
+
+# ------------------------------------------------------------------------------------------------------ D418 to D422 (SOG-0855)
+_D418_RULE = ('SOG-0855 (the ergonomist, 14 Dec 2026, relayed: the Map is wired to the VAC reading TODAY, « en cours - à vérifier »): ONE function '
+              '(circuitVerdict of circuits.js) gives per runway the verdict, its source and its track, read by the card AND the drawing; the sources per '
+              'runway: the reviewed track, then the VAC read, then the extraction file (no runway in it: judged at the aerodrome); the VAC read gives no '
+              'track (a line of the card, nothing drawn); the regulatory left hand only without any chart. Invented aerodromes and AeroDB answers')
+_D418_LINES = r"""() => [...document.querySelectorAll('.mp-vfr-circ')].map(e => [e.dataset.circuit, e.textContent.replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim()])"""
+_D418_ARROWS = """async (icao) => { const C = await import('/modules/maps/circuits.js'), m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
+  const l = C.handArrows(icao, toC); return { list: l.map(a => [a.runway, a.hand, a.filled, a.source]).sort((x, y) => (x[0] + x[1]).localeCompare(y[0] + y[1])),
+    size: [...new Set(l.map(a => Math.round(Math.hypot(a.e.x - a.s.x, a.e.y - a.s.y))))] } }"""
+_D418_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits.js'), calls = [];
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => calls.push(String(k)), set: (o, k, v) => (o[k] = v, true) });
+  C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao);
+  return calls.filter(k => k === 'stroke').length }"""
+
+
+def _d418(c, o):
+    """The Map at 390 in its VFR view, the card of LFRS (the flight's departure, runway 32 chosen in Fuel) pinned with the invented answers of
+    `o`: vac (vacCircuits), relu (vacTraces), xml (the extraction file), chart (chartState), runways (the base), compiled (vfrRoutes: the VAC
+    chart read, None = no chart). Returns the lines of the card and the strokes drawn for LFRS."""
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    f = flight()
+    f['route'] = dict(f['route'], procedures={'dep': {'rwy': '32'}, 'arr': {}})
+    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.js("""async (o) => { const S = window.__mp.S, A = S.ctx.aerodb, C = await import('/modules/maps/circuits.js');
+      window.__d418 = { seeds: [] };
+      S.ctx = { ...S.ctx, reportProblem: seed => (window.__d418.seeds.push(seed), true),
+        launcher: { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false } } };
+      A.vfrRoutes = async icao => icao === 'LFRS' ? o.compiled : null;
+      A.vacTraces = async icao => icao === 'LFRS' && o.relu ? o.relu : { state: 'none' };
+      A.vacCircuits = async icao => icao === 'LFRS' && o.vac ? o.vac : { state: 'not-read' };
+      A.chartState = async icao => icao === 'LFRS' && o.chart ? o.chart : { verdict: 'unknown', why: [] };
+      const GEO = { '10': [47.160, -1.630], '28': [47.153, -1.585], '14': [47.170, -1.620], '32': [47.145, -1.595], '05': [47.150, -1.620], '23': [47.165, -1.595] };
+      A.runways = async icao => icao === 'LFRS' ? (o.runways || Object.keys(GEO)).map(id => ({ id, lat: GEO[id][0], lon: GEO[id][1], approx: false })) : [];
+      S.vfr = new Map(); S.traces = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.circuitsState = null; S.circuits = null; C.loadCircuits();
+      for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return true }""", o)
+    c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFRS', name: 'Nantes Atlantique', lat: 47.1569, lon: -1.6078 });
+      window.__mpMap.jumpTo({ center: [-1.6078, 47.1569], zoom: 12 }); return true }""")
+    c.wait(2500)
+    return c.js(_D418_LINES), c.js(_D418_DRAW, 'LFRS')
+
+
+def _d418_shots(c, name):
+    """The two captures of a situation for the ergonomist and the user (the mock-up of SOG-0855): the map at zoom 12 round LFRS (both ends of
+    the runways in view, the bench's own notes removed), then the card expanded, scrolled to the lines of the circuit."""
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-1.6078, 47.1569], zoom: 12 }); return true }")
+    c.wait(1200)
+    c.shot(f'{name}_map_{c.width}.png')
+    c.js("""() => { const S = window.__mp.S; S.sh?.set?.('expanded', true); return true }""")
+    c.wait(600)
+    c.js("""() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove());
+      const e = document.querySelector('.mp-vfr-circ') || document.querySelector('.mp-vfr-h'); e?.scrollIntoView({ block: 'start' }); return true }""")
+    c.wait(500)
+    c.shot(f'{name}_card_{c.width}.png')
+    c.js("() => { window.__mp.S.sh?.set?.('default', true); return true }")
+    c.wait(400)
+
+
+def _arrows(c):
+    """The hand arrows of LFRS on the map shown: sorted [runway, hand, filled, source], and their size on screen (px, from the start to the tip)."""
+    return c.js(_D418_ARROWS, 'LFRS')
+
+
+def _vac(*rows):
+    """An answer of vacCircuits: rows (runway, verdict, hands[, preferred])."""
+    return {'state': 'ok', 'cycle': '2026-11-26', 'outdated': False, 'pages': 2, 'read': 2, 'unread': [],
+            'runways': [dict({'runway': r[0], 'verdict': r[1], 'hands': r[2], 'proof': None, 'why': [] if r[1] != 'unread' else ['piste-non-trouvee'],
+                              'check': 'recoupee'}, **({'preferred': r[3]} if len(r) > 3 else {})) for r in rows]}
+
+
+_D418_COMPILED = {'routes': [], 'points': [], 'analysis': {}}
+_D418_XML = lambda hand: {'ok': True, 'aerodromes': {'LFRS': {'state': 'current', 'circuits': [{'id': 'X', 'aircraft': 'fixed', 'closed': True, 'hand': hand, 'points': [
+    {'lat': 47.14, 'lon': -1.63}, {'lat': 47.14, 'lon': -1.58}, {'lat': 47.17, 'lon': -1.58}, {'lat': 47.17, 'lon': -1.63}]}]}}}
+
+
+@case('D418', 'SOG-0855: the VAC read wired to the card — two runways read and one not: « Tour de piste : 32 main gauche · 28 main droite · 14 non lu (lecture '
+      'en cours, à vérifier sur la VAC). Consultez la VAC. », the flight\'s runway first; the VAC gives no track: nothing drawn; a reviewed track wins on its runway',
+      'D', tags=('maps',), screens=False, designs=('standard',), night=False, rule=_D418_RULE)
+def d418(c):
+    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('28', 'md', ['MD']), ('32', 'mg', ['MG']), ('14', 'unread', []))})
+    c.eq(lines, [['vac', 'Tour de piste : 32 main gauche · 28 main droite · 14 non lu (lecture en cours, à vérifier sur la VAC). Consultez la VAC.']],
+         'one line for the VAC read: the flight\'s runway (32) first, then the others; a runway not read says « non lu » and the line ends with « Consultez la VAC. » '
+         '(red before: « Tour de piste non lu pour ce terrain. Consultez la VAC. »)', what='VAC line')
+    c.eq(strokes, 0, 'the VAC read gives no track: nothing is drawn, never a rectangle', what='drawn')
+    # the ergonomist's arrow (14 Dec 2026): a SYMBOL of the hand read, at the end of the runway in the take-off direction, turning to the side read; fixed size on screen
+    arr = _arrows(c)
+    c.eq(arr['list'], [['28', 'right', True, 'vac'], ['32', 'left', True, 'vac']], 'one arrow per runway read, turning to the side read; none for 14, not read '
+         '(red before: no arrow)', what='arrows')
+    c.eq(arr['size'], [20], 'the arrow has a fixed size on screen (14 px ahead, 14 px to the side)', what='size at zoom 12')
+    c.js("() => { window.__mpMap.jumpTo({ zoom: 13.5 }); return true }")
+    c.wait(800)
+    c.eq(_arrows(c)['size'], [20], 'zoomed in: the same size on screen, never a size on the ground', what='size at zoom 13.5')
+    c.js("() => { window.__mpMap.jumpTo({ zoom: 8 }); return true }")
+    c.wait(800)
+    c.eq(_arrows(c)['list'], [], 'zoomed out, the runway too short to be seen on screen (under 30 px): no arrow', what='zoom 8')
+    _d418_shots(c, 'D418_vac')
+    # a reviewed track on 28: it wins on its runway (its own line), the VAC line keeps 32 and 14
+    seg = [[[-1.63, 47.14], [-1.58, 47.14], [-1.58, 47.17]]]
+    relu = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id': 'LFRS:circuit:p1:C1', 'kind': 'circuit', 'aircraft': 'fixed', 'runways': ['28'],
+                                                                        'hand': 'MD', 'altitudeFt': 1000, 'heightFt': None, 'page': 1, 'segments': seg, 'arrows': []}]}
+    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'relu': relu, 'vac': _vac(('28', 'mg', ['MG']), ('32', 'mg', ['MG']), ('14', 'unread', []))})
+    c.eq([x[0] for x in lines], ['read', 'vac'], 'one line per source: the reviewed track, then the VAC read', what=str(lines))
+    c.eq(lines[1][1], 'Tour de piste : 32 main gauche · 14 non lu (lecture en cours, à vérifier sur la VAC). Consultez la VAC.',
+         'the reviewed track wins on 28: the VAC line no longer says 28', what='VAC line beside a reviewed track')
+    c.ok(strokes > 0, f'{strokes}', 'the reviewed track is drawn')
+    c.eq(_arrows(c)['list'], [['28', 'right', True, 'read'], ['32', 'left', True, 'vac']], 'the reviewed track keeps the arrow of its runway, with ITS hand (it says the hand, the track the shape); 32 from the VAC read', what='arrows beside a reviewed track')
+    _d418_shots(c, 'D418_read')
+    c.check_errors()
+
+
+@case('D419', 'SOG-0855: two hands read on the VAC — « 05 main gauche de préférence, main droite possible » when a preferred hand is served, « 23 main gauche '
+      'et main droite » without one', 'D', tags=('maps',), screens=False, designs=('standard',), night=False, rule=_D418_RULE + '; the preferred hand is '
+      'AeroDB\'s field `preferred` (asked for 16:30 on 14 Dec): without it, « main gauche et main droite »')
+def d419(c):
+    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('05', 'two-hands', ['MG', 'MD'], 'MG'), ('23', 'two-hands', ['MG', 'MD']))})
+    c.eq(lines, [['vac', 'Tour de piste : 05 main gauche de préférence, main droite possible · 23 main gauche et main droite (lecture en cours, à vérifier sur la VAC)']],
+         'two hands: the preferred one first, « possible » for the other; without a preferred hand, both; no « Consultez la VAC. » when every runway is read '
+         '(red before: « Tour de piste non lu pour ce terrain. Consultez la VAC. »)', what='two hands')
+    c.eq(strokes, 0, 'nothing drawn: the VAC read gives no track', what='drawn')
+    c.eq(_arrows(c)['list'], [['05', 'left', True, 'vac'], ['05', 'right', False, 'vac'], ['23', 'left', True, 'vac'], ['23', 'right', True, 'vac']], 'two hands: two arrows; with a preferred hand, the preferred one full and the other in outline; without, both full', what='two hands')
+    _d418_shots(c, 'D419_two_hands')
+    c.check_errors()
+
+
+@case('D420', 'SOG-0855: an aerodrome whose VAC is not read at all — the unchanged sentence « Tour de piste non lu pour ce terrain. Consultez la VAC. », never a '
+      'default hand on an aerodrome with a VAC', 'D', tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule=_D418_RULE + '; a guard (green before: the sentence did not change)')
+def d420(c):
+    unread = 'Tour de piste non lu pour ce terrain. Consultez la VAC.'
+    for vac in (_vac(('28', 'unread', []), ('10', 'unread', [])), {'state': 'not-read'}):
+        lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': vac, 'chart': {'verdict': 'none', 'why': []}, 'runways': ['10', '28']})
+        c.eq(lines, [['unread', unread]], f'nothing read ({vac.get("state")}): the sentence, unchanged; no « main gauche » by default on an aerodrome with a VAC',
+             what='not read')
+        c.eq(strokes, 0, 'nothing drawn', what='drawn')
+        c.eq(_arrows(c)['list'], [], 'nothing read: no arrow', what='no arrow')
+    _d418_shots(c, 'D420_unread')
+    c.check_errors()
+
+
+@case('D421', 'SOG-0855: the VAC read and the extracted track do not say the same hand — said at the aerodrome, « Tour de piste : la VAC lue et le tracé extrait ne '
+      'disent pas la même main. Consultez la VAC. », with « Signaler »; while the reading is « en cours », the extracted track STAYS drawn', 'D', tags=('maps',),
+      screens=False, designs=('standard',), night=False, rule=_D418_RULE + '; the ergonomist, 14 Dec 2026: a reader still known wrong (LFLE 14) must not make '
+      'disappear what the pilot saw yesterday; the extraction file has no runway: the disagreement is judged at the aerodrome, never per runway')
+def d421(c):
+    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('28', 'md', ['MD']), ('10', 'md', ['MD'])), 'xml': _D418_XML('left')})
+    c.eq([x[0] for x in lines], ['vac', 'extracted', 'disagree'], 'one line per source, then the disagreement', what=str(lines))
+    c.eq(lines[2][1], 'Tour de piste : la VAC lue et le tracé extrait ne disent pas la même main. Consultez la VAC. Signaler',
+         'the disagreement said at the aerodrome, with « Signaler » (red before: the extracted hand alone)', what='disagreement')
+    c.ok(strokes > 0, f'{strokes}', 'the extracted track is STILL drawn while the reading is « en cours »')
+    c.eq(_arrows(c)['list'], [['10', 'right', True, 'vac'], ['28', 'right', True, 'vac']], 'the arrows of the VAC read stay beside the extracted track (the disagreement is seen on the map)', what='arrows')
+    _d418_shots(c, 'D421_disagree')
+    c.tap('[data-circuit="disagree"] [data-circuit-report]')
+    seed = c.js("() => window.__d418.seeds")
+    c.ok(len(seed) == 1 and seed[0].get('airfield') == 'LFRS' and seed[0].get('screen') == 'maps' and 'LFRS' in seed[0].get('title', ''), str(seed),
+         '« Signaler » opens the frame\'s report prefilled with the aerodrome')
+    # the same hand on both sides: no disagreement
+    lines, _ = _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('28', 'md', ['MD'])), 'xml': _D418_XML('right')})
+    c.eq([x[0] for x in lines], ['vac', 'extracted'], 'the same hand: no disagreement line', what=str(lines))
+    c.check_errors()
+
+
+@case('D422', 'SOG-0855: the regulatory left hand only when the aerodrome has NO chart at all — « Tour de piste : 10 main gauche · 28 main gauche (réglementaire, '
+      'rien de publié) »; nothing while a chart is known or not known', 'D', tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule=_D418_RULE + '; the regulatory left hand applies to every aircraft, helicopters included (the user, 9 Dec)')
+def d422(c):
+    lines, _ = _d418(c, {'compiled': None, 'chart': {'verdict': 'none', 'why': []}, 'runways': ['10', '28']})
+    c.eq(lines, [['regulatory', 'Tour de piste : 10 main gauche · 28 main gauche (réglementaire, rien de publié)']],
+         'no chart at all: the regulatory left hand, every runway (red before: nothing said)', what='no chart')
+    c.eq(_arrows(c)['list'], [], 'the regulatory hand is said, never drawn: no arrow (nothing published to read)', what='no arrow')
+    _d418_shots(c, 'D422_regulatory')
+    for v in ('some', 'unknown'):
+        lines, _ = _d418(c, {'compiled': None, 'chart': {'verdict': v, 'why': []}, 'runways': ['10', '28']})
+        c.eq(lines, [], f'a chart {v}: no default hand', what=v)
+    c.check_errors()
+
 _D397_RULE = ('SOG-0889 (a) (the ergonomist, 10 Dec: « l’avertissement parle de CE QUI EST DESSINÉ ») : only reviewed traces shown: « La carte VAC fait foi. » and the tag « VAC, relu » '
               '(« relu » beside « à vérifier » contradict each other); something extracted shown too: the whole sentence and « VAC, à vérifier » (the more cautious wins); nothing extracted nor '
               'reviewed: neither. Invented AeroDB answers; the compiled VAC of LFRS is invented too')

@@ -1293,6 +1293,45 @@ export const TX = {
   ],
   circuitHeight: ['hauteur {a}', 'height {a}', 'Höhe über Grund {a}', 'altura {a}'],
   circuitRunways: ['piste {r}', 'runway {r}', 'Piste {r}', 'pista {r}'],
+  // SOG-0855 (l'ergonome, 14 déc. 2026) : la VAC lue, « en cours, à vérifier » ; une piste et sa main, la main préférée quand AeroDB la donne ; le désaccord avec le tracé extrait,
+  // dit au niveau du terrain avec « Signaler » ; la main gauche réglementaire seulement sans aucune carte
+  circuitVacLine: ['Tour de piste\u202f: {l} (lecture en cours, à vérifier sur la VAC)',
+    'Traffic circuit: {l} (reading in progress, to be checked on the VAC)',
+    'Platzrunde: {l} (Lesung läuft, auf der VAC zu prüfen)', 'Circuito de tránsito: {l} (lectura en curso, a verificar en la VAC)'
+  ],
+  circuitVacCheck: ['Consultez la VAC.', 'Check the VAC.', 'Sehen Sie in der VAC nach.', 'Consulte la VAC.'],
+  circuitRwMg: ['{r} main gauche', '{r} left-hand', '{r} Linksplatzrunde', '{r} por la izquierda'],
+  circuitRwMd: ['{r} main droite', '{r} right-hand', '{r} Rechtsplatzrunde', '{r} por la derecha'],
+  circuitRwBoth: ['{r} main gauche et main droite', '{r} left-hand and right-hand', '{r} Links- und Rechtsplatzrunde',
+    '{r} por la izquierda y por la derecha'
+  ],
+  circuitRwPrefMg: ['{r} main gauche de préférence, main droite possible', '{r} left-hand preferred, right-hand possible',
+    '{r} bevorzugt Linksplatzrunde, Rechtsplatzrunde möglich', '{r} preferentemente por la izquierda, por la derecha posible'
+  ],
+  circuitRwPrefMd: ['{r} main droite de préférence, main gauche possible', '{r} right-hand preferred, left-hand possible',
+    '{r} bevorzugt Rechtsplatzrunde, Linksplatzrunde möglich', '{r} preferentemente por la derecha, por la izquierda posible'
+  ],
+  circuitRwUnread: ['{r} non lu', '{r} not read', '{r} nicht gelesen', '{r} no leído'],
+  circuitRegulatory: ['Tour de piste\u202f: {l} (réglementaire, rien de publié)', 'Traffic circuit: {l} (regulatory, nothing published)',
+    'Platzrunde: {l} (vorgeschrieben, nichts veröffentlicht)', 'Circuito de tránsito: {l} (reglamentario, nada publicado)'
+  ],
+  circuitDisagree: ['Tour de piste\u202f: la VAC lue et le tracé extrait ne disent pas la même main. Consultez la VAC.',
+    'Traffic circuit: the VAC read and the extracted track do not give the same hand. Check the VAC.',
+    'Platzrunde: die gelesene VAC und die extrahierte Spur nennen nicht dieselbe Richtung. Sehen Sie in der VAC nach.',
+    'Circuito de tránsito: la VAC leída y el trazado extraído no indican la misma mano. Consulte la VAC.'
+  ],
+  circuitReport: ['Signaler', 'Report', 'Melden', 'Informar'],
+  circuitReportTitle: ['Tour de piste de {icao} : la VAC lue et le tracé extrait diffèrent',
+    'Traffic circuit of {icao}: the VAC read and the extracted track differ',
+    'Platzrunde von {icao}: gelesene VAC und extrahierte Spur weichen ab',
+    'Circuito de tránsito de {icao}: la VAC leída y el trazado extraído difieren'
+  ],
+  circuitReportText: [
+    'Sur la Carte, la fiche de {icao} dit que la VAC lue et le tracé extrait ne donnent pas la même main du tour de piste.',
+    'On the Map, the card of {icao} says the VAC read and the extracted track do not give the same circuit hand.',
+    'Auf der Karte sagt die Karte von {icao}, dass die gelesene VAC und die extrahierte Spur nicht dieselbe Platzrundenrichtung nennen.',
+    'En el Mapa, la ficha de {icao} dice que la VAC leída y el trazado extraído no indican la misma mano del circuito.'
+  ],
   vfrNoVac: ['séquences VAC : non importées', 'VAC sequences: not imported', 'VAC-Sequenzen: nicht importiert',
     'secuencias VAC: no importadas'
   ],
