@@ -50,7 +50,8 @@ import {
 } from '../../frame/lib/procedures.js'; // SOG-0850 : les fiches listées, la règle partagée
 import {
   overlaysOf,
-  canLay
+  canLay,
+  whyNot
 } from './chart_overlay.js'; // SOG-0843 lot 4 : « Superposer » (la clé cherchée dans l'index lu sur ce poste)
 import {
   dayText
@@ -254,14 +255,15 @@ async function procRows(A, icao, kind, recs, pages, seen) {
         name: names.join(', ')
       } : first),
       cycle: d.cycle,
-      outdated: d.outdated
+      outdated: d.outdated,
+      ids: list.map(r => r?.id).filter(Boolean) // les fiches de la ligne : la cause d'une approche qui ne se superpose pas (whyNot)
     }, canLay() ? list.map(r => overlaysOf(pages, kind, r)).find(l => l.length) || [] : []));
   }
   return rows;
 }
 
 /** Les approches que l'AIP ne donne qu'en carte (aerodb.chartOnly : [{ name, runway, url }]) et qu'aucune ligne ne porte déjà. */
-async function chartOnlyRows(A, icao, seen) {
+async function chartOnlyRows(A, icao, seen, pages) {
   if (typeof A?.chartOnly !== 'function') return [];
   const list = safeList(await quiet(() => A.chartOnly(icao))).filter(x => x && typeof x.url === 'string' && SAFE.test(x.url)).slice(0,
       40),
@@ -269,7 +271,9 @@ async function chartOnlyRows(A, icao, seen) {
   for (const x of list) {
     if (seen.has(x.url)) continue;
     seen.add(x.url);
-    rows.push({
+    // SOG-0843 lot B : la clé qu'AeroDB donne avec la carte quand UNE page calée de l'index est elle (overlay), revalidée contre l'index ; sans elle, pas de
+    // « Superposer » (la liste des cartes ne donne ni page ni calage)
+    rows.push(...sheetRows({
       kind: 'APP',
       icao,
       url: x.url,
@@ -280,8 +284,10 @@ async function chartOnlyRows(A, icao, seen) {
       }),
       cycle: null,
       outdated: false,
-      lay: null // la liste des cartes ne donne ni page ni calage
-    });
+      ids: []
+    }, canLay() && x.overlay ? overlaysOf(pages, 'APP', {
+      overlay: x.overlay
+    }) : []));
   }
   return rows;
 }
@@ -335,6 +341,7 @@ export async function foldData(A, side, icao, p, local) {
       })
     };
   if (side === 'dep' && p.recs.SID) found.SID = await ask(A, p.recs.SID);
+  let appKey = null; // la clé de l'approche choisie par sa carte (chartOnly), quand AeroDB la donne
   if (side === 'arr') {
     if (p.recs.STAR) found.STAR = await ask(A, p.recs.STAR);
     if (p.recs.APP) found.APP = await ask(A, p.recs.APP);
@@ -344,6 +351,9 @@ export async function foldData(A, side, icao, p, local) {
         hit = safeList(list).find(x => String(x?.name || '').trim() === p.appChart.name && up(x?.runway).replace(/^RW/, '') === p.appChart
           .runway);
       found.APP = detailOf(hit?.url); // la liste des cartes ne donne pas de cycle : rien n'est marqué
+      appKey = hit?.overlay ? {
+        overlay: hit.overlay
+      } : null;
     }
   }
   const rows = [],
@@ -364,8 +374,9 @@ export async function foldData(A, side, icao, p, local) {
         rec, kind ===
         'APP' ? p.appChart : null),
       cycle: got.cycle,
-      outdated: got.outdated
-    }, canLay() ? overlaysOf(pages, kind, rec) : []));
+      outdated: got.outdated,
+      ids: rec?.id ? [rec.id] : []
+    }, canLay() ? overlaysOf(pages, kind, rec || (kind === 'APP' ? appKey : null)) : []));
   }
   // SOG-0850 : les autres procédures du terrain, sans les fiches douteuses (règle partagée) ; les approches listées une fois (sans les transitions), puis
   // celles que l'AIP ne donne qu'en carte ; à l'arrivée, celles de la piste choisie d'abord
@@ -377,20 +388,28 @@ export async function foldData(A, side, icao, p, local) {
     if (rwy && side === 'arr') list = [...list.filter(r => !servesAll(r) && servesRwy(r, rwy)), ...list.filter(r => servesAll(r) || !
       servesRwy(r, rwy))];
     const got = await procRows(A, icao, kind, list, pages, seen);
-    if (kind === 'APP') got.push(...await chartOnlyRows(A, icao, seen));
+    if (kind === 'APP') got.push(...await chartOnlyRows(A, icao, seen, pages));
     if (got.length) subs.push({
       key,
       other: !!found[kind],
       rows: got
     });
   }
-  const unread = local?.state === 'ok' && local.aerodromes?.[icao] === 'unread';
+  const unread = local?.state === 'ok' && local.aerodromes?.[icao] === 'unread',
+    known = pages?.state === 'ok' && canLay() && !unread;
+  // SOG-0843 lot B (l'ergonome, 14 déc.) : chaque carte d'approche sans « Superposer » dit SA cause sur sa ligne ; rien tant que le calage n'est pas connu (la
+  // ligne du terrain le dit)
+  if (known) {
+    for (const r of [...rows, ...subs.flatMap(s => s.rows)]) {
+      if (r.kind === 'APP' && !r.lay) r.why = whyNot(pages, r.ids);
+    }
+  }
   return {
     icao,
     rows,
     subs,
     unread,
-    known: pages?.state === 'ok' && canLay() && !unread,
+    known,
     // SOG-0843 (14 déc.) : de quoi dire la CAUSE quand rien ne se superpose — les feuilles VAC et IAC lues sur ce poste, l'atlas absent, la lecture des PDF du lanceur (true / false / null : pas dit)
     read: pages?.state === 'ok' ? {
       VAC: pages.pages.filter(x => x?.state === 'current' && Array.isArray(x.genres) && x.genres.includes('VAC')).length,
@@ -496,7 +515,13 @@ export function rowHtml(r, said = false) {
     // le sous-pli le dit déjà (said)
     // SOG-0903 : une carte que le lanceur garde (ouverte dans cette session) et que rien ne pose encore : la raison est dite, jamais un « Superposer » qui manque sans mot
     kept = !r.lay && !(r.told && S.chKept?.get(r.url) === 'kept') && S.chKept?.get(r.url),
-    keptLine = kept ? `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? TX.flChartReading : kept === 'later' ? TX.flChartLater : TX.flChartKept))}</span>` : '',
+    // SOG-0843 lot B : la cause d'une approche non calée ; une carte que le lanceur lit encore (ou lira à la mise à jour) le dit d'abord
+    why = !r.lay && (r.why === 'absent' || r.why === 'failed') && kept !== 'reading' && kept !== 'later' ? r.why : '',
+    // les phrases de la VAC, au sigle de l'approche (IAC) : absente du poste, ou son calage automatique a échoué
+    keptLine = why ? `<span class="mp-fl-kept" data-chart-why="${why}">${esc(tt(why === 'absent' ? TX.flVacAbsentOne : TX.flCauseNoCal, {
+      s: 'IAC'
+    }))}</span>` : kept ?
+    `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? TX.flChartReading : kept === 'later' ? TX.flChartLater : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
@@ -579,15 +604,17 @@ export function termBody(scope, d) {
     // aucune VAC n'est sur le poste) ; dès qu'une de ses cartes est ouverte ou gardée, la ligne s'efface et c'est la ligne de la carte qui parle
     vacs = d.rows.filter(r => r.kind === 'VAC'),
     absent = d.vacHere === false && !!vacs.length && !vacs.some(r => S.chKept?.has(r.url)),
-    away = absent ? `<p class="mp-fl-vac0" data-charts-vac-absent>${esc(tt(vacs.length > 1 ? (d.vacNone ? TX.flVacAbsentAll : TX.flVacAbsent) : (d.vacNone ? TX.flVacAbsentOneAll : TX.flVacAbsentOne)))}</p>` : '',
+    away = absent ? `<p class="mp-fl-vac0" data-charts-vac-absent>${esc(tt(vacs.length > 1 ? (d.vacNone ? TX.flVacAbsentAll : TX.flVacAbsent) : (d.vacNone ? TX.flVacAbsentOneAll : TX.flVacAbsentOne)), {
+      s: 'VAC'
+    })}</p>` : '',
     pdfCause = d.pdf === false && !!d.pdfCause && d.vacHere !== false && vacRow,
     unread = d.unread && !pdfCause ? `<p class="f-muted mp-fl-say" data-charts-unread>${esc(tt(TX.adChUnread))}</p>` : '',
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
-        // une seule ligne de cause par genre : les approches, quand aucune n'est superposable (SOG-0843, 14 déc., l'ergonome)
-        // les départs et les arrivées de même, au bas de leur pli (l'ergonome, 14 déc. : « star sid, c'est demandé depuis la première demande »), tant que leur calage n'est pas là
-        cause = s.key === 'app' ? TX.flCauseApp : TX.flCauseSidStar,
-        none = d.known && !s.rows.some(r => r.lay) ? `<p class="f-muted mp-fl-say" data-cause="${s.key}">${esc(tt(cause))}</p>` : '',
+        // les départs et les arrivées : une ligne de cause au bas de leur pli (l'ergonome, 14 déc. : « star sid, c'est demandé depuis la première demande »), tant
+        // que leur calage n'est pas là ; les approches n'en ont plus (SOG-0843 lot B, l'ergonome, 14 déc.) : chaque carte dit la sienne sur sa ligne
+        none = s.key !== 'app' && d.known && !s.rows.some(r => r.lay) ? `<p class="f-muted mp-fl-say" data-cause="${s.key}">${esc(tt(TX.flCauseSidStar))}</p>` :
+        '',
         subOld = allOld === null ? oldCycle(s.rows) : null,
         // « · périmées », puis le cycle s'il tient sur la ligne de l'intertitre (sinon rien : la ligne suivante de l'intertitre est cachée)
         oldHead = subOld === null ? '' : ` <span class="mp-fl-subold" data-sub-old>· ${esc(tt(TX.flOldSub))}</span>${subOld ? `<span class="mp-fl-cyc"> · ${esc(tt(TX.flOldCyc, { c: dayText(subOld) }))}</span>` : ''}`;

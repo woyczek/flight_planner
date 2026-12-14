@@ -1087,10 +1087,8 @@ export const TX = {
     '{s}-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen.',
     '{s} no superponible: su georreferenciación automática ha fallado.'
   ],
-  flCauseApp: ['Cartes d’approche : pas encore superposables.', 'Approach charts: cannot be overlaid yet.',
-    'Anflugkarten: noch nicht überlagerbar.',
-    'Cartas de aproximación: aún no superponibles.'
-  ],
+  // SOG-0843 (l'ergonome, 14 déc.) : la ligne « Cartes d’approche : pas encore superposables. » est retirée ; chaque carte d'approche sans « Superposer » dit
+  // SA cause sur sa ligne, par les phrases de la VAC au sigle IAC (flVacAbsentOne, flCauseNoCal) : aucun texte neuf
   flCauseSidStar: ['Cartes de départ et d’arrivée : pas encore superposables.', 'Departure and arrival charts: cannot be overlaid yet.',
     'Abflug- und Ankunftskarten: noch nicht überlagerbar.',
     'Cartas de salida y de llegada: aún no superponibles.'
@@ -1180,10 +1178,11 @@ export const TX = {
   ],
   // SOG-0851, SOG-0903 lot 2 : la ligne d'un terrain dont aucune VAC n'est sur ce poste (AeroDB.chartsLocal : vacAt), au pluriel s'il en a plusieurs ; « …All » :
   // aucune VAC du tout sur le poste (vac 0), « Données » : le nom du module
-  flVacAbsentOne: ['Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde.',
-    'VAC chart missing from this workstation: open it and the launcher keeps it.',
-    'VAC-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie.',
-    'Carta VAC ausente de este equipo: ábrala y el lanzador la guarda.'
+  // le sigle en paramètre (VAC, IAC : l'ergonome, 14 déc., une approche absente du poste dit la phrase de la VAC)
+  flVacAbsentOne: ['Carte {s} absente de ce poste : ouvrez-la, le lanceur la garde.',
+    '{s} chart missing from this workstation: open it and the launcher keeps it.',
+    '{s}-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie.',
+    'Carta {s} ausente de este equipo: ábrala y el lanzador la guarda.'
   ],
   flVacAbsent: ['Cartes VAC absentes de ce poste : ouvrez-en une, le lanceur la garde.',
     'VAC charts missing from this workstation: open one and the launcher keeps it.',

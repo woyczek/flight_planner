@@ -54,6 +54,39 @@ function blankOf(g) {
     1 && v[2] <= b[2] + 1 && v[3] <= b[3] + 1;
   return Array.isArray(r) && r.length >= 1 && r.length <= MAX_BLANK && r.every(inside) ? r.map(v => v.slice()) : [];
 }
+
+/** Comment une page est calée, dit par AeroDB (calageState : { state: 'automatic' | 'verified', how }) ou null — un AeroDB sans elle, une réponse hors de sa
+ *  forme, une erreur. La Carte ne refait jamais ce calcul. */
+export function calOf(g) {
+  try {
+    const r = S?.ctx?.aerodb?.calageState?.(g);
+    return r && typeof r === 'object' ? r : null;
+  } catch {
+    return null;
+  }
+}
+
+/** La réserve de la bannière d'une carte posée (SOG-0843, l'ergonome, 14 déc.) : un calage AUTOMATIQUE — graduations d'une VAC ou d'une approche — dit
+ *  « calage automatique, à vérifier », toujours, quoi que les points publiés en confirment (`confirmed`, un fait de la page Planches, jamais dit sur la Carte).
+ *  L'état d'AeroDB d'abord (calageState) ; sans lui, l'origine du calage. Rend une entrée de TX, ou null (un calage natif ou à la main). */
+export function reserveOf(L) {
+  if (!L) return null;
+  const auto = L.calState ? L.calState === 'automatic' : L.origin === 'automatic';
+  return auto ? TX.flLayAuto : null;
+}
+
+/** Pourquoi une carte d'approche ne se superpose pas (l'ergonome, 14 déc. : aucun texte neuf, les phrases de la VAC) : 'absent' — aucune page liée à ses
+ *  fiches n'est lue sur ce poste (« absente de ce poste : ouvrez-la, le lanceur la garde ») ; sinon 'failed' — son calage automatique a échoué, quelle qu'en
+ *  soit la raison d'AeroDB (`page.why` : graduations, cadre, points publiés qui le contredisent), un fait de la page Maintenance › Cartes, pas un mot de la
+ *  Carte. Plusieurs pages calées ne sont jamais une cause : chacune a sa ligne (overlaysOf). */
+export function whyNot(read, ids) {
+  if (read?.state !== 'ok' || !Array.isArray(read.pages)) return 'absent';
+  const keys = (Array.isArray(ids) ? ids : []).flatMap(id => typeof id === 'string' && Array.isArray(read.procedures?.[id]?.pages) ? read
+      .procedures[id]
+      .pages : []),
+    pages = keys.map(k => read.pages.find(p => p && k && p.sha256 === k.sha256 && p.page === k.page)).filter(Boolean);
+  return pages.length ? 'failed' : 'absent';
+}
 /** Le mot court d'une sorte, celui des cartes publiées (une approche aux instruments : IAC). */
 const SHORT = {
   APP: 'IAC'
@@ -75,8 +108,8 @@ function frameOk(p) {
 }
 
 /** Les clés des feuilles à poser pour une sorte (ou pour une fiche de procédure), cherchées dans l'index lu (chartPages) : [{ id, sha256, page, name, origin, cycle, outdated, box,
- *  corners, blank }], vide quand il n'y a rien à superposer (pas d'index sur ce poste, aucune page calée, un cadre ou une taille qui manquent). kind : la sorte de la ligne ; rec : la fiche d'une
- *  procédure (sa seule page à superposer). SOG-0843, 14 déc. (l'ergonome) : le correctif est général, n feuilles — TOUTES les pages courantes calées de la sorte, de tous les fichiers (les deux
+ *  corners, blank, calState }], vide quand il n'y a rien à superposer (pas d'index sur ce poste, aucune page calée, un cadre ou une taille qui manquent). kind : la sorte de la ligne ; rec : la fiche d'une
+ *  procédure (sa seule page à superposer), ou { overlay } : la clé qu'AeroDB donne avec une approche publiée en carte seule (chartOnly). SOG-0843, 14 déc. (l'ergonome) : le correctif est général, n feuilles — TOUTES les pages courantes calées de la sorte, de tous les fichiers (les deux
  *  feuilles d'un atlas VAC, deux cartes d'aérodrome), chacune sa ligne ; avant, « une seule page calée » exigée, et rien n'était offert dès qu'il y en avait deux. `name` : le TITRE de la
  *  feuille lu dans l'index quand c'en est un (titleFrom `page`, jamais le nom du fichier « AD-2.<OACI> »), sinon ''. Aucun numéro de page ne se dit à l'écran. */
 export function overlaysOf(read, kind, rec) {
@@ -84,10 +117,15 @@ export function overlaysOf(read, kind, rec) {
   const cur = p => !!p && p.state === 'current' && frameOk(p) && typeof p.sha256 === 'string' && SHA.test(p.sha256) && Number.isInteger(p
     .page) && p.page >= 1;
   let pages = [];
-  if (rec?.id) {
-    const k = read.procedures?.[rec.id]?.overlay,
-      one = k ? read.pages.find(p => p?.sha256 === k.sha256 && p.page === k.page) || null : null;
-    pages = cur(one) ? [one] : [];
+  if (rec?.id || rec?.overlay) {
+    // la clé d'une fiche (procedures[id].overlay), ou celle qu'AeroDB donne avec une approche publiée en carte seule (chartOnly), cherchée dans l'index
+    const k = rec.id ? read.procedures?.[rec.id]?.overlay : rec.overlay,
+      one = k ? read.pages.find(p => p?.sha256 === k.sha256 && p.page === k.page) || null : null,
+      // sans clé choisie par AeroDB, TOUTES les pages calées liées à la fiche : une ligne par page, chacune son geste (la règle du lot A ; l'ergonome, 14 déc. :
+      // « plusieurs pages calées » n'est jamais une cause)
+      linked = !k && rec.id ? (read.procedures?.[rec.id]?.pages || []).map(l => read.pages.find(p => p?.sha256 === l?.sha256 && p.page === l
+        ?.page)) : [];
+    pages = k ? (cur(one) ? [one] : []) : linked.filter(cur);
   } else {
     pages = read.pages.filter(p => cur(p) && Array.isArray(p.genres) && p.genres.includes(kind));
   }
@@ -98,6 +136,7 @@ export function overlaysOf(read, kind, rec) {
   return pages.sort((x, y) => first.get(x.sha256) - first.get(y.sha256) || x.page - y.page).filter(p => !seen.has(`${p.sha256}:${p.page}`) && seen.add(
     `${p.sha256}:${p.page}`)).map(page => {
     const g = page.georef,
+      cal = calOf(g),
       t = typeof page.title === 'string' ? page.title.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
     return {
       id: `${page.sha256}:${page.page}`,
@@ -109,7 +148,9 @@ export function overlaysOf(read, kind, rec) {
       outdated: page.outdated === true,
       box: g.box.slice(),
       corners: g.corners.map(q => [q[0], q[1]]),
-      blank: blankOf(g) // l'aplat blanc du second dessin (render)
+      blank: blankOf(g), // l'aplat blanc du second dessin (render)
+      calState: cal?.state === 'automatic' || cal?.state === 'verified' ? cal.state :
+        '' // l'état d'AeroDB (calageState) : la réserve de la bannière
     };
   });
 }
@@ -335,7 +376,7 @@ export function chipDraw() {
     });
     box.append(el);
   }
-  const marks = `${L.outdated ? `<span class="mp-lay-old">${esc(tt(TX.procStale))}</span>` : ''}${L.origin === 'automatic' ? `<span class="mp-lay-auto">${esc(tt(TX.flLayAuto))}</span>` : ''}`,
+  const marks = `${L.outdated ? `<span class="mp-lay-old">${esc(tt(TX.procStale))}</span>` : ''}${reserveOf(L) ? `<span class="mp-lay-auto">${esc(tt(reserveOf(L)))}</span>` : ''}`,
     html = `<span class="mp-lay-c"><button type="button" class="mp-lay-t" data-lay-go title="${esc(tt(TX.flLaySeeTip))}">${L.head ? `<span class="mp-lay-k">${esc(L.head)}</span> ` : ''}<span class="mp-lay-n">${esc(L.title)}</span></button>${marks ? `<span class="mp-lay-m">${marks}</span>` : ''}</span><button type="button" data-lay-off aria-label="${esc(tt(TX.flLayOff))}">×</button>`;
   el.dataset.state = L.state;
   if (el.dataset.html !== html) {

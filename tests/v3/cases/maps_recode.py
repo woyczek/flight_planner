@@ -9803,12 +9803,12 @@ def d388(c):
     # 4. nothing calibrated on the aerodrome: the line once, at the bottom of the section; no line in the folds
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False})
     c.eq([m['sec']['nolay'], [f[4] for f in m['sec']['folds']], any(r[3] for r in m['sec']['direct'])],
-         [['VAC non superposable : son calage automatique a échoué.'], ['Cartes d’approche : pas encore superposables.', SS, SS], False],
-         'no calibrated chart (SOG-0843, the ergonomist, 14 Dec: « rien à superposer » is said nowhere): ONE cause per kind, the first that holds — the VAC read and not calibrated, the approaches, the departures and the arrivals (one line at the bottom of each fold); no « Superposer »', what='nothing calibrated')
+         [['VAC non superposable : son calage automatique a échoué.'], [None, SS, SS], False],
+         'no calibrated chart (SOG-0843, the ergonomist, 14 Dec: « rien à superposer » is said nowhere): ONE cause per kind, the first that holds — the VAC read and not calibrated, the departures and the arrivals (one line at the bottom of each fold); the approaches have no line any more, each row says its own cause (SOG-0843 lot B, case D431); no « Superposer »', what='nothing calibrated')
     if c.width < 1000:
         c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }) } return true }")
         c.wait(300)
-        c.shot(f'D388_standard_{c.width}_fr_approches_non_superposables.png')      # the ergonomist's screen: the Approches fold, « Cartes d'approche : pas encore superposables. »
+        c.shot(f'D388_standard_{c.width}_fr_approches_non_superposables.png')      # the Approches fold: each row its cause (SOG-0843 lot B)
     # 5. charts on the disk not read yet: « pas encore lues », and nothing said of the calibration; the atlas absent: the VAC head line
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 0, 'unread': True})
     c.eq([m['sec']['unread'], m['sec']['vac0'], m['sec']['nolay'], [f[4] for f in m['sec']['folds']]],
@@ -16742,4 +16742,134 @@ def d434(c):
       t = chart => ({ id: 'T', kind: 'helicopter_route', chart, aircraft: 'rotary', runways: [], hand: null, altitudeFt: null, heightFt: null, page: 1, segments: [[[2, 48], [2.1, 48]]], arrows: [] });
       return ['VACH', 'VAC'].map(k => C.tracesSanitize({ state: 'ok', traces: [t(k)] }).items.length) }""")
     c.eq(r, [0, 1], 'a trace whose chart is a VACH is never drawn (AeroDB reads none; the Map holds on its own); the same trace from a VAC is kept', what='traces')
+    c.check_errors()
+
+
+
+
+# SOG-0843 (the approaches calibrated by their graduations, AeroDB 046645c3bc): the aerodrome card of an invented LFXA, its approaches as AeroDB answers them — one
+# calibrated by its graduations (its published points confirm three: a fact for the page « Planches », never said on the Map), one without calage for too few
+# graduations, one refused because its published points contradict it, one with no page read, one with two calibrated pages, one chart-only with its key, one
+# chart-only without a key; AeroDB's own calageState (frame/aerodb/chart_pages.js) answers the Map
+_D431_GEO = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [100, 100, 500, 300],
+             'corners': [[-1.2, 46.1], [-0.2, 46.1], [-0.2, 46.7], [-1.2, 46.7]]}
+_D431_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXA/';
+  if (!window.AeroDBChartPages) await import('/frame/aerodb/chart_pages.js');
+  const rec = (name, rwy) => ({ id: `LFXA.APP.${name.replace(/\W+/g, '')}.${rwy}`, kind: 'APP', name, runways: [`RW${rwy}`] });
+  const apps = [['ILS RWY 27', '27'], ['RNP RWY 27', '27'], ['LOC RWY 27', '27'], ['VOR RWY 09', '09'], ['NDB RWY 09', '09']].map(([n, r]) => rec(n, r)),
+    sid = { id: 'LFXA.SID.ALFA1A.27', kind: 'SID', name: 'ALFA 1A', runways: ['RW27'] },
+    recs = [...apps, sid], geo = o.geo, ils = o.verified ? { ...geo, origin: 'native', method: 'native' } : geo;
+  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXA' && p.kind === 'VAC' ? U + 'VAC.pdf' : p.id && recs.some(r => r.id === p.id) ? U + p.id + '.pdf' : null;
+    return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  const page = (sha, genres, title, g, more = {}) => ({ sha256: sha.repeat(64), page: 1, aerodrome: 'LFXA', genres, title, titleFrom: 'page', state: 'current', cycle: '2026-11-26', bytes: o.size, georef: g, ...more });
+  const key = s => ({ sha256: s.repeat(64), page: 1, by: ['name'] });
+  A.chartPages = async icao => icao !== 'LFXA' ? { state: 'paired' } : { state: 'ok', built: '2026-12-14T08:00:00Z',
+    pages: [page('a', ['VAC'], 'AD-2.LFXA', geo), page('c', ['IAC'], 'ILS RWY 27 — carte inventée', ils, o.verified ? {} : { confirmed: 3 }),
+      page('d', ['IAC'], 'RNP RWY 27 — carte inventée', null, { why: o.why || 'few-graduations' }), page('e', ['IAC'], 'LOC RWY 27 — carte inventée', null, { why: 'contradicted' }),
+      page('f', ['IAC'], 'NDB RWY 09 — feuille 1', geo), page('9', ['IAC'], 'NDB RWY 09 — feuille 2', geo),
+      page('b', ['IAC'], 'RNAV RWY 09 — carte inventée', geo)],
+    procedures: { [apps[0].id]: { pages: [key('c')], overlay: { sha256: 'c'.repeat(64), page: 1 } }, [apps[1].id]: { pages: [key('d')], overlay: null },
+      [apps[2].id]: { pages: [key('e')], overlay: null }, [apps[4].id]: { pages: [key('f'), key('9')], overlay: null } } };
+  A.procedures = async icao => icao === 'LFXA' ? recs.map(r => ({ ...r })) : [];
+  A.chartOnly = async icao => icao !== 'LFXA' ? [] : [{ name: 'RNAV RWY 09', runway: 'RW09', url: U + 'RNAV09.pdf', overlay: { sha256: 'b'.repeat(64), page: 1 } },
+    { name: 'VPT RWY 09', runway: 'RW09', url: U + 'VPT09.pdf' }];
+  A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: 'read' } });
+  // the original: the invented PDF of D384 (a pale box, a red square at its corner (x0, y1), a blue one at (x1, y0)), so that the chart laid is SEEN
+  A.chartOriginal = async () => { const bin = atob(o.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return { ok: true, bytes: u.buffer } };
+  if (o.cal) A.calageState = g => window.AeroDBChartPages.calageState(g); else delete A.calageState;
+  S.adCharts = null; S.laid = null; S.adChartsUp = null;
+  return true }"""
+# the rows of the fold « Approches »: [title, « Superposer » or not, the cause said on the row]; the line of cause of each fold; every word of the card
+_D431_ROWS = r"""() => { const sec = window.__mp.S.dbodyEl.querySelector('[data-ad-charts]'), T = e => e ? e.textContent.replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+  return { app: [...sec.querySelectorAll('details[data-sub=app] li[data-chart-kind]')].map(li => [T(li.querySelector('.mp-fl-t')), li.querySelector('[data-lay]')?.getAttribute('aria-label') || null,
+      T(li.querySelector('[data-chart-why]'))]),
+    causes: [...sec.querySelectorAll('[data-cause]')].map(e => [e.dataset.cause, T(e)]), all: T(sec) } }"""
+# lay the row whose title starts with `t`, and read the banner: [its title, its reserve, all its words]
+_D431_LAY = r"""([t]) => { const li = [...document.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].find(l => (l.querySelector('.mp-fl-t')?.textContent || '').startsWith(t));
+  li.querySelector('[data-lay]').click();
+  const chip = document.querySelector('.mp-lay-chip'), m = chip?.querySelector('.mp-lay-auto'), T = e => e ? e.textContent.replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+  return [chip?.querySelector('.mp-lay-n')?.textContent || null, T(m), T(chip)] }"""
+_D431_OFF = "async () => { (await import('/modules/maps/chart_overlay.js')).unlay(); return true }"
+
+
+def _d431_card(c, o):
+    """The invented answers, then LFXA pinned and its fold « Approches » opened."""
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_D431_SET, [{'geo': _D431_GEO, **o}])
+    c.js(_D388_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('[data-ad-charts] details[data-sub=app]')", timeout=15000, what='the card of LFXA and its approaches')
+    # opened by the pilot's gesture (a touch on its title: the opening is kept when the card is drawn again)
+    c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (!d.open) d.querySelector('summary').click(); return true }")
+    c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=app]')?.open", timeout=5000, what='the fold « Approches » open')
+    c.wait(300)
+    c.js("() => { document.querySelector('[data-ad-charts] details[data-sub=app]').scrollIntoView({ block: 'start' }); return true }")
+    c.wait(300)
+    return c.js(_D431_ROWS)
+
+
+@case('D431', 'SOG-0843, the approaches calibrated by their graduations (AeroDB 046645c3bc): every calibrated approach chart has its row and its « Superposer » (a chart-only one '
+      'too, by the key AeroDB gives), each one that does not overlay says ITS cause on its row in short words (the closed list of AeroDB: too few graduations, not aligned, '
+      'no frame, contradicted by the published points), the line « Cartes d’approche : pas encore superposables. » is gone, and the banner of a chart calibrated '
+      'automatically says « calage automatique, à vérifier » as for a VAC — never « 3 points » nor « points publiés », and nothing of what the published points confirm', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="The relay, 14 Dec 2026 (AeroDB 046645c3bc): « le bandeau dit « calage automatique, à vérifier » (calageState, comme une VAC) ; les causes sont why = few-graduations | "
+           "not-aligned | no-frame | contradicted, avec des mots courts ; pour contradicted : « calage refusé : les points publiés le contredisent » ; confirmed est un fait pour la "
+           "page Planches, rien sur la Carte ; chartOnly[].overlay pour les cartes seules ; les réserves « 3 points » et « points publiés » sortent, et la phrase « Cartes "
+           "d'approche : pas encore superposables. » sort aussi »")
+def d431(c):
+    import base64
+    pdf = _d384_pdf()
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))   # the bench's flight: LFXA is neither its departure nor its arrival
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    o = {'cal': True, 'size': len(pdf), 'b64': base64.b64encode(pdf).decode()}
+    m = _d431_card(c, o)
+    absent, failed = 'Carte IAC absente de ce poste : ouvrez-la, le lanceur la garde.', 'IAC non superposable : son calage automatique a échoué.'
+    c.eq(m['app'], [['ILS RWY 27 — carte inventée', 'Superposer', None],
+                    ['RNP RWY 27 — carte inventée', None, failed],
+                    ['LOC RWY 27 — carte inventée', None, failed],
+                    ['Approche VOR RWY 09', None, absent],
+                    ['NDB RWY 09 — feuille 1', 'Superposer', None],
+                    ['NDB RWY 09 — feuille 2', 'Superposer', None],
+                    ['Approche RNAV RWY 09', 'Superposer', None],
+                    ['Approche VPT RWY 09', None, absent]],
+         'each calibrated approach has its row and « Superposer », the chart-only RNAV by the key AeroDB gives with it; two calibrated pages of one approach: ONE ROW EACH '
+         'with its gesture, never a cause (the rule of lot A); the others say the phrases of the VAC with the acronym IAC — absent from this workstation, or its automatic '
+         'georeferencing failed, whatever AeroDB’s reason (too few graduations, contradicted by the published points): no new text (red before: nothing said, no gesture)', what='rows')
+    c.eq(m['causes'], [['sid', 'Cartes de départ et d’arrivée : pas encore superposables.']],
+         'no line of cause for the approaches any more; the one of the departures and arrivals stays', what='lines')
+    c.ok(not any(w in m['all'] for w in ('confirm', '3 points', 'points publiés, à vérifier', 'graduations')), m['all'][:200],
+         'nothing of what the published points confirm, nor AeroDB’s precise reason, is said on the Map (facts for Maintenance › Cartes)', what='no reason')
+    if c.lang == 'fr':
+        c.shot(f'D431_approches_{c.width}.png')
+    # the IAC laid is SEEN and the view FRAMES it: the view taken far away, then « Superposer » on the ILS
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [8.0, 40.0], zoom: 6 }); return true }")
+    r = c.js(_D431_LAY, ['ILS RWY 27'])
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='the IAC laid and drawn')
+    c.until("() => { const v = window.__mp.S.map.getBounds(); return v.getWest() <= -1.2 && v.getEast() >= -0.2 && v.getSouth() <= 46.1 && v.getNorth() >= 46.7 }", timeout=8000,
+            what='the view framed on the IAC laid (red before: the view stayed where it was)')
+    L = c.js(_D384_LAID)
+    c.eq([L['n'], L['opacity']], [1, 0.5], 'the IAC drawn on the map, at 50 % (its source and its layer)', what='laid')
+    c.eq(c.js("() => document.querySelector('.mp-lay-chip .mp-lay-auto')?.textContent.replace(/[\\u00a0\\u202f]/g, ' ')"),
+         'calage automatique, à vérifier', 'the banner: « calage automatique, à vérifier », as for a VAC', what='banner')
+    c.wait(400)
+    if c.lang == 'fr':
+        c.shot(f'D431_bandeau_{c.width}.png')
+    c.js(_D431_OFF)
+    # the other reasons of AeroDB say the same phrase
+    for why in ('not-aligned', 'no-frame'):
+        m = _d431_card(c, {**o, 'why': why})
+        c.eq(m['app'][1], ['RNP RWY 27 — carte inventée', None, failed], f'the reason « {why} »: the same phrase of the VAC', what=why)
+    # a calage that is not automatic (native): no reserve
+    _d431_card(c, {**o, 'verified': True})
+    c.eq(c.js(_D431_LAY, ['ILS RWY 27'])[1], None, 'a calage that is not automatic: no reserve', what='native')
+    c.js(_D431_OFF)
+    # an AeroDB without calageState: an automatic calage keeps its reserve, never none
+    _d431_card(c, {**o, 'cal': False})
+    c.eq(c.js(_D431_LAY, ['Approche RNAV'])[1], 'calage automatique, à vérifier', 'AeroDB without calageState: the reserve by the origin of the calage, never none', what='no calageState')
+    c.js(_D431_OFF)
     c.check_errors()

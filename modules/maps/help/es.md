@@ -180,6 +180,8 @@ deshace el último gesto. Cada cambio se guarda enseguida en el vuelo, y Combust
 Volver a tocar el botón (o Esc) cierra el modo, y el mapa vuelve a moverse con el dedo. Para escribir la ruta en texto, el lápiz arriba de la columna derecha («Editar la ruta») abre
 el paso Ruta de Combustible. Mientras el modo está activo, la columna derecha solo conserva «Editar en el mapa», «+», «Deshacer», «Recentrar» y la pantalla completa.
 
+**Superponer una carta.** En «Cartas del vuelo» y en la sección «Cartas» de un aeródromo, una carta georreferenciada en este equipo lleva el botón «Superponer»: se coloca sobre el mapa, una sola a la vez, y la vista se encuadra en ella. Una carta georreferenciada automáticamente, una VAC o una aproximación georreferenciada por sus graduaciones, lleva «georreferenciación automática, por verificar» en el banner de la carta colocada; una carta georreferenciada a mano o publicada georreferenciada no la lleva. Una aproximación de varias páginas georreferenciadas tiene una línea por página. Una carta de aproximación que no se puede superponer lo dice en su línea, con las palabras de la VAC: «Carta IAC ausente de este equipo: ábrala y el lanzador la guarda.» o «IAC no superponible: su georreferenciación automática ha fallado.»
+
 **Ruta sin guardar.** Si el almacenamiento del dispositivo rechaza la escritura (lleno, averiado), el Mapa lo dice una vez y conserva su edición en memoria, aunque salga del Mapa sin guardar nada, por ejemplo para liberar espacio en Ajustes › Datos sin conexión: al volver, el Mapa la escribe de nuevo y la ruta modificada está en pantalla. También lo reintenta en cada gesto. Lo mismo vale para la cruz de la ventana de una misión.
 
 ## Sin conexión
