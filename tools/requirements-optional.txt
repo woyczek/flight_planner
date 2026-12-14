@@ -19,8 +19,8 @@ pdfplumber>=0.11.10,<0.12
 Pillow>=13.0.0,<14
 pdfminer.six>=20260107
 # pypdfium2 : les caractères et les tracés d'une page (tableaux de codage en cellules, cartes à vue) ; pdfplumber le tire déjà, la borne est la nôtre.
-# La borne est une version ÉPROUVÉE sur le poste, pas un minimum de sécurité : aucun avis n'a été relu pour elle.
-pypdfium2>=5.14.0,<6
+# Minimum de SÉCURITÉ (Sécurisation, 14/12/2026, Q-0180) : pypdfium2 n'a aucun avis, mais il emporte PDFium, qui en a (CVE Chrome « PDFium ») ; la 5.14.0 embarque PDFium 8076, la 5.15.2 (la dernière sans défaut connu : la 5.15.0 se fermait mal à l'arrêt, la 5.15.1 est retirée) PDFium 8149.
+pypdfium2>=5.15.2,<6
 
 # group: ocr
 # OCR des constructeurs de poste (tools/proc_ocr.py), à part : lourd (numpy, opencv, onnxruntime) et rarement utile ; il emploie aussi pypdfium2 (groupe pdf).

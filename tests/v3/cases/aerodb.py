@@ -10930,7 +10930,7 @@ def k268(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     import pdf_guard as G
     RJ = _regen()
-    ok = lambda: {'pypdf': '6.21.4', 'pdfplumber': '0.11.10', 'Pillow': '13.0.0', 'pdfminer.six': '20260107', 'pypdfium2': '5.14.0', 'rapidocr-onnxruntime': '1.2.3'}
+    ok = lambda: {'pypdf': '6.21.4', 'pdfplumber': '0.11.10', 'Pillow': '13.0.0', 'pdfminer.six': '20260107', 'pypdfium2': '5.15.2', 'rapidocr-onnxruntime': '1.2.3'}
     c.eq([(p['name'], p['state']) for p in G.status(lambda: {'pypdf': '6.21.3', 'pdfplumber': None, 'Pillow': '12.3.0', 'pdfminer.six': '20250101'})['packages']],
          [('pypdf', 'old'), ('pdfplumber', 'missing'), ('Pillow', 'old'), ('pdfminer.six', 'old'), ('pypdfium2', 'missing'), ('rapidocr-onnxruntime', 'missing')], 'a library below its minimum is « old », an absent one « missing » (the workstation\'s pypdf 6.21.3 and Pillow 12.3.0 are old)', what='old')
     c.eq([G.judge('pypdf', v) for v in ('6.21.4', '6.99.0', '7.0.0', '6.9.0', '6.21.10')], ['ok', 'ok', 'new', 'old', 'ok'], 'versions are compared as NUMBERS (6.21.10 is above 6.21.4, 6.9.0 below), the next major is refused', what='numbers')
@@ -12063,7 +12063,9 @@ def k284(c):
     c.eq(([g['id'] for g in groups], OL.minima(groups) == G.MINIMA, [p[0] for p in groups[0]['packages']], [p[0] for p in groups[1]['packages']]),
          (['pdf', 'ocr'], True, ['pypdf', 'pdfplumber', 'Pillow', 'pdfminer.six', 'pypdfium2'], ['rapidocr-onnxruntime']),
          'the bounds file has two groups (pdf, ocr) and the minima of pdf_guard ARE the lines of the file (one source: the script and the state cannot disagree)', what='one file')
-    c.eq({p[0]: p[1] for p in G.MINIMA if p[0] in ('pypdfium2', 'rapidocr-onnxruntime')}, {'pypdfium2': '5.14.0', 'rapidocr-onnxruntime': '1.2.3'}, 'the OCR bounds are the versions proved on the workstation (5.14.0, 1.2.3), not « >=5 »', what='ocr bounds')
+    c.eq({p[0]: p[1] for p in G.MINIMA if p[0] in ('pypdfium2', 'rapidocr-onnxruntime')}, {'pypdfium2': '5.15.2', 'rapidocr-onnxruntime': '1.2.3'}, 'pypdfium2 is held to a SECURITY minimum (5.15.2: the PDFium of the 5.14.0 lacks published fixes; Q-0180) and the OCR engine to the version proved on the workstation (1.2.3), not « >=5 »', what='ocr bounds')
+    c.eq([(p['name'], p['state']) for p in G.status(lambda: {'pypdf': '6.21.4', 'pdfplumber': '0.11.10', 'Pillow': '13.0.0', 'pdfminer.six': '20260107', 'pypdfium2': '5.14.0', 'rapidocr-onnxruntime': '1.2.3'})['packages'] if p['name'] == 'pypdfium2'],
+         [('pypdfium2', 'old')], 'a pypdfium2 under the security minimum (the 5.14.0 of before) is « old »: the state says it, the PDF group is not ready (the page writes the cause and the script)', what='pypdfium2 old')
     c.eq({p[0]: (p[1], p[2]) for p in G.MINIMA if p[0] in ('pypdf', 'pdfplumber', 'Pillow', 'pdfminer.six')},
          {'pypdf': ('6.21.4', '7'), 'pdfplumber': ('0.11.10', '0.12'), 'Pillow': ('13.0.0', '14'), 'pdfminer.six': ('20260107', None)}, 'the minima of Sécurisation (14 Nov) are the ones of the file', what='minima')
     # (2) the counter-proof: any other line refuses the WHOLE file
@@ -12105,7 +12107,7 @@ def k284(c):
         importlib.reload(G)
     c.eq(G.BOUNDS_ERROR, None, 'pdf_guard reads the real file again once the reader works', what='reload')
     # (3) the state the page reads: the script's NAME (never a command), the groups, the three readiness flags
-    have = {'pypdf': '6.21.3', 'pdfplumber': None, 'Pillow': '12.3.0', 'pdfminer.six': None, 'pypdfium2': '5.14.0', 'rapidocr-onnxruntime': '1.2.3'}
+    have = {'pypdf': '6.21.3', 'pdfplumber': None, 'Pillow': '12.3.0', 'pdfminer.six': None, 'pypdfium2': '5.15.2', 'rapidocr-onnxruntime': '1.2.3'}
     st = G.status(lambda: have)
     c.eq((st['script'], [(g['id'], g['ready']) for g in st['groups']], st['ready'], 'command' in st), (G.SCRIPT, [('pdf', False), ('ocr', True)], {'text': False, 'vectors': False, 'ocr': True}, False),
          'pdf/status carries the NAME of the script, the groups and their readiness, and no command', what='state')
@@ -15996,7 +15998,7 @@ def k427(c):
     V = importlib.import_module('regen.vfr')
     core = importlib.import_module('vfr_core')
     child = importlib.import_module('pdf_child')
-    ok = lambda: {'pypdf': '6.21.4', 'pdfplumber': '0.11.10', 'Pillow': '13.0.0', 'pdfminer.six': '20260107', 'pypdfium2': '5.14.0', 'rapidocr-onnxruntime': '1.2.3'}
+    ok = lambda: {'pypdf': '6.21.4', 'pdfplumber': '0.11.10', 'Pillow': '13.0.0', 'pdfminer.six': '20260107', 'pypdfium2': '5.15.2', 'rapidocr-onnxruntime': '1.2.3'}
 
     def tiny(text):      # a PDF written by hand: one page, Helvetica
         body = f'BT /F1 18 Tf 20 100 Td ({text}) Tj ET'.encode()
