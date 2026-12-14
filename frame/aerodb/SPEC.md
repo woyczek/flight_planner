@@ -2779,3 +2779,186 @@ full 6000-object/250000-command/200000-text bounds with excess, repeat/no-produc
 no-base/IO-guard proofs, whole original PDF through both automatic APIs without
 an ARP/calage, and isolation of a source-wide evidence-budget refusal. Real source
 replays remain separate local evidence, never fixture extracts.
+
+
+### Semantic interpretation of published VAC trace styles
+
+For the VAC drawing family using this legend, identified aviation traces carry
+meaning as well as native geometry. The reader must translate the published
+style, pictogram and legend into a trace role and an aircraft family. A recognised
+style must not be reported merely as stroke-pattern-meaning-unread.
+
+| Published source sign | Interpretation |
+| --- | --- |
+| Solid black aviation trace | Circuit. This alone does not establish a preferred hand. |
+| Black dashed aviation trace | Alternative non-preferred circuit, OR a glider circuit when the associated glider pictogram identifies it. The glider case must not acquire non-preferred status from the dash alone. |
+| Black dash-dot aviation trace (-.-.-.) | A category-specific trace: towing aircraft when the published legend/pictogram identifies towing; another category otherwise. Dash-dot alone never means towing by default. |
+| Green aviation trace | Helicopter family; the published trace context still establishes its circuit/route role. |
+| Violet aviation trace | Departure role, kept separate from a circuit; it does not supply a circuit hand. |
+
+These rules apply to the identified aviation drawing family, not to arbitrary
+map ink, terrain contours, watercourses or annotations. The actual source's
+native dash array, width, phase, color and pictogram/legend positions remain the
+proof. Human highlighting is never published paint. Recognised style and unread
+category are distinct states: retain the recognised style/possible roles and
+report the precise missing pictogram/category evidence rather than treating the
+style as unknown. Do not select one branch of the black-dash alternatives without
+its source evidence. Mixed/shared paths retain the distinct families and roles;
+no merger creates a new route, default permission, preferred hand or point.
+
+Invented proofs must distinguish solid, dashed and dash-dot geometry; cover a
+black dashed glider pictogram separately from an alternative circuit; cover a
+dash-dot towing legend and a different/unknown category; and separate source
+green/violet aviation traces from user highlighting and background map strokes.
+The existing source identity, purity, deterministic replay, version, resource and
+physical-page rules remain mandatory. An existing caller's closed aircraft-kind
+schema must be reviewed before adding glider or towing kinds; a fixed-wing
+pictogram must not silently collapse these operationally distinct families.
+
+
+### Structured VAC/VACH trace roles and compound glider glyphs
+
+The owning automatic source reader additionally returns traceRoleCandidates and
+gliderGlyphCandidates, separately keyed by VAC/VACH and physical source page.
+They consume only CURRENT-original native observations and explicit source-kind
+parameters, never retained products/base/prior outputs. The single reader version
+is vac_auto.CIRCUIT_READING. The old fixed-wing/rotorcraft pictogram contract and
+legacy untyped circuit attributes are unchanged: glider symbols are NOT injected
+into that old closed API. The new source facts require explicit consumer review.
+
+vac_trace_roles.read returns exactly {schema,sha256,page,chartKind,frame,rows,
+legends,unresolved,stats,requiresReview,unread}, schema=1. Each row is exactly
+{fragment,ink,style,role,family,preferred,alternatives,source,requiresReview,unread}.
+style is solid | dashed | dash-dot | unread. role is circuit | alternative-circuit
+| departure | category-specific | unknown. family is powered-aircraft | glider |
+towing | helicopter | unknown. preferred is null or false, NEVER an invented true.
+The row's source is {sha256,page,chartKind,path,categoryEvidence,aviationEvidence};
+path retains the unchanged native fragment/commands/samples/pattern/width.
+aviationEvidence is {arrow,circuit}. Role/category proof is separate from runway,
+hand, activation, geometry/calage, permission, operational suitability and absence.
+
+The native dash array/phase remains unchanged in proof. Odd arrays follow the PDF
+repetition rule for interpretation. An empty array is solid. Positive gaps and
+uniform positive on-lengths within a 1.5 ratio, or all-zero on-lengths, are dashed.
+A dash-dot cycle has an even number of alternating short/long on-lengths: short
+<=1.5 stroke widths, long >=3 widths and >=3 times the short; gaps are positive
+and within a factor two. Other finite cycles stay unread. Legend comparison
+ignores phase, recognises repeated fundamental periods and cyclic shifts by full
+on/off pairs, and keeps exact original operands. It does NOT scale or round them.
+
+Interpretation is scoped to the recognised vector visual-landing/approach family,
+not arbitrary map strokes. A source arrow, an independently retained circuit
+reference, a uniquely supported category pictogram, or an explicit source legend
+establishes aviation context; an unsupported/background shape stays unknown even
+when its paint style is recognised. No green watercourse, closed circle or human
+highlight automatically becomes a circuit. Source categories are associated only
+within the SAME sha256/page; distinct VAC and VACH originals never exchange facts.
+
+A solid black identified aviation trace has circuit role, with preference unknown.
+A dashed black glider trace remains a glider circuit without a non-preferred
+inference. A dashed powered/helicopter circuit is an alternative, preferred=false.
+When its category is unread, keep circuit as the common role plus the explicit
+alternatives [non-preferred-alternative,glider-circuit], preferred=null and
+ dash-category-unread. A dashed explicit towing category remains category-specific.
+A dash-dot trace is category-specific: towing ONLY with its published legend or
+other category proof, never by default. Green aviation traces identify helicopters;
+the circuit role still needs an independent circuit observation. Purple aviation
+traces have departure role and never donate a circuit hand. Glider/towing/powered
+observations remain distinct. A towing legend is more specific than a generic
+powered-aircraft glyph; conflicting distinct category evidence is retained with
+family=unknown and aircraft-category-conflict rather than choosing a category.
+
+VACH is an explicit supplied SOURCE KIND, not inferred from a green highlight.
+Within an identified aviation trace, that declared dedicated-helicopter source
+can supply helicopter family when no more specific pictogram/legend category is
+present. The proof says declared-vach-source, retains chartKind and any recovered
+heading. It never overrides explicit towing/glider categories or supplies a
+missing hand, permission or route role. A VAC of the same AD remains independent,
+even when both sources are read in one entry. Missing/unread vectors remain unread
+on VACH as on VAC; zero output is never a certificate of no published circuit.
+
+The native word adapter uses the existing bounded explicit-font decoder and PDF
+word positions before the page is shared with geographic calibration. It retains
+at most 4096 words, 500 characters each, with actual source boxes. Legend rows
+are grouped by half-point bottom baselines, ordered by x, split at gaps >8 points
+or 64 words; only whitespace/accent/case normalisation is applied, no OCR repair.
+The closed compact vocabulary is ACFTREMORQUEURS / TOWINGACFT, PLANEURS / GLIDERS,
+AVIONSMOTEUR / POWEREDACFT, HELICOPTERES / HELICOPTERS. At most 64 candidate legends
+and 16 source VACH headings are retained. A black legend sample is a native
+straight horizontal 8-40-point path within 0.25-point vertical residual, without
+an attached arrow; the label starts 0-12 points to its right and overlaps its
+ordinate with 3-point padding. Samples are retained under legends, excluded from
+flight rows, and bind ONLY black fragments with the same exact cyclic pattern
+and width. A black legend never donates a category to a different ink.
+
+Category pictograms associate to source paths only when their tail/nose is within
+3 PDF points of a native segment and the axes agree within 15 degrees (either
+native paint traversal). This is a source category association, not a joined gap
+or a newly computed flight direction/hand. The measured existing powered-aircraft
+and rotorcraft glyph observations remain separate from the new compound glider
+family. Unmatched gaps/pictograms leave category unknown. Short-dash native black
+reports may be supplied as additional_black from the SAME original/page/frame.
+Exact native fragments deduplicate by identity, not proximity; a conflicting
+immutable path/pattern refuses. Attached-arrow references merge without modifying
+geometry. One native fragment identity cannot occur in two different inks.
+
+Semantic input has a finite preflight: 600000 JSON nodes, depth 16, 8000000 key/
+string characters, 64 keys/object, key length 64, strings 500 and finite numbers
+within 10^12. Collections are at most 60000 items before the specific limits.
+Per ink: 512 fragments and 64 arrows; joint bounds are 1536 fragments, 98304
+checked commands, 60000 samples, two glyph reports of 32 symbols each, 32 circuit
+rows, 4096 words and 100000 charged work iterations. Commands have checked native
+arity/finite operands; originals must agree in hash/page/frame/chart kind. Output
+is incrementally bounded to 5000000 compact finite-JSON characters. Stats are
+exactly {fragments,samples,commands,words,checks,rows,legendSamples}. Unknown
+category/style/role are different closed unread states; all results require review.
+
+vac_glider_glyphs.read returns exactly {schema,sha256,page,symbols,rejected,stats,
+requiresReview,unread}, schema=1. Its measured family is ONE closed compound grey
+filled/black outlined silhouette, not the old multipart powered-aircraft glyph.
+Stroke width 0.1-0.35 pt, grey fill 0.25-0.9 with <=0.02 RGB component difference;
+12-128 native m/l/c/v/y/h commands, one subpath, explicit closure. Cubics use
+bounded adaptive de Casteljau subdivision: control-hull distance <=0.05 pt to each
+chord, depth <=12, 512 samples/shape. No geographic accuracy is inferred.
+
+Unique sampled points determine a paint-order-independent principal wing axis;
+source polygon order remains intact for 32 equally spaced transverse profile
+cuts. The measured body is 12-30 pt long, wings 28-70 pt with span/body 2-3.8.
+Each profile cut needs exactly two outline intersections. An orientation is
+accepted only when unique: tail width 0.2-0.5 body lengths in the first six bins,
+waist <=0.16 in bins 8-14, nose <=0.16 in bins 30-31, widest wing at bins 17-27
+with width >=2 body lengths. Narrow-body/tail profile centres agree within 0.12
+body lengths with the widest-wing centre. These are glyph-template tolerances,
+not geodetic/operational tolerances. No nearest or default nose is selected.
+
+Each glider symbol is exactly {id,aircraftKind,tailPdf,nosePdf,directionPdf,profile,
+wingSpanPt,bodyLengthPt,footprintPdf,source,requiresReview}, aircraftKind=glider.
+source is {objectRef,commands,widthPt,stroke,fill}, with exact native commands and
+decoded RGB paint operands; profile has measured {width,center} entries. Per source
+page: 6000 unique C/L/R objects, 250000 counted commands, 32 elongated candidate
+shapes, 32 symbols, 100000 charged work iterations and 1500000 output characters.
+Stats are {objects,commands,shapes,samples,checks,symbols}. A selected malformed
+compound outline is retained in rejected as compound-shape-unread. Unsupported
+families and detector failure never qualify a negative glider/aircraft absence.
+
+The owner retains at most 10000000 combined glider/semantic evidence characters
+per original, with explicit empty diagnostics on source/work/output refusal.
+A glider-detector refusal leaves its empty diagnostic and glider-detector-unread
+while other independently read legend/style roles may still survive. A word
+failure leaves legend-words-unread and a bounded unresolved diagnostic, not an
+extra successful-envelope field. Legacy raw strokeHandCandidates may still say
+meaning=unqualified: they are paint observations, not the semantic verdict. A
+consumer must use the matching sha256/page/fragment traceRoleCandidates result,
+not display a raw global paint warning as if the recognised style were unknown.
+No old typed-circuit enum, launcher gate, registry or AeroDB wiring is changed.
+
+Invented cases cover the role table, full glider vs powered silhouettes, black
+alternative vs glider preference, towing vs another/missing/conflicting category,
+black-legend ink isolation, cyclic dash periods/phase, background and human
+highlight exclusion, VACH context precedence, separate same-AD VAC/VACH document
+hashes, whole-PDF calls through both APIs and detector/source-budget isolation.
+They cover rotation/reflection/native reversal, 32 actual gliders and 1536 native
+fragments, 6000 objects/250000 commands/4096 words and next-item refusals, exact
+work/sample/output bounds, source mismatch/malformed operands, and identical
+repeated output without IO, prior product or base feedback. Real originals stay
+private and are replayed separately; no published vector is copied into fixtures.

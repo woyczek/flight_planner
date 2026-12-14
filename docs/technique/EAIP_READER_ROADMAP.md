@@ -1,5 +1,111 @@
 # eAIP reader roadmap and session handoff
 
+## 14 December semantic lot: native styles, gliders, towing and separate VACH
+
+Latest measured source reader: epoch 24. The style translation is implemented in
+the new pure vac_trace_roles layer, with a separate compound glider detector
+vac_glider_glyphs. It recognises solid/dashed/dash-dot patterns (including cyclic
+periods/phase), source legends and aircraft symbols; it keeps style recognition,
+role, category and preference distinct. No annotation color enters the reader.
+Black dashed without a read category retains its alternative/glider ambiguity;
+solid does not invent preferred=true; towing is not the dash-dot default. Native
+short-dash evidence is included without duplicating fragments or bridging gaps.
+
+LFMG original replay: two compound glider glyphs support two dashed path category
+observations; its actual bilingual towing legend supports two dash-dot paths.
+The purple departure is separate. The short third dashed fragment still lacks a
+qualified category association; the two solid powered-circuit-looking paths have
+circuit role but their category remains unknown where the source pictogram/gap
+association fails. Do not turn the human highlighting into source category proof
+or claim complete LFMG routing. All earlier source hands/geometry are preserved.
+
+VACH is explicitly a separate supplied source kind, with its own sha256/pages,
+never a renamed VAC or inherited VAC calage/category. In an identified aviation
+trace it supplies dedicated-helicopter context unless more specific source proof
+says otherwise. Five retained VACH originals are included: LF271, LF330, LFML,
+LFBD and LFMT. The last three were newly supplied in Downloads and retained under
+data/local/aip-replay/sources/vach/. Their existing AD-2 VAC counterparts are
+retained separately. Same-byte LF330 duplicate is one original with an additional
+upstream location; no source is replaced or promoted to a new edition by name.
+
+Combined-source replay for LFML/LFBD/LFMT verifies both source families in ONE AD
+entry without cross-document facts. LFML VACH gives qualified helicopter-family
+observations, including four source circuit-role fragments; LFMT VACH gives
+helicopter-family observations including one source circuit-role fragment.
+LFBD VACH currently gives NO qualified aviation role/category in this measured
+family: keep it unread, not absent. Its first two sheets are vector material;
+several later sheets contain raster content/unsupported layouts. No complete
+VACH circuit, permission, sole hand or absence is certified by these observations.
+
+Local proof corpus: 23 distinct original PDFs, 183 physical pages, comprising
+18 VAC originals/147 pages and 5 VACH originals/36 pages. Full original hashes,
+source facts, semantic categories/ambiguities, before/after preservation and
+combined-source namespace checks remain private under
+data/local/reader-session/vac-style-semantics-2026-12-14/. The core twelve below
+remain mandatory at every delivery (95 source pages). No country-wide score is
+raised: measured families are still stage 2, refinement, and coverage is partial.
+
+| Reference | Source replay | Preserved indications / open requirement |
+| --- | --- | --- |
+| LFRN | OK, 7 pages | 10 MD; 28 MD; 32 MG; shallow 14 family still open |
+| LFRS | OK, 8 pages | 03 fixed-wing MG / rotorcraft MD remain separate |
+| LFST | OK, 7 pages | 05 and 23 both hands; full operational interpretation open |
+| LFTW | OK, 8 pages | 18 both hands, 36 MG; full hand/condition coverage open |
+| LFPN | OK, 12 pages | 07L/07R MD, 25L/25R MG; full source/category associations open |
+| LFBD | OK, 8 pages VAC + 9 VACH | VAC hands preserved; VACH aviation trace family unread |
+| LFLJ | OK, 6 pages | 22 MD; complete runway connection/conditions unqualified |
+| LFLC | OK, 10 pages | 01 MD, 08 MG, 19 MG, 26 MD; inset stays separate |
+| LFMI | OK, 8 pages | 15/33 both hands; short-dash style recognised, category may remain unread |
+| LFMD | OK, 14 pages | 04 MD, 17 MG, 22 MG, 35 MD; full geometry/conditions unqualified |
+| LFLE | OK, 3 pages | 14/32 both hands; preferred-hand meaning still not certified |
+| LFMX | OK, 4 pages | Open 021-degree MD / 201-degree MG; no invented named strip |
+
+Additional references: LFMG 3 VAC pages (partial roles above); LFML 10 VAC +13
+VACH pages; LFMT 11 VAC +10 VACH pages; LF271/LF330 2 VACH pages each. LFSB/LFPB/
+LFMN retain their earlier limits. No empty result becomes absence. Original dates
+are source-read or unknown; an archived chart replay does not certify currency.
+
+Next: LFBD VACH's unqualified trace family; LFMG remaining pictogram/gap ownership;
+LFRN 14 shallow turn; LFLE explicit preference meaning; LFMX named-strip ownership.
+Keep category facts separate from untyped hands. Continue declaration-only country
+reuse when a physical grammar actually matches; EETN's rowspanned HTML remains a
+new generic grammar, not a fake serial-PDF adapter. No other country's score,
+profile, acquisition path or procedural reader is changed by this VAC lot.
+
+Owner handoff: epoch 24 and new gliderGlyphCandidates/traceRoleCandidates require
+explicit caller review and inclusion of the two new helpers in fingerprints.
+The old fixed-wing/rotorcraft closed API and PDF-child circuit_rows path do not
+inherit this new semantic contract automatically. Read semantic rows for role/
+family; legacy raw paint warnings are not the semantic verdict. No AeroDB wiring,
+active installation, noreg, Chromium or push. 290 fabricated VAC unit cases pass,
+including 24 new semantic/glider cases and whole-PDF VACH identity/budget checks.
+Read current origin/v3 SPEC/fixture rules before writing, rebase before delivery,
+commit only at the end and keep fixes per defect separate from new extensions.
+
+
+## LFMG human reference: stroke patterns, not annotation colors
+
+Added 14 December 2026. The user highlighted the chart for explanation: pink
+annotations identify towing aircraft, solid highlighted tracks powered aircraft/
+ULM, green annotations gliders, and violet annotations a departure. THESE COLORS
+ARE USER MARKUP, NOT PUBLISHED SOURCE PAINT. No ink selector or aircraft-kind fact
+may be derived from this screenshot. Read the actual native dash arrays, solid
+strokes, pictograms and printed legend of the retained original, with source
+sha256/page/position proof. A departure stays distinct from a circuit; towing,
+glider and powered-aircraft observations stay separate even on shared segments.
+Preserve each published path/gap and every unresolved style/role. No default
+hand, aircraft category or route permission is inferred from highlighting.
+
+The retained AD-2.LFMG.pdf is available locally and its full text was read in the
+bounded PDF child; source proof is under
+data/local/reader-session/vac-lfmg-reference-2026-12-14/. This is an ADDED REFERENCE,
+not a complete geometry/hand reading or completed detector family. Its state is
+partially read for native style/category evidence; see the current semantic lot above. It supplements the existing twelve
+mandatory references; do not silently replace one. Next: inspect the original
+native patterns/legend and build separate invented positive/negative style and
+pictogram cases before implementing any new classification. This reference alone does not certify country completion.
+
+
 ## 14 December source-panel lot: runway associations without geographic calage
 
 Latest measured source reader: epoch 23. The new generic pure vac_source_frames

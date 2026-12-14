@@ -241,3 +241,5 @@ manual | VAC source interruptions | Explain that automatic source geometry prese
 manual | VAC caption and map observations | Document indicated hands without connectors and three-ink/source-label evidence, with roles/geography still unqualified. | VAC reader epoch 22
 
 manual | VAC source panels | Explain source strip association without geographic calibration and distinct inset scopes, with operational geometry/absence still unqualified. | VAC reader epoch 23
+
+manual | VAC/VACH semantic source roles | Explain circuit/alternative/departure/category-specific roles, glider/towing symbols, VACH source separation and remaining category ambiguity; raw paint warnings are not semantic verdicts. | VAC reader epoch 24

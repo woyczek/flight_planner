@@ -1,5 +1,11 @@
 # Shared reader reuse inventory
 
+VAC semantic sharing checkpoint: the native dash/legend role interpreter and compound
+glider glyph family contain no country, host or filename dispatch. VAC/VACH kind is
+an explicit source parameter; native phase, width and symbols remain per original.
+The closed printed legend vocabulary is a measured layout grammar, not country
+selection. This extension adds no procedure-country declaration or AeroDB wiring.
+
 VAC source-panel checkpoint: vac_source_frames is a country-free native drawing family; source edge/tick settings are measured grammar constants, with no country dispatch or duplicated reader. This VAC extension adds no procedure-country declaration. EETN HTML compatibility and its next generic grammar remain as documented below.
 
 
