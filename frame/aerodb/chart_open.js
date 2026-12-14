@@ -20,6 +20,11 @@
         title = typeof o?.title === 'string' ? o.title.slice(0, 200) : wait;
       w.opener = null;
       w.document.title = title;
+      const m = w.document.createElement(
+        'meta'); // l'adresse de l'éditeur ne reçoit pas celle de la page du lanceur (Sécurisation, 14 déc. 2026)
+      m.name = 'referrer';
+      m.content = 'no-referrer';
+      (w.document.head || w.document.body).append(m);
       const p = w.document.createElement('p');
       p.textContent = wait;
       p.style.cssText = 'font:16px system-ui,sans-serif;margin:2em;color:#444';
@@ -56,8 +61,8 @@
       const text = await res.text(),
         a = text.length <= MAX_ANSWER ? JSON.parse(text) : null,
         link = a && a.ok === true && typeof a.link === 'string' ? a.link : '';
-      return LOCAL.test(link) && !link.includes('..') && !link.includes('//') ? link :
-        null; // jamais « .. » ni « // » : le lien reste sous /__cache/
+      return LOCAL.test(link) && !/\.\.|\/\/|%2e|%2f|%5c|%25/i.test(link) ? link :
+        null; // jamais « .. » ni « // », écrits ou encodés : le lien reste sous /__cache/
     } catch {
       return null;
     } finally {
