@@ -19133,3 +19133,43 @@ def l1306(c):
         c.wait(250)
     c.eq([a.get('edition') for a in asked], ['2026-11-26', '2026-11-26'], 'the same call WITH the edition leaves: the refusal is the missing edition, not a missing launcher', what='control take')
     c.check_errors()
+
+
+@case('L1307', 'Données: every kind of the balance of the zones (ZONE_KEYS) has its sentence in TX.bal, and every text read by name (TX.group.key) in modules/data exists in texts.js — a key removed while the screen still reads it no longer reaches the screen as an error that stops the drawing of the base',
+      'L', tags=('data',), static=True,
+      rule="SOG-0746 amended (found by the replay of L203, L1305, L1306 at 390 and 1280: « never true within 30000 ms: the real map and the list of the month », « Cannot read properties of undefined (reading '0') »): the commit that removed « à prendre à votre demande » removed `TX.bal.pkg` too, but `pkg` is a kind of ZONE_KEYS and `stateHeadHtml` reads `TX.bal[k][0 or 1]` for every kind that has a zone; with a zone waiting for its package the header threw and « À faire ce mois-ci » stayed in dots. Red before (no `pkg` in TX.bal), green after.")
+def l1307(c):
+    src = (ROOT / 'modules/data/texts.js').read_text(encoding='utf-8')
+
+    def block(name):
+        m = re.search(r'\n  ' + name + r': \{\n', src)
+        if not m:
+            return None
+        end = re.compile(r'\n  \},?(?=\n|$)').search(src, m.end())
+        return src[m.end():end.start()] if end else None
+
+    def keys(name):
+        b = block(name)
+        return None if b is None else set(re.findall(r"^    ([A-Za-z_][\w-]*|'[^']+'):", b, re.M))
+    status = (ROOT / 'modules/data/status.js').read_text(encoding='utf-8')
+    zone_keys = re.findall(r"'(\w+)'", re.search(r'export const ZONE_KEYS = \[(.*?)\]', status, re.S).group(1))
+    c.ok(len(zone_keys) >= 6, None, 'the kinds of the balance are read from status.js (ZONE_KEYS)')
+    bal = keys('bal') or set()
+    c.eq([k for k in zone_keys if k not in bal], [], 'every kind of ZONE_KEYS has its sentence in TX.bal (singular and plural), read by `stateHeadHtml` as TX.bal[k][0 or 1]', what='TX.bal')
+    # the two forms (singular, plural) of each kind, four languages each
+    forms = re.search(r'\n  bal: \{\n(.*?)\n  \},', src, re.S).group(1)
+    for k in zone_keys:
+        m = re.search(r'\n    ' + k + r': \[\n(.*?)\n    \],?(?=\n|$)', '\n' + forms, re.S)
+        n = len(re.findall(r'^      \[', m.group(1), re.M)) if m else 0
+        c.eq(n, 2, f'TX.bal.{k} has two forms (one, several)', what=f'bal.{k}')
+    bad, groups = set(), {}
+    for f in sorted((ROOT / 'modules/data').glob('*.js')):
+        if f.name == 'texts.js':
+            continue
+        for m in re.finditer(r'\bTX\.([A-Za-z]\w*)\.([A-Za-z]\w*)', f.read_text(encoding='utf-8')):
+            g, k = m.groups()
+            if g not in groups:
+                groups[g] = keys(g)
+            if groups[g] is not None and k not in groups[g]:
+                bad.add(f'{f.name}: TX.{g}.{k}')
+    c.eq(sorted(bad), [], 'every TX.group.key read by name in modules/data exists in texts.js', what='texts read')

@@ -1242,6 +1242,15 @@ export const TX = {
       ['{n} à lire avec l’EAD', '{n} to read with the EAD', '{n} mit dem EAD zu lesen', '{n} por leer con el EAD'],
       ['{n} à lire avec l’EAD', '{n} to read with the EAD', '{n} mit dem EAD zu lesen', '{n} por leer con el EAD']
     ],
+    // SOG-0746 amendé : le genre `pkg` de ZONE_KEYS (les zones dont le paquet complet attend) garde sa phrase du bilan, sans quoi la ligne d'état n'est pas dessinée ; « Mettre à jour » le prend, le geste n'est plus à la fiche
+    pkg: [
+      ['{n} paquet complet à prendre', '{n} complete package to take', '{n} vollständiges Paket zu holen',
+        '{n} paquete completo por tomar'
+      ],
+      ['{n} paquets complets à prendre', '{n} complete packages to take', '{n} vollständige Pakete zu holen',
+        '{n} paquetes completos por tomar'
+      ]
+    ],
     // les zones dont la source personnelle n'est pas lue faute de la coche « usage personnel » : aucun fichier à donner
     personal: [
       ['{n} attend la coche d’usage personnel', '{n} waits for the personal-use tick',

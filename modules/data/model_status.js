@@ -401,7 +401,7 @@ export function balanceOf(status, ids) {
       id
     ); // à lire avec l'EAD, au geste de l'utilisateur : ni un fichier à donner, ni une zone sans état ; sans la coche, elle attend la coche (SOG-0772)
     else if (PKG.includes(id)) out.pkg.push(
-      id); // paquet à prendre à la demande de l'utilisateur (SOG-0746) : ni un fichier à donner, ni une zone sans état
+      id); // paquet complet pris par « Mettre à jour » (SOG-0746 amendé) : ni un fichier à donner, ni une zone sans état
     else {
       const k = waitKind(z);
       out[k === 'hand' ? 'waiting' : k === 'personal' ? 'personal' : 'unknown'].push(id);
