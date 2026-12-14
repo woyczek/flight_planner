@@ -19425,3 +19425,12 @@ Promise.all([f(api({}), here), f(api({ nat: {} }), here), f(api({ fr: {} }), her
          + [('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', None)] * 2,
          'absent with nothing published (the NAT tracks do not count), silent when a zone is published or the publication was not read; the gesture only with its own launcher', what='function')
     c.ok(all(len(x['text']) == 4 and len(set(x['text'])) == 4 and (not x['action'] or len(x['action']['label']) == 4) for x in out if x), '', 'four languages', what='languages')
+
+
+@case('K1736', 'Carburant with no aeronautical base: the first step shows the sentence and the gesture of AeroDB.baseAbsent()', 'K', tags=('data', 'fuel'), static=True,
+      rule='ergonomist, 14 December 2026: the same sentence and gesture as Données')
+def k1736(c):
+    src = lambda n: ' '.join((c.root / 'modules' / 'fuel' / n).read_text(encoding='utf-8').split())
+    m, f = src('module.js'), src('no_base.js')
+    c.ok('<div data-nobase></div>' in m and m.count('NB.card(S.ctx, S.body, tt, esc);') == 1 and "'no_base.js'" in src('meta.js') and f.count('baseAbsent?.()') == 1
+         and 'esc(tt(a.text))' in f and 'href="${esc(a.action.href)}">${esc(tt(a.action.label))}' in f, '', 'one call, the words of the function, no text of its own; offline too', what='fuel')
