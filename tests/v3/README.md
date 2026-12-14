@@ -237,6 +237,10 @@ python tests/v3/run.py --grep B2 --designs cupertino --widths 390 --jobs 1
 - **No network.** Every request to a host other than `127.0.0.1` is aborted, so a test never waits for tiles, a CDN or a
   forecast. The base map style is answered by the runner with an empty one (a background and one empty source that carries
   an attribution), so MapLibre starts, draws the route over it, and has its compact attribution control, as with tiles.
+- **A test without network also cuts the launcher: `--no-sim`.** Aborting the browser's requests does not stop the launcher from
+  reading online. A launcher started with `--no-sim` starts with the network cut (`tools/net_guard.py`, case I108), its jobs and git
+  too. It opens only for the step the user has authorised, on a launch of its own, stopped after it: `--net <exact host>`
+  (repeatable, no wildcard). Not covered: a tool run by hand, a launcher started without `--no-sim`.
 - **Seeding without a launcher.** The frame reads its documents from the IndexedDB `sogFrame` (`frame/store/frame_data.js`)
   when no launcher answers. `lib.py` writes the needed documents there from a same-origin page before loading the application:
   `device/design.json` (the design and tone of the run, which the frame applies over the `localStorage` mirror),

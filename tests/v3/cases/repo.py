@@ -768,6 +768,172 @@ def i12(c):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+@case('I108', 'A test launcher (--no-sim) starts with the network cut: only the exact hosts of --net leave the workstation (tools/net_guard.py)', 'I', static=True,
+      rule='Securisation (14 Dec 2026), rule asked by the ergonomist: a test launcher starts with the network off; it opens only for the step the user authorised, and for it alone. '
+           'A test said to be "without network" had let the launcher read the NAT routes online')
+def i107(c):
+    import importlib
+    import json
+    import time
+    sys.path.insert(0, str(c.root / 'tools'))
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    NG, T = importlib.import_module('net_guard'), importlib.import_module('relay_trial')
+
+    def refused(value):
+        try:
+            NG.hosts_of([value])
+            return False
+        except ValueError:
+            return True
+
+    wrong = ['*', '*.example.org', 'all', 'localhost', '.example.org', 'example.org.', 'a..b', '', 'https://example.org', 'example.org:443', 'example.org/x',
+             'a.example.org,b.example.org']
+    c.eq([v for v in wrong if not refused(v)], [], '--net takes an exact host name only', what='accepted')
+    c.eq(NG.hosts_of(['NMS.aim.faa.gov', 'nms.aim.faa.gov']), ['nms.aim.faa.gov'], 'the hosts are lower-cased, once each')
+    # the probe runs in its own process (the guard changes socket and http.client for good). Its witness, posed BEFORE the guard, lets nothing but
+    # 127.0.0.1 through: even with a broken guard, nothing of this case leaves the workstation
+    probe = r"""
+import http.server, json, os, socket, subprocess, sys, threading, urllib.request
+asked, dialled, got = [], [], []
+_res, _con = socket.getaddrinfo, socket.socket.connect
+def w_res(host, *a, **k):
+    asked.append(str(host))
+    if str(host) not in ('127.0.0.1', 'localhost', '192.0.2.1'):   # 192.0.2.1 : an address written in figures, resolving it sends nothing
+        raise socket.gaierror(socket.EAI_NONAME, 'witness')
+    return _res(host, *a, **k)
+def w_con(self, address):
+    dialled.append(str(address[0]))
+    if address[0] != '127.0.0.1':
+        raise OSError('witness')
+    return _con(self, address)
+socket.getaddrinfo, socket.socket.connect = w_res, w_con
+
+
+class Proxy(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        got.append(self.path)
+        self.send_response(200)
+        self.send_header('Content-Length', '2')
+        self.end_headers()
+        self.wfile.write(b'ok')
+
+    def do_CONNECT(self):
+        got.append('CONNECT ' + self.path)
+        self.send_error(502)
+
+    def log_message(self, *a):
+        pass
+
+
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Proxy)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+local = 'http://127.0.0.1:%d' % srv.server_port
+through = sys.argv[1] == 'proxy'     # an opener with a local proxy, built BEFORE the guard (as the launcher's openers are at import)
+if through:
+    os.environ['http_proxy'] = os.environ['https_proxy'] = local
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({'http': local, 'https': local} if through else {}))
+sys.path.insert(0, sys.argv[2])
+import net_guard, regen_jobs
+opened = net_guard.cut(sys.argv[3:])
+
+def get(url):
+    try:
+        return opener.open(url, timeout=5).read().decode()
+    except OSError as e:
+        return 'refused' if 'coup' in str(e) else 'other: ' + str(e)[:80]
+
+out = {'ext': get('http://example.invalid/a'), 'tls': get('https://example.invalid/b'), 'open': get('http://open.example.invalid/c')}
+try:
+    socket.create_connection(('192.0.2.1', 80), timeout=2)
+    out['ip'] = 'connected'
+except OSError as e:
+    out['ip'] = 'refused' if 'coup' in str(e) else 'other: ' + str(e)[:80]
+try:
+    socket.gethostbyname('example.invalid')
+    out['name'] = 'resolved'
+except OSError as e:
+    out['name'] = 'refused' if 'coup' in str(e) else 'other: ' + str(e)[:80]
+regen_jobs.CHILD_KEEP.update(net_guard.inherited())
+kid = {k.upper(): v for k, v in regen_jobs.child_env().items()}
+out['job'] = [kid.get('HTTPS_PROXY'), kid.get('NO_PROXY'), kid.get('GIT_ALLOW_PROTOCOL'), kid.get('SOG_NO_WEATHER_AUTO'),
+              all('GIT_CONFIG_KEY_%d' % i in kid and 'GIT_CONFIG_VALUE_%d' % i in kid for i in range(int(kid.get('GIT_CONFIG_COUNT') or 0)))]
+if not through:     # git, the way a job runs it: a proxy of its own configuration does not win, ssh is closed
+    def git(url):
+        r = subprocess.run(['git', 'ls-remote', url], capture_output=True, text=True, errors='replace', timeout=60, env=regen_jobs.git_child_env())
+        return r.stderr.strip()[-300:] if r.returncode else 'reached'
+    out['git'], out['ssh'] = git('https://example.invalid/x.git'), git('git@example.invalid:x.git')
+out.update(asked=asked, dialled=dialled, got=got, door=net_guard.DOOR)
+print(json.dumps(out))
+"""
+    tmp = Path(tempfile.mkdtemp(prefix='sog-netguard-'))
+    try:
+        (tmp / 'gitconfig').write_text('[http]\n\tproxy = http://proxy.invalid:3128\n', encoding='utf-8')
+        env = {k: v for k, v in os.environ.items() if k.lower() not in T.PROXY_NAMES and not k.upper().startswith(('GIT_', 'SOG_'))}
+        env.update(GIT_CONFIG_GLOBAL=str(tmp / 'gitconfig'), GIT_CONFIG_NOSYSTEM='1')
+
+        def run(mode, *net):
+            r = subprocess.run([sys.executable, '-c', probe, mode, str(c.root / 'tools'), *net], capture_output=True, text=True, errors='replace',
+                               timeout=150, env=env, cwd=str(tmp))
+            try:
+                return json.loads(r.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                return {'failed': r.stderr[-600:]}
+
+        r = run('door')
+        c.eq([r.get(k) for k in ('ext', 'tls', 'open', 'ip', 'name')], ['refused'] * 5, 'no --net: no name, no connection leaves the workstation', what=str(r))
+        c.eq([[h for h in r.get('asked', []) if h not in ('127.0.0.1', 'localhost', '192.0.2.1')], [h for h in r.get('dialled', []) if h != '127.0.0.1']], [[], []],
+             'nothing but the workstation reaches the resolver or the socket', what=str(r))
+        door = r.get('door')
+        c.eq(r.get('job'), [door, 'localhost,127.0.0.1,::1', 'file:http:https', '1', True], 'a job of the launcher keeps the guard in its reduced environment')
+        c.ok('127.0.0.1' in r.get('git', '') and 'proxy.invalid' not in r.get('git', ''), str(r.get('git')), 'git goes to the closed door, not to the proxy of its configuration')
+        c.ok("not allowed" in r.get('ssh', ''), str(r.get('ssh')), 'git over ssh is closed')
+        r = run('proxy')
+        c.eq([r.get('ext'), r.get('tls'), r.get('got')], ['refused', 'refused', []], 'an opener built before the guard, through a local proxy: the target is judged', what=str(r))
+        r = run('proxy', 'open.example.invalid')
+        # an opened host is outside the proxy (no_proxy): it goes to the resolver, here the witness; the other host does not
+        c.eq(['witness' in str(r.get('open')), r.get('ext'), [h for h in r.get('asked', []) if h.endswith('example.invalid')], r.get('got')],
+             [True, 'refused', ['open.example.invalid'], []], '--net opens that exact host, and it alone', what=str(r))
+        c.eq((r.get('job') or [None, None])[1], 'localhost,127.0.0.1,::1,open.example.invalid', 'the jobs have the same single host')
+        # the wiring: the guard is posed before the launcher reads anything
+        src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+        body = src[src.index('def main():'):]
+        c.ok(0 < body.find('net_guard.start(') < body.find('ensure_data()'), body.find('net_guard.start('), 'main(): cut before the data is read')
+        data = tmp / 'data'
+        data.mkdir()
+        (data / 'data_tree.js').write_text('window.DATA_TREE = {}\n', encoding='utf-8')
+        watch = tmp / 'watch'
+        watch.mkdir()
+        benv = dict(T.bench_env(str(watch), True), PYTHONUNBUFFERED='1')
+        # --net without --no-sim: refused by the arguments, before anything (called through main(): no launcher of the bench without --no-sim)
+        r = subprocess.run([sys.executable, '-c', 'import sys; sys.path.insert(0, sys.argv.pop(1)); import launch; launch.main()', str(c.root / 'tools'),
+                            '--net', 'example.org', '--no-browser', '--port', str(T.free_port()), '--data', str(data)],
+                           capture_output=True, text=True, errors='replace', timeout=60, env=benv)
+        c.ok(r.returncode == 2 and '--net' in r.stderr, (r.returncode, r.stderr[-200:]), '--net without --no-sim: refused at start')
+        port = T.free_port()
+        out = tmp / 'console.txt'
+        with open(out, 'wb') as f:
+            p = subprocess.Popen([sys.executable, os.path.join(str(c.root), 'tools', 'launch.py'), '--port', str(port), '--no-browser', '--no-sim',
+                                  '--data', str(data)], stdout=f, stderr=subprocess.STDOUT, cwd=str(c.root), env=benv)
+            try:
+                st = 0
+                for _ in range(60):
+                    try:
+                        st = T.req(port, 'GET', '/__setup/status', f'127.0.0.1:{port}', headers={'X-SOG-Setup': '1'})[0]
+                        break
+                    except OSError:
+                        time.sleep(0.5)
+            finally:
+                p.terminate()
+                try:
+                    p.wait(10)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+        said = out.read_text(encoding='utf-8', errors='replace')
+        c.ok(st == 200 and 'seau coup' in said, (st, said[:400]), 'the test launcher says at start that the network is cut')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 @case('I13', 'Relay mode of the launcher (R1a)', 'I', static=True,
       rule='frame R1a (29 Oct): behind the reverse proxy on 127.0.0.1, https only, a paired device only, the relay routes only, the author from the device token, codes issued on the workstation, revocable; never with the local network; the pairing page never framed, same origin only; a dedicated port for the relay (everything on it is the relay), a proxy request on the interface port refused')
 def i13(c):

@@ -12,7 +12,7 @@
 3. Navigateur ouvert sur l'appli Pilote (frame/, V3) ; --page apps/settings/premier_lancement.html pour l'assistant V2,
    --page apps/… pour une page V2.
 
-Usage : python tools/launch.py [--port 8000] [--page apps/…] [--no-browser] [--no-data] [--no-sim]
+Usage : python tools/launch.py [--port 8000] [--page apps/…] [--no-browser] [--no-data] [--no-sim [--net hôte…]]
 Arrêt : fermer la fenêtre, ou Ctrl+C.
 """
 import atexit, argparse, base64, datetime, fnmatch, glob, hashlib, http.server, io, json, math, os, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time
@@ -30,7 +30,7 @@ import csp_policy as cspmod  # politique de sécurité du contenu, commune au si
 import aero_fetch  # données aéronautiques d'autres pays (Paramètres › Maintenance › Données aéronautiques)
 from check_binaries import POINTER as LFS_POINTER  # début d'un pointeur Git LFS (fichier non récupéré)
 import version_stamps  # empreintes ?v=… posées au moment de servir (pages, scripts, feuilles des designs)
-import sim_position  # position du simulateur de ce poste (X-Plane 12, Little Navmap) pour le cadre V3
+import net_guard, sim_position  # position du simulateur (X-Plane 12, Little Navmap) pour le cadre V3 ; réseau coupé du lanceur d'essai
 import device_access  # appareils appairés, réseau local et relais : un code, une liste, une révocation (R-C2)
 import vfr_import  # compilation VFR des cartes VAC (tools/report-vfr) importée dans sia/vfr/ du dépôt des données
 import console_log
@@ -4721,7 +4721,7 @@ def main():
     ap.add_argument('--page', default=PAGE)
     ap.add_argument('--no-browser', action='store_true')
     ap.add_argument('--no-data', action='store_true')
-    ap.add_argument('--no-sim', action='store_true', help='jamais d’interrogation du simulateur : /__setup/sim/position répond 204 (SOG-0757)')
+    net_guard.arguments(ap)  # --no-sim (SOG-0757) et --net
     ap.add_argument('--data', help='autre dossier de données servi sous /data/ (essais sur une copie, ex. synchronisation)')
     ap.add_argument('--relay', metavar='HÔTE', default='',
                     help='relais de la compagnie (R1a) derrière un proxy inverse https sur ce poste : nom public transmis par le proxy (en-tête Host) ; '
@@ -4730,7 +4730,7 @@ def main():
     ap.add_argument('--lan', action='store_true',
                     help='ouvrir aussi aux appareils du réseau local (adresses privées, code d’appairage ; jusqu’à la fermeture)')
     a = ap.parse_args()
-    sim_position.OFF = a.no_sim
+    sim_position.OFF = net_guard.start(ap, a, regen_jobs.CHILD_KEEP, say)  # --no-sim : réseau coupé avant toute lecture (données, LFS, météo, pages)
     if a.relay and a.lan:
         ap.error('--lan et --relay ne vont pas ensemble : le relais n’écoute que sur 127.0.0.1')
     global DATA
