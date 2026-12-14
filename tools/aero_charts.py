@@ -989,10 +989,10 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
                 n = pages_of(s)
                 if s not in lread and type(n) is int and 1 <= n <= MAX_PAGE:
                     lread[s] = {'pages': n, 'boxes': {}, 'native': {}}
-        vacs = {r[0]: r[4] for r in lrows if r[2] == 'VAC' and r[0] in lread and ('auto' not in lread[r[0]] or 'circuitReading' not in lread[r[0]])}   # SOG-0855: a read without the circuit epoch is read once more
+        vacs = {r[0]: r[4] for r in lrows if r[2] in L.GRATICULE_KINDS and r[0] in lread and ('auto' not in lread[r[0]] or 'circuitReading' not in lread[r[0]])}   # SOG-0855: a read without the circuit epoch is read once more
         if auto is not None and vacs:
             if already is not None:
-                already('vacs', sum(1 for r in lrows if r[2] == 'VAC' and r[0] in lread and 'auto' in lread[r[0]] and 'circuitReading' in lread[r[0]]))
+                already('vacs', sum(1 for r in lrows if r[2] in L.GRATICULE_KINDS and r[0] in lread and 'auto' in lread[r[0]] and 'circuitReading' in lread[r[0]]))
             try:
                 got, acounts = auto(vacs, cancelled)
             except Cancelled as e:

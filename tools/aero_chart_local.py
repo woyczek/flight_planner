@@ -35,11 +35,13 @@ import aero_charts as A  # noqa: E402
 import safe_json  # noqa: E402
 
 ROOTS = ('eaip', 'vac')
-KINDS = ('ADC', 'APDC', 'GMC', 'SID', 'STAR', 'IAC', 'VAC')
+KINDS = ('ADC', 'APDC', 'GMC', 'SID', 'STAR', 'IAC', 'VAC', 'VACH')
+GRATICULE_KINDS = ('VAC', 'VACH')      # the charts of the VFR atlas, calibrated by their graticule; the circuits are read of a VAC alone (circuits)
 CYCLE = re.compile(r'\d{4}-\d{2}-\d{2}')
 # a space only inside a name, never two, never before « .pdf », never « .. » (the SIA publishes « …_CAT_ 1_2_3.pdf » at LFBO, « RWY_ 05-23_ENV » at LFBD)
 EAIP_NAME = re.compile(r'(?!.*\.\.)AD_2_([A-Z0-9]{4})_(ADC|APDC|GMC|SID|STAR|IAC|VAC)(?:_ ?[A-Za-z0-9.-]+(?: [A-Za-z0-9.-]+)*)*\.pdf')
 VAC_NAME = re.compile(r'AD-2\.([A-Z0-9]{4})\.pdf')
+VACH_NAME = re.compile(r'AD-3\.(LF\d{3}|[A-Z0-9]{4})\.pdf')      # the heliport charts of the atlas: a heliport of its own (LFnnn) or the H chart of an aerodrome
 REL = re.compile(r'(?!.*(?:\.\.|  ))(eaip|vac)/(\d{4}-\d{2}-\d{2})/([A-Za-z0-9][A-Za-z0-9._ -]{0,159}(?<! )\.pdf)')
 NAME_MAX = 160
 MAX_FILES = 20000                      # names listed in one folder of a cycle
@@ -145,8 +147,16 @@ def read_opened(data):
 
 def _named(root, name):
     """(icao, kind) of the published name of a chart of this place, or None."""
-    m = (EAIP_NAME if root == 'eaip' else VAC_NAME).fullmatch(name) if len(name) <= NAME_MAX else None
-    return (m.group(1), m.group(2) if root == 'eaip' else 'VAC') if m else None
+    if len(name) > NAME_MAX:
+        return None
+    if root == 'eaip':
+        m = EAIP_NAME.fullmatch(name)
+        return (m.group(1), m.group(2)) if m else None
+    for pattern, kind in ((VAC_NAME, 'VAC'), (VACH_NAME, 'VACH')):
+        m = pattern.fullmatch(name)
+        if m:
+            return m.group(1), kind
+    return None
 
 
 def listing(data, today, counts):
@@ -396,7 +406,7 @@ def state(data, today):
         on_disk += 1
         if kind == 'VAC':
             vac_at.add(icao)
-        atlas += rel.startswith('vac/')
+        atlas += kind == 'VAC' and rel.startswith('vac/')
         cycles.add(rel.split('/')[1])
         f = man['files'].get(rel)
         st = A._lstat_file(path_of(data, rel), A.MAX_ORIGINAL) if f else None
@@ -643,7 +653,7 @@ def entries(rows, read, frames):
         seen.add(sha)
         r = read.get(sha) or {}
         total = r.get('pages') if type(r.get('pages')) is int else 1
-        auto = {p['page']: p for p in r.get('auto') or []} if kind == 'VAC' else {}
+        auto = {p['page']: p for p in r.get('auto') or []} if kind in GRATICULE_KINDS else {}
         for page in range(1, total + 1):
             e = {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None, 'cycle': cycle}
             a = auto.get(page)

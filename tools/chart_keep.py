@@ -266,7 +266,7 @@ def add(data, reader, auto, cancelled=None, now=None):
             r = L.stored(s, got)
             if r is not None:
                 read[s] = r
-        vacs = {r[0]: r[4] for r in rows if r[2] == 'VAC' and r[0] in read and 'auto' not in read[r[0]]}
+        vacs = {r[0]: r[4] for r in rows if r[2] in L.GRATICULE_KINDS and r[0] in read and 'auto' not in read[r[0]]}
         if vacs:
             partial_auto = auto(vacs, cancelled)[0] or {}
     except A.Cancelled as e:

@@ -6329,3 +6329,9 @@ two calibrated maps. The limit is read from the SHAPE of the page (the runway ta
 **Only a map is covered** (same day, the user: « si ce n'est pas une carte en bas, on veut le voir »; the ergonomist: the test is written in the code and measured, the rectangle stops at the frame of
 the plan, a plan without a clear frame leaves its page whole). The text is readable after all through the bounded decoder of `vac_font_labels`. A map says its north or its scale; written dimensions of a
 surface are not the map. The doubt goes to the whole page: two plans that carry neither mark are left as before (LFGL, LFIV), and LFLE, whose FATO lines stand inside the plan with no rule between.
+
+
+## 14 December 2026 - The heliport charts (VACH): the VAC way, without the circuits
+
+The ergonomist: copy, list and calibrate them; the circuit reader serves nothing of a VACH, set aside by the kind of the chart, not aerodrome by aerodrome. Same folder as the VACs (the place of the atlas), same graticule reader,
+no new mechanism. The second page follows the rule of the pages without a graticule.

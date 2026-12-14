@@ -4021,3 +4021,53 @@ def k1724(c):
     out = _cp_run(c, "const good=" + json.dumps(good) + ",g=" + json.dumps(g) + ",bad=" + json.dumps(bad) + ";const read=x=>CP.accept({ok:true,present:true,built:'2026-12-14T00:00:00Z',pages:[{...good,georef:x}]},'LFPG');"
                      "return {good:read(g),bad:bad.map(x=>read(x).state)};")
     c.eq((out['good']['state'], out['good']['pages'][0]['georef'].get('blank'), out['bad']), ('ok', g['blank'], ['refused'] * len(bad)), 'the page reads the same field and refuses the same forms', what='page')
+
+
+@case('K1729', 'The heliport charts of the VFR atlas (VACH, AD-3.<code>.pdf) are copied with the VACs, listed as VACH and calibrated by their graticule; a heliport has its own code of five characters; '
+      'the circuit reader serves nothing of a VACH: it reads the VAC of the aerodrome alone', 'K', tags=('chart-pages', 'eaip-local'), static=True,
+      rule='the ergonomist, 14 Dec 2026: « VACH : recopier, lister et caler les 126. Le lecteur de tours ne sert RIEN d’une VACH : écarte-la par le type de carte, pas terrain par terrain »')
+def k1729(c):
+    from pathlib import Path
+    A, L = _mod(), _local()
+    import eaip_fr_package as E
+    c.eq(E.VACH_NAME.pattern, L.VACH_NAME.pattern, 'the package copies exactly the names the chart file lists', what='same names')
+    cyc = L.in_force(_today())
+    base = f'FRANCE/AIRAC-{cyc}/html/eAIP/'
+    atlas = 'Atlas-VAC/PDF_AIPparSSection/'
+    files = {base + 'FR-menu-fr-FR.html': b'<a href="FR-AD-2.LFZK-fr-FR.html">LFZK</a>', base + 'FR-AD-2.LFZK-fr-FR.html': b'<html></html>',
+             atlas + 'VAC/AD/AD-2.LFZK.pdf': _blank_pdf(1, 'vac'), atlas + 'VACH/AD/AD-3.LFZK.pdf': _blank_pdf(1, 'h of an aerodrome'), atlas + 'VACH/AD/AD-3.LF001.pdf': _blank_pdf(2, 'a heliport'),
+             atlas + 'VACH/AD/AD-2.LFZZ.pdf': _blank_pdf(1, 'a VAC in the heliport folder'), atlas + 'VAC/AD/AD-3.LFZZ.pdf': _blank_pdf(1, 'the reverse'), atlas + 'VACH/AD/notes.pdf': _blank_pdf(1, 'n')}
+    d = Data()
+    try:
+        dl = Path(d.root) / 'Downloads'
+        dl.mkdir()
+        _package(dl, cyc, files)
+        data = Path(d.root) / 'data'
+        data.mkdir()
+        first = E.take_charts(str(data), [str(dl)], cyc)
+        vac = data / 'local' / 'vac' / cyc
+        got = sorted(p.name for p in vac.iterdir()) if vac.is_dir() else []
+        c.eq((got, first['copied']), (['AD-2.LFZK.pdf', 'AD-3.LF001.pdf', 'AD-3.LFZK.pdf'], 3), 'the VAC and the heliport charts, each from its own folder of the atlas, and no other name', what='copied')
+        again = E.take_charts(str(data), [str(dl)], cyc)
+        c.eq((again['copied'], again['unchanged']), (0, 3), 'the same package is not read twice', what='again')
+        sha = {n: hashlib.sha256((vac / n).read_bytes()).hexdigest() for n in got}
+        axis = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8}
+        asked = []
+
+        def auto(originals, cancelled):
+            asked.append(sorted(originals))
+            return {s: [{'page': 1, 'size': [420.0, 595.0], 'cal': axis, 'circuits': {'reading': 9, 'rows': [], 'unread': []}}] for s in originals}, []
+        A.build(str(data), reader=lambda originals, cancelled: {'native': {}, 'pages': {s: (2 if s == sha['AD-3.LF001.pdf'] else 1) for s in originals}, 'geometry': {}, 'counts': []}, auto=auto)
+        c.eq(asked, [sorted(sha.values())], 'the three charts of the atlas go to the graticule reader', what='asked')
+        got = {(a, e['title'], e['page']): (e['genres'], (e['georef'] or {}).get('method')) for a in ('LFZK', 'LF001') for e in A.pages(str(data), a)['pages']}
+        cal = 'automatic_graticule_fit'
+        c.eq(got, {('LFZK', 'AD-2.LFZK', 1): (['VAC'], cal), ('LFZK', 'AD-3.LFZK', 1): (['VACH'], cal), ('LF001', 'AD-3.LF001', 1): (['VACH'], cal), ('LF001', 'AD-3.LF001', 2): (['VACH'], None)},
+             'listed by their kind; the second page of a heliport chart, which has no graticule, stays without calage', what='listed')
+        today = _today()
+        served = L.circuits(str(data), 'LFZK', today)
+        c.eq((L.circuits(str(data), 'LF001', today), served.get('ok'), served.get('sha256')), ({'ok': False, 'reason': 'not-read'}, True, sha['AD-2.LFZK.pdf']),
+             'the circuits are those of the VAC of the aerodrome; a heliport chart is never read for them', what='circuits')
+        st = L.state(str(data), today)
+        c.eq((st['onDisk'], st['vac'], st['vacAt']), (3, 1, ['LFZK']), 'all three are charts of the workstation; « VAC of the atlas » counts the VAC alone', what='state')
+    finally:
+        d.close()

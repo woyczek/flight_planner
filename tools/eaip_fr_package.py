@@ -29,6 +29,9 @@ MENU = re.compile(r'((?:[^/]+/){0,3})AIRAC-(\d{4}-\d{2}-\d{2})/html/eAIP/FR-menu
 AIRAC_DIR = re.compile(r'AIRAC-(\d{4}-\d{2}-\d{2})', re.A)
 VAC_DIR = 'Atlas-VAC/PDF_AIPparSSection/VAC/AD/'
 VAC_NAME = re.compile(r'AD-2\.([A-Z0-9]{4})\.pdf', re.A)
+VACH_DIR = 'Atlas-VAC/PDF_AIPparSSection/VACH/AD/'
+VACH_NAME = re.compile(r'AD-3\.(LF\d{3}|[A-Z0-9]{4})\.pdf', re.A)      # the heliport charts of the same atlas: copied into the same folder as the VACs
+ATLAS_NAME = re.compile(f'(?:{VAC_NAME.pattern}|{VACH_NAME.pattern})', re.A)
 PAGE_MAX = 8 * 1024 * 1024          # a menu or an AD 2 page
 PDF_MAX = 64 * 1024 * 1024          # a coding table, a DATA page or an IAC
 TOTAL_MAX = 4 * 1024 ** 3           # all that one taking copies
@@ -389,7 +392,7 @@ def _signature(pick):
     """What says that the package is the same one: its kind, name, cycle, date and (a zip) size, and the forms that chose the charts (a widened form reads the package again)."""
     size = os.path.getsize(pick['path']) if pick['kind'] == 'zip' else 0
     return {'kind': pick['kind'], 'name': pick['name'], 'cycle': pick['cycle'], 'mtime': int(pick['mtime'] * 1000), 'size': size,
-            'forms': [CHART_NAME.pattern, VAC_NAME.pattern, MAX_CHARTS, MAX_AERODROMES]}
+            'forms': [CHART_NAME.pattern, ATLAS_NAME.pattern, MAX_CHARTS, MAX_AERODROMES]}
 
 
 def _done(eaip, vac, sig):
@@ -402,7 +405,7 @@ def _done(eaip, vac, sig):
         doc, why = safe_json.loads(path.read_bytes()[:DONE_MAX + 1].decode('utf-8'))      # the common reader: a text nested too deep, NaN… are unreadable, never an exception
         if why or not isinstance(doc, dict) or set(doc) != {'package', 'eaip', 'vac'} or doc['package'] != sig:
             return None
-        lists = ((eaip, doc['eaip'], CHART_NAME), (vac, doc['vac'], VAC_NAME))
+        lists = ((eaip, doc['eaip'], CHART_NAME), (vac, doc['vac'], ATLAS_NAME))
         if not all(isinstance(names, list) and len(names) <= MAX_AERODROMES * MAX_CHARTS and all(isinstance(x, str) and form.fullmatch(x) for x in names) for _f, names, form in lists):
             return None
         if not all(safe_path(folder, x).is_file() for folder, names, _form in lists for x in names):
@@ -473,11 +476,12 @@ def take_charts(data, dirs, calendar, cancelled=None, progress=None):
                     progress(i + 1, len(codes))
             prefix = _vac_prefix(pick['base'])
             if prefix and not stopped:
-                for name in [x for x in src.names(prefix) if VAC_NAME.fullmatch(x)]:
-                    if stop():
-                        stopped = True
-                        break
-                    put(src, vac, name, prefix + name)
+                for folder, form in ((prefix, VAC_NAME), (prefix[:-len(VAC_DIR)] + VACH_DIR, VACH_NAME)):
+                    for name in [x for x in src.names(folder) if form.fullmatch(x)]:
+                        if stop():
+                            stopped = True
+                            break
+                        put(src, vac, name, folder + name)
     except (zipfile.BadZipFile, zlib.error, NotImplementedError, KeyError, EOFError, RuntimeError) as e:      # as in take: said as unreadable
         raise ValueError(f'unreadable: {type(e).__name__}') from None
     if not stopped:                       # a complete copy only: a stopped one is read again at the next pass
