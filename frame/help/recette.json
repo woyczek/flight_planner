@@ -7918,15 +7918,32 @@
    "state": "known"
   }
  ],
- "decisions": [],
+ "decisions": [
+  {
+   "id": "Q-0390",
+   "fiche": "",
+   "app": "",
+   "question": "Cartes d’approche, SID et STAR calées sur 3 points seulement : les offrir avec « calage sur 3 points, non contrôlé : à vérifier », sachant qu’environ 1 sur 9 serait posée fausse (mesuré au témoin), plausible et décalée, pas forcément visible ?",
+   "context": "Mesure d’AeroDB, 14/12, en similitude avec un témoin (mêmes mots imprimés, coordonnées permutées). À 4 points ou plus : fiable (1 fausse sur environ 2 000 essais), offert « calage automatique, à vérifier ». À 3 points, avec garde-fous (rotation 5° au plus, échelle dans la plage, écart moyen 3 pt au plus, terrain dans le cadre) : environ 1 sur 9 fausse. Un refus de ta part sur une planche tiendra d’un cycle à l’autre tant que la planche ne change pas (page « Cartes », lot C). L’ergonome propose oui, par ton mot du matin (« des informations partielles… en cours - à vérifier »), mais la décision de risque est la tienne.",
+   "options": [
+    "Oui, avec l’avertissement",
+    "Non, rien à 3 points"
+   ],
+   "since": "2026-12-14",
+   "state": "todo"
+  }
+ ],
  "readers": [
   {
    "id": "Q-0385",
    "file": "tools/report-vfr/vac_trace_geometry.py",
    "question": "Sans urgence : dans la boucle des flèches, la recherche des caps (for h in clean) ne compte ses comparaisons qu’après le test du QFU. Un PDF fabriqué peut faire environ 67 millions de tests non comptés (256 étiquettes de piste × 4 096 étiquettes × 64 flèches), de l’ordre d’une minute.",
    "closes": "Un commit fix où la liste des caps est calculée une fois avant la boucle des flèches, ou où checked() est appelé avant le test.",
-   "state": "todo",
-   "blocks": "Rien : OUI de Sécurisation sur tools/ de 6f5f1f02b (13/12). Pour une carte officielle lue sur demande, ce n’est pas un risque."
+   "state": "taken",
+   "blocks": "Rien : OUI de Sécurisation sur tools/ de 6f5f1f02b (13/12). Pour une carte officielle lue sur demande, ce n’est pas un risque.",
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-14T08:54:47Z"
   },
   {
    "id": "Q-0388",
