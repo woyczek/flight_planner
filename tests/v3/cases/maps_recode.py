@@ -9248,10 +9248,11 @@ _D385_VIEW = r"""() => { const S = window.__mp.S, v = S.map.getBounds(), c = S.m
 _D385_TITLE = 'NANTES ATLANTIQUE — CARTE D’APPROCHE ET D’ATTERRISSAGE À VUE INVENTÉE POUR LE CAS'
 
 
-@case('D385', 'The laid chart (SOG-0843 lot 4, the relay 9 Dec): the chip starts with what tells the chart apart, « LFRS · VAC », whole, the name after it is what the ellipsis eats; its two marks on one line when they fit; the view never jumps by itself: laid on the screen, nothing more; laid wholly off the screen, the floating note « Carte posée hors de l’écran. » with « Voir », which brings the view onto the chart (a move of the pilot); touching the chip’s title brings it too; « × » withdraws the note', 'D',
+@case('D385', 'The laid chart (SOG-0843 lot 4, the relay 9 Dec): the chip starts with what tells the chart apart, « LFRS · VAC », whole, the name after it is what the ellipsis eats; its two marks on one line when they fit; laid while whole in the view, the view stays; laid otherwise, the view is framed on it and nothing is said; moved away by hand while the chart is read, the floating note « Carte posée hors de l’écran. » with « Voir », which brings the view onto the chart (a move of the pilot); touching the chip’s title brings it too; « × » withdraws the note', 'D',
       tags=('maps',), designs=('standard',), night=False,
       rule="SOG-0843 lot 4, the relay's three points of 9 Dec (the ergonomist's review of D384): the head of the chip (aerodrome · kind) before the name; the marks on one line when "
-           "they fit, else stacked; never a jump of the view on « Superposer », a note with « Voir » when the chart lies wholly off the screen, the chip's title brings the view")
+           "they fit, else stacked; a note with « Voir » when the chart lies wholly off the screen, the chip's title brings the view. The ergonomist, 14 Dec: « Superposer » frames the "
+           "chart like « Voir » unless it is already whole in what is seen; the note remains for a move by hand")
 def d385(c):
     import base64
     pdf = _d384_pdf()
@@ -9273,8 +9274,12 @@ def d385(c):
     c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
     c.until("() => document.querySelectorAll('.mp-follow details[data-fold=dep] li').length === 4", timeout=8000, what='the departure charts')
     vac = '.mp-follow li[data-chart-kind=VAC] [data-lay]'
-    # 1. laid on the screen (the map on the aircraft, inside the chart's invented frame): the head whole, nothing more, the view where it was
-    c.js("() => { window.__mp.S.map.jumpTo({ center: [-1.5, 47.0], zoom: 8 }); return true }")
+    # the reading of the chart can be held, so that a move by hand falls while it runs
+    c.js("() => { const A = window.__mp.S.ctx.aerodb, read = A.chartOriginal; window.__d385hold = null; A.chartOriginal = async (...a) => { await window.__d385hold; return read(...a) }; return true }")
+    hold = "() => { window.__d385hold = new Promise(go => { window.__d385go = go }); return true }"
+    let_go = "() => { window.__d385go(); window.__d385hold = null; return true }"
+    # 1. laid while whole in the view: the head whole, nothing more, the view where it was
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-1.5, 47.0], zoom: 5.5 }); return true }")
     c.wait(300)
     before = c.js(_D385_VIEW)['center']
     c.tap(vac)
@@ -9291,11 +9296,25 @@ def d385(c):
     c.eq([m['center'], m['told'], m['note']], [before, [], None], 'laid on the screen: the view does not move, no note', what='on screen')
     c.tap('.mp-lay-chip [data-lay-off]')
     c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
-    # 2. laid while the view is far from it: the view stays, the note « Carte posée hors de l'écran. » with « Voir »
+    # 2. laid while the view is far from it: the view is framed on the chart, without a note
+    c.js(_D385_FAR)
+    c.js("() => { window.__mp.S.userMoved = false; return true }")
+    c.wait(300)
+    c.tap(vac)
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='laid from far away')
+    c.wait(400)
+    m = c.js(_D385_VIEW)
+    c.eq([m['covers'], m['moved'], m['told'], m['note']], [True, True, [], None], 'the view is framed on the chart, as a move of the pilot; no note', what='framed')
+    c.tap('.mp-lay-chip [data-lay-off]')
+    c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
+    # 2 bis. moved away by hand while the chart is read: the view stays where the pilot put it, the note says so with « Voir »
+    c.js(hold)
+    c.tap(vac)
+    c.wait(300)
     c.js(_D385_FAR)
     c.wait(300)
     far = c.js(_D385_VIEW)['center']
-    c.tap(vac)
+    c.js(let_go)
     c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='laid off the screen')
     c.until("() => !!document.querySelector('#fNotes .f-note[data-key=\"maps-chart-away\"] [data-act]')", timeout=15000, what='the note')
     m = c.js(_D385_VIEW)
@@ -9321,9 +9340,11 @@ def d385(c):
     # 5. « × » takes the chart away and withdraws the note
     c.tap('.mp-lay-chip [data-lay-off]')
     c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
-    c.js(_D385_FAR)
-    c.wait(300)
+    c.js(hold)
     c.tap(vac)
+    c.wait(300)
+    c.js(_D385_FAR)
+    c.js(let_go)
     c.until("() => !!document.querySelector('#fNotes .f-note[data-key=\"maps-chart-away\"] [data-act]')", timeout=20000, what='the note again')
     c.tap('.mp-lay-chip [data-lay-off]')
     c.until("() => !document.querySelector('.mp-lay-chip') && !document.querySelector('#fNotes .f-note[data-key=\"maps-chart-away\"]')", timeout=5000,
@@ -9473,7 +9494,7 @@ _D423_CLICK = r"""(mods) => { const a = document.querySelector('.mp-follow [data
 def d423(c):
     _d38x_open(c)
     c.js(_D384_SET, [_D380_URLS, _D380_RECS, {'state': 'ok', 'built': '2026-12-09T10:00:00Z', 'pages': [], 'procedures': {}}, ''])
-    _d38x_redraw(c, fold=False)
+    _d38x_redraw(c)
     c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-open')", timeout=10000, what='a row of the fold Départ')
     wait = {'fr': 'Préparation de la carte…', 'en': 'Preparing the chart…', 'de': 'Karte wird vorbereitet…', 'es': 'Preparando la carta…'}[c.lang]
     kept = {'fr': 'gardée sur ce poste, pas encore calée', 'en': 'kept on this workstation, not calibrated yet',
@@ -14268,7 +14289,8 @@ def d352(c):
     c.until("() => !!document.querySelector('.mp-ad-proc[data-proc=dep] a.mp-ad-chart')", timeout=10000, what='the link of the chart of the SID')
     links = c.js("() => [...document.querySelectorAll('.mp-ad-proc[data-proc=dep] a.mp-ad-chart')].map(a => [a.textContent, a.getAttribute('href'), a.target, a.rel, a.dataset.chart])")
     c.eq(links, [[tx(M, 'adProcChart', c.lang) + ' SID', url, '_blank', 'noopener noreferrer', 'SID']], 'one « Carte SID » link on the departure line (never « Carte » alone: two meanings next to « Choisir sur la carte »): the address of aerodb, in a new tab', what='chart link')
-    c.eq(c.js("() => window.__chartAsk"), ['LFRS.SID.XX1A.RW03.NONE'], 'aerodb is asked once by the line, with the record of the SID (the page composes nothing; the section « Cartes » of the card, SOG-0850, asks with { detail: true }, counted apart)', what='asked')
+    # an ask without an id is AeroDB.chartState reading the terrain's charts for the circuit line (SOG-0855), not this line
+    c.eq(c.js("() => window.__chartAsk.filter(Boolean)"), ['LFRS.SID.XX1A.RW03.NONE'], 'aerodb is asked once by the line, with the record of the SID (the page composes nothing; the section « Cartes » of the card, SOG-0850, asks with { detail: true }, counted apart)', what='asked')
     c.eq(c.count('.mp-ad-proc[data-proc=arr]'), 0, 'the arrival line is not on this card', what='arrival')
     # the arrival aerodrome: the chart of the STAR and of the approach, by the same chartUrl, named « Carte STAR » and « Carte APP »
     c.js(_COV_PIN, ['LFML', 43.4367, 5.215])

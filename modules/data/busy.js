@@ -74,9 +74,9 @@ export function busyName() {
  *  'chain' (la carte « Tout mettre à jour » : la marche de la chaîne), `panel:<jeu>` (le panneau d'un jeu : la marche de son travail), 'sheet' (la fiche d'un pays : le bouton devient son avancement). Une carte absente d'ici (la barre d'état, le bloc du mois, un paquet) garde le lien. */
 export function progressCards() {
   const cards = [];
-  if (S.chain || S.updating) cards.push(
-    'chain'
-  ); // SOG-0746 amendé : la mise à jour de la base (S.updating) porte sa ligne du paquet — le pays, le poids, la barre, « Annuler ce paquet » — sous son bouton, dans la même carte que sa raison grise : pas de lien « Voir son avancement » vers ce qui est juste dessous
+  if (S.chain || S.updating) cards.push('chain');
+  // SOG-0746 amendé : la mise à jour de la base (S.updating) porte sa ligne du paquet — le pays, le poids, la barre, « Annuler ce paquet » — dans la carte de la base : aucun des gris de cette carte (ses boutons, la liste du mois, un paquet de pays) ne renvoie ailleurs
+  if (S.updating) cards.push('panel:base', 'base');
   if (S.run?.set) cards.push(`panel:${S.run.set}`);
   if (S.cw?.sheet && progressOn(S.cw.sheet)) cards.push('sheet');
   return cards;

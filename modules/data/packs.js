@@ -63,7 +63,7 @@ export function packUpdateHtml(p, st) {
     off = frozen() || gate.disabled,
     reason = off ? gate.reason || 'busy' : '',
     carded = reason === 'busy' && !!busyCardHtml('base', 'group'); // la carte de l'opération en cours, dans le paquet, le dit déjà
-  return `<button type="button" class="d-link" data-act="update-pack" data-pack="${esc(p.id)}"${off ? ' disabled' : ''}>${esc(tt(TX.upd.updatePack, { n }))}</button>${off && !carded ? ` <span class="f-muted" data-grey="${esc(reason)}">${reason === 'busy' ? greyBusyHtml() : esc(tt(M.own(TX.greyReason, reason) || TX.greyReason.busy))}</span>` : ''}`;
+  return `<button type="button" class="d-link" data-act="update-pack" data-pack="${esc(p.id)}"${off ? ' disabled' : ''}>${esc(tt(TX.upd.updatePack, { n }))}</button>${off && !carded ? ` <span class="f-muted" data-grey="${esc(reason)}">${reason === 'busy' ? greyBusyHtml('base') : esc(tt(M.own(TX.greyReason, reason) || TX.greyReason.busy))}</span>` : ''}`;
 }
 /** Le « Ajouter les pays non définis (n) » d'un paquet ouvert dans « Paquets de pays » (SOG-0859) : le geste de l'interrupteur de la rangée du paquet (`addPack`, le SEUL écrivain de la couverture), posé à côté de « Mettre à jour » ; n : les pays du paquet que la suite connaît et qui ne sont pas encore dans la couverture (ceux « en partie » dans le paquet comptent, comme pour l'interrupteur ; ceux que la suite ne connaît pas ne comptent pas) ; à zéro, ou pendant une marche (rien ne s'écrit), le bouton n'est PAS dessiné. */
 export function packAddHtml(p, st) {

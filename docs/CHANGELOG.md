@@ -8,6 +8,9 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- **Charts of the flight: a long title is cut, the row stays one line** — since the chart is opened through the launcher,
+  « périmé » and « Superposer » could fall on a second line.
+- **Data: during « Update » of the base, no grey reason of its card sends you elsewhere** — the progress is in that card.
 - **The link « Voir son avancement » is not drawn when the progress is in the same card as the line** (SOG-0927, the ergonomist's rule; case L1304 new, red before / green after; L15 adapted): « Une opération est en cours : Tout mettre à jour. Voir son avancement » sat just above the march of the chain, so the link brought under the eyes what already was. One rule in `greyBusyHtml(here)` of `modules/data/busy.js`, no exception of a screen: `progressCards()` says where the march of the running operation is read (`chain`, `panel:<set>`, `sheet`), and a line written in one of those cards has no link; the status bar, the month block, a pack and every other panel keep it. The chain is now named before its steps (« Tout mettre à jour », not the step it is at).
 - **« Données » escapes its HTML with the frame's `esc`** (SOG-0927, n° 7; case A598, red before — `modules/data/state.js` named — / green after): the only definition of `esc` of `modules/data` (`state.js`, imported by every screen file) becomes `globalThis.FrameEsc` (`frame/lib/esc.js`, imported for its effect); same five entities, same empty text for an absent value, so no screen changes. `modules/data/` leaves the pending list of A598.
 
