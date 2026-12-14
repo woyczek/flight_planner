@@ -19406,6 +19406,9 @@ def k1735(c):
     flat = lambda s: ' '.join(s.split())
     c.ok('tt(built ? TX.baseBuilt : a.text)' in flat(panels) and 'data-act="build-base"' in panels and 'data-base-plan href="?app=pilot#fuel"' in panels and 'noBaseHere' not in texts
          and 'base-reload' not in module + panels and "ctx.query?.base === 'build'" in flat(module), '', 'the head shows its words; after the first build the gesture leads to Fuel', what='data')
+    c.ok('data-no-base="building"' in panels and 'TX.baseBuilding' in panels and 'S.settling || S.zop' in flat(panels) and 'S.settling = true' in flat(src('modules', 'data', 'follow.js'))
+         and 'S.settling = false' in src('modules', 'data', 'status.js') and "baseBuilding: ['Construction en cours…'," in texts, '',
+         'from the gesture to « Base construite. » the head says the build is running, the state read after it included', what='building')
     sheet = flat(src('modules', 'data', 'countries.js'))
     c.ok("const neverBuilt = id => id !== 'nat' && !S.d.pub?.base?.[id] && !['up-to-date', 'stale'].includes(S.status?.zones?.[id]?.state);" in sheet
          and 'neverBuilt(id) ? byZone(id, T.build, T.buildZone) : byZone(id, T.update, T.updateZone)' in sheet and 'neverBuilt(id) ? TX.now.build : TX.now[n.k]' in sheet

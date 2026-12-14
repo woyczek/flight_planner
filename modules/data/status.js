@@ -102,6 +102,7 @@ export function fetchStatus(ids) {
     }
     if (S !== me) return null;
     S.statusP = null;
+    S.settling = false; // l'état lu après la construction est là (ou la lecture a échoué) : la tête ordinaire reprend
     const complete = !ids?.length || (S.d?.cov?.ids || []).every(id => ids.includes(id));
     if (st) {
       // une lecture COMPLÈTE (toute la couverture) remplace d'un coup l'état montré, même le dernier connu gardé sur l'appareil (SOG-0511) ; la lecture de quelques pays (un paquet, un pays) garde l'état des autres, et ne baisse pas le drapeau

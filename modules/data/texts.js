@@ -1290,6 +1290,7 @@ export const TX = {
   // « base absente » : la phrase et « Construire une base » sont ceux d'AeroDB (baseAbsent) ; ici ce que Données dit après la première construction
   baseBuilt: ['Base construite.', 'Base built.', 'Basis erstellt.', 'Base construida.'],
   basePlan: ['Préparer un vol', 'Plan a flight', 'Einen Flug vorbereiten', 'Preparar un vuelo'],
+  baseBuilding: ['Construction en cours…', 'Building…', 'Aufbau läuft …', 'Construyendo…'],
   // l'état montré est le dernier connu, gardé sur l'appareil, tant que le lanceur lit l'état des zones (SOG-0511) ; les mots de pubReading et de pgStatus
   stateReading: ['Lecture de l’état des zones…', 'Reading the state of the zones…', 'Der Zustand der Zonen wird gelesen…',
     'Leyendo el estado de las zonas…'

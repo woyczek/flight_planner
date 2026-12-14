@@ -184,6 +184,8 @@ async function finishOp(set, verb, out, live, {
 }) {
   // SOG-0774 : la fin est un fait DATÉ (l'heure de fin que le lanceur rend, `ended`) ; une fin RÉUSSIE trouvée à l'ouverture (travail déjà fini) n'est pas montrée : l'état des zones la dit et le journal la garde ; une fin où RIEN n'a tourné (NO_RUN) ne revient jamais à l'ouverture ; les autres fins (partielle, en échec, arrêtée, interrompue) restent, datées, jusqu'à l'opération suivante
   // SOG-0776 b : `live` dit si la fin s'est produite sous nos yeux ; retrouvée à l'ouverture (faux), une fin partielle ne liste que les zones NON construites (panels.resultHtml)
+  if (live && set === 'base' && verb === 'build' && out.kind === 'done') S.settling =
+    true; // l'état des zones n'est pas encore relu (absentHeadHtml)
   S.result = !live && (out.kind === 'done' || NO_RUN.has(out.kind)) ? null : {
     set,
     verb,
