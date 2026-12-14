@@ -42,7 +42,8 @@ export const meta = {
     '../maps/lib/map_base.js?v=0', '../maps/render.js?v=0', '../../frame/lib/dom.js', '../../frame/lib/time.js',
     '../../frame/lib/busy.js', // SOG-0658 : les mots du cadre (SETS, VERBS) pour le nom de l'opération en cours (busy.js)
     // Maintenance › Cartes, volet « Planches » (#data?view=planches) ; la planche est dessinée par le bloc de la Carte (chart_overlay.js)
-    'planches.js', 'planches_map.js', 'planches_model.js', 'planches_texts.js', 'plate_adjust.js', '../maps/chart_overlay.js',
+    'planches.js', 'planches_map.js', 'planches_model.js', 'planches_texts.js', 'planches_traces.js', 'plate_adjust.js',
+    '../maps/chart_overlay.js',
     '../maps/state.js', '../maps/texts.js', '../../frame/lib/geo.js',
     '../../frame/lib/route_text.js'
   ],

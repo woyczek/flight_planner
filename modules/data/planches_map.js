@@ -12,6 +12,9 @@ import {
 } from '../maps/chart_overlay.js';
 import './plate_adjust.js';
 import {
+  paintTraces
+} from './planches_traces.js';
+import {
   fill,
   num,
   runwayLines
@@ -83,7 +86,7 @@ export function createPane(host, {
   t,
   lang
 }) {
-  host.innerHTML = `<div class="pl-gl" data-gl></div><div class="pl-page" data-page hidden></div><div class="pl-banner" data-banner hidden></div>
+  host.innerHTML = `<div class="pl-gl" data-gl></div><canvas class="pl-traces" data-traces aria-hidden="true"></canvas><div class="pl-page" data-page hidden></div><div class="pl-banner" data-banner hidden></div>
 <div class="pl-pages" data-pages data-pa-ignore hidden></div><p class="pl-msg" data-msg role="status" hidden></p>
 <label class="pl-opacity" data-opacity data-pa-ignore hidden><span>${esc(t(TXP.plate))}</span><input type="range" min="10" max="100" step="5" value="${OPACITY * 100}" aria-label="${esc(t(TXP.opacity))}"><output></output></label>`;
   const gl = host.querySelector('[data-gl]'),
@@ -97,6 +100,8 @@ export function createPane(host, {
     pic = null, // le dessin posé : { canvas, coordinates }
     markers = [],
     adjust = null,
+    seen = null, // la planche posée : { georef, aircraft }
+    traces = null, // les tracés lus pour elle (planches_traces.js)
     seq = 0,
     ctrl = null,
     gone = false;
@@ -113,6 +118,29 @@ export function createPane(host, {
   range.addEventListener('input', paintOpacity);
   paintOpacity();
 
+  /** Les tracés par-dessus la carte, redessinés à chaque mouvement de la carte ou de la planche : le peintre est celui de Features. */
+  function repaint() {
+    const cv = host.querySelector('[data-traces]'),
+      w = cv.clientWidth,
+      h = cv.clientHeight,
+      dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!map || !seen || !traces) return;
+    paintTraces(ctx, (lat, lon) => map.project([lon, lat]), traces, {
+      box: seen.georef.box,
+      corners: adjust ? adjust.current() : seen.georef.corners
+    }, seen.aircraft, {
+      bg: '#ffffff',
+      dark: false
+    });
+  }
+
   /** La carte, créée une fois ; null si le fond ne vient pas. */
   function ensureMap(bounds) {
     if (map) return Promise.resolve(map);
@@ -124,7 +152,10 @@ export function createPane(host, {
         compact: true
       },
       alive: () => !gone,
-      onLoad: m => m.on('move', () => adjust?.redraw())
+      onLoad: m => m.on('move', () => {
+        adjust?.redraw();
+        repaint();
+      })
     })).then(m => {
       map = m;
       mapP = null;
@@ -269,6 +300,9 @@ export function createPane(host, {
     endAdjust();
     clearLayers();
     drop();
+    seen = null;
+    traces = null;
+    repaint();
     slider.hidden = true;
     pageBox.hidden = true;
     pageBox.replaceChildren();
@@ -337,6 +371,10 @@ export function createPane(host, {
       animate: false
     });
     lay();
+    seen = {
+      georef,
+      aircraft: card.kind === 'VACH' ? 'rotary' : 'fixed'
+    };
     slider.hidden = false;
     const drawn = await baseLayers(card, me);
     return {
@@ -379,6 +417,7 @@ export function createPane(host, {
       onChange: () => {
         map.getSource(PLATE)?.setCoordinates(adjust.apply(startPic));
         onChange(adjust.current());
+        repaint();
       },
       onGesture: active => {
         const on = active ? 'disable' : 'enable';
@@ -393,6 +432,7 @@ export function createPane(host, {
       cancel() {
         map.getSource(PLATE)?.setCoordinates(startPic);
         endAdjust();
+        repaint();
       }
     };
   }
@@ -401,11 +441,17 @@ export function createPane(host, {
     show,
     startAdjust,
     endAdjust,
+    /** Les tracés de la planche posée (null : aucun). */
+    traces(data) {
+      traces = data;
+      repaint();
+    },
     /** La bascule « Ancienne page / Nouvelle page » (l'écran la remplit), ou rien. */
     pages: () => host.querySelector('[data-pages]'),
     resize: () => {
       map?.resize();
       adjust?.redraw();
+      repaint();
     },
     destroy() {
       gone = true;

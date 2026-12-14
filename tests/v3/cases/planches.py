@@ -14,6 +14,8 @@ Rules covered
   * L1402 « Ajuster la planche »: the chart moves and the map stays (mouse drag, wheel, round handle, fine steps of 0.1°), « Enregistrer ce
     calage » sends the four corners, « Annuler » puts the chart back.
   * L1403 never a mute state: no reader on this computer, no chart read, an unreadable chart, a verdict refused.
+  * L1404 the tracks: nothing is drawn without the common painter and it is said; with it, the reviewed ones and the reader's candidates follow
+    the chart; « Refuser ce tracé » and its « Annuler ».
 """
 import base64
 import json
@@ -104,7 +106,13 @@ def _stub(cfg):
       const next = { ...c, status: { good: 'verified', bad: 'refused', 'not-a-map': 'not-a-map', manual: 'verified' }[v.verdict], verdictAt: '2026-12-14T16:00:00Z' };
       if (v.verdict === 'manual') { next.method = 'manual'; next.georef = v.georef }
       cfg.cards[i] = next; return { ok: true, token, card: structuredClone(next) } };
-    A.chartVerdictUndo = async token => { cfg.undos.push(token); const c = cfg.hist[token], i = cfg.cards.findIndex(x => key(x) === key(c)); cfg.cards[i] = c; return { ok: true, card: structuredClone(c) } };
+    cfg.refused = [];
+    A.vacTraces = async icao => cfg.reviewed && icao === 'LFXA' ? { state: 'ok', traces: structuredClone(cfg.reviewed) } : { state: 'none' };
+    A.chartTraces = async () => ({ state: 'ok', traces: (cfg.candidates || []).filter(t => !cfg.refused.includes(t.id)) });
+    A.chartTraceRefuse = async id => { cfg.refused.push(id); return { ok: true, token: 'r:' + id } };
+    A.chartVerdictUndo = async token => { cfg.undos.push(token);
+      if (token.startsWith('r:')) { cfg.refused = cfg.refused.filter(x => x !== token.slice(2)); return { ok: true } }
+      const c = cfg.hist[token], i = cfg.cards.findIndex(x => key(x) === key(c)); cfg.cards[i] = c; return { ok: true, card: structuredClone(c) } };
     return A };
   Object.defineProperty(window, 'AeroDB', { configurable: true, get() { return ab },
     set(v) { ab = v; if (v && v.create && !v.__planches) { const o = v.create; v.__planches = 1; v.create = function (...a) { return patch(o.apply(this, a)) } } } }) })()""" % json.dumps(cfg)
@@ -351,3 +359,72 @@ def l1403(c):
     c.tap('[data-planches] [data-gesture=good]')
     c.until("/Aucune carte lue/.test(document.querySelector('[data-planches]').textContent)", what='a chart that changed: the list is read again, and there is none')
     _shot(c, 'L1403_vide')
+
+
+# a painter of the case in the place of the common one (modules/maps/lib/trace_paint.js, Features): it keeps what it is given and draws it
+_PAINTER = """async () => { const url = performance.getEntriesByType('resource').map(e => e.name).find(n => n.includes('/planches_traces.js'));
+  const m = await import(url); window.__pl.painted = [];
+  m.usePainter((ctx, toC, t, o) => { window.__pl.painted.push({ id: t.id, state: o.state, first: t.segments[0][0], az: t.arrows[0] ? t.arrows[0].az : null });
+    const path = () => { ctx.beginPath(); for (const s of t.segments) s.forEach((p, i) => { const q = toC(p.lat, p.lon); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y) }); ctx.stroke() };
+    ctx.strokeStyle = '#111'; ctx.lineWidth = o.state === 'reviewed' ? 3 : 7; path();
+    if (o.state === 'unreviewed') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; path() } }) }"""
+
+
+@case('L1404', 'Cartes: the tracks on the chart — without the common painter nothing is drawn and it is said; the reviewed ones and the candidates of the reader, which follow the chart; « Refuser ce tracé » and « Annuler »',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='brief of 14 Dec 2026: candidates in page coordinates, hollow line, « Refuser ce tracé » + « Annuler », the two sentences')
+def l1404(c):
+    traced = cards()
+    for one, state in (('vac', 'ok'), ('rnav', 'none'), ('ils', 'not-computed')):
+        next(x for x in traced if x['sha256'] == SHA[one])['traces'] = state
+    x, y = (BOX[0] + BOX[2]) / 2, (BOX[1] + BOX[3]) / 2    # the centre of the frame is the airfield
+    candidates = [{'id': 'cand-1', 'state': 'unreviewed', 'kind': 'circuit', 'segments': [[[x, y], [x + 120, y + 30], [x + 130, y - 90], [x - 60, y - 110]]],
+                   'arrows': [{'at': [x, y], 'azimuth': 90}]}]
+    reviewed = [{'id': 'read-1', 'kind': 'report_route', 'aircraft': 'fixed', 'chart': 'VAC', 'page': 1,
+                 'segments': [[[-3.00, 48.00], [-2.95, 48.03]]], 'arrows': []}]
+    _open(c, cards=traced, candidates=candidates, reviewed=reviewed)
+    key = lambda one, ad: f'[data-planches] [data-key="{SHA[one]}:1:{ad}"]'
+
+    def pick(one, ad):
+        if c.width <= 760 and c.shown('[data-planches] [data-back]'):
+            c.tap('[data-planches] [data-back]')
+        c.tap(key(one, ad))
+        _plate_shown(c)
+
+    said = lambda: c.text('[data-planches] [data-traces-note]') if c.count('[data-planches] [data-traces-note]') else ''
+    pick('vac', 'LFXA')
+    c.until("!!document.querySelector('[data-planches] [data-traces-note]')", what='the sentence about the tracks')
+    c.ok('pas encore être dessinés' in said(), said(), 'without the common painter, it is said')
+    c.eq(c.count('[data-planches] [data-refuse]'), 0, 'a track that is not seen is not refused')
+    c.js(_PAINTER)
+    pick('rnav', 'LFXA')
+    c.until("/aucun tracé/.test(document.querySelector('[data-planches] [data-traces-note]')?.textContent || '')", what='« Le lecteur n’a trouvé aucun tracé »')
+    pick('ils', 'LFXB')
+    c.until("/pas encore calculés/.test(document.querySelector('[data-planches] [data-traces-note]')?.textContent || '')", what='« pas encore calculés »')
+    c.js('window.__pl.painted = []')
+    pick('vac', 'LFXA')
+    c.until("!!document.querySelector('[data-planches] [data-refuse]')", what='the candidate, with « Refuser ce tracé »')
+    c.settle()
+    painted = c.js('window.__pl.painted')
+    c.eq(sorted({(p['id'], p['state']) for p in painted}), [('cand-1', 'unreviewed'), ('read-1', 'reviewed')], 'both are given to the painter, each with its state')
+    last = lambda: c.js("window.__pl.painted.filter(p => p.id === 'cand-1').at(-1)")
+    got = last()
+    c.ok(abs(got['first']['lat'] - 48.0) < 1e-3 and abs(got['first']['lon'] + 3.0) < 1e-3 and abs(got['az'] - 90) < 1, str(got), 'a page point and an angle in the page, laid by the calibration')
+    c.eq(c.count('[data-planches] .pl-legend [data-k=reviewed]') + c.count('[data-planches] .pl-legend [data-k=unreviewed]'), 2, 'the legend names both')
+    _shot(c, 'L1404_traces')
+    c.tap('[data-planches] [data-refuse]')
+    c.until("window.__pl.refused.length === 1 && !document.querySelector('[data-planches] [data-refuse]')", what='refused: the candidate is gone')
+    c.until("/tracé refusé/.test(document.body.textContent)", what='the note with « Annuler »')
+    c.page.get_by_role('button', name='Annuler').first.click()
+    c.until("!!document.querySelector('[data-planches] [data-refuse]')", what='and back')
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment')
+    c.settle()
+    before = last()['first']
+    for _ in range(3):
+        c.tap('[data-planches] [data-step=right]')
+    c.wait(200)
+    c.ok(last()['first']['lon'] > before['lon'], str((before, last()['first'])), 'the candidate moves with the chart')
+    c.tap('[data-planches] [data-cancel]')
+    c.wait(200)
+    c.ok(abs(last()['first']['lon'] - before['lon']) < 1e-9, str((before, last()['first'])), 'and comes back with it')

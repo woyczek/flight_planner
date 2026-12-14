@@ -234,6 +234,34 @@ export const TXP = {
   none: ['Aucune carte sous ce choix.', 'No chart under this choice.', 'Keine Karte unter dieser Auswahl.',
     'Ninguna carta con esta selección.'
   ],
+  // les tracés : ceux relus, les candidats du lecteur, et ce qui est dit quand il n'y en a pas à montrer
+  traceNotes: {
+    notComputed: ['Tracés du lecteur : pas encore calculés pour cette carte.', 'Reader tracks: not computed yet for this chart.',
+      'Verläufe des Lesers: für diese Karte noch nicht berechnet.', 'Trazados del lector: aún no calculados para esta carta.'
+    ],
+    none: ['Le lecteur n’a trouvé aucun tracé sur cette carte.', 'The reader found no track on this chart.',
+      'Der Leser hat auf dieser Karte keinen Verlauf gefunden.', 'El lector no ha encontrado ningún trazado en esta carta.'
+    ],
+    noPainter: ['Les tracés de cette carte ne peuvent pas encore être dessinés.', 'The tracks of this chart cannot be drawn yet.',
+      'Die Verläufe dieser Karte können noch nicht gezeichnet werden.', 'Los trazados de esta carta aún no se pueden dibujar.'
+    ],
+    unread: ['Les tracés de cette carte n’ont pas pu être lus.', 'The tracks of this chart could not be read.',
+      'Die Verläufe dieser Karte konnten nicht gelesen werden.', 'No se han podido leer los trazados de esta carta.'
+    ]
+  },
+  traceKinds: {
+    circuit: ['Tour de piste', 'Traffic circuit', 'Platzrunde', 'Circuito de tránsito'],
+    report_route: ['Itinéraire', 'Route', 'Strecke', 'Itinerario'],
+    helicopter_route: ['Itinéraire hélicoptère', 'Helicopter route', 'Hubschrauberstrecke', 'Ruta de helicóptero'],
+    other: ['Tracé', 'Track', 'Verlauf', 'Trazado']
+  },
+  legendReviewed: ['Tracé relu', 'Reviewed track', 'Geprüfter Verlauf', 'Trazado revisado'],
+  legendUnreviewed: ['Tracé non relu (lecteur)', 'Unreviewed track (reader)', 'Ungeprüfter Verlauf (Leser)',
+    'Trazado sin revisar (lector)'
+  ],
+  refuseTrace: ['Refuser ce tracé', 'Reject this track', 'Diesen Verlauf ablehnen', 'Rechazar este trazado'],
+  noteTrace: ['{t} : tracé refusé', '{t}: track rejected', '{t}: Verlauf abgelehnt', '{t}: trazado rechazado'],
+  traceUndone: ['{t} : tracé rétabli', '{t}: track restored', '{t}: Verlauf wiederhergestellt', '{t}: trazado restablecido'],
   plateReading: ['Lecture de la planche…', 'Reading the chart…', 'Blatt wird gelesen…', 'Leyendo la carta…'],
   plateBad: ['Planche illisible : elle n’est pas affichée.', 'Unreadable chart: it is not shown.',
     'Blatt nicht lesbar: Es wird nicht angezeigt.',

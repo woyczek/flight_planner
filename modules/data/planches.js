@@ -12,6 +12,9 @@ import {
   createPane
 } from './planches_map.js';
 import {
+  readTraces
+} from './planches_traces.js';
+import {
   esc
 } from './state.js';
 
@@ -65,6 +68,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-map{position:relative;height:calc(100vh - 142px);min-height:420px;overflow:hidden;border:1px solid var(--sog-line,#d8dde3);border-radius:6px;background:#c9cdd2;touch-action:none}
 [data-planches] .pl-map.adjusting{border:2px solid var(--sog-accent);height:calc(100vh - 192px)}
 [data-planches] .pl-gl{position:absolute;inset:0}
+[data-planches] .pl-traces{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 [data-planches] .pl-page{position:absolute;inset:8px;display:flex;align-items:center;justify-content:center}
 [data-planches] .pl-page canvas{max-width:100%;max-height:100%;width:auto;height:auto;border:1px solid #333}
 [data-planches] .pl-page[hidden],[data-planches] .pl-gl[hidden]{display:none}
@@ -94,6 +98,11 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend i{width:22px;height:4px;flex:none;background:#777}
 [data-planches] .pl-legend i[data-k=runway]{background:#7b1fa2}
 [data-planches] .pl-legend i[data-k=vfr]{width:10px;height:10px;margin:0 6px;border-radius:50%;background:#e8590c}
+[data-planches] .pl-legend i[data-k=reviewed]{background:#111}
+[data-planches] .pl-legend i[data-k=unreviewed]{height:6px;box-sizing:border-box;background:none;border:2px solid #111}
+[data-planches] .pl-cand{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+[data-planches] .pl-cand li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
+[data-planches] .pl-cand button{min-height:var(--sog-touch)}
 [data-planches] .pl-state{margin:var(--sog-gap) 0}
 @media (pointer:coarse){[data-planches] .pl-help{display:none}}
 @container (max-width:720px){
@@ -186,15 +195,80 @@ function drawSide() {
       const off = g !== 'pass' && (V.writing || !shown?.ok);
       return `<button type="button" class="f-btn" data-gesture="${g}" ${off ? `disabled title="${esc(why)}"` : ''}>${esc(t(label[g]))}</button>`;
     }).join(''),
-    legend = shown?.ok && shown.onMap ? [shown.runway && ['runway', TXP.legendRunway], shown.vfr && ['vfr', TXP.legendVfr],
-      ['plate',
-        TXP.legendPlate
+    tr = shown?.ok && shown.onMap ? V.traces : null,
+    legend = shown?.ok && shown.onMap ? [shown.runway && ['runway', TXP.legendRunway], shown.vfr && ['vfr', TXP.legendVfr], tr?.reviewed
+      .length && ['reviewed', TXP.legendReviewed], tr?.candidates.length && ['unreviewed', TXP.legendUnreviewed],
+      ['plate', TXP
+        .legendPlate
       ]
     ].filter(Boolean).map(([k, row]) => `<li><i data-k="${k}" aria-hidden="true"></i>${esc(t(row))}</li>`).join('') : '';
   put(side,
     `<div class="pl-fact" data-tone="${fact.tone}"><strong>${esc(fact.text)}</strong>${fact.sub.map(s => `<span>${esc(s)}</span>`).join('')}</div>
-<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}</div>${legend ? `<ul class="pl-legend">${legend}</ul>` : ''}`
+<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}</div>${legend ? `<ul class="pl-legend">${legend}</ul>` : ''}${tracesBlock(tr)}`
   );
+}
+
+/** Sous la légende : la phrase des tracés quand il n'y en a pas à montrer, ou chaque candidat avec « Refuser ce tracé ». */
+function tracesBlock(tr) {
+  if (!tr) return '';
+  const word = tr.note ? `<p class="pl-why" data-traces-note>${esc(t(TXP.traceNotes[tr.note]))}</p>` : '',
+    many = tr.candidates.length > 1,
+    canRefuse = typeof V.ctx.aerodb?.chartTraceRefuse === 'function';
+  return word + (tr.candidates.length ? `<ul class="pl-cand" data-candidates>${tr.candidates.map((c, i) => `<li><span>${esc(t(TXP.traceKinds[c.kind] || TXP.traceKinds.other))}${many ? ` ${i + 1}` : ''}</span>${canRefuse ? `<button type="button" class="f-btn" data-refuse="${esc(c.id)}" ${V.writing ? 'disabled' : ''}>${esc(t(TXP.refuseTrace))}</button>` : ''}</li>`).join('')}</ul>` : '');
+}
+
+/** Lire les tracés de la carte affichée (sa page en cours, pas l'ancienne) et les faire peindre. */
+async function loadTraces() {
+  const me = V,
+    c = cardOf(me.key);
+  if (!c || !me.plate?.onMap || me.which === 'old') return;
+  const data = await readTraces(me.ctx.aerodb, c);
+  if (V !== me || cardOf(me.key) !== c || !me.plate?.onMap || me.which === 'old') return;
+  me.traces = data;
+  me.pane.traces(data);
+  drawSide();
+}
+
+/** « Refuser ce tracé » d'un candidat, puis la note avec « Annuler » (annulé comme un verdict). */
+async function refuseTrace(id) {
+  const me = V,
+    c = cardOf(me.key);
+  if (!c || me.writing) return;
+  me.writing = true;
+  drawSide();
+  const r = await Promise.resolve().then(() => me.ctx.aerodb.chartTraceRefuse(id)).catch(() => null);
+  if (V !== me) return;
+  me.writing = false;
+  if (r?.ok !== true) {
+    drawSide();
+    return refused(r?.reason);
+  }
+  await loadTraces();
+  if (V !== me) return;
+  drawSide();
+  note(M.fill(t(TXP.noteTrace), {
+    t: nameOf(c)
+  }), 'ok', {
+    key: NOTE,
+    at: 'gesture',
+    action: {
+      label: t(TXP.undo),
+      run: () => V === me && undoTrace(r.token, c)
+    }
+  });
+}
+
+async function undoTrace(token, c) {
+  const me = V,
+    r = await Promise.resolve().then(() => me.ctx.aerodb.chartVerdictUndo(token)).catch(() => null);
+  if (V !== me) return;
+  if (r?.ok !== true) return refused(r?.reason);
+  await loadTraces();
+  if (V === me) note(M.fill(t(TXP.traceUndone), {
+    t: nameOf(c)
+  }), 'info', {
+    key: NOTE
+  });
 }
 
 /** Le titre et la pastille de la carte choisie, les pas fins, la bascule des pages. */
@@ -233,6 +307,7 @@ async function showPlate(keepView = false) {
     c = cardOf(me.key);
   if (!c) return;
   me.plate = null;
+  me.traces = null;
   drawSide();
   const old = me.which === 'old' && c.previous,
     r = await me.pane.show(c, old ? {
@@ -246,6 +321,7 @@ async function showPlate(keepView = false) {
   if (V !== me || r.stale || cardOf(me.key) !== c) return;
   me.plate = r;
   drawSide();
+  await loadTraces();
 }
 
 /** Choisir une carte. `open` : en fenêtre étroite, passer au volet de carte. */
@@ -414,6 +490,7 @@ async function byHand() {
     if (V !== me || r.stale) return;
     me.plate = r;
     if (!r.ok) return drawSide();
+    await loadTraces();
   } else await showPlate(true);
   if (V !== me || cardOf(me.key) !== c) return;
   const session = me.pane.startAdjust(start.georef, corners => {
@@ -497,6 +574,7 @@ function onClick(e) {
     return $('.pl-root').removeAttribute('data-detail');
   }
   if ('retry' in d) return load();
+  if (d.refuse) return refuseTrace(d.refuse);
   if (d.gesture === 'good' || d.gesture === 'bad') return verdict(d.gesture);
   if (d.gesture === 'notAMap') return verdict('not-a-map');
   if (d.gesture === 'byHand') return byHand();
@@ -598,6 +676,7 @@ export async function mountPlanches(el, ctx) {
     detail: false,
     which: 'new',
     plate: null, // ce que le volet de carte a affiché : { ok, onMap, runway, vfr }
+    traces: null, // les tracés lus pour la planche affichée : { note, candidates, reviewed }
     adjust: null,
     writing: false,
     pane: null,
