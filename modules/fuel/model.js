@@ -261,7 +261,9 @@ import {
     const [tas, tasKind] = tasMap?.nominal > 0 ? [tasMap.nominal, 'map'] : +cr.tasKt > 0 ? [+cr.tasKt, 'profile'] : +apd?.cruise?.tasKt >
       0 ? [+apd.cruise.tasKt, 'apd'] : sbTas > 0 ? [
         sbTas, 'simbrief'
-      ] : est?.tasKt > 0 ? [est.tasKt, 'estimate'] : [300, 'default'];
+      ] : est?.tasKt > 0 ? [est.tasKt, 'estimate'] : [null,
+        null
+      ]; // l'ergonome, 14/12 : aucune vitesse inventée (l'ancien défaut de 300 kt), « absente »
     let auto = null;
     if (pollSchumann && alt > 0) {
       // Mach tiré de la TAS connue (fiche, EUROCONTROL, SimBrief), sinon Mach de conception du modèle
@@ -433,7 +435,9 @@ import {
       // SOG-0281 : les tronçons du chemin [{ nm0, nm1, course, wind }] sur l'échelle de distanceNm ; sans eux, un seul cap (trackDeg)
       legs = null
     } = input || {};
-    if (!sheet) return null;
+    // sans vitesse vraie de croisière lue (fiche, table, catalogue, SimBrief, estimation), pas de devis : aucun temps n'est inventé
+    // (l'ergonome, 14/12 ; sheet_gaps.js dit le champ manquant)
+    if (!sheet || !(+src.tas > 0)) return null;
     const D = +distanceNm || 0,
       alt = +levelFt || 0,
       hasFuel = src.ff > 0,

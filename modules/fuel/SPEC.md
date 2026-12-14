@@ -63,7 +63,8 @@ All checked by the quote and levels benches (F80) unless said.
   the quote and labelled with it, « lb/h »; kept in kg/h in `pilot/<trigram>/fuel.json` `entries`, converted by
   `frame/lib/fuel_units.js`; SOG-0059, F99); else the sheet (its RPM table at the cruise RPM and the
   plan's level, else its cruise flow); else, in this order, Poll-Schumann, SimBrief (approximate unless its accuracy is « high »),
-  the estimate (approximate). TAS: sheet, EUROCONTROL, SimBrief (speed, else Mach at the level), estimate, 300 kt. The source and
+  the estimate (approximate). TAS: sheet, EUROCONTROL, SimBrief (speed, else Mach at the level), estimate; else ABSENT (`tas` and `tasKind` null: the ergonomist,
+  14 Dec 2026, no speed invented — the 300 kt by default was sent outside in item 15; F445). The source and
   whether it is approximate are part of the answer. When the flow comes from the RPM table, `used` says what it read (SOG-0028):
   the two rpm rows around the cruise rpm (one beyond the table or on a row) and, when the table has two altitudes or more, the two
   curves around the level (one beyond them), by the rule of `FlightPerfModel.mapAt`, which is unchanged; the line « Croisière » ends
@@ -309,8 +310,12 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   cause is written under the level row (`data-lvlwhy`), on screen, as well as in its title (SOG-0908, F422: a phone has no tooltip;
   the rule of the greyed button, SOG-0568). No new model: a filter over the series (F107).
   The incomplete sheet (the ergonomist, 14 Dec 2026, a defect seen by the user; F444): ONE function, `sheet_gaps.js` « ce qui manque à la
-  fiche pour ce calcul », read by « Auto » (the fields the performance model refuses without, `FuelModel.perfGaps`: the cruise fuel flow — the TAS always has a value, 300 kt by default in
-  cruiseSource —) and by the quote (the cruise fuel flow). A sheet of one's own that lacks them: « Niveau automatique indisponible : la fiche
+  fiche pour ce calcul », read by « Auto » (the fields the performance model refuses without, `FuelModel.perfGaps`) and by the quote (the cruise TAS and fuel flow).
+  No TAS read (F445): cruiseSource gives none and no reader falls back on a default — no quote (`quote()` returns null), « Auto » and the
+  level decision say the phrase; the flight keeps `quote.nav` without times (`nav_plan.js` `navLegs` / `timeless`: each leg its distance
+  and track, times and speeds null) and the cause (`sheet_gaps.js` `carry`: fields, labels, sheet), for the Map to say it with `sayRaw`;
+  the alternate's weather, judged at the arrival time, says « Météo : non vérifiée — la fiche « … » n'a pas de … »; the ICAO message
+  is not copied (« vitesse de croisière » missing, fpl.js). A sheet of one's own that lacks them: « Niveau automatique indisponible : la fiche
   « <nom> » n'a pas de <champ>. » (the name of the sheet: a sheet belongs to a type) / « Pas de devis : … », the fields by their labels of the sheet screen word for word (PROFILE_FIELDS
   translated by FIELD_TX), three at most then « et n autres », then « Compléter la fiche » (the editor of THAT sheet, `field=` the first
   one). No sheet (a type estimate): the phrase of today, then « Créer la fiche ».

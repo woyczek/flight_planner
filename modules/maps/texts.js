@@ -254,6 +254,9 @@ export const TX = {
   progPlanned: ['prévu {t}', 'planned {t}', 'geplant {t}', 'previsto {t}'],
   progAhead: ['En avance de {m} min ({d} NM)', '{m} min ahead ({d} NM)', '{m} min voraus ({d} NM)', 'Adelantado {m} min ({d} NM)'],
   progLate: ['En retard de {m} min ({d} NM)', '{m} min late ({d} NM)', '{m} min Verspätung ({d} NM)', 'Retrasado {m} min ({d} NM)'],
+  // sans vitesse sol (ni réelle, ni du plan) : l'écart en NM seulement, aucun temps inventé
+  progAheadNm: ['En avance de {d} NM', '{d} NM ahead', '{d} NM voraus', 'Adelantado {d} NM'],
+  progLateNm: ['En retard de {d} NM', '{d} NM late', '{d} NM zurück', 'Retrasado {d} NM'],
   progOnTime: ['À l\'heure', 'On time', 'Pünktlich', 'A la hora'],
   progSide: ['{d} NM à {s} de la route', '{d} NM {s} of the route', '{d} NM {s} der Route', '{d} NM a la {s} de la ruta'],
   progLeft: ['gauche', 'left', 'links', 'izquierda'],
@@ -1120,6 +1123,9 @@ export const TX = {
   vfrBaseCount: ['{n} points de report', '{n} reporting points', '{n} Meldepunkte', '{n} puntos de notificación'],
   vfrSeqCount: ['{r} séquences VAC', '{r} VAC sequences', '{r} VAC-Sequenzen', '{r} secuencias VAC'],
   followLine: ['{id} {t}', '{id} {t}', '{id} {t}', '{id} {t}'],
+  // sans vitesse (ni sol réelle, ni du plan) : la distance seule, aucun temps (l'ergonome, 14/12 : « NEPIX 62 NM → 125° »)
+  followLineNm: ['{id} {d} NM', '{id} {d} NM', '{id} {d} NM', '{id} {d} NM'],
+  followPointNm: ['{id} · {d} NM', '{id} · {d} NM', '{id} · {d} NM', '{id} · {d} NM'],
   followNext: ['Prochain point', 'Next point', 'Nächster Punkt', 'Próximo punto'],
   followPoint: ['{id} · {t} ({d} NM)', '{id} · {t} ({d} NM)', '{id} · {t} ({d} NM)', '{id} · {t} ({d} NM)'],
   followThen: ['ensuite cap {h}° vers {id}', 'then heading {h}° to {id}', 'danach Kurs {h}° nach {id}', 'luego rumbo {h}° a {id}'],

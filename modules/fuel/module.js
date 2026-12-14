@@ -5605,7 +5605,9 @@ function altnWhyText(c, sheet) {
     .wxFail === true ? tt(TX.altnWhy.wxFailedPlain) : tt(TX.altnWhy.wxFailed, {
       why: S.wxFail
     });
-  const v = c.v || {}; // un critère sans valeur (météo wxNotRead, wxNoTaf…, F262) : sa phrase, sans nombre
+  const v = c.v || {}, // un critère sans valeur (météo wxNotRead, wxNoTaf…, F262) : sa phrase, sans nombre
+    gap = c.code === 'wxNoTime' && SG.say(S.C, 'wx', tt, S, maintenanceLink, null); // sans vitesse vraie : la phrase commune
+  if (gap?.main) return gap.main;
   return NL.withOrigin(c, sheet, tt, TX.altnWhy[c.code], {
     ...v,
     l: v.l != null ? fmt(v.l) : '',
@@ -5716,7 +5718,7 @@ const ALTN_WX_TX = {
 
 function altnWhyBits(w, p) {
   if (Object.hasOwn(ALTN_WX_TX, w)) return [
-    [tt(TX.altnWhy[ALTN_WX_TX[w]], p.wxv || {}), false]
+    [w === 'wx-notime' && SG.say(S.C, 'wx', tt, S, maintenanceLink, null)?.main || tt(TX.altnWhy[ALTN_WX_TX[w]], p.wxv || {}), false]
   ];
   const head = [tt(TX.altnPropWhy[w]), true];
   if (w !== 'wx-unread') return [head];
@@ -5959,7 +5961,7 @@ function altnPropHtml() {
     open = S.altnFolds.get('altn-prop') !== false;
   // SOG-0566 : le vol a changé depuis la proposition — dit, avec « Recalculer » (le geste qui propose) ; jamais un calcul tout seul
   const old = P.sig && P.sig !== altnPropSig() ? `<p class="f-row fu-rage f-warn" data-altnstale><span>${esc(tt(TX.altnPropOld, { t: hhmmLocal(P.at) }))}</span><button type="button" class="fu-linkbtn" data-do="altnpropose">${esc(tt(TX.rRecompute))}</button></p>` : '';
-  return `${noLenHtml(P)}${old}${fold({ cls: 'fu-altnfold fu-altnprop', attrs: { 'data-altnprop': true }, key: 'altn-prop', open, title: tt(TX.altnPropHead, { arr: P.arr }), sumCls: 'f-muted', body: `${allNoTime ? `<p class="f-muted" data-altnwxall>${esc(tt(TX.altnPropNoTime))}</p>` : ''}<ul>${touched ? row(touched, true) : ''}${near.map(x => row(x, false)).join('')}</ul>${more ? `<p class="f-muted" data-altnmore>${esc(tt(TX.altnPropMore, { n: more }))}</p>` : ''}` })}`;
+  return `${noLenHtml(P)}${old}${fold({ cls: 'fu-altnfold fu-altnprop', attrs: { 'data-altnprop': true }, key: 'altn-prop', open, title: tt(TX.altnPropHead, { arr: P.arr }), sumCls: 'f-muted', body: `${allNoTime ? `<p class="f-muted" data-altnwxall>${SG.gapHtml(S.C, 'wx', tt, S, maintenanceLink, esc) || esc(tt(TX.altnPropNoTime))}</p>` : ''}<ul>${touched ? row(touched, true) : ''}${near.map(x => row(x, false)).join('')}</ul>${more ? `<p class="f-muted" data-altnmore>${esc(tt(TX.altnPropMore, { n: more }))}</p>` : ''}` })}`;
 }
 /** SOG-0858 (altn_nolen.js) : un hélicoptère ? ; la ligne de tête d'une proposition sans longueur de piste mini ; « Compléter la fiche ». */
 const isHeli = sheet => NL.isHeliOf(S.A, sheet),
@@ -9128,7 +9130,8 @@ function shareProfile(C) {
  *  croisière par tronçon avec son vent, descente), avec l'origine du point (route, sid, star, app), et taxiMin, ce roulage ;
  *  nav : le plan de navigation (SOG-0928, navOf) ; null sans devis chiffré. p : le profil du devis (profileOf). */
 function quoteSummary(q, p) {
-  if (!q?.hasFuel) return null;
+  // l'ergonome, 14/12 : sans vitesse vraie, le plan de navigation reste (distances et routes), sans aucun temps (nav_plan.js timeless)
+  if (!q?.hasFuel) return q || SG.missing(S.C, 'time').kind !== 'gaps' ? null : NAV.timeless(navOf(null, progPath().pts, null), S);
   const P = progressPlan(S.C),
     pts = progPath().pts,
     taxi = +S.settings.taxiMin || 0;
@@ -9161,7 +9164,14 @@ function navOf(P, pts, p) {
     S.magFor = key;
     mc.loadLegs(ok).then(() => S === me && S.C && shareProfile(S.C), () => {});
   }
-  return NAV.navRows({
+  return !P ? NAV.navLegs({
+    points: ok,
+    distanceNm: S.C?.nm,
+    legWinds: WD.legWindsOf(ok),
+    wind: S.flight.wind,
+    course: mc.course,
+    missing: SG.carry(S.C, 'time', S)
+  }) : NAV.navRows({
     points: ok,
     P,
     marks: p?.marks,
@@ -9256,7 +9266,7 @@ function refresh(now = false) {
   // décision du niveau
   const dec = $('[data-dec]');
   if (!sheet) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.noSheet))}</p>`;
-  else if (!C.perf) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.noModel))}</p>`;
+  else if (!C.perf) dec.innerHTML = SG.gapHtml(C, 'level', tt, S, maintenanceLink, esc) || `<p class="f-muted">${esc(tt(TX.noModel))}</p>`;
   else if (!q) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.noDistance))}</p>`;
   else if (!D) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.reasons.short))}</p>`;
   else dec.innerHTML = decisionSvg(C, dec) + `<div class="fu-legend">
@@ -9271,7 +9281,7 @@ function refresh(now = false) {
   setLine('pastdate', said('reserve', past));
   // résultat collant : sa partie annoncée (la ligne d'instruments, au-dessus, ne l'est pas : SOG-0048)
   const res = $('[data-block="result"] > [data-res]');
-  if (!q) res.innerHTML = `<span class="f-muted">${esc(tt(sheet ? TX.noDistance : TX.noSheet))}</span>`;
+  if (!q) res.innerHTML = SG.gapHtml(C, 'quote', tt, S, maintenanceLink, esc) || `<span class="f-muted">${esc(tt(sheet ? TX.noDistance : TX.noSheet))}</span>`;
   else if (!q.hasFuel) res.innerHTML = SG.html(SG.say(C, 'quote', tt, S, maintenanceLink, tt(TX.noFuel)), esc); // le champ manquant nommé
   else {
     const range = !q.windKnown && Number.isFinite(q.blockLow) && Number.isFinite(q.blockHigh) && Math.round(q.blockLow) !== Math.round(q
@@ -9306,7 +9316,8 @@ function refresh(now = false) {
   if (clSum) clSum.textContent = climbRpm ? `${tt(TX.climbGuide)} · ${climbRpm}` : tt(TX.climbGuide);
   if ($('[data-fold="climb"]').open) cl.innerHTML = G ? CC.climbSvg(G, svgSize(cl), climbH()) + `<div class="f-scroll"><table class="f-table"><thead><tr><th class="f-num">${esc(tt(TX.alt))}${altUnit ? ` (${esc(altLabel())})` : ''}</th><th class="f-num">${esc(tt(TX.thr))}</th><th class="f-num">RPM</th><th class="f-num">IAS (${esc(speedLabel())})</th><th class="f-num">${esc(vsLabel())}</th><th class="f-num">${esc(unit)}/h</th><th class="f-num">Mach</th><th class="f-num">${esc(tt(TX.time))}</th><th class="f-num">${esc(unit)}</th></tr></thead><tbody>
       ${G.rows.map(r => `<tr><td class="f-num">${r.h ? altUnit ? altNum(r.h) : flTxt(r.h) : 'GND'}</td><td class="f-num">${Math.round(r.frac * 100)} %</td><td class="f-num">${r.rpm ? Math.round(r.rpm) : '—'}</td><td class="f-num">${speedNum(r.ias)}</td><td class="f-num">${vsNum(r.roc)}</td><td class="f-num">${Math.round(r.ff)}</td><td class="f-num">${r.mach.toFixed(2)}</td><td class="f-num">${hmm(r.t)}</td><td class="f-num">${Math.round(r.f)}</td></tr>`).join('')}
-    </tbody></table></div>${G.reached ? '' : `<p class="f-warn">${esc(tt(TX.notReached, { r: vsTxt(20) }))}</p>`}` : `<p class="f-muted">${esc(tt(C.perf ? TX.noDistance : TX.noModel))}</p>`;
+    </tbody></table></div>${G.reached ? '' : `<p class="f-warn">${esc(tt(TX.notReached, { r: vsTxt(20) }))}</p>`}` : (!C.perf && SG.gapHtml(C,
+    'level', tt, S, maintenanceLink, esc)) || `<p class="f-muted">${esc(tt(C.perf ? TX.noDistance : TX.noModel))}</p>`;
   climbNow(); // SOG-0761
   // débit de ce vol (dans les réglages)
   const eb = $('[data-entrybox]');

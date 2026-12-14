@@ -7,8 +7,12 @@
 // de bascule (keep.view, le temps de la page) ; le plan a tout le corps, rien ne défile dans la feuille qui se tire ; le titre est celui
 // de la feuille.
 //
+// Sans vitesse vraie lue (l'ergonome, 14 déc. 2026) : le plan garde ses tronçons, la distance et la route ; cap, Vi et temps « — » ; la cause est
+// dite UNE fois en tête, par la phrase commune de Carburant (modules/fuel/sheet_gaps.js sayRaw, depuis nav.missing), avec « Compléter la fiche ».
+//
 // API :
-//   navHtml(nav, t) → le HTML du plan (t : la traduction d'une ligne [fr, en, de, es] du module) ; '' sans ligne.
+//   navHtml(nav, t, { gapSaid }) → le HTML du plan (t : la traduction d'une ligne [fr, en, de, es] du module) ; '' sans ligne ; gapSaid : le
+//     suivi déplié dit déjà la cause d'un vol sans temps (S.followGap) : la tête ne la répète pas.
 //   canNav() : vrai si le vol de la Carte a un plan (S.route.flight.quote.nav) ; showNav() : la vue « Plan de navigation » de la feuille.
 import {
   typedLines
@@ -25,11 +29,12 @@ import {
 import {
   openData
 } from './sheet_view.js';
+import * as SG from '../fuel/sheet_gaps.js'; // la phrase commune d'une fiche incomplète (Carburant)
 
 /** Un cap ou une route en trois chiffres (« 007° ») ; « — » sans valeur. */
 const deg = x => x == null || !Number.isFinite(+x) ? '—' : `${String(((Math.round(+x) % 360) + 360) % 360 || 360).padStart(3, '0')}°`,
-  /** Des minutes entières en H:MM. */
-  hmn = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`,
+  /** Des minutes entières en H:MM ; « — » sans temps (la vitesse vraie manque). */
+  hmn = m => m == null || !Number.isFinite(+m) ? '—' : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`,
   kt = v => v == null ? '—' : `${v} kt`,
   /** D'où vient la vitesse qui a fait le temps, quand la Vi manque. */
   SRC = {
@@ -39,17 +44,38 @@ const deg = x => x == null || !Number.isFinite(+x) ? '—' : `${String(((Math.ro
   };
 
 /** Le HTML du plan (voir l'en-tête). */
-export function navHtml(nav, t) {
+export function navHtml(nav, t, {
+  gapSaid = false
+} = {}) {
   const rows = Array.isArray(nav?.rows) ? nav.rows : [];
   if (!rows.length) return '';
-  const mag = !!nav.magKnown,
-    head = [nav.windKnown ? {
+  // la vitesse vraie manque (sheet_gaps.js) : la phrase commune, une réserve en tête, « Compléter la fiche » au bout ; la ligne du vent
+  // inconnu ne se dit pas (elle parle d'une vitesse sol égale à la vitesse vraie, qu'il n'y a pas)
+  const gap = SG.sayRaw('time', nav.missing, t, SG.editLink),
+    mag = !!nav.magKnown,
+    // sans vitesse, le cap n'est pas calculé : à toutes les largeurs la route (vraie, ou magnétique quand la déclinaison est connue) prend
+    // sa colonne — à 390 la ligne garde une valeur vraie (l'ergonome, 14/12)
+    noSpeed = !!gap || rows.every(r => r.tasKt == null && r.gsKt == null),
+    head = [gap && !gapSaid && {
+      kind: 'reserve',
+      text: gap.main,
+      attrs: {
+        'data-navgap': true
+      },
+      gesture: {
+        label: gap.link.label,
+        href: gap.link.href,
+        attrs: {
+          'data-sheetgap': 'fill'
+        }
+      }
+    }, gap ? null : nav.windKnown ? {
       kind: 'fact',
       text: t(TX.navFact)
     } : {
       kind: 'reserve',
       text: t(TX.navNoWind)
-    }, !nav.windKnown && {
+    }, !nav.windKnown && !gap && {
       kind: 'fact',
       text: t(TX.navViFact)
     }, !mag && {
@@ -62,7 +88,7 @@ export function navHtml(nav, t) {
       // profil — le niveau s'écrit une seule fois par écran, d'une seule façon (l'ergonome, 14 déc. 2026)
       const name = r.kind === 'point' ? `<span class="mp-nav-pt">${esc(r.to)}</span>` :
         `<span class="f-muted mp-nav-mark">${esc(r.ft != null ? `${r.to} · ${level(r.ft)}` : r.to)}</span>`,
-        cap = mag ? r.headingMagDeg : r.headingTrueDeg,
+        cap = noSpeed ? (mag ? r.magDeg : r.trueDeg) : mag ? r.headingMagDeg : r.headingTrueDeg,
         why = r.iasKt == null && r.iasWhy && !said.has(r.phase) ? (said.add(r.phase), t(r.phase === 'climb' ? TX.navWhyClimb : TX
           .navWhyDescent, {
             v: r.tasKt ?? '—',
@@ -87,7 +113,7 @@ export function navHtml(nav, t) {
       text: t(TX.navPhaseWind)
     }] : []).concat(head.filter(l => l.kind !== 'reserve'));
   return `${typedLines(above, { t })}` +
-    `<table class="f-table mp-nav-table"><thead><tr><th>${esc(t(TX.navTo))}</th><th class="f-num">${esc(t(mag ? TX.navCapMag : TX.navCapTrue))}</th><th class="f-num">${esc(t(TX.navVi))}</th><th class="f-num">${esc(t(TX.navTime))}</th>` +
+    `<table class="f-table mp-nav-table"><thead><tr><th>${esc(t(TX.navTo))}</th><th class="f-num">${esc(t(noSpeed ? (mag ? TX.navRm : TX.navRv) : mag ? TX.navCapMag : TX.navCapTrue))}</th><th class="f-num">${esc(t(TX.navVi))}</th><th class="f-num">${esc(t(TX.navTime))}</th>` +
     `<th class="f-num mp-nw">${esc(t(TX.navRv))}</th><th class="f-num mp-nw">${esc(t(TX.navRm))}</th><th class="f-num mp-nw">${esc(t(TX.navVv))}</th><th class="f-num mp-nw">${esc(t(TX.navVs))}</th><th class="f-num mp-nw">${esc(t(TX.navCum))}</th></tr></thead>` +
     `<tbody>${body}<tr class="mp-nav-total"><td>${esc(t(TX.navTotal))}</td><td></td><td></td><td class="f-num mp-nav-big">${hmn(rows.at(-1).cum)}</td><td class="mp-nw" colspan="5"></td></tr></tbody></table>` +
     `${typedLines(below, { t })}` +
@@ -101,5 +127,6 @@ const planOf = () => S?.route?.flight?.quote?.nav;
 export const canNav = () => Array.isArray(planOf()?.rows) && planOf().rows.length > 0;
 /** La vue « Plan de navigation » de la feuille (voir l'en-tête) : openData la réécrit seulement quand le plan change. */
 export function showNav() {
-  openData('nav', 'nav', tt(TX.navTitle), () => `<div class="mp-nav">${navHtml(planOf(), (row, v) => tt(row, v))}</div>`, tt(TX.navTitle));
+  S.navRedraw = showNav; // le suivi redessine la vue ouverte quand il se met à dire (ou cesse de dire) la cause
+  openData('nav', 'nav', tt(TX.navTitle), () => `<div class="mp-nav">${navHtml(planOf(), (row, v) => tt(row, v), { gapSaid: !!S.followGap })}</div>`, tt(TX.navTitle));
 }

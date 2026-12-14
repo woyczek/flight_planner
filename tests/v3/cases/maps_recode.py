@@ -16508,3 +16508,94 @@ def d417(c):
     sec = card({'kinds': ['ADC'], 'sheets': [[a[0], 1, 'Carte d’aérodrome — nord', 'page', True, 'ADC'], [b[0], 1, 'Carte d’aérodrome — sud', 'page', True, 'ADC']]})
     c.eq([[r[1], r[3]] for r in sec['direct']], [['Carte d’aérodrome — nord', 'Superposer'], ['Carte d’aérodrome — sud', 'Superposer']], 'the calibrated sheets of two files: a row and a title for each (they stay told apart)', what='two files')
     c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Superposer', 'false'], [f'{b}:1', 'Superposer', 'false']], 'two files: two keys', what='two keys')
+
+
+# A flight whose sheet gives no true airspeed (the ergonomist, 14 Dec 2026): Fuel writes the navigation plan without any time and the cause
+# (modules/fuel/nav_plan.js timeless, sheet_gaps.js carry); the Map invents nothing — the follow-up gave 250 kt by default
+_D433_MISSING = {'fields': ['cruise.tasKt'], 'labels': [['Croisière', 'TAS (kt)']], 'sheet': {'id': 'ZZX2', 'name': 'Inventé ZZX2'}}
+_D433_PHRASE = 'Temps indisponibles : la fiche « Inventé ZZX2 » n’a pas de « Croisière · TAS (kt) ».'
+
+
+def _d433_flight():
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=20))
+    row = lambda to, nm, leg, deg: {'to': to, 'kind': 'point', 'nm': nm, 'legNm': leg, 'phase': None, 'ft': None, 'trueDeg': deg, 'magDeg': None, 'magVar': None,
+                                    'wind': None, 'tasKt': None, 'iasKt': None, 'iasWhy': None, 'wcaDeg': None, 'headingTrueDeg': None, 'headingMagDeg': None,
+                                    'gsKt': None, 'min': None, 'cum': None}
+    f['quote'] = {'block': None, 'trip': None, 'unit': 'kg', 'minutes': None, 'levelFt': 9000, 'approx': False, 'taxiMin': 0, 'distanceNm': 370, 'legs': None,
+                  'nav': {'rows': [row('LUGEN', 38, 38, 150), row('NEPIX', 220, 182, 125), row('LFML', 370, 150, 118)], 'windKnown': False, 'magKnown': False,
+                          'tasKt': None, 'missing': _D433_MISSING}}
+    # a real position without a ground speed: the follow-up has no speed of its own
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3000, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'altFt': 9000, 'source': 'device'}}
+    return f
+
+
+@case('D433', 'A flight with no true airspeed: the follow-up gives the next point, its distance and its track (« NEPIX 62 NM → 125° ») with NO time — no '
+      '250 kt by default — and the cause by the common phrase with « Compléter la fiche »; the navigation plan keeps its legs, distances and tracks, '
+      'times « — », the cause said ONCE at its head', 'D', tags=('maps',), designs=('standard',), night=False,
+      rule="The ergonomist, 14 Dec 2026: « follow.js : plus de 250 kt en silence. Sans vitesse sol réelle ni vitesse de la fiche, la ligne donne la distance "
+           "et la route, sans temps, et la cause vient de la fonction commune » ; « le plan de navigation ne disparaît pas … les temps et l'ETA s'affichent « — ». "
+           "La cause est dite UNE fois, en tête du plan »")
+def d433(c):
+    f = _d433_flight()
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => { const F = document.querySelector('.mp-follow'); return !!F && !F.hidden && !!F.querySelector('.mp-fl-a') }", timeout=20000,
+            what='the follow-up shows its line')
+    a = c.js("() => document.querySelector('.mp-follow .mp-fl-a').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()")
+    c.ok(re.fullmatch(r'[A-Z]{3,5} \d+ NM( → \d{1,3}°)?', a) and 'min' not in a, a,
+         'the line: the next point and its distance, then the track — no time (red before: a time made at 250 kt)', what='line')
+    if not c.js("() => !!document.querySelector('.mp-follow .mp-fl-full')"):
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-gap]')", timeout=5000, what='the cause under the next point')
+    g = c.js("""() => { const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), e = document.querySelector('.mp-follow [data-follow-gap]'), a = e.querySelector('a'),
+      cells = [...document.querySelectorAll('.mp-follow .mp-fl-band > div')].map(d => [n(d.querySelector('.mp-fl-v')?.textContent), n(d.querySelector('.mp-fl-s')?.textContent)]);
+      return [n(e.firstChild.textContent), n(a.textContent), a.getAttribute('href'), cells[0][0], cells[1]] }""")
+    c.eq(g, [_D433_PHRASE, 'Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX2&field=cruise.tasKt', '—', ['—', '']],
+         'the cause by the common phrase, with « Compléter la fiche »; the descent without time « — »; « Prévu au point » « — », no fuel: '
+         'the 3 000 kg left in progress by an earlier quote is no forecast without a quote (red before: « 3000 kg »)', what='cause')
+    c.shot(f'D433_follow_{c.width}.png')
+    # the navigation plan: legs kept, times « — », the cause once at its head
+    c.tap('[data-module="maps"] .mp-chip[data-view="nav"]')
+    c.until("() => !!document.querySelector('[data-module=\"maps\"] .mp-dbody[data-kind=nav]:not([hidden]) .mp-nav table')", timeout=8000, what='the plan')
+    c.wait(500)
+    p = c.js("""() => { const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), b = document.querySelector('[data-module="maps"] .mp-dbody[data-kind=nav] .mp-nav');
+      const gaps = [...b.querySelectorAll('[data-navgap]')], lines = [...b.querySelectorAll('[data-line]')].map(e => n(e.textContent)), rows = [...b.querySelectorAll('tr.mp-nav-main')].map(r => [...r.cells].map(td => n(td.textContent)));
+      return { gaps: gaps.map(e => n(e.textContent)), first: b.querySelector('[data-line]')?.hasAttribute('data-navgap'), lines, head1: n(b.querySelectorAll('thead th')[1]?.textContent), rows, total: n(b.querySelector('tr.mp-nav-total')?.cells[3]?.textContent) } }""")
+    folded = c.js("() => !document.querySelector('.mp-follow [data-follow-gap]')")
+    if folded:   # the phone: opening the sheet folds the follow-up to its line, the plan says the cause at its head
+        c.eq([p['gaps'], p['first']], [[_D433_PHRASE + 'Compléter la fiche'], True], 'the follow-up folded: the cause said once, the first line of the plan, '
+             '« Compléter la fiche » at its end', what='head')
+    else:        # the follow-up unfolded beside (1 000 px and more) says it: the plan does not repeat it
+        c.eq(p['gaps'], [], 'the follow-up unfolded says the cause: the head of the plan does not repeat it (red before: said twice)', what='head')
+    c.ok(c.width < 1000 or not folded, folded, 'at 1 280 the follow-up column stays unfolded beside the plan', what='layout')
+    c.ok(not any('vitesse sol est la vitesse vraie' in x for x in p['lines']), p['lines'],
+         'the unknown wind\'s line is not said: it speaks of a ground speed equal to a true airspeed there is not', what='no wind line')
+    c.eq([r[0] for r in p['rows']], ['LUGEN', 'NEPIX', 'LFML'], 'the legs are kept, one per point', what='legs')
+    # the columns: point, heading, IAS, time, true track, magnetic track, true airspeed, ground speed, running total
+    c.eq([[r[1], r[3], r[4], r[7], r[8]] for r in p['rows']], [['150°', '—', '150°', '—', '—'], ['125°', '—', '125°', '—', '—'], ['118°', '—', '118°', '—', '—']],
+         'each leg: its time, ground speed and running total « — »; its true track kept, and in the heading\'s column (visible at 390) '
+         '(red before: three dashes at 390)', what='times')
+    c.eq(p['head1'], 'Rv', 'the column says it holds the true track', what='column')
+    c.eq(p['total'], '—', 'the total « — » (red before: NaN or a crash on a null running total)', what='total')
+    c.shot(f'D433_plan_{c.width}.png')
+    # a timed flight (the quote's minutes) and a real position without ground speed, no navigation plan: the gap to the planned position
+    # in NM only (red before: converted to minutes at 250 kt)
+    f2 = _legs_flight(start=now() - datetime.timedelta(minutes=20))
+    f2['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 2340, 'actual': {'lat': 46.9, 'lon': -1.3, 'at': iso(now()), 'altFt': 9000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f2), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.js("async () => { window.__d433 = await import('/modules/maps/flight_time.js'); return true }")
+    c.until("() => { const s = window.__d433.progressState(); return !!s?.pa && !!s?.pp }", timeout=15000, what='the real and planned positions')
+    g = c.js("() => { const s = window.__d433.progressState(), d = document.createElement('div'); "
+             "d.innerHTML = window.__mp.S.progHtml || ''; return [s.aheadNm, s.aheadMin, d.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()] }")
+    c.ok(g[0] is not None and abs(g[0]) >= .5 and g[1] is None and re.search(r'^En (avance|retard) de [\d,.]+ NM', g[2]) and ' min' not in g[2], g,
+         'the gap said in NM, no minutes without a ground speed', what='gap in NM')
+    c.until("() => !!document.querySelector('.mp-follow:not([hidden])')", timeout=10000, what='the follow-up of the timed flight')
+    if not c.js("() => !!document.querySelector('.mp-follow .mp-fl-band')"):
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => !!document.querySelector('.mp-follow .mp-fl-band')", timeout=5000, what='the follow-up unfolded')
+    kg = c.js("() => document.querySelectorAll('.mp-follow .mp-fl-band > div')[1].querySelector('.mp-fl-s').textContent.trim()")
+    c.eq(kg, '2340 kg', 'with a quote, « Prévu au point » keeps the fuel Fuel wrote', what='fuel with a quote')
+    c.check_errors()

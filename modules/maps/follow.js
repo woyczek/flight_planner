@@ -64,9 +64,9 @@ import {
   atcCall,
   atcWhen
 } from './atc.js'; // SOG-0381 lot 1 : « Dans » / « Bientôt », le périmètre d'un contrôleur en ligne
+import * as SG from '../fuel/sheet_gaps.js'; // la phrase commune d'une fiche incomplète (l'ergonome, 14/12 : aucun temps inventé)
 
-const FT_NM = 6076.12,
-  DEFAULT_GS = 250;
+const FT_NM = 6076.12;
 /** Ce que le suivi dit à cet instant, ou null (pas de vol démarré, arrivé, une carte de mission, une route sans deux points, aucune position) :
  *  { next: { id, min, nm, hdg, then, at }, descent: { min, nm } | { now: true } | null, fuelKg, gps } ; gps faux : « d'après le plan » (pas de position réelle). */
 export function followState(now = Date.now()) {
@@ -84,15 +84,16 @@ export function followState(now = Date.now()) {
   }) || [];
   let i = 1;
   while (i < pts.length - 1 && cum[i] <= nm + .2) i++;
-  // la vitesse : le sol réel quand il est donné, sinon celle du plan sur ce tronçon, sinon 250 kt
+  // la vitesse : le sol réel quand il est donné, sinon celle du plan sur ce tronçon ; sans elles, AUCUN temps (l'ergonome, 14/12 : plus de 250 kt
+  // en silence) — la distance et la route seules, la cause dite par la phrase commune de Carburant (sheet_gaps.js, depuis quote.nav.missing)
   const legMin = eta[i] && eta[i - 1] ? (Date.parse(eta[i].at) - Date.parse(eta[i - 1].at)) / 60e3 : 0,
     planGs = legMin > 0 ? (cum[i] - cum[i - 1]) / legMin * 60 : 0,
-    gs = +st.actual?.gsKt > 30 ? +st.actual.gsKt : planGs > 30 ? planGs : DEFAULT_GS,
+    gs = +st.actual?.gsKt > 30 ? +st.actual.gsKt : planGs > 30 ? planGs : null,
     dNm = Math.max(0, cum[i] - nm),
     next = {
       id: String(pts[i].id || pts[i].name || '').slice(0, 12),
       nm: dNm,
-      min: dNm / gs * 60,
+      min: gs ? dNm / gs * 60 : null,
       hdg: i < pts.length - 1 ? Math.round(MapsRender.trackOf(pts[i], pts[i + 1])) : null,
       then: i < pts.length - 1 ? String(pts[i + 1].id || pts[i + 1].name || '').slice(0, 12) : '',
       at: eta[i]?.at ? fmtZ(eta[i].at) : ''
@@ -104,7 +105,7 @@ export function followState(now = Date.now()) {
     const dTod = todFt / S.prof.total * total - nm;
     descent = dTod > 0 ? {
       nm: dTod,
-      min: dTod / gs * 60
+      min: gs ? dTod / gs * 60 : null
     } : {
       now: true,
       ft: Number.isFinite(+st.actual?.altFt) ? +st.actual.altFt : null
@@ -119,7 +120,9 @@ export function followState(now = Date.now()) {
     next,
     descent,
     phase,
-    fuelKg: Number.isFinite(+f.progress?.fuelRemainingKg) ? Math.round(+f.progress.fuelRemainingKg) : null,
+    // le carburant prévu au point vient du devis (Carburant, updateProgress : bloc − consommé) ; sans devis chiffré, une valeur restée
+    // d'avant n'est pas une prévision : « — » (l'ergonome, 14/12, cas D433)
+    fuelKg: +f.quote?.block > 0 && Number.isFinite(+f.progress?.fuelRemainingKg) ? Math.round(+f.progress.fuelRemainingKg) : null,
     gps: !!st.actual,
     stale: st.stale,
     // SOG-0843 L1 : d'où se mesurent les aides radio proches — la position réelle, sinon le prochain point
@@ -138,7 +141,10 @@ const phone = () => innerWidth < 1000 && !document.documentElement.classList.con
 const mins = m => m < 1 ? '< 1 min' : `${Math.round(m)} min`;
 /** La ligne fermée : toujours lisible (la seconde moitié, le contrôle, est la tranche b). */
 function lineHtml(s) {
-  return `<span class="mp-fl-a">${esc(tt(TX.followLine, {
+  return `<span class="mp-fl-a">${esc(s.next.min == null ? tt(TX.followLineNm, {
+    id: s.next.id,
+    d: nmTxt(s.next.nm)
+  }) : tt(TX.followLine, {
     id: s.next.id,
     t: mins(s.next.min)
   }))}${s.next.hdg != null ? ` → ${esc(String(s.next.hdg))}°` : ''}</span>`;
@@ -147,15 +153,19 @@ function lineHtml(s) {
 function fullHtml(s) {
   const d = s.descent,
     cell = (k, a, b) => `<div><div class="mp-fl-k">${esc(tt(k))}</div><div class="mp-fl-v">${esc(a)}</div><div class="mp-fl-s">${esc(b || '')}</div></div>`;
-  return `<div class="mp-fl-sec"><div class="mp-fl-k">${esc(tt(TX.followNext))}</div><div class="mp-fl-v">${esc(tt(TX.followPoint, {
+  const gap = s.next.min == null ? SG.sayRaw('time', S.route?.flight?.quote?.nav?.missing, tt, SG.editLink) : null;
+  return `<div class="mp-fl-sec"><div class="mp-fl-k">${esc(tt(TX.followNext))}</div><div class="mp-fl-v">${esc(s.next.min == null ? tt(TX.followPointNm, {
+    id: s.next.id,
+    d: nmTxt(s.next.nm)
+  }) : tt(TX.followPoint, {
     id: s.next.id,
     t: mins(s.next.min),
     d: nmTxt(s.next.nm)
-  }))}</div>${s.next.hdg != null && s.next.then ? `<div class="mp-fl-s">${esc(tt(TX.followThen, {
+  }))}</div>${gap ? `<div class="mp-fl-s mp-fl-warn" data-follow-gap>${esc(gap.main)} <a class="f-link" href="${esc(gap.link.href)}" ${gap.link.attr}>${esc(gap.link.label)}</a></div>` : ''}${s.next.hdg != null && s.next.then ? `<div class="mp-fl-s">${esc(tt(TX.followThen, {
     h: s.next.hdg,
     id: s.next.then
   }))}</div>` : ''}${atcLines()}</div>
-  <div class="mp-fl-band">${cell(TX.followDescent, !d ? '—' : d.now ? tt(TX.followDescending) : mins(d.min), !d ? '' : d.now ? (d.ft != null ? level(d.ft) : '') : `${nmTxt(d.nm)} NM`)}${cell(TX.followPlanned, s.next.at || '—', s.fuelKg != null ? `${s.fuelKg} kg` : '')}${cell(TX.followSafety, '—', '')}</div>
+  <div class="mp-fl-band">${cell(TX.followDescent, !d ? '—' : d.now ? tt(TX.followDescending) : d.min == null ? '—' : mins(d.min), !d ? '' : d.now ? (d.ft != null ? level(d.ft) : '') : `${nmTxt(d.nm)} NM`)}${cell(TX.followPlanned, s.next.at || '—', s.fuelKg != null ? `${s.fuelKg} kg` : '')}${cell(TX.followSafety, '—', '')}</div>
   <div class="mp-fl-inst" data-follow-inst hidden></div>
   <section class="mp-fl-grp"><button type="button" class="mp-fl-btn" data-follow-direct>${esc(tt(TX.followDirect))}</button></section>${chartsHtml(s.phase, followRender)}${aidsHtml(s)}`;
 }
@@ -333,6 +343,13 @@ export function followRender() {
     r: tt(TX.followWhyOf[why])
   }))}</p>`;
   else if (s) html = `<button type="button" class="mp-fl-line" data-follow-toggle aria-expanded="${open && !folded}">${lineHtml(s)}${s.gps ? '' : `<span class="mp-fl-gps">${esc(tt(TX.followPlan))}</span>`}${S.atcNow?.soon && !(open && !folded) ? `<span class="mp-fl-atcs" data-atc="short">${esc(`${S.atcNow.soon.c.callsign} ${atcWhen(S.atcNow.soon)}`)}</span>` : ''}<span class="mp-fl-ch" aria-hidden="true">${open && !folded ? '▾' : '▴'}</span></button>${open && !folded ? `<div class="mp-fl-full">${fullHtml(s)}</div>` : ''}`;
+  // le suivi déplié dit la cause d'un vol sans temps : la tête du plan de navigation ne la répète pas (l'ergonome, 14/12, D433) ; la vue
+  // du plan ouverte est redessinée quand cela change (nav_view.js pose S.navRedraw)
+  const gap = !other && !why && !!s && open && !folded && s.next.min == null;
+  if (S.followGap !== gap) {
+    S.followGap = gap;
+    if (S.dpanel === 'nav' && S.dkey === 'nav') S.navRedraw?.();
+  }
   if (el.hidden === !!html) el.hidden = !html;
   if (S.el.classList.contains('mp-has-follow') !== !!html) S.el.classList.toggle('mp-has-follow', !!html);
   if (el.dataset.html !== html) {

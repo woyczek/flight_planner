@@ -16743,19 +16743,19 @@ def _f444_open(c, aircraft, sheet=None):
            "read by the automatic level and by the quote; « Niveau automatique indisponible : la fiche « Inventé ZZX1 » n'a pas de [champ]. », « Pas de devis : … »; the "
            "label of the field word for word; the name is the sheet's (a sheet belongs to a type)")
 def f444(c):
-    # 1. the incomplete sheet (no cruise TAS nor fuel flow): « Auto » names what the performance model refuses without — the fuel flow only, the TAS
-    #    given by the cruise source (model.js cruiseSource: the sheet, the table, the catalogue, SimBrief, the estimate, else 300 kt by default) —
-    #    and the quote names the fuel flow; each with « Compléter la fiche »
+    # 1. the incomplete sheet (no cruise TAS nor fuel flow, an invented type: no catalogue, no estimate): « Auto » and the quote name both fields,
+    #    each with « Compléter la fiche » on the first one (F445: no speed is ever invented)
     _f444_open(c, {'type': 'ZZX1', 'sheetId': 'ZZX1', 'registration': 'F-XZZX'}, _F444_SHEET)
     c.until(f"!!document.querySelector('{FUEL} [data-res] [data-sheetgapline]')", timeout=15000, what='the quote line names the missing field')
     g = c.js(_F444_LINES)
-    auto = 'Niveau automatique indisponible : la fiche « Inventé ZZX1 » n’a pas de « Croisière · Débit ».'
-    c.eq([g['auto'], g['autoLink'], g['off'], g['title']], [auto, ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX1&field=cruise.fuelFlowPerHour'], True, auto],
+    auto = 'Niveau automatique indisponible : la fiche « Inventé ZZX1 » n’a pas de « Croisière · TAS (kt) » et « Croisière · Débit ».'
+    c.eq([g['auto'], g['autoLink'], g['off'], g['title']], [auto, ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX1&field=cruise.tasKt'], True, auto],
          '« Auto » greyed says which fields of the sheet are missing, by their labels of the sheet screen, and opens that sheet on the first one '
          '(red before: « Auto : il faut une fiche de l’aéronef (pas une estimation du type) », a sheet that exists)', what='auto')
     c.eq([g['quote'], g['quoteLink']],
-         ['Pas de devis : la fiche « Inventé ZZX1 » n’a pas de « Croisière · Débit ».', ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX1&field=cruise.fuelFlowPerHour']],
-         'the quote says the fuel flow is missing and opens the sheet on it (red before: « Aucun débit connu : pas de devis. »)', what='quote')
+         ['Pas de devis : la fiche « Inventé ZZX1 » n’a pas de « Croisière · TAS (kt) » et « Croisière · Débit ».',
+          ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX1&field=cruise.tasKt']],
+         'the quote says the TAS and the fuel flow are missing and opens the sheet on the first (red before: « Aucun débit connu : pas de devis. »)', what='quote')
     c.js(f"() => {{ document.querySelector('{FUEL} [data-lvlwhy]').scrollIntoView({{ block: 'center' }}); return true }}")
     c.wait(300)
     c.shot(f'F444_standard_{c.width}_fr_auto.png')
@@ -16778,4 +16778,63 @@ def f444(c):
          and all(s.endswith(e) for s, e in zip(u['five'][1:], (' and 2 others.', ' und 2 weitere.', ' y 2 más.'))), u['five'],
          'the phrase in each language, the labels in that language', what='four languages')
     c.eq([s.split(':')[0] for s in u['quote']], ['Pas de devis ', 'No quote', 'Keine Berechnung', 'Sin cálculo'], 'the quote phrase in each language', what='quote langs')
+    c.check_errors()
+
+
+# No true airspeed read anywhere (the ergonomist, 14 Dec 2026): cruiseSource gave 300 kt by default, an invented value sent to IVAO, VATSIM and
+# Eurocontrol in item 15. An invented sheet ZZX2 of an invented type (no catalogue, no estimate): a fuel flow, no cruise TAS
+_F445_SHEET = {'id': 'ZZX2', 'name': 'Inventé ZZX2', 'icao': 'ZZX2', 'unit': 'kg', 'usableFuel': 900, 'cruise': {'refAltFt': 9000, 'fuelFlowPerHour': 150}}
+_F445_SRC = "() => { const s = window.FuelModel.cruiseSource({ sheet: { id: 'ZZX2', unit: 'kg', cruise: { fuelFlowPerHour: 150 } }, altFt: 9000 }); return [s.tas, s.tasKind, s.ff] }"
+
+
+@case('F445', 'No true airspeed read (sheet, table, catalogue, SimBrief, estimate): no calculation falls back on an invented speed — « Auto », the level '
+      'decision and the quote name « Croisière · TAS (kt) » with « Compléter la fiche »; the flight keeps its navigation plan (distances and tracks) '
+      'with no time; the ICAO flight plan is never written with a speed the sheet does not give', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule="The ergonomist, 14 Dec 2026: « cruiseSource rend « absente » et non plus une vitesse inventée, et les huit lecteurs suivent » — the default "
+           "of 300 kt (model.js) was false for a helicopter and was sent outside (N0300 in item 15)")
+def f445(c):
+    # 1. the source: no speed, no kind (red before: [300, 'default'])
+    _f444_open(c, {'type': 'ZZX2', 'sheetId': 'ZZX2', 'registration': 'F-XZZY'}, _F445_SHEET)
+    c.eq(c.js(_F445_SRC), [None, None, 150], 'cruiseSource gives no true airspeed when nothing gives one (red before: 300, « default »)', what='source')
+    # 2. « Auto », the quote, the level decision: the common phrase, the TAS named by its label of the sheet screen
+    c.until(f"!!document.querySelector('{FUEL} [data-res] [data-sheetgapline]')", timeout=15000, what='the quote line names the missing field')
+    g = c.js(_F444_LINES)
+    auto = 'Niveau automatique indisponible : la fiche « Inventé ZZX2 » n’a pas de « Croisière · TAS (kt) ».'
+    c.eq([g['auto'], g['autoLink']], [auto, ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX2&field=cruise.tasKt']],
+         '« Auto » refused: the sheet has no cruise TAS (red before: « Auto » computed at 300 kt)', what='auto')
+    c.eq([g['quote'], g['quoteLink']], ['Pas de devis : la fiche « Inventé ZZX2 » n’a pas de « Croisière · TAS (kt) ».',
+                                        ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX2&field=cruise.tasKt']],
+         'no quote: the times and the fuel are never made at an invented speed (red before: a quote at 300 kt)', what='quote')
+    dec = c.js(f"() => (document.querySelector('{FUEL} [data-dec] [data-sheetgapline]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()")
+    c.eq(dec, auto, 'the level decision says the same phrase (red before: a decision drawn at 300 kt)', what='decision')
+    # the alternate (LFMT, the flight's): its weather is judged at the arrival time, made from the flight time — not checked, the common phrase
+    c.until(f"!!document.querySelector('{FUEL} [data-altnchk] li[data-crit=wx]')", timeout=15000, what='the criteria of the alternate')
+    wx = c.js(f"() => document.querySelector('{FUEL} [data-altnchk] li[data-crit=wx] > span:last-child').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()")
+    c.eq(wx, 'Météo : non vérifiée — la fiche « Inventé ZZX2 » n’a pas de « Croisière · TAS (kt) ».',
+         'the alternate says the common phrase (red before: an arrival time made at 300 kt, or « la date du vol ou sa durée manque »)', what='alternate')
+    c.shot(f'F445_standard_{c.width}_fr_sans_tas.png')
+    # 3. the flight: the navigation plan without any time, the cause kept for the Map; no fuel, no minutes
+    f = c.until_doc('pilot/ABC/current_flight.json', lambda x: bool((((x or {}).get('quote') or {}).get('nav') or {}).get('missing')),
+                    what='the flight carries the plan without times', timeout=10000)
+    q = f['quote']
+    rows = q['nav']['rows']
+    c.eq([q['block'], q['trip'], q['minutes'], q['legs']], [None, None, None, None], 'no fuel, no time, no ETA written in the flight', what='no time')
+    c.ok(len(rows) >= 2 and all(r['min'] is None and r['cum'] is None and r['gsKt'] is None and r['tasKt'] is None for r in rows)
+         and all(isinstance(r['nm'], (int, float)) and r['nm'] > 0 and isinstance(r['trueDeg'], (int, float)) for r in rows), rows,
+         'each leg keeps its distance and its track; its times and speeds are absent', what='legs')
+    c.eq(q['nav']['missing'], {'fields': ['cruise.tasKt'], 'labels': [['Croisière', 'TAS (kt)']], 'sheet': {'id': 'ZZX2', 'name': 'Inventé ZZX2'}},
+         'the cause is kept for the Map: the field, its label of the sheet screen, the sheet', what='cause')
+    # 4. the ICAO flight plan: never a speed the sheet does not give
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl]')", timeout=10000, what='the flight plan fold')
+    c.js(f"() => {{ const d = document.querySelector('{FUEL} details[data-fplfold]'); if (d) d.open = true; return true }}")
+    c.wait(400)
+    p = c.js(f"""() => {{ const m = document.querySelector('{FUEL}'), t = m.querySelector('[data-fpltext]');
+      return {{ text: t ? t.textContent : '', bad: (m.querySelector('[data-fplbad]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' '),
+        n300: /N0300|cruisingSpeed=300|\\b300 ?kt/.test(m.innerHTML), hrefs: [...m.querySelectorAll('a[href]')].map(a => a.href).filter(h => /ivao|vatsim/i.test(h)) }} }}""")
+    c.ok(not p['n300'] and not re.search(r'[NKM]0(?!000)\d{3}[FAVS]', p['text']) and not p['hrefs'], p,
+         'no speed is written in item 15 (the preview holds N0000, the empty group), no link to IVAO or VATSIM is offered (red before: N0300)',
+         what='no invented speed')
+    c.ok('ne peut pas être copié' in p['bad'] and 'vitesse de croisière' in p['bad'], p,
+         'the message cannot be copied: its speed is missing, the words of fpl.js (« vitesse de croisière »)', what='refused')
     c.check_errors()

@@ -293,7 +293,10 @@ export function progressState() {
       nm: planned.nmFromDep,
       total
     } : null,
-    gs = +actual?.gsKt > 30 ? +actual.gsKt : 250,
+    // l'écart en minutes : la vitesse sol réelle, sinon celle du plan de navigation au point prévu (quote.nav, Carburant) ; sans elles, l'écart
+    // se dit en NM seulement — plus de 250 kt en silence (l'ergonome, 14 déc. 2026)
+    navGs = pp ? (f?.quote?.nav?.rows || []).find(r => +r?.nm >= pp.nm)?.gsKt : null,
+    gs = +actual?.gsKt > 30 ? +actual.gsKt : +navGs > 30 ? +navGs : null,
     ahead = pa && pp ? pa.nm - pp.nm : null;
   return {
     planned,
@@ -303,7 +306,7 @@ export function progressState() {
     pa,
     pp,
     aheadNm: ahead,
-    aheadMin: ahead == null ? null : ahead / gs * 60
+    aheadMin: ahead == null || !gs ? null : ahead / gs * 60
   };
 }
 /** Ligne de progression (la première des notes, SPEC § 13.2) : avance ou retard, écart latéral, altitude réelle et prévue,
@@ -314,6 +317,10 @@ function progressHtml(st) {
   if (isArrived(f)) return `<p><b>${esc(tt(TX.progArrived))}</b></p>${div}`;
   if (!st.actual) return `<p class="f-muted">${esc(tt(TX.progNoPos))}${S.ctx.live?.enable ? ` <button type="button" class="f-btn" data-live>${esc(tt(TX.progEnable))}</button>` : ''}</p>${div}`;
   const parts = [];
+  if (st.aheadMin == null && st.aheadNm != null && Math.abs(st.aheadNm) >= .5) parts.push(tt(st.aheadNm > 0 ? TX.progAheadNm : TX
+    .progLateNm, {
+      d: nmTxt(Math.abs(st.aheadNm))
+    }));
   if (st.aheadMin != null) {
     const m = Math.round(Math.abs(st.aheadMin)),
       d = nmTxt(Math.abs(st.aheadNm));

@@ -7,12 +7,16 @@
 // Les mots sont ici ; ce fichier ne garde aucun état.
 //
 // API :
-//   missing(C, calc) → { kind: 'none' | 'type' | 'gaps', fields } : calc 'level' (le modèle de performances, FuelModel.perfGaps) ou 'quote'
-//     (un débit de croisière) ; C : le calcul courant ({ sheet, source, perf, q, qIn }) ; 'none' quand rien ne manque (ou qu'on ne sait pas quoi).
+//   missing(C, calc) → { kind: 'none' | 'type' | 'gaps', fields } : calc 'level' (le modèle de performances, FuelModel.perfGaps), 'quote'
+//     (la vitesse vraie et le débit de croisière) ou 'time' (la vitesse vraie : les temps du plan de navigation, l'ETA de la Carte) ; C : le calcul courant ({ sheet, source, perf, q, qIn }) ; 'none' quand rien ne manque (ou qu'on ne sait pas quoi).
 //   say(C, calc, tt, S, link, fallback) → null quand rien ne manque, sinon { main, link: { href, label, attr } | null } ; S : l'état de Carburant
 //     (S.A : aerodb, label, lib ; S.flight.aircraft.type : le type du vol, sans fiche du tout celui de « Créer la fiche ») ; link(id) :
 //     l'adresse de l'éditeur de la fiche id, '' pour la création ; fallback : la phrase d'aujourd'hui du cas « pas de fiche ».
 //   html(said, esc) → la phrase et son lien, en HTML (le devis) ; '' sans phrase.
+//   carry(C, calc, S) → ce que la Carte garde dans le vol pour dire la phrase sans la fiche (quote.nav.missing) : { fields, labels, sheet: { id,
+//     name } } ou null ; sayRaw(calc, k, tt, link) → { main, link } depuis lui (calc 'time' : « Temps indisponibles : … »), null sans manque.
+//   editLink(id) → l'adresse de l'éditeur de la fiche id (la Carte) ; '' : la liste des appareils.
+//   gapHtml(C, calc, tt, S, link, esc) → la phrase d'une fiche à soi incomplète pour ce calcul, en HTML ; '' sinon (pas de fiche, rien ne manque).
 
 import {
   FIELD_TX
@@ -27,6 +31,14 @@ export const TX = {
     'Automatische Flugfläche nicht verfügbar: dem Datenblatt {name} fehlt {fields}.',
     'Nivel automático no disponible: la ficha {name} no tiene {fields}.'
   ],
+  // le plan de navigation et l'ETA de la Carte (l'ergonome, 14/12 : les tronçons restent, les temps « — »)
+  time: ['Temps indisponibles\u202f: la fiche {name} n’a pas de {fields}.', 'Times unavailable: the sheet {name} has no {fields}.',
+    'Zeiten nicht verfügbar: dem Datenblatt {name} fehlt {fields}.', 'Tiempos no disponibles: la ficha {name} no tiene {fields}.'
+  ],
+  // la météo du dégagement, jugée à l'heure d'arrivée, qui vient du temps de vol (l'ergonome, 14/12 : le dégagement dit la phrase commune)
+  wx: ['Météo\u202f: non vérifiée — la fiche {name} n’a pas de {fields}.', 'Weather: not checked — the sheet {name} has no {fields}.',
+    'Wetter: nicht geprüft — dem Datenblatt {name} fehlt {fields}.', 'Meteorología: no comprobada — la ficha {name} no tiene {fields}.'
+  ],
   quote: ['Pas de devis\u202f: la fiche {name} n’a pas de {fields}.', 'No quote: the sheet {name} has no {fields}.',
     'Keine Berechnung: dem Datenblatt {name} fehlt {fields}.', 'Sin cálculo: la ficha {name} no tiene {fields}.'
   ],
@@ -38,6 +50,8 @@ export const TX = {
   close: ['\u202f»', '”', '“', '»']
 };
 
+/** L'éditeur de la fiche id dans Maintenance › Appareils (le lien que Carburant donne aussi : maintenanceLink) ; '' : la liste (création). */
+export const editLink = id => `?app=maintenance#aircraft${id ? `?sheet=${encodeURIComponent(id)}` : ''}`;
 /** La fiche est-elle l'estimation d'un type (TYPE_…), ou absente ? */
 const typeOnly = sheet => !sheet || String(sheet.id || '').startsWith('TYPE_');
 /** Le code du type d'une fiche. */
@@ -50,8 +64,10 @@ export function missing(C, calc) {
     kind: 'type',
     fields: []
   };
-  const fields = calc === 'quote' ? (+C.source?.ff > 0 ? [] : ['cruise.fuelFlowPerHour']) : C.perf ? [] : window.FuelModel?.perfGaps?.(
-    sheet, C.source, {
+  // l'ergonome, 14/12 : la vitesse vraie est listée pour chaque calcul qui la lit — aucun ne retombe sur une vitesse inventée
+  const noTas = !(+C.source?.tas > 0),
+    fields = calc === 'quote' ? [noTas && 'cruise.tasKt', !(+C.source?.ff > 0) && 'cruise.fuelFlowPerHour'].filter(Boolean) : calc ===
+    'time' || calc === 'wx' ? (noTas ? ['cruise.tasKt'] : []) : C.perf ? [] : window.FuelModel?.perfGaps?.(sheet, C.source, {
       apd: C.qIn?.apd || null
     }) || [];
   return {
@@ -60,19 +76,22 @@ export function missing(C, calc) {
   };
 }
 
-/** Le libellé d'un champ à l'écran des fiches (« Croisière · Débit »), entre les guillemets de la langue. */
-function labelOf(path, h) {
-  const f = ((h.A?.lib || window.AeroDBSheets)?.PROFILE_FIELDS || []).find(x => x[2] === path),
-    tr = s => FIELD_TX[s] ? h.tt(FIELD_TX[s]) : s,
-    o = h.tt(TX.open),
-    c = h.tt(TX.close);
-  return `${o}${f ? `${tr(f[0])} · ${f[1].split(' · ').map(tr).join(' · ')}` : path}${c}`;
+/** Le libellé brut d'un champ (PROFILE_FIELDS d'aerodb, en français : [« Croisière », « TAS (kt) »]), sinon son chemin. */
+const rawOf = (path, A) => {
+  const f = ((A?.lib || window.AeroDBSheets)?.PROFILE_FIELDS || []).find(x => x[2] === path);
+  return f ? [f[0], f[1]] : path;
+};
+/** Le libellé d'un champ à l'écran des fiches (« Croisière · Débit »), traduit, entre les guillemets de la langue ; raw : rawOf. */
+function labelOf(raw, tt) {
+  // raw peut venir du vol (la Carte : un fichier de data/, entrée non fiable) : une clé propre de FIELD_TX seulement, un texte borné
+  const tr = s => Object.hasOwn(FIELD_TX, s) ? tt(FIELD_TX[s]) : String(s).slice(0, 60);
+  return `${tt(TX.open)}${Array.isArray(raw) ? `${tr(raw[0])} · ${String(raw[1]).split(' · ').map(tr).join(' · ')}` : String(raw).slice(0, 60)}${tt(TX.close)}`;
 }
 
-/** Les trois premiers champs, puis « et n autres » ; deux ou trois : le dernier après « et ». */
-function fieldsOf(paths, h) {
-  const names = paths.slice(0, 3).map(p => labelOf(p, h)),
-    rest = paths.length - names.length;
+/** Les trois premiers champs, puis « et n autres » ; deux ou trois : le dernier après « et ». raws : rawOf de chaque champ. */
+function fieldsOf(raws, h) {
+  const names = raws.slice(0, 3).map(r => labelOf(r, h.tt)),
+    rest = raws.length - names.length;
   if (rest > 0) return names.join(', ') + h.tt(TX.others, {
     n: rest
   });
@@ -103,17 +122,40 @@ export function say(C, calc, tt, S, link, fallback) {
       } : null
     };
   }
-  const id = String(sheet.id || ''),
-    name = sheet.name ? String(sheet.name) : h.A?.label?.(codeOf(sheet)) || codeOf(sheet) || id,
-    quoted = `${h.tt(TX.open)}${name}${h.tt(TX.close)}`; // l'ergonome, 14/12 : « la fiche « Inventé ZZX1 » n'a pas de … »
+  return sayRaw(calc, carry(C, calc, S), tt, link);
+}
+
+/** Ce qu'un autre écran garde pour dire la phrase sans la fiche (la Carte : quote.nav.missing) : { fields, labels (rawOf), sheet: { id, name } },
+ *  ou null quand rien ne manque à une fiche à soi. */
+export function carry(C, calc, S) {
+  const m = missing(C, calc),
+    sheet = C?.sheet;
+  if (m.kind !== 'gaps') return null;
+  const id = String(sheet.id || '');
   return {
-    main: h.tt(calc === 'quote' ? TX.quote : TX.level, {
-      name: quoted,
-      fields: fieldsOf(m.fields, h)
+    fields: m.fields.slice(0, 8),
+    labels: m.fields.slice(0, 8).map(p => rawOf(p, S?.A)),
+    sheet: {
+      id,
+      name: sheet.name ? String(sheet.name) : S?.A?.label?.(codeOf(sheet)) || codeOf(sheet) || id
+    }
+  };
+}
+
+/** La phrase d'une fiche incomplète et son lien, depuis ce que carry a gardé (voir l'en-tête) ; null sans manque. */
+export function sayRaw(calc, k, tt, link) {
+  if (!k?.fields?.length || !k.sheet) return null;
+  const name = `${tt(TX.open)}${String(k.sheet.name || k.sheet.id || '')}${tt(TX.close)}`; // l'ergonome, 14/12 : « la fiche « Inventé ZZX1 » … »
+  return {
+    main: tt(['quote', 'time', 'wx'].includes(calc) ? TX[calc] : TX.level, {
+      name,
+      fields: fieldsOf(Array.isArray(k.labels) && k.labels.length === k.fields.length ? k.labels : k.fields, {
+        tt
+      })
     }),
     link: {
-      href: `${h.link(id)}&field=${encodeURIComponent(m.fields[0])}`,
-      label: h.tt(TX.fill),
+      href: `${link(String(k.sheet.id || ''))}&field=${encodeURIComponent(k.fields[0])}`,
+      label: tt(TX.fill),
       attr: 'data-sheetgap="fill"'
     }
   };
@@ -122,4 +164,9 @@ export function say(C, calc, tt, S, link, fallback) {
 /** La phrase et son lien, en HTML (le devis). */
 export function html(said, esc) {
   return !said ? '' : `<span class="f-warn" data-sheetgapline>${esc(said.main)}</span>${said.link ? ` <a class="fu-linkbtn" href="${esc(said.link.href)}" ${said.link.attr}>${esc(said.link.label)}</a>` : ''}`;
+}
+
+/** La phrase d'une fiche à soi incomplète pour ce calcul, en HTML ; '' sinon (voir l'en-tête). */
+export function gapHtml(C, calc, tt, S, link, esc) {
+  return missing(C, calc).kind === 'gaps' ? html(say(C, calc, tt, S, link, ''), esc) : '';
 }

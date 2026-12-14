@@ -21,8 +21,15 @@
 //     croisière, l'altitude d'un TOC ou d'un TOD), trueDeg, magDeg, magVar, wind ({ dirDeg, kt } ou null), tasKt, iasKt, iasWhy (null, ou
 //     'default' | 'sheetTas' | 'model' : la vitesse qui a fait le temps quand la Vi manque), wcaDeg, headingMagDeg, headingTrueDeg, gsKt,
 //     min (minutes entières), cum (minutes entières depuis le lâcher des freins) }.
+//   navLegs({ points, distanceNm, legWinds, wind, course, missing }) → { rows, windKnown, magKnown, tasKt: null, missing } ou null : le plan SANS
+//     horaire (l'ergonome, 14/12 : la vitesse vraie manque, aucun temps n'est inventé) — une ligne par point, la distance et la route
+//     (vraie, magnétique), le vent ; cap, vitesses et temps à null (« — » à l'écran) ; missing : ce qui manque à la fiche (sheet_gaps.js
+//     carry : champs, libellés, fiche), dit une fois en tête du plan par la Carte.
+//   timeless(nav, S) → le résumé du devis écrit dans le vol quand la vitesse vraie manque : { block, trip, minutes, legs: null, nav, … } — aucun
+//     carburant ni temps (null), le plan sans horaire ; null sans plan. S : l'état de Carburant (S.C.sheet, S.C.nm, S.flight.level, S.settings).
 import {
-  rhumbCourse
+  rhumbCourse,
+  rhumbNm
 } from '../../frame/lib/geo.js';
 import {
   iasFromTas,
@@ -145,5 +152,82 @@ export function navRows({
     windKnown: rows.some(r => r.wind),
     magKnown: rows.some(r => r.magVar != null),
     tasKt: +planTasKt > 0 ? Math.round(+planTasKt) : null
+  };
+}
+
+/** Le plan sans horaire (voir l'en-tête) : les distances au compas, mises à l'échelle de distanceNm comme l'horaire de progress.js. */
+export function navLegs({
+  points,
+  distanceNm,
+  legWinds,
+  wind,
+  course,
+  missing
+}) {
+  const pts = (points || []).filter(placed);
+  if (pts.length < 2) return null;
+  const raw = [0];
+  for (let i = 1; i < pts.length; i++) raw.push(raw[i - 1] + rhumbNm(pts[i - 1], pts[i]));
+  const k = +distanceNm > 0 && raw.at(-1) > 0 ? +distanceNm / raw.at(-1) : 1,
+    fallback = finite(wind?.dirDeg) && finite(wind?.speedKt) ? {
+      dirDeg: +wind.dirDeg,
+      kt: +wind.speedKt
+    } : null,
+    rows = pts.slice(1).map((b, j) => {
+      const a = pts[j],
+        trueDeg = rhumbCourse(a, b),
+        mv = typeof course === 'function' ? course(a, b)?.magVar ?? null : null,
+        w = legWinds?.[j] && finite(legWinds[j].dirDeg) && finite(legWinds[j].kt) ? {
+          dirDeg: Math.round(+legWinds[j].dirDeg),
+          kt: Math.round(+legWinds[j].kt)
+        } : fallback && {
+          dirDeg: Math.round(fallback.dirDeg),
+          kt: Math.round(fallback.kt)
+        };
+      return {
+        to: String(b.id || ''),
+        kind: 'point',
+        nm: r1(raw[j + 1] * k),
+        legNm: r1((raw[j + 1] - raw[j]) * k),
+        phase: null,
+        ft: null,
+        trueDeg: r1(turn(trueDeg)),
+        magDeg: mv == null ? null : r1(turn(trueDeg - mv)),
+        magVar: mv,
+        wind: w || null,
+        tasKt: null,
+        iasKt: null,
+        iasWhy: null,
+        wcaDeg: null,
+        headingTrueDeg: null,
+        headingMagDeg: null,
+        gsKt: null,
+        min: null,
+        cum: null
+      };
+    });
+  return {
+    rows,
+    windKnown: rows.some(r => r.wind),
+    magKnown: rows.some(r => r.magVar != null),
+    tasKt: null,
+    missing: missing && typeof missing === 'object' ? missing : null
+  };
+}
+
+/** Le résumé du devis sans vitesse vraie (voir l'en-tête). */
+export function timeless(nav, S) {
+  if (!nav?.rows?.length) return null;
+  return {
+    block: null,
+    trip: null,
+    unit: S?.C?.sheet?.unit || 'kg',
+    minutes: null,
+    levelFt: +S?.flight?.level?.ft || null,
+    approx: false,
+    taxiMin: +S?.settings?.taxiMin || 0,
+    distanceNm: Math.round((+S?.C?.nm || 0) * 10) / 10,
+    legs: null,
+    nav
   };
 }

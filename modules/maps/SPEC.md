@@ -1340,6 +1340,17 @@ cursor until all fingers are up.
 - **The chain** (`quote.nav` is a file read by another module, so it has its case): D414 opens Fuel on the flight, which computes its
   quote and writes the plan (`modules/fuel/nav_plan.js`), then opens the Map on the flight as Fuel wrote it; the Map holds the plan
   unchanged and each line shown is a line of that plan (the values pinned once).
+- **No true airspeed** (the ergonomist, 14 Dec 2026; D433): the plan stays — each leg its distance and track, times, speeds and running
+  total « — » — and the cause is said ONCE, as the first reserve line, by Fuel's common phrase (`modules/fuel/sheet_gaps.js` `sayRaw`
+  from `quote.nav.missing`: « Temps indisponibles : la fiche « … » n'a pas de « Croisière · TAS (kt) ». ») with « Compléter la fiche »
+  as its gesture — not when the follow-up unfolded beside says it (`S.followGap`; the open view is redrawn when that changes): the cause
+  is never written twice on one screen; the « wind unknown » line is not said (it speaks of a ground speed equal to a TAS there is not).
+  Without a speed the heading is not computed: the track (true, or magnetic when the declination is known) takes the heading's column
+  (« Rv » / « Rm »), so the line visible at 390 keeps a true value. The follow-up
+  (`follow.js`) has no default speed any more: without a real ground speed nor the plan's, its line gives the next point, its distance
+  and the track (« NEPIX 62 NM → 125° »), no time, and unfolded, the same phrase under the next point; the descent « — ». « Prévu au
+  point » shows a fuel only for a flight with a quote (`quote.block`): `progress.fuelRemainingKg` is written by Fuel from the quote
+  (block − burnt) and a value left from before is no forecast, « — ».
 
 ## 9. The weather cross-section
 
@@ -1548,7 +1559,8 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
     (above) gives way; without a fix for 20 s it comes back; a map moved by the user repaints the svg at the new projection (`S.liveMove`, called by `draw.js`).
     The live points are not kept: after a reload the trail is the frame's again (10 s, 30 m).
   - **the progress line** (first of the notes): ahead or late in minutes and NM (both positions projected on the route;
-    time at `actual.gsKt`, else 250 kt), cross-track distance and side, actual altitude against the planned one; without an
+    time at `actual.gsKt`, else the ground speed of the navigation plan at the planned point; without either, NM only — no 250 kt,
+    the ergonomist, 14 Dec 2026, D433), cross-track distance and side, actual altitude against the planned one; without an
     actual position "GPS or network not enabled" with a button that calls `ctx.live.enable()` (also said once by
     notification);
   - **Follow** (overlay toggle, shown only while started): keeps the map centred on the actual position at each update (a
