@@ -134,6 +134,11 @@ aerodb reads files only through a reader with the frame's data contract:
 - `read(path, { policy: 'reference', wait: true })` → `{ value | text, rev, cached, at }`, or `null` when the file is
   absent (or offline without a copy). `value` is the parsed JSON; otherwise `text` is parsed. `rev` is opaque: compare
   revisions only with each other.
+- **The kept copy is served** (14 Dec 2026; `held.js`, loaded on demand): aerodb reads the published base with `kept: true`: a copy older than the repository tree answers at once
+  (marked `stale`), the new one is read behind and its arrival is announced by `watch` (the zone is re-read and `change` emitted). When the cycle in force
+  cannot be read at all, the previous cycle the device holds serves (`cached: true`, never a network request), is asked again after a minute, and gives way
+  to the new cycle on arrival (`awaited: true`, counted in the data layer's `status().newer`). Such a zone proves no absence. A sync
+  that removed the old cycle from the repository removed the device copy too: then there is nothing to serve.
 - `list(prefix)` → paths, or `null` when no listing is known (launcher without a listing, first launch offline).
 - **A read answers or fails, never pending** (31 Oct 2026, after BUGS SOG's D86 / D87): each read of a zone's part has a
   bound, `readWait` (an option of `create`, 10 s by default), after which it gives nothing, like an unreadable file (the part is asked
@@ -255,7 +260,9 @@ the suite root) and has no listing.
 | `vfrIndex()` | the aerodromes of the VFR compilation with their counts, or null before any import |
 | `cities(q)` | towns of the area, or by `q.prefix` (most populated first), `q.n` at most |
 | `find(text, n)` | ranked places: `{ label, lat, lon, name, kind, code }` |
-| `coords(ident)`, `coordsAll(ident)` | position of an identifier; every place carrying it |
+| `coords(ident)`, `coordsAll(ident)` | position of an identifier; every place carrying it. A null does not say why: a caller that writes anything about a code without a position uses `lookup` or `unread` |
+| `lookup(ident, opts)` | three answers: `{ state: 'found', place }`, `{ state: 'absent' }` (everything that could carry it was read), `{ state: 'unavailable', why, retryIn }`; bounded by `readWait` |
+| `unread(ident)` | after a null: true when the database could not read all that could carry the identifier (« not checked », never « unknown »); no new read |
 | `aircraft()` | the aircraft registry (§ 5 bis): the types (`canonical`, `related`, `record`, `classify`, `codeOf`, `displayName`, `label`, `perf`, `estimate`, `searchTypes`, `size`) and `search`, `resolve`, `aircraftOf`, `sheets`, `fleetTypes`, `lib` (AeroDBSheets) |
 | `stats()` | per loaded zone: cycle, format, MB read, each file read (kind, KB, ms), indexes built |
 | `offline.supported()` | `{ cached, evict }`: what the reader allows |

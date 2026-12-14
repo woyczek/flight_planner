@@ -25,6 +25,12 @@ export const TX = {
   runnerNone: ['Sans lanceur : lecture seulement', 'No launcher: read only', 'Ohne Starter: nur Lesen',
     'Sin lanzador: solo lectura'
   ],
+  // 14 déc. 2026 : la copie gardée sert pendant que la neuve se lit (status().newer)
+  newer: ['Une révision plus récente attend : la copie de cet appareil sert en attendant.',
+    'A newer revision is waiting: this device’s copy is used meanwhile.',
+    'Eine neuere Fassung steht aus: bis dahin dient die Kopie dieses Geräts.',
+    'Hay una revisión más reciente pendiente: mientras tanto se usa la copia de este dispositivo.'
+  ],
   headError: ['Cycle AIRAC indisponible : le catalogue des sources n’a pas pu être lu.',
     'AIRAC cycle unavailable: the source catalogue could not be read.',
     'AIRAC-Zyklus nicht verfügbar: der Quellenkatalog konnte nicht gelesen werden.',

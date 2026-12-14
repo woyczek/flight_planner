@@ -801,7 +801,16 @@ export async function mount(el, ctx) {
   S.stops.push(wireFolds(S.body, onFold)); // les plis à clé ; l'écouteur est retiré au démontage (S.stops)
   // la couverture par État dépend de la table de couverture d'aerodb : redemandée quand il annonce { coverage: true }
   if (ctx.aerodb?.on) S.stops.push(ctx.aerodb.on('change', onAerodbChange));
-  const me = S;
+  // « Une révision plus récente attend » (14 déc. 2026) : dite ici et dans la ligne d'état, jamais sous les champs
+  const me = S,
+    newer = st => {
+      if (S !== me) return;
+      me.newer = st?.newer > 0;
+      const p = me.body?.querySelector('[data-newer]');
+      if (p && p.hidden === me.newer) p.hidden = !me.newer;
+    };
+  if (ctx.data.onStatus) S.stops.push(ctx.data.onStatus(newer));
+  Promise.resolve(ctx.data.status?.()).then(newer, () => {});
   const [journal, known] = await Promise.all([ctx.data.get(JOURNAL).catch(() => null), readVerbs()]);
   if (S !== me) return; // démonté pendant la lecture
   S.journal = M.journalList(journal);

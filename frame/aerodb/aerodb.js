@@ -663,7 +663,8 @@
       let timer = 0;
       const got = reader.read(path, {
         policy: 'reference',
-        wait: true
+        wait: true,
+        kept: true
       });
       return (bounded ? Promise.race([got, new Promise(res => timer = setTimeout(() => {
         // la borne : on cesse d'ATTENDRE (SOG-0349) ; la lecture, partagée par le cadre, CONTINUE : jamais `abandon` ici (un gros fichier sur le réseau mobile était coupé à la borne et relancé de zéro à chaque question)
@@ -703,7 +704,8 @@
         entry.settled = Promise.resolve().then(() => reader.read(path, {
           policy: 'reference',
           wait: true,
-          detail: true
+          detail: true,
+          kept: true
         })).then(r => {
           if (r && r
             .unreadable
@@ -876,28 +878,11 @@
         };
       })();
     }
-    /** La base est-elle prête, en cours de lecture, sans accès ou non publiée ? 'loading' (liste ou zone en cours de
-     *  lecture : rien n'est encore su), 'ready' (des zones publiées, lues ou gardées ici), 'noaccess' (rien pour la lire sur
-     *  cet appareil : ni lanceur ni dépôt réglé), 'offline' (rien de publié connu et pas de réseau), 'unpublished' (l'accès
-     *  marche, rien n'est publié), 'idle' (jamais demandée). Ne lit rien. */
-    async function baseState() {
-      if (listing || loading.size || [...slow.values()].some(e => e.late)) return {
-        state: 'loading',
-        asked,
-        loading: [...loading.keys()],
-        pending: [...slow.values()].filter(e => e.late).length
-      };
-      if (!asked || !listedP) return {
-        state: access() ? 'idle' : 'noaccess',
-        asked
-      };
-      const n = Object.keys((await listedP).zones || {}).length;
-      return {
-        state: n ? 'ready' : !access() ? 'noaccess' : navigator.onLine === false ? 'offline' : 'unpublished',
-        asked,
-        zones: n
-      };
-    }
+    /** Les lectures en échec ou en attente (held.js) : position en trois états, cycle précédent tenu, état de la base. */
+    const heldDo = fn => loadOwn('held.js', 'AeroDBHeld').then(() => fn(window.AeroDBHeld)),
+      lent = () => [published, loaded, reader, emit, valueOf, fold, slow, readWait, api],
+      baseState = () => heldDo(H => H.baseState(listing, loading, slow, asked, listedP, access)),
+      keptCycle = (id, e, wanted) => e ? heldDo(H => H.keptCycle(lent(), id, e, wanted)).catch(() => null) : null;
     /** Cycle à lire parmi ceux publiés : le plus récent déjà en vigueur, sinon le plus ancien (publié d'avance). */
     const pickCycle = list => {
       const today = new Date(now()).toISOString().slice(0, 10),
@@ -1443,7 +1428,9 @@
     /** Zone ouverte (cycle et format choisis ; rien n'est encore lu en format découpé) ; null si absente. Sans liste ni
      *  manifeste : cycles AIRAC récents sondés (découpé, puis entier). */
     function loadZone(id) {
-      if (loaded.has(id)) return Promise.resolve(loaded.get(id));
+      const cur = loaded.get(id);
+      // une zone tenue dans son cycle précédent (`behind`) redemande le cycle en vigueur au bout d'une minute (hors ligne revenu : rien d'autre ne le ferait)
+      if (cur && !(cur.behind && Date.now() >= cur.retryAt)) return Promise.resolve(cur);
       if (missing.has(id)) return Promise.resolve(null);
       if (loading.has(id)) return loading.get(id);
       const p = (async () => {
@@ -1471,13 +1458,13 @@
                 zone: id,
                 kind: 'meta'
               }, got => {
+                if (got && loaded.get(id)?.behind === cycle) loaded.delete(id); // il remplace le précédent gardé
                 if (got) emit({ // la méta de la zone est arrivée : la zone s'ouvre à la prochaine question, la Carte se repeint
                   zone: id,
                   cycle
                 });
               });
-            if (r?.late)
-              return null; // la zone est « en cours » : pas lue cette fois, JAMAIS dite absente ni retenue comme manquante ; la prochaine question s'y raccroche
+            if (r?.late) return keptCycle(id, e, cycle); // « en cours », jamais dite absente : le cycle précédent gardé répond
             if (r) {
               Object.assign(z, {
                 split: true,
@@ -1518,9 +1505,11 @@
             return z;
           }
         }
-        // absente : retenue seulement si rien ne la dit publiée (sondage) ; publiée mais illisible (hors ligne, zone non
-        // gardée) : redemandée à la prochaine question
-        if (!e) missing.add(id);
+        const held = await keptCycle(id, e, cycles[0]); // le cycle en vigueur est illisible : le précédent gardé, s'il y en a un
+        if (held) return held;
+        // absente : retenue seulement si la LISTE ne la dit pas publiée (sondage) ; publiée mais illisible (hors ligne, zone non
+        // gardée), ou aucune liste lue : redemandée à la prochaine question — rien n'est dit « absent » sans avoir rien lu
+        if (!e && pub) missing.add(id);
         return null;
       })().finally(() => {
         loading.delete(id);
@@ -3527,6 +3516,9 @@
           }))
         } : place(best);
       },
+      /** Trois états ({ state: 'found' | 'absent' | 'unavailable' }) et, après un coords() sans réponse, « non vérifié » (held.js). */
+      lookup: (ident, opts) => heldDo(H => H.lookup(lent(), ident, opts)),
+      unread: ident => heldDo(H => H.notRead(lent(), fold(ident))).catch(() => true),
       /** Où est ce nom, et si on ne le trouve pas, pourquoi (SOG-0142) : { found: <coords, avec near : le plus proche et ses homonymes écartés> | null, unknown?: { reason, zone?, via?, position? } }.
        *  Introuvable parmi les aérodromes, balises, points et VRP des zones publiées, le nom est cherché comme extrémité d'une voie aérienne publiée (une voie le nomme avec sa position) : `unknown.reason` est alors
        *  'zone-not-built' (la zone du pays où il se trouve n'est pas construite : `zone` est celle qu'on attend) ou 'no-points' (la zone est construite mais sans source de points : openAIP n'en porte pas) ; `via` : la voie qui le nomme ;
@@ -3668,7 +3660,8 @@
     const changedRev = async p => {
       if (!revs.has(p)) return false;
       const r = await reader.read(p, {
-        policy: 'reference'
+        policy: 'reference',
+        kept: true
       }).catch(() => null);
       return !!r && (r.rev || '') !== revs.get(p);
     };

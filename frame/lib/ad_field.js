@@ -45,6 +45,11 @@ import {
 } from './text.js'; // SOG-0468 (2) : le pliage des textes, une fois dans le cadre
 const TX = {
   unknown: ['inconnu', 'unknown', 'unbekannt', 'desconocido'],
+  // 14 déc. 2026 : la base n'a pas pu être lue — ce n'est pas « inconnu »
+  unavailable: ['non vérifié : base aéronautique indisponible', 'not checked: aeronautical database unavailable',
+    'nicht geprüft: Luftfahrtdatenbank nicht verfügbar',
+    'sin verificar: base aeronáutica no disponible'
+  ],
   listLabel: ['Terrains proposés', 'Suggested aerodromes', 'Vorgeschlagene Flugplätze', 'Aeródromos propuestos'],
   // SOG-0480 : le genre d'un point proposé
   navaid: ['balise', 'navaid', 'Funkfeuer', 'radioayuda'],
@@ -80,6 +85,8 @@ const fold = foldLower;
  *  demande est refaite toutes les secondes (au plus 60 fois), jamais en parallèle d'une frappe ; fermée, ou le texte changé, elle cesse. */
 const RETRY_MS = 1000,
   RETRY_MAX = 60;
+/** Ce que nameOf rend quand la base n'a pas pu être lue. */
+const DOWN = Symbol('unavailable');
 /** Longueur minimale du texte pour proposer. */
 const MIN_CHARS = 2;
 /** La forme d'un code de terrain (isCode, isIcao, isIcaoAlpha) : définie dans adnames.js (calcul pur, lu aussi sans écran), réexportée
@@ -112,8 +119,10 @@ export function createAdField(host) {
     KEYS = (Array.isArray(host.keys) ? host.keys : []).map(String), // les champs qui portent un terrain, donnés par l'écran
     tt = (row, v) => ctx.t(row, v),
     TXT = mountTexts(host.texts), // les textes de CE montage : ceux du bloc, ou ceux que l'écran donne (host.texts)
-    names = new Map(), // code → nom ('' si connu sans nom) ou null (aucune réponse d'aerodb) ; vidé à chaque changement de la base
+    names = new Map(), // code → nom ('' si connu sans nom) ou null (ABSENT de la base) ; vidé à chaque changement de la base
+    down = new Map(), // code → { at, wait } : base indisponible, jamais gardé comme « inconnu » ; redemandé passé `at`
     asked = new Map(); // code → promesse en cours (une seule demande par code)
+  let again = 0; // la reprise en attente d'un code dont la base était indisponible
   let retry = 0; // la reprise en attente d'une liste 'loading' (SOG-0853)
   /** Corps de l'écran, ou null s'il est démonté. */
   const body = () => host.gone() ? null : host.body(),
@@ -140,20 +149,53 @@ export function createAdField(host) {
       }
     });
 
-  /** Nom d'un code déjà connu (chaîne, '' ou null) ; undefined et demande lancée sinon (la ligne se redessine à la réponse). */
+  /** La réponse d'aerodb sur un code, en trois états ; un aerodb sans lookup() (ancien, simulé) : coords(). Une erreur n'est jamais « absent ». */
+  const ask = async code => {
+    const A = ctx.aerodb;
+    if (typeof A.lookup === 'function') return A.lookup(code);
+    const place = await A.coords(code);
+    return place ? {
+      state: 'found',
+      place
+    } : {
+      state: 'absent'
+    };
+  };
+  /** Une seule minuterie, armée sur la plus proche des reprises à venir : un code à 60 s ne retarde pas la reprise d'un code à 5 s. */
+  function arm() {
+    clearTimeout(again);
+    const later = [...down.values()].map(d => d.at).filter(at => at > Date.now());
+    if (later.length) again = setTimeout(() => {
+      if (host.gone()) return;
+      paint(); // redemande les codes affichés dont l'heure est passée
+      arm();
+    }, Math.min(...later) - Date.now() + 50);
+  }
+  /** Nom d'un code déjà connu (chaîne, '' ou null : absent) ; DOWN : la base est indisponible ; undefined et demande lancée sinon (la ligne se redessine à la réponse). */
   function nameOf(code) {
     if (names.has(code)) return names.get(code);
+    const wait = down.get(code);
+    if (wait && Date.now() < wait.at) return DOWN;
     if (!asked.has(code) && ctx.aerodb?.coords) {
-      const p = Promise.resolve().then(() => ctx.aerodb.coords(code)).then(place => place ? adLabel({
-          ...place,
-          icao: code
-        }) : null)
-        .catch(() => null);
+      const p = Promise.resolve().then(() => ask(code)).catch(() => null).then(r => r?.state === 'found' ? adLabel({
+        ...r.place,
+        icao: code
+      }) : r?.state === 'absent' ? null : DOWN);
       asked.set(code, p);
       p.then(n => {
         asked.delete(code);
         if (host.gone()) return;
-        names.set(code, n);
+        if (n === DOWN) {
+          const ms = Math.min(60000, (down.get(code)?.wait || 2500) * 2);
+          down.set(code, {
+            at: Date.now() + ms,
+            wait: ms
+          });
+        } else {
+          names.set(code, n);
+          down.delete(code);
+        }
+        arm();
         paint();
       });
     }
@@ -182,15 +224,16 @@ export function createAdField(host) {
         continue;
       }
       el.dataset.code = code;
-      const text = !code ? '' : n === null ? tt(TXT.unknown) : adLine({
+      const text = !code ? '' : n === DOWN ? tt(TXT.unavailable) : n === null ? tt(TXT.unknown) : adLine({
         name: n
       }, code);
       if (el.textContent !== text) el.textContent = text;
       if (el.title !== text) el.title = text;
-      el.dataset.state = !code ? 'empty' : n === null ? 'unknown' : 'found';
+      el.dataset.state = !code ? 'empty' : n === DOWN ? 'unavailable' : n === null ? 'unknown' : 'found';
     }
     for (const el of b.querySelectorAll('[data-adtext]')) {
-      const n = nameOf(String(el.dataset.code || '').toUpperCase()) || '';
+      const got = nameOf(String(el.dataset.code || '').toUpperCase()),
+        n = typeof got === 'string' ? got : '';
       if (el.textContent !== n) el.textContent = n;
     }
   }
@@ -363,6 +406,7 @@ export function createAdField(host) {
   // la base change (zone chargée, fichier publié) : les noms gardés sont refaits
   const off = ctx.aerodb?.on?.('change', () => {
     names.clear();
+    down.clear();
     paint();
   });
   return {
@@ -378,7 +422,7 @@ export function createAdField(host) {
     /** Le code est-il un terrain qu'aerodb connaît ? Promesse de vrai ou faux (le nom demandé une fois, gardé comme pour la ligne). */
     known: code => {
       const n = nameOf(code);
-      if (n !== undefined) return Promise.resolve(n !== null);
+      if (n !== undefined) return Promise.resolve(n !== null); // indisponible : le code tapé est gardé, jamais refusé comme inconnu
       return (asked.get(code) || Promise.resolve(null)).then(x => x !== null && x !== undefined);
     },
     /** Le texte (déjà en majuscules) est-il un code de terrain complet ? Quatre signes, ou le code de liste d'une hélistation (CODE) :
@@ -401,9 +445,12 @@ export function createAdField(host) {
     },
     /** Le nom gardé d'un code : chaîne ('' sans nom), null (inconnu d'aerodb), undefined (pas encore demandé ou en cours). */
     nameKnown: code => names.get(code),
+    /** Vrai tant que la base n'a pas pu dire ce code (jamais « inconnu » pour l'écran). */
+    unavailable: code => down.has(code),
     /** Arrête l'abonnement à la base. */
     stop: () => {
       clearTimeout(retry);
+      clearTimeout(again);
       if (typeof off === 'function') off();
     }
   };

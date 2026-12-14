@@ -6277,3 +6277,19 @@ The user: « On a les points, et le tableau d'ordre. Je cherche la définition d
 - **Measured (14 Dec, real VACs of this workstation, temporary folder):** LFBH, LFBD, LFCY read and calibrated automatically in 1.5 to 2.1 s each; LFBG read, no calage found by the author's tool.
 - **Said, not solved:** a gesture that arrives during the reading of one PDF waits for it (the job stops between two PDFs); non-SIA charts stay in the capped cache.
 - **After the first delivery (same day):** the state says `vacAt`, so that the line of an absent VAC is said per aerodrome (the ergonomist); a list of the clicks that cannot be read is no longer an empty one (Sécurisation): no copy, nothing written, and a list too big to be read again is not written; the rename of the list is tried again when Windows refuses it because another thread reads it (the first click after another could leave its chart in the cache).
+
+## 14 December 2026 — absent or not read; the kept copy is served
+
+- **Seen by the user:** « inconnu » under Departure LFRN, Arrival LFBG and Alternate LFOB while the repository was limiting requests. Three real
+  aerodromes accused because nothing had been read.
+- **Ruling (ergonomics):** the kept copy is served until the new one arrives, open screens re-read by themselves; three states, the words in the shared
+  field; no module reads a bare null as « absent »; proven both ways.
+- **Choice:** `coords()` keeps its contract (place or null). The reason is a second question, `unread(ident)`, asked only after a null and costing no
+  read; `lookup()` joins the two and bounds the wait, since with no copy at all the zone list itself waits for the whole limit.
+- **A name is remembered absent** only when a zone list was read and does not publish it.
+- **The previous cycle serves** only from the device (`cached`), only when the cycle in force cannot be read, and proves no absence.
+- **Limit:** publication removes a zone's older cycles from the repository, and the sync then deletes the device copies with them: after such a pass
+  the previous cycle cannot serve and the answer is « not checked » until the new one arrives. Keeping them needs a change in the frame's sync.
+- **Not done here:** the red flight warning (Features) takes `lookup()`; the status line of the frame shows `status().newer` with the frame's agreement.
+- **Two new files** (I65, both files were at their ceiling): `frame/aerodb/held.js` (three states, the previous cycle held, `baseState` moved there;
+  loaded on demand, precached by the service worker) and `modules/fuel/unread.js` (route names without a position: zone lines, names not read).

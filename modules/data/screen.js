@@ -123,6 +123,7 @@ export const STYLE = `
 [data-module="data"] details.d-more{margin-top:8px}
 [data-module="data"] .f-group>.f-card{margin-top:var(--sog-gap-s)}
 [data-module="data"] [data-data-head] p{margin:2px 0}
+[data-module="data"] [data-data-head] p[data-newer][hidden]{display:none}
 [data-module="data"] [data-build] h2,[data-module="data"] [data-build] h3{margin:8px 0 4px}
 [data-module="data"] .d-choice{min-width:0}
 [data-module="data"] .d-opts{display:grid;gap:0}
@@ -443,7 +444,7 @@ function headHtml() {
       n: h.daysToNext
     });
   return `<section class="f-card" data-data-head><p class="d-headline"><span class="f-muted">${esc(tt(TX.cycleNow))}</span> <b data-cycle-now>${esc(h.id)}</b>
-    <span class="f-muted" data-cycle-dates>${esc(tt(TX.cycleDates, { a: dateWords(h.date), b: dateWords(h.end) }))} · ${esc(next)}</span> <span class="f-muted">·</span> ${runner}</p>${pdfLibsHtml()}</section>`;
+    <span class="f-muted" data-cycle-dates>${esc(tt(TX.cycleDates, { a: dateWords(h.date), b: dateWords(h.end) }))} · ${esc(next)}</span> <span class="f-muted">·</span> ${runner}</p><p class="f-note" data-newer${S.newer ? '' : ' hidden'}>${esc(tt(TX.newer))}</p>${pdfLibsHtml()}</section>`;
 }
 /** Une ligne de la liste des États : le point de couleur (jamais la couleur seule : le libellé suit), le motif et les États. */
 function stateLineHtml(l) {

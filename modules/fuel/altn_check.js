@@ -63,9 +63,9 @@ const crit = (k, state, code, v = {}) => ({
 });
 
 /** Critère PISTE (voir l'en-tête). */
-export function runwayOf(ad, minFt, type) {
+export function runwayOf(ad, minFt, type, unread = false) {
   if (!(num(minFt) && +minFt > 0)) return crit('rwy', 'grey', 'rwyNoSheet');
-  if (!ad) return crit('rwy', 'grey', 'rwyNoAd');
+  if (!ad) return crit('rwy', 'grey', unread ? 'rwyUnread' : 'rwyNoAd'); // 14 déc. 2026 : base non lue ≠ terrain inconnu
   const t = String(type || 'HARD').toUpperCase(),
     rws = Array.isArray(ad.runways) ? ad.runways.slice(0, 60) : [],
     m = Math.round(+minFt);

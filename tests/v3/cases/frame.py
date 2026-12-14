@@ -19333,3 +19333,10 @@ def a603(c):
     c.js("document.querySelector('[data-q=Q-0001]').scrollIntoView({block: 'center'})")
     c.shot(f'A603_decisions_answered_screen_{c.width}_{lang}_delivered.png')
     c.check_errors()
+
+
+@case('K1713', "An aerodrome the database could not read is not « unknown »: with no copy and a rate-limited repository the answer is « not checked » (never « unknown »); with a newer revision announced and the reads held back, the aerodrome is FOUND in the kept copy, and the screens re-read by themselves when the new one arrives; a previous cycle serves while the current one is awaited", 'A',
+      tags=('launcher',), designs=('standard',), screens=False, night=False,
+      rule='14 Dec 2026 (ergonomics, from the user: « inconnu » under three aerodromes while GitLab limited requests): three states in one place, the kept copy served, proven both ways.')
+def k1713(c):
+    _bench(c, 'frame/aerodb/test/unread.html', '__unreadBench')

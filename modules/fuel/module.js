@@ -93,6 +93,7 @@ const {
   gesture
 } = PL;
 import * as AW from './auto_words.js'; // les phrases d'« Auto » sur la ligne du niveau (extrait, I65)
+import * as UN from './unread.js'; // les noms sans position et la base non lue
 import * as RF from './route_refused.js'; // SOG-0658 : la ligne d'un calcul de route refusé (extrait)
 import * as BZ from '../../frame/lib/busy.js'; // SOG-0916 : l'opération d'un poste occupé, dans les mots du cadre
 import {
@@ -147,6 +148,7 @@ const OFP_PATH = 'cache/fuel/last_ofp.json',
 
 // ---------------------------------------------------------------- textes [fr, en, de, es]
 const TX = {
+  ...UN.TEXTS, // « non vérifié » : les phrases d'une base non lue (unread.js)
   plan: ['Devis', 'Quote', 'Berechnung', 'Cálculo'],
   sheets: ['Fiches', 'Sheets', 'Datenblätter', 'Fichas'],
   aircraft: ['Aéronef', 'Aircraft', 'Luftfahrzeug', 'Aeronave'],
@@ -744,6 +746,9 @@ const TX = {
       'Runway: not checked — the aircraft sheet gives no minimum runway length.',
       'Piste: nicht geprüft — das Luftfahrzeugblatt nennt keine Mindestpistenlänge.',
       'Pista: no comprobada — la ficha de la aeronave no da longitud mínima de pista.'
+    ],
+    rwyUnread: ['Piste : non vérifiée — base aéronautique indisponible.', 'Runway: not checked — aeronautical database unavailable.',
+      'Piste: nicht geprüft — Luftfahrtdatenbank nicht verfügbar.', 'Pista: no comprobada — base aeronáutica no disponible.'
     ],
     rwyNoAd: ['Piste : non vérifiée — terrain inconnu de la base.', 'Runway: not checked — aerodrome unknown to the base.',
       'Piste: nicht geprüft — Flugplatz der Datenbank unbekannt.', 'Pista: no comprobada — aeródromo desconocido en la base.'
@@ -1753,6 +1758,7 @@ let ALTN_KEEP = null;
 /** Vrai si le montage s a été démonté ou remplacé pendant une attente (réponse réseau, base, dialogue) : la suite est
  *  abandonnée, rien n'est écrit dans l'état d'un autre montage. */
 const gone = s => S !== s;
+const lent = () => [gone, renderPts, tt, esc, lineOf, setLine, TX]; // ce que unread.js emprunte à l'écran
 /** Ce que la relecture au départ a changé, gardé hors de S (le module peut être remonté quand la vue double s'ouvre) :
  *  { at (started.at), text }. */
 let startNote = null;
@@ -5532,10 +5538,15 @@ async function altnChkDraw(C) {
     const late = () => new Promise(r => setTimeout(() => r(null), ALTN_CHK_WAIT_MS)),
       [ad, cov] = await Promise.all([Promise.race([altnAdOf(id).catch(() => null), late()]), Promise.race([Promise.resolve(S.ctx.aerodb
         ?.coverage?.(id)).catch(() => null), late()])]);
+    // le terrain sans réponse : inconnu de la base lue, ou base non lue (unread() ; une base qui ne le dit pas garde l'ancienne phrase)
+    const unread = !ad && !!s.ctx.aerodb?.unread && (await Promise.race([Promise.resolve(s.ctx.aerodb.unread(id)).catch(() => true),
+      late()
+    ])) !== false;
     if (gone(s) || S.altnData?.id !== id) return;
     S.altnData = {
       id,
       ad,
+      unread,
       cov
     };
     return altnChkDraw(S.C);
@@ -5565,7 +5576,8 @@ async function altnChkDraw(C) {
     min = Number.isFinite(+q?.minutes) ? +q.minutes + (Number.isFinite(+q?.alternate?.min) ? +q.alternate.min : 0) : NaN,
     t = Number.isFinite(dep) && Number.isFinite(min) ? Math.round(dep / 1000 + min * 60) : null,
     // SOG-0858 : la piste d'un hélicoptère n'est pas un critère
-    crits = [isHeli(sheet) ? null : AC.runwayOf(S.altnData.ad, sheet?.minRunwayLengthFt, sheet?.runwayType), AC.aidsOf(S.altnData.cov),
+    crits = [isHeli(sheet) ? null : AC.runwayOf(S.altnData.ad, sheet?.minRunwayLengthFt, sheet?.runwayType, S.altnData.unread), AC.aidsOf(
+        S.altnData.cov),
       AC.weatherOf(S.wx?.taf?.[id] || null, t, {
         read: !!S.wx,
         noTaf: !!S.wx?.noTaf
@@ -7542,7 +7554,8 @@ function renderPts() {
   // les noms de la route sans position (SOG-0035) : une ligne chacun, à sa place, avec sa raison ; pour le texte qui les a lus seulement
   const un = S.unres && S.unres.text === S.flight.route?.text ? S.unres.rows : [],
     why = S.unres?.zone ? tt(TX.ptUnresZone, S.unres.zone) : tt(TX.ptUnres),
-    unRows = i => un.filter(x => x.i === i).map(x => `<div class="f-item fu-pt fu-ptunres" data-unres-pt="${esc(x.id)}"${x.gap ? ` data-zone="${esc(x.gap.id)}" data-zstate="${esc(x.gap.state)}"` : ''}><span class="fu-ptid"><b>${esc(x.id)}</b><small class="f-warn">${esc(x.gap && ZG.stateText(x.gap, tt) || why)}</small></span><span class="fu-ptgap"></span></div>`).join('');
+    whyOf = x => x.unread ? tt(TX.ptUnreadRow) : x.gap && ZG.stateText(x.gap, tt) || why,
+    unRows = i => un.filter(x => x.i === i).map(x => `<div class="f-item fu-pt fu-ptunres" data-unres-pt="${esc(x.id)}"${x.gap ? ` data-zone="${esc(x.gap.id)}" data-zstate="${esc(x.gap.state)}"` : ''}><span class="fu-ptid"><b>${esc(x.id)}</b><small class="f-warn">${esc(whyOf(x))}</small></span><span class="fu-ptgap"></span></div>`).join('');
   let cur = plan,
     shown = un.length;
   // SOG-0081 : les segments fautifs du dernier contrôle, s'il porte sur le texte d'aujourd'hui
@@ -7611,10 +7624,14 @@ async function pointAction(act, i) {
         lon: +m[3]
       } : S.ctx.aerodb ? await xpBase(S.ctx.aerodb).coords(txt).catch(() => null) : null; // SOG-0375
     if (gone(s)) return;
-    if (!c || !Number.isFinite(+c.lat) || !Number.isFinite(+c.lon) || Math.abs(c.lat) > 90 || Math.abs(c.lon) > 180)
-      return S.ctx.notify(tt(TX.ptUnknown, {
+    if (!c || !Number.isFinite(+c.lat) || !Number.isFinite(+c.lon) || Math.abs(c.lat) > 90 || Math.abs(c.lon) > 180) {
+      // 14 déc. 2026 : « inconnu » seulement quand la base a été lue et ne le porte pas
+      const why = c ? null : await S.ctx.aerodb?.lookup?.(txt).catch(() => null);
+      if (gone(s)) return;
+      return S.ctx.notify(tt(why?.state === 'unavailable' ? TX.ptUnread : TX.ptUnknown, {
         id: txt
       }), 'warn');
+    }
     const p = {
       id: m ? m[1] : txt,
       lat: +c.lat,
@@ -8223,7 +8240,10 @@ function resolveRoute(normalize = true, wait = 500) {
         base: xpBase(S.ctx.aerodb), // SOG-0375
         procs: chosenProcNames(), // SOG-0372 (c) : la SID et la STAR choisies, jamais « inconnues »
         nat // SOG-0372 : « NATx » déplié par la route du jour
-      });
+      }),
+      // 14 déc. 2026 : parmi les noms sans position, ceux que la base n'a pas pu vérifier ne sont pas dits « inconnus »
+      unread = await UN.unreadOf(s.ctx.aerodb, unresolved),
+      absent = unresolved.filter(id => !unread.includes(id));
     if (gone(s) || seq !== S.routeSeq) return;
     S.routeDone = seq;
     if (!S.body)
@@ -8259,13 +8279,15 @@ function resolveRoute(normalize = true, wait = 500) {
       if (t.pt) last = t.pt;
       else if (unresolved.includes(t.keep) && !rows.some(x => x.id === t.keep)) rows.push({
         id: t.keep,
-        i: last ? points.indexOf(last) : -1
+        i: last ? points.indexOf(last) : -1,
+        unread: unread.includes(t.keep)
       });
     }
     for (const id of unresolved)
       if (!rows.some(x => x.id === id)) rows.push({
         id,
-        i: id === r.dep ? -1 : points.length - 1
+        i: id === r.dep ? -1 : points.length - 1,
+        unread: unread.includes(id)
       });
     S.unres = {
       text: r.text,
@@ -8277,8 +8299,10 @@ function resolveRoute(normalize = true, wait = 500) {
     scheduleWx();
     // écran Fiches ouvert entre-temps : pas de ligne des points non reconnus à écrire
     S.unresolvedNames = unresolved;
+    S.unreadNames = unread;
     const ut = RLN.notesPaint(S.body, {
-      unresolved,
+      unresolved: absent,
+      unread,
       far,
       homonyms,
       jumps
@@ -8291,9 +8315,9 @@ function resolveRoute(normalize = true, wait = 500) {
     S.natLetters = natTracks;
     S.natDirect = natDirect; // SOG-0372 : les traversées restées en direct, dites par natTrackWarn
     natTrackWarn(s);
-    if (unresolved.length) {
-      zoneNote(s, seq, points, ut);
-      unresolvedZones(s, seq, points);
+    if (absent.length) {
+      UN.zoneNote(s, seq, points, ut, lent());
+      UN.unresolvedZones(s, seq, points, lent());
     }
     // SOG-0377 (a) : des procédures choisies pas encore lues, le vol est écrit avec le devis à leur lecture (ensureProcs), une seule fois
     if (procsPending()) S.writeAfterProcs = true;
@@ -8302,39 +8326,6 @@ function resolveRoute(normalize = true, wait = 500) {
   }, wait);
 }
 // ---------------------------------------------------------------- la zone d'un point inconnu (SOG-0142, SOG-0143)
-/** La zone probable de chaque point inconnu (celle du point résolu qui le précède, sinon du départ) et son état, sur sa ligne. */
-async function unresolvedZones(s, seq, points) {
-  const A = s.ctx.aerodb;
-  if (!A?.zones || !s.unres?.rows?.length) return;
-  const zones = await Promise.resolve().then(() => A.zones()).catch(() => null);
-  if (!Array.isArray(zones) || gone(s) || seq !== s.routeSeq) return;
-  const lang = Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(s.ctx.lang?.() || 'fr')),
-    memo = new Map(),
-    kept = await ZG.keptOf(s.ctx.data); // SOG-0739 : « à reconstruire » seulement si l'état gardé par Données le dit
-  for (const row of s.unres.rows) {
-    const p = points[row.i] || points[0],
-      z = ZG.zoneAt(zones, p);
-    if (!z) continue;
-    if (!memo.has(z.id)) memo.set(z.id, ZG.zoneState(A, z, p, kept));
-    const state = await memo.get(z.id);
-    if (gone(s) || seq !== s.routeSeq) return;
-    row.gap = {
-      id: z.id,
-      name: z.names?.[lang] || z.id,
-      state
-    };
-  }
-  renderPts();
-  // SOG-0143 : une ligne en trois temps par zone en cause, sous la route (ce qui manque, le geste, les replis externes)
-  const box = s.body?.querySelector('[data-zonegaps]'),
-    seen = new Set();
-  if (box) box.innerHTML = s.unres.rows.map(x => x.gap).filter(g => g && ZG.STATES.includes(g.state) && !seen.has(g.id) && seen.add(g.id))
-    .map(g => ZG.gapHtml(g, {
-      tt,
-      esc,
-      lnm: s.lnm
-    })).join('');
-}
 /** La ligne d'un terrain sans procédures (SOG-0143, SOG-0157), demandée une fois par terrain et rendue vide tant que la réponse n'est
  *  pas venue : d'abord l'état des procédures de son État (aerodb.coverageByState, ce que Données montre en « Procédures par État ») —
  *  ne se lisent pas : leur motif et les replis externes ; sinon, la zone de la base qui manque. À la réponse, la carte est redessinée :
@@ -8393,33 +8384,6 @@ function procGap(icao) {
     for (const el of s.body?.querySelectorAll(`[data-proc][data-icao="${k}"] [data-gap-slot]`) || []) el.innerHTML = html;
   })().catch(() => {});
   return null;
-}
-/** Des noms inconnus : quand la base n'a aucun point publié à 60 NM d'un terrain du vol, la ligne le dit (la zone manque, pas le point ;
- *  SOG-0012 : la zone EI de la base n'a que des terrains et des navaids). */
-async function zoneNote(s, seq, points, line) {
-  const ends = [points[0], points.at(-1)].filter(p => p && isIcaoAlpha(p.id || '') && Number.isFinite(+p.lat));
-  for (const p of ends) {
-    const near = await Promise.resolve().then(() => s.ctx.aerodb?.points?.({
-      lat: +p.lat,
-      lon: +p.lon,
-      radiusNm: 60
-    })).catch(() => null);
-    if (gone(s) || seq !== s.routeSeq) return;
-    if (Array.isArray(near) && !near.length) {
-      if (s.unres) {
-        s.unres.zone = {
-          icao: p.id,
-          st: p.id.slice(0, 2)
-        };
-        renderPts();
-      }
-      if (lineOf('unres', s)?.text === line) setLine('unres', said('reserve', line + tt(TX.noPointsNear, {
-        icao: p.id,
-        st: p.id.slice(0, 2)
-      })), s);
-      return;
-    }
-  }
 }
 /** Bouton « Auto » : inscrit les voies aériennes entre les points nommés consécutifs qui n'en ont pas, au niveau prévu
  *  (celui du vol, sinon celui du devis, sinon 6 500 ft comme la V2 — dit dans une notification). Idempotent (V3 § 10.31) : il
@@ -9870,6 +9834,8 @@ export async function mount(el, ctx) {
   // fiches changées ailleurs (synchronisation, autre onglet) ; vol courant écrit par maps
   S.stops.push(ctx.aerodb?.on?.('change', e => S === self ? self.P.onChange(e) : self.aeroMissed?.push(
     e))); // suspendue : rejoués (keep.js)
+  self.onBase = () => UN.baseBack(S, resolveRoute, refresh);
+  S.stops.push(ctx.aerodb?.on?.('change', () => S === self && self.onBase())); // suspendue : rejoué au retour (keep.js)
   S.stops.push(ctx.aerodb?.on?.('change', self.onAeroAc = async e => {
     if (!e?.aircraft || gone(self) || !S.body) return;
     const A = await ctx.aerodb.aircraft().catch(() => S.A);
@@ -10310,7 +10276,13 @@ async function directPrepare(id, given = null, resume = null) {
       .coords(name)
       .catch(
         () => null) : null;
+    // 14 déc. 2026 : sans position parce que la base n'est pas lue ≠ point inconnu
+    const unread = !c && !!(await Promise.resolve(s.ctx.aerodb?.unread?.(name)).catch(() => false));
     if (S !== s) return;
+    if (unread) plan = {
+      ...plan,
+      why: 'unread'
+    };
     if (c && Number.isFinite(+c.lat) && Number.isFinite(+c.lon) && Math.abs(+c.lat) <= 90 && Math.abs(+c.lon) <= 180) {
       target = {
         id: name,
@@ -10377,7 +10349,7 @@ function directDraw() {
     d = S.direct,
     undo = S.directUndo && S.directUndo.text === String(r.text || '') ? S.directUndo : null;
   let html = '';
-  if (d && !d.plan.ok) html = `<p class="f-note" data-kind="err" data-directwhy>${esc(tt({ passed: TX.directWhyPassed, far: TX.directWhyFar, unknown: TX.directWhyUnknown, route: TX.directWhyRoute, anchor: TX.directWhyRoute }[d.plan.why] || TX.directWhyRoute, { id: d.to }))}</p>`;
+  if (d && !d.plan.ok) html = `<p class="f-note" data-kind="err" data-directwhy>${esc(tt({ passed: TX.directWhyPassed, far: TX.directWhyFar, unknown: TX.directWhyUnknown, unread: TX.directWhyUnread, route: TX.directWhyRoute, anchor: TX.directWhyRoute }[d.plan.why] || TX.directWhyRoute, { id: d.to }))}</p>`;
   else if (d) {
     const p = d.plan,
       locked = p.skipped.filter(x => x.lock),
@@ -10722,8 +10694,24 @@ function altnGeo(r) {
     key,
     state: 'pending'
   };
+  // 14 déc. 2026 : un terrain sans position parce que la base n'est pas lisible n'est pas un terrain de position inconnue
+  const down = async () => {
+    for (const id of [r.arr, r.altn]) {
+      const got = id ? await Promise.resolve().then(() => s.ctx.aerodb?.lookup?.(id)).catch(() => null) : null;
+      if (got?.state === 'unavailable') return true;
+    }
+    return false;
+  };
   Promise.all([arrHere || at(r.arr), at(r.altn)]).then(([arr, alt]) => {
     if (gone(s) || S.altnGeo?.key !== key) return;
+    if (!(arr && alt)) down().then(yes => {
+      if (!yes || gone(s) || S.altnGeo?.key !== key || S.altnGeo.state !== 'unknown') return;
+      S.altnGeo = {
+        key,
+        state: 'unread'
+      };
+      refresh();
+    });
     S.altnGeo = arr && alt ? {
       key,
       state: 'ok',
@@ -10878,7 +10866,7 @@ function altnRow(q, unit) {
   if (a.state === 'pending') return row(tt(TX.altnPending, {
     id: a.id
   }));
-  if (a.state !== 'ok') return row(tt(TX.altnUnknown, {
+  if (a.state !== 'ok') return row(tt(a.state === 'unread' ? TX.altnUnread : TX.altnUnknown, {
     id: a.id
   }));
   // SOG-0399 : ses trois parts (remise des gaz, trajet, approche), puis le total, comme l'étape au-dessus

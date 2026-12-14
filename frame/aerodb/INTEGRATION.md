@@ -869,6 +869,19 @@ The four-language sentences (the page writes them with `K.t`):
 
 **The build never writes an index that points at an absent file**: `base.install` checks that every file of the zone's folder is on the disk just before it writes `sia/base/index.json`; otherwise it raises (`write-failed` for the zone, nothing published, the index untouched).
 
+### Absent or not read: `lookup(ident)` and `unread(ident)` (14 Dec 2026)
+
+`coords()` answers null both for a name the database does not hold and for a database it could not read (rate limit, offline, no copy). A module never
+writes « unknown » from that null:
+
+```js
+const r = await aerodb.lookup('LFBG');   // { state: 'found', place } | { state: 'absent' } | { state: 'unavailable', why, retryIn }
+if (!(await aerodb.coords(id)) && await aerodb.unread(id)) say('not checked'); else say('unknown');
+```
+
+« Not checked » is said where the answer is missing; the screen reads it again on `aerodb.on('change')`, without the pilot typing anything. The aerodrome
+field (`frame/lib/ad_field.js`) does this itself: line state `unavailable`, `nameKnown(code)` undefined (never null), `known(code)` true.
+
 ### Homonyms: `coords(ident, { near })` and `whereIs(ident, { near })` (SOG-0142, 10 Nov 2026)
 
 A name of a point is not unique in the world (PAM: Pamplona and Panama City; ALS: Alès and a Moroccan beacon). The route `ESSB DCT PT37 N850 PT38 DCT PT39 Z703 ALS N872 PAM …` went through the American PAM and the Moroccan ALS because `coords(ident)` took **the first place found**. With a neighbourhood it takes the nearest:

@@ -3,7 +3,7 @@
 // corrigés en silence). Sorti de resolveRoute de module.js (règle « on extrait ce qu'on touche », SOG-0679), sans changer le comportement.
 // Ce fichier ne lit ni n'écrit rien : il écrit ces lignes dans l'écran qu'on lui donne.
 //
-// API : awyPaint(body, badAirways, h) ; notesPaint(body, { unresolved, far, homonyms, jumps }, h) → le texte des points non reconnus
+// API : awyPaint(body, badAirways, h) ; notesPaint(body, { unresolved, unread, far, homonyms, jumps }, h) → le texte des points non reconnus
 //   (h.setLine(clé, ligne) et h.lineOf(clé) : les lignes typées du groupe Route, SOG-0924 temps 1)
 //   (« » sans eux) ; h = { tt(rangée, valeurs) (la traduction du module), TX (les textes de module.js : awyBad, unresolved, farPt,
 //   homonyms, jump), esc (l'échappement de module.js), lang() (la langue du montage, pour les nombres) }.
@@ -41,13 +41,17 @@ export function awyPaint(body, badAirways, h) {
  *  rend le texte des points non reconnus (l'appelant le reprend pour la zone d'un point inconnu). */
 export function notesPaint(body, {
   unresolved = [],
+  unread = [],
   far = [],
   homonyms = [],
   jumps = []
 }, h) {
-  const ut = unresolved.length ? h.tt(h.TX.unresolved, {
+  // 14 déc. 2026 : « inconnus » et « non vérifiés » (base non lue) se disent à part, sur la même ligne
+  const ut = [unresolved.length ? h.tt(h.TX.unresolved, {
     l: unresolved.join(', ')
-  }) : '';
+  }) : '', unread.length ? h.tt(h.TX.unreadPts, {
+    l: unread.join(', ')
+  }) : ''].filter(Boolean).join(' · ');
   if (!body) return ut;
   if ((h.lineOf('unres')?.text || '') !== ut) h.setLine('unres', said('reserve', ut));
   const rw = [...far.map(x => h.tt(h.TX.farPt, {

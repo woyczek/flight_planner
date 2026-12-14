@@ -704,6 +704,7 @@
         secs: Math.max(1, Math.ceil((w.until - Date.now()) / 1000)),
         lasting: w.streak >= LASTING_WAITS // la limite DURE : trois attentes de suite sans lecture réussie entre elles (SOG-0360)
       } : null)(cfg.transport?.limit?.waiting?.()),
+      newer: behind.size, // des révisions plus récentes sont attendues : la copie gardée est servie en attendant
       // SOG-0279 : `pending` ne compte que ce qui part avec l'envoi groupé ; `held`, le vol en cours retenu jusqu'à son geste ; `nextSendAt` : l'instant de l'envoi groupé (0 : rien d'armé)
       pending: pend.filter(p => !isHeld(p.path) && p.recalc !== true).length,
       held: pend.filter(p => isHeld(p.path) && p.recalc !== true).length,
@@ -767,6 +768,7 @@
         who: s.rateLimit.who,
         lasting: s.rateLimit.lasting
       } : null,
+      newer: s.newer > 0, // qu'une révision attende est un état ; leur nombre n'en est pas un (SOG-0349, 0359)
       // l'avancement de la mise en ordre n'est un nouvel état que par vingtièmes (SOG-0359 : pas un événement par fichier)
       building: s.building ? Math.floor(20 * s.building.done / Math.max(1, s.building.todo)) : null
     });
@@ -884,10 +886,25 @@
   async function read(path, {
     policy = 'document',
     wait = false,
-    detail = false
+    detail = false,
+    kept = false,
+    cached = false,
+    awaited = false
   } = {}) {
     let e = await local(path);
     if (e?.deleted) return null;
+    // `cached` (14 déc. 2026, avec `kept`) : ce que l'appareil TIENT, sinon null — jamais un accès au dépôt
+    if (cached) {
+      if (!e || policy !== 'reference') return null;
+      const {
+        policy: _p,
+        ...env
+      } = e;
+      return {
+        ...env,
+        value: valueFor(path, e)
+      };
+    }
     // plus ancienne que l'arbre du dépôt (SOG-0235) : relue (attendue même sans `wait` : elle ne se sert pas telle quelle) ; sans réponse (hors ligne), la copie gardée vaut mieux que rien
     const old = e && await staleCopy(path, e) ? e : null;
     if (old) e = null;
@@ -901,6 +918,22 @@
       });
       const m = readMeta.get(path);
       job.catch(() => {}); // une lecture que personne n'attend (ou abandonnée) qui échoue : rien n'est levé dans le vide
+      // `awaited` : l'appelant sert autre chose en attendant CE fichier (aerodb : le cycle précédent) — il compte dans status().newer
+      if (awaited && policy === 'reference') readingBehind(path, job);
+      // `kept` (14 déc. 2026, demandé par aerodb seul ; références seules) : la copie gardée plus ancienne que l'arbre est SERVIE tout de suite, marquée `stale`, pendant que la neuve se lit
+      // derrière (une limite du dépôt ne prive plus l'appareil de ce qu'il tient) ; son arrivée est dite par watch(), comme toute lecture
+      if (kept && old && policy === 'reference') {
+        readingBehind(path, job);
+        const {
+          policy: _p,
+          ...env
+        } = old;
+        return {
+          ...env,
+          value: valueFor(path, old),
+          stale: true
+        };
+      }
       if (!wait && !old) return null;
       if (m) m.waiters++;
       try {
@@ -970,6 +1003,16 @@
     return true;
   }
   const heal = new Set(); // les chemins relus parce que leur copie était périmée (diagnostic)
+  const behind = new Set(); // références servies dans leur copie gardée pendant que la neuve se lit (status().newer)
+  function readingBehind(path, job) {
+    if (behind.has(path)) return;
+    behind.add(path);
+    emitStatus(false);
+    job.catch(() => {}).finally(() => {
+      behind.delete(path);
+      emitStatus(false);
+    });
+  }
   /** Valeur d'un fichier (JSON analysé ou texte) ; null s'il est absent. */
   const get = async (path, opts) => (await read(path, opts))?.value ?? null;
   /** Chemins sous un préfixe : dernier arbre connu du dépôt, écritures en attente comprises ; null si aucun arbre n'a

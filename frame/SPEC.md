@@ -287,7 +287,7 @@ The transports:
 | Method | Rule |
 |---|---|
 | `get(path, opts)` | the value (parsed JSON or text), or null |
-| `read(path, { policy, wait })` | `{ value, text, rev, cached, pending, at }` or null. `wait`: for a file never fetched, wait for the network; without it, null now and the value comes through `watch` |
+| `read(path, { policy, wait })` | `{ value, text, rev, cached, pending, at }` or null. `kept` (policy `reference`): a copy older than the tree is returned at once, `stale: true`, the new one read behind and announced by `watch`; `cached`: the device copy or null, never a request; `awaited`: the caller serves something else meanwhile (counted in `status().newer`). `wait`: for a file never fetched, wait for the network; without it, null now and the value comes through `watch` |
 | `list(prefix)` | the paths, from the last known tree plus pending writes; null if no tree was ever read (the local transport lists the cache) |
 | `cached(prefix)` | the local copies under a prefix, with no network: `[{ path, rev, bytes, at, policy }]` (pending writes are counted by `status`) |
 | `revalidate(paths)` | these paths only, checked against the repository now (the transport's tree, or the source of references on the local transport): a changed copy read again and announced, a vanished `reference` dropped, a pending write kept, a `cache` file untouched; `{ changed, unchanged, offline, errors? }`, never an exception; also `FrameData.revalidate`, and aerodb has it through its reader (INTEGRATION § 4) |

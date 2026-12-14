@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>aerodb : absent de la base, ou base indisponible</title>
+<style>
+body {
+  font: 14px monospace
+}
+.FAIL {
+  color: #b00
+}
+</style></head>
+<body>
+<div id="screen"><input data-k="dep" value="LFZZ"><p data-adline="dep"></p><div data-adsug></div></div>
+<div id="out"></div>
+<!-- 14 déc. 2026 (relais ergonomie) : la base lue par le VRAI frame/store (copie gardée sur l'appareil) et le VRAI aerodb, sur un dépôt simulé dans la page qui peut retenir ses lectures comme une
+     limite de requêtes. Aucun appel réel. window.__unreadBench = { done, pass, fail, rows }. Ouvrir la page suffit. -->
+<script>
+window.SOG_FRAME_DB = 'sogFrame-bench-unread';
+</script>
+<script src="../../store/frame_data.js?v=0"></script>
+<script src="../../lib/esc.js?v=0"></script>
+<script src="../aerodb.js?v=0"></script>
+<script type="module">
+  import {
+    createAdField
+  } from '../../lib/ad_field.js?v=0';
+  const FD = window.FrameData,
+    rows = [],
+    out = document.getElementById('out');
+  window.__unreadBench = {
+    done: false,
+    pass: 0,
+    fail: 0,
+    rows
+  };
+  const B = window.__unreadBench;
+  const ck = (name, ok, detail = '') => {
+    rows.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' — ' + detail}`);
+    ok ? B.pass++ : B.fail++;
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = rows[rows.length - 1];
+    out.append(l);
+  };
+  const J = v => JSON.stringify(v),
+    sleep = ms => new Promise(r => setTimeout(r, ms));
+  const until = async (f, ms = 15000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await f()) return true;
+      await sleep(50);
+    }
+    return false;
+  };
+
+  const BASE = 'sia/base/',
+    CYCLE = '2026-11-26',
+    ADS = `${BASE}fr/${CYCLE}/aerodromes.json`;
+  const ad = name => J({
+    data: [{
+      id: 'LFZZ',
+      icao: 'LFZZ',
+      name,
+      lat: 45,
+      lon: 1,
+      type: 'AD'
+    }]
+  });
+  const files = {
+    [`${BASE}index.json`]: J({
+      zones: {
+        fr: {
+          cycle: CYCLE,
+          prefixes: ['LF'],
+          kb: {
+            meta: 1,
+            aerodromes: 1
+          }
+        }
+      }
+    }),
+    [`${BASE}fr/${CYCLE}/meta.json`]: J({
+      data: {
+        cycle: CYCLE
+      }
+    }),
+    [ADS]: ad('ANCIEN')
+  };
+  // le dépôt simulé : révision = empreinte du texte ; `hold` retient les lectures de la base (la limite de requêtes de l'hôte)
+  const rev = t => {
+    let h = 0;
+    for (const c of t) h = (h * 31 + c.charCodeAt(0)) | 0;
+    return `r${h}`;
+  };
+  let head = 0,
+    hold = null,
+    free = null;
+  const limit = () => {
+    hold = new Promise(r => free = r);
+  };
+  const release = () => {
+    const f = free;
+    hold = free = null;
+    f?.();
+  };
+  const transport = {
+    id: 'gitlab',
+    kind: 'remote',
+    limit: {
+      waiting: () => hold ? {
+        until: Date.now() + 42000,
+        streak: 1
+      } : null
+    },
+    async head() {
+      return `h${head}`;
+    },
+    async tree() {
+      return Object.fromEntries(Object.entries(files).map(([p, t]) => [p, rev(t)]));
+    },
+    async read(p) {
+      if (hold && p.startsWith(BASE) && !p.includes('other')) await hold;
+      return files[p];
+    },
+    async commit() {
+      return `h${head}`;
+    }
+  };
+  const set = (p, t) => {
+    files[p] = t;
+    head++;
+  };
+  // l'arbre connu de l'appareil mis à jour SANS relire les fichiers (la base de l'appareil de ce banc, la sienne seule)
+  const newerTree = async () => {
+    const db = await new Promise((res, rej) => {
+      const q = indexedDB.open(window.SOG_FRAME_DB);
+      q.onsuccess = () => res(q.result);
+      q.onerror = () => rej(q.error);
+    });
+    const tree = await transport.tree();
+    await new Promise((res, rej) => {
+      const tx = db.transaction('meta', 'readwrite'),
+        store = tx.objectStore('meta'),
+        q = store.get('remote');
+      q.onsuccess = () => store.put({
+        ...q.result,
+        head: `h${head}`,
+        tree,
+        at: Date.now() + 1,
+        key: 'remote'
+      });
+      tx.oncomplete = res;
+      tx.onerror = () => rej(tx.error);
+    });
+    new BroadcastChannel(`sog-frame-meta:${window.SOG_FRAME_DB}`).postMessage('remote'); // la couche oublie l'arbre qu'elle tenait en mémoire
+    await sleep(100);
+    db.close();
+  };
+  const zones = {
+    fr: {
+      b: [
+        [-5, 41, 10, 51]
+      ],
+      names: ['France', 'France', 'Frankreich', 'Francia']
+    }
+  };
+
+  try {
+    await FD.reset();
+    FD.configure({
+      transport,
+      identity: {
+        trigram: 'ABC'
+      }
+    });
+    const D = FD.adapter({
+      id: 'bench',
+      reads: [{
+        prefix: BASE,
+        policy: 'reference'
+      }],
+      writes: []
+    });
+    const make = () => window.AeroDB.create({
+      reader: D,
+      zones,
+      now: () => Date.parse('2026-12-14T12:00:00Z'),
+      readWait: 2500
+    });
+    const short = p => p.then(x => x, e => ({
+      error: String(e)
+    }));
+    const name = r => r?.place?.name || r?.state;
+
+    // 1. aucune copie, lectures retenues : « indisponible », jamais « absent »
+    limit();
+    const A0 = make();
+    const none = await short(A0.lookup('LFZZ'));
+    ck('sans copie et sous limite : indisponible, jamais absent', none?.state === 'unavailable', J(none));
+    release();
+    ck('la limite finie : trouvé', await until(async () => (await short(A0.lookup('LFZZ')))?.state === 'found'), J(await short(A0.lookup(
+      'LFZZ'))));
+    const gone = await short(A0.lookup('LFXX'));
+    ck('la base lue, un code qu’elle n’a pas : absent', gone?.state === 'absent', J(gone));
+
+    // 2. le dépôt annonce une révision plus récente, les lectures sont retenues : la copie gardée répond tout de suite
+    set(ADS, ad('NEUF'));
+    await newerTree(); // l'appareil connaît la nouvelle révision sans avoir relu le fichier (un passage qui ne l'a pas relu)
+    limit();
+    const A1 = make(),
+      t0 = performance.now();
+    let changes = 0;
+    A1.on('change', () => changes++);
+    const kept = await short(A1.lookup('LFZZ'));
+    ck('copie gardée plus ancienne, sous limite : le terrain est TROUVÉ dans la copie', kept?.state === 'found' && name(kept) === 'ANCIEN',
+      J(kept));
+    ck('sans attendre la limite', performance.now() - t0 < 5000, `${Math.round(performance.now() - t0)} ms`);
+    ck('une révision plus récente attend, dite dans l’état de la couche', (await D.status()).newer >= 1, J((await D.status()).newer));
+    const before = changes;
+    release();
+    ck('la neuve arrive : aerodb le dit, sans rien redemander', await until(() => changes > before), `${before} → ${changes}`);
+    ck('et la question suivante rend la neuve', await until(async () => name(await short(A1.lookup('LFZZ'))) === 'NEUF'), J(await short(A1
+      .lookup('LFZZ'))));
+    ck('plus rien n’attend', await until(async () => (await D.status()).newer === 0), J((await D.status()).newer));
+
+    // 2 bis. un nouveau cycle est publié, l'appareil n'en a rien lu, les lectures sont retenues : le cycle précédent qu'il tient répond
+    const NEXT = '2026-12-24';
+    set(`${BASE}fr/${NEXT}/meta.json`, J({
+      data: {
+        cycle: NEXT
+      }
+    }));
+    set(`${BASE}fr/${NEXT}/aerodromes.json`, ad('SUIVANT'));
+    delete files[`${BASE}fr/${CYCLE}/meta.json`]; // le dépôt retire l'ancien cycle en publiant le neuf : l'appareil le tient encore
+    delete files[ADS];
+    set(`${BASE}index.json`, J({
+      zones: {
+        fr: {
+          cycle: NEXT,
+          prefixes: ['LF'],
+          kb: {
+            meta: 1,
+            aerodromes: 1
+          }
+        }
+      }
+    }));
+    await newerTree();
+    await D.read(`${BASE}index.json`, {
+      policy: 'reference',
+      wait: true
+    });
+    limit();
+    const A2 = window.AeroDB.create({
+      reader: D,
+      zones,
+      now: () => Date.parse('2026-12-30T12:00:00Z'),
+      readWait: 2500
+    });
+    const before2 = await short(A2.lookup('LFZZ'));
+    ck('nouveau cycle non lu, sous limite : trouvé dans le cycle précédent gardé', before2?.state === 'found' && name(before2) === 'NEUF',
+      J(before2));
+    ck('le cycle attendu compte dans « une révision plus récente attend »', (await D.status()).newer >= 1, J((await D.status()).newer));
+    const unknown2 = await short(A2.lookup('LFXX'));
+    ck('et un code absent de ce cycle précédent : indisponible, pas absent', unknown2?.state === 'unavailable', J(unknown2));
+    release();
+    ck('le nouveau cycle arrive et remplace le précédent', await until(async () => name(await short(A2.lookup('LFZZ'))) === 'SUIVANT'), J(
+      await short(A2.lookup('LFZZ'))));
+    ck('unread() : faux une fois tout lu, pour un code que la base n’a pas', (await A2.unread('LFXX')) === false && await until(async () =>
+      (await D.status()).newer === 0), J((await D.status()).newer));
+
+    // 3. le champ commun : trois réponses, trois phrases ; une erreur n'est pas « inconnu »
+    const screen = document.getElementById('screen'),
+      line = screen.querySelector('[data-adline]'),
+      input = screen.querySelector('input');
+    let answer = {
+      state: 'unavailable'
+    };
+    const F = createAdField({
+      ctx: {
+        t: row => row[0],
+        lang: () => 'fr',
+        aerodb: {
+          coords: async () => null,
+          lookup: async () => {
+            if (answer === 'throw') throw new Error('read');
+            return answer;
+          }
+        }
+      },
+      body: () => screen,
+      gone: () => false,
+      keys: ['dep']
+    });
+    const says = async code => {
+      input.value = code;
+      F.paint();
+      await sleep(150);
+      return [line.textContent, line.dataset.state];
+    };
+    const off = await says('LFAA');
+    ck('indisponible : « non vérifié », pas « inconnu »', J(off) === J(['non vérifié : base aéronautique indisponible', 'unavailable']), J(
+      off));
+    ck('le code tapé n’est pas refusé, et rien n’est gardé comme inconnu', (await F.known('LFAA')) === true && F.nameKnown('LFAA') ===
+      undefined && F.unavailable('LFAA'), J([await F.known('LFAA'), F.nameKnown('LFAA')]));
+    answer = 'throw';
+    const err = await says('LFAB');
+    ck('une erreur de lecture : indisponible aussi', err[1] === 'unavailable', J(err));
+    answer = {
+      state: 'absent'
+    };
+    const no = await says('LFAC');
+    ck('absent de la base lue : « inconnu »', J(no) === J(['inconnu', 'unknown']), J(no));
+    ck('absent : refusé comme avant', (await F.known('LFAC')) === false && F.nameKnown('LFAC') === null, J(F.nameKnown('LFAC')));
+    F.stop();
+  } catch (e) {
+    ck('le banc est allé au bout', false, e?.stack || String(e));
+  }
+  B.done = true;
+</script>
+</body>
+</html>

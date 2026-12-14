@@ -66,6 +66,7 @@ export function resume(s, ctx, o, [resolveRoute, wxFetch, refresh, , sendDraw, u
   s.aeroMissed = null;
   sendDraw(); // l'état de la couche de données (le vol retenu ou parti), gardé pendant l'absence (s.fdStatus)
   for (const e of missed) s.P?.onChange?.(e); // les cartes et procédures changées dans aerodb pendant l'absence
+  if (missed.length) s.onBase?.(); // la base relue pendant l'absence : ce qui n'avait pas pu être vérifié
   if (missed.some(e => e?.aircraft)) s.onAeroAc?.(missed.find(e => e?.aircraft));
   // le vol courant écrit ailleurs (la Carte, un autre appareil)
   if (changed.some(p => /^pilot\/[^/]+\/current_flight\.json$/.test(p))) s.onFlight?.();

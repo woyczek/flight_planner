@@ -253,10 +253,19 @@ export function adPosition(ctx, icao, cache, onDone) {
       };
     }).catch(() => ({
       v: null,
-      known: false
-    })).then(r => {
+      known: false,
+      unread: true
+    })).then(async r => {
+      // 14 déc. 2026 : sans réponse parce que la base n'est pas lue, le code n'est pas noté « pas un terrain » ; redemandé quand la base arrive
+      const unread = !r.known && (r.unread || !!a.unread && await Promise.resolve(a.unread(k)).catch(() => true));
       cache.set(k, r.v);
-      ED.noteAerodrome(k, r.known);
+      if (unread) {
+        const off = a.on?.('change', () => {
+          off?.();
+          cache.delete(k);
+          adPosition(ctx, k, cache, onDone);
+        });
+      } else ED.noteAerodrome(k, r.known);
       onDone?.(r);
     });
   }
