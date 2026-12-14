@@ -100,9 +100,9 @@ def run(cmd, **kw):
         return -1
 
 
-def has_data():
-    """Vrai si le dossier des données est en place (data/data_tree.js présent)."""
-    return os.path.isfile(os.path.join(DATA, 'data_tree.js'))
+def has_data(served=False):
+    """Vrai si les données de la compagnie sont là (data/data_tree.js) ; served : ce que la V3 a à lire, une base construite ici comprise (data/sia/base/index.json)."""
+    return any(os.path.isfile(os.path.join(DATA, *p)) for p in [('data_tree.js',)] + [('sia', 'base', 'index.json')] * served)
 
 
 # archive des données : jamais extraits — un .git/ reçu ferait lancer une commande par git (core.fsmonitor, crochets),
@@ -1009,7 +1009,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # un appareil appairé du réseau local la lit aussi (lnm : [] pour lui, les bases de Little Navmap sont du poste)
         if not self._allowed():
             return self._json({'error': 'refusé'}, 403)
-        return self._json({'server': True, 'data': has_data(), 'dataGit': os.path.isdir(os.path.join(DATA, '.git')),
+        return self._json({'server': True, 'data': has_data(served=True), 'dataGit': os.path.isdir(os.path.join(DATA, '.git')),
                            'host': socket.gethostname(), 'lan': self._lan(), 'lnm': [] if self._lan() else lnm_db_kinds(),
                            'version': suite_version(), 'app': app_stamp(), 'suite': frame_fingerprint()})
 

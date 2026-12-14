@@ -19340,3 +19340,54 @@ def k1717(c):
     c.settle()
     c.eq([c.count('[data-group=vfr]'), c.count('[data-old-viewer]')], [1, 0], 'the VFR points are there, the line is not', what='no launcher')
     c.check_errors()
+
+
+@case('K1734', "A base built on a workstation whose data/ was empty is read by the application: the launcher says it has data as soon as sia/base/index.json is there, without a data_tree.js", 'K',
+      tags=('data',), static=True,
+      rule='beta testers, 14 December 2026: no data repository, no token — the base they build themselves was written under data/sia/base/ and read by no screen')
+def k1734(c):
+    import http.client
+    import json
+    import os
+    import socket
+    import subprocess
+    import sys
+    import tempfile
+    import time
+    from pathlib import Path
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        s = socket.socket()
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+        s.close()
+        with open(Path(td) / 'launcher.log', 'w') as log:
+            p = subprocess.Popen([sys.executable, str(c.root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log,
+                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=td, env={**os.environ, 'PYTHONUTF8': '1'})
+        try:
+            def status():
+                h = http.client.HTTPConnection('127.0.0.1', port, timeout=30)
+                h.request('GET', '/__setup/status', headers={'X-SOG-Setup': '1'})
+                return json.loads(h.getresponse().read()).get('data')
+            seen = None
+            for _ in range(60):
+                try:
+                    seen = status()
+                    break
+                except (OSError, ValueError):
+                    time.sleep(0.5)
+            c.eq(seen, False, 'an empty data folder: no data', what='empty')
+            (data / 'sia' / 'base').mkdir(parents=True)
+            (data / 'sia' / 'base' / 'index.json').write_text('{}', encoding='utf-8')
+            c.eq(status(), True, 'a base built on this workstation: the application reads data/', what='built')
+            h = http.client.HTTPConnection('127.0.0.1', port, timeout=60)
+            h.request('POST', '/__setup/upload?kind=data', body=b'not an archive', headers={'X-SOG-Setup': '1', 'Content-Type': 'application/octet-stream'})
+            said = json.loads(h.getresponse().read()).get('message', '')
+            c.ok('archive de données' in said, said, 'a built base alone does not refuse the company data afterwards', what='install')
+            (data / 'sia' / 'base' / 'index.json').unlink()
+            (data / 'data_tree.js').write_text('window.DATA_TREE = {};\n', encoding='utf-8')
+            c.eq(status(), True, 'installed data, as before', what='installed')
+        finally:
+            p.terminate()
+            p.wait(10)
