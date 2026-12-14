@@ -45,6 +45,7 @@ ALLOW = (
     'docs/INSTALL.md docs/VERSION.md docs/tutorial/installation.*.md docs/tutorial/installation.*.html docs/tutorial/img/*.png docs/tutorial/img/*.svg '
     'docs/MANUEL_UTILISATEUR.md docs/MANUEL_PLANIFICATEUR.md docs/MANUEL_ADMINISTRATEUR.md docs/*/MANUEL_UTILISATEUR.md docs/*/MANUEL_PLANIFICATEUR.md '
     'docs/*/MANUEL_ADMINISTRATEUR.md docs/images/*.png docs/tutorial/first_report.*.md docs/tutorial/fuel_profile.*.md '
+    'tools/report-vfr/interpretations/*.json '  # les lectures à la main que la compilation VFR applique (relues par Sécurisation)
     'docs/technique/PROMPT_GENERATEUR_MISSIONS.md '  # lu par la page de maintenance (le prompt des missions est-il à jour ?)
     'AircraftDB/aircraft_icons.js AircraftDB/aircraft_types.txt AircraftDB/datafile.py AircraftDB/update_aircraft_db.py AircraftDB/update_fleet.py '
     'FuelDashboard/index.html '
