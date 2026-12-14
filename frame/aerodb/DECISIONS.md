@@ -6261,6 +6261,13 @@ Rules kept: only reviewed features of a closed kind; sub-paths as published; the
 
 The user: « On a les points, et le tableau d'ordre. Je cherche la définition des points spécifiques (IAF, IF, FAF, MAPT...) ». The ergonomist: this reader's job, in `tools/proc_sia.py`. Cause: `dms()` wants a decimal point and `'` for minutes; some DATA pages print a comma and `’`. Decisions: (1) the two forms are normalised for the DATA pages only (`_data_text`), `dms()` of the foreign readers is unchanged; (2) a name with two positions, on one page or across pages, is a said conflict, kept out of the file and not looked up in the base; (3) a latitude or longitude out of range is not read; (4) the PDF is still read in the bounded child and stays on the workstation, the coordinates go to the base; (5) reader version 2.
 
+## 14 December 2026 — `vac_auto` is the suite's own reader; a map graduated on two edges keeps its drawn frame (case K1712)
+
+- **The user** (relayed): « tu reprends l'outil tools/report-vfr/vac_auto.py et tu te l'approprie […] mais interne à la suite ». The file stays where it is (the readers, I80 and K1583 call it by its path).
+- **The finding:** LFBG (Cognac), pages 1 and 2: the graduated frame was read (three or four controls an axis), then refused because the map's extent was taken from the ticks alone, printed on the left and bottom edges only (12 × 12 pt, under the 80 pt bound).
+- **The rule:** the bound is not changed. Only when the ticks do not span a map, the drawn rectangle that carries them is the map; the reference point must fall inside it; without one, no calage.
+- **Measured** (the 420 SIA VACs of this workstation, cycle of 26 November; counts only): 353 pages calibrated before, unchanged; 22 more (13 first pages, 9 second pages). On the 22: reference point inside the frame 22, both thresholds of the published runway inside 22; ink found along the projected runway on at least half of its length 20 (the pages calibrated before: 73 %, the new ones 91 %); the three weakest looked at, the runway on the runway (one is about 35 m off on a chart printed « Non WGS-84 »). 8 pages whose graduations are read stay without calage (no such rectangle, or the scale ratio).
+
 ## 14 December 2026 — SOG-0903 lot 2: a chart opened in the Map is a chart of the workstation (case K1709)
 
 - **Request (the ergonomist):** ONE copy, in `data/local/` where « Données » would have put it; served from there when it is there (no request), else fetched, written there, served from there; the capped cache keeps only what has no place; same folder, build, calage and counter as a downloaded chart; the calage starts after the copy and the line says it.

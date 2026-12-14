@@ -1,5 +1,5 @@
-"""The child process that runs the author's automatic calage of a VAC on ONE owned copy (SOG-0843, the relay's GO of 9 Dec 2026): `automatic_seed` of `tools/report-vfr/vac_auto.py`, called as
-it is and never changed. Launched by `tools/pdf_guard.py` only (`python -I`, an empty temporary folder, a cleaned environment, time and memory bounded by its parent), never by a page and never on a path
+"""The child process that runs the automatic calage of a VAC on ONE owned copy (SOG-0843, the relay's GO of 9 Dec 2026): `automatic_seed` of `tools/report-vfr/vac_auto.py` (the
+suite's own reader since 14 December 2026). Launched by `tools/pdf_guard.py` only (`python -I`, an empty temporary folder, a cleaned environment, time and memory bounded by its parent), never by a page and never on a path
 that comes from a page. The same two forms as `pdf_child.py` (one PDF: path, output, first page, last page (excluded), characters per page, package folders; several PDFs: `--many`, output, characters
 per page, pages per PDF, characters for the pack, package folders, then the paths), each writing ONE JSON file.
 

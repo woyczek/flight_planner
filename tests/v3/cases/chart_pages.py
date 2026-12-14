@@ -3799,3 +3799,45 @@ def k1705(c):
             c.ok(False, str(bad), 'a mark other than true is refused by the launcher', what='py bad')
         except Exception as e:
             c.ok(type(e).__name__ == 'Refused', str(e), 'refused', what='py refused')
+
+
+@case('K1712', 'Chart pages, a VAC map graduated on TWO edges only (Cognac: longitudes under it, latitudes at its left): the calage is kept with the frame DRAWN that carries those graduations; no frame '
+      'drawn, a box that carries none of them, or an aerodrome reference point that falls outside: no calage', 'K', tags=('chart-pages',), static=True,
+      rule="14 Dec 2026, the user (relayed): vac_auto is the suite's; a graduated frame read is a plan; in doubt no calage; no bound changed, the frame drawn is read")
+def k1712(c):
+    folder = str(ROOT / 'tools' / 'report-vfr')
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import vac_auto as V
+
+    def tick(x0, top, x1, bottom):
+        return {'stroke': True, 'stroking_color': (0.0, 0.5, 1.0), 'x0': x0, 'top': top, 'x1': x1, 'bottom': bottom, 'width': x1 - x0, 'height': bottom - top}
+
+    def box(x0, top, x1, bottom, **more):
+        return {'x0': x0, 'top': top, 'x1': x1, 'bottom': bottom, 'width': x1 - x0, 'height': bottom - top, **more}
+
+    class Page:
+        def __init__(self, lines, rects=(), curves=()):
+            self.lines, self.rects, self.curves = list(lines), list(rects), list(curves)
+
+    text = lambda value, x, y: {'text': value, 'x': x, 'y': y, 'upright': True, 'size': 8}
+    xs, ys = (100.0, 200.0, 300.0), (450.0, 300.0, 150.0)
+    bottom = [tick(x, 548.0, x + 0.2, 560.0) for x in xs]
+    left = [tick(50.0, y, 62.0, y + 0.2) for y in ys]
+    words = [text(w, x - 13.5, 556.0) for x, w in zip(xs, ("001\u00b0 10'", "001\u00b0 20'", "001\u00b0 30'"))]
+    words += [text(w, 52.0, y - 3) for y, w in zip(ys, ("45\u00b0 20'", "45\u00b0 30'", "45\u00b0 40'"))]
+    arp = [1.25, 45.5]
+    ring = [box(50.0, 100.0, 400.0, 560.0), box(51.0, 101.0, 399.0, 559.0)]
+    run = lambda page, at=arp: V.automatic_calibration(page, words, at)
+    got = run(Page(bottom + left, rects=ring))
+    c.ok(got is not None, str(got), 'two graduated edges and the frame drawn: the calage is kept', what='two edges')
+    c.eq(got and got['mapBoundsPdf'], [51.0, 101.0, 399.0, 559.0], 'the map is the frame drawn (the inner line of the ring)', what='frame')
+    c.eq(got and [round(v, 3) for v in got['longitude'] + got['latitude']], [100.0, 1.167, 300.0, 1.5, 150.0, 45.667, 450.0, 45.333], 'the two axis fits', what='fits')
+    closed = box(51.0, 101.0, 399.0, 559.0, pts=[(51.0, 101.0), (399.0, 101.0), (399.0, 559.0), (51.0, 559.0), (51.0, 101.0)])
+    c.eq((run(Page(bottom + left, curves=[closed])) or {}).get('mapBoundsPdf'), [51.0, 101.0, 399.0, 559.0], 'a frame drawn as a closed path is read too', what='path')
+    slanted = box(51.0, 101.0, 399.0, 559.0, pts=[(51.0, 101.0), (399.0, 300.0), (200.0, 559.0), (51.0, 101.0)])
+    none = [run(Page(bottom + left)), run(Page(bottom + left, rects=[box(120.0, 200.0, 350.0, 400.0)])), run(Page(bottom + left, curves=[slanted])),
+            run(Page(bottom + left, rects=ring), [2.9, 45.5])]
+    c.eq(none, [None, None, None, None], 'no frame drawn; a box that carries no graduation; a shape that is not a rectangle; the reference point outside the frame: no calage', what='witness')
+    four = bottom + left + [tick(x, 100.0, x + 0.2, 112.0) for x in xs] + [tick(388.0, y, 400.0, y + 0.2) for y in ys]
+    c.eq((run(Page(four)) or {}).get('mapBoundsPdf'), [50.0, 100.0, 400.0, 560.0], 'a map graduated on four edges reads as before, its frame not asked', what='unchanged')

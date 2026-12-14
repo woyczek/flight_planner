@@ -10,7 +10,7 @@ chart of the closed form — the rule of the procedures (92cd8ddc6; the ergonomi
 an older one is read when it is the most recent on the disk, and each of its entries says its `cycle`, so that the page marks it « périmé ». Every folder on the way is a real folder and
 every file a real file (no link, no junction, no reparse point) of at most 32 MB; at most MAX_FILES names are listed per folder.
 The title of an entry is the published file name without `.pdf` (`titleFrom: 'file'`), its genre the kind that this name says (`genreFrom: 'published'`). Nothing is calibrated here except a VAC:
-  * a VAC goes through `automatic_seed` of the author's `vac_auto` (tools/report-vfr, called as it is, never changed) in a bounded child (`tools/pdf_vac_child.py`, through pdf_guard: a hashed owned
+  * a VAC goes through `automatic_seed` of `vac_auto` (tools/report-vfr, the suite's own reader since 14 December 2026) in a bounded child (`tools/pdf_vac_child.py`, through pdf_guard: a hashed owned
     copy under data/local/upload/, one child per PDF, the `vectors` libraries required). Its answer is revalidated here field by field. A VAC that it does not calibrate stays listed, without calage;
     the calage is `automatic` (« calage automatique, à vérifier » on the Map, Q-0323);
   * an IAC, a SID, a STAR, an ADC… is listed without calage, and never superposable until a calage exists (the author's workbench, or a GeoPDF).
@@ -512,7 +512,7 @@ def epoch_of(pages):
     return found.pop() if len(found) == 1 else None
 
 
-# ------------------------------------------------------------------------------------------------ the author's automatic calage of a VAC (a bounded child)
+# ------------------------------------------------------------------------------------------------ the automatic calage of a VAC (a bounded child)
 def auto_of(text, number, sha=None):
     """One page of the answer of the child, revalidated: { page, size, cal, circuits? } (check_auto); ValueError on anything else. `sha`: the hash of the PDF that was read: a circuit row that
     names another PDF or another page than this one is refused."""

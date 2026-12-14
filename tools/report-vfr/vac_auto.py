@@ -3,6 +3,7 @@ READS: explicitly supplied published VAC/VACH PDF files and interpretation param
 WRITES: none; returns JSON facts only.
 PRODUCT FAMILY (assembler only): data/sia/vac/<ICAO>.json
 No product, previous reading, base threshold, network or host-clock input.
+THE SUITE'S OWN READER (the user, 14 Dec 2026: « tu reprends l'outil vac_auto.py et tu te l'approprie, mais interne à la suite »): maintained here, no longer the author's tool called unchanged.
 """
 from __future__ import annotations
 import copy,hashlib,itertools,json,math,re,unicodedata
@@ -165,6 +166,35 @@ def fit_axis(controls,increasing):
             best={'axis':[xs[left],intercept+slope*xs[left],xs[right],intercept+slope*xs[right]],'residualPdfPt':residual,'controls':controls}
     return best
 
+FRAME_TOL=3
+
+def rectangle(obj):
+    """[x0, top, x1, bottom] of a drawn object that is an axis-aligned rectangle (a `rect`, or a closed curve on two x and two y), else None."""
+    pts=obj.get('pts')
+    if pts and not(4<=len(pts)<=6 and len({round(p[0])for p in pts})==2 and len({round(p[1])for p in pts})==2):return None
+    return[obj['x0'],obj['top'],obj['x1'],obj['bottom']]
+
+def map_frame(page,vertical,horizontal,lon,lat):
+    """The DRAWN frame of a map that is graduated on two edges only (its graduations then span a few points in one direction, which says nothing of the size of the map): a rectangle of 80 pt a side at
+    least that CARRIES the graduations read, every longitude tick on its top or bottom edge, every latitude tick on its left or right edge; the smallest one (a frame drawn as a ring gives two).
+    None when the page draws no such rectangle: the page stays without calage."""
+    used=lambda ticks_,controls:[t for t in ticks_ if any(abs(t['axis']-c['pixel'])<.5 for c in controls)]
+    xs=used(vertical,lon);ys=used(horizontal,lat)
+    if not(xs and ys):return None
+    on=lambda t,edges:any(min(abs(t['lo']-e),abs(t['hi']-e))<=FRAME_TOL for e in edges)
+    found=[]
+    for obj in [*page.rects,*page.curves]:
+        if obj.get('width',0)<80 or obj.get('height',0)<80:continue
+        box=rectangle(obj)
+        if box is None:continue
+        x0,top,x1,bottom=box
+        if all(x0<=t['axis']<=x1 and on(t,(top,bottom))for t in xs)and all(top<=t['axis']<=bottom and on(t,(x0,x1))for t in ys):found.append(box)
+    return min(found,key=lambda b:(b[2]-b[0])*(b[3]-b[1]))if found else None
+
+def projected(axis,value):
+    p0,v0,p1,v1=axis
+    return p0+(value-v0)*(p1-p0)/(v1-v0)
+
 def automatic_calibration(page,records,arp):
     if arp is None:return None
     vertical,horizontal=ticks(page)
@@ -175,7 +205,10 @@ def automatic_calibration(page,records,arp):
     ratio=abs(sx*math.cos(math.radians(arp[1]))/sy)
     if not .5<ratio<2:return None
     bounds=[min(t['lo']for t in horizontal),min(t['lo']for t in vertical),max(t['hi']for t in horizontal),max(t['hi']for t in vertical)]
-    if bounds[2]-bounds[0]<80 or bounds[3]-bounds[1]<80:return None
+    if bounds[2]-bounds[0]<80 or bounds[3]-bounds[1]<80:
+        # the graduations do not span a map (two edges only): the frame drawn, which must also hold the aerodrome reference point through the fit, else no calage
+        bounds=map_frame(page,vertical,horizontal,x['controls'],y['controls'])
+        if bounds is None or not(bounds[0]<=projected(x['axis'],arp[0])<=bounds[2]and bounds[1]<=projected(y['axis'],arp[1])<=bounds[3]):return None
     return{'method':'automatic_graticule_fit','longitude':x['axis'],'latitude':y['axis'],'mapBoundsPdf':bounds,
         'coordinateUnits':'PDF points, origin top-left','accuracyM':None,'reviewRequired':True,
         'residualPdfPt':max(x['residualPdfPt'],y['residualPdfPt']),'controls':{'longitude':x['controls'],'latitude':y['controls']}}
