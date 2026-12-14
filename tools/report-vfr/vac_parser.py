@@ -14,9 +14,19 @@ from vac_source_contract import canonical,reader_parameters,source_metadata,read
 
 VERSION = '0.2.7'
 AD_CODE_PATTERN = r'(?:[A-Z0-9]{4}|LF\d{3})'
-DEFAULT_SOURCE = r'C:\Users\mojan\synologydrive\DOCS\Flight\Charts\VAC'
-DEFAULT_OUTPUT = r'E:\DEFA\data\sia\vac'
-DEFAULT_LEGACY = r'E:\DEFA\data\sia\vfr'
+# les défauts ne nomment aucun poste (14 déc. 2026, avant les bêta-testeurs) : les cartes d'après sourceDirectory de config.json (jamais livré), sinon Documents/VAC ;
+# les sorties sous data/sia/ de la suite qui porte ce fichier
+def _default_source():
+    try:
+        return str(json.loads(Path(__file__).with_name('config.json').read_text(encoding='utf-8'))['sourceDirectory'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return str(Path.home() / 'Documents' / 'VAC')
+
+
+_SIA_DATA = Path(__file__).resolve().parents[2] / 'data' / 'sia'
+DEFAULT_SOURCE = _default_source()
+DEFAULT_OUTPUT = str(_SIA_DATA / 'vac')
+DEFAULT_LEGACY = str(_SIA_DATA / 'vfr')
 HERE = Path(__file__).resolve().parent
 logging.getLogger('pypdf').setLevel(logging.ERROR)
 
