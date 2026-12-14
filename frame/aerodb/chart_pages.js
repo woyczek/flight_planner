@@ -14,6 +14,9 @@
       automatic: ['automatic_graticule_fit']
     },
     DATUMS = ['WGS84', 'SWEREF99'],
+    CAUSE_CODES = ['absent', 'old',
+      'new'
+    ], // tools/pdf_guard.py CAUSES (les valeurs de `pdf/status` cause) ; les phrases : frame/lib/pdf_cause.js
     UNITS = ['metre', 'degree', 'pt'],
     // published: the kind that a published file name says (the local charts of the eAIP, SOG-0843)
     GENRE_FROM = ['catalogue', 'review', 'published', 'none'],
@@ -833,9 +836,11 @@
         verb: 'status',
         args: {}
       });
+      // `cause` : le CODE fermé de ce qui manque (absent | old | new), seulement quand la lecture n'est pas prête ; tout autre contenu : null (la phrase est celle de frame/lib/pdf_cause.js)
       return plain(r) && plain(r.ready) && typeof r.ready.vectors === 'boolean' ? {
         state: 'ok',
-        ready: r.ready.vectors
+        ready: r.ready.vectors,
+        cause: !r.ready.vectors && plain(r.cause) && CAUSE_CODES.includes(r.cause.vectors) ? r.cause.vectors : null
       } : {
         state: 'unavailable'
       };

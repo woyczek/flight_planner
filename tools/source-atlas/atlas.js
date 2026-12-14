@@ -110,13 +110,21 @@ function choose(id, page = 1) {
   row.data.forEach(key => { const doc = dataById.get(key); el('data-choice').add(new Option(doc.name, key)); });
   el('data-choice').disabled = !row.data.length; showData(); render();
 }
+/** Pourquoi l'aperçu n'est pas possible, quand le lanceur en donne le CODE fermé (SOG-0843) : la phrase est celle du cadre (frame/lib/pdf_cause.js, une seule fonction), jamais un texte du lanceur ; null sans code. */
+async function previewWhy(response) {
+  try {
+    const value = await response.json(), module = await import('/pdf_cause.js');
+    return value && typeof value.code === 'string' ? module.previewReason(value.code)[language] : null;
+  } catch (error) { return null; }
+}
 async function showPreview() {
   const row = byId.get(selected), number = Number(el('page-number').value), ticket = ++previewRequest;
   if (!row || !Number.isInteger(number) || number < 1 || number > 2000) { el('preview-status').textContent=t('invalidPage');return; }
   if (row.sha256 && typeof history !== 'undefined') history.replaceState(null, '', '?document=' + row.sha256 + '&page=' + number);
   el('preview-status').textContent = t('loading'); el('preview').removeAttribute('src');
   try {
-    const response = await fetch('/preview/' + row.id + '/' + number); if (!response.ok) throw new Error('preview');
+    const response = await fetch('/preview/' + row.id + '/' + number);
+    if (!response.ok) { const why = await previewWhy(response); if (ticket === previewRequest) el('preview-status').textContent = why || t('noPreview'); return; }
     const value = await response.json(); if (ticket !== previewRequest || selected !== row.id) return;
     el('preview').src = 'data:image/png;base64,' + value.png; el('preview').alt = row.name + ' · ' + t('page') + ' ' + number;
     el('page-number').max = String(value.pages); el('page-total').textContent = '/ ' + value.pages;

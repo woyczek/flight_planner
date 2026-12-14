@@ -36,6 +36,9 @@ import {
   fold
 } from '../../frame/lib/fold.js';
 import {
+  pdfCause as pdfCauseWords
+} from '../../frame/lib/pdf_cause.js'; // SOG-0843 : la cause de la lecture des PDF et son geste, UNE fonction (quatre langues)
+import {
   svg
 } from '../../frame/lib/icons.js'; // SOG-0850 : le symbole « Superposer » (« overlay »)
 import {
@@ -102,7 +105,9 @@ export const localOf = A => Promise.all([typeof A?.chartsLocal === 'function' ? 
 ]).then(([l, pdf]) => typeof A?.chartsLocal === 'function' || pdf ? {
   ...(l || {}),
   pdf: pdf?.state === 'ok' ? pdf.ready :
-    null // la lecture des PDF du lanceur : true / false seulement quand pdf/status l'a dit, sinon null
+  null, // la lecture des PDF du lanceur : true / false seulement quand pdf/status l'a dit, sinon null
+  pdfCause: pdf?.state === 'ok' && pdf.ready === false ? pdf.cause ?? null :
+    null // le code fermé de ce qui manque (absent | old | new), sinon null
 } : null);
 /** L'atlas VAC est-il absent de ce poste (SOG-0851) ? Seulement quand l'état des cartes le dit : { state: 'ok', vac: 0 } ; jamais deviné. */
 export const vacZero = l => l?.state === 'ok' && l.vac === 0;
@@ -372,6 +377,7 @@ export async function foldData(A, side, icao, p, local) {
     },
     vac0: vacZero(local),
     pdf: typeof local?.pdf === 'boolean' ? local.pdf : null,
+    pdfCause: pdfCauseWords(local?.pdfCause) ? local.pdfCause : null,
     // SOG-0850 (l'ergonome, 09/12) : pourquoi rien ne se dit de la superposition — pas de lanceur ici, le lanceur d'un autre poste (`paired`),
     // sinon l'index des pages pas lu sur ce poste (absent, occupé, indisponible, refusé)
     noLay: !canLay() || pages?.state === 'no-launcher' ? 'nolauncher' : pages?.state === 'paired' ? 'paired' : pages?.state !== 'ok' ?
@@ -499,7 +505,7 @@ export function termBody(scope, d) {
     // SOG-0843 (l'ergonome, 14 déc.) : une seule ligne de cause, la première qui tient ; la lecture des PDF absente du lanceur passe EN PREMIER — un lanceur sans elle ne lit aucune feuille
     // (le terrain est « pas encore lu ») : « Cartes pas encore lues. » s'efface devant elle
     vacRow = d.rows.some(r => r.kind === 'VAC') && !d.rows.some(r => r.kind === 'VAC' && r.lay),
-    pdfCause = d.pdf === false && !d.vac0 && vacRow,
+    pdfCause = d.pdf === false && !!d.pdfCause && !d.vac0 && vacRow,
     unread = d.unread && !pdfCause ? `<p class="f-muted mp-fl-say" data-charts-unread>${esc(tt(TX.adChUnread))}</p>` : '',
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
@@ -532,7 +538,7 @@ export function termBody(scope, d) {
     } [d.noLay] : null,
     // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » ne se dit plus nulle part ; la VAC dont aucune feuille n'est superposable dit sa CAUSE, une ligne, la première qui tient : l'atlas absent du
     // poste (la ligne de tête), la lecture des PDF absente du lanceur (seulement quand pdf/status le dit), le calage automatique qui a échoué
-    vac = pdfCause ? TX.flCausePdf : d.known && !d.vac0 && vacRow && d.read.VAC > 0 ? TX.flCauseVac : null,
+    vac = pdfCause ? pdfCauseWords(d.pdfCause) : d.known && !d.vac0 && vacRow && d.read.VAC > 0 ? TX.flCauseVac : null,
     nolay = vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${esc(tt(vac))}</p>` : why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '';
   return `<div class="mp-fl-in">${head}${unread}${d.rows.length ? `<ul class="mp-fl-charts">${d.rows.map(r => rowHtml(r, allOld !== null)).join('')}</ul>` : ''}${nolay}${subs}</div>`;
 }

@@ -125,12 +125,26 @@ def judge(name, have):
     return 'ok'
 
 
+CAUSES = {'missing': 'absent', 'old': 'old', 'new': 'new'}      # SOG-0843 : la CAUSE, en un code FERMÉ, d'une lecture de PDF qui n'est pas prête ; les phrases (quatre langues) et le geste sont dans shared/pdf_cause.js, jamais ici
+
+
+def cause_of(packages, purpose='vectors', names=None):
+    """'absent' | 'old' | 'new' | None : pourquoi la lecture `purpose` n'est pas prête, d'après les états de `status()['packages']` — le premier qui tient : un paquet absent, sinon un paquet trop ancien, sinon un paquet trop récent ; None quand elle est prête
+    (ou quand le fichier des bornes est refusé : l'état le dit à part, `error`). `names` : une liste de paquets à la place de celle de `purpose` (l'aperçu d'une page : la lecture des tracés ET pypdfium2). Un code d'une liste fermée, jamais un texte venu d'un paquet ni d'un enfant."""
+    by = {p['name']: p['state'] for p in packages if isinstance(p, dict)}
+    states = [by.get(n, 'missing') for n in (names or PURPOSES[purpose])]
+    for word in ('missing', 'old', 'new'):
+        if word in states:
+            return CAUSES[word]
+    return None
+
+
 _STATUS = {'at': 0.0, 'value': None}
 STATUS_TTL = 5.0                           # secondes : une page qui appelle `pdf/status` en boucle ne lance pas un sous-processus à chaque fois
 
 
 def status(versions_of=None):
-    """L'état des paquets, pour la page (verbe `pdf/status`, lecture seule) : { packages: [{ name, version, minimum, maximum, state }], ready: { text, vectors }, command, python }. Sans `versions_of`, la réponse est gardée STATUS_TTL secondes."""
+    """L'état des paquets, pour la page (verbe `pdf/status`, lecture seule) : { packages: [{ name, version, minimum, maximum, state }], ready: { text, vectors }, cause: { text, vectors, ocr } (un code fermé absent|old|new, None quand prête), command, python }. Sans `versions_of`, la réponse est gardée STATUS_TTL secondes."""
     now = time.monotonic()
     if versions_of is None and _STATUS['value'] is not None and now - _STATUS['at'] < STATUS_TTL:
         return json.loads(json.dumps(_STATUS['value']))
@@ -140,6 +154,7 @@ def status(versions_of=None):
     ready = {k: bool(MINIMA) and all(by.get(n) == 'ok' for n in v) for k, v in PURPOSES.items()}
     groups = [{'id': g['id'], 'packages': [p[0] for p in g['packages']], 'ready': all(by.get(p[0]) == 'ok' for p in g['packages'])} for g in GROUPS]
     out = {'packages': packages, 'groups': groups, 'ready': ready, 'script': SCRIPT, 'python': '.'.join(map(str, sys.version_info[:3]))}
+    out['cause'] = {k: (None if BOUNDS_ERROR or ready[k] else cause_of(packages, k)) for k in PURPOSES}      # SOG-0843 : le code fermé de ce qui manque, par lecture (None : prête)
     if BOUNDS_ERROR:
         out['error'] = 'bounds'
     if versions_of is None:

@@ -1083,11 +1083,6 @@ export const TX = {
     'VAC-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen.',
     'VAC no superponible: su georreferenciación automática ha fallado.'
   ],
-  flCausePdf: ['La lecture des PDF n’est pas installée sur ce lanceur : voir Données › Lecture des PDF.',
-    'PDF reading is not installed on this launcher: see Data › PDF reading.',
-    'Das PDF-Lesen ist auf diesem Starter nicht installiert: siehe Daten › PDF-Lesen.',
-    'La lectura de PDF no está instalada en este lanzador: véase Datos › Lectura de PDF.'
-  ],
   flCauseApp: ['Cartes d’approche : pas encore superposables.', 'Approach charts: cannot be overlaid yet.',
     'Anflugkarten: noch nicht überlagerbar.',
     'Cartas de aproximación: aún no superponibles.'

@@ -53,6 +53,7 @@ export const meta = {
     '../../frame/lib/esc.js?v=0', // SOG-0927 : l'échappement HTML du cadre, importé par fold, icons, sortlist, reorder, suggest_list et typed_lines (I26)
     '../../frame/lib/crossing.js?v=0',
     '../../frame/lib/fold.js?v=0', // SOG-0843 L2 : le pli commun des cartes du vol (flight_charts.js)
+    '../../frame/lib/pdf_cause.js?v=0', // SOG-0843 : la cause d'une lecture de PDF non prête et son geste, une fonction en quatre langues (flight_charts.js)
     '../../frame/lib/hit_target.js?v=0', // (a1) : importé par choose.js (cible commune du doigt)
     '../../frame/lib/untrusted.js?v=0', '../../frame/lib/altn_sign.js?v=0', '../../frame/lib/theme.js?v=0',
     '../fuel/mission_chip.js?v=0', // SOG-0617 : la puce « Mission <ID> » de la ligne d'en-tête, celle de Carburant

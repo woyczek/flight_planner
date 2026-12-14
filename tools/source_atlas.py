@@ -139,6 +139,30 @@ def section(name):
     return 'AIP'
 
 
+PREVIEW_CODES = ('absent', 'old', 'new', 'unreadable', 'timeout', 'output', 'path', 'unknown')      # SOG-0843 : les raisons d'un aperçu impossible, en CODES fermés ; les phrases (quatre langues) sont celles de frame/lib/pdf_cause.js, jamais le texte d'un enfant
+PREVIEW_REASONS = {'path': 'path', 'timeout': 'timeout', 'failed': 'unreadable', 'output': 'output'}
+
+
+class PreviewRefused(ValueError):
+    """Un aperçu impossible, avec le CODE fermé de sa raison (PREVIEW_CODES) : la page en écrit la phrase."""
+
+    def __init__(self, code):
+        super().__init__('preview refused')
+        self.code = code if code in PREVIEW_CODES else 'unknown'
+
+
+def preview_code(guard, error):
+    """Le code fermé d'une lecture de PDF refusée (guard.PdfError) : une bibliothèque absente, trop ancienne ou trop récente (celle de l'aperçu : la lecture des tracés et pypdfium2, jugée sur l'état du lanceur) ;
+    sinon le mot de la raison ; 'unknown' pour tout le reste."""
+    reason = getattr(error, 'reason', '')
+    if reason in ('missing', 'version'):
+        try:
+            return guard.cause_of(guard.status()['packages'], names=guard.PURPOSES['vectors'] + (guard.NATIVE_LIB,)) or 'unknown'
+        except (OSError, ValueError, KeyError, TypeError):
+            return 'unknown'
+    return PREVIEW_REASONS.get(reason, 'unknown')
+
+
 class Atlas:
     """Read-only private registry of originals, data documents and explicit links."""
 
@@ -733,8 +757,8 @@ class Atlas:
                         safe = pdf_guard.safe_pdf(str(root), str(path))
                         value = pdf_guard._run_child(lambda out: [safe, out, str(number), json.dumps(pdf_guard._dirs())],
                                                      30, pdf_guard.MEMORY_LIMIT, child=str(HERE / 'pdf_preview_child.py'))
-                except pdf_guard.PdfError:
-                    raise ValueError('PDF preview unavailable') from None
+                except pdf_guard.PdfError as error:
+                    raise PreviewRefused(preview_code(pdf_guard, error)) from None
                 if not valid_preview(value, number):
                     raise ValueError('invalid bounded preview output')
                 if target.is_symlink():
@@ -803,6 +827,8 @@ def handler(atlas, preview_root=None):
                 return self.send(403, b'Forbidden', 'text/plain')
             path = urlsplit(self.path).path
             try:
+                if path == '/pdf_cause.js':      # la cause de la lecture des PDF et son geste : UNE fonction, celle du cadre (frame/lib/pdf_cause.js)
+                    return self.send(200, (ROOT / 'frame' / 'lib' / 'pdf_cause.js').read_bytes(), 'text/javascript; charset=utf-8')
                 if path in ('/', '/atlas.js', '/atlas.css'):
                     name = 'index.html' if path == '/' else path[1:]
                     return self.send(200, (ASSETS / name).read_bytes(), mimetypes.guess_type(name)[0] + '; charset=utf-8')
@@ -824,6 +850,8 @@ def handler(atlas, preview_root=None):
                     from aip_fact_encoding import measure,encoded
                     value=atlas.enriched(match[2],base);measure(value,MAX_ENRICHED_CHARS);body=encoded(value).encode()
                     return self.send(200, body, 'application/json; charset=utf-8')
+            except PreviewRefused as refused:
+                return self.send(422, json.dumps({'code': refused.code}).encode(), 'application/json; charset=utf-8')
             except (OSError, KeyError, ValueError, TypeError):
                 return self.send(422, b'Source absent, ambiguous or changed', 'text/plain')
             return self.send(404, b'Not found', 'text/plain')

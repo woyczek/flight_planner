@@ -15961,7 +15961,7 @@ _D417_SET = r"""([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https
       state: 'current', cycle: '2026-11-26', bytes: 1000, georef: cal ? geo : null })), procedures: {} };
   A.procedures = async () => []; A.chartOnly = async () => [];
   A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: o.unread ? 'unread' : 'read' } });
-  A.pdfReady = o.pdf === undefined ? undefined : async () => ({ state: 'ok', ready: o.pdf });
+  A.pdfReady = o.pdf === undefined ? undefined : async () => ({ state: 'ok', ready: o.pdf, cause: o.pdf === false ? (o.cause === undefined ? 'absent' : o.cause) : null });
   A.chartOriginal = async (sha, page) => { window.__d417.calls.push([sha, page]); return new Promise(() => {}) };
   S.adCharts = null; S.laid = null; S.adChartsUp = null;
   return true }"""
@@ -15969,6 +15969,10 @@ _D417_CARD = r"""() => { const sec = document.querySelector('[data-ad-charts]'),
   const row = li => [li.dataset.chartKind, T(li.querySelector('.mp-fl-t')), li.querySelector('.mp-fl-open')?.getAttribute('href') || null, li.querySelector('[data-lay]')?.getAttribute('aria-label') || null];
   return sec ? { direct: [...sec.querySelectorAll(':scope > .mp-fl-in > ul > li')].map(row), nolay: [...sec.querySelectorAll('[data-nolay], [data-cause]')].map(T) } : null }"""
 _D417_LAYS = r"""() => [...document.querySelectorAll('[data-ad-charts] [data-lay]')].map(b => [b.dataset.lay, b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])"""
+
+
+PDF_GESTURE = 'Sur le poste du lanceur, lancez installer_bibliotheques.cmd, dans le dossier de la suite, puis relancez le lanceur.'
+PDF_ABSENT = f'La lecture des PDF n’est pas installée sur ce lanceur. {PDF_GESTURE}'
 
 
 @case('D417', 'SOG-0843 lot 4: a chart with n calibrated sheets (two, one, none; two files) — each calibrated sheet is a ROW of the list of charts, named by its TITLE read in the index (« feuille n » only without one), with its « Superposer » / « Retirer » beside its link; one chart laid at a time; « rien à superposer » is said nowhere and a cause is said instead (VAC read and not calibrated; the reading of the PDF absent only when the launcher says so)', 'D',
@@ -16023,13 +16027,18 @@ def d417(c):
          'no calibrated sheet: ONE line of cause for the kind, the first that holds (the VAC read, not calibrated)', what='none')
     c.shot(f'D417_no_calage_{c.width}.png')      # the ergonomist's screen: a terrain without calage, its line of cause
     sec = card({'kinds': ['VAC'], 'pdf': False, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
-    c.eq(sec['nolay'], ['La lecture des PDF n’est pas installée sur ce lanceur : voir Données › Lecture des PDF.'], 'the reading of the PDF absent, said by pdf/status: that cause comes first', what='pdf absent')
+    c.eq(sec['nolay'], [PDF_ABSENT], 'the reading of the PDF absent, said by pdf/status: that cause comes first', what='pdf absent')
+    for cause, word in (('old', 'La lecture des PDF de ce lanceur est trop ancienne.'), ('new', 'La lecture des PDF de ce lanceur est trop récente pour la suite.')):
+        sec = card({'kinds': ['VAC'], 'pdf': False, 'cause': cause, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
+        c.eq(sec['nolay'], [f'{word} {PDF_GESTURE}'], f'the reading of the PDF {cause}: its cause and the same gesture, one line, never the name of a library', what=f'pdf {cause}')
+    sec = card({'kinds': ['VAC'], 'pdf': False, 'cause': None, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
+    c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué.'], 'the reading not ready and the launcher giving no cause: the line of the PDF is not said (only the three causes are)', what='pdf no cause')
     sec = card({'kinds': ['VAC'], 'pdf': True, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
     c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué.'], 'the reading of the PDF installed: that cause is not said', what='pdf here')
     c.eq(c.js("() => /rien à superposer/.test(document.body.innerText)"), False, '« rien à superposer » is said nowhere on the screen', what='nowhere')
     # 3b. a launcher WITHOUT the reading of the PDF reads no sheet at all: the terrain is « unread » and no sheet is read; the cause of the PDF is the ONE line (« Cartes pas encore lues. » gives way to it)
     sec = card({'kinds': ['VAC'], 'pdf': False, 'unread': True, 'sheets': []})
-    c.eq([sec['nolay'], c.js("() => !!document.querySelector('[data-charts-unread]')")], [['La lecture des PDF n’est pas installée sur ce lanceur : voir Données › Lecture des PDF.'], False],
+    c.eq([sec['nolay'], c.js("() => !!document.querySelector('[data-charts-unread]')")], [[PDF_ABSENT], False],
          'no sheet read, terrain unread, the reading of the PDF absent: the cause of the PDF is said, « Cartes pas encore lues. » is not (red before: only « pas encore lues »)', what='pdf unread')
     sec = card({'kinds': ['VAC'], 'pdf': True, 'unread': True, 'sheets': []})
     c.eq([sec['nolay'], c.js("() => !!document.querySelector('[data-charts-unread]')")], [[], True], 'the reading of the PDF installed and the terrain unread: « Cartes pas encore lues. », no cause of the PDF', what='unread alone')

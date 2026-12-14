@@ -10964,7 +10964,7 @@ def k268(c):
     c.eq((len(calls), a == b), (2, True), 'the answer of pdf/status is kept a few seconds: two calls in a row read the versions once, a call after the delay reads them again', what='status cache')
     fn, check = RJ.REGISTRY[('pdf', 'status')]
     r = fn(RJ.Job('pdf', 'status', {}), {}, {})
-    c.eq((check({}), check({'x': 1}), r['ok'], sorted(r)), ({}, None, True, ['groups', 'ok', 'packages', 'python', 'ready', 'script']), 'the verb pdf/status takes no argument and answers read-only: packages, groups, ready, script, python', what='verb')
+    c.eq((check({}), check({'x': 1}), r['ok'], sorted(r)), ({}, None, True, ['cause', 'groups', 'ok', 'packages', 'python', 'ready', 'script']), 'the verb pdf/status takes no argument and answers read-only: packages, groups, ready, script, python', what='verb')
 
     def tiny(text):
         body = f'BT /F1 18 Tf 20 100 Td ({text}) Tj ET'.encode()

@@ -1176,14 +1176,85 @@ def k1704(c):
     got = _cp_run(c, '''
       const calls = [], job = async b => { calls.push(b); return { ready: { text: true, vectors: false, ocr: false }, packages: [] } };
       const ok = await CP.pdfReady(job);
-      const yes = await CP.pdfReady(async () => ({ ready: { text: true, vectors: true, ocr: false } }));
-      return { ok, yes, calls, none: await CP.pdfReady('no-launcher'), paired: await CP.pdfReady('paired'),
+      const yes = await CP.pdfReady(async () => ({ ready: { text: true, vectors: true, ocr: false }, cause: { vectors: 'old' } }));
+      const why = {}; for (const w of ['absent', 'old', 'new', 'pypdfium2', 'constructor', '', null, 7]) why[String(w)] = (await CP.pdfReady(async () => ({ ready: { vectors: false }, cause: { vectors: w } }))).cause;
+      return { ok, yes, why, calls, none: await CP.pdfReady('no-launcher'), paired: await CP.pdfReady('paired'),
         thrown: await CP.pdfReady(async () => { throw new Error('x') }), shape: await CP.pdfReady(async () => ({ ready: { vectors: 'yes' } })),
         bare: await CP.pdfReady(async () => null), bounds: await CP.pdfReady(async () => ({ error: 'bounds' })) }''')
     c.eq(got['calls'], [{'set': 'pdf', 'verb': 'status', 'args': {}}], 'one read-only job: the verb `status` of the set `pdf`, no argument', what='job')
-    c.eq([got['ok'], got['yes']], [{'state': 'ok', 'ready': False}, {'state': 'ok', 'ready': True}], 'the group « vectors » is the answer: false when the launcher says so, true when it says so', what='ready')
+    c.eq([got['ok'], got['yes']], [{'state': 'ok', 'ready': False, 'cause': None}, {'state': 'ok', 'ready': True, 'cause': None}],
+         'the group « vectors » is the answer: false when the launcher says so, true when it says so; the cause is null without one, and null when the reading is ready (whatever the launcher says)', what='ready')
+    c.eq(got['why'], {'absent': 'absent', 'old': 'old', 'new': 'new', 'pypdfium2': None, 'constructor': None, '': None, 'null': None, '7': None},
+         'the cause is one of the three CLOSED codes and nothing else: the name of a library, a word of the prototype, an empty or non-text value are null', what='cause')
     c.eq([got['none'], got['paired']], [{'state': 'no-launcher'}, {'state': 'paired'}], 'no launcher and paired: said as such, nothing asked', what='states')
     c.eq([got['thrown'], got['shape'], got['bare'], got['bounds']], [{'state': 'unavailable'}] * 4, 'a failing job, a field of another type, no answer, an answer under bounds: « unavailable » (never « ready », never « absent »)', what='unavailable')
+
+
+@case('K1706', 'The cause of an unready PDF reading and the gesture that lifts it, ONE function in four languages (frame/lib/pdf_cause.js): absent, too old, too recent say the same gesture (run the install script on the launcher\'s workstation); « pypdfium2 » is never said; outside the three causes the preview says « Aperçu impossible : » and the fixed phrase of a CLOSED code, an unknown code is « raison inconnue », never a text copied from a child; `pdf/status` gives the code (cause_of), the atlas gives the code of a refused preview',
+      'K', static=True,
+      rule='SOG-0843 (the ergonomist, 14 Dec 2026): « absente : La lecture des PDF n\'est pas installée sur ce lanceur. », « trop ancienne », « trop récente pour la suite », one gesture for the three; never the child\'s text on the pilot\'s screen; replaces « PDF preview unavailable » and the line « voir Données › Lecture des PDF »')
+def k1706(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    mod = (ROOT / 'frame' / 'lib' / 'pdf_cause.js').as_uri()
+    script = ("import(process.argv[2]).then(m=>{const o={};for(const k of ['absent','old','new']) o[k]=m.pdfCause(k);"
+              "o.none=[m.pdfCause('unreadable'),m.pdfCause('constructor'),m.pdfCause(''),m.pdfCause(null),m.pdfCause('__proto__')];"
+              "o.prev=Object.create(null);for(const k of ['absent','unreadable','timeout','output','path','unknown','zzz','constructor','__proto__',7]) o.prev[String(k)]=m.previewReason(k);"
+              "o.causes=m.CAUSES;process.stdout.write(JSON.stringify(o));}).catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)})")
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.mjs'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), mod], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[-400:], 'the module runs in node', what='node')
+    got = json.loads(out.stdout)
+    gesture = ['Sur le poste du lanceur, lancez installer_bibliotheques.cmd, dans le dossier de la suite, puis relancez le lanceur.',
+               'On the launcher’s workstation, run installer_bibliotheques.cmd, in the suite folder, then restart the launcher.',
+               'Auf dem Rechner des Starters installer_bibliotheques.cmd im Suite-Ordner ausführen, dann den Starter neu starten.',
+               'En el equipo del lanzador, ejecute installer_bibliotheques.cmd, en la carpeta de la suite, y reinicie el lanzador.']
+    fr = {'absent': 'La lecture des PDF n’est pas installée sur ce lanceur.', 'old': 'La lecture des PDF de ce lanceur est trop ancienne.',
+          'new': 'La lecture des PDF de ce lanceur est trop récente pour la suite.'}
+    c.eq(got['causes'], ['absent', 'old', 'new'], 'the three causes, in this order', what='causes')
+    for k in ('absent', 'old', 'new'):
+        row = got[k]
+        c.eq((len(row), row[0], [r.endswith(g) for r, g in zip(row, gesture)]), (4, f'{fr[k]} {gesture[0]}', [True] * 4),
+             f'{k}: the sentence of the cause in French then the gesture, four languages, the same gesture for the three causes', what=k)
+        c.eq(any('pypdfium' in r.lower() for r in row), False, f'{k}: the name of a library is never on the pilot\'s screen', what='no library')
+    c.eq(got['none'], [None] * 5, 'a code that is not one of the three causes (a reason of a preview, a word of the prototype, empty, null) says no cause', what='closed')
+    c.eq([got['prev']['absent'][0], got['prev']['unreadable'], got['prev']['timeout'][0]],
+         [f"{fr['absent']} {gesture[0]}", ['Aperçu impossible : PDF illisible, ou mémoire insuffisante.', 'Preview not possible: unreadable PDF, or not enough memory.',
+                                         'Vorschau nicht möglich: PDF unlesbar oder zu wenig Speicher.', 'Vista previa imposible: PDF ilegible, o memoria insuficiente.'],
+          'Aperçu impossible : lecture trop longue.'], 'the preview: a cause says cause and gesture; another closed reason says « Aperçu impossible : » and its fixed phrase, four languages', what='preview')
+    unknown = ['Aperçu impossible : raison inconnue.', 'Preview not possible: unknown reason.', 'Vorschau nicht möglich: Grund unbekannt.', 'Vista previa imposible: motivo desconocido.']
+    c.eq([got['prev'][k] for k in ('unknown', 'zzz', 'constructor', '__proto__', '7')], [unknown] * 5, 'an unknown code, a word of the prototype, a number: « raison inconnue », never a text copied', what='unknown')
+    # the launcher side: the code of `pdf/status` and the code of a refused preview
+    if str(ROOT / 'tools') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'tools'))
+    import pdf_guard as G
+    import source_atlas as SA
+    pk = lambda **k: [{'name': n, 'state': k.get(n.replace('.', '_').replace('-', '_'), 'ok')} for n in ('pdfplumber', 'pdfminer.six', 'Pillow', 'pypdf', 'pypdfium2', 'rapidocr-onnxruntime')]
+    c.eq([G.cause_of(pk()), G.cause_of(pk(pdfplumber='old')), G.cause_of(pk(pdfplumber='new', Pillow='missing')), G.cause_of(pk(pdfminer_six='new')), G.cause_of(pk(pypdfium2='old'), 'ocr'),
+          G.cause_of(pk(pypdfium2='old'), 'vectors'), G.cause_of(pk(pypdfium2='old'), names=G.PURPOSES['vectors'] + (G.NATIVE_LIB,)), G.cause_of([])],
+         [None, 'old', 'absent', 'new', 'old', None, 'old', 'absent'],
+         'cause_of: a package absent first, then too old, then too recent, None when ready; a purpose or a list of names; no package read at all is absent', what='cause_of')
+    st = G.status(versions_of=lambda: {n: None for n in ('pypdf', 'pdfplumber', 'pdfminer.six', 'Pillow', 'pypdfium2', 'rapidocr-onnxruntime')})
+    c.eq((sorted(st['cause']), st['cause']['vectors'], st['cause']['text']), (['ocr', 'text', 'vectors'], 'absent', 'absent'), 'pdf/status gives the closed code of each reading, nothing else', what='status cause')
+    ok = G.status(versions_of=lambda: {m[0]: m[1] for m in G.MINIMA})
+    c.eq(ok['cause'], {'text': None, 'vectors': None, 'ocr': None}, 'a reading that is ready has no cause', what='status ready')
+    class Fake:
+        PURPOSES = G.PURPOSES
+        NATIVE_LIB = G.NATIVE_LIB
+        cause_of = staticmethod(lambda packages, purpose='vectors', names=None: 'new')
+        status = staticmethod(lambda: {'packages': []})
+    c.eq([SA.preview_code(Fake, G.PdfError('missing', 'x')), SA.preview_code(Fake, G.PdfError('version', 'x')), SA.preview_code(G, G.PdfError('timeout', 'x')), SA.preview_code(G, G.PdfError('failed', 'texte de l’enfant')),
+          SA.preview_code(G, G.PdfError('output', 'x')), SA.preview_code(G, G.PdfError('path', 'x')), SA.preview_code(G, G.PdfError('zzz', 'x')), SA.PreviewRefused('texte libre').code, SA.PreviewRefused('old').code],
+         ['new', 'new', 'timeout', 'unreadable', 'output', 'path', 'unknown', 'unknown', 'old'],
+         'a refused preview gives a CLOSED code: the cause of the libraries when one is missing or out of bounds, else the word of the reason; the text of the child is never kept; a code outside the list is unknown', what='preview_code')
+    atlas = (ROOT / 'tools' / 'source_atlas.py').read_text(encoding='utf-8')
+    c.eq(['PDF preview unavailable' in atlas, "'/pdf_cause.js'" in atlas, "import('/pdf_cause.js')" in (ROOT / 'tools' / 'source-atlas' / 'atlas.js').read_text(encoding='utf-8')], [False, True, True],
+         'the old English sentence is gone; the atlas serves the one function of the frame and its page reads it', what='atlas')
 
 
 @case('K1500', 'The reader of AeroDB reads the answer of base/charts as the file is read: a closed entry, one invalid entry refuses the whole answer, `busy` is never « no chart »',
