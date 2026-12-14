@@ -2672,7 +2672,7 @@ def k1557(c):
     d = Data()
     try:
         today = _today()
-        c.eq(L.state(d.root, today), {'ok': True, 'onDisk': 0, 'read': 0, 'calibrated': 0, 'stale': 0, 'vac': 0, 'cycle': None, 'stopped': False, 'complete': False, 'aerodromes': {}},
+        c.eq(L.state(d.root, today), {'ok': True, 'onDisk': 0, 'read': 0, 'calibrated': 0, 'stale': 0, 'vac': 0, 'vacAt': [], 'cycle': None, 'stopped': False, 'complete': False, 'aerodromes': {}},
              'no chart on the disk: « pas encore téléchargées »; no VAC of the atlas: 0 (the atlas is absent from this workstation)', what='none')
         bodies = _local_tree(d)
         h = sorted(hashlib.sha256(b).hexdigest() for b in bodies.values())
