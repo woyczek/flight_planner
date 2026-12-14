@@ -12790,8 +12790,8 @@ def l189(c):
     _open(c, _sized(cfg))
     _all_open(c)
     # the sentence and its link, from each operation the screen can name (the state of the screen is set as the gesture sets it)
-    html = lambda setup: c.js("async (setup) => { const B = await import('/modules/data/busy.js'), St = await import('/modules/data/state.js'), S = St.S, keep = { run: S.run, chain: S.chain, zop: S.zop, updating: S.updating };"
-                              " S.run = null; S.chain = null; S.zop = null; S.updating = false; Object.assign(S, setup); const h = B.greyBusyHtml(); Object.assign(S, keep); return h }", setup)
+    html = lambda setup, here='': c.js("async ([setup, here]) => { const B = await import('/modules/data/busy.js'), St = await import('/modules/data/state.js'), S = St.S, keep = { run: S.run, chain: S.chain, zop: S.zop, updating: S.updating };"
+                                       " S.run = null; S.chain = null; S.zop = null; S.updating = false; Object.assign(S, setup); const h = B.greyBusyHtml(here); Object.assign(S, keep); return h }", [setup, here])
     plain = lambda h: norm(re.sub(r'<[^>]+>', '', h))
     G = lambda key: _trow(key, lang, after='    greyBusy: [')
     h = html({'run': {'phase': 'running', 'set': 'proc', 'verb': 'fetch', 'args': {'zones': ['fr', 'gb']}}})
@@ -12803,6 +12803,9 @@ def l189(c):
     h1 = html({'updating': True})
     c.eq(plain(h1), norm(G('greyBusy').replace('{op}', _trow('updateAll', lang))) + ' ' + norm(G('seeBusy')), 'the update of the base before its verbs: the sentence names « Tout mettre à jour » (the button pressed) and the link follows', what='named update')
     c.ok('data-act="see-busy"' in h1, h1, 'the link is there for the update too')
+    h2 = html({'updating': True}, 'chain')
+    c.eq(plain(h2), norm(G('greyBusy').replace('{op}', _trow('updateAll', lang))), 'in the card of the base (where the line of the package and its bar are drawn, under the button): the update is named and there is NO link to what is right below (SOG-0927; red before: the link was drawn)', what='no link in its own card')
+    c.ok('data-act="see-busy"' not in h2, h2, 'no « see-busy » in the card of the update')
     c.eq(plain(html({'updating': 'zones'})), norm(G('greyBusy').replace('{op}', _trow('update', lang, after='  upd: {'))) + ' ' + norm(G('seeBusy')), 'the update of a few countries (a pack, « Réessayer ») is named « Mettre à jour »', what='named update of zones')
     h0 = html({})
     c.eq(plain(h0), norm(_trow('busy', lang, after='  greyReason: {')) + '.', 'an operation the screen cannot name, with no card of it on the screen: the sentence of the grey reason with its full stop, no link', what='unnamed')
@@ -19044,9 +19047,10 @@ def l1305(c):
     c.eq(txt(f'{line} [data-act=pkg-stop]'), norm(W['cancel']), 'and its gesture « Annuler ce paquet »', what='cancel button')
     c.eq(c.js(f"() => [...document.querySelectorAll('{line} span')].filter(e => e.textContent.trim() === '·').length"), 0, 'no separator dot in front of the button: a button needs none', what='no separator')
     # the reason under the button while the update holds the post: it NAMES the operation (the button pressed), never « une autre opération » (it is this one) — written in clear
-    BUSY = {'fr': 'Une opération est en cours : Tout mettre à jour. Voir son avancement', 'en': 'An operation is running: Update all. See its progress',
-            'de': 'Ein Vorgang läuft: Alle aktualisieren. Fortschritt ansehen', 'es': 'Hay una operación en curso: Actualizar todo. Ver su avance'}[lang]
-    says('[data-update-reason=busy]', BUSY, 'the reason under the button names the update that runs')
+    BUSY = {'fr': 'Une opération est en cours : Tout mettre à jour.', 'en': 'An operation is running: Update all.',
+            'de': 'Ein Vorgang läuft: Alle aktualisieren.', 'es': 'Hay una operación en curso: Actualizar todo.'}[lang]
+    says('[data-update-reason=busy]', BUSY, 'the reason under the button names the update that runs, with NO link « Voir son avancement »: the progress is right below, in the same card')
+    c.eq(c.count('[data-build] [data-act=see-busy]'), 0, 'zero link « Voir son avancement » in the card of the base during the take: the line of the package and its bar are in the same card', what='no link during the take')
     pk_words = ('paquet complet', 'complete package', 'vollständige', 'paquete completo')
     c.eq([t for t in c.note_log() if any(k in norm(t).lower() for k in pk_words)], [], 'no floating note about the package at the start of the update: the line of the state and the line of the package say it', what='no package note')
     c.ok(c.count('[data-build] .d-prog') >= 1, '', 'the progress markup of the screen (`.d-prog`) is the one reused')
