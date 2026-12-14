@@ -1329,6 +1329,12 @@ const esc = globalThis.FrameEsc;
 
 **The module declares** `'../../frame/lib/esc.js'` in `meta.files` (I26). A classic script of the frame reads `window.FrameEsc` **at the call** (`const esc = s => window.FrameEsc(s)`, never a copy taken at load: a replayed script must be seen; the tag is in `frame/index.html`); a page that loads a classic script on its own (a bench, `apps/aide/aide.html`) adds `<script src="…/frame/lib/esc.js">` before it. A text for an attribute is escaped by it whatever the quotes of the attribute; a text from the data repository goes through it too (never a copy that forgets the apostrophe). Case A598.
 
+## 12k. The cause of a PDF reading that is not ready (`frame/lib/pdf_cause.js`, SOG-0843)
+
+Pure (no DOM, no network, no storage), one function for the Map and the source atlas, four languages. `pdfCause(code)` → `[fr, en, de, es]` for a code of `CAUSES` (`'absent' | 'old' | 'new'`, the values the launcher gives in `pdf/status` `cause`): the cause and the same gesture (« run `installer_bibliotheques.cmd` on the launcher's workstation »), one sentence; `null` for any other code, and the line is then not said. `previewReason(code)` → the same rows for the three causes, otherwise « Aperçu impossible : » and the fixed sentence of a closed code (`unreadable`, `timeout`, `output`, `path`), `unknown` for a code that is not in the list. The launcher never gives a text, only a code; the name of a library is never said to the pilot.
+
+**A module that imports it declares** `'../../frame/lib/pdf_cause.js'` in `meta.files` (I26; the Map does). The source atlas serves the same file on `/pdf_cause.js` (`tools/source_atlas.py`), a fixed path.
+
 ## 13. Service screens (`APP.screens`)
 
 A service screen is not a module. It is a screen of the frame, opened over the current module like Settings and the
