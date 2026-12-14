@@ -16977,3 +16977,44 @@ def d437(c):
     c.wait(300)
     c.shot(f'D437_heliport_card_{c.width}.png')
     c.check_errors()
+
+
+def _d438_both(c, f):
+    """The follow-up and the plan of the flight f, read ON SCREEN: [the number of « ensuite route N° vers X », X, {header: cell} of the plan's row of X]."""
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.until("() => { const F = document.querySelector('.mp-follow'); return !!F && !F.hidden && !!F.querySelector('.mp-fl-a') }", timeout=20000,
+            what='the follow-up shows its line')
+    if not c.js("() => !!document.querySelector('.mp-follow .mp-fl-full')"):
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => !!document.querySelector('.mp-follow .mp-fl-full')", timeout=5000, what='the open follow-up')
+    full = c.js("() => document.querySelector('.mp-follow .mp-fl-full').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ')")
+    m = re.search(r'ensuite \S+ (\d{1,3})° vers ([A-Z]+)', full)   # the word is D435's: here the number only
+    c.ok(m, full[:200], 'the follow-up says « ensuite … N° vers X »', what='follow')
+    c.tap('[data-module="maps"] .mp-chip[data-view="nav"]')
+    c.until("() => !!document.querySelector('[data-module=\"maps\"] .mp-dbody[data-kind=nav]:not([hidden]) .mp-nav table')", timeout=8000, what='the plan')
+    c.wait(400)
+    row = c.js("""(to) => { const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), b = document.querySelector('[data-module="maps"] .mp-dbody[data-kind=nav] .mp-nav'),
+      heads = [...b.querySelectorAll('thead th')].map(th => n(th.innerText)), r = [...b.querySelectorAll('tr.mp-nav-main')].find(tr => n(tr.cells[0].innerText) === to);
+      return r ? Object.fromEntries([...r.cells].map((td, i) => [heads[i] || String(i), n(td.innerText)])) : null }""", m.group(2))
+    return [m.group(1) + '°', m.group(2), row]
+
+
+@case('D438', 'The follow-up and the navigation plan give the SAME number for the same leg, both read on screen: « ensuite route N° vers X » equals the track of the '
+      'plan’s row of X, in the column the plan shows (true « Rv », magnetic « Rm » when the variation is known)', 'D', tags=('maps',), designs=('standard',), night=False,
+      rule="The relay, 14 Dec 2026: « un cas qui tient l'égalité entre le nombre du suivi et celui de la ligne du plan pour le même tronçon » — the 2° of « cap 123° » "
+           "against « Rv 125° » (D435) must not come back")
+def d438(c):
+    # 1. the variation unknown: the true track of the plan (Rv) — invented rows of D433
+    f = _d433_flight()
+    n, to, row = _d438_both(c, f)
+    c.ok(row is not None and row.get('Rv') == n, [n, to, row], f'the follow-up « {n} vers {to} » and the plan’s row of {to}, column « Rv »: one number', what='true')
+    # 2. the variation known: the magnetic track of the plan (Rm), the column the plan shows
+    f = _d433_flight()
+    for r, mag in zip(f['quote']['nav']['rows'], (148.6, 123.6, 116.6)):
+        r.update(magDeg=mag, magVar=1.4)
+    f['quote']['nav']['magKnown'] = True
+    n, to, row = _d438_both(c, f)
+    col = 'Rm' if row and 'Rm' in row else None
+    c.ok(col and row[col] == n, [n, to, row], f'the variation known: the follow-up « {n} vers {to} » and the plan’s row of {to}, column « Rm »: one number', what='magnetic')
+    c.check_errors()
