@@ -146,6 +146,24 @@ export function meanWind(winds, nms) {
   };
 }
 
+/** Le vent de chaque tronçon : moyenne vectorielle des vents prévus à ses deux bouts (prévision en altitude, points[].wind), sinon null
+ *  (le tronçon prend le vent du vol). Lu par le devis et par le plan (SOG-0281), et par le plan de navigation (SOG-0928) ; venu de module.js (I65). */
+export function legWindsOf(pts) {
+  const vec = w => [w.kt * Math.sin(w.dirDeg * Math.PI / 180), w.kt * Math.cos(w.dirDeg * Math.PI / 180)],
+    ok = w => w && Number.isFinite(+w.kt) && Number.isFinite(+w.dirDeg);
+  return pts.slice(1).map((p, i) => {
+    const a = pts[i].wind,
+      b = p.wind;
+    if (!ok(a) || !ok(b)) return null;
+    const x = (vec(a)[0] + vec(b)[0]) / 2,
+      y = (vec(a)[1] + vec(b)[1]) / 2;
+    return {
+      dirDeg: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360,
+      kt: Math.hypot(x, y)
+    };
+  });
+}
+
 /** Couches d'inversion d'un profil : tronçons entre deux niveaux où la température monte avec l'altitude.
  *  [{ fromFt, toFt, dT }]. */
 export function inversions(profile) {

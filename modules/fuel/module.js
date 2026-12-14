@@ -7834,27 +7834,10 @@ function progressPlan(C) {
     distanceNm: nm,
     taxiMin: +S.settings.taxiMin || 0,
     q: C.q,
-    legWinds: legWindsOf(pts),
+    legWinds: WD.legWindsOf(pts),
     wind: f.wind,
     windComponent: window.FuelModel.windComponent,
     groundSpeed: window.FuelModel.groundSpeed // SOG-0281 : la même vitesse sol que le devis
-  });
-}
-/** Le vent de chaque tronçon : moyenne vectorielle des vents prévus à ses deux bouts (prévision en altitude, points[].wind), sinon null
- *  (le tronçon prend le vent du vol). Lu par le devis et par le plan (SOG-0281). */
-function legWindsOf(pts) {
-  const vec = w => [w.kt * Math.sin(w.dirDeg * Math.PI / 180), w.kt * Math.cos(w.dirDeg * Math.PI / 180)],
-    ok = w => w && Number.isFinite(+w.kt) && Number.isFinite(+w.dirDeg);
-  return pts.slice(1).map((p, i) => {
-    const a = pts[i].wind,
-      b = p.wind;
-    if (!ok(a) || !ok(b)) return null;
-    const x = (vec(a)[0] + vec(b)[0]) / 2,
-      y = (vec(a)[1] + vec(b)[1]) / 2;
-    return {
-      dirDeg: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360,
-      kt: Math.hypot(x, y)
-    };
   });
 }
 /** Les tronçons du chemin pour le devis (SOG-0281) : [{ nm0, nm1, course (loxodromie), wind }] ramenés à la distance du devis D ; null sans
@@ -7866,7 +7849,7 @@ function quoteLegs(D) {
   for (let i = 1; i < P.length; i++) raw.push(raw[i - 1] + rhumbNm(P[i - 1], P[i]));
   const k = raw.at(-1) > 0 ? D / raw.at(-1) : 0;
   if (!k) return null;
-  const W = legWindsOf(P);
+  const W = WD.legWindsOf(P);
   return P.slice(1).map((p, i) => ({
     nm0: raw[i] * k,
     nm1: raw[i + 1] * k,
@@ -9215,7 +9198,7 @@ function navOf(P, pts, p) {
     path: p?.path,
     q: S.C.q,
     planTasKt: FPL.planTasKt(S.C),
-    legWinds: legWindsOf(ok),
+    legWinds: WD.legWindsOf(ok),
     wind: S.flight.wind,
     triangle: window.FuelModel.windTriangle,
     course: mc.course
