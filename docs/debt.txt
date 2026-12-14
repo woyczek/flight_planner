@@ -196,38 +196,38 @@ tutorial | docs/tutorial/fuel_profile.en.md | unchecked | not compared (en and f
 tutorial | docs/tutorial/installation.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
 documentation | modules/data/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 (the card of the busy launcher: the frame sentence and the jobs link) | SOG-0916
 
-documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer la borne de recherche des caps et le refus explicite a epuisement. | VAC-20261213
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer la borne de recherche des caps et le refus explicite a epuisement. | SOG-0754
 
-documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les deux branches natives et les indications de main encore a qualifier par piste. | VAC-20261213
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les deux branches natives et les indications de main encore a qualifier par piste. | SOG-0754
 
-documentation | frame/aerodb/SPEC.md | changed | Signaler les lignes de plans incomplets et les refus des rangees orphelines. | EAIP-20261213
+documentation | frame/aerodb/SPEC.md | changed | Signaler les lignes de plans incomplets et les refus des rangees orphelines. | SOG-0754
 
-documentation | frame/aerodb/SPEC.md | changed | Documenter les coordonnees symboliques non lues et les declarations de datum contradictoires. | EAIP-20261213
+documentation | frame/aerodb/SPEC.md | changed | Documenter les coordonnees symboliques non lues et les declarations de datum contradictoires. | SOG-0754
 
-documentation | frame/aerodb/SPEC.md | changed | Expliquer les notes AFTER et UNTIL repliees et la distinction avec un point non lu. | EAIP-20261213
+documentation | frame/aerodb/SPEC.md | changed | Expliquer les notes AFTER et UNTIL repliees et la distinction avec un point non lu. | SOG-0754
 
-documentation | tools/report-vfr/MODE-D-EMPLOI.md | changed | Separer le geste audit VFR de la compilation source et de la publication. | VFR-20261213
+documentation | tools/report-vfr/MODE-D-EMPLOI.md | changed | Separer le geste audit VFR de la compilation source et de la publication. | SOG-0754
 
-documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Reporter les familles reutilisables et les limites de couverture, sans promettre un nouveau pays branche. | EAIP-20261213
+documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Reporter les familles reutilisables et les limites de couverture, sans promettre un nouveau pays branche. | SOG-0754
 
-documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les etiquettes VAC decodees depuis la police, leur provenance et leurs limites. | VAC-20261213-B
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les etiquettes VAC decodees depuis la police, leur provenance et leurs limites. | SOG-0754
 
-documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les lignes RWY QFU et pourquoi leur position ne localise pas un seuil sur la carte. | VAC-20261213-B
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les lignes RWY QFU et pourquoi leur position ne localise pas un seuil sur la carte. | SOG-0754
 
-documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les axes de dessin, leurs noms et les virages natifs sans les confondre avec des seuils ni des circuits complets. | VAC-20261213-B
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les axes de dessin, leurs noms et les virages natifs sans les confondre avec des seuils ni des circuits complets. | SOG-0754
 
-documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Tenir le bilan par terrain, les dependances de consommation et les familles encore non lues. | VAC-20261213-B
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Tenir le bilan par terrain, les dependances de consommation et les familles encore non lues. | SOG-0754
 
-documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les corridors de legendes et de fleches qualifies par la seule source. | VAC-20261214
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les corridors de legendes et de fleches qualifies par la seule source. | SOG-0754
 
-documentation | tools/report-vfr/FORMAT-VAC.md | changed | Distinguer le remplissage de piste du contour imprime en pointilles. | VAC-20261214
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Distinguer le remplissage de piste du contour imprime en pointilles. | SOG-0754
 
-documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Reporter les lectures VAC supplementaires, le controle des caps et les familles encore non lues. | VAC-20261214
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Reporter les lectures VAC supplementaires, le controle des caps et les familles encore non lues. | SOG-0754
 
-documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Expliquer la famille serie onze colonnes, ses limites, les reglages declaratifs et le perimetre de tests partage derive. | PROC-20261214
+documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Expliquer la famille serie onze colonnes, ses limites, les reglages declaratifs et le perimetre de tests partage derive. | SOG-0754
 
-documentation | frame/aerodb/SPEC.md | changed | Expliquer les positions symboliques non lues et comptees, sans position supposee. | POINTS-20261214
+documentation | frame/aerodb/SPEC.md | changed | Expliquer les positions symboliques non lues et comptees, sans position supposee. | SOG-0754
 
-documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les sens par pictogramme et type aeronef, les coupures conservees et les pistes ou mains non lues. | VAC-20261214-PICTOGRAM
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les sens par pictogramme et type aeronef, les coupures conservees et les pistes ou mains non lues. | SOG-0754
 
-documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les branches en tirets conservees, les nouvelles mains lues et les familles encore non lues sans preference supposee. | VAC-20261214-PATTERNS
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les branches en tirets conservees, les nouvelles mains lues et les familles encore non lues sans preference supposee. | SOG-0754
