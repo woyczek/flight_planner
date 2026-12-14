@@ -399,16 +399,16 @@ plus utile (VOR, TACAN ou DME, puis NDB, puis ILS) et la bulle nomme les autres 
 le profil, le doigt ou la souris donnent de même les espaces traversés.
 
 <a id="maps-vfr"></a>**Les points de report VFR d'un terrain.** Passez la souris sur un terrain : ses points de report et les séquences
-tirées de ses cartes VAC s'allument (cercles nommés, tirets entre les points). Sur la carte, un point de report n'affiche
+tirées de ses cartes VAC s'allument (cercles nommés, traits entre les points). Sur la carte, un point de report n'affiche
 que son code court (« NA », « E », « SE »…), pour que la carte reste lisible ; le nom long est dans la bulle et dans la
 liste. Touchez le terrain : la carte se rapproche de ses points s'ils sont serrés, et le bloc de données sous la carte,
 à la place du profil, donne la liste des points (code, nom long, restrictions), les séquences (avec la page de la VAC)
 puis les consignes de la VAC, repliées page par page ; il défile si le contenu est long. Il reste ouvert pendant que
 vous déplacez la carte : la croix ✕ ou Échap le ferment et le profil revient, un autre terrain le remplace. Toucher un
 point de report ouvre de même le contenu de son terrain, ce point en tête. En mode VFR, les points du terrain de départ
-et de celui d'arrivée sont montrés d'office. Ces données sont extraites automatiquement des VAC : elles sont marquées «
+et de celui d'arrivée sont montrés d'office. Le trait d'une séquence dit d'où elle vient, comme pour les tours de piste : trait creux pour un tracé lu par l'analyse et pas encore relu, trait plein pour un itinéraire relu par l'auteur (il remplace alors les séquences lues du terrain), trait fin et pâle pour une simple droite entre deux points de report quand aucun tracé n'est lu ; le tiret est réservé aux circuits « alternatifs ». Ces données sont extraites automatiquement des VAC : elles sont marquées «
 à vérifier », ne sont pas l'itinéraire publié ; la carte VAC fait foi. Quand le terrain a été analysé à la main, le bloc
-le dit, les routes affichent leur nom, leurs pistes et leurs conditions, un tracé relu suit la carte VAC (tirets longs) et
+le dit, les routes affichent leur nom, leurs pistes et leurs conditions, un tracé lu suit la carte VAC et
 une flèche marque un sens unique. Les points de report de la base sont toujours là, en noir pour les avions et en vert
 pour les hélicoptères ; les séquences et les consignes des VAC s'y ajoutent une fois importées par l'administrateur
 (Paramètres › Maintenance). Un point de report est une seule ligne dans la liste et une seule étiquette sur la carte, même si la base et la

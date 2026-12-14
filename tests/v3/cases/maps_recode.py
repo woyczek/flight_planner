@@ -3065,11 +3065,11 @@ _D427_PAINT = """async (o) => { const P = await import('/modules/maps/lib/trace_
   return { done, centre: px(50, 60), edge: px(50, 61), off: px(50, 70), arrow: px(100, 60), colour: P.traceColor(o.aircraft, o.dark), dashes: [...dashes] } }"""
 
 
-@case('D427', 'The painter of VFR traces: one style of a trace for the Map and Maintenance › Cartes — reviewed and extraction file a solid line, not reviewed a HOLLOW '
+@case('D427', 'The painter of VFR traces: one style of a trace for the Map and Maintenance › Cartes — reviewed a solid line, a schema (extraction file) thin and pale, not reviewed a HOLLOW '
       'line (the family’s colour around, the background inside) and its arrows in outline; the colour says the family', 'D', tags=('maps',), screens=False,
       designs=('standard',), night=False,
-      rule='the ergonomist, 14 Dec 2026 (Maintenance › Cartes): modules/maps/lib/trace_paint.js paint(ctx, toC, trace, { state: reviewed | unreviewed | xml, theme }), '
-      'pure; the grammar of the VAC as ONE set of tables (family → colour, role → dash; fixed black / white at night, rotary green solid: the dash says « alternative » only, the user 14 Dec 2026), « non relu » = hollow line; a refused trace is never painted '
+      rule='the ergonomist, 14 Dec 2026 (Maintenance › Cartes): modules/maps/lib/trace_paint.js paint(ctx, toC, trace, { state, theme }), '
+      'pure, three states reviewed | unreviewed | schema; the grammar of the VAC as ONE set of tables (family → colour, role → dash; fixed black / white at night, rotary green solid: the dash says « alternative » only, the user 14 Dec 2026), « non relu » = hollow line; a refused trace is never painted '
       '(left aside by the caller); INTEGRATION.md § 7 quater')
 def d427(c):
     c.page.goto(f'{c.base}/modules/maps/lib/test/zones_layer.html', wait_until='load')
@@ -3079,8 +3079,11 @@ def d427(c):
     r = c.js(_D427_PAINT, {'aircraft': 'fixed', 'state': 'reviewed', 'arrows': 'branch', 'bg': white, 'dark': False})
     c.ok(r['done'] and near(r['centre'], hexc('#111111')) and near(r['arrow'], hexc('#111111')) and near(r['off'], [255, 255, 255]), str(r),
          'reviewed, fixed wing: a solid black line, its arrow full; nothing beside it')
-    x = c.js(_D427_PAINT, {'aircraft': 'fixed', 'state': 'xml', 'arrows': 'branch', 'bg': white, 'dark': False})
-    c.eq([x['centre'], x['edge'], x['arrow']], [r['centre'], r['edge'], r['arrow']], 'the extraction file: the same line as a reviewed trace', what='xml')
+    x = c.js(_D427_PAINT, {'aircraft': 'fixed', 'state': 'schema', 'arrows': 'branch', 'bg': white, 'dark': False})
+    c.ok(x['done'] and x['dashes'] == [''] and all(255 > v > 100 for v in x['centre']) and near(x['edge'], [255, 255, 255]), str(x),
+         'a schema (the extraction file\'s tour, a straight line between points): thin, solid, pale — grey where the reviewed line is black, nothing beside it')
+    old = c.js(_D427_PAINT, {'aircraft': 'fixed', 'state': 'xml', 'arrows': 'branch', 'bg': white, 'dark': False})
+    c.eq(old['done'], False, 'the old state « xml » is no longer known: renamed « schema »', what='xml')
     u = c.js(_D427_PAINT, {'aircraft': 'fixed', 'state': 'unreviewed', 'arrows': 'branch', 'bg': white, 'dark': False})
     c.ok(near(u['centre'], [255, 255, 255]) and near(u['edge'], hexc('#111111')), str(u),
          'not reviewed: HOLLOW — the background colour in the middle of the line, the aircraft’s colour on its edges')
@@ -3091,6 +3094,50 @@ def d427(c):
     nothing = c.js("""async () => { const P = await import('/modules/maps/lib/trace_paint.js'), ctx = document.createElement('canvas').getContext('2d');
       return [P.paint(ctx, () => ({ x: 0, y: 0 }), { segments: [] }, { state: 'reviewed' }), P.paint(ctx, () => ({ x: 0, y: 0 }), { segments: [[{ lat: 0, lon: 0 }, { lat: 1, lon: 1 }]] }, { state: 'refused' })] }""")
     c.eq(nothing, [False, False], 'nothing to paint, or a state the painter does not know (« refused »): nothing painted', what='nothing')
+    c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ D428
+# every stroke the Map paints, with its ink, width, opacity and dash (the painter of traces decides them; the case reads what reaches the canvas)
+_D428_STROKES = """async () => { const V = await import('/modules/maps/vfr.js'), S = window.__mp.S, cv = document.createElement('canvas'), out = [];
+  cv.width = 800; cv.height = 600; const ctx = cv.getContext('2d'), st = ctx.stroke.bind(ctx);
+  ctx.stroke = (...a) => (out.push({ ss: String(ctx.strokeStyle), lw: +ctx.lineWidth.toFixed(2), a: +ctx.globalAlpha.toFixed(2), d: ctx.getLineDash().join(',') }), st(...a));
+  V.drawVfr(ctx, (la, lo) => ({ x: (lo + 1) * 1000, y: (47 - la) * 1000 }));
+  ctx.fillStyle = S.theme.bg;
+  return { strokes: out, compiled: !!S.vfr?.get?.('LFXA'), teal: MapsRender.palette(false).vfr.toLowerCase(), bg: String(ctx.fillStyle) } }"""
+# the invented points near LFXA, all in the frame of the captures at zoom 12 (MapLibre: 512 px tiles, about 5 800 px a degree of longitude)
+_D428_SEQ = {'points': [{'code': 'NA', 'lat': 46.418, 'lon': -0.745, 'role': 'reporting_point'}, {'code': 'NB', 'lat': 46.418, 'lon': -0.705, 'role': 'reporting_point'},
+                        {'code': 'NC', 'lat': 46.404, 'lon': -0.715, 'role': 'reporting_point'}],
+             'routes': [{'codes': ['NA', 'NB'], 'pages': [1]},
+                        {'codes': ['NB', 'NC'], 'pages': [1], 'direction': 'forward', 'geometry': [[46.418, -0.705], [46.413, -0.69], [46.404, -0.715]]}],
+             'analysis': {}}
+
+
+@case('D428', 'The VFR sequences go through the painter of traces: a line read by the analysis is HOLLOW (« non relu »), a straight line between two reporting '
+      'points without a line read is a « schema » (thin, solid, pale), never the teal dashes of before; the author\'s reviewed routes win, never both',
+      'D', tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='the ergonomist, 14 Dec 2026 (the user: « c\'est pareil pour les tracés entre points de reports obligatoires »): the sequences use the painter and its '
+      'table (black, green helicopter, violet departure; the dash says « alternative » only); the dashes that said the reliability go; the state « schema » '
+      '(the extraction file\'s tour, the straight line between points): 1 px, solid, 55 %, no edge; reviewed, else read, else schema — never two')
+def d428(c):
+    _d418(c, {'compiled': _D428_SEQ})
+    r = c.js(_D428_STROKES)
+    st, teal, bg = r['strokes'], r['teal'], r['bg'].lower()
+    c.ok(r['compiled'], str(r['compiled']), 'the invented VAC compilation of LFXA is read (the case means something)')
+    c.ok(not [x for x in st if x['ss'].lower() == teal and x['d'] in ('10,4', '6,4')], str(st[:12]), 'no teal dashes any more (they said the reliability, which the legend forbids)')
+    c.ok([x for x in st if x['lw'] == 1 and x['a'] == 0.55 and x['ss'] == '#111111' and x['d'] == ''], str(st[:12]),
+         'NA → NB, no line read: the straight line in « schema » — 1 px, solid, black at 55 %')
+    hollow = [x['lw'] for x in st if x['a'] == 1 and x['d'] == '' and ((x['ss'] == '#111111' and x['lw'] == 3.8) or (x['ss'].lower() == bg and x['lw'] in (6.4, 1.2)))]
+    c.ok(sorted(set(hollow)) == [1.2, 3.8, 6.4], str(st[:12]), 'NB → NC, the line read by the analysis: HOLLOW (edge 6.4, black 3.8, core of the background 1.2)')
+    _d418_shots(c, 'D428_sequences')
+    seg = [[[-0.745, 46.418], [-0.705, 46.418]]]   # NA → NB, in the frame of the capture (zoom 12: about 5 800 px a degree)
+    relu = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id': 'LFXA:report_route:p1:R1', 'kind': 'report_route', 'aircraft': 'fixed', 'runways': [],
+                                                                        'hand': None, 'altitudeFt': None, 'heightFt': None, 'page': 1, 'segments': seg, 'arrows': []}]}
+    _d418(c, {'compiled': _D428_SEQ, 'relu': relu})
+    st = c.js(_D428_STROKES)['strokes']
+    c.ok(not [x for x in st if x['lw'] in (1, 3.8) and x['ss'] == '#111111'], str(st[:12]),
+         'the author reviewed the routes of the aerodrome: the sequences read are not drawn (reviewed wins, never both)')
+    c.ok([x for x in st if x['lw'] == 1.8 and x['ss'] == '#111111' and x['a'] == 1], str(st[:12]), 'the reviewed route is drawn, solid')
     c.check_errors()
 
 

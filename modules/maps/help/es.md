@@ -114,17 +114,17 @@ TACAN o DME, luego NDB, luego ILS) y el globo nombra las demás («también aqu�
 o el ratón dan igualmente los espacios atravesados.
 
 <a id="maps-vfr"></a>**Los puntos de notificación VFR de un aeródromo.** Pase el ratón sobre un aeródromo: sus puntos de notificación y las
-secuencias tomadas de sus cartas VAC se iluminan (círculos con nombre, trazos entre los puntos). En el mapa, un punto de
+secuencias tomadas de sus cartas VAC se iluminan (círculos con nombre, líneas entre los puntos). En el mapa, un punto de
 notificación solo lleva su código corto («NA», «E», «SE»…), para que el mapa siga siendo legible; el nombre largo está
 en el globo y en la lista. Toque el aeródromo: el mapa se acerca a sus puntos si están apretados, y el bloque de datos
 bajo el mapa, en lugar del perfil, da la lista de puntos (código, nombre largo, restricciones), las secuencias (con la
 página de la VAC) y luego las instrucciones de la VAC, plegadas página por página; se desplaza si el contenido es largo.
 Sigue abierto mientras mueve el mapa: la cruz ✕ o Esc lo cierran y el perfil vuelve, otro aeródromo lo reemplaza. Tocar
 un punto de notificación abre igualmente el contenido de su aeródromo, ese punto primero. En modo VFR, los puntos de los
-aeródromos de salida y de llegada se muestran de oficio. Estos datos se extraen automáticamente de las VAC: están
+aeródromos de salida y de llegada se muestran de oficio. La línea de una secuencia dice de dónde viene, como para los circuitos de tránsito: línea hueca para un trazado leído por el análisis y aún no revisado, línea continua para una ruta revisada por el autor (sustituye entonces las secuencias leídas del aeródromo), línea fina y pálida para una simple recta entre dos puntos de notificación cuando no se ha leído ningún trazado; el trazo discontinuo queda para los circuitos «alternativos». Estos datos se extraen automáticamente de las VAC: están
 marcados «por verificar» y no son la ruta publicada; la carta VAC prevalece. Cuando el aeródromo se ha analizado a mano,
-el bloque lo dice, las rutas llevan su nombre, sus pistas y sus condiciones, un trazado revisado sigue la carta VAC
-(trazos largos) y una flecha marca una ruta de sentido único. Los puntos de notificación de la base siempre están, en
+el bloque lo dice, las rutas llevan su nombre, sus pistas y sus condiciones, un trazado leído sigue la carta VAC
+y una flecha marca una ruta de sentido único. Los puntos de notificación de la base siempre están, en
 negro para los aviones y en verde para los helicópteros; las secuencias y las instrucciones de las VAC se añaden una vez
 importadas por el administrador (Ajustes › Mantenimiento). Un punto de notificación es una sola línea en la lista y una sola etiqueta en el mapa, aunque la base y la carta VAC
 lo nombren a la vez: la línea conserva la descripción y la posición publicada de la base, y dice «posición VAC a 1,2 NM» cuando la carta VAC

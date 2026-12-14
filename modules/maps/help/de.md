@@ -118,17 +118,17 @@ die nützlichste (VOR, TACAN oder DME, dann NDB, dann ILS) und die Blase nennt d
 109.9“). Auf dem Profil geben Finger oder Maus ebenso die durchflogenen Lufträume an.
 
 <a id="maps-vfr"></a>**Die VFR-Meldepunkte eines Flugplatzes.** Fahren Sie mit der Maus über einen Flugplatz: seine Meldepunkte und die
-Abläufe aus seinen VAC-Karten leuchten auf (benannte Kreise, Striche zwischen den Punkten). Auf der Karte trägt ein
+Abläufe aus seinen VAC-Karten leuchten auf (benannte Kreise, Linien zwischen den Punkten). Auf der Karte trägt ein
 Meldepunkt nur sein Kurzzeichen („NA“, „E“, „SE“ …), damit die Karte lesbar bleibt; der lange Name steht in der Blase
 und in der Liste. Tippen Sie den Flugplatz an: Die Karte zoomt auf seine Punkte, wenn sie gedrängt sind, und der
 Datenblock unter der Karte gibt anstelle des Profils die Liste der Punkte (Kurzzeichen, langer Name, Einschränkungen),
 die Abläufe (mit der VAC-Seite), dann die Anweisungen der VAC, seitenweise eingeklappt; er scrollt, wenn der Inhalt lang
 ist. Er bleibt offen, während Sie die Karte bewegen: das ✕ oder Escape schließen ihn und das Profil kommt zurück, ein
 anderer Flugplatz ersetzt ihn. Das Antippen eines Meldepunkts öffnet ebenso den Inhalt seines Flugplatzes, dieser Punkt
-zuerst. Im VFR-Modus werden die Punkte des Abflug- und des Ankunftsflugplatzes automatisch gezeigt. Diese Daten werden
+zuerst. Im VFR-Modus werden die Punkte des Abflug- und des Ankunftsflugplatzes automatisch gezeigt. Die Linie eines Ablaufs sagt, woher er stammt, wie bei den Platzrunden: hohle Linie für eine von der Analyse gelesene, noch nicht geprüfte Spur, durchgezogene Linie für eine vom Autor geprüfte Route (sie ersetzt dann die gelesenen Abläufe des Flugplatzes), dünne blasse Linie für eine bloße Gerade zwischen zwei Meldepunkten, wenn keine Spur gelesen ist; der Strich bleibt „alternativen“ Platzrunden vorbehalten. Diese Daten werden
 automatisch aus den VAC extrahiert: Sie sind mit „zu prüfen“ gekennzeichnet und nicht die veröffentlichte Route; die
 VAC-Karte hat Vorrang. Wurde der Flugplatz von Hand analysiert, sagt der Block es, die Routen tragen ihren Namen, ihre
-Bahnen und Bedingungen, eine geprüfte Spur folgt der VAC-Karte (lange Striche) und ein Pfeil kennzeichnet eine
+Bahnen und Bedingungen, eine gelesene Spur folgt der VAC-Karte und ein Pfeil kennzeichnet eine
 Einbahnroute. Die Meldepunkte der Datenbank sind immer da, schwarz für Flugzeuge und grün für Hubschrauber; die Abläufe
 und Anweisungen der VAC kommen hinzu, sobald der Administrator sie importiert hat (Einstellungen › Wartung). Ein Meldepunkt ist eine einzige Zeile in der Liste und eine einzige Beschriftung auf der Karte, auch wenn Datenbank und
 VAC-Karte ihn beide nennen: die Zeile behält die Beschreibung und die veröffentlichte Position der Datenbank und sagt „VAC-Position 1,2 NM entfernt“,

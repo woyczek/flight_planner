@@ -1,8 +1,8 @@
 // V3 maps — points de report VFR d'un terrain (modules/maps/SPEC.md § 16) : survol d'un terrain (souris) : aperçu de ses
 // points de report et de ses séquences ; toucher : épinglé, son contenu dans la feuille (points, séquences en texte, consignes
 // des VAC repliées par page), jusqu'à ✕, Échap ou un autre terrain ; en mode VFR, départ et arrivée montrés d'office (dessin
-// seul). Données : aerodb.vrp (base publiée) et aerodb.vfrRoutes (sia/vfr/<OACI>.json, candidats tirés des VAC, toujours en
-// tirets et marqués « à vérifier »).
+// seul). Données : aerodb.vrp (base publiée) et aerodb.vfrRoutes (sia/vfr/<OACI>.json, candidats tirés des VAC, marqués
+// « à vérifier » ; leur trait est celui du peintre de tracés, lib/trace_paint.js).
 
 import {
   S,
@@ -46,6 +46,10 @@ import {
   circuitsOf
 } from './circuits.js';
 import {
+  paint,
+  traceColor
+} from './lib/trace_paint.js'; // le trait des séquences : le peintre et sa table, jamais un style écrit ici
+import {
   hideTips,
   followTip,
   hoverHtml,
@@ -56,7 +60,7 @@ import {
 // Survol d'un terrain (souris) : aperçu de ses points de report et de ses séquences ; toucher : épinglé, avec son contenu dans le bloc de données
 // (séquences en texte, consignes des VAC repliées par page), jusqu'à ✕, Échap ou un autre terrain ; en mode VFR, départ et
 // arrivée épinglés d'office (dessin seul). Données : aerodb.vfrRoutes (sia/vfr/<OACI>.json), candidats tirés des VAC,
-// toujours en tirets et marqués « à vérifier », jamais un itinéraire publié ni un sens de parcours.
+// marqués « à vérifier », jamais un itinéraire publié ni un sens de parcours.
 // séquences et tracés tirés des VAC (les points de report : MapsRender.vrpColor), couleur de la palette de la Carte
 const vfrCol = () => MapsRender.palette(!!S.theme?.dark).vfr;
 /** Le rayon d'un toucher sur un terrain : 22 px, une zone de 44 px de large (une cible de doigt), à tout zoom (SOG-0310). */
@@ -529,7 +533,8 @@ function vfrShown() {
   }
   return out;
 }
-/** Surbrillance des terrains montrés : séquences et tracés VAC en tirets (sarcelle), sommets manuels en petits points,
+/** Surbrillance des terrains montrés : séquences par le peintre de tracés (le tracé lu par l'analyse en trait creux, « non relu » ; sans tracé lu, la droite
+ *  entre les points de report en « schéma » ; aucune quand l'auteur a relu les itinéraires du terrain : le relu l'emporte, jamais les deux), sommets manuels en petits points,
  *  points de report cerclés et nommés (avions en noir, hélicoptères en vert ; usage restreint : cercle tireté),
  *  « VAC, à vérifier » près du terrain quand un élément extrait est montré, « VAC, relu » quand seuls des tracés relus le sont (vacTone). */
 export function drawVfr(ctx, toC) {
@@ -545,42 +550,42 @@ export function drawVfr(ctx, toC) {
       // points de la compilation ; le terrain lui-même (son code, « AD ») n'est jamais relié : une intégration non
       // numérisée n'est pas remplacée par une droite vers son centre
       const at = new Map(v.points.filter(p => p.role !== 'aerodrome_reference_point' && p.code !== 'AD').map(p => [p.code, p]));
-      ctx.strokeStyle = vfrCol();
-      ctx.lineWidth = 1.6;
-      for (const r of v.routes) {
-        // tracé de l'analyse (tirets longs), sinon tirets courts entre les points de report connus
-        const line = r.geometry?.length > 1 ? r.geometry.map(([la, lo]) => toC(la, lo)) : null;
-        ctx.setLineDash(line ? [10, 4] : [6, 4]);
-        ctx.beginPath();
-        let pen = false,
-          last = null,
-          prev = null;
-        for (const q of line || r.codes.map(c => at.get(c)).map(p => p ? toC(+p.lat, +p.lon) : null)) {
-          if (!q) {
-            pen = false;
-            continue;
-          }
-          pen ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
-          if (pen)[prev, last] = [last, q];
-          else last = q;
-          pen = true;
+      // les itinéraires relus par l'auteur (tracés relus « report_route », dessinés par drawCircuits) l'emportent sur les séquences lues : jamais les deux
+      // (l'ergonome, 14 déc. 2026, la règle des tours de piste : relu, sinon lu, sinon schéma)
+      const reviewed = tracesOf(icao).some(t => t.kind === 'report_route'),
+        theme = {
+          bg: S.theme.bg,
+          dark: !!S.theme.dark
+        };
+      for (const r of reviewed ? [] : v.routes) {
+        const read = r.geometry?.length > 1,
+          runs = [
+            []
+          ];
+        // le tracé lu par l'analyse ; sinon la droite entre les points de report connus, coupée là où un point manque
+        for (const q of read ? r.geometry.map(([lat, lon]) => ({
+            lat,
+            lon
+          })) : r.codes.map(c => at.get(c)).map(p => p ? {
+            lat: +p.lat,
+            lon: +p.lon
+          } : null)) {
+          if (q) runs[runs.length - 1].push(q);
+          else if (runs[runs.length - 1].length) runs.push([]);
         }
-        ctx.stroke();
-        // sens unique lu par l'analyse : une flèche au bout du tracé
-        if (r.direction === 'forward' && prev && last) {
-          const a = Math.atan2(last.y - prev.y, last.x - prev.x);
-          ctx.setLineDash([]);
-          ctx.beginPath();
-          ctx.moveTo(last.x, last.y);
-          ctx.lineTo(last.x - 9 * Math.cos(a - .45), last.y - 9 * Math.sin(a - .45));
-          ctx.moveTo(last.x, last.y);
-          ctx.lineTo(last.x - 9 * Math.cos(a + .45), last.y - 9 * Math.sin(a + .45));
-          ctx.stroke();
-        }
+        paint(ctx, toC, {
+          aircraft: 'fixed', // une séquence ne porte pas encore de famille : noir, la couleur par défaut de la table
+          kind: 'route',
+          segments: runs,
+          arrows: r.direction === 'forward' ? 'end' : [], // sens unique lu par l'analyse : une flèche au bout
+          label: null
+        }, {
+          state: read ? 'unreviewed' : 'schema',
+          theme
+        });
       }
-      ctx.setLineDash([]);
-      // sommets de tracé de l'analyse : ni points de report, ni noms
-      ctx.fillStyle = vfrCol();
+      // sommets de tracé de l'analyse : ni points de report, ni noms ; à la couleur des séquences
+      ctx.fillStyle = traceColor('fixed', !!S.theme.dark);
       for (const p of v.points.filter(p => p.role === 'intermediate_waypoint')) {
         const q = toC(+p.lat, +p.lon);
         ctx.beginPath();

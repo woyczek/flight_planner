@@ -13,8 +13,10 @@
 // « alternatif » et rien d'autre, quelle que soit la couleur (plein = circuit normal) ; trait-point les remorqueurs ou une autre catégorie ; CREUX « non relu ».
 // L'ÉTAT dit d'où vient le tracé :
 //   'reviewed'   relu par une personne : trait plein, liseré du fond ;
-//   'xml'        le fichier d'extraction : le même trait (le fichier a sa propre fiche et ses propres mots, sur la fiche du terrain) ;
-//   'unreviewed' lu par le lecteur, pas encore relu : trait CREUX (large à la couleur de l'aéronef, cœur à la couleur du fond), flèches en contour.
+//   'unreviewed' lu par le lecteur, pas encore relu : trait CREUX (large à la couleur de la famille, cœur à la couleur du fond), flèches en contour ;
+//   'schema'     un schéma, pas un tracé lu : le tour du fichier d'extraction, la droite entre deux points de report d'une séquence sans tracé lu — trait plein
+//                FIN (1 px) à la couleur de la famille, à 55 %, sans liseré (l'ergonome, 14 déc. 2026 : ni tiret, pris par « alternatif », ni creux, pris par
+//                « non relu »).
 // « Creux » ne dit que « non relu » : rien d'autre dans ce peintre n'est dessiné en contour.
 
 /** Famille → couleur [jour, nuit] : noir (blanc la nuit) pour le circuit, vert pour les hélicoptères ; une famille inconnue prend celle du circuit. */
@@ -27,7 +29,8 @@ const ROLE_DASH = {
   circuit: []
 };
 const MIN_BRANCH = 24, // une branche plus courte (px) ne porte ni flèche ni étiquette
-  STATES = new Set(['reviewed', 'unreviewed', 'xml']);
+  STATES = new Set(['reviewed', 'unreviewed', 'schema']),
+  SCHEMA_ALPHA = .55;
 
 /** La couleur d'une famille ('fixed' | 'rotary') sur un fond clair ou sombre. */
 export const traceColor = (aircraft, dark) => (FAMILY_INK[aircraft] || FAMILY_INK.fixed)[dark ? 1 : 0];
@@ -51,8 +54,9 @@ function head(ctx, x, y, ang, hollow) {
 
 /** Peindre UN tracé. trace : { aircraft: 'fixed' | 'rotary', kind: 'circuit' | autre (un cheminement : trait plus fin), segments: [[{ lat, lon }, …], …]
  *  (des sous-chemins ouverts, jamais joints ; un tour fermé arrive avec son premier point répété), arrows: [{ lat, lon, az }] (les flèches posées par
- *  l'auteur, az en degrés vrais) ou 'branch' (une flèche au milieu de chaque branche assez longue, dans l'ordre des points), label: texte ou null (posé
- *  au-dessus de la branche la plus longue). opts : { state: 'reviewed' | 'unreviewed' | 'xml', theme: { bg, dark } }. toC(lat, lon) → { x, y }.
+ *  l'auteur, az en degrés vrais), 'branch' (une flèche au milieu de chaque branche assez longue, dans l'ordre des points) ou 'end' (une seule, au bout du
+ *  dernier sous-chemin : un sens unique), label: texte ou null (posé au-dessus de la branche la plus longue). opts : { state: 'reviewed' | 'unreviewed' |
+ *  'schema', theme: { bg, dark } }. toC(lat, lon) → { x, y }.
  *  Rend vrai si quelque chose est peint. */
 export function paint(ctx, toC, trace, {
   state = 'reviewed',
@@ -63,9 +67,12 @@ export function paint(ctx, toC, trace, {
     col = traceColor(trace.aircraft, !!theme.dark),
     dash = traceDash(trace.kind),
     hollow = state === 'unreviewed',
-    w = trace.kind === 'circuit' ? 2.4 : 1.8,
+    schema = state === 'schema',
+    w = schema ? 1 : trace.kind === 'circuit' ? 2.4 : 1.8,
     // [épaisseur, encre] dessinés l'un sur l'autre : le liseré du fond, puis le trait ; creux : le liseré, le trait large, le cœur du fond
-    strokes = hollow ? [
+    strokes = schema ? [
+      [w, col]
+    ] : hollow ? [
       [w + 4.6, bg],
       [w + 2, col],
       [w - .6, bg]
@@ -74,8 +81,10 @@ export function paint(ctx, toC, trace, {
       [w, col]
     ];
   let longest = null,
-    drawn = false;
+    drawn = false,
+    tail = null; // la dernière branche du dernier sous-chemin, quelle que soit sa longueur (la flèche 'end')
   ctx.save();
+  if (schema) ctx.globalAlpha *= SCHEMA_ALPHA;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const branches = [];
@@ -83,10 +92,11 @@ export function paint(ctx, toC, trace, {
     const q = (Array.isArray(sg) ? sg : []).map(p => toC(p.lat, p.lon)).filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y));
     if (q.length < 2) continue;
     drawn = true;
+    tail = [q[q.length - 2], q[q.length - 1]];
     strokes.forEach(([lw, ink], i) => {
       ctx.strokeStyle = ink;
       ctx.lineWidth = lw;
-      ctx.setLineDash(i ? dash : []); // le liseré du fond est continu sous les tirets
+      ctx.setLineDash(i || schema ? dash : []); // le liseré du fond est continu sous les tirets
       ctx.beginPath();
       q.forEach((p, j) => j ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
       ctx.stroke();
@@ -113,6 +123,8 @@ export function paint(ctx, toC, trace, {
   ctx.lineWidth = 1.4;
   if (trace.arrows === 'branch') {
     for (const b of branches) head(ctx, b.mx, b.my, b.ang, hollow);
+  } else if (trace.arrows === 'end') {
+    if (tail) head(ctx, tail[1].x, tail[1].y, Math.atan2(tail[1].y - tail[0].y, tail[1].x - tail[0].x), hollow);
   } else {
     for (const a of Array.isArray(trace.arrows) ? trace.arrows : []) {
       const p = toC(a.lat, a.lon),

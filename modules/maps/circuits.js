@@ -641,7 +641,7 @@ export function drawCircuits(ctx, toC, icao) {
     arrows: 'branch',
     label: c.altitude ? `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` : null
   }, {
-    state: 'xml',
+    state: 'schema', // un tour du fichier d'extraction est un schéma, pas un tracé lu (l'ergonome, 14 déc. 2026)
     theme
   });
 }

@@ -394,16 +394,16 @@ share a place, the map keeps the most useful one (VOR, TACAN or DME, then NDB, t
 (“also here: ILS 25L BG 109.9”). On the profile, your finger or the mouse give the airspaces crossed in the same way.
 
 <a id="maps-vfr"></a>**The VFR reporting points of an airfield.** Move the mouse over an airfield: its reporting points and the sequences
-taken from its VAC charts light up (named circles, dashes between the points). On the map, a reporting point carries
+taken from its VAC charts light up (named circles, lines between the points). On the map, a reporting point carries
 only its short code (“NA”, “E”, “SE”…), so that the map stays legible; the long name is in the bubble and in the list.
 Tap the airfield: the map zooms in on its points when they are crowded, and the data block under the map, in place of
 the profile, gives the list of points (code, long name, restrictions), the sequences (with the VAC page), then the
 instructions of the VAC, folded page by page; it scrolls when the content is long. It stays open while you move the map:
 the ✕ or Escape closes it and the profile comes back, another airfield replaces it. Tapping a reporting point opens its
 airfield's content in the same way, that point first. In VFR mode, the points of the departure and arrival airfields are
-shown automatically. These data are extracted automatically from the VAC: they are marked “to be checked” and are not
+shown automatically. The line of a sequence says where it comes from, as for traffic circuits: a hollow line for a track read by the analysis and not yet reviewed, a solid line for a route reviewed by the author (it then replaces the sequences read for the aerodrome), a thin pale line for a mere straight line between two reporting points when no track is read; the dash is kept for « alternative » circuits. These data are extracted automatically from the VAC: they are marked “to be checked” and are not
 the published route; the VAC chart prevails. When the airfield has been analysed by hand, the block says so, the routes
-carry their name, runways and conditions, a reviewed track follows the VAC chart (long dashes) and an arrow marks a
+carry their name, runways and conditions, a track read follows the VAC chart and an arrow marks a
 one-way route. The reporting points of the database are always there, in black for aeroplanes and in green for
 helicopters; the sequences and instructions of the VAC are added once the administrator has imported them (Settings ›
 Maintenance). A reporting point is one line in the list and one label on the map, even when the database and the VAC chart both name
