@@ -1946,10 +1946,10 @@ def l15(c):
     c.tap('[data-verb=build]')
     c.until("!!document.querySelector('[data-build] [data-running][data-op=build]')", timeout=8000, what='the build runs')
     _grey(c, 'a build running')
-    # SOG-0696: the grey reason of a running operation names it and gives the link (no longer the bare « Une autre opération est en cours »)
+    # SOG-0696: the grey reason of a running operation names it (no longer the bare « Une autre opération est en cours ») ; SOG-0927: no link, the march of the build is in the same panel (L1304)
     said = norm(c.text('[data-build] [data-reason]'))
-    c.ok(said.startswith(norm(_trow('greyBusy', lang, after='    greyBusy: [').split('{op}')[0])) and c.count('[data-build] [data-reason] [data-act=see-busy]') == 1, said,
-         '« Une opération est en cours : … » with the link « Voir son avancement »')
+    c.ok(said.startswith(norm(_trow('greyBusy', lang, after='    greyBusy: [').split('{op}')[0])) and c.count('[data-build] [data-reason] [data-act=see-busy]') == 0, said,
+         '« Une opération est en cours : … » without the link: the march of the build is in the same panel')
     _screen_ok(c, 'a build running')
     c.check_errors()
 
@@ -18940,3 +18940,41 @@ def l1303(c):
         if f.name not in ('state.js', 'model_screen.js') and re.search(r'\bM\.dateText\(', src):
             found.append((f.name, 'M.dateText'))
     c.eq(found, [], 'no file of the module defines a reader or a writer of a date of its own (dayText, dateOf, dayOf, day, runText) or calls M.dateText without the language: one reader (dayIso), one formatter (dateText), one screen writer (dateWords)', what='own readers')
+
+
+@case('L1304', 'Données: the link « Voir son avancement » of the line « Une opération est en cours : … » is not drawn when the progress is in the same card as the line (« Tout mettre à jour »: its own march is under the line; a panel of a set: its march; the sheet of a country: the button became its progress), and stays everywhere else (SOG-0927)', 'L', tags=('data',),
+      designs=('standard',), screens=False,
+      rule='SOG-0927 (the ergonomist, 14 Dec 2026, one rule written in greyBusyHtml, no exception of a screen): a link that brings under the eyes what is already under the eyes delivers nothing; during « Tout mettre à jour » the line « Une opération est en cours : Tout mettre à jour. Voir son avancement » sat just above the line of the set and its bar. The chain is named before its steps. Red before: the link was drawn on every line')
+def l1304(c):
+    lang = c.lang
+    cfg, _ = _fixture()
+    _launcher(c, [_view('running')], start=(200, {'job': 'j1'}), verbs=_VERBS)
+    _open(c, _sized(cfg))
+    _all_open(c)
+    # the line as the screen writes it, for a state of the screen and the card the line is in
+    line = lambda setup, here: c.js("async ([setup, here]) => { const B = await import('/modules/data/busy.js'), St = await import('/modules/data/state.js'), S = St.S, keep = { run: S.run, chain: S.chain, zop: S.zop, cw: S.cw };"
+                                    " S.run = null; S.chain = null; S.zop = null; Object.assign(S, setup); const h = B.greyBusyHtml(here); Object.assign(S, keep); return h }", [setup, here])
+    link = lambda h: 'data-act="see-busy"' in h
+    CH = {'chain': {'phase': 'running', 'i': 0, 'runs': [{'set': 'base'}], 'rows': []}}
+    RUN = {'run': {'phase': 'running', 'set': 'proc', 'verb': 'fetch', 'args': {'zones': ['fr']}}}
+    c.eq([link(line(CH, 'chain')), link(line(CH, 'head')), link(line(CH, 'todo')), link(line(CH, ''))], [False, True, True, True],
+         'the chain: no link on a line of its own card, the link on a line of the status bar, of the month block, or of a caller that does not say its card', what='chain')
+    c.eq([link(line(RUN, 'panel:proc')), link(line(RUN, 'panel:vfr')), link(line(RUN, 'head')), link(line(RUN, 'group'))], [False, True, True, True],
+         'a run of a set: no link in the panel of that set, the link in another panel, in the status bar, in a pack', what='run')
+    SHEET = {'zop': {'zone': 'fr'}, 'cw': {'sheet': 'fr'}}
+    c.eq([link(line(SHEET, 'sheet')), link(line(SHEET, 'head')), link(line({'cw': {'sheet': 'fr'}, **RUN}, 'sheet'))], [False, True, True],
+         'the sheet of a country whose button became its progress: no link on its lines, the link elsewhere; an operation of another set while the sheet shows nothing: the link', what='sheet')
+    both = {'chain': CH['chain'], 'run': {'phase': 'running', 'set': 'proc', 'verb': 'fetch', 'args': {}}}
+    c.eq([link(line(both, 'chain')), link(line(both, 'panel:proc')), link(line(both, 'panel:vfr'))], [False, False, True],
+         'a step of the chain: its panel and the chain card show the march, another panel does not', what='step')
+    named = norm(re.sub(r'<[^>]+>', '', line(both, 'chain')))
+    c.ok(norm(_trow('updateAll', lang)) in named and norm(_trow('proc', lang, after='  groups: {')) not in named, named, 'the chain is named by its button, not by the step it is at')
+    # the real screen: « Tout mettre à jour » runs, the line under the button names it and carries no link; the march is in the same card
+    c.js("async () => { const St = await import('/modules/data/state.js'), P = await import('/modules/data/panels.js'); St.S.chain = { phase: 'running', i: 0, verb: 'fetch', runs: [{ set: 'base' }], rows: [{ set: 'base', result: 'running' }] }; P.renderBuild() }")
+    c.until("!!document.querySelector('[data-update-all] [data-chain]')", timeout=8000, what='the march of the chain is drawn')
+    said = norm(c.js("(document.querySelector('[data-update-all] [data-update-reason=busy]') || {}).textContent || ''"))
+    c.ok(norm(_trow('updateAll', lang)) in said, said, 'under the button the line names « Tout mettre à jour »')
+    c.eq(c.count('[data-update-all] [data-update-reason=busy] [data-act=see-busy]'), 0, 'and carries no link: the march is in the same card, just under it', what='real chain')
+    c.js("async () => { const St = await import('/modules/data/state.js'), P = await import('/modules/data/panels.js'); St.S.chain = null; P.renderBuild() }")
+    c.check_errors()
+

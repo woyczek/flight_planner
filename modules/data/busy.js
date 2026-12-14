@@ -31,6 +31,9 @@ import {
 import {
   byZone
 } from './countries.js';
+import {
+  progressOn
+} from './zoneop.js';
 
 /** Le nom de l'opération, en mots : « Procédures · Télécharger (fr, gb) » ; les mots de l'écran d'abord (quatre langues), puis ceux du cadre (SETS, VERBS : français seul) ; le jeu ou le verbe tel que le lanceur le nomme seulement quand aucun des deux n'a son mot. */
 export function opName(r) {
@@ -45,12 +48,12 @@ export function opName(r) {
  *  cours (S.busy, S.other) ; '' quand l'écran ne sait pas la nommer. */
 export function busyName() {
   const other = S.busy?.running || (S.other?.id ? M.runningOf(S.other) : null);
+  if (S.chain) return tt(TX.updateAll); // la chaîne d'abord : ses étapes (S.run) sont ses parties, la ligne dit « Tout mettre à jour »
   if (S.run?.verb) return opName({
     set: S.run.set,
     verb: S.run.verb,
     args: S.run.args || {}
   });
-  if (S.chain) return tt(TX.updateAll);
   if (S.zop) return tt(byZone(S.zop.zone, TX.cwb.update, TX.cwb.updateZone));
   if (other) return opName(other);
   if (S.pub?.phase) return tt(TX.busy.verbs.publish);
@@ -64,17 +67,28 @@ export function busyName() {
   });
   return '';
 }
-/** La raison grise « une opération est en cours » (SOG-0696 : « voyez son avancement » sans lien ni nom) : la phrase qui NOMME l'opération, puis le lien qui mène à l'endroit où son avancement se lit ; en HTML. */
-export function greyBusyHtml() {
+/** Les cartes où l'avancement de l'opération en cours se lit, sous les yeux de qui lit une ligne de cette carte (SOG-0927, la règle de l'ergonome : le lien « Voir son avancement » n'est pas dessiné quand l'avancement est dans la même carte, il n'y a rien à faire) :
+ *  'chain' (la carte « Tout mettre à jour » : la marche de la chaîne), `panel:<jeu>` (le panneau d'un jeu : la marche de son travail), 'sheet' (la fiche d'un pays : le bouton devient son avancement). Une carte absente d'ici (la barre d'état, le bloc du mois, un paquet) garde le lien. */
+export function progressCards() {
+  const cards = [];
+  if (S.chain) cards.push('chain');
+  if (S.run?.set) cards.push(`panel:${S.run.set}`);
+  if (S.cw?.sheet && progressOn(S.cw.sheet)) cards.push('sheet');
+  return cards;
+}
+/** La raison grise « une opération est en cours » (SOG-0696 : « voyez son avancement » sans lien ni nom) : la phrase qui NOMME l'opération, puis le lien qui mène à l'endroit où son avancement se lit ; en HTML. `here` : la carte où la ligne est écrite
+ *  (voir progressCards) ; sans lien quand l'avancement est dans cette carte. */
+export function greyBusyHtml(here = '') {
   const name = busyName(),
-    link = ` <button type="button" class="d-link" data-act="see-busy">${esc(tt(TX.zx.seeBusy))}</button>`;
+    seen = !!here && progressCards().includes(here),
+    link = seen ? '' : ` <button type="button" class="d-link" data-act="see-busy">${esc(tt(TX.zx.seeBusy))}</button>`;
   if (name) return `${esc(tt(TX.zx.greyBusy, { op: name }))}${link}`;
   // une opération lancée ailleurs, que l'écran ne sait pas nommer : sa phrase, avec son point (celui de la ponctuation, le même dans les quatre langues), et le lien SEULEMENT si la carte de cette opération est à l'écran (S.busy, S.other)
   return `${esc(tt(TX.greyReason.busy))}.${S.busy?.running || S.other?.id ? link : ''}`;
 }
 /** La raison grise d'un bouton, en HTML (SOG-0696, la règle de l'ergonome pour TOUT geste gris de raison « busy » : la phrase nomme l'opération et donne « Voir son avancement »). */
-export function greyReasonHtml(reason) {
-  return reason === 'busy' ? greyBusyHtml() : esc(tt(TX.greyReason[reason]));
+export function greyReasonHtml(reason, here = '') {
+  return reason === 'busy' ? greyBusyHtml(here) : esc(tt(TX.greyReason[reason]));
 }
 /** Le lien « Voir son avancement » : la carte de l'opération, ou son avancement, vient sous les yeux. */
 export function seeBusy() {

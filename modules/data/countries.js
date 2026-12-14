@@ -232,7 +232,7 @@ const uploadWhy = () => !S.ctx.launcher ? 'no-launcher' : busyNow() || S.upload 
 /** La raison écrite À CÔTÉ d'un bouton gris de la fiche (jamais un bouton gris seul) ; '' quand la carte de l'opération en cours, dans la fiche, la dit déjà. */
 function sheetGrey(reason) {
   if (!reason || reason === 'busy' && busyCardHtml('base', 'sheet')) return '';
-  return ` <span class="f-muted" data-grey="${esc(reason)}">${reason === 'busy' && progressHere() ? greyBusyHtml() : esc(tt(M.own(TX.greyReason, reason) || TX.greyReason.busy))}</span>`;
+  return ` <span class="f-muted" data-grey="${esc(reason)}">${reason === 'busy' && progressHere() ? greyBusyHtml('sheet') : esc(tt(M.own(TX.greyReason, reason) || TX.greyReason.busy))}</span>`;
 }
 /** Une zone qui n'est PAS un pays (Atlantique Nord) : toutes les sources que le catalogue lui donne sont hors du groupe « base » (les routes NAT : groupe météo) — sa fiche est courte, sans cases construit ni publié (SOG-0370). */
 export function offCountry(id) {
@@ -1104,7 +1104,7 @@ function updateBlockHtml(id, seenAny = false, step = null) {
     off = gate.disabled,
     why = gate.disabled && greyOnce(gate.reason, 'base', 'sheet') ? [gate.reason, gate.reason === 'busy' && S.pkg?.job ? tt(TX.pkg
         .takingNote) : tt(TX.greyReason[gate.reason]), gate.reason === 'busy' &&
-      progressHere() && !S.pkg?.job ? greyBusyHtml() : null
+      progressHere() && !S.pkg?.job ? greyBusyHtml('sheet') : null
     ] : null,
     line = '',
     tick = false;
