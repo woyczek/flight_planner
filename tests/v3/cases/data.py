@@ -13754,7 +13754,7 @@ def l203(c):
     asked.clear()
     c.until(f"() => !!document.querySelector('{btn}') && !document.querySelector('{btn}').disabled", timeout=20000, what='« Mettre à jour ce pays » is live again')
     c.tap(btn)
-    c.until("() => /^(complete package taken|paquet complet pris|vollständiges Paket um|paquete completo tomado)/i.test(((document.querySelector('[data-sheet] [data-thread-step=package] [data-thread-text]') || {}).textContent) || '')", timeout=30000, what='the package step is done')
+    c.until("(p) => ((document.querySelector('[data-sheet] [data-thread-step=package] [data-thread-text]') || {}).textContent || '').replace(/\s+/g, ' ').trim().toLowerCase().startsWith(p)", arg=norm(W['took']).lower(), timeout=30000, what='the package step is done (« … pris à {heure} », not the label of a step still to do: « … pris : pas fait »)')
     c.ok(txt('[data-sheet] [data-thread-step=package] [data-thread-text]').lower().startswith(norm(W['took']).lower()), txt('[data-sheet] [data-thread-step=package] [data-thread-text]'), 'the step says « paquet complet pris à {heure} »')
     c.eq(c.attr('[data-sheet] [data-thread-step=package]', 'data-ok'), 'yes', 'the step is ticked', what='step ok')
     c.eq(asked, [{'source': 'lvnl', 'action': 'take', 'edition': '2026-11-26'}], 'the second gesture took the package once, with the edition of the plan', what='take asked')
@@ -19039,10 +19039,10 @@ def l1305(c):
     c.tap(f'{line} [data-act=pkg-stop]')
     c.until(f"!document.querySelector('{line}') && !!document.querySelector('{caveat}')", timeout=20000, what='the line after the cancellation')
     c.eq(txt(caveat), norm(W['cancelled']), 'after « Annuler ce paquet »: the line says what is missing and that the package restarts at the next « Mettre à jour »', what='cancelled line')
-    c.eq(c.attr(caveat, 'data-kind'), 'reserve', 'it is a caveat of the frame\'s typed lines', what='kind')
+    c.eq(c.attr(caveat, 'data-kind'), 'warn', 'it is a caveat of the frame\'s typed lines (`KIND.reserve` is drawn `warn`)', what='kind')
     c.until(f"!!document.querySelector('{chip_sel}')", timeout=20000, what='the line of the state after the cancellation')
     c.eq(chip(), norm(CHIP), 'after the cancellation the line of the state is back with the same count: the package still waits', what='chip after cancel')
-    c.ok(c.js("() => !document.querySelector('[data-build] [data-verb=update]')?.disabled"), '', 'the update is over: the button is live again')
+    c.until("() => !!document.querySelector('[data-build] [data-verb=update]') && !document.querySelector('[data-build] [data-verb=update]').disabled", timeout=20000, what='the update goes on after the cancellation (the status, nothing left to build), then is over: the button is live again')
     if c.width in (390, 1280):
         c.shot(f'L1305_cancelled_{c.width}_{lang}.png')
     # ---- 3. no room: the package is NOT taken, the line says cause and figures, the update goes on
