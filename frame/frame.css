@@ -1753,6 +1753,20 @@ html.f-land .f-notes-more {
     overflow-wrap: anywhere
   }
 }
+/* une note qui RÉPOND à un geste (notify, at: 'gesture' : « Annuler » d'un verdict) : à l'ordinateur, EN BAS à droite, près du geste, hors de la pile du haut (au-dessus de la
+   barre collante d'une vue, à gauche des boutons ronds de la carte) ; au téléphone, la pile est déjà en bas */
+@media (min-width: 761px) {
+  html:not(.f-land) .f-note[data-at="gesture"] {
+    position: fixed;
+    right: 12px;
+    bottom: max(16px, var(--f-bar-clear, 0px));
+    box-sizing: border-box;
+    width: min(360px, calc(100vw - 24px))
+  }
+  html:not(.f-land):has(.f-overlay .f-ov-btn:not([hidden])) .f-note[data-at="gesture"] {
+    right: 76px
+  }
+}
 /* SOG-0605 : une note qui vient d'apparaître laisse passer les touchers (data-fresh, retiré par app.js après NOTE_ARM_MS) ; ses boutons répondent ensuite.
    Le conteneur ne prend jamais un toucher à la place de ce qu'il porte : seules les notes (armées) le prennent */
 .f-notes {

@@ -3981,3 +3981,10 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 - **Why.** aerodb now serves the copy the device holds while the new revision is read (K1713): the screen may show data older than the repository for as long as a request limit lasts, so the line says it (condition set by the relay session).
 - **What.** `status().newer > 0` adds « a newer revision is waiting » after whatever the line says; no count (the count would be a new state for every file read).
 - **Width.** Added to the sentence of a request limit, the line was cut from 1024 px down (German already at 1024): while the addition is there the button wraps to two lines within its height. Other states are unchanged.
+
+## 14 December 2026 — a note that answers a gesture has its own place (case A606)
+
+- **Why.** The mock-up of Maintenance › Cartes chains verdicts with « Annuler »; on a computer the notes stack at the top right, far from the buttons. The ergonomist asked for a position of the COMMON mechanism, not a placement of that page.
+- **What.** `notify(text, kind, { at: 'gesture' })`: on a computer (not a phone lying down) bottom right, above what is stuck there, left of the Map's round buttons. One at a time: the new one replaces the previous one. Shown at once: it takes no place in the top stack; on a phone it takes the place of the note shown, except an error.
+- **Limit.** It does not run the search for free room of the top stack (SOG-0886): the screen that uses it keeps that corner clear.
+- **Case.** A606 (390 and 1280).

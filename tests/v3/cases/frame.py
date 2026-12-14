@@ -19476,3 +19476,51 @@ def a605(c):
     held['on'] = False
     c.until(f"!{line}.includes({json.dumps(word)})", timeout=40000, what='the file has arrived: the words leave')
     c.check_errors()
+
+
+@case('A606', 'A note that ANSWERS A GESTURE (notify, at: \'gesture\': « Annuler » of a verdict): on a computer at the bottom right, near the gesture, out of the top stack and above a bar stuck at the bottom; one at a time, shown at once; on a phone in the bottom stack, in the place of the note shown, and only an error stands beside it', 'A',
+      tags=('frame',), designs=('standard',), screens=True, night=False,
+      rule='14 Dec 2026 (the ergonomist on the mock-up « Cartes »: a position of the common note mechanism; the relay: « fais maintenant »).')
+def a606(c):
+    c.open('fuel', docs=LEVEL3)
+    c.wait(600)
+    clear = "() => { for (let i = 0; i < 6; i++) document.querySelectorAll('#fNotes .f-note [data-x]').forEach(b => b.click()); }"
+    say = ("([text, kind, gesture]) => window.SogFrame.notify(text, kind, gesture ? { key: text, at: 'gesture', "
+           "action: { label: 'Annuler', run() { window.__undone = text; } } } : { key: text })")
+    notes = ("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => { const r = n.getBoundingClientRect(); "
+             "return { t: n.querySelector('span').textContent, g: n.dataset.at === 'gesture', top: r.top, bottom: r.bottom, right: r.right, w: innerWidth, h: innerHeight }; })")
+    c.js(clear)
+    if c.width > 760:
+        for t in ('un', 'deux', 'trois'):
+            c.js(say, [t, 'info', False])
+        c.js(say, ['verdict 1', 'ok', True])
+        n = c.js(notes)
+        g = [x for x in n if x['g']]
+        c.eq([len(n), len(g)], [4, 1], what='a full stack and the note of the gesture, not queued')
+        floor = c.js("() => Math.min(innerHeight, ...[...document.querySelectorAll('.f-bar, [data-f-foot]')].map(b => b.getClientRects().length ? b.getBoundingClientRect().top : 0).filter(t => t > innerHeight / 2))")
+        c.ok(0 <= floor - g[0]['bottom'] <= 24 and g[0]['w'] - g[0]['right'] <= 24, [g[0], floor], 'at the bottom right, just above what is stuck there')
+        c.ok(all(x['top'] < x['h'] / 2 for x in n if not x['g']), n, 'the others stay in the top stack')
+        c.js(say, ['verdict 2', 'ok', True])
+        n = c.js(notes)
+        c.eq([x['t'] for x in n if x['g']], ['verdict 2'], what='one note of gesture at a time: the last one')
+        c.eq(len([x for x in n if not x['g']]), 3, what='the top stack is left as it was')
+        c.js("() => document.querySelector('#fNotes .f-note[data-at] [data-act]').click()")
+        c.eq([c.js('window.__undone'), len([x for x in c.js(notes) if x['g']])], ['verdict 2', 0], what='« Annuler » runs and the note leaves')
+        c.js("() => { const b = document.createElement('div'); b.id = 'bar606'; b.dataset.fFoot = ''; b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:80px'; document.body.append(b); }")
+        c.js(say, ['verdict 3', 'ok', True])
+        g = [x for x in c.js(notes) if x['g']][0]
+        c.ok(g['bottom'] <= g['h'] - 80, g, 'above the bar stuck at the bottom')
+    else:
+        tabs = c.js("document.getElementById('fTabs').getBoundingClientRect().top")
+        c.js(say, ['un', 'info', False])
+        c.js(say, ['verdict 1', 'ok', True])
+        n = c.js(notes)
+        c.eq([x['t'] for x in n], ['verdict 1'], what='the answer to the gesture takes the place of the note shown')
+        c.ok(n[0]['bottom'] <= tabs and n[0]['top'] > n[0]['h'] / 2, [n[0], tabs], 'at the bottom, above the tab bar')
+        c.js(say, ['deux', 'info', False])
+        c.eq([x['t'] for x in c.js(notes)], ['verdict 1'], what='a later information waits behind it')
+        c.js(clear)
+        c.js(say, ['panne', 'err', False])
+        c.js(say, ['verdict 2', 'ok', True])
+        c.eq(sorted(x['t'] for x in c.js(notes)), ['panne', 'verdict 2'], what='an error is never pushed away')
+    c.js(clear)

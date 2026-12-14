@@ -1101,7 +1101,8 @@
   const NOTE_KINDS = ['err', 'warn', 'ok', 'info'],
     kindsTold = new Set();
   /** Notification flottante : effacée seule (6 s, erreur 12 s) ou par sa croix. kind : info, ok, warn, err. o.action
-   *  { label, run } : un bouton d'action, et la notification reste jusqu'au clic. */
+   *  { label, run } : un bouton d'action, et la notification reste jusqu'au clic. o.at 'gesture' : la note RÉPOND à un geste (« Annuler » d'un verdict) : à
+   *  l'ordinateur, en bas à droite, près du geste, hors de la pile du haut ; au téléphone, la pile du bas. Une seule à la fois, montrée tout de suite (jamais en file). */
   function notify(text, kind = 'info', o = {}) {
     if (!NOTE_KINDS.includes(kind)) {
       if (!kindsTold.has(kind)) {
@@ -1116,6 +1117,8 @@
       if (old.dataset.key === key) old.remove();
     const q = noteQueue.findIndex(x => x.key === key);
     if (q >= 0) noteQueue.splice(q, 1);
+    const gesture = o.at === 'gesture';
+    if (gesture) window.FrameNotesMore?.replaceGesture($('fNotes'), noteQueue); // « Annuler » répond au DERNIER geste
     const note = {
       text,
       kind,
@@ -1132,10 +1135,10 @@
       }
     }));
     // SOG-0131, SOG-0886 : une note à la fois sur un téléphone, trois au plus sur un écran, les autres attendent (« +n ») ; une erreur passe devant une information, une note à action ne bloque jamais la file
-    const shown = [...$('fNotes').querySelectorAll('.f-note')];
-    if (shown.length >= window.FrameNotesMore?.cap()) {
-      const bump = shown.find(s => (kind === 'err' && s.dataset.kind !== 'err') || (s._note.o.action && !o.action));
-      if (!bump) {
+    const shown = window.FrameNotesMore?.stacked($('fNotes')) ?? [];
+    if (!(gesture && window.FrameNotesMore?.apart()) && shown.length >= window.FrameNotesMore?.cap()) {
+      const bump = window.FrameNotesMore.yields(shown, kind, o);
+      if (!bump && !gesture) {
         noteQueue.push(note);
         // le plafond ne jette qu'une information, puis une réussite, puis une alerte : jamais une erreur ni une note à action (la file dépasse alors le plafond plutôt que de perdre l'utilisateur)
         if (noteQueue.length > NOTE_QUEUE_MAX) {
@@ -1144,8 +1147,10 @@
         }
         return notesClear();
       }
-      noteQueue.unshift(bump._note);
-      bump.remove();
+      if (bump) {
+        noteQueue.unshift(bump._note);
+        bump.remove();
+      }
     }
     showNote(note);
   }
@@ -1293,7 +1298,7 @@
   }
   /** La note suivante de la file, quand plus aucune n'est affichée : une note sans action d'abord (une note à action attend, elle ne bloque pas les autres). */
   function nextNote() {
-    while (noteQueue.length && $('fNotes').querySelectorAll('.f-note').length < window.FrameNotesMore?.cap()) {
+    while (noteQueue.length && window.FrameNotesMore?.stacked($('fNotes')).length < window.FrameNotesMore?.cap()) {
       const i = noteQueue.findIndex(x => !x.o.action);
       showNote(noteQueue.splice(i < 0 ? 0 : i, 1)[0]);
     }
@@ -1310,6 +1315,7 @@
     n.className = 'f-note';
     n.dataset.kind = kind;
     n.dataset.key = key;
+    if (o.at === 'gesture') n.dataset.at = 'gesture'; // frame.css : en bas à droite à l'ordinateur
     n._note = note;
     n.dataset.fresh = ''; // frame.css : pas de toucher pendant NOTE_ARM_MS (SOG-0605)
     n.innerHTML = `<span>${esc(text)}</span>${o.action ? `<button type="button" data-act>${esc(o.action.label)}</button>` : ''}<button type="button" data-x aria-label="${esc(t(T.close))}">✕</button>`;

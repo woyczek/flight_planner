@@ -4,6 +4,7 @@
 // API : cap() → combien de notes sont visibles à la fois (une sur un téléphone, VISIBLE sur un écran) ; paint(box, n, t) → pose, met à jour ou ôte la pastille « +n » dans `box` (la pile #fNotes) : n notes en attente,
 //   jamais sur un téléphone ; n'écrit que si le texte change ; tap(n, o, drop) → rend `n` : avec o.tap (SOG-0381, une fonction sans argument) le TEXTE de la note devient un vrai bouton (son nom est le texte, le clavier l'atteint),
 //   dont le toucher ferme la note (`drop`) puis appelle o.tap ; sans o.tap, la note reste telle quelle.
+// apart(), stacked(box), replaceGesture(box, queue), yields(shown, kind, o) → la place de la note d'un geste (notify, at: 'gesture').
 (function() {
   'use strict';
   const VISIBLE = 3,
@@ -116,9 +117,30 @@
     s.replaceWith(b);
     return n;
   }
+  // Une note qui RÉPOND à un geste (notify, at: 'gesture' : « Annuler » d'un verdict). À l'ordinateur elle est en bas (frame.css), à part de la pile du haut : elle n'y prend
+  // pas de place. Au téléphone, debout ou couché, tout est en bas : elle prend la place de la note montrée, sauf d'une erreur.
+  const apart = () => matchMedia(DOCK).matches && !land();
+  /** Les notes de la pile (celles qui comptent pour cap()). */
+  const stacked = box => [...box.querySelectorAll('.f-note')].filter(n => !(n.dataset.at && apart()));
+  /** Une seule note de geste à la fois : la précédente part, montrée ou en file. */
+  function replaceGesture(box, queue) {
+    for (const old of box.querySelectorAll('.f-note[data-at="gesture"]')) old.remove();
+    for (let i = queue.length - 1; i >= 0; i--)
+      if (queue[i].o.at === 'gesture') queue.splice(i, 1);
+  }
+  /** La note montrée qui cède sa place à la nouvelle (kind, o), ou undefined. */
+  const yields = (shown, kind, o) => shown.find(s => {
+    if (o.at === 'gesture') return s.dataset.kind !== 'err'; // la réponse à un geste passe devant tout, sauf une erreur
+    if (kind === 'err' && s.dataset.kind !== 'err') return true;
+    return s._note.o.action && !o.action && !s.dataset.at; // une note à action ne bloque pas ; celle d'un geste reste
+  });
   window.FrameNotesMore = Object.freeze({
     paint,
     tap,
-    cap
+    cap,
+    apart,
+    stacked,
+    replaceGesture,
+    yields
   });
 })();
