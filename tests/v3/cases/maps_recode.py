@@ -13792,7 +13792,8 @@ const route = [{ id: 'LFRS', lat: 300, lon: 30 }, { id: 'MID', lat: 300, lon: 20
 const run = (env, blocked, pts = route) => {
   const pl = placer();
   for (const b of blocked) pl.add(b);
-  return P.routeLabels(pts, toC, 1, pl, [], null, env);
+  // routeLabels(route, toC, scale, pl, level, env) : le paramètre des repères (mk) est retiré par SOG-0928, étape 6 (4cf7b4e7a)
+  return P.routeLabels(pts, toC, 1, pl, null, env);
 };
 const theme = { accent: '#000' };
 const right = (x, y) => ({ x0: x, y0: y, x1: x + 90, y1: y + 20 });
