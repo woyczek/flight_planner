@@ -7927,6 +7927,14 @@
    "closes": "Un commit fix où la liste des caps est calculée une fois avant la boucle des flèches, ou où checked() est appelé avant le test.",
    "state": "todo",
    "blocks": "Rien : OUI de Sécurisation sur tools/ de 6f5f1f02b (13/12). Pour une carte officielle lue sur demande, ce n’est pas un risque."
+  },
+  {
+   "id": "Q-0388",
+   "file": "tools/report-vfr/vac_server.py, tools/report-vfr/vac_parser.py, tools/proc_ocr.py",
+   "question": "Sans urgence : vac_server.py (_render_preview), vac_parser.py (render_previews) et proc_ocr.py (render_page, page_count) importent pypdfium2 sans le contrôle de la borne de sécurité (5.15.2 au moins) : lancés à la main, hors lanceur, ils ouvriraient un PDF avec une version exposée sans le dire.",
+   "closes": "Un commit fix qui branche ces trois fichiers sur pdf_guard.check_library(…, plain=True) avant leur premier import de pypdfium2, ou qui le dit dans leur en-tête.",
+   "state": "todo",
+   "blocks": "Rien pour le lanceur : ses enfants contrôlent déjà la borne (lot de Sécurisation du 14/12)."
   }
  ],
  "paths": {
