@@ -83,11 +83,13 @@ def run(job, args, ctx):
     if not regen_jobs.inside(os.path.dirname(out), os.path.realpath(data)):
         return {**res, 'ok': False, 'reason': 'failed', 'message': 'unsafe path'}
     body = (json.dumps(H.check(doc), ensure_ascii=False, indent=1) + '\n').encode('utf-8')
-    try:      # the file already there comes from the data repository, so untrusted: bytes, bounded, never decoded
-        with open(out, 'rb') as f:
-            old = f.read(len(body) + 1)
-    except (OSError, ValueError):
-        old = None
+    old = None      # the file already there comes from the data repository, so untrusted: bytes, bounded, never decoded
+    if not os.path.islink(out):      # a link is never read through (a pipe behind it would hang the job); os.replace puts the file in place of the link itself
+        try:
+            with open(out, 'rb') as f:
+                old = f.read(len(body) + 1)
+        except (OSError, ValueError):
+            pass
     if old != body:
         tmp = out + '.tmp'
         try:
