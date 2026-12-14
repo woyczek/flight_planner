@@ -624,11 +624,11 @@ async function load() {
       me.pane?.destroy();
       me.pane = null;
       me.watch?.disconnect();
-      // le lanceur qui ne sert pas les calages : la phrase est seule, sans le pli d'aide que le cadre pose sous l'écran
+      // la suite qui ne sert pas encore les calages : la phrase est seule, sans le pli d'aide que le cadre pose sous l'écran
       me.el.querySelector('[data-planches]').toggleAttribute('data-alone', key === 'notYet');
       put($('[data-body]'), `<p class="pl-state" role="status">${esc(t(TXP[key]))}</p>${retry ? `<button type="button" class="f-btn" data-retry>${esc(t(TXP.retry))}</button>` : ''}`);
     };
-  // sans la file, rien d'autre à montrer : au lanceur de ce poste on dit qu'il ne sert pas encore les calages, ailleurs où aller
+  // sans la file, rien d'autre à montrer : au poste du lanceur on dit que la suite ne sert pas encore les calages, ailleurs où aller
   if (typeof A?.chartQueue !== 'function') return state(['up', 'down'].includes(me.ctx.launcherState?.()) ? 'notYet' : 'launcherOnly',
     false);
   if (!me.pane) put($('[data-body]'), `<p class="pl-state" role="status">${esc(t(TXP.reading))}</p>`);
