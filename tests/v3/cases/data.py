@@ -19435,5 +19435,5 @@ Promise.all([f(api({}), here), f(api({ nat: {} }), here), f(api({ fr: {} }), her
 def k1736(c):
     src = lambda n: ' '.join((c.root / 'modules' / 'fuel' / n).read_text(encoding='utf-8').split())
     m, f = src('module.js'), src('no_base.js')
-    c.ok('<div data-nobase></div>' in m and m.count('NB.card(S.ctx, S.body, tt, esc);') == 1 and "'no_base.js'" in src('meta.js') and f.count('baseAbsent?.()') == 1
+    c.ok('<div data-nobase></div>' in m and m.count("import('./no_base.js').then(m => m.card(S.ctx, S.body, tt, esc))") == 1 and "'no_base.js'" in src('meta.js') and f.count('baseAbsent?.()') == 1
          and 'esc(tt(a.text))' in f and 'href="${esc(a.action.href)}">${esc(tt(a.action.label))}' in f, '', 'one call, the words of the function, no text of its own; offline too', what='fuel')
