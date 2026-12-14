@@ -3104,6 +3104,18 @@ def k1583(c):
     fn = next(n for n in ast.parse(text).body if isinstance(n, ast.FunctionDef) and n.name == 'circuit_rows')
     c.eq(hashlib.sha256(ast.get_source_segment(text, fn).encode()).hexdigest(), 'b2ed56f82bbd924a19269fdf9b2c0768fa4683dc98ed7556b98c6335f9acdce6',
          "`circuit_rows` of the author's tool (the stage of the rows of a page) is the one of epochs 1 and 8: another one is red until the launcher has been checked against it", what='rows stage')
+    # the identifiers of the rows: every form that a reader of the author's tool writes for the method that is served is accepted, or the WHOLE page is refused, its calage with it
+    forms = sorted({form for f in (tools / 'report-vfr').glob('vac_*.py') for src in [f.read_text(encoding='utf-8')] if L.CIRCUIT_METHOD in src
+                    for form in re.findall(r"'id':f'\{[a-z]+\}:\{runway\}:\{hand\}:([a-z-]+)-p\{page\}'", src)})
+    c.eq((forms, [x for x in forms if not L.CIRCUIT_ID.fullmatch(f'LFZZ:05:MG:{x}-p1')]), (['auto', 'auto-native', 'auto-published'], []), "the row identifiers the readers write are the ones the launcher accepts (a new form is red here)", what='row ids')
+    page = {'size': [420, 595], 'cal': {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.1},
+            'circuits': {'reading': L.CIRCUIT_READABLE[-1], 'rows': [{'id': 'LFZZ:05:MG:auto-published-p1', 'runway': '05', 'hand': 'MG', 'page': 1, 'sha256': 'a' * 64, 'handMethod': L.CIRCUIT_METHOD, 'status': 'check'}], 'unread': []}}
+    try:
+        got = L.auto_of(json.dumps(page), 1, 'a' * 64)
+        measured = (len(got['circuits']['rows']), got['cal'] is not None)
+    except ValueError as e:
+        measured = ('refused', str(e))
+    c.eq(measured, (1, True), 'a page whose row comes from the published turns keeps its hand AND its calage', what='page kept')
     # (d) the cycle in force is the function of aero_cycles
     import aero_cycles
     c.eq((L.in_force('2026-10-28'), L.in_force('2026-10-29'), L.in_force(_today())), (aero_cycles.airac_start('2026-10-28'), aero_cycles.airac_start('2026-10-29'), aero_cycles.airac_start()), 'in_force is aero_cycles.airac_start', what='in force')

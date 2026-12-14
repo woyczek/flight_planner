@@ -66,7 +66,7 @@ MAX_CIRCUIT_ROWS = 32
 MAX_EPOCH = 999                        # the bound of an epoch of the circuit reading, the one the child returned or the one stamped
 CIRCUIT_RUNWAY = re.compile(r'(0[1-9]|[12][0-9]|3[0-6])[LRC]?')
 CIRCUIT_METHOD = 'published_final_turn_glyph'
-CIRCUIT_ID = re.compile(r'[A-Z0-9]{4}:(0[1-9]|[12][0-9]|3[0-6])[LRC]?:M[GD]:auto-p[0-9]{1,2}')
+CIRCUIT_ID = re.compile(r'[A-Z0-9]{4}:(0[1-9]|[12][0-9]|3[0-6])[LRC]?:M[GD]:auto(-native|-published)?-p[0-9]{1,2}')
 # Everything that decides what a read of a PDF gives (SOG-0863, E14): the two children and what they load (the author's tool, pdf_child), the two readers that revalidate their answer (native, local) with the geometry
 # they call (ground_geo), the guard that starts the children and its two helpers, and the JSON reader of the answers. NOT the builder (aero_charts, aero_chart_* merge what was read) nor the staging copy: they
 # do not change what a PDF says. tests/v3 case K1583 keeps this list at least as big as the import closure of the children.
