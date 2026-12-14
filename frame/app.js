@@ -3414,7 +3414,7 @@
       clearInterval(syncCountdown);
       syncCountdown = 0;
     }
-    // la phrase de la limite, DITE LÀ OÙ L'ON EST (SOG-0337) : une bande sous l'en-tête, à toutes les largeurs, tant que la couche attend, et une note flottante une fois par attente
+    // la limite du dépôt n'est dite qu'à UN endroit, la ligne d'état (le bouton de synchronisation) ; sans elle à l'écran (téléphone), la bande (paintLimit)
     paintLimit(s);
     // la limite de requêtes du dépôt : « reprise dans n s » compte à rebours chaque seconde tant qu'elle dure (un événement : l'attente commence, elle finit)
     if (s.rateLimit && !limitTick) limitTick = setInterval(() => FD.status().then(paintSync).catch(() => {}), 1e3);
@@ -3431,7 +3431,6 @@
     b.querySelector('.f-lbl').textContent = label;
     fitStale(); // le texte de la synchronisation a changé : le cartouche se remet à sa taille
   }
-  let limitUntil = 0; // la fin de l'attente déjà annoncée par une note (une seule note par attente)
   /** Le navigateur n'ancre pas le défilement (Safari sur téléphone : la propriété n'existe pas ; ou l'ancrage est coupé sur la page). */
   const scrollAnchoringOff = () => {
     try {
@@ -3474,19 +3473,24 @@
     if (m.value !== pct) m.value = pct;
   }
 
+  /** La bande sous l'en-tête, dans la colonne du contenu (jamais sur la navigation) : l'attente d'une mise en ordre de data/, le jeton expiré, et la limite de requêtes du dépôt. La limite a UNE place,
+   *  la ligne d'état de l'en-tête (le bouton de synchronisation, son décompte) : ce qu'elle dit n'est jamais répété par la bande ni par une note flottante. La bande ne porte alors la phrase que là où la ligne
+   *  n'est pas à l'écran (téléphone, SOG-0337 : jamais un silence) ; la piste d'une limite qui DURE, que la ligne ne dit pas, reste partout. */
   function paintLimit(s) {
     paintBuildWait(s);
     const bar = $('fLimit');
     if (!bar) return;
-    const expired = !s.rateLimit && TOKEN_EXP && TOKEN_EXP.stateOf(TOKEN_EXP.readCache().own?.expiresAt)?.level === 'expired' ? t(
+    const lineShown = $('fSync').getClientRects().length > 0,
+      expired = !s.rateLimit && TOKEN_EXP && TOKEN_EXP.stateOf(TOKEN_EXP.readCache().own?.expiresAt)?.level === 'expired' ? t(
         TOKEN_EXP.TX.shortExpired) : '', // SOG-0362 : « jeton expiré : le renouveler dans Accès », tant qu'il ne l'est pas
-      text = s.rateLimit ? t(T.sync.limited, {
+      text = s.rateLimit ? lineShown ? '' : t(T.sync.limited, {
         who: s.rateLimit.who,
         n: s.rateLimit.secs
       }) : s.building && s.treeKnown ? t(T.sync.building, {
         done: s.building.done,
         todo: s.building.todo
-      }) : expired;
+      }) : expired,
+      shown = !!(text || s.rateLimit?.lasting);
     // la bande a deux parties posées par ce code : la phrase (son compte à rebours est écrit en place) et, quand la limite DURE, la piste avec son lien (SOG-0360) ; rien n'est réécrit que si sa valeur change
     let tx = bar.querySelector('[data-limit-t]');
     if (!tx) {
@@ -3511,25 +3515,19 @@
       if (hint.lastChild.textContent !== go) hint.lastChild.textContent = go;
     } else if (hint) hint.remove();
     if (bar.dataset.level !== (expired ? 'expired' : '')) expired ? bar.dataset.level = 'expired' : delete bar.dataset.level;
-    if (bar.hidden !== !text) bar.hidden = !text;
+    if (bar.hidden !== !shown) bar.hidden = !shown;
     // la vue est poussée de la hauteur de la bande (jamais recouverte) : la hauteur change avec la langue et la largeur (une ou deux lignes)
-    const h = text ? `${bar.offsetHeight}px` : '0px',
+    const h = shown ? `${bar.offsetHeight}px` : '0px',
       root = document.documentElement;
     if (root.style.getPropertyValue('--f-limit-h') !== h) {
       const was = parseFloat(root.style.getPropertyValue('--f-limit-h')) || 0,
-        now = text ? bar.offsetHeight : 0;
+        now = shown ? bar.offsetHeight : 0;
       root.style.setProperty('--f-limit-h', h);
       // la bande qui paraît, disparaît ou GRANDIT (la piste d'une limite qui dure : SOG-0360) pousse la vue de la différence : sur un navigateur sans ancrage du défilement (Safari sur téléphone, SOG-0342) ce qu'on lit glisse
       // sous le doigt ; le défilement est ajusté de la même quantité. Là où le navigateur ancre lui-même, il ne l'est pas (il compterait deux fois).
       if (now !== was && window.scrollY > 0 && scrollAnchoringOff()) scrollBy(0, now - was);
     }
-    if (root.classList.contains('f-limited') !== !!text) root.classList.toggle('f-limited', !!text);
-    if (s.rateLimit && s.rateLimit.until !== limitUntil) {
-      limitUntil = s.rateLimit.until;
-      notify(text, 'warn', {
-        key: 'frame-limit'
-      });
-    }
+    if (root.classList.contains('f-limited') !== shown) root.classList.toggle('f-limited', shown);
   }
   let rewrittenSaid = false,
     limitTick = 0,

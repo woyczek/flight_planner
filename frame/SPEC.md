@@ -240,7 +240,7 @@ The transports:
       a control character, a long one; a size or date that is not an integer; a fingerprint that is not 40 hex digits), any defect = a cold start, nothing half taken (I45). While the tree is not
       ready (more than 1.5 s), `changes` answers `{ building: true, done, todo, total }` instead of waiting without a word; a batch written meanwhile makes the result of the
       thread not kept (it would say the state of before). The transport waits as before (nothing is read before the tree) but knows where the launcher is (`building()`), the data layer says it in
-      its status (`building`, `treeKnown`) and the frame shows it: **one line in the band under the header** (the one of the repository limit; four languages) on a device that knows a
+      its status (`building`, `treeKnown`) and the frame shows it: **one line in the band under the header** (four languages) on a device that knows a
       tree — the screens that read the repository wait, the rest works — and a **full waiting screen only on a device that knows no tree at all** (`#fBuildWait`, progress bar), which goes when the
       tree is ready (A254).
     - **Read once per load, not again when unchanged** (SOG-0063, 9 Nov 2026): the tree is some 950 KB on the real `data/`. All the
@@ -449,6 +449,10 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
     frame when the window is wider than 760 px with a precise, hovering pointer (`(pointer: fine) and (hover: hover)`) and
     not `f-land`; before the first paint by `index.html`, then on `resize`, `orientationchange` and a change of pointer, one
     write when the value changes; `frame-desk` fired after. Designs only: no layout of the frame depends on it.
+- **One place for a state; no layer of the frame over the navigation** (14 Dec 2026, the user: « plus d'icônes sous la ligne d'état »; case A604):
+  - What the status line (the sync button of the header) says is never repeated by a band or a floating note. A request limit of the repository is said there, with its countdown, and nowhere else.
+    Where the header has no status line (phone), the band under the header is that one place. A clue the line does not carry (a limit that lasts) stays in the band, without the sentence.
+  - The band under the header (`#fLimit`) is in the column of the content and pushes it: it never covers the rail of the verbs, the bottom bar or the status line.
 - **The status block and the badge of the ⚙** (rule 14, 24 Oct 2026, 22:15, which replaces the header's "i" button and its
   pop-up, themselves a replacement of the Préparer status line). The state of the application is read in two places only:
   - **The badge on the ⚙ of the header** (`#fDevice`; `data-badge`, `data-attn`): **green** (`--sog-ok`) when something is

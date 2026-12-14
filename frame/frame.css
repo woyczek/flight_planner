@@ -2790,14 +2790,14 @@ li[data-off]>.f-sg-row .f-sg-t {
   text-decoration: none;
   white-space: nowrap
 }
-/* la limite de requêtes du dépôt (SOG-0337) : « GitLab limite les requêtes : reprise dans n s » dite LÀ OÙ L'ON EST, sous l'en-tête, à toutes les largeurs, tant que la couche attend (le bouton de
-   synchronisation n'est pas dans la barre du haut d'un téléphone) ; la vue est poussée vers le bas de sa hauteur (html.f-limited, --f-limit-h posée par frame/app.js) : elle ne recouvre jamais la
-   première rangée de la vue */
+/* la bande sous l'en-tête (frame/app.js paintLimit : mise en ordre de data/, jeton expiré, et la limite de requêtes du dépôt là où la ligne d'état n'est pas à l'écran) : dans la COLONNE DU CONTENU de la grille
+   (jamais sur la colonne des verbes ni sur le rail), collée sous l'en-tête ; la vue est poussée de sa hauteur (html.f-limited, --f-limit-h posée par frame/app.js) : elle ne recouvre jamais la première
+   rangée de la vue */
 .f-limit {
-  position: fixed;
+  grid-area: main;
+  align-self: start;
+  position: sticky;
   top: var(--f-head-h);
-  left: 0;
-  right: 0;
   z-index: 6;
   padding: 6px 12px;
   background: var(--sog-warn);

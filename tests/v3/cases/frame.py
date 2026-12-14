@@ -9632,7 +9632,7 @@ def a198(c):
     c.ok(band['shown'] and word in band['text'] and abs(band['top'] - band['head']) <= 1 and band['w'] >= band['vw'] - 1, band, 'the sentence of the limit is on the screen where one is: a band right under the header, full width')
     flow = c.js("(() => { const b = document.getElementById('fLimit').getBoundingClientRect(), v = document.getElementById('fView'), r = v.getBoundingClientRect(), k = v.firstElementChild?.getBoundingClientRect(); return { bandBottom: Math.round(b.bottom), viewTop: Math.round(r.top), firstTop: Math.round(k ? k.top : r.top), pushed: document.documentElement.classList.contains('f-limited') } })()")
     c.ok(flow['pushed'] and flow['viewTop'] >= flow['bandBottom'] - 1 and flow['firstTop'] >= flow['bandBottom'] - 1, flow, 'the band is IN the flow: the view starts below it, the first row is never covered')
-    c.ok(word in c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"), '', 'and a floating note says it once for this wait')
+    c.ok(word not in c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"), '', 'and no floating note repeats it (one place: A6xx)')
     c.shot(f'A198_limit_{c.width}_{c.lang}_delivered.png')
     c.until(f"!document.querySelector('#fSync .f-lbl').textContent.includes({json.dumps(word)})", timeout=30000, what='the wait ends')
     c.eq(c.js("[document.getElementById('fLimit').hidden, document.documentElement.classList.contains('f-limited'), document.documentElement.style.getPropertyValue('--f-limit-h')]"), [True, False, '0px'], 'the band goes when the wait ends, the view comes back up', what='band gone')
@@ -19340,3 +19340,75 @@ def a603(c):
       rule='14 Dec 2026 (ergonomics, from the user: « inconnu » under three aerodromes while GitLab limited requests): three states in one place, the kept copy served, proven both ways.')
 def k1713(c):
     _bench(c, 'frame/aerodb/test/unread.html', '__unreadBench')
+
+
+@case('A604', 'The request limit of the repository is said in ONE place, the status line, and no layer of the frame covers the navigation: a band that stays (token expired) is in the column of the content and PUSHES it — the first icon of the rail (computer) and of the bottom bar (phone) is whole and takes the click; with the status line on the screen (computer) a limit raises neither a band nor a floating note; without it (phone) the band is the one place, and no floating note repeats it', 'A',
+      designs=('standard',), screens=True, night=False, langs4=True, phone=True,
+      rule="the user, 14 Dec 2026, with a capture of Fuel (« pour ce soir. plus d'icônes sous la ligne d'état. »); the ergonomist: what the status line says already is never repeated by a band or a notification; no layer of the frame covers the navigation (rail on a computer, bottom bar on a phone, status line); « GitLab limite les requêtes : reprise dans n s » with the narrow no-break space before the colon in French")
+def a604(c):
+    lang, desk = c.lang, c.width > 760
+    nav = '#fNav a' if desk else '#fTabs a, #fTabs button'
+    probe = """(sel => { const first = document.querySelector(sel), r = first.getBoundingClientRect(), b = document.getElementById('fLimit'), bb = b.hidden ? null : b.getBoundingClientRect(),
+          v = document.getElementById('fView').getBoundingClientRect(),
+          hit = [[r.left + 3, r.top + 3], [r.right - 3, r.top + 3], [r.left + r.width / 2, r.top + r.height / 2], [r.left + 3, r.bottom - 3], [r.right - 3, r.bottom - 3]]
+            .map(([x, y]) => document.elementFromPoint(x, y)?.closest('a, button') === first);
+        return { hit, x: r.left + r.width / 2, y: r.top + 4, right: Math.round(r.right), href: first.getAttribute('href') || '', band: bb && { left: Math.round(bb.left), bottom: Math.round(bb.bottom), height: Math.round(bb.height) }, view: Math.round(v.top) } })(%s)""" % json.dumps(nav)
+    notes = "[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"
+
+    # 1. a band that stays (the own token has expired): in the column of the content, never over the navigation
+    _expiry_seed(c, own_days=-3)
+    c.open('fuel')
+    c.until("!!document.querySelector('#fLimit:not([hidden])')", timeout=15000, what='the band of the expired token')
+    c.wait(400)
+    g = c.js(probe)
+    c.shot(f'A604_band_{c.width}_{lang}_delivered.png')
+    c.ok(g['hit'] == [True] * 5, g, 'band shown: the first icon of the navigation is whole — its five probed points are its own')
+    c.ok(g['band'] and g['view'] >= g['band']['bottom'] - 1, g, 'the band is in the flow: the view starts under it')
+    if desk:
+        c.ok(g['band']['left'] >= g['right'] - 1, g, 'computer: the band is drawn in the column of the content, beside the rail')
+    c.js("location.hash = '#settings'")
+    c.wait(600)
+    g = c.js(probe)
+    c.page.mouse.click(g['x'], g['y'])   # near the TOP of the icon: the part that the band covered
+    c.until("location.hash !== '#settings'", timeout=8000, what='the click on the first icon leaves the screen')
+    c.ok(c.js("location.hash").startswith(g['href'].split('?')[0]) if g['href'] else True, [c.js('location.hash'), g['href']], 'and it opens what that icon names')
+
+    # 2. a request limit of the repository
+    def handler(route):
+        req = route.request
+        hdr = {'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Link, Retry-After', 'Content-Type': 'application/json'}
+        if req.method == 'OPTIONS':
+            return route.fulfill(status=204, headers={**hdr, 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*'})
+        if req.url.split('?')[0].endswith('/repository/branches/main'):
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'name': 'main', 'commit': {'id': 'c1'}}))
+        return route.fulfill(status=429, headers={**hdr, 'Retry-After': '20'}, body='{}')
+    c.context.route(re.compile(r'https://gitlab\.test/'), handler)
+    keys = [['device/keys.json', {'schema': 1, 'github': {'provider': 'gitlab', 'api': 'https://gitlab.test/api/v4', 'repo': 'grp/data', 'branch': 'main', 'token': 'glpat-test'}, 'avwx': '', 'ivao': None, 'updated_at': '2026-12-14T08:00:00Z'}, 'cache']]
+    word = {'fr': 'limite les requêtes', 'en': 'is limiting requests', 'de': 'begrenzt die Anfragen', 'es': 'limita las solicitudes'}[lang]
+    c.open('fuel', docs=LEVEL3 + [['device/usages.json', {'devices': True}, 'cache']] + keys, wait=False)
+    c.until(f"(document.querySelector('#fSync .f-lbl')?.textContent || '').includes({json.dumps(word)})", timeout=40000, what='the status line says the limit')
+    c.wait(1500)
+    said = c.js("document.querySelector('#fSync .f-lbl').textContent")
+    if lang == 'fr':
+        c.ok('requêtes : reprise dans ' in said, ascii(said), 'French: the narrow no-break space before the colon')
+    state = c.js("({ line: document.getElementById('fSync').getClientRects().length > 0, cut: (e => e.scrollWidth > e.clientWidth + 1)(document.getElementById('fSync')), band: document.getElementById('fLimit').hidden ? '' : document.getElementById('fLimit').textContent, pushed: document.documentElement.classList.contains('f-limited'), notes: %s })" % notes)
+    c.shot(f'A604_limit_{c.width}_{lang}_delivered.png')
+    c.eq(state['line'], desk, 'the status line is on the screen of a computer, not in the header of a phone', what='status line')
+    c.ok(word not in state['notes'], state['notes'], 'no floating note repeats the limit')
+    if desk:
+        c.ok(not state['cut'], said, 'the status line says the whole sentence')
+        c.eq([state['band'], state['pushed']], ['', False], 'the status line says it: no band repeats it, nothing is pushed', what='no band')
+    else:
+        c.ok(word in state['band'], state, 'no status line on a phone: the band is the one place that says it')
+    g = c.js(probe)
+    c.ok(g['hit'] == [True] * 5, g, 'during the limit the first icon of the navigation is whole and its own')
+    if not desk:
+        over = c.js("(() => { const b = document.getElementById('fLimit').getBoundingClientRect(), v = document.getElementById('fView').getBoundingClientRect(), t = document.getElementById('fTabs').getBoundingClientRect(); return { bandBottom: Math.round(b.bottom), viewTop: Math.round(v.top), tabsTop: Math.round(t.top) } })()")
+        c.ok(over['viewTop'] >= over['bandBottom'] - 1 and over['bandBottom'] < over['tabsTop'], over, 'phone: the band pushes the content and does not reach the bottom bar')
+    c.js("location.hash = '#settings'")
+    c.wait(600)
+    g = c.js(probe)
+    c.page.mouse.click(g['x'], g['y'])
+    c.until("location.hash !== '#settings'", timeout=8000, what='during the limit, the click on the first icon leaves the screen')
+    c.ok(c.js("location.hash").startswith(g['href'].split('?')[0]) if g['href'] else True, [c.js('location.hash'), g['href']], 'and it opens what that icon names')
+    c.check_errors()

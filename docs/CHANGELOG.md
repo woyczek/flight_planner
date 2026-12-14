@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- **The request limit of the repository is said once, and no band covers the icons** (the user's word of 14 Dec; case A604 new, red before / green after). On a computer the status line says « GitLab is limiting requests: resuming in n s » alone: the amber band and the floating note that repeated it are gone. On a phone, whose header has no status line, the band says it. A band of the frame is now drawn beside the rail of icons and pushes the content instead of covering it.
 - **Charts of the flight: a long title is cut, the row stays one line** — since the chart is opened through the launcher,
   « périmé » and « Superposer » could fall on a second line.
 - **Data: during « Update » of the base, no grey reason of its card sends you elsewhere** — the progress is in that card.
