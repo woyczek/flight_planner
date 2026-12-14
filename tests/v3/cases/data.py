@@ -13701,6 +13701,7 @@ def l203(c):
 
     st = _l102_open(c, wrap=wrap, extra_verbs=['base/package', 'base/package-plan'], world_tweak=world_tweak, today=_WORLD_DAY)   # the Netherlands are in the coverage of the bench already; the clock of the bench: the cycle 2611 of its world
     st['package'], st['package_plan'] = package, package_plan
+    st['package_held'] = lambda a: asked.append(dict(a))   # the take held for the capture of the progress is recorded too
     src = '[data-sheet] [data-sheet-source=lvnl]'
     c.js("document.querySelector('[data-wmap] path[data-zone=nl]').scrollIntoView({ block: 'center' })")
     c.js("document.querySelector('[data-wmap] path[data-zone=nl]').dispatchEvent(new MouseEvent('click', { bubbles: true }))")

@@ -130,6 +130,10 @@ export async function runTake(id, edition) {
   }
   if (S !== me) return false;
   P().job = null;
+  if (ctrl.signal.aborted && final?.state !== 'done')
+    final = { // « Annuler ce paquet » : le suivi du lanceur rend alors { ok: false, cancelled: true } SANS `state` (launcher.js, follow), et un suivi coupé qui rejette est dans le catch : ce n'est pas un échec, c'est le geste du pilote (la prise le dit : annulé, rien n'est installé)
+      state: 'cancelled'
+    };
   return final;
 }
 /** La prise d'un paquet de « Mettre à jour » : l'édition est celle du plan ; une annulation, une édition changée ou un refus sont des RÉSERVES de la ligne (jamais une notification) et rien n'arrête la mise à jour. Rend l'issue de CE pays :
