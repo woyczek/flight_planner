@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 - “Build” of the aircraft base no longer says it finished when the base holds no type (nothing downloaded): it says to enter the ICAO types, then “Download” and “Build”.
 - On a workstation with no data repository, the aircraft base built there is now read by the application: “Build” also lays it in `data/AircraftDB/`, and the launcher says it has data as soon as that base is there.
+- Installation tutorial for the testers (French): unzip then launch, the aircraft built from its ICAO type (“Download” then “Build”), PDF libraries after the first flight, one line per site contacted and how to turn off the start-up weather; no link to the outdated English page, in the tutorial or in the launcher's console.
 - **Installation tutorial rewritten for the V3 testers' package** (French, one page: take the package zip, install, build a base, a sheet for your aircraft, a first flight in five steps, report a defect, contacted hosts). The English tutorial is the earlier version and is not up to date yet. The HTML builder renders numbered lists.
 - **First launch: the launcher's console and the user manuals** — on a fresh install the console names “Build a base” or the data repository (no longer the sample data set, which the testers' package does not carry); the four user manuals give a neutral “account/repository” example.
 - Fuel says on its first step that there is no aeronautical base, with the same "Build a base" gesture as Data (case K1736)

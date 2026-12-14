@@ -4803,7 +4803,7 @@ def main():
     say('  Chrome ou Edge conseillés (Brave : voir docs/INSTALL.md).')
     # tutoriel d'installation : dans l'Aide (version de la langue de la suite), ou hors ligne en HTML
     say(f'  Tutoriel d’installation, pas à pas : http://127.0.0.1:{port}/apps/aide/aide.html?doc=tutorial/installation.fr.md')
-    say('  (hors ligne : docs/tutorial/installation.fr.html ; English: docs/tutorial/installation.en.html)')
+    say('  (hors ligne : docs/tutorial/installation.fr.html)')
     # les empreintes des fichiers de data/ sont dressées au démarrage, pas à l'ouverture de la première page (SOG-0164), à partir de la mémoire
     # gardée dans data/local/frame_tree.json (SOG-0400) : seuls les fichiers changés depuis sont relus ; la mémoire est réécrite à l'arrêt
     try:
