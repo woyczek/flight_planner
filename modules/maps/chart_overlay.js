@@ -368,20 +368,54 @@ export function laidSeen(L = S?.laid) {
   return !(e < v.getWest() || w > v.getEast() || n < v.getSouth() || s > v.getNorth());
 }
 
-/** La carte posée est-elle ENTIÈRE dans la vue ? (la boîte de ses coins dans celle de la vue) */
-function laidInside(L) {
-  const m = S?.map;
-  if (!L || !m?.getBounds) return true;
-  const v = m.getBounds(),
-    [
-      [w, s],
-      [e, n]
-    ] = laidBounds(L);
-  return w >= v.getWest() && e <= v.getEast() && s >= v.getSouth() && n <= v.getNorth();
+/** Ce que la planche ne doit pas rencontrer (l'ergonome, 14 déc. : « le bord nord de la planche passe derrière le bandeau ») : la hauteur du BANDEAU de la carte posée en haut de la carte et celle de la
+ *  FEUILLE visible en bas (au téléphone : de sa poignée au bas de la carte ; sans poignée à l'écran, rien), en pixels de la carte, plus `edge` de marge (30 px au cadrage, 0 pour savoir si la planche
+ *  est entière dans ce qui se voit) ; la marge seule à gauche et à droite. Chaque marge est bornée à 40 % de la carte, pour que le cadrage reste possible. */
+function framePad(edge = 30) {
+  const m = S?.map,
+    r = m?.getContainer?.().getBoundingClientRect(),
+    chip = S?.box?.querySelector(':scope > .mp-lay-chip')?.getBoundingClientRect(),
+    grip = S?.gripEl?.getBoundingClientRect();
+  if (!r || !(r.height > 0)) return {
+    top: edge,
+    bottom: edge,
+    left: edge,
+    right: edge
+  };
+  const top = chip && chip.height > 0 ? Math.max(0, chip.bottom - r.top) : 0,
+    bottom = grip && grip.width > 0 && grip.top > r.top ? Math.max(0, r.bottom - grip.top) : 0,
+    cap = v => Math.min(v + edge, Math.floor(r.height * 0.4));
+  return {
+    top: cap(top),
+    bottom: cap(bottom),
+    left: edge,
+    right: edge
+  };
 }
 
-/** Poser une planche CADRE la carte sur elle (l'ergonome, 14 déc. : le pilote qui touche « Superposer » veut la voir) : déjà entière à l'écran, la vue ne bouge pas ;
- *  sinon le même cadrage que « Voir » (layGo, 30 px). La note « Carte posée hors de l'écran. » reste pour le cas d'un déplacement à la main. */
+/** La carte posée est-elle ENTIÈRE dans ce qui se voit de la carte ? (la boîte de ses coins, projetée, dans la vue moins le bandeau en haut et la feuille en bas : une planche dont le bord nord passe
+ *  derrière le bandeau n'est pas entière) */
+function laidInside(L) {
+  const m = S?.map;
+  if (!L || !m?.project || !m.getContainer) return true;
+  const [
+    [w, s],
+    [e, n]
+  ] = laidBounds(L),
+    q = [
+      [w, n],
+      [e, n],
+      [e, s],
+      [w, s]
+    ].map(c => m.project(c)), // les quatre coins : la carte peut être tournée
+    r = m.getContainer().getBoundingClientRect(),
+    p = framePad(0);
+  return Math.min(...q.map(c => c.x)) >= p.left && Math.max(...q.map(c => c.x)) <= r.width - p.right && Math.min(...q.map(c => c.y)) >= p
+    .top && Math.max(...q.map(c => c.y)) <= r.height - p.bottom;
+}
+
+/** Poser une planche CADRE la carte sur elle (l'ergonome, 14 déc. : le pilote qui touche « Superposer » veut la voir) : déjà entière dans ce qui se voit (hors du bandeau et de la feuille), la vue ne bouge pas ;
+ *  sinon le même cadrage que « Voir » (layGo : 30 px, le bandeau et la feuille en plus). La note « Carte posée hors de l'écran. » reste pour le cas d'un déplacement à la main. */
 function layFrame(L) {
   if (L && S?.laid === L && L.corners && !laidInside(L)) layGo();
 }
@@ -394,7 +428,7 @@ export function layGo() {
   S.userMoved = true;
   S.ctx?.dismissNote?.(AWAY);
   m.fitBounds(laidBounds(L), {
-    padding: 30,
+    padding: framePad(),
     animate: false
   });
 }

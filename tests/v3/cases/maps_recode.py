@@ -16044,6 +16044,11 @@ PDF_GESTURE = 'Sur le poste du lanceur, lancez installer_bibliotheques.cmd, dans
 PDF_ABSENT = f'La lecture des PDF n’est pas installée sur ce lanceur. {PDF_GESTURE}'
 
 
+_D417_UNDER = r"""() => { const S = window.__mp.S, m = S.map, r = m.getContainer().getBoundingClientRect(), chip = document.querySelector('.mp-lay-chip')?.getBoundingClientRect(), grip = S.gripEl?.getBoundingClientRect(),
+  nw = m.project([-1.2, 46.7]), se = m.project([-0.2, 46.1]);
+  return { north: Math.round(nw.y), chipBottom: chip ? Math.round(chip.bottom - r.top) : null, south: Math.round(se.y), sheetTop: grip && grip.width > 0 && grip.top > r.top ? Math.round(grip.top - r.top) : Math.round(r.height) } }"""
+
+
 @case('D417', 'SOG-0843 lot 4: a chart with n calibrated sheets (two, one, none; two files) — each calibrated sheet is a ROW of the list of charts, named by its TITLE read in the index (« feuille n » only without one), with its « Superposer » / « Retirer » beside its link; one chart laid at a time; « rien à superposer » is said nowhere and a cause is said instead (VAC read and not calibrated; the reading of the PDF absent only when the launcher says so)', 'D',
       tags=('maps',), designs=('standard',), night=False,
       rule='The user, 14 Dec 2026 (« je ne vois toujours pas de carte vac ou d’approche en transparence », LFRN then LFPO): overlayOf asked for ONE calibrated page of the kind, so a VAC of two sheets offered nothing; the ergonomist (words fixed, 14 Dec): the fix is general (n sheets), no page number on the screen, the gesture on the line of its own chart, one line of cause per kind. Invented aerodrome and pages only (the real index is read on the workstation, counts in messages)')
@@ -16078,6 +16083,11 @@ def d417(c):
     c.until("() => { const v = window.__mp.S.map.getBounds(); return v.getWest() <= -1.2 && v.getEast() >= -0.2 && v.getSouth() <= 46.1 && v.getNorth() >= 46.7 }", timeout=8000, what='the map framed on the sheet laid')
     c.eq([c.js("() => window.__d417.calls"), c.js(_D417_LAYS)], [[[a, 2]], [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Retirer', 'true']]],
          'the original asked by (file, page) of the row touched; its gesture says « Retirer », the other row stays « Superposer »', what='second laid')
+    # the framing leaves the banner and the visible sheet free (the ergonomist, 14 Dec: « le bord nord de la planche passe derrière le bandeau »): the north edge of the plate is UNDER the banner,
+    # the south edge above the sheet, whatever their height (red before: padding 30 px all round, the north edge behind the banner)
+    u = c.js(_D417_UNDER)
+    c.ok(u['chipBottom'] is not None and u['north'] >= u['chipBottom'] - 1 and u['south'] <= u['sheetTop'] + 1, u,
+         'the plate laid is framed under the banner (its north edge at or below the bottom of the banner) and above the visible sheet (its south edge at or above the grip)')
     c.wait(300)
     c.shot(f'D417_sheet_laid_{c.width}.png')      # the ergonomist's screen: a sheet laid, its gesture says « Retirer »
     c.tap(f'[data-ad-charts] [data-lay="{a}:1"]')
