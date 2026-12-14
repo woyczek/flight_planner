@@ -12815,8 +12815,8 @@ def l189(c):
     SEL = '[data-update-reason=busy] [data-act=see-busy]'
     c.eq(c.count(SEL), 1, 'under « Mettre à jour » the grey reason carries the link « Voir son avancement »', what='link on the real screen')
     said = norm(c.js("document.querySelector('[data-update-reason=busy]').textContent"))
-    c.ok(said.startswith(norm(G('greyBusy').split('{op}')[0])) and not said.startswith(norm(_trow('busy', lang, after='  greyReason: {'))), said,
-         'the sentence names the operation launched from this screen, not « une autre opération »')
+    c.ok(said.startswith(norm(G('greyBusy').split('{op}')[0])) and not said.startswith(norm(_trow('busy', lang, after='  greyReason: {')) + '.'), said,
+         'the sentence names the operation launched from this screen: it is not the unnamed fallback WITH its full stop (the fallback is the prefix of the named sentence, only its full stop tells them apart)')
     c.js(f"document.querySelector('{SEL}').scrollIntoView({{ block: 'center' }})")
     if c.width in (390, 1280):
         c.shot(f'L189_{c.width}_{lang}_occupe.png')
