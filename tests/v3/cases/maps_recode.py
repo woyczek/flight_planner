@@ -14976,7 +14976,7 @@ def _d397(c, reviewed, compiled):
     c.js("""async ([la, lo]) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFRS', name: 'Nantes Atlantique', lat: la, lon: lo }); window.__mpMap.jumpTo({ center: [lo, la], zoom: 11.3 }); return true }""", [la, lo])
     c.wait(2500)
     return c.js("""() => ({ warn: [...document.querySelectorAll('.mp-vfr-warn')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()),
-      tags: [...new Set(window.__tx.filter(t => t.startsWith('VAC, ')))], lines: [...document.querySelectorAll('.mp-vfr-circ')].map(e => e.dataset.circuit) })""")
+      tags: [...new Set(window.__tx.filter(t => /^(VAC|VFR), /.test(t)))], lines: [...document.querySelectorAll('.mp-vfr-circ')].map(e => e.dataset.circuit) })""")
 
 
 @case('D397', 'SOG-0889 (a), the warning of the card and the tag of the Map speak of what is drawn — form 1: only reviewed traces shown for the aerodrome: « La carte VAC fait foi. » and « VAC, relu » '
@@ -14986,7 +14986,8 @@ def d397(c):
     r = _d397(c, True, {'routes': [], 'points': [], 'analysis': {}})
     c.eq(r['lines'], ['read'], 'the reviewed trace is on the card', what=str(r))
     c.eq(r['warn'], ['La carte VAC fait foi.'], 'only reviewed traces: the warning is « La carte VAC fait foi. » (red before: the whole « Extrait des cartes VAC, à vérifier … »)', what=str(r))
-    c.eq(r['tags'], ['VAC, relu'], 'the tag on the Map is « VAC, relu » (red before: « VAC, à vérifier »)', what=str(r))
+    c.eq(r['tags'], ['VFR, relu'], 'the tag on the Map is « VFR, relu »: it names the object, not its source (the ergonomist, 14 Dec 2026: '
+         '« VAC » made a VAC chart look shown; red before: « VAC, relu »)', what=str(r))
     c.check_errors()
 
 
@@ -14998,7 +14999,8 @@ def d398(c):
     c.eq(r['lines'], ['read'], 'the reviewed trace is on the card', what=str(r))
     c.eq(len(r['warn']), 1, 'one warning', what=str(r))
     c.ok(r['warn'][0].startswith('Extrait des cartes VAC, à vérifier') and r['warn'][0].endswith('la carte VAC fait foi.'), r['warn'], 'the whole existing sentence stays')
-    c.eq(r['tags'], ['VAC, à vérifier'], 'the tag stays « VAC, à vérifier » (never « relu » beside an extracted element)', what=str(r))
+    c.eq(r['tags'], ['VFR, à vérifier'], 'the tag stays « VFR, à vérifier » (never « relu » beside an extracted element); « VFR » covers the '
+         'reporting points, the sequences and the circuit (the ergonomist, 14 Dec 2026; red before: « VAC, à vérifier »)', what=str(r))
     c.check_errors()
 
 

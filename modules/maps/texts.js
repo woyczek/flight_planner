@@ -1095,10 +1095,12 @@ export const TX = {
     'Aus den VAC-Karten entnommen, zu prüfen: dies ist nicht die veröffentlichte Route, maßgeblich ist die VAC-Karte.',
     'Extraído de las cartas VAC, a verificar: no es el itinerario publicado, la carta VAC es la que vale.'
   ],
-  vfrMap: ['VAC, à vérifier', 'VAC, to be checked', 'VAC, zu prüfen', 'VAC, a verificar'],
+  // l'ergonome, 14/12 : l'étiquette nomme l'OBJET (« VFR » : points de report, séquences, tour de piste), pas sa source — « VAC » faisait
+  // croire à une carte VAC affichée ; la source (« lu de la VAC ») reste dans la fiche
+  vfrMap: ['VFR, à vérifier', 'VFR, to be checked', 'VFR, zu prüfen', 'VFR, a verificar'],
   // SOG-0889 (a), l'ergonome 10/12 : l'avertissement parle de ce qui est dessiné ; seuls des tracés relus montrés : la phrase courte et l'étiquette « relu » (« relu » et « à vérifier » côte à côte se contredisent)
   vfrLabelRead: ['La carte VAC fait foi.', 'The VAC chart prevails.', 'Maßgeblich ist die VAC-Karte.', 'La carta VAC es la que vale.'],
-  vfrMapRead: ['VAC, relu', 'VAC, reviewed', 'VAC, geprüft', 'VAC, revisado'],
+  vfrMapRead: ['VFR, relu', 'VFR, reviewed', 'VFR, geprüft', 'VFR, revisado'],
   vfrNone: ['Aucun point de report VFR importé pour ce terrain.', 'No VFR reporting point imported for this aerodrome.',
     'Für diesen Flugplatz sind keine VFR-Meldepunkte importiert.', 'Ningún punto de notificación VFR importado para este aeródromo.'
   ],
