@@ -30,12 +30,6 @@ Exemples constatés dans les PDF locaux :
 
 Les dates anciennes imprimées sur certaines pages sont des dates de page. Elles ne permettent pas, seules, de dater la dernière mise à jour de l'ensemble local.
 
-## Travail réalisé
-
-audit_vac.py lit les PDF, calcule leurs empreintes, extrait le texte en cache si demandé et produit un inventaire JSON paginé avec des signaux de recherche. Le balayage complet a lu 424 documents et 1 614 pages sans erreur de lecture. 126 documents contiennent au moins un signal textuel.
-
-Ces signaux sont des aides au repérage. Ils ne constituent ni une extraction validée des points, ni des routes utilisables. Les cartes graphiques et les colonnes mal ordonnées nécessitent encore une interprétation de mise en page. L'absence de signal ne prouve pas l'absence d'itinéraire.
-
 ## Mise à jour à construire
 
 1. Découvrir le cycle et les documents officiels dans les index SIA ; conserver un manifeste explicite de publication et de validité. Ne pas utiliser la date de modification Windows comme date aéronautique.
@@ -43,13 +37,5 @@ Ces signaux sont des aides au repérage. Ils ne constituent ni une extraction va
 3. Comparer les empreintes avec le manifeste précédent. Une différence déclenche un réexamen du document ; elle ne prouve pas une modification de procédure.
 4. Réextraire les documents modifiés et contrôler les modifications de points, routes, géométries et conditions. Distinguer fichier disparu, téléchargement échoué et suppression officielle.
 5. Publier un JSON versionné avec son cycle, ses sources et le statut de validation. Les conditions demeurant en texte doivent être conservées explicitement ; une géométrie inconnue reste inconnue.
-
-Le script fournit déjà la comparaison de deux inventaires via --previous. Il n'effectue aucun téléchargement, aucune publication et ne met en place aucune tâche planifiée.
-
-Exemple d'exécution (Python avec pypdf) :
-
-```powershell
-python audit_vac.py --source 'E:\SynologyDrive\DOCS\Flight\Charts\VAC\VAC' --output nouvel-audit.json --text-dir cache --previous audit-vac-local.json
-```
 
 La prochaine étape de l'extracteur est une lecture des tables avec leurs positions et des consignes associées, vérifiée sur les six cas ci-dessus avant extension. Le JSON national des itinéraires n'est pas encore produit.

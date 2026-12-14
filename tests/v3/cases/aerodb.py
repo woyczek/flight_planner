@@ -12727,7 +12727,7 @@ def k285(c):
         c.eq((out5['published'], sorted(x.name for x in (data4 / 'registry').iterdir())), (True, ['fr_immat.json']), 'a real folder: published, and no .tmp left behind', what='no tmp')
     # the old pin of tools/report-vfr is gone: one bound only, no pip command in the texts that sent to it
     req = (ROOT / 'tools' / 'report-vfr' / 'requirements-vfr.txt').read_text(encoding='utf-8')
-    texts = {n: (ROOT / 'tools' / 'report-vfr' / n).read_text(encoding='utf-8') for n in ('audit_vac.py', 'vfr_core.py', 'MODE-D-EMPLOI.md', 'README.md')}
+    texts = {n: (ROOT / 'tools' / 'report-vfr' / n).read_text(encoding='utf-8') for n in ('vfr_core.py', 'MODE-D-EMPLOI.md', 'README.md')}
     texts['AircraftDB/update_aircraft_db.py'] = (ROOT / 'AircraftDB' / 'update_aircraft_db.py').read_text(encoding='utf-8')
     c.eq(([x for x in req.splitlines() if x.strip() and not x.lstrip().startswith('#')], [n for n, t in texts.items() if 'pip install' in t or '-m pip' in t], [n for n, t in texts.items() if 'installer_bibliotheques' not in t]), ([], [], []),
          'tools/report-vfr/requirements-vfr.txt asks for nothing (its pin pypdf==6.10.0 was below the minimum and would have lowered pypdf); the texts of report-vfr and of update_aircraft_db.py name the script and carry no pip command', what='report-vfr pin')

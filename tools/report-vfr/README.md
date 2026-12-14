@@ -32,7 +32,7 @@ The audit's optional `reportDirectory` must remain under the selected output dir
 Links and Windows junctions refuse before creating directories. Missing aerodromes or unread source pages leave the
 previous product untouched and produce a blocking audit report. Audit-only reports do not certify new reader facts.
 
-`compile_vfr.py` compiles directly; `audit_vac.py` inventories the PDFs and compares two inventories; `tests_vfr.py`
+`compile_vfr.py` compiles directly; `tests_vfr.py`
 checks the engine (`vfr_core.py`); `affichage-vfr.html` is a standalone viewer of a compilation.
 
 ## Files kept in git, files not kept
@@ -40,7 +40,7 @@ checks the engine (`vfr_core.py`); `affichage-vfr.html` is a standalone viewer o
 - Kept: the scripts, `config.json`, the manual analyses `interpretations/*.json` (the source of truth of the analyses,
   each tied to the fingerprint of the PDF it read), the notes.
 - Not kept (`.gitignore`): what the scripts produce — `data/` (compilation, GeoJSON, reports, history), `cache/`, the
-  other `*.json` of this folder (`audit-vac-local.json`…) — and `reviews/*.png`, crops of the VAC charts used for the
+  other `*.json` of this folder — and `reviews/*.png`, crops of the VAC charts used for the
   analyses (SIA documents, not published with the code).
 
 ## Notes (in French, by the author of the analyses)

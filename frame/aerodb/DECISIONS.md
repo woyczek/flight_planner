@@ -6300,3 +6300,9 @@ The user had answered on 9 December « in the data repository, source cited: vis
 phone had none. The import now also writes `data/scoop/ono.json` — the list without `file`: neither the name nor the hash of the pilot's PDF leaves the
 workstation — and commits it alone; `scoopZones()` reads that copy first. The workstation file is kept as before. Both are untrusted and cleaned the
 same way. Still missing: **no screen runs `scoop/import`** (lot 2), so nothing is published until the job has a button.
+
+## 14 December 2026 — `tools/report-vfr/audit_vac.py` removed (Q-0392)
+
+Removed on the user's word. It inventoried the VAC PDFs and compared two inventories; no job or screen ran it. « Which VAC changed » comes back with the
+page fingerprint of the calibration store (lot B1). K285 is kept: it covers the publication of the French aircraft registry, and only read the text of
+this file among others.
