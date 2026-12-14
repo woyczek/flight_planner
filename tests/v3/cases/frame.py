@@ -5181,7 +5181,8 @@ def a252(c):
       tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=False,
       rule='SOG-0409 (a report of 14 Nov 2026: the Signaler page was slow to type in; measured: 200 characters = 3 800 IndexedDB reads, 200 writes of device/signaler.json — the draft lives under device/ and the watcher of app.js ran loadDevice() at each character; 531 ms long task on a phone-speed CPU): a key press changes the memory, the two counters and the Send button, nothing else')
 def a253(c):
-    c.open('signaler', docs=LEVEL3)
+    repo = _sg_repo(c)
+    c.open('signaler', docs=LEVEL3 + repo)
     c.until("!!document.querySelector('[data-form]')", timeout=20000, what='the form')
     c.wait(800)
     c.js("""() => { window.__sg = { reads: 0, puts: 0, mine: 0 };
@@ -8971,6 +8972,14 @@ def _noise_png(w, h):
     return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows, 1)) + chunk(b'IEND', b'')
 
 
+def _sg_repo(c):
+    """A data repository to receive « Send » (without one the screen does not draw the button): a GitLab set on the device, on a host the case never lets answer — what is sent waits, as without a network."""
+    c.context.route(re.compile(r'https://gitlab\.test/'), lambda route: route.abort())
+    return [['device/usages.json', {'devices': True}, 'cache'],
+            ['device/keys.json', {'schema': 1, 'github': {'provider': 'gitlab', 'api': 'https://gitlab.test/api/v4', 'repo': 'grp/data', 'branch': 'main', 'token': 'glpat-test'}, 'avwx': '', 'ivao': None,
+                                  'updated_at': '2026-11-01T00:00:00Z'}, 'cache']]
+
+
 def _sg_launcher(c, root, data=True):
     """A FAKE launcher for the reports: /__setup/status says there is one, and regen/job runs the REAL verbs signalement/lire and signalement/ajouter (tools/regen/signalement.py) on `root`. `st`: `posts`, `up` (False: every job fails), `detect`."""
     import importlib
@@ -9076,7 +9085,8 @@ def a179(c):
       designs=('standard',), screens=False, night=False, langs4=False,
       rule="SOG-0316 (the user: « si c'est un autre que RBR… »): a pilot's report goes through the data repository (no e-mail, no new host): a document per report under pilot/<trigram>/signalements/ (a file each: never a conflict), the identifier made on the device; the page never writes outside that folder (the screen's adapter is declared with it); the captures box is not shown")
 def a181(c):
-    c.open('signaler', docs=LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache']])
+    repo = _sg_repo(c)
+    c.open('signaler', docs=LEVEL3 + repo + [['device/identity.json', {'trigram': 'ABC'}, 'cache']])
     c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the form, the channel known (a pilot: no launcher)')
     c.eq([c.js("document.querySelector('[data-shotspick]').disabled"), c.shown('[data-shotsinfo]')], [False, True], "a pilot may pick a photo (SOG-0335): the screen says where it goes (reduced here, the company's data repository, readable by its pilots)", what='shots')
     # SOG-0856: a pilot may paste too (the photo is reduced here, like a chosen one); the full behaviour is case A453
@@ -9089,9 +9099,9 @@ def a181(c):
     c.tap('[data-send]')
     c.until("document.querySelectorAll('[data-mine] li[data-id]').length === 1", timeout=15000, what='the report in « Mes signalements »')
     sid = c.js("document.querySelector('[data-mine] li').dataset.id")
-    keys = c.js("""() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => res(q.result.filter(k => String(k).includes('/signalements/'))) } })""")
+    keys = c.js("""() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const t = r.result.transaction(['docs', 'pending']), a = t.objectStore('docs').getAllKeys(), q = t.objectStore('pending').getAllKeys(); q.onsuccess = () => res([...new Set([...a.result, ...q.result])].sort().filter(k => String(k).includes('/signalements/'))) } })""")
     c.eq(keys, [f'pilot/ABC/signalements/{sid}.json'], "one document under the pilot's folder, named by the identifier made here", what='document')
-    doc = c.js("""(k) => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').get(k); q.onsuccess = () => res(q.result?.text || '') } })""", f'pilot/ABC/signalements/{sid}.json')
+    doc = c.js("""(k) => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const t = r.result.transaction(['docs', 'pending']), a = t.objectStore('docs').get(k), q = t.objectStore('pending').get(k); q.onsuccess = () => res((q.result || a.result)?.text || '') } })""", f'pilot/ABC/signalements/{sid}.json')
     d = json.loads(doc)
     c.eq((d['schema'], d['id'], d['kind'], d['title'], d['text'], 'ABC' in doc, 'images' in d), ('sog-signalement/1', sid, 'bug', 'La liste se replie', 'Quand je tourne le téléphone.', False, False), 'the document: the report and its context shapes; neither the trigram nor a capture inside', what='content')
     c.shot(f'A181_{c.width}_{c.lang}_delivered.png')
@@ -9407,7 +9417,7 @@ def a186(c):
       designs=('standard',), screens=True, night=False, langs4=True,
       rule="SOG-0335 (the user, 13 Nov: « Ce WE je vais tester par téléphone. j'ai donc besoin du reporting de bug via tel. un bouton « bug »… avant de me coucher ce soir »): the entry is a icon button in the top bar (not the bottom bar: it carries the navigation) in Pilot, Company and Maintenance, shown while the version is a pre-release; a device that never reaches a launcher (the phone, the published site, a paired device) is not the ergonomist's workstation even when it once was: its report takes the pilot's path, the screen says where it went (the folder of the data repository) and that no screenshot leaves; offline it waits for the network")
 def a196(c):
-    seed = LEVEL3 + [['device/signaler.json', {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']]
+    seed = LEVEL3 + _sg_repo(c) + [['device/signaler.json', {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']]
     for app, mod in (('pilot', 'fuel'), ('company', 'missions'), ('maintenance', 'data')):
         c.open(mod, app=app, docs=seed, wait=False)
         c.until("!!document.querySelector('#fSignal svg') && document.getElementById('fSignal').getAttribute('aria-label') !== 'report' && !!document.querySelector('#fHelp')", timeout=20000, what=f'the header of {app}')
@@ -9430,7 +9440,7 @@ def a196(c):
     c.until("document.querySelectorAll('[data-mine] li[data-id]').length === 1", timeout=15000, what='the report in « Mes signalements »')
     sid = c.js("document.querySelector('[data-mine] li').dataset.id")
     c.ok(f'pilot/ABC/signalements/{sid}.json' in c.text('[data-note]'), c.text('[data-note]'), 'the screen says where it went: the folder of the data repository')
-    keys = c.js("""() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => res(q.result.filter(k => String(k).includes('/signalements/'))) } })""")
+    keys = c.js("""() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const t = r.result.transaction(['docs', 'pending']), a = t.objectStore('docs').getAllKeys(), q = t.objectStore('pending').getAllKeys(); q.onsuccess = () => res([...new Set([...a.result, ...q.result])].sort().filter(k => String(k).includes('/signalements/'))) } })""")
     c.eq(keys, [f'pilot/ABC/signalements/{sid}.json'], 'one document under the pilot folder (for the grouped send), not « non envoyé »', what='document')
     c.eq(c.js("document.querySelector('[data-mine] .f-sg-state').classList.contains('f-warn')"), False, 'the line of the report is not « not sent »', what='state')
     c.shot(f'A196_screen_{c.width}_{c.lang}_delivered.png')
@@ -9504,9 +9514,10 @@ _SI_BIG_JS = """async () => {
   const out = new Uint8Array(b.length + seg.length); out.set(b.subarray(0, 2), 0); out.set(seg, 2); out.set(b.subarray(2), 2 + seg.length);
   let s = ''; for (let i = 0; i < out.length; i += 32768) s += String.fromCharCode(...out.subarray(i, i + 32768)); return btoa(s) }"""
 
-_SI_DOCS_JS = """(sid) => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const s = r.result.transaction('docs').objectStore('docs'), q = s.getAllKeys(); q.onsuccess = async () => {
-  const keys = q.result.filter(k => String(k).includes('/signalements/')), out = { keys };
-  for (const k of keys) out[k] = await new Promise(rs => { const g = s.get(k); g.onsuccess = () => rs(g.result?.text || '') });
+_SI_DOCS_JS = """(sid) => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const t = r.result.transaction(['docs', 'pending']), s = t.objectStore('docs'), p = t.objectStore('pending'), a = s.getAllKeys(), q = p.getAllKeys(); q.onsuccess = async () => {
+  const keys = [...new Set([...a.result, ...q.result])].filter(k => String(k).includes('/signalements/')).sort(), out = { keys };
+  for (const k of keys) { const d = r.result.transaction(['docs', 'pending']), x = d.objectStore('docs').get(k), y = d.objectStore('pending').get(k);
+    out[k] = await new Promise(rs => { y.onsuccess = () => rs((y.result || x.result)?.text || '') }) }
   res(out) } } })"""
 
 
@@ -9514,11 +9525,12 @@ _SI_DOCS_JS = """(sid) => new Promise(res => { const r = indexedDB.open('sogFram
       designs=('standard',), screens=False, night=False, langs4=False,
       rule="SOG-0335 + Sécurisation (the conditions of the data-repository path): a photo of the phone's library (HEIC converted to JPEG by the system) is re-encoded by a canvas (the EXIF, so the GPS position, is not copied), 1 600 px at most on the long side, WebP or JPEG, 400 KB at most, three at most; it goes as pilot/<trigram>/signalements/<id>/<n>.json = { schema, id, n, b64 } (the report says « shots: n »); the adapter refuses at WRITE what is not a report (8 KB) or such an image document; the reader refuses at READ a type that is not png, jpeg or webp by its bytes (the announced type is never read), a base64 that is too long or not base64 (before decoding), dimensions beyond 1 600 (read from the header), a block of EXIF, an extra key, a wrong identifier; the page shows an accepted image by <img> on a blob; the workstation's « take over » sends the checked photos with the report and the verb checks them again")
 def a197(c):
+    repo = _sg_repo(c)
     import base64
     import struct
     import tempfile
     import zlib
-    c.open('fuel', docs=LEVEL3)
+    c.open('fuel', docs=LEVEL3 + repo)
     url = c.js(_SI_JS)
     # ---- the guards, one by one (the library the adapter and the reader share)
     r = c.js(_SI_GUARDS_JS, url)
@@ -9528,7 +9540,7 @@ def a197(c):
     # ---- the phone: a big photo carrying EXIF and a GPS position is reduced, written next to the report, and the position is gone
     raw = base64.b64decode(c.js(_SI_BIG_JS))
     c.ok(b'GPSMARK' in raw and len(raw) > 409600, len(raw), 'the photo of the test is large and carries a GPS marker in its EXIF')
-    c.open('fuel', docs=LEVEL3 + [['device/signaler.json', {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']])
+    c.open('fuel', docs=LEVEL3 + repo + [['device/signaler.json', {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']])
     c.tap('#fSignal')
     c.until("location.hash === '#signaler' && !!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the report screen')
     c.page.set_input_files('[data-shots]', {'name': 'IMG_0001.jpg', 'mimeType': 'image/jpeg', 'buffer': raw})
@@ -9573,7 +9585,7 @@ def a197(c):
         # the workstation's page KNOWS its launcher: `open` writes what the fake launcher of the case answers now (tests/v3/lib.py, `launcher=`), so the page draws with it at once, as it does
         # on a workstation after its first visit, and the detection (GET /__setup/status, held 1 500 ms above the boot in the old runs) does not decide how the screen starts: no other page is
         # opened, which would start the base update of the aeronautical data against this fake launcher
-        c.open('signaler', docs=docs)
+        c.open('signaler', docs=docs + [['device/usages.json', {}, 'cache'], ['device/keys.json', {'schema': 1}, 'cache']])  # the workstation: no repository set on the device (the phone's part had one)
         c.until("!!document.querySelector('[data-p=\"XYZ/SIG-0123456789\"] [data-pimgs]')", timeout=25000, what='the photo of the pilot report')
         r = c.js("""() => { const li = document.querySelector('[data-p="XYZ/SIG-0123456789"]'); return { imgs: [...li.querySelectorAll('[data-pimgs] img')].map(i => i.src.slice(0, 5)), refused: !!li.querySelector('[data-pimg-refused]'), pwn: window.__pwn === undefined,
           svgInDom: !!document.querySelector('[data-plist] svg, [data-plist] script') } }""")
@@ -9747,12 +9759,13 @@ _SHOT_PNG_JS = """async () => {
       designs=('standard',), screens=False, night=False, langs4=False,
       rule="SOG-0335 reopened (the user, on his iPhone: « screenshot refusé. trop lourd »; « Photo refusée : IMG_0511.png » for a 750 × 1334 PNG): the first version asked the canvas for WebP then JPEG and refused any JPEG with an EXIF block — on iOS the canvas JPEG carries one (dimensions, colour; never the photo's) so EVERY photo was refused; now JPEG only (accepted everywhere), the metadata the encoder wrote is removed (stripJpegMeta: EXIF, XMP, IPTC), quality then size go down by steps, and a refusal says which cause: unreadable (the browser's error) or too heavy (the weight reached at best); the guard (checkDoc) is unchanged: any EXIF block is refused at write and at read")
 def a200(c):
+    repo = _sg_repo(c)
     import base64
     c.page.add_init_script(_SAFARI_JS)
-    c.open('fuel', docs=LEVEL3)
+    c.open('fuel', docs=LEVEL3 + repo)
     shot = base64.b64decode(c.js(_SHOT_PNG_JS))
     c.ok(shot[:4] == b'\x89PNG', len(shot), 'the test builds a 750 × 1334 PNG screenshot')
-    c.open('fuel', docs=LEVEL3 + [['device/signaler.json', {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']])
+    c.open('fuel', docs=LEVEL3 + repo + [['device/signaler.json', {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']])
     c.ok(c.js("(() => new Promise(r => document.createElement('canvas').toBlob(b => r(b.type), 'image/webp')))()") == 'image/png', '', 'the test browser behaves like Safari: asked for WebP, the canvas gives a PNG')
     c.tap('#fSignal')
     c.until("location.hash === '#signaler' && !!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the report screen')
@@ -9863,8 +9876,9 @@ def a201(c):
       designs=('standard',), screens=False, night=False, langs4=False,
       rule="SOG-0335 (the ergonomist, 14 Nov: « trois signalements identiques sont arrivés pour un seul texte »): a report is a document under pilot/<trigram>/signalements/<id>.json with an identifier made at each send; a second tap, a retyped text or copies kept « non envoyé » each made a document of their own; now the button says « Envoi… » and is off while it leaves, the same kind + title + text within a minute is refused with a sentence, and identical unsent copies are collapsed before they leave")
 def a202(c):
-    docs_js = """() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => res(q.result.filter(k => /signalements\\/SIG-[0-9a-f]{10}\\.json$/.test(String(k)))) } })"""
-    c.open('signaler', docs=LEVEL3)
+    repo = _sg_repo(c)
+    docs_js = """() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const t = r.result.transaction(['docs', 'pending']), a = t.objectStore('docs').getAllKeys(), q = t.objectStore('pending').getAllKeys(); q.onsuccess = () => res([...new Set([...a.result, ...q.result])].sort().filter(k => /signalements\\/SIG-[0-9a-f]{10}\\.json$/.test(String(k)))) } })"""
+    c.open('signaler', docs=LEVEL3 + repo)
     c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the report screen')
     c.page.fill('[data-title]', 'Bouton cassé')
     c.page.fill('[data-text]', 'Un seul texte.')
@@ -9888,7 +9902,7 @@ def a202(c):
     cp = {'kind': 'bug', 'title': 'Copie', 'text': 'Attente.', 'screen': 'fuel', 'via': 'pilote'}
     un = [{**cp, 'id': f'SIG-{n:010x}', 'at': '2026-11-14T09:00:00Z'} for n in (1, 2, 3)]
     before = set(c.js(docs_js))
-    c.open('signaler', docs=LEVEL3 + [['device/signaler.json', {'poste': False, 'mine': [], 'unsent': un, 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']])
+    c.open('signaler', docs=LEVEL3 + repo + [['device/signaler.json', {'poste': False, 'mine': [], 'unsent': un, 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']])
     c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the report screen')
     c.wait(1500)
     c.eq(len(set(c.js(docs_js)) - before), 1, 'three identical copies kept « not sent » leave as ONE report', what='collapsed')
@@ -9987,7 +10001,8 @@ def a205(c):
       designs=('standard',), screens=True, night=False, langs4=False,
       rule="SOG-0346 (the user, on his phone: « Bugs : perte de la page d'origine — comme les autres boutons bugs devrait être un toggle »): the button is lit and a second press closes the screen, as « ? » and the gear do; the page one came from comes back where it was (the address, the scroll of the page) and the text begun in Signaler is still there when it is opened again")
 def a206(c):
-    c.open('fuel', docs=LEVEL3, wait=False)
+    repo = _sg_repo(c)
+    c.open('fuel', docs=LEVEL3 + repo, wait=False)
     c.until("!!document.querySelector('#fSignal svg') && !!document.querySelector('[data-module=\"fuel\"]')", timeout=20000, what='Fuel')
     c.wait(800)
     # a page one has scrolled down
@@ -10524,10 +10539,11 @@ def a242(c):
       designs=('standard',), screens=False, night=False, langs4=False, phone=True,
       rule="SOG-0366 (the user, on his phone, under a request limit): the identifier was made at each send (and again when the text was kept « not sent »), so a send that ran twice (a screen redrawn and mounted again, a retry) wrote two files for one text; now the draft carries its identifier from the first keystroke (device/signaler.json), the send uses it, a text kept « not sent » keeps it, a new draft starts after a success; « Envoyer » does nothing while a send runs, whatever the number of times the screen has been mounted (one lock for the page)")
 def a214(c):
+    repo = _sg_repo(c)
     sid_re = re.compile(r'^SIG-[0-9a-f]{10}$')
     store_js = """() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const g = r.result.transaction('docs').objectStore('docs').get('device/signaler.json'); g.onsuccess = () => res(g.result ? JSON.parse(g.result.text) : null) } })"""
-    keys_js = """() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => res(q.result.filter(k => /signalements\\/SIG-[0-9a-f]{10}\\.json$/.test(String(k)))) } })"""
-    c.open('signaler', docs=LEVEL3)
+    keys_js = """() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const t = r.result.transaction(['docs', 'pending']), a = t.objectStore('docs').getAllKeys(), q = t.objectStore('pending').getAllKeys(); q.onsuccess = () => res([...new Set([...a.result, ...q.result])].sort().filter(k => /signalements\\/SIG-[0-9a-f]{10}\\.json$/.test(String(k)))) } })"""
+    c.open('signaler', docs=LEVEL3 + repo)
     c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the report screen')
     c.page.fill('[data-title]', 'Le bouton reste gris')
     c.page.fill('[data-text]', 'Sous limite, en triple.')
@@ -14347,10 +14363,11 @@ def a419(c):
       tags=('signaler',), designs=('standard',), screens=False, night=False, langs4=True,
       rule="SOG-0693 (Security, 1 Dec: « au-delà de 1,5 Mio… une image qui annonce des dizaines de milliers de points peut geler l'onglet »; the wide bound for the pilots' photos asked for after the workstation's one): signal_image.reduce() reads the announced dimensions (sniff, dims: the first 512 KB) before createImageBitmap; over 30 000 points a side or 256 million points it answers « too-large » and the screen names the photo (photoTooLarge, four languages) with the bounds; a photo that announces less (a 48-megapixel phone photo is 8 160 × 6 144) goes on to the decoding as before; a header that is not png, jpeg or webp (a HEIC) goes on too: the browser decides")
 def a420(c):
+    repo = _sg_repo(c)
     from cases.base_sources import _png
     lang = c.lang
     frag = {'fr': 'trop grande', 'en': 'too large', 'de': 'zu groß', 'es': 'demasiado grande'}[lang]
-    c.open('signaler', docs=LEVEL3)
+    c.open('signaler', docs=LEVEL3 + repo)
     c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the form, the channel known (a pilot: no launcher)')
     c.eq(c.js("document.querySelector('[data-shotsbox]').hidden"), False, 'a pilot may pick a photo', what='box')
     c.js("(() => { const o = window.createImageBitmap.bind(window); window.__cib = 0; window.createImageBitmap = (...a) => { window.__cib++; return o(...a); }; })()")
@@ -15241,6 +15258,7 @@ _A435_EVERYTHING = """() => new Promise(res => { const r = indexedDB.open('sogFr
       tags=('website',), designs=('standard',), screens=False, night=False, langs4=True,
       rule='SOG-0828 (the ergonomist, 4 Dec 2026): a: a text without the columns of a flight log; b, c: any other failure of the log, of the fleet; d: the log or the fleet already saved is damaged (a file that any pilot writes: read bounded). The detail goes to « Failed reads » of the diagnostic: ten entries, 200 characters, in memory, painted by textContent; « Copy » takes them (so that the pilot can pass them on); never attached to a report by themselves, never in a file or in the data repository, never in ctx.diagnostic()')
 def a435(c):
+    repo = _sg_repo(c)
     lang = c.lang
     t = lambda k: norm(_A435[k][lang])
     c.context.add_init_script("""window.__copied = []; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async s => { window.__copied.push(String(s)) } } }) } catch (e) {}""")
@@ -15249,7 +15267,7 @@ def a435(c):
     c.context.on('request', lambda q: bodies.append((q.url, q.post_data or '')) if q.method != 'GET' else None)
     damaged_log = {'schema': 1, 'updated_at': '2026-12-01T10:00:00Z', 'by': 'website', 'entries': [None]}
     damaged_fleet = {'schema': 1, 'updated_at': '2026-12-01T10:00:00Z', 'by': 'ZZZ', 'aircraft': [{'registration': {'toString': 1}}]}
-    c.open('website', docs=LEVEL3 + [['pilot/ABC/site_log.json', damaged_log, 'document'], ['airline/fleet.json', damaged_fleet, 'document']])
+    c.open('website', docs=LEVEL3 + repo + [['pilot/ABC/site_log.json', damaged_log, 'document'], ['airline/fleet.json', damaged_fleet, 'document']])
     c.until("!!document.querySelector('[data-kind=\"log\"] textarea') && !!document.querySelector('[data-kind=\"fleet\"] textarea')", timeout=20000, what='the two cards, although the saved files are damaged')
 
     def read(kind, text):
@@ -15994,13 +16012,14 @@ _SG_TEXTS = {   # SOG-0856: the sentences of the block of the captures, in the f
       tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
       rule="SOG-0856 (the user, SIG-c7e4e1cbbd of 9 Dec 2026: « on ne peut plus « coller » un screenshot dans un rapport de bug ? on ne peut plus non plus choisir ? » then « si pas de lanceur, pas de screenshot »; the decisions of the ergonomist: the paste opened to the pilot, the list adds, a thumbnail and a « remove » each, the fourth said by a notification, the block off with its cause (not hidden), the sentence at a keyboard only): the paste had been reserved to the workstation (SOG-0693, the field of the launcher) and the block disappeared, without a word, when the launcher did not answer; red before: a pasted image was not taken over for a pilot, the chosen photos replaced the list, a fourth was not said, the block was hidden")
 def a453(c):
+    repo = _sg_repo(c)
     import tempfile
     from pathlib import Path
     from cases.base_sources import _png
     T = lambda k: norm(_SG_TEXTS[k][c.lang])
     names = "[...document.querySelectorAll('[data-shotslist] .f-sg-shot')].map(s => s.textContent.replace(/[×\\s]+$/, '').trim())"
     # ---- a device without launcher: a pilot
-    c.open('signaler', docs=LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache']])
+    c.open('signaler', docs=LEVEL3 + repo + [['device/identity.json', {'trigram': 'ABC'}, 'cache']])
     c.until("!!document.querySelector('[data-form]') && !document.querySelector('[data-shotspick]').disabled", timeout=20000, what='the form, the channel known (a pilot: no launcher)')
     coarse = bool(c.js("matchMedia('(pointer: coarse)').matches"))
     c.eq(c.shown('[data-shotspaste]'), not coarse, 'the sentence about pasting is shown at a keyboard and not on a finger (the density the frame knows: pointer coarse): « Choose » alone on a touch screen', what='sentence')
@@ -16027,7 +16046,7 @@ def a453(c):
     c.tap('[data-send]')
     c.until("document.querySelectorAll('[data-mine] li[data-id]').length === 1", timeout=20000, what='the report in « Mes signalements »')
     sid = c.js("document.querySelector('[data-mine] li').dataset.id")
-    keys = c.js("""() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => res(q.result.filter(k => String(k).includes('/signalements/')).sort()) } })""")
+    keys = c.js("""() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const t = r.result.transaction(['docs', 'pending']), a = t.objectStore('docs').getAllKeys(), q = t.objectStore('pending').getAllKeys(); q.onsuccess = () => res([...new Set([...a.result, ...q.result])].sort().filter(k => String(k).includes('/signalements/')).sort()) } })""")
     c.eq(keys, sorted([f'pilot/ABC/signalements/{sid}.json', f'pilot/ABC/signalements/{sid}/1.json', f'pilot/ABC/signalements/{sid}/2.json']), 'two photo documents next to the report, in the pilot\'s folder: what was shown, and no more', what='documents')
     # ---- the workstation whose launcher does not answer, then one that is too old: the block is there, off, with its cause
     for why, verb_status in (('off', 500), ('old', 400)):
@@ -16039,7 +16058,7 @@ def a453(c):
                 st['up'] = False
             else:
                 c.context.route(re.compile(r'/__setup/regen/job'), lambda route: route.fulfill(status=400, content_type='application/json', body=json.dumps({'ok': False, 'status': 400, 'message': 'unknown operation signalement/lire'})))
-            c.open('signaler', docs=LEVEL3 + [['device/signaler.json', {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']])
+            c.open('signaler', docs=LEVEL3 + [['device/usages.json', {}, 'cache'], ['device/keys.json', {'schema': 1}, 'cache'], ['device/signaler.json', {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']])
             c.until(f"!!document.querySelector('[data-form]') && document.querySelector('[data-shotscause]').textContent.trim() !== ''", timeout=25000, what=f'the block, off, with its cause ({why})')
             c.eq([c.shown('[data-shotsbox]'), c.js("document.querySelector('[data-shotspick]').disabled"), norm(c.text('[data-shotscause]'))], [True, True, T(why)], f'the block of the captures stays drawn, its button off, its cause said ({why})', what=why)
             c.eq([_paste(c, [(_png(300, 200), 'image/png', 'image.png')]), c.count('[data-shotslist] .f-sg-shot')], [False, 0], 'off: a pasted image is not taken over', what=f'{why} paste')
@@ -16396,7 +16415,8 @@ def a477(c):
       designs=('standard',), screens=True, phone=False, night=False,
       rule="SOG-0878 (the ergonomist: the fold of the warnings of Préparer, state 3 of SOG-0855 of the Carte): the pilot SEES the filled text in the field and can change it; nothing leaves without « Envoyer »; the origin screen and the airfield are filled in too. The text is passed by a call of the frame, kept in memory (bounded, taken once, one minute), shown as field values; the address only says « open the draft » (#signaler?draft=1): a text in the address lands in the history and a link can forge it")
 def a478(c):
-    c.open('fuel', flight=True, airfields=True, aero=True)
+    repo = _sg_repo(c)
+    c.open('fuel', flight=True, airfields=True, aero=True, docs=repo)
     c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=30000, what='Préparer shown')
     posts = []
     c.page.on('request', lambda r: posts.append(r.url) if r.method == 'POST' else None)
@@ -19806,4 +19826,83 @@ def k1737(c):
     for f in ('settings.js', 'launcher.js'):
         src = (ROOT / 'frame' / 'settings' / f).read_text(encoding='utf-8')
         c.eq([w for w in ('V2 : Paramètres › Maintenance', 'données d’exemple ou archive', 'example data or archive') if w in src], [], f'{f} keeps neither', what=f)
+    c.check_errors()
+
+
+@case('K1738', 'Report a problem on a tester’s workstation (the launcher serves, data/ is not a git repository): « Open a GitHub ticket » and « Copy the report » are there with or without a repository, « Send » only with one; the ticket holds a closed list and nothing of the pilot', 'K',
+      tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='14 Dec 2026 (the ergonomist, for the beta testers): the address is a constant of the code; the title is made of the module and the first line of the text (60 signs); the body is the text, module, screen, version, language, width, date — never the trigram, a name, a position, flight data, a token or a path; too long, the text goes to the clipboard')
+def k1738(c):
+    import tempfile
+    st = _sg_launcher(c, tempfile.mkdtemp(prefix='sog-k1738-'), data=False)
+
+    def only_reports(route):  # an empty data/ makes the page ask for other jobs (the state of the bases): the fake launcher plays the reports only
+        r = route.request
+        if r.method == 'POST' and json.loads(r.post_data or '{}').get('set') != 'signalement':
+            return route.fulfill(status=400, content_type='application/json', body=json.dumps({'ok': False, 'status': 400, 'message': 'unknown operation'}))
+        route.fallback()
+    c.context.route(re.compile(r'/__setup/regen/job'), only_reports)
+    c.open('fuel', docs=LEVEL3, trigram='ZQX')
+    c.js("location.hash = '#signaler'")
+    c.until("!!document.querySelector('.f-sg-kinds') && document.querySelector('.f-sg-kinds').hidden", timeout=20000, what='no repository: the GitHub way alone')
+    c.eq([c.shown(s) for s in ('[data-send]', '.f-sg-kinds', '[data-title]', '[data-shotspick]', '[data-gh-open]', '[data-gh-copy]')],
+         [False, False, False, False, True, True], 'neither Send, kind, title nor screenshot: the ticket and the copy', what='shown')
+    c.js("""window.__opened = []; window.__copied = []; window.open = (u, n, f) => { __opened.push([u, n, f]); return null };
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { __copied.push(t) } } })""")
+    off = "[document.querySelector('[data-gh-open]').disabled, document.querySelector('[data-gh-copy]').disabled]"
+    c.eq(c.js(off), [True, True], 'nothing to report yet', what='empty')
+    first = 'Le devis ne vient pas & rien #2 ? ' + 'x' * 60
+    c.page.fill('[data-text]', first + '\nDeuxième ligne')
+    c.until("!document.querySelector('[data-gh-open]').disabled", timeout=8000, what='the text opens the buttons')
+    if c.lang == 'fr':
+        c.js("document.querySelector('[data-gh]').scrollIntoView({block: 'center'})")
+        c.wait(200)
+        c.shot(f'K1738_{c.width}_{c.lang}_ticket_github.png')
+    c.tap('[data-gh-open]')
+    url, target, features = c.js('__opened[0]')
+    u = urllib.parse.urlparse(url)
+    q = dict(urllib.parse.parse_qsl(u.query))
+    c.eq((u.scheme, u.netloc, u.path, sorted(q), target, features), ('https', 'github.com', '/woyczek/flight_planner/issues/new', ['body', 'title'], '_blank', 'noopener,noreferrer'),
+         'the constant address, a title and a body, a new tab that knows nothing of this one', what='address')
+    module = {'fr': 'Carburant', 'en': 'Fuel'}.get(c.lang)
+    c.ok(q['title'].startswith('[BUG][SOG-VIRTUAL] ') and q['title'].endswith(' — ' + first[:60]) and (not module or f' {module} — ' in q['title']),
+         q['title'], 'the title: the module and the first line, 60 signs', what='title')
+    text, _, noted = q['body'].partition('\n\n---\n')
+    lines = noted.split('\n')
+    c.eq(text, first + '\nDeuxième ligne', 'the text whole', what='text')
+    c.ok(len(lines) == 6 and 'pilot#fuel' in lines[1] and 'g1a2b3c4' in lines[2] and lines[3].endswith(c.lang) and str(c.width) in lines[4] and re.search(r'\d{4}-\d{2}-\d{2} UTC$', lines[5]),
+         lines, 'six lines: module, screen, version and commit, language, width, date', what='closed list')
+    c.ok('ZQX' not in q['title'] + q['body'], '', 'the trigram never leaves', what='no trigram')
+    c.tap('[data-gh-copy]')
+    c.until('__copied.length === 1', what='copied')
+    c.eq(c.js('__copied[0]'), q['title'] + '\n\n' + q['body'], 'the copy is the ticket, its title first', what='copy')
+    c.tap('[data-wc]')
+    c.js('__opened.length = 0')
+    c.tap('[data-gh-open]')
+    body = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(c.js('__opened[0][0]')).query))['body']
+    c.eq(body, first + '\nDeuxième ligne', 'the box unticked: the text alone', what='nothing noted')
+    c.page.fill('[data-text]', 'é' * 3900)
+    c.js('__opened.length = 0; __copied.length = 0')
+    c.tap('[data-gh-open]')
+    paste = ('Texte copié', 'Text copied', 'Text kopiert', 'Texto copiado')[('fr', 'en', 'de', 'es').index(c.lang)]
+    url = c.js('__opened[0][0]')
+    body = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(url).query))['body']
+    c.ok(body.startswith(paste) and len(url) < 7000, body, 'too long for an address: the body says to paste', what='long body')
+    c.until('__copied.length === 1', what='the long text copied')
+    c.ok('é' * 3900 in c.js('__copied[0]'), '', 'the whole text is on the clipboard', what='long copy')
+    c.eq([p['verb'] for p in st['posts'] if p['verb'] == 'ajouter'], [], 'nothing is written on the workstation', what='no write')
+    # no launcher (the phone, the published site): with a repository « Send » is there AND the two GitHub gestures; without one the two gestures alone
+    st['detect'] = False
+    both = "!!document.querySelector('[data-send]') && !document.querySelector('[data-sendrow]').hidden"
+    for docs, send in ((LEVEL3 + _sg_repo(c), True), (LEVEL3 + [['device/usages.json', {}, 'cache'], ['device/keys.json', {'schema': 1}, 'cache']], False)):
+        c.open('signaler', docs=docs, trigram='ZQX')
+        c.until(both if send else "!!document.querySelector('.f-sg-kinds') && document.querySelector('.f-sg-kinds').hidden", timeout=30000, what='the screen knows the repository')
+        c.eq([c.shown(s) for s in ('[data-send]', '.f-sg-kinds', '[data-title]', '[data-gh-open]', '[data-gh-copy]')], [send, send, send, True, True],
+             'a repository' if send else 'no repository', what='shown')
+        if send and c.lang == 'fr':
+            c.page.fill('[data-title]', 'Le devis ne vient pas')
+            c.page.fill('[data-text]', 'Le devis ne vient pas après la route.')
+            c.js("document.querySelector('[data-gh]').scrollIntoView({block: 'center'})")
+            c.wait(300)
+            c.shot(f'K1738_{c.width}_{c.lang}_avec_depot.png')
     c.check_errors()

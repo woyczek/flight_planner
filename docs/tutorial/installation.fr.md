@@ -79,11 +79,15 @@ de côté, sans être effacée.
 
 ## Signaler un défaut
 
-Ouvrez [la page des signalements sur GitHub](https://github.com/woyczek/flight_planner/issues/new) (compte GitHub
-gratuit). Commencez le titre par `[BUG][SOG-VIRTUAL]`, puis dites l'écran, ce que vous avez fait, ce que vous avez vu,
-ce que vous attendiez, et la version : 6.0.0-alpha.6. **Le ticket est public** : n'y mettez ni mot de passe, ni jeton, ni
-donnée personnelle. N'utilisez pas le bouton « Envoyer » de l'écran « Signaler un problème » : sans dépôt de compagnie,
-votre signalement reste sur votre poste.
+Touchez le bouton en forme d'insecte, en haut de l'écran. Dites ce que vous avez fait, ce que vous avez vu et ce que vous
+attendiez : la première ligne sert de résumé. Puis :
+
+- « Ouvrir un ticket GitHub » : la page des tickets du projet (compte GitHub gratuit) s'ouvre, déjà remplie ; relisez et
+  validez. Un texte trop long est copié : collez-le dans la page.
+- « Copier le signalement » : le même texte, pour l'envoyer autrement.
+
+Le titre commence par `[BUG][SOG-VIRTUAL]`. **Le ticket est public** : n'y mettez ni mot de passe, ni jeton, ni donnée
+personnelle. Les captures d'écran se glissent dans la page GitHub.
 
 ## Les sites contactés
 

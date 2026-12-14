@@ -2593,6 +2593,17 @@ button.f-sg-big {
   white-space: pre-wrap;
   color: var(--sog-muted)
 }
+/* « Signaler » sans dépôt de compagnie : ni « Envoyer », ni sorte, ni titre (ces boîtes sont des flex ou des grilles : hidden seul ne suffit pas) */
+.f-sg .f-row[hidden],
+.f-sg .f-sg-kinds[hidden],
+.f-sg .f-field[hidden] {
+  display: none
+}
+
+.f-sg [data-sendrow]:not([hidden])+[data-gh] {
+  margin-top: var(--sog-gap)
+}
+
 .f-sg input[type="text"],
 .f-sg textarea {
   width: 100%;

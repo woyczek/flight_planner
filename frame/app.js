@@ -5405,6 +5405,7 @@
     unsentRow: r => void(unsentRow = r) || paintStatus(), // SOG-0717 : Signaler dit ce qui attend, le bloc d'état le montre
     // le lanceur du poste pour la feuille de route (roadmap/priorities, regen/job) ; null sans lanceur ou sur un appareil appairé
     launcher: launcherJobs,
+    launcherInfo: () => launcherHere, // Signaler : data/ sous git ? (lu aussi sur un téléphone appairé, sans lanceur à lui)
     // Signaler (SOG-0316) : de quoi noter d'où l'on vient et laisser un signalement de pilote dans le dépôt de données
     from: () => current?.id || '',
     fromLabel: id => t((APP.modules || []).find(x => x.id === (id || current?.id))?.label ||

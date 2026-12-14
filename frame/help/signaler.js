@@ -53,6 +53,9 @@
     COM_ID = /^COM-[0-9a-f]{10}$/;
   let LAST_SIG = '', // la fiche ouverte en dernier : la liste y revient (focus sur sa ligne) au retour
     FROM_LIST = false; // la fiche a été ouverte depuis la liste : « ← Mes signalements » revient en arrière dans l'historique
+  const GH_NEW =
+    'https://github.com/woyczek/flight_planner/issues/new', // la page des signalements du projet (aucune adresse de courriel dans l’archive)
+    GH_MAX = 7000; // au-delà, GitHub refuse l’adresse : le texte est copié et la page dit de le coller
   const T = {
     title: FramePageWait.TITLES.signaler, // la table du cadre (SOG-0893)
     leadPost: [
@@ -67,6 +70,32 @@
       'Ihre Meldung geht mit dem nächsten gebündelten Versand an das Repository der Gesellschaft; die Administration sieht sie unter Hilfe › Melden. Es wird keine E-Mail gesendet.',
       'Su informe sale con el próximo envío agrupado al repositorio de la compañía; el administrador lo ve en Ayuda › Informar. No se envía ningún correo.'
     ],
+    // sans dépôt de compagnie (les bêta-testeurs, 14 déc. 2026) : la page des signalements du projet, préremplie, ou la copie
+    leadGithub: [
+      'Aucun dépôt de compagnie sur cet appareil : le signalement se dépose sur GitHub (compte gratuit). Rien ne part sans votre geste ; n’y mettez ni mot de passe ni donnée personnelle.',
+      'No company repository on this device: the report is filed on GitHub (free account). Nothing leaves without your action; put no password or personal data in it.',
+      'Kein Repository einer Gesellschaft auf diesem Gerät: Die Meldung wird auf GitHub erfasst (kostenloses Konto). Ohne Ihr Zutun geht nichts raus; keine Passwörter oder persönlichen Daten hineinschreiben.',
+      'No hay repositorio de compañía en este dispositivo: el informe se presenta en GitHub (cuenta gratuita). Nada sale sin que usted lo pida; no escriba contraseñas ni datos personales.'
+    ],
+    ghOpen: ['Ouvrir un ticket GitHub', 'Open a GitHub ticket', 'GitHub-Ticket eröffnen', 'Abrir una incidencia en GitHub'],
+    ghPublic: ['Le ticket est public : relisez-le avant de valider.', 'The ticket is public: read it again before you submit it.',
+      'Das Ticket ist öffentlich: Lesen Sie es vor dem Absenden noch einmal.', 'La incidencia es pública: reléala antes de enviarla.'
+    ],
+    ghCopy: ['Copier le signalement', 'Copy the report', 'Meldung kopieren', 'Copiar el informe'],
+    ghCopied: ['Signalement copié.', 'Report copied.', 'Meldung kopiert.', 'Informe copiado.'],
+    ghNoCopy: ['Copie impossible : sélectionnez le texte et copiez-le.', 'Could not copy: select the text and copy it.',
+      'Kopieren nicht möglich: Text markieren und kopieren.', 'No se pudo copiar: seleccione el texto y cópielo.'
+    ],
+    ghPaste: ['Texte copié : collez-le ici.', 'Text copied: paste it here.', 'Text kopiert: hier einfügen.',
+      'Texto copiado: péguelo aquí.'
+    ],
+    // les lignes jointes au texte : une liste FERMÉE (rien de l'identité, d'un vol, d'une position ni de data/)
+    ghModule: ['Module : {v}', 'Module: {v}', 'Modul: {v}', 'Módulo: {v}'],
+    ghScreen: ['Écran : {v}', 'Screen: {v}', 'Ansicht: {v}', 'Pantalla: {v}'],
+    ghVersion: ['Version : {v}', 'Version: {v}', 'Version: {v}', 'Versión: {v}'],
+    ghLang: ['Langue : {v}', 'Language: {v}', 'Sprache: {v}', 'Idioma: {v}'],
+    ghWidth: ['Largeur d’écran : {v} px', 'Screen width: {v} px', 'Bildschirmbreite: {v} px', 'Ancho de pantalla: {v} px'],
+    ghDate: ['Date : {v}', 'Date: {v}', 'Datum: {v}', 'Fecha: {v}'],
     kinds: ['De quoi s’agit-il ?', 'What is it about?', 'Worum geht es?', '¿De qué se trata?'],
     kind: {
       bug: ['Bug', 'Bug', 'Fehler', 'Error'],
@@ -1128,13 +1157,15 @@ ${full}`, MAX_TEXT) : full
     view.innerHTML = `<h1>${esc(t(T.title))}</h1><p class="f-muted" data-lead></p>
       <form class="f-card f-sg" data-form autocomplete="off">
         <fieldset class="f-sg-kinds"><legend>${esc(t(T.kinds))}</legend>${KINDS.map(k => `<label><input type="radio" name="sg-kind" value="${k}"${st.draft.kind === k ? ' checked' : ''}> ${esc(kindLabel(k))}</label>`).join('')}</fieldset>
-        <label class="f-field">${esc(t(T.fTitle))}<input type="text" data-title maxlength="${MAX_TITLE}" placeholder="${esc(t(T.fTitleHint))}" value="${esc(st.draft.title)}"><small class="f-muted f-rc-count" data-tcount></small></label>
+        <label class="f-field" data-titlebox>${esc(t(T.fTitle))}<input type="text" data-title maxlength="${MAX_TITLE}" placeholder="${esc(t(T.fTitleHint))}" value="${esc(st.draft.title)}"><small class="f-muted f-rc-count" data-tcount></small></label>
         <label class="f-field">${esc(t(T.fText))}<textarea data-text rows="${ROWS_MIN}" maxlength="${MAX_TEXT}" placeholder="${esc(t(T.fTextHint))}">${esc(st.draft.text)}</textarea><small class="f-muted f-rc-count" data-xcount hidden></small></label>
         <div class="f-sg-where" data-where><b class="f-sg-wt">${esc(t(T.noted))}</b><span data-wtext></span>
           <label class="f-check"><input type="checkbox" data-wc checked> ${esc(t(T.notedJoin))}</label></div>
         <div class="f-sg-shots" data-shotsbox><div class="f-field"><span data-shotslabel>${esc(t(T.shots))}</span><div class="f-row"><button type="button" data-shotspick disabled>${esc(t(T.shotPick))}</button><input type="file" data-shots hidden accept="image/png,image/jpeg,image/webp" multiple></div></div><p class="f-muted" data-shotscause hidden></p><p class="f-muted" data-shotspaste hidden>${esc(t(T.shotsPaste))}</p><p class="f-muted f-sg-shotlist" data-shotslist></p><p class="f-muted" data-shotsnote>${esc(t(T.shotsNote))}</p></div>
         <p class="f-muted" data-shotsinfo hidden></p>
-        <div class="f-row"><button type="submit" class="primary" data-send disabled>${esc(t(T.send))}</button> <span class="f-muted" data-why></span></div>
+        <div class="f-row" data-sendrow hidden><button type="submit" class="primary" data-send disabled>${esc(t(T.send))}</button> <span class="f-muted" data-why></span></div>
+        <div data-gh><div class="f-row"><button type="button" data-gh-open disabled>${esc(t(T.ghOpen))}</button></div>
+          <p class="f-muted">${esc(t(T.ghPublic))}</p><div class="f-row"><button type="button" data-gh-copy disabled>${esc(t(T.ghCopy))}</button></div><p class="f-muted" data-ghlist hidden></p></div>
       </form>
       <div data-note role="status"></div>
       <h2>${esc(t(T.mine))}</h2>${SW.searchField({ attr: 'data-q', label: t(T.searchMine) })}<div data-mine></div>
@@ -1234,16 +1265,35 @@ ${full}`, MAX_TEXT) : full
         });
       if (xc.hidden !== d.text.length < COUNT_FROM) xc.hidden = d.text.length < COUNT_FROM;
       if (xc.textContent !== xt) xc.textContent = xt;
-      const can = !chk && ui.ch !== 'old' && !ui.sending && !ui.reducing && d.title.trim() && d.text.trim();
+      const can = !chk && ui.repo && ui.ch !== 'old' && !ui.sending && !ui.reducing && d.title.trim() && d.text.trim();
       if ($('[data-send]').disabled !== !can) $('[data-send]').disabled = !can;
+      const full = !!d.text.trim(); // le titre du ticket se fait tout seul, de la première ligne du texte
+      for (const b of view.querySelectorAll('[data-gh] button'))
+        if (b.disabled === full) b.disabled = !full;
     };
     const paint = () => {
       if (mount.signal.aborted) return; // un montage plus récent a pris la place : celui-ci n'écrit plus rien
-      const chk = ui.ch === null;
-      $('[data-lead]').textContent = chk ? t(T.checking) : ui.ch === 'pilote' ? t(T.leadPilot) : t(T.leadPost);
+      const chk = ui.ch === null,
+        solo = ui.repo === false; // aucun dépôt : la page GitHub et la copie sont les seuls gestes
+      $('[data-lead]').textContent = chk ? t(T.checking) : solo ? t(T.leadGithub) : ui.ch === 'pilote' ? t(T.leadPilot) : t(T
+        .leadPost);
+      // sans dépôt, ni « Envoyer », ni sorte, titre et captures (une adresse n'en porte pas)
+      for (const [sel, hide] of [
+          ['[data-sendrow]', !ui.repo],
+          ['.f-sg-kinds', solo],
+          ['[data-titlebox]', solo],
+          ['[data-shotsbox]', solo],
+          ['[data-ghlist]', !ui.repo]
+        ])
+        if ($(sel).hidden !== hide) $(sel).hidden = hide;
+      // le geste principal : « Envoyer » quand il est là, sinon la page GitHub
+      $('[data-gh-open]').classList.toggle('primary', solo);
+      // avec un dépôt, la liste de ce que le ticket public emporte est dite sous ses boutons ; sans dépôt, elle est dans « Noté avec »
+      const gl = ui.repo ? ghNoted().join(' · ') : '';
+      if ($('[data-ghlist]').textContent !== gl) $('[data-ghlist]').textContent = gl;
       const k = ctxNow(),
         scr = screenNow();
-      $('[data-wtext]').textContent = t(T.notedLine, {
+      $('[data-wtext]').textContent = solo ? ghNoted().join(' · ') : t(T.notedLine, {
         screen: c.fromLabel?.(seedScreen || undefined) || (scr === 'other' ? t(T.screenOther) : scr),
         size: t(T.size[k.size]),
         design: k.design,
@@ -1266,7 +1316,7 @@ ${full}`, MAX_TEXT) : full
         sbText = t(ui.ch === 'pilote' ? T.photoLabel : T.shots);
       if (sb.textContent !== sbText) sb.textContent = sbText;
       const ns = $('[data-shotsinfo]'),
-        nsText = ui.ch === 'pilote' ? t(ui.reducing ? T.photoReducing : T.photoInfo) : '';
+        nsText = ui.ch === 'pilote' && !solo ? t(ui.reducing ? T.photoReducing : T.photoInfo) : '';
       if (ns.hidden !== !nsText) ns.hidden = !nsText;
       if (ns.textContent !== nsText) ns.textContent = nsText;
       // le collage : le poste ET le pilote (SOG-0856) ; la phrase qui le dit n'est montrée qu'au clavier (frame.css : pas au tactile, où « Choisir » suffit)
@@ -1597,6 +1647,13 @@ ${full}`, MAX_TEXT) : full
         /* sans état : « envoyé » */
       }
     };
+    // le data/ du lanceur qui sert la page (ou que le téléphone appairé joint) sous git ; sinon le dépôt réglé sur l'appareil, s'il sert
+    const hasRepo = async () => {
+      const L = c.launcherInfo?.();
+      if (L?.data) return !!L.dataGit;
+      const s = await c.data?.status?.()?.catch?.(() => null);
+      return /^git(hub|lab)$/.test(s?.transport || '');
+    };
     const check = async () => {
       // SOG-0335 : un appareil SANS lanceur (le téléphone, le site publié, un appareil appairé) ne peut pas être le poste de l'ergonome : le
       // signalement du développeur y prend le chemin d'un pilote, il ne reste pas « non envoyé » en attendant un lanceur qui ne viendra pas
@@ -1623,6 +1680,9 @@ ${full}`, MAX_TEXT) : full
         kind: 'warn',
         text: t(T.offPost)
       };
+      // « Envoyer » n'est dessiné que si un dépôt de données peut recevoir : le poste du développeur (son lanceur répond), ou celui d'un pilote avec un dépôt.
+      // « Ouvrir un ticket GitHub » et « Copier le signalement » sont là partout, avec ou sans dépôt
+      ui.repo = ui.ch !== 'pilote' || await hasRepo();
       ui.ready = ui.ch !== 'poste'; // la liste est celle de l'appareil : prête ; le poste attend la sienne
       paint();
       if (ui.ch === 'poste') {
@@ -1748,7 +1808,7 @@ ${full}`, MAX_TEXT) : full
       return id;
     };
     const submit = async () => {
-      if (ui.sending || SENDING || mount.signal.aborted) return;
+      if (!ui.repo || ui.sending || SENDING || mount.signal.aborted) return;
       clearTimeout(saveTimer); // le brouillon en attente ne se réécrit pas après l'envoi (il serait celui qui vient de partir)
       saveTimer = 0;
       dirty = false;
@@ -1974,7 +2034,7 @@ ${full}`, MAX_TEXT) : full
     };
     /** Un collage dans la fenêtre : seule une IMAGE SEULE au presse-papiers compte (un collage qui porte aussi du texte est un collage de texte, laissé au champ) ; au poste (la liste des captures du lanceur) ET chez le pilote (SOG-0856 : la photo réduite sur l'appareil, comme un fichier choisi) ; rien tant que le lanceur n'a pas répondu ou qu'il est muet. */
     const onPaste = e => {
-      if (ui.ch !== 'poste' && ui.ch !== 'pilote') return;
+      if (ui.repo === false || (ui.ch !== 'poste' && ui.ch !== 'pilote')) return;
       const items = [...(e.clipboardData?.items || [])];
       if (!items.length || items.some(i => i.kind === 'string')) return;
       const imgs = items.filter(i => i.kind === 'file' && /^image\//.test(i.type)).map(i => i.getAsFile()).filter(Boolean);
@@ -2110,6 +2170,62 @@ ${full}`, MAX_TEXT) : full
           paint();
         }).catch(() => {});
       } else if (e.target.matches('[data-wc]')) $('[data-wtext]').style.opacity = e.target.checked ? '' : '.4';
+    });
+    // les lignes notées toutes seules d'un ticket GitHub : module, écran, version (avec le commit), langue, largeur, date — rien d'autre
+    const ghModule = () => {
+      const scr = screenNow();
+      return c.fromLabel?.(seedScreen || undefined) || (scr === 'other' ? t(T.screenOther) : scr);
+    };
+    const ghNoted = () => {
+      const scr = screenNow(),
+        k = ctxNow(),
+        line = (key, v) => t(key, {
+          v
+        });
+      return [line(T.ghModule, ghModule()), line(T.ghScreen, scr === 'other' ? t(T.screenOther) : `${c.app}#${scr}`),
+        ...(k.version ? [line(T.ghVersion, k.version)] : []), line(T.ghLang, k.lang), line(T.ghWidth, innerWidth), line(T.ghDate,
+          `${now().slice(0, 10)} UTC`)
+      ];
+    };
+    // le ticket en clair : le titre fait de la première ligne du texte (60 signes au plus), le texte, puis les lignes notées si la case les joint
+    const ghText = () => {
+      const body = draft().text.trim(),
+        first = [...body.split('\n')[0].trim()].slice(0, 60).join('');
+      return {
+        title: `[BUG][SOG-VIRTUAL] ${ghModule()} — ${first}`,
+        body: $('[data-wc]').checked ? `${body}\n\n---\n${ghNoted().join('\n')}` : body
+      };
+    };
+    const ghCopy = async text => {
+      try {
+        await navigator.clipboard.writeText(text);
+        c.notify?.(t(T.ghCopied), 'ok');
+      } catch {
+        c.notify?.(t(T.ghNoCopy), 'warn');
+      }
+    };
+    // l’adresse est une constante : seuls le titre et le texte du pilote y entrent, encodés ; trop longue, le texte passe par le presse-papiers
+    const ghOpen = () => {
+      const {
+        title,
+        body
+      } = ghText(), url = b => `${GH_NEW}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(b)}`;
+      let to = url(body);
+      if (to.length > GH_MAX) {
+        ghCopy(`${title}\n\n${body}`);
+        to = url(t(T.ghPaste));
+      }
+      window.open(to, '_blank', 'noopener,noreferrer');
+    };
+    on('click', e => {
+      if (e.target.closest('[data-gh-open]')) ghOpen();
+      else if (e.target.closest('[data-gh-copy]')) {
+        const {
+          title,
+          body
+        } = ghText();
+        ghCopy(`${title}\n\n${body}`);
+      }
     });
     on('submit', e => {
       e.preventDefault();
