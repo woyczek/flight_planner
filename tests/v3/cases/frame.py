@@ -19020,7 +19020,6 @@ def a597(c):
 _ESC_PENDING = {
     'modules/fuel/': "Features y écrit le tableau de SOG-0928 : passe à frame/lib/esc.js dans son lot",
     'modules/maps/': "Features y écrit le tableau de SOG-0928 : passe à frame/lib/esc.js dans son lot",
-    'modules/data/': "BUGS y fait les dates, avec son esc : passe à frame/lib/esc.js dans son lot",
 }
 
 

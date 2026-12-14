@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- **« Données » escapes its HTML with the frame's `esc`** (SOG-0927, n° 7; case A598, red before — `modules/data/state.js` named — / green after): the only definition of `esc` of `modules/data` (`state.js`, imported by every screen file) becomes `globalThis.FrameEsc` (`frame/lib/esc.js`, imported for its effect); same five entities, same empty text for an absent value, so no screen changes. `modules/data/` leaves the pending list of A598.
 
 - **The bench pages that load `aerodb.js` load `frame/lib/esc.js`** (SOG-0927, K218; case I105 new, red before / green after) — `lnmperf.js`, which `aerodb.js` loads on demand, reads `window.FrameEsc` at the call: nine pages (`frame/aerodb/bench.html`, `offline_bench.html`, `test/{catalogue,lnmperf,perf_procedures,procedures,registry,vfr}.html`, `modules/maps/test/index.html`) did not load it and failed at the first call. The new static case follows the scripts a page loads, on-demand loads included.
 - **The pile of floating notes does not cover the number tiles** (SOG-0886, the ergonomist's rule; case A600 new, red before / green after): on « Mes vols » at 1280 the pile no longer covers a tile of figures; the free place is searched along the whole right edge.

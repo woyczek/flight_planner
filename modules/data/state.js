@@ -1,5 +1,6 @@
 // V3 data — l'état de l'écran monté et la petite trousse que tous les fichiers du module utilisent (SPEC § 11) : `S` (un seul écrivain, setState, appelé au montage et au démontage), les
 // constantes (documents gardés, routes du lanceur) et esc / tt / lang / li / count / kind / ask / catSource / busyNow / frozen. Ne dessine rien, ne lance rien.
+import '../../frame/lib/esc.js'; // SOG-0927 n° 7 : l'échappement HTML du cadre (FrameEsc), une seule définition
 import {
   agree,
   plural
@@ -41,8 +42,8 @@ export let S = null;
 /** La source est-elle couverte par la certification d'usage personnel (SOG-0883) ? Une source que la page ne tient pas dans sa liste (l'EAD) suit la certification. */
 export const certifiedFor = id => S?.certified === true && covers(S.certSources, id);
 setTickProbe(() => S?.certified === true); // la coche d'usage personnel, lue par les bilans (SOG-0772 : la coche avant l'EAD)
-/** Échappe un texte pour le HTML. */
-export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+/** Échappe un texte pour le HTML : l'échappement du cadre, une seule définition (SOG-0927 n° 7) ; les écrans de Données le prennent ici. */
+export const esc = globalThis.FrameEsc;
 /** Texte d'une ligne [fr, en, de, es] dans la langue de l'appli. */
 export const tt = (row, v) => v && typeof v === 'object' ? S.ctx.t([agree(S.ctx.t(row), v, lang())], v) : S.ctx.t(row,
   v); // les marques « (s) » des textes sont résolues par le nombre qui les précède (frame/lib/plural.js)
