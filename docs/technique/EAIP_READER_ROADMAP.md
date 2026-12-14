@@ -1,5 +1,70 @@
 # eAIP reader roadmap and session handoff
 
+## 14 December source-panel lot: runway associations without geographic calage
+
+Latest measured source reader: epoch 23. The new generic pure vac_source_frames
+family separates a source diagram's printed panel scope from geographic
+calibration. Four native borders plus two distinct opposed graduations on EVERY
+side supply evidence, not a geographic transform. Multiple panels remain
+ambiguous; a parent containing an independently graduated inset is rejected.
+No page-wide fallback, guessed north, base threshold or differently scaled ground
+inset is borrowed to assign a runway. The actual source edges/ticks are retained.
+
+Real source gains: LFTW 36 MG, and LFLC 26 MD. The latter uses ONLY the upper
+landing-map panel; its separately scaled ground inset is not merged into it.
+Existing geographic calibration/features and all 36 earlier untyped hand
+attributes remain unchanged. The new total is 38 untyped positive indications,
+not 38 complete operational circuits. LFRN 14 is specifically understood but
+still unread: native C2089 is a shallow final turn outside the currently proven
+55-125-degree family, although its arrow/source-axis association resolves 14.
+Do not silently relax the threshold to close that cell. A separate generic
+source family with a positive/negative proof is needed for that shape.
+
+The 15 original PDF replays/123 physical pages remain under
+data/local/reader-session/vac-associations-2026-12-14/; all original byte hashes,
+full reader facts, before/after preservation checks and source-frame diagnostics
+are retained there. Twelve requested references account for 95 source pages.
+
+| Reference | Source replay | Indications now retained | Remaining requirement |
+| --- | --- | --- | --- |
+| LFRN | OK, 7 pages | 10 MD; 28 MD; 32 MG, typed 10 preserved | Shallow 14 final-turn family; other conditions/associations |
+| LFRS | OK, 8 pages | 03 fixed-wing MG; 03 rotorcraft MD | Other associations, complete geometry/conditions; kinds separate |
+| LFST | OK, 7 pages | 05 MG+MD; 23 MG+MD | Geography and complete operational interpretation |
+| LFTW | OK, 8 pages | 18 MG+MD; NEW 36 MG | Other published hands/conditions not assumed |
+| LFPN | OK, 12 pages | 07L/07R MD; 25L/25R MG | Full geometry/conditions; marker role/geography unqualified |
+| LFBD | OK, 8 pages | 05/11/23/29 MG | Complete hand/condition coverage unqualified |
+| LFLJ | OK, 6 pages | 22 MD, two source paths retained | Complete runway connection and conditions unqualified |
+| LFLC | OK, 10 pages | 01 MD; 08 MG; 19 MG; NEW 26 MD | Complete geometry/conditions; ground inset stays separate |
+| LFMI | OK, 8 pages | 15 MG+MD; 33 MG+MD | Complete geometry/conditions and preference |
+| LFMD | OK, 14 pages | 04 MD; 17 MG; 22 MG; 35 MD | Complete geometry/conditions unqualified |
+| LFLE | OK, 3 pages | 14 MG+MD; 32 MG+MD, both source styles | Preferred-hand meaning remains unread |
+| LFMX | OK, 4 pages | Open return 021-degree MD / 201-degree MG | NO invented named strip; unique source ownership unresolved |
+
+Additional references remain LFSB 25 MD (main strip open), LFPB human absence only
+(no automatic certificate), and LFMN 22L/22R MG (helicopter/FATO open). Measured
+families remain stage 2, refinement; no national completion score changes. Positive
+indicated hands do not certify all routes, conditions, permissions or absence.
+
+Next VAC targets: the proven shallow-turn shape on LFRN 14; main-strip source
+associations on LFSB; LFMX named-strip ownership; published LFLE preference
+meaning; source marker roles/coordinate evidence. Keep the two aircraft families
+on LFRS separate and keep all source gaps. The existing shared-reader reuse
+inventory remains current: EETN's rowspanned HTML coding/waypoint lists require a
+new generic physical grammar, not a declaration pretending to be the serial PDF
+grid. No country registration, profile, acquisition path or AeroDB wiring is
+changed by this VAC lot, and no new country coverage is claimed.
+
+Owner handoff: epoch 23, vac_source_frames and sourceFrameCandidates need explicit
+caller review/fingerprints. The standalone circuit_rows child path does not
+inherit this supplementary source scope by accepting an epoch. Existing source
+hash/version/parameter cache identities and source-read/unknown cycles remain
+mandatory. 266 fabricated VAC unit cases pass, including the eleven new frame
+cases and the whole-PDF refusal/entry-point proofs. No noreg or Chromium. Re-read
+origin/v3 SPEC and fixture rules before new writing; rebase before delivery;
+commit only at the end; one defect per fix; originals under data/local and
+invented fixtures only; no push or active installation.
+
+
 ## 14 December caption/map lot: LFPN 07R and all-ink source evidence
 
 Latest measured source reader: epoch 22. The native-caption family reads LFPN

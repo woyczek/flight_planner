@@ -2713,3 +2713,69 @@ source-frame positions, unchanged inputs, deterministic ordering, whole-original
 entry points, source-budget failure isolation, and no IO/base/prior-product input.
 No new consumer, acquisition path, country declaration or active installation is
 implied by either of these supplementary source channels.
+
+
+### Graduated source panels independent of VAC geographic calibration
+
+The pure vac_source_frames subordinate reads only the supplied original page's
+native C/L/R commands and visual-landing text, with sha256 and physical page. It
+performs no IO, base/prior-product access, network, clock or calibration. Its
+exact JSON envelope is {schema,sha256,page,frame,frames,rejected,stats,
+requiresReview,unread}; schema=1 is defined once in the helper. Native coordinates
+use the shared rotated-MediaBox top-left PDF-point frame. The owning automatic
+reader supplies its single version definition and original-source/cycle stamp.
+
+A supported panel has four explicit horizontal/vertical black native edges and
+at least two distinct blue graduations on EVERY opposed edge. Stroke widths are
+positive and at most 1.1 points, solid and unfilled. Native m/l/h commands only
+qualify; no curve is straightened into a border. Horizontal/vertical operands
+agree within 10^-6 point. Border spans are 80-4000 points and tick lengths 8-14
+points. The existing finite Gray/RGB/CMYK decoder supplies black RGB<0.08 and blue
+R<0.3, 0.2<G<0.8, B>0.6. Graduations must touch a source edge endpoint within
+1 point, lie inside its span with that same padding, and be separated by more
+than 2 points along it. Coincident/overprinted ticks cannot fabricate two
+independent graduations. Layout classification is done ONCE per page.
+
+A frame keeps {boundsPdf,edges,graduations,edgePadPt,method,
+geographicCalibration}. edges has top/bottom/left/right, each retaining the
+source reference, complete native commands and width. graduations retains the
+actual source tick observations for each edge. boundsPdf uses intersections of
+those source edges; it is a panel scope, never a geographic coordinate or runway
+threshold. geographicCalibration is always null and requiresReview=true.
+A parent containing a separately graduated panel is retained in rejected with
+contains-graduated-panel; mixing differently scaled insets into a parent frame
+is forbidden. Nearly coincident borders within the one-point evidence padding
+are NOT resolved by choosing the smaller: distinct candidates stay ambiguous.
+All remaining independent frames are retained. The owner may supply a panel
+scope to its source strip-axis reader ONLY when exactly one remains. Multiple or
+missing panels leave the source-axis association unresolved, without a closest
+panel, broad page box or inferred north. A read panel never qualifies absence.
+
+Source input allows 6000 unique C/L/R objects, 250000 counted commands, 200000
+text characters, finite ordinates within 10000 points and physical pages 1-2000.
+Selected border paths have at most 16 commands. Each orientation has at most 128
+edges and 256 ticks. Joint work is limited to 50000 charged comparisons, at most
+32 candidate frames, and 1000000 compact finite-JSON output characters; stats
+are integers exactly {objects,commands,edges,ticks,checks,frames}. The owning
+reader retains at most 2000000 source-wide frame-evidence characters. Excess or
+invalidity raises ValueError; the owner keeps an explicit empty diagnostic
+instead of donating a partial/ambiguous frame to a runway.
+
+Both automatic entry points expose sourceFrameCandidates by chart kind and
+physical page. A fallback is attempted only for vector visual-landing pages
+without the existing calibrated frame. It feeds the existing source-only runway
+axes and their indication helpers; it does not repair/create geographic calage,
+modify geographic features, install data, wire a caller or certify operational
+circuit geometry/conditions. Missing frame, multiple candidates, budget failure
+or source mismatch does not erase independently established prior evidence.
+The diagnostic variant has schema/sha256/page, empty frames/rejected/stats,
+requiresReview/unread and bounded detail on refusal; a calibrated page marks
+source-frame-not-needed without relabelling it as a new panel extraction.
+
+Fabricated cases cover closed and missing borders, opposed graduations and
+overprints, an inset and its rejected parent, near-duplicate ambiguity, independent
+panels without nearest selection, exact padding/work/output/edge/tick/frame and
+full 6000-object/250000-command/200000-text bounds with excess, repeat/no-product/
+no-base/IO-guard proofs, whole original PDF through both automatic APIs without
+an ARP/calage, and isolation of a source-wide evidence-budget refusal. Real source
+replays remain separate local evidence, never fixture extracts.

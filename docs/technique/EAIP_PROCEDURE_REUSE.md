@@ -1,5 +1,7 @@
 # Shared reader reuse inventory
 
+VAC source-panel checkpoint: vac_source_frames is a country-free native drawing family; source edge/tick settings are measured grammar constants, with no country dispatch or duplicated reader. This VAC extension adds no procedure-country declaration. EETN HTML compatibility and its next generic grammar remain as documented below.
+
 
 ## Current structural checkpoint: retained EETN HTML
 

@@ -239,3 +239,5 @@ documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les courbes
 
 manual | VAC source interruptions | Explain that automatic source geometry preserves gaps; reviewed stitching is separate. | VAC reader epoch 21
 manual | VAC caption and map observations | Document indicated hands without connectors and three-ink/source-label evidence, with roles/geography still unqualified. | VAC reader epoch 22
+
+manual | VAC source panels | Explain source strip association without geographic calibration and distinct inset scopes, with operational geometry/absence still unqualified. | VAC reader epoch 23
