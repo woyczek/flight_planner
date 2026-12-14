@@ -602,18 +602,56 @@ export function drawVfr(ctx, toC) {
         icao
       });
     }
-    const tone = vacTone(icao, v),
-      ad = tone && adPos(icao);
-    if (ad) {
-      const q = toC(ad.lat, ad.lon),
-        t = tt(tone === 'read' ? TX.vfrMapRead : TX.vfrMap);
-      ctx.font = 'italic 600 10px Arial,sans-serif';
-      ctx.strokeStyle = S.theme.bg;
-      ctx.lineWidth = 3;
-      ctx.strokeText(t, q.x + 10, q.y + 14);
-      ctx.fillStyle = vfrCol();
-      ctx.fillText(t, q.x + 10, q.y + 14);
-    }
   }
   ctx.restore();
+}
+/** L'étiquette du terrain montré (vacTone) : « VFR, à vérifier » quand un élément extrait ou lu est montré, « VFR, relu » quand seuls des tracés relus le sont. Demandée à la
+ *  passe de collision de la Carte (le crochet adTags de render.js, juste après les pistes, rang « aerodrome ») : elle prend la première place libre autour du terrain — dessous à
+ *  droite, dessous à gauche, dessus à droite, dessus à gauche, à droite, à gauche, puis centrée de plus en plus loin dessous et dessus (un nom long et la place gardée au-dessus
+ *  du symbole couvrent les six premières : l'étiquette passe sous le nom) — et ne couvre jamais son nom ; sans place libre, elle est peinte à la première (un avertissement
+ *  ne se tait pas). Le relais, 14 déc. 2026 : le mécanisme commun, jamais un décalage à la main. */
+export function vfrTags(ctx, toC, pl) {
+  for (const icao of vfrShown()) {
+    const v = vfrOf(icao),
+      tone = vacTone(icao, v),
+      ad = tone && adPos(icao);
+    if (!ad) continue;
+    const q = toC(ad.lat, ad.lon),
+      t = tt(tone === 'read' ? TX.vfrMapRead : TX.vfrMap);
+    ctx.font = 'italic 600 10px Arial,sans-serif';
+    const w = Math.ceil(ctx.measureText(t).width),
+      h = 12,
+      box = (x0, y0) => ({
+        x0,
+        y0,
+        x1: x0 + w,
+        y1: y0 + h,
+        cx: x0 + w / 2,
+        cy: y0 + h / 2
+      });
+    MapsRender.kit.ask(pl, {
+      layer: 'points',
+      rank: 'aerodrome',
+      key: `vfrtag:${icao}`,
+      anchor: q,
+      boxes: [box(q.x + 10, q.y + 8), box(q.x - 10 - w, q.y + 8), box(q.x + 10, q.y - 8 - h), box(q.x - 10 - w, q.y - 8 - h), box(q.x +
+          12, q.y - h / 2),
+        box(q.x - 12 - w, q.y - h / 2), ...[1, 2, 3, 4].flatMap(k => [box(q.x - w / 2, q.y + 8 + 14 * k), box(q.x - w / 2, q.y - 8 -
+          h - 14 * k)])
+      ],
+      force: 'paint',
+      paint: r => {
+        ctx.save();
+        ctx.font = 'italic 600 10px Arial,sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle = S.theme.bg;
+        ctx.lineWidth = 3;
+        ctx.strokeText(t, r.x0, r.cy);
+        ctx.fillStyle = vfrCol();
+        ctx.fillText(t, r.x0, r.cy);
+        ctx.restore();
+      }
+    });
+  }
 }

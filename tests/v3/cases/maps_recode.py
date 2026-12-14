@@ -15193,6 +15193,16 @@ def d418(c):
     c.check_errors()
 
 
+_D419_BOXES = r"""async () => { const P = CanvasRenderingContext2D.prototype;
+  if (!P.__d419) { const o = P.fillText; P.fillText = function (t, x, y, mw) { const L = window.__d419t; if (L && /^(VFR, |LFXA|Grand Terrain)/.test(String(t))) {
+    const w = this.measureText(String(t)).width, a = this.textAlign, b = this.textBaseline, h = parseFloat((this.font.match(/(\d+(?:\.\d+)?)px/) || [0, 10])[1]),
+      x0 = a === 'center' ? x - w / 2 : a === 'right' || a === 'end' ? x - w : x, y0 = b === 'middle' ? y - h / 2 : b === 'top' || b === 'hanging' ? y : y - h * .8;
+    const m = this.getTransform(), k = window.devicePixelRatio || 1; L.push([String(t), (x0 * m.a + m.e) / k, (y0 * m.d + m.f) / k, ((x0 + w) * m.a + m.e) / k, ((y0 + h) * m.d + m.f) / k]) }
+    return o.call(this, t, x, y, mw) }; P.__d419 = true }
+  window.__d419t = []; (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1500));
+  const L = window.__d419t; window.__d419t = null; return L }"""
+
+
 @case('D419', 'SOG-0855: two hands read on the VAC — « 05 main gauche de préférence, main droite possible » when a preferred hand is served, « 23 main gauche '
       'et main droite » without one', 'D', tags=('maps',), screens=False, designs=('standard',), night=False, rule=_D418_RULE + '; the preferred hand is '
       'AeroDB\'s field `preferred` (asked for 16:30 on 14 Dec): without it, « main gauche et main droite »')
@@ -15203,6 +15213,16 @@ def d419(c):
          '(red before: « Tour de piste non lu pour ce terrain. Consultez la VAC. »)', what='two hands')
     c.eq(strokes, 0, 'nothing drawn: the VAC read gives no track', what='drawn')
     c.eq(_arrows(c)['list'], [['05', 'left', True, 'vac'], ['05', 'right', False, 'vac'], ['23', 'left', True, 'vac'], ['23', 'right', True, 'vac']], 'two hands: two arrows; with a preferred hand, the preferred one full and the other in outline; without, both full', what='two hands')
+    # the aerodrome's tag asks the Map's collision pass for its place (the relay, 14 Dec 2026): it never covers the aerodrome's name
+    c.js("() => { window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }")
+    c.wait(800)
+    got = c.js(_D419_BOXES)
+    tag = [b for b in got if b[0].startswith('VFR, ')]
+    name = [b for b in got if not b[0].startswith('VFR, ')]
+    hit = [[t[0], n[0]] for t in tag for n in name if t[1] < n[3] and t[3] > n[1] and t[2] < n[4] and t[4] > n[2]]
+    c.ok(bool(tag) and bool(name), str(got), 'the tag « VFR, à vérifier » and the name of the aerodrome are both written')
+    c.eq(hit, [], 'the tag takes a free place round the aerodrome, never on its name (red before: written under the name, the two texts on top of each other)',
+         what=str([[b[0]] + [round(v) for v in b[1:]] for b in got]))
     _d418_shots(c, 'D419_two_hands')
     c.check_errors()
 

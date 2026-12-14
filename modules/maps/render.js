@@ -1483,6 +1483,9 @@
     // runwayLabels(ctx, pl) : il demande la place de leurs numéros (rang runway : après les noms des terrains, avant les balises)
     runways = null,
     runwayLabels = null,
+    // adTags(ctx, pl) : les étiquettes que l'écran pose près d'un terrain (« VFR, à vérifier », vfr.js), demandées à la même passe juste après les
+    // pistes : elles prennent une place libre autour du terrain, jamais sur son nom (le relais, 14 déc. 2026)
+    adTags = null,
     // dim (0 à 1) : la part dont les couches de la Carte, de la route comprise, sont éteintes avant ce que l'écran peint au niveau de
     // la route (mode « choisir sur la carte », V3 § 10.23) ; 0 : aucune
     // natFlight : { dir (1 vers l'est, -1 vers l'ouest, 0), at(points) → ms } ou null (sans vol, une carte de mission) ; les routes NAT que ce vol ne peut pas prendre sont en retrait (SOG-0391 c)
@@ -1670,6 +1673,7 @@
           // les pistes des terrains (vecteurs de seuil et numéros), juste après eux : leurs numéros prennent leur place avant les
           // balises, les points de report et le reste
           runways && runways(c, pl);
+          adTags && adTags(c, pl);
         }
       }, {
         // axes de ravitaillement et tracks NAT (mode CAM, cartes de mission qui les demandent)

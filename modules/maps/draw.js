@@ -77,6 +77,7 @@ import {
 } from './flight_time.js';
 import {
   drawVfr,
+  vfrTags,
   vfrVrpIds
 } from './vfr.js';
 import {
@@ -810,6 +811,8 @@ function draw() {
     } : null),
     // les pistes (vecteurs de seuil et numéros) dans la couche des terrains, priorité « terrains » de la passe de collision
     runways: rwys.length ? screen((c, pl) => drawRunways(c, rwys, pl)) : null,
+    // l'étiquette « VFR, à vérifier » d'un terrain, demandée à la passe de collision (jamais sur le nom du terrain)
+    adTags: mission || pick ? null : screen((c, pl) => vfrTags(c, toC, pl)),
     runwayLabels: rwys.length ? screen((c, pl) => reserveRunways(c, rwys, pl)) : null,
     adName: !mission && !pick && zReal >= S.runwayZoom ? a => adTitle(a, a.icao) : null,
     top: screen(pick ? c => pick.top(c) : procs ? c => drawProcLabels(c, procs) : null),
