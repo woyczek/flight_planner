@@ -106,31 +106,36 @@ def locate(data, url):
 
 
 def _doc(data):
-    """(files, failed) of the list of the clicks: the paths under data/local/, and { sha256: tool print } of the reads that failed. Absent, hostile or damaged: empty."""
-    file = os.path.join(os.path.realpath(data), *L.OPENED)
-    failed = {}
-    if A._chain_ok(data, L.OPENED[:-1]) and A._lstat_file(file, L.MAX_OPENED_BYTES) is not None:
-        try:
-            doc, why = safe_json.loads(A._read_file(file, L.MAX_OPENED_BYTES).decode('utf-8', 'replace'))
-        except OSError:
-            doc, why = None, 'unreadable'
-        said = None if why or not isinstance(doc, dict) else doc.get('failed')
-        if isinstance(said, dict):
-            failed = {k: v for k, v in list(said.items())[:L.MAX_OPENED] if A.SHA.fullmatch(k) and isinstance(v, str) and len(v) <= 128}
-    return L.read_opened(data), failed
+    """(files, failed) of the list of the clicks: the paths under data/local/, and { sha256: tool print } of the reads that failed. No list: empty. A list that cannot be read: (None, {})."""
+    doc = L.read_list(data)
+    if doc is None:
+        return None, {}
+    files, said = doc.get('files') or [], doc.get('failed')
+    failed = {k: v for k, v in list(said.items())[:L.MAX_OPENED] if A.SHA.fullmatch(k) and isinstance(v, str) and len(v) <= 128} if isinstance(said, dict) else {}
+    return {r for r in files[:L.MAX_OPENED] if isinstance(r, str) and L.REL.fullmatch(r)}, failed
 
 
 def _save(data, files, failed):
-    """Write the list of the clicks, a temporary file then a rename. → False when it cannot be written."""
+    """Write the list of the clicks, a temporary file then a rename. → False when it cannot be written, or would be too big to be read again."""
     base = os.path.realpath(data)
+    body = json.dumps({'schema': 1, 'files': sorted(files), 'failed': failed}, separators=(',', ':'), sort_keys=True).encode('utf-8')
+    if len(body) > L.MAX_OPENED_BYTES:
+        return False
     if not _folders(base, L.OPENED[:-1]):
         return False
     temp = None
     try:
         fd, temp = tempfile.mkstemp(prefix='.opened-', suffix='.tmp', dir=os.path.join(base, *L.OPENED[:-1]))
         with os.fdopen(fd, 'wb') as f:
-            f.write(json.dumps({'schema': 1, 'files': sorted(files), 'failed': failed}, separators=(',', ':'), sort_keys=True).encode('utf-8'))
-        os.replace(temp, os.path.join(base, *L.OPENED))
+            f.write(body)
+        for attempt in range(5):      # Windows refuses the rename while another thread reads the list: tried again, as for the chart file
+            try:
+                os.replace(temp, os.path.join(base, *L.OPENED))
+                break
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.05 * (attempt + 1))
         temp = None
         return True
     except OSError:
@@ -143,6 +148,8 @@ def _mark(data, rel):
     """Write `rel` down in the list of the copies made by clicks (the others that still exist are kept). → False when the ceiling would be passed or the list cannot be written."""
     base = os.path.realpath(data)
     opened, failed = _doc(data)
+    if opened is None:
+        return False
     have, total = [], 0
     for r in sorted(opened):
         st = A._lstat_file(os.path.join(base, 'local', *r.split('/')), A.MAX_ORIGINAL)
@@ -279,7 +286,8 @@ def add(data, reader, auto, cancelled=None, now=None):
     if failed and not unable:      # a missing library is not the fault of the PDF
         with _LOCK:
             opened, said = _doc(data)
-            _save(data, opened, {**said, **{s: tool for s in failed}})
+            if opened is not None:
+                _save(data, opened, {**said, **{s: tool for s in failed}})
     return {'ok': True, 'added': len(done), 'failed': len(failed)}
 
 

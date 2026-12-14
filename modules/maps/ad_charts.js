@@ -3,7 +3,7 @@
 // adc, approches, vfr...) * cartes en surimpression. » Pour TOUT terrain épinglé, après les procédures choisies du vol et avant la couverture et le contenu
 // VFR : le bloc des cartes de « Cartes du vol » (flight_charts.js foldData / termBody : la VAC, l'ADC, les mouvements au sol, le stationnement en lignes
 // directes, puis les sous-plis « Approches · n », « Départs · n », « Arrivées · n » ; par piste au-delà de sept ; la cause de ce qui ne se superpose pas (une ligne par genre),
-// « pas encore lues »), sous le titre « Cartes », et la ligne de tête de l'atlas VAC absent (SOG-0851). Ce fichier garde l'état de la fiche et ses gestes.
+// « pas encore lues », « Carte VAC absente »), sous le titre « Cartes ». Ce fichier garde l'état de la fiche et ses gestes.
 // Sur un téléphone, la feuille de la fiche monte (position agrandie) quand la section paraît, une fois par terrain épinglé (l'ergonome, 09/12).
 
 import {
@@ -20,7 +20,6 @@ import {
 import {
   foldData,
   localOf,
-  vacZero,
   termRows,
   termBody,
   subTap,
@@ -49,7 +48,6 @@ export function adChartsHtml(icao, done) {
     S.adCharts = {
       key,
       data: null,
-      vac0: false,
       done
     };
     localOf(A).then(local => foldData(A, 'ad', k, NONE, local).then(data => {
@@ -57,7 +55,6 @@ export function adChartsHtml(icao, done) {
       S.adCharts = {
         key,
         data,
-        vac0: vacZero(local),
         done
       };
       done();
@@ -66,9 +63,8 @@ export function adChartsHtml(icao, done) {
   S.adCharts.done = done;
   const d = S.adCharts.data;
   if (!d) return '';
-  const head = S.adCharts.vac0 ? `<p class="mp-fl-vac0" data-charts-vac-absent>${esc(tt(TX.flVacAbsent))}</p>` : '';
-  if (!head && !d.unread && !termRows(d).length) return '';
-  return `<section class="mp-fl-grp mp-ad-charts" data-ad-charts><h3 class="mp-fl-h">${esc(tt(TX.adCharts))}</h3>${head}${termBody('ad', d)}</section>`;
+  if (!d.unread && !termRows(d).length) return '';
+  return `<section class="mp-fl-grp mp-ad-charts" data-ad-charts><h3 class="mp-fl-h">${esc(tt(TX.adCharts))}</h3>${termBody('ad', d)}</section>`;
 }
 
 /** Les gestes de la section (délégués : la fiche est redessinée) : le symbole « Superposer » / « Retirer » (chart_overlay.js, une seule carte posée), un

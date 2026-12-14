@@ -4700,6 +4700,20 @@ def k1709(c):
         (data / 'local/eaip/2026-12-24/AD_2_LFCC_ADC_01.pdf').write_bytes(b'%PDF-1.4 newer package')
         c.eq([r[0] for r in L.listing(str(data), '2026-12-30', A.Counts())], ['eaip/2026-12-24/AD_2_LFCC_ADC_01.pdf', 'vac/2026-11-26/AD-2.LFZZ.pdf'],
              'a package of a newer cycle: the clicked charts of the older one are old editions, not listed', what='old editions')
+        st = L.state(str(data), '2026-12-14')
+        c.eq([st['vacAt'], st['vac']], [['LFZZ'], 1], 'the state of the charts, read per chart: the aerodromes that have a VAC here (the line « VAC absente » of an aerodrome), « Données » keeps its count', what='vacAt')
+        listfile = data / 'local/charts/opened.json'
+        good_list = listfile.read_bytes()
+        listfile.write_bytes(b'{"schema":1,')
+        cached(two).write_bytes(b'%PDF-1.4 two again')
+        (data / 'local/eaip/2026-11-26/AD_2_LFZZ_ADC_02.pdf').unlink()
+        c.eq([L.read_list(str(data)), K.keep(str(data), two, str(cached(two))), K.unread(str(data)), listfile.read_bytes()], [None, None, [], b'{"schema":1,'],
+             'a list of the clicks that cannot be read is not an empty one: nothing is written, no copy is made (red without it: the list rewritten with the new chart alone, the older copies hiding the packages)',
+             what='unreadable list')
+        listfile.write_bytes(good_list)
+        big, L.MAX_OPENED_BYTES = L.MAX_OPENED_BYTES, 10
+        c.eq([K._save(str(data), ['eaip/2026-11-26/' + 'x' * 100 + '.pdf'], {}), listfile.read_bytes() == good_list], [False, True], 'a list too big to be read again is not written', what='list bound')
+        L.MAX_OPENED_BYTES = big
         kept_file = data / 'local/eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf'
         cached(adc).write_bytes(b'%PDF-1.4 other bytes')
         K.keep(str(data), adc, str(cached(adc)))
@@ -4874,7 +4888,8 @@ def k1561(c):
       out.staleAll = await mk([{ ...good, read: 0, calibrated: 0, stale: 10, stopped: false, aerodromes: { LFPG: 'stale' } }]).chartsLocal();
       out.vac3 = await mk([{ ...good, vac: 3 }]).chartsLocal();
       out.busy = await mk([{ ok: false, reason: 'busy' }, good]).chartsLocal();
-      const bad = [{ ...good, calibrated: 7 }, { ...good, read: 11 }, { ...good, onDisk: -1 }, { ...good, read: 1.5 }, { ...good, cycle: '2612' }, { ...good, stopped: 'yes' },
+      out.vacAt = await mk([{ ...good, vac: 1, vacAt: ['LFPG'] }]).chartsLocal();
+      const bad = [{ ...good, vacAt: ['lfpg'] }, { ...good, vacAt: 'LFPG' }, { ...good, calibrated: 7 }, { ...good, read: 11 }, { ...good, onDisk: -1 }, { ...good, read: 1.5 }, { ...good, cycle: '2612' }, { ...good, stopped: 'yes' },
         { ...good, aerodromes: { lfpg: 'read' } }, { ...good, aerodromes: { LFPG: 'done' } }, { ...good, vac: 11 }, { ...good, vac: -1 }, { ...good, vac: '1' }, { ...good, vac: null }, { ...good, stale: 5 }, { ...good, stale: -1 }, { ...good, stale: '1' }, { ...good, stale: 1.5 }, { ...good, stale: null }, { ...good, aerodromes: { LFPG: 'old' } }, { ...good, aerodromes: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => ['A' + String(i).padStart(3, '0'), 'read'])) }];
       out.bad = [];
       for (const b of bad) out.bad.push((await mk([b]).chartsLocal()).state + ':' + ((await mk([b]).chartsLocal()).reason || ''));
@@ -4892,7 +4907,8 @@ def k1561(c):
     c.eq((r['fresh']['outdated'], r['fresh']['complete'], r['fresh']['read']), (False, True, 10), 'a cycle not older than the one in force: not outdated', what='fresh')
     c.eq((r['none']['state'], r['none']['onDisk'], r['none']['cycle'], r['none']['outdated']), ('ok', 0, None, False), 'no chart on the disk: 0, no cycle', what='none on disk')
     c.eq(r['busy']['state'], 'ok', 'a busy launcher is asked again, never read as « no chart »', what='busy then ok')
-    c.eq(r['bad'], ['refused:bad-shape'] * 19, 'calibrated > read, read > on disk, a negative or fractional count, a cycle not a date, a boolean not a boolean, a bad ICAO, a bad state, 2 001 aerodromes, `vac` over the charts on the disk, negative, a string, null, `stale` over what is not read (5 for 10 on the disk and 6 read), negative, a string, fractional, null, an aerodrome state outside the three: refused', what='bad shapes')
+    c.eq(r['vacAt']['vacAt'], ['LFPG'], 'the aerodromes that have a VAC on this disk (SOG-0903 lot 2): the line « VAC absente » of an aerodrome reads it', what='vacAt')
+    c.eq(r['bad'], ['refused:bad-shape'] * 21, 'vacAt with a bad code or not a list, calibrated > read, read > on disk, a negative or fractional count, a cycle not a date, a boolean not a boolean, a bad ICAO, a bad state, 2 001 aerodromes, `vac` over the charts on the disk, negative, a string, null, `stale` over what is not read (5 for 10 on the disk and 6 read), negative, a string, fractional, null, an aerodrome state outside the three: refused', what='bad shapes')
     c.eq((r['paired'], r['noLauncher'], r['askedAfter']), ({'state': 'paired'}, {'state': 'no-launcher'}, 0), 'paired or without a launcher: said, no job asked', what='guards')
     c.eq(r['body'], ['regen/job', '{"set":"base","verb":"charts","args":{"action":"local"}}'], 'the read-only verb base/charts { action: local }', what='job')
     c.check_errors()

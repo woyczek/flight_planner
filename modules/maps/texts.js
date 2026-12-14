@@ -1167,8 +1167,24 @@ export const TX = {
   flLaySeeTip: ['Amener la vue sur la carte posée', 'Bring the view onto the laid chart', 'Ansicht zur überlagerten Karte bringen',
     'Llevar la vista a la carta superpuesta'
   ],
-  // SOG-0851 : la ligne de tête de « Cartes du vol » quand l'atlas VAC n'est pas sur ce poste (AeroDB.chartsLocal : vac 0) ; « Données » : le nom du module
-  flVacAbsent: ['Cartes VAC absentes de ce poste : ouvrez-en une, le lanceur la garde ; ou téléchargez-les toutes dans Données.',
+  // SOG-0851, SOG-0903 lot 2 : la ligne d'un terrain dont aucune VAC n'est sur ce poste (AeroDB.chartsLocal : vacAt), au pluriel s'il en a plusieurs ; « …All » :
+  // aucune VAC du tout sur le poste (vac 0), « Données » : le nom du module
+  flVacAbsentOne: ['Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde.',
+    'VAC chart missing from this workstation: open it and the launcher keeps it.',
+    'VAC-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie.',
+    'Carta VAC ausente de este equipo: ábrala y el lanzador la guarda.'
+  ],
+  flVacAbsent: ['Cartes VAC absentes de ce poste : ouvrez-en une, le lanceur la garde.',
+    'VAC charts missing from this workstation: open one and the launcher keeps it.',
+    'VAC-Karten fehlen auf diesem Rechner: Öffnen Sie eine, der Launcher behält sie.',
+    'Cartas VAC ausentes de este equipo: abra una y el lanzador la guarda.'
+  ],
+  flVacAbsentOneAll: ['Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde ; ou téléchargez-les toutes dans Données.',
+    'VAC chart missing from this workstation: open it and the launcher keeps it; or download them all in Data.',
+    'VAC-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie; oder laden Sie alle unter Daten herunter.',
+    'Carta VAC ausente de este equipo: ábrala y el lanzador la guarda; o descárguelas todas en Datos.'
+  ],
+  flVacAbsentAll: ['Cartes VAC absentes de ce poste : ouvrez-en une, le lanceur la garde ; ou téléchargez-les toutes dans Données.',
     'VAC charts missing from this workstation: open one and the launcher keeps it; or download them all in Data.',
     'VAC-Karten fehlen auf diesem Rechner: Öffnen Sie eine, der Launcher behält sie; oder laden Sie alle unter Daten herunter.',
     'Cartas VAC ausentes de este equipo: abra una y el lanzador la guarda; o descárguelas todas en Datos.'

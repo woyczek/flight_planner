@@ -9426,47 +9426,64 @@ def d386(c):
 
 
 _D387_LOCAL = "(l) => { window.__mp.S.ctx.aerodb.chartsLocal = async () => l; return true }"
-_D387_HEAD = r"""() => { const sec = document.querySelector('.mp-follow [data-follow-charts]'), l = sec ? [...sec.querySelectorAll('[data-charts-vac-absent]')] : [];
-  return { n: l.length, text: l[0]?.textContent.replace(/[\u00a0\u202f]/g, ' ') || null, second: sec?.children[1]?.matches('[data-charts-vac-absent]') || false,
-    folds: sec ? sec.querySelectorAll('details').length : 0 } }"""
+_D387_HEAD = r"""() => { const sec = document.querySelector('.mp-follow [data-follow-charts]'), l = sec ? [...sec.querySelectorAll('[data-charts-vac-absent]')] : [],
+    T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ') : null;
+  return { n: l.length, text: T(l[0]), fold: l[0]?.closest('details[data-fold]')?.dataset.fold || null, first: !!l[0] && l[0].parentElement.firstElementChild === l[0],
+    cause: T(sec?.querySelector('details[data-fold=dep] [data-cause=vac]')), kept: T(sec?.querySelector('details[data-fold=dep] li[data-chart-kind=VAC] [data-chart-kept]')) } }"""
 
 
-@case('D387', 'SOG-0851 (SOG-0903: « … ouvrez-en une, le lanceur la garde ; ou téléchargez-les toutes dans Données. »): « Cartes VAC absentes de ce poste », once, at the top of « Cartes du vol », only when the state of the charts of the workstation says the atlas is absent (chartsLocal: state ok, vac 0); the block is drawn for it alone when no fold has a row; nothing for vac null, vac > 0 or another state', 'D',
+@case('D387', 'SOG-0851, SOG-0903 lot 2: « Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde. » per aerodrome, at the head of its own content (« ou téléchargez-les toutes dans Données » only when no VAC at all is on the workstation); gone as soon as its chart is opened; the VAC read and not calibrated says its cause alone', 'D',
       tags=('maps',), designs=('standard',), night=False, langs4=True,
-      rule="SOG-0851 (the relay, 9 Dec; the form given by AeroDB, INTEGRATION.md « The VAC of an aerodrome on this workstation »: l.state === 'ok' && l.vac === 0; any other "
-           "answer says nothing, never guessed)")
+      rule="SOG-0903 lot 2 (the ergonomist, 14 Dec: one state read per chart, the line at its right reach: per aerodrome; « ou téléchargez-les toutes dans Données » only if NO VAC is on the workstation; as soon as "
+           "the chart is there the line goes and the line of the chart speaks; LFBG read without calage: the cause must be read there). Invented answers, never guessed")
 def d387(c):
     _d38x_open(c)
-    # the atlas absent: no VAC for the flight (neither LFRS's nor LFML's, whose runway chart is a VAC of the atlas in _D380_URLS)
-    urls = {k: v for k, v in _D380_URLS.items() if k not in ('LFRS|VAC', 'LFML|RWY')}
-    c.js(_D384_SET, [urls, _D380_RECS, {'state': 'ok', 'built': '2026-12-09T10:00:00Z', 'pages': [], 'procedures': {}}, ''])
-    c.js(_D387_LOCAL, {'state': 'ok', 'onDisk': 4, 'read': 4, 'calibrated': 0, 'vac': 0, 'cycle': '2026-11-26', 'aerodromes': {}})
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, _D380_PAGES, ''])
+    L = {'state': 'ok', 'onDisk': 4, 'read': 4, 'calibrated': 0, 'cycle': '2026-11-26', 'aerodromes': {}}
+    want = {'fr': ['Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde ; ou téléchargez-les toutes dans Données.', 'Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde.'],
+            'en': ['VAC chart missing from this workstation: open it and the launcher keeps it; or download them all in Data.', 'VAC chart missing from this workstation: open it and the launcher keeps it.'],
+            'de': ['VAC-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie; oder laden Sie alle unter Daten herunter.', 'VAC-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie.'],
+            'es': ['Carta VAC ausente de este equipo: ábrala y el lanzador la guarda; o descárguelas todas en Datos.', 'Carta VAC ausente de este equipo: ábrala y el lanzador la guarda.']}[c.lang]
+    c.js(_D387_LOCAL, {**L, 'vac': 0, 'vacAt': []})
     _d38x_redraw(c)
-    c.until("() => !!document.querySelector('.mp-follow [data-charts-vac-absent]')", timeout=10000, what='the head line (red before: none)')
-    # SOG-0903 (the ergonomist, 14 Dec): the launcher keeps the chart one opens — the line says it, then the other way (« Données »)
-    want = {'fr': 'Cartes VAC absentes de ce poste : ouvrez-en une, le lanceur la garde ; ou téléchargez-les toutes dans Données.',
-            'en': 'VAC charts missing from this workstation: open one and the launcher keeps it; or download them all in Data.',
-            'de': 'VAC-Karten fehlen auf diesem Rechner: Öffnen Sie eine, der Launcher behält sie; oder laden Sie alle unter Daten herunter.',
-            'es': 'Cartas VAC ausentes de este equipo: abra una y el lanzador la guarda; o descárguelas todas en Datos.'}[c.lang]
+    c.until("() => !!document.querySelector('.mp-follow [data-charts-vac-absent]')", timeout=10000, what='the line of the departure (red before: at the head of the block)')
     m = c.js(_D387_HEAD)
-    c.eq([m['n'], m['text'], m['second'], m['folds'] > 0], [1, want, True, True], 'the atlas absent: the line once, right under the title, before the folds', what='vac 0')
+    c.eq([m['n'], m['text'], m['fold'], m['first']], [1, want[0], 'dep', True], 'no VAC at all here: the line of the departure, in its fold, with the way through « Données »', what='vac 0')
     if c.lang == 'fr':
         if c.width < 1000:
             c.js("() => { document.querySelector('.mp-follow [data-follow-charts]').scrollIntoView({ block: 'start' }); return true }")
             c.wait(300)
-        c.shot(f'D387_standard_{c.width}_fr_vac_absentes.png')
-        # no chart at all for the flight: the block for the line alone
-        c.js("() => { const A = window.__mp.S.ctx.aerodb; A.chartUrl = async () => null; return true }")
-        _d38x_redraw(c, fold=False)
-        c.until("() => { const s = document.querySelector('.mp-follow [data-follow-charts]'); return !!s && !s.querySelector('details') }", timeout=8000, what='no fold')
-        m = c.js(_D387_HEAD)
-        c.eq([m['n'], m['second'], m['folds']], [1, True, 0], 'no fold has a row: the block is drawn for the line alone (the pilot does not have to guess)', what='alone')
-        # any other answer: nothing said
-        for local, what in (({'state': 'ok', 'vac': 3}, 'vac 3'), ({'state': 'ok', 'vac': None}, 'vac null'), ({'state': 'busy'}, 'busy'), ({'state': 'paired'}, 'paired')):
+        c.shot(f'D387_standard_{c.width}_fr_vac_absente.png')
+    c.js(_D387_LOCAL, {**L, 'vac': 1, 'vacAt': ['LFML']})
+    _d38x_redraw(c, fold=False)
+    c.until("() => !!document.querySelector('.mp-follow [data-charts-vac-absent]')", timeout=10000, what='the line again')
+    c.eq(c.js(_D387_HEAD)['text'], want[1], 'other VACs are here: the line of this aerodrome without « Données »', what='others here')
+    # the chart one opens: its own line speaks, the line of the aerodrome goes
+    c.js("u => { const S = window.__mp.S; S.chKept = new Map([[u, 'reading']]); S.chStamp = (S.chStamp || 0) + 1; return true }", _D380_URLS['LFRS|VAC'])
+    _d38x_redraw(c, fold=False)
+    c.until("() => !!document.querySelector('.mp-follow [data-chart-kept=reading]')", timeout=10000, what='the line of the chart')
+    m = c.js(_D387_HEAD)
+    c.eq(m['n'], 0, 'opened: the line of the aerodrome goes, the chart says « gardée sur ce poste, calage en cours »', what='opened')
+    # read and not calibrated: the cause, alone (never « pas encore calée » beside it)
+    c.js("u => { const S = window.__mp.S; S.chKept = new Map([[u, 'kept']]); S.chStamp = (S.chStamp || 0) + 1; return true }", _D380_URLS['LFRS|VAC'])
+    c.js(_D387_LOCAL, {**L, 'vac': 1, 'vacAt': ['LFRS']})
+    _d38x_redraw(c, fold=False)
+    c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep] [data-cause=vac]')", timeout=10000, what='the cause of the VAC')
+    m = c.js(_D387_HEAD)
+    c.eq([m['n'], m['kept']], [0, None], 'here and read: no line of absence, and the chart gives ONE reason, the cause at the foot of the aerodrome', what='cause alone')
+    if c.lang == 'fr':
+        c.eq(m['cause'], 'VAC non superposable : son calage automatique a échoué.', 'the cause, as the ergonomist wrote it', what='cause')
+        if c.width < 1000:
+            c.js("() => { document.querySelector('.mp-follow details[data-fold=dep] [data-cause=vac]').scrollIntoView({ block: 'center' }); return true }")
+            c.wait(300)
+        c.shot(f'D387_standard_{c.width}_fr_vac_lue_sans_calage.png')
+        # nothing is guessed: a state that does not say which aerodromes, or no state, says nothing
+        c.js("() => { window.__mp.S.chKept = null; return true }")
+        for local, what in (({**L, 'vac': 3}, 'vac 3'), ({**L, 'vac': None}, 'vac null'), ({'state': 'busy'}, 'busy'), ({'state': 'paired'}, 'paired')):
             c.js(_D387_LOCAL, local)
             _d38x_redraw(c, fold=False)
             c.wait(600)
-            c.eq([c.count('[data-charts-vac-absent]'), c.count('.mp-follow [data-follow-charts]')], [0, 0], f'{what}: no line (and no block without a row)', what=what)
+            c.eq(c.count('[data-charts-vac-absent]'), 0, f'{what}: no line', what=what)
         c.js("() => { window.__mp.S.ctx.aerodb.chartsLocal = async () => { throw new Error('invented failure') }; return true }")
         _d38x_redraw(c, fold=False)
         c.wait(600)
@@ -9651,8 +9668,8 @@ def d388(c):
     # 5. charts on the disk not read yet: « pas encore lues », and nothing said of the calibration; the atlas absent: the VAC head line
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 0, 'unread': True})
     c.eq([m['sec']['unread'], m['sec']['vac0'], m['sec']['nolay'], [f[4] for f in m['sec']['folds']]],
-         ['Cartes pas encore lues.', 'Cartes VAC absentes de ce poste : ouvrez-en une, le lanceur la garde ; ou téléchargez-les toutes dans Données.', [], [None, None, None]],
-         'not read yet: AeroDB\'s « pas encore lues », never « aucune carte », and no word on the calibration; the atlas absent: the head line of « Cartes du vol »', what='unread')
+         ['Cartes pas encore lues.', 'Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde ; ou téléchargez-les toutes dans Données.', [], [None, None, None]],
+         'not read yet: AeroDB\'s « pas encore lues », never « aucune carte », and no word on the calibration; the atlas absent: the line of the aerodrome, one VAC, the singular', what='unread')
     c.check_errors()
 
 

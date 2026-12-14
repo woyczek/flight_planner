@@ -320,7 +320,9 @@
       a = res.aerodromes,
       keys = plain(a) ? Object.keys(a) : null,
       now = typeof inForce === 'string' && CYCLE.test(inForce) ? inForce : '';
-    if (cal < 0 || done < cal || disk < done || old < 0 || old > disk - done || own(res, 'vac') && !int(res.vac, 0, disk) || !(res
+    if (cal < 0 || done < cal || disk < done || old < 0 || old > disk - done || own(res, 'vac') && !int(res.vac, 0, disk) || own(res,
+        'vacAt') && !(Array.isArray(res.vacAt) && res.vacAt.length <= MAX_AERODROMES && res.vacAt.every(k => typeof k === 'string' &&
+        /^[A-Z0-9]{4}$/.test(k))) || !(res
         .cycle === null || typeof res.cycle ===
         'string' && CYCLE.test(res
           .cycle)) || typeof res.stopped !== 'boolean' || typeof res.complete !== 'boolean' || !keys || keys.length >
@@ -335,6 +337,9 @@
       calibrated: cal,
       stale: old,
       vac: own(res, 'vac') ? res.vac : null,
+      ...(own(res, 'vacAt') ? {
+        vacAt: res.vacAt.slice()
+      } : {}),
       cycle: res.cycle,
       outdated: !!(now && res.cycle && res.cycle < now),
       stopped: res.stopped,

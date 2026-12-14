@@ -115,17 +115,27 @@ def _cycles(data, root, today, counts):
     return sorted((n for n in names if CYCLE.fullmatch(n) and n <= last and A._chain_ok(data, top + (n,)) and A._real_dir(os.path.join(data, *top, n))), reverse=True)
 
 
-def read_opened(data):
-    """The paths under data/local/ (`eaip|vac/<cycle>/<name>`) of the charts put there one by one by a click; an absent, hostile or damaged list is empty."""
+def read_list(data):
+    """The list of the clicks (OPENED): {} when there is none, None when it is there and cannot be read (held by another program, too big, damaged, not a real file): whoever
+    writes it then writes nothing, or the copies it names would be taken for a package and hide the other charts."""
     file = os.path.join(os.path.realpath(data), *OPENED)
+    if not os.path.lexists(file):
+        return {}
     if not A._chain_ok(data, OPENED[:-1]) or A._lstat_file(file, MAX_OPENED_BYTES) is None:
-        return set()
+        return None
     try:
         doc, why = safe_json.loads(A._read_file(file, MAX_OPENED_BYTES).decode('utf-8', 'replace'))
     except OSError:
-        return set()
-    files = None if why or not isinstance(doc, dict) or doc.get('schema') != 1 else doc.get('files')
-    return {r for r in files[:MAX_OPENED] if isinstance(r, str) and REL.fullmatch(r)} if isinstance(files, list) else set()
+        return None
+    if why or not isinstance(doc, dict) or doc.get('schema') != 1 or not isinstance(doc.get('files'), list):
+        return None
+    return doc
+
+
+def read_opened(data):
+    """The paths under data/local/ (`eaip|vac/<cycle>/<name>`) of the charts put there one by one by a click; an absent or unreadable list is empty."""
+    files = (read_list(data) or {}).get('files') or []
+    return {r for r in files[:MAX_OPENED] if isinstance(r, str) and REL.fullmatch(r)}
 
 
 def _named(root, name):
@@ -352,15 +362,17 @@ def calibrated(r):
 def state(data, today):
     """What the page says of the charts of this workstation (the line « Cartes du poste » of Données, SOG-0843), WITHOUT reading any PDF: the names listed by the rule of the cycles,
     their size and date against the file of local sources (a chart is « read » when its file is the one recorded, with the same readers; « stale » when the file is the one recorded but the readers have changed since: still served, to be read again). { ok, onDisk, read, calibrated, stale, vac, cycle,
-    stopped, complete, aerodromes: { ICAO: 'read' | 'stale' | 'unread' } } — `vac` how many of the charts on the disk are VACs of the atlas (data/local/vac/, read or not: 0 is « atlas absent de ce poste », SOG-0851), `cycle` the oldest cycle of the charts listed (null without any), `stopped` true when the last build was stopped
+    stopped, complete, aerodromes: { ICAO: 'read' | 'stale' | 'unread' } } — `vac` how many of the charts on the disk are VACs of the atlas (data/local/vac/, read or not: 0 is « atlas absent de ce poste », SOG-0851), `vacAt` the aerodromes that have a VAC on this disk (SOG-0903 lot 2: the line « VAC absente » of an aerodrome), `cycle` the oldest cycle of the charts listed (null without any), `stopped` true when the last build was stopped
     with charts left to read, `complete` when every chart on the disk is read; at most MAX_STATE_AERODROMES aerodromes."""
     counts = A.Counts()
     man = read_manifest(data)
     same = man['tool'] == tool_print()
     on_disk = done = cal = atlas = stale = 0
-    cycles, by = set(), {}
-    for rel, icao, _kind, _title in listing(data, today, counts):
+    cycles, by, vac_at = set(), {}, set()
+    for rel, icao, kind, _title in listing(data, today, counts):
         on_disk += 1
+        if kind == 'VAC':
+            vac_at.add(icao)
         atlas += rel.startswith('vac/')
         cycles.add(rel.split('/')[1])
         f = man['files'].get(rel)
@@ -373,7 +385,7 @@ def state(data, today):
         elif recorded is not None:      # SOG-0863 (E14): read by readers that are not the current ones: `stale`, still served by the chart file, to be read again (never « not read yet »)
             stale += 1
         by.setdefault(icao, []).append('read' if r is not None else 'stale' if recorded is not None else 'unread')
-    return {'ok': True, 'onDisk': on_disk, 'read': done, 'calibrated': cal, 'stale': stale, 'vac': atlas, 'cycle': min(cycles) if cycles else None, 'stopped': man.get('stopped') is True and done < on_disk,
+    return {'ok': True, 'onDisk': on_disk, 'read': done, 'calibrated': cal, 'stale': stale, 'vac': atlas, 'vacAt': sorted(vac_at)[:MAX_STATE_AERODROMES], 'cycle': min(cycles) if cycles else None, 'stopped': man.get('stopped') is True and done < on_disk,
             'complete': on_disk > 0 and done == on_disk,
             'aerodromes': {k: 'read' if all(x == 'read' for x in v) else 'unread' if 'unread' in v else 'stale' for k, v in sorted(by.items())[:MAX_STATE_AERODROMES]}}
 

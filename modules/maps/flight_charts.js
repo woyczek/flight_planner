@@ -11,8 +11,8 @@
 // SOG-0843 « périmé » (l'ergonome, 09/12 ; la maquette vol_en_cours_perime_390.png) : une carte d'un cycle ancien est MONTRÉE, marquée « périmé » avec son
 // cycle, jamais retirée sans un mot. Le cycle et l'état viennent d'AeroDB (chartUrl(proc, { detail: true }) → { url, cycle, outdated }, 0fd8d4a19 : le
 // cycle du fichier d'où vient l'adresse) ; une réponse en chaîne (une base d'avant) vaut « sans cycle » : rien n'est marqué.
-// SOG-0851 (le relais, 09/12) : « Cartes VAC absentes de ce poste : à télécharger dans Données. », UNE fois, en tête du bloc, quand l'état des cartes du poste
-// le dit (AeroDB.chartsLocal() : state 'ok' et vac === 0, la forme donnée par AeroDB) ; toute autre réponse (vac null, un autre état, vac > 0) : rien n'est dit.
+// SOG-0851, SOG-0903 lot 2 : « Carte VAC absente de ce poste : ouvrez-la… » par TERRAIN, en tête de son contenu, quand l'état des cartes du poste le dit
+// (AeroDB.chartsLocal() : state 'ok' et le terrain hors de vacAt, ou vac === 0) et que le terrain a une ligne VAC à ouvrir ; toute autre réponse : rien n'est dit.
 // La VAC d'un terrain vient d'AeroDB, de l'index des pages quand le fichier du terrain n'en liste pas (chartUrl, SOG-0851) : rien à changer ici.
 // SOG-0850 (la refonte du bloc, les règles de l'ergonome du 09/12, son esquisse acceptée par l'utilisateur) : CE fichier est le bloc des cartes, le même dans le
 // panneau du vol et sur la fiche d'un terrain (ad_charts.js) — une ligne de 38 px par carte au téléphone, le titre est le lien (plus de bouton « Carte »),
@@ -111,6 +111,8 @@ export const localOf = A => Promise.all([typeof A?.chartsLocal === 'function' ? 
 } : null);
 /** L'atlas VAC est-il absent de ce poste (SOG-0851) ? Seulement quand l'état des cartes le dit : { state: 'ok', vac: 0 } ; jamais deviné. */
 export const vacZero = l => l?.state === 'ok' && l.vac === 0;
+/** La VAC de CE terrain est-elle sur ce poste (SOG-0903 lot 2) ? true / false quand l'état des cartes le dit, sinon null : jamais devinée. */
+export const vacHere = (l, icao) => l?.state !== 'ok' ? null : Array.isArray(l.vacAt) ? l.vacAt.includes(icao) : l.vac === 0 ? false : null;
 /** Une carte demandée à AeroDB, avec son cycle : { url, cycle, outdated } ; null pour un refus, une erreur ou une adresse qui n'est pas https. */
 export const ask = (A, proc) => typeof A?.chartUrl === 'function' ? Promise.resolve().then(() => A.chartUrl(proc, {
   detail: true
@@ -375,7 +377,8 @@ export async function foldData(A, side, icao, p, local) {
       VAC: 0,
       IAC: 0
     },
-    vac0: vacZero(local),
+    vacHere: vacHere(local, icao),
+    vacNone: vacZero(local) && !local.vacAt?.length,
     pdf: typeof local?.pdf === 'boolean' ? local.pdf : null,
     pdfCause: pdfCauseWords(local?.pdfCause) ? local.pdfCause : null,
     // SOG-0850 (l'ergonome, 09/12) : pourquoi rien ne se dit de la superposition — pas de lanceur ici, le lanceur d'un autre poste (`paired`),
@@ -385,7 +388,7 @@ export async function foldData(A, side, icao, p, local) {
   };
 }
 
-/** Ce que le bloc sait : { key, folds: { dep, arr, altn } | null, vacAbsent } ; la lecture est refaite quand les terrains, les choix ou la base changent, puis `done`
+/** Ce que le bloc sait : { key, folds: { dep, arr, altn } | null } ; la lecture est refaite quand les terrains, les choix ou la base changent, puis `done`
  *  redessine le panneau. */
 function chartsOf(done) {
   const A = S.ctx?.aerodb,
@@ -398,8 +401,7 @@ function chartsOf(done) {
     const me = S;
     S.flCharts = {
       key,
-      folds: null,
-      vacAbsent: false
+      folds: null
     };
     const sides = [
       ['dep', p.dep],
@@ -414,8 +416,7 @@ function chartsOf(done) {
         if (S !== me || S.flCharts?.key !== key) return;
         S.flCharts = {
           key,
-          folds: Object.fromEntries(list),
-          vacAbsent: vacZero(local)
+          folds: Object.fromEntries(list)
         };
         done();
       }, () => {});
@@ -470,7 +471,7 @@ export function rowHtml(r, said = false) {
     // SOG-0843 « périmé » ; SOG-0850 (l'ergonome, 09/12) : le mot seul sur la ligne, le cycle et le sens dans l'infobulle ; rien quand le terrain ou
     // le sous-pli le dit déjà (said)
     // SOG-0903 : une carte que le lanceur garde (ouverte dans cette session) et que rien ne pose encore : la raison est dite, jamais un « Superposer » qui manque sans mot
-    kept = !r.lay && S.chKept?.get(r.url),
+    kept = !r.lay && !(r.told && S.chKept?.get(r.url) === 'kept') && S.chKept?.get(r.url),
     keptLine = kept ? `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? TX.flChartReading : kept === 'later' ? TX.flChartLater : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
@@ -550,7 +551,12 @@ export function termBody(scope, d) {
     // SOG-0843 (l'ergonome, 14 déc.) : une seule ligne de cause, la première qui tient ; la lecture des PDF absente du lanceur passe EN PREMIER — un lanceur sans elle ne lit aucune feuille
     // (le terrain est « pas encore lu ») : « Cartes pas encore lues. » s'efface devant elle
     vacRow = d.rows.some(r => r.kind === 'VAC') && !d.rows.some(r => r.kind === 'VAC' && r.lay),
-    pdfCause = d.pdf === false && !!d.pdfCause && !d.vac0 && vacRow,
+    // SOG-0903 lot 2 : la VAC de CE terrain absente du poste se dit ici, par terrain (au pluriel s'il en a plusieurs ; « ou téléchargez-les toutes » quand
+    // aucune VAC n'est sur le poste) ; dès qu'une de ses cartes est ouverte ou gardée, la ligne s'efface et c'est la ligne de la carte qui parle
+    vacs = d.rows.filter(r => r.kind === 'VAC'),
+    absent = d.vacHere === false && !!vacs.length && !vacs.some(r => S.chKept?.has(r.url)),
+    away = absent ? `<p class="mp-fl-vac0" data-charts-vac-absent>${esc(tt(vacs.length > 1 ? (d.vacNone ? TX.flVacAbsentAll : TX.flVacAbsent) : (d.vacNone ? TX.flVacAbsentOneAll : TX.flVacAbsentOne)))}</p>` : '',
+    pdfCause = d.pdf === false && !!d.pdfCause && d.vacHere !== false && vacRow,
     unread = d.unread && !pdfCause ? `<p class="f-muted mp-fl-say" data-charts-unread>${esc(tt(TX.adChUnread))}</p>` : '',
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
@@ -581,15 +587,20 @@ export function termBody(scope, d) {
       paired: TX.adChPaired,
       unread: TX.adChUnread
     } [d.noLay] : null,
-    // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » ne se dit plus nulle part ; la VAC dont aucune feuille n'est superposable dit sa CAUSE, une ligne, la première qui tient : l'atlas absent du
-    // poste (la ligne de tête), la lecture des PDF absente du lanceur (seulement quand pdf/status le dit), le calage automatique qui a échoué
-    vac = pdfCause ? pdfCauseWords(d.pdfCause) : d.known && !d.vac0 && vacRow && d.read.VAC > 0 ? TX.flCauseVac : null,
+    // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » ne se dit plus nulle part ; la VAC dont aucune feuille n'est superposable dit sa CAUSE, une ligne, la première qui tient : la VAC absente du terrain (dite en tête),
+    // la lecture des PDF absente du lanceur (seulement quand pdf/status le dit), le calage automatique qui a échoué
+    vac = pdfCause ? pdfCauseWords(d.pdfCause) : d.known && d.vacHere !== false && vacRow && d.read.VAC > 0 ? TX.flCauseVac : null,
+    // la cause dite, la ligne « pas encore calée » de la même VAC se tait : une seule raison
+    rows = vac ? d.rows.map(r => r.kind === 'VAC' ? {
+      ...r,
+      told: true
+    } : r) : d.rows,
     nolay = vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${esc(tt(vac))}</p>` : why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '';
-  return `<div class="mp-fl-in">${head}${unread}${d.rows.length ? `<ul class="mp-fl-charts">${d.rows.map(r => rowHtml(r, allOld !== null)).join('')}</ul>` : ''}${nolay}${subs}</div>`;
+  return `<div class="mp-fl-in">${away}${head}${unread}${rows.length ? `<ul class="mp-fl-charts">${rows.map(r => rowHtml(r, allOld !== null)).join('')}</ul>` : ''}${nolay}${subs}</div>`;
 }
 
-/** Le bloc « Cartes du vol » (la maquette, la refonte de SOG-0850) ; '' tant que la base n'a pas répondu, et quand aucun pli n'a de ligne et que rien n'est à dire
- *  de l'atlas VAC. Le nombre d'un pli compte toutes ses cartes, sous-plis compris. */
+/** Le bloc « Cartes du vol » (la maquette, la refonte de SOG-0850) ; '' tant que la base n'a pas répondu, et quand aucun pli n'a de ligne.
+ *  Le nombre d'un pli compte toutes ses cartes, sous-plis compris. */
 export function chartsHtml(phase, done) {
   const folds = chartsOf(done);
   if (!folds) return '';
@@ -613,7 +624,5 @@ export function chartsHtml(phase, done) {
         body: termBody('fl', f)
       });
     }).join('');
-  // SOG-0851 : la ligne de tête, une seule fois, avant les plis ; le bloc est dessiné pour elle seule quand aucun pli n'a de ligne (sans elle, le pilote devinerait)
-  const head = S.flCharts?.vacAbsent ? `<p class="mp-fl-vac0" data-charts-vac-absent>${esc(tt(TX.flVacAbsent))}</p>` : '';
-  return html || head ? `<section class="mp-fl-grp" data-follow-charts><h3 class="mp-fl-h">${esc(tt(TX.flCharts))}</h3>${head}${html}</section>` : '';
+  return html ? `<section class="mp-fl-grp" data-follow-charts><h3 class="mp-fl-h">${esc(tt(TX.flCharts))}</h3>${html}</section>` : '';
 }

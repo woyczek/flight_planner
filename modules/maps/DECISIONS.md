@@ -4239,3 +4239,11 @@ The user (11:35): « si on clique, c'est un lien externe, et le lanceur n'a touj
 ## 14 December 2026 — A plate just laid is framed clear of the banner and of the sheet (case D417)
 
 The ergonomist: « le bord nord de la planche passe derrière le bandeau ». **Laying frames the plate, clear of what covers the map** (the ergonomist, 14 December 2026; case D417): when the plate just laid is not entirely inside what is SEEN (the view less the banner of the laid chart at the top and the visible part of the sheet at the bottom; the four corners of its box, projected), the view is fitted on it with 30 px, plus the banner's height at the top and the sheet's at the bottom, each side bounded to 40 % of the map (`framePad`, `chart_overlay.js`). « Voir » fits the same way. A plate already whole in what is seen leaves the view where it is.
+
+## 14 December 2026 — « Carte VAC absente » per aerodrome (SOG-0903 lot 2; cases D387, D388)
+
+- **The ergonomist:** one state read per chart, the card reads it for its charts, Data sums it; the same line at its right reach. It replaces the single
+  line at the top of « Cartes du vol » (9 December), which left every aerodrome as soon as one VAC was on the workstation.
+- **Said only where there is something to open:** an aerodrome without a VAC row says nothing (« ouvrez-la » would point at nothing). The block is no
+  longer drawn for that line alone.
+- **One reason per VAC:** read and not calibrated, the cause at the foot of the aerodrome speaks and the row's « pas encore calée » is silent.
