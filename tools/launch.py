@@ -808,7 +808,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         # page servie avec sa propre politique (appairage du relais) : jamais encadrée, jamais en cache ; une seule
         # requête (pop : la connexion gardée ouverte sert la suivante avec les en-têtes communs)
-        strict = self.__dict__.pop('_strict_csp', '')
+        strict, framed = self.__dict__.pop('_strict_csp', ''), self.__dict__.pop('_framed_csp', '')  # framed : encadré par la suite, SA politique (satview_page)
         # rien d'ici n'est utilisable par une autre origine : ni encadré (« Synchroniser » cliqué à l'insu du pilote),
         # ni chargé comme script ou image par un autre site (en plus du contrôle Sec-Fetch-Site)
         self.send_header('X-Frame-Options', 'DENY' if strict else 'SAMEORIGIN')
@@ -817,7 +817,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         raw = getattr(self, 'path', '') or ''
         path = raw.split('?', 1)[0].lower()
         sandbox = path.startswith('/data/') and path.endswith(SANDBOXED)
-        self.send_header('Content-Security-Policy', strict or ("sandbox; " if sandbox else '') + csp_policy(path if path in cspmod.PAGES else ''))
+        self.send_header('Content-Security-Policy', framed or strict or ("sandbox; " if sandbox else '') + csp_policy(path if path in cspmod.PAGES else ''))
         # SOG-0430 (A2) : le profileur du navigateur (JS Self-Profiling, `Profiler`) n'existe que pour un document servi avec cet en-tête ; il ne décrit que le code de la MÊME origine (noms de fonctions et lignes,
         # jamais un argument ni une valeur) et n'ouvre aucune autre porte. Posé sur les SEULES pages HTML du cadre servies ici : jamais un script, un fichier de data/, un JSON, ni une page avec sa propre politique (strict).
         if not strict and not sandbox and not path.startswith('/data/') and (path in ('', '/') or path.endswith('.html')):
@@ -827,7 +827,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # l'analyse et laissaient voir la page à moitié construite ; le reste (pages, données) : revalidé à chaque fois,
         # jamais de script périmé (ni de type) en cache
         versioned = re.search(r'[?&]v=[0-9a-f]{6,}', raw)
-        self.send_header('Cache-Control', 'no-store' if strict else 'public, max-age=31536000, immutable' if versioned else 'no-cache')
+        self.send_header('Cache-Control', 'no-store' if strict or framed else 'public, max-age=31536000, immutable' if versioned else 'no-cache')
         super().end_headers()
 
     def guess_type(self, path):
@@ -972,6 +972,11 @@ class Setup(http.server.SimpleHTTPRequestHandler):
     def _post_chart_cache(self, path, body):      # SOG-0903 : garder la carte d'une adresse de la table fermée, rendre le lien local (tools/chart_cache.py)
         import chart_cache, chart_keep      # lot 2 : une carte du catalogue va dans data/local/ (servie de là) puis est lue et calée en tâche de fond
         return chart_cache.post(self, body, local=lambda u: chart_keep.locate(DATA, u), then=chart_keep.after(DATA, regen))
+
+    @route('GET', '/__setup/satview', public='poste')
+    def _get_satview(self, path):      # la vue satellite (frame/SPEC.md § 3.13) : gardes, assemblage et politique propre : tools/satview_page.py
+        import satview_page
+        return satview_page.serve(self, ROOT)
 
     @route('GET', '/__setup/chart-original', public='poste')
     def _get_chart_original(self, path):

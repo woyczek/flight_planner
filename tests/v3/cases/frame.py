@@ -35,6 +35,12 @@ Rules covered
 
 Cases: A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 A14 A15 A16 A17 A18 A19 A20 A25 A26 A27 A28 A29 A30 A31 A32 A33 A34 A43 A48 A49 A560.
 """
+import base64
+import importlib.util
+import struct
+import sys
+import tempfile
+import zlib
 import json
 import math
 import re
@@ -1618,14 +1624,14 @@ def a560(c):
     c.until("document.querySelectorAll('[data-hosts-group]').length > 0", what='the groups are drawn')
     groups = c.js("[...document.querySelectorAll('[data-hosts-group]')].map(s => [s.dataset.hostsGroup, s.dataset.module || '', [...s.querySelectorAll('[data-host]')].map(li => li.dataset.host)])")
     ids = [g[0] for g in groups]
-    c.eq(ids, ['fixed', 'config'] + ['modules'] * len(real['modules']) + ['pages', 'user', 'relay'],
+    c.eq(ids, ['fixed', 'config'] + ['modules'] * len(real['modules']) + ['pages'] * len(real['pages']) + ['user', 'relay'],
          'the origins in the launcher\'s order: code, configuration, one group per module, tool pages, yours, the launcher alone', what='groups')
     by = {g[0] + ':' + g[1]: g[2] for g in groups}
     c.eq(by['fixed:'], list(L.CSP_CONNECT), 'every host of the policy\'s fixed list is displayed, none added', what='fixed')
     c.eq(by['config:'], real['config'], 'the configuration\'s sites as read', what='config')
     for m, hosts in real['modules'].items():
         c.eq(by['modules:' + m], hosts, f'module « {m} »: the hosts of its meta.net, grouped by module', what='module ' + m)
-    c.eq(by['pages:'], sum(real['pages'].values(), []), 'the tool pages: the hosts of their own policy', what='pages')
+    c.eq([h for g in groups if g[0] == 'pages' for h in g[2]], sum(real['pages'].values(), []), 'the pages with a host of their own: one group each, their hosts', what='pages')
     c.eq(by['user:'], ['https://ajout.example.org'], 'the sites added on this computer', what='user')
     only = [h for h in real['relay'] if h not in {x.split('//', 1)[1].split('/')[0] for g in groups if g[0] != 'relay' for x in g[2]}]
     c.ok(only, only, 'the fixture has a relayed host no other list holds')
@@ -1644,11 +1650,11 @@ def a560(c):
     c.eq(norm(summ[0][4]).split(' · ')[0], title, 'the fold of the code carries the group title in the language of the run', what='title')
     c.eq([g[0] for g in summ if g[3]], ['user'], 'every fold is closed by default, but « Ajoutés par vous »', what='open folds')
     wrong = []
-    for g in summ:
+    for g, own in zip(summ, groups):
         if g[2]:
             m = re.search(r' · (\d+) (\S+)$', norm(g[4]))
             forms = {'fr': ('hôte', 'hôtes'), 'en': ('host', 'hosts'), 'de': ('Host', 'Hosts'), 'es': ('host', 'hosts')}[c.lang]
-            n = len(by[g[0] + ':' + g[1]])
+            n = len(own[2])
             if not m or '(s)' in g[4] or int(m.group(1)) != n or m.group(2) != forms[0 if (n < 2 if c.lang == 'fr' else n == 1) else 1]:
                 wrong.append(g[0] + ':' + g[4])
     c.eq(wrong, [], 'each fold says its count (« Code de la suite · 23 hôtes ») : the number of the hosts it holds, the noun agreed, never « (s) »', what='counts')
@@ -19524,3 +19530,199 @@ def a606(c):
         c.js(say, ['verdict 2', 'ok', True])
         c.eq(sorted(x['t'] for x in c.js(notes)), ['panne', 'verdict 2'], what='an error is never pushed away')
     c.js(clear)
+
+
+def _satview():
+    """tools/satview_page.py, the assembler of the satellite view."""
+    spec = importlib.util.spec_from_file_location('satview_page', Path(__file__).resolve().parents[3] / 'tools' / 'satview_page.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _plain_png(w, h, rgb):
+    raw = b''.join(b'\x00' + bytes(rgb) * w for _ in range(h))
+    chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+
+
+@case('A608', 'The satellite view: one sandboxed document with its own policy (scripts allowed by their hash only), an opaque origin that reads neither the storage nor the page; a GeoJSON line shows on the '
+      'imagery; marks, heading, ends of an axis and corners of a sheet are moved and said back through one port, nothing out of the closed list; a second load removes the view', 'A',
+      designs=('standard',), screens=True, phone=False, night=False, tags=('frame',),
+      rule='14 Dec 2026 (security session: the document, its policy, the port, the closed list; MapLibre in an opaque origin drops the messages of its worker unless the view says which origin it is).')
+def a608(c):
+    S = _satview()
+    root = Path(__file__).resolve().parents[3]
+    body, headers = S.build(str(root))
+    csp = headers['Content-Security-Policy']
+    parts = dict((d.split()[0], d.split()[1:]) for d in csp.split(';') if d.strip())
+    c.eq(parts['sandbox'], ['allow-scripts'], 'sandboxed by its own header, scripts only', what='sandbox')
+    c.ok(len(parts['script-src']) == len(S.SCRIPTS) and all(x.startswith("'sha256-") for x in parts['script-src']), parts['script-src'], 'one hash per script, nothing else', 'no self, no unsafe-inline', what='script-src')
+    c.eq([parts['default-src'], parts['connect-src'], parts['img-src']], [["'none'"], [S.SCOPE], ['data:', 'blob:', S.SCOPE]], 'the imagery is the only address', what='addresses')
+    with tempfile.TemporaryDirectory() as d:
+        Path(d, 'x.js').write_bytes(b'let a = 1;\r\nlet b = "</SCRIPT>";\r')
+        try:
+            S._read(d, 'x.js', ('</script',))
+            refused = False
+        except ValueError:
+            refused = True
+        c.ok(refused, refused, 'a source that could close its element is refused, whatever the case', 'refused', what='inline')
+        Path(d, 'y.js').write_bytes(b'\xef\xbb\xbfa\r\nb\rc')
+        c.eq(S._read(d, 'y.js', ()), 'a\nb\nc', 'line ends as the parser hashes them, no BOM', what='newlines')
+
+    tiles = {'ok': True}
+    tile = _plain_png(256, 256, (86, 112, 78))
+
+    def imagery(route):
+        if tiles['ok']:
+            route.fulfill(status=200, headers={'Access-Control-Allow-Origin': '*'}, content_type='image/png', body=tile)
+        else:
+            route.abort()
+
+    def view(route):
+        # as the launcher serves it: the headers of the document and the common ones
+        route.fulfill(status=200, body=body, headers={**headers, 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Frame-Options': 'SAMEORIGIN', 'X-Content-Type-Options': 'nosniff'})
+    c.context.route(re.compile(r'https://server\.arcgisonline\.com/'), imagery)
+    c.context.route(re.compile(r'/__setup/satview'), view)
+    c.open('hello')
+    c.until('!!window.SogFrame', timeout=20000, what='the frame')
+    mount = """async () => {
+      const V = await import('/frame/satview/parent.js');
+      const host = document.createElement('div'); host.id = 'satHost';
+      host.style.cssText = 'position:fixed;left:0;top:0;width:800px;height:600px;z-index:9999'; document.body.append(host);
+      window.sat = [];
+      const v = window.satView = V.mount(host, { title: 'satellite', on: { ready: () => sat.push({ t: 'ready' }), marker: m => sat.push(m), axis: a => sat.push(a), sheet: s => sat.push(s), fail: code => sat.push({ t: 'fail', code }) } });
+      v.view([43.5, 6], 13);
+      v.show({ markers: [{ id: 'pcd-1', lat: 43.5, lon: 5.97, cap: 90, label: '<b>LFXA</b>', state: 'check', edit: true }], axes: [{ id: 'ax-1', points: [[43.49, 6], [43.515, 6.03]], label: '12/30', state: 'ok', edit: true }] });
+    }"""
+    c.js(mount)
+    c.until("sat.some(m => m.t === 'ready' || m.t === 'fail')", timeout=45000, what='the view is ready')
+    c.eq(c.js('sat'), [{'t': 'ready'}], 'the view starts: its scripts ran under the policy', what='ready')
+    f = next(x for x in c.page.frames if x.url.endswith(S.PATH))
+    got = f.evaluate("""() => { const no = fn => { try { fn(); return false } catch { return true } };
+      return [self.origin, no(() => localStorage.length), no(() => parent.document.body), [...document.querySelectorAll('.sat-label')].map(e => e.textContent), document.querySelectorAll('.sat-label b').length] }""")
+    c.eq(got, ['null', True, True, ['<b>LFXA</b>', '12/30'], 0], 'opaque origin: neither the storage nor the page; a label is text', what='isolation')
+
+    def at(sel, i=0):
+        box = f.locator(sel).nth(i).bounding_box()
+        return box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+
+    def pixel(xy):
+        shot = base64.b64encode(c.page.screenshot()).decode()
+        return c.page.evaluate("""async ([s, x, y]) => { const im = await createImageBitmap(new Blob([Uint8Array.from(atob(s), ch => ch.charCodeAt(0))], { type: 'image/png' }));
+          const g = new OffscreenCanvas(im.width, im.height).getContext('2d'); g.drawImage(im, 0, 0); return [...g.getImageData(x, y, 1, 1).data].slice(0, 3) }""", [shot, round(xy[0]), round(xy[1])])
+    ends = at('.sat-end', 0), at('.sat-end', 1)
+    third = (ends[0][0] + (ends[1][0] - ends[0][0]) / 3, ends[0][1] + (ends[1][1] - ends[0][1]) / 3)
+    seen = None
+    for _ in range(40):
+        seen = pixel(third)
+        if seen == [29, 111, 216]:
+            break
+        c.wait(250)
+    c.eq(seen, [29, 111, 216], 'the line of the axis (a GeoJSON source) is drawn on the imagery, in the colour of « verified »', what='geojson')
+
+    def drag(sel, dx, dy, i=0, say=None):
+        before = c.js('sat.length')
+        for _ in range(3):
+            x, y = at(sel, i)
+            c.page.mouse.move(x, y)
+            c.page.mouse.down()
+            c.page.mouse.move(x + dx / 2, y + dy / 2, steps=4)
+            c.page.mouse.move(x + dx, y + dy, steps=4)
+            c.page.mouse.up()
+            try:
+                c.until('n => sat.length > n', arg=before, timeout=3000, what='a message after the gesture')
+                break
+            except Exception:
+                continue
+        return c.js('n => sat.slice(n)', before)
+    m = drag('.sat-pt', 60, 40)
+    c.ok(len(m) >= 1 and m[0]['t'] == 'marker' and sorted(m[0]) == ['cap', 'id', 'lat', 'lon', 't'] and m[0]['id'] == 'pcd-1' and m[0]['cap'] == 90 and m[0]['lon'] > 5.97 and m[0]['lat'] < 43.5, m,
+         'the mark moved east and south is said back', 'marker', what='mark')
+    m = drag('.sat-knob', -70, 70)
+    c.ok(len(m) >= 1 and m[0]['t'] == 'marker' and 90 < m[0]['cap'] < 270, m, 'the heading turned from east towards south is said back', 'cap', what='heading')
+    m = drag('.sat-end', 40, -30, i=1)
+    c.ok(len(m) >= 1 and m[0]['t'] == 'axis' and m[0]['id'] == 'ax-1' and m[0]['points'][0] == [43.49, 6] and m[0]['points'][1][1] > 6.03, m, 'the end moved is said back with the axis', 'axis', what='axis')
+    c.js("""() => { const k = new OffscreenCanvas(400, 300), g = k.getContext('2d'); g.fillStyle = '#b00020'; g.fillRect(0, 0, 400, 300);
+      satView.sheet({ id: 'sh-1', image: k.transferToImageBitmap(), corners: [[43.51, 5.98], [43.51, 6.02], [43.49, 6.02], [43.49, 5.98]], edit: true }); satView.opacity(1); }""")
+    for _ in range(40):      # (no wait_for_function in the view: its policy refuses a string to evaluate)
+        if f.locator('.sat-corner').count() == 4:
+            break
+        c.wait(250)
+    c.eq(f.locator('.sat-corner').count(), 4, 'four corners to take', what='corners')
+    c.wait(800)
+    m = drag('.sat-corner', 30, -20, i=1)
+    c.ok(len(m) >= 1 and m[0]['t'] == 'sheet' and m[0]['id'] == 'sh-1' and len(m[0]['corners']) == 4 and m[0]['corners'][0] == [43.51, 5.98] and m[0]['corners'][1][1] > 6.02, m, 'the corner moved is said back with the four', 'sheet', what='sheet')
+
+    bad = c.js("""() => { const P = SogSatProtocol, known = { markers: new Set(['a']), axes: new Set(), sheet: null };
+      const mk = x => ({ t: 'items', axes: [], markers: [{ id: 'a', lat: 1, lon: 2, cap: null, label: '', state: 'ok', edit: true, ...x }] });
+      return [P.toView(mk({})) !== null,
+        [mk({ lat: 91 }), mk({ lat: NaN }), mk({ cap: 360 }), mk({ state: 'x' }), mk({ label: 'x'.repeat(81) }), mk({ id: 'a b' }), mk({ color: 'red' }), { t: 'eval', code: '1' }, { t: 'opacity', value: 2 }, { t: 'sheet', id: 'a', image: {}, corners: [[1, 1], [1, 2], [0, 2], [0, 1]], edit: false }].map(x => P.toView(x)),
+        [{ t: 'marker', id: 'b', lat: 1, lon: 2, cap: null }, { t: 'marker', id: 'a', lat: 1, lon: 2, cap: null, write: true }, { t: 'axis', id: 'a', points: [[1, 1], [2, 2]] }, { t: 'save' }].map(x => P.fromView(x, known))] }""")
+    c.eq(bad, [True, [None] * 10, [None] * 4], 'out of the closed list, out of bounds or an unknown id: nothing', what='protocol')
+    # arrays with holes (security session, 14 Dec 2026): `every` and `map` skip them, so a sparse list passed as positions of null
+    holes = c.js("""() => { const P = SogSatProtocol, known = { markers: new Set(), axes: new Set(['a']), sheet: 's' }, half = [[1, 2], , ], none = new Array(2);
+      const axis = points => ({ id: 'a', points, label: '', state: 'ok', edit: true });
+      return [{ t: 'items', markers: [], axes: [axis(none)] }, { t: 'items', markers: [], axes: [axis(half)] }, { t: 'items', markers: new Array(1), axes: [] }, { t: 'items', markers: [], axes: new Array(1) }].map(x => P.toView(x))
+        .concat([{ t: 'axis', id: 'a', points: none }, { t: 'axis', id: 'a', points: half }, { t: 'sheet', id: 's', corners: new Array(4) }, { t: 'sheet', id: 's', corners: [[1, 1], [1, 2], [0, 2], , ] }].map(x => P.fromView(x, known))) }""")
+    c.eq(holes, [None] * 8, 'a list with a hole is refused, both ways', what='holes')
+
+    c.js("() => { const fr = document.querySelector('#satHost iframe'); fr.src = fr.src; }")
+    c.until("sat.some(m => m.t === 'fail')", timeout=20000, what='the second load is seen')
+    c.eq([c.js("sat.filter(m => m.t === 'fail')"), c.count('#satHost iframe')], [[{'t': 'fail', 'code': 'reloaded'}], 0], 'a second load: the view is removed', what='reload')
+
+    tiles['ok'] = False
+    c.js("() => { document.getElementById('satHost').remove(); }")
+    c.js(mount)
+    c.until("sat.some(m => m.t === 'fail')", timeout=45000, what='no imagery')
+    c.eq([c.js("sat.filter(m => m.t === 'fail')"), c.count('#satHost iframe')], [[{'t': 'fail', 'code': 'tiles'}], 1], 'no imagery: said once, the view and its marks stay', what='tiles')
+
+
+@case('A609', 'The launcher serves the satellite view (GET /__setup/satview) to THIS workstation only — loopback, its own Host, a page of the suite, no parameter — with the document\'s own policy, never kept, '
+      'framed by the suite only; the local network and the relay are refused; the general policy of the other addresses has no Esri host', 'A', static=True, tags=('frame',),
+      rule='14 Dec 2026 (the relay: the frame\'s own policy served to 127.0.0.1 only; the security session: the route under /__setup/, public « poste », never the relay).')
+def a609(c):
+    import io
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    S = _satview()
+    c.eq(L.ROUTES.get(('GET', S.PATH)), ('_get_satview', 'poste', False), 'the route is in the table, for this workstation only, never the relay', what='table')
+
+    def get(path, client='127.0.0.1', srv=None, headers=None):
+        h = L.Setup.__new__(L.Setup)
+        h.command, h.path, h.port, h.client_address, h.request_version, h.requestline = 'GET', path, 8000, (client, 50000), 'HTTP/1.1', 'GET ' + path + ' HTTP/1.1'
+        h.server = type('Srv', (), srv or {})()
+        h.headers = {k: v for k, v in {'Host': '127.0.0.1:8000', 'Sec-Fetch-Site': 'same-origin', **(headers or {})}.items() if v is not None}
+        h.wfile, h.close_connection, h.directory = io.BytesIO(), False, str(c.root)
+        h.do_GET()
+        head, _, body = h.wfile.getvalue().partition(b'\r\n\r\n')
+        lines = head.decode('latin-1').split('\r\n')
+        hd = {}
+        for x in lines[1:]:
+            k, _, v = x.partition(':')
+            hd.setdefault(k.strip().lower(), []).append(v.strip())
+        return int(lines[0].split()[1]), hd, body
+    st, hd, body = get(S.PATH)
+    want_body, want = S.build(str(c.root))
+    c.eq((st, body == want_body), (200, True), 'the page of this workstation gets the document', what='served')
+    c.eq([hd.get(k) for k in ('content-security-policy', 'cache-control', 'referrer-policy', 'x-frame-options', 'cross-origin-resource-policy', 'x-content-type-options')],
+         [[want['Content-Security-Policy']], ['no-store'], ['no-referrer'], ['SAMEORIGIN'], ['same-origin'], ['nosniff']],
+         'its own policy once and alone, never kept, framed by the suite only, the common guards unchanged', what='headers')
+    c.ok('access-control-allow-origin' not in hd, hd, 'no Access-Control-Allow-Origin', 'none')
+    refused = {'foreign Host': {'Host': 'evil.example:8000'}, 'other port': {'Host': '127.0.0.1:9999'}, 'another site': {'Sec-Fetch-Site': 'cross-site'},
+               'a sandboxed frame itself': {'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'iframe'}}
+    c.eq({k: get(S.PATH, headers=v)[0] for k, v in refused.items()}, {k: 403 for k in refused}, 'a foreign Host, another port, another site: refused', what='origin')
+    c.eq([get(S.PATH + '?x=1')[0], get(S.PATH, client='192.168.1.20')[0]], [404, 404], 'a parameter, or an address that is not loopback: not found', what='not here')
+    for what, srv in (('the local network', {'lan': True}), ('the relay', {'relay': True})):
+        st, hd, got = get(S.PATH, client='192.168.1.20' if srv.get('lan') else '127.0.0.1', srv=srv)
+        c.ok(st in (401, 403, 404, 503) and b'maplibre' not in got and not any('sha256-' in v for v in hd.get('content-security-policy', [])), [st, len(got)],
+             f'{what}: refused, neither the document nor its policy', 'refused', what=what)
+    direct = L.Setup.__new__(L.Setup)
+    for what, lan, relay in (('local network', True, False), ('relay', False, True)):      # the handler itself, behind the gates: 404
+        said = []
+        direct.server, direct.client_address, direct.path = type('Srv', (), {'lan': lan, 'relay': relay})(), ('127.0.0.1', 1), S.PATH
+        direct._json = lambda body, code=200: said.append(code)
+        direct._get_satview(S.PATH)
+        c.eq(said, [404], f'{what}: the handler says not found', what=what)
+    other = get('/frame/index.html')[1].get('content-security-policy', [''])[0]
+    c.ok('arcgisonline' not in other and "script-src 'self'" in other, other[:120], 'the other documents keep the policy of the suite, without the imagery host', 'unchanged', what='others')

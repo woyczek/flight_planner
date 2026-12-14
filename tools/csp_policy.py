@@ -123,6 +123,8 @@ def module_hosts(root):
 # script-src (les bibliothèques de la page sont celles du dépôt).
 PAGES = {
     '/apps/outils/pelicandromes/index.html': ['https://server.arcgisonline.com'],
+    # la vue satellite du cadre (frame/SPEC.md § 3.13) : le document porte SA politique, plus étroite (tools/satview_page.py) ; inscrit ici pour que Réglages la montre
+    '/__setup/satview': ['https://server.arcgisonline.com'],
 }
 
 
