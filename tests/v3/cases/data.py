@@ -19008,7 +19008,12 @@ def l1305(c):
     caveat = '[data-build] [data-pkg-upd] .f-msg'
     prog = lambda: norm(c.js(f"() => ['{line} [data-prog-step]', '{line} [data-prog-count]'].map(s => (document.querySelector(s) || {{}}).textContent || '').join('')"))   # the count carries its own space (« : 150 Mo sur 412 Mo »): joined BEFORE the blanks are collapsed
 
+    def says(sel, expected, what):
+        """Waits until the line `sel` SAYS `expected` (the text, not only the presence of an element: the reserve of the previous gesture may still be drawn)."""
+        c.until(r"([s, e]) => ((document.querySelector(s) || {}).textContent || '').replace(/\s+/g, ' ').trim() === e", arg=[sel, norm(expected)], timeout=20000, what=what)
+
     def update():
+        c.until("() => !!document.querySelector('[data-build] [data-verb=update]') && !document.querySelector('[data-build] [data-verb=update]').disabled", timeout=20000, what='the button « Mettre à jour » is live before the gesture')
         n = len(st['posts'])
         c.tap('[data-build] [data-verb=update]')
         return n
@@ -19038,6 +19043,7 @@ def l1305(c):
     # ---- 2. « Annuler ce paquet » cancels the package, NOT the update: a line says what is missing and that it restarts at the next « Mettre à jour »
     c.tap(f'{line} [data-act=pkg-stop]')
     c.until(f"!document.querySelector('{line}') && !!document.querySelector('{caveat}')", timeout=20000, what='the line after the cancellation')
+    says(caveat, W['cancelled'], 'the cancellation sentence')
     c.eq(txt(caveat), norm(W['cancelled']), 'after « Annuler ce paquet »: the line says what is missing and that the package restarts at the next « Mettre à jour »', what='cancelled line')
     c.eq(c.attr(caveat, 'data-kind'), 'warn', 'it is a caveat of the frame\'s typed lines (`KIND.reserve` is drawn `warn`)', what='kind')
     c.until(f"!!document.querySelector('{chip_sel}')", timeout=20000, what='the line of the state after the cancellation')
@@ -19050,8 +19056,7 @@ def l1305(c):
     now['row'] = {**plan_row, 'state': 'no-space', 'size': GB, 'free': 400 * MB}
     asked.clear()
     update()
-    c.until(f"!!document.querySelector('{caveat}') && !document.querySelector('{line}')", timeout=20000, what='the line of the room')
-    c.wait(600)
+    says(caveat, W['noroom'], 'the sentence of the missing room (the reserve of the cancellation is gone)')
     c.eq(txt(caveat), norm(W['noroom']), 'no room: « {pays} non pris : {demandé} demandé, {libre} libres. »', what='no-room line')
     c.eq(asked, [], 'nothing was taken, nothing was asked of the publisher', what='no take')
     c.until(f"!!document.querySelector('{chip_sel}')", timeout=20000, what='the line of the state after the missing room')
@@ -19062,16 +19067,14 @@ def l1305(c):
     now['row'] = dict(plan_row)
     now['changed'] = True
     update()
-    c.until(f"!!document.querySelector('{caveat}') && !document.querySelector('{line}')", timeout=20000, what='the line of the changed edition')
-    c.wait(600)
+    says(caveat, W['changed'], 'the sentence of the changed edition')
     c.eq(txt(caveat), norm(W['changed']), 'the publisher published another edition meanwhile: not taken, said in one line', what='changed line')
     # ---- 5. a plan row `to-take` WITHOUT a valid edition is not takable (the take is bound to the edition of the plan): said as unavailable, `take` is never called
     now['changed'] = False
     now['row'] = {**plan_row, 'edition': ''}
     asked.clear()
     update()
-    c.until(f"!!document.querySelector('{caveat}') && !document.querySelector('{line}')", timeout=20000, what='the line of the plan without a date')
-    c.wait(600)
+    says(caveat, W['nodate'], 'the sentence of the plan without a date')
     c.eq(txt(caveat), norm(W['nodate']), 'a plan without a valid date: not taken, said as unavailable', what='no-date line')
     c.eq(asked, [], 'and `base/package take` was never sent without the edition of the plan', what='no take without edition')
     # ---- 6. the take succeeds: no caveat, the update goes on to the build question
