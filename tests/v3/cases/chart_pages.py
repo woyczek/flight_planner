@@ -3679,3 +3679,40 @@ def k1613(c):
         c.eq(T.review_state(d.root)['present'], False, 'the file taken away: the line says none again', what='removed')
     finally:
         d.close()
+
+
+@case('K1705', 'The preferred hand of a circuit (SOG-0855, AeroDBChartPages.circuits / circuitVerdicts): `preferred` is MG, MD or null per runway, served ONLY when the reader gives it (a row marked `preferred: true`, on a runway with both hands), null otherwise and never deduced; a row with another value of the mark refuses the answer; the launcher verb carries the mark and refuses a bad one',
+      'K', tags=('chart-pages',), static=True,
+      rule='The relay (14 Dec 2026, SOG-0855): FORMAT-VAC.md foresees two hands with a preferred one (LFMI, LFLE) but circuitVerdicts gave hands = [MG, MD] without an order; `preferred: MG | MD | null`, served only when the reader gives it, never deduced')
+def k1705(c):
+    H, K = 'published_final_turn_glyph', 'a' * 64
+    row = lambda runway, hand, **kw: {'runway': runway, 'hand': hand, 'page': 1, 'handMethod': H, 'status': 'check', **kw}
+    good = {'ok': True, 'icao': 'LFZZ', 'cycle': '2026-11-26', 'outdated': False, 'sha256': K, 'reading': 1, 'epoch': 9, 'pages': 2, 'read': 2, 'rows': [], 'unread': []}
+    cases = {
+        'none given': [row('14', 'MG'), row('14', 'MD'), row('32', 'MG'), row('32', 'MD')],
+        'two runways': [row('14', 'MG', preferred=True), row('14', 'MD'), row('32', 'MG'), row('32', 'MD', preferred=True)],
+        'one hand only': [row('14', 'MG', preferred=True)],
+        'both marked': [row('14', 'MG', preferred=True), row('14', 'MD', preferred=True)],
+    }
+    body = ("const good=" + json.dumps(good) + ",cases=" + json.dumps(cases) + ",row=" + json.dumps(row('14', 'MG')) + ";const out={};"
+            "for(const [k,rows] of Object.entries(cases)){const r=await CP.circuits(async()=>({...good,rows}),'LFZZ',{});out[k]=(r.runways||[]).map(v=>[v.runway,v.verdict,v.hands,v.preferred]);}"
+            "out.unread=(await CP.circuits(async()=>({...good,rows:[{...row,preferred:true}],unread:['failed']}),'LFZZ',{})).runways.map(v=>[v.verdict,v.preferred]);"
+            "out.bad=[];for(const p of [false,'MG',1,null]){out.bad.push((await CP.circuits(async()=>({...good,rows:[{...row,preferred:p}]}),'LFZZ',{})).state);}"
+            "return out;")
+    o = _cp_run(c, body)
+    c.eq(o['none given'], [['14', 'two-hands', ['MG', 'MD'], None], ['32', 'two-hands', ['MG', 'MD'], None]], 'the reader gives no preference: two hands, preferred null (never deduced)', what='none')
+    c.eq(o['two runways'], [['14', 'two-hands', ['MG', 'MD'], 'MG'], ['32', 'two-hands', ['MG', 'MD'], 'MD']], 'a row marked preferred on a runway with both hands: that hand, per runway', what='given')
+    c.eq(o['one hand only'], [['14', 'mg', ['MG'], None]], 'a single hand has no preferred hand', what='single')
+    c.eq(o['both marked'], [['14', 'two-hands', ['MG', 'MD'], None]], 'both hands marked: no preference is served (two answers are none)', what='both')
+    c.eq(o['unread'], [['unread', None]], 'a runway that is not read serves no preference', what='unread')
+    c.eq(o['bad'], ['refused'] * 4, 'a mark that is not `true` refuses the answer', what='bad')
+    _mod()
+    import aero_chart_local as L
+    ok = {'reading': 9, 'rows': [{'id': 'LFZZ:14:MG:auto-p1', 'runway': '14', 'hand': 'MG', 'page': 1, 'sha256': K, 'handMethod': H, 'status': 'check', 'preferred': True}], 'unread': []}
+    c.eq(L.check_circuits(ok)['rows'][0]['preferred'], True, 'the file of local sources keeps a preferred mark', what='py good')
+    for bad in (False, 'MG', 1, None):
+        try:
+            L.check_circuits({**ok, 'rows': [{**ok['rows'][0], 'preferred': bad}]})
+            c.ok(False, str(bad), 'a mark other than true is refused by the launcher', what='py bad')
+        except Exception as e:
+            c.ok(type(e).__name__ == 'Refused', str(e), 'refused', what='py refused')

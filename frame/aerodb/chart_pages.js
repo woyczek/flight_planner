@@ -403,7 +403,10 @@
       .unread.some(x => !CIRCUIT_UNREAD.includes(x))) return bad;
     const seen = new Set();
     for (const r of res.rows) {
-      if (!plain(r) || Object.keys(r).length !== 5 || !['runway', 'hand', 'page', 'handMethod', 'status'].every(k => own(r, k)) ||
+      // `preferred: true` : la main que la carte marque comme préférée (deux mains, comme LFMI ou LFLE) ; absente quand le lecteur ne la donne pas
+      if (!plain(r) || Object.keys(r).length !== 5 + (own(r, 'preferred') ? 1 : 0) || own(r, 'preferred') && r.preferred !== true || ![
+          'runway', 'hand', 'page', 'handMethod', 'status'
+        ].every(k => own(r, k)) ||
         typeof r.runway !== 'string' || !RUNWAY.test(r.runway) || !CIRCUIT_HANDS.includes(r.hand) ||
         !int(r.page, 1, res.pages) || r.handMethod !== 'published_final_turn_glyph' || r.status !== 'check' || seen.has(r.runway + r.hand)
       ) return bad;
@@ -421,7 +424,10 @@
       rows: res.rows.map(r => ({
         runway: r.runway,
         hand: r.hand,
-        page: r.page
+        page: r.page,
+        ...(r.preferred === true ? {
+          preferred: true
+        } : {})
       })),
       unread: [...res.unread].sort()
     };
@@ -451,10 +457,14 @@
       const hands = CIRCUIT_HANDS.filter(h => read.rows.some(r => r.runway === runway && r.hand === h)),
         crossed = inBase.has(runway),
         reasons = why.length ? why : !hands.length || !crossed && known.official === true ? ['piste-non-trouvee'] : [];
+      // la main préférée : seulement quand le lecteur la donne (une ligne `preferred`) et que la piste a les deux mains ; sinon null, jamais déduite (SOG-0855)
+      const pref = hands.length === 2 ? CIRCUIT_HANDS.filter(h => read.rows.some(r => r.runway === runway && r.hand === h && r
+        .preferred === true)) : [];
       return {
         runway,
         verdict: reasons.length ? 'unread' : hands.length === 2 ? 'two-hands' : hands[0] === 'MG' ? 'mg' : 'md',
         hands: reasons.length ? [] : hands,
+        preferred: !reasons.length && pref.length === 1 ? pref[0] : null,
         proof: null,
         why: reasons,
         check: crossed || known.official === true ? 'recoupee' : 'non-recoupee'

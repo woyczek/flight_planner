@@ -198,10 +198,10 @@ def check_circuits(c):
         raise A.Refused('bad-shape')
     seen = set()
     for r in c['rows']:
-        A._exact(r, ('id', 'runway', 'hand', 'page', 'sha256', 'handMethod', 'status'))
+        A._exact(r, ('id', 'runway', 'hand', 'page', 'sha256', 'handMethod', 'status'), ('preferred',))      # `preferred: True`: the hand that the chart marks as preferred (FORMAT-VAC.md), when the reader gives it
         if not isinstance(r['runway'], str) or not CIRCUIT_RUNWAY.fullmatch(r['runway']) or r['hand'] not in CIRCUIT_HANDS or (r['runway'], r['hand']) in seen:
             raise A.Refused('bad-value')
-        if r['handMethod'] != CIRCUIT_METHOD or r['status'] != 'check' or not isinstance(r['id'], str) or not CIRCUIT_ID.fullmatch(r['id']):
+        if r.get('preferred', True) is not True or r['handMethod'] != CIRCUIT_METHOD or r['status'] != 'check' or not isinstance(r['id'], str) or not CIRCUIT_ID.fullmatch(r['id']):
             raise A.Refused('bad-value')
         A._int(r['page'], 1, AUTO_PAGES)
         A._text(r['sha256'], A.SHA, 64)
@@ -395,7 +395,7 @@ def circuits(data, icao, today):
         if c is None:      # a page whose circuits were not understood (another epoch of the tool): said, never an absence
             unread.add('failed')
             continue
-        rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status']} for x in c['rows']]
+        rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status'], **({'preferred': True} if x.get('preferred') is True else {})} for x in c['rows']]
         unread.update(c['unread'])
     cycle = rel.split('/')[1]
     return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'epoch': r['circuitReading'], 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
