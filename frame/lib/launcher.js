@@ -7,6 +7,8 @@
 //     tout le reste refusé sans appel ({ ok: false, status: 403, refused: true, route }) ; life (AbortSignal) : le
 //     démontage du module arrête les suivis de travaux en cours (le travail, lui, continue sur le lanceur : resume) ;
 //   · upload(route, fichier, { name, source, onProgress, signal }) : envoi d'un fichier (octets en corps) avec avancement et annulation (SOG-0199) ; refus d'un envoi : reason, message, expected, code, takes, running (rien d'autre du corps) ;
+//   · job(route, corps, { onProgress, signal }) : deux règles communes des gestes qui lancent un calcul (SOG-0659) — une demande identique (même route, même corps) à celle que cet écran fait tourner la
+//     rejoint (un seul POST) ; un refus 409 dont `running.id` est un travail que cet écran suit n'est jamais rendu : la demande attend la fin de ce travail puis part seule (un travail d'une autre main reste refusé) ;
 //   · protocole des travaux longs, fixe : POST <route> corps → { job: id } ; GET <route>?id=… → { id, state ('running' |
 //     'done' | 'error' | 'cancelled'), step, done, total, unit, log, result } ; POST <route>/cancel { id } ; GET <route>
 //     sans id → le travail en cours ou le dernier ({ job: null } sans travail). Déclarer la route d'un travail (« regen/job »)
@@ -243,11 +245,30 @@ export function launcherClient({
         key: 'job-cut'
       });
     };
+    // SOG-0659 : les travaux que CET écran suit (id → promesse réglée à leur fin) : un refus 409 dont `running.id` en est un est « ma propre opération », jamais « le lanceur est pris »
+    const ownEnds = new Map();
+    let launching = 0; // les demandes envoyées dont la réponse n'est pas encore lue : leur travail n'est pas encore dans `ownEnds`
     /** Suivi d'un travail id jusqu'à sa fin ; arrêt du suivi au démontage (detached) ; annulation sur signal. */
-    async function follow(r, id, {
+    function follow(r, id, opts) {
+      let done;
+      const end = new Promise(res => {
+          done = res;
+        }),
+        mine = new Set(),
+        also = x => {
+          mine.add(x);
+          ownEnds.set(x, end);
+        };
+      also(id);
+      return followJob(r, id, opts, also).finally(() => {
+        for (const x of mine) ownEnds.delete(x);
+        done();
+      });
+    }
+    async function followJob(r, id, {
       onProgress,
       signal
-    }) {
+    }, also) {
       const busy = () =>
         ({ // SOG-0841 : « pas maintenant » (409 occupé), la réponse que les écrans lisent déjà : le sol se tait, le NAT dit { busy }, jamais un échec
           ok: false,
@@ -297,6 +318,7 @@ export function launcherClient({
           if (st.gaveUp === true || Date.now() - ceded > YIELD_FOLLOW_MAX_MS) return busy();
           if (typeof st.resumedAs === 'string' && JOB_ID_RX.test(st.resumedAs)) {
             id = st.resumedAs;
+            also?.(id);
             ceded = 0;
           }
           continue;
@@ -319,8 +341,72 @@ export function launcherClient({
         };
       }
     }
-    /** Lance un travail long et le suit : { ok, state, result, … } à la fin. */
+    /** Lance un travail long et le suit : { ok, state, result, … } à la fin. Deux règles communes de tous les gestes qui lancent un calcul (SOG-0659, l'ergonome, 14 déc. 2026) :
+     *  1. une demande IDENTIQUE (même route, même corps) à celle que cet écran fait tourner ne repart pas : elle rejoint la même, un seul POST, un seul résultat (si celui qui l'a lancée l'abandonne par
+     *     son signal et pas elle, elle repart pour son compte) ;
+     *  2. « le poste est occupé » ne sort jamais pour l'opération que cet écran a lui-même lancée : le 409 porte `running`, dont l'identifiant dit qu'elle est à lui ; la demande attend alors la fin de cette
+     *     opération puis part seule. Un travail d'une autre main reste refusé (409, `running`), comme avant. */
     async function job(route, body, opts = {}) {
+      const r = routeOf(route);
+      if (!r || !under(r, routes)) return refuse(route);
+      let key = '';
+      try {
+        key = JSON.stringify([r, body ?? null]);
+      } catch {
+        key = ''; // un corps qui ne se sérialise pas n'a pas d'identité : il part seul
+      }
+      const stop = signal => signal ? new Promise(res => signal.addEventListener('abort', () => res(null), {
+        once: true
+      })) : null;
+      const live = key && flights.get(key);
+      if (live) {
+        const res = await (opts.signal ? Promise.race([live.p, stop(opts.signal)]) : live.p);
+        if (res === null) return {
+          ok: false,
+          cancelled: true,
+          route: r
+        }; // celui qui rejoint s'est arrêté : le travail des autres continue
+        if (res?.cancelled && live.signal?.aborted && !opts.signal?.aborted) return job(route, body,
+          opts); // l'autre l'a arrêté pour lui : celle-ci repart pour son compte
+        return res;
+      }
+      const p = (async () => {
+        for (let n = 0;; n++) {
+          const res = await launch(route, body, opts);
+          let mine = res?.status === 409 && res.running?.id ? ownEnds.get(res.running.id) : null;
+          for (let k = 0; res?.status === 409 && res.running?.id && !mine && launching > 0 && k < 5; k++) {
+            await sleep(10);
+            mine = ownEnds.get(res.running.id); // la réponse de ma demande précédente n'était pas encore lue
+          }
+          if (!mine || n >= 8) return res; // la borne : au-delà de huit attentes de ses propres travaux, le refus habituel
+          if (opts.signal?.aborted) return {
+            ok: false,
+            cancelled: true,
+            route: r
+          };
+          await (opts.signal ? Promise.race([mine, stop(opts.signal)]) : mine);
+          if (opts.signal?.aborted) return {
+            ok: false,
+            cancelled: true,
+            route: r
+          }; // arrêtée pendant l'attente : rien ne repart
+        }
+      })();
+      const flight = {
+        p,
+        signal: opts.signal
+      };
+      if (key) {
+        flights.set(key, flight);
+        const clear = () => {
+          if (flights.get(key) === flight) flights.delete(key);
+        };
+        p.then(clear, clear);
+      }
+      return p;
+    }
+    const flights = new Map(); // SOG-0659 : clé (route + corps) → { p, signal } : les demandes de cet écran en cours
+    async function launch(route, body, opts = {}) {
       const r = routeOf(route);
       if (!r || !under(r, routes)) return refuse(route);
       if (typeof before === 'function') {
@@ -348,6 +434,7 @@ export function launcherClient({
           /* le repère du cadre en échec : le travail part */
         }
       }
+      launching++;
       const who = String(author() || ''),
         s = await call(r, body && typeof body === 'object' && !Array.isArray(body) ? {
           ...body,
@@ -359,6 +446,7 @@ export function launcherClient({
           } :
           {}) // SOG-0916 : l'écran qui demande (la liste des travaux du lanceur le dit) ; une valeur hors liste est ignorée par le lanceur
         } : body ?? {});
+      launching--;
       if (s.ok === false) return s;
       if (!s.job) return {
         ok: false,
@@ -367,7 +455,7 @@ export function launcherClient({
       };
       const done = await follow(r, s.job, opts);
       // SOG-0432 (c) : une lecture pure que le lanceur a libérée (elle ne donnait plus signe de vie) est redemandée UNE fois, sans rien dire : un état qu'on relit ne coûte rien
-      if (done?.released && !opts.again && readOnlyJob(r, body)) return job(route, body, {
+      if (done?.released && !opts.again && readOnlyJob(r, body)) return launch(route, body, {
         ...opts,
         again: true
       });

@@ -6,10 +6,11 @@
 //   opName(running) → « Base · Télécharger (fr, gb) » : le jeu et le verbe de l'opération en mots (la table OPS : les mots que la suite a déjà, ceux de Données pour la base), ses zones ; '' sans opération lisible.
 //   busyText(running, t, fmtZ) → « Le poste est occupé : {opération}, depuis {heure}. Votre demande partira dès qu'il aura fini. » ; sans heure : sans « depuis » ; sans opération lisible : « Le poste
 //     est occupé par une autre opération. … ». `t` : la traduction du cadre ([fr, …], {jetons}) ; `fmtZ(iso)` : l'heure UTC (frame/lib/time.js).
-//   waiter({ free, show, hide, every, timer, life }) → { later(label, run), cancel(), pending() } : LA demande en attente de ce propriétaire (un seul par écran : une nouvelle
+//   waiter({ free, show, hide, every, timer, life }) → { later(label, run, { key }), cancel(), pending() } : LA demande en attente de ce propriétaire (un seul par écran : une nouvelle
 //     remplace l'ancienne) ; `later(label, run)` la dit (`show(label, cancel)` : « En attente : {label} » avec « Annuler »), puis interroge `free()` (vrai quand le poste est libre) toutes les
 //     `every` ms ; libre : `hide()`, puis `run()` — la demande repart seule ; si `run` rend encore un refus « busy » (status 409 ou reason 'busy'), elle reste en attente. `cancel()` ou la fin
 //     de `life` (AbortSignal : le démontage de l'écran) l'abandonne sans rien lancer.
+//     SOG-0659 : une demande IDENTIQUE (même `key`, à défaut le même libellé) à celle qui attend ou qui repart n'entre pas dans la file (ni seconde note, la dernière relance est gardée) ; deux demandes différentes : la seconde remplace la première.
 // Les textes (français seul, dette notée SOG-0680) : TX.
 
 // Les mots de chaque opération : { jeu: [mot], verbe: [mot] } ; une table fermée, un jeu ou un verbe inconnu se dit tel que le lanceur le nomme.
@@ -141,7 +142,8 @@ export function waiter({
   },
   life = null
 } = {}) {
-  let cur = null; // { label, run, id, token }
+  let cur = null; // { label, key, run, id, token }
+  let active = null; // SOG-0659 : la clé de la demande qu'on est en train de relancer (elle n'est plus « en attente », elle part)
   let seq = 0;
   const stop = () => {
     if (cur) timer.clear(cur.id);
@@ -174,24 +176,44 @@ export function waiter({
     }
     const {
       run,
-      label
+      label,
+      key
     } = cur;
     stop();
     hide();
     let res;
+    active = key;
     try {
       res = await run();
     } catch {
       return; // la demande a échoué pour une autre raison : c'est à l'appelant de la dire, jamais une boucle
+    } finally {
+      active = null;
     }
-    if (refusedBusy(res) && !life?.aborted) later(label, run); // un autre travail a pris la place : encore en attente
+    if (refusedBusy(res) && !life?.aborted) later(label, run, {
+      key
+    }); // un autre travail a pris la place : encore en attente
   };
-  /** Met la demande en attente (la remplace). */
-  function later(label, run) {
+  /** Met la demande en attente (la remplace). SOG-0659 : une demande IDENTIQUE (même `o.key`, à défaut le même libellé) à celle qui attend, ou qui est en train d'être relancée, n'entre pas dans la file :
+   *  ni seconde note ni minuterie neuve (la dernière `run` est gardée). Deux calculs différents qui portent le même libellé doivent passer `key`. */
+  function later(label, run, o) {
+    const key = String(o?.key ?? label ?? '').slice(0, 120);
+    if (active === key) return {
+      cancel
+    };
+    if (cur?.key ===
+      key
+    ) { // la même demande attend déjà : ni seconde note ni minuterie neuve, la dernière relance l'emporte (comme quand une demande en remplaçait une autre)
+      cur.run = run;
+      return {
+        cancel
+      };
+    }
     stop();
     const token = ++seq;
     cur = {
       label: String(label ?? '').slice(0, 120),
+      key,
       run,
       token,
       id: 0

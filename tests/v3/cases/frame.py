@@ -19160,3 +19160,127 @@ def a601(c):
     c.eq([r['has'], r['listed'], r['hasFilled'], r['titled'], r['filledAsked']], [True, True, False, True, ''], 'the icon is listed, has no filled variant (the call for one gives an empty string), and takes a title', what='api')
     c.eq([r['notList'], r['others']], [True, [True, True, True]], 'it is not « list »; list and map are untouched', what='others')
     c.check_errors()
+
+
+@case('A602', 'A gesture that starts a computation at the launcher is one request, and never « busy » for the screen\'s own computation (SOG-0659): the same request twice (a double tap) is ONE post and one shared result; another request while the screen\'s own job runs waits for it and starts alone — the refusal « Le lanceur est pris » is never said for what this screen started; a job somebody else runs is still refused with its `running`; the same request waiting or being sent again does not enter the queue twice (ctx.launcher.job, busy.later)', 'A',
+      designs=('standard',), screens=True, night=False, langs4=False,
+      rule="SOG-0659 (the ergonomist, 14 Dec 2026, the pilot's report on « Auto »: a second tap queued the level just asked for, and the screen said « le lanceur est occupé, voir la file »): two common rules for every gesture that starts a computation at the launcher — an identical request to the one that runs or waits does not enter the queue; « busy » is never said for the operation this screen itself started (the 409 carries `running`: that is where it is recognised)")
+def a602(c):
+    c.open('hello')
+    c.until("!!window.SogFrame", timeout=20000, what='the frame')
+    r = c.js("""async () => {
+      const L = await import('/frame/lib/launcher.js');
+      const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const st = { n: 0, posts: [], cur: null, done: {}, foreign: false };
+      const started = Math.floor(Date.now() / 1000) - 5;
+      const fake = async (url, init) => {
+        const u = new URL(url), post = (init?.method || 'GET') === 'POST';
+        if (!u.pathname.endsWith('/__setup/regen/job')) return json({}, 404);
+        if (post) {
+          const body = JSON.parse(init.body);
+          st.posts.push(body.args && body.args.level);
+          if (st.foreign) return json({ ok: false, reason: 'busy', running: { id: 'other1', set: 'base', verb: 'fetch', started } }, 409);
+          if (st.cur && !st.done[st.cur]) return json({ ok: false, reason: 'busy', running: { id: st.cur, set: 'route', verb: 'compute', started } }, 409);
+          st.cur = 'j' + (++st.n);
+          return json({ job: st.cur });
+        }
+        const id = u.searchParams.get('id');
+        if (!id) return json({ job: st.cur && !st.done[st.cur] ? { id: st.cur, state: 'running' } : null });
+        return json(st.done[id] ? { id, state: 'done', result: { ok: true, job: id } } : { id, state: 'running' });
+      };
+      const notes = [];
+      const lc = L.launcherClient({ root: location.origin + '/', fetch: fake, poll: 10, busyEvery: 30,
+        ui: [(text, kind, o) => notes.push([text, kind, o && o.key]), () => {}, (row, v) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m)] })
+        .forModule({ routes: ['regen/job'] });
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+      const ask = level => lc.job('regen/job', { set: 'route', verb: 'compute', args: { level }, why: 'flight-plan' });
+      const out = {};
+      // 1. the same request twice: ONE post, one shared result
+      const a = ask(380), b = ask(380);
+      await wait(60);
+      out.twice = { posts: st.posts.slice() };
+      st.done.j1 = true;
+      const [ra, rb] = await Promise.race([Promise.all([a, b]), wait(1500).then(() => [{}, {}])]);   // a bounded wait: a request that never ends is a failure of the case, not a hang
+      out.twiceRes = [ra.ok, rb.ok, ra.job, rb.job];
+      // 2. another request while the screen's own job runs: it waits for it, then starts alone; never « busy »
+      st.posts.length = 0;
+      const c1 = ask(390);
+      await wait(60);
+      const d1 = ask(400);
+      await wait(120);
+      out.own = { posts: st.posts.slice(), cur: st.cur };
+      st.done[st.cur] = true;
+      await wait(120);
+      const afterFirst = st.cur;
+      st.done[st.cur] = true;
+      const [rc, rd] = await Promise.race([Promise.all([c1, d1]), wait(1500).then(() => [{}, {}])]);
+      st.posts.length = 0;
+      const e1 = ask(420);
+      await wait(60);
+      const e2 = ask(430), e3 = ask(440);
+      await wait(80);
+      out.chain = st.posts.slice();                      // three own requests: the first runs, the two others are refused once (their own job) and wait
+      for (let i = 0; i < 5; i++) { st.done[st.cur] = true; await wait(80); }
+      const rs = await Promise.race([Promise.all([e1, e2, e3]), wait(1500).then(() => [])]);
+      out.chainRes = rs.map(x => x.ok ? 'ok' : (x.reason || 'x'));
+      // a request stopped by its signal while it waits for the own job: nothing starts again
+      const ac = new AbortController(), g1 = ask(450);
+      await wait(60);
+      const g2 = lc.job('regen/job', { set: 'route', verb: 'compute', args: { level: 460 }, why: 'flight-plan' }, { signal: ac.signal });
+      await wait(60);
+      const cut = st.posts.length;
+      ac.abort();
+      const gr = await Promise.race([g2, wait(500).then(() => ({ timeout: true }))]);
+      st.done[st.cur] = true; await g1; await wait(100);
+      out.abort = [gr.cancelled === true, gr.reason || null, st.posts.length - cut];
+      out.ownRes = [rc.ok, rc.reason || null, rc.status || null, rd.ok, rd.reason || null, rd.status || null, afterFirst !== undefined];
+      out.ownJobs = [rc.job, rd.job];
+      out.saidBusy = notes.filter(n => /pris|busy/i.test(n[0])).length;
+      // 3. a job somebody else runs is still refused, with the operation that runs
+      st.foreign = true;
+      const f = await ask(410);
+      out.foreign = [f.ok, f.status, f.reason, f.running && f.running.id];
+      st.foreign = false;
+      // 4. the same request waiting, or being sent again, does not enter the queue twice
+      notes.length = 0; st.posts.length = 0;
+      let ran = 0, gate;
+      const hold = new Promise(res => { gate = res; });
+      const run = async () => { ran++; await hold; return {}; };
+      st.cur = 'busy1'; st.done.busy1 = false;           // somebody holds the station
+      const free = () => { st.done.busy1 = true; };
+      lc.busy.later('Calcul du niveau FL380', run);
+      lc.busy.later('Calcul du niveau FL380', run);      // the same: nothing changes
+      out.waiting = [lc.busy.pending(), notes.length];
+      await wait(80);
+      free(); await wait(120);                           // free: it is sent again, and held there
+      out.sending = [ran];
+      lc.busy.later('Calcul du niveau FL380', run);      // the same again while it is being sent: not queued
+      out.dup = [lc.busy.pending()];
+      lc.busy.later('Calcul du niveau FL390', run);      // another one is queued
+      out.other = [lc.busy.pending()];
+      gate(); await wait(120);
+      // the same request waiting again: the latest `run` is kept, once (no second note, no new timer)
+      notes.length = 0; st.cur = 'busy2'; st.done.busy2 = false;
+      let a1 = 0, a2 = 0;
+      lc.busy.later('Calcul', async () => { a1++; return {}; });
+      lc.busy.later('Calcul', async () => { a2++; return {}; });
+      out.same = [lc.busy.pending(), notes.length];
+      st.done.busy2 = true; await wait(150);
+      out.newest = [a1, a2, lc.busy.pending()];
+      return out; }""")
+    c.eq(r['twice'], {'posts': [380]}, 'the same request twice: ONE post (the second joins the first)', what='double tap')
+    c.eq(r['twiceRes'], [True, True, 'j1', 'j1'], 'both callers read the same result', what='shared result')
+    c.eq(r['own']['posts'], [390, 400], 'another request while the own job runs: one refused post, no second job yet', what='own: waits')
+    c.eq(r['ownRes'][:6], [True, None, None, True, None, None], 'both requests end well: « busy » never reaches the screen for its own job', what='own: never busy')
+    c.eq(r['ownJobs'], ['j2', 'j3'], 'the second request started alone, after the first, as its own job', what='own: starts alone')
+    c.eq(r['chain'], [420, 430, 440], 'three requests of the same screen: one runs, the two others are refused once for their own job and wait', what='chain: posts')
+    c.eq(r['chainRes'], ['ok', 'ok', 'ok'], 'all three end well, one after the other: « busy » never reaches the screen, and the wait is bounded (eight) but long enough for a chain', what='chain: result')
+    c.eq(r['abort'], [True, None, 0], 'a request stopped by its signal while it waits for the own job is cancelled and nothing starts again', what='abort while waiting')
+    c.eq(r['saidBusy'], 0, 'nothing says « le lanceur est pris » for the screen\'s own computation', what='no sentence')
+    c.eq(r['foreign'], [False, 409, 'busy', 'other1'], 'a job somebody else runs is still refused, with its `running`', what='foreign')
+    c.eq(r['waiting'], ['Calcul du niveau FL380', 1], 'the same request waiting twice: one pending request, one note', what='waiting once')
+    c.eq(r['sending'], [1], 'free: it is sent again, once', what='sent once')
+    c.eq(r['dup'], [None], 'the same request being sent again is not queued a second time', what='not queued twice')
+    c.eq(r['other'], ['Calcul du niveau FL390'], 'a different request is still queued', what='another is queued')
+    c.eq((r['same'], r['newest']), (['Calcul', 1], [0, 1, None]), 'the same request waiting again keeps ONE pending request and ONE note; the latest run is the one that starts, once', what='latest run kept')
+    c.check_errors()
