@@ -5143,6 +5143,7 @@ def i79(c):
     if not bash:
         c.skip('no bash on this workstation')
     sh = (c.root / 'lancer.sh').read_text(encoding='utf-8')
+    find_sh = (c.root / 'tools' / 'find_python.sh').read_text(encoding='utf-8')                    # the search is ONE file, read by lancer.sh (I106)
 
     def run(mac, python3, others=(), brew=False):
         """python3: its version ('3.10.12', '3.15.2' or None: absent); others: the python3.1x present; brew: Homebrew present (it « installs » python3.14)."""
@@ -5151,6 +5152,8 @@ def i79(c):
             root.mkdir()
             stubs.mkdir()
             (root / 'lancer.sh').write_text(sh, encoding='utf-8', newline='\n')
+            (root / 'tools').mkdir()
+            (root / 'tools' / 'find_python.sh').write_text(find_sh, encoding='utf-8', newline='\n')
             stub = {'dirname': 'case "$1" in */*) echo "${1%/*}" ;; *) echo . ;; esac', 'uname': 'echo ' + ('Darwin' if mac else 'Linux'), 'open': 'echo "open $*"'}
             if python3:
                 ok = 0 if tuple(int(x) for x in python3.split('.')[:2]) >= (3, 11) else 1
@@ -5185,7 +5188,7 @@ def i79(c):
     code, out = run(False, '3.10.12')
     c.ok(code == 1 and 'Python 3.10.12 est trop ancien' in out and 'python.org' in out and 'RAN' not in out and 'sudo' not in out, (code, out[-400:]), 'Linux with a python3 3.10: the version is named, a package or python.org is suggested, nothing is installed without a word', what='Linux, too old')
     inst = (c.root / 'installer_bibliotheques.sh').read_text(encoding='utf-8')
-    c.ok("sys.version_info >= (3, 11)" in inst and 'for c in python3.12 python3.11 python3.14 python3.13 python3 python; do' in inst, 'installer_bibliotheques.sh', 'installer_bibliotheques.sh looks for the same versions, in the same order', what='installer')
+    c.ok("sys.version_info >= (3, 11)" in find_sh and 'for c in python3.12 python3.11 python3.14 python3.13 python3 python; do' in find_sh and re.search(r'^\. tools/find_python\.sh', inst, re.M) is not None, 'installer_bibliotheques.sh', 'installer_bibliotheques.sh looks for the same versions, in the same order, through the same file as lancer.sh (tools/find_python.sh)', what='installer')
 
     # tools/install_libs.py: a 3.10 is refused; the OCR group is offered under 3.11 and 3.12 only (rapidocr-onnxruntime), the PDF group from 3.11 on
     IL = importlib.import_module('install_libs')
@@ -6647,3 +6650,75 @@ def i105(c):
         if seen & readers and 'frame/lib/esc.js' not in loaded:
             holes.append((h, sorted(seen & readers)))
     c.eq(holes, [], 'every page that loads a reader of FrameEsc loads frame/lib/esc.js too (add <script src=".../frame/lib/esc.js?v=0"> before the other scripts)', what='pages without esc.js')
+
+
+@case('I106', 'The Python of the suite is searched by ONE function (tools/find_python.sh, read by lancer.sh and installer_bibliotheques.sh): the ACTIVE virtual environment ($VIRTUAL_ENV) comes first when its Python is 3.11 or newer, then the order of the suite; the chosen Python is said at the start, with the reason',
+      'I', static=True,
+      rule='Relais ergonomie, 14 Dec 2026 (the user in Git Bash: `. venv/Scripts/activate`, Python 3.12.10, then installer_bibliotheques.sh took python3.14 of another installation): the search tried python3.12, python3.11, python3.14 … before `python`, and the Windows venv has python.exe only. Red before: no tools/find_python.sh, a copy of the loop in each script')
+def i106(c):
+    root = c.root
+    fp = (root / 'tools' / 'find_python.sh').read_text(encoding='utf-8') if (root / 'tools' / 'find_python.sh').exists() else ''
+    lancer = (root / 'lancer.sh').read_text(encoding='utf-8')
+    inst = (root / 'installer_bibliotheques.sh').read_text(encoding='utf-8')
+    code = lambda t: '\n'.join(x for x in t.split('\n') if not x.lstrip().startswith('#'))
+    c.eq([bool(fp), 'find_python() {' in fp, 'for c in python3.12 python3.11 python3.14 python3.13 python3 python; do' in fp, 'Scripts/python.exe' in fp],
+         [True, True, True, True], 'tools/find_python.sh holds the search: the venv (bin/python and Scripts/python.exe of Windows), then the order of the suite', what='the file')
+    c.eq([(f, 'find_python() {' in code(t), re.search(r'^\. tools/find_python\.sh', code(t), re.M) is not None, 'python3.12 python3.11' in code(t)) for f, t in (('lancer.sh', lancer), ('installer_bibliotheques.sh', inst))],
+         [('lancer.sh', False, True, False), ('installer_bibliotheques.sh', False, True, False)], 'the two scripts read the file and keep no copy of the loop', what='no copy')
+    bash = shutil.which('bash')
+    if not bash:
+        c.ok(True, 'skipped', 'SKIPPED: bash is not here: find_python was not run')
+        return
+    tmp = Path(tempfile.mkdtemp(prefix='i106_'))
+    try:
+        def fake(path, version):
+            """An interpreter that answers the two questions of the script: `-c 'import sys; sys.exit(...)'` (3.11 or newer?) and `-c 'import sys; print(...)'` (its version)."""
+            path.parent.mkdir(parents=True, exist_ok=True)
+            ok = tuple(int(x) for x in version.split('.')[:2]) >= (3, 11)
+            path.write_text('#!/bin/sh\ncase "$2" in *sys.exit*) exit %d ;; *) echo %s ;; esac\n' % (0 if ok else 1, version), encoding='utf-8', newline='\n')
+            path.chmod(0o755)
+
+        def run(path_dir, venv=None):
+            env = {'PATH': str(path_dir).replace(chr(92), '/')}
+            if venv:
+                env['VIRTUAL_ENV'] = str(venv).replace(chr(92), '/')
+            r = subprocess.run([bash, '-c', '. tools/find_python.sh; find_python; echo "rc=$?"; echo "PY=$PY"'], cwd=str(root), env=env, capture_output=True, text=True, encoding='utf-8')
+            out = r.stdout.strip().split('\n')
+            return {'rc': next((x[3:] for x in out if x.startswith('rc=')), None), 'py': next((x[3:] for x in out if x.startswith('PY=')), None), 'said': ' '.join(x for x in out if not x.startswith(('rc=', 'PY='))), 'err': r.stderr.strip()}
+        norm = lambda p: str(p).replace(chr(92), '/')
+        # the user's case: a venv 3.12 active, python3.14 of another installation on the PATH (and python3.12 too: the venv still wins)
+        bin_ = tmp / 'bin'
+        fake(bin_ / 'python3.14', '3.14.7')
+        fake(bin_ / 'python3.12', '3.12.1')
+        venv = tmp / 'venv'
+        fake(venv / 'bin' / 'python', '3.12.10')
+        r = run(bin_, venv)
+        c.eq([r['rc'], r['py'], '3.12.10' in r['said'] and 'environnement virtuel actif' in r['said'], r['err']], ['0', norm(venv / 'bin' / 'python'), True, ''],
+             'a venv 3.12 active: it is the Python chosen, before python3.12 and python3.14, and the start-up line says its version and why', what='venv first')
+        # the venv of Windows (Git Bash): ONLY Scripts/python.exe, no python3.12 beside it; python3.14 of another installation first on the PATH — the user's case, red before
+        win = tmp / 'winvenv'
+        fake(win / 'Scripts' / 'python.exe', '3.12.10')
+        only14 = tmp / 'only14'
+        fake(only14 / 'python3.14', '3.14.7')
+        fake(only14 / 'python', '3.14.7')
+        r = run(only14, win)
+        c.eq([r['rc'], r['py'], '3.12.10' in r['said'] and 'environnement virtuel actif' in r['said']], ['0', norm(win / 'Scripts' / 'python.exe'), True],
+             'the Windows venv (python.exe alone in Scripts, python 3.12.10) wins over python3.14 and python of the PATH', what='windows venv')
+        # no venv: the order of the suite (python3.12 before python3.14)
+        r = run(bin_)
+        c.eq([r['rc'], r['py'], 'premier Python' in r['said'] and '3.12.1' in r['said']], ['0', 'python3.12', True], 'without a venv: the order of the suite, and the line says so', what='order')
+        # a venv too old: said once, the search goes on
+        old = tmp / 'old'
+        fake(old / 'bin' / 'python', '3.10.4')
+        r = run(bin_, old)
+        c.eq([r['rc'], r['py'], '3.10.4' in r['said'] and 'trop ancien' in r['said'], r['said'].count('trop ancien')], ['0', 'python3.12', True, 1], 'a venv in 3.10 is set aside with its version said, and the search goes on', what='old venv')
+        # a venv without a readable Python, and nothing else: no Python
+        ghost = tmp / 'ghost'
+        ghost.mkdir()
+        empty = tmp / 'empty'
+        empty.mkdir()
+        r = run(empty, ghost)
+        c.eq([r['rc'], r['py'], "n'a pas de Python lisible" in r['said']], ['1', '', True], 'a venv with no Python and nothing on the PATH: it fails, and says why the venv was set aside', what='ghost venv')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
