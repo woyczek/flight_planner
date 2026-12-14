@@ -18174,7 +18174,7 @@ def a515(c):
 
 @case('A516', 'Maintenance: the rail has an entry « Travaux du lanceur » (SOG-0916 b (d)) — with a launcher on this workstation only, one touch opens the card of the jobs in Settings; never from a paired device, never without a launcher',
       'A', langs4=True, designs=('standard',), screens=False, night=False, tags=('frame', 'settings'),
-      rule='SOG-0916 b (d) (the ergonomist, 11 Dec 2026): the permanent entries of the jobs are the line of the State card and the entry of Maintenance\'s rail (frame/lib/jobs_view.js navLink, pushed into APPS.maintenance.links)')
+      rule='SOG-0916 b (d) (the ergonomist, 11 Dec 2026): the permanent entries of the jobs are the line of the State card and the entry of Maintenance\'s rail (frame/lib/jobs_view.js railLinks, pushed into APPS.maintenance.links)')
 def a516(c):
     st = {'lan': False, 'server': True}
 
@@ -20584,4 +20584,41 @@ def k1754(c):
     c.ok(len(st['reads']) > n, len(st['reads']) - n, 'by one read of the list that the start asked for')
     c.eq(len(st['starts']), 2, 'two POST regen/job in all, the real ones of the page', what='posts')
     c.shot(f'K1754_{c.width}_{lang}_pastille.png')
+    c.check_errors()
+
+
+@case('A607', 'Maintenance: the rail has an entry « Cartes » after « Travaux du lanceur », with the launcher of the computer only (never from a paired device, never in the bar of the phone); it leads to #data?view=planches and is the only entry marked on that view, « Données » is not',
+      'A', langs4=True, designs=('standard',), screens=True, night=False, tags=('frame',),
+      rule='14 Dec 2026 (the session « V3 Cartes (Planches) » through the relay: the entry, its place, its address, its mark).')
+def a607(c):
+    st = {'lan': False}
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url).path
+        body = {'server': True, 'data': True, 'dataGit': False, 'host': 'TEST', 'lan': st['lan'], 'lnm': []} if u.endswith('/__setup/status') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    label = {'fr': 'Cartes', 'en': 'Charts', 'de': 'Karten', 'es': 'Cartas'}[c.lang]
+    c.open('data', app='maintenance', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('#fMenu a[data-link=charts]')", timeout=20000, what='the entry « Cartes » of the rail')
+    links = c.js("() => [...document.querySelectorAll('#fMenu a[data-link]')].map(a => a.dataset.link)")
+    c.eq(links[links.index('jobs') + 1], 'charts', 'right after the jobs of the launcher', what='place')
+    got = c.js("() => { const a = document.querySelector('#fMenu a[data-link=charts]'); return [a.getAttribute('href'), a.textContent.replace(/\\s+/g, ' ').trim()] }")
+    c.eq([got[0], norm(got[1])], ['#data?view=planches', norm(label)], 'its address, its name in the language of the run', what='entry')
+    c.eq(c.count('#fTabs a[href*="planches"]'), 0, 'never in the bar of the phone', what='tabs')
+    marked = "() => [...document.querySelectorAll('#fMenu a[aria-current=page]')].map(a => a.dataset.link || a.dataset.id)"
+    c.wait(600)
+    c.eq(c.js(marked), ['data'], 'on Données, Données alone is marked', what='data')
+    c.js("() => { location.hash = '#data?view=planches'; }")
+    c.until("!!document.querySelector('#fMenu a[data-link=charts][aria-current=page]')", timeout=8000, what='the mark on the view of the charts')
+    c.eq(c.js(marked), ['charts'], 'on that view, « Cartes » alone', what='charts')
+    c.js("() => { location.hash = '#data'; }")
+    c.until("!!document.querySelector('#fMenu a[data-id=data][aria-current=page]')", timeout=8000, what='back on Données')
+    c.eq(c.js(marked), ['data'], 'back: Données alone', what='back')
+    st['lan'] = True
+    c.open('data', app='maintenance', docs=LEVEL3, wait=False)
+    c.until("document.querySelectorAll('#fMenu li').length > 1", timeout=20000, what='the rail, from a paired device')
+    c.wait(1200)
+    c.eq(c.count('#fMenu a[data-link=charts]'), 0, 'from a paired device: no entry', what='paired')
     c.check_errors()

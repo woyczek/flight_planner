@@ -4071,7 +4071,7 @@
       menuKey = key;
       // liens de l'application (écran du cadre « #… » ou page de la suite, dans le même onglet) après ses modules
       ul.innerHTML = list.map(m => `<li><a href="#${esc(m.id)}${m.query ? `?${esc(m.query)}` : ''}" data-id="${esc(m.id)}" data-menu-view="${esc(new URLSearchParams(m.query || '').get('view') || '')}" data-landmark="${esc(m.id)}" title="${esc(t(m.label))}">${icon(m.icon)}<span class="f-nav-lab">${esc(t(m.label))}</span></a></li>`).join('') +
-        links.map(l => `<li><a href="${esc(l.href.startsWith('#') ? l.href : new URL(l.href, location.href).href)}" data-link="${esc(l.id)}" data-landmark="settings" title="${esc(t(l.label))}">${icon(l.icon)}<span class="f-nav-lab">${esc(t(l.label))}</span></a></li>`).join('') +
+        links.map(l => `<li><a href="${esc(l.href.startsWith('#') ? l.href : new URL(l.href, location.href).href)}" data-link="${esc(l.id)}"${l.module ? ` data-id="${esc(l.module)}" data-menu-view="${esc(l.view)}"` : ''} data-landmark="settings" title="${esc(t(l.label))}">${icon(l.icon)}<span class="f-nav-lab">${esc(t(l.label))}</span></a></li>`).join('') +
         // les pages de la V2 : toujours la dernière entrée, séparée par un filet, teinte atténuée (frame.css .f-legacy)
         `<li class="f-legacy"><a href="#legacy" data-link="legacy" data-landmark="settings" title="${esc(t(LEGACY.label))}">${icon('file')}<span class="f-nav-lab">${esc(t(LEGACY.label))}</span></a></li>`;
     }
@@ -6248,7 +6248,7 @@
   }
   async function boot() {
     if (window.sogLostScripts?.length) await import(`${ROOT}frame/lib/classic_replay.js`).then(m => m.replayLost()).catch(console.warn);
-    if (window.FrameJobsView) APPS.maintenance.links.push(window.FrameJobsView.navLink);
+    if (window.FrameJobsView) APPS.maintenance.links.push(...window.FrameJobsView.railLinks);
     noteLoad();
     try {
       Icons = await import(new URL('frame/lib/icons.js', ROOT).href);
