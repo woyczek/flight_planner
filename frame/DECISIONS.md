@@ -3988,3 +3988,11 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 - **What.** `notify(text, kind, { at: 'gesture' })`: on a computer (not a phone lying down) bottom right, above what is stuck there, left of the Map's round buttons. One at a time: the new one replaces the previous one. Shown at once: it takes no place in the top stack; on a phone it takes the place of the note shown, except an error.
 - **Limit.** It does not run the search for free room of the top stack (SOG-0886): the screen that uses it keeps that corner clear.
 - **Case.** A606 (390 and 1280).
+
+## 14 December 2026 — the satellite view is one sandboxed document (case A608)
+
+- **What.** `frame/satview/` and `tools/satview_page.py`; SPEC § 3.13. Conditions of the security session, which measured the sandbox and re-read this shape.
+- **Scripts by hash, inline.** The first shape (`script-src 'self'`) could not work behind the launcher: the requests of an opaque origin are cross-site and CORP refuses them. An exception to the guard was not asked; the single document is stricter.
+- **Assembled when asked**, not generated into the repository: no megabyte of MapLibre twice, no freshness to check.
+- **The route is under `/__setup/`** (`public='poste'`), which keeps the local network, the relay and the relaxed navigation out; it serves code only. If it ever reads or writes `data/`, the header `X-SOG-Setup` comes back.
+- **Not measured:** that the real Esri server answers an origin « null » (probe handed to the user).

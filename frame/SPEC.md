@@ -970,6 +970,7 @@ touch only the element they are given.
 | `frame/lib/jobs_view.js` | frame | Settings (`settings/jobs.js`) | « Launcher jobs » (SOG-0916): `accept` revalidates the list of the launcher (closed codes, short words, bounded numbers), `view` says it in lines of text in four languages (what — how long; who, from where · why; a third line for an anomaly or an explanation), `cutSay` tells a page whose job was cut who cut it; pure, classic script `window.FrameJobsView`, loaded with Settings. |
 | `frame/lib/airspace_entry.js` | Features SOG (SOG-0381; reviewed by the frame and Securisation) | maps (the perimeter band, the « Dans » / « Bientôt » lines and notes), the frame's watcher (`atc_watch.js`) | the ONE entry calculation for online controllers, pure: `atcParse` (closed fields only, never throws), `perimeterFor(P, c)` (AeroDB's perimeter), `entryOf`, `announceOf({ fix, items, opened, perimeter, read, t })` → the announcements (`'open'`, `'soon'`) |
 | `frame/lib/notes_more.js` | frame | the frame | the pile of floating notes holds three at most on a screen (SOG-0886): `FrameNotesMore.cap()` is how many are shown at once (one on a phone, three on a screen), `paint(box, n, t)` the chip « +n » at the end of the pile for the n notes that wait (never on a phone), `tap(n, o, drop)` the text of a note as a button when `notify` gets `o.tap` (SOG-0381); `notify` keeps the queue |
+| `frame/satview/` (`parent.js`, `view.js`, `view.css`, `protocol.js`) | frame | the screen « Relevés » | the satellite view, § 3.13 |
 | `frame/lib/sync_late.js` | frame | the frame | a synchronisation that no longer leaves shows (SOG-0911): `FrameSyncLate.of(j, now)` reads the launcher's `sync-status` (`ahead` + `changedTotal` waiting, `behind` not taken in unless `fetchOk` is false, `lastPush` the last successful send, else `last` when it pushed) into `{ waiting, behind, sendAt, pass, remote, exchange, off, stale, behindStale }` (stale: a remote and past 24 h with something waiting, at once when the exchange is not on); `form(launcher, exchange, late)` is `direct | exchange | off | none`, the words of the Synchronisation card follow it; `line` is the sentence of the global signal, `row` the line « Repository: last successful send on … · n changes waiting » of the Synchronisation card (« sending is not enabled on this workstation · n changes never sent » without the exchange); one notification per sense and per load, on `FrameData.onStatus`. `FrameData.noteSyncStatus(j)` is fed by `askState` and by the card; `status().late` carries the result; `syncState` lights the signal (state `pending`). A classic script loaded before `app.js` |
 | `frame/lib/ask_body.js` | frame | the frame | the body of a question of the frame (`ctx.ask`, the synchronisation question; moved out of `app.js` for the I65 ceiling): `FrameAskBody.paragraphs(text, esc)` (one `<p>` per text; `text` is a text or a list of texts) and `FrameAskBody.sections(o, esc)` (the titled groups `o.sections` and the grey note `o.note`, only escaped texts, never HTML). A classic script loaded before `app.js` (in the offline list of `sw.js`) |
 | `frame/lib/page_wait.js` | frame | the frame | the wait of a page that is not kept (SOG-0887): `FramePageWait.reset(view, label, t)` clears the view and poses the page's title at once, then the line « Chargement… » (`LINE`) only if the view still has no module after `DELAY` (300 ms); gone when any other node arrives in the view; **the wait has a bound** (SOG-0892): `reset(view, label, t, giveUp)` calls `giveUp()` after `BOUND` (12 s) if no other node has arrived, and `probe(href)` is the bounded read (4 s) the error card makes of the address; **the screens of the frame wait too** (SOG-0893): `reset(view, 'recette' | 'settings' | 'help' | 'roadmap' | 'signaler', t, giveUp)` takes the title from `TITLES`, the table the screens' own scripts read for their title (`showDoc` and `renderSettings` pose it, in the view or in the overlay over a mounted module). `FramePageWait.blame(href, t)` (SOG-0900): at a load failure only, reads the static imports of the head module again (same site, 3 s at most) and returns the first file that does not answer, answers an error or answers other than a script, for the secondary line (`data-dep`, under the sentence) and the details of the card. A classic script loaded before `app.js` (in the offline list of `sw.js`) |
@@ -1178,6 +1179,31 @@ which replaced `lan_access.py` and `relay_access.py`):
   network's view only (open / close, its code, its devices, forget). The old addresses lead there (`#relay-devices` →
   `#devices`, replaced in the history).
 - The only behaviour change: the local network's code went from 6 to 8 digits (one rule, one length).
+
+### 3.13 Satellite view (`frame/satview/`, `tools/satview_page.py`; 14 Dec 2026)
+
+World_Imagery tiles under marks the user moves (pélicandromes, hydrosurfaces, scooping axes, a chart sheet laid on the imagery). The imagery comes from a third
+host: it is shown in a **document of its own**, never in the page of the suite, whose policy does not change.
+
+- **The document** is assembled when asked from a closed list of files of the repository (style sheets, MapLibre, `protocol.js`, `view.js`; line ends LF; a source that
+  could close its element is refused) and served at `/__setup/satview` by the launcher, to this workstation only (never a device of the local network, never the relay).
+  Its policy, in its header: `sandbox allow-scripts; default-src 'none'; script-src` one SHA-256 per script (neither `'self'` nor `'unsafe-inline'`);
+  `style-src 'unsafe-inline'; connect-src` and `img-src` the World_Imagery path (`img-src` also `data: blob:`); `worker-src blob:; base-uri 'none';
+  form-action 'none'; frame-ancestors 'self'`; `Referrer-Policy: no-referrer`; `no-store`.
+  Inline scripts, because a sandboxed frame cannot load a script of the suite: its requests are cross-site and `Cross-Origin-Resource-Policy: same-origin` refuses them
+  (measured). No exception was made to either.
+- **The frame** is `sandbox="allow-scripts"`, never `allow-same-origin`: opaque origin, no storage, no access to the page or to the launcher.
+- **One port**, given at the first load only and accepted from the parent only; a second load removes the frame.
+- **Messages**, a closed list rebuilt field by field on both sides (`protocol.js`: an unknown type, an extra key, a number out of bounds or an unknown id gives nothing).
+  To the view: `theme`, `view`, `items` (marks and axes, bounded), `sheet` (an `ImageBitmap` of side ≤ 8192 and four corners), `opacity`. From the view:
+  `ready`, `marker`, `axis`, `sheet`, `tiles-failed`; only ids the suite sent as movable. Nothing is written without a button of the screen.
+- **In a screen**: `mount(host, { title, night, on })` of `frame/satview/parent.js`; texts, buttons and writes are the screen's. `zoom` is MapLibre's.
+- **MapLibre in an opaque origin** drops the messages of its worker (the page says the origin of its address, the worker « null »): `view.js` wraps `Worker` before any
+  map is made, here only; without it no GeoJSON ever shows, with no error (case A608 keeps it through an upgrade of MapLibre).
+- No glyph nor sprite address is allowed: labels are DOM text. A sheet is laid with a canvas source (no `blob:` in `connect-src`).
+- **In the launcher**: `GET /__setup/satview` (`public='poste'`: the gates of the local network and of the relay refuse it; loopback, the launcher's own Host, a page of the
+  suite, no parameter). The host is listed for that address in `tools/csp_policy.py` `PAGES`, so Settings shows it; the other documents keep the policy of the suite.
+- **To come**: « Ajuster la planche » (the screen « Planches » writes it; `view.js` moves one corner alone until then).
 
 ## 4. To come in the frame
 
