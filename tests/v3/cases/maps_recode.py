@@ -9564,6 +9564,10 @@ def d388(c):
     c.eq([m['sec']['nolay'], [f[4] for f in m['sec']['folds']], any(r[3] for r in m['sec']['direct'])],
          [['VAC non superposable : son calage automatique a échoué.'], ['Cartes d’approche : pas encore superposables.', None, None], False],
          'no calibrated chart (SOG-0843, the ergonomist, 14 Dec: « rien à superposer » is said nowhere): ONE cause per kind, the first that holds — the VAC read and not calibrated, then the approaches; nothing under the SIDs and the STARs; no « Superposer »', what='nothing calibrated')
+    if c.width < 1000:
+        c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }) } return true }")
+        c.wait(300)
+        c.shot(f'D388_standard_{c.width}_fr_approches_non_superposables.png')      # the ergonomist's screen: the Approches fold, « Cartes d'approche : pas encore superposables. »
     # 5. charts on the disk not read yet: « pas encore lues », and nothing said of the calibration; the atlas absent: the VAC head line
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 0, 'unread': True})
     c.eq([m['sec']['unread'], m['sec']['vac0'], m['sec']['nolay'], [f[4] for f in m['sec']['folds']]],
@@ -15811,11 +15815,16 @@ def d417(c):
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', True], [a[0], 2, 'Atterrissage à vue', 'page', True], [a[0], 3, 'AD-2.LFXA', 'file', False]]})
     c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue', U, 'Superposer'], ['VAC', 'Atterrissage à vue', U, 'Superposer']], []],
          'two calibrated sheets: ONE ROW each, named by its title read in the index, « Superposer » beside its link; no number of page, no line of cause (red before: no row offered, « rien à superposer »)', what='two sheets')
+    c.js("() => { document.querySelector('[data-ad-charts]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'D417_two_sheets_{c.width}.png')      # the ergonomist's screen: a terrain with two sheets, two rows, « Superposer » each
     c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Superposer', 'false']], 'the key of a row is its sheet (the file and the page), the page never said', what='keys')
     c.tap(f'[data-ad-charts] [data-lay="{a}:2"]')
     c.until("() => window.__d417.calls.length === 1", timeout=8000, what='the second sheet asked')
     c.eq([c.js("() => window.__d417.calls"), c.js(_D417_LAYS)], [[[a, 2]], [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Retirer', 'true']]],
          'the original asked by (file, page) of the row touched; its gesture says « Retirer », the other row stays « Superposer »', what='second laid')
+    c.wait(300)
+    c.shot(f'D417_sheet_laid_{c.width}.png')      # the ergonomist's screen: a sheet laid, its gesture says « Retirer »
     c.tap(f'[data-ad-charts] [data-lay="{a}:1"]')
     c.until("() => window.__d417.calls.length === 2", timeout=8000, what='the first sheet asked')
     c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Retirer', 'true'], [f'{a}:2', 'Superposer', 'false']], 'one chart laid at a time: laying one removes the other, with no question', what='replaced')
@@ -15830,6 +15839,7 @@ def d417(c):
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', False], [a[0], 2, 'Atterrissage à vue', 'page', False]]})
     c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, None]], ['VAC non superposable : son calage automatique a échoué.']],
          'no calibrated sheet: ONE line of cause for the kind, the first that holds (the VAC read, not calibrated)', what='none')
+    c.shot(f'D417_no_calage_{c.width}.png')      # the ergonomist's screen: a terrain without calage, its line of cause
     sec = card({'kinds': ['VAC'], 'pdf': False, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
     c.eq(sec['nolay'], ['La lecture des PDF n’est pas installée sur ce lanceur : voir Données › Lecture des PDF.'], 'the reading of the PDF absent, said by pdf/status: that cause comes first', what='pdf absent')
     sec = card({'kinds': ['VAC'], 'pdf': True, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
