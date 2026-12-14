@@ -431,9 +431,9 @@
    "app": "maintenance",
    "title": {
     "fr": "Missions (après la stabilisation) : missions communes du dépôt lues par tous, une mission engendre le vol (départ, rendez-vous, arrivée) et sa carte, usage…",
-    "en": "Missions (after the stabilisation): common missions of the repository read by all, a mission generates the flight (departure, rendezvous, arrival) and its map, \"crew member\" usage of the Pilot, CPCO a",
-    "de": "Missionen (nach der Stabilisierung): gemeinsame Missionen des Depots für alle lesbar, eine Mission erzeugt den Flug (Abflug, Treffpunkt, Ankunft) und seine Karte, Nutzung „Besatzungsmitglied“ des Pilo",
-    "es": "Misiones (tras la estabilización): misiones comunes del depósito leídas por todos, una misión genera el vuelo (salida, punto de encuentro, llegada) y su mapa, uso «tripulante» del Piloto, CPCO como te"
+    "en": "Missions (after the stabilisation): common missions of the repository read by all, a mission generates the flight (departure, rendezvous, arrival) and its map, \"crew member\" usage of the Pilot, CPCO as the third application once rebuilt",
+    "de": "Missionen (nach der Stabilisierung): gemeinsame Missionen des Depots für alle lesbar, eine Mission erzeugt den Flug (Abflug, Treffpunkt, Ankunft) und seine Karte, Nutzung „Besatzungsmitglied“ des Piloten, CPCO als dritte Anwendung nach dem Neubau",
+    "es": "Misiones (tras la estabilización): misiones comunes del depósito leídas por todos, una misión genera el vuelo (salida, punto de encuentro, llegada) y su mapa, uso «tripulante» del Piloto, CPCO como tercera aplicación cuando se rehaga"
    },
    "test": "Recharge la page. Missions, avec une affectation à ton trigramme dans les affectations de la V2 : un groupe « Mes missions affectées » montre la mission avec son décollage, son aéronef et son indicatif, le rendez-vous et les canaux quand ils sont donnés ; « Préparer ce vol » ouvre Carburant sur ce vol. Sans affectation à ton trigramme : pas de groupe.",
    "since": "2026-11-14",
@@ -461,9 +461,9 @@
    "app": "maintenance",
    "title": {
     "fr": "Administration : les quatre verbes pour chaque jeu de données (procédures, VAC, types et fiches d'appareils) et « Tout mettre à jour » ; mise à jour de la…",
-    "en": "Administration: the four verbs for every data set (procedures, VAC, aircraft types and sheets) and \"Update everything\"; suite update, workstation backup, folders; fleet and aircraft sheets edited in M",
-    "de": "Verwaltung: die vier Verben für jeden Datensatz (Verfahren, VAC, Flugzeugtypen und -blätter) und „Alles aktualisieren“; Aktualisierung der Suite, Sicherung des Rechners, Ordner; Flotte und Flugzeugblä",
-    "es": "Administración: los cuatro verbos para cada conjunto de datos (procedimientos, VAC, tipos y fichas de aeronaves) y «Actualizar todo»; actualización de la suite, copia de seguridad del equipo, carpetas"
+    "en": "Administration: the four verbs for every data set (procedures, VAC, aircraft types and sheets) and \"Update everything\"; suite update, workstation backup, folders; fleet and aircraft sheets edited in Maintenance",
+    "de": "Verwaltung: die vier Verben für jeden Datensatz (Verfahren, VAC, Flugzeugtypen und -blätter) und „Alles aktualisieren“; Aktualisierung der Suite, Sicherung des Rechners, Ordner; Flotte und Flugzeugblätter in der Wartung bearbeitet",
+    "es": "Administración: los cuatro verbos para cada conjunto de datos (procedimientos, VAC, tipos y fichas de aeronaves) y «Actualizar todo»; actualización de la suite, copia de seguridad del equipo, carpetas; flota y fichas de aeronaves editadas en Mantenimiento"
    },
    "test": "Relance le lanceur, recharge. Maintenance › Données, les autres jeux : chaque ligne dit son état et pourquoi (par exemple « Procédures · à faire — LF : téléchargé, pas construit », « Points VFR · à faire — incomplet »). « Tout mettre à jour » compte les mêmes jeux.",
    "since": "2026-11-13",
@@ -476,9 +476,9 @@
    "app": "maintenance",
    "title": {
     "fr": "Administration : la carte « Hôtes que la page peut contacter », en lecture seule, par catégorie et avec l'origine de chaque hôte (code, configuration du…",
-    "en": "Administration: the read-only card \"Hosts this page may contact\", by category and with the origin of each host (code, launcher configuration); a case checks that every provider of the table is there; ",
-    "de": "Verwaltung: die schreibgeschützte Karte „Hosts, die die Seite kontaktieren darf“, nach Kategorie und mit der Herkunft jedes Hosts (Code, Starter-Konfiguration); ein Fall prüft, dass jeder Anbieter der",
-    "es": "Administración: la tarjeta de solo lectura «Hosts que la página puede contactar», por categoría y con el origen de cada host (código, configuración del lanzador); un caso comprueba que cada proveedor "
+    "en": "Administration: the read-only card \"Hosts this page may contact\", by category and with the origin of each host (code, launcher configuration); a case checks that every provider of the table is there; never an editable list",
+    "de": "Verwaltung: die schreibgeschützte Karte „Hosts, die die Seite kontaktieren darf“, nach Kategorie und mit der Herkunft jedes Hosts (Code, Starter-Konfiguration); ein Fall prüft, dass jeder Anbieter der Tabelle dort ist; nie eine bearbeitbare Liste",
+    "es": "Administración: la tarjeta de solo lectura «Hosts que la página puede contactar», por categoría y con el origen de cada host (código, configuración del lanzador); un caso comprueba que cada proveedor de la tabla está; nunca una lista editable"
    },
    "test": "Réglages › Administration : « Hôtes que la page peut contacter » liste les hôtes rangés par origine, un pli fermé par origine avec son compte ; « Ajoutés par vous » est ouvert ; rien ne déborde au téléphone.",
    "since": "2026-12-12",
@@ -1914,7 +1914,7 @@
    "id": "SOG-0228",
    "app": "maintenance",
    "title": {
-    "fr": "Données : en attendant la refonte, replier « Paquets de pays », rapetisser et ranger à droite les « Mettre à jour », dire ce que compte « Zones de la couverture (75) », et mener de « 7 à reconstruire ",
+    "fr": "Données : en attendant la refonte, replier « Paquets de pays », rapetisser et ranger à droite les « Mettre à jour », dire ce que compte « Zones de la couverture (75) », et mener de « 7 à reconstruire » aux 7 zones",
     "en": "Data: until the redesign, fold “Country packs”, shrink the “Update” buttons, explain “Zones of the coverage (75)”, lead from “7 to rebuild” to the 7 zones",
     "de": "Daten: bis zur Neugestaltung „Länderpakete“ einklappen, „Aktualisieren“ verkleinern, „Zonen der Abdeckung (75)“ erklären, von „7 neu aufzubauen“ zu den 7 Zonen führen",
     "es": "Datos: hasta el rediseño, plegar «Paquetes de países», reducir los «Actualizar», explicar «Zonas de la cobertura (75)», llevar de «7 por reconstruir» a las 7 zonas"
@@ -5848,8 +5848,8 @@
    "id": "SOG-0529",
    "app": "pilote",
    "title": {
-    "fr": "Routes : LFBY → LFST au FL090, le calcul ne rend qu'un direct (ou rien) ; le plan de vol part avec un champ de route vide (Eurocontrol : EFPM214 MISSING ROUTE DATA) et « Copier pour Eurocontrol » refu",
-    "en": "Routes: LFBY → LFST at FL090, the engine returns only a direct (or nothing); the flight plan leaves with an empty route field (Eurocontrol EFPM214 MISSING ROUTE DATA) and “Copy for Eurocontrol” refuse",
+    "fr": "Routes : LFBY → LFST au FL090, le calcul ne rend qu'un direct (ou rien) ; le plan de vol part avec un champ de route vide (Eurocontrol : EFPM214 MISSING ROUTE DATA) et « Copier pour Eurocontrol » refuse sans dire quoi faire",
+    "en": "Routes: LFBY → LFST at FL090, the engine returns only a direct (or nothing); the flight plan leaves with an empty route field (Eurocontrol EFPM214 MISSING ROUTE DATA) and “Copy for Eurocontrol” refuses without saying what to do",
     "de": "Routen: LFBY → LFST auf FL090 liefert nur einen Direktflug (oder nichts); der Flugplan geht mit leerem Routenfeld (Eurocontrol EFPM214) und „Für Eurocontrol kopieren“ verweigert ohne Hinweis",
     "es": "Rutas: LFBY → LFST a FL090, el motor solo da un directo (o nada); el plan de vuelo sale con el campo de ruta vacío (Eurocontrol EFPM214) y «Copiar para Eurocontrol» rechaza sin decir qué hacer"
    },
@@ -7918,21 +7918,7 @@
    "state": "known"
   }
  ],
- "decisions": [
-  {
-   "id": "Q-0390",
-   "fiche": "",
-   "app": "",
-   "question": "Cartes d’approche, SID et STAR calées sur 3 points seulement : les offrir avec « calage sur 3 points, non contrôlé : à vérifier », sachant qu’environ 1 sur 9 serait posée fausse (mesuré au témoin), plausible et décalée, pas forcément visible ?",
-   "context": "Mesure d’AeroDB, 14/12, en similitude avec un témoin (mêmes mots imprimés, coordonnées permutées). À 4 points ou plus : fiable (1 fausse sur environ 2 000 essais), offert « calage automatique, à vérifier ». À 3 points, avec garde-fous (rotation 5° au plus, échelle dans la plage, écart moyen 3 pt au plus, terrain dans le cadre) : environ 1 sur 9 fausse. Un refus de ta part sur une planche tiendra d’un cycle à l’autre tant que la planche ne change pas (page « Cartes », lot C). L’ergonome propose oui, par ton mot du matin (« des informations partielles… en cours - à vérifier »), mais la décision de risque est la tienne.",
-   "options": [
-    "Oui, avec l’avertissement",
-    "Non, rien à 3 points"
-   ],
-   "since": "2026-12-14",
-   "state": "todo"
-  }
- ],
+ "decisions": [],
  "readers": [
   {
    "id": "Q-0385",
