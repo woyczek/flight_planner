@@ -376,6 +376,31 @@ def k2(c):
     c.ok(abs(d2['RW11'][0] - 50.327986) < 1e-5, f"RW11 = {d2.get('RW11')}", "50°19'40.75\" N")
 
 
+@case('K1708', 'SIA DATA pages: the named points are read whatever the page writes — seconds with a decimal COMMA and minutes with a typographic « ’ » (the form of some aerodromes) — and a name given twice with two '
+      'positions, on one page or on two, is said as a conflict and placed NOWHERE (not from the base either), never chosen silently; a position out of range is not read', 'K', static=True,
+      rule='the ergonomist, 14 Dec 2026 (the user: « On a les points, et le tableau d\'ordre. Je cherche la définition des points spécifiques (IAF, IF, FAF, MAPT...) »): the DATA_01 page of the AD 2 folder gives them; '
+           'Sécurisation: bounded child, bounded coordinates; invented data')
+def k1708(c):
+    P, fx, rows = _eaip(c)
+    bad = set()
+    page = ["AAA01 45°43'38,5'' N 000°11'30,4'' W X X", "AAA02 45°44’42,8’’ N 000°05’55,4’’ W X X", "AAA03 45°39'25,2\" N 000°23'10,4\" W X X",
+            "AAA04 45°33’35,2’’ N 000°17’14.1’’W X X", "AAA05 45°16'36.1'' N 000°01'20.1'' W", "( IF ILS/LOC RWY 08 )", "TWICE 45°00'00,0'' N 001°00'00,0'' E",
+            "TWICE 45°00'00,0'' N 001°00'00,0'' E", "CLASH 45°00'00,0'' N 001°00'00,0'' E", "CLASH 45°01'00,0'' N 001°00'00,0'' E", "CLASH 45°02'00,0'' N 001°00'00,0'' E",
+            "OUT01 99°00'00,0'' N 000°00'00,0'' E", "RW 05 45°00'00,0'' N 001°00'00,0'' E", "RW 23 46°00'00,0'' N 001°00'00,0'' E"]
+    got = P.parse_data01(page, bad)
+    want = {'AAA01': (45.727361, -0.191778), 'AAA02': (45.745222, -0.098722), 'AAA03': (45.657, -0.386222), 'AAA04': (45.559778, -0.287250), 'AAA05': (45.276694, -0.02225), 'TWICE': (45.0, 1.0)}
+    c.eq({k: (got.get(k) is not None and abs(got[k][0] - v[0]) < 1e-5 and abs(got[k][1] - v[1]) < 1e-5) for k, v in want.items()}, {k: True for k in want},
+         'comma seconds, typographic minute and second marks, a point printed twice at one place: all read (red before: only AAA05)', what='read')
+    c.eq((sorted(got), sorted(bad)), (sorted(want), ['CLASH']), 'CLASH (two positions on one page) is neither read nor silently chosen; 99° is not a latitude; « RW 05 … » is no point named RW (the position follows the name at once)', what='conflict and range')
+    pages = {'AD_2_LFZZ_DATA_01.pdf': ["BOTH1 45°00'00,0'' N 001°00'00,0'' E", "ONLY1 45°00'00,0'' N 001°10'00,0'' E"],
+             'AD_2_LFZZ_DATA_02.pdf': ["BOTH1 45°30'00,0'' N 001°00'00,0'' E", "ONLY2 45°00'00,0'' N 001°20'00,0'' E"]}
+    doc = P.build_aerodrome('LFZZ', sorted(pages), lambda n: pages[n], 'https://example.org/AIRAC-2026-10-01', '2026-10-01', lambda i: (10.0, 10.0))
+    said = [w for w in doc['warnings'] if 'BOTH1' in w]
+    c.eq(([w.split(': ', 1)[1] for w in said], sum('ONLY' in w for w in doc['warnings'])), (['conflicting positions for BOTH1; not placed'], 0),
+         'two DATA pages disagree on BOTH1: the conflict is said once, naming the file; the other points raise nothing', what='across pages')
+    c.eq(P.READER['version'], 2, 'the reading changed: the version of the reader goes up, so that files read before are read again', what='version')
+
+
 @case('K3', 'eAIP aerodrome file', 'K', static=True, rule='aerodb SPEC 5 quinquies: proc/<cycle>/<ICAO>.json at the common schema, status check')
 def k3(c):
     P, fx, rows = _eaip(c)

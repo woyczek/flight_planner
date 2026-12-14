@@ -43,20 +43,38 @@ CHART_KINDS = [('ADC', 'ADC'), ('APDC', 'APDC'), ('GMC', 'GMC'), ('SID', 'SID'),
                ('DATA', 'DATA'), ('MIA', 'MIA'), ('MVA', 'MVA'), ('AOC', 'AOC'), ('ARC', 'ARC'), ('PATC', 'PATC'), ('TEXT', 'TEXT')]
 
 
-def parse_data01(rows):
+def _data_text(row):
+    """Une page DATA écrit parfois les secondes avec une VIRGULE (« 38,0'' ») et les minutes avec « ’ » (LFBG, 14 déc. 2026 : aucun de ses 29 points n'était lu) : la forme que dms() lit, rien d'autre
+    n'est changé (les autres lecteurs gardent leur dms : une forme non standard lue là où elle n'est pas publiée serait un défaut)."""
+    row = re.sub(r"(\d{1,2}['’]\s*\d{1,2}),(\d{1,3})(?=\s*(?:''|\"|’’|”))", r"\1.\2", row)
+    return re.sub(r"(°\s*\d{1,2})’(?!’)", r"\1'", row)
+
+
+def parse_data01(rows, conflicts=None):
     """Coordonnées des points d'une page « DATA 01 » : { identifiant: (lat, lon) } ; les « REF ENR » n'y sont pas. Un point initial d'ILS peut s'imprimer « IG08L ( IF ILS/LOC RWY 08L )  48°58'16.5'' N … »
-    (Paris-CDG) : le nom, puis sa fonction entre parenthèses, puis la position."""
-    out = {}
+    (Paris-CDG) : le nom, puis sa fonction entre parenthèses, puis la position. Un nom donné deux fois à deux positions n'est pas gardé : il est mis dans `conflicts` (un ensemble, si donné), jamais
+    choisi sans le dire ; une position hors des bornes d'une latitude ou d'une longitude n'est pas lue."""
+    out, bad = {}, set() if conflicts is None else conflicts
+
+    def keep(name, c):
+        if not c or name in bad or not (abs(c[0]) <= 90 and abs(c[1]) <= 180):
+            return
+        if name in out and out[name] != c:
+            out.pop(name)
+            bad.add(name)
+        else:
+            out[name] = c
     for r in rows:
-        m = re.match(r'^(?:[←→]\s*)?([A-Z0-9]{2,6})\s+(?:\(\s*IF [^)]*\)\s+)?(\d.*)$', r)
+        r = _data_text(r)
+        m = re.match(r'^(?:[←→]\s*)?([A-Z0-9]{2,6})\s+(?:\(\s*IF [^)]*\)\s+)?(\d{1,2}°.*)$', r)
         c = m and dms(m.group(2))
         if c:
-            out[m.group(1)] = c
+            keep(m.group(1), c)
             continue
         m = re.match(r'^FAP/FAF (FL\d{2}[LRC]?)\s+(\d.*)$', r.strip())       # LFLL : le FAF d'une approche RNP est un point nommé FL17L, imprimé « FAP/FAF FL17L 45°50'52.3'' N … » (sans lui la table RNP restait sans position)
         c = m and dms(m.group(2))
         if c:
-            out[m.group(1)] = c
+            keep(m.group(1), c)
     return out
 
 
@@ -959,6 +977,7 @@ def build_aerodrome(icao, files, rows_of, base_url, cycle, resolve=None, vac=Non
     combien de pages l'AIP cite, combien ont été lues (page_families, SOG-0049) ; `resolve(id)` : (lat, lon) d'un point en route, ou None."""
     pages_of = pages_of or (lambda n: [rows_of(n)])
     coords, warnings, procs, used, formats = {}, [], [], [], []
+    data_conflicts = set()                # noms qu'une page DATA (ou deux) donne à deux positions : dits, jamais placés
     merges, dropped = {}, []             # points merge (clé : entrée, fusion, arc) ; procédures retirées (un bloc sans titre qui en répète une nommée)
     data_read = {}                        # page DATA → (pages du PDF, pages où l'on a lu du texte) : pour les familles
     faf, iff, faf_page, faf_details, matf = {}, {}, {}, {}, {}
@@ -967,9 +986,16 @@ def build_aerodrome(icao, files, rows_of, base_url, cycle, resolve=None, vac=Non
     for f in sorted(files):
         if re.search(r'_DATA_0\d\.pdf$', f):
             data_pages = pages_of(f)
-            data_rows = [r for pg in data_pages for r in pg]             # toutes les pages du PDF : les points et le FAF d'une page 2 comptent comme ceux de la première
+            data_rows = [_data_text(r) for pg in data_pages for r in pg]  # toutes les pages du PDF : les points et le FAF d'une page 2 comptent comme ceux de la première
             data_read[f] = (len(data_pages), sum(1 for pg in data_pages if pg))
-            coords.update(parse_data01(data_rows))
+            clash = set()
+            found = parse_data01(data_rows, clash)
+            clash |= {n for n, pos in found.items() if n in coords and coords[n] != pos}
+            for n in sorted(clash - data_conflicts):
+                data_conflicts.add(n)
+                coords.pop(n, None)
+                warnings.append(f'{f}: conflicting positions for {n}; not placed')
+            coords.update({n: pos for n, pos in found.items() if n not in data_conflicts})
             for rw, fix in parse_matf(data_rows).items():
                 if rw in matf_conflicts:
                     continue
@@ -1007,7 +1033,7 @@ def build_aerodrome(icao, files, rows_of, base_url, cycle, resolve=None, vac=Non
                 continue
             for g in table['groups']:
                 for leg in g['legs']:
-                    if leg['id'] and leg['id'] not in coords and resolve and resolve(leg['id']):
+                    if leg['id'] and leg['id'] not in coords and leg['id'] not in data_conflicts and resolve and resolve(leg['id']):
                         coords[leg['id']] = resolve(leg['id'])
             recs, w = records(icao, table, coords, f, cycle, ils_ctx)
             for m in table.get('point_merge', []):          # le système est le même sur toutes les pistes qui l'utilisent : une entrée, la liste des pistes
@@ -1396,7 +1422,7 @@ def icao_list(menu_html):
     return sorted(set(re.findall(r'FR-AD-2\.([A-Z]{4})-fr-FR\.html', menu_html)))
 
 
-READER = {'name': 'proc_sia', 'version': 1}
+READER = {'name': 'proc_sia', 'version': 2}
 """SOG-0864 : la version du lecteur des procédures de l'eAIP, définie ICI et nulle part ailleurs ; elle monte à chaque changement de RÉSULTAT (une table lue autrement, un point placé autrement, un champ
 de plus), jamais pour un changement de forme du code. Chaque fichier `proc/<cycle>/<OACI>.json` et chaque entrée de l'index la portent (`reader`) ; la garde « à jour » (regen/proc.py) la compare."""
 
