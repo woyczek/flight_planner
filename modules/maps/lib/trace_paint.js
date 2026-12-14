@@ -8,6 +8,9 @@
 // -.-.-.- pour les remorqueurs ou autre catégorie. vert : helicoptères. violet : départs. ») : la COULEUR dit la famille (ou le départ), le TIRET dit le rôle (ou la
 // catégorie), le CREUX ne dit que « non relu ». Ses correspondances sont les tables ci-dessous, et nulle part ailleurs ; une entrée n'y entre qu'avec la donnée qui
 // la porte (aujourd'hui `aircraft` : 'fixed' | 'rotary', et `kind` : 'circuit' | un cheminement ; ni rôle, ni départ, ni autre famille ne sont encore lus).
+// La table, fixée par l'utilisateur (14 déc. 2026 : « le tiret est toujours alternatif. s'il y a un tiret vert, il y a un trait plein vert aussi. oui, l'helicoptère est
+// vert. parfois violet pour le tracé des départs s'il y en a un. ») : COULEUR noir par défaut, vert l'hélicoptère, violet le départ (hélicoptère compris) ; TIRET
+// « alternatif » et rien d'autre, quelle que soit la couleur (plein = circuit normal) ; trait-point les remorqueurs ou une autre catégorie ; CREUX « non relu ».
 // L'ÉTAT dit d'où vient le tracé :
 //   'reviewed'   relu par une personne : trait plein, liseré du fond ;
 //   'xml'        le fichier d'extraction : le même trait (le fichier a sa propre fiche et ses propres mots, sur la fiche du terrain) ;
@@ -19,22 +22,17 @@ const FAMILY_INK = {
   fixed: ['#111111', '#f2f2f2'],
   rotary: ['#2e7d32', '#81c784']
 };
-/** Rôle → tiret : plein pour le circuit (et le cheminement). */
+/** Rôle → tiret : plein pour le circuit normal (et le cheminement) ; le tiret n'entrera qu'avec un rôle « alternatif » lu. */
 const ROLE_DASH = {
   circuit: []
-};
-/** L'hélicoptère reste en tirets 7-5, comme aujourd'hui, tant que l'utilisateur n'a pas dit si sa légende le fait vert plein (question de l'ergonome, 14 déc. 2026) :
- *  la seule entrée par famille du tiret, à retirer à sa réponse. */
-const FAMILY_DASH = {
-  rotary: [7, 5]
 };
 const MIN_BRANCH = 24, // une branche plus courte (px) ne porte ni flèche ni étiquette
   STATES = new Set(['reviewed', 'unreviewed', 'xml']);
 
 /** La couleur d'une famille ('fixed' | 'rotary') sur un fond clair ou sombre. */
 export const traceColor = (aircraft, dark) => (FAMILY_INK[aircraft] || FAMILY_INK.fixed)[dark ? 1 : 0];
-/** Le tiret d'un tracé : celui de sa famille s'il y en a un (l'hélicoptère, en attendant), sinon celui de son rôle, sinon plein. */
-const traceDash = (aircraft, role) => FAMILY_DASH[aircraft] || ROLE_DASH[role] || [];
+/** Le tiret d'un tracé : celui de son rôle, sinon plein (la famille ne donne jamais de tiret : elle dit la couleur). */
+const traceDash = role => ROLE_DASH[role] || [];
 
 /** Une pointe de flèche en (x, y) dans la direction `ang` (radians, repère du canevas), pleine ou en contour. */
 function head(ctx, x, y, ang, hollow) {
@@ -63,7 +61,7 @@ export function paint(ctx, toC, trace, {
   if (!ctx || !trace || !Array.isArray(trace.segments) || !STATES.has(state)) return false;
   const bg = theme.bg || '#ffffff',
     col = traceColor(trace.aircraft, !!theme.dark),
-    dash = traceDash(trace.aircraft, trace.kind),
+    dash = traceDash(trace.kind),
     hollow = state === 'unreviewed',
     w = trace.kind === 'circuit' ? 2.4 : 1.8,
     // [épaisseur, encre] dessinés l'un sur l'autre : le liseré du fond, puis le trait ; creux : le liseré, le trait large, le cœur du fond

@@ -446,8 +446,8 @@ paint(ctx, toC, trace, { state, theme }) // → true when something is painted
 
 The grammar of the VAC (the user, 14 Dec 2026): the COLOUR says the family (or the departure), the DASH the role (or the category), the HOLLOW « not reviewed » only;
 its correspondences are ONE set of tables at the head of the module (`FAMILY_INK`, `ROLE_DASH`), never values spread in the drawing, and an entry comes in only with
-the data that carries it. Today the data carries `aircraft` (`fixed`: black, white at night, solid; `rotary`: green, `traceColor(aircraft, dark)`) and `kind`; the
-helicopter keeps its dashes 7-5 until the user answers whether his legend makes it solid green. A REFUSED trace is
+the data that carries it. Today the data carries `aircraft` (`fixed`: black, white at night, solid; `rotary`: green, `traceColor(aircraft, dark)`) and `kind` (the
+helicopter is solid green: the user, 14 Dec 2026, « le tiret est toujours alternatif »; violet for a departure and dash for « alternative » come with their data). A REFUSED trace is
 never painted: the caller leaves it aside (the user, 14 Dec 2026: « tu peux les mettre sur la carte, s'ils n'ont pas été refusés »).
 
 ## 8. The weather cross-section: what maps reads from the frame and atmosphere
