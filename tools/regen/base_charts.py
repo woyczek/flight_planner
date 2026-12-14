@@ -24,8 +24,10 @@ ICAO = re.compile(r'^[A-Z0-9]{4,5}$')
 
 
 def check_build(a):
-    """Argument check (→ 400 if None): none, nothing else."""
-    return {} if a == {} or a is None else None
+    """Argument check (→ 400 if None): none, or { kept: true } (SOG-0903 lot 2: the build queued after a chart was kept, which reads no chart of a package)."""
+    if a == {} or a is None:
+        return {}
+    return {'kept': True} if isinstance(a, dict) and set(a) == {'kept'} and a['kept'] is True else None
 
 
 def check_read(a):
@@ -61,6 +63,12 @@ def build(job, args, ctx):
     def auto(originals, cancelled):
         k = done_before['vacs']
         return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step('lecture des cartes VAC', done + k, total + k, 'charts'))
+    if args.get('kept'):      # the charts opened in the Map: read and ADDED to the chart file, nothing else derived again (tools/chart_keep.py)
+        import chart_keep
+        try:
+            return chart_keep.add(ctx['data'], reader, auto, cancelled=job.cancelled)
+        except Exception:  # noqa: BLE001
+            return {'ok': False, 'reason': 'failed'}
     _take_package(job, ctx)
     import eaip_fr_package
     crowded = eaip_fr_package.crowded()      # SOG-0895: a folder of the launcher cut at the bound is said in the result (the screen writes the sentence)

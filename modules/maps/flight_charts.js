@@ -392,7 +392,7 @@ function chartsOf(done) {
     p = plan(),
     key = [p.dep, p.arr, p.altn, p.rwy.dep, p.rwy.arr, p.recs.SID?.id, p.recs.STAR?.id, p.recs.APP?.id, p.appChart?.name, p.appChart
       ?.runway,
-      S.dataEpoch || 0, S.ctx?.lang?.() || ''
+      S.dataEpoch || 0, S.chStamp || 0, S.ctx?.lang?.() || ''
     ].join('|');
   if (S.flCharts?.key !== key) {
     const me = S;
@@ -470,7 +470,8 @@ export function rowHtml(r, said = false) {
     // SOG-0843 « périmé » ; SOG-0850 (l'ergonome, 09/12) : le mot seul sur la ligne, le cycle et le sens dans l'infobulle ; rien quand le terrain ou
     // le sous-pli le dit déjà (said)
     // SOG-0903 : une carte que le lanceur garde (ouverte dans cette session) et que rien ne pose encore : la raison est dite, jamais un « Superposer » qui manque sans mot
-    keptLine = !r.lay && S.chKept?.has(r.url) ? `<span class="mp-fl-kept" data-chart-kept>${esc(tt(TX.flChartKept))}</span>` : '',
+    kept = !r.lay && S.chKept?.get(r.url),
+    keptLine = kept ? `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? TX.flChartReading : kept === 'later' ? TX.flChartLater : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
@@ -496,10 +497,28 @@ export function openTap(e, done) {
   const me = S;
   p.then(r => {
     if (S !== me || r?.via !== 'launcher') return;
-    (S.chKept ??= new Set()).add(url);
+    (S.chKept ??= new Map()).set(url, r.kept || 'kept');
     done?.();
+    if (r.kept === 'reading') awaitRead(me, A, url, done);
   }, () => {});
   return true;
+}
+
+/** SOG-0903 lot 2 : le lanceur lit et cale la carte en tâche de fond. Sa page paraît alors dans l'index de SON terrain (son titre est le nom publié du fichier) : on le relit toutes les 3 s,
+ *  2 minutes au plus (une lecture du lanceur, pas un rattrapage du DOM), puis le bloc est relu et « Superposer » offert s'il y a un calage, sinon la ligne dit « pas encore calée ». */
+async function awaitRead(me, A, url, done) {
+  const name = decodeURIComponent(url.split('/').pop() || '').replace(/\.pdf$/i, ''),
+    icao = /^AD[-_]2[._]([A-Z0-9]{4})(?![A-Z0-9])/.exec(name)?.[1];
+  let read = false;
+  for (let n = 0; icao && !read && n < 40 && S === me; n++) {
+    await new Promise(ok => setTimeout(ok, 3000));
+    const pages = await quiet(() => A.chartPages(icao));
+    read = !!pages?.pages?.some(p => p?.title === name);
+  }
+  if (S !== me) return;
+  S.chKept.set(url, read ? 'kept' : 'later');
+  S.chStamp = (S.chStamp || 0) + 1; // la clé des blocs change : ils relisent l'index, la carte vient d'y entrer
+  done?.();
 }
 
 /** Les lignes d'une liste : simple jusqu'à sept, au-delà rangées par piste avec un intitulé par groupe (« Piste 27 », dans l'ordre où les pistes paraissent ;

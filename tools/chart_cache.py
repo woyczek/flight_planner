@@ -197,7 +197,7 @@ def _tick(now):
     return True
 
 
-def prepare(url, ua='', folder=None, opener=None, now=None):
+def prepare(url, ua='', folder=None, opener=None, now=None, local=None):
     """Make sure that the chart of `url` is kept. → { ok: True, link, fetched: bool } | { ok: False, reason } with reason in
     'url' (not an address of the closed table), 'busy' (a fetch is under way), 'rate', 'too-large', 'not-pdf', 'unreachable', 'disk'. The page keeps the remote link on any refusal."""
     folder = folder or FOLDER
@@ -205,7 +205,7 @@ def prepare(url, ua='', folder=None, opener=None, now=None):
     if parts is None:
         return {'ok': False, 'reason': 'url'}
     host, path = parts
-    if find(host, path, folder):
+    if (local is not None and local(f'https://{host}{path}')) or find(host, path, folder):      # a chart already in data/local/ (lot 2) is served from there: no request
         return {'ok': True, 'link': link(host, path), 'fetched': False}
     if not _FETCH.acquire(blocking=False):
         return {'ok': False, 'reason': 'busy'}
@@ -299,13 +299,13 @@ def workstation(h, post=False):
     return h._allowed() if post else h.headers.get('Sec-Fetch-Dest') in ('document', 'iframe', 'embed', 'object')
 
 
-def serve(h, folder=None):
-    """GET /__cache/<host>/<path>: the kept copy, or a refusal; NEVER a fetch. 403 for the guards, 404 when there is no copy."""
+def serve(h, folder=None, local=None):
+    """GET /__cache/<host>/<path>: the copy of data/local/ (`local(url)`, lot 2) or the kept copy, or a refusal; NEVER a fetch. 403 for the guards, 404 when there is no copy."""
     folder = folder or FOLDER
     t = target(h.path)
     if t is None or not workstation(h):
         return h._json({'error': 'refusé'}, 403)
-    p = find(t[0], t[1], folder)
+    p = (local(f'https://{t[0]}{t[1]}') if local is not None else None) or find(t[0], t[1], folder)
     if p is None:
         return h._json({'error': 'absent'}, 404)
     try:
@@ -325,9 +325,10 @@ def serve(h, folder=None):
     return None
 
 
-def post(h, body, folder=None):
+def post(h, body, folder=None, local=None, then=None):
     """POST /__setup/chart-cache/prepare { url }: keep the chart of an address of the closed table and answer { ok, link, fetched } | { ok: false, reason }; the page keeps the remote link on a refusal.
-    The guards of `workstation(post=True)`; the body is exactly { url: <string of 600 signs at most> }."""
+    The guards of `workstation(post=True)`; the body is exactly { url: <string of 600 signs at most> }.
+    `then(url, copy)` (lot 2, tools/chart_keep.py) gives a kept chart its place in data/local/ and says 'reading' while it is being read: the answer then carries `kept`."""
     folder = folder or FOLDER
     import json
     if not workstation(h, post=True):
@@ -338,5 +339,9 @@ def post(h, body, folder=None):
         a = None
     if not isinstance(a, dict) or set(a) != {'url'} or not isinstance(a['url'], str) or len(a['url']) > 600:
         return h._json({'ok': False, 'reason': 'url'}, 400)
-    r = prepare(a['url'], h.headers.get('User-Agent') or '', folder)
+    r = prepare(a['url'], h.headers.get('User-Agent') or '', folder, local=local)
+    if then is not None and r['ok']:
+        state = then(a['url'], find(*split(a['url']), folder, touch=False))
+        if state:
+            r = {**r, 'kept': state}
     return h._json(r, 200 if r['ok'] else 409 if r['reason'] in ('busy', 'rate') else 502 if r['reason'] in ('unreachable', 'too-large', 'not-pdf', 'disk') else 400)

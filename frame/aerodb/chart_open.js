@@ -40,7 +40,8 @@
     } catch {}
   }
 
-  /** Demander au lanceur de garder la carte : le lien local ABSOLU, ou null (refus, erreur, réponse hors forme, ou plus de WAIT_MS). */
+  /** Demander au lanceur de garder la carte : { link: le lien local, kept: 'reading' (son calage est en cours) | 'later' (calée à la prochaine lecture de Données) | null }, ou null (refus, erreur,
+   *  réponse hors forme, ou plus de WAIT_MS). */
   async function prepare(url, env, ms) {
     const ctl = new AbortController(),
       timer = setTimeout(() => ctl.abort(), ms);
@@ -62,8 +63,12 @@
       const text = await res.text(),
         a = text.length <= MAX_ANSWER ? JSON.parse(text) : null,
         link = a && a.ok === true && typeof a.link === 'string' ? a.link : '';
-      return LOCAL.test(link) && !/\.\.|\/\/|%2e|%2f|%5c|%25/i.test(link) ? link :
-        null; // jamais « .. » ni « // », écrits ou encodés : le lien reste sous /__cache/
+      // jamais « .. » ni « // », écrits ou encodés : le lien reste sous /__cache/
+      if (!LOCAL.test(link) || /\.\.|\/\/|%2e|%2f|%5c|%25/i.test(link)) return null;
+      return {
+        link,
+        kept: a.kept === 'reading' || a.kept === 'later' ? a.kept : null
+      };
     } catch {
       return null;
     } finally {
@@ -71,16 +76,19 @@
     }
   }
 
-  /** Ouvrir la carte dans l'onglet `w` (ouvert par l'appelant, dans le clic) : { ok: true, via: 'launcher', fetched? } | { ok: true, via: 'remote' } ; `url` : l'adresse d'origine (https).
+  /** Ouvrir la carte dans l'onglet `w` (ouvert par l'appelant, dans le clic) : { ok: true, via: 'launcher', kept? } | { ok: true, via: 'remote' } ; `url` : l'adresse d'origine (https).
    *  `env` = { here, lan, root (l'adresse du lanceur), get(adresse, options) → Response } ; `o.ms` : l'attente (12 s par défaut ; les essais la réduisent). */
   async function open(w, url, o, env) {
     waiting(w, o);
-    const link = env?.here && !env.lan ? await prepare(url, env, Number.isFinite(o?.ms) && o.ms > 0 ? o.ms : WAIT_MS) : null;
-    if (link) {
-      go(w, new URL(link.slice(1), env.root).href);
+    const got = env?.here && !env.lan ? await prepare(url, env, Number.isFinite(o?.ms) && o.ms > 0 ? o.ms : WAIT_MS) : null;
+    if (got) {
+      go(w, new URL(got.link.slice(1), env.root).href);
       return {
         ok: true,
-        via: 'launcher'
+        via: 'launcher',
+        ...(got.kept ? {
+          kept: got.kept
+        } : {})
       };
     }
     go(w, url);

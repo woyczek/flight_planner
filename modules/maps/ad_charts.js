@@ -43,7 +43,7 @@ export function adChartsHtml(icao, done) {
   const A = S.ctx?.aerodb,
     k = String(icao || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{3,4}$/.test(k) || typeof A?.chartUrl !== 'function') return '';
-  const key = [k, S.dataEpoch || 0, S.ctx?.lang?.() || ''].join('|');
+  const key = [k, S.dataEpoch || 0, S.chStamp || 0, S.ctx?.lang?.() || ''].join('|');
   if (S.adCharts?.key !== key) {
     const me = S;
     S.adCharts = {

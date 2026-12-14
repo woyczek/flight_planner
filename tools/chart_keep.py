@@ -1,0 +1,399 @@
+"""A chart that the Map opened becomes a chart of this workstation (SOG-0903, lot 2): ONE copy, in `data/local/eaip/<cycle>/` or `data/local/vac/<cycle>/`, where « Données » would have put it, so that
+the same build reads and calibrates it, the same counters count it and « Superposer » is offered when the calage is found. The capped cache of the launcher keeps only what has no place there.
+
+What the ergonomist and Sécurisation ask (14 Dec 2026):
+- France (SIA) only; the path of the address has EXACTLY the form that the readers build (`Cartes/<ICAO>/<name>` of the eAIP, the atlas VAC); the name is the last segment decoded once and matches
+  `EAIP_NAME` / `VAC_NAME`; the cycle is a real AIRAC date written in the address; the launcher's OWN catalogue (`data/proc/<cycle>/<ICAO>.json`) lists that address. Else: the cache, without a word;
+- the copies made by a click are written down in `data/local/charts/opened.json` BEFORE the file is renamed into place, so that the listing takes them one by one: one chart never hides a package;
+- the bytes are read once, `%PDF-` and 32 MiB checked on them, a temporary file that no listing reads, a rename, never an overwrite, real folders only, 1 GiB left free, and a ceiling of their own
+  (CEILING): at the ceiling nothing more is copied, nothing is ever removed from data/.
+Standard library only."""
+import datetime
+import json
+import os
+import re
+import shutil
+import tempfile
+import threading
+import time
+import urllib.parse
+
+import aero_chart_local as L
+import aero_charts as A
+import aero_cycles
+import chart_cache
+import safe_json
+
+HOST = 'www.sia.aviation-civile.gouv.fr'
+DISC = r'/(?:media/)?dvd/eAIP_(\d{2})_([A-Z]{3})_(\d{4})/'
+FORM_EAIP = re.compile(DISC + r'[A-Z0-9_-]{2,20}/AIRAC-(\d{4}-\d{2}-\d{2})/html/eAIP/Cartes/([A-Z0-9]{4})/([^/]+)', re.ASCII)
+FORM_VAC = re.compile(DISC + r'Atlas-VAC/PDF_AIPparSSection/VAC/AD/([^/]+)', re.ASCII)
+MONTHS = ('JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC')
+MAX_CATALOGUE = 4 * 1024 * 1024
+MAX_ITEMS = 2000
+CEILING = 500 * 1024 * 1024       # all the copies made by clicks, together
+BUILDS = 3          # builds tried for one burst of charts: a PDF that no reader takes is not read again and again
+WAITS = 60          # waits of RETRY seconds while another job holds the place
+RETRY = 15
+_LOCK = threading.Lock()          # one copy at a time, and the list of the copies with it
+_STATE = threading.Lock()
+_QUEUE = {'thread': None, 'again': False}
+
+
+def place(url):
+    """(root, cycle, name, icao) of the place in data/local/ that the address of a chart of the SIA names, or None."""
+    parts = chart_cache.split(url)
+    if parts is None or parts[0] != HOST:
+        return None
+    path = parts[1]
+    m = FORM_EAIP.fullmatch(path)
+    if m:
+        day, month, year, airac, folder, last = m.groups()
+        root, pattern = 'eaip', L.EAIP_NAME
+    else:
+        m = FORM_VAC.fullmatch(path)
+        if not m:
+            return None
+        day, month, year, last = m.groups()
+        airac = folder = None
+        root, pattern = 'vac', L.VAC_NAME
+    if month not in MONTHS:
+        return None
+    cycle = f'{year}-{MONTHS.index(month) + 1:02d}-{day}'
+    try:
+        if aero_cycles.airac_start(cycle) != cycle or (airac is not None and airac != cycle):
+            return None
+    except ValueError:
+        return None
+    name = urllib.parse.unquote(last)
+    n = pattern.fullmatch(name) if len(name) <= L.NAME_MAX else None
+    if not n or (folder is not None and n.group(1) != folder) or not L.REL.fullmatch(f'{root}/{cycle}/{name}'):
+        return None
+    return root, cycle, name, n.group(1)
+
+
+def listed(data, url, cycle, icao):
+    """True when the launcher's own catalogue of that aerodrome and cycle lists this address."""
+    chain = ('proc', cycle)
+    file = os.path.join(os.path.realpath(data), *chain, icao + '.json')
+    if not A._chain_ok(data, chain) or A._lstat_file(file, MAX_CATALOGUE) is None:
+        return False
+    try:
+        doc, why = safe_json.loads(A._read_file(file, MAX_CATALOGUE).decode('utf-8', 'replace'))
+    except OSError:
+        return False
+    charts = None if why or not isinstance(doc, dict) else doc.get('charts')
+    if not isinstance(charts, dict):
+        return False
+    base, items, said = charts.get('base'), charts.get('items'), [charts.get('vac')]
+    if isinstance(base, str) and isinstance(items, list):
+        said += [base + i['path'] for i in items[:MAX_ITEMS] if isinstance(i, dict) and isinstance(i.get('path'), str)]
+    want = urllib.parse.unquote(url)
+    return any(isinstance(s, str) and urllib.parse.unquote(s) == want for s in said)
+
+
+def locate(data, url):
+    """The file in data/local/ that already holds the chart of this address (put there by « Données » or by a click), or None: a real file in real folders, at most 32 MiB."""
+    at = place(url)
+    if at is None:
+        return None
+    root, cycle, name, _icao = at
+    chain = ('local', root, cycle)
+    file = os.path.join(os.path.realpath(data), *chain, name)
+    if not A._chain_ok(data, chain) or A._lstat_file(file, chart_cache.FILE_MAX) is None:
+        return None
+    return file
+
+
+def _doc(data):
+    """(files, failed) of the list of the clicks: the paths under data/local/, and { sha256: tool print } of the reads that failed. Absent, hostile or damaged: empty."""
+    file = os.path.join(os.path.realpath(data), *L.OPENED)
+    failed = {}
+    if A._chain_ok(data, L.OPENED[:-1]) and A._lstat_file(file, L.MAX_OPENED_BYTES) is not None:
+        try:
+            doc, why = safe_json.loads(A._read_file(file, L.MAX_OPENED_BYTES).decode('utf-8', 'replace'))
+        except OSError:
+            doc, why = None, 'unreadable'
+        said = None if why or not isinstance(doc, dict) else doc.get('failed')
+        if isinstance(said, dict):
+            failed = {k: v for k, v in list(said.items())[:L.MAX_OPENED] if A.SHA.fullmatch(k) and isinstance(v, str) and len(v) <= 128}
+    return L.read_opened(data), failed
+
+
+def _save(data, files, failed):
+    """Write the list of the clicks, a temporary file then a rename. → False when it cannot be written."""
+    base = os.path.realpath(data)
+    if not _folders(base, L.OPENED[:-1]):
+        return False
+    temp = None
+    try:
+        fd, temp = tempfile.mkstemp(prefix='.opened-', suffix='.tmp', dir=os.path.join(base, *L.OPENED[:-1]))
+        with os.fdopen(fd, 'wb') as f:
+            f.write(json.dumps({'schema': 1, 'files': sorted(files), 'failed': failed}, separators=(',', ':'), sort_keys=True).encode('utf-8'))
+        os.replace(temp, os.path.join(base, *L.OPENED))
+        temp = None
+        return True
+    except OSError:
+        return False
+    finally:
+        _drop(temp)
+
+
+def _mark(data, rel):
+    """Write `rel` down in the list of the copies made by clicks (the others that still exist are kept). → False when the ceiling would be passed or the list cannot be written."""
+    base = os.path.realpath(data)
+    opened, failed = _doc(data)
+    have, total = [], 0
+    for r in sorted(opened):
+        st = A._lstat_file(os.path.join(base, 'local', *r.split('/')), A.MAX_ORIGINAL)
+        if st is not None and r != rel:
+            have.append(r)
+            total += st.st_size
+    if total >= CEILING or len(have) >= L.MAX_OPENED:
+        return False
+    return _save(data, have + [rel], failed)
+
+
+def _folders(base, parts):
+    """Make the folders base/<parts> one by one, each a real folder (no link, no junction)."""
+    folder = base
+    for part in parts:
+        folder = os.path.join(folder, part)
+        try:
+            if not os.path.lexists(folder):
+                os.mkdir(folder)
+        except OSError:
+            return False
+        if not A._real_dir(folder):
+            return False
+    return True
+
+
+def _drop(path):
+    if path:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def keep(data, url, copy):
+    """Put the cached copy `copy` of the chart of `url` at its place in data/local/. → its path under data/local/ when the chart is there (now or already), or None (it stays in the cache)."""
+    at = place(url)
+    if at is None:
+        return None
+    root, cycle, name, icao = at
+    rel = f'{root}/{cycle}/{name}'
+    base = os.path.realpath(data)
+    with _LOCK:
+        if locate(data, url) is not None:
+            return rel
+        if copy is None or not listed(data, url, cycle, icao) or not _folders(base, ('local', root, cycle)):
+            return None
+        folder = os.path.join(base, 'local', root, cycle)
+        target = os.path.join(folder, name)
+        temp = None
+        try:
+            if os.path.lexists(target) or A._lstat_file(copy, chart_cache.FILE_MAX) is None or shutil.disk_usage(folder).free < chart_cache.FREE_MIN + chart_cache.FILE_MAX:
+                return None
+            with open(copy, 'rb') as f:
+                body = f.read(chart_cache.FILE_MAX + 1)
+            if len(body) > chart_cache.FILE_MAX or not body.startswith(b'%PDF-'):
+                return None
+            fd, temp = tempfile.mkstemp(prefix='.opened-', suffix='.tmp', dir=folder)
+            with os.fdopen(fd, 'wb') as f:
+                f.write(body)
+            if not _mark(data, rel) or os.path.lexists(target):
+                return None
+            os.rename(temp, target)
+            temp = None
+            return rel
+        except OSError:
+            return None
+        finally:
+            _drop(temp)
+
+
+def unread(data, today=None):
+    """The charts opened by a click that the current readers have not read yet, nor failed to read (their paths under data/local/)."""
+    opened, failed = _doc(data)
+    if not opened:
+        return []
+    day = today or datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+    man = L.read_manifest(data)
+    tool = L.tool_print()
+    same = man['tool'] == tool
+    out = []
+    for rel, *_ in L.listing(data, day, A.Counts()):
+        if rel not in opened:
+            continue
+        f = man['files'].get(rel)
+        if not (f and (failed.get(f['sha256']) == tool or (same and man['read'].get(f['sha256']) is not None))):
+            out.append(rel)
+    return out
+
+
+def add(data, reader, auto, cancelled=None, now=None):
+    """The job `base/charts-build { kept: true }`: read the unread charts of the clicks and ADD their entries to the chart file; no other entry is erased or computed again (a read of the whole is
+    « Lire les cartes »). A PDF that no reader takes is noted (its hash and the readers) and not asked again by a click. → { ok, added, failed } | { ok: False, reason } | { ok: False, cancelled }."""
+    counts = A.Counts()
+    stamp = A._stamp(now)
+    rels = set(unread(data, stamp[:10]))
+    if not rels:
+        return {'ok': True, 'added': 0, 'failed': 0}
+    man, tool = L.read_manifest(data), L.tool_print()
+    if man['tool'] != tool and man['read']:
+        return {'ok': False, 'reason': 'readers-changed'}      # the reads on the disk are of other readers: a read of the whole is due, « Lire les cartes » does it
+    rows, files = L.scan(data, stamp[:10], man, counts)
+    mine = {r: files[r] for r in rels if r in files}
+    want_sha = {v['sha256'] for v in mine.values()}
+    rows = [r for r in rows if r[0] in want_sha]
+    paths = {r[0]: r[4] for r in rows}
+    read = dict(man['read']) if man['tool'] == tool else {}
+    stopped, got, partial_auto, unable = False, {}, {}, False
+    try:
+        fresh = {s: p for s, p in paths.items() if s not in read}
+        got = (reader(fresh, cancelled) or {}) if fresh else {}
+        unable = any(code == 'native-unavailable' for _source, code, _n in got.get('counts', ()))
+        for s in fresh:
+            r = L.stored(s, got)
+            if r is not None:
+                read[s] = r
+        vacs = {r[0]: r[4] for r in rows if r[2] == 'VAC' and r[0] in read and 'auto' not in read[r[0]]}
+        if vacs:
+            partial_auto = auto(vacs, cancelled)[0] or {}
+    except A.Cancelled as e:
+        stopped = True
+        got = e.partial if isinstance(e.partial, dict) else got
+        partial_auto = e.partial[0] if isinstance(e.partial, tuple) and len(e.partial) == 2 else partial_auto
+    for s, pages in partial_auto.items():
+        if s in paths and s in read:
+            read[s] = {**read[s], 'auto': pages, 'circuitReading': L.epoch_of(pages) or 0}
+    done = {s: read[s] for s in paths if s in read}
+    if done and not _append(data, [r for r in rows if r[0] in done], done, got, counts, now, sum(1 for r in mine if r not in man['files'])):
+        return {'ok': False, 'reason': 'chart-file-kept'}
+    L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': {**man['files'], **mine}, 'read': {s: read[s] for s in sorted(read)}, **({'stopped': True} if man.get('stopped') else {})})
+    if stopped:
+        return {'ok': False, 'cancelled': True}
+    failed = [s for s in paths if s not in read]
+    if failed and not unable:      # a missing library is not the fault of the PDF
+        with _LOCK:
+            opened, said = _doc(data)
+            _save(data, opened, {**said, **{s: tool for s in failed}})
+    return {'ok': True, 'added': len(done), 'failed': len(failed)}
+
+
+def _append(data, rows, read, got, counts, now, new_files):
+    """Add the pages of `rows` to the chart file (made when there is none); a page already listed keeps what it says, only a missing calage is filled. False: the file there cannot be read, or the
+    new one would be refused: it is left as it is."""
+    folder = os.path.join(os.path.realpath(data), *A.FOLDER)
+    target = os.path.join(folder, A.NAME)
+    if not _folders(os.path.realpath(data), A.FOLDER):
+        return False
+    old = None
+    if os.path.lexists(target):
+        try:
+            if A._lstat_file(target, A.MAX_FILE) is None:
+                return False
+            old = A.parse(A._read_file(target, A.MAX_FILE))
+        except (A.Refused, OSError):
+            return False
+    frames, native, geometry = {}, dict(got.get('native') or {}), dict(got.get('geometry') or {})
+    for s, r in read.items():
+        kept = L.restored(s, r)
+        native.update(kept['native'])
+        geometry.update(kept['geometry'])
+    local = A.framed(L.entries(rows, read, frames), frames, geometry)
+    derived = A.merge([], [], native, counts, local)
+    A.sized(data, list(derived.values()), None, {r[0]: r[4] for r in rows})
+    pages = {(e['sha256'], e['page']): dict(e) for e in old['pages']} if old else {}
+    added = 0
+    for key, e in derived.items():
+        if key not in pages:
+            pages[key] = e
+            added += 1
+        elif pages[key]['georef'] is None and e['georef'] is not None:
+            pages[key]['georef'] = e['georef']
+            if 'bytes' in e:
+                pages[key]['bytes'] = e['bytes']
+    if old:
+        inputs = dict(old['inputs'])
+        had = inputs.get('local') or {'present': False, 'files': 0, 'entries': 0, 'listed': 0}
+        inputs['local'] = {'present': True, 'files': had['files'] + new_files, 'entries': had['entries'] + added, **({'listed': had['listed'] + new_files} if 'listed' in had else {})}
+    else:
+        none = {'present': False, 'entries': 0, 'size': 0, 'mtime': 0}
+        inputs = {'catalogue': dict(none), 'review': dict(none), 'native': {'present': bool(native), 'pdfs': len({k[0] for k in native}), 'pages': len(native)},
+                  'local': {'present': True, 'files': new_files, 'entries': added, 'listed': new_files},
+                  'previous': {'present': False, 'entries': 0, 'kept_stale': 0, 'retired': 0, 'refused': False}}
+    doc = {'schema': A.SCHEMA, 'built': A._stamp(now), 'builder': A.BUILDER, 'nativeReadPages': A.NATIVE_READ_PAGES, 'inputs': inputs, 'refused': old['refused'] if old else counts.listing(),
+           'pages': sorted(pages.values(), key=lambda e: (e['aerodrome'], e['sha256'], e['page']))}
+    temp = None
+    try:
+        raw = A.serialise(doc)
+        A.parse(raw)
+        fd, temp = tempfile.mkstemp(prefix='.pages-', suffix='.tmp', dir=folder)
+        with os.fdopen(fd, 'wb') as f:
+            f.write(raw)
+        if A._replace(temp, target, None):
+            temp = None
+            return True
+        return False
+    except (A.Refused, OSError):
+        return False
+    finally:
+        _drop(temp)
+
+
+def queue(data, jobs, sleep=time.sleep):
+    """Ask for the reading of the opened charts in the background: one thread and one launcher job whatever the number of clicks. `jobs()` gives the launcher's jobs; the job is the launcher's own
+    (`auto`: it gives way to any gesture of the pilot), and it is asked again while an opened chart is unread, within BUILDS builds."""
+    with _STATE:
+        _QUEUE['again'] = True
+        if _QUEUE['thread'] is None:
+            _QUEUE['thread'] = threading.Thread(target=_run, args=(data, jobs, sleep), daemon=True)
+            _QUEUE['thread'].start()
+
+
+def _run(data, jobs, sleep):
+    builds = waits = 0
+    try:
+        while True:
+            left = bool(unread(data))
+            with _STATE:
+                if _QUEUE['again']:      # a new click: its chart has its own tries
+                    _QUEUE['again'], builds, waits = False, 0, 0
+                if not left or builds >= BUILDS or waits >= WAITS:
+                    _QUEUE['thread'] = None
+                    return
+            r = jobs().start('base', 'charts-build', {'kept': True}, auto=True)
+            if not r.get('ok'):
+                waits += 1
+                sleep(RETRY)
+                continue
+            builds += 1
+            while jobs().view(r['job']).get('state') == 'running':
+                sleep(2)
+    except Exception:  # noqa: BLE001  (a background convenience: « Lire les cartes » of the Data screen remains)
+        with _STATE:
+            _QUEUE['thread'] = None
+
+
+def after(data, jobs):
+    """What chart_cache.post does with a chart it answers: give it its place in data/local/ (the entry of the cache is then removed) and have it read. → 'reading' (a read is queued), or None
+    or 'later' (kept, to be read by the next « Lire les cartes »), None (nothing to say: already read, or no place in data/local/). Never an exception towards the answer."""
+    def then(url, copy):
+        try:
+            rel = keep(data, url, copy)
+            if not rel:
+                return None
+            _drop(copy)
+            if rel in unread(data):
+                man = L.read_manifest(data)
+                if man['tool'] != L.tool_print() and man['read']:
+                    return 'later'      # the reads on the disk are of other readers: « Données » reads the whole
+                queue(data, jobs)
+                return 'reading'
+        except (OSError, ValueError):
+            pass
+        return None
+    return then

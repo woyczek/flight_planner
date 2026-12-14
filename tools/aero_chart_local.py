@@ -45,6 +45,9 @@ NAME_MAX = 160
 MAX_FILES = 20000                      # names listed in one folder of a cycle
 MANIFEST = A.FOLDER + ('local-sources.json',)
 MAX_MANIFEST = 16 * 1024 * 1024
+OPENED = A.FOLDER + ('opened.json',)   # the charts put in data/local/ one by one, by a click in the Map (SOG-0903 lot 2, tools/chart_keep.py)
+MAX_OPENED = 4000
+MAX_OPENED_BYTES = 1024 * 1024
 AUTO_PAGES = 12                        # pdf_vac_child.AUTO_PAGES: a PDF of more pages is not a VAC
 CHILD = os.path.join(TOOLS, 'pdf_vac_child.py')
 TIMEOUT = 120                          # seconds for ONE VAC (the child of one PDF)
@@ -112,9 +115,29 @@ def _cycles(data, root, today, counts):
     return sorted((n for n in names if CYCLE.fullmatch(n) and n <= last and A._chain_ok(data, top + (n,)) and A._real_dir(os.path.join(data, *top, n))), reverse=True)
 
 
+def read_opened(data):
+    """The paths under data/local/ (`eaip|vac/<cycle>/<name>`) of the charts put there one by one by a click; an absent, hostile or damaged list is empty."""
+    file = os.path.join(os.path.realpath(data), *OPENED)
+    if not A._chain_ok(data, OPENED[:-1]) or A._lstat_file(file, MAX_OPENED_BYTES) is None:
+        return set()
+    try:
+        doc, why = safe_json.loads(A._read_file(file, MAX_OPENED_BYTES).decode('utf-8', 'replace'))
+    except OSError:
+        return set()
+    files = None if why or not isinstance(doc, dict) or doc.get('schema') != 1 else doc.get('files')
+    return {r for r in files[:MAX_OPENED] if isinstance(r, str) and REL.fullmatch(r)} if isinstance(files, list) else set()
+
+
+def _named(root, name):
+    """(icao, kind) of the published name of a chart of this place, or None."""
+    m = (EAIP_NAME if root == 'eaip' else VAC_NAME).fullmatch(name) if len(name) <= NAME_MAX else None
+    return (m.group(1), m.group(2) if root == 'eaip' else 'VAC') if m else None
+
+
 def listing(data, today, counts):
-    """[(rel, icao, kind, title)] of the charts of the two places, each from its most recent cycle not later than the one in force that holds a chart, sorted by rel."""
-    out = []
+    """[(rel, icao, kind, title)] of the charts of the two places, each from its most recent cycle not later than the one in force that holds a chart, sorted by rel; with them, one by one, the
+    charts that a click put there (`_clicked`): they are no package, so they neither choose the cycle of their place nor hide another chart."""
+    out, opened = [], read_opened(data)
     for root in ROOTS:
         for cycle in _cycles(data, root, today, counts):
             names = _names(os.path.join(data, 'local', root, cycle), counts)
@@ -123,13 +146,39 @@ def listing(data, today, counts):
                 continue
             found = []
             for name in sorted(names):
-                m = (EAIP_NAME if root == 'eaip' else VAC_NAME).fullmatch(name) if len(name) <= NAME_MAX else None
-                if m:
-                    found.append((f'{root}/{cycle}/{name}', m.group(1), m.group(2) if root == 'eaip' else 'VAC', name[:-4]))
+                m = _named(root, name)
+                if m and f'{root}/{cycle}/{name}' not in opened:
+                    found.append((f'{root}/{cycle}/{name}', *m, name[:-4]))
             if found:
                 out += found
                 break
-    return out
+    return _clicked(data, today, opened, out) if opened else out
+
+
+def _clicked(data, today, opened, out):
+    """`out` with the charts that a click put in data/local/: per published name the most recent cycle. One is left out when its place already lists the same name of that cycle or a newer one, or
+    when that place holds a package of a newer cycle (the clicked one is then an old edition); a newer clicked edition replaces the listed one of the same name."""
+    held, newest = {}, {root: '' for root in ROOTS}
+    for rel, *_ in out:
+        root, cycle, name = rel.split('/')
+        held[root, name] = cycle
+        newest[root] = max(cycle, newest[root])
+    seen, more, last = set(), [], in_force(today)
+    for rel in sorted(opened, key=lambda r: r.split('/')[1], reverse=True):
+        root, cycle, name = rel.split('/')
+        m = _named(root, name)
+        if not m or cycle > last or (root, name) in seen:
+            continue
+        if not A._chain_ok(data, ('local', root, cycle)) or A._lstat_file(path_of(data, rel), A.MAX_ORIGINAL) is None:
+            continue
+        seen.add((root, name))
+        if held.get((root, name), '') >= cycle or newest[root] > cycle:
+            continue
+        more.append((rel, *m, name[:-4]))
+    if not more:
+        return out
+    newer = {(r[0].split('/')[0], r[0].split('/')[2]) for r in more}
+    return sorted([r for r in out if (r[0].split('/')[0], r[0].split('/')[2]) not in newer] + more)
 
 
 def path_of(data, rel):

@@ -923,7 +923,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # leurs signatures doivent dire vrai — une page sert sa copie d'un fichier tant que sa signature n'a pas changé
         idx = self.path.split('?')[0]
         if idx.startswith('/__setup/chart-review/'): return self._chart_review()
-        if idx.startswith('/__cache/'): import chart_cache; return chart_cache.serve(self)      # SOG-0903 : la copie d'une carte gardée par le lanceur (jamais un téléchargement)
+        if idx.startswith('/__cache/'): import chart_cache, chart_keep; return chart_cache.serve(self, local=lambda u: chart_keep.locate(DATA, u))      # SOG-0903 : la copie d'une carte gardée par le lanceur (jamais un téléchargement)
         if idx.endswith('/data/disponibilites/_index.json'):
             with INDEX_LOCK:  # serveur à fils : une seule réécriture à la fois
                 index_availability()
@@ -970,7 +970,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
     # ---------------------------------------------------------------- routes /__setup/ (table ROUTES)
     @route('POST', '/__setup/chart-cache/prepare', public='poste')
     def _post_chart_cache(self, path, body):      # SOG-0903 : garder la carte d'une adresse de la table fermée, rendre le lien local (tools/chart_cache.py)
-        import chart_cache; return chart_cache.post(self, body)
+        import chart_cache, chart_keep      # lot 2 : une carte du catalogue va dans data/local/ (servie de là) puis est lue et calée en tâche de fond
+        return chart_cache.post(self, body, local=lambda u: chart_keep.locate(DATA, u), then=chart_keep.after(DATA, regen))
 
     @route('GET', '/__setup/chart-original', public='poste')
     def _get_chart_original(self, path):

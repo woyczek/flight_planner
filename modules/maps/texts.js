@@ -1175,6 +1175,14 @@ export const TX = {
   ],
   // SOG-0903 : l'onglet vide qu'ouvre le clic sur une carte pendant que le lanceur la garde, et la ligne d'une carte gardée par le lanceur mais pas encore calée
   flChartWait: ['Préparation de la carte…', 'Preparing the chart…', 'Karte wird vorbereitet…', 'Preparando la carta…'],
+  flChartReading: ['gardée sur ce poste, calage en cours', 'kept on this workstation, calibration under way',
+    'auf diesem Rechner gespeichert, Einpassung läuft', 'guardada en este equipo, calibrando'
+  ],
+  flChartLater: ['gardée sur ce poste : calée à la prochaine mise à jour dans Données',
+    'kept on this workstation: calibrated at the next update in Data',
+    'auf diesem Rechner gespeichert: Einpassung bei der nächsten Aktualisierung unter Daten',
+    'guardada en este equipo: se calibrará en la próxima actualización en Datos'
+  ],
   flChartKept: ['gardée sur ce poste, pas encore calée', 'kept on this workstation, not calibrated yet',
     'auf diesem Rechner gespeichert, noch nicht kalibriert',
     'guardada en este equipo, aún sin calibrar'

@@ -4573,6 +4573,163 @@ def k1559(c):
     c.check_errors()
 
 
+@case('K1709', "A chart opened in the Map becomes a chart of the workstation (SOG-0903, lot 2; tools/chart_keep.py): through the route the page calls (chart_cache.post), a chart of the SIA whose address "
+      "has exactly the readers' form AND is listed by the launcher's own catalogue goes ONCE into data/local/eaip|vac/<cycle>/ (the cache entry removed), is served from there without a request, and ONE "
+      "job base/charts-build { kept: true } is queued, the launcher's own; that job only ADDS entries to the chart file, notes a PDF no reader takes and never asks it again; one clicked chart never "
+      "hides a package; never an overwrite, no junction, a ceiling; data/local/ is ignored by the data repository", 'K', tags=('aerodb',), static=True,
+      rule="the ergonomist, 14 Dec 2026: ONE copy, where « Données » would have put it, the same build, calage and counter; Sécurisation: SIA only, exact form, cycle of the address, catalogue, ceiling, "
+           "per chart, and for the job: one running and one waiting, a failed read noted, adds only; invented data")
+def k1709(c):
+    import os
+    import shutil
+    import subprocess
+    import sys
+    import tempfile
+    import threading
+    import time
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_chart_local as L
+    import aero_charts as A
+    import chart_cache as C
+    import chart_keep as K
+    import regen.base_charts as B
+    web = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026'
+    base = f'{web}/FRANCE/AIRAC-2026-11-26/html/eAIP/'
+    vac = f'{web}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFZZ.pdf'
+    adc = base + 'Cartes/LFZZ/AD_2_LFZZ_ADC_01.pdf'
+    two = base + 'Cartes/LFZZ/AD_2_LFZZ_ADC_02.pdf'
+    off = base + 'Cartes/LFZZ/AD_2_LFZZ_SID_01.pdf'
+    forms = [vac.replace('www.sia.aviation-civile.gouv.fr', 'www.aurora.nats.co.uk'), base + 'Autres/LFZZ/AD_2_LFZZ_ADC_01.pdf', base + 'Cartes/LFAA/AD_2_LFZZ_ADC_01.pdf',
+             base + 'Cartes/LFZZ/AD_2_LFZZ%2FADC_01.pdf', base + 'Cartes/LFZZ/../LFZZ/AD_2_LFZZ_ADC_01.pdf', adc.replace('26_NOV', '29_OCT'), vac.replace('26_NOV', '27_NOV'),
+             base + 'Cartes/LFZZ/AD_2_LFZZ_DATA_01.pdf']
+    c.eq([[K.place(u) for u in (vac, adc)], [K.place(u) for u in forms]],
+         [[('vac', '2026-11-26', 'AD-2.LFZZ.pdf', 'LFZZ'), ('eaip', '2026-11-26', 'AD_2_LFZZ_ADC_01.pdf', 'LFZZ')], [None] * len(forms)],
+         'another State, another folder, another aerodrome\'s folder, %2F, « .. », a date that is not the address\'s cycle, a date that is no AIRAC day, a page of points: no place', what='form')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k1709-'))
+    ceiling = K.CEILING
+    idle = lambda: next((True for _ in range(300) if K._QUEUE['thread'] is None or time.sleep(0.02)), False)
+    try:
+        data, cache = tmp / 'data', tmp / 'cache'
+        (data / 'proc/2026-11-26').mkdir(parents=True)
+        cache.mkdir()
+        (data / 'proc/2026-11-26/LFZZ.json').write_text(json.dumps({'charts': {'base': base, 'vac': vac, 'items': [{'path': 'Cartes/LFZZ/AD_2_LFZZ_ADC_01.pdf'},
+                                                                                                                  {'path': 'Cartes/LFZZ/AD_2_LFZZ_ADC_02.pdf'}]}}), encoding='utf-8')
+        cached = lambda u: cache / (C.key(*C.split(u)) + '.pdf')
+        for url in (vac, adc, two, off):
+            cached(url).write_bytes(b'%PDF-1.4 invented ' + url[-20:].encode())
+
+        class Jobs:
+            asked = []
+
+            def start(self, set_, verb, args, **kw):
+                self.asked.append((set_, verb, args, kw))
+                return {'ok': True, 'job': 'j1'}
+
+            def view(self, id_):
+                return {'id': id_, 'state': 'done'}
+
+        class H:
+            client_address = ('127.0.0.1', 1)
+            headers = {'Sec-Fetch-Site': 'same-origin', 'User-Agent': 'invented'}
+            _lan = _relay = staticmethod(lambda: False)
+            _local_host = _allowed = staticmethod(lambda: True)
+            answered = []
+
+            def _json(self, obj, status=200):
+                self.answered.append((status, obj.get('ok'), obj.get('fetched'), obj.get('kept')))
+        jobs, h = Jobs(), H()
+        post = lambda url: C.post(h, json.dumps({'url': url}).encode(), str(cache), local=lambda u: K.locate(str(data), u), then=K.after(str(data), lambda: jobs))
+        post(vac)
+        post(adc)
+        post(off)
+        idle()
+        copies = lambda: sorted(str(p.relative_to(data / 'local')).replace('\\', '/') for p in (data / 'local').rglob('*.pdf'))
+        c.eq([h.answered, copies(), [cached(u).exists() for u in (vac, adc, off)]],
+             [[(200, True, False, 'reading'), (200, True, False, 'reading'), (200, True, False, None)], ['eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf', 'vac/2026-11-26/AD-2.LFZZ.pdf'], [False, False, True]],
+             'the two charts of the catalogue go where « Données » would put them and leave the cache; an address the catalogue does not list stays in the cache, without a word (red before: all in the cache)',
+             what='kept')
+        c.eq([jobs.asked[0][:3], jobs.asked[0][3]], [('base', 'charts-build', {'kept': True}), {'auto': True}], 'the job is the launcher\'s own, which gives way to a gesture', what='queued')
+        post(vac)
+        idle()
+        c.eq([h.answered[-1][:3], K.locate(str(data), vac) == str(data.resolve() / 'local' / 'vac' / '2026-11-26' / 'AD-2.LFZZ.pdf')], [(200, True, False), True],
+             'the next click is served from data/local/: nothing is asked of the publisher', what='local')
+        jobs.asked.clear()
+        hold = threading.Event()
+
+        class Busy(Jobs):
+            def start(self, *a, **kw):
+                self.asked.append(a)
+                return {'ok': False, 'reason': 'busy'}
+        for _ in range(3):
+            K.queue(str(data), lambda: Busy(), sleep=lambda s: hold.wait(5))
+        time.sleep(0.3)
+        c.eq(len(jobs.asked), 1, 'three clicks while another job runs: ONE job waits, not three', what='one waits')
+        K.WAITS, waits = 0, K.WAITS
+        hold.set()
+        idle()
+        K.WAITS = waits
+
+        def reader(originals, cancelled):
+            asked.append(sorted(Path(p).name for p in originals.values()))
+            return {'pages': {s: 1 for s, p in originals.items() if Path(p).name != 'AD_2_LFZZ_ADC_01.pdf'}, 'native': {}, 'geometry': {}, 'counts': []}
+        asked = []
+        first = K.add(str(data), reader, lambda vacs, cancelled: ({}, []))
+        read = lambda: A.parse((data / 'local/charts/pages.json').read_bytes())['pages']
+        before = read()
+        c.eq([first, [(e['title'], e['cycle']) for e in before], K.unread(str(data))], [{'ok': True, 'added': 1, 'failed': 1}, [('AD-2.LFZZ', '2026-11-26')], []],
+             'the chart read enters the chart file; the PDF no reader takes is noted and is not « unread » any more: a later click asks nothing again', what='failed read noted')
+        post(two)
+        idle()
+        asked.clear()
+        second = K.add(str(data), reader, lambda vacs, cancelled: ({}, []))
+        c.eq([second, asked, [e for e in read() if e['title'] == 'AD-2.LFZZ'] == before, sorted(e['title'] for e in read())],
+             [{'ok': True, 'added': 1, 'failed': 0}, [['AD_2_LFZZ_ADC_02.pdf']], True, ['AD-2.LFZZ', 'AD_2_LFZZ_ADC_02']],
+             'the job reads the new chart only and ADDS it: the entry already there is untouched', what='adds only')
+        c.eq([B.check_build(a) for a in ({}, {'kept': True}, {'kept': 1}, {'kept': False}, {'kept': True, 'x': 1})],
+             [{}, {'kept': True}, None, None, None], 'closed arguments', what='args')
+        for rel in ('eaip/2026-10-29/AD_2_LFAA_ADC_01.pdf', 'eaip/2026-10-29/AD_2_LFBB_ADC_01.pdf'):
+            (data / 'local' / rel).parent.mkdir(parents=True, exist_ok=True)
+            (data / 'local' / rel).write_bytes(b'%PDF-1.4 ' + rel.encode())
+        listed = [r[0] for r in L.listing(str(data), '2026-12-14', A.Counts())]
+        c.eq(listed, ['eaip/2026-10-29/AD_2_LFAA_ADC_01.pdf', 'eaip/2026-10-29/AD_2_LFBB_ADC_01.pdf', 'eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf', 'eaip/2026-11-26/AD_2_LFZZ_ADC_02.pdf',
+                      'vac/2026-11-26/AD-2.LFZZ.pdf'], 'charts clicked in a newer cycle hide nothing of the older package (red without it: the two package charts gone)', what='never masks')
+        (data / 'local/eaip/2026-12-24').mkdir(parents=True)
+        (data / 'local/eaip/2026-12-24/AD_2_LFCC_ADC_01.pdf').write_bytes(b'%PDF-1.4 newer package')
+        c.eq([r[0] for r in L.listing(str(data), '2026-12-30', A.Counts())], ['eaip/2026-12-24/AD_2_LFCC_ADC_01.pdf', 'vac/2026-11-26/AD-2.LFZZ.pdf'],
+             'a package of a newer cycle: the clicked charts of the older one are old editions, not listed', what='old editions')
+        kept_file = data / 'local/eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf'
+        cached(adc).write_bytes(b'%PDF-1.4 other bytes')
+        K.keep(str(data), adc, str(cached(adc)))
+        c.ok(kept_file.read_bytes() != b'%PDF-1.4 other bytes', 'never an overwrite', 'the file there stays')
+        K.CEILING = 1
+        kept_file.unlink()
+        c.eq([K.keep(str(data), adc, str(cached(adc))), kept_file.exists()], [None, False], 'at the ceiling nothing more is copied', what='ceiling')
+        K.CEILING = ceiling
+        shutil.rmtree(data / 'local/vac/2026-11-26')
+        outside = tmp / 'outside'
+        outside.mkdir()
+        if os.name == 'nt':
+            import _winapi
+            _winapi.CreateJunction(str(outside), str(data / 'local/vac/2026-11-26'))
+        else:
+            os.symlink(outside, data / 'local/vac/2026-11-26')
+        cached(vac).write_bytes(b'%PDF-1.4 again')
+        c.eq([K.keep(str(data), vac, str(cached(vac))), list(outside.iterdir())], [None, []], 'a junction in the chain: nothing written through it', what='junction')
+        os.rmdir(data / 'local/vac/2026-11-26') if os.name == 'nt' else os.unlink(data / 'local/vac/2026-11-26')
+        git = shutil.which('git')
+        if git:
+            shutil.copy(c.root / 'tools/data_template/.gitignore', data / '.gitignore')
+            subprocess.run([git, 'init', '-q', str(data)], check=True, capture_output=True)
+            r = subprocess.run([git, '-C', str(data), 'check-ignore', 'local/eaip/2026-11-26/AD_2_LFZZ_ADC_02.pdf', 'local/charts/opened.json'], capture_output=True)
+            c.eq(r.returncode, 0, 'data/local/ is ignored by the data repository: a chart is never pushed', what='git check-ignore')
+    finally:
+        K.CEILING = ceiling
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 @case('K1707', "AeroDB.openChart(url, { wait, title }) (SOG-0903, « prepare, then open »): called IN THE CLICK, it opens the tab at once and writes the waiting words in it (text, never HTML), asks the launcher of "
       "THIS workstation to keep the chart (POST /__setup/chart-cache/prepare, X-SOG-Setup, body { url } only) and leads the tab to the local link it answers; a refusal, an error, an answer out of the "
       "form of a local link or no answer in 12 s (the test shortens it) leads it to the address of the publisher, silently; nothing is done (null: the link of the page runs) without a launcher, "
