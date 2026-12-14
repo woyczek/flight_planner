@@ -9507,7 +9507,8 @@ def d386(c):
 _D387_LOCAL = "(l) => { window.__mp.S.ctx.aerodb.chartsLocal = async () => l; return true }"
 _D387_HEAD = r"""() => { const sec = document.querySelector('.mp-follow [data-follow-charts]'), l = sec ? [...sec.querySelectorAll('[data-charts-vac-absent]')] : [],
     T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ') : null;
-  return { n: l.length, text: T(l[0]), fold: l[0]?.closest('details[data-fold]')?.dataset.fold || null, first: !!l[0] && l[0].parentElement.firstElementChild === l[0],
+  // SOG-0903 lot 2, « par terrain » : la ligne de chaque terrain dans SON pli — [pli, texte, première du pli] pour chacune
+  return { n: l.length, each: l.map(e => [e.closest('details[data-fold]')?.dataset.fold || null, T(e), e.parentElement.firstElementChild === e]), text: T(l[0]), fold: l[0]?.closest('details[data-fold]')?.dataset.fold || null, first: !!l[0] && l[0].parentElement.firstElementChild === l[0],
     cause: T(sec?.querySelector('details[data-fold=dep] [data-cause=vac]')), kept: T(sec?.querySelector('details[data-fold=dep] li[data-chart-kind=VAC] [data-chart-kept]')) } }"""
 
 
@@ -9527,7 +9528,10 @@ def d387(c):
     _d38x_redraw(c)
     c.until("() => !!document.querySelector('.mp-follow [data-charts-vac-absent]')", timeout=10000, what='the line of the departure (red before: at the head of the block)')
     m = c.js(_D387_HEAD)
-    c.eq([m['n'], m['text'], m['fold'], m['first']], [1, want[0], 'dep', True], 'no VAC at all here: the line of the departure, in its fold, with the way through « Données »', what='vac 0')
+    # the rule is « per aerodrome » (SOG-0903 lot 2): the departure LFRS and the arrival LFML each have their VAC in the bench, each says its line in ITS fold
+    # (red before: the case counted one line for the whole panel, the line of the arrival was not expected)
+    c.eq(m['each'], [['dep', want[0], True], ['arr', want[0], True]],
+         'no VAC at all here: the line of the departure in its fold, and the line of the arrival in its fold, each at its head, with the way through « Données »', what='vac 0')
     if c.lang == 'fr':
         if c.width < 1000:
             c.js("() => { document.querySelector('.mp-follow [data-follow-charts]').scrollIntoView({ block: 'start' }); return true }")
@@ -9536,7 +9540,7 @@ def d387(c):
     c.js(_D387_LOCAL, {**L, 'vac': 1, 'vacAt': ['LFML']})
     _d38x_redraw(c, fold=False)
     c.until("() => !!document.querySelector('.mp-follow [data-charts-vac-absent]')", timeout=10000, what='the line again')
-    c.eq(c.js(_D387_HEAD)['text'], want[1], 'other VACs are here: the line of this aerodrome without « Données »', what='others here')
+    c.eq(c.js(_D387_HEAD)['each'], [['dep', want[1], True]], 'the VAC of LFML is here: the line of the departure alone, without « Données »; the arrival says nothing', what='others here')
     # the chart one opens: its own line speaks, the line of the aerodrome goes
     c.js("u => { const S = window.__mp.S; S.chKept = new Map([[u, 'reading']]); S.chStamp = (S.chStamp || 0) + 1; return true }", _D380_URLS['LFRS|VAC'])
     _d38x_redraw(c, fold=False)
@@ -9549,7 +9553,8 @@ def d387(c):
     _d38x_redraw(c, fold=False)
     c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep] [data-cause=vac]')", timeout=10000, what='the cause of the VAC')
     m = c.js(_D387_HEAD)
-    c.eq([m['n'], m['kept']], [0, None], 'here and read: no line of absence, and the chart gives ONE reason, the cause at the foot of the aerodrome', what='cause alone')
+    c.eq([m['each'], m['kept']], [[['arr', want[1], True]], None], 'LFRS here and read: no line of absence in the departure, and the chart gives ONE reason, the cause at the foot of '
+         'the aerodrome; the VAC of LFML is not here: the arrival says its own line, without « Données »', what='cause alone')
     if c.lang == 'fr':
         c.eq(m['cause'], 'VAC non superposable : son calage automatique a échoué.', 'the cause, as the ergonomist wrote it', what='cause')
         if c.width < 1000:
