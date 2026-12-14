@@ -6345,3 +6345,4 @@ The earlier calage by the printed names of the points stays withdrawn.
 Same day, the ergonomist, after the measure: the calibrated charts are offered, but no chart turned inside its graduations and no known offset of a kilometre passes. Graduations square with the page do not
 show a turned drawing, so the refusal is made on the published points (900 m on one point, or a turn that three points establish). The state stays `automatic`; the confirmation is served as a fact.
 Paired with the nearest point, most single-point refusals were wrong (the symbol was that of a point the list does not hold); a symbol is therefore compared only with the point whose name is printed beside it.
+The relay, next train: a point outside the frame is not compared. One published on the frame line itself was drawn well inside it, out of scale: the margin is half a symbol, not the line alone.

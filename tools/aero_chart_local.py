@@ -679,16 +679,18 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
 
 # ------------------------------------------------------------------------------------------------ the calage of an approach chart by its graticule (a bounded child, then the pure fit and its witness)
 def iac_of(text):
-    """One page of the answer of the child, revalidated: { size, lats, lons, marks, skew }; ValueError on anything else. Only numbers, the letters of the hemispheres and point names of the closed form
+    """One page of the answer of the child, revalidated: { size, lats, lons, marks, skew, frame }; ValueError on anything else. Only numbers, the letters of the hemispheres and point names of the closed form
     (iac_graticule.NAME) leave the child."""
     if not isinstance(text, str) or len(text) > MAX_IAC_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew'}:
+    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew', 'frame'}:
         raise ValueError('page')
     if not A._finite([doc['skew']], 1) or not 0 <= doc['skew'] <= 100:
         raise ValueError('page')
     if not A._finite(doc['size'], 2) or min(doc['size']) < 1 or not all(isinstance(doc[k], list) for k in ('lats', 'lons', 'marks')):
+        raise ValueError('page')
+    if doc['frame'] is not None and not A._finite(doc['frame'], 4):
         raise ValueError('page')
     for key, letters, limit in (('lats', ('N', 'S'), 90), ('lons', ('E', 'W'), 180)):
         if len(doc[key]) > 100:
@@ -710,7 +712,7 @@ def iac_page(number, doc, points, arp):
         cal, why = None, 'no-frame'
     on = 0
     if cal is not None:
-        found = G.contradiction(G.laid(cal, points, doc['size']), doc['marks'], G.scale(cal))
+        found = G.contradiction(G.framed(G.laid(cal, points, doc['size']), doc['frame']), doc['marks'], G.scale(cal))
         why = G.refused(found)
         cal, on = (None, 0) if why else (cal, found['on'])
     return {'page': number, 'size': [float(v) for v in doc['size']], 'cal': cal, 'why': why, 'on': on}

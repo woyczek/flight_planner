@@ -30,6 +30,7 @@ FACING_PT, SEARCH_PT = 200.0, 20.0   # the far side of the plan; farther than SE
 FAR_M = 900.0                        # « no known offset of a kilometre passes »: under it by the accuracy of the measure
 TURN_DEG, TURN_PAIRS, TURN_BASE_PT = 0.75, 3, 100.0
 M_PER_DEG = 111195.0
+FRAME_WIDE = 0.8                     # a horizontal rule of the frame of the plan is at least this share of the page wide
 # graduations too few; graduations not aligned (or the drawing turned); no frame of a north-up chart at this scale; the published points contradict the calage
 WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted')
 
@@ -56,10 +57,22 @@ def _named(marks, words):
     return [[x, y, names.get(n, '')] for n, (x, y) in enumerate(marks)]
 
 
+def _frame(page, ys):
+    """[x0, y0, x1, y1] of the plan: the rules as wide as the frame that enclose the latitude graduations `ys`, the page where there is none; None without graduations."""
+    if not ys:
+        return None
+    w, h = float(page.width), float(page.height)
+    rules = [(float(y), float(o['x0']), float(o['x1'])) for o in [*page.lines, *page.rects] if o['width'] >= FRAME_WIDE * w and (o['height'] < 0.3 or o.get('object_type') == 'rect')
+             for y in (o['top'], o['top'] + o['height'])]      # both sides of a box
+    above = max((r for r in rules if r[0] <= min(ys) + 1), default=(0.0, 0.0, w))
+    below = min((r for r in rules if r[0] >= max(ys) - 1), default=(h, 0.0, w))
+    return [round(max(above[1], below[1]), 2), round(above[0], 2), round(min(above[2], below[2]), 2), round(below[0], 2)]
+
+
 def read(page):
-    """{ size: [w, h], lats: [[degrees, letter, y]…], lons: [[degrees, letter, x]…], marks: [[x, y, name]…], skew }, top-left points, degrees without a sign; `name`: the point name printed beside the
-    symbol, or ''; `skew`: how far apart the graduations facing each other are at most, in points."""
-    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0}
+    """{ size: [w, h], lats: [[degrees, letter, y]…], lons: [[degrees, letter, x]…], marks: [[x, y, name]…], skew, frame }, top-left points, degrees without a sign; `name`: the point name printed beside
+    the symbol, or ''; `skew`: how far apart the graduations facing each other are at most, in points; `frame`: the plan [x0, y0, x1, y1] (`_frame`), or None."""
+    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0, 'frame': None}
     lines = page.lines
     if len(page.chars) > MAX_CHARS or len(lines) > MAX_LINES:
         return out
@@ -100,6 +113,7 @@ def read(page):
     out['lats'], out['lons'] = out['lats'][:MAX_LABELS], out['lons'][:MAX_LABELS]
     out['marks'] = _named(out['marks'], words)
     out['skew'] = round(float(out['skew']), 2)
+    out['frame'] = _frame(page, [y for _v, _l, y in out['lats']])
     return out
 
 
@@ -158,6 +172,15 @@ def laid(cal, points, size):
         if SIDE_PT < x < w - SIDE_PT and TOP_PT < y < h - FOOT_PT and len(out) < MAX_FIXES:
             out[name] = (x, y)
     return out
+
+
+def framed(here, frame):
+    """The laid points `here` whose symbol can be drawn whole inside `frame` [x0, y0, x1, y1]: the others are not compared (the chart brings them inside its frame, out of scale). No frame: all of them."""
+    if frame is None:
+        return here
+    x0, y0, x1, y1 = frame
+    half = SYMBOL_PT[1] / 2
+    return {name: (x, y) for name, (x, y) in here.items() if x0 + half < x < x1 - half and y0 + half < y < y1 - half}
 
 
 def scale(cal):

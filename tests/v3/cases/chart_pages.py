@@ -4097,7 +4097,7 @@ def k1729(c):
         d.close()
 
 
-def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’', 200), ('48°', '30’', 350)), curves=(), chars=0, far=None, names=()):
+def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’', 200), ('48°', '30’', 350)), curves=(), chars=0, far=None, names=(), rules=()):
     """A plan view as pdfplumber gives it: the latitude labels at the left (the degree over its minutes) against a horizontal tick, the longitude labels under the plan against a vertical tick.
     48° 40' N at y = 200 and 48° 30' N at y = 350; 001° 20' E at x = 100 and 001° 40' E at x = 300."""
     words, lines = [], []
@@ -4113,6 +4113,8 @@ def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’',
     if far is not None:      # the ticks of the far side of the plan, `far` points away from facing the near ones
         lines += [{'x0': 530.0, 'x1': 536.0, 'top': float(y) + far, 'width': 6.0, 'height': 0.0} for _d, _m, y in lats]
         lines += [{'x0': 100.0 + 200.0 * n + far, 'x1': 100.0 + 200.0 * n + far, 'top': 90.0, 'bottom': 98.0, 'width': 0.0, 'height': 8.0} for n in range(len(lons))]
+
+    lines += [{'x0': 57.0, 'x1': 567.0, 'top': float(y), 'width': 510.0, 'height': 0.0} for y in rules]      # the rules of the frame of the plan
 
     class Page:
         width, height = 595.0, 842.0
@@ -4181,6 +4183,13 @@ def k1730(c):
          'the symbols turned around their points refuse the calage from 0.75 degree, whatever the scale', what='turned')
     c.eq(G.contradiction(here, spin(1.5)[:2], 10.0)['turn'], 0.0, 'two points do not establish a turn', what='two points')
 
+    c.eq([G.read(_graticule_page(rules=r))['frame'] for r in ((45, 133, 495, 602), (133,), ())] + [G.read(_graticule_page(lats=()))['frame']],
+         [[57.0, 133.0, 567.0, 495.0], [57.0, 133.0, 567.0, 842.0], [0.0, 0.0, 595.0, 842.0], None],
+         'the frame of the plan: the wide rules that enclose the latitude graduations, the page where there is none; none without graduations', what='frame')
+    spots = {'on the rule': (200.0, 133.1), 'just below': (200.0, 137.0), 'inside': (200.0, 138.0), 'left of it': (50.0, 300.0)}
+    c.eq((sorted(G.framed(spots, [57, 133, 567, 495])), len(G.framed(spots, None))), (['inside'], 4),
+         'a published point outside the frame, or nearer to it than half a symbol, is not compared: the chart brings its symbol inside, out of scale', what='framed')
+
 
 @case('K1731', "Approach charts in the chart file: the bounded child's answer is revalidated, the graticule calage is served with the method of a VAC, a contradicted chart is listed without calage and keeps its cause, and it is read again when the published points change",
       'K', tags=('chart-pages',), static=True,
@@ -4196,7 +4205,7 @@ def k1731(c):
     good = json.dumps(on)
     c.eq(L.iac_of(good), on, 'the answer of the child in its closed shape', what='child')
     refused = []
-    for bad in ('[]', '{"size": [595, 842]}', json.dumps({**on, 'extra': 1}), json.dumps({**on, 'marks': [[1, 2, '']] * 601}), json.dumps({**on, 'marks': [[1, 2]]}), json.dumps({**on, 'marks': [[1, 2, '<b>x</b>']]}), json.dumps({**on, 'lats': [[48.5, 'E', 1.0]]}), json.dumps({**on, 'skew': -1}), json.dumps({**on, 'skew': None}),
+    for bad in ('[]', '{"size": [595, 842]}', json.dumps({**on, 'extra': 1}), json.dumps({**on, 'marks': [[1, 2, '']] * 601}), json.dumps({**on, 'marks': [[1, 2]]}), json.dumps({**on, 'marks': [[1, 2, '<b>x</b>']]}), json.dumps({**on, 'lats': [[48.5, 'E', 1.0]]}), json.dumps({**on, 'skew': -1}), json.dumps({**on, 'skew': None}), json.dumps({**on, 'frame': [0, 0, 1]}), json.dumps({**on, 'frame': 'all'}),
                 json.dumps({**on, 'lons': [[200.0, None, 1.0]]}), json.dumps({**on, 'size': [0, 842]}), ' ' * (L.MAX_IAC_TEXT + 1)):
         try:
             L.iac_of(bad)
@@ -4204,6 +4213,10 @@ def k1731(c):
         except ValueError:
             pass
     c.eq(refused, [], 'another shape, too many symbols, a letter of the other axis, a value out of its range, no page size, too long: refused', what='bad')
+    pushed = {**on, 'marks': [[150, 250, 'AAAAA'], [213, 146, 'CCCCC']], 'frame': [57, 133, 567, 495]}      # CCCCC is published on the frame, its symbol drawn inside it
+    points = {'AAAAA': _graticule_point(*at['AAAAA']), 'CCCCC': _graticule_point(200.0, 133.1)}
+    c.eq([(L.iac_page(1, d, points, arp)['why'], L.iac_page(1, d, points, arp)['on']) for d in (pushed, {**pushed, 'frame': None})], [(None, 1), ('contradicted', 0)],
+         'a point on the frame does not refuse the chart; with no frame known it is compared', what='pushed')
     rec = L.check_iac({'sig': '0' * 16, 'pages': [L.iac_page(1, on, {}, arp)]})['pages'][0]
     bad = [{'sig': 'x', 'pages': []}, {'sig': '0' * 16, 'pages': [rec, rec]}, {'sig': '0' * 16, 'pages': [{**rec, 'why': 'contradicted'}]}, {'sig': '0' * 16, 'pages': [{**rec, 'cal': None, 'why': 'other'}]}, {'sig': '0' * 16, 'pages': [{**rec, 'on': -1}]}]
     refused = []
