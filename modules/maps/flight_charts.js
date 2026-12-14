@@ -469,11 +469,37 @@ export function rowHtml(r, said = false) {
     lay = r.lay ? `<button type="button" class="mp-fl-lay" data-lay="${esc(r.lay.id)}" aria-pressed="${on}" aria-label="${esc(word)}" title="${esc(word)}">${svg('overlay', { size: 18, filled: on })}</button>` : '',
     // SOG-0843 « périmé » ; SOG-0850 (l'ergonome, 09/12) : le mot seul sur la ligne, le cycle et le sens dans l'infobulle ; rien quand le terrain ou
     // le sous-pli le dit déjà (said)
+    // SOG-0903 : une carte que le lanceur garde (ouverte dans cette session) et que rien ne pose encore : la raison est dite, jamais un « Superposer » qui manque sans mot
+    keptLine = !r.lay && S.chKept?.has(r.url) ? `<span class="mp-fl-kept" data-chart-kept>${esc(tt(TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
     }) : ''].filter(Boolean).join(' — '))}">${esc(tt(TX.procStale))}</span>` : '';
-  return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}</li>`;
+  return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}${keptLine}</li>`;
+}
+
+/** SOG-0903 : le clic sur le titre d'une carte (le lien d'origine, un nouvel onglet) passe par AeroDB.openChart — « préparer puis ouvrir » : le lanceur de ce poste garde la carte et l'onglet
+ *  s'ouvre sur sa copie (jamais vide : « Préparation de la carte… »), sur le lien d'origine au moindre refus. Un clic avec Ctrl, Maj, Alt, Méta ou le bouton du milieu, un AeroDB sans la
+ *  fonction, ou sa réponse « rien fait » (null : pas de lanceur, appareil appairé, fenêtre refusée) laissent le lien faire son travail. `done` redessine le bloc quand le lanceur a gardé la carte
+ *  (sa ligne « gardée sur ce poste »). Rend true quand le clic est pris. */
+export function openTap(e, done) {
+  const a = e.target.closest('.mp-fl-open');
+  if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return false;
+  const url = a.getAttribute('href'),
+    A = S.ctx?.aerodb,
+    p = typeof A?.openChart === 'function' ? A.openChart(url, {
+      wait: tt(TX.flChartWait),
+      title: tt(TX.flChartWait)
+    }) : null;
+  if (!p) return false;
+  e.preventDefault();
+  const me = S;
+  p.then(r => {
+    if (S !== me || r?.via !== 'launcher') return;
+    (S.chKept ??= new Set()).add(url);
+    done?.();
+  }, () => {});
+  return true;
 }
 
 /** Les lignes d'une liste : simple jusqu'à sept, au-delà rangées par piste avec un intitulé par groupe (« Piste 27 », dans l'ordre où les pistes paraissent ;

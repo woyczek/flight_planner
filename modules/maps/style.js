@@ -78,8 +78,10 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-vac0{margin:0 0 8px;color:var(--sog-warn,#7d4e00);font-weight:600}
 [data-module="maps"] .mp-fl-charts{list-style:none;margin:0;padding:0}
 /* une ligne par carte, 38 px au téléphone : le titre (le lien, la cible : toute la ligne hors du symbole) coupé à la fin, « périmé », le symbole */
-[data-module="maps"] .mp-fl-row{display:flex;align-items:center;gap:8px;min-height:38px;box-sizing:border-box;padding:0 4px 0 10px;border-bottom:1px solid var(--sog-border)}
+[data-module="maps"] .mp-fl-row{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:38px;box-sizing:border-box;padding:0 4px 0 10px;border-bottom:1px solid var(--sog-border)}
 [data-module="maps"] .mp-fl-row>.mp-fl-open{flex:1 1 auto;min-width:0;align-self:stretch;display:flex;align-items:center;color:var(--sog-accent);text-decoration:none}
+/* SOG-0903 : la ligne de la carte que le lanceur garde, sous son titre */
+[data-module="maps"] .mp-fl-kept{flex:0 0 100%;order:9;box-sizing:border-box;padding:0 0 6px;font-size:12px;color:var(--sog-muted)}
 [data-module="maps"] .mp-fl-row .mp-fl-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* SOG-0850 : la section « Cartes » de la fiche d'un terrain (la maquette validée) : l'intitulé de piste d'un pli de plus de sept cartes, les lignes « non calées » et « pas encore lues », l'intertitre « Points de report VFR » */
 [data-module="maps"] .mp-fl-charts>li.mp-fl-rwy{display:block;padding:10px 10px 2px;border-bottom:1px solid var(--sog-border);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted)}

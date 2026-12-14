@@ -4573,6 +4573,82 @@ def k1559(c):
     c.check_errors()
 
 
+@case('K1707', "AeroDB.openChart(url, { wait, title }) (SOG-0903, « prepare, then open »): called IN THE CLICK, it opens the tab at once and writes the waiting words in it (text, never HTML), asks the launcher of "
+      "THIS workstation to keep the chart (POST /__setup/chart-cache/prepare, X-SOG-Setup, body { url } only) and leads the tab to the local link it answers; a refusal, an error, an answer out of the "
+      "form of a local link or no answer in 12 s (the test shortens it) leads it to the address of the publisher, silently; nothing is done (null: the link of the page runs) without a launcher, "
+      "on a paired device, for an address that is not https, or when the window is refused", 'K', tags=('aerodb',), phone=False,
+      rule="SOG-0903 (the user, 14 Dec: « si on clique, c'est un lien externe, et le lanceur n'a toujours pas la carte »; the ergonomist: the opened tab is never blank, a refusal or 12 s without an "
+           "answer gives the remote link silently, a paired phone keeps the remote link; Sécurisation: the link followed is only of the form /__cache/<host>/<path>.pdf)")
+def k1707(c):
+    import json
+    seen = {'posts': [], 'mode': 'ok'}
+    link = '/__cache/www.sia.aviation-civile.gouv.fr/dvd/eAIP_26_NOV_2026/Cartes/LFBG/AD_2_LFBG_IAC_RWY23_RNP.pdf'
+    url = 'https://www.sia.aviation-civile.gouv.fr/dvd/eAIP_26_NOV_2026/Cartes/LFBG/AD_2_LFBG_IAC_RWY23_RNP.pdf'
+
+    def answer(route):
+        r = route.request
+        seen['posts'].append((r.method, r.headers.get('x-sog-setup'), r.post_data))
+        m = seen['mode']
+        if m == 'hang':
+            return
+        bodies = {'ok': (200, {'ok': True, 'link': link, 'fetched': True}), 'busy': (409, {'ok': False, 'reason': 'busy'}), 'bad': (200, {'ok': True, 'link': 'https://evil.example/x.pdf'}),
+                  'dots': (200, {'ok': True, 'link': '/__cache/www.sia.aviation-civile.gouv.fr/../../etc/x.pdf'}), 'slashes': (200, {'ok': True, 'link': '//evil.example/__cache/a/b.pdf'}),
+                  'notok': (200, {'ok': False, 'reason': 'url', 'link': link}), 'long': (200, {'ok': True, 'link': link, 'pad': 'x' * 6000})}
+        st, b = bodies[m]
+        route.fulfill(status=st, body=json.dumps(b), headers={'Content-Type': 'application/json'})
+    c.page.route('**/__setup/chart-cache/prepare', answer)
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    c.js("""async () => {
+      await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '../chart_open.js'; s.onload = ok; s.onerror = ko; document.head.append(s); });
+      window.__tabs = [];
+      window.__open = 'tab';
+      window.open = (u, t) => {
+        if (window.__open === 'refused') return null;
+        const el = [], tab = { closed: false, opener: 'page', loc: [], location: { replace: x => tab.loc.push(x) }, args: [u, t],
+          document: { title: '', createElement: tag => ({ tag, textContent: '', style: {} }), body: { append: e => el.push(e) } }, el };
+        window.__tabs.push(tab);
+        return tab;
+      };
+      return true;
+    }""")
+    one = """async ([info, mode, u, o]) => {
+      const reader = { read: async () => null, list: async () => [], watch: () => () => {} };
+      const db = AeroDB.create({ reader, lnmperf: false, launcher: info === 'none' ? null : { info: () => info, job: async () => null, request: async () => null } });
+      const n = window.__tabs.length, p = db.openChart(u, o);
+      const sync = { isNull: p === null, tabs: window.__tabs.length - n };
+      const r = p === null ? null : await p;
+      const t = window.__tabs[window.__tabs.length - 1];
+      return { sync, r, tab: sync.tabs ? { loc: t.loc, opener: t.opener, args: t.args, title: t.document.title, text: t.el.map(e => [e.tag, e.textContent]) } : null };
+    }"""
+    words = {'wait': 'Préparation de la carte…', 'title': 'Carte'}
+    # 1. the launcher keeps the chart: the tab at once, the words, then the local link (absolute, on the origin of the launcher)
+    r = c.js(one, [{}, 'ok', url, words])
+    c.eq(r['sync'], {'isNull': False, 'tabs': 1}, 'the tab is opened synchronously, in the click', what='sync')
+    c.eq([r['tab']['args'], r['tab']['opener'], r['tab']['title'], r['tab']['text']], [['', '_blank'], None, 'Carte', [['p', 'Préparation de la carte…']]],
+         'a blank tab with the waiting words as TEXT, its opener cut', what='waiting tab')
+    c.eq([r['r'], r['tab']['loc']], [{'ok': True, 'via': 'launcher'}, [f'{c.base}{link}']], 'the tab is led to the local link of the launcher (red before: the remote link, the launcher never asked)', what='local link')
+    c.eq(seen['posts'], [('POST', '1', json.dumps({'url': url}, separators=(',', ':')))], 'one POST with X-SOG-Setup and the address only', what='request')
+    # 2. any refusal or bad answer: the publisher's address, silently
+    for mode in ('busy', 'bad', 'dots', 'slashes', 'notok', 'long'):
+        seen['mode'] = mode
+        r = c.js(one, [{}, mode, url, words])
+        c.eq([r['r'], r['tab']['loc']], [{'ok': True, 'via': 'remote'}, [url]], f'{mode}: the tab goes to the address of the publisher, nothing else is followed', what=mode)
+    seen['mode'] = 'hang'
+    r = c.js(one, [{}, 'hang', url, {**words, 'ms': 150}])
+    c.eq([r['r'], r['tab']['loc']], [{'ok': True, 'via': 'remote'}, [url]], 'no answer within the wait (150 ms here, 12 s in the page): the publisher\'s address', what='no answer')
+    # 3. nothing done: the link of the page runs
+    seen['mode'] = 'ok'
+    before = len(seen['posts'])
+    for info, u, what in (({'lan': True}, url, 'paired'), ('none', url, 'no launcher'), ({}, 'http://www.sia.aviation-civile.gouv.fr/x.pdf', 'http'), ({}, 'javascript:alert(1)', 'javascript')):
+        r = c.js(one, [info, 'ok', u, words])
+        c.eq([r['sync'], r['r']], [{'isNull': True, 'tabs': 0}, None], f'{what}: null, no tab, no request', what=what)
+    c.js("() => { window.__open = 'refused'; return true }")
+    r = c.js(one, [{}, 'ok', url, words])
+    c.eq([r['sync']['isNull'], r['r']], [True, None], 'the window refused: null (the link of the page runs)', what='refused window')
+    c.eq(len(seen['posts']), before, 'no request for any of the refusals', what='no request')
+    c.check_errors()
+
+
 @case('K1560', "AeroDB.chartOriginal (SOG-0843 lot 4): every current calibrated page that chartPages gives with the frame of its calage and the size of its original is a key — the VAC and the ADC "
       "linked to no procedure included; a stale page, a page without its frame or its size, is refused without a request", 'K', tags=('aerodb',), phone=False,
       rule="SOG-0843 lot 4 (Features, 9 Dec 2026, the mock-up and the user: « Superposer » « y compris vfr »)")

@@ -1051,7 +1051,8 @@
       return window.AeroDBChartPages.inForce(url, c, icao, airacCycles(1, now())[0], window.AeroCatalogue) || [url, c];
     };
     /** Le travail base/charts du lanceur de CE poste pour chart_pages.js (chargé ici), ou ce qui l'empêche : 'no-launcher', 'paired'. */
-    const chartsJob = () => loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => typeof launcher?.job !== 'function' || !launcher
+    const chartsJob = () => Promise.all([loadOwn('chart_pages.js', 'AeroDBChartPages'), loadOwn('chart_open.js', 'AeroDBChartOpen').catch(
+      () => {})]).then(() => typeof launcher?.job !== 'function' || !launcher
       .info?.() ? 'no-launcher' : launcher.info().lan ? 'paired' : body => Promise.resolve(launcher.job('regen/job', body)).then(x => x
         ?.result));
     /** La VAC de l'atlas posée sur CE poste, d'après les pages lues (chart_pages.js vacOf) : [adresse, cycle] ou null (SOG-0851). */
@@ -3119,10 +3120,11 @@
           get: (u, x) => fetch(new URL(u, new URL('../../', HERE)), x)
         });
       },
-      /** Les pages de cartes d'un terrain lues sur CE poste (SPEC § 5 septies, le fichier des pages par le verbe base/charts,
-       *  lecture seule) et liées à ses fiches (chart_pages.js : le PDF par son empreinte, le nom lu entier dans le titre ; la page à
-       *  superposer d'une fiche = sa SEULE page courante calée). { state: 'ok', built, pages, procedures } | { state: 'absent' |
-       *  'busy' | 'unavailable' | 'no-launcher' | 'paired' } | { state: 'refused', reason }. `busy` n'est jamais « aucune carte ». */
+      /** SOG-0903 : ouvrir une carte par le lanceur de CE poste (chart_open.js, chargé avec la lecture des cartes ; À APPELER DANS LE CLIC) : { ok, via } ; null = rien fait, le lien d'origine reste à suivre. */
+      openChart: (url, o = {}) => window.AeroDBChartOpen?.start(url, o, launcher) ?? null,
+      /** Les pages de cartes d'un terrain lues sur CE poste (SPEC § 5 septies, le fichier des pages par le verbe base/charts, lecture seule) et liées à ses fiches (chart_pages.js : le PDF par son empreinte, le nom lu
+       *  entier dans le titre ; la page à superposer d'une fiche = sa SEULE page courante calée). { state: 'ok', built, pages, procedures } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' } |
+       *  { state: 'refused', reason }. `busy` n'est jamais « aucune carte ». */
       async chartPages(icao) {
         const k = String(icao || '').trim().toUpperCase(),
           job = await chartsJob(),

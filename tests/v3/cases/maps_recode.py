@@ -9410,7 +9410,7 @@ _D387_HEAD = r"""() => { const sec = document.querySelector('.mp-follow [data-fo
     folds: sec ? sec.querySelectorAll('details').length : 0 } }"""
 
 
-@case('D387', 'SOG-0851: « Cartes VAC absentes de ce poste : à télécharger dans Données. », once, at the top of « Cartes du vol », only when the state of the charts of the workstation says the atlas is absent (chartsLocal: state ok, vac 0); the block is drawn for it alone when no fold has a row; nothing for vac null, vac > 0 or another state', 'D',
+@case('D387', 'SOG-0851 (SOG-0903: « … ouvrez-en une, le lanceur la garde ; ou téléchargez-les toutes dans Données. »): « Cartes VAC absentes de ce poste », once, at the top of « Cartes du vol », only when the state of the charts of the workstation says the atlas is absent (chartsLocal: state ok, vac 0); the block is drawn for it alone when no fold has a row; nothing for vac null, vac > 0 or another state', 'D',
       tags=('maps',), designs=('standard',), night=False, langs4=True,
       rule="SOG-0851 (the relay, 9 Dec; the form given by AeroDB, INTEGRATION.md « The VAC of an aerodrome on this workstation »: l.state === 'ok' && l.vac === 0; any other "
            "answer says nothing, never guessed)")
@@ -9422,8 +9422,11 @@ def d387(c):
     c.js(_D387_LOCAL, {'state': 'ok', 'onDisk': 4, 'read': 4, 'calibrated': 0, 'vac': 0, 'cycle': '2026-11-26', 'aerodromes': {}})
     _d38x_redraw(c)
     c.until("() => !!document.querySelector('.mp-follow [data-charts-vac-absent]')", timeout=10000, what='the head line (red before: none)')
-    want = {'fr': 'Cartes VAC absentes de ce poste : à télécharger dans Données.', 'en': 'VAC charts missing from this workstation: download them in Data.',
-            'de': 'VAC-Karten fehlen auf diesem Rechner: in Daten herunterladen.', 'es': 'Cartas VAC ausentes de este equipo: descárguelas en Datos.'}[c.lang]
+    # SOG-0903 (the ergonomist, 14 Dec): the launcher keeps the chart one opens — the line says it, then the other way (« Données »)
+    want = {'fr': 'Cartes VAC absentes de ce poste : ouvrez-en une, le lanceur la garde ; ou téléchargez-les toutes dans Données.',
+            'en': 'VAC charts missing from this workstation: open one and the launcher keeps it; or download them all in Data.',
+            'de': 'VAC-Karten fehlen auf diesem Rechner: Öffnen Sie eine, der Launcher behält sie; oder laden Sie alle unter Daten herunter.',
+            'es': 'Cartas VAC ausentes de este equipo: abra una y el lanzador la guarda; o descárguelas todas en Datos.'}[c.lang]
     m = c.js(_D387_HEAD)
     c.eq([m['n'], m['text'], m['second'], m['folds'] > 0], [1, want, True, True], 'the atlas absent: the line once, right under the title, before the folds', what='vac 0')
     if c.lang == 'fr':
@@ -9447,6 +9450,61 @@ def d387(c):
         _d38x_redraw(c, fold=False)
         c.wait(600)
         c.eq(c.count('[data-charts-vac-absent]'), 0, 'a failure of chartsLocal: nothing said', what='failure')
+    c.check_errors()
+
+
+# a click on the link of a chart: what the handler of the panel did with it (the event is let through to the document, which cancels the navigation of the bench)
+_D418_CLICK = r"""(mods) => { const a = document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-open'), out = { prevented: null };
+  const spy = e => { out.prevented = e.defaultPrevented; e.preventDefault() };
+  document.addEventListener('click', spy);
+  a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...mods }));
+  document.removeEventListener('click', spy);
+  out.href = a.getAttribute('href'); return out }"""
+
+
+@case('D418', 'SOG-0903: the link of a chart of « Cartes du vol » (the title) goes through AeroDB.openChart AT THE CLICK — « prepare, then open »: a plain click calls it with the address of '
+      'the chart and the words of the waiting tab (« Préparation de la carte… ») and the link does not run; a click with Ctrl, Shift, Alt or the middle button, a click while openChart answers '
+      'null (no launcher, paired device, window refused), keep the link of the publisher; once the launcher keeps the chart, its row says « gardée sur ce poste, pas encore calée » '
+      '(and never on a row that offers « Superposer »)', 'D',
+      tags=('maps',), designs=('standard',), night=False, langs4=True,
+      rule="SOG-0903 (the user, 14 Dec 11:35: « si on clique, c\'est un lien externe, et le lanceur n\'a toujours pas la carte »; the ergonomist: one function of AeroDB called at the click by the CARTES "
+           "links, the title stays ONE link, a paired phone keeps the remote link; a launcher-side lot is not delivered until a screen calls it); played through the real panel, openChart replaced by a recorder "
+           "(the function itself: K1707, with the launcher invented)")
+def d418(c):
+    _d38x_open(c)
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, {'state': 'ok', 'built': '2026-12-09T10:00:00Z', 'pages': [], 'procedures': {}}, ''])
+    _d38x_redraw(c, fold=False)
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-open')", timeout=10000, what='a row of the fold Départ')
+    wait = {'fr': 'Préparation de la carte…', 'en': 'Preparing the chart…', 'de': 'Karte wird vorbereitet…', 'es': 'Preparando la carta…'}[c.lang]
+    kept = {'fr': 'gardée sur ce poste, pas encore calée', 'en': 'kept on this workstation, not calibrated yet',
+            'de': 'auf diesem Rechner gespeichert, noch nicht kalibriert', 'es': 'guardada en este equipo, aún sin calibrar'}[c.lang]
+    c.js("() => { const A = window.__mp.S.ctx.aerodb; window.__d418 = []; A.openChart = (url, o) => { window.__d418.push([url, o]); return window.__d418Answer(url) }; "
+         "window.__d418Answer = () => Promise.resolve({ ok: true, via: 'launcher' }); return true }")
+    # 1. a plain click: openChart called with the address and the words; the link does not run
+    r = c.js(_D418_CLICK, {})
+    c.eq([r['prevented'], len(c.js("() => window.__d418")), c.js("() => window.__d418[0][0]") == r['href'], c.js("() => window.__d418[0][1]")],
+         [True, 1, True, {'wait': wait, 'title': wait}],
+         'a plain click: AeroDB.openChart(address of the row, { wait, title }) is called and the link does not run (red before: the link of the publisher, nothing asked of the launcher)', what='plain click')
+    # 2. the launcher keeps it: the row says so (once, on that row), « Superposer » is not offered there
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] li [data-chart-kept]')", timeout=5000, what='the kept line (red before: none)')
+    k = c.js(r"""() => [...document.querySelectorAll('.mp-follow [data-follow-charts] [data-chart-kept]')].map(e => [e.textContent.replace(/\s+/g, ' ').trim(), !!e.closest('li').querySelector('[data-lay]')])""")
+    c.eq(k, [[kept, False]], 'the row of the chart the launcher keeps says it, once, and offers no « Superposer » (no calibration yet: said, never silent)', what='kept line')
+    if c.lang == 'fr':
+        if c.width < 1000:
+            c.js("() => { document.querySelector('.mp-follow [data-chart-kept]').scrollIntoView({ block: 'center' }); return true }")
+            c.wait(300)
+        c.shot(f'D418_standard_{c.width}_fr_carte_gardee.png')
+    # 3. the other gestures keep the link of the publisher: Ctrl, Shift, Alt, the middle button; and openChart answering null
+    c.js("() => { window.__d418.length = 0; return true }")
+    for mods in ({'ctrlKey': True}, {'shiftKey': True}, {'altKey': True}, {'metaKey': True}, {'button': 1}):
+        r = c.js(_D418_CLICK, mods)
+        c.eq([r['prevented'], len(c.js("() => window.__d418"))], [False, 0], f'{mods}: the link runs, openChart is not called', what=str(mods))
+    c.js("() => { window.__mp.S.ctx.aerodb.openChart = (url, o) => { window.__d418.push([url, o]); return null }; return true }")
+    r = c.js(_D418_CLICK, {})
+    c.eq([r['prevented'], len(c.js("() => window.__d418"))], [False, 1], 'openChart answers null (no launcher, paired, window refused): the link of the publisher runs', what='null')
+    c.js("() => { delete window.__mp.S.ctx.aerodb.openChart; return true }")
+    r = c.js(_D418_CLICK, {})
+    c.eq(r['prevented'], False, 'an AeroDB without openChart: the link runs', what='no function')
     c.check_errors()
 
 
@@ -9572,7 +9630,7 @@ def d388(c):
     # 5. charts on the disk not read yet: « pas encore lues », and nothing said of the calibration; the atlas absent: the VAC head line
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 0, 'unread': True})
     c.eq([m['sec']['unread'], m['sec']['vac0'], m['sec']['nolay'], [f[4] for f in m['sec']['folds']]],
-         ['Cartes pas encore lues.', 'Cartes VAC absentes de ce poste : à télécharger dans Données.', [], [None, None, None]],
+         ['Cartes pas encore lues.', 'Cartes VAC absentes de ce poste : ouvrez-en une, le lanceur la garde ; ou téléchargez-les toutes dans Données.', [], [None, None, None]],
          'not read yet: AeroDB\'s « pas encore lues », never « aucune carte », and no word on the calibration; the atlas absent: the head line of « Cartes du vol »', what='unread')
     c.check_errors()
 

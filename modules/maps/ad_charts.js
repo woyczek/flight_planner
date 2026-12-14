@@ -23,7 +23,8 @@ import {
   vacZero,
   termRows,
   termBody,
-  subTap
+  subTap,
+  openTap
 } from './flight_charts.js';
 
 /** La fiche n'a aucun choix du vol : ni piste, ni procédure. */
@@ -82,6 +83,8 @@ export function adChartsEvents() {
         e.preventDefault();
         return subTap(sub.dataset.subTap, redraw);
       }
+      if (e.target.closest('[data-ad-charts]') && openTap(e, redraw))
+        return; // SOG-0903 : le titre d'une carte : le lanceur la garde et l'onglet s'ouvre sur sa copie
       const b = e.target.closest('[data-ad-charts] [data-lay]');
       if (b) layTap(b.dataset.lay, adChartRows(), redraw);
     };

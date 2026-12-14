@@ -35,7 +35,8 @@ import {
   chartsHtml,
   chartRows,
   foldTap,
-  subTap
+  subTap,
+  openTap
 } from './flight_charts.js'; // SOG-0843 L2 : « Cartes du vol »
 import {
   layTap,
@@ -357,6 +358,7 @@ export function followStart() {
       const aid = e.target.closest('[data-aid]');
       if (aid) return aidTap(aid);
       // SOG-0843 lot 4 : « Superposer » pose la carte (une seule ; une autre la remplace), « Retirer » la retire
+      if (openTap(e, followRender)) return; // SOG-0903 : le titre d'une carte : le lanceur la garde et l'onglet s'ouvre sur sa copie
       const layB = e.target.closest('[data-lay]');
       if (layB) return layTap(layB.dataset.lay, chartRows(), followRender);
       // SOG-0850 : un sous-pli (Approches, Autres approches…) s'ouvre ou se ferme, gardé (le panneau est redessiné) ; avant le pli qui le contient

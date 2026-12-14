@@ -1168,9 +1168,16 @@ export const TX = {
     'Llevar la vista a la carta superpuesta'
   ],
   // SOG-0851 : la ligne de tête de « Cartes du vol » quand l'atlas VAC n'est pas sur ce poste (AeroDB.chartsLocal : vac 0) ; « Données » : le nom du module
-  flVacAbsent: ['Cartes VAC absentes de ce poste : à télécharger dans Données.',
-    'VAC charts missing from this workstation: download them in Data.',
-    'VAC-Karten fehlen auf diesem Rechner: in Daten herunterladen.', 'Cartas VAC ausentes de este equipo: descárguelas en Datos.'
+  flVacAbsent: ['Cartes VAC absentes de ce poste : ouvrez-en une, le lanceur la garde ; ou téléchargez-les toutes dans Données.',
+    'VAC charts missing from this workstation: open one and the launcher keeps it; or download them all in Data.',
+    'VAC-Karten fehlen auf diesem Rechner: Öffnen Sie eine, der Launcher behält sie; oder laden Sie alle unter Daten herunter.',
+    'Cartas VAC ausentes de este equipo: abra una y el lanzador la guarda; o descárguelas todas en Datos.'
+  ],
+  // SOG-0903 : l'onglet vide qu'ouvre le clic sur une carte pendant que le lanceur la garde, et la ligne d'une carte gardée par le lanceur mais pas encore calée
+  flChartWait: ['Préparation de la carte…', 'Preparing the chart…', 'Karte wird vorbereitet…', 'Preparando la carta…'],
+  flChartKept: ['gardée sur ce poste, pas encore calée', 'kept on this workstation, not calibrated yet',
+    'auf diesem Rechner gespeichert, noch nicht kalibriert',
+    'guardada en este equipo, aún sin calibrar'
   ],
   flLayBad: ['Carte illisible : elle n’est pas superposée.', 'Unreadable chart: it is not overlaid.',
     'Karte nicht lesbar: Sie wird nicht überlagert.',
