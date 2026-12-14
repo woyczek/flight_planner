@@ -437,8 +437,8 @@ export function circuitVerdict(icao, vac) {
 /** SOG-0855 (l'ergonome, 14 déc. 2026, « la flèche MD/MG » de l'utilisateur) : les flèches de main d'un terrain, un SYMBOLE de la main lue, jamais un tracé. Par piste, la main de la source la
  *  plus haute : le tracé relu qui la nomme (sa main), sinon la VAC lue ; deux mains : deux flèches, la préférée pleine et l'autre en contour (`preferred`), toutes deux pleines sans
  *  préférence ; « non lu » ou doute, le XML (il n'a pas de piste) et la main réglementaire : aucune flèche. Chacune est au bout de la piste dans le sens du décollage (le seuil de la piste
- *  opposée) et tourne du côté lu ; sa taille est fixe à l'écran (ARROW px) ; rien quand la piste est trop courte à l'écran pour se voir (moins de 30 px) ou que l'un de ses deux seuils
- *  manque (jamais une position devinée). Rend [{ runway, hand: 'left' | 'right', filled, source: 'read' | 'vac', s: { x, y }, c: { x, y }, e: { x, y } }] : le départ, le point de
+ *  opposée) et tourne du côté lu ; sa taille est fixe à l'écran (ARROW px) ; rien aux zooms où la Carte ne dessine pas les pistes (sous le seuil de la compagnie,
+ *  S.runwayZoom : la règle de procs.js runwayArrows, le zoom lu à l'échelle de la vue comme draw.js, MapsRender.zoomOf), ni quand l'un des deux seuils manque (jamais une position devinée). Rend [{ runway, hand: 'left' | 'right', filled, source: 'read' | 'vac', s: { x, y }, c: { x, y }, e: { x, y } }] : le départ, le point de
  *  contrôle et la pointe de la courbe. */
 const ARROW = 14;
 export function handArrows(icao, toC) {
@@ -474,7 +474,9 @@ export function handArrows(icao, toC) {
     const p = toC(a.lat, a.lon),
       q = toC(b.lat, b.lon),
       len = Math.hypot(q.x - p.x, q.y - p.y);
-    if (!(len >= 30)) continue;
+    // la flèche paraît aux mêmes zooms que les pistes (l'ergonome, 14 déc. 2026) : le zoom de la vue, ses pixels par degré de longitude au seuil
+    const zoom = window.MapsRender?.zoomOf?.(Math.abs(toC(a.lat, a.lon + .01).x - p.x) * 100);
+    if (!(zoom >= S.runwayZoom) || !(len > 0)) continue;
     const u = {
         x: (q.x - p.x) / len,
         y: (q.y - p.y) / len
@@ -773,5 +775,6 @@ export function circuitLine(icao, vac) {
   return (V.vac.length ? vacLine(V.vac) : '') + list.map(c => `<p class="mp-vfr-circ" data-circuit="extracted">${esc(tt(TX.circuitHand, {
     h: c.hand === 'right' ? tt(TX.circuitRight) : tt(TX.circuitLeft)
   }))}${c.altitude ? ` · ${esc(tt(TX.circuitAlt, { a: `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` }))}` : ''}${c.aircraft === 'rotary' ? ` · ${esc(tt(TX.circuitRotary))}` : ''}</p>`).join('') +
-    (V.disagree ? `<p class="mp-vfr-circ" data-circuit="disagree">${esc(tt(TX.circuitDisagree))} <button type="button" class="f-btn f-link" data-circuit-report="${esc(icao)}">${esc(tt(TX.circuitReport))}</button></p>` : '');
+    // « Signaler » SOUS la phrase, jamais dans la ligne (l'ergonome, 14 déc. 2026 : un bouton au milieu du texte casse l'interligne)
+    (V.disagree ? `<p class="mp-vfr-circ" data-circuit="disagree">${esc(tt(TX.circuitDisagree))} <span class="mp-vfr-circ-act"><button type="button" class="f-btn f-link" data-circuit-report="${esc(icao)}">${esc(tt(TX.circuitReport))}</button></span></p>` : '');
 }

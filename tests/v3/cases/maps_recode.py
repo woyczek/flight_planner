@@ -14976,13 +14976,17 @@ _D418_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits
 
 
 def _d418(c, o):
-    """The Map at 390 in its VFR view, the card of LFRS (the flight's departure, runway 32 chosen in Fuel) pinned with the invented answers of
+    """The Map at 390 in its VFR view, the card of LFXA (the flight's departure, runway 32 chosen in Fuel) pinned with the invented answers of
     `o`: vac (vacCircuits), relu (vacTraces), xml (the extraction file), chart (chartState), runways (the base), compiled (vfrRoutes: the VAC
-    chart read, None = no chart). Returns the lines of the card and the strokes drawn for LFRS."""
+    chart read, None = no chart). Returns the lines of the card and the strokes drawn for LFXA."""
     c.page.set_viewport_size({'width': 390, 'height': 844})
     f = flight()
-    f['route'] = dict(f['route'], procedures={'dep': {'rwy': '32'}, 'arr': {}})
-    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False)
+    # an invented aerodrome (the relay, 14 Dec 2026: no invented hand on a real aerodrome), the flight's departure
+    pts = [{'id': 'LFXA', 'lat': 46.4, 'lon': -0.7}] + f['route']['points'][1:]
+    f['route'] = dict(f['route'], dep='LFXA', text='LFXA ' + f['route']['text'].split(' ', 1)[1], points=pts, procedures={'dep': {'rwy': '32'}, 'arr': {}})
+    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     hook_map(c)
@@ -14990,24 +14994,24 @@ def _d418(c, o):
       window.__d418 = { seeds: [] };
       S.ctx = { ...S.ctx, reportProblem: seed => (window.__d418.seeds.push(seed), true),
         launcher: { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false } } };
-      A.vfrRoutes = async icao => icao === 'LFRS' ? o.compiled : null;
-      A.vacTraces = async icao => icao === 'LFRS' && o.relu ? o.relu : { state: 'none' };
-      A.vacCircuits = async icao => icao === 'LFRS' && o.vac ? o.vac : { state: 'not-read' };
-      A.chartState = async icao => icao === 'LFRS' && o.chart ? o.chart : { verdict: 'unknown', why: [] };
-      const GEO = { '10': [47.160, -1.630], '28': [47.153, -1.585], '14': [47.170, -1.620], '32': [47.145, -1.595], '05': [47.150, -1.620], '23': [47.165, -1.595] };
-      A.runways = async icao => icao === 'LFRS' ? (o.runways || Object.keys(GEO)).map(id => ({ id, lat: GEO[id][0], lon: GEO[id][1], approx: false })) : [];
+      A.vfrRoutes = async icao => icao === 'LFXA' ? o.compiled : null;
+      A.vacTraces = async icao => icao === 'LFXA' && o.relu ? o.relu : { state: 'none' };
+      A.vacCircuits = async icao => icao === 'LFXA' && o.vac ? o.vac : { state: 'not-read' };
+      A.chartState = async icao => icao === 'LFXA' && o.chart ? o.chart : { verdict: 'unknown', why: [] };
+      const GEO = { '10': [46.4031, -0.7222], '28': [46.3961, -0.6772], '14': [46.4131, -0.7122], '32': [46.3881, -0.6872], '05': [46.3931, -0.7122], '23': [46.4081, -0.6872] };
+      A.runways = async icao => icao === 'LFXA' ? (o.runways || Object.keys(GEO)).map(id => ({ id, lat: GEO[id][0], lon: GEO[id][1], approx: false })) : [];
       S.vfr = new Map(); S.traces = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.circuitsState = null; S.circuits = null; C.loadCircuits();
       for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return true }""", o)
-    c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFRS', name: 'Nantes Atlantique', lat: 47.1569, lon: -1.6078 });
-      window.__mpMap.jumpTo({ center: [-1.6078, 47.1569], zoom: 12 }); return true }""")
+    c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFXA', name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
+      window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }""")
     c.wait(2500)
-    return c.js(_D418_LINES), c.js(_D418_DRAW, 'LFRS')
+    return c.js(_D418_LINES), c.js(_D418_DRAW, 'LFXA')
 
 
 def _d418_shots(c, name):
-    """The two captures of a situation for the ergonomist and the user (the mock-up of SOG-0855): the map at zoom 12 round LFRS (both ends of
+    """The two captures of a situation for the ergonomist and the user (the mock-up of SOG-0855): the map at zoom 12 round LFXA (both ends of
     the runways in view, the bench's own notes removed), then the card expanded, scrolled to the lines of the circuit."""
-    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-1.6078, 47.1569], zoom: 12 }); return true }")
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }")
     c.wait(1200)
     c.shot(f'{name}_map_{c.width}.png')
     c.js("""() => { const S = window.__mp.S; S.sh?.set?.('expanded', true); return true }""")
@@ -15021,8 +15025,8 @@ def _d418_shots(c, name):
 
 
 def _arrows(c):
-    """The hand arrows of LFRS on the map shown: sorted [runway, hand, filled, source], and their size on screen (px, from the start to the tip)."""
-    return c.js(_D418_ARROWS, 'LFRS')
+    """The hand arrows of LFXA on the map shown: sorted [runway, hand, filled, source], and their size on screen (px, from the start to the tip)."""
+    return c.js(_D418_ARROWS, 'LFXA')
 
 
 def _vac(*rows):
@@ -15033,8 +15037,8 @@ def _vac(*rows):
 
 
 _D418_COMPILED = {'routes': [], 'points': [], 'analysis': {}}
-_D418_XML = lambda hand: {'ok': True, 'aerodromes': {'LFRS': {'state': 'current', 'circuits': [{'id': 'X', 'aircraft': 'fixed', 'closed': True, 'hand': hand, 'points': [
-    {'lat': 47.14, 'lon': -1.63}, {'lat': 47.14, 'lon': -1.58}, {'lat': 47.17, 'lon': -1.58}, {'lat': 47.17, 'lon': -1.63}]}]}}}
+_D418_XML = lambda hand: {'ok': True, 'aerodromes': {'LFXA': {'state': 'current', 'circuits': [{'id': 'X', 'aircraft': 'fixed', 'closed': True, 'hand': hand, 'points': [
+    {'lat': 46.3831, 'lon': -0.7222}, {'lat': 46.3831, 'lon': -0.6722}, {'lat': 46.4131, 'lon': -0.6722}, {'lat': 46.4131, 'lon': -0.7222}]}]}}}
 
 
 @case('D418', 'SOG-0855: the VAC read wired to the card — two runways read and one not: « Tour de piste : 32 main gauche · 28 main droite · 14 non lu (lecture '
@@ -15054,13 +15058,20 @@ def d418(c):
     c.js("() => { window.__mpMap.jumpTo({ zoom: 13.5 }); return true }")
     c.wait(800)
     c.eq(_arrows(c)['size'], [20], 'zoomed in: the same size on screen, never a size on the ground', what='size at zoom 13.5')
-    c.js("() => { window.__mpMap.jumpTo({ zoom: 8 }); return true }")
-    c.wait(800)
-    c.eq(_arrows(c)['list'], [], 'zoomed out, the runway too short to be seen on screen (under 30 px): no arrow', what='zoom 8')
+    # the arrow is seen at the zooms where the Map draws the runways, never elsewhere (the ergonomist, 14 Dec 2026): the runways of the Map
+    # (procs.js runwayArrows) and the hand arrows, each side of the company's threshold S.runwayZoom
+    c.js("async () => { const S = window.__mp.S, P = await import('/modules/maps/procs.js'); S.runways = null; await P.wantRunways(['LFXA']); return true }")
+    for dz, both in ((-.3, False), (.3, True)):
+        c.js("(dz) => { window.__mpMap.jumpTo({ zoom: window.__mp.S.runwayZoom + dz }); return true }", dz)
+        c.wait(800)
+        seen = c.js("""async () => { const P = await import('/modules/maps/procs.js'), m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
+          return [P.runwayArrows(toC, m.getZoom()).length > 0, m.getZoom()] }""")
+        c.eq([seen[0], len(_arrows(c)['list']) > 0], [both, both], f'zoom {seen[1]:.1f} (the threshold {"plus" if both else "minus"} 0.3): the runways drawn '
+             f'and the hand arrows {"both" if both else "neither"}', what=f'zoom {dz:+}')
     _d418_shots(c, 'D418_vac')
     # a reviewed track on 28: it wins on its runway (its own line), the VAC line keeps 32 and 14
-    seg = [[[-1.63, 47.14], [-1.58, 47.14], [-1.58, 47.17]]]
-    relu = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id': 'LFRS:circuit:p1:C1', 'kind': 'circuit', 'aircraft': 'fixed', 'runways': ['28'],
+    seg = [[[-0.7222, 46.3831], [-0.6722, 46.3831], [-0.6722, 46.4131]]]
+    relu = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id': 'LFXA:circuit:p1:C1', 'kind': 'circuit', 'aircraft': 'fixed', 'runways': ['28'],
                                                                         'hand': 'MD', 'altitudeFt': 1000, 'heightFt': None, 'page': 1, 'segments': seg, 'arrows': []}]}
     lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'relu': relu, 'vac': _vac(('28', 'mg', ['MG']), ('32', 'mg', ['MG']), ('14', 'unread', []))})
     c.eq([x[0] for x in lines], ['read', 'vac'], 'one line per source: the reviewed track, then the VAC read', what=str(lines))
@@ -15115,7 +15126,7 @@ def d421(c):
     _d418_shots(c, 'D421_disagree')
     c.tap('[data-circuit="disagree"] [data-circuit-report]')
     seed = c.js("() => window.__d418.seeds")
-    c.ok(len(seed) == 1 and seed[0].get('airfield') == 'LFRS' and seed[0].get('screen') == 'maps' and 'LFRS' in seed[0].get('title', ''), str(seed),
+    c.ok(len(seed) == 1 and seed[0].get('airfield') == 'LFXA' and seed[0].get('screen') == 'maps' and 'LFXA' in seed[0].get('title', ''), str(seed),
          '« Signaler » opens the frame\'s report prefilled with the aerodrome')
     # the same hand on both sides: no disagreement
     lines, _ = _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('28', 'md', ['MD'])), 'xml': _D418_XML('right')})
