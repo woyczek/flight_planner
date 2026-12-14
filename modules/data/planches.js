@@ -30,6 +30,7 @@ const NOTE = 'planches-verdict',
     ['cw', '↻']
   ],
   STYLE = `[data-planches]{container-type:inline-size}
+:has(>[data-planches][data-alone])~[data-help]{display:none}
 [data-planches] .pl-root{display:grid;grid-template-columns:296px minmax(0,1fr);gap:var(--sog-gap-l);align-items:start}
 [data-planches] .pl-list{min-width:0;border-right:1px solid var(--sog-line,#d8dde3);padding-right:var(--sog-gap-s);max-height:calc(100vh - 110px);overflow:auto}
 [data-planches] .pl-list h2{margin:0 0 var(--sog-gap-s);font-size:1.15rem}
@@ -623,6 +624,8 @@ async function load() {
       me.pane?.destroy();
       me.pane = null;
       me.watch?.disconnect();
+      // le lanceur qui ne sert pas les calages : la phrase est seule, sans le pli d'aide que le cadre pose sous l'écran
+      me.el.querySelector('[data-planches]').toggleAttribute('data-alone', key === 'notYet');
       put($('[data-body]'), `<p class="pl-state" role="status">${esc(t(TXP[key]))}</p>${retry ? `<button type="button" class="f-btn" data-retry>${esc(t(TXP.retry))}</button>` : ''}`);
     };
   // sans la file, rien d'autre à montrer : au lanceur de ce poste on dit qu'il ne sert pas encore les calages, ailleurs où aller

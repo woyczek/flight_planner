@@ -24,7 +24,7 @@ import math
 import re
 import urllib.parse
 
-from lib import SHOTS, case
+from lib import SHOTS, STUB_STYLE, case
 
 SHA = {k: (ch * 64) for k, ch in (('vac', 'a'), ('rnav', 'b'), ('ils', 'c'), ('vacb', 'd'), ('sid', 'e'), ('star', 'f'), ('park', '1'), ('old', '2'), ('reis', '3'))}
 BOX = [20, 40, 400, 560]
@@ -273,6 +273,36 @@ def l1401(c):
     _shot(c, 'L1401_reeditee')
 
 
+@case('L1405', 'Cartes: a chart chosen while the base map is still coming is the one the view shows', 'L', screens=False, night=False,
+      tags=('data',), rule='14 Dec 2026: seen with the real base map — the view stayed on the chart opened before.')
+def l1405(c):
+    held = []
+    styles = re.compile(r'^https://tiles\.openfreemap\.org/styles/')
+    c.context.route(styles, lambda route: held.append(route))
+    _open(c)
+    c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=20000, what='a queue')
+    if c.width < 600:
+        c.tap(f'[data-planches] [data-key="{SHA["ils"]}:1:LFXB"]')
+    c.until("!!document.querySelector('[data-planches] [data-mapbox] [data-gl]')", timeout=10000, what='the pane of the map')
+    for _ in range(100):
+        if held:
+            break
+        c.wait(100)
+    c.ok(held, 'no style asked', 'the base map of the first chart is being fetched')
+    if c.width < 600:
+        c.tap('[data-planches] [data-back]')
+    c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
+    c.wait(1500)
+    for route in held:
+        route.fulfill(status=200, content_type='application/json', body=STUB_STYLE)
+    inside = ("""(() => { const box = document.querySelector('[data-planches] [data-mapbox]').getBoundingClientRect();
+      const marks = [...document.querySelectorAll('[data-planches] .pl-vfr')];
+      return marks.length === 2 && marks.every(m => { const r = m.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom }) })()""")
+    c.until(inside, timeout=25000, what='the points of the chosen chart are in the view')
+    c.eq(c.js("document.querySelector('[data-planches] .maplibregl-ctrl-attrib-button')?.getAttribute('aria-label')"), 'Mentions du fond de carte', 'the « i » of the map has a name in French')
+    c.check_errors()
+
+
 @case('L1402', 'Cartes: « Ajuster la planche » — the chart moves and the map stays; drag, wheel, fine steps of 0.1°; « Enregistrer ce calage » sends the four corners, « Annuler » puts the chart back',
       'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
       rule='mock-up cartes_v2_ajuster_1280, cartes_v2_ajuster_390, cartes_v2_ajuste_fin, cartes_v2_calee_a_la_main (14 Dec 2026)')
@@ -290,6 +320,7 @@ def l1402(c):
         top = c.js("(() => { const k = document.querySelector('[data-planches] .pa-layer [data-pa=turn]').getBoundingClientRect(); return document.elementFromPoint(k.x + k.width / 2, k.y + k.height / 2)?.dataset.pa || '' })()")
         c.eq(top, 'turn', 'the round handle is on the screen, clear of the banner')
     c.ok(c.shown('[data-planches] [data-steps]'), 'steps', 'the fine steps are under the map')
+    c.ok(c.js("[...document.querySelectorAll('[data-planches] [data-step]')].every(b => /la planche/.test(b.getAttribute('aria-label')))"), 'names', 'each fine step says what it does to the chart')
     _shot(c, 'L1402_ajuster')
     c.tap('[data-planches] [data-step=cw]')
     c.ok('0,1°' in scale(), scale(), 'one step turns by 0.1°')
@@ -379,14 +410,16 @@ def l1403(c):
     # today's computer: a launcher that serves no queue yet, then a queue without the verb of the verdicts
     c.js("sessionStorage.setItem('pl-today', 'queue')")
     c.page.reload()
-    c.until("/pas encore servis par le lanceur/.test(document.querySelector('[data-planches]')?.textContent || '')", timeout=20000, what='no queue is served: said')
+    c.until("/ne sert pas les calages des cartes/.test(document.querySelector('[data-planches]')?.textContent || '')", timeout=20000, what='no queue is served: said, with what to do')
     c.eq(c.count('[data-planches] button'), 0, 'and nothing else is offered')
+    c.wait(2500)
+    c.eq(c.js("[...document.querySelectorAll('[data-help]')].filter(e => e.offsetParent).length"), 0, 'no help fold under this lone sentence')
     _shot(c, 'L1403_pas_servi')
     c.js("sessionStorage.setItem('pl-today', 'verdict')")
     c.page.reload()
     c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=20000, what='a queue')
     c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
-    c.until("/ne peuvent pas encore être enregistrés/.test(document.querySelector('[data-planches] [data-why]')?.textContent || '')", timeout=25000, what='no verb for the verdicts: said under the gestures')
+    c.until("/n’enregistre pas les verdicts/.test(document.querySelector('[data-planches] [data-why]')?.textContent || '')", timeout=25000, what='no verb for the verdicts: said under the gestures')
     c.wait(1500)
     c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture + (b.disabled ? ':off' : ''))"), ['good:off', 'bad:off', 'byHand:off', 'pass'], 'the gestures that write are off')
     _shot(c, 'L1403_sans_verdict')

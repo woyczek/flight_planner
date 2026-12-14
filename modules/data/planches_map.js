@@ -159,6 +159,10 @@ export function createPane(host, {
     })).then(m => {
       map = m;
       mapP = null;
+      // le bouton des mentions du fond, nommé dans la langue de l'écran
+      const mentions = gl.querySelector('.maplibregl-ctrl-attrib-button');
+      mentions?.setAttribute('aria-label', t(TXP.mapMentions));
+      mentions?.setAttribute('title', t(TXP.mapMentions));
       return m;
     });
   }
@@ -352,7 +356,6 @@ export function createPane(host, {
         [Math.min(...lons), Math.min(...lats)],
         [Math.max(...lons), Math.max(...lats)]
       ],
-      had = !!map,
       m = await ensureMap(bounds);
     if (me !== seq || gone) return {
       ok: false,
@@ -366,7 +369,8 @@ export function createPane(host, {
     }
     m.resize();
     clearLayers();
-    if (had && !keepView) m.fitBounds(bounds, {
+    // toujours cadrer : une carte choisie pendant que le fond venait trouve la carte créée aux bornes de la précédente
+    if (!keepView) m.fitBounds(bounds, {
       padding: 30,
       animate: false
     });

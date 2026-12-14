@@ -186,15 +186,30 @@ export const TXP = {
   save: ['Enregistrer ce calage', 'Save this calibration', 'Diese Kalibrierung speichern', 'Guardar esta calibración'],
   cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
   steps: {
-    left: ['Déplacer vers la gauche', 'Move left', 'Nach links verschieben', 'Mover a la izquierda'],
-    up: ['Déplacer vers le haut', 'Move up', 'Nach oben verschieben', 'Mover hacia arriba'],
-    down: ['Déplacer vers le bas', 'Move down', 'Nach unten verschieben', 'Mover hacia abajo'],
-    right: ['Déplacer vers la droite', 'Move right', 'Nach rechts verschieben', 'Mover a la derecha'],
-    smaller: ['Réduire', 'Smaller', 'Verkleinern', 'Reducir'],
-    bigger: ['Agrandir', 'Bigger', 'Vergrößern', 'Ampliar'],
-    ccw: ['Tourner vers la gauche', 'Rotate left', 'Nach links drehen', 'Girar a la izquierda'],
-    cw: ['Tourner vers la droite', 'Rotate right', 'Nach rechts drehen', 'Girar a la derecha']
+    left: ['Déplacer la planche d’un pixel vers la gauche', 'Move the chart one pixel left', 'Blatt um ein Pixel nach links verschieben',
+      'Mover la carta un píxel a la izquierda'
+    ],
+    up: ['Déplacer la planche d’un pixel vers le haut', 'Move the chart one pixel up', 'Blatt um ein Pixel nach oben verschieben',
+      'Mover la carta un píxel hacia arriba'
+    ],
+    down: ['Déplacer la planche d’un pixel vers le bas', 'Move the chart one pixel down', 'Blatt um ein Pixel nach unten verschieben',
+      'Mover la carta un píxel hacia abajo'
+    ],
+    right: ['Déplacer la planche d’un pixel vers la droite', 'Move the chart one pixel right',
+      'Blatt um ein Pixel nach rechts verschieben',
+      'Mover la carta un píxel a la derecha'
+    ],
+    smaller: ['Réduire la planche de 0,5 %', 'Shrink the chart by 0.5%', 'Blatt um 0,5 % verkleinern', 'Reducir la carta un 0,5 %'],
+    bigger: ['Agrandir la planche de 0,5 %', 'Enlarge the chart by 0.5%', 'Blatt um 0,5 % vergrößern', 'Ampliar la carta un 0,5 %'],
+    ccw: ['Tourner la planche de 0,1° vers la gauche', 'Rotate the chart 0.1° left', 'Blatt um 0,1° nach links drehen',
+      'Girar la carta 0,1° a la izquierda'
+    ],
+    cw: ['Tourner la planche de 0,1° vers la droite', 'Rotate the chart 0.1° right', 'Blatt um 0,1° nach rechts drehen',
+      'Girar la carta 0,1° a la derecha'
+    ]
   },
+  // le bouton « i » de la carte (MapLibre le nomme en anglais)
+  mapMentions: ['Mentions du fond de carte', 'Base map credits', 'Quellenangaben der Hintergrundkarte', 'Créditos del mapa de fondo'],
   // la légende sous les gestes
   legendRunway: ['Piste (base)', 'Runway (base)', 'Piste (Datenbasis)', 'Pista (base)'],
   legendVfr: ['Repères VFR (base)', 'VFR points (base)', 'VFR-Punkte (Datenbasis)', 'Puntos VFR (base)'],
@@ -224,13 +239,15 @@ export const TXP = {
     'Die Kartenliste konnte nicht gelesen werden.',
     'No se ha podido leer la lista de cartas.'
   ],
-  notYet: ['Les calages ne sont pas encore servis par le lanceur de ce poste.',
-    'The launcher of this computer does not serve the calibrations yet.',
-    'Der Launcher dieses Rechners liefert die Kalibrierungen noch nicht.',
-    'El lanzador de este ordenador todavía no sirve las calibraciones.'
+  notYet: ['Ce lanceur ne sert pas les calages des cartes : mettez la suite à jour, puis relancez le lanceur.',
+    'This launcher does not serve the chart calibrations: update the suite, then restart the launcher.',
+    'Dieser Launcher liefert die Kartenkalibrierungen nicht: Aktualisieren Sie die Suite und starten Sie den Launcher neu.',
+    'Este lanzador no sirve las calibraciones de las cartas: actualice la suite y vuelva a iniciar el lanzador.'
   ],
-  noVerdict: ['Les verdicts ne peuvent pas encore être enregistrés sur ce poste.', 'Verdicts cannot be saved on this computer yet.',
-    'Urteile können auf diesem Rechner noch nicht gespeichert werden.', 'Los veredictos aún no se pueden guardar en este ordenador.'
+  noVerdict: ['Ce lanceur n’enregistre pas les verdicts : mettez la suite à jour, puis relancez le lanceur.',
+    'This launcher does not save verdicts: update the suite, then restart the launcher.',
+    'Dieser Launcher speichert keine Urteile: Aktualisieren Sie die Suite und starten Sie den Launcher neu.',
+    'Este lanzador no guarda los veredictos: actualice la suite y vuelva a iniciar el lanzador.'
   ],
   launcherOnly: ['Les cartes se vérifient sur le poste du lanceur.', 'Charts are checked on the launcher computer.',
     'Karten werden auf dem Rechner mit dem Launcher geprüft.', 'Las cartas se comprueban en el ordenador del lanzador.'
