@@ -3123,7 +3123,7 @@
           job = await chartsJob(),
           CP = window.AeroDBChartPages, // après le chargement : chartsJob le charge
           r = await CP.read(job, k);
-        return r.state === 'ok' ? CP.link(r, await api.procedures(k).catch(() => []), airacCycles(1, now())[0]) : r;
+        return r.state === 'ok' ? CP.link(r, await CP.charted(k, api.procedures, procEntry, procLib), airacCycles(1, now())[0]) : r;
       },
       /** L'état des cartes de CE poste (SPEC § 5 septies, base/charts { action: 'local' }, lecture seule, sans lire de PDF) :
        *  { state: 'ok', onDisk, read, calibrated, stale (les cartes lues par des lecteurs qui ont changé depuis : encore servies, à relire), vac (les VAC de l'atlas sur le disque : 0 = atlas absent de ce poste, null = non dit), cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'stale' | 'unread' } } ou
@@ -3140,6 +3140,7 @@
       /** SOG-0889 (b) : les comptes de la relecture de l'auteur, pour la ligne « Tracés relus » de Données (base/charts { action: 'review' }, lecture seule ; la forme : AeroDBChartPages.acceptReview) : { state: 'ok', … } | { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       chartsReview: () => chartsJob().then(j => window.AeroDBChartPages.review(j)),
       pdfReady: () => chartsJob().then(j => window.AeroDBChartPages.pdfReady(j)),
+      calageState: g => window.AeroDBChartPages?.calageState(g) ?? null,
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :
        *  [{ name: 'ILS LOC RWY 05', runway: '05', url }], triées par piste puis par nom. L'AIP ne publie de table de codage que pour une partie des approches (les RNP, quelques ILS) : les autres n'existent qu'en carte.
        *  `{ kind: 'STAR' | 'SID' }` : les cartes de départs ou d'arrivées CONVENTIONNELS (mot « CONV » du nom de la carte), qui n'ont jamais de table de codage. L'adresse est composée ICI, comme chartUrl (`charts.base` du fichier sous l'hôte du SIA + le chemin d'une carte listée par ce même fichier) ; [] hors de la France, sans fichier du terrain ou sans carte IAC. Rien n'est lu de la carte.
@@ -3172,18 +3173,17 @@
             ...p,
             icao: k
           }, items)).filter(Boolean));
-        // IAC : les cartes qu'aucune fiche d'approche ne porte, sauf les cartes d'ENVIRONNEMENT (« RWY_ 05-23_ENV » : rangée parmi les IAC par le SIA, ce n'est pas une approche, SOG-0298) ; STAR / SID : les cartes CONVENTIONNELLES (« …_STAR_RWY05_CONV ») : l'AIP ne code que les procédures RNAV, une carte « CONV » n'a jamais de table
-        return items.filter(i => i && i.kind === what && typeof i.path === 'string' && mine.test(i.path) && (what === 'IAC' ? !taken
-          .has(i.path) && !P.chartWords(i.path).words.includes('ENV') : P.chartWords(i.path).words.includes('CONV'))).map(
-          i => {
-            const w = P.chartWords(i.path),
-              runway = w.runways[0] || '';
-            return {
-              name: `${what === 'IAC' ? '' : `${what} `}${w.words.filter(x => x !== 'FNA').join(' ')}${w.runways.length ? ` RWY ${w.runways.join('/')}` : ''}`.trim(),
-              runway,
-              url: `${base}Cartes/${k}/${encodeURIComponent(i.path.split('/').pop())}`
-            };
-          }).sort((a, b) => (a.runway < b.runway ? -1 : a.runway > b.runway ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+        // le tri, le nom et l'adresse : chart_pages.js chartsOnly ; `overlay` : offered, d'après l'index de CE poste (la règle de procedures[id].overlay)
+        const CP = await loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => window.AeroDBChartPages),
+          only = CP.chartsOnly(items, {
+            icao: k,
+            what,
+            base,
+            mine,
+            taken,
+            words: P.chartWords
+          });
+        return only.length ? CP.offered(only, await api.chartPages(k).catch(() => null)) : only;
       },
       /** Les approches PUBLIÉES d'un terrain, d'un coup (SOG-0248) : `{ coded, chartOnly, published, none, sia }` : `coded` approches lues (par nom et piste, transitions comptées une fois, celles en doute comprises), `chartOnly` cartes sans fiche (chartOnly()), `published` : l'AIP en
        *  publie au moins une, `none` : l'AIP n'en publie AUCUNE (jamais vrai hors SIA, dont les cartes ne sont pas listées : `sia` faux). « Aucune approche » ne se dit que quand `none` est vrai ; sinon la liste des approches codées PLUS les lignes « carte seulement dans l'AIP » de chartOnly(). */

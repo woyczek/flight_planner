@@ -950,6 +950,14 @@
     }
    ]
   },
+  "tools/chart_points.py": {
+   "when": "lib",
+   "reads": [
+    "proc",
+    "sia_base"
+   ],
+   "writes": []
+  },
   "tools/aero_charts.py": {
    "when": "build",
    "reads": [
@@ -957,7 +965,9 @@
     "charts_manifest",
     "chart_review",
     "local_eaip",
-    "local_vac"
+    "local_vac",
+    "proc",
+    "sia_base"
    ],
    "writes": [
     "charts",
@@ -1012,7 +1022,9 @@
       "local_vac",
       "charts",
       "charts_manifest",
-      "chart_review"
+      "chart_review",
+      "proc",
+      "sia_base"
      ],
      "writes": [
       "charts",

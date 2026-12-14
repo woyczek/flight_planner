@@ -65,6 +65,8 @@ MAX_TITLE = 200
 MAX_PAGE = 2000
 MAX_DEPTH = 8
 MAX_RESIDUAL = 1000
+CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
+MAX_CONFIRMED = 5000
 MAX_BLANK = 4                              # rectangles of a page not to be laid on the map (`georef.blank`)
 MAX_RENDERED = 500                     # entries of one aerodrome in one answer
 MAX_REFUSED = 64
@@ -216,7 +218,13 @@ def union_genres(a, b):
 
 
 def check_entry(e):
-    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle'))
+    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed'))
+    if 'why' in e and (type(e['why']) is not str or e['why'] not in CALAGE_WHY or e['georef'] is not None):
+        raise Refused('bad-value')       # the closed cause, on a page without a calage only
+    if 'confirmed' in e:                 # « confirmed by n published points »: a fact beside an automatic calage, never a state of it
+        _int(e['confirmed'], 0, MAX_CONFIRMED)
+        if not isinstance(e['georef'], dict) or e['georef'].get('origin') != 'automatic':
+            raise Refused('bad-value')
     if 'cycle' in e:
         _text(e['cycle'], CYCLE, 10)                # the AIRAC cycle of the folder a local chart comes from (SOG-0843: the page marks an older one « périmé »)
     if 'bytes' in e:
@@ -837,7 +845,11 @@ def merge(catalogue, review, native, counts, local=()):
             a['genreFrom'] = 'published'
         if 'cycle' in e and 'cycle' not in a:
             a['cycle'] = e['cycle']
+        if a['georef'] is None and e['georef'] is not None and 'confirmed' in e:
+            a['confirmed'] = e['confirmed']      # it goes with the calage it was measured on, never with another one
         a['georef'] = e['georef'] if a['georef'] is None else a['georef']
+        if 'why' in e:
+            a['why'] = e['why']
     for key, g in sorted((native or {}).items(), key=lambda kv: (str(kv[0][0]), kv[0][1])):
         if key not in pages:
             continue                                  # native calage never creates a page
@@ -854,6 +866,11 @@ def merge(catalogue, review, native, counts, local=()):
         elif a['georef'] != g:
             a['georef'] = None
             counts.add('native', 'georef-conflict')
+    for a in pages.values():
+        if a['georef'] is not None:
+            a.pop('why', None)
+        if not a['georef'] or a['georef']['origin'] != 'automatic':
+            a.pop('confirmed', None)
     return pages
 
 
@@ -937,14 +954,35 @@ def _replace(temp, target, cancelled):
     return False
 
 
-def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=None, auto=None, already=None):
+def iac_todo(data, rows, read):
+    """{ sha256: (path, points, sig, arp) } of the approach charts of `rows` whose graticule is to be read: never read, or judged with other published points or another aerodrome position. An
+    aerodrome with no published point is calibrated all the same (nothing contradicts it)."""
+    import chart_points
+    todo, published, bases = {}, {}, {}      # the points per aerodrome and the SIA base per cycle are read once, not once per chart
+    for s, icao, kind, _title, path, cycle in rows:
+        if kind != 'IAC' or s not in read or s in todo:
+            continue
+        if (icao, cycle) not in published:
+            published[(icao, cycle)] = chart_points.of(data, icao, cycle)
+        if cycle not in bases:
+            bases[cycle] = chart_points.arps(data, cycle)
+        points, psig = published[(icao, cycle)]
+        arp = bases[cycle].get(icao)
+        sig = hashlib.sha256(repr((psig, arp)).encode('utf-8')).hexdigest()[:16]
+        if (read[s].get('iac') or {}).get('sig') != sig:
+            todo[s] = (path, points, sig, arp)
+    return todo
+
+
+def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=None, auto=None, already=None, iac=None):
     """Derive, retain, validate the bytes, replace. Returns { ok, built, entries, stale, genres, georef, refused, previous } or { ok: False, reason, ... }; { ok: False, cancelled: True } when the
     page stops it. Writes nothing but `data/local/charts/` (the file, its temp, `.refused`).
     `native` and `pages_of` come in through arguments (tests, or a caller that read the PDFs); `reader(originals, cancelled)` is the launcher's way to get both: it receives { sha256: path } of the originals of
     the pages the sources list and returns { native: { (sha256, page): record | None }, pages: { sha256: count }, counts: [(source, code, n)] } (`tools/aero_chart_native.py`, through `pdf_guard`).
     The local charts of the eAIP (`tools/aero_chart_local.py`) are listed and hashed here; a PDF already read with the same readers is taken from the file of local sources, the others go to `reader`;
     `auto(originals, cancelled)` gives the author's automatic calage of the VACs not yet calibrated ({ sha256: [page] }, counts).
-    `already(phase, n)` is told, before `reader` ('charts') and before `auto` ('vacs'), how many local charts are already read by an earlier pass (a resume after a stop), so that the
+    `iac(todo, cancelled)` gives the calage of the approach charts by their graticule ({ sha256: { sig, pages } }, counts; `iac_todo`).
+    `already(phase, n)` is told, before `reader` ('charts'), before `auto` ('vacs') and before `iac` ('iacs'), how many local charts are already read by an earlier pass (a resume after a stop), so that the
     page counts the whole (« 6 cartes sur 10 », never « 3 sur 7 »)."""
     import aero_chart_local as L
     data = os.path.realpath(data)
@@ -1003,6 +1041,21 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
             for source, code, n in acounts:
                 if source in SOURCES and code in CODES:
                     counts.add(source, code, n)
+        if iac is not None and not stopped:
+            todo = iac_todo(data, lrows, lread)
+            if todo:
+                if already is not None:
+                    already('iacs', sum(1 for r in lrows if r[2] == 'IAC' and r[0] in lread and 'iac' in lread[r[0]]))
+                try:
+                    got, icounts = iac(todo, cancelled)
+                except Cancelled as e:
+                    (got, icounts), stopped = (e.partial if isinstance(e.partial, tuple) and len(e.partial) == 2 else ({}, [])), True
+                for s, v in (got or {}).items():
+                    if s in todo:
+                        lread[s] = {**lread[s], 'iac': v}
+                for source, code, n in icounts:
+                    if source in SOURCES and code in CODES:
+                        counts.add(source, code, n)
         if stopped:
             raise Cancelled()
         catalogue, cinfo = read_catalogue(data, counts, pages_of)

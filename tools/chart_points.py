@@ -1,0 +1,108 @@
+"""The points that the procedures of an aerodrome publish, for the calage of its approach charts (SOG-0843, 14 Dec 2026): the witness of a calage by graticule (tools/iac_graticule.py).
+
+READ ONLY and bounded: `data/proc/<cycle>/<ICAO>.json` (the file that the procedure reader wrote for the cycle) is read as an UNTRUSTED input — a real file under a folder with no link, at most MAX_FILE bytes,
+the strict reader of the chart file — and only `procedures[].points[]` of it is kept, with the three fields that a calage needs (identifier, longitude, latitude). Nothing is invented: an identifier that
+appears twice at places more than CONFLICT_DEG apart is AMBIGUOUS and is left out (a name with two places would prove nothing). The cycle is the one of the chart (the folder of its file); when the
+aerodrome has no file for it, the most recent cycle before it is taken (the points of a fix move rarely from one cycle to the next).
+
+`of(data, icao, cycle)` → { id: (longitude, latitude) } and the signature of that set (16 hexadecimal characters, a hash of the sorted points): a chart is read again when the points of the day, or the
+position of its aerodrome (`arps`), are not the ones it was judged with. Standard library only."""
+import hashlib
+import json
+import os
+import re
+
+import aero_charts as A
+
+PROC = ('proc',)
+MAX_FILE = 16 * 1024 * 1024
+MAX_POINTS = 5000
+CONFLICT_DEG = 0.02
+ID = re.compile(r'[A-Z0-9]{3,6}')
+CYCLE = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
+
+
+def _cycle_folder(data, icao, cycle):
+    """The cycle whose file of this aerodrome is read: `cycle` itself, else the most recent before it that has one; None when there is none."""
+    base = os.path.join(os.path.realpath(data), *PROC)
+    if not A._chain_ok(data, PROC) or not A._real_dir(base):
+        return None
+    try:
+        names = sorted(n for n in os.listdir(base)[:500] if CYCLE.fullmatch(n) and n <= cycle)
+    except OSError:
+        return None
+    for n in reversed(names):
+        if A._lstat_file(os.path.join(base, n, icao + '.json'), MAX_FILE) is not None and A._chain_ok(data, PROC + (n,)):
+            return n
+    return None
+
+
+def of(data, icao, cycle):
+    """({ id: (lon, lat) }, sig) of the published points of one aerodrome, or ({}, '') when there are none or the file is not of the closed form."""
+    if not isinstance(icao, str) or not A.ICAO.fullmatch(icao) or not isinstance(cycle, str) or not CYCLE.fullmatch(cycle):
+        return {}, ''
+    found = _cycle_folder(data, icao, cycle)
+    if found is None:
+        return {}, ''
+    path = os.path.join(os.path.realpath(data), *PROC, found, icao + '.json')
+    try:
+        doc = A._strict(A._read_file(path, MAX_FILE), MAX_FILE, depth=12, chars=False)
+        procedures = doc['procedures']
+        if not isinstance(procedures, list):
+            return {}, ''
+    except (OSError, A.Refused, KeyError, TypeError, ValueError):
+        return {}, ''
+    seen, bad, n = {}, set(), 0
+    for proc in procedures[:2000]:
+        for q in (proc.get('points') if isinstance(proc, dict) and isinstance(proc.get('points'), list) else [])[:500]:
+            n += 1
+            if n > MAX_POINTS * 20:
+                break
+            i, lon, lat = (q.get('id'), q.get('lon'), q.get('lat')) if isinstance(q, dict) else (None, None, None)
+            if type(i) is not str or not ID.fullmatch(i) or type(lon) not in (int, float) or type(lat) not in (int, float):
+                continue
+            if not (-180 <= lon <= 180 and -90 <= lat <= 90):      # bounds only: a huge integer compares, `isfinite` of it overflows
+                continue
+            if i in seen and (abs(seen[i][0] - lon) > CONFLICT_DEG or abs(seen[i][1] - lat) > CONFLICT_DEG):
+                bad.add(i)
+            seen.setdefault(i, (float(lon), float(lat)))
+    points = {i: seen[i] for i in sorted(seen) if i not in bad}
+    if not points or len(points) > MAX_POINTS:
+        return {}, ''
+    sig = hashlib.sha256(json.dumps([[i, round(p[0], 5), round(p[1], 5)] for i, p in points.items()], separators=(',', ':')).encode('ascii')).hexdigest()[:16]
+    return points, sig
+
+
+BASE = ('sia', 'base')
+MAX_AERODROMES_FILE = 24 * 1024 * 1024
+
+
+def arps(data, cycle):
+    """{ icao: (longitude, latitude) } of the aerodromes as the SIA base publishes them (`sia/base/fr/<cycle>/aerodromes.json`, the most recent cycle not later than `cycle`), or {}: a graticule
+    calage must lay its aerodrome inside the page, and takes its hemisphere from it when the chart prints none. Read only, strict, bounded; the zone `fr` only (the charts come from the French eAIP)."""
+    out = {}
+    if not isinstance(cycle, str) or not CYCLE.fullmatch(cycle):
+        return out
+    base = os.path.join(os.path.realpath(data), *BASE, 'fr')
+    try:
+        if not A._chain_ok(data, BASE + ('fr',)) or not A._real_dir(base):
+            return out
+        names = sorted(n for n in os.listdir(base)[:500] if CYCLE.fullmatch(n) and n <= cycle)
+        for n in reversed(names):
+            path = os.path.join(base, n, 'aerodromes.json')
+            if A._lstat_file(path, MAX_AERODROMES_FILE) is None or not A._chain_ok(data, BASE + ('fr', n)):
+                continue
+            doc = A._strict(A._read_file(path, MAX_AERODROMES_FILE), MAX_AERODROMES_FILE, depth=8, chars=False)
+            seen = set()
+            for row in doc['data'][:20000]:
+                code = row.get('icao') if isinstance(row, dict) else None
+                if isinstance(code, str) and A.ICAO.fullmatch(code) and code not in seen:
+                    seen.add(code)
+                    lon, lat = row.get('lon'), row.get('lat')
+                    if type(lon) in (int, float) and type(lat) in (int, float) and -180 <= lon <= 180 and -90 <= lat <= 90:
+                        out[code] = (float(lon), float(lat))
+            return out
+    except (OSError, A.Refused, KeyError, TypeError, ValueError):
+        return {}
+    return out
+

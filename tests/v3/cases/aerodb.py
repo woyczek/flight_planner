@@ -8718,7 +8718,12 @@ def k163(c):
         { id: 'LFST.APP.RNPRWY23.RW23', icao: 'LFST', kind: 'APP', name: 'RNP RWY 23', runways: ['23'], transition: null, points: [pt('C', 48.6, 7.8), pt('D', 48.5, 7.7)], source: { kind: 'eaip', file: 'AD_2_LFST_DATA_RWY23_FNA_RNP_CODE.pdf' }, status: 'check' }] };
       const files = { 'proc/manual/LFST.json': file, 'proc/manual/index.json': { schema: 1, aerodromes: { LFST: { SID: 0, STAR: 0, APP: 2, status: 'check' } } } };
       const db = AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} }, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z') });
-      return { summary: await db.approachSummary('LFST'), nosum: await db.approachSummary('LFXX'), foreignsum: await db.approachSummary('EGLL'), badsum: await db.approachSummary('x'), only: await db.chartOnly('LFST'), none: await db.chartOnly('LFXX'), foreign: await db.chartOnly('EGLL'), bad: await db.chartOnly('x'), star: await db.chartOnly('LFST', { kind: 'STAR' }), sid: await db.chartOnly('LFST', { kind: 'SID' }), other: await db.chartOnly('LFST', { kind: 'DATA' }), base };
+      const answer = { summary: await db.approachSummary('LFST'), nosum: await db.approachSummary('LFXX'), foreignsum: await db.approachSummary('EGLL'), badsum: await db.approachSummary('x'), only: await db.chartOnly('LFST'), none: await db.chartOnly('LFXX'), foreign: await db.chartOnly('EGLL'), bad: await db.chartOnly('x'), star: await db.chartOnly('LFST', { kind: 'STAR' }), sid: await db.chartOnly('LFST', { kind: 'SID' }), other: await db.chartOnly('LFST', { kind: 'DATA' }), base };
+      // SOG-0843 lot B: with an index of this workstation that calibrates one of these charts, that chart alone carries `overlay`
+      const sheet = { sha256: 'a'.repeat(64), page: 1, title: 'AD_2_LFST_IAC_RWY05_VOR', titleFrom: 'file', state: 'current', bytes: 100, cycle: '2026-10-29', outdated: false, georef: { origin: 'automatic', corners: [[1, 2], [3, 2], [3, 4], [1, 4]] } };
+      db.chartPages = async () => ({ state: 'ok', pages: [sheet] });
+      answer.laid = (await db.chartOnly('LFST')).map(x => [x.name, x.overlay || null]);
+      return answer;
     }""")
     base = r['base']
     c.eq(r['only'], [
@@ -8726,6 +8731,8 @@ def k163(c):
         {'name': 'VOR RWY 05', 'runway': '05', 'url': base + 'Cartes/LFST/AD_2_LFST_IAC_RWY05_VOR.pdf'},
         {'name': 'ILS CAT123 LOC RWY 23', 'runway': '23', 'url': base + 'Cartes/LFST/AD_2_LFST_IAC_RWY23_FNA_ILS_CAT123_LOC.pdf'}],
          'the three IAC charts with no approach record (the RNP charts are carried by the two records, one of them in doubt; the aerodrome chart and the DATA page are not approach charts, nor is the environment chart « RWY_ 05-23_ENV » that the SIA files among the IAC: SOG-0298), name, runway and address composed from the file', what='only')
+    c.eq(r['laid'], [['ILS LOC RWY 05', None], ['VOR RWY 05', {'sha256': 'a' * 64, 'page': 1, 'origin': 'automatic', 'cycle': '2026-10-29', 'outdated': False}], ['ILS CAT123 LOC RWY 23', None]],
+         'the one chart of the list that the index of this workstation calibrates carries `overlay`, the others have no key', what='overlay')
     c.eq((r['none'], r['foreign'], r['bad']), ([], [], []), 'an aerodrome without file, a foreign aerodrome, a bad code: nothing', what='empty')
     c.eq((r['summary'], r['foreignsum'], r['badsum']), ({'coded': 2, 'chartOnly': 3, 'published': True, 'none': False, 'sia': True}, {'coded': 0, 'chartOnly': 0, 'published': False, 'none': False, 'sia': False}, {'coded': 0, 'chartOnly': 0, 'published': False, 'none': False, 'sia': False}),
          'approachSummary (SOG-0248): 2 coded approaches + 3 « carte seulement » = published, « aucune approche » false; a foreign aerodrome or a bad code: never « none » (the charts of a non-SIA terrain are not listed)', what='summary')

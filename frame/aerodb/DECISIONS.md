@@ -6335,3 +6335,13 @@ surface are not the map. The doubt goes to the whole page: two plans that carry 
 
 The ergonomist: copy, list and calibrate them; the circuit reader serves nothing of a VACH, set aside by the kind of the chart, not aerodrome by aerodrome. Same folder as the VACs (the place of the atlas), same graticule reader,
 no new mechanism. The second page follows the rule of the pages without a graticule.
+
+## 14 December 2026 - the approach charts by their graticule (SOG-0843)
+
+The relay, on the measure: only the charts with two labels on each axis are calibrated; a calage that the published points contradict is refused, and the refusal is written in the code. The first witness
+(one shift shared by the points) refused right charts by chance on crowded plans and could not see a plan turned against its frame; the witness kept goes symbol by symbol (SPEC, § the local charts).
+The earlier calage by the printed names of the points stays withdrawn.
+
+Same day, the ergonomist, after the measure: the calibrated charts are offered, but no chart turned inside its graduations and no known offset of a kilometre passes. Graduations square with the page do not
+show a turned drawing, so the refusal is made on the published points (900 m on one point, or a turn that three points establish). The state stays `automatic`; the confirmation is served as a fact.
+Paired with the nearest point, most single-point refusals were wrong (the symbol was that of a point the list does not hold); a symbol is therefore compared only with the point whose name is printed beside it.

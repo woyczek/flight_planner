@@ -53,6 +53,9 @@ MAX_OPENED_BYTES = 1024 * 1024
 AUTO_PAGES = 20                        # pdf_vac_child.AUTO_PAGES: a PDF of more pages is not a chart of the atlas (measured: 15 at most, a heliport book)
 BLANK_FOOTER, BLANK_SIDE = 24, 59          # the two bounds of a rectangle to blank that the parent checks (the reader keeps 25 and 60)
 CHILD = os.path.join(TOOLS, 'pdf_vac_child.py')
+IAC_CHILD = os.path.join(TOOLS, 'pdf_iac_child.py')      # the graticule labels and the waypoint symbols of the plan of an approach chart (iac_graticule.read)
+IAC_PAGES = 2                            # pdf_iac_child.IAC_PAGES: the plan of an approach chart is on its first pages
+MAX_IAC_TEXT = 100_000                   # one page of that child: 100 labels of each kind and 600 symbols at most
 TIMEOUT = 120                          # seconds for ONE VAC (the child of one PDF)
 DEADLINE = 3600                        # seconds for all the VACs of one build: past it the VACs not yet read stay without calage, counted
 MAX_TEXT = 10_000
@@ -74,7 +77,8 @@ CIRCUIT_ID = re.compile(r'[A-Z0-9]{4}:(0[1-9]|[12][0-9]|3[0-6])[LRC]?:M[GD]:auto
 # they call (ground_geo), the guard that starts the children and its two helpers, and the JSON reader of the answers. NOT the builder (aero_charts, aero_chart_* merge what was read) nor the staging copy: they
 # do not change what a PDF says. tests/v3 case K1583 keeps this list at least as big as the import closure of the children.
 TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_parser.py'), ('report-vfr', 'vac_source_contract.py'), ('report-vfr', 'vac_trace_geometry.py'), ('report-vfr', 'vac_reviewed.py'), ('report-vfr', 'vac_font_labels.py'), ('report-vfr', 'vac_runway_table.py'), ('report-vfr', 'vac_circuit_indications.py'), ('report-vfr', 'vac_runway_axes.py'), ('report-vfr', 'vac_aircraft_glyphs.py'), ('report-vfr', 'vac_pictogram_paths.py'), ('report-vfr', 'vac_published_turns.py'), ('report-vfr', 'vac_arrow_path_turns.py'), ('report-vfr', 'vac_stroke_hand_evidence.py'), ('report-vfr', 'vac_return_loops.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('pdf_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',),
-              ('ground_geo.py',), ('pdf_guard.py',), ('low_priority.py',), ('optional_libs.py',), ('safe_json.py',))
+              ('ground_geo.py',), ('pdf_guard.py',), ('low_priority.py',), ('optional_libs.py',), ('safe_json.py',),
+              ('iac_graticule.py',), ('pdf_iac_child.py',), ('chart_points.py',))
 
 
 def tool_print():
@@ -334,9 +338,41 @@ def check_blank(frame, blank, size):
             raise A.Refused('bad-value')
 
 
+def check_iac(v):
+    """The calage of the pages of ONE approach chart by its graticule: { sig, pages: [{ page, size, cal: { lon, lat, residual } | None, why }] }, at most IAC_PAGES pages; `sig` the signature of the
+    published points and of the aerodrome position it was judged with: another one, the chart is read again. A page has a calage XOR the closed reason why not (iac_graticule.WHY); `on`: how many published
+    points have their symbol on them, with a calage."""
+    import iac_graticule
+    A._exact(v, ('sig', 'pages'))
+    A._text(v['sig'], re.compile(r'[0-9a-f]{16}'), 16)
+    if not isinstance(v['pages'], list) or len(v['pages']) > IAC_PAGES:
+        raise A.Refused('bad-shape')
+    seen = set()
+    for p in v['pages']:
+        A._exact(p, ('page', 'size', 'cal', 'why', 'on'))
+        A._int(p['on'], 0, iac_graticule.MAX_FIXES)
+        if A._int(p['page'], 1, IAC_PAGES) in seen or not isinstance(p['size'], list) or len(p['size']) != 2 or (p['cal'] is None) == (p['why'] is None):
+            raise A.Refused('bad-value')
+        seen.add(p['page'])
+        for x in p['size']:
+            A._number(x, 1, A.MAX_COORD)
+        if p['why'] is not None and p['why'] not in iac_graticule.WHY:
+            raise A.Refused('bad-value')
+        cal = p['cal']
+        if cal is not None:
+            A._exact(cal, ('lon', 'lat', 'residual'))
+            A._number(cal['residual'], 0, A.MAX_RESIDUAL)
+            for fit in (cal['lon'], cal['lat']):
+                if not A._finite(fit, 4) or fit[0] == fit[2] or fit[1] == fit[3]:
+                    raise A.Refused('bad-value')
+    return v
+
+
 def check_read(r):
     """What the readers gave for one PDF: { pages, boxes: { '<n>': geometry }, native: { '<n>': record | None }, auto?: [...] }."""
-    A._exact(r, ('pages', 'boxes', 'native'), ('auto', 'circuitReading'))
+    A._exact(r, ('pages', 'boxes', 'native'), ('auto', 'circuitReading', 'iac'))
+    if 'iac' in r:
+        check_iac(r['iac'])
     if 'circuitReading' in r:      # the epoch the CHILD returned for this read (epoch_of), whatever it is: the launcher understands one (CIRCUIT_UNDERSTOOD) and says the others as « not understood »
         A._int(r['circuitReading'], 0, MAX_EPOCH)      # 0: the child gave no epoch (an older tool) or its pages disagree: the read is kept, nothing of its circuits is understood
     A._int(r['pages'], 1, A.MAX_PAGE)
@@ -389,7 +425,7 @@ MAX_STATE_AERODROMES = 2000
 
 def calibrated(r):
     """A chart read with a calage: a native record on one of its pages, or a page the author's tool calibrated."""
-    return any(v is not None for v in r['native'].values()) or any(p['cal'] is not None for p in r.get('auto') or [])
+    return any(v is not None for v in r['native'].values()) or any(p['cal'] is not None for p in (r.get('auto') or []) + (r.get('iac') or {}).get('pages', []))
 
 
 def state(data, today):
@@ -642,6 +678,100 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
     return out, [('local', code, n) for code, n in sorted(counts.items())]
 
 
+# ------------------------------------------------------------------------------------------------ the calage of an approach chart by its graticule (a bounded child, then the pure fit and its witness)
+def iac_of(text):
+    """One page of the answer of the child, revalidated: { size, lats, lons, marks, skew }; ValueError on anything else. Only numbers, the letters of the hemispheres and point names of the closed form
+    (iac_graticule.NAME) leave the child."""
+    if not isinstance(text, str) or len(text) > MAX_IAC_TEXT:
+        raise ValueError('page')
+    doc, why = safe_json.loads(text)
+    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew'}:
+        raise ValueError('page')
+    if not A._finite([doc['skew']], 1) or not 0 <= doc['skew'] <= 100:
+        raise ValueError('page')
+    if not A._finite(doc['size'], 2) or min(doc['size']) < 1 or not all(isinstance(doc[k], list) for k in ('lats', 'lons', 'marks')):
+        raise ValueError('page')
+    for key, letters, limit in (('lats', ('N', 'S'), 90), ('lons', ('E', 'W'), 180)):
+        if len(doc[key]) > 100:
+            raise ValueError('page')
+        for t in doc[key]:
+            if not isinstance(t, list) or len(t) != 3 or (t[1] is not None and t[1] not in letters) or not A._finite([t[0], t[2]], 2) or not 0 <= t[0] <= limit:
+                raise ValueError('page')
+    import iac_graticule
+    if len(doc['marks']) > 600 or not all(isinstance(m, list) and len(m) == 3 and A._finite(m[:2], 2) and type(m[2]) is str and (not m[2] or iac_graticule.NAME.fullmatch(m[2])) for m in doc['marks']):
+        raise ValueError('page')
+    return doc
+
+
+def iac_page(number, doc, points, arp):
+    """The stored record of one page: the calage of its graticule, refused when the published points contradict it (tools/iac_graticule.py), and how many of them are on their symbol."""
+    import iac_graticule as G
+    cal, why = G.fit(doc, arp)
+    if cal is not None and (cal['residual'] > A.MAX_RESIDUAL or cal['lon'][1] == cal['lon'][3] or cal['lat'][1] == cal['lat'][3]):
+        cal, why = None, 'no-frame'
+    on = 0
+    if cal is not None:
+        found = G.contradiction(G.laid(cal, points, doc['size']), doc['marks'], G.scale(cal))
+        why = G.refused(found)
+        cal, on = (None, 0) if why else (cal, found['on'])
+    return {'page': number, 'size': [float(v) for v in doc['size']], 'cal': cal, 'why': why, 'on': on}
+
+
+def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None):
+    """({ sha256: { sig, pages } }, [(source, code, n)]): the calage of every approach chart of `todo`, { sha256: (path, { id: (lon, lat) }, sig, arp) }. Each PDF is read in a bounded child (pdf_guard,
+    an owned hashed copy), what it says is revalidated, the fit and its witness are pure; a PDF that cannot be read is counted and not stored (it is read again next time)."""
+    import aero_chart_native as N
+    import aip_capture
+    import pdf_guard
+    out, counts = {}, {}
+
+    def count(code, n=1):
+        counts[code] = counts.get(code, 0) + n
+    try:
+        pdf_guard.require('vectors', versions_of)
+    except pdf_guard.PdfError:
+        return {}, [('local', 'auto-unavailable', 1)] if todo else []
+    clock = clock or time.monotonic
+    limit = clock() + (DEADLINE if deadline is None else deadline)
+    shas = sorted(todo)
+    for i, sha in enumerate(shas):
+        if cancelled is not None and cancelled():      # the charts calibrated so far go with the stop: the build keeps them
+            raise A.Cancelled((out, [('local', code, n) for code, n in sorted(counts.items())]))
+        if clock() > limit:
+            count('source-too-large', len(shas) - i)
+            break
+        if progress is not None:
+            progress(i, len(shas))
+        path, points, sig, arp = todo[sha]
+        body = N._bytes(path, sha)
+        if not body:
+            count('original-mismatch' if body == b'' else 'auto-unreadable')
+            continue
+        try:
+            with aip_capture.staged_pdf(body, data) as (root, staged):
+                res = pdf_guard.read_many(str(root), [str(staged)], pack=1, timeout=TIMEOUT, child=child or IAC_CHILD, versions_of=versions_of)[0]
+        except pdf_guard.PdfError as e:
+            if e.reason in ('missing', 'version', 'failed'):
+                count('auto-unavailable')
+                break
+            count('auto-unreadable')
+            continue
+        except (OSError, ValueError):
+            count('auto-unreadable')
+            continue
+        if not isinstance(res, dict) or 'error' in res or type(res.get('pages')) is not int or not 1 <= res['pages'] <= AUTO_PAGES or not isinstance(res.get('texts'), list):
+            count('auto-unreadable')
+            continue
+        pages = []
+        for number, text in enumerate(res['texts'][:IAC_PAGES], 1):
+            try:
+                pages.append(iac_page(number, iac_of(text), points, arp))
+            except ValueError:
+                count('auto-invalid')
+        out[sha] = {'sig': sig, 'pages': pages}
+    return out, [('local', code, n) for code, n in sorted(counts.items())]
+
+
 # ------------------------------------------------------------------------------------------------ what the build takes
 def entries(rows, read, frames):
     """The entries of the local charts: one per page of each PDF (its page count read, else page 1), genre and title as published, the author's automatic calage on the pages of a VAC that it
@@ -654,6 +784,8 @@ def entries(rows, read, frames):
         r = read.get(sha) or {}
         total = r.get('pages') if type(r.get('pages')) is int else 1
         auto = {p['page']: p for p in r.get('auto') or []} if kind in GRATICULE_KINDS else {}
+        if kind == 'IAC':      # the calage of its graticule, in the shape of the one of a VAC: the same method, the same frame
+            auto = {p['page']: p for p in (r.get('iac') or {}).get('pages') or []}
         for page in range(1, total + 1):
             e = {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None, 'cycle': cycle}
             a = auto.get(page)
@@ -666,6 +798,10 @@ def entries(rows, read, frames):
                     if 'blank' in a['cal']:
                         f['blank'] = a['cal']['blank']
                     frames[(sha, page)] = f
+                if kind == 'IAC':
+                    e['confirmed'] = a['on']
+            elif a and kind == 'IAC':
+                e['why'] = a['why']
             out.append(e)
     return out
 

@@ -240,7 +240,7 @@ def unread(data, today=None):
     return out
 
 
-def add(data, reader, auto, cancelled=None, now=None):
+def add(data, reader, auto, cancelled=None, now=None, iac=None):
     """The job `base/charts-build { kept: true }`: read the unread charts of the clicks and ADD their entries to the chart file; no other entry is erased or computed again (a read of the whole is
     « Lire les cartes »). A PDF that no reader takes is noted (its hash and the readers) and not asked again by a click. → { ok, added, failed } | { ok: False, reason } | { ok: False, cancelled }."""
     counts = A.Counts()
@@ -269,6 +269,16 @@ def add(data, reader, auto, cancelled=None, now=None):
         vacs = {r[0]: r[4] for r in rows if r[2] in L.GRATICULE_KINDS and r[0] in read and 'auto' not in read[r[0]]}
         if vacs:
             partial_auto = auto(vacs, cancelled)[0] or {}
+        todo = A.iac_todo(data, rows, read) if iac is not None else {}
+        if todo:
+            try:
+                fitted = iac(todo, cancelled)[0] or {}
+            except A.Cancelled as e:      # its own handler: the partial of the approach charts is never taken for the one of the VACs below
+                stopped = True
+                fitted = e.partial[0] if isinstance(e.partial, tuple) and len(e.partial) == 2 else {}
+            for s, v in fitted.items():
+                if s in todo:
+                    read[s] = {**read[s], 'iac': v}
     except A.Cancelled as e:
         stopped = True
         got = e.partial if isinstance(e.partial, dict) else got
@@ -322,6 +332,9 @@ def _append(data, rows, read, got, counts, now, new_files):
             added += 1
         elif pages[key]['georef'] is None and e['georef'] is not None:
             pages[key]['georef'] = e['georef']
+            pages[key].pop('why', None)
+            if 'confirmed' in e:
+                pages[key]['confirmed'] = e['confirmed']
             if 'bytes' in e:
                 pages[key]['bytes'] = e['bytes']
     if old:

@@ -18,6 +18,11 @@
       'new'
     ], // tools/pdf_guard.py CAUSES (les valeurs de `pdf/status` cause) ; les phrases : frame/lib/pdf_cause.js
     UNITS = ['metre', 'degree', 'pt'],
+    // pourquoi une carte d'approche n'a pas de calage (tools/iac_graticule.py WHY, liste fermée) : graduations insuffisantes, non alignées, cadre non trouvé, les points publiés le contredisent
+    CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted'],
+    HOW = {
+      automatic_graticule_fit: 'graticule'
+    },
     // published: the kind that a published file name says (the local charts of the eAIP, SOG-0843)
     GENRE_FROM = ['catalogue', 'review', 'published', 'none'],
     KEYS = ['sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'],
@@ -100,11 +105,22 @@
     return out;
   }
 
+  /** Comment une carte est calée : { state: 'automatic' | 'verified', how: 'graticule' | 'native' | 'hand' | null } ; null sans calage. Un calage par le graticule est AUTOMATIQUE, qu'il s'agisse d'une VAC ou d'une
+   *  approche ; ce que les points publiés en confirment est un fait à part (`confirmed` de la page), jamais un autre état. */
+  function calageState(g) {
+    if (!plain(g) || !own(g, 'origin')) return null;
+    return {
+      state: g.origin === 'automatic' ? 'automatic' : 'verified',
+      how: HOW[g.method] || (g.origin === 'native' ? 'native' : g.origin === 'manual' ? 'hand' : null)
+    };
+  }
+
   /** Une entrée revalidée (check_entry) : une copie aux seuls champs connus, ou null si elle est refusée. */
   function entry(e, icao) {
     if (!plain(e)) return null;
     const keys = Object.keys(e);
-    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && !['runway', 'bytes', 'cycle'].includes(k))) return null;
+    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && !['runway', 'bytes', 'cycle', 'why', 'confirmed'].includes(k)))
+      return null;
     if (own(e, 'cycle') && (typeof e.cycle !== 'string' || !CYCLE.test(e.cycle))) return null;
     if (own(e, 'bytes') && !int(e.bytes, 1, MAX_BYTES)) return null;
     if (typeof e.sha256 !== 'string' || !SHA.test(e.sha256) || !int(e.page, 1, MAX_PAGE) || typeof e.aerodrome !== 'string' ||
@@ -117,6 +133,9 @@
     if (own(e, 'runway') && (typeof e.runway !== 'string' || !RUNWAY.test(e.runway))) return null;
     const cal = georef(e.georef);
     if (cal === undefined) return null;
+    // la cause : sur une page sans calage seulement ; « confirmé par n points publiés » : un fait à part, sur un calage automatique seulement
+    if (own(e, 'why') && (!CALAGE_WHY.includes(e.why) || cal !== null)) return null;
+    if (own(e, 'confirmed') && (!int(e.confirmed, 0, 5000) || cal?.origin !== 'automatic')) return null;
     const out = {
       sha256: e.sha256,
       page: e.page,
@@ -131,6 +150,8 @@
     if (own(e, 'runway')) out.runway = e.runway;
     if (own(e, 'bytes')) out.bytes = e.bytes;
     if (own(e, 'cycle')) out.cycle = e.cycle;
+    if (own(e, 'why')) out.why = e.why;
+    if (own(e, 'confirmed')) out.confirmed = e.confirmed;
     return out;
   }
 
@@ -211,6 +232,75 @@
     } : null;
   }
 
+  /** La seule page courante calée de la carte dont le fichier publié se nomme `stem` (sans .pdf) : la même règle que `overlay` d'une fiche ; null sinon (aucune, ou plusieurs). */
+  function chartOverlay(pages, stem) {
+    if (typeof stem !== 'string' || !stem) return null;
+    const mine = (Array.isArray(pages) ? pages : []).filter(p => p.titleFrom === 'file' && p.title === stem),
+      ov = overlay(mine),
+      at = ov && mine.find(p => p.sha256 === ov.sha256 && p.page === ov.page);
+    return at ? {
+      ...ov,
+      cycle: at.cycle,
+      outdated: at.outdated
+    } : null;
+  }
+
+  /** Les fiches d'un terrain (en doute comprises), chacune avec `chart` : le nom (sans .pdf) de la carte publiée que le fichier du terrain lui désigne (procedures.js chartFor, la
+   *  règle du lien « carte »), quand il en désigne une — `link` y rattache la page calée de cette carte. Les lectures sont celles d'aerodb.js, passées en argument. */
+  async function charted(icao, procedures, procEntry, procLib) {
+    const procs = await procedures(icao, {
+        doubt: true
+      }).catch(() => []),
+      e = procs.length ? await procEntry(icao).catch(() => null) : null,
+      items = [e?.files?.pub, e?.files?.manual].find(f => f?.charts?.items?.length)?.charts.items;
+    if (!items) return procs;
+    const P = await procLib();
+    return procs.map(p => {
+      const path = P.chartFor({
+        ...p,
+        icao
+      }, items);
+      return path ? {
+        ...p,
+        chart: path.split('/').pop().slice(0, -4)
+      } : p;
+    });
+  }
+
+  /** Les « cartes seulement » d'un terrain du SIA (l'en-tête d'aerodb.js chartOnly) : les cartes `what` de `items` qu'aucune fiche d'approche ne porte (`taken`), sauf les cartes
+   *  d'ENVIRONNEMENT (« RWY_ 05-23_ENV » : rangée parmi les IAC par le SIA, SOG-0298) ; STAR / SID : les seules conventionnelles (« CONV »). Triées par piste puis par nom. */
+  function chartsOnly(items, {
+    icao,
+    what,
+    base,
+    mine,
+    taken,
+    words
+  }) {
+    return items.filter(i => i && i.kind === what && typeof i.path === 'string' && mine.test(i.path) && (what === 'IAC' ? !taken.has(i
+        .path) && !words(i.path).words.includes('ENV') :
+      words(i.path).words.includes('CONV'))).map(i => {
+      const w = words(i.path);
+      return {
+        name: `${what === 'IAC' ? '' : `${what} `}${w.words.filter(x => x !== 'FNA').join(' ')}${w.runways.length ? ` RWY ${w.runways.join('/')}` : ''}`.trim(),
+        runway: w.runways[0] || '',
+        url: `${base}Cartes/${icao}/${encodeURIComponent(i.path.split('/').pop())}`
+      };
+    }).sort((a, b) => (a.runway < b.runway ? -1 : a.runway > b.runway ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  }
+
+  /** La liste de `chartsOnly` avec `overlay` sur la carte dont une seule page courante calée de l'index de CE poste est celle-là ; sans index lu : la liste telle quelle. */
+  function offered(list, index) {
+    if (!plain(index) || index.state !== 'ok') return list;
+    return list.map(item => {
+      const overlay = chartOverlay(index.pages, decodeURIComponent(item.url.split('/').pop()).slice(0, -4));
+      return overlay ? {
+        ...item,
+        overlay
+      } : item;
+    });
+  }
+
   /** Les pages lues liées aux fiches du terrain, par deux faits seulement : le PDF que la fiche nomme par son empreinte
    *  (`source.sha256` = celle de la page : toutes les pages de ce PDF) et le nom de la fiche lu entier dans le titre. Les deux
    *  liaisons sont listées (`by`), jamais choisies. Rend { state: 'ok', built, pages: [{ …entrée, procedures: [{ id, by }] }],
@@ -234,6 +324,8 @@
         const by = [];
         if (sha && p.sha256 === sha) by.push('pdf');
         if (nameIn(r.name, p.title)) by.push('name');
+        // la carte publiée que la fiche désigne (aerodb.js, procedures.js chartFor : la règle du lien « carte »), lue sur le nom du fichier
+        if (typeof r.chart === 'string' && p.titleFrom === 'file' && p.title === r.chart) by.push('chart');
         if (!by.length) continue;
         p.procedures.push({
           id: r.id,
@@ -939,6 +1031,11 @@
     WHY,
     CHECK,
     vacOf,
-    inForce
+    inForce,
+    calageState,
+    chartOverlay,
+    charted,
+    chartsOnly,
+    offered
   };
 })();

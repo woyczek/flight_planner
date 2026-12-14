@@ -22,6 +22,7 @@ Rules covered
 """
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -1384,7 +1385,7 @@ def k1503(c):
     j = adb.find('const chartsJob = ')
     helper = adb[j:adb.find(';\n', j)] if j >= 0 else ''
     c.ok(i >= 0 and j >= 0 and "loadOwn('chart_pages.js', 'AeroDBChartPages')" in helper and "launcher.job('regen/job', body)" in helper and 'launcher.info().lan' in helper
-         and "'paired'" in helper and "'no-launcher'" in helper and 'await chartsJob()' in block and 'CP.read(job, k)' in block and 'CP.link(r, await api.procedures(k)' in block
+         and "'paired'" in helper and "'no-launcher'" in helper and 'await chartsJob()' in block and 'CP.read(job, k)' in block and 'CP.link(r, await CP.charted(k, api.procedures,' in block
          and re.search(r"async function read\(job, icao, o = \{\}\) \{\s*if \(typeof job === 'string'\) return \{\s*state: job\s*\};", src), block[:300] + ' | ' + helper[:300],
          'AeroDB.chartPages reads through the launcher of THIS workstation (refused when paired), links with its own procedures', what='wiring')
 
@@ -2653,7 +2654,7 @@ def k1556(c):
              'the resume counts the two charts already read: « 2 sur 4 », never « 0 sur 2 »; the VACs from zero, stopped before the second', what='resume')
         stop['vac'] = None
         last = run()
-        c.eq(last, [('lecture des cartes VAC', 1, 2)], 'the VAC already calibrated is counted: « 1 sur 2 », never « 0 sur 1 »', what='resume vac')
+        c.eq(last, [('lecture des cartes VAC', 1, 2), ('lecture des cartes', 0, 1)], 'the VAC already calibrated is counted: « 1 sur 2 », never « 0 sur 1 »; then the approach chart of the tree, read by its graticule', what='resume vac')
     finally:
         for (m, n), v in zip(saved, old):
             setattr(m, n, v)
@@ -2982,7 +2983,7 @@ def k1583(c):
     c.eq([p for p in L.TOOL_FILES if not (tools.joinpath(*p)).is_file()], [], 'every file of the print exists', what='exists')
     local = lambda name: next((tools / d / f'{name}.py' for d in ('', 'report-vfr') if (tools / d / f'{name}.py').is_file()), None)
     stop = {'aero_charts', 'aip_capture', 'chart_catalogue', 'proc_sia', 'aero_cycles'}      # the builder, the staging copy, the catalogue, the folder picking and the calendar: none of them changes what a PDF says
-    seen, todo = {}, [tools / n for n in ('pdf_vac_child.py', 'pdf_geo_child.py', 'aero_chart_native.py', 'aero_chart_local.py', 'pdf_guard.py')]
+    seen, todo = {}, [tools / n for n in ('pdf_vac_child.py', 'pdf_iac_child.py', 'pdf_geo_child.py', 'aero_chart_native.py', 'aero_chart_local.py', 'pdf_guard.py')]
     while todo:
         f = todo.pop()
         if f in seen:
@@ -4094,3 +4095,200 @@ def k1729(c):
         c.eq((st['onDisk'], st['vac'], st['vacAt']), (3, 1, ['LFZK']), 'all three are charts of the workstation; « VAC of the atlas » counts the VAC alone', what='state')
     finally:
         d.close()
+
+
+def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’', 200), ('48°', '30’', 350)), curves=(), chars=0, far=None, names=()):
+    """A plan view as pdfplumber gives it: the latitude labels at the left (the degree over its minutes) against a horizontal tick, the longitude labels under the plan against a vertical tick.
+    48° 40' N at y = 200 and 48° 30' N at y = 350; 001° 20' E at x = 100 and 001° 40' E at x = 300."""
+    words, lines = [], []
+    for deg, minutes, y in lats:
+        words += [{'text': deg, 'x0': 62.0, 'x1': 74.0, 'top': y - 9.0, 'bottom': y - 1.0}, {'text': minutes, 'x0': 62.0, 'x1': 74.0, 'top': y + 1.0, 'bottom': y + 9.0}]
+        lines.append({'x0': 54.0, 'x1': 60.0, 'top': float(y), 'width': 6.0, 'height': 0.0})
+    for n, text in enumerate(lons):
+        x = 100.0 + 200.0 * n
+        words.append({'text': text, 'x0': x - 1.0, 'x1': x + 21.0, 'top': 560.0, 'bottom': 568.0})
+        lines.append({'x0': x, 'x1': x, 'top': 545.0, 'bottom': 553.0, 'width': 0.0, 'height': 8.0})
+
+    words += [{'text': text, 'x0': x - 12.0, 'x1': x + 12.0, 'top': y - 4.0, 'bottom': y + 4.0} for text, x, y in names]
+    if far is not None:      # the ticks of the far side of the plan, `far` points away from facing the near ones
+        lines += [{'x0': 530.0, 'x1': 536.0, 'top': float(y) + far, 'width': 6.0, 'height': 0.0} for _d, _m, y in lats]
+        lines += [{'x0': 100.0 + 200.0 * n + far, 'x1': 100.0 + 200.0 * n + far, 'top': 90.0, 'bottom': 98.0, 'width': 0.0, 'height': 8.0} for n in range(len(lons))]
+
+    class Page:
+        width, height = 595.0, 842.0
+        rects = []
+
+        def dedupe_chars(self, tolerance=1):
+            return self
+
+        def extract_words(self, **_kw):
+            return [dict(w) for w in words]
+    p = Page()
+    p.lines, p.chars = lines, [None] * chars
+    p.curves = [{'x0': x - w / 2, 'x1': x + w / 2, 'top': y - w / 2, 'bottom': y + w / 2, 'width': w, 'height': w} for x, y, w in curves]
+    return p
+
+
+def _graticule_point(x, y):
+    """(lon, lat) of the place (x, y) of the plan of `_graticule_page`."""
+    return (4 / 3 + (x - 100.0) / 600.0, 48 + 2 / 3 - (y - 200.0) / 900.0)
+
+
+@case('K1730', "Approach charts, the calage by the graticule (tools/iac_graticule.py): two labels of different values on each axis give it, one label or none does not; graduations that do not face each other, a scale that is not conformal or an aerodrome outside the page are refused; the published points refuse it when one is 900 m or more from its symbol, when two or more are away and more away than on, or when the symbols are turned around them",
+      'K', tags=('chart-pages',), static=True,
+      rule="14 Dec 2026, the relay: « Seules les cartes à DEUX libellés par côté sont calées » ; « un calage que les points publiés contredisent est refusé (LFLP RWY04 RNP X), et ce refus est écrit dans le code »")
+def k1730(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import iac_graticule as G
+    arp = (1.5, 48 + 7 / 12)
+    symbols = [(150, 250, 8.9), (150, 250, 8.9), (250, 300, 8.9), (400, 400, 6.0)]
+    printed = [('AAAAA', 150, 270), ('MAPT BB123', 250, 322), ('IAF', 150, 240)]      # the names printed beside the symbols; « IAF » is not the name of a point
+    doc = G.read(_graticule_page(curves=symbols, names=printed))
+    c.eq((sorted(round(v, 4) for v, _l, _p in doc['lats']), sorted(round(v, 4) for v, _l, _p in doc['lons']), doc['marks'], doc['skew']),
+         ([48.5, 48.6667], [1.3333, 1.6667], [[150.0, 250.0, 'AAAAA'], [250.0, 300.0, 'BB123']], 0.0),
+         'two labels on each axis; the waypoint symbol (8.9 pt) once though drawn twice, a smaller path is no symbol; each with the point name printed beside it', what='read')
+    named = G.read(_graticule_page(curves=[(150, 250, 8.9), (172, 250, 8.9), (400, 400, 8.9)], names=[('CCCCC', 150, 262)]))['marks']
+    c.eq([m[2] for m in named], ['CCCCC', '', ''], 'a name goes to one symbol, the closest; a symbol with no name within 40 pt has none', what='one name')
+    c.eq(G.read(_graticule_page(curves=symbols, chars=G.MAX_CHARS + 1))['lats'], [], 'a page of too many characters is not read', what='bound')
+    cal, why = G.fit(doc, arp)
+    near = lambda got, want: all(abs(a - b) < 1e-6 for a, b in zip(got, want))
+    c.ok(why is None and near(cal['lat'], [200, 48 + 2 / 3, 350, 48.5]) and near(cal['lon'], [100, 4 / 3, 300, 5 / 3]), str((cal, why)), 'the two fits of the graticule', what='fit')
+    reason = lambda page, where=arp: G.fit(G.read(page), where)[1]
+    c.eq([reason(_graticule_page(lats=())), reason(_graticule_page(lons=('001° 20’',))), reason(_graticule_page(far=0.4)), reason(_graticule_page(far=3.0)),
+          reason(_graticule_page(lons=('001° 20’', '001° 50’'))), reason(_graticule_page(), (1.5, 45.0)), reason(_graticule_page(), None),
+          reason(_graticule_page(lons=('001° 20’E', '001° 40’E'), lats=(('48°', '40’N', 200), ('48°', '30’N', 350))), None)],
+         ['few-graduations', 'few-graduations', None, 'not-aligned', 'no-frame', 'no-frame', 'few-graduations', None],
+         'no label, one label, ticks facing within 2 pt, ticks 3 pt apart, a scale that is not conformal, the aerodrome outside the page, no hemisphere to give; the printed letters give it without the aerodrome', what='why')
+    c.eq(sorted(G.WHY), sorted(_mod().CALAGE_WHY), 'the causes of the reader are the closed list of the chart file', what='closed list')
+
+    at = {'AAAAA': (150, 250), 'BBBBB': (250, 300), 'CCCCC': (180, 400)}
+    here = G.laid(cal, {n: _graticule_point(*p) for n, p in at.items()}, doc['size'])
+    c.ok(all(near(here[n], at[n]) for n in at), str(here), 'the published points laid by the calage', what='laid')
+    judge = lambda moves, metres=100.0: G.contradiction(here, [[at[n][0] + d, at[n][1], n] for n, d in moves], metres)
+    got = [judge(m) for m in ([('AAAAA', 0), ('BBBBB', 1.4)], [('AAAAA', 8), ('BBBBB', 8)], [('AAAAA', 8)], [('AAAAA', 8), ('BBBBB', 8), ('CCCCC', 0)],
+                              [('AAAAA', 35), ('BBBBB', 35)], [('AAAAA', 0), ('BBBBB', 3)])]
+    c.eq([(g['on'], g['off'], g['far'], G.refused(g)) for g in got],
+         [(2, 0, 0, None), (0, 2, 0, 'contradicted'), (0, 1, 0, None), (1, 2, 0, 'contradicted'), (0, 0, 0, None), (1, 0, 0, None)],
+         'on their symbol: kept; two away: refused; one away by 800 m: kept; two away against one on: refused; farther than 30 pt: the name is that of another symbol; 3 pt is the drawing', what='witness')
+    c.eq(G.contradiction(here, [[158, 250, ''], [258, 300, 'ZZZZZ']], 1000.0), {'on': 0, 'off': 0, 'far': 0, 'turn': 0.0},
+         'a symbol without a name, or with the name of no published point (a missed approach point, a navaid), is compared with nothing: never with the nearest point', what='unnamed')
+    c.eq([(judge([('AAAAA', 8), ('CCCCC', 0)], m)['far'], G.refused(judge([('AAAAA', 8), ('CCCCC', 0)], m))) for m in (112.0, 113.0)], [(0, None), (1, 'contradicted')],
+         'one point away is enough at 900 m or more on the ground, not under', what='far')
+    mid = (193.3, 316.7)
+    spin = lambda deg: [[mid[0] + math.cos(math.radians(deg)) * (x - mid[0]) - math.sin(math.radians(deg)) * (y - mid[1]), mid[1] + math.sin(math.radians(deg)) * (x - mid[0]) + math.cos(math.radians(deg)) * (y - mid[1]), n] for n, (x, y) in at.items()]
+    turned = [G.contradiction(here, spin(d), 10.0) for d in (0.3, 1.5, -1.5)]
+    c.eq([(round(g['turn'], 1), G.refused(g)) for g in turned], [(0.0, None), (1.5, 'not-aligned'), (-1.5, 'not-aligned')],
+         'the symbols turned around their points refuse the calage from 0.75 degree, whatever the scale', what='turned')
+    c.eq(G.contradiction(here, spin(1.5)[:2], 10.0)['turn'], 0.0, 'two points do not establish a turn', what='two points')
+
+
+@case('K1731', "Approach charts in the chart file: the bounded child's answer is revalidated, the graticule calage is served with the method of a VAC, a contradicted chart is listed without calage and keeps its cause, and it is read again when the published points change",
+      'K', tags=('chart-pages',), static=True,
+      rule="14 Dec 2026, the relay: « les approches par graduations » ; SOG-0843")
+def k1731(c):
+    import datetime
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import iac_graticule as G
+    A, L = _mod(), _local()
+    arp = (1.5, 48 + 7 / 12)
+    at = {'AAAAA': (150, 250), 'BBBBB': (250, 300)}
+    on = G.read(_graticule_page(curves=[(150, 250, 8.9), (250, 300, 8.9)], names=[(n, x, y + 20) for n, (x, y) in at.items()]))
+    good = json.dumps(on)
+    c.eq(L.iac_of(good), on, 'the answer of the child in its closed shape', what='child')
+    refused = []
+    for bad in ('[]', '{"size": [595, 842]}', json.dumps({**on, 'extra': 1}), json.dumps({**on, 'marks': [[1, 2, '']] * 601}), json.dumps({**on, 'marks': [[1, 2]]}), json.dumps({**on, 'marks': [[1, 2, '<b>x</b>']]}), json.dumps({**on, 'lats': [[48.5, 'E', 1.0]]}), json.dumps({**on, 'skew': -1}), json.dumps({**on, 'skew': None}),
+                json.dumps({**on, 'lons': [[200.0, None, 1.0]]}), json.dumps({**on, 'size': [0, 842]}), ' ' * (L.MAX_IAC_TEXT + 1)):
+        try:
+            L.iac_of(bad)
+            refused.append(bad[:60])
+        except ValueError:
+            pass
+    c.eq(refused, [], 'another shape, too many symbols, a letter of the other axis, a value out of its range, no page size, too long: refused', what='bad')
+    rec = L.check_iac({'sig': '0' * 16, 'pages': [L.iac_page(1, on, {}, arp)]})['pages'][0]
+    bad = [{'sig': 'x', 'pages': []}, {'sig': '0' * 16, 'pages': [rec, rec]}, {'sig': '0' * 16, 'pages': [{**rec, 'why': 'contradicted'}]}, {'sig': '0' * 16, 'pages': [{**rec, 'cal': None, 'why': 'other'}]}, {'sig': '0' * 16, 'pages': [{**rec, 'on': -1}]}]
+    refused = []
+    for v in bad:
+        try:
+            L.check_iac(v)
+            refused.append(v)
+        except A.Refused:
+            pass
+    c.eq(refused, [], 'a signature, a page twice, a calage and a cause together, a cause that is not of the closed list: refused', what='stored')
+
+    d = Data()
+    try:
+        _local_tree(d, '2026-11-26')
+        asked = []
+        pub = lambda shift: {'procedures': [{'points': [{'id': n, 'lon': _graticule_point(x + shift, y)[0], 'lat': _graticule_point(x + shift, y)[1]} for n, (x, y) in at.items()]}]}
+        d.write_json(('proc', '2026-11-26', 'LFZZ.json'), pub(0))
+        d.write_json(('sia', 'base', 'fr', '2026-11-26', 'aerodromes.json'), {'data': [{'icao': 'LFZZ', 'lon': arp[0], 'lat': arp[1]}]})
+        geometry = {'media': [0.0, 0.0, 595.0, 842.0], 'crop': [0.0, 0.0, 595.0, 842.0], 'rotate': 0}
+
+        def reader(originals, cancelled):
+            return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {(s, 1): geometry for s in originals}, 'counts': []}
+
+        def iac(todo, cancelled):
+            asked.append(len(todo))
+            return {s: {'sig': sig, 'pages': [L.iac_page(1, on, points, where)]} for s, (_p, points, sig, where) in todo.items()}, []
+        now = datetime.datetime(2026, 12, 9, 8, 0, tzinfo=datetime.timezone.utc)
+
+        def chart():
+            r = A.build(d.root, now=now, reader=reader, iac=iac)
+            c.ok(r.get('ok'), str(r)[:300], 'the file is built')
+            return next(e for e in A.pages(d.root, 'LFZZ')['pages'] if e['genres'] == ['IAC'])
+        served = lambda: chart()['georef']
+        first = chart()
+        g = first['georef']
+        c.eq((first.get('confirmed'), 'why' in first), (2, False), 'the two published points are on their symbol: a fact beside the calage, no cause', what='confirmed')
+        c.eq((g['origin'], g['method'], g['unit'], g['box'], len(g['corners']), asked), ('automatic', 'automatic_graticule_fit', 'pt', [0.0, 0.0, 595.0, 842.0], 4, [1]),
+             'the approach chart is calibrated: the method of a VAC, the whole page', what='served')
+        c.ok(abs(g['corners'][0][0] - (4 / 3 - 100 / 600)) < 1e-6 and abs(g['corners'][0][1] - (48 + 2 / 3 - 642 / 900)) < 1e-6, str(g['corners']), 'the lower left corner of the page on the graticule', what='corner')
+        c.eq((served()['method'], asked), ('automatic_graticule_fit', [1]), 'a second build with the same points reads nothing again', what='kept')
+        d.write_json(('proc', '2026-11-26', 'LFZZ.json'), pub(8))
+        e = chart()
+        man = L.read_manifest(d.root)
+        c.eq((e['georef'], e.get('why'), 'confirmed' in e, asked, [p['why'] for v in man['read'].values() for p in (v.get('iac') or {}).get('pages', [])]), (None, 'contradicted', False, [1, 1], ['contradicted']),
+             'other points: read again; away from their symbol: listed without calage, the cause served and kept, no fact of confirmation', what='contradicted')
+        for bad in ({**e, 'why': 'other'}, {**e, 'confirmed': 1}, {**first, 'why': 'contradicted'}, {**first, 'confirmed': -1}):
+            try:
+                A.check_entry(bad)
+                c.ok(False, str(bad)[:200], 'refused', 'a cause outside the list or beside a calage, a count without a calage or negative: refused', what='entry')
+            except A.Refused:
+                pass
+    finally:
+        d.close()
+
+
+@case('K1727', 'What the screen of the approach charts reads (SOG-0843): a page without a calage says why from a closed list, a calage is automatic and its confirmation by the published points a fact beside it, and a chart listed as « chart only » or named by a record is offered when one current calibrated page of the index is that chart', 'K',
+      tags=('chart-pages',), static=True,
+      rule='Features SOG (14 Dec 2026), for the conditions of the ergonomist: « une carte non calée dit sa cause » ; « chaque carte calée a sa ligne et son geste » ; « confirmé par n points publiés » served apart')
+def k1727(c):
+    page = {'sha256': 'a' * 64, 'page': 1, 'aerodrome': 'LFRN', 'genres': ['IAC'], 'title': 'AD_2_LFRN_IAC_RWY10_VOR', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'bytes': 1000, 'georef': None, 'why': 'not-aligned'}
+    cal = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[-1.9, 48.0], [-1.5, 48.0], [-1.5, 48.4], [-1.9, 48.4]]}
+    body = ("const P=" + json.dumps(page) + ",G=" + json.dumps(cal) + ";const ok=(p)=>CP.accept({ok:true,present:true,built:'2026-12-14T10:00:00Z',pages:[p]},'LFRN');"
+            "const C={...P,georef:G};delete C.why;const stem=P.title,o=(pages,s)=>CP.chartOverlay(pages,s);"
+            "return {why:ok(P).pages?.[0].why,bad:[{...P,why:'other'},{...C,why:'not-aligned'},{...P,confirmed:1},{...C,confirmed:-1}].map(p=>ok(p).state),one:o([C],stem),none:[o([P],stem),o([C],'AD_2_LFRN_IAC_RWY28_VOR'),o([C,{...C,sha256:'b'.repeat(64)}],stem),"
+            "o([{...C,state:'stale'}],stem),o([{...C,titleFrom:'page'}],stem),o([C],''),o(null,stem)]};")
+    out = _cp_run(c, body)
+    c.eq((out['why'], out['bad']), ('not-aligned', ['refused', 'refused', 'refused', 'refused']), 'the reader of the page keeps the cause, and refuses one outside the list or beside a calage, and a count without an automatic calage or negative', what='reader')
+    c.eq((out['one'] or {}).get('sha256'), 'a' * 64, 'one current calibrated page of that chart: offered', what='offered')
+    c.eq(out['none'], [None] * 7, 'no calage, another chart, two candidates, a stale page, a title read on a page, no name, no index: nothing', what='not offered')
+    # the record of a coded approach names its published chart (chartFor): the calibrated page of that chart is its overlay, though neither its PDF nor its name is in the title
+    linked = _cp_run(c, "const P=" + json.dumps({**page, 'georef': cal}) + ";delete P.why;const read={state:'ok',built:'2026-12-14T10:00:00Z',pages:[P]};"
+                        "const of=(rec)=>{const r=CP.link(read,[rec],'2026-11-26');return [r.procedures[rec.id]?.pages?.map(x=>x.by.join('+'))??null,r.procedures[rec.id]?.overlay?.sha256??null];};"
+                        "return [of({id:'P1',name:'VOR Z',chart:P.title}),of({id:'P2',name:'VOR Z',chart:'AD_2_LFRN_IAC_RWY28_VOR'}),of({id:'P3',name:'VOR Z'})];")
+    state = _cp_run(c, "return [CP.calageState(" + json.dumps(cal) + "),CP.calageState({origin:'native',method:'four-corner-projected-affine'}),CP.calageState(null)];")
+    c.eq(state, [{'state': 'automatic', 'how': 'graticule'}, {'state': 'verified', 'how': 'native'}, None], 'the calage of an approach is automatic like the one of a VAC', what='state')
+    c.eq(linked, [[['chart'], 'a' * 64], [None, None], [None, None]], 'linked and offered by the chart that the record names, by nothing else', what='chart fact')
+    # what aerodb.js hands over: the records with their published chart (charted), and the chart-only list (chartsOnly, then offered)
+    out = _cp_run(c, "const P=" + json.dumps({**page, 'georef': cal}) + ";delete P.why;"
+                     "const lib=async()=>({chartFor:(p,items)=>p.id==='P1'&&p.icao==='LFRN'?items[0].path:null}),entry=async()=>({files:{pub:{charts:{items:[{path:'Cartes/LFRN/'+P.title+'.pdf'}]}}}});"
+                     "const procs=async(k,o)=>o.doubt?[{id:'P1'},{id:'P2'}]:[];const got=await CP.charted('LFRN',procs,entry,lib);const none=await CP.charted('LFRN',procs,async()=>null,lib);"
+                     "const words=path=>({words:path.includes('ENV')?['ENV']:['VOR','FNA'],runways:['10']});"
+                     "const items=[P.title,'AD_2_LFRN_IAC_TAKEN','AD_2_LFRN_IAC_ENV','AD_2_LFRN_IAC_OTHER'].map(n=>({kind:'IAC',path:'Cartes/LFRN/'+n+'.pdf'}));"
+                     "const only=CP.chartsOnly(items,{icao:'LFRN',what:'IAC',base:'https://x/',mine:/^Cartes\\/LFRN\\//,taken:new Set([items[1].path]),words});"
+                     "const laid=CP.offered(only,{state:'ok',pages:[P]});"
+                     "return {got,none,only:only.map(x=>[x.name,x.runway,x.url.split('/').pop()]),laid:laid.map(x=>x.overlay?.sha256??null),kept:CP.offered(only,{state:'busy'})===only};")
+    c.eq((out['got'], out['none']), ([{'id': 'P1', 'chart': page['title']}, {'id': 'P2'}], [{'id': 'P1'}, {'id': 'P2'}]), 'each record with the chart that chartFor names; no file, the records as they are', what='charted')
+    c.eq(out['only'], [['VOR RWY 10', '10', page['title'] + '.pdf'], ['VOR RWY 10', '10', 'AD_2_LFRN_IAC_OTHER.pdf']], 'the carried chart and the environment chart are not « chart only »', what='list')
+    c.eq((out['laid'], out['kept']), (['a' * 64, None], True), 'overlay on the chart that the index calibrates; an index not read leaves the list as it is', what='offered list')

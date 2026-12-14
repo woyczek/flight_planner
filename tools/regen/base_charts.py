@@ -51,7 +51,7 @@ def build(job, args, ctx):
     import aero_chart_local
     import aero_chart_native
 
-    done_before = {'charts': 0, 'vacs': 0}      # the charts read by an earlier pass (a resume after a stop): counted, so that the page says the whole (« 6 cartes sur 10 »)
+    done_before = {'charts': 0, 'vacs': 0, 'iacs': 0}      # the charts read by an earlier pass (a resume after a stop): counted, so that the page says the whole (« 6 cartes sur 10 »)
 
     def already(phase, n):
         done_before[phase] = n
@@ -63,10 +63,13 @@ def build(job, args, ctx):
     def auto(originals, cancelled):
         k = done_before['vacs']
         return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step('lecture des cartes VAC', done + k, total + k, 'charts'))
+    def iac(todo, cancelled):
+        k = done_before['iacs']
+        return aero_chart_local.iac_read(ctx['data'], todo, cancelled, progress=lambda done, total: job.step('lecture des cartes', done + k, total + k, 'charts'))
     if args.get('kept'):      # the charts opened in the Map: read and ADDED to the chart file, nothing else derived again (tools/chart_keep.py)
         import chart_keep
         try:
-            return chart_keep.add(ctx['data'], reader, auto, cancelled=job.cancelled)
+            return chart_keep.add(ctx['data'], reader, auto, cancelled=job.cancelled, iac=iac)
         except Exception:  # noqa: BLE001
             return {'ok': False, 'reason': 'failed'}
     _take_package(job, ctx)
@@ -76,7 +79,7 @@ def build(job, args, ctx):
         return {'ok': False, 'cancelled': True}
     job.step('chart pages', 0, 1, 'steps')
     try:
-        result = aero_charts.build(ctx['data'], cancelled=job.cancelled, reader=reader, auto=auto, already=already)
+        result = aero_charts.build(ctx['data'], cancelled=job.cancelled, reader=reader, auto=auto, already=already, iac=iac)
     except Exception:  # noqa: BLE001  (a source, a PDF library or a disk failure is a closed reason, not a traceback)
         return {'ok': False, 'reason': 'failed'}
     job.step('chart pages', 1, 1, 'steps')
