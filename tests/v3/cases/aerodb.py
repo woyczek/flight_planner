@@ -4714,6 +4714,21 @@ def k1709(c):
         big, L.MAX_OPENED_BYTES = L.MAX_OPENED_BYTES, 10
         c.eq([K._save(str(data), ['eaip/2026-11-26/' + 'x' * 100 + '.pdf'], {}), listfile.read_bytes() == good_list], [False, True], 'a list too big to be read again is not written', what='list bound')
         L.MAX_OPENED_BYTES = big
+        chart_file = data / 'local/charts/pages.json'
+        doc = json.loads(chart_file.read_text(encoding='utf-8'))
+        calage = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [10.0, 10.0, 200.0, 300.0],
+                  'corners': [[1.0, 45.0], [1.2, 45.0], [1.2, 45.3], [1.0, 45.3]]}
+        entry = next(e for e in doc['pages'] if e['title'] == 'AD_2_LFZZ_ADC_02')
+        entry['georef'] = calage
+        chart_file.write_text(json.dumps(doc), encoding='utf-8')
+        man = json.loads((data / 'local/charts/local-sources.json').read_text(encoding='utf-8'))
+        man['read'].pop(entry['sha256'], None)      # as if the record of its reading were lost: the click reads it again, and finds no calage
+        (data / 'local/charts/local-sources.json').write_text(json.dumps(man), encoding='utf-8')
+        before_again = next(e for e in read() if e['title'] == 'AD_2_LFZZ_ADC_02')
+        again = K.add(str(data), reader, lambda vacs, cancelled: ({}, []))
+        after_again = next(e for e in read() if e['title'] == 'AD_2_LFZZ_ADC_02')
+        c.eq([before_again['georef'] is not None, again['ok'], after_again['georef'] == before_again['georef']], [True, True, True],
+             'a calage that is in the store is read, never replaced by a new attempt that finds none', what='calage kept')
         kept_file = data / 'local/eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf'
         cached(adc).write_bytes(b'%PDF-1.4 other bytes')
         K.keep(str(data), adc, str(cached(adc)))

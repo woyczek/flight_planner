@@ -9477,6 +9477,19 @@ def d387(c):
             c.js("() => { document.querySelector('.mp-follow details[data-fold=dep] [data-cause=vac]').scrollIntoView({ block: 'center' }); return true }")
             c.wait(300)
         c.shot(f'D387_standard_{c.width}_fr_vac_lue_sans_calage.png')
+        # a VAC of several pages (Cognac: the visual approach plan, the plan of the taxiways with the circuit arrows, the parkings, text pages): the cause is said ONCE for the VAC, never per
+        # page; the plan calibrated, its row has its gesture and nothing is said of the other pages
+        page = lambda n, **kw: {**_D380_PAGES['pages'][0], 'page': n, **kw}
+        set_pages = "p => { const A = window.__mp.S.ctx.aerodb; A.chartPages = async icao => icao === 'LFRS' ? p : { state: 'paired' }; window.__mp.S.chKept = null; return true }"
+        said = "() => [...document.querySelectorAll('.mp-follow details[data-fold=dep] [data-cause=vac]')].map(e => e.textContent.replace(/[\\u00a0\\u202f]/g, ' '))"
+        c.js(set_pages, {**_D380_PAGES, 'pages': [page(n) for n in (1, 2, 3, 4)]})
+        _d38x_redraw(c, fold=False)
+        c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep] [data-cause=vac]')", timeout=10000, what='no page calibrated: the cause')
+        c.eq(c.js(said), ['VAC non superposable : son calage automatique a échoué.'], 'four pages, none calibrated: ONE sentence', what='once')
+        c.js(set_pages, {**_D380_PAGES, 'pages': [page(1, georef=_D388_GEO, bytes=1000), page(2), page(3), page(4)]})
+        _d38x_redraw(c, fold=False)
+        c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep] li[data-chart-kind=VAC] [data-lay]')", timeout=10000, what='the calibrated plan')
+        c.eq([c.js(said), c.count('.mp-follow details[data-fold=dep] li[data-chart-kind=VAC] [data-lay]')], [[], 1], 'the plan has its gesture; the other pages say nothing', what='silent rest')
         # nothing is guessed: a state that does not say which aerodromes, or no state, says nothing
         c.js("() => { window.__mp.S.chKept = null; return true }")
         for local, what in (({**L, 'vac': 3}, 'vac 3'), ({**L, 'vac': None}, 'vac null'), ({'state': 'busy'}, 'busy'), ({'state': 'paired'}, 'paired')):
