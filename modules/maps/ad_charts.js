@@ -7,6 +7,9 @@
 // Sur un téléphone, la feuille de la fiche monte (position agrandie) quand la section paraît, une fois par terrain épinglé (l'ergonome, 09/12).
 
 import {
+  isCode
+} from '../../frame/lib/adnames.js'; // le code d'un terrain, celui du champ commun
+import {
   S,
   esc,
   tt
@@ -41,7 +44,8 @@ export const adChartRows = () => termRows(S?.adCharts?.data);
 export function adChartsHtml(icao, done) {
   const A = S.ctx?.aerodb,
     k = String(icao || '').trim().toUpperCase();
-  if (!/^[A-Z0-9]{3,4}$/.test(k) || typeof A?.chartUrl !== 'function') return '';
+  // le code d'un terrain, ou d'une hélistation à cinq signes (LF418 : le motif du champ commun, isCode) — sa carte d'hélistation (VACH) a sa section
+  if (!(/^[A-Z0-9]{3,4}$/.test(k) || isCode(k)) || typeof A?.chartUrl !== 'function') return '';
   const key = [k, S.dataEpoch || 0, S.chStamp || 0, S.ctx?.lang?.() || ''].join('|');
   if (S.adCharts?.key !== key) {
     const me = S;

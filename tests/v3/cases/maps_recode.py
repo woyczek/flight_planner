@@ -16941,3 +16941,35 @@ def d435(c):
     f['quote']['nav']['rows'] = [row('LUGEN', 154.1, 152.7), row('LFML', 140.0, 138.6)]
     c.eq(_d435_follow(c, f), ['124°', 'ensuite route 124° vers NEPIX'], 'a plan on other points: the rhumb line of the leg', what='other plan')
     c.check_errors()
+
+
+@case('D437', 'The card of a heliport (five signs, LF418) has its « Cartes » section, with its heliport chart (VACH), like the card of an aerodrome', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule="The relay, 14 Dec 2026: « Pour la fiche d'une hélistation à 5 signes (isCode dans ad_charts.js) : un commit à part, au-dessus, avec un cas » — the card took "
+           "three or four signs only, so a heliport had no section and no VACH")
+def d437(c):
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    c.js("""([urls, pages]) => { const S = window.__mp.S, A = S.ctx.aerodb;
+      A.chartUrl = async (p, o) => { const u = urls[`${p.icao}|${p.kind}`] || null; return u && o?.detail === true ? { url: u, cycle: null, outdated: false } : u };
+      A.chartPages = async icao => pages[icao] || { state: 'paired' };
+      A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LF418: 'read' } });
+      A.procedures = async () => []; A.chartOnly = async () => [];
+      A.chartOriginal = async () => ({ ok: false, error: 'busy' });
+      S.adCharts = null; return true }""", [_D434_URLS, _d434_pages()])
+    c.js("async () => { (await import('/modules/maps/vfr.js')).pinAd({ icao: 'LF418', name: 'HÉLISTATION INVENTÉE', lat: 46.40, lon: -0.70 }); return true }")
+    c.until("() => !!window.__mp.S.dbodyEl?.querySelector('.mp-vfr-h')", timeout=15000, what='the card of LF418')
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('[data-ad-charts] li[data-chart-kind]')", timeout=8000,
+            what='its « Cartes » section with a row (red before: no section, the code has five signs)')
+    r = c.js(r"""() => { const sec = window.__mp.S.dbodyEl.querySelector('[data-ad-charts]'), T = e => e ? e.textContent.replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+      sec.scrollIntoView({ block: 'center' });
+      return { rows: [...sec.querySelectorAll('li[data-chart-kind]')].map(li => [li.dataset.chartKind, T(li.querySelector('.mp-fl-t')), li.querySelector('a').getAttribute('href').split('/').pop()]),
+        causes: [...sec.querySelectorAll('[data-cause]')].map(e => [e.dataset.cause, T(e)]) } }""")
+    c.eq(r, {'rows': [['VACH', 'Approche à vue hélicoptères (VACH)', 'AD-3.LF418.pdf']], 'causes': [['vach', 'VACH non superposable : son calage automatique a échoué.']]},
+         'the heliport card: its VACH (named by the words of its kind: its page names only its file), its link from AeroDB, its cause once', what='card')
+    c.wait(300)
+    c.shot(f'D437_heliport_card_{c.width}.png')
+    c.check_errors()
