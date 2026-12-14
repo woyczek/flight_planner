@@ -42,7 +42,7 @@ LFS_HEAD = b'version https://git-lfs.github.com/spec/v1'
 ALLOW = (
     'index.html manifest.webmanifest sw.js repository_tree lancer.cmd lancer.sh installer_bibliotheques.cmd installer_bibliotheques.sh '
     'LICENSE.md README.md LICENSES/*.txt config/repository_tree assets/*.svg '
-    'docs/INSTALL.md docs/VERSION.md docs/tutorial/installation.*.md docs/tutorial/installation.*.html docs/tutorial/img/*.png docs/tutorial/img/*.svg '
+    'docs/INSTALL.md docs/VERSION.md docs/tutorial/installation.fr.md docs/tutorial/installation.fr.html docs/tutorial/img/*.png docs/tutorial/img/*.svg version.json '
     'docs/MANUEL_UTILISATEUR.md docs/MANUEL_PLANIFICATEUR.md docs/MANUEL_ADMINISTRATEUR.md docs/*/MANUEL_UTILISATEUR.md docs/*/MANUEL_PLANIFICATEUR.md '
     'docs/*/MANUEL_ADMINISTRATEUR.md docs/images/*.png docs/tutorial/first_report.*.md docs/tutorial/fuel_profile.*.md '
     'tools/report-vfr/interpretations/*.json '  # les lectures à la main que la compilation VFR applique (relues par Sécurisation)
@@ -160,12 +160,21 @@ def trimmed(path, data):
     elif path == 'frame/sw.js':
         edits = [(f"'{f}', ".encode('ascii'), b'') for names in ABSENT.values() for f in names]
     else:
-        return data
+        return without_english_tutorial(path, data)
     for before, after in edits:
         if data.count(before) != 1:
             raise SystemExit(f'{path} : repère {before.decode()} introuvable ou répété, l’archive ne sait pas en retirer les écrans absents')
         data = data.replace(before, after)
     return data
+
+
+def without_english_tutorial(path, data):
+    """Le tutoriel d'installation anglais ne part pas (périmé, l'ergonome, 15 déc. 2026) : ce qui le nommait mène au français, sans sélecteur de langue."""
+    if not path.endswith(('.md', '.html')):
+        return data
+    if path == 'docs/tutorial/installation.fr.html':
+        data = re.sub(rb'<div class="langbar">.*?</div>', b'', data, flags=re.S)
+    return data.replace(b'installation.en.md', b'installation.fr.md').replace(b'installation.en.html', b'installation.fr.html')
 
 
 def docs_bundle(docs):
@@ -362,7 +371,7 @@ def build(version, tag, out_zip):
     vs.ROOT, vs.SHARED = tmp, os.path.join(tmp, 'shared')
     vs._memo.clear()
     packed = {}
-    shipped = {path: open(full, 'rb').read() for path, _, full in kept if path.startswith('docs/')}
+    shipped = {path: trimmed(path, open(full, 'rb').read()) for path, _, full in kept if path.startswith('docs/')}
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for path, mode, full in kept:
             data = packed[path] = docs_bundle(shipped) if path == BUNDLE else trimmed(path, vs.serve(full)[0] if vs.stamped(full) else open(full, 'rb').read())
@@ -370,6 +379,13 @@ def build(version, tag, out_zip):
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = (0o100755 if mode == '100755' else 0o100644) << 16
             z.writestr(info, data)
+        # sans git sur le poste, la suite ne saurait pas dire sa version : l'archive la porte, et la page la lit à la racine (comme le site sans lanceur)
+        sha = git('rev-parse', '--short=10', tag + '^{commit}').strip()
+        packed['version.json'] = json.dumps({'version': f'{version}-g{sha}', 'date': '%04d-%02d-%02d' % when[:3]}).encode('ascii') + b'\n'
+        info = zipfile.ZipInfo(f'{PREFIX}-{version}/version.json', date_time=when)
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = 0o100644 << 16
+        z.writestr(info, packed['version.json'])
     shutil.rmtree(tmp, ignore_errors=True)
     if not missing:
         refused = check_package(packed, tracked)

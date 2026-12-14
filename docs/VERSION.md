@@ -5,6 +5,21 @@ Une section par version publiée, la plus récente en tête, écrite à chaque r
 effectuer** (ce que chacun doit faire après la mise à jour), **notes** (limites connues, points d'attention, à venir).
 Entre deux versions, le pied de page affiche le commit en cours (`v4.6.0+abc1234`).
 
+## 6.0.0-alpha.6 — testers’ build, not tagged
+
+The archive handed to the beta testers. The release notes are written when the version is tagged.
+
+### Notes
+
+- **Known gaps** of the testers’ package:
+- The installation tutorial is in French only: the English one, behind, is left out, and what named it points to the
+  French one.
+- The address of the launcher without `/frame/` still opens the old V2 home page, with the previous version number: the
+  suite is at `http://127.0.0.1:8000/frame/`.
+- The links of the manuals to `docs/technique/` and to the CHANGELOG lead nowhere in the archive.
+- The old V2 pages ask for example data that the archive does not carry.
+- English, German and Spanish texts are behind the French ones (see 6.0.0-alpha.5).
+
 ## 6.0.0-alpha.5 — 27 November 2026
 
 Fifth alpha of the **Pilot** and **Company** applications (V3), following the alpha.4 of 9 November. Flight preparation
