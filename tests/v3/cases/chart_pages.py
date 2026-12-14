@@ -1169,10 +1169,10 @@ _CP_PAGE = {'sha256': 'a' * 64, 'page': 1, 'aerodrome': 'LFPG', 'genres': ['IAC'
             'georef': {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84'}}
 
 
-@case('K1698', 'AeroDB.pdfReady: the reading of the PDF of THIS launcher, read by `pdf/status` (read-only): { state: \'ok\', ready } with `ready` the group « vectors » only when the launcher says it; no launcher and paired answer as the other readers do; a failing job or an answer of another shape is « unavailable », never « ready » and never « absent »',
+@case('K1704', 'AeroDB.pdfReady: the reading of the PDF of THIS launcher, read by `pdf/status` (read-only): { state: \'ok\', ready } with `ready` the group « vectors » only when the launcher says it; no launcher and paired answer as the other readers do; a failing job or an answer of another shape is « unavailable », never « ready » and never « absent »',
       'K', static=True,
       rule='SOG-0843 lot 4 (the ergonomist, 14 Dec 2026): « La lecture des PDF n\'est pas installée sur ce lanceur » is said only when pdf/status says so; nothing is read nor installed by this call')
-def k1698(c):
+def k1704(c):
     got = _cp_run(c, '''
       const calls = [], job = async b => { calls.push(b); return { ready: { text: true, vectors: false, ocr: false }, packages: [] } };
       const ok = await CP.pdfReady(job);
