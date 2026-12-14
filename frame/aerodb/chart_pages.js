@@ -872,23 +872,43 @@
     }
   }
 
-  /** La VAC de l'atlas de CE poste pour un terrain, d'après les pages lues (SOG-0851 ; `read` : le rendu de link()) : [adresse, cycle] ou null. La page est celle du PDF
-   *  `AD-2.<OACI>` des VAC du poste (titre pris du nom publié) ; l'adresse est celle de l'atlas du SIA du cycle de son dossier, composée ici comme tools/proc_sia.py vac_url. */
-  function vacOf(read, icao) {
+  /** Les deux cartes de l'atlas VFR du SIA : la VAC d'un terrain (`AD-2.<OACI>`, quatre signes) et la carte d'hélistation (VACH, `AD-3.<code>`, le code du terrain ou celui
+   *  de l'hélistation, `LFnnn`) ; l'adresse d'une carte du cycle `cycle` (« AAAA-MM-JJ »), composée ici comme tools/proc_sia.py vac_url, ou null. */
+  const ATLAS = {
+    VAC: {
+      code: /^[A-Z0-9]{4}$/,
+      file: k => `VAC/AD/AD-2.${k}`
+    },
+    VACH: {
+      code: /^(LF\d{3}|[A-Z0-9]{4})$/,
+      file: k => `VACH/AD/AD-3.${k}`
+    }
+  };
+  const atlasUrl = (kind, k, cycle) => {
+    const [y, m, d] = String(cycle).split('-');
+    return MON[+m - 1] ? `https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_${d}_${MON[+m - 1]}_${y}/Atlas-VAC/PDF_AIPparSSection/${ATLAS[kind].file(k)}.pdf` : null;
+  };
+
+  /** La carte de l'atlas de CE poste, d'après les pages lues (SOG-0851 ; `read` : le rendu de link() ; `kind` : 'VAC' ou 'VACH') : [adresse, cycle] ou null. La page est celle du PDF
+   *  publié de ce nom (titre pris du nom) ; l'adresse est celle de l'atlas du SIA du cycle de son dossier. */
+  function vacOf(read, icao, kind = 'VAC') {
     const k = String(icao || '').trim().toUpperCase(),
-      p = read?.state === 'ok' && /^[A-Z0-9]{4}$/.test(k) ? read.pages.find(x => x.genreFrom === 'published' && x.genres.includes(
-        'VAC') && x.title === `AD-2.${k}` && x.cycle) : null,
-      [y, m, d] = p ? p.cycle.split('-') : [];
-    return p && MON[+m - 1] ? [`https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_${d}_${MON[+m - 1]}_${y}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.${k}.pdf`, p.cycle] : null;
+      stem = kind === 'VACH' ? `AD-3.${k}` : `AD-2.${k}`,
+      p = read?.state === 'ok' && ATLAS[kind]?.code.test(k) ? read.pages.find(x => x.genreFrom === 'published' && x.genres.includes(
+        kind) && x.title === stem && x.cycle) : null,
+      url = p ? atlasUrl(kind, k, p.cycle) : null;
+    return url ? [url, p.cycle] : null;
   }
 
-  /** SOG-0909 (i) : UN seul lien de VAC, celui du cycle EN VIGUEUR, composé comme vacOf (même forme que tools/proc_sia.py vac_url) SEULEMENT pour une VAC CONNUE d'un cycle plus ancien (`url` de l'atlas, `c` son cycle) :
-   *  [adresse, cycle] ou null (pas l'atlas, cycle inconnu ou déjà en vigueur, pas un terrain du SIA d'après `cat.siaRegionOf`) — une ligne de VAC promet une carte, un terrain sans VAC connue n'en a pas. */
+  /** SOG-0909 (i) : UN seul lien de VAC (ou de VACH), celui du cycle EN VIGUEUR, SEULEMENT pour une carte CONNUE d'un cycle plus ancien (`url` de l'atlas, `c` son cycle) :
+   *  [adresse, cycle] ou null (pas l'atlas, cycle inconnu ou déjà en vigueur, pas un terrain du SIA d'après `cat.siaRegionOf`) — une ligne promet une carte, un terrain sans carte connue n'en a pas. */
   function inForce(url, c, icao, cycle, cat) {
     const k = String(icao || '').trim().toUpperCase(),
-      [y, m, d] = String(cycle).split('-');
-    return /\/Atlas-VAC\//.test(url) && /^\d{4}-\d{2}-\d{2}$/.test(c) && c < cycle && /^[A-Z0-9]{4}$/.test(k) && cat?.siaRegionOf?.(k) &&
-      MON[+m - 1] ? [`https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_${d}_${MON[+m - 1]}_${y}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.${k}.pdf`, cycle] : null;
+      kind = /\/Atlas-VAC\/.*\/VACH\//.test(url) ? 'VACH' : 'VAC',
+      older = /\/Atlas-VAC\//.test(url) && /^\d{4}-\d{2}-\d{2}$/.test(c) && c < cycle && ATLAS[kind].code.test(k) && cat?.siaRegionOf?.(k
+        .slice(0, 4)),
+      next = older ? atlasUrl(kind, k, cycle) : null;
+    return next ? [next, cycle] : null;
   }
 
   /** La taille de l'original d'une page superposable déjà rendue par link() (l'index), 0 sinon. */

@@ -1040,13 +1040,13 @@
       .info?.() ? 'no-launcher' : launcher.info().lan ? 'paired' : body => Promise.resolve(launcher.job('regen/job', body)).then(x => x
         ?.result));
     /** La VAC de l'atlas posée sur CE poste, d'après les pages lues (chart_pages.js vacOf) : [adresse, cycle] ou null (SOG-0851). */
-    const vacOnDisk = icao => api.chartPages(icao).then(r => window.AeroDBChartPages.vacOf(r, icao), () => null);
+    const vacOnDisk = (icao, kind) => api.chartPages(icao).then(r => window.AeroDBChartPages.vacOf(r, icao, kind), () => null);
     /** chartUrl (voir son commentaire) : [adresse, cycle] de la carte trouvée, ou null ; le cycle est celui du fichier d'où vient l'adresse. */
     async function chartFind(proc) {
       const k = String(proc?.icao || '').trim().toUpperCase();
       await api.sources().catch(() => null);
       if (/^EG[A-Z]{2}$/.test(k) && proc && typeof proc === 'object') return [await natsChartUrl(k, proc), null];
-      if (!window.AeroCatalogue?.siaRegionOf?.(k) || !proc || typeof proc !== 'object') return null;
+      if (proc?.kind === 'VACH' || !window.AeroCatalogue?.siaRegionOf?.(k) || !proc || typeof proc !== 'object') return null;
       let e;
       try {
         e = await procEntry(k);
@@ -3090,9 +3090,9 @@
        *  IAC / SID / STAR choisie dans `charts.items` du fichier du terrain qui porte la fiche (procedures.js chartFor : une seule carte qui convienne, jamais devinée), sinon la page DATA de sa table de codage (`source.url`, § 10.25) ; ENAIRE et AirNav : null. Jamais composée ailleurs (même contrat que chartsUrl) : `charts.base` du
        *  fichier, sous l'hôte du SIA, + le chemin d'une carte listée par ce fichier ; rien n'est lu ni téléchargé. Royaume-Uni (EG…, SOG-0374 lot B) : la carte en ligne de NATS, `charts.base` du fichier (hôte de NATS seulement) + un chemin « graphics/<chiffres>.pdf » listé par ce fichier. Une carte sans fiche (SOG-0843 L2), `{ icao,
        *  kind: 'VAC' | 'GMC' | 'APDC' }` : VAC = `charts.vac` du fichier ; GMC / APDC = la SEULE carte de cette sorte de `charts.items`, null s'il y en a zéro ou plusieurs. Une VAC que le fichier ne liste pas : celle de l'atlas posée sur CE poste (SOG-0851), l'adresse de l'atlas du cycle de son dossier, `outdated` si ce cycle est périmé
-       *  ; le fichier passe avant. `{ detail: true }` (SOG-0843) : { url, cycle, outdated } ou null — `cycle` celui du fichier d'où vient l'adresse (pour l'atlas, le cycle lu dans son adresse), null s'il n'est pas connu ; `outdated` : antérieur au cycle en vigueur. */
+       *  ; le fichier passe avant. `{ icao, kind: 'VACH' }` : la carte d'hélistation de l'atlas posée sur CE poste (code de quatre signes ou `LFnnn`), même adresse de son cycle et même lien en vigueur. `{ detail: true }` (SOG-0843) : { url, cycle, outdated } ou null — `cycle` celui du fichier d'où vient l'adresse (pour l'atlas, le cycle lu dans son adresse), null s'il n'est pas connu ; `outdated` : antérieur au cycle en vigueur. */
       async chartUrl(proc, o = {}) {
-        let [url, c] = (await chartFind(proc)) || (proc?.kind === 'VAC' && (await vacOnDisk(proc.icao))) || [];
+        let [url, c] = (await chartFind(proc)) || (/^VACH?$/.test(proc?.kind) && (await vacOnDisk(proc.icao, proc.kind))) || [];
         if (url)[url, c] = await vacInForce(url, c, proc?.icao);
         if (!url) return null;
         if (o?.detail !== true) return url;

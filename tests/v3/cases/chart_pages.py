@@ -4023,6 +4023,29 @@ def k1724(c):
     c.eq((out['good']['state'], out['good']['pages'][0]['georef'].get('blank'), out['bad']), ('ok', g['blank'], ['refused'] * len(bad)), 'the page reads the same field and refuses the same forms', what='page')
 
 
+@case('K1733', "The address of a heliport chart (AeroDB.chartUrl, kind VACH): the one of the SIA's atlas of the cycle of the page read on this workstation, for a code of four or five characters, and the "
+      'link in force as for a VAC; a VAC keeps its own', 'K', tags=('chart-pages',), static=True,
+      rule='the relay, 14 December 2026, for the screen of the VACH: « il faut une ADRESSE par carte »; the form of AeroDB 643816c95: Atlas-VAC/PDF_AIPparSSection/VACH/AD/AD-3.<code>.pdf')
+def k1733(c):
+    body = ("const P=(title,genres,cycle)=>({title,genres,cycle,genreFrom:'published'});"
+            "const read={state:'ok',pages:[P('AD-2.LFZK',['VAC'],'2026-10-29'),P('AD-3.LFZK',['VACH'],'2026-11-26'),P('AD-3.LF001',['VACH'],'2026-10-29')]};"
+            "const cat={siaRegionOf:k=>/^LF[A-Z0-9]{2}$/.test(k)?'FRANCE':null};"
+            "const vac=CP.vacOf(read,'LFZK'),h=CP.vacOf(read,'lfzk','VACH'),five=CP.vacOf(read,'LF001','VACH');"
+            "return {vac,h,five,none:[CP.vacOf(read,'LF001'),CP.vacOf(read,'LFZZ','VACH'),CP.vacOf(read,'LF0012','VACH'),CP.vacOf({state:'paired'},'LFZK','VACH')],"
+            "force:[CP.inForce(five[0],five[1],'LF001','2026-11-26',cat),CP.inForce(vac[0],vac[1],'LFZK','2026-11-26',cat),CP.inForce(h[0],h[1],'LFZK','2026-11-26',cat),"
+            "CP.inForce(five[0],five[1],'LF001','2026-11-26',{siaRegionOf:()=>null})]};")
+    r = _cp_run(c, body)
+    url = lambda cycle, tail: f'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_{cycle}/Atlas-VAC/PDF_AIPparSSection/{tail}.pdf'
+    c.eq((r['vac'], r['h'], r['five']), ([url('29_OCT_2026', 'VAC/AD/AD-2.LFZK'), '2026-10-29'], [url('26_NOV_2026', 'VACH/AD/AD-3.LFZK'), '2026-11-26'],
+                                          [url('29_OCT_2026', 'VACH/AD/AD-3.LF001'), '2026-10-29']), 'the VAC, the H chart of an aerodrome, a heliport of its own', what='address')
+    c.eq(r['none'], [None] * 4, 'a heliport has no VAC; no page read, a code out of its form, a paired device: no address', what='none')
+    c.eq(r['force'], [[url('26_NOV_2026', 'VACH/AD/AD-3.LF001'), '2026-11-26'], [url('26_NOV_2026', 'VAC/AD/AD-2.LFZK'), '2026-11-26'], None, None],
+         'an older cycle gives the link of the one in force, in its own folder; a chart already in force, or a code outside the SIA: nothing to replace', what='in force')
+    adb = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok("(/^VACH?$/.test(proc?.kind) && (await vacOnDisk(proc.icao, proc.kind)))" in adb and "proc?.kind === 'VACH' || !window.AeroCatalogue" in adb
+         and "vacOf(r, icao, kind)" in adb, adb[adb.find('async chartUrl'):][:300], 'AeroDB.chartUrl reads the VACH of this workstation, never a file of the base', what='wiring')
+
+
 @case('K1729', 'The heliport charts of the VFR atlas (VACH, AD-3.<code>.pdf) are copied with the VACs, listed as VACH and calibrated by their graticule; a heliport has its own code of five characters; '
       'the circuit reader serves nothing of a VACH: it reads the VAC of the aerodrome alone', 'K', tags=('chart-pages', 'eaip-local'), static=True,
       rule='the ergonomist, 14 Dec 2026: « VACH : recopier, lister et caler les 126. Le lecteur de tours ne sert RIEN d’une VACH : écarte-la par le type de carte, pas terrain par terrain »')
