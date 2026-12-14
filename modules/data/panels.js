@@ -426,6 +426,10 @@ const SUM_KINDS = {
     level: 'err',
     text: [null, TX.setSum.noScript]
   },
+  'no-types': {
+    level: 'err',
+    text: [null, TX.setSum.noTypes]
+  },
   'no-pypdf': {
     level: 'err',
     text: [null, TX.vfrSum.noPypdf]
@@ -616,8 +620,8 @@ function manualHtml(list, set = 'base') {
     ${set === 'base' && zones.length ? `<p><button type="button"${missingList().length ? ' class="primary"' : ''} data-verb="pickup" data-zones="${esc(zones.join(','))}"${off}>${esc(tt(TX.pickup))}</button></p>` : ''}`;
 }
 /** Les fins où RIEN n'a tourné (pas de navigateur, pas de script, rien à faire…) : une phrase, sans l'étiquette « Dernière opération » (aucune opération n'a eu lieu). */
-export const NO_RUN = new Set(['nothing', 'no-codes', 'no-script', 'no-base', 'not-published', 'no-browser', 'xplane-in-page', 'no-pypdf',
-  'no-cache', 'merge-pending'
+export const NO_RUN = new Set(['nothing', 'no-codes', 'no-script', 'no-types', 'no-base', 'not-published', 'no-browser', 'xplane-in-page',
+  'no-pypdf', 'no-cache', 'merge-pending'
 ]);
 /** SOG-0774 (l'ergonome) : la fin d'une opération est un ÉVÉNEMENT : l'étiquette « DERNIÈRE OPÉRATION » et, en gris, son moment (« le 02/12/2026 à 14:05 », le jour comme la fiche le dit, l'heure du poste en 24 h), puis la phrase de fin, en graisse normale et dans la couleur de son niveau ; sans heure valable (le lanceur ne l'a pas dite) : l'étiquette seule. */
 function resultHead(sm, at, kind = '') {
@@ -724,7 +728,8 @@ function resultHtml(panel = 'base', carded = false) {
   if (r.verb === 'purge') return purgeResultHtml(r);
   const sm = summary(r.out, set),
     v = opView(set),
-    rows = v?.zones && !['no-browser', 'xplane-in-page', 'no-codes', 'no-script', 'no-pypdf', 'no-cache', 'merge-pending'].includes(r.out
+    rows = v?.zones && !['no-browser', 'xplane-in-page', 'no-codes', 'no-script', 'no-types', 'no-pypdf', 'no-cache', 'merge-pending']
+    .includes(r.out
       .kind) ? M.zoneRows(
       v, S.ids,
       'build', set !== 'base') : []; // rien n'a tourné : pas de lignes « en attente »

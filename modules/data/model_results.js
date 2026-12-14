@@ -27,7 +27,9 @@ export const JOURNAL_MAX = 50;
 /** Les motifs du lanceur qui sont chacun une fin à part d'une construction (une phrase chacun) : le navigateur, X-Plane, les appareils (aucun type,
  *  script absent), les points VFR (pypdf manque, aucune carte en cache, plan refusé) et, pour tous les jeux, une fusion qui attend dans data/
  *  (rien n'est écrit : « merge-pending »). */
-const EXTRA_KINDS = ['no-browser', 'xplane-in-page', 'no-codes', 'no-script', 'no-pypdf', 'no-cache', 'invalid', 'merge-pending'];
+const EXTRA_KINDS = ['no-browser', 'xplane-in-page', 'no-codes', 'no-script', 'no-types', 'no-pypdf', 'no-cache', 'invalid',
+  'merge-pending'
+];
 /** Unités de taille par langue (base 1024). */
 const SIZE_UNITS = {
   fr: ['o', 'Ko', 'Mo', 'Go'],

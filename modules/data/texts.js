@@ -2829,6 +2829,12 @@ export const TX = {
       '{s}: kein Muster zu verarbeiten — ICAO-Muster eingeben oder die Flotte füllen',
       '{s}: ningún tipo que procesar — indique tipos OACI o rellene la flota'
     ],
+    // une construction sans un seul type (rien de téléchargé) : le geste à faire, aux libellés de l'écran
+    noTypes: ['Aucun type à construire : saisissez vos « Types OACI », puis « Télécharger » et « Construire ».',
+      'No type to build: enter your “ICAO types”, then “Download” and “Build”.',
+      'Kein Muster aufzubauen: Ihre „ICAO-Muster“ eingeben, dann „Herunterladen“ und „Aufbauen“.',
+      'Ningún tipo que construir: indique sus «Tipos OACI», después «Descargar» y «Construir».'
+    ],
     noScript: ['{s} : le lanceur de ce poste n’a pas le script de cette opération',
       '{s}: this workstation’s launcher does not have this operation’s script',
       '{s}: der Starter dieses Rechners hat das Skript dieses Vorgangs nicht',

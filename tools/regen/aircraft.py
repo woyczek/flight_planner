@@ -11,7 +11,8 @@ Quatre verbes, au contrat de base/* (frame/INTEGRATION.md § 15, modules/data/SP
   · `aircraft/publish` { dry } : la base du poste publiée dans AircraftDB/ du dépôt des données (aircraft_publish du lanceur) : dry, le plan
     { remove, copy } ; sinon l'écriture, un commit au nom de l'auteur, puis une passe de synchronisation.
 Codes : des désignateurs OACI (2 à 8 lettres ou chiffres) ; liste vide : les types de la flotte de la compagnie (airline/fleet.json).
-Éléments de la vue : les étapes (types, apd, simbrief), chacune { state, error? } ; result { ok, codes, steps, failed: [{ item, error }], reason? }.
+Éléments de la vue : les étapes (types, apd, simbrief), chacune { state, error? } ; result { ok, codes, steps, failed: [{ item, error }], reason? } (build : 'no-types' quand la base construite
+ne porte aucun type, les alias ne comptant pas).
 Le script tools/../AircraftDB/update_aircraft_db.py fait le travail (bibliothèque standard, réseau poli : pause entre requêtes) ; il tourne en
 sous-processus, son journal ligne à ligne, l'annulation l'arrête."""
 import json
@@ -158,7 +159,11 @@ def build(job, args, ctx):
     """Verbe aircraft/build (voir l'en-tête du module)."""
     res = _steps(job, args, ctx, offline=True)
     fn = ctx.get('aircraft_publish')
-    if callable(fn) and res.get('steps') and res.get('reason') != 'cancelled':
+    if not res.get('steps') or res.get('reason') == 'cancelled':
+        return res
+    if not _db_codes(os.path.join(ADB, OUTPUTS[0]), aliases_too=False):  # jamais « construction finie » pour une base sans type (rien de téléchargé)
+        return {**res, 'ok': False, 'reason': 'no-types'}
+    if callable(fn):
         r = fn(job.author, True, local=True) or {}  # le lanceur décide : sans dépôt il pose la base là où l'application la lit, avec un dépôt rien
         if not r.get('ok'):
             job.log(str(r.get('message') or '')[:300])
@@ -253,7 +258,7 @@ def publish(job, args, ctx):
 MAX_DB_BYTES = 5_000_000      # octets : une base plus grosse n'est pas lue (SOG-0119 : l'état ne lit que ce qu'il peut borner)
 
 
-def _db_codes(path):
+def _db_codes(path, aliases_too=True):
     """Les types que porte aircraft_db.js (`window.AIRCRAFT_DB = { … };` : les clés, et celles de `__aliases`) : un ensemble ; None si le fichier manque, est trop gros ou illisible."""
     try:
         if os.path.getsize(path) > MAX_DB_BYTES:
@@ -265,7 +270,7 @@ def _db_codes(path):
         return None
     if not isinstance(doc, dict):
         return None
-    aliases = doc.get('__aliases')
+    aliases = doc.get('__aliases') if aliases_too else None
     return {k for k in doc if isinstance(k, str) and not k.startswith('__')} | ({k for k in aliases if isinstance(k, str)} if isinstance(aliases, dict) else set())
 
 

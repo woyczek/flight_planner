@@ -19458,6 +19458,7 @@ spec = importlib.util.spec_from_file_location('aircraft_verbs', os.path.join(roo
 air = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(air)
 launch.ROOT, launch.DATA = os.path.join(td, 'suite'), os.path.join(td, 'data')
+air.ADB = os.path.join(launch.ROOT, 'AircraftDB')
 os.makedirs(os.path.join(launch.ROOT, 'AircraftDB'))
 for name, glob in (('aircraft_db.js', 'AIRCRAFT_DB'), ('aircraft_perf.js', 'AIRCRAFT_PERF')):
     with open(os.path.join(launch.ROOT, 'AircraftDB', name), 'w', encoding='utf-8') as f:
@@ -19486,3 +19487,45 @@ print(json.dumps(out))
     four = ['aircraft_db.js', 'aircraft_db.json', 'aircraft_perf.js', 'aircraft_perf.json']
     c.eq(out['repo'], [True, [], False, False], 'with a data repository « Construire » writes nothing there: « Publier » does', what='repository')
     c.eq(out['bare'], [True, four + ['mine.txt'], True, False], 'without one the four files are laid, nothing is removed, the company data stays installable', what='bare')
+
+
+@case('K1740', "« Construire » of the aircraft base never says it finished for a base with no type: it says to enter the ICAO types, then « Télécharger » and « Construire »", 'K',
+      tags=('data',), static=True,
+      rule='beta testers, 15 December 2026: « Construire » before « Télécharger » ended as « construction finie » with an empty base of types')
+def k1740(c):
+    import json
+    import os
+    import subprocess
+    import sys
+    import tempfile
+    probe = '''
+import importlib.util, json, os, sys
+root, td = sys.argv[1], sys.argv[2]
+sys.path.insert(0, os.path.join(root, 'tools'))
+spec = importlib.util.spec_from_file_location('aircraft_verbs', os.path.join(root, 'tools', 'regen', 'aircraft.py'))
+air = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(air)
+air.ADB = td
+air._steps = lambda *a, **k: {'ok': True, 'codes': ['A320'], 'steps': ['types', 'apd', 'simbrief'], 'failed': [], 'commit': None}
+class Job:
+    author = ''
+    def log(self, line): pass
+def run(db):
+    with open(os.path.join(td, 'aircraft_db.js'), 'w', encoding='utf-8') as f:
+        f.write('window.AIRCRAFT_DB = %s;\\n' % json.dumps(db))
+    laid = []
+    r = air.build(Job(), {'codes': ['A320']}, {'data': td, 'aircraft_publish': lambda *a, **k: laid.append(1) or {'ok': True}})
+    return [r['ok'], r.get('reason'), len(laid)]
+print(json.dumps({'empty': run({'__aliases': {'AS350': 'AS50'}, '__meta': {}}), 'one': run({'__aliases': {}, 'A320': {}})}))
+'''
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        p = subprocess.run([sys.executable, '-c', probe, str(c.root), td], capture_output=True, text=True, encoding='utf-8', timeout=120, env={**os.environ, 'PYTHONUTF8': '1'})
+    c.eq(p.returncode, 0, p.stderr[-600:], what='probe')
+    out = json.loads(p.stdout.strip().splitlines()[-1])
+    c.eq(out['empty'], [False, 'no-types', 0], 'no type (aliases do not count): not a finished build, and nothing is laid', what='empty')
+    c.eq(out['one'], [True, None, 1], 'one type: the build ends as before', what='one')
+    src = lambda *parts: c.root.joinpath(*parts).read_text(encoding='utf-8')
+    texts, panels = src('modules', 'data', 'texts.js'), src('modules', 'data', 'panels.js')
+    c.ok("'no-types'" in src('modules', 'data', 'model_results.js') and 'TX.setSum.noTypes' in panels and panels.count("'no-types'") == 3
+         and "noTypes: ['Aucun type à construire : saisissez vos « Types OACI », puis « Télécharger » et « Construire ».'," in texts, '',
+         'the page says the gesture, with the labels of the screen', what='sentence')
