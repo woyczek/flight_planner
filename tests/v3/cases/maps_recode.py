@@ -15767,3 +15767,75 @@ def d415(c):
             what="the Map hands the drawing magVarAt, the frame's declination of the cell (1.5° E)")
     c.check_errors()
 
+
+# SOG-0843 (14 Dec 2026): the overlay of a chart with n calibrated sheets — the pages of ONE aerodrome, all invented (LFXA), as AeroDB answers them
+_D417_SET = r"""([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXA/';
+  window.__d417 = { calls: [] };
+  const geo = { origin: 'automatic', method: 'automatic_graticule_fit', datum: 'WGS84', frame: 'bl', box: [100, 100, 500, 300], corners: [[-1.2, 46.1], [-0.2, 46.1], [-0.2, 46.7], [-1.2, 46.7]] };
+  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXA' && o.kinds.includes(p.kind) ? U + p.kind + '.pdf' : null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  A.chartPages = async icao => icao !== 'LFXA' ? { state: 'paired' } : { state: 'ok', built: '2026-12-14T08:00:00Z',
+    pages: o.sheets.map(([sha, page, title, from, cal, genre]) => ({ sha256: sha.repeat(64), page, aerodrome: 'LFXA', genres: [genre || 'VAC'], title, titleFrom: from, genreFrom: 'published',
+      state: 'current', cycle: '2026-11-26', bytes: 1000, georef: cal ? geo : null })), procedures: {} };
+  A.procedures = async () => []; A.chartOnly = async () => [];
+  A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: 'read' } });
+  A.pdfReady = o.pdf === undefined ? undefined : async () => ({ state: 'ok', ready: o.pdf });
+  A.chartOriginal = async (sha, page) => { window.__d417.calls.push([sha, page]); return new Promise(() => {}) };
+  S.adCharts = null; S.laid = null; S.adChartsUp = null;
+  return true }"""
+_D417_CARD = r"""() => { const sec = document.querySelector('[data-ad-charts]'), T = e => e ? e.textContent.replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+  const row = li => [li.dataset.chartKind, T(li.querySelector('.mp-fl-t')), li.querySelector('.mp-fl-open')?.getAttribute('href') || null, li.querySelector('[data-lay]')?.getAttribute('aria-label') || null];
+  return sec ? { direct: [...sec.querySelectorAll(':scope > .mp-fl-in > ul > li')].map(row), nolay: [...sec.querySelectorAll('[data-nolay], [data-cause]')].map(T) } : null }"""
+_D417_LAYS = r"""() => [...document.querySelectorAll('[data-ad-charts] [data-lay]')].map(b => [b.dataset.lay, b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])"""
+
+
+@case('D417', 'SOG-0843 lot 4: a chart with n calibrated sheets (two, one, none; two files) — each calibrated sheet is a ROW of the list of charts, named by its TITLE read in the index (« feuille n » only without one), with its « Superposer » / « Retirer » beside its link; one chart laid at a time; « rien à superposer » is said nowhere and a cause is said instead (VAC read and not calibrated; the reading of the PDF absent only when the launcher says so)', 'D',
+      tags=('maps',), designs=('standard',), night=False,
+      rule='The user, 14 Dec 2026 (« je ne vois toujours pas de carte vac ou d’approche en transparence », LFRN then LFPO): overlayOf asked for ONE calibrated page of the kind, so a VAC of two sheets offered nothing; the ergonomist (words fixed, 14 Dec): the fix is general (n sheets), no page number on the screen, the gesture on the line of its own chart, one line of cause per kind. Invented aerodrome and pages only (the real index is read on the workstation, counts in messages)')
+def d417(c):
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    U = 'https://charts.invalid/LFXA/VAC.pdf'
+    a, b = 'a' * 64, 'b' * 64
+
+    def card(o):
+        c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+        c.js(_D417_SET, [o])
+        c.js(_D388_PIN)
+        c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && (!!window.__mp.S.adCharts?.data)", timeout=15000, what='the card of LFXA and its charts read')
+        c.wait(300)
+        return c.js(_D417_CARD)
+    # 1. two calibrated sheets (and a page of text without calage): two rows, named by their title, one gesture each
+    sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', True], [a[0], 2, 'Atterrissage à vue', 'page', True], [a[0], 3, 'AD-2.LFXA', 'file', False]]})
+    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue', U, 'Superposer'], ['VAC', 'Atterrissage à vue', U, 'Superposer']], []],
+         'two calibrated sheets: ONE ROW each, named by its title read in the index, « Superposer » beside its link; no number of page, no line of cause (red before: no row offered, « rien à superposer »)', what='two sheets')
+    c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Superposer', 'false']], 'the key of a row is its sheet (the file and the page), the page never said', what='keys')
+    c.tap(f'[data-ad-charts] [data-lay="{a}:2"]')
+    c.until("() => window.__d417.calls.length === 1", timeout=8000, what='the second sheet asked')
+    c.eq([c.js("() => window.__d417.calls"), c.js(_D417_LAYS)], [[[a, 2]], [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Retirer', 'true']]],
+         'the original asked by (file, page) of the row touched; its gesture says « Retirer », the other row stays « Superposer »', what='second laid')
+    c.tap(f'[data-ad-charts] [data-lay="{a}:1"]')
+    c.until("() => window.__d417.calls.length === 2", timeout=8000, what='the first sheet asked')
+    c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Retirer', 'true'], [f'{a}:2', 'Superposer', 'false']], 'one chart laid at a time: laying one removes the other, with no question', what='replaced')
+    c.tap(f'[data-ad-charts] [data-lay="{a}:1"]')
+    c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Superposer', 'false']], '« Retirer » takes the chart off', what='removed')
+    # 2. two calibrated sheets without a title in the index (the name of the file): « feuille 1 », « feuille 2 », only then
+    sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'AD-2.LFXA', 'file', True], [a[0], 2, 'AD-2.LFXA', 'file', True]]})
+    c.eq([r[1] for r in sec['direct']], ['Approche à vue (VAC) · feuille 1', 'Approche à vue (VAC) · feuille 2'], 'no title in the index: the words of the chart and « feuille n »', what='no title')
+    # 3. one calibrated sheet: the row as it was, one gesture; none: the cause, never « rien à superposer »
+    sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', True]]})
+    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, 'Superposer']], []], 'one calibrated sheet: the row of the chart (the words of the suite for a known kind) and its gesture, no line of cause', what='one sheet')
+    sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', False], [a[0], 2, 'Atterrissage à vue', 'page', False]]})
+    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, None]], ['VAC non superposable : son calage automatique a échoué.']],
+         'no calibrated sheet: ONE line of cause for the kind, the first that holds (the VAC read, not calibrated)', what='none')
+    sec = card({'kinds': ['VAC'], 'pdf': False, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
+    c.eq(sec['nolay'], ['La lecture des PDF n’est pas installée sur ce lanceur : voir Données › Lecture des PDF.'], 'the reading of the PDF absent, said by pdf/status: that cause comes first', what='pdf absent')
+    sec = card({'kinds': ['VAC'], 'pdf': True, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
+    c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué.'], 'the reading of the PDF installed: that cause is not said', what='pdf here')
+    c.eq(c.js("() => /rien à superposer/.test(document.body.innerText)"), False, '« rien à superposer » is said nowhere on the screen', what='nowhere')
+    # 4. two FILES (two charts of one kind, one calibrated sheet each): each has its row and its title, they are told apart
+    sec = card({'kinds': ['ADC'], 'sheets': [[a[0], 1, 'Carte d’aérodrome — nord', 'page', True, 'ADC'], [b[0], 1, 'Carte d’aérodrome — sud', 'page', True, 'ADC']]})
+    c.eq([[r[1], r[3]] for r in sec['direct']], [['Carte d’aérodrome — nord', 'Superposer'], ['Carte d’aérodrome — sud', 'Superposer']], 'the calibrated sheets of two files: a row and a title for each (they stay told apart)', what='two files')
+    c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Superposer', 'false'], [f'{b}:1', 'Superposer', 'false']], 'two files: two keys', what='two keys')
