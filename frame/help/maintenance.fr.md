@@ -128,6 +128,7 @@ Ce que la compagnie publie pour l'appli — la base aéronautique, les procédur
 
 ## Cas particuliers
 
+- Sans base aéronautique sur ce poste, l'écran l'annonce et propose « Construire une base », qui ouvre Données.
 - **Sans lanceur** : l'écran se lit de la même façon ; il montre ce qui est publié.
 - **Une lecture qui échoue** : la section le dit en une ligne, le reste de l'écran s'affiche.
 

@@ -128,6 +128,7 @@ Lo que la aerolínea publica para la aplicación —la base aeronáutica, los pr
 
 ## Casos particulares
 
+- Sin base aeronáutica en este equipo, la pantalla lo anuncia y propone «Construir una base», que abre Datos.
 - **Sin lanzador**: la pantalla se lee igual; muestra lo que está publicado.
 - **Una lectura que falla**: la sección lo dice en una línea y el resto de la pantalla se dibuja.
 

@@ -270,6 +270,7 @@ altitudes et les distances à l'écran ; les niveaux restent des niveaux de vol,
 
 ## Cas particuliers
 
+- Sans base aéronautique sur ce poste, l'écran l'annonce et propose « Construire une base », qui ouvre Données.
 - **Sans fiche** : le devis repose sur une estimation du type, marquée « approché » ; importez ou créez une fiche dès
   que possible.
 - **Sans consommation connue** : le devis le dit plutôt que d'afficher un zéro trompeur.

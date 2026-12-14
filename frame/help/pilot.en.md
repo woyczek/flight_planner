@@ -268,6 +268,7 @@ flight levels, and nothing changes in the sheets. The displayed units and the we
 
 ## Special cases
 
+- Without an aeronautical base on this computer, the screen says so and offers “Build a base”, which opens Data.
 - **No sheet**: the quote rests on an estimate of the type, marked “approximate”; import or create a sheet as soon as
   you can.
 - **No known fuel flow**: the quote says so rather than showing a misleading zero.

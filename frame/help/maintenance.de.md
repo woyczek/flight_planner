@@ -128,6 +128,7 @@ Was die Fluggesellschaft für die App veröffentlicht — die Luftfahrtdatenbank
 
 ## Sonderfälle
 
+- Ohne Luftfahrtbasis auf diesem Rechner kündigt der Bildschirm es an und bietet „Eine Basis aufbauen“ an, das Daten öffnet.
 - **Ohne Starter**: Der Bildschirm wird genauso gelesen; er zeigt, was veröffentlicht ist.
 - **Ein Lesevorgang schlägt fehl**: Der Abschnitt sagt es in einer Zeile, der Rest des Bildschirms wird gezeichnet.
 

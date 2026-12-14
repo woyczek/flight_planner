@@ -223,6 +223,7 @@ Datenblättern ändert sich nichts. Die angezeigten Einheiten und der Wetterradi
 
 ## Sonderfälle
 
+- Ohne Luftfahrtbasis auf diesem Rechner kündigt der Bildschirm es an und bietet „Eine Basis aufbauen“ an, das Daten öffnet.
 - **Ohne Datenblatt**: Die Berechnung beruht auf einer Schätzung des Typs, markiert „ungefähr“; importieren oder
   erstellen Sie so bald wie möglich ein Datenblatt.
 - **Ohne bekannten Verbrauch**: Die Berechnung sagt es, statt eine irreführende Null anzuzeigen.

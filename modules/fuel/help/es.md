@@ -216,6 +216,7 @@ altitudes y las distancias en pantalla; los niveles siguen siendo niveles de vue
 
 ## Casos particulares
 
+- Sin base aeronáutica en este equipo, la pantalla lo anuncia y propone «Construir una base», que abre Datos.
 - **Sin ficha**: el cálculo se basa en una estimación del tipo, marcada «aproximado»; importe o cree una ficha en
   cuanto pueda.
 - **Sin consumo conocido**: el cálculo lo dice en lugar de mostrar un cero engañoso.

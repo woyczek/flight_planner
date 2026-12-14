@@ -125,6 +125,7 @@ What the airline publishes for the app — the aeronautical base, the procedures
 
 ## Special cases
 
+- Without an aeronautical base on this computer, the screen says so and offers “Build a base”, which opens Data.
 - **Without a launcher**: the screen reads the same way; it shows what is published.
 - **A read that fails**: the section says so in one line, the rest of the screen is drawn.
 
