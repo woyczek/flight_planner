@@ -452,6 +452,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
 - **One place for a state; no layer of the frame over the navigation** (14 Dec 2026, the user: « plus d'icônes sous la ligne d'état »; case A604):
   - What the status line (the sync button of the header) says is never repeated by a band or a floating note. A request limit of the repository is said there, with its countdown, and nowhere else.
     Where the header has no status line (phone), the band under the header is that one place. A clue the line does not carry (a limit that lasts) stays in the band, without the sentence.
+  - A screen reader hears a change of state once, in one polite zone (`#fSay`): a limit, a limit that lasts, data/ being put in order, an expired token. The band and the sync button, which carry the countdown, are not live zones.
   - The band under the header (`#fLimit`) is in the column of the content and pushes it: it never covers the rail of the verbs, the bottom bar or the status line.
 - **The status block and the badge of the ⚙** (rule 14, 24 Oct 2026, 22:15, which replaces the header's "i" button and its
   pop-up, themselves a replacement of the Préparer status line). The state of the application is read in two places only:

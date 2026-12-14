@@ -19342,7 +19342,7 @@ def k1713(c):
     _bench(c, 'frame/aerodb/test/unread.html', '__unreadBench')
 
 
-@case('A604', 'The request limit of the repository is said in ONE place, the status line, and no layer of the frame covers the navigation: a band that stays (token expired) is in the column of the content and PUSHES it — the first icon of the rail (computer) and of the bottom bar (phone) is whole and takes the click; with the status line on the screen (computer) a limit raises neither a band nor a floating note; without it (phone) the band is the one place, and no floating note repeats it', 'A',
+@case('A604', 'The request limit of the repository is said in ONE place, the status line, and no layer of the frame covers the navigation: a band that stays (token expired) is in the column of the content and PUSHES it — the first icon of the rail (computer) and of the bottom bar (phone) is whole and takes the click; with the status line on the screen (computer) a limit raises neither a band nor a floating note; without it (phone) the band is the one place, and no floating note repeats it; a screen reader hears the change of state ONCE, in a polite live zone, never the countdown second after second', 'A',
       designs=('standard',), screens=True, night=False, langs4=True, phone=True,
       rule="the user, 14 Dec 2026, with a capture of Fuel (« pour ce soir. plus d'icônes sous la ligne d'état. »); the ergonomist: what the status line says already is never repeated by a band or a notification; no layer of the frame covers the navigation (rail on a computer, bottom bar on a phone, status line); « GitLab limite les requêtes : reprise dans n s » with the narrow no-break space before the colon in French")
 def a604(c):
@@ -19400,6 +19400,16 @@ def a604(c):
         c.eq([state['band'], state['pushed']], ['', False], 'the status line says it: no band repeats it, nothing is pushed', what='no band')
     else:
         c.ok(word in state['band'], state, 'no status line on a phone: the band is the one place that says it')
+    # the screen reader: one polite zone says the state when it starts; neither the band nor the status line is a live zone, so the countdown is not read every second
+    live = c.js("['fLimit', 'fSync'].filter(id => document.getElementById(id).closest('[role=status], [role=alert], [aria-live]'))")
+    c.eq(live, [], 'neither the band nor the status line is a live zone (their countdown would be read every second)', what='countdown silent')
+    zone = c.js("(z => z ? [z.getAttribute('role'), z.textContent, z.getClientRects().length && z.getBoundingClientRect().width <= 1] : null)(document.getElementById('fSay'))")
+    c.ok(zone and zone[0] == 'status' and word in zone[1] and zone[2], zone, 'a polite zone, for screen readers only, says the limit')
+    c.js("window.__said = 0; new MutationObserver(m => { window.__said += m.length }).observe(document.getElementById('fSay'), { childList: true, characterData: true, subtree: true })")
+    n1 = c.js("document.querySelector('#fSync .f-lbl').textContent")
+    c.wait(2600)
+    c.ok(c.js("document.querySelector('#fSync .f-lbl').textContent") != n1, n1, 'the countdown goes on')
+    c.eq(c.js('window.__said'), 0, 'and the zone has said nothing more', what='said once')
     g = c.js(probe)
     c.ok(g['hit'] == [True] * 5, g, 'during the limit the first icon of the navigation is whole and its own')
     if not desk:

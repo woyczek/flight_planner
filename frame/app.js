@@ -3476,6 +3476,16 @@
   /** La bande sous l'en-tête, dans la colonne du contenu (jamais sur la navigation) : l'attente d'une mise en ordre de data/, le jeton expiré, et la limite de requêtes du dépôt. La limite a UNE place,
    *  la ligne d'état de l'en-tête (le bouton de synchronisation, son décompte) : ce qu'elle dit n'est jamais répété par la bande ni par une note flottante. La bande ne porte alors la phrase que là où la ligne
    *  n'est pas à l'écran (téléphone, SOG-0337 : jamais un silence) ; la piste d'une limite qui DURE, que la ligne ne dit pas, reste partout. */
+  let saidState = '';
+  /** La zone vive (#fSay, polie) : ce qui attend est annoncé UNE fois, à son changement de nature (une limite, une limite qui dure, la mise en ordre de data/, le jeton expiré) ; le décompte et l'avancement ne sont jamais
+   *  relus à chaque seconde (la bande et le bouton de synchronisation, qui les portent, ne sont pas des zones vives). Rien ne reste dit : la zone se vide. */
+  function sayState(kind, text) {
+    if (kind === saidState) return;
+    saidState = kind;
+    const zone = $('fSay');
+    if (zone) zone.textContent = kind ? text() : '';
+  }
+
   function paintLimit(s) {
     paintBuildWait(s);
     const bar = $('fLimit');
@@ -3491,6 +3501,15 @@
         todo: s.building.todo
       }) : expired,
       shown = !!(text || s.rateLimit?.lasting);
+    sayState(s.rateLimit ? s.rateLimit.lasting ? 'lasting' : 'limit' : s.building && s.treeKnown ? 'building' : expired ? 'expired' : '',
+      () => {
+        if (!s.rateLimit) return text;
+        const wait = t(T.sync.limited, {
+          who: s.rateLimit.who,
+          n: s.rateLimit.secs
+        });
+        return s.rateLimit.lasting ? `${wait}. ${t(T.sync.lasting)}` : wait;
+      });
     // la bande a deux parties posées par ce code : la phrase (son compte à rebours est écrit en place) et, quand la limite DURE, la piste avec son lien (SOG-0360) ; rien n'est réécrit que si sa valeur change
     let tx = bar.querySelector('[data-limit-t]');
     if (!tx) {
