@@ -613,17 +613,21 @@ export function termBody(scope, d) {
     } [d.noLay] : null,
     // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » ne se dit plus nulle part ; la VAC dont aucune feuille n'est superposable dit sa CAUSE, une ligne, la première qui tient : la VAC absente du terrain (dite en tête),
     // la lecture des PDF absente du lanceur (seulement quand pdf/status le dit), le calage automatique qui a échoué
-    vac = pdfCause ? pdfCauseWords(d.pdfCause) : d.known && d.vacHere !== false && vacRow && d.read.VAC > 0 ? TX.flCauseVac : null,
+    vac = pdfCause ? tt(pdfCauseWords(d.pdfCause)) : d.known && d.vacHere !== false && vacRow && d.read.VAC > 0 ? tt(TX.flCauseNoCal, {
+      s: 'VAC'
+    }) : null,
     // la VACH de même (l'ergonome, 14 déc.) : lue sur ce poste et aucune feuille calée (une page sans graticule n'est pas calée) — sa cause, une ligne
     vachRow = d.rows.some(r => r.kind === 'VACH') && !d.rows.some(r => r.kind === 'VACH' && r.lay),
-    vach = !pdfCause && d.known && vachRow && d.read.VACH > 0 ? TX.flCauseVach : null,
+    vach = !pdfCause && d.known && vachRow && d.read.VACH > 0 ? tt(TX.flCauseNoCal, {
+      s: 'VACH'
+    }) : null,
     // la cause dite, la ligne « pas encore calée » de la même carte se tait : une seule raison
     rows = vac || vach ? d.rows.map(r => (vac && r.kind === 'VAC') || (vach && r.kind === 'VACH') ? {
       ...r,
       told: true
     } : r) : d.rows,
-    nolay = (vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${esc(tt(vac))}</p>` : '') + (vach ?
-      `<p class="f-muted mp-fl-say" data-cause="vach">${esc(tt(vach))}</p>` : '') || (why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '');
+    nolay = (vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${esc(vac)}</p>` : '') + (vach ?
+      `<p class="f-muted mp-fl-say" data-cause="vach">${esc(vach)}</p>` : '') || (why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '');
   return `<div class="mp-fl-in">${away}${head}${unread}${rows.length ? `<ul class="mp-fl-charts">${rows.map(r => rowHtml(r, allOld !== null)).join('')}</ul>` : ''}${nolay}${subs}</div>`;
 }
 
