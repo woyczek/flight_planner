@@ -410,7 +410,7 @@ def l1403(c):
     # today's computer: a launcher that serves no queue yet, then a queue without the verb of the verdicts
     c.js("sessionStorage.setItem('pl-today', 'queue')")
     c.page.reload()
-    c.until("/ne sont pas encore servis par la suite/.test(document.querySelector('[data-planches]')?.textContent || '')", timeout=20000, what='no queue is served: said, with its real cause (the suite, not the launcher)')
+    c.until("/ne sert pas les calages des cartes/.test(document.querySelector('[data-planches]')?.textContent || '')", timeout=20000, what='no queue is served: said, with what to do')
     c.eq(c.count('[data-planches] button'), 0, 'and nothing else is offered')
     c.wait(2500)
     c.eq(c.js("[...document.querySelectorAll('[data-help]')].filter(e => e.offsetParent).length"), 0, 'no help fold under this lone sentence')
@@ -419,7 +419,7 @@ def l1403(c):
     c.page.reload()
     c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=20000, what='a queue')
     c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
-    c.until("/La suite n’enregistre pas encore les verdicts/.test(document.querySelector('[data-planches] [data-why]')?.textContent || '')", timeout=25000, what='no verb for the verdicts: said under the gestures')
+    c.until("/n’enregistre pas les verdicts/.test(document.querySelector('[data-planches] [data-why]')?.textContent || '')", timeout=25000, what='no verb for the verdicts: said under the gestures')
     c.wait(1500)
     c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture + (b.disabled ? ':off' : ''))"), ['good:off', 'bad:off', 'byHand:off', 'pass'], 'the gestures that write are off')
     _shot(c, 'L1403_sans_verdict')

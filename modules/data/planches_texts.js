@@ -239,15 +239,15 @@ export const TXP = {
     'Die Kartenliste konnte nicht gelesen werden.',
     'No se ha podido leer la lista de cartas.'
   ],
-  notYet: ['Les calages des cartes ne sont pas encore servis par la suite : cette page se remplira avec une prochaine mise à jour.',
-    'The suite does not serve the chart calibrations yet: this page will fill up with a future update.',
-    'Die Suite liefert die Kartenkalibrierungen noch nicht: Diese Seite füllt sich mit einer der nächsten Aktualisierungen.',
-    'La suite aún no sirve las calibraciones de las cartas: esta página se llenará con una próxima actualización.'
+  notYet: ['Ce lanceur ne sert pas les calages des cartes : mettez la suite à jour, puis relancez le lanceur.',
+    'This launcher does not serve the chart calibrations: update the suite, then restart the launcher.',
+    'Dieser Launcher liefert die Kartenkalibrierungen nicht: Aktualisieren Sie die Suite und starten Sie den Launcher neu.',
+    'Este lanzador no sirve las calibraciones de las cartas: actualice la suite y vuelva a iniciar el lanzador.'
   ],
-  noVerdict: ['La suite n’enregistre pas encore les verdicts : cette page le fera avec une prochaine mise à jour.',
-    'The suite does not save verdicts yet: this page will do so with a future update.',
-    'Die Suite speichert noch keine Urteile: Diese Seite wird es mit einer der nächsten Aktualisierungen tun.',
-    'La suite aún no guarda los veredictos: esta página lo hará con una próxima actualización.'
+  noVerdict: ['Ce lanceur n’enregistre pas les verdicts : mettez la suite à jour, puis relancez le lanceur.',
+    'This launcher does not save verdicts: update the suite, then restart the launcher.',
+    'Dieser Launcher speichert keine Urteile: Aktualisieren Sie die Suite und starten Sie den Launcher neu.',
+    'Este lanzador no guarda los veredictos: actualice la suite y vuelva a iniciar el lanzador.'
   ],
   launcherOnly: ['Les cartes se vérifient sur le poste du lanceur.', 'Charts are checked on the launcher computer.',
     'Karten werden auf dem Rechner mit dem Launcher geprüft.', 'Las cartas se comprueban en el ordenador del lanzador.'

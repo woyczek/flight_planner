@@ -775,7 +775,7 @@ The page where the owner of the workstation checks that each published chart (vi
 lies where it should on the map, and corrects it. Launcher's computer only. The visual contract is `maquette/cartes_v2_*`.
 
 **State: not delivered.** The page reads a contract that AeroDB has not delivered yet; the cases play a stub of it. With today's
-AeroDB (no `chartQueue`) the page says that the suite does not serve the calibrations yet and that the page will fill up with a later update, alone, without the help fold, or, without a
+AeroDB (no `chartQueue`) the page says that this launcher does not serve the calibrations and what to do (update, restart), alone, without the help fold, or, without a
 launcher of its own, where charts are checked; a queue without `chartVerdict` shows the charts with the writing gestures off and
 their cause written.
 
