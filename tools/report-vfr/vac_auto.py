@@ -193,6 +193,8 @@ def map_frame(page,vertical,horizontal,lon,lat):
 
 # The second drawing under the calibrated map (an aerodrome plan at another scale): what the Map must not lay on the country. The page stays whole and keeps its name; only that drawing is blanked.
 TABLE_COLUMNS=4;FOOTER_PT=25;BAND_PT=60
+# a blanked rectangle stops this far from the middle of the rule that bounds it: the rule stays, and nothing of the covered drawing shows between the two
+EDGE_PT=.3;RULE_REACH_PT=2.5
 
 def drawn_boxes(page):
     return[box for obj in [*page.rects,*page.curves]if obj.get('width',0)>=80 and obj.get('height',0)>=80 for box in[rectangle(obj)]if box is not None]
@@ -284,8 +286,8 @@ def cells_of(page,rect):
     x0,top,x1,bottom=rect
     cuts=sorted({o['x0']for o in page.lines if o['x1']-o['x0']<1.5 and o['top']<=top+8 and o['bottom']>=bottom-8 and x0+2<o['x0']<x1-2})
     if len(cuts)>MAX_CUTS:return[]
-    edges=[x0-1,*cuts,x1+1]
-    return[[a+1,top,b-1,bottom]for a,b in zip(edges,edges[1:])if b-a-2>=BAND_PT]
+    edges=[x0-EDGE_PT,*cuts,x1+EDGE_PT]
+    return[[a+EDGE_PT,top,b-EDGE_PT,bottom]for a,b in zip(edges,edges[1:])if b-a-2*EDGE_PT>=BAND_PT]
 
 def second_drawing(page,bounds,chars=None):
     """(frame of the calibrated map, [rectangles to blank]), top-left points. Nothing is guessed: no drawn foot of the map, no limit that can be read, or nothing that says it is a map, and nothing is
@@ -297,13 +299,15 @@ def second_drawing(page,bounds,chars=None):
     foot=page.height-FOOTER_PT
     table=table_top(page,frame,rules)
     if table is not None:
-        limit=min(table,foot);found=[frame[0],frame[3]+1,frame[2],limit-1]
+        # `table` is where the columns start: the rule drawn there may be a little above or below it, and the rectangle stops at the rule
+        rule=max((y for y in rules if abs(y-table)<=RULE_REACH_PT),default=table)      # the lowest one: a shape that is not stroked may lie just above the drawn rule
+        limit=min(rule,foot);found=[frame[0],frame[3]+EDGE_PT,frame[2],limit-EDGE_PT]
     else:
         # no table on the page: only a box DRAWN, one of the drawing's own under the map, or the one that holds the map and it; never one that carries a long rule (a table not recognised)
         under=[b for b in boxes if b[1]>=frame[3]-FRAME_TOL and abs(b[0]-frame[0])<=6 and abs(b[2]-frame[2])<=6 and b[3]<=foot and not ruled(b[1],b[3])]
         around=[b for b in boxes if b[0]<=frame[0]+1 and b[1]<=frame[1]+FRAME_TOL and b[2]>=frame[2]-1 and frame[3]+BAND_PT<b[3]<=foot and not ruled(frame[3],b[3])]
-        if under:b=min(under,key=lambda b:b[1]);limit=b[3];found=[frame[0],max(b[1],frame[3]+1),frame[2],b[3]]
-        elif around:limit=min(b[3]for b in around);found=[frame[0],frame[3]+1,frame[2],limit-1]
+        if under:b=min(under,key=lambda b:b[1]);limit=b[3];found=[frame[0],max(b[1],frame[3])+EDGE_PT,frame[2],b[3]-EDGE_PT]
+        elif around:limit=min(b[3]for b in around);found=[frame[0],frame[3]+EDGE_PT,frame[2],limit-EDGE_PT]
         else:return frame,[]
     if not clear_of(found,frame,limit):return frame,[]
     drawn=lambda r:sum(1 for o in [*page.curves,*page.lines]if o['x0']>=r[0]-1 and o['x1']<=r[2]+1 and o['top']>=r[1]+1 and o['bottom']<=r[3]-1)

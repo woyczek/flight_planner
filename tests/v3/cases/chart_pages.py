@@ -3945,9 +3945,11 @@ def k1724(c):
     columns = [box(x, 483.0, x, 540.0) for x in (90.0, 130.0, 200.0, 260.0, 320.0)]
     table = [rule(483.0), rule(505.0)] + columns
     seen = lambda page: V.second_drawing(page, extent)[1]
-    c.eq(seen(Page(lines=[rule(404.0)] + table)), [[50.0, 405.0, 403.0, 482.0]], 'under the drawn foot of the map, down to the runway table (the rule from which the column separators start)', what='table')
-    c.eq(seen(Page(rects=[box(50.0, 112.0, 403.0, 560.0)], lines=[rule(404.0)])), [[50.0, 405.0, 403.0, 559.0]], 'no table: the box drawn that holds the map and the drawing', what='around')
-    c.eq(seen(Page(rects=[box(50.0, 404.0, 403.0, 560.0)], lines=[rule(404.0)])), [[50.0, 405.0, 403.0, 560.0]], "no table: the drawing's own box", what='under')
+    c.eq(seen(Page(lines=[rule(404.0)] + table)), [[50.0, 404.3, 403.0, 482.7]], 'under the drawn foot of the map, down to the runway table (the rule from which the column separators start)', what='table')
+    c.eq(seen(Page(lines=[rule(404.0), rule(482.2), rule(483.6), rule(505.0)] + columns)), [[50.0, 404.3, 403.0, 483.3]],
+         'two edges at the top of the table (a shape that is not stroked just above the drawn rule): the fill goes down to the lowest, nothing of the plan shows between', what='double rule')
+    c.eq(seen(Page(rects=[box(50.0, 112.0, 403.0, 560.0)], lines=[rule(404.0)])), [[50.0, 404.3, 403.0, 559.7]], 'no table: the box drawn that holds the map and the drawing', what='around')
+    c.eq(seen(Page(rects=[box(50.0, 404.0, 403.0, 560.0)], lines=[rule(404.0)])), [[50.0, 404.3, 403.0, 559.7]], "no table: the drawing's own box", what='under')
     c.eq([seen(Page(lines=table)), seen(Page(lines=[rule(404.0)])), seen(Page(lines=[rule(404.0)] + table, drawn=False)),
           seen(Page(lines=[rule(404.0), rule(406.0)] + [box(x, 406.0, x, 460.0) for x in (90.0, 130.0, 200.0, 260.0)])),
           seen(Page(rects=[box(50.0, 404.0, 403.0, 560.0)], lines=[rule(404.0), rule(483.0), rule(505.0)]))], [[]] * 5,
@@ -3958,17 +3960,17 @@ def k1724(c):
 
     # « si ce n'est pas une carte en bas, on veut le voir »: only what says its north or its scale is covered
     below = lambda chars: seen(Page(lines=[rule(404.0)] + table, chars=chars))
-    whole = [[50.0, 405.0, 403.0, 482.0]]
+    whole = [[50.0, 404.3, 403.0, 482.7]]
     c.eq([below([ch('0', 60), ch('5', 200), ch('0', 204), ch('0', 208), ch('m', 214)]), below([ch('’', 60), ch('5', 200), ch('’', 204), ch('’', 208), ch('m', 214)])], [whole] * 2,
          'a graphic scale « 0 … 500 m » says a map, also when the subset of the font prints its zeros « ’ »', what='scale')
     said = [ch(t, 200 + 4 * i, 450.0) for i, t in enumerate('TLOF:10x10m') if t != ' ']
     c.eq([below([]), below([ch(t, 60 + 4 * i) for i, t in enumerate('MDA')]), below([ch('9', 56), ch('N', 62)]), below(north + said)], [[]] * 4,
          'no mark at all (a profile, a table); a word; the « N » that ends a coordinate; the written dimensions of a surface beside the plan: the page stays whole', what='not a map')
     c.eq(seen(Page(lines=[rule(404.0), box(230.0, 405.0, 230.0, 482.0)] + table, chars=north + [ch(t, 240 + 4 * i, 450.0) for i, t in enumerate('FATO:15x15m')])),
-         [[50.0, 405.0, 229.0, 482.0]], 'a rule from top to bottom is the frame of the plan: what is printed beside it stays visible', what='frame')
+         [[50.0, 404.3, 229.7, 482.7]], 'a rule from top to bottom is the frame of the plan: what is printed beside it stays visible', what='frame')
     many = [box(float(x), 405.0, float(x), 482.0) for x in range(60, 60 + 3 * (V.MAX_CUTS + 1), 3)]
     c.eq([seen(Page(lines=[rule(404.0)] + many[:2] + table, chars=[ch('N', 200)])), seen(Page(lines=[rule(404.0)] + many + table, chars=[ch('N', 200)]))],
-         [[[64.0, 405.0, 403.0, 482.0]], []], 'the cuts are bounded: beyond MAX_CUTS rules nothing is examined and the page stays whole', what='bound')
+         [[[63.3, 404.3, 403.0, 482.7]], []], 'the cuts are bounded: beyond MAX_CUTS rules nothing is examined and the page stays whole', what='bound')
     c.eq(V.decoded_chars(Page(chars=[{'text': 'N'}]), {}), [], 'characters the bounded decoder refuses: none is read, so nothing is judged a map', what='decoder')
 
     cal = {'longitude': [46.5, -1.8, 313.1, -1.7], 'latitude': [110.3, 48.1, 307.2, 48.0], 'residualPdfPt': 0.1}
