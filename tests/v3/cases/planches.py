@@ -611,6 +611,15 @@ def l1406(c):
         c.eq(got['text'], 'Page écartée · verdict livré', 'a page set aside by the delivery says so')
         c.eq(got['sub'], ['Écartée par la suite : ce n’est pas un plan. Si vous la calez vous-même, votre calage passe devant.'], 'and what the pilot can do')
     c.ok(got['tone'] != 'err' and got['badge'] != 'err' and got['dot'] == 'not-a-map', str(got), 'never red: the point and the badge are grey, red stays for failures')
+    # the button of the verdict in force is not drawn (from this computer or from the delivery); « Caler à la main » and « Passer » always stay
+    gest = "() => [...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"
+    c.eq(c.js(gest), ['byHand', 'pass', 'withdraw'], 'a page set aside (delivered): no « Ce n’est pas un plan », it is the verdict in force (and the withdrawal, at this computer)')
+    _pick(c, SHA['vacb'], 'LFXB', 'refused')
+    c.eq(c.js(gest), ['good', 'byHand', 'pass'], 'a « Calage faux » of this computer: no « Calage faux »')
+    _pick(c, SHA['rnav'], 'LFXA', 'verified')
+    c.eq(c.js(gest), ['bad', 'byHand', 'pass'], 'a « Calage bon » (to export): no « Calage bon »')
+    _pick(c, SHA['old'], 'LFXD', 'verified')
+    c.eq(c.js(gest)[:3], ['good', 'bad', 'byHand'], 'a delivered calibration by hand: « Caler à la main » stays')
     _shot(c, 'L1406_ecartee_livree')
     # a delivered verdict that is not applied because the automatic calibration of the tester differs: the same title, the sentence of its cause
     _pick(c, SHA['print'], 'LFXA', 'pending')
@@ -766,3 +775,24 @@ def l1409(c):
     _pick(c, SHA['aside'], 'LFXD', 'verified')
     c.settle()
     c.ok('withdraw' not in c.js(gest), str(c.js(gest)), 'a suite that does not serve the delivery: no button')
+
+
+@case('L1410', 'Cartes: the verdict named in a withdrawal is the one the card carried (the list and the line of fact say the same verdict) — to be played with the real answer of AeroDB',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the ergonomist’s check of 15 Dec 2026: « retrait du verdict livré (page écartée) » beside « Calage à la main · verdict livré » is a contradiction')
+def l1410(c):
+    if c.width < 1000:
+        return
+    _open(c, cards=ship_cards(), ship=True)
+    c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line, on the computer that delivers')
+    named = {}
+    for sha, icao in ((SHA['old'], 'LFXD'), (SHA['aside'], 'LFXD')):
+        _pick(c, sha, icao, 'verified')
+        c.tap('[data-planches] [data-gesture=withdraw]')
+        c.until("!!document.querySelector('[data-planches] [data-gesture=withdrawUndo]')", what='the withdrawal is asked')
+        # the verdict the line of fact says it withdraws (« Verdict livré retiré : Calage à la main »)
+        named[sha] = c.js(_FACT)['sub'][0].split('\u202f: ', 1)[1].lower()
+    c.tap('[data-planches] [data-ship-open]')
+    rows = c.js(_SHIP)['rows']
+    said = [r[1].split('(', 1)[1].rstrip(')') for r in rows if 'retrait du verdict livré' in r[1]]
+    c.eq(sorted(said), sorted(named.values()), 'each withdrawal of the list names the verdict that its card carried')

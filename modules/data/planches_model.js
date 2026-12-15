@@ -221,10 +221,17 @@ export function badgeOf(c, adjusting = false) {
 /** Un verdict livré de cette carte peut-il être retiré (le geste est dessiné, sur le poste qui livre) ? */
 export const withdrawable = c => c.delivery === 'delivered' && VERDICTS.includes(c.verdict);
 
-/** Les gestes d'une carte : une carte calée se juge ; une page non calée ou sans grille se cale à la main ou s'écarte. */
-export const gesturesOf = c => c.status === 'uncalibrated' || c.status === 'nogrid' || c.status === 'not-a-map' ? ['byHand', 'notAMap',
+/** Le verdict en vigueur d'une carte, dans le nom de son geste : celui du poste ou celui de la livraison (`verdict` du contrat), ou celui que dit
+ *  son état (« faux » = refusée, « pas un plan » = page écartée) ; '' si elle n'en a pas. « Caler à la main » n'en est jamais un : il reste. */
+const inForce = c => c.status === 'not-a-map' || c.verdict === 'not-a-map' ? 'notAMap' : c.status === 'refused' || c.verdict === 'bad' ?
+  'bad' :
+  c.verdict === 'good' ? 'good' : '';
+
+/** Les gestes d'une carte : une carte calée se juge ; une page non calée ou sans grille se cale à la main ou s'écarte. Le bouton du verdict en
+ *  vigueur n'est pas dessiné (qu'il vienne du poste ou de la livraison) ; « Caler à la main » et « Passer » restent toujours. */
+export const gesturesOf = c => (c.status === 'uncalibrated' || c.status === 'nogrid' || c.status === 'not-a-map' ? ['byHand', 'notAMap',
   'pass'
-] : ['good', 'bad', 'byHand', 'pass'];
+] : ['good', 'bad', 'byHand', 'pass']).filter(g => g !== inForce(c));
 
 /** Les quatre coins de départ d'une page sans calage : la planche au centre du terrain, le nord en haut, à l'échelle 1/250 000, dans
  *  l'ordre du cadre (x0, y0), (x1, y0), (x1, y1), (x0, y1). `box` [x0, y0, x1, y1] en points ; `at` { lat, lon }. */
