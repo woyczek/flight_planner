@@ -1262,6 +1262,34 @@ def download(url, timeout=120, max_bytes=None):
         return e.code, b''
 
 
+REPLACE_WAITS = (0.05, 0.2, 0.5)  # secondes avant chaque nouvel essai d'un renommage refusé par Windows (SOG-0339) ; un appelant qui peut attendre plus longtemps en donne d'autres (waits=)
+
+
+def replace_busy(e):
+    """Le remplacement est-il refusé parce que le fichier ou le dossier est tenu un instant (antivirus, indexeur, autre lecteur : WinError 5, 32, 33) ?"""
+    return isinstance(e, PermissionError) or getattr(e, 'winerror', 0) in (5, 32, 33)
+
+
+def replace_retry(src, dst, waits=None, sleep=None, keep_src=False):
+    """L'UN réessai des renommages du lanceur : os.replace(src, dst) (un fichier ou un dossier), répété après chaque attente de `waits` (REPLACE_WAITS par défaut) tant que Windows dit « occupé » ;
+    jamais d'attente sans fin : la dernière erreur est levée telle quelle (OSError). `src` est retiré à l'échec (un fichier temporaire), sauf keep_src : l'appelant le garde (un dossier de pays qu'il remet en place)."""
+    waits = REPLACE_WAITS if waits is None else waits
+    sleep = sleep or time.sleep
+    for i in range(len(waits) + 1):
+        try:
+            os.replace(src, dst)
+            return
+        except OSError as e:
+            if not replace_busy(e) or i == len(waits):
+                if not keep_src:
+                    try:
+                        os.remove(src)
+                    except OSError:
+                        pass
+                raise
+            sleep(waits[i])
+
+
 def commit_outputs(ctx, author, paths, message):
     """Le seul commit des sorties dans data/, pour tous les verbes : `git add` puis `git commit -m … -- <chemins>` (avec chemins :
     HEAD plus ces fichiers tels qu'ils sont sur le disque, jamais l'index ni un autre chemin ; ce que l'utilisateur a mis en

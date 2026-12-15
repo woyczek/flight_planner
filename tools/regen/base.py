@@ -58,6 +58,7 @@ import aero_cycles  # noqa: E402  (le cycle AIRAC de chaque source datée, et d'
 import upload_cleanup  # noqa: E402  (les dépôts à la main devenus inutiles, retirés à la fin d'une construction réussie de leur zone : SOG-0239)
 
 PAGE = 'frame/aerodb/build/headless.html'
+INSTALL_WAITS = (0.05, 0.2, 0.5, 1.0, 2.0)      # secondes avant chaque nouvel essai d'un renommage refusé « occupé » (sous charge l'antivirus tient les fichiers qu'on vient d'écrire plus d'une seconde) : près de quatre secondes au plus, puis write-failed
 # fichiers du code que la page lit (le même ensemble que la page V2 : constructeurs, lecteurs, contours des zones, villes) ; rien d'autre
 ZONES_GEO = 'shared/carto/aero_zones_geo.js'
 
@@ -520,7 +521,7 @@ def write_if_changed(path, text, parsed=None):
     try:
         with open(tmp, 'w', encoding='utf-8', newline='') as f:
             f.write(text)
-        os.replace(tmp, path)
+        regen_jobs.replace_retry(tmp, path, INSTALL_WAITS, keep_src=True)      # Windows refuse un instant le renommage tant qu'un autre processus tient le fichier (antivirus, indexeur)
     finally:
         if os.path.exists(tmp):
             try:
@@ -612,12 +613,12 @@ def install(data, zone, cycle, texts, entry):
                     f.write(texts[n])
             had = os.path.isdir(folder)
             if had:
-                os.replace(folder, old)
+                regen_jobs.replace_retry(folder, old, INSTALL_WAITS, keep_src=True)
             try:
-                os.replace(stage, folder)
+                regen_jobs.replace_retry(stage, folder, INSTALL_WAITS, keep_src=True)      # un dossier qu'on vient d'écrire : l'antivirus le lit, le renommage est refusé un instant
             except OSError:
                 if had:
-                    os.replace(old, folder)      # le remplacement n'a pas pu avoir lieu : la lecture d'avant revient
+                    regen_jobs.replace_retry(old, folder, INSTALL_WAITS, keep_src=True)      # le remplacement n'a pas pu avoir lieu : la lecture d'avant revient
                 raise
             shutil.rmtree(old, ignore_errors=True)
         finally:

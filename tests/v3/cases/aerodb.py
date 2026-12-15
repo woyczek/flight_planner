@@ -3587,7 +3587,7 @@ def k46(c):
         view = _D5Run(RJ, data, fake, {'zones': zones}).wait()
         c.eq({z: (v['state'], v.get('error')) for z, v in view['zones'].items()},
              {'be': ('built', None), 'ch': ('built', None), 'gb': ('stopped', 'browser-exited'), 'ie': ('stopped', 'browser-exited'), 'nl': ('stopped', 'browser-exited')},
-             'the browser leaves after two zones: they are built, the three others are « stopped » (browser-exited), not failed (SOG-0837)', what='exit')
+             'the browser leaves after two zones: they are built, the three others are « stopped » (browser-exited), not failed (SOG-0837) ' + str({z: v.get('message') for z, v in view['zones'].items() if v.get('error') == 'write-failed'}), what='exit')
         c.eq((view['result']['reason'], view['result']['failed'], view['result']['stopped']), ('stopped', [], {'why': 'browser-exited', 'zones': ['gb', 'ie', 'nl']}),
              'SOG-0837: the result says the build stopped and why, once; no zone is failed', what='exit result')
     # an error of the whole page: every zone fails with its message
@@ -3608,6 +3608,99 @@ def k46(c):
         view = _D5Run(RJ, data, fake, {'zones': ['ie']}, author='').wait()
         z = view['zones']['ie']
         c.ok(z['state'] == 'built' and z['commit'] is None and 'no trigram' in (z['warning'] or ''), str(z), "without the page's trigram: written, not committed, the reason said")
+
+
+@case('K1810', 'Build job: a rename that Windows refuses for an instant (antivirus, indexer: « file in use ») is tried again by the ONE retry of the launcher; a refusal that stays gives write-failed after the last try, never an endless wait', 'K', static=True,
+      rule='K46 went red under a wide pass (write-failed instead of built): install() renamed the country folder and index.json once; the retry already used by launch.py (regen_jobs.replace_retry) is now the one of the build too, bounded by INSTALL_WAITS')
+def k1810(c):
+    import json
+    import os
+    import tempfile
+    import time
+    RJ, B, fn, check = _d5_modules()
+    import launch as L
+    c.ok(getattr(RJ, 'replace_retry', None) is not None and L._replace_retry is RJ.replace_retry, 'launch has its own retry', 'the launcher and the build use the same retry (one copy)')
+    c.eq(tuple(getattr(B, 'INSTALL_WAITS', ())), (0.05, 0.2, 0.5, 1.0, 2.0), 'the waits of the build: bounded, a few seconds at most', what='INSTALL_WAITS')
+    kinds = ('airspaces', 'aerodromes', 'navaids', 'points', 'vrp', 'airways', 'obstacles', 'aeroindex', 'mora', 'magvar', 'obstaclemax', 'cities', 'meta')
+
+    def texts(tag):
+        return {f'{k}.json': json.dumps({'schema': 2, 'kind': k, 'tag': tag}) for k in kinds}
+
+    def read(data, tag_file='points.json'):
+        return json.loads((data / 'sia' / 'base' / 'be' / '2026-10-29' / tag_file).read_text(encoding='utf-8'))['tag']
+
+    class Busy:
+        """os.replace refuses `times` calls whose source matches `match` (PermissionError, as Windows does while another process holds a file), then works."""
+
+        def __init__(self, match, times):
+            self.match, self.left, self.waits, self.seen = match, times, [], 0
+
+        def __enter__(self):
+            self.real_replace, self.real_sleep = os.replace, time.sleep
+
+            def replace(a, b, *k, **kw):
+                if self.match(str(a)) and self.left > 0:
+                    self.left -= 1
+                    self.seen += 1
+                    raise PermissionError(13, 'Permission denied (a handle is open)')
+                return self.real_replace(a, b, *k, **kw)
+            os.replace = replace
+            time.sleep = lambda s: self.waits.append(s)
+            return self
+
+        def __exit__(self, *a):
+            os.replace, time.sleep = self.real_replace, self.real_sleep
+
+    from pathlib import Path
+    entry = {'zone': 'be'}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td)
+        (data / 'sia' / 'base').mkdir(parents=True)
+        base = data / 'sia' / 'base' / 'be'
+        # (1) the first install: the new folder cannot be put in place twice, then it can; index.json cannot be replaced once
+        with Busy(lambda a: '.new-' in a, 2) as b1:
+            B.install(str(data), 'be', '2026-10-29', texts('one'), entry)
+        c.eq((b1.seen, b1.waits), (2, [0.05, 0.2]), 'refused twice, tried again after 0.05 s then 0.2 s, then in place', what='transient, new folder')
+        c.eq(read(data), 'one', 'the country is the new reading, complete', what='content one')
+        c.eq(sorted(os.listdir(base)), ['2026-10-29'], 'no stage or old folder is left', what='no leftover')
+        # (2) the folder that is already there: it goes aside (refused once), the new one takes its place (refused once): each rename has its own series of tries
+        with Busy(lambda a: a.endswith('2026-10-29'), 1) as b2:
+            B.install(str(data), 'be', '2026-10-29', texts('two'), entry)
+        with Busy(lambda a: '.new-' in a, 1) as b2b:
+            B.install(str(data), 'be', '2026-10-29', texts('two-b'), entry)
+        c.eq((b2.seen, b2.waits, b2b.seen, b2b.waits), (1, [0.05], 1, [0.05]), 'the folder aside refused once, the new folder refused once: tried again after 0.05 s each time', what='transient, replacement')
+        c.eq((read(data), sorted(os.listdir(base))), ('two-b', ['2026-10-29']), 'the replacement is complete, nothing left beside it', what='content two')
+        # (3) the index file: the temporary file cannot replace it once
+        with Busy(lambda a: a.endswith('.tmp'), 1) as b3:
+            B.install(str(data), 'be', '2026-10-29', texts('three'), {'zone': 'be', 'n': 3})
+        c.eq((b3.seen, b3.waits, json.loads((data / 'sia' / 'base' / 'index.json').read_text(encoding='utf-8'))['zones']['be']), (1, [0.05], {'zone': 'be', 'n': 3}), 'index.json is written after one refusal', what='index')
+        c.eq(sorted(n for n in os.listdir(data / 'sia' / 'base') if n.endswith('.tmp')), [], 'no temporary file is left', what='no tmp')
+        # (4) a refusal that stays: after the last try the error is raised (finish() says write-failed), the reading before is back, nothing is left
+        with Busy(lambda a: '.new-' in a, 999) as b4:
+            try:
+                B.install(str(data), 'be', '2026-10-29', texts('four'), entry)
+                raised = None
+            except OSError as e:
+                raised = type(e).__name__
+        c.eq((raised, b4.seen, b4.waits), ('PermissionError', len(B.INSTALL_WAITS) + 1, list(B.INSTALL_WAITS)), 'a permanent refusal: one try more than waits, each wait once, then the error: never an endless wait', what='permanent')
+        c.eq((read(data), sorted(os.listdir(base))), ('three', ['2026-10-29']), 'the reading before is back whole, stage and old folder gone', what='kept reading')
+        # (5) an error that is not « busy » is not tried again
+        with Busy(lambda a: False, 0) as b5:
+            real = os.replace
+
+            def boom(a, b, *k, **kw):
+                if '.new-' in str(a):
+                    raise FileNotFoundError(2, 'gone')
+                return real(a, b, *k, **kw)
+            os.replace = boom
+            try:
+                B.install(str(data), 'be', '2026-10-29', texts('five'), entry)
+                raised = None
+            except OSError as e:
+                raised = type(e).__name__
+            finally:
+                os.replace = real
+        c.eq((raised, b5.waits, read(data)), ('FileNotFoundError', [], 'three'), 'a lost file is not « busy »: no wait, the error at once', what='not busy')
 
 
 @case('K47', 'Build job: cancel, time limit and a page that does not start kill the browser tree and delete the temporary profile', 'K', static=True,

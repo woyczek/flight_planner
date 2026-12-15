@@ -2669,7 +2669,6 @@ def _read_json(path):
         return {}
 
 
-REPLACE_WAITS = (0.05, 0.2, 0.5)  # secondes avant chaque nouvel essai d'un remplacement refusé par Windows (SOG-0339)
 _FILE_LOCKS = {}
 _FILE_LOCKS_GUARD = threading.Lock()
 
@@ -2681,27 +2680,7 @@ def _file_lock(path):
         return _FILE_LOCKS.setdefault(key, threading.RLock())
 
 
-def _busy(e):
-    """Le remplacement est-il refusé parce que le fichier est tenu un instant (antivirus, autre lecteur : WinError 5, 32, 33) ?"""
-    return isinstance(e, PermissionError) or getattr(e, 'winerror', 0) in (5, 32, 33)
-
-
-def _replace_retry(tmp, path, waits=None, sleep=None):
-    """os.replace(tmp, path), réessayé après chaque attente de REPLACE_WAITS quand Windows dit « fichier occupé » ; la dernière erreur est levée telle quelle (OSError), le temporaire est retiré."""
-    waits = REPLACE_WAITS if waits is None else waits
-    sleep = sleep or time.sleep
-    for i in range(len(waits) + 1):
-        try:
-            os.replace(tmp, path)
-            return
-        except OSError as e:
-            if not _busy(e) or i == len(waits):
-                try:
-                    os.remove(tmp)
-                except OSError:
-                    pass
-                raise
-            sleep(waits[i])
+_replace_retry = regen_jobs.replace_retry      # l'UN réessai des renommages « occupé », celui de regen_jobs (SOG-0339 ; le même pour la construction de la base, K1810)
 
 
 def _write_json(path, value):
