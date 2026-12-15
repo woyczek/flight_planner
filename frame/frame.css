@@ -3023,3 +3023,134 @@ html.f-limited .f-view {
   border: 0;
   background: #46524a;
 }
+
+/* 15 déc. 2026 (maquette de la pastille, BON de l'ergonome) : un travail du lanceur qui court se dit dans la pastille de l'en-tête (state « work ») avec un filet d'avancement au pied, sans chiffre inventé (sans total : un filet sans mesure) ;
+   à 760 px et moins la pastille est cachée : la même chose dans la bande #fLimit (neutre), qui cède à tout avertissement existant. Un échec : orange (« workfail ») jusqu'à ce que le détail ait été ouvert. */
+.f-sync[data-state="work"],
+.f-sync[data-state="workfail"] {
+  position: relative;
+  overflow: hidden
+}
+.f-sync[data-state="work"] .f-dot {
+  background: var(--sog-accent);
+  animation: f-pulse 1s infinite alternate
+}
+.f-sync[data-state="workfail"] .f-dot {
+  background: var(--sog-warn)
+}
+.f-fil {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--sog-accent);
+  width: var(--fil, 0%)
+}
+.f-fil[data-none] {
+  width: 30%;
+  background: linear-gradient(90deg, transparent, var(--sog-accent), transparent);
+  animation: f-slide 1.4s linear infinite
+}
+@keyframes f-slide {
+  from {
+    transform: translateX(-100%)
+  }
+  to {
+    transform: translateX(340%)
+  }
+}
+.f-limit[data-work] {
+  background: var(--sog-surface-2, var(--sog-surface));
+  color: var(--sog-fg);
+  border-bottom: 1px solid var(--sog-border);
+  text-align: left;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 12px;
+  cursor: pointer
+}
+.f-limit[data-work][data-fail] {
+  background: var(--sog-warn);
+  color: var(--sog-on-status)
+}
+.f-limit[data-work] .f-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--sog-accent)
+}
+.f-limit[data-work] .f-fil {
+  flex: 0 0 100%;
+  position: relative;
+  height: 3px;
+  background: var(--sog-border);
+  overflow: hidden;
+  animation: none
+}
+.f-limit[data-work] .f-fil i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--sog-accent);
+  width: var(--fil, 0%)
+}
+.f-limit[data-work] .f-fil[data-none] i {
+  width: 30%;
+  animation: f-slide 1.4s linear infinite
+}
+/* la ligne d'un travail qui court (carte « Travaux du lanceur » et bloc d'état) : compte, élément, barre, « Arrêter » et sa conséquence */
+.f-job-prog {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline
+}
+.f-job-prog b {
+  font-variant-numeric: tabular-nums
+}
+.f-pbar {
+  height: 8px;
+  background: var(--sog-border);
+  position: relative;
+  overflow: hidden
+}
+.f-pbar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--sog-accent);
+  width: var(--w, 0%)
+}
+.f-pbar[data-none] i {
+  width: 30%;
+  animation: f-slide 1.4s linear infinite
+}
+.f-job-stop {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap
+}
+.f-job-stop button {
+  min-height: var(--sog-touch, 44px);
+  padding: 0 16px
+}
+/* le bloc des travaux dans la carte État : une ligne de la liste qui porte sa propre liste (le même dessin que la carte « Travaux du lanceur ») */
+.f-jobsblock {
+  padding: 4px 14px 12px
+}
+.f-jobsblock h3 {
+  margin: 8px 0 4px;
+  font-size: 1rem
+}
+.f-jobsblock .f-jobs {
+  margin: 0
+}
+.f-job-back {
+  min-height: var(--sog-touch, 44px);
+  padding: 0 14px;
+  margin-bottom: 4px
+}
+.f-job-stop small {
+  color: var(--sog-muted)
+}

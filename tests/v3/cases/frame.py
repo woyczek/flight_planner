@@ -18040,11 +18040,11 @@ def a513(c):
     c.context.route(re.compile(r'/__setup/'), handler)
     want = _JOBS_SAY[lang]
     c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
-    c.until("!!document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"]')", timeout=15000, what='the line of the State card')
-    # the line of the State card: the title and the sum; one touch opens the group of the card (« Device ») and leads to it
-    row = c.js("(() => { const li = document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"]'); return [li.querySelector('.f-status-txt span').textContent, li.querySelector('.f-status-txt small')?.textContent || '', li.querySelector('[data-go]')?.dataset.go] })()")
-    c.ok(norm(row[1]) == norm(want['sum']) and row[2] == 'card:jobs', row, 'the State card has its line: the title, the sum, and it leads to the card')
-    c.tap('[data-card="status"] li[data-k="jobs"] [data-go]')
+    c.until("!!document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"] .f-job')", timeout=15000, what='the block of the State card')
+    # 15 Dec 2026 (the pill of progress): while the launcher works, the State card draws the jobs themselves (the same drawing as the card, with « Stop »); the card of the jobs is reached by its own address
+    row = c.js("(() => { const li = document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"]'); return [li.querySelector('h3').textContent, li.querySelectorAll('.f-job').length, li.querySelectorAll('[data-jobs-act=\"one\"]').length] })()")
+    c.ok(norm(want['sum']) in norm(row[0]) and row[1] == 6 and row[2] == 4, row, 'the State card draws the jobs: the title and the sum, one line per job, a « Stop » on those that can be cut (a clean job, a late one, the one already asked, an entry set aside)')
+    c.js("() => { const k = document.querySelector('[data-card=\"jobs\"]'), g = k.closest('details'); if (g) g.open = true; k.scrollIntoView() }")
     c.until("!!document.querySelector('[data-card=\"jobs\"]:not([hidden]) .f-job') && document.querySelector('[data-card=\"jobs\"]').getBoundingClientRect().height > 0", timeout=15000, what='the card of the jobs of the launcher, its group open')
     rows = c.js("[...document.querySelectorAll('[data-card=\"jobs\"] .f-job')].map(li => [li.dataset.id, [...li.querySelectorAll('.f-job-txt > *')].map(x => x.textContent), li.querySelectorAll('[data-job]').length, li.querySelector('[data-job]')?.disabled || false])")
     c.eq([r[0] for r in rows], ['j1', 'j2', 'j3', 'lock:sync:running', 'q1', 'lock:sync:waiting'], 'the lines, in order: the place, the side, the reads, the locks that run, the entries set aside, the locks that wait', what='the order')
@@ -20335,4 +20335,163 @@ def k1751(c):
         if isinstance(got, dict):
             got = {**got, 'text': norm(got['text'])}
         c.eq(got, v, f'state « {k} »', what=k)
+    c.check_errors()
+
+
+# the words of K1753 per language: of = « sur / of / von / de », the name of a proc build job, the kind of charts the launcher names, « resumed », the failed pill, the end sentence (1 062-like numbers: 2 062 read, 12 unread)
+_K1753 = {
+    'fr': {'of': 'sur', 'name': 'Procédures · Construire', 'kind': 'Cartes VAC', 'again': 'reprise', 'fail': 'Procédures · Construire a échoué — Détail', 'end': 'Cartes · Lire : terminé — 2 062 cartes lues, 12 non lues.',
+           'back': '← Retour', 'stop': 'Arrêter', 'title': 'Travaux du lanceur', 'cl': '2 062 cartes lues', 'prog': '117 terrains sur 141', 'line': 'Cartes VAC — 121 sur 420 · étape 2 sur 3'},
+    'en': {'of': 'of', 'name': 'Procedures · Build', 'kind': 'VAC charts', 'again': 'resumed', 'fail': 'Procedures · Build failed — Details', 'end': 'Charts · Read: finished — 2,062 charts read, 12 unread.',
+           'back': '← Back', 'stop': 'Stop', 'title': 'Launcher jobs', 'cl': '2,062 charts read', 'prog': '117 of 141 aerodromes', 'line': 'VAC charts — 121 of 420 · step 2 of 3'},
+    'de': {'of': 'von', 'name': 'Verfahren · Erstellen', 'kind': 'VAC-Karten', 'again': 'fortgesetzt', 'fail': 'Verfahren · Erstellen fehlgeschlagen — Details', 'end': 'Karten · Lesen: beendet — 2.062 Karten gelesen, 12 nicht gelesen.',
+           'back': '← Zurück', 'stop': 'Anhalten', 'title': 'Starter-Aufgaben', 'cl': '2.062 Karten gelesen', 'prog': '117 von 141 Flugplätze', 'line': 'VAC-Karten — 121 von 420 · Schritt 2 von 3'},
+    'es': {'of': 'de', 'name': 'Procedimientos · Construir', 'kind': 'Cartas VAC', 'again': 'reanudada', 'fail': 'Procedimientos · Construir ha fallado — Detalles', 'end': 'Cartas · Leer: terminado — 2062 cartas leídas, 12 sin leer.',
+           'back': '← Volver', 'stop': 'Detener', 'title': 'Trabajos del lanzador', 'cl': '2062 cartas leídas', 'prog': '117 de 141 aeródromos', 'line': 'Cartas VAC — 121 de 420 · paso 2 de 3'},
+}
+
+
+@case('K1753', 'The progress pill (lot 1): a job of the launcher that runs is said at ONE permanent place — the pill of the header (a phone: the band under it, which gives way to any warning already there) — with its count, its thread and « resumed »; it opens the State card, which draws the jobs with « Stop »; a failure keeps the pill orange until the detail is opened; the end is one notification with the count found',
+      'K', langs4=True, designs=('standard',), screens=True, night=False, tags=('frame', 'launcher'),
+      rule='15 Dec 2026 (the ergonomist, mock-up BON with corrections a to e): one read, the EXISTING reader of the launcher (regen/list), only a visible page and only on the workstation with the launcher, 5 s at rest, 2 s while a job runs; the count never goes back; no current element but when there is only one; the reason comes from the closed list; one duration form (jobs_view); the pill shows what the launcher says, never an invented number (no total: a thread with no measure and the duration, never « time left »)')
+def k1753(c):
+    import time
+    lang = c.lang
+    w = _K1753[lang]
+    cnt = lambda d, t: f"{d} {w['of']} {t}"
+    st = {'list': {'ok': True, 'place': None, 'side': None, 'reads': [], 'queue': [], 'locks': []}, 'view': {}, 'reads': [], 'posts': [], 'views': 0}
+    job = lambda **k: {'id': 'j1', 'set': 'proc', 'verb': 'build', 'args': {}, 'age': 252, 'alive': 'alive', 'cancelling': False, 'author': 'ABC', 'screen': 'data', 'why': 'update-data', 'stop': 'clean',
+                       'effect': 'nothing-undone', 'also': '', 'tries': 0, 'step': 'LFXA', 'done': 117, 'total': 141, 'unit': 'aerodromes', 'background': False, **k}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin', 'ahead': 0, 'behind': 0, 'changedTotal': 0}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'building': True, 'done': 2000, 'todo': 9000, 'total': 9000} if st.get('building') else {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/regen/list'):
+            st['reads'].append(time.time())
+            body = st['list']
+        elif u.path.endswith('/__setup/regen/job/cancel') and route.request.method == 'POST':
+            st['posts'].append(json.loads(route.request.post_data or '{}'))
+            body = {'ok': True, 'job': 'j1', 'stop': 'clean', 'effect': 'nothing-undone', 'also': ''}
+        elif u.path.endswith('/__setup/regen/job'):
+            st['views'] += 1
+            body = st['view']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    SEE = """() => { const b = document.getElementById('fSync'), l = document.getElementById('fLimit'), on = b.getClientRects().length > 0, f = (on ? b : l).querySelector('.f-fil');
+      return { where: on ? 'pill' : 'band', state: on ? b.dataset.state : (l.hasAttribute('data-work') ? (l.hasAttribute('data-fail') ? 'workfail' : 'work') : ''), text: on ? b.querySelector('.f-lbl').textContent : (l.hidden ? '' : l.textContent),
+               none: !!f && (on ? f.hasAttribute('data-none') : f.hasAttribute('data-none')), fil: f ? (f.style.getPropertyValue('--fil') || '') : null, bands: [...document.querySelectorAll('#fLimit')].length } }"""
+    see = lambda: c.js(SEE)
+    def says(text, what, **kw):
+        c.until(f"(() => {{ const s = ({SEE})(); return s.text.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === {json.dumps(norm(text))} }})()", timeout=15000, what=what)
+    c.open('help', docs=LEVEL3, wait=False, trigram='ABC')
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync'))", timeout=20000, what='the frame and the pill')
+    c.wait(800)
+    # ---- 1. nothing runs: the pill is the sync state, no thread; on a phone no band
+    s0 = see()
+    c.ok(s0['state'] not in ('work', 'workfail') and s0['fil'] is None, s0, 'nothing runs: no thread, the state of the synchronisation as ever')
+    # ---- 2. a job runs: the count in the pill (or the band), the thread; the read is made every 2 s while it runs
+    st['list']['place'] = job()
+    n0 = len(st['reads'])
+    says(f"{w['name']} — {cnt(117, 141)}", 'the pill says the job and its count')
+    s1 = see()
+    c.eq([s1['state'], s1['fil'], s1['none']], ['work', '83%', False], 'the thread follows the count (117 of 141 is 83 %)', what='thread')
+    c.eq(s1['where'], 'band' if c.phone else 'pill', 'a phone: the band under the header (the pill is hidden); a screen: the pill', what='where')
+    c.shot(f'K1753_{c.width}_{lang}_pastille.png')
+    t0 = len(st['reads'])
+    c.wait(5200)
+    got = len(st['reads']) - t0
+    c.ok(2 <= got <= 4, got, 'while a job runs the list is read about every 2 s (two to four reads in five seconds)')
+    # ---- 3. the count never goes back; it moves forward
+    st['list']['place'] = job(done=100)
+    c.wait(2600)
+    says(f"{w['name']} — {cnt(117, 141)}", 'the count never goes back (100 after 117 stays 117)')
+    st['list']['place'] = job(done=120)
+    says(f"{w['name']} — {cnt(120, 141)}", 'the count moves forward')
+    # ---- 4. a second job: « · + 1 »
+    st['list']['side'] = job(id='j2', set='ground', verb='fetch', args={'icao': 'LFRS'}, done=0, total=0, step='')
+    says(f"{w['name']} — {cnt(120, 141)} · + 1", 'one more job: « · + 1 »')
+    st['list']['side'] = None
+    # ---- 5. no total: no number made up, the duration, a thread with no measure
+    st['list']['place'] = job(done=0, total=0, step='', unit='')
+    says(f"{w['name']} — 4 min", 'no total: the duration, never a time left')
+    s2 = see()
+    c.ok(s2['none'] is True and s2['fil'] in ('', None), s2, 'no total: a thread with no measure (no value)')
+    # ---- 6. the reading of the charts: ONE count for all kinds, the rank; « resumed » until the count moves
+    ch = dict(id='c1', set='base', verb='charts-build', phase='charts', background=True, step=w['kind'], done=120, total=420, unit='charts', rank=2, ranks=3, stop='clean', effect='nothing-undone')
+    st['list']['place'] = job(**ch)
+    says(f"{w['kind']} · {cnt(120, 420)} ({cnt(2, 3)})", 'the charts: the kind, one count, the rank')
+    st['list']['place'] = job(**{**ch, 'id': 'c2', 'tries': 1})
+    says(f"{w['kind']} · {w['again']} — {cnt(120, 420)} ({cnt(2, 3)})", '« resumed » after a restart or a gesture')
+    st['list']['place'] = job(**{**ch, 'id': 'c2', 'tries': 1, 'done': 121})
+    says(f"{w['kind']} · {cnt(121, 420)} ({cnt(2, 3)})", '« resumed » goes as soon as the count moves by one chart')
+    # ---- 7. the pill opens the State card, which draws the jobs; « Back » returns to the screen it came from, at the same place
+    c.js("() => window.scrollTo(0, 400)")
+    c.wait(300)
+    y0 = c.js("() => Math.round(window.scrollY)")
+    c.js("() => { const b = document.getElementById('fSync'); (b.getClientRects().length ? b : document.getElementById('fLimit')).click() }")
+    c.until("!!document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"] .f-job')", timeout=15000, what='the State card draws the job')
+    blk = c.js("""() => { const li = document.querySelector('[data-card="status"] li[data-k="jobs"]'), j = li.querySelector('.f-job');
+      return { title: li.querySelector('h3').textContent, name: j.querySelector('.f-job-txt > span').textContent, prog: j.querySelector('.f-job-prog')?.textContent || '', bar: !!j.querySelector('.f-pbar'), stop: j.querySelector('[data-jobs-act="one"]')?.textContent || '',
+               back: li.querySelector('[data-jobs-back]')?.textContent || '' } }""")
+    c.ok(norm(w['title']) in norm(blk['title']) and blk['bar'] and norm(blk['stop']) == norm(w['stop']), blk, 'the block: the title, the job, its thread, « Stop »')
+    c.ok(norm(w['line']) in norm(blk['prog']), blk['prog'], 'the line of the charts says the kind, the count and the step (no element)')
+    c.eq(norm(blk['back']), norm(w['back']), 'a way back is offered', what='back')
+    c.js("() => document.querySelector('[data-card=\"status\"]').scrollIntoView()")
+    c.wait(300)
+    c.shot(f'K1753_{c.width}_{lang}_bloc_etat.png')
+    c.js("() => document.querySelector('[data-jobs-back]').click()")
+    c.until("location.hash === '#help' || location.hash === ''", timeout=10000, what='the screen it came from')
+    c.until(f"Math.abs(window.scrollY - {y0}) < 3", timeout=10000, what='at the same place on the page')
+    # ---- 8. « Stop »: the question says the consequence, the request carries the author
+    c.js("() => { location.hash = '#settings' }")
+    c.until("!!document.querySelector('[data-card=\"status\"] [data-jobs-act=\"one\"]')", timeout=15000, what='« Stop » in the State card')
+    c.tap('[data-card="status"] [data-jobs-act="one"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question before a clean stop')
+    c.js("() => document.querySelector('.f-modal [data-ok]').click()")
+    c.until("true", what='the answer')
+    c.wait(600)
+    c.eq(st['posts'][-1] if st['posts'] else None, {'id': 'c2', 'via': 'list', 'author': 'ABC'}, 'the stop is sent with the author, through the list', what='stop')
+    # ---- 9. a phone: a warning already in the band (the launcher is putting data/ in order) wins; never two bands; the job stays readable in the State card
+    if c.phone:
+        st['list']['place'] = job()
+        st['building'] = True
+        c.page.reload(wait_until='load')
+        c.until("(() => { const b = document.getElementById('fLimit'); return !!b && !b.hidden && /2000/.test(b.textContent) })()", timeout=25000, what='the warning of the launcher in the band')
+        c.wait(2500)
+        sb = c.js("() => { const l = document.getElementById('fLimit'); return [l.hasAttribute('data-work'), l.textContent, document.querySelectorAll('#fLimit').length, !!l.querySelector('.f-fil')] }")
+        c.eq([sb[0], '2000' in sb[1], sb[2], sb[3]], [False, True, 1, False], 'the warning wins: the band says it alone, one band, no thread', what='the warning wins')
+        c.shot(f'K1753_{c.width}_{lang}_avertissement_gagne.png')
+        st['building'] = False
+        c.page.reload(wait_until='load')
+        says(f"{w['name']} — {cnt(117, 141)}", 'the warning gone, the job takes the band')
+    # ---- 10. the end: the job leaves the list; ONE read of its view; one notification with the count found and what was not read
+    st['list']['place'] = job(**ch, tries=0)
+    c.js("() => { location.hash = '#help' }")
+    says(f"{w['kind']} · {cnt(120, 420)} ({cnt(2, 3)})", 'the job is back')
+    v0 = st['views']
+    st['view'] = {'ok': True, 'id': 'c1', 'state': 'done', 'step': '', 'done': 2062, 'total': 2074, 'unit': 'charts', 'result': {'ok': True}}
+    st['list']['place'] = None
+    c.until("[...document.querySelectorAll('.f-note')].some(n => n.textContent.trim())", timeout=15000, what='the end notification')
+    note = norm(c.js("[...document.querySelectorAll('.f-note')].map(n => n.textContent).join(' ')"))
+    c.ok(norm(w['end']) in note, note, 'the end says the count found, all steps together, and what was not read')
+    c.eq(st['views'] - v0, 1, 'ONE read of the view of the job (no follow)', what='one view')
+    c.until("(() => { const s = (" + SEE + ")(); return s.state !== 'work' })()", timeout=15000, what='the pill goes back to the sync state')
+    # ---- 11. a failure: the pill stays orange until the detail is opened, the line of the failure stays in the block
+    st['list']['place'] = job()
+    says(f"{w['name']} — {cnt(117, 141)}", 'a job runs again')
+    st['view'] = {'ok': True, 'id': 'j1', 'state': 'error', 'step': '', 'done': 117, 'total': 141, 'unit': 'aerodromes', 'result': {'ok': False}}
+    st['list']['place'] = None
+    says(w['fail'], 'the pill says the job failed and offers the detail')
+    c.eq(see()['state'], 'workfail', 'the pill is orange', what='orange')
+    c.shot(f'K1753_{c.width}_{lang}_echec.png')
+    c.js("() => { const b = document.getElementById('fSync'); (b.getClientRects().length ? b : document.getElementById('fLimit')).click() }")
+    c.until("!!document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"] .f-job-warn')", timeout=15000, what='the failure line in the State card')
+    c.js("() => { location.hash = '#help' }")
+    c.until("(() => { const s = (" + SEE + ")(); return s.state !== 'workfail' })()", timeout=15000, what='the pill goes back once the detail was opened')
     c.check_errors()

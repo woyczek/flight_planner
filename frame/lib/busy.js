@@ -35,6 +35,7 @@ export const SETS = {
 };
 export const VERBS = {
   build: 'Construire',
+  'charts-build': 'Lire',
   compute: 'Calculer la route',
   coverage: 'Relever la couverture',
   cycle: 'Relever le cycle',

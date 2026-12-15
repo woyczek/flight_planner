@@ -191,6 +191,9 @@ export function launcherClient({
     }
     let unreadable = false;
     const body = await res.json().catch(() => (unreadable = true, {}));
+    // un travail lancé par un geste de la page : la pastille de l'en-tête le lit tout de suite (frame/lib/jobs_pill.js)
+    if ((method === 'POST' || json !== undefined) && r === 'regen/job' && res.status < 400) globalThis.dispatchEvent?.(new Event(
+      'sog-job-start'));
     return {
       status: res.status,
       body,
@@ -701,10 +704,14 @@ export function launcherClient({
     const JOBS_WAIT_MS = 1500;
     let jobsN = null,
       jobsAt = 0,
-      jobsP = null;
-    async function readJobs() {
+      jobsP = null,
+      jobsBody =
+      null, // le corps de la dernière lecture (la pastille et le bloc d'état de l'en-tête le lisent : UNE lecture pour tous), null : pas de liste
+      jobsAns =
+      false; // la dernière lecture a eu une réponse (sinon le dernier état reste : un lanceur lent ne fait pas disparaître la pastille)
+    async function readJobs(min = 3000) {
       if (info?.lan) return;
-      if (Date.now() - jobsAt < 3000) return jobsP; // la lecture récente (ou en cours) est rendue à qui l'attend : `busy.ready()`
+      if (Date.now() - jobsAt < min) return jobsP; // la lecture récente (ou en cours) est rendue à qui l'attend : `busy.ready()`
       jobsAt = Date.now();
       return jobsP = (async () => {
         // la lecture est BORNÉE (le lanceur pris est celui qui répond le plus mal) : au-delà, le lien reste sans nombre et le prend au dessin suivant
@@ -714,7 +721,9 @@ export function launcherClient({
             signal: ctl.signal
           }).catch(() => null).finally(() => clearTimeout(timer)),
           b = res?.body;
+        jobsAns = !!res;
         if (!res) return;
+        jobsBody = res.status < 400 && b?.ok === true ? b : null;
         if (res.status >= 400 || b?.ok !== true) return void(jobsN = -1);
         const n = x => Array.isArray(x) ? x.length : 0;
         jobsN = Math.min(9999, [b.place, b.side].filter(Boolean).length + n(b.reads) + n(b.queue) + n(b.locks));
@@ -776,6 +785,14 @@ export function launcherClient({
       ), // « Travaux du lanceur (n) » : { label, href } ; null sans liste (appareil appairé, lanceur plus ancien que la liste)
       ready: () => Promise.race([Promise.resolve(readJobs()).catch(() => {}), new Promise(done => setTimeout(done,
         JOBS_WAIT_MS))]), // le compte lu, au plus JOBS_WAIT_MS : qui dessine la ligne durable l'attend, jamais plus longtemps
+      /** La liste des travaux, lue au plus toutes les `min` ms (la lecture BORNÉE de « Travaux du lanceur (n) » : une seule pour tous) : { ok (le lanceur a répondu), body (la liste de BUGS, null : pas de liste) } ; la pastille de l'en-tête la relit toutes les 5 s (2 s pendant un travail). */
+      list: async (o = {}) => {
+        await readJobs(o.min ?? 1500);
+        return {
+          ok: jobsAns,
+          body: jobsBody
+        };
+      },
       later: wait.later,
       cancel: wait.cancel,
       pending: wait.pending

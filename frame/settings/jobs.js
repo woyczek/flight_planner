@@ -28,14 +28,10 @@
     return `<div class="f-card" data-card="jobs" hidden><h2>${esc(t(window.FrameJobsView.T.title))}</h2><p class="f-muted" data-jobs-sum></p><ul class="f-jobs" data-jobs-list></ul><div class="f-row" data-jobs-all hidden><button type="button" data-jobs-act="all"></button></div></div>`;
   }
 
-  /** Une ligne : deux lignes de texte (quoi et durée ; qui · pourquoi), une troisième pour une anomalie (orange) ou une explication (grise), le « × » seulement si le travail se coupe. */
-  function lineHtml(l, t, V) {
-    const cancel = l.cancel !== 'none',
-      label = t(l.asked ? V.T.cancelAsked : V.T.cancelOne, {
-        name: l.name
-      });
-    return `<li class="f-job" data-id="${esc(l.id)}" data-cancel="${l.cancel}"><div class="f-job-txt"><span>${esc(l.name)}<span class="f-job-dur"> — ${esc(l.dur)}</span></span>${l.by ? `<small>${esc(l.by)}</small>` : ''}${l.warn ? `<small class="f-job-warn">${esc(l.warn)}</small>` : ''}${l.note ? `<small>${esc(l.note)}</small>` : ''}</div>${cancel ? `<button type="button" class="f-job-x" data-jobs-act="one" data-job="${esc(l.id)}" aria-label="${esc(label)}" title="${esc(label)}"${l.asked ? ' disabled' : ''}>${X}</button>` : ''}</li>`;
-  }
+  /** Une ligne de la carte : dessinée par frame/lib/jobs_view.js (le même dessin que le bloc d'état), avec le « × » seulement si le travail se coupe. */
+  const lineHtml = (l, t, V) => V.lineHtml(l, t, esc, {
+    x: X
+  });
 
   /** Rend la carte vivante : lue, dessinée (seulement si elle change), relue toutes les 3 s ; les gestes. Ne lève jamais. */
   function live(env) {

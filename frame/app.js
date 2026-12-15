@@ -169,8 +169,7 @@
   // plancher du niveau d'usage de l'application (Maintenance : Complet, quel que soit le niveau choisi pour Pilote) ;
   // welcome : false, pas de carte d'accueil des tutoriels de Pilote.
   const APPS = {};
-  // identité (frame/SPEC.md § 3.1) : icon (frame/lib/icons.js) et tint (un jeton du design, jamais une couleur écrite ici)
-  // dans l'en-tête ; tintIcon : l'icône de l'onglet du navigateur prend la teinte (sinon celle du fichier)
+  // identité (frame/SPEC.md § 3.1) : icon (frame/lib/icons.js) et tint (un jeton du design, jamais une couleur écrite ici) dans l'en-tête ; tintIcon : l'icône de l'onglet du navigateur prend la teinte (sinon celle du fichier)
   APPS.pilot = {
     id: 'pilot',
     name: ['Pilote', 'Pilot', 'Pilot', 'Piloto'],
@@ -188,8 +187,7 @@
       label: ['Carte', 'Map', 'Karte', 'Mapa'],
       icon: 'map'
     }, {
-      // module dédié (vue fixe, gabarit de la Carte) : son onglet « Météo » de la barre du téléphone (APP.tabs, règle 14), dans
-      // le rail sur écran ; réinclus plus tard dans Préparer et la Carte (modules/atmosphere/DECISIONS.md, 24 oct 2026)
+      // module dédié (vue fixe, gabarit de la Carte) : son onglet « Météo » de la barre du téléphone (APP.tabs, règle 14), dans le rail sur écran ; réinclus plus tard dans Préparer et la Carte (modules/atmosphere/DECISIONS.md, 24 oct 2026)
       id: 'atmosphere',
       label: ['Météo', 'Weather', 'Wetter', 'Meteo'],
       icon: 'layers'
@@ -365,8 +363,7 @@
       icon: 'database',
       modules: ['data']
     }, {
-      // la barre d'une application ne porte que ses modules ; l'aide et les réglages sont le « ? » et le ⚙ de l'en-tête,
-      // comme dans toutes les applications (retour de l'utilisateur, 31 oct. 2026)
+      // la barre d'une application ne porte que ses modules ; l'aide et les réglages sont le « ? » et le ⚙ de l'en-tête, comme dans toutes les applications (retour de l'utilisateur, 31 oct. 2026)
       id: 'aircraft',
       label: ['Fiches', 'Sheets', 'Datenblätter', 'Fichas'],
       icon: 'plane',
@@ -409,8 +406,7 @@
     const id = new URLSearchParams(location.search).get('app') || '';
     return Object.hasOwn(APPS, id) ? APPS[id] : APPS.pilot;
   })();
-  // module d'exemple pour les développeurs (modules/hello/, frame/INTEGRATION.md) : absent de l'appli ; il rejoint le
-  // menu (et la mise en cache) seulement sur un poste de développement, localStorage « sogFrame:dev » = 1
+  // module d'exemple pour les développeurs (modules/hello/, frame/INTEGRATION.md) : absent de l'appli ; il rejoint le menu (et la mise en cache) seulement sur un poste de développement, localStorage « sogFrame:dev » = 1
   try {
     if (localStorage.getItem('sogFrame:dev') === '1') APP.modules.push({
       id: 'hello',
@@ -1040,8 +1036,7 @@
       window.FrameNotesMore?.paint(box, noteQueue.length, t); // SOG-0886 : « +n » au bout d'une pile pleine
       let best = null,
         top = h;
-      // la barre visible la plus haute parmi celles collées dans la moitié basse de la fenêtre (une vue cachée n'a pas de boîte) :
-      // .f-bar, ou le pied qu'un écran déclare lui-même par data-f-foot (le pied de l'atelier des missions : SOG-0517)
+      // la barre visible la plus haute parmi celles collées dans la moitié basse de la fenêtre (une vue cachée n'a pas de boîte) : .f-bar, ou le pied qu'un écran déclare lui-même par data-f-foot (le pied de l'atelier des missions : SOG-0517)
       const all = box.childElementCount ? [...document.querySelectorAll('.f-bar, [data-f-foot]')] : [];
       for (const b of all) {
         const r = b.getClientRects().length ? b.getBoundingClientRect() : null;
@@ -1458,8 +1453,7 @@
       'metar.vatsim.net', 'api.open-meteo.com'
     ],
     DIRECT = ['www.simbrief.com', 'api.ivao.aero', 'metar.vatsim.net', 'avwx.rest', 'api.open-meteo.com', 'data.vatsim.net'],
-    // tuiles d'altitude Terrarium (relief du profil et courbes de niveau de la Carte, modules/maps/SPEC.md § 2.1) : appelées
-    // directement, ce chemin seulement de l'hôte (s3.amazonaws.com en sert bien d'autres), en https et en lecture (GET)
+    // tuiles d'altitude Terrarium (relief du profil et courbes de niveau de la Carte, modules/maps/SPEC.md § 2.1) : appelées directement, ce chemin seulement de l'hôte (s3.amazonaws.com en sert bien d'autres), en https et en lecture (GET)
     DIRECT_PATHS = [
       ['s3.amazonaws.com', '/elevation-tiles-prod/']
     ];
@@ -1503,8 +1497,7 @@
     history.replaceState(null, '', `${location.pathname}${location.search}#settings?card=ivao`);
     const at = q.get('access_token') || '',
       err = (q.get('error') || 'refused').slice(0, 60);
-    // la vraie raison : un retour sans demande en cours (expirée, lanceur redémarré, faite ailleurs), un refus d'IVAO avec son
-    // code, une application absente ; jamais « state » seul
+    // la vraie raison : un retour sans demande en cours (expirée, lanceur redémarré, faite ailleurs), un refus d'IVAO avec son code, une application absente ; jamais « state » seul
     if (!at) return notify(err === 'state' ? t(T.ivaoFailState) : err === 'config' ? t(T.ivaoFailConfig) : err.startsWith('ivao:') ? t(
       T.ivaoFailIvao, {
         e: err.slice(5)
@@ -1571,13 +1564,11 @@
         revoked: r?.body?.revoked === true
       };
     }
-    // token() (le jeton à jour, renouvelé par le relais) : retiré faute de lecteur (R-C3) ; il reviendra avec le lecteur du
-    // tracker d'IVAO, et la route ivao/oauth/refresh du lanceur avec lui
+    // token() (le jeton à jour, renouvelé par le relais) : retiré faute de lecteur (R-C3) ; il reviendra avec le lecteur du tracker d'IVAO, et la route ivao/oauth/refresh du lanceur avec lui
   };
   let launcherHere = null; // { data, dataGit, host, lan, lnm } si la page est servie par un lanceur (relevé au démarrage)
   let suiteVersion = null; // la version de la suite ({ version, date }), lue par readVersion
-  // client du lanceur (frame/lib/launcher.js, INTEGRATION § 15) : chargé au démarrage ; le cadre s'en sert pour lui-même
-  // (Réglages, fiches .lnmperf d'aerodb : toutes ses routes), un module par ctx.launcher (ce que son meta.launcher déclare)
+  // client du lanceur (frame/lib/launcher.js, INTEGRATION § 15) : chargé au démarrage ; le cadre s'en sert pour lui-même (Réglages, fiches .lnmperf d'aerodb : toutes ses routes), un module par ctx.launcher (ce que son meta.launcher déclare)
   let LC = null,
     lcFor = null,
     lcClient = null;
@@ -1720,6 +1711,7 @@
   const launcherRequest = (route, opts) => launcherClient()?.request(route, opts) ?? Promise.resolve(null);
   /** Les travaux du lanceur de ce poste (la route regen/job, sous l'identité du pilote) : null sans lanceur ou depuis un appareil appairé (la feuille de route, la ligne « Sur le poste » des Réglages). */
   const launcherJobs = () => LC?.jobsFor(launcherClient(), launcherHere, identity.trigram) ?? null;
+  const JP = () => window.FrameJobsPill; // la pastille des travaux du lanceur : frame/lib/jobs_pill.js
   let airlineP = Promise.resolve(); // première lecture de la compagnie, en cours au démarrage
   /** ctx.placeholder(el, height) : réserve la place d'un bloc dont le contenu arrive après le premier rendu (V3_SPECIFICATION § 7.1
    *  règle 22, SOG-0132) : el garde au moins height (nombre de pixels, ou « 8rem », « 120px », « 30vh ») dès maintenant et montre un « … »
@@ -1759,8 +1751,7 @@
       'x-sog-unreachable': '1'
     }
   });
-  // attente au plus de la première lecture de la compagnie par un appel vers un hôte non listé (31 oct. 2026 : sans borne, les tuiles de relief pouvaient attendre avec
-  // elle toute la lecture de l'arbre ; aléa de la coupe de la Carte, non reproduit)
+  // attente au plus de la première lecture de la compagnie par un appel vers un hôte non listé (31 oct. 2026 : sans borne, les tuiles de relief pouvaient attendre avec elle toute la lecture de l'arbre ; aléa de la coupe de la Carte, non reproduit)
   const AIRLINE_WAIT = 3000,
     directPath = u => DIRECT_PATHS.some(([h, p]) => u.hostname === h && u.pathname.startsWith(p));
   const net = {
@@ -2357,8 +2348,7 @@
     }
   }
   phoneQ.addEventListener('change', () => paintName());
-  // filet : un navigateur qui n'émettrait pas « change » sur la requête quand la fenêtre change de taille ou tourne ;
-  // paintName n'écrit et n'émet « frame-titled » que si la valeur change
+  // filet : un navigateur qui n'émettrait pas « change » sur la requête quand la fenêtre change de taille ou tourne ; paintName n'écrit et n'émet « frame-titled » que si la valeur change
   addEventListener('resize', () => paintName(), {
     passive: true
   });
@@ -2764,7 +2754,7 @@
       go: 'card:identity',
       attn: trigramServes() // calme tant que le trigramme ne sert pas
     });
-    items.push(...[unsentRow, jobsRow].filter(Boolean));
+    items.push(...[unsentRow, JP()?.row(esc) || jobsRow].filter(Boolean));
     items.push(...cycleItems()); // fin de cycle AIRAC de ce qui est publié (base, proc/)
     // la base aéronautique : « en cours de chargement » et « non publiée » ; « accès non réglé » n'est PAS une ligne de ce bloc (15 déc. 2026, l'ergonome : absent n'est pas échoué) : un appareil jamais réglé ne
     // demande rien, et l'écran qui a besoin de la base (Carburant, Carte, Données) dit lui-même qu'elle manque, une fois
@@ -2832,8 +2822,7 @@
       go: 'live',
       phone: true
     });
-    // une page plus ancienne que le lanceur qui la sert (copie hors ligne gardée, onglet resté ouvert) : dit franchement, avec le moyen d'en
-    // sortir ; seulement quand les deux empreintes sont connues (SOG-0168)
+    // une page plus ancienne que le lanceur qui la sert (copie hors ligne gardée, onglet resté ouvert) : dit franchement, avec le moyen d'en sortir ; seulement quand les deux empreintes sont connues (SOG-0168)
     if (pageOlder()) items.push({
       k: 'stale',
       text: t(T.info.stale),
@@ -2846,8 +2835,7 @@
       text: t(T.info.reset),
       go: 'card:reset'
     });
-    // la version de la suite, en dernier (ni nouvelle ni attention) : sans pied de page qui prend de la hauteur ; elle mène
-    // à la carte « À propos » des Réglages (dépôt, licence, feuille de route)
+    // la version de la suite, en dernier (ni nouvelle ni attention) : sans pied de page qui prend de la hauteur ; elle mène à la carte « À propos » des Réglages (dépôt, licence, feuille de route)
     if (suiteVersion) items.push({
       k: 'version',
       text: t(T.info.version, {
@@ -2945,6 +2933,7 @@
   }
 
   const statusRows = items => items.map(it => {
+    if (it.html) return `<li data-k="${esc(it.k)}" class="f-jobsblock">${it.html}</li>`;
     const inner = `<i class="f-status-dot"${it.news || it.attn ? '' : ' hidden'}${it.attn && !it.news ? ' data-attn' : ''}${it.attn && !it.news && it.level ? ` data-level="${esc(it.level)}"` : ''}></i><span class="f-status-txt"><span>${esc(it.text).replace('', `<span data-limit-n>${it.limitN ?? ''}</span>`)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.go ? icon('chevron-right') : ''}`;
     return `<li data-k="${esc(it.k)}"${it.phone ? ' data-phone' : ''}${it.attn && it.short ? ` data-short="${esc(it.short)}"` : ''}>${it.go ? `<button type="button" class="f-status-row" data-go="${esc(it.go)}">${inner}</button>` : `<div class="f-status-row">${inner}</div>`}</li>`;
   }).join('');
@@ -2973,6 +2962,7 @@
     el.addEventListener('click', e => {
       const row = e.target.closest('[data-go]');
       if (row && el.contains(row)) goStatus(row.dataset.go);
+      else JP()?.click(e);
     });
     paintStatus();
   }
@@ -3412,7 +3402,9 @@
     // le transport du lanceur n'a pas pu l'atteindre : le lanceur est parti (le réseau n'y est pour rien : c'est en local)
     if (s.transport === 'launcher' && s.lastError === 'offline') setLauncherDown(true);
     paintStatus(); // le bloc d'état et la pastille du ⚙ : même état
-    const [state, label] = syncState(s);
+    const [st, lb] = syncState(s),
+      W = st === 'conflicts' || st === 'error' ? null : JP()?.pill(),
+      [state, label] = W ? [W.state, W.label] : [st, lb];
     $('fSync').toggleAttribute('data-more', s.newer > 0);
     // infobulle : l'état, puis les écritures en attente (chemin, module, heure ; cinq au plus) et la dernière erreur
     const queue = (s.queue || []).slice(0, 5).map(q => `\n• ${q.deletion ? '✕ ' : ''}${q.path} — ${q.module || '?'}, ${tz('fmtZ', q.at)}`)
@@ -3424,7 +3416,7 @@
       e: s.lastError ? ` — ${errText(s.lastError)}` : ''
     }) + queue;
     const heldNote = s.held ? `\n${t(T.sync.heldNote)}` : '';
-    const key = JSON.stringify([state, label, title + heldNote]);
+    const key = JSON.stringify([state, label, title + heldNote, W?.fil]);
     // le compte à rebours de l'envoi groupé se redessine chaque quinzaine de secondes tant qu'il est armé
     if (s.nextSendAt && s.pending && !syncCountdown) syncCountdown = setInterval(() => FD.status().then(paintSync).catch(() => {}), 15e3);
     else if ((!s.nextSendAt || !s.pending) && syncCountdown) {
@@ -3446,6 +3438,7 @@
     b.title = title + heldNote;
     b.setAttribute('aria-label', label);
     b.querySelector('.f-lbl').textContent = label;
+    JP()?.mark(b, W);
     fitStale(); // le texte de la synchronisation a changé : le cartouche se remet à sa taille
   }
   /** Le navigateur n'ancre pas le défilement (Safari sur téléphone : la propriété n'existe pas ; ou l'ancrage est coupé sur la page). */
@@ -3517,7 +3510,8 @@
         done: s.building.done,
         todo: s.building.todo
       }) : expired,
-      shown = !!(text || s.rateLimit?.lasting);
+      W = !text && !s.rateLimit?.lasting && !lineShown && JP()?.pill() || null,
+      shown = !!(text || W || s.rateLimit?.lasting);
     sayState(s.rateLimit ? s.rateLimit.lasting ? 'lasting' : 'limit' : s.building && s.treeKnown ? 'building' : expired ? 'expired' : '',
       () => {
         if (!s.rateLimit) return text;
@@ -3534,7 +3528,8 @@
       tx.dataset.limitT = '';
       bar.replaceChildren(tx);
     }
-    if (tx.textContent !== text) tx.textContent = text;
+    if (tx.textContent !== (W ? W.label : text)) tx.textContent = W ? W.label : text;
+    JP()?.band(bar, W);
     let hint = bar.querySelector('[data-limit-hint]');
     if (s.rateLimit?.lasting) {
       if (!hint) {
@@ -6351,6 +6346,7 @@
     window.addEventListener('resize', fitStale);
     $('fSync').onclick = async () => {
       if (over?.id === 'conflicts') return leaveOver();
+      if (/^work/.test($('fSync').dataset.state) && JP()?.go()) return;
       const s = await FD.status();
       if (s.conflicts) location.hash = '#conflicts';
       else syncNow();
@@ -6770,6 +6766,8 @@
     APP,
     t,
     notify,
+    launcherParts: () => [launcherJobs, () => `${launcherHere?.host}|${identity.trigram}`, launcherRequest, () => identity.trigram || ''],
+    repaint: () => FD.status().then(paintSync).catch(() => {}),
     reportProblem: seed => reportProblem(
       seed), // SOG-0878 (essais, diagnostic) : comme ctx.reportProblem, l'écran d'origine étant le module courant
     dismissNote,
@@ -6806,5 +6804,5 @@
       return liveApi();
     }
   };
-  boot();
+  boot().then(() => JP()?.start());
 })();

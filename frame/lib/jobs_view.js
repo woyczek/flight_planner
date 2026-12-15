@@ -31,6 +31,7 @@
     STATE = row('Relever l’état', 'Read the state', 'Zustand lesen', 'Leer el estado');
   const VERBS = {
     build: row('Construire', 'Build', 'Erstellen', 'Construir'),
+    'charts-build': row('Lire', 'Read', 'Lesen', 'Leer'),
     compute: row('Calculer la route', 'Compute the route', 'Route berechnen', 'Calcular la ruta'),
     coverage: row('Relever la couverture', 'Read the coverage', 'Abdeckung lesen', 'Leer la cobertura'),
     cycle: row('Relever le cycle', 'Read the cycle', 'Zyklus lesen', 'Leer el ciclo'),
@@ -104,6 +105,30 @@
       'Zurückgestellt: er startet neu, sobald der Platz frei ist.', 'Aparcado: volverá a arrancar en cuanto el puesto esté libre.'),
     asked: row('Arrêt demandé.', 'Stop requested.', 'Stopp angefordert.', 'Parada solicitada.'),
     silent: row('Sans réponse depuis {d}.', 'No answer for {d}.', 'Keine Antwort seit {d}.', 'Sin respuesta desde hace {d}.'),
+    // 15 déc. 2026 (maquette de la pastille, BON de l'ergonome) : le compte d'un travail, sa sorte et son rang. Les deux formes de la lecture des cartes : la ligne (« Cartes VAC — 120 sur 420 · étape 2 sur 3 ») et la forme courte de la pastille
+    // (« Cartes VAC · 120 sur 420 (2 sur 3) ») ; une clé chacune, trois jetons (la sorte, le compte, le rang), le mot « étape ».
+    cnt: row('{done} sur {total}', '{done} of {total}', '{done} von {total}', '{done} de {total}'),
+    cntUnit: row('{done} {unit} sur {total}', '{done} of {total} {unit}', '{done} von {total} {unit}', '{done} {unit} de {total}'),
+    chartsLine: row('{kind} — {done} sur {total} · étape {r} sur {n}', '{kind} — {done} of {total} · step {r} of {n}',
+      '{kind} — {done} von {total} · Schritt {r} von {n}',
+      '{kind} — {done} de {total} · paso {r} de {n}'),
+    chartsPill: row('{kind} · {done} sur {total} ({r} sur {n})', '{kind} · {done} of {total} ({r} of {n})',
+      '{kind} · {done} von {total} ({r} von {n})', '{kind} · {done} de {total} ({r} de {n})'),
+    chartsPillAgain: row('{kind} · reprise — {done} sur {total} ({r} sur {n})', '{kind} · resumed — {done} of {total} ({r} of {n})',
+      '{kind} · fortgesetzt — {done} von {total} ({r} von {n})',
+      '{kind} · reanudada — {done} de {total} ({r} de {n})'),
+    chartsName: row('Cartes', 'Charts', 'Karten', 'Cartas'),
+    pillCount: row('{name} — {c}', '{name} — {c}', '{name} — {c}', '{name} — {c}'),
+    pillAgain: row('{name} · reprise — {c}', '{name} · resumed — {c}', '{name} · fortgesetzt — {c}', '{name} · reanudado — {c}'),
+    pillMore: row('{p} · + {n}', '{p} · + {n}', '{p} · + {n}', '{p} · + {n}'),
+    pillFail: row('{name} a échoué — Détail', '{name} failed — Details', '{name} fehlgeschlagen — Details',
+      '{name} ha fallado — Detalles'),
+    failLine: row('{name} a échoué{why}', '{name} failed{why}', '{name} ist fehlgeschlagen{why}', '{name} ha fallado{why}'),
+    stop: row('Arrêter', 'Stop', 'Anhalten', 'Detener'),
+    endDone: row('{name} : terminé — {c}.', '{name}: finished — {c}.', '{name}: beendet — {c}.', '{name}: terminado — {c}.'),
+    endRead: row('{n} lues', '{n} read', '{n} gelesen', '{n} leídas'),
+    endUnread: row('{n} non lues', '{n} unread', '{n} nicht gelesen', '{n} sin leer'),
+    endCut: row('{name} : arrêté — {c}.', '{name}: stopped — {c}.', '{name}: angehalten — {c}.', '{name}: detenido — {c}.'),
     // les phrases du refus d'une coupure
     cannot: row('Ne se coupe pas : {why}.', 'Cannot be cut: {why}.', 'Lässt sich nicht abbrechen: {why}.',
       'No se puede cortar: {why}.'),
@@ -124,6 +149,18 @@
       'Stopped by the launcher: the page that asked for it is gone.',
       'Vom Starter angehalten: die anfragende Seite ist nicht mehr da.',
       'Detenido por el lanzador: la página que lo pidió ya no está.')
+  };
+  // le nom de ce que le travail compte (`unit` de la vue du travail : liste fermée) : [un, plusieurs] ; une unité inconnue : le nombre seul
+  const UNIT = {
+    steps: [row('étape', 'step', 'Schritt', 'paso'), row('étapes', 'steps', 'Schritte', 'pasos')],
+    aerodromes: [row('terrain', 'aerodrome', 'Flugplatz', 'aeródromo'), row('terrains', 'aerodromes', 'Flugplätze', 'aeródromos')],
+    files: [row('fichier', 'file', 'Datei', 'archivo'), row('fichiers', 'files', 'Dateien', 'archivos')],
+    types: [row('type', 'type', 'Typ', 'tipo'), row('types', 'types', 'Typen', 'tipos')],
+    states: [row('état', 'state', 'Land', 'estado'), row('états', 'states', 'Länder', 'estados')],
+    zones: [row('zone', 'zone', 'Zone', 'zona'), row('zones', 'zones', 'Zonen', 'zonas')],
+    cycles: [row('cycle', 'cycle', 'Zyklus', 'ciclo'), row('cycles', 'cycles', 'Zyklen', 'ciclos')],
+    sheets: [row('fiche', 'sheet', 'Blatt', 'ficha'), row('fiches', 'sheets', 'Blätter', 'fichas')],
+    charts: [row('carte', 'chart', 'Karte', 'carta'), row('cartes', 'charts', 'Karten', 'cartas')]
   };
   // pourquoi (`why`, liste fermée de BUGS) : [pour vous, pour un autre trigramme] ; '' et 'other' : rien n'est écrit
   const WHY = {
@@ -226,6 +263,15 @@
       },
       age: num(r.age, 4e9),
       tries: num(r.tries, 1e6),
+      // l'avancement (la liste de BUGS le porte sur chaque entrée) : des nombres bornés, une unité d'une liste fermée, l'étape en texte court sans caractère de commande ; le rang et le nombre de sortes (1 ≤ rank ≤ ranks ≤ 20), seulement s'ils sont tous deux posés
+      done: num(r.done, 1e9),
+      total: num(r.total, 1e9),
+      unit: has(UNIT, r.unit) ? r.unit : '',
+      step: typeof r.step === 'string' ? r.step.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) : '',
+      rank: Number.isInteger(r.rank) && Number.isInteger(r.ranks) && r.rank >= 1 && r.rank <= r.ranks && r.ranks <= 20 ? r.rank : 0,
+      ranks: Number.isInteger(r.rank) && Number.isInteger(r.ranks) && r.rank >= 1 && r.rank <= r.ranks && r.ranks <= 20 ? r.ranks : 0,
+      charts: r.phase === 'charts',
+      background: r.background === true,
       alive: code(ALIVE, r.alive),
       silent: num(r.silent, 4e7),
       cancelling: r.cancelling === true,
@@ -284,7 +330,8 @@
       pick = r => r[at < 0 ? 0 : at],
       route = j.set ===
       'route', // l'ensemble « Route (RAD, FRA) » de busy.js ne sort pas avec sa parenthèse dans le titre d'un travail (l'ergonome, 11 déc. 2026)
-      set = has(SETS, j.set) ? route ? pick(SETS[j.set]).replace(/\s*\([^)]*\)\s*$/, '') : pick(SETS[j.set]) : j.set,
+      set = j.charts ? t(T.chartsName) : has(SETS, j.set) ? route ? pick(SETS[j.set]).replace(/\s*\([^)]*\)\s*$/, '') : pick(SETS[j
+        .set]) : j.set,
       verbRow = has(VERBS, j.verb) ? pick(VERBS[j.verb]) : j.verb;
     let verb = verbRow;
     if (j.args.levels.length > 1) verb = t(T.among);
@@ -375,7 +422,37 @@
       cancel: stop === 'forbidden' ? 'none' : stop,
       asked: j.cancelling,
       waiting: queue,
-      effect
+      effect,
+      ...progress(j, o)
+    };
+  }
+  /** L'avancement d'un travail qui court, dit en phrases : { count, el, fil, done, total, again } — `count` : « 117 terrains sur 141 » (la lecture des cartes : « Cartes VAC — 120 sur 420 · étape 2 sur 3 ») ; `el` : l'élément en cours
+   *  (LFXA), SEULEMENT s'il n'y en a qu'un seul (un travail de fond ou à plusieurs sortes n'en dit aucun) ; `fil` : 0 à 100, null sans total (jamais un pourcentage inventé : pas de total, pas de fil mesuré). */
+  function progress(j, o) {
+    const t = o.t,
+      total = j.total,
+      done = total > 0 ? Math.min(j.done, total) : j.done,
+      at = Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang(t, o.lang))),
+      u = has(UNIT, j.unit) ? UNIT[j.unit][done === 1 ? 0 : 1][at] : '',
+      who = j.charts && j.rank && j.step ? 'charts' : '',
+      count = !(total > 0) ? '' : who ? t(T.chartsLine, {
+        kind: j.step,
+        done,
+        total,
+        r: j.rank,
+        n: j.ranks
+      }) : t(u ? T.cntUnit : T.cnt, {
+        done,
+        total,
+        unit: u
+      });
+    return {
+      count,
+      el: j.background || j.rank || !j.step ? '' : j.step,
+      fil: total > 0 ? Math.min(100, Math.round(done / total * 100)) : null,
+      done,
+      total,
+      again: j.tries > 0
     };
   }
   /** Tout ce que l'écran montre : { lines[], running, waiting, sum (« 4 en cours · 2 en attente » ou la phrase du vide), cancellable (nombre de « × » actifs), empty }. */
@@ -406,6 +483,79 @@
       }) : ''].filter(Boolean).join(' · ') : t(T.none),
       cancellable: lines.filter(l => l.cancel !== 'none' && !l.asked).length
     };
+  }
+  /** Une ligne dessinée (HTML, tout texte échappé par `esc`) : la carte « Travaux du lanceur » (« × », `o.x` : le symbole) et le bloc d'état de Réglages (`o.stop` : « Arrêter » et la conséquence déjà écrite) sont DESSINÉS PAR CE CODE : quoi et
+   *  durée, qui · pourquoi, anomalie ou explication, puis, pour un travail qui court, le compte, l'élément en cours (s'il n'y en a qu'un), la barre (sans total : un filet sans mesure) et le geste. */
+  function lineHtml(l, t, esc, o = {}) {
+    const cancel = l.cancel !== 'none',
+      label = t(l.asked ? T.cancelAsked : T.cancelOne, {
+        name: l.name
+      }),
+      run = l.fil !== undefined && !l.waiting,
+      prog = l.fil !== undefined && (l.count || l.el) ? `<div class="f-job-prog">${l.count ? `<b>${esc(l.count)}</b>` : ''}${l.el ? `<span>${esc(l.el)}</span>` : ''}</div>` : '',
+      bar = run ? `<div class="f-pbar" role="progressbar"${l.fil === null ? ' data-none' : ` aria-valuemin="0" aria-valuemax="100" aria-valuenow="${l.fil}"`}><i style="--w:${l.fil || 0}%"></i></div>` : '',
+      btn = !cancel ? '' : o.stop ? `<div class="f-job-stop"><button type="button" data-jobs-act="one" data-job="${esc(l.id)}"${l.asked ? ' disabled' : ''}>${esc(t(T.stop))}</button>${l.effect && !l.asked ? `<small>${esc(l.effect)}</small>` : ''}</div>` : '';
+    return `<li class="f-job" data-id="${esc(l.id)}" data-cancel="${l.cancel}"><div class="f-job-txt"><span>${esc(l.name)}<span class="f-job-dur"> — ${esc(l.dur)}</span></span>${l.by ? `<small>${esc(l.by)}</small>` : ''}${l.warn ? `<small class="f-job-warn">${esc(l.warn)}</small>` : ''}${l.note ? `<small>${esc(l.note)}</small>` : ''}${prog}${bar}${btn}</div>${cancel && !o.stop ? `<button type="button" class="f-job-x" data-jobs-act="one" data-job="${esc(l.id)}" aria-label="${esc(label)}" title="${esc(label)}"${l.asked ? ' disabled' : ''}>${o.x || ''}</button>` : ''}</li>`;
+  }
+  /** La pastille de l'en-tête (maquette BON de l'ergonome, 15 déc. 2026) : { label, fil, more, again, id } pour le premier travail qui court (celui qui tient la place, puis les autres), null sans travail ; `o.again` : l'identifiant d'un travail
+   *  dont le compte n'a pas encore avancé depuis sa reprise (le mot « reprise » s'efface dès que le compte avance). « Procédures · Construire — 117 sur 141 », « … — 4 min » sans total (jamais de « temps restant »), « Cartes VAC · 120 sur 420 (2 sur 3) »,
+   *  « · + 1 » quand il y en a d'autres. */
+  function work(list, o) {
+    const t = o.t,
+      jobs = list ? [list.place, list.side, ...list.reads].filter(Boolean) : [];
+    if (!jobs.length) return null;
+    const j = jobs[0],
+      p = progress(j, o),
+      again = j.tries > 0 && o.again === j.id,
+      name = nameOf(j, o),
+      charts = !!(j.charts && j.rank && j.step && p.total > 0),
+      c = p.total > 0 ? t(T.cnt, {
+        done: p.done,
+        total: p.total
+      }) : dur(j.age, t),
+      head = charts ? t(again ? T.chartsPillAgain : T.chartsPill, {
+        kind: j.step,
+        done: p.done,
+        total: p.total,
+        r: j.rank,
+        n: j.ranks
+      }) : t(again ? T.pillAgain : T.pillCount, {
+        name,
+        c
+      });
+    return {
+      id: j.id,
+      label: jobs.length > 1 ? t(T.pillMore, {
+        p: head,
+        n: jobs.length - 1
+      }) : head,
+      fil: p.fil,
+      more: jobs.length - 1,
+      again,
+      done: p.done,
+      name
+    };
+  }
+  /** La phrase de fin d'un travail (la vue `regen/job?id=` : state, done, total, unit) : « Cartes · Lire : terminé — 1 062 cartes lues, 12 non lues. » (le compte constaté, toutes étapes confondues, et ce qui n'a pas été lu) ; '' sans nom. */
+  function endSay(v, name, o) {
+    if (!v || typeof v !== 'object' || !name) return '';
+    const t = o.t,
+      done = num(v.done),
+      total = num(v.total),
+      at = Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang(t, o.lang))),
+      fmt = n => n.toLocaleString(['fr', 'en', 'de', 'es'][at]),
+      read = v.unit === 'charts' || v.unit === 'sheets',
+      nb = n => has(UNIT, v.unit) ? `${fmt(n)} ${UNIT[v.unit][n === 1 ? 0 : 1][at]}` : fmt(n),
+      miss = total > done ? total - done : 0,
+      c = [read ? t(T.endRead, {
+        n: nb(done)
+      }) : nb(done), miss && read ? t(T.endUnread, {
+        n: fmt(miss)
+      }) : ''].filter(Boolean).join(', ');
+    return t(v.state === 'cancelled' ? T.endCut : T.endDone, {
+      name,
+      c
+    });
   }
   /** Ce que la page dont le travail a été coupé dit (la vue GET regen/job?id= : cut_by, cut_why, cut_silent, cut_author) ; '' si le travail n'a pas été coupé par une autre main. */
   function cutSay(v, o) {
@@ -443,6 +593,9 @@
     view,
     cutSay,
     refusal,
+    work,
+    endSay,
+    lineHtml,
     nameOf,
     dur,
     lower,
