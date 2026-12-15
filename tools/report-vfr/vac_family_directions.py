@@ -28,9 +28,16 @@ def read(pages,*,sha256,kind):
   for r in roles:
    check();out['stats']['roles']+=1
    if out['stats']['roles']>MAX_ROLES:raise ValueError('family direction role bound')
-   if not isinstance(r,dict) or not isinstance(r.get('fragment'),str) or not re.fullmatch('[CL][0-9]{1,6}:[0-9]{1,4}',r['fragment']) or r.get('family') not in FAMILIES or r.get('style') not in ('solid','dashed','dash-dot','unread') or r.get('role') not in ('circuit','alternative-circuit','departure','category-specific','unknown'):raise ValueError('family direction role')
+   if not isinstance(r,dict) or not isinstance(r.get('fragment'),str) or not re.fullmatch('[CL][0-9]{1,6}:[0-9]{1,4}',r['fragment']) or not isinstance(r.get('family'),str) or r.get('family') not in FAMILIES or r.get('style') not in ('solid','dashed','dash-dot','unread') or r.get('role') not in ('circuit','alternative-circuit','departure','category-specific','unknown'):raise ValueError('family direction role')
    if r['fragment'] in byref:raise ValueError('family direction duplicate fragment')
    byref[r['fragment']]=r
+  bindings={};forward=p.get('forwardCategoryEvidence')
+  if forward is not None:
+   if not isinstance(forward,dict) or any(forward.get(k)!=v for k,v in (('sha256',sha256),('page',number),('chartKind',kind))) or not isinstance(forward.get('rows'),list) or len(forward['rows'])>64:raise ValueError('family direction forward source')
+   for bound in forward['rows']:
+    check()
+    if not isinstance(bound,dict) or not isinstance(bound.get('runway'),str) or not re.fullmatch(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?',bound['runway']) or bound.get('hand') not in ('MG','MD') or not isinstance(bound.get('family'),str) or bound.get('family') not in FAMILIES-{'unknown'} or not isinstance(bound.get('fragment'),str) or bound.get('fragment') not in byref or not isinstance(bound.get('source'),dict) or any(bound['source'].get(k)!=v for k,v in (('sha256',sha256),('page',number),('chartKind',kind))):raise ValueError('family direction forward binding')
+    bindings.setdefault((bound['runway'],bound['hand'],bound['fragment']),set()).add(bound['family'])
   for row in p['circuits']:
    check();out['stats']['indications']+=1
    if out['stats']['indications']>MAX_ROWS:raise ValueError('family direction indication bound')
@@ -54,7 +61,8 @@ def read(pages,*,sha256,kind):
     if is_turn or ref in refs:
      matched.append(ref)
      if r['family']!='unknown' and r['role']!='departure':families.add(r['family'])
-     if is_turn:turnstyles.add(r['style'])
+     if is_turn:
+      turnstyles.add(r['style']);families.update(bindings.get((row['runway'],row['hand'],ref),()))
    family=next(iter(families)) if len(families)==1 else 'unknown';style=next(iter(turnstyles)) if len(turnstyles)==1 else 'unread'
    evidence={'sha256':sha256,'page':number,'runway':row['runway'],'observedHand':row['hand'],'family':family,'turnStyle':style,'fragments':sorted(matched),'sourceRowId':row.get('id'),'sourceOnly':True}
    groups.setdefault(row['runway'],[]).append(evidence)

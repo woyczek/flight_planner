@@ -3055,3 +3055,112 @@ preference refusal, actual 512 indications/8192 semantic rows/400 pages and thei
 next-item refusals, exact work/output limits, whole-PDF calls through both source
 APIs, and byte-identical/no-IO/no-prior-product/no-base replay. No AeroDB wiring,
 Map change, declaration/reader registration or active installation is implied.
+
+
+### Forward pictogram attribution of an already-read VAC turn
+
+vac_forward_categories.read(glyphs, roles, circuits) is a pure subordinate of the
+same-original VAC/VACH reader. It reads no product, previous result, base, network,
+clock or airport-specific setting. It attributes an EXISTING named source hand;
+it never selects a runway from proximity or creates a new hand. Its result is
+exactly {schema,sha256,page,chartKind,rows,unresolved,stats,requiresReview,unread},
+schema=1; stats is {symbols,paths,commands,samples,checks,rows}.
+
+One oriented aircraft pictogram may attribute a single open, monotonic native
+55-180-degree bend in front of its nose. The start must lie from -0.2 to 1.25
+symbol lengths along the nose direction, at most 3 PDF points across it, and its
+native endpoint tangent must agree within 25 degrees. Symbol length is 12-40
+points. The two orientations of the native commands are considered without
+changing the commands. A pictogram gap is retained as a gap: no line, curve,
+closing edge or geographic coordinate is added. A right/left result must agree
+with ONE already-read source hand attached to that exact native turn reference;
+multiple runway/suffix targets, disagreement, multiple forward bends or multiple
+symbols claiming a bend remain unresolved. No nearest candidate wins. Existing
+positive observations and their geometry are not replaced.
+
+Fixed-wing/glider pictograms require black source paths; rotorcraft requires
+green. Purple departure paths cannot bind a circuit. Categories are powered-
+aircraft, glider or helicopter, from the explicit glyph only. No glider or
+rotorcraft permission follows from a painted symbol. A row is exactly
+{runway,hand,family,fragment,symbolId,source,requiresReview}. Its source is exactly
+{sha256,page,chartKind,tailPdf,nosePdf,turnStartPdf,reverse,gapPdfPt,geometryAdded};
+geometryAdded is false. Original native geometry remains in the referenced path
+report, and source symbol geometry in the referenced glyph report. Unresolved
+records are {symbolId,reason}, with reason in forward-turn-unread,
+ambiguous-forward-turn, forward-runway-unread, forward-hand-conflict or
+ambiguous-forward-category. No absence or operational verdict is emitted.
+
+At most two same-page glyph reports (32 symbols each, 64 combined), 1536 semantic
+paths and 32 existing hand rows are admitted. Hand references are bounded to 512
+per row; every source hash/page/kind, exact runway suffix, native reference and
+finite position is checked. Native grammar is m/l/c/v/y/h, one move, 2-512 commands
+per fragment, at most 98304 commands and 60000 samples combined. Duplicate native
+references or glyph IDs refuse. Every examined record, command, sample, angle,
+reference and candidate consumes a shared 250000 work budget. At most 64
+attributions/unresolved symbols and 1500000 finite compact JSON characters are
+retained. Count admission never bypasses the work budget. Invalidity/budget
+raises ValueError, never a successful truncated prefix. The owner additionally
+bounds this evidence to 3000000 characters per original and preserves empty
+forward-categories-unread diagnostics on refusal.
+
+Both automatic APIs expose forwardCategoryCandidates keyed by VAC/VACH/page.
+The per-page forwardCategoryEvidence can contribute only to the same runway,
+hand and exact turn fragment inside familyDirectionCandidates. Foreign reports
+or missing fragments refuse; a disagreement with another explicit category
+stays unknown. The family channel's shape, global doubt, source-only raw hand
+markers and conditional preference restrictions are unchanged. No binding is
+borrowed for a sister runway, parallel strip, opposite hand, page or source.
+The owner supplies the one reader version/cycle/source stamp. Neither API adds an
+AeroDB caller, a Map hand, an operational preference or an absence certificate.
+
+Invented pairs cover all three families, both hands and reversed native encoding;
+rotation/translation, exact nose-gap/corridor limits, category/hand/suffix conflict,
+wrong ink, no target runway, ambiguous bends and competing symbols; actual 64
+symbols, 1536 paths, 98304 commands and 60000 samples with next-item refusals;
+exact work/output limits; deterministic/no-IO/no-prior-product/no-base replay.
+
+### Source-text evidence for VAC/VACH circuit and aircraft conditions
+
+vac_circuit_text.read(texts, *, sha256, kind) consumes only explicit original PDF
+page texts, each exactly {page,text}. Page is physical 1-2000. It returns exactly
+{schema,sha256,chartKind,verdict,rows,unreadPages,stats,requiresReview,unread},
+schema=1. The source vocabulary is closed in TERMS: French/English circuit and
+traffic-pattern terms, explicit aircraft families, paved/unpaved runway mentions
+and preferred-QFU labels. Spaces/newlines within a phrase are accepted. A phrase
+is not an instruction parser: no permission, prohibition, preference, category of
+a drawn path, runway ownership or default hand is deduced from it. A preferred
+QFU is never a preferred circuit hand.
+
+Each retained context is exactly {sha256,page,start,end,text,mentions,
+familyMentions,binding,interpretation,requiresReview}. start/end are zero-based
+half-open character offsets in the supplied page TEXT, not PDF byte offsets,
+coordinates or a printed page number. text is that exact original substring.
+Mentions are {class,text,start,end,line}, with the same absolute text offsets and
+one-based logical line. Classes are circuit,glider,helicopter,towing,powered,runway.
+familyMentions lists literal family words only, never families to which all the
+context's rules apply. Context keeps one line before and two after the matched
+phrase, preserving wrapped terms/conditions. Overlapping contexts are not joined
+into a made-up sentence. binding is unbound-source-context, interpretation is
+unresolved, requiresReview is true. Every page is searched, including text-only
+sheets after the chart; a page with empty/whitespace text is retained under
+unreadPages as {page,reason:empty-text}.
+
+The closed successful verdicts source-terms-found/no-source-terms say only whether
+this source vocabulary matched. Neither says absence of a traffic pattern;
+full-text-coverage-unqualified and conditions-not-interpreted remain. The owner
+keeps a doute/circuit-text-unread diagnostic on refusal. Source raster coverage,
+runway/base crosschecks and complete-family absence qualification remain separate.
+No unknown page/cycle is inferred. The owner exposes circuitTextCandidates keyed
+by original kind in both source APIs, stamped by its single reader version.
+
+Input is bounded to 400 unique pages, 200000 characters/page, 2000000 combined,
+12000 logical lines/page, 4096 matches/source, 64 mentions/context and 512 contexts.
+A context is at most 4096 characters; excess refuses the evidence as a whole,
+never a silently shortened successful note. Finite output is at most 1500000
+compact JSON characters. Regex vocabulary is fixed with no nested unbounded
+quantifier. Source scanning charges every character plus examined newline,
+match, page and context against a shared 3000000 work budget. All limits and the
+next item/character are tested on invented sources; repeat/no-IO/no-prior-output/
+no-base tests and a whole invented two-page PDF exercise both automatic APIs.
+The retained quotations are source evidence for review, not volatile side data or
+an independently installed database. No UI, country declaration or caller changes.

@@ -190,3 +190,30 @@ vac.strokeHandCandidates retains both source turn styles, including hands alread
 The source reader separately keeps shortDashTrackCandidates/shortDashTurnCandidates. The new family preserves explicit thicker native short-dash paths, their exact width/array/phase and charged geometry, rather than connecting independently painted dots. A small native inflection is retained without smoothing and only under the cumulative counterturn rule in SPEC. Standard source geometry channels are unchanged. The retained LFMI original now gives both hands for 15 AND 33; LFMD adds 04 MD / 22 MG to its 17 MG / 35 MD source observations. These remain review-required source attributes, with no preferred/sole-hand or complete operational route inferred.
 
 returnLoopCandidates additionally preserves the large OPEN path on the LFMX approach sheet with its two original arrows and opposite published references: 021° MD and 201° MG. Each traversal keeps the exact native commands/points and a reversal flag. It ALWAYS has runway=null: those heading references are not invented runway numbers 02/20 and do not silently select one of the separately named strips on the landing sheet. The original source gap remains open. Geographic placement, individual strip association, source meaning/conditions and preference remain unqualified. The full APIs, provenance, closed reasons and actual bounds are in SPEC under “Explicit thicker short-dash source turns” and “Open return paths with opposed published heading references”.
+
+
+### Aircraft-specific forward-turn evidence and literal conditions
+
+Source epoch 28 additionally retains `forwardCategoryCandidates` and
+`circuitTextCandidates`. The former attributes only an existing exact runway/hand
+observation to one explicit aircraft pictogram aligned with its native forward
+bend. It preserves the symbol gap, retains both command orientations, refuses
+ambiguity and never borrows a category for a sister runway or another hand.
+The per-family summary can therefore distinguish source indications for powered
+aircraft and gliders on one named runway, while the global runway remains doubt.
+This does not certify operational use, complete geometry or a preferred hand.
+
+The latter quotes circuit/aircraft/runway-use terms on every original PDF page,
+including text-only sheets. Quotes retain sha256, physical page and exact supplied
+text offsets, with literal family mentions separately identified. Their binding
+is explicitly `unbound-source-context`, interpretation `unresolved`. A quote
+mentioning helicopters, a glider activity or a preferred QFU must not be used to
+assign a drawn curve, infer permission or replace a missing preferred hand.
+`no-source-terms` is not a pattern-absence certificate. Empty/unread text and
+budget failure stay visible. VAC and VACH remain separate original documents.
+
+The caller owner must review epoch 28 and include both new modules in its source
+fingerprint; this delivery registers or installs nothing. Legacy raw circuit
+indications keep sourceOnly=true/verdict=doute; no consumer may recover a global
+hand by ignoring those markers. Detailed schemas and bounded refusal semantics
+are defined in frame/aerodb/SPEC.md, not by an airport reference expectation.

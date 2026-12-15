@@ -246,3 +246,5 @@ documentation | tools/report-vfr/FORMAT-VAC.md | changed | VAC/VACH semantic sou
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain filled-only rounded glyphs and page-scope category evidence independent of geographic calage (reader epoch 25). | SOG-0855
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain source-only raw hands, category-specific summaries and conditional preferences; never infer a global hand from mixed/unread families (reader epoch 26). | SOG-0855
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain forward-pictogram attribution of an existing source hand, literal all-page conditions, remaining category gaps and required consumer review for epoch 28. | SOG-0855
