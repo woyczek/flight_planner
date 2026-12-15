@@ -262,7 +262,9 @@ def k1051(c):
     c.eq(len(gain), 1, 'the table has the line of version 32', what='line')
     g = gain[0]
     profiles = sources.load()
-    wanted = sorted(i for i, p in profiles.items() if (p.get('layout') or {}).get('directionMode'))      # a profile that declares how the direction of its airways is read: the reader keeps the direction, the series, the floors and the bands
+    declared = sorted(i for i, p in profiles.items() if (p.get('layout') or {}).get('directionMode'))
+    c.eq([i for i in G.BORN_WITH_SERIES if i not in declared], [], 'a source said born with the series (reader written after version 32: no build of version 31 exists for it) declares `directionMode` itself', what='born')
+    wanted = [i for i in declared if i not in G.BORN_WITH_SERIES]      # a profile that declares how the direction of its airways is read: the reader keeps the direction, the series, the floors and the bands
     c.eq((sorted(g['sources']), 'zones' not in g, g['since'], g['kind']), (wanted, True, 32, 'absent'), 'the scope is the list of the sources whose profile declares `directionMode`, DERIVED from the profiles (twelve: a profile added later with its direction joins the scope, a source without one never does) — no « all that was built before 32 »', what='scope')
     zone = {i: p['zone'] for i, p in profiles.items()}
     for source in wanted:

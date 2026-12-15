@@ -10,6 +10,26 @@
    "FRA"
   ],
   "states": {
+   "al": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": false,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
    "am": {
     "cause": "reader-to-write",
     "documents": 0,
@@ -705,6 +725,25 @@
    "A"
   ],
   "states": {
+   "al": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": false,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
    "am": {
     "cause": "reader-to-write",
     "documents": 0,
@@ -1672,6 +1711,24 @@
   "ENR 4.4"
  ],
  "states": {
+  "al": {
+   "cause": "all-read",
+   "documents": 0,
+   "done": 2,
+   "edition": null,
+   "family": "detached_package",
+   "n": 2,
+   "publisher": "ALBCONTROL",
+   "read": [
+    "ENR 3.2",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": false,
+   "source": "albcontrol",
+   "state": "up-to-date",
+   "unread": []
+  },
   "at": {
    "cause": "sections-unread",
    "documents": 3,

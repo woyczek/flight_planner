@@ -28,6 +28,8 @@ import re
 
 _XML_SIA, _AIXM_SIA, _SIA_CONTOURS = r'^XML_SIA_', r'^AIXM4\.5_all_FR_OM_', r'^(?:XML_SIA_|sia-airspaces-)'      # les fichiers du SIA, à la racine de data/sia
 _NAVCAN, _UKMIL = r'^zones/ca/navcan_dah\.geojson\Z', r'^zones/gb/ukmil_enr52\.geojson\Z'      # les fichiers d'espaces de NAV CANADA et de l'UK Military AIP
+# les sources dont le profil dit `directionMode` mais dont le lecteur est né avec la série par sens (profil écrit après la version 32) : aucune construction de la version 31 n'existe pour elles, donc rien à relire (K1051)
+BORN_WITH_SERIES = ('albcontrol',)
 _ENR3 = ('anscr', 'austrocontrol', 'avinor', 'eans', 'enav', 'fintraffic', 'lgs', 'lps', 'lvnl', 'naviair', 'skyguide', 'sloveniacontrol')
 
 GAINS = (
