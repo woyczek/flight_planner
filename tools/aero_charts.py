@@ -979,7 +979,7 @@ def iac_todo(data, rows, read):
     return todo
 
 
-def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=None, auto=None, already=None, iac=None):
+def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=None, auto=None, already=None, iac=None, shield=None, checkpoint=False):
     """Derive, retain, validate the bytes, replace. Returns { ok, built, entries, stale, genres, georef, refused, failed, previous } or { ok: False, reason, ... }; { ok: False, cancelled: True } when the
     page stops it. Writes nothing but `data/local/charts/` (the file, its temp, `.refused`).
     `native` and `pages_of` come in through arguments (tests, or a caller that read the PDFs); `reader(originals, cancelled)` is the launcher's way to get both: it receives { sha256: path } of the originals of
@@ -988,8 +988,14 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     `auto(originals, cancelled)` gives the author's automatic calage of the VACs not yet calibrated ({ sha256: [page] }, counts).
     `iac(todo, cancelled)` gives the calage of the approach charts by their graticule ({ sha256: { sig, pages } }, counts; `iac_todo`).
     `already(phase, n)` is told, before `reader` ('charts'), before `auto` ('vacs') and before `iac` ('iacs'), how many local charts are already read by an earlier pass (a resume after a stop), so that the
-    page counts the whole (« 6 cartes sur 10 », never « 3 sur 7 »)."""
+    page counts the whole (« 6 cartes sur 10 », never « 3 sur 7 »).
+    `shield()` (optional, SOG-0929 lot 4) is a context manager around the WRITES of the end of the pass (the chart file, the file of local sources): a gesture of the pilot does not cut them. It may raise
+    `Cancelled` on entry (the place was asked for already): nothing is written then but the file of local sources, as at a stop. With `checkpoint` true, `reader`, `auto` and `iac` get a third argument, a
+    function that is told what was read so far every few PDFs (tools/pdf_pool.py): the file of local sources is then written (under the shield, `stopped`), so that a launcher closed in the middle of
+    a long reading loses a minute of it, not the whole; a point refused by the shield (a cession under way) is not written, the stop writes it."""
+    import contextlib
     import aero_chart_local as L
+    shield = shield or contextlib.nullcontext
     data = os.path.realpath(data)
     counts = Counts()
     manifest = read_manifest(data)
@@ -1000,6 +1006,29 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     lpaths = {r[0]: r[4] for r in lrows}
     lread = {s: known[s] for s in lpaths if s in known}
     stopped = False
+    vacs = todo = {}
+
+    def save(kind, part):
+        """A point of resume: what was read so far (the partial of a stop) joined to the reads kept, written to the file of local sources with `stopped`. Best effort, never an exception."""
+        cur = dict(lread)
+        try:
+            if kind == 'charts':
+                for s in lpaths:
+                    r = cur.get(s) or L.stored(s, part)
+                    if r is not None:
+                        cur[s] = r
+            else:
+                for s, v in ((part[0] if isinstance(part, tuple) and len(part) == 2 else None) or {}).items():
+                    if kind == 'vacs' and s in vacs and s in cur:
+                        cur[s] = {**cur[s], 'auto': v, 'circuitReading': L.epoch_of(v) or 0}
+                    elif kind == 'iacs' and s in todo and s in cur:
+                        cur[s] = {**cur[s], 'iac': v}
+            if cancelled is not None and cancelled():
+                return
+            with shield():
+                L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': lfiles, 'read': {s: cur[s] for s in sorted(cur)}, 'stopped': True})
+        except (Cancelled, OSError, ValueError, KeyError, TypeError):
+            return
     try:
         review, rinfo = read_review(data, counts, cancelled, frames)
         if reader is not None and native is None and pages_of is None:
@@ -1009,7 +1038,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
             if already is not None:
                 already('charts', sum(1 for s in lpaths if s in lread))
             try:
-                got = reader(want, cancelled) or {}
+                got = (reader(want, cancelled, lambda part: save('charts', part)) if checkpoint else reader(want, cancelled)) or {}
             except Cancelled as e:          # a stop between two PDFs: what was read is kept (below), the build stops after
                 got, stopped = (e.partial if isinstance(e.partial, dict) else {}), True
             native, pages, geometry = dict(got.get('native') or {}), dict(got.get('pages') or {}), dict(got.get('geometry') or {})
@@ -1037,7 +1066,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
             if already is not None:
                 already('vacs', sum(1 for r in lrows if r[2] in L.GRATICULE_KINDS and r[0] in lread and 'auto' in lread[r[0]] and 'circuitReading' in lread[r[0]]))
             try:
-                got, acounts = auto(vacs, cancelled)
+                got, acounts = auto(vacs, cancelled, lambda part: save('vacs', part)) if checkpoint else auto(vacs, cancelled)
             except Cancelled as e:
                 (got, acounts), stopped = (e.partial if isinstance(e.partial, tuple) and len(e.partial) == 2 else ({}, [])), True
             for s, pg in (got or {}).items():
@@ -1052,7 +1081,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
                 if already is not None:
                     already('iacs', sum(1 for r in lrows if r[2] == 'IAC' and r[0] in lread and 'iac' in lread[r[0]]))
                 try:
-                    got, icounts = iac(todo, cancelled)
+                    got, icounts = iac(todo, cancelled, lambda part: save('iacs', part)) if checkpoint else iac(todo, cancelled)
                 except Cancelled as e:
                     (got, icounts), stopped = (e.partial if isinstance(e.partial, tuple) and len(e.partial) == 2 else ({}, [])), True
                 for s, v in (got or {}).items():
@@ -1095,12 +1124,17 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
     sized(data, pages, manifest, lpaths)
     if not pages:
-        L.write_manifest(data, lman_out)
         try:
-            if os.path.isfile(os.path.join(folder, NAME)):
-                os.remove(os.path.join(folder, NAME))      # nothing to list: no file (the derived file only)
-        except OSError:
-            pass
+            with shield():
+                L.write_manifest(data, lman_out)
+                try:
+                    if os.path.isfile(os.path.join(folder, NAME)):
+                        os.remove(os.path.join(folder, NAME))      # nothing to list: no file (the derived file only)
+                except OSError:
+                    pass
+        except Cancelled:
+            L.write_manifest(data, {**lman_out, 'stopped': True})
+            return {'ok': False, 'cancelled': True, 'kept': len(lread)}
         return {'ok': True, 'present': False, 'entries': 0, 'previous': 'refused' if pinfo['refused'] else ('read' if previous else 'none'), 'refused': counts.listing()}
     doc = {'schema': SCHEMA, 'built': _stamp(now), 'builder': BUILDER, 'nativeReadPages': NATIVE_READ_PAGES,
            'inputs': {'catalogue': {k: cinfo.get(k, 0) if k != 'present' else bool(cinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')},
@@ -1125,20 +1159,24 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     except Refused as r:
         return {'ok': False, 'reason': 'invalid-output', 'code': r.code}
     os.makedirs(folder, exist_ok=True)
-    fd, temp = tempfile.mkstemp(prefix='.pages-', suffix='.tmp', dir=folder)
+    temp = None
     try:
-        with os.fdopen(fd, 'wb') as f:
-            f.write(raw)
-            f.flush()
-            os.fsync(f.fileno())
-        if not _replace(temp, os.path.join(folder, NAME), cancelled):
-            return {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
-        L.write_manifest(data, lman_out)
+        with shield():      # the writes of the end of the pass are not cut by a gesture; refused on entry when the place was asked for already (Cancelled)
+            fd, temp = tempfile.mkstemp(prefix='.pages-', suffix='.tmp', dir=folder)
+            with os.fdopen(fd, 'wb') as f:
+                f.write(raw)
+                f.flush()
+                os.fsync(f.fileno())
+            if not _replace(temp, os.path.join(folder, NAME), cancelled):
+                return {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
+            L.write_manifest(data, lman_out)
     except Cancelled:
-        return {'ok': False, 'cancelled': True}
+        L.write_manifest(data, {**lman_out, 'stopped': True})      # the reads are kept as at a stop (not under the shield: it would refuse), the chart file is left as it was
+        return {'ok': False, 'cancelled': True, 'kept': len(lread)}
     finally:
         try:
-            os.remove(temp)
+            if temp is not None:
+                os.remove(temp)
         except OSError:
             pass
     genres = {g: sum(1 for e in pages if g in e['genres']) for g in GENRES}

@@ -5190,3 +5190,140 @@ def k1804(c):
     c.eq([a['args'] for a in r['asked'] if a['args'].get('action') == 'deliver'], [{'action': 'deliver'}] * 6, 'the export is asked with its action only, once per gesture (not when there is no launcher)', what='asked deliver')
     c.eq([a['args'] for a in r['asked'] if a['args'].get('action', '').startswith('withdraw')], [{'action': 'withdraw', **{k: v for k, v in {'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA'}.items()}}] * 1 + [{'action': 'withdraw-undo', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA'}] + [{'action': 'withdraw', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA'}] * 2 + [{'action': 'withdraw-undo', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA'}],
          'each withdrawal is asked ONCE, only with the page (key and aerodrome)', what='asked withdraw')
+
+@case('K1807', "charts-build in the background (SOG-0929 lot 4): the WRITES of the end of the pass (the chart file, the file of local sources) are inside the shield of the job, so that a gesture does not cut them; a place "
+      "already asked for refuses the shield on entry and writes nothing but the resume point; a long reading writes a point of resume every few PDFs (every 25 answers or 60 seconds, under the shield, never when a stop is "
+      "asked) so that a closed launcher loses a minute and not the whole", 'K', tags=('chart-pages',), static=True,
+      rule="BUGS SOG (15 Dec 2026, lot 4: the reading runs in the background and cedes): (a) the replacement of pages.json under shielded, (b) a periodic point of resume under shielded, (c) the write at the stop NOT under shielded")
+def k1807(c):
+    import contextlib
+    A, L = _mod(), _local()
+    RJ = _verbs()
+    import pdf_pool
+    import regen_jobs
+    # 1. the pool: the point of resume after every N answers, or after the interval, never once the pool is stopped
+    keys = list(range(7))
+    calls = []
+    real = pdf_pool.CHECKPOINT_EVERY
+    pdf_pool.CHECKPOINT_EVERY = 3
+    try:
+        pdf_pool.collect(keys, lambda k, cancel: k, lambda k, a: True, workers=1, checkpoint=lambda: calls.append(1))
+        n_every = len(calls)
+        calls.clear()
+        pdf_pool.CHECKPOINT_EVERY = 1000
+        ticks = iter(range(0, 1000, 70))
+        pdf_pool.collect(keys, lambda k, cancel: k, lambda k, a: True, workers=1, checkpoint=lambda: calls.append(1), clock=lambda: next(ticks))
+        n_time = len(calls)
+        calls.clear()
+        pdf_pool.CHECKPOINT_EVERY = 1
+        pdf_pool.collect(keys, lambda k, cancel: k, lambda k, a: False, workers=1, checkpoint=lambda: calls.append(1))
+    finally:
+        pdf_pool.CHECKPOINT_EVERY = real
+    c.eq((n_every, n_time, len(calls)), (2, 7, 0), 'a point of resume every N answers (7 answers, N = 3: two), after the interval when it is shorter (a clock of 70 s a tick: each answer), and none once the pool is stopped', what='pool')
+    # 2. the builder: a point of resume while the reading goes on, the shield around the end, the refusal of the shield
+    d = Data()
+    try:
+        bodies = _local_tree(d)
+        h = sorted(hashlib.sha256(b).hexdigest() for b in bodies.values())
+        entered = []
+        mid = []
+
+        @contextlib.contextmanager
+        def shield():
+            entered.append(os.path.exists(os.path.join(d.root, *A.FOLDER, A.NAME)))
+            yield
+
+        def reader(originals, cancelled, save):
+            save({'native': {}, 'pages': {h[0]: 1}, 'geometry': {}, 'counts': []})
+            man = L.read_manifest(d.root)
+            mid.append((sorted(man['read']), man.get('stopped')))
+            return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {}, 'counts': []}
+        r = A.build(d.root, reader=reader, shield=shield, checkpoint=True)
+        man = L.read_manifest(d.root)
+        c.eq((r.get('ok'), mid, entered, len(man['read']), man.get('stopped'), A.status(d.root).get('present')), (True, [([h[0]], True)], [False, False], 3, None, True),
+             'a point of resume while the reading goes on: the one read is in the file of local sources, marked stopped, written under the shield; the end of the pass is written under the shield (the chart file is not there yet when it is entered), and the manifest of a finished pass is not marked stopped', what='point')
+        # a reader without a third argument (the cases, the page of a kept chart) is called as before
+        got = []
+        A.build(d.root, reader=lambda originals, cancelled: got.append(1) or {'native': {}, 'pages': {}, 'geometry': {}, 'counts': []})
+        c.eq(got, [1], 'without `checkpoint` the reader gets two arguments', what='two args')
+    finally:
+        d.close()
+    d = Data()
+    try:
+        bodies = _local_tree(d)
+        h = sorted(hashlib.sha256(b).hexdigest() for b in bodies.values())
+
+        @contextlib.contextmanager
+        def refusing():
+            raise A.Cancelled()
+            yield
+
+        def full(originals, cancelled):
+            return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {}, 'counts': []}
+        r = A.build(d.root, reader=full, shield=refusing)
+        man = L.read_manifest(d.root)
+        c.eq((r.get('cancelled'), r.get('kept'), A.status(d.root).get('present'), len(man['read']), man.get('stopped')), (True, 3, False, 3, True),
+             'a place already asked for refuses the shield: no chart file written, the three reads kept in the file of local sources (marked stopped, written without the shield), the next pass reads nothing again', what='refused')
+        asked = []
+        r = A.build(d.root, reader=lambda originals, cancelled: asked.append(sorted(originals)) or full(originals, cancelled))
+        c.eq((asked, r.get('ok')), ([[]], True), 'the next pass asks for no PDF and builds', what='resume')
+        # a stop asked for: the point is not written
+        stopping = []
+
+        def reader2(originals, cancelled, save):
+            save({'native': {}, 'pages': {h[0]: 1}, 'geometry': {}, 'counts': []})
+            stopping.append(len(took))
+            return full(originals, cancelled)
+        took = []
+
+        @contextlib.contextmanager
+        def counting():
+            took.append(1)
+            yield
+        A.build(d.root, reader=reader2, checkpoint=True, cancelled=lambda: True, shield=counting)
+        c.eq(stopping, [0], 'a stop asked for: the point of resume is not written (the shield is not even entered), the stop writes the file of local sources itself', what='stop')
+    finally:
+        d.close()
+    # 3. the verb: the shield of the job (a place asked for already is `Cancelled` of the builder), the point of resume asked for
+    import aero_charts
+    seen = {}
+
+    def build(data, cancelled=None, reader=None, auto=None, **k):
+        seen.update(k)
+        try:
+            with k['shield']():
+                seen['entered'] = True
+        except aero_charts.Cancelled:
+            seen['refused'] = True
+        return {'ok': True}
+    saved = [(aero_charts, 'build'), (RJ, 'merge_pending')]
+    old = [getattr(m, n) for m, n in saved]
+
+    class Shielded(_Job):
+        def __init__(self, refuse):
+            super().__init__()
+            self.refuse = refuse
+            self.entered = 0
+
+        @contextlib.contextmanager
+        def shield(self):
+            if self.refuse:
+                raise regen_jobs.Cancelled('yielded before the writes')
+            self.entered += 1
+            yield
+
+        def cancelled(self):
+            return False
+    try:
+        aero_charts.build, RJ.merge_pending = build, lambda ctx: False
+        ok, no = Shielded(False), Shielded(True)
+        RJ.REGISTRY[('base', 'charts-build')][0](ok, {}, {'data': '.'})
+        flags = (seen.get('checkpoint'), seen.get('entered'), ok.entered, seen.get('refused'))
+        seen.clear()
+        RJ.REGISTRY[('base', 'charts-build')][0](no, {}, {'data': '.'})
+        c.eq((flags, seen.get('refused'), seen.get('entered'), no.entered), ((True, True, 1, None), True, None, 0),
+             'the verb asks for the points of resume and gives the builder the shield of its job: entered once; refused by the job (the place asked for already), it is the builder\'s own `Cancelled`, nothing entered', what='verb')
+    finally:
+        for (m, n), v in zip(saved, old):
+            setattr(m, n, v)
+

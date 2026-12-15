@@ -13,10 +13,13 @@ import concurrent.futures
 import os
 import sys
 import threading
+import time
 
 MAX_WORKERS = 4                      # never more children at once, whatever the machine: the children are at low priority, this bounds the memory and the disk
 CHILD_MEMORY = 2 * 1024 ** 3         # tools/pdf_guard.py MEMORY_LIMIT: what ONE child may use at most
 POLL_S = 0.2                         # the caller looks at the stop this often while it waits for an answer
+CHECKPOINT_EVERY = 25                # a point of resume is asked for after this many answers, or CHECKPOINT_S seconds after the last one, whichever comes first (SOG-0929 lot 4)
+CHECKPOINT_S = 60.0
 
 
 def total_memory():
@@ -46,10 +49,12 @@ def size(cores=None, memory=-1):
     return n
 
 
-def collect(keys, one, merge, cancelled=None, progress=None, workers=None, allow=None):
+def collect(keys, one, merge, cancelled=None, progress=None, workers=None, allow=None, checkpoint=None, clock=None):
     """Read `keys` with up to `workers` (default `size()`) at once. `one(key, cancel)` runs in a thread of the pool and returns its answer, or None when it was stopped (such an answer is dropped, its key is
     left for the next time); `cancel()` is true once the pool is stopped (hand it to pdf_guard). `merge(key, answer)` runs in the CALLING thread, in the order the answers come; False stops the pool.
     `allow()` (optional) is asked before each start: false stops the pool (a limit of time that a caller asks for; none is imposed by default).
+    `checkpoint()` (optional) is called in the calling thread, after an answer, every CHECKPOINT_EVERY answers or CHECKPOINT_S seconds (`clock`, monotonic by default): the caller keeps what was read, so that a closed launcher
+    loses a minute of reading, not the whole; a failure of it is never the pool's (it is the caller's best effort).
     `progress(done, total)` is told, in the calling thread, before the first start and after each answer: `done` only goes up. Returns True when every key was handled, False when the pool stopped first
     (a stop of `cancelled`, or `merge` said False). An exception of `one` is raised here after the running children are stopped."""
     keys = list(keys)
@@ -58,6 +63,8 @@ def collect(keys, one, merge, cancelled=None, progress=None, workers=None, allow
     n = max(1, min(int(workers) if workers else size(), total or 1))
     done = 0
     failure = None
+    clock = clock or time.monotonic
+    since, last = 0, clock()
     if progress is not None:
         progress(0, total)
     if not total:
@@ -90,8 +97,12 @@ def collect(keys, one, merge, cancelled=None, progress=None, workers=None, allow
                 if merge(key, answer) is False:
                     stop.set()
                 done += 1
+                since += 1
                 if progress is not None:
                     progress(done, total)
+                if checkpoint is not None and not stop.is_set() and (since >= CHECKPOINT_EVERY or clock() - last >= CHECKPOINT_S):
+                    since, last = 0, clock()
+                    checkpoint()
             if stop.is_set() and not pending:
                 break
     finally:

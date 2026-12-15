@@ -55,6 +55,24 @@ def _reading(job, kind, k):
     return progress
 
 
+def _shield(job):
+    """The shield of the job (tools/regen_jobs.py `shielded`) as the builder asks for it: a place already asked for by a gesture is `Cancelled` of the builder (SOG-0929 lot 4: the writes of the end of the pass are not cut,
+    and nothing is written when the place is already taken back)."""
+    import contextlib
+    import aero_charts
+    import regen_jobs
+
+    @contextlib.contextmanager
+    def shield():
+        with contextlib.ExitStack() as stack:
+            try:
+                stack.enter_context(regen_jobs.shielded(job))
+            except regen_jobs.Cancelled:
+                raise aero_charts.Cancelled() from None
+            yield
+    return shield
+
+
 def build(job, args, ctx):
     """`base/charts-build`: derive, retain, validate, replace. Never an exception towards the launcher."""
     import aero_charts
@@ -69,16 +87,17 @@ def build(job, args, ctx):
     def already(phase, n):
         done_before[phase] = n
 
-    def reader(originals, cancelled):
+    def reader(originals, cancelled, save=None):
         k = done_before['charts']
-        return aero_chart_native.read(ctx['data'], originals, cancelled, progress=_reading(job, 'eaip', k))
+        return aero_chart_native.read(ctx['data'], originals, cancelled, progress=_reading(job, 'eaip', k), checkpoint=save)
 
-    def auto(originals, cancelled):
+    def auto(originals, cancelled, save=None):
         k = done_before['vacs']
-        return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=_reading(job, 'vac', k))
-    def iac(todo, cancelled):
+        return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=_reading(job, 'vac', k), checkpoint=save)
+
+    def iac(todo, cancelled, save=None):
         k = done_before['iacs']
-        return aero_chart_local.iac_read(ctx['data'], todo, cancelled, progress=_reading(job, 'approach', k))
+        return aero_chart_local.iac_read(ctx['data'], todo, cancelled, progress=_reading(job, 'approach', k), checkpoint=save)
     if args.get('kept'):      # the charts opened in the Map: read and ADDED to the chart file, nothing else derived again (tools/chart_keep.py)
         import chart_keep
         try:
@@ -92,7 +111,7 @@ def build(job, args, ctx):
         return {'ok': False, 'cancelled': True}
     job.step('chart pages', 0, 1, 'steps')
     try:
-        result = aero_charts.build(ctx['data'], cancelled=job.cancelled, reader=reader, auto=auto, already=already, iac=iac)
+        result = aero_charts.build(ctx['data'], cancelled=job.cancelled, reader=reader, auto=auto, already=already, iac=iac, shield=_shield(job), checkpoint=True)
     except Exception:  # noqa: BLE001  (a source, a PDF library or a disk failure is a closed reason, not a traceback)
         return {'ok': False, 'reason': 'failed'}
     job.step('chart pages', 1, 1, 'steps')

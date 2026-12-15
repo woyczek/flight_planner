@@ -170,9 +170,9 @@ def _bytes(path, sha):
     return body
 
 
-def read(data, originals, cancelled=None, versions_of=None, child=None, progress=None, deadline=None, clock=None, workers=None):
+def read(data, originals, cancelled=None, versions_of=None, child=None, progress=None, deadline=None, clock=None, workers=None, checkpoint=None):
     """Read the native calage of every original ({ sha256: path }, at most MAX_ORIGINALS of them); see the header for what is returned. `cancelled()` is looked at before each PDF (raises
-    `aero_charts.Cancelled`, with what was read so far); `progress(done, total)` is told after each PDF, `done` only goes up; the PDFs are read by up to `pdf_pool.size()` bounded children at once (SOG-0903
+    `aero_charts.Cancelled`, with what was read so far); `progress(done, total)` is told after each PDF, `checkpoint(partial)` (optional) is told every few PDFs with what was read so far, in the form of the partial of a stop (the point of resume of a long reading), `done` only goes up; the PDFs are read by up to `pdf_pool.size()` bounded children at once (SOG-0903
     lot 4; `workers` is for the cases), the answers taken one at a time in this thread. There is NO limit of time any more (a read is paused by a gesture of the pilot and goes on where it stopped, the PDFs
     not read are never called « too large »); `deadline` (seconds, with `clock`) stays for the cases that ask for one. `versions_of` and `child` are for the cases only (the child script is always one of this repository)."""
     import aip_capture
@@ -252,7 +252,8 @@ def read(data, originals, cancelled=None, versions_of=None, child=None, progress
             geometry.update({(sha, n): g for n, g in got[3]})
         return True
 
-    finished = pdf_pool.collect(shas, one, merge, cancelled=cancelled, progress=progress, workers=workers, allow=allow)
+    finished = pdf_pool.collect(shas, one, merge, cancelled=cancelled, progress=progress, workers=workers, allow=allow,
+                                checkpoint=(lambda: checkpoint({'native': native, 'pages': pages, 'geometry': geometry, 'counts': [('native', code, n) for code, n in sorted(counts.items())]})) if checkpoint else None)
     if not finished:
         if cancelled is not None and cancelled():      # what was read is handed with the stop, so that the build keeps it
             raise A.Cancelled({'native': native, 'pages': pages, 'geometry': geometry, 'counts': [('native', code, n) for code, n in sorted(counts.items())]})

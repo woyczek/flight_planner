@@ -626,7 +626,7 @@ def auto_of(text, number, sha=None):
     return rec
 
 
-def auto_read(data, originals, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None, workers=None):
+def auto_read(data, originals, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None, workers=None, checkpoint=None):
     """({ sha256: [page] }, [(source, code, n)]): the author's calage of every VAC ({ sha256: path }); see the header. A missing `vectors` library is said once and nothing is read. The VACs are read by up
     to `pdf_pool.size()` bounded children at once (SOG-0903 lot 4), the answers taken one at a time here; no limit of time (a pause by a gesture of the pilot keeps what was read, the rest is read next time);
     `deadline` (seconds, with `clock`) stays for the cases that ask for one; `workers` is for the cases."""
@@ -693,7 +693,7 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
             out[sha] = got[1]
         return True
 
-    if not pdf_pool.collect(shas, one, merge, cancelled=cancelled, progress=progress, workers=workers, allow=allow):
+    if not pdf_pool.collect(shas, one, merge, cancelled=cancelled, progress=progress, workers=workers, allow=allow, checkpoint=(lambda: checkpoint((out, [('local', code, n) for code, n in sorted(counts.items())]))) if checkpoint else None):
         if cancelled is not None and cancelled():      # the VACs calibrated so far go with the stop: the build keeps them
             raise A.Cancelled((out, [('local', code, n) for code, n in sorted(counts.items())]))
         if late:
@@ -742,7 +742,7 @@ def iac_page(number, doc, points, arp):
     return {'page': number, 'size': [float(v) for v in doc['size']], 'cal': cal, 'why': why, 'on': on}
 
 
-def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None, workers=None):
+def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None, workers=None, checkpoint=None):
     """({ sha256: { sig, pages } }, [(source, code, n)]): the calage of every approach chart of `todo`, { sha256: (path, { id: (lon, lat) }, sig, arp) }. Each PDF is read in a bounded child (pdf_guard,
     an owned hashed copy), what it says is revalidated, the fit and its witness are pure; a PDF that cannot be read is counted and not stored (it is read again next time). Up to `pdf_pool.size()` children
     at once (SOG-0903 lot 4), the answers taken one at a time here; no limit of time (see auto_read); `deadline` / `clock` / `workers` are for the cases."""
@@ -810,7 +810,7 @@ def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=
             out[sha] = got[1]
         return True
 
-    if not pdf_pool.collect(shas, one, merge, cancelled=cancelled, progress=progress, workers=workers, allow=allow):
+    if not pdf_pool.collect(shas, one, merge, cancelled=cancelled, progress=progress, workers=workers, allow=allow, checkpoint=(lambda: checkpoint((out, [('local', code, n) for code, n in sorted(counts.items())]))) if checkpoint else None):
         if cancelled is not None and cancelled():      # the charts calibrated so far go with the stop: the build keeps them
             raise A.Cancelled((out, [('local', code, n) for code, n in sorted(counts.items())]))
         if late:
