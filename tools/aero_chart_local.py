@@ -453,7 +453,7 @@ def state(data, today):
         elif recorded is not None:      # SOG-0863 (E14): read by readers that are not the current ones: `stale`, still served by the chart file, to be read again (never « not read yet »)
             stale += 1
         by.setdefault(icao, []).append('read' if r is not None else 'stale' if recorded is not None else 'unread')
-    return {'ok': True, 'onDisk': on_disk, 'read': done, 'calibrated': cal, 'stale': stale, 'vac': atlas, 'vacAt': sorted(vac_at)[:MAX_STATE_AERODROMES], 'cycle': min(cycles) if cycles else None, 'stopped': man.get('stopped') is True and done < on_disk,
+    return {'ok': True, 'onDisk': on_disk, 'read': done, 'calibrated': cal, 'stale': stale, 'readersOld': bool(not same and man['read']), 'vac': atlas, 'vacAt': sorted(vac_at)[:MAX_STATE_AERODROMES], 'cycle': min(cycles) if cycles else None, 'stopped': man.get('stopped') is True and done < on_disk,
             'complete': on_disk > 0 and done == on_disk,
             'aerodromes': {k: 'read' if all(x == 'read' for x in v) else 'unread' if 'unread' in v else 'stale' for k, v in sorted(by.items())[:MAX_STATE_AERODROMES]}}
 

@@ -2710,7 +2710,7 @@ def k1557(c):
     d = Data()
     try:
         today = _today()
-        c.eq(L.state(d.root, today), {'ok': True, 'onDisk': 0, 'read': 0, 'calibrated': 0, 'stale': 0, 'vac': 0, 'vacAt': [], 'cycle': None, 'stopped': False, 'complete': False, 'aerodromes': {}},
+        c.eq(L.state(d.root, today), {'ok': True, 'onDisk': 0, 'read': 0, 'calibrated': 0, 'stale': 0, 'readersOld': False, 'vac': 0, 'vacAt': [], 'cycle': None, 'stopped': False, 'complete': False, 'aerodromes': {}},
              'no chart on the disk: « pas encore téléchargées »; no VAC of the atlas: 0 (the atlas is absent from this workstation)', what='none')
         bodies = _local_tree(d)
         h = sorted(hashlib.sha256(b).hexdigest() for b in bodies.values())
@@ -2741,7 +2741,7 @@ def k1557(c):
         real = L.tool_print
         L.tool_print = lambda: 'f' * 64
         try:
-            c.eq(L.state(d.root, today)['read'], 0, 'other readers: nothing counts as read', what='tool')
+            c.eq((L.state(d.root, today)['read'], L.state(d.root, today)['readersOld']), (0, True), 'other readers: nothing counts as read, and the state says that the readers are old (a chart opened now waits for a read of the whole)', what='tool')
         finally:
             L.tool_print = real
         man = os.path.join(d.root, *L.MANIFEST)
