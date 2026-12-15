@@ -17144,7 +17144,8 @@ def k1548(c):
         c.eq(c.text(f'{card} [data-stop-note]').strip(), _CHARTS_STOP, 'word for word, the narrow no-break spaces included', what='exact')
     c.ok(f"3 {_unit('chart', c.lang, 3)}" in norm(c.text(card)), norm(c.text(card)), 'the count says charts, never States', what='unit')
     # the count is looked for WITHOUT the clock of the departure (« Lancée à 10:05Z » is a time, not a count; started = now − 5 min made the case red whenever the UTC hour of departure held « 10 »)
-    counts = lambda: norm(c.js(f"(() => {{ const q = document.querySelector('{card}').cloneNode(true); q.querySelectorAll('[data-busy-line]').forEach(e => {{ if (/[0-9][0-9]:[0-9][0-9].?Z/.test(e.textContent)) e.remove() }}); return q.textContent }})()")).count('10')
+    # and WITHOUT the sentence of the frame (« Le lanceur est pris : …, depuis 10 h 35 min »: a DURATION since the departure at 10:05Z holds « 10 » for an hour of every day: the case was red from 20:05Z to 21:05Z)
+    counts = lambda: norm(c.js(f"(() => {{ const q = document.querySelector('{card}').cloneNode(true); q.querySelectorAll('[data-busy-line]').forEach(e => {{ if (/[0-9][0-9]:[0-9][0-9].?Z/.test(e.textContent)) e.remove() }}); q.querySelectorAll('[data-busy-name]').forEach(e => e.remove()); return q.textContent }})()")).count('10')
     c.eq(counts(), 1, 'ONE count in the card: the step names the phase, the count is on the progress line', what='one count')
     R.update(started=int(datetime.datetime.now(datetime.timezone.utc).replace(hour=10, minute=5, second=0).timestamp()))      # a departure at 10:05Z, whatever the hour of the run
     c.tap(f'{card} [data-busy-act=see]')
