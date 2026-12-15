@@ -350,7 +350,7 @@ export async function load(fresh = false) {
       .route.read ? null : S.ctx.data.get(ROUTE_MEM).catch(() => null), ask('packs'), S.statusLastRead ? null : S.ctx.data.get(
         STATUS_LAST).catch(() => null)
     ]);
-  const absent = await S.ctx.aerodb?.baseAbsent?.().catch(() =>
+  const absent = await me.ctx.aerodb?.baseAbsent?.().catch(() =>
     null); // « base absente » : la phrase et le geste d'AeroDB (stateHeadHtml)
   if (S !== me) return; // démonté, ou remplacé, pendant la lecture
   // les cycles RAD et points FRA importés sur ce poste (SOG-0125) : lus une fois par montage, puis la fin d'un import les tient à jour

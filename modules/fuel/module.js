@@ -3048,7 +3048,7 @@ function renderPlanBody() {
     <div class="f-card fu-hide" data-progcard><h2>${esc(tt(TX.progTitle))}</h2><div data-prog></div><p class="f-muted">${esc(tt(TX.progHint))}</p></div>
     <div class="f-card" data-block="fms"><h2>${esc(tt(TX.fmsTitle))}</h2><p class="f-muted">${esc(tt(TX.fmsHint))}</p><div class="f-row">${[['xp11', TX.fmsXp11], ['xp10', TX.fmsXp10], ['pln', TX.fmsPln]].map(([k, t]) => `<button type="button" data-do="fms" data-fms="${k}" disabled>${esc(tt(t))}</button>`).join('')}</div></div>`, true)}
   <div class="f-bar fu-result" data-block="result"><div class="fu-inst" data-inst hidden></div><div data-res aria-live="polite"></div></div>`;
-  import('./no_base.js').then(m => m.card(S.ctx, S.body, tt, esc)); // « base absente » (AeroDB.baseAbsent)
+  import('./no_base.js').then(m => S && m.card(S.ctx, S.body, tt, esc)); // « base absente » ; S nul : écran quitté
   S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), pilotGesture(e), onPlanInput(
     e)); // SOG-0750 : un geste n'attend jamais
   S.body.onkeydown = e => {
