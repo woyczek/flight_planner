@@ -3293,3 +3293,19 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
 - The bar is hidden by a rule of the module (`.fu-result[hidden]`: `.f-bar` of the frame sets `display: flex`), and emptied too (a screen reader does not read what is hidden, nor does `textContent`).
 - The bench publishes no base unless asked: F443, F444 and F445 now open Fuel with a base (`aero=True`), their expectation unchanged — « with a base and no sheet » is what they hold.
 - `modules/fuel/module.js` stays at 11121 lines (I65): a comment line folded onto its statement.
+
+## 15 December 2026 — VATSIM prefilled: « Déposer sur VATSIM ↗ » (case K1748)
+
+The user: « remplir le fpl vatsim. utiliser « ?raw=<CHAINE_ICAO_FPL> ». on sait déjà faire le fpl icao. url :
+https://my.vatsim.net/pilots/flightplan/beta ». Sécurisation's written opinion of 15 Dec 2026 is FAVORABLE, on six points, all held in
+`fpl_vatsim.js` and cited in its header: the host a constant, one function builds the address, one key (`raw`), never a CID, a token
+nor « & »; the text is the copy's, held by its form rules, a refused field greys the button; the address at most 8000 characters
+(IVAO's MAX_URL), beyond it the page without parameter, never a route cut; the copy is kept and goes first, unchanged, in the same
+gesture; a new tab, noopener noreferrer, greyed offline, no request of the suite to that host; the case K1748.
+
+The ergonomist's words: the button takes IVAO's verb (« Déposer sur VATSIM ↗ »); the line under the buttons is ONE key with the
+network as parameter, the sentence turned so no elision is needed (« sur la page {r} »), not two twin sentences; for VATSIM it adds
+« Le plan est aussi copié : collez-le si la page ne l’a pas repris. »; « VATSIM n’a pas de préremplissage officiel… » is gone (the
+1 Dec decision below, « an address FIXED », is replaced by this one); the four sentences « Plan de vol copié, page de VATSIM ouverte… »
+stay as they are. The touched texts are in four languages. The manual gains « Déposer sur IVAO ou VATSIM » (`#fuel-networks`): it had
+no sentence on the two buttons, so none to remove. The real proof is the user's gesture after the push: no session opens VATSIM's page.

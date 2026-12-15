@@ -10,7 +10,8 @@
 // longue que MAX_URL n'est pas faite (jamais une route tronquée) : le lien est refait sans la route (linkOf).
 //
 // API :
-//   HOST, MAX_URL ; TX : les mots (français seul, dette SOG-0680).
+//   HOST, MAX_URL ; TX : les mots (français seul, dette SOG-0680 ; la ligne sous le bouton et la route périmée, clés communes avec
+//     fpl_vatsim.js au réseau en paramètre {r}, en quatre langues : l'ergonome, 15/12/2026).
 //   planOf(fields) → l'objet du plan (CreateFlightPlanDto) : callsign (absent quand l'identifiant est le neutre de la copie),
 //     flightRules, flightType, aircraftId, aircraftWakeTurbulence, aircraftEquipments, aircraftTransponderTypes, departureId,
 //     departureTime (secondes depuis 0 h UTC), cruisingSpeedType « N », cruisingSpeed (kt), altitudeType « F », altitude (en centaines de
@@ -31,7 +32,7 @@
 //     l’adresse) », « route (périmée) », « {nom} (forme refusée) » (le nom du champ tel que fpl.js TX.err le dit).
 //   warnLine(lk, h) → les lignes d'avertissement (l'ergonome, 07/12), deux au plus, celle de l'omission d'abord : « Ne sera pas
 //     prérempli sur IVAO : {liste}. Le reste du plan le sera. » (la seconde phrase tombe quand rien d'autre n'est écrit) ; « Prérempli
-//     tel quel, à vérifier sur la page d’IVAO : route (périmée). » ; '' pour un plan sain ; h = { tt, esc }.
+//     tel quel, à vérifier sur la page IVAO : route (périmée). » ; '' pour un plan sain ; h = { tt, esc }.
 //   saidOf(lk) → la phrase après le geste : un champ omis, « incomplet » ; la route périmée, « à vérifier » ; sinon la tête de la copie.
 //   rowParts({ show, online, url }, h) → { btn, line } : le bouton (à côté de la copie) et sa ligne dessous ; h = { tt, esc }.
 //   open(url) → ouvre l'onglet (noopener, noreferrer : la page d'IVAO ne voit pas la suite) ; à appeler DANS le geste.
@@ -44,13 +45,22 @@ export const HOST = 'https://fpl.ivao.aero/flight-plans/create';
 export const MAX_URL = 8000;
 
 export const TX = {
-  button: ['Déposer sur IVAO ↗'],
-  line: ['Nouvel onglet : connexion IVAO requise, plan de vol prérempli. Rien n’est déposé sans votre validation sur la page d’IVAO.'],
+  // le bouton, nommé dans le manuel des quatre langues avec celui de VATSIM (15/12/2026)
+  button: ['Déposer sur IVAO ↗', 'File on IVAO ↗', 'Bei IVAO aufgeben ↗', 'Presentar en IVAO ↗'],
+  // l'ergonome, 15/12/2026 : UNE clé pour IVAO et VATSIM (fpl_vatsim.js), {r} : le réseau ; la phrase tournée sans élision
+  line: ['Nouvel onglet : connexion {r} requise, plan de vol prérempli. Rien n’est déposé sans votre validation sur la page {r}.',
+    'New tab: {r} sign-in required, flight plan prefilled. Nothing is filed without your confirmation on the {r} page.',
+    'Neuer Tab: {r}-Anmeldung erforderlich, Flugplan vorausgefüllt. Ohne Ihre Bestätigung auf der {r}-Seite wird nichts aufgegeben.',
+    'Pestaña nueva: inicio de sesión en {r} necesario, plan de vuelo prerrellenado. Nada se presenta sin su validación en la página de {r}.'
+  ],
   offline: ['Hors connexion : la page d’IVAO ne peut pas s’ouvrir.'],
   // SOG-0752 (l'ergonome, 07/12) : sous le bouton, deux lignes au plus (warnLine) ; la liste : listText
   gone: ['Ne sera pas prérempli sur IVAO : {l}.'],
   rest: ['Le reste du plan le sera.'],
-  doubt: ['Prérempli tel quel, à vérifier sur la page d’IVAO : {l}.'],
+  // l'ergonome, 15/12/2026 : clé commune à IVAO et VATSIM (fpl_vatsim.js), {r} : le réseau
+  doubt: ['Prérempli tel quel, à vérifier sur la page {r} : {l}.', 'Prefilled as it is, to check on the {r} page: {l}.',
+    'Unverändert vorausgefüllt, auf der {r}-Seite zu prüfen: {l}.', 'Prerrellenado tal cual, a comprobar en la página de {r}: {l}.'
+  ],
   item: {
     // SOG-0752 (l'ergonome, 07/12) : un champ ABSENT n'est jamais « forme refusée » ; les champs groupés par cause, la plus en amont
     // emporte ceux qui en découlent ; « pas de devis » : le mot de l'écran (TX.noFuel du module)
@@ -59,7 +69,7 @@ export const TX = {
     noQuote: ['durée et vitesse de croisière (pas de devis)'],
     noQuoteEet: ['durée (pas de devis)'],
     long: ['route (trop longue pour l’adresse)'],
-    stale: ['route (périmée)']
+    stale: ['route (périmée)', 'route (stale)', 'Route (veraltet)', 'ruta (caducada)']
   },
   refused: ['{n} (forme refusée)'],
   // le nom de chaque champ, tel que le contrôle le dit (fpl.js TX.err) ; « remarques » : aucun texte du contrôle ne les nomme
@@ -245,6 +255,7 @@ export function warnLine(lk, h) {
       l: listText(lk.gone, h.tt)
     }), lk.rest ? h.tt(TX.rest) : ''].filter(Boolean).join(' ') : '',
     doubt = lk?.doubt?.length ? h.tt(TX.doubt, {
+      r: 'IVAO',
       l: listText(lk.doubt, h.tt)
     }) : '';
   return `${gone ? `<p class="f-warn" data-ivaowarn>${h.esc(gone)}</p>` : ''}${doubt ? `<p class="f-warn" data-ivaodoubt>${h.esc(doubt)}</p>` : ''}`;
@@ -264,7 +275,7 @@ export function rowParts({
   const off = !online || !url;
   return {
     btn: `<button type="button" data-do="fplivao"${off ? ' aria-disabled="true"' : ''}>${h.esc(h.tt(TX.button))}</button>${online ? '' : `<span class="f-muted" data-ivaooff>${h.esc(h.tt(TX.offline))}</span>`}`,
-    line: `<p class="f-muted" data-ivaoline>${h.esc(h.tt(TX.line))}</p>`
+    line: `<p class="f-muted" data-ivaoline>${h.esc(h.tt(TX.line, { r: 'IVAO' }))}</p>`
   };
 }
 

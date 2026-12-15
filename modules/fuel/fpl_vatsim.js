@@ -1,46 +1,70 @@
-// V3 fuel — SOG-0752 lot 2 (Q-0156, l'utilisateur : « c'est bien la bonne page » ; décision de l'ergonome du 30/11) : « Copier et ouvrir
-// VATSIM ↗ » à côté de « Copier pour Eurocontrol » : le plan est copié (le texte même de la copie, fpl.js message), puis la page de
-// dépôt de VATSIM s'ouvre dans un nouvel onglet, dans le geste ; le pilote s'y connecte et y saisit le plan lui-même. VATSIM n'a pas
-// de préremplissage officiel : l'adresse est FIXE, aucun champ du plan n'y est mis (pas de paramètre sans l'avis écrit de Sécurisation
-// et le mot de l'ergonome). Aucune requête de la suite vers cet hôte, aucun jeton, aucun secret : ce fichier ne fait qu'ouvrir un onglet.
+// V3 fuel — SOG-0752 lot 2, puis le préremplissage (l'utilisateur, 15/12/2026 : « remplir le fpl vatsim. utiliser
+// « ?raw=<CHAINE_ICAO_FPL> ». on sait déjà faire le fpl icao. url : https://my.vatsim.net/pilots/flightplan/beta ») : « Déposer sur
+// VATSIM ↗ », à l'étape Départ : le plan est copié (le texte même de la copie, fpl.js message().text), puis la page de dépôt de VATSIM
+// s'ouvre dans un nouvel onglet, dans le geste, son formulaire prérempli par ce texte ; le pilote s'y connecte et valide lui-même.
+//
+// Avis écrit de Sécurisation du 15/12/2026 (FAVORABLE), ses six points, tenus ici :
+//   1. constante : l'hôte et son chemin sont HOST, une constante de ce fichier ; une seule fonction compose l'adresse (urlOf), une seule
+//      clé (« raw »), jamais de CID, de jeton ni de « & » ;
+//   2. alphabet et éteint : le texte est celui de la copie, tenu par ses règles de forme (fpl.js, l'alphabet compris) ; un champ refusé
+//      éteint le bouton, avec sa cause (« mal formé ne part pas ») ; le texte entier est échappé par encodeURIComponent, retours à la
+//      ligne compris ;
+//   3. 8000 : le plafond d'IVAO (MAX_URL, l'adresse complète) ; au-delà, l'adresse SANS paramètre, jamais une route tronquée ;
+//   4. copie gardée : la copie part d'abord, inchangée, dans le même geste (copyOpen) ;
+//   5. noopener noreferrer : nouvel onglet, la page de VATSIM ne voit pas la suite ; éteint hors connexion ; aucune requête de la
+//      suite vers cet hôte, aucun secret : ce fichier ne fait qu'ouvrir un onglet ;
+//   6. le cas : K1748.
 //
 // API :
-//   HOST ; TX : les mots (français seul, dette SOG-0680).
+//   HOST, MAX_URL ; TX : les mots (le bouton, « aussi copié », « trop long » : quatre langues ; la ligne sous le bouton et la route
+//     périmée sont les clés communes d'IVAO, fpl_ivao.js TX.line et TX.doubt, au réseau en paramètre {r}).
+//   urlOf(text) → { url, long } : HOST?raw=<le texte échappé>, ou HOST seul (long) quand l'adresse passerait MAX_URL.
 //   rowParts({ show, online }, h) → { btn, line } : le bouton et sa ligne dessous ; hors connexion, grisé avec sa raison à côté ;
 //     { btn: '', line: '' } quand show est faux (pas d'identifiant VATSIM dans Réglages › Identité) ; h = { tt, esc }.
 //   netRow(ctx, ivaoUrl, tt, esc, vsOff) → { btn, line } : les boutons des deux réseaux (IVAO, fpl_ivao.js, puis VATSIM), chacun visible
-//     avec son identifiant dans Réglages › Identité (ctx.identity.ivao, ctx.identity.vatsim), grisés hors connexion (ctx.net.online) ; VATSIM
-//     aussi quand vsOff.
-//   departHtml(ctx, lk, plan, tt, esc) → le bloc de l'étape Départ (SOG-0752 rouverte, l'ergonome, 07/12 : les deux boutons PASSENT
-//     de l'étape Route à l'étape Départ, près de « Démarrer » ; « Copier pour Eurocontrol » reste à Route) : sans aucun identifiant de
-//     réseau, une ligne et son lien vers la carte Identité des réglages ; sinon le bouton de chaque réseau renseigné. IVAO (lk =
-//     fpl_ivao.js linkOf) n'est éteint que hors connexion, ses lignes d'avertissement dessous (warnLine). VATSIM copie TOUT le texte
-//     du plan (on n'en retire pas un champ) : plan = [errs, l, stale] (errs : les règles de forme en échec, l : leur liste dite par
-//     la copie) ou null ; aucun plan : éteint, « Pas encore de plan de vol : … » ; un champ refusé (l'utilisateur, 07/12 : « mal formé
-//     ne part pas ») : éteint, la cause nomme les champs et l'étape où ils se corrigent (STEP) ; une route périmée : copiée telle
-//     quelle, « Copié tel quel, à vérifier sur la page de VATSIM : route (périmée). » ; et hors connexion, éteint.
-//   copyOpen(copying, url) → ouvre l'onglet (noopener, noreferrer : la page de VATSIM ne voit pas la suite) APRÈS le départ de la copie,
-//     et rend la copie (sa promesse) ; à appeler DANS le geste, la copie déjà lancée (copyText(text), sans attente avant).
+//     avec son identifiant dans Réglages › Identité (ctx.identity.ivao, ctx.identity.vatsim), grisés hors connexion (ctx.net.online) ;
+//     VATSIM aussi quand vsOff.
+//   departHtml(ctx, lk, plan, tt, esc, names) → le bloc de l'étape Départ (SOG-0752 rouverte, l'ergonome, 07/12) : sans aucun
+//     identifiant de réseau, une ligne et son lien vers la carte Identité des réglages ; sinon le bouton de chaque réseau renseigné.
+//     IVAO (lk = fpl_ivao.js linkOf) n'est éteint que hors connexion, ses lignes d'avertissement dessous (warnLine). VATSIM envoie
+//     TOUT le texte du plan : plan = [errs, l, stale, text] (errs : les règles de forme en échec, l : leur liste dite par la copie,
+//     text : le texte de la copie) ou null ; aucun plan : éteint, « Pas encore de plan de vol : … » ; un champ refusé : éteint, la
+//     cause nomme les champs et l'étape où ils se corrigent (STEP) ; une route périmée : part telle quelle, « Prérempli tel quel, à
+//     vérifier sur la page VATSIM : route (périmée). » ; trop long pour l'adresse : « Trop long pour l'adresse : … » ; hors
+//     connexion, éteint.
+//   copyOpen(copying, url) → ouvre l'onglet (noopener, noreferrer) APRÈS le départ de la copie, et rend la copie (sa promesse) ; à
+//     appeler DANS le geste, la copie déjà lancée (copyText(text), sans attente avant).
 
 import * as IV from './fpl_ivao.js';
 
-export const HOST = 'https://my.vatsim.net/pilots/flightplan';
+export const HOST = 'https://my.vatsim.net/pilots/flightplan/beta';
+/** La longueur au plus de l'adresse complète : celle d'IVAO (Sécurisation, 15/12/2026). */
+export const MAX_URL = IV.MAX_URL;
 
 export const TX = {
-  button: ['Copier et ouvrir VATSIM ↗'],
-  line: ['VATSIM n’a pas de préremplissage officiel : le plan est copié, à saisir sur sa page.'],
+  // l'ergonome, 15/12/2026 : le verbe d'IVAO ; sous le bouton, la ligne commune d'IVAO (fpl_ivao.js TX.line), puis « aussi copié »
+  button: ['Déposer sur VATSIM ↗', 'File on VATSIM ↗', 'Bei VATSIM aufgeben ↗', 'Presentar en VATSIM ↗'],
+  also: ['Le plan est aussi copié : collez-le si la page ne l’a pas repris.',
+    'The plan is also copied: paste it if the page did not take it.',
+    'Der Plan ist auch kopiert: Fügen Sie ihn ein, falls die Seite ihn nicht übernommen hat.',
+    'El plan también se ha copiado: péguelo si la página no lo ha recogido.'
+  ],
+  long: ['Trop long pour l’adresse : le plan est copié, à coller sur la page.',
+    'Too long for the address: the plan is copied, paste it on the page.',
+    'Zu lang für die Adresse: Der Plan ist kopiert, fügen Sie ihn auf der Seite ein.',
+    'Demasiado largo para la dirección: el plan se ha copiado, péguelo en la página.'
+  ],
   offline: ['Hors connexion : la page de VATSIM ne peut pas s’ouvrir.'],
   // SOG-0752 (l'ergonome, 07/12) : à l'étape Départ, sans identifiant de réseau ; {link} : le lien, au titre de la carte des réglages
   noId: ['Pour déposer le plan sur IVAO ou VATSIM, renseignez votre identifiant dans {link}.'],
   profile: ['Réglages › Identité'],
   // SOG-0752 (l'ergonome, 07/12) : les causes du bouton VATSIM éteint à l'étape Départ (aucun plan ; un champ refusé, et l'étape où
-  // il se corrige) ; une route périmée, copiée telle quelle, et sa ligne. {s}, {a}, {b} : les noms des étapes, ceux de la barre
-  // des étapes (TX.stepNames du module), jamais retapés ici
+  // il se corrige) ; la route périmée : la ligne commune d'IVAO (fpl_ivao.js TX.doubt). {s}, {a}, {b} : les noms des étapes, ceux de
+  // la barre des étapes (TX.stepNames du module), jamais retapés ici
   noPlan: ['Pas encore de plan de vol : choisissez une route à l’étape {s}.'],
   bad: ['Le plan ne peut pas être copié pour VATSIM : {l}. À corriger {s}.'],
   at: ['à l’étape {a}'],
   atBoth: ['aux étapes {a} et {b}'],
-  doubt: ['Copié tel quel, à vérifier sur la page de VATSIM : {l}.'],
   // les quatre phrases de la copie (copy_said.js), « Plan de vol copié, page de VATSIM ouverte » à la place de « Route copiée »
   said: {
     copied: ['Plan de vol copié, page de VATSIM ouverte.'], // SOG-0771 : la tête d'un verdict gardé redit daté
@@ -53,7 +77,24 @@ export const TX = {
   }
 };
 
-/** Le bouton « Copier et ouvrir VATSIM ↗ » et sa ligne dessous (voir l'en-tête). */
+/** L'adresse de la page de dépôt, préremplie par le texte de la copie, ou la page seule quand elle serait trop longue (voir l'en-tête). */
+export function urlOf(text) {
+  const t = String(text ?? ''),
+    url = `${HOST}?raw=${encodeURIComponent(t)}`;
+  if (!t) return {
+    url: HOST,
+    long: false
+  };
+  return url.length <= MAX_URL ? {
+    url,
+    long: false
+  } : {
+    url: HOST,
+    long: true
+  };
+}
+
+/** Le bouton « Déposer sur VATSIM ↗ » et sa ligne dessous (voir l'en-tête). */
 export function rowParts({
   show,
   online
@@ -64,7 +105,7 @@ export function rowParts({
   };
   return {
     btn: `<button type="button" data-do="fplvatsim"${online ? '' : ' aria-disabled="true"'}>${h.esc(h.tt(TX.button))}</button>${online ? '' : `<span class="f-muted" data-vatsimoff>${h.esc(h.tt(TX.offline))}</span>`}`,
-    line: `<p class="f-muted" data-vatsimline>${h.esc(h.tt(TX.line))}</p>`
+    line: `<p class="f-muted" data-vatsimline>${h.esc(h.tt(IV.TX.line, { r: 'VATSIM' }))} ${h.esc(h.tt(TX.also))}</p>`
   };
 }
 
@@ -124,7 +165,7 @@ export function departHtml(ctx, lk, plan, tt, esc, names) {
     return `<p class="f-muted" data-netnone>${a}<a href="#settings?card=identity" data-netprofile>${esc(tt(TX.profile))}</a>${b ?? ''}</p>`;
   }
   const vs = has(id.vatsim),
-    [errs = [], l, stale] = plan || [],
+    [errs = [], l, stale, text] = plan || [],
     steps = [...new Set(errs.map(e => STEP[e] ?? 1))].sort().map(i => tt(names[i])),
     r = netRow(ctx, lk?.url || '', tt, esc, vs && (!plan || errs.length > 0)),
     iv = has(id.ivao) && online ? IV.warnLine(lk, {
@@ -140,8 +181,10 @@ export function departHtml(ctx, lk, plan, tt, esc, names) {
         b: steps[1]
       })
     }) : '',
-    vl = !vs || !online ? '' : why ? `<p class="f-warn" data-netcause>${esc(why)}</p>` : stale ?
-    `<p class="f-warn" data-vatsimdoubt>${esc(tt(TX.doubt, { l: IV.listText([['stale']], tt) }))}</p>` : '';
+    // une route périmée part telle quelle, dite ; trop long pour l'adresse : la page s'ouvre sans paramètre, dit (urlOf)
+    vl = !vs || !online ? '' : why ? `<p class="f-warn" data-netcause>${esc(why)}</p>` : `${stale ?
+    `<p class="f-warn" data-vatsimdoubt>${esc(tt(IV.TX.doubt, { r: 'VATSIM', l: IV.listText([['stale']], tt) }))}</p>` : ''}${urlOf(text).long ?
+    `<p class="f-warn" data-vatsimlong>${esc(tt(TX.long))}</p>` : ''}`;
   return `<div class="f-row">${r.btn}</div>${iv}${vl}${r.line}`;
 }
 

@@ -70,7 +70,7 @@ import {
 } from './autonomy.js'; // SOG-0737 : le bloc comparé au carburant utilisable de la fiche
 import * as CS from './copy_said.js'; // SOG-0736 (3) : la phrase du contrôle lancé par la copie
 import * as IV from './fpl_ivao.js'; // SOG-0752 : « Déposer sur IVAO ↗ », un lien vers la page de dépôt d'IVAO
-import * as VS from './fpl_vatsim.js'; // SOG-0752 lot 2 : « Copier et ouvrir VATSIM ↗ » (copie, puis sa page de dépôt)
+import * as VS from './fpl_vatsim.js'; // SOG-0752 : « Déposer sur VATSIM ↗ » (copie, puis sa page de dépôt préremplie)
 import * as CC from './climb_chart.js'; // « Consignes de montée » et SOG-0761 : le point de l'altitude courante
 import * as RTM from './route_timing.js'; // SOG-0134 : la durée d'un calcul de route, ses textes (extrait, I65)
 import * as QC from './quote_calc.js'; // SOG-0750 : le calcul du devis d'une entrée donnée (extrait)
@@ -5417,7 +5417,7 @@ const ivLink = C => IV.linkOf(fplOf(C, true).m, String(S.flight.route?.text || '
 
 function netDraw(C, F) {
   const box = S.body?.querySelector('[data-netrow]');
-  if (box) box.innerHTML = VS.departHtml(S.ctx, ivLink(C), F && [F.m.errors, fplErrs(F.m), routeStale(C)], tt, esc, TX.stepNames);
+  if (box) box.innerHTML = VS.departHtml(S.ctx, ivLink(C), F && [F.m.errors, fplErrs(F.m), routeStale(C), F.m.text], tt, esc, TX.stepNames);
 }
 /** SOG-0529 (2) : une route qui n'est qu'un direct — « aucune route calculée … : calculez-en une ou saisissez-la », puis : si le contrôle
  *  de route d'AeroDB a jugé CE texte (« Contrôler », S.rcheck) et y a trouvé des écarts, SES phrases (RE.faultLines, trois au plus) ;
@@ -5463,7 +5463,7 @@ async function fplCopy(net = '') {
     }), 'warn');
   }
   const ivao = net === 'ivao',
-    url = ivao ? lk.url : net && VS.HOST;
+    url = ivao ? lk.url : net && VS.urlOf(F.m.text).url; // VATSIM : préremplie par le texte copié (15/12/2026)
   if (net && (!url || S.ctx.net?.online?.() === false)) return; // grisé : rien ne part
   const how = ivao ? IV.open(url) : await VS.copyOpen(copyText(F.m.text), url), // SOG-0752 : l'onglet dans le geste, la copie partie
     shown = how === 'shown', // SOG-0468 (1) : le texte seulement montré — jamais « copié »

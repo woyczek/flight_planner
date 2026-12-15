@@ -730,12 +730,12 @@ before the start, in step 5 after (F11).
 - **« Start the flight »** (§ 12) writes `current_flight.started = { at, by: 'fuel' }` and opens the Map (F16 starts one); « Cancel the
   start » after a question (F81).
 - **IVAO and VATSIM** (SOG-0752 reopened, 7 Dec 2026; the user: « une route périmée est une route. libre à ivao d'accepter ou non. ok
-  pour le warn, mais tu envoies. », « champ refusé par le contrôle (mal formé) ne part pas. »): « Déposer sur IVAO ↗ » and « Copier et
-  ouvrir VATSIM ↗ » are here, under « Démarrer » (`[data-netrow]`), no longer at step 2 (« Copier pour Eurocontrol » stays there).
+  pour le warn, mais tu envoies. », « champ refusé par le contrôle (mal formé) ne part pas. »): « Déposer sur IVAO ↗ » and « Déposer sur
+  VATSIM ↗ » are here, under « Démarrer » (`[data-netrow]`), no longer at step 2 (« Copier pour Eurocontrol » stays there).
   Without any network identifier: « Pour déposer le plan sur IVAO ou VATSIM, renseignez votre identifiant dans Réglages › Identité. »,
   the link on « Réglages › Identité » (`#settings?card=identity`); else the button of each identifier.
   - IVAO is greyed offline only. Its address (`fpl_ivao.js` linkOf) carries what exists and holds its form: a stale route and its
-    time ARE sent, « Prérempli tel quel, à vérifier sur la page d’IVAO : route (périmée). »; LEFT OUT and said in « Ne sera pas
+    time ARE sent, « Prérempli tel quel, à vérifier sur la page IVAO : route (périmée). »; LEFT OUT and said in « Ne sera pas
     prérempli sur IVAO : {liste}. Le reste du plan le sera. » (the second sentence only when a field of the pilot is still written):
     no route → « route, durée et vitesse de croisière (pas encore de route) » (« route et durée » when a speed is known); a route without
     a quote → « durée et vitesse de croisière (pas de devis) » (an absent field is never « forme refusée »: the fields grouped by cause,
@@ -745,11 +745,19 @@ before the start, in step 5 after (F11).
     that holds it is left out. The left-out line first, the stale-route line under it. After the gesture: a field left out → « Plan
     de vol ouvert sur IVAO, incomplet : à compléter sur la page d’IVAO. »; only the stale route → « Plan de vol ouvert sur IVAO : à
     vérifier avant de déposer. »; a sound plan → the check and its sentences, which send to « l’étape {Route} ».
-  - VATSIM copies the whole text of the plan: a stale route is copied as it is (« Copié tel quel, à vérifier sur la page de VATSIM :
-    route (périmée). »); greyed without a plan (« Pas encore de plan de vol : choisissez une route à l’étape {Route}. »), by a
+  - Under each button, ONE line, one key with the network as parameter (`fpl_ivao.js` TX.line, the ergonomist, 15 Dec 2026): « Nouvel
+    onglet : connexion {r} requise, plan de vol prérempli. Rien n’est déposé sans votre validation sur la page {r}. »; the stale-route
+    line is one key too (TX.doubt, « … sur la page {r} : … »). The touched texts are in four languages (out of the SOG-0680 debt).
+  - VATSIM PREFILLED (the user, 15 Dec 2026: « remplir le fpl vatsim. utiliser « ?raw=<CHAINE_ICAO_FPL> ». on sait déjà faire le fpl
+    icao. url : https://my.vatsim.net/pilots/flightplan/beta »; Sécurisation's written opinion, FAVORABLE): « Déposer sur VATSIM ↗ »
+    copies the whole text of the plan (fpl.js `message().text`, unchanged) THEN opens, in the same gesture, `HOST?raw=` +
+    encodeURIComponent(that text) (`fpl_vatsim.js` urlOf, the only builder; one key, no « & », no CID nor token; HOST a constant).
+    Its line adds « Le plan est aussi copié : collez-le si la page ne l’a pas repris. ». The address is at most MAX_URL (8000, IVAO's);
+    beyond, the page WITHOUT parameter, the plan copied, « Trop long pour l’adresse : le plan est copié, à coller sur la page. ». A
+    stale route leaves as it is (« Prérempli tel quel, à vérifier sur la page VATSIM : route (périmée). »); greyed without a plan (« Pas encore de plan de vol : choisissez une route à l’étape {Route}. »), by a
     refused field (« Le plan ne peut pas être copié pour VATSIM : {l}. À corriger à l’étape {Vol}. » — or {Route}, or « aux étapes {Vol}
     et {Route} », a closed table field → step; the names are those of the bar of steps, TX.stepNames, never retyped; the
-    items of the lists without article), and offline. F410, F411, F412; F374, F378, F406 read the buttons here.
+    items of the lists without article), and offline. F410, F411, F412, K1748; F374, F378, F406 read the buttons here.
 - **Flight plan for the simulator**: three buttons — « .fms (XP 11/12) », « .fms (XP 10) », « .pln (MSFS) » — download the route and the
   chosen procedures (`frame/lib/fms.js`; 44 px; disabled under two placed points; named `LFRS-LFML_<day>.<ext>`) (F61, F60).
 - The procedure card after the start (§ 9.4), and the « Planned progress » card (§ 12).

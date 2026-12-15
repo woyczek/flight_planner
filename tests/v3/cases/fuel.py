@@ -14243,7 +14243,8 @@ def f374(c):
     c.eq(row, ['fplivao'], 'at the Départ step, its own row', what='place')
     c.eq(norm(c.text(f'{FUEL} [data-netrow] [data-do=fplivao]') or ''), 'Déposer sur IVAO ↗', 'the words of the button', what='button')
     c.eq(norm(c.text(f'{FUEL} [data-netrow] [data-ivaoline]') or ''), 'Nouvel onglet : connexion IVAO requise, plan de vol prérempli. Rien '
-         'n’est déposé sans votre validation sur la page d’IVAO.', 'the line below', what='line')
+         'n’est déposé sans votre validation sur la page IVAO.', 'the line below (one key with VATSIM, the network as parameter: the '
+         'ergonomist, 15 Dec 2026)', what='line')
     c.js(f"document.querySelector('{FUEL} [data-netrow]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F374_{c.design}_390_{c.lang}.png')
     # the gesture: the tab opens IN it (before any wait), then the check, said with IVAO's words
@@ -14276,8 +14277,8 @@ def f374(c):
     c.shot(f'F374_{c.design}_1280_{c.lang}.png')
 
 
-@case('F378', '« Copier et ouvrir VATSIM ↗ » beside « Copier pour Eurocontrol »: shown only with a VATSIM identifier in the profile, '
-      'its line below (« VATSIM n’a pas de préremplissage officiel … »); the click copies the plan (the text of the copy) THEN opens '
+@case('F378', '« Déposer sur VATSIM ↗ » (was « Copier et ouvrir VATSIM ↗ »): shown only with a VATSIM identifier in the profile, '
+      'its line below (the line common to IVAO, then « Le plan est aussi copié … »); the click copies the plan (the text of the copy) THEN opens '
       'VATSIM\'s filing page, a FIXED address without any field of the plan, in a new tab IN the gesture (noopener, noreferrer); the check '
       'is said « Plan de vol copié, page de VATSIM ouverte … »; offline the button is greyed with its reason and nothing leaves',
       'F', tags=('fuel',), designs=('standard',), screens=True, langs4=False,
@@ -14285,6 +14286,7 @@ def f374(c):
       'my.vatsim.net/pilots/flightplan, no official prefill so no parameter, no request of the suite to that host, no token; French only '
       '(SOG-0680); invented identifiers')
 def f378(c):
+    import urllib.parse
     # the gesture recorded in order: the copy (clipboard) and the tab (window.open), both stubbed, nothing leaves the page
     c.page.add_init_script(script="""window.__acts = [];
       window.open = (u, t, f) => { window.__acts.push(['open', String(u), t, f]); return null; };
@@ -14302,11 +14304,12 @@ def f378(c):
     wait_quote(c)
     to_step(c, 4)
     c.until(f"!!document.querySelector('{FUEL} [data-netrow] [data-do=fplvatsim]')", timeout=15000,
-            what='« Copier et ouvrir VATSIM ↗ » (red before: absent)')
+            what='« Déposer sur VATSIM ↗ » (red before: absent)')
     row = c.js(f"[...document.querySelector('{FUEL} [data-netrow] [data-do=fplvatsim]').parentElement.children].map(b => b.dataset.do || '')")
     c.eq(row, ['fplvatsim'], 'at the Départ step (SOG-0752, 7 Dec); no IVAO button without its identifier', what='place')
     c.eq([norm(c.text(f'{FUEL} [data-netrow] [data-do=fplvatsim]') or ''), norm(c.text(f'{FUEL} [data-netrow] [data-vatsimline]') or '')],
-         ['Copier et ouvrir VATSIM ↗', 'VATSIM n’a pas de préremplissage officiel : le plan est copié, à saisir sur sa page.'],
+         ['Déposer sur VATSIM ↗', 'Nouvel onglet : connexion VATSIM requise, plan de vol prérempli. Rien n’est déposé sans votre '
+          'validation sur la page VATSIM. Le plan est aussi copié : collez-le si la page ne l’a pas repris.'],  # 15 Dec 2026, K1748
          'the words of the button and of its line', what='words')
     c.js(f"document.querySelector('{FUEL} [data-netrow]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F378_{c.design}_390_{c.lang}.png')
@@ -14315,8 +14318,9 @@ def f378(c):
     text = c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent")
     c.eq([a[0] for a in acts], ['copy', 'open'], 'the copy started, then the tab, both within the click itself', what='in the gesture')
     c.eq(acts[0][1], text, 'the copied text is the plan of the copy for Eurocontrol', what='same text')
-    c.eq(acts[1][1:], ['https://my.vatsim.net/pilots/flightplan', '_blank', 'noopener,noreferrer'],
-         'VATSIM\'s filing page, a fixed address (no field of the plan in it), a new tab that does not see the suite', what='page')
+    c.eq(acts[1][1:], ['https://my.vatsim.net/pilots/flightplan/beta?raw=' + urllib.parse.quote(text, safe="-_.!~*'()"), '_blank',
+                       'noopener,noreferrer'],
+         'VATSIM\'s filing page prefilled by the copied text (the user, 15 Dec 2026; K1748), a new tab that does not see the suite', what='page')
     said = "(window.__notes || []).slice(window.__n0).map(n => n.replace(/[\\s\u00a0\u202f]+/g, ' '))"
     c.until(f"{said}.some(n => n.startsWith('Plan de vol copié, page de VATSIM ouverte'))", timeout=15000, what='the notification of the check')
     notes = c.js(said)
@@ -14344,6 +14348,136 @@ def f378(c):
     c.settle()
     c.js(f"document.querySelector('{FUEL} [data-netrow]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F378_{c.design}_1280_{c.lang}.png')
+
+
+_K1748_HOST = 'https://my.vatsim.net/pilots/flightplan/beta'
+_K1748_LINE = ('Nouvel onglet : connexion VATSIM requise, plan de vol prérempli. Rien n’est déposé sans votre validation sur la page VATSIM. '
+               'Le plan est aussi copié : collez-le si la page ne l’a pas repris.')
+_K1748_DOUBT = 'Prérempli tel quel, à vérifier sur la page VATSIM : route (périmée).'
+_K1748_LONG = 'Trop long pour l’adresse : le plan est copié, à coller sur la page.'
+
+
+@case('K1748', 'VATSIM prefilled: « Déposer sur VATSIM ↗ » copies the plan THEN opens my.vatsim.net/pilots/flightplan/beta?raw=<the text of the copy>, '
+      'one key, no « & », the address at most 8000 characters (beyond: the page WITHOUT parameter, the plan copied, « Trop long pour '
+      'l’adresse … »); a refused field greys it with its cause; a stale route leaves as it is, said with the line common to IVAO; the line '
+      'of IVAO and of VATSIM is one key with the network as parameter; « VATSIM n’a pas de préremplissage officiel » is gone', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
+      rule='15 Dec 2026, the user (« remplir le fpl vatsim. utiliser « ?raw=<CHAINE_ICAO_FPL> ». on sait déjà faire le fpl icao. url : '
+      'https://my.vatsim.net/pilots/flightplan/beta »), Sécurisation\'s written opinion (FAVORABLE) and the ergonomist\'s words; the '
+      'touched texts in four languages (out of the SOG-0680 debt); invented identifiers; no page of VATSIM is loaded')
+def k1748(c):
+    import urllib.parse
+    # 1. the pure builder and the Départ block (fpl_vatsim.js urlOf, departHtml), on invented messages
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    got = c.js("""async () => {
+      const FPL = await import('/modules/fuel/fpl.js'), IV = await import('/modules/fuel/fpl_ivao.js'), VS = await import('/modules/fuel/fpl_vatsim.js'),
+        at = new Date(Date.UTC(2031, 2, 4, 9, 35)),
+        base = { id: 'XQT12', type: 'C30J', typeOfficial: true, wake: 'M', dep: 'XQAA', arr: 'XQZZ', reg: 'FXQAB', eobt: { at, now: false },
+          speedKt: 330, levelFt: 27000, routeText: 'XQAA LUGEN UN10 NEPIX XQZZ', eetMin: 72 },
+        tt = (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k] ?? ''),
+        sp = x => String(x || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(),
+        m = FPL.message(base), text = m.text, sound = VS.urlOf(text), u = new URL(sound.url),
+        room = VS.MAX_URL - (VS.HOST.length + '?raw='.length), edge = VS.urlOf('A'.repeat(room)), over = VS.urlOf('A'.repeat(room + 1)),
+        names = [['Vol'], ['Route'], ['Carburant'], ['Masse'], ['Départ']], ctx = { identity: { vatsim: '1234567' }, net: { online: () => true } },
+        block = plan => { const d = document.createElement('div'); d.innerHTML = VS.departHtml(ctx, null, plan, tt, x => x, names);
+          const b = d.querySelector('[data-do=fplvatsim]');
+          return { btn: sp(b?.textContent), off: b?.getAttribute('aria-disabled') === 'true',
+                   lines: [...d.querySelectorAll('p')].map(p => [Object.keys(p.dataset)[0], sp(p.textContent)]) }; },
+        long = text + ' ' + 'LUGEN UN10 NEPIX '.repeat(600);
+      return { host: u.host, path: u.pathname, q: sound.url.split('?').length - 1, amp: sound.url.includes('&'), keys: [...u.searchParams.keys()],
+        exact: sound.url === VS.HOST + '?raw=' + encodeURIComponent(text), back: u.searchParams.get('raw') === text, nl: text.includes('\\n'),
+        len: sound.url.length, longFlag: sound.long, max: [VS.MAX_URL, VS.MAX_URL === IV.MAX_URL],
+        edge: [edge.url.length, edge.long], over: [over.url, over.long], big: VS.urlOf(long),
+        sound: block([[], '', false, text]), stale: block([[], '', true, text]), tooLong: block([[], '', false, long]),
+        bad: block([['altn'], 'dégagement (quatre lettres)', false, text]), none: block(null),
+        four: [VS.TX.button, VS.TX.also, VS.TX.long, IV.TX.line, IV.TX.doubt, IV.TX.item.stale].map(r => r.length),
+        oldGone: !JSON.stringify(VS.TX).includes('préremplissage') && !('line' in VS.TX) && !('doubt' in VS.TX) };
+    }""")
+    c.eq([got['host'], got['path'], got['q'], got['amp'], got['keys']], ['my.vatsim.net', '/pilots/flightplan/beta', 1, False, ['raw']],
+         'the address: VATSIM\'s host and its /beta path, one « ? », one key « raw », no « & »', what='address')
+    c.eq([got['exact'], got['back'], got['nl']], [True, True, True], 'raw = encodeURIComponent of the WHOLE text of the copy, line breaks '
+         'included; read back, it is that text', what='raw')
+    c.eq([got['longFlag'], got['len'] <= 8000, got['max']], [False, True, [8000, True]], 'a real plan stays under the 8000 of IVAO (the same constant)',
+         what='length')
+    c.eq([got['edge'], got['over'], got['big']], [[8000, False], [_K1748_HOST, True], {'url': _K1748_HOST, 'long': True}],
+         '8000 characters exactly: with its parameter; one more: the page WITHOUT parameter, never a cut route', what='ceiling')
+    c.eq(got['sound'], {'btn': 'Déposer sur VATSIM ↗', 'off': False, 'lines': [['vatsimline', norm(_K1748_LINE)]]},
+         'a sound plan: the button and its line, the line common to IVAO with « VATSIM », then « Le plan est aussi copié … »', what='sound')
+    c.eq(got['stale'], {'btn': 'Déposer sur VATSIM ↗', 'off': False, 'lines': [['vatsimdoubt', norm(_K1748_DOUBT)], ['vatsimline', norm(_K1748_LINE)]]},
+         'a stale route: active, it leaves as it is, said with the line common to IVAO', what='stale')
+    c.eq(got['tooLong'], {'btn': 'Déposer sur VATSIM ↗', 'off': False, 'lines': [['vatsimlong', norm(_K1748_LONG)], ['vatsimline', norm(_K1748_LINE)]]},
+         'too long for the address: active (the page opens without parameter), said', what='too long')
+    c.eq([got['bad']['off'], got['bad']['lines'][0]], [True, ['netcause', norm('Le plan ne peut pas être copié pour VATSIM : dégagement (quatre '
+                                                                              'lettres). À corriger à l’étape Vol.')]],
+         'a refused field (« mal formé ne part pas »): greyed, its cause', what='refused')
+    c.eq(got['none']['off'], True, 'no plan: greyed', what='no plan')
+    c.eq(got['four'], [4, 4, 4, 4, 4, 4], 'the touched texts in four languages', what='languages')
+    c.eq(got['oldGone'], True, '« VATSIM n’a pas de préremplissage officiel » and the twin line of VATSIM are gone', what='old words')
+    # 2. on the screen, 390, French: the button, its line, the gesture (the copy THEN the tab, in the click)
+    c.page.add_init_script(script="""window.__acts = [];
+      window.open = (u, t, f) => { window.__acts.push(['open', String(u), t, f]); return null; };
+      if (navigator.clipboard) Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true,
+        value: t => { window.__acts.push(['copy', String(t)]); return Promise.resolve(); } });""")
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    net = f'{FUEL} [data-netrow]'
+    docs = [d for d in flight_docs() if d[0] != 'device/identity.json']
+    c.open('fuel', docs=docs, identity={'vatsim': '1234567'})
+    wait_quote(c)
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{net} [data-do=fplvatsim]')", timeout=15000, what='the VATSIM button at the Départ step')
+    c.eq([norm(c.text(f'{net} [data-do=fplvatsim]') or ''), norm(c.text(f'{net} [data-vatsimline]') or '')],
+         ['Déposer sur VATSIM ↗', norm(_K1748_LINE)], 'the words of the button and of its line (red before: « Copier et ouvrir VATSIM ↗ »)',
+         what='screen words')
+    c.js(f"document.querySelector('{net}').scrollIntoView({{block: 'center'}})")
+    c.settle()
+    c.shot(f'K1748_{c.design}_390_{c.lang}_depart.png')
+    acts = c.js(f"(() => {{ document.querySelector('{net} [data-do=fplvatsim]').click(); return window.__acts.slice(); }})()")
+    text = c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent")
+    c.eq([a[0] for a in acts], ['copy', 'open'], 'the copy started, then the tab, both within the click', what='gesture')
+    c.eq(acts[0][1], text, 'the copy: the text of the copy for Eurocontrol, unchanged', what='copy')
+    c.eq(acts[1][1:], [_K1748_HOST + '?raw=' + urllib.parse.quote(text, safe="-_.!~*'()"), '_blank', 'noopener,noreferrer'],
+         'the tab: the /beta page with raw = the copied text, a new tab that does not see the suite', what='tab')
+    # 3. a stale route (taken, then the level changed): active, the address WITH the stale text, the line said (F411's way, no alternate refused)
+    st = _route_launcher(c, ['route/compute'])
+    segs = [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')]
+    st['alts'] = [_alt(1, 'Via UN10', 'LFRS NTS1A LUGEN/N0330F270 UN10 NEPIX MEN1A LFML', 370, 270, segs)]
+    pdocs = [d for d in proc_flight() if d[0] != 'device/identity.json']
+    for d in pdocs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft'] = {'type': 'C30J'}
+    c.open('fuel', docs=proc_docs() + pdocs, airfields=True, identity={'vatsim': '1234567'})
+    wait_quote(c)
+    to_step(c, 1)
+    _compute_now(c, st)
+    c.tap(f'{FUEL} [data-altlist] [data-alt="0"] [data-do="rtake"]')
+    cf_doc(c, lambda d: (d.get('route') or {}).get('from') == 'engine', 'the route taken, written')
+    to_step(c, 0)
+    c.page.fill(f'{FUEL} input[data-k="fl"]', '250')
+    c.page.locator(f'{FUEL} input[data-k="fl"]').dispatch_event('change')
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-rstale]:not([hidden])')", timeout=8000, what='the route marked stale')
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{net} [data-vatsimdoubt]')", timeout=15000, what='the doubtful line of VATSIM on a stale route')
+    c.eq([c.js(f"document.querySelector('{net} [data-do=fplvatsim]').getAttribute('aria-disabled')"), norm(c.text(f'{net} [data-vatsimdoubt]') or '')],
+         [None, norm(_K1748_DOUBT)], 'a stale route: active, said with the common line', what='stale screen')
+    n0 = c.js("window.__acts.length")
+    acts = c.js(f"(() => {{ document.querySelector('{net} [data-do=fplvatsim]').click(); return window.__acts.slice({n0}); }})()")
+    c.eq([a[0] for a in acts], ['copy', 'open'], 'the stale route copied, then the tab', what='stale gesture')
+    c.eq(acts[1][1] if len(acts) > 1 else '', _K1748_HOST + '?raw=' + urllib.parse.quote(acts[0][1] if acts else '', safe="-_.!~*'()"),
+         'the address carries the stale text as it is', what='stale address')
+    # 4. a refused field: greyed with its cause, the click copies and opens nothing
+    for d in pdocs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route']['altn'] = 'X1'   # an alternate the form refuses (four letters)
+    c.open('fuel', docs=proc_docs() + pdocs, airfields=True, identity={'vatsim': '1234567'})
+    wait_quote(c)
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{net} [data-netcause]')", timeout=15000, what='the cause of the greyed VATSIM button')
+    n0 = c.js("window.__acts.length")
+    n = c.js(f"(() => {{ document.querySelector('{net} [data-do=fplvatsim]').click(); return window.__acts.length; }})()")
+    c.eq([c.js(f"document.querySelector('{net} [data-do=fplvatsim]').getAttribute('aria-disabled')"), n - n0], ['true', 0],
+         'a refused field: greyed, the click copies and opens nothing', what='refused screen')
+    c.check_errors()
 
 
 @case('F379', 'A verdict kept with a route taken from the computation is a DATED fact: same rules (rad.start) and same reading '
@@ -15406,7 +15540,7 @@ def f413(c):
 
 _F410_NONE = 'Pour déposer le plan sur IVAO ou VATSIM, renseignez votre identifiant dans Réglages › Identité.'
 _F410_GONE = 'Ne sera pas prérempli sur IVAO\u202f: '
-_F410_DOUBT = 'Prérempli tel quel, à vérifier sur la page d’IVAO\u202f: '
+_F410_DOUBT = 'Prérempli tel quel, à vérifier sur la page IVAO\u202f: '  # one key with VATSIM (15 Dec 2026)
 # the window.open of the page, recorded (nothing leaves the page) — and the plan of IVAO's address, read back
 _F410_OPEN = """window.__opened = []; window.open = (u, t, f) => { window.__opened.push([String(u), t, f]); return null; };"""
 
@@ -15428,7 +15562,7 @@ def _f410_net(c):
         warn: t('[data-ivaowarn]'), doubt: t('[data-ivaodoubt]'), cause: t('[data-netcause]'), vdoubt: t('[data-vatsimdoubt]') }} }})()""")
 
 
-@case('F410', 'Départ step: « Déposer sur IVAO ↗ » and « Copier et ouvrir VATSIM ↗ » are near « Démarrer », no longer at the Route step '
+@case('F410', 'Départ step: « Déposer sur IVAO ↗ » and « Déposer sur VATSIM ↗ » are near « Démarrer », no longer at the Route step '
       '(« Copier pour Eurocontrol » stays there); without any network identifier one line « Pour déposer le plan sur IVAO ou VATSIM, '
       'renseignez votre identifiant dans Réglages › Identité. » with its link; with an IVAO identifier its button alone, its address the whole plan; '
       'without a route IVAO stays active, its address WITHOUT the route nor its time, ONE warning line « Ne sera pas prérempli sur IVAO : '
@@ -15515,7 +15649,7 @@ def f410(c):
 @case('F411', 'Départ step, a route taken then made stale (the level changed) with an alternate the form refuses: « Déposer sur IVAO ↗ » '
       'active; its address WITH the stale route and its time, WITHOUT the refused alternate; two lines, the left-out first « Ne sera pas '
       'prérempli sur IVAO : dégagement (forme refusée). Le reste du plan le sera. », then « Prérempli tel quel, à vérifier sur la page '
-      'd’IVAO : route (périmée). »; the gesture says « incomplet »; « Copier et ouvrir VATSIM ↗ » (the whole text) greyed, its cause '
+      'IVAO : route (périmée). »; the gesture says « incomplet »; « Déposer sur VATSIM ↗ » (the whole text) greyed, its cause '
       'names the field and the step where it is corrected', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule='SOG-0752 reopened (the user, 7 Dec: « une route périmée est une route. libre à ivao d\'accepter ou non. ok pour le warn, mais '
       'tu envoies. », then « champ refusé par le contrôle (mal formé) ne part pas. »; the ergonomist\'s rule 4); a fake launcher, an '
@@ -15571,7 +15705,7 @@ def f411(c):
 
 
 @case('F412', 'The link to IVAO\'s filing page (the pure builder, fpl_ivao.js linkOf, warnLine and saidOf, on invented messages): a sound '
-      'plan → no line; a stale route → the route and its time IN the address, « Prérempli tel quel, à vérifier sur la page d’IVAO : la '
+      'plan → no line; a stale route → the route and its time IN the address, « Prérempli tel quel, à vérifier sur la page IVAO : la '
       'route (périmée). »; no route → neither route nor time, « Ne sera pas prérempli sur IVAO : route et durée (pas encore de '
       'route). Le reste du plan le sera. »; a refused level → no altitude in the address, « niveau de croisière (forme refusée) »; a '
       'character outside the alphabet in the remarks only → the route written, not the remarks; a route without a quote → « durée et vitesse '
@@ -15602,7 +15736,7 @@ def f412(c):
           levelFl: 0, eetMin: 0 }, errors: ['type', 'dep', 'arr', 'speed', 'level', 'route'], notes: {} }, 'noRoute') };
     }""")
     gone = 'Ne sera pas prérempli sur IVAO : '
-    doubt = 'Prérempli tel quel, à vérifier sur la page d’IVAO : '
+    doubt = 'Prérempli tel quel, à vérifier sur la page IVAO : '  # one key with VATSIM (15 Dec 2026)
     partial = 'Plan de vol ouvert sur IVAO, incomplet : à compléter sur la page d’IVAO.'
     so = got['sound']
     c.eq([so['lines'], 'route' in so['plan'], 'eet' in so['plan'], so['said']], [[], True, True, 'Plan de vol ouvert sur IVAO.'],
