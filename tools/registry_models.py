@@ -11,6 +11,8 @@ THE RULE (version RULE, written here and nowhere else; no score, no alias table)
       (2) n(L), or n(L) without its first word when that word is a significant word of M or L, begins with the key of the type, and the end of the key falls on a boundary of L: its end, a character that is not a letter
           or a digit, or a change between a letter and a digit (« DR 400-120 » fits the key DR400; « 1720 » does not fit the key 172);
   the candidates of the row are the codes of the types that fit with the LONGEST key; at most MAX_CODES of them, else the row is not in the table.
+  K-ANONYMITY OF THE MODEL (Sécurisation, lot 5a): the rule only looks at the BEGINNING of the model, the rest passes (« CESSNA 172 DUPONT JEAN »); a line whose maker is empty (shared by fewer than MIN_MAKER aircraft)
+  is written only when its model is carried by at least MIN_MAKER aircraft of the register. Counted by `build` before writing, checked again by `rebuild` at write and at read; a line that fails is not written.
 The table holds one line per distinct (maker, model) with at least one candidate: `[maker, model, [codes]]`. The maker is the one the register keeps AFTER k-anonymity (a maker shared by fewer than MIN_MAKER aircraft
 is empty, as in the register); a line is rebuilt and revalidated at write like the register itself (`registry_fr.publish`); no registration, no serial number, no aerodrome, no count goes in. It is published beside the
 register in the private repository of the group only (never in the archive), and kept on this workstation under data/local/registry/. The Doc 8643 comes from the cache of this workstation (© ICAO, read here, never
@@ -122,12 +124,15 @@ def fits(maker, model, significant, by_head):
 def build(rows, types):
     """The lines of the table from the rows of the register (rebuilt: five cells, k-anonymity applied) and the types of the Doc: [[maker, model, [codes]]], sorted, one per distinct (maker, model)."""
     significant, by_head = _index(types)
+    carried = collections.Counter(r[2] for r in rows)
     seen, out = set(), []
     for r in rows:
         key = (r[1], r[2])
         if key in seen:
             continue
         seen.add(key)
+        if not r[1] and carried[r[2]] < R.MIN_MAKER:
+            continue
         codes = fits(r[1], r[2], significant, by_head)
         if codes:
             out.append([r[1], r[2], codes])
@@ -140,19 +145,20 @@ def rebuild(doc, rows):
     aircraft among `rows`, the rows of the register; with `rows` None the makers are not compared), a model of the register's form, one to MAX_CODES codes of the form of a designator, distinct lines. (lines, date) or None."""
     if not isinstance(doc, dict) or doc.get('columns') != COLUMNS or doc.get('rule') != RULE or not isinstance(doc.get('rows'), list) or len(doc['rows']) > MAX_ROWS:
         return None
-    kept = None
+    kept = carried = None
     if rows is not None:
         who = collections.defaultdict(set)
         for r in rows:
             who[r[1]].add(r[0])
         kept = {m for m, s in who.items() if m and len(s) >= R.MIN_MAKER}
+        carried = collections.Counter(r[2] for r in rows)
     out, seen = [], set()
     for r in doc['rows']:
         if not (isinstance(r, list) and len(r) == 3 and isinstance(r[0], str) and isinstance(r[1], str) and isinstance(r[2], list) and 1 <= len(r[2]) <= MAX_CODES
                 and all(isinstance(c, str) and CODE.fullmatch(c) for c in r[2])):
             continue
         maker, model = R._clean(r[0]), R._clean(r[1])
-        if not model or (kept is not None and maker and maker not in kept) or (maker, model) in seen:
+        if not model or (kept is not None and maker and maker not in kept) or (carried is not None and not maker and carried[model] < R.MIN_MAKER) or (maker, model) in seen:
             continue
         seen.add((maker, model))
         out.append([maker, model, sorted(set(r[2]))])
@@ -226,7 +232,10 @@ def update(data_dir, publish, root=None):
 _cache = {}
 
 
-def _load(path, key_name, rows=None):
+def _load(path, key_name, register):
+    """The table of `path`, rebuilt like at write against the rows of `register` (the register of the same place, already rebuilt: its makers are kept, its models counted); None without a register to compare with."""
+    if not register or not isinstance(register.get('rows'), list):
+        return None
     try:
         if R._is_link(path) or not os.path.isfile(path):
             return None
@@ -235,12 +244,12 @@ def _load(path, key_name, rows=None):
             return None
     except OSError:
         return None
-    key = (path, st.st_mtime_ns, st.st_size)
+    key = (path, st.st_mtime_ns, st.st_size, id(register))
     if _cache.get(key_name, (None,))[0] != key:
         try:
             with open(path, encoding='utf-8') as f:
-                got = rebuild(json.load(f), rows)
-        except (OSError, ValueError, RecursionError, MemoryError):
+                got = rebuild(json.load(f), register['rows'])
+        except (OSError, ValueError, RecursionError, MemoryError, IndexError, TypeError, KeyError):
             return None
         _cache[key_name] = (key, None if got is None else {(m, l): c for m, l, c in got[0]})
     return _cache[key_name][1]
@@ -248,7 +257,8 @@ def _load(path, key_name, rows=None):
 
 def load(data_dir):
     """The table kept on this workstation as { (maker, model): [codes] }, or None."""
-    return _load(os.path.join(str(data_dir), 'local', 'registry', OUT_NAME), 'local')
+    local = os.path.join(str(data_dir), 'local', 'registry')
+    return _load(os.path.join(local, OUT_NAME), 'local', R.load(local))
 
 
 def load_published(data_dir):
@@ -259,4 +269,4 @@ def load_published(data_dir):
             return None
     except OSError:
         return None
-    return _load(os.path.join(folder, OUT_NAME), 'published')
+    return _load(os.path.join(folder, OUT_NAME), 'published', R.load_published(str(data_dir)))
