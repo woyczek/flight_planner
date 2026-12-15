@@ -3285,3 +3285,11 @@ Target: the SPEC's procedures and route sections rewritten as the current state;
   time). The rejected variant (the slope driving the fuel's descent) is not kept. The sheet's `tod.gradientFtPerNm` / `tod.bufferNm`
   drive nothing in V3 any more; they stay in the sheet (none removed) until the ergonomist decides: the V3 sheet editor does not show
   them (only its comparison table of an import names them), the V2 planner shows « TOD 300 ft/NM + 5 NM » and computes its own TOD.
+
+## 15 December 2026 — Without a base, the card at the top speaks alone (lot B, the ergonomist's BON; case F447)
+- Seen on a station without a base (online or with the launcher): the bottom of Fuel said « Aucune fiche : créez-en une dans Maintenance › Aéronefs… » with « Créer dans Maintenance », a second call on the first screen, and online it contradicts « pour regarder ».
+- The rule sits in the common function « ce qui manque à ce calcul » (`sheet_gaps.js`), not screen by screen: `missing(C, calc, S)` answers `base` first while `S.noBase` holds (set when `no_base.js` draws the card from `AeroDB.baseAbsent()`, which it now returns); `say` then says nothing.
+- So the level decision is empty and the result bar is not drawn (`hidden`) while there is no quote; the Sheets tab stays, nothing is closed. Once a base exists, the sheet is the cause again: F443 unchanged.
+- The bar is hidden by a rule of the module (`.fu-result[hidden]`: `.f-bar` of the frame sets `display: flex`), and emptied too (a screen reader does not read what is hidden, nor does `textContent`).
+- The bench publishes no base unless asked: F443, F444 and F445 now open Fuel with a base (`aero=True`), their expectation unchanged — « with a base and no sheet » is what they hold.
+- `modules/fuel/module.js` stays at 11121 lines (I65): a comment line folded onto its statement.

@@ -16729,11 +16729,44 @@ def _f444_open(c, aircraft, sheet=None):
     for d in docs:
         if d[0].endswith('current_flight.json'):
             d[1]['aircraft'] = aircraft
-    c.open('fuel', docs=docs + ([['aircraft/sheets/%s.json' % sheet['id'], sheet, 'document']] if sheet else []))
+    c.open('fuel', docs=docs + ([['aircraft/sheets/%s.json' % sheet['id'], sheet, 'document']] if sheet else []), aero=True)  # a base: the sheet is the cause (F447)
     to_step(c, 0)
     c.until(f"!!document.querySelector('{FUEL} [data-do=levelauto]')?.disabled && !!document.querySelector('{FUEL} [data-lvlwhy] [data-lvlmain]')", timeout=15000,
             what='« Auto » greyed, its cause under the level row')
     c.wait(400)
+
+
+@case('F447', 'No aeronautical base, the first cause: the card at the top says it alone, the result bar is not drawn and no « Aucune fiche » is said; '
+      'with a base and no sheet, the bar « Aucune fiche… » and its gesture come back (F443 unchanged)', 'F', tags=('fuel',),
+      designs=('standard',), night=False,
+      rule="The ergonomist's BON, 15 Dec 2026, lot B (first screen), through the relay: on a station without a base the bottom of Fuel said « Aucune fiche : créez-en une dans "
+           "Maintenance › Aéronefs… » with « Créer dans Maintenance », a second call on the first screen; the rule is in the common function « ce qui manque à ce calcul » "
+           "(sheet_gaps.js): the missing base is the FIRST cause, the card at the top says it (baseAbsent) and the bottom bar is not drawn; the sheet is the cause again once the base exists")
+def f447(c):
+    # the answer of AeroDB.baseAbsent(), invented, switched by window.__absent (aerodb loads base_absent.js only when the function is not there)
+    c.context.add_init_script("""(() => { window.__absent = !/absent=0/.test(document.cookie); window.AeroDBBaseAbsent = async () => window.__absent ? {
+      text: ['Inventé : pas de base.', 'Invented: no base.', 'Erfunden: keine Basis.', 'Inventado: sin base.'],
+      action: { label: ['Inventé construire', 'Invented build', 'Erfunden bauen', 'Inventado construir'], href: '?app=maintenance#data?base=build' } } : null })()""")
+    c.open('fuel', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.settle()
+    c.until("!!document.querySelector('[data-module=fuel] [data-nobase] .f-card')", timeout=15000, what='the card at the top says there is no base')
+    c.wait(800)
+    r = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim(), M = document.querySelector('[data-module=fuel]'), bar = M.querySelector('[data-block="result"]');
+      return { top: [...M.querySelectorAll('[data-nobase] p')].map(p => n(p.textContent)), bar: !!bar && !!(bar.offsetWidth || bar.offsetHeight), nosheet: n(M.textContent).includes('Aucune fiche'),
+               go: M.querySelectorAll('[data-nosheet-go]').length } }""")
+    c.eq(r, {'top': ['Inventé : pas de base.', 'Inventé construire'], 'bar': False, 'nosheet': False, 'go': 0},
+         'no base: the card at the top alone; no result bar, no « Aucune fiche », no « Créer dans Maintenance » (red before: the bar said « Aucune fiche… » with its gesture)', what='no base')
+    c.shot(f'F447_fuel_nobase_{c.width}.png')
+    # a base exists (AeroDB answers null): the sheet is the cause again, the bar and its gesture are back
+    c.context.add_cookies([{'name': 'absent', 'value': '0', 'url': c.base}])
+    c.open('fuel', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.settle()
+    c.until("!!document.querySelector('[data-module=fuel] [data-block=\"result\"] a[data-nosheet-go]')", timeout=15000, what='the bar and its gesture')
+    r = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim(), M = document.querySelector('[data-module=fuel]'), bar = M.querySelector('[data-block="result"]');
+      return { top: [...M.querySelectorAll('[data-nobase] p')].map(p => n(p.textContent)), bar: !!(bar.offsetWidth || bar.offsetHeight), res: n(bar.querySelector('[data-res] span').textContent) } }""")
+    c.eq(r, {'top': [], 'bar': True, 'res': 'Aucune fiche : créez-en une dans Maintenance › Aéronefs, ou choisissez un type (estimation).'},
+         'a base: no card at the top, the bar says « Aucune fiche… » again', what='base')
+    c.check_errors()
 
 
 @case('F444', 'An incomplete aircraft sheet: « Auto » and the quote name the missing field by its label of the sheet screen and offer « Compléter la fiche » (the editor of '
@@ -16885,7 +16918,7 @@ def f446(c):
       rule="The relay, 15 Dec 2026, for the alpha: « Pour un testeur au niveau Courant, Maintenance est grisée et la phrase n'a pas de lien … « Créer dans Maintenance » "
            "(TX.createInMaint, sans texte neuf) sous noSheet, aux deux endroits, avec un cas » — the existing gesture of the list of sheets, no new text")
 def f443(c):
-    c.open('fuel', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.open('fuel', docs=[['device/level.json', {'level': 2}, 'cache']], aero=True)  # a base on the station: without one, the card at the top speaks alone (F447)
     c.settle()
     c.until("!!document.querySelector('[data-module=fuel] [data-dec] [data-nosheet-go] a')", timeout=15000,
             what='the gesture under « Aucune fiche » of the level decision (red before: the sentence alone, no gesture)')

@@ -4,12 +4,14 @@
 //   - fiche incomplète : « Niveau automatique indisponible : la fiche « <nom> » n'a pas de <champ>. » (le devis : « Pas de devis : … »), puis
 //     « Compléter la fiche », qui ouvre l'éditeur de CETTE fiche sur le premier champ manquant. Le champ est nommé par son libellé de
 //     l'écran des fiches, mot pour mot (PROFILE_FIELDS d'aerodb traduit par FIELD_TX de modules/aircraft) ; au-delà de trois : « et n autres ».
+// La base aéronautique absente est la PREMIÈRE cause (l'ergonome, 15/12, lot B) : tant qu'elle manque, la carte du haut le dit (AeroDB.baseAbsent,
+// no_base.js) et rien d'autre ne parle ici — ni « Aucune fiche », ni la barre du résultat ; la fiche redevient la cause dès que la base existe.
 // Les mots sont ici ; ce fichier ne garde aucun état.
 //
 // API :
-//   missing(C, calc) → { kind: 'none' | 'type' | 'gaps', fields } : calc 'level' (le modèle de performances, FuelModel.perfGaps), 'quote'
+//   missing(C, calc, S) → { kind: 'base' | 'none' | 'type' | 'gaps', fields } : 'base' quand la base manque (S.noBase, posé par la carte du haut) ; calc 'level' (le modèle de performances, FuelModel.perfGaps), 'quote'
 //     (la vitesse vraie et le débit de croisière) ou 'time' (la vitesse vraie : les temps du plan de navigation, l'ETA de la Carte) ; C : le calcul courant ({ sheet, source, perf, q, qIn }) ; 'none' quand rien ne manque (ou qu'on ne sait pas quoi).
-//   say(C, calc, tt, S, link, fallback) → null quand rien ne manque, sinon { main, link: { href, label, attr } | null } ; S : l'état de Carburant
+//   say(C, calc, tt, S, link, fallback) → null quand rien ne manque ou que la base manque (la carte du haut parle), sinon { main, link: { href, label, attr } | null } ; S : l'état de Carburant
 //     (S.A : aerodb, label, lib ; S.flight.aircraft.type : le type du vol, sans fiche du tout celui de « Créer la fiche ») ; link(id) :
 //     l'adresse de l'éditeur de la fiche id, '' pour la création ; fallback : la phrase d'aujourd'hui du cas « pas de fiche ».
 //   html(said, esc) → la phrase et son lien, en HTML (le devis) ; '' sans phrase.
@@ -58,8 +60,12 @@ const typeOnly = sheet => !sheet || String(sheet.id || '').startsWith('TYPE_');
 const codeOf = sheet => String(sheet?.icao || sheet?.type || String(sheet?.id || '').replace(/^TYPE_/, '') || '');
 
 /** Ce qui manque à la fiche pour ce calcul (voir l'en-tête). */
-export function missing(C, calc) {
+export function missing(C, calc, S) {
   const sheet = C?.sheet;
+  if (S?.noBase) return {
+    kind: 'base',
+    fields: []
+  };
   if (typeOnly(sheet)) return {
     kind: 'type',
     fields: []
@@ -108,9 +114,9 @@ export function say(C, calc, tt, S, link, fallback) {
       link,
       fallback
     },
-    m = missing(C, calc),
+    m = missing(C, calc, S),
     sheet = C?.sheet;
-  if (m.kind === 'none') return null;
+  if (m.kind === 'none' || m.kind === 'base') return null;
   if (m.kind === 'type') {
     const code = codeOf(sheet) || String(type || '').toUpperCase();
     return {

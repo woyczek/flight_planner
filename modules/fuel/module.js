@@ -2922,7 +2922,7 @@ ${AWX.CSS}
 /* barre de résultat compacte (module étroit : téléphone, volet de la vue double) : le contexte sur une ligne, le chiffre,
    puis trois tuiles sur une rangée, libellé et valeur chacun sur une ligne. Règles du module sur .f-bar et .f-tiles
    (primitives du cadre inchangées). */
-[data-module="fuel"] .fu-result{display:block;padding:8px 12px}
+[data-module="fuel"] .fu-result{display:block;padding:8px 12px}[data-module="fuel"] .fu-result[hidden]{display:none}
 [data-module="fuel"] .fu-result:is(:has(>[data-res]:empty),[data-loading]){min-height:6.9em} /* SOG-0750 : la place du devis réservée avant son premier calcul (rien ne saute) */
 [data-module="fuel"] .fu-result .fu-ctx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--sog-size-s)}
 [data-module="fuel"] .fu-result .fu-acline{display:inline;padding:0;min-height:0;font:inherit;font-weight:600;vertical-align:baseline}
@@ -3048,7 +3048,7 @@ function renderPlanBody() {
     <div class="f-card fu-hide" data-progcard><h2>${esc(tt(TX.progTitle))}</h2><div data-prog></div><p class="f-muted">${esc(tt(TX.progHint))}</p></div>
     <div class="f-card" data-block="fms"><h2>${esc(tt(TX.fmsTitle))}</h2><p class="f-muted">${esc(tt(TX.fmsHint))}</p><div class="f-row">${[['xp11', TX.fmsXp11], ['xp10', TX.fmsXp10], ['pln', TX.fmsPln]].map(([k, t]) => `<button type="button" data-do="fms" data-fms="${k}" disabled>${esc(tt(t))}</button>`).join('')}</div></div>`, true)}
   <div class="f-bar fu-result" data-block="result"><div class="fu-inst" data-inst hidden></div><div data-res aria-live="polite"></div></div>`;
-  import('./no_base.js').then(m => S && m.card(S.ctx, S.body, tt, esc)); // « base absente » ; S nul : écran quitté
+  import('./no_base.js').then(m => S && m.card(S.ctx, S.body, tt, esc)).then(a => a && S && (S.noBase = true, refresh())); // S nul : quitté
   S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), pilotGesture(e), onPlanInput(
     e)); // SOG-0750 : un geste n'attend jamais
   S.body.onkeydown = e => {
@@ -9237,6 +9237,7 @@ function refresh(now = false) {
       sheet
     } = C,
     $ = s => S.body.querySelector(s),
+    nb = SG.missing(C, 'quote', S).kind === 'base', // la base absente, première cause : la carte du haut parle seule (lot B)
     unit = sheet?.unit || 'kg';
   if (levelAuto(C)) return; // SOG-0056 : un nouveau niveau « Auto » posé, le dessin est refait à ce niveau
   shareProfile(C);
@@ -9265,7 +9266,7 @@ function refresh(now = false) {
   })));
   // décision du niveau
   const dec = $('[data-dec]');
-  if (!sheet) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.noSheet))}</p><p data-nosheet-go><a class="f-btn" href="?app=maintenance#aircraft?view=sheets">${esc(tt(TX.createInMaint))}</a></p>`;
+  if (!sheet) dec.innerHTML = nb ? '' : `<p class="f-muted">${esc(tt(TX.noSheet))}</p><p data-nosheet-go><a class="f-btn" href="?app=maintenance#aircraft?view=sheets">${esc(tt(TX.createInMaint))}</a></p>`;
   else if (!C.perf) dec.innerHTML = SG.gapHtml(C, 'level', tt, S, maintenanceLink, esc) || `<p class="f-muted">${esc(tt(TX.noModel))}</p>`;
   else if (!q) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.noDistance))}</p>`;
   else if (!D) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.reasons.short))}</p>`;
@@ -9276,12 +9277,11 @@ function refresh(now = false) {
     </div>
     ${D.gap ? `<p class="f-warn">${esc(tt(TX.gap, { fl: flTxt(D.gap.from), r: tt(TX.reasons[D.gap.reason] || TX.reasons.thrust) }))}</p>` : ''}
     <div class="f-row"><button type="button" data-do="level" data-ft="${D.best.h}">${esc(tt(TX.use, { fl: flTxt(D.best.h) }))}</button>${D.fast.h !== D.best.h ? `<button type="button" data-do="level" data-ft="${D.fast.h}">${esc(tt(TX.use, { fl: flTxt(D.fast.h) }))}</button>` : ''}<span class="f-muted">${esc(tt(TX.decisionHint))}</span></div>`;
-  // date du vol passée : la ligne de l'étape Vol et celle du résultat (le plan), jamais bloquantes
-  const past = pastDateText();
+  const past = pastDateText(); // date du vol passée : la ligne de l'étape Vol et celle du résultat (le plan), jamais bloquantes
   setLine('pastdate', said('reserve', past));
-  // résultat collant : sa partie annoncée (la ligne d'instruments, au-dessus, ne l'est pas : SOG-0048)
   const res = $('[data-block="result"] > [data-res]');
-  if (!q) res.innerHTML = SG.gapHtml(C, 'quote', tt, S, maintenanceLink, esc) || `<span class="f-muted">${esc(tt(sheet ? TX.noDistance : TX.noSheet))}</span>${sheet ? '' : ` <a class="f-btn" data-nosheet-go href="?app=maintenance#aircraft?view=sheets">${esc(tt(TX.createInMaint))}</a>`}`;
+  res.parentElement.hidden = nb && !q; // résultat collant (SOG-0048) ; sans base, pas de barre (lot B)
+  if (!q) res.innerHTML = nb ? '' : SG.gapHtml(C, 'quote', tt, S, maintenanceLink, esc) || `<span class="f-muted">${esc(tt(sheet ? TX.noDistance : TX.noSheet))}</span>${sheet ? '' : ` <a class="f-btn" data-nosheet-go href="?app=maintenance#aircraft?view=sheets">${esc(tt(TX.createInMaint))}</a>`}`;
   else if (!q.hasFuel) res.innerHTML = SG.html(SG.say(C, 'quote', tt, S, maintenanceLink, tt(TX.noFuel)), esc); // le champ manquant nommé
   else {
     const range = !q.windKnown && Number.isFinite(q.blockLow) && Number.isFinite(q.blockHigh) && Math.round(q.blockLow) !== Math.round(q
