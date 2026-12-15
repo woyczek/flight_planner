@@ -154,7 +154,12 @@ def read(job, args, ctx):
             today = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
             if args['action'] == 'published':
                 return aero_chart_local.published(ctx['data'], today)
-            return aero_chart_local.state(ctx['data'], today) if args['action'] == 'local' else aero_chart_local.circuits(ctx['data'], args['icao'], today)
+            if args['action'] == 'local':
+                got = aero_chart_local.state(ctx['data'], today)
+                running = ctx['running']() if callable(ctx.get('running')) else None      # the launcher's own question « which work holds the place? » (tools/regen_jobs.py): a reading of the charts is under way
+                got['reading'] = bool(isinstance(running, dict) and (running.get('set'), running.get('verb')) == ('base', 'charts-build'))
+                return got
+            return aero_chart_local.circuits(ctx['data'], args['icao'], today)
         if args['action'] == 'circuit-text':      # SOG-0917: the facts of the traffic circuit written in the AD 4 sheet of Bosnia and Herzegovina (zones/ba/, revalidated, read only)
             import bhansa_facts
             return bhansa_facts.read(ctx['data'], args['icao'])

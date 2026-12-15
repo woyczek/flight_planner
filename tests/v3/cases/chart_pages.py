@@ -4671,3 +4671,33 @@ def k1776(c):
     old = Old()
     B._reading(old, 'vac', 1)(2, 5)
     c.eq(old.steps, [('lecture des cartes VAC', 3, 6, 'charts')], 'a job that does not take the rank yet gets the count alone', what='old job')
+
+
+@case('K1777', 'Why a chart is not served yet (SOG-0903 lot 4, the fourth cause): `base/charts { action: local }` says whether a reading of the charts is under way (the launcher\'s own work, nothing else), and AeroDB.chartReadCause(icao) '
+      'answers reading | unread | stale | read | absent | null — « reading » only for a chart on the workstation, not read yet, while the reading runs; never a sentence, never « absent » or « failed » for a chart that is being read',
+      'K', static=True,
+      rule='the ergonomist (15 Dec 2026, lot 4 (c)): the fourth cause « lecture des cartes en cours », written by Features in the sentence of the Map, never as « absente » or « calage échoué » for a chart not read yet')
+def k1777(c):
+    A, L = _mod(), _local()
+    RJ = _verbs()
+    read, _check = RJ.REGISTRY[('base', 'charts')]
+    d = Data()
+    try:
+        ask = lambda running: read(_Job(), {'action': 'local'}, {'data': d.root, **({'running': running} if running is not None else {})})  # noqa: E731
+        c.eq(ask(None)['reading'], False, 'a launcher that does not say which work runs: not reading', what='no hook')
+        c.eq(ask(lambda: None)['reading'], False, 'no work holds the place: not reading', what='idle')
+        c.eq(ask(lambda: {'set': 'base', 'verb': 'charts-build', 'step': 'x'})['reading'], True, 'the reading of the charts holds the place: reading', what='reading')
+        c.eq(ask(lambda: {'set': 'base', 'verb': 'update'})['reading'], False, 'another work (the base build): not a reading of the charts', what='other')
+        c.eq(ask(lambda: 'charts-build')['reading'], False, 'an answer that is not the summary of a work: not reading', what='garbage')
+    finally:
+        d.close()
+    body = ("const good={ok:true,onDisk:10,read:6,calibrated:3,stale:0,cycle:'2026-11-26',stopped:false,complete:false,aerodromes:{LFPG:'read',LFQQ:'unread',LFRK:'stale'}};"
+            "const L=(x)=>CP.acceptLocal({...good,...x},'2026-11-26');const cause=(l,i)=>CP.readCause(l,i);"
+            "return {idle:L({}).reading,run:L({reading:true}).reading,bad:L({reading:'yes'}).reading,"
+            "causes:['LFPG','LFQQ','LFRK','LFXX','lfqq',7].map(i=>[cause(L({reading:true}),i),cause(L({}),i)]),"
+            "notOk:[cause({state:'busy'},'LFQQ'),cause(null,'LFQQ'),cause({state:'ok'},'LFQQ')]};")
+    r = _cp_run(c, body)
+    c.eq((r['idle'], r['run'], r['bad']), (False, True, False), 'the page reads `reading` as a boolean only', what='accept')
+    c.eq(r['causes'], [['read', 'read'], ['reading', 'unread'], ['stale', 'stale'], ['absent', 'absent'], [None, None], [None, None]],
+         'read, stale: as they are; not read: « reading » while the reading runs, « unread » otherwise; a terrain with nothing on the workstation: absent; a bad code: none', what='causes')
+    c.eq(r['notOk'], [None, None, None], 'no state, no cause', what='not ok')

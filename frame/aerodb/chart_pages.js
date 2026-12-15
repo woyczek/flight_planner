@@ -447,8 +447,18 @@
       outdated: !!(now && res.cycle && res.cycle < now),
       stopped: res.stopped,
       complete: res.complete,
+      reading: res.reading === true,
       aerodromes: Object.fromEntries(keys.map(k => [k, a[k]]))
     };
+  }
+
+  /** Pourquoi une carte d'un terrain n'est pas (encore) servie, d'après l'état des cartes de CE poste (`local`, la réponse de acceptLocal) : 'reading' (la carte est sur le poste, pas encore lue, et la lecture des cartes
+   *  tourne : elle le sera, sans rien faire), 'unread' (sur le poste, pas encore lue, rien ne tourne), 'stale' (lue par d'anciens lecteurs : encore servie, à relire), 'read', 'absent' (rien sur ce poste pour ce
+   *  terrain), ou null si l'état n'est pas connu. Jamais une phrase : l'écran écrit les siennes. */
+  function readCause(local, icao) {
+    if (!plain(local) || local.state !== 'ok' || !plain(local.aerodromes) || typeof icao !== 'string' || !ICAO.test(icao)) return null;
+    const s = own(local.aerodromes, icao) ? local.aerodromes[icao] : null;
+    return s === null ? 'absent' : s === 'unread' ? local.reading === true ? 'reading' : 'unread' : s;
   }
 
   /** Lit l'état des cartes de CE poste par le travail du lanceur (`job`, ou ce qui l'empêche : 'no-launcher', 'paired') ; un
@@ -1184,6 +1194,7 @@
     read,
     pages,
     acceptLocal,
+    readCause,
     local,
     pdfReady,
     acceptCircuits,
