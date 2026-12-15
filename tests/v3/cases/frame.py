@@ -547,7 +547,7 @@ def a15(c):
                const t = e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(); return base3.some(b => t.startsWith(b)) })""", base3,
             timeout=10000, what='the loading note is replaced by nothing (the base is there)')
     c.eq(info_row(c, 'base'), None, 'a line for the base is still in the Status block', what='Status row after the read')
-    c.step('P5', 3, 'the access is cut and the base not kept: it says the access is not set')
+    c.step('P5', 3, 'the access is cut and the base not kept: the screen that needs the base says so; the Status block has no line (absent is not failed)')
     c.page.evaluate("localStorage.removeItem('githubData:frame')")
     # the access lives in device/keys.json (taken over from localStorage at the first launch): cutting it is forgetting that file
     forget(c.page, [p for p, _, _ in aero_docs()] + ['device/keys.json'], base=c.base)
@@ -560,7 +560,7 @@ def a15(c):
     c.ok(any(n.startswith(want) for n in notes), f'notes {notes!r}', f'one says "{want}"')
     btn = c.js("[...document.querySelectorAll('.mp-notes [data-go=\"settings\"]')].map(b => b.textContent)")
     c.eq([norm(b) for b in btn], [norm(tx(MAPS_M, 'toAccess', c.lang))], 'the note carries one button to Settings', what='buttons')
-    c.eq(info_row(c, 'base'), norm(tx(FRAME, 'noaccess', c.lang, after='base: {')), 'the Status block says it too', what='Status row')
+    c.eq(info_row(c, 'base'), None, 'the Status block carries no « access not set » line: a device never set up asks nothing (15 Dec 2026, the ergonomist)', what='Status row')
 SLOW = """() => {
   if (window.__slow) return;
   const get = IDBObjectStore.prototype.get, slow = window.__slow = { ms: 0 };
@@ -12599,7 +12599,8 @@ def a371(c):
     rows = c.js("[...document.querySelectorAll('[data-card=\"status\"] .f-status-row')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())")
     c.ok(any(norm(x) for x in rows), rows, 'the status block has its lines')
     c.eq([x for x in rows if word.lower() in x.lower()], [], f'no line of the status block names « {word} » (it is the screen it is shown on)', what='no self-reference')
-    c.eq(sum(1 for x in rows if c.lang == 'fr' and 'Touchez pour régler l’accès' in x), 1 if c.lang == 'fr' else 0, 'the access line says « Touchez pour régler l’accès » (French run)', what='access hint')
+    # 15 Dec 2026 (the ergonomist): a device with no launcher and no repository has no « access not set » line (absent is not failed), so the hint is no longer drawn there
+    c.eq(sum(1 for x in rows if 'Touchez pour régler l’accès' in x), 0, 'the status block draws no access hint on a device never set up', what='access hint')
 
 
 @case('A372', "Maintenance › Administration › Folders of this computer: a long Windows path breaks into lines instead of making the page scroll sideways (SOG-0585, found reading the captures of the frame texts lot 1): at 390 px the page is no wider than the screen and the whole path is read", 'A',
