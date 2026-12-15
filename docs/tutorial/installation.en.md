@@ -9,6 +9,11 @@
 - A computer running **Windows** 10 or 11, with **Chrome or Edge**: one of the two is required, because the aeronautical
   base is built in it. On **Mac**, the launcher and the libraries are provided, but installation with a Homebrew Python
   is not yet confirmed on a Mac: tell us what you see.
+- On **Linux**, the launcher (`lancer.sh`) is provided with **Python 3.11 to 3.14**: if it is missing, it offers to
+  install it through your distribution's package manager (apt, dnf, pacman or zypper), with your administrator
+  password. The base is built in **Chrome, Chromium or Edge**, found at their usual locations (the distribution's
+  package, `/opt`, snap); a Flatpak version is not found. This is **provided, not yet confirmed**: tell us what you
+  see.
 - An Internet connection to install and to build the base. No duration is promised: it depends on the countries you
   choose and on your connection.
 - No account to start with. For detailed France: your SIA account (free).
@@ -17,15 +22,21 @@
 
 1. Unzip the file wherever you like (right-click, "Extract All"). You get the folder
    `xplane-web-suite-6.0.0-alpha.6`.
-2. In that folder, double-click `lancer.cmd` (Mac: `sh lancer.sh`). The launcher installs Python if it is missing,
+2. In that folder, double-click `lancer.cmd` (Mac and Linux: in a terminal opened in that folder, `sh lancer.sh`).
+   The launcher installs Python if it is missing,
    starts the suite and opens your browser on `http://127.0.0.1:8000/frame/`. Leave its window open: closing it
    stops the suite. If Windows asks for confirmation for a file that came from the Internet, accept.
 
 ## The first screen
 
-The suite opens on **Pilot › Fuel**. It holds no data: the screen says so ("No aeronautical base on this computer.").
-The language follows the browser; to change it: cogwheel (**Settings**) › **Display** › **Language**. The "Trigram?"
-pill can wait.
+The suite opens on **Pilot › Fuel**. The archive holds no data: in a new browser, the screen says so ("No aeronautical
+base on this computer."). The language follows the browser; to change it: cogwheel (**Settings**) › **Display** ›
+**Language**. The "Trigram?" pill can wait.
+
+Have you already run a version of the suite on this computer? Your browser has kept your settings and your data. If the
+screen announces an access error: Settings › Where your data lives › “Cut access”. To start again from a fresh
+computer, clear the site data for 127.0.0.1:8000 in your browser settings: your settings, your drafts and your waiting
+sends on this browser are then lost.
 
 ## Build a base
 
@@ -70,7 +81,7 @@ Go back to **Pilot › Fuel**.
 
 The base is built without anything more. For the suite to also read PDFs (VAC and eAIP charts with their calibration,
 VFR points of the VAC charts, ground plans, procedures, PDF sheets), double-click once on
-`installer_bibliotheques.cmd` (Mac: `sh installer_bibliotheques.sh`), answer `o` to the PDF reading (OCR is
+`installer_bibliotheques.cmd` (Mac and Linux: `sh installer_bibliotheques.sh`), answer `o` to the PDF reading (OCR is
 optional), then restart the suite. Without these libraries, these charts stay unread.
 
 ## Attach a repository later
@@ -114,6 +125,7 @@ List read from the code, not measured on the network: it is not exhaustive, espe
 | www.aviationfanatic.com | As a last resort for a type, on the "Download" button |
 | s3.openaip.net | The aeronautical base, on the "Build" button (openAIP, non-commercial licence) |
 | services6.arcgis.com, aip.enaire.es, aip.dfs.de | The base for the United States, Spain or Germany, on the "Build" button |
+| www.ead.eurocontrol.int | The publications of a country read through the EAD, on the "Read with the EAD" button, only with your EAD credentials |
 | metar.vatsim.net, avwx.rest | Weather without the launcher; avwx.rest only with a key you entered |
 | cdn.jsdelivr.net | The worldwide base of aerodromes, when an old page meets an unknown airfield |
 | flotte.defa-virtual.fr | A company's website, only if a company is set |
@@ -126,5 +138,5 @@ without checking when).
 The full refresh of the types, in the old Planner, also contacts airframedb.com.
 
 **Turn off the weather at startup**: in PowerShell, opened in the suite folder, type
-`$env:SOG_NO_WEATHER_AUTO='1'; .\lancer.cmd` (Mac: `SOG_NO_WEATHER_AUTO=1 sh lancer.sh`). It stays off as long as the
+`$env:SOG_NO_WEATHER_AUTO='1'; .\lancer.cmd` (Mac and Linux: `SOG_NO_WEATHER_AUTO=1 sh lancer.sh`). It stays off as long as the
 suite is started this way.

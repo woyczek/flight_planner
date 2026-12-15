@@ -9,6 +9,11 @@
 - Un ordinateur sous **Windows** 10 ou 11, avec **Chrome ou Edge** : l'un des deux est nécessaire, la base aéronautique
   s'y construit. Sur **Mac**, le lanceur et les bibliothèques sont prévus, mais l'installation avec un Python de Homebrew
   n'est pas encore confirmée sur un Mac : dites-nous ce que vous voyez.
+- Sous **Linux**, le lanceur (`lancer.sh`) est prévu avec **Python 3.11 à 3.14** : s'il manque, il propose de l'installer
+  par le gestionnaire de paquets de votre distribution (apt, dnf, pacman ou zypper), avec votre mot de passe
+  d'administrateur. La base se construit dans **Chrome, Chromium ou Edge**, retrouvés à leurs emplacements habituels
+  (paquet de la distribution, `/opt`, snap) ; une version Flatpak n'est pas retrouvée. C'est **prévu, pas encore
+  confirmé** : dites-nous ce que vous voyez.
 - Une connexion à Internet pour installer et pour construire la base. Aucune durée n'est promise : elle dépend des pays
   choisis et de votre connexion.
 - Aucun compte pour commencer. Pour la France détaillée : votre compte du SIA (gratuit).
@@ -17,15 +22,21 @@
 
 1. Dézippez le fichier où vous voulez (clic droit, « Extraire tout »). Vous obtenez le dossier
    `xplane-web-suite-6.0.0-alpha.6`.
-2. Dans ce dossier, double-cliquez sur `lancer.cmd` (Mac : `sh lancer.sh`). Le lanceur installe Python s'il manque,
+2. Dans ce dossier, double-cliquez sur `lancer.cmd` (Mac et Linux : dans un terminal ouvert dans ce dossier,
+   `sh lancer.sh`). Le lanceur installe Python s'il manque,
    démarre la suite et ouvre votre navigateur sur `http://127.0.0.1:8000/frame/`. Laissez sa fenêtre ouverte : la fermer
    arrête la suite. Si Windows demande confirmation pour un fichier venu d'Internet, acceptez.
 
 ## Le premier écran
 
-La suite s'ouvre sur **Pilote › Carburant**. Elle ne contient aucune donnée : l'écran l'annonce (« Aucune base
-aéronautique sur ce poste. »). La langue suit le navigateur ; pour la changer : roue dentée (**Réglages**) ›
-**Affichage** › **Langue**. La pastille « Trigramme ? » peut attendre.
+La suite s'ouvre sur **Pilote › Carburant**. L'archive ne contient aucune donnée : sur un navigateur neuf, l'écran
+l'annonce (« Aucune base aéronautique sur ce poste. »). La langue suit le navigateur ; pour la changer : roue dentée
+(**Réglages**) › **Affichage** › **Langue**. La pastille « Trigramme ? » peut attendre.
+
+Vous avez déjà lancé une version de la suite sur cet ordinateur ? Votre navigateur a gardé vos réglages et vos données.
+Si l'écran annonce une erreur d'accès : Réglages › Où vivent vos données › « Couper l’accès ». Pour repartir d'un poste
+neuf, effacez les données du site 127.0.0.1:8000 dans les réglages de votre navigateur : vos réglages, vos brouillons et
+vos envois en attente sur ce navigateur sont alors perdus.
 
 ## Construire une base
 
@@ -71,7 +82,7 @@ Revenez à **Pilote › Carburant**.
 
 La base se construit sans rien de plus. Pour que la suite lise en plus les PDF (cartes VAC et eAIP avec leur calage,
 points VFR des cartes VAC, plans au sol, procédures, fiches PDF), double-cliquez une fois sur
-`installer_bibliotheques.cmd` (Mac : `sh installer_bibliotheques.sh`), répondez `o` à la lecture des PDF (l'OCR est
+`installer_bibliotheques.cmd` (Mac et Linux : `sh installer_bibliotheques.sh`), répondez `o` à la lecture des PDF (l'OCR est
 facultatif), puis relancez la suite. Sans ces bibliothèques, ces cartes restent non lues.
 
 ## Rattacher un dépôt plus tard
@@ -115,6 +126,7 @@ Liste lue dans le code, pas mesurée sur le réseau : elle n'est pas exhaustiv
 | www.aviationfanatic.com | En dernier recours pour un type, au bouton « Télécharger » |
 | s3.openaip.net | La base aéronautique, au bouton « Construire » (openAIP, licence non commerciale) |
 | services6.arcgis.com, aip.enaire.es, aip.dfs.de | La base des États-Unis, de l'Espagne ou de l'Allemagne, au bouton « Construire » |
+| www.ead.eurocontrol.int | Les publications d'un pays lu par l'EAD, au geste « Lire avec l'EAD », seulement avec vos identifiants EAD |
 | metar.vatsim.net, avwx.rest | La météo sans lanceur ; avwx.rest seulement avec une clé saisie |
 | cdn.jsdelivr.net | La base mondiale des aérodromes, quand une ancienne page rencontre un terrain inconnu |
 | flotte.defa-virtual.fr | Le site d'une compagnie, seulement si une compagnie est réglée |
@@ -127,5 +139,5 @@ vector.openstreetmap.org, server.arcgisonline.com, unpkg.com, atc-bookings.vatsi
 Le rafraîchissement complet des types, dans l'ancien Planificateur, contacte aussi airframedb.com.
 
 **Couper la météo du démarrage** : dans PowerShell, ouvert dans le dossier de la suite, tapez
-`$env:SOG_NO_WEATHER_AUTO='1'; .\lancer.cmd` (Mac : `SOG_NO_WEATHER_AUTO=1 sh lancer.sh`). Elle reste coupée tant que la
+`$env:SOG_NO_WEATHER_AUTO='1'; .\lancer.cmd` (Mac et Linux : `SOG_NO_WEATHER_AUTO=1 sh lancer.sh`). Elle reste coupée tant que la
 suite est lancée ainsi.
