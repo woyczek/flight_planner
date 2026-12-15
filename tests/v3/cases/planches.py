@@ -842,7 +842,7 @@ def l1411(c):
         got = c.js(_FACT)
         c.eq(got['text'], text, 'the sentence of the cause, with the verdict')
         c.eq(got['word'], 'ce poste seulement', 'the word of the line, in place of « à exporter »')
-    c.eq(c.js(_FACT)['sub'], ['Un calage livré existe aussi : le vôtre passe devant.'], 'a delivered verdict behind the one of this computer is said')
+    c.eq(c.js(_FACT)['sub'], ['Un calage livré existe aussi\u202f: le vôtre passe devant.'], 'a delivered verdict behind the one of this computer is said')
     # a delivered verdict that is not applied: the sentence of its cause
     _pick(c, SHA['vac'], 'LFXA', 'pending')
     got = c.js(_FACT)
