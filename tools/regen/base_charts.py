@@ -31,10 +31,10 @@ def check_build(a):
 
 
 def check_read(a):
-    """{ action: 'status' }, { action: 'local' }, { action: 'published' }, { action: 'review' }, { action: 'page', icao }, { action: 'circuits', icao }, { action: 'traces', icao } or { action: 'circuit-text', icao } (SOG-0917) and nothing else."""
+    """{ action: 'status' }, { action: 'local' }, { action: 'published' }, { action: 'review' }, { action: 'queue' }, { action: 'page', icao }, { action: 'circuits', icao }, { action: 'traces', icao } or { action: 'circuit-text', icao } (SOG-0917) and nothing else."""
     if not isinstance(a, dict):
         return None
-    if a.get('action') in ('status', 'local', 'published', 'review') and set(a) == {'action'}:
+    if a.get('action') in ('status', 'local', 'published', 'review', 'queue') and set(a) == {'action'}:
         return {'action': a['action']}
     icao = a.get('icao')
     if a.get('action') in ('page', 'circuits', 'traces', 'circuit-text') and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
@@ -145,6 +145,9 @@ def read(job, args, ctx):
         if args['action'] == 'traces':
             import aero_traces
             return aero_traces.read(ctx['data'], args['icao'], cancelled=job.cancelled)
+        if args['action'] == 'queue':      # SOG-0903 lot 2 (lot A): the cards of the page « Planches » (tools/charts_queue.py: read only, closed fields, bounded, no path, no PDF opened)
+            import charts_queue
+            return charts_queue.queue(ctx['data'], cancelled=job.cancelled)
         if args['action'] == 'review':      # SOG-0889 (b): the counts of the line « Tracés relus » of Données (read only, no path, no trace)
             import aero_traces
             return aero_traces.review_state(ctx['data'], cancelled=job.cancelled)

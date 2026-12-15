@@ -1378,14 +1378,17 @@ def k1503(c):
     c.eq([w for w in ('fetch', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'document', 'charts-build', 'importScripts') if w in code], [],
          'the reader has no network, no storage, no DOM and never names the build verb', what='writes nothing')
     adb = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
-    i = adb.find('async chartPages(icao)')
-    block = adb[i:adb.find('\n      },', i)] if i >= 0 else ''
+    i = adb.find('chartPages: icao =>')
+    block = adb[i:adb.find(',\n', i)] if i >= 0 else ''
     # since K1561 (chartsLocal) the guards of the launcher live in ONE helper, chartsJob, that chartPages and chartsLocal both call (aerodb.js is at its ceiling, SOG-0678):
-    # the same guards are required there, and read() of chart_pages.js turns the reason into its state before asking anything
+    # the same guards are required there, and read() of chart_pages.js turns the reason into its state before asking anything; the reading and the link are in chart_pages.js pages() (SOG-0903 lot A, aerodb.js gave the room)
     j = adb.find('const chartsJob = ')
     helper = adb[j:adb.find(';\n', j)] if j >= 0 else ''
+    k = src.find('async function pages(job, icao, procedures, procEntry, procLib, cycle)')
+    body_pages = src[k:src.find('\n  }', k)] if k >= 0 else ''
     c.ok(i >= 0 and j >= 0 and "loadOwn('chart_pages.js', 'AeroDBChartPages')" in helper and "launcher.job('regen/job', body)" in helper and 'launcher.info().lan' in helper
-         and "'paired'" in helper and "'no-launcher'" in helper and 'await chartsJob()' in block and 'CP.read(job, k)' in block and 'CP.link(r, await CP.charted(k, api.procedures,' in block
+         and "'paired'" in helper and "'no-launcher'" in helper and 'chartsJob().then(job => window.AeroDBChartPages.pages(job, icao, api.procedures, procEntry, procLib' in block and 'await read(job, k)' in body_pages
+         and 'link(r, await charted(k, procedures, procEntry, procLib), cycle)' in body_pages
          and re.search(r"async function read\(job, icao, o = \{\}\) \{\s*if \(typeof job === 'string'\) return \{\s*state: job\s*\};", src), block[:300] + ' | ' + helper[:300],
          'AeroDB.chartPages reads through the launcher of THIS workstation (refused when paired), links with its own procedures', what='wiring')
 
@@ -4335,3 +4338,125 @@ def k1732(c):
     c.eq([refused(lambda: N._numbers(v)) for v in ([huge], [float('nan')], [1, 2.5])], ['refused', 'refused', 'taken'], 'the arrays of a page read by the native child', what='native')
     c.eq(N.box_of('{"box": [0, 0, ' + str(huge) + ', 10, 0, 0, 10, 10, 0]}'), None, 'the geometry of a page: none', what='box')
 
+
+
+_AUTO_GEOREF = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 12.5, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 595, 842],
+                'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}
+
+
+def _queue_pages(A):
+    e = lambda page, **kw: entry(A, **{'sha256': sha('queue'), 'page': page, 'aerodrome': 'LFXA', 'genres': ['IAC'], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731
+    return [e(1, georef=dict(_AUTO_GEOREF), confirmed=3, bytes=1000, runway='27R'), e(2, why='no-frame'), e(3, why='not-aligned'), e(4, why='few-graduations'), e(5, title='AD_2_LFXA_secret_name.pdf', titleFrom='file'),
+            e(6, state='stale'), e(7, why='contradicted')]
+
+
+@case('K1772', 'The queue of the charts to check (SOG-0903 lot 2, lot A; base/charts { action: \'queue\' }, tools/charts_queue.py): read only, the closed fields of a card, a page read as « no frame » apart, no path and no file name '
+      'in the answer, the stale pages counted and not served, the answer bounded, a refused file said without its path', 'K', static=True,
+      rule='Sécurisation (15 Dec 2026, conditions of the calibration service, lot A): one GET verb without a free parameter, only the planned fields, the file capped before reading, the answer capped with its truncated count, '
+           'no path, no str(exception), no PDF name; the page writes by esc() / textContent')
+def k1772(c):
+    A = _mod()
+    RJ = _verbs()
+    import charts_queue as Q
+    read, check_read = RJ.REGISTRY[('base', 'charts')]
+    c.eq((check_read({'action': 'queue'}), check_read({'action': 'queue', 'icao': 'LFXA'}), check_read({'action': 'queue', 'x': 1}), check_read({'action': 'Queue'})), ({'action': 'queue'}, None, None, None),
+         'the verb: `queue` takes no argument, any other key or spelling is refused', what='arguments')
+    d = Data()
+    try:
+        r = read(_Job(), {'action': 'queue'}, {'data': d.root})
+        c.eq((r, os.path.exists(os.path.join(d.root, *A.FOLDER))), ({'ok': True, 'present': False}, False), 'no file: absent, nothing created', what='absent')
+        file = d.path(*A.FOLDER, A.NAME)
+        with open(file, 'wb') as f:
+            f.write(raw(A, document(A, _queue_pages(A))))
+        before = open(file, 'rb').read()
+        r = read(_Job(), {'action': 'queue'}, {'data': d.root})
+        c.eq((r['ok'], r['present'], r['stale'], r['truncated'], len(r['cards'])), (True, True, 1, 0, 6), 'six current pages served, the stale one counted', what='counts')
+        by = {k['page']: k for k in r['cards']}
+        c.eq(by[1], {'sha256': sha('queue'), 'page': 1, 'icao': 'LFXA', 'kind': 'IAC', 'name': 'PELE 2B', 'runway': '27R', 'bytes': 1000, 'status': 'pending', 'method': 'grid', 'controlled': True,
+                     'residualPt': 12.5, 'points': 3, 'georef': {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': _AUTO_GEOREF['corners']}, 'box': [0, 0, 595, 842]},
+             'a calibrated page: pending (no verdict yet), the method, the calage frame, the box; nothing else of the entry', what='calibrated')
+        c.eq([(by[p]['status'], by[p].get('cause')) for p in (2, 3, 4, 7)], [('nogrid', 'no-frame'), ('uncalibrated', 'skewed-graduations'), ('uncalibrated', 'few-graduations'), ('uncalibrated', 'contradicted')],
+             'a page without a calage: « no frame » apart (no grid to read), the cause of the index in the words of the screen', what='causes')
+        c.eq(('name' in by[5], by[5]['status']), (False, 'uncalibrated'), 'a title taken from a file name is left out', what='file name')
+        text = json.dumps(r)
+        c.eq([w for w in ('secret_name', '.pdf', '\\\\', ':/', d.root, 'titleFrom', 'genreFrom') if w in text], [], 'no file name, path, drive letter or internal field in the answer', what='leaks')
+        c.eq(open(file, 'rb').read(), before, 'the read writes nothing', what='read-only')
+        # the answer is bounded: the cards that do not fit are counted
+        saved = Q.MAX_ANSWER
+        try:
+            Q.MAX_ANSWER = 900
+            cut = Q.queue(d.root)
+        finally:
+            Q.MAX_ANSWER = saved
+        c.eq((len(cut['cards']) < 6, cut['truncated'] + len(cut['cards'])), (True, 6), 'a bounded answer says how many cards it left out', what='bounded')
+        # a refused file is said by its closed code, never by a path
+        with open(file, 'wb') as f:
+            f.write(b'{"schema": 1, "pages": [' + b'1,' * 10 + b'1]}')
+        bad = read(_Job(), {'action': 'queue'}, {'data': d.root})
+        c.eq((bad['ok'], bad['present'], re.fullmatch(r'[a-z-]{1,40}', bad.get('refused', '')) is not None, d.root in json.dumps(bad)), (True, False, True, False), 'a file the reader refuses: no cards, a closed code, no path', what='refused')
+        with open(file, 'wb') as f:
+            f.write(b' ' * (A.MAX_FILE + 1))
+        big = read(_Job(), {'action': 'queue'}, {'data': d.root})
+        c.eq((big['present'], big.get('refused')), (False, 'too-large'), 'a file over its cap is refused before it is read', what='too large')
+    finally:
+        d.tmp.cleanup()
+    # the whole path of the page reads the same closed fields
+    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-frame', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+
+
+@case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
+      'contradicts its calage refuses the whole answer; busy is not « nothing to check »; the airfields are joined by the base and a failing base leaves them without a name', 'K', static=True,
+      rule='SPEC § 13 of the page contract; Sécurisation (15 Dec 2026): the answer of the launcher is untrusted data; the page writes by esc() / textContent; a tampered file never reaches the screen')
+def k1773(c):
+    card = {'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA', 'kind': 'IAC', 'name': 'PELE 2B', 'status': 'pending', 'method': 'grid', 'controlled': True, 'residualPt': 12.5, 'points': 3,
+            'georef': {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1, 45], [2, 45], [2, 44], [1, 44]]}, 'box': [0, 0, 595, 842]}
+    nogrid = {'sha256': 'b' * 64, 'page': 2, 'icao': 'LFXB', 'kind': 'IAC', 'status': 'nogrid', 'georef': None, 'cause': 'no-frame'}
+    bad = {
+        'unknown field': {**card, 'path': 'C:\\x'},
+        'missing field': {k: v for k, v in card.items() if k != 'kind'},
+        'upper sha': {**card, 'sha256': 'A' * 64},
+        'boolean page': {**card, 'page': True},
+        'page 2001': {**card, 'page': 2001},
+        'genre PDC': {**card, 'kind': 'PDC'},
+        'status unknown': {**card, 'status': 'good'},
+        'bidi name': {**card, 'name': 'ILS‮27'},
+        'name 201': {**card, 'name': 'x' * 201},
+        'runway 37': {**card, 'runway': '37'},
+        'bytes 0': {**card, 'bytes': 0},
+        'method unknown': {**card, 'method': 'guess'},
+        'corner out of range': {**card, 'georef': {**card['georef'], 'corners': [[181, 0], [2, 45], [2, 44], [1, 44]]}},
+        'frame not bl': {**card, 'georef': {**card['georef'], 'frame': 'tl'}},
+        'box inverted': {**card, 'georef': {**card['georef'], 'box': [10, 10, 0, 0]}},
+        'nan residual': {**card, 'residualPt': None},
+        'pending without method': {k: v for k, v in card.items() if k != 'method'},
+        'nogrid with a calage': {**nogrid, 'georef': card['georef'], 'method': 'grid'},
+        'cause on a pending card': {**card, 'cause': 'no-frame'},
+        'cause unknown': {**nogrid, 'cause': 'because'},
+        'residual without controlled': {k: v for k, v in card.items() if k != 'controlled'},
+    }
+    body = ("const good=" + json.dumps(card) + ",ng=" + json.dumps(nogrid) + ",bad=" + json.dumps(bad) + ";const ok=(cards,x={})=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:1,truncated:0,...x});"
+            "const asked=[];const job=async b=>{asked.push(b);return ok([good,ng]);};"
+            "const named=async i=>{if(i==='LFXB')throw new Error('x');return {name:'Test field',lat:45.5,lon:2.5,elev:100};};"
+            "const full=await CP.queue(job,{aerodromes:async q=>[await named(q.icao)]});"
+            "return {good:CP.acceptQueue(ok([good,ng])),"
+            "bad:Object.fromEntries(Object.entries(bad).map(([k,e])=>[k,CP.acceptQueue(ok([good,e])).state+(CP.acceptQueue(ok([good,e])).reason||'')])),"
+            "dup:CP.acceptQueue(ok([good,good])),extra:CP.acceptQueue(ok([good],{x:1})).state,missing:CP.acceptQueue({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards:[]}).state,"
+            "busy:CP.acceptQueue({ok:false,reason:'busy'}),absent:CP.acceptQueue({ok:true,present:false}),cancelled:CP.acceptQueue({ok:false,cancelled:true}),garbage:CP.acceptQueue('x'),"
+            "refusedFile:CP.acceptQueue({ok:true,present:false,refused:'bad-shape'}),many:CP.acceptQueue(ok(Array.from({length:20001},(_, i)=>({...good,page:1+i%2000,sha256:String(i).padStart(64,'0')})))).state,"
+            "asked,full:{state:full.state,airfields:full.airfields,cards:full.cards.length},"
+            "access:[await CP.queue('paired',{}),await CP.queue('no-launcher',{})],"
+            "thrown:(await CP.queue(async()=>{throw new Error('boom C:\\\\secret')},{})),"
+            "retry:await (async()=>{let n=0;const r=await CP.queue(async()=>(++n<3?{ok:false,reason:'busy'}:ok([good])),{aerodromes:async()=>[]},{wait:async()=>{}});return [r.state,n];})()};")
+    r = _cp_run(c, body)
+    c.eq((r['good']['state'], len(r['good']['cards']), r['good']['stale'], r['good']['truncated']), ('ok', 2, 1, 0), 'a valid answer is read', what='good')
+    c.eq(r['good']['cards'][0], card, 'a card is read field for field, nothing added', what='card')
+    c.eq({k: v for k, v in r['bad'].items() if v != 'refusedbad-shape'}, {}, 'each invalid card refuses the whole answer', what='refused')
+    c.eq((r['dup']['state'], r['extra'], r['missing'], r['many']), ('refused', 'refused', 'refused', 'refused'), 'a card twice, a field more or less in the answer, over 20 000 cards: refused', what='shape')
+    c.eq((r['busy'], r['absent'], r['refusedFile'], r['cancelled'], r['garbage']), ({'state': 'busy'}, {'state': 'absent'}, {'state': 'absent'}, {'state': 'unavailable'}, {'state': 'unavailable'}),
+         'busy is busy (never « nothing to check »), no file is absent, a cancelled read or a non-answer is unavailable', what='states')
+    c.eq(r['asked'], [{'set': 'base', 'verb': 'charts', 'args': {'action': 'queue'}}], 'ONE request, the verb without a free parameter', what='request')
+    c.eq((r['full']['state'], r['full']['cards'], r['full']['airfields']), ('ok', 2, [{'icao': 'LFXA', 'name': 'Test field', 'lat': 45.5, 'lon': 2.5}, {'icao': 'LFXB'}]),
+         'the airfields come from the base (name and position only), a base that fails leaves the airfield without them', what='airfields')
+    c.eq(r['access'], [{'state': 'paired'}, {'state': 'no-launcher'}], 'a paired frame or no launcher: said, nothing asked', what='access')
+    c.eq(r['thrown'], {'state': 'unavailable'}, 'a failing launcher is unavailable, the error text never travels', what='thrown')
+    c.eq(r['retry'], ['ok', 3], 'a busy launcher is asked again, then the answer is read', what='retry')

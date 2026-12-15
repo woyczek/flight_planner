@@ -1003,6 +1003,173 @@
     return next ? [next, cycle] : null;
   }
 
+  /* SOG-0903 lot 2 (lot A du service des calages) : la FILE des cartes à vérifier, base/charts { action: 'queue' } (lecture seule, forme FERMÉE de tools/charts_queue.py : un champ de plus ou de moins refuse TOUTE la
+     réponse), puis les terrains joints à leur nom et à leur position par la base. Aucune valeur lue ne devient un chemin, une commande ou du HTML (l'écran écrit par esc() ou textContent). */
+  const Q_STATUSES = ['pending', 'nogrid', 'uncalibrated'],
+    Q_METHODS = ['publisher', 'grid', 'manual'],
+    Q_CAUSES = ['contradicted', 'few-graduations', 'no-frame', 'skewed-graduations'],
+    Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
+    Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box'],
+    MAX_CARDS = 20000,
+    num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi; // NaN et Infinity échouent la comparaison
+
+  const boxOk = b => Array.isArray(b) && b.length === 4 && b.every(v => num(v, -MAX_COORD, MAX_COORD)) && b[2] - b[0] >= 1 && b[3] - b[
+    1] >= 1;
+  /** Le calage d'une carte : null, ou { frame: 'bl', box, corners (quatre [lon, lat]), blank? (1 à 4 rectangles dans la boîte) } ; false s'il est refusé. */
+  function georefOk(g) {
+    if (g === null) return true;
+    if (!plain(g) || !['frame', 'box', 'corners'].every(k => own(g, k)) || !Object.keys(g).every(k => ['frame', 'box', 'corners', 'blank']
+        .includes(k))) return false;
+    if (g.frame !== 'bl' || !boxOk(g.box) || !Array.isArray(g.corners) || g.corners.length !== 4 || !g.corners.every(p => Array.isArray(
+        p) && p.length === 2 && num(p[0], -180, 180) && num(p[1], -90, 90))) return false;
+    if (own(g, 'blank')) {
+      const b = g.box;
+      if (!Array.isArray(g.blank) || g.blank.length < 1 || g.blank.length > MAX_BLANK) return false;
+      return g.blank.every(r => Array.isArray(r) && r.length === 4 && r.every(v => num(v, -MAX_COORD, MAX_COORD)) && r[2] - r[0] >= 1 &&
+        r[3] - r[1] >= 1 && r[0] >= b[0] - 1 && r[1] >= b[1] - 1 && r[2] <= b[2] + 1 && r[3] <= b[3] + 1);
+    }
+    return true;
+  }
+  /** Une carte revalidée (une copie), ou null : tools/charts_queue.py card(). Le statut dit ce que le calage peut être : `pending` porte une méthode ; `nogrid` et `uncalibrated` n'ont ni méthode ni calage. */
+  function queueCard(c) {
+    if (!plain(c) || !Q_REQUIRED.every(k => own(c, k)) || !Object.keys(c).every(k => Q_REQUIRED.includes(k) || Q_OPTIONAL.includes(k)))
+      return null;
+    if (typeof c.sha256 !== 'string' || !SHA.test(c.sha256) || !int(c.page, 1, MAX_PAGE) || typeof c.icao !== 'string' || !ICAO.test(c
+        .icao) || !GENRES.includes(c.kind) || !Q_STATUSES.includes(c.status) || !georefOk(c.georef)) return null;
+    if (own(c, 'name') && (typeof c.name !== 'string' || c.name.length > MAX_TITLE || BAD.test(c.name))) return null;
+    if (own(c, 'runway') && (typeof c.runway !== 'string' || !RUNWAY.test(c.runway))) return null;
+    if (own(c, 'bytes') && !int(c.bytes, 1, MAX_BYTES)) return null;
+    if (own(c, 'method') && !Q_METHODS.includes(c.method)) return null;
+    if (own(c, 'controlled') && c.controlled !== true) return null;
+    if (own(c, 'residualPt') && (!num(c.residualPt, 0, MAX_RESIDUAL) || !own(c, 'controlled'))) return null;
+    if (own(c, 'points') && !int(c.points, 0, 5000)) return null;
+    if (own(c, 'cause') && (!Q_CAUSES.includes(c.cause) || c.status === 'pending')) return null;
+    if (own(c, 'box') && (!boxOk(c.box) || c.georef === null)) return null;
+    if (c.status === 'pending' ? !own(c, 'method') : own(c, 'method') || c.georef !== null || own(c, 'controlled') || own(c, 'points'))
+      return null;
+    return {
+      ...c,
+      georef: c.georef === null ? null : {
+        ...c.georef
+      }
+    };
+  }
+  /** La réponse de { action: 'queue' } revalidée : { state: 'ok', built, cards, stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' } | { state: 'refused', reason }. */
+  function acceptQueue(res) {
+    if (!plain(res)) return {
+      state: 'unavailable'
+    };
+    if (res.ok === false) {
+      if (res.reason === 'busy') return {
+        state: 'busy'
+      };
+      if (res.cancelled === true) return {
+        state: 'unavailable'
+      };
+      return {
+        state: 'refused',
+        reason: typeof res.reason === 'string' && /^[a-z-]{1,40}$/.test(res.reason) ? res.reason : 'unreadable'
+      };
+    }
+    if (res.ok !== true) return {
+      state: 'unavailable'
+    };
+    if (res.present === false) return {
+      state: 'absent'
+    };
+    const bad = {
+      state: 'refused',
+      reason: 'bad-shape'
+    };
+    if (res.present !== true || Object.keys(res).length !== 6 || !['built', 'cards', 'stale', 'truncated'].every(k => own(res, k)) ||
+      typeof res.built !== 'string' || !BUILT.test(res.built) ||
+      !Array.isArray(res.cards) || res.cards.length > MAX_CARDS || !int(res.stale, 0, 1e9) || !int(res.truncated, 0, 1e9)) return bad;
+    const cards = [],
+      seen = new Set();
+    for (const c of res.cards) {
+      const k = queueCard(c),
+        key = k && `${k.sha256}:${k.page}`;
+      if (!k || seen.has(key)) return bad;
+      seen.add(key);
+      cards.push(k);
+    }
+    return {
+      state: 'ok',
+      built: res.built,
+      cards,
+      stale: res.stale,
+      truncated: res.truncated
+    };
+  }
+  /** Les terrains des cartes : [{ icao, name?, lat?, lon? }] dans l'ordre des codes ; `named(icao)` rend ce que la base sait du terrain ({ name, lat, lon } ou rien) ; un terrain que la base ne connaît pas, ou dont la lecture échoue, n'a pas de nom ni de position. */
+  async function queueAirfields(cards, named) {
+    const codes = [...new Set(cards.map(c => c.icao))].sort(),
+      out = [];
+    for (const icao of codes) {
+      let a = null;
+      try {
+        a = typeof named === 'function' ? await named(icao) : null;
+      } catch {
+        a = null;
+      }
+      const r = plain(a) ? a : {};
+      out.push({
+        icao,
+        ...(typeof r.name === 'string' && r.name.length <= MAX_TITLE && !BAD.test(r.name) ? {
+          name: r.name
+        } : {}),
+        ...(num(r.lat, -90, 90) && num(r.lon, -180, 180) ? {
+          lat: r.lat,
+          lon: r.lon
+        } : {})
+      });
+    }
+    return out;
+  }
+  /** La file : acceptQueue(la réponse du lanceur) puis les terrains (par `api.aerodromes`) ; `job` est le travail du lanceur de CE poste (ou ce qui l'empêche : 'no-launcher', 'paired') ; un lanceur occupé est redemandé comme pour read() de chart_pages.js. */
+  async function queue(job, api, o = {}) {
+    if (typeof job === 'string') return {
+      state: job
+    };
+    const tries = int(o.tries, 1, 8) ? o.tries : 4,
+      wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < tries; i++) {
+      let res;
+      try {
+        res = await job({
+          set: 'base',
+          verb: 'charts',
+          args: {
+            action: 'queue'
+          }
+        });
+      } catch {
+        return {
+          state: 'unavailable'
+        };
+      }
+      const a = acceptQueue(res);
+      if (a.state === 'ok') return {
+        ...a,
+        airfields: await queueAirfields(a.cards, async icao => (await api.aerodromes({
+          icao
+        }))[0])
+      };
+      if (a.state !== 'busy') return a;
+      if (i < tries - 1) await wait(250 * 2 ** i);
+    }
+    return {
+      state: 'busy'
+    };
+  }
+
+  /** Les pages d'un terrain lues sur CE poste et liées à ses fiches (aerodb.js chartPages) : read() puis link() ; `procedures`, `procEntry`, `procLib` : ce que charted() lit des fiches ; `cycle` : le cycle en vigueur. */
+  async function pages(job, icao, procedures, procEntry, procLib, cycle) {
+    const k = String(icao || '').trim().toUpperCase(),
+      r = await read(job, k);
+    return r.state === 'ok' ? link(r, await charted(k, procedures, procEntry, procLib), cycle) : r;
+  }
+
   /** La taille de l'original d'une page superposable déjà rendue par link() (l'index), 0 sinon. */
   const bound = (sha256, page) => DRAWN.get(`${sha256}:${page}`) || 0;
 
@@ -1015,6 +1182,7 @@
     overlay,
     link,
     read,
+    pages,
     acceptLocal,
     local,
     pdfReady,
@@ -1027,6 +1195,8 @@
     traces,
     acceptReview,
     review,
+    acceptQueue,
+    queue,
     VERDICTS,
     WHY,
     CHECK,

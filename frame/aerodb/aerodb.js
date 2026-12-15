@@ -3118,13 +3118,8 @@
       /** Les pages de cartes d'un terrain lues sur CE poste (SPEC § 5 septies, le fichier des pages par le verbe base/charts, lecture seule) et liées à ses fiches (chart_pages.js : le PDF par son empreinte, le nom lu
        *  entier dans le titre ; la page à superposer d'une fiche = sa SEULE page courante calée). { state: 'ok', built, pages, procedures } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' } |
        *  { state: 'refused', reason }. `busy` n'est jamais « aucune carte ». */
-      async chartPages(icao) {
-        const k = String(icao || '').trim().toUpperCase(),
-          job = await chartsJob(),
-          CP = window.AeroDBChartPages, // après le chargement : chartsJob le charge
-          r = await CP.read(job, k);
-        return r.state === 'ok' ? CP.link(r, await CP.charted(k, api.procedures, procEntry, procLib), airacCycles(1, now())[0]) : r;
-      },
+      chartPages: icao => chartsJob().then(job => window.AeroDBChartPages.pages(job, icao, api.procedures, procEntry, procLib,
+        airacCycles(1, now())[0])),
       /** L'état des cartes de CE poste (SPEC § 5 septies, base/charts { action: 'local' }, lecture seule, sans lire de PDF) :
        *  { state: 'ok', onDisk, read, calibrated, stale (les cartes lues par des lecteurs qui ont changé depuis : encore servies, à relire), vac (les VAC de l'atlas sur le disque : 0 = atlas absent de ce poste, null = non dit), cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'stale' | 'unread' } } ou
        *  { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
@@ -3139,6 +3134,8 @@
       vacTraces: (icao, o = {}) => chartsJob().then(j => window.AeroDBChartPages.traces(j, String(icao || '').trim().toUpperCase(), o)),
       /** SOG-0889 (b) : les comptes de la relecture de l'auteur, pour la ligne « Tracés relus » de Données (base/charts { action: 'review' }, lecture seule ; la forme : AeroDBChartPages.acceptReview) : { state: 'ok', … } | { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       chartsReview: () => chartsJob().then(j => window.AeroDBChartPages.review(j)),
+      /** La file des cartes à vérifier (SOG-0903 lot 2, chart_pages.js queue, base/charts { action: 'queue' }, lecture seule) : { state: 'ok', built, airfields, cards, stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' | 'refused' }. */
+      chartQueue: () => chartsJob().then(j => window.AeroDBChartPages.queue(j, api)),
       pdfReady: () => chartsJob().then(j => window.AeroDBChartPages.pdfReady(j)),
       calageState: g => window.AeroDBChartPages?.calageState(g) ?? null,
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :
