@@ -142,6 +142,7 @@ def safe_path(folder, name, pattern=PDF_NAME):
 
 
 PDF_TIMEOUT = 60  # secondes au plus par document lu par pypdf (pdf_pages, pdf_kind)
+START_TIMEOUT = 180  # secondes au plus pour DÉMARRER le processus de lecture (spawn : le module est réimporté) ; le délai ci-dessus ne court qu'ensuite
 OCR_TIMEOUT = 600  # secondes au plus par document lu par OCR (rendu et moteur, plusieurs pages et résolutions) : limited
 
 
@@ -195,6 +196,7 @@ def iac_pages_rows(path, timeout=None):
 def _child(module, task, args, kw, conn):
     """Processus de lecture : fait `module.task(*args, **kw)` et renvoie (nature, résultat ou message)."""
     try:
+        conn.send(('up', None))
         import importlib
         conn.send(('ok', getattr(importlib.import_module(module), task)(*args, **kw)))
     except SystemExit as e:
@@ -216,9 +218,13 @@ def limited(task, path, *args, timeout=None, module=None, **kw):
     proc.start()
     b.close()
     try:
-        if not a.poll(timeout):
-            raise PdfTimeout(f'{Path(path).name}: lecture abandonnée après {timeout} s')
+        if not a.poll(START_TIMEOUT):      # l'enfant dit « up » dès son entrée : un démarrage lent (machine chargée) n'est pas un PDF piégé, et le message dit où ça bloque
+            raise PdfTimeout(f'{Path(path).name}: le processus de lecture n\'a pas démarré après {START_TIMEOUT} s')
         try:
+            if a.recv()[0] != 'up':
+                raise PdfTimeout(f'{Path(path).name}: le processus de lecture a répondu hors protocole')
+            if not a.poll(timeout):
+                raise PdfTimeout(f'{Path(path).name}: lecture abandonnée après {timeout} s')
             kind, val = a.recv()
         except EOFError:
             raise PdfTimeout(f'{Path(path).name}: le processus de lecture s\'est arrêté sans réponse') from None

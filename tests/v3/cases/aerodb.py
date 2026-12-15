@@ -4285,6 +4285,44 @@ def _pdf_of_pages(pages):
     return out + b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, xref)
 
 
+@case('K1747', 'The reading process of a PDF has two budgets: its start (a slow start on a loaded machine is not a trapped PDF) and its work (60 s as before); a process that never starts is stopped, none is left behind', 'K', static=True,
+      rule='K81 red once in the pass on the alpha (two 60 s delays in limited(), not reproduced in 100 replays): the message now says WHERE it waited, and the work budget runs from the moment the child is up')
+def k1747(c):
+    import multiprocessing
+    import sys
+    import tempfile
+    import time
+    from pathlib import Path
+    _eaip(c)                                          # puts tools/ on the path
+    import proc_pdf as P                              # the module itself: START_TIMEOUT is read from ITS globals
+    with tempfile.TemporaryDirectory() as td:
+        Path(td, 'k1747_mod.py').write_text('import time\n\ndef fine(path):\n    return "fine"\n\ndef slow(path):\n    time.sleep(30)\n', encoding='utf-8')
+        sys.path.insert(0, td)
+        started = P.START_TIMEOUT
+        try:
+            c.eq(P.limited('fine', 'x.pdf', module='k1747_mod'), 'fine', 'a reading that answers is given back', what='answer')
+            t = time.time()
+            try:
+                P.limited('slow', 'x.pdf', timeout=2, module='k1747_mod')
+                msg = 'read'
+            except P.PdfTimeout as e:
+                msg = str(e)
+            c.ok(msg == 'x.pdf: lecture abandonnée après 2 s' and time.time() - t < 20, msg, 'the work keeps its own budget: a slow reading is given up after it, with the same words as before', what='work')
+            before = {p.pid for p in multiprocessing.active_children()}
+            P.START_TIMEOUT = 0
+            try:
+                P.limited('fine', 'x.pdf', module='k1747_mod')
+                msg = 'read'
+            except P.PdfTimeout as e:
+                msg = str(e)
+            c.ok(msg == "x.pdf: le processus de lecture n'a pas démarré après 0 s", msg, 'a process that is not up in time is said not to have started', what='start')
+            time.sleep(0.5)
+            c.eq({p.pid for p in multiprocessing.active_children()} - before, set(), 'the process that never answered is stopped and joined: none left behind', what='orphan')
+        finally:
+            P.START_TIMEOUT = started
+            sys.path.remove(td)
+
+
 @case('K81', 'A PDF of two pages is read whole (SOG-0049): the table that runs over the second page of a coding-table PDF is not dropped', 'K', static=True,
       rule='SOG-0049 (6 Nov 2026): « OKASI et PILUL sont sur la seconde page de SID RNAV pour la RWY 20 … il peut y avoir plusieurs pages » -- a coding table may run over several pages of one PDF; the reader read the first page only, now it reads them all, each counted on its own')
 def k81(c):
