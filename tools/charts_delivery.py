@@ -249,6 +249,15 @@ def resolve(e, ctx):
     return v, None
 
 
+def leaving(le, e, ctx):
+    """The entry of the export for the owner's verdict `le` on the page `e`, or None when it cannot leave: a « good » on a page whose calage is not one of the grid with its frame, a calage (good or manual) that fails the
+    check of position. The one place where the export decides; the card says `local-only` for what it refuses."""
+    ex = export_of(le, title_of(e), e)
+    if ex is None or (ex['kind'] in ('good', 'manual') and position(e, ex['georef']['corners'], ctx)):
+        return None
+    return ex
+
+
 def fields(e, ctx):
     """`(verdict, extras)` of a card: the verdict that applies and the closed fields the page needs (`verdict`, `source`, `delivery`, `deliveredBehind`, `withdrawal`, `notApplied`)."""
     key = (e['sha256'], e['page'])
@@ -257,10 +266,10 @@ def fields(e, ctx):
     if v is not None:
         x['verdict'], x['source'] = v['verdict'], v['source']
         if v['source'] == 'local':
-            ex = export_of(v, None, e)
-            x['delivery'] = state_of(key, ex, ctx) if ex is not None else 'todo'
+            ex = leaving(v, e, ctx)
+            x['delivery'] = state_of(key, ex, ctx) if ex is not None else 'local-only'      # `local-only`: a verdict that stays on this workstation (the export refuses it)
             d = ctx['delivered'].get(key)
-            if ex is not None and d is not None and d['kind'] != 'withdrawn' and canon(ex) != canon(d):
+            if d is not None and d['kind'] != 'withdrawn' and (ex is None or canon(ex) != canon(d)):
                 x['deliveredBehind'] = True
         else:
             x['delivery'] = 'delivered'
@@ -284,7 +293,7 @@ def plan(data, ctx=None):
         return {'ok': False, 'reason': 'unavailable'}
     ctx = ctx or context(data)
     pages = {(x['sha256'], x['page']): x for x in doc['pages'] if x['state'] == 'current'}
-    final, items = dict(ctx['delivered']), []
+    final, items, local_only = dict(ctx['delivered']), [], 0
     for key, le in sorted(ctx['local'].items()):
         e = pages.get(key)
         d = ctx['delivered'].get(key)
@@ -292,26 +301,28 @@ def plan(data, ctx=None):
             continue
         if le['verdict'] == 'withdrawn' and (d is None or d['kind'] == 'withdrawn'):
             continue
-        ex = export_of(le, title_of(e), e)
-        if ex is None or (ex['kind'] in ('good', 'manual') and position(e, ex['georef']['corners'], ctx)):
+        ex = leaving(le, e, ctx)
+        if ex is None:
+            if le['verdict'] != 'withdrawn':
+                local_only += 1
             continue
         st = state_of(key, ex, ctx)
         if st != 'delivered':
             final[key] = ex
             items.append((key, ex, st))
     return {'ok': True, 'final': final, 'items': items, 'pages': pages, 'delivered': len(ctx['delivered']),
-            'toExport': sum(1 for _k, _x, s in items if s == 'todo'), 'exported': sum(1 for _k, _x, s in items if s == 'exported')}
+            'toExport': sum(1 for _k, _x, s in items if s == 'todo'), 'exported': sum(1 for _k, _x, s in items if s == 'exported'), 'localOnly': local_only}
 
 
 def delivery(data, root=None):
-    """`base/charts { action: 'delivery' }` (READ ONLY): `{ ok: True, repo, toExport, exported, delivered, entries, truncated, dropped }` — the counts of the three states and the LIST of what the export
+    """`base/charts { action: 'delivery' }` (READ ONLY): `{ ok: True, repo, toExport, exported, delivered, localOnly, entries, truncated, dropped }` — the counts of the three states and the LIST of what the export
     adds to the delivered file, each in the closed fields of a card (`sha256`, `page`, `icao`, `verdict`, `was`, `kind` (the genre of the page), `name`, `runway`); never a path. `dropped`: the entries
     that the three files lost on reading (counted, never served)."""
     ctx = context(data, root)
     p = plan(data, ctx)
     out = {'ok': True, 'repo': has_repo(root), 'dropped': {'local': ctx['localDropped'], 'delivered': ctx['deliveredDropped'], 'export': ctx['exportDropped']}}
     if not p['ok']:
-        return {**out, 'toExport': 0, 'exported': 0, 'delivered': len(ctx['delivered']), 'entries': [], 'truncated': 0}
+        return {**out, 'toExport': 0, 'exported': 0, 'delivered': len(ctx['delivered']), 'localOnly': 0, 'entries': [], 'truncated': 0}
     rows = []
     for key, ex, _st in p['items']:
         e = p['pages'][key]
@@ -323,7 +334,7 @@ def delivery(data, root=None):
         if 'runway' in e:
             row['runway'] = e['runway']
         rows.append(row)
-    return {**out, 'toExport': p['toExport'], 'exported': p['exported'], 'delivered': p['delivered'], 'entries': rows[:MAX_LIST], 'truncated': max(0, len(rows) - MAX_LIST)}
+    return {**out, 'toExport': p['toExport'], 'exported': p['exported'], 'delivered': p['delivered'], 'localOnly': p['localOnly'], 'entries': rows[:MAX_LIST], 'truncated': max(0, len(rows) - MAX_LIST)}
 
 
 def body_of(entries):

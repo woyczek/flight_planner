@@ -4486,14 +4486,16 @@ def k1773(c):
         'behind false': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'todo', 'verdictAt': '2026-12-15T10:00:00Z', 'deliveredBehind': False},
         'withdrawal with a verdict': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'todo', 'verdictAt': '2026-12-15T10:00:00Z', 'withdrawal': 'todo'},
         'withdrawal unknown': {**card, 'withdrawal': 'done'},
+        'delivery unknown': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'never', 'verdictAt': '2026-12-15T10:00:00Z'},
         'notApplied unknown': {**card, 'notApplied': 'later'},
         'notApplied with a verdict': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'delivered', 'delivery': 'delivered', 'notApplied': 'print'},
         'manual verdict without a manual card': {**card, 'status': 'verified', 'verdict': 'manual', 'source': 'delivered', 'delivery': 'delivered'},
     }
     delivered = {**card, 'page': 3, 'status': 'verified', 'verdict': 'good', 'source': 'delivered', 'delivery': 'delivered'}
+    stay = {**card, 'page': 5, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'local-only', 'verdictAt': '2026-12-15T10:00:00Z'}
     mine = {**card, 'page': 4, 'status': 'verified', 'method': 'manual', 'verdict': 'manual', 'source': 'local', 'delivery': 'exported', 'verdictAt': '2026-12-15T10:00:00Z', 'deliveredBehind': True}
     withdrawn = {**nogrid, 'withdrawal': 'exported'}
-    body = ("const good=" + json.dumps(card) + ",dl=" + json.dumps(delivered) + ",mine=" + json.dumps(mine) + ",wd=" + json.dumps(withdrawn) + ",ng=" + json.dumps(nogrid) + ",bad=" + json.dumps(bad) + ";const ok=(cards,x={})=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:1,truncated:0,verdictsDropped:0,delivered:{entries:0,dropped:0,far:0,refused:null},...x});"
+    body = ("const good=" + json.dumps(card) + ",dl=" + json.dumps(delivered) + ",mine=" + json.dumps(mine) + ",wd=" + json.dumps(withdrawn) + ",stay=" + json.dumps(stay) + ",ng=" + json.dumps(nogrid) + ",bad=" + json.dumps(bad) + ";const ok=(cards,x={})=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:1,truncated:0,verdictsDropped:0,delivered:{entries:0,dropped:0,far:0,refused:null},...x});"
             "const asked=[];const job=async b=>{asked.push(b);return ok([good,ng]);};"
             "const named=async i=>{if(i==='LFXB')throw new Error('x');return {name:'Test field',lat:45.5,lon:2.5,elev:100};};"
             "const full=await CP.queue(job,{aerodromes:async q=>[await named(q.icao)]});"
@@ -4506,11 +4508,11 @@ def k1773(c):
             "access:[await CP.queue('paired',{}),await CP.queue('no-launcher',{})],"
             "thrown:(await CP.queue(async()=>{throw new Error('boom C:\\\\secret')},{})),"
             "retry:await (async()=>{let n=0;const r=await CP.queue(async()=>(++n<3?{ok:false,reason:'busy'}:ok([good])),{aerodromes:async()=>[]},{wait:async()=>{}});return [r.state,n];})(),"
-            "kinds:CP.acceptQueue(ok([good,dl,mine,wd])).cards.map(x=>[x.verdict||null,x.source||null,x.delivery||null,x.deliveredBehind||null,x.withdrawal||null]),"
+            "kinds:CP.acceptQueue(ok([good,dl,mine,wd,stay])).cards.map(x=>[x.verdict||null,x.source||null,x.delivery||null,x.deliveredBehind||null,x.withdrawal||null]),"
             "noDelivered:CP.acceptQueue({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards:[],stale:0,truncated:0,verdictsDropped:0}).state,"
             "badDelivered:CP.acceptQueue(ok([],{delivered:{entries:-1,dropped:0,far:0,refused:null}})).state+CP.acceptQueue(ok([],{delivered:{entries:1,dropped:0,far:0,refused:'C:/x'}})).state};")
     r = _cp_run(c, body)
-    c.eq(r['kinds'], [[None] * 5, ['good', 'delivered', 'delivered', None, None], ['manual', 'local', 'exported', True, None], [None, None, None, None, 'exported']],
+    c.eq(r['kinds'], [[None] * 5, ['good', 'delivered', 'delivered', None, None], ['manual', 'local', 'exported', True, None], [None, None, None, None, 'exported'], ['good', 'local', 'local-only', None, None]],
          'the closed fields of the delivery (verdict, source, delivery, deliveredBehind, withdrawal) are read as they come, the screen deduces none', what='delivery fields')
     c.eq((r['noDelivered'], r['badDelivered']), ('refused', 'refusedrefused'), 'an answer without its delivered counts, or with counts out of bounds, is refused', what='delivered counts')
     c.eq((r['good']['state'], len(r['good']['cards']), r['good']['stale'], r['good']['truncated']), ('ok', 2, 1, 0), 'a valid answer is read', what='good')
@@ -5117,7 +5119,7 @@ def k1803(c):
         # the check of position is the same when the export is written: nothing out of bounds is delivered; the owner's own calage is not checked
         before = read(_Job(), {'action': 'delivery'}, {'data': d.root})['toExport']
         c.eq(pk(4, 'manual', georef={**FAR})['card']['status'], 'verified', 'the owner\'s own manual calage far from its aerodrome applies (no check on his own poste)', what='own far')
-        c.eq(read(_Job(), {'action': 'delivery'}, {'data': d.root})['toExport'], before, 'but it is not exported: the same check, the export holds nothing out of bounds', what='export far')
+        c.eq((read(_Job(), {'action': 'delivery'}, {'data': d.root})['toExport'], cards()[K(4)]['delivery'], read(_Job(), {'action': 'delivery'}, {'data': d.root})['localOnly']), (before, 'local-only', 1), 'but it is not exported: the same check, the export holds nothing out of bounds, and the card says it stays on this workstation (`local-only`)', what='export far')
         # the ceilings
         saved_max, saved_file = D.MAX_ENTRIES, D.MAX_FILE
         ask({'action': 'set', 'sha256': sha('queue'), 'page': 4, 'icao': 'LFXA', 'print': cards()[K(4)]['print'], 'verdict': 'not-a-map'})
@@ -5154,13 +5156,13 @@ def k1804(c):
            'was withdrawn': {**wd, 'was': 'withdrawn'}, 'field more': {**row, 'path': 'C:\\x'}, 'missing': {k: v for k, v in row.items() if k != 'icao'}, 'bidi name': {**row, 'name': 'ILS‮27'}, 'name 201': {**row, 'name': 'x' * 201},
            'runway 37': {**row, 'runway': '37'}, 'upper sha': {**row, 'sha256': 'A' * 64}, 'boolean page': {**row, 'page': True}}
     body = ("const row=" + json.dumps(row) + ",wd=" + json.dumps(wd) + ",card=" + json.dumps(card) + ",bad=" + json.dumps(bad) + ";"
-            "const plan=(x={})=>({ok:true,repo:true,dropped:{local:0,delivered:0,export:0},toExport:1,exported:0,delivered:5,entries:[row,wd],truncated:0,...x});"
+            "const plan=(x={})=>({ok:true,repo:true,dropped:{local:0,delivered:0,export:0},toExport:1,exported:0,delivered:5,localOnly:2,entries:[row,wd],truncated:0,...x});"
             "const G=CP.gestures,asked=[];const J=(res)=>async()=>async b=>{asked.push(b);if(res instanceof Error)throw res;return res;};"
             "const pg={sha256:'a'.repeat(64),page:1,icao:'LFXA'};"
             "return {names:Object.keys(G).sort(),"
             "ok:await G.chartDeliveryPlan(J(plan())),"
             "bad:await Promise.all(Object.entries(bad).map(async([k,e])=>k+':'+(await G.chartDeliveryPlan(J(plan({entries:[e]})))).state)),"
-            "shape:[await G.chartDeliveryPlan(J(plan({x:1}))),await G.chartDeliveryPlan(J(plan({toExport:-1}))),await G.chartDeliveryPlan(J(plan({repo:'yes'}))),await G.chartDeliveryPlan(J(plan({dropped:{local:0}}))),"
+            "shape:[await G.chartDeliveryPlan(J(plan({x:1}))),await G.chartDeliveryPlan(J(plan({toExport:-1}))),await G.chartDeliveryPlan(J(plan({localOnly:'2'}))),await G.chartDeliveryPlan(J(plan({repo:'yes'}))),await G.chartDeliveryPlan(J(plan({dropped:{local:0}}))),"
             "await G.chartDeliveryPlan(J(plan({entries:Array.from({length:2001},()=>row)}))),await G.chartDeliveryPlan(J({ok:true}))].map(x=>x.state+(x.reason||'')),"
             "states:[await G.chartDeliveryPlan(J({ok:false,reason:'busy'})),await G.chartDeliveryPlan(J({ok:false,reason:'C:\\\\secret'})),await G.chartDeliveryPlan(J('x')),await G.chartDeliveryPlan(async()=>'paired'),await G.chartDeliveryPlan(J(new Error('boom C:\\\\x')))],"
             "deliver:[await G.chartDeliver(J({ok:true,written:3,entries:9,bytes:99,sha256:'a'.repeat(64)})),await G.chartDeliver(J({ok:false,reason:'no-repo'})),await G.chartDeliver(J({ok:false,reason:'C:\\\\secret'})),await G.chartDeliver(J({ok:true,written:0})),"
@@ -5172,9 +5174,9 @@ def k1804(c):
     c.eq(r['names'], ['chartDeliver', 'chartDeliveryPlan', 'chartVerdict', 'chartVerdictUndo', 'chartWithdraw', 'chartWithdrawUndo'], 'the six gestures of the service of the calages', what='names')
     api = open(ROOT / 'frame' / 'aerodb' / 'aerodb.js', encoding='utf-8').read()
     c.eq([n for n in r['names'] if f"'{n}'" not in api], [], 'aerodb.js puts each of them in the API (lazily: the page of the reader can come later)', what='api')
-    c.eq((r['ok']['state'], r['ok']['repo'], r['ok']['toExport'], r['ok']['exported'], r['ok']['delivered'], r['ok']['entries'], r['ok']['dropped']), ('ok', True, 1, 0, 5, [row, wd], {'local': 0, 'delivered': 0, 'export': 0}), 'a valid plan is read field for field', what='plan')
+    c.eq((r['ok']['state'], r['ok']['repo'], r['ok']['toExport'], r['ok']['exported'], r['ok']['delivered'], r['ok']['localOnly'], r['ok']['entries'], r['ok']['dropped']), ('ok', True, 1, 0, 5, 2, [row, wd], {'local': 0, 'delivered': 0, 'export': 0}), 'a valid plan is read field for field', what='plan')
     c.eq(r['bad'], [k + ':refused' for k in bad], 'each invalid row refuses the whole answer', what='bad rows')
-    c.eq(r['shape'], ['refusedbad-shape'] * 6, 'a field more, a count out of bounds, a boolean, a partial dropped, over 2 000 rows, a bare answer: refused', what='shape')
+    c.eq(r['shape'], ['refusedbad-shape'] * 7, 'a field more, a count out of bounds, a bad count of the verdicts that stay here, a boolean, a partial dropped, over 2 000 rows, a bare answer: refused', what='shape')
     c.eq(r['states'], [{'state': 'busy'}, {'state': 'unavailable'}, {'state': 'unavailable'}, {'state': 'paired'}, {'state': 'unavailable'}], 'busy is busy, a reason that is not a closed code never travels, paired is said, a failing launcher is unavailable', what='states')
     c.eq(r['deliver'], [{'ok': True, 'written': 3}, {'ok': False, 'reason': 'no-repo'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'no-launcher'},
                           {'ok': False, 'reason': 'unavailable'}], 'the export answers { ok, written } or a closed reason', what='deliver')

@@ -1027,9 +1027,9 @@
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
     ], // le verdict qui s'applique à la carte (celui du pilote, ou celui LIVRÉ avec la suite : `source`)
-    Q_DELIVERY = ['todo', 'exported',
-      'delivered'
-    ], // d'un verdict du pilote : à exporter, dans l'export (pas encore dans la suite), livré
+    Q_DELIVERY = ['todo', 'exported', 'delivered',
+      'local-only'
+    ], // d'un verdict du pilote : à exporter, dans l'export (pas encore dans la suite), livré, ou qui reste sur ce poste (l'export le refuse)
     Q_NOT_APPLIED = ['print', 'edition', 'no-airport',
       'too-far'
     ], // un verdict livré qui ne s'applique pas : « faux » d'un autre calage (print), autre édition de la carte, terrain absent de la base (no-airport), carte trop loin de son terrain (too-far)
@@ -1251,11 +1251,11 @@
         state: 'refused',
         reason: 'bad-shape'
       },
-      keys = ['ok', 'repo', 'dropped', 'toExport', 'exported', 'delivered', 'entries', 'truncated'];
+      keys = ['ok', 'repo', 'dropped', 'toExport', 'exported', 'delivered', 'localOnly', 'entries', 'truncated'];
     if (res.ok !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res, k)) || typeof res.repo !== 'boolean' || !
       plain(res.dropped) || Object.keys(res
         .dropped).length !== 3 || !['local', 'delivered', 'export'].every(k => int(res.dropped[k], 0, 1e9)) || !int(res.toExport, 0,
-        1e6) || !int(res.exported, 0, 1e6) || !
+        1e6) || !int(res.exported, 0, 1e6) || !int(res.localOnly, 0, 1e6) || !
       int(res.delivered, 0, 1e6) || !int(res.truncated, 0, 1e6) || !Array.isArray(res.entries) || res.entries.length > 2000) return bad;
     const rows = res.entries.map(deliveryRow);
     if (rows.includes(null)) return bad;
@@ -1265,6 +1265,7 @@
       toExport: res.toExport,
       exported: res.exported,
       delivered: res.delivered,
+      localOnly: res.localOnly,
       entries: rows,
       truncated: res.truncated,
       dropped: {
