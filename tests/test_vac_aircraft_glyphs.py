@@ -20,6 +20,32 @@ def read(objects=None):return G.read(plane()+rotor() if objects is None else obj
 class AircraftGlyphs(unittest.TestCase):
  def test_plane_and_rotor_have_opposite_explicit_nose_directions(self):
   o=plane()+rotor();before=copy.deepcopy(o);r=read(o);self.assertEqual(o,before);s={s['aircraftKind']:s for s in r['symbols']};self.assertEqual(set(s),{'fixed-wing','rotorcraft'});self.assertGreater(s['fixed-wing']['directionPdf'][0],.99);self.assertLess(s['rotorcraft']['directionPdf'][0],-.99);self.assertEqual(len(s['fixed-wing']['sourceShapes']),4);self.assertEqual(len(s['rotorcraft']['sourceShapes']),5);self.assertTrue(all(v['requiresReview'] for v in s.values()));self.assertEqual(r['sha256'],SHA);self.assertEqual(r['page'],2)
+ def test_fill_only_curved_parts_ignore_unpainted_outline_state(self):
+  objects=plane()
+  for o in objects:
+   o['stroke']=False;o['linewidth']=900;o['stroking_color']=[1,0,1]
+   # An invented rounded outline with the same silhouette and source corners.
+   c=o['path'][1];a=o['path'][0][1];b=c[1];o['path'][1]=['c',a,b,b]
+  r=read(objects);self.assertEqual(len(r['symbols']),1);self.assertEqual(r['symbols'][0]['aircraftKind'],'fixed-wing');self.assertTrue(all(x['stroke'] is None and x['linewidth'] is None for x in r['symbols'][0]['sourceShapes']))
+  for o in objects:o['stroke']=True
+  self.assertEqual(read(objects)['symbols'],[])
+ def test_fill_only_building_rectangles_are_outside_the_curved_part_family(self):
+  objects=plane()
+  for o in objects:o['stroke']=False
+  self.assertEqual(read(objects)['symbols'],[])
+ def test_whole_pdf_can_read_category_glyphs_without_geographic_calage(self):
+  import io,tempfile,hashlib,vac_auto as V
+  from pypdf import PdfReader,PdfWriter
+  from pypdf.generic import DecodedStreamObject,NameObject
+  from test_vac_caption_mask_turns import original
+  pdf=PdfReader(io.BytesIO(original()));writer=PdfWriter();writer.add_page(pdf.pages[0]);page=writer.pages[0];ops=['.7 g 999 w']
+  for o in plane():
+   path=copy.deepcopy(o['path']);a,b=path[0][1],path[1][1];path[1]=['c',a,b,b]
+   for c in path:ops.append(' '.join(str(v) for p in c[1:] for v in (p[0],400-p[1]))+' '+c[0])
+   ops.append('f')
+  stream=DecodedStreamObject();stream.set_data(page.get_contents().get_data().replace(b'LAT: 23 00 00 N LONG: 030 00 00 E',b'INVENTED DATA')+b'\n'+'\n'.join(ops).encode('ascii'));page[NameObject('/Contents')]=writer._add_object(stream);body=io.BytesIO();writer.write(body)
+  with tempfile.TemporaryDirectory() as d:
+   p=pathlib.Path(d)/'invented.pdf';p.write_bytes(body.getvalue());entry={'icao':'ZZZZ','sources':{'VAC':{'file':str(p),'sha256':hashlib.sha256(body.getvalue()).hexdigest()}}};r=V.automatic_seed(entry);g=r['vac']['aircraftGlyphCandidates']['VAC'][0];self.assertTrue(g['symbols']);self.assertIn('source-page-scope-unqualified',g['unread']);self.assertIsNone(r['sources']['VAC']['pages'][0]['calibration'])
  def test_missing_wing_tail_or_rotor_blade_cannot_be_a_complete_pictogram(self):
   for objects in (plane()[:3],plane()[:2]+plane()[3:],rotor()[:-1]):self.assertEqual(read(objects)['symbols'],[])
  def test_building_rectangle_or_pad_cross_is_not_an_aircraft(self):

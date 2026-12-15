@@ -2962,3 +2962,27 @@ fragments, 6000 objects/250000 commands/4096 words and next-item refusals, exact
 work/sample/output bounds, source mismatch/malformed operands, and identical
 repeated output without IO, prior product or base feedback. Real originals stay
 private and are replayed separately; no published vector is copied into fixtures.
+
+
+### Filled-only aircraft parts and source-page category scope
+
+Grey aircraft pictogram parts may be filled without stroking their outline. For
+that measured family, inherited stroke colour/width do not participate in paint
+selection or category geometry. Filled-only parts must contain a native c/v/y
+curve; unoutlined straight building rectangles are not silently admitted as the
+new rounded-part family. Existing stroked parts keep their 0.1-0.35-point outline
+checks; green rotorcraft parts remain in the existing stroked family. Source
+commands/fill are retained. For an unpainted outline the retained source stroke
+and linewidth are null, never invented zero or the inherited PDF graphics state.
+All prior shape, command, work, symbol/output and ambiguity bounds remain binding.
+
+The automatic source owner can read these category glyphs from the original
+visual-landing vector page even without geographic calage. It supplies the existing
+calibrated frame, a proved native panel when available, or otherwise the explicit
+original page dimensions for CATEGORY observations only. That last scope adds
+source-page-scope-unqualified. It never donates a page box to runway/threshold
+association, repairs calage, qualifies a hand, or gives permission. Native category
+association still requires its own source path/pictogram evidence. The owner
+raises its one reader version when these result-changing rules change. Invented
+cases cover filled-only rounded parts, irrelevant inherited outline state, rejected
+building rectangles, and a complete source PDF without geographic calage.

@@ -410,7 +410,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=24
+CIRCUIT_READING=25
 MAX_CAPTION_SOURCE_CHARS=3000000
 MAX_SHORT_DASH_SOURCE_CHARS=8000000
 MAX_RETURN_LOOP_SOURCE_CHARS=3000000
@@ -923,11 +923,13 @@ def automatic_seed(entry):
                 try:
                     from vac_aircraft_glyphs import read as read_glyphs
                     from vac_pictogram_paths import read as read_pictogram_paths
-                    if LANDING.search(text) and cal and not p.images:
+                    if LANDING.search(text) and not p.images:
                         if pictogram_chars>=MAX_PICTOGRAM_SOURCE_CHARS:raise ValueError('pictogram source evidence bound')
                         objects=native+[dict(o,ref='R'+str(i)) for i,o in enumerate(p.rects)]
-                        glyph_candidate=read_glyphs(objects,sha256=digest,page=n,bounds=cal['mapBoundsPdf'])
-                        green_candidate=read_trace_geometry(native,circuit_records,text,sha256=digest,page=n,size=[p.width,p.height],kind=kind,bounds=cal['mapBoundsPdf'],ink='green')
+                        glyph_bounds=cal['mapBoundsPdf'] if cal else axis_bounds if axis_bounds is not None else [0,0,p.width,p.height]
+                        glyph_candidate=read_glyphs(objects,sha256=digest,page=n,bounds=glyph_bounds)
+                        if cal is None and axis_bounds is None:glyph_candidate['unread'].append('source-page-scope-unqualified')
+                        green_candidate=read_trace_geometry(native,circuit_records,text,sha256=digest,page=n,size=[p.width,p.height],kind=kind,bounds=cal['mapBoundsPdf'] if cal else axis_bounds,ink='green')
                         direction_candidate=read_pictogram_paths(glyph_candidate,{'black':trace_geometry,'green':green_candidate},runway_axes)
                         encoded_size=len(json.dumps([glyph_candidate,green_candidate,direction_candidate],ensure_ascii=False,allow_nan=False,separators=(',',':')))
                         if pictogram_chars+encoded_size>MAX_PICTOGRAM_SOURCE_CHARS:pictogram_chars=MAX_PICTOGRAM_SOURCE_CHARS;raise ValueError('pictogram source evidence bound')

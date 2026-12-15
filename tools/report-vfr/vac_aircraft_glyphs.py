@@ -40,9 +40,10 @@ def read(objects,*,sha256,page,bounds):
   out['stats']['commands']+=len(path)
   if out['stats']['commands']>MAX_COMMANDS:raise ValueError('aircraft glyph command bound')
   stroke=rgb(o.get('stroking_color'));fill=rgb(o.get('non_stroking_color'));w=o.get('linewidth')
-  if not(o.get('stroke') and o.get('fill') and type(w) in (int,float) and .1<=w<=.35 and stroke is not None and fill is not None):continue
-  paint='grey' if max(stroke)<.08 and .25<=min(fill)<=max(fill)<=.9 and max(fill)-min(fill)<.02 else 'green-solid' if green(stroke) and close(stroke,fill,.15) else 'green-outline' if green(stroke) and min(fill)>.95 else None
+  if not(o.get('fill') and fill is not None and (not o.get('stroke') or type(w) in (int,float) and .1<=w<=.35 and stroke is not None)):continue
+  paint='grey' if (not o.get('stroke') or max(stroke)<.08) and .25<=min(fill)<=max(fill)<=.9 and max(fill)-min(fill)<.02 else 'green-solid' if o.get('stroke') and stroke is not None and green(stroke) and close(stroke,fill,.15) else 'green-outline' if o.get('stroke') and stroke is not None and green(stroke) and min(fill)>.95 else None
   if paint is None:continue
+  if not o.get('stroke') and not any(isinstance(c,(tuple,list)) and c and c[0] in ('c','v','y') for c in path[:65]):continue
   if not 4<=len(path)<=64:out['rejected'].append({'objectRef':o['ref'],'reason':'pictogram-path-bound'});continue
   pts=[];start=last=None;closed=False;bad=False
   for c in path:
@@ -63,7 +64,7 @@ def read(objects,*,sha256,page,bounds):
   if len(shapes)>=MAX_SHAPES:raise ValueError('aircraft glyph shape bound')
   mean=[sum(p[k] for p in pts)/len(pts) for k in (0,1)];xx=sum((p[0]-mean[0])**2 for p in pts);yy=sum((p[1]-mean[1])**2 for p in pts);xy=sum((p[0]-mean[0])*(p[1]-mean[1]) for p in pts);angle=.5*math.atan2(2*xy,xx-yy);u=[math.cos(angle),math.sin(angle)];v=[-u[1],u[0]];along=[dot(p,u) for p in pts];across=[dot(p,v) for p in pts];lo,hi=min(along),max(along);off=(min(across)+max(across))/2;a=[lo*u[k]+off*v[k] for k in (0,1)];b=[hi*u[k]+off*v[k] for k in (0,1)]
   if max(across)-min(across)<.1:continue
-  shapes.append({'ref':o['ref'],'paint':paint,'a':a,'b':b,'axis':u,'length':hi-lo,'width':max(across)-min(across),'points':pts,'source':{'objectRef':o['ref'],'commands':[[c[0],*[list(p) for p in c[1:]]] for c in path],'linewidth':w,'stroke':list(stroke),'fill':list(fill)}})
+  shapes.append({'ref':o['ref'],'paint':paint,'a':a,'b':b,'axis':u,'length':hi-lo,'width':max(across)-min(across),'points':pts,'source':{'objectRef':o['ref'],'commands':[[c[0],*[list(p) for p in c[1:]]] for c in path],'linewidth':w if o.get('stroke') else None,'stroke':list(stroke) if o.get('stroke') else None,'fill':list(fill)}})
  out['stats']['shapes']=len(shapes)
  for body in shapes:
   check();length=body['length']

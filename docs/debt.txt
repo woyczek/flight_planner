@@ -243,3 +243,5 @@ manual | VAC caption and map observations | Document indicated hands without con
 manual | VAC source panels | Explain source strip association without geographic calibration and distinct inset scopes, with operational geometry/absence still unqualified. | VAC reader epoch 23
 
 manual | VAC/VACH semantic source roles | Explain circuit/alternative/departure/category-specific roles, glider/towing symbols, VACH source separation and remaining category ambiguity; raw paint warnings are not semantic verdicts. | VAC reader epoch 24
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain filled-only rounded glyphs and page-scope category evidence independent of geographic calage (reader epoch 25). | SOG-0855
