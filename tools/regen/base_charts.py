@@ -172,9 +172,25 @@ def read(job, args, ctx):
         if args['action'] == 'review':      # SOG-0889 (b): the counts of the line « Tracés relus » of Données (read only, no path, no trace)
             import aero_traces
             return aero_traces.review_state(ctx['data'], cancelled=job.cancelled)
-        return aero_charts.pages(ctx['data'], args['icao'], cancelled=job.cancelled)
+        import charts_verdict      # the owner's verdicts on the pages (a manual calage replaces the page's, a page judged bad or not a map is left out): tools/charts_verdict.py
+        return charts_verdict.overlay_pages(aero_charts.pages(ctx['data'], args['icao'], cancelled=job.cancelled), ctx['data'])
     except Exception:  # noqa: BLE001
         return {'ok': False, 'reason': 'unreadable'}
 
 
-VERBS = {('base', 'charts-build'): (build, check_build), ('base', 'charts'): (read, check_read)}
+def check_verdict(a):
+    """Argument check of `base/charts-verdict` (tools/charts_verdict.py): { action: 'set', sha256, page, icao, print, verdict, georef? } or { action: 'undo', token }."""
+    import charts_verdict
+    return charts_verdict.check(a)
+
+
+def verdict(job, args, ctx):
+    """`base/charts-verdict`: write (or undo) the owner's verdict on one page; a WORK verb (it writes beside the chart file and waits for a build that holds the place). Never an exception, never a path."""
+    try:
+        import charts_verdict
+        return charts_verdict.run(job, args, ctx)
+    except Exception:  # noqa: BLE001
+        return {'ok': False, 'reason': 'unwritable'}
+
+
+VERBS = {('base', 'charts-build'): (build, check_build), ('base', 'charts'): (read, check_read), ('base', 'charts-verdict'): (verdict, check_verdict)}

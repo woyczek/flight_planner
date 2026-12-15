@@ -4376,6 +4376,7 @@ def k1772(c):
         r = read(_Job(), {'action': 'queue'}, {'data': d.root})
         c.eq((r['ok'], r['present'], r['stale'], r['truncated'], len(r['cards'])), (True, True, 1, 0, 6), 'six current pages served, the stale one counted', what='counts')
         by = {k['page']: k for k in r['cards']}
+        c.eq(re.fullmatch(r'[0-9a-f]{64}', by[1].pop('print')) is not None, True, 'every card carries its print (what the verdicts are written against)', what='print')
         c.eq(by[1], {'sha256': sha('queue'), 'page': 1, 'icao': 'LFXA', 'kind': 'IAC', 'name': 'PELE 2B', 'runway': '27R', 'bytes': 1000, 'status': 'pending', 'method': 'grid', 'controlled': True,
                      'residualPt': 12.5, 'points': 3, 'georef': {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': _AUTO_GEOREF['corners']}, 'box': [0, 0, 595, 842]},
              'a calibrated page: pending (no verdict yet), the method, the calage frame, the box; nothing else of the entry', what='calibrated')
@@ -4405,7 +4406,7 @@ def k1772(c):
     finally:
         d.tmp.cleanup()
     # the whole path of the page reads the same closed fields
-    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-frame', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-frame', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
 
 
 @case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
@@ -4437,8 +4438,15 @@ def k1773(c):
         'cause on a pending card': {**card, 'cause': 'no-frame'},
         'cause unknown': {**nogrid, 'cause': 'because'},
         'residual without controlled': {k: v for k, v in card.items() if k != 'controlled'},
+        'print upper': {**card, 'print': 'A' * 64},
+        'verdictAt a date': {**card, 'verdictAt': '2026-12-15'},
+        'verified without a calage': {**nogrid, 'status': 'verified', 'method': 'manual'},
+        'manual without a verdict': {**card, 'status': 'verified', 'method': 'manual'},
+        'refused without a method': {k: v for k, v in card.items() if k != 'method'} | {'status': 'refused'},
+        'not-a-map with a calage': {**card, 'status': 'not-a-map', 'method': None},
+        'cause on a verified card': {**card, 'status': 'verified', 'cause': 'no-frame'},
     }
-    body = ("const good=" + json.dumps(card) + ",ng=" + json.dumps(nogrid) + ",bad=" + json.dumps(bad) + ";const ok=(cards,x={})=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:1,truncated:0,...x});"
+    body = ("const good=" + json.dumps(card) + ",ng=" + json.dumps(nogrid) + ",bad=" + json.dumps(bad) + ";const ok=(cards,x={})=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:1,truncated:0,verdictsDropped:0,...x});"
             "const asked=[];const job=async b=>{asked.push(b);return ok([good,ng]);};"
             "const named=async i=>{if(i==='LFXB')throw new Error('x');return {name:'Test field',lat:45.5,lon:2.5,elev:100};};"
             "const full=await CP.queue(job,{aerodromes:async q=>[await named(q.icao)]});"
@@ -4701,3 +4709,175 @@ def k1777(c):
     c.eq(r['causes'], [['read', 'read'], ['reading', 'unread'], ['stale', 'stale'], ['absent', 'absent'], [None, None], [None, None]],
          'read, stale: as they are; not read: « reading » while the reading runs, « unread » otherwise; a terrain with nothing on the workstation: absent; a bad code: none', what='causes')
     c.eq(r['notOk'], [None, None, None], 'no state, no cause', what='not ok')
+
+
+_MANUAL = {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[6.0, 46.0], [7.0, 46.0], [7.0, 45.0], [6.0, 45.0]]}
+
+
+@case('K1778', 'The verdicts of the owner on the charts (SOG-0903 lot 2, lot B1; base/charts-verdict, tools/charts_verdict.py): strict arguments (an unknown key, a boolean page, NaN, 10**400, a bad terrain or key refused), a verdict only for a page '
+      'of the chart file whose print is the one that was judged (`changed` otherwise), one entry per page in a sorted bounded file written atomically, undo through an opaque token used once, a corrupt file never replaced and never read, '
+      'a manual calage replaces the page on the Map, a page judged bad or not a map leaves it, no path anywhere', 'K', static=True,
+      rule='Sécurisation (15 Dec 2026, conditions 10 to 18 of the calibration service, lot B1): POST only through the regen route, strict schema, a verdict only for a known card, a fixed place under data/local/, atomic write under a lock, '
+           'the file read back is untrusted, answers are codes, counter-proofs written with the code')
+def k1778(c):
+    A = _mod()
+    RJ = _verbs()
+    import charts_queue as Q
+    import charts_verdict as CV
+    CV._UNDO.clear()
+    run, check = RJ.REGISTRY[('base', 'charts-verdict')]
+    read, _ = RJ.REGISTRY[('base', 'charts')]
+    good = {'action': 'set', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA', 'print': 'b' * 64, 'verdict': 'good'}
+    man = {**good, 'verdict': 'manual', 'georef': dict(_MANUAL)}
+    c.eq((check(good), check(man)['georef']['origin'], check({'action': 'undo', 'token': '0' * 16})), (good, 'manual', {'action': 'undo', 'token': '0' * 16}), 'the good arguments are read (a manual calage becomes a full record, origin manual)', what='good args')
+    bad = {
+        'unknown key': {**good, 'x': 1}, 'path key': {**good, 'path': 'C:\\x.pdf'}, 'boolean page': {**good, 'page': True}, 'float page': {**good, 'page': 1.0}, 'page 0': {**good, 'page': 0}, 'page 2001': {**good, 'page': 2001},
+        'huge page': {**good, 'page': 10 ** 400}, 'numeric string page': {**good, 'page': '1'}, 'short sha': {**good, 'sha256': 'a' * 63}, 'upper sha': {**good, 'sha256': 'A' * 64}, 'upper print': {**good, 'print': 'B' * 64},
+        'terrain ../': {**good, 'icao': '../'}, 'terrain backslash': {**good, 'icao': 'LF\\A'}, 'terrain lower': {**good, 'icao': 'lfxa'}, 'verdict unknown': {**good, 'verdict': 'maybe'}, 'verdict not a text': {**good, 'verdict': 1},
+        'no action': {k: v for k, v in good.items() if k != 'action'}, 'action unknown': {**good, 'action': 'delete'}, 'manual without a calage': {**good, 'verdict': 'manual'}, 'a calage with good': {**good, 'georef': dict(_MANUAL)},
+        'calage extra key': {**man, 'georef': {**_MANUAL, 'origin': 'native'}}, 'calage frame tl': {**man, 'georef': {**_MANUAL, 'frame': 'tl'}}, 'calage NaN': {**man, 'georef': {**_MANUAL, 'box': [0, 0, float('nan'), 842]}},
+        'calage inf': {**man, 'georef': {**_MANUAL, 'box': [0, 0, float('inf'), 842]}}, 'calage box inverted': {**man, 'georef': {**_MANUAL, 'box': [10, 10, 0, 0]}}, 'calage longitude 181': {**man, 'georef': {**_MANUAL, 'corners': [[181, 46], [7, 46], [7, 45], [6, 45]]}},
+        'calage boolean': {**man, 'georef': {**_MANUAL, 'box': [True, 0, 595, 842]}}, 'calage huge': {**man, 'georef': {**_MANUAL, 'box': [0, 0, 10 ** 400, 842]}}, 'calage three corners': {**man, 'georef': {**_MANUAL, 'corners': _MANUAL['corners'][:3]}},
+        'calage blank': {**man, 'georef': {**_MANUAL, 'blank': [[0, 0, 10, 10]]}}, 'calage text': {**man, 'georef': 'x'}, 'token short': {'action': 'undo', 'token': '0' * 15}, 'token upper': {'action': 'undo', 'token': 'A' * 16},
+        'token extra': {'action': 'undo', 'token': '0' * 16, 'sha256': 'a' * 64}, 'token number': {'action': 'undo', 'token': 1}, 'over 4 KiB': {**man, 'georef': {**_MANUAL, 'corners': [[6.0, 46.0]] * 4, 'pad': 'x' * 5000}},
+        'not an object': ['set'], 'none': None,
+    }
+    c.eq({k: check(v) for k, v in bad.items() if check(v) is not None}, {}, 'every bad argument is refused (400): a key more or less, a boolean or a float for a page, NaN, infinity, 10**400, a bad terrain, key or print, a calage out of its bounds, over 4 KiB', what='bad args')
+    d = Data()
+    try:
+        ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
+        c.eq((ask(good), os.path.exists(os.path.join(d.root, *A.FOLDER))), ({'ok': False, 'reason': 'unavailable'}, False), 'no chart file: nothing to judge, nothing created', what='no file')
+        file = d.path(*A.FOLDER, A.NAME)
+        with open(file, 'wb') as f:
+            f.write(raw(A, document(A, _queue_pages(A))))
+        vfile = os.path.join(d.root, *A.FOLDER, CV.NAME)
+        cards = lambda: {k['page']: k for k in read(_Job(), {'action': 'queue'}, {'data': d.root})['cards']}  # noqa: E731
+        key = lambda p, **kw: {'action': 'set', 'sha256': sha('queue'), 'page': p, 'icao': 'LFXA', 'print': cards()[p]['print'], 'verdict': 'good', **kw}  # noqa: E731
+        c.eq(ask({**good, 'sha256': 'c' * 64}), {'ok': False, 'reason': 'unknown'}, 'a page that is not in the chart file: unknown', what='unknown key')
+        c.eq(ask(key(1, icao='LFXB')), {'ok': False, 'reason': 'unknown'}, 'a page of another aerodrome: unknown', what='other icao')
+        c.eq(ask(key(1, page=6)), {'ok': False, 'reason': 'unknown'}, 'a stale page (not served) cannot be judged', what='stale')
+        c.eq(ask(key(1, **{'print': '0' * 64})), {'ok': False, 'reason': 'changed'}, 'the card is no longer the one that was judged: changed', what='changed')
+        c.eq(ask(key(2)), {'ok': False, 'reason': 'no-calage'}, 'good or bad on a page that has no calage: refused', what='no calage')
+        c.eq(os.path.exists(vfile), False, 'nothing refused wrote a file', what='nothing written')
+        # good
+        r = ask(key(1))
+        c.eq((r['ok'], re.fullmatch(r'[0-9a-f]{16}', r['token']) is not None, r['card']['status'], r['card']['method'], r['card']['verdictAt'] == json.loads(open(vfile, 'rb').read())['verdicts'][0]['at']), (True, True, 'verified', 'grid', True),
+             'good: the card is verified, keeps its method, carries the instant of the verdict', what='good')
+        once = open(vfile, 'rb').read()
+        c.eq(len(json.loads(once)['verdicts']), 1, 'one entry', what='one')
+        ask(key(1))
+        c.eq(len(json.loads(open(vfile, 'rb').read())['verdicts']), 1, 'two identical sets give ONE entry', what='twice')
+        text = open(vfile, 'rb').read().decode()
+        c.eq([w for w in ('\\\\', ':/', d.root, '.pdf', 'secret_name', 'titleFrom') if w in text], [], 'the file holds no path, no drive letter, no file name', what='file leaks')
+        c.eq(json.dumps(r).count(d.root), 0, 'the answer holds no path', what='answer leaks')
+        # bad, not-a-map, manual on three pages; the Map's listing
+        ask(key(1, verdict='bad'))
+        c.eq(cards()[1]['status'], 'refused', 'bad: refused, the calage still shown with its method', what='bad')
+        c.eq([p['page'] for p in read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})['pages']], [2, 3, 4, 5, 6, 7], 'a page judged bad is left out of the pages of the Map', what='map bad')
+        rn = ask(key(3, verdict='not-a-map'))
+        c.eq((rn['card']['status'], rn['card']['georef'], 'method' in rn['card'], 'cause' in rn['card']), ('not-a-map', None, False, False), 'not-a-map: no calage, no method, no cause', what='not a map')
+        rm = ask(key(2, verdict='manual', georef=dict(_MANUAL)))
+        c.eq((rm['card']['status'], rm['card']['method'], rm['card']['georef'], rm['card']['box'], 'cause' in rm['card']), ('verified', 'manual', _MANUAL, _MANUAL['box'], False), 'manual on a page without a grid: verified by hand, the owner\'s calage, no cause', what='manual')
+        mp = {p['page']: p for p in read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})['pages']}
+        c.eq((3 in mp, mp[2]['georef']['origin'], mp[2]['georef']['corners'], 'why' in mp[2]), (False, 'manual', _MANUAL['corners'], False), 'the Map: a manual calage replaces the page\'s (origin manual, no cause), a page that is not a map leaves', what='map manual')
+        c.eq([(v['sha256'], v['page']) for v in json.loads(open(vfile, 'rb').read())['verdicts']], sorted((sha('queue'), p) for p in (1, 2, 3)), 'the file is sorted by (sha256, page)', what='sorted')
+        # undo
+        c.eq(ask({'action': 'undo', 'token': rm['token']})['card']['status'], 'nogrid', 'undo puts the page back as it was', what='undo')
+        c.eq(ask({'action': 'undo', 'token': rm['token']}), {'ok': False, 'reason': 'unknown'}, 'a token is used once', what='undo twice')
+        r1 = ask(key(1, verdict='good'))
+        ask(key(1, verdict='bad'))
+        c.eq(ask({'action': 'undo', 'token': r1['token']}), {'ok': False, 'reason': 'changed'}, 'undo of a verdict that another one has replaced: changed, nothing touched', what='undo changed')
+        c.eq(ask({'action': 'undo', 'token': '0' * 16}), {'ok': False, 'reason': 'unknown'}, 'an unknown token', what='undo unknown')
+        for i in range(CV.UNDO_KEEP + 5):
+            ask(key(1, verdict='good' if i % 2 else 'bad'))
+        c.eq(len(CV._UNDO) <= CV.UNDO_KEEP, True, 'the memory of the tokens is bounded', what='undo bound')
+        # the print: a rebuilt page makes good and bad void, not manual and not-a-map
+        doc = A.parse(open(file, 'rb').read())
+        doc['pages'][0]['georef']['corners'] = [[1.5, 45.0], [2.5, 45.0], [2.5, 44.0], [1.5, 44.0]]
+        ask(key(1, verdict='good'))
+        ask(key(2, verdict='manual', georef=dict(_MANUAL)))
+        before = cards()
+        with open(file, 'wb') as f:
+            f.write(raw(A, doc))
+        after = cards()
+        c.eq((before[1]['status'], after[1]['status'], after[2]['status'], after[3]['status']), ('verified', 'pending', 'verified', 'not-a-map'), 'a new calage under a page: the old « good » no longer applies, a manual calage and « not a map » follow the page', what='print')
+        # a file that cannot be read is never replaced, never read
+        saved = open(vfile, 'rb').read()
+        with open(vfile, 'wb') as f:
+            f.write(b'{"schema":1,"verdicts":[')
+        c.eq((ask(key(1))['reason'], open(vfile, 'rb').read()), ('unreadable', b'{"schema":1,"verdicts":['), 'a corrupt file: refused, left as it is', what='corrupt')
+        with open(vfile, 'wb') as f:
+            f.write(b' ' * (CV.MAX_FILE + 1))
+        c.eq((ask(key(1))['reason'], read(_Job(), {'action': 'queue'}, {'data': d.root})['verdictsDropped']), ('too-large', 0), 'a file over its cap: refused before it is read', what='too big')
+        # an invalid entry and a duplicate are ignored and counted
+        good_entry = json.loads(saved)['verdicts'][0]
+        rows = [good_entry, {**good_entry, 'page': 'x'}, {**good_entry, 'extra': 1}, {**good_entry, 'verdict': 'maybe'}, {**good_entry, 'at': 'today'}, dict(good_entry)]
+        with open(vfile, 'wb') as f:
+            f.write(json.dumps({'schema': 1, 'verdicts': rows}).encode())
+        q = read(_Job(), {'action': 'queue'}, {'data': d.root})
+        c.eq(q['verdictsDropped'], 5, 'four invalid entries and one duplicate are ignored and counted', what='dropped')
+        with open(vfile, 'wb') as f:
+            f.write(json.dumps({'schema': 2, 'verdicts': []}).encode())
+        c.eq(ask(key(1))['reason'], 'unreadable', 'another schema: refused', what='schema')
+        os.remove(vfile)
+        # bounds, a failing disk, a second writer
+        saved_max = CV.MAX_ENTRIES
+        try:
+            CV.MAX_ENTRIES = 1
+            ask(key(1))
+            c.eq(ask(key(2, verdict='not-a-map')), {'ok': False, 'reason': 'too-many'}, 'over the number of entries: refused with a clear code', what='too many')
+        finally:
+            CV.MAX_ENTRIES = saved_max
+        real = os.replace
+        os.replace = lambda *a: (_ for _ in ()).throw(OSError('C:\\secret'))
+        try:
+            lost = ask(key(1, verdict='bad'))
+        finally:
+            os.replace = real
+        c.eq((lost, os.path.exists(vfile + '.tmp')), ({'ok': False, 'reason': 'unwritable'}, False), 'a failing disk: a closed code, no path, no temporary file left', what='disk')
+        CV._WRITE.acquire()
+        try:
+            c.eq(ask(key(1, verdict='bad')), {'ok': False, 'reason': 'busy'}, 'a second writer is refused: busy', what='busy')
+        finally:
+            CV._WRITE.release()
+        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME]), 'the verb creates no other file', what='no other file')
+    finally:
+        d.tmp.cleanup()
+    c.eq(('base', 'charts-verdict') in RJ.READ_ONLY or ('base', 'charts-verdict') in RJ.PARALLEL, False, 'a verdict writes: it is neither a read-only nor a parallel verb (it waits for a build and takes the place)', what='not parallel')
+
+
+@case('K1779', 'AeroDB.chartVerdict / chartVerdictUndo (SOG-0903 lot B1): the answer of base/charts-verdict is revalidated — a verdict answers with its card and a token, an undo with its card and none, an extra field, a bad token or a bad card refuses; busy is busy, `changed` '
+      'is said as a refusal; a write is asked ONCE and never replayed; the verdict cards (verified, refused, not-a-map) are read as the queue reads them', 'K', static=True,
+      rule='Sécurisation (15 Dec 2026): the answer of the launcher is untrusted data; the screen writes by esc() / textContent; the ergonomist: « changed » sends the page back to the queue')
+def k1779(c):
+    base = {'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA', 'kind': 'IAC', 'print': 'b' * 64}
+    geo = {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1, 45], [2, 45], [2, 44], [1, 44]]}
+    verified = {**base, 'status': 'verified', 'method': 'grid', 'georef': geo, 'box': [0, 0, 595, 842], 'verdictAt': '2026-12-15T10:00:00Z'}
+    hand = {**base, 'status': 'verified', 'method': 'manual', 'georef': geo, 'box': [0, 0, 595, 842], 'verdictAt': '2026-12-15T10:00:00Z'}
+    refused = {**verified, 'status': 'refused'}
+    nomap = {**base, 'status': 'not-a-map', 'georef': None, 'verdictAt': '2026-12-15T10:00:00Z'}
+    tok = '0123456789abcdef'
+    body = ("const v=" + json.dumps(verified) + ",h=" + json.dumps(hand) + ",r=" + json.dumps(refused) + ",n=" + json.dumps(nomap) + ",t='" + tok + "';const A=(x,u)=>CP.acceptVerdict(x,u);"
+            "const asked=[];const mk=(res,jobs=[])=>CP.verdicts(async()=>async b=>{asked.push(b);if(res instanceof Error)throw res;return typeof res==='function'?res(b):res;});"
+            "return {ok:A({ok:true,card:v,token:t},false),undo:A({ok:true,card:v},true),gone:A({ok:true,card:null},true),"
+            "kinds:[A({ok:true,card:h,token:t},false).state,A({ok:true,card:r,token:t},false).state,A({ok:true,card:n,token:t},false).state],"
+            "bad:[A({ok:true,card:v},false),A({ok:true,card:v,token:t},true),A({ok:true,card:v,token:'XYZ'},false),A({ok:true,card:{...v,x:1},token:t},false),A({ok:true,token:t},false),A({ok:true,card:v,token:t,path:'C:\\\\x'},false),"
+            "A({ok:true,card:{...h,verdictAt:undefined},token:t},false),A({ok:true,card:{...n,method:'grid'},token:t},false)].map(x=>x.state+(x.reason||'')),"
+            "busy:A({ok:false,reason:'busy'},false),changed:A({ok:false,reason:'changed'},false),unavailable:[A({ok:false,reason:'unavailable'},false),A({ok:false,cancelled:true},false),A('x',false)],"
+            "weird:A({ok:false,reason:'C:\\\\secret path'},false),"
+            "sent:await (async()=>{const m=mk(b=>b.args.action==='set'?{ok:true,card:v,token:t}:{ok:true,card:v});const r1=await m.chartVerdict({sha256:'a'.repeat(64),page:1,icao:'LFXA',print:'b'.repeat(64),verdict:'good',junk:1});const r2=await m.chartVerdictUndo(t);"
+            "return {r1:r1.state,r2:r2.state,asked:[...asked]};})(),"
+            "args:await (async()=>{const m=mk({ok:true});return [(await m.chartVerdict(null)).reason,(await m.chartVerdictUndo(5)).reason];})(),"
+            "thrown:await mk(new Error('boom C:\\\\secret')).chartVerdict({}),"
+            "access:[await CP.verdicts(async()=>'paired').chartVerdict({}),await CP.verdicts(async()=>'no-launcher').chartVerdictUndo(t)]};")
+    r = _cp_run(c, body)
+    c.eq((r['ok']['state'], r['ok']['token'], r['ok']['card']['status'], r['undo']['state'], 'token' in r['undo'], r['gone']), ('ok', tok, 'verified', 'ok', False, {'state': 'ok', 'card': None}), 'a verdict answers with its card and its token, an undo with its card and none, a page that is gone with no card', what='ok')
+    c.eq(r['kinds'], ['ok', 'ok', 'ok'], 'a manual calage, a refused calage and a page that is not a map are read as cards', what='kinds')
+    c.eq(r['bad'], ['refusedbad-shape'] * 8, 'no token after a verdict, a token after an undo, a bad token, a field more, no card, a key more, a manual calage without its verdict, a no-map with a method: refused', what='bad')
+    c.eq((r['busy'], r['changed'], r['unavailable'], r['weird']), ({'state': 'busy'}, {'state': 'refused', 'reason': 'changed'}, [{'state': 'unavailable'}] * 3, {'state': 'refused', 'reason': 'unreadable'}),
+         'busy is busy, changed is a refusal the page answers by reading the queue again, a cancelled or absent answer is unavailable, a reason that is not a closed code never travels', what='states')
+    c.eq(r['sent']['asked'], [{'set': 'base', 'verb': 'charts-verdict', 'args': {'action': 'set', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA', 'print': 'b' * 64, 'verdict': 'good'}},
+                              {'set': 'base', 'verb': 'charts-verdict', 'args': {'action': 'undo', 'token': tok}}], 'each gesture is asked ONCE, only with the known keys', what='request')
+    c.eq((r['sent']['r1'], r['sent']['r2'], r['args']), ('ok', 'ok', ['bad-args', 'bad-args']), 'the answers are read; a gesture without its arguments is refused before any request', what='sent')
+    c.eq(r['thrown'], {'state': 'unavailable'}, 'a failing launcher is unavailable, the error text never travels', what='thrown')
+    c.eq(r['access'], [{'state': 'paired'}, {'state': 'no-launcher'}], 'a paired frame or no launcher: said, nothing asked', what='access')

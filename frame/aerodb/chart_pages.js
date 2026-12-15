@@ -1015,11 +1015,12 @@
 
   /* SOG-0903 lot 2 (lot A du service des calages) : la FILE des cartes à vérifier, base/charts { action: 'queue' } (lecture seule, forme FERMÉE de tools/charts_queue.py : un champ de plus ou de moins refuse TOUTE la
      réponse), puis les terrains joints à leur nom et à leur position par la base. Aucune valeur lue ne devient un chemin, une commande ou du HTML (l'écran écrit par esc() ou textContent). */
-  const Q_STATUSES = ['pending', 'nogrid', 'uncalibrated'],
+  const Q_STATUSES = ['pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'],
+    Q_JUDGED = ['pending', 'verified', 'refused'], // les statuts d'une carte qui porte un calage et sa méthode
     Q_METHODS = ['publisher', 'grid', 'manual'],
     Q_CAUSES = ['contradicted', 'few-graduations', 'no-frame', 'skewed-graduations'],
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
-    Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box'],
+    Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt'],
     MAX_CARDS = 20000,
     num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi; // NaN et Infinity échouent la comparaison
 
@@ -1053,10 +1054,15 @@
     if (own(c, 'controlled') && c.controlled !== true) return null;
     if (own(c, 'residualPt') && (!num(c.residualPt, 0, MAX_RESIDUAL) || !own(c, 'controlled'))) return null;
     if (own(c, 'points') && !int(c.points, 0, 5000)) return null;
-    if (own(c, 'cause') && (!Q_CAUSES.includes(c.cause) || c.status === 'pending')) return null;
+    if (own(c, 'print') && (typeof c.print !== 'string' || !SHA.test(c.print))) return null;
+    if (own(c, 'verdictAt') && (typeof c.verdictAt !== 'string' || !BUILT.test(c.verdictAt))) return null;
+    if (own(c, 'cause') && (!Q_CAUSES.includes(c.cause) || Q_JUDGED.includes(c.status) || c.status === 'not-a-map')) return null;
     if (own(c, 'box') && (!boxOk(c.box) || c.georef === null)) return null;
-    if (c.status === 'pending' ? !own(c, 'method') : own(c, 'method') || c.georef !== null || own(c, 'controlled') || own(c, 'points'))
-      return null;
+    if (Q_JUDGED.includes(c.status) ? !own(c, 'method') || c.georef === null : own(c, 'method') || c.georef !== null || own(c,
+        'controlled') || own(c,
+        'points')) return null;
+    if (c.status === 'verified' && c.method === 'manual' && !own(c, 'verdictAt'))
+      return null; // un calage à la main est celui d'un verdict
     return {
       ...c,
       georef: c.georef === null ? null : {
@@ -1091,7 +1097,8 @@
       state: 'refused',
       reason: 'bad-shape'
     };
-    if (res.present !== true || Object.keys(res).length !== 6 || !['built', 'cards', 'stale', 'truncated'].every(k => own(res, k)) ||
+    if (res.present !== true || Object.keys(res).length !== 7 || !['built', 'cards', 'stale', 'truncated', 'verdictsDropped'].every(k =>
+        own(res, k)) || !int(res.verdictsDropped, 0, 1e9) ||
       typeof res.built !== 'string' || !BUILT.test(res.built) ||
       !Array.isArray(res.cards) || res.cards.length > MAX_CARDS || !int(res.stale, 0, 1e9) || !int(res.truncated, 0, 1e9)) return bad;
     const cards = [],
@@ -1108,7 +1115,75 @@
       built: res.built,
       cards,
       stale: res.stale,
-      truncated: res.truncated
+      truncated: res.truncated,
+      verdictsDropped: res.verdictsDropped
+    };
+  }
+  /** La réponse de base/charts-verdict revalidée : { state: 'ok', card (la carte relue, ou null si la page n'existe plus), token? (le jeton d'« Annuler », seulement après un verdict) } | { state: 'busy' | 'unavailable' } |
+   *  { state: 'refused', reason } (reason : `changed` (la carte a changé depuis celle qu'on a jugée : relire la file), `unknown`, `no-calage`, `too-many`, `too-large`, `bad-file`, `unreadable`, `unwritable`). */
+  function acceptVerdict(res, undo) {
+    if (!plain(res)) return {
+      state: 'unavailable'
+    };
+    if (res.ok === false) return res.reason === 'busy' ? {
+      state: 'busy'
+    } : res.cancelled === true || res.reason === 'unavailable' ? {
+      state: 'unavailable'
+    } : {
+      state: 'refused',
+      reason: typeof res.reason === 'string' && /^[a-z-]{1,40}$/.test(res.reason) ? res.reason : 'unreadable'
+    };
+    const bad = {
+        state: 'refused',
+        reason: 'bad-shape'
+      },
+      card = !own(res, 'card') ? undefined : res.card === null ? null : queueCard(res.card);
+    if (res.ok !== true || card === undefined || res.card !== null && card === null || Object.keys(res).some(k => !['ok', 'card', 'token']
+        .includes(k)) || own(res, 'token') === !!undo ||
+      own(res, 'token') && (typeof res.token !== 'string' || !/^[0-9a-f]{16}$/.test(res.token))) return bad;
+    return {
+      state: 'ok',
+      card,
+      ...(own(res, 'token') ? {
+        token: res.token
+      } : {})
+    };
+  }
+  /** Les deux gestes du service des calages (aerodb.js les range dans l'API) : `chartVerdict({ sha256, page, icao, print, verdict: 'good' | 'bad' | 'not-a-map' | 'manual', georef? (seulement avec 'manual') })` et
+   *  `chartVerdictUndo(token)`. Une écriture n'est jamais rejouée : un lanceur occupé est dit `busy`, la page propose de recommencer. `job` : le travail du lanceur de CE poste, ou ce qui l'empêche. */
+  function verdicts(chartsJob) {
+    const send = async (args, undo) => {
+      const job = await chartsJob();
+      if (typeof job === 'string') return {
+        state: job
+      };
+      try {
+        return acceptVerdict(await job({
+          set: 'base',
+          verb: 'charts-verdict',
+          args
+        }), undo);
+      } catch {
+        return {
+          state: 'unavailable'
+        };
+      }
+    };
+    return {
+      chartVerdict: async v => !plain(v) ? {
+        state: 'refused',
+        reason: 'bad-args'
+      } : send({
+        action: 'set',
+        ...Object.fromEntries(['sha256', 'page', 'icao', 'print', 'verdict', 'georef'].filter(k => own(v, k)).map(k => [k, v[k]]))
+      }, false),
+      chartVerdictUndo: async token => typeof token !== 'string' ? {
+        state: 'refused',
+        reason: 'bad-args'
+      } : send({
+        action: 'undo',
+        token
+      }, true)
     };
   }
   /** Les terrains des cartes : [{ icao, name?, lat?, lon? }] dans l'ordre des codes ; `named(icao)` rend ce que la base sait du terrain ({ name, lat, lon } ou rien) ; un terrain que la base ne connaît pas, ou dont la lecture échoue, n'a pas de nom ni de position. */
@@ -1207,6 +1282,8 @@
     acceptReview,
     review,
     acceptQueue,
+    acceptVerdict,
+    verdicts,
     queue,
     VERDICTS,
     WHY,

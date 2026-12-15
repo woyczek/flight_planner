@@ -5,9 +5,10 @@ reduced to the fields the page needs and to nothing else — never a path, never
 
   · a card: `sha256`, `page`, `icao`, `kind` (the first genre of the page), `status`, and, when the index says them: `name` (a TITLE written on the page, never a file name: a title taken from the file name is
     left out), `runway`, `bytes`, `method` (`publisher` | `grid` | `manual`), `residualPt`, `controlled`, `points` (the published points that confirm an automatic calage), `cause`, `georef`
-    (`{ frame: 'bl', box, corners, blank? }`), `box` (the box of the page where the index knows it);
-  · `status`: `pending` (a calage the owner has not judged: every calage today — no verdict exists yet, lot B1), `nogrid` (no frame found: a page without grid), `uncalibrated` (no calage, with its
-    `cause` when the index says it);
+    (`{ frame: 'bl', box, corners, blank? }`), `box` (the box of the page where the index knows it), `print` (what defines the card: the page's verdicts are written against it, tools/charts_verdict.py),
+    `verdictAt` (the instant of the owner's verdict that applies);
+  · `status`: `pending` (a calage the owner has not judged), `verified` (judged good, or the owner's own calage: method `manual`), `refused` (judged bad: the calage is still shown, with its method), `not-a-map`
+    (no calage, no method), `nogrid` (no frame found: a page without grid), `uncalibrated` (no calage, with its `cause` when the index says it);
   · `cause`, the closed list of the page: `few-graduations`, `skewed-graduations` (the index says `not-aligned`), `no-frame`, `contradicted` (the published points refuse the calage);
   · a page `stale` (kept from an older build, its chart reissued) is COUNTED (`stale`) and not served: the « reissued » chip waits for the link to the new page;
   · the answer is bounded (MAX_ANSWER bytes once serialised, the rest counted in `truncated`).
@@ -21,18 +22,19 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 import aero_charts as AC
+import charts_verdict as CV
 
 MAX_ANSWER = 2 * 1024 * 1024      # the serialised answer; the cards that do not fit are counted in `truncated`
 WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted'}
 METHOD = {'native': 'publisher', 'automatic': 'grid', 'manual': 'manual'}
 CAUSES = tuple(sorted(set(WHY_CAUSE.values())))
-STATUSES = ('pending', 'nogrid', 'uncalibrated')
+STATUSES = ('pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated')
 
 
-def card(e):
-    """The card of ONE index entry (already validated by aero_charts.check_entry): only the closed fields, never a path or a file name."""
+def card(e, v=None):
+    """The card of ONE index entry (already validated by aero_charts.check_entry), `v` the verdict that applies to it (tools/charts_verdict.py `applies`) or None: only the closed fields, never a path or a file name."""
     g = e['georef']
-    out = {'sha256': e['sha256'], 'page': e['page'], 'icao': e['aerodrome'], 'kind': e['genres'][0]}
+    out = {'sha256': e['sha256'], 'page': e['page'], 'icao': e['aerodrome'], 'kind': e['genres'][0], 'print': CV.print_of(e)}
     if e['titleFrom'] == 'page':
         out['name'] = e['title']
     for k in ('runway', 'bytes'):
@@ -58,6 +60,19 @@ def card(e):
         out['georef'] = None
         if why in WHY_CAUSE:
             out['cause'] = WHY_CAUSE[why]
+    if v is not None:
+        out['verdictAt'] = v['at']
+        if v['verdict'] == 'manual':      # the owner's own calage: what the index said (a method, a residual, a cause) is no longer the card's
+            for k in ('residualPt', 'controlled', 'points', 'cause'):
+                out.pop(k, None)
+            g = v['georef']
+            out.update({'status': 'verified', 'method': 'manual', 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
+        elif v['verdict'] == 'not-a-map':
+            for k in ('method', 'residualPt', 'controlled', 'points', 'cause', 'box'):
+                out.pop(k, None)
+            out.update({'status': 'not-a-map', 'georef': None})
+        else:
+            out['status'] = 'verified' if v['verdict'] == 'good' else 'refused'
     return out
 
 
@@ -74,16 +89,18 @@ def queue(data, cancelled=None):
         return {'ok': True, 'present': False, 'refused': getattr(r, 'code', 'unreadable')}
     if doc is None:
         return {'ok': True, 'present': False}
+    known = CV.load(data)      # the owner's verdicts (untrusted file: revalidated, an invalid entry is counted, never served)
     cards, size, stale, cut = [], 0, 0, 0
     for e in doc['pages']:
         if e['state'] != 'current':
             stale += 1
             continue
-        c = card(e)
+        v = known['entries'].get((e['sha256'], e['page']))
+        c = card(e, v if CV.applies(e, v) else None)
         n = len(json.dumps(c, ensure_ascii=False, separators=(',', ':')).encode('utf-8')) + 1
         if cut or size + n > MAX_ANSWER:
             cut += 1
             continue
         size += n
         cards.append(c)
-    return {'ok': True, 'present': True, 'built': doc['built'], 'cards': cards, 'stale': stale, 'truncated': cut}
+    return {'ok': True, 'present': True, 'built': doc['built'], 'cards': cards, 'stale': stale, 'truncated': cut, 'verdictsDropped': known['dropped']}
