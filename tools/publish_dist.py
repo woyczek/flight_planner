@@ -104,9 +104,9 @@ TOOLS_IN = {
     ),
     'report-vfr': (
         'chart-review-ui.js chart-workbench.js pdf-overlay.css vac-app.css vac-app.js vac_arrow_path_turns.py vac_return_loops.py vac_stroke_hand_evidence.py '
-        'chart_feedback.py chart_work.py requirements-vac.txt requirements-vfr.txt vac-workbench.html vac_aircraft_glyphs.py vac_auto.py '
-        'vac_circuit_indications.py vac_font_labels.py vac_parser.py vac_pictogram_paths.py vac_published_turns.py vac_reviewed.py vac_runway_axes.py '
-        'vac_runway_table.py vac_server.py vac_source_contract.py vac_trace_geometry.py vfr_core.py '
+        'chart_feedback.py chart_work.py requirements-vac.txt requirements-vfr.txt vac-workbench.html vac_aircraft_glyphs.py vac_auto.py vac_caption_mask_turns.py '
+        'vac_circuit_indications.py vac_family_directions.py vac_font_labels.py vac_glider_glyphs.py vac_map_observations.py vac_parser.py vac_pictogram_paths.py vac_published_turns.py vac_reviewed.py vac_runway_axes.py '
+        'vac_runway_table.py vac_server.py vac_source_contract.py vac_source_frames.py vac_trace_geometry.py vac_trace_roles.py vfr_core.py '
     ),
     'route_engine': (
         '__init__.py airway_permissions.py base_stamp.py dct_limits.py designation.py directions.py engine.py findings.py flight_profile.py fra.py '
