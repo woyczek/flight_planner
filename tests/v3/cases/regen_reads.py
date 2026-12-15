@@ -1381,6 +1381,24 @@ def k1762(c):
             # the last trap holds a valid key with a boolean count and a list as author: neutralised (count 0 + the one of the stop, no author)
             want = [(('base', 'charts-build'), 1, '')] if i == 12 else []
             c.eq(got, want, f'trapped file {i} ({json.dumps(trap)[:60]}): the launcher starts, {"one neutral entry" if want else "the queue stays empty"}', what=f'trap {i}')
+    # the same file, the other keys (Sécurisation, 15 Dec 2026): `last` that is not a dictionary, a value that is huge, a boolean, NaN, infinite, negative, in the far future; 100 000 nested brackets (RecursionError)
+    now = time.time()
+    raws = [('last as a list', json.dumps({'last': ['base/update', 1.0]}), {}), ('last as a text', json.dumps({'last': 'base/update'}), {}), ('last as null', json.dumps({'last': None}), {}),
+            ('a value of 400 digits', '{"last": {"base/update": 1' + '0' * 399 + '}}', {}), ('a boolean', json.dumps({'last': {'base/update': True}}), {}),
+            ('NaN and infinities', '{"last": {"a/b": NaN, "c/d": Infinity, "e/f": -Infinity}}', {}), ('negative and far future', json.dumps({'last': {'a/b': -5, 'c/d': now + 10 ** 7}}), {}),
+            ('a text value', json.dumps({'last': {'a/b': '12'}}), {}), ('a key without a slash', json.dumps({'last': {'ab': 1.0}}), {}),
+            ('100 000 nested brackets', '[' * 100000 + ']' * 100000, {}),
+            ('a good value', json.dumps({'last': {'base/update': now - 100, 'x/y': 5}}), {('base', 'update'): now - 100, ('x', 'y'): 5.0})]
+    for what, raw, want in raws:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            store = Path(td) / '.regen_last.json'
+            store.write_text(raw, encoding='utf-8')
+            try:
+                J, jobs, clk, gate, runs = _charts_world(td, store=str(store))
+                got = dict(jobs.last)
+            except Exception as e:
+                got = f'the launcher does not start: {e.__class__.__name__}: {str(e)[:60]}'
+            c.eq(got, want, f'{what}: the launcher starts and keeps {"only the good values" if want else "nothing"}', what=what)
 
 
 @case('K1763', 'The reading of the charts is judged on its NORMALISED arguments: the page may mark it `auto` only with no argument (the form { kept: true } is an ordinary job that no gesture makes cede)',

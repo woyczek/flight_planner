@@ -17,6 +17,7 @@ import contextlib
 import hmac
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -477,7 +478,7 @@ class Jobs:
         try:
             with open(self.store, encoding='utf-8') as f:
                 v = json.load(f)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):      # un fichier trop profond (des milliers de crochets imbriqués) lève RecursionError, pas ValueError : il est lu comme illisible, le lanceur démarre
             return
         w = v.get('work') if isinstance(v, dict) else None
         if isinstance(w, dict) and isinstance(w.get('id'), str):
@@ -487,9 +488,18 @@ class Jobs:
             if j.get('state') == 'running':
                 j.update(state='interrupted', ended=j.get('ended') or int(time.time()))
             self.kept = j
-        for k, t in (v.get('last') or {}).items() if isinstance(v, dict) else ():
-            if isinstance(k, str) and '/' in k and isinstance(t, (int, float)):
-                self.last[tuple(k.split('/', 1))] = float(t)
+        # le fichier est lu comme HOSTILE (Sécurisation, 15 Dec 2026) : « last » est un dictionnaire ou rien ; une valeur est un entier ou un flottant (pas un booléen), FINI (ni NaN, ni infini, ni un entier de 400 chiffres : float() lève OverflowError), et une heure
+        # plausible (de 0 à maintenant + un jour) ; sinon elle est ignorée, jamais une exception : le lanceur démarre
+        last = v.get('last') if isinstance(v, dict) and isinstance(v.get('last'), dict) else {}
+        for k, t in last.items():
+            if not (isinstance(k, str) and '/' in k and type(t) in (int, float)):
+                continue
+            try:
+                t = float(t)
+            except OverflowError:
+                continue
+            if math.isfinite(t) and 0 <= t <= time.time() + 86400:
+                self.last[tuple(k.split('/', 1))] = t
         # SOG-0929 : la lecture des cartes que le lanceur faisait (ou attendait de faire) quand il s'est arrêté repart seule à cette relance : une liste FERMÉE (PERSIST_QUEUE), jamais d'argument ni de chemin lu du fichier
         for e in (v.get('pending') if isinstance(v, dict) and isinstance(v.get('pending'), list) else [])[:RESUME_MAX]:
             # le fichier est lu comme HOSTILE : la clé n'est prise que si c'est une liste de DEUX chaînes (un élément liste ou dictionnaire rendrait le test d'appartenance impossible : TypeError, le lanceur ne démarrerait plus)
