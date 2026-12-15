@@ -282,7 +282,7 @@ class Job:
         self.seen = time.time()
         return proc
 
-    def step(self, text, done=None, total=None, unit=None, rank=None, ranks=None):
+    def step(self, text, done=None, total=None, unit=None, rank=None, ranks=None, failed=None):
         """`rank` / `ranks` (SOG-0929, lot 4) : le rang de la sorte de travail en cours et le nombre de sortes (« 2 sur 3 »), deux ENTIERS (pas des booléens) avec 1 ≤ rank ≤ ranks ≤ RANKS_MAX, sinon ignorés ; gardés dans la vue du travail."""
         self.seen = time.time()
         self.data['step'] = self.clean(str(text))[:200]
@@ -294,6 +294,8 @@ class Job:
             self.data['unit'] = unit
         if all(type(x) is int for x in (rank, ranks)) and 1 <= rank <= ranks <= RANKS_MAX:
             self.data['rank'], self.data['ranks'] = rank, ranks
+        if type(failed) is int and 0 <= failed <= FAILED_MAX:      # SOG-0929 : « m non lues » : le compte des lectures essayées sans y arriver, dit par le verbe lui-même (base/charts-build : `failed` de son résultat), jamais déduit de total − done
+            self.data['failed'] = failed
 
     def log(self, line):
         self.seen = time.time()
@@ -339,6 +341,7 @@ class Job:
         return {**self.data, 'log': list(self.data['log'])}
 
 
+FAILED_MAX = 100000      # SOG-0929 : la borne du compte de lectures échouées (celle de base/charts-build)
 RANKS_MAX = 20      # SOG-0929 : « n sur m » d'un travail de plusieurs sortes (la lecture des cartes : eAIP, VAC, approches) : m au plus vingt
 QUIET_S = 120    # secondes sans signe de vie avant qu'un travail soit dit silencieux (SOG-0245)
 # SOG-0432 : une LECTURE (un verbe de PARALLEL, brève par nature) ne garde pas sa place indéfiniment. La page la suit en l'interrogeant (toutes les secondes) : sans question depuis READ_ORPHAN_S, la page est partie (onglet fermé,
@@ -759,7 +762,7 @@ class Jobs:
                 self._save()
                 return
             self.queue.append({'key': key, 'args': a, 'author': job.author, 'tries': tries, 'born': born, 'origin': job.id, 'why': job.data.get('why', ''), 'screen': job.data.get('screen', ''),
-                               'last': {k: job.data[k] for k in ('done', 'total', 'step', 'unit', 'rank', 'ranks') if k in job.data}})      # SOG-0929 : où le travail en était, pour la liste des travaux (la pastille dit « n sur m · en pause » d'UNE seule lecture)
+                               'last': {k: job.data[k] for k in ('done', 'total', 'step', 'unit', 'rank', 'ranks', 'failed') if k in job.data}})      # SOG-0929 : où le travail en était, pour la liste des travaux (la pastille dit « n sur m · en pause » d'UNE seule lecture)
             self._settle(job.id, queued=True)
             while len(self.queue) > RESUME_MAX:
                 self._settle(self.queue.pop(0)['origin'], queued=False, gaveUp=True)
@@ -978,7 +981,7 @@ class Jobs:
         keep = {k: (v[:12] if isinstance(v, list) else v) for k, v in args.items() if k in ('zones', 'icao', 'action') and isinstance(v, (list, str, bool))}
         d = j.data
         return {'id': j.id, 'set': d['set'], 'verb': d['verb'], 'args': keep, 'started': d['started'], 'age': max(0, int(time.time() - d['started'])), 'step': d['step'], 'done': d['done'], 'total': d['total'], 'unit': d['unit'],
-                **({'phase': d['phase']} if d.get('phase') == 'charts' else {}), **({'rank': d['rank'], 'ranks': d['ranks']} if 'rank' in d else {}), **({'background': True} if d.get('background') else {}), **self.vitals(j)}
+                **({'phase': d['phase']} if d.get('phase') == 'charts' else {}), **({'rank': d['rank'], 'ranks': d['ranks']} if 'rank' in d else {}), **({'background': True} if d.get('background') else {}), **({'failed': d['failed']} if 'failed' in d else {}), **self.vitals(j)}
 
     def running(self):
         """Le travail qui tient la place (voir _summary), ou None."""

@@ -1563,3 +1563,45 @@ def k1768(c):
             c.eq((r.get('ok'), r.get('stop'), r.get('effect')), (True, 'clean', 'done-stays'), 'stopped from the list, with its consequence', what='cancel')
         finally:
             gate.set()
+
+
+@case('K1769', 'The count of reads that failed (`failed`, an integer 0..100 000, said by the verb itself) passes: in the result of the job as the verb returns it (finished and stopped), through Job.step into the running entry and the « busy » summary, and into the queued entry of a ceded reading; every entry says it (0 when the verb does not)',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0929 (lot 4; AeroDB c56a177811 `failed`; Frame: « m non lues » is said by the job, never total − done)')
+def k1769(c):
+    import jobs_view
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        J, jobs, clk, gate, runs = _charts_world(td)
+        try:
+            jobs.start('proc', 'build', {}, author='TST')
+            jobs.cur.thread.join(5)
+            clk[0] = 6.0
+            jobs.resume_tick()
+            cj = jobs.cur
+            _until(c, lambda: cj.data['total'] == 654, 'the reading says its count')
+            c.eq(jobs_view.listing(jobs)['place']['failed'], 0, 'a verb that does not say it: 0', what='default')
+            cj.step('lecture des cartes', 149, 654, 'charts', failed=12)
+            c.eq((jobs_view.listing(jobs)['place']['failed'], jobs._summary(cj)['failed']), (12, 12), 'running: in the list and in the « busy » summary', what='running')
+            for bad in (True, -1, 100001, 3.0, '4', None):
+                cj.step('lecture des cartes', 150, 654, 'charts', failed=bad)
+            c.eq(cj.data['failed'], 12, 'a boolean, a negative, above the bound, a float, a text, nothing: the last good count stays', what='bad')
+            cj.step('lecture des cartes', 151, 654, 'charts', failed=100000)
+            c.eq(cj.data['failed'], 100000, 'the bound itself is kept', what='bound')
+            cj.step('lecture des cartes', 152, 654, 'charts', failed=12)
+            jobs.start('gesture', 'run', {}, author='TST')
+            jobs.cur.thread.join(5)
+            cj.thread.join(5)
+            q = jobs_view.listing(jobs)['queue']
+            c.eq([e['failed'] for e in q], [12], 'ceded: the queued entry says where the reading was, with its count', what='queued')
+        finally:
+            gate.set()
+    # the result of a verb reaches the page as the verb returns it, finished and stopped
+    for res in ({'ok': True, 'failed': 7, 'entries': 3}, {'ok': False, 'cancelled': True, 'kept': 2, 'failed': 5}):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            J, jobs, clk, gate, runs = _charts_world(td)
+            jobs.registry[('gesture', 'run')] = (lambda job, a, ctx, r=res: r, lambda a: a if isinstance(a, dict) else None)
+            jobs.start('gesture', 'run', {}, author='TST')
+            jobs.cur.thread.join(5)
+            v = jobs.view(jobs.cur.id)
+            c.eq((v['result'].get('failed'), v['state'] in ('done', 'cancelled', 'failed')), (res['failed'], True), f'result {res}: `failed` reaches regen/job as it is', what=f'result {res["failed"]}')
+            gate.set()
