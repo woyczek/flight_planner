@@ -94,6 +94,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-fact{border-left:3px solid var(--sog-accent);background:var(--sog-surface,#fff);padding:8px 12px}
 [data-planches] .pl-fact[data-tone=warn]{border-color:var(--sog-warn)}
 [data-planches] .pl-fact[data-tone=err]{border-color:var(--sog-err)}
+[data-planches] .pl-fact[data-tone=mute]{border-color:var(--sog-muted)}
 [data-planches] .pl-fact strong{display:block}
 [data-planches] .pl-fact span{display:block;color:var(--sog-muted);font-size:var(--sog-size-s);margin-top:2px}
 [data-planches] .pl-gestures{display:flex;flex-direction:column;gap:6px}
@@ -199,8 +200,11 @@ function drawSide() {
       notAMap: TXP.notAMap,
       pass: TXP.pass
     },
-    gestures = M.gesturesOf(c).map(g => {
-      const off = g !== 'pass' && (V.writing || !shown?.ok || !canWrite());
+    // une page non mesurée : « Caler à la main » n'est pas dessiné (aucun préalable que le pilote puisse lever) ; « Ce n'est pas un plan » ne demande
+    // aucune mesure : il reste actif ; la phrase n'est dite qu'une fois, dans la zone de dessin
+    noBox = !!shown && !shown.ok && !!shown.noBox,
+    gestures = M.gesturesOf(c).filter(g => !(noBox && g === 'byHand')).map(g => {
+      const off = g !== 'pass' && (V.writing || !canWrite() || !shown?.ok && !(noBox && g === 'notAMap'));
       return `<button type="button" class="f-btn" data-gesture="${g}" ${off ? `disabled title="${esc(why)}"` : ''}>${esc(t(label[g]))}</button>`;
     }).join('') + withdrawGesture(c),
     tr = shown?.ok && shown.onMap ? V.traces : null,
@@ -212,7 +216,7 @@ function drawSide() {
     ].filter(Boolean).map(([k, row]) => `<li><i data-k="${k}" aria-hidden="true"></i>${esc(t(row))}</li>`).join('') : '';
   put(side,
     `<div class="pl-fact" data-tone="${fact.tone}"><strong>${esc(fact.text)}</strong>${fact.sub.map(s => `<span>${esc(s)}</span>`).join('')}</div>
-<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}</div>${legend ? `<ul class="pl-legend">${legend}</ul>` : ''}${tracesBlock(tr)}`
+<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why && !(noBox && canWrite()) ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}</div>${legend ? `<ul class="pl-legend">${legend}</ul>` : ''}${tracesBlock(tr)}`
   );
 }
 

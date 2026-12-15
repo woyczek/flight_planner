@@ -870,7 +870,7 @@ def l1412(c):
     c.ok(c.count('[data-planches] .pa-layer polygon') == 1, 'plate', 'the chart is laid at the airfield, its four corners can be moved')
 
 
-@case('L1413', 'Cartes: a card without `box` says a true sentence (« Cette page n’a pas été mesurée : elle ne peut pas être calée à la main. »), in the drawing zone and under the gestures, never « Planche illisible »; a page that really cannot be read keeps « Planche illisible »',
+@case('L1413', 'Cartes: a card without `box` says a true sentence (« Cette page n’a pas été mesurée : elle ne peut pas être calée à la main. »), once, in the drawing zone, with no « Caler à la main », never « Planche illisible »; a page that really cannot be read keeps « Planche illisible »',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
       rule='the ergonomist’s words of 15 Dec 2026')
 def l1413(c):
@@ -882,13 +882,21 @@ def l1413(c):
     c.tap('[data-planches] [data-chip=uncalibrated]')
     c.tap(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]')
     c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact of the STAR')
-    c.until("!!document.querySelector('[data-planches] [data-why]')", what='the reason is written under the gestures')
+    c.until("!!document.querySelector('[data-planches] [data-msg]')", what='the sentence in the drawing zone')
     want = {'fr': 'Cette page n’a pas été mesurée\u202f: elle ne peut pas être calée à la main.',
             'en': 'This page has not been measured: it cannot be calibrated by hand.',
             'de': 'Diese Seite wurde nicht vermessen: Sie kann nicht von Hand kalibriert werden.',
             'es': 'Esta página no se ha medido: no se puede calibrar a mano.'}[c.lang]
-    c.eq(c.text('[data-planches] [data-why]'), want, 'under the gestures')
     c.eq(c.text('[data-planches] [data-msg]'), want, 'in the drawing zone')
+    c.eq(c.count('[data-planches] [data-why]'), 0, 'and ONCE: nothing under the gestures')
+    c.eq(c.count('[data-planches] [data-gesture=byHand]'), 0, '« Caler à la main » is not drawn at all, not even switched off (no prerequisite the pilot can lift)')
+    c.ok(c.js("!document.querySelector('[data-planches] [data-gesture=notAMap]').disabled"), 'enabled', '« Ce n’est pas un plan » stays active: it asks for no measure')
+    c.ok(c.js("!document.querySelector('[data-planches] [data-gesture=pass]').disabled"), 'enabled', '« Passer » stays active')
+    # the state block of a chart with no calibration of the publisher: grey (a normal state), and the words of the Map
+    c.eq(c.js("document.querySelector('[data-planches] .pl-fact').dataset.tone"), 'mute', 'the block of state is grey')
+    fact = {'fr': 'Non calée\u202f: pas de calage automatique pour ce genre de carte.', 'en': 'Not calibrated: no automatic georeferencing for this kind of chart.',
+            'de': 'Nicht kalibriert: keine automatische Georeferenzierung für diese Kartenart.', 'es': 'Sin calibrar: sin georreferenciación automática para este tipo de carta.'}[c.lang]
+    c.eq(c.js("document.querySelector('[data-planches] .pl-fact strong').textContent"), fact, 'the state, with the truth of the Map')
     c.ok('Planche illisible' not in c.js("document.body.textContent") and 'Unreadable chart' not in c.js("document.body.textContent"), 'no-illegible', 'never « illisible » for a page that was not measured')
 
 
@@ -933,3 +941,20 @@ def l1416(c):
     c.ok(any(r.endswith(word[1]) for r in want), str(want), '`true`: « remplace le verdict livré », no bracket')
     c.ok(any(r.endswith(f'{word[1]} ({word[2]})') for r in want), str(want), 'a verdict named: the bracket is added')
     c.ok(rows['Plan non reçu'].endswith(word[0]) and word[1] not in rows['Plan non reçu'], str(rows), 'a card that was not received: the verdict only')
+
+
+@case('L1418', 'Cartes: the cause « pas de calage automatique » says what the Map says (TX.flNoAutoWhy of modules/maps/texts.js), in the four languages — one truth for the two screens',
+      'L', tags=('data', 'planches'), static=True,
+      rule='the ergonomist’s words of 16 Dec 2026 (key K1787 of Features): both screens say the same thing and leave in the same train')
+def l1418(c):
+    maps = (c.root / 'modules' / 'maps' / 'texts.js').read_text(encoding='utf-8')
+    found = re.search(r"flNoAutoWhy:\s*\[(.*?)\]", maps, re.S)
+    if not found:
+        c.skip('TX.flNoAutoWhy is not on this base yet (Features): the case holds once its commit is mounted')
+    theirs = re.findall(r"'((?:[^'\\]|\\.)*)'", found.group(1))
+    c.eq(len(theirs), 4, 'the Map says it in four languages')
+    mine = (c.root / 'modules' / 'data' / 'planches_texts.js').read_text(encoding='utf-8')
+    block = re.search(r"'no-publisher': \[(.*?)\]", mine[mine.index('causes: {'):], re.S)
+    ours = re.findall(r"'((?:[^'\\]|\\.)*)'", block.group(1))
+    for lang, a, b in zip(('fr', 'en', 'de', 'es'), theirs, ours):
+        c.ok(a in b, f'{lang}: {b!r} / {a!r}', f'{lang}: the cause of the page says what the Map says')

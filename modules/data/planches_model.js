@@ -136,7 +136,7 @@ export const num = (v, lang, digits = 1) => Number(v).toLocaleString(lang, {
   minimumFractionDigits: 0
 });
 
-/** La ligne de fait d'une carte : { tone: 'info' | 'warn' | 'err', text, sub: [lignes] }. `was` : le verdict livré que le plan dit retiré
+/** La ligne de fait d'une carte : { tone: 'info' | 'warn' | 'err' | 'mute', text, sub: [lignes] }. `was` : le verdict livré que le plan dit retiré
  *  (la carte dont le retrait est demandé ne porte plus de verdict : il se lit dans le plan), ou null. */
 export function factOf(c, t, T, lang, was = null) {
   const sub = [],
@@ -191,7 +191,8 @@ export function factOf(c, t, T, lang, was = null) {
     };
   }
   if (c.status === 'uncalibrated') {
-    tone = 'err';
+    // « pas de calage de l'éditeur » est un état normal (gris) ; une lecture qui a échoué sur une page qui devait se caler reste une erreur
+    tone = c.cause === 'no-publisher' ? 'mute' : 'err';
     text = fill(t(T.uncalibrated), {
       why: t(T.causes[c.cause] || T.causes.unreadable)
     });

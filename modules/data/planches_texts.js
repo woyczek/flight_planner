@@ -120,10 +120,9 @@ export const TXP = {
   ],
   uncalibrated: ['Non calée : {why}.', 'Not calibrated: {why}.', 'Nicht kalibriert: {why}.', 'Sin calibrar: {why}.'],
   causes: {
-    'no-publisher': ['le PDF n’a pas de calage de l’éditeur ; le calage par les points publiés n’est pas encore livré',
-      'the PDF carries no publisher calibration; calibration from the published points is not delivered yet',
-      'das PDF enthält keine Kalibrierung des Herausgebers; die Kalibrierung an veröffentlichten Punkten ist noch nicht geliefert',
-      'el PDF no tiene calibración del editor; la calibración por los puntos publicados aún no está disponible'
+    // les mots de la Carte (Features : TX.flNoAutoWhy, modules/maps/texts.js), recopiés : la même vérité sur les deux écrans (cas L1418)
+    'no-publisher': ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
+      'keine automatische Georeferenzierung für diese Kartenart', 'sin georreferenciación automática para este tipo de carta'
     ],
     'no-reference': ['aucun point de référence publié n’a été retrouvé sur la page', 'no published reference point was found on the page',
       'auf der Seite wurde kein veröffentlichter Referenzpunkt gefunden',
