@@ -26,6 +26,9 @@ import {
   schedule
 } from './draw.js';
 import {
+  refreshAdCard
+} from './vfr.js';
+import {
   stripMarks
 } from '../../frame/lib/text.js';
 import {
@@ -185,14 +188,29 @@ export function sanitize(raw) {
   } : null;
 }
 
-/** Les terrains du vol qui peuvent porter la couche : départ et arrivée (majuscules, quatre lettres), dans cet ordre. */
+/** Les terrains qui peuvent porter la couche : départ, arrivée et dégagement du vol (majuscules, quatre lettres), dans cet ordre ; puis, hors du vol
+ *  (l'utilisateur, 15/12 : « on ne peut pas lire […] le sol, si ce n'est pas un AD de la route »), le terrain épinglé et celui du panneau du sol, seulement
+ *  quand AeroDB a donné son sol (groundHas : rien n'est lu ni demandé de plus pour eux). */
 export function groundIcaos() {
   if (onMission() || !S.ctx?.aerodb || typeof S.ctx.aerodb.ground !== 'function') return [];
   const r = S.route?.flight?.route,
     pts = S.route?.points || [],
-    ids = [r?.dep || pts[0]?.id, r?.arr || pts.at(-1)?.id, S.route?.altn?.id || r?.altn].map(x => String(x || '').toUpperCase()).filter(x =>
-      /^[A-Z0-9]{4}$/.test(x));
-  return [...new Set(ids)];
+    four = x => String(x || '').toUpperCase(),
+    ids = [r?.dep || pts[0]?.id, r?.arr || pts.at(-1)?.id, S.route?.altn?.id || r?.altn].map(four).filter(x => /^[A-Z0-9]{4}$/.test(x)),
+    off = [S.vfrPin, S.dpanel === 'ground' ? S.ground?.icao : ''].map(four).filter(x => recOf(x)?.items);
+  return [...new Set([...ids, ...off])];
+}
+/** AeroDB donne-t-il le sol de ce terrain ? true, false, ou null tant que son fichier n'est pas lu (il l'est alors, une fois : la fiche épinglée de ce
+ *  terrain est redite à son arrivée). La règle du bouton « Sol » d'un terrain hors du vol. */
+export function groundHas(icao) {
+  const k = String(icao || '').toUpperCase(),
+    rec = recOf(k);
+  if (!rec) {
+    if (!/^[A-Z0-9]{4}$/.test(k) || typeof S.ctx?.aerodb?.ground !== 'function') return false;
+    load(k);
+    return null;
+  }
+  return rec.status === 'loading' ? null : !!rec.items;
 }
 
 /** Lit (une fois par terrain) le fichier du sol ; le dessin est redemandé à son arrivée. */
@@ -213,6 +231,9 @@ function load(icao) {
       status: 'none'
     });
     if (g.icao === icao && S.dpanel === 'ground') render();
+    // la fiche de ce terrain dit maintenant si elle a un sol (groundHas) — seulement quand c'est elle qui est ouverte : redessinée, elle prendrait la place du panneau
+    // du sol (D120)
+    if (S.vfrPin === icao && S.dpanel === 'ad') refreshAdCard();
     schedule();
   });
 }

@@ -94,7 +94,7 @@ export const STYLE = `
 /* SOG-0850 : « Superposer » / « Retirer », un symbole de 32 px à droite (plein et teinté quand la carte est posée) ; la pastille de la carte posée en haut à gauche de la carte */
 [data-module="maps"] .mp-fl-lay{flex:none;width:32px;height:32px;min-height:0;min-width:0;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--sog-border);background:var(--sog-surface);color:var(--sog-fg);cursor:pointer}
 [data-module="maps"] .mp-fl-lay[aria-pressed="true"]{background:var(--sog-accent);border-color:var(--sog-accent);color:var(--sog-accent-ink,#fff)}
-[data-module="maps"] .mp-lay-chip{position:absolute;left:10px;top:10px;z-index:3;display:flex;align-items:stretch;gap:8px;max-width:calc(100% - 20px);padding:0 0 0 12px;background:var(--sog-surface);color:var(--sog-fg);border:1px solid var(--sog-border);box-shadow:0 1px 3px rgba(0,0,0,.2);font-weight:600;box-sizing:border-box}
+[data-module="maps"] .mp-lay-chip,[data-module="maps"] .mp-cs-chip{position:absolute;left:10px;top:10px;z-index:3;display:flex;align-items:stretch;gap:8px;max-width:calc(100% - 20px);padding:0 0 0 12px;background:var(--sog-surface);color:var(--sog-fg);border:1px solid var(--sog-border);box-shadow:0 1px 3px rgba(0,0,0,.2);font-weight:600;box-sizing:border-box}
 [data-module="maps"] .mp-lay-c{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 0}
 /* le titre (un bouton : il amène la vue sur la carte) : ce qui distingue la carte d'abord, entier ; le nom ensuite, que la coupe mange ; les marques sur une ligne quand elles tiennent */
 [data-module="maps"] .mp-lay-t{display:flex;align-items:baseline;gap:0 6px;max-width:100%;min-width:0;min-height:var(--sog-touch,44px);padding:0;font:inherit;font-weight:600;color:inherit;background:none;border:0;text-align:left;cursor:pointer}
@@ -103,7 +103,10 @@ export const STYLE = `
 [data-module="maps"] .mp-lay-t>span{align-self:center}
 [data-module="maps"] .mp-lay-m{display:flex;flex-wrap:wrap;gap:4px 8px;min-width:0}
 [data-module="maps"] .mp-lay-old,[data-module="maps"] .mp-lay-auto{flex:none;padding:1px 6px;border:1px solid currentColor;color:var(--sog-warn,#7d4e00);font-size:13px;font-weight:600;white-space:nowrap}
-[data-module="maps"] .mp-lay-chip [data-lay-off]{flex:none;min-width:var(--sog-touch,44px);min-height:var(--sog-touch,44px);border:0;border-left:1px solid var(--sog-border);background:none;color:inherit;font:inherit;font-size:20px;cursor:pointer}
+[data-module="maps"] .mp-lay-chip [data-lay-off],[data-module="maps"] .mp-cs-chip [data-cs-off]{flex:none;min-width:var(--sog-touch,44px);min-height:var(--sog-touch,44px);border:0;border-left:1px solid var(--sog-border);background:none;color:inherit;font:inherit;font-size:20px;cursor:pointer}
+/* la bannière de la procédure consultée (consult.js) : celle de la carte posée, hors de la colonne des boutons de droite ; son texte passe à la ligne plutôt que d'être coupé */
+[data-module="maps"] .mp-cs-chip{max-width:calc(100% - 76px)}
+[data-module="maps"] .mp-cs-t{min-width:0;overflow-wrap:anywhere}
 /* SOG-0843 « périmé » : la marque de la maquette (vol_en_cours_perime_390.png), un contour ambré et le mot, à la suite du titre */
 [data-module="maps"] .mp-fl-old{flex:none;display:inline-block;padding:0 5px;border:1px solid currentColor;color:var(--sog-warn,#7d4e00);font-size:12px;font-weight:600;white-space:nowrap;vertical-align:1px}
 @media (min-width:1000px){
@@ -131,7 +134,7 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
   [data-module="maps"] .mp-fl-row{min-height:32px}
   [data-module="maps"] .mp-fl-sub>summary{height:32px;line-height:32px}
   [data-module="maps"] .mp-fl-lay{width:28px;height:28px}
-  [data-module="maps"] .mp-lay-chip [data-lay-off]{min-width:32px;min-height:32px}
+  [data-module="maps"] .mp-lay-chip [data-lay-off],[data-module="maps"] .mp-cs-chip [data-cs-off]{min-width:32px;min-height:32px}
   [data-module="maps"] .mp-lay-chip .mp-lay-t{min-width:0}
 }
 [data-module="maps"] .mp-box{position:relative;flex:1 1 0;min-height:0;border:solid var(--sog-border);border-width:1px 0;overflow:hidden;background:var(--mp-base,var(--sog-bg));touch-action:none}

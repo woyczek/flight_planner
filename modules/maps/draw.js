@@ -113,6 +113,10 @@ import {
   DIM
 } from './choose.js';
 import {
+  consultLayout,
+  consultChip
+} from './consult.js';
+import {
   lightPaths,
   drawLight,
   sameSrc
@@ -740,7 +744,10 @@ function draw() {
     // couche « Procédures » : le niveau de couverture des terrains visibles (null : couche cachée ou absente)
     cov = mission || pick ? null : covSync(),
     // couche « sol » (§ 10.40) : voies, postes et attentes du départ et de l'arrivée, de près ; les pistes surlignées sont celles déjà tracées
-    gnd = mission || pick ? groundBtnHide() : groundLayout(toC, zReal, W, H);
+    gnd = mission || pick ? groundBtnHide() : groundLayout(toC, zReal, W, H),
+    // la procédure consultée d'un terrain où rien ne s'écrit dans le vol (consult.js) : sur les procédures du vol, hors de tout calcul
+    cs = mission || pick ? null : consultLayout(toC);
+  consultChip();
   for (const w of rwys) w.noVec = !!handRw?.has(`${w.icao}|${w.name}`);
   if (S.tuneEl) got('tune')?.markTune(zReal, zv, (shown.n + shown.s) / 2, W, H);
   // nos villes dessinées à ce zoom : les noms de lieux du fond s'effacent (sinon « Mérignac » en double)
@@ -810,11 +817,12 @@ function draw() {
     legs: mission || pick ? null : S.route?.path || null,
     dim: pick ? DIM : 0,
     natFlight: mission || pick || !S.profile?.elements?.natTracks ? null : natFlightOf(),
-    overRoute: screen(pick ? (c, pl) => pick.paint(c, pl) : procs || gnd ? (c, pl) => {
+    overRoute: screen(pick ? (c, pl) => pick.paint(c, pl) : procs || gnd || cs ? (c, pl) => {
       gnd?.paint(c, pl); // la couche sol (§ 10.40) sous les procédures
       if (gnd && rwys.length) repaintRunwayNumbers(c,
         rwys); // SOG-0388 : les numéros de piste au-dessus du sol (surlignage, attentes)
       if (procs) drawProcs(c, procs);
+      cs?.paint(c);
     } : null),
     // les pistes (vecteurs de seuil et numéros) dans la couche des terrains, priorité « terrains » de la passe de collision
     runways: rwys.length ? screen((c, pl) => drawRunways(c, rwys, pl)) : null,

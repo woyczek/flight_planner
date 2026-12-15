@@ -40,7 +40,8 @@ export const meta = {
     'canvas_scale.js?v=0',
     'data.js?v=0',
     'layers.js?v=0',
-    'sheet_view.js?v=0', 'profile_view.js?v=0', 'procs.js?v=0', 'choose.js?v=0', 'choose_rules.js?v=0', 'ground.js?v=0',
+    'sheet_view.js?v=0', 'profile_view.js?v=0', 'procs.js?v=0', 'choose.js?v=0', 'consult.js?v=0', 'choose_rules.js?v=0',
+    'ground.js?v=0',
     'nav_view.js?v=0', '../../frame/lib/typed_lines.js?v=0', '../fuel/sheet_gaps.js?v=0', '../fuel/altn_nolen.js?v=0',
     '../aircraft/sheets_texts.js?v=0', // SOG-0928 : le plan de navigation sous le profil, en lignes typées
     'coverage.js?v=0', 'tips.js?v=0',

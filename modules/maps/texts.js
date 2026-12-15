@@ -669,6 +669,34 @@ export const TX = {
     'Die Verfahren dieser Seite auf der Karte: ein Tippen wählt, Kraftstoff schreibt es',
     'Los procedimientos de este lado en el mapa: un toque elige, Combustible lo escribe'
   ],
+  // la consultation (l'utilisateur, 15/12 : « on ne peut pas lire les procédures d'approche, ni le sol, si ce n'est pas un AD de la route, ou un AD de dégagement ? corriger. » ;
+  // l'ergonome, 15/12 : (A)) : un terrain où rien ne s'écrit dans le vol montre ses procédures sans les choisir ; une seule à la fois, rendue à personne
+  adProcSee: ['Voir sur la carte', 'See on the map', 'Auf der Karte ansehen', 'Ver en el mapa'],
+  adProcSeeTip: ['Les procédures de ce terrain tracées sur la carte, pour les lire : rien n’est écrit dans le vol',
+    'The procedures of this aerodrome drawn on the map, to read them: nothing is written into the flight',
+    'Die Verfahren dieses Flugplatzes auf der Karte, zum Lesen: nichts wird in den Flug geschrieben',
+    'Los procedimientos de este aeródromo en el mapa, para leerlos: no se escribe nada en el vuelo'
+  ],
+  adProcOff: ['Consultation', 'Viewing', 'Ansicht',
+    'Consulta'
+  ], // le mot de la bannière ; « Procédures » est celui de la ligne de couverture, juste dessous
+  adProcAltn: ['Dégagement', 'Alternate', 'Ausweichflugplatz', 'Alternativo'],
+  chSideSee: ['Consultation · {icao}', 'Viewing · {icao}', 'Ansicht · {icao}', 'Consulta · {icao}'],
+  chHintSee: [
+    'Touchez une procédure, sur la carte ou dans la liste : elle est affichée, rien n’est écrit dans le vol. Une seule à la fois.',
+    'Tap a procedure, on the map or in the list: it is shown, nothing is written into the flight. One at a time.',
+    'Tippen Sie auf ein Verfahren, auf der Karte oder in der Liste: es wird angezeigt, nichts wird in den Flug geschrieben. Immer nur eines.',
+    'Toque un procedimiento, en el mapa o en la lista: se muestra, no se escribe nada en el vuelo. Uno a la vez.'
+  ],
+  chSeen: ['affichée', 'shown', 'angezeigt', 'mostrado'],
+  csBanner: ['Consultation\u202f: {ad} · {p} — {role}', 'Viewing: {ad} · {p} — {role}', 'Ansicht: {ad} · {p} — {role}',
+    'Consulta: {ad} · {p} — {role}'
+  ],
+  csOff: ['hors de votre vol', 'not in your flight', 'nicht in Ihrem Flug', 'fuera de su vuelo'],
+  csAltn: ['dégagement', 'alternate', 'Ausweichflugplatz', 'alternativo'],
+  csRemove: ['Retirer la procédure consultée', 'Remove the viewed procedure', 'Angezeigtes Verfahren entfernen',
+    'Quitar el procedimiento consultado'
+  ],
   adProcChangeTip: ['Changer la piste et les procédures dans Carburant', 'Change the runway and procedures in Fuel',
     'Piste und Verfahren im Kraftstoff ändern', 'Cambiar la pista y los procedimientos en Combustible'
   ],

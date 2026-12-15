@@ -17090,3 +17090,141 @@ def d438(c):
     col = 'Rm' if row and 'Rm' in row else None
     c.ok(col and row[col] == n, [n, to, row], f'the variation known: the follow-up « {n} vers {to} » and the plan’s row of {to}, column « Rm »: one number', what='magnetic')
     c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ K1790
+# An aerodrome where nothing can be written into the flight (the user, 15 Dec 2026: « un manque. on ne peut pas lire les procédures d'approche, ni le sol, si ce n'est pas
+# un AD de la route, ou un AD de dégagement ? corriger. »; the ergonomist, 15 Dec: way (A)). Invented data: LFXQ (off the flight, a ground file, one STAR and two
+# approaches), LFXR (off the flight, no ground file), the alternate LFMT of the flight (one approach). The words are written here by hand, never read from the texts.
+_K1790_XQ = {'schema': 1, 'icao': 'LFXQ', 'cycle': AERO_CYCLE, 'updated_at': '2025-01-02T00:00:00Z',
+             'runways': [{'id': '07', 'lat': 48.72, 'lon': 2.36, 'elev': 290, 'qfu': 70, 'displaced': 0, 'length': 3000},
+                         {'id': '25', 'lat': 48.727, 'lon': 2.40, 'elev': 290, 'qfu': 250, 'displaced': 0, 'length': 3000}],
+             'procedures': [_proc('LFXQ', 'STAR', 'XQA1Q', '25', [_pp(1, 'XQE01', 49.10, 2.90), _pp(2, 'XQM01', 48.85, 2.60)], cycle=AERO_CYCLE),
+                            _proc('LFXQ', 'APP', 'I25', '25', [_pp(1, 'XQF25', 48.76, 2.55), _pp(2, 'RW25', 48.727, 2.40)], cycle=AERO_CYCLE),
+                            _proc('LFXQ', 'APP', 'I07', '07', [_pp(1, 'XQF07', 48.68, 2.20), _pp(2, 'RW07', 48.72, 2.36)], cycle=AERO_CYCLE)]}
+_K1790_MT = {'schema': 1, 'icao': 'LFMT', 'cycle': AERO_CYCLE, 'updated_at': '2025-01-02T00:00:00Z',
+             'runways': [{'id': '30R', 'lat': 43.57, 'lon': 3.98, 'elev': 17, 'qfu': 300, 'displaced': 0, 'length': 2600}],
+             'procedures': [_proc('LFMT', 'APP', 'I30R', '30R', [_pp(1, 'MTF30', 43.50, 4.15), _pp(2, 'RW30R', 43.57, 3.98)], cycle=AERO_CYCLE)]}
+_K1790_W = {   # label of the row, the button, « none shown », the banner (a phrase per role), the title of the panel
+    'fr': ('Consultation', 'Dégagement', 'Voir sur la carte', 'aucune affichée', 'Consultation : {ad} · {p} — {r}', 'hors de votre vol', 'dégagement',
+           'Consultation · LFXQ'),
+    'en': ('Viewing', 'Alternate', 'See on the map', 'none shown', 'Viewing: {ad} · {p} — {r}', 'not in your flight', 'alternate', 'Viewing · LFXQ'),
+    'de': ('Ansicht', 'Ausweichflugplatz', 'Auf der Karte ansehen', 'keine angezeigt', 'Ansicht: {ad} · {p} — {r}', 'nicht in Ihrem Flug', 'Ausweichflugplatz',
+           'Ansicht · LFXQ'),
+    'es': ('Consulta', 'Alternativo', 'Ver en el mapa', 'ninguno mostrado', 'Consulta: {ad} · {p} — {r}', 'fuera de su vuelo', 'alternativo',
+           'Consulta · LFXQ')}
+_K1790_PIN = """async (a) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: a[0], name: a[0] + ' TEST', lat: a[1], lon: a[2] }); return true }"""
+
+
+def _k1790_row(c, role):
+    sel = f'.mp-ad-proc[data-proc={role}]'
+    c.until(f"() => !!document.querySelector('{sel}')", timeout=10000, what=f'the card has the row « {role} »')
+    return sel
+
+
+def _k1790_see(c, role, fams):
+    """Taps « Voir sur la carte » of the pinned card, shows each family's first row in turn (the last stays shown), then « Terminer »."""
+    c.tap(f'.mp-ad-proc[data-proc={role}] [data-consult={role}]')
+    c.until("() => !!(window.__mp.S.choose && window.__mp.S.choose.ready)", timeout=10000, what='the panel opens in consultation')
+    for f in fams:
+        c.tap(f'.mp-ch-row[data-fam={f}][data-state=cand]')
+        c.until(f"() => window.__mp.S.choose.model.rows.some(i => i.fam === '{f}' && i.chosen)", timeout=5000, what=f'a {f} is shown')
+    c.tap('[data-done]')
+    c.until("() => !window.__mp.S.choose", timeout=6000, what='the panel is left')
+
+
+@case('K1790', 'An aerodrome where nothing can be written into the flight (off the flight, or the alternate): « Voir sur la carte » shows ONE of its procedures under the banner '
+      '« Consultation : {ad} · {p} — {rôle} », nothing written, nothing returned to Fuel; « Sol » when AeroDB gives its ground; ✕, unpinning or closing the card removes it', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
+      rule='The user, 15 Dec 2026 (« on ne peut pas lire les procédures d’approche, ni le sol, si ce n’est pas un AD de la route, ou un AD de dégagement ? corriger. »); the ergonomist, '
+           '15 Dec: way (A) — the panel of choose.js by a PARAMETER, the same list and painter, its end button keeps its word; only where nothing can be written (departure and '
+           'arrival keep « Choisir sur la carte » and « Changer »); one procedure at a time, all aerodromes together; one key, the role a parameter; in no computation, returned to nobody')
+def k1790(c):
+    W = _K1790_W[c.lang]
+    f = flight()
+    docs = [['proc/manual/LFXQ.json', _K1790_XQ, 'reference'], ['proc/manual/LFMT.json', _K1790_MT, 'reference'], ['proc/manual/LFML.json', _CH_FILE, 'reference'],
+            ['cache/maps/state.json', {}, 'cache']]
+    c.open('maps', docs=fdocs(f) + docs, flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.toC)", timeout=12000, what='the map is drawn')
+    c.js("""async () => { const S = window.__mp.S, fx = await (await fetch('/tests/v3/fixtures/ground_LFPO.json')).json();
+      S.ctx.aerodb.ground = async icao => icao === 'LFXQ' ? { ...fx, icao: 'LFXQ' } : null; S.ground = null; window.__noReload = 1; return true }""")
+    before = (c.doc(PATH) or {}).get('route', {}).get('procedures')
+    # an aerodrome without a ground file: the row, no « Sol »
+    c.js(_K1790_PIN, ['LFXR', 48.95, 2.05])
+    row = _k1790_row(c, 'off')
+    c.until("() => window.__mp.S.ground?.cache.get('LFXR')?.status === 'none'", timeout=6000, what='AeroDB has no ground for LFXR')
+    c.wait(300)
+    c.eq(c.count(f'{row} .mp-ad-ground'), 0, 'no « Sol » where AeroDB gives no ground', what='LFXR ground')
+    # LFXQ: the row of a consultation, never « Changer » nor « Choisir sur la carte »; « Sol » once its ground is read
+    c.js(_K1790_PIN, ['LFXQ', 48.7233, 2.3794])
+    c.until("() => window.__mp.S.vfrPin === 'LFXQ'", timeout=5000, what='LFXQ pinned')
+    row = _k1790_row(c, 'off')
+    c.eq(c.count(f'{row} b'), 0, 'before any consultation, the button alone: no empty « Consultation : » (the ergonomist, 15 Dec)', what='no empty label')
+    c.eq(norm(c.text(f'{row} [data-consult=off]')), norm(W[2]), 'the button says « Voir sur la carte » in the language of the run', what='button')
+    # the words of a flight aerodrome whose side the pilot set to « aucune » are untouched (red before: the key was overwritten by « aucune affichée »)
+    c.eq(c.js("async () => { const T = (await import('/modules/maps/texts.js')).TX.adProcNone; return T[0] }"), 'aucune procédure', '« aucune procédure » kept', what='adProcNone')
+    c.eq([c.count(f'{row} [data-go]'), c.count(f'{row} [data-choose]')], [0, 0], 'neither « Changer » nor « Choisir sur la carte »: nothing is written there', what='no writing gesture')
+    c.until(f"() => !!document.querySelector('{row} .mp-ad-ground')", timeout=8000, what='« Sol » once AeroDB gave the ground of LFXQ')
+    c.tap(f'{row} .mp-ad-ground')
+    c.until("() => window.__mp.S.dpanel === 'ground'", timeout=6000, what='the ground panel of LFXQ')
+    got = c.js("async () => (await import('/modules/maps/ground.js')).groundIcaos()")
+    c.ok('LFXQ' in got, got, 'the ground layer now carries LFXQ (it draws it from zoom 13)')
+    # the consultation: one procedure at a time — the STAR, then the approach replaces it
+    c.js(_K1790_PIN, ['LFXQ', 48.7233, 2.3794])
+    _k1790_row(c, 'off')
+    c.tap(f'.mp-ad-proc[data-proc=off] [data-consult=off]')
+    c.until("() => !!(window.__mp.S.choose && window.__mp.S.choose.ready)", timeout=10000, what='the panel opens in consultation')
+    st = c.js("() => { const S = window.__mp.S; return [S.choose.consult, S.choose.icao, S.dtitle, document.querySelector('[data-done]').textContent] }")
+    c.eq(st[:3], ['off', 'LFXQ', W[7]], 'the panel of choose.js, in consultation, on LFXQ', what='panel')
+    c.eq(norm(st[3]), norm({'fr': 'Terminer', 'en': 'Done', 'de': 'Fertig', 'es': 'Terminar'}[c.lang]), 'its end button keeps its word', what='end button')
+    c.tap('.mp-ch-row[data-fam=star][data-state=cand]')
+    c.until("() => window.__mp.S.choose.model.rows.some(i => i.fam === 'star' && i.chosen)", timeout=5000, what='the STAR is shown')
+    c.tap('.mp-ch-row[data-fam=app][data-id="LFXQ.APP.I25.RW25.NONE"]')
+    c.until("() => window.__mp.S.choose.model.rows.some(i => i.fam === 'app' && i.chosen)", timeout=5000, what='the approach is shown')
+    c.eq(c.js("() => window.__mp.S.choose.model.rows.filter(i => i.chosen && ['sid', 'star', 'app'].includes(i.fam)).map(i => i.id)"), ['LFXQ.APP.I25.RW25.NONE'],
+         'one procedure at a time: the approach replaced the STAR', what='one at a time')
+    c.tap('[data-done]')
+    c.until("() => !window.__mp.S.choose", timeout=6000, what='the panel is left')
+    st = c.js("() => [location.hash, window.__noReload === 1, window.__mp.S.vfrPin, window.__mp.S.consult && window.__mp.S.consult.icao]")
+    c.eq(st, ['#maps', True, 'LFXQ', 'LFXQ'], 'no return to Fuel, no reload; the card of LFXQ is back; the procedure stays', what='after Terminer')
+    c.until("() => !!document.querySelector('.mp-cs-chip')", timeout=5000, what='the banner')
+    c.eq(norm(c.text('.mp-cs-chip .mp-cs-t')), norm(W[4].format(ad='LFXQ', p='I25', r=W[5])), 'the banner names the aerodrome, the procedure and « hors de votre vol »',
+         what='banner')
+    c.eq(norm(c.text('.mp-ad-proc[data-proc=off] span')), norm(W[0] + (' : ' if c.lang == 'fr' else ': ') + 'I25'), 'the card names the procedure shown', what='card')
+    c.until("() => (window.__mp.S.consult.drawn || 0) > 0", timeout=6000, what='the shown procedure is drawn')
+    c.eq((c.doc(PATH) or {}).get('route', {}).get('procedures'), before, 'nothing written into the flight', what='flight')
+    c.eq(c.js("() => !!(window.__mp.S.procs && Object.values(window.__mp.S.procs).some(r => r && r.icao === 'LFXQ'))"), False,
+         'the procedure is in no computation of the flight (S.procs)', what='computation')
+    if c.width == 390 and c.lang == 'fr':
+        c.wait(400)
+        c.shot('K1790_standard_390_fr_consultation.png')
+    # ✕ of the banner removes it; the card says it again
+    c.tap('.mp-cs-chip [data-cs-off]')
+    c.until("() => !document.querySelector('.mp-cs-chip') && !window.__mp.S.consult", timeout=5000, what='✕ removes it')
+    c.until("() => !!document.querySelector('.mp-ad-proc[data-proc=off] [data-consult]') && !document.querySelector('.mp-ad-proc[data-proc=off] b')", timeout=5000,
+            what='the button alone again')
+    # closing the card removes it
+    _k1790_see(c, 'off', ['app'])
+    c.until("() => !!document.querySelector('.mp-cs-chip')", timeout=5000, what='the banner again')
+    c.js("async () => (await import('/modules/maps/sheet_view.js')).closeData()")
+    c.until("() => !document.querySelector('.mp-cs-chip') && !window.__mp.S.consult", timeout=5000, what='closing the card removes it')
+    # the alternate: the row of the arrival in consultation, « — dégagement »
+    c.js(_K1790_PIN, ['LFMT', 43.5762, 3.9630])
+    row = _k1790_row(c, 'altn')
+    c.eq(c.count(f'{row} b'), 0, 'the alternate before consultation: the button alone', what='alternate no label')
+    c.eq([c.count(f'{row} [data-go]'), c.count(f'{row} [data-choose]'), c.count(f'{row} [data-consult=altn]')], [0, 0, 1], 'consultation only, no « Changer »',
+         what='alternate gestures')
+    _k1790_see(c, 'altn', ['app'])
+    c.until("() => !!document.querySelector('.mp-cs-chip')", timeout=5000, what='the banner of the alternate')
+    c.eq(norm(c.text('.mp-cs-chip .mp-cs-t')), norm(W[4].format(ad='LFMT', p='I30R', r=W[6])), 'the banner ends with « dégagement »', what='alternate banner')
+    c.eq(norm(c.text(f'{row} b')), norm(W[1]), 'the row of the alternate, once a procedure is shown', what='alternate label')
+    # pinning another aerodrome removes it (one at a time, with its card)
+    c.js(_K1790_PIN, ['LFXQ', 48.7233, 2.3794])
+    c.until("() => !document.querySelector('.mp-cs-chip') && !window.__mp.S.consult", timeout=5000, what='another card removes it')
+    # departure and arrival unchanged: « Choisir sur la carte » and « Changer », no consultation
+    c.js(_K1790_PIN, ['LFML', 43.4367, 5.215])
+    row = _k1790_row(c, 'arr')
+    c.eq([c.count(f'{row} [data-choose=arr]'), c.count(f'{row} [data-go]'), c.count(f'{row} [data-consult]')], [1, 1, 0], 'the arrival keeps its gestures', what='arrival')
+    c.check_errors()

@@ -10,7 +10,8 @@ import {
   tt,
   esc,
   level,
-  FT_NM
+  FT_NM,
+  onMission
 } from './state.js';
 import {
   nearLon,
@@ -36,6 +37,12 @@ import {
 import {
   refreshAdCard
 } from './vfr.js';
+import {
+  consultOf
+} from './consult.js';
+import {
+  groundHas
+} from './ground.js';
 
 /** Teintes des procédures, de jour puis de nuit (utilisateur, 29 octobre : « des couleurs de contraste autres que violet (vert ?
  *  orange ? bleu ?) ») : SID en vert, STAR en orange, approche (et son approche interrompue) en bleu ciel — ni le violet de la
@@ -909,11 +916,12 @@ function docTitle(side) {
 }
 /** Piste et procédures choisies pour le terrain icao, pour sa carte (SPEC § 10) : une ligne par côté du vol que ce terrain est
  *  (départ, arrivée), le choix, et « Changer » vers Carburant (#fuel?focus=dep / arr) ; la Carte n'écrit jamais le choix.
- *  '' pour un terrain qui n'est ni le départ ni l'arrivée du vol. */
+ *  Un terrain où rien ne s'écrit dans le vol (le dégagement, tout autre terrain : seeHtml) a la ligne de la consultation. */
 export function cardHtml(icao) {
   const f = S.route?.flight,
     r = f?.route;
-  if (!f || !icao) return '';
+  if (!icao) return '';
+  if (!f) return seeHtml(icao, 'off');
   const v = proceduresOf(f),
     k = up(icao),
     rows = [];
@@ -930,7 +938,7 @@ export function cardHtml(icao) {
       ]
     ])]);
   }
-  if (!rows.length) return '';
+  if (!rows.length) return seeHtml(k, k === up(S.route?.altn?.id || r?.altn) ? 'altn' : 'off');
   const change = tt(TX.adProcChange),
     tip = tt(TX.adProcChangeTip),
     pick = tt(TX.adProcChoose),
@@ -944,6 +952,24 @@ export function cardHtml(icao) {
   return rows.map(([side, label, text]) =>
     `<p class="mp-ad-proc" data-proc="${side}"${docTitle(side)}><span><b>${esc(tt(label))}</b>${colon} ${esc(text ?? tt(TX.adProcUnset))}</span>${sourceLinks(side)} <button type="button" class="f-btn" data-go="fuel?focus=${side}" title="${esc(tip)}" aria-label="${esc(tip)}">${esc(change)}</button><button type="button" class="f-btn primary mp-ad-choose" data-choose="${side}" data-icao="${esc(k)}" title="${esc(pickTip)}">${esc(pick)}</button>${ground}</p>`
   ).join('');
+}
+
+/** La ligne d'un terrain où rien ne s'écrit dans le vol (l'utilisateur, 15/12 : « on ne peut pas lire les procédures d'approche, ni le sol, si ce n'est
+ *  pas un AD de la route, ou un AD de dégagement ? corriger. » ; l'ergonome, 15/12 : la voie (A)) : « Dégagement » (role 'altn') ou « Consultation »
+ *  (role 'off'), la procédure consultée ou « aucune affichée », « Voir sur la carte » (le volet de choose.js en consultation, consult.js) — jamais
+ *  « Changer » ni « Choisir sur la carte » — et « Sol » : celui du dégagement comme pour le départ et l'arrivée (la couche le lit), celui d'un
+ *  autre terrain seulement quand AeroDB le donne (ground.js groundHas). Rien sur une carte de mission. */
+function seeHtml(icao, role) {
+  if (onMission()) return '';
+  const k = up(icao),
+    seen = consultOf(k),
+    canGround = typeof S.ctx?.aerodb?.ground === 'function' && (role === 'altn' || groundHas(k) === true),
+    ground = canGround ? `<button type="button" class="f-btn mp-ad-ground" data-ground="${esc(k)}" title="${esc(tt(TX.gBtnTip))}">${esc(tt(TX.gBtn))}</button>` : '',
+    colon = (S.ctx.lang?.() || 'fr') === 'fr' ? '\u202f:' : ':',
+    tip = tt(TX.adProcSeeTip);
+  // avant toute consultation, le bouton seul (l'ergonome, 15/12 : la ligne ne se dessine pas vide) ; ensuite, le nom de la procédure affichée
+  const said = seen ? `<span><b>${esc(tt(role === 'altn' ? TX.adProcAltn : TX.adProcOff))}</b>${colon} ${esc(seen.name)}</span> ` : '';
+  return `<p class="mp-ad-proc" data-proc="${role}">${said}<button type="button" class="f-btn primary mp-ad-choose" data-consult="${role}" data-icao="${esc(k)}" title="${esc(tip)}">${esc(tt(TX.adProcSee))}</button>${ground}</p>`;
 }
 
 // ---------------------------------------------------------------- les pistes en vecteur de seuil (V3_SPECIFICATION § 10.30)

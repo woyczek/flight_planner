@@ -560,6 +560,22 @@ runs `chooseOpen(side, icao)`, the same code path as the address without a reloa
 view fits the procedures (`frameFlight`). Closing the pane from there with nothing chosen gives back the flight and its frame (`chooseClose`, its branch without a key:
 `applyFlight`, then `frameFlight`).
 
+The **consultation** (`consult.js`; the user, 15 Dec 2026: « on ne peut pas lire les procédures d'approche, ni le sol, si ce n'est pas un AD de la route, ou un AD
+de dégagement ? corriger. »; the ergonomist, 15 Dec: way (A); case K1790). An aerodrome where nothing can be written into the flight — the alternate (`role` 'altn')
+or any aerodrome other than the departure and the arrival ('off') — has ONE card row (`procs.js seeHtml`, `[data-proc=altn|off]`): « Voir sur la carte » alone before any consultation (no empty row: the ergonomist, 15 Dec),
+then « Dégagement » or « Consultation » and the procedure shown before it, « Voir sur la carte » (`[data-consult=<role>]`), never « Changer » nor « Choisir sur la carte » (the departure and the arrival keep
+theirs, unchanged). The button opens THIS pane with the parameter `consult` (`chooseOpen('arr', icao, role)`; no copy: the same list, model and painter): nothing of the
+flight enters it (`input.cur` = {}, `input.route` empty), the shown procedure keeps the hue of its number (never the route's), its row says « affichée », the title is
+`TX.chSideSee`; ONE procedure at a time (showing one of a family withdraws the others, `withoutChoice`). « Terminer » (its word unchanged), ✕ or Escape return nothing
+to Fuel and write nothing (`consultEnd`): the shown procedure becomes `S.consult` = { icao, role, name, n, lines } (its trace, the approach's transition dashed), the card
+comes back (without a new framing), and the Map draws it over the flight's procedures with the pane's stroke (`strokeTrace`: halo 6, 3.5 px, the hue of its number) under
+a banner shaped like the overlaid chart's (`.mp-cs-chip`, under it when both are there): « Consultation : {ad} · {p} — {role} » (`TX.csBanner`, role `TX.csOff` « hors de
+votre vol » or `TX.csAltn` « dégagement »), with ✕ (`[data-cs-off]`). It lives in `S.consult` alone: never in the flight, `S.procs` or any computation (fuel, profile,
+times), returned to nobody. One at a time across aerodromes: a new consultation replaces it; ✕, closing or unpinning the card (`releaseAd`) or pinning another aerodrome
+removes it. An aerodrome without procedures says the existing cause (`TX.chNoData`) and gets its card back. **Ground**: the alternate's row has « Sol » as the departure's;
+another aerodrome's only when AeroDB gives its ground (`ground.js groundHas`: its file read once, the card said again when it comes); `groundIcaos` then carries the pinned
+aerodrome (and the one of the open ground panel), so the layer draws it from zoom 13.
+
 **"Source"** (V3 § 10.25): each chosen procedure of the side (SID; STAR and APP) whose record carries an `https://` `source.url`
 (aerodb, the SIA's eAIP page) gets a link "Source" in its row (`a.mp-ad-src`, new tab, `rel="noopener noreferrer"`; "Source STAR"
 / "Source APP" when both have one); any other address is never a link. A record without a public page (EAD, OCR, manual) has

@@ -87,8 +87,12 @@ import {
   frameFlight
 } from './screen.js';
 import {
-  unpinAd
+  unpinAd,
+  pinAd
 } from './vfr.js';
+import {
+  consultSet
+} from './consult.js';
 import {
   applyFlight
 } from './data.js';
@@ -124,12 +128,17 @@ export function chooseAsk(ctx) {
  *  state, model, hits } — input : ce que le terrain et le vol disent, lu une fois (chooseLoad) ; state : le seul état du volet
  *  ({ sel, pend, open, hl }, paneState de frame/lib/pane_model.js) ; model : paneModel(input, state), refait quand la sélection,
  *  l'attente ou le dépliage changent (pas au survol) ; hits : les cadres touchables du dernier dessin. */
-function askOf(side, icao, fromCard = false) {
-  if (side !== 'dep' && side !== 'arr' || (icao && !/^[A-Z0-9]{4}$/.test(icao))) return null;
+function askOf(side, icao, fromCard = false, consult = null) {
+  if (side !== 'dep' && side !== 'arr' || (icao && !/^[A-Z0-9]{4}$/.test(icao)) || ![null, 'off', 'altn'].includes(consult) || (consult && !
+      icao)) return null;
   return {
     side,
     icao,
     fromCard,
+    // la consultation (consult.js ; l'ergonome, 15/12 : un PARAMÈTRE du volet, pas une copie) : 'off' un terrain hors du vol, 'altn' le dégagement ;
+    // le même volet et le même peintre, mais rien du vol n'y entre (ni le choix en vigueur ni la route), une seule procédure à la fois, et
+    // « Terminer » ne rend rien à Carburant : la procédure reste dessinée sous sa bannière
+    consult,
     ready: false,
     input: null,
     state: paneState(),
@@ -216,7 +225,9 @@ const cartText = (it, g = null) => g?.full ? g.text : it.fam === 'app' || it.fam
 const hueOf = it => {
   const P = MapsRender.palette(!!S.theme?.dark),
     n = S.choose?.slot.get(it.id);
-  return it.chosen || it.fam === 'appTrans' ? P.route : n ? P.procHues[(n - 1) % P.procHues.length] : S.theme.muted;
+  // en consultation rien n'est « choisi pour le vol » : l'affichée garde la teinte de son numéro, jamais celle de la route
+  return (it.chosen || it.fam === 'appTrans') && !S.choose?.consult ? P.route : n ? P.procHues[(n - 1) % P.procHues.length] : S.theme
+    .muted;
 };
 /** L'encre du numéro dans une pastille de teinte hex (« #rrggbb » ou « rgb(r, g, b) ») : la première de INKS qui tient 4,5 : 1 de contraste (WCAG) sur elle. La teinte ne
  *  bouge pas, c'est l'encre qui s'adapte : blanche sur les teintes de jour, sombre sur celles de nuit, noire sur l'orange de jour (blanc : 4,44). */
@@ -291,8 +302,12 @@ export async function chooseLoad() {
       lat: +at.lat,
       lon: +at.lon
     } : null,
-    cur: proceduresOf(S.route.flight)[C.side] || {},
-    route: {
+    cur: C.consult ? {} : proceduresOf(S.route.flight)[C.side] || {},
+    route: C.consult ? {
+      points: [],
+      dep: '',
+      arr: ''
+    } : {
       points: r.points || [],
       dep: r.dep,
       arr: r.arr
@@ -368,16 +383,27 @@ export function chooseStart() {
 }
 /** Le mode s'ouvre depuis la carte du terrain (« Choisir sur la carte ») : le même chemin que #maps?choose=, sans rechargement ;
  *  la vue se recadre sur les procédures. */
-export async function chooseOpen(side, icao) {
-  const ask = askOf(side, String(icao ?? '').trim().toUpperCase(), true);
+export async function chooseOpen(side, icao, consult = null) {
+  const ask = askOf(side, String(icao ?? '').trim().toUpperCase(), true, consult);
   if (!S || !ask || onMission()) return;
+  // la consultation rend sa fiche au terrain à la sortie (la procédure consultée vit avec elle : la fermer la retire)
+  if (consult && S.vfrPin === ask.icao && S.vfrCard) ask.pin = {
+    icao: ask.icao,
+    name: S.vfrCard.name,
+    lat: S.vfrCard.lat,
+    lon: S.vfrCard.lon
+  };
   unpinAd();
   S.choose = ask;
   syncButtons();
   chooseView();
   await chooseLoad();
   if (!S) return;
-  if (S.choose !== ask) return chooseView(); // rien à montrer (notifié) ou une autre demande : la classe suit
+  if (S.choose !==
+    ask) { // rien à montrer (notifié) ou une autre demande : la classe suit ; une consultation sans rien à montrer rend sa fiche
+    if (ask.pin && !S.choose && !S.vfrPin) pinAd(ask.pin);
+    return chooseView();
+  }
   chooseStart();
   if (S.map) frameFlight(true);
 }
@@ -390,6 +416,7 @@ export async function chooseClose() {
   if (!C) return;
   const to = paneReturn(C.side, forReturn(C.state));
   if (C.sheetFrom && S.sh && S.sh.pos !== C.sheetFrom) S.sh.set(C.sheetFrom, true); // la position d'avant le choix
+  if (C.consult) return consultEnd(C);
   if (to || !C.fromCard) return location.replace(to || `#fuel?focus=${C.side}`);
   S.choose = null;
   chooseView();
@@ -399,7 +426,47 @@ export async function chooseClose() {
   if (S?.map && !S.choose) frameFlight(true);
 }
 
+/** La sortie d'une consultation : rien n'est rendu à Carburant ni écrit ; la procédure affichée (s'il y en a une) reste dessinée sous sa bannière,
+ *  la fiche du terrain revient, la vue reste sur ses procédures. */
+function consultEnd(C) {
+  const v = C.ready ? consultValue(C) : null;
+  S.choose = null;
+  chooseView();
+  endData('choose');
+  syncButtons();
+  consultSet(v); // d'abord : la fiche qui revient la nomme
+  if (C.pin) {
+    S.vfrZoomed = C.pin.icao; // la fiche revient sans recadrer la vue sur ses points de report : la vue reste sur les procédures
+    pinAd(C.pin);
+  }
+}
+/** La procédure affichée du volet en consultation : { icao, role, name, n, lines } (son tracé, et la transition de l'approche en tireté), ou null. */
+function consultValue(C) {
+  const it = C.model.rows.find(i => i.chosen && PROC_FAMS.includes(i.fam));
+  if (!it) return null;
+  const m = it.members ? it.members.find(x => x.chosen) || it.members[0] : it,
+    at = C.model.subs.find(i => i.chosen),
+    flat = pts => pts.map(p => ({
+      lat: +p.lat,
+      lon: +p.lon
+    }));
+  return {
+    icao: C.icao,
+    role: C.consult,
+    name: m.label?.name || labelText(m.label || it.label) || PR.nameOf(it.rec, it.id) || it.id,
+    n: C.slot.get(it.id) || 1,
+    lines: [{
+      pts: flat(m.pts || []),
+      dash: false
+    }, ...(at ? [{
+      pts: flat(pointsOf(at.rec)),
+      dash: true
+    }] : [])]
+  };
+}
+
 // ---------------------------------------------------------------- choisir
+const PROC_FAMS = ['sid', 'star', 'app'];
 /** Pose le choix de la famille fam (id, « none » pour « Aucune » ou, pour les pistes, « Toutes ») dans le volet (panePick : l'attente d'une famille, la piste posée
  *  par une procédure, la transition remise à « Aucune ») ; rien n'est écrit : la sélection reste dans le volet et sur la carte jusqu'à la fermeture. Une piste choisie
  *  retire les choix qui ne la desservent pas (une notification par retrait) ; une procédure qui ne dessert qu'une piste, choisie sans piste, la choisit (rwyBy). */
@@ -410,6 +477,10 @@ export function choosePick(fam, id) {
     rwyBefore = PR.rwNum(C.model.choice.rwy);
   setState(C, panePick(C.input, C.state, fam, id));
   if (C.state === before) return;
+  // la consultation : UNE procédure à la fois (l'ergonome, 15/12) — en montrer une retire celle d'une autre famille (et la transition de l'approche)
+  if (C.consult && PROC_FAMS.includes(fam) && C.state.sel[fam]) setState(C, withoutChoice(C.state, [...PROC_FAMS, 'appTrans'].filter(f =>
+    f !==
+    fam && !(fam === 'app' && f === 'appTrans'))));
   if (fam === 'rwy') C.rwyBy = null;
   else if (C.rwyBy?.fam === fam) C.rwyBy =
     null; // la procédure qui avait choisi la piste est remplacée : la piste reste, la ligne ne dit plus « celle de … »
@@ -489,7 +560,7 @@ function rowHtml(C, it) {
     mark = !proc ? (it.fam === 'rwy' ? '' : '<i class="mp-ch-sw" aria-hidden="true"></i>') : `<i class="mp-ch-n" data-n="${n}" aria-hidden="true">${n || ''}</i>`,
     kind = it.fam === 'rwy' ? ` aria-pressed="${it.chosen}"` : it.chosen ? ` aria-pressed="true" data-state="chosen"` : ` aria-pressed="false" data-state="cand"`,
     name = labelText(it.label) + (it.fam === 'rwy' && it.chosen && C.rwyBy ? ` · ${tt(TX.chRwyBy, { p: C.rwyBy.name })}` : ''),
-    row = `<button type="button" class="mp-ch-row" data-fam="${it.fam}" data-id="${esc(it.id)}" data-hl="${C.state.hl === it.id ? 1 : 0}"${kind}${faded ? ' data-faded' : ''}${it.fam === 'rwy' ? '' : ` style="--c:${hueOf(it)};--ink:${inkOn(hueOf(it))}"`}${tip ? ` title="${esc(tip)}"` : ''}>${mark}<span class="mp-ch-name">${esc(name)}${(proc || it.fam === 'rwy') && it.chosen ? `<small>${esc(tt(TX.chChosen))}</small>` : ''}</span>${(it.tags || []).map(t => `<span class="mp-ch-tag">${esc(t)}</span>`).join('')}${off ? `<span class="mp-ch-off">${esc(off)}</span>` : ''}${it.dir?.deg != null ? `<span class="mp-ch-dir" style="--r:${Math.round(it.dir.deg)}deg" role="img" aria-label="${esc(tt(TX.chDir, { c: String(Math.round(it.dir.deg) % 360).padStart(3, '0') }))}">↑</span>` : ''}${wind ? `<span class="mp-ch-wind" data-sev="${esc(it.wind.sev)}" data-tail="${it.wind.k.head < 0 ? 1 : 0}">${esc(wind.text)}</span>` : ''}${it.old ? `<span class="mp-ch-old" title="${esc(tt(TX.procOutdated))}">${esc(tt(TX.procStale))}</span>` : ''}${why.length ? `<span class="mp-ch-warn" role="img" aria-label="${esc(why.join(' · '))}">⚠</span>` : ''}</button>`;
+    row = `<button type="button" class="mp-ch-row" data-fam="${it.fam}" data-id="${esc(it.id)}" data-hl="${C.state.hl === it.id ? 1 : 0}"${kind}${faded ? ' data-faded' : ''}${it.fam === 'rwy' ? '' : ` style="--c:${hueOf(it)};--ink:${inkOn(hueOf(it))}"`}${tip ? ` title="${esc(tip)}"` : ''}>${mark}<span class="mp-ch-name">${esc(name)}${(proc || it.fam === 'rwy') && it.chosen ? `<small>${esc(tt(C.consult ? TX.chSeen : TX.chChosen))}</small>` : ''}</span>${(it.tags || []).map(t => `<span class="mp-ch-tag">${esc(t)}</span>`).join('')}${off ? `<span class="mp-ch-off">${esc(off)}</span>` : ''}${it.dir?.deg != null ? `<span class="mp-ch-dir" style="--r:${Math.round(it.dir.deg)}deg" role="img" aria-label="${esc(tt(TX.chDir, { c: String(Math.round(it.dir.deg) % 360).padStart(3, '0') }))}">↑</span>` : ''}${wind ? `<span class="mp-ch-wind" data-sev="${esc(it.wind.sev)}" data-tail="${it.wind.k.head < 0 ? 1 : 0}">${esc(wind.text)}</span>` : ''}${it.old ? `<span class="mp-ch-old" title="${esc(tt(TX.procOutdated))}">${esc(tt(TX.procStale))}</span>` : ''}${why.length ? `<span class="mp-ch-warn" role="img" aria-label="${esc(why.join(' · '))}">⚠</span>` : ''}</button>`;
   return row;
 }
 /** La liaison manquante entre l'arrivée choisie et l'approche choisie (SOG-0569, décision 4 : la liste de la scène « Sans raccord » de la maquette EST celle de ce mode) : la
@@ -543,7 +614,7 @@ function groupHtml(C, fam) {
     rows = (head ? `<div class="mp-ch-subh">${esc(head)}</div>` : '') + shownOf(C, fam).map(it => rowHtml(C, it) + (fam === 'app' && it
       .chosen ? gapHtml(C) + subsHtml(C) : '')).join('');
   const title = tt((TX.chGrp[fam] || TX.chFam[fam]));
-  return `<section class="mp-ch-grp" data-fam="${fam}"><h4 class="mp-ch-head">${esc(title)}</h4><div class="mp-ch-list" role="group" aria-label="${esc(title)}">${noneOn ? `<div class="mp-ch-row mp-ch-none" data-state="chosen" data-fam="${fam}" data-id="none" data-hl="0"><span class="mp-ch-name">${esc(tt(noneWord))}${fam === 'rwy' ? '' : ` · ${esc(tt(TX.chChosen))}`}</span></div>` : `<button type="button" class="mp-ch-row mp-ch-none" data-fam="${fam}" data-id="none" data-hl="0" aria-pressed="false"><span class="mp-ch-name">${esc(tt(noneWord))}</span></button>`}${rows}${fold ? `<button type="button" class="mp-ch-fold" data-more="${fam}" aria-expanded="${!!C.state.open.more[fam]}">${esc(fold)}</button>` : ''}</div>${fix ? `<p class="mp-ch-fix">${esc(fix.text)}${fix.val ? ` <button type="button" class="f-btn" data-fix="${fix.fam}" data-val="${esc(fix.val)}">${esc(fix.act)}</button>` : ''}</p>` : ''}${list.length ? '' : `<p class="f-muted mp-ch-empty">${esc(tt(TX.chEmpty, { icao: C.icao }))}</p>`}</section>`;
+  return `<section class="mp-ch-grp" data-fam="${fam}"><h4 class="mp-ch-head">${esc(title)}</h4><div class="mp-ch-list" role="group" aria-label="${esc(title)}">${noneOn ? `<div class="mp-ch-row mp-ch-none" data-state="chosen" data-fam="${fam}" data-id="none" data-hl="0"><span class="mp-ch-name">${esc(tt(noneWord))}${fam === 'rwy' || C.consult ? '' : ` · ${esc(tt(TX.chChosen))}`}</span></div>` : `<button type="button" class="mp-ch-row mp-ch-none" data-fam="${fam}" data-id="none" data-hl="0" aria-pressed="false"><span class="mp-ch-name">${esc(tt(noneWord))}</span></button>`}${rows}${fold ? `<button type="button" class="mp-ch-fold" data-more="${fam}" aria-expanded="${!!C.state.open.more[fam]}">${esc(fold)}</button>` : ''}</div>${fix ? `<p class="mp-ch-fix">${esc(fix.text)}${fix.val ? ` <button type="button" class="f-btn" data-fix="${fix.fam}" data-val="${esc(fix.val)}">${esc(fix.act)}</button>` : ''}</p>` : ''}${list.length ? '' : `<p class="f-muted mp-ch-empty">${esc(tt(TX.chEmpty, { icao: C.icao }))}</p>`}</section>`;
 }
 /** La sélection en tête du volet (le résumé du modèle) : une ligne par famille (« Piste 28L · ↑ 12 kt · ← 6 kt », « ABLI4L », « I28L
  *  via PIZSA ») ; une famille posée avant sa piste dit son nom et ses pistes. */
@@ -567,16 +638,16 @@ function summaryHtml(C) {
 /** Le corps de la feuille : la consigne, la sélection, les groupes du côté, « Terminer ». */
 function bodyHtml(C) {
   const lnm = C.model.rows.some(it => it.label?.src === 'lnm'); // une procédure lue de Little Navmap le dit là où on la choisit (SOG-0210)
-  return `<div class="mp-ch"><p class="f-muted mp-ch-hint">${esc(tt(TX.chHint))}</p>${lnm ? `<p class="mp-ch-lnm" role="note">${esc(tt(TX.procLnmWarn))}</p>` : ''}${summaryHtml(C)}${FAMS[C.side].map(f => groupHtml(C, f)).join('')}<button type="button" class="f-btn primary mp-ch-done" data-done="1">${esc(tt(TX.chDone))}</button></div>`;
+  return `<div class="mp-ch"><p class="f-muted mp-ch-hint">${esc(tt(C.consult ? TX.chHintSee : TX.chHint))}</p>${lnm ? `<p class="mp-ch-lnm" role="note">${esc(tt(TX.procLnmWarn))}</p>` : ''}${summaryHtml(C)}${FAMS[C.side].map(f => groupHtml(C, f)).join('')}<button type="button" class="f-btn primary mp-ch-done" data-done="1">${esc(tt(TX.chDone))}</button></div>`;
 }
 /** (Re)dessine le contenu de la feuille ; écrit seulement si le HTML change (openData). */
 export function chooseRender() {
   const C = S?.choose;
   if (!C?.ready) return;
-  const title = tt(TX.chSide[C.side], {
+  const title = tt(C.consult ? TX.chSideSee : TX.chSide[C.side], {
     icao: C.icao
   });
-  openData('choose', `choose:${C.side}:${C.icao}`, title, () => bodyHtml(C), title);
+  openData('choose', `choose:${C.side}:${C.icao}${C.consult ? ':see' : ''}`, title, () => bodyHtml(C), title);
 }
 /** Surligne la ligne id (ligne, cartouche, tracé) ou plus rien (paneHl) ; fromMap : sa famille au premier plan, son groupe déplié si
  *  elle y est repliée, et elle vient sous les yeux. Sans dépliage, les lignes ne sont pas refaites : seul leur data-hl change. */
@@ -603,6 +674,8 @@ export function chooseEvents() {
     click = e => {
       const pick = e.target.closest('[data-choose]');
       if (pick) return chooseOpen(pick.dataset.choose, pick.dataset.icao); // la carte du terrain
+      const see = e.target.closest('[data-consult]');
+      if (see) return chooseOpen('arr', see.dataset.icao, see.dataset.consult); // « Voir sur la carte » : la consultation (consult.js)
       if (!on()) return;
       const C = S.choose,
         more = e.target.closest('[data-more]'),
@@ -707,6 +780,32 @@ const rowWidth = (ctx, it, g = null) => 12 + ctx.measureText(cartText(it, g)).wi
  *  (estompées sauf la choisie quand il y en a une), la procédure choisie des autres familles et la transition choisie de l'approche.
  *  Les cadres touchables (tracés, lignes des cartouches) sont rangés dans S.choose.hits pour le toucher et le survol. Tant que les
  *  données ne sont pas lues, rien n'est tracé (les couches de la Carte sont déjà estompées). */
+/** Le trait d'une procédure, en points écran : le halo du fond (halo px), puis le trait (teinte col, alpha, épaisseur width, tireté dash). Le peintre du
+ *  volet, et celui de la procédure consultée (consult.js : le même trait qu'une candidate cochée). */
+export function strokeTrace(c, pts, {
+  halo = 0,
+  alpha = 1,
+  col,
+  width,
+  dash = false
+}) {
+  const path = () => {
+    c.beginPath();
+    pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y));
+    c.stroke();
+  };
+  c.setLineDash(dash ? [7, 5] : []);
+  if (halo) {
+    c.globalAlpha = .8;
+    c.strokeStyle = S.theme.bg;
+    c.lineWidth = halo;
+    path();
+  }
+  c.globalAlpha = alpha;
+  c.strokeStyle = col;
+  c.lineWidth = width;
+  path();
+}
 export function chooseLayout(ctx, toC, W = 0, H = 0) {
   const C = S.choose;
   if (!C) return null;
@@ -947,25 +1046,15 @@ export function chooseLayout(ctx, toC, W = 0, H = 0) {
       const chosen = !!t.it.chosen,
         ticked = C.slot.has(t.it.id),
         lit = t.it.id === hl,
-        strong = chosen || ticked,
-        path = () => {
-          c.beginPath();
-          t.pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y));
-          c.stroke();
-        },
-        halo = chosen ? ROUTE_HALO : ticked ? (lit ? 7.5 : 6) : lit ? 6 : 0;
-      c.setLineDash(t.dash ? [7, 5] : []);
+        strong = chosen || ticked;
       // la choisie : la couleur et l'épaisseur de la route ; une cochée : sa teinte ; une candidate : fine, grise, et la surlignée en trait plein
-      if (halo) {
-        c.globalAlpha = .8;
-        c.strokeStyle = S.theme.bg;
-        c.lineWidth = halo;
-        path();
-      }
-      c.globalAlpha = (strong || lit) && !t.fade ? 1 : t.fade ? .45 : .55;
-      c.strokeStyle = strong ? hueOf(t.it) : lit ? S.theme.fg : S.theme.muted;
-      c.lineWidth = chosen ? ROUTE_W : ticked ? (lit ? 5 : 3.5) : lit ? 3 : 1.5;
-      path();
+      strokeTrace(c, t.pts, {
+        halo: chosen ? ROUTE_HALO : ticked ? (lit ? 7.5 : 6) : lit ? 6 : 0,
+        alpha: (strong || lit) && !t.fade ? 1 : t.fade ? .45 : .55,
+        col: strong ? hueOf(t.it) : lit ? S.theme.fg : S.theme.muted,
+        width: chosen ? ROUTE_W : ticked ? (lit ? 5 : 3.5) : lit ? 3 : 1.5,
+        dash: !!t.dash
+      });
     }
     c.setLineDash([]);
     c.globalAlpha = 1;

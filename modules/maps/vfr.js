@@ -56,6 +56,9 @@ import {
   linger,
   stay
 } from './tips.js';
+import {
+  consultClear
+} from './consult.js';
 
 // Survol d'un terrain (souris) : aperçu de ses points de report et de ses séquences ; toucher : épinglé, avec son contenu dans le bloc de données
 // (séquences en texte, consignes des VAC repliées par page), jusqu'à ✕, Échap ou un autre terrain ; en mode VFR, départ et
@@ -366,6 +369,8 @@ export function adHover(a, x, y) {
 /** Terrain épinglé (toucher) : surbrillance gardée et son contenu dans le bloc de données. */
 export function pinAd(a, focus = null) {
   hideTips();
+  if (S.consult && S.consult.icao !== a.icao)
+    consultClear(); // la procédure consultée vit avec la fiche de SON terrain : un autre épinglé la retire
   S.vfrPin = a.icao;
   S.vfrCard = {
     name: a.name || '',
@@ -424,6 +429,7 @@ export function refreshAdCard() {
 /** Terrain relâché (la surbrillance s'arrête) ; le bloc de données n'est pas touché. */
 export function releaseAd() {
   if (!S.vfrPin) return;
+  consultClear(); // désépingler ou fermer la fiche retire la procédure consultée (l'ergonome, 15/12)
   S.vfrPin = null;
   S.vfrCard = null;
   S.adChartsUp = null;
