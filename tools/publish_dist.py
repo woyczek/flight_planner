@@ -76,10 +76,10 @@ TOOLS = (
     'jobs_view.py launch.py lfv_eaip.py lock_watch.py low_priority.py navcan_dah.py naviair_enr.py net_guard.py net_relay.py optional_libs.py outbound.py '
     'pdf_charboxes_child.py pdf_child.py pdf_geo_child.py pdf_guard.py pdf_ocr_words_child.py pdf_preview_child.py pdf_rows_child.py pdf_vac_child.py '
     'pdf_vfr_glyphs_child.py pdf_vfr_vectors_child.py pdf_words_child.py personal_use.py proc_appendix_positions.py proc_arc.py proc_cifp.py proc_ead.py '
-    'proc_fr_iac.py proc_geometry.py proc_iac_levels.py proc_iac_positions.py proc_ie_iac.py proc_ie_public.py proc_ils_rnav_segments.py '
+    'proc_fr_iac.py proc_geometry.py proc_html_cells.py proc_iac_levels.py proc_iac_positions.py proc_ie_iac.py proc_ie_public.py proc_ils_rnav_segments.py '
     'proc_ils_segments_annex.py proc_inline_tab.py proc_it_es.py proc_layouts.py proc_local_corpus.py proc_manual.py proc_named_rnp.py '
     'proc_named_rnp_annex.py proc_national.py proc_native_grid.py proc_ocr.py proc_pdf.py proc_point_table.py proc_reader_contract.py proc_readers.py '
-    'proc_records.py proc_replay.py proc_rnp_metric_rows.py proc_rnp_star_rows.py proc_se.py proc_serial_coding.py proc_serial_positions.py '
+    'proc_records.py proc_replay.py proc_rnp_metric_rows.py proc_rnp_star_rows.py proc_rowspan_html.py proc_se.py proc_serial_coding.py proc_serial_positions.py '
     'proc_serial_read.py proc_sia.py proc_uk_iac.py proc_uk_sid.py python_floor.py refusals.py regen_jobs.py registry_fr.py report_bridge.py '
     'requirements-optional.txt safe_json.py scope_rows.py scope_table.py sia_enr17.py sia_enr51.py sim_position.py skyguide_enr.py suite_update.py '
     'tree_memo.py uk_package.py ukmil_aip.py upload_cleanup.py vatspy.py version_stamps.py vfr_circuit_vectors.py vfr_circuits.py vfr_glyph_holds.py '
@@ -88,7 +88,7 @@ TOOLS = (
 TOOLS_IN = {
     'aip': (
         '__init__.py collection.py common.py compact_designator_cells.py ead_run.py ead_take.py html_tables.py native_columns.py package.py '
-        'package_fetch.py package_run.py pdf_tables.py point_context.py reader_table.py reading_json.py schema.py sets.py site_cache.py '
+        'package_fetch.py package_run.py paired_cover.py pdf_tables.py point_context.py reader_table.py reading_json.py schema.py sets.py site_cache.py '
         'site_collection.py site_fetch.py sites.py sources.py spaced_point_cells.py '
     ),
     'aip/readers': (
