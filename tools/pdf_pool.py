@@ -54,7 +54,7 @@ def collect(keys, one, merge, cancelled=None, progress=None, workers=None, allow
     left for the next time); `cancel()` is true once the pool is stopped (hand it to pdf_guard). `merge(key, answer)` runs in the CALLING thread, in the order the answers come; False stops the pool.
     `allow()` (optional) is asked before each start: false stops the pool (a limit of time that a caller asks for; none is imposed by default).
     `checkpoint()` (optional) is called in the calling thread, after an answer, every CHECKPOINT_EVERY answers or CHECKPOINT_S seconds (`clock`, monotonic by default): the caller keeps what was read, so that a closed launcher
-    loses a minute of reading, not the whole; a failure of it is never the pool's (it is the caller's best effort).
+    loses a minute of reading, not the whole; a failure of it is never the pool's: any `Exception` of it is dropped (the next point is asked for later), only a `Cancelled` of the caller goes up.
     `progress(done, total)` is told, in the calling thread, before the first start and after each answer: `done` only goes up. Returns True when every key was handled, False when the pool stopped first
     (a stop of `cancelled`, or `merge` said False). An exception of `one` is raised here after the running children are stopped."""
     keys = list(keys)
@@ -102,7 +102,11 @@ def collect(keys, one, merge, cancelled=None, progress=None, workers=None, allow
                     progress(done, total)
                 if checkpoint is not None and not stop.is_set() and (since >= CHECKPOINT_EVERY or clock() - last >= CHECKPOINT_S):
                     since, last = 0, clock()
-                    checkpoint()
+                    try:
+                        checkpoint()
+                    except Exception as e:      # a point of resume is a best effort: whatever it fails with (a form of the partial that was not expected, a memory error) is not the reading's; only a stop of the caller goes up
+                        if type(e).__name__ == 'Cancelled':
+                            raise
             if stop.is_set() and not pending:
                 break
     finally:

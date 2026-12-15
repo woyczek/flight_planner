@@ -5219,6 +5219,29 @@ def k1807(c):
         pdf_pool.collect(keys, lambda k, cancel: k, lambda k, a: False, workers=1, checkpoint=lambda: calls.append(1))
     finally:
         pdf_pool.CHECKPOINT_EVERY = real
+    # a point of resume that fails does not fail the reading; a stop of the caller goes up
+    class Cancelled(Exception):
+        pass
+
+    def broken(exc):
+        def f():
+            raise exc
+        return f
+    real = pdf_pool.CHECKPOINT_EVERY
+    pdf_pool.CHECKPOINT_EVERY = 1
+    try:
+        answers, outcome = [], []
+        for exc in (AttributeError('part'), RuntimeError('x'), MemoryError()):
+            answers.clear()
+            outcome.append((pdf_pool.collect(keys, lambda k, cancel: k, lambda k, a: answers.append(k) or True, workers=1, checkpoint=broken(exc)), len(answers)))
+        try:
+            pdf_pool.collect(keys, lambda k, cancel: k, lambda k, a: True, workers=1, checkpoint=broken(Cancelled()))
+            outcome.append('no stop')
+        except Cancelled:
+            outcome.append('stop')
+    finally:
+        pdf_pool.CHECKPOINT_EVERY = real
+    c.eq(outcome, [(True, 7), (True, 7), (True, 7), 'stop'], 'a point of resume that raises (a form not expected, a runtime error, a memory error) does not fail the reading: every PDF is still read; a Cancelled of the caller goes up', what='pool broken')
     c.eq((n_every, n_time, len(calls)), (2, 7, 0), 'a point of resume every N answers (7 answers, N = 3: two), after the interval when it is shorter (a clock of 70 s a tick: each answer), and none once the pool is stopped', what='pool')
     # 2. the builder: a point of resume while the reading goes on, the shield around the end, the refusal of the shield
     d = Data()
