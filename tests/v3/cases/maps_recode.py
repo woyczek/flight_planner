@@ -6805,10 +6805,11 @@ def d_atc(c):
     c.open('maps', flight=True, airfields=True)
     c.js(_STATE_JS)
     hook_map(c)
-    c.js("""() => { const S = window.__mp.S; window.__atc = { calls: [] }; const ok = j => ({ ok: true, headers: { get: () => null }, json: async () => j });
-      S.ctx = { ...S.ctx, net: { ...S.ctx.net, fetch: async url => { window.__atc.calls.push(String(url));
+    c.js("""() => { const S = window.__mp.S; window.__atc = { calls: [] }; const ok = j => new Response(JSON.stringify(j), { status: 200, headers: { 'content-type': 'application/json' } });
+      const N = window.SogFrame.net, f0 = N.fetch.bind(N); /* the frame's net, read by its watcher (SOG-0381); any other request goes on */
+      N.fetch = async (url, o) => !/api\\.ivao\\.aero|data\\.vatsim\\.net/.test(String(url)) ? f0(url, o) : (async url => { window.__atc.calls.push(String(url));
         if (/ivao/.test(url)) return ok({ clients: { atcs: [{ callsign: 'LFML_TWR', atcSession: { frequency: 118.7 } }, { callsign: 'LFML_ATIS', atcSession: { frequency: 136.0 } }, { callsign: 'LFFF_CTR', atcSession: { frequency: 125.1 } }] } });
-        return ok({ controllers: [{ callsign: 'LFML_N_APP', frequency: '119.250', facility: 5 }, { callsign: 'LFRS_TWR', frequency: '118.350', facility: 4 }], atis: [] }) } } }; return true }""")
+        return ok({ controllers: [{ callsign: 'LFML_N_APP', frequency: '119.250', facility: 5 }, { callsign: 'LFRS_TWR', frequency: '118.350', facility: 4 }], atis: [] }) })(url); return true }""")
     c.wait(6500)
     c.eq(c.js("() => window.__atc.calls.length"), 0, 'nothing is read while the layer is off', what='calls')
     c.tap('[data-mp="layers"]')
@@ -6829,6 +6830,46 @@ def d_atc(c):
     cols = c.js("() => [...window.__fc]")
     c.ok(len(cols) == 2 and '#1f6fe0' in cols, str(cols), 'one tint per network (the design may deepen a tint for its contrast: two different ones)')
     c.shot('D187_{}_delivered.png'.format('standard'))
+
+
+@case('D439', 'The Map no longer reads the online controllers itself: the frame’s watcher is the only reader; layer on with the page hidden, nothing is read; page visible with the Map and no flight, the controllers are read: one read of each network and no second reader; Map left with no flight, nothing is read and nothing waits', 'D',
+      tags=('maps',), screens=False, designs=('standard',),
+      rule='SOG-0381 (the ergonomist, 10 Dec 2026; the user, 15 Dec 2026, launcher console of the night: « [relais] api.ivao.aero » and « data.vatsim.net » every 2 min from 04:29 to 06:19, « c’est beaucoup, non ? c’est « tout le temps » ? Ou uniquement à la demande ? »): modules/maps/atc.js kept its own reader (a 5 s tick, a read every 90 s with the layer on, no condition of a visible page or of a flight); the Map now takes ctx.atc.last() and on(), says the layer with want() and declares itself with announcer() while it draws the layer; frame/lib/atc_watch.js reads only with the layer wanted, the page visible, and a flight started or the Map declared')
+def d_atc_one_reader(c):
+    c.open('maps', flight=True, airfields=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    # the frame's net (ctx.net is the same object): every request to the two networks counted by host, two invented controllers; any other request goes on
+    c.js("""() => { window.__rd = []; const net = window.SogFrame.net, f0 = net.fetch.bind(net);
+      net.fetch = async (url, o) => { if (!/api\\.ivao\\.aero|data\\.vatsim\\.net/.test(String(url))) return f0(url, o); window.__rd.push(String(url).split('/')[2]);
+        const j = /ivao/.test(url) ? { clients: { atcs: [{ callsign: 'LFML_TWR', atcSession: { frequency: 118.7 } }] } } : { controllers: [{ callsign: 'LFRS_TWR', frequency: '118.350', facility: 4 }], atis: [] };
+        return new Response(JSON.stringify(j), { status: 200, headers: { 'content-type': 'application/json' } }) };
+      return true }""")
+    hide = lambda v: c.js("(v) => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); return true }", v)
+    # -- 1. the page hidden, then the layer on: nothing is read (the old reader of the Map read at once, then every 90 s)
+    c.js("async () => { window.__L = await import('/modules/maps/layers.js'); return true }")
+    hide('hidden')
+    c.js("() => { window.__L.setLayer('atc', true); return true }")
+    c.wait(7000)
+    c.eq(c.js("() => window.__rd"), [], 'layer on, page hidden: no request', what='hidden')
+    c.eq(c.js("() => !!window.FrameAtcWatch.state().wanted"), True, 'the box of the Map is the layer the frame’s watcher keeps', what='wanted')
+    # -- 2. the page visible with the Map, NO started flight (the user: « on a besoin de savoir quels sont les contrôleurs en ligne, avant de
+    #       voler »): one read of each network, by the watcher alone, and the Map draws what it read
+    c.eq(c.js("() => window.SogFrame.live.status"), 'off', 'no started flight', what='live')
+    hide('visible')
+    c.until("() => window.__rd.length >= 2", timeout=10000, what='the read of the two networks')
+    c.until("() => (window.__mp.S.atc && window.__mp.S.atc.list.length) >= 2", timeout=10000, what='the Map takes the watcher’s read')
+    c.wait(7000)
+    c.eq(sorted(c.js("() => window.__rd")), ['api.ivao.aero', 'data.vatsim.net'], 'page visible with the Map: one read of each network, no second reader', what='visible')
+    # -- 3. the Map left, still no flight: nothing waits, nothing is read
+    # Atmosphère: a screen with no Map beside it (Fuel and Report keep the Map in a pane on a wide screen, and a Map in a pane is a mounted Map)
+    c.js("() => { location.hash = '#atmosphere'; return true }")
+    c.until("() => !!document.querySelector('[data-module=atmosphere]') && !document.querySelector('[data-module=maps]')", timeout=15000, what='Atmosphère mounted, the Map gone')
+    c.wait(3000)
+    st = c.js("() => window.FrameAtcWatch.state()")
+    c.eq([st['announcers'], st['timer']], [0, False], 'the Map left: no announcer, no timer', what=str(st))
+    c.wait(5000)
+    c.eq(len(c.js("() => window.__rd")), 2, 'the Map left, no flight: no request', what='left')
 
 
 @case('D188', 'The time on station counted at a point (Fuel’s route.holds) is written after the point’s name on the route: « NEPIX · ⏱ 0:20 »', 'D',
@@ -10308,10 +10349,11 @@ def d_atc_lines(c):
     c.open('maps', flight=True, airfields=True)
     c.js(_STATE_JS)
     hook_map(c)
-    c.js("""() => { const S = window.__mp.S; const ok = j => ({ ok: true, headers: { get: () => null }, json: async () => j });
-      S.ctx = { ...S.ctx, net: { ...S.ctx.net, fetch: async url => {
+    c.js("""() => { const S = window.__mp.S; const ok = j => new Response(JSON.stringify(j), { status: 200, headers: { 'content-type': 'application/json' } });
+      const N = window.SogFrame.net, f0 = N.fetch.bind(N); /* the frame's net, read by its watcher (SOG-0381); any other request goes on */
+      N.fetch = async (url, o) => !/api\\.ivao\\.aero|data\\.vatsim\\.net/.test(String(url)) ? f0(url, o) : (async url => {
         if (/ivao/.test(url)) return ok({ clients: { atcs: [{ callsign: 'LFML_N_APP', atcSession: { frequency: 119.25 } }, { callsign: 'LFML_TWR', atcSession: { frequency: 118.7 } }, { callsign: 'LFML_ATIS', atcSession: { frequency: 136.0 } }, { callsign: 'LFML_DEP', atcSession: { frequency: 120.1 } }, { callsign: 'LFML_S_APP', atcSession: { frequency: 124.9 } }] } });
-        return ok({ controllers: [{ callsign: 'LFML_TWR', frequency: '118.800' }, { callsign: 'LFML_E_APP', frequency: '124.000' }, { callsign: 'LFML_GND', frequency: '121.650' }, { callsign: 'LFML_W_APP', frequency: '125.000' }, { callsign: 'LFML_DEL', frequency: '121.700' }], atis: [] }) } } }; return true }""")
+        return ok({ controllers: [{ callsign: 'LFML_TWR', frequency: '118.800' }, { callsign: 'LFML_E_APP', frequency: '124.000' }, { callsign: 'LFML_GND', frequency: '121.650' }, { callsign: 'LFML_W_APP', frequency: '125.000' }, { callsign: 'LFML_DEL', frequency: '121.700' }], atis: [] }) })(url); return true }""")
     c.tap('[data-mp="layers"]')
     c.until("() => window.__t.shown(document.querySelector('.mp-dbody input[data-layer=atc]'))", timeout=8000, what='the Layers content has the controllers box')
     c.tap('.mp-dbody input[data-layer="atc"]')
@@ -15743,19 +15785,21 @@ def _atc381(c, pos, alt=4500, atcs=(_APP381,), spaces=_TMA381, read=True):
     hook_map(c)
     c.until("() => !!(window.__mp.S && window.__mp.S.map && window.__mp.S.drawn && document.querySelector('.mp-follow [data-follow-toggle]'))",
             timeout=20000, what='the map and the follow-up line')
-    c.js("""(atcs) => { const S = window.__mp.S, ok = j => ({ ok: true, headers: { get: () => null }, json: async () => j });
+    c.js("""(atcs) => { const S = window.__mp.S, ok = j => new Response(JSON.stringify(j), { status: 200, headers: { 'content-type': 'application/json' } });
       window.__feed = atcs; window.__notes = []; /* lib.py logs every note into window.__notes */
-      S.ctx = { ...S.ctx, net: { ...S.ctx.net, fetch: async url => /ivao/.test(url) ? ok({ clients: { atcs: window.__feed } }) : ok({ controllers: [], atis: [] }) } };
+      const N = window.SogFrame.net, f0 = N.fetch.bind(N); /* the frame's net, read by its watcher (SOG-0381); any other request goes on */
+      N.fetch = async (url, o) => !/api\\.ivao\\.aero|data\\.vatsim\\.net/.test(String(url)) ? f0(url, o) : (async url => /ivao/.test(url) ? ok({ clients: { atcs: window.__feed } }) : ok({ controllers: [], atis: [] }))(url);
       return true }""", list(atcs))
     if read:
         _atc381_read(c)
 
 
 def _atc381_read(c):
-    """The layer on, the feeds read now, the perimeters answered, the follow-up written again."""
+    """The layer on, a reading of the frame's watcher handed to the Map now (the watcher reads every 90 s at most: its own reads are D439's),
+    the perimeters answered, the follow-up written again."""
     c.js("""async () => { const S = window.__mp.S, L = await import('/modules/maps/layers.js'), A = await import('/modules/maps/atc.js');
       S.layers = { ...(S.layers || {}), [L.modeKey()]: { ...((S.layers || {})[L.modeKey()] || {}), atc: true } };
-      await A.atcRead(); return true }""")
+      A.atcTake({ at: Date.now(), items: A.atcParse({ clients: { atcs: window.__feed } }, { controllers: [], atis: [] }), ok: { ivao: true, vatsim: true } }); return true }""")
     c.until("() => { const P = window.__mp.S.atcPer; return !!P && [...P.values()].every(Boolean) }", timeout=10000, what='the perimeters are read')
     c.wait(400)
 

@@ -43,7 +43,8 @@ import {
 import {
   drawAtc,
   drawAtcBand,
-  drawAtcLabels
+  drawAtcLabels,
+  atcSync
 } from './atc.js';
 import {
   drawPelican,
@@ -772,6 +773,8 @@ function draw() {
   // les pélicandromes (la case du groupe « Selon le vol ») : sur la carte d'un vol comme sur celle d'une mission, AVANT la passe du noyau :
   // une couche d'appoint passe sous les objets de la mission (l'ergonome, 08/12 ; D379)
   S.pelHits = !pick && L.pelican && pelAvail() ? drawPelican(ctx, toC, W, H, zoomOn) : [];
+  // la case « Contrôleurs en ligne » est la couche du veilleur du cadre ; la Carte qui la dessine se déclare (SOG-0381)
+  atcSync(mission, L.atc);
   if (!mission && !pick && L.atc) drawAtcBand(ctx,
     toC); // SOG-0381 : la bande des périmètres tenus, sous les objets de la carte (plus légère que la route)
   onCanvas();

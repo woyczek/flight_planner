@@ -807,8 +807,11 @@ Two barbs are at least 48 px apart on the screen, measured between their points 
 
 ### 6.4 bis Online controllers and their perimeter (`atc.js`, `frame/lib/airspace_entry.js`; SOG-0094, SOG-0381 lots 1 and 2)
 
-Layer "Online controllers (IVAO / VATSIM)", off by default, not on mission maps: the public feeds read by `ctx.net` every 90 s
-while the layer is on (never a timer while it is off). A controller whose call sign starts with an aerodrome code is a 13 px chip at
+Layer "Online controllers (IVAO / VATSIM)", off by default, not on mission maps. **The Map has no reader of its own** (15 Dec 2026):
+the frame's watcher (`frame/lib/atc_watch.js`, `ctx.atc`) reads the public feeds, every 90 s at most, only with the layer wanted, the
+page visible, and a flight started or the Map declared. The box of the Map is the watcher's layer (`want`, outside a mission map); the
+Map that draws the layer declares itself (`announcer`) and takes the watcher's reading (`last`, `on`); the box off, the reading kept is
+dropped. A controller whose call sign starts with an aerodrome code is a 13 px chip at
 that aerodrome, in the tint of its network (IVAO `#1f6fe0`, VATSIM `#e07b00`); a centre (`LFFF_CTR`) has no chip.
 **The perimeter** (SOG-0381 lot 1, the mock-up 0d333bc5e validated by the ergonomist on 10 Dec 2026) is AeroDB's
 (`(await aerodb.perimeter()).perimeterOf(icao)`: the CTR for a tower, the whole TMA family for an approach; `firOfCentre(callsign)` for

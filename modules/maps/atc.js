@@ -1,5 +1,5 @@
 // V3 maps — les contrôleurs en ligne IVAO et VATSIM sur la Carte, une teinte par réseau (SOG-0094, voie « Carte » de la feuille de route). Couche « Contrôleurs en ligne »
-// (éteinte d'origine) : les flux publics (IVAO whazzup, VATSIM vatsim-data) sont lus par ctx.net, tous les 90 s tant que la couche est allumée (jamais de minuterie couche éteinte) ;
+// (éteinte d'origine) : les flux publics (IVAO whazzup, VATSIM vatsim-data) sont lus par le veilleur du cadre (ctx.atc, SOG-0381), jamais par la Carte ;
 // un contrôleur dont l'indicatif commence par le code OACI d'un terrain (LFPG_TWR, LFPG_N_APP, LFPG_ATIS) est posé à ce terrain, en petites pastilles (D G T A i) de la teinte
 // de son réseau ; son survol dit l'indicatif, la fréquence et le réseau. Les centres (CTR, FSS) n'ont pas de position dans les flux : ils ne sont pas dessinés.
 // Aucun hôte nouveau : api.ivao.aero et data.vatsim.net sont déjà ouverts au cadre.
@@ -13,9 +13,6 @@ import {
 import {
   schedule
 } from './draw.js';
-import {
-  layersNow
-} from './layers.js';
 import {
   TX as ATX,
   atcParse,
@@ -31,11 +28,8 @@ export {
   atcParse
 };
 
-const IVAO = 'https://api.ivao.aero/v2/tracker/whazzup',
-  VATSIM = 'https://data.vatsim.net/v3/vatsim-data.json',
-  EVERY = 90e3,
-  /** Teinte de chaque réseau (deux teintes que l'on distingue de la route violette et des espaces bleus) et lettre de chaque position. */
-  TINT = {
+/** Teinte de chaque réseau (deux teintes que l'on distingue de la route violette et des espaces bleus) et lettre de chaque position. */
+const TINT = {
     ivao: '#1f6fe0',
     vatsim: '#e07b00'
   },
@@ -47,51 +41,54 @@ const IVAO = 'https://api.ivao.aero/v2/tracker/whazzup',
     DEP: 'A',
     ATIS: 'i'
   };
-/** Un flux par ctx.net ; null s'il ne vient pas (hors ligne, relais absent, erreur). */
-async function get(url) {
-  try {
-    const r = await S.ctx.net.fetch(url, {
-      headers: {
-        accept: 'application/json'
-      }
-    });
-    if (!r.ok || r.headers?.get?.('x-sog-offline') || r.headers?.get?.('x-sog-unreachable')) return null;
-    return await r.json();
-  } catch {
-    return null;
-  }
-}
-/** Lecture des deux flux (en parallèle), gardée dans S.atc ; la Carte se redessine. */
-export async function atcRead() {
-  const me = S;
-  if (!me?.ctx.net?.fetch) return;
-  const [a, b] = await Promise.all([get(IVAO), get(VATSIM)]);
-  if (S !== me) return;
+/** Une lecture du veilleur du cadre (ctx.atc.last() ; null : couche éteinte), gardée dans S.atc ; la Carte se redessine. Exportée pour
+ *  les cas, qui donnent une lecture sans attendre le tour de 90 s du veilleur. */
+export function atcTake(last) {
+  if (!S) return; // la Carte démontée entre-temps
   // SOG-0381 : les contrôleurs qui OUVRENT (absents de la lecture précédente réussie de leur réseau ; la première lecture n'ouvre personne)
   const was = S.atc,
-    list = atcParse(a, b),
+    list = Array.isArray(last?.items) ? [...last.items] : [],
     had = new Set((was?.list || []).map(c => `${c.net}:${c.callsign}`));
   S.atcOpened = new Set(list.filter(c => was && was[c.net] && !had.has(`${c.net}:${c.callsign}`)).map(c => `${c.net}:${c.callsign}`));
-  S.atc = {
+  S.atc = last ? {
     list,
-    at: Date.now(),
-    ivao: !!a,
-    vatsim: !!b
-  };
+    at: last.at,
+    ivao: !!last.ok?.ivao,
+    vatsim: !!last.ok?.vatsim
+  } : null;
   atcPerimeters();
   schedule();
   S.onAtc?.(); // le suivi récrit ses lignes « Dans » / « Bientôt »
 }
-/** Écoute : à chaque tour, si la couche est allumée, les flux sont lus (tout de suite à l'allumage, puis toutes les 90 s) ; rend l'arrêt. */
+/** La Carte n'a pas de lecteur à elle (SOG-0381 ; l'utilisateur, 15 déc. 2026 : les deux flux lus toutes les 2 min, page cachée et sans vol) :
+ *  le veilleur du cadre (frame/lib/atc_watch.js, ctx.atc) lit, avec ses conditions (couche voulue, page visible, vol démarré ou Carte
+ *  déclarée) ; la Carte prend sa lecture (last, on). Rend l'arrêt. */
 export function atcStart() {
-  let t = 0;
-  const tick = () => {
-    clearTimeout(t);
-    if (S && layersNow().atc && Date.now() - (S.atc?.at || 0) >= EVERY - 1000) atcRead();
-    t = setTimeout(tick, 5e3); // vérifier l'allumage de la couche : seulement lire (jamais demander) quand elle est éteinte
+  const A = S?.ctx.atc;
+  if (!A) return () => {};
+  const me = S,
+    off = A.on(atcTake);
+  if (A.last()) atcTake(A.last());
+  return () => {
+    off();
+    me.atcOff?.(); // la Carte démontée ne se déclare plus (la vie du module le lève aussi)
+    me.atcOff = null;
   };
-  tick();
-  return () => clearTimeout(t);
+}
+/** À chaque dessin : la case de la Carte est la couche du veilleur (want, hors carte de mission, qui ne la dessine pas) ; la Carte qui
+ *  la dessine se déclare (announcer : une lecture tout de suite si elle est due, et c'est elle qui avertit) ; case décochée, la lecture
+ *  gardée est oubliée. Ne fait rien quand rien ne change. */
+export function atcSync(mission, on) {
+  const A = S?.ctx.atc;
+  if (!A) return;
+  if (!mission) A.want(!!on);
+  const draws = !mission && !!on;
+  if (draws && !S.atcOff) S.atcOff = A.announcer();
+  else if (!draws && S.atcOff) {
+    S.atcOff();
+    S.atcOff = null;
+  }
+  if (!mission && !on && S.atc) atcTake(null);
 }
 /** Les pastilles aux terrains dessinés : [{ x, y, w, h, icao, items }] pour les infobulles. */
 export function drawAtc(ctx, toC) {
