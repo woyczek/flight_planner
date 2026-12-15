@@ -20340,13 +20340,13 @@ def k1751(c):
 
 # the words of K1753 per language: of = « sur / of / von / de », the name of a proc build job, the kind of charts the launcher names, « resumed », the failed pill, the end sentence (1 062-like numbers: 2 062 read, 12 unread)
 _K1753 = {
-    'fr': {'of': 'sur', 'name': 'Procédures · Construire', 'kind': 'Cartes VAC', 'again': 'reprise', 'fail': 'Procédures · Construire a échoué — Détail', 'end': 'Cartes · Lire : terminé — 2 062 cartes lues, 12 non lues.',
+    'fr': {'why': 'pour garder les données à jour', 'effect': 'Ce qui est déjà fait reste.', 'of': 'sur', 'name': 'Procédures · Construire', 'kind': 'Cartes VAC', 'again': 'reprise', 'fail': 'Procédures · Construire a échoué — Détail', 'end': 'Cartes · Lire : terminé — 2 062 cartes lues.', 'endf': 'Cartes · Lire : terminé — 2 062 cartes lues, 12 non lues.', 'cut': 'Cartes · Lire : arrêté — 1 000 cartes lues.',
            'back': '← Retour', 'stop': 'Arrêter', 'title': 'Travaux du lanceur', 'cl': '2 062 cartes lues', 'prog': '117 terrains sur 141', 'line': 'Cartes VAC — 121 sur 420 · étape 2 sur 3'},
-    'en': {'of': 'of', 'name': 'Procedures · Build', 'kind': 'VAC charts', 'again': 'resumed', 'fail': 'Procedures · Build failed — Details', 'end': 'Charts · Read: finished — 2,062 charts read, 12 unread.',
+    'en': {'why': 'to keep the data up to date', 'effect': 'What is already done stays.', 'of': 'of', 'name': 'Procedures · Build', 'kind': 'VAC charts', 'again': 'resumed', 'fail': 'Procedures · Build failed — Details', 'end': 'Charts · Read: finished — 2,062 charts read.', 'endf': 'Charts · Read: finished — 2,062 charts read, 12 unread.', 'cut': 'Charts · Read: stopped — 1,000 charts read.',
            'back': '← Back', 'stop': 'Stop', 'title': 'Launcher jobs', 'cl': '2,062 charts read', 'prog': '117 of 141 aerodromes', 'line': 'VAC charts — 121 of 420 · step 2 of 3'},
-    'de': {'of': 'von', 'name': 'Verfahren · Erstellen', 'kind': 'VAC-Karten', 'again': 'fortgesetzt', 'fail': 'Verfahren · Erstellen fehlgeschlagen — Details', 'end': 'Karten · Lesen: beendet — 2.062 Karten gelesen, 12 nicht gelesen.',
+    'de': {'why': 'um die Daten aktuell zu halten', 'effect': 'Was schon erledigt ist, bleibt.', 'of': 'von', 'name': 'Verfahren · Erstellen', 'kind': 'VAC-Karten', 'again': 'fortgesetzt', 'fail': 'Verfahren · Erstellen fehlgeschlagen — Details', 'end': 'Karten · Lesen: beendet — 2.062 Karten gelesen.', 'endf': 'Karten · Lesen: beendet — 2.062 Karten gelesen, 12 nicht gelesen.', 'cut': 'Karten · Lesen: angehalten — 1.000 Karten gelesen.',
            'back': '← Zurück', 'stop': 'Anhalten', 'title': 'Starter-Aufgaben', 'cl': '2.062 Karten gelesen', 'prog': '117 von 141 Flugplätze', 'line': 'VAC-Karten — 121 von 420 · Schritt 2 von 3'},
-    'es': {'of': 'de', 'name': 'Procedimientos · Construir', 'kind': 'Cartas VAC', 'again': 'reanudada', 'fail': 'Procedimientos · Construir ha fallado — Detalles', 'end': 'Cartas · Leer: terminado — 2062 cartas leídas, 12 sin leer.',
+    'es': {'why': 'para mantener los datos al día', 'effect': 'Lo ya hecho se conserva.', 'of': 'de', 'name': 'Procedimientos · Construir', 'kind': 'Cartas VAC', 'again': 'reanudada', 'fail': 'Procedimientos · Construir ha fallado — Detalles', 'end': 'Cartas · Leer: terminado — 2062 cartas leídas.', 'endf': 'Cartas · Leer: terminado — 2062 cartas leídas, 12 sin leer.', 'cut': 'Cartas · Leer: detenido — 1000 cartas leídas.',
            'back': '← Volver', 'stop': 'Detener', 'title': 'Trabajos del lanzador', 'cl': '2062 cartas leídas', 'prog': '117 de 141 aeródromos', 'line': 'Cartas VAC — 121 de 420 · paso 2 de 3'},
 }
 
@@ -20423,7 +20423,7 @@ def k1753(c):
     s2 = see()
     c.ok(s2['none'] is True and s2['fil'] in ('', None), s2, 'no total: a thread with no measure (no value)')
     # ---- 6. the reading of the charts: ONE count for all kinds, the rank; « resumed » until the count moves
-    ch = dict(id='c1', set='base', verb='charts-build', phase='charts', background=True, step=w['kind'], done=120, total=420, unit='charts', rank=2, ranks=3, stop='clean', effect='nothing-undone')
+    ch = dict(id='c1', set='base', verb='charts-build', phase='charts', background=True, step=w['kind'], done=120, total=420, unit='charts', rank=2, ranks=3, stop='clean', effect='done-stays', why='keep-fresh', screen='')
     st['list']['place'] = job(**ch)
     says(f"{w['kind']} · {cnt(120, 420)} ({cnt(2, 3)})", 'the charts: the kind, one count, the rank')
     st['list']['place'] = job(**{**ch, 'id': 'c2', 'tries': 1})
@@ -20438,10 +20438,12 @@ def k1753(c):
     c.until("!!document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"] .f-job')", timeout=15000, what='the State card draws the job')
     blk = c.js("""() => { const li = document.querySelector('[data-card="status"] li[data-k="jobs"]'), j = li.querySelector('.f-job');
       return { title: li.querySelector('h3').textContent, name: j.querySelector('.f-job-txt > span').textContent, prog: j.querySelector('.f-job-prog')?.textContent || '', bar: !!j.querySelector('.f-pbar'), stop: j.querySelector('[data-jobs-act="one"]')?.textContent || '',
-               back: li.querySelector('[data-jobs-back]')?.textContent || '' } }""")
+               back: li.querySelector('[data-jobs-back]')?.textContent || '', by: j.querySelector('.f-job-txt > small')?.textContent || '', effect: j.querySelector('.f-job-stop small')?.textContent || '' } }""")
     c.ok(norm(w['title']) in norm(blk['title']) and blk['bar'] and norm(blk['stop']) == norm(w['stop']), blk, 'the block: the title, the job, its thread, « Stop »')
     c.ok(norm(w['line']) in norm(blk['prog']), blk['prog'], 'the line of the charts says the kind, the count and the step (no element)')
+    c.ok(norm(w['why']) in norm(blk['by']) and norm(w['effect']) in norm(blk['effect']) and 'ABC' in blk['by'], blk, 'the reason (the closed list: keep-fresh) and the sentence of the stop (done-stays) come from the list of the launcher, with the author who started it and no screen')
     c.eq(norm(blk['back']), norm(w['back']), 'a way back is offered', what='back')
+    c.eq(c.count('[data-settings-back]'), 0, 'arrived by the pill: ONE way back, « ← Retour » (no « ← Réglages » under it)', what='one back')
     c.js("() => document.querySelector('[data-card=\"status\"]').scrollIntoView()")
     c.wait(300)
     c.shot(f'K1753_{c.width}_{lang}_bloc_etat.png')
@@ -20479,9 +20481,20 @@ def k1753(c):
     st['list']['place'] = None
     c.until("[...document.querySelectorAll('.f-note')].some(n => n.textContent.trim())", timeout=15000, what='the end notification')
     note = norm(c.js("[...document.querySelectorAll('.f-note')].map(n => n.textContent).join(' ')"))
-    c.ok(norm(w['end']) in note, note, 'the end says the count found, all steps together, and what was not read')
+    c.ok(norm(w['end']) in note and 'non lues' not in note and 'unread' not in note, note, 'the end says the count found, all steps together; « unread » is NOT written (the job publishes no count of failed reads)')
     c.eq(st['views'] - v0, 1, 'ONE read of the view of the job (no follow)', what='one view')
     c.until("(() => { const s = (" + SEE + ")(); return s.state !== 'work' })()", timeout=15000, what='the pill goes back to the sync state')
+    # the count of failed reads, when the job publishes it itself (`failed`): « , 12 unread » is added; a job stopped by the pilot says « stopped » and the count read
+    st['list']['place'] = job(**ch)
+    says(f"{w['kind']} · {cnt(120, 420)} ({cnt(2, 3)})", 'the job runs again')
+    st['view'] = {'ok': True, 'id': 'c1', 'state': 'done', 'step': '', 'done': 2062, 'total': 2074, 'unit': 'charts', 'failed': 12, 'result': {'ok': True}}
+    st['list']['place'] = None
+    c.until(f"[...document.querySelectorAll('.f-note')].some(n => n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({json.dumps(norm(w['endf']))}))", timeout=15000, what='the end with the count of failed reads')
+    st['list']['place'] = job(**ch)
+    says(f"{w['kind']} · {cnt(120, 420)} ({cnt(2, 3)})", 'the job runs once more')
+    st['view'] = {'ok': True, 'id': 'c1', 'state': 'cancelled', 'step': '', 'done': 1000, 'total': 2074, 'unit': 'charts', 'result': {'ok': False, 'reason': 'cancelled'}}
+    st['list']['place'] = None
+    c.until(f"[...document.querySelectorAll('.f-note')].some(n => n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({json.dumps(norm(w['cut']))}))", timeout=15000, what='a job stopped by the pilot: « stopped », the count read')
     # ---- 11. a failure: the pill stays orange until the detail is opened, the line of the failure stays in the block
     st['list']['place'] = job()
     says(f"{w['name']} — {cnt(117, 141)}", 'a job runs again')
@@ -20489,6 +20502,9 @@ def k1753(c):
     st['list']['place'] = None
     says(w['fail'], 'the pill says the job failed and offers the detail')
     c.eq(see()['state'], 'workfail', 'the pill is orange', what='orange')
+    st['list']['place'] = job(id='j9')
+    c.wait(2600)
+    says(w['fail'], 'a failure comes before a job that runs: the pill stays on the failure (the order: conflict, failure, running, synchronisation)')
     c.shot(f'K1753_{c.width}_{lang}_echec.png')
     c.js("() => { const b = document.getElementById('fSync'); (b.getClientRects().length ? b : document.getElementById('fLimit')).click() }")
     c.until("!!document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"] .f-job-warn')", timeout=15000, what='the failure line in the State card')

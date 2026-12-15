@@ -687,7 +687,8 @@
       own = TE ? TE.readCache().own : null,
       gone = own && TE.stateOf(own.expiresAt)?.level === 'expired' ? TE.stateOf(own.expiresAt) : null,
       banner = gone ? `<p class="f-warn" data-token-expired role="alert"><b>${esc(t(TE.TX.shortExpired))}</b> ${esc(TE.ownText('expired', own.kind, t, { d: FrameDayText.long(gone.date, t), p: P.where.providerName(env) }))}</p>` : '';
-    reconcile(view, one ? `<h1>${esc(t(T.title))}</h1><p><a class="f-btn" href="#settings" data-settings-back>${esc(t(T.backToList))}</a></p>${one}` :
+    // arrivé par la pastille d'un travail : « ← Retour » du bloc d'état ramène à l'écran d'origine, « ← Réglages » n'est pas dessiné (deux retours l'un sous l'autre)
+    reconcile(view, one ? `<h1>${esc(t(T.title))}</h1>${focus === 'status' && window.FrameJobsPill?.hasBack() ? '' : `<p><a class="f-btn" href="#settings" data-settings-back>${esc(t(T.backToList))}</a></p>`}${one}` :
       `<h1>${esc(t(T.title))}</h1>${banner}<p class="f-muted">${esc(t(T.intro))}</p>${P.groups.arrange(all, t, lvl)}`);
     P.groups.wireGroups(view);
     if (help && !one)(view.querySelector('details.f-group[data-group="start"]') || view.querySelector('[data-card="status"]') || view

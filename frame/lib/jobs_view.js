@@ -541,12 +541,13 @@
     if (!v || typeof v !== 'object' || !name) return '';
     const t = o.t,
       done = num(v.done),
-      total = num(v.total),
       at = Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang(t, o.lang))),
       fmt = n => n.toLocaleString(['fr', 'en', 'de', 'es'][at]),
       read = v.unit === 'charts' || v.unit === 'sheets',
       nb = n => has(UNIT, v.unit) ? `${fmt(n)} ${UNIT[v.unit][n === 1 ? 0 : 1][at]}` : fmt(n),
-      miss = total > done ? total - done : 0,
+      miss = num(v
+        .failed
+      ), // « non lues » : SEULEMENT le compte que le travail publie lui-même (`failed`) ; jamais total − done (un travail arrêté ou cédé n'a pas « échoué » sur le reste)
       c = [read ? t(T.endRead, {
         n: nb(done)
       }) : nb(done), miss && read ? t(T.endUnread, {

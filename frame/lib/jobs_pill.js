@@ -175,21 +175,28 @@
     });
     window.addEventListener('sog-job-start', kick);
     window.addEventListener('frame-launcher', kick); // un lanceur détecté après le démarrage
+    window.addEventListener('hashchange', () => {
+      if (!/^#settings(\?|$)/.test(location.hash)) try {
+        sessionStorage.removeItem(BACK); // le pilote a quitté les Réglages autrement que par « ← Retour » : plus de point de retour
+      } catch {
+        /* rien */
+      }
+    });
     read();
   }
   /** Ce que la pastille dit : { state: 'work' | 'workfail', label, fil } ou null (la pastille garde l'état de synchronisation). */
   function pill() {
-    if (work) return {
-      state: 'work',
-      label: work.label,
-      fil: work.fil
-    };
     if (fail && !fail.seen) return {
       state: 'workfail',
       label: deps.t(V().T.pillFail, {
         name: fail.name
       }),
       fil: null
+    };
+    if (work) return {
+      state: 'work',
+      label: work.label,
+      fil: work.fil
     };
     return null;
   }
@@ -284,6 +291,7 @@
       save();
       deps.changed();
     }
+    if (/^#settings(\?|$)/.test(location.hash)) return; // déjà dans les Réglages : le retour garde l'écran d'origine déjà noté
     try {
       sessionStorage.setItem(BACK, JSON.stringify({
         hash: location.hash,
@@ -352,6 +360,7 @@
     go,
     row,
     click,
+    hasBack: () => !!readBack(),
     blockHtml,
     opened,
     goBack,
