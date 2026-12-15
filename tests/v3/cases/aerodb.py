@@ -32876,7 +32876,7 @@ def k1806(c):
     import registry_fr as R
     import registry_models as M
     types = [('172 Skyhawk', 'CESSNA', 'C172'), ('150', 'CESSNA', 'C150'), ('150', 'CESSNA', 'C15X'), ('DR-400 Cadet', 'ROBIN', 'DR40')]
-    rows = [['F-A%03d' % i, 'CESSNA AIRCRAFT CORP', '172 N', '1727%04d' % i, 'LFXA'] for i in range(12)] + [['F-BAAA', 'AMATEUR DUPONT', 'CESSNA 150 L', 'SN9', 'LFXB']] + [['F-BA%02d' % i, 'ROBIN AVIATION', 'DR 400-120', 'SN7', 'LFXC'] for i in range(10)]
+    rows = [['F-A%03d' % i, 'CESSNA AIRCRAFT CORP', '172 N', '1727%04d' % i, 'LFXA'] for i in range(12)] + [['F-BAAA', 'AMATEUR DUPONT', 'CESSNA 150 L', 'SN9', 'LFXB']] + [['F-BB%02d' % i, 'AMATEUR %d' % i, 'CESSNA 150 L', 'SN5', 'LFXB'] for i in range(9)] + [['F-BA%02d' % i, 'ROBIN AVIATION', 'DR 400-120', 'SN7', 'LFXC'] for i in range(10)]
     td = Path(tempfile.mkdtemp())
     data, root = td / 'data', td / 'suite'
     (root / 'AircraftDB' / 'icao_doc8643_cache').mkdir(parents=True)
@@ -32889,10 +32889,10 @@ def k1806(c):
     reg = json.loads((data / 'registry' / R.OUT_NAME).read_text(encoding='utf-8'))
     models = json.loads((data / 'registry' / M.OUT_NAME).read_text(encoding='utf-8'))
     src = (ROOT / 'modules' / 'aircraft' / 'registry_read.js').read_text(encoding='utf-8').replace('export const', 'const').replace('export function', 'function')
-    script = ("const vm=require('vm');const ctx={};vm.createContext(ctx);vm.runInContext(process.argv[2]+';this.RR={rebuildRegistry,rebuildModels,lookupRegistry,MODELS_PATH};',ctx);const RR=ctx.RR;"
+    script = ("const vm=require('vm');const ctx={};vm.createContext(ctx);vm.runInContext(process.argv[1]+';this.RR={rebuildRegistry,rebuildModels,lookupRegistry,MODELS_PATH};',ctx);const RR=ctx.RR;"
               "const reg=" + json.dumps(reg) + ",m=" + json.dumps(models) + ";const reb=RR.rebuildRegistry(reg);const tab=RR.rebuildModels(m,reb);"
               "const bad=(o)=>RR.rebuildModels({...m,...o},reb);const one=(r)=>RR.rebuildModels({...m,rows:[r]},reb);const dump=t=>t&&[...t].map(([k,v])=>k.replace('\\0','|')+'='+v.join(','));"
-              "const rows=m.rows;const junk={...m,rows:[...rows,rows[0],['NOBODY LTD','172 N',['C172']],['','x',['abcde']],['','x',[]],['','x',['A1','A2','A3','A4','A5','A6','A7','A8']],['','','C172'],['','x',['C172'],'extra'],['',7,['C172']],'row',['','ok\\u0000',['C172','C172','B1']]]};"
+              "const rows=m.rows;const junk={...m,rows:[...rows,rows[0],['NOBODY LTD','172 N',['C172']],['','x',['abcde']],['','x',[]],['','x',['A1','A2','A3','A4','A5','A6','A7','A8']],['','','C172'],['','x',['C172'],'extra'],['',7,['C172']],'row',['','DR 400-120\\u0000',['C172','C172','B1']],['','CESSNA 172 DUPONT JEAN',['C172']]]};"
               "const got=RR.rebuildModels(junk,reb);"
               "process.stdout.write(JSON.stringify({path:RR.MODELS_PATH,table:dump(tab),refused:[bad({columns:['A','B','C']}),bad({rule:2}),bad({rule:undefined}),bad({rows:{}}),bad({rows:new Array(60001).fill(rows[0])}),RR.rebuildModels(null,reb),RR.rebuildModels([],reb),RR.rebuildModels(m,null),RR.rebuildModels({columns:m.columns,rows:[]},reb)].map(x=>x===null),"
               "junk:dump(got),"
@@ -32904,6 +32904,6 @@ def k1806(c):
     py = M.load_published(str(data))
     c.eq((r['path'], sorted(r['table'])), ('registry/fr_models.json', sorted('%s|%s=%s' % (k[0], k[1], ','.join(v)) for k, v in py.items())), 'a file that the launcher wrote is read to the same table by the page and by the launcher', what='parity')
     c.eq(r['refused'], [True] * 9, 'another form is refused whole: columns, rule (2 or none), rows that are no list or more than 60 000, a document that is no object, no register to compare the makers with', what='refused')
-    c.eq(sorted(r['junk']), sorted(r['table'] + ['|ok=B1,C172']), 'rebuilt row by row: a duplicate, a maker that the register does not keep, a bad code, no code or more than seven, a model missing, an extra cell, a wrong type, a row that is no list: dropped; a control character is cleaned and the codes are sorted and distinct', what='rows')
-    c.eq(r['look'], [[['F-A000', ['C172']], ['F-A001', ['C172']]], [['F-BAAA', None]], [['F-BA00', ['DR40']]], [['F-BA00', None]]], 'the lookup gives `codes` to the rows that have some; without the table, none (the question stays as before); the maker blanked by the register ten rule has no line of its own here (« AMATEUR DUPONT » is emptied by the reader)', what='lookup')
+    c.eq(sorted(r['junk']), sorted(r['table'] + ['|DR 400-120=B1,C172']), 'rebuilt row by row: a duplicate, a maker that the register does not keep, a bad code, no code or more than seven, a model without a maker that fewer than ten aircraft carry (« CESSNA 172 DUPONT JEAN »), a model missing, an extra cell, a wrong type, a row that is no list: dropped; a control character is cleaned and the codes are sorted and distinct', what='rows')
+    c.eq(r['look'], [[['F-A000', ['C172']], ['F-A001', ['C172']]], [['F-BAAA', ['C150', 'C15X']]], [['F-BA00', ['DR40']]], [['F-BA00', None]]], 'the lookup gives `codes` to the rows that have some; without the table, none (the question stays as before); a maker emptied by the reader keeps the line of its model', what='lookup')
     c.eq(r['keys'], ['reg', 'maker', 'model', 'serial', 'base', 'codes'], 'only `codes` is added to the row', what='keys')

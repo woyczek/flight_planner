@@ -549,11 +549,13 @@ function regPublished(s) {
 async function regFromPublished(s, args, key) {
   const reb = await regPublished(s);
   if (!reb) return null;
-  const res = RR.lookupRegistry(reb, args.reg ? {
-    reg: args.reg
-  } : {
-    type: key.slice(2)
-  }, args.reg ? 5 : 50);
+  const models = await Promise.resolve().then(() => s.ctx.data?.get?.(RR.MODELS_PATH)).then(doc => RR.rebuildModels(doc, reb)).catch(() =>
+      null),
+    res = RR.lookupRegistry(reb, args.reg ? {
+      reg: args.reg
+    } : {
+      type: key.slice(2)
+    }, args.reg ? 5 : 50, models);
   return {
     rows: res.rows.map(regRow).filter(Boolean),
     source: RR.REG_CREDIT,
