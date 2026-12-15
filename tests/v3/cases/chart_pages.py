@@ -4503,8 +4503,9 @@ def k1773(c):
             "const named=async i=>{if(i==='LFXB')throw new Error('x');return {name:'Test field',lat:45.5,lon:2.5,elev:100};};"
             "const full=await CP.queue(job,{aerodromes:async q=>[await named(q.icao)]});"
             "return {good:CP.acceptQueue(ok([good,ng])),"
-            "bad:Object.fromEntries(Object.entries(bad).map(([k,e])=>[k,CP.acceptQueue(ok([good,e])).state+(CP.acceptQueue(ok([good,e])).reason||'')])),"
-            "dup:CP.acceptQueue(ok([good,good])),extra:CP.acceptQueue(ok([good],{x:1})).state,missing:CP.acceptQueue({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards:[]}).state,"
+            "bad:Object.fromEntries(Object.entries(bad).map(([k,e])=>{const x=CP.acceptQueue(ok([good,e]));return [k,[x.state,x.cards&&x.cards.length,x.cardsDropped]];})),"
+            "badLast:CP.acceptQueue(ok([bad['unknown field'],good,good])).cards.map(x=>x.page),worse:CP.acceptQueue(ok([bad['unknown field'],bad['upper sha'],good,{...good,page:9}])),"
+            "notList:CP.acceptQueue({...ok([good]),cards:{}}).state,dup:(x=>[x.state,x.cards.length,x.cardsDropped])(CP.acceptQueue(ok([good,good]))),extra:CP.acceptQueue(ok([good],{x:1})).state,missing:CP.acceptQueue({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards:[]}).state,"
             "busy:CP.acceptQueue({ok:false,reason:'busy'}),absent:CP.acceptQueue({ok:true,present:false}),cancelled:CP.acceptQueue({ok:false,cancelled:true}),garbage:CP.acceptQueue('x'),"
             "refusedFile:CP.acceptQueue({ok:true,present:false,refused:'bad-shape'}),many:CP.acceptQueue(ok(Array.from({length:20001},(_, i)=>({...good,page:1+i%2000,sha256:String(i).padStart(64,'0')})))).state,"
             "asked,full:{state:full.state,airfields:full.airfields,cards:full.cards.length},"
@@ -4520,8 +4521,10 @@ def k1773(c):
     c.eq((r['noDelivered'], r['badDelivered']), ('refused', 'refusedrefused'), 'an answer without its delivered counts, or with counts out of bounds, is refused', what='delivered counts')
     c.eq((r['good']['state'], len(r['good']['cards']), r['good']['stale'], r['good']['truncated']), ('ok', 2, 1, 0), 'a valid answer is read', what='good')
     c.eq(r['good']['cards'][0], card, 'a card is read field for field, nothing added', what='card')
-    c.eq({k: v for k, v in r['bad'].items() if v != 'refusedbad-shape'}, {}, 'each invalid card refuses the whole answer', what='refused')
-    c.eq((r['dup']['state'], r['extra'], r['missing'], r['many']), ('refused', 'refused', 'refused', 'refused'), 'a card twice, a field more or less in the answer, over 20 000 cards: refused', what='shape')
+    c.eq({k: v for k, v in r['bad'].items() if v != ['ok', 1, 1]}, {}, 'each invalid card is DROPPED and counted (`cardsDropped`, never its content): the good card is served, the answer is not refused', what='dropped')
+    c.eq((r['good']['cardsDropped'], r['dup'], r['badLast'], [r['worse']['state'], len(r['worse']['cards']), r['worse']['cardsDropped'], [x['page'] for x in r['worse']['cards']]]),
+         (0, ['ok', 1, 1], [1], ['ok', 2, 2, [1, 9]]), 'a good answer drops none; a page twice keeps the first and counts the second; a bad card takes the place of no other (the cards after it are served)', what='counted')
+    c.eq((r['extra'], r['missing'], r['many'], r['notList']), ('refused', 'refused', 'refused', 'refused'), 'the STRUCTURE refuses it all: a field more or less in the answer, over 20 000 cards, `cards` that is not a list', what='shape')
     c.eq((r['busy'], r['absent'], r['refusedFile'], r['cancelled'], r['garbage']), ({'state': 'busy'}, {'state': 'absent'}, {'state': 'absent'}, {'state': 'unavailable'}, {'state': 'unavailable'}),
          'busy is busy (never « nothing to check »), no file is absent, a cancelled read or a non-answer is unavailable', what='states')
     c.eq(r['asked'], [{'set': 'base', 'verb': 'charts', 'args': {'action': 'queue'}}], 'ONE request, the verb without a free parameter', what='request')
@@ -5387,11 +5390,11 @@ def k1808(c):
         d.tmp.cleanup()
     tamper = {k: v for k, v in by[2].items() if k != 'cause'}
     body = ("const a=" + json.dumps(got) + ",t=" + json.dumps(tamper) + ",w=" + json.dumps(without) + ";const q=cards=>CP.acceptQueue({...a,cards});"
-            "return {ok:CP.acceptQueue(a).state,boxes:CP.acceptQueue(a).cards.map(x=>[x.page,x.box||null]),without:CP.acceptQueue(w).state,"
-            "notamap:q([{...t,status:'not-a-map',box:[0,0,595,842]}]).state,notamapNoBox:q([(({box,...u})=>({...u,status:'not-a-map'}))(t)]).state,inverted:q([{...t,box:[10,10,0,0]}]).state,"
-            "pendingNoGeoref:q([{...a.cards[0],georef:null}]).state,nogrid:q([t]).cards[0].box};")
+            "const z=x=>[x.state,x.cards&&x.cards.length,x.cardsDropped];return {ok:CP.acceptQueue(a).state,boxes:CP.acceptQueue(a).cards.map(x=>[x.page,x.box||null]),without:CP.acceptQueue(w).state,"
+            "notamap:z(q([{...t,status:'not-a-map',box:[0,0,595,842]}])),notamapNoBox:z(q([(({box,...u})=>({...u,status:'not-a-map'}))(t)])),inverted:z(q([{...t,box:[10,10,0,0]}])),"
+            "pendingNoGeoref:z(q([{...a.cards[0],georef:null}])),nogrid:q([t]).cards[0].box};")
     r = _cp_run(c, body)
     c.eq((r['ok'], r['without']), ('ok', 'ok'), 'the answer of the launcher is accepted by the page, with the boxes and without them', what='accepted')
     c.eq([b for b in r['boxes'] if b[0] in (2, 3)], [[2, [10.0, 20.0, 585.0, 832.0]], [3, [10.0, 20.0, 585.0, 832.0]]], 'the box of a page with no calage reaches the page unchanged', what='read')
-    c.eq((r['notamap'], r['notamapNoBox'], r['inverted'], r['pendingNoGeoref'], r['nogrid']), ('refused', 'ok', 'refused', 'refused', [10.0, 20.0, 585.0, 832.0]),
-         'a box is read on a card with no calage only when the card is uncalibrated or no-grid and the box is a real rectangle; a pending card with no calage stays refused', what='rules')
+    c.eq((r['notamap'], r['notamapNoBox'], r['inverted'], r['pendingNoGeoref'], r['nogrid']), (['ok', 0, 1], ['ok', 1, 0], ['ok', 0, 1], ['ok', 0, 1], [10.0, 20.0, 585.0, 832.0]),
+         'a box is read on a card with no calage only when the card is uncalibrated or no-grid and the box is a real rectangle; a pending card with no calage is dropped', what='rules')

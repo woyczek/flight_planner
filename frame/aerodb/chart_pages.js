@@ -1101,7 +1101,7 @@
       }
     };
   }
-  /** La réponse de { action: 'queue' } revalidée : { state: 'ok', built, cards, stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' } | { state: 'refused', reason }. */
+  /** La réponse de { action: 'queue' } revalidée : { state: 'ok', built, cards, cardsDropped (les cartes mal formées écartées, comptées), stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' } | { state: 'refused', reason }. */
   function acceptQueue(res) {
     if (!plain(res)) return {
       state: 'unavailable'
@@ -1137,12 +1137,17 @@
         /^[a-z-]{1,40}$/.test(res.delivered.refused)) ||
       typeof res.built !== 'string' || !BUILT.test(res.built) ||
       !Array.isArray(res.cards) || res.cards.length > MAX_CARDS || !int(res.stale, 0, 1e9) || !int(res.truncated, 0, 1e9)) return bad;
+    // une carte mal formée (ou une seconde carte de la même page) est ÉCARTÉE et COMPTÉE (`cardsDropped`, jamais son contenu) : elle n'a aucun effet, ne prend la place d'aucune autre ; la STRUCTURE de la réponse, elle, refuse tout
     const cards = [],
       seen = new Set();
+    let cardsDropped = 0;
     for (const c of res.cards) {
       const k = queueCard(c),
         key = k && `${k.sha256}:${k.page}`;
-      if (!k || seen.has(key)) return bad;
+      if (!k || seen.has(key)) {
+        cardsDropped++;
+        continue;
+      }
       seen.add(key);
       cards.push(k);
     }
@@ -1150,6 +1155,7 @@
       state: 'ok',
       built: res.built,
       cards,
+      cardsDropped,
       stale: res.stale,
       truncated: res.truncated,
       verdictsDropped: res.verdictsDropped,
