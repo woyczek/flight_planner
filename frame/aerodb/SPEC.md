@@ -3164,3 +3164,38 @@ next item/character are tested on invented sources; repeat/no-IO/no-prior-output
 no-base tests and a whole invented two-page PDF exercise both automatic APIs.
 The retained quotations are source evidence for review, not volatile side data or
 an independently installed database. No UI, country declaration or caller changes.
+
+
+### Family summaries retain direct pictogram hand observations
+
+The family summary consumes all CURRENT-original positive hand channels, not only
+legacy untyped circuit rows. In particular per-page pictogramDirectionEvidence
+can retain a typed hand even when no legacy circuit record exists. It is the
+same page's transient source computation, never a persisted reader product.
+Its exact sha256/page must match. At most 32 observations/page are admitted;
+raw and typed observations share the existing 512/source indication ceiling and
+20000-work/1500000-output limits. The legacy 32-row page bound stays unchanged.
+
+Each observation requires the existing published_aircraft_pictogram method, one
+fixed-wing/black or rotorcraft/green family, MG/MD, an exact runway suffix, a
+unique native symbol ID and exactly two different native fragment references.
+The original sourceAxis must name that same runway alone. Missing/foreign or
+inconsistent proof refuses this supplemental family result rather than repairing
+it from another row. Existing native command/position evidence remains in the
+original per-page pictogram report, byte-for-byte unchanged. No runway/hand is
+recomputed here. The normalized evidence references both fragments and the source
+symbol through sourceRowId=pictogram:<symbolId>. Its outgoing turn's style is
+retained only if that exact semantic fragment exists; otherwise style is unread.
+A separate incoming solid shaft never supplies the turn's style.
+
+The family summary's existing output shape, sourceOnly flag, global doubt,
+requiresReview and no-global-preference rules remain. It cannot drop a direct
+typed positive merely because an independent legacy path reader was unread.
+Observations for different aircraft types on the same runway stay separate and
+do not become an operational global two-hands permission. Duplicate independent
+legacy/typed proof can coexist without changing source geometry. Invented tests
+cover typed-only two-family input, unchanged positions/proof, foreign hash,
+axis/ink/family/path disagreement, duplicate symbols, exact 32/page and combined
+512/source boundaries and their next-item refusals. The single owner reader
+version is raised whenever this aggregation can change the result. Consumers
+must explicitly review the new epoch; no Map or AeroDB caller is changed here.

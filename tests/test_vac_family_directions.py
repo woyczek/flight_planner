@@ -11,6 +11,9 @@ def page(families=('powered-aircraft','powered-aircraft'),number=1):
   ref='C'+str(i)+':0';roles.append({'fragment':ref,'family':family,'style':style,'role':'circuit' if style=='solid' else 'alternative-circuit'});circuits.append({'id':'invented-'+str(i),'sha256':SHA,'page':number,'chartKind':'VAC','runway':'14','hand':hand,'source':{'turnRef':'C'+str(i),'paths':[{'fragment':ref}]}})
  return {'pdfPage':number,'circuits':circuits,'traceRoleEvidence':{'sha256':SHA,'page':number,'chartKind':'VAC','rows':roles}}
 def read(pages=None):return F.read([page()] if pages is None else pages,sha256=SHA,kind='VAC')
+def typed(symbol='C10',kind='fixed-wing',hand='MD'):
+ return {'runway':'14','aircraftKind':kind,'hand':hand,'handMethod':'published_aircraft_pictogram','symbolId':symbol,'ink':'black' if kind=='fixed-wing' else 'green','paths':[{'fragment':'C0:0'},{'fragment':'C1:0'}],'sourceAxis':{'runways':['14']}}
+
 class FamilyDirections(unittest.TestCase):
  def test_same_family_has_both_hands_with_style_preference_but_no_operational_verdict(self):
   r=read()['runways'][0];self.assertEqual(r['observedHands'],['MD','MG']);self.assertEqual(r['verdict'],'doute');self.assertIsNone(r['preferredHand']);g=r['families'][0];self.assertEqual(g['sourceVerdict'],'deux-mains');self.assertEqual(g['preferredHand'],'MD');self.assertEqual(g['preferenceBasis'],'same-family-main-and-alternative')
@@ -67,4 +70,30 @@ class FamilyDirections(unittest.TestCase):
      for name in ('previous.json','aerodromes.json'):(pathlib.Path(d)/name).write_text('{}')
     with patch.object(builtins,'open',side_effect=AssertionError('unexpected IO')):self.assertEqual(json.dumps(read(p),sort_keys=True),expected)
   self.assertEqual(p,saved)
+ def test_typed_pictogram_source_without_legacy_row_keeps_both_aircraft_families(self):
+  p=page();p['circuits']=[];p['pictogramDirectionEvidence']={'sha256':SHA,'page':1,'observations':[typed('C10','fixed-wing','MG'),typed('C11','rotorcraft','MD')]};saved=copy.deepcopy(p);x=read([p])['runways'][0];self.assertEqual([(f['family'],f['observedHands']) for f in x['families']],[('helicopter',['MD']),('powered-aircraft',['MG'])]);self.assertEqual(x['verdict'],'doute');self.assertIsNone(x['preferredHand']);self.assertEqual(p,saved)
+ def test_pictogram_foreign_or_inconsistent_source_refuses(self):
+  for what in ('hash','axis','ink','path','family','duplicate'):
+   p=page();p['circuits']=[];t={'sha256':SHA,'page':1,'observations':[typed()]};p['pictogramDirectionEvidence']=t
+   if what=='hash':t['sha256']='b'*64
+   if what=='axis':t['observations'][0]['sourceAxis']['runways']=['14L']
+   if what=='ink':t['observations'][0]['ink']='green'
+   if what=='path':t['observations'][0]['paths'][1]['fragment']='unread'
+   if what=='family':t['observations'][0]['aircraftKind']='glider'
+   if what=='duplicate':t['observations']*=2
+   with self.assertRaises(ValueError,msg=what):read([p])
+ def test_actual_32_typed_rows_page_and_512_joint_then_excess(self):
+  pages=[]
+  for n in range(1,17):
+   p={'pdfPage':n,'circuits':[],'pictogramDirectionEvidence':{'sha256':SHA,'page':n,'observations':[typed('C'+str(i)) for i in range(32)]}};pages.append(p)
+  self.assertEqual(read(pages)['stats']['indications'],512);pages[0]['pictogramDirectionEvidence']['observations'].append(typed('C99'))
+  with self.assertRaises(ValueError):read(pages)
+  pages[0]['pictogramDirectionEvidence']['observations'].pop();pages.append({'pdfPage':17,'circuits':[],'pictogramDirectionEvidence':{'sha256':SHA,'page':17,'observations':[typed()]}})
+  with self.assertRaises(ValueError):read(pages)
+ def test_typed_and_untyped_rows_share_one_source_budget(self):
+  pages=[]
+  for n in range(1,17):
+   p=page(number=n);p['circuits']*=16;pages.append(p)
+  pages[0]['pictogramDirectionEvidence']={'sha256':SHA,'page':1,'observations':[typed()]}
+  with self.assertRaises(ValueError):read(pages)
 if __name__=='__main__':unittest.main()

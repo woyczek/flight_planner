@@ -1,5 +1,80 @@
 # eAIP reader roadmap and session handoff
 
+## 15 December extension lot: aircraft attribution and all-page conditions
+
+Reader epoch 29: epoch 28 added forward-category and literal text families;
+a separate family-summary fix retains direct typed pictogram positives that were
+previously omitted when the legacy circuit lane had no row. This is a source
+reader delivery, with no Map/AeroDB wiring, data installation or push. Raw hands
+remain sourceOnly/doubt. Every interpretation remains under review.
+
+Concrete source progress:
+- LFLE 14: the forward native bend/pictogram association now reads powered-aircraft
+  MD and glider MG as SEPARATE source families. No global preferred hand is
+  inferred. The source gap remains empty. LFLE 32 is still category-unread/doubt;
+  the 14 result is never borrowed for it or for the unpaved parallel strip.
+- LFLE text pages 1/2/3 are all searched; literal rotorcraft/glider/circuit/runway
+  context is retained with exact physical page and source-text offsets. In the
+  current original this yields 24 bounded contexts, 29 term mentions, including
+  the rotorcraft circuit restriction. Quotes are unbound evidence: no operational
+  permission, painted-curve ownership or hand preference follows automatically.
+- LFRS direct pictogram source hands enter the family summary: 03 powered MG and
+  03 helicopter MD stay separate. No new hand or runway is geometrically invented
+  by the summary. Runway 21 remains unresolved; this does not close that line.
+- LFMI 15 still retains powered MD and an unassigned opposite MG. Its MD preference
+  remains CONDITIONAL, not validated; that recipe line stays OPEN. LFMI 33 has
+  both source hands but no invented category/preference. No prohibited activity
+  text is used to classify the dotted curve by elimination.
+
+Two reusable pure source families were added: forward glyph-to-existing-turn
+attribution, and literal all-page circuit/aircraft context. Neither contains a
+country, airport, publisher host, file name or database lookup. Both source APIs
+retain them; no new country declaration is made. National completion scores do
+not advance. Measured VAC families remain stage 2, incomplete. Missing runway
+associations and family/condition qualification take priority over mutualisation.
+
+Reference test ledger (OK means replayed with previous positive proof, native
+geometry and calage retained, not complete reading or an absence certificate):
+
+| AD | Original replay | Remaining/source status |
+| --- | --- | --- |
+| LFRN | OK, 7 pages | 10 MD/28 MD/32 MG retained; 14 still unread, no suffix borrowing |
+| LFRS | OK, 8 pages | 03 powered MG / helicopter MD in family summary; 21 unresolved |
+| LFST | OK, 7 pages | Both source hands on 05/23; full interpretation open |
+| LFTW | OK, 8 pages | 18 both hands, 36 MG retained; full family coverage open |
+| LFPN | OK, 12 pages | 07L/07R MD, 25L/25R MG; no unsuffixed guess |
+| LFBD | OK, 8 VAC +9 VACH pages | Originals kept separate; VACH trace family still unread |
+| LFLJ | OK, 6 pages | 22 MD retained; complete connection/conditions open |
+| LFLC | OK, 10 pages | 01 MD/08 MG/19 MG/26 MD; parallel suffix ownership open |
+| LFMI | OK, 8 pages | 15/33 both source hands; 15 MD preference still conditional |
+| LFMD | OK, 14 pages | 04 MD/17 MG/22 MG/35 MD retained; full conditions open |
+| LFLE | OK, 3 pages | 14 powered MD/glider MG; 32 unassigned/doubt; strip restrictions quoted |
+| LFMX | OK, 4 pages | Open 021/201-degree return retained; no invented named strip |
+| LFSB | OK, 10 pages | 25 MD retained; main 15/33 associations unresolved |
+| LFMN | OK, 9 pages | 22L/22R MG retained; helicopter/FATO associations open |
+| LFPB | OK, 9 pages | Human absence reference only, no automatic absence certificate |
+
+Mandatory twelve-reference corpus: 95 physical pages. Wider corpus: 23 distinct
+originals / 183 pages, with LFMG, LFML/LFMT VAC/VACH and LF271/LF330 VACH also
+replayed. Private source proofs: data/local/reader-session/
+vac-forward-category-2026-12-15/. Invented unit tests: 335 for the extension alone,
+339 including the typed-pictogram omission fix; all pass. Actual boundary cases
+include 64 glyphs, 1536 paths, 98304 commands, 60000 samples, 400 pages, 200000
+characters/page, 2000000 source characters, 4096 mentions, 512 contexts and joint
+512 hand observations, plus one beyond. Exact work/output limits, both hands,
+reversed native commands, positions, ambiguity and no-IO/no-prior-product/no-base
+replay are tested. No noreg or Chromium. Formatting: zero relevant web blocks.
+
+Resume rules: reread current origin/v3 SPEC and fixture README before writing;
+rebase before delivery; originals under data/local and reused without implicit
+refresh; invented fixtures only; pure readers, stable sha256/page identity, one
+owner version, source-read/unknown cycle, explicit unread/doubt; no previous
+product/base input; no guessed runway/category/permission; commit only at the end,
+separate fixes and extensions, no push/install. Consumers must review epoch 29
+and fingerprint vac_forward_categories/vac_circuit_text plus the changed summary.
+Next: LFLE 32 and parallel strip ownership by category; LFMI alternative category;
+LFRS 21 and the remaining strip associations. Do not mark the LFMI line closed.
+
 ## 15 December safety fix: a source hand is not a global runway verdict
 
 Current source epoch 26. LFLE is not corrected by flipping MD into MG or by a

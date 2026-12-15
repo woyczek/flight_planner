@@ -66,6 +66,22 @@ def read(pages,*,sha256,kind):
    family=next(iter(families)) if len(families)==1 else 'unknown';style=next(iter(turnstyles)) if len(turnstyles)==1 else 'unread'
    evidence={'sha256':sha256,'page':number,'runway':row['runway'],'observedHand':row['hand'],'family':family,'turnStyle':style,'fragments':sorted(matched),'sourceRowId':row.get('id'),'sourceOnly':True}
    groups.setdefault(row['runway'],[]).append(evidence)
+  typed=p.get('pictogramDirectionEvidence')
+  if typed is not None:
+   if not isinstance(typed,dict) or typed.get('sha256')!=sha256 or typed.get('page')!=number or not isinstance(typed.get('observations'),list) or len(typed['observations'])>32:raise ValueError('family direction pictogram source')
+   symbol_ids=set()
+   for row in typed['observations']:
+    check();out['stats']['indications']+=1
+    if out['stats']['indications']>MAX_ROWS:raise ValueError('family direction indication bound')
+    if not isinstance(row,dict) or row.get('aircraftKind') not in ('fixed-wing','rotorcraft') or row.get('hand') not in ('MG','MD') or not isinstance(row.get('runway'),str) or not re.fullmatch(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?',row['runway']) or row.get('handMethod')!='published_aircraft_pictogram' or row.get('ink')!=('black' if row['aircraftKind']=='fixed-wing' else 'green') or not isinstance(row.get('symbolId'),str) or not re.fullmatch('[CL][0-9]{1,6}',row['symbolId']) or row['symbolId'] in symbol_ids or not isinstance(row.get('paths'),list) or len(row['paths'])!=2 or not isinstance(row.get('sourceAxis'),dict) or row['sourceAxis'].get('runways')!=[row['runway']]:raise ValueError('family direction pictogram observation')
+    symbol_ids.add(row['symbolId']);refs=[]
+    for path in row['paths']:
+     check()
+     if not isinstance(path,dict) or not isinstance(path.get('fragment'),str) or not re.fullmatch('[CL][0-9]{1,6}:[0-9]{1,4}',path['fragment']):raise ValueError('family direction pictogram path')
+     refs.append(path['fragment'])
+    if refs[0]==refs[1]:raise ValueError('family direction pictogram duplicate path')
+    family='powered-aircraft' if row['aircraftKind']=='fixed-wing' else 'helicopter';role=byref.get(refs[-1]);style=role['style'] if role is not None else 'unread'
+    groups.setdefault(row['runway'],[]).append({'sha256':sha256,'page':number,'runway':row['runway'],'observedHand':row['hand'],'family':family,'turnStyle':style,'fragments':refs,'sourceRowId':'pictogram:'+row['symbolId'],'sourceOnly':True})
  for runway,evidence in sorted(groups.items()):
   check();families=[]
   for family in sorted({e['family'] for e in evidence}):

@@ -217,3 +217,11 @@ fingerprint; this delivery registers or installs nothing. Legacy raw circuit
 indications keep sourceOnly=true/verdict=doute; no consumer may recover a global
 hand by ignoring those markers. Detailed schemas and bounded refusal semantics
 are defined in frame/aerodb/SPEC.md, not by an airport reference expectation.
+
+
+A family summary also retains directly read pictogram hands when the independent
+legacy circuit lane is unread. It reuses their original native symbol, two source
+paths and named source-axis proof; it does not calculate a new runway or hand.
+Such observations stay separated by exact aircraft family/runway/source page,
+under the joint source budget, with global doubt and review still mandatory.
+Absence of a legacy record is never a reason to erase positive typed proof.
