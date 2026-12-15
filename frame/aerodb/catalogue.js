@@ -1126,7 +1126,7 @@
       'Fuente: ALBCONTROL eAIP'
     ],
     localOnly: false,
-    lic: ['Usage personnel ; conditions de ALBCONTROL applicables.', 'Personal use; ALBCONTROL terms apply.',
+    lic: ['Usage personnel ; conditions d’ALBCONTROL applicables.', 'Personal use; ALBCONTROL terms apply.',
       'Persönliche Nutzung; Bedingungen von ALBCONTROL gelten.', 'Uso personal; condiciones de ALBCONTROL.'
     ]
   }, {
