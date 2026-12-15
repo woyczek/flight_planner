@@ -797,6 +797,8 @@ then the chart.
 | `chartTraces(sha256, page)` | `{ state: 'ok', traces: [{ id, state: 'unreviewed', kind, segments, arrows }] }`, in page points, or `not-computed` / `none` |
 | `chartTraceRefuse(id)` | `{ ok, token }` |
 | `vacTraces(icao)` | existing: the reviewed tracks, in longitude and latitude |
+| `chartDeliveryPlan()` | `{ state: 'ok', exported, entries: [...] }`, or a state (`no-repo`, `no-launcher`, `paired`: nothing is drawn; `busy`, `unavailable`, `refused`: said) |
+| `chartDeliver()` | `{ ok: true, written }` (the entries of the plan, now in the export) or `{ ok: false, reason: 'busy'\|… }` |
 
 A card: `sha256`, `page`, `icao`, `kind` (`VAC`, `VACH`, `IAC`, `SID`, `STAR`…), `status` (`pending`, `uncalibrated`, `nogrid`,
 `verified`, `refused`, `reissued`, `not-a-map`), `method` (`grid`, `publisher`, `points`, `manual`), `georef`
@@ -804,6 +806,27 @@ A card: `sha256`, `page`, `icao`, `kind` (`VAC`, `VACH`, `IAC`, `SID`, `STAR`…
 `dated`, `bytes`, `points`, `residualPt`, `controlled`, `cause` (six closed words), `verdictAt`, `previous`
 (`{ sha256, page, bytes, georef }` for a reissued chart), `traces` (`not-computed`, `none`, `ok`). The calibration follows the chart,
 not the AIRAC cycle. A page point is in PDF user space, origin at the bottom left.
+
+**« Livrer mes calages » (`planches_ship.js`, visual contract `maquette/livrer_v2_*`, ergonomist’s « bon » of 15 Dec 2026).** One line under
+the title of the queue: the live count of the proofread verdicts that wait to be delivered (« n calages relus attendent d’être
+livrés »), one button; the button shows what will be written in the export (airfield, page, action), then writes it. ALL the
+verdicts leave: « Calage bon », « Calage faux », by hand, page set aside. The export is the COMPLETE file, cumulative: after it the
+count of verdicts « dans l’export, pas encore dans la suite » stays, and the count of those waiting does not go back up. A delivered
+verdict is undone by an explicit entry, always naming the verdict: `verdict: 'withdrawn'` and `was` = a withdrawal (« retrait du
+verdict livré (calage faux) »); both set = a replacement, on ONE line (« …, remplace le verdict livré (calage bon) »); withdrawals
+and replacements count in the line. The block is drawn only on the computer that delivers (the launcher, the Maintenance level and
+the repository present: `chartDeliveryPlan` answers `ok`); elsewhere it is not drawn, not even grey. No path, no file name on the
+screen. Entries of the plan: `{ sha256, page, icao, kind?, name?, runway?, part?, verdict?, was? }` (`verdict`, `was`: `good`,
+`bad`, `manual`, `not-a-map`; `verdict: 'withdrawn'` takes `was`: the verdict withdrawn); an entry out of this form is ignored; `repo: false` = this computer does not deliver. `exported` is the number of verdicts in the export that are
+not yet in the suite.
+
+The card carries the state of its verdict: `delivery` (`todo`, `exported`, `delivered`) and `verdict` (`good`, `bad`, `hand`,
+`not-a-map`), both or none; `deliveredBehind: true` when a delivered verdict exists behind the one of this computer, `other: true` when
+the delivered verdict is for another edition of the chart (the fingerprint differs: it is not applied, and the screen says so). A
+card that has a verdict is no longer « à vérifier » whether it is to export, in the export or delivered: its `status` follows the
+verdict (`verified`, `refused`, `not-a-map`), so the badge and the chip count follow the verdict, not the delivery. The order of what
+is shown: by hand on this computer, then delivered, then automatic. A page set aside by the delivery is grey (never red, which stays
+for failures) and says « Page écartée · verdict livré ».
 
 **« Ajuster la planche » (`plate_adjust.js`).** A module without import or export (`globalThis.PlateAdjust`), with no state of
 the application, so that a sandboxed frame can load it as a classic script: `attach(box, { corners, project, unproject, onChange,
@@ -816,7 +839,8 @@ one pixel, 0.5 % and 0.1°. « Enregistrer ce calage » sends the four corners.
 
 **DOM contract (cases L1400 to L1404)**: `data-planches`, `data-chip`, `data-type`, `data-q`, `data-next`, `data-key`
 (`sha256:page:icao`), `data-nogrid`, `data-gesture`, `data-why`, `data-step`, `data-save`, `data-cancel`, `data-which`,
-`data-refuse`, `data-traces-note`, `data-scale`.
+`data-refuse`, `data-traces-note`, `data-scale`, `data-ship`, `data-ship-open`, `data-ship-write`, `data-ship-cancel`, `data-ship-list`,
+`data-ship-waiting`, `data-ship-done`, `data-ship-exported` (case L1406).
 
 **Files**: `planches.js` (the screen), `planches_model.js` (pure), `planches_map.js` (the map pane), `planches_traces.js`,
-`plate_adjust.js`, `planches_texts.js`; loaded by `module.js` only for this view.
+`plate_adjust.js`, `planches_ship.js`, `planches_texts.js`; loaded by `module.js` only for this view.

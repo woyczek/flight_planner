@@ -2,7 +2,8 @@
 // vérifier à gauche, la planche posée sur la carte et les gestes à droite (maquette validée modules/data/maquette/cartes_v2_*).
 // Le calcul est dans planches_model.js, les textes dans planches_texts.js, la carte dans planches_map.js, le calage à la main dans le
 // module pur plate_adjust.js. Lectures et écritures par ctx.aerodb (contrat : modules/data/SPEC.md, « Planches ») :
-// chartQueue(), chartVerdict(v), chartVerdictUndo(token), chartOriginal(sha256, page). Rien n'est écrit ailleurs.
+// chartQueue(), chartVerdict(v), chartVerdictUndo(token), chartOriginal(sha256, page) ; la livraison des verdicts (planches_ship.js) :
+// chartDeliveryPlan(), chartDeliver(). Rien n'est écrit ailleurs.
 import {
   TXP
 } from './planches_texts.js';
@@ -14,6 +15,10 @@ import {
 import {
   readTraces
 } from './planches_traces.js';
+import {
+  SHIP_STYLE,
+  createShip
+} from './planches_ship.js';
 import {
   esc
 } from './state.js';
@@ -400,6 +405,7 @@ async function verdict(kind, georef) {
     return refused(r?.reason);
   }
   replace(r.card);
+  me.ship.refresh();
   if (kind === 'manual') {
     endAdjust();
     me.stay = key;
@@ -442,6 +448,7 @@ async function undo(token) {
   if (V !== me) return;
   if (r?.ok !== true || !r.card) return refused(r?.reason);
   replace(r.card);
+  me.ship.refresh();
   me.stay = '';
   me.chip = M.chipOf(r.card);
   if (r.card.status === 'nogrid') me.open.add(r.card.icao);
@@ -599,6 +606,7 @@ function onClick(e) {
 function frame() {
   put($('[data-body]'), `<div class="pl-root">
 <section class="pl-list" aria-label="${esc(t(TXP.title))}"><h2>${esc(t(TXP.title))}</h2>
+<div class="pl-ship" data-ship hidden></div>
 <div class="pl-chips" data-chips role="group" aria-label="${esc(t(TXP.chipsLabel))}"></div>
 <div class="pl-filters"><select data-type aria-label="${esc(t(TXP.typeLabel))}">${Object.keys(M.TYPES).map(k => `<option value="${k}"${V.type === k ? ' selected' : ''}>${esc(t(TXP.types[k]))}</option>`).join('')}</select><input type="search" data-q value="${esc(V.q)}" placeholder="${esc(t(TXP.search))}" aria-label="${esc(t(TXP.search))}" autocomplete="off" spellcheck="false"></div>
 <button type="button" class="f-btn pl-next" data-next>${esc(t(TXP.nextOne))}</button><div data-groups></div></section>
@@ -614,6 +622,14 @@ function frame() {
   });
   V.watch = new ResizeObserver(() => V?.pane.resize());
   V.watch.observe($('[data-mapbox]'));
+  V.ship = createShip($('[data-ship]'), {
+    aerodb: V.ctx.aerodb,
+    t,
+    lang,
+    notify: note,
+    reload: load,
+    signal: V.off.signal
+  });
 }
 
 /** Lire la file (chartQueue) ; un état qui n'est pas « ok » est dit en clair, avec « Réessayer » quand cela peut changer. */
@@ -642,6 +658,18 @@ async function load() {
   me.cards = r.cards;
   me.airfields = Array.isArray(r.airfields) ? r.airfields : [];
   if (!me.pane) frame();
+  me.ship.refresh();
+  if (me.want) {
+    // l'adresse désignait une carte (le lien de la Carte) : sa puce, son terrain et elle-même ; absente de la file, la page reste sur le terrain
+    const w = cardOf(me.want);
+    if (w) {
+      me.chip = M.chipOf(w);
+      me.key = M.keyOf(w);
+      me.detail = true;
+      if (w.status === 'nogrid') me.open.add(w.icao);
+    }
+    me.want = '';
+  }
   const list = shownList(),
     kept = list.some(c => M.keyOf(c) === me.key) ? me.key : list[0] ? M.keyOf(list[0]) : '';
   me.key = '';
@@ -663,9 +691,26 @@ async function flightOf(ctx) {
   } : null;
 }
 
+/** Ce que l'adresse désigne : `&icao=LFXA` (le terrain filtré) et, avec `&sha=<64 hex>` et `&page=2` (1 par défaut), la carte choisie. Une valeur qui n'a
+ *  pas la forme attendue est ignorée sans un mot (l'adresse n'est pas une donnée fiable) ; une carte qui n'est plus dans la file laisse la page sur le terrain. */
+function wantOf(query) {
+  const icao = String(query?.icao ?? '').toUpperCase(),
+    sha = String(query?.sha ?? '').toLowerCase(),
+    page = query?.page === undefined ? 1 : Number(query.page);
+  if (!/^[A-Z0-9]{2,5}$/.test(icao)) return {
+    icao: '',
+    key: ''
+  };
+  return {
+    icao,
+    key: /^[0-9a-f]{64}$/.test(sha) && Number.isInteger(page) && page >= 1 && page <= 2000 ? `${sha}:${page}:${icao}` : ''
+  };
+}
+
 /** Monter l'écran dans `el` (module.js le fait pour #data?view=planches). */
 export async function mountPlanches(el, ctx) {
-  el.innerHTML = `<style>${STYLE}</style><div data-planches><h1 class="f-sr">${esc(ctx.t(TXP.title))}</h1><div data-body></div></div>`;
+  const want = wantOf(ctx.query);
+  el.innerHTML = `<style>${STYLE}${SHIP_STYLE}</style><div data-planches><h1 class="f-sr">${esc(ctx.t(TXP.title))}</h1><div data-body></div></div>`;
   const off = new AbortController();
   V = {
     el,
@@ -676,7 +721,8 @@ export async function mountPlanches(el, ctx) {
     flight: null,
     chip: 'pending',
     type: 'all',
-    q: '',
+    q: want.icao, // le terrain de l'adresse (&icao=), dans le champ de recherche
+    want: want.key, // la carte de l'adresse (&sha=&page=), choisie à la première lecture de la file
     open: new Set(),
     key: '',
     stay: '', // la carte calée à la main : elle reste dans la liste jusqu'au choix suivant

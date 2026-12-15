@@ -15,6 +15,11 @@ export const TYPES = {
   other: ['OTHER']
 };
 const METHODS = ['grid', 'publisher', 'points', 'manual'];
+/** Les trois états d'un verdict de la carte vis-à-vis de la livraison (contrat : `delivery`) et les verdicts qu'une carte porte. */
+const DELIVERY = ['todo', 'exported', 'delivered'];
+const VERDICTS = ['good', 'bad', 'manual', 'not-a-map'];
+/** Une carte qui a un verdict livrable : son état de livraison et son verdict, tous deux dans le vocabulaire fermé du contrat. */
+const shipped = c => DELIVERY.includes(c.delivery) && VERDICTS.includes(c.verdict);
 
 /** Le gabarit dont chaque {clé} est remplacée par vars[clé] (le texte brut : c'est l'appelant qui l'échappe). */
 export const fill = (template, vars = {}) => String(template).replace(/\{(\w+)\}/g, (m, k) => Object.hasOwn(vars, k) ? String(vars[k]) : m);
@@ -93,8 +98,10 @@ export function titleOf(c, t, T) {
   return c.part ? `${title}, ${fill(t(T.part), { n: c.part })}` : title;
 }
 
-/** Le mot court à droite d'une ligne : la méthode du calage, la cause d'une carte non calée, « rééditée », « pas un plan ». */
+/** Le mot court à droite d'une ligne : l'état de livraison du verdict (« à exporter », « dans l'export », « livré ») quand la carte en a
+ *  un, sinon la méthode du calage, la cause d'une carte non calée, « rééditée », « pas un plan ». */
 export function wordOf(c, t, T) {
+  if (shipped(c)) return t(T.delivery[c.delivery]);
   if (c.status === 'uncalibrated') return T.causesShort[c.cause] ? t(T.causesShort[c.cause]) : '';
   if (c.status === 'reissued') return t(T.wordReissued);
   if (c.status === 'not-a-map') return t(T.wordNotMap);
@@ -122,6 +129,28 @@ export function factOf(c, t, T, lang) {
     }) : '';
   let tone = 'info',
     text = '';
+  if (shipped(c)) {
+    // un verdict à exporter, dans l'export ou livré : l'état, puis ce que le verdict est ; la carte n'est plus « à vérifier » (son état la suit)
+    const v = t(T.verdicts[c.verdict]);
+    text = c.delivery === 'delivered' ? fill(t(T.deliveryFact.delivered), {
+      v
+    }) : t(T.deliveryFact[c.delivery]);
+    sub.push(c.delivery !== 'delivered' ? v : t(c.verdict === 'not-a-map' ? T.deliveredAsideWhy : T.deliveredWhy));
+    if (c.deliveredBehind === true && c.delivery !== 'delivered') sub.push(t(T.deliveredBehind));
+    return {
+      tone,
+      text,
+      sub
+    };
+  }
+  if (c.other === true && c.status === 'pending') {
+    // le calage livré est celui d'une autre édition de cette carte : il n'est pas appliqué, et l'écran le dit
+    return {
+      tone: 'warn',
+      text: t(T.otherEdition),
+      sub: [t(T.otherEditionWhy)]
+    };
+  }
   if (c.status === 'uncalibrated') {
     tone = 'err';
     text = fill(t(T.uncalibrated), {
@@ -157,6 +186,7 @@ export function factOf(c, t, T, lang) {
     }
   }
   if (dated && (c.status === 'pending' || c.status === 'verified') && tone === 'info' && c.method !== 'manual') sub.push(dated);
+  if (c.deliveredBehind === true) sub.push(t(T.deliveredBehind));
   return {
     tone,
     text,

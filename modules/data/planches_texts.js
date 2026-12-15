@@ -146,6 +146,107 @@ export const TXP = {
     'Ohne Gitter: Von Hand kalibrieren, wenn es ein Plan ist.', 'Sin cuadrícula: calibre a mano si es un plano.'
   ],
   dated: ['Carte du {d}', 'Chart of {d}', 'Karte vom {d}', 'Carta del {d}'],
+  // « Livrer mes calages » (maquette modules/data/maquette/livrer_v2_*, bon de l'ergonome du 15/12/2026)
+  ship: {
+    waiting1: ['{n} calage relu attend d’être livré.', '{n} proofread calibration is waiting to be delivered.',
+      '{n} geprüfte Kalibrierung wartet auf die Lieferung.', '{n} calibración revisada espera ser entregada.'
+    ],
+    waitingN: ['{n} calages relus attendent d’être livrés.', '{n} proofread calibrations are waiting to be delivered.',
+      '{n} geprüfte Kalibrierungen warten auf die Lieferung.', '{n} calibraciones revisadas esperan ser entregadas.'
+    ],
+    inExport1: ['{n} calage dans l’export, pas encore dans la suite.', '{n} calibration in the export, not yet in the suite.',
+      '{n} Kalibrierung im Export, noch nicht in der Suite.', '{n} calibración en la exportación, aún no en la suite.'
+    ],
+    inExportN: ['{n} calages dans l’export, pas encore dans la suite.', '{n} calibrations in the export, not yet in the suite.',
+      '{n} Kalibrierungen im Export, noch nicht in der Suite.', '{n} calibraciones en la exportación, aún no en la suite.'
+    ],
+    deliver: ['Livrer mes calages', 'Deliver my calibrations', 'Meine Kalibrierungen liefern', 'Entregar mis calibraciones'],
+    listTitle: ['Ce qui sera écrit dans l’export', 'What will be written in the export', 'Was in den Export geschrieben wird',
+      'Lo que se escribirá en la exportación'
+    ],
+    write: ['Écrire l’export ({n})', 'Write the export ({n})', 'Export schreiben ({n})', 'Escribir la exportación ({n})'],
+    listNote: ['L’export est écrit sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.',
+      'The export is written on this computer. It enters the suite after proofreading; nothing leaves from here.',
+      'Der Export wird auf diesem Rechner geschrieben. Er gelangt nach der Prüfung in die Suite; von hier geht nichts ab.',
+      'La exportación se escribe en este equipo. Entra en la suite tras la revisión; de aquí no sale nada.'
+    ],
+    done1: ['Export écrit : {n} calage relu. Il partira avec une prochaine mise à jour, une fois contrôlé et intégré.',
+      'Export written: {n} proofread calibration. It will leave with a later update, once checked and integrated.',
+      'Export geschrieben: {n} geprüfte Kalibrierung. Sie geht mit einem späteren Update hinaus, sobald sie kontrolliert und integriert ist.',
+      'Exportación escrita: {n} calibración revisada. Saldrá con una próxima actualización, una vez controlada e integrada.'
+    ],
+    doneN: ['Export écrit : {n} calages relus. Ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.',
+      'Export written: {n} proofread calibrations. They will leave with a later update, once checked and integrated.',
+      'Export geschrieben: {n} geprüfte Kalibrierungen. Sie gehen mit einem späteren Update hinaus, sobald sie kontrolliert und integriert sind.',
+      'Exportación escrita: {n} calibraciones revisadas. Saldrán con una próxima actualización, una vez controladas e integradas.'
+    ],
+    unreadable: ['Les calages à livrer ne se lisent pas pour l’instant.', 'The calibrations to deliver cannot be read for now.',
+      'Die zu liefernden Kalibrierungen lassen sich im Moment nicht lesen.',
+      'Las calibraciones por entregar no se pueden leer por ahora.'
+    ],
+    failed: ['L’export n’a pas été écrit.', 'The export was not written.', 'Der Export wurde nicht geschrieben.',
+      'La exportación no se ha escrito.'
+    ],
+    busy: ['Le lanceur fait un autre travail : l’export n’a pas été écrit. Recommencez ensuite.',
+      'The launcher is doing another job: the export was not written. Try again afterwards.',
+      'Der Launcher erledigt gerade eine andere Aufgabe: Der Export wurde nicht geschrieben. Versuchen Sie es danach erneut.',
+      'El lanzador está haciendo otro trabajo: la exportación no se ha escrito. Vuelva a intentarlo después.'
+    ],
+    // l'action d'une ligne de la liste, en minuscules (« page 2 · calage faux »)
+    act: {
+      good: ['calage bon', 'good calibration', 'Kalibrierung gut', 'calibración correcta'],
+      bad: ['calage faux', 'wrong calibration', 'Kalibrierung falsch', 'calibración errónea'],
+      manual: ['calage à la main', 'calibration by hand', 'von Hand kalibriert', 'calibración a mano'],
+      'not-a-map': ['page écartée', 'page set aside', 'Seite ausgesondert', 'página descartada']
+    },
+    withdraw: ['retrait du verdict livré ({was})', 'withdrawal of the delivered verdict ({was})',
+      'Rücknahme des gelieferten Urteils ({was})', 'retirada del veredicto entregado ({was})'
+    ],
+    replace: ['{what}, remplace le verdict livré ({was})', '{what}, replaces the delivered verdict ({was})',
+      '{what}, ersetzt das gelieferte Urteil ({was})', '{what}, sustituye al veredicto entregado ({was})'
+    ]
+  },
+  // le verdict d'une carte : le mot court de la ligne, le titre de la ligne de fait et sa suite
+  delivery: {
+    todo: ['à exporter', 'to export', 'zu exportieren', 'por exportar'],
+    exported: ['dans l’export', 'in the export', 'im Export', 'en la exportación'],
+    delivered: ['livré', 'delivered', 'geliefert', 'entregado']
+  },
+  deliveryFact: {
+    todo: ['À exporter', 'To export', 'Zu exportieren', 'Por exportar'],
+    exported: ['Dans l’export, pas encore dans la suite', 'In the export, not yet in the suite', 'Im Export, noch nicht in der Suite',
+      'En la exportación, aún no en la suite'
+    ],
+    delivered: ['{v} · verdict livré', '{v} · delivered verdict', '{v} · geliefertes Urteil', '{v} · veredicto entregado']
+  },
+  verdicts: {
+    good: ['Calage bon', 'Good calibration', 'Kalibrierung gut', 'Calibración correcta'],
+    bad: ['Calage faux', 'Wrong calibration', 'Kalibrierung falsch', 'Calibración errónea'],
+    manual: ['Calage à la main', 'Calibration by hand', 'Kalibrierung von Hand', 'Calibración a mano'],
+    'not-a-map': ['Page écartée', 'Page set aside', 'Seite ausgesondert', 'Página descartada']
+  },
+  deliveredWhy: ['Livré avec la suite. Si vous jugez ou calez vous-même, votre verdict passe devant.',
+    'Delivered with the suite. If you judge or calibrate it yourself, your verdict comes first.',
+    'Mit der Suite geliefert. Wenn Sie selbst urteilen oder kalibrieren, hat Ihr Urteil Vorrang.',
+    'Entregado con la suite. Si usted juzga o calibra, su veredicto tiene prioridad.'
+  ],
+  deliveredAsideWhy: ['Écartée par la suite : ce n’est pas un plan. Si vous la calez vous-même, votre calage passe devant.',
+    'Set aside by the suite: it is not a map. If you calibrate it yourself, your calibration comes first.',
+    'Von der Suite ausgesondert: Es ist kein Plan. Wenn Sie sie selbst kalibrieren, hat Ihre Kalibrierung Vorrang.',
+    'Descartada por la suite: no es un plano. Si la calibra usted, su calibración tiene prioridad.'
+  ],
+  deliveredBehind: ['Un calage livré existe aussi : le vôtre passe devant.', 'A delivered calibration exists too: yours comes first.',
+    'Es gibt auch eine gelieferte Kalibrierung: Ihre hat Vorrang.', 'También existe una calibración entregada: la suya tiene prioridad.'
+  ],
+  otherEdition: ['Le calage livré vaut pour une autre édition de la carte',
+    'The delivered calibration is for another edition of the chart',
+    'Die gelieferte Kalibrierung gilt für eine andere Ausgabe der Karte', 'La calibración entregada es para otra edición de la carta'
+  ],
+  otherEditionWhy: ['Votre carte n’est pas de la même édition : le calage livré n’est pas appliqué.',
+    'Your chart is not the same edition: the delivered calibration is not applied.',
+    'Ihre Karte ist nicht dieselbe Ausgabe: Die gelieferte Kalibrierung wird nicht angewendet.',
+    'Su carta no es de la misma edición: la calibración entregada no se aplica.'
+  ],
   // les gestes
   good: ['Calage bon', 'Calibration good', 'Kalibrierung gut', 'Calibración correcta'],
   bad: ['Calage faux', 'Calibration wrong', 'Kalibrierung falsch', 'Calibración errónea'],
