@@ -32802,12 +32802,12 @@ def k1805(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     import registry_fr as R
     import registry_models as M
-    types = [('172 Skyhawk', 'CESSNA', 'C172'), ('150', 'CESSNA', 'C150'), ('150', 'CESSNA', 'C15X'), ('DR-400 Cadet', 'ROBIN', 'DR40'), ('PA-28 Cherokee', 'PIPER', 'P28A'), ('PA-28R Arrow', 'PIPER', 'P28R'), ('Cessna 182', 'CESSNA', 'C182'),
+    types = [('172 Skyhawk', 'CESSNA', 'C172'), ('150', 'CESSNA', 'C150'), ('150', 'CESSNA', 'C15X'), ('DR-400 Cadet', 'ROBIN', 'DR40'), ('PA-28 Cherokee', 'PIPER', 'P28A'), ('PA-28R Arrow', 'PIPER', 'P28R'), ('Cessna 182', 'CESSNA', 'C182'), ('MS-502 Criquet', 'MORANE-SAULNIER', 'F156'),
              ('X-9', 'WIDE', 'W9')] + [('77 Many', 'MANY', 'M7%d' % i) for i in range(8)] + [('Z%d' % i, 'FILLER%d AIRCRAFT' % i, 'ZZ%d' % i) for i in range(25)]
     sig, head = M._index(types)
     fit = lambda mk, ml: M.fits(mk, ml, sig, head)
-    c.eq((fit('CESSNA AIRCRAFT CORP', '172 N'), fit('', 'CESSNA 172 N'), fit('CESSNA', '1720'), fit('ROBIN AVIATION', '172 N'), fit('AVIATION', 'CESSNA 182 A')),
-         (['C172'], ['C172'], [], [], ['C182']), 'the maker word of the type must be in the maker or the model of the row (« AIRCRAFT » is common to 25 makers of the Doc, so it is no maker word); the key ends on a boundary (« 1720 » is not « 172 »); the model alone can carry the maker; « Cessna 182 » is « 182 » once its maker word is skipped', what='rule')
+    c.eq((fit('CESSNA AIRCRAFT CORP', '172 N'), fit('', 'CESSNA 172 N'), fit('CESSNA', '1720'), fit('ROBIN AVIATION', '172 N'), fit('AVIATION', 'CESSNA 182 A'), fit('MORANE SAULNIER', 'MORANE SAULNIER MS 502'), fit('MORANE SAULNIER', 'MS 502'), fit('SAULNIER', 'MORANE SAULNIER 99')),
+         (['C172'], ['C172'], [], [], ['C182'], ['F156'], ['F156'], []), 'the maker word of the type must be in the maker or the model of the row (« AIRCRAFT » is common to 25 makers of the Doc, so it is no maker word); the key ends on a boundary (« 1720 » is not « 172 »); the model alone can carry the maker; « Cessna 182 » is « 182 » once its maker word is skipped, and so are all the leading words of the maker (« MORANE SAULNIER MS 502 »)', what='rule')
     c.eq((fit('ROBIN AVIATION', 'DR 400-120'), fit('ROBIN', 'DR400/140B'), fit('PIPER', 'PA 28-161'), fit('PIPER AIRCRAFT', 'PA 28R-200'), fit('CESSNA', 'CESSNA 150 L'), fit('MANY', '77 MANY X'), fit('', 'NIEUPORT 28'), fit('WIDE', 'X 9 B')),
          (['DR40'], ['DR40'], ['P28A'], ['P28R'], ['C150', 'C15X'], [], [], []), 'the longest key wins (« PA 28R » over « PA 28 »), the codes of one key are all kept and sorted, more than seven codes are none, a key of less than three characters or without a digit is no key', what='rule 2')
     # the register: 12 Cessna 172, one amateur's own model, ten Robin, a model that fits nothing

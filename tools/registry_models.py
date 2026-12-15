@@ -8,7 +8,7 @@ THE RULE (version RULE, written here and nowhere else; no score, no alias table)
   the key of a type of the Doc = n(first word of its ModelFullName), the word being skipped when it is a word of its own ManufacturerCode, kept when it has at least MIN_KEY characters and a digit;
   a row (M, L) of the register, M being the maker (empty when k-anonymity left it out) and L the model, FITS a type of the Doc when
       (1) a significant word of the ManufacturerCode of the type is a word of M or of L, and
-      (2) n(L), or n(L) without its first word when that word is a significant word of M or L, begins with the key of the type, and the end of the key falls on a boundary of L: its end, a character that is not a letter
+      (2) n(L), or n(L) without its leading words as long as each of them is a significant word of M or L, begins with the key of the type, and the end of the key falls on a boundary of L: its end, a character that is not a letter
           or a digit, or a change between a letter and a digit (« DR 400-120 » fits the key DR400; « 1720 » does not fit the key 172);
   the candidates of the row are the codes of the types that fit with the LONGEST key; at most MAX_CODES of them, else the row is not in the table.
   K-ANONYMITY OF THE MODEL (Sécurisation, lot 5a): the rule only looks at the BEGINNING of the model, the rest passes (« CESSNA 172 DUPONT JEAN »); a line whose maker is empty (shared by fewer than MIN_MAKER aircraft)
@@ -109,10 +109,12 @@ def fits(maker, model, significant, by_head):
     """The candidate codes of the row (maker, model) by the rule: a sorted list (empty when nothing fits or more than MAX_CODES do)."""
     mine = {w for w in _words(maker) + _words(model) if significant(w)}
     nl, idx, text = _n(model)
-    starts = {0}
-    for w in _words(model)[:1]:
-        if w in mine and nl.startswith(w) and len(nl) > len(w):
-            starts.add(len(w))
+    starts, at = {0}, 0
+    for w in _words(model):      # the leading words that are significant words of the maker or of the model (« MORANE SAULNIER MS 502 »): the key may follow any of them
+        if w not in mine or not nl.startswith(w, at) or len(nl) <= at + len(w):
+            break
+        at += len(w)
+        starts.add(at)
     found = [e for st in starts for e in by_head.get(nl[st:st + 2], []) if nl.startswith(e[0], st) and _boundary(text, idx, st + len(e[0])) and e[2] & mine]
     if not found:
         return []
