@@ -264,10 +264,10 @@ export const TXP = {
     'Die gewünschte Karte ist nicht in der Warteschlange dieses Rechners: hier sind die Karten von {a}.',
     'La carta pedida no está en la cola de este equipo: estas son las cartas de {a}.'
   ],
-  notInQueueNone: ['La carte demandée n’est pas dans la file de ce poste : aucune carte de {a} n’y est.',
-    'The requested chart is not in the queue of this computer: it holds no chart of {a}.',
-    'Die gewünschte Karte ist nicht in der Warteschlange dieses Rechners: Sie enthält keine Karte von {a}.',
-    'La carta pedida no está en la cola de este equipo: no hay ninguna carta de {a}.'
+  notInQueueNone: ['La carte demandée n’est pas dans la file de ce poste, ni aucune autre carte de {a}.',
+    'The requested chart is not in the queue of this computer, nor is any other chart of {a}.',
+    'Die gewünschte Karte ist nicht in der Warteschlange dieses Rechners, und auch keine andere Karte von {a}.',
+    'La carta pedida no está en la cola de este equipo, ni ninguna otra carta de {a}.'
   ],
   deliveredBehind: ['Un calage livré existe aussi : le vôtre passe devant.', 'A delivered calibration exists too: yours comes first.',
     'Es gibt auch eine gelieferte Kalibrierung: Ihre hat Vorrang.', 'También existe una calibración entregada: la suya tiene prioridad.'

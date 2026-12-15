@@ -699,7 +699,7 @@ def l1408(c):
     c.settle()
     c.ok(c.text('[data-planches] [data-groups]').strip() != '', c.text('[data-planches] [data-groups]'), 'an airfield without a chart: the list says so')
     if c.lang == 'fr':
-        c.until("/aucune carte de LFXZ n’y est/.test(document.body.textContent)", what='and the note says it')
+        c.until("/ni aucune autre carte de LFXZ/.test(document.body.textContent)", what='and the note says it')
     # a value of the wrong form is ignored
     _open(c, path='data?view=planches&icao=%3Cb%3E&sha=zz&page=-1')
     got = c.js("""() => ({ q: document.querySelector('[data-planches] [data-q]').value, ads: [...document.querySelectorAll('[data-planches] .pl-ad b')].map(b => b.textContent) })""")
