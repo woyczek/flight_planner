@@ -83,7 +83,7 @@ def cards():
            card('ils', 'LFXB', 'IAC', 'pending', 'publisher', name='Approche ILS RWY 27', runway='27'),
            card('vacb', 'LFXB', 'VAC', 'pending', 'grid', controlled=True, residualPt=0.8),
            card('sid', 'LFXC', 'SID', 'pending', 'publisher', name='Départ PELE 2B · RWY 14', runway='14'),
-           card('star', 'LFXD', 'STAR', 'uncalibrated', name='Arrivée MOUET 3C', cause='no-publisher'),
+           card('star', 'LFXD', 'STAR', 'uncalibrated', name='Arrivée MOUET 3C', cause='no-auto'),
            card('reis', 'LFXA', 'SID', 'reissued', 'grid', name='Départ AUBE 5A · RWY 09', runway='09', previous={'sha256': SHA['old'], 'page': 1, 'bytes': 2000, 'georef': {'frame': 'bl', 'box': BOX, 'corners': corners('LFXA')}}),
            card('old', 'LFXD', 'VAC', 'verified', 'manual', verdictAt='2026-12-14T09:00:00Z')]
     for n in (2, 3):
@@ -223,7 +223,7 @@ def l1400(c):
     c.eq(len(got['rows']), 1, 'one chart not calibrated')
     c.ok(not got['next'], str(got['next']), 'no « Suivante à vérifier » outside « À vérifier »')
     if c.lang == 'fr':
-        c.eq(got['words'], ['pas de calage de l’éditeur'], 'its cause in a short word')
+        c.eq(got['words'], ['pas de calage automatique'], 'its cause in a short word')
     c.tap('[data-chip=pending]')
     c.page.select_option('[data-planches] [data-type]', 'vac')
     c.eq(len(c.js(_LIST)['rows']), 2, 'the type keeps the visual approaches')
@@ -897,6 +897,11 @@ def l1413(c):
     fact = {'fr': 'Non calée\u202f: pas de calage automatique pour ce genre de carte.', 'en': 'Not calibrated: no automatic georeferencing for this kind of chart.',
             'de': 'Nicht kalibriert: keine automatische Georeferenzierung für diese Kartenart.', 'es': 'Sin calibrar: sin georreferenciación automática para este tipo de carta.'}[c.lang]
     c.eq(c.js("document.querySelector('[data-planches] .pl-fact strong').textContent"), fact, 'the state, with the truth of the Map')
+    sub = {'fr': 'La Carte ne la superpose pas tant qu’elle n’est pas calée.', 'en': 'The Map does not overlay it until it is calibrated.',
+           'de': 'Die Karte legt sie erst auf, wenn sie kalibriert ist.', 'es': 'El Mapa no la superpone hasta que esté calibrada.'}[c.lang]
+    c.eq(c.js("document.querySelector('[data-planches] .pl-fact span').textContent"), sub, 'the sub-line of a chart that is not calibrated')
+    short = {'fr': 'pas de calage automatique', 'en': 'no automatic georeferencing', 'de': 'keine automatische Georeferenzierung', 'es': 'sin georreferenciación automática'}[c.lang]
+    c.ok(short in c.text(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'), c.text(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'), 'the short line of the queue follows the block')
     c.ok('Planche illisible' not in c.js("document.body.textContent") and 'Unreadable chart' not in c.js("document.body.textContent"), 'no-illegible', 'never « illisible » for a page that was not measured')
 
 
@@ -950,11 +955,12 @@ def l1418(c):
     maps = (c.root / 'modules' / 'maps' / 'texts.js').read_text(encoding='utf-8')
     found = re.search(r"flNoAutoWhy:\s*\[(.*?)\]", maps, re.S)
     if not found:
-        c.skip('TX.flNoAutoWhy is not on this base yet (Features): the case holds once its commit is mounted')
+        # never a skip: a skip would hide the gap between the two screens, a red says it (the commit of Features is mounted in the same train)
+        c.ok(False, 'TX.flNoAutoWhy is missing from modules/maps/texts.js', 'the Map says « pas de calage automatique pour ce genre de carte » (same truth on both screens)')
     theirs = re.findall(r"'((?:[^'\\]|\\.)*)'", found.group(1))
     c.eq(len(theirs), 4, 'the Map says it in four languages')
     mine = (c.root / 'modules' / 'data' / 'planches_texts.js').read_text(encoding='utf-8')
-    block = re.search(r"'no-publisher': \[(.*?)\]", mine[mine.index('causes: {'):], re.S)
+    block = re.search(r"'no-auto': \[(.*?)\]", mine[mine.index('causes: {'):], re.S)
     ours = re.findall(r"'((?:[^'\\]|\\.)*)'", block.group(1))
     for lang, a, b in zip(('fr', 'en', 'de', 'es'), theirs, ours):
         c.ok(a in b, f'{lang}: {b!r} / {a!r}', f'{lang}: the cause of the page says what the Map says')

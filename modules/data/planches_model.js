@@ -191,12 +191,12 @@ export function factOf(c, t, T, lang, was = null) {
     };
   }
   if (c.status === 'uncalibrated') {
-    // « pas de calage de l'éditeur » est un état normal (gris) ; une lecture qui a échoué sur une page qui devait se caler reste une erreur
-    tone = c.cause === 'no-publisher' ? 'mute' : 'err';
+    // « no-auto » (un genre sans calage automatique : SID, STAR, ADC, APDC, GMC) est un état normal (gris) ; une lecture qui a échoué sur une page qui devait se caler reste une erreur
+    tone = c.cause === 'no-auto' ? 'mute' : 'err';
     text = fill(t(T.uncalibrated), {
       why: t(T.causes[c.cause] || T.causes.unreadable)
     });
-    sub.push(t(T.notOffered));
+    sub.push(t(T.notOverlaid));
   } else if (c.status === 'nogrid') text = t(T.nogrid);
   else if (c.status === 'not-a-map') text = t(T.notMap);
   else if (c.status === 'refused') {

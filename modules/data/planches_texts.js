@@ -49,13 +49,18 @@ export const TXP = {
     manual: ['à la main', 'by hand', 'von Hand', 'a mano']
   },
   causesShort: {
-    'no-publisher': ['pas de calage de l’éditeur', 'no publisher calibration', 'keine Kalibrierung des Herausgebers',
-      'sin calibración del editor'
+    // la même cause que la phrase longue (causes) : la ligne de la file suit le bloc de la fiche
+    'no-auto': ['pas de calage automatique', 'no automatic georeferencing', 'keine automatische Georeferenzierung',
+      'sin georreferenciación automática'
     ],
     'no-reference': ['pas de point de référence', 'no reference point', 'kein Referenzpunkt', 'sin punto de referencia'],
     'few-graduations': ['graduations insuffisantes', 'not enough graduations', 'zu wenige Gradmarken', 'graduaciones insuficientes'],
     'skewed-graduations': ['graduations non alignées', 'graduations not aligned', 'Gradmarken nicht ausgerichtet',
       'graduaciones no alineadas'
+    ],
+    // « contradicted » (AeroDB) : les graduations de la grille se contredisent ; mots à valider
+    contradicted: ['graduations contradictoires', 'contradictory graduations', 'widersprüchliche Gradmarken',
+      'graduaciones contradictorias'
     ],
     'no-frame': ['cadre non trouvé', 'frame not found', 'Rahmen nicht gefunden', 'marco no encontrado'],
     unreadable: ['page illisible', 'unreadable page', 'Seite nicht lesbar', 'página ilegible']
@@ -114,6 +119,10 @@ export const TXP = {
     'La página ha cambiado: la calibración antigua está puesta sobre la nueva. El Mapa la ofrece con esta reserva.'
   ],
   refused: ['Calage refusé', 'Calibration refused', 'Kalibrierung abgelehnt', 'Calibración rechazada'],
+  // la sous-ligne d'une carte non calée, quelle que soit la cause : la Carte montre la ligne et son lien, mais ne la superpose pas
+  notOverlaid: ['La Carte ne la superpose pas tant qu’elle n’est pas calée.', 'The Map does not overlay it until it is calibrated.',
+    'Die Karte legt sie erst auf, wenn sie kalibriert ist.', 'El Mapa no la superpone hasta que esté calibrada.'
+  ],
   notOffered: ['La Carte ne la propose pas.', 'The Map does not offer it.', 'Die Karte bietet sie nicht an.', 'El Mapa no la ofrece.'],
   notMap: ['Page écartée : ce n’est pas un plan.', 'Page set aside: not a map.', 'Seite beiseitegelegt: kein Plan.',
     'Página apartada: no es un plano.'
@@ -121,7 +130,7 @@ export const TXP = {
   uncalibrated: ['Non calée : {why}.', 'Not calibrated: {why}.', 'Nicht kalibriert: {why}.', 'Sin calibrar: {why}.'],
   causes: {
     // les mots de la Carte (Features : TX.flNoAutoWhy, modules/maps/texts.js), recopiés : la même vérité sur les deux écrans (cas L1418)
-    'no-publisher': ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
+    'no-auto': ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
       'keine automatische Georeferenzierung für diese Kartenart', 'sin georreferenciación automática para este tipo de carta'
     ],
     'no-reference': ['aucun point de référence publié n’a été retrouvé sur la page', 'no published reference point was found on the page',
@@ -133,6 +142,9 @@ export const TXP = {
     ],
     'skewed-graduations': ['les graduations de la grille ne sont pas alignées', 'the grid graduations are not aligned',
       'die Gradmarken des Gitters sind nicht ausgerichtet', 'las graduaciones de la cuadrícula no están alineadas'
+    ],
+    contradicted: ['les graduations de la grille se contredisent', 'the graduations of the grid contradict each other',
+      'die Gradmarken des Gitters widersprechen sich', 'las graduaciones de la cuadrícula se contradicen'
     ],
     'no-frame': ['le cadre de la carte n’a pas été trouvé', 'the chart frame was not found', 'der Kartenrahmen wurde nicht gefunden',
       'no se ha encontrado el marco de la carta'
