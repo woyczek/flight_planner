@@ -253,3 +253,5 @@ documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain typed-only pi
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain retained native caption overprints and the conservative retry of unnamed source axes (epoch 30). | SOG-0855
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain endpoint-turn/arrival distinctions, explicit route legends and declared representative drawing conventions with remaining source-role/category doubts (epoch 33). | SOG-0855
+
+documentation | tools/proc_rowspan_html.py | added | Explain native HTML coding scope, optional matching GEN datum and units, source identities and retained partial refusals before owner integration. | SOG-0754

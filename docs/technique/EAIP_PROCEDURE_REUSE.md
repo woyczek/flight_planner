@@ -115,3 +115,17 @@ These generic subordinates add no country declaration or AeroDB caller. Declarat
 ## Retained-source reuse checkpoint, 14 December
 
 The declaration-derived inventory has 37 reader/layout rows and zero problems; its private JSON is regenerated, not maintained by hand. A fresh guarded native-text audit covers all 112 physical pages of the retained EETN AD original without changing its bytes. Four chart pages mention CODING TABLES only to refer to AD 2.22. Those markers do not establish the column grammar, native positions, coordinate list or datum needed by proc_serial_coding_grid. No country registration/parser or compatibility verdict follows. Next inspect the actual referenced coding/waypoint-list source and compare its layout to an existing supported grammar; matching countries need declarations/settings and their own invented proofs, not country-specific parser copies. Private original text/audit hashes are retained under data/local/reader-session/vac-completion-2026-12-14/.
+
+
+## Rowspanned HTML family
+
+| Reader | Recognized structure | Declaration/parameter choices | Not read or not established |
+| --- | --- | --- | --- |
+| proc_rowspan_html | Eleven-column SID/STAR or twelve-column RNP/ILS coding in native HTML, explicit procedure/navspec rowspans and separate two-content-cell coordinate lists. | Requested SID/STAR/IAC kind; optional original GEN 2.1 bytes with matching publisher/effective date for explicit datum/units. Header variants are a closed structural grammar. | Broken spans, unsupported leg types, missing source positions/units/datum, complete ILS/operational qualification and normal intake. No country registration or screen caller is added. |
+
+Users and country-specific case scope continue to come from declarations, never
+from this table. The unregistered family has a separate invented Estonian-layout
+scope and generic author cases. Matching a second country requires its own
+original layout proof and invented cases; no country/host/file branch belongs
+in this family. The measured retained package covers 27/30 coding tables across
+five AD originals, not all national procedures or another country's layout.

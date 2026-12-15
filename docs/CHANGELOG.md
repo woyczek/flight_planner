@@ -9,6 +9,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
+
 ### V3
 
 - **Fuel: « Déposer sur VATSIM ↗ », the flight plan prefilled** (the user, 15 Dec 2026; Sécurisation's written opinion, FAVORABLE; the ergonomist's words; case K1748 new, red before / green after): at the Départ step, the plan is copied as before, then VATSIM's filing page opens prefilled with that same text (`my.vatsim.net/pilots/flightplan/beta?raw=…`, one key). Too long for the address, the page opens empty and the plan stays copied, said; a refused field still greys the button; a stale route leaves as it is, said. The line under the IVAO and VATSIM buttons is one sentence with the network as parameter, in four languages; « VATSIM n’a pas de préremplissage officiel » is gone. The manual gains « Déposer sur IVAO ou VATSIM ».

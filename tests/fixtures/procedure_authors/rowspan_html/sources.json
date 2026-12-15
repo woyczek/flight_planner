@@ -1,0 +1,18 @@
+[
+  {
+    "fixture": "ee-sid-invented.html",
+    "reference": "Page inventée, sur le modèle de la disposition HTML de l'AIP estonien, codage SID/STAR/IAC à cellules fusionnées ou déclaration GEN 2.1. Noms, valeurs, dates et coordonnées synthétiques ; aucun extrait d'un original. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "ee-star-invented.html",
+    "reference": "Page inventée, sur le modèle de la disposition HTML de l'AIP estonien, codage SID/STAR/IAC à cellules fusionnées ou déclaration GEN 2.1. Noms, valeurs, dates et coordonnées synthétiques ; aucun extrait d'un original. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "ee-iac-invented.html",
+    "reference": "Page inventée, sur le modèle de la disposition HTML de l'AIP estonien, codage SID/STAR/IAC à cellules fusionnées ou déclaration GEN 2.1. Noms, valeurs, dates et coordonnées synthétiques ; aucun extrait d'un original. Aucune valeur n'est réelle."
+  },
+  {
+    "fixture": "ee-gen-invented.html",
+    "reference": "Page inventée, sur le modèle de la disposition HTML de l'AIP estonien, codage SID/STAR/IAC à cellules fusionnées ou déclaration GEN 2.1. Noms, valeurs, dates et coordonnées synthétiques ; aucun extrait d'un original. Aucune valeur n'est réelle."
+  }
+]

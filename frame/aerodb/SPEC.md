@@ -3392,3 +3392,86 @@ de criteres cartographiques V2.2 (01 November 2022), ATT 18-14, physical PDF pag
 The archived original/provenance remains private under data/local. This reference
 does not certify a current AIRAC, source precision, activity or national
 coverage. It justifies a DECLARED drawing grammar, not automatic activation.
+
+
+### Rowspanned native HTML procedure coding
+
+`tools/proc_rowspan_html.py` is an unregistered pure family. `read(body, *, kind,
+reference=None)` consumes original UTF-8 HTML bytes, an explicit SID/STAR/IAC kind
+and optionally original GEN 2.1 HTML bytes. It does not open files, read products,
+fetch, consult a base, reuse old output or install anything. `proc_html_cells.py`
+is its bounded source-capture helper; changes to either implementation require a
+new READER version, defined only in proc_rowspan_html. Source identity is SHA256
+of the actual bytes, including any BOM. HTML evidence has no PDF page or box.
+
+The result is exactly `{kind,tables,warnings,source}` plus optional `refused`.
+source is exactly `{sha256,cycle,reader,coordinateRows,unreadTables,references,
+referenceEvidence}`. reader is `{name,version,schema}`. cycle is the one valid
+ISO date in EM.effectiveDateStart metadata, or null; duplicate/invalid dates
+refuse. Every return, including no readable table, carries this stamp.
+
+A coding table needs a closed numbered heading identifying ICAO, runway, kind
+and Coding, then eleven columns: PROC ID, Navigation specification, P/T, WPT
+name, Flyover, true course, magnetic course, distance NM, turn, altitude, speed.
+The twelve-column approach variant adds Type after waypoint name. Supported
+printed approach names are RNP with optional letter, ILS and ILS or LOC. These
+identify coding scope, never a complete ILS beam, minima or operational approach.
+Explicit PROC ID and navigation-specification rowspans own their source rows;
+content cells never migrate across routes. Overruns, overlaps, holes and nested
+grids are unread, never clipped or repaired. Unknown headings/columns and orphan
+rows remain in source.unreadTables with closed reasons outside-requested-coding,
+coding-grid-unread or orphan-coding-rows. A known refused approach retains its
+name; an unsupported coding leg refuses its own named route, retaining others.
+Repeated route identities refuse all occurrences. Kinds not requested remain
+explicitly outside scope rather than being promoted to the requested kind.
+No recognized scope returns coding-tables-unread, never an inferred absence.
+
+Each table is exactly `{title,name,kind,icao,runways,transition,legs,status,doubt,
+reader,source,partial,chart_data}`. Each leg is exactly `{id,leg,lat,lon,alt,kt,
+crs,true,nm,over,turn,navigationSpecification,waypointType,sourceCells,
+coordinateEvidence}`. Source cells retain sha256, one-based table/physical owner
+row/column, one-based HTML line, zero-based character offset and printed text.
+Only explicit procedure/navigation cells span rows. IF/TF/CF/DF/CA are source
+facts; CA has no invented waypoint/position and DF/CA retain path-geometry doubt.
+True and magnetic courses are distinct; neither supplies magnetic variation.
+Y/N are explicit flyover values; a dash is unknown. Left/Right turn and the
+closed printed RNAV 1/RNP 1/RNP 0.3/RNP APCH specifications are facts only.
+Unknown cells remain unknown and set partial/unread; raw source text remains.
+
+Coordinate lists have WPT NAME/Coordinates headers and two nonempty physical
+content cells. Empty decorative margins/rows are preserved in physical owner
+indices; they never shift a nonempty field. Content spans refuse their row.
+Compact hemisphere DMS uses the existing public coordinate validator. Invalid,
+missing and conflicting definitions cannot fill a leg; all observations retain
+source evidence. No other document's interpreted point list is accepted.
+Explicit WGS84 headers or the closed same-document WGS84 paragraph naming exact
+list sections qualify only those lists. An optional GEN 2.1 source qualifies a
+datum/unit only through its closed printed declaration, with matching nonempty
+publisher metadata and matching known effective cycle. Both original hashes and
+the exact supporting source cells/text remain. Unknown/foreign printed Datum
+lines refuse; a reference never overrides contradiction. No datum is inferred
+from ICAO, filename, host, coordinate range or a previous result.
+
+Only an explicit FT header or qualified GEN unit row supplies feet; a printed
+FL supplies its own unit. Signed altitude is min/max; unsigned altitude with a
+known unit is `at`. Without a unit it remains unknown and warns. Speed needs an
+explicit kt header or qualified GEN knots row, never an assumed unit. The
+existing public proc_native_grid.geometry_check/proc_geometry performs printed
+TF course/distance checks with 0.25 degrees and 0.2 NM tolerances. Every table
+retains status doubt, with unread or geometry; prose, availability and complete
+path qualification remain open even if those numerical checks pass.
+
+Each original is at most 2,000,000 bytes. Linear markup preflight precedes
+HTMLParser: at most 40,000 `<` and 40,000 `&`, and 4,096 characters per markup
+span; unfinished/nested unfinished tags and ENTITY declarations refuse. Parsing
+permits at most 64 open elements, 24 bounded attributes/tag, 256 tables, 4,096
+rows, 16,384 cells, 4,000 characters/cell or atomic prose block and 4,096 prose
+blocks. Script/style contents are ignored as source markup and never executed;
+external script/DTD/schema addresses are never fetched. At most 128 requested
+route scopes, 256 legs per route and 8,000,000 exact serialized output characters
+are retained. Resource/structural input failures refuse the whole call; a bad
+coding grid is separately accounted. Exhaustion never returns a truncated
+prefix. Invented positive/negative, physical ownership, all-quadrant position,
+reference mismatch and exact-limit/one-over cases protect this contract; replay
+with and without old output/AeroDB files produces identical bytes. Registration
+and final AeroDB assembly remain separate owner work.

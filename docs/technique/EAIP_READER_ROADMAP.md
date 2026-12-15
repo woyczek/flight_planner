@@ -1,5 +1,56 @@
 # eAIP reader roadmap and session handoff
 
+## 15 December expansion lot: VAC debt parked; native HTML coding
+
+The remaining VAC role/category/parallel-runway/absence questions below are
+technical debt by explicit user decision. They were not changed or replayed in
+this expansion lot. Resume expansion first; do not silently return to VAC tuning.
+
+The new country-free proc_rowspan_html family reads the retained native HTML
+coding structure once assessed as incompatible with the existing PDF grids.
+It reuses the public coordinate and geometry validators, with original GEN 2.1
+bytes supplying only explicitly declared datum/units for the matching publisher
+and edition. No consumer, procedure registry, national intake, active base or
+FRA engine is changed. All old reader implementations remain untouched.
+
+Actual retained-package replay covers eight Estonian AD HTML originals plus
+GEN 2.1, cycle read as 26 November 2026: 24 kind-specific reads, repeated byte for
+byte. Of 30 coding tables, 27 are read: **75 route/transition facts, 312 coded
+legs, 294 positioned leg observations, 190 altitude constraints and 46 speeds**.
+This is 90% of these measured coding tables, not national/AeroDB coverage.
+Five AD originals yield facts: EEKA, EEKE, EEPU, EETN and EETU. The other three
+contain no supported coding grid and do not receive a fabricated procedure.
+
+Three source grids have dangling rowspans: EETN RNP Z 08/26 and EETU STAR 26.
+They remain unread, not repaired. Eighteen CA legs have no printed position;
+no runway threshold is borrowed. Twelve printed TF comparisons fail the common
+geometry check and remain explicit geometry doubts. All returned tables retain
+doubt status; no route is certified operational or installed by this lot.
+
+Focused invented cases: 39 new methods, including 128 routes and 256 legs at
+the exact limit and one beyond; byte/tag/cell/table/row/output boundary pairs;
+SID/STAR/IAC, reference conflicts, four hemisphere quadrants and disk-state
+independence. Existing serial-family author tests: 33 passed; delivery-contract tests: 8 passed
+(80 focused author tests overall). No noreg or
+Chromium. Separate exact-bound measurements: 16,384 cells in 0.122 s and
+2,000,000 input bytes in 0.045 s; measured process peak below 34 MB (these
+measured shapes, not a universal runtime guarantee). Private reproducible replay/evidence:
+`data/local/reader-session/coverage-expansion-2026-12-15/` (replay.py and
+original-replay.json). Originals and proof hashes stay private there.
+
+Next executable action: have the owner review this author API and its three
+unread source grids, then supply a supported national declaration/capture path
+without copying the reader. Reuse matching native HTML structures in retained
+national packages before opening another PDF/OCR grammar. Keep routes/points
+and FRA data first where a verified compatible source yields a real gain;
+SID/STAR/IAC next, ground/VAC/VACH later, spaces/PRD last. New-country source
+availability and compatibility remain to prove; no new profile/link is counted
+as an acquired percentage. Re-read current origin/v3 SPEC before every writing
+iteration; retain originals under data/local, fabricated tests only, pure bounded
+readers, no noreg/browser/active installation/push, rebase before delivery and
+commit only at the end. Country statuses below distinguish author facts from
+normal AeroDB availability.
+
 ## 15 December priority lot: source roles, missing axes and declared conventions
 
 Current reader epoch 33. Isolated caption-overprint fix: epoch 30. No source
