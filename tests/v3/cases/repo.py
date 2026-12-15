@@ -6973,6 +6973,14 @@ def i107(c):
     c.eq([p for p in files if p.startswith(never) or '/maquette/' in p or '/test/' in p or p.endswith(('.pdf', '.tif', '.mbtiles'))], [], 'nothing of the forbidden folders, no map', what='never')
     c.eq([pd.listed(f'docs/tutorial/installation.{x}', named) for x in ('fr.md', 'fr.html', 'en.md', 'en.html')], [True] * 4, 'the installation tutorial leaves in French and in English', what='tutorials')
     c.ok(pd.listed('version.json', named) and "'version.json'" in (c.root / 'tools' / 'publish_dist.py').read_text(encoding='utf-8'), '', 'the archive says its version and commit', what='version')
+    # what the package check cannot see: it follows Python imports, not the files a page loads nor a script started as a child process
+    left = {'frame/help/recette.js', 'frame/help/roadmap.js'}  # the acceptance list and the roadmap do not leave
+    tree = [p.relative_to(c.root).as_posix() for d in ('frame', 'modules') for p in (c.root / d).rglob('*') if p.suffix in ('.js', '.css')]
+    shipped = ''.join((c.root / p).read_text(encoding='utf-8') for p in named if p.endswith('.py') and (c.root / p).is_file())
+    tree += [p.relative_to(c.root).as_posix() for p in (c.root / 'tools').glob('pdf_*_child.py') if p.name in shipped]  # a child no shipped tool names is not run there
+    tree += [f'tools/report-vfr/{n}' for n in ('vac-app.js', 'vac-app.css', 'pdf-overlay.css', 'chart-review-ui.js', 'chart-workbench.js')]
+    missing = [p for p in tree if p not in left and not {'test', 'maquette', 'demo', 'rad'} & set(p.split('/')) and not pd.listed(p, named)]
+    c.eq(sorted(missing), [], 'every script and style the pages load, and every PDF child process, is named in the white list', what='served files')
     drive = b'E' + b':\\'
     refused = [
         ('a folder that is not listed', {'modules/x/captures/a.js': b''}, 'hors liste'),

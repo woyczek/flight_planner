@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- **The testers’ archive names what arrived since its white list was drawn**: the satellite view (its launcher module, scripts and style), the approach-chart helpers and their child process, three VAC readers, and the scripts and styles of the chart workbench, without which the archive was refused or served pages with nothing behind them (case I107 now also checks the scripts, styles and PDF child processes).
 - “Build” of the aircraft base no longer says it finished when the base holds no type (nothing downloaded): it says to enter the ICAO types, then “Download” and “Build”.
 - On a workstation with no data repository, the aircraft base built there is now read by the application: “Build” also lays it in `data/AircraftDB/`, and the launcher says it has data as soon as that base is there.
 - Installation tutorial for the testers (French): unzip then launch, the aircraft built from its ICAO type (“Download” then “Build”), PDF libraries after the first flight, one line per site contacted and how to turn off the start-up weather; no link to the outdated English page, in the tutorial or in the launcher's console.

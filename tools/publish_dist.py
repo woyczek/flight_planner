@@ -50,7 +50,7 @@ ALLOW = (
     'AircraftDB/aircraft_icons.js AircraftDB/aircraft_types.txt AircraftDB/datafile.py AircraftDB/update_aircraft_db.py AircraftDB/update_fleet.py '
     'FuelDashboard/index.html '
     'apps/*/*.html apps/*/*.js apps/*/*.css apps/cr/*/*.html apps/outils/pelicandromes/*.html apps/cpco/jspdf.LICENSE apps/cpco/jspdf.SOURCE.txt '
-    'frame/*.js frame/*.css frame/*.html frame/*.webmanifest frame/lib/*.js frame/store/*.js frame/settings/*.js frame/settings/help/*.md '
+    'frame/*.js frame/*.css frame/*.html frame/*.webmanifest frame/lib/*.js frame/store/*.js frame/settings/*.js frame/settings/help/*.md frame/satview/*.js frame/satview/*.css '
     'frame/help/*.js frame/help/*.json frame/help/*.fr.md frame/help/*.en.md frame/help/*.de.md frame/help/*.es.md '
     'frame/help/tutorial/*.fr.md frame/help/tutorial/*.en.md frame/help/tutorial/*.de.md frame/help/tutorial/*.es.md frame/help/tutorial/img/*.png '
     'frame/design/*.css frame/design/aqua/*.webp frame/design/aqua/day/*.webp frame/design/aqua/night/*.webp '
@@ -67,6 +67,7 @@ ALLOW = (
 # Un module ajouté s'ajoute ici : sans lui, check_package() refuse le paquet (import, verbe ou script appelé absent).
 TOOLS = (
     'aero_chart_local.py aero_chart_native.py aero_charts.py aero_cycles.py aero_fetch.py aero_traces.py aim_be_enr.py aip_capture.py aip_directions.py '
+    'chart_points.py iac_graticule.py pdf_iac_child.py satview_page.py '
     'aip_fact_budget.py aip_fact_encoding.py aip_ground_names.py aip_html_limits.py aip_html_mea.py aip_html_navaid_join.py aip_html_series.py '
     'aip_pdf_directions.py airnav_eaip.py avians_eaip.py avians_site.py base_gains.py base_upload.py basulm_child.py bhansa_ad.py bhansa_facts.py '
     'build_world_weather.py chart_cache.py chart_catalogue.py chart_keep.py chart_original.py check_binaries.py code_stamp.py console_log.py csp_policy.py '
@@ -102,6 +103,7 @@ TOOLS_IN = {
         'registry.py roadmap.py route.py scoop.py scope.py signalement.py stats.py vatspy.py vfr.py weather.py xplane.py '
     ),
     'report-vfr': (
+        'chart-review-ui.js chart-workbench.js pdf-overlay.css vac-app.css vac-app.js vac_arrow_path_turns.py vac_return_loops.py vac_stroke_hand_evidence.py '
         'chart_feedback.py chart_work.py requirements-vac.txt requirements-vfr.txt vac-workbench.html vac_aircraft_glyphs.py vac_auto.py '
         'vac_circuit_indications.py vac_font_labels.py vac_parser.py vac_pictogram_paths.py vac_published_turns.py vac_reviewed.py vac_runway_axes.py '
         'vac_runway_table.py vac_server.py vac_source_contract.py vac_trace_geometry.py vfr_core.py '
