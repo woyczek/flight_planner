@@ -255,6 +255,9 @@ and a workstation may still build them for itself (« local, jamais publié »),
 fr base (its outlines feed the priority rule) → other zones → MORA → eAIP (needs the base of the same cycle) → VAC points
 (need `vrp.json`) → aircraft (independent) → CIFP (independent) → **one** publication for everything (one commit).
 
+« Tout mettre à jour » (§ 5.3) runs the sets in this order: base → aircraft → procedures → VFR points (the aircraft are independent and short, so
+they come before the long procedure reads; the VFR points still follow the base).
+
 ## 5. Verbs
 
 ### 5.1 The four verbs

@@ -2263,7 +2263,7 @@ def l16(c):
          'proc/fetch: fetched and unchanged are numbers of aerodromes (counts), or lists of States as before; one State failing is a partial end', what='proc fetch')
     c.eq(r['merge'], ['merge-pending', 'merge-pending', 'merge-pending', ['merge-pending', 'err'], 'merge-pending'],
          'merge-pending (nothing written while a merge waits in data/) is one end for every set: base, vfr, proc, the sheets; the journal keeps it as the reason', what='merge-pending')
-    c.eq(r['chainOrder'], [['base', 'proc', 'vfr', 'aircraft'], ['fetch', 'build']], 'the chain: the published order (SPEC 4.5), download then build; never a purge, never aircraft/publish', what='CHAIN')
+    c.eq(r['chainOrder'], [['base', 'aircraft', 'proc', 'vfr'], ['fetch', 'build']], 'the chain: the published order (SPEC 4.5), download then build; never a purge, never aircraft/publish', what='CHAIN')
     c.eq(r['verdict'], ['ok', 'nothing', 'nothing', 'stop', 'stop', 'ok', 'stop', 'stop', 'stop', 'stop', 'stop'],
          'a job\'s end: done goes on; a download with nothing new (nothing, not-published) goes on; anything else stops (partial, cancelled, merge-pending, no-cache, an unreadable end)', what='chainVerdict')
     c.eq([r['stale'], r['staleNone']], [{'base': '2609', 'proc': None}, [{'base': None, 'proc': None}] * 2], 'the groups whose published cycle is gone by (the oldest one, rows and « autres jeux »); the aircraft group is not concerned', what='staleGroups')
@@ -2804,8 +2804,8 @@ def l18(c):
     _card_ok(c, 'before')
     # ---- B: the plan, ONE question; No calls nothing
     ask_sets = ' ; '.join([f"{base_label} : 3 {_unit('zone', lang, 3)} ({', '.join(z['names'][li] for z in cfg['zones'] if z['id'] in ('fr', 'gb', 'us'))})",
-                           f"{label('proc')} : 2 {_unit('state', lang, 2)} ({', '.join(name(k) for k in ORDER)})", f"{label('vfr')} : {T('cycle').replace('{c}', _name(cur))}",
-                           f"{label('aircraft')} : {T('chainFleet')}"])
+                           f"{label('aircraft')} : {T('chainFleet')}",
+                           f"{label('proc')} : 2 {_unit('state', lang, 2)} ({', '.join(name(k) for k in ORDER)})", f"{label('vfr')} : {T('cycle').replace('{c}', _name(cur))}"])
     ask = T('chainAsk').replace('{c}', _name(cur)).replace('{sets}', ask_sets).replace('{skipped}', '')
     posts0 = len(st['posts'])
     c.tap('[data-update-all] [data-verb=all]')
@@ -2833,15 +2833,15 @@ def l18(c):
     _card_ok(c, 'running')
     c.until("!!document.querySelector('[data-update-all] [data-chain-result]')", timeout=60000, what='the end of the chain')
     order = [(p['set'], p['verb']) for p in st['posts'][posts0:]]
-    c.eq(order, [('base', 'fetch'), ('base', 'build'), ('proc', 'fetch'), ('proc', 'build'), ('vfr', 'fetch'), ('vfr', 'build'), ('aircraft', 'fetch'), ('aircraft', 'build')],
+    c.eq(order, [('base', 'fetch'), ('base', 'build'), ('aircraft', 'fetch'), ('aircraft', 'build'), ('proc', 'fetch'), ('proc', 'build'), ('vfr', 'fetch'), ('vfr', 'build')],
          'download then build for each set in the published order; no purge, no aircraft/publish', what='order')
     args = [p['args'] for p in st['posts'][posts0:]]
-    c.eq([args[0], args[1], args[2], args[4], args[6]], [{'zones': ['fr', 'gb', 'us'], 'personal': []}, {'zones': ['fr', 'gb', 'us'], 'personal': []}, {'states': ['K', 'LF']}, {'cycle': cyc}, {'codes': []}],
+    c.eq([args[0], args[1], args[2], args[4], args[6]], [{'zones': ['fr', 'gb', 'us'], 'personal': []}, {'zones': ['fr', 'gb', 'us'], 'personal': []}, {'codes': []}, {'states': ['K', 'LF']}, {'cycle': cyc}],
          'each set with its panel\'s choices: the ticked zones, the States, the cycle in force, the fleet\'s types', what='bodies')
     c.eq(c.js('window.__sync.calls'), [{'gesture': True}], 'ONE publication, with the gesture, once the eight jobs succeeded', what='sync')
     pubdone = T('pubDone').replace('{c}', '3').replace('{r}', '1')
     done = T('chainDone').replace('{n}', n_sets(4)).replace('{p}', pubdone)
-    c.eq([c.attr('[data-chain-result]', 'data-result'), _line(c, '[data-chain-result] b'), _chain_rows(c)], ['done', norm(done), [['base', 'done'], ['proc', 'done'], ['vfr', 'done'], ['aircraft', 'done']]],
+    c.eq([c.attr('[data-chain-result]', 'data-result'), _line(c, '[data-chain-result] b'), _chain_rows(c)], ['done', norm(done), [['base', 'done'], ['aircraft', 'done'], ['proc', 'done'], ['vfr', 'done']]],
          'the end: every set done, the publication said', what='chain end')
     c.eq(len(c.note_log()) - n_notes, 1, 'ONE notification for the whole chain (none per job, none for the publication)', what='notifications')
     c.eq([_bv(c), c.js("document.querySelector('[data-update-all] [data-verb=all]').disabled")], [['download', 'build', 'purge'], False], 'the buttons are live again', what='live again')
@@ -2849,13 +2849,13 @@ def l18(c):
     ops = doc['ops']
     al = [o for o in ops if o.get('set') == 'all']
     c.eq([[o['verb'], o['result'], [(i['set'], i['result']) for i in o['items']], o['job'].startswith('chain-')] for o in al],
-         [['update', 'done', [('base', 'done'), ('proc', 'done'), ('vfr', 'done'), ('aircraft', 'done')], True]], 'ONE journal entry for the chain, with each set\'s result (the start marker is replaced by the end)', what='journal')
+         [['update', 'done', [('base', 'done'), ('aircraft', 'done'), ('proc', 'done'), ('vfr', 'done')], True]], 'ONE journal entry for the chain, with each set\'s result (the start marker is replaced by the end)', what='journal')
     c.eq([o['verb'] for o in ops if o.get('set') != 'all'], ['publish'], 'the jobs themselves are not journaled one by one: the chain\'s entry and the publication', what='other entries')
     _card_ok(c, 'at the end')
     # ---- D: a failing proc build (SOG-0239, « on continue »): the other sets still run, the failed set is listed with its reason and « Réessayer », the rest is published
     part = _sview('proc', 'build', 'states', {'K': {'state': 'done'}, 'LF': {'state': 'failed', 'error': 'no-cache'}}, state='error', jid='c4', unit='states', done=2,
                   result={'ok': False, 'cycle': cyc, 'built': {'K': 10}, 'commits': {'K': 'a1'}, 'failed': [{'state': 'LF', 'error': 'no-cache'}], 'reason': 'partial'})
-    st['views'], st['i'] = views[:3] + [part] + views[4:], 0
+    st['views'], st['i'] = views[:5] + [part] + views[6:], 0
     posts1, syncs1, n_notes = len(st['posts']), len(c.js('window.__sync.calls')), len(c.note_log())
     c.tap('[data-update-all] [data-verb=all]')
     _ask_text(c)
@@ -2865,8 +2865,8 @@ def l18(c):
     line = _line(c, '[data-chain-result] b')
     c.ok(norm(reason) in line and norm(label('proc')) in line, line, 'the end names the failed set and its reason')
     c.eq([_chain_rows(c), [(p['set'], p['verb']) for p in st['posts'][posts1:] if p['verb'] in ('fetch', 'build')]],
-         [[['base', 'done'], ['proc', 'failed'], ['vfr', 'done'], ['aircraft', 'done']], [('base', 'fetch'), ('base', 'build'), ('proc', 'fetch'), ('proc', 'build'), ('vfr', 'fetch'), ('vfr', 'build'), ('aircraft', 'fetch'), ('aircraft', 'build')]],
-         'the sets are independent: after the failed proc build the vfr and aircraft sets still ran (SOG-0239)', what='failure goes on')
+         [[['base', 'done'], ['aircraft', 'done'], ['proc', 'failed'], ['vfr', 'done']], [('base', 'fetch'), ('base', 'build'), ('aircraft', 'fetch'), ('aircraft', 'build'), ('proc', 'fetch'), ('proc', 'build'), ('vfr', 'fetch'), ('vfr', 'build')]],
+         'the sets are independent: after the failed proc build the vfr set still ran (the aircraft set had run before it) (SOG-0239)', what='failure goes on')
     c.eq([c.count('[data-chain-set=proc] [data-verb=chain-retry]'), c.count('[data-chain-set=base] [data-verb=chain-retry]'), c.count('[data-chain-set=vfr] [data-verb=chain-retry]')], [1, 0, 0], '« Réessayer » only on the failed set', what='retry button')
     c.eq(c.count('[data-update-all] [data-chain]'), 0, 'the chain line is gone', what='chain line')
     al = [o for o in c.doc('cache/data/journal.json')['ops'] if o.get('set') == 'all']
@@ -2876,7 +2876,7 @@ def l18(c):
     posts_r = len(st['posts'])
     c.tap('[data-chain-set=proc] [data-verb=chain-retry]')
     c.until("document.querySelector('[data-update-all] [data-chain-result]')?.dataset.result === 'done'", timeout=60000, what='the retried set succeeds: the chain ends « done »')
-    c.eq([_chain_rows(c), [(p['set'], p['verb']) for p in st['posts'][posts_r:] if p['verb'] in ('fetch', 'build')]], [[['base', 'done'], ['proc', 'done'], ['vfr', 'done'], ['aircraft', 'done']], [('proc', 'fetch'), ('proc', 'build')]],
+    c.eq([_chain_rows(c), [(p['set'], p['verb']) for p in st['posts'][posts_r:] if p['verb'] in ('fetch', 'build')]], [[['base', 'done'], ['aircraft', 'done'], ['proc', 'done'], ['vfr', 'done']], [('proc', 'fetch'), ('proc', 'build')]],
          '« Réessayer » runs the failed set alone; the others keep their result; everything is done now', what='retry')
     # ---- E: Arrêter mid-chain: the current job is cancelled, the chain stops, nothing is published
     run = _fview({'fr': _fz('fetching', 1, 3), 'gb': _fz('waiting')}, step='Zone fr', verb='fetch', jid='c1')
@@ -2891,7 +2891,7 @@ def l18(c):
     c.until("document.querySelector('[data-update-all] [data-chain-result]')?.dataset.result === 'cancelled'", timeout=30000, what='the chain stops')
     c.eq([st['cancels'], [(p['set'], p['verb']) for p in st['posts'][posts2:]], len(c.js('window.__sync.calls')) - syncs2, len(c.note_log()) - n_notes],
          [[{'id': 'j1'}], [('base', 'fetch')], 0, 1], 'the running job was cancelled, no other job started, nothing published, one notification', what='stop')
-    c.eq([_line(c, '[data-chain-result] b'), _chain_rows(c)], [norm(T('chainStopped').replace('{s}', base_label)), [['base', 'cancelled'], ['proc', 'notrun'], ['vfr', 'notrun'], ['aircraft', 'notrun']]],
+    c.eq([_line(c, '[data-chain-result] b'), _chain_rows(c)], [norm(T('chainStopped').replace('{s}', base_label)), [['base', 'cancelled'], ['aircraft', 'notrun'], ['proc', 'notrun'], ['vfr', 'notrun']]],
          'stopped by the user: said, what is built is kept', what='stop end')
     c.eq(_bv(c), ['download', 'build', 'purge'], 'the buttons are live again', what='live again')
     # ---- F: a chain running at the reload: the job is followed as usual, the chain says it was interrupted
@@ -2920,7 +2920,7 @@ def l18(c):
     c.tap('[data-update-all] [data-verb=all]')
     q = _ask_text(c)
     names_all = ', '.join(z['names'][li] for z in cfg['zones'] if z['id'] in ('ca', 'es', 'fr', 'gb', 'us'))
-    skipped = T('chainSkipped').replace('{s}', f"{label('proc')} ({T('no-state', 'greyReason: {')}), {label('aircraft')} ({T('unknown-verb', 'greyReason: {')})")
+    skipped = T('chainSkipped').replace('{s}', f"{label('aircraft')} ({T('unknown-verb', 'greyReason: {')}), {label('proc')} ({T('no-state', 'greyReason: {')})")
     ask = T('chainAsk').replace('{c}', _name(cur)).replace('{sets}', f"{base_label} : 5 {_unit('zone', lang, 5)} ({names_all}) ; {label('vfr')} : {T('cycle').replace('{c}', _name(cur))}").replace('{skipped}', ' ' + skipped)
     c.eq(norm(q['text']), norm(ask), 'the skipped sets are listed with their reason (nothing ticked, verb unknown to this launcher)', what='skipped question')
     c.tap('.f-modal [data-no]')
@@ -2934,7 +2934,7 @@ def l18(c):
     c.until("document.querySelector('[data-update-all] [data-chain-result]')?.dataset.result === 'failed'", timeout=30000, what='no set succeeded: every job start is refused')
     refused = T('updating', 'refused: {')
     c.eq([_line(c, '[data-chain-result] b'), len(st['posts']) - posts1, len(c.js('window.__sync.calls')) - syncs1, _chain_rows(c)],
-         [norm(T('chainFailedAll').replace('{list}', f"{base_label} : {refused} ; {label('vfr')} : {refused}")), 2, 0, [['base', 'failed'], ['proc', 'skipped'], ['vfr', 'failed'], ['aircraft', 'skipped']]],
+         [norm(T('chainFailedAll').replace('{list}', f"{base_label} : {refused} ; {label('vfr')} : {refused}")), 2, 0, [['base', 'failed'], ['aircraft', 'skipped'], ['proc', 'skipped'], ['vfr', 'failed']]],
          'every job start is refused during an update of the suite: each set fails at its first step, none succeeded, nothing is published', what='chain updating')
     st['start'] = (200, {'job': 'j1'})
     c.wait(300)

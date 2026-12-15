@@ -7,9 +7,9 @@ import {
   entryHead
 } from './model_kit.js';
 
-/** Les jeux de la chaîne dans l'ordre publié (SPEC § 4.5 : la base, les procédures, les points VFR qui ont besoin de la base, les appareils), chacun avec
+/** Les jeux de la chaîne dans l'ordre publié (SPEC § 4.5 : la base, les appareils (indépendants : courts, ils passent avant les longues lectures), les procédures, les points VFR qui ont besoin de la base), chacun avec
  *  ses deux verbes : télécharger, puis construire. Ni purge ni `aircraft/publish` dans la chaîne. */
-export const CHAIN_SETS = ['base', 'proc', 'vfr', 'aircraft'];
+export const CHAIN_SETS = ['base', 'aircraft', 'proc', 'vfr'];
 /** Les verbes d'un jeu dans la chaîne, dans l'ordre. */
 export const CHAIN_VERBS = ['fetch', 'build'];
 /** Le verdict de la chaîne sur la fin d'une opération : 'ok' (fait), 'nothing' (rien de neuf : un téléchargement qui n'a rien à prendre, « nothing » du
