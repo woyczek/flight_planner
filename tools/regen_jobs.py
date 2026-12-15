@@ -357,6 +357,9 @@ CODE_VERBS = frozenset({('base', 'build'), ('base', 'update'), ('base', 'charts-
 PERSONAL_VERBS = frozenset({('base', 'status'), ('base', 'fetch'), ('base', 'update'), ('base', 'build')})  # SOG-0772 : les verbes dont `args.personal` est une DEMANDE de la page, gardée par la coche du lanceur (personal_use.guard)
 READ_ONLY = {('base', 'ead-plan'), ('base', 'status'), ('base', 'coverage'), ('base', 'scope'), ('base', 'cycle'), ('base', 'last'), ('aircraft', 'registry'), ('route', 'compute'), ('route', 'levels'), ('route', 'fra-points'), ('ground', 'state'), ('stats', 'output'), ('proc', 'lnm'), ('signalement', 'lister'), ('signalement', 'detail'),
              ('vfr', 'circuits'), ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('pdf', 'status'), ('base', 'charts'), ('scoop', 'zones'), ('base', 'space')}
+# SOG-0929 (AeroDB, base/charts-verdict) : une NOTE du pilote (un verdict sur une carte : un geste bref qui n'écrit que son propre fichier) est un travail ORDINAIRE pour la place — il la prend, il est refusé 409 pendant une construction (l'écriture est refusée pendant une régénération,
+# condition de Sécurisation) — mais il ne remplace pas « le dernier travail qui a écrit » (Jobs.work) ni l'entrée du journal des derniers résultats : l'écran Données dirait sinon que la dernière opération est un verdict. Liste FERMÉE, distincte de READ_ONLY (celle du client).
+NOTES = {('base', 'charts-verdict')}
 # SOG-0206 : la page lit seule, en fond, la couche sol d'un terrain (ground/fetch, ~30 s) dès qu'elle a lu ses procédures ; le contrôle de route que le pilote lance à ce moment-là
 # était refusé (409 « a job is already running ») et l'écran disait « n'a pas répondu ». Un travail de SIDE (le calcul et le contrôle de route, qui ne font que lire la base et les
 # procédures) part donc à côté d'un travail de BACKGROUND (qui n'écrit que proc/ground/, jamais ce que le calcul lit) : un seul à côté à la fois, jamais à côté d'un autre travail.
@@ -368,7 +371,7 @@ READ_ONLY = {('base', 'ead-plan'), ('base', 'status'), ('base', 'coverage'), ('b
 PARALLEL = {('base', 'ead-plan'), ('base', 'status'), ('base', 'cycle'), ('base', 'coverage'), ('base', 'scope'), ('base', 'last'), ('aircraft', 'registry'), ('route', 'fra-points'), ('ground', 'state'), ('pdf', 'status'), ('signalement', 'lister'), ('signalement', 'detail'),
             ('vfr', 'circuits'), ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('proc', 'lnm'), ('base', 'charts'), ('scoop', 'zones'), ('base', 'space')}
 # SOG-0410 : la liste « Mes signalements » et la fiche d'un signalement (signalement/lister, /detail) sont des LECTURES brèves ; elles partent à côté d'un travail qui écrit (une reconstruction de la base ne rend pas la liste muette : 409). noter et commenter ÉCRIVENT : ils restent seuls.
-BACKGROUND = {('ground', 'fetch'), ('base', 'charts-build')}      # SOG-0929 : un calcul de route part à côté de la lecture des cartes (elle n'écrit que data/local/charts/ : ni la base ni les procédures que le calcul lit)
+BACKGROUND = {('ground', 'fetch'), ('base', 'charts-build')}      # SOG-0929 : un calcul de route part à côté de la lecture des cartes (elle n'écrit que son propre dossier de cartes : ni la base ni les procédures que le calcul lit)
 # SOG-0841 (lot 2) : deux travaux que la PAGE lance sans geste du pilote (ground/fetch après la lecture des procédures d'un terrain, base/update de la zone `nat` à l'ouverture d'un écran) tiennent la place seule : un geste du pilote
 # était refusé 409 « occupé ». La page peut les marquer `auto: true` (corps du POST de regen/job SEULEMENT, et seulement le booléen `true`) : ils CÈDENT alors la place à un geste (_yield_auto) et sont repris seuls (Jobs.resume_tick).
 # La liste est FERMÉE et jugée sur les arguments NORMALISÉS (après check et la garde de l'usage personnel), jamais sur le JSON brut ; le drapeau ne rend préemptible que SON travail et n'est jamais recopié (ni dans les arguments, ni dans
@@ -526,7 +529,7 @@ class Jobs:
             if isinstance(v, dict) and isinstance(v.get('result'), dict):
                 return {**v, 'result': {k: x for k, x in v['result'].items() if not str(k).startswith('_')}}
             return v
-        if self.cur and (self.cur.data.get('set'), self.cur.data.get('verb')) not in READ_ONLY:
+        if self.cur and (self.cur.data.get('set'), self.cur.data.get('verb')) not in READ_ONLY | NOTES:
             self.work = kept(self.cur.view())
         j = kept(self.cur.view() if self.cur else self.kept)
         pending = self._pending()
@@ -855,7 +858,7 @@ class Jobs:
             key = (job.data.get('set'), job.data.get('verb'))
             data = self.ctx.get('data')
             args = job.data.get('args')
-            if not data or job.released or (key not in self.LAST_VERBS and key in READ_ONLY) or (isinstance(args, dict) and args.get('action') == 'status'):
+            if not data or job.released or key in NOTES or (key not in self.LAST_VERBS and key in READ_ONLY) or (isinstance(args, dict) and args.get('action') == 'status'):
                 return
             folder = os.path.join(str(data), 'local')
             os.makedirs(folder, exist_ok=True)

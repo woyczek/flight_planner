@@ -1506,3 +1506,36 @@ def k1766(c):
             c.eq([forged['done'], forged['total'], len(forged['step']), len(forged['unit']), 'rank' in forged], [0, 0, 200, 20, False], 'a forged `last`: counts neutral, texts cut, a rank above its number ignored', what='forged')
         finally:
             gate.set()
+
+
+@case('K1767', 'A note of the pilot (base/charts-verdict, NOTES) takes the place like an ordinary job and is refused 409 during a construction, but never replaces « the last job that wrote » (Jobs.work, the file of the last job) nor the journal of the last results',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0929 (AeroDB, B1: base/charts-verdict, a brief gesture that writes only its own file; Sécurisation: a write is refused during a regeneration): the screen Données would otherwise say that the last operation is a verdict')
+def k1767(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        store = str(Path(td) / '.regen_last.json')
+        hold = threading.Event()
+        J, jobs, clk, gate, runs = _charts_world(td, store=store)
+        jobs.registry[('base', 'charts-verdict')] = (lambda job, a, ctx: {'ok': True}, lambda a: a if isinstance(a, dict) else None)
+        slow = threading.Event()
+        jobs.registry[('base', 'build')] = (lambda job, a, ctx: slow.wait(10) and {'ok': True}, lambda a: a if isinstance(a, dict) else None)
+        try:
+            jobs.start('base', 'build', {}, author='TST')
+            b = jobs.cur
+            r = jobs.start('base', 'charts-verdict', {}, author='TST')
+            c.eq((r.get('ok'), r.get('status'), r.get('reason')), (False, 409, 'busy'), 'during a construction the note is refused 409 « busy »', what='refused')
+            slow.set()
+            b.thread.join(5)
+            work = jobs.work
+            r = jobs.start('base', 'charts-verdict', {}, author='TST')
+            c.ok(r.get('ok') is True, str(r), 'with the place free the note starts like an ordinary job')
+            jobs.cur.thread.join(5)
+            c.eq((jobs.work or {}).get('verb'), 'build', 'the last job that wrote is still the construction, not the note', what='work')
+            saved = json.loads(Path(store).read_text(encoding='utf-8'))
+            c.eq((saved.get('work') or {}).get('verb'), 'build', 'the file of the last job says the same', what='saved work')
+            journal = Path(td) / 'data' / 'local' / 'last_results.json'
+            jr = json.loads(journal.read_text(encoding='utf-8')) if journal.exists() else {}
+            c.eq(('base/build' in jr, 'base/charts-verdict' in jr), (True, False), 'the journal of the last results has the construction and not the note', what='journal')
+        finally:
+            slow.set()
+            gate.set()
