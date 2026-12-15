@@ -5,7 +5,7 @@ reduced to the fields the page needs and to nothing else — never a path, never
 
   · a card: `sha256`, `page`, `icao`, `kind` (the first genre of the page), `status`, and, when the index says them: `name` (a TITLE written on the page, never a file name: a title taken from the file name is
     left out), `runway`, `bytes`, `method` (`publisher` | `grid` | `manual`), `residualPt`, `controlled`, `points` (the published points that confirm an automatic calage), `cause`, `georef`
-    (`{ frame: 'bl', box, corners, blank? }`), `box` (the box of the page where the index knows it), `print` (what defines the card: the page's verdicts are written against it, tools/charts_verdict.py),
+    (`{ frame: 'bl', box, corners, blank? }`), `box` (the box of the page where the index knows it: the calage frame of a calibrated page, the whole visible page of a page with no calage where its geometry was read, in points, the frame 'bl'), `print` (what defines the card: the page's verdicts are written against it, tools/charts_verdict.py),
     `verdictAt` (the instant of the owner's verdict that applies);
   · `status`: `pending` (a calage the owner has not judged), `verified` (judged good, or the owner's own calage: method `manual`), `refused` (judged bad: the calage is still shown, with its method), `not-a-map`
     (no calage, no method), `nogrid` (no frame found: a page without grid), `uncalibrated` (no calage, with its `cause` when the index says it);
@@ -21,6 +21,7 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
+import aero_chart_local as L
 import aero_charts as AC
 import charts_delivery as D
 import charts_verdict as CV
@@ -32,7 +33,17 @@ CAUSES = tuple(sorted(set(WHY_CAUSE.values())))
 STATUSES = ('pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated')
 
 
-def card(e, v=None, extra=None, ctx=None):
+def boxes_of(data):
+    """{ (sha256, page): [x0, y0, x1, y1] }: the visible page (the CropBox cut to the MediaBox, in PDF user space, the frame 'bl') of every page whose geometry the readers kept, read of the file of local sources (validated as a whole:
+    one bad record, none of it is trusted). The geometry is read for the first three pages of a PDF only (the limit of the native reader): a later page of a long PDF has none."""
+    out = {}
+    for sha, r in L.read_manifest(data)['read'].items():
+        for n, g in r['boxes'].items():
+            out[(sha, int(n))] = [round(float(x), 4) for x in g['crop']]
+    return out
+
+
+def card(e, v=None, extra=None, ctx=None, boxes=None):
     """The card of ONE index entry (already validated by aero_charts.check_entry), `v` the verdict that applies to it (tools/charts_verdict.py `applies`) or None: only the closed fields, never a path or a file name."""
     if ctx is not None:      # the verdicts read once (tools/charts_delivery.py `context`): the owner's own, the delivered ones, the export
         v, extra = D.fields(e, ctx)
@@ -43,7 +54,7 @@ def card(e, v=None, extra=None, ctx=None):
     for k in ('runway', 'bytes'):
         if k in e:
             out[k] = e[k]
-    if g is not None:
+    if g is not None and 'corners' in g:
         out['status'] = 'pending'
         out['method'] = METHOD[g['origin']]
         if 'residual' in g:
@@ -52,12 +63,9 @@ def card(e, v=None, extra=None, ctx=None):
                 out['residualPt'] = g['residual']
         if 'confirmed' in e:
             out['points'] = e['confirmed']
-        if 'corners' in g:
-            out['georef'] = {k: g[k] for k in ('frame', 'box', 'corners', 'blank') if k in g}
-            out['box'] = g['box']
-        else:
-            out['georef'] = None
-    else:
+        out['georef'] = {k: g[k] for k in ('frame', 'box', 'corners', 'blank') if k in g}
+        out['box'] = g['box']
+    else:      # no calage, or a calage that has no frame (the geometry of its page is not known: it cannot be drawn, so there is nothing to judge)
         why = e.get('why')
         out['status'] = 'nogrid' if why == 'no-frame' else 'uncalibrated'
         out['georef'] = None
@@ -82,6 +90,8 @@ def card(e, v=None, extra=None, ctx=None):
                     out.pop(k, None)
                 g = v['georef']
                 out.update({'method': 'grid', 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
+    if boxes and out['georef'] is None and out['status'] in ('uncalibrated', 'nogrid') and (e['sha256'], e['page']) in boxes:
+        out['box'] = boxes[(e['sha256'], e['page'])]      # a page with no calage: its whole visible page, where the geometry is known, so that the owner can lay it by hand (frame 'bl', in points)
     out.update(extra or {})
     return out
 
@@ -99,13 +109,14 @@ def queue(data, cancelled=None):
         return {'ok': True, 'present': False, 'refused': getattr(r, 'code', 'unreadable')}
     if doc is None:
         return {'ok': True, 'present': False}
+    boxes = boxes_of(data)
     ctx = D.context(data)      # the owner's verdicts and the delivered ones (untrusted files: revalidated, an invalid entry is counted, never served)
     cards, size, stale, cut = [], 0, 0, 0
     for e in doc['pages']:
         if e['state'] != 'current':
             stale += 1
             continue
-        c = card(e, ctx=ctx)
+        c = card(e, ctx=ctx, boxes=boxes)
         n = len(json.dumps(c, ensure_ascii=False, separators=(',', ':')).encode('utf-8')) + 1
         if cut or size + n > MAX_ANSWER:
             cut += 1

@@ -5350,3 +5350,48 @@ def k1807(c):
         for (m, n), v in zip(saved, old):
             setattr(m, n, v)
 
+
+@case('K1808', 'A page with no calage carries the box of its whole page in the queue (SOG-0903, « Caler à la main » of the page Cartes): the visible page in points, the frame bl, where the readers kept its geometry (the first three pages of a PDF); a calage '
+      'without a frame is not served as a pending card; the page accepts a box on a card with no calage, only on an uncalibrated or no-grid one', 'K', static=True,
+      rule='the relay (15 Dec 2026): « Caler à la main » lays the sheet at the centre of the field at the scale of its box: a page with no calage needs the box of its page, served by the launcher (no pdf.js on the page); Sécurisation reads it')
+def k1808(c):
+    A = _mod()
+    import charts_queue as Q
+    import aero_chart_local as L
+    d = Data()
+    try:
+        pages = _queue_pages(A) + [entry(A, **{'sha256': sha('queue'), 'page': 8, 'aerodrome': 'LFXA', 'genres': ['VACH'], 'title': 'VACH 8', 'titleFrom': 'page', 'genreFrom': 'review',
+                                                'georef': {k: v for k, v in _AUTO_GEOREF.items() if k not in ('frame', 'box', 'corners')}})]
+        file = d.path(*A.FOLDER, A.NAME)
+        with open(file, 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        without = Q.queue(d.root)
+        by0 = {k['page']: k for k in without['cards']}
+        c.eq({p: by0[p].get('box') for p in (1, 2, 3, 4, 5, 7, 8)}, {1: [0, 0, 595, 842], 2: None, 3: None, 4: None, 5: None, 7: None, 8: None},
+             'no geometry kept (no file of local sources): a page with no calage has no box, the calibrated one keeps the box of its calage frame', what='without')
+        geom = {'media': [0.0, 0.0, 595.0, 842.0], 'crop': [10.0, 20.0, 585.0, 832.0], 'rotate': 0}
+        L.write_manifest(d.root, {'schema': 1, 'tool': '', 'files': {'eaip/2026-11-26/AD_2_LFXA_SID.pdf': {'sha256': sha('queue'), 'size': 1000, 'mtime': 1}},
+                                  'read': {sha('queue'): {'pages': 8, 'boxes': {'1': geom, '2': geom, '3': geom}, 'native': {}}}})
+        got = Q.queue(d.root)
+        by = {k['page']: k for k in got['cards']}
+        c.eq({p: by[p].get('box') for p in (1, 2, 3, 4, 5, 7, 8)}, {1: [0, 0, 595, 842], 2: [10.0, 20.0, 585.0, 832.0], 3: [10.0, 20.0, 585.0, 832.0], 4: None, 5: None, 7: None, 8: None},
+             'the geometry kept for the first three pages: the visible page (the crop box, in points) of a page with no calage, a no-grid one included; a later page has none', what='with')
+        c.eq((by[2]['georef'], by[2]['status'], by[3]['georef'], 'method' in by[3]), (None, 'nogrid', None, False), 'the box is not a calage: the card keeps no georef and no method', what='no calage')
+        c.eq((by[8]['status'], by[8]['georef'], 'method' in by[8], 'box' in by[8]), ('uncalibrated', None, False, False),
+             'a calage whose page has no frame cannot be drawn: it is not a pending card (the page refused such a card, and with it the whole queue)', what='no frame')
+        # the geometry is read of a file that is validated as a whole: a damaged one gives no box (and no error)
+        with open(d.path(*L.MANIFEST), 'wb') as f:
+            f.write(b'{"schema": 1, "tool": "", "files": {}, "read": {"x": 1}}')
+        c.eq([k.get('box') for k in Q.queue(d.root)['cards'] if k['page'] in (2, 3)], [None, None], 'a damaged file of local sources: no box', what='damaged')
+    finally:
+        d.tmp.cleanup()
+    tamper = {k: v for k, v in by[2].items() if k != 'cause'}
+    body = ("const a=" + json.dumps(got) + ",t=" + json.dumps(tamper) + ",w=" + json.dumps(without) + ";const q=cards=>CP.acceptQueue({...a,cards});"
+            "return {ok:CP.acceptQueue(a).state,boxes:CP.acceptQueue(a).cards.map(x=>[x.page,x.box||null]),without:CP.acceptQueue(w).state,"
+            "notamap:q([{...t,status:'not-a-map',box:[0,0,595,842]}]).state,notamapNoBox:q([(({box,...u})=>({...u,status:'not-a-map'}))(t)]).state,inverted:q([{...t,box:[10,10,0,0]}]).state,"
+            "pendingNoGeoref:q([{...a.cards[0],georef:null}]).state,nogrid:q([t]).cards[0].box};")
+    r = _cp_run(c, body)
+    c.eq((r['ok'], r['without']), ('ok', 'ok'), 'the answer of the launcher is accepted by the page, with the boxes and without them', what='accepted')
+    c.eq([b for b in r['boxes'] if b[0] in (2, 3)], [[2, [10.0, 20.0, 585.0, 832.0]], [3, [10.0, 20.0, 585.0, 832.0]]], 'the box of a page with no calage reaches the page unchanged', what='read')
+    c.eq((r['notamap'], r['notamapNoBox'], r['inverted'], r['pendingNoGeoref'], r['nogrid']), ('refused', 'ok', 'refused', 'refused', [10.0, 20.0, 585.0, 832.0]),
+         'a box is read on a card with no calage only when the card is uncalibrated or no-grid and the box is a real rectangle; a pending card with no calage stays refused', what='rules')

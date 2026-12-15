@@ -1070,7 +1070,8 @@
     if (own(c, 'print') && (typeof c.print !== 'string' || !SHA.test(c.print))) return null;
     if (own(c, 'verdictAt') && (typeof c.verdictAt !== 'string' || !BUILT.test(c.verdictAt))) return null;
     if (own(c, 'cause') && (!Q_CAUSES.includes(c.cause) || Q_JUDGED.includes(c.status) || c.status === 'not-a-map')) return null;
-    if (own(c, 'box') && (!boxOk(c.box) || c.georef === null)) return null;
+    if (own(c, 'box') && (!boxOk(c.box) || c.georef === null && c.status !== 'uncalibrated' && c.status !== 'nogrid'))
+      return null; // sans calage, la boîte est la page entière (repère « bl », en points), pour la poser à la main
     if (Q_JUDGED.includes(c.status) ? !own(c, 'method') || c.georef === null : own(c, 'method') || c.georef !== null || own(c,
         'controlled') || own(c,
         'points')) return null;

@@ -414,6 +414,8 @@ RULES = [
     ('tools/registry_models.py', ['K1805'], 'SOG-0341 lot 5a: the table « model of the register → candidate ICAO codes » (the written rule, k-anonymity before writing, rebuilt at write and at read, the verb aircraft/registry gives `codes`)'),
     ('tools/charts_delivery.py', ['K1803'], 'SOG-0903 lot B2 (a): the verdicts delivered with the suite (untrusted file, same PDF only, the owner wins, notApplied) and the export of the owner\'s own (complete, atomic, only with a git folder, withdrawals)'),
     ('frame/aerodb/chart_pages.js', ['K1804'], 'SOG-0903 lot B2 (a): AeroDB.chartDeliveryPlan / chartDeliver / chartWithdraw / chartWithdrawUndo, the answers revalidated, the six gestures in the API'),
+    ('tools/charts_queue.py', ['K1808'], 'SOG-0903: a page with no calage carries the box of its whole page where its geometry was read; a calage without a frame is no pending card'),
+    ('frame/aerodb/chart_pages.js', ['K1808'], 'SOG-0903: the box of a page with no calage (uncalibrated or no-grid card) is accepted by the page'),
     ('tools/charts_queue.py', ['K1772', 'K1803'], 'SOG-0903 lot 2 (lot A): the queue of the charts to check, base/charts { action: queue }, read only, closed fields, no path or file name'),
     ('frame/aerodb/chart_pages.js', ['K1773'], 'SOG-0903 lot 2 (lot A): AeroDB.chartQueue, the answer of the queue revalidated field by field and the airfields joined by the base'),
     ('tools/chart_keep.py', ['K1709', 'K1801'], 'SOG-0903 lot 2: a chart of the catalogue kept for reading and calage, and the background queue of its build'),
