@@ -27,6 +27,7 @@
     work = null, // ce que dit la pastille : V.work(...)
     timer = 0,
     busy = false,
+    redo = false, // un départ est venu pendant une lecture : elle a pu partir avant lui, une nouvelle suit
     kicked = 0,
     again = null, // { id, done } : un travail repris dont le compte n'a pas encore avancé
     fail = null, // { id, name, at, seen } : l'échec, jusqu'à ce que le détail ait été ouvert
@@ -123,9 +124,10 @@
       deps.changed();
     }
   }
-  async function read() {
+  async function read(hard) {
     clearTimeout(timer);
     timer = 0;
+    if (busy) redo ||= hard === true;
     if (!deps || busy) return;
     const L = launcher();
     if (!L?.busy?.list) {
@@ -146,9 +148,11 @@
     if (document.hidden) return; // rien n'est lu page cachée ; le retour au premier plan relit tout de suite
     busy = true;
     let r = null;
+    // un travail démarré par un geste (hard) : la lecture est NEUVE, celle de la seconde d'avant ne le voit pas
+    const min = hard === true ? 0 : 1000;
     try {
       r = await L.busy.list({
-        min: 1000,
+        min,
         quiet: true
       });
     } catch {
@@ -157,12 +161,15 @@
     busy = false;
     if (r?.ok) apply(r.body && V().accept(r.body));
     // un lanceur qui tarde : le dernier état reste
-    timer = setTimeout(read, work ? EVERY_RUN : EVERY_IDLE);
+    if (redo) {
+      redo = false;
+      timer = setTimeout(() => read(true), 0);
+    } else timer = setTimeout(read, work ? EVERY_RUN : EVERY_IDLE);
   }
-  const kick = () => {
+  const kick = hard => {
     if (!deps) return;
     clearTimeout(kicked);
-    kicked = setTimeout(read, 150);
+    kicked = setTimeout(() => read(hard === true), 150);
   };
   /** Pose le lecteur (une fois) : il prend ce que le cadre donne (`window.SogFrame` : t, notify, ask, launcherParts, repaint). */
   function start() {
@@ -183,7 +190,7 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) kick();
     });
-    window.addEventListener('sog-job-start', kick);
+    window.addEventListener('sog-job-start', () => kick(true));
     window.addEventListener('frame-launcher', kick); // un lanceur détecté après le démarrage
     window.addEventListener('hashchange', () => {
       if (!/^#settings(\?|$)/.test(location.hash)) try {

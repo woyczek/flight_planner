@@ -20517,3 +20517,71 @@ def k1753(c):
     c.js("() => { location.hash = '#help' }")
     c.until("(() => { const s = (" + SEE + ")(); return s.state !== 'workfail' })()", timeout=15000, what='the pill goes back once the detail was opened')
     c.check_errors()
+
+
+@case('K1754', 'A job started by a gesture of the page is said at once: the client of the launcher tells the progress pill (the event sog-job-start) after a POST regen/job that the launcher accepted, so the pill reads the list without waiting for its 5 s loop; a refused start (busy, HTTP 409) tells nothing', 'K',
+      langs4=True, designs=('standard',), screens=True, night=False, tags=('frame', 'launcher'),
+      rule='15 Dec 2026 (the relay, after the progress pill): the pill reads every 5 s at rest, so a job started by the pilot would show up to 5 s late; the client dispatches `sog-job-start` after a POST regen/job under 400, the pill reads 150 ms later; red if the event is taken out of frame/lib/launcher.js')
+def k1754(c):
+    import time
+    lang = c.lang
+    w = _K1753[lang]
+    st = {'list': {'ok': True, 'place': None, 'side': None, 'reads': [], 'queue': [], 'locks': []}, 'reads': [], 'starts': [], 'mode': 'ok'}
+    job = lambda: {'id': 'j1', 'set': 'proc', 'verb': 'build', 'args': {}, 'age': 3, 'alive': 'alive', 'cancelling': False, 'author': 'ABC', 'screen': 'data', 'why': 'update-data', 'stop': 'clean',
+                   'effect': 'nothing-undone', 'also': '', 'tries': 0, 'step': 'LFXA', 'done': 117, 'total': 141, 'unit': 'aerodromes', 'background': False}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body, code = {}, 200
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin', 'ahead': 0, 'behind': 0, 'changedTotal': 0}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/regen/list'):
+            st['reads'].append(time.time())
+            body = st['list']
+        elif u.path.endswith('/__setup/regen/job') and route.request.method == 'POST':
+            st['starts'].append(json.loads(route.request.post_data or '{}'))
+            if st['mode'] == 'ok':
+                st['list']['place'] = job()                                         # the launcher runs it from this instant
+                body = {'ok': True, 'job': 'j1'}
+            else:
+                code, body = 409, {'ok': False, 'reason': 'busy'}
+        route.fulfill(status=code, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    SAY = """() => { const b = document.getElementById('fSync'), l = document.getElementById('fLimit'), on = b.getClientRects().length > 0;
+      return (on ? b.querySelector('.f-lbl').textContent : (l.hidden ? '' : l.textContent)).replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() }"""
+    START = "window.SogFrame.launcherParts()[2]('regen/job', { json: { set: 'proc', verb: 'build', args: {} } }).then(r => r && r.status)"
+    want = norm(f"{w['name']} — 117 {w['of']} 141")
+    c.open('help', docs=LEVEL3, wait=False, trigram='ABC')
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync'))", timeout=20000, what='the frame and the pill')
+    c.wait(800)
+    c.ok(norm(c.js(SAY)) != want, c.js(SAY), 'nothing runs: the pill does not say the job')
+
+    def after_a_read():
+        """Wait for the loop to have just read the list: its next read is 5 s away, so only the event can bring the pill sooner."""
+        n = len(st['reads'])
+        t = time.time()
+        while len(st['reads']) == n and time.time() - t < 8:
+            c.wait(100)
+        c.ok(len(st['reads']) > n, len(st['reads']), 'the loop reads the list at rest')
+    # ---- 1. a refused start (the launcher is busy, 409): no event, no read, no pill
+    after_a_read()
+    st['mode'] = 'busy'
+    n = len(st['reads'])
+    c.eq(c.js(START), 409, 'the launcher refuses the start: busy', what='refused')
+    c.wait(900)
+    c.eq((len(st['reads']) - n, len(st['starts'])), (0, 1), 'a refused start tells nothing: no read in the next second, the POST was made once', what='refused start')
+    # ---- 2. an accepted start: the pill reads the list at once and says the job well before the 5 s loop
+    st['mode'] = 'ok'
+    after_a_read()
+    n, t0 = len(st['reads']), time.time()
+    c.eq(c.js(START), 200, 'the launcher accepts the start', what='accepted')
+    c.until(f"(({SAY})() || '') === {json.dumps(want)}", timeout=1800, what='the pill says the job within 1.8 s, not at the next read of the loop')
+    c.ok(time.time() - t0 < 2.5, time.time() - t0, 'said before the 5 s loop could have read it')
+    c.ok(len(st['reads']) > n, len(st['reads']) - n, 'by one read of the list that the start asked for')
+    c.eq(len(st['starts']), 2, 'two POST regen/job in all, the real ones of the page', what='posts')
+    c.shot(f'K1754_{c.width}_{lang}_pastille.png')
+    c.check_errors()
