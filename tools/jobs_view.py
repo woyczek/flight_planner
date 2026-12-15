@@ -120,9 +120,17 @@ def entry(jobs, j):
     return {**s, 'author': d.get('author') or '', 'screen': d.get('screen') or '', 'why': d.get('why') or '', 'auto': bool(getattr(j, 'auto', False)), **stop_of((d['set'], d['verb']))}
 
 
+def _count(v, top):
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= top else 0
+
+
 def _queued(jobs, e, now):
+    """Une demande en file : les MÊMES champs d'avancement qu'un travail en cours (done, total, step, unit, rank, ranks : où le travail cédé en était, rien d'un travail jamais parti), pour que la pastille lise tout d'UNE liste."""
+    last = e.get('last') if isinstance(e.get('last'), dict) else {}
+    ranked = 1 <= _count(last.get('rank'), 20) <= _count(last.get('ranks'), 20)
     return {'id': e['origin'], 'set': e['key'][0], 'verb': e['key'][1], 'args': _args(e['args'], e['key']), 'author': e.get('author') or '', 'screen': e.get('screen') or '', 'why': e.get('why') or '',
-            'tries': e['tries'], 'age': max(0, int(now - e['born'])), **NONE, 'stop': 'clean', 'effect': 'nothing-undone'}
+            'tries': e['tries'], 'age': max(0, int(now - e['born'])), 'done': _count(last.get('done'), 10 ** 9), 'total': _count(last.get('total'), 10 ** 9), 'step': str(last.get('step') or '')[:200], 'unit': str(last.get('unit') or '')[:20],
+            **({'rank': last['rank'], 'ranks': last['ranks']} if ranked else {}), 'background': True, **NONE, 'stop': 'clean', 'effect': 'nothing-undone'}
 
 
 def _locks():

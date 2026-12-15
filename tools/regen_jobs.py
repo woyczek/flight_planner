@@ -492,10 +492,12 @@ class Jobs:
                 self.last[tuple(k.split('/', 1))] = float(t)
         # SOG-0929 : la lecture des cartes que le lanceur faisait (ou attendait de faire) quand il s'est arrêté repart seule à cette relance : une liste FERMÉE (PERSIST_QUEUE), jamais d'argument ni de chemin lu du fichier
         for e in (v.get('pending') if isinstance(v, dict) and isinstance(v.get('pending'), list) else [])[:RESUME_MAX]:
-            k = tuple(e.get('key') or ()) if isinstance(e, dict) and isinstance(e.get('key'), list) else ()
-            tries = e.get('tries') if isinstance(e, dict) and isinstance(e.get('tries'), int) and 0 <= e.get('tries') <= 10 ** 6 else 0
+            # le fichier est lu comme HOSTILE : la clé n'est prise que si c'est une liste de DEUX chaînes (un élément liste ou dictionnaire rendrait le test d'appartenance impossible : TypeError, le lanceur ne démarrerait plus)
+            raw = e.get('key') if isinstance(e, dict) else None
+            k = (raw[0], raw[1]) if isinstance(raw, list) and len(raw) == 2 and all(type(x) is str for x in raw) else ()
+            tries = e['tries'] if isinstance(e, dict) and type(e.get('tries')) is int and 0 <= e['tries'] <= 10 ** 6 else 0
             if k in PERSIST_QUEUE and k in self.registry and auto_allowed(k, {}) and not any(q['key'] == k for q in self.queue):
-                author = e.get('author') if isinstance(e.get('author'), str) and TRIGRAM.fullmatch(e['author']) else ''
+                author = e['author'] if type(e.get('author')) is str and TRIGRAM.fullmatch(e['author']) else ''
                 self.queue.append({'key': k, 'args': {}, 'author': author, 'tries': tries + 1, 'born': self.clock(), 'origin': '', 'why': 'keep-fresh', 'screen': ''})      # +1 : un lancement de plus l'a coupée
 
     def _pending(self):
@@ -743,7 +745,8 @@ class Jobs:
                 self._settle(job.id, queued=False, gaveUp=True)
                 self._save()
                 return
-            self.queue.append({'key': key, 'args': a, 'author': job.author, 'tries': tries, 'born': born, 'origin': job.id, 'why': job.data.get('why', ''), 'screen': job.data.get('screen', '')})
+            self.queue.append({'key': key, 'args': a, 'author': job.author, 'tries': tries, 'born': born, 'origin': job.id, 'why': job.data.get('why', ''), 'screen': job.data.get('screen', ''),
+                               'last': {k: job.data[k] for k in ('done', 'total', 'step', 'unit', 'rank', 'ranks') if k in job.data}})      # SOG-0929 : où le travail en était, pour la liste des travaux (la pastille dit « n sur m · en pause » d'UNE seule lecture)
             self._settle(job.id, queued=True)
             while len(self.queue) > RESUME_MAX:
                 self._settle(self.queue.pop(0)['origin'], queued=False, gaveUp=True)

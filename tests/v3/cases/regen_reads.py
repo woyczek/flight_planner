@@ -1365,6 +1365,22 @@ def k1762(c):
                                                  {'key': ['base', 'charts-build'], 'author': 'ABC', 'tries': 2}]}), encoding='utf-8')
         J, jobs, clk, gate, runs = _charts_world(td, store=str(store))
         c.eq([(e['key'], e['args'], e['author'], e['tries']) for e in jobs.queue], [(('base', 'charts-build'), {}, '', 1)], 'a key outside the closed list, a bad author, a bad count, an argument, a text: ignored or neutralised; one entry only, never twice', what='hostile')
+    # a trapped file must never stop the launcher from starting (Sécurisation, 15 Dec 2026: a key holding a list or a dict made `k in PERSIST_QUEUE` raise TypeError out of Jobs.__init__): the queue stays empty
+    traps = [{'pending': [{'key': [['x'], 'y']}]}, {'pending': [{'key': [{'a': 1}, 'y']}]}, {'pending': [{'key': [1, 2]}]}, {'pending': [{'key': ['base', 'charts-build', 'x']}]}, {'pending': [{'key': ['base']}]},
+             {'pending': [{'key': 'base/charts-build'}]}, {'pending': [{'key': {'a': 1}}]}, {'pending': [{}]}, {'pending': 'base/charts-build'}, {'pending': {'key': ['base', 'charts-build']}}, {'pending': None},
+             {'pending': ['text', 7, None, [], [['base', 'charts-build']]]}, {'pending': [{'key': ['base', 'charts-build'], 'tries': True, 'author': ['A']}]}, ['not an object'], 'text', 7, None]
+    for i, trap in enumerate(traps):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            store = Path(td) / '.regen_last.json'
+            store.write_text(json.dumps(trap), encoding='utf-8')
+            try:
+                J, jobs, clk, gate, runs = _charts_world(td, store=str(store))
+                got = [(e['key'], e['tries'], e['author']) for e in jobs.queue]
+            except Exception as e:
+                got = f'the launcher does not start: {e.__class__.__name__}: {e}'
+            # the last trap holds a valid key with a boolean count and a list as author: neutralised (count 0 + the one of the stop, no author)
+            want = [(('base', 'charts-build'), 1, '')] if i == 12 else []
+            c.eq(got, want, f'trapped file {i} ({json.dumps(trap)[:60]}): the launcher starts, {"one neutral entry" if want else "the queue stays empty"}', what=f'trap {i}')
 
 
 @case('K1763', 'The reading of the charts is judged on its NORMALISED arguments: the page may mark it `auto` only with no argument (the form { kept: true } is an ordinary job that no gesture makes cede)',
@@ -1433,5 +1449,42 @@ def k1765(c):
             # the page cannot set it: a POST body field is not read
             r = jobs.start('gesture', 'run', {'background': True}, author='TST')
             c.eq('background' in jobs.cur.view(), False, 'a `background` in the arguments is not copied to the view', what='forged')
+        finally:
+            gate.set()
+
+
+@case('K1766', 'Every entry of regen/list carries the same progress fields — done, total, step, unit and, when the job says them, rank and ranks — the running ones and the queued ones (where the ceded reading was), bounded, so that the badge of the jobs reads ONE list',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0929 (lot 4, the ergonomist for the badge of the jobs, Frame lot 1: « ajoute à CHAQUE entrée de regen/list les champs done, total, step, unit et le rang d\'étape » — one read, the frame does not read the followed job in addition)')
+def k1766(c):
+    import jobs_view
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        J, jobs, clk, gate, runs = _charts_world(td)
+        try:
+            jobs.start('proc', 'build', {}, author='TST')
+            jobs.cur.thread.join(5)
+            clk[0] = 6.0
+            jobs.resume_tick()
+            cj = jobs.cur
+            _until(c, lambda: cj.data['total'] == 654, 'the reading says its count')
+            cj.step('lecture des cartes', 149, 654, 'charts', rank=2, ranks=3)
+            want = ('done', 'total', 'step', 'unit')
+            place = jobs_view.listing(jobs)['place']
+            c.eq([place[k] for k in want] + [place.get('rank'), place.get('ranks'), place.get('background')], [149, 654, 'lecture des cartes', 'charts', 2, 3, True], 'the running entry: the count, the step, the unit, the rank, background', what='running')
+            g = jobs.start('gesture', 'run', {}, author='TST')
+            jobs.cur.thread.join(5)
+            cj.thread.join(5)
+            q = jobs_view.listing(jobs)['queue']
+            c.eq(len(q), 1, 'the ceded reading is queued', what='queued')
+            e = q[0]
+            c.eq([e[k] for k in want] + [e.get('rank'), e.get('ranks'), e.get('background')], [149, 654, 'lecture des cartes', 'charts', 2, 3, True], 'the queued entry says where the reading was (it is paused at 149 of 654, rank 2 of 3)', what='queued fields')
+            # a request that never ran, and a forged entry: neutral fields, bounded
+            jobs.queue.append({'key': ('base', 'update'), 'args': {}, 'author': 'TST', 'tries': 0, 'born': 0.0, 'origin': 'x1', 'why': '', 'screen': ''})
+            jobs.queue.append({'key': ('base', 'update'), 'args': {}, 'author': 'TST', 'tries': 0, 'born': 0.0, 'origin': 'x2', 'why': '', 'screen': '',
+                               'last': {'done': -5, 'total': 'many', 'step': 's' * 900, 'unit': 'u' * 90, 'rank': 9, 'ranks': 3}})
+            q = jobs_view.listing(jobs)['queue']
+            never, forged = q[1], q[2]
+            c.eq([never[k] for k in want] + ['rank' in never], [0, 0, '', '', False], 'a request that never ran: zero, empty, no rank', what='never ran')
+            c.eq([forged['done'], forged['total'], len(forged['step']), len(forged['unit']), 'rank' in forged], [0, 0, 200, 20, False], 'a forged `last`: counts neutral, texts cut, a rank above its number ignored', what='forged')
         finally:
             gate.set()
