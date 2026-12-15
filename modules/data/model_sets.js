@@ -92,6 +92,10 @@ export const PERSONAL = {
     kind: 'licence',
     zones: ['si']
   },
+  albcontrol: {
+    kind: 'licence',
+    zones: ['al']
+  },
   lgs: {
     kind: 'licence',
     zones: ['lv']

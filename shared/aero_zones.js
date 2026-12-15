@@ -451,6 +451,30 @@
       content: ['points', 'airways'],
       age: 'file'
     },
+    albcontrol: {
+      kind: 'manual',
+      readable: true,
+      label: L4('ALBCONTROL - AIP Albania', 'ALBCONTROL - AIP Albania', 'ALBCONTROL - AIP Albania', 'ALBCONTROL - AIP Albania'),
+      gives: L4(
+        'points désignés (ENR 4.4) et tronçons RNAV de l’ENR 3.2 ; ce qui n’est pas lu est dit ; disponibilité non lue',
+        'designated points (ENR 4.4) and RNAV segments of ENR 3.2; what is not read is said; availability unread',
+        'benannte Punkte (ENR 4.4) und RNAV-Segmente der ENR 3.2; was nicht gelesen wird, wird genannt; Verfügbarkeit ungelesen',
+        'puntos designados (ENR 4.4) y tramos RNAV de la ENR 3.2; lo que no se lee se dice; disponibilidad sin leer'
+      ),
+      howto: L4(
+        'Déposez le paquet complet de l’eAIP de l’Albanie avec « Choisir le fichier… » (un zip), puis reconstruisez la base. Vérifiez son édition auprès du fournisseur.',
+        'Drop the complete eAIP package of Albania with “Choose the file…” (a zip), then rebuild the base. Check its edition with the publisher.',
+        'Legen Sie das vollständige eAIP-Paket Albaniens mit „Datei wählen…“ (ein Zip) ab und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Deposite el paquete completo del eAIP de Albania con «Elegir el archivo…» (un zip) y reconstruya la base. Compruebe la edición con el editor.'
+      ),
+      licence: 'ALBCONTROL (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'airac',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
     lps: {
       kind: 'manual',
       readable: true,
@@ -825,6 +849,7 @@
     cz: ['anscr'],
     sk: ['lps'],
     si: ['sloveniacontrol'],
+    al: ['albcontrol'],
     hu: ['hungarocontrol'],
     us: ['faa', 'faaclass'],
     ca: ['navcan']

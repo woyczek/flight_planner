@@ -1097,6 +1097,39 @@
       'Persönliche Nutzung; Bedingungen von Slovenia Control gelten.', 'Uso personal; condiciones de Slovenia Control.'
     ]
   }, {
+    id: 'albcontrol',
+    rhythm: 'airac',
+    group: 'base',
+    zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['ALBCONTROL (AIP Albanie)', 'ALBCONTROL (Albania AIP)', 'ALBCONTROL (AIP Albanien)',
+      'ALBCONTROL (AIP Albania)'
+    ],
+    url: 'https://www.albcontrol.al/aip/',
+    gives: [
+      'Points désignés (ENR 4.4) et tronçons RNAV de l’ENR 3.2, lus dans le paquet complet de l’eAIP ; ce qui n’est pas lu est dit. Déposez le paquet complet de l’eAIP.',
+      'Designated points (ENR 4.4) and RNAV segments of ENR 3.2, read in the complete eAIP package; what is not read is said. Drop the complete eAIP package.',
+      'Benannte Punkte (ENR 4.4) und RNAV-Segmente aus ENR 3.2, aus dem vollständigen eAIP-Paket gelesen; was nicht gelesen wird, wird genannt. Das vollständige eAIP-Paket ablegen.',
+      'Puntos designados (ENR 4.4) y tramos RNAV de ENR 3.2, leídos en el paquete completo del eAIP; lo que no se lee se dice. Deposite el paquete completo del eAIP.'
+    ],
+    pub: 'ALBCONTROL',
+    credit: ['Source : ALBCONTROL eAIP', 'Source: ALBCONTROL eAIP', 'Quelle: ALBCONTROL eAIP',
+      'Fuente: ALBCONTROL eAIP'
+    ],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions de ALBCONTROL applicables.', 'Personal use; ALBCONTROL terms apply.',
+      'Persönliche Nutzung; Bedingungen von ALBCONTROL gelten.', 'Uso personal; condiciones de ALBCONTROL.'
+    ]
+  }, {
     id: 'lgs',
     rhythm: 'airac',
     group: 'base',
