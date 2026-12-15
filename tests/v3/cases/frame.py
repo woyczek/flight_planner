@@ -20114,3 +20114,78 @@ def k1746(c):
     c.eq([r['before'], [x[0] for x in r['puts']], 'welcomed' in r['puts'][0][1]], [0, ['device/help.json'], True], 'nothing is written until the tap; the tap notes the welcome as seen (device/help.json: welcomed), as on the welcome card', what='the gesture')
     c.ok(c.js("() => typeof SogHelp.welcome === 'function' && SogHelp.welcome.toString().includes('joinLink(')"), '', 'the welcome card draws the same line (one text, one gesture)')
     c.check_errors()
+
+
+_K1750 = {
+    'fr': {'chip': 'Sur cet appareil', 'line': 'Données : sur cet appareil, rien à synchroniser', 'sent': '2 modifications à envoyer · dans 5 min', 'promise': ['à envoyer', 'partira']},
+    'en': {'chip': 'On this device', 'line': 'Data: on this device, nothing to synchronise', 'sent': '2 changes to send · in 5 min', 'promise': ['to send', 'will leave']},
+    'de': {'chip': 'Auf diesem Gerät', 'line': 'Daten: auf diesem Gerät, nichts zu synchronisieren', 'sent': '2 Änderungen zu senden · in 5 Min.', 'promise': ['zu senden', 'abgehen']},
+    'es': {'chip': 'En este dispositivo', 'line': 'Datos: en este dispositivo, nada que sincronizar', 'sent': '2 cambios por enviar · en 5 min', 'promise': ['por enviar', 'saldrá']},
+}
+
+
+@case('K1750', 'No repository attached (alpha.6 anomaly): a write is never « to send » and promised no departure; the chip and the line « Données : sur cet appareil, rien à synchroniser » stay true after a write, the write goes to the workstation 2 s later (no commit to group), and « Trigramme ? » is not lit by it; with a repository the grouped send (« à envoyer · dans 5 min », the trigram asked) is unchanged',
+      'K', langs4=True, designs=('standard',), screens=True, night=False, tags=('frame',),
+      rule='alpha.6 proof from an empty folder (Essais, point 5) and the ergonomist (15 Dec 2026): the root, not the text: the launcher says data/ is no repository (status dataGit false; sync-status repo false or no remote), the transport carries it (noRepo), the state is « sur cet appareil » whatever waits, the group timer (5 min, made to batch commits) is 2 s, and the trigram is asked when a repository is set or documents wait for a REPOSITORY, not for a local write')
+def k1750(c):
+    lang = c.lang
+    say = _K1750[lang]
+    st = {'dataGit': False, 'batches': []}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': st['dataGit'], 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin', 'ahead': 0, 'behind': 0, 'changedTotal': 0} if st['dataGit'] else {'ok': True, 'repo': False}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/batch'):
+            st['batches'].append(json.loads(route.request.post_data or '{}'))
+            body = {'head': f"h{len(st['batches']) + 1}"}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    WRITE = """() => { window.__reg = FrameData.adapter({ id: 'aircraft', reads: ['aircraft/'], writes: [{ prefix: 'aircraft/', merge: 'record' }] });
+      return Promise.all([window.__reg.put('aircraft/sheets/a.json', { updated_at: '2026-12-15T10:00:00Z', n: 1 }), window.__reg.put('aircraft/sheets/b.json', { updated_at: '2026-12-15T10:01:00Z', n: 2 })]) }"""
+    WHO = "(() => { const w = document.getElementById('fWho'); return !!w && !w.hidden && getComputedStyle(w).display !== 'none' })()"
+    LINE = '[data-card="status"] li[data-k="data"] .f-status-txt span'
+    def frame_up(trigram):
+        c.open('fuel', docs=LEVEL3, wait=False, trigram=trigram)
+        c.until("!!(window.FrameData && FrameData.launcher && document.getElementById('fSync'))", timeout=20000, what='the frame')
+        c.wait(1500)
+    # ---- A: data/ is no repository (the first start of the archive) and no trigram yet: a write says nothing about sending, asks nothing
+    frame_up('')
+    c.js(WRITE)
+    c.eq(c.js("async () => { const s = await FrameData.status(); return [s.transport, s.noRepo, s.pending] }"), ['launcher', True, 2], 'the launcher says data/ is no repository: the transport carries it (status().noRepo); the two writes wait on the device', what='noRepo')
+    if not c.phone:
+        c.eq([c.attr('#fSync', 'data-state'), norm(c.text('#fSync .f-lbl'))], ['local', norm(say['chip'])], 'the chip stays « Sur cet appareil » after a write, never « à envoyer »', what='chip')
+    c.js("() => { location.hash = '#settings' }")
+    c.until(f"!!document.querySelector('{LINE}')", timeout=15000, what='the data line of the State card')
+    line = norm(c.text(LINE))
+    c.eq(line, norm(say['line']), 'the State card: « sur cet appareil, rien à synchroniser » is still true after a write', what='state line')
+    c.eq([p in line for p in say['promise']], [False, False], 'no word that promises a departure', what='promise')
+    c.eq(c.js(WHO), False, 'a local write does not light « Trigramme ? » (nothing waits for a repository)', what='trigram')
+    c.shot(f'K1750_{c.width}_{lang}_aucun_depot.png')
+    # ---- B: a repository (data/ is a git repository with a remote): the grouped send and the trigram asked, as before
+    st['dataGit'] = True
+    frame_up('')
+    c.js(WRITE)
+    c.eq(c.js("async () => { const s = await FrameData.status(); return [s.noRepo, s.pending > 0] }"), [False, True], 'with a repository: the write waits for it (no trigram: nothing leaves), it is not « local »', what='repo')
+    if not c.phone:
+        c.until(WHO, timeout=8000, what='« Trigramme ? » asked: with a repository, writes that wait are for it (the rule of batch B is unchanged)')
+    c.js("() => { location.hash = '#settings' }")
+    c.until(f"!!document.querySelector('{LINE}')", timeout=15000, what='the data line again')
+    c.ok(norm(c.text(LINE)) != norm(say['line']), norm(c.text(LINE)), 'with a repository the line is the sync one, not « sur cet appareil »')
+    c.eq(len(st['batches']), 0, 'nothing leaves before the grouped send', what='no batch')
+    # ---- A2: no repository again, with a trigram: no commit to group, the writes reach the workstation within seconds, not after five minutes
+    st['dataGit'] = False
+    frame_up('ABC')
+    c.js(WRITE)
+    for _ in range(40):
+        if st['batches']:
+            break
+        c.wait(250)
+    c.eq([len(st['batches']), sorted(ch['path'] for ch in st['batches'][0]['changes'])] if st['batches'] else None, [1, ['aircraft/sheets/a.json', 'aircraft/sheets/b.json']], 'no commit to group: the two writes reach the workstation within seconds, not after five minutes', what='batch')
+    c.eq(c.js("async () => (await FrameData.status()).pending"), 0, 'nothing waits afterwards', what='pending')
+    c.check_errors()

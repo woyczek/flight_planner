@@ -2129,7 +2129,7 @@
   });
   // Le trigramme n'est demandé que lorsqu'il SERT (15 déc. 2026, l'ergonome) : un dépôt distant réglé, des écritures qui attendent, ou un document rangé sous pilot/ANON/ ; sinon « non réglé » n'est qu'une ligne d'état calme (ni pastille, ni note, ni point). anon : des documents attendent sous pilot/ANON/.
   let anon = false;
-  const trigramServes = () => !!FD.github.config?.() || anon || (lastStatus?.pending || 0) > 0;
+  const trigramServes = () => !!FD.github.config?.() || anon || ((lastStatus?.pending || 0) > 0 && !lastStatus.noRepo);
   const seen = () => FD.cached('pilot/ANON/').then(l => l.length > 0 !== anon && (anon = !anon, paintWho()), () => 0);
   anonData.watch('pilot/ANON/', seen);
   /** Pastille « Trigramme ? » (ouvre les Réglages) tant que l'identité n'en a pas ET que le trigramme sert ; notification la première fois. */
@@ -2703,7 +2703,7 @@
       n: ''
     });
     if (s.syncing) return t(T.info.syncing);
-    if (s.transport === 'local' || s.transport === 'none') return t(T.info.localOnly);
+    if (s.transport === 'local' || s.transport === 'none' || s.noRepo) return t(T.info.localOnly);
     if (s.lastError && s.online && s.lastError !== 'offline') return t(T.info.error, {
       e: ` — ${errText(s.lastError)}`
     });
@@ -3300,14 +3300,14 @@
     FD.github.clear();
     await loadDevice();
   }
-  /** Transport de l'appareil : page servie par un lanceur → son data/ est le stockage (transport lanceur, quels que
-   *  soient les usages ; l'échange git seulement si « plusieurs appareils » ou « plusieurs utilisateurs » est coché) ;
+  /** Transport de l'appareil : page servie par un lanceur → son data/ est le stockage (transport lanceur, quels que soient les usages ; l'échange git seulement si « plusieurs appareils » ou « plusieurs utilisateurs » est coché) ;
    *  sinon, aucun échange coché → local ; GitHub s'il est réglé. */
   async function chooseTransport() {
     const exchange = usages.devices || usages.users;
     const L = launcherHere;
     if (L?.data) return FD.launcher({
       exchange: !!exchange && L.dataGit,
+      repo: L.dataGit,
       author: () => identity.trigram || ''
     });
     if (!exchange && !usages.backend) return FD.transports.local();
@@ -3362,9 +3362,9 @@
     if (launcherLost(s)) return ['offline', s.pending ? `${t(T.sync.launcherLost)} · ${t(T.sync.pending, {
       n: s.pending
     })}` : t(T.sync.launcherLost)];
-    // transport local (cet appareil seul) : rien n'est jamais « à envoyer » ; une écriture en attente y est vidée aussitôt dans
+    // transport local (cet appareil seul, ou un data/ de lanceur sans dépôt : s.noRepo) : rien n'est jamais « à envoyer » ; une écriture en attente y est vidée aussitôt dans
     // la copie (FD.sync local) et ne demande pas l'attention, même l'instant où elle attend (SPEC § 3)
-    if (s.transport === 'local') return ['local', t(T.sync.local)];
+    if (s.transport === 'local' || s.noRepo) return ['local', t(T.sync.local)];
     if (!s.online || s.lastError === 'offline') return ['offline', s.pending ? `${t(T.sync.offline)} · ${t(T.sync.pending, { n: s.pending })}` : t(T.sync.offline)];
     if (s.lastError) return ['error', t(T.sync.error)];
     if (s.late && window.FrameSyncLate?.line(s.late, t)) return ['pending', window.FrameSyncLate.line(s.late, t)];

@@ -4002,3 +4002,11 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 - **What.** Settings › « Hosts the page may contact » showed the address of such a page (« /__setup/satview »). The name is declared with the page (`tools/csp_policy.py` `PAGE_NAMES`, four languages), sent by the launcher (`pageNames`) and read by Settings; the path remains the fallback (older launcher, unusable name).
 - **Names.** « Fond satellite de Maintenance » and « Pélicandromes, vérification GPS » (relay, 14 Dec).
 - **Who.** `frame/settings` written by the frame session on the relay's order (no live owner).
+
+## 15 December 2026 — no repository attached: « on this device », nothing « to send » (case K1750)
+
+- **What.** Alpha.6 from an empty folder: after a performance sheet was created the chip said « 2 modifications à envoyer · dans 5 min » while data/ was no repository, so nothing could ever leave; the same pending write lit « Trigramme ? ».
+- **Root, not text.** The launcher says it: `/__setup/status` `dataGit` false (known at detection: `chooseTransport` passes `repo`, the launcher transport carries `noRepo`) and `sync-status` (`repo: false`, or a repository with neither upstream nor remote: `noteSyncStatus`). `FrameData.status().noRepo` is the one fact.
+- **Effects.** `stateLine` and `dataLine` treat it as the local transport (« Sur cet appareil », « Données : sur cet appareil, rien à synchroniser »: calm, no attention); `soon` arms two seconds instead of five minutes (the grouping exists for commits); `trigramServes` ignores a pending write when `noRepo`.
+- **Left to the modules.** The notes « … partira à la prochaine synchronisation » (aircraft sheets, report, website, missions, hello, keepdemo, conflicts) are theirs: they read `status().noRepo` and say « enregistré sur ce poste ».
+- **Case.** K1750 (390 in four languages, 1280): red before (« 2 modifications à envoyer · dans 5 min », « 2 écritures en attente »), green after; with a repository and no trigram, « Trigramme ? » is asked and the line is the sync one (the lot B rule unchanged).

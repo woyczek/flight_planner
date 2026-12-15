@@ -107,6 +107,8 @@
       building: () => shared.build || null,
       onBuilding: null, // posé par la couche de données : l'état change
       quick: true, // data/ du poste : un passage est local et rapide, la couche envoie une écriture aussitôt (2 s)
+      noRepo: o.repo ===
+        false, // data/ n'est pas un dépôt git (dit par le lanceur à la détection) : rien ne part jamais d'ici, comme le transport local
       /** hint : la tête que l'appelant connaît déjà avec son arbre (la couche : meta « remote ») ; le lanceur répond « same » sans
        *  l'arbre, qui n'est alors pas relu. */
       async head(hint = '') {

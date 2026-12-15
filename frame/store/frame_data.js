@@ -675,16 +675,22 @@
   }
   // SOG-0911 : ce que le lanceur dit de l'envoi et de la réception en retard (frame/lib/sync_late.js), d'après chaque lecture de sync-status ; null tant qu'il n'a rien dit (ou sans lanceur)
   let late = null,
+    said = false, // sync-status a dit « aucun dépôt rattaché »
     exchangeError = null;
   /** Une lecture de GET /__setup/sync-status (le transport du lanceur, la carte Synchronisation) : l'état en tire `late` ; l'observateur n'est prévenu que si cela change. */
   function noteSyncStatus(j) {
     const next = window.FrameSyncLate?.of(j, Date.now(), {
-      exchange: !!cfg.transport?.exchange
-    }) || null;
-    if (JSON.stringify(next) === JSON.stringify(late)) return;
+        exchange: !!cfg.transport?.exchange
+      }) || null,
+      here = typeof j?.repo === 'boolean' && (j.repo === false || !(j.upstream || j
+        .remote)); // le lanceur le DIT : data/ n'est pas un dépôt, ou n'a pas de distant
+    if (JSON.stringify(next) === JSON.stringify(late) && here === said) return;
     late = next;
+    said = here;
     void emitStatus();
   }
+  /** Aucun dépôt rattaché : le lanceur l'a dit à la détection (data/ sans git) ou dans sync-status (pas de dépôt, ou sans distant). Une écriture n'est alors jamais « à envoyer » : elle reste sur ce poste. */
+  const noRepoNow = () => cfg.transport?.noRepo === true || said;
   /** État : { transport, online, syncing, lastSync, lastError, pending, conflicts, late }. */
   async function status() {
     const s = await getMeta('status').catch(() => null),
@@ -695,6 +701,7 @@
       syncing: !!syncing,
       lastSync: s?.lastSync || '',
       lastError: lastError || s?.lastError || '',
+      noRepo: noRepoNow(), // aucun dépôt rattaché : l'état se dit « sur cet appareil », rien n'est à envoyer
       late, // SOG-0911 : { waiting, behind, sendAt, pass, remote, exchange, off, stale, behindStale } ou null
       exchangeError, // un échange avec le dépôt qui a échoué au dernier passage qui en a fait un : { cause, step } (la carte Synchronisation, « Dernière erreur ») ; null sinon
       // SOG-0337 : le dépôt limite les requêtes et la couche attend : { who, until, secs } (la phrase « reprise dans n s »), null sinon
@@ -1087,7 +1094,8 @@
     revisits: 2,
     plain: 15,
     window: 30000,
-    group: 5 * 60e3
+    group: 5 * 60e3,
+    here: 2e3 // aucun dépôt rattaché : pas de commit à grouper, l'écriture part au poste 2 s après
   };
   // SOG-0279 : trois classes de document, par chemin. DONNÉES (tout sauf ce qui suit) : écrites tout de suite, envoyées en groupe ; RETENU (le vol en cours) : écrit tout de suite, JAMAIS envoyé par un envoi
   // automatique, seulement par son geste (sendNow) ou « Synchroniser » ; APPAREIL (policy cache, device/) : jamais envoyé. Le choix du vol en cours est de l'utilisateur (Q-0035 : sur un geste, pas à chaque retouche).
@@ -1186,14 +1194,15 @@
   /** Arme l'envoi groupé au PREMIER changement en attente (pas de réarmement : cinq minutes au plus après lui) ; un document retenu (le vol en cours) ne l'arme pas. */
   const soon = path => {
     if (!cfg.transport?.quick || (path && isHeld(path)) || groupTimer) return;
-    groupAt = Date.now() + guard.group;
+    const wait = noRepoNow() ? guard.here : guard.group;
+    groupAt = Date.now() + wait;
     groupTimer = setTimeout(() => {
       groupTimer = 0;
       groupAt = 0;
       sync({
         reason: 'write'
       });
-    }, guard.group);
+    }, wait);
   };
   const disarmGroup = () => {
     clearTimeout(groupTimer);
