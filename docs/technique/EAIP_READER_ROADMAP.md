@@ -1,5 +1,81 @@
 # eAIP reader roadmap and session handoff
 
+## 15 December safety fix: a source hand is not a global runway verdict
+
+Current source epoch 26. LFLE is not corrected by flipping MD into MG or by a
+country/airport exception: its categories and strip ownership are not fully read.
+Every automatic exported raw hand is now explicitly sourceOnly=true,
+verdict=doute, verdictReason=detecteur-en-echec; circuitsScope forbids treating it
+as a runway verdict. Original MD/MG indications remain available, not erased.
+New familyDirectionCandidates groups only exact source kind/runway/family facts.
+Unknown category, mixed families and incomplete qualification keep a global doubt.
+No unknown alternative is silently assigned to the nearby powered-aircraft family.
+
+A separate epoch-25 glyph fix reads the actual LFMI grey powered-aircraft symbol,
+whose rounded parts are filled without an outline. Inherited PDF width/colour do
+not describe an unpainted outline. A category picture can be read in source-page
+coordinates without geographic calage; this does not supply runway thresholds,
+create calage, or authorise a circuit. Existing stroked/green families and limits
+remain unchanged. The two defects are delivered in separate fix commits.
+
+Focused originals: LFLE 14 AND 32 now explicitly return doubt, with both observed
+hands retained and no preferred hand. Their actual aircraft-category binding is
+still unresolved; 14L/32R are separate published strip identifiers, never borrowed
+from 14/32. LFMI 15 retains both hands. Its main powered-aircraft MD is now read;
+the opposite dotted MG still lacks a category binding. MD is retained ONLY as a
+conditional candidatePreference (missing alternate-family-binding), NOT as a
+validated preference. That LFMI recipe requirement therefore remains OPEN.
+LFMI 33 retains both indications with no invented preference. No global hand or
+preference is supplied to the Map; SOG-0855 display remains the ergonomist's scope.
+
+The original LFLE text distinguishes grass-strip gliders/based aircraft and
+rotorcraft restrictions. Nothing in this fix promotes an indicated geometric turn
+into an allowed helicopter traffic pattern, or turns a preferred QFU into a
+preferred circuit hand. Typed roles, aircraft activity, approach/departure and
+permission remain distinct. Complete category/condition extraction is still work.
+
+Reference replay status (positive source indications are partial, not operational
+verdicts; preserved evidence is never a certificate of complete coverage):
+
+| AD | Original replay | Source status / remaining requirement |
+| --- | --- | --- |
+| LFRN | OK, 7 pages | 10 MD/28 MD/32 MG retained; shallow 14 not yet read |
+| LFRS | OK, 8 pages | 03 powered MG / helicopter MD remain separate; 21 MD still unresolved |
+| LFST | OK, 7 pages | 05/23 both source hands; full conditions/geometry open |
+| LFTW | OK, 8 pages | 18 both hands, 36 MG; complete family/hand coverage open |
+| LFPN | OK, 12 pages | 07L/07R MD, 25L/25R MG retained; no unsuffixed guess |
+| LFBD | OK, 8 VAC +9 VACH pages | VAC evidence retained; VACH measured trace family still unread |
+| LFLJ | OK, 6 pages | 22 MD native proof retained; complete connection/conditions open |
+| LFLC | OK, 10 pages | 01 MD/08 MG/19 MG/26 MD retained; parallel suffix ownership still open |
+| LFMI | OK, 8 pages | 15/33 both source hands; 15 MD preference CONDITIONAL, not closed |
+| LFMD | OK, 14 pages | 04 MD/17 MG/22 MG/35 MD retained; complete interpretation open |
+| LFLE | OK, 3 pages | 14/32 explicit DOUBT by aircraft-family scope; no global preference |
+| LFMX | OK, 4 pages | Open 021/201-degree return retained; no invented named strip |
+| LFSB | OK, 10 pages | 25 MD retained; main 15/33 source associations unresolved |
+| LFMN | OK, 9 pages | 22L/22R MG retained; helicopter/FATO associations open |
+| LFPB | OK, 9 pages | Human absence reference only; no automatic absence certificate |
+
+The corpus also retains LFMG and same-AD VAC/VACH LFML/LFMT, plus dedicated VACH
+LF271/LF330. Original-data replay corpus remains 23 distinct PDFs/183 pages;
+twelve mandatory references cover 95 pages. Proofs are private under
+data/local/reader-session/vac-category-fix-2026-12-15/. Tests are invented only:
+305 VAC unit cases pass, including source-family scope, no category borrowing,
+whole-original export guards, fill-only parts, suffix isolation, exact work/output
+limits and full input limits. No noreg or Chromium. No national score advances;
+measured families remain stage 2 and partial. Existing source calage/geometry and
+positive indications must remain preserved before either fix is delivered.
+
+Next: bind LFMI's alternative category before closing its preferred-hand line;
+read LFLE hands/strip ownership per aircraft kind; retain the listed missing
+pistes across relivraisons. Mutualisation remains on the existing source-family
+roadmap; this fix changes no country declaration, acquisition path or AeroDB wiring.
+Owner handoff: epoch 26, mandatory raw sourceOnly/doute markers and
+familyDirectionCandidates require explicit consumer review/fingerprints. The old
+untyped hand field is audit evidence. Read current origin/v3 SPEC/fixture rules
+before writing; rebase before delivery; commits only at the end, one fix per
+defect; no push or active installation. Do not mark the LFMI preference line closed.
+
+
 ## 14 December semantic lot: native styles, gliders, towing and separate VACH
 
 Latest measured source reader: epoch 24. The style translation is implemented in

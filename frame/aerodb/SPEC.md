@@ -2986,3 +2986,72 @@ association still requires its own source path/pictogram evidence. The owner
 raises its one reader version when these result-changing rules change. Invented
 cases cover filled-only rounded parts, irrelevant inherited outline state, rejected
 building rectangles, and a complete source PDF without geographic calage.
+
+
+### Aircraft-family scope of VAC hand indications
+
+An automatic exported circuit hand is a SOURCE INDICATION, never a global runway
+verdict. The owner copies every legacy record under vac.circuits and per-source
+circuits with three additional mandatory fields: sourceOnly=true, verdict=doute,
+verdictReason=detecteur-en-echec. The existing hand and full original proof remain
+unchanged for audit; no raw indication is dropped or flipped to match a human
+expectation. vac.circuitsScope is source-indications-not-runway-verdicts. A consumer
+must not select a raw hand for the Map by ignoring these fields. Subordinate native
+reports keep their existing closed row shape; their observations do not acquire
+operational approval through this wrapper. The existing runwayVerdicts/absence
+qualification and later source/base assembly checks remain separate.
+
+The pure vac_family_directions subordinate groups CURRENT-original hand and
+semantic observations by exact source kind, runway suffix and aircraft family.
+It performs no IO, base/prior-product access, network, clock or airport dispatch.
+The owner exposes its result under familyDirectionCandidates, separately keyed
+by VAC/VACH and sha256. Result is exactly {schema,sha256,chartKind,runways,stats,
+requiresReview,unread}, schema=1. Each runway is exactly {runway,verdict,reason,
+unread,observedHands,preferredHand,families,candidatePreference,requiresReview}.
+Global verdict stays doute with the existing closed reason detecteur-en-echec;
+unread precisely distinguishes aircraft-family-unread from complete-circuit-
+unqualified. Global preferredHand is null. Observed MG/MD coexist as source proof
+without being promoted into a global two-hands permission.
+
+A family group is {family,reason,observedHands,sourceVerdict,preferredHand,
+preferenceBasis,evidence,requiresReview}. Unknown family has sourceVerdict=doute
+and reason=detecteur-en-echec; a known family can report the positive SOURCE
+indications main-gauche/main-droite/deux-mains, reason=null, without completeness,
+sole-hand, permission or operational qualification. No absence is emitted.
+An evidence item is {sha256,page,runway,observedHand,family,turnStyle,fragments,
+sourceRowId,sourceOnly}. It references existing original-native proof, rather
+than inventing a connector or replacing a source label. Categories are joined only
+through the same qualified observation's source fragments. Missing/conflicting
+category stays unknown. A separate solid final shaft does not change the style
+of its turn. Runway 14, 14L and 14R remain distinct identifiers.
+
+Within ONE physical page and ONE known powered-aircraft/helicopter family, one
+solid main hand and the opposite dashed alternative can carry preferredHand and
+preferenceBasis=same-family-main-and-alternative, under review. Glider dashes do
+not create that preference. Different category groups or condition sheets/pages
+cannot vote for a preference. An unassigned alternative is NEVER borrowed into
+a known powered family to close a test. When a known main and the opposite
+unassigned alternative share a page, candidatePreference may retain {hand,
+status:conditional,missing:[alternate-family-binding]}; it is not preferredHand,
+not a validated preference and not suitable as a Map verdict. If even the main
+category is unread, that candidate is null.
+
+Inputs are bounded to 400 uniquely numbered original pages (physical 1-2000),
+32 hand indications/1536 semantic rows per page, 512 indications and 8192 semantic
+rows jointly per original, 512 source turn/path references per indication,
+source-row ID null or at most 128 characters, 20000 charged work iterations and
+1500000 compact finite-JSON output characters. Source hash/page/chart-kind,
+closed family/style/role values, native fragment syntax, exact runway and MG/MD
+values are checked. Stats are exactly {pages,indications,roles,checks}. Duplicate
+pages/fragments and foreign/malformed input refuse. Owner failure retains an empty
+family-directions-unread diagnostic; raw exports still have sourceOnly/doute and
+can never bypass the guard after a quota failure. The owner's reader/version/
+cycle stamp supplies the source-read or unknown cycle; no cycle is inferred here.
+
+Invented cases cover two hands/preference within one known family, different
+families on the same runway, unread categories and conditional alternatives,
+glider dash semantics, exact suffix separation, source mismatches, cross-page
+preference refusal, actual 512 indications/8192 semantic rows/400 pages and their
+next-item refusals, exact work/output limits, whole-PDF calls through both source
+APIs, and byte-identical/no-IO/no-prior-product/no-base replay. No AeroDB wiring,
+Map change, declaration/reader registration or active installation is implied.
