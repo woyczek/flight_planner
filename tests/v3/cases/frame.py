@@ -19894,11 +19894,27 @@ def k1738(c):
     # no launcher (the phone, the published site): with a repository « Send » is there AND the two GitHub gestures; without one the two gestures alone
     st['detect'] = False
     both = "!!document.querySelector('[data-send]') && !document.querySelector('[data-sendrow]').hidden"
+    # the testers' archive has no git: the version and its commit are read from version.json at the root, and the ticket and the copy carry them
+    build = '6.0.0-alpha.6-gabc1234567'
+    c.context.route(re.compile(r'/version\.json'), lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps({'version': build, 'date': '2026-12-15'})))
+    stubs = """window.__opened = []; window.__copied = []; window.open = u => { __opened.push(u); return null };
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { __copied.push(t) } } })"""
     for docs, send in ((LEVEL3 + _sg_repo(c), True), (LEVEL3 + [['device/usages.json', {}, 'cache'], ['device/keys.json', {'schema': 1}, 'cache']], False)):
         c.open('signaler', docs=docs, trigram='ZQX')
         c.until(both if send else "!!document.querySelector('.f-sg-kinds') && document.querySelector('.f-sg-kinds').hidden", timeout=30000, what='the screen knows the repository')
         c.eq([c.shown(s) for s in ('[data-send]', '.f-sg-kinds', '[data-title]', '[data-gh-open]', '[data-gh-copy]')], [send, send, send, True, True],
              'a repository' if send else 'no repository', what='shown')
+        c.js(stubs)
+        c.page.fill('[data-text]', 'Le devis ne vient pas.')
+        c.until("!document.querySelector('[data-gh-open]').disabled", timeout=8000, what='the text opens the buttons')
+        c.tap('[data-gh-open]')
+        c.tap('[data-gh-copy]')
+        c.until('__copied.length === 1', what='copied')
+        body = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(c.js('__opened[0]')).query))['body']
+        box = c.js("document.querySelector('[data-wtext]').textContent")
+        c.eq([build in body, build in c.js('__copied[0]'), build in box], [True, True, True], 'the version and commit: in the ticket, in the copy, in the list on screen', what='version')
+        lists = c.js("[...document.querySelectorAll('.f-sg p, .f-sg span')].filter(e => e.textContent.includes('abc1234567')).length")
+        c.ok(lists == 1 and str(c.width) in box and 'UTC' in box, box, 'one list only, with the width and the date the ticket carries', what='one list')
         if send and c.lang == 'fr':
             c.page.fill('[data-title]', 'Le devis ne vient pas')
             c.page.fill('[data-text]', 'Le devis ne vient pas après la route.')

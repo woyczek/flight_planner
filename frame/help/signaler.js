@@ -1165,7 +1165,7 @@ ${full}`, MAX_TEXT) : full
         <p class="f-muted" data-shotsinfo hidden></p>
         <div class="f-row" data-sendrow hidden><button type="submit" class="primary" data-send disabled>${esc(t(T.send))}</button> <span class="f-muted" data-why></span></div>
         <div data-gh><div class="f-row"><button type="button" data-gh-open disabled>${esc(t(T.ghOpen))}</button></div>
-          <p class="f-muted">${esc(t(T.ghPublic))}</p><div class="f-row"><button type="button" data-gh-copy disabled>${esc(t(T.ghCopy))}</button></div><p class="f-muted" data-ghlist hidden></p></div>
+          <p class="f-muted">${esc(t(T.ghPublic))}</p><div class="f-row"><button type="button" data-gh-copy disabled>${esc(t(T.ghCopy))}</button></div></div>
       </form>
       <div data-note role="status"></div>
       <h2>${esc(t(T.mine))}</h2>${SW.searchField({ attr: 'data-q', label: t(T.searchMine) })}<div data-mine></div>
@@ -1282,17 +1282,14 @@ ${full}`, MAX_TEXT) : full
           ['[data-sendrow]', !ui.repo],
           ['.f-sg-kinds', solo],
           ['[data-titlebox]', solo],
-          ['[data-shotsbox]', solo],
-          ['[data-ghlist]', !ui.repo]
+          ['[data-shotsbox]', solo]
         ])
         if ($(sel).hidden !== hide) $(sel).hidden = hide;
       // le geste principal : « Envoyer » quand il est là, sinon la page GitHub
       $('[data-gh-open]').classList.toggle('primary', solo);
-      // avec un dépôt, la liste de ce que le ticket public emporte est dite sous ses boutons ; sans dépôt, elle est dans « Noté avec »
-      const gl = ui.repo ? ghNoted().join(' · ') : '';
-      if ($('[data-ghlist]').textContent !== gl) $('[data-ghlist]').textContent = gl;
       const k = ctxNow(),
         scr = screenNow();
+      // UNE liste, celle de ce cadre, pour les trois gestes : avec « Envoyer », ses mots, plus la largeur et la date que le ticket emporte aussi
       $('[data-wtext]').textContent = solo ? ghNoted().join(' · ') : t(T.notedLine, {
         screen: c.fromLabel?.(seedScreen || undefined) || (scr === 'other' ? t(T.screenOther) : scr),
         size: t(T.size[k.size]),
@@ -1301,7 +1298,7 @@ ${full}`, MAX_TEXT) : full
         version: k.version ? t(T.notedVersion, {
           v: k.version
         }) : ''
-      });
+      }) + ' · ' + ghNoted().slice(-2).join(' · ');
       // SOG-0856 : le bloc des captures est toujours dessiné ; il est éteint, avec sa cause, quand ce poste ne peut pas en joindre (lanceur muet, lanceur trop ancien) ; avant la vérification du lanceur, éteint sans phrase
       const on = ui.ch === 'poste' || ui.ch === 'pilote',
         pick = $('[data-shotspick]'),
