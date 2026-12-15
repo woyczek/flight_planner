@@ -4,7 +4,8 @@
 Sources, pour chaque application de APPS (frame/app.js) :
   · son introduction : frame/help/intro.<langue>.md pour Pilote, frame/help/intro-<app>.<langue>.md pour les autres ;
   · modules/<id>/help/<langue>.md : le chapitre de chacun de ses modules, dans l'ordre de son menu (APPS.<app>.modules) ;
-  · puis les chapitres des écrans du cadre (FRAME_CHAPTERS : frame/settings/help/<langue>.md, Réglages).
+  · puis les chapitres des écrans du cadre (FRAME_CHAPTERS : frame/settings/help/<langue>.md, Réglages) ;
+  · puis, pour Pilote seulement, les chapitres de fin (PILOT_LAST : frame/help/references/<langue>.md, « Textes de référence »).
 Règles :
   · un module qui a un dossier help/ doit avoir ses quatre langues, un titre « # … » en tête et au moins une section
     « ## … » (la première est l'aide en page) : sinon refus, rien n'est écrit ;
@@ -36,6 +37,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 LANGS = ('fr', 'en', 'de', 'es')
 # chapitres des écrans du cadre, après les modules : (id, dossier)
 FRAME_CHAPTERS = [('settings', os.path.join(ROOT, 'frame', 'settings', 'help'))]
+# chapitres du cadre propres à Pilote, tout à la fin de son manuel (15 déc. 2026, l'ergonome) : « Textes de référence » (frame/help/references/<langue>.md)
+PILOT_LAST = [('references', os.path.join(HERE, 'references'))]
 GENERATED = '<!-- Fichier produit par frame/help/build_help.py : ne pas le modifier, modifier les sources (modules/<id>/help/). -->'
 
 
@@ -237,7 +240,7 @@ def main(args):
     seen_anchors = {}
     # chapitres des modules (chacun une fois, dans l'ordre des menus), puis ceux des écrans du cadre (Réglages)
     order = list(dict.fromkeys(m for ms in apps.values() for m in ms))
-    for mid, d in [(m, os.path.join(ROOT, 'modules', m, 'help')) for m in order] + FRAME_CHAPTERS:
+    for mid, d in [(m, os.path.join(ROOT, 'modules', m, 'help')) for m in order] + FRAME_CHAPTERS + PILOT_LAST:
         if not os.path.isdir(d):
             notes.append(f'{mid} : sans chapitre')
             continue
@@ -282,7 +285,7 @@ def main(args):
         sys.exit(f'{len(errors)} erreur(s) : rien n\'est écrit.')
     changed, counts = [], []
     for a, ms in apps.items():
-        ids = [m for m in ms if m in chapter] + [mid for mid, _ in FRAME_CHAPTERS if mid in chapter]
+        ids = [m for m in ms if m in chapter] + [mid for mid, _ in FRAME_CHAPTERS if mid in chapter] + [mid for mid, _ in PILOT_LAST if a == 'pilot' and mid in chapter]
         counts.append(f'{a} {len(ids)}')
         for lang in LANGS:
             out = f'{GENERATED}\n\n{intro[(a, lang)]}\n\n' + '\n'.join(chapter[i][lang] for i in ids if lang in chapter[i])
@@ -295,7 +298,7 @@ def main(args):
     # SOG-0729 : l'index lu à la place du manuel (titre du pli de chaque chapitre, langues des tutoriels)
     index = {'chapters': {}, 'tutorials': tutorial_langs()}
     for a, ms in apps.items():
-        ids = [m for m in ms if m in chapter] + [mid for mid, _ in FRAME_CHAPTERS if mid in chapter]
+        ids = [m for m in ms if m in chapter] + [mid for mid, _ in FRAME_CHAPTERS if mid in chapter] + [mid for mid, _ in PILOT_LAST if a == 'pilot' and mid in chapter]
         index['chapters'][a] = {i: {lang: re.search(r'^## +(.+)$', t, re.M).group(1).strip() for lang, t in chapter[i].items()} for i in ids}
     out = json.dumps(index, ensure_ascii=False, indent=1) + '\n'
     p = os.path.join(HERE, 'chapters.json')

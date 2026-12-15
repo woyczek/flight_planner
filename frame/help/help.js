@@ -252,7 +252,7 @@
     for (const a of root.querySelectorAll('a.doc-anchor')) a.setAttribute('href', `#help?a=${encodeURIComponent(a.getAttribute('href').slice(1))}`);
     for (const a of root.querySelectorAll('a[href^="http"]')) {
       a.target = '_blank';
-      a.rel = 'noopener';
+      a.rel = 'noopener noreferrer';
     }
   }
 

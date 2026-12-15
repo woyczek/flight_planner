@@ -66,7 +66,9 @@ decisions: [DECISIONS.md](DECISIONS.md); how a module gets its help: [INTEGRATIO
 - **Contents**: a folded "Contents ▾" card after the introduction (open on a screen wider than 760 px), chapter and
   section titles; "↑ Contents" at the end of each chapter opens it.
 - Every link inside the help (contents, heading permalinks, `#anchor` links of the text) becomes `#help?a=…`, so the
-  router keeps the hand; outside links open in a new tab.
+  router keeps the hand; outside links open in a new tab (`noopener noreferrer`).
+- **Reference texts** (15 Dec 2026, case K1745): the last chapter of the Pilot manual only (`frame/help/references/<lang>.md`, added by `build_help.py`, `PILOT_LAST`): the texts a rule of the suite comes from, with the version cited
+  (SERA.3225 c) consolidated 15/02/2024, one EUR-Lex link per language, a closed address; the fire-fighting texts with no link). No button, no screen. The French quotation is exact and quoted in French only.
 - **Phone**: no horizontal scroll at 375 px; tables become lists, each cell preceded by its column title.
 - **French typography** as in the frame's texts: a narrow no-break space before `: ; ! ? »` and after `«`.
 - **Language**: the application's; a missing language falls back to French. Offline: the four manuals and the scripts

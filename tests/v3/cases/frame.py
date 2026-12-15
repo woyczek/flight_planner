@@ -20019,3 +20019,64 @@ def k1743(c):
     c.open('fuel', trigram='', docs=_sg_repo(c))
     c.until("document.getElementById('fDevice').hasAttribute('data-attn')", timeout=15000, what='a remote repository set: the dot of the gear')
     c.check_errors()
+
+
+@case('K1745', 'Reference texts — the last section of the Pilot manual names the texts a rule of the suite comes from: SERA.3225 c) with its consolidated date and one EUR-Lex link per language (new tab, noopener noreferrer, the closed address), the fire-fighting texts with no link; the exact quotation between quotes in French only; no section in the other manuals', 'K',
+      tags=('help',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='15 Dec 2026 (the user, the ergonomist\'s framing): « Textes de référence » at the end of the Pilot manual, no button, no screen; a closed address (eur-lex.europa.eu, SERA consolidated 15/02/2024), never read by the launcher nor a page; one language per screen holds for a manual too (the French sentence quoted only in French)')
+def k1745(c):
+    L = c.lang
+    ADDR = {l: f'https://eur-lex.europa.eu/legal-content/{l.upper()}/TXT/HTML/?uri=CELEX:02012R0923-20240215' for l in ('fr', 'en', 'de', 'es')}
+    DATE = {'fr': '15/02/2024', 'en': '15 February 2024', 'de': '15.02.2024', 'es': '15/02/2024'}
+    PREMAR = 'https://www.premar-mediterranee.gouv.fr/uploads/mediterranee/arretes/4e33402666a06f854853da46481bbe5e.pdf'
+    ONO = 'https://enasis.fr/pluginfile.php/106177/mod_resource/content/6/ONO%20FDF%202024.pdf'
+    ATL = 'https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/a0a173662bf5cf5a136d6b02ffd7f72b.pdf'
+    ATL23 = 'https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/16de290b4cdbe5cab8fb7067e60d78e8.pdf'
+    REPEALED = {'fr': 'abrogé par l\'arrêté 2024/031', 'en': 'repealed by order 2024/031', 'de': 'aufgehoben durch die Verfügung 2024/031', 'es': 'derogada por la orden 2024/031'}
+    DATE_GIVEN = {'fr': '15/12/2026', 'en': '15/12/2026', 'de': '15.12.2026', 'es': '15/12/2026'}
+    FRENCH = {'en': '(in French)', 'de': '(auf Französisch)', 'es': '(en francés)'}
+    QUOTE = 'effectue tous les virages à gauche quand il exécute son approche en vue d\'un atterrissage et après le décollage, sauf instructions ou indications contraires de l\'ATC'
+    c.open('help', docs=LEVEL3)
+    c.until("document.querySelectorAll('#fView .f-doc h1').length >= 5", timeout=20000, what='the manual is drawn')
+    c.ok(c.count('#fView .f-doc a[href="#help?a=references-air"]') >= 1, '', 'the sentence of the Map that gives the regulatory left hand cites its source and leads to the section')
+    sec = c.js("""() => { const hs = [...document.querySelectorAll('#fView .f-doc h1')], h = hs[hs.length - 1], out = { title: h.textContent.replace(/#$/, '').trim(), n: hs.length, nodes: [] };
+      for (let e = h.nextElementSibling; e; e = e.nextElementSibling) out.nodes.push({ tag: e.tagName, text: e.textContent.replace(/\\s+/g, ' ').trim(), links: [...e.querySelectorAll('a[href]')].map(a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel })) });
+      return out }""")
+    c.ok(sec['title'] in ('Textes de référence', 'Reference texts', 'Referenztexte', 'Textos de referencia'), sec['title'], 'the last chapter of the manual is the reference texts')
+    text = ' '.join(n['text'] for n in sec['nodes'])
+    links = [l for n in sec['nodes'] for l in n['links'] if not l['href'].startswith('#')]
+    c.eq([l['href'] for l in links], [ADDR[L], ONO, PREMAR, ATL, ATL23], 'five outgoing addresses, the closed catalogue: the consolidated SERA of the language of the screen, then the ONO FDF copy (enasis.fr), the two Atlantic orders and the Mediterranean order (addresses given 15/12/2026)', what='links')
+    c.ok(all(l['target'] == '_blank' and set(l['rel'].split()) >= {'noopener', 'noreferrer'} for l in links), links, 'a new tab, noopener noreferrer')
+    c.ok(norm(DATE[L]) in norm(text) and 'SERA.3225 c)' in text and '923/2012' in text, text[:200], 'the line gives the article and the consolidation date, so that the age shows')
+    c.ok(all(w in text for w in ('059/2021', '2024/031', 'ONO FDF')), text[-300:], 'the three fire-fighting texts: title, issuer, number, date')
+    fire = [n for n in sec['nodes'] if n['tag'] == 'UL'][-1]
+    c.eq([l['href'] for l in fire['links']], [ONO, PREMAR, ATL, ATL23], 'every line of the fire-fighting group has its link, and only one', what='fire links')
+    c.eq(c.js("() => [...document.querySelectorAll('#fView .f-doc h1')].pop().parentElement ? [...document.querySelectorAll('#fView .f-doc li')].filter(li => /059\\/2021|2024\\/031|2023\\/092|ONO FDF/.test(li.textContent)).map(li => [/ONO FDF|2023\\/092|059\\/2021|2024\\/031/.exec(li.textContent)[0], li.querySelectorAll('a[href]').length]) : []"),
+         [['ONO FDF', 1], ['059/2021', 1], ['2024/031', 1], ['2023/092', 1]], 'one link per line', what='links per line')
+    c.eq(text.count(DATE_GIVEN[L]), 1, 'the date the addresses were noted (15/12/2026) is said once, at the head of the group, not on each line', what='dates noted')
+    c.ok(not re.search(r'adresse donn|address given|Adresse angegeben|dirección dada|casseront|break one day', text), text[-400:], 'no line repeats the date, and nothing says that the addresses will break')
+    c.ok(re.search(r'2024/031 (du 15/03/2024|of 15 March 2024|vom 15\.03\.2024|del 15/03/2024)', fire['text']) and not re.search(r'couloir|corridor|Korridor|pasillo', fire['text']), fire['text'], 'the 2024/031 line says it is the text in force for scooping in the Atlantic and nothing of its content')
+    c.ok(not re.search(r'premier virage|first turn|erste Kurve|primer viraje', text), text[:300], 'the first turn after take-off is not said: the suite does not do it yet, the quoted article already says it')
+    c.ok(re.search(r'(arrêté n° |order no\. |Verfügung Nr\. |orden n\.º )2023/092', fire['text']), fire['text'], 'the repealed order carries its « n° » like the others')
+    c.ok(('(PDF, français' not in text and 'EUR-Lex (français)' not in text) if L == 'fr' else True, text[-300:], 'in French the language of a document is not said, in the other manuals it is')
+    c.ok('enasis.fr' in fire['text'] and fire['links'][0]['href'].startswith('https://enasis.fr/'), fire['text'][:200], 'the label of the ONO FDF link says where it leads: a copy on enasis.fr')
+    c.ok(REPEALED[L] in fire['text'], fire['text'], 'the repealed order says it is repealed by 2024/031 and says nothing of what 2024/031 contains')
+    if L == 'fr':
+        c.ok(QUOTE in text and '«' in text, text[:300], 'in French, the exact quotation between quotes')
+    else:
+        c.ok('«' not in text and '"' not in text and '“' not in text and QUOTE not in text and 'effectue' not in text, text[:300], 'no quotation and no quotes in the other languages: a sentence of the manual, not a translation presented as the law')
+        c.ok(FRENCH[L] in text, text[-300:], 'the French titles of the fire-fighting group say they are in French')
+    c.ok(not re.search(r'[A-Za-z]:\\|/Users/|/home/', text), '', 'no path of a workstation')
+    if L == 'fr':
+        c.js("() => [...document.querySelectorAll('#fView .f-doc h1')].pop().scrollIntoView({block: 'start'})")
+        c.wait(300)
+        c.shot(f'K1745_{c.width}_{L}_textes_de_reference.png')
+        c.js("() => { const l = [...document.querySelectorAll('#fView .f-doc a')].pop(); l.scrollIntoView({block: 'end'}); window.scrollBy(0, 120) }")
+        c.wait(300)
+        c.shot(f'K1745_{c.width}_{L}_textes_de_reference_fin.png')
+    # the other manuals have no such section
+    for app in ('maintenance', 'company'):
+        for l in ('fr', 'en', 'de', 'es'):
+            md = (ROOT / 'frame' / 'help' / f'{app}.{l}.md').read_text(encoding='utf-8')
+            c.ok('references-air' not in md, f'{app}.{l}', 'the reference texts are the end of the Pilot manual only')
+    c.check_errors()
