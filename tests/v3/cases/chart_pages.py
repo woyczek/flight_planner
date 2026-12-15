@@ -2153,6 +2153,38 @@ def _package(where, cycle, files):
     return p
 
 
+
+@case('K1802', "The file of local sources (the resume point of a stopped reading) is written the way the chart file is: a temporary file in the same folder, flushed AND fsync-ed to the disk, THEN the atomic replacement "
+      "(red before: the replacement came without the fsync); an identical manifest is not written again", 'K', tags=('chart-pages',), static=True,
+      rule="Sécurisation, 15 Dec 2026 (on the stop of base/charts-build): the temporary file of the manifest is fsync-ed before the replacement; a case checks the order")
+def k1802(c):
+    import os
+    import tempfile
+    from pathlib import Path
+    A, L = _mod(), _local()
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k1802-'))
+    seen = []
+    real_sync, real_replace = os.fsync, A._replace
+
+    def sync(fd):
+        seen.append('fsync')
+        return real_sync(fd)
+
+    def replace(temp, target, cancelled):
+        seen.append(('replace', os.path.basename(temp).startswith('.local-sources-'), Path(temp).read_bytes() != b''))
+        return real_replace(temp, target, cancelled)
+    os.fsync, A._replace = sync, replace
+    try:
+        os.makedirs(tmp.joinpath(*A.FOLDER))
+        doc = {'schema': 1, 'tool': 'x', 'files': {'eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf': {'sha256': 'a' * 64}}, 'read': {}}
+        first = L.write_manifest(str(tmp), doc)
+        c.eq([first, seen], [True, ['fsync', ('replace', True, True)]], 'written: flushed to the disk first, then the atomic replacement of a temporary file of the same folder', what='order')
+        seen.clear()
+        c.eq([L.write_manifest(str(tmp), doc), seen], [True, []], 'the same manifest again: nothing is written (no temporary file, no fsync)', what='unchanged')
+    finally:
+        os.fsync, A._replace = real_sync, real_replace
+
+
 @case('K1546', "The charts of the SIA eAIP package left in Downloads (ADC, SID, STAR, a non-ILS IAC and the VAC of the atlas) are copied by charts-build into the cycle cache and listed, with ZERO network "
       "request, nothing copied twice, no half file under a final name after an interrupted copy; « Construire » with every State « à jour » still asks for the chart file to be rebuilt (`chartsNext`: the launcher queues `base/charts-build` after it)",
       'K', tags=('chart-pages', 'procedures', 'eaip-local'), static=True,

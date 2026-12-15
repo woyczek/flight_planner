@@ -560,6 +560,8 @@ def write_manifest(data, doc):
     try:
         with os.fdopen(fd, 'wb') as f:
             f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())      # on the disk BEFORE the replacement, as the chart file is (aero_charts.build): a power cut leaves the old manifest or the new one, never a half file under the final name
         return A._replace(temp, target, None)
     finally:
         try:
