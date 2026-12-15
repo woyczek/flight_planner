@@ -4486,13 +4486,16 @@ def k1773(c):
         'behind false': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'todo', 'verdictAt': '2026-12-15T10:00:00Z', 'deliveredBehind': False},
         'withdrawal with a verdict': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'todo', 'verdictAt': '2026-12-15T10:00:00Z', 'withdrawal': 'todo'},
         'withdrawal unknown': {**card, 'withdrawal': 'done'},
+        'local-only without a cause': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'local-only', 'verdictAt': '2026-12-15T10:00:00Z'},
+        'cause without local-only': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'todo', 'localOnly': 'too-far', 'verdictAt': '2026-12-15T10:00:00Z'},
+        'cause unknown': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'local-only', 'localOnly': 'because', 'verdictAt': '2026-12-15T10:00:00Z'},
         'delivery unknown': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'never', 'verdictAt': '2026-12-15T10:00:00Z'},
         'notApplied unknown': {**card, 'notApplied': 'later'},
         'notApplied with a verdict': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'delivered', 'delivery': 'delivered', 'notApplied': 'print'},
         'manual verdict without a manual card': {**card, 'status': 'verified', 'verdict': 'manual', 'source': 'delivered', 'delivery': 'delivered'},
     }
     delivered = {**card, 'page': 3, 'status': 'verified', 'verdict': 'good', 'source': 'delivered', 'delivery': 'delivered'}
-    stay = {**card, 'page': 5, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'local-only', 'verdictAt': '2026-12-15T10:00:00Z'}
+    stay = {**card, 'page': 5, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'local-only', 'localOnly': 'not-exportable', 'verdictAt': '2026-12-15T10:00:00Z'}
     mine = {**card, 'page': 4, 'status': 'verified', 'method': 'manual', 'verdict': 'manual', 'source': 'local', 'delivery': 'exported', 'verdictAt': '2026-12-15T10:00:00Z', 'deliveredBehind': True}
     withdrawn = {**nogrid, 'withdrawal': 'exported'}
     body = ("const good=" + json.dumps(card) + ",dl=" + json.dumps(delivered) + ",mine=" + json.dumps(mine) + ",wd=" + json.dumps(withdrawn) + ",stay=" + json.dumps(stay) + ",ng=" + json.dumps(nogrid) + ",bad=" + json.dumps(bad) + ";const ok=(cards,x={})=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:1,truncated:0,verdictsDropped:0,delivered:{entries:0,dropped:0,far:0,refused:null},...x});"
@@ -4974,7 +4977,7 @@ def k1803(c):
         suite = D.suite_path()
         ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
-            f.write(raw(A, document(A, sorted([{**x, 'cycle': '2026-11-26'} for x in _queue_pages(A) + [entry(A, **{'sha256': sha('other'), 'page': 1, 'aerodrome': 'LFXA', 'genres': ['IAC'], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, 'why': 'no-frame'}), entry(A, **{'sha256': sha('queue'), 'page': 8, 'aerodrome': 'LFXA', 'genres': ['IAC'], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF)})]], key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
+            f.write(raw(A, document(A, sorted([{**x, 'cycle': '2026-11-26'} for x in _queue_pages(A) + [entry(A, **{'sha256': sha('other'), 'page': 1, 'aerodrome': 'LFXA', 'genres': ['IAC'], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, 'why': 'no-frame'}), entry(A, **{'sha256': sha('queue'), 'page': 8, 'aerodrome': 'LFXA', 'genres': ['IAC'], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF)}), entry(A, **{'sha256': sha('queue'), 'page': 9, 'aerodrome': 'LFXA', 'genres': ['IAC'], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84'}})]], key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
         cards = lambda: {(k['sha256'], k['page']): k for k in read(_Job(), {'action': 'queue'}, {'data': d.root})['cards']}  # noqa: E731
         K = lambda p, s='queue': (sha(s), p)  # noqa: E731
         auto = cards()[K(1)]
@@ -5055,7 +5058,7 @@ def k1803(c):
         # withdraw
         put([{**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO}, {**e1, 'page': 2, 'kind': 'not-a-map'}, {**e1, 'page': 3, 'kind': 'manual', 'georef': dict(MAN)}, {**e1, 'page': 8, 'kind': 'bad', 'print': cards()[K(8)]['print']},
              {**e1, 'page': 5, 'kind': 'not-a-map'}])
-        c.eq((ask({**page, 'page': 4})['reason'], ask({**page, 'page': 9})['reason'], ask({**page, 'icao': 'LFXB'})['reason']), ('no-delivered', 'unknown', 'unknown'), 'withdraw: nothing delivered for the page, no such page, not the aerodrome\'s: refused', what='withdraw refused')
+        c.eq((ask({**page, 'page': 4})['reason'], ask({**page, 'page': 10})['reason'], ask({**page, 'icao': 'LFXB'})['reason']), ('no-delivered', 'unknown', 'unknown'), 'withdraw: nothing delivered for the page, no such page, not the aerodrome\'s: refused', what='withdraw refused')
         c.eq(ask({**page, 'page': 8})['reason'], 'local-verdict', 'withdraw above a verdict of mine: refused, undo that first', what='local verdict')
         c.eq(5 in listing(), False, 'the Map: a page delivered as not a map is left out', what='map before')
         r = ask({**page, 'page': 5})
@@ -5120,6 +5123,8 @@ def k1803(c):
         before = read(_Job(), {'action': 'delivery'}, {'data': d.root})['toExport']
         c.eq(pk(4, 'manual', georef={**FAR})['card']['status'], 'verified', 'the owner\'s own manual calage far from its aerodrome applies (no check on his own poste)', what='own far')
         c.eq((read(_Job(), {'action': 'delivery'}, {'data': d.root})['toExport'], cards()[K(4)]['delivery'], read(_Job(), {'action': 'delivery'}, {'data': d.root})['localOnly']), (before, 'local-only', 1), 'but it is not exported: the same check, the export holds nothing out of bounds, and the card says it stays on this workstation (`local-only`)', what='export far')
+        c.eq((cards()[K(4)].get('localOnly'), pk(9, 'good')['card'].get('localOnly'), pk(9, 'good')['card']['delivery'], read(_Job(), {'action': 'delivery'}, {'data': d.root})['localOnly']), ('too-far', 'not-exportable', 'local-only', 2),
+             'the card says why a verdict stays here: `too-far` (the check of position), `not-exportable` (a « good » on a calage that is not one of the grid with its frame)', what='local only cause')
         # the ceilings
         saved_max, saved_file = D.MAX_ENTRIES, D.MAX_FILE
         ask({'action': 'set', 'sha256': sha('queue'), 'page': 4, 'icao': 'LFXA', 'print': cards()[K(4)]['print'], 'verdict': 'not-a-map'})

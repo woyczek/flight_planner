@@ -1022,7 +1022,7 @@
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
-      'deliveredBehind', 'withdrawal', 'notApplied'
+      'deliveredBehind', 'withdrawal', 'notApplied', 'localOnly'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1083,6 +1083,8 @@
     if (own(c, 'verdict') && (c.verdict === 'good' ? c.status !== 'verified' : c.verdict === 'bad' ? c.status !== 'refused' : c
         .verdict === 'not-a-map' ? c
         .status !== 'not-a-map' : c.status !== 'verified' || c.method !== 'manual')) return null;
+    if (own(c, 'localOnly') !== (c.delivery === 'local-only') || own(c, 'localOnly') && !['not-exportable', 'no-airport', 'too-far']
+      .includes(c.localOnly)) return null; // la cause d'un verdict qui reste sur ce poste, fermée
     if (own(c, 'deliveredBehind') && (c.deliveredBehind !== true || c.source !== 'local')) return null;
     if (own(c, 'withdrawal') && (!['todo', 'exported'].includes(c.withdrawal) || own(c, 'verdict') || own(c, 'verdictAt'))) return null;
     if (own(c, 'notApplied') && (!Q_NOT_APPLIED.includes(c.notApplied) || own(c, 'verdict') || own(c, 'withdrawal') || c.notApplied ===

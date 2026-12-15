@@ -250,24 +250,30 @@ def resolve(e, ctx):
 
 
 def leaving(le, e, ctx):
-    """The entry of the export for the owner's verdict `le` on the page `e`, or None when it cannot leave: a « good » on a page whose calage is not one of the grid with its frame, a calage (good or manual) that fails the
-    check of position. The one place where the export decides; the card says `local-only` for what it refuses."""
+    """`(entry, None)` of the export for the owner's verdict `le` on the page `e`, or `(None, cause)` when it cannot leave: `not-exportable` (a « good » on a page whose calage is not one of the grid with its frame),
+    `no-airport` or `too-far` (a calage, good or manual, that fails the check of position). The one place where the export decides; the card says `local-only` and the cause for what it refuses."""
     ex = export_of(le, title_of(e), e)
-    if ex is None or (ex['kind'] in ('good', 'manual') and position(e, ex['georef']['corners'], ctx)):
-        return None
-    return ex
+    if ex is None:
+        return None, 'not-exportable'
+    if ex['kind'] in ('good', 'manual'):
+        why = position(e, ex['georef']['corners'], ctx)
+        if why:
+            return None, why
+    return ex, None
 
 
 def fields(e, ctx):
-    """`(verdict, extras)` of a card: the verdict that applies and the closed fields the page needs (`verdict`, `source`, `delivery`, `deliveredBehind`, `withdrawal`, `notApplied`)."""
+    """`(verdict, extras)` of a card: the verdict that applies and the closed fields the page needs (`verdict`, `source`, `delivery`, `localOnly`, `deliveredBehind`, `withdrawal`, `notApplied`)."""
     key = (e['sha256'], e['page'])
     v, na = resolve(e, ctx)
     x = {}
     if v is not None:
         x['verdict'], x['source'] = v['verdict'], v['source']
         if v['source'] == 'local':
-            ex = leaving(v, e, ctx)
-            x['delivery'] = state_of(key, ex, ctx) if ex is not None else 'local-only'      # `local-only`: a verdict that stays on this workstation (the export refuses it)
+            ex, why = leaving(v, e, ctx)
+            x['delivery'] = state_of(key, ex, ctx) if ex is not None else 'local-only'      # `local-only`: a verdict that stays on this workstation (the export refuses it), `localOnly` says why
+            if why:
+                x['localOnly'] = why
             d = ctx['delivered'].get(key)
             if d is not None and d['kind'] != 'withdrawn' and (ex is None or canon(ex) != canon(d)):
                 x['deliveredBehind'] = True
@@ -301,7 +307,7 @@ def plan(data, ctx=None):
             continue
         if le['verdict'] == 'withdrawn' and (d is None or d['kind'] == 'withdrawn'):
             continue
-        ex = leaving(le, e, ctx)
+        ex, _why = leaving(le, e, ctx)
         if ex is None:
             if le['verdict'] != 'withdrawn':
                 local_only += 1
