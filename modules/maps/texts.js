@@ -1110,11 +1110,14 @@ export const TX = {
   // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » disparaît ; UNE ligne de cause par genre, la première qui tient ; une feuille calée se nomme par son titre, sinon « feuille n »
   flSheet: ['feuille {n}', 'sheet {n}', 'Blatt {n}', 'hoja {n}'],
   // UNE phrase pour toute carte dont le calage automatique a échoué, le sigle en paramètre (l'ergonome, 14 déc. : pas de textes jumeaux) : VAC, VACH, IAC
-  flCauseNoCal: ['{s} non superposable : son calage automatique a échoué.',
-    '{s} chart cannot be overlaid: its automatic georeferencing failed.',
-    '{s}-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen.',
-    '{s} no superponible: su georreferenciación automática ha fallado.'
+  // le relais, 15 déc. (l'ergonome : une cause sans sortie est refusée) : la phrase mène à Maintenance › Cartes (#data?view=planches, l'entrée du cadre 2cd6ded40b) ;
+  // elle n'est dite que sur le poste du lanceur (l'index des pages lu ici : `known`), là où l'entrée existe ; {link} : le lien (flNoCalWhere)
+  flCauseNoCal: ['{s} non superposable : son calage automatique a échoué. Calez-la à la main dans {link}.',
+    '{s} chart cannot be overlaid: its automatic georeferencing failed. Georeference it by hand in {link}.',
+    '{s}-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Georeferenzieren Sie sie von Hand unter {link}.',
+    '{s} no superponible: su georreferenciación automática ha fallado. Georreferénciela a mano en {link}.'
   ],
+  flNoCalWhere: ['Maintenance › Cartes', 'Maintenance › Charts', 'Wartung › Karten', 'Mantenimiento › Cartas'],
   // SOG-0843 (l'ergonome, 14 déc.) : la ligne « Cartes d’approche : pas encore superposables. » est retirée ; chaque carte d'approche sans « Superposer » dit
   // SA cause sur sa ligne, par les phrases de la VAC au sigle IAC (flVacAbsentOne, flCauseNoCal) : aucun texte neuf
   flCauseSidStar: ['Cartes de départ et d’arrivée : pas encore superposables.', 'Departure and arrival charts: cannot be overlaid yet.',

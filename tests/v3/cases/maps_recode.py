@@ -9672,7 +9672,7 @@ def d387(c):
     c.eq([m['each'], m['kept']], [[['arr', want[1], True]], None], 'LFRS here and read: no line of absence in the departure, and the chart gives ONE reason, the cause at the foot of '
          'the aerodrome; the VAC of LFML is not here: the arrival says its own line, without « Données »', what='cause alone')
     if c.lang == 'fr':
-        c.eq(m['cause'], 'VAC non superposable : son calage automatique a échoué.', 'the cause, as the ergonomist wrote it', what='cause')
+        c.eq(m['cause'], 'VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.', 'the cause, as the ergonomist wrote it', what='cause')
         if c.width < 1000:
             c.js("() => { document.querySelector('.mp-follow details[data-fold=dep] [data-cause=vac]').scrollIntoView({ block: 'center' }); return true }")
             c.wait(300)
@@ -9685,7 +9685,7 @@ def d387(c):
         c.js(set_pages, {**_D380_PAGES, 'pages': [page(n) for n in (1, 2, 3, 4)]})
         _d38x_redraw(c, fold=False)
         c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep] [data-cause=vac]')", timeout=10000, what='no page calibrated: the cause')
-        c.eq(c.js(said), ['VAC non superposable : son calage automatique a échoué.'], 'four pages, none calibrated: ONE sentence', what='once')
+        c.eq(c.js(said), ['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.'], 'four pages, none calibrated: ONE sentence', what='once')
         c.js(set_pages, {**_D380_PAGES, 'pages': [page(1, georef=_D388_GEO, bytes=1000), page(2), page(3), page(4)]})
         _d38x_redraw(c, fold=False)
         c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep] li[data-chart-kind=VAC] [data-lay]')", timeout=10000, what='the calibrated plan')
@@ -9872,7 +9872,7 @@ def d388(c):
     # 4. nothing calibrated on the aerodrome: the line once, at the bottom of the section; no line in the folds
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False})
     c.eq([m['sec']['nolay'], [f[4] for f in m['sec']['folds']], any(r[3] for r in m['sec']['direct'])],
-         [['VAC non superposable : son calage automatique a échoué.'], [None, SS, SS], False],
+         [['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.'], [None, SS, SS], False],
          'no calibrated chart (SOG-0843, the ergonomist, 14 Dec: « rien à superposer » is said nowhere): ONE cause per kind, the first that holds — the VAC read and not calibrated, the departures and the arrivals (one line at the bottom of each fold); the approaches have no line any more, each row says its own cause (SOG-0843 lot B, case D431); no « Superposer »', what='nothing calibrated')
     if c.width < 1000:
         c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }) } return true }")
@@ -16556,7 +16556,7 @@ def d417(c):
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', True]]})
     c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, 'Superposer']], []], 'one calibrated sheet: the row of the chart (the words of the suite for a known kind) and its gesture, no line of cause', what='one sheet')
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', False], [a[0], 2, 'Atterrissage à vue', 'page', False]]})
-    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, None]], ['VAC non superposable : son calage automatique a échoué.']],
+    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, None]], ['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.']],
          'no calibrated sheet: ONE line of cause for the kind, the first that holds (the VAC read, not calibrated)', what='none')
     c.shot(f'D417_no_calage_{c.width}.png')      # the ergonomist's screen: a terrain without calage, its line of cause
     sec = card({'kinds': ['VAC'], 'pdf': False, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
@@ -16566,9 +16566,9 @@ def d417(c):
         sec = card({'kinds': ['VAC'], 'pdf': False, 'cause': cause, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
         c.eq(sec['nolay'], [line], f'the reading of the PDF {cause}: its cause and what to do, one line, never the name of a library', what=f'pdf {cause}')
     sec = card({'kinds': ['VAC'], 'pdf': False, 'cause': None, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
-    c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué.'], 'the reading not ready and the launcher giving no cause: the line of the PDF is not said (only the three causes are)', what='pdf no cause')
+    c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.'], 'the reading not ready and the launcher giving no cause: the line of the PDF is not said (only the three causes are)', what='pdf no cause')
     sec = card({'kinds': ['VAC'], 'pdf': True, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
-    c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué.'], 'the reading of the PDF installed: that cause is not said', what='pdf here')
+    c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.'], 'the reading of the PDF installed: that cause is not said', what='pdf here')
     c.eq(c.js("() => /rien à superposer/.test(document.body.innerText)"), False, '« rien à superposer » is said nowhere on the screen', what='nowhere')
     # 3b. a launcher WITHOUT the reading of the PDF reads no sheet at all: the terrain is « unread » and no sheet is read; the cause of the PDF is the ONE line (« Cartes pas encore lues. » gives way to it)
     sec = card({'kinds': ['VAC'], 'pdf': False, 'unread': True, 'sheets': []})
@@ -16806,7 +16806,7 @@ def d434(c):
          ['Dégagement LF418 · 1', [['VACH', 'Approche à vue hélicoptères (VACH)', 'AD-3.LF418.pdf', None]]],
          'the heliport LF418 as the alternate: its fold, its VACH named by the words of its kind (the page names only its file « AD-3.LF418 »: never shown), no « Superposer »', what='alternate')
     c.eq(c.js("() => [...document.querySelectorAll('.mp-follow details[data-fold=altn] [data-cause]')].map(e => [e.dataset.cause, e.textContent])"),
-         [['vach', 'VACH non superposable\u202f: son calage automatique a échoué.']],
+         [['vach', 'VACH non superposable\u202f: son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.']],
          'its VACH read on this workstation and no page calibrated: the cause, one line', what='alternate cause')
     c.js("() => { document.querySelector('.mp-follow [data-follow-charts]').scrollIntoView({ block: 'start' }); return true }")   # the folds on screen for the shot (at 390 they are below the fold)
     c.shot(f'D434_standard_{c.width}_fr_vach.png')
@@ -16900,7 +16900,7 @@ def d431(c):
     c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
     o = {'cal': True, 'size': len(pdf), 'b64': base64.b64encode(pdf).decode()}
     m = _d431_card(c, o)
-    absent, failed = 'Carte IAC absente de ce poste : ouvrez-la, le lanceur la garde.', 'IAC non superposable : son calage automatique a échoué.'
+    absent, failed = 'Carte IAC absente de ce poste : ouvrez-la, le lanceur la garde.', 'IAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.'
     c.eq(m['app'], [['ILS RWY 27 — carte inventée', 'Superposer', None],
                     ['RNP RWY 27 — carte inventée', None, failed],
                     ['LOC RWY 27 — carte inventée', None, failed],
@@ -16946,6 +16946,67 @@ def d431(c):
     c.js(_D431_OFF)
     c.check_errors()
 
+
+# the sentence of a failed automatic calage and its link, as each language says it (written by hand, 15 Dec 2026)
+_K1780 = {
+    'fr': ('{s} non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.', 'Maintenance › Cartes'),
+    'en': ('{s} chart cannot be overlaid: its automatic georeferencing failed. Georeference it by hand in Maintenance › Charts.', 'Maintenance › Charts'),
+    'de': ('{s}-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Georeferenzieren Sie sie von Hand unter Wartung › Karten.',
+           'Wartung › Karten'),
+    'es': ('{s} no superponible: su georreferenciación automática ha fallado. Georreferénciela a mano en Mantenimiento › Cartas.', 'Mantenimiento › Cartas')}
+_K1780_HREF = '?app=maintenance#data?view=planches'
+# the sentence and its link in an element: [words, [href, link words] of each link]
+_K1780_READ = r"""(sel) => [...document.querySelectorAll(sel)].map(e => [e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim(),
+  [...e.querySelectorAll('a')].map(a => [a.getAttribute('href'), a.textContent.replace(/[\u00a0\u202f]/g, ' ').trim()])])"""
+
+
+@case('K1780', '« {s} non superposable : son calage automatique a échoué. » leads somewhere: on the workstation of the launcher (the only place it is said: it needs the index '
+      'of the pages read here) it goes on « Calez-la à la main dans Maintenance › Cartes. », the link to that entry of Maintenance (#data?view=planches); one key, four '
+      'languages, the row of an approach (IAC) and the line of a VAC/VACH alike', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
+      rule='The relay, 15 Dec 2026: the ergonomist refuses a cause without a way out; the page Cartes enters the alpha 7 (Frame 2cd6ded40b: the entry Maintenance › Cartes, '
+           'launcher of the workstation only); no provisional sentence; invented data')
+def k1780(c):
+    import base64
+    say, link = _K1780[c.lang]
+    want = lambda s: [say.replace('{s}', s), [[_K1780_HREF, link]]]
+    # 1. the row of an approach whose automatic calage failed, in the card of an aerodrome (the bench of D431)
+    pdf = _d384_pdf()
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    _d431_card(c, {'cal': True, 'size': len(pdf), 'b64': base64.b64encode(pdf).decode()})
+    rows = c.js(_K1780_READ, "[data-ad-charts] details[data-sub=app] [data-chart-why='failed']")
+    c.eq(rows[:1], [want('IAC')], 'the row of the approach: the sentence goes on to Maintenance › Cartes, by a link (red before: no link)', what='IAC row')
+    c.eq(len(rows), 2, 'both failed approaches of the bench say it', what='rows')
+    c.eq(c.js(_K1780_READ, "[data-ad-charts] [data-chart-why='absent']")[0][1], [], 'the line « absente » has no link: only the failed calage leads there', what='absent')
+    if c.lang == 'fr':
+        c.js("() => { document.querySelector(\"[data-ad-charts] [data-chart-why='failed']\").scrollIntoView({ block: 'center' }); return true }")
+        c.wait(300)
+        c.shot(f'K1780_standard_{c.width}_fr_iac.png')
+    # 2. the line of a VACH read here with no page calibrated, in « Cartes du vol » (the bench of D434)
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['altn'] = 'LF418'
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden", timeout=15000, what='the follow-up of a started flight')
+    c.js(_D434_SET, [_D434_URLS, _D380_RECS, _d434_pages()])
+    if c.width >= 1000:
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => !!document.querySelector('.mp-follow [data-fold-tap=altn]')", timeout=8000, what='the fold of the heliport')
+    c.tap('.mp-follow [data-fold-tap="altn"]')
+    c.until("() => !!document.querySelector('.mp-follow details[data-fold=altn] [data-cause=vach]')", timeout=5000, what='the cause of the VACH')
+    c.eq(c.js(_K1780_READ, '.mp-follow details[data-fold=altn] [data-cause=vach]'), [want('VACH')],
+         'the line of the VACH: the same key, the same link (red before: no link)', what='VACH line')
+    c.check_errors()
 
 @case('D436', 'The « Cartes » section of an aerodrome card that fails is not silent: the exception goes to the console (an empty catch hid a table of texts cut short)', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False,
@@ -17044,7 +17105,7 @@ def d437(c):
       sec.scrollIntoView({ block: 'center' });
       return { rows: [...sec.querySelectorAll('li[data-chart-kind]')].map(li => [li.dataset.chartKind, T(li.querySelector('.mp-fl-t')), li.querySelector('a').getAttribute('href').split('/').pop()]),
         causes: [...sec.querySelectorAll('[data-cause]')].map(e => [e.dataset.cause, T(e)]) } }""")
-    c.eq(r, {'rows': [['VACH', 'Approche à vue hélicoptères (VACH)', 'AD-3.LF418.pdf']], 'causes': [['vach', 'VACH non superposable : son calage automatique a échoué.']]},
+    c.eq(r, {'rows': [['VACH', 'Approche à vue hélicoptères (VACH)', 'AD-3.LF418.pdf']], 'causes': [['vach', 'VACH non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.']]},
          'the heliport card: its VACH (named by the words of its kind: its page names only its file), its link from AeroDB, its cause once', what='card')
     c.wait(300)
     c.shot(f'D437_heliport_card_{c.width}.png')

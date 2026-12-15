@@ -504,6 +504,19 @@ function oldCycle(rows) {
   return c.size === 1 ? [...c][0] : null;
 }
 
+/** L'entrée Maintenance › Cartes (la vue Planches de Données), où une carte se cale à la main. */
+const MAINT_CHARTS = '?app=maintenance#data?view=planches';
+
+/** « {s} non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes. », le lien compris (HTML échappé) ; la seule
+ *  écriture de la phrase (la ligne d'une approche, la ligne d'une VAC ou d'une VACH). */
+export function noCalHtml(s) {
+  const [a, b] = esc(tt(TX.flCauseNoCal, {
+    s,
+    link: '\u0001'
+  })).split('\u0001');
+  return `${a}<a href="${MAINT_CHARTS}" data-nocal-go>${esc(tt(TX.flNoCalWhere))}</a>${b ?? ''}`;
+}
+
 /** La ligne d'une carte (SOG-0850, la refonte du bloc : une ligne de 38 px au téléphone) : le TITRE est le lien qui ouvre la carte (l'original, dans un nouvel
  *  onglet ; coupé à la fin s'il est trop long), puis « périmé » avec son cycle, puis le symbole « Superposer » / « Retirer » (l'icône « overlay » de la suite,
  *  pleine quand la carte est posée) pour une page calée ; « périmé » et le symbole sont indépendants (une page périmée et calée porte les deux). */
@@ -518,9 +531,9 @@ export function rowHtml(r, said = false) {
     // SOG-0843 lot B : la cause d'une approche non calée ; une carte que le lanceur lit encore (ou lira à la mise à jour) le dit d'abord
     why = !r.lay && (r.why === 'absent' || r.why === 'failed') && kept !== 'reading' && kept !== 'later' ? r.why : '',
     // les phrases de la VAC, au sigle de l'approche (IAC) : absente du poste, ou son calage automatique a échoué
-    keptLine = why ? `<span class="mp-fl-kept" data-chart-why="${why}">${esc(tt(why === 'absent' ? TX.flVacAbsentOne : TX.flCauseNoCal, {
+    keptLine = why ? `<span class="mp-fl-kept" data-chart-why="${why}">${why === 'absent' ? esc(tt(TX.flVacAbsentOne, {
       s: 'IAC'
-    }))}</span>` : kept ?
+    })) : noCalHtml('IAC')}</span>` : kept ?
     `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? TX.flChartReading : kept === 'later' ? TX.flChartLater : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
@@ -640,21 +653,19 @@ export function termBody(scope, d) {
     } [d.noLay] : null,
     // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » ne se dit plus nulle part ; la VAC dont aucune feuille n'est superposable dit sa CAUSE, une ligne, la première qui tient : la VAC absente du terrain (dite en tête),
     // la lecture des PDF absente du lanceur (seulement quand pdf/status le dit), le calage automatique qui a échoué
-    vac = pdfCause ? tt(pdfCauseWords(d.pdfCause)) : d.known && d.vacHere !== false && vacRow && d.read.VAC > 0 ? tt(TX.flCauseNoCal, {
-      s: 'VAC'
-    }) : null,
+    // en HTML : la phrase du calage échoué porte son lien (noCalHtml)
+    noCalVac = d.known && d.vacHere !== false && vacRow && d.read.VAC > 0,
+    vac = pdfCause ? esc(tt(pdfCauseWords(d.pdfCause))) : noCalVac ? noCalHtml('VAC') : null,
     // la VACH de même (l'ergonome, 14 déc.) : lue sur ce poste et aucune feuille calée (une page sans graticule n'est pas calée) — sa cause, une ligne
     vachRow = d.rows.some(r => r.kind === 'VACH') && !d.rows.some(r => r.kind === 'VACH' && r.lay),
-    vach = !pdfCause && d.known && vachRow && d.read.VACH > 0 ? tt(TX.flCauseNoCal, {
-      s: 'VACH'
-    }) : null,
+    vach = !pdfCause && d.known && vachRow && d.read.VACH > 0 ? noCalHtml('VACH') : null,
     // la cause dite, la ligne « pas encore calée » de la même carte se tait : une seule raison
     rows = vac || vach ? d.rows.map(r => (vac && r.kind === 'VAC') || (vach && r.kind === 'VACH') ? {
       ...r,
       told: true
     } : r) : d.rows,
-    nolay = (vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${esc(vac)}</p>` : '') + (vach ?
-      `<p class="f-muted mp-fl-say" data-cause="vach">${esc(vach)}</p>` : '') || (why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '');
+    nolay = (vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${vac}</p>` : '') + (vach ?
+      `<p class="f-muted mp-fl-say" data-cause="vach">${vach}</p>` : '') || (why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '');
   return `<div class="mp-fl-in">${away}${head}${unread}${rows.length ? `<ul class="mp-fl-charts">${rows.map(r => rowHtml(r, allOld !== null)).join('')}</ul>` : ''}${nolay}${subs}</div>`;
 }
 
