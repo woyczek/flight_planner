@@ -55,13 +55,14 @@ def print_of(e):
 
 
 def quad_ok(corners):
-    """Four DISTINCT corners that make a quadrilateral of a plausible size: a surface that is not null (shoelace) and spans of at most MAX_SPAN degrees (AC.check_georef bounds the numbers, not the shape)."""
+    """Four DISTINCT corners that make a CONVEX, simple quadrilateral (the four vector products of consecutive sides have the same sign: a crossed « bow tie » is refused) of a plausible size: a surface
+    that is not null and spans of at most MAX_SPAN degrees (AC.check_georef bounds the numbers, not the shape)."""
     pts = [tuple(p) for p in corners]
     if len(set(pts)) != 4:
         return False
-    area = sum(pts[i][0] * pts[(i + 1) % 4][1] - pts[(i + 1) % 4][0] * pts[i][1] for i in range(4)) / 2
+    cross = [(pts[(i + 1) % 4][0] - pts[i][0]) * (pts[(i + 2) % 4][1] - pts[(i + 1) % 4][1]) - (pts[(i + 1) % 4][1] - pts[i][1]) * (pts[(i + 2) % 4][0] - pts[(i + 1) % 4][0]) for i in range(4)]
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    return abs(area) > 1e-10 and max(xs) - min(xs) <= MAX_SPAN and max(ys) - min(ys) <= MAX_SPAN
+    return (all(v > 1e-12 for v in cross) or all(v < -1e-12 for v in cross)) and max(xs) - min(xs) <= MAX_SPAN and max(ys) - min(ys) <= MAX_SPAN
 
 
 def _manual(g):
@@ -189,7 +190,7 @@ def overlay_pages(got, data):
         elif v['verdict'] == 'manual':
             rows.append({k: x for k, x in e.items() if k not in ('why', 'confirmed')} | {'georef': v['georef']})
         elif v['verdict'] == 'good':
-            rows.append(e)
+            rows.append({k: x for k, x in e.items() if k not in ('why', 'confirmed')} | {'georef': v['georef']} if v.get('georef') else e)
     return {**got, 'pages': rows}
 
 

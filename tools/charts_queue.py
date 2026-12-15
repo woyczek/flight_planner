@@ -77,6 +77,11 @@ def card(e, v=None, extra=None, ctx=None):
             out.update({'status': 'not-a-map', 'georef': None})
         else:
             out['status'] = 'verified' if v['verdict'] == 'good' else 'refused'
+            if v.get('georef'):      # a delivered « good » carries the calage it judged and this workstation's differs or has none: the judged one is the card's (the reading of this workstation no longer describes it)
+                for k in ('residualPt', 'controlled', 'points', 'cause'):
+                    out.pop(k, None)
+                g = v['georef']
+                out.update({'method': 'grid', 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
     out.update(extra or {})
     return out
 
@@ -108,4 +113,4 @@ def queue(data, cancelled=None):
         size += n
         cards.append(c)
     return {'ok': True, 'present': True, 'built': doc['built'], 'cards': cards, 'stale': stale, 'truncated': cut, 'verdictsDropped': ctx['localDropped'],
-            'delivered': {'entries': len(ctx['delivered']), 'dropped': ctx['deliveredDropped'], 'refused': ctx['deliveredRefused']}}
+            'delivered': {'entries': len(ctx['delivered']), 'dropped': ctx['deliveredDropped'], 'far': len(ctx['far']), 'refused': ctx['deliveredRefused']}}

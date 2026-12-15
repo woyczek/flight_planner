@@ -4,18 +4,19 @@ Two files, ONE name and ONE form (`chart_verdicts.json`):
   · the DELIVERED file, `frame/aerodb/chart_verdicts.json`, shipped with the suite (read only, at a fixed place in the code);
   · the EXPORT, `chart_verdicts.json` in the folder of the chart file, written by the owner's gesture « livrer » (`deliver`) on the workstation that has the repository (a git folder at the root of the suite) and
     copied byte for byte, by the author's session, to frame/aerodb/ on a branch; the application never writes in the tree of the repository.
-The form: `{ schema: 1, printVersion, entries }`; an entry is ONE verdict of ONE page (the key: `sha256` of the whole PDF + `page`), `kind` one of a CLOSED list with its own schema — `good` and `bad` carry
-the `print` of the card they judged, `manual` carries the owner's calage (`georef`: frame, box, four corners), `not-a-map` nothing, `withdrawn` the verdict it takes back (`was`) — and, when the page's title
+The form: `{ schema: 1, printVersion, reader, entries }` (`reader`: the version of the chart reader that made the pages, `charts-pages/1`); an entry is ONE verdict of ONE page (the key: `sha256` of the whole PDF + `page`), `kind` one of a CLOSED list with its own schema — `good` and `bad` carry
+the `print` of the card they judged (a `good` also carries the calage it judged, `georef`: frame, box, four corners), `manual` carries the owner's calage (`georef`: frame, box, four corners), `not-a-map` nothing, `withdrawn` the verdict it takes back (`was`) — and, when the page's title
 is a title written on the page (never a file name), `title` (≤ 200, no control character, no path nor address form), which only serves to SAY « another edition of the chart » and never applies anything.
 No path, no file name, no author, no date. Sorted by (sha256, page), canonical JSON, one entry per key; at most MAX_ENTRIES entries and MAX_FILE bytes (measured on the chart index of the author: 4 015
 pages; margin of four). The export is the COMPLETE file: what is delivered, plus the owner's verdicts (the last one wins, an entry that replaces another is ONE entry); only entries of CURRENT pages of
 the author's index.
 What a delivered verdict does (`resolve`): the owner's own verdict of the page wins, always (even `bad` and `not-a-map`); else the delivered one applies only when the SHA-256 of the whole PDF is the same
 and, for `good` and `bad`, the print is the same and the file's printVersion is ours; otherwise the card says why (`notApplied`: `print`, or `edition` when a verdict is delivered for the same title of
-another edition). `print` is said for « faux » ONLY (a « bon » of another calage is no-one's business: nothing is left out). A delivered `withdrawn` applies nothing. The file is UNTRUSTED data on every read: bounded before the parse, strict, every entry revalidated, an invalid one is ignored and COUNTED.
+another edition; `no-airport` or `too-far` when a delivered calage fails the CHECK of position: a convex simple quadrilateral that holds the aerodrome of its entry or lies at most NEAR_KM from it, the same check when the export is written and when the delivered file is read, never on the owner's own calage). `print` is said for « faux » ONLY (a « bon » of another calage is no-one's business: nothing is left out). A delivered `withdrawn` applies nothing. The file is UNTRUSTED data on every read: bounded before the parse, strict, every entry revalidated, an invalid one is ignored and COUNTED.
 Standard library only."""
 import hashlib
 import json
+import math
 import os
 import re
 import stat
@@ -34,9 +35,11 @@ SCHEMA = 1
 MAX_ENTRIES = 50000      # the ceiling of Sécurisation; the author's index holds 4 015 current pages, the largest entry (a manual calage) ~520 bytes: the bytes bind first, with a margin of four
 MAX_FILE = 8 * 1024 * 1024
 MAX_LIST = 2000
-NEED = {'good': ('print',), 'bad': ('print',), 'manual': ('georef',), 'not-a-map': (), 'withdrawn': ('was',)}
+NEED = {'good': ('print', 'georef'), 'bad': ('print',), 'manual': ('georef',), 'not-a-map': (), 'withdrawn': ('was',)}
 SHOWN = re.compile(r'(?:[A-Za-z]:|https?|\\\\|//)', re.I)
 
+NEAR_KM = 10.0      # a delivered calage must lay the aerodrome of its entry inside its quadrilateral or at most this far from it. Measured on the chart index of the author (895 current calages): the largest gap is 0 km, the aerodrome is inside the quadrilateral in 895 of 895; the 10 km are a margin
+READER = re.compile(r'charts-pages/[0-9]{1,3}')
 ROOT = os.path.dirname(TOOLS)      # the root of the suite (the cases put another one here)
 _WRITE = threading.Lock()
 
@@ -74,25 +77,25 @@ def _entry_ok(x):
         raise AC.Refused('bad-value')
     if kind in ('good', 'bad'):
         AC._text(x['print'], AC.SHA, 64)
-    elif kind == 'manual':
-        if CV._manual(x['georef']) is None:
-            raise AC.Refused('bad-value')
-    elif kind == 'withdrawn' and x['was'] not in CV.VERDICTS:
+    if kind in ('good', 'manual') and CV._manual(x['georef']) is None:      # the same function validates the calage of a manual verdict and the calage a « good » judged
+        raise AC.Refused('bad-value')
+    if kind == 'withdrawn' and x['was'] not in CV.VERDICTS:
         raise AC.Refused('bad-value')
 
 
 def parse(raw):
     """`{ entries: { (sha256, page): entry }, dropped, refused, printVersion }` of the bytes of a file: never an exception. `refused`: `unreadable` (not strict JSON of our schema)."""
-    out = {'entries': {}, 'dropped': 0, 'refused': None, 'printVersion': None}
+    out = {'entries': {}, 'dropped': 0, 'refused': None, 'printVersion': None, 'reader': None}
     try:
         doc = AC._strict(raw, MAX_FILE)
-        AC._exact(doc, ('schema', 'printVersion', 'entries'))
-        if type(doc['schema']) is not int or doc['schema'] != SCHEMA or type(doc['printVersion']) is not int or not 1 <= doc['printVersion'] <= 1000 or not isinstance(doc['entries'], list):
+        AC._exact(doc, ('schema', 'printVersion', 'reader', 'entries'))
+        if type(doc['schema']) is not int or doc['schema'] != SCHEMA or type(doc['printVersion']) is not int or not 1 <= doc['printVersion'] <= 1000 or not isinstance(doc['entries'], list) \
+                or not isinstance(doc['reader'], str) or not READER.fullmatch(doc['reader']):
             raise AC.Refused('bad-schema')
     except AC.Refused:
         out['refused'] = 'unreadable'
         return out
-    out['printVersion'] = doc['printVersion']
+    out['printVersion'], out['reader'] = doc['printVersion'], doc['reader']
     for x in doc['entries'][:MAX_ENTRIES]:
         try:
             _entry_ok(x)
@@ -109,7 +112,7 @@ def parse(raw):
 
 
 def _empty(refused=None):
-    return {'entries': {}, 'dropped': 0, 'refused': refused, 'printVersion': None}
+    return {'entries': {}, 'dropped': 0, 'refused': refused, 'printVersion': None, 'reader': None}
 
 
 def _read(path):
@@ -141,6 +144,35 @@ def read_export(data):
     return _read(os.path.join(AC._under(data, AC.FOLDER), NAME))
 
 
+def position(e, corners, ctx):
+    """The check of position of a calage that comes from a file: None when it holds, `no-airport` when the aerodrome of the entry is not in the SIA base of the cycle of the page (or its position is not readable), `too-far`
+    when the aerodrome is neither inside the quadrilateral nor at most NEAR_KM from it. One function for the export (nothing out of bounds is delivered) and for the reading of the delivered file (ignored, counted and
+    said, never applied); never on the owner's own calage."""
+    cycle = e.get('cycle')
+    if cycle not in ctx['arps']:
+        import chart_points
+        ctx['arps'][cycle] = chart_points.arps(ctx['data'], cycle)
+    pos = ctx['arps'][cycle].get(e['aerodrome'])
+    if pos is None:
+        return 'no-airport'
+    k = math.cos(math.radians(pos[1])) * 111.32
+    q = [((c[0] - pos[0]) * k, (c[1] - pos[1]) * 110.57) for c in corners]
+    inside = False
+    for i in range(4):
+        (x1, y1), (x2, y2) = q[i], q[(i + 1) % 4]
+        if (y1 > 0) != (y2 > 0) and 0 < (x2 - x1) * (0 - y1) / (y2 - y1) + x1:
+            inside = not inside
+    if inside:
+        return None
+    for i in range(4):
+        (x1, y1), (x2, y2) = q[i], q[(i + 1) % 4]
+        dx, dy = x2 - x1, y2 - y1
+        t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, (-x1 * dx - y1 * dy) / (dx * dx + dy * dy)))
+        if math.hypot(x1 + t * dx, y1 + t * dy) <= NEAR_KM:
+            return None
+    return 'too-far'
+
+
 def context(data, root=None):
     """Everything that decides a card, read ONCE: the owner's verdicts (`local`), the delivered ones, the export, the titles of the delivered ones (for `edition`)."""
     known, deliv, exp = CV.load(data), read_delivered(root), read_export(data)
@@ -149,7 +181,7 @@ def context(data, root=None):
         if 'title' in d:
             titles.setdefault((d['icao'], d['title'], page), set()).add(sha)
     return {'local': known['entries'], 'localDropped': known['dropped'], 'localRefused': known['refused'], 'delivered': deliv['entries'], 'deliveredDropped': deliv['dropped'],
-            'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
+            'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'data': data, 'arps': {}, 'far': set(), 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
 
 
 def canon(x):
@@ -157,12 +189,17 @@ def canon(x):
     return json.dumps({k: v for k, v in x.items() if k != 'title'}, sort_keys=True, separators=(',', ':'), ensure_ascii=True)
 
 
-def export_of(le, title=None):
+def export_of(le, title=None, e=None):
     """The entry of the file for a verdict of the owner (the file `verdicts.json`): no instant, no print for what does not judge a calage."""
     k = le['verdict']
     out = {'sha256': le['sha256'], 'page': le['page'], 'icao': le['icao'], 'kind': k}
     if k in ('good', 'bad'):
         out['print'] = le['print']
+    if k == 'good':      # the calage that was judged: the page's own, when it is a calage of the grid with its frame (else a « good » is not exported: nothing to carry)
+        g = e['georef'] if e is not None else None
+        if g is None or g['origin'] != 'automatic' or 'corners' not in g:
+            return None
+        out['georef'] = {x: g[x] for x in ('frame', 'box', 'corners')}
     elif k == 'manual':
         out['georef'] = {x: le['georef'][x] for x in ('frame', 'box', 'corners')}
     elif k == 'withdrawn':
@@ -181,7 +218,7 @@ def state_of(key, ex, ctx):
 
 
 def resolve(e, ctx):
-    """`(verdict, notApplied)` of the index entry `e`: the verdict in the form of the owner's own (with `source`: `local` | `delivered`), or None; `notApplied`: `print` | `edition` | None."""
+    """`(verdict, notApplied)` of the index entry `e`: the verdict in the form of the owner's own (with `source`: `local` | `delivered`), or None; `notApplied`: `print` | `edition` | `no-airport` | `too-far` | None."""
     key = (e['sha256'], e['page'])
     lv = ctx['local'].get(key)
     if lv is not None and CV.applies(e, lv):
@@ -195,11 +232,20 @@ def resolve(e, ctx):
         return None, ('edition' if others and e['sha256'] not in others else None)
     if d['icao'] != e['aerodrome'] or d['kind'] == 'withdrawn':
         return None, None
-    if d['kind'] in ('good', 'bad') and (d['print'] != CV.print_of(e) or ctx['printVersion'] != CV.PRINT_VERSION):
-        return None, ('print' if d['kind'] == 'bad' else None)      # « faux » for another calage than the one that was judged: said; « bon » says nothing (nothing is left out)
+    if d['kind'] == 'bad' and (d['print'] != CV.print_of(e) or ctx['printVersion'] != CV.PRINT_VERSION):
+        return None, 'print'      # « faux » for another calage than the one that was judged: said, and it judges nothing here
+    if d['kind'] in ('good', 'manual'):
+        why = position(e, d['georef']['corners'], ctx)
+        if why:
+            ctx['far'].add(key)      # a calage that fails the check of position: never applied, COUNTED, and said (`notApplied`: `no-airport` | `too-far`)
+            return None, why
     v = {'sha256': d['sha256'], 'page': d['page'], 'icao': d['icao'], 'print': d.get('print'), 'verdict': d['kind'], 'source': 'delivered'}
     if d['kind'] == 'manual':
         v['georef'] = CV._manual(d['georef'])
+    elif d['kind'] == 'good':      # the judged calage replaces the page's automatic one when this workstation's differs or has none (a native or manual calage of the page is never replaced)
+        g, p = d['georef'], e['georef']
+        if p is None or (p['origin'] == 'automatic' and any(p.get(k) != g[k] for k in ('frame', 'box', 'corners'))):
+            v['georef'] = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', **{k: g[k] for k in ('frame', 'box', 'corners')}}
     return v, None
 
 
@@ -211,10 +257,10 @@ def fields(e, ctx):
     if v is not None:
         x['verdict'], x['source'] = v['verdict'], v['source']
         if v['source'] == 'local':
-            ex = export_of(v)
-            x['delivery'] = state_of(key, ex, ctx)
+            ex = export_of(v, None, e)
+            x['delivery'] = state_of(key, ex, ctx) if ex is not None else 'todo'
             d = ctx['delivered'].get(key)
-            if d is not None and d['kind'] != 'withdrawn' and canon(ex) != canon(d):
+            if ex is not None and d is not None and d['kind'] != 'withdrawn' and canon(ex) != canon(d):
                 x['deliveredBehind'] = True
         else:
             x['delivery'] = 'delivered'
@@ -246,7 +292,9 @@ def plan(data, ctx=None):
             continue
         if le['verdict'] == 'withdrawn' and (d is None or d['kind'] == 'withdrawn'):
             continue
-        ex = export_of(le, title_of(e))
+        ex = export_of(le, title_of(e), e)
+        if ex is None or (ex['kind'] in ('good', 'manual') and position(e, ex['georef']['corners'], ctx)):
+            continue
         st = state_of(key, ex, ctx)
         if st != 'delivered':
             final[key] = ex
@@ -281,7 +329,7 @@ def delivery(data, root=None):
 def body_of(entries):
     """The canonical bytes of a file."""
     rows = [entries[k] for k in sorted(entries)]
-    return json.dumps({'schema': SCHEMA, 'printVersion': CV.PRINT_VERSION, 'entries': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
+    return json.dumps({'schema': SCHEMA, 'printVersion': CV.PRINT_VERSION, 'reader': AC.BUILDER, 'entries': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
 
 
 def deliver(data, root=None):

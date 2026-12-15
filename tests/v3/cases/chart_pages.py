@@ -4493,7 +4493,7 @@ def k1773(c):
     delivered = {**card, 'page': 3, 'status': 'verified', 'verdict': 'good', 'source': 'delivered', 'delivery': 'delivered'}
     mine = {**card, 'page': 4, 'status': 'verified', 'method': 'manual', 'verdict': 'manual', 'source': 'local', 'delivery': 'exported', 'verdictAt': '2026-12-15T10:00:00Z', 'deliveredBehind': True}
     withdrawn = {**nogrid, 'withdrawal': 'exported'}
-    body = ("const good=" + json.dumps(card) + ",dl=" + json.dumps(delivered) + ",mine=" + json.dumps(mine) + ",wd=" + json.dumps(withdrawn) + ",ng=" + json.dumps(nogrid) + ",bad=" + json.dumps(bad) + ";const ok=(cards,x={})=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:1,truncated:0,verdictsDropped:0,delivered:{entries:0,dropped:0,refused:null},...x});"
+    body = ("const good=" + json.dumps(card) + ",dl=" + json.dumps(delivered) + ",mine=" + json.dumps(mine) + ",wd=" + json.dumps(withdrawn) + ",ng=" + json.dumps(nogrid) + ",bad=" + json.dumps(bad) + ";const ok=(cards,x={})=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:1,truncated:0,verdictsDropped:0,delivered:{entries:0,dropped:0,far:0,refused:null},...x});"
             "const asked=[];const job=async b=>{asked.push(b);return ok([good,ng]);};"
             "const named=async i=>{if(i==='LFXB')throw new Error('x');return {name:'Test field',lat:45.5,lon:2.5,elev:100};};"
             "const full=await CP.queue(job,{aerodromes:async q=>[await named(q.icao)]});"
@@ -4508,7 +4508,7 @@ def k1773(c):
             "retry:await (async()=>{let n=0;const r=await CP.queue(async()=>(++n<3?{ok:false,reason:'busy'}:ok([good])),{aerodromes:async()=>[]},{wait:async()=>{}});return [r.state,n];})(),"
             "kinds:CP.acceptQueue(ok([good,dl,mine,wd])).cards.map(x=>[x.verdict||null,x.source||null,x.delivery||null,x.deliveredBehind||null,x.withdrawal||null]),"
             "noDelivered:CP.acceptQueue({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards:[],stale:0,truncated:0,verdictsDropped:0}).state,"
-            "badDelivered:CP.acceptQueue(ok([],{delivered:{entries:-1,dropped:0,refused:null}})).state+CP.acceptQueue(ok([],{delivered:{entries:1,dropped:0,refused:'C:/x'}})).state};")
+            "badDelivered:CP.acceptQueue(ok([],{delivered:{entries:-1,dropped:0,far:0,refused:null}})).state+CP.acceptQueue(ok([],{delivered:{entries:1,dropped:0,far:0,refused:'C:/x'}})).state};")
     r = _cp_run(c, body)
     c.eq(r['kinds'], [[None] * 5, ['good', 'delivered', 'delivered', None, None], ['manual', 'local', 'exported', True, None], [None, None, None, None, 'exported']],
          'the closed fields of the delivery (verdict, source, delivery, deliveredBehind, withdrawal) are read as they come, the screen deduces none', what='delivery fields')
@@ -4782,6 +4782,7 @@ def k1778(c):
         'calage extra key': {**man, 'georef': {**_MANUAL, 'origin': 'native'}}, 'calage frame tl': {**man, 'georef': {**_MANUAL, 'frame': 'tl'}}, 'calage NaN': {**man, 'georef': {**_MANUAL, 'box': [0, 0, float('nan'), 842]}},
         'calage inf': {**man, 'georef': {**_MANUAL, 'box': [0, 0, float('inf'), 842]}}, 'calage box inverted': {**man, 'georef': {**_MANUAL, 'box': [10, 10, 0, 0]}}, 'calage longitude 181': {**man, 'georef': {**_MANUAL, 'corners': [[181, 46], [7, 46], [7, 45], [6, 45]]}},
         'calage boolean': {**man, 'georef': {**_MANUAL, 'box': [True, 0, 595, 842]}}, 'calage huge': {**man, 'georef': {**_MANUAL, 'box': [0, 0, 10 ** 400, 842]}}, 'calage three corners': {**man, 'georef': {**_MANUAL, 'corners': _MANUAL['corners'][:3]}},
+        'calage bow tie': {**man, 'georef': {**_MANUAL, 'corners': [[6.0, 46.0], [7.0, 45.0], [7.0, 46.0], [6.0, 45.0]]}}, 'calage 6 degrees': {**man, 'georef': {**_MANUAL, 'corners': [[0.0, 46.0], [6.0, 46.0], [6.0, 45.0], [0.0, 45.0]]}},
         'calage blank': {**man, 'georef': {**_MANUAL, 'blank': [[0, 0, 10, 10]]}}, 'calage text': {**man, 'georef': 'x'}, 'token short': {'action': 'undo', 'token': '0' * 15}, 'token upper': {'action': 'undo', 'token': 'A' * 16},
         'token extra': {'action': 'undo', 'token': '0' * 16, 'sha256': 'a' * 64}, 'token number': {'action': 'undo', 'token': 1}, 'over 4 KiB': {**man, 'georef': {**_MANUAL, 'corners': [[6.0, 46.0]] * 4, 'pad': 'x' * 5000}},
         'not an object': ['set'], 'none': None,
@@ -4929,7 +4930,7 @@ def k1779(c):
 
 def _deliv_file(D, entries, **over):
     """The bytes of a delivered file (canonical, as the export writes it)."""
-    return json.dumps({'schema': 1, 'printVersion': 1, 'entries': entries, **over}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
+    return json.dumps({'schema': 1, 'printVersion': 1, 'reader': 'charts-pages/1', 'entries': entries, **over}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
 
 
 @case('K1803', 'The verdicts DELIVERED with the suite (SOG-0903 lot 2, lot B2 (a); base/charts { action: delivery }, base/charts-verdict { action: deliver | withdraw | withdraw-undo }, tools/charts_delivery.py): the delivered file is untrusted data '
@@ -4959,29 +4960,36 @@ def k1803(c):
     saved = D.ROOT
     D.ROOT = root
     d = Data()
+    # the calage that a delivered « good » carries, the owner's own, and one far from its aerodrome (LFXA is at 1.5 E, 44.5 N, inside the calage of the grid)
+    GEO = {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}
+    MAN = {**_MANUAL, 'corners': [[1.2, 44.9], [1.9, 44.9], [1.9, 44.1], [1.2, 44.1]]}
+    FAR = {**_MANUAL}
     try:
         os.makedirs(os.path.join(root, 'frame', 'aerodb'))
+        arp = d.path('sia', 'base', 'fr', '2026-11-26', 'aerodromes.json')
+        with open(arp, 'w', encoding='utf-8') as f:
+            json.dump({'data': [{'icao': 'LFXA', 'lon': 1.5, 'lat': 44.5}]}, f)
         suite = D.suite_path()
         ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
-            f.write(raw(A, document(A, sorted(_queue_pages(A) + [entry(A, **{'sha256': sha('other'), 'page': 1, 'aerodrome': 'LFXA', 'genres': ['IAC'], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, 'why': 'no-frame'}), entry(A, **{'sha256': sha('queue'), 'page': 8, 'aerodrome': 'LFXA', 'genres': ['IAC'], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF)})], key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
+            f.write(raw(A, document(A, sorted([{**x, 'cycle': '2026-11-26'} for x in _queue_pages(A) + [entry(A, **{'sha256': sha('other'), 'page': 1, 'aerodrome': 'LFXA', 'genres': ['IAC'], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, 'why': 'no-frame'}), entry(A, **{'sha256': sha('queue'), 'page': 8, 'aerodrome': 'LFXA', 'genres': ['IAC'], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF)})]], key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
         cards = lambda: {(k['sha256'], k['page']): k for k in read(_Job(), {'action': 'queue'}, {'data': d.root})['cards']}  # noqa: E731
         K = lambda p, s='queue': (sha(s), p)  # noqa: E731
         auto = cards()[K(1)]
         e1 = {'sha256': sha('queue'), 'page': 1, 'icao': 'LFXA'}
         # the delivered file
-        c.eq(read(_Job(), {'action': 'queue'}, {'data': d.root})['delivered'], {'entries': 0, 'dropped': 0, 'refused': None}, 'no delivered file: nothing delivered, nothing refused', what='no file')
+        c.eq(read(_Job(), {'action': 'queue'}, {'data': d.root})['delivered'], {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}, 'no delivered file: nothing delivered, nothing refused', what='no file')
         def put(entries, **over):
             with open(suite, 'wb') as f:
                 f.write(_deliv_file(D, entries, **over))
         # untrusted file
-        tidy = [{**e1, 'kind': 'good', 'print': auto['print'], 'title': 'PELE 2B'}]
+        tidy = [{**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO, 'title': 'PELE 2B'}]
         put(tidy)
         c.eq(D.read_delivered()['dropped'], 0, 'a well formed file is read whole', what='whole')
-        junk = [{**e1, 'kind': 'maybe'}, {**e1, 'kind': 'good'}, {**e1, 'kind': 'good', 'print': auto['print'], 'path': 'C:\\x'}, {**e1, 'kind': 'good', 'print': 'Z' * 64}, {**e1, 'kind': 'good', 'print': auto['print'], 'title': 'a\\b'},
-                {**e1, 'kind': 'good', 'print': auto['print'], 'title': 'x' * 201}, {**e1, 'kind': 'good', 'print': auto['print'], 'title': 'C:/x.pdf'},                 {**e1, 'kind': 'not-a-map', 'print': auto['print']}, {**e1, 'kind': 'withdrawn'}, {**e1, 'kind': 'withdrawn', 'was': 'withdrawn'}, {**e1, 'kind': 'manual', 'georef': {**_MANUAL, 'corners': [[6, 46]] * 4}},
-                {**e1, 'kind': 'manual', 'georef': {**_MANUAL, 'corners': [[6, 46], [7, 46], [8, 46], [9, 46]]}}, {**e1, 'kind': 'manual', 'georef': {**_MANUAL, 'corners': [[0, 0], [60, 0], [60, 10], [0, 10]]}},
-                {**e1, 'kind': 'manual', 'georef': {**_MANUAL, 'origin': 'manual'}}, {**e1, 'page': True, 'kind': 'not-a-map'}, {**e1, 'page': 2001, 'kind': 'not-a-map'}, {**e1, 'icao': 'lfxa', 'kind': 'not-a-map'}, 'x', None]
+        junk = [{**e1, 'kind': 'maybe'}, {**e1, 'kind': 'good'}, {**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO, 'path': 'C:\\x'}, {**e1, 'kind': 'good', 'print': 'Z' * 64}, {**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO, 'title': 'a\\b'},
+                {**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO, 'title': 'x' * 201}, {**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO, 'title': 'C:/x.pdf'},                 {**e1, 'kind': 'not-a-map', 'print': auto['print']}, {**e1, 'kind': 'withdrawn'}, {**e1, 'kind': 'withdrawn', 'was': 'withdrawn'}, {**e1, 'kind': 'manual', 'georef': {**MAN, 'corners': [[6, 46]] * 4}},
+                {**e1, 'kind': 'manual', 'georef': {**MAN, 'corners': [[6, 46], [7, 46], [8, 46], [9, 46]]}}, {**e1, 'kind': 'manual', 'georef': {**MAN, 'corners': [[0, 0], [60, 0], [60, 10], [0, 10]]}},
+                {**e1, 'kind': 'manual', 'georef': {**MAN, 'origin': 'manual'}}, {**e1, 'page': True, 'kind': 'not-a-map'}, {**e1, 'page': 2001, 'kind': 'not-a-map'}, {**e1, 'icao': 'lfxa', 'kind': 'not-a-map'}, 'x', None]
         put(junk)
         got = D.read_delivered()
         c.eq((len(got['entries']), got['dropped']), (0, len(junk)), 'every invalid entry is ignored AND counted: another kind, a field more or less, a bad print, a title with a backslash, a drive or too long or a control character, a degenerate or '
@@ -4995,12 +5003,12 @@ def k1803(c):
         with open(suite, 'wb') as f:
             f.write(b' ' * (D.MAX_FILE + 1))
         c.eq(D.read_delivered()['refused'], 'too-large', 'a file over the ceiling is refused before the parse', what='too large')
-        c.eq(read(_Job(), {'action': 'queue'}, {'data': d.root})['delivered'], {'entries': 0, 'dropped': 0, 'refused': 'too-large'}, 'the queue says it', what='refused queue')
+        c.eq(read(_Job(), {'action': 'queue'}, {'data': d.root})['delivered'], {'entries': 0, 'dropped': 0, 'far': 0, 'refused': 'too-large'}, 'the queue says it', what='refused queue')
         # a delivered verdict applies to the same PDF
         c.eq(P.listed('frame/aerodb/chart_verdicts.json', P.named_tools()) and 'charts_delivery.py' in P.TOOLS, True, 'the suite ships the file (its place is in the allow list) and the tool that reads it', what='allow')
         c.eq((P.listed('.git/HEAD', P.named_tools()), P.listed('.git/config', P.named_tools()), P.listed('data/local/charts/chart_verdicts.json', P.named_tools())), (False, False, False), 'a pilot\'s archive has no git folder (so the export is refused there) and never carries an export', what='archive')
         mine = {'sha256': sha('queue'), 'page': 1, 'icao': 'LFXA', 'print': auto['print']}
-        put([{**e1, 'kind': 'good', 'print': auto['print'], 'title': 'PELE 2B'}, {**e1, 'page': 2, 'kind': 'not-a-map'}, {**e1, 'page': 3, 'kind': 'manual', 'georef': dict(_MANUAL)},
+        put([{**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO, 'title': 'PELE 2B'}, {**e1, 'page': 2, 'kind': 'not-a-map'}, {**e1, 'page': 3, 'kind': 'manual', 'georef': dict(MAN)},
              {**e1, 'page': 4, 'kind': 'bad', 'print': '0' * 64}, {**e1, 'page': 7, 'kind': 'bad', 'print': cards()[K(7)]['print']}])
         cs = cards()
         fl = lambda x: (x['status'], x.get('verdict'), x.get('source'), x.get('delivery'), x.get('notApplied'), 'verdictAt' in x)  # noqa: E731
@@ -5008,15 +5016,15 @@ def k1803(c):
              [('verified', 'good', 'delivered', 'delivered', None, False), ('not-a-map', 'not-a-map', 'delivered', 'delivered', None, False), ('verified', 'manual', 'delivered', 'delivered', None, False),
               ('uncalibrated', None, None, None, 'print', False), ('refused', 'bad', 'delivered', 'delivered', None, False)],
              'a delivered « bon », « pas une carte », « à la main » and « faux » apply and say they are delivered; a « faux » of another calage says `print` and judges nothing', what='delivered')
-        c.eq((cs[K(3)]['georef'], cs[K(3)]['method']), (_MANUAL, 'manual'), 'a delivered manual calage is the page\'s calage', what='delivered manual')
+        c.eq((cs[K(3)]['georef'], cs[K(3)]['method']), (MAN, 'manual'), 'a delivered manual calage is the page\'s calage', what='delivered manual')
         mp = {p['page']: p for p in read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})['pages']}
-        c.eq((mp[3]['georef']['origin'], mp[3]['georef']['corners']), ('manual', _MANUAL['corners']), 'the Map: the delivered manual calage replaces the page\'s (origin manual)', what='map delivered manual')
+        c.eq((mp[3]['georef']['origin'], mp[3]['georef']['corners']), ('manual', MAN['corners']), 'the Map: the delivered manual calage replaces the page\'s (origin manual)', what='map delivered manual')
         c.eq((2 in mp, 7 in mp), (False, False), 'the Map: a page delivered as not a map, or as « faux », is left out', what='map delivered left out')
         # another edition of the chart: same terrain, same title, same page, another PDF
-        put([{**e1, 'kind': 'good', 'print': auto['print'], 'title': 'PELE 2B'}])
+        put([{**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO, 'title': 'PELE 2B'}])
         c.eq(fl(cards()[K(1, 'other')]), ('nogrid', None, None, None, 'edition', False), 'the same title of another edition: said `edition`, nothing applied', what='edition')
         c.eq(cards()[K(2)].get('notApplied'), None, 'no other edition on a page without a delivered title: nothing said', what='no edition')
-        put([{**e1, 'kind': 'good', 'print': auto['print']}])
+        put([{**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO}])
         c.eq(cards()[K(1, 'other')].get('notApplied'), None, 'an entry without a title says nothing of another edition', what='no title')
         # the printVersion of the file
         put([{**e1, 'kind': 'bad', 'print': auto['print']}], printVersion=7)
@@ -5024,8 +5032,8 @@ def k1803(c):
         # the owner wins: the four kinds against a contrary verdict of his own
         pk = lambda p, v, **kw: ask({'action': 'set', 'sha256': sha('queue'), 'page': p, 'icao': 'LFXA', 'print': cards()[K(p)]['print'], 'verdict': v, **kw})  # noqa: E731
         listing = lambda: {p['page']: p for p in read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})['pages'] if p['sha256'] == sha('queue')}  # noqa: E731
-        m2 = {**_MANUAL, 'corners': [[6.0, 46.0], [7.0, 46.0], [7.0, 45.0], [6.5, 45.5]]}
-        put([{**e1, 'kind': 'good', 'print': auto['print']}, {**e1, 'page': 2, 'kind': 'not-a-map'}, {**e1, 'page': 3, 'kind': 'manual', 'georef': dict(_MANUAL)}, {**e1, 'page': 8, 'kind': 'bad', 'print': cards()[K(8)]['print']}])
+        m2 = {**MAN, 'corners': [[1.2, 44.9], [1.9, 44.9], [1.9, 44.1], [1.6, 44.3]]}
+        put([{**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO}, {**e1, 'page': 2, 'kind': 'not-a-map'}, {**e1, 'page': 3, 'kind': 'manual', 'georef': dict(MAN)}, {**e1, 'page': 8, 'kind': 'bad', 'print': cards()[K(8)]['print']}])
         c.eq(pk(1, 'bad')['card']['status'], 'refused', 'my « faux » against a delivered « bon »: refused', what='bad vs good')
         o = cards()[K(1)]
         c.eq((o['source'], o['verdict'], o['delivery'], o.get('deliveredBehind')), ('local', 'bad', 'todo', True), 'the card says it is mine, not yet exported, and that the delivered one is behind', what='behind')
@@ -5034,16 +5042,16 @@ def k1803(c):
         c.eq(pk(8, 'good')['card']['status'], 'verified', 'my « bon » against a delivered « faux »', what='good vs bad')
         c.eq(pk(3, 'not-a-map')['card']['status'], 'not-a-map', 'my « pas une carte » against a delivered manual calage', what='not-a-map vs manual')
         mp = listing()
-        c.eq((1 in mp, 2 in mp, 3 in mp, 8 in mp, mp[2]['georef']['corners'][3]), (False, True, False, True, [6.5, 45.5]), 'the Map follows MY verdicts, not the delivered ones', what='map owner wins')
+        c.eq((1 in mp, 2 in mp, 3 in mp, 8 in mp, mp[2]['georef']['corners'][3]), (False, True, False, True, [1.6, 44.3]), 'the Map follows MY verdicts, not the delivered ones', what='map owner wins')
         c.eq(ask({'action': 'undo', 'token': r2['token']})['card']['status'], 'not-a-map', 'my verdict taken back: the delivered one applies again', what='undo mine')
         # the order: mine, then the delivered one, then the automatic one
-        put([{**e1, 'page': 4, 'kind': 'manual', 'georef': dict(_MANUAL)}])
-        c.eq((cards()[K(4)]['georef']['corners'], listing()[4]['georef']['corners']), (_MANUAL['corners'],) * 2, 'a delivered manual calage replaces the automatic one (the card and the Map)', what='order delivered')
+        put([{**e1, 'page': 4, 'kind': 'manual', 'georef': dict(MAN)}])
+        c.eq((cards()[K(4)]['georef']['corners'], listing()[4]['georef']['corners']), (MAN['corners'],) * 2, 'a delivered manual calage replaces the automatic one (the card and the Map)', what='order delivered')
         r4 = pk(4, 'manual', georef=m2)
         c.eq((cards()[K(4)]['georef']['corners'], listing()[4]['georef']['corners']), (m2['corners'],) * 2, 'both exist: mine', what='order mine')
         ask({'action': 'undo', 'token': r4['token']})
         # withdraw
-        put([{**e1, 'kind': 'good', 'print': auto['print']}, {**e1, 'page': 2, 'kind': 'not-a-map'}, {**e1, 'page': 3, 'kind': 'manual', 'georef': dict(_MANUAL)}, {**e1, 'page': 8, 'kind': 'bad', 'print': cards()[K(8)]['print']},
+        put([{**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO}, {**e1, 'page': 2, 'kind': 'not-a-map'}, {**e1, 'page': 3, 'kind': 'manual', 'georef': dict(MAN)}, {**e1, 'page': 8, 'kind': 'bad', 'print': cards()[K(8)]['print']},
              {**e1, 'page': 5, 'kind': 'not-a-map'}])
         c.eq((ask({**page, 'page': 4})['reason'], ask({**page, 'page': 9})['reason'], ask({**page, 'icao': 'LFXB'})['reason']), ('no-delivered', 'unknown', 'unknown'), 'withdraw: nothing delivered for the page, no such page, not the aerodrome\'s: refused', what='withdraw refused')
         c.eq(ask({**page, 'page': 8})['reason'], 'local-verdict', 'withdraw above a verdict of mine: refused, undo that first', what='local verdict')
@@ -5068,6 +5076,7 @@ def k1803(c):
         out = open(d.path(*A.FOLDER, D.NAME), 'rb').read()
         doc = json.loads(out)
         c.eq((doc['schema'], doc['printVersion'], [(x['page'], x['kind']) for x in doc['entries']]), (1, 1, [(1, 'bad'), (2, 'not-a-map'), (3, 'not-a-map'), (5, 'withdrawn'), (8, 'good')]), 'schema 1, printVersion 1, my verdict replaces the delivered one of its page (ONE entry)', what='doc')
+        c.eq([x['georef']['corners'] for x in doc['entries'] if x['kind'] == 'good'], [GEO['corners']], 'a « good » is exported with the calage it judged', what='good georef')
         c.eq([(x['sha256'], x['page']) for x in doc['entries']], sorted((x['sha256'], x['page']) for x in doc['entries']), 'sorted by key', what='sorted')
         text = out.decode()
         c.eq([k for k in ('"at"', '\\\\', ':/', d.root, '.pdf', 'secret_name', 'titleFrom', 'verdictAt', 'token') if k in text], [], 'the file holds no instant, no path, no file name, no token', what='leaks')
@@ -5086,6 +5095,29 @@ def k1803(c):
         plan = read(_Job(), {'action': 'delivery'}, {'data': d.root})
         c.eq((cs[K(1)]['delivery'], cs[K(1)].get('deliveredBehind'), 'withdrawal' in cs[K(5)], cs[K(5)]['status'], (plan['toExport'], plan['exported'], plan['delivered'])), ('delivered', None, False, 'uncalibrated', (0, 0, 5)),
              'once the suite carries the export, my verdicts are delivered, the withdrawn one applies nothing and nobody says anything of it', what='delivered')
+        # (b): a delivered « good » carries the calage it judged; the check of position; the same check on the export
+        os.remove(d.path(*A.FOLDER, CV.NAME))      # a clean slate: none of my own verdicts, only what is delivered
+        put([{**e1, 'page': 8, 'kind': 'good', 'print': '0' * 64, 'georef': dict(MAN)}, {**e1, 'page': 2, 'kind': 'good', 'print': '0' * 64, 'georef': dict(MAN)}, {**e1, 'page': 3, 'kind': 'manual', 'georef': dict(FAR)}])
+        cs, mp = cards(), listing()
+        c.eq((cs[K(8)]['status'], cs[K(8)]['source'], cs[K(8)]['method'], cs[K(8)]['georef']['corners'], 'residualPt' in cs[K(8)], 'controlled' in cs[K(8)]), ('verified', 'delivered', 'grid', MAN['corners'], False, False),
+             'a delivered « good » whose calage differs from this workstation\'s: the judged calage is the card\'s, marked delivered, the reading of this workstation no longer describes it', what='good differs')
+        c.eq((cs[K(2)]['status'], cs[K(2)]['source'], cs[K(2)]['georef']['corners'], 'cause' in cs[K(2)]), ('verified', 'delivered', MAN['corners'], False), 'a delivered « good » on a page that this workstation could not calibrate gives it the judged calage', what='good fills')
+        c.eq((mp[8]['georef']['corners'], mp[8]['georef']['origin'], mp[2]['georef']['corners'], 'why' in mp[2]), (MAN['corners'], 'automatic', MAN['corners'], False), 'the Map takes the judged calage (the origin of a calage of the grid), no cause', what='map good')
+        c.eq((cs[K(3)].get('notApplied'), cs[K(3)]['status'], cs[K(3)].get('verdict'), 3 in mp and mp[3].get('georef')), ('too-far', 'uncalibrated', None, None), 'a delivered manual calage that lies far from its aerodrome applies nothing and says `too-far`', what='too far')
+        c.eq(read(_Job(), {'action': 'queue'}, {'data': d.root})['delivered'], {'entries': 3, 'dropped': 0, 'far': 1, 'refused': None}, 'and it is counted', what='far counted')
+        os.replace(arp, arp + '.off')
+        cs = cards()
+        c.eq((cs[K(8)].get('notApplied'), cs[K(8)]['status'], cs[K(2)].get('notApplied')), ('no-airport', 'pending', 'no-airport'), 'an aerodrome that the base of the cycle does not know: `no-airport`, nothing applied', what='no airport')
+        os.replace(arp + '.off', arp)
+        put([{**e1, 'page': 8, 'kind': 'good', 'print': '0' * 64, 'georef': {**GEO, 'corners': [[1.0, 45.0], [2.0, 44.0], [2.0, 45.0], [1.0, 44.0]]}}, {**e1, 'page': 3, 'kind': 'manual', 'georef': {**MAN, 'corners': [[1.2, 44.9], [1.9, 44.1], [1.9, 44.9], [1.2, 44.1]]}},
+             {**e1, 'page': 4, 'kind': 'good', 'print': '0' * 64}])
+        c.eq((D.read_delivered()['dropped'], len(D.read_delivered()['entries'])), (3, 0), 'a crossed quadrilateral (bow tie) for a « good » or a manual calage, and a « good » without its calage: invalid, counted', what='crossed')
+        put([{**e1, 'page': 8, 'kind': 'good', 'print': auto['print'], 'georef': {**GEO, 'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}}])
+        c.eq((cards()[K(8)]['source'], cards()[K(8)]['georef']['corners']), ('delivered', GEO['corners']), 'a delivered « good » of the very calage of this workstation: the card is the same, said delivered', what='good same')
+        # the check of position is the same when the export is written: nothing out of bounds is delivered; the owner's own calage is not checked
+        before = read(_Job(), {'action': 'delivery'}, {'data': d.root})['toExport']
+        c.eq(pk(4, 'manual', georef={**FAR})['card']['status'], 'verified', 'the owner\'s own manual calage far from its aerodrome applies (no check on his own poste)', what='own far')
+        c.eq(read(_Job(), {'action': 'delivery'}, {'data': d.root})['toExport'], before, 'but it is not exported: the same check, the export holds nothing out of bounds', what='export far')
         # the ceilings
         saved_max, saved_file = D.MAX_ENTRIES, D.MAX_FILE
         ask({'action': 'set', 'sha256': sha('queue'), 'page': 4, 'icao': 'LFXA', 'print': cards()[K(4)]['print'], 'verdict': 'not-a-map'})

@@ -1030,9 +1030,9 @@
     Q_DELIVERY = ['todo', 'exported',
       'delivered'
     ], // d'un verdict du pilote : à exporter, dans l'export (pas encore dans la suite), livré
-    Q_NOT_APPLIED = ['print',
-      'edition'
-    ], // un verdict livré qui ne s'applique pas : « faux » pour un autre calage (print), ou pour une autre édition de la carte
+    Q_NOT_APPLIED = ['print', 'edition', 'no-airport',
+      'too-far'
+    ], // un verdict livré qui ne s'applique pas : « faux » d'un autre calage (print), autre édition de la carte, terrain absent de la base (no-airport), carte trop loin de son terrain (too-far)
     MAX_CARDS = 20000,
     num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi; // NaN et Infinity échouent la comparaison
 
@@ -1126,7 +1126,8 @@
     };
     if (res.present !== true || Object.keys(res).length !== 8 || !['built', 'cards', 'stale', 'truncated', 'verdictsDropped', 'delivered']
       .every(k =>
-        own(res, k)) || !int(res.verdictsDropped, 0, 1e9) || !plain(res.delivered) || Object.keys(res.delivered).length !== 3 || !int(res
+        own(res, k)) || !int(res.verdictsDropped, 0, 1e9) || !plain(res.delivered) || Object.keys(res.delivered).length !== 4 || !int(res
+        .delivered.far, 0, 1e9) || !int(res
         .delivered.entries, 0, 1e6) ||
       !int(res.delivered.dropped, 0, 1e9) || !(res.delivered.refused === null || typeof res.delivered.refused === 'string' &&
         /^[a-z-]{1,40}$/.test(res.delivered.refused)) ||
