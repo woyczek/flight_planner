@@ -33,10 +33,12 @@
 
   /** null quand une zone est publiée (les tracks NAT, que l'appli lit d'elle-même, ne comptent pas) ou quand la publication n'a pas pu être lue (rien n'est affirmé) ;
    *  sinon { text: [fr, en, de, es], action: { label: [fr, en, de, es], href, newTab? } | null } — action « Construire » seulement sur un poste avec son lanceur ;
-   *  EN LIGNE (état noaccess et aucun lanceur : rien ne peut être publié ici) : action « Comment installer la suite », href = [fr, en, en, en] (tt(href) comme le libellé), newTab. */
+   *  EN LIGNE (état noaccess, aucun lanceur et aucune base tenue en copie : rien ne peut être publié ici) : action « Comment installer la suite », href = [fr, en, en, en] (tt(href) comme le libellé), newTab. */
   window.AeroDBBaseAbsent = async (api, launcher) => {
     const info = launcher?.info?.();
-    if (!info && (await api.state?.().catch(() => null))?.state === 'noaccess') return {
+    // « Couper l'accès » garde les bases déjà copiées : un appareil qui en tient une n'est pas « en ligne » (K1744)
+    if (!info && (await api.state?.().catch(() => null))?.state === 'noaccess' && !(await api.offline?.zones?.().catch(() => null) ||
+        []).some(z => z.cachedKb > 0)) return {
       text: TEXT.online,
       action: {
         label: HOW,

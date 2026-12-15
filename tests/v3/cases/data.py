@@ -19549,9 +19549,9 @@ def k1744(c):
         c.ok(True, 'skipped', 'SKIPPED: Node is not here: base_absent.js was not run')
         return
     script = "globalThis.window = {}; globalThis.document = { currentScript: { src: 'https://site.example/v3/frame/aerodb/base_absent.js?v=0' } };\n" + src('frame', 'aerodb', 'base_absent.js') + """
-const api = (state, base) => ({ state: () => Promise.resolve({ state }), publication: () => base ? Promise.resolve({ base }) : Promise.reject(new Error('unread')) });
+const api = (state, base, held) => ({ state: () => Promise.resolve({ state }), offline: { zones: () => Promise.resolve(held ? [{ id: 'fr', cachedKb: 1200 }, { id: 'be', cachedKb: 0 }] : [{ id: 'be', cachedKb: 0 }]) }, publication: () => base ? Promise.resolve({ base }) : Promise.reject(new Error('unread')) });
 const here = { info: () => ({ lan: false }) }, lan = { info: () => ({ lan: true }) }, f = window.AeroDBBaseAbsent;
-Promise.all([f(api('noaccess', null), null), f(api('unpublished', {}), null), f(api('noaccess', {}), here), f(api('noaccess', {}), lan), f({ publication: () => Promise.resolve({ base: {} }) }, null)])
+Promise.all([f(api('noaccess', null), null), f(api('unpublished', {}), null), f(api('noaccess', {}), here), f(api('noaccess', {}), lan), f({ publication: () => Promise.resolve({ base: {} }) }, null), f(api('noaccess', { fr: {} }, true), null)])
   .then(r => process.stdout.write(JSON.stringify(r)));"""
     out = json.loads(subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60).stdout or '[]')
     online = out[0] or {}
@@ -19563,8 +19563,8 @@ Promise.all([f(api('noaccess', null), null), f(api('unpublished', {}), null), f(
          'the gesture opens the notice in a new tab: French for French, English for the others, which the label says', what='action')
     c.eq([x and (x['text'][0], bool(x['action'])) for x in out[1:]],
          [('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False), ('Aucune base aéronautique sur ce poste.', True),
-          ('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False), ('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False)],
-         'a paired device with its repository, a workstation with its launcher, and a function asked without a state keep their sentences', what='others')
+          ('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False), ('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False), None],
+         'a paired device with its repository, a workstation with its launcher, and a function asked without a state keep their sentences; a device that cut its access but holds a base copy is not « online » (a zone is held)', what='others')
     c.ok(len(set(online['text'])) == 4 and all(len(x) == 4 for x in (online['text'], act['label'], act['href'])), '', 'four languages', what='languages')
 
 
