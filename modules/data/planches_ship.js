@@ -42,6 +42,7 @@ function entryOf(e) {
   if (!Number.isInteger(page) || page < 1 || page > 2000) return null;
   if (!withdrawn && !VERDICTS.includes(verdict) || was !== null && !VERDICTS.includes(was) || withdrawn && was === null) return null;
   return {
+    sha: String(e.sha256),
     icao: String(e.icao),
     page,
     verdict,
@@ -161,9 +162,11 @@ export function createShip(host, {
     writing = false;
     if (r?.ok !== true || !Number.isInteger(r.written) || r.written < 1) {
       draw();
-      return notify(t(r?.reason === 'busy' ? T.busy : T.failed), 'warn', {
+      // une phrase par raison de la liste fermée (busy, no-repo, too-large, bad-file, unwritable, nothing) ; le plan est relu, il a peut-être changé
+      notify(t(T.reasons[r?.reason] ?? (r?.reason === 'busy' ? T.busy : T.failed)), r?.reason === 'nothing' ? 'info' : 'warn', {
         key: NOTE
       });
+      return refresh();
     }
     open = false;
     await reload?.();
@@ -188,6 +191,9 @@ export function createShip(host, {
   });
   return {
     refresh,
+    /** Le verdict livré que le plan dit retiré pour cette carte (le `was` de son entrée « withdrawn »), ou null. */
+    wasOf: c => plan?.entries.find(e => e.verdict === 'withdrawn' && e.sha === c.sha256 && e.page === c.page && e.icao === c.icao)?.was ??
+      null,
     /** Ce poste livre-t-il (le plan a été lu) ? Le geste « Retirer le verdict livré » n'est dessiné que s'il livre. */
     delivers: () => !!plan
   };

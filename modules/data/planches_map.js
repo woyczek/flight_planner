@@ -44,8 +44,13 @@ async function readPlate(A, {
   box,
   corners
 }, signal) {
-  if (typeof A?.chartOriginal !== 'function' || !Array.isArray(box) || !corners) return {
+  if (typeof A?.chartOriginal !== 'function' || !corners) return {
     error: true
+  };
+  // la carte sans `box` : la page n'a pas été mesurée (une phrase vraie, pas « illisible »)
+  if (!Array.isArray(box)) return {
+    error: true,
+    noBox: true
   };
   try {
     for (let n = 0;; n++) {
@@ -332,10 +337,11 @@ export function createPane(host, {
       };
     }
     if (r.error) {
-      say(t(TXP.plateBad));
+      say(t(r.noBox ? TXP.notMeasured : TXP.plateBad));
       gl.hidden = true;
       return {
-        ok: false
+        ok: false,
+        noBox: !!r.noBox
       };
     }
     pic = r.pic;

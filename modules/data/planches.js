@@ -188,10 +188,10 @@ function drawSide() {
 <p class="pl-help">${esc(t(TXP.adjustHelp))}</p><div class="pl-gestures"><button type="button" class="f-btn primary" data-save ${V.writing ? 'disabled' : ''}>${esc(t(TXP.save))}</button><button type="button" class="f-btn" data-cancel>${esc(t(TXP.cancel))}</button></div>`
     );
   }
-  const fact = M.factOf(c, t, TXP, lang()),
+  const fact = M.factOf(c, t, TXP, lang(), V.ship?.wasOf(c)),
     shown = V.plate,
     // un verdict se rend sur une planche VUE : tant qu'elle n'est pas affichée, les gestes qui jugent sont éteints, la raison dessous
-    why = !canWrite() ? t(TXP.noVerdict) : !shown ? t(TXP.plateReading) : !shown.ok ? t(TXP.plateBad) : '',
+    why = !canWrite() ? t(TXP.noVerdict) : !shown ? t(TXP.plateReading) : !shown.ok ? t(shown.noBox ? TXP.notMeasured : TXP.plateBad) : '',
     label = {
       good: TXP.good,
       bad: TXP.bad,
@@ -219,9 +219,9 @@ function drawSide() {
 /** « Retirer le verdict livré » (ou « Annuler le retrait ») et sa conséquence : seulement sur le poste qui livre, pour une carte dont le verdict est livré ;
  *  une fois le retrait écrit, plus de bouton (on le défait en posant un verdict). */
 function withdrawGesture(c) {
-  if (!M.withdrawable(c) || !V.ship?.delivers() || typeof V.ctx.aerodb?.chartWithdraw !== 'function' || c.withdrawal === 'exported')
-    return '';
+  // un retrait demandé se défait (la carte ne porte plus de verdict) ; un retrait déjà dans l'export ne se défait plus ici ; sinon, un verdict livré se retire
   const undo = c.withdrawal === 'todo';
+  if (!(undo || M.withdrawable(c)) || !V.ship?.delivers() || typeof V.ctx.aerodb?.chartWithdraw !== 'function') return '';
   return `<button type="button" class="f-btn" data-gesture="${undo ? 'withdrawUndo' : 'withdraw'}" ${V.writing ? 'disabled' : ''}>${esc(t(undo ? TXP.withdrawUndo : TXP.withdraw))}</button>${undo ? '' : `<p class="pl-why" data-withdraw-why>${esc(t(TXP.withdrawWhy))}</p>`}`;
 }
 
@@ -238,7 +238,7 @@ async function withdraw(undo) {
       page: c.page,
       icao: c.icao
     },
-    r = await Promise.resolve().then(() => undo ? A.chartWithdrawUndo(k) : A.chartWithdraw(k)).catch(() => null);
+    r = await Promise.resolve().then(() => undo ? A.chartWithdrawUndo(k) : A.chartWithdraw(k)).then(norm).catch(() => null);
   if (V !== me) return;
   me.writing = false;
   if (r?.ok !== true || !r.card) {
@@ -246,6 +246,7 @@ async function withdraw(undo) {
     return refused(r?.reason);
   }
   replace(r.card);
+  me.stay = me.key; // la carte change de puce (un retrait la rend au calage automatique) : elle reste montrée là où on l'a choisie
   me.ship.refresh();
   draw();
 }
@@ -304,7 +305,7 @@ async function undoTrace(token, c) {
   const me = V,
     r = await Promise.resolve().then(() => me.ctx.aerodb.chartVerdictUndo(token)).catch(() => null);
   if (V !== me) return;
-  if (r?.ok !== true) return refused(r?.reason);
+  if (r?.ok !== true && r?.state !== 'ok') return refused(r?.reason);
   await loadTraces();
   if (V === me) note(M.fill(t(TXP.traceUndone), {
     t: nameOf(c)
@@ -395,6 +396,18 @@ function reselect() {
   draw();
 }
 
+/** La réponse d'un geste d'AeroDB (chartVerdict, chartVerdictUndo, chartWithdraw, chartWithdrawUndo : `{ state: 'ok', card, token? }`, `card` nulle si la
+ *  page n'existe plus, ou `{ state: 'busy' | 'unavailable' | 'refused', reason? }`) dans la forme que lit l'écran : `{ ok, card, token, reason }`. */
+const norm = r => r?.state === 'ok' ? {
+  ok: !!r.card,
+  card: r.card,
+  token: r.token,
+  reason: r.card ? undefined : 'unknown'
+} : r && Object.hasOwn(r, 'ok') ? r : {
+  ok: false,
+  reason: r?.state === 'busy' ? 'busy' : r?.state === 'refused' ? r.reason : undefined
+};
+
 /** La carte relue par un verdict remplace l'ancienne. */
 function replace(card) {
   const i = V.cards.findIndex(c => M.keyOf(c) === M.keyOf(card));
@@ -403,10 +416,11 @@ function replace(card) {
 
 /** Ce qu'un verdict refusé dit, jamais muet. */
 async function refused(reason) {
-  note(t(reason === 'changed' ? TXP.changed : reason === 'busy' ? TXP.writeBusy : TXP.writeBad), 'warn', {
+  const gone = reason === 'changed' || reason === 'unknown';
+  note(t(gone ? TXP.changed : reason === 'busy' ? TXP.writeBusy : TXP.withdrawRefused[reason] ?? TXP.writeBad), 'warn', {
     key: NOTE
   });
-  if (reason === 'changed') await load();
+  if (gone) await load();
 }
 
 /** Écrire un verdict ('good' | 'bad' | 'not-a-map' | 'manual') sur la carte choisie, puis la note avec « Annuler ». Un jugement enchaîne
@@ -431,7 +445,7 @@ async function verdict(kind, georef) {
         georef
       } : {})
     },
-    r = await Promise.resolve().then(() => me.ctx.aerodb.chartVerdict(v)).catch(() => null);
+    r = await Promise.resolve().then(() => me.ctx.aerodb.chartVerdict(v)).then(norm).catch(() => null);
   if (V !== me) return;
   me.writing = false;
   if (r?.ok !== true || !r.card) {
@@ -478,7 +492,7 @@ async function verdict(kind, georef) {
 /** « Annuler » de la note : la carte revient à son état d'avant et redevient la carte choisie. */
 async function undo(token) {
   const me = V,
-    r = await Promise.resolve().then(() => me.ctx.aerodb.chartVerdictUndo(token)).catch(() => null);
+    r = await Promise.resolve().then(() => me.ctx.aerodb.chartVerdictUndo(token)).then(norm).catch(() => null);
   if (V !== me) return;
   if (r?.ok !== true || !r.card) return refused(r?.reason);
   replace(r.card);
@@ -521,7 +535,7 @@ async function byHand() {
   const me = V,
     c = cardOf(me.key),
     start = c && startGeoref(c);
-  if (!start) return note(t(TXP.plateBad), 'warn', {
+  if (!start) return note(t(c && !c.georef && !c.box ? TXP.notMeasured : TXP.plateBad), 'warn', {
     key: NOTE
   });
   if (me.which === 'old') me.which = 'new';
@@ -693,6 +707,12 @@ async function load() {
   }
   me.cards = r.cards;
   me.airfields = Array.isArray(r.airfields) ? r.airfields : [];
+  // des cartes écartées par le contrôle de la file (`cardsDropped`) : dit en une ligne, la file n'est jamais vide et muette
+  if (Number.isInteger(r.cardsDropped) && r.cardsDropped > 0) note(M.fill(t(r.cardsDropped === 1 ? TXP.droppedOne : TXP.droppedMany), {
+    n: M.num(r.cardsDropped, lang(), 0)
+  }), 'warn', {
+    key: 'planches-dropped'
+  });
   if (!me.pane) frame();
   me.ship.refresh();
   if (me.linked) {

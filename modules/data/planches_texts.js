@@ -192,6 +192,42 @@ export const TXP = {
       'Der Launcher erledigt gerade eine andere Aufgabe: Der Export wurde nicht geschrieben. Versuchen Sie es danach erneut.',
       'El lanzador está haciendo otro trabajo: la exportación no se ha escrito. Vuelva a intentarlo después.'
     ],
+    // une phrase par raison de refus de l'écriture (liste fermée d'AeroDB : busy est plus haut)
+    reasons: {
+      'no-repo': ['Ce poste n’a pas le dépôt de la suite : l’export n’a pas été écrit.',
+        'This computer does not hold the suite repository: the export was not written.',
+        'Dieser Rechner hat das Repository der Suite nicht: Der Export wurde nicht geschrieben.',
+        'Este equipo no tiene el repositorio de la suite: la exportación no se ha escrito.'
+      ],
+      'too-large': ['L’export dépasserait la taille permise : il n’a pas été écrit.',
+        'The export would exceed the allowed size: it was not written.',
+        'Der Export würde die zulässige Größe überschreiten: Er wurde nicht geschrieben.',
+        'La exportación superaría el tamaño permitido: no se ha escrito.'
+      ],
+      'bad-file': ['Le fichier de l’export est invalide : il n’a pas été écrit.', 'The export file is not valid: it was not written.',
+        'Die Exportdatei ist ungültig: Sie wurde nicht geschrieben.', 'El archivo de la exportación no es válido: no se ha escrito.'
+      ],
+      unwritable: ['Le fichier de l’export ne peut pas être écrit sur ce poste.', 'The export file cannot be written on this computer.',
+        'Die Exportdatei kann auf diesem Rechner nicht geschrieben werden.',
+        'El archivo de la exportación no se puede escribir en este equipo.'
+      ],
+      'too-many': ['L’export aurait trop d’entrées : il n’a pas été écrit.',
+        'The export would have too many entries: it was not written.',
+        'Der Export hätte zu viele Einträge: Er wurde nicht geschrieben.',
+        'La exportación tendría demasiadas entradas: no se ha escrito.'
+      ],
+      invalid: ['Une entrée de l’export est invalide : il n’a pas été écrit.', 'An entry of the export is not valid: it was not written.',
+        'Ein Eintrag des Exports ist ungültig: Er wurde nicht geschrieben.',
+        'Una entrada de la exportación no es válida: no se ha escrito.'
+      ],
+      unavailable: ['Le lanceur ne répond pas : l’export n’a pas été écrit.', 'The launcher does not answer: the export was not written.',
+        'Der Launcher antwortet nicht: Der Export wurde nicht geschrieben.', 'El lanzador no responde: la exportación no se ha escrito.'
+      ],
+      nothing: ['Rien à écrire : tout ce qui est relu est déjà dans l’export.',
+        'Nothing to write: everything proofread is already in the export.',
+        'Nichts zu schreiben: Alles Geprüfte ist bereits im Export.', 'Nada que escribir: todo lo revisado ya está en la exportación.'
+      ]
+    },
     // l'action d'une ligne de la liste, en minuscules (« page 2 · calage faux »)
     act: {
       good: ['calage bon', 'good calibration', 'Kalibrierung gut', 'calibración correcta'],
@@ -210,7 +246,8 @@ export const TXP = {
   delivery: {
     todo: ['à exporter', 'to export', 'zu exportieren', 'por exportar'],
     exported: ['dans l’export', 'in the export', 'im Export', 'en la exportación'],
-    delivered: ['livré', 'delivered', 'geliefert', 'entregado']
+    delivered: ['livré', 'delivered', 'geliefert', 'entregado'],
+    'local-only': ['ce poste seulement', 'this computer only', 'nur dieser Rechner', 'solo este equipo']
   },
   deliveryFact: {
     todo: ['À exporter', 'To export', 'Zu exportieren', 'Por exportar'],
@@ -245,6 +282,23 @@ export const TXP = {
     'Mit dem nächsten Export: Bei den Testern kehrt die Karte zu ihrer eigenen Kalibrierung zurück.',
     'Con la próxima exportación: para los probadores, la carta volverá a su propia calibración.'
   ],
+  withdrawRefused: {
+    'no-delivered': ['Ce verdict n’est pas livré avec la suite : il n’y a rien à retirer.',
+      'This verdict is not delivered with the suite: there is nothing to withdraw.',
+      'Dieses Urteil wird nicht mit der Suite geliefert: Es gibt nichts zurückzunehmen.',
+      'Este veredicto no se entrega con la suite: no hay nada que retirar.'
+    ],
+    'local-verdict': ['Un verdict de ce poste passe devant le verdict livré : il n’y a rien à retirer ici.',
+      'A verdict of this computer comes before the delivered one: there is nothing to withdraw here.',
+      'Ein Urteil dieses Rechners hat Vorrang vor dem gelieferten: Hier gibt es nichts zurückzunehmen.',
+      'Un veredicto de este equipo tiene prioridad sobre el entregado: aquí no hay nada que retirar.'
+    ],
+    exported: ['Le retrait est déjà dans l’export : on le défait en posant un verdict.',
+      'The withdrawal is already in the export: it is undone by giving a verdict.',
+      'Die Rücknahme ist bereits im Export: Sie wird durch ein Urteil aufgehoben.',
+      'La retirada ya está en la exportación: se deshace poniendo un veredicto.'
+    ]
+  },
   withdrawWord: {
     todo: ['retrait à exporter', 'withdrawal to export', 'Rücknahme zu exportieren', 'retirada por exportar'],
     exported: ['retrait dans l’export', 'withdrawal in the export', 'Rücknahme im Export', 'retirada en la exportación']
@@ -281,6 +335,36 @@ export const TXP = {
     'Ihre automatische Kalibrierung weicht von der beurteilten ab: Das gelieferte Urteil wird nicht angewendet.',
     'Su calibración automática difiere de la que se juzgó: el veredicto entregado no se aplica.'
   ],
+  noAirportWhy: ['Le calage livré n’a pas pu être vérifié : ce terrain n’est pas dans la base de ce poste. Il n’est pas appliqué.',
+    'The delivered calibration could not be checked: this airfield is not in the database of this computer. It is not applied.',
+    'Die gelieferte Kalibrierung konnte nicht geprüft werden: Dieser Flugplatz ist nicht in der Datenbank dieses Rechners. Sie wird nicht angewendet.',
+    'La calibración entregada no se pudo comprobar: este aeródromo no está en la base de este equipo. No se aplica.'
+  ],
+  tooFarWhy: ['Le calage livré place la carte trop loin de son terrain : il n’est pas appliqué.',
+    'The delivered calibration places the chart too far from its airfield: it is not applied.',
+    'Die gelieferte Kalibrierung legt die Karte zu weit von ihrem Flugplatz: Sie wird nicht angewendet.',
+    'La calibración entregada sitúa la carta demasiado lejos de su aeródromo: no se aplica.'
+  ],
+  // un verdict du pilote qui reste sur ce poste : une phrase par cause (`localOnly` de la carte), le verdict en paramètre
+  localOnlyFact: {
+    'not-exportable': [
+      '{v}, sur ce poste seulement : ce calage ne peut pas être livré tel quel. Pour le livrer, calez la carte à la main.',
+      '{v}, on this computer only: this calibration cannot be delivered as it is. To deliver it, calibrate the chart by hand.',
+      '{v}, nur auf diesem Rechner: Diese Kalibrierung kann nicht so geliefert werden. Kalibrieren Sie die Karte von Hand, um sie zu liefern.',
+      '{v}, solo en este equipo: esta calibración no se puede entregar tal cual. Para entregarla, calibre la carta a mano.'
+    ],
+    'no-airport': [
+      '{v}, sur ce poste seulement : ce terrain n’est pas dans la base de ce poste, le calage n’a pas pu être vérifié. Il n’est pas livré.',
+      '{v}, on this computer only: this airfield is not in the database of this computer, the calibration could not be checked. It is not delivered.',
+      '{v}, nur auf diesem Rechner: Dieser Flugplatz ist nicht in der Datenbank dieses Rechners, die Kalibrierung konnte nicht geprüft werden. Sie wird nicht geliefert.',
+      '{v}, solo en este equipo: este aeródromo no está en la base de este equipo, la calibración no se pudo comprobar. No se entrega.'
+    ],
+    'too-far': ['{v}, sur ce poste seulement : ce calage place la carte trop loin de son terrain. Il n’est pas livré.',
+      '{v}, on this computer only: this calibration places the chart too far from its airfield. It is not delivered.',
+      '{v}, nur auf diesem Rechner: Diese Kalibrierung legt die Karte zu weit von ihrem Flugplatz. Sie wird nicht geliefert.',
+      '{v}, solo en este equipo: esta calibración sitúa la carta demasiado lejos de su aeródromo. No se entrega.'
+    ]
+  },
   otherEditionWhy: ['Votre carte n’est pas de la même édition : le calage livré n’est pas appliqué.',
     'Your chart is not the same edition: the delivered calibration is not applied.',
     'Ihre Karte ist nicht dieselbe Ausgabe: Die gelieferte Kalibrierung wird nicht angewendet.',
@@ -425,6 +509,23 @@ export const TXP = {
   noteTrace: ['{t} : tracé refusé', '{t}: track rejected', '{t}: Verlauf abgelehnt', '{t}: trazado rechazado'],
   traceUndone: ['{t} : tracé rétabli', '{t}: track restored', '{t}: Verlauf wiederhergestellt', '{t}: trazado restablecido'],
   plateReading: ['Lecture de la planche…', 'Reading the chart…', 'Blatt wird gelesen…', 'Leyendo la carta…'],
+  // une carte sans `box` (la page n'a pas été mesurée) : une phrase vraie, distincte de « illisible » (une page qui ne se lit vraiment pas)
+  notMeasured: ['Cette page n’a pas été mesurée : elle ne peut pas être calée à la main.',
+    'This page has not been measured: it cannot be calibrated by hand.',
+    'Diese Seite wurde nicht vermessen: Sie kann nicht von Hand kalibriert werden.',
+    'Esta página no se ha medido: no se puede calibrar a mano.'
+  ],
+  // des cartes que le contrôle de la file a écartées (`cardsDropped` d'AeroDB) : leur calage est illisible
+  droppedOne: ['{n} carte écartée de la file : son calage est illisible.',
+    '{n} chart left out of the queue: its calibration is unreadable.',
+    '{n} Karte aus der Liste ausgeschlossen: Ihre Kalibrierung ist unlesbar.',
+    '{n} carta excluida de la lista: su calibración es ilegible.'
+  ],
+  droppedMany: ['{n} cartes écartées de la file : leur calage est illisible.',
+    '{n} charts left out of the queue: their calibration is unreadable.',
+    '{n} Karten aus der Liste ausgeschlossen: Ihre Kalibrierung ist unlesbar.',
+    '{n} cartas excluidas de la lista: su calibración es ilegible.'
+  ],
   plateBad: ['Planche illisible : elle n’est pas affichée.', 'Unreadable chart: it is not shown.',
     'Blatt nicht lesbar: Es wird nicht angezeigt.',
     'Carta ilegible: no se muestra.'

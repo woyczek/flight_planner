@@ -102,40 +102,47 @@ def _stub(cfg):
   const patch = A => {
     const today = sessionStorage.getItem('pl-today');
     if (cfg.noReader || today === 'queue') { A.chartQueue = undefined; return A }
-    A.chartQueue = async () => cfg.queue ? cfg.queue : { state: 'ok', built: '2026-12-14T08:00:00Z', airfields: cfg.airfields, cards: structuredClone(cfg.cards) };
+    A.chartQueue = async () => cfg.queue ? cfg.queue : { state: 'ok', built: '2026-12-14T08:00:00Z', airfields: cfg.airfields, cards: structuredClone(cfg.cards), cardsDropped: cfg.dropped || 0 };
     cfg.reads = [];
     A.chartOriginal = async sha => cfg.reads.push(sha) && cfg.broken === sha ? { ok: false, error: 'not-on-disk' } : { ok: true, bytes: bytes(cfg.pdf) };
     A.runways = async icao => { const a = cfg.airfields.find(x => x.icao === icao); return a ? [{ id: '09', lat: a.lat - .004, lon: a.lon - .03 }, { id: '27', lat: a.lat + .004, lon: a.lon + .03 }] : [] };
     A.vfrRoutes = async icao => { const a = cfg.airfields.find(x => x.icao === icao); return a ? { ad: icao, points: [{ code: 'E', lat: a.lat + .03, lon: a.lon + .08 }, { code: 'W', lat: a.lat - .02, lon: a.lon - .08 }] } : null };
-    A.chartVerdict = async v => { if (cfg.refuse) return { ok: false, reason: cfg.refuse }; cfg.writes.push(structuredClone(v));
+    A.chartVerdict = async v => { if (cfg.refuse) return { state: 'refused', reason: cfg.refuse }; cfg.writes.push(structuredClone(v));
       const i = cfg.cards.findIndex(c => key(c) === key(v)), c = cfg.cards[i], token = 't' + cfg.writes.length; cfg.hist[token] = structuredClone(c);
       const next = { ...c, status: { good: 'verified', bad: 'refused', 'not-a-map': 'not-a-map', manual: 'verified' }[v.verdict], verdictAt: '2026-12-14T16:00:00Z' };
       if (v.verdict === 'manual') { next.method = 'manual'; next.georef = v.georef }
-      cfg.cards[i] = next; return { ok: true, token, card: structuredClone(next) } };
+      cfg.cards[i] = next; return { state: 'ok', token, card: structuredClone(next) } };
     cfg.refused = [];
     A.vacTraces = async icao => cfg.reviewed && icao === 'LFXA' ? { state: 'ok', traces: structuredClone(cfg.reviewed) } : { state: 'none' };
     A.chartTraces = async () => ({ state: 'ok', traces: (cfg.candidates || []).filter(t => !cfg.refused.includes(t.id)) });
     A.chartTraceRefuse = async id => { cfg.refused.push(id); return { ok: true, token: 'r:' + id } };
     A.chartVerdictUndo = async token => { cfg.undos.push(token);
       if (token.startsWith('r:')) { cfg.refused = cfg.refused.filter(x => x !== token.slice(2)); return { ok: true } }
-      const c = cfg.hist[token], i = cfg.cards.findIndex(x => key(x) === key(c)); cfg.cards[i] = c; return { ok: true, card: structuredClone(c) } };
+      const c = cfg.hist[token], i = cfg.cards.findIndex(x => key(x) === key(c)); cfg.cards[i] = c; return { state: 'ok', card: structuredClone(c) } };
     if (cfg.ship && today !== 'nodeliver') {
       const todo = () => cfg.cards.filter(c => c.delivery === 'todo'), st = () => sessionStorage.getItem('pl-ship') || 'ok';
       A.chartDeliveryPlan = async () => st() !== 'ok' ? { state: st() } : { state: 'ok',
         repo: true, exported: cfg.cards.filter(c => c.delivery === 'exported' || c.withdrawal === 'exported').length + (cfg.shipDone || 0),
-        entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict, ...(c.was ? { was: c.was } : {}) }))
-          .concat(cfg.cards.filter(c => c.withdrawal === 'todo').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: c.verdict })))
+        entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict }))
+          .concat(cfg.cards.filter(c => c.withdrawal === 'todo').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: cfg.before[key(c)].verdict })))
           .concat(structuredClone(cfg.shipExtra || [])) };
       const mine = k => cfg.cards.find(c => key(c) === key(k));
-      A.chartWithdraw = async k => { (cfg.withdraws = cfg.withdraws || []).push(k); const c = mine(k); c.withdrawal = 'todo'; return { ok: true, card: structuredClone(c) } };
-      A.chartWithdrawUndo = async k => { (cfg.withdrawUndos = cfg.withdrawUndos || []).push(k); const c = mine(k); delete c.withdrawal; return { ok: true, card: structuredClone(c) } };
+      // the real forms: a card whose delivered verdict is withdrawn carries no verdict, source or delivery any more (it goes back to its automatic calage) but `withdrawal`
+      cfg.before = {};
+      A.chartWithdraw = async k => { (cfg.withdraws = cfg.withdraws || []).push(k); const i = cfg.cards.findIndex(c => key(c) === key(k)), c = cfg.cards[i];
+        if (c.source !== 'delivered') return { state: 'refused', reason: c.verdict ? 'local-verdict' : 'no-delivered' };
+        cfg.before[key(c)] = structuredClone(c); for (const f of ['verdict', 'source', 'delivery']) delete c[f];
+        Object.assign(c, { status: 'pending', method: 'grid', withdrawal: 'todo' }); return { state: 'ok', card: structuredClone(c) } };
+      A.chartWithdrawUndo = async k => { (cfg.withdrawUndos = cfg.withdrawUndos || []).push(k); const i = cfg.cards.findIndex(c => key(c) === key(k));
+        if (cfg.cards[i].withdrawal !== 'todo') return { state: 'refused', reason: 'exported' };
+        cfg.cards[i] = structuredClone(cfg.before[key(k)]); return { state: 'ok', card: structuredClone(cfg.cards[i]) } };
       A.chartDeliver = async () => { if (cfg.shipRefuse) return { ok: false, reason: cfg.shipRefuse };
         const n = todo().length + cfg.cards.filter(c => c.withdrawal === 'todo').length + (cfg.shipExtra || []).length; cfg.delivered = (cfg.delivered || 0) + 1;
-        cfg.cards.forEach(c => { if (c.delivery === 'todo') { c.delivery = 'exported'; delete c.was } if (c.withdrawal === 'todo') c.withdrawal = 'exported' });
+        cfg.cards.forEach(c => { if (c.delivery === 'todo') c.delivery = 'exported' if (c.withdrawal === 'todo') c.withdrawal = 'exported' });
         cfg.shipDone = (cfg.shipDone || 0) + (cfg.shipExtra || []).length; cfg.shipExtra = []; return { ok: true, written: n } };
       const v0 = A.chartVerdict;
-      if (v0) A.chartVerdict = async v => { const r = await v0(v); if (r.ok) { const i = cfg.cards.findIndex(c => key(c) === key(v));
-        Object.assign(cfg.cards[i], { delivery: 'todo', verdict: v.verdict }); r.card = structuredClone(cfg.cards[i]) } return r };
+      if (v0) A.chartVerdict = async v => { const r = await v0(v); if (r.state === 'ok') { const i = cfg.cards.findIndex(c => key(c) === key(v));
+        Object.assign(cfg.cards[i], { delivery: 'todo', verdict: v.verdict, source: 'local' }); r.card = structuredClone(cfg.cards[i]) } return r };
     }
     if (today === 'verdict') A.chartVerdict = undefined;
     return A };
@@ -519,13 +526,13 @@ def ship_cards():
     export, two delivered, one pending chart whose delivered verdict is for another edition."""
     cs = cards()
     by = {c['sha256']: c for c in cs}
-    by[SHA['rnav']].update(status='verified', verdict='good', delivery='todo')
-    by[SHA['ils']].update(status='verified', verdict='good', delivery='todo', was='bad')
-    by[SHA['vacb']].update(status='refused', verdict='bad', delivery='exported')
-    by[SHA['sid']].update(status='not-a-map', method=None, verdict='not-a-map', delivery='todo')
-    by[SHA['old']].update(verdict='manual', delivery='delivered')
+    by[SHA['rnav']].update(status='verified', verdict='good', source='local', delivery='todo')
+    by[SHA['ils']].update(status='verified', verdict='good', source='local', delivery='todo', deliveredBehind=True)
+    by[SHA['vacb']].update(status='refused', verdict='bad', source='local', delivery='exported')
+    by[SHA['sid']].update(status='not-a-map', method=None, verdict='not-a-map', source='local', delivery='todo')
+    by[SHA['old']].update(verdict='manual', source='delivered', delivery='delivered')
     by[SHA['vac']].update(notApplied='edition')
-    cs.append(card('aside', 'LFXD', 'VAC', 'not-a-map', None, name='Plan d’aire', verdict='not-a-map', delivery='delivered'))
+    cs.append(card('aside', 'LFXD', 'VAC', 'not-a-map', None, name='Plan d’aire', verdict='not-a-map', source='delivered', delivery='delivered'))
     cs.append(card('print', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue, page 2', notApplied='print'))
     return cs
 
@@ -572,9 +579,9 @@ def l1406(c):
     if fr:
         c.eq(got['title'], 'Ce qui sera écrit dans l’export', 'the title of the list')
         c.eq(got['rows'], [['LFXA · Approche RNAV RWY 09', 'page 1 · calage bon'],
-                           ['LFXB · Approche ILS RWY 27', 'page 1 · calage bon, remplace le verdict livré (calage faux)'],
+                           ['LFXB · Approche ILS RWY 27', 'page 1 · calage bon'],
                            ['LFXC · Départ PELE 2B · RWY 14', 'page 1 · page écartée'],
-                           ['LFXD · Approche à vue', 'page 1 · retrait du verdict livré (page écartée)']], 'airfield, page and action; a replacement on ONE line; a withdrawal names the verdict withdrawn')
+                           ['LFXD · Approche à vue', 'page 1 · retrait du verdict livré (page écartée)']], 'airfield, page and action; a replacement says nothing more (the plan of AeroDB does not name what it replaces; the card says it); a withdrawal names the verdict withdrawn')
         c.eq(got['write'], 'Écrire l’export (4)', 'the button that writes, with its count')
         c.eq(got['note'], 'L’export est écrit sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.', 'where it is written, nothing leaves from here')
     c.ok(got['cancel'] and c.js("window.__pl.delivered || 0") == 0, str(got['cancel']), 'nothing is written before the button')
@@ -659,6 +666,14 @@ def l1407(c):
     c.until("/n’a pas été écrit/.test(document.body.textContent)", what='a refused writing is said (the launcher does another job)')
     c.eq(c.js("window.__pl.delivered || 0"), 0, 'and nothing was written')
     c.ok(c.js(_SHIP)['write'] != '', 'list', 'the list stays, the pilot can try again')
+    # one sentence per reason of the closed list
+    for reason, said in (('no-repo', 'n’a pas le dépôt'), ('too-large', 'taille permise'), ('bad-file', 'est invalide'), ('unwritable', 'ne peut pas être écrit'), ('nothing', 'Rien à écrire')):
+        c.js(f"window.__pl.shipRefuse = '{reason}'")
+        if not c.count('[data-planches] [data-ship-write]'):
+            c.tap('[data-planches] [data-ship-open]')
+        c.tap('[data-planches] [data-ship-write]')
+        c.until(f"document.body.textContent.includes('{said}')", what=f'the reason « {reason} » is said')
+        c.eq(c.js("window.__pl.delivered || 0"), 0, f'{reason}: nothing was written')
     for state in ('no-repo', 'paired', 'no-launcher'):
         c.js(f"sessionStorage.setItem('pl-ship', '{state}')")
         c.page.reload()
@@ -757,7 +772,7 @@ def l1409(c):
     c.tap('[data-planches] [data-ship-open]')
     c.tap('[data-planches] [data-ship-write]')
     c.until("window.__pl.delivered === 1 && !!document.querySelector('[data-planches] [data-ship-done]')", what='the export is written')
-    _pick(c, SHA['old'], 'LFXD', 'verified')
+    _pick(c, SHA['old'], 'LFXD', 'pending')
     got = c.js(_FACT)
     c.ok(not {'withdraw', 'withdrawUndo'} & set(c.js(gest)), str(c.js(gest)), 'once written there is no button: it is undone by giving a verdict')
     if fr:
@@ -785,14 +800,111 @@ def l1410(c):
         return
     _open(c, cards=ship_cards(), ship=True)
     c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line, on the computer that delivers')
-    named = {}
+    carried, named = {}, {}
     for sha, icao in ((SHA['old'], 'LFXD'), (SHA['aside'], 'LFXD')):
         _pick(c, sha, icao, 'verified')
+        # the verdict the card carries (« Calage à la main · verdict livré »), then the one the withdrawal says it withdraws
+        carried[sha] = c.js(_FACT)['text'].split('\u202f· ', 1)[0].split(' · ', 1)[0].lower()
         c.tap('[data-planches] [data-gesture=withdraw]')
         c.until("!!document.querySelector('[data-planches] [data-gesture=withdrawUndo]')", what='the withdrawal is asked')
-        # the verdict the line of fact says it withdraws (« Verdict livré retiré : Calage à la main »)
         named[sha] = c.js(_FACT)['sub'][0].split('\u202f: ', 1)[1].lower()
+    c.eq(named, carried, 'the line of fact of a withdrawal names the verdict that the card carried')
     c.tap('[data-planches] [data-ship-open]')
     rows = c.js(_SHIP)['rows']
     said = [r[1].split('(', 1)[1].rstrip(')') for r in rows if 'retrait du verdict livré' in r[1]]
-    c.eq(sorted(said), sorted(named.values()), 'each withdrawal of the list names the verdict that its card carried')
+    c.eq(sorted(said), sorted(carried.values()), 'each withdrawal of the list names the verdict that its card carried')
+
+
+@case('L1411', 'Cartes: a verdict that stays on this computer says so (« ce poste seulement », one sentence per cause, not counted in the line of delivery), and a delivered verdict that is not applied says why (another edition, an airfield missing from the base, a chart too far)',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the ergonomist’s words of 15 Dec 2026 (local-only, no-airport, too-far); contract of AeroDB: delivery « local-only » with the closed cause `localOnly`, `notApplied`')
+def l1411(c):
+    if c.width < 1000:
+        return
+    cs = cards()
+    by = {x['sha256']: x for x in cs}
+    by[SHA['rnav']].update(status='verified', verdict='good', source='local', delivery='local-only', localOnly='not-exportable')
+    by[SHA['ils']].update(status='verified', method='manual', verdict='manual', source='local', delivery='local-only', localOnly='no-airport')
+    by[SHA['vacb']].update(status='verified', verdict='good', source='local', delivery='local-only', localOnly='too-far', deliveredBehind=True)
+    by[SHA['vac']].update(notApplied='no-airport')
+    cs.append(card('print', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue, page 2', notApplied='too-far'))
+    _open(c, cards=cs, ship=True)
+    c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", what='the queue is drawn')
+    c.eq(c.js(_SHIP)['waiting'], '', 'a verdict that stays here is not counted in « n calages relus attendent d’être livrés »')
+    want = {
+        SHA['rnav']: ('LFXA', 'Calage bon, sur ce poste seulement : ce calage ne peut pas être livré tel quel. Pour le livrer, calez la carte à la main.'),
+        SHA['ils']: ('LFXB', 'Calage à la main, sur ce poste seulement : ce terrain n’est pas dans la base de ce poste, le calage n’a pas pu être vérifié. Il n’est pas livré.'),
+        SHA['vacb']: ('LFXB', 'Calage bon, sur ce poste seulement : ce calage place la carte trop loin de son terrain. Il n’est pas livré.')}
+    for sha, (icao, text) in want.items():
+        _pick(c, sha, icao, 'verified')
+        got = c.js(_FACT)
+        c.eq(got['text'], text, 'the sentence of the cause, with the verdict')
+        c.eq(got['word'], 'ce poste seulement', 'the word of the line, in place of « à exporter »')
+    c.eq(c.js(_FACT)['sub'], ['Un calage livré existe aussi : le vôtre passe devant.'], 'a delivered verdict behind the one of this computer is said')
+    # a delivered verdict that is not applied: the sentence of its cause
+    _pick(c, SHA['vac'], 'LFXA', 'pending')
+    got = c.js(_FACT)
+    c.eq((got['text'], got['sub']), ('Le calage livré n’a pas pu être vérifié : ce terrain n’est pas dans la base de ce poste. Il n’est pas appliqué.', []), 'no airport: a single sentence')
+    _pick(c, SHA['print'], 'LFXA', 'pending')
+    got = c.js(_FACT)
+    c.eq((got['text'], got['sub']), ('Le calage livré place la carte trop loin de son terrain : il n’est pas appliqué.', []), 'too far: a single sentence')
+
+
+@case('L1412', 'Cartes: « Caler à la main » works on a page that was never calibrated and whose card carries NO `box` (a SID, a STAR: the real queue serves `box` only with a calibration)',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the real queue of AeroDB (tools/charts_queue.py): no box without georef; the ergonomist’s question of 15 Dec 2026 on the SID')
+def l1412(c):
+    if c.width < 1000:
+        return
+    cs = cards()
+    for x in cs:
+        if x['sha256'] == SHA['star']:
+            x.pop('box', None)  # as the real queue serves an uncalibrated page today
+    _open(c, cards=cs)
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]')
+    c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact of the STAR')
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel: the chart is laid and can be moved')
+    c.ok(c.count('[data-planches] .pa-layer polygon') == 1, 'plate', 'the chart is laid at the airfield, its four corners can be moved')
+
+
+@case('L1413', 'Cartes: a card without `box` says a true sentence (« Cette page n’a pas été mesurée : elle ne peut pas être calée à la main. »), in the drawing zone and under the gestures, never « Planche illisible »; a page that really cannot be read keeps « Planche illisible »',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist’s words of 15 Dec 2026')
+def l1413(c):
+    cs = cards()
+    for x in cs:
+        if x['sha256'] == SHA['star']:
+            x.pop('box', None)
+    _open(c, cards=cs)
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]')
+    c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact of the STAR')
+    c.until("!!document.querySelector('[data-planches] [data-why]')", what='the reason is written under the gestures')
+    want = {'fr': 'Cette page n’a pas été mesurée\u202f: elle ne peut pas être calée à la main.',
+            'en': 'This page has not been measured: it cannot be calibrated by hand.',
+            'de': 'Diese Seite wurde nicht vermessen: Sie kann nicht von Hand kalibriert werden.',
+            'es': 'Esta página no se ha medido: no se puede calibrar a mano.'}[c.lang]
+    c.eq(c.text('[data-planches] [data-why]'), want, 'under the gestures')
+    c.eq(c.text('[data-planches] [data-msg]'), want, 'in the drawing zone')
+    c.ok('Planche illisible' not in c.js("document.body.textContent") and 'Unreadable chart' not in c.js("document.body.textContent"), 'no-illegible', 'never « illisible » for a page that was not measured')
+
+
+@case('L1414', 'Cartes: charts left out of the queue by the check are said in one line (« n cartes écartées de la file : leur calage est illisible. »), one and several, in four languages',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist’s words and the condition of the Sécurisation session of 15 Dec 2026: the queue is never empty and mute')
+def l1414(c):
+    _open(c, dropped=2)
+    want = {'fr': '2 cartes écartées de la file\u202f: leur calage est illisible.', 'en': '2 charts left out of the queue: their calibration is unreadable.',
+            'de': '2 Karten aus der Liste ausgeschlossen: Ihre Kalibrierung ist unlesbar.', 'es': '2 cartas excluidas de la lista: su calibración es ilegible.'}[c.lang]
+    c.until(f"document.body.textContent.includes({want!r})", what='the line is said')
+
+
+@case('L1415', 'Cartes: ONE chart left out of the queue is said in the singular, and nothing is said when none was left out',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=False, night=False,
+      rule='the ergonomist’s words of 15 Dec 2026')
+def l1415(c):
+    _open(c, dropped=1)
+    c.until("document.body.textContent.includes('1 carte écartée de la file\\u202f: son calage est illisible.')", what='the singular')
+    c.ok('cartes écartées' not in c.js("document.body.textContent"), 'plural', 'no plural for one chart')
