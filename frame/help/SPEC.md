@@ -190,5 +190,8 @@ decisions: [DECISIONS.md](DECISIONS.md); how a module gets its help: [INTEGRATIO
   with a short tutorial:", the tutorials, ✕, and "Joining an airline? Start here" (`#settings?join=1`, the assistant of
   frame/settings/SPEC.md § 7). Closing it or opening a tutorial stores `welcomed` in
   `device/help.json`; it never comes back on that device.
+  The "Joining an airline? Start here" line is one function (`SogHelp.joinLink`), drawn by the welcome card and handed to
+  the modules as `ctx.help.joinLink()` (a promise, it loads the help itself): the "no base" card of Fuel, which replaces the welcome card while no base exists,
+  puts it under its button (same text, same address, same gesture: a tap counts as the welcome seen).
 - Offline: the English and French texts are in the frame's service worker list; the captures are kept at their first
   view.

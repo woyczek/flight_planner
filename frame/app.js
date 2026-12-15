@@ -5329,8 +5329,8 @@
           with: besideOf(entry.id)
         });
       },
-      // ctx.help : open() ouvre le panneau d'aide déjà posé (l'aide est alors chargée), link() est une adresse
       help: Object.freeze({
+        joinLink: () => need('help').then(() => SogHelp.joinLink(helpCtx())).catch(() => null),
         open: subject => window.SogHelp ? SogHelp.forModule(entry.id, $('fView')).open(subject) : false,
         link: (m = entry.id) => `#help?m=${encodeURIComponent(m)}`
       }),

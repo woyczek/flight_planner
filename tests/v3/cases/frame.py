@@ -20080,3 +20080,20 @@ def k1745(c):
             md = (ROOT / 'frame' / 'help' / f'{app}.{l}.md').read_text(encoding='utf-8')
             c.ok('references-air' not in md, f'{app}.{l}', 'the reference texts are the end of the Pilot manual only')
     c.check_errors()
+
+
+@case('K1746', 'The line « Joining an airline? Start here » of the welcome card is also given to a module (ctx.help.joinLink): the same text, the same address #settings?join=1, and a tap on it counts as the welcome seen (device/help.json welcomed), as on the welcome card; the welcome card keeps it', 'K',
+      tags=('help',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='15 Dec 2026 (the ergonomist, after reading the captures of the « no base » card): the line of the validated mock-up must not disappear when the first-steps card replaces the welcome card; one text, one gesture, written once in frame/help/help.js (SogHelp.joinLink) and handed to the modules by ctx.help.joinLink; the module draws it, the frame owns what it says and does')
+def k1746(c):
+    c.open('help', docs=LEVEL3)
+    c.until("window.SogHelp && typeof SogHelp.joinLink === 'function'", timeout=20000, what='the help is loaded')
+    idx = {'fr': 0, 'en': 1, 'de': 2, 'es': 3}[c.lang]
+    r = c.js("""async idx => { const puts = [], ctx = { t: x => x[idx], own: { get: async () => ({}), put: async (p, v) => { puts.push([p, Object.keys(v)]); return true } } },
+        p = SogHelp.joinLink(ctx), a = p.querySelector('a');
+      const before = puts.length; a.click(); await new Promise(r => setTimeout(r, 50));
+      return { tag: p.tagName, links: p.querySelectorAll('a').length, href: a.getAttribute('href'), text: a.textContent, want: SogHelp.T.welcomeImport[idx], before, puts, nav: location.hash } }""", idx)
+    c.eq([r['tag'], r['links'], r['href'], r['text'] == r['want'] and len(r['text']) > 10], ['P', 1, '#settings?join=1', True], 'one paragraph with one link: the text of the welcome card in the language of the screen, towards the wizard « Join the company »', what='the line')
+    c.eq([r['before'], [x[0] for x in r['puts']], 'welcomed' in r['puts'][0][1]], [0, ['device/help.json'], True], 'nothing is written until the tap; the tap notes the welcome as seen (device/help.json: welcomed), as on the welcome card', what='the gesture')
+    c.ok(c.js("() => typeof SogHelp.welcome === 'function' && SogHelp.welcome.toString().includes('joinLink(')"), '', 'the welcome card draws the same line (one text, one gesture)')
+    c.check_errors()

@@ -316,8 +316,8 @@
     if (d.open) await fills.get(d)(); // resté ouvert sur cet appareil : son texte est là dès qu'il est posé
     return d;
   }
-  /** ctx.help d'un module : open(sujet) ouvre son panneau (au paragraphe dont le sujet en gras commence par sujet) ;
-   *  link(id) rend l'adresse d'un chapitre. */
+  /** ctx.help d'un module : open(sujet) ouvre son panneau (au paragraphe dont le sujet en gras commence par sujet, l'aide est alors chargée) ;
+   *  link(id) rend l'adresse d'un chapitre ; joinLink() (frame/app.js, SogHelp.joinLink) rend, par une promesse (il charge l'aide lui-même : la carte d'un module est dessinée avant), la ligne « Vous rejoignez une compagnie ? » de l'accueil, texte et geste ; null si l'aide ne se charge pas. */
   function forModule(id, view) {
     return Object.freeze({
       open(subject = '') {
@@ -396,6 +396,18 @@
     const cur = c.design?.()?.density === 'compact' ? 'compact' : 'comfort';
     return `<div data-density-row><span>${esc(c.t(T.welcomeDensity))} :</span><div class="f-pills" role="radiogroup" aria-label="${esc(c.t(T.welcomeDensity))}">${['comfort', 'compact'].map(k => `<label class="f-pill"><input type="radio" name="welcomeDensity" data-density-pick="${k}" ${cur === k ? 'checked' : ''}><span>${esc(c.t(T.welcomeDensities[k]))}</span></label>`).join('')}</div></div>`;
   };
+  /** La ligne « Vous rejoignez une compagnie ? Commencez ici » (lien vers l'assistant « Rejoindre la compagnie ») : celle de la carte d'accueil, qui la pose, et celle que ctx.help.joinLink() rend à un module dont la carte
+   *  remplace l'accueil (la carte « base absente » de Carburant, 15 déc. 2026, l'ergonome) : un seul texte, un seul geste. Importer une configuration vaut ouverture : l'accueil ne revient plus (welcomed). */
+  function joinLink(c) {
+    const p = document.createElement('p'),
+      a = document.createElement('a');
+    a.href = '#settings?join=1';
+    a.dataset.import = '';
+    a.textContent = c.t(T.welcomeImport);
+    a.onclick = () => welcomed(c);
+    p.append(a);
+    return p;
+  }
   /** Carte d'accueil de la première ouverture : les tutoriels ; null une fois vue (posée une fois, fermée, ou un tutoriel ouvert). */
   async function welcome(c) {
     const s = (await c.own.get('device/help.json').catch(() => null)) || {};
@@ -408,7 +420,7 @@
     const d = document.createElement('div');
     d.className = 'f-card f-welcome';
     d.dataset.welcome = '';
-    d.innerHTML = `<div class="f-row"><b>${esc(c.t(T.welcome))}</b><button type="button" data-x aria-label="${esc(c.t(T.close))}">✕</button></div><ul>${list}</ul><p class="f-muted">${esc(c.t(T.welcomeLater))}</p>${densityRow(c)}<p><a href="#settings?join=1" data-import>${esc(c.t(T.welcomeImport))}</a></p>`;
+    d.innerHTML = `<div class="f-row"><b>${esc(c.t(T.welcome))}</b><button type="button" data-x aria-label="${esc(c.t(T.close))}">✕</button></div><ul>${list}</ul><p class="f-muted">${esc(c.t(T.welcomeLater))}</p>${densityRow(c)}`;
     d.querySelector('[data-x]').onclick = () => {
       d.remove();
       welcomed(c);
@@ -417,8 +429,7 @@
       ...(c.design?.() || {}),
       density: i.dataset.densityPick
     })));
-    // importer une configuration vaut ouverture : la carte ne revient plus
-    d.querySelector('[data-import]').onclick = () => welcomed(c);
+    d.append(joinLink(c));
     return d;
   }
   /** Écran d'un tutoriel (#help?t=<id>) : « ← Le manuel », le texte et ses captures, puis le tutoriel suivant ; la
@@ -587,6 +598,7 @@
     files,
     screen,
     welcome,
+    joinLink,
     seen,
     densityNews,
     split,
