@@ -5,9 +5,46 @@ Une section par version publiée, la plus récente en tête, écrite à chaque r
 effectuer** (ce que chacun doit faire après la mise à jour), **notes** (limites connues, points d'attention, à venir).
 Entre deux versions, le pied de page affiche le commit en cours (`v4.6.0+abc1234`).
 
-## 6.0.0-alpha.6 — testers’ build, not tagged
+## 6.0.0-alpha.6 — 15 December 2026
 
-The archive handed to the beta testers. The release notes are written when the version is tagged.
+Sixth alpha of the **Pilot** and **Company** applications (V3), after the alpha.5 of 27 November, and the first one handed
+to beta testers: an archive to unzip on a computer, with its installation notice in French and English. The Map lays
+the charts of an aerodrome and reads its traffic circuit on the VAC; Fuel writes the navigation plan and says when no
+aeronautical base exists; the aeronautical data gain readers and say which one built each file; the launcher lists its
+jobs and lets you cut them. This is still an alpha: the screen texts are written in French only, and some gaps are
+known (see Notes › Known gaps).
+
+### Summary
+
+- **First steps**: on a computer with no aeronautical base, Fuel, Data and Settings say it in one sentence with one
+  gesture (« Construire une base »); a device never set up shows no error; the installation notice names Linux as it
+  names the Mac (`lancer.sh`, Python 3.11 to 3.14, Chrome, Chromium or Edge).
+- **Map, charts**: the charts of an aerodrome (VAC, approach charts, heliport charts) open through the launcher, are
+  kept on the workstation, calibrated and laid on the map, with the aerodrome plan under the chart; « Cartes du vol »
+  says per aerodrome what is missing; the traffic circuit is read on the VAC, its hand arrows always point towards the
+  runway, and what comes from the author's reviewed traces says so; a navigation plan is a view of the Map's sheet.
+- **Fuel**: the navigation plan of the flight is written; one wind triangle and one conversion of the climb and descent
+  speeds; the first step says that there is no aeronautical base; an incomplete aircraft sheet is named by « Auto » and
+  the quote; a greyed « Auto » says why under the level row.
+- **Aeronautical data and procedures**: new readers (Croatian arrivals, Bosnia and Herzegovina, the connecting tables
+  and plans of the eAIP, compact designated points), each file and each index entry says which reader and which SIA base
+  made it, a State is « à faire » when its base was rebuilt with other positions, and a build that stops says so once, at
+  the head.
+- **Launcher and workstation**: « Travaux du lanceur » lists what the launcher does, who asked and why, and lets you
+  cut it; the reading of a PDF has two separate budgets, a start and a calculation, and a hostile page can no longer
+  hold a reader without end; pdf.js is served by the suite, no longer by a CDN.
+- **Settings and reports**: Administration lists the hosts the page can contact, About carries one « Version » line with
+  its state and « Check now »; a report can carry pasted screenshots and can be cancelled, restored and commented from
+  the device that wrote it.
+
+### Actions to take
+
+1. **Testers**: unzip the archive and follow the installation notice (`docs/tutorial/installation.fr.md` or `.en.md`),
+   start the launcher, open `/frame/`.
+2. **A workstation already on the alpha.5**: take the new archive (or pull `v3`), restart the launcher (its Python verbs
+   and jobs changed), then reload `/frame/`.
+3. **Aeronautical base**: build it before attaching your repository (an aircraft base built on its own is then set aside
+   in `data_avant_<date>/`, not erased).
 
 ### Notes
 
@@ -30,6 +67,7 @@ The archive handed to the beta testers. The release notes are written when the v
   repository, trigram, bases). “Cut access” removes the token, and appears only when a GitHub or GitLab access is set;
   “Repartir de zéro” (“Start again from scratch”) only empties the reference copies, needs the network and touches
   neither the token nor the profile; only “clear the site data”, in the browser, starts again from nothing.
+- On a very busy computer, reading a PDF (VAC chart, procedures) can stop without an answer. The message then names the step that blocked; starting the read again is enough. A fix is being studied.
 - Never played yet: a real country build, the SIA download, the `.cmd` files by double-click, the Mac, Linux (launcher, Python, Chrome, Chromium or Edge), and “Download”
   with the network.
 

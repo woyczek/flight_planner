@@ -8,6 +8,18 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+
+### V3
+
+## [6.0.0-alpha.6] — 2026-12-15
+
+Sixth alpha of the **Pilot** and **Company** applications (V3), after the alpha.5 of 27 November, and the first one handed
+to beta testers: an archive to unzip on a computer, with its installation notice in French and English. The Map lays
+the charts of an aerodrome and reads its traffic circuit on the VAC; Fuel writes the navigation plan and says when no
+aeronautical base exists; the aeronautical data gain readers and say which one built each file; the launcher lists its
+jobs and lets you cut them. This is still an alpha: the screen texts are written in French only, and some gaps are
+known (see Notes › Known gaps).
+
 - **A PDF reading process has two budgets** (case K81 was red once in a full pass, two 60 s delays, never reproduced): the process now says “up” as soon as it runs, the start has 180 s (a slow start on a loaded machine is no longer taken for a trapped PDF), the reading keeps its 60 s, and the message says which one ran out (“the reading process did not start after N s” / “reading given up after 60 s”); a process that never starts is stopped, none is left behind (case K1747).
 - Leaving Fuel or Data while the “no aeronautical base” answer is still loading no longer raises an error.
 - **A device never set up shows no error** (the ergonomist, 15 Dec 2026, for the testers who open the online address first): the status block no longer carries « Data access not set on this device — Tap to set the access » when there is neither a launcher nor a repository (the screens that need the base already say it is missing); the manual says so in four languages; case K1742 keeps the contract on a blank profile (only the trigram asks for attention, no error line or note, the data layer « this device », a quiet console).
