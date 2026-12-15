@@ -1497,7 +1497,7 @@ const TX = {
   when30: ['Dans 30 min (30 min de plus à chaque appui)', 'In 30 min (30 min more at each press)',
     'In 30 Min. (bei jedem Tippen 30 Min. mehr)', 'Dentro de 30 min (30 min más en cada pulsación)'
   ],
-  whenNow: ['Maint.', 'Now', 'Jetzt', 'Ahora'],
+  whenNow: ['Maintenant', 'Now', 'Jetzt', 'Ahora'], // l'ergonome, 15/12 : en entier, jamais abrégé (« Maint. » = Maintenance ?) (K1781)
   whenNowLong: ['Maintenant (météo observée)', 'Now (observed weather)', 'Jetzt (beobachtetes Wetter)',
     'Ahora (tiempo observado)'
   ],

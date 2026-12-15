@@ -30,7 +30,7 @@ les types publiés, et en dernier le code tapé tel quel. Un aéronef de la comp
 sinon celle de son type, sinon une estimation du type — le devis le dit alors « approché ». L'immatriculation et
 l'indicatif choisis suivent le vol jusqu'au compte rendu. La ligne « Croisière » dit d'où vient la consommation ; lue dans la table régime / débit de la fiche, elle dit les deux régimes et, quand la table a plusieurs altitudes, les deux courbes entre lesquelles le niveau est interpolé (« 2400 rpm entre 2300 et 2500 rpm, entre les courbes de 4000 et 8000 ft »). La table ne sert que si deux de ses lignes chiffrées encadrent le régime de croisière (ou si une ligne est à ce régime) : sinon, c'est le débit de croisière saisi dans la fiche qui compte, jamais la ligne la plus proche prolongée.
 
-À côté de la date, l'horloge « +30 » pose le vol dans 30 min (arrondi aux 5 min ; chaque appui ajoute 30 min) et « Maint. » revient à l'heure courante : la météo des terrains (le TAF s'il couvre cette heure) et les vents en altitude sont relus aussitôt.
+À côté de la date, l'horloge « +30 » pose le vol dans 30 min (arrondi aux 5 min ; chaque appui ajoute 30 min) et « Maintenant » revient à l'heure courante : la météo des terrains (le TAF s'il couvre cette heure) et les vents en altitude sont relus aussitôt.
 
 <a id="fuel-theme"></a>**Famille et série.** Sous la date, « Famille » et « Série » disent ce que vous allez faire : un vol de fret, de passagers, d'essais, une mission SAR… Facultatives, elles sont remplies par la mission que vous préparez et ne proposent que les familles de votre compagnie (une compagnie commerciale : CAT · Transport aérien commercial). Le compte rendu les reprend et peut les changer : oubliées ici, elles se choisissent là.
 

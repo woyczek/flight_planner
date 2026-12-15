@@ -14514,6 +14514,30 @@ def k1749(c):
     c.check_errors()
 
 
+@case('K1781', 'The date button of the flight says « Maintenant » in full in French (« Maint. » read as Maintenance); the three other languages unchanged; at 390 the word '
+      'is whole, inside the screen: the row goes to the line rather than shorten it', 'K', tags=('fuel',), designs=('standard',), screens=True, langs4=True,
+      rule='The relay, 15 Dec 2026 (the ergonomist: « Maintenant », written in full; if it does not fit at 390 the row goes to the line, never abbreviated); invented flight')
+def k1781(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=flight_docs())
+    wait_quote(c)
+    to_step(c, 0)
+    btn = f'{FUEL} [data-do=whennow]'
+    c.until(f"!!document.querySelector('{btn}')", timeout=15000, what='the date button')
+    c.eq(norm(c.text(btn) or ''), {'fr': 'Maintenant', 'en': 'Now', 'de': 'Jetzt', 'es': 'Ahora'}[c.lang],
+         'the word in full in French (red before: « Maint. »), the other languages unchanged', what='word')
+    got = c.js(f"""(() => {{ const b = document.querySelector('{btn}'), f = b.closest('.f-field'), r = b.getBoundingClientRect(), q = f.getBoundingClientRect();
+      return {{ whole: b.scrollWidth <= b.clientWidth + 1, inField: r.right <= q.right + 1 && r.left >= q.left - 1, inScreen: r.right <= innerWidth,
+        page: document.documentElement.scrollWidth <= innerWidth }} }})()""")
+    c.eq(got, {'whole': True, 'inField': True, 'inScreen': True, 'page': True}, 'at 390: the word whole, inside its field and the screen, the page not wider',
+         what='390')
+    c.js(f"document.querySelector('{btn}').scrollIntoView({{block: 'center'}})")
+    c.settle()
+    if c.lang == 'fr':
+        c.shot(f'K1781_{c.design}_390_{c.lang}_maintenant.png')
+    c.check_errors()
+
+
 @case('F379', 'A verdict kept with a route taken from the computation is a DATED fact: same rules (rad.start) and same reading '
       '(rad.reading) as an answer of the session, or the rules in force not learnt yet: « Contrôle du {date}, règles en vigueur à partir du '
       '{rad.start} : '
