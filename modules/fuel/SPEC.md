@@ -314,6 +314,9 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   **The missing base comes first** (the ergonomist, 15 Dec 2026, lot B; F447): while `AeroDB.baseAbsent()` answers (`no_base.js`, kept in
   `S.noBase`), `missing` says `base` and `say` says nothing; the card at the top speaks alone: no « Aucune fiche » under the level decision,
   no result bar. With a base, the sheet is the cause again (F443). The Sheets tab stays.
+  Under its button, the card carries the line « Vous rejoignez une compagnie ? Commencez ici » of the welcome card (the ergonomist, 15 Dec 2026:
+  it is on the validated mock-up): text and gesture are the help's (`ctx.help.joinLink`, a promise that loads the help), laid as they are,
+  once, in both states (online; launcher without a base). K1743.
   No TAS read (F445): cruiseSource gives none and no reader falls back on a default — no quote (`quote()` returns null), « Auto » and the
   level decision say the phrase; the flight keeps `quote.nav` without times (`nav_plan.js` `navLegs` / `timeless`: each leg its distance
   and track, times and speeds null) and the cause (`sheet_gaps.js` `carry`: fields, labels, sheet), for the Map to say it with `sayRaw`;

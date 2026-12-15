@@ -19973,6 +19973,19 @@ def k1742(c):
       tags=('settings',), designs=('standard',), screens=False, night=False, langs4=True,
       rule='15 Dec 2026 (the ergonomist, lot B): the trigram is asked when a remote repository is set, a write waits or a first document is to be filed; one predicate (trigramServes, app.js) for the pill, the note and the dot of the gear')
 def k1743(c):
+    # the line « Vous rejoignez une compagnie ? Commencez ici » of the welcome card, under the button of the « no base » card of Fuel (the ergonomist, 15 Dec 2026,
+    # lot B: on the validated mock-up; Features lays ctx.help.joinLink in modules/fuel/no_base.js, the text and the gesture are the help's, K1746)
+    join_text = ('Vous rejoignez une compagnie ? Commencez ici', 'Joining an airline? Start here', 'Sie treten einer Fluggesellschaft bei? Hier beginnen',
+                 '¿Se une a una aerolínea? Empiece aquí')[('fr', 'en', 'de', 'es').index(c.lang)]
+
+    def join_line(what):
+        c.until("!!document.querySelector('#fView [data-nobase] a[data-import]')", timeout=10000, what=f'{what}: the line « joining an airline » under the button (red before: gone with the welcome card)')
+        j = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim(), a = document.querySelector('#fView [data-nobase] a[data-import]'), p = a.closest('p'),
+                     prev = p.previousElementSibling;
+                     return { href: a.getAttribute('href'), text: n(a.textContent), afterButton: !!prev && !!prev.querySelector('a.f-btn'), sameCard: p.parentElement === prev?.parentElement,
+                              n: document.querySelectorAll('#fView [data-nobase] a[data-import]').length } }""")
+        c.eq(j, {'href': '#settings?join=1', 'text': norm(join_text), 'afterButton': True, 'sameCard': True, 'n': 1},
+             f'{what}: one line under the button of the card, the text and the address of the welcome card', what=f'join {what}')
     probe = """() => { const g = document.getElementById('fDevice'), w = document.getElementById('fWho'), li = document.querySelector('[data-card="status"] li[data-k="who"]');
                        return { pill: !!w && !w.hidden && getComputedStyle(w).display !== 'none', dot: g.hasAttribute('data-attn'), notes: document.querySelectorAll('#fNotes .f-note').length,
                                 asked: localStorage.getItem('sogFrame:trigramAsked'), welcome: !!document.querySelector('[data-welcome]'),
@@ -19992,6 +20005,7 @@ def k1743(c):
     g = c.js("() => { const a = document.querySelector('[data-nobase] a.f-btn'); return { href: a.href, target: a.target, rel: a.rel, text: a.textContent.trim() } }")
     c.ok(g['target'] == '_blank' and 'noopener' in g['rel'] and re.search(r'/docs/tutorial/installation\.(fr|en)\.html$', g['href']), g, 'the gesture opens the installation notice (French or English) in a new tab')
     c.eq(c.count('[data-nobase] a.f-btn'), 1, 'one gesture on the first screen', what='gestures')
+    join_line('online')
     c.eq(c.js("window.FrameData.status().then(s => s.pending)"), 0, 'nothing waits', what='pending')
     # the Status line is there, calm, and leads to the field
     c.open('settings', trigram='')
@@ -20008,6 +20022,9 @@ def k1743(c):
                                                                          content_type='application/json', body=json.dumps(status if route.request.url.split('?')[0].endswith('/__setup/status') else {})))
     c.open('fuel', trigram='')
     calm('a station with its launcher, no remote repository, nothing waiting')
+    join_line('launcher, no base')
+    c.js("() => { document.querySelector('#fView [data-nobase] a[data-import]').click(); return true }")
+    c.until_doc('device/help.json', lambda d: bool(d and d.get('welcomed')), what='a tap on the line notes the welcome as seen (device/help.json welcomed)', timeout=8000)
     # 3. a first document under pilot/ANON/ (a module wrote it with no trigram): the trigram now serves
     c.open('fuel', trigram='', docs=[['pilot/ANON/current_flight.json', {'schema': 1, 'dep': 'LFPG', 'updated_at': '2026-12-15T09:00:00Z'}, 'document']])
     c.until("(() => { const w = document.getElementById('fWho'); return !!w && !w.hidden && getComputedStyle(w).display !== 'none' })()" if not c.phone else "document.getElementById('fDevice').hasAttribute('data-attn')",

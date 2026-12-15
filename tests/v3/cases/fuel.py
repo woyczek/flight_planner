@@ -16750,9 +16750,10 @@ def f447(c):
     c.open('fuel', docs=[['device/level.json', {'level': 2}, 'cache']])
     c.settle()
     c.until("!!document.querySelector('[data-module=fuel] [data-nobase] .f-card')", timeout=15000, what='the card at the top says there is no base')
+    # the line « Vous rejoignez une compagnie ? » of the help, laid under the button when the help is loaded, is K1743's (Frame): left out of « top » here
     c.wait(800)
     r = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim(), M = document.querySelector('[data-module=fuel]'), bar = M.querySelector('[data-block="result"]');
-      return { top: [...M.querySelectorAll('[data-nobase] p')].map(p => n(p.textContent)), bar: !!bar && !!(bar.offsetWidth || bar.offsetHeight), nosheet: n(M.textContent).includes('Aucune fiche'),
+      return { top: [...M.querySelectorAll('[data-nobase] p:not(:has([data-import]))')].map(p => n(p.textContent)), bar: !!bar && !!(bar.offsetWidth || bar.offsetHeight), nosheet: n(M.textContent).includes('Aucune fiche'),
                go: M.querySelectorAll('[data-nosheet-go]').length } }""")
     c.eq(r, {'top': ['Inventé : pas de base.', 'Inventé construire'], 'bar': False, 'nosheet': False, 'go': 0},
          'no base: the card at the top alone; no result bar, no « Aucune fiche », no « Créer dans Maintenance » (red before: the bar said « Aucune fiche… » with its gesture)', what='no base')
@@ -16763,7 +16764,7 @@ def f447(c):
     c.settle()
     c.until("!!document.querySelector('[data-module=fuel] [data-block=\"result\"] a[data-nosheet-go]')", timeout=15000, what='the bar and its gesture')
     r = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim(), M = document.querySelector('[data-module=fuel]'), bar = M.querySelector('[data-block="result"]');
-      return { top: [...M.querySelectorAll('[data-nobase] p')].map(p => n(p.textContent)), bar: !!(bar.offsetWidth || bar.offsetHeight), res: n(bar.querySelector('[data-res] span').textContent) } }""")
+      return { top: [...M.querySelectorAll('[data-nobase] p:not(:has([data-import]))')].map(p => n(p.textContent)), bar: !!(bar.offsetWidth || bar.offsetHeight), res: n(bar.querySelector('[data-res] span').textContent) } }""")
     c.eq(r, {'top': [], 'bar': True, 'res': 'Aucune fiche : créez-en une dans Maintenance › Aéronefs, ou choisissez un type (estimation).'},
          'a base: no card at the top, the bar says « Aucune fiche… » again', what='base')
     c.check_errors()
