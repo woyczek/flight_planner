@@ -2188,8 +2188,12 @@ ${full}`, MAX_TEXT) : full
     const ghText = () => {
       const body = draft().text.trim(),
         first = [...body.split('\n')[0].trim()].slice(0, 60).join('');
+      // le ticket : « [<SORTE>] <module> — <titre> » (la sorte choisie, jamais « BUG » pour une demande ; le dépôt est déjà celui de la suite) ; le texte copié hors du circuit suivi garde le repère : « [<SORTE>][SOG-VIRTUAL] … »
+      const kind = `[${draft().kind.toUpperCase()}]`,
+        rest = `${ghModule()} — ${first}`;
       return {
-        title: `[BUG][SOG-VIRTUAL] ${ghModule()} — ${first}`,
+        title: `${kind} ${rest}`,
+        copyTitle: `${kind}[SOG-VIRTUAL] ${rest}`,
         body: $('[data-wc]').checked ? `${body}\n\n---\n${ghNoted().join('\n')}` : body
       };
     };
@@ -2218,10 +2222,10 @@ ${full}`, MAX_TEXT) : full
       if (e.target.closest('[data-gh-open]')) ghOpen();
       else if (e.target.closest('[data-gh-copy]')) {
         const {
-          title,
+          copyTitle,
           body
         } = ghText();
-        ghCopy(`${title}\n\n${body}`);
+        ghCopy(`${copyTitle}\n\n${body}`);
       }
     });
     on('submit', e => {

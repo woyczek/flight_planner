@@ -97,9 +97,9 @@ avez fait, ce que vous avez vu et ce que vous attendiez : la première ligne s
 
 - « Ouvrir un ticket GitHub » : la page des tickets du projet (compte GitHub gratuit) s'ouvre, déjà remplie ; relisez et
   validez. Un texte trop long est copié : collez-le dans la page.
-- « Copier le signalement » : le même texte, pour l'envoyer autrement.
+- « Copier le signalement » : le même texte, pour l'envoyer autrement ; son titre porte en plus `[SOG-VIRTUAL]`, le repère de la suite.
 
-Le titre commence par `[BUG][SOG-VIRTUAL]`. **Le ticket est public** : n'y mettez ni mot de passe, ni jeton, ni donnée
+Le titre du ticket commence par la sorte choisie entre crochets (`[BUG]`, `[REQUEST]`…), puis le module et votre titre. **Le ticket est public** : n'y mettez ni mot de passe, ni jeton, ni donnée
 personnelle. Les captures d'écran se glissent dans la page GitHub. Le bouton « Envoyer » n'apparaît que si un dépôt de
 données est rattaché : il écrit dans ce dépôt, pas chez nous.
 

@@ -19877,8 +19877,8 @@ def k1738(c):
     c.eq((u.scheme, u.netloc, u.path, sorted(q), target, features), ('https', 'github.com', '/woyczek/flight_planner/issues/new', ['body', 'title'], '_blank', 'noopener,noreferrer'),
          'the constant address, a title and a body, a new tab that knows nothing of this one', what='address')
     module = {'fr': 'Carburant', 'en': 'Fuel'}.get(c.lang)
-    c.ok(q['title'].startswith('[BUG][SOG-VIRTUAL] ') and q['title'].endswith(' — ' + first[:60]) and (not module or f' {module} — ' in q['title']),
-         q['title'], 'the title: the module and the first line, 60 signs', what='title')
+    c.ok(q['title'].startswith('[BUG] ') and 'SOG-VIRTUAL' not in q['title'] and q['title'].endswith(' — ' + first[:60]) and (not module or f' {module} — ' in q['title']),
+         q['title'], 'the title: the kind chosen, the module and the first line (60 signs); the repository is the suite\'s own, no [SOG-VIRTUAL]', what='title')
     text, _, noted = q['body'].partition('\n\n---\n')
     lines = noted.split('\n')
     c.eq(text, first + '\nDeuxième ligne', 'the text whole', what='text')
@@ -19887,7 +19887,15 @@ def k1738(c):
     c.ok('ZQX' not in q['title'] + q['body'], '', 'the trigram never leaves', what='no trigram')
     c.tap('[data-gh-copy]')
     c.until('__copied.length === 1', what='copied')
-    c.eq(c.js('__copied[0]'), q['title'] + '\n\n' + q['body'], 'the copy is the ticket, its title first', what='copy')
+    c.eq(c.js('__copied[0]'), q['title'].replace('[BUG] ', '[BUG][SOG-VIRTUAL] ', 1) + '\n\n' + q['body'], 'the copy is the ticket, its title first, with the mark of the suite (it leaves the followed circuit)', what='copy')
+    # a request goes as a request, never as « BUG »
+    c.js("document.querySelector('input[name=sg-kind][value=request]').click(); __opened.length = 0; __copied.length = 0")
+    c.tap('[data-gh-open]')
+    c.tap('[data-gh-copy]')
+    c.until('__copied.length === 1', what='copied as a request')
+    t2 = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(c.js('__opened[0][0]')).query))['title']
+    c.ok(t2.startswith('[REQUEST] ') and 'BUG' not in t2, t2, 'a request: [REQUEST] in the ticket title, no BUG', what='request title')
+    c.ok(c.js('__copied[0]').startswith('[REQUEST][SOG-VIRTUAL] '), c.js('__copied[0]')[:60], 'the copy keeps the full mark on its first line', what='request copy')
     c.tap('[data-wc]')
     c.js('__opened.length = 0')
     c.tap('[data-gh-open]')

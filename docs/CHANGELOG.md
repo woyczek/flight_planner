@@ -22,6 +22,7 @@ known (see Notes › Known gaps).
 
 - **A PDF reading process has two budgets** (case K81 was red once in a full pass, two 60 s delays, never reproduced): the process now says “up” as soon as it runs, the start has 180 s (a slow start on a loaded machine is no longer taken for a trapped PDF), the reading keeps its 60 s, and the message says which one ran out (“the reading process did not start after N s” / “reading given up after 60 s”); a process that never starts is stopped, none is left behind (case K1747).
 
+- **The GitHub ticket carries the kind the pilot chose** (the ergonomist, 15 Dec 2026, on the user's words): the title is `[<KIND>] <module> — <title>` (`[BUG]`, `[REGRESSION]`, `[ERGONOMICS]`, `[PERFORMANCE]`, `[REQUEST]`; a request no longer leaves as `[BUG]`), without `[SOG-VIRTUAL]`: the repository already is the suite's. “Copy the report” keeps the full mark on its first line (`[<KIND>][SOG-VIRTUAL] <module> — <title>`), the text that leaves the followed circuit. The installation notice says so (FR and EN). Case K1738.
 - **The first screen of the online site carries one card and one gesture** (the ergonomist, 15 Dec 2026; lot B): on the first visit (a blank profile, no launcher, no remote repository).
   The "no aeronautical base" card of Fuel says "Online version: for looking around…" with "How to install the suite" (the installation
   notice, in a new tab; AeroDB's `baseAbsent()`), and the tutorials card waits for the first base instead of standing beside it.

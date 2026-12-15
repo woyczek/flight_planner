@@ -96,9 +96,9 @@ saw and what you expected: the first line is used as the summary. Then, on any d
 
 - "Open a GitHub ticket": the project's issue page (free GitHub account) opens, already filled in; read it again and
   submit. A text that is too long is copied instead: paste it into the page.
-- "Copy the report": the same text, to send it another way.
+- "Copy the report": the same text, to send it another way; its title also carries `[SOG-VIRTUAL]`, the mark of the suite.
 
-The title starts with `[BUG][SOG-VIRTUAL]`. **The ticket is public**: put no password, no token and no personal data in
+The ticket title starts with the kind you chose in brackets (`[BUG]`, `[REQUEST]`…), then the module and your title. **The ticket is public**: put no password, no token and no personal data in
 it. Screenshots are dragged into the GitHub page. The "Send" button appears only when a data repository is attached: it
 writes into that repository, not to us.
 
