@@ -2794,7 +2794,7 @@ def l18(c):
          [1, False, True], 'D4: THE « Tout mettre à jour » is the button of the header (one, enabled): the base and the other sets that need something, its sentence ends with the one publication', what='header button')
     c.tap('[data-set-panel=proc] [data-item=K]')
     c.tap('[data-set-panel=proc] [data-item=LF]')
-    _untick(c, 'ca', 'es', 'us')
+    _untick(c, 'ca', 'es')
     c.eq([c.js("document.querySelector('[data-update-all] [data-verb=all]').disabled"), norm(_trow('proc', lang, after='  groups: {')) in norm(c.text('[data-update-all] [data-update-plan]'))], [False, True], 'the sentence names the procedures once the States are ticked', what='plan names proc')
     c.eq(c.js("(() => { const a = document.querySelector('[data-update-all]'), g = document.querySelector('details.f-group:not([data-group=base])'); return !!(a.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) })()"), True,
          'the card sits above the other groups (the base group, which the screen shows under the cycle header, comes before it: lot D3)', what='position')
@@ -2803,7 +2803,7 @@ def l18(c):
     c.eq(norm(c.text('[data-update-all] [data-stale=base]')), norm(T('staleCycle').replace('{x}', _name(prev)).replace('{y}', _name(cur))), 'cycle X out of date, to rebuild for Y, in words', what='stale line')
     _card_ok(c, 'before')
     # ---- B: the plan, ONE question; No calls nothing
-    ask_sets = ' ; '.join([f"{base_label} : 2 {_unit('zone', lang, 2)} ({', '.join(z['names'][li] for z in cfg['zones'] if z['id'] in ('fr', 'gb'))})",
+    ask_sets = ' ; '.join([f"{base_label} : 3 {_unit('zone', lang, 3)} ({', '.join(z['names'][li] for z in cfg['zones'] if z['id'] in ('fr', 'gb', 'us'))})",
                            f"{label('proc')} : 2 {_unit('state', lang, 2)} ({', '.join(name(k) for k in ORDER)})", f"{label('vfr')} : {T('cycle').replace('{c}', _name(cur))}",
                            f"{label('aircraft')} : {T('chainFleet')}"])
     ask = T('chainAsk').replace('{c}', _name(cur)).replace('{sets}', ask_sets).replace('{skipped}', '')
@@ -2836,7 +2836,7 @@ def l18(c):
     c.eq(order, [('base', 'fetch'), ('base', 'build'), ('proc', 'fetch'), ('proc', 'build'), ('vfr', 'fetch'), ('vfr', 'build'), ('aircraft', 'fetch'), ('aircraft', 'build')],
          'download then build for each set in the published order; no purge, no aircraft/publish', what='order')
     args = [p['args'] for p in st['posts'][posts0:]]
-    c.eq([args[0], args[1], args[2], args[4], args[6]], [{'zones': ['fr', 'gb'], 'personal': []}, {'zones': ['fr', 'gb'], 'personal': []}, {'states': ['K', 'LF']}, {'cycle': cyc}, {'codes': []}],
+    c.eq([args[0], args[1], args[2], args[4], args[6]], [{'zones': ['fr', 'gb', 'us'], 'personal': []}, {'zones': ['fr', 'gb', 'us'], 'personal': []}, {'states': ['K', 'LF']}, {'cycle': cyc}, {'codes': []}],
          'each set with its panel\'s choices: the ticked zones, the States, the cycle in force, the fleet\'s types', what='bodies')
     c.eq(c.js('window.__sync.calls'), [{'gesture': True}], 'ONE publication, with the gesture, once the eight jobs succeeded', what='sync')
     pubdone = T('pubDone').replace('{c}', '3').replace('{r}', '1')
@@ -19614,3 +19614,32 @@ print(json.dumps([r['ok'], r['fresh'], [os.path.isfile(os.path.join(data, rel)) 
         p = subprocess.run([sys.executable, '-c', probe, str(c.root), td], capture_output=True, text=True, encoding='utf-8', timeout=180, env={**os.environ, 'PYTHONUTF8': '1'})
     c.eq(p.returncode, 0, p.stderr[-600:], what='probe')
     c.eq(json.loads(p.stdout.strip().splitlines()[-1]), [True, False, [True, True, True], True], 'taken into the repository: nothing built is lost, the company data arrives', what='kept')
+
+
+@case('K1770', 'Données: nothing is read, downloaded or built for a country the pilot has not defined (first launch: only France is defined, the United States are not) — the list of the States of the procedures, the map, the read of the launcher (proc/status) and what is ticked are those of the DEFINED countries; the States of a country that is defined later appear',
+      'K', tags=('data',), designs=('standard',), screens=False, night=False,
+      rule="the ergonomist, 15 Dec 2026 (the user at his first launch: « je me retrouve avec une lecture des procédures USA »): the rule is in the mechanism, not in a tick removed — procList() keeps the States whose country (PROC_ZONES) is in the coverage of the workstation; the status read, the selection and the chain all start from it")
+def k1770(c):
+    cfg, _ = _fixture()
+    cfg['zones'] = [{**z, 'published': z['id'] == 'fr'} for z in cfg['zones']]
+    cfg['publication']['base'] = {'fr': cfg['publication']['base']['fr']}
+    st = _launcher(c, [_view('running')], start=(200, {'job': 'j1'}), verbs=_VERBS + ['proc/status', 'proc/fetch', 'proc/build'])
+    st['status'] = lambda args: _status({'fr': _zst('up-to-date')})
+    st['setstate'] = {'proc': {'ok': True, 'cycle': '2026-10-29', 'states': {
+        'LF': {'state': 'missing', 'reasons': [{'code': 'not-fetched'}]}, 'K': {'state': 'missing', 'reasons': [{'code': 'not-fetched'}]}}}}
+    _open(c, cfg)
+    _all_open(c)
+    c.until("document.querySelectorAll('[data-set-panel=proc] [data-item]').length > 0", timeout=15000, what='the States of the procedures')
+    items = lambda: c.js("[...document.querySelectorAll('[data-set-panel=proc] [data-item]')].map(e => e.dataset.item)")
+    c.eq(items(), ['LF'], 'only France is defined: the list of the States offers France alone, not the United States', what='list')
+    for _ in range(40):
+        if any(r[0] == 'proc' for r in st.get('setstate_reads', [])):
+            break
+        c.wait(250)
+    reads = [r[1].get('states') for r in st.get('setstate_reads', []) if r[0] == 'proc']
+    c.ok(bool(reads) and all(r == ['LF'] for r in reads), reads, 'the launcher is asked the state of France alone: it reads nothing of the United States')
+    c.eq(c.js("[...document.querySelectorAll('[data-set-panel=proc] [data-item]')].filter(e => e.checked).map(e => e.dataset.item)"), ['LF'], 'what the state read said « to do » is ticked for France only', what='ticks')
+    c.js("async () => { const Sc = await import('/modules/data/screen.js'); Sc.addZones(['us']) }")
+    c.until("document.querySelectorAll('[data-set-panel=proc] [data-item]').length === 2", timeout=10000, what='the United States are defined')
+    c.eq(items(), ['K', 'LF'], 'the pilot defines the United States: their State joins the list', what='list after')
+    c.check_errors()

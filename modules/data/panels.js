@@ -762,9 +762,11 @@ export function opAreaHtml(panel, place = 'head') {
   return `${card || bare}
     ${!mine ? '' : here ? runningHtml() : S.run ? '' : pkgLine + resultHtml(panel, !!card)}`;
 }
-/** Les États proposés aux procédures : verts et oranges de coverageByState(), dans l'ordre de leurs noms. */
+/** Les États proposés aux procédures : verts et oranges de coverageByState(), dans l'ordre de leurs noms, ET seulement ceux dont un pays est DÉFINI sur ce poste (la couverture, S.d.cov.ids) : rien n'est lu, téléchargé ni construit pour un pays que le pilote n'a pas défini (les États-Unis au premier lancement,
+ *  où seule l'Europe est activée : la liste, la carte, la lecture d'état du lanceur et la chaîne partent toutes de cette liste). */
 export function procList() {
-  return M.procItems(S.d?.byState, li());
+  const cov = new Set(S.d?.cov?.ids || []);
+  return M.procItems(S.d?.byState, li()).filter(i => M.PROC_ZONES[i.id]?.some(z => cov.has(z)));
 }
 /** Le choix d'un jeu de zones qui n'est PAS la sélection de la liste (le « Mettre à jour » d'un paquet, SOG-0188) : { ids, personal } avec la case « personnel » appliquée à ces zones ; la sélection cochée n'est pas touchée. */
 export function selectionOf(ids) {
