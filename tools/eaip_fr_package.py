@@ -5,6 +5,7 @@ Recognised by its FORM, as the Portugal eAIP is (aero_fetch.eaip_candidates): an
 date of that AIRAC folder; the package taken is the most recent one that is not later than the cycle in force (never a future cycle). An ISO image is not read.
 What is copied: the menu, the AD 2 page of each aerodrome of the menu (or of the aerodromes asked), and only the PDFs proc_sia reads (procedure_files) — never every chart. A file already in the cache is not
 copied again. When the disc holds the VAC atlas (`<disc>/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.<ICAO>.pdf`), the aerodromes it covers are written to vac-index.json in the cycle cache (the VAC itself is not copied).
+The coding tables (`AD_2_<ICAO>_DATA_*.pdf`, DATA_NAME = aero_chart_local.DATA_NAME) are copied beside the charts, with a bound of their own (MAX_DATA); they are never listed as charts.
 The CHARTS of the package (`take_charts`, SOG-0843, the relay's GO of 9 Dec 2026: the user's Downloads may lose the package) are copied by the per-page chart file (base/charts-build), never by the
 procedure readers: the AD 2 charts each AD 2 page cites whose published name says a kind of the closed list (CHART_NAME, the same as aero_chart_local.EAIP_NAME: ADC APDC GMC SID STAR IAC VAC) into
 data/local/eaip/<cycle>/, and the VAC of the atlas (AD-2.<ICAO>.pdf) into data/local/vac/<cycle>/. Same filters, same bounds; a file already there is not copied again; every file is written under a
@@ -51,7 +52,9 @@ LISTDIR = os.listdir                # every listing of this module goes through 
 _SEEN = {}                          # the last look: { signature of the launcher's folders: candidates } — one look while nothing changes at their top
 MAX_VAC = 2000
 CHART_NAME = re.compile(r'(?!.*\.\.)AD_2_([A-Z0-9]{4})_(ADC|APDC|GMC|SID|STAR|IAC|VAC)(?:_ ?[A-Za-z0-9.-]+(?: [A-Za-z0-9.-]+)*)*\.pdf', re.A)      # = aero_chart_local.EAIP_NAME (K1546)
+DATA_NAME = re.compile(r'(?!.*\.\.)AD_2_([A-Z0-9]{4})_DATA(?:_ ?[A-Za-z0-9.-]+(?: [A-Za-z0-9.-]+)*)*\.pdf', re.A)      # = aero_chart_local.DATA_NAME: the coding tables, copied beside the charts, never listed as charts
 MAX_CHARTS = 200                    # charts of one aerodrome copied by take_charts
+MAX_DATA = 200                      # coding tables (DATA) of one aerodrome copied by take_charts, a bound of their own (98 on the busiest aerodrome of a cycle): they never push a chart out of MAX_CHARTS
 DONE_NAME = 'package-charts.json'   # in data/local/eaip/ (beside the cycle folders, never in them): what one complete take_charts copied from which package (Sécurisation's remark: no re-read when all is there)
 DONE_MAX = 2 * 1024 * 1024
 DEPTH = 3
@@ -392,7 +395,7 @@ def _signature(pick):
     """What says that the package is the same one: its kind, name, cycle, date and (a zip) size, and the forms that chose the charts (a widened form reads the package again)."""
     size = os.path.getsize(pick['path']) if pick['kind'] == 'zip' else 0
     return {'kind': pick['kind'], 'name': pick['name'], 'cycle': pick['cycle'], 'mtime': int(pick['mtime'] * 1000), 'size': size,
-            'forms': [CHART_NAME.pattern, ATLAS_NAME.pattern, MAX_CHARTS, MAX_AERODROMES]}
+            'forms': [CHART_NAME.pattern, DATA_NAME.pattern, ATLAS_NAME.pattern, MAX_CHARTS, MAX_DATA, MAX_AERODROMES]}
 
 
 def _done(eaip, vac, sig):
@@ -405,8 +408,8 @@ def _done(eaip, vac, sig):
         doc, why = safe_json.loads(path.read_bytes()[:DONE_MAX + 1].decode('utf-8'))      # the common reader: a text nested too deep, NaN… are unreadable, never an exception
         if why or not isinstance(doc, dict) or set(doc) != {'package', 'eaip', 'vac'} or doc['package'] != sig:
             return None
-        lists = ((eaip, doc['eaip'], CHART_NAME), (vac, doc['vac'], ATLAS_NAME))
-        if not all(isinstance(names, list) and len(names) <= MAX_AERODROMES * MAX_CHARTS and all(isinstance(x, str) and form.fullmatch(x) for x in names) for _f, names, form in lists):
+        lists = ((eaip, doc['eaip'], (CHART_NAME, DATA_NAME)), (vac, doc['vac'], (ATLAS_NAME,)))
+        if not all(isinstance(names, list) and len(names) <= MAX_AERODROMES * (MAX_CHARTS + MAX_DATA) and all(isinstance(x, str) and any(f.fullmatch(x) for f in forms) for x in names) for _f, names, forms in lists):
             return None
         if not all(safe_path(folder, x).is_file() for folder, names, _form in lists for x in names):
             return None
@@ -464,7 +467,8 @@ def take_charts(data, dirs, calendar, cancelled=None, progress=None):
                     break
                 page = src.read(html + proc_sia.page_name(icao), PAGE_MAX)
                 if page is not None:
-                    names = [x for x in proc_sia.pdf_names(icao, page.decode('utf-8', 'replace')) if (m := CHART_NAME.fullmatch(x)) and m.group(1) == icao][:MAX_CHARTS]
+                    cited = proc_sia.pdf_names(icao, page.decode('utf-8', 'replace'))
+                    names = [x for x in cited if (m := CHART_NAME.fullmatch(x)) and m.group(1) == icao][:MAX_CHARTS] + [x for x in cited if (m := DATA_NAME.fullmatch(x)) and m.group(1) == icao][:MAX_DATA]
                     for name in names:
                         if stop():
                             stopped = True

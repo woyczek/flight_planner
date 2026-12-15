@@ -40,6 +40,7 @@ CYCLE = re.compile(r'\d{4}-\d{2}-\d{2}')
 # a space only inside a name, never two, never before « .pdf », never « .. » (the SIA publishes « …_CAT_ 1_2_3.pdf » at LFBO, « RWY_ 05-23_ENV » at LFBD)
 EAIP_NAME = re.compile(r'(?!.*\.\.)AD_2_([A-Z0-9]{4})_(ADC|APDC|GMC|SID|STAR|IAC|VAC)(?:_ ?[A-Za-z0-9.-]+(?: [A-Za-z0-9.-]+)*)*\.pdf')
 VAC_NAME = re.compile(r'AD-2\.([A-Z0-9]{4})\.pdf')
+DATA_NAME = re.compile(r'(?!.*\.\.)AD_2_([A-Z0-9]{4})_DATA(?:_ ?[A-Za-z0-9.-]+(?: [A-Za-z0-9.-]+)*)*\.pdf')      # the coding tables of the procedures: COPIED to the workstation like a chart, so that the page that opened one works off the network; NEVER listed, read, calibrated or counted as a chart (`_named` does not know them)
 VACH_NAME = re.compile(r'AD-3\.(LF\d{3}|[A-Z0-9]{4})\.pdf')      # the heliport charts of the atlas: a heliport of its own (LFnnn) or the H chart of an aerodrome
 REL = re.compile(r'(?!.*(?:\.\.|  ))(eaip|vac)/(\d{4}-\d{2}-\d{2})/([A-Za-z0-9][A-Za-z0-9._ -]{0,159}(?<! )\.pdf)')
 NAME_MAX = 160

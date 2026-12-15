@@ -4733,11 +4733,10 @@ def k1709(c):
     two = base + 'Cartes/LFZZ/AD_2_LFZZ_ADC_02.pdf'
     off = base + 'Cartes/LFZZ/AD_2_LFZZ_SID_01.pdf'
     forms = [vac.replace('www.sia.aviation-civile.gouv.fr', 'www.aurora.nats.co.uk'), base + 'Autres/LFZZ/AD_2_LFZZ_ADC_01.pdf', base + 'Cartes/LFAA/AD_2_LFZZ_ADC_01.pdf',
-             base + 'Cartes/LFZZ/AD_2_LFZZ%2FADC_01.pdf', base + 'Cartes/LFZZ/../LFZZ/AD_2_LFZZ_ADC_01.pdf', adc.replace('26_NOV', '29_OCT'), vac.replace('26_NOV', '27_NOV'),
-             base + 'Cartes/LFZZ/AD_2_LFZZ_DATA_01.pdf']
+             base + 'Cartes/LFZZ/AD_2_LFZZ%2FADC_01.pdf', base + 'Cartes/LFZZ/../LFZZ/AD_2_LFZZ_ADC_01.pdf', adc.replace('26_NOV', '29_OCT'), vac.replace('26_NOV', '27_NOV')]
     c.eq([[K.place(u) for u in (vac, adc)], [K.place(u) for u in forms]],
          [[('vac', '2026-11-26', 'AD-2.LFZZ.pdf', 'LFZZ'), ('eaip', '2026-11-26', 'AD_2_LFZZ_ADC_01.pdf', 'LFZZ')], [None] * len(forms)],
-         'another State, another folder, another aerodrome\'s folder, %2F, « .. », a date that is not the address\'s cycle, a date that is no AIRAC day, a page of points: no place', what='form')
+         'another State, another folder, another aerodrome\'s folder, %2F, « .. », a date that is not the address\'s cycle, a date that is no AIRAC day: no place', what='form')
     tmp = Path(tempfile.mkdtemp(prefix='sog-k1709-'))
     ceiling = K.CEILING
     idle = lambda: next((True for _ in range(300) if K._QUEUE['thread'] is None or time.sleep(0.02)), False)
@@ -4887,6 +4886,45 @@ def k1709(c):
     finally:
         K.CEILING = ceiling
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+
+@case('K1801', "A coding table (AD_2_<ICAO>_DATA_*.pdf) opened in the Map is kept on the workstation like a chart, so that the link that opened it works off the network — and is NEVER a chart: not listed, not read, "
+      "not calibrated, not counted, not in the queue « À vérifier » (tools/chart_keep.py place, aero_chart_local.DATA_NAME); the form is the same for the package (eaip_fr_package.DATA_NAME) and the two "
+      "other places never take it", 'K', tags=('aerodb',), static=True,
+      rule="the ergonomist, 15 Dec 2026: « le chemin par lequel l'utilisateur a ouvert la sienne marche sans réseau » ; « aucun écran n'est touché » ; « jamais calée, jamais de Superposer, ni dans la file À vérifier ni dans ses comptes » ; Sécurisation relit place()")
+def k1801(c):
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_chart_local as L
+    import aero_charts as A
+    import chart_keep as K
+    web = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026'
+    base = f'{web}/FRANCE/AIRAC-2026-11-26/html/eAIP/'
+    name = 'AD_2_LFZZ_DATA_RWY09_RNAV_CODE.pdf'
+    url = base + 'Cartes/LFZZ/' + name
+    c.eq([K.place(url), K.place(base + 'Cartes/LFZZ/AD_2_LFZZ_DATA_01.pdf')], [('eaip', '2026-11-26', name, 'LFZZ'), ('eaip', '2026-11-26', 'AD_2_LFZZ_DATA_01.pdf', 'LFZZ')],
+         'the coding tables of the SIA have a place, in the eAIP folder of their cycle', what='place')
+    bad = [base + 'Cartes/LFAA/' + name, base + 'Cartes/LFZZ/AD_2_LFZZ_DATA%2FX.pdf', base + 'Cartes/LFZZ/AD_2_LFZZ_DATA_../x.pdf', base + 'Cartes/LFZZ/AD_2_LFZZ_DATAX.pdf',
+           base + 'Cartes/LFZZ/AD_2_LFZZ_data_01.pdf', f'{web}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/' + name, url.replace('26_NOV', '29_OCT')]
+    c.eq([K.place(u) for u in bad], [None] * len(bad), 'another aerodrome\'s folder, %2F, « .. », another word, lower case, the atlas of the VAC, a date that is not the cycle of the address: no place', what='refused')
+    c.eq([bool(L.DATA_NAME.fullmatch(name)), bool(L.EAIP_NAME.fullmatch(name)), L.NAME_MAX >= len(name), L._named('eaip', name), L._named('vac', name)], [True, False, True, None, None],
+         'the form of a table is not the form of a chart: the listing of the chart file does not know it', what='forms')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k1801-'))
+    data, cache = tmp / 'data', tmp / 'cache'
+    (data / 'proc/2026-11-26').mkdir(parents=True)
+    cache.mkdir()
+    (data / 'proc/2026-11-26/LFZZ.json').write_text(json.dumps({'charts': {'base': base, 'items': [{'path': 'Cartes/LFZZ/' + name}, {'path': 'Cartes/LFZZ/AD_2_LFZZ_ADC_01.pdf'}]}}), encoding='utf-8')
+    (cache / 'table.pdf').write_bytes(b'%PDF-1.4 invented table')
+    kept = K.keep(str(data), url, str(cache / 'table.pdf'))
+    c.eq([kept, (data / 'local/eaip/2026-11-26' / name).is_file(), K.locate(str(data), url) == str(data.resolve() / 'local' / 'eaip' / '2026-11-26' / name)],
+         ['eaip/2026-11-26/' + name, True, True], 'kept once, in the folder where « Données » would put a chart, found again without a request', what='kept')
+    c.eq([[r[0] for r in L.listing(str(data), '2026-12-14', A.Counts())], K.unread(str(data)), L.state(str(data), '2026-12-14')['onDisk']], [[], [], 0],
+         'the table is not listed, not unread and not counted: the chart file, its queue and its counts never see it', what='never a chart')
 
 
 @case('K1707', "AeroDB.openChart(url, { wait, title }) (SOG-0903, « prepare, then open »): called IN THE CLICK, it opens the tab at once and writes the waiting words in it (text, never HTML), asks the launcher of "

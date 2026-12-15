@@ -66,7 +66,7 @@ def place(url):
     except ValueError:
         return None
     name = urllib.parse.unquote(last)
-    n = pattern.fullmatch(name) if len(name) <= L.NAME_MAX else None
+    n = (pattern.fullmatch(name) or (L.DATA_NAME.fullmatch(name) if root == 'eaip' else None)) if len(name) <= L.NAME_MAX else None      # a coding table (DATA) is kept like a chart, never listed (aero_chart_local.DATA_NAME)
     if not n or (folder is not None and n.group(1) != folder) or not L.REL.fullmatch(f'{root}/{cycle}/{name}'):
         return None
     return root, cycle, name, n.group(1)
