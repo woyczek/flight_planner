@@ -81,9 +81,38 @@ const TX = {
   waiting: ['En attente : {label}', 'Waiting: {label}', 'Wartet: {label}', 'En espera: {label}'],
   cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
   jobs: ['Travaux du lanceur ({n})', 'Launcher jobs ({n})', 'Starter-Aufgaben ({n})', 'Trabajos del lanzador ({n})'],
-  jobsNone: ['Travaux du lanceur', 'Launcher jobs', 'Starter-Aufgaben', 'Trabajos del lanzador']
+  jobsNone: ['Travaux du lanceur', 'Launcher jobs', 'Starter-Aufgaben', 'Trabajos del lanzador'],
+  // 15 déc. 2026 (BUGS l'a mesuré, l'ergonome a écrit les mots) : « le lanceur ne répond pas » ne se dit QUE de l'injoignable — un lanceur qui répond « pas de dépôt », qui travaille ou dont la réponse est illisible
+  // ne répond pas moins. Une clé par état, quatre langues ; les phrases déjà écrites par la suite sont reprises telles quelles (unreachable : texts.js de Données ; refused : idem ; lan : T.need.lan du cadre).
+  stDown: ['Le lanceur ne répond pas : vérifiez qu’il est lancé.', 'The launcher does not answer: check that it is running.',
+    'Der Starter antwortet nicht: prüfen Sie, ob er läuft.', 'El lanzador no responde: compruebe que está en marcha.'
+  ],
+  stBusy: ['Lecture reportée : le lanceur travaille ({op}).', 'Reading postponed: the launcher is working ({op}).',
+    'Lesen verschoben: Der Starter arbeitet ({op}).', 'Lectura aplazada: el lanzador está trabajando ({op}).'
+  ],
+  stBusyAny: ['Lecture reportée : le lanceur travaille.', 'Reading postponed: the launcher is working.',
+    'Lesen verschoben: Der Starter arbeitet.', 'Lectura aplazada: el lanzador está trabajando.'
+  ],
+  stUnread: ['Le lanceur a répondu, mais sa réponse n’a pas pu être lue.', 'The launcher answered, but its answer could not be read.',
+    'Der Starter hat geantwortet, aber seine Antwort konnte nicht gelesen werden.',
+    'El lanzador respondió, pero no se pudo leer su respuesta.'
+  ],
+  stRefused: ['Le lanceur n’accepte pas cette opération.', 'The launcher does not accept this operation.',
+    'Der Starter akzeptiert diesen Vorgang nicht.', 'El lanzador no acepta esta operación.'
+  ],
+  stLan: ['Cette fonction n’est offerte que sur l’ordinateur où tourne le lanceur, pas sur un appareil appairé.',
+    'This function is offered only on the computer that runs the launcher, not on a paired device.',
+    'Diese Funktion gibt es nur auf dem Rechner, auf dem der Starter läuft, nicht auf einem gekoppelten Gerät.',
+    'Esta función solo se ofrece en el ordenador que ejecuta el lanzador, no en un dispositivo emparejado.'
+  ]
 };
 export const WORDS = Object.freeze({
+  stDown: TX.stDown,
+  stBusy: TX.stBusy,
+  stBusyAny: TX.stBusyAny,
+  stUnread: TX.stUnread,
+  stRefused: TX.stRefused,
+  stLan: TX.stLan,
   waiting: TX.waiting,
   cancel: TX.cancel,
   jobs: TX.jobs,
@@ -99,14 +128,14 @@ export function opName(running) {
     verb = word(VERBS, r.verb) || r.verb;
   return `${[set, verb].filter(Boolean).join(' · ')}${zones}`;
 }
-/** La phrase d'un refus « busy » : « Le lanceur est pris : Base · Construire (fr, gb), depuis 2 min. » ; `o.view` : FrameJobsView (le nom et la durée du panneau, une seule mise en forme ; sans lui,
- *  le nom de la table d'ici et pas de durée), `o.now` : l'heure en ms, `o.waits` : l'appelant relance sa demande (la phrase le dit, sinon elle se tait). */
-export function busyText(running, t, o = {}) {
-  const r = running && typeof running === 'object' ? running : null,
+/** La ligne du panneau des travaux pour UN travail (`running`, ou une entrée de regen/list) : { name, dur, … } ; null sans le panneau (o.view) ou sans identifiant lisible. */
+const lineOf = (r, t, o) => {
+  const V = o.view,
     started = r && Number.isFinite(r.started) && r.started > 0 ? r.started : 0,
-    age = started ? Math.max(0, Math.floor((Number.isFinite(o.now) ? o.now : Date.now()) / 1000 - started)) : null,
-    V = o.view,
-    line = r && r.id && V?.accept && V?.view ? V.view(V.accept({
+    age = started ? Math.max(0, Math.floor((Number.isFinite(o.now) ? o.now : Date.now()) / 1000 - started)) : null;
+  return {
+    age,
+    line: r && r.id && V?.accept && V?.view ? V.view(V.accept({
       ok: true,
       place: {
         ...r,
@@ -116,7 +145,17 @@ export function busyText(running, t, o = {}) {
       }
     }), {
       t
-    }).lines[0] : null,
+    }).lines[0] : null
+  };
+};
+/** La phrase d'un refus « busy » : « Le lanceur est pris : Base · Construire (fr, gb), depuis 2 min. » ; `o.view` : FrameJobsView (le nom et la durée du panneau, une seule mise en forme ; sans lui,
+ *  le nom de la table d'ici et pas de durée), `o.now` : l'heure en ms, `o.waits` : l'appelant relance sa demande (la phrase le dit, sinon elle se tait). */
+export function busyText(running, t, o = {}) {
+  const r = running && typeof running === 'object' ? running : null,
+    {
+      age,
+      line
+    } = lineOf(r, t, o),
     op = line?.name || opName(r),
     since = line && age !== null && line.dur ? t(op ? TX.since : TX.since2, {
       d: line.dur
@@ -128,6 +167,71 @@ export function busyText(running, t, o = {}) {
       since
     });
   return o.waits === true ? `${said} ${t(TX.later)}` : said;
+}
+
+/** L'ÉTAT du lanceur d'après la réponse d'UNE demande (15 déc. 2026 : BUGS a mesuré qu'un poste neuf, sans dépôt de données, répond 200 en 2 ms `{ repo: false }` et que la page écrivait « le lanceur ne répond pas » ;
+ *  l'ergonome : cette phrase est celle de l'injoignable SEUL). Calcul pur, sans réseau : `res` est ce que rend `request()` — null (pas de réponse), { status, body, unreadable? } —, `o.lan` : la page est servie à un
+ *  appareil appairé (ses routes y sont refusées), `o.running` : le travail que le lanceur a dit en cours (409, ou regen/list lu par l'appelant). Rend { kind, tone, running? } :
+ *    'ok'         — répond, rien à dire                                          (tone '')
+ *    'norepo'     — répond (200) `repo: false` : data/ n'est pas un dépôt, ce n'est PAS un état de phrase : l'appelant dit sa propre ligne (tone '')
+ *    'busy'       — 409 ou `running` : le lanceur travaille, la lecture est reportée (tone 'grey')
+ *    'refused'    — HTTP ≥ 400 autre que 409, ou `ok: false` (ou appareil appairé)  (tone 'warn')
+ *    'unreadable' — HTTP 200 dont le corps n'est pas lu                          (tone 'warn')
+ *    'unreachable'— pas de réponse (exception du fetch, réseau, lanceur arrêté)   (tone 'warn') ; l'appelant peut la changer en 'busy' s'il lit un travail en cours (stateWith). */
+export function stateOf(res, o = {}) {
+  const b = res?.body && typeof res.body === 'object' && !Array.isArray(res.body) ? res.body : null,
+    running = o.running && typeof o.running === 'object' ? o.running : b?.running && typeof b.running === 'object' ? b.running : null;
+  if (o.lan) return {
+    kind: 'refused',
+    tone: 'warn',
+    lan: true
+  };
+  if (!res) return running ? {
+    kind: 'busy',
+    tone: 'grey',
+    running
+  } : {
+    kind: 'unreachable',
+    tone: 'warn'
+  };
+  if (res.status === 409 || b?.busy === true || (running && (res.status >= 500 || b?.ok === false))) return {
+    kind: 'busy',
+    tone: 'grey',
+    ...(running ? {
+      running
+    } : {})
+  };
+  if (res.status >= 400 || b?.ok === false) return {
+    kind: 'refused',
+    tone: 'warn',
+    status: res.status
+  };
+  if (res.unreadable || !b) return {
+    kind: 'unreadable',
+    tone: 'warn'
+  };
+  if (b.repo === false) return {
+    kind: 'norepo',
+    tone: ''
+  };
+  return {
+    kind: 'ok',
+    tone: ''
+  };
+}
+/** La phrase d'un état (rien pour 'ok' et 'norepo') ; `t` : la traduction du cadre, `o` comme busyText (view, now). */
+export function stateText(st, t, o = {}) {
+  if (st?.kind === 'unreachable') return t(TX.stDown);
+  if (st?.kind === 'unreadable') return t(TX.stUnread);
+  if (st?.kind === 'refused') return t(st.lan ? TX.stLan : TX.stRefused);
+  if (st?.kind !== 'busy') return '';
+  const {
+    line
+  } = lineOf(st.running, t, o),
+    op = line?.name || opName(st.running);
+  return op ? t(TX.stBusy, {
+    op
+  }) : t(TX.stBusyAny);
 }
 
 const refusedBusy = r => !!r && typeof r === 'object' && (r.status === 409 || r.reason === 'busy');

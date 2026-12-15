@@ -20243,3 +20243,96 @@ def k1752(c):
             c.js("() => { document.querySelector('[data-save]').click() }")
             c.until(f"[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.replace(/[\\u202f\\u00a0\\s]+/g, ' ').includes({json.dumps(norm(saved))}))", timeout=8000, what=f'{mod}: « {saved} »')
     c.check_errors()
+
+
+_K1751 = {
+    'fr': {'down': 'Le lanceur ne répond pas : vérifiez qu’il est lancé.', 'busy': 'Lecture reportée : le lanceur travaille (Base · Télécharger (fr, gb)).', 'busyAny': 'Lecture reportée : le lanceur travaille.',
+           'unread': 'Le lanceur a répondu, mais sa réponse n’a pas pu être lue.', 'refused': 'Le lanceur n’accepte pas cette opération.', 'lan': 'Cette fonction n’est offerte que sur l’ordinateur où tourne le lanceur, pas sur un appareil appairé.'},
+    'en': {'down': 'The launcher does not answer: check that it is running.', 'busy': 'Reading postponed: the launcher is working (Base · Download (fr, gb)).', 'busyAny': 'Reading postponed: the launcher is working.',
+           'unread': 'The launcher answered, but its answer could not be read.', 'refused': 'The launcher does not accept this operation.', 'lan': 'This function is offered only on the computer that runs the launcher, not on a paired device.'},
+    'de': {'down': 'Der Starter antwortet nicht: prüfen Sie, ob er läuft.', 'busy': 'Lesen verschoben: Der Starter arbeitet (Basis · Herunterladen (fr, gb)).', 'busyAny': 'Lesen verschoben: Der Starter arbeitet.',
+           'unread': 'Der Starter hat geantwortet, aber seine Antwort konnte nicht gelesen werden.', 'refused': 'Der Starter akzeptiert diesen Vorgang nicht.', 'lan': 'Diese Funktion gibt es nur auf dem Rechner, auf dem der Starter läuft, nicht auf einem gekoppelten Gerät.'},
+    'es': {'down': 'El lanzador no responde: compruebe que está en marcha.', 'busy': 'Lectura aplazada: el lanzador está trabajando (Base · Descargar (fr, gb)).', 'busyAny': 'Lectura aplazada: el lanzador está trabajando.',
+           'unread': 'El lanzador respondió, pero no se pudo leer su respuesta.', 'refused': 'El lanzador no acepta esta operación.', 'lan': 'Esta función solo se ofrece en el ordenador que ejecuta el lanzador, no en un dispositivo emparejado.'},
+}
+
+
+@case('K1751', 'The state of the launcher, said by ONE function of the frame (ctx.launcher.state, frame/lib/launcher.js): unreachable (orange, the ONLY one that says « ne répond pas »), busy (grey, « Lecture reportée : le lanceur travaille (job) », the job read on regen/list), unreadable (orange), refused (orange), answers with no repository (a state, no sentence); four languages',
+      'K', langs4=True, designs=('standard',), screens=False, night=False, tags=('frame',),
+      rule='BUGS measured (15 Dec 2026): a new workstation answers GET /__setup/sync-status?fresh=1 with HTTP 200 in 2 ms {repo: false} and the page wrote « le lanceur ne répond pas », which is false; the same words covered a refusal, an unreadable body and a busy launcher. The ergonomist wrote one key per state, four languages; no number, no invented remedy')
+def k1751(c):
+    lang = c.lang
+    say = _K1751[lang]
+    c.open('hello')
+    c.until("!!window.SogFrame", timeout=20000, what='the frame')
+    r = c.js("""async () => {
+      const L = await import('/frame/lib/launcher.js'), t = window.SogFrame.t, V = window.FrameJobsView;
+      const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const job = { id: 'j1', set: 'base', verb: 'fetch', args: { zones: ['fr', 'gb'] }, state: 'running', started: Math.floor(Date.now() / 1000) - 60, alive: 'alive' };
+      const mk = (fake, info) => L.launcherClient({ root: location.origin + '/', fetch: fake, info, ui: [() => {}, () => {}, t] }).forModule({ routes: ['regen/job'], read: [] });
+      const norm = x => x && { kind: x.kind, tone: x.tone, text: x.text.replace(/[\\u202f\\u00a0]/g, ' ') };
+      // the launcher the page asks: `list` is what regen/list says (null: it does not answer either)
+      const world = (list) => async (url) => {
+        const u = new URL(url);
+        if (u.pathname.endsWith('/regen/list')) { if (list === null) throw new TypeError('down'); return json(list); }
+        throw new TypeError('down');
+      };
+      const ask = (lc, body, status = 200, o = {}) => lc.state({ status, body, ...o });
+      const out = {};
+      const idle = { ok: true, place: null, side: null, reads: [], queue: [], locks: [] };
+      // 1. nothing answers at all: unreachable, orange
+      out.down = norm(await mk(world(null)).state(null));
+      // 2. the request got no answer but the launcher lists a job: busy (a synchronous read blocks while it works), grey
+      out.downBusy = norm(await mk(world({ ...idle, place: job })).state(null));
+      // 3. no answer to this request, the list answers with no job: still the unreachable one (the request got no answer)
+      out.downIdle = norm(await mk(world(idle)).state(null));
+      const lc = mk(world(idle));
+      // 4. a new workstation: 200 { repo: false } — it answers; not a sentence, a state of its own
+      out.norepo = norm(await ask(lc, { repo: false, divergence: { level: 'alert', reasons: [{ code: 'no_repo' }] } }));
+      // 5. a repository: nothing to say
+      out.ok = norm(await ask(lc, { ok: true, repo: true, upstream: 'origin/main' }));
+      out.okEmptyRepo = norm(await ask(lc, { repo: true }));
+      // 6. refused: HTTP >= 400, or ok:false
+      out.http404 = norm(await ask(lc, { ok: false }, 404));
+      out.http403 = norm(await ask(lc, {}, 403));
+      out.okFalse = norm(await ask(lc, { ok: false, message: 'x' }));
+      out.http500 = norm(await ask(lc, {}, 500));
+      // 7. unreadable: 200 and a body that is not read
+      out.unread = norm(await lc.state({ status: 200, body: {}, unreadable: true }));
+      out.unreadNull = norm(await lc.state({ status: 200, body: null }));
+      // 8. busy: 409 with the running job, with no job (the list names it), with none at all
+      out.busy409 = norm(await ask(lc, { ok: false, reason: 'busy', running: { id: 'j1', set: 'base', verb: 'fetch', args: { zones: ['fr', 'gb'] }, started: 1 } }, 409));
+      out.busyList = norm(await mk(world({ ...idle, place: job })).state({ status: 409, body: { ok: false, reason: 'busy' } }));
+      out.busyAny = norm(await ask(lc, { ok: false, reason: 'busy' }, 409));
+      out.busyServer = norm(await mk(world({ ...idle, place: job })).state({ status: 500, body: {} }));
+      // 9. a paired device: its routes are refused there
+      out.lan = norm(await mk(world(null), { lan: true }).state({ status: 403, body: {} }));
+      // 9b. what `call()` returns: the body as it is, { ok: false, status }, { ok: false, offline: true }
+      out.callBody = norm(await lc.state({ repo: false }));
+      out.callOk = norm(await lc.state({ ok: true, repo: true }));
+      out.callRefused = norm(await lc.state({ ok: false, status: 404, route: 'sync-status', message: 'unknown route' }));
+      out.callOffline = norm(await mk(world(null)).state({ ok: false, offline: true, route: 'sync-status' }));
+      out.callBusy = norm(await lc.state({ ok: false, status: 409, route: 'regen/job', reason: 'busy', running: { id: 'j1', set: 'base', verb: 'fetch', args: { zones: ['fr', 'gb'] }, started: 1 } }));
+      // 10. only the word « ne répond pas » of the unreachable: no other state says it
+      const sentences = [out.norepo, out.ok, out.http404, out.unread, out.busy409, out.busyAny, out.lan].map(x => x.text);
+      out.noOtherSaysIt = sentences.every(x => !/ne répond pas|does not answer|antwortet nicht|no responde/.test(x));
+      return out; }""")
+    d = lambda k, tone: {'kind': k, 'tone': tone}
+    expect = {'down': {**d('unreachable', 'warn'), 'text': norm(say['down'])},
+              'downBusy': {**d('busy', 'grey'), 'text': norm(say['busy'].replace('(fr, gb)', '(fr, gb)'))},
+              'downIdle': {**d('unreachable', 'warn'), 'text': norm(say['down'])},
+              'norepo': {**d('norepo', ''), 'text': ''}, 'ok': {**d('ok', ''), 'text': ''}, 'okEmptyRepo': {**d('ok', ''), 'text': ''},
+              'http404': {**d('refused', 'warn'), 'text': norm(say['refused'])}, 'http403': {**d('refused', 'warn'), 'text': norm(say['refused'])},
+              'okFalse': {**d('refused', 'warn'), 'text': norm(say['refused'])}, 'http500': {**d('refused', 'warn'), 'text': norm(say['refused'])},
+              'unread': {**d('unreadable', 'warn'), 'text': norm(say['unread'])}, 'unreadNull': {**d('unreadable', 'warn'), 'text': norm(say['unread'])},
+              'busy409': {**d('busy', 'grey'), 'text': norm(say['busy'])}, 'busyList': {**d('busy', 'grey'), 'text': norm(say['busy'])},
+              'busyAny': {**d('busy', 'grey'), 'text': norm(say['busyAny'])}, 'busyServer': {**d('busy', 'grey'), 'text': norm(say['busy'])},
+              'lan': {**d('refused', 'warn'), 'text': norm(say['lan'])}, 'noOtherSaysIt': True,
+              'callBody': {**d('norepo', ''), 'text': ''}, 'callOk': {**d('ok', ''), 'text': ''}, 'callRefused': {**d('refused', 'warn'), 'text': norm(say['refused'])},
+              'callOffline': {**d('unreachable', 'warn'), 'text': norm(say['down'])}, 'callBusy': {**d('busy', 'grey'), 'text': norm(say['busy'])}}
+    for k, v in expect.items():
+        got = r[k]
+        if isinstance(got, dict):
+            got = {**got, 'text': norm(got['text'])}
+        c.eq(got, v, f'state « {k} »', what=k)
+    c.check_errors()

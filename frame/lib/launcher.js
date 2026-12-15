@@ -15,10 +15,13 @@
 //     déclare aussi son annulation (« regen/job/cancel ») : elle fait partie du protocole (29 oct. 2026).
 //   · busy { text(refus), later(libellé, relance) } (SOG-0658, frame/lib/busy.js) : `text` dit « Le poste est occupé : {opération}, depuis {heure}. Votre demande partira dès qu'il aura fini. » d'après le `running` d'un
 //     refus 409 ; `later` met LA demande de l'écran en attente (« En attente : … », « Annuler ») et la relance seule quand le poste est libre (une seule par écran ; le démontage l'abandonne).
+//   · state(res) → { kind, tone, text } : l'ÉTAT du lanceur d'après la réponse d'UNE demande — injoignable (orange, la SEULE phrase « ne répond pas »), occupé (gris, « Lecture reportée : le lanceur travaille (Cartes · Lire). »), réponse illisible, refus, « répond sans dépôt » (un état, pas de phrase) ; frame/lib/busy.js stateOf/stateText (15 déc. 2026, K1751) ;
 // Ni page ni stockage ; fetch et racine donnés (le banc frame/lib/test/launcher.html les simule).
 
 import {
   busyText,
+  stateOf,
+  stateText,
   waiter,
   WORDS
 } from './busy.js';
@@ -55,6 +58,15 @@ const takesOf = b => Array.isArray(b?.takes) && b.takes.length <= 3 && b.takes.e
 const codeOf = b => typeof b?.code === 'string' && /^[a-z0-9_-]{1,30}$/.test(b.code) ? {
   code: b.code
 } : {};
+/** La réponse d'une demande ramenée à { status, body } (ou null : pas de réponse) : celle de `request()` telle quelle, ou celle de `call()` — le corps tel quel, { ok: false, status, … } d'un refus, { ok: false, offline: true } sans réponse. */
+const answerOf = a => !a || typeof a !== 'object' || a.offline === true || a.aborted === true ? null : typeof a.status === 'number' &&
+  'body' in a ? a : a.ok === false && typeof a.status === 'number' ? {
+    status: a.status,
+    body: a
+  } : {
+    status: 200,
+    body: a
+  };
 /** L'opération en cours que le lanceur dit dans un refus « busy » (`running`, SOG-0245) : un jeu fermé de champs aux types bornés (mots courts [a-z0-9_-], nombres finis, `alive` parmi quatre mots, `step`
  *  un texte de 120 signes sans caractère de commande) ; rien d'autre du corps ne passe. Sans identifiant lisible : rien (un lanceur ancien). */
 const runningOf = b => {
@@ -177,9 +189,14 @@ export function launcherClient({
     } catch {
       return null;
     }
+    let unreadable = false;
+    const body = await res.json().catch(() => (unreadable = true, {}));
     return {
       status: res.status,
-      body: await res.json().catch(() => ({}))
+      body,
+      ...(unreadable ? {
+        unreadable: true
+      } : {}) // le corps n'a pas pu être lu (body vaut {}) : l'état « réponse illisible » (stateOf)
     };
   }
 
@@ -703,6 +720,46 @@ export function launcherClient({
         jobsN = Math.min(9999, [b.place, b.side].filter(Boolean).length + n(b.reads) + n(b.queue) + n(b.locks));
       })();
     }
+    /** Le travail que le lanceur dit tenir (regen/list, lecture BORNÉE : le lanceur pris est celui qui répond le plus mal) : ses champs bornés (`runningOf`), null sans travail ou sans liste. */
+    async function jobRunning() {
+      if (info?.lan) return null;
+      const ctl = new AbortController(),
+        timer = setTimeout(() => ctl.abort(), JOBS_WAIT_MS),
+        res = await request('regen/list', {
+          signal: ctl.signal
+        }).catch(() => null).finally(() => clearTimeout(timer)),
+        b = res?.body,
+        j = res && res.status < 400 && b?.ok === true ? b.place || b.side : null;
+      return j && typeof j === 'object' ? runningOf({
+        running: j
+      }).running || null : null;
+    }
+    /** L'ÉTAT du lanceur, d'après la réponse (`request()`, ou `call()` rendu tel) d'UNE demande : { kind, tone, text, running? } — kind 'ok' | 'norepo' | 'busy' | 'refused' | 'unreadable' | 'unreachable',
+     *  tone '' | 'grey' (occupé) | 'warn' (orange : injoignable, illisible, refus), text la phrase du cadre (vide pour 'ok' et 'norepo', qui ne sont pas des états de phrase). Un lanceur occupé ou sans réponse est
+     *  interrogé sur regen/list (au plus 1,5 s) : le travail en cours est nommé « Lecture reportée : le lanceur travaille (Cartes · Lire). » ; « ne répond pas » ne se dit que de l'injoignable. */
+    async function state(answer) {
+      // la réponse de `request()` ({ status, body }) ou celle de `call()` (le corps tel quel ; { ok: false, status, … } ; { ok: false, offline: true } : aucune réponse)
+      const res = answerOf(answer);
+      const lan = !!info?.lan,
+        pre = runningOf(res?.body).running || null;
+      let st = stateOf(res, {
+        lan,
+        running: pre
+      });
+      if (st.kind === 'unreachable' || (st.kind === 'busy' && !st.running) || (st.kind === 'refused' && res?.status >= 500 && !lan)) {
+        const r = await jobRunning();
+        if (r) st = stateOf(res, {
+          lan,
+          running: r
+        });
+      }
+      return {
+        ...st,
+        text: stateText(st, tr, {
+          view: globalThis.FrameJobsView
+        })
+      };
+    }
     const jobsLink = () => info?.lan || jobsN === -1 ? null : {
       label: jobsN === null ? tr(WORDS.jobsNone) : tr(WORDS.jobs, {
         n: jobsN
@@ -728,6 +785,7 @@ export function launcherClient({
         ...info
       } : null,
       busy,
+      state,
       call,
       job,
       resume,

@@ -4010,3 +4010,10 @@ setting made in the page is seen. Closing it needs the launcher to give an opaqu
 - **Effects.** `stateLine` and `dataLine` treat it as the local transport (« Sur cet appareil », « Données : sur cet appareil, rien à synchroniser »: calm, no attention); `soon` arms two seconds instead of five minutes (the grouping exists for commits); `trigramServes` ignores a pending write when `noRepo`.
 - **Left to the modules.** The notes « … partira à la prochaine synchronisation » (aircraft sheets, report, website, missions, hello, keepdemo, conflicts) are theirs: they read `status().noRepo` and say « enregistré sur ce poste ».
 - **Case.** K1750 (390 in four languages, 1280): red before (« 2 modifications à envoyer · dans 5 min », « 2 écritures en attente »), green after; with a repository and no trigram, « Trigramme ? » is asked and the line is the sync one (the lot B rule unchanged).
+
+## 15 December 2026 — the state of the launcher, one function (case K1751)
+
+- **What.** `frame/lib/busy.js` `stateOf` (pure: the answer of one request → `unreachable` | `busy` | `refused` | `unreadable` | `norepo` | `ok`, with a tone) and `stateText` (the sentence, one key per state, four languages); `frame/lib/launcher.js` `ctx.launcher.state(res)` adds the one read that needs the network (`regen/list`, 1.5 s) to name the job when the launcher is busy or silent.
+- **Why.** BUGS measured a new workstation: HTTP 200 in 2 ms `{ repo: false }` — it answers — and the Data screen wrote « le lanceur ne répond pas ». Only a request that got no answer says it.
+- **Words.** The ergonomist's: the existing sentence for the unreachable, « Lecture reportée : le lanceur travaille ({op}). » for the busy, « Le lanceur a répondu, mais sa réponse n'a pas pu être lue. » for the unreadable, the existing « Le lanceur n'accepte pas cette opération. » and the paired-device sentence for the refusal (to confirm).
+- **Left to the caller.** `norepo` has no sentence: the Data module draws no « Publier » button and writes its own grey line. A busy read keeps the last known state (the page shows the grey line, never the orange one).
