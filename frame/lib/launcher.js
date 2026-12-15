@@ -166,8 +166,10 @@ export function launcherClient({
     method,
     json,
     text,
-    signal
+    signal,
+    quiet
   } = {}) {
+    // quiet : la lecture permanente de la pastille ; un échec par le réseau n'y dit pas le départ du lanceur (la veille du cadre le dit)
     const r = String(route || '').replace(/^\/+/, '').replace(/^__setup\//, '');
     if (!routeOf(r)) return null;
     let res;
@@ -176,6 +178,7 @@ export function launcherClient({
         method: method || (json !== undefined || text !== undefined ? 'POST' : 'GET'),
         cache: 'no-store',
         signal,
+        quiet,
         headers: {
           'X-SOG-Setup': '1',
           ...(json !== undefined ? {
@@ -709,7 +712,7 @@ export function launcherClient({
       null, // le corps de la dernière lecture (la pastille et le bloc d'état de l'en-tête le lisent : UNE lecture pour tous), null : pas de liste
       jobsAns =
       false; // la dernière lecture a eu une réponse (sinon le dernier état reste : un lanceur lent ne fait pas disparaître la pastille)
-    async function readJobs(min = 3000) {
+    async function readJobs(min = 3000, quiet = false) {
       if (info?.lan) return;
       if (Date.now() - jobsAt < min) return jobsP; // la lecture récente (ou en cours) est rendue à qui l'attend : `busy.ready()`
       jobsAt = Date.now();
@@ -718,7 +721,8 @@ export function launcherClient({
         const ctl = new AbortController(),
           timer = setTimeout(() => ctl.abort(), JOBS_WAIT_MS),
           res = await request('regen/list', {
-            signal: ctl.signal
+            signal: ctl.signal,
+            quiet
           }).catch(() => null).finally(() => clearTimeout(timer)),
           b = res?.body;
         jobsAns = !!res;
@@ -787,7 +791,7 @@ export function launcherClient({
         JOBS_WAIT_MS))]), // le compte lu, au plus JOBS_WAIT_MS : qui dessine la ligne durable l'attend, jamais plus longtemps
       /** La liste des travaux, lue au plus toutes les `min` ms (la lecture BORNÉE de « Travaux du lanceur (n) » : une seule pour tous) : { ok (le lanceur a répondu), body (la liste de BUGS, null : pas de liste) } ; la pastille de l'en-tête la relit toutes les 5 s (2 s pendant un travail). */
       list: async (o = {}) => {
-        await readJobs(o.min ?? 1500);
+        await readJobs(o.min ?? 1500, o.quiet === true);
         return {
           ok: jobsAns,
           body: jobsBody

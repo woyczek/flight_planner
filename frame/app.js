@@ -1666,7 +1666,8 @@
       if (launcherDown) void recheckLauncher();
       return r;
     } catch (e) {
-      if (e?.name !== 'AbortError') setLauncherDown(true);
+      // la lecture permanente de la pastille (quiet) ne dit pas le départ : la veille du cadre le dit, une fois
+      if (e?.name !== 'AbortError' && !a[1]?.quiet) setLauncherDown(true);
       throw e;
     }
   }
@@ -6766,7 +6767,7 @@
     APP,
     t,
     notify,
-    launcherParts: () => [launcherJobs, () => `${launcherHere?.host}|${identity.trigram}`, launcherRequest, () => identity.trigram || ''],
+    launcherParts: () => [launcherJobs, () => `${launcherHere?.host}|${identity.trigram}`, launcherRequest, () => identity.trigram || '', launcherState],
     repaint: () => FD.status().then(paintSync).catch(() => {}),
     reportProblem: seed => reportProblem(
       seed), // SOG-0878 (essais, diagnostic) : comme ctx.reportProblem, l'écran d'origine étant le module courant

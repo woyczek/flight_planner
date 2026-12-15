@@ -135,12 +135,21 @@
       }
       return; // sans lanceur : aucune lecture, aucune minuterie (un lanceur détecté plus tard relance la lecture)
     }
+    if (deps.state?.() === 'down') {
+      // le lanceur ne répond plus : la veille du cadre (toutes les 8 s) le cherche, UNE pour la pastille et l'annonce ; son retour (frame-launcher) relance la lecture
+      if (list || work) {
+        list = work = null;
+        deps.changed();
+      }
+      return;
+    }
     if (document.hidden) return; // rien n'est lu page cachée ; le retour au premier plan relit tout de suite
     busy = true;
     let r = null;
     try {
       r = await L.busy.list({
-        min: 1000
+        min: 1000,
+        quiet: true
       });
     } catch {
       r = null;
@@ -159,12 +168,13 @@
   function start() {
     const A = window.SogFrame;
     if (deps || !A?.launcherParts) return;
-    const [jobs, key, request, me] = A.launcherParts();
+    const [jobs, key, request, me, state] = A.launcherParts();
     deps = {
       jobs,
       key,
       request,
       me,
+      state,
       t: A.t,
       notify: A.notify,
       ask: A.ask,

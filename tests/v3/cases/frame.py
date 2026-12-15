@@ -14983,11 +14983,12 @@ def a428(c):
     L = LAUNCHER_TEXTS
     phone = c.width <= 760
     said = lambda k: c.js('(w) => window.__notes.filter(t => t.replace(/\\s+/g, " ").includes(w)).length', L[k][c.lang])      # noqa: E731
-    live = {'mode': 'up', 'asked': 0}                                              # asked: the surveys of the launcher (/__setup/status)
+    live = {'mode': 'up', 'asked': 0, 'listed': 0}                                 # asked: the surveys of the launcher (/__setup/status); listed: the reads of the progress pill (regen/list)
 
     def launcher(route):
         path = urllib.parse.urlparse(route.request.url).path
         live['asked'] += path.endswith('/__setup/status')
+        live['listed'] += path.endswith('/__setup/regen/list')
         if live['mode'] == 'gone':
             return route.abort()
         if live['mode'] == 'bad':
@@ -15016,9 +15017,11 @@ def a428(c):
     c.eq(got, [[norm(L['label'][c.lang]), None]] if phone else [], 'on a phone, one note says it in words, without a button; a wide screen adds nothing (its header says it)', what='note')
     if phone:
         c.shot(f'A428_{c.width}_{c.lang}_departure.png')
+    listed = live['listed']
     for _ in range(3):                                                             # still gone: the 8 s looks say nothing more
         c.page.clock.run_for(9000)
         c.wait(400)
+    c.eq(live['listed'], listed, 'one watch for the pill and the notice: the pill\'s permanent read makes no request while the launcher is gone (the 8 s look of the frame finds it again)', what='pill reads while gone')
     c.eq((state()[0], said('label')), ('down', 1 if phone else 0), 'said once for this departure, not at each look', what='once')
     live['mode'] = 'up'                                                            # it comes back: the 8 s watch finds it
     c.page.clock.run_for(9000)
