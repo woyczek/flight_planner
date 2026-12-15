@@ -161,7 +161,7 @@ def build(job, args, ctx):
     fn = ctx.get('aircraft_publish')
     if not res.get('steps') or res.get('reason') == 'cancelled':
         return res
-    if not _db_codes(os.path.join(ADB, OUTPUTS[0]), aliases_too=False):  # jamais « construction finie » pour une base sans type (rien de téléchargé)
+    if _db_codes(os.path.join(ADB, OUTPUTS[0]), aliases_too=False) == set():  # jamais « construction finie » pour une base lue SANS type (rien de téléchargé)
         return {**res, 'ok': False, 'reason': 'no-types'}
     if callable(fn):
         r = fn(job.author, True, local=True) or {}  # le lanceur décide : sans dépôt il pose la base là où l'application la lit, avec un dépôt rien

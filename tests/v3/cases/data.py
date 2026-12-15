@@ -19527,7 +19527,7 @@ print(json.dumps({'empty': run({'__aliases': {'AS350': 'AS50'}, '__meta': {}}), 
     src = lambda *parts: c.root.joinpath(*parts).read_text(encoding='utf-8')
     texts, panels = src('modules', 'data', 'texts.js'), src('modules', 'data', 'panels.js')
     c.ok("'no-types'" in src('modules', 'data', 'model_results.js') and 'TX.setSum.noTypes' in panels and panels.count("'no-types'") == 3
-         and "noTypes: ['Aucun type à construire : saisissez vos « Types OACI », puis « Télécharger » et « Construire ».'," in texts, '',
+         and "noTypes: ['Aucun type à construire : saisissez vos types OACI, puis « Télécharger » et « Construire ».'," in texts, '',
          'the page says the gesture, with the labels of the screen', what='sentence')
 
 
