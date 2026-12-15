@@ -625,9 +625,12 @@ function buildFact(id, z, step = null) {
       d
     }) : d, '');
   }
-  return factCell('build', z.state === 'failed' ? 'no' : 'todo', word(z.state === 'failed' ? 'twNo' : 'twTodo'), '', tt(T.buildNot, {
-    r: zoneReasons(id)[0] || tt(TX.zst[z.state])
-  }) + (last ? ` · ${tt(T.buildLast, { b: last })}` : ''));
+  // « jamais construit » se dit SEUL (l'ergonome, 15 déc. 2026 : « pas à jour : Jamais construite » se contredisait) ; « pas à jour » ne précède que la raison d'un pays qui a déjà été construit
+  const why = zoneReasons(id)[0] || tt(TX.zst[z.state]);
+  return factCell('build', z.state === 'failed' ? 'no' : 'todo', word(z.state === 'failed' ? 'twNo' : 'twTodo'), '', (z.state ===
+    'never-built' ? why : tt(T.buildNot, {
+      r: why
+    })) + (last ? ` · ${tt(T.buildLast, { b: last })}` : ''));
 }
 /** La cellule « publié » : seulement quand le lanceur le dit ; null sinon (un état inconnu ne dit rien). */
 function publishFact(z) {

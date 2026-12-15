@@ -19643,3 +19643,17 @@ def k1770(c):
     c.until("document.querySelectorAll('[data-set-panel=proc] [data-item]').length === 2", timeout=10000, what='the United States are defined')
     c.eq(items(), ['K', 'LF'], 'the pilot defines the United States: their State joins the list', what='list after')
     c.check_errors()
+
+
+@case('K1771', 'Données: a country NEVER built says it alone on the line of the cell « Construit » of its sheet — « Jamais construite », never « pas à jour : Jamais construite » (a sentence that contradicted itself); a country built before, to rebuild, keeps « pas à jour : … »',
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
+      rule="the ergonomist, 15 Dec 2026 (the user at his first launch, capture of the sheet of France): « pas à jour : Jamais construite » — « Jamais construit » is said alone; « pas à jour » only precedes the reason of a country that has been built")
+def k1771(c):
+    lang = c.lang
+    CW = lambda k: _trow(k, lang, after='  cw: {')
+    pre = norm(CW('buildNot').split('{r}')[0])
+    _l145_open(c, _zst('never-built', {'code': 'never-built'}), failed=False, dl_state='missing', built='')
+    note = norm(c.text('[data-sheet=is] [data-cell-note=build]'))
+    c.ok(bool(note) and pre not in note, note, 'never built: the line of the cell « Construit » does not begin « pas à jour : » — the reason stands alone')
+    c.eq(len(re.findall(r'(?i)jamais|never|nie |nunca', note)), 1, 'and says « jamais construite » ONCE', what='once')
+    c.check_errors()
