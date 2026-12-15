@@ -6872,6 +6872,30 @@ def d_atc_one_reader(c):
     c.eq(len(c.js("() => window.__rd")), 2, 'the Map left, no flight: no request', what='left')
 
 
+@case('D440', 'Before « Démarrer le vol », « Afficher la carte » of Fuel shows the prepared route on the Map: at 390 the Map (#maps?from=fuel), on a wide screen the Map in the pane beside Fuel (#fuel?with=maps); the flight is « prévu »', 'D',
+      tags=('maps', 'fuel'), screens=False, designs=('standard',),
+      rule='The relay, 15 Dec 2026 (controllers online, the user: « on a besoin de savoir quels sont les contrôleurs en ligne, avant de voler. »): « maintenant » is read on the Map, layer on, '
+           'no flight started; the Map opened from Fuel before the start must show the prepared route (fact measured by a probe the same day, held here)')
+def d_prepared_route_from_fuel(c):
+    f = _legs_flight(planned=now() + datetime.timedelta(hours=2))
+    c.open('fuel', docs=fdocs(f))
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-do=showmap]')", timeout=30000, what='« Afficher la carte » in Fuel')
+    c.js("() => { document.querySelector('[data-module=fuel] [data-do=showmap]').click(); return true }")
+    c.until("() => !!document.querySelector('[data-module=maps]')", timeout=20000, what='the Map')
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.until("() => !!(window.__mp.S && window.__mp.S.drawn && (window.__mp.S.route.points || []).length)", timeout=20000, what='the route drawn')
+    wide = c.width >= 980
+    r = c.js("""() => { const S = window.__mp.S, n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+      return { hash: location.hash, pts: S.route.points.map(p => p.id), started: !!(S.route.flight && S.route.flight.started),
+               mods: [...document.querySelectorAll('[data-module]')].map(e => e.dataset.module).sort(), planned: n((document.querySelector('.f-sheet-head .f-sheet-grip') || {}).title).includes('vol prévu') } }""")
+    c.eq(r, {'hash': '#fuel?with=maps' if wide else '#maps?from=fuel', 'pts': ['LFRS', 'LUGEN', 'NEPIX', 'LFML'], 'started': False,
+             'mods': ['fuel', 'maps'] if wide else ['maps'], 'planned': True},
+         'the prepared route on the Map before the start, the flight « prévu »' + (' (the pane beside Fuel)' if wide else ''), what='route')
+    c.shot(f'D440_standard_{c.width}.png')
+    c.check_errors()
+
+
 @case('D188', 'The time on station counted at a point (Fuel’s route.holds) is written after the point’s name on the route: « NEPIX · ⏱ 0:20 »', 'D',
       tags=('maps',), screens=False, designs=('standard',),
       rule='Features SOG 1a5409afe (CONCEPTION 11/11 § 1 bis): `route.holds` = { <point id>: { min, max, count, name } }, written by Fuel, read by the Map; the Map writes the minutes counted after the name of the point, in the route labels')
