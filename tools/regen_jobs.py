@@ -32,6 +32,7 @@ import uuid
 
 import jobs_view  # SOG-0916 : les listes fermées des champs `why` et `screen` d'un travail, la classe d'arrêt de chaque verbe, la liste des travaux
 import outbound  # le User-Agent du lanceur, chaque échec dit en console
+import safe_json  # SOG-0468 : l'UN lecteur borné des fichiers JSON non fiables
 import personal_use  # la coche « usage personnel » tenue par le lanceur (SOG-0238) : la garde de SOG-0772
 from secrets import token_urlsafe  # jeton d'un travail (le paramètre « secrets » des fonctions est un dossier)
 
@@ -341,6 +342,7 @@ class Job:
         return {**self.data, 'log': list(self.data['log'])}
 
 
+STORE_MAX = 4 * 1024 * 1024      # la taille au plus du fichier du dernier travail (tools/.regen_last.json : un travail, ses départs, la file reprise) ; au-delà il est lu comme illisible
 FAILED_MAX = 100000      # SOG-0929 : la borne du compte de lectures échouées (celle de base/charts-build)
 RANKS_MAX = 20      # SOG-0929 : « n sur m » d'un travail de plusieurs sortes (la lecture des cartes : eAIP, VAC, approches) : m au plus vingt
 QUIET_S = 120    # secondes sans signe de vie avant qu'un travail soit dit silencieux (SOG-0245)
@@ -481,10 +483,8 @@ class Jobs:
         « interrupted » ; les délais (MIN_GAP) valent par-delà un redémarrage. Fichier absent ou illisible : rien."""
         if not self.store:
             return
-        try:
-            with open(self.store, encoding='utf-8') as f:
-                v = json.load(f)
-        except (OSError, ValueError, RecursionError):      # un fichier trop profond (des milliers de crochets imbriqués) lève RecursionError, pas ValueError : il est lu comme illisible, le lanceur démarre
+        v, why = safe_json.read(self.store, STORE_MAX)      # SOG-0468 : le lecteur borné des fichiers non fiables (jamais d'exception : absent, trop gros, trop profond, illisible → rien), sans garde à soi autour d'un json.load
+        if why:
             return
         w = v.get('work') if isinstance(v, dict) else None
         if isinstance(w, dict) and isinstance(w.get('id'), str):

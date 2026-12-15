@@ -1387,7 +1387,7 @@ def k1762(c):
             ('a value of 400 digits', '{"last": {"base/update": 1' + '0' * 399 + '}}', {}), ('a boolean', json.dumps({'last': {'base/update': True}}), {}),
             ('NaN and infinities', '{"last": {"a/b": NaN, "c/d": Infinity, "e/f": -Infinity}}', {}), ('negative and far future', json.dumps({'last': {'a/b': -5, 'c/d': now + 10 ** 7}}), {}),
             ('a text value', json.dumps({'last': {'a/b': '12'}}), {}), ('a key without a slash', json.dumps({'last': {'ab': 1.0}}), {}),
-            ('100 000 nested brackets', '[' * 100000 + ']' * 100000, {}),
+            ('100 000 nested brackets', '[' * 100000 + ']' * 100000, {}), ('a file above the bound (4 MiB)', '{"last": {"a/b": 1.0}}' + ' ' * (4 * 1024 * 1024), {}), ('a repeated key (the reader keeps the last, as json does; every value is validated after)', '{"last": {"a/b": 1.0}, "last": {"c/d": 2.0}}', {('c', 'd'): 2.0}),
             ('a good value', json.dumps({'last': {'base/update': now - 100, 'x/y': 5}}), {('base', 'update'): now - 100, ('x', 'y'): 5.0})]
     for what, raw, want in raws:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
