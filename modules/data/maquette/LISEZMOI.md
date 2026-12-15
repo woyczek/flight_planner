@@ -72,3 +72,17 @@ Same queue and same chained verdicts as « Planches »; one setting on the map p
 | `ecopage_sans_carte_1280` | No PREMAR chart deposited on this computer |
 | `lien_donnees_1280` | Données keeps a state and a link « Vérifier les relevés » |
 | `file_etroite_390` | The queue in a narrow window |
+
+## Maintenance › Cartes, « Livrer mes calages » (mock-up, 15 Dec 2026)
+
+Captures only, drawn on the real page (invented data, LFXA to LFXD); to be agreed with AeroDB (the export, its fixed name, the fingerprint of the page) and the words to be given by the ergonomist. Nothing is coded. Drawn only on a computer that has the repository (no git at the root = pilot installation: the writing verb is refused and the button is not drawn at all, not even greyed). 1280 px only.
+The gesture writes an export under a fixed name in `data/local/charts/`; AeroDB copies it into the code. Delivered calibrations travel with the application.
+
+| Capture (`livrer_v2_…`) | What it shows |
+|---|---|
+| `attente_1280` | One line under « Cartes » with the live count of the calibrations waiting, and one button |
+| `liste_1280` | What leaves (airfield, page, action), shown before anything is written; « Écrire l’export » / « Annuler » |
+| `fait_1280` | The confirmation: how many were written and that they leave with the next update |
+| `livre_1280` | A delivered calibration: queue word « livré », green dot, no « à vérifier » reserve |
+| `main_et_livre_1280` | Order of what is shown: by hand on this computer, then delivered, then automatic; the line says a delivered one exists behind |
+| `autre_edition_1280` | The fingerprint of the tester’s chart differs: the delivered calibration is for another edition of the chart (the words are the ergonomist’s) |
