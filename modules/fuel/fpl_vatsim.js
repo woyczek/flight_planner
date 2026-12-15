@@ -56,8 +56,13 @@ export const TX = {
   ],
   offline: ['Hors connexion : la page de VATSIM ne peut pas s’ouvrir.'],
   // SOG-0752 (l'ergonome, 07/12) : à l'étape Départ, sans identifiant de réseau ; {link} : le lien, au titre de la carte des réglages
-  noId: ['Pour déposer le plan sur IVAO ou VATSIM, renseignez votre identifiant dans {link}.'],
-  profile: ['Réglages › Identité'],
+  // (les mots du cadre : « Réglages » et « Identité » dans chaque langue) ; quatre langues depuis K1749 (Essais, alpha.6, 15/12)
+  noId: ['Pour déposer le plan sur IVAO ou VATSIM, renseignez votre identifiant dans {link}.',
+    'To file the plan on IVAO or VATSIM, enter your identifier in {link}.',
+    'Um den Plan bei IVAO oder VATSIM aufzugeben, tragen Sie Ihre Kennung unter {link} ein.',
+    'Para presentar el plan en IVAO o VATSIM, introduzca su identificador en {link}.'
+  ],
+  profile: ['Réglages › Identité', 'Settings › Identity', 'Einstellungen › Identität', 'Ajustes › Identidad'],
   // SOG-0752 (l'ergonome, 07/12) : les causes du bouton VATSIM éteint à l'étape Départ (aucun plan ; un champ refusé, et l'étape où
   // il se corrige) ; la route périmée : la ligne commune d'IVAO (fpl_ivao.js TX.doubt). {s}, {a}, {b} : les noms des étapes, ceux de
   // la barre des étapes (TX.stepNames du module), jamais retapés ici

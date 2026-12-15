@@ -90,8 +90,6 @@ translation | modules/fuel/fpl_vatsim.js | new | Plan de vol copié, page de VAT
 translation | modules/fuel/fpl_vatsim.js | new | Plan de vol copié, page de VATSIM ouverte. Contrôle : aucun | SOG-0680
 translation | modules/fuel/fpl_vatsim.js | new | Plan de vol copié, page de VATSIM ouverte. Contrôle incomple | SOG-0680
 translation | modules/fuel/fpl_vatsim.js | new | Plan de vol copié, page de VATSIM ouverte. Le contrôle y tro | SOG-0680
-translation | modules/fuel/fpl_vatsim.js | new | Pour déposer le plan sur IVAO ou VATSIM, renseignez votre id | SOG-0680
-translation | modules/fuel/fpl_vatsim.js | new | Réglages › Identité | SOG-0680
 translation | modules/fuel/fpl_vatsim.js | new | VATSIM n’a pas de préremplissage officiel : le plan est copi | SOG-0680
 translation | modules/fuel/fpl_vatsim.js | new | aux étapes {a} et {b} | SOG-0680
 translation | modules/fuel/fpl_vatsim.js | new | à l’étape {a} | SOG-0680

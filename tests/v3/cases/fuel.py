@@ -14480,6 +14480,40 @@ def k1748(c):
     c.check_errors()
 
 
+# the line without any network identifier, and its link, as each language says it (written by hand, 15 Dec 2026)
+_K1749 = {
+    'fr': ('Pour déposer le plan sur IVAO ou VATSIM, renseignez votre identifiant dans Réglages › Identité.', 'Réglages › Identité'),
+    'en': ('To file the plan on IVAO or VATSIM, enter your identifier in Settings › Identity.', 'Settings › Identity'),
+    'de': ('Um den Plan bei IVAO oder VATSIM aufzugeben, tragen Sie Ihre Kennung unter Einstellungen › Identität ein.',
+           'Einstellungen › Identität'),
+    'es': ('Para presentar el plan en IVAO o VATSIM, introduzca su identificador en Ajustes › Identidad.', 'Ajustes › Identidad')}
+
+
+@case('K1749', 'Départ step without any network identifier: the line « Pour déposer le plan sur IVAO ou VATSIM, renseignez votre identifiant '
+      'dans Réglages › Identité. » and its link are in the language of the interface (English: « To file the plan on IVAO or VATSIM, enter '
+      'your identifier in Settings › Identity. »), never French on an English screen', 'K', tags=('fuel',), designs=('standard',),
+      screens=True, langs4=True,
+      rule='Essais on 6.0.0-alpha.6 (the relay, 15 Dec 2026): the hidden paragraph of step 5 (data-netnone) stayed in French with the '
+      'interface in English; screen texts in four languages when written (the user, 11 Dec 2026); invented identifiers')
+def k1749(c):
+    line, link = _K1749[c.lang]
+    net = f'{FUEL} [data-netrow]'
+    docs = [d for d in flight_docs() if d[0] != 'device/identity.json']   # no identifier of any network (F410)
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=docs)
+    wait_quote(c)
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{net} [data-netnone]')", timeout=15000, what='the line without identifier')
+    c.eq(norm(c.text(f'{net} [data-netnone]') or ''), norm(line), 'the line, in the language of the interface (red before: French)',
+         what='line')
+    c.eq(c.js(f"(() => {{ const a = document.querySelector('{net} [data-netnone] a'); return [a.getAttribute('href'), a.textContent] }})()"),
+         ['#settings?card=identity', link], 'its link: the Identity card of the settings, by its title in that language', what='link')
+    c.js(f"document.querySelector('{net}').scrollIntoView({{block: 'center'}})")
+    c.settle()
+    c.shot(f'K1749_{c.design}_390_{c.lang}_netnone.png')
+    c.check_errors()
+
+
 @case('F379', 'A verdict kept with a route taken from the computation is a DATED fact: same rules (rad.start) and same reading '
       '(rad.reading) as an answer of the session, or the rules in force not learnt yet: « Contrôle du {date}, règles en vigueur à partir du '
       '{rad.start} : '
