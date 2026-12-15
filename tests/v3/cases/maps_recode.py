@@ -8748,7 +8748,7 @@ def d232(c):
     c.eq(r['zoom'], 11, 'the newest read wins: 14 then 30 (out of range) is 11, though the older read finished last', what=str(r))
 
 
-@case('D233', 'The VFR traffic circuits of the user’s extractor (SOG-0253), three states: the aerodrome’s VAC chart not read: nothing; read and no circuit extracted: « Tour de piste non lu pour ce terrain. Consultez la VAC. » (SOG-0855) and nothing drawn; a circuit extracted: drawn (solid for fixed wing, dotted for rotary, the altitude on the line) and its hand said', 'D',
+@case('D233', 'The VFR traffic circuits of the user’s extractor (SOG-0253), three states: the aerodrome’s VAC chart not read: nothing; read and no circuit extracted: « Tour de piste non lu pour ce terrain. Consultez la VAC. » (SOG-0855) and nothing drawn; a circuit extracted: drawn as a SCHEMA by the painter (lib/trace_paint.js: 1 px, solid, 55 %, black for fixed wing, green for rotary; the altitude on the line) and its hand said', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False, langs4=True,
       rule='SOG-0253 (the user, 13 Nov evening: « si la carte n’est pas lue, on n’affiche rien, bien sûr ! c’est MG si on ne trouve rien »; format VfrCircuits, AeroDB 34c24550e, reader 3818191f6): the Map read none of it')
 def d233(c):
@@ -8770,9 +8770,12 @@ def d233(c):
     c.wait(1200)
     g = c.js("""() => ({ st: window.__st.filter(s => s.p.length === 5), tx: window.__tx, got: [...(window.__mp.S.circuits || new Map()).keys()] })""")
     c.eq(g['got'], ['LFRS'], 'the circuits kept: the aerodrome whose chart is current; one whose chart changed (obsolete) gives none', what=str(g['got']))
-    solid = [x for x in g['st'] if x['dash'] == 0 and x['w'] > 2 and x['w'] < 3]
-    dotted = [x for x in g['st'] if x['dash'] > 0 and x['w'] > 2 and x['w'] < 3]
-    c.ok(solid and dotted, str([(x['c'], x['w'], x['dash']) for x in g['st']][:6]), 'a closed circuit is drawn solid (fixed wing) and one dotted (rotary)')
+    # the grammar of the VACs fixed by the user on 14 Dec 2026 (the painter's table): the COLOUR says the family (black, green the helicopter), the DASH says
+    # « alternatif » and nothing else; a circuit of the extraction file is a SCHEMA — thin (1 px), solid, at 55 %, no halo (9bf0b649f5, dcf4293ac0: the
+    # expectation « dotted for rotary » written before them was stale)
+    drawn = sorted((x['c'], round(x['w'], 1), round(x['a'], 2), x['dash']) for x in g['st'])
+    c.eq(drawn, [('#111111', 1, 0.55, 0), ('#2e7d32', 1, 0.55, 0)],
+         'the two closed circuits drawn as schemas: fixed wing black, rotary green, 1 px, solid, 55 %, no halo (red before: a dotted rotary was expected)', what='drawn')
     c.ok('1000 AAL' in g['tx'], str(g['tx'][-6:]), 'the altitude of the circuit is written on its line')
     c.shot('D233_standard_circuits.png')
     # the contents of the aerodromes
