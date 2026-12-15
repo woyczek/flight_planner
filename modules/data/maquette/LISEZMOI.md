@@ -73,16 +73,20 @@ Same queue and same chained verdicts as « Planches »; one setting on the map p
 | `lien_donnees_1280` | Données keeps a state and a link « Vérifier les relevés » |
 | `file_etroite_390` | The queue in a narrow window |
 
-## Maintenance › Cartes, « Livrer mes calages » (mock-up, 15 Dec 2026)
+## Maintenance › Cartes, « Livrer mes calages » (mock-up, 15 Dec 2026, words corrected by the ergonomist)
 
-Captures only, drawn on the real page (invented data, LFXA to LFXD); to be agreed with AeroDB (the export, its fixed name, the fingerprint of the page) and the words to be given by the ergonomist. Nothing is coded. Drawn only on a computer that has the repository (no git at the root = pilot installation: the writing verb is refused and the button is not drawn at all, not even greyed). 1280 px only.
-The gesture writes an export under a fixed name in `data/local/charts/`; AeroDB copies it into the code. Delivered calibrations travel with the application.
+Captures only, drawn on the real page (invented data, LFXA to LFXD). Nothing is coded; four languages when it is written. Drawn only on a computer that has the launcher, the Maintenance level and the repository (no git at the root = pilot installation: the writing verb is refused and the button is not drawn at all, not even greyed); no checkbox.
+ALL the verdicts leave (« Calage bon », « Calage faux », by hand, page set aside). The export is the COMPLETE file, cumulative: what is already delivered plus what is new; the count never goes back to « attendent » nor to zero after an export. The pilot’s own verdict always comes first, also against a delivered « faux » or a delivered set-aside page. Three states: to export, « dans l’export, pas encore dans la suite », delivered (present in the file of frame/aerodb received with the suite). To undo a delivered verdict: an explicit « retrait » entry, always naming the verdict withdrawn; a replacement is ONE line. Withdrawals and replacements count in « n calages relus attendent d’être livrés ».
 
-| Capture (`livrer_v2_…`) | What it shows |
+| Capture (`livrer_v2_…_1280`) | What it shows |
 |---|---|
-| `attente_1280` | One line under « Cartes » with the live count of the calibrations waiting, and one button |
-| `liste_1280` | What leaves (airfield, page, action), shown before anything is written; « Écrire l’export » / « Annuler » |
-| `fait_1280` | The confirmation: how many were written and that they leave with the next update |
-| `livre_1280` | A delivered calibration: queue word « livré », green dot, no « à vérifier » reserve |
-| `main_et_livre_1280` | Order of what is shown: by hand on this computer, then delivered, then automatic; the line says a delivered one exists behind |
-| `autre_edition_1280` | The fingerprint of the tester’s chart differs: the delivered calibration is for another edition of the chart (the words are the ergonomist’s) |
+| `attente` | One line under « Cartes » with the live count of the proofread calibrations waiting, and one button |
+| `liste` | « Ce qui sera écrit dans l’export »: airfield, page, action (the four kinds of verdict), before anything is written; « Écrire l’export » / « Annuler »; no path on the screen |
+| `liste_retrait` | The same list with a withdrawal (« retrait du verdict livré (calage faux) ») and a one-line replacement (« …, remplace le verdict livré (calage bon) ») |
+| `fait` | The confirmation: « Export écrit : n calages relus. Ils partiront avec une prochaine mise à jour, une fois relus et intégrés. » |
+| `cumul` | After an export: the new ones wait under the button, and the line « n calages dans l’export, pas encore dans la suite » stays (cumulative) |
+| `trois_etats` | The three states in the queue (« à exporter », « dans l’export », « livré ») and the full sentence on the chart |
+| `livre` | A delivered calibration: queue word « livré », green dot, no « à vérifier » reserve |
+| `main_et_livre` | Order of what is shown: by hand on this computer, then delivered, then automatic; the line says a delivered one exists behind |
+| `autre_edition` | The fingerprint of the tester’s chart differs: « Votre carte n’est pas de la même édition : le calage livré n’est pas appliqué. » |
+| `ecartee_livree` | A page set aside by the delivery never disappears without the screen saying it, with « livré » (words proposed, to be validated) |
