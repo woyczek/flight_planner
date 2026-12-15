@@ -1,8 +1,8 @@
-"""The child process that reads the NATIVE calage of a chart PDF (the /VP viewports of its first pages): launched by `tools/pdf_guard.py` only (`python -I`, empty temporary folder, cleaned environment, time and memory bounded
+"""The child process that reads the NATIVE calage of a chart PDF (the /VP viewports of its first pages (forty at most)): launched by `tools/pdf_guard.py` only (`python -I`, empty temporary folder, cleaned environment, time and memory bounded
 by its parent), never by a page and never by a path that comes from a page. The same two forms as `pdf_child.py` (one PDF: path, output, first page, last page (excluded), characters per page, package folders; several PDFs:
 `--many`, output, characters per page, pages per PDF, characters for the pack, package folders, then the paths), each writing ONE JSON file.
 
-For each page read (the first three at most: `NATIVE_PAGES`), the text of the page is the JSON of `{ 'viewports': [...], 'box': [...] }`: only what the calibration needs, whatever else the PDF holds is dropped here — the /BBox of the viewport
+For each page read (the first forty at most: `NATIVE_PAGES`), the text of the page is the JSON of `{ 'viewports': [...], 'box': [...] }`: only what the calibration needs, whatever else the PDF holds is dropped here — the /BBox of the viewport
 and, of its /Measure, the /Subtype, the /GCS (/Type, /EPSG), the /LPTS, the /GPTS and the /Bounds; `box` is the geometry of the page (MediaBox, CropBox, /Rotate: nine numbers) that puts a calage in the frame of the
 drawn page (SOG-0843 lot 3). Counts are bounded (16 viewports, 16 numbers an array). The answer of this process is an UNTRUSTED input: the parent revalidates it
 field by field (`tools/aero_chart_native.py`). It opens no network and no file other than the PDFs and its output."""
@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pdf_child import _setup  # noqa: E402
 
-NATIVE_PAGES = 3
+NATIVE_PAGES = 40      # = aero_charts.NATIVE_READ_PAGES (kept equal by K1809)
 MAX_VIEWPORTS = 16
 MAX_NUMBERS = 16
 

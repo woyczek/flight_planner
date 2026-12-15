@@ -53,7 +53,7 @@ def entry(A, **kw):
 
 
 def document(A, pages, **over):
-    d = {'schema': 1, 'built': '2026-12-07T09:00:00Z', 'builder': A.BUILDER, 'nativeReadPages': 3,
+    d = {'schema': 1, 'built': '2026-12-07T09:00:00Z', 'builder': A.BUILDER, 'nativeReadPages': A.NATIVE_READ_PAGES,
          'inputs': {'catalogue': {'present': True, 'entries': 1, 'size': 10, 'mtime': 5}, 'review': {'present': False, 'entries': 0, 'size': 0, 'mtime': 0},
                     'native': {'present': False, 'pdfs': 0, 'pages': 0}, 'previous': {'present': False, 'entries': 0, 'kept_stale': 0, 'retired': 0, 'refused': False}},
          'refused': [], 'pages': pages}
@@ -935,8 +935,8 @@ def k1451(c):
         cur = cur['/a']
     c.eq(json.loads(G.read_one(type('R', (), {'__init__': lambda s, p: setattr(s, 'pages', [Page({'/VP': [deep]})] * 5)}), 'x', 0, 3, 1000)[1][0]), {'viewports': []},
          'a page whose metadata is too deep reads as a page without viewport (the others are read)', what='deep')
-    total, texts = G.read_one(type('R', (), {'__init__': lambda s, p: setattr(s, 'pages', [Page({'/VP': [GEO]})] * 5)}), 'x', 0, 400, 100000)
-    c.eq((total, len(texts)), (5, 3), 'five pages: the total is said, three are read', what='three pages')
+    total, texts = G.read_one(type('R', (), {'__init__': lambda s, p: setattr(s, 'pages', [Page({'/VP': [GEO]})] * 45)}), 'x', 0, 400, 100000)
+    c.eq((total, len(texts), G.NATIVE_PAGES), (45, 40, 40), 'forty-five pages: the total is said, forty are read (the same number as the chart file: K1809)', what='forty pages')
     # the whole child, with a stand-in for the PDF library
     tmp = tempfile.TemporaryDirectory()
     try:
@@ -955,7 +955,7 @@ def k1451(c):
         finally:
             G._setup, sys.argv = real_setup, real_argv
         items = json.load(open(out, encoding='utf-8'))['items']
-        c.eq((items[0]['ok'], items[0]['pages'], len(items[0]['texts']), items[1]), (True, 4, 3, {'ok': False}), 'the --many form: a PDF read, a damaged one said and the others kept', what='main')
+        c.eq((items[0]['ok'], items[0]['pages'], len(items[0]['texts']), items[1]), (True, 4, 4, {'ok': False}), 'the --many form: a PDF read, a damaged one said and the others kept', what='main')
     finally:
         tmp.cleanup()
 
@@ -5398,3 +5398,36 @@ def k1808(c):
     c.eq([b for b in r['boxes'] if b[0] in (2, 3)], [[2, [10.0, 20.0, 585.0, 832.0]], [3, [10.0, 20.0, 585.0, 832.0]]], 'the box of a page with no calage reaches the page unchanged', what='read')
     c.eq((r['notamap'], r['notamapNoBox'], r['inverted'], r['pendingNoGeoref'], r['nogrid']), (['ok', 0, 1], ['ok', 1, 0], ['ok', 0, 1], ['ok', 0, 1], [10.0, 20.0, 585.0, 832.0]),
          'a box is read on a card with no calage only when the card is uncalibrated or no-grid and the box is a real rectangle; a pending card with no calage is dropped', what='rules')
+
+
+@case('K1809', 'The geometry of EVERY page of a chart PDF is read, not the first three only (SOG-0903, « Caler à la main » of a page beyond the third of its PDF): the child and the chart file read forty pages, the file of local sources keeps the box of any '
+      'of them, an older file (three pages) is still valid, a page number out of 1..40 is refused, and a page beyond the third now carries its box in the queue', 'K', static=True,
+      rule='the ergonomist (15 Dec 2026, choice i): « planche illisible » disappears for the 625 VAC and VACH pages beyond the third; Sécurisation reads the schema of the file of local sources (no new field: the keys of `boxes` and `native` go from 1..3 to 1..40)')
+def k1809(c):
+    A = _mod()
+    import charts_queue as Q
+    import aero_chart_local as L
+    import pdf_geo_child as G
+    c.eq((A.NATIVE_READ_PAGES, G.NATIVE_PAGES), (40, 40), 'the chart file and the child read the same forty pages (a different pair would store a box the child did not read, or read pages that the file refuses)', what='same number')
+    geom = {'media': [0.0, 0.0, 595.0, 842.0], 'crop': [0.0, 0.0, 595.0, 842.0], 'rotate': 0}
+    ok = lambda boxes: L.check_read({'pages': 45, 'boxes': boxes, 'native': {}})
+    refused = []
+    for name, boxes in (('page 41', {'41': geom}), ('page 0', {'0': geom}), ('zero-padded', {'03': geom}), ('not a number', {'x': geom}), ('forty-one boxes', {str(n): geom for n in range(1, 42)})):
+        try:
+            ok(boxes)
+            refused.append(name)
+        except A.Refused:
+            pass
+    c.eq(refused, [], 'a page out of 1..40, a spelling that is not a page number, more than forty boxes: refused', what='refused')
+    c.eq([len(ok(b)['boxes']) for b in ({'1': geom, '2': geom, '3': geom}, {'12': geom}, {str(n): geom for n in range(1, 41)})], [3, 1, 40], 'a file of three pages (older), a page beyond the third, the forty pages: valid', what='valid')
+    d = Data()
+    try:
+        file = d.path(*A.FOLDER, A.NAME)
+        with open(file, 'wb') as f:
+            f.write(raw(A, document(A, [entry(A, **{'sha256': sha('long'), 'page': n, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC %d' % n, 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None}) for n in (3, 12)])))
+        L.write_manifest(d.root, {'schema': 1, 'tool': '', 'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': sha('long'), 'size': 1000, 'mtime': 1}},
+                                  'read': {sha('long'): {'pages': 15, 'boxes': {str(n): geom for n in range(1, 16)}, 'native': {}}}})
+        by = {k['page']: k for k in Q.queue(d.root)['cards']}
+        c.eq({p: by[p].get('box') for p in (3, 12)}, {3: [0.0, 0.0, 595.0, 842.0], 12: [0.0, 0.0, 595.0, 842.0]}, 'the page 12 of a PDF of fifteen pages carries its box, as the third does', what='queue')
+    finally:
+        d.tmp.cleanup()

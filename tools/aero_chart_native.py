@@ -1,4 +1,4 @@
-"""The native calage of a chart PDF, for the per-page chart file (`tools/aero_charts.py`, lot 2 of the Map): the geographic viewports (/VP with a /Measure /GEO) of the first three pages of an original, read through
+"""The native calage of a chart PDF, for the per-page chart file (`tools/aero_charts.py`, lot 2 of the Map): the geographic viewports (/VP with a /Measure /GEO) of the first forty pages of an original, read through
 `tools/pdf_guard.py` ONLY (a bounded child process, `tools/pdf_geo_child.py`; never `proc_pdf.limited`, never pypdf in this process, never in the page).
 
 For each original (a path the file module resolved: the author's retained copy or a catalogue original):
@@ -9,7 +9,7 @@ For each original (a path the file module resolved: the author's retained copy o
 A page that carries no geographic viewport has no record. A page with a geographic viewport that cannot be calibrated, or with two different ones, has `None` (counted `native-invalid` by the merge): the page is kept, its
 calage is not guessed. A PDF that cannot be read is `native-unreadable`; a missing or too old PDF library is `native-unavailable` once, and nothing else is read (the build goes on without a native calage).
 Returns { native: { (sha256, page): record | None }, pages: { sha256: page count }, geometry: { (sha256, page): { media, crop, rotate } }, counts: [(source, code, n)] }: the arguments of
-`aero_charts.build`. A native record carries the frame of its viewport (`frame: 'bl'`, `box`, `corners`) when it has one; `geometry` (the first three pages) lets the build put the author's calages in the same
+`aero_charts.build`. A native record carries the frame of its viewport (`frame: 'bl'`, `box`, `corners`) when it has one; `geometry` (the first forty pages) lets the build put the author's calages in the same
 frame (SOG-0843 lot 3). Standard library only."""
 import hashlib
 import os

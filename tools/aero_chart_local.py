@@ -367,6 +367,9 @@ def check_iac(v):
     return v
 
 
+PAGE_KEYS = frozenset(str(n) for n in range(1, A.NATIVE_READ_PAGES + 1))      # the pages whose geometry and native calage are read: '1' .. '40' (three before the forty: an older file is valid)
+
+
 def check_read(r):
     """What the readers gave for one PDF: { pages, boxes: { '<n>': geometry }, native: { '<n>': record | None }, auto?: [...] }."""
     A._exact(r, ('pages', 'boxes', 'native'), ('auto', 'circuitReading', 'iac'))
@@ -379,7 +382,7 @@ def check_read(r):
         if not isinstance(r[key], dict) or len(r[key]) > A.NATIVE_READ_PAGES:
             raise A.Refused('bad-shape')
         for k, v in r[key].items():
-            if k not in ('1', '2', '3'):
+            if k not in PAGE_KEYS:
                 raise A.Refused('bad-value')
             if key == 'boxes':
                 check_geometry(v)
