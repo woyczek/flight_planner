@@ -22,9 +22,11 @@ import {
   esc,
   kind,
   lang,
+  refusedText,
   ROUTE,
   S,
-  tt
+  tt,
+  withSaid
 } from './state.js';
 import {
   renderBuild
@@ -194,9 +196,11 @@ export async function startHydroUpload(file) {
   if (S !== me) return;
   if (r?.ok && r.body?.ok !== false && r.body?.source === 'basulm') return readExport(me);
   S.hydro.phase = null;
-  S.ctx.notify(r?.ok && r.body?.ok !== false ? refusalText({
+  const said = r?.ok && r.body?.ok !== false ? null : await withSaid(r);
+  if (S !== me) return;
+  S.ctx.notify(said === null ? refusalText({
     reason: 'type'
-  }) : outcome(r).text, 'err');
+  }) : outcome(said).text, 'err');
   renderBuild();
   renderHydro();
 }
@@ -236,10 +240,9 @@ async function readExport(me) {
   S.hydro.phase = null;
   S.hydro.step = '';
   if (!final?.state) {
-    const f = M.refusal(final);
-    S.ctx.notify(tt(TX.refused[f.key] || TX.refused.failed, {
-      n: f.wait
-    }), 'err');
+    const f = M.refusal(await withSaid(final));
+    if (S !== me) return;
+    S.ctx.notify(refusedText(f), 'err');
   } else if (r?.ok) {
     await readHydro(true);
     if (S !== me) return;

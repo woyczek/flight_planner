@@ -9,6 +9,7 @@ import {
   count,
   esc,
   lang,
+  launcherState,
   ROUTE,
   S,
   tt
@@ -264,7 +265,11 @@ const current = () => S.busy?.running || (S.other?.id ? M.runningOf(S.other) : n
 async function see(me, r) {
   const v = await S.ctx.launcher.call(`${ROUTE}?id=${encodeURIComponent(r.id)}`);
   if (S !== me) return;
-  if (v.ok === false && !v.state) return S.ctx.notify(tt(TX.busy.seeFailed), 'err');
+  if (v.ok === false && !v.state) {
+    const why = (await launcherState(v)).text; // la cause, dite par le cadre : « ne répond pas » seulement de l'injoignable (SOG-0929)
+    if (S !== me) return;
+    return S.ctx.notify([tt(TX.busy.seeFailed), why].filter(Boolean).join(' '), 'err');
+  }
   if (v.state && v.state !== 'running') { // il vient de finir : la carte s'efface, l'écran peut repartir
     S.busy = null;
     S.other = null;

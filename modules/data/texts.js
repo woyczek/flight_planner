@@ -803,9 +803,8 @@ export const TX = {
       '{name} ist schon da: nichts wird neu geschrieben ({s}, {z}).', '{name} ya está: no se reescribe nada ({s}, {z}).'
     ],
     aborted: ['Envoi annulé.', 'Upload cancelled.', 'Senden abgebrochen.', 'Envío cancelado.'],
-    offline: ['Le lanceur ne répond pas : l’envoi n’a pas abouti.', 'The launcher does not answer: the upload did not complete.',
-      'Der Launcher antwortet nicht: das Senden ist nicht gelungen.', 'El lanzador no responde: el envío no se completó.'
-    ],
+    // « ne répond pas » ne se dit que de l'injoignable, et c'est le cadre qui le dit (ctx.launcher.state, SOG-0929) : sans sa phrase, celle-ci reste neutre
+    offline: ['L’envoi n’a pas abouti.', 'The upload did not complete.', 'Das Senden ist nicht gelungen.', 'El envío no se completó.'],
     unknownRoute: ['Ce lanceur ne connaît pas encore l’envoi : relancez-le avec la dernière version.',
       'This launcher does not know uploads yet: restart it with the latest version.',
       'Dieser Launcher kennt das Senden noch nicht: Starten Sie ihn mit der neuesten Version neu.',
@@ -2480,8 +2479,9 @@ export const TX = {
     'bad-args': ['Le lanceur a refusé la demande (arguments invalides).', 'The launcher refused the request (invalid arguments).',
       'Der Starter hat die Anfrage abgelehnt (ungültige Argumente).', 'El lanzador rechazó la solicitud (argumentos no válidos).'
     ],
-    offline: ['Le lanceur ne répond pas : vérifiez qu’il est lancé.', 'The launcher does not answer: check that it is running.',
-      'Der Starter antwortet nicht: prüfen Sie, ob er läuft.', 'El lanzador no responde: compruebe que está en marcha.'
+    // la phrase d'un départ sans réponse est celle du cadre (ctx.launcher.state, dite par withSaid) : sans elle, celle-ci reste neutre (SOG-0929)
+    offline: ['L’opération n’a pas pu partir.', 'The operation could not start.', 'Der Vorgang konnte nicht gestartet werden.',
+      'La operación no pudo iniciarse.'
     ],
     refused: ['Le lanceur n’accepte pas cette opération.', 'The launcher does not accept this operation.',
       'Der Starter akzeptiert diesen Vorgang nicht.', 'El lanzador no acepta esta operación.'
@@ -2657,11 +2657,17 @@ export const TX = {
   pubReading: ['Lecture de l’état des fichiers du poste…', 'Reading the state of this workstation’s files…',
     'Der Zustand der Dateien des Rechners wird gelesen …', 'Leyendo el estado de los archivos del puesto…'
   ],
-  pubUnread: ['L’état des fichiers du poste n’a pas pu être lu : le lanceur ne répond pas.',
-    'The state of this workstation’s files could not be read: the launcher does not answer.',
-    'Der Stand der Dateien dieses Rechners konnte nicht gelesen werden: der Starter antwortet nicht.',
-    'No se pudo leer el estado de los archivos de este equipo: el lanzador no responde.'
+  // la cause suit, dite par le cadre (ctx.launcher.state : injoignable, occupé, réponse illisible, refus) : « ne répond pas » n'est jamais écrit ici (SOG-0929)
+  pubUnread: ['L’état des fichiers du poste n’a pas pu être lu.', 'The state of this workstation’s files could not be read.',
+    'Der Stand der Dateien dieses Rechners konnte nicht gelesen werden.', 'No se pudo leer el estado de los archivos de este equipo.'
   ],
+  // sans dépôt des données (le lanceur répond « pas de dépôt ») : pas de bouton, une ligne grise et le lien (l'ergonome, 15 déc. 2026)
+  pubNoRepo: ['Aucun dépôt de données rattaché à ce poste : la base reste sur ce poste.',
+    'No data repository is attached to this workstation: the base stays on this workstation.',
+    'An diesen Rechner ist kein Datenrepository angebunden: die Basis bleibt auf diesem Rechner.',
+    'Este equipo no tiene ningún repositorio de datos asociado: la base se queda en este equipo.'
+  ],
+  pubAttach: ['Rattacher un dépôt', 'Attach a repository', 'Ein Repository anbinden', 'Asociar un repositorio'],
   // les raisons du bouton gris propres à « Publier » (les autres : greyReason)
   pubReason: {
     publishing: ['Une publication est en cours', 'A publication is running', 'Eine Veröffentlichung läuft',
@@ -3585,9 +3591,10 @@ export const TX = {
       'Vorgang freigegeben: Sie können einen anderen starten.', 'Operación liberada: puede iniciar otra.'
     ],
     ended: ['Cette opération est terminée.', 'That operation has ended.', 'Dieser Vorgang ist beendet.', 'Esa operación ha terminado.'],
-    seeFailed: ['Le lanceur ne répond pas : l’opération n’a pas pu être relue.',
-      'The launcher does not answer: the operation could not be read.',
-      'Der Starter antwortet nicht: der Vorgang konnte nicht gelesen werden.', 'El lanzador no responde: no se pudo leer la operación.'
+    // la cause suit, dite par le cadre (ctx.launcher.state) : « ne répond pas » n'est jamais écrit ici (SOG-0929)
+    seeFailed: ['L’opération n’a pas pu être relue.',
+      'The operation could not be read.',
+      'Der Vorgang konnte nicht gelesen werden.', 'No se pudo leer la operación.'
     ],
     stopFailed: ['L’arrêt n’a pas pu être demandé au lanceur.', 'The stop could not be requested from the launcher.',
       'Das Anhalten konnte beim Starter nicht angefordert werden.', 'No se pudo pedir la parada al lanzador.'

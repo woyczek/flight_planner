@@ -12,7 +12,8 @@ import {
   li,
   pickSource,
   S,
-  tt
+  tt,
+  withSaid
 } from './state.js';
 import {
   handMsgOf,
@@ -118,7 +119,8 @@ export function outcome(r) {
   };
   if (r?.offline) return {
     kind: 'fail',
-    text: tt(TX.up.offline)
+    text: typeof r.said === 'string' && r.said ? r.said : tt(TX.up
+      .offline) // la phrase du cadre (withSaid) ; sans elle, une phrase neutre : « ne répond pas » ne se dit que de l'injoignable
   };
   if (r?.ok && body.ok !== false) {
     const src = typeof body.source === 'string' && (M.isCovSource(body.source) || isPdfEnr(body.source) ||
@@ -405,7 +407,8 @@ async function sendFile(zone, file, source, note) {
   S.upload = null;
   if (r?.ok && stagedPiece(r.body))
     return renderBuild(); // un PDF d'une collection : en réserve, rien n'est installé ni construit ; la notification vient à la fin du choix (collect.js)
-  const out = outcome(r);
+  const out = outcome(await withSaid(r)); // un lanceur sans réponse : la phrase du cadre, dite à l'instant de l'échec
+  if (S !== me) return;
   if (dircam && out.kind === 'fail' && (r?.reason || r?.body?.reason) === 'unrecognised') out.text = tt(TX.cwb.zip.refused, {
     p: DIRCAM_MEMBER.split('/').pop()
   }); // le lanceur ne reconnaît pas ce PDF (nom ou contenu) : en mots, sans la liste des sources de l'envoi, qui n'est pas la question ; son motif en clair suit (borné)

@@ -85,9 +85,36 @@ export function busyNow() {
     'running'; // S.upload : un envoi de fichier au lanceur (SOG-0199) ; S.move.phase : le rangement des sources brutes (SOG-0030), plan ou exécution ou question
 }
 /** La phrase d'un refus de départ (M.refusal) : celle de sa clé, puis la raison que le lanceur a donnée (« Le lanceur dit : … »). */
-export const refusedText = f => tt(TX.refused[f?.key] || TX.refused.failed, {
+export const refusedText = f => (f?.key === 'offline' && f.said ? f.said : tt(TX.refused[f?.key] || TX.refused.failed, {
   n: f?.wait
-}) + (f?.why ? ` ${tt(TX.refusedWhy, { m: f.why })}` : '');
+})) + (f?.why ? ` ${tt(TX.refusedWhy, { m: f.why })}` : '');
+/** L'ÉTAT du lanceur dit par le cadre (SOG-0929, 16 déc. 2026) : `ctx.launcher.state(res)` d'après la réponse d'UNE demande → { kind, tone, text } ; « ne répond pas » ne se dit que de
+ *  l'injoignable, un lanceur occupé nomme son travail, « pas de dépôt » n'a pas de phrase (l'appelant dit la sienne). Sans cadre qui le sache, ou sur une erreur : { kind: '', tone: '', text: '' }
+ *  (l'appelant garde alors sa phrase neutre, jamais « ne répond pas » deviné). Ne lève jamais. */
+export async function launcherState(res) {
+  const none = {
+    kind: '',
+    tone: '',
+    text: ''
+  };
+  try {
+    const st = await S?.ctx.launcher?.state?.(res);
+    return st && typeof st === 'object' ? {
+      kind: typeof st.kind === 'string' ? st.kind : '',
+      tone: typeof st.tone === 'string' ? st.tone : '',
+      text: typeof st.text === 'string' ? st.text : ''
+    } : none;
+  } catch {
+    return none;
+  }
+}
+/** Une demande sans réponse du lanceur (`offline`) porte la phrase du cadre (`said`), dite UNE fois à l'instant de l'échec ; toute autre réponse passe telle quelle. L'appelant revérifie `S !== me` après. */
+export async function withSaid(r) {
+  return r && typeof r === 'object' && r.offline === true && typeof r.said !== 'string' ? {
+    ...r,
+    said: (await launcherState(r)).text
+  } : r;
+}
 /** Les choix des panneaux sont-ils figés ? Pendant une marche et pendant toute la chaîne (y compris entre deux de ses opérations). */
 export const frozen = () => !!S.run || !!S.chain || !!S.zop;
 /** Une source du catalogue d'aerodb par son identifiant (byId, à défaut une recherche dans SOURCES) ; undefined si elle n'y est pas. */

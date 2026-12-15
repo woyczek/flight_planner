@@ -8,12 +8,13 @@ import {
 } from './model_kit.js';
 
 /** L'état du bouton « Publier » : { disabled, reason } ; reason : 'no-launcher' | 'publishing' | 'building' | 'busy' | 'no-gesture' |
- *  'nothing' | 'offline' | null. `s` : { launcher (le poste en a un), publishing (une publication tourne, ou sa question est posée),
+ *  'nothing' | 'offline' | 'no-repo' | null. `s` : { launcher (le poste en a un), publishing (une publication tourne, ou sa question est posée),
  *  building (la construction de la base tourne), other (une autre opération du lanceur tourne), gesture (le cadre sait publier :
- *  ctx.data.sync.gesture === true), nothing (l'état du poste est lu et il n'y a rien à envoyer), offline }. Une seule raison, la
+ *  ctx.data.sync.gesture === true), nothing (l'état du poste est lu et il n'y a rien à envoyer), norepo (le lanceur répond que data/ n'est pas un dépôt : pas de bouton), offline }. Une seule raison, la
  *  première de cet ordre. */
 export function publishState(s) {
-  const reason = !s.launcher ? 'no-launcher' : s.publishing ? 'publishing' : s.building ? 'building' : s.other ? 'busy' : !s.gesture ?
+  const reason = !s.launcher ? 'no-launcher' : s.norepo ? 'no-repo' : s.publishing ? 'publishing' : s.building ? 'building' : s.other ?
+    'busy' : !s.gesture ?
     'no-gesture' : s.nothing ? 'nothing' : s.offline ? 'offline' : null;
   return {
     disabled: !!reason,

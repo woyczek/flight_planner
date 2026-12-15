@@ -18,7 +18,8 @@ import {
   ROUTE,
   runText,
   S,
-  tt
+  tt,
+  withSaid
 } from './state.js';
 import {
   renderBuild
@@ -131,7 +132,8 @@ function resultHtml() {
     n: r.steps ?? '?',
     s: r.bytes !== null ? M.fmtBytes(r.bytes, lang()) : '?',
     t: r.seconds ?? '?'
-  }) + (r.kept ? ` ${tt(TX.world.kept)}` : '') + (r.resumed ? ` ${tt(TX.world.resumed, { k: r.resumed, n: r.of ?? r.steps ?? '?' })}` : '') : r.kind === 'refused' ? tt(r.key === 'tooSoon' ? TX.world.tooSoon : TX
+  }) + (r.kept ? ` ${tt(TX.world.kept)}` : '') + (r.resumed ? ` ${tt(TX.world.resumed, { k: r.resumed, n: r.of ?? r.steps ?? '?' })}` : '') : r.kind === 'refused' ? r.key === 'offline' && r.said ? r.said : tt(r
+    .key === 'tooSoon' ? TX.world.tooSoon : TX
     .refused[r.key] || TX.refused.failed, {
       n: r.wait,
       t: M.lastStartClock(r.wait, r.at ?? Date.now()),
@@ -206,18 +208,21 @@ export async function worldEnd(me, final) {
   S.world.phase = null;
   const w = M.worldOf(final);
   if (!final?.state) {
-    const f = M.refusal(final);
+    const f = M.refusal(await withSaid(final));
+    if (S !== me) return;
     S.world.result = {
       kind: 'refused',
       key: f.key,
       wait: f.wait,
+      said: f.said, // la phrase du cadre d'un lanceur sans réponse, dite à l'instant de l'échec
       at: Date.now() // l'instant du refus : les heures dites ne glissent pas à chaque dessin
     };
-    S.ctx.notify(tt(f.key === 'tooSoon' ? TX.world.tooSoon : TX.refused[f.key] || TX.refused.failed, {
-      n: f.wait,
-      t: M.lastStartClock(f.wait, S.world.result.at),
-      u: M.clockOf(S.world.result.at + (f.wait ?? 0) * 1000)
-    }), 'err');
+    S.ctx.notify(f.key === 'offline' && f.said ? f.said : tt(f.key === 'tooSoon' ? TX.world.tooSoon : TX.refused[f.key] || TX.refused
+      .failed, {
+        n: f.wait,
+        t: M.lastStartClock(f.wait, S.world.result.at),
+        u: M.clockOf(S.world.result.at + (f.wait ?? 0) * 1000)
+      }), 'err');
   } else if (w?.ok) {
     S.world.status = w;
     S.world.result = {

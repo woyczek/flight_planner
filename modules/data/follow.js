@@ -13,7 +13,8 @@ import {
   ROUTE,
   S,
   serial,
-  tt
+  tt,
+  withSaid
 } from './state.js';
 import {
   holdGesture,
@@ -529,7 +530,9 @@ export async function settle(me, r, live = true) {
     return renderBuild();
   }
   if (r.aborted) return;
-  return refused(me, r, g);
+  const said = await withSaid(r); // un lanceur sans réponse : la phrase du cadre, dite à l'instant de l'échec
+  if (S !== me) return;
+  return refused(me, said, g);
 }
 /** Suit le travail connu (n'importe quel jeu et verbe) que le lanceur fait tourner (page rechargée, ou départ refusé pour cause d'opération
  *  en cours) ; si le dernier s'est terminé, en dit la fin. Ne bloque pas le montage. */

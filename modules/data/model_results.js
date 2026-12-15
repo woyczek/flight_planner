@@ -199,6 +199,8 @@ export function refusal(r) {
     key,
     wait: key === 'tooSoon' ? Math.max(1, Math.ceil(num(r.wait) ?? 1)) : null,
     why: ['bad-args', 'failed', 'refused'].includes(key) ? why : '',
+    said: key === 'offline' && typeof r?.said === 'string' ? r.said.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim().slice(0, 200) :
+    '', // la phrase du cadre (withSaid) : « ne répond pas » seulement de l'injoignable
     running: key === 'busy' ? runningOf(r?.running) :
       null // ce que le lanceur dit de l'opération en cours (SOG-0245), lu sans confiance ; null d'un lanceur ancien
   };

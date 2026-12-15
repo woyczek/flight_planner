@@ -13,6 +13,7 @@ import {
   count,
   esc,
   lang,
+  launcherState,
   li,
   ROUTE,
   S,
@@ -35,15 +36,30 @@ import {
 /** L'état de data/ pour « Publier » (GET sync-status, relevé refait) : la réponse du lanceur, ou null sans lanceur, sans réponse
  *  ou sur un refus. Ne lève jamais. */
 export async function readStatus() {
-  const L = S?.ctx.launcher;
+  const L = S?.ctx.launcher,
+    me = S;
   if (!L) return null;
+  let r = null;
   try {
-    const r = await L.call(STATUS_ROUTE);
-    return r && typeof r === 'object' && r.ok !== false ? r : null;
+    r = await L.call(STATUS_ROUTE);
   } catch {
-    return null;
+    r = {
+      ok: false,
+      offline: true
+    }; // aucune réponse : l'état dit par le cadre (injoignable, ou occupé quand un travail est lu)
   }
+  const st = await launcherState(
+    r
+  ); // SOG-0929 : « ne répond pas » seulement de l'injoignable ; « pas de dépôt » (200 { repo: false }) n'est pas une panne : l'écran dit sa propre ligne
+  if (S === me) S.pub.state = st;
+  return r && typeof r === 'object' && r.ok !== false ? r : null;
 }
+/** La phrase d'un état de data/ illisible : la nôtre, puis la cause que le cadre dit (injoignable, occupé, réponse illisible, refus) ; sans cause connue, la nôtre seule. */
+export function unreadText() {
+  return [tt(TX.pubUnread), S.pub.state?.text].filter(Boolean).join(' ');
+}
+/** Le lanceur répond que data/ n'est pas un dépôt (rien à envoyer nulle part : la base reste sur ce poste) : pas de bouton, une ligne grise et le lien qui mène au réglage du dépôt. */
+const noRepo = () => S.pub.state?.kind === 'norepo' && !M.publishCounts(S.pub.status).known;
 /** Le cadre sait-il publier ? Seul `ctx.data.sync.gesture === true` le dit : sans lui, jamais de passage sans geste. */
 function canGesture() {
   return typeof S.ctx.data?.sync === 'function' && S.ctx.data.sync.gesture === true;
@@ -67,6 +83,7 @@ function publishGateRaw() {
     gesture: canGesture() || !!
       livePlan(), // le lanceur qui établit le plan envoie lui-même (base/publish) : le cadre n'a pas à savoir publier
     nothing: livePlan() ? livePlan().nothing : M.publishCounts(S.pub.status).nothing,
+    norepo: noRepo(),
     offline: navigator.onLine === false
   });
 }
@@ -175,7 +192,7 @@ function planHtml() {
 
 /** Le texte d'une raison de bouton gris de « Publier » : les siennes (TX.pubReason), à défaut celles de « Construire ». */
 export function publishReason(key) {
-  return tt(TX.pubReason[key] || TX.greyReason[key]);
+  return key === 'no-repo' ? tt(TX.pubNoRepo) : tt(TX.pubReason[key] || TX.greyReason[key]);
 }
 /** « 3 fichiers modifiés · 2 commits à envoyer » : ce que data/ porte à envoyer. */
 function publishCountsText(n, m) {
@@ -187,7 +204,8 @@ function publishStateHtml() {
   if (!S.ctx.launcher) return '';
   if (S.pub.reading) return `<p class="f-muted" data-publish-state="reading">${esc(tt(TX.pubReading))}</p>`; // la lecture de data/ est en cours : la place est tenue (SOG-0164)
   const c = M.publishCounts(S.pub.status);
-  if (!c.known) return `<p class="f-warn" data-publish-state="unread">${esc(tt(TX.pubUnread))}</p>`;
+  if (noRepo()) return `<p class="f-muted" data-publish-state="norepo">${esc(tt(TX.pubNoRepo))} <a data-publish-attach href="#settings?card=access">→ ${esc(tt(TX.pubAttach))}</a></p>`;
+  if (!c.known) return `<p class="${S.pub.state?.tone === 'grey' ? 'f-muted' : 'f-warn'}" data-publish-state="unread"${S.pub.state?.kind ? ` data-launcher="${esc(S.pub.state.kind)}"` : ''}>${esc(unreadText())}</p>`;
   const last = c.last ? tt(c.last.pushed ? TX.pubLastSent : TX.pubLastKept, {
     d: fmtDateZ(c.last.at, lang())
   }) : '';
@@ -265,7 +283,7 @@ export function publishLines(o) {
 function publishResultHtml() {
   const r = S.pub.result;
   if (!r) return '';
-  if (r.unread) return `<div data-publish-result data-result="unread"><p class="f-warn">${esc(tt(TX.pubUnread))}</p></div>`;
+  if (r.unread) return `<div data-publish-result data-result="unread"><p class="f-warn">${esc(unreadText())}</p></div>`;
   const o = r.out;
   return `<div data-publish-result data-result="${o.kind}">${publishLines(o).map((l, i) => `<p data-line="${l.key}"${i === 0 && o.kind !== 'done' ? ' class="f-warn"' : ''}>${i === 0 ? `<b>${esc(l.text)}</b>` : esc(l.text)}</p>`).join('')}
     ${o.kind === 'failed' && o.message ? `<p class="f-muted" data-publish-message>${esc(tt(TX.pubLauncherSays, { m: o.message }))}</p>` : ''}</div>`;
@@ -281,8 +299,8 @@ function publishInner() {
     ''; // « reading » : la ligne de lecture de la tête le dit déjà (SOG-0511)
   return `<h2>${esc(tt(TX.publishTitle))}</h2>
     ${planHtml()}${publishStateHtml()}${busyCardHtml('base', 'publish')}
-    <p><button type="button" data-verb="publish"${gate.disabled ? ' disabled' : ''}>${esc(tt(planKnown() ? TX.lc.publishDots : TX.publish))}</button></p>
-    ${why ? `<p class="f-muted" data-reason="${gate.reason}">${esc(why)}</p>` : ''}
+    ${gate.reason === 'no-repo' ? '' : `<p><button type="button" data-verb="publish"${gate.disabled ? ' disabled' : ''}>${esc(tt(planKnown() ? TX.lc.publishDots : TX.publish))}</button></p>`}
+    ${why && gate.reason !== 'no-repo' ? `<p class="f-muted" data-reason="${gate.reason}">${esc(why)}</p>` : ''}
     ${S.pub.phase === 'running' ? publishingHtml() : publishResultHtml()}`;
 }
 /** Le panneau « Publier la base » (après « Construire », dans le groupe Base aéronautique). */
@@ -357,7 +375,7 @@ export async function startPublish(skipAsk = false, forZone = '') {
       unread: true
     };
     renderBuild();
-    S.ctx.notify(tt(TX.pubUnread), 'err');
+    S.ctx.notify(unreadText(), 'err');
     return;
   }
   const nothing = live ? live.nothing : c.nothing,

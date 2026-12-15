@@ -21,9 +21,11 @@ import {
   lang,
   li,
   ROUTE,
+  refusedText,
   ROUTE_MEM,
   S,
-  tt
+  tt,
+  withSaid
 } from './state.js';
 import {
   linkHtml,
@@ -110,9 +112,7 @@ function resultHtml() {
       w: takenText(r),
       n: count('book', r.failed.length)
     }) : r.kind === 'none' ? tt(TX.route.none) : r.kind === 'cancelled' ? tt(TX.route.cancelled) : r.kind === 'not-shown' ? tt(TX.route
-      .notShown) : r.kind === 'refused' ? tt(TX.refused[r.key] || TX.refused.failed, {
-      n: r.wait
-    }) : tt(TX.route.failed);
+      .notShown) : r.kind === 'refused' ? refusedText(r) : tt(TX.route.failed);
   return `<div data-route-result data-result="${esc(r.kind)}"><p${warn ? ' class="f-warn"' : ''}><b>${esc(head)}</b></p>
     ${r.kind === 'done' || r.kind === 'partial' ? `<p class="f-muted" data-route-cycles>${esc(tt(TX.route.present, { w: presentText() }))}${r.commit ? ` · ${esc(tt(TX.route.commit, { c: r.commit }))}` : ''}</p>` : ''}
     ${r.message ? `<p class="f-muted" data-route-message>${esc(tt(TX.route.launcherSays, { m: r.message }))}</p>` : ''}${failedHtml(r.failed || [])}</div>`;
@@ -237,13 +237,14 @@ async function runJob(args, ctrl) {
     signal: ctrl.signal
   });
 }
-/** Un départ refusé (la réponse n'a pas d'état de travail) : la clé du refus et, s'il y a lieu, l'attente. */
-function refusedResult(final) {
-  const f = M.refusal(final);
+/** Un départ refusé (la réponse n'a pas d'état de travail) : la clé du refus, s'il y a lieu l'attente, et la phrase du cadre d'un lanceur sans réponse (dite à l'instant de l'échec). */
+async function refusedResult(final) {
+  const f = M.refusal(await withSaid(final));
   return {
     kind: 'refused',
     key: f.key,
     wait: f.wait,
+    said: f.said,
     failed: []
   };
 }
@@ -267,10 +268,10 @@ export async function startRoute() {
   S.route.step = '';
   if (!final?.state) {
     S.route.phase = null;
-    S.route.result = refusedResult(final);
-    S.ctx.notify(tt(TX.refused[S.route.result.key] || TX.refused.failed, {
-      n: S.route.result.wait
-    }), 'err');
+    const refusal = await refusedResult(final);
+    if (S !== me) return;
+    S.route.result = refusal;
+    S.ctx.notify(refusedText(refusal), 'err');
   } else {
     const plan = M.planOf(final);
     S.route.phase = plan.kind === 'plan' ? 'asking' : null;
@@ -316,10 +317,10 @@ export async function answerRoute(yes) {
   S.route.step = '';
   S.route.phase = null;
   if (!final?.state) {
-    S.route.result = refusedResult(final);
-    S.ctx.notify(tt(TX.refused[S.route.result.key] || TX.refused.failed, {
-      n: S.route.result.wait
-    }), 'err');
+    const refusal = await refusedResult(final);
+    if (S !== me) return;
+    S.route.result = refusal;
+    S.ctx.notify(refusedText(refusal), 'err');
   } else {
     const out = M.importOutcome(final, plan.files);
     if (out.rad.length || out.fra.length) {

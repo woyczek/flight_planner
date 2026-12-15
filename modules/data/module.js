@@ -765,6 +765,7 @@ export async function mount(el, ctx) {
       status: null,
       reading: false, // la lecture de sync-status est en cours (premier dessin sans l'attendre, SOG-0164)
       phase: null,
+      state: null, // l'état du lanceur d'après la réponse de la dernière lecture (ctx.launcher.state : { kind, tone, text }, SOG-0929)
       result: null
     }, // « Publier » : sync-status lu, 'asking' | 'running' | null, la fin { out } ou { unread }
     journal: [],

@@ -1399,7 +1399,7 @@ def _pub_open(c, st_sync, gesture=True, result=None, delay=0, launcher=None, hol
 def _publish_state(c):
     """What the Publier panel shows: the button, the reason, the lines."""
     return c.js("""() => { const b = document.querySelector('[data-publish]'); const t = e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : null;
-      return { disabled: b.querySelector('[data-verb=publish]').disabled, reason: b.querySelector('[data-reason]')?.dataset.reason || null, reasonText: t(b.querySelector('[data-reason]')),
+      return { disabled: b.querySelector('[data-verb=publish]')?.disabled ?? null, reason: b.querySelector('[data-reason]')?.dataset.reason || null, reasonText: t(b.querySelector('[data-reason]')),
         reasons: b.querySelectorAll('[data-reason]').length, state: t(b.querySelector('[data-publish-state]')), merge: t(b.querySelector('[data-publish-merge]')), last: t(b.querySelector('[data-publish-last]')),
         running: !!b.querySelector('[data-publishing]'), result: b.querySelector('[data-publish-result]')?.dataset.result || null,
         lines: [...b.querySelectorAll('[data-publish-result] [data-line]')].map(p => [p.dataset.line, t(p)]), message: t(b.querySelector('[data-publish-message]')),
@@ -1551,7 +1551,10 @@ def l12(c):
     # ---- F: sync-status does not answer: said, no question, nothing called
     st = _pub_open(c, (500, {'error': 'boom'}), launcher=st)
     s = _publish_state(c)
-    c.eq([s['disabled'], norm(s['state'])], [False, norm(_trow('pubUnread', lang))], 'an unreadable state is said on the panel (never « rien à publier »)', what='unread state')
+    # SOG-0929: the sentence is ours (« … n'a pas pu être lu. ») then the cause the FRAME says (ctx.launcher.state: a refusal here); « ne répond pas » is never written by the screen
+    c.ok(s['disabled'] is False and norm(s['state']).startswith(norm(_trow('pubUnread', lang))) and norm(s['state']) != norm(_trow('pubUnread', lang)), [s['disabled'], s['state']],
+         'an unreadable state is said on the panel with the cause the frame gives (never « rien à publier »)', what='unread state')
+    c.eq(c.js("document.querySelector('[data-publish-state=unread]')?.dataset.launcher"), 'refused', 'the cause is the frame\'s state: the launcher answered with a refusal', what='unread kind')
     c.tap('[data-publish] [data-verb=publish]')
     c.until("!!document.querySelector('[data-publish-result][data-result=unread]')", timeout=6000, what='the failed read is said')
     c.eq([c.count('.f-modal'), len(c.js('window.__sync.calls')), len(_notes_with(c, _trow('pubUnread', lang)))], [0, 0, 1], 'no question, nothing called, one notification', what='unread')
@@ -19756,4 +19759,53 @@ def k1813(c):
     c.eq(read(), before, 'the chain has not reached the procedures yet: their line is the state read', what='chain waits')
     set_({'chain': None})
     c.eq(read(), before, 'nothing runs: the line is the state read again', what='back')
+    c.check_errors()
+
+
+
+@case('K1814', "The four « le lanceur ne répond pas » sentences of Données (upload, start, publish state, « Voir ») no longer write it themselves: the cause is the frame's (ctx.launcher.state), the screen's own words are neutral; a launcher with no data repository has its own line, no button",
+      'K', tags=('data',), static=True, langs4=True,
+      rule="the ergonomist, 15 December 2026: « le lanceur ne répond pas » is said of the unreachable launcher ONLY, by the one function of the frame (K1751); without a data repository the « Publier la base » card has no button, the grey line « Aucun dépôt de données rattaché à ce poste : la base reste sur ce poste. » and « Rattacher un dépôt »")
+def k1814(c):
+    import shutil
+    import subprocess
+    src = lambda *p: c.root.joinpath(*p).read_text(encoding='utf-8')
+    flat = lambda s: ' '.join(s.split())
+    said = re.compile(r'répond|answer|antwortet|responde', re.I)
+    rows = [('up.offline', _trow('offline', 'fr', after='  up: {'), 'offline', '  up: {'), ('refused.offline', None, 'offline', '  refused: {'), ('pubUnread', None, 'pubUnread', None), ('busy.seeFailed', None, 'seeFailed', None)]
+    for name, _x, key, after in rows:
+        for lg in ('fr', 'en', 'de', 'es'):
+            t = _trow(key, lg, after=after)
+            c.ok(t and not said.search(t), [name, lg, t], 'the screen\'s own sentence does not say the launcher does not answer (the frame says it, of the unreachable only)', what=f'{name} {lg}')
+    sources = {n: flat(src('modules', 'data', n)) for n in ('state.js', 'follow.js', 'hydro.js', 'route.js', 'world.js', 'upload.js', 'busy.js', 'publish.js', 'chain.js')}
+    c.ok('S?.ctx.launcher?.state?.(res)' in sources['state.js'] and 'f?.key === \'offline\' && f.said ? f.said' in sources['state.js'], '', 'one reader of the frame state, and the text of an offline refusal is the frame\'s', what='state.js')
+    c.ok(all('withSaid(' in sources[n] for n in ('follow.js', 'hydro.js', 'route.js', 'world.js', 'upload.js')) and 'launcherState(v)' in sources['busy.js'] and 'await launcherState(' in sources['publish.js'],
+         '', 'each site asks the frame at the instant of the failure', what='sites')
+    c.ok('unreadText()' in sources['chain.js'] and "gate.reason === 'no-repo'" in sources['chain.js'] and 'data-publish-attach href="#settings?card=access"' in sources['publish.js'], '', 'the chain says the same words; the card links to the repository setting', what='card')
+    c.eq([_trow('pubNoRepo', 'fr'), _trow('pubAttach', 'fr')], ['Aucun dépôt de données rattaché à ce poste : la base reste sur ce poste.', 'Rattacher un dépôt'], 'the words of the ergonomist (15 Dec 2026, 17:36), as written', what='words')
+    c.ok(all(_trow(k, lg) for k in ('pubNoRepo', 'pubAttach') for lg in ('fr', 'en', 'de', 'es')) and len({_trow('pubNoRepo', lg) for lg in ('fr', 'en', 'de', 'es')}) == 4, '', 'four languages', what='languages')
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: publishState was not run')
+        return
+    mp = (c.root / 'modules' / 'data' / 'model_publish.js').as_uri()
+    script = "import(%s).then(m => process.stdout.write(JSON.stringify([m.publishState({ launcher: true, norepo: true, building: true }), m.publishState({ launcher: false, norepo: true }), m.publishState({ launcher: true, gesture: true, nothing: true }), m.publishState({ launcher: true, gesture: true })])));" % json.dumps(mp)
+    out = json.loads(subprocess.run([node, '--input-type=module', '-e', script], capture_output=True, text=True, encoding='utf-8', timeout=60).stdout or '[]')
+    c.eq([x['reason'] for x in out], ['no-repo', 'no-launcher', 'nothing', None], 'no repository: its own reason, before the build and the rest; no launcher says no launcher; the others as before', what='publishState')
+
+
+@case('K1815', "Données without a data repository (sync-status answers { repo: false }): the « Publier la base » card has NO button, one grey line and the link « Rattacher un dépôt »; never « le lanceur ne répond pas »",
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the ergonomist, 15 December 2026 (BUGS measured it: a fresh workstation answers 200 { repo: false } in 2 ms and the page wrote « le lanceur ne répond pas »)")
+def k1815(c):
+    lang = c.lang
+    st = _pub_open(c, (200, {'repo': False}))
+    s = _publish_state(c)
+    c.eq([s['disabled'], s['reason'], s['reasons']], [None, None, 0], 'no button, no grey reason: the card says it once', what='no button')
+    line = c.js("(e => e ? [e.textContent.replace(/\\s+/g, ' ').trim(), e.className, e.querySelector('a[data-publish-attach]')?.getAttribute('href'), e.querySelector('a[data-publish-attach]')?.textContent.replace(/\\s+/g, ' ').trim()] : null)(document.querySelector('[data-publish] [data-publish-state=norepo]'))")
+    c.ok(line is not None, line, 'the grey line is there', what='line')
+    c.eq([line[0].startswith(norm(_trow('pubNoRepo', lang))) or norm(line[0]).startswith(norm(_trow('pubNoRepo', lang))), line[1], line[2], norm(line[3])], [True, 'f-muted', '#settings?card=access', norm('→ ' + _trow('pubAttach', lang))],
+         'the sentence, grey, and the link to the repository setting', what='content')
+    c.eq(c.count('[data-publish] .f-warn'), 0, 'nothing in orange: no repository is not a failure', what='no warn')
+    c.ok(norm(_trow('pubUnread', lang)) not in norm(c.js("document.querySelector('[data-publish]').textContent")), '', 'the card does not say the state could not be read', what='not unread')
     c.check_errors()

@@ -50,7 +50,8 @@ import {
   publishLines,
   publishReason,
   readStatus,
-  startPublish
+  startPublish,
+  unreadText
 } from './publish.js';
 import {
   launcherSetState
@@ -448,15 +449,17 @@ async function runChain(me, plan, prevRows = null) {
   let p, level = 'ok',
     result = 'done';
   if (gate.disabled) {
-    p = gate.reason === 'nothing' ? publishReason('nothing') : tt(TX.chainNotPublished, {
+    const calm = gate.reason === 'nothing' || gate.reason ===
+      'no-repo'; // rien à envoyer, ou aucun dépôt où l'envoyer : la base reste sur ce poste, ce n'est pas un échec
+    p = calm ? publishReason(gate.reason) : tt(TX.chainNotPublished, {
       r: publishReason(gate.reason)
     });
-    level = gate.reason === 'nothing' ? 'ok' : 'warn';
+    level = calm ? 'ok' : 'warn';
   } else {
     await startPublish(true);
     if (S !== me) return;
     const out = S.pub.result?.out;
-    p = out ? publishLines(out)[0].text : S.pub.result?.unread ? tt(TX.pubUnread) : publishReason('nothing');
+    p = out ? publishLines(out)[0].text : S.pub.result?.unread ? unreadText() : publishReason('nothing');
     if (out && (out.kind === 'failed' || out.kind === 'no-exchange' || out.kind === 'no-author'))[result, level] = ['failed', 'err'];
     else if (out && out.kind !== 'done') level = 'warn';
   }
