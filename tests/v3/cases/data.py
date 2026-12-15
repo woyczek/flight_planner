@@ -10589,7 +10589,8 @@ def l151(c):
         c.wait(250)
     c.ok(any(r[0] == 'pdf' for r in st.get('setstate_reads', [])), st.get('setstate_reads'), 'pdf/status was read')
     c.wait(600)
-    c.eq([c.count('[data-data-head] [data-pdf-libs]'), c.count('[data-pdf-ocr]'), c.count('[data-data-head] p')], [0, 0, 1], 'no PDF line, no OCR line: the head keeps its one line', what='silent')
+    # the head also holds « Une révision plus récente attend » (p[data-newer], hidden while none waits: L-case on the head, 14 Dec 2026): « one line » is what is ON SCREEN, not what is in the markup
+    c.eq([c.count('[data-data-head] [data-pdf-libs]'), c.count('[data-pdf-ocr]'), c.js("[...document.querySelectorAll('[data-data-head] p')].filter(p => p.checkVisibility()).length")], [0, 0, 1], 'no PDF line, no OCR line: the head keeps its one line on screen', what='silent')
     c.shot(f'L151_{c.width}_{lang}.png')
     c.check_errors()
 
