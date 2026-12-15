@@ -311,10 +311,14 @@ def _stub(cfg):
     set(v) { ab = v; if (v && v.create && !v.__data) { const o = v.create; v.__data = 1; v.create = function (...a) { return patch(o.apply(this, a)) } } } }) })()""" % json.dumps(cfg)
 
 
+# how far the mount of the Données module went, said by a wait on its head that gives up (SOG-0598: red once under load, never read): the module's node, how many children it has, the stubs of the page
+_HEAD_DIAG = "({ module: !!document.querySelector('[data-module=data]'), children: document.querySelector('[data-module=data]')?.children.length ?? null, body: document.body?.children.length ?? null, stub: typeof window.__stub })"
+
+
 def _open(c, cfg, target='data', my_coverage=True, detail=True, docs=()):
     c.page.add_init_script(_stub(cfg))
     c.open(target, docs=LEVEL3 + list(docs), wait=False, app='maintenance')  # le module Données est dans l'application Maintenance
-    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn')
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn', diag=_HEAD_DIAG)
     c.settle()
     if detail:   # « Détail de la base » (SOG-0229, lot 4: the coverage table, the inventory and the journal) is folded when the screen opens: the cases that read them open it
         c.js("document.querySelectorAll('details[data-base-detail]').forEach(d => { d.open = true })")
@@ -1004,7 +1008,7 @@ def _screen_ok(c, what):
 
 def _head(c):
     """Waits for the head of the Données screen after a reload."""
-    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn')
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn', diag=_HEAD_DIAG)
     c.settle()
 
 
@@ -1387,7 +1391,7 @@ def _pub_open(c, st_sync, gesture=True, result=None, delay=0, launcher=None, hol
     _sync_cfg(c, gesture, result, delay, hold)       # the next ones: the same page, another configuration at the next load
     launcher['sync'] = st_sync
     c.open('data', docs=LEVEL3, wait=False, app='maintenance')  # le module Données est dans l'application Maintenance
-    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn')
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn', diag=_HEAD_DIAG)
     c.settle()
     return launcher
 
@@ -5337,7 +5341,7 @@ def l59(c):
     docs = LEVEL3 + [['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['device/usages.json', {'devices': True}, 'cache']]
     c.page.add_init_script(_stub(_fixture()[0]))
     c.open('data', docs=docs, wait=False, app='maintenance')
-    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn')
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn', diag=_HEAD_DIAG)
     c.settle()
     word = lambda key, after: norm(_trow(key, lang, after=after))
     for cause, step in (('remote-refused', 'push'), ('auth', 'push'), ('network', 'receive')):
@@ -12317,7 +12321,8 @@ def l179(c):
     c.ok(say in line(), line(), 'ONE state: the line of the source shows the set actually kept (the one just dropped)')
     now = f'{sheet} [data-sheet-now]'
     upd = f'{sheet} [data-act=sheet-update]'
-    c.until(f"document.querySelector('{now}')?.dataset.now === 'tick'", timeout=15000, what='the state of the country says the box is to tick')
+    c.until(f"document.querySelector('{now}')?.dataset.now === 'tick'", timeout=15000, what='the state of the country says the box is to tick',
+            diag=f"({{ now: document.querySelector('{now}')?.dataset.now ?? null, head: (document.querySelector('{now}')?.textContent || '').slice(0, 80), sheet: !!document.querySelector('{sheet}'), update: document.querySelector('{upd}')?.disabled ?? null }})")   # SOG-0599: the state the head reads, when the re-read it waits for did not come
     c.ok(norm(_trow('fresh', lang, after='  now: {')) not in norm(c.text(now)), c.text(now), 'the head of the sheet never says « Rien à faire » next to a file waiting')
     c.eq(c.js(f"document.querySelector('{upd}').disabled"), True, 'and « Mettre à jour ce pays » is grey (it waits for the box)', what='grey')
     c.ok('AIMBE' not in c.text(sheet) and BE['name'] in c.text(sheet), 'AIMBE' in c.text(sheet), 'the source is named « AIM Belgique », never its identifier in capitals')
@@ -15517,7 +15522,7 @@ def _l224_sheet(c, zone):
 def l224(c):
     lang = c.lang
     c.open('data', docs=LEVEL3, wait=False, app='maintenance')          # served files only: no launcher
-    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=30000, what='the head of the Données screen is drawn')
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=30000, what='the head of the Données screen is drawn', diag=_HEAD_DIAG)
     c.js("document.querySelectorAll('[data-module=data] details').forEach(d => { d.open = true })")
     c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 150", timeout=30000, what='the world map')
     for zone, whose in (('br', 'a country no card names'), ('lt', 'Lithuania, whose source has no catalogue card naming the country'), ('nat', 'the NAT area, a zone and not a country')):
@@ -15711,7 +15716,7 @@ def _l227_wrap(answer):
            'the one the screen already uses to tell a zone from a country')
 def l227(c):
     c.open('data', docs=LEVEL3, wait=False, app='maintenance')          # served files only: no launcher
-    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=30000, what='the head of the Données screen is drawn')
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=30000, what='the head of the Données screen is drawn', diag=_HEAD_DIAG)
     c.js("document.querySelectorAll('[data-module=data] details').forEach(d => { d.open = true })")
     c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 150", timeout=30000, what='the world map')
     _l227_says(c, _l227_sheet(c, 'nat', 'h4.d-sh'), ('title', 'out'), 'without the launcher')

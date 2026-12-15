@@ -4167,6 +4167,17 @@ def i55(c):
     c.ok('SECRET-LOCAL-123' not in say and 'SECRET-SESSION-456' not in say, say[:200], 'never the content of localStorage or sessionStorage')
     c.ok(say.count('console.error: probe') <= 5 and '(+3 more)' in say, say[:300], 'five errors at most, the others counted')
     c.ok('x' * 201 not in say and 'e' * 121 not in say and len(say) < 1500, f'{len(say)} characters', 'every piece is cut: the visible text (200), each error (120), the whole under 1 500 characters')
+    # `diag=`: the state a wait depends on, read when it gives up (SOG-0597 to 0599: three reds under load that could not be read), cut, and never a second failure
+    def gives_up(diag):
+        try:
+            c.until('() => false', timeout=300, what='the wait with a state', diag=diag)
+        except Fail as f:
+            return str(f.measured)
+        raise Fail('the wait that cannot hold did not fail', 'a Fail')
+    named = gives_up("({ probe: 7, long: 'y'.repeat(900) })")
+    c.ok(' · state {"probe":7,' in named and 'y' * 401 not in named, named[-300:], 'the failure says the state asked, cut to 400 characters')
+    c.ok(' · state unreadable' in gives_up('(window.nope.x)'), 'throws', 'a state that cannot be read is said so, the failure stays the wait\'s own')
+    c.ok(' · state' not in say, say[-200:], 'without `diag` the failure is the one it was')
 
 
 @case('I56', 'The source formatter changes no string of a file that is not .js, .css or .html (SOG-0604): a « <script>x</script> » in a Python case stays on one line, said as out of scope; a real .html still has its script block formatted', 'I', static=True,

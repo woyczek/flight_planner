@@ -6630,7 +6630,8 @@ def d_leave183(c):
     c.tap('.mp-mbar [data-mbx]')
     c.until("() => !!document.querySelector('.mp-mbar [data-mbyes]')", timeout=6000, what='the cross asks before abandoning the preparation (SOG-0311)')
     c.tap('.mp-mbar [data-mbyes]')
-    c.until("() => document.querySelector('.mp-mbar').hidden && !window.__mp.S.missionAside", timeout=10000, what='the window goes with the cross')
+    c.until("() => document.querySelector('.mp-mbar').hidden && !window.__mp.S.missionAside", timeout=10000, what='the window goes with the cross',
+            diag="({ hidden: document.querySelector('.mp-mbar')?.hidden, aside: window.__mp.S.missionAside, id: window.__mp.S.missionId, asking: !!window.__mp.S.mbarAsk, mission: !!window.__mp.S.mission })")   # SOG-0597: where the chain of the cross stands when the ten seconds are over
     doc = c.until_doc(PATH, lambda d: d and not d.get('mission') and not (d.get('route') or {}).get('locks'), what='the flight written without its mission and its locks', timeout=15000)
     c.ok(not doc.get('mission') and doc.get('missionCategory', '') == '' and not any(p.get('lock') or p.get('mission') for p in doc['route']['points']), str(doc.get('route', {}).get('points')), 'no mission, no category, no lock on the points')
 

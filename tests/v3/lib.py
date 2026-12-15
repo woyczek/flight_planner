@@ -800,13 +800,25 @@ class Ctx(Asserts):
         more = f' (+{len(self.errors) - self.SNAP_ERRORS} more)' if len(self.errors) > self.SNAP_ERRORS else ''
         return f"page {s['url']} · readyState {s['ready']} · errors {errs}{more} · notes {s['notes']} · text «{s['text']}»"
 
-    def until(self, expr, arg=None, timeout=4000, what=''):
-        """Waits for a JavaScript predicate; Fail if it never holds (the failure carries a bounded snapshot of the page, `snapshot()`)."""
+    def until(self, expr, arg=None, timeout=4000, what='', diag=''):
+        """Waits for a JavaScript predicate; Fail if it never holds (the failure carries a bounded snapshot of the page, `snapshot()`).
+        `diag`: a JavaScript expression (synchronous) giving the state the wait depends on, read when the wait gives up and said in the
+        failure (JSON, cut to 400 characters; an expression that throws says so) — for the waits whose cause of a red under load is not known."""
         refuse_async_predicate(expr)
         try:
             self.page.wait_for_function(expr, arg=arg, timeout=timeout)
         except Exception:
-            raise Fail(f'never true within {timeout} ms: {what or expr[:80]} — {self.snapshot()}', 'it becomes true') from None
+            raise Fail(f'never true within {timeout} ms: {what or expr[:80]} — {self.snapshot()}{self._diag(diag)}', 'it becomes true') from None
+
+    def _diag(self, diag):
+        """The state asked by `until(diag=)`, one bounded piece; never raises."""
+        if not diag:
+            return ''
+        try:
+            v = self.page.evaluate(f'() => JSON.stringify(({diag}))')
+        except Exception as e:
+            return f' · state unreadable ({type(e).__name__})'
+        return f' · state {str(v)[:400]}'
 
     def quiet(self, expr, arg=None, quiet=500, timeout=8000):
         """Waits until the value of a JavaScript expression stops changing for `quiet` ms (it is read every 50 ms, compared as JSON)
