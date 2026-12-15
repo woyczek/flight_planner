@@ -47,7 +47,7 @@ vos envois en attente sur ce navigateur sont alors perdus.
 4. **Avec votre compte du SIA**, pour la France détaillée : sur la fiche, ouvrez la page du SIA, ajoutez au panier « La
    base XML du SIA (AIXM 4.5) du cycle », validez le panier et téléchargez le fichier `export_xml_bd_SIA_….zip`.
    Laissez-le dans votre dossier Téléchargements, puis touchez « Prendre le fichier téléchargé » : le lanceur le prend
-   dans ce dossier. La suite ne voit jamais votre mot de passe.
+   dans ce dossier. La suite ne voit jamais votre mot de passe. Si l'export du SIA est déjà dans vos Téléchargements, la suite le prend d'abord.
 5. L'écran affiche **« Base construite. »** quand c'est fait. Avant de le quitter, préparez votre aéronef.
 
 ## Un aéronef

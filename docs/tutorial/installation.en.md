@@ -47,7 +47,7 @@ sends on this browser are then lost.
 4. **With your SIA account**, for detailed France: on the card, open the SIA page, add "La base XML du SIA (AIXM 4.5) du
    cycle" to the basket, confirm the basket and download the file `export_xml_bd_SIA_….zip`. Leave it in your
    Downloads folder, then tap "Take the downloaded file": the launcher takes it from that folder. The suite never sees
-   your password.
+   your password. If the SIA export is already in your Downloads folder, the suite takes it first.
 5. The screen shows **"Base built."** when it is done. Before leaving it, prepare your aircraft.
 
 ## An aircraft
