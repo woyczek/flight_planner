@@ -384,6 +384,7 @@ RULES = [
     ('modules/data/charts.js', ['K1562', 'K1563', 'K1564', 'K1547', 'K1800', 'L', 'I'], "SOG-0843: the line « Cartes du poste » of the Procédures panel, its read and its gesture"),
     ('modules/data/zonemap.js', ['K1564', 'L23', 'L', 'I'], "the map of the States of the Données module, its points and their line (SOG-0843: « · cartes pas encore lues »)"),
     ('modules/data/panels.js', ['K1811', 'K1812', 'K1813', 'L', 'I'], 'SOG-0929 c, d, e: the busy sentence once in the base panel, the head of an empty base names the operation, the folded lines follow the redraw of the panels'),
+    ('modules/data/todo.js', ['K1811', 'L', 'I'], 'SOG-0929 c: the lines of « À faire ce mois-ci » do not repeat the busy sentence the head of the base already says'),
     ('modules/data/busy.js', ['K1811', 'K1812', 'L', 'I'], 'SOG-0929 c, d: the sentences of the postponed readings (deferredText)'),
     ('modules/data/scope.js', ['K1812', 'L', 'I'], 'SOG-0929 d: the line of the title says when the reading of the state of the post is postponed'),
     ('modules/data/countries.js', ['K1812', 'L', 'I'], 'SOG-0929 d: the line of Downloads on a sheet says when its reading is postponed'),

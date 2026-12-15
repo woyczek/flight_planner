@@ -47,9 +47,14 @@ export function opName(r) {
 /** Le nom de l'opération qui tient le poste, en mots (SOG-0696) : celle de cet écran (S.run, la mise à jour d'un pays, la chaîne, une publication, les routes, le synoptique) ou celle que le lanceur dit en
  *  cours (S.busy, S.other) ; '' quand l'écran ne sait pas la nommer. */
 export function busyName() {
-  const other = S.busy?.running || (S.other?.id ? M.runningOf(S.other) : null);
+  const other = S.busy?.running || (S.other?.id ? M.runningOf(S.other) : null),
+    named = o => {
+      const n = opName(o);
+      return n === '?' ? '' :
+        n; // opName écrit « ? » d'une opération sans jeu ni verbe lisible : « pas de nom », jamais un point d'interrogation à l'écran (SOG-0929 d)
+    };
   if (S.chain) return tt(TX.updateAll); // la chaîne d'abord : ses étapes (S.run) sont ses parties, la ligne dit « Tout mettre à jour »
-  if (S.run?.verb) return opName({
+  if (S.run?.verb) return named({
     set: S.run.set,
     verb: S.run.verb,
     args: S.run.args || {}
@@ -58,13 +63,13 @@ export function busyName() {
     .updateAll
   ); // SOG-0746 amendé : « Mettre à jour » de la base entre son départ et ses verbes (le plan du paquet, la prise : S.run n'est pas encore là) se nomme lui-même, du libellé du bouton pressé (« Tout mettre à jour » en tête de la base, « Mettre à jour » pour quelques pays) ; avant, le repli disait « une AUTRE opération » alors que c'était celle-ci
   if (S.zop) return tt(byZone(S.zop.zone, TX.cwb.update, TX.cwb.updateZone));
-  if (other) return opName(other);
+  if (other) return named(other);
   if (S.pub?.phase) return tt(TX.busy.verbs.publish);
-  if (S.route?.phase) return opName({
+  if (S.route?.phase) return named({
     set: 'route',
     verb: 'import-rad'
   });
-  if (S.world?.phase === 'running') return opName({
+  if (S.world?.phase === 'running') return named({
     set: 'weather',
     verb: 'world'
   });

@@ -808,8 +808,9 @@ export function selection(set) {
     bad: p.bad
   };
 }
-/** La raison grise « une autre opération est en cours » : la carte de l'opération la dit déjà (son titre) quand elle est à l'écran du panneau ; jamais deux fois. null alors, sinon la raison telle quelle. */
-export const greyOnce = (reason, panel, place = 'head') => reason === 'busy' && busyCardHtml(panel, place) || reason === 'reading' ? null :
+/** La raison grise « une autre opération est en cours » : la carte de l'opération la dit déjà (son titre) quand elle est à l'écran du panneau, ou la tête de la base (headSaysBusy) pour tout autre endroit du panneau de la base ; jamais deux fois. null alors, sinon la raison telle quelle. `own` : l'appel de la tête elle-même. */
+export const greyOnce = (reason, panel, place = 'head', own = false) => reason === 'busy' && (busyCardHtml(panel, place) || panel ===
+    'base' && !own && headSaysBusy()) || reason === 'reading' ? null :
   reason; // « reading » : la ligne de lecture (ou « état non lu » avec « Réessayer ») le dit déjà, au-dessus : la même phrase sous chaque bouton gris la redirait (et dirait « Lecture… » sur un échec) (SOG-0511)
 /** Ce que la tête de la base dit sous « Mettre à jour » : le compte des zones qu'il reste à traiter (`zonesLeft`), la raison grise du bouton (jamais deux fois : `greyOnce`) et le cas SOG-0834 (il ne reste que des pays qui attendent la coche d'usage personnel : « Tout mettre à jour » ne les prend pas, il est éteint avec sa cause, la phrase existante, et le lien qui mène à la coche, SOG-0568).
  *  UNE seule lecture de la règle : la tête (stateHeadHtml) et la prise du fichier téléchargé (verbsHtml, headSaysBusy) la partagent. */
@@ -821,12 +822,13 @@ function headReason(sc, all) {
   return {
     lone,
     none,
-    reason: greyOnce(all.gate.reason, 'base', all.only ? 'head' : 'chain'),
+    reason: greyOnce(all.gate.reason, 'base', all.only ? 'head' : 'chain',
+      true), // la tête elle-même : la règle des autres endroits du panneau (headSaysBusy) ne la regarde pas
     tickOnly: none && lone > 0 && sc.counts?.personal.length === lone
   };
 }
 /** La tête de la base écrit-elle déjà « Une opération est en cours : … » sous « Mettre à jour » ? Alors la prise du fichier téléchargé ne la redit pas à côté de son bouton : une phrase, une fois dans le panneau (SOG-0929 c, la capture de l'utilisateur du 15 déc. 2026 : la même phrase, avec son lien, deux fois de suite). */
-function headSaysBusy() {
+export function headSaysBusy() {
   const all = chainButton(),
     h = headReason(updateScope(), all);
   return all.gate.reason === 'busy' && !h.tickOnly && !h.none && !!h.reason;
@@ -840,7 +842,7 @@ function verbsHtml(gate, panel, pk) {
   const base = panel === 'base';
   const dl = `<button type="button" data-verb="download"${off('fetch')}>${esc(tt(TX.download))}</button>`,
     pick = pk ? `<button type="button"${miss ? ' class="primary"' : ''} data-verb="pickup"${pk.disabled ? ' disabled' : ''}>${esc(tt(TX.pickup))}</button>` : '',
-    pickWhy = pk?.disabled && greyOnce(pk.reason, panel) && !(pk.reason === 'busy' && panel === 'base' && headSaysBusy()) ? `<p class="f-muted" data-pickup-reason>${greyReasonHtml(pk.reason, `panel:${panel}`)}</p>` :
+    pickWhy = pk?.disabled && greyOnce(pk.reason, panel) ? `<p class="f-muted" data-pickup-reason>${greyReasonHtml(pk.reason, `panel:${panel}`)}</p>` :
     '', // le bouton est gris : sa raison est écrite à côté de lui
     rebuild = `<button type="button"${miss || base ? '' : ' class="primary"'} data-verb="build"${off('build')}>${esc(tt(base ? TX.upd.recompute : TX.build))}${attnDot(S.attn?.[panel], panel === 'base' ? staleBy() : '')}</button>`,
     purge = `<button type="button" data-verb="purge"${off('purge')}>${esc(tt(TX.purge))}</button>`;

@@ -19695,7 +19695,9 @@ def k1811(c):
     c.js("async () => { const St = await import('/modules/data/state.js'), P = await import('/modules/data/panels.js'); St.S.updating = true; P.renderBuild() }")
     c.wait(300)
     n = c.js("(w => (document.querySelector('[data-build]').textContent.replace(/\\s+/g, ' ').split(w).length - 1))", said)
-    c.ok(n <= 1, n, 'the sentence of the running operation is in the base panel ONCE at most (the head, or the pickup beside its button; never both)')
+    # where the sentence is written (the deepest elements that carry it): on a failure the report names them, so the next fix does not guess
+    where = c.js("(w => [...document.querySelectorAll('[data-build] *')].filter(e => [...e.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join('').replace(/\\s+/g, ' ').includes(w)).map(e => e.tagName.toLowerCase() + '[' + Object.keys(e.dataset).join(',') + ']<' + (e.parentElement?.tagName.toLowerCase() || '') + '[' + Object.keys(e.parentElement?.dataset || {}).join(',') + ']'))", said)
+    c.ok(n <= 1, [n, where], 'the sentence of the running operation is in the base panel ONCE at most (the head, or the pickup beside its button, the todo lines, the sheets, the bottom reason: never twice)')
     pick = c.count('[data-build] [data-pickup-reason]')
     head = c.count('[data-build] [data-update-reason=busy]')
     c.ok(not (pick and head), [pick, head], 'the head and the pickup do not both write the busy sentence')
