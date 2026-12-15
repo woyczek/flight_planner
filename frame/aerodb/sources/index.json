@@ -51,6 +51,30 @@
    "hand": "none"
   },
   {
+   "id": "albcontrol",
+   "zone": "al",
+   "kind": "enr",
+   "publisher": "ALBCONTROL",
+   "country": "Albania",
+   "state": [
+    "Albanie",
+    "Albania",
+    "Albanien",
+    "Albania"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-package"
+   ],
+   "hand": "only"
+  },
+  {
    "id": "anscr",
    "zone": "cz",
    "kind": "enr",
