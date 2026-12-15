@@ -18,6 +18,9 @@ const METHODS = ['grid', 'publisher', 'points', 'manual'];
 /** Les trois états d'un verdict de la carte vis-à-vis de la livraison (contrat : `delivery`) et les verdicts qu'une carte porte. */
 const DELIVERY = ['todo', 'exported', 'delivered'];
 const VERDICTS = ['good', 'bad', 'manual', 'not-a-map'];
+/** L'état d'un retrait de verdict livré (contrat : `withdrawal`) ; les deux causes d'un verdict livré non appliqué (contrat : `notApplied`). */
+const WITHDRAWALS = ['todo', 'exported'];
+const NOT_APPLIED = ['edition', 'print'];
 /** Une carte qui a un verdict livrable : son état de livraison et son verdict, tous deux dans le vocabulaire fermé du contrat. */
 const shipped = c => DELIVERY.includes(c.delivery) && VERDICTS.includes(c.verdict);
 
@@ -101,7 +104,8 @@ export function titleOf(c, t, T) {
 /** Le mot court à droite d'une ligne : l'état de livraison du verdict (« à exporter », « dans l'export », « livré ») quand la carte en a
  *  un, sinon la méthode du calage, la cause d'une carte non calée, « rééditée », « pas un plan ». */
 export function wordOf(c, t, T) {
-  if (shipped(c)) return t(T.delivery[c.delivery]);
+  if (shipped(c)) return t(c.delivery === 'delivered' && WITHDRAWALS.includes(c.withdrawal) ? T.withdrawWord[c.withdrawal] : T.delivery[c
+    .delivery]);
   if (c.status === 'uncalibrated') return T.causesShort[c.cause] ? t(T.causesShort[c.cause]) : '';
   if (c.status === 'reissued') return t(T.wordReissued);
   if (c.status === 'not-a-map') return t(T.wordNotMap);
@@ -132,6 +136,13 @@ export function factOf(c, t, T, lang) {
   if (shipped(c)) {
     // un verdict à exporter, dans l'export ou livré : l'état, puis ce que le verdict est ; la carte n'est plus « à vérifier » (son état la suit)
     const v = t(T.verdicts[c.verdict]);
+    if (c.delivery === 'delivered' && WITHDRAWALS.includes(c.withdrawal)) return {
+      tone,
+      text: t(T.withdrawFact[c.withdrawal]),
+      sub: [fill(t(T.withdrawSub), {
+        v
+      })]
+    };
     text = c.delivery === 'delivered' ? fill(t(T.deliveryFact.delivered), {
       v
     }) : t(T.deliveryFact[c.delivery]);
@@ -143,12 +154,12 @@ export function factOf(c, t, T, lang) {
       sub
     };
   }
-  if (c.other === true && c.status === 'pending') {
-    // le calage livré est celui d'une autre édition de cette carte : il n'est pas appliqué, et l'écran le dit
+  if (NOT_APPLIED.includes(c.notApplied) && c.status === 'pending') {
+    // le verdict livré n'est pas appliqué (autre édition de la carte, ou calage automatique différent : le `print` d'AeroDB le dit) : même titre, une phrase par cause
     return {
       tone: 'warn',
       text: t(T.otherEdition),
-      sub: [t(T.otherEditionWhy)]
+      sub: [t(c.notApplied === 'print' ? T.notAppliedPrintWhy : T.otherEditionWhy)]
     };
   }
   if (c.status === 'uncalibrated') {
@@ -206,6 +217,9 @@ export function badgeOf(c, adjusting = false) {
       'accent' : 'mute'
   };
 }
+
+/** Un verdict livré de cette carte peut-il être retiré (le geste est dessiné, sur le poste qui livre) ? */
+export const withdrawable = c => c.delivery === 'delivered' && VERDICTS.includes(c.verdict);
 
 /** Les gestes d'une carte : une carte calée se juge ; une page non calée ou sans grille se cale à la main ou s'écarte. */
 export const gesturesOf = c => c.status === 'uncalibrated' || c.status === 'nogrid' || c.status === 'not-a-map' ? ['byHand', 'notAMap',

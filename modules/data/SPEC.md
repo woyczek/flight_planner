@@ -798,6 +798,7 @@ then the chart.
 | `chartTraceRefuse(id)` | `{ ok, token }` |
 | `vacTraces(icao)` | existing: the reviewed tracks, in longitude and latitude |
 | `chartDeliveryPlan()` | `{ state: 'ok', exported, entries: [...] }`, or a state (`no-repo`, `no-launcher`, `paired`: nothing is drawn; `busy`, `unavailable`, `refused`: said) |
+| `chartWithdraw({ sha256, page, icao })`, `chartWithdrawUndo({ sha256, page, icao })` | `{ ok: true, card }` (the card with `withdrawal: 'todo'`, or without it) or `{ ok: false, reason }` |
 | `chartDeliver()` | `{ ok: true, written }` (the entries of the plan, now in the export) or `{ ok: false, reason: 'busy'\|… }` |
 
 A card: `sha256`, `page`, `icao`, `kind` (`VAC`, `VACH`, `IAC`, `SID`, `STAR`…), `status` (`pending`, `uncalibrated`, `nogrid`,
@@ -821,10 +822,10 @@ screen. Entries of the plan: `{ sha256, page, icao, kind?, name?, runway?, part?
 not yet in the suite.
 
 The card carries the state of its verdict: `delivery` (`todo`, `exported`, `delivered`) and `verdict` (`good`, `bad`, `hand`,
-`not-a-map`), both or none; `deliveredBehind: true` when a delivered verdict exists behind the one of this computer, `other: true` when
-the delivered verdict is for another edition of the chart (the fingerprint differs: it is not applied, and the screen says so). A
+`not-a-map`), both or none; `deliveredBehind: true` when a delivered verdict exists behind the one of this computer, `notApplied: 'edition' | 'print'` when
+the delivered verdict is not applied (another edition of the chart, or the tester’s automatic calibration differs from the one that was judged: AeroDB reads it by the `print`, never a tolerance computed in the page; the screen says so, the same title and one sentence per cause); `withdrawal: 'todo' | 'exported'` on a delivered verdict whose withdrawal is to export or in the export. A
 card that has a verdict is no longer « à vérifier » whether it is to export, in the export or delivered: its `status` follows the
-verdict (`verified`, `refused`, `not-a-map`), so the badge and the chip count follow the verdict, not the delivery. The order of what
+verdict (`verified`, `refused`, `not-a-map`), so the badge and the chip count follow the verdict, not the delivery. « Retirer le verdict livré » (ergonomist, 15 Dec 2026): a button in the gestures of a card whose verdict is delivered, on the computer that delivers only (never at a tester’s), with its consequence beside it (« Au prochain export : chez les testeurs, la carte reviendra à leur propre calage »); until the withdrawal is written the card says « retrait à exporter » and the button becomes « Annuler le retrait »; once written there is no button: it is undone by giving a verdict (a replacement). « Annuler » in the list only closes the list. The order of what
 is shown: by hand on this computer, then delivered, then automatic. A page set aside by the delivery is grey (never red, which stays
 for failures) and says « Page écartée · verdict livré ».
 

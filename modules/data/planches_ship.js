@@ -65,6 +65,7 @@ export function createShip(host, {
   lang,
   notify,
   reload,
+  changed,
   signal
 }) {
   let plan = null, // { entries, exported } quand le poste livre
@@ -146,6 +147,7 @@ export function createShip(host, {
       unreadable = !r || !QUIET.includes(r.state);
     }
     draw();
+    changed?.();
   }
 
   /** Écrire l'export (chartDeliver), relire la file (les cartes passent à « dans l'export »), puis dire combien de calages ont été écrits.
@@ -185,6 +187,8 @@ export function createShip(host, {
     signal
   });
   return {
-    refresh
+    refresh,
+    /** Ce poste livre-t-il (le plan a été lu) ? Le geste « Retirer le verdict livré » n'est dessiné que s'il livre. */
+    delivers: () => !!plan
   };
 }

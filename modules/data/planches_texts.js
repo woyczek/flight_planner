@@ -235,12 +235,51 @@ export const TXP = {
     'Von der Suite ausgesondert: Es ist kein Plan. Wenn Sie sie selbst kalibrieren, hat Ihre Kalibrierung Vorrang.',
     'Descartada por la suite: no es un plano. Si la calibra usted, su calibración tiene prioridad.'
   ],
+  // « Retirer le verdict livré » (poste qui livre seulement) : le geste, sa conséquence, l'état du retrait
+  withdraw: ['Retirer le verdict livré', 'Withdraw the delivered verdict', 'Geliefertes Urteil zurücknehmen',
+    'Retirar el veredicto entregado'
+  ],
+  withdrawUndo: ['Annuler le retrait', 'Cancel the withdrawal', 'Rücknahme abbrechen', 'Cancelar la retirada'],
+  withdrawWhy: ['Au prochain export : chez les testeurs, la carte reviendra à leur propre calage.',
+    'With the next export: for the testers, the chart will go back to their own calibration.',
+    'Mit dem nächsten Export: Bei den Testern kehrt die Karte zu ihrer eigenen Kalibrierung zurück.',
+    'Con la próxima exportación: para los probadores, la carta volverá a su propia calibración.'
+  ],
+  withdrawWord: {
+    todo: ['retrait à exporter', 'withdrawal to export', 'Rücknahme zu exportieren', 'retirada por exportar'],
+    exported: ['retrait dans l’export', 'withdrawal in the export', 'Rücknahme im Export', 'retirada en la exportación']
+  },
+  withdrawFact: {
+    todo: ['Retrait à exporter', 'Withdrawal to export', 'Rücknahme zu exportieren', 'Retirada por exportar'],
+    exported: ['Retrait dans l’export, pas encore dans la suite', 'Withdrawal in the export, not yet in the suite',
+      'Rücknahme im Export, noch nicht in der Suite', 'Retirada en la exportación, aún no en la suite'
+    ]
+  },
+  withdrawSub: ['Verdict livré retiré : {v}', 'Delivered verdict withdrawn: {v}', 'Gelieferte Urteil zurückgenommen: {v}',
+    'Veredicto entregado retirado: {v}'
+  ],
+  // la page demandée par l'adresse n'est pas dans la file de ce poste
+  notInQueue: ['La carte demandée n’est pas dans la file de ce poste : voici les cartes de {a}.',
+    'The requested chart is not in the queue of this computer: here are the charts of {a}.',
+    'Die gewünschte Karte ist nicht in der Warteschlange dieses Rechners: hier sind die Karten von {a}.',
+    'La carta pedida no está en la cola de este equipo: estas son las cartas de {a}.'
+  ],
+  notInQueueNone: ['La carte demandée n’est pas dans la file de ce poste : aucune carte de {a} n’y est.',
+    'The requested chart is not in the queue of this computer: it holds no chart of {a}.',
+    'Die gewünschte Karte ist nicht in der Warteschlange dieses Rechners: Sie enthält keine Karte von {a}.',
+    'La carta pedida no está en la cola de este equipo: no hay ninguna carta de {a}.'
+  ],
   deliveredBehind: ['Un calage livré existe aussi : le vôtre passe devant.', 'A delivered calibration exists too: yours comes first.',
     'Es gibt auch eine gelieferte Kalibrierung: Ihre hat Vorrang.', 'También existe una calibración entregada: la suya tiene prioridad.'
   ],
   otherEdition: ['Le calage livré vaut pour une autre édition de la carte',
     'The delivered calibration is for another edition of the chart',
     'Die gelieferte Kalibrierung gilt für eine andere Ausgabe der Karte', 'La calibración entregada es para otra edición de la carta'
+  ],
+  notAppliedPrintWhy: ['Votre calage automatique diffère de celui qui a été jugé : le verdict livré n’est pas appliqué.',
+    'Your automatic calibration differs from the one that was judged: the delivered verdict is not applied.',
+    'Ihre automatische Kalibrierung weicht von der beurteilten ab: Das gelieferte Urteil wird nicht angewendet.',
+    'Su calibración automática difiere de la que se juzgó: el veredicto entregado no se aplica.'
   ],
   otherEditionWhy: ['Votre carte n’est pas de la même édition : le calage livré n’est pas appliqué.',
     'Your chart is not the same edition: the delivered calibration is not applied.',

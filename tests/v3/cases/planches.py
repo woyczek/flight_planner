@@ -27,7 +27,8 @@ import urllib.parse
 from lib import SHOTS, STUB_STYLE, case
 
 SHA = {k: (ch * 64) for k, ch in (('vac', 'a'), ('rnav', 'b'), ('ils', 'c'), ('vacb', 'd'), ('sid', 'e'), ('star', 'f'), ('park', '1'), ('old', '2'), ('reis', '3'))}
-SHA['aside'] = '3' * 64  # a page set aside, delivered (cases L1406, L1407)
+SHA['aside'] = '3' * 64  # a page set aside, delivered (cases L1406 to L1409)
+SHA['print'] = '4' * 64  # a chart whose delivered verdict is not applied: the automatic calibration of the tester differs
 BOX = [20, 40, 400, 560]
 AIRFIELDS = [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 48.00, 'lon': -3.00}, {'icao': 'LFXB', 'name': 'Val-Brumeux', 'lat': 47.40, 'lon': -1.20},
              {'icao': 'LFXC', 'name': 'Mont-Pelé', 'lat': 45.90, 'lon': 2.10}, {'icao': 'LFXD', 'name': 'Saint-Ambre', 'lat': 44.60, 'lon': 4.40}]
@@ -121,11 +122,16 @@ def _stub(cfg):
     if (cfg.ship && today !== 'nodeliver') {
       const todo = () => cfg.cards.filter(c => c.delivery === 'todo'), st = () => sessionStorage.getItem('pl-ship') || 'ok';
       A.chartDeliveryPlan = async () => st() !== 'ok' ? { state: st() } : { state: 'ok',
-        exported: cfg.cards.filter(c => c.delivery === 'exported').length + (cfg.shipDone || 0),
-        entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict, ...(c.was ? { was: c.was } : {}) })).concat(structuredClone(cfg.shipExtra || [])) };
+        repo: true, exported: cfg.cards.filter(c => c.delivery === 'exported' || c.withdrawal === 'exported').length + (cfg.shipDone || 0),
+        entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict, ...(c.was ? { was: c.was } : {}) }))
+          .concat(cfg.cards.filter(c => c.withdrawal === 'todo').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: c.verdict })))
+          .concat(structuredClone(cfg.shipExtra || [])) };
+      const mine = k => cfg.cards.find(c => key(c) === key(k));
+      A.chartWithdraw = async k => { (cfg.withdraws = cfg.withdraws || []).push(k); const c = mine(k); c.withdrawal = 'todo'; return { ok: true, card: structuredClone(c) } };
+      A.chartWithdrawUndo = async k => { (cfg.withdrawUndos = cfg.withdrawUndos || []).push(k); const c = mine(k); delete c.withdrawal; return { ok: true, card: structuredClone(c) } };
       A.chartDeliver = async () => { if (cfg.shipRefuse) return { ok: false, reason: cfg.shipRefuse };
-        const n = todo().length + (cfg.shipExtra || []).length; cfg.delivered = (cfg.delivered || 0) + 1;
-        cfg.cards.forEach(c => { if (c.delivery === 'todo') { c.delivery = 'exported'; delete c.was } });
+        const n = todo().length + cfg.cards.filter(c => c.withdrawal === 'todo').length + (cfg.shipExtra || []).length; cfg.delivered = (cfg.delivered || 0) + 1;
+        cfg.cards.forEach(c => { if (c.delivery === 'todo') { c.delivery = 'exported'; delete c.was } if (c.withdrawal === 'todo') c.withdrawal = 'exported' });
         cfg.shipDone = (cfg.shipDone || 0) + (cfg.shipExtra || []).length; cfg.shipExtra = []; return { ok: true, written: n } };
       const v0 = A.chartVerdict;
       if (v0) A.chartVerdict = async v => { const r = await v0(v); if (r.ok) { const i = cfg.cards.findIndex(c => key(c) === key(v));
@@ -518,8 +524,9 @@ def ship_cards():
     by[SHA['vacb']].update(status='refused', verdict='bad', delivery='exported')
     by[SHA['sid']].update(status='not-a-map', method=None, verdict='not-a-map', delivery='todo')
     by[SHA['old']].update(verdict='manual', delivery='delivered')
-    by[SHA['vac']].update(other=True)
+    by[SHA['vac']].update(notApplied='edition')
     cs.append(card('aside', 'LFXD', 'VAC', 'not-a-map', None, name='Plan d’aire', verdict='not-a-map', delivery='delivered'))
+    cs.append(card('print', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue, page 2', notApplied='print'))
     return cs
 
 
@@ -587,7 +594,7 @@ def l1406(c):
         return
     # the three states of a verdict, on the line and on the chart; a card that has a verdict is no longer « à vérifier »
     chips = c.js(_LIST)['chips']
-    c.eq(chips[0], 'pending:1*', 'only the chart without verdict is « à vérifier »: the badge and the filter follow the verdict, not the delivery')
+    c.eq(chips[0], 'pending:2*', 'only the chart without verdict is « à vérifier »: the badge and the filter follow the verdict, not the delivery')
     _pick(c, SHA['rnav'], 'LFXA', 'verified')
     got = c.js(_FACT)
     if fr:
@@ -605,6 +612,12 @@ def l1406(c):
         c.eq(got['sub'], ['Écartée par la suite : ce n’est pas un plan. Si vous la calez vous-même, votre calage passe devant.'], 'and what the pilot can do')
     c.ok(got['tone'] != 'err' and got['badge'] != 'err' and got['dot'] == 'not-a-map', str(got), 'never red: the point and the badge are grey, red stays for failures')
     _shot(c, 'L1406_ecartee_livree')
+    # a delivered verdict that is not applied because the automatic calibration of the tester differs: the same title, the sentence of its cause
+    _pick(c, SHA['print'], 'LFXA', 'pending')
+    got = c.js(_FACT)
+    if fr:
+        c.eq((got['text'], got['sub'], got['tone']), ('Le calage livré vaut pour une autre édition de la carte',
+             ['Votre calage automatique diffère de celui qui a été jugé\u202f: le verdict livré n’est pas appliqué.'], 'warn'), 'the automatic calibration differs: said, with its own cause')
     # another edition of the chart: the delivered verdict is not applied, and it is said
     c.tap('[data-planches] [data-chip=pending]')
     c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
@@ -667,14 +680,89 @@ def l1408(c):
     c.eq((got['q'], got['key'], got['ads']), ('LFXC', f'{SHA["sid"]}:1:LFXC', ['LFXC']), 'the airfield is filtered and the chart is chosen')
     c.eq(got['detail'], True, 'the chart is opened (in a narrow window it replaces the queue, beside it it is already there)')
     c.eq(got['chip'], 'pending', 'under the chip of the chart')
-    c.js("""() => { const o = [...document.querySelectorAll('[data-planches] [data-chip]')]; return o.length }""")
+    # a chart under another chip: the page opens on THAT chip
+    _open(c, path=f'data?view=planches&icao=LFXD&sha={SHA["old"]}&page=1')
+    got = c.js("""() => ({ key: document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key, chip: document.querySelector('[data-planches] [data-chip][aria-pressed=true]')?.dataset.chip })""")
+    c.eq((got['chip'], got['key']), ('verified', f'{SHA["old"]}:1:LFXD'), 'a chart under « Vérifiées »: its chip, its airfield, the chart')
     # a chart that is no longer in the queue: the page stays on the airfield, no error
     _open(c, path=f'data?view=planches&icao=LFXA&sha={"e" * 63}7&page=3')
     got = c.js("""() => ({ q: document.querySelector('[data-planches] [data-q]').value, ads: [...document.querySelectorAll('[data-planches] .pl-ad b')].map(b => b.textContent),
       state: !!document.querySelector('[data-planches] .pl-state'), body: document.querySelector('[data-planches]').textContent })""")
     c.eq((got['q'], sorted(set(got['ads'])), got['state']), ('LFXA', ['LFXA'], False), 'the airfield only, and no error')
+    if c.lang == 'fr':
+        c.until("/La carte demandée n’est pas dans la file de ce poste\u202f: voici les cartes de LFXA\\./.test(document.body.textContent)", what='ONE floating note says that the chart is not in the queue')
+    # an airfield whose first non-empty chip is not « À vérifier », and an airfield without any chart: never an empty list without a sentence
+    _open(c, path=f'data?view=planches&icao=LFXD&sha={"e" * 63}7&page=3')
+    c.eq(c.js("document.querySelector('[data-planches] [data-chip][aria-pressed=true]')?.dataset.chip"), 'uncalibrated', 'the first chip of the airfield that is not empty')
+    _open(c, ready=False, path=f'data?view=planches&icao=LFXZ&sha={"e" * 63}7&page=3')
+    c.until("!!document.querySelector('[data-planches] [data-chips] button')", timeout=20000, what='the queue is drawn')
+    c.settle()
+    c.ok(c.text('[data-planches] [data-groups]').strip() != '', c.text('[data-planches] [data-groups]'), 'an airfield without a chart: the list says so')
+    if c.lang == 'fr':
+        c.until("/aucune carte de LFXZ n’y est/.test(document.body.textContent)", what='and the note says it')
     # a value of the wrong form is ignored
     _open(c, path='data?view=planches&icao=%3Cb%3E&sha=zz&page=-1')
     got = c.js("""() => ({ q: document.querySelector('[data-planches] [data-q]').value, ads: [...document.querySelectorAll('[data-planches] .pl-ad b')].map(b => b.textContent) })""")
     c.eq(got['q'], '', 'a wrong airfield is ignored')
     c.ok(len(got['ads']) > 1, str(got['ads']), 'and the whole queue is shown')
+
+
+@case('L1409', 'Cartes: « Retirer le verdict livré » — drawn on a delivered verdict at the computer that delivers only; « retrait à exporter » and « Annuler le retrait »; once written, no button',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='the ergonomist’s decision of 15 Dec 2026: a delivered verdict is withdrawn by an explicit entry, never at a tester’s')
+def l1409(c):
+    if c.width < 1000:
+        return
+    gest = "() => [...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"
+    _open(c, cards=ship_cards(), ship=True)
+    c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line, on the computer that delivers')
+    fr = c.lang == 'fr'
+    _pick(c, SHA['rnav'], 'LFXA', 'verified')
+    c.ok('withdraw' not in c.js(gest), str(c.js(gest)), 'a verdict that is not delivered is not withdrawn')
+    _pick(c, SHA['old'], 'LFXD', 'verified')
+    c.ok('withdraw' in c.js(gest), str(c.js(gest)), 'a delivered verdict has its button')
+    if fr:
+        c.eq(c.text('[data-planches] [data-gesture=withdraw]'), 'Retirer le verdict livré', 'the button')
+        c.eq(c.text('[data-planches] [data-withdraw-why]'), 'Au prochain export : chez les testeurs, la carte reviendra à leur propre calage.', 'and its consequence beside it')
+    _shot(c, 'L1409_retirer')
+    c.tap('[data-planches] [data-gesture=withdraw]')
+    c.until("(window.__pl.withdraws || []).length === 1 && !!document.querySelector('[data-planches] [data-gesture=withdrawUndo]')", what='the withdrawal is asked and the button becomes « Annuler le retrait »')
+    got = c.js(_FACT)
+    if fr:
+        c.eq((got['text'], got['sub'], got['word']), ('Retrait à exporter', ['Verdict livré retiré : Calage à la main'], 'retrait à exporter'), 'the card says « retrait à exporter »')
+        c.eq(c.text('[data-planches] [data-gesture=withdrawUndo]'), 'Annuler le retrait', 'the button')
+        c.eq(c.js(_SHIP)['waiting'], '4 calages relus attendent d’être livrés.', 'the withdrawal counts in the line')
+    c.eq(c.count('[data-planches] [data-withdraw-why]'), 0, 'the consequence is not repeated')
+    c.tap('[data-planches] [data-ship-open]')
+    if fr:
+        c.eq(c.js(_SHIP)['rows'][-1], ['LFXD · Approche à vue', 'page 1 · retrait du verdict livré (calage à la main)'], 'in the list, the verdict withdrawn is named')
+    c.tap('[data-planches] [data-ship-cancel]')
+    _shot(c, 'L1409_a_exporter')
+    c.tap('[data-planches] [data-gesture=withdrawUndo]')
+    c.until("(window.__pl.withdrawUndos || []).length === 1 && !!document.querySelector('[data-planches] [data-gesture=withdraw]')", what='the withdrawal is cancelled')
+    if fr:
+        c.eq(c.js(_SHIP)['waiting'], '3 calages relus attendent d’être livrés.', 'and the line goes back')
+    # written: no button any more, the card says it is in the export
+    c.tap('[data-planches] [data-gesture=withdraw]')
+    c.until("!!document.querySelector('[data-planches] [data-gesture=withdrawUndo]')", what='withdrawn again')
+    c.tap('[data-planches] [data-ship-open]')
+    c.tap('[data-planches] [data-ship-write]')
+    c.until("window.__pl.delivered === 1 && !!document.querySelector('[data-planches] [data-ship-done]')", what='the export is written')
+    _pick(c, SHA['old'], 'LFXD', 'verified')
+    got = c.js(_FACT)
+    c.ok(not {'withdraw', 'withdrawUndo'} & set(c.js(gest)), str(c.js(gest)), 'once written there is no button: it is undone by giving a verdict')
+    if fr:
+        c.eq((got['text'], got['word']), ('Retrait dans l’export, pas encore dans la suite', 'retrait dans l’export'), 'the card says so')
+    # never at a tester’s, nor on a computer without the repository
+    c.js("sessionStorage.setItem('pl-ship', 'no-repo')")
+    c.page.reload()
+    c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=20000, what='the queue is drawn')
+    _pick(c, SHA['aside'], 'LFXD', 'verified')
+    c.settle()
+    c.ok('withdraw' not in c.js(gest), str(c.js(gest)), 'no repository: no button')
+    c.js("sessionStorage.removeItem('pl-ship'); sessionStorage.setItem('pl-today', 'nodeliver')")
+    c.page.reload()
+    c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=20000, what='the queue is drawn')
+    _pick(c, SHA['aside'], 'LFXD', 'verified')
+    c.settle()
+    c.ok('withdraw' not in c.js(gest), str(c.js(gest)), 'a suite that does not serve the delivery: no button')

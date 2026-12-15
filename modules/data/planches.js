@@ -202,7 +202,7 @@ function drawSide() {
     gestures = M.gesturesOf(c).map(g => {
       const off = g !== 'pass' && (V.writing || !shown?.ok || !canWrite());
       return `<button type="button" class="f-btn" data-gesture="${g}" ${off ? `disabled title="${esc(why)}"` : ''}>${esc(t(label[g]))}</button>`;
-    }).join(''),
+    }).join('') + withdrawGesture(c),
     tr = shown?.ok && shown.onMap ? V.traces : null,
     legend = shown?.ok && shown.onMap ? [shown.runway && ['runway', TXP.legendRunway], shown.vfr && ['vfr', TXP.legendVfr], tr?.reviewed
       .length && ['reviewed', TXP.legendReviewed], tr?.candidates.length && ['unreviewed', TXP.legendUnreviewed],
@@ -214,6 +214,40 @@ function drawSide() {
     `<div class="pl-fact" data-tone="${fact.tone}"><strong>${esc(fact.text)}</strong>${fact.sub.map(s => `<span>${esc(s)}</span>`).join('')}</div>
 <div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}</div>${legend ? `<ul class="pl-legend">${legend}</ul>` : ''}${tracesBlock(tr)}`
   );
+}
+
+/** « Retirer le verdict livré » (ou « Annuler le retrait ») et sa conséquence : seulement sur le poste qui livre, pour une carte dont le verdict est livré ;
+ *  une fois le retrait écrit, plus de bouton (on le défait en posant un verdict). */
+function withdrawGesture(c) {
+  if (!M.withdrawable(c) || !V.ship?.delivers() || typeof V.ctx.aerodb?.chartWithdraw !== 'function' || c.withdrawal === 'exported')
+    return '';
+  const undo = c.withdrawal === 'todo';
+  return `<button type="button" class="f-btn" data-gesture="${undo ? 'withdrawUndo' : 'withdraw'}" ${V.writing ? 'disabled' : ''}>${esc(t(undo ? TXP.withdrawUndo : TXP.withdraw))}</button>${undo ? '' : `<p class="pl-why" data-withdraw-why>${esc(t(TXP.withdrawWhy))}</p>`}`;
+}
+
+/** Poser ou défaire le retrait d'un verdict livré (chartWithdraw / chartWithdrawUndo) ; la carte relue remplace l'ancienne, le plan est relu. */
+async function withdraw(undo) {
+  const me = V,
+    c = cardOf(me.key);
+  if (!c || me.writing) return;
+  me.writing = true;
+  drawSide();
+  const A = me.ctx.aerodb,
+    k = {
+      sha256: c.sha256,
+      page: c.page,
+      icao: c.icao
+    },
+    r = await Promise.resolve().then(() => undo ? A.chartWithdrawUndo(k) : A.chartWithdraw(k)).catch(() => null);
+  if (V !== me) return;
+  me.writing = false;
+  if (r?.ok !== true || !r.card) {
+    drawSide();
+    return refused(r?.reason);
+  }
+  replace(r.card);
+  me.ship.refresh();
+  draw();
 }
 
 /** Sous la légende : la phrase des tracés quand il n'y en a pas à montrer, ou chaque candidat avec « Refuser ce tracé ». */
@@ -587,6 +621,7 @@ function onClick(e) {
   if (d.refuse) return refuseTrace(d.refuse);
   if (d.gesture === 'good' || d.gesture === 'bad') return verdict(d.gesture);
   if (d.gesture === 'notAMap') return verdict('not-a-map');
+  if (d.gesture === 'withdraw' || d.gesture === 'withdrawUndo') return withdraw(d.gesture === 'withdrawUndo');
   if (d.gesture === 'byHand') return byHand();
   if (d.gesture === 'pass') {
     const n = M.after(shownList(), V.key);
@@ -628,6 +663,7 @@ function frame() {
     lang,
     notify: note,
     reload: load,
+    changed: () => V && drawSide(),
     signal: V.off.signal
   });
 }
@@ -659,14 +695,26 @@ async function load() {
   me.airfields = Array.isArray(r.airfields) ? r.airfields : [];
   if (!me.pane) frame();
   me.ship.refresh();
-  if (me.want) {
-    // l'adresse désignait une carte (le lien de la Carte) : sa puce, son terrain et elle-même ; absente de la file, la page reste sur le terrain
-    const w = cardOf(me.want);
+  if (me.linked) {
+    // l'adresse désignait une carte (le lien de la Carte) : sa puce, son terrain et elle-même, y compris sous « Vérifiées » ou « Refusées » ;
+    // absente de la file : le terrain filtré, sa première puce non vide et UNE note qui le dit (jamais une liste vide sans phrase)
+    const w = me.want ? cardOf(me.want) : null,
+      mine = me.cards.filter(c => c.icao === me.q);
+    me.linked = false;
     if (w) {
       me.chip = M.chipOf(w);
       me.key = M.keyOf(w);
       me.detail = true;
       if (w.status === 'nogrid') me.open.add(w.icao);
+    } else {
+      const n = M.counts(mine);
+      me.chip = M.CHIPS.find(k => n[k] > 0) || 'pending';
+      if (!M.CHIPS.some(k => n[k] > 0) && mine.length) me.open.add(me.q);
+      if (me.want) note(M.fill(t(mine.length ? TXP.notInQueue : TXP.notInQueueNone), {
+        a: me.q
+      }), 'info', {
+        key: NOTE
+      });
     }
     me.want = '';
   }
@@ -723,6 +771,7 @@ export async function mountPlanches(el, ctx) {
     type: 'all',
     q: want.icao, // le terrain de l'adresse (&icao=), dans le champ de recherche
     want: want.key, // la carte de l'adresse (&sha=&page=), choisie à la première lecture de la file
+    linked: !!want.icao, // l'adresse désigne un terrain : la première lecture de la file s'y place
     open: new Set(),
     key: '',
     stay: '', // la carte calée à la main : elle reste dans la liste jusqu'au choix suivant
