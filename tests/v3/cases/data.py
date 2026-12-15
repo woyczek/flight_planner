@@ -17389,6 +17389,31 @@ def k1563(c):
     c.check_errors()
 
 
+@case('K1800', "Données: the reading of the charts that the launcher runs in the BACKGROUND (SOG-0929 lot 4: « Construire » ends at once, the launcher queues the reading, it cedes to every gesture) is not « the operation in progress »: "
+      "no running bar, no grey buttons, no « Arrêter »; the line « Cartes du poste » says it (rank, count), then the new state when it ends; « Construire » done says the reading will start by itself",
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the user (15 Dec 2026): « il faut que ça tourne en tâche de fond, et on revient quand c'est fini » ; the ergonomist: l'écran dit l'opération finie dès que les procédures sont construites")
+def k1780(c):
+    _, cur, _, _ = _cycles()
+    run = _sview('base', 'charts-build', None, None, step='lecture des cartes', done=120, total=420, unit='charts')
+    run.update({'background': True, 'rank': 1, 'ranks': 3})
+    end = _sview('base', 'charts-build', None, None, state='done', step='', done=420, total=420, unit='charts', result={'ok': True, 'entries': 12, 'georef': {'native': 1, 'manual': 0, 'automatic': 2}})
+    cfg, _ = _fixture()
+    st = _launcher(c, [run, run, run, end], last=run, verbs=_CHARTS_VERBS)
+    st['charts_local'] = {**_charts_state(420, 120, 30, cur.isoformat(), stopped=False), 'reading': True}
+    _open(c, cfg)
+    _all_open(c)
+    c.until("/120/.test(document.querySelector('[data-set-panel=proc] [data-charts-text]')?.textContent || '')", timeout=12000, what='the line says the background reading with its count')
+    text = norm(c.text('[data-set-panel=proc] [data-charts-text]'))
+    c.ok('420' in text and '1' in text and '3' in text, text, 'the line says the rank, the kinds and the count', what='line')
+    c.eq([c.count('[data-set-panel=proc] [data-running]'), c.count('[data-set-panel=proc] [data-verb=stop]'), c.count('[data-set-panel=proc] [data-charts-line] button')], [0, 0, 0],
+         'a background reading is not the operation in progress: no running bar, no « Arrêter », and no « Lire les cartes » that the launcher would refuse', what='not an operation')
+    c.eq([[r for r in _preasons(c, 'proc') if 'busy' in r or 'run' in r], c.count('[data-set-panel=proc] [data-other]')], [[], 0], 'nothing says « une opération est en cours »', what='no busy card')
+    st['charts_local'] = _charts_state(420, 420, 30, cur.isoformat())
+    c.until("!/120/.test(document.querySelector('[data-set-panel=proc] [data-charts-text]')?.textContent || '') && document.querySelector('[data-set-panel=proc] [data-charts-text]')?.textContent?.includes('420')", timeout=20000, what='the line says the new state at the end')
+    c.check_errors()
+
+
 @case('K1564', "Données: the line of a held aerodrome on the Procédures map adds « · cartes pas encore lues » when its charts are on the disk and not read yet — from the same state of the launcher "
       "as the line « Cartes du poste », no other read; nothing added when they are read", 'K', tags=('data',), designs=('standard',), screens=False, night=False,
       rule="SOG-0843, the ergonomist (9 Dec 2026), point (d): « LFBO : procédures, cycle 2612 · cartes pas encore lues ». Rien d'ajouté quand elles sont lues")

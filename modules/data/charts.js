@@ -26,6 +26,7 @@ import {
   tt
 } from './state.js';
 import {
+  follow,
   launch,
   settle
 } from './follow.js';
@@ -47,8 +48,53 @@ export function crowdedSentences(list) {
 export const crowdedHtml = list => crowdedSentences(list).map(s => `<p class="f-warn" data-line data-crowded data-tone="warn">${esc(s)}</p>`).join('');
 /** La fin d'une lecture des cartes : ce que la recherche des paquets a coupé reste écrit sous la ligne « Cartes du poste » jusqu'à la lecture suivante. */
 export function chartsCrowded(list) {
+  C().bg = null; // la lecture est finie : plus de lecture de fond à dire
+  C().next = false;
   C().crowded = list;
   renderCharts();
+}
+/** SOG-0929 : la lecture des cartes que le lanceur lit en tâche de fond cède à tout geste : la vue du travail que l'écran suit (`onView`) n'est pas « l'opération en cours », elle ne grise rien ;
+ *  la ligne « Cartes du poste » dit le rang et le compte. */
+export function chartsBackground(v) {
+  const r = M.runningOf(v),
+    c = C();
+  c.next = false;
+  c.bg = r && r.ranks ? {
+    rank: r.rank,
+    ranks: r.ranks,
+    done: r.done,
+    total: r.total
+  } : {};
+  watch();
+  renderCharts();
+}
+/** « Construire » est fini et dit `chartsNext` : la lecture des cartes vient seule ; la ligne le dit en attendant qu'elle démarre (le lanceur la lance après quelques secondes de calme). */
+export function chartsQueued() {
+  C().next = true;
+  watch();
+  renderCharts();
+}
+/** Relit l'état tant qu'une lecture est annoncée ou en cours (rien ne pousse l'état de la lecture de fond vers la page : une question toutes les 5 s, bornée à 10 minutes d'attente d'un départ), puis se tait. */
+const POLL_MS = 5000,
+  MAX_WAIT_POLLS = 120;
+
+function watch() {
+  const c = C(),
+    me = S;
+  if (c.poll) return;
+  c.polls = 0;
+  c.poll = setInterval(async () => {
+    if (S !== me) return clearInterval(c.poll);
+    c.polls++;
+    await readCharts(true);
+    if (S !== me) return;
+    if (c.state?.reading || c.bg || c.next && c.polls <= MAX_WAIT_POLLS) return;
+    c.next = false;
+    c.bg = null;
+    clearInterval(c.poll);
+    c.poll = 0;
+    renderCharts();
+  }, POLL_MS);
 }
 /** Le lanceur connaît-il ce verbe ? (regen/verbs, lu au montage) */
 const knows = v => Array.isArray(S.known) && S.known.includes(v);
@@ -74,6 +120,12 @@ export async function readCharts(force = false) {
   if (S !== me) return;
   c.state = r?.state === 'ok' ? r : null;
   c.review = rv?.state === 'ok' ? rv : null;
+  if (c.state?.reading) {
+    c.next = false;
+    c.bg ||= {};
+    watch();
+    if (!S.following) follow(); // la vue de la lecture de fond : son rang et son compte
+  } else c.bg = null;
   if (r?.state === 'busy') c.asked = false; // « pas maintenant » : redemandé au prochain dessin, jamais dit « aucune carte »
   renderCharts();
 }
@@ -94,6 +146,15 @@ function renderCharts() {
 function lineOf(st) {
   if (!st) return null;
   if (st.onDisk === 0) return [tt(TX.chartsLine.none), ''];
+  const c = C();
+  // SOG-0929 : la lecture de fond tourne (ou vient seule) : jamais « pas encore lues » ni un bouton qui serait refusé ; le rang et le compte quand la vue les donne
+  if (st.reading || c.bg) return [c.bg?.ranks && c.bg.total ? tt(TX.chartsLine.readingN, {
+    a: c.bg.rank,
+    b: c.bg.ranks,
+    r: c.bg.done ?? 0,
+    n: c.bg.total
+  }) : tt(TX.chartsLine.reading), ''];
+  if (c.next && (st.read < st.onDisk || st.stale > 0 || st.read === 0)) return [tt(TX.chartsLine.queued), ''];
   // SOG-0863 : les cartes sont celles d'AUTRES lecteurs (`stale`, l'empreinte des lecteurs a changé) : lues, encore servies, à relire ; jamais « pas encore lues » (après un arrêt `stale` retombe à 0 : l'état mixte garde ses mots)
   if (st.read === 0 && !st.stopped && Number.isInteger(st.stale) && st.stale > 0) return [tt(TX.chartsLine.stale, {
     n: st.stale

@@ -795,28 +795,8 @@ def states_build(job, args, ctx):
     if reason:
         res['reason'] = reason
     if (built or res.get('upToDate')) and not job.cancelled():      # « à jour » too: the charts of the workstation may have come since (the eAIP package, SOG-0843)
-        res['charts'] = _charts_after(job, ctx)
+        res['chartsNext'] = True      # SOG-0929 (lot 4): the reading of the charts is no more the end of « Construire »: the launcher queues `base/charts-build` itself (regen_jobs.FOLLOW_UP), a background work that cedes to every gesture
     return res
-
-
-def _charts_after(job, ctx):
-    """SOG-0843 (the relay's GO, 9 Dec 2026): « Construire » ends by rebuilding the per-page chart file of this workstation (the verb base/charts-build, as it is: the charts already on the disk, zero
-    network). Said in one line; its failure is never a failure of the procedures. { ok, entries, georef } or { ok: False, reason }."""
-    verb = regen_jobs.REGISTRY.get(('base', 'charts-build'))
-    if not verb:
-        return {'ok': False, 'reason': 'unavailable'}
-    if isinstance(getattr(job, 'data', None), dict):
-        job.data['phase'] = 'charts'      # the page says under « Arrêter » what a stop now loses (the ergonomist's condition, 9 Dec 2026)
-    try:
-        r = verb[0](job, {}, ctx) or {}
-    except Exception:  # noqa: BLE001  (the verb never raises; a failure here stays a line of the journal)
-        r = {'ok': False, 'reason': 'failed'}
-    if r.get('ok'):
-        g = r.get('georef') or {}
-        job.log(f"Cartes du poste : index refait, {r.get('entries', 0)} page(s), {sum(g.get(k, 0) for k in ('native', 'manual', 'automatic'))} calée(s)")
-        return {'ok': True, 'entries': r.get('entries', 0), 'georef': g}
-    job.log(f"Cartes du poste : index non refait ({r.get('reason') or 'arrêté'})")
-    return {'ok': False, 'reason': r.get('reason') or 'cancelled'}
 
 
 KEPT_LOG = 20      # the aerodromes kept for another source that the journal names, one line each (the result carries the count and the first ones)

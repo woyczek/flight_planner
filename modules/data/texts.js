@@ -2153,6 +2153,23 @@ export const TX = {
     stale: [
       'Cartes du poste : {n} carte(s) à relire, le lecteur a changé. Elles restent affichées en attendant ; la relecture est longue : vous pouvez l’arrêter et la reprendre.'
     ],
+    // SOG-0929 (lot 4) : la lecture des cartes tourne en tâche de fond après « Construire » ; quatre langues
+    queued: ['Cartes du poste : la lecture va démarrer seule, en tâche de fond. Vous pouvez continuer à travailler.',
+      'Charts of this workstation: reading will start by itself, in the background. You can keep working.',
+      'Karten dieses Rechners: Das Lesen startet von selbst im Hintergrund. Sie können weiterarbeiten.',
+      'Cartas de este equipo: la lectura empezará sola, en segundo plano. Puede seguir trabajando.'
+    ],
+    reading: ['Cartes du poste : lecture en tâche de fond. Elle s’interrompt dès que vous lancez autre chose, et reprend seule.',
+      'Charts of this workstation: reading in the background. It pauses as soon as you start something else, and resumes by itself.',
+      'Karten dieses Rechners: Lesen im Hintergrund. Es pausiert, sobald Sie etwas anderes starten, und setzt sich von selbst fort.',
+      'Cartas de este equipo: lectura en segundo plano. Se detiene en cuanto inicie otra cosa y continúa sola.'
+    ],
+    readingN: [
+      'Cartes du poste : lecture en tâche de fond, étape {a} sur {b} : {r} lue(s) sur {n}. Elle s’interrompt dès que vous lancez autre chose, et reprend seule.',
+      'Charts of this workstation: reading in the background, step {a} of {b}: {r} of {n} read. It pauses as soon as you start something else, and resumes by itself.',
+      'Karten dieses Rechners: Lesen im Hintergrund, Schritt {a} von {b}: {r} von {n} gelesen. Es pausiert, sobald Sie etwas anderes starten, und setzt sich von selbst fort.',
+      'Cartas de este equipo: lectura en segundo plano, paso {a} de {b}: {r} de {n} leídas. Se detiene en cuanto inicie otra cosa y continúa sola.'
+    ],
     stopped: ['Cartes du poste : {r} lue(s) sur {n}, lecture arrêtée.'],
     partial: ['Cartes du poste : {r} lue(s) sur {n}, {m} à lire.'],
     read: ['Cartes du poste : {n} carte(s) lue(s), {k}, cycle {c}{e}'],

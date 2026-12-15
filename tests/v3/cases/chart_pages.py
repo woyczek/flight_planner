@@ -2092,7 +2092,7 @@ def k1544(c):
         d.close()
 
 
-@case('K1545', "Construire the procedures (proc/build) ends by rebuilding the chart file of the workstation from the charts on the disk, with ZERO network request (a counting fake get sees 0 calls), said in one line; its failure is never a failure of the procedures",
+@case('K1545', "Construire the procedures (proc/build) ends at once and says `chartsNext` (SOG-0929 lot 4: the launcher queues the reading itself, as a background work); the chart file of the workstation is then rebuilt from the charts on the disk by base/charts-build, with ZERO network request (a counting fake get sees 0 calls); a stop says nothing",
       'K', tags=('chart-pages', 'procedures'), static=True,
       rule="SOG-0843 (the relay's GO, 9 Dec 2026): « charts-build se lance tout seul à la fin de Construire les procédures » ; zero network: « un cas avec un faux get qui compte les appels doit en voir 0 »")
 def k1545(c):
@@ -2125,21 +2125,15 @@ def k1545(c):
             def log(self, *a):
                 logs.append(' '.join(map(str, a)))
         res = G['states_build'](Job(), {'states': ['LF']}, {'data': d.root})
+        c.eq((res.get('ok'), res.get('chartsNext'), 'charts' in res, os.path.exists(os.path.join(d.root, *A.FOLDER, A.NAME))), (True, True, False, False),
+             'the build ends at once, says `chartsNext` and does not read a chart itself (the launcher queues the reading)', what='chartsNext')
+        built = RJ.REGISTRY[('base', 'charts-build')][0](Job(), {}, {'data': d.root})
         c.eq(calls, [], 'not one network request, from the procedures to the chart file', what='network')
-        c.eq((res.get('charts') or {}).get('ok'), True, str(res)[:300], what='charts built')
-        c.eq(sorted(e['title'] for e in A.pages(d.root, 'LFZZ')['pages']), ['AD-2.LFZZ', 'AD-2.LFZZ', 'AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z', 'AD_2_LFZZ_SID_RWY09_RNAV'] if res['charts']['entries'] == 4
+        c.eq(built.get('ok'), True, str(built)[:300], what='charts built')
+        c.eq(sorted(e['title'] for e in A.pages(d.root, 'LFZZ')['pages']), ['AD-2.LFZZ', 'AD-2.LFZZ', 'AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z', 'AD_2_LFZZ_SID_RWY09_RNAV'] if built['entries'] == 4
              else ['AD-2.LFZZ', 'AD_2_LFZZ_IAC_RWY09_FNA_ILS_Z', 'AD_2_LFZZ_SID_RWY09_RNAV'], 'the chart file lists the charts of the eAIP cache and the VAC', what='pages')
-        c.ok(any(x.startswith('Cartes du poste : index refait') for x in logs), str(logs[-3:]), 'said in one line of the journal')
-        # the verb fails: the procedures stay built
-        real = RJ.REGISTRY[('base', 'charts-build')]
-        RJ.REGISTRY[('base', 'charts-build')] = (lambda job, args, ctx: 1 / 0, real[1])
-        try:
-            res = G['states_build'](Job(), {'states': ['LF']}, {'data': d.root})
-        finally:
-            RJ.REGISTRY[('base', 'charts-build')] = real
-        c.eq((res['ok'], res['charts']), (True, {'ok': False, 'reason': 'failed'}), 'a chart file that cannot be rebuilt is said; the build of the procedures is not a failure', what='failure')
         res = G['states_build'](Job(stop=True), {'states': ['LF']}, {'data': d.root})
-        c.eq('charts' in res, False, 'a build stopped by the page does not start the chart file', what='stopped')
+        c.eq('chartsNext' in res, False, 'a build stopped by the page queues nothing', what='stopped')
     finally:
         for (m, n), v in zip(saved, old):
             setattr(m, n, v)
@@ -4671,15 +4665,6 @@ def k1776(c):
     src = (ROOT / 'tools' / 'regen' / 'base_charts.py').read_text(encoding='utf-8')
     c.eq([w for w in ('rank=1', 'rank=2', 'rank=3', 'ranks=3') if w in src], [], 'no rank written by hand anywhere else', what='no literal')
 
-    class Old:
-        steps = []
-
-        def step(self, text, done=None, total=None, unit=None):
-            self.steps.append((text, done, total, unit))
-    old = Old()
-    B._reading(old, 'vac', 1)(2, 5)
-    c.eq(old.steps, [('lecture des cartes VAC', 3, 6, 'charts')], 'a job that does not take the rank yet gets the count alone', what='old job')
-
 
 @case('K1777', 'Why a chart is not served yet (SOG-0903 lot 4, the fourth cause): `base/charts { action: local }` says whether a reading of the charts is under way (the launcher\'s own work, nothing else), and AeroDB.chartReadCause(icao) '
       'answers reading | unread | stale | read | absent | null — « reading » only for a chart on the workstation, not read yet, while the reading runs; never a sentence, never « absent » or « failed » for a chart that is being read',
@@ -4858,7 +4843,7 @@ def k1779(c):
     nomap = {**base, 'status': 'not-a-map', 'georef': None, 'verdictAt': '2026-12-15T10:00:00Z'}
     tok = '0123456789abcdef'
     body = ("const v=" + json.dumps(verified) + ",h=" + json.dumps(hand) + ",r=" + json.dumps(refused) + ",n=" + json.dumps(nomap) + ",t='" + tok + "';const A=(x,u)=>CP.acceptVerdict(x,u);"
-            "const asked=[];const mk=(res,jobs=[])=>CP.verdicts(async()=>async b=>{asked.push(b);if(res instanceof Error)throw res;return typeof res==='function'?res(b):res;});"
+            "const asked=[];const mk=(res)=>{const J=async()=>async b=>{asked.push(b);if(res instanceof Error)throw res;return typeof res==='function'?res(b):res;};return {chartVerdict:v=>CP.verdict(J,v),chartVerdictUndo:t=>CP.verdictUndo(J,t)};};"
             "return {ok:A({ok:true,card:v,token:t},false),undo:A({ok:true,card:v},true),gone:A({ok:true,card:null},true),"
             "kinds:[A({ok:true,card:h,token:t},false).state,A({ok:true,card:r,token:t},false).state,A({ok:true,card:n,token:t},false).state],"
             "bad:[A({ok:true,card:v},false),A({ok:true,card:v,token:t},true),A({ok:true,card:v,token:'XYZ'},false),A({ok:true,card:{...v,x:1},token:t},false),A({ok:true,token:t},false),A({ok:true,card:v,token:t,path:'C:\\\\x'},false),"
@@ -4869,7 +4854,7 @@ def k1779(c):
             "return {r1:r1.state,r2:r2.state,asked:[...asked]};})(),"
             "args:await (async()=>{const m=mk({ok:true});return [(await m.chartVerdict(null)).reason,(await m.chartVerdictUndo(5)).reason];})(),"
             "thrown:await mk(new Error('boom C:\\\\secret')).chartVerdict({}),"
-            "access:[await CP.verdicts(async()=>'paired').chartVerdict({}),await CP.verdicts(async()=>'no-launcher').chartVerdictUndo(t)]};")
+            "access:[await CP.verdict(async()=>'paired',{}),await CP.verdictUndo(async()=>'no-launcher',t)]};")
     r = _cp_run(c, body)
     c.eq((r['ok']['state'], r['ok']['token'], r['ok']['card']['status'], r['undo']['state'], 'token' in r['undo'], r['gone']), ('ok', tok, 'verified', 'ok', False, {'state': 'ok', 'card': None}), 'a verdict answers with its card and its token, an undo with its card and none, a page that is gone with no card', what='ok')
     c.eq(r['kinds'], ['ok', 'ok', 'ok'], 'a manual calage, a refused calage and a page that is not a map are read as cards', what='kinds')

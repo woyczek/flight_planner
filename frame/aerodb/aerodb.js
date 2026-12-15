@@ -3124,7 +3124,6 @@
        *  { state: 'ok', onDisk, read, calibrated, stale (les cartes lues par des lecteurs qui ont changé depuis : encore servies, à relire), vac (les VAC de l'atlas sur le disque : 0 = atlas absent de ce poste, null = non dit), cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'stale' | 'unread' } } ou
        *  { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       chartsLocal: () => chartsJob().then(job => window.AeroDBChartPages.local(job, airacCycles(1, now())[0])),
-      /** Pourquoi la carte d'un terrain n'est pas (encore) servie (SOG-0903 lot 4) : 'reading' | 'unread' | 'stale' | 'read' | 'absent' | null (chart_pages.js readCause, d'après chartsLocal) ; 'reading' = sur le poste, pas encore lue, la lecture des cartes tourne. */
       chartReadCause: async icao => window.AeroDBChartPages.readCause(await api.chartsLocal(), String(icao || '').trim().toUpperCase()),
       /** Les circuits de piste lus sur la VAC de CE poste (SOG-0855, base/charts { action: 'circuits' }, SPEC § « circuit verdict ») : ({ state: 'newer-reader' } : lecteur plus récent que la suite ; `validated: false` : à vérifier sur la VAC) { state: 'ok', validated, cycle, outdated, pages, read, unread, rows, runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof: null, why: [motifs fermés du doute], check }] } ou un état (not-read, obsolete, unreadable, busy…) ; `runways` : les pistes demandées, ou à défaut celles de la base du terrain (recoupement des seuils), une sans ligne est `unread` / `piste-non-trouvee`, une lue sur la VAC et inconnue de la base n'est mise en doute que si la base tient la liste OFFICIELLE du terrain, sinon servie avec `check: 'non-recoupee'`, « absent » n'est JAMAIS rendu (l'absence se prouve) ; la carte de l'utilisateur (VfrCircuits) garde la priorité chez l'appelant. */
       async vacCircuits(icao, o = {}) {
@@ -3138,7 +3137,8 @@
       chartsReview: () => chartsJob().then(j => window.AeroDBChartPages.review(j)),
       /** La file des cartes à vérifier (SOG-0903 lot 2, chart_pages.js queue, base/charts { action: 'queue' }, lecture seule) : { state: 'ok', built, airfields, cards, stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' | 'refused' }. */
       chartQueue: () => chartsJob().then(j => window.AeroDBChartPages.queue(j, api)),
-      ...window.AeroDBChartPages.verdicts(chartsJob),
+      chartVerdict: v => window.AeroDBChartPages.verdict(chartsJob, v),
+      chartVerdictUndo: t => window.AeroDBChartPages.verdictUndo(chartsJob, t),
       pdfReady: () => chartsJob().then(j => window.AeroDBChartPages.pdfReady(j)),
       calageState: g => window.AeroDBChartPages?.calageState(g) ?? null,
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :

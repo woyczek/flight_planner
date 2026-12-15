@@ -51,10 +51,7 @@ READ_LABELS = {'eaip': 'lecture des cartes', 'vac': 'lecture des cartes VAC', 'a
 def _reading(job, kind, k):
     """The `progress` of a reading of `kind`, the `k` charts already read counted: the count only goes up, no current item is ever given (several charts are read at once)."""
     def progress(done, total):
-        try:
-            job.step(READ_LABELS[kind], done + k, total + k, 'charts', rank=READ_KINDS.index(kind) + 1, ranks=len(READ_KINDS))
-        except TypeError:      # a job that does not take the rank yet (Job.step, tools/regen_jobs.py: BUGS): the count alone, as before
-            job.step(READ_LABELS[kind], done + k, total + k, 'charts')
+        job.step(READ_LABELS[kind], done + k, total + k, 'charts', rank=READ_KINDS.index(kind) + 1, ranks=len(READ_KINDS))
     return progress
 
 

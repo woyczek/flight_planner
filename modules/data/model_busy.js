@@ -52,7 +52,11 @@ export function runningOf(b) {
     silent: nat(b.silent, 1e7),
     alive: ALIVE.includes(b.alive) ? b.alive : null,
     cancelling: b.cancelling === true,
-    phase: b.phase === 'charts' ? 'charts' : ''
+    phase: b.phase === 'charts' ? 'charts' : '',
+    background: b.background ===
+      true, // SOG-0929 : un travail DE FOND (la lecture des cartes mise en file par le lanceur) : jamais « l'opération en cours » de l'écran
+    rank: nat(b.rank, 20),
+    ranks: nat(b.ranks, 20) // « 2 sur 3 » : le rang de la sorte de cartes lue et le nombre de sortes (liste fermée du lanceur)
   };
 }
 /** Ajoute à `old` ce que `fresh` (une vue plus récente du même travail, lue par runningOf) sait : un champ vide ou absent ne remplace rien ; l'arrêt demandé reste demandé. */
@@ -62,7 +66,7 @@ export function mergeRunning(old, fresh) {
   const out = {
     ...old
   };
-  for (const k of ['set', 'verb', 'started', 'step', 'done', 'total', 'unit', 'seen', 'silent', 'alive', 'phase'])
+  for (const k of ['set', 'verb', 'started', 'step', 'done', 'total', 'unit', 'seen', 'silent', 'alive', 'phase', 'rank', 'ranks'])
     if (fresh[k] !== '' && fresh[k] !== null && fresh[k] !== undefined) out[k] = fresh[k];
   if (Object.keys(fresh.args).length) out.args = fresh.args;
   out.cancelling = old.cancelling || fresh.cancelling;

@@ -34,7 +34,9 @@ import {
   threadRecord
 } from './zoneop.js';
 import {
+  chartsBackground,
   chartsCrowded,
+  chartsQueued,
   crowdedSentences,
   readCharts
 } from './charts.js';
@@ -106,6 +108,8 @@ export function onView(me, v, ctrl) {
     v)); // la carte de l'opération en cours suit ses signes de vie
   if (M.isWorldView(v)) return worldView(me,
     v); // SOG-0429 : le synoptique monde est retrouvé par SA ligne, pas pris pour « une autre opération »
+  // SOG-0929 : la lecture des cartes que le lanceur lit en tâche de fond cède à tout geste : l'écran ne la compte pas comme « l'opération en cours » (pas d'adoption, pas de grisé) ; seule la ligne « Cartes du poste » la dit
+  if (v.background === true && !S.run) return chartsBackground(v);
   const op = M.viewOp(v);
   if (!op) {
     S.other = v;
@@ -137,6 +141,8 @@ async function endRun(me, final, live) {
   ); // les fichiers ont peut-être bougé (une prise, un téléchargement, une construction) : la liste du cycle et la fiche ouverte se relisent dès que l'écran est libre
   // SOG-0843 : la ligne « Cartes du poste » se relit après une lecture des cartes et après une construction des procédures (qui finit par elle)
   if (verb === M.CHARTS.verb || set === 'proc' && verb === 'build') readCharts(true);
+  if (final?.result?.chartsNext === true)
+    chartsQueued(); // SOG-0929 : « Construire » est FINI ; la lecture des cartes vient seule, en tâche de fond (le lanceur la met en file)
   if (verb === M.CHARTS.verb) return endCharts(final, live);
   if (dry && !live) return renderBuild(); // le plan terminé avant l'ouverture : il n'est plus à poser
   if (dry && verb === 'purge' && set === 'base' && S

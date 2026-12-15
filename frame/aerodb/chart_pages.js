@@ -1149,43 +1149,39 @@
       } : {})
     };
   }
-  /** Les deux gestes du service des calages (aerodb.js les range dans l'API) : `chartVerdict({ sha256, page, icao, print, verdict: 'good' | 'bad' | 'not-a-map' | 'manual', georef? (seulement avec 'manual') })` et
+  /** Les deux gestes du service des calages (aerodb.js les range dans l'API, `chartsJob` : le travail du lanceur de CE poste) : `chartVerdict({ sha256, page, icao, print, verdict: 'good' | 'bad' | 'not-a-map' | 'manual', georef? (seulement avec 'manual') })` et
    *  `chartVerdictUndo(token)`. Une écriture n'est jamais rejouée : un lanceur occupé est dit `busy`, la page propose de recommencer. `job` : le travail du lanceur de CE poste, ou ce qui l'empêche. */
-  function verdicts(chartsJob) {
-    const send = async (args, undo) => {
-      const job = await chartsJob();
-      if (typeof job === 'string') return {
-        state: job
+  async function send(chartsJob, args, undo) {
+    const job = await chartsJob();
+    if (typeof job === 'string') return {
+      state: job
+    };
+    try {
+      return acceptVerdict(await job({
+        set: 'base',
+        verb: 'charts-verdict',
+        args
+      }), undo);
+    } catch {
+      return {
+        state: 'unavailable'
       };
-      try {
-        return acceptVerdict(await job({
-          set: 'base',
-          verb: 'charts-verdict',
-          args
-        }), undo);
-      } catch {
-        return {
-          state: 'unavailable'
-        };
-      }
-    };
-    return {
-      chartVerdict: async v => !plain(v) ? {
-        state: 'refused',
-        reason: 'bad-args'
-      } : send({
-        action: 'set',
-        ...Object.fromEntries(['sha256', 'page', 'icao', 'print', 'verdict', 'georef'].filter(k => own(v, k)).map(k => [k, v[k]]))
-      }, false),
-      chartVerdictUndo: async token => typeof token !== 'string' ? {
-        state: 'refused',
-        reason: 'bad-args'
-      } : send({
-        action: 'undo',
-        token
-      }, true)
-    };
+    }
   }
+  const verdict = async (chartsJob, v) => !plain(v) ? {
+      state: 'refused',
+      reason: 'bad-args'
+    } : send(chartsJob, {
+      action: 'set',
+      ...Object.fromEntries(['sha256', 'page', 'icao', 'print', 'verdict', 'georef'].filter(k => own(v, k)).map(k => [k, v[k]]))
+    }, false),
+    verdictUndo = async (chartsJob, token) => typeof token !== 'string' ? {
+      state: 'refused',
+      reason: 'bad-args'
+    } : send(chartsJob, {
+      action: 'undo',
+      token
+    }, true);
   /** Les terrains des cartes : [{ icao, name?, lat?, lon? }] dans l'ordre des codes ; `named(icao)` rend ce que la base sait du terrain ({ name, lat, lon } ou rien) ; un terrain que la base ne connaît pas, ou dont la lecture échoue, n'a pas de nom ni de position. */
   async function queueAirfields(cards, named) {
     const codes = [...new Set(cards.map(c => c.icao))].sort(),
@@ -1283,7 +1279,8 @@
     review,
     acceptQueue,
     acceptVerdict,
-    verdicts,
+    verdict,
+    verdictUndo,
     queue,
     VERDICTS,
     WHY,
