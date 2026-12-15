@@ -1212,3 +1212,226 @@ def k1667(c):
             gate.set()
             L.REGEN = kept
             _ended(jobs.cur)
+
+
+def _charts_world(td, store=None, chartsnext=True, **kw):
+    """The jobs of the launcher with a fake « Procédures · Construire » (it ends at once, and says `chartsNext`) and a fake chart reading that runs until `gate` is set or it is asked to stop; the simulated clock."""
+    J, _ = _imports()
+    J._HELPERS.clear()
+    clk, gate, runs = [0.0], threading.Event(), []
+    ok = lambda a: a if isinstance(a, dict) else None
+    check_charts = lambda a: {} if a == {} else {'kept': True} if a == {'kept': True} else None
+
+    def proc_build(job, a, ctx):
+        return {'ok': True, **({'chartsNext': True} if chartsnext is True else {})}
+
+    def charts(job, a, ctx):
+        runs.append(job.id)
+        job.step('lecture des cartes', 0, 654, 'charts')
+        while not gate.is_set():
+            if job.cancelled():
+                return {'ok': False, 'reason': 'cancelled'}
+            time.sleep(0.005)
+        return {'ok': True}
+    registry = {('proc', 'build'): (proc_build, ok), ('base', 'charts-build'): (charts, check_charts), **_gesture_verbs()}
+    data = Path(td) / 'data'
+    data.mkdir(parents=True, exist_ok=True)
+    jobs = J.Jobs(registry, ctx={'data': str(data), 'secrets': str(data)}, clock=lambda: clk[0], auto_resume=False, store=store, yield_wait_s=3, shield_wait_s=6, **kw)
+    return J, jobs, clk, gate, runs
+
+
+@case('K1760', 'The reading of the charts is no more the end of « Procédures · Construire »: the build ends DONE at once and the launcher itself queues the reading, which starts alone after the quiet window, as another job; nothing is queued after a stop, a failure or a build without `chartsNext`',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0929 (lot 4, the user: « il faut que ça tourne en tâche de fond, et on revient quand c\'est fini »; the ergonomist: the build is finished and said finished, the buttons light up, the reading starts alone in the background): red before: proc/build ended with the whole reading (an hour and more) and held the slot')
+def k1760(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        J, jobs, clk, gate, runs = _charts_world(td)
+        try:
+            r = jobs.start('proc', 'build', {}, author='TST')
+            pj = jobs.cur
+            pj.thread.join(5)
+            c.eq((pj.data['state'], pj.data['result'].get('ok')), ('done', True), 'the build ends done', what='proc done')
+            v = jobs.view(pj.id)
+            c.eq((v.get('queued'), v.get('resumedAs'), v.get('gaveUp')), (None, None, None), 'the page that follows the build sees it FINISHED: neither ceded, nor queued, nor resumed as another job', what='build finished')
+            c.eq([(e['key'], e['args'], e['author']) for e in jobs.queue], [(('base', 'charts-build'), {}, 'TST')], 'the launcher queued the reading, with no argument, for the author of the build', what='queued')
+            clk[0] = 2.0
+            c.eq(jobs.resume_tick(), None, 'two seconds after the end: nothing starts (the quiet window of five seconds)', what='quiet')
+            clk[0] = 6.0
+            new = jobs.resume_tick()
+            c.ok(bool(new), '', 'after the quiet window the reading starts alone')
+            cj = jobs.cur
+            _until(c, lambda: cj.data['total'] == 654, 'the reading says its count')
+            c.eq((cj.id == new, cj.data['verb'], cj.data['state'], 'resumedFrom' in cj.data, cj.data['done'], cj.data['total'], cj.data['unit']), (True, 'charts-build', 'running', False, 0, 654, 'charts'),
+                 'it is a job of its own (no origin to follow), its count is in done / total / unit', what='charts job')
+        finally:
+            gate.set()
+    for what, kw, build in (('a build without `chartsNext`', {'chartsnext': False}, 'build'), ('a stop of the pilot', {}, 'stop')):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            J, jobs, clk, gate, runs = _charts_world(td, **kw)
+            try:
+                if build == 'stop':
+                    spin = {('proc', 'build'): (lambda job, a, ctx: _spin(job) or {'ok': False, 'reason': 'cancelled', 'chartsNext': True}, lambda a: a if isinstance(a, dict) else None)}
+                    jobs.registry.update(spin)
+                jobs.start('proc', 'build', {}, author='TST')
+                pj = jobs.cur
+                if build == 'stop':
+                    jobs.cancel(pj.id)
+                pj.thread.join(5)
+                c.eq(jobs.queue, [], f'{what}: nothing is queued', what=what)
+            finally:
+                gate.set()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # closed list: another verb that says `chartsNext` queues nothing
+        J, jobs, clk, gate, runs = _charts_world(td)
+        jobs.registry[('gesture', 'run')] = (lambda job, a, ctx: {'ok': True, 'chartsNext': True}, lambda a: a if isinstance(a, dict) else None)
+        jobs.start('gesture', 'run', {}, author='TST')
+        jobs.cur.thread.join(5)
+        c.eq(jobs.queue, [], 'a verb that is not in the closed list (FOLLOW_UP) queues nothing, whatever its result says', what='closed list')
+
+
+@case('K1761', 'The reading of the charts cedes to every gesture of the pilot and is started again alone (a route computation runs beside it, without making it cede); its limits are its own: sixty cessions and twelve hours, not five and fifteen minutes',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0929 (lot 4; the ergonomist: it cedes to every gesture — compute a route, build a country, publish — and resumes alone; a route computation goes beside, as beside ground/fetch; the mechanism of SOG-0841, no second one): red before: the reading held the slot and the gesture got 409 « busy » for an hour')
+def k1761(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        J, jobs, clk, gate, runs = _charts_world(td)
+        try:
+            jobs.start('proc', 'build', {}, author='TST')
+            jobs.cur.thread.join(5)
+            clk[0] = 6.0
+            jobs.resume_tick()
+            cj = jobs.cur
+            r = jobs.start('route', 'compute', {}, author='TST')
+            c.eq((r.get('ok'), cj.data['state'], cj.yielded), (True, 'running', False), 'a route computation runs BESIDE the reading: accepted, and the reading is not asked to cede', what='route beside')
+            side = jobs.side
+            side.thread.join(5)
+            g = jobs.start('gesture', 'run', {}, author='TST')
+            c.eq(g.get('ok'), True, f'a gesture (build a country, publish…) is accepted, not refused 409 ({g})', what='gesture accepted')
+            cj.thread.join(5)
+            c.eq((cj.data['state'], cj.data.get('yielded'), cj.data['result']), ('cancelled', True, {'ok': False, 'reason': 'yielded'}), 'the reading ends « cancelled » + yielded, its result says yielded: never a failure', what='yielded')
+            c.eq([(e['key'], e['tries']) for e in jobs.queue], [(('base', 'charts-build'), 1)], 'it is back in the queue, one cession counted', what='requeued')
+            jobs.cur.thread.join(5)
+            # ten more cessions (the limit of ground/fetch is five): each time the gesture comes, the reading goes back to the queue
+            for i in range(10):
+                clk[0] += 6.0
+                again = jobs.resume_tick()
+                c.ok(bool(again), '', f'cession {i + 2}: the reading is started again alone')
+                jobs.start('gesture', 'run', {}, author='TST')
+                jobs.cur.thread.join(5)
+            c.eq([(e['key'], e['tries']) for e in jobs.queue], [(('base', 'charts-build'), 11)], 'eleven cessions later it is still queued (not given up after the sixth, as ground/fetch)', what='eleven')
+            clk[0] += 11 * 3600
+            c.ok(bool(jobs.resume_tick()), '', 'after eleven hours it is still resumed')
+            jobs.start('gesture', 'run', {}, author='TST')
+            jobs.cur.thread.join(5)
+            clk[0] += 2 * 3600
+            c.eq((jobs.resume_tick(), jobs.queue), (None, []), 'after twelve hours since the first start it is given up, said, never started again', what='ttl')
+        finally:
+            gate.set()
+
+
+@case('K1762', 'A launcher closed during the reading of the charts starts it again at its next start: the file of the last job keeps what is pending (the queue and the running reading), only for the closed list, no argument or path read from it; a reading that ends, fails or is stopped by the pilot leaves nothing pending',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0929 (lot 4; the ergonomist: if the launcher is closed during the reading, it resumes at the next start where it was, nothing is read again — the chart reading itself keeps what it read): red before: the queue was lost at the stop of the launcher')
+def k1762(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        store = str(Path(td) / '.regen_last.json')
+        J, jobs, clk, gate, runs = _charts_world(td, store=store)
+        pending = lambda: json.loads(Path(store).read_text(encoding='utf-8')).get('pending')
+        try:
+            jobs.start('proc', 'build', {}, author='TST')
+            jobs.cur.thread.join(5)
+            c.eq(pending(), [{'key': ['base', 'charts-build'], 'author': 'TST', 'tries': 0}], 'the reading is queued: the file says it is pending', what='pending queued')
+            clk[0] = 6.0
+            jobs.resume_tick()
+            c.eq(pending(), [{'key': ['base', 'charts-build'], 'author': 'TST', 'tries': 0}], 'the reading runs: still pending', what='pending running')
+            # the launcher closes here: a new one reads the same file
+            J2, jobs2, clk2, gate2, runs2 = _charts_world(td, store=store)
+            c.eq([(e['key'], e['args'], e['author'], e['tries']) for e in jobs2.queue], [(('base', 'charts-build'), {}, 'TST', 1)], 'the next launcher queues it again (one cession counted for the stop), with no argument', what='restored')
+            clk2[0] = 6.0
+            c.ok(bool(jobs2.resume_tick()), '', 'and starts it alone after its quiet window')
+            gate2.set()
+            jobs2.cur.thread.join(5)
+            c.eq(json.loads(Path(store).read_text(encoding='utf-8')).get('pending'), None, 'the reading ends done: nothing is pending any more', what='done')
+            gate2.clear()
+            # a stop of the pilot is not a cession: nothing pending
+            jobs2.start('base', 'charts-build', {}, author='TST')
+            jobs2.cancel(jobs2.cur.id)
+            jobs2.cur.thread.join(5)
+            c.eq((json.loads(Path(store).read_text(encoding='utf-8')).get('pending'), jobs2.queue), (None, []), 'stopped by the pilot: nothing pending, nothing queued', what='stopped')
+        finally:
+            gate.set()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # the file is read as a hostile one
+        store = Path(td) / '.regen_last.json'
+        store.write_text(json.dumps({'pending': [{'key': ['gesture', 'run'], 'author': 'TST', 'tries': 0}, {'key': ['base', 'charts-build'], 'author': '../x', 'tries': 'many', 'args': {'path': 'C:/x'}}, 'text', 7,
+                                                 {'key': ['base', 'charts-build'], 'author': 'ABC', 'tries': 2}]}), encoding='utf-8')
+        J, jobs, clk, gate, runs = _charts_world(td, store=str(store))
+        c.eq([(e['key'], e['args'], e['author'], e['tries']) for e in jobs.queue], [(('base', 'charts-build'), {}, '', 1)], 'a key outside the closed list, a bad author, a bad count, an argument, a text: ignored or neutralised; one entry only, never twice', what='hostile')
+
+
+@case('K1763', 'The reading of the charts is judged on its NORMALISED arguments: the page may mark it `auto` only with no argument (the form { kept: true } is an ordinary job that no gesture makes cede)',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0929 (lot 4; the closed list of SOG-0841): AUTO_OK holds base/charts-build, auto_allowed is true for {} only')
+def k1763(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        J, jobs, clk, gate, runs = _charts_world(td)
+        try:
+            c.eq((J.auto_allowed(('base', 'charts-build'), {}), J.auto_allowed(('base', 'charts-build'), {'kept': True}), J.auto_allowed(('base', 'charts-build'), {'x': 1})), (True, False, False),
+                 'auto_allowed: only with no argument', what='auto_allowed')
+            c.eq(('base', 'charts-build') in J.AUTO_OK and ('base', 'charts-build') in J.BACKGROUND, True, 'in AUTO_OK and in BACKGROUND', what='lists')
+            jobs.start('base', 'charts-build', {'kept': True}, author='TST', page_auto=True)
+            kj = jobs.cur
+            g = jobs.start('gesture', 'run', {}, author='TST')
+            c.eq((g.get('ok'), g.get('status'), g.get('reason')), (False, 409, 'busy'), 'the { kept: true } form, even marked auto by the page, is an ordinary job: a gesture is refused 409 as before, it is not ceded', what='kept form')
+        finally:
+            gate.set()
+
+
+@case('K1764', 'Job.step keeps the rank of the kind of work and the number of kinds (« 2 sur 3 ») when they are two integers with 1 <= rank <= ranks <= 20, in the view of the job and in the « busy » summary; anything else is ignored',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0929 (lot 4; the ergonomist via AeroDB: the progress of base/charts-build says the rank of the kind and the number of kinds, read from a closed ordered list of the code)')
+def k1764(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        J, jobs, clk, gate, runs = _charts_world(td)
+        job = J.Job('base', 'charts-build', {})
+        c.eq(('rank' in job.view(), 'ranks' in job.view()), (False, False), 'a job that says nothing has neither', what='none')
+        job.step('lecture des cartes', 3, 654, 'charts', rank=2, ranks=3)
+        c.eq((job.view()['rank'], job.view()['ranks'], job.view()['done'], job.view()['total'], job.view()['unit']), (2, 3, 3, 654, 'charts'), 'valid: kept beside done / total / unit', what='valid')
+        for bad in ((0, 3), (4, 3), (1, 21), (True, 3), (2, True), (1.0, 3), ('2', '3'), (2, None), (None, 3), (-1, 3)):
+            job.step('lecture des cartes', 4, 654, 'charts', rank=bad[0], ranks=bad[1])
+            c.eq((job.view()['rank'], job.view()['ranks']), (2, 3), f'{bad}: ignored, the last valid pair stays', what=str(bad))
+        job.step('lecture des cartes VAC', 1, 40, 'charts')
+        c.eq((job.view()['rank'], job.view()['ranks']), (2, 3), 'a step without them keeps them', what='kept')
+        job.step('x', 1, 2, 'charts', rank=20, ranks=20)
+        c.eq((job.view()['rank'], job.view()['ranks']), (20, 20), 'twenty of twenty is valid', what='twenty')
+        jobs.cur = J.Job('base', 'charts-build', {})
+        jobs.cur.step('lecture des cartes', 5, 654, 'charts', rank=1, ranks=3)
+        s = jobs._summary(jobs.cur)
+        c.eq((s.get('rank'), s.get('ranks')), (1, 3), 'the summary of a refused « busy » carries them', what='summary')
+
+
+@case('K1765', 'A background job says so in its view and in the « busy » summary (`background: true`: the reading of the charts, ground/fetch), an ordinary job does not; the verbs read the running job through ctx[\'running\']',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0929 (lot 4; AeroDB: the screen Données must not count the reading of the charts as « the operation in progress » once the procedures are built; base/charts { action: local } says « reading » for the Map): a flag set by the launcher alone, never by the page')
+def k1765(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        J, jobs, clk, gate, runs = _charts_world(td)
+        try:
+            c.ok(callable(jobs.ctx.get('running')), '', 'ctx[\'running\'] is the running() of the jobs')
+            c.eq(jobs.ctx['running'](), None, 'nothing runs: None', what='none')
+            jobs.start('proc', 'build', {}, author='TST')
+            jobs.cur.thread.join(5)
+            clk[0] = 6.0
+            jobs.resume_tick()
+            cj = jobs.cur
+            c.eq((cj.view().get('background'), jobs._summary(cj).get('background'), jobs.ctx['running']().get('verb')), (True, True, 'charts-build'), 'the reading: in the view, in the summary, and ctx[\'running\']() names it', what='charts')
+            c.eq(jobs.view(jobs.cur.id).get('background'), True, 'Jobs.view too', what='Jobs.view')
+            jobs.cancel(cj.id)
+            cj.thread.join(5)
+            jobs.start('gesture', 'run', {}, author='TST')
+            gj = jobs.cur
+            c.eq(('background' in gj.view(), 'background' in jobs._summary(gj)), (False, False), 'an ordinary job carries nothing', what='ordinary')
+            gj.thread.join(10)
+            # the page cannot set it: a POST body field is not read
+            r = jobs.start('gesture', 'run', {'background': True}, author='TST')
+            c.eq('background' in jobs.cur.view(), False, 'a `background` in the arguments is not copied to the view', what='forged')
+        finally:
+            gate.set()

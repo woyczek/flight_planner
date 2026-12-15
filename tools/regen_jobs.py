@@ -281,7 +281,8 @@ class Job:
         self.seen = time.time()
         return proc
 
-    def step(self, text, done=None, total=None, unit=None):
+    def step(self, text, done=None, total=None, unit=None, rank=None, ranks=None):
+        """`rank` / `ranks` (SOG-0929, lot 4) : le rang de la sorte de travail en cours et le nombre de sortes (« 2 sur 3 »), deux ENTIERS (pas des booléens) avec 1 ≤ rank ≤ ranks ≤ RANKS_MAX, sinon ignorés ; gardés dans la vue du travail."""
         self.seen = time.time()
         self.data['step'] = self.clean(str(text))[:200]
         if done is not None:
@@ -290,6 +291,8 @@ class Job:
             self.data['total'] = total
         if unit is not None:
             self.data['unit'] = unit
+        if all(type(x) is int for x in (rank, ranks)) and 1 <= rank <= ranks <= RANKS_MAX:
+            self.data['rank'], self.data['ranks'] = rank, ranks
 
     def log(self, line):
         self.seen = time.time()
@@ -335,6 +338,7 @@ class Job:
         return {**self.data, 'log': list(self.data['log'])}
 
 
+RANKS_MAX = 20      # SOG-0929 : « n sur m » d'un travail de plusieurs sortes (la lecture des cartes : eAIP, VAC, approches) : m au plus vingt
 QUIET_S = 120    # secondes sans signe de vie avant qu'un travail soit dit silencieux (SOG-0245)
 # SOG-0432 : une LECTURE (un verbe de PARALLEL, brève par nature) ne garde pas sa place indéfiniment. La page la suit en l'interrogeant (toutes les secondes) : sans question depuis READ_ORPHAN_S, la page est partie (onglet fermé,
 # écran quitté) et la lecture est arrêtée (cancel) ; si elle ne s'arrête pas dans READ_GRACE_S, ou si elle ne donne plus signe de vie (« stuck », « gone »), le lanceur la libère et la place revient (comme release_job, de lui-même).
@@ -363,12 +367,12 @@ READ_ONLY = {('base', 'ead-plan'), ('base', 'status'), ('base', 'coverage'), ('b
 PARALLEL = {('base', 'ead-plan'), ('base', 'status'), ('base', 'cycle'), ('base', 'coverage'), ('base', 'scope'), ('base', 'last'), ('aircraft', 'registry'), ('route', 'fra-points'), ('ground', 'state'), ('pdf', 'status'), ('signalement', 'lister'), ('signalement', 'detail'),
             ('vfr', 'circuits'), ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('proc', 'lnm'), ('base', 'charts'), ('scoop', 'zones'), ('base', 'space')}
 # SOG-0410 : la liste « Mes signalements » et la fiche d'un signalement (signalement/lister, /detail) sont des LECTURES brèves ; elles partent à côté d'un travail qui écrit (une reconstruction de la base ne rend pas la liste muette : 409). noter et commenter ÉCRIVENT : ils restent seuls.
-BACKGROUND = {('ground', 'fetch')}
+BACKGROUND = {('ground', 'fetch'), ('base', 'charts-build')}      # SOG-0929 : un calcul de route part à côté de la lecture des cartes (elle n'écrit que data/local/charts/ : ni la base ni les procédures que le calcul lit)
 # SOG-0841 (lot 2) : deux travaux que la PAGE lance sans geste du pilote (ground/fetch après la lecture des procédures d'un terrain, base/update de la zone `nat` à l'ouverture d'un écran) tiennent la place seule : un geste du pilote
 # était refusé 409 « occupé ». La page peut les marquer `auto: true` (corps du POST de regen/job SEULEMENT, et seulement le booléen `true`) : ils CÈDENT alors la place à un geste (_yield_auto) et sont repris seuls (Jobs.resume_tick).
 # La liste est FERMÉE et jugée sur les arguments NORMALISÉS (après check et la garde de l'usage personnel), jamais sur le JSON brut ; le drapeau ne rend préemptible que SON travail et n'est jamais recopié (ni dans les arguments, ni dans
 # la vue d'un autre travail, ni dans le journal) ; sur tout autre verbe, un dry, une autre zone ou un non-booléen il est ignoré en silence : un travail ordinaire, jamais cédé.
-AUTO_OK = {('ground', 'fetch'), ('base', 'update')}
+AUTO_OK = {('ground', 'fetch'), ('base', 'update'), ('base', 'charts-build')}
 AUTO_NAT = {'zones': ['nat'], 'personal': [], 'fetch': True}
 
 
@@ -380,13 +384,24 @@ def auto_allowed(key, a):
         return a.get('dry') is False
     if key == ('base', 'update'):
         return a == AUTO_NAT
+    if key == ('base', 'charts-build'):
+        return a == {}      # SOG-0929 : sans argument (pas la forme { kept: true } d'une carte gardée, qui ne lit aucune carte d'un paquet)
     return False
 
 
 RESUME_MAX = 8                 # demandes cédées gardées en file (la plus ancienne s'en va, dite « gaveUp »)
 RESUME_TRIES = 5               # cessions supportées par une demande ; la sixième : abandon
 RESUME_TTL_S = 900             # horloge monotone : une demande cédée il y a plus de quinze minutes n'est plus reprise
-RESUME_QUIET_S = {('ground', 'fetch'): 10.0, ('base', 'update'): 3.0}      # silence exigé après le dernier départ ou la dernière fin de travail : une rafale de gestes n'est pas interrompue de nouveau ; ground/fetch : 10 s (Overpass, Sécurisation)
+RESUME_QUIET_S = {('ground', 'fetch'): 10.0, ('base', 'update'): 3.0, ('base', 'charts-build'): 5.0}      # silence exigé après le dernier départ ou la dernière fin de travail : une rafale de gestes n'est pas interrompue de nouveau ; ground/fetch : 10 s (Overpass, Sécurisation)
+# Pourquoi 3 s, 5 s et 10 s (SOG-0929, demande de l'ergonome) : la fenêtre de silence doit dépasser le temps que met la PAGE à enchaîner ses gestes, sinon la reprise part entre deux étapes d'une chaîne et est cédée aussitôt. Ce temps est celui du suivi de la page :
+# un travail suivi par une seconde (launcher.js, `poll = 1000`), l'étape suivante part dans la seconde ou les deux qui suivent la fin. base/update (la zone nat, courte, sans réseau lourd) : 3 s. ground/fetch : 10 s, la politesse envers Overpass (OVERPASS_GAP_S, Sécurisation).
+# base/charts-build : 5 s, parce que sa reprise coûte (le point de reprise relu, des enfants lancés) et qu'une cession à chaque étape d'une chaîne la ferait recommencer pour rien ; 5 s font plus de deux relevés de la page. C'est une MARGE sur ce relevé d'une seconde, pas une mesure.
+# SOG-0929 (lot 4, l'utilisateur : « il faut que ça tourne en tâche de fond, et on revient quand c'est fini ») : la lecture des cartes (base/charts-build, 654 cartes de France, plus d'une heure) n'est plus la fin de « Procédures · Construire » : la construction finit, dite finie ;
+# le lanceur met LUI-MÊME la lecture en file (FOLLOW_UP : le résultat de proc/build porte `chartsNext: true`), elle part seule quand la place est libre, CÈDE à tout geste du pilote et est reprise seule, comme les travaux de SOG-0841 (AUCUN second mécanisme).
+# Ses bornes de reprise sont les siennes : une lecture d'une heure cédée par une chaîne de travaux épuiserait RESUME_TRIES (5) et RESUME_TTL_S (15 min), faits pour ground/fetch. (cessions, durée en secondes, horloge monotone)
+RESUME_BOUNDS = {('base', 'charts-build'): (60, 12 * 3600)}
+FOLLOW_UP = {('proc', 'build'): ('base', 'charts-build')}      # le travail qui finit → le travail de fond mis en file après lui (liste FERMÉE ; seulement si son résultat porte `chartsNext` à True, jamais sur un arrêt)
+PERSIST_QUEUE = {('base', 'charts-build')}      # les entrées de la file que le lanceur garde d'un lancement à l'autre (tools/.regen_last.json, `pending`) : fermé pendant la lecture, il la reprend à la relance ; les cartes lues sont gardées par le verbe (rien n'est relu)
 OVERPASS_GAP_S = 10.0          # jamais deux requêtes d'Overpass parties à moins de 10 s l'une de l'autre, même cédées et reprises à la chaîne : le plancher de 30 s (MIN_GAP) ne s'applique pas à une reprise, c'est la seule borne de débit
 YIELD_WAIT_S, YIELD_SHIELD_WAIT_S = 8, 20      # l'attente d'une cession (le geste reçoit « occupé » au-delà, comme avant) ; 20 s tant que le travail écrit (bouclier)
 CEDED_KEPT = 32                # les cessions dont la page peut encore demander des nouvelles (view)
@@ -428,6 +443,7 @@ class Jobs:
         self.read_grace_s = READ_GRACE_S if read_grace_s is None else read_grace_s        # arrêt demandé et pas obéi depuis tant de secondes : libérée
         self.registry = dict(registry)
         self.ctx = ctx if ctx is not None else {}
+        self.ctx['running'] = self.running      # SOG-0929 : un verbe de lecture (base/charts, action `local`) demande si une lecture de fond (la lecture des cartes) tient la place
         self.ctx['gap_started'] = self.gap_started      # SOG-0666 : un verbe (weather/world status) dit l'heure du dernier départ compté pour l'attente minimale
         self.lock = threading.Lock()
         self.journal_lock = threading.Lock()  # le journal des derniers résultats (last_results.json) : deux travaux qui finissent ensemble ne l'écrivent pas en même temps (lecture, ajout, écriture : une entrée perdue sinon)
@@ -451,6 +467,7 @@ class Jobs:
         self.net_last = {}      # verbe → heure (horloge monotone) du dernier départ d'un travail qui demande au réseau d'Overpass (OVERPASS_GAP_S)
         self._resumer = None
         self._load()
+        self._kick()      # SOG-0929 : une lecture de fond gardée du lancement d'avant (PERSIST_QUEUE) repart seule, quand la place est libre
 
     def _load(self):
         """Relit le dernier travail et les derniers départs : un travail qui courait quand le lanceur s'est arrêté devient
@@ -473,6 +490,21 @@ class Jobs:
         for k, t in (v.get('last') or {}).items() if isinstance(v, dict) else ():
             if isinstance(k, str) and '/' in k and isinstance(t, (int, float)):
                 self.last[tuple(k.split('/', 1))] = float(t)
+        # SOG-0929 : la lecture des cartes que le lanceur faisait (ou attendait de faire) quand il s'est arrêté repart seule à cette relance : une liste FERMÉE (PERSIST_QUEUE), jamais d'argument ni de chemin lu du fichier
+        for e in (v.get('pending') if isinstance(v, dict) and isinstance(v.get('pending'), list) else [])[:RESUME_MAX]:
+            k = tuple(e.get('key') or ()) if isinstance(e, dict) and isinstance(e.get('key'), list) else ()
+            tries = e.get('tries') if isinstance(e, dict) and isinstance(e.get('tries'), int) and 0 <= e.get('tries') <= 10 ** 6 else 0
+            if k in PERSIST_QUEUE and k in self.registry and auto_allowed(k, {}) and not any(q['key'] == k for q in self.queue):
+                author = e.get('author') if isinstance(e.get('author'), str) and TRIGRAM.fullmatch(e['author']) else ''
+                self.queue.append({'key': k, 'args': {}, 'author': author, 'tries': tries + 1, 'born': self.clock(), 'origin': '', 'why': 'keep-fresh', 'screen': ''})      # +1 : un lancement de plus l'a coupée
+
+    def _pending(self):
+        """SOG-0929 : ce que le lanceur reprendra à sa relance : les entrées de la file de PERSIST_QUEUE et le travail de ce genre qui court (cédé ou non), { key, author, tries } ; la fin d'un tel travail (fini, arrêté par le pilote, en erreur) le retire d'ici."""
+        out = [{'key': list(e['key']), 'author': e['author'], 'tries': e['tries']} for e in self.queue if e['key'] in PERSIST_QUEUE]
+        c = self.cur
+        if c is not None and c.resumable and c.data['state'] == 'running' and (c.data.get('set'), c.data.get('verb')) in PERSIST_QUEUE and not any(o['key'] == [c.data['set'], c.data['verb']] for o in out):
+            out.append({'key': [c.data['set'], c.data['verb']], 'author': c.author, 'tries': c.tries})
+        return out
 
     def _save(self):
         """Écrit le dernier travail (sans secret : son journal est déjà nettoyé) et les derniers départs ; jamais d'erreur."""
@@ -485,10 +517,11 @@ class Jobs:
         if self.cur and (self.cur.data.get('set'), self.cur.data.get('verb')) not in READ_ONLY:
             self.work = kept(self.cur.view())
         j = kept(self.cur.view() if self.cur else self.kept)
+        pending = self._pending()
         try:
             tmp = self.store + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
-                json.dump({'job': j, **({'work': self.work} if self.work else {}), 'last': {f'{a}/{b}': t for (a, b), t in self.last.items()}}, f, ensure_ascii=False)
+                json.dump({'job': j, **({'work': self.work} if self.work else {}), 'last': {f'{a}/{b}': t for (a, b), t in self.last.items()}, **({'pending': pending} if pending else {})}, f, ensure_ascii=False)
             os.replace(tmp, self.store)
         except (OSError, TypeError, ValueError):
             pass
@@ -594,10 +627,13 @@ class Jobs:
             job = Job(*key, a, clean=lambda t: clean_error(t, self.ctx), author=author, why=why, screen=screen)
             job.auto = bool(auto) or resumable
             job.resumable = resumable
+            if resumable or key in BACKGROUND:
+                job.data['background'] = True      # SOG-0929 : un travail DE FOND (il cède à un geste) : l'écran ne le compte pas comme « l'opération en cours » ; jamais un champ posé par la page
             if _resume and resumable:
                 job.tries, job.first = _resume['tries'], _resume['born']
-                job.data['resumedFrom'] = _resume['origin']
-                self._settle(_resume['origin'], queued=False, resumedAs=job.id)
+                if _resume['origin']:      # une mise en file de fond (SOG-0929) n'a pas de travail d'origine : la page n'en suit aucun
+                    job.data['resumedFrom'] = _resume['origin']
+                    self._settle(_resume['origin'], queued=False, resumedAs=job.id)
             elif resumable:
                 self._absorb(key, a, job.id)      # la même demande attendait en file : ce travail la remplit
             self.activity = self.clock()
@@ -675,6 +711,7 @@ class Jobs:
             self._queue_yielded(job)
         else:
             self._remember(job)
+            self._follow_up(job)
         self._kick()
 
     # ------------------------------------------------------------------------------------------------------------------- SOG-0841 (lot 2) : la file de reprise
@@ -701,22 +738,40 @@ class Jobs:
                 self.queue.remove(e)
                 tries, born = max(tries, e['tries']), min(born, e['born'])
                 self._settle(e['origin'], queued=False, resumedAs=job.id)
-            if tries > RESUME_TRIES or now - born >= RESUME_TTL_S:
+            max_tries, ttl = RESUME_BOUNDS.get(key, (RESUME_TRIES, RESUME_TTL_S))
+            if tries > max_tries or now - born >= ttl:
                 self._settle(job.id, queued=False, gaveUp=True)
+                self._save()
                 return
             self.queue.append({'key': key, 'args': a, 'author': job.author, 'tries': tries, 'born': born, 'origin': job.id, 'why': job.data.get('why', ''), 'screen': job.data.get('screen', '')})
             self._settle(job.id, queued=True)
             while len(self.queue) > RESUME_MAX:
                 self._settle(self.queue.pop(0)['origin'], queued=False, gaveUp=True)
+            self._save()      # SOG-0929 : l'entrée d'une lecture de fond est gardée d'un lancement à l'autre
+
+    def _follow_up(self, job):
+        """SOG-0929 : un travail qui finit DONE avec `chartsNext: true` dans son résultat met en file le travail de fond de FOLLOW_UP (la lecture des cartes après les procédures) : une entrée par (verbe, arguments), sans argument,
+        auteur du travail qui la met en file ; jamais sur un arrêt, un échec ni une cession, et jamais d'après autre chose que ce booléen du résultat. Elle part seule (resume_tick), cède aux gestes, est reprise."""
+        key = (job.data.get('set'), job.data.get('verb'))
+        nxt, res = FOLLOW_UP.get(key), job.data.get('result')
+        if nxt is None or job.data.get('state') != 'done' or not isinstance(res, dict) or res.get('chartsNext') is not True or nxt not in self.registry or not auto_allowed(nxt, {}):
+            return
+        with self.lock:
+            if any(e['key'] == nxt and e['args'] == {} for e in self.queue) or any(j and j.data['state'] == 'running' and (j.data.get('set'), j.data.get('verb')) == nxt for j in (self.cur, self.side)):
+                return      # la même demande attend déjà (ou court déjà) : rien de plus
+            # `origin` vide : la page qui suivait la construction la voit FINIE (jamais « cédée » ni « reprise comme tel travail »), la lecture est un autre travail
+            self.queue.append({'key': nxt, 'args': {}, 'author': job.author, 'tries': 0, 'born': self.clock(), 'origin': '', 'why': 'keep-fresh', 'screen': ''})
+            self._save()
 
     def resume_tick(self):
         """Une passe de la reprise : rend l'identifiant du travail repris, ou None. Les entrées expirées partent (gaveUp). Rien ne part tant que la place est prise, qu'une suspension est posée, ou que le silence exigé (resume_quiet, par verbe) depuis le dernier
         départ ou la dernière fin n'est pas passé ; ground/fetch attend de plus OVERPASS_GAP_S depuis la dernière requête. La demande repart par start() : contrôle des arguments, garde de l'usage personnel, voies ; une entrée dont le contrôle échoue est jetée SANS être lancée."""
         now = self.clock()
         with self.lock:
-            for e in [e for e in self.queue if now - e['born'] >= RESUME_TTL_S]:
+            for e in [e for e in self.queue if now - e['born'] >= RESUME_BOUNDS.get(e['key'], (RESUME_TRIES, RESUME_TTL_S))[1]]:
                 self.queue.remove(e)
                 self._settle(e['origin'], queued=False, gaveUp=True)
+                self._save()
             if not self.queue or self.held or any(j and j.data['state'] == 'running' for j in (self.cur, self.side)):
                 return None
             e = next((c for c in self.queue if now - self.activity >= self.resume_quiet.get(c['key'], 3.0)
@@ -907,7 +962,7 @@ class Jobs:
         keep = {k: (v[:12] if isinstance(v, list) else v) for k, v in args.items() if k in ('zones', 'icao', 'action') and isinstance(v, (list, str, bool))}
         d = j.data
         return {'id': j.id, 'set': d['set'], 'verb': d['verb'], 'args': keep, 'started': d['started'], 'age': max(0, int(time.time() - d['started'])), 'step': d['step'], 'done': d['done'], 'total': d['total'], 'unit': d['unit'],
-                **({'phase': d['phase']} if d.get('phase') == 'charts' else {}), **self.vitals(j)}
+                **({'phase': d['phase']} if d.get('phase') == 'charts' else {}), **({'rank': d['rank'], 'ranks': d['ranks']} if 'rank' in d else {}), **({'background': True} if d.get('background') else {}), **self.vitals(j)}
 
     def running(self):
         """Le travail qui tient la place (voir _summary), ou None."""
