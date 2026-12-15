@@ -19683,3 +19683,75 @@ def k1771(c):
     c.ok(bool(note) and pre not in note, note, 'never built: the line of the cell « Construit » does not begin « pas à jour : » — the reason stands alone')
     c.eq(len(re.findall(r'(?i)jamais|never|nie |nunca', note)), 1, 'and says « jamais construite » ONCE', what='once')
     c.check_errors()
+
+
+@case('K1811', "Données (SOG-0929 c): while an operation runs, the sentence « Une opération est en cours : … » is written ONCE in the base panel — the pickup of the downloaded file does not say it again beside its button once the head said it under « Mettre à jour »",
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the user's captures of 15 Dec 2026 (the bottom of Données during « Tout mettre à jour »): « Une opération est en cours : Tout mettre à jour. Voir son avancement » twice in a row; the ergonomist: il en faut une seule (anomaly c)")
+def k1811(c):
+    st = _l102_open(c, scope=True, scope_hold=True)
+    said = norm(_trow('greyBusy', c.lang, after='    greyBusy: [').split('{op}')[0])
+    # the operation of the screen: « Tout mettre à jour » (S.updating), the panels redrawn as the screen redraws them
+    c.js("async () => { const St = await import('/modules/data/state.js'), P = await import('/modules/data/panels.js'); St.S.updating = true; P.renderBuild() }")
+    c.wait(300)
+    n = c.js("(w => (document.querySelector('[data-build]').textContent.replace(/\\s+/g, ' ').split(w).length - 1))", said)
+    c.ok(n <= 1, n, 'the sentence of the running operation is in the base panel ONCE at most (the head, or the pickup beside its button; never both)')
+    pick = c.count('[data-build] [data-pickup-reason]')
+    head = c.count('[data-build] [data-update-reason=busy]')
+    c.ok(not (pick and head), [pick, head], 'the head and the pickup do not both write the busy sentence')
+    c.js("async () => { const St = await import('/modules/data/state.js'), P = await import('/modules/data/panels.js'); St.S.updating = false; P.renderBuild() }")
+    c.check_errors()
+
+
+@case('K1812', "Données (SOG-0929 d): a reading that the screen postpones because an operation runs SAYS it (with the operation's name when known) instead of « lecture… » that never ends — the line of the title « Données : lecture de la complétion de ce poste », "
+      "the line of Downloads on a sheet, the head of an empty base; none of them says « reading » while the post is busy",
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the user's captures of 15 Dec 2026: « Construction en cours… », « Données : lecture de la complétion de ce poste… », « Lecture de Téléchargements… » stayed on screen for the whole build; the ergonomist: une lecture reportée à cause d'un travail en cours doit le dire, et ne pas tourner à vide (anomaly d)")
+def k1812(c):
+    lang = c.lang
+    T = lambda key, after: norm(_trow(key, lang, after=after))
+    st = _l102_open(c, scope=True, scope_hold=True)
+    c.until("!!document.querySelector('[data-dn-title]')", timeout=15000, what='the line of the title')
+    idle = c.js("(e => [e.dataset.scopeState, e.hasAttribute('data-deferred'), e.textContent.trim()])(document.querySelector('[data-dn-title]'))")
+    c.eq([idle[0], idle[1], norm(idle[2])], ['loading', False, T('loading', '  sc: {')], 'nothing runs: the line says « lecture… » as before, not deferred', what='idle')
+    html = lambda setup: c.js("async (setup) => { const St = await import('/modules/data/state.js'), Sc = await import('/modules/data/scope.js'), S = St.S, keep = { chain: S.chain, updating: S.updating, run: S.run };"
+                              " S.chain = null; S.updating = false; S.run = null; Object.assign(S, setup); const h = Sc.scopeTitleHtml(); Object.assign(S, keep); return h }", setup)
+    plain = lambda h: norm(re.sub(r'<[^>]+>', '', h))
+    h = html({'updating': True})
+    c.eq(plain(h), T('deferredNamed', '  sc: {').replace('{op}', norm(_trow('updateAll', lang))), 'the post is busy with « Tout mettre à jour »: the line says the reading comes when it ends, and which operation', what='named')
+    c.ok('data-deferred' in h and 'aria-live' not in h, h, 'marked deferred, and not announced as a reading in progress')
+    h = html({'other': {'id': 'x'}})
+    c.eq(plain(h), T('deferred', '  sc: {'), 'an operation the screen cannot name: the plain sentence, still deferred', what='plain')
+    c.eq(plain(html({})), T('loading', '  sc: {'), 'free again: « lecture… » (the reading does run)', what='free')
+    # the line of Downloads on a sheet and the head of an empty base use the same helper (the wording is in texts.js, four languages)
+    src = lambda *p: (ROOT.joinpath(*p)).read_text(encoding='utf-8')
+    counts, panels, busy, texts = src('modules', 'data', 'countries.js'), src('modules', 'data', 'panels.js'), src('modules', 'data', 'busy.js'), src('modules', 'data', 'texts.js')
+    c.ok("cy.state === 'loading' && busyNow() ? deferredText(T.cycleState.deferred, T.cycleState.deferredNamed)" in ' '.join(counts.split()), '', 'the line of Downloads on a sheet is deferred while the post is busy')
+    c.ok('baseBuildingNamed' in panels and 'busyName()' in panels and 'export function deferredText' in busy, '', 'the head of an empty base names the operation; one helper writes the deferred sentences')
+    c.ok(all(norm(_trow(k, lg, after='cycleState: {')) for k in ('deferred', 'deferredNamed') for lg in ('fr', 'en', 'de', 'es')), '', 'the two sentences of Downloads exist in the four languages')
+    c.check_errors()
+
+
+@case('K1813', "Données (SOG-0929 e): the folded line of a set says « en cours » while the operation of THAT set runs (the chain's step or the screen's own run), then goes back to the state read — one state, one source: the progress card and the header no longer disagree",
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the user's capture of 15 Dec 2026: « Procédures à faire — États-Unis : pas encore téléchargé » while the progress card said « États-Unis : construite »; the ergonomist: l'en-tête lit le même état que la carte et dit « en cours » pendant le travail (anomaly e)")
+def k1813(c):
+    lang = c.lang
+    st = _l102_open(c, scope=True, scope_hold=True)
+    SEL = '[data-body] > details.f-group[data-group=proc] .d-fstate'
+    c.until(f"!!document.querySelector('{SEL}')", timeout=10000, what='the folded line of the procedures')
+    read = lambda: c.js(f"(e => e ? [e.dataset.foldState, norm0(e.textContent)] : null)(document.querySelector('{SEL}'))".replace('norm0(', "((t) => t.replace(/\\s+/g, ' ').trim())("))
+    before = read()
+    running = norm(_trow('stRunning', lang, after='    stOk: ['))
+    set_ = lambda setup: c.js("async (setup) => { const St = await import('/modules/data/state.js'), Sc = await import('/modules/data/screen.js'), S = St.S; Object.assign(S, setup); Sc.refreshFoldStates() }", setup)
+    set_({'run': {'phase': 'running', 'set': 'proc', 'verb': 'fetch', 'args': {}}})
+    c.eq([read()[0], norm(read()[1])], ['run', running], 'the run of the screen is on the procedures: their folded line says « en cours »', what='own run')
+    set_({'run': {'phase': 'running', 'set': 'aircraft', 'verb': 'fetch', 'args': {}}})
+    c.eq(read(), before, "another set's run does not touch the procedures' line", what='other set')
+    set_({'run': None, 'chain': {'phase': 'running', 'i': 0, 'verb': 'fetch', 'runs': [{'set': 'proc'}], 'rows': [{'set': 'base', 'result': 'done'}, {'set': 'proc', 'result': 'running'}]}})
+    c.eq([read()[0], norm(read()[1])], ['run', running], "the chain's step on the procedures: « en cours »", what='chain step')
+    set_({'chain': {'phase': 'running', 'i': 0, 'verb': 'fetch', 'runs': [{'set': 'proc'}], 'rows': [{'set': 'proc', 'result': 'waiting'}]}})
+    c.eq(read(), before, 'the chain has not reached the procedures yet: their line is the state read', what='chain waits')
+    set_({'chain': None})
+    c.eq(read(), before, 'nothing runs: the line is the state read again', what='back')
+    c.check_errors()

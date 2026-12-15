@@ -85,6 +85,7 @@ import {
 import {
   chainName,
   rowsState,
+  setRunning,
   setStateOf
 } from './chain.js';
 import {
@@ -667,6 +668,11 @@ function heldCount(x) {
 /** Ce que dit la ligne repliée d'un jeu : { k ('ok' | 'todo' | 'unknown' | 'none'), word, why } — le mot d'état et la raison en mots (« à faire — plus ancien que le cycle · le 05/10 ») quand le lanceur dit le jeu (`datasets` de base/cycle) ; sinon l'état tiré de la publication (foldWord). Un jeu à faire dit sa raison ;
  *  la publication à regarder (« n à faire ») reste dite quand le jeu est à jour ; plusieurs jeux à faire sous un pli : leur nombre. */
 function foldView(id, st) {
+  if (setRunning(id)) return {
+    k: 'run',
+    word: tt(TX.d4.stRunning),
+    why: ''
+  }; // un seul état, une seule source : la carte d'avancement du jeu et sa ligne repliée disent la même chose pendant le travail (SOG-0929 e)
   const ls = launcherSetState(id); // le lanceur dit l'état du jeu (SOG-0119) : sa phrase prime sur ce que la page déduit de la publication
   if (ls && ls.state !== 'n/a') {
     const w = ls.reasons.map(reasonWord).filter(Boolean).slice(0, 3).join(' ; ');
@@ -737,10 +743,16 @@ export function refreshFoldStates() {
     const sum = S.body.querySelector(`details.d-fold[data-group="${CSS.escape(id)}"] > summary`),
       first = sum?.querySelector(':scope > span');
     if (!first) continue;
-    const v = foldView(id, foldRowsState(id));
-    sum.querySelector(':scope > .d-fstate')?.remove();
-    first.insertAdjacentHTML('afterend', foldSpan(v));
-    sum.querySelector(':scope > [data-attn]')?.toggleAttribute('hidden', v.k !== 'todo');
+    const v = foldView(id, foldRowsState(id)),
+      now = sum.querySelector(':scope > .d-fstate');
+    // une écriture seulement si le mot, son ton ou sa raison changent (renderBuild l'appelle à chaque dessin d'un panneau : le suivi d'un travail ne doit pas réécrire la ligne à chaque pas)
+    if ((now?.textContent || '') !== v.word || (now?.dataset.foldState || '') !== (v.word ? v.k : '') || (now?.dataset.foldWhy || '') !== (v
+        .word ? v.why : '')) {
+      now?.remove();
+      first.insertAdjacentHTML('afterend', foldSpan(v));
+    }
+    const attn = sum.querySelector(':scope > [data-attn]');
+    if (attn && attn.hasAttribute('hidden') !== (v.k !== 'todo')) attn.toggleAttribute('hidden', v.k !== 'todo');
   }
 }
 /** Les autres jeux de l'écran : UNE ligne repliée chacun, avec son état (« Procédures · à jour », « Aéronefs · 1 à faire »…) ; rien n'est ouvert d'origine, l'ouverture à la main est gardée. Ouvert, le pli montre le panneau du jeu comme avant. Rend { base (le bloc de la base, que l'écran montre juste sous l'en-tête), rest (l'erreur éventuelle, puis les plis) } : le code suit l'ordre vu de l'écran, le clavier aussi (SOG-0262, lot D3). */

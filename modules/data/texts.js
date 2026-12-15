@@ -1046,6 +1046,17 @@ export const TX = {
     loading: ['Données : lecture de la complétion de ce poste…', 'Data: reading how complete this workstation is…',
       'Daten: Die Vollständigkeit dieses Rechners wird gelesen…', 'Datos: leyendo lo completo que está este equipo…'
     ],
+    // SOG-0929 d : la lecture ne part pas pendant une opération (règle (A) n° 1) ; la ligne le dit, avec l'opération quand l'écran sait la nommer, au lieu de « lecture… » qui ne finit pas
+    deferred: ['Données : la complétion de ce poste sera lue à la fin de l’opération en cours.',
+      'Data: how complete this workstation is will be read when the running operation ends.',
+      'Daten: Die Vollständigkeit dieses Rechners wird gelesen, sobald der laufende Vorgang endet.',
+      'Datos: lo completo que está este equipo se leerá al terminar la operación en curso.'
+    ],
+    deferredNamed: ['Données : la complétion de ce poste sera lue à la fin de l’opération en cours : {op}.',
+      'Data: how complete this workstation is will be read when the running operation ends: {op}.',
+      'Daten: Die Vollständigkeit dieses Rechners wird gelesen, sobald der laufende Vorgang endet: {op}.',
+      'Datos: lo completo que está este equipo se leerá al terminar la operación en curso: {op}.'
+    ],
     title: ['Données : {pc} % des types mesurés sont sur ce poste.', 'Data: {pc}% of the measured types are on this workstation.',
       'Daten: {pc} % der gemessenen Typen sind auf diesem Rechner.', 'Datos: el {pc} % de los tipos medidos está en este equipo.'
     ],
@@ -1291,6 +1302,8 @@ export const TX = {
   baseBuilt: ['Base construite.', 'Base built.', 'Basis erstellt.', 'Base construida.'],
   basePlan: ['Préparer un vol', 'Plan a flight', 'Einen Flug vorbereiten', 'Preparar un vuelo'],
   baseBuilding: ['Construction en cours…', 'Building…', 'Aufbau läuft …', 'Construyendo…'],
+  // SOG-0929 d : quand l'écran sait nommer l'opération qui tourne, la tête la nomme (un « … » seul ne dit pas ce qui se passe)
+  baseBuildingNamed: ['Construction en cours : {op}.', 'Building: {op}.', 'Aufbau läuft: {op}.', 'Construyendo: {op}.'],
   // l'état montré est le dernier connu, gardé sur l'appareil, tant que le lanceur lit l'état des zones (SOG-0511) ; les mots de pubReading et de pgStatus
   stateReading: ['Lecture de l’état des zones…', 'Reading the state of the zones…', 'Der Zustand der Zonen wird gelesen…',
     'Leyendo el estado de las zonas…'
@@ -1802,6 +1815,15 @@ export const TX = {
     ],
     cycleState: {
       loading: ['Lecture de Téléchargements…', 'Reading Downloads…', 'Downloads wird gelesen…', 'Leyendo Descargas…'],
+      // SOG-0929 d : la lecture attend la fin de l'opération en cours (la file de l'écran) : la ligne le dit, sans prétendre lire ni contredire ce que l'état déjà lu sait de Téléchargements
+      deferred: ['Téléchargements sera lu à la fin de l’opération en cours.', 'Downloads will be read when the running operation ends.',
+        'Downloads wird gelesen, sobald der laufende Vorgang endet.', 'Descargas se leerá al terminar la operación en curso.'
+      ],
+      deferredNamed: ['Téléchargements sera lu à la fin de l’opération en cours : {op}.',
+        'Downloads will be read when the running operation ends: {op}.',
+        'Downloads wird gelesen, sobald der laufende Vorgang endet: {op}.',
+        'Descargas se leerá al terminar la operación en curso: {op}.'
+      ],
       busy: ['Téléchargements n’a pas pu être lu : une autre opération est en cours.',
         'Downloads could not be read: another operation is running.',
         'Downloads konnte nicht gelesen werden: ein anderer Vorgang läuft.', 'No se pudo leer Descargas: otra operación está en curso.'
@@ -4302,6 +4324,7 @@ export const TX = {
     baseOnly: ['Seulement la base ({n})', 'The base only ({n})', 'Nur die Basis ({n})', 'Solo la base ({n})'],
     // les plis des autres jeux : leur état en un mot
     stOk: ['à jour', 'up to date', 'aktuell', 'al día'],
+    stRunning: ['en cours', 'running', 'läuft', 'en curso'],
     stTodo: ['{n} à faire', '{n} to do', '{n} zu tun', '{n} por hacer'],
     stUnknown: ['état inconnu', 'state unknown', 'Zustand unbekannt', 'estado desconocido'],
     foldVfr: ['Points VFR', 'VFR points', 'VFR-Punkte', 'Puntos VFR'],

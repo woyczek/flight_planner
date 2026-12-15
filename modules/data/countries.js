@@ -170,6 +170,7 @@ import {
 } from './screen.js';
 import {
   busyCardHtml,
+  deferredText,
   greyBusyHtml
 } from './busy.js';
 import {
@@ -857,7 +858,7 @@ function inventoryHtml(id, item, cy, zone = '', names = [], deposit = false) {
         f.name), hand
       .inDownloads))),
     nSeen = files.filter(isSeen).length;
-  return `<div data-inventory="${esc(id)}">${coll ? '' : `<p class="d-invh d-sh d-sh2"><b>${esc(tt(deposit ? T.handDeposit : T.inventory))}</b>${!coll && !deposit && (ready || nSeen) ? ` <small data-inventory-count>${esc(tt(TX.d2.invSeen, { n: nSeen }))}${files.length > nSeen ? ` · ${esc(tt(TX.d2.invMiss, { n: files.length - nSeen }))}` : ''}</small>` : ''}</p>`}${!ready && !coll ? `<p class="f-muted" data-inventory-state="${esc(cy.state || 'none')}">${esc(tt(M.own(T.cycleState, cy.state) || T.inDlUnread))}</p>` : ''}<ul class="d-inv">${files.map(f => {
+  return `<div data-inventory="${esc(id)}">${coll ? '' : `<p class="d-invh d-sh d-sh2"><b>${esc(tt(deposit ? T.handDeposit : T.inventory))}</b>${!coll && !deposit && (ready || nSeen) ? ` <small data-inventory-count>${esc(tt(TX.d2.invSeen, { n: nSeen }))}${files.length > nSeen ? ` · ${esc(tt(TX.d2.invMiss, { n: files.length - nSeen }))}` : ''}</small>` : ''}</p>`}${!ready && !coll ? `<p class="f-muted" data-inventory-state="${esc(cy.state || 'none')}"${cy.state === 'loading' && busyNow() ? ' data-deferred' : ''}>${esc(cy.state === 'loading' && busyNow() ? deferredText(T.cycleState.deferred, T.cycleState.deferredNamed) : tt(M.own(T.cycleState, cy.state) || T.inDlUnread))}</p>` : ''}<ul class="d-inv">${files.map(f => {
     const shown = String(f.file || f.name),
       recv = isGot(f),
       seen = recv ? true : byContent ? names.length > 0 || (ready ? false : null) : ready ? M.fileSeen(f.name, hand.inDownloads) || M.fileSeen(shown, hand.inDownloads) : null,

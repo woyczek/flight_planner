@@ -62,6 +62,13 @@ export const chainName = set => tt(set === 'base' ? TX.groups.base : TX.setLabel
 const skipWhy = (key, sel) => key === 'bad-codes' ? tt(TX.codesBad, {
   c: sel.bad.join(', ')
 }) : key === 'up-to-date' ? tt(TX.d4.setOk) : tt(TX.greyReason[key]);
+/** Une opération de l'écran tient-elle CE jeu en ce moment ? (SOG-0929 e : la ligne repliée du jeu dit « en cours » tant que son travail tourne, au lieu de répéter l'état lu AVANT ce travail, que la carte d'avancement, elle, contredit) : l'étape de la chaîne qui est la sienne, ou sa propre
+ *  opération (un plan à blanc ne compte pas). */
+export function setRunning(set) {
+  const row = S.chain?.rows?.find(r => r.set === set);
+  if (row) return row.result === 'running';
+  return !S.chain && S.run?.phase === 'running' && !S.run.dry && S.run.set === set;
+}
 /** L'état d'un jeu d'après ce que la page lit de sa publication (lignes des groupes du catalogue) : { k: 'ok' | 'todo' | 'unknown' | 'none', n (lignes à regarder) } ; 'none' : le jeu n'a aucune ligne suivie. Sert au pli de l'écran (« Procédures · à jour ») et à ce que « Tout mettre à jour » lance. */
 export function setStateOf(set) {
   const ls = launcherSetState(

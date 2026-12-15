@@ -81,6 +81,14 @@ export function progressCards() {
   if (S.cw?.sheet && progressOn(S.cw.sheet)) cards.push('sheet');
   return cards;
 }
+/** Une lecture que l'écran REPORTE parce qu'une opération tient le poste le dit (SOG-0929 d, la capture de l'utilisateur du 15 déc. 2026 : « Lecture de Téléchargements… » restait affichée pendant toute la construction, sans rien lire) : sa phrase `named`
+ *  avec le nom de l'opération quand l'écran le sait, sinon `plain` ; l'appelant a vérifié que l'opération tourne (busyNow). */
+export function deferredText(plain, named) {
+  const op = busyName();
+  return op ? tt(named, {
+    op
+  }) : tt(plain);
+}
 /** La raison grise « une opération est en cours » (SOG-0696 : « voyez son avancement » sans lien ni nom) : la phrase qui NOMME l'opération, puis le lien qui mène à l'endroit où son avancement se lit ; en HTML. `here` : la carte où la ligne est écrite
  *  (voir progressCards) ; sans lien quand l'avancement est dans cette carte. */
 export function greyBusyHtml(here = '') {

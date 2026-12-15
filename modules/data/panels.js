@@ -64,8 +64,12 @@ import {
 } from './later.js';
 import {
   busyCardHtml,
+  busyName,
   greyReasonHtml
 } from './busy.js';
+import {
+  refreshFoldStates
+} from './screen.js';
 import {
   chainBelowHtml,
   chainButton,
@@ -807,6 +811,26 @@ export function selection(set) {
 /** La raison grise « une autre opération est en cours » : la carte de l'opération la dit déjà (son titre) quand elle est à l'écran du panneau ; jamais deux fois. null alors, sinon la raison telle quelle. */
 export const greyOnce = (reason, panel, place = 'head') => reason === 'busy' && busyCardHtml(panel, place) || reason === 'reading' ? null :
   reason; // « reading » : la ligne de lecture (ou « état non lu » avec « Réessayer ») le dit déjà, au-dessus : la même phrase sous chaque bouton gris la redirait (et dirait « Lecture… » sur un échec) (SOG-0511)
+/** Ce que la tête de la base dit sous « Mettre à jour » : le compte des zones qu'il reste à traiter (`zonesLeft`), la raison grise du bouton (jamais deux fois : `greyOnce`) et le cas SOG-0834 (il ne reste que des pays qui attendent la coche d'usage personnel : « Tout mettre à jour » ne les prend pas, il est éteint avec sa cause, la phrase existante, et le lien qui mène à la coche, SOG-0568).
+ *  UNE seule lecture de la règle : la tête (stateHeadHtml) et la prise du fichier téléchargé (verbsHtml, headSaysBusy) la partagent. */
+function headReason(sc, all) {
+  const {
+    lone,
+    none
+  } = zonesLeft(sc, all.plan);
+  return {
+    lone,
+    none,
+    reason: greyOnce(all.gate.reason, 'base', all.only ? 'head' : 'chain'),
+    tickOnly: none && lone > 0 && sc.counts?.personal.length === lone
+  };
+}
+/** La tête de la base écrit-elle déjà « Une opération est en cours : … » sous « Mettre à jour » ? Alors la prise du fichier téléchargé ne la redit pas à côté de son bouton : une phrase, une fois dans le panneau (SOG-0929 c, la capture de l'utilisateur du 15 déc. 2026 : la même phrase, avec son lien, deux fois de suite). */
+function headSaysBusy() {
+  const all = chainButton(),
+    h = headReason(updateScope(), all);
+  return all.gate.reason === 'busy' && !h.tickOnly && !h.none && !!h.reason;
+}
 /** Les boutons Télécharger · Construire · Purger d'un panneau (gris pour la raison de M.setGate) ; pour la base, entre Télécharger et Construire, « Prendre le fichier téléchargé » (`pk` : l'état de
  *  son verbe base/pickup, grisé pour sa propre raison). */
 function verbsHtml(gate, panel, pk) {
@@ -816,7 +840,8 @@ function verbsHtml(gate, panel, pk) {
   const base = panel === 'base';
   const dl = `<button type="button" data-verb="download"${off('fetch')}>${esc(tt(TX.download))}</button>`,
     pick = pk ? `<button type="button"${miss ? ' class="primary"' : ''} data-verb="pickup"${pk.disabled ? ' disabled' : ''}>${esc(tt(TX.pickup))}</button>` : '',
-    pickWhy = pk?.disabled && greyOnce(pk.reason, panel) ? `<p class="f-muted" data-pickup-reason>${greyReasonHtml(pk.reason, `panel:${panel}`)}</p>` : '', // le bouton est gris : sa raison est écrite à côté de lui
+    pickWhy = pk?.disabled && greyOnce(pk.reason, panel) && !(pk.reason === 'busy' && panel === 'base' && headSaysBusy()) ? `<p class="f-muted" data-pickup-reason>${greyReasonHtml(pk.reason, `panel:${panel}`)}</p>` :
+    '', // le bouton est gris : sa raison est écrite à côté de lui
     rebuild = `<button type="button"${miss || base ? '' : ' class="primary"'} data-verb="build"${off('build')}>${esc(tt(base ? TX.upd.recompute : TX.build))}${attnDot(S.attn?.[panel], panel === 'base' ? staleBy() : '')}</button>`,
     purge = `<button type="button" data-verb="purge"${off('purge')}>${esc(tt(TX.purge))}</button>`;
   if (!base) return `<p class="d-verbs">${dl}\n      ${pick}${rebuild}\n      ${purge}</p>`;
@@ -888,7 +913,7 @@ function absentHeadHtml() {
     ?.state === 'stale'));
   // de la demande à « Base construite. » la tête le dit, sans trou : le travail en cours, puis la relecture de l'état (S.settling)
   if (sawAbsent && !built && (S.settling || S.zop || S.chain || S.run?.set === 'base' && S.run.verb !== 'purge'))
-    return `<div class="d-statehead" data-state-head data-no-base="building"><p class="d-cap" data-state-sentence role="status">${esc(tt(TX.baseBuilding))}</p>${opAreaHtml('base', 'head')}</div>`;
+    return `<div class="d-statehead" data-state-head data-no-base="building"><p class="d-cap" data-state-sentence role="status">${esc(busyName() ? tt(TX.baseBuildingNamed, { op: busyName() }) : tt(TX.baseBuilding))}</p>${opAreaHtml('base', 'head')}</div>`;
   if (!built && (!a || S.d.cov.ids.some(z => z !== 'nat'))) return '';
   const list = (S.d.zones || []).filter(z => z.id !== 'nat').map(z => [z.id, nameOf(z.id)]).sort((x, y) => x[1].localeCompare(y[1]));
   const how = a?.action?.newTab && `<a class="f-btn primary" data-how-install href="${esc(tt(a.action.href))}" target="_blank" rel="noopener">${esc(tt(a.action.label))}</a>`; // en ligne : la notice, pas la construction
@@ -921,11 +946,10 @@ function stateHeadHtml() {
   // (la condition est celle de zonesLeft, chain.js, que lit aussi la ligne du cycle publié) ; publication en retard : le conseil « publiez » de chainBelowHtml est le seul message, jamais « Tout est à jour. » à côté (SOG-0505)
   const {
     lone,
-    none
-  } = zonesLeft(sc, all.plan),
-    reason = greyOnce(all.gate.reason, 'base', all.only ? 'head' : 'chain'),
-    // SOG-0834 : il ne reste que des pays qui attendent la coche d'usage personnel : « Tout mettre à jour » ne les prend pas, il est éteint avec sa cause (la phrase existante) et le lien qui mène à la coche (SOG-0568)
-    tickOnly = none && lone > 0 && sc.counts?.personal.length === lone,
+    none,
+    reason,
+    tickOnly
+  } = headReason(sc, all),
     action = none ? tickOnly ? `<p class="d-verbs" data-update-row>${chainButton(true).html}</p>` : lone ? `<p class="f-muted" data-hand-alone>${esc(tt(TX.handAlone[lone === 1 ? 0 : 1], { z: z(lone) }))}</p>` : S.attn?.base ? '' : `<p class="f-ok" data-all-fresh>${esc(tt(TX.allFresh))}</p>` :
     `<p class="d-verbs" data-update-row>${all.html}</p>`,
     why = tickOnly ? `<p class="f-muted" data-update-reason="waits-tick">${esc(bal('personal', lone))}.</p>` : !none && reason ? `<p class="f-muted" data-update-reason="${esc(all.gate.reason)}">${greyReasonHtml(all.gate.reason, 'chain')}</p>` :
@@ -1159,6 +1183,8 @@ export function renderBuild() {
   if (!S?.body || !S.d) return;
   for (const box of S.body.querySelectorAll('[data-build], [data-set-panel], [data-mycov-box], [data-personal-card], [data-xplane-card]'))
     redrawPanel(box);
+  refreshFoldStates
+    (); // la ligne repliée de chaque jeu suit son travail (« en cours » pendant qu'il tourne, SOG-0929 e), sans attendre un dessin complet de l'écran
   watchHatch(); // la carte des pays peut être neuve : ses hachures reprennent leur pas en pixels (SOG-0842)
   if (S.xpReveal && (Date.now() > S.xpReveal || xplaneReveal())) S.xpReveal =
     0; // l'adresse #data?xplane=1 : le champ du dossier d'X-Plane, amené dans la vue une fois dessiné (SOG-0521 (1))

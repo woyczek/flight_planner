@@ -28,6 +28,9 @@ import {
   readJob
 } from './countries.js';
 import {
+  deferredText
+} from './busy.js';
+import {
   renderBuild
 } from './panels.js';
 
@@ -244,10 +247,12 @@ export function scopeTitleHtml() {
   const st = scopeState();
   if (st === 'off') return '';
   const p = st === 'ready' ? SC.percentOf(rows(), Object.keys(rows()), current(), measured()) : null;
-  const text = st === 'ready' ? tt(TX.sc.title, {
-    pc: String(p.pct)
-  }) : tt(TX.sc[st]);
-  return `<p class="d-rdtitle d-dntitle" data-dn-title data-scope-state="${st}"${st === 'loading' ? ' aria-live="polite"' : ''}><b>${esc(text)}</b></p>`;
+  // la lecture ne part pas pendant une opération (règle (A), n° 1) : le titre le dit au lieu de « lecture… » qui ne finit pas (SOG-0929 d)
+  const deferred = st === 'loading' && busyNow(),
+    text = st === 'ready' ? tt(TX.sc.title, {
+      pc: String(p.pct)
+    }) : deferred ? deferredText(TX.sc.deferred, TX.sc.deferredNamed) : tt(TX.sc[st]);
+  return `<p class="d-rdtitle d-dntitle" data-dn-title data-scope-state="${st}"${deferred ? ' data-deferred' : st === 'loading' ? ' aria-live="polite"' : ''}><b>${esc(text)}</b></p>`;
 }
 /** « Compté sur {n} types décrits, toutes sources confondues ; pas encore décrits : … » : sous la légende au téléphone, dans le « ? » de la légende dès 900 px (le même contenu) ; `attr` : l'attribut qui le marque. */
 export function scopeCountHtml(attr = 'data-dn-count') {
