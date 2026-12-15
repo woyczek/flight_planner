@@ -238,8 +238,9 @@ export const TXP = {
     withdraw: ['retrait du verdict livré ({was})', 'withdrawal of the delivered verdict ({was})',
       'Rücknahme des gelieferten Urteils ({was})', 'retirada del veredicto entregado ({was})'
     ],
-    replace: ['{what}, remplace le verdict livré ({was})', '{what}, replaces the delivered verdict ({was})',
-      '{what}, ersetzt das gelieferte Urteil ({was})', '{what}, sustituye al veredicto entregado ({was})'
+    // une seule clé : {was} est « (verdict remplacé) » quand la carte le nomme, vide sinon
+    replace: ['{what}, remplace le verdict livré{was}', '{what}, replaces the delivered verdict{was}',
+      '{what}, ersetzt das gelieferte Urteil{was}', '{what}, sustituye al veredicto entregado{was}'
     ]
   },
   // le verdict d'une carte : le mot court de la ligne, le titre de la ligne de fait et sa suite

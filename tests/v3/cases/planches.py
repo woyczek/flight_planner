@@ -911,16 +911,25 @@ def l1415(c):
     c.ok('cartes écartées' not in c.js("document.body.textContent"), 'plural', 'no plural for one chart')
 
 
-@case('L1416', 'Cartes: the line of a replacement joins its entry to its card by the key; a card that the page did not receive gives the verdict only',
-      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
-      rule='the ergonomist’s words of 15 Dec 2026: « calage bon, remplace le verdict livré (calage faux) »')
+@case('L1416', 'Cartes: the line of a replacement joins its entry to its card by the key: `true` says « remplace le verdict livré » with no bracket, a verdict named adds « (calage faux) », a card that the page did not receive gives the verdict only',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='the ergonomist’s words of 15 Dec 2026: never the line reduced to « calage bon »; one text key, the bracket optional')
 def l1416(c):
     if c.width < 1000:
         return
+    cs = ship_cards()
+    for x in cs:
+        if x['sha256'] == SHA['rnav']:
+            x['deliveredBehind'] = True  # the real form today: a boolean
     extra = [{'sha256': '9' * 64, 'page': 1, 'icao': 'LFXD', 'kind': 'VAC', 'verdict': 'good', 'name': 'Plan non reçu'}]
-    _open(c, cards=ship_cards(), ship=True, shipExtra=extra)
+    _open(c, cards=cs, ship=True, shipExtra=extra)
     c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line, on the computer that delivers')
     c.tap('[data-planches] [data-ship-open]')
-    rows = [r[1] for r in c.js(_SHIP)['rows']]
-    c.ok('page 1 · calage bon, remplace le verdict livré (calage faux)' in rows, str(rows), 'a replacement names the verdict it replaces')
-    c.ok(rows.count('page 1 · calage bon') >= 2, str(rows), 'a card that was not received: the verdict only (as the good of the RNAV, which replaces nothing)')
+    rows = {r[0].split(' · ', 1)[1]: r[1] for r in c.js(_SHIP)['rows']}
+    word = {'fr': ('calage bon', 'remplace le verdict livré', 'calage faux'), 'en': ('good calibration', 'replaces the delivered verdict', 'wrong calibration'),
+            'de': ('Kalibrierung gut', 'ersetzt das gelieferte Urteil', 'Kalibrierung falsch'), 'es': ('calibración correcta', 'sustituye al veredicto entregado', 'calibración errónea')}[c.lang]
+    want = [r for r in rows.values() if word[1] in r]
+    c.ok(len(want) == 2, str(rows), 'two replacements: the boolean and the verdict named')
+    c.ok(any(r.endswith(word[1]) for r in want), str(want), '`true`: « remplace le verdict livré », no bracket')
+    c.ok(any(r.endswith(f'{word[1]} ({word[2]})') for r in want), str(want), 'a verdict named: the bracket is added')
+    c.ok(rows['Plan non reçu'].endswith(word[0]) and word[1] not in rows['Plan non reçu'], str(rows), 'a card that was not received: the verdict only')
