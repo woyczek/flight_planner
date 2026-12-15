@@ -302,19 +302,23 @@ def a9(c):
                     " p.style.background = 'var(' + v + ')'; document.body.append(p); const col = getComputedStyle(p).backgroundColor; p.remove(); return col };"
                     " return { attn: b.hasAttribute('data-attn'), badge: b.hasAttribute('data-badge'),"
                     " dot: getComputedStyle(b, '::after').backgroundColor, warn: probe('--sog-warn'), ok: probe('--sog-ok') } })()")
+    # 15 Dec 2026 (the ergonomist): the trigram is asked only when it SERVES (a remote repository set, a write waiting): a blank device asks for nothing, the gear carries no dot
     c.open('fuel', trigram='')
     s = state()
-    c.ok(s['attn'] and not s['badge'], f'nothing seeded: data-attn={s["attn"]} data-badge={s["badge"]}', 'amber (data-attn) only')
-    c.eq(s['dot'], s['warn'], 'the dot is the amber token --sog-warn', what='dot colour, nothing seeded')
+    c.ok(not s['attn'] and not s['badge'], f'nothing seeded: data-attn={s["attn"]} data-badge={s["badge"]}', 'no dot at all: the trigram does not serve yet')
     c.open('fuel', trigram='ABC', pending=1)
     s = state()
     c.ok(s['badge'] and not s['attn'], f'identity + pending flight: data-attn={s["attn"]} data-badge={s["badge"]}', 'green (data-badge) only')
     c.eq(s['dot'], s['ok'], 'the dot is the green token --sog-ok', what='dot colour, identity + pending')
     forget(c.page, ['device/identity.json'], base=c.base)      # a pending flight and no trigram: both, amber wins
-    c.open('fuel', pending=1, trigram='')
+    c.open('fuel', pending=1, trigram='', docs=_sg_repo(c))
     s = state()
     c.ok(s['badge'] and s['attn'], f'pending flight, no identity: data-attn={s["attn"]} data-badge={s["badge"]}', 'both attributes set')
     c.eq(s['dot'], s['warn'], 'amber wins over green when both apply', what='dot colour, both')
+    c.open('fuel', trigram='')                                 # the repository stays set on the device: no trigram, a repository: amber (the trigram serves)
+    s = state()
+    c.ok(s['attn'], f'a repository set, no trigram: data-attn={s["attn"]} data-badge={s["badge"]}', 'amber (data-attn): the trigram serves')
+    c.eq(s['dot'], s['warn'], 'the dot is the amber token --sog-warn', what='dot colour, repository set')
 
 
 @case('A10', 'Night tone', 'A', screens=False, designs=('standard',), night=False, tone='night',
@@ -1460,7 +1464,7 @@ def a44(c):
 @case('A45', 'Floating notes above a view\u2019s sticky bar', 'A', designs=('standard',), screens=False, night=False,
       rule='Features SOG 30 Oct (BUGS SOG walk, anomaly 10): on a phone Fuel\u2019s result bar (.f-bar) lay under the notes; the frame lifts .f-notes above a .f-bar stuck at the bottom while a note is shown (--f-bar-clear), never a module')
 def a45(c):
-    c.open('fuel', trigram='')                                      # no trigram: the frame asks in a note that stays (an action)
+    c.open('fuel', trigram='', docs=_sg_repo(c))                    # no trigram, a repository set: the frame asks in a note that stays (an action)
     c.until("!!document.querySelector('#fNotes .f-note')", what='a note is shown')
     # a bar stuck at the foot of the view, as a module draws it (.f-bar), then a resize: the frame measures it again
     c.js("""() => { const b = document.createElement('div'); b.className = 'f-bar'; b.dataset.testBar = '';
@@ -13006,7 +13010,7 @@ def a385(c):
       designs=('standard',), night=True, langs4=False,
       rule="SOG-0607 (the ergonomist, mock-up frame/maquette/non_garde.html): `#fDevice[data-unsaved]` (frame.css), `#fUnsaved` in the block of « Trigramme ? » (.f-who), paintUnsaved() and unsavedNote() of app.js")
 def a386(c):
-    c.open('fuel', trigram='', pending=1)
+    c.open('fuel', trigram='', pending=1, docs=_sg_repo(c))   # a repository set: « Trigramme ? » is asked (15 Dec 2026)
     c.until("!!window.SogFrame && typeof window.SogFrame.memoryOnly === 'function'", timeout=20000, what='the frame answers memoryOnly()')
     c.wait(800)
     dot = "() => { const b = document.getElementById('fDevice'), p = document.createElement('i'); p.style.background = 'var(--sog-err)'; document.body.append(p); const want = getComputedStyle(p).backgroundColor; p.remove(); return [b.hasAttribute('data-unsaved'), getComputedStyle(b, '::after').backgroundColor === want, getComputedStyle(b, '::after').content !== 'none'] }"
@@ -19151,6 +19155,7 @@ def a599(c):
     c.eq(len(note()), 0, 'not on the next screens nor after a reload')
     # a new pilot: the card carries the row, the note is useless (the flag is written with the card)
     c.page.evaluate("() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const tx = r.result.transaction('docs', 'readwrite'); tx.objectStore('docs').delete('device/help.json'); tx.oncomplete = () => res(); }; })")
+    c.go('flightlog')                                              # not Fuel: with no base, Fuel's « no base » card is the first-steps card and the tutorials card waits (K1743)
     c.page.reload()
     c.until("!!document.querySelector('[data-welcome]')", timeout=20000, what='the welcome card of a new pilot')
     c.until_doc('device/help.json', lambda d: d and d.get('welcomed') and d.get('densityNoted'), what='the card is seen and the news counted as told')
@@ -19795,8 +19800,10 @@ def k1737(c):
     label = ('Construire une base', 'Build a base', 'Eine Basis aufbauen', 'Construir una base')[i]
     here = ('Aucune base aéronautique sur ce poste.', 'No aeronautical base on this computer.', 'Keine Luftfahrtbasis auf diesem Rechner.',
             'Ninguna base aeronáutica en este equipo.')[i]
-    elsewhere = ('elle se construit sur un poste avec le lanceur', 'it is built on a computer with the launcher', 'Sie wird auf einem Rechner mit Starter erstellt',
-                 'se construye en un equipo con el lanzador')[i]
+    # no launcher and no access (the online site): the card says « for looking around » and offers the installation notice (15 Dec 2026, AeroDB's online variant, K1744)
+    online = ('Version en ligne : pour regarder', 'Online version: for looking around', 'Online-Version: zum Ansehen', 'Versión en línea: para mirar')[i]
+    how = ('Comment installer la suite', 'How to install the suite', 'So installieren Sie die Suite (auf Englisch)', 'Cómo instalar la suite (en inglés)')[i]
+    notice = 'installation.fr.html' if c.lang == 'fr' else 'installation.en.html'
     own = ('Vous pouvez aussi régler ci-dessus', 'You can also set the access', 'Sie können auch oben', 'También puede configurar arriba')[i]
     state = {'server': True}
 
@@ -19813,11 +19820,16 @@ def k1737(c):
         c.open('settings', docs=LEVEL3, wait=False, launcher=False) if not server else c.open('settings', docs=LEVEL3, wait=False)
         c.until(f"!!{card}?.querySelector('[data-nobase] .f-warn')", timeout=15000, what='the offline card says there is no base')
         text = norm(c.js(f"{card}.querySelector('[data-nobase] .f-warn').textContent"))
-        c.ok((norm(here) if server else norm(elsewhere)) in text and 'V2' not in text, text, 'the sentence is the one of AeroDB', what=f'sentence server={server}')
+        c.ok((norm(here) if server else norm(online)) in text and 'V2' not in text, text, 'the sentence is the one of AeroDB', what=f'sentence server={server}')
         whole = norm(c.js(f"{card}.querySelector('[data-nobase]').textContent"))
         c.ok(norm(own) in whole and '›' not in whole, whole, 'one sentence of its own, no written path', what=f'own server={server}')
         href = c.js(f"{card}.querySelector('[data-build] a')?.getAttribute('href') || ''")
-        c.eq(href, '?app=maintenance#data?base=build' if server else '', 'the button is there with the launcher only', what=f'button server={server}')
+        if server:
+            c.eq(href, '?app=maintenance#data?base=build', 'the button is there with the launcher', what='button server=True')
+        else:
+            tgt = c.js(f"{card}.querySelector('[data-build] a')?.getAttribute('target') || ''")
+            c.ok(href.endswith('/docs/tutorial/' + notice) and tgt == '_blank', [href, tgt], 'without a launcher the gesture opens the installation notice in a new tab', what='button server=False')
+            c.eq(norm(c.js(f"{card}.querySelector('[data-build] a').textContent")), norm(how), 'the label says it is a notice', what='label online')
         if server:
             c.eq(norm(c.js(f"{card}.querySelector('[data-build] a').textContent")), norm(label), 'the label is the one of AeroDB', what='label')
             c.js(f"{card}.scrollIntoView({{block: 'center'}})")
@@ -19938,7 +19950,7 @@ def k1742(c):
     c.js("location.hash = '#settings'")
     c.until("!!document.querySelector('[data-card=status] .f-status-list > li')", timeout=20000, what='the status rows')
     rows = c.js("""[...document.querySelectorAll('[data-card=status] .f-status-list > li')].map(li => ({ k: li.dataset.k, attn: !!li.querySelector('[data-attn]'), text: (li.innerText || '').replace(/\\s+/g, ' ').trim() }))""")
-    c.eq(sorted(r['k'] for r in rows if r['attn']), ['who'], 'only the trigram asks for attention; neither the data nor a token does', what='attention')
+    c.eq(sorted(r['k'] for r in rows if r['attn']), [], 'nothing asks for attention: neither the data, nor a token, nor the trigram (it serves nothing yet, K1743)', what='attention')
     c.ok('base' not in [r['k'] for r in rows], str([r['k'] for r in rows]), 'no « data access not set » line: the screens that need the base say it is missing', what='base line')
     c.ok(not [r for r in rows if r['k'] in ('limit-hint', 'launcher-down', 'stale', 'offline', 'unsent') or re.search(r'jeton|token|erreur|error|fehler|échec|failed', r['text'], re.I)],
          str(rows)[:300], 'no row speaks of an error or a token', what='rows')
@@ -19946,4 +19958,56 @@ def k1742(c):
     c.eq(st, ['local', '', 0, 0], 'the data layer is « this device », nothing failed, nothing waiting', what='sync')
     if c.lang == 'fr':
         c.shot(f'K1742_{c.width}_{c.lang}_reglages.png')
+    c.check_errors()
+
+
+@case('K1743', 'The trigram is asked only when it serves — a blank device, online or a station with its launcher and no remote repository, asks nothing (no « Trigramme ? » pill, no note, no dot on the gear, the Status line stays calm and one tap from the field); a document filed under ANON or a remote repository set brings the pill, the note (once) and the dot; and the first-steps card does not stand beside « no base » (one card, one gesture)', 'K',
+      tags=('settings',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='15 Dec 2026 (the ergonomist, lot B): the trigram is asked when a remote repository is set, a write waits or a first document is to be filed; one predicate (trigramServes, app.js) for the pill, the note and the dot of the gear')
+def k1743(c):
+    probe = """() => { const g = document.getElementById('fDevice'), w = document.getElementById('fWho'), li = document.querySelector('[data-card="status"] li[data-k="who"]');
+                       return { pill: !!w && !w.hidden && getComputedStyle(w).display !== 'none', dot: g.hasAttribute('data-attn'), notes: document.querySelectorAll('#fNotes .f-note').length,
+                                asked: localStorage.getItem('sogFrame:trigramAsked'), welcome: !!document.querySelector('[data-welcome]'),
+                                who: li ? { attn: !!li.querySelector('.f-status-dot[data-attn]:not([hidden])'), go: !!li.querySelector('[data-go]') } : null } }"""
+
+    def calm(what):
+        c.wait(1500)
+        s = c.js(probe)
+        c.ok(not s['pill'] and not s['dot'] and s['notes'] == 0 and not s['asked'], s, f'{what}: no pill, no dot on the gear, no note, and the one-time note is not spent')
+        return s
+    # 1. a blank profile on the online site (no launcher, no repository): calm, and no tutorials card beside « no base »
+    c.open('fuel', trigram='')
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=30000, what='Préparer shown')
+    s = calm('online, blank')
+    c.eq(s['welcome'], False, 'the tutorials card does not stand beside « no aeronautical base »: the base card is the first-steps card', what='welcome card')
+    c.until("!!document.querySelector('[data-nobase] a.f-btn')", timeout=10000, what='the first-steps card draws its gesture')
+    g = c.js("() => { const a = document.querySelector('[data-nobase] a.f-btn'); return { href: a.href, target: a.target, rel: a.rel, text: a.textContent.trim() } }")
+    c.ok(g['target'] == '_blank' and 'noopener' in g['rel'] and re.search(r'/docs/tutorial/installation\.(fr|en)\.html$', g['href']), g, 'the gesture opens the installation notice (French or English) in a new tab')
+    c.eq(c.count('[data-nobase] a.f-btn'), 1, 'one gesture on the first screen', what='gestures')
+    c.eq(c.js("window.FrameData.status().then(s => s.pending)"), 0, 'nothing waits', what='pending')
+    # the Status line is there, calm, and leads to the field
+    c.open('settings', trigram='')
+    c.until("!!document.querySelector('[data-card=\"status\"] li[data-k=\"who\"]')", what='the trigram line of the Status block')
+    s = c.js(probe)
+    c.eq(s['who'], {'attn': False, 'go': True}, 'the line « Trigramme non réglé » is calm (no orange) and still leads to the field', what='status line')
+    c.tap('[data-card="status"] li[data-k="who"] [data-go]')
+    c.until("!!document.querySelector('[data-f=trigram]')", what='one tap on the line brings the trigram field')
+    # 2. a station with its launcher and no remote repository, nothing waiting: calm too
+    # (a launcher that only says it is there: the verbs of _sg_launcher are not needed, and the page would post base jobs to them)
+    status = {'server': True, 'root': '', 'git': True, 'data': False, 'dataGit': False, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False,
+              'version': {'version': 'alpha.6-25-g1a2b3c4', 'date': '2026-12-15', 'time': '09:00'}}
+    c.context.route(re.compile(r'/__setup/'), lambda route: route.fulfill(status=200 if route.request.url.split('?')[0].endswith('/__setup/status') else 404,
+                                                                         content_type='application/json', body=json.dumps(status if route.request.url.split('?')[0].endswith('/__setup/status') else {})))
+    c.open('fuel', trigram='')
+    calm('a station with its launcher, no remote repository, nothing waiting')
+    # 3. a first document under pilot/ANON/ (a module wrote it with no trigram): the trigram now serves
+    c.open('fuel', trigram='', docs=[['pilot/ANON/current_flight.json', {'schema': 1, 'dep': 'LFPG', 'updated_at': '2026-12-15T09:00:00Z'}, 'document']])
+    c.until("(() => { const w = document.getElementById('fWho'); return !!w && !w.hidden && getComputedStyle(w).display !== 'none' })()" if not c.phone else "document.getElementById('fDevice').hasAttribute('data-attn')",
+            timeout=15000, what='a document to file: the pill (the dot of the gear on a phone) comes')
+    c.until("!!document.querySelector('#fNotes .f-note')", timeout=8000, what='the note asks for the trigram, once')
+    c.eq(c.js("localStorage.getItem('sogFrame:trigramAsked')"), '1', 'the note is spent for this device', what='once')
+    c.eq(c.js("document.getElementById('fDevice').hasAttribute('data-attn')"), True, 'the gear carries the amber dot', what='dot')
+    # 4. a remote repository set: the pill and the dot come at once
+    c.open('fuel', trigram='', docs=_sg_repo(c))
+    c.until("document.getElementById('fDevice').hasAttribute('data-attn')", timeout=15000, what='a remote repository set: the dot of the gear')
     c.check_errors()

@@ -785,7 +785,7 @@
     const none = view.querySelector('[data-nobase]');
     if (none) a?.baseAbsent?.().then(x => {
       if (x) none.innerHTML =
-        `<p class="f-warn">${esc(t(x.text))}</p>${x.action ? `<p data-build><a class="f-btn" href="${esc(x.action.href)}">${esc(t(x.action.label))}</a></p>` : ''}<p class="f-muted">${esc(t(T.noBases))}</p>`;
+        `<p class="f-warn">${esc(t(x.text))}</p>${x.action ? `<p data-build><a class="f-btn" href="${esc(t(x.action.href))}"${x.action.newTab ? ' target="_blank" rel="noopener"' : ''}>${esc(t(x.action.label))}</a></p>` : ''}<p class="f-muted">${esc(t(T.noBases))}</p>`;
     }).catch(() => {});
     paintZones(env);
     P.space?.paint(env).catch(() => {}); // la ligne « Sur le poste (lanceur) » (SOG-0903) : avec un lanceur, sans attendre sa lecture

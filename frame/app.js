@@ -2113,6 +2113,7 @@
         reason: 'config'
       }).catch(() => {});
     }
+    await seen();
     adoptAnon();
   }
   // ---------------------------------------------------------------- sans trigramme (frame/SPEC.md § 3.5)
@@ -2126,12 +2127,17 @@
       merge: 'record'
     }]
   });
-  /** Pastille « Trigramme ? » (ouvre les Réglages) tant que l'identité n'en a pas ; notification la première fois. */
+  // Le trigramme n'est demandé que lorsqu'il SERT (15 déc. 2026, l'ergonome) : un dépôt distant réglé, des écritures qui attendent, ou un document rangé sous pilot/ANON/ ; sinon « non réglé » n'est qu'une ligne d'état calme (ni pastille, ni note, ni point). anon : des documents attendent sous pilot/ANON/.
+  let anon = false;
+  const trigramServes = () => !!FD.github.config?.() || anon || (lastStatus?.pending || 0) > 0;
+  const seen = () => FD.cached('pilot/ANON/').then(l => l.length > 0 !== anon && (anon = !anon, paintWho()), () => 0);
+  anonData.watch('pilot/ANON/', seen);
+  /** Pastille « Trigramme ? » (ouvre les Réglages) tant que l'identité n'en a pas ET que le trigramme sert ; notification la première fois. */
   function paintWho() {
     const b = $('fWho'),
-      show = !identity.trigram;
+      show = !identity.trigram && trigramServes();
     identityLoaded = true;
-    paintStatus(); // le trigramme absent est une ligne du bloc d'état et la pastille orange du ⚙
+    paintStatus(); // le trigramme absent : une ligne du bloc d'état, orange seulement s'il sert (la pastille du ⚙ aussi)
     if (!b) return;
     if (b.hidden === show) b.hidden = !show;
     if (!show) return;
@@ -2756,7 +2762,7 @@
       text: t(T.info.who),
       sub: t(T.info.whoSub),
       go: 'card:identity',
-      attn: true
+      attn: trigramServes() // calme tant que le trigramme ne sert pas
     });
     items.push(...[unsentRow, jobsRow].filter(Boolean));
     items.push(...cycleItems()); // fin de cycle AIRAC de ce qui est publié (base, proc/)
@@ -3402,6 +3408,7 @@
   function paintSync(s) {
     if (lastStatus && s.lastSync && s.lastSync !== lastStatus.lastSync) void reportsBack();
     lastStatus = s;
+    if (identityLoaded && !identity.trigram && $('fWho')?.hidden === trigramServes()) paintWho();
     // le transport du lanceur n'a pas pu l'atteindre : le lanceur est parti (le réseau n'y est pour rien : c'est en local)
     if (s.transport === 'launcher' && s.lastError === 'offline') setLauncherDown(true);
     paintStatus(); // le bloc d'état et la pastille du ⚙ : même état
@@ -5413,6 +5420,7 @@
     recData: recetteData(), // la recette d'un appareil sans lanceur : son fichier dans le dépôt (SOG-0357)
     app: APP.id, // le manuel de l'application affichée (frame/help/<app>.<langue>.md)
     tutorials: APP.welcome !== false, // les tutoriels sont ceux de Pilote
+    firstStepsCard: () => current?.id === 'fuel' ? aerodb?.baseAbsent?.().then(x => !!x, () => false) : Promise.resolve(false),
     design: () => design, // SOG-0924 : la carte d'accueil propose l'affichage (densité) une fois
     saveDesign,
     // « Toute l'aide » : le manuel de chaque application que l'appareil ouvre (son niveau), à son adresse

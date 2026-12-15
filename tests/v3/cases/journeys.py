@@ -398,21 +398,23 @@ def j4(c):
 @case('J5', 'P5 Installer et synchroniser', 'J', tags=('journey', 'P5', 'frame', 'settings'), designs=('standard',), screens=True, rule='PLAN N, P5')
 def j5(c):
     P = 'P5'
-    c.step(P, 1, 'first launch without trigram: amber badge and the trigram line')
+    c.step(P, 1, 'first launch without trigram: no badge (the trigram does not serve yet) and the calm trigram line')
     c.open('fuel', trigram='')
     c.wait(1200)
-    c.eq(badge(c), 'amber', 'nothing set: the gear\'s badge is amber', what='gear badge')
+    c.eq(badge(c), 'off', 'nothing set, no repository, nothing waiting: the gear carries no badge (15 Dec 2026)', what='gear badge')
     rows = open_info(c)
     who = next((r for r in rows if r['k'] == 'who'), None)
     c.ok(who, f'Status rows {[r["k"] for r in rows]}', 'a row "who" (Trigramme non réglé)')
     c.eq(norm(who['text']).startswith(norm(tx(APP, 'who', c.lang, after='info: {'))), True, 'the line says the trigram is not set', what=f'row {who["text"]!r}')
     close_info(c)
     if not c.phone:
-        c.ok(c.shown('#fWho') and c.shown('#fSync'), '#fWho / #fSync are not both displayed at 1280', 'a screen keeps the "Trigramme ?" pastille and the sync dot in its header')
+        c.ok(not c.shown('#fWho'), '#fWho is displayed with no repository and nothing waiting', 'the "Trigramme ?" pastille waits until the trigram serves')
 
     c.step(P, 2, 'Réglages: the trigram ABC')
     c.tap('#fDevice')
     c.until("location.hash === '#settings'", what='the gear opens Réglages')
+    # the trigram does not serve yet (15 Dec 2026): the group « Mise en route » stays folded; the calm line of the status block leads to the field and opens it
+    c.tap('[data-card="status"] li[data-k="who"] [data-go]')
     c.until("!!document.querySelector('[data-f=trigram]')", what='the identity card has its trigram field')
     c.page.fill('[data-f="trigram"]', 'abc')
     blur(c)

@@ -21,6 +21,13 @@ jobs and lets you cut them. This is still an alpha: the screen texts are written
 known (see Notes › Known gaps).
 
 - **A PDF reading process has two budgets** (case K81 was red once in a full pass, two 60 s delays, never reproduced): the process now says “up” as soon as it runs, the start has 180 s (a slow start on a loaded machine is no longer taken for a trapped PDF), the reading keeps its 60 s, and the message says which one ran out (“the reading process did not start after N s” / “reading given up after 60 s”); a process that never starts is stopped, none is left behind (case K1747).
+
+- **The first screen of the online site carries one card and one gesture** (the ergonomist, 15 Dec 2026; lot B): on the first visit (a blank profile, no launcher, no remote repository).
+  The "no aeronautical base" card of Fuel says "Online version: for looking around…" with "How to install the suite" (the installation
+  notice, in a new tab; AeroDB's `baseAbsent()`), and the tutorials card waits for the first base instead of standing beside it.
+  The trigram is asked only when it serves (a remote repository set, a write waiting, a document filed under `pilot/ANON/`): the "Trigram?"
+  pill, its one-time note and the amber dot of the gear no longer greet a visitor who has nothing to file; "Trigram not set" stays a calm line
+  of Settings › Status (cases K1743, K1742, A9, A45, A386, A599, J5).
 - **Online version, no base to build** (the ergonomist, 15 Dec 2026): with no launcher and no data access, `AeroDB.baseAbsent()` says “Online version: for looking around. To prepare a flight, install the suite on a computer.” and offers “How to install the suite”, the notice in a new tab (French, or English for the other languages, which the label says). Fuel and Data draw it; the “built on a computer with the launcher” sentence stays for a paired phone (case K1744).
 - Leaving Fuel or Data while the “no aeronautical base” answer is still loading no longer raises an error.
 - **A device never set up shows no error** (the ergonomist, 15 Dec 2026, for the testers who open the online address first): the status block no longer carries « Data access not set on this device — Tap to set the access » when there is neither a launcher nor a repository (the screens that need the base already say it is missing); the manual says so in four languages; case K1742 keeps the contract on a blank profile (only the trigram asks for attention, no error line or note, the data layer « this device », a quiet console).

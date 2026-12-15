@@ -400,6 +400,9 @@
   async function welcome(c) {
     const s = (await c.own.get('device/help.json').catch(() => null)) || {};
     if (s.welcomed) return null;
+    // tant que la base aéronautique manque, la carte « base absente » d'AeroDB est la carte des premiers pas (l'état du poste et UN geste) : pas deux cartes sur l'écran ; la carte d'accueil
+    // (les tutoriels) vient à la première base construite, son drapeau « welcomed » n'est pas touché (15 déc. 2026, l'ergonome)
+    if (await c.firstStepsCard?.().catch(() => false)) return null;
     const list = await tutorialList(c, true);
     if (!list) return null;
     const d = document.createElement('div');
