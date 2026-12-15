@@ -889,7 +889,8 @@ function absentHeadHtml() {
     return `<div class="d-statehead" data-state-head data-no-base="building"><p class="d-cap" data-state-sentence role="status">${esc(tt(TX.baseBuilding))}</p>${opAreaHtml('base', 'head')}</div>`;
   if (!built && (!a || S.d.cov.ids.some(z => z !== 'nat'))) return '';
   const list = (S.d.zones || []).filter(z => z.id !== 'nat').map(z => [z.id, nameOf(z.id)]).sort((x, y) => x[1].localeCompare(y[1]));
-  const pick = S.baseAsk ? `<label>${esc(tt(TX.addZone))} <select data-pick-base><option value="">${esc(tt(TX.addZonePick))}</option>${list.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('')}</select></label>` :
+  const how = a?.action?.newTab && `<a class="f-btn primary" data-how-install href="${esc(tt(a.action.href))}" target="_blank" rel="noopener">${esc(tt(a.action.label))}</a>`; // en ligne : la notice, pas la construction
+  const pick = how || S.baseAsk ? how || `<label>${esc(tt(TX.addZone))} <select data-pick-base><option value="">${esc(tt(TX.addZonePick))}</option>${list.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('')}</select></label>` :
     a?.action ? `<button type="button" class="primary" data-act="build-base">${esc(tt(a.action.label))}</button>` : '';
   const gesture = built ? `<a class="f-btn primary" data-base-plan href="?app=pilot#fuel">${esc(tt(TX.basePlan))}</a>` : a.action ? pick : '';
   return `<div class="d-statehead" data-state-head data-no-base="${built ? 'built' : 'absent'}"><p class="d-cap" data-state-sentence>${esc(tt(built ? TX.baseBuilt : a.text))}</p>

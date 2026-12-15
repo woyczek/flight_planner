@@ -19418,7 +19418,7 @@ def k1735(c):
     if not node:
         c.ok(True, 'skipped', 'SKIPPED: Node is not here: base_absent.js was not run')
         return
-    script = 'globalThis.window = {};\n' + src('frame', 'aerodb', 'base_absent.js') + """
+    script = 'globalThis.window = {}; globalThis.document = {};\n' + src('frame', 'aerodb', 'base_absent.js') + """
 const api = base => ({ publication: () => base ? Promise.resolve({ base }) : Promise.reject(new Error('unread')) });
 const here = { info: () => ({ lan: false }) }, f = window.AeroDBBaseAbsent;
 Promise.all([f(api({}), here), f(api({ nat: {} }), here), f(api({ fr: {} }), here), f(api(null), here), f(api({}), null), f(api({}), { info: () => ({ lan: true }) })])
@@ -19437,7 +19437,7 @@ def k1736(c):
     src = lambda n: ' '.join((c.root / 'modules' / 'fuel' / n).read_text(encoding='utf-8').split())
     m, f = src('module.js'), src('no_base.js')
     c.ok('<div data-nobase></div>' in m and m.count("import('./no_base.js').then(m => S && m.card(S.ctx, S.body, tt, esc))") == 1 and "'no_base.js'" in src('meta.js') and f.count('baseAbsent?.()') == 1
-         and 'esc(tt(a.text))' in f and 'href="${esc(a.action.href)}">${esc(tt(a.action.label))}' in f, '', 'one call, the words of the function, no text of its own; offline too', what='fuel')
+         and 'esc(tt(a.text))' in f and 'href="${esc(tt(a.action.href))}"' in f and '>${esc(tt(a.action.label))}</a>' in f, '', 'one call, the words of the function, no text of its own; offline too', what='fuel')
 
 
 @case('K1739', "On a workstation with no data repository, the aircraft base « Construire » writes is also laid in data/AircraftDB/, the only place the application reads, and the launcher says it has data", 'K',
@@ -19530,6 +19530,42 @@ print(json.dumps({'empty': run({'__aliases': {'AS350': 'AS50'}, '__meta': {}}), 
     c.ok("'no-types'" in src('modules', 'data', 'model_results.js') and 'TX.setSum.noTypes' in panels and panels.count("'no-types'") == 3
          and "noTypes: ['Aucun type à construire : saisissez vos types OACI, puis « Télécharger » et « Construire ».'," in texts, '',
          'the page says the gesture, with the labels of the screen', what='sentence')
+
+
+@case('K1744', "Online version (no launcher, no data access): AeroDB.baseAbsent() says « for looking around » and offers « How to install the suite », the notice opened in a new tab; the other variants keep their sentences", 'K', tags=('data', 'fuel'), static=True,
+      rule='ergonomist, 15 December 2026 (first-steps card): the online version has no base to build here; one sentence and one gesture, the notice exists in French and English only (German and Spanish open it in English and say so)')
+def k1744(c):
+    import json
+    import shutil
+    import subprocess
+    src = lambda *p: c.root.joinpath(*p).read_text(encoding='utf-8')
+    flat = lambda s: ' '.join(s.split())
+    c.ok('target="_blank" rel="noopener"' in src('modules', 'fuel', 'no_base.js') and 'tt(a.action.href)' in src('modules', 'fuel', 'no_base.js')
+         and 'data-how-install' in src('modules', 'data', 'panels.js') and 'target="_blank" rel="noopener"' in src('modules', 'data', 'panels.js'), '',
+         'Carburant and Données draw the action as a link in a new tab (noopener), the address chosen with the language like the label', what='readers')
+    c.ok(all((c.root / 'docs' / 'tutorial' / f'installation.{l}.html').is_file() for l in ('fr', 'en')), '', 'the notice exists in French and English', what='notice')
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: base_absent.js was not run')
+        return
+    script = "globalThis.window = {}; globalThis.document = { currentScript: { src: 'https://site.example/v3/frame/aerodb/base_absent.js?v=0' } };\n" + src('frame', 'aerodb', 'base_absent.js') + """
+const api = (state, base) => ({ state: () => Promise.resolve({ state }), publication: () => base ? Promise.resolve({ base }) : Promise.reject(new Error('unread')) });
+const here = { info: () => ({ lan: false }) }, lan = { info: () => ({ lan: true }) }, f = window.AeroDBBaseAbsent;
+Promise.all([f(api('noaccess', null), null), f(api('unpublished', {}), null), f(api('noaccess', {}), here), f(api('noaccess', {}), lan), f({ publication: () => Promise.resolve({ base: {} }) }, null)])
+  .then(r => process.stdout.write(JSON.stringify(r)));"""
+    out = json.loads(subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60).stdout or '[]')
+    online = out[0] or {}
+    c.eq(online.get('text', [''])[0], 'Version en ligne : pour regarder. Pour préparer un vol, installez la suite sur un ordinateur.', 'no launcher and no access: the online sentence', what='online')
+    act = online.get('action') or {}
+    c.eq((act.get('label'), act.get('newTab'), act.get('href')),
+         (['Comment installer la suite', 'How to install the suite', 'So installieren Sie die Suite (auf Englisch)', 'Cómo instalar la suite (en inglés)'], True,
+          ['https://site.example/v3/docs/tutorial/installation.fr.html'] + ['https://site.example/v3/docs/tutorial/installation.en.html'] * 3),
+         'the gesture opens the notice in a new tab: French for French, English for the others, which the label says', what='action')
+    c.eq([x and (x['text'][0], bool(x['action'])) for x in out[1:]],
+         [('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False), ('Aucune base aéronautique sur ce poste.', True),
+          ('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False), ('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False)],
+         'a paired device with its repository, a workstation with its launcher, and a function asked without a state keep their sentences', what='others')
+    c.ok(len(set(online['text'])) == 4 and all(len(x) == 4 for x in (online['text'], act['label'], act['href'])), '', 'four languages', what='languages')
 
 
 @case('K1741', "A pilot who built a base here, then attaches the company repository, keeps what was built: the zone base, and the aircraft base laid beside it", 'K',

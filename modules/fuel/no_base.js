@@ -3,6 +3,6 @@
 export function card(ctx, body, tt, esc) {
   Promise.resolve(ctx.aerodb?.baseAbsent?.()).then(a => {
     const box = a && body?.querySelector('[data-nobase]');
-    if (box) box.innerHTML = `<div class="f-card"><p>${esc(tt(a.text))}</p>${a.action ? `<p><a class="f-btn primary" href="${esc(a.action.href)}">${esc(tt(a.action.label))}</a></p>` : ''}</div>`;
+    if (box) box.innerHTML = `<div class="f-card"><p>${esc(tt(a.text))}</p>${a.action ? `<p><a class="f-btn primary" href="${esc(tt(a.action.href))}"${a.action.newTab ? ' target="_blank" rel="noopener"' : ''}>${esc(tt(a.action.label))}</a></p>` : ''}</div>`;
   }).catch(() => {});
 }
