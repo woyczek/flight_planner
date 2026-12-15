@@ -1,5 +1,61 @@
 # eAIP reader roadmap and session handoff
 
+## 15 December quick-win expansion: shared ENR source layouts
+
+VAC interpretation remains parked as technical debt. This lot extends the
+existing detached_package family through declarations/settings, not a copied
+country parser. The eight-cell Slovenian default stays unchanged. New layouts
+require an actual supplied GEN 2.1 datum original; a profile word or coordinate
+range does not qualify WGS84.
+
+Measured original replay and the normal common GeoJSON conversion, current
+retained 26 November 2026 issue:
+
+| Source perimeter | Read result | Delivery state / remaining work |
+| --- | --- | --- |
+| Albania, ENR 3.2 and 4.4, plus GEN identity/datum | 17 route names, 37 distinct joined segments, 35 point observations; every segment has a read direction and vertical limits | New albcontrol source profile; actual publisher whole ZIP read by the existing guarded package loader. Owner generation/review still required; no active install or fetch-provider wiring here. ENR 3.1/3.3 and procedures are not claimed. |
+| SMATSA Serbia/Montenegro joint publication, ENR 3.1/3.2 and 4.4 plus GEN identity/datum | 50 route names, 161 distinct joined segments, 162 point observations; every segment has a read direction and vertical limits | Matching source facts and a schema-valid UNREGISTERED profile proposal. Public originals are retained; the local replay bundle is constructed from those originals, not a publisher ZIP. No direct whole-package acquisition was established without the AIS login. Do not copy the candidate into the live source folder until an intake is proved. |
+| Slovenia, existing retained package/default profile | 85 points and 21 segments, with its existing three unread rows and five unknown directions | Identity, full reading and common GeoJSON are byte-identical to the previous implementation. No inherited gap is hidden or newly claimed fixed. |
+
+Combined new source readings: 67 route names and 198 distinct segments. The
+35+162 points are per-source observations, not an asserted count of globally
+distinct new fixes. Printed magnetic tracks remain explicitly unread (198
+counted), and operational availability/eligibility remains unknown. FRA point
+remarks are retained as source remarks; no DCT link, route-engine change or
+operational permission is created from them. No national completion percentage
+or live AeroDB gain is claimed from the author replay.
+
+34 new invented methods cover the generic grammar and separate Albanian and
+SMATSA declarations, including exact 64-member-page, 8,000,000-character member
+and 2,000,000-byte datum boundary pairs, both flow senses, missing source facts,
+wrong declarations/date/datum, normal common conversion and disk independence.
+The 39 existing native-HTML procedure tests and eight delivery-contract tests
+also pass: 81 focused author tests, no noreg, Chromium or active publication.
+The static generated-table check still names the new Albanian catalogue line
+as missing; generation belongs to the owner, not to this author lot.
+
+Private source/replay manifest and script:
+`data/local/reader-session/quick-wins-2026-12-15/`. The official Albanian complete
+edition is retained once under `data/local/packages/albcontrol/2026-11-26/`.
+Every consumed member retains its own byte sha256 in the private proof, distinct
+from the archive hash. These are replay candidates, not an alternate active base.
+Official starting points: https://www.albcontrol.al/aip/ and
+https://smatsa.rs/upload/aip/published/start_page.html .
+
+Next executable action: owner review/generation for the small Albanian profile
+and shared-reader fix; establish a legitimate normal SMATSA acquisition before
+activating its candidate. The same acquired Albanian package can then be checked
+for reusable procedure coding layouts without another download. A coding-table
+reference is not itself a procedure reading. Poland's retained sample has a
+different table structure, so there is no declaration-only compatibility claim.
+Croatia's publisher now directs access through registration; no bypass or
+missing-source conclusion was made. Bosnia's ENR reader remains reserved to the
+user's other coding tool. Keep AWY/points and FRA data first, then SID/STAR/IAC,
+ground/VAC/VACH later, spaces/PRD last. Re-read current origin/v3 SPEC before
+writing, preserve originals in data/local, invented tests only, pure bounded
+readers, no noreg/browser/active installation/push, rebase before delivery and
+commit only at the end. Modified delivered readers go in a separate named fix.
+
 ## 15 December expansion lot: VAC debt parked; native HTML coding
 
 The remaining VAC role/category/parallel-runway/absence questions below are

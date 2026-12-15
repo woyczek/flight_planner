@@ -1,0 +1,68 @@
+{
+  "id": "albcontrol",
+  "zone": "al",
+  "kind": "enr",
+  "publisher": "ALBCONTROL",
+  "country": "Albania",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "albcontrol_al_enr_{amendment}_{deposit}.geojson",
+  "reader": "detached_package",
+  "members": {
+    "cover": "html/LA-cover-en-GB.html",
+    "gen": "html/eAIP/LA-GEN-0.1-en-GB.html",
+    "points": "html/eAIP/LA-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/LA-ENR-3.2-en-GB.html"
+    ],
+    "datum": "html/eAIP/LA-GEN-2.1-en-GB.html"
+  },
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      38,
+      44,
+      18,
+      23
+    ],
+    "distanceColumn": 2,
+    "bandColumn": 3,
+    "directionColumns": [
+      4,
+      5
+    ],
+    "directionMode": "series-by-direction",
+    "legColumns": 7,
+    "blockSeparators": true,
+    "bandReference": "ALT",
+    "coverStyle": "full-year",
+    "sectionColumns": [
+      7
+    ],
+    "sectionDirections": [
+      4,
+      5
+    ],
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1"
+  },
+  "cases": [
+    "K889",
+    "K890",
+    "K891",
+    "K892",
+    "K893",
+    "K894",
+    "K895"
+  ]
+}

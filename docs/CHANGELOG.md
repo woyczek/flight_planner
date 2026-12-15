@@ -9,6 +9,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Add the Albanian ENR 3.2/4.4 profile using the existing shared detached family and an official whole-edition package. Retained original replay yields 17 routes and 37 joined segments. Supply a separate unregistered SMATSA profile proposal with 50 routes/161 joined segments; its normal whole-package intake remains unproved. Update country stages without claiming installed or operational coverage.
+
 - Extend the shared detached ENR reader through closed seven/eight-column, per-section direction, native block and ALT settings, with explicit GEN 2.1 datum evidence and paired full/short cover dates. Preserve the existing Slovenian default reading byte for byte; printed courses and operational availability remain unread.
 
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.

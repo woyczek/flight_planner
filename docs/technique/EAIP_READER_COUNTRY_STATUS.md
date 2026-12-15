@@ -1,5 +1,61 @@
 # Reader completion ledger by country
 
+## 15 December quick-win expansion: shared ENR source layouts
+
+VAC interpretation remains parked as technical debt. This lot extends the
+existing detached_package family through declarations/settings, not a copied
+country parser. The eight-cell Slovenian default stays unchanged. New layouts
+require an actual supplied GEN 2.1 datum original; a profile word or coordinate
+range does not qualify WGS84.
+
+Measured original replay and the normal common GeoJSON conversion, current
+retained 26 November 2026 issue:
+
+| Source perimeter | Read result | Delivery state / remaining work |
+| --- | --- | --- |
+| Albania, ENR 3.2 and 4.4, plus GEN identity/datum | 17 route names, 37 distinct joined segments, 35 point observations; every segment has a read direction and vertical limits | New albcontrol source profile; actual publisher whole ZIP read by the existing guarded package loader. Owner generation/review still required; no active install or fetch-provider wiring here. ENR 3.1/3.3 and procedures are not claimed. |
+| SMATSA Serbia/Montenegro joint publication, ENR 3.1/3.2 and 4.4 plus GEN identity/datum | 50 route names, 161 distinct joined segments, 162 point observations; every segment has a read direction and vertical limits | Matching source facts and a schema-valid UNREGISTERED profile proposal. Public originals are retained; the local replay bundle is constructed from those originals, not a publisher ZIP. No direct whole-package acquisition was established without the AIS login. Do not copy the candidate into the live source folder until an intake is proved. |
+| Slovenia, existing retained package/default profile | 85 points and 21 segments, with its existing three unread rows and five unknown directions | Identity, full reading and common GeoJSON are byte-identical to the previous implementation. No inherited gap is hidden or newly claimed fixed. |
+
+Combined new source readings: 67 route names and 198 distinct segments. The
+35+162 points are per-source observations, not an asserted count of globally
+distinct new fixes. Printed magnetic tracks remain explicitly unread (198
+counted), and operational availability/eligibility remains unknown. FRA point
+remarks are retained as source remarks; no DCT link, route-engine change or
+operational permission is created from them. No national completion percentage
+or live AeroDB gain is claimed from the author replay.
+
+34 new invented methods cover the generic grammar and separate Albanian and
+SMATSA declarations, including exact 64-member-page, 8,000,000-character member
+and 2,000,000-byte datum boundary pairs, both flow senses, missing source facts,
+wrong declarations/date/datum, normal common conversion and disk independence.
+The 39 existing native-HTML procedure tests and eight delivery-contract tests
+also pass: 81 focused author tests, no noreg, Chromium or active publication.
+The static generated-table check still names the new Albanian catalogue line
+as missing; generation belongs to the owner, not to this author lot.
+
+Private source/replay manifest and script:
+`data/local/reader-session/quick-wins-2026-12-15/`. The official Albanian complete
+edition is retained once under `data/local/packages/albcontrol/2026-11-26/`.
+Every consumed member retains its own byte sha256 in the private proof, distinct
+from the archive hash. These are replay candidates, not an alternate active base.
+Official starting points: https://www.albcontrol.al/aip/ and
+https://smatsa.rs/upload/aip/published/start_page.html .
+
+Next executable action: owner review/generation for the small Albanian profile
+and shared-reader fix; establish a legitimate normal SMATSA acquisition before
+activating its candidate. The same acquired Albanian package can then be checked
+for reusable procedure coding layouts without another download. A coding-table
+reference is not itself a procedure reading. Poland's retained sample has a
+different table structure, so there is no declaration-only compatibility claim.
+Croatia's publisher now directs access through registration; no bypass or
+missing-source conclusion was made. Bosnia's ENR reader remains reserved to the
+user's other coding tool. Keep AWY/points and FRA data first, then SID/STAR/IAC,
+ground/VAC/VACH later, spaces/PRD last. Re-read current origin/v3 SPEC before
+writing, preserve originals in data/local, invented tests only, pure bounded
+readers, no noreg/browser/active installation/push, rebase before delivery and
+commit only at the end. Modified delivered readers go in a separate named fix.
+
 ## 15 December expansion lot: VAC debt parked; native HTML coding
 
 The remaining VAC role/category/parallel-runway/absence questions below are
@@ -838,13 +894,13 @@ AWY and points are separate: points appearing only as airway endpoints do not es
 | Austria | 2-I | 2-I | 1-U | 2-P | 1-U |
 | Czechia | 2-P | 1-P | 1-U | 1-U | 1-U |
 | Slovakia | 2-P | 1-P | 1-U | 1-U | 1-U |
-| Serbia | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Serbia | 1-I | 1-I | 1-U | 1-U | 1-U |
 | Croatia | 1-U | 1-U | 1-U | 2-P | 1-U |
 | Bosnia and Herzegovina | 1-U | 1-U | 1-U | 1-U | 1-U |
 | Slovenia | 2-P | 2-P | 1-U | 1-U | 1-U |
-| Albania | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Albania | 1-I | 1-I | 1-U | 1-U | 1-U |
 | North Macedonia | 1-U | 1-U | 1-U | 1-U | 1-U |
-| Montenegro | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Montenegro | 1-I | 1-I | 1-U | 1-U | 1-U |
 | Moldova | 1-U | 1-U | 1-U | 1-U | 1-U |
 | Malta | 1-U | 1-U | 1-U | 1-U | 1-U |
 | Ukraine | 1-U | 1-U | 1-U | 1-U | 1-U |
@@ -912,13 +968,13 @@ AWY and points are separate: points appearing only as airway endpoints do not es
 | Austria | Existing ENR 3.2 marked-RNAV and STAR remain registered. New marked_sections author family adds proved 3.1 NIL using that parser; 29 invented tests plus private common conversion show direction/level facts unchanged. Source-profile switch, collated native-page binding and wrapper/registration remain with AeroDB. ENR 3.3 mixes a NIL subsection and FRA prose, so remains pending. New spaced_designators now returns the ENR shape directly from that component, and rnav_point_sections merges it with RNAV/NIL while excluding coordinate conflicts and preserving direction/level provenance. Referenced GEN facts, source-member selection, registration and normal intake/publication remain pending. Restored transition grids now reject missing summary cells and return the author envelope; holding audit stays separate and uninstalled. | Other procedure kinds and official spaces/PRD need evidence; VFR/ground/VAC/VACH unassessed. |
 | Czechia | ENR 3.2 interleaved family registered; complete 3.1/3.3/4.4 with the same reusable family where compatible. | Prove directions and bounds at page boundaries; procedures, spaces/PRD and VFR/ground families not established here. |
 | Slovakia | ENR 3.2 interleaved family registered; complete 3.1/3.3/4.4. Reuse Czech-family fixes without assuming identical headings. | Verify all point references and split-page boundaries; remaining families need evidence. |
-| Serbia | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Serbia | The joint SMATSA publication is read by the same shared family: ENR 3.1/3.2/4.4 yield 50 routes, 161 joined segments and 162 source point observations, with explicit GEN datum, directions and limits. | Schema-valid proposal only, outside the live source folder: normal whole-package intake is not established without the AIS login. The constructed private replay ZIP is not a publisher archive. No independent Montenegro profile, activated country coverage, printed track or flight permission is claimed. |
 | Croatia | STAR coding plus coordinate-annex pair registered. AWY/points need an evidenced source/profile. No author-side register edits. | Verify position/datum pairing and bottom-of-table material; no inferred SID/APP or VFR coverage. |
 | Bosnia and Herzegovina | **Bosnia, ENR 3.2: reserved to the user's coding tool (spec in EAIP_READER_ROADMAP.md).** Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
 | Slovenia | ENR 3.2/4.4 retained package rechecked: five printed direction cells remain blank, so no direction is inferred or active set installed. Official chart-section links are inventoried from retained AD pages and searchable in the Atlas, including VFR, AD and parking. Tested automated entry returned HTTP 403; public protection is not bypassed. Distinguish retained originals and published links from normal AeroDB consumption. | Do not call the country complete merely because both sections are listed. Procedures, official spaces/PRD and VFR/ground pending. |
-| Albania | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Albania | Existing detached_package now reads the retained official complete-edition ENR 3.2/4.4 through a new source profile: 17 routes, 37 joined segments, 35 point observations, explicit directions/limits and supplied GEN 2.1 WGS84. | Await owner generation/review and normal intake proof; no active install or SID/STAR/APP claim. Other route sections, printed tracks and operational conditions stay open. |
 | North Macedonia | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
-| Montenegro | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Montenegro | The joint SMATSA publication is read by the same shared family: ENR 3.1/3.2/4.4 yield 50 routes, 161 joined segments and 162 source point observations, with explicit GEN datum, directions and limits. | Schema-valid proposal only, outside the live source folder: normal whole-package intake is not established without the AIS login. The constructed private replay ZIP is not a publisher archive. No independent Montenegro profile, activated country coverage, printed track or flight permission is claimed. |
 | Moldova | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
 | Malta | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
 | Ukraine | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |

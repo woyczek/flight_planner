@@ -1,0 +1,73 @@
+{
+  "id": "smatsa",
+  "zone": "rs",
+  "kind": "enr",
+  "publisher": "SMATSA",
+  "country": "Serbia",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "smatsa_rs_enr_{amendment}_{deposit}.geojson",
+  "reader": "detached_package",
+  "members": {
+    "cover": "html/LY-cover-en-GB.html",
+    "gen": "html/eAIP/LY-GEN-0.1-en-GB.html",
+    "points": "html/eAIP/LY-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/LY-ENR-3.1-en-GB.html",
+      "html/eAIP/LY-ENR-3.2-en-GB.html"
+    ],
+    "datum": "html/eAIP/LY-GEN-2.1-en-GB.html"
+  },
+  "layout": {
+    "parts": [
+      "3.1",
+      "3.2"
+    ],
+    "bounds": [
+      40,
+      48,
+      16,
+      25
+    ],
+    "distanceColumn": 2,
+    "bandColumn": 3,
+    "directionColumns": [
+      4,
+      5
+    ],
+    "directionMode": "series-by-direction",
+    "legColumns": 7,
+    "blockSeparators": true,
+    "bandReference": "ALT",
+    "coverStyle": "paired-short-year",
+    "sectionColumns": [
+      8,
+      7
+    ],
+    "sectionDirections": [
+      5,
+      6,
+      4,
+      5
+    ],
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1"
+  },
+  "cases": [
+    "K889",
+    "K890",
+    "K891",
+    "K892",
+    "K893",
+    "K894",
+    "K895"
+  ]
+}
