@@ -2245,13 +2245,13 @@ def k1546(c):
         c.eq((r['stopped'], r['copied']), (True, 0), 'stopped by the page between two files', what='stopped')
         r = E.take_charts(str(data2), [str(dl)], cyc)
         c.eq((r['copied'], r['unchanged']), (4, 1), 'taken again, the copy goes on where it stopped', what='resumed')
-        # « Construire » with every State « à jour » (built for the cycle in force, nothing to read here) still rebuilds the chart file
+        # « Construire » with every State « à jour » (built for the cycle in force, nothing to read here) still asks for the chart file to be rebuilt: it says `chartsNext` (SOG-0929 lot 4, the launcher queues `base/charts-build` itself, in the background) and reads no chart itself
         G['_cycle'] = lambda data: cyc
         G['_built_current'] = lambda data, states, cycle: {'LF': 3}
         G['_cached_of'] = lambda data, s, cycle: {'state': 'missing', 'files': 0}
         logs.clear()
         res = G['states_build'](Job(), {'states': ['LF']}, ctx)
-        c.eq((res.get('upToDate'), (res.get('charts') or {}).get('ok'), calls), (['LF'], True, []), str(res)[:300], what='up to date')
+        c.eq((res.get('upToDate'), res.get('chartsNext'), 'charts' in res, calls), (['LF'], True, False, []), str(res)[:300], what='up to date')
     finally:
         for (m, n), v in zip(saved, old):
             setattr(m, n, v)
