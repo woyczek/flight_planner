@@ -3475,3 +3475,63 @@ prefix. Invented positive/negative, physical ownership, all-quadrant position,
 reference mismatch and exact-limit/one-over cases protect this contract; replay
 with and without old output/AeroDB files produces identical bytes. Registration
 and final AeroDB assembly remain separate owner work.
+
+
+### Shared detached ENR column, cover and datum variants
+
+`aip.readers.detached_package` keeps the v1-package input/output contract and
+has its result epoch in the single READING constant. It reads supplied source
+member texts and explicit layout settings only; there is no country/host/file
+branch, network, clock, base or previous-result lookup. Eight physical leg
+cells, AMSL bands and the full-year cover remain the defaults. Existing
+Slovenian declarations retain those defaults without a new field.
+
+The closed `legColumns` choice is 7 or 8. `sectionColumns` may instead provide
+one such count per declared `parts` item; `sectionDirections` then supplies two
+column indices per part in that same order. Every page must have one canonical
+ENR 3.1/3.2/3.3 heading in its first eight source-text lines. An unknown,
+ambiguous, missing or repeated declared part is not repaired. Columns remain
+physical cells; no blank, expired span or preceding leg fills a missing value.
+`blockSeparators:true` retains native div/p text boundaries in cells, so a
+position followed by a printed navaid indication is not concatenated with it.
+It neither edits coordinates nor extends their accepted grammar.
+
+`bandReference` is the closed AMSL/ALT choice. ALT supplies only explicitly
+printed FT ALT or FL cells; AGL, unknown and reversed bounds remain unknown.
+The ordinary printed-distance/endpoints check (2 percent or 0.25 NM) remains
+mandatory. Cruising-level directions retain the existing shared direction
+metadata and raw source conditions. Magnetic course text is not interpreted by
+this family: every retained leg counts track_unread and availability_unread;
+a read flow/level series grants no availability or flight permission.
+
+`coverStyle` is full-year or paired-short-year. The latter requires a unique
+short visible cover date/amendment and a unique valid full ISO effective date
+in the supplied GEN member. Their complete dates/year suffixes must agree;
+no century comes from a clock, URL or filename. All declared route parts and
+the point section must actually be supplied. The helper aip.paired_cover uses
+the public proc_html_cells.capture/preflight source helpers; their ENR and
+procedure author cases must both replay when those helpers change. GEN metadata
+and datum sources are at most
+2,000,000 UTF-8 bytes with the public linear markup preflight. Unknown styles,
+duplicate metadata, mismatched source identity or unsupported values refuse
+through the existing closed Refusal codes.
+
+A declaration selecting a new column/section/block/band variant, a declaration
+with `datumRef`, and every paired-short-year declaration must supply `members.datum`, `layout.datum:WGS84` and `layout.datumRef:GEN 2.1`.
+The original must identify GEN 2.1, carry a valid effective date no later than
+the package and the same explicit two-letter source authority as GEN 0.1, and
+contain a supported closed global WGS84 statement in its own prose/cell.
+Foreign/unknown explicit datum declarations refuse; a mere WGS84 mention,
+coordinate range or asterisk accuracy note is not a datum proof. Missing or
+future reference sources never borrow a position from a base. The legacy
+declaration without these settings is not silently rewritten by this change.
+
+The return stays exactly `{points,segments,extra,stats}`. No fake sha256 is
+computed from decoded member text: binding actual original/member byte hashes
+remains the common intake's responsibility, and HTML has no guessed PDF page.
+New declarations keep their own invented country tests alongside the shared
+family tests. Existing member/aggregate/segment limits remain; exact 64-page,
+8,000,000-character member and 2,000,000-byte datum boundary pairs are held by
+invented tests. Original replays belong only in data/local. A profile proposal
+outside frame/aerodb/sources is not registered, acquired or pilot-available by
+virtue of matching this grammar.

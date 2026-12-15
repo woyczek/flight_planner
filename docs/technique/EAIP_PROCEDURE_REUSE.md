@@ -129,3 +129,15 @@ scope and generic author cases. Matching a second country requires its own
 original layout proof and invented cases; no country/host/file branch belongs
 in this family. The measured retained package covers 27/30 coding tables across
 five AD originals, not all national procedures or another country's layout.
+
+
+## Shared detached ENR package variants
+
+| Reader | Recognized form | Declaration settings | Not read or not established |
+| --- | --- | --- | --- |
+| detached_package | Detached type-1 route headings, type-2 points and type-3 own leg cells; compatible seven/eight-column layouts, with native block separators and explicit AMSL/ALT bands. | legColumns or sectionColumns/sectionDirections paired to actual parts, blockSeparators, bandReference, coverStyle and a supplied GEN 2.1 datum original. | Printed magnetic courses, operational availability/eligibility, unknown datum and unsupported source forms. A profile alone does not prove a normal acquisition gesture. |
+
+Declared users/test scope still come from reader_reuse_usage.py, not a manual
+user list here. Each country keeps its own invented author cases. Proposals
+outside the live source folder remain excluded from that declared-user list.
+No dedicated publisher reader is copied or renamed for this family.

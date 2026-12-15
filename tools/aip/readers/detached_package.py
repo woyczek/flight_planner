@@ -1,9 +1,13 @@
 """Detached route headings and separate point/leg rows, contract v1-package.
+READS: supplied original package member texts and explicit layout parameters.
+WRITES: none; returns JSON for data/sia/<zone>/<filename>.geojson assembly.
 
 The reader consumes bounded HTML texts only. A route heading is its own type-1
 row; type-2 points alternate with type-3 legs. Distance belongs to the leg's own
 cell. No blank cell inherits permission, altitude or distance. Printed courses
-are absent in this family and remain explicitly unread. VFR sections are outside
+are not interpreted by this family and remain explicitly counted unread. Closed
+column/band/block/cover settings select compatible physical variants, never a
+country, publisher, host or input filename. Defaults preserve the eight-cell form. VFR sections are outside
 this profile; FRA remarks remain point remarks, never generated DCT links.
 """
 
@@ -13,19 +17,38 @@ import re
 
 import aip_directions as directions
 import eaip_annexe15 as core
-from aip.common import MAX_NM, Refusal
-from aip.html_tables import Tables, PointRegistry, cells, point_of, is_id, nm, cover_edition
+from aip.common import MAX_NM, Refusal, lines_of
+from aip.html_tables import Tables, PointRegistry, cells, point_of, is_id, nm, cover_edition, text_of
 
 FAMILY = 'detached_package'
+READING = 2
 MAX_MEMBER_CHARS = 8000000
 _ROUTE = re.compile(r'^([A-Z]{1,2}[0-9]{1,4}[A-Z]?)$')
 _ROW = re.compile(r'^Table-row-type-([123])$')
 _DISTANCE = re.compile(r'^([0-9]{1,4}(?:\.[0-9]{1,2})?)(?: NM)?$')
 _BAND = re.compile(r'^(FL [0-9]{2,3}|[0-9]{3,5} ft AMSL|UNL) (FL [0-9]{2,3}|[0-9]{3,5} ft AMSL|SFC|GND)$', re.I)
+_BAND_ALT = re.compile(r'^(FL [0-9]{2,3}|[0-9]{3,5} ft ALT|UNL) (FL [0-9]{2,3}|[0-9]{3,5} ft ALT|SFC|GND)$', re.I)
 EXTRA = ('nm', 'incomplete', 'remarks')
 
 
+class BlockTables(Tables):
+    def handle_starttag(self, tag, attrs):
+        if tag in ('div', 'p'):
+            self.handle_data(' ')
+        super().handle_starttag(tag, attrs)
+    def handle_endtag(self, tag):
+        super().handle_endtag(tag)
+        if tag in ('div', 'p'):
+            self.handle_data(' ')
+
+
 def identify(members, profile):
+    style = (profile.get('layout') or {}).get('coverStyle', 'full-year')
+    if style == 'paired-short-year':
+        from aip.paired_cover import identify as paired
+        return paired(members, profile)
+    if style != 'full-year':
+        raise Refusal('bad-values', 'unknown detached cover style')
     return cover_edition(members, profile)
 
 
@@ -33,14 +56,41 @@ def _layout(profile):
     box = profile.get('layout') or {}
     bounds = box.get('bounds')
     cols = box.get('directionColumns')
+    count = box.get('legColumns', 8)
+    if (type(count) is not int or count not in (7, 8)
+            or type(box.get('blockSeparators', False)) is not bool
+            or box.get('bandReference', 'AMSL') not in ('AMSL', 'ALT')):
+        raise Refusal('bad-values', 'unknown detached column or boundary grammar')
     if (not isinstance(bounds, list) or len(bounds) != 4
             or any(type(v) not in (int, float) or not math.isfinite(v) for v in bounds)
             or not -90 <= bounds[0] < bounds[1] <= 90 or not -180 <= bounds[2] < bounds[3] <= 180
             or not isinstance(cols, list) or len(cols) != 2 or cols[0] == cols[1]
-            or any(type(v) is not int or not 0 <= v < 8 for v in cols)
-            or any(type(box.get(k)) is not int or not 0 <= box[k] < 8 for k in ('distanceColumn', 'bandColumn'))):
+            or any(type(v) is not int or not 0 <= v < count for v in cols)
+            or any(type(box.get(k)) is not int or not 0 <= box[k] < count for k in ('distanceColumn', 'bandColumn'))):
         raise Refusal('bad-values', 'missing or invalid detached table layout')
+    counts = box.get('sectionColumns')
+    flows = box.get('sectionDirections')
+    if counts is not None or flows is not None:
+        parts = box.get('parts')
+        if (not isinstance(parts, list) or not 1 <= len(parts) <= 3 or any(p not in ('3.1', '3.2', '3.3') for p in parts)
+                or len(set(parts)) != len(parts)
+                or not isinstance(counts, list) or len(counts) != len(parts)
+                or any(type(n) is not int or n not in (7, 8) for n in counts)
+                or not isinstance(flows, list) or len(flows) != 2 * len(parts)
+                or any(type(c) is not int or not 0 <= c < counts[i // 2] for i, c in enumerate(flows))
+                or any(flows[i] == flows[i + 1] for i in range(0, len(flows), 2))):
+            raise Refusal('bad-values', 'invalid per-section detached columns')
     return box
+
+
+def _page_box(page, box):
+    if 'sectionColumns' not in box:
+        return box
+    headings = [line[4:] for line in lines_of(text_of(page))[:8] if re.fullmatch(r'ENR 3[.][123]', line)]
+    if len(headings) != 1 or headings[0] not in box['parts']:
+        raise Refusal('not-enr', 'route page section is not unambiguous')
+    i = box['parts'].index(headings[0])
+    return dict(box, legColumns=box['sectionColumns'][i], directionColumns=box['sectionDirections'][2*i:2*i+2])
 
 
 def _kind(row):
@@ -61,6 +111,11 @@ def _shape(row, leg=False):
 
 def read(members, profile):
     box = _layout(profile)
+    if (box.get('coverStyle') == 'paired-short-year' or box.get('datumRef') is not None
+            or 'sectionColumns' in box or box.get('legColumns', 8) != 8
+            or box.get('blockSeparators', False) or box.get('bandReference', 'AMSL') != 'AMSL'):
+        from aip.paired_cover import datum
+        datum(members, profile, identify(members, profile)['latest']['date'])
     pages = members.get('routes')
     pages = [pages] if isinstance(pages, str) else pages
     if (not isinstance(members.get('points'), str) or not isinstance(pages, list) or not pages
@@ -68,9 +123,12 @@ def read(members, profile):
             or len(members['points']) > MAX_MEMBER_CHARS
             or sum(map(len, pages)) + len(members['points']) > 64 * 1024 * 1024):
         raise Refusal('bad-values', 'invalid or oversized table members')
+    tables = BlockTables if box.get('blockSeparators', False) else Tables
+    band_pattern = _BAND_ALT if box.get('bandReference') == 'ALT' else _BAND
+    count = box.get('legColumns', 8)
     registry, segments, names = PointRegistry(), [], set()
     unread = 0
-    for table in Tables(members['points'], classes=('ENR-table',)).tables:
+    for table in tables(members['points'], classes=('ENR-table',)).tables:
         for row in table['rows']:
             v = cells(row)
             if row['deleted'] or len(v) < 2 or not is_id(v[0]):
@@ -82,7 +140,9 @@ def read(members, profile):
             else:
                 unread += 1
     for page in pages:
-        for table in Tables(page, classes=('ENR-table',)).tables:
+        page_box = _page_box(page, box)
+        count = page_box.get('legColumns', 8)
+        for table in tables(page, classes=('ENR-table',)).tables:
             route = prev = pending = None
             remarks_of = {}      # ONE string per distinct text of remarks in a table: equal legs share it, a distinct text costs the bytes of the input
             notes = ' '.join(' '.join(cells(r)) for r in table['rows'] if _kind(r) is None)[:4000]
@@ -112,21 +172,21 @@ def read(members, profile):
                     if pending is not None:
                         prev = None
                     pending = None
-                    distance = _DISTANCE.fullmatch(v[box['distanceColumn']]) if len(v) == 8 and _shape(row, leg=True) else None
+                    distance = _DISTANCE.fullmatch(v[box['distanceColumn']]) if len(v) == count and _shape(row, leg=True) else None
                     if not prev or not distance or not 0 < float(distance[1]) <= MAX_NM:
                         unread += 1
                         continue
-                    band = _BAND.fullmatch(v[box['bandColumn']])
+                    band = band_pattern.fullmatch(v[box['bandColumn']])
                     lower, upper = (core.level_ft(band[2].upper()), core.level_ft(band[1].upper())) if band else (None, None)
                     if lower is None or upper is None or lower > upper:
                         lower = upper = None
-                    tail = ' '.join(v[7:])
+                    tail = ' '.join(v[count-1:])
                     if tail not in remarks_of:
                         remarks_of[tail] = (tail + ' ' + notes).strip()[:4000]
                     pending = dict(nm=float(distance[1]), lower=lower, upper=upper,
                                    remarks=remarks_of[tail],
                                    incomplete=['track', 'availability', 'aircraft-eligibility'] + (['vertical-limits'] if lower is None else []))
-                    facts = directions.columns(v, {'mode': 'series-by-direction', 'columns': dict(zip(('F', 'B'), box['directionColumns']))})
+                    facts = directions.columns(v, {'mode': 'series-by-direction', 'columns': dict(zip(('F', 'B'), page_box['directionColumns']))})
                     directions.apply(pending, facts)
                 elif route:
                     prev = pending = None

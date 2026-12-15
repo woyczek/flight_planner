@@ -9,6 +9,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Extend the shared detached ENR reader through closed seven/eight-column, per-section direction, native block and ALT settings, with explicit GEN 2.1 datum evidence and paired full/short cover dates. Preserve the existing Slovenian default reading byte for byte; printed courses and operational availability remain unread.
+
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
 
 ### V3
