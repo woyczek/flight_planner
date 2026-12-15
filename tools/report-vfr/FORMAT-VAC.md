@@ -225,3 +225,13 @@ paths and named source-axis proof; it does not calculate a new runway or hand.
 Such observations stay separated by exact aircraft family/runway/source page,
 under the joint source budget, with global doubt and review still mandatory.
 Absence of a legacy record is never a reason to erase positive typed proof.
+
+
+### Native caption overprints
+
+The source owner groups only pairwise-close identical native degree captions,
+retaining every original occurrence and one actual canonical position. It reads
+axes from original records first; a bounded retry can name previously unnamed
+strips, without changing positive source-axis proof, geometry or calage. Ambiguous
+near-caption chains remain ambiguous. headingOverprintCandidates contains the
+full proof; no heading becomes a runway number by arithmetic.

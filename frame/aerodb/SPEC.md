@@ -3199,3 +3199,45 @@ axis/ink/family/path disagreement, duplicate symbols, exact 32/page and combined
 512/source boundaries and their next-item refusals. The single owner reader
 version is raised whenever this aggregation can change the result. Consumers
 must explicitly review the new epoch; no Map or AeroDB caller is changed here.
+
+
+### Native heading overprints preserve existing runway-axis proof
+
+vac_heading_overprints.read(records, *, sha256, page) is a pure subordinate over
+one original page's supplied positioned text. It returns exactly
+{schema,sha256,page,records,groups,stats,requiresReview}, schema=1. The source
+records and all overprinted occurrences remain evidence. Only identical printed
+three-digit degree captions within 0.25 PDF points can form an overprint group.
+000 and 360 are distinct source texts. Non-heading words/designators are never
+consolidated. Source positions are selected from an actual occurrence, never
+averaged. A group is consolidated only if EVERY member pair is within the bound;
+a connected chain extending farther stays intact as ambiguous-near-captions.
+
+Each group is {text,canonicalIndex,memberIndices,sourceRecords,status}; indices
+are zero-based indices of the supplied records, not PDF byte offsets or pages.
+status is source-overprint or ambiguous-near-captions. The canonical occurrence
+is the lexicographically smallest original x/y/index. All original optional text
+attributes remain with their bounded source records. Accepted keys are text,x,y,
+upright,size,font,box,sha256,page,method; missing optional fields stay missing.
+Foreign hash/page, unknown keys, nonfinite positions, overlong values or limits
+raise ValueError, never a successful truncated prefix. Stats are exactly
+{records,headings,checks,merged,ambiguous}.
+
+Limits: 4096 records of at most 500 text characters; 256 degree captions BEFORE
+consolidation; coordinates within +/-10000 pt; font 128/method 64 characters;
+100000 charged record/pair/component checks and 3000000 finite compact JSON
+characters. Actual 256 coincident captions and 4096 records, exact radius/work/
+output boundaries and one beyond are proved on invented data. Repeated/no-IO/
+no-prior-product/no-base replay retains the same bytes and positions.
+
+The automatic source owner retains headingOverprintCandidates on both APIs,
+with a separate 3000000-character per-original ceiling. Its axis reader first
+reads the ORIGINAL records. Only a successful consolidation may cause one bounded
+retry on the filtered records: at most two original-source axis reads, never a
+recursive retry. Already uniquely named strips retain their exact prior axes and
+source proof. A retry can add/replace only previously unnamed strips with unique
+source runway names, under the existing 64-axis cap. It cannot change calage,
+geometry or invent a runway from its heading. All group occurrences remain in
+the separate evidence channel. A failed normalizer retains a bounded diagnostic
+and leaves the original axis read available. The sole owner reader version rises
+with this result change; no Map/AeroDB wiring, profile or installation is added.

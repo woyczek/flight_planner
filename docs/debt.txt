@@ -250,3 +250,5 @@ documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain source-only r
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain forward-pictogram attribution of an existing source hand, literal all-page conditions, remaining category gaps and required consumer review for epoch 28. | SOG-0855
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain typed-only pictogram hand retention in family summaries and shared source limits, with no global operational verdict (reader epoch 29). | SOG-0855
+
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain retained native caption overprints and the conservative retry of unnamed source axes (epoch 30). | SOG-0855
