@@ -852,20 +852,14 @@
         'Causa desconocida. Toque para ver el detalle.'
       ],
       unsavedPill: ['Non gardé', 'Not kept', 'Nicht gesichert', 'No guardado'],
-      // état de la base aéronautique (ligne ajoutée tant qu'elle charge, qu'aucun accès n'est réglé ou que rien n'est publié)
+      // état de la base aéronautique (ligne ajoutée tant qu'elle charge ou que rien n'est publié ; « aucun accès réglé » n'a pas de ligne : absent n'est pas échoué)
       base: {
         loading: ['Base aéronautique en cours de chargement…', 'Aeronautical database loading…',
           'Luftfahrtdatenbank wird geladen…', 'Base aeronáutica cargándose…'
         ],
-        noaccess: ['Accès aux données non réglé sur cet appareil', 'Data access not set on this device',
-          'Datenzugriff auf diesem Gerät nicht eingerichtet', 'Acceso a los datos no configurado en este dispositivo'
-        ],
         unpublished: ['Base aéronautique non publiée dans le dépôt des données',
           'Aeronautical database not published in the data repository',
           'Luftfahrtdatenbank nicht im Datenrepository veröffentlicht', 'Base aeronáutica no publicada en el repositorio de datos'
-        ],
-        sub: ['Touchez pour régler l’accès', 'Tap to set the access',
-          'Tippen, um den Zugriff einzurichten', 'Toque para configurar el acceso'
         ]
       },
       error: ['Données : erreur de synchronisation{e}', 'Data: synchronisation error{e}', 'Daten: Synchronisationsfehler{e}',
@@ -2766,11 +2760,11 @@
     });
     items.push(...[unsentRow, jobsRow].filter(Boolean));
     items.push(...cycleItems()); // fin de cycle AIRAC de ce qui est publié (base, proc/)
-    // la base aéronautique : trois états distincts, jamais « non publiée » pendant qu'elle charge ni sans accès
-    if (baseState) items.push({
+    // la base aéronautique : « en cours de chargement » et « non publiée » ; « accès non réglé » n'est PAS une ligne de ce bloc (15 déc. 2026, l'ergonome : absent n'est pas échoué) : un appareil jamais réglé ne
+    // demande rien, et l'écran qui a besoin de la base (Carburant, Carte, Données) dit lui-même qu'elle manque, une fois
+    if (baseState && baseState !== 'noaccess') items.push({
       k: 'base',
       text: t(T.info.base[baseState]),
-      sub: baseState === 'noaccess' ? t(T.info.base.sub) : '',
       go: baseState === 'loading' ? '' : 'card:access'
     });
     const s = lastStatus;

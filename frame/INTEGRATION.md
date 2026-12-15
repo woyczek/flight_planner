@@ -870,8 +870,9 @@ screen `#fSync` and the rest stay as they were, without the "i".
   button's `title` / `aria-label` add "something to see" while either shows. The data line and "offline" are a state, not a
   news item: they never turn the badge green. The rules are those of the old "i".
 - **Base line** (read from `ctx.aerodb.state()`, not from a module's record): once the base has been asked for, one line says
-  its state when it is not ready: "Aeronautical database loading…" (no button), "Data access not set on this device" or
-  "Aeronautical database not published in the data repository". It follows aerodb's `state` event (a read starts or ends,
+  its state when it is not ready: "Aeronautical database loading…" (no button) or
+  "Aeronautical database not published in the data repository". With no access set (no launcher, no repository: the state `noaccess`) there
+  is no line: absent is not failed, and the screen that needs the base says it is missing, once (the ergonomist, 15 Dec 2026). It follows aerodb's `state` event (a read starts or ends,
   the access changes); nothing is polled.
 
 ## 11. Sheet primitive (`frame/lib/sheet.js`)

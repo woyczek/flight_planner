@@ -26,6 +26,10 @@ The archive handed to the beta testers. The release notes are written when the v
 - The links of the manuals to `docs/technique/` and to the CHANGELOG lead nowhere in the archive.
 - German and Spanish documentation is behind, and so are some English, German and Spanish texts (see 6.0.0-alpha.5).
 - The acceptance list is not frozen.
+- A browser that already served the suite at 127.0.0.1:8000 keeps its settings and its copies at that address (token,
+  repository, trigram, bases). “Cut access” removes the token, and appears only when a GitHub or GitLab access is set;
+  “Repartir de zéro” (“Start again from scratch”) only empties the reference copies, needs the network and touches
+  neither the token nor the profile; only “clear the site data”, in the browser, starts again from nothing.
 - Never played yet: a real country build, the SIA download, the `.cmd` files by double-click, the Mac, Linux (launcher, Python, Chrome, Chromium or Edge), and “Download”
   with the network.
 

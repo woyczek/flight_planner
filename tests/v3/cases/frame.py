@@ -19922,3 +19922,28 @@ def k1738(c):
             c.wait(300)
             c.shot(f'K1738_{c.width}_{c.lang}_avec_depot.png')
     c.check_errors()
+
+
+@case('K1742', 'First opening as the online site serves it — a blank profile, no launcher, no data repository: the screen says the state and never an error (no token or data line asking for attention, no error note, no failed sync, a quiet console)', 'K',
+      tags=('settings',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='15 Dec 2026 (the ergonomist, for the beta testers who open the online address first): absent is not failed — a device never set up shows no error; an error is kept for what was set up and then failed')
+def k1742(c):
+    c.open('fuel', trigram='')
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=30000, what='Préparer shown')
+    c.wait(1500)
+    notes = c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.dataset.kind)")
+    c.ok('err' not in notes and 'error' not in notes, str(notes), 'no error note at the first opening', what='notes')
+    if c.lang == 'fr':
+        c.shot(f'K1742_{c.width}_{c.lang}_premiere_ouverture.png')
+    c.js("location.hash = '#settings'")
+    c.until("!!document.querySelector('[data-card=status] .f-status-list > li')", timeout=20000, what='the status rows')
+    rows = c.js("""[...document.querySelectorAll('[data-card=status] .f-status-list > li')].map(li => ({ k: li.dataset.k, attn: !!li.querySelector('[data-attn]'), text: (li.innerText || '').replace(/\\s+/g, ' ').trim() }))""")
+    c.eq(sorted(r['k'] for r in rows if r['attn']), ['who'], 'only the trigram asks for attention; neither the data nor a token does', what='attention')
+    c.ok('base' not in [r['k'] for r in rows], str([r['k'] for r in rows]), 'no « data access not set » line: the screens that need the base say it is missing', what='base line')
+    c.ok(not [r for r in rows if r['k'] in ('limit-hint', 'launcher-down', 'stale', 'offline', 'unsent') or re.search(r'jeton|token|erreur|error|fehler|échec|failed', r['text'], re.I)],
+         str(rows)[:300], 'no row speaks of an error or a token', what='rows')
+    st = c.js("window.FrameData.status().then(s => [s.transport, s.lastError, s.pending, s.conflicts])")
+    c.eq(st, ['local', '', 0, 0], 'the data layer is « this device », nothing failed, nothing waiting', what='sync')
+    if c.lang == 'fr':
+        c.shot(f'K1742_{c.width}_{c.lang}_reglages.png')
+    c.check_errors()
