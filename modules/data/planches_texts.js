@@ -326,10 +326,6 @@ export const TXP = {
   deliveredBehind: ['Un calage livré existe aussi : le vôtre passe devant.', 'A delivered calibration exists too: yours comes first.',
     'Es gibt auch eine gelieferte Kalibrierung: Ihre hat Vorrang.', 'También existe una calibración entregada: la suya tiene prioridad.'
   ],
-  otherEdition: ['Le calage livré vaut pour une autre édition de la carte',
-    'The delivered calibration is for another edition of the chart',
-    'Die gelieferte Kalibrierung gilt für eine andere Ausgabe der Karte', 'La calibración entregada es para otra edición de la carta'
-  ],
   notAppliedPrintWhy: ['Votre calage automatique diffère de celui qui a été jugé : le verdict livré n’est pas appliqué.',
     'Your automatic calibration differs from the one that was judged: the delivered verdict is not applied.',
     'Ihre automatische Kalibrierung weicht von der beurteilten ab: Das gelieferte Urteil wird nicht angewendet.',

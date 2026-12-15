@@ -67,6 +67,7 @@ export function createShip(host, {
   notify,
   reload,
   changed,
+  cardOf = () => null, // la carte d'une clé (empreinte:page:terrain) dans ce que la page a reçu, ou null
   signal
 }) {
   let plan = null, // { entries, exported } quand le poste livre
@@ -88,15 +89,19 @@ export function createShip(host, {
       }
     };
 
-  /** L'action d'une ligne de la liste : « calage faux », « retrait du verdict livré (calage faux) », « …, remplace le verdict livré (…) ». */
+  /** L'action d'une ligne de la liste : « calage faux », « retrait du verdict livré (calage faux) », « …, remplace le verdict livré (…) ». Un
+   *  remplacement se lit en joignant l'entrée à sa carte, par la même clé (empreinte, page, terrain) : `deliveredBehind` de la carte dit le verdict
+   *  livré qu'il remplace ; sans carte reçue, ou sans ce verdict, la ligne dit seulement le verdict. */
   function actionOf(e) {
-    const word = v => t(T.act[v]);
+    const word = v => t(T.act[v]),
+      behind = cardOf(`${e.sha}:${e.page}:${e.icao}`)?.deliveredBehind,
+      replaced = e.was ?? (VERDICTS.includes(behind) ? behind : null);
     if (e.verdict === 'withdrawn') return M.fill(t(T.withdraw), {
       was: word(e.was)
     });
-    return e.was ? M.fill(t(T.replace), {
+    return replaced ? M.fill(t(T.replace), {
       what: word(e.verdict),
-      was: word(e.was)
+      was: word(replaced)
     }) : word(e.verdict);
   }
 

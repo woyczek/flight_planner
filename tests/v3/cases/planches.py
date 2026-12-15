@@ -138,13 +138,15 @@ def _stub(cfg):
         cfg.cards[i] = structuredClone(cfg.before[key(k)]); return { state: 'ok', card: structuredClone(cfg.cards[i]) } };
       A.chartDeliver = async () => { if (cfg.shipRefuse) return { ok: false, reason: cfg.shipRefuse };
         const n = todo().length + cfg.cards.filter(c => c.withdrawal === 'todo').length + (cfg.shipExtra || []).length; cfg.delivered = (cfg.delivered || 0) + 1;
-        cfg.cards.forEach(c => { if (c.delivery === 'todo') c.delivery = 'exported' if (c.withdrawal === 'todo') c.withdrawal = 'exported' });
+        cfg.cards.forEach(c => { if (c.delivery === 'todo') c.delivery = 'exported'; if (c.withdrawal === 'todo') c.withdrawal = 'exported' });
         cfg.shipDone = (cfg.shipDone || 0) + (cfg.shipExtra || []).length; cfg.shipExtra = []; return { ok: true, written: n } };
       const v0 = A.chartVerdict;
       if (v0) A.chartVerdict = async v => { const r = await v0(v); if (r.state === 'ok') { const i = cfg.cards.findIndex(c => key(c) === key(v));
         Object.assign(cfg.cards[i], { delivery: 'todo', verdict: v.verdict, source: 'local' }); r.card = structuredClone(cfg.cards[i]) } return r };
     }
     if (today === 'verdict') A.chartVerdict = undefined;
+    // a suite that does not serve the delivery: none of its verbs (the real service of the frame would answer, the stub must not let it)
+    if (today === 'nodeliver') for (const k of ['chartDeliveryPlan', 'chartDeliver', 'chartWithdraw', 'chartWithdrawUndo']) A[k] = undefined;
     return A };
   Object.defineProperty(window, 'AeroDB', { configurable: true, get() { return ab },
     set(v) { ab = v; if (v && v.create && !v.__planches) { const o = v.create; v.__planches = 1; v.create = function (...a) { return patch(o.apply(this, a)) } } } }) })()""" % json.dumps(cfg)
@@ -527,7 +529,7 @@ def ship_cards():
     cs = cards()
     by = {c['sha256']: c for c in cs}
     by[SHA['rnav']].update(status='verified', verdict='good', source='local', delivery='todo')
-    by[SHA['ils']].update(status='verified', verdict='good', source='local', delivery='todo', deliveredBehind=True)
+    by[SHA['ils']].update(status='verified', verdict='good', source='local', delivery='todo', deliveredBehind='bad')  # the verdict it replaces (the ergonomist’s line)
     by[SHA['vacb']].update(status='refused', verdict='bad', source='local', delivery='exported')
     by[SHA['sid']].update(status='not-a-map', method=None, verdict='not-a-map', source='local', delivery='todo')
     by[SHA['old']].update(verdict='manual', source='delivered', delivery='delivered')
@@ -579,9 +581,9 @@ def l1406(c):
     if fr:
         c.eq(got['title'], 'Ce qui sera écrit dans l’export', 'the title of the list')
         c.eq(got['rows'], [['LFXA · Approche RNAV RWY 09', 'page 1 · calage bon'],
-                           ['LFXB · Approche ILS RWY 27', 'page 1 · calage bon'],
+                           ['LFXB · Approche ILS RWY 27', 'page 1 · calage bon, remplace le verdict livré (calage faux)'],
                            ['LFXC · Départ PELE 2B · RWY 14', 'page 1 · page écartée'],
-                           ['LFXD · Approche à vue', 'page 1 · retrait du verdict livré (page écartée)']], 'airfield, page and action; a replacement says nothing more (the plan of AeroDB does not name what it replaces; the card says it); a withdrawal names the verdict withdrawn')
+                           ['LFXD · Approche à vue', 'page 1 · retrait du verdict livré (page écartée)']], 'airfield, page and action; a replacement is on ONE line and names the verdict it replaces (the entry is joined to its card by the key, `deliveredBehind`); a withdrawal names the verdict withdrawn')
         c.eq(got['write'], 'Écrire l’export (4)', 'the button that writes, with its count')
         c.eq(got['note'], 'L’export est écrit sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.', 'where it is written, nothing leaves from here')
     c.ok(got['cancel'] and c.js("window.__pl.delivered || 0") == 0, str(got['cancel']), 'nothing is written before the button')
@@ -628,20 +630,20 @@ def l1406(c):
     _pick(c, SHA['old'], 'LFXD', 'verified')
     c.eq(c.js(gest)[:3], ['good', 'bad', 'byHand'], 'a delivered calibration by hand: « Caler à la main » stays')
     _shot(c, 'L1406_ecartee_livree')
-    # a delivered verdict that is not applied because the automatic calibration of the tester differs: the same title, the sentence of its cause
+    # a delivered verdict that is not applied because the automatic calibration of the tester differs: one rule for the four causes, the sentence alone
     _pick(c, SHA['print'], 'LFXA', 'pending')
     got = c.js(_FACT)
     if fr:
-        c.eq((got['text'], got['sub'], got['tone']), ('Le calage livré vaut pour une autre édition de la carte',
-             ['Votre calage automatique diffère de celui qui a été jugé\u202f: le verdict livré n’est pas appliqué.'], 'warn'), 'the automatic calibration differs: said, with its own cause')
+        c.eq((got['text'], got['sub'], got['tone']), ('Votre calage automatique diffère de celui qui a été jugé\u202f: le verdict livré n’est pas appliqué.',
+             [], 'warn'), 'the automatic calibration differs: the sentence of its cause, alone, no title above it')
     # another edition of the chart: the delivered verdict is not applied, and it is said
     c.tap('[data-planches] [data-chip=pending]')
     c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
     _plate_shown(c)
     got = c.js(_FACT)
     if fr:
-        c.eq((got['text'], got['sub'], got['tone']), ('Le calage livré vaut pour une autre édition de la carte',
-             ['Votre carte n’est pas de la même édition : le calage livré n’est pas appliqué.'], 'warn'), 'another edition')
+        c.eq((got['text'], got['sub'], got['tone']), ('Votre carte n’est pas de la même édition : le calage livré n’est pas appliqué.',
+             [], 'warn'), 'another edition: the sentence alone (the old title is gone)')
     _shot(c, 'L1406_autre_edition')
     # a new verdict: its line waits under the button, the export keeps its count
     c.tap('[data-planches] [data-gesture=good]')
@@ -832,9 +834,9 @@ def l1411(c):
     c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", what='the queue is drawn')
     c.eq(c.js(_SHIP)['waiting'], '', 'a verdict that stays here is not counted in « n calages relus attendent d’être livrés »')
     want = {
-        SHA['rnav']: ('LFXA', 'Calage bon, sur ce poste seulement : ce calage ne peut pas être livré tel quel. Pour le livrer, calez la carte à la main.'),
-        SHA['ils']: ('LFXB', 'Calage à la main, sur ce poste seulement : ce terrain n’est pas dans la base de ce poste, le calage n’a pas pu être vérifié. Il n’est pas livré.'),
-        SHA['vacb']: ('LFXB', 'Calage bon, sur ce poste seulement : ce calage place la carte trop loin de son terrain. Il n’est pas livré.')}
+        SHA['rnav']: ('LFXA', 'Calage bon, sur ce poste seulement\u202f: ce calage ne peut pas être livré tel quel. Pour le livrer, calez la carte à la main.'),
+        SHA['ils']: ('LFXB', 'Calage à la main, sur ce poste seulement\u202f: ce terrain n’est pas dans la base de ce poste, le calage n’a pas pu être vérifié. Il n’est pas livré.'),
+        SHA['vacb']: ('LFXB', 'Calage bon, sur ce poste seulement\u202f: ce calage place la carte trop loin de son terrain. Il n’est pas livré.')}
     for sha, (icao, text) in want.items():
         _pick(c, sha, icao, 'verified')
         got = c.js(_FACT)
@@ -844,26 +846,25 @@ def l1411(c):
     # a delivered verdict that is not applied: the sentence of its cause
     _pick(c, SHA['vac'], 'LFXA', 'pending')
     got = c.js(_FACT)
-    c.eq((got['text'], got['sub']), ('Le calage livré n’a pas pu être vérifié : ce terrain n’est pas dans la base de ce poste. Il n’est pas appliqué.', []), 'no airport: a single sentence')
+    c.eq((got['text'], got['sub']), ('Le calage livré n’a pas pu être vérifié\u202f: ce terrain n’est pas dans la base de ce poste. Il n’est pas appliqué.', []), 'no airport: a single sentence')
     _pick(c, SHA['print'], 'LFXA', 'pending')
     got = c.js(_FACT)
-    c.eq((got['text'], got['sub']), ('Le calage livré place la carte trop loin de son terrain : il n’est pas appliqué.', []), 'too far: a single sentence')
+    c.eq((got['text'], got['sub']), ('Le calage livré place la carte trop loin de son terrain\u202f: il n’est pas appliqué.', []), 'too far: a single sentence')
 
 
-@case('L1412', 'Cartes: « Caler à la main » works on a page that was never calibrated and whose card carries NO `box` (a SID, a STAR: the real queue serves `box` only with a calibration)',
+@case('L1412', 'Cartes: « Caler à la main » works on a page that was never calibrated, as the real queue serves it (a SID, a STAR: no calibration, but the box of the page)',
       'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
-      rule='the real queue of AeroDB (tools/charts_queue.py): no box without georef; the ergonomist’s question of 15 Dec 2026 on the SID')
+      rule='the real queue of AeroDB (9d5b171f7f: `box` on a card without georef); the ergonomist’s question of 15 Dec 2026 on the SID')
 def l1412(c):
     if c.width < 1000:
         return
     cs = cards()
-    for x in cs:
-        if x['sha256'] == SHA['star']:
-            x.pop('box', None)  # as the real queue serves an uncalibrated page today
+    star = next(x for x in cs if x['sha256'] == SHA['star'])
+    c.ok(star['georef'] is None and star.get('box'), str(star), 'the STAR has no calibration and carries its box')
     _open(c, cards=cs)
     c.tap('[data-planches] [data-chip=uncalibrated]')
     c.tap(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]')
-    c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact of the STAR')
+    _plate_shown(c)
     c.tap('[data-planches] [data-gesture=byHand]')
     c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel: the chart is laid and can be moved')
     c.ok(c.count('[data-planches] .pa-layer polygon') == 1, 'plate', 'the chart is laid at the airfield, its four corners can be moved')
@@ -908,3 +909,18 @@ def l1415(c):
     _open(c, dropped=1)
     c.until("document.body.textContent.includes('1 carte écartée de la file\\u202f: son calage est illisible.')", what='the singular')
     c.ok('cartes écartées' not in c.js("document.body.textContent"), 'plural', 'no plural for one chart')
+
+
+@case('L1416', 'Cartes: the line of a replacement joins its entry to its card by the key; a card that the page did not receive gives the verdict only',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the ergonomist’s words of 15 Dec 2026: « calage bon, remplace le verdict livré (calage faux) »')
+def l1416(c):
+    if c.width < 1000:
+        return
+    extra = [{'sha256': '9' * 64, 'page': 1, 'icao': 'LFXD', 'kind': 'VAC', 'verdict': 'good', 'name': 'Plan non reçu'}]
+    _open(c, cards=ship_cards(), ship=True, shipExtra=extra)
+    c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line, on the computer that delivers')
+    c.tap('[data-planches] [data-ship-open]')
+    rows = [r[1] for r in c.js(_SHIP)['rows']]
+    c.ok('page 1 · calage bon, remplace le verdict livré (calage faux)' in rows, str(rows), 'a replacement names the verdict it replaces')
+    c.ok(rows.count('page 1 · calage bon') >= 2, str(rows), 'a card that was not received: the verdict only (as the good of the RNAV, which replaces nothing)')

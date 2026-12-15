@@ -678,6 +678,7 @@ function frame() {
     notify: note,
     reload: load,
     changed: () => V && drawSide(),
+    cardOf: key => V.cards.find(c => M.keyOf(c) === key) || null,
     signal: V.off.signal
   });
 }

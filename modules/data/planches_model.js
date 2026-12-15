@@ -21,7 +21,7 @@ const VERDICTS = ['good', 'bad', 'manual', 'not-a-map'];
 /** L'état d'un retrait de verdict livré (contrat : `withdrawal`) ; les deux causes d'un verdict livré non appliqué (contrat : `notApplied`). */
 const WITHDRAWALS = ['todo', 'exported'];
 const NOT_APPLIED = ['edition', 'print', 'no-airport', 'too-far'];
-/** La phrase de chaque cause d'un verdict livré non appliqué (texte de TXP) ; les deux dernières se lisent seules, sans titre commun. */
+/** La phrase de chaque cause d'un verdict livré non appliqué (texte de TXP) : elle se lit seule, sans titre au-dessus. */
 const WHY = {
   edition: 'otherEditionWhy',
   print: 'notAppliedPrintWhy',
@@ -164,7 +164,7 @@ export function factOf(c, t, T, lang, was = null) {
         v
       });
       tone = 'warn';
-      if (c.deliveredBehind === true) sub.push(t(T.deliveredBehind));
+      if (c.deliveredBehind) sub.push(t(T.deliveredBehind));
       return {
         tone,
         text,
@@ -175,7 +175,7 @@ export function factOf(c, t, T, lang, was = null) {
       v
     }) : t(T.deliveryFact[c.delivery]);
     sub.push(c.delivery !== 'delivered' ? v : t(c.verdict === 'not-a-map' ? T.deliveredAsideWhy : T.deliveredWhy));
-    if (c.deliveredBehind === true && c.delivery !== 'delivered') sub.push(t(T.deliveredBehind));
+    if (c.deliveredBehind && c.delivery !== 'delivered') sub.push(t(T.deliveredBehind));
     return {
       tone,
       text,
@@ -183,13 +183,11 @@ export function factOf(c, t, T, lang, was = null) {
     };
   }
   if (NOT_APPLIED.includes(c.notApplied) && c.status === 'pending') {
-    // le verdict livré n'est pas appliqué : une phrase par cause ; une autre édition et un calage automatique différent (`print`) ont le même titre,
-    // un terrain absent de la base ou une carte trop loin de son terrain se disent d'une seule phrase
-    const own = c.notApplied === 'no-airport' || c.notApplied === 'too-far';
+    // le verdict livré n'est pas appliqué : UNE règle pour les quatre causes, le bloc est la phrase de la cause, seule, sans titre au-dessus
     return {
       tone: 'warn',
-      text: own ? t(T[WHY[c.notApplied]]) : t(T.otherEdition),
-      sub: own ? [] : [t(T[WHY[c.notApplied]])]
+      text: t(T[WHY[c.notApplied]]),
+      sub: []
     };
   }
   if (c.status === 'uncalibrated') {
@@ -227,7 +225,7 @@ export function factOf(c, t, T, lang, was = null) {
     }
   }
   if (dated && (c.status === 'pending' || c.status === 'verified') && tone === 'info' && c.method !== 'manual') sub.push(dated);
-  if (c.deliveredBehind === true) sub.push(t(T.deliveredBehind));
+  if (c.deliveredBehind) sub.push(t(T.deliveredBehind));
   // un verdict livré non appliqué sur une carte qui a déjà sa ligne de fait (non calée, sans grille...) : la cause s'ajoute
   if (NOT_APPLIED.includes(c.notApplied) && c.status !== 'pending') sub.push(t(T[WHY[c.notApplied]]));
   return {
