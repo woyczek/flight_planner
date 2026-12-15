@@ -19795,7 +19795,7 @@ def k1737(c):
     label = ('Construire une base', 'Build a base', 'Eine Basis aufbauen', 'Construir una base')[i]
     here = ('Aucune base aéronautique sur ce poste.', 'No aeronautical base on this computer.', 'Keine Luftfahrtbasis auf diesem Rechner.',
             'Ninguna base aeronáutica en este equipo.')[i]
-    elsewhere = ('elle se construit sur un poste avec le lanceur', 'it is built on a computer with the launcher', 'sie wird auf einem Rechner mit Starter erstellt',
+    elsewhere = ('elle se construit sur un poste avec le lanceur', 'it is built on a computer with the launcher', 'Sie wird auf einem Rechner mit Starter erstellt',
                  'se construye en un equipo con el lanzador')[i]
     own = ('Vous pouvez aussi régler ci-dessus', 'You can also set the access', 'Sie können auch oben', 'También puede configurar arriba')[i]
     state = {'server': True}

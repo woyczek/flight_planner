@@ -833,7 +833,7 @@ def k1450(c):
     import data_sync as DS
     import publish_dist as PD
     c.eq([L.hidden(['data', 'local', 'charts', n]) for n in ('pages.json', 'pages.json.refused', 'pages.json.tmp')], [True, True, True], 'HTTP: data/local/charts/* is not served', what='http')
-    c.ok('data/' in PD.EXCLUS, str(PD.EXCLUS), 'the delivery archive leaves data/ out')
+    c.eq(([e for e in PD.ALLOW if e.startswith('data/')], PD.listed('data/local/charts/pages.json', PD.named_tools())), ([], False), 'the delivery archive leaves data/ out: its white list names nothing under it')
     d = Data()
     try:
         git = lambda *a: subprocess.run(['git', *a], cwd=d.root, check=True, capture_output=True)
