@@ -20189,3 +20189,57 @@ def k1750(c):
     c.eq([len(st['batches']), sorted(ch['path'] for ch in st['batches'][0]['changes'])] if st['batches'] else None, [1, ['aircraft/sheets/a.json', 'aircraft/sheets/b.json']], 'no commit to group: the two writes reach the workstation within seconds, not after five minutes', what='batch')
     c.eq(c.js("async () => (await FrameData.status()).pending"), 0, 'nothing waits afterwards', what='pending')
     c.check_errors()
+
+
+_K1752 = {'fr': ('Version reprise : elle est enregistrée sur ce poste.', 'Version reprise : elle partira à la prochaine synchronisation.'),
+          'en': ('Version taken back: it is saved on this workstation.', 'Version taken back: it will leave at the next synchronisation.'),
+          'de': ('Version zurückgenommen: sie ist auf diesem Rechner gespeichert.', 'Version zurückgenommen: sie geht bei der nächsten Synchronisation hinaus.'),
+          'es': ('Versión recuperada: queda guardada en este equipo.', 'Versión recuperada: saldrá en la próxima sincronización.')}
+
+
+_K1752_NOTE = {'fr': ('Note enregistrée sur ce poste.', 'Note enregistrée : elle partira à la prochaine synchronisation.'), 'en': ('Note saved on this workstation.', 'Note saved: it will leave at the next synchronisation.'),
+              'de': ('Notiz auf diesem Rechner gespeichert.', 'Notiz gespeichert: sie geht bei der nächsten Synchronisation hinaus.'), 'es': ('Nota guardada en este equipo.', 'Nota guardada: saldrá en la próxima sincronización.')}
+@case('K1752', 'Conflicts: « Take this version back » says « saved on this workstation » when no repository is attached (nothing will leave), and keeps « it will leave at the next synchronisation » with one',
+      'K', langs4=True, designs=('standard',), screens=False, night=False, tags=('frame',),
+      rule='the ergonomist (15 Dec 2026): without an attached repository a local write is not « to send » and nothing may promise a departure (K1750, status().noRepo); frame/lib/conflicts_screen.js is the frame\'s own sentence')
+def k1752(c):
+    here, sent = _K1752[c.lang]
+    st = {'dataGit': False}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': st['dataGit'], 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin'} if st['dataGit'] else {'ok': True, 'repo': False}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/batch'):
+            body = {'head': 'h2'}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")  # the example modules (modules/hello, modules/keepdemo)
+    for git, want in ((False, here), (True, sent)):
+        st['dataGit'] = git
+        c.open('fuel', docs=LEVEL3, wait=False)
+        c.until("!!(window.FrameData && FrameData.launcher && document.getElementById('fSync'))", timeout=20000, what='the frame')
+        c.wait(1500)
+        c.js("""async () => { await FrameData.noteConflict({ path: 'pilot/ABC/reports/x.json', kept: '{"v":"kept"}', lost: '{"v":"lost"}', side: 'remote' }) }""")
+        c.js("() => { location.hash = '#conflicts' }")
+        c.until("!!document.querySelector('[data-restore]')", timeout=15000, what='the conflict card')
+        c.tap('[data-restore]')
+        c.until(f"[...document.querySelectorAll('.f-note, [data-note], #fNotes *')].some(n => (n.textContent || '').replace(/[\\u202f\\u00a0]/g, ' ').includes({json.dumps(norm(want)[:30])}))", timeout=8000, what=f'the note « {want} »')
+        got = c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent.replace(/[\\u202f\\u00a0\\s]+/g, ' ').trim())")
+        c.ok(any(norm(want) in norm(x) for x in got), got, f'the restore note says: {want}' + ('' if git else ' (and never « partira »)'))
+        if not git:
+            c.ok(not any(norm(sent)[-30:] in norm(x) for x in got), got, 'no promise of a departure without a repository')
+        # the two demonstration modules say the same (modules/hello, modules/keepdemo: « Note enregistrée … »)
+        saved = _K1752_NOTE[c.lang][0 if not git else 1]
+        for mod in ('hello', 'keepdemo'):
+            c.open(mod, wait=False)
+            c.until(f"!!document.querySelector('#fView > section.f-module[data-module={mod}] [data-save]')", timeout=30000, what=f'{mod}: the save button')
+            c.wait(1200)
+            c.js("() => { document.querySelector('[data-save]').click() }")
+            c.until(f"[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.replace(/[\\u202f\\u00a0\\s]+/g, ' ').includes({json.dumps(norm(saved))}))", timeout=8000, what=f'{mod}: « {saved} »')
+    c.check_errors()

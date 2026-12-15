@@ -47,6 +47,10 @@
       'Version taken back: it will leave at the next synchronisation.',
       'Version zurückgenommen: sie geht bei der nächsten Synchronisation hinaus.',
       'Versión recuperada: saldrá en la próxima sincronización.'
+    ],
+    // aucun dépôt rattaché (FrameData.status().noRepo, K1750) : rien ne part, la version reprise reste sur ce poste
+    restoredHere: ['Version reprise : elle est enregistrée sur ce poste.', 'Version taken back: it is saved on this workstation.',
+      'Version zurückgenommen: sie ist auf diesem Rechner gespeichert.', 'Versión recuperada: queda guardada en este equipo.'
     ]
   };
   /** Le texte d'une version dans l'écran des conflits : « (vide) » quand il n'y a rien (jamais un bloc blanc sans un mot). */
@@ -100,7 +104,7 @@
       const id = +card.dataset.id;
       if (e.target.closest('[data-restore]')) {
         await FD.restore(id);
-        notify(t(C.restored), 'ok');
+        notify(t((await FD.status()).noRepo ? C.restoredHere : C.restored), 'ok');
       } else if (e.target.closest('[data-seen]')) await FD.conflictSeen(id);
       else return;
       render(deps, view, all);

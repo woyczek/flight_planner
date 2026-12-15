@@ -24,6 +24,10 @@ const TX = {
   saved: ['Note enregistrée : elle partira à la prochaine synchronisation.', 'Note saved: it will leave at the next synchronisation.',
     'Notiz gespeichert: sie geht bei der nächsten Synchronisation hinaus.', 'Nota guardada: saldrá en la próxima sincronización.'
   ],
+  // aucun dépôt rattaché (data.status().noRepo) : rien ne part, la note reste sur ce poste
+  savedHere: ['Note enregistrée sur ce poste.', 'Note saved on this workstation.', 'Notiz auf diesem Rechner gespeichert.',
+    'Nota guardada en este equipo.'
+  ],
   local: ['Dernière ouverture de ce module sur cet appareil : {d}', 'Last time this module was opened on this device: {d}',
     'Letztes Öffnen dieses Moduls auf diesem Gerät: {d}', 'Última apertura de este módulo en este dispositivo: {d}'
   ],
@@ -74,7 +78,7 @@ export async function mount(el, ctx) {
       note: area.value,
       updated_at: new Date().toISOString()
     });
-    notify(t(TX.saved), 'ok');
+    notify(t((await data.status?.())?.noRepo ? TX.savedHere : TX.saved), 'ok');
   };
 }
 
