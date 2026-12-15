@@ -404,6 +404,8 @@ RULES = [
     ('tools/aip_ground_names.py', ['K', 'I'], 'the named ground facts of the AD 2.8 pages and their aerodb cases'),
     ('tools/chart_catalogue.py', ['K', 'I'], 'the catalogue of the visual and surface charts and its aerodb cases'),
     ('tools/helistations.py', ['K1607'], 'SOG-0844 lot 1: the reader of the SIA list of heliports (a PDF read in the bounded child) and the derived file of the hospital heliports'),
+    ('tools/pdf_pool.py', ['K1774', 'K1775'], 'SOG-0903 lot 4: the pool of the readings of PDFs, bounded children, writes serialised, a stop that tells the running ones'),
+    ('tools/regen/base_charts.py', ['K1776'], 'SOG-0903 lot 4: the progress of the readings of charts, rank of the kind read from one closed list, the count that never goes down'),
     ('tools/charts_queue.py', ['K1772'], 'SOG-0903 lot 2 (lot A): the queue of the charts to check, base/charts { action: queue }, read only, closed fields, no path or file name'),
     ('frame/aerodb/chart_pages.js', ['K1773'], 'SOG-0903 lot 2 (lot A): AeroDB.chartQueue, the answer of the queue revalidated field by field and the airfields joined by the base'),
     ('tools/chart_keep.py', ['K1709'], 'SOG-0903 lot 2: a chart of the catalogue kept for reading and calage, and the background queue of its build'),

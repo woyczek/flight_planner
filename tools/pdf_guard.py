@@ -53,7 +53,7 @@ TOLD_EXITS = {('pdf_ocr_words_child.py', 23): 'page trop grande pour la lecture 
 
 
 class PdfError(Exception):
-    """Une lecture refusée ou échouée ; `reason` : missing | version | path | timeout | failed | output."""
+    """Une lecture refusée ou échouée ; `reason` : missing | version | path | timeout | failed | output | cancelled (un arrêt demandé par l'appelant, SOG-0903 lot 4)."""
 
     def __init__(self, reason, message):
         super().__init__(message)
@@ -290,7 +290,25 @@ def _refuse(name):
     raise ValueError('nombre non fini : ' + name)
 
 
-def _run_child(argv_of, timeout, memory, child=None, max_out=MAX_OUT_BYTES):
+def _wait(proc, timeout, cancel):
+    """Attend la fin du processus au plus `timeout` secondes (subprocess.TimeoutExpired au-delà) ; avec `cancel` (une fonction sans argument), elle est sondée toutes les 0,25 s et, vraie, la lecture est
+    arrêtée : PdfError('cancelled') (SOG-0903 lot 4 : un geste du pilote met en pause la lecture des cartes sans attendre la fin de la carte en cours ; l'appelant la relira)."""
+    if cancel is None:
+        proc.wait(timeout=timeout)
+        return
+    end = time.monotonic() + timeout
+    while True:
+        try:
+            proc.wait(timeout=max(0.01, min(0.25, end - time.monotonic())))
+            return
+        except subprocess.TimeoutExpired:
+            if cancel():
+                raise PdfError('cancelled', 'lecture arrêtée à la demande') from None
+            if time.monotonic() >= end:
+                raise
+
+
+def _run_child(argv_of, timeout, memory, child=None, max_out=MAX_OUT_BYTES, cancel=None):
     """Lance le sous-processus borné (python -I, dossier courant temporaire vide, environnement nettoyé, mémoire et délai bornés, tout l'arbre arrêté) avec les arguments `argv_of(fichier de sortie)` et rend l'objet JSON
     qu'il a écrit (une ENTRÉE NON FIABLE : à valider par l'appelant) ; PdfError timeout / failed / output. Le dossier temporaire est effacé à chaque fois (succès, échec, délai)."""
     tmp = tempfile.mkdtemp(prefix='pdfread-')
@@ -312,7 +330,7 @@ def _run_child(argv_of, timeout, memory, child=None, max_out=MAX_OUT_BYTES):
             _kill(proc, None)
             raise PdfError('failed', 'la limite de mémoire du lecteur de PDF n’a pas pu être posée : lecture refusée')
         try:
-            proc.wait(timeout=timeout)
+            _wait(proc, timeout, cancel)
         except subprocess.TimeoutExpired:
             _kill(proc, job)
             raise PdfError('timeout', f'lecture abandonnée après {timeout} s') from None
@@ -380,7 +398,7 @@ def _clean_item(item):
     return {'error': 'failed'}
 
 
-def read_many(data, paths, pack=PACK, timeout=TIMEOUT, memory=MEMORY_LIMIT, versions_of=None, child=None, on_pack=None):
+def read_many(data, paths, pack=PACK, timeout=TIMEOUT, memory=MEMORY_LIMIT, versions_of=None, child=None, on_pack=None, cancel=None):
     """Le texte de PLUSIEURS PDF (SOG-0427 : les cartes VAC d'un cycle, 420 d'un coup), par PAQUETS : un sous-processus borné par paquet de `pack` PDF (mêmes bornes de mémoire et de temps que read_text, posées par paquet), au lieu d'un par PDF.
     Rend une liste alignée sur `paths` : { pages, texts, fonts } pour un PDF lu, { error: 'path' | 'failed' | 'timeout' | 'output' | 'cancelled' } sinon : UN fichier illisible n'emporte pas son paquet (le sous-processus le dit, lit les autres) ; un
     paquet qui s'arrête (mémoire, délai, plantage) est relu FICHIER PAR FICHIER, pour que seul le fautif soit dit en échec. PdfError seulement si une bibliothèque manque ou est trop ancienne (require, une fois). `on_pack(fait, total)` est
@@ -402,16 +420,20 @@ def read_many(data, paths, pack=PACK, timeout=TIMEOUT, memory=MEMORY_LIMIT, vers
             continue
         names = [sp for _, sp in chunk]
         try:
-            res = _run_child(lambda out: ['--many', out, str(MAX_CHARS_PAGE), str(MAX_PAGES), str(MAX_PACK_CHARS), json.dumps(_dirs()), *names], timeout, memory, child, MAX_PACK_OUT)
+            res = _run_child(lambda out: ['--many', out, str(MAX_CHARS_PAGE), str(MAX_PAGES), str(MAX_PACK_CHARS), json.dumps(_dirs()), *names], timeout, memory, child, MAX_PACK_OUT, cancel)
             items = res.get('items') if isinstance(res, dict) and set(res) == {'items'} else None
             if not isinstance(items, list) or len(items) != len(chunk):
                 raise PdfError('output', 'la réponse du lecteur de PDF n’a pas la forme attendue')
             for (i, _), item in zip(chunk, items):
                 results[i] = _clean_item(item)
-        except PdfError:
+        except PdfError as stopped:
+            if stopped.reason == 'cancelled':      # un arrêt demandé (`cancel`) : rien n'est relu, ces PDF le seront la prochaine fois
+                for i, _ in chunk:
+                    results[i] = {'error': 'cancelled'}
+                continue
             for i, sp in chunk:                # le paquet s'est arrêté : chaque PDF est relu seul, pour que seul le fautif soit dit
                 try:
-                    results[i] = _clean(_run_child(lambda out, sp=sp: [sp, out, '0', str(MAX_PAGES), str(MAX_CHARS_PAGE), json.dumps(_dirs())], timeout, memory, child))
+                    results[i] = _clean(_run_child(lambda out, sp=sp: [sp, out, '0', str(MAX_PAGES), str(MAX_CHARS_PAGE), json.dumps(_dirs())], timeout, memory, child, cancel=cancel))
                 except PdfError as e:
                     results[i] = {'error': e.reason}
     return results

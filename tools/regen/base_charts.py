@@ -42,6 +42,22 @@ def check_read(a):
     return None
 
 
+# The KINDS of chart the build reads, a closed list in the order they are read (SOG-0903 lot 4): the rank of a kind and the number of kinds are published with every step, read from this list and never
+# written anywhere else (the departures and arrivals will join it: « 2 of 3 » becomes « 2 of 5 » by itself). A kind with nothing to read is skipped and the following ones keep their rank.
+READ_KINDS = ('eaip', 'vac', 'approach')
+READ_LABELS = {'eaip': 'lecture des cartes', 'vac': 'lecture des cartes VAC', 'approach': 'lecture des cartes'}
+
+
+def _reading(job, kind, k):
+    """The `progress` of a reading of `kind`, the `k` charts already read counted: the count only goes up, no current item is ever given (several charts are read at once)."""
+    def progress(done, total):
+        try:
+            job.step(READ_LABELS[kind], done + k, total + k, 'charts', rank=READ_KINDS.index(kind) + 1, ranks=len(READ_KINDS))
+        except TypeError:      # a job that does not take the rank yet (Job.step, tools/regen_jobs.py: BUGS): the count alone, as before
+            job.step(READ_LABELS[kind], done + k, total + k, 'charts')
+    return progress
+
+
 def build(job, args, ctx):
     """`base/charts-build`: derive, retain, validate, replace. Never an exception towards the launcher."""
     import aero_charts
@@ -58,14 +74,14 @@ def build(job, args, ctx):
 
     def reader(originals, cancelled):
         k = done_before['charts']
-        return aero_chart_native.read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step('lecture des cartes', done + k, total + k, 'charts'))
+        return aero_chart_native.read(ctx['data'], originals, cancelled, progress=_reading(job, 'eaip', k))
 
     def auto(originals, cancelled):
         k = done_before['vacs']
-        return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=lambda done, total: job.step('lecture des cartes VAC', done + k, total + k, 'charts'))
+        return aero_chart_local.auto_read(ctx['data'], originals, cancelled, progress=_reading(job, 'vac', k))
     def iac(todo, cancelled):
         k = done_before['iacs']
-        return aero_chart_local.iac_read(ctx['data'], todo, cancelled, progress=lambda done, total: job.step('lecture des cartes', done + k, total + k, 'charts'))
+        return aero_chart_local.iac_read(ctx['data'], todo, cancelled, progress=_reading(job, 'approach', k))
     if args.get('kept'):      # the charts opened in the Map: read and ADDED to the chart file, nothing else derived again (tools/chart_keep.py)
         import chart_keep
         try:

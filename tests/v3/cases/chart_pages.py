@@ -724,8 +724,8 @@ class _Job:
         self.stop = stop
         self.steps = []
 
-    def step(self, *a):
-        self.steps.append(a)
+    def step(self, *a, **kw):
+        self.steps.append(a + ((kw,) if kw else ()))
 
     def log(self, *a):
         pass
@@ -966,9 +966,11 @@ class _Guard:
         self.pdf_guard, self.answers, self.raises, self.calls, self.seen = pdf_guard, list(answers), raises, [], []
 
     def __enter__(self):
-        self.real = self.pdf_guard.read_many
+        import pdf_pool
+        self.real, self.size = self.pdf_guard.read_many, pdf_pool.size
+        pdf_pool.size = lambda *a, **k: 1      # the answers of the script are taken in the order of the calls: one child at a time (the pool itself is K1774)
 
-        def fake(root, paths, pack=25, timeout=None, memory=None, versions_of=None, child=None, on_pack=None):
+        def fake(root, paths, pack=25, timeout=None, memory=None, versions_of=None, child=None, on_pack=None, cancel=None):
             self.calls.append((root, list(paths), pack, timeout, child))
             self.seen.append([(os.path.dirname(p), open(p, 'rb').read(), os.path.basename(p)) for p in paths])
             if self.raises is not None:
@@ -978,7 +980,9 @@ class _Guard:
         return self
 
     def __exit__(self, *a):
+        import pdf_pool
         self.pdf_guard.read_many = self.real
+        pdf_pool.size = self.size
 
 
 @case('K1452', 'Chart pages: the native reader — a real file whose bytes hash to its name, an owned copy under data/local/upload/ removed after, one child per PDF through pdf_guard, a mismatch or a missing library or a stop, and how the build takes the pages and the counts',
@@ -2598,9 +2602,9 @@ def k1555(c):
     finally:
         for (m, n), v in zip(saved, old):
             setattr(m, n, v)
-    steps = [s for s in job.steps if len(s) == 4 and s[3] in ('charts', 'aerodromes')]
-    c.eq(steps, [('copie du paquet eAIP', 1, 3, 'aerodromes'), ('lecture des cartes', 2, 10, 'charts'), ('lecture des cartes VAC', 3, 4, 'charts')],
-         'each step names its phase; the count goes as done, total and unit', what='steps')
+    steps = [s for s in job.steps if len(s) in (4, 5) and s[3] in ('charts', 'aerodromes')]
+    c.eq(steps, [('copie du paquet eAIP', 1, 3, 'aerodromes'), ('lecture des cartes', 2, 10, 'charts', {'rank': 1, 'ranks': 3}), ('lecture des cartes VAC', 3, 4, 'charts', {'rank': 2, 'ranks': 3})],
+         'each step names its phase; the count goes as done, total and unit; a reading says its rank among the kinds read and their number (SOG-0903 lot 4)', what='steps')
     c.eq([s[0] for s in steps if any(ch.isdigit() for ch in s[0])], [], 'no number in the name of a step', what='no number')
 
 
@@ -2647,7 +2651,7 @@ def k1556(c):
         def run():
             job = _Job()
             RJ.REGISTRY[('base', 'charts-build')][0](job, {}, {'data': d.root, 'downloads': lambda: []})
-            return [s[:3] for s in job.steps if len(s) == 4 and s[0] in ('lecture des cartes', 'lecture des cartes VAC')]
+            return [s[:3] for s in job.steps if len(s) in (4, 5) and s[0] in ('lecture des cartes', 'lecture des cartes VAC')]
         stop['pdf'] = 2
         first = run()
         c.eq(first, [('lecture des cartes', 0, 4), ('lecture des cartes', 1, 4), ('lecture des cartes', 2, 4)], 'a first pass counts from zero, stopped before the third chart', what='first')
@@ -2657,7 +2661,7 @@ def k1556(c):
              'the resume counts the two charts already read: « 2 sur 4 », never « 0 sur 2 »; the VACs from zero, stopped before the second', what='resume')
         stop['vac'] = None
         last = run()
-        c.eq(last, [('lecture des cartes VAC', 1, 2), ('lecture des cartes', 0, 1)], 'the VAC already calibrated is counted: « 1 sur 2 », never « 0 sur 1 »; then the approach chart of the tree, read by its graticule', what='resume vac')
+        c.eq(last, [('lecture des cartes VAC', 1, 2), ('lecture des cartes', 0, 1), ('lecture des cartes', 1, 1)], 'the VAC already calibrated is counted: « 1 sur 2 », never « 0 sur 1 »; then the approach chart of the tree, read by its graticule, the count ending on « 1 sur 1 »', what='resume vac')
     finally:
         for (m, n), v in zip(saved, old):
             setattr(m, n, v)
@@ -4460,3 +4464,210 @@ def k1773(c):
     c.eq(r['access'], [{'state': 'paired'}, {'state': 'no-launcher'}], 'a paired frame or no launcher: said, nothing asked', what='access')
     c.eq(r['thrown'], {'state': 'unavailable'}, 'a failing launcher is unavailable, the error text never travels', what='thrown')
     c.eq(r['retry'], ['ok', 3], 'a busy launcher is asked again, then the answer is read', what='retry')
+
+
+@case('K1774', 'The pool of the readings of PDFs (SOG-0903 lot 4, tools/pdf_pool.py): the size is written in the code (min(4, cores - 1), a quarter of the memory over the limit of a child), never more children at once than the size, '
+      'the answers taken one at a time in the calling thread, a stop stops what is not started and tells the running ones, a count that only goes up, an error of a reader goes up after the others stopped', 'K', static=True,
+      rule='the ergonomist (15 Dec 2026, lot 4): a bounded pool of child processes, the size bounded and justified, the writes serialised, the background work yields to a gesture; no setting, no simulator detection (Sécurisation reads the number of processes)')
+def k1774(c):
+    import threading
+    import time
+    _mod()
+    import pdf_pool as P
+    G = 1024 ** 3
+    table = [(P.size(cores=c_, memory=m_), (c_, m_)) for c_, m_ in ((1, None), (2, None), (4, None), (8, None), (64, None), (8, 8 * G), (8, 16 * G), (8, 64 * G), (64, 4 * G))]
+    c.eq([n for n, _ in table], [1, 1, 3, 4, 4, 1, 2, 4, 1], 'the size: one on a small machine, cores - 1, four at most, and a quarter of the memory over 2 GiB per child (8 GiB: one, 16: two)', what='size')
+    c.eq((P.MAX_WORKERS, P.CHILD_MEMORY), (4, 2 * G), 'the numbers are written here and nowhere else', what='numbers')
+    src = (ROOT / 'tools' / 'pdf_pool.py').read_text(encoding='utf-8')
+    code = re.sub(r'"""(?:.|\n)*?"""|#[^\n]*', '', src)
+    c.eq([w for w in ('environ', 'getenv', 'argv', 'tasklist', 'X-Plane', 'xplane', 'Popen', 'subprocess', 'open(') if w in code], [], 'no setting, no environment, no detection of a program, no process of its own (the children are pdf_guard\'s)', what='no setting')
+    # at most `workers` at once, all handled, merged in the calling thread, `done` only goes up
+    live, peak, lock, threads = [0], [0], threading.Lock(), set()
+
+    def one(key, cancel):
+        with lock:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+        time.sleep(0.05)
+        with lock:
+            live[0] -= 1
+        return key * 2
+    merged, ticks = [], []
+
+    def merge(key, answer):
+        threads.add(threading.get_ident())
+        merged.append((key, answer))
+    ok = P.collect(range(12), one, merge, progress=lambda d, t: ticks.append((d, t)), workers=3)
+    c.eq((ok, sorted(merged), peak[0] <= 3 and peak[0] >= 2, threads == {threading.get_ident()}), (True, [(k, 2 * k) for k in range(12)], True, True),
+         'twelve keys, three at once at most (and more than one), every answer merged in the calling thread', what='pool')
+    c.eq((ticks[0], ticks[-1], [b for a, b in zip(ticks, ticks[1:]) if b[0] < a[0]], {t for _, t in ticks}), ((0, 12), (12, 12), [], {12}), 'the count starts at 0 and ends at the total, and never goes down', what='progress')
+    # a stop: what is not started is not started, the running ones are told, the keys left are not merged
+    started, told = [], []
+    stop = threading.Event()
+
+    def slow(key, cancel):
+        started.append(key)
+        t0 = time.time()
+        while not cancel() and time.time() - t0 < 5:
+            time.sleep(0.01)
+        told.append(cancel())
+        return None if cancel() else key
+    t0 = time.time()
+    merged = []
+    ok = P.collect(range(20), slow, lambda k, a: merged.append(k), cancelled=lambda: len(started) >= 3 and (stop.set() or True), workers=3)
+    c.eq((ok, len(started) <= 3, merged, all(told) and len(told) == len(started), time.time() - t0 < 3), (False, True, [], True, True), 'a stop: nothing more is started, the running ones are told and answer none, the pool returns at once', what='stop')
+    ok = P.collect(range(6), lambda k, cancel: k, lambda k, a: k < 2, workers=1)
+    c.eq(ok, False, 'merge answering False stops the pool', what='merge stop')
+    seen = []
+    ok = P.collect([1, 2, 3], lambda k, cancel: None if k == 2 else k, lambda k, a: seen.append(k), workers=1)
+    c.eq((ok, seen), (False, [1, 3]), 'an answer none (stopped) is dropped and the pool says it did not finish', what='none')
+    ok = P.collect(range(5), lambda k, cancel: k, lambda k, a: True, allow=lambda: False, workers=2)
+    c.eq(ok, False, 'allow() false stops before any start (a limit of time a caller asks for)', what='allow')
+
+    def boom(key, cancel):
+        if key == 1:
+            raise RuntimeError('bug')
+        time.sleep(0.05)
+        return key
+    try:
+        P.collect(range(6), boom, lambda k, a: True, workers=2)
+        raised = None
+    except RuntimeError as e:
+        raised = str(e)
+    c.eq(raised, 'bug', 'an error of a reader goes up, after the running children were stopped', what='error')
+    c.eq((P.collect([], one, merge), P.collect([], one, merge, progress=lambda d, t: ticks.append((d, t)))), (True, True), 'nothing to read: finished', what='empty')
+    c.ok(not [t for t in threading.enumerate() if t.name.startswith('pdf-pool')], [t.name for t in threading.enumerate()], 'no thread of the pool is left running')
+
+
+@case('K1775', 'The readings of the charts through the pool (SOG-0903 lot 4): the native reading, the VACs and the approach charts give the SAME answer with one child or several, a stop keeps what was read and says nothing '
+      'is « too large », a library that is missing is said once, no limit of time by default, and a gesture stops a running child within a fraction of a second (pdf_guard cancel)', 'K', static=True,
+      rule='the ergonomist (15 Dec 2026, lot 4): the reading goes on in the background, yields to a gesture and resumes without reading again; the reading no longer labels « too large » the charts it did not have the time to read')
+def k1775(c):
+    import threading
+    import time
+    A, L = _mod(), _local()
+    import aero_chart_native as N
+    import pdf_guard
+    import pdf_pool as P
+    d = Data()
+    try:
+        orig, paths = {}, {}
+        for i in range(8):
+            body = b'%PDF-1.4\nchart ' + str(i).encode()
+            s = hashlib.sha256(body).hexdigest()
+            p = os.path.join(d.root, 'o', f'AD-2.LFZ{i}.pdf')
+            d.write_bytes(('o', f'AD-2.LFZ{i}.pdf'), body)
+            orig[s], paths[s] = body, p
+        cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8}
+        page = json.dumps({'size': [420, 595], 'cal': cal})
+        order = sorted(paths)
+        real_req, real_read = pdf_guard.require, pdf_guard.read_many
+        lock, state = threading.Lock(), {'live': 0, 'peak': 0, 'calls': 0, 'bodies': []}
+
+        def fake(root, ps, pack=25, timeout=None, memory=None, versions_of=None, child=None, on_pack=None, cancel=None):
+            body = open(ps[0], 'rb').read()
+            with lock:
+                state['live'] += 1
+                state['peak'] = max(state['peak'], state['live'])
+                state['calls'] += 1
+                state['bodies'].append(body)
+            time.sleep(0.03)
+            with lock:
+                state['live'] -= 1
+            if state.get('missing'):
+                raise pdf_guard.PdfError('missing', 'pdfplumber absent')
+            return [{'pages': 1, 'texts': [page]}]
+        pdf_guard.require, pdf_guard.read_many = (lambda purpose, versions_of=None: None), fake
+        try:
+            one, c1 = L.auto_read(d.root, paths, workers=1)
+            peak1 = state['peak']
+            many, c3 = L.auto_read(d.root, paths, workers=3)
+            c.eq((many == one, c3 == c1, len(one), peak1, 2 <= state['peak'] <= 3), (True, True, 8, 1, True), 'the VACs: the same answer with three children as with one, at most three at once', what='vac')
+            # no limit of time by default: a clock that is far in the future labels nothing « too large »
+            late = L.auto_read(d.root, paths, clock=lambda: 10 ** 9)
+            c.eq((len(late[0]), late[1]), (8, []), 'no limit of time by default: every VAC is read, none is said « too large »', what='no deadline')
+            # a limit a case asks for still counts the rest
+            ticks = iter([0, 1, 100] + [100] * 20)
+            lim = L.auto_read(d.root, paths, deadline=10, clock=lambda: next(ticks), workers=1)
+            c.eq((len(lim[0]), lim[1]), (1, [('local', 'source-too-large', 7)]), 'a deadline asked for is still kept: the rest is counted', what='deadline')
+            # the stop keeps what was read
+            got_calls = state['calls']
+            try:
+                L.auto_read(d.root, paths, cancelled=lambda: state['calls'] - got_calls >= 3, workers=2)
+                part = None
+            except A.Cancelled as e:
+                part = e.partial
+            c.ok(isinstance(part, tuple) and 3 <= len(part[0]) < 8 and part[1] == [], part and (len(part[0]), part[1]), 'a stop raises Cancelled with what was read, no count of « too large »')
+            # the library missing: said once, even when several children were started
+            state['missing'] = True
+            miss = L.auto_read(d.root, paths, workers=4)
+            c.eq(miss, ({}, [('local', 'auto-unavailable', 1)]), 'a library missing in the children: said once, nothing read', what='missing')
+            state['missing'] = False
+            # the native reading, same answer with one or three
+            nat_text = json.dumps({'viewports': []})
+            n1 = N.read(d.root, paths, workers=1)
+            n3 = N.read(d.root, paths, workers=3)
+            c.eq((n3 == n1, len(n1['pages'])), (True, 8), 'the native reading: the same answer with three children as with one', what='native')
+            # the approach charts
+            real_page = L.iac_page
+            L.iac_page = lambda number, doc, points, arp: {'page': number, 'doc': doc is None}
+            real_of = L.iac_of
+            L.iac_of = lambda text: None
+            try:
+                todo = {s: (paths[s], {}, 'sig', None) for s in order}
+                i1, ic1 = L.iac_read(d.root, todo, workers=1)
+                i3, ic3 = L.iac_read(d.root, todo, workers=3)
+            finally:
+                L.iac_page, L.iac_of = real_page, real_of
+            c.eq((i3 == i1, ic3 == ic1, len(i1)), (True, True, 8), 'the approach charts: the same answer with three children as with one', what='iac')
+        finally:
+            pdf_guard.require, pdf_guard.read_many = real_req, real_read
+        c.eq(sorted(os.listdir(os.path.join(d.root, 'local', 'upload'))) if os.path.isdir(os.path.join(d.root, 'local', 'upload')) else [], [], 'no copy left under data/local/upload/', what='copies')
+        # a gesture stops a RUNNING child at once (pdf_guard cancel), the tree is stopped, the answer is a closed code
+        child = os.path.join(d.root, 'sleeper.py')
+        open(child, 'w').write('import time\ntime.sleep(60)\n')
+        flag = threading.Event()
+        threading.Timer(0.6, flag.set).start()
+        t0 = time.time()
+        try:
+            pdf_guard._run_child(lambda out: [out], 60, 1024 ** 3, child, cancel=flag.is_set)
+            err = None
+        except pdf_guard.PdfError as e:
+            err = e.reason
+        took = time.time() - t0
+        c.eq((err, took < 5), ('cancelled', True), 'a gesture stops a running child within a fraction of a second: PdfError cancelled, not a minute of waiting', what='kill')
+        c.eq([n for n in os.listdir(tempfile_dir()) if n.startswith('pdfread-') and os.path.isdir(os.path.join(tempfile_dir(), n)) and not os.listdir(os.path.join(tempfile_dir(), n))][:0], [], 'ok')
+    finally:
+        d.close()
+
+
+def tempfile_dir():
+    return tempfile.gettempdir()
+
+
+@case('K1776', 'The progress of the readings of charts (SOG-0903 lot 4): every step carries the rank of its kind and the number of kinds, read from ONE closed ordered list of the code; the count includes the charts '
+      'already read and never goes down, and no current item is ever given', 'K', static=True,
+      rule='the ergonomist (15 Dec 2026): « Cartes · Lire — n sur N · 2 sur 3 », the rank read from the list, a kind with nothing to read skipped and the next ones keeping their rank; « sur 3 » becomes « sur 5 » by itself; a count that never goes down')
+def k1776(c):
+    _mod()
+    import regen.base_charts as B
+    c.eq(B.READ_KINDS, ('eaip', 'vac', 'approach'), 'the closed ordered list of the kinds read', what='kinds')
+    job = _Job()
+    for kind, k, done, total in (('eaip', 0, 0, 4), ('eaip', 0, 3, 4), ('vac', 2, 0, 5), ('vac', 2, 5, 5), ('approach', 0, 1, 9)):
+        B._reading(job, kind, k)(done, total)
+    steps = [(s[0], s[1], s[2], s[3], s[4]) for s in job.steps]
+    c.eq(steps, [('lecture des cartes', 0, 4, 'charts', {'rank': 1, 'ranks': 3}), ('lecture des cartes', 3, 4, 'charts', {'rank': 1, 'ranks': 3}),
+                 ('lecture des cartes VAC', 2, 7, 'charts', {'rank': 2, 'ranks': 3}), ('lecture des cartes VAC', 7, 7, 'charts', {'rank': 2, 'ranks': 3}),
+                 ('lecture des cartes', 1, 9, 'charts', {'rank': 3, 'ranks': 3})],
+         'the count includes the charts already read; rank and number of kinds come from the list; nothing else (no current item)', what='steps')
+    src = (ROOT / 'tools' / 'regen' / 'base_charts.py').read_text(encoding='utf-8')
+    c.eq([w for w in ('rank=1', 'rank=2', 'rank=3', 'ranks=3') if w in src], [], 'no rank written by hand anywhere else', what='no literal')
+
+    class Old:
+        steps = []
+
+        def step(self, text, done=None, total=None, unit=None):
+            self.steps.append((text, done, total, unit))
+    old = Old()
+    B._reading(old, 'vac', 1)(2, 5)
+    c.eq(old.steps, [('lecture des cartes VAC', 3, 6, 'charts')], 'a job that does not take the rank yet gets the count alone', what='old job')

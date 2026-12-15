@@ -56,7 +56,6 @@ IAC_CHILD = os.path.join(TOOLS, 'pdf_iac_child.py')      # the graticule labels 
 IAC_PAGES = 2                            # pdf_iac_child.IAC_PAGES: the plan of an approach chart is on its first pages
 MAX_IAC_TEXT = 100_000                   # one page of that child: 100 labels of each kind and 600 symbols at most
 TIMEOUT = 120                          # seconds for ONE VAC (the child of one PDF)
-DEADLINE = 3600                        # seconds for all the VACs of one build: past it the VACs not yet read stay without calage, counted
 MAX_TEXT = 10_000
 # Three states of an epoch of the circuit reading (`vac_auto.CIRCUIT_READING`), ONE mechanism (the ergonomist, 14 Dec 2026): VALIDATED = its hands are served without a reserve; READABLE =
 # served too, and the answer says `validated: false` (the screen says « reading in progress, check on the VAC ») until the reference aerodromes are validated: validation removes the warning,
@@ -76,7 +75,7 @@ CIRCUIT_ID = re.compile(r'[A-Z0-9]{4}:(0[1-9]|[12][0-9]|3[0-6])[LRC]?:M[GD]:auto
 # they call (ground_geo), the guard that starts the children and its two helpers, and the JSON reader of the answers. NOT the builder (aero_charts, aero_chart_* merge what was read) nor the staging copy: they
 # do not change what a PDF says. tests/v3 case K1583 keeps this list at least as big as the import closure of the children.
 TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_parser.py'), ('report-vfr', 'vac_source_contract.py'), ('report-vfr', 'vac_trace_geometry.py'), ('report-vfr', 'vac_reviewed.py'), ('report-vfr', 'vac_font_labels.py'), ('report-vfr', 'vac_runway_table.py'), ('report-vfr', 'vac_circuit_indications.py'), ('report-vfr', 'vac_runway_axes.py'), ('report-vfr', 'vac_aircraft_glyphs.py'), ('report-vfr', 'vac_pictogram_paths.py'), ('report-vfr', 'vac_published_turns.py'), ('report-vfr', 'vac_arrow_path_turns.py'), ('report-vfr', 'vac_stroke_hand_evidence.py'), ('report-vfr', 'vac_return_loops.py'), ('report-vfr', 'vac_caption_mask_turns.py'), ('report-vfr', 'vac_family_directions.py'), ('report-vfr', 'vac_glider_glyphs.py'), ('report-vfr', 'vac_map_observations.py'), ('report-vfr', 'vac_source_frames.py'), ('report-vfr', 'vac_trace_roles.py'), ('report-vfr', 'vac_circuit_text.py'), ('report-vfr', 'vac_drawing_conventions.py'), ('report-vfr', 'vac_endpoint_turns.py'), ('report-vfr', 'vac_forward_categories.py'), ('report-vfr', 'vac_heading_overprints.py'), ('report-vfr', 'vac_route_legends.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('pdf_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',),
-              ('ground_geo.py',), ('pdf_guard.py',), ('low_priority.py',), ('optional_libs.py',), ('safe_json.py',),
+              ('ground_geo.py',), ('pdf_guard.py',), ('pdf_pool.py',), ('low_priority.py',), ('optional_libs.py',), ('safe_json.py',),
               ('iac_graticule.py',), ('pdf_iac_child.py',), ('chart_points.py',))
 
 
@@ -624,11 +623,14 @@ def auto_of(text, number, sha=None):
     return rec
 
 
-def auto_read(data, originals, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None):
-    """({ sha256: [page] }, [(source, code, n)]): the author's calage of every VAC ({ sha256: path }); see the header. A missing `vectors` library is said once and nothing is read."""
+def auto_read(data, originals, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None, workers=None):
+    """({ sha256: [page] }, [(source, code, n)]): the author's calage of every VAC ({ sha256: path }); see the header. A missing `vectors` library is said once and nothing is read. The VACs are read by up
+    to `pdf_pool.size()` bounded children at once (SOG-0903 lot 4), the answers taken one at a time here; no limit of time (a pause by a gesture of the pilot keeps what was read, the rest is read next time);
+    `deadline` (seconds, with `clock`) stays for the cases that ask for one; `workers` is for the cases."""
     import aero_chart_native as N
     import aip_capture
     import pdf_guard
+    import pdf_pool
     out, counts = {}, {}
 
     def count(code, n=1):
@@ -638,42 +640,61 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
     except pdf_guard.PdfError:
         return {}, [('local', 'auto-unavailable', 1)] if originals else []
     clock = clock or time.monotonic
-    limit = clock() + (DEADLINE if deadline is None else deadline)
+    limit = None if deadline is None else clock() + deadline
     shas = sorted(originals)
-    for i, sha in enumerate(shas):
-        if cancelled is not None and cancelled():      # the VACs calibrated so far go with the stop: the build keeps them
-            raise A.Cancelled((out, [('local', code, n) for code, n in sorted(counts.items())]))
-        if clock() > limit:
-            count('source-too-large', len(shas) - i)
-            break
-        if progress is not None:
-            progress(i, len(shas))
+
+    def one(sha, cancel):
         body = N._bytes(originals[sha], sha)
         if not body:
-            count('original-mismatch' if body == b'' else 'auto-unreadable')
-            continue
+            return ('count', 'original-mismatch' if body == b'' else 'auto-unreadable')
         try:
             with aip_capture.staged_pdf(body, data) as (root, path):
-                res = pdf_guard.read_many(str(root), [str(path)], pack=1, timeout=TIMEOUT, child=child or CHILD, versions_of=versions_of)[0]
+                res = pdf_guard.read_many(str(root), [str(path)], pack=1, timeout=TIMEOUT, child=child or CHILD, versions_of=versions_of, cancel=cancel)[0]
         except pdf_guard.PdfError as e:
             if e.reason in ('missing', 'version', 'failed'):
-                count('auto-unavailable')
-                break
-            count('auto-unreadable')
-            continue
+                return ('stop', 'auto-unavailable')
+            return None if e.reason == 'cancelled' else ('count', 'auto-unreadable')
         except (OSError, ValueError):
-            count('auto-unreadable')
-            continue
+            return ('count', 'auto-unreadable')
+        if isinstance(res, dict) and res.get('error') == 'cancelled':
+            return None
         if not isinstance(res, dict) or 'error' in res or type(res.get('pages')) is not int or not 1 <= res['pages'] <= AUTO_PAGES or not isinstance(res.get('texts'), list):
-            count('auto-unreadable')
-            continue
-        pages = []
+            return ('count', 'auto-unreadable')
+        pages, bad = [], 0
         for number, text in enumerate(res['texts'][:AUTO_PAGES], 1):
             try:
                 pages.append(auto_of(text, number, sha))
             except ValueError:
-                count('auto-invalid')
-        out[sha] = pages
+                bad += 1
+        return ('read', pages, bad)
+
+    seen, late = [0], []
+
+    def allow():
+        if limit is not None and clock() > limit:
+            late.append(1)
+            return False
+        return True
+
+    def merge(sha, got):
+        seen[0] += 1
+        if got[0] == 'count':
+            count(got[1])
+        elif got[0] == 'stop':      # the library is missing: said ONCE (the children already started answer the same)
+            if got[1] not in counts:
+                count(got[1])
+            return False
+        else:
+            if got[2]:
+                count('auto-invalid', got[2])
+            out[sha] = got[1]
+        return True
+
+    if not pdf_pool.collect(shas, one, merge, cancelled=cancelled, progress=progress, workers=workers, allow=allow):
+        if cancelled is not None and cancelled():      # the VACs calibrated so far go with the stop: the build keeps them
+            raise A.Cancelled((out, [('local', code, n) for code, n in sorted(counts.items())]))
+        if late:
+            count('source-too-large', len(shas) - seen[0])
     return out, [('local', code, n) for code, n in sorted(counts.items())]
 
 
@@ -718,12 +739,14 @@ def iac_page(number, doc, points, arp):
     return {'page': number, 'size': [float(v) for v in doc['size']], 'cal': cal, 'why': why, 'on': on}
 
 
-def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None):
+def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None, workers=None):
     """({ sha256: { sig, pages } }, [(source, code, n)]): the calage of every approach chart of `todo`, { sha256: (path, { id: (lon, lat) }, sig, arp) }. Each PDF is read in a bounded child (pdf_guard,
-    an owned hashed copy), what it says is revalidated, the fit and its witness are pure; a PDF that cannot be read is counted and not stored (it is read again next time)."""
+    an owned hashed copy), what it says is revalidated, the fit and its witness are pure; a PDF that cannot be read is counted and not stored (it is read again next time). Up to `pdf_pool.size()` children
+    at once (SOG-0903 lot 4), the answers taken one at a time here; no limit of time (see auto_read); `deadline` / `clock` / `workers` are for the cases."""
     import aero_chart_native as N
     import aip_capture
     import pdf_guard
+    import pdf_pool
     out, counts = {}, {}
 
     def count(code, n=1):
@@ -733,43 +756,62 @@ def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=
     except pdf_guard.PdfError:
         return {}, [('local', 'auto-unavailable', 1)] if todo else []
     clock = clock or time.monotonic
-    limit = clock() + (DEADLINE if deadline is None else deadline)
+    limit = None if deadline is None else clock() + deadline
     shas = sorted(todo)
-    for i, sha in enumerate(shas):
-        if cancelled is not None and cancelled():      # the charts calibrated so far go with the stop: the build keeps them
-            raise A.Cancelled((out, [('local', code, n) for code, n in sorted(counts.items())]))
-        if clock() > limit:
-            count('source-too-large', len(shas) - i)
-            break
-        if progress is not None:
-            progress(i, len(shas))
+
+    def one(sha, cancel):
         path, points, sig, arp = todo[sha]
         body = N._bytes(path, sha)
         if not body:
-            count('original-mismatch' if body == b'' else 'auto-unreadable')
-            continue
+            return ('count', 'original-mismatch' if body == b'' else 'auto-unreadable')
         try:
             with aip_capture.staged_pdf(body, data) as (root, staged):
-                res = pdf_guard.read_many(str(root), [str(staged)], pack=1, timeout=TIMEOUT, child=child or IAC_CHILD, versions_of=versions_of)[0]
+                res = pdf_guard.read_many(str(root), [str(staged)], pack=1, timeout=TIMEOUT, child=child or IAC_CHILD, versions_of=versions_of, cancel=cancel)[0]
         except pdf_guard.PdfError as e:
             if e.reason in ('missing', 'version', 'failed'):
-                count('auto-unavailable')
-                break
-            count('auto-unreadable')
-            continue
+                return ('stop', 'auto-unavailable')
+            return None if e.reason == 'cancelled' else ('count', 'auto-unreadable')
         except (OSError, ValueError):
-            count('auto-unreadable')
-            continue
+            return ('count', 'auto-unreadable')
+        if isinstance(res, dict) and res.get('error') == 'cancelled':
+            return None
         if not isinstance(res, dict) or 'error' in res or type(res.get('pages')) is not int or not 1 <= res['pages'] <= AUTO_PAGES or not isinstance(res.get('texts'), list):
-            count('auto-unreadable')
-            continue
-        pages = []
+            return ('count', 'auto-unreadable')
+        pages, bad = [], 0
         for number, text in enumerate(res['texts'][:IAC_PAGES], 1):
             try:
                 pages.append(iac_page(number, iac_of(text), points, arp))
             except ValueError:
-                count('auto-invalid')
-        out[sha] = {'sig': sig, 'pages': pages}
+                bad += 1
+        return ('read', {'sig': sig, 'pages': pages}, bad)
+
+    seen, late = [0], []
+
+    def allow():
+        if limit is not None and clock() > limit:
+            late.append(1)
+            return False
+        return True
+
+    def merge(sha, got):
+        seen[0] += 1
+        if got[0] == 'count':
+            count(got[1])
+        elif got[0] == 'stop':      # the library is missing: said ONCE (the children already started answer the same)
+            if got[1] not in counts:
+                count(got[1])
+            return False
+        else:
+            if got[2]:
+                count('auto-invalid', got[2])
+            out[sha] = got[1]
+        return True
+
+    if not pdf_pool.collect(shas, one, merge, cancelled=cancelled, progress=progress, workers=workers, allow=allow):
+        if cancelled is not None and cancelled():      # the charts calibrated so far go with the stop: the build keeps them
+            raise A.Cancelled((out, [('local', code, n) for code, n in sorted(counts.items())]))
+        if late:
+            count('source-too-large', len(shas) - seen[0])
     return out, [('local', code, n) for code, n in sorted(counts.items())]
 
 

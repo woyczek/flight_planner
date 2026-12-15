@@ -1,6 +1,6 @@
 """The queue of the charts to check (SOG-0903 lot 2, lot A of the calibration service; `base/charts { action: 'queue' }`, READ ONLY).
 
-One answer for the page « Planches » (Maintenance › Cartes): every CURRENT page of `data/local/charts/pages.json` (tools/aero_charts.py: the one reader, strict, bounded, revalidated on every read),
+One answer for the page « Planches » (Maintenance › Cartes): every CURRENT page of the chart file (tools/aero_charts.py: the one reader, strict, bounded, revalidated on every read),
 reduced to the fields the page needs and to nothing else — never a path, never the name of the PDF a page was read from, never a URL.
 
   · a card: `sha256`, `page`, `icao`, `kind` (the first genre of the page), `status`, and, when the index says them: `name` (a TITLE written on the page, never a file name: a title taken from the file name is

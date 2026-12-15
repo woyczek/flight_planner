@@ -30,7 +30,6 @@ MAX_TEXT = 100_000                     # characters of the answer of one page
 MAX_VIEWPORTS = 16
 MAX_NUMBERS = 16
 MAX_PAGES_OF = 100_000
-DEADLINE = 7200                        # seconds for ALL the PDFs of one build (two hours): past it the PDFs not yet read are counted `source-too-large` and the build goes on without them
 MAX_ORIGINALS = 5000                   # PDFs read in one build: one child process each; the rest is counted `source-too-large`, not read
 VIEWPORT_KEYS = {'/BBox', '/Measure'}
 MEASURE_KEYS = {'/Subtype', '/GCS', '/LPTS', '/GPTS', '/Bounds'}
@@ -171,52 +170,46 @@ def _bytes(path, sha):
     return body
 
 
-def read(data, originals, cancelled=None, versions_of=None, child=None, progress=None, deadline=None, clock=None):
+def read(data, originals, cancelled=None, versions_of=None, child=None, progress=None, deadline=None, clock=None, workers=None):
     """Read the native calage of every original ({ sha256: path }, at most MAX_ORIGINALS of them); see the header for what is returned. `cancelled()` is looked at before each PDF (raises
-    `aero_charts.Cancelled`); `progress(done, total)` is told before each PDF; `deadline` (seconds, DEADLINE by default) bounds the whole read; `versions_of`, `child` and `clock` are for the cases only (the child script is always one of this repository in the launcher)."""
+    `aero_charts.Cancelled`, with what was read so far); `progress(done, total)` is told after each PDF, `done` only goes up; the PDFs are read by up to `pdf_pool.size()` bounded children at once (SOG-0903
+    lot 4; `workers` is for the cases), the answers taken one at a time in this thread. There is NO limit of time any more (a read is paused by a gesture of the pilot and goes on where it stopped, the PDFs
+    not read are never called « too large »); `deadline` (seconds, with `clock`) stays for the cases that ask for one. `versions_of` and `child` are for the cases only (the child script is always one of this repository)."""
     import aip_capture
     import pdf_guard
+    import pdf_pool
     native, pages, geometry, counts = {}, {}, {}, {}
 
     def count(code, n=1):
         counts[code] = counts.get(code, 0) + n
     clock = clock or time.monotonic
-    limit = clock() + (DEADLINE if deadline is None else deadline)
+    limit = None if deadline is None else clock() + deadline
     shas = sorted(originals)
     if len(shas) > MAX_ORIGINALS:
         count('source-too-large', len(shas) - MAX_ORIGINALS)
         shas = shas[:MAX_ORIGINALS]
-    for i, sha in enumerate(shas):
-        if cancelled is not None and cancelled():      # what was read is handed with the stop, so that the build keeps it
-            raise A.Cancelled({'native': native, 'pages': pages, 'geometry': geometry, 'counts': [('native', code, n) for code, n in sorted(counts.items())]})
-        if clock() > limit:      # one PDF is bounded by its own timeout; the whole read by this one
-            count('source-too-large', len(shas) - i)
-            break
-        if progress is not None:
-            progress(i, len(shas))
+
+    def one(sha, cancel):
+        """The reading of ONE original, in a thread of the pool: ('count', code), ('stop', code), ('read', pages, native items, geometry items) or None when it was stopped."""
         body = _bytes(originals[sha], sha)
         if body is None:
-            count('native-unreadable')
-            continue
+            return ('count', 'native-unreadable')
         if body == b'':
-            count('original-mismatch')
-            continue
+            return ('count', 'original-mismatch')
         try:
             with aip_capture.staged_pdf(body, data) as (root, path):
-                res = pdf_guard.read_many(str(root), [str(path)], pack=1, timeout=TIMEOUT, child=child or CHILD, versions_of=versions_of)[0]
+                res = pdf_guard.read_many(str(root), [str(path)], pack=1, timeout=TIMEOUT, child=child or CHILD, versions_of=versions_of, cancel=cancel)[0]
         except pdf_guard.PdfError as e:
             if e.reason in ('missing', 'version', 'failed'):          # the library, or its bounds file: nothing else can be read
-                count('native-unavailable')
-                break
-            count('native-unreadable')
-            continue
+                return ('stop', 'native-unavailable')
+            return None if e.reason == 'cancelled' else ('count', 'native-unreadable')
         except (OSError, ValueError):
-            count('native-unreadable')
-            continue
+            return ('count', 'native-unreadable')
+        if isinstance(res, dict) and res.get('error') == 'cancelled':
+            return None
         if not isinstance(res, dict) or 'error' in res or type(res.get('pages')) is not int or not 1 <= res['pages'] <= MAX_PAGES_OF or not isinstance(res.get('texts'), list):
-            count('native-unreadable')
-            continue
-        pages[sha] = min(res['pages'], A.MAX_PAGE)
+            return ('count', 'native-unreadable')
+        found, boxes = [], []
         for number, text in enumerate(res['texts'][:A.NATIVE_READ_PAGES], 1):
             try:
                 viewports = viewports_of(text)
@@ -231,8 +224,38 @@ def read(data, originals, cancelled=None, versions_of=None, child=None, progress
                     except A.Refused:
                         pass      # a frame out of the bounds of the file: the calage is kept, the page is not drawn
             if state != 'none':
-                native[(sha, number)] = record
+                found.append((number, record))
             g = box_of(text)
             if g is not None:
-                geometry[(sha, number)] = g
+                boxes.append((number, g))
+        return ('read', min(res['pages'], A.MAX_PAGE), found, boxes)
+
+    seen, late = [0], []
+
+    def allow():
+        if limit is not None and clock() > limit:
+            late.append(1)
+            return False
+        return True
+
+    def merge(sha, got):
+        seen[0] += 1
+        if got[0] == 'count':
+            count(got[1])
+        elif got[0] == 'stop':      # the library is missing: said ONCE (the children already started answer the same)
+            if got[1] not in counts:
+                count(got[1])
+            return False
+        else:
+            pages[sha] = got[1]
+            native.update({(sha, n): r for n, r in got[2]})
+            geometry.update({(sha, n): g for n, g in got[3]})
+        return True
+
+    finished = pdf_pool.collect(shas, one, merge, cancelled=cancelled, progress=progress, workers=workers, allow=allow)
+    if not finished:
+        if cancelled is not None and cancelled():      # what was read is handed with the stop, so that the build keeps it
+            raise A.Cancelled({'native': native, 'pages': pages, 'geometry': geometry, 'counts': [('native', code, n) for code, n in sorted(counts.items())]})
+        if late:      # a limit asked for by a case: the PDFs not read are counted
+            count('source-too-large', len(shas) - seen[0])
     return {'native': native, 'pages': pages, 'geometry': geometry, 'counts': [('native', code, n) for code, n in sorted(counts.items())]}
