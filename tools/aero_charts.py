@@ -57,6 +57,8 @@ CODES = ('not-stored', 'bad-sha', 'bad-icao', 'bad-row', 'bad-page', 'title-too-
          'native-invalid', 'native-unreadable', 'native-unavailable', 'original-mismatch', 'duplicate-page', 'source-too-large', 'source-unreadable', 'retired-bound',
          'auto-unavailable', 'auto-unreadable', 'auto-invalid')
 
+UNREAD_CODES = ('native-unreadable', 'auto-unreadable')      # one count per PDF that a reader could not read (the pass goes on with the others)
+MAX_FAILED = 100000
 MAX_FILE = 32 * 1024 * 1024            # the bound that commands (the bound of one PDF original in the suite)
 MAX_ENTRIES = 50000
 MAX_ENTRY = 2048                       # one entry, serialised
@@ -403,6 +405,10 @@ class Counts:
 
     def listing(self):
         return [{'source': s, 'code': c, 'count': n} for (s, c), n in sorted(self.rows.items())][:MAX_REFUSED]
+
+    def failed(self):
+        """The charts that a reader TRIED and could not read, in this pass: an integer (never a name), counted by the readers per PDF (`native-unreadable`, `auto-unreadable`)."""
+        return min(MAX_FAILED, sum(n for (_s, c), n in self.rows.items() if c in UNREAD_CODES and type(n) is int))
 
 
 def _chart_work():
@@ -974,7 +980,7 @@ def iac_todo(data, rows, read):
 
 
 def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=None, auto=None, already=None, iac=None):
-    """Derive, retain, validate the bytes, replace. Returns { ok, built, entries, stale, genres, georef, refused, previous } or { ok: False, reason, ... }; { ok: False, cancelled: True } when the
+    """Derive, retain, validate the bytes, replace. Returns { ok, built, entries, stale, genres, georef, refused, failed, previous } or { ok: False, reason, ... }; { ok: False, cancelled: True } when the
     page stops it. Writes nothing but `data/local/charts/` (the file, its temp, `.refused`).
     `native` and `pages_of` come in through arguments (tests, or a caller that read the PDFs); `reader(originals, cancelled)` is the launcher's way to get both: it receives { sha256: path } of the originals of
     the pages the sources list and returns { native: { (sha256, page): record | None }, pages: { sha256: count }, counts: [(source, code, n)] } (`tools/aero_chart_native.py`, through `pdf_guard`).
@@ -1063,7 +1069,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
         # left as it was (no half-built file).
         if lread:
             L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': lfiles, 'read': {s: lread[s] for s in sorted(lread)}, 'stopped': True})
-        return {'ok': False, 'cancelled': True, 'kept': len(lread)}
+        return {'ok': False, 'cancelled': True, 'kept': len(lread), 'failed': counts.failed()}
     lframes = {}
     local = framed(L.entries(lrows, lread, lframes), lframes, geometry)
     lman_out = {'schema': 1, 'tool': tool, 'files': lfiles, 'read': {s: lread[s] for s in sorted(lread)}}
@@ -1139,7 +1145,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     georef = {o: sum(1 for e in pages if e['georef'] and e['georef']['origin'] == o) for o in ORIGINS}
     georef['none'] = sum(1 for e in pages if e['georef'] is None)
     return {'ok': True, 'present': True, 'built': doc['built'], 'entries': len(pages), 'stale': len(old), 'genres': genres, 'georef': georef,
-            'refused': counts.listing(), 'previous': 'refused' if pinfo['refused'] else ('read' if previous else 'none')}
+            'refused': counts.listing(), 'failed': counts.failed(), 'previous': 'refused' if pinfo['refused'] else ('read' if previous else 'none')}
 
 
 def sized(data, pages, manifest=None, local=None):

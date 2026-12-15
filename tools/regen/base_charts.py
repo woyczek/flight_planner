@@ -1,8 +1,8 @@
 """The verbs of the per-page chart file of the Map (lot 2, `tools/aero_charts.py`, SPEC § 5 septies): the launcher is the only place that builds or reads `data/local/charts/pages.json`.
 
   · `base/charts-build` {} — a WORK verb (neither READ_ONLY nor PARALLEL: it writes `data/local/charts/` and replaces the last job that wrote). Refused with `reason: 'merge-pending'` while a merge waits in data/ (nothing
-    writes there before it is settled). It stops between two sources at the request of the page (`job.cancelled`). Result: { ok, built, entries, stale, genres, georef, refused, previous } or { ok: False, reason } or
-    { ok: False, cancelled: True, kept } (a stop between two PDFs keeps what was read in the file of local sources: the next pass reads only the others). Its steps name the phase only
+    writes there before it is settled). It stops between two sources at the request of the page (`job.cancelled`). Result: { ok, built, entries, stale, genres, georef, refused, failed, previous } (`failed`: the charts that a reader tried and could not read, an integer) or { ok: False, reason } or
+    { ok: False, cancelled: True, kept, failed } (a stop between two PDFs keeps what was read in the file of local sources: the next pass reads only the others). Its steps name the phase only
     (« copie du paquet eAIP », « lecture des cartes », « lecture des cartes VAC »): the count is on the progress line (done, total, unit `charts` or `aerodromes`). The native calage of the originals is read through `pdf_guard` (`tools/aero_chart_native.py`: a hashed, owned copy, one bounded child per PDF; without the PDF libraries the build goes on
     without it and counts `native-unavailable`). The charts the readers of the eAIP put in data/local/ are a source (`tools/aero_chart_local.py`, zero network), a VAC calibrated by the author's `vac_auto` in a
     bounded child (`tools/pdf_vac_child.py`; without the `vectors` libraries: `auto-unavailable`, the VAC listed without calage). Before that, the charts of the SIA eAIP package left in a folder the

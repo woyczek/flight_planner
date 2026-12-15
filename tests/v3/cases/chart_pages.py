@@ -1071,6 +1071,7 @@ def k1452(c):
         c.eq(sorted((x['source'], x['code'], x['count']) for x in r['refused']), [('native', 'native-invalid', 1), ('native', 'native-unreadable', 2)],
              'the counts of the reader and of the merge are listed; a source or a code that is not in the closed lists is dropped', what='counts')
         c.eq(A.status(d.root)['inputs']['native'], {'present': True, 'pdfs': 2, 'pages': 2}, 'the inputs say what the native source gave', what='inputs')
+        c.eq((r['failed'], type(r['failed']).__name__), (2, 'int'), 'the result says how many charts a reader tried and could not read: an integer (the two `native-unreadable`, not the invalid one, not the rest of the listing)', what='failed')
         # arguments win over the reader (the cases, or a caller that read the PDFs itself)
         asked.clear()
         A.build(d.root, native={}, reader=reader)
@@ -2153,7 +2154,7 @@ def _package(where, cycle, files):
 
 
 @case('K1546', "The charts of the SIA eAIP package left in Downloads (ADC, SID, STAR, a non-ILS IAC and the VAC of the atlas) are copied by charts-build into the cycle cache and listed, with ZERO network "
-      "request, nothing copied twice, no half file under a final name after an interrupted copy; « Construire » with every State « à jour » still rebuilds the chart file",
+      "request, nothing copied twice, no half file under a final name after an interrupted copy; « Construire » with every State « à jour » still asks for the chart file to be rebuilt (`chartsNext`: the launcher queues `base/charts-build` after it)",
       'K', tags=('chart-pages', 'procedures', 'eaip-local'), static=True,
       rule="SOG-0843 (the relay's GO, 9 Dec 2026): « charts-build prenne aussi, dans ce paquet déjà sur le poste, les cartes AD 2 (ADC, SID, STAR, IAC, VAC, GMC, APDC), sans réseau » ; « une copie "
            "interrompue ne laisse aucun fichier à moitié écrit sous un nom final » ; « un paquet fabriqué qui contient ADC, SID, STAR, VAC et une IAC non ILS, et qui compte zéro appel »")
