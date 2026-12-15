@@ -8682,6 +8682,8 @@ def a161(c):
     W = {'fr': 'Registre', 'en': 'Registry', 'de': 'Register', 'es': 'Registro'}
     c.open('missions', app='company', docs=LEVEL3, wait=False)
     c.until("!!document.querySelector('#fMenu a[data-id=missions]')", timeout=20000, what='the Company bar')
+    # the bar is drawn twice at the start: first with no entry marked (before the address is routed), then marked; read it once marked
+    c.until("document.querySelector('#fMenu a[data-id=missions]').hasAttribute('aria-current')", timeout=20000, what='the Missions entry marked')
     rows = c.js("[...document.querySelectorAll('#fMenu a[data-id=missions]')].map(a => [a.getAttribute('href'), a.title, a.hasAttribute('aria-current')])")
     c.eq([[r[0], norm(r[1])] for r in rows], [['#missions', norm({'fr': 'Missions', 'en': 'Missions', 'de': 'Missionen', 'es': 'Misiones'}[lang])], ['#missions?view=registry', norm(W[lang])]], 'two entries of the missions module: Missions, then Registry (with its view)', what='entries')
     c.eq([r[2] for r in rows], [True, False], 'at #missions only Missions is marked', what='mark missions')
