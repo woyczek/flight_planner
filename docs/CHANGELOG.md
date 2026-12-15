@@ -68,6 +68,8 @@ known (see Notes › Known gaps).
 - **The heliport charts (VACH) are charts of the workstation** (SOG-0843; case K1729): « Charts » copies them from the VFR atlas of the eAIP package with the VACs, and the pages that have a graticule are calibrated by it so that they can be laid on the map (books of up to 20 pages). No traffic circuit is read from a heliport chart.
 - Map, a laid VAC: the plan of the aerodrome printed under the chart (AeroDB's `georef.blank`: only a plan, known by its north or its scale; the written dimensions of a helicopter surface, what lies beside the plan's frame and a page without a mark stay visible) is covered by a white fill with no border, inside the drawing, so it follows the chart's transparency (the user, 14 Dec 2026: « un blanc. plus simple, plus efficace »; case D432)
 
+- Extend VAC source reading with bounded local endpoint-turn evidence, separate explicit arrival/departure legends and an opt-in drawing convention. Preserve unknown arrival/circuit roles and shared-use limits; no implicit aircraft assignment, preferred hand or operational circuit is installed.
+
 - Fix VAC source-axis naming when native degree captions are overprinted: retain every original occurrence, consolidate only pairwise-close identical headings, and retry unnamed strips while preserving already read source proof.
 
 - Fix VAC family summaries that omitted direct typed pictogram hands when the independent legacy circuit reader had no row. Keep aircraft families separate and reuse unchanged original proof under the joint source budget; global runway status remains doubt.

@@ -235,3 +235,33 @@ axes from original records first; a bounded retry can name previously unnamed
 strips, without changing positive source-axis proof, geometry or calage. Ambiguous
 near-caption chains remain ambiguous. headingOverprintCandidates contains the
 full proof; no heading becomes a runway number by arithmetic.
+
+
+### Endpoint turns, arrivals and explicitly declared styles
+
+endpointTurnCandidates retains a local native turn ending inside its own painted
+arrow and associated with one published named source axis. Its full original
+path and selected native command indices stay unchanged. It can read a shallow
+branch or a local final turn on a long composite path without interpreting the
+whole path as a complete traffic circuit. Native counterturn is charged
+cumulatively. Every raw hand now also has sourceRole=unqualified-turn, alongside
+sourceOnly/doute; arrival vs circuit and operational permission remain open.
+
+routeLegendCandidates keeps an explicitly printed ARR/DEP, point and runway
+legend and matching dash-dot native paths, separately from circuit and helicopter
+geometry. It does not paint a connecting segment, infer aircraft kind or use a
+user annotation color. A shared geometric portion is not permission to merge
+arrival/TDP roles. Every consumer must retain this distinction.
+
+An optional source drawingConvention=circuit-strokes-v1 can select the documented
+representative solid/long-dash symbol family. It is never inferred from a country,
+source name, another runway or a prohibition. Without selection it reads no new
+category. Even when selected, sharedUse remains unqualified and explicit category
+proof has precedence. Round-dot and thin/other styles remain unsupported; they
+cannot be called powered/glider or non-preferred by elimination. The declaration
+is part of the cache key, never of the document's byte identity. No source profile,
+Map/AeroDB caller or active file is installed by this reader delivery.
+
+The owner must explicitly review epoch 33 and fingerprint the new caption,
+endpoint, route-legend and drawing-convention modules. Source epoch 30 contains
+the isolated caption fix. Complete schemas/bounds are in frame/aerodb/SPEC.md.

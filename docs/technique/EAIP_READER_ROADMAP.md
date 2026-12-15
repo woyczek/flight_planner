@@ -1,5 +1,108 @@
 # eAIP reader roadmap and session handoff
 
+## 15 December priority lot: source roles, missing axes and declared conventions
+
+Current reader epoch 33. Isolated caption-overprint fix: epoch 30. No source
+profile, Map/AeroDB caller, gate, active data or remote branch is changed. All raw
+hand exports retain sourceOnly/doute and now sourceRole=unqualified-turn: a
+published final turn may be an arrival raccord, not a complete traffic circuit.
+No role, exclusive aircraft use or operational permission is inferred from it.
+
+Priority 1, LFLE 32: achieved as a DECLARED reader scenario, not an implicit new
+default. The same original, supplied with source drawingConvention=circuit-
+strokes-v1, reads representative powered-aircraft MG and glider MD on 32, while
+14 keeps powered MD/glider MG. Each result references its own exact native turn
+and printed pattern. The 14 result is not copied to 32. Without the declaration,
+32 stays category-unread/doubt. Shared-use/operational qualification stays open
+in both modes. Caller/profile adoption and review are explicitly still pending.
+
+This opt-in measured symbol grammar is supported by the archived SIA cartographic
+criteria V2.2 (01 November 2022), ATT 18-14, physical page 151. Public original:
+https://www.sia.aviation-civile.gouv.fr/media/reglementation/file/r/e/recueil_de_crit_res_cartographiques_v.2.2.pdf
+SHA256 c61b254acf3eba6ed2be180e4584eba6fe8a945f4782b6aab5b257a3842bc5b6.
+It is an interpretation reference, not current-AIRAC/activity certification.
+It is retained under data/local/reader-session/vac-priority-2026-12-15/sources/.
+Round-dot/thin/other families are unsupported; no country/airport/publisher name
+selects the grammar. Declaration enters the existing cache key, never document
+identity. Explicit source category evidence keeps precedence over the convention.
+
+Priority 2, LFMI 15: remains OPEN after replay in default and declared modes.
+Powered MD is retained; the opposite round-dot MG remains category-unread. Its
+role/preference is not established by prohibiting gliders/ULM elsewhere in the
+text. MD remains a conditional candidate only, never preferredHand. On 33 the
+selected convention can retain representative powered MG, but the opposite MD
+round-dot remains unassigned. Neither preference line is closed.
+
+Priority 3, missing source associations: native 0.25-point heading-overprint
+groups recover LFSB's 15/33 axis names while retaining every original caption.
+The original axis pass has precedence; retry never replaces positive named-axis
+proof. Bounded local native endpoint turns read LFRN 14 MD, LFRS 21 MD and LFSB
+15 MG. The newly named source axis also lets the existing arrow-path lane retain
+LFSB 33 MG. These are source turn indications, not complete TDP certificates.
+The new local-turn family retains original commands, selected command indices,
+measured 15-125-degree turn and cumulative <=2-degree counterturn; no gaps are
+stitched and no geographic/base threshold is supplied.
+
+The user's LFSB schematic is retained privately as an ANNOTATION, never fed to a
+reader or treated as publisher ink. Its distinction between ARR/TDP/helicopter
+paths is required. The explicit native legend ARR/point E/RWY33 now yields a
+SEPARATE arrival-role candidate for C854:0, with its words, sample and source
+pattern. It is not recollated with the black circuit or the green helicopter
+path. Existing source turn 25 MD is preserved; the sketch's MG hypothesis does
+not silently flip it. The complete TDP/arrival roles still require review.
+
+Reference test ledger (OK = original replay preserves prior positive proof,
+native calage and source segments; no reading below is an absence certificate):
+
+| AD | Original replay | Source status / remaining requirement |
+| --- | --- | --- |
+| LFRN | OK, 7 pages | 14 MD now read, alongside 10 MD/28 MD/32 MG; parallel suffix ownership still open |
+| LFRS | OK, 8 pages | 21 MD now read; 03 powered MG/helicopter MD remain separate; complete roles open |
+| LFST | OK, 7 pages | Both source hands on 05/23 retained; full interpretation open |
+| LFTW | OK, 8 pages | 18 both hands, 36 MG retained; full family coverage open |
+| LFPN | OK, 12 pages | 07L/07R MD, 25L/25R MG retained; no unsuffixed guess |
+| LFBD | OK, 8 VAC +9 VACH pages | Originals kept separate; VACH trace family still unread |
+| LFLJ | OK, 6 pages | 22 MD retained; complete connection/conditions open |
+| LFLC | OK, 10 pages | 01 MD/08 MG/19 MG/26 MD retained; parallel suffix ownership open |
+| LFMI | OK, 8 pages + declared replay | 15/33 both source hands; round-dot category and preference OPEN |
+| LFMD | OK, 14 pages | 04 MD/17 MG/22 MG/35 MD retained; full conditions open |
+| LFLE | OK, 3 pages + declared replay | 32 powered MG/glider MD ONLY with declared convention; shared use/TDP qualification open |
+| LFMX | OK, 4 pages | Open 021/201-degree return retained; no invented named strip |
+| LFSB | OK, 10 pages | 15/33 axes and MG turn indications now retained; E→33 arrival separate; full TDP and 25 role/hand review open |
+| LFMN | OK, 9 pages | 22L/22R MG retained; helicopter/FATO associations open |
+| LFPB | OK, 9 pages | Human absence reference only, no automatic absence certificate |
+
+Mandatory twelve-reference corpus: 95 physical pages. Wider reference corpus:
+23 distinct VAC/VACH originals / 183 pages, including LFMG, LFML/LFMT VAC/VACH
+and LF271/LF330 VACH. Two additional SAME-byte declared scenarios are LFLE and
+LFMI; they do not increase the unique-document denominator. The 246-page
+cartographic criteria document is a separate interpretation reference, not an
+extra VAC in the coverage count. Private proofs are under data/local/reader-
+session/vac-priority-2026-12-15/. Byte fingerprints of all VAC modules stay stable
+through the final original replay. No original/active product is changed.
+
+Invented tests: 350 for the isolated caption fix, 388 for the final source lot.
+All pass. Exact bounds/one beyond cover records, overprints, native geometry,
+angles, cumulative counterturn, painted arrows, rows, words, route legends,
+convention bindings, work/output/source quotas and both automatic APIs. Every new
+pure helper has identical replay/no-IO/no-prior-product/no-base cases. Formatting:
+zero relevant web blocks. No noreg, Chromium, OCR installation or mass download.
+Only the missing public criteria original was newly retained; local originals
+were reused without refresh. No national completion score advances; measured
+VAC families remain stage 2, incomplete. Country mutualisation stays after the
+remaining VAC family/role qualification, not an implied new country capability.
+
+Resume rules: reread current origin/v3 SPEC and fixture README before writing;
+rebase before delivery; pure source+parameter readers, invented tests, SHA256 and
+physical page identity, one owner version, source-read/unknown cycle, no base or
+previous-product input, no aircraft/runway/permission defaults; commit only at
+the end, separate fixes/extensions, no push/install. Consumers must review epoch
+33 and fingerprint the new caption/endpoint/route-legend/convention modules.
+Next: qualify the LFMI dot family from a published meaning, not elimination;
+review LFLE shared-use/profile declaration; distinguish complete circuit/arrival
+roles at LFSB and resolve remaining parallel strip ownership. Do not mark the
+LFMI preference or global TDP coverage complete.
+
 ## 15 December extension lot: aircraft attribution and all-page conditions
 
 Reader epoch 29: epoch 28 added forward-category and literal text families;

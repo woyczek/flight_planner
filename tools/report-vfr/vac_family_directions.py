@@ -38,6 +38,14 @@ def read(pages,*,sha256,kind):
     check()
     if not isinstance(bound,dict) or not isinstance(bound.get('runway'),str) or not re.fullmatch(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?',bound['runway']) or bound.get('hand') not in ('MG','MD') or not isinstance(bound.get('family'),str) or bound.get('family') not in FAMILIES-{'unknown'} or not isinstance(bound.get('fragment'),str) or bound.get('fragment') not in byref or not isinstance(bound.get('source'),dict) or any(bound['source'].get(k)!=v for k,v in (('sha256',sha256),('page',number),('chartKind',kind))):raise ValueError('family direction forward binding')
     bindings.setdefault((bound['runway'],bound['hand'],bound['fragment']),set()).add(bound['family'])
+  conventions={};report=p.get('drawingConventionEvidence')
+  if report is not None:
+   if not isinstance(report,dict) or any(report.get(k)!=v for k,v in (('sha256',sha256),('page',number),('chartKind',kind))) or report.get('convention') not in (None,'circuit-strokes-v1') or not isinstance(report.get('rows'),list) or len(report['rows'])>128:raise ValueError('family direction convention source')
+   if report['rows'] and report['convention'] is None:raise ValueError('family direction undeclared convention')
+   for bound in report['rows']:
+    check()
+    if not isinstance(bound,dict) or not isinstance(bound.get('runway'),str) or not re.fullmatch(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?',bound['runway']) or bound.get('hand') not in ('MG','MD') or bound.get('family') not in ('powered-aircraft','glider') or not isinstance(bound.get('fragment'),str) or bound['fragment'] not in byref or not isinstance(bound.get('source'),dict) or any(bound['source'].get(k)!=v for k,v in (('sha256',sha256),('page',number),('chartKind',kind),('convention',report['convention']))):raise ValueError('family direction convention binding')
+    conventions.setdefault((bound['runway'],bound['hand'],bound['fragment']),set()).add(bound['family'])
   for row in p['circuits']:
    check();out['stats']['indications']+=1
    if out['stats']['indications']>MAX_ROWS:raise ValueError('family direction indication bound')
@@ -63,6 +71,10 @@ def read(pages,*,sha256,kind):
      if r['family']!='unknown' and r['role']!='departure':families.add(r['family'])
      if is_turn:
       turnstyles.add(r['style']);families.update(bindings.get((row['runway'],row['hand'],ref),()))
+   if not families:
+    for ref in matched:
+     check()
+     if ref in turnrefs or ref.split(':')[0] in turnrefs:families.update(conventions.get((row['runway'],row['hand'],ref),()))
    family=next(iter(families)) if len(families)==1 else 'unknown';style=next(iter(turnstyles)) if len(turnstyles)==1 else 'unread'
    evidence={'sha256':sha256,'page':number,'runway':row['runway'],'observedHand':row['hand'],'family':family,'turnStyle':style,'fragments':sorted(matched),'sourceRowId':row.get('id'),'sourceOnly':True}
    groups.setdefault(row['runway'],[]).append(evidence)

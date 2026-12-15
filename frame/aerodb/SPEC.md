@@ -3241,3 +3241,154 @@ geometry or invent a runway from its heading. All group occurrences remain in
 the separate evidence channel. A failed normalizer retains a bounded diagnostic
 and leaves the original axis read available. The sole owner reader version rises
 with this result change; no Map/AeroDB wiring, profile or installation is added.
+
+
+### Local native endpoint turns remain source indications, with unknown role
+
+vac_endpoint_turns.read(traces, axes, *, icao, kind, existing=()) reads only the
+same original's in-memory native commands/arrows/named-axis proof. Its result is
+exactly {schema,sha256,page,rows,unresolved,stats,requiresReview,unread}, schema=1;
+stats is {fragments,commands,samples,arrows,checks,rows}. It adds a source hand
+only when the existing source-axis association uniquely names the runway with
+its original name-position proof. No closest-axis/name, nominal QFU, new suffix,
+base threshold or cross-page inference is used.
+
+For each open fragment and both native encodings, the measured family follows
+the terminal contiguous native curved cluster, optionally followed by up to three
+straight commands totalling at most 40 pt. It stops at the preceding straight
+leg. Straight native controls must be monotone on their chord, within 0.25 pt,
+and their endpoint tangents within 5 degrees of the chord. Curves are m/l/c/v/y/h
+commands, without an extra move; closed paths cannot qualify. Each cubic is
+sampled at 17 fixed parameter positions, with its exact nonzero native endpoint
+tangents also included. All signed increments and joins are charged. Adjacent
+native tangents must meet within 15 degrees. Total local turn is 15-125 degrees;
+its cumulative opposite-signed turn must be at most 2 degrees, not a per-piece
+exemption. Both measured values are retained. The final native endpoint must lie
+INSIDE its own painted arrow's base-to-tip station window, within 1.5 pt across
+it and 15 degrees of the source arrow axis. No gap/extension beyond that native
+arrow is accepted. Each arrow must uniquely support that fragment and pass the
+unchanged runway-axis association. Ambiguous branches remain unresolved.
+
+Existing positive runway/hand rows are not replaced. This source channel runs
+AFTER the existing native/pattern/caption readers, so an extension cannot steal
+their previous proof merely by emitting the same hand first. A row uses the
+existing source-circuit fields and handMethod=published_native_endpoint_turn.
+Its source is {sha256,page,arrowRef,turnRef,turnRefs,turnPath,turnCommandIndices,
+shaftCommandIndices,reverse,signedTurnDegrees,counterTurnDegrees,
+diagramAxisPdfXY,runwayEvidence,geometryAdded}. turnPath is the full unchanged
+native command list; the indices identify existing commands, never new geometry.
+geometryAdded is false. Diagram positions are not geographic thresholds.
+
+A final turn may be an arrival raccord rather than a traffic circuit. Every
+new endpoint row therefore keeps arrival-or-circuit-role-unqualified, aircraft-
+family-unread and the existing conditions/geometry/base-crosscheck doubts.
+Moreover every exported raw hand from BOTH automatic APIs, regardless of its
+subordinate reader, now has mandatory sourceRole=unqualified-turn in addition to
+sourceOnly=true/verdict=doute/verdictReason=detecteur-en-echec. Raw hand evidence
+cannot be displayed as a complete TDP by dropping those fields. The separate
+explicit route-legend report and native geometry remain available for review.
+No absence, traffic permission or operational hand is established here.
+
+Limits per page: 512 fragments; 2-512 commands/fragment and 32768 commands total;
+20000 generated samples; 64 arrows/axes; 32 existing+new rows; 100000 charged
+checks and 1500000 finite compact JSON characters. Original coordinates stay
+within +/-10000 pt. Arrows are finite unit vectors coherent with their painted
+base/tip. Invalidity/budget refuses the whole supplement. The owner exposes
+endpointTurnCandidates on both APIs, with a 3000000-character/source ceiling
+and bounded unread diagnostics. Invented tests cover reflected/reversed curves,
+exact 15/125-degree turns, cumulative two-degree counterturn and next value,
+40-pt shaft, existing proof retention, painted-arrow containment, ambiguous axes,
+actual 512 fragments/32768 commands/64 arrows/64 axes/32 rows and their next item,
+exact work/sample/output bounds, full PDF calls on both APIs, source budget
+failure and identical no-IO/no-prior-product/no-base replay.
+
+### Explicit positioned route legends are separate from circuit inference
+
+vac_route_legends.read(roles, words) receives the same original page's native
+semantic paths and positioned words. Result is exactly {schema,sha256,page,
+chartKind,legends,rows,unresolved,stats,requiresReview,unread}, schema=1; stats is
+{words,paths,labels,checks,rows}. The measured closed label grammar is
+ARR/ARRIVAL/ARRIVEE or DEP/DEPARTURE/DEPART, optional ACFT, POINT, one printed
+1-5-character point identifier and RWY plus one printed runway designator. This
+is not an aircraft-category or permission grammar. Source words/boxes remain
+unchanged; fixed whitespace/accent/case normalization does not repair wording.
+
+A source legend sample is a black native horizontal m/l segment 8-100 pt long,
+within 0.25 pt horizontally, without arrow/circuit attachment. Its label must lie
+0-20 pt below it, centred within its x span and no more than 50 pt wider. Only the
+explicit dash-dot family is admitted. On this physical page, other native paths
+with the SAME normalized printed dash period and width can retain the unique
+legend's arrival/departure role and printed point/runway. Phase changes do not
+change its pattern. Multiple incompatible targets for one pattern keep all
+labels and yield conflicting-route-legends, never a nearest choice. The sample
+itself is not a flown route. No connector is painted between route fragments,
+arrivals, circuits or helicopter paths; user annotation colors are never input.
+
+A legend is {sampleFragment,sampleCommands,samplePattern,sampleWidthPt,role,
+point,runway,sourceWords}. A route row is {fragment,role,family,runways,point,
+source,requiresReview}; family stays unknown, source is {sha256,page,chartKind,
+legendIndices,geometryAdded:false}. No target point is geocoded or runway hand
+inferred. The owner retains routeLegendCandidates separately on both APIs.
+Limits: 4096 words of 500 characters, native finite word boxes, 1536 semantic
+paths, 64 matched labels, 512 commands per candidate path, 100000 charged checks,
+1500000 JSON characters/page and 3000000/source. Fixed regexes are anchored and
+linear. Limit/foreign/invalid input refuses the supplement; bounded diagnostics
+stay visible. Invented pairs cover ARR/DEP, original positions, absent/conflicting
+legends, nonmatching styles/widths, sample edges and next value, actual input
+bounds, work/output/source quotas and whole original PDFs on both APIs.
+
+### Drawing conventions are explicit interpretation parameters, never implicit
+
+An optional source parameter drawingConvention selects a CLOSED grammar value:
+null/absent (no selection) or circuit-strokes-v1. No publisher, country, airport,
+file name, host, age, unavailable activity or text prohibition selects it. Unknown
+values refuse the automatic input. The existing source-parameter normalization
+retains this field, and reader_cache_key includes it with source bytes and owner
+version. Selecting it changes no document sha256 identity. No declaration or
+caller is activated by delivering the reader.
+
+vac_drawing_conventions.read(roles, circuits, *, convention=None) returns exactly
+{schema,sha256,page,chartKind,convention,rows,unresolved,stats,requiresReview,
+unread}, schema=1. Stats is {paths,indications,bindings,checks}. With no explicit
+selection, rows is empty and drawing-convention-not-selected is retained. The
+opt-in grammar represents the measured conventional native symbol family: black
+1.3-1.52-pt solid strokes represent powered-aircraft; black long dashes of
+6+/-0.25 pt on and 3+/-0.25 pt off represent gliders, with equivalent repeated
+periods admitted. Source phase/width/array are retained, not rewritten. Thin ULM,
+dash-dot, round-dot, towing and other patterns are UNSUPPORTED, never inferred
+from the absence/prohibition of gliders or from another runway.
+
+A convention row is {runway,hand,fragment,family,rule,sharedUse,source,
+requiresReview}. rule is solid-representative or long-dash-glider; sharedUse is
+ALWAYS unqualified. Source is {sha256,page,chartKind,convention,strokePattern,
+strokeWidthPt}. This describes a representative printed symbol, not exclusive
+use or traffic permission; shared circuits can serve other aircraft. The hand
+must already be read on that EXACT native turn, runway and page. Endpoint turns
+whose arrival/circuit role remains unqualified cannot acquire a category this
+way. Explicit contrary category evidence yields explicit-category-disagrees;
+unsupported patterns yield unsupported-convention-pattern. No hand, runway,
+height, preferred direction or sister-runway category is generated.
+
+The owner exposes drawingConventionCandidates. The family summary may use the
+same-source/hand/fragment declaration ONLY if no explicit category was read;
+explicit role/glyph/pictogram evidence keeps precedence. Foreign/undeclared or
+malformed bindings refuse. Global doubt, review and no operational preference
+remain. Consumers must examine the declaration and its representative/shared
+qualification; a raw hand or a pattern alone is not a permission.
+
+Limits: 1536 role paths, 32 hand rows, 512 references/row, 128 retained bindings,
+50000 charged checks, 500000 finite JSON characters/page and 3000000/source.
+All failures remain explicit; input counts do not bypass work/output ceilings.
+Invented tests cover absent/explicit selection, both hands, solid/long-dash and
+unsupported dot/thin/other families, exact pattern limits, explicit-source
+precedence, foreign sources, 128 actual bindings and next item, work/output
+bounds, whole PDF APIs, source quota failure, parameter-sensitive cache keys and
+identical no-IO/no-prior-product/no-base replay. The single owning reader version
+covers every new subordinate; none defines a competing parser epoch.
+
+The interpretation reference for this opt-in measured family is the SIA Recueil
+de criteres cartographiques V2.2 (01 November 2022), ATT 18-14, physical PDF page
+151: https://www.sia.aviation-civile.gouv.fr/media/reglementation/file/r/e/recueil_de_crit_res_cartographiques_v.2.2.pdf
+The archived original/provenance remains private under data/local. This reference
+does not certify a current AIRAC, source precision, activity or national
+coverage. It justifies a DECLARED drawing grammar, not automatic activation.
