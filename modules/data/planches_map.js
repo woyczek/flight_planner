@@ -15,6 +15,9 @@ import {
   paintTraces
 } from './planches_traces.js';
 import {
+  paintAids
+} from './planches_aids.js';
+import {
   fill,
   num,
   runwayLines
@@ -107,6 +110,7 @@ export function createPane(host, {
     adjust = null,
     seen = null, // la planche posée : { georef, aircraft }
     traces = null, // les tracés lus pour elle (planches_traces.js)
+    aids = null, // l'aide de calage lue pour elle (planches_aids.js) : les points de la base sous la planche
     seq = 0,
     ctrl = null,
     gone = false;
@@ -136,7 +140,13 @@ export function createPane(host, {
     const ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    if (!map || !seen || !traces) return;
+    if (!map || !seen) return;
+    // l'aide de calage d'abord (elle est SOUS les tracés), puis les tracés
+    paintAids(ctx, (lat, lon) => map.project([lon, lat]), aids, {
+      w,
+      h
+    });
+    if (!traces) return;
     paintTraces(ctx, (lat, lon) => map.project([lon, lat]), traces, {
       box: seen.georef.box,
       corners: adjust ? adjust.current() : seen.georef.corners
@@ -311,6 +321,7 @@ export function createPane(host, {
     drop();
     seen = null;
     traces = null;
+    aids = null;
     repaint();
     slider.hidden = true;
     pageBox.hidden = true;
@@ -454,6 +465,11 @@ export function createPane(host, {
     /** Les tracés de la planche posée (null : aucun). */
     traces(data) {
       traces = data;
+      repaint();
+    },
+    /** L'aide de calage de la planche posée (null : aucune). */
+    aids(data) {
+      aids = data;
       repaint();
     },
     /** La bascule « Ancienne page / Nouvelle page » (l'écran la remplit), ou rien. */

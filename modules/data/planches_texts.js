@@ -551,6 +551,33 @@ export const TXP = {
     '{n} Karten aus der Liste ausgeschlossen: Ihre Kalibrierung ist unlesbar.',
     '{n} cartas excluidas de la lista: su calibración es ilegible.'
   ],
+  // l'aide de calage : les points de la base sous la planche (SID, STAR, approches) ; les mots de la légende et les phrases vraies quand rien n'est montré
+  legendAids: ['Aides radio et points (base)', 'Radio aids and points (base)', 'Funknavigationshilfen und Punkte (Datenbasis)',
+    'Ayudas radio y puntos (base)'
+  ],
+  legendProcs: ['Procédures du terrain (base)', 'Procedures of the airfield (base)', 'Verfahren des Flugplatzes (Datenbasis)',
+    'Procedimientos del aeródromo (base)'
+  ],
+  aidsNotes: {
+    noAirfield: ['Ce terrain n’est pas dans la base de ce poste : pas de points de la base pour aider à caler.',
+      'This airfield is not in the database of this computer: no points of the base to help calibrate.',
+      'Dieser Flugplatz ist nicht in der Datenbank dieses Rechners: keine Punkte der Datenbasis als Hilfe beim Kalibrieren.',
+      'Este aeródromo no está en la base de este equipo: no hay puntos de la base que ayuden a calibrar.'
+    ],
+    noPainter: ['Les points de la base ne peuvent pas encore être dessinés sous la planche.',
+      'The points of the base cannot yet be drawn under the chart.',
+      'Die Punkte der Datenbasis können noch nicht unter dem Blatt gezeichnet werden.',
+      'Los puntos de la base aún no se pueden dibujar bajo la carta.'
+    ],
+    none: ['La base n’a ni aide radio, ni point, ni procédure à montrer ici.',
+      'The base has no radio aid, point or procedure to show here.',
+      'Die Datenbasis hat hier keine Funkhilfe, keinen Punkt und kein Verfahren zu zeigen.',
+      'La base no tiene aquí ninguna ayuda radio, punto ni procedimiento que mostrar.'
+    ],
+    unread: ['Les points de la base ne se lisent pas pour l’instant.', 'The points of the base cannot be read for now.',
+      'Die Punkte der Datenbasis lassen sich im Moment nicht lesen.', 'Los puntos de la base no se pueden leer por ahora.'
+    ]
+  },
   plateBad: ['Planche illisible : elle n’est pas affichée.', 'Unreadable chart: it is not shown.',
     'Blatt nicht lesbar: Es wird nicht angezeigt.',
     'Carta ilegible: no se muestra.'

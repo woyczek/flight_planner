@@ -43,6 +43,7 @@ export const meta = {
     '../../frame/lib/busy.js', // SOG-0658 : les mots du cadre (SETS, VERBS) pour le nom de l'opération en cours (busy.js)
     // Maintenance › Cartes, volet « Planches » (#data?view=planches) ; la planche est dessinée par le bloc de la Carte (chart_overlay.js)
     'planches.js', 'planches_map.js', 'planches_model.js', 'planches_ship.js', 'planches_texts.js', 'planches_traces.js',
+    'planches_aids.js',
     'plate_adjust.js',
     '../maps/chart_overlay.js',
     '../maps/state.js', '../maps/texts.js', '../../frame/lib/geo.js',

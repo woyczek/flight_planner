@@ -107,6 +107,12 @@ def _stub(cfg):
     cfg.reads = [];
     A.chartOriginal = async sha => cfg.reads.push(sha) && cfg.broken === sha ? { ok: false, error: 'not-on-disk' } : { ok: true, bytes: bytes(cfg.pdf) };
     A.runways = async icao => { const a = cfg.airfields.find(x => x.icao === icao); return a ? [{ id: '09', lat: a.lat - .004, lon: a.lon - .03 }, { id: '27', lat: a.lat + .004, lon: a.lon + .03 }] : [] };
+    // the reads of the base for the calibration aid (AeroDB: aerodromes, navaids, points, procedures); what was asked is kept for the case
+    if (cfg.aids) { window.__pl = window.__pl || {}; window.__pl.aidQueries = [];
+      A.aerodromes = async q => cfg.airfields.filter(a => a.icao === q.icao && !(cfg.aids.missing || []).includes(a.icao));
+      A.navaids = async q => { window.__pl.aidQueries.push({ what: 'navaids', bbox: q.bbox }); return structuredClone(cfg.aids.navaids || []) };
+      A.points = async q => { window.__pl.aidQueries.push({ what: 'points', bbox: q.bbox }); return structuredClone(cfg.aids.points || []) };
+      A.procedures = async (icao, q) => { window.__pl.aidQueries.push({ what: 'procedures', icao, kind: q.kind, runway: q.runway || '' }); return structuredClone((cfg.aids.procs || {})[q.kind] || []) } }
     A.vfrRoutes = async icao => { const a = cfg.airfields.find(x => x.icao === icao); return a ? { ad: icao, points: [{ code: 'E', lat: a.lat + .03, lon: a.lon + .08 }, { code: 'W', lat: a.lat - .02, lon: a.lon - .08 }] } : null };
     A.chartVerdict = async v => { if (cfg.refuse) return { state: 'refused', reason: cfg.refuse }; cfg.writes.push(structuredClone(v));
       const i = cfg.cards.findIndex(c => key(c) === key(v)), c = cfg.cards[i], token = 't' + cfg.writes.length; cfg.hist[token] = structuredClone(c);
@@ -1216,3 +1222,74 @@ def l1423(c):
     reading = re.search(r"  absentReading: \[(.*?)\],\n", mine, re.S).group(1)
     ours = re.findall(r"'((?:[^'\\]|\\.)*)'", reading)
     c.eq(ours, sentences, 'the four sentences of the reading are those of the Map')
+
+
+# a painter of the case in the place of the Carte's (modules/maps/paint_aids.js, Features): it keeps what it is given, and cuts a procedure in parts where a point has no position
+_AIDS_PAINTER = """async () => { const url = performance.getEntriesByType('resource').map(e => e.name).find(n => n.includes('/planches_aids.js'));
+  const m = await import(url); window.__pl.aidsPainted = [];
+  m.usePainter({ paintAids(ctx, toC, o) { window.__pl.aidsPainted.push({ navaids: o.navaids.length, points: o.points.length, procs: o.procedures.map(p => p.parts.map(q => q.length)), W: o.W, H: o.H, dark: o.dark });
+      ctx.fillStyle = '#0b7285'; for (const p of [...o.navaids, ...o.points]) { const q = toC(p.lat, p.lon); ctx.fillRect(q.x - 4, q.y - 4, 8, 8) }
+      ctx.strokeStyle = '#0b7285'; ctx.lineWidth = 2; for (const pr of o.procedures) for (const part of pr.parts) { ctx.beginPath(); part.forEach((p, i) => { const q = toC(p.lat, p.lon); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y) }); ctx.stroke() }
+      return { navs: o.navaids.length, points: o.points.length } },
+    procTraces(rec, legs) { const parts = [[]]; for (const p of legs) { if (Number.isFinite(p.lat) && Number.isFinite(p.lon)) parts.at(-1).push({ lat: p.lat, lon: p.lon }); else if (parts.at(-1).length) parts.push([]) }
+      return { parts: parts.filter(x => x.length) } } }) }"""
+
+
+@case('L1417', 'Cartes: the calibration aid — under the chart, the radio aids, the named points and the procedures of the airfield that suit its kind (SID, STAR, approaches), the legend names them, a true sentence when there is nothing to show; the VAC keep what they have',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='the ergonomist’s request of 15 Dec 2026: the same mechanism as « Piste (base) », the painters of the Carte, no anchor tool; the proof will be an invented SID')
+def l1417(c):
+    if c.width < 1000:
+        return
+    a = next(x for x in AIRFIELDS if x['icao'] == 'LFXC')
+    near = lambda dx, dy, **k: {'lat': a['lat'] + dy, 'lon': a['lon'] + dx, **k}
+    aids = {'navaids': [near(.03, .02, id='MPE', type='VOR'), near(-.04, -.01, id='MP', type='NDB')], 'points': [near(.01, -.03, id='KOLAT')],
+            'procs': {'SID': [{'id': 'LFXC.SID.PELE2B.14', 'kind': 'SID', 'name': 'PELE 2B', 'points': [near(0, 0), near(.02, .02), {'id': 'GONE'}, near(.05, .05)]}],
+                      'STAR': [{'id': 'LFXD.STAR.MOUET3C', 'kind': 'STAR', 'name': 'MOUET 3C', 'points': [near(0, 0), near(.03, 0)]}],
+                      'APP': [{'id': 'LFXB.APP.ILS27', 'kind': 'APP', 'name': 'ILS 27', 'points': [near(0, 0), near(.04, 0)]}]},
+            'missing': ['LFXD']}
+    _open(c, aids=aids)
+    key = lambda one, ad: f'[data-planches] [data-key="{SHA[one]}:1:{ad}"]'
+    note = lambda: c.text('[data-planches] [data-aids-note]') if c.count('[data-planches] [data-aids-note]') else ''
+
+    def pick(one, ad, chip='pending'):
+        c.tap(f'[data-planches] [data-chip={chip}]')
+        c.tap(key(one, ad))
+        _plate_shown(c)
+
+    asked = lambda: c.js('window.__pl.aidQueries')
+    pick('sid', 'LFXC')
+    c.until("!!document.querySelector('[data-planches] [data-aids-note]')", what='the sentence about the aid')
+    fr = c.lang == 'fr'
+    if fr:
+        c.ok('ne peuvent pas encore être dessinés' in note(), note(), 'without the painter of the Carte, it is said')
+    c.js(_AIDS_PAINTER)
+    pick('vac', 'LFXA')
+    c.eq(asked(), [], 'a chart of another kind than SID, STAR and approaches (the VAC) reads nothing')
+    c.eq(c.count('[data-planches] .pl-legend [data-k=aids]') + c.count('[data-planches] .pl-legend [data-k=procs]'), 0, 'and has no line of legend for the aid')
+    pick('sid', 'LFXC')
+    c.until("!!document.querySelector('[data-planches] .pl-legend [data-k=aids]')", what='the legend names the aid')
+    c.settle()
+    got = c.js('window.__pl.aidsPainted.at(-1)')
+    c.eq((got['navaids'], got['points'], got['procs']), (2, 1, [[2, 1]]), 'the aids and the points are given as they are, the procedure in parts: the gap of a point without position stays')
+    c.ok(got['W'] > 100 and got['H'] > 100, str(got), 'the size of the canvas is given')
+    q = asked()
+    c.eq([x['kind'] for x in q if x['what'] == 'procedures'], ['SID'], 'a SID asks the SID of the airfield')
+    c.eq([x['runway'] for x in q if x['what'] == 'procedures'], ['14'], 'for the runway of the chart')
+    box = next(x['bbox'] for x in q if x['what'] == 'navaids')
+    c.ok(box[0] < a['lon'] < box[2] and box[1] < a['lat'] < box[3], str(box), 'the area asked surrounds the chart, laid at its airfield')
+    c.eq(c.count('[data-planches] .pl-legend [data-k=procs]'), 1, 'the legend names the procedures too')
+    if fr:
+        c.eq(c.js("[...document.querySelectorAll('[data-planches] .pl-legend li')].map(x => x.textContent.trim())").count('Aides radio et points (base)'), 1, 'the words of the legend')
+    _shot(c, 'L1417_aide_de_calage')
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(key('star', 'LFXD'))
+    c.until("!!document.querySelector('[data-planches] [data-gesture=byHand]:not([disabled])')", what='the page of the STAR is shown')
+    # a page that was never calibrated: the aid comes when the chart is laid at its airfield to be moved by hand
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel')
+    c.until("!!document.querySelector('[data-planches] [data-aids-note]')", what='the airfield is not in the base: said')
+    if fr:
+        c.ok("n’est pas dans la base" in note(), note(), 'a base without this airfield says it')
+    pick('ils', 'LFXB')
+    c.until("window.__pl.aidQueries.some(x => x.kind === 'APP')", what='an approach asks the approaches')

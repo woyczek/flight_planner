@@ -20,6 +20,9 @@ import {
   createShip
 } from './planches_ship.js';
 import {
+  readAids
+} from './planches_aids.js';
+import {
   esc
 } from './state.js';
 
@@ -105,6 +108,8 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend i{width:22px;height:4px;flex:none;background:#777}
 [data-planches] .pl-legend i[data-k=runway]{background:#7b1fa2}
 [data-planches] .pl-legend i[data-k=vfr]{width:10px;height:10px;margin:0 6px;border-radius:50%;background:#e8590c}
+[data-planches] .pl-legend i[data-k=aids]{width:10px;height:10px;margin:0 6px;background:#0b7285}
+[data-planches] .pl-legend i[data-k=procs]{background:#0b7285}
 [data-planches] .pl-legend i[data-k=reviewed]{background:#111}
 [data-planches] .pl-legend i[data-k=unreviewed]{height:6px;box-sizing:border-box;background:none;border:2px solid #111}
 [data-planches] .pl-cand{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -191,7 +196,7 @@ function drawSide() {
       .fromPublisher : TXP.fromAuto;
     return put(side,
       `<div class="pl-fact" data-tone="info"><strong data-scale>${esc(adjustLine(V.adjust.session.corners(), V.adjust.box, t, lang()))}</strong><span>${esc(t(from))}</span></div>
-<p class="pl-help">${esc(t(TXP.adjustHelp))}</p><div class="pl-gestures"><button type="button" class="f-btn primary" data-save ${V.writing ? 'disabled' : ''}>${esc(t(TXP.save))}</button><button type="button" class="f-btn" data-cancel>${esc(t(TXP.cancel))}</button></div>`
+<p class="pl-help">${esc(t(TXP.adjustHelp))}</p><div class="pl-gestures"><button type="button" class="f-btn primary" data-save ${V.writing ? 'disabled' : ''}>${esc(t(TXP.save))}</button><button type="button" class="f-btn" data-cancel>${esc(t(TXP.cancel))}</button></div>${legendHtml(aidsLegend())}${aidsNote(V.aids)}`
     );
   }
   const fact = M.factOf(c, t, TXP, lang(), V.ship?.wasOf(c)),
@@ -215,13 +220,13 @@ function drawSide() {
     tr = shown?.ok && shown.onMap ? V.traces : null,
     legend = shown?.ok && shown.onMap ? [shown.runway && ['runway', TXP.legendRunway], shown.vfr && ['vfr', TXP.legendVfr], tr?.reviewed
       .length && ['reviewed', TXP.legendReviewed], tr?.candidates.length && ['unreviewed', TXP.legendUnreviewed],
-      ['plate', TXP
+      ...aidsLegend(), ['plate', TXP
         .legendPlate
       ]
-    ].filter(Boolean).map(([k, row]) => `<li><i data-k="${k}" aria-hidden="true"></i>${esc(t(row))}</li>`).join('') : '';
+    ].filter(Boolean) : [];
   put(side,
     `<div class="pl-fact" data-tone="${fact.tone}"><strong>${esc(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
-<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why && !(noBox && canWrite()) ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}</div>${legend ? `<ul class="pl-legend">${legend}</ul>` : ''}${tracesBlock(tr)}`
+<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why && !(noBox && canWrite()) ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}</div>${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
   );
 }
 
@@ -260,6 +265,21 @@ async function withdraw(undo) {
   draw();
 }
 
+/** Les lignes de légende de l'aide de calage : seulement ce que la base a donné (les aides et points, les procédures). */
+function aidsLegend() {
+  const a = V.aids && !V.aids.note ? V.aids : null;
+  return [a && (a.navaids.length || a.points.length) && ['aids', TXP.legendAids], a?.procedures.length && ['procs', TXP.legendProcs]]
+    .filter(Boolean);
+}
+
+/** Une légende : une ligne par couple [clé, texte] ; rien quand il n'y en a pas. */
+const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, row]) => `<li><i data-k="${k}" aria-hidden="true"></i>${esc(t(row))}</li>`).join('')}</ul>` : '';
+
+/** La phrase de l'aide de calage quand il n'y en a pas à montrer (jamais une couche vide et muette). */
+function aidsNote(a) {
+  return a?.note ? `<p class="pl-why" data-aids-note>${esc(t(TXP.aidsNotes[a.note]))}</p>` : '';
+}
+
 /** Sous la légende : la phrase des tracés quand il n'y en a pas à montrer, ou chaque candidat avec « Refuser ce tracé ». */
 function tracesBlock(tr) {
   if (!tr) return '';
@@ -274,10 +294,14 @@ async function loadTraces() {
   const me = V,
     c = cardOf(me.key);
   if (!c || !me.plate?.onMap || me.which === 'old') return;
-  const data = await readTraces(me.ctx.aerodb, c);
+  // l'aide de calage (les points de la base sous la planche) se lit avec les tracés : un genre qui n'en a pas rend null
+  const corners = startGeoref(c)?.georef.corners,
+    [data, aids] = await Promise.all([readTraces(me.ctx.aerodb, c), corners ? readAids(me.ctx.aerodb, c, corners) : null]);
   if (V !== me || cardOf(me.key) !== c || !me.plate?.onMap || me.which === 'old') return;
   me.traces = data;
+  me.aids = aids;
   me.pane.traces(data);
+  me.pane.aids(aids);
   drawSide();
 }
 
@@ -360,6 +384,7 @@ async function showPlate(keepView = false) {
   if (!c) return;
   me.plate = null;
   me.traces = null;
+  me.aids = null;
   drawSide();
   const old = me.which === 'old' && c.previous,
     r = await me.pane.show(c, old ? {
@@ -815,6 +840,7 @@ export async function mountPlanches(el, ctx) {
     which: 'new',
     plate: null, // ce que le volet de carte a affiché : { ok, onMap, runway, vfr }
     traces: null, // les tracés lus pour la planche affichée : { note, candidates, reviewed }
+    aids: null, // l'aide de calage lue pour elle : { navaids, points, procedures, note } (null : ce genre n'en a pas)
     adjust: null,
     writing: false,
     pane: null,
