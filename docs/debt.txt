@@ -254,8 +254,8 @@ documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain typed-only pi
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain retained native caption overprints and the conservative retry of unnamed source axes (epoch 30). | SOG-0855
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain endpoint-turn/arrival distinctions, explicit route legends and declared representative drawing conventions with remaining source-role/category doubts (epoch 33). | SOG-0855
 
-documentation | tools/proc_rowspan_html.py | added | Explain native HTML coding scope, optional matching GEN datum and units, source identities and retained partial refusals before owner integration. | SOG-0754
+documentation | tools/proc_rowspan_html.py | new | Explain native HTML coding scope, optional matching GEN datum and units, source identities and retained partial refusals before owner integration. | SOG-0754
 
 documentation | tools/aip/readers/detached_package.py | changed | Explain shared physical-column variants, paired source dates, required datum originals and explicitly unread track and availability. | SOG-0754
 
-documentation | frame/aerodb/sources/albcontrol.json | added | Explain the whole-edition Albanian deposit and covered ENR parts; distinguish the unregistered joint SMATSA proposal and its unresolved acquisition from installed coverage. | SOG-0754
+documentation | frame/aerodb/sources/albcontrol.json | new | Explain the whole-edition Albanian deposit and covered ENR parts; distinguish the unregistered joint SMATSA proposal and its unresolved acquisition from installed coverage. | SOG-0754
