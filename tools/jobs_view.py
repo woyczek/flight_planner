@@ -33,6 +33,7 @@ BY_VERB = {
     ('base', 'ead-update'): ('clean', 'taken-stays', 'attempt-consumed'),
     ('base', 'build'): ('clean', 'zone-not-installed', ''),             # l'installation d'une zone (fichiers, échange, commit) est sous bouclier : jamais coupée au milieu
     ('ground', 'fetch'): ('clean', 'nothing-undone', ''),               # les écritures (fichier, index, commit) sont sous bouclier
+    ('base', 'charts-build'): ('clean', 'done-stays', ''),              # SOG-0929 : la lecture des cartes (de fond) est lue avant chaque carte, ce qui est lu est gardé (point de reprise écrit par remplacement atomique) : « Ce qui est déjà fait reste »
     ('vfr', 'fetch'): ('clean', 'taken-stays', ''),
     ('vfr', 'build'): ('clean', 'nothing-undone', ''),                  # l'arrêt est lu avant d'écrire
     ('vfr', 'purge'): ('clean', 'done-stays', ''),

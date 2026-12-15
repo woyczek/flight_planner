@@ -1145,7 +1145,7 @@ def k1666(c):
     c.eq(sorted({v['stop'] for v in every.values()}), ['clean', 'forbidden', 'late'], 'the three classes are all used', what='classes')
     c.eq([k for k, v in every.items() if v['effect'] not in V.EFFECTS + ('',) or v['also'] not in V.EFFECTS + ('',) or v['cause'] not in V.CAUSES + ('',)], [], 'every effect and every cause is of the closed lists', what='closed')
     c.eq([k for k, v in every.items() if (v['stop'] in ('clean', 'late') and (not v['effect'] or v['cause'])) or (v['stop'] == 'forbidden' and (v['effect'] or not v['cause']))], [], 'a clean or late verb says its consequence and no cause; a forbidden one says its cause and no consequence', what='shape')
-    c.eq([V.stop_of(k)['cause'] for k in (('base', 'collect'), ('base', 'charts-build'), ('aircraft', 'fetch'), ('aircraft', 'build'), ('gesture', 'run'))], ['unproven'] * 5, 'base/collect, base/charts-build, aircraft/fetch, aircraft/build and an unknown verb: forbidden « unproven »', what='unproven')
+    c.eq([V.stop_of(k)['cause'] for k in (('base', 'collect'), ('aircraft', 'fetch'), ('aircraft', 'build'), ('gesture', 'run'))], ['unproven'] * 4, 'base/collect, aircraft/fetch, aircraft/build and an unknown verb: forbidden « unproven »', what='unproven')
     c.eq((V.stop_of(('route', 'import-rad'))['cause'], V.stop_of(('signalement', 'ajouter'))['cause'], V.stop_of(('base', 'build'))['effect'], V.stop_of(('route', 'compute'))['effect']),
          ('rad-write', 'report', 'zone-not-installed', 'runs-to-end'), 'the import of the RAD (in writing) and a report are forbidden with their cause; a zone build leaves the zone not installed; a computation runs to its end', what='named')
     c.eq([k for k in J.PARALLEL if k in found and (V.stop_of(k)['stop'], V.stop_of(k)['effect']) != ('clean', 'nothing-undone')], [], 'every verb of the lane PARALLEL (a read that writes nothing, not even a cache: K1461) is clean, nothing undone', what='reads')
@@ -1538,4 +1538,28 @@ def k1767(c):
             c.eq(('base/build' in jr, 'base/charts-verdict' in jr), (True, False), 'the journal of the last results has the construction and not the note', what='journal')
         finally:
             slow.set()
+            gate.set()
+
+
+@case('K1768', 'The reading of the charts is listed for what it is: stopped from the screen as « what is already done stays » (not « nothing is undone », not forbidden), asked by the launcher itself for « keep fresh », in the running entry and in the queue',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0929 (lot 4; the ergonomist reading the badge: the sentence of the stop and the motive of a job the launcher starts alone)')
+def k1768(c):
+    import jobs_view
+    c.eq(jobs_view.stop_of(('base', 'charts-build')), {'stop': 'clean', 'effect': 'done-stays', 'also': '', 'cause': ''}, 'the class and the consequence of the verb', what='stop_of')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        J, jobs, clk, gate, runs = _charts_world(td)
+        try:
+            jobs.start('proc', 'build', {}, author='TST')
+            jobs.cur.thread.join(5)
+            q = jobs_view.listing(jobs)['queue']
+            c.eq([(e['set'], e['verb'], e['why'], e['stop'], e['effect']) for e in q], [('base', 'charts-build', 'keep-fresh', 'clean', 'nothing-undone')], 'queued after the build: motive keep-fresh; cutting a request that has not started undoes nothing', what='queued')
+            clk[0] = 6.0
+            jobs.resume_tick()
+            p = jobs_view.listing(jobs)['place']
+            c.eq((p['verb'], p['why'], p['stop'], p['effect'], p['background']), ('charts-build', 'keep-fresh', 'clean', 'done-stays', True), 'running: the same, and background', what='running')
+            # the pilot can stop it from the screen (not forbidden)
+            r = jobs_view.cancel(jobs, {'id': p['id'], 'via': 'list'})
+            c.eq((r.get('ok'), r.get('stop'), r.get('effect')), (True, 'clean', 'done-stays'), 'stopped from the list, with its consequence', what='cancel')
+        finally:
             gate.set()
