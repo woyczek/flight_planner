@@ -701,7 +701,7 @@ def merge_raw(path, raw):
         return win, {'how': 'registre (version la plus haute)'}, lose, side
     # le registre réduit (SOG-0341, Sécurisation) : un fichier REMPLACÉ en entier à chaque export ; sur un conflit la version de CE POSTE gagne, aucun champ du fichier ne décide (une date, par exemple, serait écrite par le pilote qui veut gagner), pas de copie
     # dans _conflits/ (une table entière). Limite écrite : un fichier trafiqué poussé SANS conflit est repris par tous jusqu'au prochain export d'un poste honnête
-    if path.endswith('registry/fr_immat.json'):
+    if path.endswith(('registry/fr_immat.json', 'registry/fr_models.json')):      # la table des modèles (lot 5a) suit le registre : même règle
         return (raw[2] if raw[2] is not None else raw[3]), {'how': 'registre réduit (la version de ce poste)'}, None, ''
     # une fiche par fichier : supprimée d'un côté, modifiée de l'autre → gardée ; sinon la plus récente
     if raw[2] is None or raw[3] is None:

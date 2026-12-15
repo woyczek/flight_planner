@@ -438,6 +438,15 @@ def recognise(path, hint='', today=None, data=None):
     raise Refused('type', 'ni zip, ni JSON, ni PDF, ni XML')
 
 
+def _registry_models(base, publish):
+    """SOG-0341 lot 5a : la table « modèle du registre → codes OACI candidats » (tools/registry_models.py) refaite avec le registre ; { lines, published?, why? } — jamais une exception (sans Doc 8643 sur ce poste : { lines: 0, why: 'no-doc' })."""
+    import registry_models
+    try:
+        return registry_models.update(base, publish)
+    except OSError:
+        return {'lines': 0, 'why': 'write'}
+
+
 def _publish_registry(base):
     """SOG-0341 : le registre dérivé (cinq colonnes) écrit dans le dépôt des données, registry/fr_immat.json ; { published: True } ou { published: False, why } — 'no-repo' (data/ n'est pas un dépôt git : rien à partager), 'merge-pending' (une fusion attend : rien n'est
     écrit dans data/), ou le code d'un refus de la revalidation. Le fichier n'est envoyé qu'à « Synchroniser » (data_sync.GESTURE_ONLY)."""
@@ -448,7 +457,8 @@ def _publish_registry(base):
             return {'published': False, 'why': 'no-repo'}
         if data_sync.merge_pending(base):
             return {'published': False, 'why': 'merge-pending'}
-        return registry_fr.publish(os.path.join(base, 'local', 'registry'), base)
+        res = registry_fr.publish(os.path.join(base, 'local', 'registry'), base)
+        return {**res, 'models': _registry_models(base, True)}
     except registry_fr.RegistryError as e:
         return {'published': False, 'why': e.code}
     except OSError:
@@ -1095,7 +1105,8 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
             finally:
                 _drop(tmp)
             pub = _publish_registry(base)      # SOG-0341 : le dérivé à cinq colonnes aussi dans le dépôt privé du groupe (le téléphone l'a ; Q-0060 : oui)
-            return 200, {'ok': True, 'source': 'registry_fr', 'zone': '', 'name': registry_fr.OUT_NAME, 'rows': res['rows'], 'skipped': res['skipped'], 'date': res['date'], 'size': got, 'replaced': True, 'sha256': h.hexdigest(), 'published': pub['published'], **({'notPublished': pub['why']} if not pub['published'] else {})}
+            pub.setdefault('models', _registry_models(base, False))      # lot 5a : la table des modèles suit le registre ; sans dépôt ou sans publication, gardée sur ce poste seulement
+            return 200, {'ok': True, 'source': 'registry_fr', 'zone': '', 'name': registry_fr.OUT_NAME, 'rows': res['rows'], 'skipped': res['skipped'], 'date': res['date'], 'size': got, 'replaced': True, 'sha256': h.hexdigest(), 'published': pub['published'], **({'notPublished': pub['why']} if not pub['published'] else {}), 'models': pub['models']}
         dest = os.path.join(folder, info['name'])
         digest = h.hexdigest()
         replaced = True

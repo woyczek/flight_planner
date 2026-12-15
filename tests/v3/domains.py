@@ -408,6 +408,7 @@ RULES = [
     ('tools/regen/base_charts.py', ['K1776'], 'SOG-0903 lot 4: the progress of the readings of charts, rank of the kind read from one closed list, the count that never goes down'),
     ('frame/aerodb/chart_pages.js', ['K1777', 'K1779'], 'SOG-0903 lot 4: the fourth cause of a chart not served yet, reading, from the state of the charts of the workstation and whether the reading runs'),
     ('tools/charts_verdict.py', ['K1778'], 'SOG-0903 lot B1: the verdicts of the owner on the charts, strict arguments, a known card, a bounded atomic file, undo, the Map follows'),
+    ('tools/registry_models.py', ['K1805'], 'SOG-0341 lot 5a: the table « model of the register → candidate ICAO codes » (the written rule, k-anonymity before writing, rebuilt at write and at read, the verb aircraft/registry gives `codes`)'),
     ('tools/charts_delivery.py', ['K1803'], 'SOG-0903 lot B2 (a): the verdicts delivered with the suite (untrusted file, same PDF only, the owner wins, notApplied) and the export of the owner\'s own (complete, atomic, only with a git folder, withdrawals)'),
     ('frame/aerodb/chart_pages.js', ['K1804'], 'SOG-0903 lot B2 (a): AeroDB.chartDeliveryPlan / chartDeliver / chartWithdraw / chartWithdrawUndo, the answers revalidated, the six gestures in the API'),
     ('tools/charts_queue.py', ['K1772', 'K1803'], 'SOG-0903 lot 2 (lot A): the queue of the charts to check, base/charts { action: queue }, read only, closed fields, no path or file name'),

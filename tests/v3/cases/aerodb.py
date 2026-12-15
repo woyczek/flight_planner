@@ -32788,3 +32788,72 @@ def k1710(c):
     c.ok(rc == 0 and any('prêt.' in l and 'lecture des PDF' in l for l in out) and out[-2].startswith('!! Groupe') and 'NON OFFERT' in out[-2], str(out[-3:]), 'upgraded: the PDF group is ready; the OCR group, not offered on this Python, stays in the banner (no « ready » for it), the code stays 0 (not an error)', what='upgraded')
     rc, out = play('fr', 'o', (3, 14, 7), [dict(have, **{'rapidocr-onnxruntime': '1.2.3'}), dict(have, pypdfium2='5.15.2', **{'rapidocr-onnxruntime': '1.2.3'})])
     c.ok(not any('OCR' in l and 'prêt.' in l and 'pas prêt' not in l and 'PRÊT' not in l for l in out[out.index('Versions visibles maintenant :'):] if not l.startswith('!!')) and any('non offert avec ce Python' in l for l in out) and out[-2].startswith('!! Groupe') and 'NON OFFERT' in out[-2], str(out[-6:]), 'a group NOT OFFERED on this Python never ends on « prêt », even when its libraries are there (the user read « OCR : ready » under the banner)', what='not offered never ready')
+
+@case('K1805', 'The table « model of the register → candidate ICAO codes » (SOG-0341 lot 5a, tools/registry_models.py): the rule is written once (maker word in the Doc 8643 + the model beginning with the key of a type, on a boundary, the longest key wins, at most seven codes), '
+      'the table keeps no registration, no serial number, no aerodrome and no maker that the register itself blanked (k-anonymity before writing), it is rebuilt row by row at write and at read (a file of the data repository is untrusted), written beside the register and '
+      'never without the Doc 8643 of this workstation, and the verb aircraft/registry gives `codes` to the rows that have some', 'K', static=True,
+      rule='the ergonomist and Sécurisation (15 Dec 2026, lot 5a): an exact written rule, no score, no alias table; a separate table published beside the register in the private repository, k-anonymity applied before writing, bounded, rebuilt and revalidated at write; © ICAO')
+def k1805(c):
+    import os
+    import sys
+    import tempfile
+    from pathlib import Path
+    RJ = _regen()
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import registry_fr as R
+    import registry_models as M
+    types = [('172 Skyhawk', 'CESSNA', 'C172'), ('150', 'CESSNA', 'C150'), ('150', 'CESSNA', 'C15X'), ('DR-400 Cadet', 'ROBIN', 'DR40'), ('PA-28 Cherokee', 'PIPER', 'P28A'), ('PA-28R Arrow', 'PIPER', 'P28R'), ('Cessna 182', 'CESSNA', 'C182'),
+             ('X-9', 'WIDE', 'W9')] + [('77 Many', 'MANY', 'M7%d' % i) for i in range(8)] + [('Z%d' % i, 'FILLER%d AIRCRAFT' % i, 'ZZ%d' % i) for i in range(25)]
+    sig, head = M._index(types)
+    fit = lambda mk, ml: M.fits(mk, ml, sig, head)
+    c.eq((fit('CESSNA AIRCRAFT CORP', '172 N'), fit('', 'CESSNA 172 N'), fit('CESSNA', '1720'), fit('ROBIN AVIATION', '172 N'), fit('AVIATION', 'CESSNA 182 A')),
+         (['C172'], ['C172'], [], [], ['C182']), 'the maker word of the type must be in the maker or the model of the row (« AIRCRAFT » is common to 25 makers of the Doc, so it is no maker word); the key ends on a boundary (« 1720 » is not « 172 »); the model alone can carry the maker; « Cessna 182 » is « 182 » once its maker word is skipped', what='rule')
+    c.eq((fit('ROBIN AVIATION', 'DR 400-120'), fit('ROBIN', 'DR400/140B'), fit('PIPER', 'PA 28-161'), fit('PIPER AIRCRAFT', 'PA 28R-200'), fit('CESSNA', 'CESSNA 150 L'), fit('MANY', '77 MANY X'), fit('', 'NIEUPORT 28'), fit('WIDE', 'X 9 B')),
+         (['DR40'], ['DR40'], ['P28A'], ['P28R'], ['C150', 'C15X'], [], [], []), 'the longest key wins (« PA 28R » over « PA 28 »), the codes of one key are all kept and sorted, more than seven codes are none, a key of less than three characters or without a digit is no key', what='rule 2')
+    # the register: 12 Cessna 172, one amateur's own model, ten Robin, a model that fits nothing
+    rows = [['F-A%03d' % i, 'CESSNA AIRCRAFT CORP', '172 N', '1727%04d' % i, 'LFXA'] for i in range(12)] + [['F-BAAA', 'AMATEUR DUPONT', 'CESSNA 150 L', 'SN9', 'LFXB'], ['F-BAAB', 'AMATEUR DUPONT', 'ZZ 7', 'SN8', 'LFXB']] + [['F-BA%02d' % i, 'ROBIN AVIATION', 'DR 400-120', 'SN7', 'LFXC'] for i in range(10)]
+    lines = M.build([[r[0], '' if r[1] == 'AMATEUR DUPONT' else r[1], r[2], r[3], r[4]] for r in rows], types)
+    c.eq(lines, [['', 'CESSNA 150 L', ['C150', 'C15X']], ['CESSNA AIRCRAFT CORP', '172 N', ['C172']], ['ROBIN AVIATION', 'DR 400-120', ['DR40']]], 'one line per distinct (maker, model) that has a candidate, sorted: a line that fits nothing is not there', what='build')
+    td = Path(tempfile.mkdtemp())
+    root, data = td / 'suite', td / 'data'
+    (root / 'AircraftDB' / 'icao_doc8643_cache').mkdir(parents=True)
+    (data / 'local' / 'registry').mkdir(parents=True)
+    (data / 'registry').mkdir()
+    reg = {'schema': 1, 'source': R.CREDIT, 'date': '2026-12-01', 'columns': list(R.WHITELIST), 'rows': rows}
+    (data / 'local' / 'registry' / R.OUT_NAME).write_text(json.dumps(reg), encoding='utf-8')
+    c.eq(M.update(str(data), True, str(root)), {'lines': 0, 'why': 'no-doc'}, 'without the Doc 8643 on this workstation nothing is written and the cause is said', what='no doc')
+    c.eq(sorted(p.name for p in (data / 'registry').iterdir()), [], 'nothing was published', what='nothing')
+    (root / 'AircraftDB' / 'icao_doc8643_cache' / 'icao_doc8643_types.json').write_text(json.dumps([{'ModelFullName': a, 'ManufacturerCode': b, 'Designator': d} for a, b, d in types] + [{'ModelFullName': 'junk'}, 'x', {'ModelFullName': 'a', 'ManufacturerCode': 'b', 'Designator': 'toolong'}]), encoding='utf-8')
+    c.eq((M.update(str(data), False, str(root)), sorted(p.name for p in (data / 'registry').iterdir()), (data / 'local' / 'registry' / M.OUT_NAME).is_file()), ({'lines': 3, 'published': False}, [], True), 'kept on this workstation, not published when the caller does not publish (no data repository): entries of the Doc that are not of the form are left out', what='local')
+    c.eq((M.update(str(data), True, str(root)), sorted(p.name for p in (data / 'registry').iterdir())), ({'lines': 3, 'published': True}, [M.OUT_NAME]), 'published beside the register in the data repository', what='publish')
+    text = (data / 'registry' / M.OUT_NAME).read_text(encoding='utf-8')
+    c.eq(([w for w in ('DUPONT', 'F-A000', 'F-BAAA', '1727', 'SN9', 'LFXA', 'LFXB', 'LFXC') if w in text], text == (data / 'local' / 'registry' / M.OUT_NAME).read_text(encoding='utf-8'), json.loads(text)['columns'], json.loads(text)['rule']),
+         ([], True, M.COLUMNS, M.RULE), 'no registration, no serial number, no aerodrome, no maker blanked by the register (k-anonymity before writing, the amateur is not a key), the same file in both places', what='content')
+    c.eq((M.load(str(data)), M.load_published(str(data))), ({('', 'CESSNA 150 L'): ['C150', 'C15X'], ('CESSNA AIRCRAFT CORP', '172 N'): ['C172'], ('ROBIN AVIATION', 'DR 400-120'): ['DR40']},) * 2, 'read back, both places', what='load')
+    # the file is untrusted: rebuilt row by row
+    good = json.loads(text)
+    bad = {'columns': {**good, 'columns': ['A', 'B', 'C']}, 'rule': {**good, 'rule': 2}, 'rows not a list': {**good, 'rows': {}}, 'too many rows': {**good, 'rows': [['a', 'b', ['C172']]] * (M.MAX_ROWS + 1)}}
+    c.eq({k: M.rebuild(v, rows) for k, v in bad.items() if M.rebuild(v, rows) is not None}, {}, 'a file of another form is refused whole', what='refused')
+    junk = {**good, 'rows': good['rows'] + [['CESSNA AIRCRAFT CORP', '172 N', ['C172']], ['NOBODY LTD', '172 N', ['C172']], ['', '172 N', ['abcde']], ['', '172 N', []], ['', '172 N', ['C172'] * 1 + ['C1%d' % i for i in range(8)]], ['', '', ['C172']], ['', 'X', ['C172'], 'extra'], ['', 7, ['C172']], ['', 'ok\x00', ['C172']], 'row']}
+    got = M.rebuild(junk, rows)[0]
+    c.eq(([r for r in got if r[0] == 'NOBODY LTD'], len(got), [r for r in got if r[1] == 'ok'], len(M.rebuild(junk, None)[0])), ([], 4, [['', 'ok', ['C172']]], 5), 'rebuilt row by row: a duplicate, a maker that the register does not keep (compared with the register when it is given), a code that is not a designator, none or more than seven, a missing model, an extra cell, a wrong type and a row that is not a list are dropped; a control character is cleaned', what='rebuild')
+    # links: neither the folder nor the file of the data repository
+    keep = R._is_link
+    try:
+        R._is_link = lambda p: os.path.basename(str(p)) == 'registry' or str(p).endswith(M.OUT_NAME) and 'suite' not in str(p) and str(p).endswith(os.path.join('registry', M.OUT_NAME))
+        c.eq((M.load_published(str(data)), M.update(str(data), True, str(root)).get('why')), (None, 'write'), 'a link instead of the folder or the file of the data repository: not read, not written', what='links')
+    finally:
+        R._is_link = keep
+    # the verb (the register kept by derive has already blanked the makers that fewer than ten aircraft share)
+    (data / 'local' / 'registry' / R.OUT_NAME).write_text(json.dumps({**reg, 'rows': [[r[0], '' if r[1] == 'AMATEUR DUPONT' else r[1]] + r[2:] for r in rows]}), encoding='utf-8')
+    fn, check = RJ.REGISTRY[('aircraft', 'registry')]
+    ctx = {'data': str(data)}
+    run = lambda **a: fn(RJ.Job('aircraft', 'registry', {}), check(a), ctx)
+    r = run(type='cessna 172')
+    c.eq(([(x['reg'], x.get('codes')) for x in r['rows']][:2], run(reg='F-BAAB')['rows'][0].get('codes'), run(reg='F-BAAA')['rows'][0].get('codes'), r['origin']), ([('F-A000', ['C172']), ('F-A001', ['C172'])], None, ['C150', 'C15X'], 'local'),
+         'the rows of the register carry `codes` when the table has some for their (maker, model), and only then', what='verb')
+    R.publish(str(data / 'local' / 'registry'), str(data))
+    (data / 'local' / 'registry' / R.OUT_NAME).unlink()
+    (data / 'local' / 'registry' / M.OUT_NAME).unlink()
+    p = run(type='robin')
+    c.eq((p['origin'], len(p['rows']), [(x['reg'], x.get('codes')) for x in p['rows']][:1]), ('published', 10, [('F-BA00', ['DR40'])]), 'without its own files the workstation reads the published register and the published table, both as untrusted data', what='published verb')
