@@ -1020,7 +1020,19 @@
     Q_METHODS = ['publisher', 'grid', 'manual'],
     Q_CAUSES = ['contradicted', 'few-graduations', 'no-frame', 'skewed-graduations'],
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
-    Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt'],
+    Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
+      'verdict', 'source', 'delivery',
+      'deliveredBehind', 'withdrawal', 'notApplied'
+    ],
+    Q_KINDS = ['good', 'bad', 'not-a-map',
+      'manual'
+    ], // le verdict qui s'applique à la carte (celui du pilote, ou celui LIVRÉ avec la suite : `source`)
+    Q_DELIVERY = ['todo', 'exported',
+      'delivered'
+    ], // d'un verdict du pilote : à exporter, dans l'export (pas encore dans la suite), livré
+    Q_NOT_APPLIED = ['print',
+      'edition'
+    ], // un verdict livré qui ne s'applique pas : « faux » pour un autre calage (print), ou pour une autre édition de la carte
     MAX_CARDS = 20000,
     num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi; // NaN et Infinity échouent la comparaison
 
@@ -1061,7 +1073,22 @@
     if (Q_JUDGED.includes(c.status) ? !own(c, 'method') || c.georef === null : own(c, 'method') || c.georef !== null || own(c,
         'controlled') || own(c,
         'points')) return null;
-    if (c.status === 'verified' && c.method === 'manual' && !own(c, 'verdictAt'))
+    // le verdict qui s'applique : sa nature, d'où il vient (`source`, FERMÉ : jamais déduit par l'écran) et où il en est de sa livraison ; un verdict livré est livré
+    if (own(c, 'verdict') !== own(c, 'source') || own(c, 'verdict') !== own(c, 'delivery') || own(c, 'verdict') && (!Q_KINDS.includes(c
+        .verdict) || !['local',
+        'delivered'
+      ].includes(c.source) || !Q_DELIVERY.includes(c.delivery) || c.source === 'delivered' && (c.delivery !== 'delivered' || own(c,
+        'verdictAt') || own(c,
+        'deliveredBehind')) || c.source === 'local' && !own(c, 'verdictAt'))) return null;
+    if (own(c, 'verdict') && (c.verdict === 'good' ? c.status !== 'verified' : c.verdict === 'bad' ? c.status !== 'refused' : c
+        .verdict === 'not-a-map' ? c
+        .status !== 'not-a-map' : c.status !== 'verified' || c.method !== 'manual')) return null;
+    if (own(c, 'deliveredBehind') && (c.deliveredBehind !== true || c.source !== 'local')) return null;
+    if (own(c, 'withdrawal') && (!['todo', 'exported'].includes(c.withdrawal) || own(c, 'verdict') || own(c, 'verdictAt'))) return null;
+    if (own(c, 'notApplied') && (!Q_NOT_APPLIED.includes(c.notApplied) || own(c, 'verdict') || own(c, 'withdrawal') || c.notApplied ===
+        'print' && c.status !== 'pending' && c
+        .status !== 'uncalibrated' && c.status !== 'nogrid')) return null;
+    if (c.status === 'verified' && c.method === 'manual' && !own(c, 'verdict') && !own(c, 'verdictAt'))
       return null; // un calage à la main est celui d'un verdict
     return {
       ...c,
@@ -1097,8 +1124,12 @@
       state: 'refused',
       reason: 'bad-shape'
     };
-    if (res.present !== true || Object.keys(res).length !== 7 || !['built', 'cards', 'stale', 'truncated', 'verdictsDropped'].every(k =>
-        own(res, k)) || !int(res.verdictsDropped, 0, 1e9) ||
+    if (res.present !== true || Object.keys(res).length !== 8 || !['built', 'cards', 'stale', 'truncated', 'verdictsDropped', 'delivered']
+      .every(k =>
+        own(res, k)) || !int(res.verdictsDropped, 0, 1e9) || !plain(res.delivered) || Object.keys(res.delivered).length !== 3 || !int(res
+        .delivered.entries, 0, 1e6) ||
+      !int(res.delivered.dropped, 0, 1e9) || !(res.delivered.refused === null || typeof res.delivered.refused === 'string' &&
+        /^[a-z-]{1,40}$/.test(res.delivered.refused)) ||
       typeof res.built !== 'string' || !BUILT.test(res.built) ||
       !Array.isArray(res.cards) || res.cards.length > MAX_CARDS || !int(res.stale, 0, 1e9) || !int(res.truncated, 0, 1e9)) return bad;
     const cards = [],
@@ -1116,7 +1147,10 @@
       cards,
       stale: res.stale,
       truncated: res.truncated,
-      verdictsDropped: res.verdictsDropped
+      verdictsDropped: res.verdictsDropped,
+      delivered: {
+        ...res.delivered
+      }
     };
   }
   /** La réponse de base/charts-verdict revalidée : { state: 'ok', card (la carte relue, ou null si la page n'existe plus), token? (le jeton d'« Annuler », seulement après un verdict) } | { state: 'busy' | 'unavailable' } |
@@ -1182,6 +1216,121 @@
       action: 'undo',
       token
     }, true);
+  /** La livraison (SOG-0903 lot B2) : les verdicts du pilote qui partent avec la prochaine version. `chartDeliveryPlan()` : base/charts { action: 'delivery' } (lecture seule, forme FERMÉE de tools/charts_delivery.py) →
+   *  { state: 'ok', repo (un dépôt git à la racine : le poste de l'auteur), toExport, exported, delivered, entries: [{ sha256, page, icao, verdict, kind, was? (le verdict retiré), name?, runway? }], truncated, dropped } | { state: 'busy' | 'unavailable' |
+   *  'no-launcher' | 'paired' | 'refused' }. `chartDeliver()` : { ok: true, written } | { ok: false, reason } (busy, no-repo, nothing, too-many, too-large, invalid, bad-file, unavailable, unwritable) ; `chartWithdraw({ sha256, page, icao })` et
+   *  `chartWithdrawUndo(...)` : comme `chartVerdict`, la carte relue ({ state: 'ok', card }) ; raisons : unknown, no-delivered, local-verdict, exported. */
+  const D_KINDS = ['good', 'bad', 'not-a-map', 'manual', 'withdrawn'],
+    D_ROW = ['sha256', 'page', 'icao', 'verdict', 'kind'],
+    D_REASONS = ['busy', 'no-repo', 'nothing', 'too-many', 'too-large', 'invalid', 'bad-file', 'unavailable', 'unwritable'];
+
+  function deliveryRow(r) {
+    if (!plain(r) || !D_ROW.every(k => own(r, k)) || !Object.keys(r).every(k => D_ROW.includes(k) || ['was', 'name', 'runway'].includes(
+        k))) return null;
+    if (typeof r.sha256 !== 'string' || !SHA.test(r.sha256) || !int(r.page, 1, MAX_PAGE) || typeof r.icao !== 'string' || !ICAO.test(r
+        .icao) || !D_KINDS.includes(r.verdict) ||
+      !GENRES.includes(r.kind) || own(r, 'was') !== (r.verdict === 'withdrawn') || own(r, 'was') && !Q_KINDS.includes(r.was)) return null;
+    if (own(r, 'name') && (typeof r.name !== 'string' || r.name.length > MAX_TITLE || BAD.test(r.name))) return null;
+    if (own(r, 'runway') && (typeof r.runway !== 'string' || !RUNWAY.test(r.runway))) return null;
+    return {
+      ...r
+    };
+  }
+
+  function acceptDelivery(res) {
+    if (!plain(res)) return {
+      state: 'unavailable'
+    };
+    if (res.ok === false) return res.reason === 'busy' ? {
+      state: 'busy'
+    } : {
+      state: 'unavailable'
+    };
+    const bad = {
+        state: 'refused',
+        reason: 'bad-shape'
+      },
+      keys = ['ok', 'repo', 'dropped', 'toExport', 'exported', 'delivered', 'entries', 'truncated'];
+    if (res.ok !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res, k)) || typeof res.repo !== 'boolean' || !
+      plain(res.dropped) || Object.keys(res
+        .dropped).length !== 3 || !['local', 'delivered', 'export'].every(k => int(res.dropped[k], 0, 1e9)) || !int(res.toExport, 0,
+        1e6) || !int(res.exported, 0, 1e6) || !
+      int(res.delivered, 0, 1e6) || !int(res.truncated, 0, 1e6) || !Array.isArray(res.entries) || res.entries.length > 2000) return bad;
+    const rows = res.entries.map(deliveryRow);
+    if (rows.includes(null)) return bad;
+    return {
+      state: 'ok',
+      repo: res.repo,
+      toExport: res.toExport,
+      exported: res.exported,
+      delivered: res.delivered,
+      entries: rows,
+      truncated: res.truncated,
+      dropped: {
+        ...res.dropped
+      }
+    };
+  }
+  const gestures = {
+    chartVerdict: verdict,
+    chartVerdictUndo: verdictUndo,
+    chartDeliveryPlan: async chartsJob => {
+      const job = await chartsJob();
+      if (typeof job === 'string') return {
+        state: job
+      };
+      try {
+        return acceptDelivery(await job({
+          set: 'base',
+          verb: 'charts',
+          args: {
+            action: 'delivery'
+          }
+        }));
+      } catch {
+        return {
+          state: 'unavailable'
+        };
+      }
+    },
+    chartDeliver: async chartsJob => {
+      const job = await chartsJob();
+      if (typeof job === 'string') return {
+        ok: false,
+        reason: job
+      };
+      try {
+        const r = await job({
+          set: 'base',
+          verb: 'charts-verdict',
+          args: {
+            action: 'deliver'
+          }
+        });
+        return plain(r) && r.ok === true && int(r.written, 1, 1e6) ? {
+          ok: true,
+          written: r.written
+        } : {
+          ok: false,
+          reason: plain(r) && r.ok === false && D_REASONS.includes(r.reason) ? r.reason : 'unavailable'
+        };
+      } catch {
+        return {
+          ok: false,
+          reason: 'unavailable'
+        };
+      }
+    },
+    chartWithdraw: (chartsJob, v) => withdrawing(chartsJob, v, 'withdraw'),
+    chartWithdrawUndo: (chartsJob, v) => withdrawing(chartsJob, v, 'withdraw-undo')
+  };
+  const withdrawing = async (chartsJob, v, action) => !plain(v) ? {
+    state: 'refused',
+    reason: 'bad-args'
+  } : send(chartsJob, {
+    action,
+    ...Object.fromEntries(['sha256', 'page', 'icao'].filter(k => own(v, k)).map(k => [k, v[k]]))
+  }, true); // sans jeton : comme l'annulation d'un verdict
   /** Les terrains des cartes : [{ icao, name?, lat?, lon? }] dans l'ordre des codes ; `named(icao)` rend ce que la base sait du terrain ({ name, lat, lon } ou rien) ; un terrain que la base ne connaît pas, ou dont la lecture échoue, n'a pas de nom ni de position. */
   async function queueAirfields(cards, named) {
     const codes = [...new Set(cards.map(c => c.icao))].sort(),
@@ -1279,6 +1428,8 @@
     review,
     acceptQueue,
     acceptVerdict,
+    acceptDelivery,
+    gestures,
     verdict,
     verdictUndo,
     queue,

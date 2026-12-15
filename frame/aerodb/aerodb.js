@@ -3137,8 +3137,6 @@
       chartsReview: () => chartsJob().then(j => window.AeroDBChartPages.review(j)),
       /** La file des cartes à vérifier (SOG-0903 lot 2, chart_pages.js queue, base/charts { action: 'queue' }, lecture seule) : { state: 'ok', built, airfields, cards, stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' | 'refused' }. */
       chartQueue: () => chartsJob().then(j => window.AeroDBChartPages.queue(j, api)),
-      chartVerdict: v => window.AeroDBChartPages.verdict(chartsJob, v),
-      chartVerdictUndo: t => window.AeroDBChartPages.verdictUndo(chartsJob, t),
       pdfReady: () => chartsJob().then(j => window.AeroDBChartPages.pdfReady(j)),
       calageState: g => window.AeroDBChartPages?.calageState(g) ?? null,
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :
@@ -3906,6 +3904,8 @@
       const here = launcher ? launcher.info() : await Promise.resolve(window.FrameData?.launcher?.detect?.()).catch(() => null);
       if (here) lnmperf().then(c => c.start()).catch(() => {});
     }, 1500);
+    for (const k of ['chartVerdict', 'chartVerdictUndo', 'chartDeliveryPlan', 'chartDeliver', 'chartWithdraw', 'chartWithdrawUndo']) api[
+      k] = x => window.AeroDBChartPages.gestures[k](chartsJob, x);
     return api;
   }
 

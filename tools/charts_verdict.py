@@ -29,7 +29,9 @@ import aero_charts as AC
 
 NAME = 'verdicts.json'
 SCHEMA = 1
+PRINT_VERSION = 1      # the version of `print_of`: a delivered `good`/`bad` is inactive, visibly, when the file says another one
 VERDICTS = ('good', 'bad', 'not-a-map', 'manual')
+KINDS = VERDICTS + ('withdrawn',)      # `withdrawn`: the owner takes back the verdict DELIVERED with the suite for a page (the entry names it, `was`); it judges nothing else
 MAX_FILE = 1024 * 1024
 MAX_ENTRIES = 20000
 MAX_ARGS = 4096
@@ -37,6 +39,8 @@ UNDO_KEEP = 32
 TOKEN = re.compile(r'[0-9a-f]{16}')
 AT = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z')
 SET_KEYS = {'action', 'sha256', 'page', 'icao', 'print', 'verdict'}
+PAGE_KEYS = {'action', 'sha256', 'page', 'icao'}      # `withdraw` and `withdraw-undo`
+MAX_SPAN = 5.0      # degrees: a chart that covers more than this, in longitude or latitude, is not a chart of an aerodrome
 FRAME_KEYS = {'frame', 'box', 'corners'}
 
 _WRITE = threading.Lock()
@@ -50,6 +54,16 @@ def print_of(e):
     return hashlib.sha256(json.dumps(body, ensure_ascii=True, separators=(',', ':')).encode('ascii')).hexdigest()
 
 
+def quad_ok(corners):
+    """Four DISTINCT corners that make a quadrilateral of a plausible size: a surface that is not null (shoelace) and spans of at most MAX_SPAN degrees (AC.check_georef bounds the numbers, not the shape)."""
+    pts = [tuple(p) for p in corners]
+    if len(set(pts)) != 4:
+        return False
+    area = sum(pts[i][0] * pts[(i + 1) % 4][1] - pts[(i + 1) % 4][0] * pts[i][1] for i in range(4)) / 2
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return abs(area) > 1e-10 and max(xs) - min(xs) <= MAX_SPAN and max(ys) - min(ys) <= MAX_SPAN
+
+
 def _manual(g):
     """The calage record of a manual verdict from the page's { frame, box, corners }, revalidated by the function that validates every calage of the file (AC.check_georef), or None."""
     if not isinstance(g, dict) or set(g) != FRAME_KEYS:
@@ -59,7 +73,7 @@ def _manual(g):
         AC.check_georef(rec)
     except AC.Refused:
         return None
-    return rec
+    return rec if quad_ok(rec['corners']) else None
 
 
 def check(a):
@@ -71,6 +85,13 @@ def check(a):
             return None
     except (TypeError, ValueError):
         return None
+    if a.get('action') == 'deliver':
+        return {'action': 'deliver'} if set(a) == {'action'} else None
+    if a.get('action') in ('withdraw', 'withdraw-undo'):
+        if set(a) != PAGE_KEYS:
+            return None
+        sha, page, icao = a['sha256'], a['page'], a['icao']
+        return {k: a[k] for k in PAGE_KEYS} if (isinstance(sha, str) and AC.SHA.fullmatch(sha) and isinstance(icao, str) and AC.ICAO.fullmatch(icao) and type(page) is int and 1 <= page <= AC.MAX_PAGE) else None
     if a.get('action') == 'undo':
         return {'action': 'undo', 'token': a['token']} if set(a) == {'action', 'token'} and isinstance(a['token'], str) and TOKEN.fullmatch(a['token']) else None
     if a.get('action') != 'set' or not SET_KEYS <= set(a) <= SET_KEYS | {'georef'}:
@@ -90,18 +111,18 @@ def check(a):
 
 def _entry_ok(x):
     """A verdict of the file, revalidated (AC.Refused when it is not)."""
-    AC._exact(x, ('sha256', 'page', 'icao', 'print', 'verdict', 'at'), ('georef',))
+    AC._exact(x, ('sha256', 'page', 'icao', 'print', 'verdict', 'at'), ('georef', 'was'))
     AC._text(x['sha256'], AC.SHA, 64)
     AC._text(x['print'], AC.SHA, 64)
     AC._text(x['icao'], AC.ICAO, 5)
     AC._text(x['at'], AT, 20)
     AC._int(x['page'], 1, AC.MAX_PAGE)
-    if x['verdict'] not in VERDICTS or ('georef' in x) != (x['verdict'] == 'manual'):
+    if x['verdict'] not in KINDS or ('georef' in x) != (x['verdict'] == 'manual') or ('was' in x) != (x['verdict'] == 'withdrawn') or ('was' in x and x['was'] not in VERDICTS):
         raise AC.Refused('bad-value')
     if 'georef' in x:
         g = x['georef']
         AC.check_georef(g)
-        if not isinstance(g, dict) or g['origin'] != 'manual' or 'corners' not in g or 'blank' in g or 'residual' in g:
+        if not isinstance(g, dict) or g['origin'] != 'manual' or 'corners' not in g or 'blank' in g or 'residual' in g or not quad_ok(g['corners']):
             raise AC.Refused('bad-value')
 
 
@@ -146,22 +167,24 @@ def load(data):
 
 def applies(e, v):
     """Does the verdict `v` (or None) apply to the index entry `e` now? Its aerodrome must be the page's; `good` and `bad` also need the page to be the one that was judged (the print)."""
-    if v is None or v['icao'] != e['aerodrome']:
+    if v is None or v['icao'] != e['aerodrome'] or v['verdict'] == 'withdrawn':
         return False
     return v['verdict'] in ('manual', 'not-a-map') or v['print'] == print_of(e)
 
 
 def overlay_pages(got, data):
-    """The answer of `base/charts { action: 'page' }` with the verdicts: a manual calage replaces the page's (no cause, no « confirmed »), a page `bad` or `not-a-map` is left out; `good` changes nothing there."""
+    """The answer of `base/charts { action: 'page' }` with the verdicts (the owner's own, then those DELIVERED with the suite: tools/charts_delivery.py `resolve`): a manual calage replaces the page's (no cause,
+    no « confirmed »), a page `bad` or `not-a-map` is left out; `good` changes nothing there."""
     if not isinstance(got, dict) or not got.get('pages'):
         return got
-    known = load(data)['entries']
-    if not known:
+    import charts_delivery as D
+    ctx = D.context(data)
+    if not ctx['local'] and not ctx['delivered']:
         return got
     rows = []
     for e in got['pages']:
-        v = known.get((e['sha256'], e['page']))
-        if not applies(e, v):
+        v, _na = D.resolve(e, ctx)
+        if v is None:
             rows.append(e)
         elif v['verdict'] == 'manual':
             rows.append({k: x for k, x in e.items() if k not in ('why', 'confirmed')} | {'georef': v['georef']})
@@ -204,14 +227,53 @@ def _write(data, entries):
     return None
 
 
+def _card(data, doc, key):
+    """The card of the page `key` as the queue now says it (the verdicts and the delivered ones read again), or None when the page is not a current one."""
+    import charts_delivery as D
+    import charts_queue
+    e = next((x for x in doc['pages'] if (x['sha256'], x['page']) == key and x['state'] == 'current'), None)
+    return charts_queue.card(e, ctx=D.context(data)) if e else None
+
+
+def _withdraw(data, doc, entries, args):
+    """`withdraw` / `withdraw-undo`: the owner takes back the verdict DELIVERED with the suite for a page (a local entry `withdrawn`, which the next export writes as an explicit entry), or takes that back
+    while nothing has been exported. Refused: `unknown` (no such current page, or not the aerodrome's, or nothing withdrawn to undo), `no-delivered` (no delivered verdict for the page), `local-verdict` (the
+    owner's own verdict is above it: undo that first), `exported` (the withdrawal is in the export). → { ok: True, card } | { ok: False, reason }."""
+    import charts_delivery as D
+    key = (args['sha256'], args['page'])
+    e = next((x for x in doc['pages'] if (x['sha256'], x['page']) == key and x['state'] == 'current'), None)
+    if e is None or e['aerodrome'] != args['icao']:
+        return {'ok': False, 'reason': 'unknown'}
+    ctx, cur = D.context(data), entries.get(key)
+    if args['action'] == 'withdraw':
+        d = ctx['delivered'].get(key)
+        if d is None or d['icao'] != args['icao'] or d['kind'] == 'withdrawn':
+            return {'ok': False, 'reason': 'no-delivered'}
+        if cur is not None and cur['verdict'] != 'withdrawn':
+            return {'ok': False, 'reason': 'local-verdict'}
+        if cur is None:
+            entries[key] = {'sha256': key[0], 'page': key[1], 'icao': args['icao'], 'print': print_of(e), 'verdict': 'withdrawn', 'was': d['kind'], 'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+    else:
+        if cur is None or cur['verdict'] != 'withdrawn':
+            return {'ok': False, 'reason': 'unknown'}
+        x = ctx['export'].get(key)
+        if x is not None and x['kind'] == 'withdrawn':
+            return {'ok': False, 'reason': 'exported'}
+        del entries[key]
+    why = _write(data, entries)
+    return {'ok': False, 'reason': why} if why else {'ok': True, 'card': _card(data, doc, key)}
+
+
 def run(job, args, ctx):
     """`base/charts-verdict`: { ok: True, token, card } | { ok: False, reason } with reason `busy` | `unavailable` | `unknown` (no such page, or not the aerodrome's) | `changed` | `no-calage` (good or bad
     on a page without a calage) | `too-many` | `too-large` | `bad-file` | `unwritable`. The card is the page as the queue now says it. Never an exception, never a path."""
-    import charts_queue
     data = ctx['data']
     if not _WRITE.acquire(blocking=False):
         return {'ok': False, 'reason': 'busy'}
     try:
+        if args['action'] == 'deliver':      # the export (the complete file of the delivered verdicts and the owner's): tools/charts_delivery.py
+            import charts_delivery
+            return charts_delivery.deliver(data)
         try:
             doc, _st = AC._load(data, job.cancelled)
         except AC.Refused as r:
@@ -224,6 +286,8 @@ def run(job, args, ctx):
         if known['refused']:      # a file that cannot be read is never replaced behind the owner's back
             return {'ok': False, 'reason': known['refused']}
         entries = dict(known['entries'])
+        if args['action'] in ('withdraw', 'withdraw-undo'):
+            return _withdraw(data, doc, entries, args)
         if args['action'] == 'undo':
             hit = _UNDO.pop(args['token'], None)
             if hit is None:
@@ -256,8 +320,7 @@ def run(job, args, ctx):
             _UNDO[token] = (key, before, after)
             while len(_UNDO) > UNDO_KEEP:
                 _UNDO.popitem(last=False)
-        e = next((x for x in doc['pages'] if (x['sha256'], x['page']) == key and x['state'] == 'current'), None)
-        out = {'ok': True, 'card': charts_queue.card(e, entries.get(key) if applies(e, entries.get(key)) else None)} if e else {'ok': True, 'card': None}
+        out = {'ok': True, 'card': _card(data, doc, key)}
         if token:
             out['token'] = token
         return out

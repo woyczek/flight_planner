@@ -22,6 +22,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 import aero_charts as AC
+import charts_delivery as D
 import charts_verdict as CV
 
 MAX_ANSWER = 2 * 1024 * 1024      # the serialised answer; the cards that do not fit are counted in `truncated`
@@ -31,8 +32,10 @@ CAUSES = tuple(sorted(set(WHY_CAUSE.values())))
 STATUSES = ('pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated')
 
 
-def card(e, v=None):
+def card(e, v=None, extra=None, ctx=None):
     """The card of ONE index entry (already validated by aero_charts.check_entry), `v` the verdict that applies to it (tools/charts_verdict.py `applies`) or None: only the closed fields, never a path or a file name."""
+    if ctx is not None:      # the verdicts read once (tools/charts_delivery.py `context`): the owner's own, the delivered ones, the export
+        v, extra = D.fields(e, ctx)
     g = e['georef']
     out = {'sha256': e['sha256'], 'page': e['page'], 'icao': e['aerodrome'], 'kind': e['genres'][0], 'print': CV.print_of(e)}
     if e['titleFrom'] == 'page':
@@ -61,7 +64,8 @@ def card(e, v=None):
         if why in WHY_CAUSE:
             out['cause'] = WHY_CAUSE[why]
     if v is not None:
-        out['verdictAt'] = v['at']
+        if v.get('at'):
+            out['verdictAt'] = v['at']
         if v['verdict'] == 'manual':      # the owner's own calage: what the index said (a method, a residual, a cause) is no longer the card's
             for k in ('residualPt', 'controlled', 'points', 'cause'):
                 out.pop(k, None)
@@ -73,6 +77,7 @@ def card(e, v=None):
             out.update({'status': 'not-a-map', 'georef': None})
         else:
             out['status'] = 'verified' if v['verdict'] == 'good' else 'refused'
+    out.update(extra or {})
     return out
 
 
@@ -89,18 +94,18 @@ def queue(data, cancelled=None):
         return {'ok': True, 'present': False, 'refused': getattr(r, 'code', 'unreadable')}
     if doc is None:
         return {'ok': True, 'present': False}
-    known = CV.load(data)      # the owner's verdicts (untrusted file: revalidated, an invalid entry is counted, never served)
+    ctx = D.context(data)      # the owner's verdicts and the delivered ones (untrusted files: revalidated, an invalid entry is counted, never served)
     cards, size, stale, cut = [], 0, 0, 0
     for e in doc['pages']:
         if e['state'] != 'current':
             stale += 1
             continue
-        v = known['entries'].get((e['sha256'], e['page']))
-        c = card(e, v if CV.applies(e, v) else None)
+        c = card(e, ctx=ctx)
         n = len(json.dumps(c, ensure_ascii=False, separators=(',', ':')).encode('utf-8')) + 1
         if cut or size + n > MAX_ANSWER:
             cut += 1
             continue
         size += n
         cards.append(c)
-    return {'ok': True, 'present': True, 'built': doc['built'], 'cards': cards, 'stale': stale, 'truncated': cut, 'verdictsDropped': known['dropped']}
+    return {'ok': True, 'present': True, 'built': doc['built'], 'cards': cards, 'stale': stale, 'truncated': cut, 'verdictsDropped': ctx['localDropped'],
+            'delivered': {'entries': len(ctx['delivered']), 'dropped': ctx['deliveredDropped'], 'refused': ctx['deliveredRefused']}}

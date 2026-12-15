@@ -1,0 +1,330 @@
+"""The verdicts DELIVERED with the suite, and the export that carries the owner's own to the next version (SOG-0903 lot 2, lot B2 of the calibration service).
+
+Two files, ONE name and ONE form (`chart_verdicts.json`):
+  · the DELIVERED file, `frame/aerodb/chart_verdicts.json`, shipped with the suite (read only, at a fixed place in the code);
+  · the EXPORT, `chart_verdicts.json` in the folder of the chart file, written by the owner's gesture « livrer » (`deliver`) on the workstation that has the repository (a git folder at the root of the suite) and
+    copied byte for byte, by the author's session, to frame/aerodb/ on a branch; the application never writes in the tree of the repository.
+The form: `{ schema: 1, printVersion, entries }`; an entry is ONE verdict of ONE page (the key: `sha256` of the whole PDF + `page`), `kind` one of a CLOSED list with its own schema — `good` and `bad` carry
+the `print` of the card they judged, `manual` carries the owner's calage (`georef`: frame, box, four corners), `not-a-map` nothing, `withdrawn` the verdict it takes back (`was`) — and, when the page's title
+is a title written on the page (never a file name), `title` (≤ 200, no control character, no path nor address form), which only serves to SAY « another edition of the chart » and never applies anything.
+No path, no file name, no author, no date. Sorted by (sha256, page), canonical JSON, one entry per key; at most MAX_ENTRIES entries and MAX_FILE bytes (measured on the chart index of the author: 4 015
+pages; margin of four). The export is the COMPLETE file: what is delivered, plus the owner's verdicts (the last one wins, an entry that replaces another is ONE entry); only entries of CURRENT pages of
+the author's index.
+What a delivered verdict does (`resolve`): the owner's own verdict of the page wins, always (even `bad` and `not-a-map`); else the delivered one applies only when the SHA-256 of the whole PDF is the same
+and, for `good` and `bad`, the print is the same and the file's printVersion is ours; otherwise the card says why (`notApplied`: `print`, or `edition` when a verdict is delivered for the same title of
+another edition). `print` is said for « faux » ONLY (a « bon » of another calage is no-one's business: nothing is left out). A delivered `withdrawn` applies nothing. The file is UNTRUSTED data on every read: bounded before the parse, strict, every entry revalidated, an invalid one is ignored and COUNTED.
+Standard library only."""
+import hashlib
+import json
+import os
+import re
+import stat
+import sys
+import threading
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
+
+import aero_charts as AC
+import charts_verdict as CV
+
+NAME = 'chart_verdicts.json'
+SCHEMA = 1
+MAX_ENTRIES = 50000      # the ceiling of Sécurisation; the author's index holds 4 015 current pages, the largest entry (a manual calage) ~520 bytes: the bytes bind first, with a margin of four
+MAX_FILE = 8 * 1024 * 1024
+MAX_LIST = 2000
+NEED = {'good': ('print',), 'bad': ('print',), 'manual': ('georef',), 'not-a-map': (), 'withdrawn': ('was',)}
+SHOWN = re.compile(r'(?:[A-Za-z]:|https?|\\\\|//)', re.I)
+
+ROOT = os.path.dirname(TOOLS)      # the root of the suite (the cases put another one here)
+_WRITE = threading.Lock()
+
+
+def suite_path(root=None):
+    """The delivered file: a fixed place under the suite."""
+    return os.path.join(root or ROOT, 'frame', 'aerodb', NAME)
+
+
+def has_repo(root=None):
+    """A git folder at the root of the suite (a pilot's archive has none): the workstation that delivers."""
+    return os.path.exists(os.path.join(root or ROOT, '.git'))
+
+
+def _title_ok(t):
+    return isinstance(t, str) and 0 < len(t) <= AC.MAX_TITLE and not AC.BAD.search(t) and '\\' not in t and '..' not in t and '://' not in t and not SHOWN.match(t)
+
+
+def title_of(e):
+    """The title of an index entry that may go in the file: one WRITTEN ON THE PAGE (`titleFrom: 'page'`), well formed; else None (omitted, never repaired)."""
+    return e['title'] if e.get('titleFrom') == 'page' and _title_ok(e.get('title')) else None
+
+
+def _entry_ok(x):
+    """A verdict of the file, revalidated (AC.Refused when it is not): the schema of its kind, nothing else."""
+    kind = x.get('kind') if isinstance(x, dict) else None
+    need = NEED.get(kind) if isinstance(kind, str) else None
+    if need is None:
+        raise AC.Refused('bad-value')
+    AC._exact(x, ('sha256', 'page', 'icao', 'kind') + need, ('title',))
+    AC._text(x['sha256'], AC.SHA, 64)
+    AC._text(x['icao'], AC.ICAO, 5)
+    AC._int(x['page'], 1, AC.MAX_PAGE)
+    if 'title' in x and not _title_ok(x['title']):
+        raise AC.Refused('bad-value')
+    if kind in ('good', 'bad'):
+        AC._text(x['print'], AC.SHA, 64)
+    elif kind == 'manual':
+        if CV._manual(x['georef']) is None:
+            raise AC.Refused('bad-value')
+    elif kind == 'withdrawn' and x['was'] not in CV.VERDICTS:
+        raise AC.Refused('bad-value')
+
+
+def parse(raw):
+    """`{ entries: { (sha256, page): entry }, dropped, refused, printVersion }` of the bytes of a file: never an exception. `refused`: `unreadable` (not strict JSON of our schema)."""
+    out = {'entries': {}, 'dropped': 0, 'refused': None, 'printVersion': None}
+    try:
+        doc = AC._strict(raw, MAX_FILE)
+        AC._exact(doc, ('schema', 'printVersion', 'entries'))
+        if type(doc['schema']) is not int or doc['schema'] != SCHEMA or type(doc['printVersion']) is not int or not 1 <= doc['printVersion'] <= 1000 or not isinstance(doc['entries'], list):
+            raise AC.Refused('bad-schema')
+    except AC.Refused:
+        out['refused'] = 'unreadable'
+        return out
+    out['printVersion'] = doc['printVersion']
+    for x in doc['entries'][:MAX_ENTRIES]:
+        try:
+            _entry_ok(x)
+        except AC.Refused:
+            out['dropped'] += 1
+            continue
+        key = (x['sha256'], x['page'])
+        if key in out['entries']:
+            out['dropped'] += 1
+        else:
+            out['entries'][key] = x
+    out['dropped'] += max(0, len(doc['entries']) - MAX_ENTRIES)
+    return out
+
+
+def _empty(refused=None):
+    return {'entries': {}, 'dropped': 0, 'refused': refused, 'printVersion': None}
+
+
+def _read(path):
+    """The file at `path` read as untrusted data: absent is empty; a link, a file that is not a regular one, a file too big (refused BEFORE the parse): `refused`."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return _empty()
+    if not stat.S_ISREG(st.st_mode) or getattr(st, 'st_file_attributes', 0) & AC.REPARSE:
+        return _empty('bad-file')
+    if st.st_size > MAX_FILE:
+        return _empty('too-large')
+    try:
+        return parse(AC._read_file(path, MAX_FILE))
+    except (AC.Refused, OSError):
+        return _empty('unreadable')
+
+
+def read_delivered(root=None):
+    return _read(suite_path(root))
+
+
+def read_export(data):
+    try:
+        if not AC._chain_ok(data, AC.FOLDER):
+            return _empty('bad-file')
+    except OSError:
+        return _empty('bad-file')
+    return _read(os.path.join(AC._under(data, AC.FOLDER), NAME))
+
+
+def context(data, root=None):
+    """Everything that decides a card, read ONCE: the owner's verdicts (`local`), the delivered ones, the export, the titles of the delivered ones (for `edition`)."""
+    known, deliv, exp = CV.load(data), read_delivered(root), read_export(data)
+    titles = {}
+    for (sha, page), d in deliv['entries'].items():
+        if 'title' in d:
+            titles.setdefault((d['icao'], d['title'], page), set()).add(sha)
+    return {'local': known['entries'], 'localDropped': known['dropped'], 'localRefused': known['refused'], 'delivered': deliv['entries'], 'deliveredDropped': deliv['dropped'],
+            'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
+
+
+def canon(x):
+    """The content of an entry that makes it the same verdict (its title is a label)."""
+    return json.dumps({k: v for k, v in x.items() if k != 'title'}, sort_keys=True, separators=(',', ':'), ensure_ascii=True)
+
+
+def export_of(le, title=None):
+    """The entry of the file for a verdict of the owner (the file `verdicts.json`): no instant, no print for what does not judge a calage."""
+    k = le['verdict']
+    out = {'sha256': le['sha256'], 'page': le['page'], 'icao': le['icao'], 'kind': k}
+    if k in ('good', 'bad'):
+        out['print'] = le['print']
+    elif k == 'manual':
+        out['georef'] = {x: le['georef'][x] for x in ('frame', 'box', 'corners')}
+    elif k == 'withdrawn':
+        out['was'] = le['was']
+    if title:
+        out['title'] = title
+    return out
+
+
+def state_of(key, ex, ctx):
+    """`delivered` (the same entry is in the delivered file), `exported` (in the export, not yet in the suite) or `todo` for the entry `ex` of the owner."""
+    d, x = ctx['delivered'].get(key), ctx['export'].get(key)
+    if d is not None and canon(ex) == canon(d):
+        return 'delivered'
+    return 'exported' if x is not None and canon(ex) == canon(x) else 'todo'
+
+
+def resolve(e, ctx):
+    """`(verdict, notApplied)` of the index entry `e`: the verdict in the form of the owner's own (with `source`: `local` | `delivered`), or None; `notApplied`: `print` | `edition` | None."""
+    key = (e['sha256'], e['page'])
+    lv = ctx['local'].get(key)
+    if lv is not None and CV.applies(e, lv):
+        return {**lv, 'source': 'local'}, None
+    d = ctx['delivered'].get(key)
+    if lv is not None and lv['verdict'] == 'withdrawn':
+        return None, None
+    if d is None:
+        title = title_of(e)
+        others = ctx['titles'].get((e['aerodrome'], title, e['page'])) if title else None
+        return None, ('edition' if others and e['sha256'] not in others else None)
+    if d['icao'] != e['aerodrome'] or d['kind'] == 'withdrawn':
+        return None, None
+    if d['kind'] in ('good', 'bad') and (d['print'] != CV.print_of(e) or ctx['printVersion'] != CV.PRINT_VERSION):
+        return None, ('print' if d['kind'] == 'bad' else None)      # « faux » for another calage than the one that was judged: said; « bon » says nothing (nothing is left out)
+    v = {'sha256': d['sha256'], 'page': d['page'], 'icao': d['icao'], 'print': d.get('print'), 'verdict': d['kind'], 'source': 'delivered'}
+    if d['kind'] == 'manual':
+        v['georef'] = CV._manual(d['georef'])
+    return v, None
+
+
+def fields(e, ctx):
+    """`(verdict, extras)` of a card: the verdict that applies and the closed fields the page needs (`verdict`, `source`, `delivery`, `deliveredBehind`, `withdrawal`, `notApplied`)."""
+    key = (e['sha256'], e['page'])
+    v, na = resolve(e, ctx)
+    x = {}
+    if v is not None:
+        x['verdict'], x['source'] = v['verdict'], v['source']
+        if v['source'] == 'local':
+            ex = export_of(v)
+            x['delivery'] = state_of(key, ex, ctx)
+            d = ctx['delivered'].get(key)
+            if d is not None and d['kind'] != 'withdrawn' and canon(ex) != canon(d):
+                x['deliveredBehind'] = True
+        else:
+            x['delivery'] = 'delivered'
+    lv = ctx['local'].get(key)
+    if lv is not None and lv['verdict'] == 'withdrawn' and key in ctx['delivered'] and ctx['delivered'][key]['kind'] != 'withdrawn':
+        xe = ctx['export'].get(key)
+        x['withdrawal'] = 'exported' if xe is not None and xe['kind'] == 'withdrawn' else 'todo'
+    if na:
+        x['notApplied'] = na
+    return v, x
+
+
+def plan(data, ctx=None):
+    """What the next export holds: `{ ok, final: { key: entry }, items: [(key, entry, state)], toExport, exported, delivered }`, only entries of CURRENT pages of the author's index (a verdict whose page is gone,
+    or whose card has changed since a `good` / `bad` was given, is left out); the delivered file's entries are kept whole. `{ ok: False, reason }` when the index cannot be read."""
+    try:
+        doc, _st = AC._load(data)
+    except (AC.Refused, AC.Cancelled, OSError) as r:
+        return {'ok': False, 'reason': 'busy' if getattr(r, 'code', None) == 'busy' else 'unavailable'}
+    if doc is None:
+        return {'ok': False, 'reason': 'unavailable'}
+    ctx = ctx or context(data)
+    pages = {(x['sha256'], x['page']): x for x in doc['pages'] if x['state'] == 'current'}
+    final, items = dict(ctx['delivered']), []
+    for key, le in sorted(ctx['local'].items()):
+        e = pages.get(key)
+        d = ctx['delivered'].get(key)
+        if e is None or e['aerodrome'] != le['icao'] or (le['verdict'] in ('good', 'bad') and le['print'] != CV.print_of(e)):
+            continue
+        if le['verdict'] == 'withdrawn' and (d is None or d['kind'] == 'withdrawn'):
+            continue
+        ex = export_of(le, title_of(e))
+        st = state_of(key, ex, ctx)
+        if st != 'delivered':
+            final[key] = ex
+            items.append((key, ex, st))
+    return {'ok': True, 'final': final, 'items': items, 'pages': pages, 'delivered': len(ctx['delivered']),
+            'toExport': sum(1 for _k, _x, s in items if s == 'todo'), 'exported': sum(1 for _k, _x, s in items if s == 'exported')}
+
+
+def delivery(data, root=None):
+    """`base/charts { action: 'delivery' }` (READ ONLY): `{ ok: True, repo, toExport, exported, delivered, entries, truncated, dropped }` — the counts of the three states and the LIST of what the export
+    adds to the delivered file, each in the closed fields of a card (`sha256`, `page`, `icao`, `verdict`, `was`, `kind` (the genre of the page), `name`, `runway`); never a path. `dropped`: the entries
+    that the three files lost on reading (counted, never served)."""
+    ctx = context(data, root)
+    p = plan(data, ctx)
+    out = {'ok': True, 'repo': has_repo(root), 'dropped': {'local': ctx['localDropped'], 'delivered': ctx['deliveredDropped'], 'export': ctx['exportDropped']}}
+    if not p['ok']:
+        return {**out, 'toExport': 0, 'exported': 0, 'delivered': len(ctx['delivered']), 'entries': [], 'truncated': 0}
+    rows = []
+    for key, ex, _st in p['items']:
+        e = p['pages'][key]
+        row = {'sha256': ex['sha256'], 'page': ex['page'], 'icao': ex['icao'], 'verdict': ex['kind'], 'kind': e['genres'][0]}
+        if ex['kind'] == 'withdrawn':
+            row['was'] = ex['was']
+        if e['titleFrom'] == 'page':
+            row['name'] = e['title']
+        if 'runway' in e:
+            row['runway'] = e['runway']
+        rows.append(row)
+    return {**out, 'toExport': p['toExport'], 'exported': p['exported'], 'delivered': p['delivered'], 'entries': rows[:MAX_LIST], 'truncated': max(0, len(rows) - MAX_LIST)}
+
+
+def body_of(entries):
+    """The canonical bytes of a file."""
+    rows = [entries[k] for k in sorted(entries)]
+    return json.dumps({'schema': SCHEMA, 'printVersion': CV.PRINT_VERSION, 'entries': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
+
+
+def deliver(data, root=None):
+    """`base/charts-deliver`: write the EXPORT (the complete file: delivered + the owner's verdicts) under the folder of the chart file. → `{ ok: True, written, entries, bytes }` or `{ ok: False, reason }`:
+    `no-repo` (no git folder at the root: a pilot's archive), `busy`, `unavailable`, `nothing` (nothing new), `too-many`, `too-large`, `invalid` (the file would not be read back whole: refused entire),
+    `bad-file` (the target or the folder is a link), `unwritable`. Atomic (a temporary file beside it, fsync, replace), under a lock; creates no other file and no folder."""
+    if not has_repo(root):
+        return {'ok': False, 'reason': 'no-repo'}
+    if not _WRITE.acquire(blocking=False):
+        return {'ok': False, 'reason': 'busy'}
+    try:
+        p = plan(data, context(data, root))
+        if not p['ok']:
+            return {'ok': False, 'reason': p['reason']}
+        if not p['toExport']:
+            return {'ok': False, 'reason': 'nothing'}
+        if len(p['final']) > MAX_ENTRIES:
+            return {'ok': False, 'reason': 'too-many'}
+        body = body_of(p['final'])
+        if len(body) > MAX_FILE:
+            return {'ok': False, 'reason': 'too-large'}
+        back = parse(body)
+        if back['refused'] or back['dropped'] or len(back['entries']) != len(p['final']) or body_of(back['entries']) != body:
+            return {'ok': False, 'reason': 'invalid'}
+        folder = AC._under(data, AC.FOLDER)
+        if not AC._chain_ok(data, AC.FOLDER) or not AC._real_dir(folder):
+            return {'ok': False, 'reason': 'unavailable'}
+        path, tmp = os.path.join(folder, NAME), os.path.join(folder, NAME + '.tmp')
+        for q in (path, tmp):
+            if os.path.lexists(q) and AC._lstat_file(q, 1 << 40) is None:
+                return {'ok': False, 'reason': 'bad-file'}
+        try:
+            with open(tmp, 'wb') as f:
+                f.write(body)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)
+        except OSError:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return {'ok': False, 'reason': 'unwritable'}
+        return {'ok': True, 'written': p['toExport'], 'entries': len(p['final']), 'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
+    finally:
+        _WRITE.release()
