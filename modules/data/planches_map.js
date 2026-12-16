@@ -484,6 +484,14 @@ export function createPane(host, {
       aids = data;
       repaint();
     },
+    /** Le centre de la vue ouverte, { lat, lon }, ou null tant qu'aucune carte n'est affichée (une carte jamais calée n'a pas encore de fond). */
+    center() {
+      const c = map?.getCenter?.();
+      return c && Number.isFinite(c.lat) && Number.isFinite(c.lng) ? {
+        lat: c.lat,
+        lon: c.lng
+      } : null;
+    },
     /** La bascule « Ancienne page / Nouvelle page » (l'écran la remplit), ou rien. */
     pages: () => host.querySelector('[data-pages]'),
     resize: () => {

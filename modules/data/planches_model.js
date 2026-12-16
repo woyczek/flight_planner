@@ -44,16 +44,31 @@ export const keyOf = c => `${c.sha256}:${c.page}:${c.icao}`;
 /** La puce sous laquelle une carte se range : une page sans grille attend sous « À vérifier », une page écartée (« pas un plan ») est jugée. */
 export const chipOf = c => c.status === 'nogrid' ? 'pending' : c.status === 'not-a-map' ? 'verified' : c.status;
 
-/** Le nombre de cartes sous chaque puce ; les pages sans grille ne sont pas « à vérifier » (elles ont leur ligne repliée). */
-export function counts(cards) {
-  const n = Object.fromEntries(CHIPS.map(k => [k, 0]));
+/** Le nombre de cartes sous chaque puce, SELON LES FILTRES posés (le type, et le terrain cherché : `type`, `q`, `airfields`, comme `groups`) ; les pages sans
+ *  grille ne sont pas « à vérifier » (elles ont leur ligne repliée). Sans filtre : le total de la file. */
+export function counts(cards, filters = {}) {
+  const n = Object.fromEntries(CHIPS.map(k => [k, 0])),
+    pass = passes(filters);
   for (const c of cards)
-    if (c.status !== 'nogrid' && Object.hasOwn(n, chipOf(c))) n[chipOf(c)]++;
+    if (c.status !== 'nogrid' && Object.hasOwn(n, chipOf(c)) && pass(c)) n[chipOf(c)]++;
   return n;
 }
 
 /** Un texte comparable : sans accents ni casse. */
 const plain = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+
+/** Le filtre du type et du terrain cherché, commun à la liste et aux comptes des puces : une carte le passe-t-elle ? `q` cherche dans le code OACI et le nom. */
+function passes({
+  type = 'all',
+  q = '',
+  airfields = []
+} = {}) {
+  const names = new Map(airfields.map(a => [a.icao, a.name || ''])),
+    kinds = TYPES[type] || null,
+    want = plain(q);
+  return c => !(kinds && !kinds.includes(c.kind)) && !(want && !plain(c.icao).includes(want) && !plain(names.get(c.icao) || '').includes(
+    want));
+}
 
 /** Les cartes du choix, groupées par terrain : [{ icao, name, badge: 'dep' | 'arr' | '', cards, noGrid }]. Le départ du vol en cours
  *  d'abord, puis son arrivée, puis les autres par code OACI ; dans un terrain, l'ordre de la réponse. `airfields` : [{ icao, name }].
@@ -67,13 +82,15 @@ export function groups(cards, {
   keep = '' // une carte qui reste montrée hors de sa puce : celle qu'on vient de caler à la main
 } = {}) {
   const names = new Map(airfields.map(a => [a.icao, a.name || ''])),
-    kinds = TYPES[type] || null,
-    want = plain(q),
+    pass = passes({
+      type,
+      q,
+      airfields
+    }),
     out = new Map();
   for (const c of cards) {
-    if (chipOf(c) !== chip && keyOf(c) !== keep || kinds && !kinds.includes(c.kind)) continue;
+    if (chipOf(c) !== chip && keyOf(c) !== keep || !pass(c)) continue;
     const name = names.get(c.icao) || '';
-    if (want && !plain(c.icao).includes(want) && !plain(name).includes(want)) continue;
     let g = out.get(c.icao);
     if (!g) out.set(c.icao, g = {
       icao: c.icao,
@@ -232,6 +249,12 @@ export function factOf(c, t, T, lang, was = null) {
   if (c.deliveredBehind) sub.push(t(T.deliveredBehind));
   // un verdict livré non appliqué sur une carte qui a déjà sa ligne de fait (non calée, sans grille...) : la cause s'ajoute
   if (NOT_APPLIED.includes(c.notApplied) && c.status !== 'pending') sub.push(t(T[WHY[c.notApplied]]));
+  // calage par points nommés : l'écart restant au sol, le plus grand écart (en points de page) fois les mètres par point ; arrondi à 10 m sous 1 km, à 100 m au-delà
+  const gap = c.method === 'points' && Number.isFinite(c.facts?.miss) && Number.isFinite(c.facts?.metres) ? c.facts.miss * c.facts.metres :
+    null;
+  if (gap !== null) sub.push(fill(t(T.remaining), {
+    n: num(gap < 1000 ? Math.round(gap / 10) * 10 : Math.round(gap / 100) * 100, lang, 0)
+  }));
   return {
     tone,
     text,
@@ -267,8 +290,32 @@ export const gesturesOf = c => (c.status === 'uncalibrated' || c.status === 'nog
   'pass'
 ] : ['good', 'bad', 'byHand', 'pass']).filter(g => g !== inForce(c));
 
+/** L'échelle de départ d'un calage à la main quand la page n'imprime pas la sienne (le n de 1:n), par genre de carte. Une VAC montre le circuit d'un terrain (une
+ *  dizaine de kilomètres sur la page) : 1/50 000 ; une carte d'hélistation montre ses abords : 1/25 000 ; la page « ATT » (la FATO, les bâtiments, les routes) : 1/7 500 ;
+ *  une carte de sol (ADC, GMC) montre la plate-forme : 1/10 000 ; le parking (APDC) : 1/5 000 ; SID, STAR et approches couvrent des dizaines de milles : 1/250 000. */
+export const TYPE_SCALE = Object.freeze({
+  VAC: 50000,
+  VACH: 25000,
+  ADC: 10000,
+  GMC: 10000,
+  APDC: 5000,
+  SID: 250000,
+  STAR: 250000,
+  IAC: 250000
+});
+/** La page d'atterrissage d'une carte à vue (« ATT 01 ») : bien plus près qu'une approche. */
+const ATT_SCALE = 7500;
+
+/** L'échelle de départ d'une carte : celle que la page imprime (`printedScale`, lue par AeroDB quand elle n'en imprime qu'une), sinon celle de son genre. */
+export function startScale(c) {
+  const p = c.printedScale;
+  if (Number.isInteger(p) && p >= 500 && p <= 2000000) return p;
+  if ((c.kind === 'VAC' || c.kind === 'VACH') && /\bATT\b/i.test(c.name || '')) return ATT_SCALE;
+  return TYPE_SCALE[c.kind] ?? 250000;
+}
+
 /** Les quatre coins de départ d'une page sans calage : la planche au centre du terrain, le nord en haut, à l'échelle 1/250 000, dans
- *  l'ordre du cadre (x0, y0), (x1, y0), (x1, y1), (x0, y1). `box` [x0, y0, x1, y1] en points ; `at` { lat, lon }. */
+ *  l'ordre du cadre (x0, y0), (x1, y0), (x1, y1), (x0, y1). `box` [x0, y0, x1, y1] en points ; `at` { lat, lon } ; `scale` : le n de 1:n (startScale). */
 export function startCorners(box, at, scale = 250000) {
   const perPt = scale * .0254 / 72, // mètres au sol pour un point du papier
     w = (box[2] - box[0]) * perPt / 2,

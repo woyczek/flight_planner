@@ -45,17 +45,23 @@ export const TXP = {
   methods: {
     grid: ['grille', 'grid', 'Gitter', 'cuadrícula'],
     publisher: ['éditeur', 'publisher', 'Herausgeber', 'editor'],
-    points: ['points publiés', 'published points', 'veröffentlichte Punkte', 'puntos publicados'],
+    points: ['points nommés', 'named points', 'benannte Punkte', 'puntos nombrados'],
     manual: ['à la main', 'by hand', 'von Hand', 'a mano']
   },
   causesShort: {
     // la même cause que la phrase longue (causes) : la ligne de la file suit le bloc de la fiche
+    // les causes du calage par points nommés (AeroDB, 16 déc. 2026)
+    'points-disagree': ['points discordants', 'points disagree', 'Punkte widersprechen sich', 'puntos discordantes'],
+    'not-to-scale': ['hors échelle', 'not to scale', 'nicht maßstäblich', 'fuera de escala'],
+    'zone-not-read': ['pays non couvert', 'country not covered', 'Land nicht abgedeckt', 'país no cubierto'],
+    'base-unreadable': ['base des points illisible', 'named-point base unreadable', 'Punktebasis unlesbar', 'base de puntos ilegible'],
     'no-auto': ['pas de calage automatique', 'no automatic georeferencing', 'keine automatische Georeferenzierung',
       'sin georreferenciación automática'
     ],
     'no-reference': ['pas de point de référence', 'no reference point', 'kein Referenzpunkt', 'sin punto de referencia'],
     // AeroDB (16 déc. 2026) : la position du terrain manque à la base, le signe d'une longitude écrite sans E ni W ne peut donc pas être lu
-    'no-position': ['position du terrain inconnue de la base', 'airfield position unknown to the base', 'Flugplatzposition der Datenbasis unbekannt',
+    'no-position': ['position du terrain inconnue de la base', 'airfield position unknown to the base',
+      'Flugplatzposition der Datenbasis unbekannt',
       'posición del aeródromo desconocida en la base'
     ],
     'few-graduations': ['graduations insuffisantes', 'not enough graduations', 'zu wenige Gradmarken', 'graduaciones insuficientes'],
@@ -97,15 +103,18 @@ export const TXP = {
     'Zwei Gradmarken je Richtung legen das Blatt auf, messen aber keine Abweichung: Urteilen Sie nach Augenmaß.',
     'Dos graduaciones en cada sentido colocan la carta, pero no miden ninguna desviación: júzguelo a ojo.'
   ],
-  pointsGap: ['Calage automatique sur {n} points publiés, écart maximal {x} pt',
-    'Automatic calibration on {n} published points, maximum gap {x} pt',
-    'Automatische Kalibrierung an {n} veröffentlichten Punkten, größte Abweichung {x} pt',
-    'Calibración automática con {n} puntos publicados, desviación máxima {x} pt'
+  pointsGap: ['Calage automatique sur {n} points nommés, écart maximal {x} pt',
+    'Automatic calibration on {n} named points, maximum gap {x} pt',
+    'Automatische Kalibrierung an {n} benannten Punkten, größte Abweichung {x} pt',
+    'Calibración automática con {n} puntos nombrados, desviación máxima {x} pt'
   ],
-  pointsOpen: ['Calage automatique sur {n} points publiés, non contrôlé', 'Automatic calibration on {n} published points, not controlled',
-    'Automatische Kalibrierung an {n} veröffentlichten Punkten, nicht kontrolliert',
-    'Calibración automática con {n} puntos publicados, sin control'
+  pointsOpen: ['Calage automatique sur {n} points nommés, non contrôlé', 'Automatic calibration on {n} named points, not controlled',
+    'Automatische Kalibrierung an {n} benannten Punkten, nicht kontrolliert',
+    'Calibración automática con {n} puntos nombrados, sin control'
   ],
+  // l'écart restant au sol d'un calage par points nommés
+  remaining: ['Écart restant : {n} m', 'Remaining gap: {n} m', 'Verbleibende Abweichung: {n} m', 'Desviación restante: {n} m'],
+  dataPage: ['Données', 'Data', 'Daten', 'Datos'],
   pointsOpenWhy: ['Aucun écart n’est mesuré : jugez à l’œil.', 'No gap is measured: judge by eye.',
     'Keine Abweichung wird gemessen: Urteilen Sie nach Augenmaß.',
     'No se mide ninguna desviación: júzguelo a ojo.'
@@ -135,6 +144,23 @@ export const TXP = {
   ],
   uncalibrated: ['Non calée : {why}.', 'Not calibrated: {why}.', 'Nicht kalibriert: {why}.', 'Sin calibrar: {why}.'],
   causes: {
+    // calage par points nommés : les mots de l'ergonome (16 déc. 2026)
+    'points-disagree': ['les points nommés de la planche ne s’accordent pas avec la base. La planche n’est peut-être pas à l’échelle',
+      'the named points of the chart do not agree with the base. The chart may not be to scale',
+      'die benannten Punkte des Blatts stimmen nicht mit der Datenbasis überein. Das Blatt ist vielleicht nicht maßstäblich',
+      'los puntos nombrados de la carta no concuerdan con la base. Puede que la carta no esté a escala'
+    ],
+    'not-to-scale': ['la planche se dit hors échelle', 'the chart says it is not to scale',
+      'das Blatt bezeichnet sich als nicht maßstäblich', 'la carta dice que está fuera de escala'
+    ],
+    'zone-not-read': ['pas de calage par les points nommés pour ce pays', 'no calibration by named points for this country',
+      'keine Kalibrierung über benannte Punkte für dieses Land', 'no hay calibración por puntos nombrados para este país'
+    ],
+    'base-unreadable': ['la base des points nommés est illisible. Mettez la base à jour dans {data} ; si ce message reste, signalez-le',
+      'the named-point base is unreadable. Update the base in {data}; if this message stays, report it',
+      'die Basis der benannten Punkte ist unlesbar. Aktualisieren Sie die Basis in {data}; bleibt diese Meldung, melden Sie sie',
+      'la base de los puntos nombrados es ilegible. Actualice la base en {data}; si este mensaje sigue, comuníquelo'
+    ],
     // les mots de la Carte (Features : TX.flNoAutoWhy, modules/maps/texts.js), recopiés : la même vérité sur les deux écrans (cas L1418)
     'no-auto': ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
       'keine automatische Georeferenzierung für diese Kartenart', 'sin georreferenciación automática para este tipo de carta'
@@ -439,6 +465,12 @@ export const TXP = {
     'Ausgangsposition: das Blatt in der Mitte des Flugplatzes',
     'Posición inicial: la carta en el centro del aeródromo'
   ],
+  // le terrain n'a pas de position dans la base (une hélistation…) : la planche est posée au centre de la vue, que le pilote a amenée sur le terrain
+  fromView: ['Position initiale : le centre de la vue. Ce terrain n’a pas de position dans la base.',
+    'Starting position: the centre of the view. This airfield has no position in the base.',
+    'Ausgangsposition: die Mitte der Ansicht. Dieser Flugplatz hat keine Position in der Datenbasis.',
+    'Posición inicial: el centro de la vista. Este aeródromo no tiene posición en la base.'
+  ],
   save: ['Enregistrer ce calage', 'Save this calibration', 'Diese Kalibrierung speichern', 'Guardar esta calibración'],
   cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
   steps: {
@@ -584,6 +616,20 @@ export const TXP = {
       'Die Punkte der Datenbasis lassen sich im Moment nicht lesen.', 'Los puntos de la base no se pueden leer por ahora.'
     ]
   },
+  // la liste vide sous la puce choisie, un filtre posé : où sont les cartes (le nom de la puce est le bouton qui y mène)
+  emptyQ: ['Aucune carte de {q} sous « {chip} ».', 'No chart of {q} under “{chip}”.', 'Keine Karte von {q} unter „{chip}“.',
+    'Ninguna carta de {q} en «{chip}».'
+  ],
+  emptyType: ['Aucune carte de ce type sous « {chip} ».', 'No chart of this type under “{chip}”.',
+    'Keine Karte dieses Typs unter „{chip}“.',
+    'Ninguna carta de este tipo en «{chip}».'
+  ],
+  emptyAny: ['Aucune carte sous « {chip} ».', 'No chart under “{chip}”.', 'Keine Karte unter „{chip}“.', 'Ninguna carta en «{chip}».'],
+  emptyElsewhere: ['{n} sous « {chip} ».', '{n} under “{chip}”.', '{n} unter „{chip}“.', '{n} en «{chip}».'],
+  // sans position du terrain dans la base ni vue ouverte : pas d'ajustement
+  noPosition: ['Position du terrain inconnue de la base.', 'The position of the airfield is unknown to the base.',
+    'Die Position des Flugplatzes ist der Datenbasis unbekannt.', 'La posición del aeródromo es desconocida en la base.'
+  ],
   plateBad: ['Planche illisible : elle n’est pas affichée.', 'Unreadable chart: it is not shown.',
     'Blatt nicht lesbar: Es wird nicht angezeigt.',
     'Carta ilegible: no se muestra.'

@@ -1352,7 +1352,7 @@ def l1424(c):
 
 
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',
-      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the relay of 16 Dec 2026 (the ergonomist, on a word of the user): the slider of the plate becomes a common component that the Carte calls too')
 def l1425(c):
     if c.width < 1000:
@@ -1535,7 +1535,7 @@ def l1426(c):
 
 
 @case('L1427', 'Cartes: an error of the Carte\'s painter never breaks the screen — the aid withdraws and the sentence « ne peuvent pas encore être dessinés » takes its place; the chart, the gestures and the module stay',
-      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the relay of 16 Dec 2026 (the user blocked on a missing render_route.js: « Cannot read properties of undefined (reading routeLabels) »): a painter error falls on the sentence, never on the module')
 def l1427(c):
     if c.width < 1000:
@@ -1568,7 +1568,7 @@ def _ship_state(c, state):
 
 
 @case('L1428', 'Cartes: a plan of delivery that does not read says its cause BY THE FRAME (ctx.launcher.state) — « ne répond pas » of the unreachable launcher only; with no answer of the launcher to read it is a defect of the page, never « ne répond pas »',
-      'L', tags=('data', 'planches'), designs=('standard',), screens=False, night=False,
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
       rule='the ergonomist, 15 December 2026 (K1751): the cause is the frame\'s, said once; the screen never writes by hand that the launcher does not answer')
 def l1428(c):
     if c.width < 1000:
@@ -1585,7 +1585,7 @@ def l1428(c):
 
 
 @case('L1429', 'Cartes: a plan of delivery refused because the launcher works says it BY THE FRAME — grey, « Reporté : le lanceur travaille », never « ne répond pas »',
-      'L', tags=('data', 'planches'), designs=('standard',), screens=False, night=False,
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
       rule='the ergonomist, 15 December 2026 (K1751): a busy launcher is not an unreachable one; the link of the jobs comes from the frame (busy.link)')
 def l1429(c):
     if c.width < 1000:
@@ -1595,6 +1595,65 @@ def l1429(c):
     got = _ship_state(c, 'busy')
     c.eq([got['kind'], got['tone']], ['busy', 'info'], 'the launcher refuses (409): the frame says busy, in grey')
     c.ok('le lanceur travaille' in got['text'] and 'ne répond pas' not in got['text'], got['text'], 'the sentence is the frame\'s: the launcher works, it is not unreachable')
+    c.check_errors()
+
+
+@case('L1430', 'Cartes: « Caler à la main » on a chart of an airfield with no position in the base (a heliport coded LFnnn): from the CENTRE OF THE OPEN VIEW; with no view open there is NO adjustment — the true cause, « Ce n’est pas un plan » and « Passer » remain; never a place written in the code',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 16 Dec 2026: position of the airfield, else the centre of the open view, else no adjustment with its true cause; « Planche illisible » is a false sentence')
+def l1430(c):
+    heli = card('rnav', 'LF354', 'VACH', 'uncalibrated', name='Hélistation inventée')
+    named = card('vac', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue inventée')
+    fields = AIRFIELDS + [{'icao': 'LF354', 'name': 'Hélistation inventée'}]
+    _open(c, cards=[heli], airfields=fields, ship=True)
+    _plate_shown(c)
+    gest = "[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"
+    c.eq(c.js(gest), ['notAMap', 'pass'], 'no view open and no position: « Caler à la main » is not drawn, the two other gestures remain')
+    c.ok('Position du terrain inconnue de la base' in c.text('[data-planches] [data-noplace]'), c.text('[data-planches] [data-noplace]'), 'the true cause is said')
+    c.ok('illisible' not in c.text('[data-planches] [data-side]'), '', 'never « Planche illisible »')
+    # a view is open (a chart of a known airfield was shown): the chart of the heliport is placed at its centre, and it says so
+    _open(c, cards=[named, heli], airfields=fields, ship=True)
+    c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
+    _plate_shown(c)
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(f'[data-planches] [data-key="{SHA["rnav"]}:1:LF354"]')
+    _plate_shown(c)
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel opens from the view')
+    c.settle()
+    c.ok('pas de position dans la base' in c.text('[data-planches] [data-side] .pl-fact'), c.text('[data-planches] [data-side] .pl-fact'), 'the starting line says the airfield has no position in the base')
+    c.check_errors()
+
+
+@case('L1431', 'Cartes: the counts of the chips follow the filters (airfield, type); an empty list under a chip says where the charts are (the name of the chip leads there); the page opens on the first chip that is not empty — « À vérifier », then « Non calées » — and never jumps by itself',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 16 Dec 2026 (LF354): « À vérifier 0 · Non calées 1 »; « Aucune carte de LF354 sous « À vérifier ». 1 sous « Non calées ». »; never a mute empty list')
+def l1431(c):
+    if c.width < 1000:
+        return
+    chips = "Object.fromEntries([...document.querySelectorAll('[data-planches] [data-chips] [data-chip]')].map(b => [b.dataset.chip, b.querySelector('small').textContent.trim() + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')]))"
+    heli = card('rnav', 'LF354', 'VACH', 'uncalibrated', name='Hélistation inventée')
+    _open(c, cards=cards() + [heli], airfields=AIRFIELDS + [{'icao': 'LF354', 'name': 'Hélistation inventée'}], ship=True)
+    got = c.js(chips)
+    c.ok(got['pending'].endswith('*'), str(got), 'the queue has charts to check: the page opens on « À vérifier »')
+    c.page.fill('[data-planches] [data-q]', 'LF354')
+    c.wait(250)
+    got = c.js(chips)
+    c.eq([got['pending'], got['uncalibrated'].rstrip('*')], ['0*', '1'], 'the counts follow the airfield typed: À vérifier 0 · Non calées 1')
+    said = c.text('[data-planches] [data-groups]')
+    c.ok('Aucune carte de LF354 sous' in said and '1 sous' in said, said, 'the empty list says where the chart is')
+    _shot(c, 'L1431_filtre_helistation')
+    c.tap('[data-planches] [data-groups] [data-chip=uncalibrated]')
+    c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-groups] [data-key]')].map(b => b.dataset.key)"), [f'{SHA["rnav"]}:1:LF354'], 'the name of the chip leads there: the chart is listed')
+    c.page.fill('[data-planches] [data-q]', 'ZZ999')
+    c.wait(250)
+    c.ok('ni aucune autre carte de ZZ999' in c.text('[data-planches] [data-groups]'), c.text('[data-planches] [data-groups]'), 'an airfield with no chart anywhere: the sentence of a chart absent from the queue')
+    c.page.fill('[data-planches] [data-q]', '')
+    c.wait(250)
+    # a queue with nothing to check opens on « Non calées » (the first chip that is not empty), and keeps it
+    _open(c, cards=[heli], airfields=[{'icao': 'LF354', 'name': 'Hélistation inventée'}], ship=True)
+    got = c.js(chips)
+    c.ok(got['uncalibrated'].endswith('*') and not got['pending'].endswith('*'), str(got), 'nothing to check: the page opens on « Non calées »')
     c.check_errors()
 
 
@@ -1653,5 +1712,28 @@ def l1434(c):
     _plate_shown(c)
     c.ok('longitude écrite sans E ni W' in c.text('[data-planches] [data-side] .pl-fact'), c.text('[data-planches] [data-side] .pl-fact'), 'the full sentence, on the card')
     c.ok(c.count('[data-planches] [data-gesture=byHand]') == 1, '', '« Caler à la main » is offered')
+    c.check_errors()
+
+
+@case('L1435', 'Cartes: « Caler à la main » starts at the PRINTED scale of the page (printedScale), else at the typical scale of the chart kind (VACH 1/25 000, « ATT » 1/7 500, ground chart 1/10 000), framed on the chart',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the user, 16 Dec 2026 (« le niveau de zoom n\'est pas correct, c\'est assez pénible et long »): the printed scale, else the typical one; the whole chart on the screen with a margin')
+def l1435(c):
+    fields = [{'icao': 'LF354', 'name': 'Hélistation inventée', 'lat': 48.1, 'lon': -1.7}]
+    for sha, name, printed, want in (('rnav', 'APP 01', 50000, 50000), ('vac', 'ATT 01', None, 7500), ('ils', 'APP 02', None, 25000)):
+        extra = {'printedScale': printed} if printed else {}
+        heli = card(sha, 'LF354', 'VACH', 'uncalibrated', name=name, **extra)
+        _open(c, cards=[heli], airfields=fields, ship=True)
+        _plate_shown(c)
+        c.tap('[data-planches] [data-gesture=byHand]')
+        c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what=f'{name}: the adjustment panel')
+        c.settle()
+        said = c.text('[data-planches] [data-scale]')
+        got = int(''.join(ch for ch in said.split('1/')[1].split(',')[0] if ch.isdigit()))
+        c.ok(abs(got - want) <= want * .05, f'{name}: {said}', f'the chart starts at 1/{want} within 5 %', what=f'scale {name}')
+        inside = c.js("""(() => { const m = document.querySelector('[data-planches] [data-mapbox]').getBoundingClientRect();
+          return document.querySelector('[data-planches] .pa-layer polygon').getAttribute('points').split(' ').map(q => q.split(',').map(Number))
+            .every(q => q[0] >= 0 && q[0] <= m.width && q[1] >= 0 && q[1] <= m.height) })()""")
+        c.ok(inside, f'{name}', 'the whole chart is on the screen', what=f'framed {name}')
     c.check_errors()
 

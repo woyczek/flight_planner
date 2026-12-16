@@ -188,7 +188,7 @@ const canWrite = () => typeof V.ctx.aerodb?.chartVerdict === 'function';
 /** La file : les puces et leurs comptes, puis les groupes par terrain. Le champ de recherche et le menu du type ne sont pas redessinés
  *  (la frappe et le focus restent). */
 function drawList() {
-  const n = M.counts(V.cards);
+  const n = M.counts(V.cards, filters());
   put($('[data-chips]'), M.CHIPS.map(k =>
     `<button type="button" class="f-btn" data-chip="${k}" aria-pressed="${V.chip === k}"><span>${esc(t(TXP.chips[k]))}</span> <small>${M.num(n[k], lang(), 0)}</small></button>`
   ).join(''));
@@ -204,12 +204,41 @@ function drawList() {
     const open = V.open.has(g.icao),
       n = g.noGrid.length;
     return `<h3 class="pl-ad"><b>${esc(g.icao)}</b> <span>${esc(g.name)}</span>${g.badge ? ` <em>${esc(t(g.badge === 'dep' ? TXP.flightDep : TXP.flightArr))}</em>` : ''}</h3>${g.cards.map(c => row(c)).join('')}${n ? `<button type="button" class="pl-row pl-fold" data-nogrid="${esc(g.icao)}" aria-expanded="${open}"><span aria-hidden="true">${open ? '▾' : '▸'}</span><span class="pl-t">${esc(M.fill(t(n > 1 ? TXP.noGridN : TXP.noGrid1), { n }))}</span></button>${open ? g.noGrid.map(c => row(c, 'pl-nogrid')).join('') : ''}` : ''}`;
-  }).join('') : `<p class="pl-why">${esc(t(TXP.none))}</p>`);
+  }).join('') : emptyList(n));
+}
+
+/** Les filtres posés (le type, le terrain cherché) : les comptes des puces les suivent. */
+const filters = () => ({
+  type: V.type,
+  q: V.q,
+  airfields: V.airfields
+});
+
+/** La liste vide sous la puce choisie, avec un filtre posé : elle dit où sont les cartes (« Aucune carte de LF354 sous « À vérifier ». 1 sous « Non calées ». »,
+ *  chaque nom de puce est le bouton qui y mène) ; sans carte nulle part sous ce filtre, la phrase de la carte absente de la file. Jamais une liste vide muette. */
+function emptyList(n) {
+  const q = V.q.trim(),
+    mark = '\u0001',
+    chipBtn = k => `<button type="button" class="f-btn pl-chiplink" data-chip="${k}">${esc(t(TXP.chips[k]))}</button>`,
+    others = M.CHIPS.filter(k => k !== V.chip && n[k] > 0),
+    row = q ? TXP.emptyQ : V.type !== 'all' ? TXP.emptyType : TXP.emptyAny;
+  if (!others.length) return `<p class="pl-why">${esc(q ? M.fill(t(TXP.notInQueueNone), {
+    a: q
+  }) : t(TXP.none))}</p>`;
+  const where = k => esc(M.fill(t(TXP.emptyElsewhere), {
+    n: M.num(n[k], lang(), 0),
+    chip: mark
+  })).replace(mark, chipBtn(k));
+  return `<p class="pl-why" data-empty-list>${esc(M.fill(t(row), {
+    q,
+    chip: mark
+  })).replace(mark, chipBtn(V.chip))} ${others.map(where).join(' ')}</p>`;
 }
 
 /** Un texte d'écran échappé, où `{go}` devient le lien vers le panneau « Données › Procédures » qui lit les cartes (jamais une parenthèse). */
 function withGo(s) {
-  return esc(s).replace('{go}', `<a href="?app=maintenance#data?source=charts" data-go-charts>${esc(t(TXP.goProcedures))}</a>`);
+  return esc(s).replace('{go}', `<a href="?app=maintenance#data?source=charts" data-go-charts>${esc(t(TXP.goProcedures))}</a>`)
+    .replace('{data}', `<a href="?app=maintenance#data" data-go-data>${esc(t(TXP.dataPage))}</a>`);
 }
 
 /** Un bouton de pas : son icône, son nom pour le lecteur d'écran et son infobulle (le même texte). */
@@ -232,7 +261,8 @@ function drawSide() {
     side = $('[data-side]');
   if (!c) return put(side, '');
   if (V.adjust) {
-    const from = V.adjust.fromNothing ? TXP.fromNothing : c.method === 'manual' ? TXP.fromManual : c.method === 'publisher' ? TXP
+    const from = V.adjust.fromView ? TXP.fromView : V.adjust.fromNothing ? TXP.fromNothing : c.method === 'manual' ? TXP.fromManual : c
+      .method === 'publisher' ? TXP
       .fromPublisher : TXP.fromAuto;
     return put(side,
       `<div class="pl-fact" data-tone="info"><strong data-scale>${esc(adjustLine(V.adjust.session.corners(), V.adjust.box, t, lang()))}</strong><span>${esc(t(from))}</span></div>
@@ -253,15 +283,17 @@ function drawSide() {
     // une page non mesurée : « Caler à la main » n'est pas dessiné (aucun préalable que le pilote puisse lever) ; « Ce n'est pas un plan » ne demande
     // aucune mesure : il reste actif ; la phrase n'est dite qu'une fois, dans la zone de dessin
     noBox = !!shown && !shown.ok && !!shown.noBox,
-    gestures = M.gesturesOf(c).filter(g => !(noBox && g === 'byHand')).map(g => {
+    // sans position du terrain ni vue ouverte : « Caler à la main » n'est pas dessiné (rien à lever ici), la cause est dite, « Ce n'est pas un plan » et « Passer » restent
+    noPlace = !c.georef && !!c.box && !startPlace(c),
+    gestures = M.gesturesOf(c).filter(g => !((noBox || noPlace) && g === 'byHand')).map(g => {
       const off = g !== 'pass' && (V.writing || !canWrite() || !shown?.ok && !(noBox && g === 'notAMap'));
       return `<button type="button" class="f-btn" data-gesture="${g}" ${off ? `disabled title="${esc(why)}"` : ''}>${esc(t(label[g]))}</button>`;
     }).join('') + withdrawGesture(c),
     tr = shown?.ok && shown.onMap ? V.traces : null,
     legend = legendRows();
   put(side,
-    `<div class="pl-fact" data-tone="${fact.tone}"><strong>${esc(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
-<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why && !(noBox && canWrite()) ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}</div>${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
+    `<div class="pl-fact" data-tone="${fact.tone}"><strong>${withGo(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
+<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why && !(noBox && canWrite()) ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}${noPlace && !noBox ? `<p class="pl-why" data-noplace>${esc(t(TXP.noPosition))}</p>` : ''}</div>${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
   );
 }
 
@@ -679,16 +711,32 @@ function startGeoref(c) {
     georef: c.georef,
     fromNothing: false
   };
-  const a = V.airfields.find(x => x.icao === c.icao);
-  if (!c.box || !Number.isFinite(a?.lat) || !Number.isFinite(a?.lon)) return null;
+  const place = c.box && startPlace(c);
+  if (!place) return null;
   return {
     georef: {
       frame: 'bl',
       box: c.box,
-      corners: M.startCorners(c.box, a)
+      corners: M.startCorners(c.box, place.at, M.startScale(c))
     },
-    fromNothing: true
+    fromNothing: true,
+    fromView: place.view
   };
+}
+
+/** Où poser une page sans calage : la position du terrain dans la base ; sinon le centre de la vue OUVERTE (le pilote l'a amenée sur le terrain) ; sinon nulle part
+ *  (aucun lieu inventé : l'ajustement n'est pas proposé, la cause est dite). */
+function startPlace(c) {
+  const a = V.airfields.find(x => x.icao === c.icao);
+  if (Number.isFinite(a?.lat) && Number.isFinite(a?.lon)) return {
+    at: a,
+    view: false
+  };
+  const at = V.pane?.center?.();
+  return at ? {
+    at,
+    view: true
+  } : null;
 }
 
 /** « Caler à la main » : la planche posée (au centre du terrain si elle n'avait pas de calage), puis l'ajustement. */
@@ -721,6 +769,7 @@ async function byHand() {
     session,
     box: start.georef.box,
     fromNothing: start.fromNothing,
+    fromView: !!start.fromView,
     start: JSON.stringify(session.corners())
   };
   me.ctx.unsaved?.(() => moved());
@@ -886,6 +935,11 @@ async function load() {
   }), 'warn', {
     key: 'planches-dropped'
   });
+  // à l'ouverture seulement (aucun saut ensuite : c'est le pilote qui change de puce) : la première puce qui n'est pas vide, « À vérifier » puis « Non calées »
+  if (!me.pane && !me.want) {
+    const n = M.counts(me.cards, filters());
+    me.chip = ['pending', 'uncalibrated'].find(k => n[k] > 0) || 'pending';
+  }
   if (!me.pane) frame();
   me.ship.refresh();
   if (me.linked) {
