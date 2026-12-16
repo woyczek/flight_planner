@@ -6375,3 +6375,58 @@ def _k1846_turn(c, trouble):
             proc.terminate()
             proc.wait(timeout=30)
 
+
+@case('K1849', 'No export is made while the verdicts or the delivered file cannot be read (the relay, 16 Dec 2026): held by another program, a folder in its place, or not to be looked at — the gesture and the list are '
+      'refused and nothing is written, since the export would leave without what is already delivered and the next commit would take it out of the suite; only a file that is not there counts as « none »', 'K',
+      tags=('chart-pages',), static=True, rule='The same family as K1846: what cannot be read is never written over')
+def k1849(c):
+    A = _mod()
+    import charts_delivery as D
+    import charts_verdict as CV
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    d = Data()
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, _queue_pages(A))))
+        s = sha('queue')
+        delivered = D.body_of({(s, 2): {'sha256': s, 'page': 2, 'icao': 'LFXA', 'kind': 'not-a-map'}})
+        with open(D.suite_path(), 'wb') as f:
+            f.write(delivered)
+        verdicts = d.path(*A.FOLDER, CV.NAME)
+        with open(verdicts, 'wb') as f:
+            f.write(json.dumps({'schema': CV.SCHEMA, 'verdicts': [{'sha256': s, 'page': 3, 'icao': 'LFXA', 'print': 'a' * 64, 'verdict': 'not-a-map', 'at': '2026-12-16T10:00:00Z'}]}).encode())
+        export = d.path(*A.FOLDER, D.NAME)
+        def asked(what, reason='unavailable'):
+            got, seen = D.deliver(d.root), D.delivery(d.root)
+            c.eq((got, seen.get('ok'), seen.get('reason'), os.path.exists(export)), ({'ok': False, 'reason': reason}, False, 'unavailable', False), 'refused, the list too, and no export is written', what=what)
+
+        for name, path in (('delivered', D.suite_path()), ('verdicts', verdicts)):
+            for how in ('held', 'folder'):
+                with _out_of_reach(path, how):
+                    asked(f'{name} {how}', 'bad-file' if how == 'folder' else 'unavailable')
+            real = os.lstat
+
+            def unseen(p, *a, path=path, **k):
+                if os.path.abspath(os.fspath(p)) == os.path.abspath(path):
+                    raise PermissionError('held')
+                return real(p, *a, **k)
+            os.lstat = unseen
+            try:
+                asked(f'{name} not to be looked at')
+            finally:
+                os.lstat = real
+        r = D.deliver(d.root)
+        with open(export, 'rb') as f:
+            back = D.parse(f.read())
+        c.eq((r.get('ok'), sorted(k[1] for k in back['entries'])), (True, [2, 3]), 'once both are read again: the delivered entry and the new one', what='after')
+        os.remove(export)
+        os.remove(D.suite_path())
+        c.eq((D.deliver(d.root).get('entries'), D.read_delivered()['refused']), (1, None), 'a delivered file that is not there is « nothing delivered »: the first delivery works', what='absent')
+    finally:
+        D.ROOT = saved
+        d.close()
+

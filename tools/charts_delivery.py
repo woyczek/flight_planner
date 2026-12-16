@@ -122,8 +122,10 @@ def _read(path):
     """The file at `path` read as untrusted data: absent is empty; a link, a file that is not a regular one, a file too big (refused BEFORE the parse): `refused`."""
     try:
         st = os.lstat(path)
-    except OSError:
+    except FileNotFoundError:
         return _empty()
+    except OSError:      # there, but not to be looked at now: never taken for « nothing delivered »
+        return _empty('unreadable')
     if not stat.S_ISREG(st.st_mode) or getattr(st, 'st_file_attributes', 0) & AC.REPARSE:
         return _empty('bad-file')
     if st.st_size > MAX_FILE:
@@ -338,6 +340,8 @@ def plan(data, ctx=None):
     if doc is None:
         return {'ok': False, 'reason': 'unavailable'}
     ctx = ctx or context(data)
+    if ctx['localRefused'] or ctx['deliveredRefused']:      # an export made without the verdicts or without what is already delivered would take them out of the suite at the next commit
+        return {'ok': False, 'reason': 'unavailable'}
     pages = {(x['sha256'], x['page']): x for x in doc['pages'] if x['state'] == 'current'}
     final, items, local_only = dict(ctx['delivered']), [], 0
     for key, le in sorted(ctx['local'].items()):
@@ -405,9 +409,11 @@ def deliver(data, root=None):
     if not _WRITE.acquire(blocking=False):
         return {'ok': False, 'reason': 'busy'}
     try:
-        p = plan(data, context(data, root))
-        if not p['ok']:
-            return {'ok': False, 'reason': p['reason']}
+        ctx = context(data, root)
+        p = plan(data, ctx)
+        if not p['ok']:      # a file refused for its size or its kind says so to the gesture; the list stays with the closed codes of a plan
+            why = ctx['localRefused'] or ctx['deliveredRefused']
+            return {'ok': False, 'reason': why if why in ('too-large', 'bad-file') else p['reason']}
         if not p['toExport']:
             return {'ok': False, 'reason': 'nothing'}
         if len(p['final']) > MAX_ENTRIES:
