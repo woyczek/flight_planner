@@ -7670,7 +7670,7 @@ def l119(c):
     h = sent[-1]['headers']
     c.eq([sent[-1]['body'] == pdf, sent[-1]['body'][:4], len(sent[-1]['body']) < len(archive), urllib.parse.unquote(h.get('x-sog-name', ''))], [True, b'%PDF', True, canon],
          'the body is the member as it is (%PDF, CRC checked), far smaller than the archive, under the name the launcher recognises', what='shape')
-    c.until(f"!!document.querySelector('{block} [data-zone-msg][data-level=ok]')", timeout=6000, what='what the launcher received, said on the DIRCAM line')
+    c.until(f"!!document.querySelector('{block} [data-zone-msg][data-level=ok] [data-line]')?.textContent.trim()", timeout=6000, what='what the launcher received, said on the DIRCAM line (with its text: the sheet is redrawn by the read that follows the upload)')
     tpl = norm(CWB('received').replace('{name}', canon))
     rx = '.{1,24}?'.join(re.escape(p) for p in tpl.split('{b}'))
     c.ok(re.search(rx, msg()) is not None and 'info_aero_dircam.zip' in msg(), (msg(), rx), 'the line says the file chosen, then what the launcher received (canonical name, size)')
