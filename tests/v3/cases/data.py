@@ -4172,7 +4172,7 @@ def l83(c):
     c.eq(norm(c.text('[data-verb=update]')), norm(UT('updateN').replace('{n}', '3')), 'whole coverage (everything ticked is the default): 3 = one to rebuild + one failed + one without state', what='label whole')
     doing = lambda dl, bd: UT('doLine').replace('{l}', ', '.join([UT('doDl').replace('{z}', z(dl))] + ([UT('doBuild').replace('{z}', z(bd))] if bd else [])))
     c.eq(norm(c.text('[data-update-plan]')), norm(doing(3, 2)), 'under it one line says what it will do: download three zones, rebuild two (« Publier » stays its own step; nothing is waiting to be sent on this bench: no « Reste à publier la base. »)', what='plan')
-    c.eq(norm(c.text('[data-update-notes]')), norm(UT('waitNote').replace('{z}', BT('waiting', 1))), 'and that the zone that waits for a file is left to the user', what='notes')
+    c.eq(c.count('[data-update-notes]'), 0, 'the zone that waits for a file is named, with where to take the file, by the line of the names: no second note « Pas dans cette mise à jour » for it (K1828 holds the two branches)', what='notes')
     # ---- a number unfolds its zones in place, no scroll
     y0 = top()
     c.tap('[data-state-sentence] [data-filter=failed]')
@@ -6766,7 +6766,7 @@ def l87(c):
     c.eq(keys(), ['upToDate', 'rebuild', 'failed', 'waiting', 'personal'], 'the parts are the buttons of the sentence, the personal-use tick between the files and the unknown', what='keys')
     c.eq([c.count('[data-all-fresh]'), c.count('[data-hand-alone]'), c.count('[data-build] [data-verb=update]')], [0, 0, 1], 'zones are left to rebuild: no « Tout est à jour. », the button is there', what='no all-fresh')
     c.eq(norm(c.text('[data-verb=update]')), norm(UT('updateN').replace('{n}', '10')), 'the button counts what it treats: 9 to rebuild + 1 failed (never the zones that wait for the user)', what='label')
-    c.eq(norm(c.text('[data-update-notes]')), norm(UT('waitNote').replace('{z}', BT('waiting', 2) + ' · ' + BT('personal', 3))), 'and the note under it says what it leaves to the user: the files, and the tick', what='notes')
+    c.eq(c.count('[data-update-notes]'), 0, 'the files and the tick that the button leaves to the user are NAMED by the lines of the names: no note under the button that says them again (K1828 holds the two branches)', what='notes')
     # ---- 2. the notices are information: Afghanistan is green « À jour » on its row, its line is muted and neutral, it is counted up to date, no file button
     _unfold(c, 'af')     # the zones up to date: their notices are under them (SOG-0262: the lower list is gone, the numbers of the sentence unfold the zones)
     zst = lambda zid: c.js("(id) => { const e = document.querySelector('[data-state-zones] [data-zone-row=' + id + '] [data-zstate]'); return e ? [e.dataset.zstate, e.textContent.trim(), e.querySelector('.f-dot')?.dataset.kind, e.tagName] : null }", zid)
@@ -20348,4 +20348,25 @@ def k1827(c):
     c.until("!!document.querySelector('[data-countries][data-todo-state=ready]')", timeout=15000, what='the list with things to do is read')
     n = c.js("(e => e ? parseInt(e.textContent.replace(/\\D+/g, ' ').trim().split(' ').pop(), 10) : 0)(document.querySelector('[data-todo-marker]'))")
     c.ok(c.count('[data-todo]') == 1 and n > 0, [c.count('[data-todo]'), n], 'something to do this month: the fold is drawn with its number')
+    c.check_errors()
+
+
+@case('K1828', 'Données: « Pas dans cette mise à jour : … » under the button is written ONLY for what the line of the names does not say — the zones it names (six at most, with where to take the file) are not repeated; zones beyond the sixth are',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the ergonomist, 16 Dec 2026 (L102, the height of the head): « Pas dans cette mise à jour » stays only when it tells something the line of the names does not: a zone out of the update that the line does not say")
+def k1828(c):
+    li = ['fr', 'en', 'de', 'es'].index(c.lang)
+    # ---- 1. one zone waits for a file (Portugal, the bench of L102): the line of the names says it, and where: no note under the button
+    _l102_open(c, today=_WORLD_DAY)
+    c.until("!!document.querySelector('[data-state-names=waiting]')", timeout=30000, what='the state is read: a zone waits for a file')
+    c.eq([c.count('[data-state-names=waiting]'), c.count('[data-update-notes]')], [1, 0], 'a zone waits for a file: named by the line of the names, no second note under the button', what='no note')
+    # ---- 2. eight zones wait: the line names six, the note stays for the others
+    def many(world):
+        for z in ('es', 'ie', 'nl', 'ch', 'lu', 'at', 'be'):
+            world['zs'][z] = {**_zst('stale', {'code': 'pickup-waiting', 'source': 'navpt', 'cycle': '2026-11-26', 'zip': 'EAIP ISO.zip'}, buildable=False), 'builtAt': '2026-10-05T10:00:00Z', 'builtCycle': '2026-10-01'}
+    _l102_open(c, today=_WORLD_DAY, world_tweak=many)
+    c.until("!!document.querySelector('[data-state-names=waiting]')", timeout=30000, what='the state is read: eight zones wait for a file')
+    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return TX.upd.waitNote[i] }", li)
+    note = norm(c.text('[data-update-notes]') or '')
+    c.ok(c.count('[data-update-notes]') == 1 and norm(W.split('{z}')[0]) in note, note, 'eight zones wait for a file, the line names six: the note stays and says what the line does not')
     c.check_errors()

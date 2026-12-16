@@ -973,12 +973,14 @@ function stateHeadHtml() {
   const left = sc.counts ? sc.counts.waiting.filter(id => !sc.todo.includes(id)) :
   [], // les zones qui attendent un fichier et que le bouton ne traite pas : à la main de l'utilisateur
     leftTick = sc.counts ? sc.counts.personal.filter(id => !sc.todo.includes(id)) : [], // celles qui attendent la coche d'usage personnel
-    notes = sc.counts && !tickOnly ? [left.length || leftTick.length ? tt(TX.upd
+    // « Pas dans cette mise à jour » (l'ergonome, 16 déc. 2026) : seulement ce que la ligne des NOMS ne dit pas — ses six premiers noms disent déjà ces zones (et, pour un fichier, où le prendre) ; le reste, une zone au-delà du sixième, reste dit ici
+    named = (ids, k) => !!groups && ids.every(id => (groups[k] || []).slice(0, 6).includes(id)),
+    notWaiting = left.length && !named(left, 'waiting') ? left.length : 0,
+    notTick = leftTick.length && !named(leftTick, 'personal') ? leftTick.length : 0,
+    notes = sc.counts && !tickOnly && (notWaiting || notTick) ? [tt(TX.upd
       .waitNote, { // SOG-0772 : les pays lus avec l'EAD ne sont plus un groupe « pas dans cette mise à jour » : le plan de l'EAD (ligne au-dessus) dit ce qui est lu ou non
-        z: [left.length ? bal('waiting', left.length) : '', leftTick.length ? bal(
-          'personal', leftTick.length) : ''].filter(Boolean).join(
-          ' · ')
-      }) : ''].filter(Boolean) : [];
+        z: [notWaiting ? bal('waiting', notWaiting) : '', notTick ? bal('personal', notTick) : ''].filter(Boolean).join(' · ')
+      })] : [];
   // le même verbe pour la base seule (SOG-0071) : un lien discret sous la phrase, jamais un second bouton primaire
   const baseOnly = !none && !all.only && sc.known && sc.n > 0 ? `<p class="d-baseonly" data-base-only><button type="button" class="d-link" data-verb="update"${gate.disabled ? ' disabled' : ''}>${esc(tt(TX.d4.baseOnly, { n: sc.n }))}</button></p>` : '';
   // la forme de la maquette validée (lot D2) : le titre du cycle et sa barre d'avancement, la légende en une ligne (la phrase d'état, ses nombres restent des boutons), puis le bouton avec, à côté, ce qu'il fait
