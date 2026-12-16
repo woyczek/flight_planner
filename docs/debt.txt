@@ -253,3 +253,5 @@ documentation | tools/aip/readers/annex_package.py | changed | Explain declared 
 documentation | docs/technique/EAIP_ARMATS_PROFILE_CANDIDATE.json | new | Explain the unregistered Armenian source candidate, retained original replay, counted malformed point and required ordinary publisher intake before any screen availability. | SOG-0754
 
 documentation | tools/proc_compact_departure_grid.py | new | Explain shared compact SID grids, explicit source/reference identity, unknown path and datum handling, and owner integration gates for the Albanian candidate. | SOG-0754
+
+documentation | tools/report-vfr/vac_trace_geometry.py | changed | Explain shared native stroke-width bounds, unchanged published dash patterns and why retained geometry does not by itself qualify aircraft use or a circuit hand. | SOG-0754

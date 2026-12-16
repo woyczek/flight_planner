@@ -8,6 +8,8 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+
+- Fix VAC source strokes just below the former 1.3-point threshold: share the inclusive 1.28–1.52 PDF-point interval across capture and native consumers. Retain the six missing dashed source fragments at LFAU and six thin source fragments at LFBA, without adding geometry across printed gaps. Reader epoch 34; source categories and complete circuit verdicts remain separate.
 - **Maintenance › Cartes, « Planches » (in progress, not reachable from a menu yet)** (cases L1400 to L1404): the page that will
   check where each published chart lies on the map, correct it by hand and set aside a track of the reader. It waits for the
   database side (queue and verdicts) and for the common painter of the tracks.

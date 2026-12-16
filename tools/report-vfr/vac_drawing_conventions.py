@@ -3,6 +3,7 @@ READS: one original's semantic paths/hand facts plus a closed convention paramet
 WRITES: none. PRODUCT FAMILY (assembler only): data/sia/vac/<ICAO>.json
 No publisher/country dispatch, implicit selection, exclusivity or permission.
 """
+from vac_trace_geometry import TRACK_WIDTH_MIN,TRACK_WIDTH_MAX
 import json,re
 from vac_trace_roles import pattern,legend_key
 SCHEMA=1
@@ -59,7 +60,7 @@ def read(roles,circuits,*,convention=None):
    f=r['source'].get('path')
    if not isinstance(f,dict) or f.get('id')!=ref:raise ValueError('circuit convention path')
    pat,width=f.get('strokePattern'),f.get('strokeWidthPt');style=pattern(pat,width);cycle=legend_key(pat,width)[0];family=None;rule=None
-   if 1.3<=width<=1.52:
+   if TRACK_WIDTH_MIN<=width<=TRACK_WIDTH_MAX:
     if style=='solid':family='powered-aircraft';rule='solid-representative'
     elif style=='dashed' and len(cycle)==2 and abs(cycle[0]-6)<=.25 and abs(cycle[1]-3)<=.25:family='glider';rule='long-dash-glider'
    if family is None:out['unresolved'].append({'runway':row['runway'],'hand':row['hand'],'fragment':ref,'reason':'unsupported-convention-pattern'});continue

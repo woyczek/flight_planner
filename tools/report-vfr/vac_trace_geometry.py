@@ -7,6 +7,8 @@ No base, previous product, filesystem, network, clock or inferred closing edge.
 import json,math,re
 
 TRACE_SCHEMA=1
+TRACK_WIDTH_MIN=1.28
+TRACK_WIDTH_MAX=1.52
 MAX_OUTPUT_CHARS=4000000
 MAX_SOURCE_OUTPUT_CHARS=8000000
 MAX_OBJECTS=6000
@@ -148,7 +150,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
     for obj in sorted(objects,key=lambda x:x['ref']):
         path=obj.get('path') or [];width=obj.get('linewidth');dash=obj.get('dash')
         dot_width=stroke_family=='short-dash' and type(width) in (int,float) and 2.1<=width<=2.4 and isinstance(dash,(list,tuple)) and len(dash)==2 and isinstance(dash[0],(list,tuple)) and len(dash[0])==2 and all(type(v) in (int,float) and 0<=v<=1000 for v in dash[0]) and 0<dash[0][0]<=.1*width and 1.5*width<=dash[0][1]<=3*width
-        stroke=bool(obj.get('stroke')) and not obj.get('fill') and type(width) in (int,float) and (1.3<=width<=1.52 or dot_width)
+        stroke=bool(obj.get('stroke')) and not obj.get('fill') and type(width) in (int,float) and (TRACK_WIDTH_MIN<=width<=TRACK_WIDTH_MAX or dot_width)
 
         selected=stroke and _paint(obj.get('stroking_color'),ink)
         arrow=bool(obj.get('fill')) and _paint(obj.get('non_stroking_color'),ink) and 3<=len(path)<=6

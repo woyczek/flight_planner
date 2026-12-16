@@ -2302,7 +2302,7 @@ The JavaScript maintenance source catalogue and launcher mirror agree on kind, p
 
 ### Automatic published final-turn circuit attributes (`report-vfr/vac_auto`)
 
-The existing automatic reader reads a measured visual-landing diagram family: a black filled concave four-vertex dart, its continuous black final shaft (width 1.3-1.52 PDF points), open quarter-turn branches and positioned runway/QFU labels. Runway designators are 01-36 with optional L/R/C; an adjacent explicit QFU must agree within five degrees. The arrow determines flight direction. The attached shaft refines the slightly asymmetric dart axis. Literal collinear source segments can form one shaft interval with at most 1.5-point drawing tolerance; this matches printed symbols only, never creates a geographic link. Open cubic c/v/y curves and straight commands preserve their source evidence; painting order, path order, ink alone, a heading alone or a default hand never establishes circuit direction. Each monotone 55-125-degree turn into that final supplies MG or MD in top-left PDF coordinates. Both printed branches remain two separate indications, not one chosen hand. Ambiguous runway/QFU or repeated hand associations stay unread.
+The existing automatic reader reads a measured visual-landing diagram family: a black filled concave four-vertex dart, its continuous black final shaft (width 1.28-1.52 PDF points), open quarter-turn branches and positioned runway/QFU labels. Runway designators are 01-36 with optional L/R/C; an adjacent explicit QFU must agree within five degrees. The arrow determines flight direction. The attached shaft refines the slightly asymmetric dart axis. Literal collinear source segments can form one shaft interval with at most 1.5-point drawing tolerance; this matches printed symbols only, never creates a geographic link. Open cubic c/v/y curves and straight commands preserve their source evidence; painting order, path order, ink alone, a heading alone or a default hand never establishes circuit direction. Each monotone 55-125-degree turn into that final supplies MG or MD in top-left PDF coordinates. Both printed branches remain two separate indications, not one chosen hand. Ambiguous runway/QFU or repeated hand associations stay unread.
 
 `automatic_seed` exposes these attributes in vac.circuits and in its source/page audit; `extract_automatic` copies them into the existing VAC output. Each row is exactly `{id,runway,hand,altitudeFt,heightFt,altitudeReference,heightReference,chartKind,page,sha256,handMethod,status,requiresReview,unread,source}`. handMethod is published_final_turn_glyph, status check, requiresReview true. Source is exactly `{sha256,page,arrowRef,shaftRefs,turnRef,arrowTipPdfXY,runwayPdfXY,runwayText,headingText,turnPath}`. The source file is hashed from actual bytes with a 32-MiB streaming bound; a supplied mismatching digest refuses. Page is the physical one-based PDF page. Existing reviewed files remain readable, and the workbench uses page with its legacy pdfPage fallback.
 
@@ -2432,7 +2432,7 @@ This pure subordinate of vac_auto transforms the explicitly supplied original pa
 
 The pure native-page read returns exactly `{schema,sha256,page,chartKind,frame,sizePt,boundsPdf,verdict,reason,complete,nativeGeometryRead,labels,fragments,components,arrows,runwayAxes,directedTurns,directedBends,rejected,stats,unread}` (schema=1, defined once in the helper). The byte-document hash and physical page are supplied by the owning source reader. frame is pdfplumber-mediabox-after-rotate-top-left, explicitly PDF points in the rotated MediaBox, not cropped viewer pixels or a geographic CRS. Source frames/bounds stay attributes. verdict=doute, reason=detecteur-en-echec and complete=False deliberately retain interpretation/absence uncertainty; the caller uses page-image when a raster is observed. nativeGeometryRead says only whether the selected native family was decoded without a rejected path. It is not complete chart/circuit reading. Missing paths/layouts stay explicitly unread; no negative result becomes absence. The source reader's normal provenance stamp supplies version and source-read/unknown cycle.
 
-The measured geometry family is continuous black 1.3-1.52-point native strokes on visual-landing/approach/circuit pages. Separate purple departures and other inks are counted outside this family. Long m/l/c/v/y/h paths are supported. Each native m starts its own retained subpath; only explicit h or an explicitly identical final source endpoint makes it closed. Cubics are flattened by bounded adaptive de Casteljau subdivision, with control-hull distance at most 0.25 PDF point to each chord. This is drawing approximation, never geographic/survey accuracy. Original command operands and source command index ranges are retained. The source's separate moves, interrupted segments and gaps are never bridged, and no point is inserted at a presumed runway or crossing. An optional source-derived map frame selects whole fragments; nothing is clipped to invent boundary endpoints. With no map frame the native page scope remains unqualified.
+The measured geometry family is continuous black 1.28-1.52-point native strokes on visual-landing/approach/circuit pages. Separate purple departures and other inks are counted outside this family. Long m/l/c/v/y/h paths are supported. Each native m starts its own retained subpath; only explicit h or an explicitly identical final source endpoint makes it closed. Cubics are flattened by bounded adaptive de Casteljau subdivision, with control-hull distance at most 0.25 PDF point to each chord. This is drawing approximation, never geographic/survey accuracy. Original command operands and source command index ranges are retained. The source's separate moves, interrupted segments and gaps are never bridged, and no point is inserted at a presumed runway or crossing. An optional source-derived map frame selects whole fragments; nothing is clipped to invent boundary endpoints. With no map frame the native page scope remains unqualified.
 
 Each fragment is exactly `{id,objectRef,subpath,commandRange,commands,pdfXY,closed,usage,runways,arrows}`. id is page-local objectRef:subpath; it must be combined with sha256/page for identity. commandRange is inclusive, zero-based within that source object's commands. usage stays unclassified. Components are exactly `{fragments,topology,arrows,runways,hand,complete}`; topology is open/closed/branched from EXACT source endpoint equality only. Components group references without concatenating geometry, adding an edge or choosing a flight traversal. Interior touches, crossing segments and arbitrarily close endpoints never join. hand is None, complete=False, including closed components. Geographic coordinates are not inferred by this helper; existing calage/features remain separate.
 
@@ -2593,7 +2593,7 @@ Invented cases cover solid/dashed opposite hands, retained phases, missing/ambig
 
 The pure vac_arrow_path_turns.read(traces, axes, *, icao, kind, existing=()) consumes only current SAME-original/SAME-physical-page native primitives supplied by vac_auto, never persisted products. It returns exactly {schema,sha256,page,rows,unresolved,stats,requiresReview,unread}, schema=1; stats is exactly {commands,samples,checks,rows}. It accepts 512 fragments, 64 arrows, 64 source axes and 32 existing positive rows; at most 32768 commands, 20000 samples, 50000 charged comparisons, 32 existing+new rows and 1500000 finite compact JSON characters are allowed. Every examined record/command/sample/segment/axis/association spends the work budget. Invalidity or budget excess raises ValueError, never a successful truncated prefix. Existing rows deduplicate only exact source runway/hand attributes and must have the same source identity.
 
-The published variant of vac_trace_geometry additionally retains strokeWidthPt with strokePattern on each fragment; solid-only output remains unchanged. This measured family uses open native 1.3-1.52-point strokes with monotonic 55-270-degree turns. An attached arrow may lie INSIDE a path instead of its endpoint. Its base must meet one contiguous cluster of source polyline segments within 1.5 PDF points, with consistent traversal within 15 degrees of the arrow axis. No direction follows from painting order, path order, a closed shape or an unassociated arrow. Native endpoint derivatives are calculated once; reversing the source commands or reflecting the drawing preserves/reflects the measured hand as appropriate.
+The published variant of vac_trace_geometry additionally retains strokeWidthPt with strokePattern on each fragment; solid-only output remains unchanged. This measured family uses open native 1.28-1.52-point strokes with monotonic 55-270-degree turns. An attached arrow may lie INSIDE a path instead of its endpoint. Its base must meet one contiguous cluster of source polyline segments within 1.5 PDF points, with consistent traversal within 15 degrees of the arrow axis. No direction follows from painting order, path order, a closed shape or an unassociated arrow. Native endpoint derivatives are calculated once; reversing the source commands or reflecting the drawing preserves/reflects the measured hand as appropriate.
 
 The final native endpoint/tangent must match exactly one named source strip within 25 degrees, lateral half-width plus 3 points and a finite -50..10-point end corridor. Missing/ambiguous source axes stay unresolved; no threshold, north reference, base or opposite-runway rule supplies one. At most one upstream arrow-oriented source path can be retained as supporting geometry, only when its EXACT native endpoint falls inside the final path's INITIAL NATIVE LINE within 0..3 PDF points, lateral residual at most min(0.25, sum-of-stroke-widths/4), matching native endpoint tangent within 5 degrees and consistent monotonic hand. A reversed source path can use its original last native line as that initial traversal line. More than one eligible upstream support is ambiguous. Cubic starts, near-endpoint guesses, masked gaps and independent dots cannot qualify this overlap. Combined turn remains bounded to 55-270 degrees.
 
@@ -2655,7 +2655,7 @@ defined once in that helper. Both automatic entry points retain it under
 vac.captionInterruptionCandidates, with the owner's reader/version/cycle stamp.
 There is no persisted-reader-product, base, network, clock or filesystem input.
 
-A supported final consists of two SEPARATE native solid black 1.3-1.52-pt source
+A supported final consists of two SEPARATE native solid black 1.28-1.52-pt source
 paths: a monotone 55-125-degree turn and an arrow-bearing straight shaft. The
 limiting source tangents and shaft direction agree within 15 degrees. Both
 endpoints must lie in ONE explicit-font-differences heading glyph box, padded by
@@ -2702,7 +2702,7 @@ native decoder with explicit published stroke patterns. Gray/RGB/CMYK operands
 are decoded as before: purple requires R>0.4, G<0.35, B>0.4; green requires R<0.2,
 G>0.5, B<0.35; black requires every RGB operand <0.08. This is a paint selector,
 not a route or aircraft-role classification. Only the existing measured standard
-1.3-1.52-pt family is selected here. Each of the THREE decodes retains its own
+1.28-1.52-pt family is selected here. Each of the THREE decodes retains its own
 32768-command/20000-sample/50000-comparison and other existing finite bounds; their
 work is additive. Source commands, separate paths, gaps, arrows and dash operands
 are retained without connector, smoothing, crop-created endpoint or color-based
@@ -3365,7 +3365,7 @@ vac_drawing_conventions.read(roles, circuits, *, convention=None) returns exactl
 unread}, schema=1. Stats is {paths,indications,bindings,checks}. With no explicit
 selection, rows is empty and drawing-convention-not-selected is retained. The
 opt-in grammar represents the measured conventional native symbol family: black
-1.3-1.52-pt solid strokes represent powered-aircraft; black long dashes of
+1.28-1.52-pt solid strokes represent powered-aircraft; black long dashes of
 6+/-0.25 pt on and 3+/-0.25 pt off represent gliders, with equivalent repeated
 periods admitted. Source phase/width/array are retained, not rewritten. Thin ULM,
 dash-dot, round-dot, towing and other patterns are UNSUPPORTED, never inferred
@@ -3679,3 +3679,20 @@ independence cases. Real originals stay under data/local. A candidate outside
 the live register is not installed; integration must preserve refused, warnings,
 partial, source observations and CA/DF gaps. It must not advertise STAR/IAC
 coverage from a SID proof or draw a complete departure from these partial facts.
+
+
+### Shared native VAC stroke-width interval
+
+vac_trace_geometry defines TRACK_WIDTH_MIN=1.28 and TRACK_WIDTH_MAX=1.52 PDF
+points. Automatic feature capture, native turn/path consumers and the explicitly
+selected circuit-strokes-v1 convention share these constants. Bounds are
+inclusive. Published source widths around 1.294 points are retained unchanged;
+they are not rescaled to a nominal pen width. Other ink, fill-area, dash and
+map-scope rules remain independent. Admitting a stroke is not proof of its use,
+aircraft category, route completeness or hand. No hidden or connecting geometry
+is drawn across aircraft, digits, text masks or separate native subpaths.
+The owner result epoch is vac_auto.CIRCUIT_READING=34, in one place. Exact width
+edges and immediately outside, solid/dashed source styles, native positions,
+unchanged inputs, deterministic replay and open-gap preservation have invented
+cases. Real replay compares original byte hashes, calibration and source paths,
+not a prior AeroDB result. No full coverage or default circuit hand follows.

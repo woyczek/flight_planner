@@ -3,6 +3,7 @@ READS: same-original native source paths/arrows and positioned runway axes.
 WRITES: none; source facts for data/sia/vac/<ICAO>.json assembly.
 No IO, prior product/base, invented connector or preferred/default hand.
 """
+from vac_trace_geometry import TRACK_WIDTH_MIN,TRACK_WIDTH_MAX
 import json,math,re
 from vac_aircraft_glyphs import point,vec,dot,cross,unit
 SCHEMA=1
@@ -28,7 +29,7 @@ def read(traces,axes,*,icao,kind,existing=()):
   check()
   if not isinstance(f,dict) or not isinstance(f.get('id'),str) or not re.fullmatch('[CL][0-9]{1,6}:[0-9]{1,4}',f['id']) or f['id'] in prepared:raise ValueError('arrow path fragment identity')
   pts,cs,w=f.get('pdfXY'),f.get('commands'),f.get('strokeWidthPt');pattern=f.get('strokePattern')
-  if not isinstance(pts,list) or len(pts)<2 or not isinstance(cs,list) or not 2<=len(cs)<=512 or type(w) not in (int,float) or not 1.3<=w<=1.52 or not isinstance(pattern,dict) or set(pattern)!={'array','phase'} or not isinstance(pattern['array'],list) or len(pattern['array'])>16 or any(type(v) not in (int,float) or not 0<=v<=1000 for v in pattern['array']) or type(pattern['phase']) not in (int,float) or not 0<=pattern['phase']<=10000:raise ValueError('arrow path source geometry')
+  if not isinstance(pts,list) or len(pts)<2 or not isinstance(cs,list) or not 2<=len(cs)<=512 or type(w) not in (int,float) or not TRACK_WIDTH_MIN<=w<=TRACK_WIDTH_MAX or not isinstance(pattern,dict) or set(pattern)!={'array','phase'} or not isinstance(pattern['array'],list) or len(pattern['array'])>16 or any(type(v) not in (int,float) or not 0<=v<=1000 for v in pattern['array']) or type(pattern['phase']) not in (int,float) or not 0<=pattern['phase']<=10000:raise ValueError('arrow path source geometry')
   out['stats']['samples']+=len(pts);out['stats']['commands']+=len(cs)
   if out['stats']['samples']>20000 or out['stats']['commands']>32768:raise ValueError('arrow path payload bound')
   for p in pts:
