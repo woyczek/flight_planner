@@ -17963,3 +17963,46 @@ def k1845(c):
     c.eq([off['ground'], off['runways']], [0, 2], 'the layer unticked: no ground, the runways stay', what='layer off')
     bad = c.js(_K1847_JS, {'layers': None, 'bad': True})['got']
     c.eq(bad['ground'], 0, 'a ground file that is not one (untrusted input): nothing drawn, no error', what='untrusted')
+
+
+# ------------------------------------------------------------------------------------------------------ K1848
+_K1848_PAINT = """async (o) => { const P = await import('/modules/maps/lib/trace_paint.js'), cv = document.createElement('canvas');
+  cv.width = 200; cv.height = 120; const ctx = cv.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 200, 120);
+  const toC = (la, lo) => ({ x: lo * 1000, y: (1 - la) * 1000 }), seg = [{ lat: .94, lon: .02 }, { lat: .94, lon: .18 }];
+  const done = o.swatch ? !!P.traceSwatch && P.traceSwatch(ctx, 20, 50, 160, 20, o.look, { theme: { bg: '#ffffff', dark: !!o.dark } })
+    : P.paint(ctx, toC, { aircraft: 'fixed', kind: 'circuit', segments: [seg], arrows: [], label: null }, { state: o.state || 'reviewed', theme: { bg: '#ffffff', dark: !!o.dark }, look: o.look });
+  const px = (x, y) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3), hex = p => '#' + p.map(v => v.toString(16).padStart(2, '0')).join('');
+  const near = (p, q, t = 40) => p.every((v, i) => Math.abs(v - q[i]) <= t), ink = o.ink ? [1, 3, 5].map(i => parseInt(o.ink.slice(i, i + 2), 16)) : null;
+  // across the line, at its thickest (a dot of a dotted line), how many rows are inked, off the white paper (its thickness, the antialiased edges counted when they are dark enough); along the line
+  // (y = 60, x 30 → 170): how many runs of the ink (one: a solid line)
+  let thick = 0, runs = 0, prev = false;
+  if (ink) { for (let x = 30; x <= 170; x += 2) { let t = 0; for (let y = 50; y <= 70; y++) if (!near(px(x, y), [255, 255, 255], 60)) t++; thick = Math.max(thick, t) }
+    for (let x = 30; x <= 170; x++) { const on = near(px(x, 60), ink, 60); if (on && !prev) runs++; prev = on } }
+  return { done, centre: hex(px(50, 60)), thick, runs, looks: P.TRACE_LOOKS ? [...P.TRACE_LOOKS] : null } }"""
+
+
+@case('K1848', 'The painter of VFR traces takes a STYLE NAME from a caller that is not the Map (Maintenance › Cartes, the verification page): « check » (reviewed traces) '
+      'a thick solid magenta line, « candidate » (traces found by the reader, not reviewed) another colour AND another pattern, round dots; the same by night; '
+      'an unknown name, or none, is the Map\'s style; a legend swatch shows the pattern', 'K', tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='the ergonomist, 16 Dec 2026 (through the relay): on the verification page the traces read are painted black on a chart in black ink; a colour neither the chart '
+           'nor the other layers use, a thicker line (#e6007e, 3.5 px); the caller passes a style NAME, never a colour (the rule of 14 Dec 2026: no trace style '
+           'outside the painter); the second entry another colour and another pattern (round dots or a doubled thin line), never a dash (printed circuits), '
+           'the night the same as the day (the chart stays light paper); a legend swatch drawing the pattern, not a colour square')
+def k1846(c):
+    c.page.goto(f'{c.base}/modules/maps/lib/test/zones_layer.html', wait_until='load')
+    mag, teal = '#e6007e', '#00897b'
+    k = c.js(_K1848_PAINT, {'look': 'check', 'ink': mag})
+    c.eq(k['looks'], ['check', 'candidate'], 'the painter names its two styles (red before: no TRACE_LOOKS)', what='looks')
+    c.ok(k['done'] and k['centre'] == mag and k['runs'] == 1 and k['thick'] >= 3, str(k), '« check »: a solid magenta line, at least 3 px thick')
+    m = c.js(_K1848_PAINT, {'look': None, 'ink': '#111111'})
+    c.ok(m['centre'] == '#111111' and m['thick'] <= 3 and m['runs'] == 1, str(m), 'no style: the Map\'s line, black and thinner (2.4 px)')
+    c.ok(k['thick'] > m['thick'], str([k['thick'], m['thick']]), '« check » is thicker than the Map\'s line')
+    u = c.js(_K1848_PAINT, {'look': 'nope', 'ink': '#111111'})
+    c.eq([u['centre'], u['thick'], u['runs']], [m['centre'], m['thick'], m['runs']], 'an unknown style name is the Map\'s style, never an error', what='unknown')
+    d = c.js(_K1848_PAINT, {'look': 'candidate', 'ink': teal, 'state': 'unreviewed'})
+    c.ok(d['done'] and d['runs'] >= 10 and d['thick'] >= 3, str(d), '« candidate »: teal ROUND DOTS along the line (many separate runs), not hollow even when not reviewed')
+    n = c.js(_K1848_PAINT, {'look': 'check', 'ink': mag, 'dark': True})
+    c.eq(n['centre'], mag, 'by night the same magenta (the chart stays light paper)', what='night')
+    s = c.js(_K1848_PAINT, {'look': 'candidate', 'ink': teal, 'swatch': True})
+    c.ok(s['done'] and s['runs'] >= 10, str(s), 'the legend swatch of « candidate » shows its dots (the pattern, not a square of colour)')
+    c.check_errors()

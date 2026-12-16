@@ -28,6 +28,28 @@ const FAMILY_INK = {
 const ROLE_DASH = {
   circuit: []
 };
+/** Les styles nommés d'un appelant qui n'est pas la Carte : { ink: [jour, nuit], width, pattern? } remplacent l'encre de la famille et l'épaisseur du trait ; le liseré
+ *  du fond et le dessin des états restent ceux du peintre. L'appelant passe un NOM, jamais une couleur (la règle du 14 déc. 2026 : aucun style de tracé hors d'ici).
+ *  La page de vérification des cartes (Maintenance › Cartes) peint sur une planche, un papier clair à l'encre noire : des teintes qu'aucune planche ni aucun autre
+ *  calque de sa légende n'emploie (ni l'orange des repères, ni le bleu des aides, ni le violet de la piste), un trait plus épais ; la nuit, la teinte du jour (la planche
+ *  reste claire). L'ergonome, 16 déc. 2026 :
+ *  check : les tracés relus, trait plein magenta.
+ *  candidate : les tracés trouvés par le lecteur, non relus — une AUTRE teinte ET un autre motif (la couleur seule ne se distingue pas pour tous les yeux) : un
+ *  POINTILLÉ ROND sarcelle (pattern 'dots' : des points ronds du diamètre du trait, sur un liseré continu du fond), jamais le tiret, qui se confond avec les
+ *  circuits imprimés et dit « alternatif » ici ; un motif nommé prend le pas sur le tiret du rôle et sur le creux de « non relu » (le motif le dit déjà). */
+const LOOKS = {
+  check: {
+    ink: ['#e6007e', '#e6007e'],
+    width: 3.5
+  },
+  candidate: {
+    ink: ['#00897b', '#00897b'],
+    width: 4,
+    pattern: 'dots'
+  }
+};
+/** Les noms des styles connus (un sélecteur de l'appelant ne propose qu'eux). */
+export const TRACE_LOOKS = Object.freeze(Object.keys(LOOKS));
 const MIN_BRANCH = 24, // une branche plus courte (px) ne porte ni flèche ni étiquette
   STATES = new Set(['reviewed', 'unreviewed', 'schema']),
   SCHEMA_ALPHA = .55;
@@ -56,19 +78,23 @@ function head(ctx, x, y, ang, hollow) {
  *  (des sous-chemins ouverts, jamais joints ; un tour fermé arrive avec son premier point répété), arrows: [{ lat, lon, az }] (les flèches posées par
  *  l'auteur, az en degrés vrais), 'branch' (une flèche au milieu de chaque branche assez longue, dans l'ordre des points) ou 'end' (une seule, au bout du
  *  dernier sous-chemin : un sens unique), label: texte ou null (posé au-dessus de la branche la plus longue). opts : { state: 'reviewed' | 'unreviewed' |
- *  'schema', theme: { bg, dark } }. toC(lat, lon) → { x, y }.
+ *  'schema', theme: { bg, dark }, look: un nom de LOOKS (TRACE_LOOKS) ou rien — un nom inconnu vaut rien : le style de la Carte }. toC(lat, lon) → { x, y }.
  *  Rend vrai si quelque chose est peint. */
 export function paint(ctx, toC, trace, {
   state = 'reviewed',
-  theme = {}
+  theme = {},
+  look = null
 } = {}) {
+  const lk = Object.prototype.hasOwnProperty.call(LOOKS, look) ? LOOKS[look] : null;
   if (!ctx || !trace || !Array.isArray(trace.segments) || !STATES.has(state)) return false;
   const bg = theme.bg || '#ffffff',
-    col = traceColor(trace.aircraft, !!theme.dark),
-    dash = traceDash(trace.kind),
-    hollow = state === 'unreviewed',
+    col = lk ? lk.ink[theme.dark ? 1 : 0] : traceColor(trace.aircraft, !!theme.dark),
+    dots = lk?.pattern === 'dots',
+    dash = dots ? [0, 0] : traceDash(trace
+      .kind), // les points : un tiret de longueur nulle à bout rond (son pas, plus bas, suit l'épaisseur)
+    hollow = state === 'unreviewed' && !dots,
     schema = state === 'schema',
-    w = schema ? 1 : trace.kind === 'circuit' ? 2.4 : 1.8,
+    w = schema ? 1 : lk ? lk.width : trace.kind === 'circuit' ? 2.4 : 1.8, // un schéma reste fin (1 px), même sous un style nommé
     // [épaisseur, encre] dessinés l'un sur l'autre : le liseré du fond, puis le trait ; creux : le liseré, le trait large, le cœur du fond
     strokes = schema ? [
       [w, col]
@@ -96,7 +122,7 @@ export function paint(ctx, toC, trace, {
     strokes.forEach(([lw, ink], i) => {
       ctx.strokeStyle = ink;
       ctx.lineWidth = lw;
-      ctx.setLineDash(i || schema ? dash : []); // le liseré du fond est continu sous les tirets
+      ctx.setLineDash(!(i || schema) ? [] : dots ? [0, lw * 2.2] : dash); // le liseré du fond est continu sous les tirets et les points
       ctx.beginPath();
       q.forEach((p, j) => j ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
       ctx.stroke();
@@ -146,4 +172,35 @@ export function paint(ctx, toC, trace, {
   }
   ctx.restore();
   return drawn;
+}
+/** La pastille de légende d'un style : un bout de tracé peint par paint lui-même dans le rectangle (x, y, w, h) du canevas — le motif, pas un carré de couleur.
+ *  look : un nom de TRACE_LOOKS ; opts : { state, theme } comme paint. Rend vrai si quelque chose est peint. */
+export function traceSwatch(ctx, x, y, w, h, look, {
+  state = 'reviewed',
+  theme = {}
+} = {}) {
+  if (!(w > 8) || !(h > 0)) return false;
+  const m = y + h / 2;
+  return paint(ctx, (lat, lon) => ({
+    x: lon,
+    y: lat
+  }), {
+    aircraft: 'fixed',
+    kind: 'circuit',
+    segments: [
+      [{
+        lat: m,
+        lon: x + 4
+      }, {
+        lat: m,
+        lon: x + w - 4
+      }]
+    ],
+    arrows: [],
+    label: null
+  }, {
+    state,
+    theme,
+    look
+  });
 }
