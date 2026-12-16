@@ -5420,6 +5420,10 @@ def k1809(c):
             pass
     c.eq(refused, [], 'a page out of 1..40, a spelling that is not a page number, more than forty boxes: refused', what='refused')
     c.eq([len(ok(b)['boxes']) for b in ({'1': geom, '2': geom, '3': geom}, {'12': geom}, {str(n): geom for n in range(1, 41)})], [3, 1, 40], 'a file of three pages (older), a page beyond the third, the forty pages: valid', what='valid')
+    # the CONTRACT of `nativeReadPages` (16 Dec 2026): the pages a build read of each PDF; a file that read fewer (three, before the forty) is ACCEPTED and its calibrated pages stay calibrated, 0 or more than the code reads is refused
+    values = (1, 3, 39, 40, 0, 41, -1, True, '3', 3.0)      # a list, not a dictionary: True is 1 and 3.0 is 3 as keys
+    got = [refuses(A, document(A, [entry(A)], nativeReadPages=n)) is not None for n in values]
+    c.eq(got, [False, False, False, False, True, True, True, True, True, True], 'a file read with 1 to 40 pages is accepted (the three of the older files too), 0, 41, a negative, a boolean, a text, a float: refused', what='nativeReadPages')
     d = Data()
     try:
         file = d.path(*A.FOLDER, A.NAME)

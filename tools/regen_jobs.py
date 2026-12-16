@@ -476,6 +476,7 @@ class Jobs:
         self.net_last = {}      # verbe → heure (horloge monotone) du dernier départ d'un travail qui demande au réseau d'Overpass (OVERPASS_GAP_S)
         self._resumer = None
         self._load()
+        self._queue_stale_charts()      # SOG-0929 : la lecture des cartes que la mise à jour a invalidée est mise en file, en fond
         self._kick()      # SOG-0929 : une lecture de fond gardée du lancement d'avant (PERSIST_QUEUE) repart seule, quand la place est libre
 
     def _load(self):
@@ -515,6 +516,15 @@ class Jobs:
             if k in PERSIST_QUEUE and k in self.registry and auto_allowed(k, {}) and not any(q['key'] == k for q in self.queue):
                 author = e['author'] if type(e.get('author')) is str and TRIGRAM.fullmatch(e['author']) else ''
                 self.queue.append({'key': k, 'args': {}, 'author': author, 'tries': tries + 1, 'born': self.clock(), 'origin': '', 'why': 'keep-fresh', 'screen': ''})      # +1 : un lancement de plus l'a coupée
+
+    def _queue_stale_charts(self):
+        """SOG-0929 : une lecture invalidée par une mise à jour est une lecture à reprendre. À ce lancement, si les cartes locales ont été lues avec d'autres lecteurs, ou si le fichier des pages en lit moins que le code, la lecture des
+        cartes (base/charts-build, sans argument) est mise en file EN FOND, comme celle d'un lancement coupé : marquée `auto`, elle cède à tout geste et reprend seule. Jamais deux fois, jamais pendant une fusion en attente, jamais sans
+        cartes déjà lues ni sans dossier de données. Ne lève jamais."""
+        k = ('base', 'charts-build')
+        if k not in self.registry or not auto_allowed(k, {}) or any(q['key'] == k for q in self.queue) or merge_pending(self.ctx) or not stale_charts(self.ctx.get('data')):
+            return
+        self.queue.append({'key': k, 'args': {}, 'author': '', 'tries': 0, 'born': self.clock(), 'origin': '', 'why': 'keep-fresh', 'screen': ''})
 
     def _pending(self):
         """SOG-0929 : ce que le lanceur reprendra à sa relance : les entrées de la file de PERSIST_QUEUE et le travail de ce genre qui court (cédé ou non), { key, author, tries } ; la fin d'un tel travail (fini, arrêté par le pilote, en erreur) le retire d'ici."""
@@ -1204,6 +1214,20 @@ def prune_empty(top, base):
             os.rmdir(d)
         except OSError:
             pass
+
+
+def stale_charts(data):
+    """Vrai quand la lecture des cartes de ce poste est à refaire à cause de la mise à jour : des cartes locales ont été lues avec une autre empreinte de lecteurs (le manifeste), ou le fichier des pages en lit moins que le code
+    (aero_charts.reads_fewer). Faux sans dossier de données ni carte déjà lue. Ne lève jamais, n'écrit rien."""
+    if not data or not os.path.isdir(data):
+        return False
+    try:
+        import aero_chart_local as L
+        import aero_charts as A
+        man = L.read_manifest(data)
+        return bool(man['files']) and (man['tool'] != L.tool_print() or A.reads_fewer(data))
+    except Exception:  # noqa: BLE001  (un fichier illisible n'empêche jamais le lanceur de démarrer)
+        return False
 
 
 def merge_pending(ctx):

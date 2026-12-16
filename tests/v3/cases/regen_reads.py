@@ -1605,3 +1605,84 @@ def k1769(c):
             v = jobs.view(jobs.cur.id)
             c.eq((v['result'].get('failed'), v['state'] in ('done', 'cancelled', 'failed')), (res['failed'], True), f'result {res}: `failed` reaches regen/job as it is', what=f'result {res["failed"]}')
             gate.set()
+
+
+def _stale_world(td, pages_read, tool_current, with_files=True, merge=False, build=True):
+    """A data folder of an author's workstation: a chart file that read `pages_read` pages of each PDF (a calibrated page in it), and the file of local sources read with the readers of today (`tool_current`) or of an older version."""
+    _imports()
+    import aero_charts as A
+    import aero_chart_local as L
+    data = Path(td) / 'data'
+    data.mkdir(parents=True, exist_ok=True)
+    if build:
+        doc = {'schema': 1, 'built': '2026-12-07T09:00:00Z', 'builder': A.BUILDER, 'nativeReadPages': pages_read,
+               'inputs': {'catalogue': {'present': True, 'entries': 1, 'size': 10, 'mtime': 5}, 'review': {'present': False, 'entries': 0, 'size': 0, 'mtime': 0},
+                          'native': {'present': False, 'pdfs': 0, 'pages': 0}, 'previous': {'present': False, 'entries': 0, 'kept_stale': 0, 'retired': 0, 'refused': False}},
+               'refused': [], 'pages': [{'sha256': 'a' * 64, 'page': 1, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC', 'titleFrom': 'page', 'genreFrom': 'review', 'state': 'current',
+                                         'georef': {'origin': 'native', 'method': 'four-corner-projected-affine', 'datum': 'SWEREF99', 'residual': 0.25, 'unit': 'metre'}}]}
+        folder = data.joinpath(*A.FOLDER)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / A.NAME).write_bytes(A.serialise(doc))
+    L.write_manifest(str(data), {'schema': 1, 'tool': L.tool_print() if tool_current else '', 'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': 'a' * 64, 'size': 1000, 'mtime': 1}} if with_files else {}, 'read': {}})
+    if merge:
+        (data / '.git').mkdir(exist_ok=True)
+        (data / '.git' / 'MERGE_HEAD').write_text('0' * 40)
+    return data
+
+
+@case('K1817', 'After an update the launcher queues the reading of the charts ITSELF, in the background (a reading invalidated by an update is a reading to take again): at its start, with chart files read by other readers, or a chart file that read fewer pages '
+      'than the code reads, `base/charts-build` is queued once, marked as the launcher\'s own (`keep-fresh`), with no argument; and the chart file is SERVED meanwhile (present, its calibrated pages still calibrated) while the work is queued AND while it runs, '
+      'the list of the jobs (the one the pill reads) carrying it; nothing is queued with the readers of today and the forty pages, with no chart read yet, with a merge waiting, or with no data folder; never twice',
+      'K', static=True, tags=('launcher',),
+      rule='the relay and the ergonomist, 16 Dec 2026 (batch 4: « une lecture invalidée par une mise à jour est une lecture à reprendre »; the old chart file is kept and served, no gesture of the pilot); Sécurisation reads tools/regen_jobs.py (`stale_charts`, `_queue_stale_charts`)')
+def k1817(c):
+    _imports()      # puts tools/ on the path
+    import aero_charts as A
+    import jobs_view
+    served = lambda d: A.pages(str(d), 'LFXA')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        _stale_world(td, 3, False)
+        J, jobs, clk, gate, runs = _charts_world(td)
+        try:
+            c.eq([(e['key'], e['args'], e['why'], e['tries']) for e in jobs.queue], [(('base', 'charts-build'), {}, 'keep-fresh', 0)], 'an update left charts read by other readers and a chart file of three pages: the reading is queued, once, with no argument, as the launcher\'s own', what='queued')
+            jobs._queue_stale_charts()
+            c.eq(len(jobs.queue), 1, 'asked again, it is not queued twice', what='once')
+            r = served(Path(td) / 'data')
+            c.eq((r.get('present'), [e['georef']['origin'] for e in r.get('pages', [])]), (True, ['native']), 'the old chart file is SERVED while the work waits: present, the calibrated page still calibrated', what='served queued')
+            c.eq(A.status(str(Path(td) / 'data')).get('present'), True, 'and its state reads present', what='status queued')
+            q = jobs_view.listing(jobs)['queue']
+            c.eq([(e['set'], e['verb'], e['why'], e['background']) for e in q], [('base', 'charts-build', 'keep-fresh', True)], 'the list of the jobs, the one the pill reads, carries the queued reading', what='list queued')
+            clk[0] = 6.0
+            new = jobs.resume_tick()
+            c.ok(bool(new), '', 'after the quiet window the reading starts alone, with no gesture')
+            _until(c, lambda: runs, 'the reading runs')
+            r = served(Path(td) / 'data')
+            c.eq((r.get('present'), [e['georef']['origin'] for e in r.get('pages', [])]), (True, ['native']), 'the chart file is served WHILE the reading runs, its calibrated page still calibrated', what='served running')
+            L = jobs_view.listing(jobs)
+            run = L['place'] or {}
+            c.eq((run.get('verb'), run.get('auto'), run.get('background'), run.get('why'), L['queue']), ('charts-build', True, True, 'keep-fresh', []), 'the list of the jobs carries it running, as the launcher\'s own, in the background', what='list running')
+        finally:
+            gate.set()
+            _ended(jobs.cur)
+    cases = (('the readers of today and a forty-page file', dict(pages_read=40, tool_current=True), []),
+             ('the readers of today and a file of three pages', dict(pages_read=3, tool_current=True), [('base', 'charts-build')]),
+             ('other readers and a forty-page file', dict(pages_read=40, tool_current=False), [('base', 'charts-build')]),
+             ('no chart read yet (nothing on the disk)', dict(pages_read=3, tool_current=False, with_files=False), []),
+             ('no chart file, charts read by other readers', dict(pages_read=3, tool_current=False, build=False), [('base', 'charts-build')]),
+             ('a merge waiting in data/', dict(pages_read=3, tool_current=False, merge=True), []))
+    for what, kw, want in cases:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            _stale_world(td, **kw)
+            J, jobs, clk, gate, runs = _charts_world(td)
+            try:
+                c.eq([e['key'] for e in jobs.queue], want, what, what=what)
+            finally:
+                gate.set()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # no data folder at all: nothing, no exception
+        J, jobs, clk, gate, runs = _charts_world(td)
+        gate.set()
+        jobs.ctx['data'] = str(Path(td) / 'absent')
+        jobs._queue_stale_charts()
+        jobs.ctx['data'] = ''
+        jobs._queue_stale_charts()
+        c.eq(jobs.queue, [], 'no data folder: nothing is queued, nothing raises', what='no data')

@@ -304,8 +304,9 @@ def parse(raw, cancelled=None):
         datetime.datetime.strptime(doc['built'], '%Y-%m-%dT%H:%M:%SZ')
     except ValueError:
         raise Refused('bad-value') from None
-    if doc['builder'] != BUILDER or _int(doc['nativeReadPages'], 0, 1000) != NATIVE_READ_PAGES:
+    if doc['builder'] != BUILDER:
         raise Refused('bad-value')
+    _int(doc['nativeReadPages'], 1, NATIVE_READ_PAGES)      # the pages a build read of each PDF: an older file read fewer (three before the forty) and stays valid, its pages beyond that limit are served as they are; 0 or more than the code reads is refused
     _check_inputs(doc['inputs'])
     rows = doc['refused']
     if not isinstance(rows, list) or len(rows) > MAX_REFUSED:
@@ -1407,6 +1408,16 @@ def status(data, cancelled=None):
     georef['none'] = sum(1 for e in pages if e['georef'] is None)
     return {'ok': True, 'present': True, 'built': doc['built'], 'counts': {'entries': len(pages), 'stale': sum(1 for e in pages if e['state'] == 'stale'), 'genres': genres, 'georef': georef},
             'inputs': doc['inputs'], 'outdated': _outdated(data, doc['inputs'])}
+
+
+def reads_fewer(data):
+    """True when the chart file on the disk was built reading fewer pages of each PDF than the code reads now (`nativeReadPages` below NATIVE_READ_PAGES); False when there is no file, a file that cannot be read, or one that
+    reads as many. Never an exception, never a path."""
+    try:
+        doc, _st = _load(data)
+    except (Cancelled, Refused, OSError):
+        return False
+    return doc is not None and doc['nativeReadPages'] < NATIVE_READ_PAGES
 
 
 def pages(data, icao, cancelled=None):
