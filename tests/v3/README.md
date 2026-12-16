@@ -248,6 +248,10 @@ python tests/v3/run.py --grep B2 --designs cupertino --widths 390 --jobs 1
   reading online. A launcher started with `--no-sim` starts with the network cut (`tools/net_guard.py`, case I108), its jobs and git
   too. It opens only for the step the user has authorised, on a launch of its own, stopped after it: `--net <exact host>`
   (repeatable, no wildcard). Not covered: a tool run by hand, a launcher started without `--no-sim`.
+- **A test launcher reads nothing of the user profile** (`tools/nosim_dirs.py`, case K1820). Under `--no-sim` the download
+  folders are `data/local/upload` alone (no registry, no real Downloads, not the root of the suite) and the Little Navmap folders
+  are empty. A case that wants fake downloads says so with `--profile <folder>` (read with `--no-sim` only): everything is taken
+  under that folder (`Downloads`, `Documents`, `AppData/Roaming`).
 - **Seeding without a launcher.** The frame reads its documents from the IndexedDB `sogFrame` (`frame/store/frame_data.js`)
   when no launcher answers. `lib.py` writes the needed documents there from a same-origin page before loading the application:
   `device/design.json` (the design and tone of the run, which the frame applies over the `localStorage` mirror),

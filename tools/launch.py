@@ -12,7 +12,7 @@
 3. Navigateur ouvert sur l'appli Pilote (frame/, V3) ; --page apps/settings/premier_lancement.html pour l'assistant V2,
    --page apps/… pour une page V2.
 
-Usage : python tools/launch.py [--port 8000] [--page apps/…] [--no-browser] [--no-data] [--no-sim [--net hôte…]]
+Usage : python tools/launch.py [--port 8000] [--page apps/…] [--no-browser] [--no-data] [--no-sim [--net hôte…] [--profile dossier]]
 Arrêt : fermer la fenêtre, ou Ctrl+C.
 """
 import atexit, argparse, base64, datetime, fnmatch, glob, hashlib, http.server, io, json, math, os, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time
@@ -30,7 +30,7 @@ import csp_policy as cspmod  # politique de sécurité du contenu, commune au si
 import aero_fetch  # données aéronautiques d'autres pays (Paramètres › Maintenance › Données aéronautiques)
 from check_binaries import POINTER as LFS_POINTER  # début d'un pointeur Git LFS (fichier non récupéré)
 import version_stamps  # empreintes ?v=… posées au moment de servir (pages, scripts, feuilles des designs)
-import net_guard, sim_position  # position du simulateur (X-Plane 12, Little Navmap) pour le cadre V3 ; réseau coupé du lanceur d'essai
+import net_guard, nosim_dirs, sim_position  # position du simulateur (X-Plane 12, Little Navmap) pour le cadre V3 ; réseau coupé et profil fermé du lanceur d'essai
 import device_access  # appareils appairés, réseau local et relais : un code, une liste, une révocation (R-C2)
 import vfr_import  # compilation VFR des cartes VAC (tools/report-vfr) importée dans sia/vfr/ du dépôt des données
 import console_log
@@ -705,6 +705,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if u.path == '/__setup/lnmperf-folder':
             if self.command == 'GET':
                 f = _read_json(LNMPERF_STATE).get('folder') or ''
+                f = f if nosim_dirs.allowed(f) else ''      # lanceur d'essai : le dossier réglé sur le poste n'est pas dit ni lu
                 return self._json({'folder': f, 'exists': bool(f) and os.path.isdir(f), 'suggestions': lnmperf_suggestions()})
             if self.command != 'PUT':
                 return self._json({'error': 'méthode refusée'}, 405)
@@ -1972,6 +1973,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
 def downloads_dirs():
     """Dossiers où chercher un téléchargement : Téléchargements (emplacement réel sous Windows, même déplacé), racine, et data/local/upload/ (les fichiers que l'utilisateur a CHOISIS à la main, SOG-0199)."""
     dirs = [os.path.join(DATA, 'local', 'upload')]
+    if nosim_dirs.on():      # lanceur d'essai : ni registre, ni profil, ni la racine (tools/nosim_dirs.py) ; la garde est ICI, elle couvre les routes et les travaux
+        return nosim_dirs.downloads(dirs[0])
     if os.name == 'nt':
         try:
             import winreg
@@ -2587,12 +2590,14 @@ LNMPERF_NAME = re.compile(r'^(?!\.)[^\\/:*?"<>|\x00-\x1f]{1,120}\.lnmperf$', re.
 def lnmperf_folder():
     """Dossier des fiches Little Navmap réglé sur ce poste, '' s'il ne l'est pas ou n'existe plus."""
     f = _read_json(LNMPERF_STATE).get('folder') or ''
-    return f if f and os.path.isdir(f) else ''
+    return f if f and nosim_dirs.allowed(f) and os.path.isdir(f) else ''
 
 
 def lnmperf_suggestions():
     """Dossiers habituels de Little Navmap présents sur ce poste (Documents, OneDrive compris)."""
-    home = os.path.expanduser('~')
+    home = nosim_dirs.home()
+    if not home:
+        return []
     docs = [os.path.join(home, 'Documents'), os.path.join(home, 'OneDrive', 'Documents')]
     out = []
     for d in docs:
@@ -2606,6 +2611,8 @@ def lnmperf_suggestions():
 def lnm_db_folder():
     """Dossier des bases de Little Navmap de ce poste (%APPDATA%/ABarthel/little_navmap_db sous Windows,
     ~/.config/ABarthel/little_navmap_db ailleurs), qu'il existe ou non."""
+    if nosim_dirs.on():
+        return nosim_dirs.lnm_db_folder()      # '' sans --profile
     home = os.path.expanduser('~')
     base = (os.environ.get('APPDATA') or os.path.join(home, 'AppData', 'Roaming')) if sys.platform == 'win32' else os.path.join(home, '.config')
     return os.path.join(base, 'ABarthel', 'little_navmap_db')
@@ -4701,6 +4708,7 @@ def main():
     ap.add_argument('--no-browser', action='store_true')
     ap.add_argument('--no-data', action='store_true')
     net_guard.arguments(ap)  # --no-sim (SOG-0757) et --net
+    nosim_dirs.arguments(ap)  # --profile : le faux profil d'un essai
     ap.add_argument('--data', help='autre dossier de données servi sous /data/ (essais sur une copie, ex. synchronisation)')
     ap.add_argument('--relay', metavar='HÔTE', default='',
                     help='relais de la compagnie (R1a) derrière un proxy inverse https sur ce poste : nom public transmis par le proxy (en-tête Host) ; '
@@ -4710,6 +4718,7 @@ def main():
                     help='ouvrir aussi aux appareils du réseau local (adresses privées, code d’appairage ; jusqu’à la fermeture)')
     a = ap.parse_args()
     sim_position.OFF = net_guard.start(ap, a, regen_jobs.CHILD_KEEP, say)  # --no-sim : réseau coupé avant toute lecture (données, LFS, météo, pages)
+    nosim_dirs.start(ap, a)  # --no-sim : le profil de l'utilisateur fermé avant toute lecture
     if a.relay and a.lan:
         ap.error('--lan et --relay ne vont pas ensemble : le relais n’écoute que sur 127.0.0.1')
     global DATA

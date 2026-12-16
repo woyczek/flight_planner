@@ -7065,3 +7065,118 @@ def i110(c):
     c.ok(not under(ledger), str(ledger), 'the register of the trains is outside the throw-away profile (a departure counts across passes)')
     import lib
     c.ok(not lib.CHROME or (not under(lib.CHROME) and os.path.isfile(lib.CHROME)), str(lib.CHROME), 'the browser is the real one')
+@case('K1820', 'A test launcher (--no-sim) reads NOTHING of the user profile: no registry, no real Downloads, no root of the suite, no Little Navmap folder — only data/local/upload, or a fake profile said by --profile (read with --no-sim only); the guard is inside the functions, so the jobs are covered',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 16 Dec 2026 (a --no-sim launcher of a case read the user\'s real Downloads through the registry key « User Shell Folders » and copied the eAIP package into the temporary folder of the case: read only, nothing sent, forbidden); counter-proof: a witness in a fake profile is seen only with --profile, winreg is trapped and never opened')
+def k1820(c):
+    import argparse
+    import importlib
+    import socket
+    import time
+    import types
+    import urllib.request
+    L = importlib.import_module('launch')
+    N = importlib.import_module('nosim_dirs')
+    witness, decoy = 'export_xml_bd_SIA_2026-11-26.zip', 'export_xml_bd_SIA_1999-01-01.zip'
+    opened = []
+    class Trap(types.ModuleType):
+        def __getattr__(self, name):
+            opened.append(name)
+            raise AssertionError('winreg opened: ' + name)
+    class Ap:
+        def error(self, msg):
+            raise SystemExit(msg)
+    def set_up(root, name, zip_name):
+        """A profile: Downloads with a witness zip, a Little Navmap folder in Documents and a database folder."""
+        prof = os.path.join(root, name)
+        for sub in (('Downloads',), ('Documents', 'Little Navmap Files'), ('AppData', 'Roaming', 'ABarthel', 'little_navmap_db')):
+            os.makedirs(os.path.join(prof, *sub))
+        Path(prof, 'Downloads', zip_name).write_bytes(b'PK')
+        Path(prof, 'AppData', 'Roaming', 'ABarthel', 'little_navmap_db', 'little_navmap_navigraph.sqlite').write_bytes(b'x')
+        return prof
+    saved = {k: os.environ.get(k) for k in ('USERPROFILE', 'HOME', 'APPDATA', 'HOMEDRIVE', 'HOMEPATH')}
+    old = (L.DATA, L.LNMPERF_STATE, N._on, N._profile, sys.modules.get('winreg'))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        fake = set_up(td, 'fake', witness)
+        real = set_up(td, 'real', decoy)      # what the launcher would see if it read the « real » profile (the environment says so): never
+        data = os.path.join(td, 'data')
+        os.makedirs(os.path.join(data, 'local', 'upload'))
+        state = os.path.join(td, 'lnmperf.json')
+        try:
+            os.environ.update({'USERPROFILE': real, 'HOME': real, 'APPDATA': os.path.join(real, 'AppData', 'Roaming')})
+            os.environ.pop('HOMEDRIVE', None)
+            os.environ.pop('HOMEPATH', None)
+            sys.modules['winreg'] = Trap('winreg')
+            L.DATA, L.LNMPERF_STATE = data, state
+            upload = os.path.join(data, 'local', 'upload')
+            def seen(profile):
+                N.start(Ap(), argparse.Namespace(no_sim=True, profile=profile))
+                z = L.sia_zip()
+                Path(state).write_text(json.dumps({'folder': os.path.join(real, 'Documents', 'Little Navmap Files')}), encoding='utf-8')
+                outside = L.lnmperf_folder()
+                Path(state).write_text(json.dumps({'folder': os.path.join(fake, 'Documents', 'Little Navmap Files')}), encoding='utf-8')
+                return {'dirs': L.downloads_dirs(), 'sia': os.path.basename(z) if z else None, 'matching': [os.path.basename(p) for p in L.downloads_matching('export_xml_bd_SIA_*.zip')],
+                        'lnm': L.lnm_db_folder(), 'kinds': L.lnm_db_kinds(), 'suggest': L.lnmperf_suggestions(), 'outside': outside, 'inside': L.lnmperf_folder(),
+                        'folders': {r['id']: r['path'] for r in L.folders() if r['id'] in ('downloads', 'lnmdb', 'lnmperf')}}
+            got = seen('')
+            c.eq(got, {'dirs': [upload], 'sia': None, 'matching': [], 'lnm': '', 'kinds': [], 'suggest': [], 'outside': '', 'inside': '', 'folders': {'downloads': upload, 'lnmdb': '', 'lnmperf': ''}},
+                 'without --profile: data/local/upload only, no zip of anyone, no Little Navmap folder', what='closed')
+            got = seen(fake)
+            c.eq(got, {'dirs': [upload, os.path.join(fake, 'Downloads')], 'sia': witness, 'matching': [witness], 'lnm': os.path.join(fake, 'AppData', 'Roaming', 'ABarthel', 'little_navmap_db'),
+                       'kinds': ['navigraph'], 'suggest': [os.path.join(fake, 'Documents', 'Little Navmap Files')], 'outside': '', 'inside': os.path.join(fake, 'Documents', 'Little Navmap Files'),
+                       'folders': {'downloads': upload, 'lnmdb': os.path.join(fake, 'AppData', 'Roaming', 'ABarthel', 'little_navmap_db'), 'lnmperf': os.path.join(fake, 'Documents', 'Little Navmap Files')}},
+                 'with --profile: the witness of the fake profile, its folders, nothing above it', what='open')
+            c.eq(opened, [], 'winreg is never opened under --no-sim', what='registry')
+            try:
+                N.start(Ap(), argparse.Namespace(no_sim=False, profile=fake))
+                c.ok(False, '', '--profile without --no-sim is refused')
+            except SystemExit as e:
+                c.ok('--no-sim' in str(e), str(e), '--profile without --no-sim is refused at start')
+            # counter-proof: with the guard off the trap bites (the guard, not the environment, keeps the registry closed)
+            N._on, N._profile = False, ''
+            if os.name == 'nt':
+                try:
+                    L.downloads_dirs()
+                    c.ok(False, '', 'without the guard the registry is opened')
+                except AssertionError:
+                    c.eq(opened[:1], ['OpenKey'], 'without the guard the registry is opened: the trap is live', what='counter-proof')
+        finally:
+            L.DATA, L.LNMPERF_STATE, N._on, N._profile = old[:4]
+            if old[4] is None:
+                sys.modules.pop('winreg', None)
+            else:
+                sys.modules['winreg'] = old[4]
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        # the real launcher, only once the guard above holds: without --profile it sees no zip, with it the witness. The environment of the child points to the decoy too.
+        if opened != ['OpenKey'] and os.name == 'nt':      # the guard of the in-process part did not hold: never start a real launcher (it would read the real registry)
+            return
+        def ask(extra):
+            s = socket.socket()
+            s.bind(('127.0.0.1', 0))
+            port = s.getsockname()[1]
+            s.close()
+            d = tempfile.mkdtemp(prefix='k1820-')
+            Path(d, 'data_tree.js').write_text('window.DATA_TREE = {}\n', encoding='utf-8')
+            env = {**os.environ, 'USERPROFILE': real, 'HOME': real, 'APPDATA': os.path.join(real, 'AppData', 'Roaming')}
+            p = subprocess.Popen([sys.executable, str(c.root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', d, *extra], cwd=str(c.root), env=env,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            out = None
+            try:
+                for _ in range(100):
+                    try:
+                        with urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/__setup/sia-zip?info', headers={'X-SOG-Setup': '1'}), timeout=5) as r:
+                            out = json.loads(r.read())
+                        break
+                    except OSError:
+                        time.sleep(0.3)
+            finally:
+                p.terminate()
+                p.wait(10)
+                shutil.rmtree(d, ignore_errors=True)
+            return out
+        a, b = ask([]), ask(['--profile', fake])
+        c.eq(((a or {}).get('found'), (b or {}).get('found'), (b or {}).get('name')), (False, True, witness), 'the real test launcher: no zip without --profile, the witness with it', what='launcher')
