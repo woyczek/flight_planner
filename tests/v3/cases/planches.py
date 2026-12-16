@@ -1021,6 +1021,17 @@ def l1421(c):
     c.eq(c.text('[data-planches] .pl-fact a'), go, 'and the same path')
 
 
+def _seen(c, expr, what, timeout=30000):
+    """`c.until` for a page served by the REAL launcher: its Content-Security-Policy refuses the evaluation of a text IN the page, which `wait_for_function` does from its second
+    try on (the wait then never ends, however true the expression becomes); the expression is asked from outside, again and again."""
+    import time
+    end = time.monotonic() + timeout / 1000
+    while not c.js(f'() => !!({expr})'):
+        if time.monotonic() > end:
+            c.ok(False, c.snapshot(), f'{what}: never true within {timeout} ms')
+        c.page.wait_for_timeout(100)
+
+
 def _trial_launcher(data):
     """The real tools/launch.py of this tree, on a FREE port (never 8000 nor 8001: those are the launchers of the user), with a throw-away data folder and no simulator
     (`--no-sim`): (process, port).  It serves the suite itself, so the page is opened on its origin and asks the real verbs.  The caller stops it by its pid.
@@ -1112,7 +1123,7 @@ def l1420(c):
             c.base = f'http://127.0.0.1:{port}'
             c.open('data?view=planches', app='maintenance', wait=False, docs=[['device/level.json', {'level': 3}, 'cache']])
             c.page.wait_for_timeout(6000)       # the launcher sends Clear-Site-Data on the page: the frame starts again against the real launcher
-            c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=30000, what='the queue served by the real launcher is drawn')
+            _seen(c, "!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=30000, what='the queue served by the real launcher is drawn')
             c.settle()
             c.eq(c.js(_LIST)['chips'], ['pending:1*', 'uncalibrated:3', 'verified:0', 'refused:0', 'reissued:0'], 'the queue of charts_queue.py reaches the page: not refused as a whole')
             _shot(c, 'L1420_file_du_vrai_lanceur')
@@ -1122,25 +1133,25 @@ def l1420(c):
             fact = lambda: c.js("(() => { const f = document.querySelector('[data-planches] .pl-fact'); return f ? [f.dataset.tone, f.querySelector('strong').textContent] : null })()")
             # a SID page: the real queue says « no-auto » — the grey block, the short line, and the box of its page opens « Caler à la main »
             c.tap(keyof(sid_pdf, 1, 'LFXB'))
-            c.until("!!document.querySelector('[data-planches] [data-gesture=byHand]:not([disabled])')", timeout=30000, what='« Caler à la main » on a page with its box')
+            _seen(c, "!!document.querySelector('[data-planches] [data-gesture=byHand]:not([disabled])')", timeout=30000, what='« Caler à la main » on a page with its box')
             got = fact()
             c.eq(got[0], 'mute', 'the cause served by the launcher (no-auto) gives the grey block')
             c.ok('pas de calage automatique pour ce genre de carte' in got[1], str(got), 'with the words of the Map')
             c.ok('pas de calage automatique' in c.text(keyof(sid_pdf, 1, 'LFXB')), c.text(keyof(sid_pdf, 1, 'LFXB')), 'and the short line of the queue')
             _shot(c, 'L1420_sid_no_auto')
             c.tap('[data-planches] [data-gesture=byHand]')
-            c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=30000, what='the chart is laid at its airfield to be moved by hand')
+            _seen(c, "!!document.querySelector('[data-planches] [data-save]')", timeout=30000, what='the chart is laid at its airfield to be moved by hand')
             _shot(c, 'L1420_caler_a_la_main')
             c.tap('[data-planches] [data-cancel]')
-            c.until("!!document.querySelector('[data-planches] [data-gesture=byHand]')", what='back to the gestures')
+            _seen(c, "!!document.querySelector('[data-planches] [data-gesture=byHand]')", what='back to the gestures')
             # a page of the same file with no box (its geometry was not read): said, no « Caler à la main », « Ce n'est pas un plan » active
             c.tap(keyof(sid_pdf, 5, 'LFXB'))
-            c.until("!!document.querySelector('[data-planches] [data-msg]')", timeout=30000, what='the sentence of a page not measured')
+            _seen(c, "!!document.querySelector('[data-planches] [data-msg]')", timeout=30000, what='the sentence of a page not measured')
             c.ok('pas été mesurée' in c.text('[data-planches] [data-msg]'), c.text('[data-planches] [data-msg]'), 'a page with no box says it was not measured')
             c.eq(c.count('[data-planches] [data-gesture=byHand]'), 0, 'and offers no « Caler à la main »')
             # a VAC with no cause (not read again yet): grey, « cette page n'a pas été lue sur ce poste »
             c.tap(keyof(vac_pdf, 1, 'LFXA'))
-            c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the VAC')
+            _seen(c, "!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the VAC')
             got = fact()
             c.eq(got[0], 'mute', 'a VAC with no cause is grey')
             c.ok('pas été lue sur ce poste' in got[1], str(got), 'and says it was not read on this computer')
