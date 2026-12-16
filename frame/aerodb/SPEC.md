@@ -3542,3 +3542,17 @@ family tests. Existing member/aggregate/segment limits remain; exact 64-page,
 invented tests. Original replays belong only in data/local. A profile proposal
 outside frame/aerodb/sources is not registered, acquired or pilot-available by
 virtue of matching this grammar.
+
+## Tracks found by the reader and reviewed by nobody (16 December 2026)
+
+`chartTraces(sha256, page)` → `base/charts { action: 'candidates', sha256, page }` (`tools/aero_traces.py` `candidates`, `chart_candidates.js`). **For the page
+« Planches » of the workstation only**: the Map and every other module keep `vacTraces`, which never holds a candidate (case K1845).
+
+- Read on request from the batch of this workstation (`data/local/chart-review/base/<ICAO>.json`, the chart of that hash): nothing is written, no PDF is opened.
+- `{ state: 'ok', traces: [{ id, state: 'unreviewed', kind: 'other', segments, arrows: [] }] }`, `segments` in **page points** (PDF user space, origin bottom left):
+  they follow the calage the page is shown with. No arrows are served.
+- `{ state: 'none' }`: the candidates of this chart are kept and there is none on this page (or the chart was reviewed).
+- `{ state: 'not-computed' }`: not kept for this chart (no batch file, a page the reader did not calibrate, a page of another size, or a page whose geometry was not
+  read). Never said as « none ».
+- The reader of the workstation computes candidates and does not keep them: keeping them and reading the PDFs again is a decision of the user, not taken.
+

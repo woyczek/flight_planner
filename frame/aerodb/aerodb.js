@@ -3116,13 +3116,11 @@
       /** SOG-0903 : ouvrir une carte par le lanceur de CE poste (chart_open.js, chargé avec la lecture des cartes ; À APPELER DANS LE CLIC) : { ok, via } ; null = rien fait, le lien d'origine reste à suivre. */
       openChart: (url, o = {}) => window.AeroDBChartOpen?.start(url, o, launcher) ?? null,
       /** Les pages de cartes d'un terrain lues sur CE poste (SPEC § 5 septies, le fichier des pages par le verbe base/charts, lecture seule) et liées à ses fiches (chart_pages.js : le PDF par son empreinte, le nom lu
-       *  entier dans le titre ; la page à superposer d'une fiche = sa SEULE page courante calée). { state: 'ok', built, pages, procedures } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' } |
-       *  { state: 'refused', reason }. `busy` n'est jamais « aucune carte ». */
+       *  entier dans le titre ; la page à superposer d'une fiche = sa SEULE page courante calée). { state: 'ok', built, pages, procedures } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' } | { state: 'refused', reason }. `busy` n'est jamais « aucune carte ». */
       chartPages: icao => chartsJob().then(job => window.AeroDBChartPages.pages(job, icao, api.procedures, procEntry, procLib,
         airacCycles(1, now())[0])),
       /** L'état des cartes de CE poste (SPEC § 5 septies, base/charts { action: 'local' }, lecture seule, sans lire de PDF) :
-       *  { state: 'ok', onDisk, read, calibrated, stale (les cartes lues par des lecteurs qui ont changé depuis : encore servies, à relire), vac (les VAC de l'atlas sur le disque : 0 = atlas absent de ce poste, null = non dit), cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'stale' | 'unread' } } ou
-       *  { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
+       *  { state: 'ok', onDisk, read, calibrated, stale (les cartes lues par des lecteurs qui ont changé depuis : encore servies, à relire), vac (les VAC de l'atlas sur le disque : 0 = atlas absent de ce poste, null = non dit), cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'stale' | 'unread' } } ou { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       chartsLocal: () => chartsJob().then(job => window.AeroDBChartPages.local(job, airacCycles(1, now())[0])),
       chartReadCause: async icao => window.AeroDBChartPages.readCause(await api.chartsLocal(), String(icao || '').trim().toUpperCase()),
       /** Les circuits de piste lus sur la VAC de CE poste (SOG-0855, base/charts { action: 'circuits' }, SPEC § « circuit verdict ») : ({ state: 'newer-reader' } : lecteur plus récent que la suite ; `validated: false` : à vérifier sur la VAC) { state: 'ok', validated, cycle, outdated, pages, read, unread, rows, runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof: null, why: [motifs fermés du doute], check }] } ou un état (not-read, obsolete, unreadable, busy…) ; `runways` : les pistes demandées, ou à défaut celles de la base du terrain (recoupement des seuils), une sans ligne est `unread` / `piste-non-trouvee`, une lue sur la VAC et inconnue de la base n'est mise en doute que si la base tient la liste OFFICIELLE du terrain, sinon servie avec `check: 'non-recoupee'`, « absent » n'est JAMAIS rendu (l'absence se prouve) ; la carte de l'utilisateur (VfrCircuits) garde la priorité chez l'appelant. */
@@ -3133,6 +3131,8 @@
       circuitText: (icao, o) => chartsJob().then(j => window.AeroDBChartPages.circuitText(j, icao, o)),
       /** Les tracés relus de l'auteur sur la VAC de CE poste (SOG-0889 (a), base/charts { action: 'traces' }) : { state: 'ok', built, traces: [{ id, kind, aircraft, runways, hand, altitudeFt, heightFt, page, segments, arrows, chart }] } | { state: 'none' | 'stale' | 'busy' | 'unavailable' | 'refused' } ; seule une VAC en vigueur porte des tracés. */
       vacTraces: (icao, o = {}) => chartsJob().then(j => window.AeroDBChartPages.traces(j, String(icao || '').trim().toUpperCase(), o)),
+      chartTraces: (sha256, page) => Promise.all([chartsJob(), loadOwn('chart_candidates.js', 'AeroDBChartCandidates')]).then(([j]) =>
+        window.AeroDBChartCandidates.read(j, sha256, page)), // non relus : « Planches » seule
       /** SOG-0889 (b) : les comptes de la relecture de l'auteur, pour la ligne « Tracés relus » de Données (base/charts { action: 'review' }, lecture seule ; la forme : AeroDBChartPages.acceptReview) : { state: 'ok', … } | { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       chartsReview: () => chartsJob().then(j => window.AeroDBChartPages.review(j)),
       /** La file des cartes à vérifier (SOG-0903 lot 2, chart_pages.js queue, base/charts { action: 'queue' }, lecture seule) : { state: 'ok', built, airfields, cards, stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' | 'refused' }. */

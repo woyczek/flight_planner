@@ -444,6 +444,91 @@ def hand_findings(aerodromes, xml):
     return {k: sorted(v) for k, v in out.items() if v}
 
 
+# ------------------------------------------------------------------------------------------------ the candidates of ONE page, for the page « Planches » of this workstation ONLY
+# Never the Map, never another module (the ergonomist, 16 Dec 2026): `derive`, traces.json and the action `traces` keep leaving them out. Nothing is written and no PDF is opened.
+CANDIDATE = 'automatic_track_candidate'
+UNREVIEWED = 'automatic_candidate'        # the status of a chart of the batch that nobody reviewed: its candidates are kept, whether there are any or not
+MAX_CANDIDATES = 256                      # per page (the reader gives up on a page of more than 250 drawn rows)
+MAX_CANDIDATE_SEGMENTS = 512              # per candidate
+MAX_PAGE_VERTICES = 20000
+
+
+def _candidate(f, geometry, left):
+    """(one candidate in PDF user space, its vertex count), or (None, 0): a bad shape or a bound passed drops it whole."""
+    fid, segs = f.get('id'), f.get('segments')
+    if not isinstance(fid, str) or not 0 < len(fid) <= MAX_ID or not isinstance(segs, list) or len(segs) > MAX_CANDIDATE_SEGMENTS:
+        return None, 0
+    out, total = [], 0
+    for s in segs:
+        vs = s.get('vertices') if isinstance(s, dict) else None
+        if not isinstance(vs, list):
+            return None, 0
+        total += len(vs)
+        if total > left:
+            return None, 0
+        pts = []
+        for v in vs:
+            xy = v.get('pdfXY') if isinstance(v, dict) else None
+            if not A._finite(xy, 2):
+                return None, 0
+            pts.append([round(c, 3) for c in A._to_user(geometry['rotate'], geometry['media'], xy[0], xy[1])])
+        if len(pts) >= 2:
+            out.append(pts)
+    return ({'id': fid, 'segments': out}, total) if out else (None, 0)
+
+
+def candidates(data, sha256, page, cancelled=None):
+    """The tracks that the reader found on ONE VAC page and that nobody reviewed: { ok: True, state: 'ok' | 'none' | 'not-computed', traces: [{ id, segments: [[[x, y]]] }] } or { ok: False, reason: 'bad-args' |
+    'busy' | 'unreadable' }. The points are those of the PAGE (PDF user space, the frame 'bl'), so the tracks follow whatever calage the page is shown with. 'none': the candidates of this chart are kept and there
+    is none on this page (or the chart was reviewed); 'not-computed': they are not kept for it (not in the batch of this workstation, a page the reader did not calibrate, or a page whose geometry was not read)."""
+    if not (isinstance(sha256, str) and SHA.fullmatch(sha256) and type(page) is int and 1 <= page <= A.MAX_PAGE):
+        return {'ok': False, 'reason': 'bad-args'}
+    answer = lambda state, traces=(): {'ok': True, 'state': state, 'traces': list(traces)}  # noqa: E731
+    try:
+        doc, _st = A._load(data, cancelled)
+    except A.Cancelled:
+        return {'ok': False, 'reason': 'busy'}
+    except (A.Refused, OSError) as r:
+        return {'ok': False, 'reason': 'busy' if getattr(r, 'code', None) == 'busy' else 'unreadable'}
+    entry = next((e for e in (doc['pages'] if doc else []) if e['sha256'] == sha256 and e['page'] == page and e['state'] == 'current' and set(e['genres']) & set(CHARTS)), None)
+    if entry is None or not A._chain_ok(data, A.REVIEW + ('base',)):
+        return answer('not-computed')
+    import aero_chart_local
+    record = aero_chart_local.read_manifest(data)['read'].get(sha256)
+    geometry = record['boxes'].get(str(page)) if record else None
+    if geometry is None:
+        return answer('not-computed')
+    try:
+        baf = A._review_file(os.path.join(os.path.realpath(data), *A.REVIEW), 'base', entry['aerodrome'], A.MAX_BASE, A.Budget())
+    except (OSError, A.Refused, KeyError, TypeError, ValueError):
+        return {'ok': False, 'reason': 'unreadable'}
+    vac = baf.get('vac') if isinstance(baf, dict) else None
+    charts = vac.get('charts') if isinstance(vac, dict) else None
+    for kind in CHARTS:
+        ch = charts.get(kind) if isinstance(charts, dict) else None
+        src = ch.get('source') if isinstance(ch, dict) else None
+        if not isinstance(src, dict) or src.get('sha256') != sha256:
+            continue
+        if ch.get('status') == 'reviewed_selection':
+            return answer('none')
+        rows = [p for p in (ch.get('pages') if isinstance(ch.get('pages'), list) else []) if isinstance(p, dict) and p.get('pdfPage') == page and isinstance(p.get('features'), list)]
+        found = [f for p in rows for f in p['features'] if isinstance(f, dict) and f.get('kind') == CANDIDATE and f.get('sourceSha256') == sha256]
+        if not found:
+            return answer('none' if rows and ch.get('status') == UNREVIEWED else 'not-computed')
+        w, h = geometry['media'][2] - geometry['media'][0], geometry['media'][3] - geometry['media'][1]
+        drawn = (h, w) if geometry['rotate'] in (90, 270) else (w, h)      # the reader's frame: the MediaBox after /Rotate, from its top left
+        if any(not A._finite([p.get('widthPt'), p.get('heightPt')], 2) or abs(p['widthPt'] - drawn[0]) > 1 or abs(p['heightPt'] - drawn[1]) > 1 for p in rows):
+            return answer('not-computed')
+        traces, left = [], MAX_PAGE_VERTICES
+        for f in found[:MAX_CANDIDATES]:
+            t, n = _candidate(f, geometry, left)
+            if t:
+                traces.append(t)
+                left -= n
+        return answer('ok', traces) if traces else {'ok': False, 'reason': 'unreadable'}
+    return answer('not-computed')
+
+
 # ------------------------------------------------------------------------------------------------ the read (read only)
 def read(data, icao, cancelled=None):
     """The traces of ONE aerodrome, for the Map: { ok: True, state: 'ok' | 'none' | 'stale', built, charts: [{ kind, aircraft, sha256, state: 'ok' | 'stale', traces }] } or { ok: False, reason }.

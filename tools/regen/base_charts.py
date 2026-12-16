@@ -21,6 +21,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 ICAO = re.compile(r'^[A-Z0-9]{4,5}$')
+SHA = re.compile(r'^[0-9a-f]{64}$')
 
 
 def check_build(a):
@@ -36,6 +37,8 @@ def check_read(a):
         return None
     if a.get('action') in ('status', 'local', 'published', 'review', 'queue', 'delivery') and set(a) == {'action'}:
         return {'action': a['action']}
+    if a.get('action') == 'candidates' and set(a) == {'action', 'sha256', 'page'} and isinstance(a['sha256'], str) and SHA.fullmatch(a['sha256']) and type(a['page']) is int and 1 <= a['page'] <= 2000:
+        return {'action': 'candidates', 'sha256': a['sha256'], 'page': a['page']}
     icao = a.get('icao')
     if a.get('action') in ('page', 'circuits', 'traces', 'circuit-text') and set(a) == {'action', 'icao'} and isinstance(icao, str) and ICAO.fullmatch(icao):
         return {'action': a['action'], 'icao': icao}
@@ -182,6 +185,9 @@ def read(job, args, ctx):
         if args['action'] == 'traces':
             import aero_traces
             return aero_traces.read(ctx['data'], args['icao'], cancelled=job.cancelled)
+        if args['action'] == 'candidates':      # the tracks found by the reader and reviewed by nobody, of ONE page, for the page « Planches » only (tools/aero_traces.py: read only, no PDF opened)
+            import aero_traces
+            return aero_traces.candidates(ctx['data'], args['sha256'], args['page'], cancelled=job.cancelled)
         if args['action'] == 'queue':      # SOG-0903 lot 2 (lot A): the cards of the page « Planches » (tools/charts_queue.py: read only, closed fields, bounded, no path, no PDF opened)
             import charts_queue
             return charts_queue.queue(ctx['data'], cancelled=job.cancelled)

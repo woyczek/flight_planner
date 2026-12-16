@@ -6152,3 +6152,77 @@ def k1838(c):
     finally:
         D.ROOT = saved
         d.close()
+
+
+@case('K1845', 'The tracks that the reader found on a VAC and that nobody reviewed, served to the page « Planches » ONLY (16 Dec 2026; base/charts { action: \'candidates\', sha256, page }, tools/aero_traces.py candidates, '
+      'AeroDB.chartTraces): points of the PAGE; « ok », « none » (kept, none) and « not-computed » (not kept) are told apart; the Map never gets them (traces.json and { traces } still leave them out)', 'K', static=True,
+      rule='The ergonomist, 16 Dec 2026: served to the chart check page of the workstation only, never to the Map or another module, and « none » is never said where nothing is kept')
+def k1845(c):
+    A = _mod()
+    RJ = _verbs()
+    import aero_chart_local as L
+    import aero_traces as T
+    import shutil
+    import subprocess
+    read, check_read = RJ.REGISTRY[('base', 'charts')]
+    s, other = sha('vac-candidates'), sha('another')
+    args = {'action': 'candidates', 'sha256': s, 'page': 1}
+    c.eq((check_read(dict(args)), check_read({**args, 'page': 0}), check_read({**args, 'sha256': 'x'}), check_read({**args, 'icao': 'LFXA'})), (args, None, None, None), 'the action takes a hash and a page, nothing else', what='verb')
+    vertex = lambda u, v: {'id': 'i', 'coordinates': [1.0, 45.0], 'pdfXY': [u, v]}  # noqa: E731
+    found = {'id': 'LFXA:VAC:auto-p1-C1', 'kind': 'automatic_track_candidate', 'pdfPage': 1, 'sourceSha256': s, 'segments': [{'id': 's0', 'vertices': [vertex(10, 20), vertex(30, 40)]}], 'directionArrows': []}
+
+    def base(features, status='automatic_candidate', size=(400, 600), page=1):
+        return {'vac': {'charts': {'VAC': {'status': status, 'source': {'sha256': s}, 'pages': [{'pdfPage': page, 'widthPt': size[0], 'heightPt': size[1], 'features': features}]}}}}
+
+    d = Data()
+    try:
+        ask = lambda **over: read(_Job(), {**args, **over}, {'data': d.root})  # noqa: E731
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        pages = [entry(A, sha256=s, page=n, aerodrome='LFXA', genres=['VAC'], title='VAC', titleFrom='page', genreFrom='review') for n in (1, 2)]
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+
+        def geometry(rotate, media=(0, 0, 400, 600)):
+            g = {'media': list(media), 'crop': list(media), 'rotate': rotate}
+            d.write_json(L.MANIFEST, {'schema': 1, 'tool': '', 'files': {}, 'read': {s: {'pages': 2, 'boxes': {'1': g, '2': g}, 'native': {}}}})
+
+        def put(doc):
+            d.write_json(A.REVIEW + ('base', 'LFXA.json'), doc)
+
+        state = lambda r: (r.get('state'), len(r.get('traces') or []))  # noqa: E731
+        put(base([found]))
+        c.eq(state(ask()), ('not-computed', 0), 'the geometry of the page was not read: the tracks cannot be placed', what='no geometry')
+        geometry(0)
+        r = ask()
+        c.eq(r, {'ok': True, 'state': 'ok', 'traces': [{'id': found['id'], 'segments': [[[10, 580], [30, 560]]]}]}, 'the points of the page, from its bottom left', what='ok')
+        geometry(90)
+        put(base([found], size=(600, 400)))
+        c.eq(ask()['traces'][0]['segments'], [[[20, 10], [40, 30]]], 'a turned page: the points follow its turn', what='rotate')
+        geometry(0)
+        put(base([]))
+        c.eq((state(ask()), state(ask(page=2))), (('none', 0), ('not-computed', 0)), 'kept and none; a page the reader did not keep', what='none')
+        put(base([found], status='reviewed_selection'))
+        c.eq(state(ask()), ('none', 0), 'a reviewed chart has no unreviewed track', what='reviewed')
+        put(base([found], size=(500, 600)))
+        c.eq(state(ask()), ('not-computed', 0), 'the page of the batch is not this page', what='size')
+        c.eq(state(ask(sha256=other)), ('not-computed', 0), 'a page the index does not know', what='unknown')
+        os.remove(d.path(*A.REVIEW, 'base', 'LFXA.json'))
+        c.eq(state(ask()), ('not-computed', 0), 'no batch for this aerodrome: never « none »', what='no batch')
+        for status in ('automatic_candidate', 'reviewed_selection'):
+            c.eq(T.derive(base([found], status=status), {}, T.Tally()), {}, 'traces.json never holds a candidate', what=status)
+    finally:
+        d.close()
+    users = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'modules').rglob('*.js') if 'chartTraces' in p.read_text(encoding='utf-8', errors='replace'))
+    c.ok(all(u.startswith('modules/data/planches') for u in users), str(users), 'no module but the page « Planches » asks for them', what='users')
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const R=window.AeroDBChartCandidates.read,S='" + s + "';const J=res=>async()=>res;"
+              "const t={id:'a',segments:[[[1,2],[3,4]]]};(async()=>{const o=[];for(const res of [{ok:true,state:'ok',traces:[t]},{ok:true,state:'none',traces:[]},{ok:true,state:'not-computed',traces:[]},"
+              "{ok:false,reason:'busy'},{ok:true,state:'ok',traces:[]},{ok:true,state:'ok',traces:[{id:'a',segments:[[[1,'x'],[3,4]]]}]}])o.push(await R(J(res),S,1));o.push(await R('paired',S,1));"
+              "process.stdout.write(JSON.stringify(o));})();")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    got = json.loads(run.stdout)
+    c.eq(got[0], {'state': 'ok', 'traces': [{'id': 'a', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[1, 2], [3, 4]]], 'arrows': []}]}, 'the page gets unreviewed tracks', what='page ok')
+    c.eq([g['state'] for g in got[1:]], ['none', 'not-computed', 'busy', 'refused', 'refused', 'paired'], 'each state is told apart; a bad shape is refused', what='page states')
+
