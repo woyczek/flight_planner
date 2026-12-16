@@ -7046,6 +7046,15 @@ def i110(c):
     if os.path.isdir(real):
         c.eq(os.path.normcase(child_site), os.path.normcase(real), 'the user site a child is told is the real one (pdf_guard hands it to its -I child)', what='getusersitepackages')
         c.ok(any(os.path.normcase(x) == os.path.normcase(real) for x in paths), str(paths), 'the packages of the real user site stay importable in the child', what='user site')
+    # pip never sees the real user site: it could uninstall the user's own packages (read-only commands, no network)
+    if os.path.isdir(real):
+        look = 'import json, os, site, sys\nprint(json.dumps([os.path.normcase(site.getusersitepackages()), [os.path.normcase(x) for x in sys.path]]))'
+        told, paths = json.loads(subprocess.run([sys.executable, '-c', look, 'pip'], capture_output=True, text=True, encoding='utf-8', timeout=60).stdout.strip().splitlines()[-1])
+        c.eq([told == os.path.normcase(real), os.path.normcase(real) in paths], [False, False], 'a command that names pip is told nothing of the real user site', what='pip guard')
+        for argv in (['-m', 'pip'], ['-mpip']):
+            out = subprocess.run([sys.executable, *argv, 'list', '-v', '--format=json', '--disable-pip-version-check'], capture_output=True, text=True, encoding='utf-8', timeout=120).stdout
+            seen = [d['name'] for d in json.loads(out.strip().splitlines()[-1]) if os.path.normcase(d.get('location', '')) == os.path.normcase(real)]
+            c.eq(seen, [], f'pip ({" ".join(argv)}) lists no package of the real user site: it can uninstall none', what='pip list')
     # what stays real: the browser and the register of the trains
     old = os.environ.pop('SOG_TRAIN_LEDGER', None)
     try:
