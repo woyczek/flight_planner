@@ -579,11 +579,12 @@ export const TXP = {
     'Mit der ursprünglichen Kalibrierung der Karte platziert, nicht mit Ihrer.',
     'Situados con la calibración original de la carta, no con la suya.'
   ],
-  legendNoGround: ['Sol : pas encore lu pour ce terrain. La Carte le lit quand elle montre ce terrain.',
-    'Ground: not read for this airfield yet. The Map reads it when it shows this airfield.',
-    'Boden: für diesen Flugplatz noch nicht gelesen. Die Karte liest ihn, wenn sie diesen Flugplatz zeigt.',
-    'Suelo: aún no leído para este aeródromo. El Mapa lo lee cuando muestra este aeródromo.'
+  legendNoGround: ['Sol : pas lu pour ce terrain. Il se lit sur la {map}.',
+    'Ground: not read for this airfield. It is read on the {map}.',
+    'Boden: für diesen Flugplatz nicht gelesen. Er wird auf der {map} gelesen.',
+    'Suelo: no leído para este aeródromo. Se lee en el {map}.'
   ],
+  mapWord: ['Carte', 'Map', 'Karte', 'Mapa'],
   legendNoProcs: ['Procédures du terrain : aucune lue pour ce terrain.', 'Procedures of the airfield: none read for this airfield.',
     'Verfahren des Flugplatzes: für diesen Flugplatz keine gelesen.', 'Procedimientos del aeródromo: ninguno leído para este aeródromo.'
   ],

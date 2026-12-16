@@ -126,6 +126,7 @@ export function createPane(host, {
     mapP = null,
     pic = null, // le dessin posé : { canvas, coordinates }
     markers = [],
+    rwy = [], // les lignes de la piste de la base ([lon, lat]), retracées au-dessus du sol
     adjust = null,
     seen = null, // la planche posée : { georef, aircraft }
     traces = null, // les tracés lus pour elle (planches_traces.js)
@@ -164,6 +165,8 @@ export function createPane(host, {
       w,
       h
     }, false, [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()]);
+    // la piste de la base est l'aide de référence : le sol ne la recouvre jamais
+    if (!attrib.hidden) strokeRunway(ctx);
     // le peintre de la Carte a échoué : l'aide s'est retirée (note « noPainter »), l'écran le dit une fois
     if (aids?.note && !aids.told) {
       aids.told = true;
@@ -182,6 +185,25 @@ export function createPane(host, {
       bg: '#ffffff',
       dark: false
     });
+  }
+
+  /** La piste de la base sur la toile (celle du fond de carte passe sous le sol peint) : sa couleur, bordée de blanc pour se lire sur la bande de piste. */
+  function strokeRunway(ctx) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const [color, width] of [
+        ['#ffffff', 5],
+        [RWY_COLOR, 3]
+      ]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      for (const line of rwy) {
+        ctx.beginPath();
+        for (const p of line.map(q => map.project(q))) ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   /** La carte, créée une fois ; null si le fond ne vient pas. */
@@ -214,6 +236,7 @@ export function createPane(host, {
   function clearLayers() {
     for (const mk of markers) mk.remove();
     markers = [];
+    rwy = [];
     if (!map) return;
     for (const id of [VFR, RWY, PLATE]) {
       if (map.getLayer(id)) map.removeLayer(id);
@@ -281,6 +304,8 @@ export function createPane(host, {
         }
       });
       drawn.runway = true;
+      rwy = lines;
+      repaint();
     }
     // une hélistation : la base n'a pas de seuils de FATO, seulement la position du terrain : un « H » l'y marque ; sans position, rien (et l'aide le dit)
     else if (card.kind === 'VACH') {

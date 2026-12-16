@@ -407,6 +407,12 @@ function readerRow(tr) {
 /** Les tracés du lecteur ne sont pas venus parce que le lanceur est occupé (la base le dit, ou le cadre d'après sa réponse). */
 const readerBusy = tr => tr?.reader === 'busy' || tr?.cause?.kind === 'busy';
 
+/** L'adresse qui ouvre la Carte cadrée sur un terrain ({ lat, lon }), ou '' sans position. */
+const mapHref = p => p ? `?app=pilot#maps?view=${[p.lon - .022, p.lat - .015, p.lon + .022, p.lat + .015].map(v => v.toFixed(5)).join(',')}` : '';
+
+/** Une phrase dont « {map} » devient le mot « Carte », en lien quand l'adresse existe. */
+const withMap = (s, href) => esc(s).replace('{map}', href ? `<a href="${esc(href)}" data-go-map>${esc(t(TXP.mapWord))}</a>` : esc(t(TXP.mapWord)));
+
 /** Les lignes de légende de l'aide de calage : seulement ce que la base a donné (les aides et points, les procédures). */
 function aidsLegend() {
   const words = {
@@ -421,7 +427,8 @@ function aidsLegend() {
     a = V.aids;
   // le sol que ce poste n'a pas : la ligne reste écrite, éteinte, avec sa cause
   if (a && !a.note && a.layers.includes('ground') && !rows.length) rows.push(['ground', TXP.legendNoGround, false, {
-    empty: true
+    empty: true,
+    map: mapHref(a.place)
   }]);
   return rows;
 }
@@ -431,7 +438,7 @@ function aidsLegend() {
 const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, row, on, more]) => {
   const mark = `<i data-k="${k}" aria-hidden="true">${LOOK[k] ? `<canvas data-swatch="${LOOK[k]}"></canvas>` : ''}</i>`;
   // un calque vide que le pilote peut remplir reste écrit, éteint, avec sa cause : il ne se confond ni avec un calque éteint ni avec un défaut
-  if (more?.empty) return `<li data-empty="${k}"><input type="checkbox" data-layer="${k}" disabled aria-label="${esc(t(row))}">${mark}<span>${esc(t(row))}${more.go ? ` ${withGo(t(TXP.readGo))}` : ''}${more.cause ? ` <span data-cause>${esc(more.cause)}</span>` : ''}</span></li>`;
+  if (more?.empty) return `<li data-empty="${k}"><input type="checkbox" data-layer="${k}" disabled aria-label="${esc(t(row).replace('{map}', t(TXP.mapWord)))}">${mark}<span>${withMap(t(row), more.map)}${more.go ? ` ${withGo(t(TXP.readGo))}` : ''}${more.cause ? ` <span data-cause>${esc(more.cause)}</span>` : ''}</span></li>`;
   const line = on === undefined ? `<li>${mark}${esc(t(row))}</li>` :
     `<li><label><input type="checkbox" data-layer="${k}" ${on ? 'checked' : ''}>${mark}${esc(t(row))}</label></li>`;
   return line + (more?.note ? `<li class="pl-sub">${esc(t(more.note))}</li>` : '');

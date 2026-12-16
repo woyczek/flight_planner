@@ -2154,6 +2154,10 @@ def l1443(c):
         c.tap('[data-planches] [data-layer=ground]')
     c.until("(window.__pl.real || []).some(p => p.r && p.r.ground > 0)", timeout=25000, what='the painter of the Map draws the taxiway, the apron, the holding point')
     c.eq(c.js(f'() => {note}'), '© OpenStreetMap contributors, ODbL', 'the attribution in the corner')
+    # the runway of the base, in its colour, on the canvas that carries the ground: drawn after it, never covered
+    purple = """() => { const cv = document.querySelector('[data-planches] [data-traces]'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && Math.abs(d[i] - 123) < 20 && Math.abs(d[i + 1] - 31) < 20 && Math.abs(d[i + 2] - 162) < 20) n++; return n }"""
+    c.ok(c.js(purple) > 100, str(c.js(purple)), 'the runway of the base is drawn above the ground')
     if c.lang == 'fr':
         c.eq([c.js(f'() => {row}'), c.text('[data-planches] [data-aids-note]') if c.count('[data-planches] [data-aids-note]') else ''], ['Sol', ''], 'the word of the Map, nothing about the points of the base')
     c.settle()
@@ -2166,7 +2170,13 @@ def l1443(c):
     c.until("!!document.querySelector('[data-planches] [data-empty=ground]')", timeout=25000, what='no ground on this computer: the row stays written')
     c.eq(c.js(f'() => {state}'), [[False, True]], 'off, and it cannot be lit')
     if c.lang == 'fr':
-        c.eq(c.js(f'() => {row}'), 'Sol\u202f: pas encore lu pour ce terrain. La Carte le lit quand elle montre ce terrain.', 'with its cause')
+        c.eq(c.js(f'() => {row}'), 'Sol\u202f: pas lu pour ce terrain. Il se lit sur la Carte.', 'with its cause')
     c.settle()
     _shot(c, 'L1443_sol_absent')
+    href = c.js("() => document.querySelector('[data-planches] [data-go-map]')?.getAttribute('href') || ''")
+    head, _, view = href.partition('view=')
+    west, south, east, north = [float(v) for v in view.split(',')] if view else [0, 0, 0, 0]
+    c.ok(head == '?app=pilot#maps?' and west < b['lon'] < east and south < b['lat'] < north, href, 'the word « Carte » is a link to the Map on this airfield')
+    c.tap('[data-planches] [data-go-map]')
+    c.until("location.search.includes('app=pilot') && !!document.querySelector('.mp-box canvas.mp-over')", timeout=25000, what='the Map opens')
 

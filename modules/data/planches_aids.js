@@ -122,9 +122,18 @@ const finite = p => Number.isFinite(p?.lat) && Number.isFinite(p?.lon);
  *  éteint : la page le dit, sans phrase sur les points de la base. */
 async function readGround(A, card, out) {
   const ask = fn => Promise.resolve().then(fn).catch(() => null),
-    [ground, runways] = await Promise.all([ask(() => A.ground?.(card.icao)), ask(() => A.runways?.(card.icao))]);
+    [ground, runways, list] = await Promise.all([ask(() => A.ground?.(card.icao)), ask(() => A.runways?.(card.icao)), ask(() => A
+      .aerodromes?.({
+        icao: card.icao
+      }))]),
+    ad = list?.[0];
   return {
     ...out,
+    // la position du terrain selon la BASE (jamais le calage jugé ici) : pour ouvrir la Carte sur ce terrain
+    place: ad && finite(ad) ? {
+      lat: ad.lat,
+      lon: ad.lon
+    } : null,
     ground: ground || null,
     runways: Array.isArray(runways) ? runways.filter(finite) : []
   };
@@ -149,6 +158,7 @@ export async function readAids(A, card, corners) {
     airways: [],
     runways: [],
     ground: null,
+    place: null,
     magVar: null,
     note: ''
   };
