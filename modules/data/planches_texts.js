@@ -552,12 +552,10 @@ export const TXP = {
     '{n} cartas excluidas de la lista: su calibración es ilegible.'
   ],
   // l'aide de calage : les points de la base sous la planche (SID, STAR, approches) ; les mots de la légende et les phrases vraies quand rien n'est montré
-  legendAids: ['Aides radio et points (base)', 'Radio aids and points (base)', 'Funknavigationshilfen und Punkte (Datenbasis)',
-    'Ayudas radio y puntos (base)'
-  ],
-  legendProcs: ['Procédures du terrain (base)', 'Procedures of the airfield (base)', 'Verfahren des Flugplatzes (Datenbasis)',
-    'Procedimientos del aeródromo (base)'
-  ],
+  legendAids: ['Aides radio et points', 'Radio aids and points', 'Funknavigationshilfen und Punkte', 'Ayudas radio y puntos'],
+  legendProcs: ['Procédures du terrain', 'Procedures of the airfield', 'Verfahren des Flugplatzes', 'Procedimientos del aeródromo'],
+  legendAirspaces: ['Espaces aériens', 'Airspaces', 'Lufträume', 'Espacios aéreos'],
+  legendRoutes: ['Routes', 'Routes', 'Flugstrecken', 'Rutas'],
   aidsNotes: {
     noAirfield: ['Ce terrain n’est pas dans la base de ce poste : pas de points de la base pour aider à caler.',
       'This airfield is not in the database of this computer: no points of the base to help calibrate.',

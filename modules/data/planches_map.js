@@ -142,10 +142,11 @@ export function createPane(host, {
     ctx.clearRect(0, 0, w, h);
     if (!map || !seen) return;
     // l'aide de calage d'abord (elle est SOUS les tracés), puis les tracés
+    const view = map.getBounds();
     paintAids(ctx, (lat, lon) => map.project([lon, lat]), aids, {
       w,
       h
-    });
+    }, false, [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()]);
     if (!traces) return;
     paintTraces(ctx, (lat, lon) => map.project([lon, lat]), traces, {
       box: seen.georef.box,

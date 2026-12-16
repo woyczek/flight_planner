@@ -20,7 +20,9 @@ import {
   createShip
 } from './planches_ship.js';
 import {
-  readAids
+  readAids,
+  layersOf,
+  setLayer
 } from './planches_aids.js';
 import {
   esc
@@ -109,7 +111,10 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend i[data-k=runway]{background:#7b1fa2}
 [data-planches] .pl-legend i[data-k=vfr]{width:10px;height:10px;margin:0 6px;border-radius:50%;background:#e8590c}
 [data-planches] .pl-legend i[data-k=aids]{width:10px;height:10px;margin:0 6px;background:#0b7285}
-[data-planches] .pl-legend i[data-k=procs]{background:#0b7285}
+[data-planches] .pl-legend i[data-k=procedures]{background:#0b7285}
+[data-planches] .pl-legend i[data-k=airspaces]{height:8px;box-sizing:border-box;background:none;border:2px solid #c2255c}
+[data-planches] .pl-legend i[data-k=airways]{background:#5f3dc4}
+[data-planches] .pl-legend label{display:flex;align-items:center;gap:8px;cursor:pointer}
 [data-planches] .pl-legend i[data-k=reviewed]{background:#111}
 [data-planches] .pl-legend i[data-k=unreviewed]{height:6px;box-sizing:border-box;background:none;border:2px solid #111}
 [data-planches] .pl-cand{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -267,13 +272,20 @@ async function withdraw(undo) {
 
 /** Les lignes de légende de l'aide de calage : seulement ce que la base a donné (les aides et points, les procédures). */
 function aidsLegend() {
-  const a = V.aids && !V.aids.note ? V.aids : null;
-  return [a && (a.navaids.length || a.points.length) && ['aids', TXP.legendAids], a?.procedures.length && ['procs', TXP.legendProcs]]
-    .filter(Boolean);
+  const words = {
+    aids: TXP.legendAids,
+    procedures: TXP.legendProcs,
+    airspaces: TXP.legendAirspaces,
+    airways: TXP.legendRoutes
+  };
+  return layersOf(V.aids).map(([k, on]) => [k, words[k], on]);
 }
 
-/** Une légende : une ligne par couple [clé, texte] ; rien quand il n'y en a pas. */
-const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, row]) => `<li><i data-k="${k}" aria-hidden="true"></i>${esc(t(row))}</li>`).join('')}</ul>` : '';
+/** Une légende : une ligne par ligne [clé, texte, allumé] ; une ligne qui porte « allumé » (vrai ou faux) est un calque, avec sa case ; rien
+ *  quand il n'y a pas de ligne. */
+const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, row, on]) => on === undefined ?
+  `<li><i data-k="${k}" aria-hidden="true"></i>${esc(t(row))}</li>` :
+  `<li><label><input type="checkbox" data-layer="${k}" ${on ? 'checked' : ''}><i data-k="${k}" aria-hidden="true"></i>${esc(t(row))}</label></li>`).join('')}</ul>` : '';
 
 /** La phrase de l'aide de calage quand il n'y en a pas à montrer (jamais une couche vide et muette). */
 function aidsNote(a) {
@@ -857,6 +869,12 @@ export async function mountPlanches(el, ctx) {
     reselect();
   }, opt);
   el.addEventListener('change', e => {
+    // la case d'un calque de l'aide de calage : la planche est repeinte, la légende garde son état
+    if (V === me && e.target.matches('[data-layer]')) {
+      setLayer(e.target.dataset.layer, e.target.checked);
+      me.pane?.aids(me.aids);
+      return;
+    }
     if (V !== me || !e.target.matches('[data-type]')) return;
     me.type = e.target.value;
     reselect();

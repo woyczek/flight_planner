@@ -1,16 +1,71 @@
 // V3 data — l'aide de calage de Maintenance › Cartes : sous la planche, en transparence, les points de la base utiles au genre de la carte
 // (les aides radio et les points nommés de l'emprise, le tracé des procédures du terrain), pour que le pilote glisse la planche jusqu'à ce que
 // ses points tombent sur ceux de la base. Aucun outil d'ancrage. Ce fichier lit la base (ctx.aerodb) et choisit ; le DESSIN est celui de la
-// Carte (modules/maps/paint_aids.js, à Features : paintAids et procTraces), branché ici par usePainter — pas de copie. Sans lui, rien n'est
-// dessiné et l'écran le dit.
+// Carte (modules/maps/paint_aids.js, à Features : paintAids, procTraces et AID_LAYERS), branché ici par usePainter — pas de copie. Sans lui, rien
+// n'est dessiné et l'écran le dit.
+// Quatre calques, chacun avec sa case dans la légende, dans l'ordre et avec l'état de départ de AID_LAYERS (le contrat de la Carte) : « Aides radio et
+// points », « Procédures du terrain », « Espaces aériens » (contours, sans remplissage), « Routes » (les voies) ; les trois premiers sont allumés au
+// départ, les routes éteintes. Les PISTES du terrain sont dessinées d'office, sans case. Un calque que la base ne garnit pas n'existe pas (ni trait,
+// ni case).
 
-let painter = null; // { paintAids(ctx, toC, opts) → { navs, points }, procTraces(rec, legs) → { parts } }
+let painter =
+  null; // le module de la Carte : { paintAids(ctx, toC, opts) → { navs, points, … }, procTraces(rec, legs) → { parts }, AID_LAYERS }
 
-/** Brancher le peintre commun : { paintAids, procTraces } (modules/maps/paint_aids.js) ; autre chose le débranche. */
+/** L'état des calques : [clé, allumé] dans l'ordre de AID_LAYERS (le départ vient de la Carte) ; le choix du pilote reste d'une carte à l'autre. */
+const ON = {};
+
+/** Brancher le peintre commun (modules/maps/paint_aids.js, tel quel : `usePainter(await import(...))`) ; autre chose le débranche. */
 export const usePainter = p => {
   painter = p && typeof p.paintAids === 'function' && typeof p.procTraces === 'function' ? p : null;
+  for (const [k, on] of painter?.AID_LAYERS || [])
+    if (!(k in ON)) ON[k] = !!on;
 };
 export const canPaint = () => !!painter;
+
+/** Les scripts classiques que le peintre de la Carte lit, dans l'ordre : [variable globale (chemin pointé), fichier du module de la Carte]. */
+const LIBS = [
+  ['SogVlimit', '../../frame/lib/vlimit.js'],
+  ['SiaAero', '../maps/lib/aero_symbols.js'],
+  ['MapsRender', '../maps/render.js'],
+  ['MapsRender.parts.airspace', '../maps/render_airspace.js']
+];
+let loading = null;
+
+/** Brancher le peintre de la Carte la première fois qu'il sert : ses scripts (render.js, render_airspace.js, lib/aero_symbols.js), puis son module ;
+ *  vrai quand il est prêt (déjà branché, ou chargé). Un échec se retente à la carte suivante. */
+export function ensurePainter() {
+  if (painter) return Promise.resolve(true);
+  loading ??= (async () => {
+    try {
+      for (const [glob, file] of LIBS)
+        if (!glob.split('.').reduce((o, k) => o?.[k], window)) await import(new URL(`${file}?v=0`, import.meta.url).href);
+      usePainter(await import(new URL('../maps/paint_aids.js?v=0', import.meta.url).href));
+    } catch {
+      painter = null;
+    }
+    if (!painter) loading = null;
+    return !!painter;
+  })();
+  return loading;
+}
+
+/** Les quatre calques et ce que la base en a donné (data.<clé>) : un calque vide n'existe pas. */
+const FILLED = {
+  aids: d => d.navaids.length + d.points.length,
+  procedures: d => d.procedures.length,
+  airspaces: d => d.airspaces.length,
+  airways: d => d.airways.length
+};
+
+/** Allumer ou éteindre un calque (le choix du pilote reste d'une carte à l'autre). */
+export const setLayer = (k, on) => {
+  if (k in ON) ON[k] = !!on;
+};
+
+/** Les calques qui existent pour cette aide, dans l'ordre de la Carte : [[clé, allumé]] ; un calque que la base ne garnit pas n'est pas listé
+ *  (rien à faire = pas dessiné). */
+export const layersOf = data => !painter || !data || data.note ? [] : (painter.AID_LAYERS || []).filter(([k]) => FILLED[k]?.(data) > 0).map(
+  ([k]) => [k, ON[k]]);
 
 /** Le genre de procédure d'une carte, ou null quand la page garde ce qu'elle a (les VAC : la piste et les repères VFR). */
 export const procKindOf = card => ({
@@ -44,9 +99,13 @@ export async function readAids(A, card, corners) {
     navaids: [],
     points: [],
     procedures: [],
+    airspaces: [],
+    airways: [],
+    runways: [],
+    magVar: null,
     note: ''
   };
-  if (!painter) return {
+  if (!await ensurePainter()) return {
     ...out,
     note: 'noPainter'
   };
@@ -63,21 +122,30 @@ export async function readAids(A, card, corners) {
     note: 'noAirfield'
   };
   const bbox = boxAround(corners),
-    [navaids, points, procs] = await Promise.all([
-      typeof A.navaids === 'function' ? ask(() => A.navaids({
+    // une fonction que la base n'a pas : rien à lire ; une lecture qui échoue : la phrase « unread » (jamais un calque absent sans le dire)
+    read = (fn, none = []) => typeof fn === 'function' ? ask(fn) : none,
+    [navaids, points, procs, zones, ways, runways] = await Promise.all([
+      read(A.navaids && (() => A.navaids({
         bbox
-      })) : [],
-      typeof A.points === 'function' ? ask(() => A.points({
+      }))),
+      read(A.points && (() => A.points({
         bbox
-      })) : [],
-      typeof A.procedures === 'function' ? ask(() => A.procedures(card.icao, card.runway ? {
+      }))),
+      read(A.procedures && (() => A.procedures(card.icao, card.runway ? {
         kind,
         runway: card.runway
       } : {
         kind
-      })) : []
+      }))),
+      read(A.airspaces && (() => A.airspaces({
+        bbox
+      }))),
+      read(A.airways && (() => A.airways({
+        bbox
+      }))),
+      read(A.runways && (() => A.runways(card.icao)))
     ]);
-  if (!Array.isArray(navaids) || !Array.isArray(points) || !Array.isArray(procs)) return {
+  if (![navaids, points, procs, zones, ways, runways].every(Array.isArray)) return {
     ...out,
     note: 'unread'
   };
@@ -89,22 +157,32 @@ export async function readAids(A, card, corners) {
     n: rec.name,
     dash: false
   })).filter(p => p.parts.length);
-  if (!out.navaids.length && !out.points.length && !out.procedures.length) out.note = 'none';
+  out.airspaces = zones;
+  out.airways = ways;
+  out.runways = runways.filter(finite);
+  out.magVar = Number.isFinite(known[0]?.magVar) ? known[0].magVar : null;
+  if (!layersOf(out).length) out.note = 'none';
   return out;
 }
 
-/** Peindre l'aide sous les tracés : rend ce qui a été posé { navs, points } (le peintre de la Carte les compte). */
-export function paintAids(ctx, toC, data, size, dark = false) {
+/** Peindre l'aide sous les tracés avec le peintre de la Carte (un seul appel : il dessine du fond vers le dessus les espaces, les voies, les aides radio
+ *  et les points, les pistes d'office, puis les procédures) ; un calque éteint n'est pas dessiné. `bbox` : la vue de la carte [ouest, sud, est, nord].
+ *  Rend ce que le peintre a posé { navs, points, … }, ou null. */
+export function paintAids(ctx, toC, data, size, dark = false, bbox = null) {
   if (!painter || !data || data.note) return null;
   return painter.paintAids(ctx, toC, {
     W: size.w,
     H: size.h,
+    bbox: bbox || boxAround(data.navaids.concat(data.points, data.runways).map(p => [p.lon, p.lat])),
     navaids: data.navaids,
     points: data.points,
+    airspaces: data.airspaces,
+    airways: data.airways,
+    runways: data.runways,
+    magVar: data.magVar,
     procedures: data.procedures,
+    layers: Object.fromEntries(layersOf(data).map(([k, on]) => [k, on])),
     dark,
-    scale: 1,
-    font: 10,
-    labels: true
+    scale: 1
   });
 }
