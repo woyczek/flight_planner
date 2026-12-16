@@ -311,7 +311,11 @@ def a9(c):
     c.ok(s['badge'] and not s['attn'], f'identity + pending flight: data-attn={s["attn"]} data-badge={s["badge"]}', 'green (data-badge) only')
     c.eq(s['dot'], s['ok'], 'the dot is the green token --sog-ok', what='dot colour, identity + pending')
     forget(c.page, ['device/identity.json'], base=c.base)      # a pending flight and no trigram: both, amber wins
-    c.open('fuel', pending=1, trigram='', docs=_sg_repo(c))
+    # the repository ANSWERS (a branch, an empty tree): one that does not is a synchronisation ERROR, and the gear is then red like the pill (frame/lib/sync_kind.js, K1755); here the subject is the trigram against a pending flight
+    repo = _sg_repo(c)
+    c.context.route(re.compile(r'https://gitlab\.test/'), lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps(
+        {'name': 'main', 'commit': {'id': 'abc0' * 10, 'short_id': 'abc0abc0', 'committed_date': '2026-11-01T00:00:00Z', 'title': 'x'}} if '/repository/branches' in route.request.url else [])))
+    c.open('fuel', pending=1, trigram='', docs=repo)
     s = state()
     c.ok(s['badge'] and s['attn'], f'pending flight, no identity: data-attn={s["attn"]} data-badge={s["badge"]}', 'both attributes set')
     c.eq(s['dot'], s['warn'], 'amber wins over green when both apply', what='dot colour, both')
