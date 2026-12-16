@@ -160,7 +160,7 @@ export function chainPlan() {
   };
 }
 /** Le poste a-t-il un dépôt où publier ? Sans lanceur ni dépôt (publishGate : no-launcher, no-repo), la base publiée n'est pas l'affaire de ce poste : aucune ligne orange, aucune publication due. */
-const hasRepo = () => !['no-launcher', 'no-repo'].includes(publishGate().reason);
+export const hasRepo = () => !['no-launcher', 'no-repo'].includes(publishGate().reason);
 /** Une publication est-elle due ? La base publiée est en retard sur le cycle en vigueur, le dépôt est là, le cadre ou le lanceur sait publier et il y a quelque chose à envoyer (« rien à publier » : non). Les zones du poste peuvent être à jour : c'est alors le seul geste qui reste (la carte « Publier la base »). */
 export function publishDue() {
   return !!S.attn?.base && hasRepo() && !['no-gesture', 'nothing'].includes(publishGate().reason);
@@ -230,7 +230,7 @@ function doesText(plan) {
       z: z(bd)
     }) : '', others.length ? tt(TX.d4.doSets, {
       s: others.join(', ')
-    }) : '', others.length ? tt(TX.d4.doPublish) : '', plan.publish && !plan.runs.length ? tt(TX.d4.doPublishNow) : ''].filter(
+    }) : '', others.length && hasRepo() ? tt(TX.d4.doPublish) : '', plan.publish && !plan.runs.length ? tt(TX.d4.doPublishNow) : ''].filter(
       Boolean); // une seule publication, à la fin de la chaîne seulement ; seule (rien à reconstruire), elle est tout ce que le bouton fait
   return parts.length ? tt(TX.upd.doLine, {
     l: parts.join(', ')
@@ -286,7 +286,7 @@ function chainAsk(plan) {
   if (!plan.runs.length) return tt(TX.chainAskPublish, {
     c: S.cycleId
   }); // les zones sont à jour : il ne reste que la publication
-  return tt(TX.chainAsk, {
+  return tt(hasRepo() ? TX.chainAsk : TX.chainAskLocal, { // sans dépôt, la question ne promet pas de publication
     c: S.cycleId,
     sets: plan.runs.map(r => `${chainName(r.set)} : ${r.what}`).join(' ; '),
     skipped: plan.skipped.length ? ` ${tt(TX.chainSkipped, { s: plan.skipped.map(s => `${chainName(s.set)} (${s.why})`).join(', ') })}` : ''

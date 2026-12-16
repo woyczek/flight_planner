@@ -88,6 +88,7 @@ import {
 } from './publish.js';
 import {
   chainName,
+  hasRepo,
   rowsState,
   setRunning,
   setStateOf
@@ -407,6 +408,7 @@ export async function load(fresh = false) {
       S.pub.status = st;
       S.pub.reading = false;
       renderPublish();
+      refreshRows(); // le dépôt est connu (ou non) : les lignes des jeux disent ou taisent la publication
     });
   }
   wantZone(); // le lien « #data?zone=<id> » : la base s'ouvre, la zone est cochée
@@ -567,7 +569,7 @@ function metaText(r) {
   }));
   else if (r.cycle) parts.push(tt(TX.cycle, {
     c: r.cycle
-  }) + (r.state === 'stale-cycle' && r.oldestSource ? tt(TX.staleBy, {
+  }) + (r.state === 'stale-cycle' && r.oldestSource && r.oldestSource !== r.id ? tt(TX.staleBy, {
     s: sourceLabel(r.oldestSource)
   }) : '')); // dépassé : la source datée qui le dit, une fois (SOG-0026)
   else if (r.kind === 'aircraft' && r.at) parts.push(tt(TX.edition, {
@@ -817,7 +819,8 @@ function groupsOf() {
     ids: d.cov.ids,
     now: S.now,
     parserVersion: d.cat.PARSER_VERSION,
-    local: S.status?.zones || null
+    local: S.status?.zones || null,
+    noPublish: !hasRepo() // sans dépôt de données : aucun mot de publication sur les lignes
   }) : null;
 }
 /** L'état par zone du lanceur vient d'arriver ou de changer (status.js) : si l'état d'une ligne de jeu en dépend, l'écran se redessine ; sinon rien ne bouge (le seul coût est le recalcul des groupes). */

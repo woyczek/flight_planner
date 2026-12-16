@@ -298,9 +298,14 @@ export function rowOf(src, env) {
       flags.old = (ageDays(a.at, env.now) ?? 0) > AGE_LIMIT_DAYS;
     }
   }
+  // `env.noPublish` : ce poste n'a pas de dépôt de données, rien ne s'y publie : la ligne ne dit AUCUN mot de publication (ni « à publier », ni « cycle dépassé » de la publication, ni « publié aujourd'hui »)
+  if (env.noPublish) {
+    flags.unpublished = flags.old = false;
+    row.oldestSource = null;
+  }
   row.cycle = cycleName(env.airac, row.cycleDate);
-  row.ageDays = ageDays(row.at, env.now);
-  flags.stale = flags.absent ? null : staleLevel(env.airac, row.cycleDate, env.now);
+  row.ageDays = env.noPublish ? null : ageDays(row.at, env.now);
+  flags.stale = flags.absent || env.noPublish ? null : staleLevel(env.airac, row.cycleDate, env.now);
   [row.state, row.level] = pickState(flags);
   row.attention = row.state !== 'ok';
   return row;

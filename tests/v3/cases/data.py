@@ -20082,3 +20082,44 @@ def k1822(c):
     setup({'other': None})
     c.eq(sentence(), norm(_trow('stateLoading', lang)), 'the operation is over: « Lecture… » again (the reading does run)', what='free')
     c.check_errors()
+
+
+@case('K1823', 'Données: a workstation with NO data repository says no word of publication — the button does not promise « publier », no line says « À publier », « Cycle dépassé » (of the publication) or « publié aujourd\u2019hui »; with a repository they stay; a row never says « à cause de » itself',
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the ergonomist, 16 Dec 2026 (the capture « done » of K1820): « Rien ne se publie depuis ce poste : le bouton ne promet pas « publier », et aucune ligne ne dit « À publier » » ; « la ligne SIA France dit « à cause de SIA France », c'est-à-dire à cause d'elle-même »")
+def k1823(c):
+    lang = c.lang
+    li = ['fr', 'en', 'de', 'es'].index(lang)
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    _sync_cfg(c, True)
+    st = _launcher(c, [], verbs=_VERBS, sync=_L170_SYNC)    # a repository, built zones not published yet
+    c.page.add_init_script(_SYNC_JS)
+    st['status'] = _ALL_OK()
+    cfg, _ = _fixture()
+    _open(c, _sized(cfg))
+    _all_open(c)
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read')
+    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { stale: TX.state['stale-cycle'][i], today: TX.ageToday[i], toPub: TX.state.unpublished[i], pub: TX.d4.doPublish[i], by: TX.staleBy[i].split('{s}')[0].trim() } }", li)
+    body = lambda: norm(c.js("document.querySelector('[data-module=data]').textContent"))
+    what = lambda: norm(c.js("[...document.querySelectorAll('[data-update-all] .d-what')].map(e => e.textContent).join(' ')"))
+    # ---- 1. with a repository: the words are there
+    t = body()
+    c.ok(norm(W['stale']) in t and norm(W['today']) in t, [norm(W['stale']) in t, norm(W['today']) in t], 'with a repository the rows say « Cycle dépassé » and « publié aujourd\u2019hui »')
+    if what():
+        c.ok(norm(W['pub']) in what(), what(), 'with a repository the button says it publishes once at the end')
+    rows = c.js("[...document.querySelectorAll('details[data-set][data-status=used]')].map(d => [d.dataset.set, ((d.querySelector('summary .d-sum .f-muted') || {}).textContent || '')])")
+    own = [r for r in rows if r[0] == 'sia']
+    c.ok(own and norm(W['by']) not in norm(own[0][1]), own, 'the row of SIA France does not say « à cause de » itself')
+    c.ok(any(norm(W['by']) in norm(r[1]) for r in rows if r[0] != 'sia'), rows, 'the other stale rows keep their cause')
+    # ---- 2. with no repository and nothing published: none of these words, anywhere
+    st['sync'] = (200, {'repo': False})
+    _BENCH['norepo'] = True
+    c.page.add_init_script(_NOPUB_JS)
+    c.page.reload()
+    _head(c)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-publish-state=norepo]')", timeout=12000, what='the line « no repository » is drawn')
+    t = body()
+    c.eq([norm(W[k]) in t for k in ('stale', 'today', 'toPub', 'pub')], [False] * 4, 'no repository: no « Cycle dépassé », no « publié aujourd\u2019hui », no « À publier », no « publier une seule fois »', what='no word')
+    c.ok(norm(W['pub']) not in what(), what(), 'the button does not promise a publication')
+    c.check_errors()
