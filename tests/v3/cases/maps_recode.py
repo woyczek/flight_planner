@@ -9832,8 +9832,10 @@ def d388(c):
     # 1. the large aerodrome: VAC, ADC and the ILS 27 calibrated
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': ['VAC', 'ADC', 'ILS'], 'geo': _D388_GEO, 'vac': 3, 'unread': False})
     U = 'https://charts.invalid/LFXA/'
-    c.eq([m['title'], m['order']], ['LFXA · Grand Terrain Inventé', ['charts', 'vfr:Points de report VFR']],
-         'the title: the code and the name (the shared rule of the name); the section before the VFR content and its subheading', what='title')
+    c.eq([m['title'], m['order']], ['LFXA · Grand Terrain Inventé', ['proc', 'charts', 'vfr:Points de report VFR']],
+         'the title: the code and the name (the shared rule of the name); an aerodrome off the flight first has its line « Voir sur la carte » (the user, '
+         '15 Dec 2026: « on ne peut pas lire les procédures d\'approche, ni le sol, si ce n\'est pas un AD de la route, ou un AD de dégagement ? corriger. », '
+         '91f0f62bb2), then the section, before the VFR content and its subheading', what='title')
     c.eq(m['sec']['h'], 'Cartes', 'the section', what='section')
     c.eq(m['sec']['direct'], [['VAC', 'Approche à vue (VAC)', U + 'VAC.pdf', 'Superposer'], ['ADC', 'Carte d’aérodrome (ADC)', U + 'ADC.pdf', 'Superposer'],
                               ['APDC', 'Stationnement (APDC) périmé', U + 'APDC.pdf', None]],
