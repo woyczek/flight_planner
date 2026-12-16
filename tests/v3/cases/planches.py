@@ -142,8 +142,9 @@ def _stub(cfg):
     if (cfg.ship && today !== 'nodeliver') {
       const todo = () => cfg.cards.filter(c => c.delivery === 'todo'), st = () => sessionStorage.getItem('pl-ship') || 'ok';
       // what AeroDB hands back: a plan that does not read keeps the ANSWER of the launcher (`answer`), the frame says the cause (ctx.launcher.state)
-      const ANSWERS = { busy: { ok: false, status: 409, reason: 'busy', running: { id: 'job-1', set: 'base', verb: 'charts', started: Date.now() / 1000 } }, down: { ok: false, offline: true } };
-      A.chartDeliveryPlan = async () => ANSWERS[st()] ? { state: 'unavailable', answer: ANSWERS[st()] } : st() === 'nodata' ? { state: 'unavailable' } : st() !== 'ok' ? { state: st() } : { state: 'ok',
+      const ANSWERS = { busy: { ok: false, status: 409, reason: 'busy', running: { id: 'job-1', set: 'base', verb: 'charts', started: Date.now() / 1000 } }, down: { ok: false, offline: true },
+        refused: { ok: false, reason: 'unavailable', busy: false }, noverb: { ok: false, status: 400, reason: 'invalid' }, causes: { ok: false, reason: 'unavailable', busy: false } };
+      A.chartDeliveryPlan = async () => ANSWERS[st()] ? { state: 'unavailable', answer: ANSWERS[st()], ...(st() === 'causes' ? { causes: cfg.planCauses } : {}) } : st() === 'nodata' ? { state: 'unavailable' } : st() !== 'ok' ? { state: st() } : { state: 'ok',
         repo: true, exported: cfg.cards.filter(c => c.delivery === 'exported' || c.withdrawal === 'exported').length + (cfg.shipDone || 0),
         entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict }))
           .concat(cfg.cards.filter(c => c.withdrawal === 'todo').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: cfg.before[key(c)].verdict })))
@@ -1631,6 +1632,17 @@ def l1428(c):
     got = _ship_state(c, 'down')
     c.eq([got['kind'], got['tone']], ['unreachable', 'warn'], 'the launcher gave no answer: the frame says unreachable, in orange', what='unreachable')
     c.ok('ne répond pas' in got['text'], got['text'], 'and its sentence is the frame\'s: the launcher does not answer')
+    head = 'Les calages à livrer n’ont pas pu être lus. Vos calages restent sur ce poste. Signalez-le.'
+    c.ok(got['text'].startswith(head), got['text'], 'in the block of the calibrations that stay, head first')
+    got = _ship_state(c, 'refused')
+    c.eq(got['text'], head, 'a plan the launcher refuses to compute: the head alone, never « n’accepte pas cette opération »')
+    c.settle()
+    _shot(c, 'L1428_plan_non_lu')
+    got = _ship_state(c, 'noverb')
+    c.eq(got['text'], head + 'Le lanceur n’accepte pas cette opération.', 'a launcher that has not the verb: the cause of the frame, once')
+    _open(c, cards=ship_cards(), ship=True, planCauses=[{'file': 'export', 'count': 1, 'cards': [{'icao': 'LFXB', 'page': 2, 'kind': 'VAC', 'name': 'Approche à vue inventée'}], 'more': 0}])
+    got = _ship_state(c, 'causes')
+    c.eq(got['text'], head + 'Dans l’export précédent\u202f: 1 entrée illisible ou en double.' + 'LFXB · Approche à vue inventée, page 2', 'the lines and the lists of the export block, and no cause of the frame')
     got = _ship_state(c, 'nodata')
     c.eq(got['kind'], 'bug', 'a plan that failed with NO answer of the launcher is not the launcher: a defect of the page')
     c.ok('défaut de la page' in got['text'] and 'ne répond pas' not in got['text'], got['text'], 'said as a defect of the page, never « ne répond pas »')
@@ -2208,7 +2220,7 @@ def l1444(c):
     c.eq([len(got[0][2]), got[0][2][-1][:4] in ('et 2', 'and ', 'und ', 'y 2 ')], [8, True], 'seven cards then the rest')
     ends = c.js("() => [...document.querySelectorAll('[data-planches] [data-ship-head], [data-planches] [data-ship-foot]')].map(p => p.textContent)")
     if c.lang == 'fr':
-        c.eq(ends, ['L’export n’a pas été enregistré. Vos calages restent sur ce poste.', 'Signalez-le.'], 'the head and the foot, once each')
+        c.eq(ends, ['L’export n’a pas été enregistré. Vos calages restent sur ce poste. Signalez-le.'], 'the head once, with the gesture, and no foot under the scroll')
         c.eq([g[1] for g in got], ['Dans vos verdicts : 9 entrées illisibles ou en double.', 'Dans l’export précédent : 2 entrées illisibles ou en double.',
                                    'Dans les calages livrés avec la suite : 1 entrée illisible ou en double — défaut de la suite.'],
              'one short line per file')
@@ -2230,4 +2242,35 @@ def l1444(c):
     c.tap('[data-planches] [data-ship-write]')
     c.until("window.__pl.delivered === 1 && !document.querySelector('[data-planches] [data-ship-blocked]')", what='written: the block goes')
     c.check_errors()
+
+
+@case('L1445', 'Cartes: a base with no runway threshold for the airfield draws neither the line nor the numbers, and the legend says it on a row that is off, with no gesture', 'L',
+      tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 16 December 2026, after the user\u2019s capture of a visual approach chart with no « Piste » row: « Piste : aucun seuil dans la base pour ce terrain. »')
+def l1445(c):
+    two = cards()
+    next(x for x in two if x['sha256'] == SHA['ils'])['kind'] = 'VAC'
+    b = next(x for x in AIRFIELDS if x['icao'] == 'LFXB')
+    one = [{'id': '09', 'lat': b['lat'], 'lon': b['lon']}]      # one threshold only: thresholds there ARE, no line can be drawn, and nothing is claimed
+    aids = {'runwaysBy': {'LFXA': [], 'LFXB': one}}
+    _open(c, cards=two, aids=aids, ship=True)
+    _pick(c, SHA['vac'], 'LFXA', 'pending')
+    c.until("!!document.querySelector('[data-planches] [data-layer=vfr]')", timeout=25000, what='the legend of a visual approach chart')
+    c.js(_REAL_PAINTER)
+    for _ in range(2):      # off and on again: the noting painter was put in after the first drawing
+        c.tap('[data-planches] [data-layer=vfr]')
+    c.until('(window.__pl.real || []).some(p => p.r)', timeout=25000, what='the painter of the Map draws the aids')
+    c.eq(c.js('() => Math.max(...window.__pl.real.filter(p => p.r).map(p => p.r.runways))'), 0, 'no threshold: the painter draws no runway number either, as on the capture')
+    c.eq(c.count('[data-planches] .pl-legend li:not([data-empty]) i[data-k=runway]'), 0, 'and no line of runway in the legend')
+    row = "(document.querySelector('[data-planches] .pl-legend [data-empty=runway]')?.textContent || '').trim()"
+    c.until("!!document.querySelector('[data-planches] .pl-legend [data-empty=runway]')", timeout=8000, what='the row that says why')
+    c.eq(c.count('[data-planches] .pl-legend [data-empty=runway] input, [data-planches] .pl-legend [data-empty=runway] a, [data-planches] .pl-legend [data-empty=runway] button'), 0, 'off, with no gesture')
+    if c.lang == 'fr':
+        c.eq(c.js(f'() => {row}'), 'Piste\u202f: aucun seuil dans la base pour ce terrain.', 'the sentence')
+    c.settle()
+    _shot(c, 'L1445_sans_seuil')
+    _pick(c, SHA['ils'], 'LFXB', 'pending')
+    c.until("!!document.querySelector('[data-planches] [data-layer=vfr]')", timeout=25000, what='the legend of the other chart')
+    c.settle()
+    c.eq(c.count('[data-planches] .pl-legend [data-empty=runway]'), 0, 'thresholds there are: the row never says there is none')
 

@@ -273,7 +273,7 @@ export function createPane(host, {
   async function baseLayers(card, me) {
     const vfrKind = card.kind === 'VAC' || card.kind === 'VACH',
       [rwys, vfr] = await Promise.all([
-        Promise.resolve().then(() => aerodb?.runways?.(card.icao)).catch(() => []),
+        Promise.resolve().then(() => aerodb?.runways?.(card.icao)).catch(() => null),
         vfrKind ? Promise.resolve().then(() => aerodb?.vfrRoutes?.(card.icao)).catch(() => null) : null
       ]),
       drawn = {
@@ -281,6 +281,8 @@ export function createPane(host, {
         vfr: false
       };
     if (me !== seq || !map) return drawn;
+    // la base a répondu et n'a aucun seuil placé pour ce terrain (une lecture qui échoue n'affirme rien) : la légende le dit
+    drawn.noThreshold = Array.isArray(rwys) && !rwys.some(r => Number.isFinite(r?.lat) && Number.isFinite(r?.lon));
     const lines = runwayLines(rwys);
     if (lines.length) {
       map.addSource(RWY, {

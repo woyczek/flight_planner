@@ -229,10 +229,16 @@ export const TXP = {
     ],
     saved: ['Export enregistré.', 'Export saved.', 'Export gespeichert.', 'Exportación guardada.'],
     // l'export bloqué par des entrées illisibles ou en double (les mots de l'ergonome, 16/12/2026) : une phrase par fichier en cause
-    blockedHead: ['L’export n’a pas été enregistré. Vos calages restent sur ce poste.',
-      'The export was not saved. Your calibrations stay on this computer.',
-      'Der Export wurde nicht gespeichert. Ihre Kalibrierungen bleiben auf diesem Rechner.',
-      'La exportación no se ha guardado. Sus calibraciones quedan en este equipo.'
+    blockedHead: ['L’export n’a pas été enregistré. Vos calages restent sur ce poste. Signalez-le.',
+      'The export was not saved. Your calibrations stay on this computer. Report it.',
+      'Der Export wurde nicht gespeichert. Ihre Kalibrierungen bleiben auf diesem Rechner. Melden Sie es.',
+      'La exportación no se ha guardado. Sus calibraciones quedan en este equipo. Comuníquelo.'
+    ],
+    // le plan de livraison qui ne se lit pas : la même forme, le même bloc (les mots de l'ergonome, 16/12/2026)
+    planHead: ['Les calages à livrer n’ont pas pu être lus. Vos calages restent sur ce poste. Signalez-le.',
+      'The calibrations to deliver could not be read. Your calibrations stay on this computer. Report it.',
+      'Die zu liefernden Kalibrierungen konnten nicht gelesen werden. Ihre Kalibrierungen bleiben auf diesem Rechner. Melden Sie es.',
+      'Las calibraciones por entregar no se pudieron leer. Sus calibraciones quedan en este equipo. Comuníquelo.'
     ],
     blocked1: ['Dans {where} : {n} entrée illisible ou en double{end}.', 'In {where}: {n} unreadable or duplicate entry{end}.',
       'In {where}: {n} unlesbarer oder doppelter Eintrag{end}.', 'En {where}: {n} entrada ilegible o duplicada{end}.'
@@ -247,7 +253,6 @@ export const TXP = {
         'den mit der Suite gelieferten Kalibrierungen', 'las calibraciones entregadas con la suite'
       ]
     },
-    blockedReport: ['Signalez-le.', 'Report it.', 'Melden Sie es.', 'Comuníquelo.'],
     blockedSuite: [' — défaut de la suite', ' — a defect of the suite', ' — ein Fehler der Suite', ' — defecto de la suite'],
     more1: ['et {n} autre', 'and {n} other', 'und {n} weitere', 'y {n} más'],
     moreN: ['et {n} autres', 'and {n} others', 'und {n} weitere', 'y {n} más'],
@@ -601,6 +606,9 @@ export const TXP = {
     'Placed with the original calibration of the chart, not with yours.',
     'Mit der ursprünglichen Kalibrierung der Karte platziert, nicht mit Ihrer.',
     'Situados con la calibración original de la carta, no con la suya.'
+  ],
+  legendNoRunway: ['Piste : aucun seuil dans la base pour ce terrain.', 'Runway: no threshold in the database for this airfield.',
+    'Piste: keine Schwelle in der Datenbasis für diesen Flugplatz.', 'Pista: ningún umbral en la base para este aeródromo.'
   ],
   legendNoGround: ['Sol : pas lu pour ce terrain. Sur la {map}, ouvrez la fiche du terrain, puis « Sol ».',
     'Ground: not read for this airfield. On the {map}, open the aerodrome sheet, then “Ground”.',

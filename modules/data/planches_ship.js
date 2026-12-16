@@ -125,21 +125,27 @@ export function createShip(host, {
     open = false,
     writing = false,
     reading = null, // la lecture du plan en cours, ou null
-    again = false; // une relecture demandée pendant elle
+    again = false, // une relecture demandée pendant elle
+    drawnGroups = null; // les groupes du bloc dessiné, pour poser le texte de leurs cartes
   const n = v => M.num(v, lang(), 0),
     /** Le gabarit {n} avec le nombre en gras (le reste est échappé). */
     withN = (row, v) => esc(M.fill(t(row), {
       n: '\u0001'
     })).replace('\u0001', `<strong>${esc(n(v))}</strong>`),
     one = (v, a, b) => v === 1 ? a : b,
-    /** Le bloc de l'export bloqué : une tête et un pied dits UNE fois ; entre les deux, une ligne courte par fichier en cause, ses cartes dessous (lignes vides ici :
-     *  leur texte est posé par fillBlocked). */
-    blockedHtml = () => blocked ? `<div data-ship-blocked role="status"><p data-ship-head>${esc(t(T.blockedHead))}</p>${blocked.map((g, i) => `<p data-ship-cause="${g.file}">${esc(M.fill(t(one(g.count, T.blocked1, T.blockedN)), {
-      n: n(g.count),
-      where: t(T.blockedWhere[g.file]),
-      end: g.file === 'delivered' ? t(T.blockedSuite) : ''
-    }))}</p>${g.cards.length || g.more ? `<ul>${g.cards.map((_, j) => `<li data-ship-card="${i}:${j}"></li>`).join('')}${g.more ?
-      `<li data-ship-more>${esc(M.fill(t(one(g.more, T.more1, T.moreN)), { n: n(g.more) }))}</li>` : ''}</ul>` : ''}`).join('')}<p data-ship-foot>${esc(t(T.blockedReport))}</p></div>` : '',
+    /** Le bloc « vos calages restent sur ce poste » : une tête dite UNE fois (avec le geste, jamais sous le défilement) ; dessous, une ligne courte par fichier en cause,
+     *  ses cartes (lignes vides ici : leur texte est posé par fillBlocked), puis `tail` (la cause du cadre, quand aucune n'est servie par fichier). */
+    blockHtml = (head, groups, tail = '', attrs = '') => {
+      drawnGroups = groups;
+      return `<div data-ship-blocked role="status"${attrs}><p data-ship-head>${esc(head)}</p>${(groups || []).map((g, i) => `<p data-ship-cause="${g.file}">${esc(M.fill(t(one(g.count, T.blocked1, T.blockedN)), {
+        n: n(g.count),
+        where: t(T.blockedWhere[g.file]),
+        end: g.file === 'delivered' ? t(T.blockedSuite) : ''
+      }))}</p>${g.cards.length || g.more ? `<ul>${g.cards.map((_, j) => `<li data-ship-card="${i}:${j}"></li>`).join('')}${g.more ?
+        `<li data-ship-more>${esc(M.fill(t(one(g.more, T.more1, T.moreN)), { n: n(g.more) }))}</li>` : ''}</ul>` : ''}`).join('')}${tail}</div>`;
+    },
+    /** L'export bloqué, ou rien. */
+    blockedHtml = () => blocked ? blockHtml(t(T.blockedHead), blocked) : '',
     /** Sous les boutons de la liste ouverte. Export bloqué : le bloc et la liste partagent UNE zone qui défile, à la borne de la liste, pour que les puces et la
      *  file restent à l'écran ; sinon la liste seule, à sa borne. */
     zone = list => blocked ? `<div data-ship-zone>${blockedHtml()}${list}</div>` : list,
@@ -147,7 +153,7 @@ export function createShip(host, {
     fillBlocked = () => {
       for (const li of host.querySelectorAll('[data-ship-card]')) {
         const [i, j] = li.dataset.shipCard.split(':'),
-          c = blocked?.[i]?.cards[j];
+          c = drawnGroups?.[i]?.cards[j];
         if (c) li.textContent = `${c.icao} · ${M.titleOf(c.card, t, TXP)}${c.page ? `, ${M.fill(t(TXP.part), { n: c.page })}` : ''}`;
       }
     },
@@ -181,7 +187,11 @@ export function createShip(host, {
   function draw() {
     if (cause) {
       host.dataset.tone = cause.tone === 'warn' ? 'warn' : 'info';
-      return set(`${blockedHtml()}<p data-ship-state="${esc(cause.kind)}">${esc(cause.text)}</p>${cause.link ? `<p><a href="${esc(cause.link.href)}">${esc(cause.link.label)}</a></p>` : ''}`);
+      // occupé (rien à signaler : le cadre le dit et donne le lien des travaux) ou défaut de la page : une phrase ; sinon le plan n'a pas pu être lu : le MÊME bloc
+      // que l'export bloqué, un seul à la fois (l'export bloqué, s'il l'est, dit déjà le geste et ses cartes)
+      if (cause.kind === 'busy' || cause.kind === 'bug') return set(`${blockedHtml()}<p data-ship-state="${esc(cause.kind)}">${esc(cause.text)}</p>${cause.link ? `<p><a href="${esc(cause.link.href)}">${esc(cause.link.label)}</a></p>` : ''}`);
+      return set(blocked ? blockedHtml() : blockHtml(t(T.planHead), cause.groups, cause.groups || !cause.say ? '' : `<p data-ship-frame>${esc(cause.say)}</p>`,
+        ` data-ship-state="${esc(cause.kind)}"`));
     }
     if (!plan) return set('');
     // `entries` = tout ce que l'export contiendra (les calages à exporter ET ceux qui y sont déjà) ; « attend d'être livré » ne compte que ceux qui n'y sont PAS
@@ -222,10 +232,14 @@ export function createShip(host, {
         text: t(T.bug)
       };
     }
+    // « n'accepte pas » ne se dit que d'un lanceur qui n'a pas le verbe (400, 404) : un plan que le lanceur refuse de calculer n'a pas de cause à redire
+    const noVerb = [400, 404].includes(r?.answer?.status);
     return {
       kind: st.kind,
       tone: st.tone,
       text: st.text,
+      say: st.kind === 'refused' && !noVerb ? '' : st.text,
+      groups: causesOf(r?.causes),
       link: st.kind === 'busy' ? busyLink() || null : null
     };
   }

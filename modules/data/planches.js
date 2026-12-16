@@ -155,6 +155,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend i[data-k=airspaces]{height:8px;box-sizing:border-box;background:none;border:2px solid #555}
 [data-planches] .pl-legend i[data-k=airways]{background:#5f3dc4}
 [data-planches] .pl-legend i[data-k=ground]{background:#555}
+[data-planches] .pl-legend li[data-empty=runway] i{opacity:.35}
 [data-planches] .pl-attrib{position:absolute;right:6px;top:6px;z-index:3;font-size:11px;background:rgba(255,255,255,.85);color:#333;padding:1px 5px;border-radius:3px}
 [data-planches] .pl-legend label{display:flex;align-items:center;gap:8px;cursor:pointer}
 [data-planches] .pl-state{margin:var(--sog-gap) 0}
@@ -381,6 +382,11 @@ function legendRows() {
       empty: true
     }] : null;
   return shown?.ok && shown.onMap ? [shown.runway && (shown.heli ? ['heli', TXP.legendHeli] : ['runway', TXP.legendRunway]),
+    // aucun seuil dans la base : la ligne reste écrite, éteinte, sans geste (une hélistation a sa propre phrase, sur la position du terrain)
+    shown.noThreshold && !shown.runway && card?.kind !== 'VACH' && ['runway', TXP.legendNoRunway, false, {
+      empty: true,
+      still: true
+    }],
     // les repères VFR ont leur case avec les calques de l'aide ; sans l'aide, leur ligne seule reste
     shown.vfr && !aids.some(([k]) => k === 'vfr') && ['vfr', TXP.legendVfr], ...aids, traced, readerRow(tr),
     ['plate', TXP.legendPlate]
@@ -438,6 +444,8 @@ function aidsLegend() {
 const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, row, on, more]) => {
   const mark = `<i data-k="${k}" aria-hidden="true">${LOOK[k] ? `<canvas data-swatch="${LOOK[k]}"></canvas>` : ''}</i>`;
   // un calque vide que le pilote peut remplir reste écrit, éteint, avec sa cause : il ne se confond ni avec un calque éteint ni avec un défaut
+  // éteinte et sans geste (la piste : ce n'est pas un calque, rien n'est à remplir d'ici)
+  if (more?.still) return `<li data-empty="${k}">${mark}<span>${esc(t(row))}</span></li>`;
   if (more?.empty) return `<li data-empty="${k}"><input type="checkbox" data-layer="${k}" disabled aria-label="${esc(t(row).replace('{map}', t(TXP.mapWord)))}">${mark}<span>${withMap(t(row), more.map)}${more.go ? ` ${withGo(t(TXP.readGo))}` : ''}${more.cause ? ` <span data-cause>${esc(more.cause)}</span>` : ''}</span></li>`;
   const line = on === undefined ? `<li>${mark}${esc(t(row))}</li>` :
     `<li><label><input type="checkbox" data-layer="${k}" ${on ? 'checked' : ''}>${mark}${esc(t(row))}</label></li>`;

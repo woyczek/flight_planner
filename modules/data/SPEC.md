@@ -804,6 +804,8 @@ time, for the open chart only. No verdict is given on them and no list is drawn.
 candidate comes from the reader: it is never written into the page. The reviewed tracks ask the painter for its look `check` (a NAME, never a colour here);
 the legend swatch of each layer is the line pattern, drawn by `traceSwatch`. The vertices placed by hand take the painter's `vertexStyle('check')` (ink, ring, size).
 Cases L1404, L1442.
+**No runway threshold** (ergonomist, 16 Dec 2026): when `runways` answers and holds no positioned threshold, the legend keeps a row, off, with no gesture:
+« Piste : aucun seuil dans la base pour ce terrain. » (not for a heliport chart). Case L1445.
 **The ground** (ergonomist, 16 Dec 2026): under a GMC, ADC or APDC the layer « Sol » (the Map's word) is painted by the Map's ground painter from
 `aerodb.ground(icao)`, lit, with the OpenStreetMap attribution in the corner; the runway of the base stays ABOVE the ground; no network read from this page: without
 it the row stays written, off, « Sol : pas lu pour ce terrain. Sur la Carte, ouvrez la fiche du terrain, puis « Sol ». », « Carte » being a link to the Map framed on the airfield
@@ -846,11 +848,15 @@ screen. Entries of the plan: `{ sha256, page, icao, kind?, name?, runway?, part?
 not yet in the suite.
 **An export refused for its entries** (`{ ok: false, reason: 'invalid', causes: [{ file: 'verdicts' | 'export' | 'delivered', count, cards, more }] }`; the
 ergonomist, 16 Dec 2026): a BLOCK in the delivery block that stays while the export is blocked (never a note that fades), the buttons stay active. Said once at the head, « L’export
-n’a pas été enregistré. Vos calages restent sur ce poste. » ; then one short line per file at fault, « Dans {vos verdicts | l’export précédent | les calages
+n’a pas été enregistré. Vos calages restent sur ce poste. Signalez-le. » ; then one short line per file at fault, « Dans {vos verdicts | l’export précédent | les calages
 livrés avec la suite} : {n} entrées illisibles ou en double. » (the third ends « — défaut de la suite. »), under it its cards, « LFXA · name, page n », seven
-at most then « et n autres » ; said once at the foot, « Signalez-le. ». The block takes the height bound of the export list and scrolls inside it (with the
+at most then « et n autres ». The block takes the height bound of the export list and scrolls inside it (with the
 list open, both share that one zone), so that the chips and the queue stay on screen at 1280 × 800. A name is a title read in a PDF: written as text only. Removed by an export that is written, or
 when nothing is left to export; a busy or silent launcher leaves it. Without `causes`, the short note of before. Case L1444.
+**A delivery plan that does not read** uses the SAME block (ergonomist, 16 Dec 2026): « Les calages à livrer n’ont pas pu être lus. Vos calages restent sur ce
+poste. Signalez-le. », then the same lines and lists when the base serves `causes`; else the cause of the frame, once. « Le lanceur n’accepte pas cette
+opération. » only for a launcher without the verb (an answer 400 or 404): a plan that the launcher refuses to compute (`{ ok: false, reason: 'unavailable' }`)
+says the head alone. A busy launcher keeps its own sentence (nothing to report), and the page's defect its own. Case L1428.
 
 The card carries the state of its verdict: `verdict` (`good`, `bad`, `manual`, `not-a-map`), `source` (`local` \| `delivered`: it is THIS field that says « verdict livré », the screen never deduces it) and `delivery` (`todo`, `exported`, `delivered`, `local-only`), all three or none; `delivery: 'local-only'` (a verdict that cannot leave) comes with `localOnly`, a TEXT, the closed cause (`not-exportable`, `no-airport`, `too-far`): the word of the line is « ce poste seulement », the sheet says one sentence per cause with the verdict in it, and these verdicts are not counted in « n calages relus attendent d’être livrés » (careful: `localOnly` is a number in the plan and a text on the card); `deliveredBehind: true` when a delivered verdict exists behind the one of this computer, `notApplied: 'edition' | 'print' | 'no-airport' | 'too-far'` when
 the delivered verdict is not applied (another edition of the chart; a « calage faux » whose calibration differs from the tester’s automatic one: AeroDB reads it by the `print`, never a tolerance computed in the page; an airfield missing from the base of this computer; a chart too far from its airfield): one rule for the four causes: the block is the sentence of the cause, alone, with no title above it; `withdrawal: 'todo' | 'exported'` on a card whose delivered verdict is withdrawn (the verdict withdrawn is read in the plan: `{ verdict: 'withdrawn', was }`). A
