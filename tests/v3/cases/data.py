@@ -1379,12 +1379,12 @@ def _pub_ok(c, what):
     c.ge(min(m['hs']), 44, f'{what}: the button is 44 px', what='touch height')
 
 
-def _pub_open(c, st_sync, gesture=True, result=None, delay=0, launcher=None, hold=False, meta=None, status=None, inventory=None, verbs=None, cycle=None):
+def _pub_open(c, st_sync, gesture=True, result=None, delay=0, launcher=None, hold=False, meta=None, status=None, inventory=None, verbs=None, cycle=None, views=()):
     """Opens the screen with the fake launcher (sync-status: `st_sync`) and the fake frame sync; returns the launcher's record."""
     if launcher is None:                       # the first opening: the fake launcher and the init scripts are installed once
         c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
         _sync_cfg(c, gesture, result, delay, hold)
-        st = _launcher(c, sync=st_sync, meta=meta, inventory=inventory, verbs=verbs, cycle=cycle)
+        st = _launcher(c, views, sync=st_sync, meta=meta, inventory=inventory, verbs=verbs, cycle=cycle)
         st['status'] = status      # what base/status answers (the states of the zones: a workstation reads them whatever its data folder is)
         c.page.add_init_script(_SYNC_JS)
         _open(c, _fixture()[0])
@@ -19795,6 +19795,9 @@ def k1814(c):
     c.eq([x['reason'] for x in out], ['no-repo', 'no-launcher', 'nothing', None], 'no repository: its own reason, before the build and the rest; no launcher says no launcher; the others as before', what='publishState')
 
 
+_NODEPOT_COVERAGE = {'id': 'jc', 'state': 'done', 'step': 'Terminé', 'total': 2, 'done': 0, 'unit': 'zones', 'log': [], 'zones': {}, 'result': {'ok': True, 'zones': {
+    'fr': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 9, 'sources': {}, 'procSources': ['eaip']}, 'us': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 3069, 'sources': {}, 'procSources': ['cifp']},
+    'gb': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 0, 'sources': {}, 'procSources': []}}}}      # the read of base/coverage a workstation answers whatever its data folder is
 _FRAME_LOCAL = {'fr': 'Sur cet appareil', 'en': 'On this device', 'de': 'Auf diesem Gerät', 'es': 'En este dispositivo'}      # frame/app.js T.sync.local
 
 
@@ -19805,7 +19808,8 @@ def k1815(c):
     lang = c.lang
     # a REALISTIC workstation with no data repository: the launcher says `dataGit: false` at the load and `{ repo: false }` in sync-status, and it still answers the reads of the states of the files (base/status, data/inventory)
     st = _pub_open(c, (200, {'repo': False}), meta={'dataGit': False}, status=_ALL_OK(), inventory=_INV,
-                   verbs=_VERBS + ['base/cycle'], cycle=_l89_cycle({'sia_seen': False, 'done': True}))      # the launcher LISTS its verbs (a launcher that lists none is an old one: the page then says it does not know the operation, and reads no state)
+                   verbs=ALL_VERBS + ['base/status', 'base/cycle', 'base/coverage', 'base/charts', 'base/charts-build'], cycle=_l89_cycle({'sia_seen': False, 'done': True}), views=[_NODEPOT_COVERAGE])      # the launcher LISTS ALL its verbs (a launcher that lists none, or only some, is an old one: the page then says it does not know the operation, and reads no state)
+    c.until("!!document.querySelector('[data-module=data] [data-group-id]') && ![...document.querySelectorAll('[data-module=data] [data-group-id]')].some(e => e.textContent.includes(%s))" % json.dumps(_trow('sumUnread', lang).split('{m}')[-1].strip()), timeout=15000, what='the states of the zones are read (the groups no longer say « état non lu »)')
     sizes = [c.page.viewport_size] if c.width <= 390 else [{'width': 390, 'height': c.height}, c.page.viewport_size]
     for size in sizes:
         c.page.set_viewport_size(size)
@@ -19840,7 +19844,7 @@ def k1815(c):
       rule='the ergonomist, 16 Dec 2026 (batch 4): the pages that need the charts read send the pilot to the line « Cartes du poste » of Données (Procédures › Cartes du poste › Lire les cartes), on the model of wantRoute (route.js)')
 def k1818(c):
     cfg, _ = _fixture()
-    st = _launcher(c, verbs=_CHARTS_VERBS)
+    st = _launcher(c, verbs=_CHARTS_VERBS, sync=(200, {'repo': False}), meta={'dataGit': False})      # a workstation with no data repository, as in K1815: the header of the frame reads « this device only », never a sync error
     st['charts_local'] = _charts_state(10, 4, 1)
     _open(c, cfg, target='data?source=charts')
     c.until("!!document.querySelector('[data-set-panel=proc] [data-charts-line]:not([hidden]) [data-charts-text]')", timeout=10000, what='the line « Cartes du poste » is drawn')
@@ -19850,6 +19854,7 @@ def k1818(c):
                routeMarked: !!r?.hasAttribute('data-target'), targets: [...document.querySelectorAll('[data-module=data] [data-target]')].map(e => e.dataset.set || e.className) } }""")
     c.eq([state['open'], state['marked'], state['outline'], state['onScreen']], [True, True, 'solid', True], 'the group of the procedures is open, the line « Cartes du poste » is marked, outlined and on screen', what='charts line')
     c.eq([state['routeMarked'], state['targets']], [False, ['d-charts']], 'the route row is NOT marked: the line of the charts is the only target of the screen', what='route not marked')
+    c.eq(c.js("document.getElementById('fSync').dataset.state"), 'local', 'the header of the frame reads « this device only » (no repository is not an error)', what='header')
     c.open('data', docs=LEVEL3, wait=False, app='maintenance')
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen, no query')
     c.settle()
