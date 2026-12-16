@@ -610,13 +610,13 @@ def l1406(c):
     got = c.js(_SHIP)
     c.eq(len(got['rows']), 4, 'one line per entry: good, replacement, page set aside, withdrawal')
     if fr:
-        c.eq(got['title'], 'Ce qui sera écrit dans l’export', 'the title of the list')
+        c.eq(got['title'], 'Ce qui sera enregistré dans l’export', 'the title of the list')
         c.eq(got['rows'], [['LFXA · Approche RNAV RWY 09', 'page 1 · calage bon'],
                            ['LFXB · Approche ILS RWY 27', 'page 1 · calage bon, remplace le verdict livré (calage faux)'],
                            ['LFXC · Départ PELE 2B · RWY 14', 'page 1 · page écartée'],
                            ['LFXD · Approche à vue', 'page 1 · retrait du verdict livré (page écartée)']], 'airfield, page and action; a replacement is on ONE line and names the verdict it replaces (the entry is joined to its card by the key, `deliveredBehind`); a withdrawal names the verdict withdrawn')
         c.eq(got['write'], 'Enregistrer l’export (4)', 'the button that writes, with its count')
-        c.eq(got['note'], 'L’export est écrit sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.', 'where it is written, nothing leaves from here')
+        c.eq(got['note'], 'L’export est enregistré sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.', 'where it is saved, nothing leaves from here')
     c.ok(got['cancel'] and c.js("window.__pl.delivered || 0") == 0, str(got['cancel']), 'nothing is written before the button')
     _shot(c, 'L1406_liste')
     c.tap('[data-planches] [data-ship-cancel]')
@@ -627,7 +627,7 @@ def l1406(c):
     got = c.js(_SHIP)
     c.ok(not got['open'] and got['waiting'] == '', got['text'], 'after the export nothing waits')
     if fr:
-        c.eq(got['done'], 'Export écrit : 4 calages relus.', 'the confirmation')
+        c.eq(got['done'], 'Export enregistré : 4 calages relus.', 'the confirmation')
         c.eq(got['exported'], '5 calages dans l’export\u202f: ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.', 'cumulative: the count does not go back to « attendent » nor to zero')
     _shot(c, 'L1406_fait')
     if not wide:
@@ -696,11 +696,11 @@ def l1407(c):
     c.js("window.__pl.shipRefuse = 'busy'")
     c.tap('[data-planches] [data-ship-open]')
     c.tap('[data-planches] [data-ship-write]')
-    c.until("/n’a pas été écrit/.test(document.body.textContent)", what='a refused writing is said (the launcher does another job)')
+    c.until("/n’a pas été enregistré/.test(document.body.textContent)", what='a refused writing is said (the launcher does another job)')
     c.eq(c.js("window.__pl.delivered || 0"), 0, 'and nothing was written')
     c.ok(c.js(_SHIP)['write'] != '', 'list', 'the list stays, the pilot can try again')
     # one sentence per reason of the closed list
-    for reason, said in (('no-repo', 'n’a pas le dépôt'), ('too-large', 'taille permise'), ('bad-file', 'est invalide'), ('unwritable', 'ne peut pas être écrit'), ('nothing', 'Rien à écrire')):
+    for reason, said in (('no-repo', 'n’a pas le dépôt'), ('too-large', 'taille permise'), ('bad-file', 'est invalide'), ('unwritable', 'ne peut pas être enregistré'), ('nothing', 'Rien à enregistrer')):
         c.js(f"window.__pl.shipRefuse = '{reason}'")
         if not c.count('[data-planches] [data-ship-write]'):
             c.tap('[data-planches] [data-ship-open]')
@@ -1874,5 +1874,32 @@ def l1438(c):
     c.until("[...document.querySelectorAll('[data-planches] .pl-legend li')].some(x => x.textContent.trim() === 'FATO')", what='the legend names it')
     c.eq(c.count('[data-planches] [data-aids-position]'), 0, 'nothing is said about a position')
     _shot(c, 'L1438_helistation')
+    c.check_errors()
+
+
+@case('L1439', 'Cartes: a long queue and a long delivery list — the head of the pane (delivery, filters, « Suivante ») stays while the cards scroll, « Enregistrer l’export » and « Annuler » stand above the list, which scrolls by itself',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the user, 16 Dec 2026 (in the AeroDB session), validated by the ergonomist: head in place, lists that scroll by themselves, read at 1280 and at 390')
+def l1439(c):
+    rows = [{**card('rnav', 'LFXA', 'IAC', 'verified', 'grid', name=f'Approche inventée {n:02d}', verdict='good', source='local', delivery='todo'), 'page': n} for n in range(1, 31)]
+    waiting = [{**card('vac', 'LFXB', 'VAC', 'pending', 'grid', name=f'Approche à vue inventée {n:02d}'), 'page': n} for n in range(1, 31)]
+    _open(c, cards=rows + waiting, ship=True)
+    c.until("!!document.querySelector('[data-planches] [data-ship-open]')", timeout=20000, what='the line of the verdicts that wait')
+    top = lambda sel: c.js(f"Math.round(document.querySelector('[data-planches] {sel}').getBoundingClientRect().top)")
+    wide = c.width > 760
+    if wide:
+        before = top('[data-chip]'), top('[data-ship-open]')
+        c.js("(() => { const g = document.querySelector('[data-planches] [data-groups]'); g.scrollTop = g.scrollHeight })()")
+        c.ok(c.js("document.querySelector('[data-planches] [data-groups]').scrollTop") > 100, '', 'the cards scroll')
+        c.eq((top('[data-chip]'), top('[data-ship-open]')), before, 'the head of the pane has not moved')
+    c.tap('[data-planches] [data-ship-open]')
+    c.until("!!document.querySelector('[data-planches] [data-ship-list]')", what='the list of what will be saved')
+    got = c.js("""(() => { const r = document.querySelector('[data-planches]'), u = r.querySelector('[data-ship-list]'), b = r.querySelector('[data-ship-write]').getBoundingClientRect();
+      return { above: b.bottom <= u.getBoundingClientRect().top, seen: b.top >= 0 && b.bottom <= innerHeight, scrolls: u.scrollHeight > u.clientHeight + 100,
+        over: document.documentElement.scrollWidth - innerWidth, word: r.querySelector('[data-ship-write]').textContent.trim() } })()""")
+    c.eq((got['above'], got['seen'], got['scrolls'], got['over'] <= 0), (True, True, True, True), f'the two buttons above the list, on screen; the list scrolls by itself; nothing sticks out ({got})')
+    if c.lang == 'fr':
+        c.eq(got['word'], 'Enregistrer l’export (30)', 'the verb of the page')
+    _shot(c, 'L1439_liste_longue')
     c.check_errors()
 

@@ -216,22 +216,22 @@ export const TXP = {
       '{n} calibraciones en la exportación: saldrán con una próxima actualización, una vez controladas e integradas.'
     ],
     deliver: ['Livrer mes calages', 'Deliver my calibrations', 'Meine Kalibrierungen liefern', 'Entregar mis calibraciones'],
-    listTitle: ['Ce qui sera écrit dans l’export', 'What will be written in the export', 'Was in den Export geschrieben wird',
-      'Lo que se escribirá en la exportación'
+    listTitle: ['Ce qui sera enregistré dans l’export', 'What will be saved in the export', 'Was im Export gespeichert wird',
+      'Lo que se guardará en la exportación'
     ],
     write: ['Enregistrer l’export ({n})', 'Save the export ({n})', 'Export speichern ({n})', 'Guardar la exportación ({n})'],
-    listNote: ['L’export est écrit sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.',
-      'The export is written on this computer. It enters the suite after proofreading; nothing leaves from here.',
-      'Der Export wird auf diesem Rechner geschrieben. Er gelangt nach der Prüfung in die Suite; von hier geht nichts ab.',
-      'La exportación se escribe en este equipo. Entra en la suite tras la revisión; de aquí no sale nada.'
+    listNote: ['L’export est enregistré sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.',
+      'The export is saved on this computer. It enters the suite after proofreading; nothing leaves from here.',
+      'Der Export wird auf diesem Rechner gespeichert. Er gelangt nach der Prüfung in die Suite; von hier geht nichts ab.',
+      'La exportación se guarda en este equipo. Entra en la suite tras la revisión; de aquí no sale nada.'
     ],
-    done1: ['Export écrit : {n} calage relu.', 'Export written: {n} proofread calibration.',
-      'Export geschrieben: {n} geprüfte Kalibrierung.',
-      'Exportación escrita: {n} calibración revisada.'
+    done1: ['Export enregistré : {n} calage relu.', 'Export saved: {n} proofread calibration.',
+      'Export gespeichert: {n} geprüfte Kalibrierung.',
+      'Exportación guardada: {n} calibración revisada.'
     ],
-    doneN: ['Export écrit : {n} calages relus.', 'Export written: {n} proofread calibrations.',
-      'Export geschrieben: {n} geprüfte Kalibrierungen.',
-      'Exportación escrita: {n} calibraciones revisadas.'
+    doneN: ['Export enregistré : {n} calages relus.', 'Export saved: {n} proofread calibrations.',
+      'Export gespeichert: {n} geprüfte Kalibrierungen.',
+      'Exportación guardada: {n} calibraciones revisadas.'
     ],
     // la cause d'un plan qui ne se lit pas est celle du CADRE (ctx.launcher.state : injoignable, occupé, refus, illisible) ; ceci n'est dit que sans aucune réponse du lanceur à lui passer
     bug: ['Les calages à livrer n’ont pas pu être lus : défaut de la page, à signaler.',
@@ -239,48 +239,52 @@ export const TXP = {
       'Die zu liefernden Kalibrierungen konnten nicht gelesen werden: Fehler der Seite, bitte melden.',
       'Las calibraciones por entregar no se pudieron leer: defecto de la página, a comunicar.'
     ],
-    failed: ['L’export n’a pas été écrit.', 'The export was not written.', 'Der Export wurde nicht geschrieben.',
-      'La exportación no se ha escrito.'
+    failed: ['L’export n’a pas été enregistré.', 'The export was not saved.', 'Der Export wurde nicht gespeichert.',
+      'La exportación no se ha guardado.'
     ],
-    busy: ['Le lanceur fait un autre travail : l’export n’a pas été écrit. Recommencez ensuite.',
-      'The launcher is doing another job: the export was not written. Try again afterwards.',
-      'Der Launcher erledigt gerade eine andere Aufgabe: Der Export wurde nicht geschrieben. Versuchen Sie es danach erneut.',
-      'El lanzador está haciendo otro trabajo: la exportación no se ha escrito. Vuelva a intentarlo después.'
+    busy: ['Le lanceur fait un autre travail : l’export n’a pas été enregistré. Recommencez ensuite.',
+      'The launcher is doing another job: the export was not saved. Try again afterwards.',
+      'Der Launcher erledigt gerade eine andere Aufgabe: Der Export wurde nicht gespeichert. Versuchen Sie es danach erneut.',
+      'El lanzador está haciendo otro trabajo: la exportación no se ha guardado. Vuelva a intentarlo después.'
     ],
     // une phrase par raison de refus de l'écriture (liste fermée d'AeroDB : busy est plus haut)
     reasons: {
-      'no-repo': ['Ce poste n’a pas le dépôt de la suite : l’export n’a pas été écrit.',
-        'This computer does not hold the suite repository: the export was not written.',
-        'Dieser Rechner hat das Repository der Suite nicht: Der Export wurde nicht geschrieben.',
-        'Este equipo no tiene el repositorio de la suite: la exportación no se ha escrito.'
+      'no-repo': ['Ce poste n’a pas le dépôt de la suite : l’export n’a pas été enregistré.',
+        'This computer does not hold the suite repository: the export was not saved.',
+        'Dieser Rechner hat das Repository der Suite nicht: Der Export wurde nicht gespeichert.',
+        'Este equipo no tiene el repositorio de la suite: la exportación no se ha guardado.'
       ],
-      'too-large': ['L’export dépasserait la taille permise : il n’a pas été écrit.',
-        'The export would exceed the allowed size: it was not written.',
-        'Der Export würde die zulässige Größe überschreiten: Er wurde nicht geschrieben.',
-        'La exportación superaría el tamaño permitido: no se ha escrito.'
+      'too-large': ['L’export dépasserait la taille permise : il n’a pas été enregistré.',
+        'The export would exceed the allowed size: it was not saved.',
+        'Der Export würde die zulässige Größe überschreiten: Er wurde nicht gespeichert.',
+        'La exportación superaría el tamaño permitido: no se ha guardado.'
       ],
-      'bad-file': ['Le fichier de l’export est invalide : il n’a pas été écrit.', 'The export file is not valid: it was not written.',
-        'Die Exportdatei ist ungültig: Sie wurde nicht geschrieben.', 'El archivo de la exportación no es válido: no se ha escrito.'
+      'bad-file': ['Le fichier de l’export est invalide : il n’a pas été enregistré.', 'The export file is not valid: it was not saved.',
+        'Die Exportdatei ist ungültig: Sie wurde nicht gespeichert.', 'El archivo de la exportación no es válido: no se ha guardado.'
       ],
-      unwritable: ['Le fichier de l’export ne peut pas être écrit sur ce poste.', 'The export file cannot be written on this computer.',
-        'Die Exportdatei kann auf diesem Rechner nicht geschrieben werden.',
-        'El archivo de la exportación no se puede escribir en este equipo.'
+      unwritable: ['Le fichier de l’export ne peut pas être enregistré sur ce poste.',
+        'The export file cannot be saved on this computer.',
+        'Die Exportdatei kann auf diesem Rechner nicht gespeichert werden.',
+        'El archivo de la exportación no se puede guardar en este equipo.'
       ],
-      'too-many': ['L’export aurait trop d’entrées : il n’a pas été écrit.',
-        'The export would have too many entries: it was not written.',
-        'Der Export hätte zu viele Einträge: Er wurde nicht geschrieben.',
-        'La exportación tendría demasiadas entradas: no se ha escrito.'
+      'too-many': ['L’export aurait trop d’entrées : il n’a pas été enregistré.',
+        'The export would have too many entries: it was not saved.',
+        'Der Export hätte zu viele Einträge: Er wurde nicht gespeichert.',
+        'La exportación tendría demasiadas entradas: no se ha guardado.'
       ],
-      invalid: ['Une entrée de l’export est invalide : il n’a pas été écrit.', 'An entry of the export is not valid: it was not written.',
-        'Ein Eintrag des Exports ist ungültig: Er wurde nicht geschrieben.',
-        'Una entrada de la exportación no es válida: no se ha escrito.'
+      invalid: ['Une entrée de l’export est invalide : il n’a pas été enregistré.',
+        'An entry of the export is not valid: it was not saved.',
+        'Ein Eintrag des Exports ist ungültig: Er wurde nicht gespeichert.',
+        'Una entrada de la exportación no es válida: no se ha guardado.'
       ],
-      unavailable: ['Le lanceur ne répond pas : l’export n’a pas été écrit.', 'The launcher does not answer: the export was not written.',
-        'Der Launcher antwortet nicht: Der Export wurde nicht geschrieben.', 'El lanzador no responde: la exportación no se ha escrito.'
+      unavailable: ['Le lanceur ne répond pas : l’export n’a pas été enregistré.',
+        'The launcher does not answer: the export was not saved.',
+        'Der Launcher antwortet nicht: Der Export wurde nicht gespeichert.',
+        'El lanzador no responde: la exportación no se ha guardado.'
       ],
-      nothing: ['Rien à écrire : tout ce qui est relu est déjà dans l’export.',
-        'Nothing to write: everything proofread is already in the export.',
-        'Nichts zu schreiben: Alles Geprüfte ist bereits im Export.', 'Nada que escribir: todo lo revisado ya está en la exportación.'
+      nothing: ['Rien à enregistrer : tout ce qui est relu est déjà dans l’export.',
+        'Nothing to save: everything proofread is already in the export.',
+        'Nichts zu speichern: Alles Geprüfte ist bereits im Export.', 'Nada que guardar: todo lo revisado ya está en la exportación.'
       ]
     },
     // l'action d'une ligne de la liste, en minuscules (« page 2 · calage faux »)
