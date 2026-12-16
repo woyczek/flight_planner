@@ -17782,8 +17782,8 @@ def k1840(c):
     c.eq(r['bare'], {'ok': False, 'missing': ['SogVlimit', 'SiaAero', 'MapsRender', 'MapsRender.parts.airspace', 'MapsRender.parts.route']},
          'a page without the scripts: the five globals missing, in the order of loading (red before: render_route.js not checked, a TypeError on Cartes)',
          what='missing')
-    c.eq(r['layers'], [['aids', True], ['procedures', True], ['airspaces', True], ['airways', False]],
-         'four layers in the order of the legend, the airways off at first (red before: no paint_aids.js)', what='layers')
+    c.eq(r['layers'], [['aids', True], ['procedures', True], ['airspaces', True], ['airways', False], ['ground', True]],
+         'the layers in the order of the legend, the airways off at first, the ground (K1845, 16 Dec 2026) on (red before: no paint_aids.js)', what='layers')
     c.eq(r['parts'], [2], 'procTraces: one part, the two positioned points of the approach; the VA leg skipped, the missed approach apart', what='procTraces')
     g = r['got']
     c.eq({k: g[k] for k in ('procedures', 'runways', 'airspaces', 'airways', 'points')},
@@ -17916,3 +17916,50 @@ def k1843(c):
     c.js("() => { window.__vf.unpinAd(); window.__dr.schedule(); return true }")
     c.until("() => !(window.__mp.S.adHits || []).some(h => MapsRender.adCode(h.a) === 'LF128')", timeout=10000,
             what='released: no longer drawn (the heliports layer is off)')
+
+
+
+
+_K1845_JS = r"""async (o) => {
+  const A = await import('/modules/maps/paint_aids.js'), G = await import('/modules/maps/ground.js'), GP = await import('/modules/maps/ground_paint.js').catch(() => ({}));
+  const cv = document.createElement('canvas'); cv.width = 600; cv.height = 400;
+  const ctx = cv.getContext('2d'), box = { w: -1.506, s: 46.996, e: -1.494, n: 47.004 },
+    toC = (lat, lon) => ({ x: (lon - box.w) / (box.e - box.w) * 600, y: (box.n - lat) / (box.n - box.s) * 400 });
+  // an invented aerodrome ground, as aerodb.ground(icao) gives it (OpenStreetMap): a taxiway, an apron, a holding point; its runway 27 / 09
+  const ground = { source: 'osm', attribution: 'OSM', items: [
+    { id: 'w1', kind: 'twy', name: 'A', line: [[-1.504, 47.001], [-1.500, 47.0015], [-1.496, 47.001]] },
+    { id: 'w2', kind: 'apron', name: 'P1', point: [-1.500, 47.0025] },
+    { id: 'n1', kind: 'hold', name: 'A1', point: [-1.502, 47.0012] }] };
+  const runways = [{ id: 'RW27', lat: 47.0, lon: -1.497, true: 270 }, { id: 'RW09', lat: 47.0, lon: -1.503, true: 90 }];
+  const got = A.paintAids(ctx, toC, { W: 600, H: 400, bbox: box, dark: false, zoom: 15, layers: o.layers, ground: o.bad ? { items: 'x' } : ground, runways, magVar: 0 });
+  return { got: { ground: got.ground, runways: got.runways, names: got.groundNames }, layers: A.AID_LAYERS.map(l => [...l]),
+    adc: A.aidLayersFor?.('ADC'), gmc: A.aidLayersFor?.('gmc'), iac: A.aidLayersFor?.('IAC'), sid: A.aidLayersFor?.('SID'),
+    words: A.GROUND_WORDS ? { name: [...A.GROUND_WORDS.name], attribution: A.GROUND_WORDS.attribution } : null,
+    same: !!GP.sanitize && G.sanitize === GP.sanitize && G.ATTRIBUTION === A.GROUND_WORDS?.attribution };
+}"""
+
+
+@case('K1845', 'The layer « sol » of the calibration aid of Cartes: paintAids draws the ground of the aerodrome (what aerodb.ground(icao) gives, '
+      'OpenStreetMap) with the Map\'s own ground painter (ground_paint.js paintGround, moved out of ground.js), at its zoom thresholds; the layers '
+      'offered by the kind of the chart (a ground chart GMC, ADC, APDC: the ground alone; SID, STAR, IAC: the four of the procedures); the name of the '
+      'layer and the OpenStreetMap attribution are the Map\'s words', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 16 Dec 2026, for alpha 7: « paintAids reçoit un calque sol pour les cartes de sol (GMC, ADC, APDC) : les voies de circulation, par le '
+           'peintre du sol de la Carte, sans rien redessiner » ; key `ground`, on at first; the layers offered by the kind of the chart; the words of the Map')
+def k1845(c):
+    c.open('maps', docs=fdocs(flight()), flight=False)
+    c.ready('maps', sheet=True)
+    c.until("() => !!(window.MapsRender?.draw && window.MapsRender.parts?.route && window.SiaAero)", timeout=8000, what='the renderer loaded')
+    r = c.js(_K1845_JS, {'layers': None})
+    four = [['aids', True], ['procedures', True], ['airspaces', True], ['airways', False]]
+    c.eq(r['layers'], four + [['ground', True]], 'the key `ground` added to AID_LAYERS, on at first (red before: no ground layer)', what='layers')
+    c.eq([r['adc'], r['gmc'], r['iac'], r['sid']], [[['ground', True]], [['ground', True]], four, four],
+         'under a ground chart (ADC, GMC, any case of the kind) the ground alone; under an IAC or a SID the four of the procedures', what='by kind')
+    c.eq(r['words'], {'name': ['Sol', 'Ground', 'Boden', 'Suelo'], 'attribution': '© OpenStreetMap contributors, ODbL'},
+         'the name of the layer (the Map\'s « Sol ») and the attribution the Map writes', what='words')
+    c.eq(r['same'], True, 'the Map (ground.js) and the aid use the same ground module: one painter', what='one painter')
+    c.eq(r['got'], {'ground': 3, 'runways': 2, 'names': 3}, 'zoom 15: the taxiway, the apron and the holding point drawn, their three names placed; the runways '
+         'always', what='ground drawn')
+    off = c.js(_K1845_JS, {'layers': {'ground': False}})['got']
+    c.eq([off['ground'], off['runways']], [0, 2], 'the layer unticked: no ground, the runways stay', what='layer off')
+    bad = c.js(_K1845_JS, {'layers': None, 'bad': True})['got']
+    c.eq(bad['ground'], 0, 'a ground file that is not one (untrusted input): nothing drawn, no error', what='untrusted')

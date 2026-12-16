@@ -29,6 +29,15 @@ import {
 import {
   ZOOM_IFR
 } from './zoom_table.js';
+import {
+  ATTRIBUTION,
+  sanitize as groundOf,
+  groundShown,
+  paintGround
+} from './ground_paint.js';
+import {
+  TX
+} from './texts.js';
 
 const RAD = Math.PI / 180;
 const num = v => v !== null && v !== undefined && v !== '' && Number.isFinite(+v);
@@ -434,8 +443,33 @@ export const AID_LAYERS = Object.freeze([
   ['aids', true],
   ['procedures', true],
   ['airspaces', true],
-  ['airways', false]
-]);
+  ['airways', false],
+  ['ground', true]
+].map(x => Object.freeze(x)));
+/** Les calques proposés sous une carte, par son genre (l'ergonome, 16 déc. 2026) : sous une carte de sol (GMC, ADC, APDC), le sol seul (les pistes, d'office) ;
+ *  sous une SID, une STAR ou une carte d'approche (APP, IAC), les quatre des procédures. Un genre absent : les quatre. */
+const PROC_LAYERS = Object.freeze(['aids', 'procedures', 'airspaces', 'airways']),
+  GROUND_ONLY = Object.freeze(['ground']);
+export const AID_LAYERS_BY_KIND = Object.freeze({
+  GMC: GROUND_ONLY,
+  ADC: GROUND_ONLY,
+  APDC: GROUND_ONLY,
+  SID: PROC_LAYERS,
+  STAR: PROC_LAYERS,
+  APP: PROC_LAYERS,
+  IAC: PROC_LAYERS
+});
+/** Les calques d'une carte du genre `kind` : [[clé, allumé au départ]], dans l'ordre de AID_LAYERS. */
+export const aidLayersFor = kind => {
+  const keep = AID_LAYERS_BY_KIND[String(kind || '').toUpperCase()] || PROC_LAYERS;
+  return AID_LAYERS.filter(([k]) => keep.includes(k)).map(l => [...l]);
+};
+/** Les mots du calque « sol », ceux que la Carte emploie là où elle dessine le sol : son nom (TX.gBtn, le bouton « Sol » de la fiche d'un terrain, quatre
+ *  langues [fr, en, de, es]) et l'attribution d'OpenStreetMap (ground_paint.js ATTRIBUTION, écrite au coin de la carte tant que le sol est dessiné). */
+export const GROUND_WORDS = Object.freeze({
+  name: Object.freeze([...TX.gBtn]),
+  attribution: ATTRIBUTION
+});
 /** Le profil de la Carte pour l'aide : le profil IFR de la route (render.js routeProfile), ses seuils de zoom (ZOOM_IFR), les couches de l'aide seules. */
 function aidProfile(R, on) {
   const B = R.routeProfile(0);
@@ -497,6 +531,16 @@ export function paintAids(ctx, toC, opts = {}) {
     W = +opts.W || ctx.canvas?.width || 0,
     H = +opts.H || ctx.canvas?.height || 0;
   if (!bbox || !(W > 0) || !(H > 0)) return null;
+  // le sol du terrain (ce que rend aerodb.ground(icao) : une entrée non fiable, nettoyée par le même sanitize que la Carte), à SES seuils de zoom (ground_paint.js)
+  const gnd = on.ground && opts.ground ? groundOf(opts.ground) : null,
+    zoom = num(opts.zoom) ? +opts.zoom : R.zoomOf(toC((bbox.s + bbox.n) / 2, (bbox.w + bbox.e) / 2 + 1).x - toC((bbox.s + bbox.n) / 2, (bbox
+      .w +
+      bbox.e) / 2).x),
+    gShown = gnd ? groundShown(gnd.items.map(it => ({
+      ...it,
+      icao: 'AID'
+    })), toC, zoom, W, H) : [];
+  let gPut = null;
   const T = {
       ...R.tokens(),
       ...(opts.dark === undefined ? {} : {
@@ -570,7 +614,18 @@ export function paintAids(ctx, toC, opts = {}) {
       c.restore();
     } : null,
     // les procédures du terrain au niveau de la route, du trait de la procédure consultée (consult.js) : la teinte de son numéro
-    overRoute: procs.length ? c => {
+    overRoute: procs.length || gShown.length ? (c, pl) => {
+      // le sol sous les procédures, comme sur la Carte (draw.js) : le peintre de la couche sol (ground_paint.js paintGround), les pistes du terrain pour ses bandes
+      if (gShown.length) gPut = paintGround(c, pl, {
+        shown: gShown,
+        toC,
+        zReal: zoom,
+        W,
+        H,
+        dark: !!T.dark,
+        accent: T.accent,
+        runwaysOf: () => rw
+      });
       c.save();
       c.lineJoin = 'round';
       c.lineCap = 'round';
@@ -602,6 +657,8 @@ export function paintAids(ctx, toC, opts = {}) {
     procedures: procs.length,
     runways: arrows.length,
     fixes: fixes.length,
-    fixNames: names.length
+    fixNames: names.length,
+    ground: gShown.length, // les éléments du sol montrés (voies, aires, postes, attentes) ; 0 sous le zoom des voies (Z_LINE)
+    groundNames: gPut ? [...gPut.drawn.values()].filter(Boolean).length : 0
   };
 }
