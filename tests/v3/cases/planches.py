@@ -2363,26 +2363,6 @@ def l1447(c):
         c.eq(c.text('[data-planches] [data-withdraw-why]'), 'Retiré, il n’entrera pas dans la suite.', 'the grey line says the case')
 
 
-def _launcher_read(port, args):
-    """One read of `base/charts` asked to the trial launcher on `port`, ALONE: the job started, followed until it is done, its result."""
-    import http.client
-    import json
-    import time
-
-    def ask(method, path, body=None):
-        h = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
-        h.request(method, path, body=body, headers={'X-SOG-Setup': '1', 'Content-Type': 'application/json', 'Origin': f'http://127.0.0.1:{port}'})
-        return json.loads(h.getresponse().read())
-
-    job = ask('POST', '/__setup/regen/job', json.dumps({'set': 'base', 'verb': 'charts', 'args': args, 'author': 'ABC'}))['job']
-    for _ in range(100):
-        v = ask('GET', f'/__setup/regen/job?id={job}')
-        if v.get('state') not in (None, 'running'):
-            return v['result']
-        time.sleep(0.2)
-    raise AssertionError(f'the trial launcher did not finish: {args} {v}')
-
-
 @case('L1448', 'Cartes: against the REAL launcher on a throw-away copy of the suite — a « Calage faux » saved in the export and not delivered is withdrawn; where the card goes, what the banner says, then the export saved again', 'L',
       tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
       rule='SOG-0938 (part 2), 16 December 2026: the ergonomist’s two facts (where the card goes; must the export be saved again, and does the banner say it)')
@@ -2459,10 +2439,12 @@ def l1448(c):
             rows = c.js("[...document.querySelectorAll('[data-planches] [data-ship-list] li')].map(e => e.innerText.replace(/\\n/g, ' | '))")
             c.tap('[data-planches] [data-ship-write]')
             _seen(c, "!document.querySelector('[data-planches] [data-ship-waiting]') && !document.querySelector('[data-planches] [data-ship-write]')", timeout=30000, what='saved again')
-            # the plan is then asked ALONE: the launcher keeps ONE « current » job (tools/regen_jobs.py), and of the three reads the page asks in a row only the last one is still
-            # there when the page comes for it — the others answer 410 « no such job » (a defect of the launcher, reported; its case belongs there)
-            plan = _launcher_read(port, {'action': 'delivery'})
-            c.eq((plan['toExport'], plan['exported'], [(x['verdict'], x.get('was')) for x in plan['entries']]), (0, 1, [('withdrawn', 'bad')]), 'saved again: nothing waits, the export holds the withdrawal')
+            # read again by the page from nothing: several reads of the launcher in a row, each still there when the page comes for it (tools/regen_jobs.py, 66941c2a21)
+            c.page.reload()
+            _seen(c, "!!document.querySelector('[data-planches] [data-ship-exported], [data-planches] [data-ship-blocked]')", timeout=30000, what='the banner, after a reload')
+            c.eq(block(), ['1 retrait dans l’export\u202f: il partira avec une prochaine mise à jour, une fois contrôlé et intégré.'], 'saved again: the withdrawal is in the export, nothing waits, and it is named')
+            _seen(c, "!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=30000, what='the list, after the reload')
+            c.tap('[data-planches] [data-groups] [data-key]:has-text("retrait")')
             _seen(c, "document.querySelector('[data-planches] [data-side] .pl-fact strong')?.textContent === 'Retrait dans l’export, pas encore dans la suite'", timeout=30000, what='the card says the withdrawal is in the export')
             c.eq((start['pending'], after['pending'], after['refused']), (1, 1, 0), 'the card goes back under « À vérifier »')
             c.ok('retrait à exporter' in word, str(word), 'with « retrait à exporter » on its line')
