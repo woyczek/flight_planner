@@ -17,6 +17,7 @@ sys.path.insert(0, str(HERE))
 from pdf_child import _setup  # noqa: E402
 
 AUTO_PAGES = 20
+MAX_SCALE_TEXT = 200_000      # characters of a page searched for a printed scale
 KEEP = ('longitude', 'latitude', 'residualPdfPt')
 # SOG-0855 (a): the attributes of the published final turns that `automatic_seed` reads per page (bdd6cd9ba, `circuitReading`): ONLY the runway and the hand of each row and the reason
 # the page was left unread, in closed forms; the source coordinates, the identifiers and the paths of the tool are dropped here, the parent revalidates the rest
@@ -61,32 +62,26 @@ def classing_apart(tool):
     tool.circuit_family_detectors = apart
 
 
-def scales_of(path, count):
-    """The scale PRINTED on each of the first `count` pages (`iac_graticule.printed_scale`), None where there is none or where the page cannot be read: a printed number, the starting size of a hand calage."""
-    out = [None] * count
+def page_scale(p):
+    """The scale PRINTED on a page (`iac_graticule.printed_scale`), from the text the reader of the VAC has already extracted: the PDF is not opened a second time, so the calage loses no time and no memory to it.
+    None without a text or without the reader; never an error. A printed number: only the starting size of a hand calage."""
+    text = p.get('text') if isinstance(p, dict) else None
+    if not isinstance(text, str):
+        return None
     try:
-        import pdfplumber
-        from pdfminer.glyphlist import glyphname2unicode
         import iac_graticule
-        glyphname2unicode.update({f'MT{n}': chr(n) for n in range(32, 8500)})
-        with pdfplumber.open(path) as pdf:
-            for i, page in enumerate(pdf.pages[:count]):
-                try:
-                    words = page.extract_words(x_tolerance=1.5, keep_blank_chars=True)
-                    out[i] = iac_graticule.printed_scale(str(w.get('text', '')) for w in words[:3000])
-                except Exception:      # noqa: BLE001  (a page that cannot be read has no scale; the others are read)
-                    continue
-    except Exception:      # noqa: BLE001  (no reader of pages: no scale, the calage is not concerned)
-        return [None] * count
-    return out
+        return iac_graticule.printed_scale([text[:MAX_SCALE_TEXT]])
+    except Exception:      # noqa: BLE001  (no scale: the calage of the page is not concerned)
+        return None
 
 
-def page_text(p, reading=None, scale=None):
+def page_text(p, reading=None):
     cal = p.get('calibration') if isinstance(p, dict) else None
     out = {'size': [p.get('widthPt'), p.get('heightPt')] if isinstance(p, dict) else None, 'cal': {k: cal.get(k) for k in KEEP} if isinstance(cal, dict) else None}
     if out['cal'] is not None and 'blankBoundsPdf' in cal:      # a second drawing found under the map: the two go together, only then
         out['cal'].update({k: cal.get(k) for k in ('mapFrameBoundsPdf', 'blankBoundsPdf')})
-    if type(scale) is int:
+    scale = page_scale(p)
+    if scale is not None:
         out['scale'] = scale      # printed on the page: only the starting size of a hand calage
     circuits = circuits_of(p, reading)
     if circuits is not None:
@@ -108,8 +103,7 @@ def read_one(PdfReader, path, max_chars):
     audit = vac_auto.automatic_seed({'icao': 'ZZZZ', 'sources': {'VAC': {'file': path}}})
     pages = audit['sources']['VAC']['pages']
     reading = (audit.get('vac') or {}).get('circuitReading')
-    scales = scales_of(path, min(len(pages), AUTO_PAGES))
-    return total, [page_text(p, reading, scales[i])[:max_chars] for i, p in enumerate(pages[:AUTO_PAGES])]
+    return total, [page_text(p, reading)[:max_chars] for p in pages[:AUTO_PAGES]]
 
 
 def main():

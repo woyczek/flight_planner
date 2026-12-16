@@ -5845,6 +5845,8 @@ def k1833(c):
     c.eq(got, [50000, 250000, 25000, 10000, 500, 2000000], 'the forms of a printed scale, the thousands set apart by a space or a point', what='forms')
     c.eq([G.printed_scale([t]) for t in ('1/100', '1:5 000 000', 'TA : 5000', 'MAX 1:30', 'RDL 039° CNA', '')], [None] * 6, 'under 500, over 2 000 000, a transition altitude, a time: no scale', what='not')
     c.eq((G.printed_scale(['1/50 000', '1:25 000']), G.printed_scale(['1/50 000', '1:50 000'])), (None, 50000), 'two different scales on a page prove nothing; the same printed twice is one', what='two')
+    giant = ['1/1' + ' 000' * 2000, '1/' + '9' * 5000, '1:' + '1' + '.000' * 5000, '1/1 000 000 000', '1:500 000 000 000']
+    c.eq([G.printed_scale([t]) for t in giant], [None] * 5, 'a giant number raises nothing (int() refuses more than 4 300 digits, which would lose the calage of the page) and is no scale; a number that goes on by another group is none', what='giant')
     page = _graticule_page(names=[('ÉCHELLE 1/250 000', 300, 700)])
     doc = G.read(page)
     c.eq((doc['scale'], G.read(_graticule_page())['scale']), (250000, None), 'the reader of the plan reads it with the graticule; none printed: none', what='read')
@@ -5871,8 +5873,10 @@ def k1833(c):
     c.eq(refused, [], 'a stored page with a scale out of the bounds is refused', what='stored bad')
     # the VAC child: the same integer, the same bounds
     V = _vac_child()
-    text = V.page_text({'widthPt': 420.0, 'heightPt': 595.0, 'calibration': None}, None, 100000)
-    c.eq((json.loads(text)['scale'], L.auto_of(text, 1)['scale'], 'scale' in json.loads(V.page_text({'widthPt': 420.0, 'heightPt': 595.0}))), (100000, 100000, False), 'the VAC child says the scale of its page, the parent revalidates it; without one, no key', what='vac')
+    text = V.page_text({'widthPt': 420.0, 'heightPt': 595.0, 'calibration': None, 'text': 'APPROCHE À VUE\nÉchelle 1/100 000\nALT AD : 390'})
+    c.eq((json.loads(text)['scale'], L.auto_of(text, 1)['scale'], 'scale' in json.loads(V.page_text({'widthPt': 420.0, 'heightPt': 595.0, 'text': '1/' + '9' * 5000}))), (100000, 100000, False), 'the VAC child says the scale of its page, the parent revalidates it; without one, no key', what='vac')
+    child = (ROOT / 'tools' / 'pdf_vac_child.py').read_text(encoding='utf-8')
+    c.eq(('pdfplumber.open' in child, 'import pdfplumber' in child), (False, False), 'the VAC child takes the scale from the text the reader has extracted: it opens the PDF no second time, within the 120 s of the calage', what='one pass')
     vbad = []
     for v in (100, True, '100000'):
         try:
