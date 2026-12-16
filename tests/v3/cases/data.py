@@ -19953,7 +19953,7 @@ def k1821(c):
     lang = c.lang
     _today, cur, _prev, _nxt = _cycles()
     c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
-    _sync_cfg(c, True)
+    _sync_cfg(c, True, delay=1500)  # the frame's publication takes 1.5 s: the case can change what the bench answers while it is open
     st = _launcher(c, [], verbs=_VERBS, sync=_L170_SYNC)
     c.page.add_init_script(_SYNC_JS)
     st['status'] = _ALL_OK()        # the five zones up to date; France is published at the previous cycle (the default fixture)
@@ -19974,10 +19974,27 @@ def k1821(c):
     c.tap('.f-modal [data-no]')
     c.until("!document.querySelector('.f-modal')", what='the window closes')
     c.wait(300)
-    c.eq([len(st['posts']) - posts, c.count('[data-chain]')], [0, 0], 'No: nothing is called', what='after No')
+    c.eq([len(st['posts']) - posts, c.count('[data-chain]'), len(c.js('window.__sync.calls'))], [0, 0, 0], 'No: nothing is called', what='after No')
+    # ---- 1b. Yes: the publication is sent ONCE (the frame's gesture), no job of any data set, the end is the sentence of the publication (never « 0 jeu »), then the button is gone and « Tout est à jour. » is said once the base is published
+    posts = len(st['posts'])
+    c.tap('[data-update-all] [data-verb=all]')
+    _ask_text(c)
+    c.tap('.f-modal [data-ok]')
+    c.until("window.__sync.calls.length === 1", timeout=8000, what='the publication is sent')
+    c.eq([c.count('[data-chain][data-phase=publishing]'), c.count('[data-chain-count]'), c.count('[data-chain-set]')], [1, 0, 0], 'while it is sent: the line of the publication, without « 0 / 0 jeux » and without a set', what='publishing')
+    st['sync'] = _L170_NOTHING   # the bench now says the base is published at the cycle in force and nothing is left to send (the delay of the frame keeps the publication open meanwhile)
+    c.js("() => { const b = window.__stub.publication.base; b.fr = b.es }")
+    c.until("!!document.querySelector('[data-update-all] [data-chain-result]')", timeout=30000, what='the end of the publication')
+    pubdone = _trow('pubDone', lang).replace('{c}', '3').replace('{r}', '1')
+    jobs = {p['verb'] for p in st['posts'][posts:]} & {'fetch', 'build', 'publish', 'pickup', 'purge', 'download'}
+    c.eq([c.js('window.__sync.calls'), sorted(jobs), c.attr('[data-chain-result]', 'data-result'), norm(c.text('[data-chain-result] b')), c.count('[data-chain-set]')],
+         [[{'gesture': True}], [], 'done', norm(pubdone), 0], 'ONE publication with the gesture, no job of any set, the end says the publication (not « 0 jeu »)', what='end')
+    c.until("!!document.querySelector('[data-all-fresh]')", timeout=12000, what='« Tout est à jour. » once the base is published')
+    c.eq([lines(), c.count('[data-update-all] [data-verb=all]'), c.count('[data-chain]'), '…' in norm(c.text('[data-update-all]'))], [[], 0, 0, False],
+         'afterwards: no orange line, no mark, no button, no « … », « Tout est à jour. »', what='after Yes')
     # ---- 2. no repository: an old publication gives no line and no mark; the zones are up to date and nothing is left to do
     st['sync'] = (200, {'repo': False})
-    c.page.reload()
+    c.page.reload()   # the stub is built again by the init script: France is published a cycle behind again
     _head(c)
     _all_open(c)
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-publish-state=norepo]')", timeout=12000, what='the sentence and the line of the missing repository')
