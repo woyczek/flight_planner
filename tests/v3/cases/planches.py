@@ -592,7 +592,7 @@ def l1406(c):
     c.ok('data/local' not in got['text'] and '/' not in got['text'], got['text'], 'no path on the screen')
     if fr:
         c.eq(got['waiting'], '4 calages relus attendent d’être livrés.', 'the live count: the three verdicts to export and the withdrawal')
-        c.eq(got['exported'], '1 calage dans l’export, pas encore dans la suite.', 'what is already in the export, not yet in the suite')
+        c.eq(got['exported'], '1 calage dans l’export\u202f: il partira avec une prochaine mise à jour, une fois contrôlé et intégré.', 'what is already in the export, not yet in the suite')
         c.eq(c.text('[data-planches] [data-ship-open]'), 'Livrer mes calages', 'the button')
     _shot(c, 'L1406_attente')
     c.tap('[data-planches] [data-ship-open]')
@@ -617,7 +617,7 @@ def l1406(c):
     c.ok(not got['open'] and got['waiting'] == '', got['text'], 'after the export nothing waits')
     if fr:
         c.eq(got['done'], 'Export écrit : 4 calages relus. Ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.', 'the confirmation')
-        c.eq(got['exported'], '5 calages dans l’export, pas encore dans la suite.', 'cumulative: the count does not go back to « attendent » nor to zero')
+        c.eq(got['exported'], '5 calages dans l’export\u202f: ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.', 'cumulative: the count does not go back to « attendent » nor to zero')
     _shot(c, 'L1406_fait')
     if not wide:
         return
@@ -670,7 +670,7 @@ def l1406(c):
     c.until("/attend d’être livré|is waiting|wartet|espera/.test(document.querySelector('[data-planches] [data-ship]').textContent)", what='the new verdict waits')
     got = c.js(_SHIP)
     if fr:
-        c.eq((got['waiting'], got['exported'], got['done']), ('1 calage relu attend d’être livré.', '5 calages dans l’export, pas encore dans la suite.', ''),
+        c.eq((got['waiting'], got['exported'], got['done']), ('1 calage relu attend d’être livré.', '5 calages dans l’export\u202f: ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.', ''),
              'one waits, the export keeps its five, the old confirmation is gone')
     _shot(c, 'L1406_cumul')
 
@@ -1757,7 +1757,7 @@ def l1435(c):
 
 @case('L1436', 'Cartes: « Livrer mes calages » — calibrations already in the export do not « wait to be delivered »: no line, no button, only « in the export, not yet in the suite »',
       'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
-      rule='the user, 16 Dec 2026 (a capture: « 38 calages relus attendent d’être livrés » above « 38 calages dans l’export », and « rien à écrire »)')
+      rule='the user, 16 Dec 2026 (a capture: the banner said the same calibrations wait to be delivered and are in the export, and « Livrer » answered « rien à écrire »)')
 def l1436(c):
     cards = ship_cards()
     for x in cards:

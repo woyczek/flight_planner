@@ -205,11 +205,15 @@ export const TXP = {
     waitingN: ['{n} calages relus attendent d’être livrés.', '{n} proofread calibrations are waiting to be delivered.',
       '{n} geprüfte Kalibrierungen warten auf die Lieferung.', '{n} calibraciones revisadas esperan ser entregadas.'
     ],
-    inExport1: ['{n} calage dans l’export, pas encore dans la suite.', '{n} calibration in the export, not yet in the suite.',
-      '{n} Kalibrierung im Export, noch nicht in der Suite.', '{n} calibración en la exportación, aún no en la suite.'
+    inExport1: ['{n} calage dans l’export : il partira avec une prochaine mise à jour, une fois contrôlé et intégré.',
+      '{n} calibration in the export: it will leave with a later update, once checked and integrated.',
+      '{n} Kalibrierung im Export: Sie geht mit einem späteren Update hinaus, sobald sie kontrolliert und integriert ist.',
+      '{n} calibración en la exportación: saldrá con una próxima actualización, una vez controlada e integrada.'
     ],
-    inExportN: ['{n} calages dans l’export, pas encore dans la suite.', '{n} calibrations in the export, not yet in the suite.',
-      '{n} Kalibrierungen im Export, noch nicht in der Suite.', '{n} calibraciones en la exportación, aún no en la suite.'
+    inExportN: ['{n} calages dans l’export : ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.',
+      '{n} calibrations in the export: they will leave with a later update, once checked and integrated.',
+      '{n} Kalibrierungen im Export: Sie gehen mit einem späteren Update hinaus, sobald sie kontrolliert und integriert sind.',
+      '{n} calibraciones en la exportación: saldrán con una próxima actualización, una vez controladas e integradas.'
     ],
     deliver: ['Livrer mes calages', 'Deliver my calibrations', 'Meine Kalibrierungen liefern', 'Entregar mis calibraciones'],
     listTitle: ['Ce qui sera écrit dans l’export', 'What will be written in the export', 'Was in den Export geschrieben wird',
