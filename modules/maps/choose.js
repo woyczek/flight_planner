@@ -54,6 +54,9 @@ import {
   procedureUses
 } from '../../frame/lib/flight_path.js';
 import {
+  strokeTrace as paintTrace
+} from './paint_aids.js'; // le trait d'une procédure : le peintre que l'aide de calage de Cartes appelle aussi
+import {
   place,
   arrowOf,
   drawRunways,

@@ -17752,7 +17752,7 @@ _K1840_JS = r"""async (layers) => {
     magVar: 0, procedures: [{ parts, n: 1, dash: false }] });
   const px = ctx.getImageData(0, 0, 600, 400).data; let inked = 0;
   for (let i = 3; i < px.length; i += 4) if (px[i] > 0) inked++;
-  return { got, parts: parts.map(p => p.length), inked: inked > 2000, layers: A.AID_LAYERS.map(l => [...l]),
+  return { got, parts: parts.map(p => p.length), inked: inked > 2000, layers: A.AID_LAYERS.map(l => [...l]), ready: A.aidsReady(), bare: A.aidsReady({}),
     same: P.arrowOf === A.arrowOf && P.vecFrom === A.vecFrom && P.reserveRunways === A.reserveRunways };
 }"""
 
@@ -17769,6 +17769,10 @@ def k1840(c):
     c.ready('maps', sheet=True)
     c.until("() => !!(window.MapsRender?.draw && window.MapsRender.parts?.airspace && window.SiaAero)", timeout=8000, what='the renderer loaded')
     r = c.js(_K1840_JS, None)
+    c.eq(r['ready'], {'ok': True, 'missing': []}, 'on the Carte: every painter there', what='ready')
+    c.eq(r['bare'], {'ok': False, 'missing': ['SogVlimit', 'SiaAero', 'MapsRender', 'MapsRender.parts.airspace', 'MapsRender.parts.route']},
+         'a page without the scripts: the five globals missing, in the order of loading (red before: render_route.js not checked, a TypeError on Cartes)',
+         what='missing')
     c.eq(r['layers'], [['aids', True], ['procedures', True], ['airspaces', True], ['airways', False]],
          'four layers in the order of the legend, the airways off at first (red before: no paint_aids.js)', what='layers')
     c.eq(r['parts'], [2], 'procTraces: one part, the two positioned points of the approach; the VA leg skipped, the missed approach apart', what='procTraces')

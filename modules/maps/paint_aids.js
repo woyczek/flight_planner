@@ -3,7 +3,10 @@
 // la Carte, jamais une copie (le relais et l'ergonome, 16 déc. 2026 : « Cartes ne redessine rien »). Pur : ni état de module, ni page, ni réseau ;
 // l'appelant donne le contexte 2D, sa projection et les fiches déjà lues (AeroDB). La Carte appelle elle-même les peintres d'ici (procs.js :
 // arrowOf, vecFrom, paintRunways ; choose.js et consult.js : strokeTrace) : un seul chemin de dessin.
-//   import { paintAids, procTraces, AID_LAYERS } from '/modules/maps/paint_aids.js';
+//   import { paintAids, procTraces, AID_LAYERS, aidsReady, PAINT_SCRIPTS } from '/modules/maps/paint_aids.js';
+// SCRIPTS CLASSIQUES À CHARGER AVANT paintAids, dans cet ordre (PAINT_SCRIPTS) : frame/lib/vlimit.js (window.SogVlimit), modules/maps/lib/aero_symbols.js
+// (window.SiaAero), modules/maps/render.js (window.MapsRender), modules/maps/render_airspace.js (MapsRender.parts.airspace), modules/maps/render_route.js
+// (MapsRender.parts.route) — la liste de la Carte (screen.js LIBS). Une partie absente : paintAids rend null, aidsReady() dit laquelle ; jamais une erreur.
 //
 // Les couches sans état de la Carte (espaces, voies, balises, points) sont celles de window.MapsRender.draw (render.js et ses parties, scripts classiques
 // que la Carte charge) avec SON profil IFR et SES seuils de zoom (zoom_table.js) : les espaces suivent le filtre de la Carte à cette échelle (le trait et la
@@ -281,6 +284,22 @@ export function procTraces(rec, legs = rec?.points) {
 }
 
 // ---------------------------------------------------------------- l'aide de calage
+/** Les scripts classiques que paintAids demande, dans l'ordre de chargement : [chemin depuis la racine, globale qu'il pose]. */
+export const PAINT_SCRIPTS = Object.freeze([
+  ['/frame/lib/vlimit.js', 'SogVlimit'],
+  ['/modules/maps/lib/aero_symbols.js', 'SiaAero'],
+  ['/modules/maps/render.js', 'MapsRender'],
+  ['/modules/maps/render_airspace.js', 'MapsRender.parts.airspace'],
+  ['/modules/maps/render_route.js', 'MapsRender.parts.route']
+].map(x => Object.freeze(x)));
+/** Les peintres sont-ils là ? { ok, missing: [globales absentes, dans l'ordre de PAINT_SCRIPTS] } ; scope : la fenêtre lue (window par défaut). */
+export function aidsReady(scope = window) {
+  const missing = PAINT_SCRIPTS.map(([, g]) => g).filter(g => !g.split('.').reduce((o, k) => o?.[k], scope));
+  return {
+    ok: !missing.length,
+    missing
+  };
+}
 /** Les quatre couches de l'aide, dans l'ordre de la légende, et leur état de départ (l'ergonome, 16 déc. 2026 : les routes éteintes). Les pistes du
  *  terrain n'en sont pas : dessinées d'office, l'axe et les seuils sont le premier contrôle d'un calage. */
 export const AID_LAYERS = Object.freeze([
@@ -338,10 +357,10 @@ function boxOf(o) {
  *  navaids, points (fiches d'aerodb : aides radio, points nommés), airspaces, airways, runways (les fiches de pistes du terrain : [{ id, lat, lon, … }]),
  *  magVar (la déclinaison du terrain, pour l'axe d'une piste sans relèvement vrai), procedures: [{ parts, n, dash }] (procTraces ; n : le numéro de sa teinte),
  *  layers: { aids, procedures, airspaces, airways } (absent : l'état de départ, AID_LAYERS), dark, scale, magVarAt }. Rend { navs, points, airspaces, airways,
- *  procedures, runways } (ce qui a été posé), ou null sans render.js chargé. */
+ *  procedures, runways } (ce qui a été posé), ou null quand un script de PAINT_SCRIPTS manque (aidsReady). */
 export function paintAids(ctx, toC, opts = {}) {
+  if (!aidsReady().ok) return null; // une partie des peintres manque : aidsReady() dit laquelle
   const R = window.MapsRender;
-  if (!R?.draw || !R.parts?.airspace || !window.SiaAero) return null;
   const on = {
       ...Object.fromEntries(AID_LAYERS),
       ...(opts.layers || {})
