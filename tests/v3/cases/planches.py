@@ -342,7 +342,7 @@ def l1405(c):
     c.check_errors()
 
 
-@case('L1402', 'Cartes: « Ajuster la planche » — the chart moves and the map stays; drag, wheel, fine steps of 0.1°; « Enregistrer ce calage » sends the four corners, « Annuler » puts the chart back',
+@case('L1402', 'Cartes: « Ajuster la planche » — the chart moves and the map stays; drag, wheel (2 % a notch), fine steps of 0.1°; « Enregistrer ce calage » sends the four corners, « Annuler » puts the chart back',
       'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
       rule='mock-up cartes_v2_ajuster_1280, cartes_v2_ajuster_390, cartes_v2_ajuste_fin, cartes_v2_calee_a_la_main (14 Dec 2026)')
 def l1402(c):
@@ -358,7 +358,7 @@ def l1402(c):
     if c.width > 760:
         top = c.js("(() => { const k = document.querySelector('[data-planches] .pa-layer [data-pa=turn]').getBoundingClientRect(); return document.elementFromPoint(k.x + k.width / 2, k.y + k.height / 2)?.dataset.pa || '' })()")
         c.eq(top, 'turn', 'the round handle is on the screen, clear of the banner')
-    c.ok(c.shown('[data-planches] [data-steps]'), 'steps', 'the fine steps are under the map')
+    c.ok(c.shown('[data-planches] [data-keys]'), 'keys', 'the buttons of the fine steps are in the right column')
     c.ok(c.js("[...document.querySelectorAll('[data-planches] [data-step]')].every(b => /la planche/.test(b.getAttribute('aria-label')))"), 'names', 'each fine step says what it does to the chart')
     _shot(c, 'L1402_ajuster')
     c.tap('[data-planches] [data-step=cw]')
@@ -382,11 +382,11 @@ def l1402(c):
         c.ok(abs(after[0][0] - before[0][0] - 40) < 1.5 and abs(after[0][1] - before[0][1] - 25) < 1.5, str((before[0], after[0])), 'a drag moves the chart with the pointer')
         c.eq(runway(), mark, 'the map stays: a point of the base did not move')
         width = lambda q: math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1])
-        c.page.mouse.wheel(0, -200)
+        c.page.mouse.wheel(0, -100)
         c.wait(250)
-        c.ok(width(poly()) > width(after) * 1.2, str((width(after), width(poly()))), 'the wheel scales the chart')
+        c.ok(1.015 < width(poly()) / width(after) < 1.025, str((width(after), width(poly()))), 'a notch of the wheel scales the chart by 2 %')
         c.eq(runway(), mark, 'and the map did not zoom')
-        c.page.mouse.wheel(0, 200)
+        c.page.mouse.wheel(0, 100)
         c.wait(250)
         knob = c.box('[data-planches] .pa-layer [data-pa=turn]')
         kx, ky = knob['x'] + knob['w'] / 2, knob['y'] + knob['h'] / 2
@@ -1371,3 +1371,135 @@ def l1425(c):
     c.eq(solo['low'], .1, 'never under 10 %')
     c.eq(solo['after'], [.8, [.8]], 'onChange tells the value at each gesture, never at the mount')
 
+
+@case('L1426', 'Cartes: « Ajuster la planche » — the gestures and the keys: on the chart the pointer moves it and the wheel scales it (2 %, 0.2 % with Shift), off it they move the view (Space held: the view anywhere), the cursor says it before the click; the arrows move it by 1 px (Shift: 10), + and − scale it; three groups of 44 px buttons with their title, filled triangles in a cross, in the right column, between the scale line and « Enregistrer ce calage »; held, a button repeats',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='the ergonomist’s decisions of 16 Dec 2026 on the words of the user: shortcuts and mouse, buttons off the rectangle, filled triangles')
+def l1426(c):
+    _open(c)
+    c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
+    _plate_shown(c)
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel')
+    c.settle()
+    fr = c.lang == 'fr'
+    poly = lambda: c.js("document.querySelector('[data-planches] .pa-layer polygon').getAttribute('points').split(' ').map(p => p.split(',').map(Number))")
+    width = lambda q: math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1])
+    runway = lambda: c.js("(() => { const p = [...document.querySelectorAll('[data-planches] .pl-vfr')].map(e => e.getBoundingClientRect()); return [Math.round(p[0].x), Math.round(p[0].y)] })()")
+    scale = lambda: c.text('[data-planches] [data-scale]')
+    # the buttons: three groups with their title, 44 px keys, a name and a tooltip (the same), SVG icons, no row of eight under the map
+    got = c.js("""(() => { const q = s => [...document.querySelectorAll('[data-planches] ' + s)];
+      const side = document.querySelector('[data-planches] [data-side]'), kids = [...side.querySelectorAll('[data-scale], [data-keys], [data-save]')].map(e => e.hasAttribute('data-scale') ? 'scale' : e.hasAttribute('data-keys') ? 'keys' : 'save');
+      return { groups: q('[data-keys] .pl-keytitle').map(e => e.textContent), keys: q('[data-keys] [data-step]').map(b => { const r = b.getBoundingClientRect(); return [b.dataset.step, Math.round(r.width), Math.round(r.height), b.getAttribute('aria-label') === b.title && !!b.title, !!b.querySelector('svg'), b.textContent.trim()] }),
+        filled: q('[data-keys] .pl-cross svg').map(s => s.getAttribute('fill')), old: q('[data-steps]').length, order: kids, help: (q('.pl-help')[0] || {}).textContent } })()""")
+    c.eq(len(got['groups']), 3, 'three groups, each with its small title')
+    if fr:
+        c.eq(got['groups'], ['Déplacer', 'Échelle', 'Rotation'], 'the titles of the groups')
+        c.eq(got['help'], 'Sur la planche\u202f: vos gestes la déplacent. Hors de la planche\u202f: ils déplacent la vue.', 'the line of help')
+    c.eq(sorted(k[0] for k in got['keys']), sorted(['up', 'down', 'left', 'right', 'smaller', 'bigger', 'ccw', 'cw']), 'eight keys')
+    c.ok(all(k[1] >= 44 and k[2] >= 44 and k[3] and k[4] and k[5] == '' for k in got['keys']), str(got['keys']), 'each key is 44 px, has its name = its tooltip and an SVG icon, no character')
+    c.eq(got['filled'], ['currentColor'] * 4, 'the four moves are FILLED triangles')
+    c.eq((got['old'], got['order']), (0, ['scale', 'keys', 'save']), 'the old row of eight is gone; the keys sit between the scale line and « Enregistrer ce calage »')
+    _shot(c, 'L1426_boutons')
+    if c.width < 1000:
+        return
+    box = c.box('[data-planches] [data-mapbox]')
+    cx, cy = box['x'] + box['w'] / 2, box['y'] + box['h'] / 2
+    ox, oy = box['x'] + 10, box['y'] + box['h'] / 2
+    cursor = lambda: c.js("getComputedStyle(document.querySelector('[data-planches] [data-mapbox] canvas')).cursor")
+    hot = lambda: c.js("getComputedStyle(document.querySelector('[data-planches] .pa-layer polygon')).strokeWidth")
+    # the cursor says it before the click
+    c.page.mouse.move(cx, cy)
+    c.wait(100)
+    c.eq((cursor(), hot()), ('move', '4px'), 'on the chart: « move » and the frame thickens')
+    c.page.mouse.move(ox, oy)
+    c.wait(100)
+    c.eq((cursor(), hot()), ('grab', '2px'), 'off the chart: the hand, the frame thin')
+    # off the chart: the drag moves the view (the chart goes with the map: a point of the base moves, the scale does not change)
+    s0, p0, m0 = scale(), poly(), runway()
+    c.page.mouse.move(ox, oy)
+    c.page.mouse.down()
+    c.page.mouse.move(ox + 30, oy + 20, steps=5)
+    c.page.mouse.up()
+    c.wait(250)
+    p1, m1 = poly(), runway()
+    c.ok(abs(p1[0][0] - p0[0][0] - 30) < 2 and abs(p1[0][1] - p0[0][1] - 20) < 2, str((p0[0], p1[0])), 'off the chart a drag moves the whole view, the chart with it')
+    c.ok(abs(m1[0] - m0[0] - 30) < 2, str((m0, m1)), 'a point of the base moved too (the map moved)')
+    c.eq(scale(), s0, 'the chart itself did not change')
+    # the wheel off the chart zooms the view (map and chart together)
+    w0 = width(poly())
+    c.page.mouse.move(ox + 40, oy)
+    c.page.mouse.wheel(0, -200)
+    c.wait(500)
+    c.ok(width(poly()) > w0 * 1.05, str((w0, width(poly()))), 'off the chart the wheel zooms the view')
+    c.eq(scale(), s0, 'the scale of the chart is the same')
+    # Space held: the view, wherever the cursor is
+    m2 = runway()
+    c.page.mouse.move(cx, cy)
+    c.page.keyboard.down(' ')
+    c.page.mouse.down()
+    c.page.mouse.move(cx + 25, cy + 10, steps=5)
+    c.page.mouse.up()
+    c.page.keyboard.up(' ')
+    c.wait(250)
+    m3 = runway()
+    c.ok(abs(m3[0] - m2[0] - 25) < 2, str((m2, m3)), 'Space held: the drag on the chart moves the view')
+    # on the chart: the wheel scales it (2 % a notch, 0.2 % with Shift), the map does not move
+    mark = runway()
+    c.page.mouse.move(cx, cy)
+    a = width(poly())
+    c.page.mouse.wheel(0, -100)
+    c.wait(250)
+    b = width(poly())
+    c.ok(1.015 < b / a < 1.025, str((a, b)), 'on the chart a notch scales it by 2 %')
+    c.page.keyboard.down('Shift')
+    c.page.mouse.wheel(0, -100)
+    c.page.keyboard.up('Shift')
+    c.wait(250)
+    d = width(poly())
+    c.ok(1.001 < d / b < 1.004, str((b, d)), 'with Shift, by 0.2 %')
+    c.eq(runway(), mark, 'the map did not move')
+    # the keys: arrows move by one pixel, ten with Shift ; + and − scale it ; nothing for the rotation, nothing for Enter and Escape
+    q0 = poly()
+    c.page.keyboard.press('ArrowRight')
+    c.wait(100)
+    q1 = poly()
+    c.ok(abs(q1[0][0] - q0[0][0] - 1) < .3, str((q0[0], q1[0])), 'an arrow moves the chart by one pixel')
+    c.page.keyboard.press('Shift+ArrowDown')
+    c.wait(100)
+    q2 = poly()
+    c.ok(abs(q2[0][1] - q1[0][1] - 10) < .5, str((q1[0], q2[0])), 'Shift: ten times more')
+    c.page.keyboard.press('+')
+    c.wait(100)
+    wa = width(poly())
+    c.ok(1.0015 < wa / width(q2) < 1.0025, str((width(q2), wa)), '« + » scales by 0.2 %')
+    c.page.keyboard.press('-')
+    c.wait(100)
+    c.ok(abs(width(poly()) - width(q2)) < .05, '', '« − » takes it back')
+    s_before = scale()
+    for k in ('r', 'e', 'Enter', 'Escape'):
+        c.page.keyboard.press(k)
+    c.wait(150)
+    c.eq((scale(), c.count('[data-planches] [data-save]')), (s_before, 1), 'no key of rotation, and neither Enter nor Escape leaves or confirms')
+    # in a field of the page the keys are the field\'s
+    c.page.focus('[data-planches] [data-q]')
+    z0 = poly()
+    c.page.keyboard.press('ArrowRight')
+    c.wait(100)
+    c.eq(poly(), z0, 'in a search field the arrows are the field\'s')
+    c.page.evaluate("document.activeElement.blur()")
+    # a button is its key, and held it repeats
+    r0 = poly()
+    c.page.click('[data-planches] [data-step=right]', modifiers=['Shift'])
+    c.wait(100)
+    r1 = poly()
+    c.ok(abs(r1[0][0] - r0[0][0] - 10) < .5, str((r0[0], r1[0])), 'a click with Shift = Shift + the key: ten pixels')
+    kb = c.box('[data-planches] [data-step=left]')
+    c.page.mouse.move(kb['x'] + kb['w'] / 2, kb['y'] + kb['h'] / 2)
+    c.page.mouse.down()
+    c.wait(900)
+    c.page.mouse.up()
+    r2 = poly()
+    c.ok(r1[0][0] - r2[0][0] > 4, str((r1[0], r2[0])), 'held, a button repeats')
+    c.wait(300)
+    c.eq(poly(), r2, 'released, it stops')

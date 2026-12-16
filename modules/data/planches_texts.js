@@ -398,13 +398,19 @@ export const TXP = {
   adjustMouse: ['Ajuster la planche : la planche bouge, la carte reste.', 'Adjust the chart: the chart moves, the map stays.',
     'Blatt anpassen: Das Blatt bewegt sich, die Karte bleibt.', 'Ajustar la carta: la carta se mueve, el mapa no.'
   ],
-  adjustTouch: ['Ajuster la planche : deux doigts, la planche ; un doigt, la carte.',
-    'Adjust the chart: two fingers, the chart; one finger, the map.',
-    'Blatt anpassen: zwei Finger, das Blatt; ein Finger, die Karte.', 'Ajustar la carta: dos dedos, la carta; un dedo, el mapa.'
+  adjustTouch: ['Ajuster la planche : un doigt sur la planche la déplace ; hors d’elle, ou à deux doigts, vous déplacez la vue.',
+    'Adjust the chart: one finger on the chart moves it; off it, or with two fingers, you move the view.',
+    'Blatt anpassen: ein Finger auf dem Blatt verschiebt es; daneben oder mit zwei Fingern verschieben Sie die Ansicht.',
+    'Ajustar la carta: un dedo sobre la carta la mueve; fuera de ella, o con dos dedos, mueve la vista.'
   ],
-  adjustHelp: ['Glisser : déplacer · molette : échelle · poignée ronde : tourner', 'Drag: move · wheel: scale · round handle: rotate',
-    'Ziehen: verschieben · Rad: Maßstab · runder Griff: drehen', 'Arrastrar: mover · rueda: escala · asa redonda: girar'
+  adjustHelp: ['Sur la planche : vos gestes la déplacent. Hors de la planche : ils déplacent la vue.',
+    'On the chart: your gestures move it. Off the chart: they move the view.',
+    'Auf dem Blatt: Ihre Gesten verschieben es. Neben dem Blatt: Sie verschieben die Ansicht.',
+    'Sobre la carta: sus gestos la mueven. Fuera de la carta: mueven la vista.'
   ],
+  groupMove: ['Déplacer', 'Move', 'Verschieben', 'Mover'],
+  groupScale: ['Échelle', 'Scale', 'Maßstab', 'Escala'],
+  groupTurn: ['Rotation', 'Rotation', 'Drehung', 'Giro'],
   scaleTurn: ['Échelle 1/{s}, rotation {r}°', 'Scale 1:{s}, rotation {r}°', 'Maßstab 1:{s}, Drehung {r}°', 'Escala 1:{s}, giro {r}°'],
   fromAuto: ['Position initiale : le calage automatique', 'Starting position: the automatic calibration',
     'Ausgangsposition: die automatische Kalibrierung',
@@ -425,27 +431,18 @@ export const TXP = {
   save: ['Enregistrer ce calage', 'Save this calibration', 'Diese Kalibrierung speichern', 'Guardar esta calibración'],
   cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
   steps: {
-    left: ['Déplacer la planche d’un pixel vers la gauche', 'Move the chart one pixel left', 'Blatt um ein Pixel nach links verschieben',
-      'Mover la carta un píxel a la izquierda'
+    left: ['Déplacer la planche vers la gauche', 'Move the chart left', 'Blatt nach links verschieben',
+      'Mover la carta hacia la izquierda'
     ],
-    up: ['Déplacer la planche d’un pixel vers le haut', 'Move the chart one pixel up', 'Blatt um ein Pixel nach oben verschieben',
-      'Mover la carta un píxel hacia arriba'
+    up: ['Déplacer la planche vers le haut', 'Move the chart up', 'Blatt nach oben verschieben', 'Mover la carta hacia arriba'],
+    down: ['Déplacer la planche vers le bas', 'Move the chart down', 'Blatt nach unten verschieben', 'Mover la carta hacia abajo'],
+    right: ['Déplacer la planche vers la droite', 'Move the chart right', 'Blatt nach rechts verschieben',
+      'Mover la carta hacia la derecha'
     ],
-    down: ['Déplacer la planche d’un pixel vers le bas', 'Move the chart one pixel down', 'Blatt um ein Pixel nach unten verschieben',
-      'Mover la carta un píxel hacia abajo'
-    ],
-    right: ['Déplacer la planche d’un pixel vers la droite', 'Move the chart one pixel right',
-      'Blatt um ein Pixel nach rechts verschieben',
-      'Mover la carta un píxel a la derecha'
-    ],
-    smaller: ['Réduire la planche de 0,5 %', 'Shrink the chart by 0.5%', 'Blatt um 0,5 % verkleinern', 'Reducir la carta un 0,5 %'],
-    bigger: ['Agrandir la planche de 0,5 %', 'Enlarge the chart by 0.5%', 'Blatt um 0,5 % vergrößern', 'Ampliar la carta un 0,5 %'],
-    ccw: ['Tourner la planche de 0,1° vers la gauche', 'Rotate the chart 0.1° left', 'Blatt um 0,1° nach links drehen',
-      'Girar la carta 0,1° a la izquierda'
-    ],
-    cw: ['Tourner la planche de 0,1° vers la droite', 'Rotate the chart 0.1° right', 'Blatt um 0,1° nach rechts drehen',
-      'Girar la carta 0,1° a la derecha'
-    ]
+    smaller: ['Réduire la planche', 'Shrink the chart', 'Blatt verkleinern', 'Reducir la carta'],
+    bigger: ['Agrandir la planche', 'Enlarge the chart', 'Blatt vergrößern', 'Ampliar la carta'],
+    ccw: ['Tourner la planche vers la gauche', 'Rotate the chart left', 'Blatt nach links drehen', 'Girar la carta hacia la izquierda'],
+    cw: ['Tourner la planche vers la droite', 'Rotate the chart right', 'Blatt nach rechts drehen', 'Girar la carta hacia la derecha']
   },
   // le bouton « i » de la carte (MapLibre le nomme en anglais)
   mapMentions: ['Mentions du fond de carte', 'Base map credits', 'Quellenangaben der Hintergrundkarte', 'Créditos del mapa de fondo'],

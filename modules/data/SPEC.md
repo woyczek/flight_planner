@@ -834,8 +834,17 @@ for failures) and says « Page écartée · verdict livré ».
 
 **« Ajuster la planche » (`plate_adjust.js`).** A module without import or export (`globalThis.PlateAdjust`), with no state of
 the application, so that a sandboxed frame can load it as a classic script: `attach(box, { corners, project, unproject, onChange,
-onGesture, coarse })`. The chart moves and the map stays: drag, wheel, round handle (two fingers on a touch screen), fine steps of
-one pixel, 0.5 % and 0.1°. « Enregistrer ce calage » sends the four corners.
+onGesture, coarse })`. « Enregistrer ce calage » sends the four corners. Gestures (ergonomist, 16 Dec 2026, on the words of the user):
+ON the chart a drag moves it and the wheel scales it around the point aimed at (2 % a notch, 0.2 % with Shift); OFF the chart a drag and the wheel
+belong to the map (the whole view, the chart goes with it); Space held gives the view back wherever the cursor is (a chart that covers everything,
+zoomed in). The cursor says it before the click (« move » on the chart, the hand off it) and the frame thickens when hovered. Touch: one finger on
+the chart moves it (`onGesture(true)`: the host suspends its pan), one finger off it and two fingers stay with the map; scale and rotation by the
+handles and the buttons. Keyboard (outside a text field): the arrows move the chart, « + » and « − » scale it, Shift = ten times more (on the arrows
+and the numeric keypad; the « + » of the top row asks Shift on many keyboards, so it keeps the fine step); no key for the rotation, no Enter, no
+Escape. STEPS: 1 px of the screen, 0.2 % of scale, 0.1° (ten times with Shift); a fine step moves the EDGE of the chart by about one pixel (a
+chart that fits the view is some 600 px wide) and the finesse follows the zoom of the view. The eight buttons are in the right column between the
+scale line and « Enregistrer ce calage », in three titled groups (« Déplacer » : four filled triangles in a cross, « Échelle » : − +, « Rotation » :
+↺ ↻), 44 px keys with SVG icons, a name and a tooltip in four languages; a button is exactly its key (Shift-click: ten times) and repeats while held.
 
 **Tracks (`planches_traces.js`).** Nothing is drawn by this module: `usePainter(paint)` takes the common painter
 (`modules/maps/lib/trace_paint.js`, not written yet). Without it the screen says the tracks cannot be drawn and offers no

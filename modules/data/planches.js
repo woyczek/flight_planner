@@ -27,18 +27,33 @@ import {
 import {
   esc
 } from './state.js';
+import {
+  svg as icon
+} from '../../frame/lib/icons.js';
 
 const NOTE = 'planches-verdict',
-  STEPS = [
-    ['left', '←'],
-    ['up', '↑'],
-    ['down', '↓'],
-    ['right', '→'],
-    ['smaller', '−'],
-    ['bigger', '+'],
-    ['ccw', '↺'],
-    ['cw', '↻']
-  ],
+  // un bouton vaut exactement sa touche ; maintenu, il répète (après REPEAT_DELAY, puis toutes les REPEAT_MS)
+  REPEAT_DELAY = 400,
+  REPEAT_MS = 60,
+  // les icônes des pas : des triangles PLEINS pour déplacer (en croix, comme les flèches du clavier), les icônes au trait du design pour le reste
+  FILLED = {
+    up: 'M12 5 21 19H3z',
+    down: 'M12 19 3 5h18z',
+    left: 'M5 12 19 3v18z',
+    right: 'M19 12 5 3v18z'
+  },
+  KEY_ICON = {
+    smaller: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+    bigger: icon('plus', {
+      size: 22
+    }),
+    ccw: icon('undo', {
+      size: 22
+    }),
+    cw: icon('redo', {
+      size: 22
+    })
+  },
   STYLE = `[data-planches]{container-type:inline-size}
 :has(>[data-planches][data-alone])~[data-help]{display:none}
 [data-planches] .pl-root{display:grid;grid-template-columns:296px minmax(0,1fr);gap:var(--sog-gap-l);align-items:start}
@@ -92,9 +107,16 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-opacity{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;align-items:center;gap:10px;min-height:var(--sog-touch);padding:0 10px;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px}
 [data-planches] .pl-opacity output{min-width:3.2em;text-align:right}
 [data-planches] .pl-vfr{font-weight:700;font-size:13px;color:#8a3b00;text-shadow:0 0 3px #fff,0 0 3px #fff}
-[data-planches] .pl-steps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;margin-top:4px}
-[data-planches] .pl-steps[hidden]{display:none}
-[data-planches] .pl-steps button{min-height:var(--sog-touch);padding:0}
+[data-planches] .pl-keys{display:flex;flex-wrap:wrap;gap:12px 20px;margin:2px 0}
+[data-planches] .pl-keygroup{display:flex;flex-direction:column;gap:4px}
+[data-planches] .pl-keytitle{color:var(--sog-muted);font-size:var(--sog-size-s)}
+[data-planches] .pl-keyrow{display:grid;grid-auto-flow:column;grid-auto-columns:var(--sog-touch,44px);gap:4px}
+[data-planches] .pl-cross{display:grid;grid-template-columns:repeat(3,var(--sog-touch,44px));gap:4px}
+[data-planches] .pl-cross [data-step=up]{grid-column:2}
+[data-planches] .pl-cross [data-step=left]{grid-column:1;grid-row:2}
+[data-planches] .pl-cross [data-step=down]{grid-column:2;grid-row:2}
+[data-planches] .pl-cross [data-step=right]{grid-column:3;grid-row:2}
+[data-planches] .pl-key{width:var(--sog-touch,44px);height:var(--sog-touch,44px);min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center}
 [data-planches] .pl-side{display:flex;flex-direction:column;gap:6px}
 [data-planches] .pl-fact{border-left:3px solid var(--sog-accent);background:var(--sog-surface,#fff);padding:8px 12px}
 [data-planches] .pl-fact[data-tone=warn]{border-color:var(--sog-warn)}
@@ -191,6 +213,20 @@ function withGo(s) {
   return esc(s).replace('{go}', `<a href="?app=maintenance#data?source=charts" data-go-charts>${esc(t(TXP.goProcedures))}</a>`);
 }
 
+/** Un bouton de pas : son icône, son nom pour le lecteur d'écran et son infobulle (le même texte). */
+function stepKey(k) {
+  const name = esc(t(TXP.steps[k]));
+  return `<button type="button" class="f-btn pl-key" data-step="${k}" aria-label="${name}" title="${name}">${FILLED[k] ?
+    `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="${FILLED[k]}"/></svg>` : KEY_ICON[k]}</button>`;
+}
+
+/** Les trois groupes de boutons de l'ajustement, chacun avec son petit titre : « Déplacer » (quatre triangles pleins en croix), « Échelle » (− +),
+ *  « Rotation » (↺ ↻). Chaque bouton vaut exactement sa touche. */
+function stepKeys() {
+  const group = (title, cls, keys) => `<div class="pl-keygroup" role="group" aria-label="${esc(t(title))}"><span class="pl-keytitle">${esc(t(title))}</span><div class="${cls}">${keys.map(stepKey).join('')}</div></div>`;
+  return `<div class="pl-keys" data-keys>${group(TXP.groupMove, 'pl-cross', ['up', 'left', 'down', 'right'])}${group(TXP.groupScale, 'pl-keyrow', ['smaller', 'bigger'])}${group(TXP.groupTurn, 'pl-keyrow', ['ccw', 'cw'])}</div>`;
+}
+
 /** Les gestes d'une carte (ou de l'ajustement) et ce qui les éteint. */
 function drawSide() {
   const c = cardOf(V.key),
@@ -201,7 +237,7 @@ function drawSide() {
       .fromPublisher : TXP.fromAuto;
     return put(side,
       `<div class="pl-fact" data-tone="info"><strong data-scale>${esc(adjustLine(V.adjust.session.corners(), V.adjust.box, t, lang()))}</strong><span>${esc(t(from))}</span></div>
-<p class="pl-help">${esc(t(TXP.adjustHelp))}</p><div class="pl-gestures"><button type="button" class="f-btn primary" data-save ${V.writing ? 'disabled' : ''}>${esc(t(TXP.save))}</button><button type="button" class="f-btn" data-cancel>${esc(t(TXP.cancel))}</button></div>${legendHtml(aidsLegend())}${aidsNote(V.aids)}`
+<p class="pl-help">${esc(t(TXP.adjustHelp))}</p>${stepKeys()}<div class="pl-gestures"><button type="button" class="f-btn primary" data-save ${V.writing ? 'disabled' : ''}>${esc(t(TXP.save))}</button><button type="button" class="f-btn" data-cancel>${esc(t(TXP.cancel))}</button></div>${legendHtml(aidsLegend())}${aidsNote(V.aids)}`
     );
   }
   const fact = M.factOf(c, t, TXP, lang(), V.ship?.wasOf(c)),
@@ -369,8 +405,6 @@ function drawHead() {
   const b = M.badgeOf(c, !!V.adjust);
   put($('[data-head]'), `<h2>${esc(nameOf(c))}</h2><span class="pl-badge" data-tone="${b.tone}">${esc(t(TXP.badges[b.kind] || TXP.badges.pending))}</span>`);
   root.toggleAttribute('data-detail', V.detail);
-  const steps = $('[data-steps]');
-  steps.hidden = !V.adjust;
   const pages = V.pane?.pages();
   if (pages) {
     const two = c.status === 'reissued' && !!c.previous && !V.adjust;
@@ -692,7 +726,8 @@ function onClick(e) {
     drawHead();
     return showPlate(true);
   }
-  if (d.step) return V.adjust?.session.step(d.step);
+  // un appui de pointeur a déjà fait son pas (pointerdown : il répète maintenu) ; seule l'activation au clavier (Entrée, Espace) passe ici
+  if (d.step) return e.detail === 0 ? V.adjust?.session.step(d.step, e.shiftKey) : undefined;
   if ('save' in d) return save();
   if ('cancel' in d) return cancelAdjust();
 }
@@ -708,7 +743,7 @@ function frame() {
 <section class="pl-detail"><p class="pl-why" data-empty>${esc(t(TXP.none))}</p><div data-card>
 <button type="button" class="f-btn pl-back" data-back><span aria-hidden="true">‹</span> ${esc(t(TXP.title))}</button>
 <div class="pl-head" data-head></div><div class="pl-cols"><div><div class="pl-map" data-mapbox></div>
-<div class="pl-steps" data-steps hidden>${STEPS.map(([k, sign]) => `<button type="button" class="f-btn" data-step="${k}" aria-label="${esc(t(TXP.steps[k]))}" title="${esc(t(TXP.steps[k]))}">${sign}</button>`).join('')}</div></div>
+</div>
 <div class="pl-side" data-side></div></div></div></section></div>`);
   V.pane = createPane($('[data-mapbox]'), {
     aerodb: V.ctx.aerodb,
@@ -863,6 +898,31 @@ export async function mountPlanches(el, ctx) {
       signal: off.signal
     };
   el.addEventListener('click', e => V === me && onClick(e), opt);
+  // un bouton de pas vaut exactement sa touche : un appui fait un pas (Maj : dix fois plus), maintenu il répète
+  let repeat = null;
+  const stopRepeat = () => {
+    clearTimeout(repeat?.wait);
+    clearInterval(repeat?.tick);
+    repeat = null;
+  };
+  el.addEventListener('pointerdown', e => {
+    const b = V === me && e.button === 0 ? e.target.closest?.('[data-step]') : null;
+    if (!b || b.disabled) return;
+    stopRepeat();
+    const kind = b.dataset.step,
+      big = e.shiftKey,
+      once = () => V === me && V.adjust?.session.step(kind, big);
+    once();
+    repeat = {
+      wait: setTimeout(() => {
+        repeat.tick = setInterval(once, REPEAT_MS);
+      }, REPEAT_DELAY)
+    };
+  }, opt);
+  document.addEventListener('pointerup', stopRepeat, opt);
+  document.addEventListener('pointercancel', stopRepeat, opt);
+  globalThis.addEventListener('blur', stopRepeat, opt);
+  opt.signal.addEventListener('abort', stopRepeat);
   el.addEventListener('input', e => {
     if (V !== me || !e.target.matches('[data-q]')) return;
     me.q = e.target.value;

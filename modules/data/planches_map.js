@@ -449,15 +449,12 @@ export function createPane(host, {
         onChange(adjust.current());
         repaint();
       },
-      onGesture: active => {
-        const on = active ? 'disable' : 'enable';
-        map.dragPan[on]();
-        map.touchZoomRotate[on]();
-      }
+      // un doigt sur la planche la déplace : la carte suspend son déplacement le temps de ce geste ; deux doigts restent à la carte
+      onGesture: active => map.dragPan[active ? 'disable' : 'enable']()
     });
     return {
       corners: () => adjust.current(),
-      step: kind => adjust?.step(kind),
+      step: (kind, big) => adjust?.step(kind, big),
       /** Abandonner : la planche revient où elle était. */
       cancel() {
         map.getSource(PLATE)?.setCoordinates(startPic);
