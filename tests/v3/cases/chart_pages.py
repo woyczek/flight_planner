@@ -6036,7 +6036,7 @@ def k1835(c):
 
 
 @case('K1836', 'The graduations of a chart full of text (16 Dec 2026, tools/iac_graticule.py): where the grouping of the page\'s words mixes the degree and the minutes of a latitude label into single '
-      'characters, the label is read by a second, tighter grouping of the lines; a page that the first grouping reads is read as before, no graduation twice', 'K', static=True,
+      'characters, the label is read by a second, tighter grouping of the lines; a page that the first grouping calibrates is read as before, no graduation twice', 'K', static=True,
       rule='A graduation that is printed is read')
 def k1836(c):
     _mod()
@@ -6046,6 +6046,13 @@ def k1836(c):
     c.eq(('48°' in mixed[:6], '4' in mixed[:6]), (False, True), 'the invented page: the first grouping gives that label character by character', what='mixed')
     c.eq((sorted(chained['lats']), chained['lons'], chained['skew']), (sorted(plain['lats']), plain['lons'], plain['skew']), 'both latitudes are read, the same as on the page where nothing is mixed', what='read')
     c.eq((len(plain['lats']), len(plain['lons'])), (2, 2), 'and no graduation is counted twice', what='once')
+    three = (('48°', '40’', 200), ('48°', '30’', 350), ('48°', '20’', 500))
+    page, asked = _graticule_page(lats=three, chained=True), []      # the first label is mixed, two others are read: the page calibrates as it did
+    words = page.extract_words
+    page.extract_words = lambda **kw: asked.append(kw.get('y_tolerance')) or words(**kw)
+    enough = G.read(page)
+    c.eq(asked, [None], 'a page with two graduations on each axis is not read a second time', what='not read again')
+    c.eq(sorted(round(v, 4) for v, _l, _p in enough['lats']), [48.3333, 48.5], 'a page that the first grouping calibrates is left as it was: nothing is added to it', what='unchanged')
     cal, why = G.fit(chained, (4 / 3, 48.5))
     c.eq((why, cal is not None), (None, True), 'the chart is calibrated', what='calibrated')
 

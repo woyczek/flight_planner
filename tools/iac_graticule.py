@@ -133,25 +133,9 @@ def _frame(page, ys):
     return [round(max(above[1], below[1]), 2), round(above[0], 2), round(min(above[2], below[2]), 2), round(below[0], 2)]
 
 
-def read(page):
-    """{ size: [w, h], lats: [[degrees, letter, y]…], lons: [[degrees, letter, x]…], marks: [[x, y, name]…], skew, frame }, top-left points, degrees without a sign; `name`: the point name printed beside
-    the symbol, or ''; `skew`: how far apart the graduations facing each other are at most, in points; `frame`: the plan [x0, y0, x1, y1] (`_frame`), or None."""
-    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0, 'frame': None, 'uses': {}, 'near': {}, 'notScale': False, 'scale': None}
-    lines = page.lines
-    if len(page.chars) > MAX_CHARS or len(lines) > MAX_LINES:
-        return out
-    text = page.dedupe_chars(tolerance=1)
-    words = text.extract_words(x_tolerance=1.5, keep_blank_chars=True)
-    close = text.extract_words(x_tolerance=1.5, y_tolerance=LINE_PT, keep_blank_chars=True)
-    for w in [*words, *close]:
-        w['text'] = w['text'].replace('\x92', '’').strip()
-    label = lambda t: LAT.fullmatch(t) or MIN.fullmatch(t) or LON.match(t) or LONDEG.fullmatch(t)      # noqa: E731
-    have = {(round(w['x0']), round(w['top'])) for w in words if label(w['text'])}
-    labels = words + [w for w in close if label(w['text']) and (round(w['x0']), round(w['top'])) not in have]      # the graduations: what the first reading lost, added; what it has, unchanged
-    out['notScale'] = any(NOTSCALE.search(w['text']) for w in words)
-    out['scale'] = printed_scale(w['text'] for w in words)
-    hz = [l for l in lines if l['height'] < 0.3 and 2 <= l['width'] <= 14]
-    vt = [l for l in lines if l['width'] < 0.3 and 2 <= l['height'] <= 14]
+def _graduations(labels, hz, vt):
+    """(lats, lons, skew) of the graduation `labels` (words of the page) against the short ticks `hz` (horizontal) and `vt` (vertical), as `read` returns them."""
+    lats, lons, skew = [], [], 0.0
     mins = [v for v in labels if MIN.fullmatch(v['text'])]      # the minutes, sorted out ONCE: searched for each degree (a page full of labels made the search quadratic on all of them)
     for w in labels:
         m = LAT.fullmatch(w['text'])
@@ -164,25 +148,52 @@ def read(page):
                     minutes = MIN.fullmatch(below['text'])
                     letter = m.group(2) or (minutes.group(2) if minutes.group(2) in ('N', 'S') else None)
                     tick = max(near, key=lambda l: l['width'])
-                    out['lats'].append([int(m.group(1)) + int(minutes.group(1)) / 60, letter, float(tick['top'])])
-                    if len(out['lats']) <= MAX_LABELS:
-                        out['skew'] = max(out['skew'], _skew((tick['top'], tick['x0'], tick['width']), [(l['top'], l['x0'], l['width']) for l in hz]))
+                    lats.append([int(m.group(1)) + int(minutes.group(1)) / 60, letter, float(tick['top'])])
+                    if len(lats) <= MAX_LABELS:
+                        skew = max(skew, _skew((tick['top'], tick['x0'], tick['width']), [(l['top'], l['x0'], l['width']) for l in hz]))
         m = LON.match(w['text'])
         if m:
             near = [l for l in vt if w['x0'] - 1 < l['x0'] < w['x1'] + 4 and (abs(l['bottom'] - w['top']) < 9 or abs(l['top'] - w['bottom']) < 9)]
             if near:
                 tick = max(near, key=lambda l: l['height'])
-                out['lons'].append([int(m.group(1)) + int(m.group(2)) / 60, m.group(3), float(tick['x0'])])
-                if len(out['lons']) <= MAX_LABELS:
-                    out['skew'] = max(out['skew'], _skew((tick['x0'], tick['top'], tick['height']), [(l['x0'], l['top'], l['height']) for l in vt]))
+                lons.append([int(m.group(1)) + int(m.group(2)) / 60, m.group(3), float(tick['x0'])])
+                if len(lons) <= MAX_LABELS:
+                    skew = max(skew, _skew((tick['x0'], tick['top'], tick['height']), [(l['x0'], l['top'], l['height']) for l in vt]))
         elif LONDEG.fullmatch(w['text']):
             v = next((v for v in mins if abs(v['top'] - w['top']) < 3 and -1 <= v['x0'] - w['x1'] < 10), None)
             near = [l for l in vt if v is not None and w['x1'] - 2 < l['x0'] < v['x0'] + 2 and (abs(l['bottom'] - w['top']) < 9 or abs(l['top'] - w['bottom']) < 9 or l['top'] < w['bottom'] and l['bottom'] > w['top'])]
             if near:
                 tick, minutes = max(near, key=lambda l: l['height']), MIN.fullmatch(v['text'])
-                out['lons'].append([int(LONDEG.fullmatch(w['text']).group(1)) + int(minutes.group(1)) / 60, LONDEG.fullmatch(w['text']).group(2) or (minutes.group(2) if minutes.group(2) in ('E', 'W') else None), float(tick['x0'])])
-                if len(out['lons']) <= MAX_LABELS:
-                    out['skew'] = max(out['skew'], _skew((tick['x0'], tick['top'], tick['height']), [(l['x0'], l['top'], l['height']) for l in vt]))
+                lons.append([int(LONDEG.fullmatch(w['text']).group(1)) + int(minutes.group(1)) / 60, LONDEG.fullmatch(w['text']).group(2) or (minutes.group(2) if minutes.group(2) in ('E', 'W') else None), float(tick['x0'])])
+                if len(lons) <= MAX_LABELS:
+                    skew = max(skew, _skew((tick['x0'], tick['top'], tick['height']), [(l['x0'], l['top'], l['height']) for l in vt]))
+    return lats, lons, skew
+
+
+def read(page):
+    """{ size: [w, h], lats: [[degrees, letter, y]…], lons: [[degrees, letter, x]…], marks: [[x, y, name]…], skew, frame }, top-left points, degrees without a sign; `name`: the point name printed beside
+    the symbol, or ''; `skew`: how far apart the graduations facing each other are at most, in points; `frame`: the plan [x0, y0, x1, y1] (`_frame`), or None."""
+    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0, 'frame': None, 'uses': {}, 'near': {}, 'notScale': False, 'scale': None}
+    lines = page.lines
+    if len(page.chars) > MAX_CHARS or len(lines) > MAX_LINES:
+        return out
+    text = page.dedupe_chars(tolerance=1)
+    words = text.extract_words(x_tolerance=1.5, keep_blank_chars=True)
+    for w in words:
+        w['text'] = w['text'].replace('\x92', '’').strip()
+    out['notScale'] = any(NOTSCALE.search(w['text']) for w in words)
+    out['scale'] = printed_scale(w['text'] for w in words)
+    hz = [l for l in lines if l['height'] < 0.3 and 2 <= l['width'] <= 14]
+    vt = [l for l in lines if l['width'] < 0.3 and 2 <= l['height'] <= 14]
+    lats, lons, skew = _graduations(words, hz, vt)
+    if min(len({round(v, 5) for v, _l, _p in lats}), len({round(v, 5) for v, _l, _p in lons})) < 2:      # this reading cannot calibrate the page (`fit`): only THEN read again, so that no calibrated page ever changes
+        close = text.extract_words(x_tolerance=1.5, y_tolerance=LINE_PT, keep_blank_chars=True)
+        for w in close:
+            w['text'] = w['text'].replace('\x92', '’').strip()
+        label = lambda t: LAT.fullmatch(t) or MIN.fullmatch(t) or LON.match(t) or LONDEG.fullmatch(t)      # noqa: E731
+        have = {(round(w['x0']), round(w['top'])) for w in words if label(w['text'])}
+        lats, lons, skew = _graduations(words + [w for w in close if label(w['text']) and (round(w['x0']), round(w['top'])) not in have], hz, vt)      # what the first reading lost, added
+    out['lats'], out['lons'], out['skew'] = lats, lons, skew
     for o in page.curves:
         if SYMBOL_PT[0] <= o['width'] <= SYMBOL_PT[1] and SYMBOL_PT[0] <= o['height'] <= SYMBOL_PT[1]:
             mark = [round((o['x0'] + o['x1']) / 2, 1), round((o['top'] + o['bottom']) / 2, 1)]
