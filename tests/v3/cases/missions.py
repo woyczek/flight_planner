@@ -1709,13 +1709,14 @@ R = f'{M} [data-pane=registry]'
 _REG_READ = f"!!document.querySelector('{R} [data-regcount]') && !document.querySelector('{R} [data-rstate=checking]') && !document.querySelector('{R} [data-regcount]').textContent.includes('…')"
 
 
-def reg_open(c, texts=None, target='missions', button=True, docs=None):
+def reg_open(c, texts=None, target='missions', button=True, docs=None, aero=False):
     """Seeds the invented registry, opens Missions, then the Registry screen (the button, or the address) and waits for every file to be read;
-    docs: JSON documents seeded with the opening (c.open), none by default."""
+    docs: JSON documents seeded with the opening (c.open), none by default; aero: the published base seeded too (c.open aero: a code it does not know is
+    « absent », not « not checked »)."""
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_REG_CLEAR)
     c.js(_TEXTS_JS, texts or _REG_TEXTS)
-    c.open(target, wait=False, app='company', **({'docs': docs} if docs else {}))
+    c.open(target, wait=False, app='company', aero=aero, **({'docs': docs} if docs else {}))
     if button:
         c.until(f"!!document.querySelector('{M} [data-do=regopen]')", timeout=15000, what='the Registry button')
         c.tap(f'{M} [data-do="regopen"]')
@@ -2731,8 +2732,8 @@ def _del_place(c, sel):
     c.tap(sel)
 
 
-def _ed_open(c, text):
-    reg_open(c, [[_ED_TEXTS[0][0], _ED_TEXTS[0][1]], ['missions/X_REG/X-001A/missionX-001A.yaml', text]])
+def _ed_open(c, text, aero=False):
+    reg_open(c, [[_ED_TEXTS[0][0], _ED_TEXTS[0][1]], ['missions/X_REG/X-001A/missionX-001A.yaml', text]], aero=aero)
     c.tap(f'{R} [data-rowid="X-001A"]')
     c.tap(f'{R} [data-regsheet] [data-do="edmodify"]')
 
@@ -3382,10 +3383,10 @@ def n209(c):
     c.js(_REG_CLEAR)
 
 
-def _l3_open(c, width, mission=None):
-    """SOG-0482 lot 3: opens the workshop (unveiled) on the fixture of the lists at `width`."""
+def _l3_open(c, width, mission=None, aero=False):
+    """SOG-0482 lot 3: opens the workshop (unveiled) on the fixture of the lists at `width`; aero: the published base seeded (reg_open)."""
     c.page.set_viewport_size({'width': width, 'height': c.height})
-    _ed_open(c, mission or _LOT3_MISSION)
+    _ed_open(c, mission or _LOT3_MISSION, aero=aero)
     ed_reveal(c)
     c.until(f"document.querySelectorAll('{E} [data-atflow] [data-kind=drawer]').length === 5", timeout=10000, what='the five drawers')
 
@@ -15597,7 +15598,9 @@ def n246(c):
 def n247(c):
     want = {'fr': 'Terrain inconnu : indiquez sa position.', 'en': 'Unknown airfield: enter its position.', 'de': 'Unbekannter Flugplatz: Position angeben.', 'es': 'Aeródromo desconocido: indique su posición.'}[c.lang]
     for width in (390, 1280):
-        _l3_open(c, width)
+        # the published base seeded: since 056c22d2f5 (14 Dec 2026, K1713) a code is « unknown » only when the base ANSWERS that it does not have it; without
+        # a base the field says « non vérifié : base aéronautique indisponible » (state 'unavailable'), never « inconnu »
+        _l3_open(c, width, aero=True)
         for k in ('dep', 'arr'):
             _end_open(c, k)
             c.until(f"document.querySelector('{E} [data-adline=ed{k}]')?.dataset.state === 'unknown'", timeout=10000, what=f'the base answers: the code of the {k} is unknown')
