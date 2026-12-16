@@ -6376,10 +6376,10 @@ def _k1846_turn(c, trouble):
             proc.wait(timeout=30)
 
 
-@case('K1849', 'No export is made while the verdicts or the delivered file cannot be read (the relay, 16 Dec 2026): held by another program, a folder in its place, or not to be looked at — the gesture and the list are '
+@case('K1851', 'No export is made while the verdicts or the delivered file cannot be read (the relay, 16 Dec 2026): held by another program, a folder in its place, or not to be looked at — the gesture and the list are '
       'refused and nothing is written, since the export would leave without what is already delivered and the next commit would take it out of the suite; only a file that is not there counts as « none »', 'K',
       tags=('chart-pages',), static=True, rule='The same family as K1846: what cannot be read is never written over')
-def k1849(c):
+def k1851(c):
     A = _mod()
     import charts_delivery as D
     import charts_verdict as CV
