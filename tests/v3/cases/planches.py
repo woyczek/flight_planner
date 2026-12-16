@@ -851,6 +851,8 @@ def l1409(c):
     if fr:
         c.eq(c.js(_SHIP)['rows'][-1], ['LFXD · Approche à vue', 'page 1 · retrait du verdict (calage à la main)'], 'in the list, the verdict withdrawn is named')
     c.tap('[data-planches] [data-ship-cancel]')
+    c.js("() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '✕').forEach(b => b.click())")
+    c.settle()
     _shot(c, 'L1409_a_exporter')
     c.tap('[data-planches] [data-gesture=withdrawUndo]')
     c.until("(window.__pl.withdrawUndos || []).length === 1 && !!document.querySelector('[data-planches] [data-gesture=withdraw]')", what='the withdrawal is cancelled')
@@ -865,6 +867,9 @@ def l1409(c):
     if fr:
         c.until("/retrait dans l’export/.test(document.querySelector('[data-planches] [data-ship-exported]')?.textContent || '')", what='the line of the export, with the withdrawal')
         c.ok(' et 1 retrait dans l’export\u202f: ils partiront' in c.text('[data-planches] [data-ship-exported]'), c.text('[data-planches] [data-ship-exported]'), 'calibrations and the withdrawal, each under its name')
+        c.js("() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '✕').forEach(b => b.click())")
+        c.settle()
+        _shot(c, 'L1409_dans_l_export_mixte')
     _pick(c, SHA['old'], 'LFXD', 'pending')
     got = c.js(_FACT)
     c.ok(not {'withdraw', 'withdrawUndo'} & set(c.js(gest)), str(c.js(gest)), 'once written there is no button: it is undone by giving a verdict')
@@ -2446,6 +2451,9 @@ def l1448(c):
             _seen(c, "!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=30000, what='the list, after the reload')
             c.tap('[data-planches] [data-groups] [data-key]:has-text("retrait")')
             _seen(c, "document.querySelector('[data-planches] [data-side] .pl-fact strong')?.textContent === 'Retrait dans l’export, pas encore dans la suite'", timeout=30000, what='the card says the withdrawal is in the export')
+            c.js("() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '✕').forEach(b => b.click())")
+            c.settle()
+            _shot(c, 'L1448_retrait_dans_l_export')
             c.eq((start['pending'], after['pending'], after['refused']), (1, 1, 0), 'the card goes back under « À vérifier »')
             c.ok('retrait à exporter' in word, str(word), 'with « retrait à exporter » on its line')
             c.ok(any('Livrer mes calages' in x for x in waiting), str(waiting), 'the banner is not mute: the export has to be saved again')
