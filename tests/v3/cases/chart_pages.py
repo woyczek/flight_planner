@@ -7101,6 +7101,44 @@ def k1859(c):
         os.remove(calage)
         reading(other)
         c.eq([x[0] for x in seen()], ['pending', 'pending'], 'a verdict with no calage kept (given before): to be judged again, as it was', what='older verdicts')
+        # a launcher of yesterday rewrites the verdicts and never the calage file: the calage kept is used only when it IS the one of the print of the verdict
+        reading(_AUTO_GEOREF)
+        mark(1, 'good')
+        reading(other)
+        page = next(x for x in A.parse(open(d.path(*A.FOLDER, A.NAME), 'rb').read())['pages'] if x['page'] == 1)
+        doc = json.load(open(d.path(*A.FOLDER, CV.NAME), encoding='utf-8'))
+        for v in doc['verdicts']:
+            if v['page'] == 1:
+                v.update({'verdict': 'bad', 'print': CV.print_of(page)})
+        with open(d.path(*A.FOLDER, CV.NAME), 'w', encoding='utf-8') as f:
+            json.dump(doc, f)
+        c.eq(seen()[0], ('refused', other['corners']), 'the verdict changed by an older launcher is shown on ITS calage, never on the one kept for the verdict it replaced', what='older launcher')
+        # over the size of the file: the calages of verdicts that are gone leave, the new one is kept
+        reading(_AUTO_GEOREF)
+        os.remove(calage)
+        os.remove(d.path(*A.FOLDER, CV.NAME))
+        rows = [{'sha256': 'e' * 64, 'page': n, 'print': 'f' * 64, 'georef': _AUTO_GEOREF} for n in range(1, 21)]
+        with open(calage, 'w', encoding='utf-8') as f:
+            json.dump({'schema': 1, 'calages': rows}, f, separators=(',', ':'), sort_keys=True)
+        cap, CV.MAX_CALAGES = CV.MAX_CALAGES, os.path.getsize(calage) + 100      # the file fits, one more calage does not
+        try:
+            mark(1, 'good')
+        finally:
+            CV.MAX_CALAGES = cap
+        c.eq([k[1:2] + (k[0] == s,) for k in CV.calages(d.root)], [(1, True)], 'the new calage is there, the dead ones are gone', what='over the size')
+        # a file that cannot be looked at is not « no file »: never written over
+        before, real = open(calage, 'rb').read(), os.lstat
+
+        def deaf(path, *a, **k):
+            if str(path).endswith(CV.CALAGES):
+                raise PermissionError(13, 'held')
+            return real(path, *a, **k)
+        os.lstat = deaf
+        try:
+            got = (CV.calages(d.root), mark(2, 'good')['ok'])
+        finally:
+            os.lstat = real
+        c.eq((got, open(calage, 'rb').read() == before), ((None, True), True), 'the gesture passes, the file is left as it is', what='not looked at')
     finally:
         D.ROOT, D.position = saved, real_position
         d.close()

@@ -276,18 +276,23 @@ def _body(entries):
 
 CALAGES = 'verdict_calages.json'      # beside the verdicts: the calage that each « good » / « bad » judged (SOG-0938), so that it comes back whatever a later reading says. A file of its own: an older copy of the suite
 # ignores it, where it would drop a verdict that had one key more
+MAX_CALAGES = 4 * MAX_FILE      # a calage is some 400 bytes, a verdict under 200: room for the calage of every verdict that the verdicts file can hold
 
 
 def calages(data):
     """`{ (sha256, page, print): calage record }` of CALAGES, `{}` when there is none, None when the file is not taken (the verdicts then hold as they did without it, and it is not written over). An entry that is not
     taken is left out. Never an exception, never a path."""
     path = os.path.join(AC._under(data, AC.FOLDER), CALAGES)
-    if not os.path.lexists(path):
-        return {}
     try:
-        if not AC._chain_ok(data, AC.FOLDER) or AC._lstat_file(path, MAX_FILE) is None:
+        os.lstat(path)
+    except FileNotFoundError:      # the only « there is none »: a file that cannot be looked at is never written over
+        return {}
+    except OSError:
+        return None
+    try:
+        if not AC._chain_ok(data, AC.FOLDER) or AC._lstat_file(path, MAX_CALAGES) is None:
             return None
-        doc = AC._strict(AC._read_file(path, MAX_FILE), MAX_FILE)
+        doc = AC._strict(AC._read_file(path, MAX_CALAGES), MAX_CALAGES)
         AC._exact(doc, ('schema', 'calages'))
         if doc['schema'] != SCHEMA or not isinstance(doc['calages'], list):
             return None
@@ -309,16 +314,24 @@ def calages(data):
     return out
 
 
-def _keep_calage(data, entries, key, pr, georef):
-    """The calage `georef` that the verdict being written on `key` (print `pr`) judged. Never a refusal of the gesture: what cannot be kept is only not there."""
-    held = calages(data)
-    if held is None or georef is None or 'corners' not in georef:
-        return
-    held[(*key, pr)] = georef
-    if len(held) > MAX_ENTRIES:      # only then: the calages of verdicts that are no longer the page's go
-        held = {k: g for k, g in held.items() if k[:2] == key or (entries.get(k[:2]) or {}).get('print') == k[2]}
+def _calage_body(held):
     rows = [{'sha256': s, 'page': n, 'print': p, 'georef': held[(s, n, p)]} for s, n, p in sorted(held)]
-    _replace(data, CALAGES, json.dumps({'schema': SCHEMA, 'calages': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8'))
+    return json.dumps({'schema': SCHEMA, 'calages': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
+
+
+def _keep_calage(data, entries, key, pr, georef):
+    """The calage `georef` that the verdict being written on `key` (print `pr`) judged. Never a refusal of the gesture: what cannot be kept is only not there, and said in one line of the launcher's window."""
+    if georef is None or 'corners' not in georef:
+        return
+    held, why = calages(data), 'unreadable'
+    if held is not None:
+        held[(*key, pr)] = georef
+        body = _calage_body(held)
+        if len(held) > MAX_ENTRIES or len(body) > MAX_CALAGES:      # only then: the calages of verdicts that are no longer the page's go
+            body = _calage_body({k: g for k, g in held.items() if k[:2] == key or (entries.get(k[:2]) or {}).get('print') == k[2]})
+        why = _replace(data, CALAGES, body, MAX_CALAGES)
+    if why:
+        say_unread('Calage jugé non gardé', data, [(CALAGES, why, os.path.join(AC._under(data, AC.FOLDER), CALAGES))])
 
 
 def _write(data, entries):
@@ -326,9 +339,9 @@ def _write(data, entries):
     return 'too-many' if len(entries) > MAX_ENTRIES else _replace(data, NAME, _body(entries))
 
 
-def _replace(data, name, body):
+def _replace(data, name, body, limit=MAX_FILE):
     """Atomically (temporary file beside it, fsync, replace). The folder of the chart file must exist (it is never created here) and neither it nor the target may be a link. Closed code or None."""
-    if len(body) > MAX_FILE:
+    if len(body) > limit:
         return 'too-large'
     folder = AC._under(data, AC.FOLDER)
     if not AC._chain_ok(data, AC.FOLDER) or not AC._real_dir(folder):
