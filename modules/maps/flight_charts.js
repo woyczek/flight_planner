@@ -93,9 +93,11 @@ function filePages(read, url, cycle) {
 }
 /** Les feuilles calées d'une ligne de procédure (SID, STAR, approche) : celles de sa fiche (overlaysOf, la clé d'AeroDB ou les pages liées), et À DÉFAUT celles de SA
  *  carte (l'ergonome, 15/12 : « superposer, c'est poser l'image calée : il ne faut que la carte et son calage » — la fiche ne sert qu'à tracer la procédure). Le même
- *  overlaysOf, sur les pages de la carte, au genre de la carte. */
+ *  overlaysOf, sur les pages de la carte, au genre de la carte. Une ligne sans fiche ni clé ne prend JAMAIS la page calée d'une autre carte du même genre
+ *  (D389 : l'ILS 13L calée n'est pas la carte de la RNP 31R). */
 function procLays(read, kind, rec, url, cycle) {
-  const mine = overlaysOf(read, kind, rec);
+  // sans fiche ni clé, rien de « sa fiche » : overlaysOf sans fiche rend TOUTES les pages calées du genre (celle d'une autre approche du terrain)
+  const mine = rec?.id || rec?.overlay ? overlaysOf(read, kind, rec) : [];
   return mine.length || !GENRE[kind] ? mine : overlaysOf({
     ...read,
     pages: filePages(read, url, cycle)
