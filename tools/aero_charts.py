@@ -941,21 +941,29 @@ def _stamp(now):
     return (now or datetime.datetime.now(datetime.timezone.utc)).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+class HeldIndex(Exception):
+    """The previous chart file is there and cannot be read now: nothing replaces it (what the owner judged is in it)."""
+
+
 def _previous(folder, counts_info):
     """The previous file, read by THE validation function (never the source of a current page); a refused one is renamed `pages.json.refused` (one kept, replaced) and the build goes on."""
     path = os.path.join(folder, NAME)
     try:
         st = os.lstat(path)
-    except OSError:
+    except FileNotFoundError:
         return None
+    except OSError:
+        raise HeldIndex from None
     counts_info['present'] = True
     ok = stat.S_ISREG(st.st_mode) and not getattr(st, 'st_file_attributes', 0) & REPARSE and st.st_size <= MAX_FILE      # getsize BEFORE any opening
     doc = None
     if ok:
         try:
             doc = parse(_read_file(path, MAX_FILE))
-        except (Refused, OSError):
+        except Refused:
             doc = None
+        except OSError:
+            raise HeldIndex from None
     if doc is not None:
         counts_info['entries'] = len(doc['pages'])
         return doc
@@ -1144,7 +1152,11 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     if not _chain_ok(data, FOLDER):
         return {'ok': False, 'reason': 'unsafe-folder'}
     pinfo = {'present': False, 'entries': 0, 'kept_stale': 0, 'retired': 0, 'refused': False}
-    previous = _previous(folder, pinfo) if os.path.isdir(folder) else None
+    try:
+        previous = _previous(folder, pinfo) if os.path.isdir(folder) else None
+    except HeldIndex:
+        L.write_manifest(data, lman_out)      # the reads are kept
+        return {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
     derived = merge(catalogue, framed(review, frames, geometry), native, counts, local)
     if previous:      # what the owner judged survives a new reading of the same PDF
         import charts_verdict

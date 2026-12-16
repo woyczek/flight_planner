@@ -138,7 +138,10 @@ def load(data):
             out['refused'] = 'bad-file'
             return out
         st = os.lstat(path)
-    except OSError:
+    except FileNotFoundError:
+        return out
+    except OSError:      # there, but not to be looked at now: never taken for « no verdict », never written over
+        out['refused'] = 'unreadable'
         return out
     if not stat.S_ISREG(st.st_mode) or getattr(st, 'st_file_attributes', 0) & AC.REPARSE or st.st_size > MAX_FILE:
         out['refused'] = 'too-large' if st.st_size > MAX_FILE else 'bad-file'
@@ -178,20 +181,21 @@ def keep_judged(data, previous, derived, listed):
     """A new reading of the SAME PDF never takes away what the owner judged (the ergonomist's condition of 16 December 2026: the reader changes, the chart does not). For each current page of the previous index whose
     verdict applied to it: (a) a page that the new reading lost is kept as it was, while its PDF is still listed (`listed(sha)`); (b) a « good » or « bad » whose calage the new reading computes otherwise, or not at
     all, keeps the calage that was judged. A calage laid by hand and « not a map » apply whatever is read. `derived` ({ (sha256, page): entry }) is changed in place; the verdicts file is only read. Returns the
-    number of pages kept."""
-    known = load(data)['entries']
+    number of pages kept. A verdicts file that is refused (held, not a file) says nothing: EVERY current page is then kept as judged, until a pass that can read it."""
+    got = load(data)
+    known, blind = got['entries'], got['refused'] is not None
     kept = 0
     for e in previous['pages']:
         key = (e['sha256'], e['page'])
         v = known.get(key)
-        if e['state'] != 'current' or not applies(e, v):
+        if e['state'] != 'current' or not (blind or applies(e, v)):
             continue
         new = derived.get(key)
         if new is None:
             if not listed(e['sha256']):
                 continue
             derived[key] = dict(e)
-        elif applies(new, v):
+        elif not blind and applies(new, v):
             continue
         else:
             calage = ('georef', 'why', 'confirmed', 'facts')      # what the print is made of, and what belongs to that calage

@@ -20,6 +20,7 @@ Rules covered
   * K1452 the native reader: a hashed, owned copy under data/local/upload/ read through pdf_guard, a mismatch or a missing library or a stop, and how the build takes it (pages, counts, originals);
   * K1453 the real thing, when the PDF library is there: a generated GeoPDF read by the real child, then the verb builds the file from it (skipped without pypdf).
 """
+import contextlib
 import hashlib
 import json
 import math
@@ -6249,11 +6250,73 @@ def _launcher_api(port):
     return job, lambda body: ask('POST', '/__setup/charts-verdict', body)
 
 
+@contextlib.contextmanager
+def _out_of_reach(path, how):
+    """`path` cannot be read while the block runs: 'held' by another program (its bytes locked, as a synchronisation or a virus scanner does), or a 'folder' stands in its place; put back after."""
+    if how == 'folder':
+        os.rename(path, path + '.aside')
+        os.mkdir(path)
+        try:
+            yield
+        finally:
+            os.rmdir(path)
+            os.rename(path + '.aside', path)
+        return
+    with open(path, 'r+b') as f:
+        if os.name == 'nt':
+            import msvcrt
+            size = os.fstat(f.fileno()).st_size
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, size)
+            try:
+                yield
+            finally:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, size)
+        else:
+            mode = os.fstat(f.fileno()).st_mode
+            os.chmod(path, 0)
+            try:
+                yield
+            finally:
+                os.chmod(path, mode)
+
+
 @case('K1846', 'Nothing the owner judged is lost when the reader changes and everything is read again (the ergonomist, 16 Dec 2026): against the REAL launcher (tools/launch.py on a free port, a throw-away data folder), '
       '« good », « bad », a calage laid by hand and « not a map » are given on the gestures, « Lire les cartes » reads again with another reader than the one that read, and every card keeps its status, its calage and '
-      'its verdict; none goes back to « À vérifier » nor to « Rééditées »', 'K', static=True,
+      'its verdict; none goes back to « À vérifier » nor to « Rééditées ». The same when, during the reading that changes the calages, verdicts.json is held by another program or a folder stands in its place, or the chart '
+      'file itself is held', 'K', static=True,
       rule='The hard condition of the ergonomist: the PDF has not changed, only the reader has')
 def k1846(c):
+    for trouble in (None, ('verdicts.json', 'held'), ('verdicts.json', 'folder'), ('pages.json', 'held')):
+        _k1846_turn(c, trouble)
+    _k1846_index_unread(c)
+
+
+def _k1846_index_unread(c):
+    """The chart file is there and its read fails once, while a rename would still work: the build stops and leaves it, under its own name."""
+    A = _mod()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        path = os.path.join(td, *A.FOLDER, A.NAME)
+        os.makedirs(os.path.dirname(path))
+        body = raw(A, document(A, [entry(A, sha256='a' * 64, aerodrome='LFXA')]))
+        with open(path, 'wb') as f:
+            f.write(body)
+        real = A._read_file
+
+        def unread(p, limit):
+            if os.path.basename(p) == A.NAME:
+                raise PermissionError('held')
+            return real(p, limit)
+        A._read_file = unread
+        try:
+            r = A.build(td)
+        finally:
+            A._read_file = real
+        c.eq((r.get('ok'), r.get('reason')), (False, 'busy'), 'the build stops', what='index unread: the answer')
+        c.eq((os.path.isfile(path) and open(path, 'rb').read() == body, os.path.exists(path + '.refused')), (True, False), 'and the chart file is left as it was, under its own name', what='index unread: the file')
+
+
+def _k1846_turn(c, trouble):
     from cases.planches import _trial_launcher
     A = _mod()
     import aero_chart_local as L
@@ -6295,12 +6358,19 @@ def k1846(c):
             judged, _ = cards()
             want = seen(judged)
             c.eq([want[n][0] for n in (1, 2, 3, 4, 5)], ['verified', 'refused', 'verified', 'not-a-map', 'verified'], 'the five are judged', what='judged')
+            said = 'quiet' if trouble is None else f'{trouble[0]} {trouble[1]}'
+            if trouble is not None:
+                with _out_of_reach(d.path(*A.FOLDER, trouble[0]), trouble[1]):
+                    v = job('charts-build', {})
+                c.eq(L.read_manifest(d.root)['tool'], L.tool_print(), 'the charts WERE read again while the file was out of reach', what=f'{said} reread')
+                after, stale = cards()
+                c.eq((seen(after), stale), (want, 0), 'once the file is back, every card is as it was judged', what=f'{said} keeps')
             for turn in ('first', 'second'):
                 v = job('charts-build', {})
-                c.eq(v.get('state'), 'done', str(v)[:400], what=f'{turn} reading')
+                c.eq(v.get('state'), 'done', str(v)[:400], what=f'{said} {turn} reading')
                 after, stale = cards()
-                c.eq((seen(after), stale), (want, 0), 'every card keeps its status, its verdict and its calage; none is left as reissued', what=f'{turn} reading keeps')
-                c.eq(L.read_manifest(d.root)['tool'], L.tool_print(), 'the charts WERE read again, by the reader of this build', what=f'{turn} reread')
+                c.eq((seen(after), stale), (want, 0), 'every card keeps its status, its verdict and its calage; none is left as reissued', what=f'{said} {turn} reading keeps')
+                c.eq(L.read_manifest(d.root)['tool'], L.tool_print(), 'the charts WERE read again, by the reader of this build', what=f'{said} {turn} reread')
         finally:
             proc.terminate()
             proc.wait(timeout=30)
