@@ -396,14 +396,24 @@ def plan(data, ctx=None):
             'toExport': sum(1 for _k, _x, s in items if s == 'todo'), 'exported': sum(1 for _k, _x, s in items if s == 'exported'), 'localOnly': local_only}
 
 
+def held(ctx, root=None):
+    """What the page needs to say how sure its count is: `inExport` (entries of the export as read), `matched` (those of them that are delivered as they are) and `deliveredAbsent` (the suite that the launcher
+    runs from has no delivered file: everything then counts as not delivered; said in its window with that folder, which it prints at start anyway)."""
+    absent = not os.path.lexists(suite_path(root))
+    if absent:
+        CV.say_unread('Calages livrés', ctx['data'], [(f'fichier absent de {root or ROOT}', 'absent', None)])
+    same = sum(1 for k, x in ctx['export'].items() if k in ctx['delivered'] and canon(x) == canon(ctx['delivered'][k]))
+    return {'inExport': len(ctx['export']), 'matched': same, 'deliveredAbsent': absent}
+
+
 def delivery(data, root=None):
-    """`base/charts { action: 'delivery' }` (READ ONLY): `{ ok: True, repo, toExport, exported, delivered, localOnly, entries, truncated, dropped }` — the counts of the three states and the LIST of what the export
+    """`base/charts { action: 'delivery' }` (READ ONLY): `{ ok: True, repo, toExport, exported, delivered, localOnly, entries, truncated, dropped, inExport, matched, deliveredAbsent }` — the counts of the three states and the LIST of what the export
     adds to the delivered file, each in the closed fields of a card (`sha256`, `page`, `icao`, `verdict`, `was`, `kind` (the genre of the page), `name`, `runway`); never a path. `dropped`: the entries
     that the three files lost on reading (counted, never served). On the workstation that delivers, a plan that cannot be computed is REFUSED, `{ ok: False, reason: 'busy' | 'unavailable', busy }` (`busy` as the frame reads it: ctx.launcher.state): zeros would
     empty the block without a word. Elsewhere (no git folder: nothing is drawn) the counts are zeros."""
     ctx = context(data, root)
     p = plan(data, ctx)
-    out = {'ok': True, 'repo': has_repo(root), 'dropped': {'local': ctx['localDropped'], 'delivered': ctx['deliveredDropped'], 'export': ctx['exportDropped']}}
+    out = {'ok': True, 'repo': has_repo(root), 'dropped': {'local': ctx['localDropped'], 'delivered': ctx['deliveredDropped'], 'export': ctx['exportDropped']}, **held(ctx, root)}
     if not p['ok']:
         if out['repo']:
             return {'ok': False, 'reason': p['reason'], 'busy': p['reason'] == 'busy', 'cause': p['cause']}

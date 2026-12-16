@@ -5223,7 +5223,7 @@ def k1804(c):
            'was withdrawn': {**wd, 'was': 'withdrawn'}, 'field more': {**row, 'path': 'C:\\x'}, 'missing': {k: v for k, v in row.items() if k != 'icao'}, 'bidi name': {**row, 'name': 'ILS‮27'}, 'name 201': {**row, 'name': 'x' * 201},
            'runway 37': {**row, 'runway': '37'}, 'upper sha': {**row, 'sha256': 'A' * 64}, 'boolean page': {**row, 'page': True}}
     body = ("const row=" + json.dumps(row) + ",wd=" + json.dumps(wd) + ",card=" + json.dumps(card) + ",bad=" + json.dumps(bad) + ";"
-            "const plan=(x={})=>({ok:true,repo:true,dropped:{local:0,delivered:0,export:0},toExport:1,exported:0,delivered:5,localOnly:2,entries:[row,wd],truncated:0,...x});"
+            "const plan=(x={})=>({ok:true,repo:true,dropped:{local:0,delivered:0,export:0},toExport:1,exported:0,delivered:5,localOnly:2,entries:[row,wd],truncated:0,inExport:2,matched:1,deliveredAbsent:false,...x});"
             "const G=CP.gestures,asked=[];const J=(res)=>async()=>async b=>{asked.push(b);if(res instanceof Error)throw res;return res;};"
             "const pg={sha256:'a'.repeat(64),page:1,icao:'LFXA'};"
             "return {names:Object.keys(G).sort(),"
@@ -6947,6 +6947,8 @@ def k1855(c):
       '(« dans l\'export » once saved) and counted; judged back to the delivered one it is « livré » again, whatever an older export holds; another edition of the chart is said, not applied', 'K',
       tags=('chart-pages',), static=True, rule='The ergonomist, 16 Dec 2026: the banner counts only the entries of HIS export that are absent from the delivered file; identical → « livré »; different → his wins')
 def k1858(c):
+    import contextlib
+    import io
     import shutil
     A = _mod()
     import charts_delivery as D
@@ -6991,6 +6993,8 @@ def k1858(c):
         c.eq((mark(4, 'not-a-map'), banner()), (True, (1, 0, [4])), 'one of his that is not delivered waits', what='new')
         D.deliver(d.root)
         c.eq((banner(), sorted(held())), ((0, 1, [4]), [1, 2, 3, 4]), 'the banner counts his export less what is delivered; the export holds both', what='n - m')
+        said = lambda: {k: D.delivery(d.root)[k] for k in ('inExport', 'matched', 'delivered', 'deliveredAbsent')}  # noqa: E731
+        c.eq(said(), {'inExport': 4, 'matched': 3, 'delivered': 3, 'deliveredAbsent': False}, 'the two numbers that say how sure the count is', what='numbers')
         # judged otherwise than what is delivered: his wins
         c.eq(mark(2, 'manual'), True, 'judged otherwise', what='other verdict')
         c.eq((seen(2), banner()), ([('verified', 'todo', 'local')], (1, 1, [2, 4])), 'his wins, and it waits', what='different')
@@ -7008,6 +7012,11 @@ def k1858(c):
         os.remove(export)
         c.eq((seen(1, 2, 3), banner()), ([('verified', 'delivered', 'delivered'), ('not-a-map', 'delivered', 'delivered'), ('verified', 'delivered', 'delivered')], (0, 0, [])), 'a delivered entry is applied and is never in the banner',
              what='delivered alone')
+        os.remove(D.suite_path())      # a launcher that runs from a suite with no delivered file: said, never read as « nothing delivered » without a word
+        window = io.StringIO()
+        with contextlib.redirect_stdout(window):
+            got = D.delivery(d.root)
+        c.eq((got['deliveredAbsent'], got['delivered'], 'fichier absent de ' + root in window.getvalue()), (True, 0, True), 'the absent file is said, with the folder', what='absent')
     finally:
         D.ROOT, D.position = saved, real_position
         d.close()

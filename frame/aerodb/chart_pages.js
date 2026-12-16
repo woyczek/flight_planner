@@ -488,8 +488,7 @@
   }
 
   // SOG-0855 voie (B) : les lignes de circuit que le lecteur de l'auteur a lues sur la VAC (base/charts { action: 'circuits' }). Listes FERMÉES de tools/aero_chart_local.py (mêmes
-  // valeurs) : une valeur hors liste, un champ de plus ou de moins refuse TOUTE la réponse. Le lecteur ne rend que des lignes (piste, main) : jamais un verdict ; le verdict par
-  // piste est calculé ICI, et « absent » n'y est jamais calculé : l'absence se prouve (FORMAT-VAC.md, conditions a à f), un lecteur qui la rendra aura sa propre forme.
+  // valeurs) : une valeur hors liste, un champ de plus ou de moins refuse TOUTE la réponse. Le lecteur ne rend que des lignes (piste, main) : jamais un verdict ; le verdict par piste est calculé ICI, et « absent » n'y est jamais calculé : l'absence se prouve (FORMAT-VAC.md, conditions a à f), un lecteur qui la rendra aura sa propre forme.
   const CIRCUIT_REASONS = ['not-read', 'newer-reader', 'obsolete', 'unreadable'],
     CIRCUIT_UNREAD = ['unsupported-circuit-layout', 'circuit-unread', 'ambiguous-turn-association', 'page-bound', 'failed'],
     CIRCUIT_HANDS = ['MG', 'MD'],
@@ -551,8 +550,7 @@
   }
 
   /** Le verdict de chaque piste d'une lecture revalidée : [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof, why, check }]. Une ligne MG seule : `mg` ; MD seule : `md` ; les deux : `two-hands` (les deux
-   *  tracés, jamais un choix). `unread` est le DOUTE (jamais « absent » : l'absence se prouve, le lecteur n'en rend pas) et dit POURQUOI dans `why`, une liste fermée (WHY, SOG-0855 durcissement) : `piste-non-trouvee`
-   *  (une piste de la base ou demandée n'a aucune ligne sur la VAC, ou une ligne lue porte une piste que la liste OFFICIELLE du terrain ne connaît pas), `plusieurs-candidats` (`ambiguous-turn-association`),
+   *  tracés, jamais un choix). `unread` est le DOUTE (jamais « absent » : l'absence se prouve, le lecteur n'en rend pas) et dit POURQUOI dans `why`, une liste fermée (WHY, SOG-0855 durcissement) : `piste-non-trouvee` (une piste de la base ou demandée n'a aucune ligne sur la VAC, ou une ligne lue porte une piste que la liste OFFICIELLE du terrain ne connaît pas), `plusieurs-candidats` (`ambiguous-turn-association`),
    *  `detecteur-en-echec` (`failed`), `page-illisible` (moins de pages lues que de pages ; ou `page-bound` pour une piste sans aucune main : un lecteur qui abandonne sur une borne ne contredit pas la main d'un autre) ; les deux autres motifs de la liste de l'utilisateur (page-image, texte-et-dessin-en-conflit) demandent un
    *  verdict du lecteur que cette réponse ne porte pas. `unsupported-circuit-layout` et `circuit-unread` sont normaux (une page sans circuit). Un doute de la lecture touche toutes les pistes (sauf l'abandon sur une borne, piste par piste). `proof` : null.
    *  Le recoupement des seuils est fait ICI, par l'assembleur, jamais par le lecteur, et il est ASYMÉTRIQUE (la VAC fait foi pour le tour de piste ; la base peut manquer d'une piste : herbe, FATO, terrain sans AD 2.12) :
@@ -1239,7 +1237,7 @@
   /** La livraison (SOG-0903 lot B2) : les verdicts du pilote qui partent avec la prochaine version. `chartDeliveryPlan()` : base/charts { action: 'delivery' } (lecture seule, forme FERMÉE de tools/charts_delivery.py) →
    *  { state: 'ok', repo (un dépôt git à la racine : le poste de l'auteur), toExport, exported, delivered, entries: [{ sha256, page, icao, verdict, kind, was? (le verdict retiré), name?, runway? }], truncated, dropped } | { state: 'busy' | 'unavailable' |
    *  'no-launcher' | 'paired' | 'refused' }. `chartDeliver()` : { ok: true, written } | { ok: false, reason, causes?: [{ file, count, cards: [{ icao, page?, kind?, name?, runway? }], more }] } (busy, no-repo, nothing, too-many, too-large, invalid, bad-file, unavailable, unwritable) ; `chartWithdraw({ sha256, page, icao })` et
-   *  `chartWithdrawUndo(...)` : comme `chartVerdict`, la carte relue ({ state: 'ok', card }) ; raisons : unknown, no-delivered, local-verdict, exported. */
+   *  `chartWithdrawUndo(...)` : comme `chartVerdict`, la carte relue ({ state: 'ok', card }) ; raisons : unknown, no-delivered, local-verdict, exported. Un refus dit sa cause en forme fermée (`causeOk`, `unread`). */
   const D_KINDS = ['good', 'bad', 'not-a-map', 'manual', 'withdrawn'],
     D_ROW = ['sha256', 'page', 'icao', 'verdict', 'kind'],
     D_REASONS = ['busy', 'no-repo', 'nothing', 'too-many', 'too-large', 'invalid', 'bad-file', 'unavailable', 'unwritable'];
@@ -1256,8 +1254,6 @@
       ...r
     };
   }
-
-  // le refus de l'export dit sa cause (charts_delivery.causes) : par fichier, le compte, sept cartes au plus et le reste ; forme fermée
   const causeCard = r => plain(r) && !['sha256', 'verdict', 'was'].some(k => own(r, k)) && deliveryRow({
     sha256: '0'.repeat(64),
     page: 1,
@@ -1267,8 +1263,6 @@
   }) !== null;
   const causeOk = x => plain(x) && Object.keys(x).length === 4 && ['verdicts', 'export', 'delivered'].includes(x.file) && int(x.count, 1,
     1e9) && int(x.more, 0, 1e9) && Array.isArray(x.cards) && x.cards.length <= 7 && x.cards.every(causeCard);
-
-  // les fichiers que le lanceur n'a pas lus (charts_delivery.plan `cause`) : forme fermée, transmise telle quelle
   const unread = r => Array.isArray(r?.cause) && r.cause.length <= 4 && r.cause.every(x => plain(x) && Object.keys(x).length === 2 && [
     'index', 'verdicts', 'export', 'delivered'
   ].includes(x.file) && ['absent', 'busy', 'unreadable', 'bad-file', 'too-large'].includes(x.why)) ? {
@@ -1287,12 +1281,15 @@
         state: 'refused',
         reason: 'bad-shape'
       },
-      keys = ['ok', 'repo', 'dropped', 'toExport', 'exported', 'delivered', 'localOnly', 'entries', 'truncated'];
+      keys = ['ok', 'repo', 'dropped', 'toExport', 'exported', 'delivered', 'localOnly', 'entries', 'truncated', 'inExport', 'matched',
+        'deliveredAbsent'
+      ];
     if (res.ok !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res, k)) || typeof res.repo !== 'boolean' || !
       plain(res.dropped) || Object.keys(res
         .dropped).length !== 3 || !['local', 'delivered', 'export'].every(k => int(res.dropped[k], 0, 1e9)) || !int(res.toExport, 0,
         1e6) || !int(res.exported, 0, 1e6) || !int(res.localOnly, 0, 1e6) || !
-      int(res.delivered, 0, 1e6) || !int(res.truncated, 0, 1e6) || !Array.isArray(res.entries) || res.entries.length > 2000) return bad;
+      int(res.delivered, 0, 1e6) || !int(res.truncated, 0, 1e6) || !int(res.inExport, 0, 1e6) || !int(res.matched, 0, res.inExport) ||
+      typeof res.deliveredAbsent !== 'boolean' || !Array.isArray(res.entries) || res.entries.length > 2000) return bad;
     const rows = res.entries.map(deliveryRow);
     if (rows.includes(null)) return bad;
     return {
@@ -1304,6 +1301,9 @@
       localOnly: res.localOnly,
       entries: rows,
       truncated: res.truncated,
+      inExport: res.inExport,
+      matched: res.matched,
+      deliveredAbsent: res.deliveredAbsent,
       dropped: {
         ...res.dropped
       }
