@@ -11701,7 +11701,7 @@ def l170(c):
     c.eq(_L170_DOWNLOAD[lang] in line().lower(), False, 'the line does not say to download', what='no download advice')
     c.eq([gone(), line()], [[], ''], 'zones up to date, publication behind, Publier live: NO orange line (a line whose advice is already followed is false; the card « Publier la base » says what is left)', what='coherent line')
     c.eq([c.count('[data-all-fresh]'), norm(c.text('[data-update-all]') or '').count(norm(_trow('allFresh', lang))), c.count('[data-build] [data-verb=update]'), norm(c.text('[data-update-all] [data-verb=all]'))],
-         [0, 0, 0, norm(_UT('updateN', lang).replace('{n}', '1'))], '« Tout est à jour. » is not said, the base-only button is absent (nothing to rebuild) and « Tout mettre à jour (1) » counts the publication', what='no all-fresh')
+         [0, 0, 0, norm(_trow('updateAll', lang))], '« Tout est à jour. » is not said, the base-only button is absent (nothing to rebuild) and « Tout mettre à jour » has NO count (the publication is its final step, counted by the card « Publier la base »)', what='no all-fresh')
     shot('coherent')
     shot('coherent_publish', '[data-publish]')
     # ---- b. witness 1: one zone is to rebuild AND the published cycle is gone by — the advice is the old one, to download and rebuild
@@ -20007,7 +20007,7 @@ def k1821(c):
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-update-all] [data-verb=all]') && !!document.querySelector('[data-publish] [data-verb=publish]')", timeout=12000, what='the sentence, « Tout mettre à jour » and the Publier card')
     pub = _publish_state(c)
     c.eq([lines(), c.count('[data-all-fresh]'), pub['disabled'], norm(c.text('[data-update-all] [data-verb=all]')), c.count('[data-build] [data-verb=update]')],
-         [[], 0, False, norm(_UT('updateN', lang).replace('{n}', '1')), 0], 'no orange line, no mark, no « Tout est à jour. »; « Publier la base » is live and « Tout mettre à jour (1) » counts the publication', what='publication due')
+         [[], 0, False, norm(_trow('updateAll', lang)), 0], 'no orange line, no mark, no « Tout est à jour. »; « Publier la base » is live and « Tout mettre à jour » has no count', what='publication due')
     c.eq(norm(c.text('[data-update-all] [data-update-plan]')), norm(_UT('doLine', lang).replace('{l}', _trow('doPublishNow', lang))), 'what the button does: only the publication', what='plan')
     posts = len(st['posts'])
     c.tap('[data-update-all] [data-verb=all]')
@@ -20125,4 +20125,42 @@ def k1823(c):
     t = body()
     c.eq([norm(W[k]) in t for k in ('stale', 'today', 'toPub', 'pub')], [False] * 4, 'no repository: no « Cycle dépassé », no « publié aujourd\u2019hui », no « À publier », no « publier une seule fois »', what='no word')
     c.ok(norm(W['pub']) not in what(), what(), 'the button does not promise a publication')
+    c.check_errors()
+
+
+@case('K1824', 'Données: « n à faire » of a section is ONE function — the button « Tout mettre à jour (n) » is the sum of the « n à faire » of the sections (the zones of the base, then each other set of the chain), and the marker of « Sources de données » says only what is to redo on this workstation, or « à jour » (a published cycle behind with the zones of the post up to date is not counted)',
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the ergonomist, 16 Dec 2026 (the three counts of the capture « done »): « à faire » means what the button does on THIS workstation; « Tout mettre à jour (n) » : n est la SOMME des « n à faire » des sections ; l'état PUBLIÉ n'est pas additionné par le repère de « Sources de données »")
+def k1824(c):
+    lang = c.lang
+    li = ['fr', 'en', 'de', 'es'].index(lang)
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    _sync_cfg(c, True)
+    st = _launcher(c, [], verbs=_VERBS, sync=_L170_SYNC)    # a repository; France is published a cycle behind (the default fixture) and the zones of the post are up to date
+    c.page.add_init_script(_SYNC_JS)
+    st['status'] = _ALL_OK()
+    cfg, _ = _fixture()
+    _open(c, _sized(cfg))
+    _all_open(c)
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read')
+    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { ok: TX.d4.stOk[i], todo: TX.d4.stTodo[i] } }", li)
+    fold = lambda g: norm(c.js(f"(e => e ? ((e.querySelector('.d-fstate') || {{}}).textContent || '') : null)(document.querySelector('details[data-group={g}] > summary'))") or '')
+    # ---- 1. the zones of the post are up to date: the published cycle behind is not « to redo here »
+    c.eq(fold('sources'), norm(W['ok']), 'the marker of « Sources de données » says « à jour »: the zones of the post are up to date, the published cycle behind is the card of the publication', what='sources up to date')
+    c.ok(c.count('details[data-group=sources] details[data-set][data-state=stale-cycle]') >= 1, c.count('details[data-group=sources] details[data-set][data-state=stale-cycle]'), 'its rows still say « Cycle dépassé » (the fact of the publication stays)')
+    # ---- 2. the button counts the sum of the sections
+    sections = c.js("async () => { const C = await import('/modules/data/chain.js'); const plan = C.chainPlan(); return { n: C.chainCount(plan), sets: plan.runs.map(r => [r.set, C.setStateOf(r.set).n]) } }")
+    n_btn = sections['n']
+    others = sum(max(1, (s[1] or 0)) for s in sections['sets'] if s[0] != 'base')
+    label = norm(c.text('[data-state-head] [data-update-row] button') or '')
+    c.eq(label, norm(_UT('updateN', lang).replace('{n}', str(n_btn))) if n_btn else norm(_trow('updateAll', lang)), 'the label of the button is its count', what='label')
+    c.ok(n_btn is None or n_btn >= others, [n_btn, sections['sets']], 'the count contains the « n à faire » of every other set of the chain, one function (setStateOf)')
+    # ---- 3. a zone of the post that is NOT up to date: the marker counts it
+    st['status'] = lambda args: _status({z: (_zst('stale', _NEWER) if z == 'fr' else _zst('up-to-date')) for z in (args.get('zones') or [])})
+    c.page.reload()
+    _head(c)
+    _all_open(c)
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read again')
+    mark = fold('sources')
+    c.ok(mark and mark != norm(W['ok']), mark, 'a zone to rebuild on the post: the marker of « Sources de données » counts it (« n à faire »)')
     c.check_errors()

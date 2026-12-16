@@ -89,6 +89,7 @@ export function setStateOf(set) {
     n: st.n || f.n
   } : st;
 }
+const PUBLICATION_ONLY = new Set(['unpublished', 'stale-age']);
 /** L'état d'une liste de lignes de jeux (les lignes utilisées dont la publication est suivie) : { k: 'ok' | 'todo' | 'unknown' | 'none', n }. */
 export function rowsState(all) {
   const rows = all.filter(r => r.status === 'used' && r.kind !== 'none');
@@ -100,7 +101,8 @@ export function rowsState(all) {
     k: 'unknown',
     n: 0
   };
-  const n = rows.filter(r => r.attention).length;
+  // le repère dit ce qui est à refaire SUR CE POSTE : un état qui ne parle que de la publication (« à publier », « plus de 28 jours », un cycle publié dépassé alors que les zones du poste sont à jour) n'y est pas compté ; il est dit par sa ligne et par la carte « Publier la base »
+  const n = rows.filter(r => r.attention && !(PUBLICATION_ONLY.has(r.state) || r.state === 'stale-cycle' && r.localDone)).length;
   return {
     k: n ? 'todo' : 'ok',
     n
@@ -239,8 +241,9 @@ function doesText(plan) {
 /** Le nombre du bouton : les zones de la base que le lanceur dit à traiter, plus un par autre jeu à mettre à jour ; sans état lu, seulement le nombre de jeux. */
 export function chainCount(plan = chainPlan()) {
   const sc = updateScope(),
-    others = plan.runs.filter(r => r.set !== 'base').length;
-  return sc.known ? sc.n + others + (plan.publish && !plan.runs.length ? 1 : 0) : null; // la publication due, seule, compte pour un
+    others = plan.runs.filter(r => r.set !== 'base');
+  // « n à faire » d'une section : UNE fonction, setStateOf, lue par le repère du pli de la section et par ce compte (zones de la base, puis chaque autre jeu de la chaîne pour son propre « n à faire », au moins un) ; la publication n'y est pas : elle est l'étape finale du bouton, comptée par la carte « Publier la base »
+  return sc.known ? sc.n + others.reduce((s, r) => s + Math.max(1, setStateOf(r.set).n || 0), 0) : null;
 }
 /** Le bouton « Tout mettre à jour (n) » de l'en-tête : la chaîne de tous les jeux (base, procédures, points VFR, appareils : une seule question, une seule publication) ; quand seule la base a quelque chose à faire, le même bouton lance la mise à jour de la base. Rend { plan, gate, html (le bouton, son point d'attention), what (la phrase qui dit ce qu'il fait) }. */
 export function chainButton(off = false) {
@@ -256,7 +259,7 @@ export function chainButton(off = false) {
     plan,
     gate,
     only,
-    html: `<button type="button"${missingList().length ? '' : ' class="primary"'} data-verb="${only ? 'update' : 'all'}"${gate.disabled || off ? ' disabled' : ''}>${esc(off ? tt(TX.upd.update) : n === null ? tt(TX.updateAll) : tt(TX.upd.updateN, { n }))}${attnDot(attnOf('base') || attnOf('proc'), attnOf('base') ? staleBy() : '')}</button>`,
+    html: `<button type="button"${missingList().length ? '' : ' class="primary"'} data-verb="${only ? 'update' : 'all'}"${gate.disabled || off ? ' disabled' : ''}>${esc(off ? tt(TX.upd.update) : !n ? tt(TX.updateAll) : tt(TX.upd.updateN, { n }))}${attnDot(attnOf('base') || attnOf('proc'), attnOf('base') ? staleBy() : '')}</button>`,
     what: doesText(plan)
   };
 }

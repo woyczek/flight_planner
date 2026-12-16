@@ -303,6 +303,8 @@ export function rowOf(src, env) {
     flags.unpublished = flags.old = false;
     row.oldestSource = null;
   }
+  // les zones nourries par cette source sont toutes à jour SUR CE POSTE (l'état du lanceur) : un cycle publié dépassé n'est alors plus à refaire ici, seulement à publier (le repère du pli ne le compte pas)
+  row.localDone = part === 'base' && row.fed.length > 0 && row.fed.every(z => env.local?.[z]?.state === 'up-to-date');
   row.cycle = cycleName(env.airac, row.cycleDate);
   row.ageDays = env.noPublish ? null : ageDays(row.at, env.now);
   flags.stale = flags.absent || env.noPublish ? null : staleLevel(env.airac, row.cycleDate, env.now);

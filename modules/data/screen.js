@@ -742,7 +742,7 @@ const foldSpan = v => v.word ? ` <span class="d-fstate" data-fold-state="${v.k}"
 /** L'état tiré de la publication d'un pli de jeu (procédures, points VFR, aéronefs, météo) : celui que foldView complète de ce que le lanceur dit du jeu. */
 function foldRowsState(id) {
   const g = (S.groups || []).find(x => x.id === id);
-  return id === 'vfr' ? setStateOf('vfr') : rowsState(g ? [...g.rows, ...g.more] : []);
+  return ['proc', 'vfr', 'aircraft'].includes(id) ? setStateOf(id) : rowsState(g ? [...g.rows, ...g.more] : []);
 }
 /** Redit l'état des plis des jeux sur place, sans redessiner l'écran : la liste du cycle (`datasets`) arrive après le premier dessin, ou change après une opération. */
 export function refreshFoldStates() {
@@ -802,9 +802,9 @@ function groupsHtml() {
   return {
     base: `<section class="d-basegroup" data-group="base">${panelsHtml('base')}</section>`,
     rest: `${pub ? '' : `<p class="f-warn" data-error="publication">${esc(tt(TX.pubError))}</p>`}${S.d.zones ? '' : `<p class="f-warn" data-error="zones">${esc(tt(TX.zonesError))}</p>`}${S.d.byState ? '' : `<p class="f-warn" data-error="states">${esc(tt(TX.statesError))}</p>`}${[
-      fold('proc', tt(TX.groups.proc), rowsState(rows(proc)), procBody),
+      fold('proc', tt(TX.groups.proc), setStateOf('proc'), procBody),
       fold('vfr', tt(TX.d4.foldVfr), setStateOf('vfr'), panelsHtml('vfr')),
-      fold('aircraft', tt(TX.groups.aircraft), rowsState(rows(air)), airBody),
+      fold('aircraft', tt(TX.groups.aircraft), setStateOf('aircraft'), airBody),
       fold('weather', tt(TX.groups.weather), rowsState(rows(wx)), wxBody),
       fold('sources', tt(TX.d4.foldSources), rowsState(srcRows), srcBody)
     ].join('')}`
@@ -826,7 +826,7 @@ function groupsOf() {
 /** L'état par zone du lanceur vient d'arriver ou de changer (status.js) : si l'état d'une ligne de jeu en dépend, l'écran se redessine ; sinon rien ne bouge (le seul coût est le recalcul des groupes). */
 export function refreshRows() {
   if (!S?.body || !S.d || !S.groups) return;
-  const key = gs => JSON.stringify((gs || []).flatMap(g => [...g.rows, ...g.more].map(r => [r.id, r.state])));
+  const key = gs => JSON.stringify((gs || []).flatMap(g => [...g.rows, ...g.more].map(r => [r.id, r.state, r.localDone])));
   if (key(groupsOf()) !== key(S.groups)) render();
 }
 /** L'écran : l'en-tête, la couverture, « Tout mettre à jour », les groupes, le journal. */
