@@ -1855,5 +1855,14 @@ def k1871(c):
             jobs.start('base', 'build', {})
             jobs.cur.thread.join(5)
         c.eq(len(jobs.reads), J.Jobs.READS_KEPT, 'the kept jobs are bounded', what='bound')
+        heavy = 'x' * (J.Jobs.READS_WEIGHT // 2 + 1)      # two of them are over the weight that is kept
+        jobs.registry[('base', 'status')] = (lambda job, a, ctx: {'ok': True, '_text': heavy}, lambda a: {})
+        ids = []
+        for _ in range(3):
+            ids.append(jobs.start('base', 'status', {})['job'])
+            jobs.cur.thread.join(5)
+        jobs.start('base', 'build', {})
+        jobs.cur.thread.join(5)
+        c.eq([jobs.view(i).get('state') for i in ids], [None, None, 'done'], 'the heavy results are bounded by their weight: the last one kept stays, the older ones leave', what='weight')
     finally:
         gate.set()

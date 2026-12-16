@@ -205,6 +205,23 @@ def shielded(job):
     return f() if f else contextlib.nullcontext()
 
 
+def _weight(value, cap):
+    """Le poids approché (signes) du résultat qu'un travail gardé retient : les textes, et 8 pour toute autre valeur ; le compte s'arrête passé `cap`."""
+    total, left = 0, [value]
+    while left and total <= cap:
+        x = left.pop()
+        if isinstance(x, (str, bytes)):
+            total += len(x)
+        elif isinstance(x, dict):
+            left.extend(x.keys())
+            left.extend(x.values())
+        elif isinstance(x, (list, tuple)):
+            left.extend(x)
+        else:
+            total += 8
+    return total
+
+
 class Job:
     """Un travail : son état lisible par la page, ses aides (étape, journal), l'annulation demandée, et la sortie des zones
     rendue par une page sans fenêtre (token, put, take)."""
@@ -225,6 +242,7 @@ class Job:
         self.gap = None  # (verbe, départ d'avant, départ de ce travail) : voir Jobs._give_back
         self.seen = time.time()   # le dernier signe de vie du travail (une étape, une ligne de journal, un battement) : Jobs.vitals dit s'il est vivant, silencieux ou bloqué (SOG-0245)
         self.thread = None        # le fil qui exécute le verbe (Jobs.start)
+        self.weight = None        # le poids de son résultat, compté une fois, fini (Jobs._keep_read)
         self.procs = []           # les processus que le verbe a lancés et déclarés (track) : un travail libéré les arrête
         self.released = False     # libéré par le lanceur (Jobs.release_job) : ce que le fil abandonné écrira ensuite est perdu
         self.cancel_at = None     # l'heure de la demande d'arrêt, si elle a été faite
@@ -559,6 +577,7 @@ class Jobs:
             pass
 
     READS_KEPT = 32
+    READS_WEIGHT = 16 * 1024 * 1024      # le POIDS des résultats gardés, pas seulement leur nombre (le texte d'un journal de vol : 64 Mo au plus, stats/output)
     MAX_READS = 6      # SOG-0384 (Sécurisation) : au plus six lectures parallèles EN COURS à la fois (l'écran en lance trois à l'ouverture), comptées sous le verrou : une page ne peut pas en lancer cent (READS_KEPT ne borne que ce qui est GARDÉ) ; la septième : le refus « occupé » (409)
 
     def _start_read(self, key, fn, a, author, why='', screen=''):
@@ -582,6 +601,16 @@ class Jobs:
             if self.reads[old].data['state'] == 'running':
                 break
             self.reads.pop(old)
+        done = [(i, r) for i, r in self.reads.items() if r.data['state'] != 'running' and r.data['ended']]
+        for _, r in done:
+            if r.weight is None:
+                r.weight = _weight(r.data['result'], self.READS_WEIGHT)
+        heavy = sum(r.weight for _, r in done)
+        for i, r in done[:-1]:      # le dernier gardé reste, si lourd soit-il : sa page ne l'a peut-être pas encore pris
+            if heavy <= self.READS_WEIGHT:
+                break
+            heavy -= r.weight
+            del self.reads[i]
 
     def _run_read(self, job, fn, a):
         try:
