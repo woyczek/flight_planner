@@ -24,6 +24,9 @@ import {
   displayName,
   isDoubt
 } from '../../frame/lib/procedures.js';
+import {
+  isCode
+} from '../../frame/lib/adnames.js'; // un code de terrain, celui d'une hélistation du SIA compris (SOG-0465)
 import * as CN from '../../frame/lib/chart_notes.js'; // SOG-0821 : ce que la carte publiée d'une approche imprime (avec Carburant)
 import {
   TX
@@ -974,7 +977,7 @@ export function runwayArrows(toC, zoom) {
   // les autres terrains dessinés (S.adHits du dernier dessin), leurs pistes lues à la demande (wantDrawnRunways), fines
   const own = new Set([r.dep, r.arr].filter(Boolean).map(x => String(x).toUpperCase()));
   for (const h of S.adHits || []) {
-    const icao = String(h.a?.icao || '').toUpperCase(),
+    const icao = MapsRender.adCode(h.a),
       list = S.runways?.get(icao);
     if (!icao || own.has(icao) || !list?.length) continue;
     for (const rw of list) {
@@ -1015,7 +1018,7 @@ export function wantRunways(icaos) {
   const A = S?.ctx.aerodb;
   if (!A?.runways) return;
   const M = S.runways ||= new Map(),
-    ask = [...new Set((icaos || []).map(i => String(i || '').toUpperCase()).filter(i => /^[A-Z0-9]{4}$/.test(i) && !M.has(i)))];
+    ask = [...new Set((icaos || []).map(i => String(i || '').toUpperCase()).filter(i => isCode(i) && !M.has(i)))];
   if (!ask.length) return;
   for (const i of ask) M.set(i, undefined);
   return Promise.all(ask.map(i => Promise.resolve().then(() => A.runways(i)).then(l => [i, l || []], () => [i, []]))).then(got => {
@@ -1026,7 +1029,7 @@ export function wantRunways(icaos) {
 }
 /** Les pistes des terrains dessinés au dernier dessin, de près (au-dessus de runwayZoom). */
 export function wantDrawnRunways(zoom) {
-  if (zoom >= S.runwayZoom) wantRunways((S.adHits || []).map(h => h.a?.icao));
+  if (zoom >= S.runwayZoom) wantRunways((S.adHits || []).map(h => MapsRender.adCode(h.a)));
 }
 /** SOG-0388 (l'utilisateur, 16/11 : « z-order des cartouches rwy sous les twy » ; l'ergonome : les surfaces, puis les traits, puis TOUS
  *  les cartouches) : repeint, à la place prise par drawRunways (w.numAt), chaque numéro de piste au-dessus de ce que la couche sol vient

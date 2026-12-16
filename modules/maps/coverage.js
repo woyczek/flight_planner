@@ -4,6 +4,9 @@
 // (coverPins) ; sans aerodb.coverage la couche n'est pas proposée et rien d'autre ne change.
 
 import {
+  isCode
+} from '../../frame/lib/adnames.js';
+import {
   S,
   esc,
   tt,
@@ -33,7 +36,6 @@ const LEVELS = ['green', 'orange', 'red'],
     orange: 'warn',
     red: 'err'
   },
-  AD_CODE = /^[A-Z0-9]{4}$/,
   up = s => String(s ?? '').trim().toUpperCase();
 /** Couleur d'un niveau pour une feuille de style (pastille de la légende, de la carte du terrain). */
 export const covColor = level => `var(--sog-${TOKEN[level]})`;
@@ -58,7 +60,7 @@ export const covAvail = () => !!S && typeof S.ctx.aerodb?.coverage === 'function
 function entry(icao) {
   const c = C(),
     k = up(icao);
-  if (!AD_CODE.test(k)) return null;
+  if (!isCode(k)) return null; // un code de terrain, celui d'une hélistation du SIA compris (SOG-0465)
   if (!c.cache.has(k)) {
     c.cache.set(k, undefined);
     c.want.add(k);

@@ -27,6 +27,11 @@
   // deux) : la route arrive déroulée (une route Sibérie → Alaska va de 177° à 195°), les données d'aerodb sont en
   // [-180, 180[ ; une donnée se compare et se dessine à la copie la plus proche de la vue (nearLon), une longitude
   // envoyée à un service ou comparée à un polygone d'aerodb est enroulée (wrapLon, rendue telle quelle si elle y est déjà).
+  // le code d'un terrain (COPIE de CODE et isCode de frame/lib/adnames.js, SOG-0465 : quatre signes, ou le code de liste d'une hélistation du SIA,
+  // deux lettres et trois chiffres) ; une fiche de la base le porte dans icao (l'indicateur OACI), sinon dans id (« LF354 », une hélistation
+  // hospitalière sans indicateur) : adCode le rend, en capitales, ou '' (l'utilisateur, 16 déc. 2026 : « ces zones devraient être cliquables »)
+  const AD_CODE = /^(?:[A-Z0-9]{4}|[A-Z]{2}[0-9]{3})$/,
+    adCode = a => [a?.icao, a?.id].map(v => String(v ?? '').trim().toUpperCase()).find(v => AD_CODE.test(v)) || '';
   const nearLon = (lon, ref) => +lon + 360 * Math.round((ref - lon) / 360),
     wrapLon = lon => lon >= -180 && lon < 180 ? +lon : ((((+lon + 180) % 360) + 360) % 360) - 180;
 
@@ -656,7 +661,10 @@
     const ad = on(profile, 'aerodromes'),
       nv = on(profile, 'navaids'),
       ob = on(profile, 'obstacles');
-    if (!(ad || nv || ob)) return {
+    // les terrains GARDÉS (ceux du vol, l'épinglé, le consulté : l'ergonome, 16 déc. 2026, « un calque éteint ne cache jamais un terrain que le pilote a
+    // choisi ») sont dessinés quels que soient leur genre et l'état des calques
+    const kept = (look?.kept || []).filter(a => Number.isFinite(+a?.lat) && Number.isFinite(+a?.lon) && adCode(a));
+    if (!(ad || nv || ob || kept.length)) return {
       ads: [],
       navs: []
     };
@@ -671,7 +679,14 @@
       navOk = n => n.kind === 'ILS' ? on(profile, 'navIls') : n.kind === 'NDB' ? on(profile, 'navNdb') : n.kind === 'DME' ? on(profile,
         'navDme') : n.kind === 'TACAN' || n.tacan ? on(profile, 'navTacan') : on(profile, 'navVor');
     const pxDeg = toC(c.lat, c.lon + 1).x - toC(c.lat, c.lon).x,
-      ads = ad ? (data.aerodromes || []).filter(adOk) : [];
+      ads0 = ad ? (data.aerodromes || []).filter(adOk) : [],
+      keptCodes = new Set(kept.map(adCode)),
+      // un terrain gardé est pris dans les données lues quand il y est (sa fiche entière), sinon tel que l'écran le donne ; marqué `end` : sa place
+      // passe avant les autres et il échappe au plafond du nombre (aero_symbols.js drawPoints)
+      ads = [...ads0.filter(a => !keptCodes.has(adCode(a))), ...kept.map(k => ({
+        ...((data.aerodromes || []).find(a => adCode(a) === adCode(k)) || k),
+        end: true
+      }))];
     // les terrains, des plus gros aux plus petits, au plus un par 12 000 px² de la vue (≈ 60 sur un écran de bureau) ; le symbole suit le
     // zoom : à 60 % sous COVER_ZOOM, pleine taille à partir de runwayZoom (SPEC § 3, « Density »)
     const zNow = zoomOf(pxDeg),
@@ -686,7 +701,7 @@
       H,
       scale,
       font: +el(profile, 'pointFont') * PT * scale,
-      aerodromes: ad,
+      aerodromes: ad || kept.length > 0,
       navaids: nv,
       obstacles: ob,
       obstacleMin: +el(profile, 'obstacleMin') || 300,
@@ -1496,6 +1511,9 @@
     plan = null,
     // onRoute : les codes des terrains de la route et du dégagement (SPEC § 3, un terrain écrit une fois) ; null : ceux de route
     onRoute = null,
+    // kept : les terrains GARDÉS, [{ icao | id, lat, lon, name, type… }] — le départ, l'arrivée, le dégagement, l'épinglé, le consulté : dessinés et prenables
+    // quels que soient leur genre et les calques (l'ergonome, 16 déc. 2026)
+    kept = null,
     // view : { W, H } la taille de la vue quand le canevas déborde (10 % de chaque côté) : le zoom effectif est celui de
     // la vue ; null : W × H (SPEC § 5)
     view = null,
@@ -1629,7 +1647,8 @@
           const fixes = [],
             endNavs = [],
             // les terrains de la route (ses bouts, une étape, le dégagement : onRoute) : leur nom est la seule boîte du point
-            routeAds = new Set((onRoute || route.map(p => p?.id)).filter(id => /^[A-Z]{4}$/.test(id || '')));
+            routeAds = new Set((onRoute || route.map(p => p?.id)).map(id => String(id || '').toUpperCase()).filter(id => AD_CODE
+              .test(id)));
           if (ends.size && el(profile, 'fixes') !== false) {
             const byId = new Map((data.navaids || []).map(n => [n.id, n]));
             for (const e of ends.values()) {
@@ -1649,13 +1668,13 @@
           pts = drawPoints(c, {
             ...shown,
             // un terrain de la route : son nom est la seule boîte de ce point (rang 1, toujours écrit, SPEC § 3)
-            aerodromes: adName || routeAds.size ? (shown.aerodromes || []).map(a => a.icao && (adName || routeAds.has(a.icao)) ?
-            {
+            aerodromes: adName || routeAds.size ? (shown.aerodromes || []).map(a => adCode(a) && (adName || routeAds.has(adCode(
+              a))) ? {
               ...a,
               ...(adName ? {
-                label: adName(a) || a.icao
+                label: adName(a) || adCode(a)
               } : {}),
-              ...(routeAds.has(a.icao) ? {
+              ...(routeAds.has(adCode(a)) ? {
                 end: true
               } : {})
             } : a) : shown.aerodromes,
@@ -1667,7 +1686,8 @@
               navaids: true
             }
           } : profile, cov, coverZoom, mission ? null : {
-            runwayZoom
+            runwayZoom,
+            kept
           });
           drawFixes(c, fixes, toC, W, H, scale, pl);
           // les pistes des terrains (vecteurs de seuil et numéros), juste après eux : leurs numéros prennent leur place avant les
@@ -1854,6 +1874,8 @@
     vrpCode,
     vrpNorm,
     dedupeVrp,
+    /** Le code d'une fiche de terrain : son indicateur OACI, sinon son code de liste (une hélistation du SIA), en capitales ; '' sans code de terrain. */
+    adCode,
     zoneKey,
     visibleAt,
     atZoom,

@@ -6,6 +6,9 @@
 // est une entrée non fiable : tout est borné, un texte reste un texte.
 
 import {
+  isCode
+} from '../../frame/lib/adnames.js'; // un code de terrain : l'OACI ou celui de la liste du SIA (« LF354 », une hélistation : SOG-0465)
+import {
   S,
   esc,
   tt,
@@ -69,7 +72,7 @@ export function altnSanitize(raw) {
   for (const t of raw.list.slice(0, 40)) {
     if (list.length >= MAX) break;
     const icao = typeof t?.icao === 'string' ? t.icao.toUpperCase() : '';
-    if (!/^[A-Z0-9]{4}$/.test(icao) || seen.has(icao) || !num(t.lat, -90, 90) || !num(t.lon, -180, 180) || (t.state !== 'ok' && t.state !==
+    if (!isCode(icao) || seen.has(icao) || !num(t.lat, -90, 90) || !num(t.lon, -180, 180) || (t.state !== 'ok' && t.state !==
         'warn')) continue;
     seen.add(icao);
     // SOG-0544 : les heures de la phrase (wx-outside : at ; wx-nocat : a et b) ; une heure absente ou hors motif écarte CETTE raison, le terrain reste « à vérifier »

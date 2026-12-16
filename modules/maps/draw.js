@@ -106,7 +106,8 @@ import {
   covFlush
 } from './coverage.js';
 import {
-  adTitle
+  adTitle,
+  isCode
 } from '../../frame/lib/adnames.js';
 import {
   chooseLayout,
@@ -336,6 +337,52 @@ function drawFindPin(ctx, toC) {
   ctx.fillStyle = '#fff';
   ctx.fill();
   ctx.restore();
+}
+
+// ---------------------------------------------------------------- terrains gardés
+/** Les terrains GARDÉS (l'ergonome, 16 déc. 2026 : « un calque éteint ne cache jamais un terrain que le pilote a choisi ») : le départ et l'arrivée du vol, son
+ *  dégagement, le terrain épinglé (sa feuille ouverte, une recherche comprise) et celui d'une consultation ouverte — dessinés et prenables quels que soient leur
+ *  genre (une hélistation du SIA, « LF128 ») et l'état des calques. Leur fiche est demandée une fois à aerodb (S.adRecs) ; sans elle, la position connue (le point
+ *  de la route, la feuille). Rend [{ icao | id, lat, lon, name, … }]. */
+function keptAds(route, altn) {
+  const codes = new Map(),
+    add = (k, p) => {
+      k = String(k || '').trim().toUpperCase();
+      if (!isCode(k) || codes.has(k)) return;
+      codes.set(k, p && Number.isFinite(+p.lat) && Number.isFinite(+p.lon) ? {
+        icao: k,
+        lat: +p.lat,
+        lon: +p.lon,
+        name: p.name || ''
+      } : null);
+    };
+  if (route.length) {
+    add(route[0].id, route[0]);
+    add(route.at(-1).id, route.at(-1));
+  }
+  if (altn) add(altn.id, altn);
+  if (S.vfrPin) add(S.vfrPin, S.vfrCard);
+  if (S.consult?.icao) add(S.consult.icao, null);
+  wantAdRecs([...codes.keys()]);
+  return [...codes].map(([k, f]) => S.adRecs?.get(k) || f).filter(Boolean);
+}
+/** Les fiches des terrains gardés : une demande à aerodb par code (S.adRecs : undefined demandée, null introuvable), le dessin refait à l'arrivée. */
+function wantAdRecs(codes) {
+  const A = S?.ctx?.aerodb;
+  if (!A?.aerodromes) return;
+  const M = S.adRecs ||= new Map(),
+    ask = codes.filter(k => !M.has(k));
+  if (!ask.length) return;
+  for (const k of ask) M.set(k, undefined);
+  Promise.all(ask.map(k => Promise.resolve().then(() => A.aerodromes({
+    icao: k
+  })).then(r => [k, (Array.isArray(r) ? r : []).find(a => MapsRender.adCode(a) === k && Number.isFinite(+a.lat)) || null], () => [k,
+    null
+  ]))).then(got => {
+    if (!S || S.adRecs !== M) return;
+    for (const [k, a] of got) M.set(k, a);
+    if (got.some(([, a]) => a)) schedule();
+  });
 }
 
 // ---------------------------------------------------------------- fond uni : contours des pays
@@ -835,6 +882,8 @@ function draw() {
     plan: pick ? null : planMarks(ctx, toCs),
     // les terrains de la route et le dégagement : leur nom est la seule boîte de leur point (SPEC § 3)
     onRoute: [...route.map(p => p.id), altn?.id],
+    // les terrains gardés : dessinés et prenables quels que soient leur genre et les calques (l'ergonome, 16 déc. 2026)
+    kept: mission ? null : keptAds(route, S.route.altn),
     gc: gcScreen(mission, pick, toC),
     // un vol qui nomme une mission : la vue vol, la mission en surimpression (zones en aplat léger, points à rôle ; SOG-0193 L1)
     aside: !mission && S.missionAside && S.mission ? {

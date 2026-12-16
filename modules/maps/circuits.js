@@ -13,6 +13,9 @@
 // la ligne de la fiche dit sa source (« relu sur la VAC »). L'écart de main entre le relu et le XML n'est pas écrit par la Carte : le journal de la construction le porte.
 
 import {
+  isCode
+} from '../../frame/lib/adnames.js'; // un code de terrain : l'OACI ou celui de la liste du SIA (« LF354 », une hélistation : SOG-0465)
+import {
   S,
   esc,
   tt
@@ -169,7 +172,7 @@ export function tracesSanitize(r) {
 /** Lit les tracés relus d'UN terrain une fois par montage (AeroDB : le lanceur de CE poste ; sans lui, ou sans tracé, rien n'est dit). La Carte redessine, et rafraîchit la fiche du
  *  terrain épinglé, seulement quand un tracé arrive. */
 export function loadTraces(icao) {
-  if (!/^[A-Z0-9]{4}$/.test(icao || '')) return;
+  if (!isCode(icao)) return;
   S.traces ||= new Map();
   if (S.traces.has(icao)) return;
   S.traces.set(icao, 'loading');
@@ -330,7 +333,7 @@ export function vacCircuitsSanitize(r) {
 }
 /** Lit la lecture des circuits de la VAC d'UN terrain une fois par montage ; la fiche du terrain épinglé est rafraîchie quand elle arrive (la VAC lue ne trace rien : rien à redessiner). */
 function loadVacCircuits(icao) {
-  if (!/^[A-Z0-9]{4}$/.test(icao || '')) return;
+  if (!isCode(icao)) return;
   S.vacCirc ||= new Map();
   if (S.vacCirc.has(icao)) return;
   S.vacCirc.set(icao, 'loading');
@@ -346,7 +349,7 @@ function loadVacCircuits(icao) {
 /** Les pistes d'UN terrain (aerodb.runways) : [{ id (sans « RW »), lat, lon (le seuil, null sans lui) }] ; une lecture par montage, la Carte redessinée et la fiche rafraîchie à
  *  l'arrivée (la main réglementaire et les flèches de main en dépendent). */
 function loadRunways(icao) {
-  if (!/^[A-Z0-9]{4}$/.test(icao || '')) return;
+  if (!isCode(icao)) return;
   S.rwGeo ||= new Map();
   if (S.rwGeo.has(icao)) return;
   S.rwGeo.set(icao, 'loading');
@@ -385,7 +388,7 @@ const recip = id => {
 };
 /** L'état des cartes d'UN terrain sans VAC lue (aerodb.chartState) : { none: vrai seulement quand AeroDB dit « aucune carte » } ; une lecture par montage. */
 function loadChartState(icao) {
-  if (!/^[A-Z0-9]{4}$/.test(icao || '')) return;
+  if (!isCode(icao)) return;
   S.chartStates ||= new Map();
   if (S.chartStates.has(icao)) return;
   S.chartStates.set(icao, 'loading');
@@ -595,7 +598,7 @@ export function circuitEvents() {
       const b = e.target.closest('[data-circuit-report]');
       if (!b) return;
       const icao = b.dataset.circuitReport;
-      if (!/^[A-Z0-9]{4}$/.test(icao)) return;
+      if (!isCode(icao)) return;
       e.preventDefault();
       S.ctx?.reportProblem?.({
         kind: 'bug',

@@ -23,6 +23,9 @@
 // (« Piste 27 · celle de BRAVO 3A », S.choose.rwyBy) ; le choix du volet (pane_model.js : sel) reste le seul état de ce qui est choisi, rendu à Carburant à « Terminer ».
 
 import {
+  isCode
+} from '../../frame/lib/adnames.js'; // un code de terrain : l'OACI ou celui de la liste du SIA (« LF354 », une hélistation : SOG-0465)
+import {
   S,
   tt,
   esc,
@@ -132,7 +135,7 @@ export function chooseAsk(ctx) {
  *  ({ sel, pend, open, hl }, paneState de frame/lib/pane_model.js) ; model : paneModel(input, state), refait quand la sélection,
  *  l'attente ou le dépliage changent (pas au survol) ; hits : les cadres touchables du dernier dessin. */
 function askOf(side, icao, fromCard = false, consult = null) {
-  if (side !== 'dep' && side !== 'arr' || (icao && !/^[A-Z0-9]{4}$/.test(icao)) || ![null, 'off', 'altn'].includes(consult) || (consult && !
+  if (side !== 'dep' && side !== 'arr' || (icao && !isCode(icao)) || ![null, 'off', 'altn'].includes(consult) || (consult && !
       icao)) return null;
   return {
     side,

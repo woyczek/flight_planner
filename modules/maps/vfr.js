@@ -31,7 +31,8 @@ import {
   adChartsHtml
 } from './ad_charts.js'; // SOG-0850 : la section « Cartes » de la fiche
 import {
-  adLabel
+  adLabel,
+  isCode
 } from '../../frame/lib/adnames.js';
 import {
   covCard
@@ -72,11 +73,16 @@ export const TAP_R = 22;
 export function adAt(x, y) {
   let best = null,
     bd = TAP_R;
+  // TOUT terrain dessiné est prenable (le relais, 16 déc. 2026), une hélistation sans indicateur OACI comprise : son code est celui de sa fiche (MapsRender.adCode)
   for (const h of S.adHits || []) {
-    const d = Math.hypot(h.x - x, h.y - y);
-    if (d <= bd && h.a?.icao) {
+    const d = Math.hypot(h.x - x, h.y - y),
+      k = MapsRender.adCode(h.a);
+    if (d <= bd && k) {
       bd = d;
-      best = h.a;
+      best = h.a.icao === k ? h.a : {
+        ...h.a,
+        icao: k
+      };
     }
   }
   return best;
@@ -95,7 +101,7 @@ export function endAt(x, y) {
   let best = null,
     bd = TAP_R;
   for (const id of new Set([r?.dep || pts[0]?.id, r?.arr || pts.at(-1)?.id].map(k => String(k || '').toUpperCase()).filter(k =>
-      /^[A-Z0-9]{4}$/.test(k)))) {
+      isCode(k)))) { // un code de terrain, celui d'une hélistation du SIA compris (SOG-0465 : la forme CODE d'adnames.js)
     const at = adPos(id),
       p = at && viewPt(at.lat, at.lon),
       d = p ? Math.hypot(p.x - x, p.y - y) : Infinity;
@@ -145,7 +151,8 @@ export function fieldAt(x, y) {
 function vrpAt(x, y) {
   const d = h => Math.hypot(h.x - x, h.y - y),
     a = adAt(x, y),
-    da = a ? d((S.adHits || []).find(h => h.a === a)) : Infinity,
+    // le point du terrain pris par adAt : par son code (adAt rend une copie de la fiche d'une hélistation, l'identifiant de liste en icao)
+    da = a ? d((S.adHits || []).find(h => MapsRender.adCode(h.a) === a.icao)) : Infinity,
     hl = (S.vfrHits || []).filter(h => d(h) <= 22).sort((p, q) => d(p) - d(q))[0],
     ly = (S.vrpHits || []).filter(h => d(h) <= 22).sort((p, q) => d(p) - d(q))[0],
     best = [hl && [d(hl), hl], ly && [d(ly), ly]].filter(Boolean).sort((p, q) => p[0] - q[0])[0];
@@ -193,7 +200,8 @@ export function vrpTap(x, y) {
 }
 /** Position d'un terrain : celle de la carte (terrains dessinés, données lues), sinon celle des points de la route. */
 function adPos(icao) {
-  const a = (S.adHits || []).find(h => h.a.icao === icao)?.a || (S.data?.data?.aerodromes || []).find(x => x.icao === icao) || (S.route
+  const a = (S.adHits || []).find(h => MapsRender.adCode(h.a) === icao)?.a || (S.data?.data?.aerodromes || []).find(x => MapsRender.adCode(
+    x) === icao) || (S.route
     ?.points || []).find(p => p.id === icao);
   return a && Number.isFinite(+a.lat) && Number.isFinite(+a.lon) ? {
     lat: +a.lat,
@@ -535,7 +543,7 @@ function vfrShown() {
   if (S.preset === 'vfr') {
     const pts = S.route?.points || [];
     for (const p of [pts[0], pts[pts.length - 1]])
-      if (/^[A-Z]{4}$/.test(p?.id || '')) out.add(p.id);
+      if (isCode(String(p?.id || '').toUpperCase())) out.add(p.id);
   }
   return out;
 }

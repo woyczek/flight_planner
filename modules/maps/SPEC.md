@@ -299,6 +299,23 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   the route's own hits: winds, reporting points, airways, beacons) the tooltip says « Great-circle route LFRS → LFML » and « 366 NM … ».
   Not on a mission map, not while choosing on the map. Noreg D125.
 
+### 3.3 Every aerodrome drawn is takeable; the aerodromes of the flight are always drawn (16 Dec 2026)
+
+The user, 16 Dec 2026, on the SIA hospital heliports (LF354 at Rennes, LF128): « ces zones devraient être cliquables, à ce niveau de zoom », and « pour LF128,
+peut-on afficher la VAC ? Si on clique, on affiche les espaces aériens »; the relay: « tout ce qui est dessiné comme terrain est prenable »; the ergonomist: the
+aerodromes of the flight always drawn, the search finds any aerodrome by its code. Cases K1841, K1842, K1843.
+
+- **The code of an aerodrome** is the ICAO indicator, or the code of the SIA list (two letters, three digits: « LF354 ») when it has none — a heliport of the base
+  has `icao` empty and its code in `id`. `MapsRender.adCode(rec)` gives it (render.js `AD_CODE`, a copy of `CODE` of `frame/lib/adnames.js`, SOG-0465: the
+  classic script cannot import the module); the modules use `isCode` of adnames.js. Every gate of the Map that took four signs takes this code: the tap
+  (`vfr.js` `adAt`: every drawn aerodrome, its record's code in `icao`; `endAt`, `vfrShown`, `adPos`, `vrpAt`), the runways (`procs.js` `wantRunways`,
+  `wantDrawnRunways`, `runwayArrows`), the coverage (`coverage.js`), the choosing pane (`choose.js` `askOf`), the circuits and their sheets (`circuits.js`), the
+  alternates proposed by Fuel (`altn.js`).
+- **The kept aerodromes** (`draw.js` `keptAds`, render.js `drawFrame` option `kept`): the ends of the route, the alternate, the aerodrome whose sheet is
+  open (`S.vfrPin`, a search's « Fiche du terrain » included) and the consulted one (`S.consult`) are drawn whatever their kind and the layers, before the
+  others and outside the cap of their number (`end: true`, `lib/aero_symbols.js` `drawPoints`: a V3 divergence); their record is the one read for the view,
+  otherwise the base's (`aerodb.aerodromes({ icao })`, `S.adRecs`), otherwise `{ icao, lat, lon, name }`. Not on a mission map.
+
 ## 4. The screen
 
 - **A direct from the controller** (SOG-0326, 13 Nov): `route.directs[i].trail = { from: { lat, lon }, dropped: [{ lat, lon }…], rejoin: { lat, lon } }` (written by Fuel with the direct, read here only; `directTrails` in `data.js` validates it: the last 20, 60 dropped points, finite bounded numbers, the target `to` still on the route, else nothing is drawn). `drawDirects` (`render_route.js`): layer `directsLost` under `route` = the initial route's abandoned part (`from → dropped → rejoin`) in the route's violet, 2 px, alpha .6; layer `directsDct` over `route` = the direct `from → to` as a SOLID stroke of `pal.direct` (day `#b8860b`, night `#ffd54f`) with a paper edge and the label « DCT » at two fifths of it, on the lower side (never dotted: the dots say the great circle). The simplified drawing carries both (`light.js`). The profile is built from the route's points: it follows the direct.

@@ -1523,7 +1523,8 @@
     };
     let adDrawn = [];
     if (aerodromes) {
-      const ads = (data.aerodromes || []).filter(a => detailed || a.public || a.state).map(a => ({
+      // V3 maps (divergence de la copie du studio) : un terrain gardé par l'écran (`end` : ceux du vol, l'épinglé, le consulté) à toute échelle
+      const ads = (data.aerodromes || []).filter(a => detailed || a.public || a.state || a.end).map(a => ({
         a,
         p: toC(a.lat, a.lon)
       })).filter(x => inside(x.p)).sort((x, y) => (y.a.end ? 1e6 : 0) + AD_RANK(y.a) - (x.a.end ? 1e6 : 0) - AD_RANK(x.a));

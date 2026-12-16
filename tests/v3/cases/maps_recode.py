@@ -6208,7 +6208,8 @@ def d_names(c):
     _ground_open(c)
     c.js("""async () => { const S = window.__mp.S, fx = await S.ctx.aerodb.ground('LFPO'), cnt = {}; for (const it of fx.items) if (it.kind === 'twy' && it.name) cnt[it.name] = (cnt[it.name] || 0) + 1;
       window.__multi = Object.entries(cnt).filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).map(([k]) => k).slice(0, 6);
-      const items = fx.items.concat([{ id: 'ap-U', kind: 'apron', name: 'U', point: [2.3794, 48.7233], line: [[2.376, 48.7225], [2.383, 48.7225], [2.383, 48.7245], [2.376, 48.7245]] },
+      // the apron U east of LFPO's reference point (48.7233, 2.3794), where the aerodrome's symbol is drawn (an aerodrome of the flight always is since 16 Dec 2026), as in D204
+      const items = fx.items.concat([{ id: 'ap-U', kind: 'apron', name: 'U', point: [2.3854, 48.7235], line: [[2.382, 48.7225], [2.389, 48.7225], [2.389, 48.7245], [2.382, 48.7245]] },
                                      { id: 'ap-V', kind: 'apron', name: 'V', point: [2.3858, 48.7263], line: [[2.383, 48.7255], [2.389, 48.7255], [2.389, 48.7272]] }]);
       S.ctx.aerodb.ground = async icao => icao === 'LFPO' ? { ...fx, items } : null; S.ground = null; window.__tx = [];
       const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t) { window.__tx.push(String(t)); return f.apply(this, arguments) }; return true }""")
@@ -7730,7 +7731,9 @@ def d204(c):
     _ground_open(c)
     c.js(_UNHOMONYM_JS)
     c.js("""async () => { const S = window.__mp.S, fx = await S.ctx.aerodb.ground('LFPO');
-      const items = fx.items.concat([{ id: 'ap-U', kind: 'apron', name: 'U', point: [2.3794, 48.7233], line: [[2.376, 48.7225], [2.383, 48.7225], [2.383, 48.7245], [2.376, 48.7245]] }]);
+      // the invented apron U east of the aerodrome's reference point (48.7233, 2.3794: where the symbol of LFPO, an aerodrome of the flight, is always drawn since the
+      // kept aerodromes of 16 Dec 2026 — the base of the bench read no aerodrome here, the symbol was missing and the apron sat on its place)
+      const items = fx.items.concat([{ id: 'ap-U', kind: 'apron', name: 'U', point: [2.3854, 48.7235], line: [[2.382, 48.7225], [2.389, 48.7225], [2.389, 48.7245], [2.382, 48.7245]] }]);
       S.ctx.aerodb.ground = async icao => icao === 'LFPO' ? { ...fx, items } : null; S.ground = null; S.runwayZoom = 11;
       S.runways.set('LFPO', [{ id: '02', lat: 48.7167, lon: 2.3665, qfu: 20 }, { id: '20', lat: 48.7302, lon: 2.3733, qfu: 200 }]); S.rwySigns = []; return true }""")
     _ground_at(c, 15, 1800)
@@ -8642,7 +8645,8 @@ def d227(c):
       rule='SOG-0327 (the user, 13 Nov, validating SOG-0297: « si tu as besoin de supprimer un label, tu laisses le holding point ! quitte à les déplacer légèrement pour éviter l’overlap… Quand tu enlèves le label d’un holding, tu laisses son trait rouge ! LFBD : superposition de deux LNA »): a hold whose name found no free place at its right lost its name and kept a 4 px dot')
 def d228(c):
     _ground_open(c, aerodb=False)
-    c.js("""() => { const S = window.__mp.S, lon = 2.3794, lat = 48.7233, d = 1 / 111320 / Math.cos(lat * Math.PI / 180);
+    # the four holds 400 m east of LFPO's reference point (2.3794, 48.7233): the aerodrome's symbol is drawn there (an aerodrome of the flight always is since 16 Dec 2026)
+    c.js("""() => { const S = window.__mp.S, lon = 2.3848, lat = 48.7233, d = 1 / 111320 / Math.cos(lat * Math.PI / 180);
       const fx = { icao: 'LFPO', cycle: '2026-11-06', source: 'osm', attribution: 'test', items: [
         { id: 't1', kind: 'twy', name: 'T1', line: [[lon - 120 * d, lat], [lon + 120 * d, lat]] },
         { id: 'h1', kind: 'hold', name: 'LN', point: [lon, lat] }, { id: 'h2', kind: 'hold', name: 'LNA', point: [lon + 5 * d, lat] },
@@ -8650,10 +8654,10 @@ def d228(c):
       S.ctx.aerodb.ground = async icao => icao === 'LFPO' ? fx : null; window.__rc = [];
       const P = CanvasRenderingContext2D.prototype, o = P.fillRect; P.fillRect = function (x, y, w, h) { if (h === 16 && w > 8) window.__rc.push([String(this.fillStyle), Math.round(x), Math.round(y), Math.round(w), h]); return o.apply(this, arguments) }; return true }""")
     c.js("() => { window.__mp.S.ground = null; return true }")
-    _ground_at(c, 17, 1500, (2.3794, 48.7233))
+    _ground_at(c, 17, 1500, (2.3848, 48.7233))
     c.until("() => { const g = window.__mp.S.ground; return !!g && g.hits && g.hits.length >= 4 }", timeout=8000, what='the four holds and the taxiway are drawn')
     c.js("() => { window.__rc = []; return true }")
-    _ground_at(c, 17, 1200, (2.37941, 48.72331))   # one more drawing, recorded
+    _ground_at(c, 17, 1200, (2.38481, 48.72331))   # one more drawing, recorded
     g = c.js("() => { const g = window.__mp.S.ground; return { marks: g.holdMarks, holds: (g.signs || []).filter(s => s.kind === 'hold').map(s => s.id).sort(), nsigns: (g.signs || []).length, rc: window.__rc } }")
     c.eq(g['marks'], 4, 'every holding point keeps its red mark, named or not', what=str(g))
     c.eq(g['holds'], ['LM', 'LN', 'LNA'], 'the three names are all written: they moved instead of being dropped', what=str(g))
@@ -15039,8 +15043,10 @@ _RWY0857_MEASURE = """() => { const S = window.__mp.S, g = S.ground, cv = S.canv
   const ll = Math.hypot(b.x - a.x, b.y - a.y) || 1;
   for (let u = 0; u <= 40; u += .25) { const t = u / ll, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, d = Math.abs((x - st.a.x) * (st.b.y - st.a.y) - (y - st.a.y) * (st.b.x - st.a.x)) / Math.hypot(st.b.x - st.a.x, st.b.y - st.a.y);
     if (d < st.wpx / 2 - 1) { const p = px(x, y); if (p.a > 200 && p.b > p.g + 40 && p.r > p.g + 40) purple++ } }
-  // the name of the aerodrome, a label of the route (the pass placed it: window.__mapPass, layer routeLabels): the part of its box that lies on the band must still show the name's purple above it
-  const nm = (window.__mapPass || []).find(x => x.layer === 'routeLabels' && x.key === 'LFZZ' && x.r); let onb = 0, namePurple = 0;
+  // the name of the aerodrome, a label of the route (the pass placed it: window.__mapPass, layer routeLabels): the part of its box that lies on the band must still show the name's purple above it;
+  // or, when the aerodrome's symbol is drawn (an aerodrome of the flight always is since 16 Dec 2026, the base read or not), the symbol's name (layer points) and the route writes none
+  const pass = window.__mapPass || [], nm = pass.find(x => x.layer === 'routeLabels' && x.key === 'LFZZ' && x.r) || pass.find(x => x.layer === 'points' && x.key === 'LFZZ' && x.r);
+  let onb = 0, namePurple = 0;
   if (nm) for (let y = Math.floor(nm.r.y0); y <= nm.r.y1; y++) for (let x = Math.floor(nm.r.x0); x <= nm.r.x1; x++) {
     const d = Math.abs((x - st.a.x) * (st.b.y - st.a.y) - (y - st.a.y) * (st.b.x - st.a.x)) / Math.hypot(st.b.x - st.a.x, st.b.y - st.a.y);
     if (d < st.wpx / 2 - 1) { onb++; const p = px(x, y); if (p.a > 200 && p.b > p.g + 40 && p.r > p.g + 40) namePurple++ } }
@@ -15052,7 +15058,7 @@ _RWY0857_MEASURE = """() => { const S = window.__mp.S, g = S.ground, cv = S.canv
   const onBand = (g.signs || []).filter(s => s.kind === 'twy').filter(s => { const d = Math.abs((s.x - st.a.x) * nx + (s.y - st.a.y) * ny), ext = Math.abs(nx) * s.w / 2 + Math.abs(ny) * s.h / 2;
     const t = ((s.x - st.a.x) * dx + (s.y - st.a.y) * dy) / (l * l); return t > -.05 && t < 1.05 && d < st.wpx / 2 + ext }).map(s => s.id);
   const r = [...g.cache.values()].find(x => x.items), named = r.items.filter(i => i.kind === 'twy' && i.name).map(i => [i.name, g.drawn.get(i.id) === true]);
-  return { strips: g.strips.length, wpx: st.wpx, band: Math.min(...band), ink, twy, purple, holds: bars.length, holdsSeen: seen, nameOnBand: onb, namePurple, onBand, missing: [...new Set(named.filter(n => !n[1]).map(n => n[0]))] } }"""
+  return { strips: g.strips.length, wpx: st.wpx, band: Math.min(...band), ink, twy, purple, holds: bars.length, holdsSeen: seen, nameOnBand: onb, namePurple, nameLayer: nm ? nm.layer : null, onBand, missing: [...new Set(named.filter(n => !n[1]).map(n => n[0]))] } }"""
 
 
 @case('D390', 'SOG-0857: on an aerodrome the RUNWAY is the strongest thing at every zoom the ground shows — a wide opaque band from threshold to threshold, above the taxiways (thin and pale), under the pilot\'s route; no taxiway name on the band, none lost for it',
@@ -15077,8 +15083,11 @@ def d390(c):
     c.ok(r['ink'] > 190 if c.tone == 'night' else r['ink'] < 70, f'{r["ink"]}', 'the ink of the band is the strongest against the basemap: near black by day, near white at night (a dark basemap, below)')
     c.ok(r['twy'] <= 170, f'{r["twy"]}', 'a taxiway line is pale (alpha at most .65) — the runway is stronger than any taxiway')
     c.ok(r['purple'] > 0, f'{r["purple"]}', 'the route of the flight is drawn ABOVE the band (purple pixels inside it)')
-    c.ok(r['nameOnBand'] > 0, f'{r}', 'the name of the aerodrome overlaps the band here (the case means something)')
-    c.ok(r['namePurple'] > 0, f'{r}', 'the name of the aerodrome is drawn ABOVE the band (its purple shows on it)')
+    if r['nameLayer'] == 'routeLabels':
+        c.ok(r['nameOnBand'] > 0, f'{r}', 'the name of the aerodrome overlaps the band here (the case means something)')
+        c.ok(r['namePurple'] > 0, f'{r}', 'the name of the aerodrome is drawn ABOVE the band (its purple shows on it)')
+    else:   # the aerodrome's symbol is drawn (kept aerodromes, 16 Dec 2026): its name, written by the symbol, is set beside the band, never under it
+        c.eq([r['nameLayer'], r['nameOnBand']], ['points', 0], 'the name of the aerodrome is written by its symbol, off the band', what=f'{r}')
     c.eq(r['holds'], 6, 'the six hold bars of the ground file are drawn', what=f'{r}')
     c.eq(r['holdsSeen'], 6, 'all six hold bars are visible: no taxiway name covers one (it slides along its stretch, or drops)', what=f'{r}')
     c.eq(r['onBand'], [], 'no taxiway name sits on the band', what=f'{r}')
@@ -17836,3 +17845,74 @@ def k1844(c):
     c.eq(r['parts'], [{'t': 'NEPIX', 'b': True}, {'t': ' · IAF', 'b': True, 's': True}], '« NEPIX · IAF », the role smaller', what='form')
     c.eq(r['bare'], [{'t': 'NEPIX', 'b': True}], 'without a role: the name alone', what='no role')
     c.eq(r['same'], True, 'the Carte (procs.js) places its names with the same placer as the aid: one painter', what='one painter')
+
+
+# ---------------------------------------------------------------- K1841–K1843: every aerodrome drawn is takeable; the kept aerodromes (the user and the ergonomist, 16 Dec 2026)
+# invented hospital heliports of the SIA list: no ICAO indicator, the list code in `id` (« LF128 », « LF901 »); the base reads them as any aerodrome
+_K184X_HELI = [{'id': 'LF128', 'icao': '', 'type': 'HP', 'name': 'HELISTATION INVENTEE A', 'lat': 47.25, 'lon': -1.40, 'elev': 30},
+               {'id': 'LF901', 'icao': '', 'type': 'HP', 'name': 'HELISTATION INVENTEE B', 'lat': 47.05, 'lon': -1.30, 'elev': 30}]
+_K184X_IMPORT = """async () => { window.__mp = await import('/modules/maps/state.js'); window.__vf = await import('/modules/maps/vfr.js');
+  window.__tp = await import('/modules/maps/tips.js'); window.__fd = await import('/modules/maps/find.js'); window.__dr = await import('/modules/maps/draw.js'); return true }"""
+# the drawn hit of a code (its place in the view), or null
+_K184X_HIT = """(k) => { const h = (window.__mp.S.adHits || []).find(h => h.a.id === k || h.a.icao === k); return h ? { x: h.x, y: h.y, lat: +h.a.lat, lon: +h.a.lon } : null }"""
+# a tap at the place of a drawn code, through the Map's own tap (tips.js tapAt): what is pinned (null: the tap fell through, to the airspaces)
+_K184X_TAP = """(k) => { const S = window.__mp.S, h = (S.adHits || []).find(h => h.a.id === k || h.a.icao === k); if (!h) return null;
+  window.__tp.tapAt(h.x, h.y, +h.a.lat, +h.a.lon); return { pin: S.vfrPin || null } }"""
+
+
+def _k184x_open(c, preset, f=None):
+    ui = {'preset': preset, 'layers': {}}
+    c.open('maps?view=-1.8,46.95,-1.1,47.35', docs=fdocs(f or flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K184X_HELI, 'cells': _COV_CELLS}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+
+
+@case('K1841', 'A heliport of the SIA list DRAWN on the Map (its H, its name) is takeable as an aerodrome: a tap opens ITS sheet, never the airspaces under '
+      'it — its code is the one of its record (`id` when it has no ICAO indicator, MapsRender.adCode)', 'K', tags=('maps',), designs=('standard',),
+      night=False, screens=False,
+      rule='The user, 16 Dec 2026, on LF354 at Rennes: « ces zones devraient être cliquables, à ce niveau de zoom. »; the relay: « tout ce qui est dessiné comme '
+           'terrain est prenable »')
+def k1841(c):
+    _k184x_open(c, 'vfr')
+    c.until("() => (window.__mp.S.adHits || []).some(h => h.a.id === 'LF901')", timeout=15000, what='the heliport is drawn (its H at this zoom)')
+    got = c.js(_K184X_TAP, 'LF901')
+    c.eq(got, {'pin': 'LF901'}, 'the tap on the drawn heliport pins it (its sheet), not the airspaces (red before: the hit had no `icao`, '
+         'the tap fell through to the airspaces)', what='tap')
+
+
+@case('K1842', 'An aerodrome of the FLIGHT is always drawn and takeable, whatever its kind and the layers: an invented heliport LF128 as arrival, the '
+      'heliports layer off (IFR low): drawn, and a tap opens ITS sheet', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 16 Dec 2026: « LES TERRAINS DU VOL sont toujours dessinés et prenables, quels que soient leur genre et l\'état des calques […] Un '
+           'calque éteint ne cache jamais un terrain que le pilote a choisi. »')
+def k1842(c):
+    f = flight()
+    f['route'].update({'text': 'LFRS LF128', 'arr': 'LF128', 'altn': None, 'points': [f['route']['points'][0], {'id': 'LF128', 'lat': 47.25, 'lon': -1.40}],
+                       'distanceNm': 18})
+    _k184x_open(c, 'low', f)
+    c.until("() => (window.__mp.S.adHits || []).some(h => MapsRender.adCode(h.a) === 'LF128')", timeout=15000,
+            what='the arrival heliport is drawn with the heliports layer off (red before: not drawn)')
+    c.eq(c.js("() => MapsRender.elementOf(window.__mp.S.profile, 'adHeli')"), False, 'the heliports layer of this mode is off (the IFR profile)', what='layer off')
+    c.eq(c.js(_K184X_TAP, 'LF128')['pin'], 'LF128', 'a tap on it opens its sheet', what='tap')
+
+
+@case('K1843', 'The search of the Map finds a heliport of the SIA list by its code (isCode) and « Fiche du terrain » opens its sheet with the '
+      'heliports layer off; the heliport stays drawn while its sheet is open, and no longer once released', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=False,
+      rule='The ergonomist, 16 Dec 2026: « LA RECHERCHE de la Carte trouve tout terrain de la base par son code […] Le terrain trouvé reste dessiné tant que sa '
+           'feuille est ouverte. »; the user: « une recherche. j\'ai affiché la carte via la popup de recherche »')
+def k1843(c):
+    _k184x_open(c, 'low')
+    found = c.js("async () => (await window.__fd.searchPlaces('LF128', window.__mp.S.ctx.aerodb)).filter(p => p.kind === 'aerodrome').map(p => p.code)")
+    c.ok('LF128' in found, found, 'the search finds the heliport by its list code', what='search')
+    c.eq(c.js("() => (window.__mp.S.adHits || []).some(h => MapsRender.adCode(h.a) === 'LF128')"), False, 'before: not drawn (the heliports layer is off)',
+         what='before')
+    # what « Fiche du terrain » does (find.js: pinAd with the place found)
+    c.js("async () => { const p = (await window.__fd.searchPlaces('LF128', window.__mp.S.ctx.aerodb)).find(p => p.code === 'LF128');"
+         " window.__vf.pinAd({ icao: p.code, name: p.name, lat: p.lat, lon: p.lon }); return true }")
+    c.until("() => (window.__mp.S.adHits || []).some(h => MapsRender.adCode(h.a) === 'LF128')", timeout=10000,
+            what='its sheet open: the heliport is drawn (red before: not drawn)')
+    c.eq(c.js("() => window.__mp.S.vfrPin"), 'LF128', 'its sheet is the one open', what='pinned')
+    c.js("() => { window.__vf.unpinAd(); window.__dr.schedule(); return true }")
+    c.until("() => !(window.__mp.S.adHits || []).some(h => MapsRender.adCode(h.a) === 'LF128')", timeout=10000,
+            what='released: no longer drawn (the heliports layer is off)')
