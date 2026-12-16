@@ -6291,7 +6291,7 @@ def _out_of_reach(path, how):
       'file itself is held', 'K', static=True,
       rule='The hard condition of the ergonomist: the PDF has not changed, only the reader has')
 def k1846(c):
-    for trouble in (None, ('verdicts.json', 'held'), ('verdicts.json', 'folder'), ('pages.json', 'held')):
+    for trouble in (None, ('boot', 'start'), ('verdicts.json', 'held'), ('verdicts.json', 'folder'), ('pages.json', 'held')):
         _k1846_turn(c, trouble)
     _k1846_index_unread(c)
 
@@ -6321,6 +6321,8 @@ def _k1846_index_unread(c):
 
 
 def _k1846_turn(c, trouble):
+    import http.client
+    import time
     from cases.planches import _trial_launcher
     A = _mod()
     import aero_chart_local as L
@@ -6342,7 +6344,8 @@ def _k1846_turn(c, trouble):
         os.makedirs(os.path.dirname(d.path(*A.FOLDER, A.NAME)), exist_ok=True)
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
             f.write(raw(A, document(A, pages)))
-        L.write_manifest(d.root, {'schema': 1, 'tool': '0' * 64, 'files': {rel: {'sha256': s, 'size': st.st_size, 'mtime': st.st_mtime_ns}}, 'read': {s: {'pages': 5, 'boxes': {}, 'native': {}}}})
+        # judged on reads that are up to date, so that no reread starts by itself under the gestures; they are made stale afterwards (« another reader »)
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {rel: {'sha256': s, 'size': st.st_size, 'mtime': st.st_mtime_ns}}, 'read': {s: {'pages': 5, 'boxes': {}, 'native': {}}}})
         proc, port = _trial_launcher(data)
         try:
             job, verdict = _launcher_api(port)
@@ -6363,6 +6366,31 @@ def _k1846_turn(c, trouble):
             want = seen(judged)
             c.eq([want[n][0] for n in (1, 2, 3, 4, 5)], ['verified', 'refused', 'verified', 'not-a-map', 'verified'], 'the five are judged', what='judged')
             said = 'quiet' if trouble is None else f'{trouble[0]} {trouble[1]}'
+            c.eq(judged[1]['georef']['corners'], corners, 'judged on the calage of the older reader', what=f'{said} before')
+            stale_reads = lambda: L.write_manifest(d.root, {**L.read_manifest(d.root), 'tool': '0' * 64})  # noqa: E731
+            stale_reads()
+            if trouble == ('boot', 'start'):
+                # the launcher is started again on the stale reads (SOG-0929), with no gesture: a page that opens asks for the work in hand (GET regen/job, what gives the launcher its jobs), and it reads everything again by itself
+                proc.terminate()
+                proc.wait(timeout=30)
+                proc, port = _trial_launcher(data)
+                job, verdict = _launcher_api(port)
+
+                def in_hand():
+                    h = http.client.HTTPConnection('127.0.0.1', port, timeout=60)
+                    h.request('GET', '/__setup/regen/job', headers={'X-SOG-Setup': '1', 'Sec-Fetch-Site': 'same-origin'})
+                    return json.loads(h.getresponse().read() or b'{}').get('job') or {}
+                for _ in range(480):
+                    last = in_hand()
+                    if last.get('verb') == 'charts-build' and last.get('state') != 'running' and L.read_manifest(d.root)['tool'] == L.tool_print():
+                        break
+                    time.sleep(0.25)
+                print('DBG', str(last)[:600], flush=True)
+                c.eq((L.read_manifest(d.root)['tool'], last.get('verb'), last.get('state'), last.get('why') in ('keep-fresh', 'readers-changed')), (L.tool_print(), 'charts-build', 'done', True),
+                     'read again at start, by the reading that the launcher queued itself', what='boot reread')
+                after, stale = cards()
+                c.eq((seen(after), stale), (want, 0), 'every card keeps its status, its verdict and its calage', what='boot keeps')
+                return
             if trouble is not None:
                 with _out_of_reach(d.path(*A.FOLDER, trouble[0]), trouble[1]):
                     v = job('charts-build', {})
