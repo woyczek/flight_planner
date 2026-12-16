@@ -1448,8 +1448,14 @@ def l1426(c):
     c.wait(250)
     m3 = runway()
     c.ok(m3[0] - m2[0] >= 20, str((m2, m3)), 'Space held: the drag on the chart moves the view')
-    # on the chart: the wheel scales it (2 % a notch, 0.2 % with Shift), the map does not move
+    # on the chart: the wheel scales it (2 % a notch, 0.2 % with Shift), the map does not move: measured at ZERO, once the easing of the drag before has ended
     mark = runway()
+    for _ in range(40):
+        c.wait(150)
+        again = runway()
+        if again == mark:
+            break
+        mark = again
     c.page.mouse.move(cx, cy)
     a = width(poly())
     c.page.mouse.wheel(0, -100)
@@ -1462,8 +1468,7 @@ def l1426(c):
     c.wait(250)
     d = width(poly())
     c.ok(1.001 < d / b < 1.004, str((b, d)), 'with Shift, by 0.2 %')
-    now = runway()
-    c.ok(abs(now[0] - mark[0]) <= 2 and abs(now[1] - mark[1]) <= 2, str((mark, now)), 'the map did not move (a pixel of rounding after the easing of the earlier drag is not a move)')
+    c.eq(runway(), mark, 'the map did not move')
     # the keys: arrows move by one pixel, ten with Shift ; + and − scale it ; nothing for the rotation, nothing for Enter and Escape
     q0 = poly()
     c.page.keyboard.press('ArrowRight')
