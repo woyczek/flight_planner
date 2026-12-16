@@ -617,6 +617,13 @@
    ],
    "writes": []
   },
+  "tools/registry_models.py": {
+   "when": "build",
+   "reads": [
+    "aircraft"
+   ],
+   "writes": []
+  },
   "tools/scope_table.py": {
    "when": "screen",
    "reads": [
