@@ -1016,3 +1016,143 @@ def l1421(c):
     c.until("!!document.querySelector('[data-planches] .pl-fact a[data-go-charts]')", what='the block of a page with no cause carries the gesture')
     c.eq(c.js("document.querySelector('[data-planches] .pl-fact a').getAttribute('href')"), '?app=maintenance#data?source=charts', 'its link has the same address')
     c.eq(c.text('[data-planches] .pl-fact a'), go, 'and the same path')
+
+
+def _trial_launcher(data):
+    """The real tools/launch.py of this tree, on a FREE port (never 8000 nor 8001: those are the launchers of the user), with a throw-away data folder and no simulator
+    (`--no-sim`): (process, port).  It serves the suite itself, so the page is opened on its origin and asks the real verbs.  The caller stops it by its pid."""
+    import http.client
+    import os
+    import socket
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+    from lib import ROOT
+    port = 0
+    while port in (0, 8000, 8001):
+        s = socket.socket()
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+        s.close()
+    log = open(Path(data).parent / 'launcher.log', 'w')
+    p = subprocess.Popen([sys.executable, str(ROOT / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log,
+                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=str(Path(data).parent), env={**os.environ, 'PYTHONUTF8': '1'})
+    for _ in range(80):
+        try:
+            h = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+            h.request('GET', '/__setup/status', headers={'X-SOG-Setup': '1'})
+            if h.getresponse().status == 200:
+                return p, port
+        except (OSError, ValueError):
+            time.sleep(0.5)
+    p.terminate()
+    raise AssertionError('the trial launcher did not start')
+
+
+@case('L1420', 'Cartes: the page against the REAL launcher (tools/launch.py on a free port, invented data in a throw-away folder, no simulator) — the queue as charts_queue.py serves it, a chart without a cause in grey, « Caler à la main » on a page with its box, a page without box said so, the plan of delivery read and nothing written',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the ergonomist’s condition of 16 Dec 2026: the stub hid three defects of the real workstation (frame absent, queue refused as a whole, a cause never served)')
+def l1420(c):
+    if c.width < 1000:
+        return
+    import base64
+    import hashlib
+    import json
+    import sys
+    import tempfile
+    from pathlib import Path
+    from lib import ROOT
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    from cases.chart_pages import Data, document, entry, raw, _mod
+    A = _mod()
+    import aero_chart_local as L
+    ok_pdf = base64.b64decode(pdf('LFXA APPROCHE A VUE'))
+    sid_pdf = base64.b64decode(pdf('LFXB DEPART'))
+    vac_pdf = base64.b64decode(pdf('LFXA VAC'))
+    sha_of = lambda b: hashlib.sha256(b).hexdigest()
+    frame = [0, 0, 420, 595]
+    georef = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 12.5, 'unit': 'pt', 'frame': 'bl', 'box': frame,
+              'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}
+    pages = [entry(A, sha256=sha_of(ok_pdf), page=1, aerodrome='LFXA', genres=['IAC'], title='RNAV RWY 09', titleFrom='page', genreFrom='review', georef=georef,
+                   confirmed=3, bytes=len(ok_pdf), runway='09'),
+             entry(A, sha256=sha_of(sid_pdf), page=1, aerodrome='LFXB', genres=['SID'], title='PELE 2B', titleFrom='page', genreFrom='review', georef=None, bytes=len(sid_pdf)),
+             entry(A, sha256=sha_of(sid_pdf), page=5, aerodrome='LFXB', genres=['SID'], title='PELE 2C', titleFrom='page', genreFrom='review', georef=None, bytes=len(sid_pdf)),
+             entry(A, sha256=sha_of(vac_pdf), page=1, aerodrome='LFXA', genres=['VAC'], title='VAC LFXA', titleFrom='page', genreFrom='review', georef=None, bytes=len(vac_pdf))]
+    pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))       # the file is refused when its pages are not in this order
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        d = Data()
+        d.root = str(data)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        for b in (ok_pdf, sid_pdf, vac_pdf):
+            d.write_bytes(A.REVIEW + ('sources', sha_of(b) + '.pdf'), b)
+        geom = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+        L.write_manifest(d.root, {'schema': 1, 'tool': '', 'files': {'eaip/2026-11-26/AD_2_LFXB_SID.pdf': {'sha256': sha_of(sid_pdf), 'size': 1000, 'mtime': 1}},
+                                  'read': {sha_of(sid_pdf): {'pages': 5, 'boxes': {'1': geom}, 'native': {}}}})
+        # the published base of the trial, as the launcher serves it (data/sia/base/...): the launcher sends Clear-Site-Data on the page, a base seeded in the cache would be wiped
+        from lib import aero_docs
+        airfields = [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 44.5, 'lon': 1.5, 'elev': 100}, {'icao': 'LFXB', 'name': 'Val-Brumeux', 'lat': 44.4, 'lon': 3.0, 'elev': 100}]
+        for path, value, policy in aero_docs(extra={'aerodromes': airfields}):
+            if policy == 'reference':
+                d.write_json(tuple(path.split('/')), value)
+        before = _tree(td)
+        proc, port = _trial_launcher(data)
+        try:
+            c.base = f'http://127.0.0.1:{port}'
+            c.open('data?view=planches', app='maintenance', wait=False, docs=[['device/level.json', {'level': 3}, 'cache']])
+            c.page.wait_for_timeout(6000)       # the launcher sends Clear-Site-Data on the page: the frame starts again against the real launcher
+            c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=30000, what='the queue served by the real launcher is drawn')
+            c.settle()
+            c.eq(c.js(_LIST)['chips'], ['pending:1*', 'uncalibrated:3', 'verified:0', 'refused:0', 'reissued:0'], 'the queue of charts_queue.py reaches the page: not refused as a whole')
+            _shot(c, 'L1420_file_du_vrai_lanceur')
+            c.tap('[data-planches] [data-chip=uncalibrated]')
+            c.settle()
+            keyof = lambda s_, pg, ad: f'[data-planches] [data-key="{sha_of(s_)}:{pg}:{ad}"]'
+            fact = lambda: c.js("(() => { const f = document.querySelector('[data-planches] .pl-fact'); return f ? [f.dataset.tone, f.querySelector('strong').textContent] : null })()")
+            # a SID page: the real queue says « no-auto » — the grey block, the short line, and the box of its page opens « Caler à la main »
+            c.tap(keyof(sid_pdf, 1, 'LFXB'))
+            c.until("!!document.querySelector('[data-planches] [data-gesture=byHand]:not([disabled])')", timeout=30000, what='« Caler à la main » on a page with its box')
+            got = fact()
+            c.eq(got[0], 'mute', 'the cause served by the launcher (no-auto) gives the grey block')
+            c.ok('pas de calage automatique pour ce genre de carte' in got[1], str(got), 'with the words of the Map')
+            c.ok('pas de calage automatique' in c.text(keyof(sid_pdf, 1, 'LFXB')), c.text(keyof(sid_pdf, 1, 'LFXB')), 'and the short line of the queue')
+            _shot(c, 'L1420_sid_no_auto')
+            c.tap('[data-planches] [data-gesture=byHand]')
+            c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=30000, what='the chart is laid at its airfield to be moved by hand')
+            _shot(c, 'L1420_caler_a_la_main')
+            c.tap('[data-planches] [data-cancel]')
+            c.until("!!document.querySelector('[data-planches] [data-gesture=byHand]')", what='back to the gestures')
+            # a page of the same file with no box (its geometry was not read): said, no « Caler à la main », « Ce n'est pas un plan » active
+            c.tap(keyof(sid_pdf, 5, 'LFXB'))
+            c.until("!!document.querySelector('[data-planches] [data-msg]')", timeout=30000, what='the sentence of a page not measured')
+            c.ok('pas été mesurée' in c.text('[data-planches] [data-msg]'), c.text('[data-planches] [data-msg]'), 'a page with no box says it was not measured')
+            c.eq(c.count('[data-planches] [data-gesture=byHand]'), 0, 'and offers no « Caler à la main »')
+            # a VAC with no cause (not read again yet): grey, « cette page n'a pas été lue sur ce poste »
+            c.tap(keyof(vac_pdf, 1, 'LFXA'))
+            c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the VAC')
+            got = fact()
+            c.eq(got[0], 'mute', 'a VAC with no cause is grey')
+            c.ok('pas été lue sur ce poste' in got[1], str(got), 'and says it was not read on this computer')
+            _shot(c, 'L1420_vac_sans_cause')
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:
+                proc.kill()
+        c.eq(_tree(td), before, 'nothing was written in the folder of the trial (the author’s data is never reached)')
+
+
+def _tree(root):
+    """Every file under `root` with the hash of its bytes (what a read must leave alone), but the two the launcher keeps for itself."""
+    import hashlib
+    import os
+    out = {}
+    for base, _dirs, files in os.walk(root):
+        for n in files:
+            if n not in ('launcher.log', 'frame_tree.json'):        # the launcher keeps its own list of the files of the suite
+                out[os.path.relpath(os.path.join(base, n), root)] = hashlib.sha256(open(os.path.join(base, n), 'rb').read()).hexdigest()
+    return out
