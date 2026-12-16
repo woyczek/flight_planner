@@ -715,6 +715,9 @@ class Setup(http.server.SimpleHTTPRequestHandler):
                 return self._json({'ok': False, 'message': 'JSON invalide'}, 400)
             if folder:
                 folder = os.path.abspath(os.path.expanduser(folder))
+            if not nosim_dirs.allowed(folder):      # lanceur d'essai : le réglage du poste (tools/.lnmperf.json) ne s'écrit ni ne s'efface, sauf un dossier SOUS le faux profil
+                return self._json({'ok': False, 'error': 'nosim', 'message': 'Lanceur d’essai : seul un dossier du faux profil (--profile) se règle.'}, 403)
+            if folder:
                 if not os.path.isdir(folder):
                     return self._json({'ok': False, 'error': 'absent', 'message': 'Dossier absent.'}, 400)
                 data = os.path.normcase(os.path.realpath(DATA))

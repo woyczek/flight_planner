@@ -7127,6 +7127,20 @@ def k1820(c):
                        'folders': {'downloads': upload, 'lnmdb': os.path.join(fake, 'AppData', 'Roaming', 'ABarthel', 'little_navmap_db'), 'lnmperf': os.path.join(fake, 'Documents', 'Little Navmap Files')}},
                  'with --profile: the witness of the fake profile, its folders, nothing above it', what='open')
             c.eq(opened, [], 'winreg is never opened under --no-sim', what='registry')
+            # PUT lnmperf-folder writes the setting of the workstation (tools/.lnmperf.json): under --no-sim it is neither written nor cleared, except for a folder under the fake profile (Sécurisation, 16 Dec 2026)
+            kept = {'folder': 'the setting of the pilot'}
+
+            def put(profile, folder):
+                N.start(Ap(), argparse.Namespace(no_sim=True, profile=profile))
+                Path(state).write_text(json.dumps(kept), encoding='utf-8')
+                me = types.SimpleNamespace(_allowed=lambda: True, path='/__setup/lnmperf-folder', command='PUT', _json=lambda d, code=200: (code, d))
+                code, d = L.Setup._lnmperf(me, json.dumps({'folder': folder}).encode('utf-8'))
+                return code, d.get('error'), json.loads(Path(state).read_text(encoding='utf-8')) == kept
+            sheets = os.path.join(real, 'Documents', 'Little Navmap Files')
+            mine = os.path.join(fake, 'Documents', 'Little Navmap Files')
+            c.eq([put('', sheets), put('', ''), put(fake, sheets), put(fake, '')], [(403, 'nosim', True)] * 4, 'refused, the setting untouched: an existing folder of the « real » profile, and clearing it, with or without --profile', what='PUT refused')
+            c.eq(put(fake, mine), (200, None, False), 'a folder under the fake profile is accepted and written', what='PUT fake')
+            opened.clear()
             try:
                 N.start(Ap(), argparse.Namespace(no_sim=False, profile=fake))
                 c.ok(False, '', '--profile without --no-sim is refused')
