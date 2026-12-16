@@ -23,8 +23,10 @@ import {
   S,
   serial,
   STATUS_LAST,
+  launcherState,
   STATUS_RETRY_MS,
-  tt
+  tt,
+  TIMING
 } from './state.js';
 import {
   keptStatus
@@ -66,11 +68,22 @@ export function fetchStatus(ids) {
   if (S.statusP) return S.statusKey === key ? S.statusP : S.statusP.then(() => S !== me ? null : fetchStatus(ids));
   S.statusKey = key;
   S.statusRefused = null; // un refus « une autre opération est en cours » de la lecture, pour que le geste en dessine la carte
+  // le délai : une lecture qui ne revient pas est dite non revenue (jamais un « … » qui reste), avec la cause que le cadre dit d'une demande sans réponse ; si elle revient plus tard, son résultat remplace tout
+  clearTimeout(S.statusLoadT);
+  S.statusLoadT = setTimeout(async () => {
+    if (S !== me || !S.statusP || S.status && !S.statusOld) return;
+    const said = await launcherState(null);
+    if (S !== me || !S.statusP || S.status && !S.statusOld) return;
+    S.statusLate = true;
+    S.statusState = said;
+    renderBuild();
+  }, TIMING.statusLoadMs);
   S.statusP = (async () => {
-    let st = null;
+    let st = null,
+      raw = null; // la dernière réponse du lanceur à la lecture : la cause d'un échec est dite d'après elle par le cadre
     try {
       for (const zones of parts) {
-        const part = M.statusOf(S.statusRefused = await serial(() => S.ctx.launcher.job(ROUTE, {
+        const part = M.statusOf(raw = S.statusRefused = await serial(() => S.ctx.launcher.job(ROUTE, {
           set: 'base',
           verb: 'status',
           why: 'check-state', // SOG-0916 b (c) : un relevé que la page lance elle-même
@@ -99,8 +112,11 @@ export function fetchStatus(ids) {
       }
     } catch {
       st = null;
+      raw = null;
     }
+    const said = st ? null : await launcherState(raw); // UNE fois, par la fonction du cadre (les cinq états du lanceur)
     if (S !== me) return null;
+    clearTimeout(S.statusLoadT);
     S.statusP = null;
     S.settling = false; // l'état lu après la construction est là (ou la lecture a échoué) : la tête ordinaire reprend
     const complete = !ids?.length || (S.d?.cov?.ids || []).every(id => ids.includes(id));
@@ -118,7 +134,8 @@ export function fetchStatus(ids) {
       if (complete) {
         S.statusOld = false;
         S.statusAt = null;
-        S.statusTried = S.statusGaveUp = false; // l'épisode d'échec est fini : ni relance, ni bouton
+        S.statusTried = S.statusGaveUp = S.statusLate = false; // l'épisode d'échec est fini : ni relance, ni bouton
+        S.statusState = null;
         clearTimeout(S.statusRetry);
         S.statusRetry = null;
         keepStatus(S.status);
@@ -127,7 +144,11 @@ export function fetchStatus(ids) {
       wantScope(); // SOG-0754 lot 2 : l'état est lu, la table de l'état du poste (base/scope) peut partir ensuite, sans bloquer
       refreshRows(); // une ligne de jeu de la base lit aussi cet état (« à publier », SOG-0510)
     } else {
-      if (complete) readFailed();
+      if (complete) {
+        S.statusState = said;
+        S.statusLate = false; // la lecture est revenue (en échec) : la cause de cet échec remplace celle du silence
+        readFailed();
+      }
       if (S.statusOld || S.statusGaveUp)
         renderBuild(); // la lecture n'a pas abouti : la ligne de progression devient la ligne « état non lu » (avec « Réessayer » après la relance), le dernier état connu reste, les boutons restent gris
     }

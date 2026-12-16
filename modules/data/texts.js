@@ -1296,7 +1296,13 @@ export const TX = {
   stateUnknown: ['L’état de votre base n’est pas connu : {r}.', 'The state of your base is not known: {r}.',
     'Der Zustand Ihrer Basis ist nicht bekannt: {r}.', 'No se conoce el estado de su base: {r}.'
   ],
-  stateUnread: ['il n’a pas encore été lu', 'it has not been read yet', 'er wurde noch nicht gelesen', 'aún no se ha leído'],
+  // le chargement de la page : la lecture de l'état de la base tourne (aucun état montré, aucun bouton) ; sa fin dit l'état, son échec ou son silence dit la cause (stateFailed, puis la phrase du cadre : ctx.launcher.state)
+  stateLoading: ['Lecture de l’état de la base…', 'Reading the state of the base…', 'Der Zustand der Basis wird gelesen…',
+    'Leyendo el estado de la base…'
+  ],
+  stateFailed: ['L’état de la base n’a pas pu être lu.', 'The state of the base could not be read.',
+    'Der Zustand der Basis konnte nicht gelesen werden.', 'No se pudo leer el estado de la base.'
+  ],
   // « base absente » : la phrase et « Construire une base » sont ceux d'AeroDB (baseAbsent) ; ici ce que Données dit après la première construction
   baseBuilt: ['Base construite.', 'Base built.', 'Basis erstellt.', 'Base construida.'],
   basePlan: ['Préparer un vol', 'Plan a flight', 'Einen Flug vorbereiten', 'Preparar un vuelo'],
@@ -1550,9 +1556,9 @@ export const TX = {
     rowOutside: ['pas dans vos pays', 'not in your countries', 'nicht in Ihren Ländern', 'no está en sus países'],
     door: ['Ajouter ou retirer des pays', 'Add or remove countries', 'Länder hinzufügen oder entfernen', 'Añadir o quitar países'],
     rowSheet: ['Ouvrir la fiche de {c}', 'Open the sheet of {c}', 'Blatt von {c} öffnen', 'Abrir la ficha de {c}'],
-    sumUnread: ['{m} parmi vos pays définis, état non lu', '{m} in your defined countries, state not read',
-      '{m} in Ihren festgelegten Ländern, Zustand nicht gelesen',
-      '{m} en sus países definidos, estado sin leer'
+    // le compte des pays définis d'un paquet, SANS dire l'état : tant que l'état n'est pas lu, ou qu'il ne l'a pas été (la tête dit pourquoi), un groupe ne dit jamais « état non lu »
+    sumCount: ['{m} parmi vos pays définis', '{m} in your defined countries', '{m} in Ihren festgelegten Ländern',
+      '{m} en sus países definidos'
     ],
     word: {
       ok: ['à jour', 'up to date', 'aktuell', 'al día'],

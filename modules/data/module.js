@@ -712,6 +712,9 @@ export async function mount(el, ctx) {
     statusTried: false, // une lecture complète a déjà échoué dans cet épisode : la relance automatique est partie
     statusRetry: null, // le minuteur de cette relance (arrêté au démontage)
     statusGaveUp: false, // la relance a échoué aussi : la ligne « état non lu » porte le bouton « Réessayer »
+    statusLate: false, // la lecture n'est pas revenue dans le délai (TIMING.statusLoadMs) : dite non revenue, avec « Réessayer »
+    statusState: null, // la cause dite par le cadre (ctx.launcher.state) de la dernière lecture qui a échoué ou qui n'est pas revenue : { kind, tone, text }
+    statusLoadT: null, // le minuteur du délai de la lecture en cours
     whyOpen: new Set(),
     zoneFilter: null, // le nombre de la phrase d'état déplié (upToDate, rebuild, failed, waiting, unknown) : ses zones sont listées sous la phrase ; null : rien de déplié
     world: worldInit(), // la ligne « Synoptique monde (GFS) » : phase, état lu, dernière fin (world.js)
@@ -874,6 +877,7 @@ export function unmount() {
   cancelAnimationFrame(S.rz);
   clearTimeout(S.again);
   clearTimeout(S.statusRetry); // la relance de la lecture de l'état ne part plus
+  clearTimeout(S.statusLoadT); // ni le délai de la lecture en cours
   clearTimeout(S.world?.gapT); // l'attente de dix minutes entre deux lectures ne redessine plus la ligne (SOG-0666)
   unbindCovSort();
   destroyMaps();

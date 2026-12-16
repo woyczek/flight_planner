@@ -11864,9 +11864,9 @@ def l173(c):
         c.page.reload()
         _head(c)
         _all_open(c)
-    # ---- d. nothing kept yet: as before — no state drawn, no reading line, « Mettre à jour » live while the launcher reads
+    # ---- d. nothing kept yet: no state drawn, no line of the kept state; the head says « Lecture de l'état de la base… » and offers NO « Mettre à jour » while the launcher reads (SOG-0929, the loading of the page; K1820)
     c.wait(500)
-    c.eq([sentence(), reading(), update()], [[], 0, [False, None]], 'no file: the state is not drawn, no line of reading is invented, « Mettre à jour » is live (the opening is usable at once)', what='no file')
+    c.eq([sentence(), reading(), update(), c.count('[data-state-loading]')], [[], 0, None, 1], 'no file: the state is not drawn, no line of the kept state is invented, the head says the state is being read and has no « Mettre à jour » (K1820 measures the loading)', what='no file')
     c.eq([_publish_state(c)['disabled']], [False], '« Publier » is live too', what='no file publish')
     # ---- e. the first complete read is kept on the device
     _l173_release(c)
@@ -11989,9 +11989,9 @@ def l174(c):
     c.until("!!document.querySelector('[data-status-unread] [data-act=status-retry]')", timeout=8000, what='the line with its button')
     pub = _publish_state(c)
     c.eq([c.count('[data-status-reading]'), c.count('[data-act=status-retry]'), c.js("document.querySelector('[data-act=status-retry]').disabled"), norm(c.text('[data-act=status-retry]')),
-          norm(c.text('[data-status-unread]')), c.js("document.querySelector('[data-build] [data-verb=update]').disabled"), pub['disabled'], pub['reason'], sentence()],
-         [0, 1, False, retry_word, norm(tx(TX, 'stateUnknown', lang).replace('{r}', tx(TX, 'stateUnread', lang)) + ' ' + retry_word), True, True, None, [['upToDate', 3], ['rebuild', 1], ['failed', 1]]],
-         'the retry failed too: the existing « état non lu » line with ONE live « Réessayer » (the label of the retry buttons); « Mettre à jour » and « Publier » stay grey; the kept state stays', what='unread line')
+          (lambda t: t.startswith(norm(tx(TX, 'stateFailed', lang))) and t.endswith(retry_word))(norm(c.text('[data-status-unread]'))), c.js("document.querySelector('[data-build] [data-verb=update]').disabled"), pub['disabled'], pub['reason'], sentence()],
+         [0, 1, False, retry_word, True, True, True, None, [['upToDate', 3], ['rebuild', 1], ['failed', 1]]],
+         'the retry failed too: the line says the state could not be read (our sentence, then the cause the frame says) with ONE live « Réessayer » (the label of the retry buttons); « Mettre à jour » and « Publier » stay grey; the kept state stays', what='unread line')
     c.ok(c.js("[...document.querySelectorAll('[data-wmap] path[data-zone]')].every(p => p.dataset.tone !== 'unread')"), None, 'the countries of the map stay coloured')
     c.eq([_said(c, lang, 'stateReading'), c.count('[data-status-unread]'), c.count('[data-act=status-retry]')], [0, 1, 1], 'the read FAILED: the progress sentence is gone everywhere, ONE « non lu » line with ONE « Réessayer » takes its place (never both)', what='unread XOR reading')
     shot('unread')
@@ -19812,6 +19812,7 @@ def _real_verbs():
 _NODEPOT_COVERAGE = {'id': 'jc', 'state': 'done', 'step': 'Terminé', 'total': 2, 'done': 0, 'unit': 'zones', 'log': [], 'zones': {}, 'result': {'ok': True, 'zones': {
     'fr': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 9, 'sources': {}, 'procSources': ['eaip']}, 'us': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 3069, 'sources': {}, 'procSources': ['cifp']},
     'gb': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 0, 'sources': {}, 'procSources': []}}}}      # the read of base/coverage a workstation answers whatever its data folder is
+_UNREAD_WORD = {'fr': 'état non lu', 'en': 'state not read', 'de': 'Zustand nicht gelesen', 'es': 'estado sin leer'}      # what a group of countries must never say: the sentence of the head says where the reading is
 _FRAME_LOCAL = {'fr': 'Sur cet appareil', 'en': 'On this device', 'de': 'Auf diesem Gerät', 'es': 'En este dispositivo'}      # frame/app.js T.sync.local
 
 
@@ -19823,7 +19824,7 @@ def k1815(c):
     # a REALISTIC workstation with no data repository: the launcher says `dataGit: false` at the load and `{ repo: false }` in sync-status, and it still answers the reads of the states of the files (base/status, data/inventory)
     st = _pub_open(c, (200, {'repo': False}), meta={'dataGit': False}, status=_ALL_OK(), inventory=_INV,
                    verbs=_real_verbs(), cycle=_l89_cycle({'sia_seen': False, 'done': True}), views=[_NODEPOT_COVERAGE])      # the launcher LISTS ALL its verbs (a launcher that lists none, or only some, is an old one: the page then says it does not know the operation, and reads no state)
-    c.until("!!document.querySelector('[data-module=data] [data-group-id]') && ![...document.querySelectorAll('[data-module=data] [data-group-id]')].some(e => e.textContent.includes(%s))" % json.dumps(_trow('sumUnread', lang).split('{m}')[-1].strip()), timeout=15000, what='the states of the zones are read (the groups no longer say « état non lu »)')
+    c.until("!!document.querySelector('[data-module=data] [data-group-id]') && !!document.querySelector('[data-state-sentence] [data-filter]')", timeout=15000, what='the states of the zones are read (the sentence counts them)')
     sizes = [c.page.viewport_size] if c.width <= 390 else [{'width': 390, 'height': c.height}, c.page.viewport_size]
     for size in sizes:
         c.page.set_viewport_size(size)
@@ -19832,7 +19833,7 @@ def k1815(c):
         c.eq(head['state'], 'local', f'at {size["width"]} the header of the frame reads « this device only »: no repository is neither an error nor something to send', what=f'header {size["width"]}')
         c.eq(norm(head['label']), norm(_FRAME_LOCAL[lang]), f'at {size["width"]} the header says « Sur cet appareil »', what=f'label {size["width"]}')
     c.page.set_viewport_size(sizes[-1])
-    tail = _trow('sumUnread', lang).split('{m}')[-1].strip()
+    tail = _UNREAD_WORD[lang]
     c.ok(c.count('[data-module=data] [data-group-id]') > 0, '', 'the groups of countries are there')
     groups = c.js("t => [...document.querySelectorAll('[data-module=data] [data-group-id]')].filter(e => e.textContent.replace(/\\s+/g, ' ').includes(t)).length", tail)
     c.eq(groups, 0, 'no group of countries says « état non lu »: the states of the files are read on a workstation with no repository', what='no unread')
@@ -19873,4 +19874,63 @@ def k1818(c):
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen, no query')
     c.settle()
     c.eq(c.count('[data-module=data] [data-target]'), 0, 'without the query nothing is marked', what='no query')
+    c.check_errors()
+
+
+_L1820_SHORT_JS = "(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 30000 ? 1500 : ms, ...a) })()"      # the delay of the reading of the state (TIMING.statusLoadMs) shortened for the case
+
+
+@case('K1820', 'Données: the LOADING of the page — while the state of the base is read the head says « Lecture de l\u2019état de la base… » with NO « Mettre à jour », the groups of countries keep their count of defined countries and say nothing of the state (never « état non lu »); '
+      'when the reading is done the state is said as before; a reading that fails (or does not come back in time) says its cause ONCE, by the function of the frame, with « Réessayer », never a « … » that stays', 'K', tags=('data',), designs=('standard',), night=False,
+      rule='the ergonomist, 16 Dec 2026 (the loading of the page): the reading of the state is the first thing the page does; nothing is shown that is not known (anomaly (d) of batch 2); `stateUnread` and `sumUnread` are gone, `stateUnknown` stays for « no launcher » and « the launcher does not know base/status » only')
+def k1820(c):
+    lang = c.lang
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    _sync_cfg(c, True)
+    st = _launcher(c, [], verbs=_real_verbs(), sync=(200, {'repo': False}), meta={'dataGit': False}, inventory=_INV, cycle=_l89_cycle({'sia_seen': False, 'done': True}))
+    c.page.add_init_script(_SYNC_JS)
+    c.page.add_init_script(_L173_HOLD_JS)
+    c.page.add_init_script(_L1820_SHORT_JS)
+    st['status'] = _ALL_OK()
+    cfg, _ = _fixture()
+    _open(c, _sized(cfg))
+    _all_open(c)
+    loading = norm(tx(TX, 'stateLoading', lang))
+    unread = _UNREAD_WORD[lang]
+    text = lambda: norm(c.js("document.querySelector('[data-module=data]').innerText"))
+    groups = lambda: c.js("[...document.querySelectorAll('[data-module=data] [data-group-id]')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())")
+    # ---- 1. while the reading is held: the sentence, no button, groups with their count only
+    c.wait(500)
+    c.eq([norm(c.text('[data-state-sentence]')), c.attr('[data-state-loading]', 'role'), c.count('[data-build] [data-verb=update]'), c.count('[data-act=status-retry]')], [loading, 'status', 0, 0],
+         'the head says « Lecture de l\u2019état de la base… » (role status), has no « Mettre à jour » and no « Réessayer »', what='loading')
+    c.eq(text().count(loading), 1, 'the sentence of the loading is written once on the whole screen', what='once')
+    g = groups()
+    c.ok(len(g) > 0 and not any(unread in norm(x) for x in g) and unread not in text(), g, 'the groups of countries say nothing of the state: never « état non lu » (nor anywhere on the screen)', what='groups')
+    count = norm(tx(TX, 'sumCount', lang)).split('{m}')[-1].strip()
+    c.ok(any(count in norm(x) for x in g), g, 'a group keeps its count of defined countries', what='count')
+    if lang == 'fr' and c.width == 390:
+        c.shot('K1820_390_fr_loading.png')
+    # ---- 2. the reading is released: the state, as before
+    _l173_release(c)
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=12000, what='the state arrives')
+    c.eq([c.count('[data-state-loading]'), text().count(loading)], [0, 0], 'the loading sentence is gone, the state is said', what='done')
+    if lang == 'fr' and c.width == 390:
+        c.shot('K1820_390_fr_done.png')
+    # ---- 3. a reading that fails: after the retry, our sentence once, the cause the frame says, « Réessayer »; never the « … »
+    st['status'] = {'ok': False, 'reason': 'busy'}
+    c.page.reload()
+    _head(c)
+    _all_open(c)
+    _l173_release(c)
+    c.until("!!document.querySelector('[data-status-unread] [data-act=status-retry]')", timeout=30000, what='the failure is said with « Réessayer »')
+    failed = norm(tx(TX, 'stateFailed', lang))
+    c.eq([text().count(failed), text().count(loading), c.count('[data-state-loading]')], [1, 0, 0], 'the failure is said ONCE and no « Lecture… » stays', what='failed')
+    # ---- 4. a reading that never comes back: after the delay it is said not come back, with the cause of the frame, once
+    if lang == 'fr':
+        st['status'] = _ALL_OK()
+        c.page.reload()
+        _head(c)
+        _all_open(c)      # the answer is held by the page and never released
+        c.until("!!document.querySelector('[data-status-unread] [data-act=status-retry]')", timeout=12000, what='the silent reading is said not come back')
+        c.eq([text().count(failed), text().count(loading), c.count('[data-state-loading]')], [1, 0, 0], 'a reading that does not come back in time says its cause once, never a « … » that stays', what='late')
     c.check_errors()

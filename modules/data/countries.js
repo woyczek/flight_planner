@@ -393,7 +393,7 @@ function mapHtml() {
 }
 /** Le nom d'une origine de procédures (CIFP, eAIP, EAD) ; le code tel quel pour une autre. */
 const procName = s => tt(M.own(TX.cw.procSource, s) || [s, s, s, s]);
-/** La phrase du bilan d'un paquet : « 12 sur 14 à jour · 2 à faire · 1 en échec », puis les pays sans état et ceux hors de la couverture ; sans état lu, le nombre de pays de la couverture et « état non lu ». */
+/** La phrase du bilan d'un paquet : « 12 sur 14 à jour · 2 à faire · 1 en échec », puis les pays sans état et ceux hors de la couverture ; sans état lu, le nombre de pays de la couverture seul (la tête de la base dit où en est la lecture : jamais « état non lu » sur un groupe). */
 export function groupSummary(tl) {
   return groupParts(tl).map(x => x[0]).join(' · ');
 }
@@ -408,7 +408,7 @@ function groupParts(tl) {
     ] : [])
   ];
   if (!(S.status && statusKnown())) return [
-    [tt(T.sumUnread, {
+    [tt(T.sumCount, {
       m: tl.inCov
     }), 'muted'], ...(tl.out ? [
       [tt(T.sumOut, {

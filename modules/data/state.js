@@ -28,6 +28,9 @@ export {
   STATUS_LAST_FRESH_MS
 }
 from './status_kept.js'; // le fichier de l'état gardé et son délai : status_kept.js, lu aussi par Carburant (SOG-0739)
+export const TIMING = {
+  statusLoadMs: 3e4 // la lecture de l'état de la base qui n'est pas revenue après ce délai est dite non revenue (la cause est celle du cadre) ; un objet, pour que les cas le raccourcissent
+};
 export const STATUS_RETRY_MS =
   1e4; // une lecture COMPLÈTE de base/status qui n'a pas abouti : UNE relance automatique après ce délai, puis le bouton « Réessayer » (SOG-0511)
 export const PERSONAL = 'cache/data/personal.json'; // { sources: [id], updated_at } : sources personnelles cochées, mémorisées (SOG-0079)

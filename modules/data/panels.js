@@ -863,10 +863,18 @@ function verbsHtml(gate, panel, pk) {
 export function zoneRowInner(z) {
   return `<span class="d-opt"><button type="button" class="d-link d-zname" data-act="open-country" data-zone="${esc(z)}" data-hz="${esc(z)}">${esc(M.zoneName(S.d.zones, z, li()))}</button></span>${zoneStateHtml(z)}${zoneActionHtml(z)}`;
 }
-/** Pourquoi l'état de la base n'est pas dit : le lanceur manque, il ne connaît pas base/status, ou l'état n'est pas encore lu. */
+/** Pourquoi l'état de la base n'est pas dit : le lanceur manque, ou il ne connaît pas base/status (rien ne peut être tenté) ; '' sinon (une lecture est possible : voir statusPhase). */
 function stateWhy() {
-  return tt(!S.ctx.launcher ? TX.greyReason['no-launcher'] : !statusKnown() ? TX.greyReason['unknown-verb'] : TX.stateUnread);
+  return !S.ctx.launcher ? tt(TX.greyReason['no-launcher']) : !statusKnown() ? tt(TX.greyReason['unknown-verb']) : '';
 }
+/** Où en est la lecture de l'état de la base quand AUCUN état n'est montré : 'blocked' (pas de lanceur, ou il ne connaît pas base/status : rien ne peut être tenté, stateWhy le dit), 'failed' (la lecture a échoué deux fois ou n'est pas revenue
+ *  dans le délai : stateFailed et la cause du cadre), 'loading' (elle tourne, ou va partir : « Lecture de l'état de la base… », ni bouton ni « état non lu ») ; '' quand un état est montré. */
+export function statusPhase() {
+  if (S.status) return '';
+  return !S.ctx.launcher || !statusKnown() ? 'blocked' : S.statusGaveUp || S.statusLate ? 'failed' : 'loading';
+}
+/** La phrase d'une lecture de l'état qui a échoué ou n'est pas revenue : la nôtre, puis la cause dite par le cadre (ctx.launcher.state : « ne répond pas » seulement de l'injoignable, le lanceur occupé nomme son travail ; rien pour 'ok' ni 'norepo'). */
+const failedText = () => `${tt(TX.stateFailed)}${S.statusState?.text ? ` ${S.statusState.text}` : ''}`;
 /** La tête du panneau de la base (lot 1 de l'écran Données) : la phrase d'état (le cycle en vigueur et sa date d'effet, puis les zones de la base : n à jour · n à reconstruire · n en échec · n attendent un fichier · n sans état, chaque nombre un bouton qui déplie ses zones sur place, juste dessous),
  *  puis LE bouton « Mettre à jour » (le même verbe `update`) avec sa portée (toute la couverture, ou « la sélection » quand elle est partielle), ce qu'il va faire, la raison s'il est gris ; « Tout est à jour. » sans bouton quand il n'y a rien à faire ; enfin la marche et la fin de l'opération de la base. */
 /** Sous la phrase d'état, les pays qui ne sont pas à jour, NOMMÉS, une ligne par sorte (à reconstruire, en échec, attendent un fichier, attendent la coche, sans état lu) avec la raison quand tous la partagent (SOG-0260 : huit pays
@@ -895,14 +903,14 @@ function stateNamesHtml(groups) {
 
 /** La ligne sous la phrase d'état quand l'état montré est le dernier connu (SOG-0511) : « Lecture de l'état des zones… » tant que la lecture du lanceur tourne (role=status), puis, si elle n'a pas abouti, la ligne d'état non lu ; '' sinon. */
 function statusLineHtml(groups) {
-  if (S
-    .statusGaveUp
-  ) { // la relance a échoué aussi : « Réessayer » relit l'état seul ; sans état montré, la phrase d'état dit déjà « pas lu » : le bouton seul
-    const retry = `<button type="button" data-act="status-retry"${S.statusP ? ' disabled' : ''}>${esc(tt(TX.upd.retry))}</button>`;
-    return groups ? `<p class="f-muted" data-status-unread>${esc(tt(TX.stateUnknown, { r: stateWhy() }))} ${retry}</p>` : `<p class="d-verbs" data-status-unread>${retry}</p>`;
+  if (S.statusGaveUp || S
+    .statusLate
+  ) { // la relance a échoué aussi, ou la lecture n'est pas revenue : « Réessayer » relit l'état seul ; sans état montré, la phrase d'état dit déjà l'échec et sa cause : le bouton seul
+    const retry = `<button type="button" data-act="status-retry"${S.statusP && !S.statusLate ? ' disabled' : ''}>${esc(tt(TX.upd.retry))}</button>`;
+    return groups ? `<p class="f-muted" data-status-unread>${esc(failedText())} ${retry}</p>` : `<p class="d-verbs" data-status-unread>${retry}</p>`;
   }
   if (!S.statusOld || !groups) return '';
-  return S.statusP || S.statusRetry ? `<p class="f-muted" role="status" data-status-reading>${esc(tt(TX.stateReading))}</p>` : `<p class="f-muted" data-status-unread>${esc(tt(TX.stateUnknown, { r: stateWhy() }))}</p>`;
+  return S.statusP || S.statusRetry ? `<p class="f-muted" role="status" data-status-reading>${esc(tt(TX.stateReading))}</p>` : `<p class="f-muted" data-status-unread>${esc(failedText())}</p>`;
 }
 
 /** La tête quand il n'y a aucune base (AeroDB.baseAbsent) : sa phrase ; son geste ouvre ici le choix du pays, dont la fiche porte les gestes. Après la première construction de la page : « Base
@@ -935,7 +943,8 @@ function stateHeadHtml() {
       n: z(n)
     });
   const parts = groups ? ZONE_KEYS.filter(k => groups[k].length) : [],
-    tail = !groups ? esc(tt(TX.stateUnknown, {
+    phase = statusPhase(),
+    tail = !groups ? phase === 'loading' ? `<span data-state-loading role="status">${esc(tt(TX.stateLoading))}</span>` : phase === 'failed' ? esc(failedText()) : esc(tt(TX.stateUnknown, {
       r: stateWhy()
     })) : parts.length ? `${esc(tt(TX.stateBase))} ${parts.map((k, i) => `<span class="d-pi">${i ? '<span class="d-sep" aria-hidden="true">· </span>' : ''}<button type="button" data-act="zone-filter" data-filter="${k}" aria-expanded="${S.zoneFilter === k}">${esc(bal(k, groups[k].length))}</button></span>`).join(' ')}` : esc(tt(TX.stateEmpty)),
     open = groups && S.zoneFilter && groups[S.zoneFilter]?.length ? S.zoneFilter : null;
@@ -969,6 +978,8 @@ function stateHeadHtml() {
   const baseOnly = !none && !all.only && sc.known && sc.n > 0 ? `<p class="d-baseonly" data-base-only><button type="button" class="d-link" data-verb="update"${gate.disabled ? ' disabled' : ''}>${esc(tt(TX.d4.baseOnly, { n: sc.n }))}</button></p>` : '';
   // la forme de la maquette validée (lot D2) : le titre du cycle et sa barre d'avancement, la légende en une ligne (la phrase d'état, ses nombres restent des boutons), puis le bouton avec, à côté, ce qu'il fait
   const what = [all.what ? `<p class="f-muted" data-update-plan>${esc(all.what)}</p>` : '', eadPlanHtml(sc.plan?.ead || []), notes.length ? `<p class="f-muted" data-update-notes>${esc(notes.join(' '))}</p>` : '', baseOnly].join('');
+  // le chargement : la lecture de l'état tourne et rien n'est encore montré : la phrase seule, SANS bouton « Mettre à jour » (ni sa raison grise, ni la chaîne)
+  if (phase === 'loading') return `<div class="d-statehead" data-state-head data-state-phase="loading">${cycleBarHtml()}<p class="d-cap" data-state-sentence>${tail}</p>${opAreaHtml('base', 'head')}</div>`;
   return `<div class="d-statehead" data-state-head>${cycleBarHtml()}<p class="d-cap" data-state-sentence>${tail}</p>${list}${stateNamesHtml(groups)}${statusLineHtml(groups)}
     <div class="d-all" data-update-all><div class="d-go">${action}${what ? `<div class="d-what">${what}</div>` : ''}${why}</div>${chainBelowHtml()}</div>
     ${opAreaHtml('base', 'head')}</div>`;
