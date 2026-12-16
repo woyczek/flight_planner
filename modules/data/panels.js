@@ -66,6 +66,7 @@ import {
   busyCardHtml,
   busyName,
   deferredText,
+  greyBusyHtml,
   greyReasonHtml
 } from './busy.js';
 import {
@@ -973,7 +974,7 @@ function stateHeadHtml() {
   } = headReason(sc, all),
     action = none ? tickOnly ? `<p class="d-verbs" data-update-row>${chainButton(true).html}</p>` : lone ? `<p class="f-muted" data-hand-alone>${esc(tt(TX.handAlone[lone === 1 ? 0 : 1], { z: z(lone) }))}</p>` : `<p class="f-ok" data-all-fresh>${esc(tt(TX.allFresh))}</p>` :
     `<p class="d-verbs" data-update-row>${all.html}</p>`,
-    why = tickOnly ? `<p class="f-muted" data-update-reason="waits-tick">${esc(bal('personal', lone))}.</p>` : !none && reason ? `<p class="f-muted" data-update-reason="${esc(all.gate.reason)}"${all.gate.reason === 'busy' ? ' data-reason="busy"' : ''}>${greyReasonHtml(all.gate.reason, 'chain')}</p>` :
+    why = tickOnly ? `<p class="f-muted" data-update-reason="waits-tick">${esc(bal('personal', lone))}.</p>` : !none && reason ? `<p class="f-muted" data-update-reason="${esc(all.gate.reason)}">${all.gate.reason === 'busy' ? greyBusyHtml('chain', true) : greyReasonHtml(all.gate.reason, 'chain')}</p>` :
     ''; // sous le bouton et sa phrase, dans l'ordre du clavier comme dans celui de l'écran
   const left = sc.counts ? sc.counts.waiting.filter(id => !sc.todo.includes(id)) :
   [], // les zones qui attendent un fichier et que le bouton ne traite pas : à la main de l'utilisateur

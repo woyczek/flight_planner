@@ -97,13 +97,15 @@ export function deferredText(plain, named) {
 }
 /** La raison grise « une opération est en cours » (SOG-0696 : « voyez son avancement » sans lien ni nom) : la phrase qui NOMME l'opération, puis le lien qui mène à l'endroit où son avancement se lit ; en HTML. `here` : la carte où la ligne est écrite
  *  (voir progressCards) ; sans lien quand l'avancement est dans cette carte. */
-export function greyBusyHtml(here = '') {
+export function greyBusyHtml(here = '', mark = false) {
   const name = busyName(),
     seen = !!here && progressCards().includes(here),
     link = seen ? '' : ` <button type="button" class="d-link" data-act="see-busy">${esc(tt(TX.zx.seeBusy))}</button>`;
-  if (name) return `${esc(tt(TX.zx.greyBusy, { op: name }))}${link}`;
+  const said = t => mark ? `<span data-reason="busy">${t}</span>` :
+    t; // `mark` : la phrase seule porte la raison (data-reason), le lien reste à côté (la tête de la base : la phrase une fois, le lien sous « Mettre à jour »)
+  if (name) return `${said(esc(tt(TX.zx.greyBusy, { op: name })))}${link}`;
   // une opération lancée ailleurs, que l'écran ne sait pas nommer : sa phrase, avec son point (celui de la ponctuation, le même dans les quatre langues), et le lien SEULEMENT si la carte de cette opération est à l'écran (S.busy, S.other)
-  return `${esc(tt(TX.greyReason.busy))}.${S.busy?.running || S.other?.id ? link : ''}`;
+  return `${said(`${esc(tt(TX.greyReason.busy))}.`)}${S.busy?.running || S.other?.id ? link : ''}`;
 }
 /** La raison grise d'un bouton, en HTML (SOG-0696, la règle de l'ergonome pour TOUT geste gris de raison « busy » : la phrase nomme l'opération et donne « Voir son avancement »). */
 export function greyReasonHtml(reason, here = '') {

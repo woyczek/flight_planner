@@ -171,7 +171,7 @@ export function attnOf(g) {
 }
 /** L'état du bouton « Tout mettre à jour » : { disabled, reason } ; reason : no-launcher | busy | offline | no-set (aucun jeu à lancer, aucune publication due). */
 export function chainGate(plan) {
-  const reason = !S.ctx.launcher ? 'no-launcher' : busyNow() ? 'busy' : navigator.onLine === false ? 'offline' : S.statusOld ? 'reading' : !
+  const reason = !S.ctx.launcher ? 'no-launcher' : busyNow() ? 'busy' : navigator.onLine === false ? 'offline' : S.statusOld ? 'reading' :
     plan.runs.length || plan.publish ?
     null : 'no-set'; // l'état de la base montré est le dernier connu : rien ne part avant la lecture du lanceur (SOG-0511)
   return {
