@@ -20118,7 +20118,7 @@ def k1823(c):
     _open(c, _sized(cfg))
     _all_open(c)
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read')
-    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { stale: TX.state['stale-cycle'][i], today: TX.ageToday[i], toPub: TX.state.unpublished[i], pub: TX.d4.doPublish[i], pubNow: TX.d4.doPublishNow[i], left: TX.d4.doLeft[i], by: TX.staleBy[i].split('{s}')[0].trim() } }", li)
+    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { stale: TX.state['stale-cycle'][i], today: TX.ageToday[i], toPub: TX.state.unpublished[i], pub: TX.d4.doPublish[i], pubNow: TX.d4.doPublishNow[i], left: TX.d4.doLeft[i], where: TX.sn.waitWhere[i], fold: TX.d4.foldSources[i], by: TX.staleBy[i].split('{s}')[0].trim() } }", li)
     body = lambda: norm(c.js("document.querySelector('[data-module=data]').textContent"))
     what = lambda: norm(c.js("[...document.querySelectorAll('[data-update-all] .d-what')].map(e => e.textContent).join(' ')"))
     # ---- 1. with a repository: the words are there
@@ -20128,6 +20128,8 @@ def k1823(c):
         c.ok(norm(W['pub']) in what() or norm(W['pubNow']) in what(), what(), 'with a repository the button of the chain says it publishes (once at the end, or the publication alone when it is all that is left)')
     names = norm(c.text('[data-state-names=waiting]') or '')
     c.ok(norm(W['stale']) in names and not c.count('[data-state-names=rebuild]'), names, 'the state line names the zone that waits for a file AND its cause with the words of its row: « Cycle dépassé » (the SIA package is deposited by hand, no verb of the launcher takes it: the button counts nothing for it; no orange line, one state one place)')
+    where = norm(W['where'].replace('{g}', W['fold']))
+    c.ok(names.endswith(where) and norm(W['fold']) in where, [names, where], 'the line ENDS with where the file is taken: « Le fichier se prend dans « Sources de données », plus bas. » (the name of the fold is the one of the screen, TX.d4.foldSources), in the language of the run')
     n_all = c.js("(() => { const b = document.querySelector('[data-state-head] [data-update-row] button'); return b ? (b.textContent.match(/\\d+/) || [''])[0] : '' })()")
     c.eq(n_all, '', 'and the button counts nothing for it: no number promises what it cannot do', what='no count')
     if lang == 'fr' and c.width == 390:   # the capture for the ergonomist: the page with a repository, France waiting for a file of the cycle in force (the head, the state of the base, the button, the line of the zone)
