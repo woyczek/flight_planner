@@ -11,6 +11,10 @@ static server, launchers).  What must stay the real one is resolved BEFORE the m
                         PYTHONUSERBASE (tools/regen_jobs.py, CHILD_KEEP), and their packages (pypdf, pdfplumber…) live in the user site
   git                   GIT_CONFIG_GLOBAL, a test identity; the LFS filters of the real configuration are copied (the repository uses LFS)
 
+What the machine would still give is closed too (Sécurisation, 16 Dec 2026): the SYSTEM configuration of git names a credential helper (the
+Windows credential store), emptied by the test configuration, and git never prompts (GIT_TERMINAL_PROMPT=0); the OneDrive variables, which
+name the real folders of the user, are removed.
+
 Not a sandbox: a program that asks Windows for a known folder (not the variables) still finds the real one.
 """
 import atexit
@@ -24,6 +28,7 @@ from pathlib import Path
 MARK = 'SOG_TEST_PROFILE'   # set in the environment of an isolated pass: its processes (and a run.py they start) do not move twice
 LFS_KEYS = ('clean', 'smudge', 'process', 'required')
 EMAIL = 'essais@example.invalid'
+DROPPED = ('OneDrive', 'OneDriveConsumer', 'OneDriveCommercial')   # they name real folders of the user: no pass keeps them
 
 
 def _browsers_dir():
@@ -47,6 +52,7 @@ def _git_global(key):
 def _git_config():
     """The text of the test git configuration."""
     out = f'[user]\n\tname = Essais\n\temail = {EMAIL}\n'
+    out += '[credential]\n\thelper =\n'   # an EMPTY helper resets the list: the one of the system configuration is not asked
     lfs = [(k, _git_global(f'filter.lfs.{k}')) for k in LFS_KEYS]
     if any(v for _, v in lfs):
         out += '[filter "lfs"]\n' + ''.join(f'\t{k} = {v}\n' for k, v in lfs if v)
@@ -88,7 +94,10 @@ def isolate(chrome=None, ledger_dir=None):
     moved = {'USERPROFILE': home, 'HOME': home, 'APPDATA': roaming, 'LOCALAPPDATA': local, **xdg, 'GIT_CONFIG_GLOBAL': home / '.gitconfig', MARK: base}
     if os.name == 'nt':   # the fallback of expanduser() and of cmd.exe
         moved['HOMEDRIVE'], moved['HOMEPATH'] = os.path.splitdrive(str(home))
+    moved['GIT_TERMINAL_PROMPT'] = '0'
     os.environ.update({k: str(v) for k, v in moved.items()})
+    for name in DROPPED:
+        os.environ.pop(name, None)
 
     owner = os.getpid()
     atexit.register(lambda: os.getpid() == owner and shutil.rmtree(base, ignore_errors=True))

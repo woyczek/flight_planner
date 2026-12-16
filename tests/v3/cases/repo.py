@@ -7036,6 +7036,11 @@ def i110(c):
     home, child_site, paths, email = json.loads(p.stdout.strip().splitlines()[-1])
     c.ok(under(home), home, 'the child sees the profile too')
     c.eq(email, 'essais@example.invalid', 'and the test identity of git, not the one of the machine', what='git identity')
+    # no credential store, no prompt, no OneDrive (Sécurisation)
+    with tempfile.TemporaryDirectory() as td:
+        helpers = subprocess.run(['git', 'config', '--get-all', 'credential.helper'], cwd=td, capture_output=True, text=True, encoding='utf-8', timeout=30).stdout.split('\n')[:-1]
+    c.eq(helpers[-1:], [''], 'the last credential helper of git is empty: the one of the system configuration (the Windows store) is reset', what='credential helper')
+    c.eq([os.environ.get('GIT_TERMINAL_PROMPT'), sorted(k for k in os.environ if k.upper().startswith('ONEDRIVE'))], ['0', []], 'git never prompts, no OneDrive variable', what='prompt, OneDrive')
     real = os.path.join(os.environ['PYTHONUSERBASE'], os.path.relpath(child_site, os.path.join(os.environ['APPDATA'], 'Python') if os.name == 'nt' else os.path.join(os.environ['HOME'], '.local')))
     if os.path.isdir(real):
         c.ok(any(os.path.normcase(x) == os.path.normcase(real) for x in paths), str(paths), 'the packages of the real user site stay importable in the child', what='user site')

@@ -239,6 +239,9 @@ def run(check, ROOT, guard=True):
 
 
 if __name__ == '__main__':
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import profile_guard
+    profile_guard.isolate()   # run by hand, outside run.py: the trial launcher must not see the profile of the machine either
     bad = []
 
     def check(name, ok, info=''):
