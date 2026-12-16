@@ -291,7 +291,8 @@ export const todoStateOf = () => S.cw?.todo?.state && S.cw.todo.state !== 'none'
 /** Le bloc « À faire ce mois-ci » ; '' sans lanceur (ou sans le verbe base/cycle), ou quand la liste ne compte aucune source. Replié d'origine sous son repère « À faire ce mois-ci · n » ; pendant la première lecture, une ligne le dit ; une lecture qui a échoué ou refusée (opération en cours) aussi. */
 export function todoHtml() {
   const t = S.cw?.todo;
-  if (!t || t.state === 'none') return '';
+  // pendant la PREMIÈRE lecture (`loading`, jamais à une relecture : elle garde la liste lue) le pli ne se dessine pas : à zéro il ne doit pas apparaître puis disparaître (la page sauterait de la hauteur d'un doigt sous celui du pilote) ; avec des choses à faire il vient avec son compte
+  if (!t || t.state === 'none' || t.state === 'loading') return '';
   const open = !!S.cw.todoOpen;
   /** Le pli « À faire ce mois-ci » : son repère (« À faire ce mois-ci · n ») dans le <summary data-todo-marker>, le reste dans le corps ; `attrs` : l'état et l'attribut aria-busy. */
   const wrap = (attrs, n, body) => fold({

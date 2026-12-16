@@ -19970,6 +19970,7 @@ def k1820(c):
     c.eq([norm(c.text('[data-state-sentence]')), c.attr('[data-state-loading]', 'role'), c.count('[data-build] [data-verb=update]'), c.count('[data-act=status-retry]')], [loading, 'status', 0, 0],
          'the head says « Lecture de l\u2019état de la base… » (role status), has no « Mettre à jour » and no « Réessayer »', what='loading')
     c.eq(text().count(loading), 1, 'the sentence of the loading is written once on the whole screen', what='once')
+    c.eq(c.count('[data-todo]'), 0, 'while the list of the month is read for the first time the fold is not drawn: at zero it would appear then vanish and the page would jump under the finger of the pilot', what='no fold while loading')
     g = groups()
     c.ok(len(g) > 0 and not any(unread in norm(x) for x in g) and unread not in text(), g, 'the groups of countries say nothing of the state: never « état non lu » (nor anywhere on the screen)', what='groups')
     count = norm(tx(TX, 'sumCount', lang)).split('{m}')[-1].strip()
