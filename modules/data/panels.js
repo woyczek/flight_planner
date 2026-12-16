@@ -814,8 +814,9 @@ function headReason(sc, all) {
   return {
     lone,
     none,
-    reason: greyOnce(all.gate.reason, 'base', all.only ? 'head' : 'chain',
-      true), // la tête elle-même : la règle des autres endroits du panneau (headSaysBusy) ne la regarde pas
+    // la carte de l'opération, dans la tête OU sous la chaîne (le même panneau), dit déjà la phrase : jamais deux fois (a5bf19a8b5 : la marche dans le même panneau, pas de lien ; la phrase non plus)
+    reason: ['head', 'chain'].some(p => greyOnce(all.gate.reason, 'base', p, true) === null) ? null : all.gate
+      .reason, // la tête elle-même : la règle des autres endroits du panneau (headSaysBusy) ne la regarde pas
     tickOnly: none && lone > 0 && sc.counts?.personal.length === lone
   };
 }

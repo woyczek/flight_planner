@@ -68,9 +68,9 @@ def _name(d):
     return f'{d.year % 100:02d}{(d - first).days // 28 + 1:02d}'
 
 
-def _cycles():
-    """(today, cycle in force, previous, next) as dates."""
-    today = datetime.datetime.now(datetime.timezone.utc).date()
+def _cycles(day=None):
+    """(today, cycle in force, previous, next) as dates; `day`: a FIXED day (the page is then pinned on it: `today=` of `_l102_open`), none: the real day."""
+    today = day or datetime.datetime.now(datetime.timezone.utc).date()
     cur = REF + datetime.timedelta(days=(today - REF).days // 28 * 28)
     return today, cur, cur - datetime.timedelta(days=28), cur + datetime.timedelta(days=28)
 
@@ -434,7 +434,8 @@ def l2(c):
     for x in m['groups']:
         allst.update(x['states'])
     allrows = [r for x in m['groups'] for r in x['visible']] + [r.split(':')[0] for x in m['groups'] if x['more'] for r in x['more']['rows'] if r.endswith(':used')]
-    for rid, want in (('sia', 'stale-cycle'), ('openaip', 'stale-cycle'), ('ukmil', 'parser'), ('nats', 'parser'), ('enaire', 'ok'), ('eaip', 'ok'), ('aircraft', 'stale-age')):
+    # no launcher = no data repository here: a row says NO word of publication (no « Cycle dépassé » of the published base, no age of it), whatever the published cycle; the parser stays a fact of the base (the decision of the ergonomist, the capture of K1820)
+    for rid, want in (('sia', 'ok'), ('openaip', 'ok'), ('ukmil', 'parser'), ('nats', 'parser'), ('enaire', 'ok'), ('eaip', 'ok'), ('aircraft', 'ok')):
         c.eq(allst.get(rid) or _open_and_state(c, rid), want, f'state of {rid}', what=f'data-state {rid}')
     c.eq(g['sources']['cycles'].get('sia'), _name(prev), 'the France row carries the cycle published (one behind)', what='data-cycle of sia')
     c.eq(g['weather']['states'], {'world': 'absent'}, 'the weather rows from the catalogue have no state; the only one is the world synoptic row (SOG-0138), made on the workstation: absent until published', what='weather states')
@@ -4163,7 +4164,7 @@ def l83(c):
     c.eq(c.js("(() => { const b = document.querySelector('[data-build] [data-verb=update]'); return [!!b.closest('[data-state-head]'), b.disabled, b.classList.contains('primary')] })()"), [True, False, True], 'it is in the head block, live and primary', what='button place')
     c.eq(norm(c.text('[data-verb=update]')), norm(UT('updateN').replace('{n}', '3')), 'whole coverage (everything ticked is the default): 3 = one to rebuild + one failed + one without state', what='label whole')
     doing = lambda dl, bd: UT('doLine').replace('{l}', ', '.join([UT('doDl').replace('{z}', z(dl))] + ([UT('doBuild').replace('{z}', z(bd))] if bd else [])))
-    c.eq(norm(c.text('[data-update-plan]')), norm(doing(3, 2) + ' ' + _trow('doLeft', lang)), 'under it one line says what it will do: download three zones, rebuild two, and what is left (« Reste à publier la base. »: the base alone does not publish, the card « Publier la base » does)', what='plan')
+    c.eq(norm(c.text('[data-update-plan]')), norm(doing(3, 2)), 'under it one line says what it will do: download three zones, rebuild two (« Publier » stays its own step; nothing is waiting to be sent on this bench: no « Reste à publier la base. »)', what='plan')
     c.eq(norm(c.text('[data-update-notes]')), norm(UT('waitNote').replace('{z}', BT('waiting', 1))), 'and that the zone that waits for a file is left to the user', what='notes')
     # ---- a number unfolds its zones in place, no scroll
     y0 = top()
@@ -8617,7 +8618,7 @@ def _l102_compare(shots):
 def l102(c):
     lang = c.lang
     D2 = lambda k: norm(_trow(k, lang, after='  d2: {'))
-    st = _l102_open(c, scope=True, scope_hold=True)   # SOG-0754 lot 2: base/scope is offered, the table is still being read: the line of the title is reserved from the opening (« lecture… »), and the view holds at 1280 x 800
+    st = _l102_open(c, scope=True, scope_hold=True, today=_WORLD_DAY)   # a FIXED day of the cycle 2611 (the numbers of the layout were taken on it); SOG-0754 lot 2: base/scope is offered, the table is still being read: the line of the title is reserved from the opening (« lecture… »), and the view holds at 1280 x 800
     wide = c.width >= 900
     shots = c.width in (390, 1280)
     q = lambda js: c.js(js)
@@ -12157,7 +12158,7 @@ def l179(c):
     BE['noZip'] = 'Un zip n’est pas lu : sortez-en « EB_ENR_3_2_en.pdf ».'
     ZM = lambda key: _trow(key, lang, after='  zm: {')
     UP = lambda key: _trow(key, lang, after='  up: {')
-    today, cur, prev, nxt = _cycles()
+    today, cur, prev, nxt = _cycles(_WORLD_DAY.date())   # a FIXED day, the one the page is pinned on (a real day changes of cycle every 28 days)
     d = lambda n: today + datetime.timedelta(days=n)
     iso = lambda x: x.isoformat()
     txt = lambda x: _date_text(x, lang)
@@ -12181,7 +12182,7 @@ def l179(c):
     def tweak(w):
         holder['w'] = w
         w['zs']['be'] = built(prev)   # the zone was built in the previous cycle: a set of the current cycle is NOT compiled yet
-    st = _l102_open(c, wrap=lambda a: _l179_go(a, box), world_tweak=tweak)
+    st = _l102_open(c, wrap=lambda a: _l179_go(a, box), world_tweak=tweak, today=_WORLD_DAY)
     c.context.route(re.compile(r'/__setup/base/upload'), upload)   # AFTER the launcher stub: the route registered last answers first (L70 does the same)
     c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
     sheet = '[data-sheet=be]'
@@ -14031,8 +14032,8 @@ def l208(c):
              'Was diese Schaltfläche tut: 4 Dokumente mit Ihrem EAD-Zugang lesen, dieses Land neu erstellen.', 'Lo que hace este botón: leer 4 documentos con su acceso EAD, reconstruir este país.')
     no_access = W(NO + ' : accès EAD non configuré, non lu.', NO + ': EAD access not configured, not read.', NO + ': EAD-Zugang nicht eingerichtet, nicht gelesen.', NO + ': acceso EAD no configurado, sin leer.')
     keys = W('→ Clés d’API de la compagnie (IVAO, EAD Basic)', '→ Airline API keys (IVAO, EAD Basic)', '→ API-Schlüssel der Fluggesellschaft (IVAO, EAD Basic)', '→ Claves API de la aerolínea (IVAO, EAD Basic)')
-    button = W('Ce que fait ce bouton : télécharger 4 zones, lire 5 documents de 2 zones avec votre accès EAD, reconstruire 6 zones. Reste à publier la base.', 'What this button does: download 4 zones, read 5 documents of 2 zones with your EAD access, rebuild 6 zones. The base is still to be published.',
-               'Was diese Schaltfläche tut: 4 Zonen herunterladen, 5 Dokumente von 2 Zonen mit Ihrem EAD-Zugang lesen, 6 Zonen neu bauen. Die Basis ist noch zu veröffentlichen.', 'Lo que hace este botón: descargar 4 zonas, leer 5 documentos de 2 zonas con su acceso EAD, reconstruir 6 zonas. Queda por publicar la base.')
+    button = W('Ce que fait ce bouton : télécharger 4 zones, lire 5 documents de 2 zones avec votre accès EAD, reconstruire 6 zones.', 'What this button does: download 4 zones, read 5 documents of 2 zones with your EAD access, rebuild 6 zones.',
+               'Was diese Schaltfläche tut: 4 Zonen herunterladen, 5 Dokumente von 2 Zonen mit Ihrem EAD-Zugang lesen, 6 Zonen neu bauen.', 'Lo que hace este botón: descargar 4 zonas, leer 5 documentos de 2 zonas con su acceso EAD, reconstruir 6 zonas.')
     names_line = W('À lire avec l’EAD : Tchéquie, Lituanie', 'To read with the EAD : Czech Republic, Lithuania', 'Mit dem EAD zu lesen : Tschechien, Litauen', 'Por leer con el EAD : República Checa, Lituania')
     plan_conn = W('Une seule connexion à l’EAD, au moins 21 s.', 'A single connection to the EAD, at least 21 s.', 'Eine einzige Verbindung zum EAD, mindestens 21 s.', 'Una sola conexión al EAD, al menos 21 s.')
     why_label = W('pourquoi ?', 'why?', 'warum?', '¿por qué?')

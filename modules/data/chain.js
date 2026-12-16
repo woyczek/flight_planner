@@ -232,8 +232,8 @@ function doesText(plan) {
   const line = parts.length ? tt(TX.upd.doLine, {
     l: parts.join(', ')
   }) : '';
-  // la base seule : le verbe `update` ne publie pas (la chaîne, elle, finit par une publication) ; avec un dépôt la ligne le dit, la carte « Publier la base » fait l'envoi
-  return line && !others.length && plan.runs.length && hasRepo() && publishGate().reason !== 'no-gesture' ? `${line} ${tt(TX.d4.doLeft)}` : line;
+  // la base seule : le verbe `update` ne publie pas (la chaîne, elle, finit par une publication) ; quand il y a quelque chose à envoyer (`plan.publish` : dépôt, geste, changements) la ligne dit ce qui reste, la carte « Publier la base » fait l'envoi ; rien à envoyer, rien à dire
+  return line && !others.length && plan.runs.length && plan.publish ? `${line} ${tt(TX.d4.doLeft)}` : line;
 }
 /** Le nombre du bouton : les zones de la base que le lanceur dit à traiter, plus un par autre jeu à mettre à jour ; sans état lu, seulement le nombre de jeux. */
 export function chainCount(plan = chainPlan()) {
