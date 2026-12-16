@@ -170,6 +170,8 @@
     'auto-level': [row('pour le niveau Auto', 'for the Auto level', 'für die Ebene Auto', 'para el nivel Auto')],
     'keep-fresh': [row('pour garder les données à jour', 'to keep the data up to date', 'um die Daten aktuell zu halten',
       'para mantener los datos al día')],
+    'readers-changed': [row('les lecteurs ont été mis à jour', 'the readers have been updated', 'die Leser wurden aktualisiert',
+      'los lectores se han actualizado')],
     'screen-open': [row('à l’ouverture d’un écran', 'when a screen opens', 'beim Öffnen eines Bildschirms', 'al abrir una pantalla')],
     'update-data': [row('à votre demande', 'at your request', 'auf Ihre Anfrage', 'a petición suya'),
       row('à sa demande', 'at their request', 'auf dessen Anfrage', 'a petición de esa persona')

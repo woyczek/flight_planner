@@ -20738,3 +20738,18 @@ def k1757(c):
         c.ok(say.startswith(want), say, f'{name}: the sentence names each key with its state')
         c.eq(norm(tx(f, 'asKeysEad', c.lang)) in say, ead_note, f'{name}: the EAD is said to be only for the countries read through it, unless it is set', what=f'{name} EAD note')
     c.check_errors()
+@case('K1758', 'A job of the launcher queued because the chart readers were updated says so (cause readers-changed), in the four languages, next to the other causes', 'K',
+      langs4=True, designs=('standard',), screens=False, night=False, tags=('frame', 'launcher'),
+      rule='the ergonomist (16 Dec 2026): « Lire … cartes — les lecteurs ont été mis à jour », the same form as « pour garder les données à jour », and nothing else')
+def k1758(c):
+    say = {'fr': 'les lecteurs ont été mis à jour', 'en': 'the readers have been updated', 'de': 'die Leser wurden aktualisiert',
+           'es': 'los lectores se han actualizado'}[c.lang]
+    c.open('hello')
+    c.until('!!window.FrameJobsView', timeout=20000, what='the jobs view')
+    got = c.js("""lang => { const t = v => Array.isArray(v) ? v[Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang))] : v
+        const by = why => { const j = FrameJobsView.accept({ ok: true, place: { id: 'r1', set: 'base', verb: 'charts-build', age: 5, background: true, why } })
+          return FrameJobsView.view(j, { t, lang }).lines[0].by }
+        return { changed: by('readers-changed'), fresh: by('keep-fresh'), unknown: by('not-a-cause') } }""", c.lang)
+    c.eq(got['changed'], say, 'the cause of a reading queued after an update', what='readers-changed')
+    c.ok(got['fresh'] and got['fresh'] != say, got['fresh'], 'the other cause keeps its own words')
+    c.eq(got['unknown'], '', 'a code out of the closed list writes nothing', what='unknown')
