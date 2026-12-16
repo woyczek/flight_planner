@@ -132,6 +132,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-gestures{display:flex;flex-direction:column;gap:6px}
 [data-planches] .pl-gestures button{width:100%;min-height:var(--sog-touch)}
 [data-planches] .pl-why,[data-planches] .pl-help{margin:0;color:var(--sog-muted);font-size:var(--sog-size-s)}
+[data-planches] .pl-chiplink{display:inline;min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;color:var(--sog-accent);font:inherit;text-decoration:underline;cursor:pointer}
 [data-planches] .pl-legend{list-style:none;margin:6px 0 0;padding:0;color:var(--sog-muted);font-size:var(--sog-size-s)}
 [data-planches] .pl-legend li{display:flex;align-items:center;gap:8px}
 [data-planches] .pl-legend i{width:22px;height:4px;flex:none;background:#777}
@@ -223,11 +224,11 @@ const filters = () => ({
 });
 
 /** La liste vide sous la puce choisie, avec un filtre posé : elle dit où sont les cartes (« Aucune carte de LF354 sous « À vérifier ». 1 sous « Non calées ». »,
- *  chaque nom de puce est le bouton qui y mène) ; sans carte nulle part sous ce filtre, la phrase de la carte absente de la file. Jamais une liste vide muette. */
+ *  chaque nom de puce est un lien qui y mène) ; sans carte nulle part sous ce filtre, la phrase de la carte absente de la file. Jamais une liste vide muette. */
 function emptyList(n) {
   const q = V.q.trim(),
     mark = '\u0001',
-    chipBtn = k => `<button type="button" class="f-btn pl-chiplink" data-chip="${k}">${esc(t(TXP.chips[k]))}</button>`,
+    chipBtn = k => `<button type="button" class="pl-chiplink" data-chip="${k}">${esc(t(TXP.chips[k]))}</button>`,
     others = M.CHIPS.filter(k => k !== V.chip && n[k] > 0),
     row = q ? TXP.emptyQ : V.type !== 'all' ? TXP.emptyType : TXP.emptyAny;
   if (!others.length) return `<p class="pl-why">${esc(q ? M.fill(t(TXP.notInQueueNone), {
@@ -277,8 +278,7 @@ function drawSide() {
 <p class="pl-help">${esc(t(TXP.adjustHelp))}</p>${stepKeys()}<div class="pl-gestures"><button type="button" class="f-btn primary" data-save ${V.writing ? 'disabled' : ''}>${esc(t(TXP.save))}</button><button type="button" class="f-btn" data-cancel>${esc(t(TXP.cancel))}</button></div>${legendHtml(legendRows())}${aidsNote(V.aids)}`
     );
   }
-  const fact = M.factOf(c, t, TXP, lang(), V.ship?.wasOf(c)),
-    shown = V.plate,
+  const shown = V.plate,
     // un verdict se rend sur une planche VUE : tant qu'elle n'est pas affichée, les gestes qui jugent sont éteints, la raison dessous
     why = !canWrite() ? t(TXP.noVerdict) : !shown ? t(TXP.plateReading) : !shown.ok ? t(shown.noBox ? TXP.notMeasured : TXP.plateBad) : '',
     label = {
@@ -293,7 +293,10 @@ function drawSide() {
     noBox = !!shown && !shown.ok && !!shown.noBox,
     // sans position du terrain ni vue ouverte : « Caler à la main » n'est pas dessiné (rien à lever ici), la cause est dite, « Ce n'est pas un plan » et « Passer » restent
     noPlace = !c.georef && !!c.box && !startPlace(c),
-    gestures = M.gesturesOf(c).filter(g => !((noBox || noPlace) && g === 'byHand')).map(g => {
+    offered = M.gesturesOf(c).filter(g => !((noBox || noPlace) && g === 'byHand')),
+    // le bloc ne parle d'un calage à la main que si son bouton est dessiné
+    fact = M.factOf(c, t, TXP, lang(), V.ship?.wasOf(c), offered.includes('byHand')),
+    gestures = offered.map(g => {
       const off = g !== 'pass' && (V.writing || !canWrite() || !shown?.ok && !(noBox && g === 'notAMap'));
       // aucun calage automatique à attendre : « Caler à la main » en bouton principal
       const main = g === 'byHand' && M.byHandFirst(c);

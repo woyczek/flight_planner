@@ -470,7 +470,7 @@ def l1403(c):
     # today's computer: a launcher that serves no queue yet, then a queue without the verb of the verdicts
     c.js("sessionStorage.setItem('pl-today', 'queue')")
     c.page.reload()
-    c.until("/ne sont pas encore servis par la suite/.test(document.querySelector('[data-planches]')?.textContent || '')", timeout=20000, what='no queue is served: said, with its real cause (the suite, not the launcher)')
+    c.until("/La suite ne sert pas encore les calages des cartes/.test(document.querySelector('[data-planches]')?.textContent || '')", timeout=20000, what='no queue is served: said, with its real cause (the suite, not the launcher)')
     c.eq(c.count('[data-planches] button'), 0, 'and nothing else is offered')
     c.wait(2500)
     c.eq(c.js("[...document.querySelectorAll('[data-help]')].filter(e => e.offsetParent).length"), 0, 'no help fold under this lone sentence')
@@ -649,7 +649,7 @@ def l1406(c):
     got = c.js(_FACT)
     if fr:
         c.eq(got['text'], 'Page écartée · verdict livré', 'a page set aside by the delivery says so')
-        c.eq(got['sub'], ['Écartée par la suite : ce n’est pas un plan. Si vous la calez vous-même, votre calage passe devant.'], 'and what the pilot can do')
+        c.eq(got['sub'], ['Verdict livré avec la suite\u202f: ce n’est pas un plan. Si vous la calez vous-même, votre calage passe devant.'], 'and what the pilot can do')
     c.ok(got['tone'] != 'err' and got['badge'] != 'err' and got['dot'] == 'not-a-map', str(got), 'never red: the point and the badge are grey, red stays for failures')
     # the button of the verdict in force is not drawn (from this computer or from the delivery); « Caler à la main » and « Passer » always stay
     gest = "() => [...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"
@@ -1662,6 +1662,9 @@ def l1431(c):
     c.eq([got['pending'], got['uncalibrated'].rstrip('*')], ['0*', '1'], 'the counts follow the airfield typed: À vérifier 0 · Non calées 1')
     said = c.text('[data-planches] [data-groups]')
     c.ok('Aucune carte de LF354 sous' in said and '1 sous' in said, said, 'the empty list says where the chart is')
+    c.ok('«' not in said, said, 'the name of a chip is a link in the sentence, no quotation marks')
+    links = "[...document.querySelectorAll('[data-planches] [data-groups] .pl-chiplink')].map(b => { const s = getComputedStyle(b); return [s.display, s.borderTopStyle, s.textDecorationLine] })"
+    c.eq(c.js(links), [['inline-block', 'none', 'underline']] * 2, 'the two names look like links, not like buttons')
     _shot(c, 'L1431_filtre_helistation')
     c.tap('[data-planches] [data-groups] [data-chip=uncalibrated]')
     c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-groups] [data-key]')].map(b => b.dataset.key)"), [f'{SHA["rnav"]}:1:LF354'], 'the name of the chip leads there: the chart is listed')
@@ -2006,6 +2009,10 @@ def l1441(c):
             c.tap('[data-planches] [data-chip=verified]')
             words = c.js("[...document.querySelectorAll('[data-planches] [data-key] .pl-w')].map(e => e.textContent).sort()")
             c.eq(words, ['dans l’export', 'dans l’export', 'livré'], 'the delivered chart says so, the two others are in the export')
+            c.tap('[data-planches] [data-groups] [data-key]:has-text("livré")')
+            _seen(c, "document.querySelector('[data-planches] [data-side] .pl-fact span')", what='the block of the delivered chart')
+            c.eq([c.js("() => !!document.querySelector('[data-planches] [data-gesture=byHand]')"), c.js("() => [...document.querySelectorAll('[data-planches] [data-side] .pl-fact span')].map(x => x.textContent)")],
+                 [False, ['Verdict livré avec la suite\u202f: ce n’est pas un plan.']], 'no « Caler à la main » drawn: the block does not speak of calibrating by hand')
             _shot(c, 'L1441_livre')
         finally:
             proc.terminate()

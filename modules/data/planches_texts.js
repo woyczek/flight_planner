@@ -196,6 +196,8 @@ export const TXP = {
   nogrid: ['Sans grille : à caler à la main si c’est un plan.', 'No grid: calibrate by hand if it is a map.',
     'Ohne Gitter: Von Hand kalibrieren, wenn es ein Plan ist.', 'Sin cuadrícula: calibre a mano si es un plano.'
   ],
+  // la même page quand « Caler à la main » n'est pas dessiné
+  nogridBare: ['Sans grille.', 'No grid.', 'Ohne Gitter.', 'Sin cuadrícula.'],
   dated: ['Carte du {d}', 'Chart of {d}', 'Karte vom {d}', 'Carta del {d}'],
   // « Livrer mes calages » (maquette modules/data/maquette/livrer_v2_*, bon de l'ergonome du 15/12/2026)
   ship: {
@@ -315,15 +317,20 @@ export const TXP = {
     manual: ['Calage à la main', 'Calibration by hand', 'Kalibrierung von Hand', 'Calibración a mano'],
     'not-a-map': ['Page écartée', 'Page set aside', 'Seite ausgesondert', 'Página descartada']
   },
-  deliveredWhy: ['Livré avec la suite. Si vous jugez ou calez vous-même, votre verdict passe devant.',
-    'Delivered with the suite. If you judge or calibrate it yourself, your verdict comes first.',
-    'Mit der Suite geliefert. Wenn Sie selbst urteilen oder kalibrieren, hat Ihr Urteil Vorrang.',
-    'Entregado con la suite. Si usted juzga o calibra, su veredicto tiene prioridad.'
+  // le verdict livré : ce qu'il est, puis (seulement si « Caler à la main » est dessiné) ce que le pilote peut faire
+  deliveredWhy: ['Livré avec la suite.', 'Delivered with the suite.', 'Mit der Suite geliefert.', 'Entregado con la suite.'],
+  deliveredHand: ['Si vous jugez ou calez vous-même, votre verdict passe devant.',
+    'If you judge or calibrate it yourself, your verdict comes first.',
+    'Wenn Sie selbst urteilen oder kalibrieren, hat Ihr Urteil Vorrang.',
+    'Si usted juzga o calibra, su veredicto tiene prioridad.'
   ],
-  deliveredAsideWhy: ['Écartée par la suite : ce n’est pas un plan. Si vous la calez vous-même, votre calage passe devant.',
-    'Set aside by the suite: it is not a map. If you calibrate it yourself, your calibration comes first.',
-    'Von der Suite ausgesondert: Es ist kein Plan. Wenn Sie sie selbst kalibrieren, hat Ihre Kalibrierung Vorrang.',
-    'Descartada por la suite: no es un plano. Si la calibra usted, su calibración tiene prioridad.'
+  deliveredAsideWhy: ['Verdict livré avec la suite : ce n’est pas un plan.', 'Verdict delivered with the suite: it is not a map.',
+    'Mit der Suite geliefertes Urteil: Es ist kein Plan.', 'Veredicto entregado con la suite: no es un plano.'
+  ],
+  deliveredAsideHand: ['Si vous la calez vous-même, votre calage passe devant.',
+    'If you calibrate it yourself, your calibration comes first.',
+    'Wenn Sie sie selbst kalibrieren, hat Ihre Kalibrierung Vorrang.',
+    'Si la calibra usted, su calibración tiene prioridad.'
   ],
   // « Retirer le verdict livré » (poste qui livre seulement) : le geste, sa conséquence, l'état du retrait
   withdraw: ['Retirer le verdict livré', 'Withdraw the delivered verdict', 'Geliefertes Urteil zurücknehmen',
@@ -528,7 +535,7 @@ export const TXP = {
     'Die Kartenliste konnte nicht gelesen werden.',
     'No se ha podido leer la lista de cartas.'
   ],
-  notYet: ['Les calages des cartes ne sont pas encore servis par la suite : cette page se remplira avec une prochaine mise à jour.',
+  notYet: ['La suite ne sert pas encore les calages des cartes : cette page se remplira avec une prochaine mise à jour.',
     'The suite does not serve the chart calibrations yet: this page will fill up with a future update.',
     'Die Suite liefert die Kartenkalibrierungen noch nicht: Diese Seite füllt sich mit einer der nächsten Aktualisierungen.',
     'La suite aún no sirve las calibraciones de las cartas: esta página se llenará con una próxima actualización.'
@@ -616,16 +623,16 @@ export const TXP = {
       'Die Punkte der Datenbasis lassen sich im Moment nicht lesen.', 'Los puntos de la base no se pueden leer por ahora.'
     ]
   },
-  // la liste vide sous la puce choisie, un filtre posé : où sont les cartes (le nom de la puce est le bouton qui y mène)
-  emptyQ: ['Aucune carte de {q} sous « {chip} ».', 'No chart of {q} under “{chip}”.', 'Keine Karte von {q} unter „{chip}“.',
-    'Ninguna carta de {q} en «{chip}».'
+  // la liste vide sous la puce choisie, un filtre posé : où sont les cartes (le nom de la puce y mène)
+  // (le nom de la puce est un lien dans la phrase : sans guillemets)
+  emptyQ: ['Aucune carte de {q} sous {chip}.', 'No chart of {q} under {chip}.', 'Keine Karte von {q} unter {chip}.',
+    'Ninguna carta de {q} en {chip}.'
   ],
-  emptyType: ['Aucune carte de ce type sous « {chip} ».', 'No chart of this type under “{chip}”.',
-    'Keine Karte dieses Typs unter „{chip}“.',
-    'Ninguna carta de este tipo en «{chip}».'
+  emptyType: ['Aucune carte de ce type sous {chip}.', 'No chart of this type under {chip}.', 'Keine Karte dieses Typs unter {chip}.',
+    'Ninguna carta de este tipo en {chip}.'
   ],
-  emptyAny: ['Aucune carte sous « {chip} ».', 'No chart under “{chip}”.', 'Keine Karte unter „{chip}“.', 'Ninguna carta en «{chip}».'],
-  emptyElsewhere: ['{n} sous « {chip} ».', '{n} under “{chip}”.', '{n} unter „{chip}“.', '{n} en «{chip}».'],
+  emptyAny: ['Aucune carte sous {chip}.', 'No chart under {chip}.', 'Keine Karte unter {chip}.', 'Ninguna carta en {chip}.'],
+  emptyElsewhere: ['{n} sous {chip}.', '{n} under {chip}.', '{n} unter {chip}.', '{n} en {chip}.'],
   // sans position du terrain dans la base ni vue ouverte : pas d'ajustement
   noPosition: ['Position du terrain inconnue de la base.', 'The position of the airfield is unknown to the base.',
     'Die Position des Flugplatzes ist der Datenbasis unbekannt.', 'La posición del aeródromo es desconocida en la base.'

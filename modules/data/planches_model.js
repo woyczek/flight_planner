@@ -155,7 +155,7 @@ export const num = (v, lang, digits = 1) => Number(v).toLocaleString(lang, {
 
 /** La ligne de fait d'une carte : { tone: 'info' | 'warn' | 'err' | 'mute', text, sub: [lignes] }. `was` : le verdict livré que le plan dit retiré
  *  (la carte dont le retrait est demandé ne porte plus de verdict : il se lit dans le plan), ou null. */
-export function factOf(c, t, T, lang, was = null) {
+export function factOf(c, t, T, lang, was = null, hand = true) {
   const sub = [],
     dated = dayMonth(c.dated) ? fill(t(T.dated), {
       d: dayMonth(c.dated)
@@ -191,7 +191,9 @@ export function factOf(c, t, T, lang, was = null) {
     text = c.delivery === 'delivered' ? fill(t(T.deliveryFact.delivered), {
       v
     }) : t(T.deliveryFact[c.delivery]);
-    sub.push(c.delivery !== 'delivered' ? v : t(c.verdict === 'not-a-map' ? T.deliveredAsideWhy : T.deliveredWhy));
+    // livré : « Si vous la calez… » ne s'écrit que si « Caler à la main » est dessiné (`hand`) ; l'écran ne promet jamais un geste qu'il n'offre pas
+    const [why, how] = c.verdict === 'not-a-map' ? [T.deliveredAsideWhy, T.deliveredAsideHand] : [T.deliveredWhy, T.deliveredHand];
+    sub.push(c.delivery !== 'delivered' ? v : hand ? `${t(why)} ${t(how)}` : t(why));
     if (c.deliveredBehind && c.delivery !== 'delivered') sub.push(t(T.deliveredBehind));
     return {
       tone,
@@ -217,7 +219,7 @@ export function factOf(c, t, T, lang, was = null) {
     sub.push(t(T.notOverlaid));
     if (!c.cause) sub.push(t(T
       .readGo)); // une page sans cause n'a pas été lue sur ce poste : le geste qui la lit ({go} : le lien, posé par l'écran)
-  } else if (c.status === 'nogrid') text = t(T.nogrid);
+  } else if (c.status === 'nogrid') text = t(hand ? T.nogrid : T.nogridBare);
   else if (c.status === 'not-a-map') text = t(T.notMap);
   else if (c.status === 'refused') {
     tone = 'err';

@@ -787,6 +787,8 @@ calibration and nothing automatic to expect (any cause but « pas lue »). A ver
 leaves a note with « Annuler ». The legend and the layers under the chart follow its kind (`planches_aids.js`, `LAYERS_BY_KIND`); a heliport with
 no runway in the base gets a « H » at the position of its airfield (« Hélistation »). A gesture that judges is off, its cause written, while the chart is not shown. Below 720 px: the queue,
 then the chart.
+A block speaks of calibrating by hand only when « Caler à la main » is drawn (delivered verdict, page without grid). In the sentence of an empty
+list, each chip name is a link to that chip, without quotation marks.
 
 **Contract (`ctx.aerodb`)**
 
