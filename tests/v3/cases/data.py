@@ -7717,10 +7717,15 @@ def l119(c):
     before = len(sent)
     n = pick('ENR 5.7.pdf', pdf)
     c.eq(n, 0, 'a PDF whose name the launcher would not recognise is not sent', what='name')
-    c.until(f"!!document.querySelector('{block} [data-zone-msg][data-level=err]')", timeout=6000, what='the refusal on the line')
+    # the wait aims at the TEXT of the refusal on the DIRCAM line (the sheet is redrawn by the reads that follow the uploads: the element alone can be there for an instant); when it never comes, the failure says where the messages of the sheet ARE (the line of another source, the foot of the sheet, nowhere)
+    seen = "[...document.querySelectorAll('[data-sheet=fr] [data-zone-msg]')].map(e => [e.closest('[data-sheet-source]')?.dataset.sheetSource || e.parentElement?.dataset.sheetMsg !== undefined && 'foot' || '?', e.dataset.level, e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 50)])"
+    line_has = f"a => (document.querySelector('{block} [data-zone-msg][data-level=err]')?.textContent || '').replace(/\\s+/g, ' ').includes(a)"   # the TEXT of the line, not the element
+    head = lambda key: norm(CWB(key).replace('{p}', canon).split('{b}')[0])[:30]
+    c.until(line_has, arg=head('pdf-name'), timeout=6000, what='the refusal on the line, with its text', diag=seen)
     c.ok(norm(CWB('pdf-name').replace('{p}', canon)) in msg(), msg(), 'and the line says why, with the name to give')
     n = pick('info_aero_dircam.zip', _l92_zip([('readme.txt', b'x' * 50), (member, b'<html>not a pdf</html>' * 10)]))
     c.eq(n, 0, 'a member that is not a PDF (no %PDF) is not sent', what='content')
+    c.until(line_has, arg=head('not-pdf'), timeout=6000, what='the refusal of the content on the line, with its text', diag=seen)
     c.ok(norm(CWB('not-pdf').replace('{p}', canon)) in msg(), msg(), 'and the line says why')
     c.eq(len(sent) - before, 0, 'nothing was sent after the refusals of the page', what='total')
     c.check_errors()
