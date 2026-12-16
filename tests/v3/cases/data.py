@@ -289,9 +289,6 @@ def _fixture(pv=19, shape=True, repo=True):
                 e.update({'names': ['France', 'France', 'Frankreich', 'Francia']})
             states[p] = e
     out = {'zones': zones, 'publication': pub, 'states': states, 'pv': pv, 'fail': []}
-    if not repo:   # a workstation with no repository: a COHERENT world (base/status and the meta.json files say the same thing: a dated zone « à jour » carries the cycle in force), checked by _open
-        pub['base']['fr'] = zone(cur, 19, 'sia')
-        out['bench_strict'] = True
     return out, (today, cur, prev, nxt)
 
 
@@ -341,10 +338,10 @@ def _stub(cfg):
 _HEAD_DIAG = "({ module: !!document.querySelector('[data-module=data]'), children: document.querySelector('[data-module=data]')?.children.length ?? null, body: document.body?.children.length ?? null, stub: typeof window.__stub })"
 
 
-def _check_coherent(cfg):
-    """A guard of the bench (strict worlds: `bench_strict`, set by `_fixture(repo=False)`): base/status and the meta.json files read the SAME folder, so a DATED zone (`cycleSource`) that the
-    status calls « up-to-date » carries the cycle in force in its meta.json; a zone the bench wants at the cycle before is « stale » in the status TOO (the screen would say « 5 zones à jour » and
-    « 1 zone au cycle précédent » together, which no real workstation does)."""
+def _cohere(cfg):
+    """The bench is COHERENT (every bench, dated zones only): base/status and the meta.json files read the SAME folder (`sia/base/<zone>/<cycle>/`), so a DATED zone (`cycleSource`) that the status
+    calls « up-to-date » carries the cycle in force in its meta.json.  A zone the bench wants at the cycle before is « stale » in the status TOO (a source-old, a source-newer): the screen never says
+    « 5 zones à jour » and « 1 zone au cycle précédent » together, which no real workstation does.  The status of a case can be a dict or a function of its arguments; read at open."""
     st = _BENCH.get('st') or {}
     fn = st.get('status')
     base = (cfg.get('publication') or {}).get('base') or {}
@@ -358,12 +355,13 @@ def _check_coherent(cfg):
     for z, p in base.items():
         said = ((res or {}).get('zones') or {}).get(z) or {}
         if p.get('cycleSource') and said.get('state') == 'up-to-date' and p.get('inForce') != cur:
-            raise AssertionError(f'BENCH ERROR: the zone {z} is « up-to-date » in base/status but its meta.json says {p.get("inForce")}, not the cycle in force {cur}: the same folder cannot say both (make the zone stale in the status, or the publication current)')
+            first = next(iter((p.get('cycles') or {}).values()), {})
+            p['inForce'] = cur
+            p['cycles'] = {cur: first}
 
 
 def _open(c, cfg, target='data', my_coverage=True, detail=True, docs=()):
-    if cfg.get('bench_strict'):
-        _check_coherent(cfg)
+    _cohere(cfg)   # the same folder says both: a dated zone « à jour » in the status carries the cycle in force
     c.page.add_init_script(_stub(cfg))
     c.open(target, docs=LEVEL3 + list(docs), wait=False, app='maintenance')  # le module Données est dans l'application Maintenance
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn', diag=_HEAD_DIAG)
@@ -979,7 +977,7 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 body = {'job': st['current']}
         route.fulfill(status=code, content_type='application/json', body=json.dumps(body))
     c.context.route(re.compile(r'/__setup/'), handler)
-    _BENCH['st'] = st   # read by _check_coherent
+    _BENCH['st'] = st   # read by _cohere
     return st
 
 
@@ -2149,9 +2147,6 @@ _L16_JS = r"""async () => {
   out.chainOrder = [M.CHAIN_SETS, M.CHAIN_VERBS];
   out.verdict = [['fetch', { kind: 'done' }], ['fetch', { kind: 'nothing' }], ['fetch', { kind: 'not-published' }], ['fetch', { kind: 'partial' }], ['fetch', { kind: 'cancelled' }],
     ['build', { kind: 'done' }], ['build', { kind: 'nothing' }], ['build', { kind: 'not-published' }], ['build', { kind: 'merge-pending' }], ['build', { kind: 'no-cache' }], ['fetch', null]].map(([v, o]) => M.chainVerdict(v, o));
-  out.stale = M.staleGroups([{ id: 'base', rows: [{ state: 'ok', cycle: '2611' }, { state: 'stale-cycle', cycle: '2610' }], more: [{ state: 'stale-cycle', cycle: '2609' }] },
-    { id: 'proc', rows: [{ state: 'ok', cycle: '2611' }], more: [] }, { id: 'aircraft', rows: [{ state: 'stale-cycle', cycle: '2600' }], more: [] }]);
-  out.staleNone = [M.staleGroups(null), M.staleGroups([])];
   const jl = [{ at: 'a', verb: 'x', job: 'j1', result: 'running' }, { at: 'b', verb: 'y' }];
   out.jset = [M.journalSet(jl, { at: 'c', verb: 'x', job: 'j1', result: 'done' }).map(e => e.result ?? e.verb), M.journalSet(jl, { at: 'd', verb: 'z', job: 'j2' }).map(e => e.at), M.journalSet(jl, { at: 'e', verb: 'z' }, 2).map(e => e.at)];
   out.chainEntry = M.chainEntry({ at: Date.parse('2026-10-30T10:00:00Z'), items: [{ set: 'base', result: 'done', why: 'x' }, { set: 'proc', result: 'skipped' }], seconds: 12.6, result: 'failed', job: 'chain-1' });
@@ -2321,7 +2316,6 @@ def l16(c):
     c.eq(r['chainOrder'], [['base', 'aircraft', 'proc', 'vfr'], ['fetch', 'build']], 'the chain: the published order (SPEC 4.5), download then build; never a purge, never aircraft/publish', what='CHAIN')
     c.eq(r['verdict'], ['ok', 'nothing', 'nothing', 'stop', 'stop', 'ok', 'stop', 'stop', 'stop', 'stop', 'stop'],
          'a job\'s end: done goes on; a download with nothing new (nothing, not-published) goes on; anything else stops (partial, cancelled, merge-pending, no-cache, an unreadable end)', what='chainVerdict')
-    c.eq([r['stale'], r['staleNone']], [{'base': '2609', 'proc': None}, [{'base': None, 'proc': None}] * 2], 'the groups whose published cycle is gone by (the oldest one, rows and « autres jeux »); the aircraft group is not concerned', what='staleGroups')
     c.eq(r['jset'], [['done', 'y'], ['a', 'b', 'd'], ['b', 'e']], 'the journal replaces the entry of the same job (the chain\'s end replaces its start), else appends, bounded', what='journalSet')
     c.eq(r['chainEntry'], {'at': '2026-10-30T10:00:00.000Z', 'set': 'all', 'verb': 'update', 'items': [{'set': 'base', 'result': 'done'}, {'set': 'proc', 'result': 'skipped'}], 'seconds': 13, 'result': 'failed', 'job': 'chain-1'},
          'the chain\'s journal entry: set all, verb update, each set\'s result', what='chainEntry')
@@ -2854,9 +2848,9 @@ def l18(c):
     c.eq([c.js("document.querySelector('[data-update-all] [data-verb=all]').disabled"), norm(_trow('proc', lang, after='  groups: {')) in norm(c.text('[data-update-all] [data-update-plan]'))], [False, True], 'the sentence names the procedures once the States are ticked', what='plan names proc')
     c.eq(c.js("(() => { const a = document.querySelector('[data-update-all]'), g = document.querySelector('details.f-group:not([data-group=base])'); return !!(a.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) })()"), True,
          'the card sits above the other groups (the base group, which the screen shows under the cycle header, comes before it: lot D3)', what='position')
-    c.eq([c.count('[data-build] [data-verb=build] [data-attn]'), c.count('[data-update-all] [data-verb=all] [data-attn]'), c.count('[data-set-panel=proc] [data-verb=build] [data-attn]')], [1, 1, 0],
-         'the attention mark on the base\'s Construire and on « Tout mettre à jour » (fr published one cycle behind); none on the procedures', what='attention')
-    c.eq(norm(c.text('[data-update-all] [data-stale=base]')), norm(T('staleCycle').replace('{s}', _stale_of(lang, 1)).replace('{x}', _name(prev)).replace('{y}', _name(cur))), 'published base (1 zone): cycle X out of date, to rebuild for Y, in words', what='stale line')
+    c.eq([c.count('[data-build] [data-verb=build] [data-attn]'), c.count('[data-update-all] [data-verb=all] [data-attn]'), c.count('[data-set-panel=proc] [data-verb=build] [data-attn]')], [0, 0, 0],
+         'no attention mark on the base\'s Construire, on « Tout mettre à jour » or on the procedures: the orange cycle line is gone (16 Dec 2026), the state of the base says it', what='attention')
+    c.eq(c.count('[data-update-all] [data-stale]'), 0, 'no orange line about a published cycle gone by', what='no stale line')
     _card_ok(c, 'before')
     # ---- B: the plan, ONE question; No calls nothing
     ask_sets = ' ; '.join([f"{base_label} : 3 {_unit('zone', lang, 3)} ({', '.join(z['names'][li] for z in cfg['zones'] if z['id'] in ('fr', 'gb', 'us'))})",
@@ -3596,11 +3590,9 @@ def l25(c):
     names = lambda *ids: ', '.join(z['names'][li] for z in cfg['zones'] if z['id'] in ids)
     _open(c, cfg)
     primary = lambda: c.js("[...document.querySelectorAll('[data-build] .d-verbs [data-verb]')].filter(b => b.classList.contains('primary')).map(b => b.dataset.verb)")
-    stale_line = lambda by='': norm(_trow('staleCycle', lang).replace('{s}', _stale_of(lang, 1)).replace('{x}', _name(prev)).replace('{y}', _name(cur)) + by)
-    by = _trow('staleBy', lang).replace('{s}', f"{_short(lang, 'sia')} {_name(prev)}")
     # ---- A: nothing is known yet: Construire is the primary gesture, no line, the out-of-date phrase without a source
-    c.eq([primary(), c.count('[data-missing-source]'), norm(c.text('[data-update-all] [data-stale=base]'))], [['update'], 0, stale_line()],
-         'sources unknown: « Mettre à jour » is the one primary (SOG-0071 time 3), no missing line, « cycle X out of date » without a source named', what='unknown')
+    c.eq([primary(), c.count('[data-missing-source]'), c.count('[data-update-all] [data-stale]')], [['update'], 0, 0],
+         'sources unknown: « Mettre à jour » is the one primary (SOG-0071 time 3), no missing line, no orange line (gone, 16 Dec 2026)', what='unknown')
     # ---- B: Télécharger: the view carries the sources from the start (the plan): the line is there while it runs
     c.tap('[data-verb=download]')
     c.until("!!document.querySelector('[data-build] [data-running][data-op=fetch]')", what='the download runs')
@@ -3616,15 +3608,14 @@ def l25(c):
     c.eq([c.count('[data-missing-source=sia]'), norm(c.text('[data-missing-source=sia]')), c.count('[data-manual-list] li')], [1, want, 1], 'the end of the download keeps the line next to the manual list', what='missing line (end)')
     c.eq([c.js("[...document.querySelectorAll('[data-build] [data-verb=pickup]')].map(b => b.classList.contains('primary'))"), c.js("document.querySelector('[data-build] [data-verb=build]').classList.contains('primary')")],
          [[True, True], False], 'both pickup buttons are primary, Construire is not', what='primary (end)')
-    c.eq(norm(c.text('[data-update-all] [data-stale=base]')), stale_line(by), '« cycle X out of date » names the source once', what='stale by')
     c.eq(c.count('[data-build] .d-zl [data-missing-source], [data-build] .d-zl [data-stale]'), 0, 'the source is not repeated on the zone lines', what='zone lines')
     # ---- D: at rest, after a reload: the last known sources come from the journal (nothing is started to read them)
     entry = {'at': '2026-10-29T10:00:00.000Z', 'set': 'base', 'verb': 'download', 'zones': ['fr', 'gb'], 'seconds': 3, 'result': 'done', 'sources': srcs, 'fetched': ['fr'], 'unchanged': ['gb'], 'failed': []}
     posts = len(st['posts'])
     c.open('data', docs=LEVEL3 + [['cache/data/journal.json', {'ops': [entry]}, 'cache']], wait=False, app='maintenance')
     _head(c)
-    c.eq([c.count('[data-missing-source=sia]'), norm(c.text('[data-missing-source=sia]')) if c.count('[data-missing-source=sia]') else '', primary(), norm(c.text('[data-update-all] [data-stale=base]'))],
-         [1, want, ['pickup'], stale_line(by)], 'at rest: the journal\u2019s last base entry gives the sources: the line, the primary pickup, the source named', what='at rest')
+    c.eq([c.count('[data-missing-source=sia]'), norm(c.text('[data-missing-source=sia]')) if c.count('[data-missing-source=sia]') else '', primary()],
+         [1, want, ['pickup']], 'at rest: the journal\u2019s last base entry gives the sources: the line and the primary pickup', what='at rest')
     c.eq(len(st['posts']), posts, 'no job was started to read them', what='no start')
     # ---- E: a build that blocks only fr; us has no dated source (cycle null): never said out of date
     b = _view('done', step='Terminé', done=2, zones={'fr': _zs('built', 4, 4), 'us': _zs('built', 5, 5)},
@@ -4510,6 +4501,7 @@ def _status(zones):
 
 _NEWER = {'code': 'source-newer', 'source': 'sia', 'cycle': '2026-11-26', 'built': '2026-10-29'}
 _ALL_OK = lambda: _status({z: _zst('up-to-date') for z in ('ca', 'es', 'fr', 'gb', 'us')})
+_FR_OLD = lambda: _status({'ca': _zst('up-to-date'), 'es': _zst('up-to-date'), 'fr': _zst('stale', {'code': 'source-old', 'source': 'sia', 'cycle': '2026-10-29', 'current': '2026-11-26'}, buildable=False), 'gb': _zst('up-to-date'), 'us': _zst('up-to-date')})   # France: the SIA file of the post is of the cycle before the one in force (to be dropped by hand)
 _FR_STALE = lambda: _status({'ca': _zst('up-to-date'), 'es': _zst('up-to-date'), 'fr': _zst('stale', _NEWER), 'gb': _zst('up-to-date'), 'us': _zst('up-to-date')})
 _posts = lambda st, verb: [p for p in st['posts'] if p.get('verb') == verb]
 
@@ -11684,26 +11676,22 @@ _L170_SYNC = {'changes': 3, 'ahead': 1, 'merging': False, 'last': None}   # buil
 _L170_NOTHING = {'changes': 0, 'ahead': 0, 'merging': False, 'last': None}   # nothing to send: Publier is grey (« Rien à publier »)
 
 
-@case('L170', 'Données: zones all up to date, built and not published, the published set one cycle behind — NO orange line (its advice is already followed), « Publier la base » live and counted in « Tout mettre à jour (1) », never « Tout est à jour. »; the witnesses keep or lose their line by the same rule (SOG-0505, reversed 16 Dec 2026)', 'L', tags=('data',), langs4=True,
+@case('L170', 'Données: zones all up to date, built and not published — NO orange line any more (one state, one place: the state of the base says it), « Publier la base » live and « Tout mettre à jour » without a count, never « Tout est à jour. »; a zone to rebuild is named with its cause on the state line; nothing to send and everything up to date: « Tout est à jour. »',
+      'L', tags=('data',), langs4=True,
       designs=('standard',), screens=True, night=False,
-      rule='REVERSED 16 Dec 2026 (the ergonomist: « un conseil déjà suivi est un conseil faux »): the orange cycle line is written only when its advice is TRUE (a repository on this device AND zones of the device not up to date), a due publication is said by the card « Publier la base » and counted by « Tout mettre à jour (n) »; K1821 holds the pair; the text below is the former rule, kept for its measures. SOG-0505 (the ergonomist, L164/L169 capture): the state per zone of the launcher (all up to date) and S.attn.base (the published cycle, one behind) are two readings; zones at the cycle in force + publication late + something to publish = the advice is to publish (TX.staleDone, [data-stale-publish]) and « Tout est à jour. » is not said; zones NOT up to date + published cycle gone by = « téléchargez … reconstruisez » as before; zones up to date + nothing late = « Tout est à jour. » as before; published cycle late but NOTHING to publish = the former advice, alone (publishing is not possible, so never « publiez »)')
+      rule='REMOVED 16 Dec 2026 (the ergonomist: the orange cycle line goes with its key, « un état, un endroit »): the state of the base, which carries the button, says the cause of the zone that is not up to date; what is left to publish is said by sync-status (changes to send), counted by the card « Publier la base » and done by the last step of « Tout mettre à jour »')
 def l170(c):
     lang = c.lang
-    _today, cur, prev, _nxt = _cycles()
-    x, y = _name(prev), _name(cur)
     # the fake launcher with the state of the zones (base/status) and of the station (sync-status: built zones not published yet), and a frame that carries ctx.data.sync.gesture (the init script of L12)
     c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
     _sync_cfg(c, True)
     st = _launcher(c, [], verbs=_VERBS, sync=_L170_SYNC)
     c.page.add_init_script(_SYNC_JS)
-    st['status'] = _ALL_OK()        # the five zones up to date; France is published at the previous cycle (the default fixture)
+    st['status'] = _ALL_OK()        # the five zones up to date: the meta.json of France carries the cycle in force (the same folder says both: _cohere)
     cfg, _ = _fixture()
     _open(c, _sized(cfg))
-    c.page.add_init_script(_FRESH_JS)   # after the stub's own script: with sessionStorage __freshFr the published France is the current cycle (the witness 2)
     _all_open(c)
-    line = lambda: norm(c.text('[data-update-all] [data-stale=base]') or '')
-    gone = lambda: c.js("[...document.querySelectorAll('[data-update-all] [data-stale]')].map(p => p.dataset.stale + (p.hasAttribute('data-stale-publish') ? '+publish' : ''))")
-    text = lambda key: norm(_trow(key, lang).replace('{s}', _stale_of(lang, 1)).replace('{x}', x).replace('{y}', y))   # read AFTER the measure of the pair: on the old base TX.staleDone does not exist
+    gone = lambda: c.count('[data-update-all] [data-stale], [data-build] [data-attn], [data-update-all] [data-attn]')
 
     def reload():
         c.page.reload()
@@ -11715,42 +11703,31 @@ def l170(c):
             c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
             c.js(f"document.querySelector('{sel}').scrollIntoView({{ block: 'start' }}); window.scrollBy(0, -90)")
             c.shot(f'L170_{c.width}_{lang}_{name}.png')
-    # ---- a. the zones are all up to date AND built, not published; the published set is one cycle behind: NO orange line (its advice, « download … rebuild », is already followed); the Publier card says what is left and « Tout mettre à jour (1) » counts it
+    # ---- a. the zones are all up to date AND built, not published: no orange line; the Publier card says what is left and « Tout mettre à jour » has no count
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-update-all] [data-verb=all]') && !!document.querySelector('[data-publish] [data-verb=publish]')", timeout=12000, what='the sentence with its one number, « Tout mettre à jour » and the Publier card')
-    # the measure of the fault itself, before any text of the new line is read: « Tout est à jour. » and « téléchargez … » must never be on the screen together
-    fresh_said, download_said = c.count('[data-all-fresh]') > 0, _L170_DOWNLOAD[lang] in line().lower()
-    c.ok(not (fresh_said and download_said), {'all_fresh': fresh_said, 'download': download_said}, 'never « Tout est à jour. » AND « téléchargez … » together')
     pub = _publish_state(c)
     want_state = f"{_trow('pubFiles', lang, row=1).replace('{n}', '3')} · {_trow('pubCommits', lang, row=0).replace('{n}', '1')}"
     c.eq([pub['disabled'], pub['reason'], pub['reasons'], pub['state']], [False, None, 0, norm(want_state)], 'the card « Publier la base » is live and says what is to publish (3 files · 1 commit): something is built and not published, no grey reason', what='Publier live')
-    c.eq(_L170_DOWNLOAD[lang] in line().lower(), False, 'the line does not say to download', what='no download advice')
-    c.eq([gone(), line()], [[], ''], 'zones up to date, publication behind, Publier live: NO orange line (a line whose advice is already followed is false; the card « Publier la base » says what is left)', what='coherent line')
-    c.eq([c.count('[data-all-fresh]'), norm(c.text('[data-update-all]') or '').count(norm(_trow('allFresh', lang))), c.count('[data-build] [data-verb=update]'), norm(c.text('[data-update-all] [data-verb=all]'))],
-         [0, 0, 0, norm(_trow('updateAll', lang))], '« Tout est à jour. » is not said, the base-only button is absent (nothing to rebuild) and « Tout mettre à jour » has NO count (the publication is its final step, counted by the card « Publier la base »)', what='no all-fresh')
+    c.eq([gone(), c.count('[data-all-fresh]'), norm(c.text('[data-update-all]') or '').count(norm(_trow('allFresh', lang))), c.count('[data-build] [data-verb=update]'), norm(c.text('[data-update-all] [data-verb=all]'))],
+         [0, 0, 0, 0, norm(_trow('updateAll', lang))], 'no orange line, no point of attention, « Tout est à jour. » is not said, the base-only button is absent and « Tout mettre à jour » has NO count (the publication is its final step, counted by the card « Publier la base »)', what='no orange line')
     shot('coherent')
     shot('coherent_publish', '[data-publish]')
-    # ---- b. witness 1: one zone is to rebuild AND the published cycle is gone by — the advice is the old one, to download and rebuild
+    # ---- b. one zone is to rebuild (a newer source): the state line NAMES it with its cause, still no orange line and still no second line
     st['status'] = _FR_STALE()
     reload()
-    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 2 && !!document.querySelector('[data-update-all] [data-stale=base]')", timeout=12000, what='one zone to rebuild, four up to date')
-    c.eq([gone(), line()], [['base'], text('staleCycle')], 'a zone to rebuild + a published cycle behind: « Cycle X dépassé : téléchargez … reconstruisez », without the publication mark', what='witness stale')
-    c.eq([c.count('[data-all-fresh]'), c.count('[data-build] [data-verb=update]')], [0, 1], 'and the button is there, no « Tout est à jour. »', what='witness button')
-    shot('witness')
-    # ---- c. witness 2: all up to date and nothing behind (the published France is the cycle in force) — « Tout est à jour. » as before, no warning line
-    c.page.evaluate("sessionStorage.setItem('__freshFr', '1')")
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 2 && !!document.querySelector('[data-state-names=rebuild]')", timeout=12000, what='one zone to rebuild, four up to date')
+    cause = norm(_trow('r_source-newer', lang, after='  sn: {'))
+    c.eq([gone(), cause in norm(c.text('[data-state-names=rebuild]') or '')], [0, True], 'a zone to rebuild: no orange line, and the state line says why (« une source plus récente existe »)', what='cause on the state line')
+    c.eq([c.count('[data-all-fresh]'), c.count('[data-build] [data-verb=update]')], [0, 1], 'and the button is there, no « Tout est à jour. »', what='button')
+    shot('rebuild')
+    # ---- c. nothing to send (sync-status 0 / 0, the gesture is there) and everything up to date: « Tout est à jour. »
     st['status'] = _ALL_OK()
-    reload()
-    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1", timeout=12000, what='the sentence with its one number')
-    c.eq([c.count('[data-all-fresh]'), norm(c.text('[data-all-fresh]') or ''), c.count('[data-update-all] [data-stale]'), c.count('[data-stale-publish]')], [1, text('allFresh'), 0, 0],
-         'zones up to date and no published cycle behind: « Tout est à jour. » as before, no line about a cycle', what='witness fresh')
-    # ---- d. witness 3: the published cycle is behind but there is NOTHING to publish (sync-status 0 / 0, the gesture is there) — « publiez » would be false: the former line, alone, and no « Tout est à jour. » either
-    c.page.evaluate("sessionStorage.removeItem('__freshFr')")
     st['sync'] = _L170_NOTHING
     reload()
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-publish] [data-verb=publish]')", timeout=12000, what='the sentence and the Publier card (grey)')
     pub = _publish_state(c)
     c.eq([pub['disabled'], pub['reason']], [True, 'nothing'], 'sync-status sees nothing to send: Publier is grey, « Rien à publier »', what='Publier grey')
-    c.eq([gone(), c.count('[data-all-fresh]')], [[], 1], 'nothing to publish and the zones all up to date: no orange line (« download … rebuild » would be a lie, « publish » is impossible) and « Tout est à jour. » (nothing is left to do)', what='witness nothing')
+    c.eq([gone(), c.count('[data-all-fresh]')], [0, 1], 'nothing to publish and the zones all up to date: « Tout est à jour. » (nothing is left to do)', what='all fresh')
     c.check_errors()
 
 
@@ -19878,11 +19855,6 @@ def _real_verbs():
 _NODEPOT_COVERAGE = {'id': 'jc', 'state': 'done', 'step': 'Terminé', 'total': 2, 'done': 0, 'unit': 'zones', 'log': [], 'zones': {}, 'result': {'ok': True, 'zones': {
     'fr': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 9, 'sources': {}, 'procSources': ['eaip']}, 'us': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 3069, 'sources': {}, 'procSources': ['cifp']},
     'gb': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 0, 'sources': {}, 'procSources': []}}}}      # the read of base/coverage a workstation answers whatever its data folder is
-def _stale_of(lang, n):
-    """The subject of « cycle X out of date » (TX.staleOf.base): the published base and the count of its zones left at an older cycle (n = 1: the default fixture, France only)."""
-    return tx(TX, 'base', lang, after='  staleOf: {').replace('{n}', str(n) + ' ' + {'fr': 'zone', 'en': 'zone', 'de': 'Zone', 'es': 'zona'}[lang])
-
-
 _UNREAD_WORD = {'fr': 'état non lu', 'en': 'state not read', 'de': 'Zustand nicht gelesen', 'es': 'estado sin leer'}      # what a group of countries must never say: the sentence of the head says where the reading is
 _FRAME_LOCAL = {'fr': 'Sur cet appareil', 'en': 'On this device', 'de': 'Auf diesem Gerät', 'es': 'En este dispositivo'}      # frame/app.js T.sync.local
 
@@ -20118,7 +20090,7 @@ def k1823(c):
     _sync_cfg(c, True)
     st = _launcher(c, [], verbs=_VERBS, sync=_L170_SYNC)    # a repository, built zones not published yet
     c.page.add_init_script(_SYNC_JS)
-    st['status'] = _ALL_OK()
+    st['status'] = _FR_OLD()   # France: its SIA file is of the cycle before (the status says it AND its meta.json: the same folder)
     cfg, _ = _fixture()
     _open(c, _sized(cfg))
     _all_open(c)
@@ -20131,15 +20103,18 @@ def k1823(c):
     c.ok(norm(W['stale']) in t and norm(W['today']) in t, [norm(W['stale']) in t, norm(W['today']) in t], 'with a repository the rows say « Cycle dépassé » and « publié aujourd\u2019hui »')
     if what():
         c.ok(norm(W['pub']) in what() or norm(W['pubNow']) in what(), what(), 'with a repository the button says it publishes (once at the end, or the publication alone when it is all that is left)')
-    if lang == 'fr' and c.width == 390:   # the capture for the ergonomist: the page « done » WITH a repository and a publication late (the contrast with K1820, no repository)
+    names = norm(c.text('[data-state-names=waiting]') or '')
+    c.ok(norm(W['stale']) in names, names, 'the state line names the zone that waits for a file AND its cause with the words of its row: « Cycle dépassé » (no orange line, one state one place)')
+    if lang == 'fr' and c.width == 390:   # the capture for the ergonomist: the page with a repository, France waiting for a file of the cycle in force (the head, the state of the base, the button, the line of the zone)
         c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
-        c.shot('K1823_390_fr_depot_publication_en_retard.png')
+        c.shot('K1823_390_fr_depot_cycle_depasse.png')
     rows = c.js("[...document.querySelectorAll('details[data-set][data-status=used]')].map(d => [d.dataset.set, ((d.querySelector('summary .d-sum .f-muted') || {}).textContent || '')])")
     own = [r for r in rows if r[0] == 'sia']
     c.ok(own and norm(W['by']) not in norm(own[0][1]), own, 'the row of SIA France does not say « à cause de » itself')
     c.ok(any(norm(W['by']) in norm(r[1]) for r in rows if r[0] != 'sia'), rows, 'the other stale rows keep their cause')
     # ---- 2. with no repository: none of these words, anywhere (the built publication stays)
     st['sync'] = (200, {'repo': False})
+    st['status'] = _ALL_OK()   # (a zone that waits for a file is said « Cycle dépassé » on the state line with or without a repository: it is a fact of the post)
     _BENCH['norepo'] = True
     c.page.reload()
     _head(c)
@@ -20170,7 +20145,6 @@ def k1824(c):
     fold = lambda g: norm(c.js(f"(e => e ? ((e.querySelector('.d-fstate') || {{}}).textContent || '') : null)(document.querySelector('details[data-group={g}] > summary'))") or '')
     # ---- 1. the zones of the post are up to date: the published cycle behind is not « to redo here »
     c.eq(fold('sources'), norm(W['ok']), 'the marker of « Sources de données » says « à jour »: the zones of the post are up to date, the published cycle behind is the card of the publication', what='sources up to date')
-    c.ok(c.count('details[data-group=sources] details[data-set][data-state=stale-cycle]') >= 1, c.count('details[data-group=sources] details[data-set][data-state=stale-cycle]'), 'its rows still say « Cycle dépassé » (the fact of the publication stays)')
     # ---- 2. the button counts the SUM of the sections, read on the screen: the zones of the base + the « n à faire » that the marker of each other set of the chain SAYS
     def equality():
         r = c.js("""async (todoTpl) => {

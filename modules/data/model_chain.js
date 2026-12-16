@@ -29,20 +29,6 @@ export function chunkVerdict(verb, out) {
     return 'failed'; // stopped (SOG-0837) : la tranche suivante part comme avant, quand la page s'arrêtait en « échec »
   return verb === 'fetch' && (k === 'nothing' || k === 'not-published') ? 'nothing' : 'stop';
 }
-/** Les groupes dont un jeu publié a un cycle dépassé (la règle de la ligne « cycle X dépassé, à reconstruire pour Y »), d'après buildGroups() :
- *  { base, proc } : le plus ancien cycle publié « AANN » des lignes dépassées de ce groupe, null sans. */
-export function staleGroups(groups) {
-  const out = {
-    base: null,
-    proc: null
-  };
-  for (const g of groups || []) {
-    if (!(g.id in out)) continue;
-    const old = [...g.rows, ...g.more].filter(r => r.state === 'stale-cycle' && r.cycle).map(r => r.cycle).sort();
-    out[g.id] = old[0] || null;
-  }
-  return out;
-}
 /** Le journal avec une opération de plus, ou, si une entrée du même travail (`job`) s'y trouve, remplacée par celle-ci (la fin d'une chaîne remplace son
  *  repère de départ) ; borné aux `max` dernières. */
 export function journalSet(list, entry, max = JOURNAL_MAX) {

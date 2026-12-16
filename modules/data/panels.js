@@ -72,7 +72,6 @@ import {
   refreshFoldStates
 } from './screen.js';
 import {
-  attnOf,
   chainBelowHtml,
   chainButton,
   zonesLeft
@@ -228,15 +227,6 @@ function blockingHtml(out) {
   return `<p class="f-warn" data-blocking>${textWith(TX.srcBlocking, {
     n: current ? M.cycleName(S.airac, current) : ''
   }, items.join(', '))}</p>`;
-}
-/** « — à cause de SIA France 2610 » : les sources dépassées de la dernière lecture qui nourrissent une zone cochée, nommées une fois, pour la phrase « Cycle X dépassé » ; vide sans cette connaissance. */
-export function staleBy() {
-  if (!S.d?.cat || !S.airac) return '';
-  const ticked = buildZones().ticked,
-    late = knownSources().filter(s => s.stale && (catSource(s.id)?.zones || []).some(z => ticked.includes(z)));
-  return late.length ? tt(TX.staleBy, {
-    s: late.map(s => `${srcShort(s.id)} ${M.cycleName(S.airac, s.cycle)}`).join(', ')
-  }) : '';
 }
 /** Le motif d'un échec de source : « HTTP 404 » (code et statut), « le réseau ne répond pas »… */
 export function fetchWhy(code, status) {
@@ -847,7 +837,7 @@ function verbsHtml(gate, panel, pk) {
     pick = pk ? `<button type="button"${miss ? ' class="primary"' : ''} data-verb="pickup"${pk.disabled ? ' disabled' : ''}>${esc(tt(TX.pickup))}</button>` : '',
     pickWhy = pk?.disabled && greyOnce(pk.reason, panel) ? `<p class="f-muted" data-pickup-reason>${greyReasonHtml(pk.reason, `panel:${panel}`)}</p>` :
     '', // le bouton est gris : sa raison est écrite à côté de lui
-    rebuild = `<button type="button"${miss || base ? '' : ' class="primary"'} data-verb="build"${off('build')}>${esc(tt(base ? TX.upd.recompute : TX.build))}${attnDot(attnOf(panel), panel === 'base' ? staleBy() : '')}</button>`,
+    rebuild = `<button type="button"${miss || base ? '' : ' class="primary"'} data-verb="build"${off('build')}>${esc(tt(base ? TX.upd.recompute : TX.build))}</button>`,
     purge = `<button type="button" data-verb="purge"${off('purge')}>${esc(tt(TX.purge))}</button>`;
   if (!base) return `<p class="d-verbs">${dl}\n      ${pick}${rebuild}\n      ${purge}</p>`;
   // la base : « Mettre à jour » est dans la tête du panneau (stateHeadHtml), seule en vue et primaire (règle 13 : un seul primaire par écran) ; ici le reste sous « Plus », replié. Quand un cycle manuel manque, la prise du fichier, qui passe avant
@@ -881,7 +871,7 @@ export function statusPhase() {
 const failedText = () => `${tt(TX.stateFailed)}${S.statusState?.text ? ` ${S.statusState.text}` : ''}`;
 /** Ce que l'état à lire ne change pas, sous la phrase du chargement : la carte de l'opération qui tient le poste et la marche (ou la fin) de la chaîne, jamais cachées par une lecture qui tarde (la fin de « Tout mettre à jour », son « Réessayer » : des faits de l'opération) ; '' sans rien de tel. */
 function loadingBelow() {
-  const below = chainBelowHtml(true);
+  const below = chainBelowHtml();
   return below ? `<div class="d-all" data-update-all>${below}</div>` : '';
 }
 /** La tête du panneau de la base (lot 1 de l'écran Données) : la phrase d'état (le cycle en vigueur et sa date d'effet, puis les zones de la base : n à jour · n à reconstruire · n en échec · n attendent un fichier · n sans état, chaque nombre un bouton qui déplie ses zones sur place, juste dessous),
@@ -903,7 +893,9 @@ function stateNamesHtml(groups) {
       kinds = new Set(ids.map(kindOf)),
       code = kinds.size === 1 ? [...kinds][0] : '',
       key = `r_${code}`,
-      why = (k === 'rebuild' || k === 'failed') && code && M.own(TX.sn, key) ? ` — ${tt(TX.sn[key])}` : '';
+      // un cycle dépassé (la source du poste porte un cycle plus ancien que celui en vigueur) : la zone attend un fichier à déposer, et la ligne d'état le dit avec les mots de la ligne de sa source (un état, un endroit : plus de ligne orange)
+      why = (k === 'rebuild' || k === 'failed') && code && M.own(TX.sn, key) ? ` — ${tt(TX.sn[key])}` : k === 'waiting' && code === 'source-old' ?
+      ` — ${tt(TX.state['stale-cycle'])}` : '';
     return `<span data-state-names="${k}"><b>${esc(tt(TX.sn[k]))}</b> : ${esc(names)}${esc(more)}${esc(why)}</span>`;
   });
   // SOG-0834 (l'ergonome, 6 déc.) : UN seul lien « Aller à la coche » en tête, toujours à la même place : sur sa propre ligne sous le paragraphe des noms (il ne change pas son interligne), dans les deux états du bouton et aux deux largeurs
@@ -1429,18 +1421,4 @@ function replanHtml(out) {
   if (!zones.length) return '';
   const off = gateOf('base', zones.length, [M.PICKUP.verb]).verbs[M.PICKUP.verb].disabled ? ' disabled' : '';
   return `<p><button type="button" data-verb="pickup-replan" data-zones="${esc(zones.join(','))}"${off}>${esc(tt(TX.pickupReplan))}</button></p>`;
-}
-/** Le point d'attention du cadre (le même que celui d'un groupe) : le cycle publié est dépassé ; `title` dit pour quel cycle reconstruire. */
-export function attnDot(oldCycle, by = '') {
-  return oldCycle ? ` <i class="f-status-dot" data-attn title="${esc(tt(TX.staleCycle, { s: staleSubject('base'), x: oldCycle, y: S.cycleId }) + by)}"></i>` : '';
-}
-/** Le sujet de « cycle X dépassé » : « Base publiée (1 zone) » (les zones publiées restées à un cycle antérieur à celui en vigueur, comptées une fois), « Base publiée » sans cette connaissance, « Procédures publiées » pour le groupe des procédures. */
-export function staleSubject(g) {
-  if (g !== 'base') return tt(TX.staleOf.proc);
-  const cur = S.airac?.cycleOf(S.now).date,
-    late = new Set((S.groups || []).filter(x => x.id === 'base').flatMap(x => [...x.rows, ...x.more]).filter(r => r.state === 'stale-cycle')
-      .flatMap(r => (r.zones || []).filter(z => z.published && z.cycleSource !== null && cur && z.cycle < cur).map(z => z.zone)));
-  return late.size ? tt(TX.staleOf.base, {
-    n: `${late.size} ${tt(TX.unit.zone[late.size === 1 ? 0 : 1])}`
-  }) : tt(TX.staleOf.baseBare);
 }

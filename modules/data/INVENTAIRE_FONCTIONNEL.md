@@ -96,7 +96,7 @@ Common gate for the verbs of a set panel: `M.setGate` (model_sets.js:243): `no-l
 | Row state `absent`, `partial`, `stale-cycle` (amber, red after end + 7 d), `parser`, `unpublished` (SOG-0510: rebuilt here with the current parser, only the publication is old), `outdated`, `stale-age`, `ok` | catalogue rows | `publication()` (and the launcher's `base/status` for `unpublished`) through `M.rowOf` / `pickState` | pill (`f-badge`) + meta line (cycle, age, counts, « à cause de SIA France »); `data-state` | § 6.2 | L1, L2, L27, L69 |
 | Row without state (considered, set aside, weather, publication unreadable) | rows | catalogue status / `unknown` | flat card with status badge, link, licence; or no pill | § 3.5 | L2, L47 |
 | Row `attention` | group summary dot, group open | any used row not `ok` | `f-status-dot[data-attn]`, group open by default | § 3.4 | L18, L25 |
-| Stale published cycle (base / proc) | chain card, button dot title, verbs « Tout recalculer » dot | `M.staleGroups` + known dated sources | warning line `[data-stale]` « Cycle 2610 dépassé… — à cause de … » | § 5.4, § 6.3 | L18, L25 |
+| Stale cycle of a zone (base) | the state line of the base (names of the zones that wait for a file, « — Cycle dépassé ») and the row of its source | `base/status` (`source-old`) + the row state `stale-cycle` | no orange line any more (removed 16 Dec 2026) | § 5.4, § 6.3 | L18, L25, L170, K1823 |
 | Zone state `up-to-date`, `stale`, `never-built`, `failed` | zone list pill, map tone | launcher `base/status` (runs of 60, `personal` sent) | dot + word (`TX.zst.*`); pill is a button when reasons exist | § 5.9 | L40, L42, L43, L73, L75 |
 | Zone `building` (page-owned) | zone list, map | `S.run` base non-purge and zone in `S.ids` | blue pill | § 5.9 | L40 |
 | Zone without known state | list, map | no `base/status` | no pill; map keeps tone of publication | § 5.9 | L43 |
@@ -158,7 +158,7 @@ Common gate for the verbs of a set panel: `M.setGate` (model_sets.js:243): `no-l
 | `TX.purgeDone/purgePartial/purgeFailed/purgeStopped/purgeNothing` | « Purgé : n fichiers, s » / « Rien à purger » | end of purge | ok / warn | notify + line |
 | `TX.pk.title/take/ignore/fix` + `takeZip`, `fixRename`, `fixMissing`, `fixUnread` | « Dans Téléchargements : » Sera pris / Ignoré / À corriger | pickup plan | – | ask (titled groups) |
 | `TX.pickupSum.done/partial/failed/cancelled/blocked/inPlace/nothing` + `pickupHint` | « Pris : n fichiers (size) » / « Rien à prendre dans Téléchargements » | pickup end | ok / warn | notify + line |
-| `TX.srcMissing` / `srcBlocking` / `staleBy` / `staleCycle` | « SIA France 2611 manquant : téléchargez export_xml_bd_SIA_… » ; « Sources d'un cycle passé… » ; « Cycle 2610 dépassé : téléchargez les sources du cycle 2611 » | cycle in force not in the cache | warn | line |
+| `TX.srcMissing` / `srcBlocking` / `staleBy` | « SIA France 2611 manquant : téléchargez export_xml_bd_SIA_… » ; « Sources d'un cycle passé… » | cycle in force not in the cache | warn | line |
 | `TX.refused.busy/updating/tooSoon/unknown-route/bad-args/offline/refused/failed` + `refusedWhy` | « Une autre opération est en cours » / « Mise à jour de la suite en cours… » / « Réessayez dans n s » | launcher refused a start (409, 429, 404, 400…) | err | notify + line |
 | `TX.greyReason.*` | « Il faut le lanceur du poste », « Cochez au moins une zone », « Hors ligne »… | disabled verb | – | line |
 | `TX.codesBad` | « Codes refusés : … Un code OACI fait 2 à 4 lettres ou chiffres » | aircraft codes | err | notify + line |

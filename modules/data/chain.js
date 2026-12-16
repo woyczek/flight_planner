@@ -25,13 +25,10 @@ import {
   load
 } from './screen.js';
 import {
-  attnDot,
-  staleSubject,
   itemName,
   missingList,
   renderBuild,
-  selection,
-  staleBy
+  selection
 } from './panels.js';
 import {
   afterBuild,
@@ -106,8 +103,8 @@ export function rowsState(all) {
     k: 'unknown',
     n: 0
   };
-  // le repère dit ce qui est à refaire SUR CE POSTE : un état qui ne parle que de la publication (« à publier », « plus de 28 jours », un cycle publié dépassé alors que les zones du poste sont à jour) n'y est pas compté ; il est dit par sa ligne et par la carte « Publier la base »
-  const n = rows.filter(r => r.attention && !(PUBLICATION_ONLY.has(r.state) || r.state === 'stale-cycle' && r.localDone)).length;
+  // le repère dit ce qui est à refaire SUR CE POSTE : un état qui ne parle que de la publication (« à publier », « plus de 28 jours ») n'y est pas compté ; il est dit par sa ligne et par la carte « Publier la base »
+  const n = rows.filter(r => r.attention && !PUBLICATION_ONLY.has(r.state)).length;
   return {
     k: n ? 'todo' : 'ok',
     n
@@ -168,15 +165,9 @@ export function chainPlan() {
 }
 /** Le poste a-t-il un dépôt où publier ? Sans lanceur ni dépôt (publishGate : no-launcher, no-repo), la base publiée n'est pas l'affaire de ce poste : aucune ligne orange, aucune publication due. */
 export const hasRepo = () => !['no-launcher', 'no-repo'].includes(publishGate().reason);
-/** Une publication est-elle due ? La base publiée est en retard sur le cycle en vigueur, le dépôt est là, le cadre ou le lanceur sait publier et il y a quelque chose à envoyer (« rien à publier » : non). Les zones du poste peuvent être à jour : c'est alors le seul geste qui reste (la carte « Publier la base »). */
+/** Une publication est-elle due ? Le dépôt est là, le cadre ou le lanceur sait publier et il y a quelque chose à envoyer (« rien à publier » : non) : c'est ce que dit `sync-status` (des changements à envoyer), jamais le cycle des fiches du poste (elles disent ce que le poste a construit : un état et un endroit). Les zones du poste peuvent être à jour : c'est alors le seul geste qui reste (la carte « Publier la base »). */
 export function publishDue() {
-  return !!S.attn?.base && hasRepo() && !['no-gesture', 'nothing'].includes(publishGate().reason);
-}
-/** Le cycle publié dépassé du groupe, quand la ligne orange (et son point d'attention) le dit : son conseil est vrai. Sans dépôt : jamais ; la base : seulement tant que des zones du poste ne sont pas à jour (« télécharger puis reconstruire » est un conseil déjà suivi sinon : la publication, quand elle est due, est dite par la carte « Publier la base ») ; null sinon. */
-export function attnOf(g) {
-  if (busyNow() && !S.status)
-    return null; // une opération tient le poste et l'état de la base n'est pas lu : on ne sait pas encore si ses zones sont à jour, la ligne se tait
-  return S.attn?.[g] && hasRepo() && (g !== 'base' || !zonesLeft().zones) ? S.attn[g] : null;
+  return hasRepo() && !['no-gesture', 'nothing'].includes(publishGate().reason);
 }
 /** L'état du bouton « Tout mettre à jour » : { disabled, reason } ; reason : no-launcher | busy | offline | no-set (aucun jeu à lancer, aucune publication due). */
 export function chainGate(plan) {
@@ -264,7 +255,7 @@ export function chainButton(off = false) {
     plan,
     gate,
     only,
-    html: `<button type="button"${missingList().length ? '' : ' class="primary"'} data-verb="${only ? 'update' : 'all'}"${gate.disabled || off ? ' disabled' : ''}>${esc(off ? tt(TX.upd.update) : !n ? tt(TX.updateAll) : tt(TX.upd.updateN, { n }))}${attnDot(attnOf('base') || attnOf('proc'), attnOf('base') ? staleBy() : '')}</button>`,
+    html: `<button type="button"${missingList().length ? '' : ' class="primary"'} data-verb="${only ? 'update' : 'all'}"${gate.disabled || off ? ' disabled' : ''}>${esc(off ? tt(TX.upd.update) : !n ? tt(TX.updateAll) : tt(TX.upd.updateN, { n }))}</button>`,
     what: doesText(plan)
   };
 }
@@ -283,9 +274,8 @@ export function zonesLeft(sc = updateScope(), plan = chainPlan()) {
   };
 }
 /** Sous le bouton de l'en-tête : le cycle dépassé, la carte de l'opération qui a refusé le départ, la marche de la chaîne ou sa fin. La ligne orange du cycle dépassé ne s'écrit que quand son conseil (télécharger, puis reconstruire) est vrai (attnOf) : jamais sans dépôt, jamais quand les zones du poste sont à jour ; une publication due est dite par la carte « Publier la base » et comptée par « Tout mettre à jour (n) » (la ligne « publiez » de SOG-0505 est retirée, le 16 déc. 2026). */
-export function chainBelowHtml(opsOnly = false) {
-  const stale = opsOnly ? '' : ['base', 'proc'].filter(attnOf).map(g => `<p class="f-warn" data-stale="${g}">${esc(tt(TX.staleCycle, { s: staleSubject(g), x: S.attn[g], y: S.cycleId }) + (g === 'base' ? staleBy() : ''))}</p>`).join('');
-  return `${stale}${busyCardHtml('base', 'chain')}${chainHtml()}`;
+export function chainBelowHtml() {
+  return `${busyCardHtml('base', 'chain')}${chainHtml()}`;
 }
 
 /** La question du plan de la chaîne : le cycle AIRAC, les jeux dans l'ordre avec ce qu'ils touchent, la taille inconnue des téléchargements, pas de purge, une seule

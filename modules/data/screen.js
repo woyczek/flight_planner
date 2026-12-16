@@ -830,7 +830,7 @@ function groupsOf() {
 /** L'état par zone du lanceur vient d'arriver ou de changer (status.js) : si l'état d'une ligne de jeu en dépend, l'écran se redessine ; sinon rien ne bouge (le seul coût est le recalcul des groupes). */
 export function refreshRows() {
   if (!S?.body || !S.d || !S.groups) return;
-  const key = gs => JSON.stringify((gs || []).flatMap(g => [...g.rows, ...g.more].map(r => [r.id, r.state, r.localDone])));
+  const key = gs => JSON.stringify((gs || []).flatMap(g => [...g.rows, ...g.more].map(r => [r.id, r.state])));
   if (key(groupsOf()) !== key(S.groups)) render();
 }
 /** L'écran : l'en-tête, la couverture, « Tout mettre à jour », les groupes, le journal. */
@@ -840,8 +840,6 @@ function renderBody() {
   S.cycleId = S.airac ? S.airac.cycleOf(S.now).id : undefined;
   const d = S.d;
   S.groups = groupsOf();
-  S.attn = M.staleGroups(S
-    .groups); // les groupes dont le cycle publié est dépassé : le point d'attention de « Construire » et de « Tout mettre à jour »
   const myCov = S.body.querySelector('details.d-mycov');
   if (myCov) S.myCovOpen = myCov.open; // « Ma couverture » ouvert à l'instant : l'événement toggle n'est peut-être pas encore passé
   const grp = groupsHtml();

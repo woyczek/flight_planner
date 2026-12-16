@@ -3279,18 +3279,6 @@ export const TX = {
   },
   srcSiteAny: ['la page de la source', 'the source page', 'der Seite der Quelle', 'la página de la fuente'],
   staleBy: [' — à cause de {s}', ' — because of {s}', ' — wegen {s}', ' — por {s}'],
-  // le verbe qui manque d'abord : reconstruire sans les sources du nouveau cycle refait l'ancien (retour du 1er nov. 2026)
-  // la phrase nomme toujours son SUJET ({s}, staleOf : la base publiée avec le compte de ses zones restées à un cycle antérieur, ou les procédures publiées), jamais « Cycle X dépassé » seul
-  staleCycle: ['{s} : cycle {x} dépassé, téléchargez les sources du cycle {y}, puis reconstruisez',
-    '{s}: cycle {x} out of date, download the sources of cycle {y}, then rebuild',
-    '{s}: Zyklus {x} überholt, laden Sie die Quellen des Zyklus {y} herunter und bauen Sie dann neu auf',
-    '{s}: ciclo {x} superado, descargue las fuentes del ciclo {y} y luego reconstruya'
-  ],
-  staleOf: {
-    base: ['Base publiée ({n})', 'Published base ({n})', 'Veröffentlichte Basis ({n})', 'Base publicada ({n})'],
-    baseBare: ['Base publiée', 'Published base', 'Veröffentlichte Basis', 'Base publicada'],
-    proc: ['Procédures publiées', 'Published procedures', 'Veröffentlichte Verfahren', 'Procedimientos publicados']
-  },
   chainAsk: [
     'Tout mettre à jour, cycle AIRAC {c} : {sets}. Pour chaque jeu, télécharger puis construire, dans cet ordre ; la taille des téléchargements n’est pas connue d’avance ; aucune purge. Puis une seule publication, si tout a réussi.{skipped}',
     'Update all, AIRAC cycle {c}: {sets}. For each data set, download then build, in this order; the size of the downloads is not known beforehand; no purge. Then one publication, if everything succeeded.{skipped}',
@@ -3767,6 +3755,12 @@ export const TX = {
       'The list of the cycle will be read when the running operation ends.',
       'Die Liste des Zyklus wird gelesen, wenn der laufende Vorgang beendet ist.',
       'La lista del ciclo se leerá cuando termine la operación en curso.'
+    ],
+    // la liste du lanceur est d'un autre cycle que le cycle en vigueur de l'en-tête : ni barre verte ni compte, une ligne grise (aucun geste promis)
+    todoOtherCycle: ['Le lanceur donne encore la liste du cycle {a} : celle du cycle {b} n’est pas lue.',
+      'The launcher still gives the list of cycle {a}: the one of cycle {b} has not been read.',
+      'Der Launcher liefert noch die Liste des Zyklus {a}: die des Zyklus {b} wurde nicht gelesen.',
+      'El lanzador aún da la lista del ciclo {a}: la del ciclo {b} no se ha leído.'
     ],
     todoUnread: ['La liste du cycle n’a pas pu être lue.', 'The list of the cycle could not be read.',
       'Die Liste des Zyklus konnte nicht gelesen werden.',
