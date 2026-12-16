@@ -5472,3 +5472,27 @@ def k1816(c):
     got = _cp_run(c, body)
     c.eq(got, {'sid': ['ok', 1, 0, 'no-auto'], 'cal': ['ok', 0, 1, None], 'ng': ['ok', 0, 1, None]},
          '`no-auto` on an uncalibrated card is served; on a calibrated card or a no-grid card the card is DROPPED and counted', what='page')
+
+
+@case('K1819', 'The bound of the original of a page (`AeroDBChartPages.bound`, the size guard of `aerodb.chartOriginal`) knows the cards of the QUEUE: after `queue()`, a card that carries `bytes` can be drawn (its original is readable up to that size), a card with no `bytes`, '
+      'an invalid card (dropped by `acceptQueue`), another page or another sha are still unknown (0); the bound is never wider than what the queue validated, and the index stays bounded', 'K', static=True,
+      rule='Cartes (L1420 against the real launcher, 16 Dec 2026): « Planche illisible » everywhere and « Caler à la main » unusable because `bound` was filled by `chartPages(icao)` only; Sécurisation reads this guard of frame/aerodb')
+def k1819(c):
+    card = {'sha256': 'a' * 64, 'page': 3, 'icao': 'LFXA', 'kind': 'IAC', 'name': 'PELE 2B', 'status': 'pending', 'method': 'grid', 'controlled': True, 'residualPt': 12.5, 'points': 3,
+            'georef': {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1, 45], [2, 45], [2, 44], [1, 44]]}, 'box': [0, 0, 595, 842], 'bytes': 123456}
+    nobytes = {k: v for k, v in card.items() if k != 'bytes'} | {'sha256': 'b' * 64}
+    toobig = {**card, 'sha256': 'c' * 64, 'bytes': 32 * 1024 * 1024 + 1}
+    body = ("const ok=(cards,x={})=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:0,truncated:0,verdictsDropped:0,delivered:{entries:0,dropped:0,far:0,refused:null},...x});"
+            "const good=" + json.dumps(card) + ",nobytes=" + json.dumps(nobytes) + ",toobig=" + json.dumps(toobig) + ";"
+            "const before=CP.bound(good.sha256,good.page);const acc=CP.acceptQueue(ok([good]));const afterAccept=CP.bound(good.sha256,good.page);"
+            "const r=await CP.queue(async()=>ok([good,nobytes,toobig]),{aerodromes:async()=>[]});"
+            "const seen={known:CP.bound(good.sha256,good.page),otherPage:CP.bound(good.sha256,4),otherSha:CP.bound('d'.repeat(64),good.page),nobytes:CP.bound(nobytes.sha256,nobytes.page),toobig:CP.bound(toobig.sha256,toobig.page)};"
+            "const many=Array.from({length:2105},(_, i)=>({...good,sha256:String(i).padStart(64,'0'),page:1+i%2000,bytes:1000+i}));"
+            "const r2=await CP.queue(async()=>ok(many),{aerodromes:async()=>[]});"
+            "return {state:r.state,before,afterAccept,...seen,"
+            "state2:r2.state,first:CP.bound(many[0].sha256,many[0].page),last:CP.bound(many[2104].sha256,many[2104].page)};")
+    r = _cp_run(c, body)
+    c.eq((r['state'], r['before'], r['afterAccept']), ('ok', 0, 0), 'before the queue is read, the page is unknown; reading the answer alone (acceptQueue) does not widen the bound: only `queue()` does', what='before')
+    c.eq(r['known'], 123456, 'after `queue()` the card that carries `bytes` can be drawn: the bound is the size the queue gave', what='known')
+    c.eq((r['otherPage'], r['otherSha'], r['nobytes'], r['toobig']), (0, 0, 0, 0), 'another page, another sha, a card with no `bytes` and a card dropped as invalid (bytes over 32 MB) stay unknown', what='unknown')
+    c.eq((r['state2'], r['first'], r['last']), ('ok', 0, 1000 + 2104), 'the index stays bounded (2000): the oldest pages go, the last ones stay', what='bounded')

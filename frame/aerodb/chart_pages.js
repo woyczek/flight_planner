@@ -45,6 +45,13 @@
     // l'index des pages superposables rendues par link() (toute page courante calée qui porte le cadre de son calage et la taille
     // de son original : celles des fiches, la VAC, l'ADC…) : « sha256:page » → la taille de son original (la borne de chartOriginal)
     DRAWN = new Map(),
+    // inscrit une page dans l'index (la plus ancienne s'en va au-delà de MAX_DRAWN) : `bytes` est déjà borné par celui qui appelle (queueCard, ou la lecture des pages)
+    remember = (sha256, page, bytes) => {
+      const k = `${sha256}:${page}`;
+      DRAWN.delete(k);
+      DRAWN.set(k, bytes);
+      if (DRAWN.size > MAX_DRAWN) DRAWN.delete(DRAWN.keys().next().value);
+    },
     // les mots qui ne nomment pas UNE procédure (codes du programme, pas des phrases) : un nom de fiche égal à l'un d'eux ne lie rien
     GENERIC = new Set(['SID', 'STAR', 'IAC', 'APP', 'VAC', 'VACH', 'ADC', 'APDC', 'GMC', 'ILS', 'LOC', 'VOR', 'NDB', 'DME', 'RNP', 'RNAV',
       'GNSS', 'GPS', 'LPV', 'LNAV', 'VNAV', 'TACAN', 'RWY', 'CAT', 'ARR', 'DEP', 'ICAO', 'OACI', 'CHART', 'CARTE', 'AREA', 'FINAL',
@@ -359,9 +366,7 @@
     // SOG-0843 lot 4 (Features, « y compris vfr ») : toute page courante calée qui peut être dessinée, liée à une fiche ou non
     for (const p of pages) {
       if (p.state !== 'current' || !p.georef?.corners || !p.bytes) continue;
-      DRAWN.delete(`${p.sha256}:${p.page}`);
-      DRAWN.set(`${p.sha256}:${p.page}`, p.bytes);
-      if (DRAWN.size > MAX_DRAWN) DRAWN.delete(DRAWN.keys().next().value);
+      remember(p.sha256, p.page, p.bytes);
     }
     return {
       state: 'ok',
@@ -1393,6 +1398,10 @@
         };
       }
       const a = acceptQueue(res);
+      // la borne de chartOriginal (bound) vaut aussi pour les cartes de la file, ce que queueCard vient de valider (`bytes` : un entier de 1 à MAX_BYTES) : sans elle, aucune planche de la file n'était lisible (« unknown »)
+      if (a.state === 'ok')
+        for (const c of a.cards)
+          if (int(c.bytes, 1, MAX_BYTES)) remember(c.sha256, c.page, c.bytes);
       if (a.state === 'ok') return {
         ...a,
         airfields: await queueAirfields(a.cards, async icao => (await api.aerodromes({
