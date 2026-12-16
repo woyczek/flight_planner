@@ -2068,7 +2068,7 @@ def l1442(c):
     fr = c.lang == 'fr'
     x, y = (BOX[0] + BOX[2]) / 2, (BOX[1] + BOX[3]) / 2
     found = [{'id': 'cand-1', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[x - 130, y + 40], [x - 20, y + 130], [x + 120, y + 90], [x + 140, y - 40]]], 'arrows': []}]
-    _open(c, cards=one, reviewed=circuit, candidates=found, placed=[{'code': 'NE', 'dx': .05, 'dy': .025}], ship=True)
+    _open(c, cards=one, reviewed=circuit, candidates=found, placed=[{'code': 'NE', 'dx': .045, 'dy': -.022}], ship=True)
     c.until("!!document.querySelector('[data-planches] [data-layer=traces]')", timeout=25000, what='the layer of the tracks read from the chart')
     c.eq(c.js(f'() => {state % "traces"}'), [[True, False]], 'lit, with its box')
     if fr:
@@ -2076,6 +2076,9 @@ def l1442(c):
         c.eq(c.text('[data-planches] .pl-legend li.pl-sub'), 'Placés avec le calage d’origine de la carte, pas avec le vôtre.', 'where they were placed')
     seen = "[...document.querySelectorAll('[data-planches] .%s')].filter(e => e.style.display !== 'none').length"
     c.until(f"{seen % 'pl-drawn'} === 1", what='the vertex placed by hand goes with the tracks')
+    dot = "(() => { const d = document.querySelector('[data-planches] .pl-drawn'); return d && [getComputedStyle(d).borderTopColor, getComputedStyle(d.querySelector('span')).color] })()"
+    c.until(f"{dot}?.[0] === 'rgb(230, 0, 126)'", what='the vertex takes the look of the reviewed tracks')
+    c.eq(c.js(f'() => {dot}'), ['rgb(230, 0, 126)', 'rgb(230, 0, 126)'], 'its ring and its name, in the ink of the painter')
     c.eq(c.js(f"() => {seen % 'pl-vfr'}"), 2, '« Repères VFR » keeps the published points only')
     c.tap('[data-planches] [data-layer=traces]')
     c.eq([c.js(f"() => {seen % 'pl-drawn'}"), c.js(f"() => {seen % 'pl-vfr'}")], [0, 2], 'the box of the tracks hides the vertex, not the published points')

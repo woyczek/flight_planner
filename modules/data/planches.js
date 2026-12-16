@@ -114,8 +114,8 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-opacity{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;align-items:center;gap:10px;min-height:var(--sog-touch);padding:0 10px;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px}
 [data-planches] .pl-opacity output{min-width:3.2em;text-align:right}
 [data-planches] .pl-vfr{font-weight:700;font-size:13px;color:#8a3b00;text-shadow:0 0 3px #fff,0 0 3px #fff}
-[data-planches] .pl-drawn{width:9px;height:9px;box-sizing:border-box;border:2px solid #111;border-radius:50%;background:#fff}
-[data-planches] .pl-drawn span{position:absolute;left:9px;bottom:7px;font-weight:700;font-size:13px;color:#111;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff}
+[data-planches] .pl-drawn{width:var(--pl-dot,9px);height:var(--pl-dot,9px);box-sizing:border-box;border:2px solid var(--pl-ink,#111);border-radius:50%;background:var(--pl-ring,#fff)}
+[data-planches] .pl-drawn span{position:absolute;left:9px;bottom:7px;font-weight:700;font-size:13px;color:var(--pl-ink,#111);white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff}
 [data-planches] .pl-fato{z-index:3;display:grid;place-items:center;width:28px;height:28px;box-sizing:border-box;border:3px solid #7b1fa2;border-radius:50%;background:#fff;color:#7b1fa2;font:700 16px/1 Arial,sans-serif;pointer-events:none}
 [data-planches] .pl-keys{display:flex;flex-wrap:wrap;gap:12px 20px;margin:2px 0}
 [data-planches] .pl-keygroup{display:flex;flex-direction:column;gap:4px}

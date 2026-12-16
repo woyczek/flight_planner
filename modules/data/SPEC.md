@@ -802,7 +802,7 @@ row says « pas reçus du lanceur. » with the cause of the frame (`ctx.launcher
 only when six of them already run or when it is suspended (update, merge): then nothing is said and the page asks again by itself every 5 s, one request at a
 time, for the open chart only. No verdict is given on them and no list is drawn. The id of a
 candidate comes from the reader: it is never written into the page. The reviewed tracks ask the painter for its look `check` (a NAME, never a colour here);
-the legend swatch of each layer is the line pattern, drawn by `traceSwatch`. The vertices placed by hand stay black dots.
+the legend swatch of each layer is the line pattern, drawn by `traceSwatch`. The vertices placed by hand take the painter's `vertexStyle('check')` (ink, ring, size).
 Cases L1404, L1442.
 
 **Contract (`ctx.aerodb`)**

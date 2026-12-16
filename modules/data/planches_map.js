@@ -12,7 +12,9 @@ import {
 } from '../maps/chart_overlay.js';
 import './plate_adjust.js';
 import {
-  paintTraces
+  paintTraces,
+  ensureTracePainter,
+  vertexLook
 } from './planches_traces.js';
 import {
   paintAids,
@@ -309,6 +311,7 @@ export function createPane(host, {
       }).setLngLat([p.lon, p.lat]).addTo(map));
     }
     drawn.placed = placed.length > 0;
+    if (placed.length) ensureTracePainter().then(styleVertices);
     if (pts.length) {
       map.addSource(VFR, {
         type: 'geojson',
@@ -350,6 +353,15 @@ export function createPane(host, {
       drawn.vfr = true;
     }
     return drawn;
+  }
+
+  /** Les sommets posés à la main prennent le style des tracés relus (teinte, anneau, taille : ceux du peintre, jamais une couleur d'ici). */
+  function styleVertices() {
+    const v = vertexLook();
+    if (!v) return;
+    host.style.setProperty('--pl-ink', v.ink);
+    host.style.setProperty('--pl-ring', v.ring);
+    host.style.setProperty('--pl-dot', `${2 * v.r}px`);
   }
 
   /** La case « Repères VFR » : le calque et les codes des repères, montrés ou cachés ; les sommets posés à la main suivent la case des tracés lus. */

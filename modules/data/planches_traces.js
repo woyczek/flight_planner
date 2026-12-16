@@ -6,7 +6,8 @@
 const RAD = Math.PI / 180,
   R = 6378137;
 let painter = null,
-  swatch = null; // traceSwatch du peintre commun : la pastille de légende d'un style
+  swatch = null, // traceSwatch du peintre commun : la pastille de légende d'un style
+  vertex = null; // vertexStyle du peintre commun : la teinte, l'anneau et le rayon d'un sommet
 
 /** Le style du peintre de chaque calque : un NOM de ses TRACE_LOOKS, jamais une couleur d'ici. */
 export const LOOK = {
@@ -27,6 +28,7 @@ export async function ensureTracePainter() {
   try {
     const m = await import(new URL('../maps/lib/trace_paint.js?v=0', import.meta.url).href);
     swatch = m.traceSwatch;
+    vertex = m.vertexStyle;
     usePainter(m.paint);
   } catch {
     painter = null;
@@ -142,6 +144,14 @@ export function paintTraces(ctx, toC, data, georef, aircraft, theme) {
     theme
   });
 }
+
+/** Le style des sommets posés à la main, ceux du calque relu : { ink, ring, r } du peintre, ou null tant qu'il n'est pas là. */
+export const vertexLook = () => vertex ? vertex(LOOK.traces, {
+  theme: {
+    bg: '#ffffff',
+    dark: false
+  }
+}) : null;
 
 /** Peindre les pastilles de légende des calques de tracés (`canvas[data-swatch]`) : le MOTIF du trait, par le peintre commun lui-même. */
 export function paintSwatches(root) {
