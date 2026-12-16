@@ -1340,9 +1340,9 @@ def l1417(c):
             'procs': {'SID': [{'id': 'LFXC.SID.PELE2B.14', 'kind': 'SID', 'name': 'PELE 2B', 'points': [near(0, 0), near(.02, .02), {'id': 'GONE'}, near(.05, .05)]}],
                       'STAR': [{'id': 'LFXD.STAR.MOUET3C', 'kind': 'STAR', 'name': 'MOUET 3C', 'points': [near(0, 0), near(.03, 0)]}],
                       'APP': [{'id': 'LFXB.APP.ILS27', 'kind': 'APP', 'name': 'ILS 27', 'points': [near(0, 0), near(.04, 0)]}]},
-            'missing': ['LFXD'],      # not in the base of the airfields, yet the procedures give its runway: two sources, said
-            'runwaysBy': {'LFXD': [{'id': '14', **near(-.02, .01)}, {'id': '32', **near(.02, -.01)}]}}
-    _open(c, aids=aids)
+            'missing': ['LFXD']}
+    # not in the base: no position in the queue either, which reads the same airfields
+    _open(c, aids=aids, airfields=[x if x['icao'] != 'LFXD' else {'icao': 'LFXD'} for x in AIRFIELDS])
     key = lambda one, ad: f'[data-planches] [data-key="{SHA[one]}:1:{ad}"]'
     note = lambda: c.text('[data-planches] [data-aids-note]') if c.count('[data-planches] [data-aids-note]') else ''
 
@@ -1388,8 +1388,7 @@ def l1417(c):
     c.until("!!document.querySelector('[data-planches] [data-aids-note]')", what='the airfield is not in the base: said')
     if fr:
         c.ok("n’est pas dans la base" in note(), note(), 'a base without this airfield says it')
-        c.until("/La piste dessinée vient des procédures\\./.test(document.querySelector('[data-planches] [data-aids-note]')?.textContent || '')", what='a runway drawn all the same says where it comes from')
-        _shot(c, 'L1417_terrain_absent_piste_des_procedures')
+        c.ok('Ce terrain n’a pas de position dans la base.' in c.text('[data-planches] [data-side]') and 'piste dessinée' not in note(), c.text('[data-planches] [data-side]'), 'the start is the centre of the view, said; no runway, none announced')
     pick('ils', 'LFXB')
     c.until("window.__pl.aidQueries.some(x => x.kind === 'APP')", what='an approach asks the approaches')
 
@@ -2549,3 +2548,35 @@ def l1449(c):
     _pick(c, SHA['rnav'], 'LFXA', 'refused')
     c.settle()
     c.ok('withdraw' in c.js(gest), str(c.js(gest)), 'what only comes back needs no repository')
+
+@case('L1450', 'Cartes: an approach whose airfield is not in the base while the procedures of the airfield give its runway — the runway is SEEN on the map and the line under it says where it comes from', 'L',
+      tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 16 December 2026: a legend that announces a drawing which is not seen is refused; runway and points are two reads')
+def l1450(c):
+    if c.width < 1000:
+        return
+    a = next(x for x in AIRFIELDS if x['icao'] == 'LFXB')
+    runway = [{'id': '09', 'lat': a['lat'] - .025, 'lon': a['lon'] - .03}, {'id': '27', 'lat': a['lat'] - .015, 'lon': a['lon'] + .03}]
+    _open(c, aids={'missing': ['LFXB'], 'runwaysBy': {'LFXB': runway}}, airfields=[x if x['icao'] != 'LFXB' else {'icao': 'LFXB'} for x in AIRFIELDS])
+    c.js(_AIDS_PAINTER)
+    c.tap('[data-planches] [data-chip=pending]')
+    c.tap(f'[data-planches] [data-key="{SHA["ils"]}:1:LFXB"]')
+    _plate_shown(c)
+    c.until("!!document.querySelector('[data-planches] [data-aids-note]')", what='the airfield is not in the base: said')
+    if c.lang == 'fr':
+        c.eq(c.text('[data-planches] [data-aids-note]'), 'Ce terrain n’est pas dans la base de ce poste\u202f: pas de points de la base pour aider à caler. La piste dessinée vient des procédures du terrain.', 'the two reads, each said')
+    c.eq(c.count('[data-planches] .pl-legend [data-k=runway]'), 1, 'the legend names the runway')
+    c.page.wait_for_timeout(1500)      # the map paints after its layer is added
+    _shot(c, 'L1450_terrain_absent_piste_des_procedures')
+    from PIL import Image
+    shot = Image.open(SHOTS / f'L1450_terrain_absent_piste_des_procedures_{c.width}_{c.lang}.png').convert('RGB')
+    purple = sum(1 for r, g, b in shot.crop((545, 105, 980, 750)).getdata() if abs(r - 0x7b) < 30 and abs(g - 0x1f) < 40 and abs(b - 0xa2) < 30)
+    c.ok(purple > 100, f'{purple} pixels of the colour of the runway on the map', 'the runway the legend announces is seen')
+    # and while the chart is moved by hand, where the runway is needed most
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel')
+    c.page.wait_for_timeout(1500)
+    _shot(c, 'L1450_en_ajustement')
+    shot = Image.open(SHOTS / f'L1450_en_ajustement_{c.width}_{c.lang}.png').convert('RGB')
+    purple = sum(1 for r, g, b in shot.crop((545, 105, 980, 750)).getdata() if abs(r - 0x7b) < 30 and abs(g - 0x1f) < 40 and abs(b - 0xa2) < 30)
+    c.ok(purple > 60, f'{purple} pixels of the colour of the runway on the map, in adjustment', 'the runway is still seen')
