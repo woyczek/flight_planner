@@ -167,6 +167,8 @@ export function publishDue() {
 }
 /** Le cycle publié dépassé du groupe, quand la ligne orange (et son point d'attention) le dit : son conseil est vrai. Sans dépôt : jamais ; la base : seulement tant que des zones du poste ne sont pas à jour (« télécharger puis reconstruire » est un conseil déjà suivi sinon : la publication, quand elle est due, est dite par la carte « Publier la base ») ; null sinon. */
 export function attnOf(g) {
+  if (busyNow() && !S.status)
+    return null; // une opération tient le poste et l'état de la base n'est pas lu : on ne sait pas encore si ses zones sont à jour, la ligne se tait
   return S.attn?.[g] && hasRepo() && (g !== 'base' || !zonesLeft().zones) ? S.attn[g] : null;
 }
 /** L'état du bouton « Tout mettre à jour » : { disabled, reason } ; reason : no-launcher | busy | offline | no-set (aucun jeu à lancer, aucune publication due). */
@@ -254,7 +256,7 @@ export function chainButton(off = false) {
     plan,
     gate,
     only,
-    html: `<button type="button"${missingList().length ? '' : ' class="primary"'} data-verb="${only ? 'update' : 'all'}"${gate.disabled || off ? ' disabled' : ''}>${esc(n === null || off ? tt(TX.upd.update) : tt(TX.upd.updateN, { n }))}${attnDot(attnOf('base') || attnOf('proc'), attnOf('base') ? staleBy() : '')}</button>`,
+    html: `<button type="button"${missingList().length ? '' : ' class="primary"'} data-verb="${only ? 'update' : 'all'}"${gate.disabled || off ? ' disabled' : ''}>${esc(off ? tt(TX.upd.update) : n === null ? tt(TX.updateAll) : tt(TX.upd.updateN, { n }))}${attnDot(attnOf('base') || attnOf('proc'), attnOf('base') ? staleBy() : '')}</button>`,
     what: doesText(plan)
   };
 }

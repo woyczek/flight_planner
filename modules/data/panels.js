@@ -65,7 +65,6 @@ import {
 import {
   busyCardHtml,
   busyName,
-  deferredText,
   greyBusyHtml,
   greyReasonHtml
 } from './busy.js';
@@ -954,7 +953,7 @@ function stateHeadHtml() {
     });
   const parts = groups ? ZONE_KEYS.filter(k => groups[k].length) : [],
     phase = statusPhase(),
-    tail = !groups ? phase === 'busy' ? esc(deferredText(TX.stateDeferred, TX.stateDeferredNamed)) : phase === 'loading' ? `<span data-state-loading role="status">${esc(tt(TX.stateLoading))}</span>` :
+    tail = !groups ? phase === 'busy' ? esc(tt(TX.stateDeferred)) : phase === 'loading' ? `<span data-state-loading role="status">${esc(tt(TX.stateLoading))}</span>` :
     phase === 'failed' ? esc(failedText()) : esc(tt(TX.stateUnknown, {
       r: stateWhy()
     })) : parts.length ? `${esc(tt(TX.stateBase))} ${parts.map((k, i) => `<span class="d-pi">${i ? '<span class="d-sep" aria-hidden="true">· </span>' : ''}<button type="button" data-act="zone-filter" data-filter="${k}" aria-expanded="${S.zoneFilter === k}">${esc(bal(k, groups[k].length))}</button></span>`).join(' ')}` : esc(tt(TX.stateEmpty)),

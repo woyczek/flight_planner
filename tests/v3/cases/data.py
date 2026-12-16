@@ -20032,12 +20032,15 @@ def k1822(c):
     c.eq(sentence(), norm(_trow('stateLoading', lang)), 'nothing runs and the reading is pending: « Lecture de l\u2019état de la base… »', what='loading')
     # an operation the screen names (« Tout mettre à jour »)
     setup({'updating': True})
-    c.eq(sentence(), norm(_trow('stateDeferredNamed', lang).replace('{op}', norm(_trow('updateAll', lang)))), 'an operation runs: the state will be read at its end, and which operation', what='named')
-    c.eq([stem in text(), c.count('[data-state-loading]'), c.js("document.querySelector('[data-build] [data-verb=update]')?.disabled")], [False, 0, True], 'never « n\u2019est pas connu », no « Lecture… », the update button is the usual one and grey', what='named, the rest')
+    BTN = '[data-state-head] [data-update-row] button'
+    c.eq(sentence(), norm(_trow('stateDeferred', lang)), 'an operation runs: the state will be read at its end, the sentence has NO parenthesis (the name is under the button)', what='sentence')
+    c.eq([stem in text(), c.count('[data-state-loading]'), c.js(f"document.querySelector('{BTN}')?.disabled"), norm(c.text(BTN) or '')], [False, 0, True, norm(_trow('updateAll', lang))],
+         'never « n\u2019est pas connu », no « Lecture… », ONE name for the gesture: « Tout mettre à jour » without a count while the state is unread, grey', what='button')
+    c.ok(norm(_trow('updateAll', lang)) in norm(c.text('[data-state-head] [data-update-reason=busy]') or ''), c.text('[data-state-head] [data-update-reason=busy]'), 'the operation is NAMED under the button (the grey reason of greyBusyHtml)')
     if lang == 'fr' and c.width == 390:
         c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
         c.shot('K1822_390_fr_busy.png')
-    # an operation the screen cannot name: the plain sentence, without « ({op}) »
+    # an operation the screen cannot name: the same sentence
     setup({'updating': False, 'other': {'id': 'x'}})
     c.eq(sentence(), norm(_trow('stateDeferred', lang)), 'an operation the screen cannot name: the plain sentence', what='plain')
     c.ok('{op}' not in sentence() and '()' not in sentence() and stem not in text(), sentence(), 'no empty « () », no « n\u2019est pas connu »')
