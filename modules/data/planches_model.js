@@ -78,8 +78,7 @@ export function groups(cards, {
   type = 'all',
   q = '',
   flight = null,
-  airfields = [],
-  keep = '' // une carte qui reste montrée hors de sa puce : celle qu'on vient de caler à la main
+  airfields = []
 } = {}) {
   const names = new Map(airfields.map(a => [a.icao, a.name || ''])),
     pass = passes({
@@ -89,7 +88,7 @@ export function groups(cards, {
     }),
     out = new Map();
   for (const c of cards) {
-    if (chipOf(c) !== chip && keyOf(c) !== keep || !pass(c)) continue;
+    if (chipOf(c) !== chip || !pass(c)) continue;
     const name = names.get(c.icao) || '';
     let g = out.get(c.icao);
     if (!g) out.set(c.icao, g = {

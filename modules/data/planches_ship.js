@@ -145,9 +145,20 @@ export function createShip(host, {
   const n = v => M.num(v, lang(), 0),
     /** Le gabarit {n} avec le nombre en gras (le reste est échappé). */
     withN = (row, v) => esc(M.fill(t(row), {
-      n: '\u0001'
+      n: '\u0001',
+      m: '\u0001'
     })).replace('\u0001', `<strong>${esc(n(v))}</strong>`),
     one = (v, a, b) => v === 1 ? a : b,
+    /** Les retraits parmi ce que le plan liste, dans l'état donné (`todo` à exporter, `exported` dans l'export) : la ligne du plan dit « retrait », la carte dit où il en est. */
+    withdrawals = state => plan.entries.filter(e => e.verdict === 'withdrawn' && cardOf(`${e.sha}:${e.page}:${e.icao}`)?.withdrawal === state).length,
+    /** La phrase de `total` entrées dont `m` retraits : les calages seuls, les retraits seuls, ou les deux (chaque nom à son nombre, le verbe au pluriel). */
+    sentence = (total, m, rows) => {
+      const k = total - m,
+        noun = (v, names) => withN(one(v, ...names), v);
+      if (!m) return noun(k, rows.calibrations);
+      if (!k) return noun(m, rows.withdrawals);
+      return esc(t(rows.both)).replace('{a}', noun(k, rows.calibration)).replace('{b}', noun(m, rows.withdrawal));
+    },
     /** Le bloc « vos calages restent sur ce poste » : une tête dite UNE fois (avec le geste, jamais sous le défilement) ; dessous, une ligne courte par fichier en cause,
      *  ses cartes (lignes vides ici : leur texte est posé par fillBlocked), puis `tail` (la cause du cadre, quand aucune n'est servie par fichier). */
     blockHtml = (head, groups, tail = '', attrs = '') => {
@@ -227,9 +238,21 @@ export function createShip(host, {
       ).join('')}</ul><small>${esc(t(T.listNote))}</small>`)}${absent}`);
     }
     const lines = [];
-    if (w) lines.push(`<p data-ship-waiting>${withN(one(w, T.waiting1, T.waitingN), w)}</p><div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-open>${
+    if (w) lines.push(`<p data-ship-waiting>${sentence(w, Math.min(w, withdrawals('todo')), {
+      calibrations: [T.waiting1, T.waitingN],
+      withdrawals: [T.withdrawalWaiting1, T.withdrawalWaitingN],
+      calibration: [T.proofread1, T.proofreadN],
+      withdrawal: [T.withdrawal1, T.withdrawalN],
+      both: T.waitingBoth
+    })}</p><div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-open>${
       esc(t(T.deliver))}</button></div>${blockedHtml()}`);
-    if (x) lines.push(`<p data-ship-exported><small>${withN(one(x, T.inExport1, T.inExportN), x)}</small></p>`);
+    if (x) lines.push(`<p data-ship-exported><small>${sentence(x, Math.min(x, withdrawals('exported')), {
+      calibrations: [T.inExport1, T.inExportN],
+      withdrawals: [T.withdrawalInExport1, T.withdrawalInExportN],
+      calibration: [T.calibration1, T.calibrationN],
+      withdrawal: [T.withdrawal1, T.withdrawalN],
+      both: T.inExportBoth
+    })}</small></p>`);
     host.dataset.tone = 'info';
     set(lines.join('') + absent);
   }

@@ -212,6 +212,36 @@ export const TXP = {
       'Die mit der Suite gelieferten Kalibrierungen werden auf diesem Rechner nicht gelesen.',
       'Las calibraciones entregadas con la suite no se leen en este equipo.'
     ],
+    withdrawalWaiting1: ['{m} retrait attend d’être livré.', '{m} withdrawal is waiting to be delivered.',
+      '{m} Rücknahme wartet auf die Lieferung.', '{m} retirada espera ser entregada.'
+    ],
+    withdrawalWaitingN: ['{m} retraits attendent d’être livrés.', '{m} withdrawals are waiting to be delivered.',
+      '{m} Rücknahmen warten auf die Lieferung.', '{m} retiradas esperan ser entregadas.'
+    ],
+    proofread1: ['{n} calage relu', '{n} proofread calibration', '{n} geprüfte Kalibrierung', '{n} calibración revisada'],
+    proofreadN: ['{n} calages relus', '{n} proofread calibrations', '{n} geprüfte Kalibrierungen', '{n} calibraciones revisadas'],
+    calibration1: ['{n} calage', '{n} calibration', '{n} Kalibrierung', '{n} calibración'],
+    calibrationN: ['{n} calages', '{n} calibrations', '{n} Kalibrierungen', '{n} calibraciones'],
+    withdrawal1: ['{m} retrait', '{m} withdrawal', '{m} Rücknahme', '{m} retirada'],
+    withdrawalN: ['{m} retraits', '{m} withdrawals', '{m} Rücknahmen', '{m} retiradas'],
+    waitingBoth: ['{a} et {b} attendent d’être livrés.', '{a} and {b} are waiting to be delivered.',
+      '{a} und {b} warten auf die Lieferung.', '{a} y {b} esperan ser entregadas.'
+    ],
+    withdrawalInExport1: ['{m} retrait dans l’export : il partira avec une prochaine mise à jour, une fois contrôlé et intégré.',
+      '{m} withdrawal in the export: it will leave with a later update, once checked and integrated.',
+      '{m} Rücknahme im Export: Sie geht mit einem späteren Update hinaus, sobald sie kontrolliert und integriert ist.',
+      '{m} retirada en la exportación: saldrá con una próxima actualización, una vez controlada e integrada.'
+    ],
+    withdrawalInExportN: ['{m} retraits dans l’export : ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.',
+      '{m} withdrawals in the export: they will leave with a later update, once checked and integrated.',
+      '{m} Rücknahmen im Export: Sie gehen mit einem späteren Update hinaus, sobald sie kontrolliert und integriert sind.',
+      '{m} retiradas en la exportación: saldrán con una próxima actualización, una vez controladas e integradas.'
+    ],
+    inExportBoth: ['{a} et {b} dans l’export : ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.',
+      '{a} and {b} in the export: they will leave with a later update, once checked and integrated.',
+      '{a} und {b} im Export: Sie gehen mit einem späteren Update hinaus, sobald sie kontrolliert und integriert sind.',
+      '{a} y {b} en la exportación: saldrán con una próxima actualización, una vez controladas e integradas.'
+    ],
     inExport1: ['{n} calage dans l’export : il partira avec une prochaine mise à jour, une fois contrôlé et intégré.',
       '{n} calibration in the export: it will leave with a later update, once checked and integrated.',
       '{n} Kalibrierung im Export: Sie geht mit einem späteren Update hinaus, sobald sie kontrolliert und integriert ist.',
@@ -378,10 +408,8 @@ export const TXP = {
   // « Retirer le verdict livré » (poste qui livre seulement) : le geste, sa conséquence, l'état du retrait
   withdraw: ['Retirer ce verdict', 'Withdraw this verdict', 'Dieses Urteil zurücknehmen', 'Retirar este veredicto'],
   // un verdict enregistré dans l'export, pas encore livré (SOG-0938)
-  withdrawSavedWhy: ['Ce verdict est dans l’export, pas encore dans la suite : il n’y entrera pas.',
-    'This verdict is in the export, not yet in the suite: it will not enter it.',
-    'Dieses Urteil ist im Export, noch nicht in der Suite: Es kommt nicht hinein.',
-    'Este veredicto está en la exportación, aún no en la suite: no entrará en ella.'
+  withdrawSavedWhy: ['Retiré, il n’entrera pas dans la suite.', 'Once withdrawn, it will not enter the suite.',
+    'Zurückgenommen, kommt es nicht in die Suite.', 'Retirado, no entrará en la suite.'
   ],
   withdrawUndo: ['Annuler le retrait', 'Cancel the withdrawal', 'Rücknahme abbrechen', 'Cancelar la retirada'],
   withdrawWhy: ['Au prochain export : chez les testeurs, la carte reviendra à leur propre calage.',

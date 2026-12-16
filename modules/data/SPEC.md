@@ -873,8 +873,11 @@ for failures) and says « Page écartée · verdict livré ».
 
 **A verdict saved in the export and not delivered** (SOG-0938, 16 Dec 2026) is withdrawn by the same gesture: `source: 'local'`, `delivery: 'exported'`, no
 `deliveredBehind` (above a delivered verdict the launcher answers `local-verdict`: no button). Same button, « Retirer ce verdict »; its grey line says the case:
-« Ce verdict est dans l’export, pas encore dans la suite : il n’y entrera pas. ». « Annuler » after the export was saved makes the same withdrawal. The words after it fit both cases, as the card
+« Retiré, il n’entrera pas dans la suite. ». « Annuler » after the export was saved makes the same withdrawal. The words after it fit both cases, as the card
 no longer says which: « Retrait à exporter », « Verdict retiré : {v} », in the list « retrait du verdict ({was}) ». Case L1447.
+The banner names a withdrawal as such: « {m} retrait attend d’être livré. », once saved « {m} retrait dans l’export : … » ; with calibrations too,
+« {n} calages relus et {m} retrait attendent d’être livrés. » and « {n} calages et {m} retraits dans l’export : … ». The page counts them from the plan’s rows and the
+card’s `withdrawal`. After the gesture the chip follows the card, as after « Annuler ».
 A verdict **never saved** (`delivery: 'todo'`, no `deliveredBehind`) has the same button, with no grey line, on any computer: the launcher takes it away and
 answers a `token`; the note « {t} : verdict retiré » carries « Annuler ».
 

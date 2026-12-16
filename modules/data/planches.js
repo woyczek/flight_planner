@@ -199,8 +199,7 @@ const grouped = () => M.groups(V.cards, {
   type: V.type,
   q: V.q,
   flight: V.flight,
-  airfields: V.airfields,
-  keep: V.stay
+  airfields: V.airfields
 });
 const shownList = () => M.visible(grouped(), V.open);
 const nameOf = c => `${c.icao} · ${M.titleOf(c, t, TXP)}`;
@@ -358,7 +357,9 @@ async function withdraw(undo) {
     return refused(r?.reason);
   }
   replace(r.card);
-  me.stay = me.key; // la carte change de puce (un retrait la rend au calage automatique) : elle reste montrée là où on l'a choisie
+  // la puce suit la carte, comme après « Annuler » : le compte et la liste disent la même chose
+  me.chip = M.chipOf(r.card);
+  if (r.card.status === 'nogrid') me.open.add(r.card.icao);
   me.ship.refresh();
   draw();
   // un verdict jamais enregistré est ôté pour de bon : le jeton rendu le fait revenir par « Annuler », comme après un verdict
@@ -569,7 +570,6 @@ async function select(key, {
   if (V.adjust && !await leaveAdjust()) return;
   const changed = V.key !== key;
   V.key = key;
-  if (V.stay && V.stay !== key) V.stay = '';
   if (open) V.detail = true;
   if (changed) V.which = 'new';
   draw();
@@ -727,7 +727,6 @@ async function verdict(kind, georef) {
   me.ship.refresh();
   // tout verdict enregistré, le calage à la main compris, fait avancer : la carte quitte sa puce, la suivante s'ouvre
   if (kind === 'manual') endAdjust();
-  me.stay = '';
   me.key = '';
   if (next) await select(M.keyOf(next), {
     open: me.detail
@@ -763,7 +762,6 @@ async function undo(token) {
   if (r?.ok !== true || !r.card) return refused(r?.reason);
   replace(r.card);
   me.ship.refresh();
-  me.stay = '';
   me.chip = M.chipOf(r.card);
   if (r.card.status === 'nogrid') me.open.add(r.card.icao);
   me.key = '';
@@ -900,7 +898,6 @@ function onClick(e) {
   const d = b.dataset;
   if (d.chip) {
     V.chip = d.chip;
-    V.stay = '';
     return reselect();
   }
   if (d.key) return select(d.key);
@@ -1097,7 +1094,6 @@ export async function mountPlanches(el, ctx) {
     linked: !!want.icao, // l'adresse désigne un terrain : la première lecture de la file s'y place
     open: new Set(),
     key: '',
-    stay: '', // la carte calée à la main : elle reste dans la liste jusqu'au choix suivant
     detail: false,
     which: 'new',
     plate: null, // ce que le volet de carte a affiché : { ok, onMap, runway, vfr }

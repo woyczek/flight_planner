@@ -148,11 +148,11 @@ def _stub(cfg):
       A.chartDeliveryPlan = async () => ANSWERS[st()] ? { state: 'unavailable', answer: ANSWERS[st()], ...(st() === 'causes' ? { causes: cfg.planCauses } : {}), ...(st() === 'refused' && cfg.planCause ? { cause: cfg.planCause } : {}) } : st() === 'nodata' ? { state: 'unavailable' } : st() !== 'ok' ? { state: st() } : { state: 'ok',
         repo: true, ...('planAbsent' in cfg ? { deliveredAbsent: cfg.planAbsent } : {}), exported: cfg.cards.filter(c => c.delivery === 'exported' || c.withdrawal === 'exported').length + (cfg.shipDone || 0),
         entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict }))
-          .concat(cfg.cards.filter(c => c.withdrawal === 'todo').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: cfg.before[key(c)].verdict })))
+          .concat(cfg.cards.filter(c => c.withdrawal === 'todo' || c.withdrawal === 'exported').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: cfg.before[key(c)].verdict })))
           .concat(structuredClone(cfg.shipExtra || [])) };
       // the real plan (tools/charts_delivery.py): `entries` holds what the export will hold, `toExport` counts only what is NOT in it yet
       const plain = A.chartDeliveryPlan;
-      A.chartDeliveryPlan = async () => { const p = await plain(); return p.state === 'ok' ? { ...p, toExport: cfg.shipToExport ?? p.entries.length } : p };
+      A.chartDeliveryPlan = async () => { const p = await plain(); return p.state === 'ok' ? { ...p, toExport: cfg.shipToExport ?? p.entries.length - cfg.cards.filter(c => c.withdrawal === 'exported').length } : p };
       const mine = k => cfg.cards.find(c => key(c) === key(k));
       // the real forms: a card whose delivered verdict is withdrawn carries no verdict, source or delivery any more (it goes back to its automatic calage) but `withdrawal`
       cfg.before = {};
@@ -845,7 +845,7 @@ def l1409(c):
     if fr:
         c.eq((got['text'], got['sub'], got['word']), ('Retrait à exporter', ['Verdict retiré : Calage à la main'], 'retrait à exporter'), 'the card says « retrait à exporter »')
         c.eq(c.text('[data-planches] [data-gesture=withdrawUndo]'), 'Annuler le retrait', 'the button')
-        c.eq(c.js(_SHIP)['waiting'], '4 calages relus attendent d’être livrés.', 'the withdrawal counts in the line')
+        c.eq(c.js(_SHIP)['waiting'], '3 calages relus et 1 retrait attendent d’être livrés.', 'the withdrawal counts in the line, under its own name')
     c.eq(c.count('[data-planches] [data-withdraw-why]'), 0, 'the consequence is not repeated')
     c.tap('[data-planches] [data-ship-open]')
     if fr:
@@ -862,6 +862,9 @@ def l1409(c):
     c.tap('[data-planches] [data-ship-open]')
     c.tap('[data-planches] [data-ship-write]')
     c.until("window.__pl.delivered === 1 && window.__notes.some(n => n.startsWith('Export enregistré.') || n.startsWith('Export saved.') || n.startsWith('Export gespeichert.') || n.startsWith('Exportación guardada.'))", what='the export is written')
+    if fr:
+        c.until("/retrait dans l’export/.test(document.querySelector('[data-planches] [data-ship-exported]')?.textContent || '')", what='the line of the export, with the withdrawal')
+        c.ok(' et 1 retrait dans l’export\u202f: ils partiront' in c.text('[data-planches] [data-ship-exported]'), c.text('[data-planches] [data-ship-exported]'), 'calibrations and the withdrawal, each under its name')
     _pick(c, SHA['old'], 'LFXD', 'pending')
     got = c.js(_FACT)
     c.ok(not {'withdraw', 'withdrawUndo'} & set(c.js(gest)), str(c.js(gest)), 'once written there is no button: it is undone by giving a verdict')
@@ -2357,7 +2360,7 @@ def l1447(c):
     c.ok('withdraw' in c.js(gest), str(c.js(gest)), 'a verdict saved in the export has its button')
     if fr:
         c.eq(c.text('[data-planches] [data-gesture=withdraw]'), 'Retirer ce verdict', 'one gesture, one name')
-        c.eq(c.text('[data-planches] [data-withdraw-why]'), 'Ce verdict est dans l’export, pas encore dans la suite\u202f: il n’y entrera pas.', 'the grey line says the case')
+        c.eq(c.text('[data-planches] [data-withdraw-why]'), 'Retiré, il n’entrera pas dans la suite.', 'the grey line says the case')
 
 
 def _launcher_read(port, args):
@@ -2450,6 +2453,8 @@ def l1448(c):
             c.js("() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '✕').forEach(b => b.click())")      # the notes hide the column that is shot
             c.settle()
             _shot(c, 'L1448_retrait_a_exporter')
+            lit = c.js("document.querySelector('[data-planches] [data-chip][aria-pressed=true], [data-planches] [data-chip][aria-selected=true], [data-planches] [data-chip].on, [data-planches] [data-chip].active')?.dataset.chip")
+            listed = c.count('[data-planches] [data-groups] [data-key]')
             c.tap('[data-planches] [data-ship-open]')
             rows = c.js("[...document.querySelectorAll('[data-planches] [data-ship-list] li')].map(e => e.innerText.replace(/\\n/g, ' | '))")
             c.tap('[data-planches] [data-ship-write]')
@@ -2462,6 +2467,8 @@ def l1448(c):
             c.eq((start['pending'], after['pending'], after['refused']), (1, 1, 0), 'the card goes back under « À vérifier »')
             c.ok('retrait à exporter' in word, str(word), 'with « retrait à exporter » on its line')
             c.ok(any('Livrer mes calages' in x for x in waiting), str(waiting), 'the banner is not mute: the export has to be saved again')
+            c.eq(waiting[0], '1 retrait attend d’être livré.', 'and names what waits')
+            c.eq((lit, listed), ('pending', 1), 'the chip follows the card: its count and the list say the same thing')
             c.eq(rows, ['LFXA · VAC calée inventée | page 1 · retrait du verdict (calage faux)'], 'what the export writes')
         finally:
             proc.terminate()
