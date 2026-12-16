@@ -7208,6 +7208,13 @@ def k1862(c):
         c.eq((back.get('ok'), seen(2), [x for x in listed()[2] if x[0] == 2]), (True, (None, None, 'todo'), [(2, 'withdrawn', 'not-a-map')]), '« Annuler » of a saved verdict is a withdrawal', what='annuler')
         D.deliver(d.root)
         c.eq(held()[2], ('withdrawn', 'not-a-map'), 'the next export takes it out', what='annuler saved')
+        # a launcher of yesterday reads the withdrawal and, when it saves, leaves the line out: the verdict never comes back for it
+        written = D.parse(open(export, 'rb').read())['entries']
+        with open(export, 'wb') as f:
+            f.write(D.body_of({k: x for k, x in written.items() if x['kind'] != 'withdrawn'}))
+        c.eq((seen(2), seen(4), listed()[2], sorted(held())), ((None, None, None), (None, None, None), [(1, 'good', None), (3, 'manual', None)], [1, 3]), 'no verdict, nothing listed for it, the export does without it', what='older launcher')
+        with open(export, 'wb') as f:
+            f.write(D.body_of(written))
         # « Annuler » of a verdict never saved: nothing is left
         r = mark(5, 'not-a-map')
         ask({'action': 'undo', 'token': r['token']})
