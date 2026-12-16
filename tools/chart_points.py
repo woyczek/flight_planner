@@ -144,6 +144,13 @@ def _base_read(data, cycle, kind):
     return []
 
 
+def zone_read(icao):
+    """True when the zone of this aerodrome is one that the calage by the points reads: the SIA zone (`fr`, the regions of the French eAIP: `proc_sia.region_of`). Another State's aerodrome is NOT read yet
+    (SOG-0934): the page says `zone-not-read`, which is not `no-position` (that one says that the base does not know the aerodrome)."""
+    import proc_sia
+    return proc_sia.region_of(icao) is not None
+
+
 def matches(data, icao, cycle, arp, cache=None):
     """({ id: (lon, lat) }, sig): the places that a NAME written on a procedure chart can be matched to, for the calage by the named points (tools/iac_graticule.py `fit_points`): the points of the procedures of
     the aerodrome (`of`) and the navaids and points of the base of the cycle (the identifiers of three letters included) within MATCH_KM of the aerodrome `arp` (longitude, latitude; without it, the

@@ -20,7 +20,7 @@
     UNITS = ['metre', 'degree', 'pt'],
     // pourquoi une carte d'approche n'a pas de calage (tools/iac_graticule.py WHY, liste fermée) : graduations insuffisantes, non alignées, cadre non trouvé, les points publiés le contredisent
     CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'not-to-scale',
-      'base-unreadable'
+      'base-unreadable', 'zone-not-read'
     ],
     HOW = {
       automatic_graticule_fit: 'graticule',
@@ -1032,7 +1032,7 @@
     Q_METHODS = ['publisher', 'grid', 'manual', 'points'],
     Q_CAUSES = ['base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale',
       'points-disagree',
-      'skewed-graduations'
+      'skewed-graduations', 'zone-not-read'
     ],
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',

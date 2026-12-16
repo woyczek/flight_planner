@@ -37,7 +37,7 @@ FRAME_WIDE = 0.8                     # a horizontal rule of the frame of the pla
 WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position')      # `no-position`: the labels have no letter of a hemisphere and the aerodrome is not in the base of this workstation (its position tells the sign): two defects are never said by one word
 # the calage by the NAMED POINTS (`fit_points`, 16 Dec 2026), for a page whose graticule gives none: why it fails, once at least POINTS_MIN named symbols are points that the base knows (with fewer, the cause of the grid
 # stays: it is the one to say): `points-disagree` (one scale and one turn leave a residual beyond POINTS_RESIDUAL_PT, or a scale no chart has). A turn is never a cause: the hand calage writes a turned page by its four corners, so does this one
-WHY_POINTS = ('points-disagree', 'not-to-scale', 'base-unreadable')      # `not-to-scale`: the chart says it is not drawn to scale (a printed mention, read: NOTSCALE): no fit is tried
+WHY_POINTS = ('points-disagree', 'not-to-scale', 'base-unreadable', 'zone-not-read')      # `not-to-scale`: the chart says it is not drawn to scale (a printed mention, read: NOTSCALE): no fit is tried
 GRID_OPEN = ('few-graduations', 'not-aligned', 'no-frame', 'no-position')      # the causes of the grid that leave the points a chance: a page that the published points CONTRADICT is never overruled
 POINTS_MIN = 3
 POINTS_SPAN_PT = 80.0                 # the matched symbols are this far apart at least: a cluster fixes neither the scale nor the turn

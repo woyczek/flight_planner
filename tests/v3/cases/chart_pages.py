@@ -4483,7 +4483,7 @@ def k1772(c):
     finally:
         d.tmp.cleanup()
     # the whole path of the page reads the same closed fields
-    c.ok(set(Q.CAUSES) == {'base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+    c.ok(set(Q.CAUSES) == {'base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations', 'zone-not-read'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
 
 
 @case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
@@ -5496,7 +5496,7 @@ def k1816(c):
     A = _mod()
     import aero_chart_local as L
     import charts_queue as Q
-    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations')),
+    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations', 'zone-not-read')),
          'the constant: three kinds with no reader, the five with one (the SID and the STAR since 16 Dec 2026: the graticule of their plan view); five causes in all, closed', what='constants')
     c.ok(set(L.NO_AUTO_KINDS) | set(L.AUTO_KINDS) == set(L.KINDS) and not set(L.NO_AUTO_KINDS) & set(L.AUTO_KINDS), '', 'the two lists share the kinds of the charts, none twice (a kind that gains a reader leaves the first by itself)', what='partition')
     e = lambda page, kind, **kw: entry(A, **{'sha256': sha('noauto'), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731
@@ -5701,7 +5701,7 @@ def k1832(c):
     wrong = dict(matches, DDDDD=(lon_c + 0.1, lat_c))
     c.eq(G.fit_points(doc, wrong)[1], 'points-disagree', 'one point that the base puts 8 km away from where the chart draws it: a residual beyond the guard, `points-disagree`', what='off scale')
     c.eq(G.fit_points(doc, {n: (m[0] * 0.01 + 1.5, m[1] * 0.01 + 48.0) for n, m in matches.items()})[1], 'points-disagree', 'a scale that no chart has: `points-disagree`', what='no scale')
-    c.eq(sorted(G.WHY_POINTS), ['base-unreadable', 'not-to-scale', 'points-disagree'], 'the causes of the points: the points disagree, the chart says it is not to scale, the base of the points is there and refused; a turn is never a cause (the four corners carry it)', what='causes')
+    c.eq(sorted(G.WHY_POINTS), ['base-unreadable', 'not-to-scale', 'points-disagree', 'zone-not-read'], 'the causes of the points: the points disagree, the chart says it is not to scale, the base of the points is there and refused, the zone of the aerodrome is not read; a turn is never a cause (the four corners carry it)', what='causes')
     # the stored page: the grid fails, the points calibrate; the record says how and on what
     rec = L.iac_page(1, doc, {}, None, matches)
     c.eq((rec['by'], rec['why'], rec['on'], rec['cal'] is not None, sorted(rec['facts'])), ('points', None, 4, True, ['bias', 'metres', 'miss', 'turn']), 'a page without a graduated frame: calibrated by the points, `by: points`, `on` four, the facts beside it', what='page')
@@ -5770,6 +5770,16 @@ def k1832(c):
             c.eq(P.matches(d.root, 'LFXA', '2026-12-03', (1.0, 48.0)), ({}, 'unreadable'), f'the points of the base refused ({name}): `matches` says `unreadable`', what='unreadable ' + name)
         c.eq((L.iac_page(1, doc, {}, None, 'unreadable')['why'], L.iac_page(1, doc, {}, None, 'unreadable')['cal']), ('base-unreadable', None), 'the page of such a base: the cause `base-unreadable`, not a silent failure of the grid\'s cause', what='base unreadable')
         c.eq(P.MAX_BASE_FILE >= 4 * 675759, True, 'the cap is at least four times the largest points.json of the base, every zone (measured 16 Dec 2026: 675 759 bytes)', what='cap')
+        # THROUGH the function that makes the todo (aero_charts.iac_todo), as the real chain does: a base file over the cap reaches the page as `base-unreadable`, never as an empty base
+        d.write_json(base + ('aerodromes.json',), {'data': [{'icao': 'LFZZ', 'lon': 1.0, 'lat': 48.0}]})
+        d.write_bytes(base + ('points.json',), b'[' + b' ' * (P.MAX_BASE_FILE + 1) + b']')
+        rows = [(sha('SIDZ'), 'LFZZ', 'SID', 'T SID', str(Path(d.root) / 'z.pdf'), '2026-12-03'), (sha('SIDE'), 'EGLL', 'SID', 'T SID', str(Path(d.root) / 'e.pdf'), '2026-12-03')]
+        todo = _mod().iac_todo(d.root, rows, {r[0]: {'pages': 1, 'boxes': {}, 'native': {}} for r in rows})
+        nolet = G.read(_graticule_page(lons=('000° 30’', '000° 20’', '000° 10’'), lats=(('45°', '50’', 100), ('45°', '40’', 386)), split=True))      # no letter E/W: the aerodrome gives the sign
+        c.eq((todo[sha('SIDZ')][4], todo[sha('SIDE')][4]), ('unreadable', 'foreign'), 'the todo carries what the page needs: a refused base file (`unreadable`) and a zone that is not read (`foreign`), not an empty set', what='todo')
+        flat = G.read(_graticule_page(lats=(), lons=()))      # no graticule at all
+        c.eq((L.iac_page(1, flat, {}, todo[sha('SIDZ')][3], todo[sha('SIDZ')][4])['why'], L.iac_page(1, flat, {}, None, todo[sha('SIDE')][4])['why']), ('base-unreadable', 'few-graduations'), 'from the todo to the page: LFZZ with a base file over the cap says `base-unreadable`; a foreign aerodrome with no graticule keeps the cause of its grid', what='chain')
+        c.eq((L.iac_page(1, nolet, {}, None, todo[sha('SIDE')][4])['why'], L.iac_page(1, nolet, {}, None, {})['why']), ('zone-not-read', 'no-position'), 'a chart with no hemisphere letter: a foreign aerodrome says `zone-not-read` (its zone is not read), an aerodrome of the zone that the base does not know says `no-position` — two defects, two words', what='zone')
     finally:
         d.close()
     # the measure goes on the card of the queue, and only with the calage it was measured on

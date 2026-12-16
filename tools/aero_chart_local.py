@@ -773,6 +773,8 @@ def iac_page(number, doc, points, arp, matches=None):
     rec = {'page': number, 'size': [float(v) for v in doc['size']], 'cal': cal, 'why': why, 'on': on}
     if cal is None and why in G.GRID_OPEN and doc.get('notScale'):
         rec['why'] = 'not-to-scale'      # the chart says so: no fit by the points is tried (a drawing that is not to scale has no scale to fit)
+    elif cal is None and why == 'no-position' and matches == 'foreign':
+        rec['why'] = 'zone-not-read'      # another State's aerodrome: the position is not looked for in the zone of the SIA base, which says nothing of whether the base knows it
     elif cal is None and why in G.GRID_OPEN and matches == 'unreadable':
         rec['why'] = 'base-unreadable'      # the base of the points is there and refused (too large, not readable): the cause says it, the page is not left to fail without a word
     elif cal is None and why in G.GRID_OPEN and matches:

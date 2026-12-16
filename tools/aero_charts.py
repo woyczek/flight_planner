@@ -66,7 +66,7 @@ MAX_TITLE = 200
 MAX_PAGE = 2000
 MAX_DEPTH = 8
 MAX_RESIDUAL = 1000
-CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'not-to-scale', 'base-unreadable')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
+CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'not-to-scale', 'base-unreadable', 'zone-not-read')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
 MAX_CONFIRMED = 5000
 MAX_BLANK = 4                              # rectangles of a page not to be laid on the map (`georef.blank`)
 MAX_RENDERED = 500                     # entries of one aerodrome in one answer
@@ -996,8 +996,10 @@ def iac_todo(data, rows, read):
         points, psig = published[(icao, cycle)]
         arp = bases[cycle].get(icao)
         if (icao, cycle) not in matched:
-            matched[(icao, cycle)] = chart_points.matches(data, icao, cycle, arp, parsed)
+            matched[(icao, cycle)] = chart_points.matches(data, icao, cycle, arp, parsed) if chart_points.zone_read(icao) else ('foreign', 'foreign')      # another State's aerodrome: its zone is not read (`zone-not-read`), the base is not even opened
         match, msig = matched[(icao, cycle)]
+        if msig == chart_points.UNREADABLE:
+            match = msig      # a file of the base that is there and refused: it goes to the page (`base-unreadable`), not an empty base
         sig = hashlib.sha256(repr((psig, arp, msig)).encode('utf-8')).hexdigest()[:16]
         if (read[s].get('iac') or {}).get('sig') != sig:
             todo[s] = (path, points, sig, arp, match)

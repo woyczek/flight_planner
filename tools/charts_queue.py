@@ -27,7 +27,7 @@ import charts_delivery as D
 import charts_verdict as CV
 
 MAX_ANSWER = 2 * 1024 * 1024      # the serialised answer; the cards that do not fit are counted in `truncated`
-WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position', 'points-disagree': 'points-disagree', 'not-to-scale': 'not-to-scale', 'base-unreadable': 'base-unreadable'}
+WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position', 'points-disagree': 'points-disagree', 'not-to-scale': 'not-to-scale', 'base-unreadable': 'base-unreadable', 'zone-not-read': 'zone-not-read'}
 METHOD = {'native': 'publisher', 'automatic': 'grid', 'manual': 'manual'}
 POINTS = 'automatic_points_fit'      # the calage by the named points: its own method, `points`, beside `grid` and `manual`
 NO_AUTO = 'no-auto'      # the fifth cause: a page with no calage of a kind for which no automatic calage is tried (aero_chart_local.NO_AUTO_KINDS); a VAC or VACH with no calage keeps NO cause
