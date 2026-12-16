@@ -6643,7 +6643,7 @@ def k1853(c):
                 held = f.read()
             got = gesture({'action': 'deliver'})[1]
             with open(export, 'rb') as f:
-                c.eq((got, f.read() == held), ({'ok': False, 'reason': 'invalid'}, True), 'refused, the export is left as it was', what=f'dropped {name}')
+                c.eq((got['ok'], got['reason'], [x['file'] for x in got['causes']], f.read() == held), (False, 'invalid', [name], True), 'refused, the file said, the export is left as it was', what=f'dropped {name}')
             with open(path, 'wb') as f:
                 f.write(was)
     finally:
@@ -6661,4 +6661,75 @@ def k1853(c):
     c.eq(run.returncode, 0, run.stderr[-600:], what='page runs')
     c.eq(json.loads(run.stdout), {'ok': [True, 2, 0], 'no': [False, 'invalid', 0], 'silent': [False, 'unavailable', 0], 'absent': [True, 1, 1], 'older': [True, 1, 1], 'old': [True, 1, 1]},
          'the channel\'s answer; nothing replayed; a launcher of before (404, or 400 « invalid » for this action) takes the job', what='page')
+
+
+@case('K1854', 'An export refused for entries that are not taken says WHY (the ergonomist\'s rule, 16 Dec 2026): per file (verdicts, previous export, delivered), how many, the cards of seven of them at most and the rest; '
+      'an entry of which nothing reads counts without a card; nothing else of the content. On the real trial launcher', 'K', tags=('chart-pages',), static=True,
+      rule='The refusal of K1853 is right, « invalid » alone is not: the owner is told which cards are concerned until the repair (SOG-0938)')
+def k1854(c):
+    import shutil
+    import subprocess
+    from cases.planches import _trial_launcher
+    A = _mod()
+    import charts_delivery as D
+    import charts_verdict as CV
+    with tempfile.TemporaryDirectory() as tmp:
+        data = os.path.join(tmp, 'data')
+        folder = os.path.join(data, *A.FOLDER)
+        os.makedirs(folder)
+        with open(os.path.join(folder, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, _queue_pages(A))))
+        export, verdicts = os.path.join(folder, D.NAME), os.path.join(folder, CV.NAME)
+        s = sha('queue')
+
+        def read(path):
+            with open(path, 'rb') as f:
+                return f.read()
+
+        def write(path, body):
+            with open(path, 'wb') as f:
+                f.write(json.dumps(body, separators=(',', ':')).encode())
+        proc, port = _trial_launcher(data)
+        try:
+            job, verdict = _launcher_api(port)
+
+            def mark(n):
+                v = job('charts', {'action': 'queue'})
+                card = next(x for x in (v.get('result') or v)['cards'] if x['page'] == n)
+                return verdict({'action': 'set', 'sha256': s, 'page': n, 'icao': 'LFXA', 'print': card['print'], 'verdict': 'not-a-map'})
+            c.eq((mark(2).get('ok'), verdict({'action': 'deliver'}).get('ok')), (True, True), 'an export first', what='export')
+            good = json.loads(read(export))
+            one = good['entries'][0]
+            bad = dict(good, entries=[one, one, {'nonsense': 'secret word'}])
+            write(export, bad)
+            c.eq(mark(3).get('ok'), True, 'something new to export', what='verdict')
+            held = read(export)
+            got = verdict({'action': 'deliver'})
+            cards = [x for cause in got.get('causes', []) for x in cause['cards']]
+            c.eq((got.get('ok'), got.get('reason'), [(x['file'], x['count'], len(x['cards']), x['more']) for x in got.get('causes', [])], read(export) == held),
+                 (False, 'invalid', [('export', 2, 1, 1)], True), 'refused, the export left as it was, the file named, the entry that reads nothing counted without a card', what='duplicate')
+            c.eq([(x['icao'], x['page'], x['kind'], set(x) <= {'icao', 'page', 'kind', 'name', 'runway'}) for x in cards], [('LFXA', 2, 'IAC', True)], 'the card is named as the index names it', what='card')
+            c.ok('secret' not in json.dumps(got) and s not in json.dumps(got), str(got)[:300], 'nothing else of the content', what='closed')
+            # two files at once, and more than seven entries in one
+            write(export, good)
+            was = json.loads(read(verdicts))
+            write(verdicts, dict(was, verdicts=was['verdicts'] + [was['verdicts'][0]] * 10))
+            write(export, dict(good, entries=[one, one]))
+            got = verdict({'action': 'deliver'})
+            c.eq([(x['file'], x['count'], len(x['cards']), x['more']) for x in got.get('causes', [])], [('verdicts', 10, 7, 3), ('export', 1, 1, 0)], 'per file, seven cards at most and the rest counted', what='seven')
+            served = got
+        finally:
+            proc.terminate()
+            proc.wait(timeout=30)
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    leak = json.loads(json.dumps(served))
+    leak['causes'][0]['cards'][0]['sha256'] = s
+    script = ("global.window={};require(process.argv[1]);const G=window.AeroDBChartPages.gestures;"
+              "(async()=>{const out=[];for(const body of JSON.parse(process.argv[2])){const got=await G.chartDeliver(()=>Promise.resolve(()=>Promise.resolve(null)),undefined,{request:()=>Promise.resolve({status:200,body})});out.push(got);}"
+              "process.stdout.write(JSON.stringify(out));})();")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve()), json.dumps([served, leak])], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='page runs')
+    c.eq(json.loads(run.stdout), [served, {'ok': False, 'reason': 'invalid'}], 'the page hands the causes on in their closed form, and drops a form it does not know', what='page')
 

@@ -103,11 +103,11 @@ def parse(raw):
         try:
             _entry_ok(x)
         except AC.Refused:
-            out['dropped'] += 1
+            CV.lose(out, x)
             continue
         key = (x['sha256'], x['page'])
         if key in out['entries']:
-            out['dropped'] += 1
+            CV.lose(out, x)
         else:
             out['entries'][key] = x
     out['dropped'] += max(0, len(doc['entries']) - MAX_ENTRIES)
@@ -185,7 +185,8 @@ def context(data, root=None, known=None):
     for (sha, page), d in deliv['entries'].items():
         if 'title' in d:
             titles.setdefault((d['icao'], d['title'], page), set()).add(sha)
-    return {'local': known['entries'], 'localDropped': known['dropped'], 'localRefused': known['refused'], 'delivered': deliv['entries'], 'deliveredDropped': deliv['dropped'],
+    lost = {'verdicts': known.get('lost', []), 'export': exp.get('lost', []), 'delivered': deliv.get('lost', [])}
+    return {'lost': lost, 'local': known['entries'], 'localDropped': known['dropped'], 'localRefused': known['refused'], 'delivered': deliv['entries'], 'deliveredDropped': deliv['dropped'],
             'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'data': data, 'arps': {}, 'far': set(), 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
 
 
@@ -410,6 +411,31 @@ def delivery(data, root=None):
     return {**out, 'toExport': p['toExport'], 'exported': p['exported'], 'delivered': p['delivered'], 'localOnly': p['localOnly'], 'entries': rows[:MAX_LIST], 'truncated': max(0, len(rows) - MAX_LIST)}
 
 
+def causes(ctx, pages):
+    """Why an export is refused for entries that are not taken, for the page to say it: per file (`verdicts`, the previous `export`, the `delivered` one), how many, the cards of seven of them at most (the
+    aerodrome and the page read in the entry; the chart's kind, name and runway as the index of the workstation says them) and `more`, the rest. Nothing else of their content."""
+    out = []
+    for file, count in (('verdicts', ctx['localDropped']), ('export', ctx['exportDropped']), ('delivered', ctx['deliveredDropped'])):
+        if not count:
+            continue
+        cards = []
+        for k in ctx['lost'][file]:
+            e = pages.get((k.get('sha256'), k.get('page')))
+            icao = k.get('icao') or (e['aerodrome'] if e else None)
+            if not icao or not AC.ICAO.fullmatch(icao):
+                continue
+            card = {'icao': icao} | ({'page': k['page']} if 'page' in k else {})
+            if e is not None and e['aerodrome'] == icao:
+                card['kind'] = e['genres'][0]
+                if e['titleFrom'] == 'page':
+                    card['name'] = e['title']
+                if 'runway' in e:
+                    card['runway'] = e['runway']
+            cards.append(card)
+        out.append({'file': file, 'count': count, 'cards': cards, 'more': count - len(cards)})
+    return out
+
+
 def body_of(entries):
     """The canonical bytes of a file."""
     rows = [entries[k] for k in sorted(entries)]
@@ -418,7 +444,7 @@ def body_of(entries):
 
 def deliver(data, root=None):
     """`base/charts-deliver`: write the EXPORT (the complete file: delivered + the owner's verdicts) under the folder of the chart file. → `{ ok: True, written, entries, bytes }` or `{ ok: False, reason }`:
-    `no-repo` (no git folder at the root: a pilot's archive), `busy`, `unavailable`, `nothing` (nothing new), `too-many`, `too-large`, `invalid` (the file would not be read back whole: refused entire),
+    `no-repo` (no git folder at the root: a pilot's archive), `busy`, `unavailable`, `nothing` (nothing new), `too-many`, `too-large`, `invalid` (an entry of one of the three files is not taken, then with `causes`; or the file would not be read back whole: refused entire),
     `bad-file` (the target or the folder is a link), `unwritable`. Atomic (a temporary file beside it, fsync, replace), under a lock; creates no other file and no folder."""
     if not has_repo(root):
         return {'ok': False, 'reason': 'no-repo'}
@@ -441,7 +467,7 @@ def deliver(data, root=None):
         if len(p['final']) > MAX_ENTRIES:
             return {'ok': False, 'reason': 'too-many'}
         if ctx['localDropped'] or ctx['deliveredDropped'] or ctx['exportDropped']:      # an entry that is not read would be left out of the new file: nothing is written
-            return {'ok': False, 'reason': 'invalid'}
+            return {'ok': False, 'reason': 'invalid', 'causes': causes(ctx, p['pages'])}
         body = body_of(p['final'])
         if len(body) > MAX_FILE:
             return {'ok': False, 'reason': 'too-large'}

@@ -128,8 +128,25 @@ def _entry_ok(x):
             raise AC.Refused('bad-value')
 
 
+NAMED = 7      # the entries not taken that a loader keeps the KEYS of, to name their cards (charts_delivery.causes)
+
+
+def lose(out, x):
+    """An entry that is not taken: counted (`dropped`), and its readable keys kept (`lost`, NAMED at most): the aerodrome, the SHA-256 and the page, each only in its own form; never another word of it."""
+    out['dropped'] += 1
+    k = {}
+    if isinstance(x, dict):
+        for name, form in (('icao', AC.ICAO), ('sha256', AC.SHA)):
+            if isinstance(x.get(name), str) and form.fullmatch(x[name]):
+                k[name] = x[name]
+        if type(x.get('page')) is int and 1 <= x['page'] <= AC.MAX_PAGE:
+            k['page'] = x['page']
+    if ('icao' in k or ('sha256' in k and 'page' in k)) and len(out.get('lost', ())) < NAMED:
+        out.setdefault('lost', []).append(k)
+
+
 def load(data):
-    """`{ 'entries': { (sha256, page): verdict }, 'dropped': n, 'refused': code | None }` — never an exception, never a path. A file that is absent is empty; a file that is a link, too big or not valid
+    """`{ 'entries': { (sha256, page): verdict }, 'dropped': n, 'refused': code | None }` (and `lost`, `lose`, when entries are not taken) — never an exception, never a path. A file that is absent is empty; a file that is a link, too big or not valid
     JSON is `refused` (and nothing is read from it); an entry that is invalid, or a second one for the same page, is `dropped` (counted)."""
     out = {'entries': {}, 'dropped': 0, 'refused': None}
     path = os.path.join(AC._under(data, AC.FOLDER), NAME)
@@ -158,11 +175,11 @@ def load(data):
         try:
             _entry_ok(x)
         except AC.Refused:
-            out['dropped'] += 1
+            lose(out, x)
             continue
         key = (x['sha256'], x['page'])
         if key in out['entries']:
-            out['dropped'] += 1
+            lose(out, x)
         else:
             out['entries'][key] = x
     if len(doc['verdicts']) > MAX_ENTRIES:

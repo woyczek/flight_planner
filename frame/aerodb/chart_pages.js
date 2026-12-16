@@ -45,8 +45,7 @@
     MAX_DRAWN = 2000,
     MAX_AERODROMES = 2000,
     MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
-    // l'index des pages superposables rendues par link() (toute page courante calée qui porte le cadre de son calage et la taille
-    // de son original : celles des fiches, la VAC, l'ADC…) : « sha256:page » → la taille de son original (la borne de chartOriginal)
+    // l'index des pages superposables rendues par link() (toute page courante calée qui porte le cadre de son calage et la taille de son original : celles des fiches, la VAC, l'ADC…) : « sha256:page » → la taille de son original (la borne de chartOriginal)
     DRAWN = new Map(),
     // les bornes des cartes de la FILE (la dernière file lue, « sha256:page » → taille de l'original) : une table à elle, REMPLACÉE en entier à chaque file lue (queue()), bornée par la taille d'une file validée (MAX_CARDS) ; l'index de link() garde ses MAX_DRAWN
     QUEUED = new Map(),
@@ -89,8 +88,7 @@
       out.residual = g.residual;
       out.unit = g.unit;
     }
-    // le cadre du calage (lot 3) : entier ou absent ; boîte en points de l'espace utilisateur du PDF, coins [lon, lat] de
-    // (x0, y0), (x1, y0), (x1, y1), (x0, y1)
+    // le cadre du calage (lot 3) : entier ou absent ; boîte en points de l'espace utilisateur du PDF, coins [lon, lat] de (x0, y0), (x1, y0), (x1, y1), (x0, y1)
     const group = ['frame', 'box', 'corners'].map(k => own(g, k));
     if (group.some(Boolean) && !group.every(Boolean)) return undefined;
     if (group[0]) {
@@ -167,8 +165,7 @@
     return out;
   }
 
-  /** La réponse du verbe base/charts { action: 'page', icao } lue : { state: 'ok', built, pages } | { state: 'absent' } |
-   *  { state: 'busy' } | { state: 'unavailable' } | { state: 'refused', reason }. `busy` n'est JAMAIS « aucune carte » : il n'a pas de pages. Une seule entrée invalide refuse toute la réponse (comme le fichier). */
+  /** La réponse du verbe base/charts { action: 'page', icao } lue : { state: 'ok', built, pages } | { state: 'absent' } | { state: 'busy' } | { state: 'unavailable' } | { state: 'refused', reason }. `busy` n'est JAMAIS « aucune carte » : il n'a pas de pages. Une seule entrée invalide refuse toute la réponse (comme le fichier). */
   function accept(res, icao) {
     if (!plain(res)) return {
       state: 'unavailable'
@@ -215,8 +212,7 @@
     };
   }
 
-  /** Le nom imprimé d'une fiche lu ENTIER dans un titre : sensible à la casse, borné par ce qui n'est ni lettre ni chiffre, trois
-   *  caractères au moins, jamais un mot générique. Ni distance, ni sous-ensemble de mots (procedures.chartFor n'est pas repris). */
+  /** Le nom imprimé d'une fiche lu ENTIER dans un titre : sensible à la casse, borné par ce qui n'est ni lettre ni chiffre, trois caractères au moins, jamais un mot générique. Ni distance, ni sous-ensemble de mots (procedures.chartFor n'est pas repris). */
   function nameIn(name, title) {
     const n = typeof name === 'string' ? name.trim() : '';
     if (n.length < 3 || GENERIC.has(n) || typeof title !== 'string') return false;
@@ -230,12 +226,10 @@
   }
 
   /** La page à superposer pour une fiche : la SEULE page courante calée (l'une des trois origines) parmi celles qui lui sont
-   *  liées, quand elle porte le cadre de son calage (`corners`) et la taille de son original (`bytes`) ; null s'il n'y en a
-   *  aucune ou plusieurs (jamais choisie), ou si la seule ne peut pas être dessinée. */
+   *  liées, quand elle porte le cadre de son calage (`corners`) et la taille de son original (`bytes`) ; null s'il n'y en a aucune ou plusieurs (jamais choisie), ou si la seule ne peut pas être dessinée. */
   function overlay(attached) {
     const cal = attached.filter(p => p.state === 'current' && p.georef !== null);
-    // lot 3 : la seule page calée doit aussi porter le cadre de son calage et la taille de son original, sinon elle n'est pas
-    // dessinée (jamais une autre à sa place)
+    // lot 3 : la seule page calée doit aussi porter le cadre de son calage et la taille de son original, sinon elle n'est pas dessinée (jamais une autre à sa place)
     return cal.length === 1 && cal[0].georef.corners && cal[0].bytes ? {
       sha256: cal[0].sha256,
       page: cal[0].page,
@@ -379,8 +373,7 @@
     };
   }
 
-  /** Lit les pages d'un terrain par le travail du lanceur `job(corps)` → résultat du verbe. Un lanceur occupé (`busy`) est
-   *  redemandé (250, 500, 1000 ms) puis dit `busy`, jamais lu comme « aucune carte ». Rien n'est gardé entre deux appels. */
+  /** Lit les pages d'un terrain par le travail du lanceur `job(corps)` → résultat du verbe. Un lanceur occupé (`busy`) est redemandé (250, 500, 1000 ms) puis dit `busy`, jamais lu comme « aucune carte ». Rien n'est gardé entre deux appels. */
   async function read(job, icao, o = {}) {
     if (typeof job === 'string') return {
       state: job
@@ -462,16 +455,14 @@
   }
 
   /** Pourquoi une carte d'un terrain n'est pas (encore) servie, d'après l'état des cartes de CE poste (`local`, la réponse de acceptLocal) : 'reading' (la carte est sur le poste, pas encore lue, et la lecture des cartes
-   *  tourne : elle le sera, sans rien faire), 'unread' (sur le poste, pas encore lue, rien ne tourne), 'stale' (lue par d'anciens lecteurs : encore servie, à relire), 'read', 'absent' (rien sur ce poste pour ce
-   *  terrain), ou null si l'état n'est pas connu. Jamais une phrase : l'écran écrit les siennes. */
+   *  tourne : elle le sera, sans rien faire), 'unread' (sur le poste, pas encore lue, rien ne tourne), 'stale' (lue par d'anciens lecteurs : encore servie, à relire), 'read', 'absent' (rien sur ce poste pour ce terrain), ou null si l'état n'est pas connu. Jamais une phrase : l'écran écrit les siennes. */
   function readCause(local, icao) {
     if (!plain(local) || local.state !== 'ok' || !plain(local.aerodromes) || typeof icao !== 'string' || !ICAO.test(icao)) return null;
     const s = own(local.aerodromes, icao) ? local.aerodromes[icao] : null;
     return s === null ? 'absent' : s === 'unread' ? local.reading === true ? 'reading' : 'unread' : s;
   }
 
-  /** Lit l'état des cartes de CE poste par le travail du lanceur (`job`, ou ce qui l'empêche : 'no-launcher', 'paired') ; un
-   *  lanceur occupé est redemandé comme pour read(). */
+  /** Lit l'état des cartes de CE poste par le travail du lanceur (`job`, ou ce qui l'empêche : 'no-launcher', 'paired') ; un lanceur occupé est redemandé comme pour read(). */
   async function local(job, inForce, o = {}) {
     if (typeof job === 'string') return {
       state: job
@@ -656,8 +647,7 @@
   }
 
   // SOG-0917 (lot 2) : le tour de piste ÉCRIT dans la fiche AD 4 d'un terrain de Bosnie-Herzégovine (base/charts { action: 'circuit-text' }, tools/bhansa_facts.py). Le fichier vient du dépôt des données (n'importe quel
-  // pilote y pousse) : le lanceur le revalide, la page le revalide ENCORE, champ par champ, mêmes listes fermées et mêmes bornes ; un seul champ hors de sa forme refuse TOUTE la réponse. Un côté publié n'est JAMAIS une
-  // main : le verdict dit « côté publié en texte » (`text-side`), jamais « main gauche » ou « main droite ».
+  // pilote y pousse) : le lanceur le revalide, la page le revalide ENCORE, champ par champ, mêmes listes fermées et mêmes bornes ; un seul champ hors de sa forme refuse TOUTE la réponse. Un côté publié n'est JAMAIS une main : le verdict dit « côté publié en texte » (`text-side`), jamais « main gauche » ou « main droite ».
   const TEXT_ICAO = /^LQ[A-Z]{2}$/,
     TEXT_AMDT = /^(?:\d{3}\/20\d\d|NEW)$/,
     TEXT_DAY = /^20\d\d-\d\d-\d\d$/,
@@ -819,8 +809,7 @@
       0 && a.azimuth <= 360);
   }
 
-  /** La réponse de { action: 'traces' } revalidée : { state: 'ok', built, traces: [{ ...trace, chart: 'VAC' | 'VACH' }] } (seulement les cartes `ok`) | { state: 'none' | 'stale' } | l'état d'acceptation (busy, unavailable,
-   *  refused). Le moindre champ hors de sa forme : { state: 'refused', reason: 'bad-shape' }. */
+  /** La réponse de { action: 'traces' } revalidée : { state: 'ok', built, traces: [{ ...trace, chart: 'VAC' | 'VACH' }] } (seulement les cartes `ok`) | { state: 'none' | 'stale' } | l'état d'acceptation (busy, unavailable, refused). Le moindre champ hors de sa forme : { state: 'refused', reason: 'bad-shape' }. */
   function acceptTraces(res) {
     const bad = {
       state: 'refused',
@@ -955,8 +944,7 @@
   }
 
   /** SOG-0843 (14 déc.) : la lecture des PDF du lanceur de CE poste est-elle installée ? (verbe `pdf/status`, lecture seule, rien n'est lu ni installé) : { state: 'ok', ready } | l'état d'accès
-   *  ('no-launcher', 'paired') | { state: 'unavailable' } ; `ready` : le groupe « vectors » (pdfplumber), ce que le calage automatique d'une VAC exige ; l'écran ne parle de la lecture des PDF que
-   *  quand ce verbe le dit. */
+   *  ('no-launcher', 'paired') | { state: 'unavailable' } ; `ready` : le groupe « vectors » (pdfplumber), ce que le calage automatique d'une VAC exige ; l'écran ne parle de la lecture des PDF que quand ce verbe le dit. */
   async function pdfReady(job) {
     if (typeof job === 'string') return {
       state: job
@@ -982,8 +970,7 @@
     }
   }
 
-  /** Les deux cartes de l'atlas VFR du SIA : la VAC d'un terrain (`AD-2.<OACI>`, quatre signes) et la carte d'hélistation (VACH, `AD-3.<code>`, le code du terrain ou celui
-   *  de l'hélistation, `LFnnn`) ; l'adresse d'une carte du cycle `cycle` (« AAAA-MM-JJ »), composée ici comme tools/proc_sia.py vac_url, ou null. */
+  /** Les deux cartes de l'atlas VFR du SIA : la VAC d'un terrain (`AD-2.<OACI>`, quatre signes) et la carte d'hélistation (VACH, `AD-3.<code>`, le code du terrain ou celui de l'hélistation, `LFnnn`) ; l'adresse d'une carte du cycle `cycle` (« AAAA-MM-JJ »), composée ici comme tools/proc_sia.py vac_url, ou null. */
   const ATLAS = {
     VAC: {
       code: /^[A-Z0-9]{4}$/,
@@ -999,8 +986,7 @@
     return MON[+m - 1] ? `https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_${d}_${MON[+m - 1]}_${y}/Atlas-VAC/PDF_AIPparSSection/${ATLAS[kind].file(k)}.pdf` : null;
   };
 
-  /** La carte de l'atlas de CE poste, d'après les pages lues (SOG-0851 ; `read` : le rendu de link() ; `kind` : 'VAC' ou 'VACH') : [adresse, cycle] ou null. La page est celle du PDF
-   *  publié de ce nom (titre pris du nom) ; l'adresse est celle de l'atlas du SIA du cycle de son dossier. */
+  /** La carte de l'atlas de CE poste, d'après les pages lues (SOG-0851 ; `read` : le rendu de link() ; `kind` : 'VAC' ou 'VACH') : [adresse, cycle] ou null. La page est celle du PDF publié de ce nom (titre pris du nom) ; l'adresse est celle de l'atlas du SIA du cycle de son dossier. */
   function vacOf(read, icao, kind = 'VAC') {
     const k = String(icao || '').trim().toUpperCase(),
       stem = kind === 'VACH' ? `AD-3.${k}` : `AD-2.${k}`,
@@ -1259,7 +1245,7 @@
     }, true, launcher);
   /** La livraison (SOG-0903 lot B2) : les verdicts du pilote qui partent avec la prochaine version. `chartDeliveryPlan()` : base/charts { action: 'delivery' } (lecture seule, forme FERMÉE de tools/charts_delivery.py) →
    *  { state: 'ok', repo (un dépôt git à la racine : le poste de l'auteur), toExport, exported, delivered, entries: [{ sha256, page, icao, verdict, kind, was? (le verdict retiré), name?, runway? }], truncated, dropped } | { state: 'busy' | 'unavailable' |
-   *  'no-launcher' | 'paired' | 'refused' }. `chartDeliver()` : { ok: true, written } | { ok: false, reason } (busy, no-repo, nothing, too-many, too-large, invalid, bad-file, unavailable, unwritable) ; `chartWithdraw({ sha256, page, icao })` et
+   *  'no-launcher' | 'paired' | 'refused' }. `chartDeliver()` : { ok: true, written } | { ok: false, reason, causes?: [{ file, count, cards: [{ icao, page?, kind?, name?, runway? }], more }] } (busy, no-repo, nothing, too-many, too-large, invalid, bad-file, unavailable, unwritable) ; `chartWithdraw({ sha256, page, icao })` et
    *  `chartWithdrawUndo(...)` : comme `chartVerdict`, la carte relue ({ state: 'ok', card }) ; raisons : unknown, no-delivered, local-verdict, exported. */
   const D_KINDS = ['good', 'bad', 'not-a-map', 'manual', 'withdrawn'],
     D_ROW = ['sha256', 'page', 'icao', 'verdict', 'kind'],
@@ -1277,6 +1263,17 @@
       ...r
     };
   }
+
+  // le refus de l'export dit sa cause (charts_delivery.causes) : par fichier, le compte, sept cartes au plus et le reste ; forme fermée
+  const causeCard = r => plain(r) && !['sha256', 'verdict', 'was'].some(k => own(r, k)) && deliveryRow({
+    sha256: '0'.repeat(64),
+    page: 1,
+    verdict: 'good',
+    kind: 'OTHER',
+    ...r
+  }) !== null;
+  const causeOk = x => plain(x) && Object.keys(x).length === 4 && ['verdicts', 'export', 'delivered'].includes(x.file) && int(x.count, 1,
+    1e9) && int(x.more, 0, 1e9) && Array.isArray(x.cards) && x.cards.length <= 7 && x.cards.every(causeCard);
 
   function acceptDelivery(res) {
     if (!plain(res)) return {
@@ -1359,7 +1356,10 @@
           written: r.written
         } : {
           ok: false,
-          reason: plain(r) && r.ok === false && D_REASONS.includes(r.reason) ? r.reason : 'unavailable'
+          reason: plain(r) && r.ok === false && D_REASONS.includes(r.reason) ? r.reason : 'unavailable',
+          ...(r?.reason === 'invalid' && Array.isArray(r.causes) && r.causes.length <= 3 && r.causes.every(causeOk) ? {
+            causes: r.causes
+          } : {})
         };
       } catch {
         return {
