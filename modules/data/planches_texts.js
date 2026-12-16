@@ -551,6 +551,7 @@ export const TXP = {
     '{t}: apartada, no es un plano'
   ],
   undo: ['Annuler', 'Undo', 'Rückgängig', 'Deshacer'],
+  noteWithdrawn: ['{t} : verdict retiré', '{t}: verdict withdrawn', '{t}: Urteil entfernt', '{t}: veredicto retirado'],
   undone: ['{t} : verdict annulé', '{t}: verdict undone', '{t}: Urteil zurückgenommen', '{t}: veredicto anulado'],
   // refus et états : jamais muets
   reading: ['Lecture des cartes…', 'Reading the charts…', 'Karten werden gelesen…', 'Leyendo las cartas…'],

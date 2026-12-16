@@ -277,10 +277,11 @@ export function badgeOf(c, adjusting = false) {
   };
 }
 
-/** Un verdict du pilote ENREGISTRÉ dans l'export et pas encore livré (SOG-0938) ; au-dessus d'un verdict livré (`deliveredBehind`), le lanceur refuse : pas de geste. */
-export const savedOnly = c => c.source === 'local' && c.delivery === 'exported' && !c.deliveredBehind;
-/** Un verdict livré ou enregistré de cette carte peut-il être retiré (le geste est dessiné, sur le poste qui livre) ? */
-export const withdrawable = c => (fromSuite(c) || savedOnly(c)) && VERDICTS.includes(c.verdict);
+/** Un verdict du pilote pas encore livré : enregistré dans l'export (`exported`) ou jamais sorti du poste (`todo`, SOG-0938) ; au-dessus d'un verdict livré
+ *  (`deliveredBehind`), le lanceur refuse : pas de geste. */
+export const unshipped = c => c.source === 'local' && (c.delivery === 'exported' || c.delivery === 'todo') && !c.deliveredBehind;
+/** Le verdict de cette carte peut-il être retiré : livré avec la suite, ou pas encore livré ? */
+export const withdrawable = c => (fromSuite(c) || unshipped(c)) && VERDICTS.includes(c.verdict);
 
 /** Le verdict en vigueur d'une carte, dans le nom de son geste : celui du poste ou celui de la livraison (`verdict` du contrat), ou celui que dit
  *  son état (« faux » = refusée, « pas un plan » = page écartée) ; '' si elle n'en a pas. « Caler à la main » n'en est jamais un : il reste. */

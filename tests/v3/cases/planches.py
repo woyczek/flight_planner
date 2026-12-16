@@ -157,6 +157,7 @@ def _stub(cfg):
       // the real forms: a card whose delivered verdict is withdrawn carries no verdict, source or delivery any more (it goes back to its automatic calage) but `withdrawal`
       cfg.before = {};
       A.chartWithdraw = async k => { (cfg.withdraws = cfg.withdraws || []).push(k); const i = cfg.cards.findIndex(c => key(c) === key(k)), c = cfg.cards[i];
+        if (c.source === 'local' && c.delivery === 'todo' && !c.deliveredBehind) { const token = 'w' + i; cfg.hist[token] = structuredClone(c); for (const f of ['verdict', 'source', 'delivery']) delete c[f]; Object.assign(c, { status: 'pending', method: 'grid' }); return { state: 'ok', card: structuredClone(c), token } }
         if (c.source !== 'delivered' && !(c.source === 'local' && c.delivery === 'exported' && !c.deliveredBehind)) return { state: 'refused', reason: c.verdict ? 'local-verdict' : 'no-delivered' };
         cfg.before[key(c)] = structuredClone(c); for (const f of ['verdict', 'source', 'delivery']) delete c[f];
         Object.assign(c, { status: 'pending', method: 'grid', withdrawal: 'todo' }); return { state: 'ok', card: structuredClone(c) } };
@@ -716,7 +717,7 @@ def l1406(c):
     _pick(c, SHA['vacb'], 'LFXB', 'refused')
     c.eq(c.js(gest), ['good', 'byHand', 'pass', 'withdraw'], 'a « Calage faux » of this computer: no « Calage faux »')
     _pick(c, SHA['rnav'], 'LFXA', 'verified')
-    c.eq(c.js(gest), ['bad', 'byHand', 'pass', 'withdraw'], 'a « Calage bon » saved in the export: no « Calage bon », and it can be withdrawn')
+    c.eq(c.js(gest), ['bad', 'byHand', 'pass', 'withdraw'], 'a « Calage bon » of this computer: no « Calage bon », and it can be withdrawn')
     _pick(c, SHA['old'], 'LFXD', 'verified')
     c.eq(c.js(gest)[:2], ['byHand', 'pass'], 'a delivered calibration by hand: nothing to judge, « Caler à la main » stays')
     _shot(c, 'L1406_ecartee_livree')
@@ -830,7 +831,8 @@ def l1409(c):
     c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line, on the computer that delivers')
     fr = c.lang == 'fr'
     _pick(c, SHA['rnav'], 'LFXA', 'verified')
-    c.ok('withdraw' not in c.js(gest), str(c.js(gest)), 'a verdict that is not delivered is not withdrawn')
+    c.ok('withdraw' in c.js(gest), str(c.js(gest)), 'a verdict of this computer not yet saved has the same button')
+    c.eq(c.count('[data-planches] [data-withdraw-why]'), 0, 'and no grey line: nothing goes to the export')
     _pick(c, SHA['old'], 'LFXD', 'verified')
     c.ok('withdraw' in c.js(gest), str(c.js(gest)), 'a delivered verdict has its button')
     if fr:
@@ -2343,6 +2345,14 @@ def l1447(c):
     fr = c.lang == 'fr'
     _pick(c, SHA['ils'], 'LFXB', 'verified')
     c.ok('withdraw' not in c.js(gest), str(c.js(gest)), 'above a delivered verdict the launcher refuses: no button')
+    _pick(c, SHA['rnav'], 'LFXA', 'verified')      # never saved: no grey line, and « Annuler » of the note gives it back
+    c.tap('[data-planches] [data-gesture=withdraw]')
+    c.until("(window.__pl.withdraws || []).length === 1 && [...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Annuler')", what='the note of the withdrawal, with « Annuler »')
+    if fr:
+        c.ok(c.js("() => window.__notes.some(n => n.startsWith('LFXA · Approche RNAV RWY 09\u202f: verdict retiré'))"), str(c.js('() => window.__notes')), 'what the note says')
+    c.eq(c.count('[data-planches] [data-gesture=withdrawUndo]'), 0, 'nothing to cancel in the export: no « Annuler le retrait »')
+    c.page.get_by_role('button', name='Annuler').first.click()
+    c.until("window.__pl.undos.length === 1 && !!document.querySelector('[data-planches] [data-gesture=withdraw]')", what='« Annuler » gives the verdict back')
     _pick(c, SHA['vacb'], 'LFXB', 'refused')
     c.ok('withdraw' in c.js(gest), str(c.js(gest)), 'a verdict saved in the export has its button')
     if fr:
