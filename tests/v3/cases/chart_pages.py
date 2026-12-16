@@ -4136,7 +4136,7 @@ def k1729(c):
         d.close()
 
 
-def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’', 200), ('48°', '30’', 350)), curves=(), chars=0, far=None, names=(), rules=(), split=False):
+def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’', 200), ('48°', '30’', 350)), curves=(), chars=0, far=None, names=(), rules=(), split=False, chained=False):
     """A plan view as pdfplumber gives it: the latitude labels at the left (the degree over its minutes) against a horizontal tick, the longitude labels under the plan against a vertical tick.
     48° 40' N at y = 200 and 48° 30' N at y = 350; 001° 20' E at x = 100 and 001° 40' E at x = 300."""
     words, lines = [], []
@@ -4166,8 +4166,12 @@ def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’',
         def dedupe_chars(self, tolerance=1):
             return self
 
-        def extract_words(self, **_kw):
-            return [dict(w) for w in words]
+        def extract_words(self, y_tolerance=3, **_kw):
+            if not chained or y_tolerance <= 1:
+                return [dict(w) for w in words]
+            top = words[0]['top'], words[1]['top']      # a page full of text: the first latitude label, its degree and its minutes mixed into single characters
+            bits = [{'text': c, 'x0': 62.0 + 3 * n, 'x1': 65.0 + 3 * n, 'top': y, 'bottom': y + 8.0} for y, w in zip(top, words[:2]) for n, c in enumerate(w['text'])]
+            return sorted(bits, key=lambda w: w['x0']) + [dict(w) for w in words[2:]]
     p = Page()
     p.lines, p.chars = lines, [None] * chars
     p.curves = [{'x0': x - w / 2, 'x1': x + w / 2, 'top': y - w / 2, 'bottom': y + w / 2, 'width': w, 'height': w} for x, y, w in curves]
@@ -5972,3 +5976,18 @@ def k1834(c):
     finally:
         L._names, L._digest = saved
         d.close()
+
+
+@case('K1836', 'The graduations of a chart full of text (16 Dec 2026, tools/iac_graticule.py): where the grouping of the page\'s words mixes the degree and the minutes of a latitude label into single '
+      'characters, the label is read by a second, tighter grouping of the lines; a page that the first grouping reads is read as before, no graduation twice', 'K', static=True,
+      rule='A graduation that is printed is read')
+def k1836(c):
+    _mod()
+    import iac_graticule as G
+    plain, chained = G.read(_graticule_page()), G.read(_graticule_page(chained=True))
+    mixed = [w['text'] for w in _graticule_page(chained=True).extract_words()]
+    c.eq(('48°' in mixed[:6], '4' in mixed[:6]), (False, True), 'the invented page: the first grouping gives that label character by character', what='mixed')
+    c.eq((sorted(chained['lats']), chained['lons'], chained['skew']), (sorted(plain['lats']), plain['lons'], plain['skew']), 'both latitudes are read, the same as on the page where nothing is mixed', what='read')
+    c.eq((len(plain['lats']), len(plain['lons'])), (2, 2), 'and no graduation is counted twice', what='once')
+    cal, why = G.fit(chained, (4 / 3, 48.5))
+    c.eq((why, cal is not None), (None, True), 'the chart is calibrated', what='calibrated')

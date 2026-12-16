@@ -24,6 +24,7 @@ MAX_CHARS, MAX_LINES = 40000, 20000
 MAX_LABELS, MAX_MARKS, MAX_FIXES, MAX_WORDS = 100, 600, 500, 3000
 RATIO = (0.95, 1.05)                 # metres per point, east over north: a chart is conformal
 MAX_RESIDUAL_PT = 2.0
+LINE_PT = 1.0                        # the second reading of the graduation labels: pdfplumber CHAINS the lines of a whole page within 3 pt, so a chart full of text mixes the degree and its minutes into single characters
 SYMBOL_PT = (8.7, 9.1)              # the drawn symbol of a waypoint: the star in its circle, 8.9 pt square. Other small paths of a plan are too many: three of them agree by chance
 ON_PT, OFF_PT, REACH_PT = 1.5, 4.0, 30.0      # a symbol on its point; beyond the drawing error; farther, the name read is that of another symbol
 NAME_PT = 40.0                        # from the middle of a symbol to the nearest edge of the word that names it
@@ -139,17 +140,22 @@ def read(page):
     lines = page.lines
     if len(page.chars) > MAX_CHARS or len(lines) > MAX_LINES:
         return out
-    words = page.dedupe_chars(tolerance=1).extract_words(x_tolerance=1.5, keep_blank_chars=True)
-    for w in words:
+    text = page.dedupe_chars(tolerance=1)
+    words = text.extract_words(x_tolerance=1.5, keep_blank_chars=True)
+    close = text.extract_words(x_tolerance=1.5, y_tolerance=LINE_PT, keep_blank_chars=True)
+    for w in [*words, *close]:
         w['text'] = w['text'].replace('\x92', '’').strip()
+    label = lambda t: LAT.fullmatch(t) or MIN.fullmatch(t) or LON.match(t) or LONDEG.fullmatch(t)      # noqa: E731
+    have = {(round(w['x0']), round(w['top'])) for w in words if label(w['text'])}
+    labels = words + [w for w in close if label(w['text']) and (round(w['x0']), round(w['top'])) not in have]      # the graduations: what the first reading lost, added; what it has, unchanged
     out['notScale'] = any(NOTSCALE.search(w['text']) for w in words)
     out['scale'] = printed_scale(w['text'] for w in words)
     hz = [l for l in lines if l['height'] < 0.3 and 2 <= l['width'] <= 14]
     vt = [l for l in lines if l['width'] < 0.3 and 2 <= l['height'] <= 14]
-    for w in words:
+    for w in labels:
         m = LAT.fullmatch(w['text'])
         if m:
-            below = next((v for v in words if MIN.fullmatch(v['text']) and abs(v['x0'] - w['x0']) < 4 and -2 < v['top'] - w['bottom'] < 5), None)
+            below = next((v for v in labels if MIN.fullmatch(v['text']) and abs(v['x0'] - w['x0']) < 4 and -2 < v['top'] - w['bottom'] < 5), None)
             if below is not None:
                 edge = (w['bottom'] + below['top']) / 2
                 near = [l for l in hz if abs(l['top'] - edge) < 3 and (abs(l['x1'] - w['x0']) < 8 or abs(l['x0'] - w['x1']) < 8 or l['x0'] < w['x0'] < l['x1'] + 8)]
@@ -169,7 +175,7 @@ def read(page):
                 if len(out['lons']) <= MAX_LABELS:
                     out['skew'] = max(out['skew'], _skew((tick['x0'], tick['top'], tick['height']), [(l['x0'], l['top'], l['height']) for l in vt]))
         elif LONDEG.fullmatch(w['text']):
-            v = next((v for v in words if MIN.fullmatch(v['text']) and abs(v['top'] - w['top']) < 3 and -1 <= v['x0'] - w['x1'] < 10), None)
+            v = next((v for v in labels if MIN.fullmatch(v['text']) and abs(v['top'] - w['top']) < 3 and -1 <= v['x0'] - w['x1'] < 10), None)
             near = [l for l in vt if v is not None and w['x1'] - 2 < l['x0'] < v['x0'] + 2 and (abs(l['bottom'] - w['top']) < 9 or abs(l['top'] - w['bottom']) < 9 or l['top'] < w['bottom'] and l['bottom'] > w['top'])]
             if near:
                 tick, minutes = max(near, key=lambda l: l['height']), MIN.fullmatch(v['text'])
