@@ -210,3 +210,10 @@ restricted ENR3.3 LFN. Shared job validators accept all licensed sources plus X-
   wanted, no help fold under this view.
 - **reused as they are**: `render` of `maps/chart_overlay.js`, `maps/lib/map_base.js`, `AeroDB.chartOriginal` / `runways` /
   `vfrRoutes` / `vacTraces`.
+
+## 16 December 2026 — three French strings changed from another block (for the owner, V3 settings)
+
+`texts.js`, French only, on the ergonomist's word: « par la suite » reads « later » in French. `suite` (« écrit par la suite
+SOG »), `unreadTitle` (« Vu par le poste, non lu par la suite SOG ») and `addNoReader` (« {s} : non lu par la suite SOG »).
+Nothing else was touched. Left to the owner: the texts that quote the old title (`help/fr.md` of this module, `SPEC.md` § with
+the block, `maquette/sans_lecteur.html`).

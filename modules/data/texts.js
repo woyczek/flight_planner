@@ -3548,7 +3548,7 @@ export const TX = {
       launcher: ['écrit par le lanceur', 'written by the launcher', 'vom Starter geschrieben', 'escrito por el lanzador'],
       user: ['déposé à la main', 'dropped in by hand', 'von Hand abgelegt', 'depositado a mano'],
       app: ['écrit par l’appli', 'written by the app', 'von der App geschrieben', 'escrito por la app'],
-      suite: ['écrit par la suite', 'written by the suite', 'von der Suite geschrieben', 'escrito por la suite'],
+      suite: ['écrit par la suite SOG', 'written by the suite', 'von der Suite geschrieben', 'escrito por la suite'],
       restoration: ['laissé par une restauration', 'left by a restoration', 'von einer Wiederherstellung hinterlassen',
         'dejado por una restauración'
       ],
@@ -4029,7 +4029,7 @@ export const TX = {
       ]
     },
     // Vu par le poste, pas encore lu
-    unreadTitle: ['Vu par le poste, non lu par la suite', 'Seen by the workstation, not read by the suite',
+    unreadTitle: ['Vu par le poste, non lu par la suite SOG', 'Seen by the workstation, not read by the suite',
       'Vom Rechner gesehen, von der Suite nicht gelesen', 'Visto por el equipo, no leído por la suite'
     ],
     unreadHint: ['Fichiers présents dans Téléchargements que la suite ne lit pas : rien à faire ici.',
@@ -4072,7 +4072,7 @@ export const TX = {
     addPersonal: ['cocher la case d’usage personnel pour {s}', 'tick the personal-use box for {s}',
       'das Feld für den persönlichen Gebrauch ankreuzen für {s}', 'marcar la casilla de uso personal para {s}'
     ],
-    addNoReader: ['{s} : non lu par la suite', '{s}: not read by the suite', '{s}: von der Suite nicht gelesen',
+    addNoReader: ['{s} : non lu par la suite SOG', '{s}: not read by the suite', '{s}: von der Suite nicht gelesen',
       '{s}: no leído por la suite'
     ],
     addNothing: ['rien de plus : aucun fichier à fournir', 'nothing more: no file to provide',

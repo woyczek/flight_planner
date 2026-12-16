@@ -430,10 +430,10 @@
         ],
         verified: true,
         gives: [
-          'AIP Canada, partie 2 (ENR) : routes (ENR 3.1, 3.2) et points (ENR 4.4) ; déposé à la main, PAS ENCORE LU par la suite (décision de l’utilisateur à venir)',
-          'AIP Canada, part 2 (ENR): routes (ENR 3.1, 3.2) and points (ENR 4.4); taken by hand, NOT READ YET by the suite (the user’s decision is pending)',
-          'AIP Kanada, Teil 2 (ENR): Strecken (ENR 3.1, 3.2) und Punkte (ENR 4.4); von Hand abgelegt, von der Suite NOCH NICHT GELESEN (Entscheidung des Nutzers steht aus)',
-          'AIP Canadá, parte 2 (ENR): rutas (ENR 3.1, 3.2) y puntos (ENR 4.4); depositado a mano, AÚN NO LEÍDO por la suite (decisión del usuario pendiente)'
+          'AIP Canada, partie 2 (ENR) : routes (ENR 3.1, 3.2) et points (ENR 4.4) ; déposé à la main ; la suite SOG ne le lit pas.',
+          'AIP Canada, part 2 (ENR): routes (ENR 3.1, 3.2) and points (ENR 4.4); taken by hand; the SOG suite does not read it.',
+          'AIP Kanada, Teil 2 (ENR): Strecken (ENR 3.1, 3.2) und Punkte (ENR 4.4); von Hand abgelegt; die SOG-Suite liest es nicht.',
+          'AIP Canadá, parte 2 (ENR): rutas (ENR 3.1, 3.2) y puntos (ENR 4.4); depositado a mano; la suite SOG no lo lee.'
         ]
       }, {
         name: 'adeng<JJ>-<mois>-<AAAA>.pdf',
