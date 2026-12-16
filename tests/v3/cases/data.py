@@ -18954,9 +18954,11 @@ def l1303(c):
 def l1304(c):
     lang = c.lang
     cfg, _ = _fixture()
-    _launcher(c, [_view('running')], start=(200, {'job': 'j1'}), verbs=_VERBS)
+    st = _launcher(c, [_view('running')], start=(200, {'job': 'j1'}), verbs=_VERBS)
+    st['status'] = lambda args: _status({z: _zst('up-to-date') for z in (args.get('zones') or [])})   # the bench SERVES a state: the head is the usual one before the chain is injected
     _open(c, _sized(cfg))
     _all_open(c)
+    c.until("!!document.querySelector('[data-state-head]:not([data-state-phase])')", timeout=20000, what='the state is read: the usual head')
     # the line as the screen writes it, for a state of the screen and the card the line is in
     line = lambda setup, here: c.js("async ([setup, here]) => { const B = await import('/modules/data/busy.js'), St = await import('/modules/data/state.js'), S = St.S, keep = { run: S.run, chain: S.chain, zop: S.zop, cw: S.cw };"
                                     " S.run = null; S.chain = null; S.zop = null; Object.assign(S, setup); const h = B.greyBusyHtml(here); Object.assign(S, keep); return h }", [setup, here])

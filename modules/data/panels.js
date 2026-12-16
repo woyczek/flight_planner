@@ -870,15 +870,20 @@ export function zoneRowInner(z) {
 function stateWhy() {
   return !S.ctx.launcher ? tt(TX.greyReason['no-launcher']) : !statusKnown() ? tt(TX.greyReason['unknown-verb']) : '';
 }
-/** Où en est la lecture de l'état de la base quand AUCUN état n'est montré : 'blocked' (pas de lanceur, ou il ne connaît pas base/status : rien ne peut être tenté, stateWhy le dit), 'busy' (une opération tourne et aucune lecture n'est en cours : le lanceur ne lit pas l'état pendant ce temps, il est DIFFÉRÉ, pas inconnu ; la tête reste celle de tous les jours, sa phrase dit que l'état sera lu à la fin de l'opération en cours, nommée quand l'écran sait la nommer ; ses boutons sont gris pour leur raison), 'failed' (la lecture a échoué deux fois ou n'est pas revenue
+/** Où en est la lecture de l'état de la base quand AUCUN état n'est montré : 'blocked' (pas de lanceur, ou il ne connaît pas base/status : rien ne peut être tenté, stateWhy le dit), 'busy' (une opération tourne, une lecture en cours ou non : le lanceur ne lit pas l'état pendant ce temps, il est DIFFÉRÉ, pas inconnu ; la tête reste celle de tous les jours, sa phrase dit que l'état sera lu à la fin de l'opération en cours, nommée quand l'écran sait la nommer ; ses boutons sont gris pour leur raison), 'failed' (la lecture a échoué deux fois ou n'est pas revenue
  *  dans le délai : stateFailed et la cause du cadre), 'loading' (elle tourne, ou va partir : « Lecture de l'état de la base… », ni bouton ni « état non lu ») ; '' quand un état est montré. */
 export function statusPhase() {
   if (S.status) return '';
-  return !S.ctx.launcher || !statusKnown() ? 'blocked' : S.statusGaveUp || S.statusLate ? 'failed' : busyNow() && !S.statusP ? 'busy' :
+  return !S.ctx.launcher || !statusKnown() ? 'blocked' : S.statusGaveUp || S.statusLate ? 'failed' : busyNow() ? 'busy' :
     'loading';
 }
 /** La phrase d'une lecture de l'état qui a échoué ou n'est pas revenue : la nôtre, puis la cause dite par le cadre (ctx.launcher.state : « ne répond pas » seulement de l'injoignable, le lanceur occupé nomme son travail ; rien pour 'ok' ni 'norepo'). */
 const failedText = () => `${tt(TX.stateFailed)}${S.statusState?.text ? ` ${S.statusState.text}` : ''}`;
+/** Ce que l'état à lire ne change pas, sous la phrase du chargement : la carte de l'opération qui tient le poste et la marche (ou la fin) de la chaîne, jamais cachées par une lecture qui tarde (la fin de « Tout mettre à jour », son « Réessayer » : des faits de l'opération) ; '' sans rien de tel. */
+function loadingBelow() {
+  const below = chainBelowHtml(true);
+  return below ? `<div class="d-all" data-update-all>${below}</div>` : '';
+}
 /** La tête du panneau de la base (lot 1 de l'écran Données) : la phrase d'état (le cycle en vigueur et sa date d'effet, puis les zones de la base : n à jour · n à reconstruire · n en échec · n attendent un fichier · n sans état, chaque nombre un bouton qui déplie ses zones sur place, juste dessous),
  *  puis LE bouton « Mettre à jour » (le même verbe `update`) avec sa portée (toute la couverture, ou « la sélection » quand elle est partielle), ce qu'il va faire, la raison s'il est gris ; « Tout est à jour. » sans bouton quand il n'y a rien à faire ; enfin la marche et la fin de l'opération de la base. */
 /** Sous la phrase d'état, les pays qui ne sont pas à jour, NOMMÉS, une ligne par sorte (à reconstruire, en échec, attendent un fichier, attendent la coche, sans état lu) avec la raison quand tous la partagent (SOG-0260 : huit pays
@@ -968,7 +973,7 @@ function stateHeadHtml() {
   } = headReason(sc, all),
     action = none ? tickOnly ? `<p class="d-verbs" data-update-row>${chainButton(true).html}</p>` : lone ? `<p class="f-muted" data-hand-alone>${esc(tt(TX.handAlone[lone === 1 ? 0 : 1], { z: z(lone) }))}</p>` : `<p class="f-ok" data-all-fresh>${esc(tt(TX.allFresh))}</p>` :
     `<p class="d-verbs" data-update-row>${all.html}</p>`,
-    why = tickOnly ? `<p class="f-muted" data-update-reason="waits-tick">${esc(bal('personal', lone))}.</p>` : !none && reason ? `<p class="f-muted" data-update-reason="${esc(all.gate.reason)}">${greyReasonHtml(all.gate.reason, 'chain')}</p>` :
+    why = tickOnly ? `<p class="f-muted" data-update-reason="waits-tick">${esc(bal('personal', lone))}.</p>` : !none && reason ? `<p class="f-muted" data-update-reason="${esc(all.gate.reason)}"${all.gate.reason === 'busy' ? ' data-reason="busy"' : ''}>${greyReasonHtml(all.gate.reason, 'chain')}</p>` :
     ''; // sous le bouton et sa phrase, dans l'ordre du clavier comme dans celui de l'écran
   const left = sc.counts ? sc.counts.waiting.filter(id => !sc.todo.includes(id)) :
   [], // les zones qui attendent un fichier et que le bouton ne traite pas : à la main de l'utilisateur
@@ -984,7 +989,7 @@ function stateHeadHtml() {
   // la forme de la maquette validée (lot D2) : le titre du cycle et sa barre d'avancement, la légende en une ligne (la phrase d'état, ses nombres restent des boutons), puis le bouton avec, à côté, ce qu'il fait
   const what = [all.what ? `<p class="f-muted" data-update-plan>${esc(all.what)}</p>` : '', eadPlanHtml(sc.plan?.ead || []), notes.length ? `<p class="f-muted" data-update-notes>${esc(notes.join(' '))}</p>` : '', baseOnly].join('');
   // le chargement : la lecture de l'état tourne et rien n'est encore montré : la phrase seule, SANS bouton « Mettre à jour » (ni sa raison grise, ni la chaîne)
-  if (phase === 'loading') return `<div class="d-statehead" data-state-head data-state-phase="loading">${cycleBarHtml()}<p class="d-cap" data-state-sentence>${tail}</p>${opAreaHtml('base', 'head')}</div>`;
+  if (phase === 'loading') return `<div class="d-statehead" data-state-head data-state-phase="loading">${cycleBarHtml()}<p class="d-cap" data-state-sentence>${tail}</p>${loadingBelow()}${opAreaHtml('base', 'head')}</div>`;
   return `<div class="d-statehead" data-state-head>${cycleBarHtml()}<p class="d-cap" data-state-sentence>${tail}</p>${list}${stateNamesHtml(groups)}${statusLineHtml(groups)}
     <div class="d-all" data-update-all><div class="d-go">${action}${what ? `<div class="d-what">${what}</div>` : ''}${why}</div>${chainBelowHtml()}</div>
     ${opAreaHtml('base', 'head')}</div>`;

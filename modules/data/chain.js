@@ -273,8 +273,8 @@ export function zonesLeft(sc = updateScope(), plan = chainPlan()) {
   };
 }
 /** Sous le bouton de l'en-tête : le cycle dépassé, la carte de l'opération qui a refusé le départ, la marche de la chaîne ou sa fin. La ligne orange du cycle dépassé ne s'écrit que quand son conseil (télécharger, puis reconstruire) est vrai (attnOf) : jamais sans dépôt, jamais quand les zones du poste sont à jour ; une publication due est dite par la carte « Publier la base » et comptée par « Tout mettre à jour (n) » (la ligne « publiez » de SOG-0505 est retirée, le 16 déc. 2026). */
-export function chainBelowHtml() {
-  const stale = ['base', 'proc'].filter(attnOf).map(g => `<p class="f-warn" data-stale="${g}">${esc(tt(TX.staleCycle, { s: staleSubject(g), x: S.attn[g], y: S.cycleId }) + (g === 'base' ? staleBy() : ''))}</p>`).join('');
+export function chainBelowHtml(opsOnly = false) {
+  const stale = opsOnly ? '' : ['base', 'proc'].filter(attnOf).map(g => `<p class="f-warn" data-stale="${g}">${esc(tt(TX.staleCycle, { s: staleSubject(g), x: S.attn[g], y: S.cycleId }) + (g === 'base' ? staleBy() : ''))}</p>`).join('');
   return `${stale}${busyCardHtml('base', 'chain')}${chainHtml()}`;
 }
 

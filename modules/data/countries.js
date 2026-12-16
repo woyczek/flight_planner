@@ -40,7 +40,6 @@ import {
   cardAreaHtml,
   gateOf,
   greyOnce,
-  headSaysBusy,
   opAreaHtml,
   personalPicked,
   renderBuild,
@@ -231,8 +230,8 @@ const progressHere = () => !!S.cw?.sheet && progressOn(S.cw.sheet);
 const uploadWhy = () => !S.ctx.launcher ? 'no-launcher' : busyNow() || S.upload ? 'busy' : 'reading';
 /** La raison écrite À CÔTÉ d'un bouton gris de la fiche (jamais un bouton gris seul) ; '' quand la carte de l'opération en cours, dans la fiche, la dit déjà. */
 function sheetGrey(reason) {
-  if (!reason || reason === 'busy' && (busyCardHtml('base', 'sheet') || headSaysBusy()))
-    return ''; // la carte de l'opération, ou la tête de la base, la dit déjà : une phrase par panneau (SOG-0929 c)
+  if (!reason || reason === 'busy' && busyCardHtml('base', 'sheet'))
+    return ''; // la carte de l'opération la dit déjà dans la fiche ; la fiche est un groupe de boutons à elle : sa raison s'écrit une fois, même quand la tête de la base la dit aussi (L97 : jamais un bouton gris nu)
   return ` <span class="f-muted" data-grey="${esc(reason)}">${reason === 'busy' && progressHere() ? greyBusyHtml('sheet') : esc(tt(M.own(TX.greyReason, reason) || TX.greyReason.busy))}</span>`;
 }
 /** Une zone qui n'est PAS un pays (Atlantique Nord) : toutes les sources que le catalogue lui donne sont hors du groupe « base » (les routes NAT : groupe météo) — sa fiche est courte, sans cases construit ni publié (SOG-0370). */
