@@ -7225,3 +7225,159 @@ def k1862(c):
     finally:
         D.ROOT, D.position = saved, real_position
         d.close()
+
+
+def _withdraw_bench(c, A, body):
+    """A workstation with the invented index of `_queue_pages`, an empty delivered file and no SIA base: `body(d, D, CV, Q, tools)` plays the gestures."""
+    import charts_delivery as D
+    import charts_queue as Q
+    import charts_verdict as CV
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    real_position, D.position = D.position, lambda *a: None
+    d = Data()
+    CV._UNDO.clear()
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({}))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        s = sha('queue')
+        export, verdicts = d.path(*A.FOLDER, D.NAME), d.path(*A.FOLDER, CV.NAME)
+
+        class T:
+            sha256 = s
+
+            @staticmethod
+            def reading(georef):
+                pages = _queue_pages(A)
+                pages[0]['georef'] = dict(georef)
+                with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+                    f.write(raw(A, document(A, pages)))
+
+            @staticmethod
+            def cards():
+                return {x['page']: x for x in Q.queue(d.root)['cards']}
+
+            @staticmethod
+            def ask(a):
+                return CV.run(_Job(), CV.check(a), {'data': d.root})
+
+            @classmethod
+            def mark(cls, n, what, corners=None):
+                geo = {'georef': {'frame': 'bl', 'box': [0, 0, 420, 595], 'corners': corners}} if what == 'manual' else {}
+                return cls.ask({'action': 'set', 'sha256': s, 'page': n, 'icao': 'LFXA', 'print': cls.cards()[n]['print'], 'verdict': what, **geo})
+
+            @classmethod
+            def page(cls, n, action):
+                return cls.ask({'action': action, 'sha256': s, 'page': n, 'icao': 'LFXA'})
+
+            @staticmethod
+            def forget():      # no local verdict precedes: what is in the export is from an earlier time
+                for path in (verdicts, d.path(*A.FOLDER, CV.CALAGES)):
+                    if os.path.exists(path):
+                        os.remove(path)
+
+            @staticmethod
+            def held():
+                return {x['page']: x for x in D.parse(open(export, 'rb').read())['entries'].values()}
+
+            @staticmethod
+            def listed():
+                return sorted((x['page'], x['verdict'], x.get('was')) for x in D.delivery(d.root)['entries'])
+        T.reading(_AUTO_GEOREF)
+        body(d, D, T, export, verdicts)
+    finally:
+        D.ROOT, D.position = saved, real_position
+        d.close()
+
+
+_A_HAND = [[1.0, 45.0], [1.2, 45.0], [1.2, 44.8], [1.0, 44.8]]
+_B_HAND = [[1.5, 45.0], [1.7, 45.0], [1.7, 44.8], [1.5, 44.8]]
+
+
+@case('K1863', '« Annuler » of a verdict takes back THAT verdict only (SOG-0938, Sécurisation): a saved one of the same kind on another calage, read or laid by hand, stays in the export; the same one saved leaves '
+      'the trace; an export that cannot be read at that moment leaves the trace too, and the trace removes nothing but that verdict', 'K', tags=('chart-pages',), static=True, rule='No verdict is lost without a word')
+def k1863(c):
+    A = _mod()
+
+    def body(d, D, T, export, verdicts):
+        other = {**_AUTO_GEOREF, 'corners': [[x + 0.5, y] for x, y in _AUTO_GEOREF['corners']]}
+
+        def annul(r):
+            return T.ask({'action': 'undo', 'token': r['token']})['ok']
+        for n, what, first, second in ((1, 'good', None, other), (3, 'manual', _A_HAND, _B_HAND)):
+            T.reading(_AUTO_GEOREF)
+            T.mark(n, what, first)
+            D.deliver(d.root)
+            old = T.held()[n]
+            T.forget()
+            if second is other:
+                T.reading(other)
+            r = T.mark(n, what, second if what == 'manual' else None)
+            c.eq((annul(r), [x for x in T.listed() if x[0] == n]), (True, [(n, what, None)]), f'another {what} than the saved one: nothing is withdrawn, the saved one is still listed', what=f'other {what}')
+            T.mark(4, 'not-a-map')
+            D.deliver(d.root)
+            c.eq(T.held()[n], old, f'the earlier {what} is still saved', what=f'kept {what}')
+            # the very same one, given again on a station that had forgotten it: « Annuler » withdraws it
+            T.forget()
+            T.reading(_AUTO_GEOREF)
+            r = T.mark(n, what, first)
+            c.eq((annul(r), [x for x in T.listed() if x[0] == n]), (True, [(n, 'withdrawn', what)]), f'the saved {what} itself: a withdrawal', what=f'same {what}')
+            os.remove(export)
+            T.forget()
+        # the export cannot be read at the moment of « Annuler »: the trace is kept, and it removes that verdict only
+        T.reading(_AUTO_GEOREF)
+        r = T.mark(4, 'not-a-map')
+        D.deliver(d.root)
+        good = open(export, 'rb').read()
+        open(export, 'wb').write(b'not json')
+        ok = annul(r)
+        open(export, 'wb').write(good)
+        c.eq((ok, T.listed()), (True, [(4, 'withdrawn', 'not-a-map')]), 'unreadable at that moment: still a withdrawal', what='unreadable')
+        os.remove(export)
+        T.forget()
+        r = T.mark(4, 'not-a-map')
+        D.deliver(d.root)
+        good = open(export, 'rb').read()
+        one = json.loads(good)
+        one['entries'][0]['more'] = 1      # this entry alone is not read
+        open(export, 'w', encoding='utf-8').write(json.dumps(one))
+        ok = annul(r)
+        open(export, 'wb').write(good)
+        c.eq((ok, T.listed()), (True, [(4, 'withdrawn', 'not-a-map')]), 'its own entry unreadable at that moment: still a withdrawal', what='entry unreadable')
+        os.remove(export)
+        T.forget()
+        T.mark(1, 'good')
+        D.deliver(d.root)
+        old, good = T.held()[1], open(export, 'rb').read()
+        T.forget()
+        T.reading(other)
+        r = T.mark(1, 'good')
+        open(export, 'wb').write(b'not json')
+        ok = annul(r)
+        open(export, 'wb').write(good)
+        c.eq((ok, T.listed()), (True, [(1, 'good', None)]), 'the trace of another « good » withdraws nothing', what='unreadable other')
+        T.mark(4, 'not-a-map')
+        D.deliver(d.root)
+        c.eq(T.held()[1], old, 'the earlier one is still saved', what='unreadable kept')
+    _withdraw_bench(c, A, body)
+
+
+@case('K1864', 'Taking back a saved verdict never writes over a newer one that is not saved yet (SOG-0938, Sécurisation): `local-verdict`, nothing changes', 'K', tags=('chart-pages',), static=True,
+      rule='No verdict is lost without a word')
+def k1864(c):
+    A = _mod()
+
+    def body(d, D, T, export, verdicts):
+        T.mark(1, 'good')
+        T.mark(3, 'manual', _A_HAND)
+        D.deliver(d.root)
+        T.mark(1, 'bad')
+        T.mark(3, 'manual', _B_HAND)
+        before = open(verdicts, 'rb').read()
+        c.eq(([T.page(n, 'withdraw') for n in (1, 3)], open(verdicts, 'rb').read() == before), ([{'ok': False, 'reason': 'local-verdict'}] * 2, True), 'the newer verdicts stay', what='newer')
+        c.eq(T.page(1, 'withdraw-undo'), {'ok': False, 'reason': 'unknown'}, 'and nothing was taken back', what='nothing back')
+    _withdraw_bench(c, A, body)
+

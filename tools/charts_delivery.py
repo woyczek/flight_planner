@@ -217,6 +217,22 @@ def export_of(le, title=None, e=None):
     return out
 
 
+def mark_of(e, x):
+    """What tells the verdict of the entry `x` (`kind`, and `print` or `georef`) on the page `e` from another one of the same kind: the print of its calage (by hand: of the page with it). None when there is nothing
+    to tell (« not a map »), or no page to compute it from."""
+    if x['kind'] == 'manual':
+        return None if e is None else CV.print_of(with_georef(e, CV._manual({k: x['georef'][k] for k in CV.FRAME_KEYS})))
+    return x.get('print')
+
+
+def takes_back(e, was, pr, x):
+    """Is the entry `x` of the export the verdict (`was`, mark `pr`) that a withdrawal takes back, or that withdrawal already written? Another verdict of the same page, saved earlier, is not (SOG-0938)."""
+    if x['kind'] == 'withdrawn':
+        return True
+    m = mark_of(e, x)
+    return x['kind'] == was and (m is None or m == pr)
+
+
 def state_of(key, ex, ctx):
     """`delivered` (the same entry is in the delivered file), `exported` (in the export, not yet in the suite) or `todo` for the entry `ex` of the owner."""
     d, x = ctx['delivered'].get(key), ctx['export'].get(key)
@@ -336,7 +352,7 @@ def fields(e, ctx):
             x['delivery'] = 'delivered'
     lv = ctx['local'].get(key)
     dk, xe = ctx['delivered'].get(key), ctx['export'].get(key)
-    if lv is not None and lv['verdict'] == 'withdrawn' and (dk['kind'] != 'withdrawn' if dk is not None else xe is not None):      # of a delivered verdict, or of one saved in the export (SOG-0938)
+    if lv is not None and lv['verdict'] == 'withdrawn' and (dk['kind'] != 'withdrawn' if dk is not None else xe is not None and takes_back(e, lv['was'], lv['print'], xe)):      # of a delivered verdict, or of one saved in the export (SOG-0938)
         x['withdrawal'] = 'exported' if xe is not None and xe['kind'] == 'withdrawn' else 'todo'
     if na:
         x['notApplied'] = na
@@ -376,7 +392,8 @@ def plan(data, ctx=None):
             e = judged(e, le, ctx)
             if e is None:
                 continue
-        if le['verdict'] == 'withdrawn' and (d['kind'] == 'withdrawn' if d is not None else key not in ctx['export']):
+        x = ctx['export'].get(key)
+        if le['verdict'] == 'withdrawn' and (d['kind'] == 'withdrawn' if d is not None else x is None or not takes_back(e, le['was'], le['print'], x)):
             continue
         ex, _why = leaving(le, e, ctx)
         if ex is None:
@@ -392,7 +409,8 @@ def plan(data, ctx=None):
     done = {key for key, _ex, _st in items} | same
     for key, x in sorted(ctx['export'].items()):      # what the last export holds and nothing above computed again stays in it
         le = ctx['local'].get(key)
-        if key in done or (le is not None and le['verdict'] == 'withdrawn') or (key in ctx['delivered'] and le is None):
+        gone = le is not None and le['verdict'] == 'withdrawn' and (key in ctx['delivered'] or takes_back(pages.get(key), le['was'], le['print'], x))      # a withdrawal takes back ITS verdict only
+        if key in done or gone or (key in ctx['delivered'] and le is None):
             continue
         st = state_of(key, x, ctx)
         if st != 'delivered':

@@ -382,6 +382,12 @@ def _taken_back(e, key, icao, kind, pr):
     return {'sha256': key[0], 'page': key[1], 'icao': icao, 'print': pr or print_of(e), 'verdict': 'withdrawn', 'was': kind, 'at': _now()}
 
 
+def _mark(e, v):
+    """`charts_delivery.mark_of` for a verdict of the owner `v`."""
+    import charts_delivery as D
+    return D.mark_of(e, {'kind': v['verdict'], 'georef': v.get('georef'), 'print': v['print']})
+
+
 def _given_back(e, x):
     """The verdict of the entry `x` of the export, as the owner's own again."""
     out = {'sha256': x['sha256'], 'page': x['page'], 'icao': x['icao'], 'print': x.get('print') or print_of(e), 'verdict': x['kind'], 'at': _now()}
@@ -403,16 +409,19 @@ def _withdraw(data, doc, entries, args):
     ctx, cur = D.context(data), entries.get(key)
     d, x = (held if held is not None and held['icao'] == args['icao'] else None for held in (ctx['delivered'].get(key), ctx['export'].get(key)))
     if args['action'] == 'withdraw':
+        mine = cur if cur is not None and cur['verdict'] != 'withdrawn' else None
         if d is not None and d['kind'] != 'withdrawn':
-            if cur is not None and cur['verdict'] != 'withdrawn':
+            if mine is not None:
                 return {'ok': False, 'reason': 'local-verdict'}
-            was = d['kind']
+            was, pr = d['kind'], None
         elif d is None and x is not None and x['kind'] != 'withdrawn':
-            was = x['kind']
+            was, pr = x['kind'], D.mark_of(e, x)
+            if mine is not None and not D.takes_back(e, mine['verdict'], _mark(e, mine), x):      # a newer verdict of the owner, not saved yet, is above the saved one
+                return {'ok': False, 'reason': 'local-verdict'}
         else:
             return {'ok': False, 'reason': 'no-delivered'}
         if cur is None or cur['verdict'] != 'withdrawn':
-            entries[key] = _taken_back(e, key, args['icao'], was, None)
+            entries[key] = _taken_back(e, key, args['icao'], was, pr)
     else:
         if cur is None or cur['verdict'] != 'withdrawn':
             return {'ok': False, 'reason': 'unknown'}
@@ -474,8 +483,13 @@ def run(job, args, ctx):
             else:
                 import charts_delivery as D
                 ctx = D.context(data)
-                if key not in ctx['delivered'] and (ctx['export'].get(key) or {}).get('kind') == after['verdict']:      # it is already saved: « Annuler » is then a withdrawal, which the next export writes (SOG-0938)
-                    entries[key] = _taken_back(None, key, after['icao'], after['verdict'], after['print'])
+                e = next((p for p in doc['pages'] if (p['sha256'], p['page']) == key and p['state'] == 'current'), None)
+                pr = _mark(e, after) or after['print']
+                x = ctx['export'].get(key)
+                saved = x is not None and x['kind'] != 'withdrawn' and D.takes_back(e, after['verdict'], pr, x)
+                # it is already saved, or the export cannot be read to say so: « Annuler » is then a withdrawal (SOG-0938), which the next export writes only if it holds THIS verdict
+                if key not in ctx['delivered'] and (saved or ctx['exportRefused'] or (x is None and ctx['exportDropped'])):
+                    entries[key] = _taken_back(e, key, after['icao'], after['verdict'], pr)
                 else:
                     del entries[key]
             token = None
