@@ -8,6 +8,7 @@ clé de registre « User Shell Folders ») et copiait le paquet eAIP qu'il y tro
 La garde est lue DANS les fonctions du lanceur (downloads_dirs, lnm_db_folder, …), pour couvrir les routes comme les travaux (base pickup). Hors --no-sim, rien ne change.
 Bibliothèque standard seulement."""
 import os
+import tempfile
 
 _on = False
 _profile = ''
@@ -48,6 +49,14 @@ def downloads(upload):
 def lnm_db_folder():
     """Le dossier des bases de Little Navmap d'un lanceur d'essai : sous le faux profil, '' sans lui."""
     return os.path.join(_profile, 'AppData', 'Roaming', 'ABarthel', 'little_navmap_db') if _profile else ''
+
+
+def state(real):
+    """Le fichier d'état à lire et écrire : le vrai hors --no-sim ; un essai n'écrit JAMAIS le vrai réglage du poste : sous le faux profil, sinon dans le temporaire (un fichier par processus, où rien ne s'écrit : le réglage est refusé sans --profile)."""
+    if not _on:
+        return real
+    name = os.path.basename(real)
+    return os.path.join(_profile, name) if _profile else os.path.join(tempfile.gettempdir(), f'sog-nosim-{os.getpid()}{name}')
 
 
 def allowed(path):

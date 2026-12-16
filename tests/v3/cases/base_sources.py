@@ -3806,7 +3806,7 @@ def k269(c):
         c.ok(not errs and got.get('by') in range(4) and not [n for n in os.listdir(td) if n.endswith('.tmp')], errs[:2], 'four threads writing the same file together: no error, a whole document, no temporary left')
         # the Little Navmap folder route: a write that fails says so (503), it does not raise
         src = open(L.__file__, encoding='utf-8').read()
-        c.ok("_write_json(LNMPERF_STATE, {'folder': folder})\n            except OSError" in src and "'error': 'ecriture'" in src and '_replace_retry(tmp, path)' in src, '', 'the folder route and the file route catch the write error and answer a readable 503')
+        c.ok("_write_json(nosim_dirs.state(LNMPERF_STATE), {'folder': folder})      # un essai n'écrit jamais le vrai réglage (tools/nosim_dirs.py)\n            except OSError" in src and "'error': 'ecriture'" in src and '_replace_retry(tmp, path)' in src, '', 'the folder route and the file route catch the write error and answer a readable 503')
 
 
 @case('K513', 'The test paths of the recette in tools/recette_build.py (RECETTE_CHEMINS.json): read as an UNTRUSTED input (only the fields of the schema are copied, every text and number bounded, the ids matched), a path waiting for its fiche stays out until the fiche is delivered, an unreadable file gives no `paths` and the list of before, the bounds are the ones of frame/lib/recette_paths.js', 'K',

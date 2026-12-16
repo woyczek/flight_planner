@@ -7112,9 +7112,10 @@ def k1820(c):
             def seen(profile):
                 N.start(Ap(), argparse.Namespace(no_sim=True, profile=profile))
                 z = L.sia_zip()
-                Path(state).write_text(json.dumps({'folder': os.path.join(real, 'Documents', 'Little Navmap Files')}), encoding='utf-8')
+                Path(state).write_text(json.dumps({'folder': os.path.join(real, 'Documents', 'Little Navmap Files')}), encoding='utf-8')      # the REAL setting of the workstation: never read under --no-sim
+                Path(N.state(state)).write_text(json.dumps({'folder': os.path.join(real, 'Documents', 'Little Navmap Files')}), encoding='utf-8')
                 outside = L.lnmperf_folder()
-                Path(state).write_text(json.dumps({'folder': os.path.join(fake, 'Documents', 'Little Navmap Files')}), encoding='utf-8')
+                Path(N.state(state)).write_text(json.dumps({'folder': os.path.join(fake, 'Documents', 'Little Navmap Files')}), encoding='utf-8')
                 return {'dirs': L.downloads_dirs(), 'sia': os.path.basename(z) if z else None, 'matching': [os.path.basename(p) for p in L.downloads_matching('export_xml_bd_SIA_*.zip')],
                         'lnm': L.lnm_db_folder(), 'kinds': L.lnm_db_kinds(), 'suggest': L.lnmperf_suggestions(), 'outside': outside, 'inside': L.lnmperf_folder(),
                         'folders': {r['id']: r['path'] for r in L.folders() if r['id'] in ('downloads', 'lnmdb', 'lnmperf')}}
@@ -7139,7 +7140,12 @@ def k1820(c):
             sheets = os.path.join(real, 'Documents', 'Little Navmap Files')
             mine = os.path.join(fake, 'Documents', 'Little Navmap Files')
             c.eq([put('', sheets), put('', ''), put(fake, sheets), put(fake, '')], [(403, 'nosim', True)] * 4, 'refused, the setting untouched: an existing folder of the « real » profile, and clearing it, with or without --profile', what='PUT refused')
-            c.eq(put(fake, mine), (200, None, False), 'a folder under the fake profile is accepted and written', what='PUT fake')
+            c.eq(put(fake, mine), (200, None, True), 'a folder under the fake profile is accepted, and the REAL setting is intact', what='PUT fake')
+            c.eq((N.state(state), json.loads(Path(N.state(state)).read_text(encoding='utf-8')), L.lnmperf_folder()), (os.path.join(fake, os.path.basename(state)), {'folder': mine}, mine),
+                 'the setting of the test is kept under the fake profile, and read from there', what='kept under profile')
+            N.start(Ap(), argparse.Namespace(no_sim=True, profile=''))
+            c.ok(os.path.dirname(N.state(state)) == tempfile.gettempdir() and N.state(state) != state, N.state(state), 'without --profile the setting of a test is in the temporary folder, never the real file')
+            Path(N.state(state)).unlink(missing_ok=True)
             opened.clear()
             try:
                 N.start(Ap(), argparse.Namespace(no_sim=False, profile=fake))

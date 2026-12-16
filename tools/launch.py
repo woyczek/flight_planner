@@ -704,7 +704,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         q = urllib.parse.parse_qs(u.query)
         if u.path == '/__setup/lnmperf-folder':
             if self.command == 'GET':
-                f = _read_json(LNMPERF_STATE).get('folder') or ''
+                f = _read_json(nosim_dirs.state(LNMPERF_STATE)).get('folder') or ''
                 f = f if nosim_dirs.allowed(f) else ''      # lanceur d'essai : le dossier réglé sur le poste n'est pas dit ni lu
                 return self._json({'folder': f, 'exists': bool(f) and os.path.isdir(f), 'suggestions': lnmperf_suggestions()})
             if self.command != 'PUT':
@@ -725,7 +725,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
                 if real == data or real.startswith(data + os.sep):
                     return self._json({'ok': False, 'error': 'data', 'message': 'Dossier de données refusé.'}, 400)
             try:
-                _write_json(LNMPERF_STATE, {'folder': folder})
+                _write_json(nosim_dirs.state(LNMPERF_STATE), {'folder': folder})      # un essai n'écrit jamais le vrai réglage (tools/nosim_dirs.py)
             except OSError as e:
                 return self._json({'ok': False, 'error': 'ecriture', 'message': f'Écriture impossible (fichier occupé ?) : {e.__class__.__name__}. Réessayez dans un instant.'}, 503)
             return self._json({'ok': True, 'folder': folder})
@@ -2592,7 +2592,7 @@ LNMPERF_NAME = re.compile(r'^(?!\.)[^\\/:*?"<>|\x00-\x1f]{1,120}\.lnmperf$', re.
 
 def lnmperf_folder():
     """Dossier des fiches Little Navmap réglé sur ce poste, '' s'il ne l'est pas ou n'existe plus."""
-    f = _read_json(LNMPERF_STATE).get('folder') or ''
+    f = _read_json(nosim_dirs.state(LNMPERF_STATE)).get('folder') or ''
     return f if f and nosim_dirs.allowed(f) and os.path.isdir(f) else ''
 
 
