@@ -20107,6 +20107,9 @@ def k1823(c):
     c.ok(norm(W['stale']) in t and norm(W['today']) in t, [norm(W['stale']) in t, norm(W['today']) in t], 'with a repository the rows say « Cycle dépassé » and « publié aujourd\u2019hui »')
     if what():
         c.ok(norm(W['pub']) in what(), what(), 'with a repository the button says it publishes once at the end')
+    if lang == 'fr' and c.width == 390:   # the capture for the ergonomist: the page « done » WITH a repository and a publication late (the contrast with K1820, no repository)
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+        c.shot('K1823_390_fr_depot_publication_en_retard.png')
     rows = c.js("[...document.querySelectorAll('details[data-set][data-status=used]')].map(d => [d.dataset.set, ((d.querySelector('summary .d-sum .f-muted') || {}).textContent || '')])")
     own = [r for r in rows if r[0] == 'sia']
     c.ok(own and norm(W['by']) not in norm(own[0][1]), own, 'the row of SIA France does not say « à cause de » itself')
