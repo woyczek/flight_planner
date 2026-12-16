@@ -152,10 +152,11 @@ def read(page):
     out['scale'] = printed_scale(w['text'] for w in words)
     hz = [l for l in lines if l['height'] < 0.3 and 2 <= l['width'] <= 14]
     vt = [l for l in lines if l['width'] < 0.3 and 2 <= l['height'] <= 14]
+    mins = [v for v in labels if MIN.fullmatch(v['text'])]      # the minutes, sorted out ONCE: searched for each degree (a page full of labels made the search quadratic on all of them)
     for w in labels:
         m = LAT.fullmatch(w['text'])
         if m:
-            below = next((v for v in labels if MIN.fullmatch(v['text']) and abs(v['x0'] - w['x0']) < 4 and -2 < v['top'] - w['bottom'] < 5), None)
+            below = next((v for v in mins if abs(v['x0'] - w['x0']) < 4 and -2 < v['top'] - w['bottom'] < 5), None)
             if below is not None:
                 edge = (w['bottom'] + below['top']) / 2
                 near = [l for l in hz if abs(l['top'] - edge) < 3 and (abs(l['x1'] - w['x0']) < 8 or abs(l['x0'] - w['x1']) < 8 or l['x0'] < w['x0'] < l['x1'] + 8)]
@@ -175,7 +176,7 @@ def read(page):
                 if len(out['lons']) <= MAX_LABELS:
                     out['skew'] = max(out['skew'], _skew((tick['x0'], tick['top'], tick['height']), [(l['x0'], l['top'], l['height']) for l in vt]))
         elif LONDEG.fullmatch(w['text']):
-            v = next((v for v in labels if MIN.fullmatch(v['text']) and abs(v['top'] - w['top']) < 3 and -1 <= v['x0'] - w['x1'] < 10), None)
+            v = next((v for v in mins if abs(v['top'] - w['top']) < 3 and -1 <= v['x0'] - w['x1'] < 10), None)
             near = [l for l in vt if v is not None and w['x1'] - 2 < l['x0'] < v['x0'] + 2 and (abs(l['bottom'] - w['top']) < 9 or abs(l['top'] - w['bottom']) < 9 or l['top'] < w['bottom'] and l['bottom'] > w['top'])]
             if near:
                 tick, minutes = max(near, key=lambda l: l['height']), MIN.fullmatch(v['text'])
