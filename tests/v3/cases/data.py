@@ -20370,3 +20370,30 @@ def k1828(c):
     note = norm(c.text('[data-update-notes]') or '')
     c.ok(c.count('[data-update-notes]') == 1 and norm(W.split('{z}')[0]) in note, note, 'eight zones wait for a file, the line names six: the note stays and says what the line does not')
     c.check_errors()
+
+
+@case('K1829', 'Données without the launcher: the head says what the rows of the sources know — « Base publiée : n sources au cycle dépassé. » with THE SAME count as the fold (the number opens the fold), no « Tout mettre à jour » and no second « Il faut le lanceur du poste »; the old-reader pill says « lecteur », never « parser »',
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the ergonomist, 16 Dec 2026 (the capture of L2): without the launcher the head no longer says « L'état de votre base n'est pas connu » while the fold says « Cycle dépassé » six times; the button that nothing can run from here is not drawn; the label of the pill is « Lecteur ancien »")
+def k1829(c):
+    li = ['fr', 'en', 'de', 'es'].index(c.lang)
+    cfg, _ = _fixture()
+    _open(c, cfg)
+    c.until("!!document.querySelector('[data-state-sentence][data-state-late]')", timeout=15000, what='the head says the published base')
+    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { late: TX.d4.pubLate.map(x => x[i]), fresh: TX.d4.pubFresh[i], unknown: TX.stateUnknown[i].split('{r}')[0], parser: TX.state.parser[i] } }", li)
+    m = c.js(_ROWS_JS)
+    n_fold = len([s for s in {x['id']: x for x in m['groups']}['sources']['states'].values() if s == 'stale-cycle'])
+    n_head = int(c.attr('[data-state-sentence]', 'data-state-late'))
+    c.eq(n_head, n_fold, 'the head counts the sources at the cycle past, with the SAME count as the lines of the fold', what='head = fold')
+    want = norm((W['late'][0] if n_fold == 1 else W['late'][1]).replace('{n}', str(n_fold))) if n_fold else norm(W['fresh'])
+    c.eq(norm(c.text('[data-state-sentence]')), want, 'the sentence of the head, in the language of the run (singular for one source)', what='sentence')
+    page = norm(c.js("document.querySelector('[data-module=data]').textContent"))
+    c.ok(norm(W['unknown']).strip(' :') not in page, W['unknown'], 'never « l\u2019état de votre base n\u2019est pas connu » without the launcher: the rows know the published base')
+    c.eq([c.count('[data-update-all]'), c.count('[data-state-head] [data-update-reason]'), c.count('[data-state-head] [data-verb=all]')], [0, 0, 0], 'no « Tout mettre à jour » and no grey reason: nothing can be tried from here (the header says it is read only)', what='no button')
+    if n_fold:
+        c.tap('[data-state-sentence] [data-act=open-fold]')
+        c.until("document.querySelector('details[data-group=sources]').open === true", timeout=4000, what='the number opens the fold of the sources')
+    old = ['Parseur ancien', 'Old parser', 'Alter Parser', 'Analizador antiguo']
+    c.ok(not any(norm(o) in page for o in old), page[:80], 'the old words of the pill are gone')
+    c.ok(norm(W['parser']) in page or 'parser' not in [x for x in m['groups'][-1]['states'].values()], W['parser'], 'the pill of an old reader says « lecteur » (the key was renamed, not doubled)')
+    c.check_errors()

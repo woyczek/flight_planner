@@ -938,6 +938,25 @@ function absentHeadHtml() {
     ${gesture ? `<p class="d-verbs">${gesture}</p>` : ''}${opAreaHtml('base', 'head')}</div>`;
 }
 
+/** Sans lanceur (l'app de pilote qui lit la base publiée) : ce que savent les lignes des sources, avec le MÊME compte qu'elles — { n, html } : « Base publiée : n sources au cycle dépassé. Elle se met à jour sur le poste qui a le lanceur. » (le nombre ouvre le pli des sources),
+ *  ou « Base publiée : à jour. » quand aucune ne l'est ; null sans lignes (catalogue absent : la phrase « état non connu »). */
+function publishedLine() {
+  const g = S.groups?.find(x => x.id === 'base');
+  if (!g) return null;
+  const n = [...g.rows, ...g.more].filter(r => r.kind !== 'vfr' && r.state === 'stale-cycle').length;
+  if (!n) return {
+    n,
+    html: esc(tt(TX.d4.pubFresh))
+  };
+  const link = `<button type="button" class="d-link" data-act="open-fold" data-fold="sources">${n}</button>`;
+  return {
+    n,
+    html: esc(tt(TX.d4.pubLate[n === 1 ? 0 : 1], {
+      n: '\u0001'
+    })).replace('\u0001', link)
+  };
+}
+
 function stateHeadHtml() {
   const absent = absentHeadHtml();
   if (absent) return absent;
@@ -946,10 +965,11 @@ function stateHeadHtml() {
     bal = (k, n) => tt(TX.bal[k][n === 1 ? 0 : 1], {
       n: z(n)
     });
-  const parts = groups ? ZONE_KEYS.filter(k => groups[k].length) : [],
+  const pubLine = !groups && !S.ctx.launcher ? publishedLine() : null, // sans lanceur : la base publiée, dite comme les lignes des sources
+    parts = groups ? ZONE_KEYS.filter(k => groups[k].length) : [],
     phase = statusPhase(),
     tail = !groups ? phase === 'busy' ? esc(tt(TX.stateDeferred)) : phase === 'loading' ? `<span data-state-loading role="status">${esc(tt(TX.stateLoading))}</span>` :
-    phase === 'failed' ? esc(failedText()) : esc(tt(TX.stateUnknown, {
+    phase === 'failed' ? esc(failedText()) : pubLine ? pubLine.html : esc(tt(TX.stateUnknown, {
       r: stateWhy()
     })) : parts.length ? `${esc(tt(TX.stateBase))} ${parts.map((k, i) => `<span class="d-pi">${i ? '<span class="d-sep" aria-hidden="true">· </span>' : ''}<button type="button" data-act="zone-filter" data-filter="${k}" aria-expanded="${S.zoneFilter === k}">${esc(bal(k, groups[k].length))}</button></span>`).join(' ')}` : esc(tt(TX.stateEmpty)),
     open = groups && S.zoneFilter && groups[S.zoneFilter]?.length ? S.zoneFilter : null;
@@ -987,8 +1007,10 @@ function stateHeadHtml() {
   const what = [all.what ? `<p class="f-muted" data-update-plan>${esc(all.what)}</p>` : '', eadPlanHtml(sc.plan?.ead || []), notes.length ? `<p class="f-muted" data-update-notes>${esc(notes.join(' '))}</p>` : '', baseOnly].join('');
   // le chargement : la lecture de l'état tourne et rien n'est encore montré : la phrase seule, SANS bouton « Mettre à jour » (ni sa raison grise, ni la chaîne)
   if (phase === 'loading') return `<div class="d-statehead" data-state-head data-state-phase="loading">${cycleBarHtml()}<p class="d-cap" data-state-sentence>${tail}</p>${loadingBelow()}${opAreaHtml('base', 'head')}</div>`;
-  return `<div class="d-statehead" data-state-head>${cycleBarHtml()}<p class="d-cap" data-state-sentence>${tail}</p>${list}${stateNamesHtml(groups)}${statusLineHtml(groups)}
-    <div class="d-all" data-update-all><div class="d-go">${action}${what ? `<div class="d-what">${what}</div>` : ''}${why}</div>${chainBelowHtml()}</div>
+  // sans lanceur, rien ne peut être tenté d'ici : ni « Tout mettre à jour », ni sa raison grise (l'en-tête dit « Sans lanceur : lecture seulement »)
+  const verbs = S.ctx.launcher ? `<div class="d-all" data-update-all><div class="d-go">${action}${what ? `<div class="d-what">${what}</div>` : ''}${why}</div>${chainBelowHtml()}</div>` : '';
+  return `<div class="d-statehead" data-state-head>${cycleBarHtml()}<p class="${pubLine?.n ? 'd-cap f-warn' : 'd-cap'}" data-state-sentence${pubLine ? ` data-state-late="${pubLine.n}"` : ''}>${tail}</p>${list}${stateNamesHtml(groups)}${statusLineHtml(groups)}
+    ${verbs}
     ${opAreaHtml('base', 'head')}</div>`;
 }
 /** Le choix d'éléments d'un panneau : les zones de la couverture à cocher puis les sources sous licence personnelle qu'elles proposent (base), les États à cocher (procédures), le cycle en
@@ -1210,6 +1232,17 @@ export function renderBuild() {
     0; // l'adresse #data?xplane=1 : le champ du dossier d'X-Plane, amené dans la vue une fois dessiné (SOG-0521 (1))
   renderLater(); // cycle suivant, quand ça change, vu pas encore lu : lus dans la liste du cycle, qui vient peut-être d'arriver
   readsIdle(); // l'écran est libre : ce qui était « à relire » (la liste du cycle, la fiche ouverte) se relit
+}
+/** Ouvre un pli de l'écran par son identifiant (le nombre « n sources au cycle dépassé » de la tête sans lanceur ouvre « Sources de données »). */
+export function openFold(id) {
+  S.manual[id] = true;
+  const g = S.body?.querySelector(`details.f-group[data-group="${CSS.escape(id)}"]`);
+  if (g) {
+    g.open = true;
+    g.scrollIntoView?.({
+      block: 'nearest'
+    });
+  }
 }
 /** Ouvre le groupe d'un panneau (une marche ou un résultat s'y montre) sans attendre un toucher. */
 export function openGroup(set, verb) {

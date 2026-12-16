@@ -168,7 +168,7 @@ export const TX = {
     partial: ['En partie à jour', 'Partly up to date', 'Teilweise aktuell', 'En parte al día'],
     'stale-cycle': ['Cycle dépassé', 'Cycle out of date', 'Zyklus überholt', 'Ciclo superado'],
     'stale-age': ['Plus de 28 jours', 'Over 28 days old', 'Über 28 Tage alt', 'Más de 28 días'],
-    parser: ['Parseur ancien', 'Old parser', 'Alter Parser', 'Analizador antiguo'],
+    parser: ['Lecteur ancien', 'Old reader', 'Älterer Leser', 'Lector anterior'],
     unpublished: ['À publier', 'To publish', 'Zu veröffentlichen',
       'Por publicar'
     ], // reconstruit ici avec l'analyseur courant, publication restée ancienne (SOG-0510)
@@ -4351,6 +4351,20 @@ export const TX = {
     doSets: ['mettre à jour {s}', 'update {s}', '{s} aktualisieren', 'actualizar {s}'],
     doPublishNow: ['publier la base', 'publish the base', 'die Basis veröffentlichen', 'publicar la base'],
     // la base seule (le verbe `update` ne publie pas) : avec un dépôt, la ligne dit ce qui reste après, avec les mots de la carte « Publier la base »
+    // sans lanceur (l'app de pilote qui lit la base publiée) : la tête dit ce que savent les lignes des sources, avec le MÊME compte qu'elles (l'ergonome, 16 déc. 2026) ; [singulier, pluriel]
+    pubLate: [
+      ['Base publiée : {n} source au cycle dépassé. Elle se met à jour sur le poste qui a le lanceur.',
+        'Published base: {n} source past its cycle. It is updated on the workstation that has the launcher.',
+        'Veröffentlichte Basis: {n} Quelle mit überholtem Zyklus. Sie wird auf dem Rechner mit dem Starter aktualisiert.',
+        'Base publicada: {n} fuente con el ciclo superado. Se actualiza en el equipo que tiene el lanzador.'
+      ],
+      ['Base publiée : {n} sources au cycle dépassé. Elle se met à jour sur le poste qui a le lanceur.',
+        'Published base: {n} sources past their cycle. It is updated on the workstation that has the launcher.',
+        'Veröffentlichte Basis: {n} Quellen mit überholtem Zyklus. Sie wird auf dem Rechner mit dem Starter aktualisiert.',
+        'Base publicada: {n} fuentes con el ciclo superado. Se actualiza en el equipo que tiene el lanzador.'
+      ]
+    ],
+    pubFresh: ['Base publiée : à jour.', 'Published base: up to date.', 'Veröffentlichte Basis: aktuell.', 'Base publicada: al día.'],
     doLeft: ['Reste à publier la base.', 'The base is still to be published.', 'Die Basis ist noch zu veröffentlichen.',
       'Queda por publicar la base.'
     ],

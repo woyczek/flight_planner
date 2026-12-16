@@ -57,6 +57,7 @@ import {
 } from './screen.js';
 import {
   focusStates,
+  openFold,
   panelId,
   personalProposed,
   renderBuild
@@ -391,6 +392,8 @@ function onClick(e) {
   if (e.target.closest?.('[data-act="build-base"]')) return askBase();
   const sr = e.target.closest?.('[data-act="status-retry"]');
   if (sr) return sr.disabled ? undefined : retryStatus(); // « Réessayer » de la ligne « état non lu » : relit l'état seul
+  const of = e.target.closest?.('[data-act="open-fold"]');
+  if (of) return openFold(of.dataset.fold); // le nombre de la tête sans lanceur : le pli de ses sources
   const zf = e.target.closest?.('[data-act="zone-filter"]');
   if (zf) return setZoneFilter(zf.dataset.filter); // un nombre de la phrase d'état : ses zones se déplient sur place
   const zw = e.target.closest?.('[data-act="zone-why"]');
