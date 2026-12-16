@@ -436,6 +436,8 @@ import { paint, traceColor, TRACE_LOOKS, traceSwatch } from '../maps/lib/trace_p
 // declare in the module's meta: files '../maps/lib/trace_paint.js?v=0'
 paint(ctx, toC, trace, { state, theme, look }) // → true when something is painted
 traceSwatch(ctx, x, y, w, h, look, { state, theme }) // a legend swatch: a stretch of trace painted by paint itself in the rectangle — the pattern, not a colour square
+vertexStyle(look, { theme, aircraft }) // → { ink, ring, r }: the style of a VERTEX of a trace (a point placed on the drawing: intermediate_waypoint), for a caller that draws its own marker
+paintVertex(ctx, x, y, look, { theme, aircraft }) // paints that vertex (the Map's vertices of the VFR sequences go through it)
 ```
 
 | Argument | Contract |
@@ -445,6 +447,7 @@ traceSwatch(ctx, x, y, w, h, look, { state, theme }) // a legend swatch: a stret
 | `state` | `'reviewed'` (reviewed by a person: solid line on a background edge), `'unreviewed'` (read by the reader, not reviewed: a HOLLOW line — wide in the family's colour, core in the background colour — and arrows in outline), `'schema'` (a schema, not a line read: the extraction file's tour, the straight line between two reporting points of a sequence without a line read — a THIN solid line, 1 px, the family's colour at 55 %, no edge; the ergonomist, 14 Dec 2026: no dash, taken by « alternative », no hollow, taken by « not reviewed »; `'xml'` before). « Hollow » says « not reviewed » and nothing else in this painter |
 | `theme` | `{ bg, dark }`: the background colour (edge, hollow core) and night |
 | `look` | optional, a style NAME of the painter's table `LOOKS` (the keys: `TRACE_LOOKS`), for a caller that is not the Map; none, or an unknown name, is the Map's style. The caller passes a name, never a colour (16 Dec 2026, case K1848). `check`: the reviewed traces of the verification page of Maintenance › Cartes, a solid magenta line `#e6007e`, 3.5 px; `candidate`: the traces found by the reader, not reviewed, another colour AND another pattern — teal `#00897b` ROUND DOTS, 4 px, on a continuous background edge (never a dash: it would read as a printed circuit; the pattern takes precedence over the role's dash and over the hollow of « not reviewed »). The night keeps the day's tint (the chart stays light paper). A schema stays 1 px under a style |
+| vertices | the points placed on the drawing (`intermediate_waypoint`, origin `manual` or of the analysis) go with their traces and take the same `look` (16 Dec 2026, case K1849): under a style, its ink, a disc of 1.3 × its line width, ringed with the background; without one, the Map's vertex (the family's colour, 2.5 px, no ring). A caller that draws them as page markers takes `vertexStyle` — never a colour of its own |
 
 The grammar of the VAC (the user, 14 Dec 2026): the COLOUR says the family (or the departure), the DASH the role (or the category), the HOLLOW « not reviewed » only;
 its correspondences are ONE set of tables at the head of the module (`FAMILY_INK`, `ROLE_DASH`), never values spread in the drawing, and an entry comes in only with

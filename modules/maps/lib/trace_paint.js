@@ -74,6 +74,44 @@ function head(ctx, x, y, ang, hollow) {
   } else ctx.fill();
 }
 
+/** Le style d'un SOMMET de tracé (un point posé sur le dessin : intermediate_waypoint, origine 'manual' ou de l'analyse — ni point de report, ni nom de
+ *  procédure) : { ink, ring, r }. Sans style nommé, celui de la Carte : un disque plein de la couleur de la famille, 2,5 px, sans anneau (vfr.js). Sous un style
+ *  nommé (LOOKS), sa teinte, un disque plus gros à la mesure de son trait, cerné de la couleur du fond pour se lire sur une planche à l'encre noire : les sommets
+ *  vont avec leurs tracés (l'ergonome, 16 déc. 2026 : « le style check doit couvrir aussi les points »). Un appelant qui dessine ses sommets autrement (un
+ *  marqueur de page) prend ici sa teinte et sa taille, jamais une couleur à lui. theme : { bg, dark }. */
+export function vertexStyle(look, {
+  theme = {},
+  aircraft = 'fixed'
+} = {}) {
+  const lk = Object.prototype.hasOwnProperty.call(LOOKS, look) ? LOOKS[look] : null;
+  return lk ? {
+    ink: lk.ink[theme.dark ? 1 : 0],
+    ring: theme.bg || '#ffffff',
+    r: Math.round(lk.width * 1.3 * 10) / 10
+  } : {
+    ink: traceColor(aircraft, !!theme.dark),
+    ring: null,
+    r: 2.5
+  };
+}
+/** Peindre un sommet de tracé en (x, y) (px du canevas), au style vertexStyle(look, opts). Rend vrai si quelque chose est peint. */
+export function paintVertex(ctx, x, y, look, opts = {}) {
+  if (!ctx || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+  const v = vertexStyle(look, opts);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, v.r, 0, Math.PI * 2);
+  ctx.fillStyle = v.ink;
+  ctx.fill();
+  if (v.ring) {
+    ctx.strokeStyle = v.ring;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  ctx.restore();
+  return true;
+}
+
 /** Peindre UN tracé. trace : { aircraft: 'fixed' | 'rotary', kind: 'circuit' | autre (un cheminement : trait plus fin), segments: [[{ lat, lon }, …], …]
  *  (des sous-chemins ouverts, jamais joints ; un tour fermé arrive avec son premier point répété), arrows: [{ lat, lon, az }] (les flèches posées par
  *  l'auteur, az en degrés vrais), 'branch' (une flèche au milieu de chaque branche assez longue, dans l'ordre des points) ou 'end' (une seule, au bout du

@@ -48,7 +48,7 @@ import {
 } from './circuits.js';
 import {
   paint,
-  traceColor
+  paintVertex
 } from './lib/trace_paint.js'; // le trait des séquences : le peintre et sa table, jamais un style écrit ici
 import {
   hideTips,
@@ -598,13 +598,12 @@ export function drawVfr(ctx, toC) {
           theme
         });
       }
-      // sommets de tracé de l'analyse : ni points de report, ni noms ; à la couleur des séquences
-      ctx.fillStyle = traceColor('fixed', !!S.theme.dark);
+      // sommets de tracé de l'analyse : ni points de report, ni noms ; à la couleur des séquences, par le peintre des tracés (son style de sommet)
       for (const p of v.points.filter(p => p.role === 'intermediate_waypoint')) {
         const q = toC(+p.lat, +p.lon);
-        ctx.beginPath();
-        ctx.arc(q.x, q.y, 2.5, 0, Math.PI * 2);
-        ctx.fill();
+        paintVertex(ctx, q.x, q.y, null, {
+          theme
+        });
       }
     }
     drawCircuits(ctx, toC, icao); // les tours de piste extraits (SOG-0253) : sous les noms des points de report
