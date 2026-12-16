@@ -55,7 +55,6 @@ const NOTE = 'planches-verdict',
     })
   },
   STYLE = `[data-planches]{container-type:inline-size}
-:has(>[data-planches][data-alone])~[data-help]{display:none}
 [data-planches] .pl-root{display:grid;grid-template-columns:296px minmax(0,1fr);gap:var(--sog-gap-l);align-items:start}
 [data-planches] .pl-list{min-width:0;border-right:1px solid var(--sog-line,#d8dde3);padding-right:var(--sog-gap-s);max-height:calc(100vh - 110px);display:flex;flex-direction:column;overflow:auto}
 /* l'en-tête du volet (livraison, filtres, « Suivante ») reste en place : seules les cartes défilent. min-height : sur un écran très bas, c'est le volet entier qui défile */
@@ -151,6 +150,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-cand li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
 [data-planches] .pl-cand button{min-height:var(--sog-touch)}
 [data-planches] .pl-state{margin:var(--sog-gap) 0}
+[data-planches] [data-reload-app]+.pl-why{margin:6px 0 var(--sog-gap)}
 @container (max-width:720px){
   [data-planches] .pl-root{grid-template-columns:minmax(0,1fr)}
   [data-planches] .pl-list{border:0;padding:0;max-height:none;overflow:visible}
@@ -854,6 +854,7 @@ function onClick(e) {
     return $('.pl-root').removeAttribute('data-detail');
   }
   if ('retry' in d) return load();
+  if ('reloadApp' in d) return window.SogFrame.reloadApp('reload: cartes');
   if (d.refuse) return refuseTrace(d.refuse);
   if (d.gesture === 'good' || d.gesture === 'bad') return verdict(d.gesture);
   if (d.gesture === 'notAMap') return verdict('not-a-map');
@@ -918,12 +919,13 @@ async function load() {
       me.pane?.destroy();
       me.pane = null;
       me.watch?.disconnect();
-      // la suite qui ne sert pas encore les calages : la phrase est seule, sans le pli d'aide que le cadre pose sous l'écran
-      me.el.querySelector('[data-planches]').toggleAttribute('data-alone', key === 'notYet');
-      put($('[data-body]'), `<p class="pl-state" role="status">${withGo(t(TXP[key]))}</p>${retry ? `<button type="button" class="f-btn" data-retry>${esc(t(TXP.retry))}</button>` : ''}`);
+      // des versions mêlées : le geste est de recharger l'application, et de le signaler si cela ne suffit pas
+      const reload = key === 'versionMismatch' ? `<button type="button" class="f-btn" data-reload-app>${esc(t(TXP.reload))}</button><p class="pl-why">${esc(t(TXP.reloadStill))}</p>` : '';
+      put($('[data-body]'), `<p class="pl-state" role="status">${withGo(t(TXP[key]))}</p>${reload}${retry ? `<button type="button" class="f-btn" data-retry>${esc(t(TXP.retry))}</button>` : ''}`);
     };
-  // sans la file, rien d'autre à montrer : au poste du lanceur on dit que la suite ne sert pas encore les calages, ailleurs où aller
-  if (typeof A?.chartQueue !== 'function') return state(['up', 'down'].includes(me.ctx.launcherState?.()) ? 'notYet' : 'launcherOnly',
+  // sans la file, rien d'autre à montrer : au poste du lanceur c'est que l'API chargée est plus ancienne que la page, ailleurs on dit où aller
+  if (typeof A?.chartQueue !== 'function') return state(['up', 'down'].includes(me.ctx.launcherState?.()) ? 'versionMismatch' :
+    'launcherOnly',
     false);
   if (!me.pane) put($('[data-body]'), `<p class="pl-state" role="status">${esc(t(TXP.reading))}</p>`);
   const r = await Promise.resolve().then(() => A.chartQueue()).catch(() => null);

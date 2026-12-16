@@ -535,10 +535,15 @@ export const TXP = {
     'Die Kartenliste konnte nicht gelesen werden.',
     'No se ha podido leer la lista de cartas.'
   ],
-  notYet: ['La suite ne sert pas encore les calages des cartes : cette page se remplira avec une prochaine mise à jour.',
-    'The suite does not serve the chart calibrations yet: this page will fill up with a future update.',
-    'Die Suite liefert die Kartenkalibrierungen noch nicht: Diese Seite füllt sich mit einer der nächsten Aktualisierungen.',
-    'La suite aún no sirve las calibraciones de las cartas: esta página se llenará con una próxima actualización.'
+  // l'API chargée n'a pas la file : des versions mêlées (mots de l'ergonome, 16/12/2026) ; la phrase, « Recharger » (le mot du cartouche du cadre), puis en gris
+  versionMismatch: ['Cette page est plus récente que le reste de l’application chargée sur ce poste.',
+    'This page is newer than the rest of the application loaded on this computer.',
+    'Diese Seite ist neuer als der Rest der auf diesem Rechner geladenen Anwendung.',
+    'Esta página es más reciente que el resto de la aplicación cargada en este equipo.'
+  ],
+  reload: ['Recharger', 'Reload', 'Neu laden', 'Recargar'],
+  reloadStill: ['Si ce message reste après le rechargement, signalez-le.', 'If this message stays after reloading, report it.',
+    'Bleibt diese Meldung nach dem Neuladen, melden Sie sie.', 'Si este mensaje sigue después de recargar, comuníquelo.'
   ],
   noVerdict: ['La suite n’enregistre pas encore les verdicts : cette page le fera avec une prochaine mise à jour.',
     'The suite does not save verdicts yet: this page will do so with a future update.',
