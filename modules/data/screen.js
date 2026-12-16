@@ -91,7 +91,8 @@ import {
   hasRepo,
   rowsState,
   setRunning,
-  setStateOf
+  setStateOf,
+  todoCountOf
 } from './chain.js';
 import {
   launcherSetState
@@ -648,6 +649,7 @@ function foldWord(st) {
     n: st.n
   }) : st.k === 'unknown' ? tt(TX.d4.stUnknown) : '';
 }
+const CHAIN_FOLDS = ['proc', 'vfr', 'aircraft'];
 const DS_WHY_KEY = Object.freeze({
   absent: 'dsWhyAbsent',
   'older-than-cycle': 'dsWhyOlder',
@@ -717,13 +719,15 @@ function foldView(id, st) {
       w = d.why === 'expired' && u ? u : [Object.hasOwn(DS_WHY_KEY, d.why) ? tt(TX.d5[DS_WHY_KEY[d.why]]) : '', d.why === 'expired' ? '' :
         u
       ].filter(Boolean).join(' · '),
-      named = f.secondary ? ` (${d.label[li()]})` : '';
+      named = f.secondary ? ` (${d.label[li()]})` : '',
+      nTodo = CHAIN_FOLDS.includes(id) ? todoCountOf(id) : f
+      .n; // le nombre des jeux de la chaîne est celui du bouton (todoCountOf), pas un second calcul
     return {
       k: 'todo',
-      word: f.n > 1 ? tt(TX.d4.stTodo, {
-        n: f.n
+      word: nTodo > 1 ? tt(TX.d4.stTodo, {
+        n: nTodo
       }) : `${tt(w ? TX.d5.dsTodo : TX.d5.dsTodoPlain, { w: w + named })}${at}`,
-      why: f.n > 1 ? '' : d.why
+      why: nTodo > 1 ? '' : d.why
     };
   }
   if (st.k === 'todo' || st.k === 'unknown') return {
@@ -742,7 +746,7 @@ const foldSpan = v => v.word ? ` <span class="d-fstate" data-fold-state="${v.k}"
 /** L'état tiré de la publication d'un pli de jeu (procédures, points VFR, aéronefs, météo) : celui que foldView complète de ce que le lanceur dit du jeu. */
 function foldRowsState(id) {
   const g = (S.groups || []).find(x => x.id === id);
-  return ['proc', 'vfr', 'aircraft'].includes(id) ? setStateOf(id) : rowsState(g ? [...g.rows, ...g.more] : []);
+  return CHAIN_FOLDS.includes(id) ? setStateOf(id) : rowsState(g ? [...g.rows, ...g.more] : []);
 }
 /** Redit l'état des plis des jeux sur place, sans redessiner l'écran : la liste du cycle (`datasets`) arrive après le premier dessin, ou change après une opération. */
 export function refreshFoldStates() {

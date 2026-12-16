@@ -329,6 +329,7 @@ session, which keeps the module's files):
   `aerodb.zones()` (every known zone, published or not), `aerodb.sources()` (the catalogue: groups, zones fed, fetch and
   build modes, links by cycle, licences, statuses, EAD outcome per State, file-name readers). SPEC § 5. The module reads
   nothing else of aerodb and never `sia/base/`, `proc/` or `AircraftDB/` itself.
+- **What `publication()` is NOT** (16 Dec 2026): the name says « published », but the answer is what the **data folder of the workstation holds** (the meta.json files of `sia/base/<zone>/<cycle>/`, read by the data layer), not what was pushed to a repository: a workstation with no repository, or a zone built and not yet pushed, still answers. It is the same folder `base/status` reads, so for a DATED zone (`cycleSource`) the status « up-to-date » and the cycle of its meta.json cannot disagree on a real workstation. An EMPTY answer is the state « no base » (`AeroDB.baseAbsent()`). The pushed state is the launcher's `sync-status`. A rename (`publication()` → a name that says « held ») is on the backlog, in one batch, with no alias left behind.
 - **The zones' outlines** (30 Oct 2026, the Data module's map of zones): `await aerodb.zoneOutlines()` → `{ <zone>: { name:
   [fr, en, de, es], rings: [[[lon, lat], …]], box: [w, s, e, n], parts, framed } }`, frozen, one load for the page (bench K21). `box` is
   never wider than 180° of longitude (31 Oct 2026; SPEC § 5): the whole zone when it fits, else its main group (France without the

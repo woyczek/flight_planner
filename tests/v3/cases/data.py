@@ -288,7 +288,11 @@ def _fixture(pv=19, shape=True, repo=True):
             if p == 'LF' and shape:
                 e.update({'names': ['France', 'France', 'Frankreich', 'Francia']})
             states[p] = e
-    return {'zones': zones, 'publication': pub, 'states': states, 'pv': pv, 'fail': []}, (today, cur, prev, nxt)
+    out = {'zones': zones, 'publication': pub, 'states': states, 'pv': pv, 'fail': []}
+    if not repo:   # a workstation with no repository: a COHERENT world (base/status and the meta.json files say the same thing: a dated zone « à jour » carries the cycle in force), checked by _open
+        pub['base']['fr'] = zone(cur, 19, 'sia')
+        out['bench_strict'] = True
+    return out, (today, cur, prev, nxt)
 
 
 def _stub(cfg):
@@ -337,7 +341,29 @@ def _stub(cfg):
 _HEAD_DIAG = "({ module: !!document.querySelector('[data-module=data]'), children: document.querySelector('[data-module=data]')?.children.length ?? null, body: document.body?.children.length ?? null, stub: typeof window.__stub })"
 
 
+def _check_coherent(cfg):
+    """A guard of the bench (strict worlds: `bench_strict`, set by `_fixture(repo=False)`): base/status and the meta.json files read the SAME folder, so a DATED zone (`cycleSource`) that the
+    status calls « up-to-date » carries the cycle in force in its meta.json; a zone the bench wants at the cycle before is « stale » in the status TOO (the screen would say « 5 zones à jour » and
+    « 1 zone au cycle précédent » together, which no real workstation does)."""
+    st = _BENCH.get('st') or {}
+    fn = st.get('status')
+    base = (cfg.get('publication') or {}).get('base') or {}
+    try:
+        res = fn({'zones': list(base)}) if callable(fn) else fn
+    except Exception:
+        return
+    if not isinstance(res, dict):
+        return
+    cur = _cycles()[1].isoformat()
+    for z, p in base.items():
+        said = ((res or {}).get('zones') or {}).get(z) or {}
+        if p.get('cycleSource') and said.get('state') == 'up-to-date' and p.get('inForce') != cur:
+            raise AssertionError(f'BENCH ERROR: the zone {z} is « up-to-date » in base/status but its meta.json says {p.get("inForce")}, not the cycle in force {cur}: the same folder cannot say both (make the zone stale in the status, or the publication current)')
+
+
 def _open(c, cfg, target='data', my_coverage=True, detail=True, docs=()):
+    if cfg.get('bench_strict'):
+        _check_coherent(cfg)
     c.page.add_init_script(_stub(cfg))
     c.open(target, docs=LEVEL3 + list(docs), wait=False, app='maintenance')  # le module Données est dans l'application Maintenance
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn', diag=_HEAD_DIAG)
@@ -693,6 +719,7 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
     `st['xplane_build']` (Q-0108): the RESULT of the job xplane/build (`set: 'xplane'`; a dict, or a function of its args; None = the invented network `_XP_NET`: cycle 2610, 12 segments); a result with `ok: True` ends the job `done`, any other `error`; a success makes the GET say the zones (and `built`, when the GET says it).  The verb is announced by `verbs`
     (`_XP_BUILD_VERBS`).  Every such read is recorded in `st['posts']` (verb `cycle`).  `last_results` (SOG-0262, lot D3): the RESULT of the read-only job base/last (K191: the journal of the last pickup / fetch / build / update; a dict or a function of its args; None = the verb answers nothing)."""
     _BENCH['norepo'] = _is_norepo(sync)
+    _BENCH['st'] = None
     st = {'status': None, 'posts': [], 'cancels': [], 'views': list(views), 'i': 0, 'current': last, 'cancelled': False, 'start': start, 'syncs': 0,
           'sync': sync or {'changes': 0, 'ahead': 0, 'merging': False, 'last': None}, 'verbs': verbs, 'verbs_calls': 0,
           'inventory': inventory, 'inventory_calls': 0, 'personal': personal, 'personal_posts': [], 'personal_refuse': False, 'personal_gets': 0, 'xplane': None, 'xplane_posts': [], 'xplane_gets': 0, 'xplane_answer': None, 'xplane_build': None,
@@ -952,6 +979,7 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 body = {'job': st['current']}
         route.fulfill(status=code, content_type='application/json', body=json.dumps(body))
     c.context.route(re.compile(r'/__setup/'), handler)
+    _BENCH['st'] = st   # read by _check_coherent
     return st
 
 
@@ -20143,13 +20171,22 @@ def k1824(c):
     # ---- 1. the zones of the post are up to date: the published cycle behind is not « to redo here »
     c.eq(fold('sources'), norm(W['ok']), 'the marker of « Sources de données » says « à jour »: the zones of the post are up to date, the published cycle behind is the card of the publication', what='sources up to date')
     c.ok(c.count('details[data-group=sources] details[data-set][data-state=stale-cycle]') >= 1, c.count('details[data-group=sources] details[data-set][data-state=stale-cycle]'), 'its rows still say « Cycle dépassé » (the fact of the publication stays)')
-    # ---- 2. the button counts the sum of the sections
-    sections = c.js("async () => { const C = await import('/modules/data/chain.js'); const plan = C.chainPlan(); return { n: C.chainCount(plan), sets: plan.runs.map(r => [r.set, C.setStateOf(r.set).n]) } }")
-    n_btn = sections['n']
-    others = sum(max(1, (s[1] or 0)) for s in sections['sets'] if s[0] != 'base')
-    label = norm(c.text('[data-state-head] [data-update-row] button') or '')
-    c.eq(label, norm(_UT('updateN', lang).replace('{n}', str(n_btn))) if n_btn else norm(_trow('updateAll', lang)), 'the label of the button is its count', what='label')
-    c.ok(n_btn is None or n_btn >= others, [n_btn, sections['sets']], 'the count contains the « n à faire » of every other set of the chain, one function (setStateOf)')
+    # ---- 2. the button counts the SUM of the sections, read on the screen: the zones of the base + the « n à faire » that the marker of each other set of the chain SAYS
+    def equality():
+        r = c.js("""async (todoTpl) => {
+          const C = await import('/modules/data/chain.js'), U = await import('/modules/data/update.js');
+          const plan = C.chainPlan(), sc = U.updateScope(), re = new RegExp('^' + todoTpl.replace(/[.*+?^$()|[\\]\\\\]/g, '\\\\$&').replace('\\{n\\}', '(\\\\d+)') + '$');
+          const mark = id => { const e = document.querySelector(`details[data-group="${id}"] > summary .d-fstate`); if (!e) return null; const m = re.exec(e.textContent.replace(/\\s+/g, ' ').trim()); return { text: e.textContent.trim(), k: e.dataset.foldState, n: m ? +m[1] : e.dataset.foldState === 'todo' ? 1 : 0 } };
+          const sets = plan.runs.filter(x => x.set !== 'base').map(x => [x.set, mark(x.set)]);
+          return { count: C.chainCount(plan), zones: sc.known ? sc.n : null, sets };
+        }""", W['todo'])
+        return r
+    r = equality()
+    shown = sum((m or {'n': 0})['n'] for _s, m in r['sets'])
+    btn = norm(c.text('[data-state-head] [data-update-row] button') or '')
+    n_btn = r['count']
+    c.eq(btn, norm(_UT('updateN', lang).replace('{n}', str(n_btn))) if n_btn else norm(_trow('updateAll', lang)), 'the label of the button is its count', what='label')
+    c.eq(n_btn, r['zones'] + shown, [r, 'button = zones + the markers of the other sets, as SHOWN'], 'the number of the button is the sum of the numbers the sections show (one function)', what='equality')
     # ---- 3. a zone of the post that is NOT up to date: the marker counts it
     st['status'] = lambda args: _status({z: (_zst('stale', _NEWER) if z == 'fr' else _zst('up-to-date')) for z in (args.get('zones') or [])})
     c.page.reload()
