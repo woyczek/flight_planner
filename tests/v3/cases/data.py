@@ -20173,14 +20173,22 @@ def k1824(c):
     n_btn = r['count']
     c.eq(btn, norm(_UT('updateN', lang).replace('{n}', str(n_btn))) if n_btn else norm(_trow('updateAll', lang)), 'the label of the button is its count', what='label')
     c.eq(n_btn or 0, (r['zones'] or 0) + shown, f'the number of the button is the sum of the numbers the sections show (one function): {r}', what='equality')
-    # ---- 3. a zone of the post that is NOT up to date: the marker counts it
-    st['status'] = lambda args: _status({z: (_zst('stale', _NEWER) if z == 'fr' else _zst('up-to-date')) for z in (args.get('zones') or [])})
+    # ---- 3. a zone to REBUILD (a newer source is there): that is a state of the zone, said by the state line; the sheets of the sources are current, so the marker of « Sources de données » stays « à jour »
+    st['status'] = _FR_STALE()
     c.page.reload()
     _head(c)
     _all_open(c)
-    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read again')
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1 && !!document.querySelector('[data-state-names=rebuild]')", timeout=15000, what='the state is read again')
+    c.eq(fold('sources'), norm(W['ok']), 'a zone to rebuild is on the state line; the sheets of the sources are current: the marker of « Sources de données » stays « à jour »', what='sources marker, rebuild')
+    # ---- 4. a SHEET that is missing on this post (Canada never built, nothing of it in the data folder): the marker counts it
+    st['status'] = lambda args: _status({z: (_zst('never-built', {'code': 'never-built'}) if z == 'ca' else _zst('up-to-date')) for z in (args.get('zones') or [])})
+    c.page.add_init_script("(() => { if (window.__stub) delete window.__stub.publication.base.ca })()")
+    c.page.reload()
+    _head(c)
+    _all_open(c)
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read once more')
     mark = fold('sources')
-    c.ok(mark and mark != norm(W['ok']), mark, 'a zone to rebuild on the post: the marker of « Sources de données » counts it (« n à faire »)')
+    c.ok(mark and mark != norm(W['ok']), mark, 'a sheet missing on the post: the marker of « Sources de données » counts it (« n à faire »)')
     c.check_errors()
 
 
