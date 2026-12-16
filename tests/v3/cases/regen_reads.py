@@ -1150,7 +1150,7 @@ def k1666(c):
          ('rad-write', 'report', 'zone-not-installed', 'runs-to-end'), 'the import of the RAD (in writing) and a report are forbidden with their cause; a zone build leaves the zone not installed; a computation runs to its end', what='named')
     c.eq([k for k in J.PARALLEL if k in found and (V.stop_of(k)['stop'], V.stop_of(k)['effect']) != ('clean', 'nothing-undone')], [], 'every verb of the lane PARALLEL (a read that writes nothing, not even a cache: K1461) is clean, nothing undone', what='reads')
     c.eq([k for k in found if k[0] == 'proc' and k not in J.PARALLEL and V.stop_of(k)['stop'] != 'clean'], [], 'every proc verb that writes is clean (the stop is read before the file and before the commit of an aerodrome)', what='proc')
-    c.eq((V.WHY, V.SCREEN, V.CUT_BY), (('flight-plan', 'auto-level', 'keep-fresh', 'screen-open', 'update-data', 'build-base', 'import-files', 'check-state', 'report-issue', 'other'),
+    c.eq((V.WHY, V.SCREEN, V.CUT_BY), (('flight-plan', 'auto-level', 'keep-fresh', 'screen-open', 'update-data', 'build-base', 'import-files', 'check-state', 'report-issue', 'readers-changed', 'other'),
                                        ('fuel', 'maps', 'report', 'data', 'flightlog', 'website', 'settings', 'help', 'missions', 'frame'), ('pilot', 'yield', 'release', 'guard')), 'the closed lists are the ones announced to the screen', what='lists')
     c.eq(V.CUT_WHY, ('silent', 'cancel-ignored', 'orphan'), 'and the reasons of the guard', what='guard reasons')
 
@@ -1631,7 +1631,7 @@ def _stale_world(td, pages_read, tool_current, with_files=True, merge=False, bui
 
 
 @case('K1817', 'After an update the launcher queues the reading of the charts ITSELF, in the background (a reading invalidated by an update is a reading to take again): at its start, with chart files read by other readers, or a chart file that read fewer pages '
-      'than the code reads, `base/charts-build` is queued once, marked as the launcher\'s own (`keep-fresh`), with no argument; and the chart file is SERVED meanwhile (present, its calibrated pages still calibrated) while the work is queued AND while it runs, '
+      'than the code reads, `base/charts-build` is queued once, marked as the launcher\'s own, with its own motive (`readers-changed`), with no argument; and the chart file is SERVED meanwhile (present, its calibrated pages still calibrated) while the work is queued AND while it runs, '
       'the list of the jobs (the one the pill reads) carrying it; nothing is queued with the readers of today and the forty pages, with no chart read yet, with a merge waiting, or with no data folder; never twice',
       'K', static=True, tags=('launcher',),
       rule='the relay and the ergonomist, 16 Dec 2026 (batch 4: « une lecture invalidée par une mise à jour est une lecture à reprendre »; the old chart file is kept and served, no gesture of the pilot); Sécurisation reads tools/regen_jobs.py (`stale_charts`, `_queue_stale_charts`)')
@@ -1644,14 +1644,17 @@ def k1817(c):
         _stale_world(td, 3, False)
         J, jobs, clk, gate, runs = _charts_world(td)
         try:
-            c.eq([(e['key'], e['args'], e['why'], e['tries']) for e in jobs.queue], [(('base', 'charts-build'), {}, 'keep-fresh', 0)], 'an update left charts read by other readers and a chart file of three pages: the reading is queued, once, with no argument, as the launcher\'s own', what='queued')
+            c.eq([(e['key'], e['args'], e['why'], e['tries']) for e in jobs.queue], [(('base', 'charts-build'), {}, 'readers-changed', 0)], 'an update left charts read by other readers and a chart file of three pages: the reading is queued, once, with no argument, as the launcher\'s own', what='queued')
             jobs._queue_stale_charts()
             c.eq(len(jobs.queue), 1, 'asked again, it is not queued twice', what='once')
+            jobs.queue[0]['why'] = 'keep-fresh'      # as restored from the file of the last job (a reading cut at the last launch)
+            jobs._queue_stale_charts()
+            c.eq([(e['why'], e['tries']) for e in jobs.queue], [('readers-changed', 0)], 'a reading restored from a cut launch takes the motive of the changed readers, still once', what='restored')
             r = served(Path(td) / 'data')
             c.eq((r.get('present'), [e['georef']['origin'] for e in r.get('pages', [])]), (True, ['native']), 'the old chart file is SERVED while the work waits: present, the calibrated page still calibrated', what='served queued')
             c.eq(A.status(str(Path(td) / 'data')).get('present'), True, 'and its state reads present', what='status queued')
             q = jobs_view.listing(jobs)['queue']
-            c.eq([(e['set'], e['verb'], e['why'], e['background']) for e in q], [('base', 'charts-build', 'keep-fresh', True)], 'the list of the jobs, the one the pill reads, carries the queued reading', what='list queued')
+            c.eq([(e['set'], e['verb'], e['why'], e['background']) for e in q], [('base', 'charts-build', 'readers-changed', True)], 'the list of the jobs, the one the pill reads, carries the queued reading', what='list queued')
             clk[0] = 6.0
             new = jobs.resume_tick()
             c.ok(bool(new), '', 'after the quiet window the reading starts alone, with no gesture')
@@ -1660,7 +1663,7 @@ def k1817(c):
             c.eq((r.get('present'), [e['georef']['origin'] for e in r.get('pages', [])]), (True, ['native']), 'the chart file is served WHILE the reading runs, its calibrated page still calibrated', what='served running')
             L = jobs_view.listing(jobs)
             run = L['place'] or {}
-            c.eq((run.get('verb'), run.get('auto'), run.get('background'), run.get('why'), L['queue']), ('charts-build', True, True, 'keep-fresh', []), 'the list of the jobs carries it running, as the launcher\'s own, in the background', what='list running')
+            c.eq((run.get('verb'), run.get('auto'), run.get('background'), run.get('why'), L['queue']), ('charts-build', True, True, 'readers-changed', []), 'the list of the jobs carries it running, as the launcher\'s own, in the background', what='list running')
         finally:
             gate.set()
             _ended(jobs.cur)

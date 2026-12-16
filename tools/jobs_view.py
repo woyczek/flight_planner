@@ -14,7 +14,7 @@ import time
 
 import lock_watch
 
-WHY = ('flight-plan', 'auto-level', 'keep-fresh', 'screen-open', 'update-data', 'build-base', 'import-files', 'check-state', 'report-issue', 'other')
+WHY = ('flight-plan', 'auto-level', 'keep-fresh', 'screen-open', 'update-data', 'build-base', 'import-files', 'check-state', 'report-issue', 'readers-changed', 'other')
 SCREEN = ('fuel', 'maps', 'report', 'data', 'flightlog', 'website', 'settings', 'help', 'missions', 'frame')
 CUT_BY = ('pilot', 'yield', 'release', 'guard')      # pilot : { id } annulé ; yield : cédé à un geste ; release : place rendue par un geste (« Libérer ») ; guard : arrêté par le lanceur lui-même
 CUT_WHY = ('silent', 'cancel-ignored', 'orphan')      # seulement avec guard : sans signe de vie, arrêt demandé et pas obéi, la page ne suit plus

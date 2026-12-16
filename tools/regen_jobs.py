@@ -522,9 +522,13 @@ class Jobs:
         cartes (base/charts-build, sans argument) est mise en file EN FOND, comme celle d'un lancement coupé : marquée `auto`, elle cède à tout geste et reprend seule. Jamais deux fois, jamais pendant une fusion en attente, jamais sans
         cartes déjà lues ni sans dossier de données. Ne lève jamais."""
         k = ('base', 'charts-build')
-        if k not in self.registry or not auto_allowed(k, {}) or any(q['key'] == k for q in self.queue) or merge_pending(self.ctx) or not stale_charts(self.ctx.get('data')):
+        if k not in self.registry or not auto_allowed(k, {}) or merge_pending(self.ctx) or not stale_charts(self.ctx.get('data')):
             return
-        self.queue.append({'key': k, 'args': {}, 'author': '', 'tries': 0, 'born': self.clock(), 'origin': '', 'why': 'keep-fresh', 'screen': ''})
+        queued = next((q for q in self.queue if q['key'] == k), None)      # une lecture coupée et reprise de la file du dernier lancement : la même cause est à dire si les lecteurs ont changé entre-temps
+        if queued:
+            queued['why'] = 'readers-changed'
+            return
+        self.queue.append({'key': k, 'args': {}, 'author': '', 'tries': 0, 'born': self.clock(), 'origin': '', 'why': 'readers-changed', 'screen': ''})      # la cause à elle (« les lecteurs ont été mis à jour »), le texte est au cadre
 
     def _pending(self):
         """SOG-0929 : ce que le lanceur reprendra à sa relance : les entrées de la file de PERSIST_QUEUE et le travail de ce genre qui court (cédé ou non), { key, author, tries } ; la fin d'un tel travail (fini, arrêté par le pilote, en erreur) le retire d'ici."""
