@@ -616,7 +616,7 @@ def l1406(c):
     got = c.js(_SHIP)
     c.ok(not got['open'] and got['waiting'] == '', got['text'], 'after the export nothing waits')
     if fr:
-        c.eq(got['done'], 'Export écrit : 4 calages relus. Ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.', 'the confirmation')
+        c.eq(got['done'], 'Export écrit : 4 calages relus.', 'the confirmation')
         c.eq(got['exported'], '5 calages dans l’export\u202f: ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.', 'cumulative: the count does not go back to « attendent » nor to zero')
     _shot(c, 'L1406_fait')
     if not wide:

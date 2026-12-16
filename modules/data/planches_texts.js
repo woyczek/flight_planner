@@ -225,15 +225,13 @@ export const TXP = {
       'Der Export wird auf diesem Rechner geschrieben. Er gelangt nach der Prüfung in die Suite; von hier geht nichts ab.',
       'La exportación se escribe en este equipo. Entra en la suite tras la revisión; de aquí no sale nada.'
     ],
-    done1: ['Export écrit : {n} calage relu. Il partira avec une prochaine mise à jour, une fois contrôlé et intégré.',
-      'Export written: {n} proofread calibration. It will leave with a later update, once checked and integrated.',
-      'Export geschrieben: {n} geprüfte Kalibrierung. Sie geht mit einem späteren Update hinaus, sobald sie kontrolliert und integriert ist.',
-      'Exportación escrita: {n} calibración revisada. Saldrá con una próxima actualización, una vez controlada e integrada.'
+    done1: ['Export écrit : {n} calage relu.', 'Export written: {n} proofread calibration.',
+      'Export geschrieben: {n} geprüfte Kalibrierung.',
+      'Exportación escrita: {n} calibración revisada.'
     ],
-    doneN: ['Export écrit : {n} calages relus. Ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.',
-      'Export written: {n} proofread calibrations. They will leave with a later update, once checked and integrated.',
-      'Export geschrieben: {n} geprüfte Kalibrierungen. Sie gehen mit einem späteren Update hinaus, sobald sie kontrolliert und integriert sind.',
-      'Exportación escrita: {n} calibraciones revisadas. Saldrán con una próxima actualización, una vez controladas e integradas.'
+    doneN: ['Export écrit : {n} calages relus.', 'Export written: {n} proofread calibrations.',
+      'Export geschrieben: {n} geprüfte Kalibrierungen.',
+      'Exportación escrita: {n} calibraciones revisadas.'
     ],
     // la cause d'un plan qui ne se lit pas est celle du CADRE (ctx.launcher.state : injoignable, occupé, refus, illisible) ; ceci n'est dit que sans aucune réponse du lanceur à lui passer
     bug: ['Les calages à livrer n’ont pas pu être lus : défaut de la page, à signaler.',
