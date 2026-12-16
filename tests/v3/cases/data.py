@@ -20362,13 +20362,16 @@ def k1828(c):
     c.eq([c.count('[data-state-names=waiting]'), c.count('[data-update-notes]')], [1, 0], 'a zone waits for a file: named by the line of the names, no second note under the button', what='no note')
     # ---- 2. eight zones wait: the line names six, the note stays for the others
     def many(world):
-        for z in ('es', 'ie', 'nl', 'ch', 'lu', 'at', 'be'):
+        for z in _l102_world()[2]:   # every country of the coverage but the ones the bench already tells (France, the United Kingdom, Germany, Italy): the ones the launcher reads another way (the EAD, a complete package) do not wait for a file, the others do: more than six remain
+            if z in ('pt', 'fr', 'gb', 'de', 'it'):
+                continue
             world['zs'][z] = {**_zst('stale', {'code': 'pickup-waiting', 'source': 'navpt', 'cycle': '2026-11-26', 'zip': 'EAIP ISO.zip'}, buildable=False), 'builtAt': '2026-10-05T10:00:00Z', 'builtCycle': '2026-10-01'}
     _l102_open(c, today=_WORLD_DAY, world_tweak=many)
     c.until("!!document.querySelector('[data-state-names=waiting]')", timeout=30000, what='the state is read: eight zones wait for a file')
     W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return TX.upd.waitNote[i] }", li)
     note = norm(c.text('[data-update-notes]') or '')
-    c.ok(c.count('[data-update-notes]') == 1 and norm(W.split('{z}')[0]) in note, note, 'eight zones wait for a file, the line names six: the note stays and says what the line does not')
+    shown = c.js("() => document.querySelectorAll('[data-state-names=waiting] ~ *, [data-state-names=waiting]').length ? (document.querySelector('[data-state-names=waiting]').textContent.match(/\\d+/g) || []).join(',') : ''")
+    c.ok(c.count('[data-update-notes]') == 1 and norm(W.split('{z}')[0]) in note, [note, shown], 'more than six zones wait for a file, the line names six: the note stays and says what the line does not')
     c.check_errors()
 
 
