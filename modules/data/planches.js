@@ -748,7 +748,8 @@ function frame() {
   V.pane = createPane($('[data-mapbox]'), {
     aerodb: V.ctx.aerodb,
     t,
-    lang
+    lang,
+    onAidsFailed: () => drawSide()
   });
   V.watch = new ResizeObserver(() => V?.pane.resize());
   V.watch.observe($('[data-mapbox]'));

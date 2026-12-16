@@ -27,7 +27,10 @@ const LIBS = [
   ['SogVlimit', '../../frame/lib/vlimit.js'],
   ['SiaAero', '../maps/lib/aero_symbols.js'],
   ['MapsRender', '../maps/render.js'],
-  ['MapsRender.parts.airspace', '../maps/render_airspace.js']
+  ['MapsRender.parts.airspace', '../maps/render_airspace.js'],
+  ['MapsRender.parts.route',
+    '../maps/render_route.js'
+  ] // render.js l'appelle (routeLabels) même pour une aide sans route : sans lui, tout tombe
 ];
 let loading = null;
 
@@ -152,11 +155,19 @@ export async function readAids(A, card, corners) {
   out.navaids = navaids.filter(finite);
   out.points = points.filter(finite);
   // le découpage en morceaux est celui de la Carte (procTraces) : aucun trait ne relie deux morceaux, le trou d'un point sans position reste visible
-  out.procedures = procs.map(rec => ({
-    parts: (painter.procTraces(rec, rec.points)?.parts ?? []).map(part => part.filter(finite)).filter(part => part.length),
-    n: rec.name,
-    dash: false
-  })).filter(p => p.parts.length);
+  try {
+    out.procedures = procs.map(rec => ({
+      parts: (painter.procTraces(rec, rec.points)?.parts ?? []).map(part => part.filter(finite)).filter(part => part.length),
+      n: rec.name,
+      dash: false
+    })).filter(p => p.parts.length);
+  } catch {
+    return {
+      ...out,
+      procedures: [],
+      note: 'noPainter'
+    };
+  }
   out.airspaces = zones;
   out.airways = ways;
   out.runways = runways.filter(finite);
@@ -170,19 +181,25 @@ export async function readAids(A, card, corners) {
  *  Rend ce que le peintre a posé { navs, points, … }, ou null. */
 export function paintAids(ctx, toC, data, size, dark = false, bbox = null) {
   if (!painter || !data || data.note) return null;
-  return painter.paintAids(ctx, toC, {
-    W: size.w,
-    H: size.h,
-    bbox: bbox || boxAround(data.navaids.concat(data.points, data.runways).map(p => [p.lon, p.lat])),
-    navaids: data.navaids,
-    points: data.points,
-    airspaces: data.airspaces,
-    airways: data.airways,
-    runways: data.runways,
-    magVar: data.magVar,
-    procedures: data.procedures,
-    layers: Object.fromEntries(layersOf(data).map(([k, on]) => [k, on])),
-    dark,
-    scale: 1
-  });
+  // une erreur du peintre de la Carte ne casse jamais l'écran : l'aide se retire et la phrase « ne peuvent pas encore être dessinés » prend sa place
+  try {
+    return painter.paintAids(ctx, toC, {
+      W: size.w,
+      H: size.h,
+      bbox: bbox || boxAround(data.navaids.concat(data.points, data.runways).map(p => [p.lon, p.lat])),
+      navaids: data.navaids,
+      points: data.points,
+      airspaces: data.airspaces,
+      airways: data.airways,
+      runways: data.runways,
+      magVar: data.magVar,
+      procedures: data.procedures,
+      layers: Object.fromEntries(layersOf(data).map(([k, on]) => [k, on])),
+      dark,
+      scale: 1
+    });
+  } catch {
+    data.note = 'noPainter';
+    return null;
+  }
 }

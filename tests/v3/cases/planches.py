@@ -1263,6 +1263,7 @@ def l1417(c):
     asked = lambda: c.js('window.__pl.aidQueries')
     fr = c.lang == 'fr'
     c.js(_AIDS_PAINTER)
+    c.js('window.__pl.aidQueries.length = 0')  # what the screen read before the painter of the case was plugged is not the case's
     pick('vac', 'LFXA')
     c.eq(asked(), [], 'a chart of another kind than SID, STAR and approaches (the VAC) reads nothing')
     c.eq(c.count('[data-planches] .pl-legend [data-k=aids]') + c.count('[data-planches] .pl-legend [data-k=procedures]'), 0, 'and has no line of legend for the aid')
@@ -1423,8 +1424,10 @@ def l1426(c):
     c.page.mouse.up()
     c.wait(250)
     p1, m1 = poly(), runway()
-    c.ok(abs(p1[0][0] - p0[0][0] - 30) < 2 and abs(p1[0][1] - p0[0][1] - 20) < 2, str((p0[0], p1[0])), 'off the chart a drag moves the whole view, the chart with it')
-    c.ok(abs(m1[0] - m0[0] - 30) < 2, str((m0, m1)), 'a point of the base moved too (the map moved)')
+    # the map keeps a little inertia after the release: the distance is « at least the drag », and the chart and the base move TOGETHER
+    dx, dy = p1[0][0] - p0[0][0], p1[0][1] - p0[0][1]
+    c.ok(dx >= 25 and dy >= 15, str((p0[0], p1[0])), 'off the chart a drag moves the whole view')
+    c.ok(abs((m1[0] - m0[0]) - dx) < 3 and abs((m1[1] - m0[1]) - dy) < 3, str((m0, m1, dx, dy)), 'a point of the base moved with the chart: the map moved, the chart is still on it')
     c.eq(scale(), s0, 'the chart itself did not change')
     # the wheel off the chart zooms the view (map and chart together)
     w0 = width(poly())
@@ -1443,7 +1446,7 @@ def l1426(c):
     c.page.keyboard.up(' ')
     c.wait(250)
     m3 = runway()
-    c.ok(abs(m3[0] - m2[0] - 25) < 2, str((m2, m3)), 'Space held: the drag on the chart moves the view')
+    c.ok(m3[0] - m2[0] >= 20, str((m2, m3)), 'Space held: the drag on the chart moves the view')
     # on the chart: the wheel scales it (2 % a notch, 0.2 % with Shift), the map does not move
     mark = runway()
     c.page.mouse.move(cx, cy)
@@ -1517,3 +1520,28 @@ def l1426(c):
     c.ok(r1[0][0] - r2[0][0] > 4, str((r1[0], r2[0])), 'held, a button repeats')
     c.wait(300)
     c.eq(poly(), r2, 'released, it stops')
+
+
+@case('L1427', 'Cartes: an error of the Carte\'s painter never breaks the screen — the aid withdraws and the sentence « ne peuvent pas encore être dessinés » takes its place; the chart, the gestures and the module stay',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the relay of 16 Dec 2026 (the user blocked on a missing render_route.js: « Cannot read properties of undefined (reading routeLabels) »): a painter error falls on the sentence, never on the module')
+def l1427(c):
+    if c.width < 1000:
+        return
+    a = next(x for x in AIRFIELDS if x['icao'] == 'LFXC')
+    near = lambda dx, dy, **k: {'lat': a['lat'] + dy, 'lon': a['lon'] + dx, **k}
+    aids = {'navaids': [near(.03, .02, id='MPE', type='VOR')], 'points': [near(.01, -.03, id='KOLAT')],
+            'procs': {'SID': [{'id': 'LFXC.SID.PELE2B.14', 'kind': 'SID', 'name': 'PELE 2B', 'points': [near(0, 0), near(.02, .02)]}]}}
+    _open(c, aids=aids)
+    c.js(_AIDS_PAINTER.replace("paintAids(ctx, toC, o) {", "paintAids(ctx, toC, o) { throw new Error('boom');", 1))
+    c.tap('[data-planches] [data-chip=pending]')
+    c.tap(f'[data-planches] [data-key="{SHA["sid"]}:1:LFXC"]')
+    _plate_shown(c)
+    c.until("!!document.querySelector('[data-planches] [data-aids-note]')", what='the sentence replaces the aid')
+    want = {'fr': 'ne peuvent pas encore être dessinés', 'en': 'cannot yet be drawn', 'de': 'gezeichnet', 'es': 'dibujar'}[c.lang]
+    c.ok(want in c.text('[data-planches] [data-aids-note]'), c.text('[data-planches] [data-aids-note]'), 'a painter error falls on the true sentence')
+    c.eq(c.count('[data-planches] .pl-legend input[data-layer]'), 0, 'and no box of a layer is offered')
+    c.eq(c.count('[data-planches] [data-gesture=byHand]') + c.count('[data-planches] [data-gesture=good]') > 0, True, 'the screen is alive: the gestures are there')
+    c.ok('impossible à charger' not in c.text('[data-planches]') and 'cannot be loaded' not in c.text('[data-planches]').lower(), '', 'the module is not broken')
+    c.check_errors()
+

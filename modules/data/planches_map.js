@@ -95,7 +95,8 @@ async function readPlate(A, {
 export function createPane(host, {
   aerodb,
   t,
-  lang
+  lang,
+  onAidsFailed = () => {}
 }) {
   host.innerHTML = `<div class="pl-gl" data-gl></div><canvas class="pl-traces" data-traces aria-hidden="true"></canvas><div class="pl-page" data-page hidden></div><div class="pl-banner" data-banner hidden></div>
 <div class="pl-pages" data-pages data-pa-ignore hidden></div><p class="pl-msg" data-msg role="status" hidden></p>`;
@@ -155,6 +156,11 @@ export function createPane(host, {
       w,
       h
     }, false, [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()]);
+    // le peintre de la Carte a échoué : l'aide s'est retirée (note « noPainter »), l'écran le dit une fois
+    if (aids?.note && !aids.told) {
+      aids.told = true;
+      onAidsFailed();
+    }
     if (!traces) return;
     paintTraces(ctx, (lat, lon) => map.project([lon, lat]), traces, {
       box: seen.georef.box,

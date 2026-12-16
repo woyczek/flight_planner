@@ -44,6 +44,7 @@ export const meta = {
     // Maintenance › Cartes, volet « Planches » (#data?view=planches) ; la planche est dessinée par le bloc de la Carte (chart_overlay.js)
     'planches.js', 'planches_map.js', 'planches_model.js', 'planches_ship.js', 'planches_texts.js', 'planches_traces.js',
     'planches_aids.js', '../../frame/lib/opacity_slider.js', // le curseur d'opacité commun (la Carte l'appelle aussi)
+    '../../frame/lib/icons.js', // les icônes au trait du cadre (les boutons de l'ajustement)
     'plate_adjust.js',
     '../maps/chart_overlay.js',
     '../maps/state.js', '../maps/texts.js', '../../frame/lib/geo.js',
