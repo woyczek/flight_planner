@@ -20166,6 +20166,8 @@ def k1750(c):
     c.eq(c.js("async () => { const s = await FrameData.status(); return [s.transport, s.noRepo, s.pending] }"), ['launcher', True, 2], 'the launcher says data/ is no repository: the transport carries it (status().noRepo); the two writes wait on the device', what='noRepo')
     if not c.phone:
         c.eq([c.attr('#fSync', 'data-state'), norm(c.text('#fSync .f-lbl'))], ['local', norm(say['chip'])], 'the chip stays « Sur cet appareil » after a write, never « à envoyer »', what='chip')
+    # the header at both widths: a screen has the chip (above); a phone has the dot of the gear, which carries nothing here — no repository is no failure and asks nothing (orange is for what asks attention, red for an error)
+    c.eq(c.js("(() => { const d = document.getElementById('fDevice'); return [d.hasAttribute('data-attn'), d.hasAttribute('data-unsaved'), d.dataset.level || ''] })()"), [False, False, ''], 'no repository: the gear carries no dot (no attention, no error)', what='gear dot')
     c.js("() => { location.hash = '#settings' }")
     c.until(f"!!document.querySelector('{LINE}')", timeout=15000, what='the data line of the State card')
     line = norm(c.text(LINE))
