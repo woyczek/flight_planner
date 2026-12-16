@@ -45,6 +45,8 @@
     // l'index des pages superposables rendues par link() (toute page courante calée qui porte le cadre de son calage et la taille
     // de son original : celles des fiches, la VAC, l'ADC…) : « sha256:page » → la taille de son original (la borne de chartOriginal)
     DRAWN = new Map(),
+    // les bornes des cartes de la FILE (la dernière file lue, « sha256:page » → taille de l'original) : une table à elle, REMPLACÉE en entier à chaque file lue (queue()), bornée par la taille d'une file validée (MAX_CARDS) ; l'index de link() garde ses MAX_DRAWN
+    QUEUED = new Map(),
     // inscrit une page dans l'index (la plus ancienne s'en va au-delà de MAX_DRAWN) : `bytes` est déjà borné par celui qui appelle (queueCard, ou la lecture des pages)
     remember = (sha256, page, bytes) => {
       const k = `${sha256}:${page}`;
@@ -1399,9 +1401,11 @@
       }
       const a = acceptQueue(res);
       // la borne de chartOriginal (bound) vaut aussi pour les cartes de la file, ce que queueCard vient de valider (`bytes` : un entier de 1 à MAX_BYTES) : sans elle, aucune planche de la file n'était lisible (« unknown »)
-      if (a.state === 'ok')
+      if (a.state === 'ok') {
+        QUEUED.clear(); // la table de la file est remplacée en entier par chaque file lue
         for (const c of a.cards)
-          if (int(c.bytes, 1, MAX_BYTES)) remember(c.sha256, c.page, c.bytes);
+          if (int(c.bytes, 1, MAX_BYTES)) QUEUED.set(`${c.sha256}:${c.page}`, c.bytes);
+      }
       if (a.state === 'ok') return {
         ...a,
         airfields: await queueAirfields(a.cards, async icao => (await api.aerodromes({
@@ -1424,7 +1428,7 @@
   }
 
   /** La taille de l'original d'une page superposable déjà rendue par link() (l'index), 0 sinon. */
-  const bound = (sha256, page) => DRAWN.get(`${sha256}:${page}`) || 0;
+  const bound = (sha256, page) => DRAWN.get(`${sha256}:${page}`) || QUEUED.get(`${sha256}:${page}`) || 0;
 
   window.AeroDBChartPages = {
     GENRES,

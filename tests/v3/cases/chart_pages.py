@@ -5475,7 +5475,7 @@ def k1816(c):
 
 
 @case('K1819', 'The bound of the original of a page (`AeroDBChartPages.bound`, the size guard of `aerodb.chartOriginal`) knows the cards of the QUEUE: after `queue()`, a card that carries `bytes` can be drawn (its original is readable up to that size), a card with no `bytes`, '
-      'an invalid card (dropped by `acceptQueue`), another page or another sha are still unknown (0); the bound is never wider than what the queue validated, and the index stays bounded', 'K', static=True,
+      'an invalid card (dropped by `acceptQueue`), another page or another sha are still unknown (0); the bound is never wider than what the queue validated; a queue of 2500 cards keeps its FIRST card known (the table of the queue is its own, replaced by each queue read, the index of link() keeps its 2000), a new queue replaces the old one', 'K', static=True,
       rule='Cartes (L1420 against the real launcher, 16 Dec 2026): « Planche illisible » everywhere and « Caler à la main » unusable because `bound` was filled by `chartPages(icao)` only; Sécurisation reads this guard of frame/aerodb')
 def k1819(c):
     card = {'sha256': 'a' * 64, 'page': 3, 'icao': 'LFXA', 'kind': 'IAC', 'name': 'PELE 2B', 'status': 'pending', 'method': 'grid', 'controlled': True, 'residualPt': 12.5, 'points': 3,
@@ -5487,12 +5487,12 @@ def k1819(c):
             "const before=CP.bound(good.sha256,good.page);const acc=CP.acceptQueue(ok([good]));const afterAccept=CP.bound(good.sha256,good.page);"
             "const r=await CP.queue(async()=>ok([good,nobytes,toobig]),{aerodromes:async()=>[]});"
             "const seen={known:CP.bound(good.sha256,good.page),otherPage:CP.bound(good.sha256,4),otherSha:CP.bound('d'.repeat(64),good.page),nobytes:CP.bound(nobytes.sha256,nobytes.page),toobig:CP.bound(toobig.sha256,toobig.page)};"
-            "const many=Array.from({length:2105},(_, i)=>({...good,sha256:String(i).padStart(64,'0'),page:1+i%2000,bytes:1000+i}));"
-            "const r2=await CP.queue(async()=>ok(many),{aerodromes:async()=>[]});"
+            "const many=Array.from({length:2500},(_, i)=>({...good,sha256:String(i).padStart(64,'0'),page:1+i%2000,bytes:1000+i}));"
+            "const r2=await CP.queue(async()=>ok(many),{aerodromes:async()=>[]});const gone=CP.bound(good.sha256,good.page);"
             "return {state:r.state,before,afterAccept,...seen,"
-            "state2:r2.state,first:CP.bound(many[0].sha256,many[0].page),last:CP.bound(many[2104].sha256,many[2104].page)};")
+            "state2:r2.state,first:CP.bound(many[0].sha256,many[0].page),last:CP.bound(many[2499].sha256,many[2499].page),gone};")
     r = _cp_run(c, body)
     c.eq((r['state'], r['before'], r['afterAccept']), ('ok', 0, 0), 'before the queue is read, the page is unknown; reading the answer alone (acceptQueue) does not widen the bound: only `queue()` does', what='before')
     c.eq(r['known'], 123456, 'after `queue()` the card that carries `bytes` can be drawn: the bound is the size the queue gave', what='known')
     c.eq((r['otherPage'], r['otherSha'], r['nobytes'], r['toobig']), (0, 0, 0, 0), 'another page, another sha, a card with no `bytes` and a card dropped as invalid (bytes over 32 MB) stay unknown', what='unknown')
-    c.eq((r['state2'], r['first'], r['last']), ('ok', 0, 1000 + 2104), 'the index stays bounded (2000): the oldest pages go, the last ones stay', what='bounded')
+    c.eq((r['state2'], r['first'], r['last'], r['gone']), ('ok', 1000, 1000 + 2499, 0), 'a queue of 2500 cards (a real workstation has far more than the 2000 of the index of link()): the FIRST card and the last are known, and the cards of the old queue are gone (the table is replaced by each queue read)', what='long queue')
