@@ -162,8 +162,13 @@ export function createPane(host, {
       aids.told = true;
       onAidsFailed();
     }
-    if (!traces || !shows('traces')) return;
-    paintTraces(ctx, (lat, lon) => map.project([lon, lat]), traces, {
+    if (!traces) return;
+    // chaque calque a sa case : les tracés relus, puis ceux que le lecteur a trouvés
+    paintTraces(ctx, (lat, lon) => map.project([lon, lat]), {
+      ...traces,
+      reviewed: shows('traces') ? traces.reviewed : [],
+      candidates: shows('unreviewed') ? traces.candidates : []
+    }, {
       box: seen.georef.box,
       corners: adjust ? adjust.current() : seen.georef.corners
     }, seen.aircraft, {

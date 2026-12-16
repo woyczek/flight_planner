@@ -13,7 +13,9 @@ import {
   createPane
 } from './planches_map.js';
 import {
-  readTraces
+  readTraces,
+  paintSwatches,
+  LOOK
 } from './planches_traces.js';
 import {
   SHIP_STYLE,
@@ -141,7 +143,8 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend i{width:22px;height:4px;flex:none;background:#777}
 [data-planches] .pl-legend i[data-k=runway]{background:#7b1fa2}
 [data-planches] .pl-legend i[data-k=heli]{width:10px;height:10px;margin:0 6px;box-sizing:border-box;border:2px solid #7b1fa2;border-radius:50%;background:#fff}
-[data-planches] .pl-legend i[data-k=traces]{background:#111}
+[data-planches] .pl-legend i[data-k=traces],[data-planches] .pl-legend i[data-k=unreviewed]{width:28px;height:12px;margin:0 -3px;background:none}
+[data-planches] .pl-legend i canvas{display:block;width:28px;height:12px}
 [data-planches] .pl-legend li.pl-sub{padding-left:50px;margin-top:-2px}
 [data-planches] .pl-legend li[data-empty] input{flex:none}
 [data-planches] .pl-legend i[data-k=vfr]{width:10px;height:10px;margin:0 6px;border-radius:50%;background:#e8590c}
@@ -151,7 +154,6 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend i[data-k=airspaces]{height:8px;box-sizing:border-box;background:none;border:2px solid #555}
 [data-planches] .pl-legend i[data-k=airways]{background:#5f3dc4}
 [data-planches] .pl-legend label{display:flex;align-items:center;gap:8px;cursor:pointer}
-[data-planches] .pl-legend i[data-k=unreviewed]{height:6px;box-sizing:border-box;background:none;border:2px solid #111}
 [data-planches] .pl-cand{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 [data-planches] .pl-cand li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
 [data-planches] .pl-cand button{min-height:var(--sog-touch)}
@@ -178,10 +180,12 @@ const $ = sel => V.el.querySelector(sel);
 const note = (text, level = 'info', opts) => V.ctx.notify(text, level, opts);
 /** L'écriture dans le DOM, seulement si le contenu change (CLAUDE.md). */
 function put(node, html) {
-  if (node && node.dataset.html !== html) {
+  if (!node) return;
+  if (node.dataset.html !== html) {
     node.dataset.html = html;
     node.innerHTML = html;
   }
+  paintSwatches(node); // le peintre peut arriver après la légende : ses pastilles se peignent à chaque passage
 }
 
 /** La carte d'une clé, parmi celles lues. */
@@ -369,17 +373,31 @@ function legendRows() {
   // les tracés lus du DESSIN de la carte (l'origine les range, pas le genre), sommets posés à la main compris : un calque à part des aides de la base ; ceux
   // qui sont placés par le calage d'origine le disent (ils ne suivent pas un recalage fait ici)
   const fixed = !!(tr?.reviewed.length || shown?.placed),
-    traced = fixed || tr?.candidates.length ? ['traces', TXP.legendTraces, shows('traces'), fixed ? {
+    traced = fixed ? ['traces', TXP.legendTraces, shows('traces'), {
       note: TXP.tracesOrigin
-    } : null] : tr?.read && !tr.note ? ['traces', TXP.legendNoTraces, false, {
+    }] : tr?.read && !tr.note ? ['traces', TXP.legendNoTraces, false, {
       empty: true
     }] : null;
   return shown?.ok && shown.onMap ? [shown.runway && (shown.heli ? ['heli', TXP.legendHeli] : ['runway', TXP.legendRunway]),
     // les repères VFR ont leur case avec les calques de l'aide ; sans l'aide, leur ligne seule reste
-    shown.vfr && !aids.some(([k]) => k === 'vfr') && ['vfr', TXP.legendVfr], ...aids, traced,
-    tr?.candidates.length && ['unreviewed', TXP.legendUnreviewed],
+    shown.vfr && !aids.some(([k]) => k === 'vfr') && ['vfr', TXP.legendVfr], ...aids, traced, readerRow(tr),
     ['plate', TXP.legendPlate]
   ].filter(Boolean) : [];
+}
+
+/** La ligne de légende des tracés trouvés par le lecteur, non relus : allumée avec sa case quand il y en a, éteinte avec sa cause sinon ; rien tant que la
+ *  réponse n'est pas là, ni quand elle n'est pas lue (la phrase est sous la légende). */
+function readerRow(tr) {
+  if (tr?.reader === 'ok') return ['unreviewed', TXP.legendFound, shows('unreviewed'), {
+    note: TXP.foundFollows
+  }];
+  const why = {
+    none: TXP.legendNoFound,
+    'not-computed': TXP.legendFoundNotKept
+  } [tr?.reader];
+  return why ? ['unreviewed', why, false, {
+    empty: true
+  }] : null;
 }
 
 /** Les lignes de légende de l'aide de calage : seulement ce que la base a donné (les aides et points, les procédures). */
@@ -397,7 +415,7 @@ function aidsLegend() {
 /** Une légende : une ligne par ligne [clé, texte, allumé] ; une ligne qui porte « allumé » (vrai ou faux) est un calque, avec sa case ; rien
  *  quand il n'y a pas de ligne. */
 const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, row, on, more]) => {
-  const mark = `<i data-k="${k}" aria-hidden="true"></i>`;
+  const mark = `<i data-k="${k}" aria-hidden="true">${LOOK[k] ? `<canvas data-swatch="${LOOK[k]}"></canvas>` : ''}</i>`;
   // un calque vide que le pilote peut remplir reste écrit, éteint, avec sa cause : il ne se confond ni avec un calque éteint ni avec un défaut
   if (more?.empty) return `<li data-empty="${k}"><input type="checkbox" data-layer="${k}" disabled aria-label="${esc(t(row))}">${mark}<span>${esc(t(row))}${more.go ? ` ${withGo(t(TXP.readGo))}` : ''}</span></li>`;
   const line = on === undefined ? `<li>${mark}${esc(t(row))}</li>` :
@@ -413,10 +431,12 @@ function aidsNote(a) {
 /** Sous la légende : la phrase des tracés quand il n'y en a pas à montrer, ou chaque candidat avec « Refuser ce tracé ». */
 function tracesBlock(tr) {
   if (!tr) return '';
-  const word = tr.note ? `<p class="pl-why" data-traces-note>${esc(t(TXP.traceNotes[tr.note]))}</p>` : '',
+  const lost = tr.reader === 'busy' ? 'readerBusy' : tr.reader === 'unread' && !tr.note ? 'readerUnread' : '',
+    word = [tr.note, lost].filter(Boolean).map(n => `<p class="pl-why" data-traces-note>${esc(t(TXP.traceNotes[n]))}</p>`).join(''),
     many = tr.candidates.length > 1,
     canRefuse = typeof V.ctx.aerodb?.chartTraceRefuse === 'function';
-  return word + (tr.candidates.length ? `<ul class="pl-cand" data-candidates>${tr.candidates.map((c, i) => `<li><span>${esc(t(TXP.traceKinds[c.kind] || TXP.traceKinds.other))}${many ? ` ${i + 1}` : ''}</span>${canRefuse ? `<button type="button" class="f-btn" data-refuse="${esc(c.id)}" ${V.writing ? 'disabled' : ''}>${esc(t(TXP.refuseTrace))}</button>` : ''}</li>`).join('')}</ul>` : '');
+  // un candidat se refuse quand la base le sait ; son identifiant vient du lecteur : il n'est jamais écrit dans la page (le bouton porte son rang)
+  return word + (canRefuse && tr.candidates.length ? `<ul class="pl-cand" data-candidates>${tr.candidates.map((c, i) => `<li><span>${esc(t(TXP.traceKinds[c.kind] || TXP.traceKinds.other))}${many ? ` ${i + 1}` : ''}</span><button type="button" class="f-btn" data-refuse="${i}" ${V.writing ? 'disabled' : ''}>${esc(t(TXP.refuseTrace))}</button></li>`).join('')}</ul>` : '');
 }
 
 /** Lire les tracés de la carte affichée (sa page en cours, pas l'ancienne) et les faire peindre. */
@@ -436,10 +456,11 @@ async function loadTraces() {
 }
 
 /** « Refuser ce tracé » d'un candidat, puis la note avec « Annuler » (annulé comme un verdict). */
-async function refuseTrace(id) {
+async function refuseTrace(rank) {
   const me = V,
-    c = cardOf(me.key);
-  if (!c || me.writing) return;
+    c = cardOf(me.key),
+    id = me.traces?.candidates[Number(rank)]?.id;
+  if (!c || !id || me.writing) return;
   me.writing = true;
   drawSide();
   const r = await Promise.resolve().then(() => me.ctx.aerodb.chartTraceRefuse(id)).catch(() => null);

@@ -14,7 +14,8 @@ let painter =
 /** L'état des calques : clé → allumé (le départ vient de la Carte ; les repères VFR, à la page, sont allumés) ; le choix du pilote reste d'une carte à l'autre. */
 const ON = {
   vfr: true,
-  traces: true // les tracés lus de la carte (planches_traces.js)
+  traces: true, // les tracés relus de la carte (planches_traces.js)
+  unreviewed: true // les tracés trouvés par le lecteur, non relus
 };
 
 /** Ce que l'aide montre sous chaque genre de carte, à UN endroit : les calques à case, dans l'ordre de la légende. Les pistes (ou la FATO) sont dessinées d'office,

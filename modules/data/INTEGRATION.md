@@ -202,7 +202,7 @@ restricted ENR3.3 LFN. Shared job validators accept all licensed sources plus X-
 ## 14 December 2026 — « Planches » (Maintenance › Cartes): what the page waits for
 
 - **aerodb**: `chartQueue`, `chartVerdict`, `chartVerdictUndo`, `chartTraces`, `chartTraceRefuse` (SPEC § 13); the keys of the
-  queue accepted by `chartOriginal`. To confirm: an arrow's `azimuth` in `chartTraces` is read clockwise from the top of the page.
+  queue accepted by `chartOriginal`. `chartTraces` candidates carry no arrow; `chartTraceRefuse` is not served.
 - **Features (maps)**: `layCanvas(map, pic, { id, opacity })` in place of the canvas layer of `planches_map.js`; the painter
   `trace_paint.js`, plugged by `usePainter`; a pure painter of the VFR layer (sequence included), which the mock-up asks for and the
   page does not draw.
