@@ -898,8 +898,7 @@ function stateNamesHtml(groups) {
       why = (k === 'rebuild' || k === 'failed') && code && M.own(TX.sn, key) ? ` — ${tt(TX.sn[key])}` : (k === 'waiting' || k === 'rebuild') &&
       code === 'source-old' ?
       ` — ${tt(TX.state['stale-cycle'])}` : '';
-    const where = k === 'waiting' ? ` ${tt(TX.sn.waitWhere, { g: tt(TX.d4.foldSources) })}` : ''; // « Attendent un fichier » dit OÙ le prendre : le pli « Sources de données »
-    return `<span data-state-names="${k}"><b>${esc(tt(TX.sn[k]))}</b> : ${esc(names)}${esc(more)}${esc(why)}${esc(where ? `.${where}` : '')}</span>`;
+    return `<span data-state-names="${k}"><b>${esc(tt(TX.sn[k], { g: tt(TX.d4.foldSources) }))}</b> : ${esc(names)}${esc(more)}${esc(why)}</span>`;
   });
   // SOG-0834 (l'ergonome, 6 déc.) : UN seul lien « Aller à la coche » en tête, toujours à la même place : sur sa propre ligne sous le paragraphe des noms (il ne change pas son interligne), dans les deux états du bouton et aux deux largeurs
   return lines.length ? `<p class="f-muted d-names" data-state-names-box>${lines.join(' · ')}</p>${groups.personal.length ? `<p class="f-muted" data-names-go><button type="button" class="d-link" data-act="zone-certify">${esc(tt(TX.toCertify))}</button></p>` : ''}` : '';

@@ -4498,11 +4498,11 @@ export const TX = {
   sn: {
     rebuild: ['À reconstruire', 'To rebuild', 'Neu aufzubauen', 'Por reconstruir'],
     failed: ['En échec', 'Failed', 'Fehlgeschlagen', 'Fallidos'],
-    waiting: ['Attendent un fichier', 'Waiting for a file', 'Warten auf eine Datei', 'Esperan un archivo'],
-    // où se prend le fichier : la ligne dit l'endroit, sans lien (rien n'ouvre encore le pli de la source depuis cette phrase) ; {g} : le nom du pli, celui de l'écran
-    waitWhere: ['Le fichier se prend dans « {g} », plus bas.', 'The file is taken in “{g}”, further down.',
-      'Die Datei wird unter „{g}“ geholt, weiter unten.', 'El archivo se toma en «{g}», más abajo.'
+    // l'intitulé dit OÙ prendre le fichier (le pli « {g} », nom lu dans d4.foldSources) : le lieu est dans l'intitulé, les noms suivent comme avant (une seule ligne)
+    waiting: ['Attendent un fichier (à prendre dans « {g} »)', 'Waiting for a file (to take in “{g}”)',
+      'Warten auf eine Datei (zu holen unter „{g}“)', 'Esperan un archivo (a tomar en «{g}»)'
     ],
+    // où se prend le fichier : la ligne dit l'endroit, sans lien (rien n'ouvre encore le pli de la source depuis cette phrase) ; {g} : le nom du pli, celui de l'écran
     ead: ['À lire avec l’EAD', 'To read with the EAD', 'Mit dem EAD zu lesen', 'Por leer con el EAD'],
     personal: ['Attendent la coche d’usage personnel', 'Waiting for the personal-use tick',
       'Warten auf das Häkchen für den persönlichen Gebrauch', 'Esperan la casilla de uso personal'
