@@ -1076,6 +1076,7 @@ def l1420(c):
     import base64
     import hashlib
     import json
+    import os
     import sys
     import tempfile
     from pathlib import Path
@@ -1107,10 +1108,14 @@ def l1420(c):
         for b in (ok_pdf, sid_pdf, vac_pdf):
             d.write_bytes(A.REVIEW + ('sources', sha_of(b) + '.pdf'), b)
         geom = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
-        # a manifest of the CURRENT readers: with another one the launcher reads the charts again by itself when the page opens (base/charts-build), writes in the folder and
-        # answers « busy » to the queue meanwhile; the case then passed or failed according to which finished first
+        # the manifest holds the geometry of the pages and names NO local file: with a file named, the launcher reads the charts again by itself when it finds the fingerprint of the
+        # readers different (base/charts-build), rewrites the folder and answers « busy » to the queue meanwhile — the case was green alone and red in a wide pass. write_manifest
+        # drops the reads of a file it does not name, so the names are taken out of the file after it is written
         L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {'eaip/2026-11-26/AD_2_LFXB_SID.pdf': {'sha256': sha_of(sid_pdf), 'size': 1000, 'mtime': 1}},
                                   'read': {sha_of(sid_pdf): {'pages': 5, 'boxes': {'1': geom}, 'native': {}}}})
+        manifest = Path(os.path.realpath(d.root)).joinpath(*L.MANIFEST)
+        manifest.write_text(json.dumps({**json.loads(manifest.read_text(encoding='utf-8')), 'files': {}}, ensure_ascii=False, separators=(',', ':'), sort_keys=True), encoding='utf-8')
+        c.ok(L.read_manifest(d.root)['read'] and not L.read_manifest(d.root)['files'], str(manifest), 'the trial holds reads and no local file')
         # the published base of the trial, as the launcher serves it (data/sia/base/...): the launcher sends Clear-Site-Data on the page, a base seeded in the cache would be wiped
         from lib import aero_docs
         airfields = [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 44.5, 'lon': 1.5, 'elev': 100}, {'icao': 'LFXB', 'name': 'Val-Brumeux', 'lat': 44.4, 'lon': 3.0, 'elev': 100}]
@@ -1162,7 +1167,9 @@ def l1420(c):
                 proc.wait(10)
             except Exception:
                 proc.kill()
-        c.eq(_tree(td), before, 'nothing was written in the folder of the trial (the author’s data is never reached)')
+        journal = data / 'local' / 'last_results.json'       # a job of the launcher that wrote: its name is in the journal, said with the failure
+        c.eq(_tree(td), before, 'nothing was written in the folder of the trial (the author’s data is never reached)' +
+             (f' — journal: {journal.read_text(encoding="utf-8")[:600]}' if journal.exists() else ''))
 
 
 def _tree(root):
