@@ -4,7 +4,7 @@ import {
   dayIso
 } from './zone_stale.js'; // LE lecteur d'une date de Données (SOG-0927 n° 8) : « AAAA-MM-JJ » ou null, jamais ''
 
-/** Les sources dont l'ENR 3.2 se dépose en PDF et dont la main est à l'utilisateur seul : leur fichier manquant ou périmé se DÉPOSE, rien ne se télécharge (SOG-0541). Posée par sources_index.js à chaque lecture de l'index généré (SOG-0743) ; ce fichier-ci n'importe rien : Carburant le lit (status_kept.js) sans charger modules/data (L190, I26). */
+/** Les sources dont la main est à l'utilisateur seul et qui se déposent (PDF de l'ENR 3.2, paquet comme le SIA) : leur fichier manquant ou périmé se DÉPOSE, rien ne se télécharge (SOG-0541). Posée par sources_index.js à chaque lecture de l'index généré (SOG-0743) ; ce fichier-ci n'importe rien : Carburant le lit (status_kept.js) sans charger modules/data (L190, I26). */
 let HAND = [];
 export const setHandSources = ids => {
   HAND = Array.isArray(ids) ? ids.filter(x => typeof x === 'string') : [];

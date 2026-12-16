@@ -7,7 +7,7 @@
 //   parseSourcesIndex(doc) → [{ id, zone, publisher, country, intake: [voies], hand, personal }] — les entrées valides seules, 64 au plus, sans doublon d'identifiant ;
 //   setSourcesIndex(doc) / sourcesIndex() → garde / rend la dernière lecture (vide tant que rien n'est lu : les trois listes sont alors celles des sources écrites, sans profil) ;
 //   loadSourcesIndex(fetchFn?) → lit le fichier une fois par montage (jamais d'exception : un fichier absent ou illisible laisse la lecture précédente) ;
-//   profileIds(idx?), pdfEnrIds(idx?), handIds(idx?) → les identifiants : tous, ceux qui se déposent en PDF (voie deposit-pdf), ceux qui attendent un fichier (main « only » ET dépôt en PDF).
+//   profileIds(idx?), pdfEnrIds(idx?), handIds(idx?) → les identifiants : tous, ceux qui se déposent en PDF (voie deposit-pdf), ceux qui attendent un fichier (main « only » ET une voie de dépôt : PDF, paquet, pages).
 
 import {
   setEadZones,
@@ -76,13 +76,13 @@ export function setSourcesIndex(doc) {
 export const sourcesIndex = () => kept;
 export const profileIds = (idx = kept) => idx.map(s => s.id);
 export const pdfEnrIds = (idx = kept) => idx.filter(s => s.intake.includes('deposit-pdf')).map(s => s.id);
-/** Les sources qui ATTENDENT un fichier : la main est à l'utilisateur seul ET l'ENR 3.2 se dépose en PDF (celles dont le paquet se dépose, SIA, NATS…, se traitent autrement). */
+/** Les sources qui ATTENDENT un fichier : la main est à l'utilisateur seul ET une voie de dépôt (PDF de l'ENR 3.2, paquet comme le SIA, NATS…) ; aucun verbe du lanceur ne prend leur fichier : « cycle dépassé » ou « manquant » est dit par la ligne de la source, jamais promis au bouton. */
 /** Les sources que le lanceur lit avec l'accès EAD de l'utilisateur : celles dont la PREMIÈRE voie d'entrée est `ead` (SOG-0745 : `[ead]` seul ; SOG-0772 : `[ead, dépôt]` aussi, le dépôt à la main restant possible). Un profil dont `ead` n'est pas la première voie reste à son régime. */
 export const eadIds = (idx = kept) => idx.filter(s => s.intake[0] === 'ead').map(s => s.id);
 /** Les sources dont le PAQUET complet se prend sur le site de l'éditeur au geste de l'utilisateur : EXACTEMENT les voies `fetch` et `deposit-package` (SOG-0746, lot E ; le dépôt à la main reste la sortie des refus). */
 export const packageIds = (idx = kept) => idx.filter(s => s.intake.length === 2 && s.intake.includes('fetch') && s.intake.includes(
   'deposit-package')).map(s => s.id);
-export const handIds = (idx = kept) => idx.filter(s => s.hand === 'only' && s.intake.includes('deposit-pdf')).map(s => s.id);
+export const handIds = (idx = kept) => idx.filter(s => s.hand === 'only' && s.intake.some(w => w.startsWith('deposit-'))).map(s => s.id);
 
 /** Lit l'index une fois (un montage) ; le fichier est du dépôt : une réponse de plus de 256 Ko n'est pas lue. Rend la liste gardée, vide si rien n'a pu être lu. */
 export async function loadSourcesIndex(fetchFn = globalThis.fetch) {

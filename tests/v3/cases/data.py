@@ -20115,8 +20115,10 @@ def k1823(c):
     c.ok(norm(W['stale']) in t and norm(W['today']) in t, [norm(W['stale']) in t, norm(W['today']) in t], 'with a repository the rows say « Cycle dépassé » and « publié aujourd\u2019hui »')
     if what() and c.count('[data-update-all] [data-verb=all]'):   # the button of the chain (several sets, or the publication alone) ends with ONE publication; the base-only button (« Mettre à jour ») never publishes: the card « Publier la base » does
         c.ok(norm(W['pub']) in what() or norm(W['pubNow']) in what(), what(), 'with a repository the button of the chain says it publishes (once at the end, or the publication alone when it is all that is left)')
-    names = norm(c.text('[data-state-names=rebuild]') or '')
-    c.ok(norm(W['stale']) in names and not c.count('[data-state-names=waiting]'), names, 'the state line names the zone the button downloads and rebuilds (its source is older than the cycle in force; the launcher says nothing of a file to drop) AND its cause with the words of its row: « Cycle dépassé » (no orange line, one state one place)')
+    names = norm(c.text('[data-state-names=waiting]') or '')
+    c.ok(norm(W['stale']) in names and not c.count('[data-state-names=rebuild]'), names, 'the state line names the zone that waits for a file AND its cause with the words of its row: « Cycle dépassé » (the SIA package is deposited by hand, no verb of the launcher takes it: the button counts nothing for it; no orange line, one state one place)')
+    n_all = c.js("(() => { const b = document.querySelector('[data-state-head] [data-update-row] button'); return b ? (b.textContent.match(/\\d+/) || [''])[0] : '' })()")
+    c.eq(n_all, '', 'and the button counts nothing for it: no number promises what it cannot do', what='no count')
     if lang == 'fr' and c.width == 390:   # the capture for the ergonomist: the page with a repository, France waiting for a file of the cycle in force (the head, the state of the base, the button, the line of the zone)
         c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
         c.shot('K1823_390_fr_depot_cycle_depasse.png')
